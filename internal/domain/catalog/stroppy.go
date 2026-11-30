@@ -31,7 +31,7 @@ func stroppy() StroppyCatalog {
 		{ID: "tpcc/procs", Title: "TPC-C, stored procedures", Protocols: procs, RatingMetric: "tpmc"},
 		{ID: "tpcb/tx", Title: "TPC-B, raw transactions", Protocols: all, RatingMetric: "tps"},
 		{ID: "tpcb/procs", Title: "TPC-B, stored procedures", Protocols: procs, RatingMetric: "tps"},
-		{ID: "tpch/tx", Title: "TPC-H", Protocols: all, RatingMetric: "qphh", Description: "QphH@SF comes from the full mode on PostgreSQL, MySQL, MariaDB, the Greenplum family and CockroachDB; YDB and Picodata have no generated query streams."},
+		{ID: "tpch/tx", Title: "TPC-H", Protocols: all, RatingMetric: "qphh", Description: "QphH@SF comes from the full mode on PostgreSQL, MySQL, MariaDB and CockroachDB. The Greenplum family cannot run the refresh functions yet (stroppy-io/stroppy#301); YDB and Picodata have no generated query streams."},
 		{ID: "tpcds", Title: "TPC-DS", Protocols: noCockroach, RatingMetric: "qphds", Description: "Picodata: load only. YDB: baked queries only. MySQL: baked queries only (generated streams lack queries 51 and 97)."},
 		{ID: "simple", Title: "Simple key-value", Protocols: all, RatingMetric: "qps"},
 		{ID: "execute_sql", Title: "Execute SQL", Protocols: all},
