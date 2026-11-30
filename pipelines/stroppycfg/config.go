@@ -317,6 +317,19 @@ func BaselineArgs(b spec.Baseline) []string {
 	return args
 }
 
+// The platform's segment budget: margin for schema and data load on top of
+// the scenario bound, and the ceiling of an iteration-bounded segment.
+const (
+	SegmentMargin            = 30 * time.Minute
+	SegmentIterationsCeiling = 24 * time.Hour
+)
+
+// SegmentBound is the activity timeout of a segment under the platform's
+// margin and iteration ceiling; the proxy timeouts must outlast it too.
+func SegmentBound(seg spec.Segment) time.Duration {
+	return Bound(seg, SegmentMargin, SegmentIterationsCeiling)
+}
+
 // Bound is how long a segment may take: its own scenario bound with
 // headroom, or a fixed ceiling for iteration-bounded scenarios whose wall
 // time stroppy cannot know.

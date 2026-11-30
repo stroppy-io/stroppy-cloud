@@ -193,7 +193,7 @@ PgBouncer ([док pgbouncer.org/config.html]; всё сверено 2026-10-22)
 | so_reuseport / несколько инстансов | не включать | [док] PgBouncer однопоточный, **один инстанс упрётся в 1 ядро**; при высоком tps это измеряется в отчёте (`pgbouncer-exporter` есть). Несколько инстансов — отдельная фича |
 | ignore_startup_parameters | extra_float_digits (уже) | |
 
-HAProxy (`haproxy_cfg.go`): `maxconn` 20000 достаточно; `nbthread 0` = авто; при Patroni — httpchk по REST 8008, `inter` деф.; `timeout client/server 1800s` ок для бенчмарка. Тюнинг не нужен, но проверить, что серверный `maxconn` не задан ниже max_connections **[проверить]**. Размер proxy-машины: сейчас XS (2 vCPU) — при HAProxy+PgBouncer на 128 VU может быть узким местом; учесть в `dbkind/postgres.go:` `Requirements[RoleProxy]` (сейчас `Because(2,2,10,...)`).
+HAProxy (`haproxy_cfg.go`): `maxconn` 20000 достаточно; `nbthread 0` = авто; при Patroni — httpchk по REST 8008, `inter` деф.; `timeout client/server` auto-тюнинг ставит из бюджета самого длинного сегмента (`stroppycfg.SegmentBound`, clamp 1800..86400 с): `timeout server` считает тишину сервера, и COPY/долгий запрос молчит до конца — дефолт 1800 с резал COPY `order_line` на CockroachDB TPC-C 1000 WH. Тюнинг не нужен, но проверить, что серверный `maxconn` не задан ниже max_connections **[проверить]**. Размер proxy-машины: сейчас XS (2 vCPU) — при HAProxy+PgBouncer на 128 VU может быть узким местом; учесть в `dbkind/postgres.go:` `Requirements[RoleProxy]` (сейчас `Because(2,2,10,...)`).
 
 ### 2.8. Репликация и Patroni
 

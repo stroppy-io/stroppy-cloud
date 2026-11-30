@@ -1,13 +1,16 @@
 package compile
 
 import (
+	"encoding/json"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/catalog"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/errs"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/topology"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/spec"
+	"github.com/stroppy-io/stroppy-cloud/pipelines/stroppycfg"
 )
 
 // recipe adds the containers of one database kind to the compilation.
@@ -112,7 +115,22 @@ func (c *compilation) haproxy(listeners []haproxyListener) error {
 		item := map[string]any{"name": l.Name, "bind_port": l.BindPort, "mode": "tcp", "balance": "leastconn", "check": check, "servers": servers}
 		list = append(list, item)
 	}
-	cfg, err := c.render(role, schemaID, "conf", map[string]any{"listeners": list, "stats_socket": "/tmp/haproxy.sock"})
+	overlay := map[string]any{"listeners": list, "stats_socket": "/tmp/haproxy.sock"}
+	if c.tuning() == tuningAuto {
+		// timeout server counts server silence: a COPY or a long query
+		// answers nothing until it finishes, so the proxy must wait out the
+		// longest segment's bound, not the 1800 s default (a TPC-C 1000 WH
+		// order_line COPY was cut at exactly 1800 s, SQLSTATE 57014).
+		explicit := c.explicitConfig(role, schemaID)
+		secs := c.proxyTimeoutSeconds()
+		if !explicit["timeout_client"] {
+			overlay["timeout_client"] = secs
+		}
+		if !explicit["timeout_server"] {
+			overlay["timeout_server"] = secs
+		}
+	}
+	cfg, err := c.render(role, schemaID, "conf", overlay)
 	if err != nil {
 		return err
 	}
@@ -162,4 +180,18 @@ func (c *compilation) engineOf(role string) string {
 		}
 	}
 	return role
+}
+
+// proxyTimeoutSeconds is the longest segment bound in seconds, clamped to
+// the haproxy schema's range: the proxy waits out any statement the run may
+// legitimately make.
+func (c *compilation) proxyTimeoutSeconds() int64 {
+	var longest time.Duration
+	for _, raw := range c.in.Workload.Segments {
+		var seg spec.Segment
+		if json.Unmarshal(raw, &seg) == nil {
+			longest = max(longest, stroppycfg.SegmentBound(seg))
+		}
+	}
+	return int64(min(max(longest.Seconds(), 1800), 86400))
 }

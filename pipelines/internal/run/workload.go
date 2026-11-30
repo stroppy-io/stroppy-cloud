@@ -20,14 +20,7 @@ import (
 const (
 	// Logs expire independently of infrastructure; configs have no TTL.
 	logArtifactRetention = 30 * 24 * time.Hour
-	// segmentMargin is added to a segment's own bound: schema and data load
-	// steps, image pull and container start are not part of the scenario
-	// duration.
-	segmentMargin = 30 * time.Minute
-	// segmentIterationsBound caps an iteration-bounded segment, whose wall
-	// time stroppy cannot know in advance.
-	segmentIterationsBound = 24 * time.Hour
-	segmentHeartbeat       = 5 * time.Minute
+	segmentHeartbeat     = 5 * time.Minute
 	// baselineBound covers a full two-tier baseline plus the pg-noop
 	// download on a slow machine.
 	baselineBound = 20 * time.Minute
@@ -204,7 +197,7 @@ func runBaseline(ctx pipeline.Context, run spec.Run, runner pipeline.Agent, out 
 
 // segmentBound is the activity timeout of a segment.
 func segmentBound(seg spec.Segment) time.Duration {
-	return stroppycfg.Bound(seg, segmentMargin, segmentIterationsBound)
+	return stroppycfg.SegmentBound(seg)
 }
 
 // headlineOf picks the few numbers worth a milestone payload.

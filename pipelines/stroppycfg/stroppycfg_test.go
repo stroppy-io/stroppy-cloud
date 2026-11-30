@@ -346,8 +346,10 @@ func TestConfigLeavesModeSchedule(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			seg := spec.Segment{Name: "q", Workload: spec.WorkloadParams{Script: "tpch/tx", Params: map[string]any{"mode": tc.mode, "refresh_functions": false}},
-				Run: spec.RunParams{Executor: spec.ExecutorSharedIterations, VUs: 1, Iterations: 1, QueryTimeout: spec.Duration(time.Hour)}}
+			seg := spec.Segment{
+				Name: "q", Workload: spec.WorkloadParams{Script: "tpch/tx", Params: map[string]any{"mode": tc.mode, "refresh_functions": false}},
+				Run: spec.RunParams{Executor: spec.ExecutorSharedIterations, VUs: 1, Iterations: 1, QueryTimeout: spec.Duration(time.Hour)},
+			}
 			cfg, err := Config(Input{Segment: seg, Workload: spec.Workload{DriverType: "postgres", URL: "postgres://x"}})
 			if err != nil {
 				t.Fatal(err)
@@ -362,5 +364,18 @@ func TestConfigLeavesModeSchedule(t *testing.T) {
 				t.Errorf("run %s, want %s", got, want)
 			}
 		})
+	}
+}
+
+// SegmentBound is Bound under the platform's margin and iteration ceiling.
+func TestSegmentBound(t *testing.T) {
+	t.Parallel()
+	seg := spec.Segment{Run: spec.RunParams{Executor: spec.ExecutorConstantVUs, Duration: spec.Duration(time.Hour)}}
+	if got, want := SegmentBound(seg), 90*time.Minute+SegmentMargin; got != want {
+		t.Errorf("SegmentBound = %s, want %s", got, want)
+	}
+	seg.Run = spec.RunParams{Executor: spec.ExecutorSharedIterations, Iterations: 5}
+	if got := SegmentBound(seg); got != SegmentIterationsCeiling {
+		t.Errorf("iterations SegmentBound = %s", got)
 	}
 }

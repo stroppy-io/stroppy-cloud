@@ -10,6 +10,7 @@ import (
 
 	"github.com/stroppy-io/stroppy-cloud/pipelines/internal/provision"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/spec"
+	"github.com/stroppy-io/stroppy-cloud/pipelines/stroppycfg"
 )
 
 func sampleInfra() (provision.Infra, map[string]provision.MachineInfo) {
@@ -195,11 +196,11 @@ func TestValidateAndExpectations(t *testing.T) {
 
 func TestSegmentBound(t *testing.T) {
 	seg := spec.Segment{Run: spec.RunParams{Executor: spec.ExecutorConstantVUs, Duration: spec.Duration(time.Hour)}, Warmup: spec.Duration(10 * time.Minute)}
-	if got := segmentBound(seg); got != time.Hour+30*time.Minute+10*time.Minute+segmentMargin {
+	if got := segmentBound(seg); got != time.Hour+30*time.Minute+10*time.Minute+stroppycfg.SegmentMargin {
 		t.Errorf("bound = %s", got)
 	}
 	seg.Run = spec.RunParams{Executor: spec.ExecutorSharedIterations, Iterations: 10}
-	if segmentBound(seg) != segmentIterationsBound+10*time.Minute {
+	if segmentBound(seg) != stroppycfg.SegmentIterationsCeiling+10*time.Minute {
 		t.Error("iterations bound")
 	}
 }

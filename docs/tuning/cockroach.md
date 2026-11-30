@@ -32,7 +32,7 @@
 1. Профиля `auto` нет: все значения статические, не зависят от RAM/vCPU/диска/числа узлов.
 2. `settings.sql` пуст: ни одной кластерной настройки (а официальный TPC-C гайд ставит несколько, см. 2.4).
 3. Нет `Ulimits` у контейнера (поле есть: `pipelines/spec/spec.go:161`).
-4. HAProxy проверяет голый TCP. Официально — `option httpchk GET /health?ready=1` на порту 8080 ([офиц] GEN; сгенерированный конфиг: `balance roundrobin`, `timeout connect 10s`, `timeout client/server 1m`, `option clitcpka`, `maxconn 4096`). Healthcheck контейнера БД — `/health` без `?ready=1` (`recipe_distributed.go:69`).
+4. HAProxy проверяет голый TCP. Официально — `option httpchk GET /health?ready=1` на порту 8080 ([офиц] GEN; сгенерированный конфиг: `balance roundrobin`, `timeout connect 10s`, `timeout client/server 1m`, `option clitcpka`, `maxconn 4096`). Healthcheck контейнера БД — `/health` без `?ready=1` (`recipe_distributed.go:69`). `timeout server` считает тишину сервера: COPY не отвечает до коммита, поэтому auto-тюнинг ставит `timeout client/server` = бюджет самого длинного сегмента (`stroppycfg.SegmentBound`, clamp 1800..86400 с): дефолт 1800 с резал COPY `order_line` на TPC-C 1000 WH ровно через 1800 с (`query execution canceled`, 57014). [практика]
 5. После загрузки данных рецепт не ждёт, пока реплики выровняются.
 6. Параметр `db.cockroach.params.insecure` игнорируется: в рецепте `"insecure": true` (`recipe_distributed.go:41`) и `--insecure` в sidecar (:81-88).
 

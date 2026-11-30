@@ -270,3 +270,21 @@ func TestCockroachHostPrepSyncsClock(t *testing.T) {
 		}
 	}
 }
+
+// HAProxy's timeout server counts server silence: a COPY answers nothing
+// until it commits, so the 1800 s default cut a TPC-C 1000 WH order_line
+// COPY at exactly 1800 s (query execution canceled, SQLSTATE 57014). Under
+// auto tuning the proxy timeouts outlast the longest segment's bound.
+func TestHAProxyTimeoutOutlastsTheLoad(t *testing.T) {
+	t.Parallel()
+	c := tuneCase{kind: catalog.Cockroach, version: "25.4", params: map[string]any{"nodes": 3, "haproxy": 1}}
+	c.segment = `{"name":"main","workload":{"script":"tpcc/tx","scale_factor":1000},"run":{"executor":"constant-vus","vus":512,"duration":"1h"}}`
+	out, _ := compileTuned(t, c)
+	cfg := fileOf(out, "-haproxy", "/usr/local/etc/haproxy/haproxy.cfg")
+	// 1h × 1.5 + 30m margin + 100 GB × 3 min = 25200 s.
+	for _, want := range []string{"timeout client 25200s", "timeout server 25200s"} {
+		if !strings.Contains(cfg, want) {
+			t.Errorf("haproxy.cfg lacks %q:\n%s", want, cfg)
+		}
+	}
+}
