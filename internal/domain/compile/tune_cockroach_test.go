@@ -250,3 +250,23 @@ func TestCockroachGCOutlivesTheLoad(t *testing.T) {
 		})
 	}
 }
+
+// A CockroachDB node kills itself when its clock drifts past 80% of
+// --max-offset from half the cluster. The YC image runs systemd-timesyncd,
+// which slews slowly and lets a loaded node drift past 400 ms; the host prep
+// must force a tight time sync (chrony makestep) on every database node.
+func TestCockroachHostPrepSyncsClock(t *testing.T) {
+	t.Parallel()
+	out, _ := compileTuned(t, tuneCase{kind: catalog.Cockroach, version: "25.4", params: map[string]any{"nodes": 3}})
+	synced := map[string]bool{}
+	for _, h := range out.Spec.HostPrep {
+		if h.Kind == spec.HostPrepScript && strings.Contains(h.Content, "makestep") {
+			synced[h.Machine] = true
+		}
+	}
+	for _, m := range []string{"db-1", "db-2", "db-3"} {
+		if !synced[m] {
+			t.Errorf("%s: no clock-sync host prep", m)
+		}
+	}
+}

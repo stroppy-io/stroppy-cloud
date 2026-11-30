@@ -61,6 +61,9 @@ func (c *compilation) tuneCockroachNode(machine, schemaID string, overlay map[st
 		t.set("store_size", crdbStoreSize)
 		t.set("max_disk_temp_storage", fmt.Sprintf("%dGiB", crdbTempGiB(h.DiskGB)))
 	}
+	// A node kills itself when its clock drifts past the offset budget; keep
+	// the host clock tight (the cloud image's timesyncd slews too slowly).
+	c.tuneHost(machine, hostTuning{ClockSync: true})
 }
 
 // Cluster settings the official TPC-C guide sets that apply at a hundred
