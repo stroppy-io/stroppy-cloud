@@ -31,11 +31,14 @@ one-shot helper only warns. The check itself never fails a run: a probe
 that could not run is a warning on its paths.
 */
 
-// Bounds of the check: a healthy run spends one round of dials.
+// Bounds of the check: a healthy run spends one round of dials. The window
+// covers a machine whose published ports come up a few seconds after its
+// containers report healthy (a fresh YC VM's security-group rules settle
+// late): a 10 s window failed a Picodata node that was listening 38 s in.
 const (
 	netProbeDial    = 3 * time.Second
-	netProbeWindow  = 10 * time.Second
-	netProbeTimeout = time.Minute
+	netProbeWindow  = 60 * time.Second
+	netProbeTimeout = 2 * time.Minute
 	// netSnapshotTimeout covers every snapshot command at its ten-second
 	// bound (24 commands) with room to publish.
 	netSnapshotTimeout = 5 * time.Minute
