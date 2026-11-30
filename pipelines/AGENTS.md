@@ -297,7 +297,10 @@ GRAPHENE_MANIFEST=1 ../bin/stroppy-run | jq '.activities|length'   # 27
   Процесс с JSON-report запускается с UID/GID агента: отчёт создаётся 0600
   и должен быть доступен этому же агенту для чтения/загрузки.
   Полный JSON передаётся в result.segment.report до 64 KiB на сегмент / 256 KiB
-  на run; большие отчёты доступны по report_artifact с report_omitted.
+  на run; большие отчёты доступны по report_artifact с report_omitted. Отчёт
+  читается и разбирается до 512 MiB: TPC-H full хранит каждую возвращённую
+  строку, и его конверт вырастает до десятков MiB при завершённом бенчмарке —
+  метрики и QphH берутся из него, а не отбрасываются.
   Неизвестная версия/повреждение/отсутствие — явная ошибка без text fallback.
   Старые образы используют полный файл лога с bench summary/compliance.
   Отчёты failed/canceled сохраняются; completed_with_errors проходит обычные

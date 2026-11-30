@@ -19,7 +19,11 @@ import (
 
 const (
 	inlineReportLimit = 64 << 10
-	parseReportLimit  = 16 << 20
+	// A TPC-H full report retains every returned row, so the envelope can run
+	// to tens of MiB while the benchmark completed. The cap bounds a runaway
+	// file, not a legitimate result; anything above the inline limit is kept
+	// whole as the report artifact and parsed for its metrics.
+	parseReportLimit = 512 << 20
 )
 
 // reportRuntimeArgs probes without executing a workload. Legacy images retain
@@ -102,7 +106,7 @@ func reportOutcome(seg *spec.Segment, out *stroppyOutput, result *spec.SegmentRe
 	}
 	if len(raw) > parseReportLimit {
 		result.ReportOmitted = "report exceeds parsing limit; see report artifact"
-		return reportFailure(out, "Stroppy report exceeds 16 MiB parsing limit")
+		return reportFailure(out, "Stroppy report exceeds 512 MiB parsing limit")
 	}
 	if json.Valid(raw) {
 		var compact bytes.Buffer

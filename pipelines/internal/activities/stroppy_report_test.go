@@ -93,3 +93,26 @@ func TestManagedReportArgsOwnDestination(t *testing.T) {
 	require.Equal(t, []string{"run", "-f", "/workspace/private.json", "--vus=2", "--report-file", "/workspace/new.json"}, got)
 	require.Contains(t, args, "--no-report", "caller args remain unchanged")
 }
+
+// A TPC-H full report retains every returned row, so the envelope outgrows
+// the old 16 MiB parse cap while the benchmark itself completed. The segment
+// must still read its metrics and QphH, keeping the full file as the artifact.
+func TestReportOutcomeParsesBeyondInline(t *testing.T) {
+	base, err := os.ReadFile("../../stroppycfg/testdata/run-report.json")
+	require.NoError(t, err)
+	// Push the envelope past the former 16 MiB parse limit with benign padding.
+	raw := []byte(strings.Replace(string(base), `"kind": "run"`, `"padding":"`+strings.Repeat("x", 17<<20)+`","kind":"run"`, 1))
+	require.Greater(t, len(raw), 16<<20)
+	file := filepath.Join(t.TempDir(), "report.json")
+	require.NoError(t, os.WriteFile(file, raw, 0600))
+	out := stroppyOutput{ReportPath: file}
+	var result spec.SegmentResult
+	status, reason := reportOutcome(&spec.Segment{}, &out, &result)
+	require.Equal(t, spec.SegmentCompleted, status, reason)
+	require.Empty(t, result.Report, "oversized envelope stays out of the inline report")
+	require.NotEmpty(t, result.ReportOmitted)
+	require.Equal(t, 3.0, result.Metrics["iterations_total"].Value)
+	kept, err := os.ReadFile(file)
+	require.NoError(t, err)
+	require.Equal(t, raw, kept, "artifact keeps all bytes")
+}
