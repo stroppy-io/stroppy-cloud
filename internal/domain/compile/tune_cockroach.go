@@ -64,7 +64,20 @@ func (c *compilation) tuneCockroachNode(machine, schemaID string, overlay map[st
 	// A node kills itself when its clock drifts past the offset budget; keep
 	// the host clock tight (the cloud image's timesyncd slews too slowly).
 	c.tuneHost(machine, hostTuning{ClockSync: true})
+	// Even with chrony, a YC VM's clock drifts under load (vCPU stalls): a
+	// node ran ~1 s ahead during a TPC-C 1000 WH load and the 500 ms default
+	// refused the query. A multi-node benchmark cluster tolerates 2 s; the
+	// wider uncertainty window costs transaction restarts, not correctness.
+	// A single node has no remote clock to distrust and keeps the default.
+	if _, multi := overlay["join"]; multi {
+		t.set("max_offset", crdbMaxOffsetMulti)
+	}
 }
+
+// crdbMaxOffsetMulti is --max-offset of a multi-node benchmark cluster: it
+// tolerates the clock drift a loaded YC VM shows (~1 s observed) with room.
+// doc: docs.cockroachlabs.com/docs/stable/cockroach-start#flags — --max-offset
+const crdbMaxOffsetMulti = "2s"
 
 // Cluster settings the official TPC-C guide sets that apply at a hundred
 // warehouses on one zone, plus telemetry off for a throwaway stand and the

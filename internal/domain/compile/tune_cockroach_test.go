@@ -288,3 +288,19 @@ func TestHAProxyTimeoutOutlastsTheLoad(t *testing.T) {
 		}
 	}
 }
+
+// YC VM clocks drift under load (vCPU stalls): a node's wall time ran ~1 s
+// ahead during a TPC-C 1000 WH load and CockroachDB refused the query at the
+// 500 ms default offset. A multi-node benchmark cluster tolerates 2 s; a
+// single node has no remote clock to distrust and keeps the default.
+func TestCockroachMultiNodeToleratesClockDrift(t *testing.T) {
+	t.Parallel()
+	three, _ := compileTuned(t, tuneCase{kind: catalog.Cockroach, version: "25.4", params: map[string]any{"nodes": 3}})
+	if got := crdbFlag(crdbNode(t, three), "max-offset"); got != "2s" {
+		t.Errorf("three-node max-offset = %q, want 2s", got)
+	}
+	one, _ := compileTuned(t, tuneCase{kind: catalog.Cockroach, version: "25.4", params: map[string]any{"nodes": 1}})
+	if got := crdbFlag(crdbNode(t, one), "max-offset"); got != "500ms" {
+		t.Errorf("single-node max-offset = %q, want 500ms", got)
+	}
+}
