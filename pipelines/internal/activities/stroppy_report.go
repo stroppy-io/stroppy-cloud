@@ -108,16 +108,16 @@ func reportOutcome(seg *spec.Segment, out *stroppyOutput, result *spec.SegmentRe
 		result.ReportOmitted = "report exceeds parsing limit; see report artifact"
 		return reportFailure(out, "Stroppy report exceeds 512 MiB parsing limit")
 	}
-	if json.Valid(raw) {
+	// Only a report that can fit inline is compacted; a large TPC-H full
+	// envelope is parsed for its metrics but never copied into a second buffer.
+	if len(raw) <= inlineReportLimit && json.Valid(raw) {
 		var compact bytes.Buffer
 		if err := json.Compact(&compact, raw); err != nil {
 			return reportFailure(out, err.Error())
 		}
-		if compact.Len() <= inlineReportLimit {
-			result.Report = compact.Bytes()
-		} else {
-			result.ReportOmitted = "report exceeds inline limit; see report artifact"
-		}
+		result.Report = compact.Bytes()
+	} else {
+		result.ReportOmitted = "report exceeds inline limit; see report artifact"
 	}
 	doc, summary, err := stroppycfg.ParseReport(raw)
 	if err != nil {
