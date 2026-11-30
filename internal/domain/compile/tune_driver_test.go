@@ -89,3 +89,27 @@ func TestClientSetupLeavesCredentialsOut(t *testing.T) {
 		t.Fatalf("only pool and bulkSize may be reported: %v", got)
 	}
 }
+
+// CockroachDB's COPY load fails under contention with RETRY_COMMIT_DEADLINE_
+// EXCEEDED (one giant COPY per worker, no retry — stroppy-io/stroppy#303).
+// Auto tuning loads it with small plain-bulk INSERTs instead, which commit
+// fast enough to stay inside the deadline; an explicit method still wins.
+func TestTuneDriverLoadsCockroachWithPlainBulk(t *testing.T) {
+	t.Parallel()
+	c := &compilation{in: Input{Workload: library.WorkloadSpec{}}}
+	driver := map[string]any{}
+	c.tuneDriver(driver, "crdb")
+	if driver["defaultInsertMethod"] != "plain_bulk" {
+		t.Fatalf("crdb defaultInsertMethod = %v, want plain_bulk", driver["defaultInsertMethod"])
+	}
+	explicit := map[string]any{"defaultInsertMethod": "native"}
+	c.tuneDriver(explicit, "crdb")
+	if explicit["defaultInsertMethod"] != "native" {
+		t.Fatalf("explicit method overridden: %v", explicit["defaultInsertMethod"])
+	}
+	pg := map[string]any{}
+	c.tuneDriver(pg, "postgres")
+	if _, ok := pg["defaultInsertMethod"]; ok {
+		t.Fatalf("postgres load method changed: %v", pg["defaultInsertMethod"])
+	}
+}

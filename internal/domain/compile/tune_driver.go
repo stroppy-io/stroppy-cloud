@@ -29,6 +29,18 @@ func (c *compilation) tuneDriver(driver map[string]any, driverType string) {
 	case "mysql", "ydb":
 		c.clientAuto = append(c.clientAuto, setPool(driver, "sql", map[string]int{"maxOpenConns": conns, "maxIdleConns": conns})...)
 	}
+	// CockroachDB's native COPY streams a whole worker partition in one
+	// transaction; under load its commit deadline is pushed past and the load
+	// fails with RETRY_COMMIT_DEADLINE_EXCEEDED, which the load path does not
+	// retry (stroppy-io/stroppy#303). Small plain-bulk INSERTs commit inside the
+	// deadline. TPC-C names its own method per table, so this only steers the
+	// workloads that leave it unset (TPC-H, TPC-DS).
+	if driverType == "crdb" {
+		if _, ok := driver["defaultInsertMethod"]; !ok {
+			driver["defaultInsertMethod"] = "plain_bulk"
+			c.clientAuto = append(c.clientAuto, "defaultInsertMethod")
+		}
+	}
 }
 
 // connectionsPerCPU is how many connections a database vCPU serves before
