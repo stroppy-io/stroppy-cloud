@@ -213,9 +213,14 @@ func segmentBudget(raw json.RawMessage) (name string, d time.Duration, ok bool) 
 // collecting and teardown have no predictable duration. Nil for a run not
 // yet in its workload, a finished run, or a workload with a segment of
 // unknown length.
-func (r Run) ExpectedFinishAt() *time.Time {
+func (r Run) ExpectedFinishAt(now time.Time) *time.Time {
 	if r.Status.Terminal() {
 		return nil
+	}
+	// stroppy's own ratio gives a coarse end for every workload kind,
+	// iteration-bounded ones included; the planned budget is the fallback.
+	if at := r.nativeFinishAt(now); at != nil {
+		return at
 	}
 	var anchor time.Time
 	for _, p := range r.State.Phases {
@@ -280,6 +285,9 @@ func (r Run) ProgressPct(now time.Time) float64 {
 		return r.Summary.ProgressPct
 	}
 	if r.Phase == PhaseWorkload {
+		if f, ok := r.workloadNativeShare(); ok {
+			return State{}.Progress(PhaseWorkload) + 50*f
+		}
 		if f, ok := r.workloadShare(now); ok {
 			return State{}.Progress(PhaseWorkload) + 50*f
 		}
@@ -301,6 +309,9 @@ func (r Run) PhaseProgressPct(now time.Time) float64 {
 	if r.Phase == PhaseWorkload {
 		if r.Stage.Kind == StagePreparing {
 			return 0
+		}
+		if f, ok := r.workloadNativeShare(); ok {
+			return 100 * f
 		}
 		if f, ok := r.workloadShare(now); ok {
 			return 100 * f
@@ -340,8 +351,8 @@ func finished(status string) bool {
 // has no planned length). Nil while the plan is unknown (no
 // ExpectedFinishAt). Clients count the progress between it and
 // ExpectedFinishAt themselves, so it moves smoothly between requests.
-func (r Run) WorkloadFrom() *time.Time {
-	eta := r.ExpectedFinishAt()
+func (r Run) WorkloadFrom(now time.Time) *time.Time {
+	eta := r.ExpectedFinishAt(now)
 	var start time.Time
 	for _, p := range r.State.Phases {
 		if p.ID == PhaseWorkload && p.StartedAt != nil {
@@ -367,7 +378,7 @@ func (r Run) WorkloadFrom() *time.Time {
 // workloadShare is the elapsed share [0, 1] of the workload's planned
 // time at now; ok is false when the plan is unknown.
 func (r Run) workloadShare(now time.Time) (float64, bool) {
-	from, eta := r.WorkloadFrom(), r.ExpectedFinishAt()
+	from, eta := r.WorkloadFrom(now), r.ExpectedFinishAt(now)
 	if from == nil {
 		return 0, false
 	}

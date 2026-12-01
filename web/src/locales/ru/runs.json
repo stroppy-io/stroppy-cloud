@@ -721,5 +721,17 @@
     "preparing": "Подготовка данных",
     "load": "Нагрузка",
     "step": "шаг {{step}}"
+  },
+  "activity": {
+    "title": "Текущая активность",
+    "count": "{{done}} / {{total}} {{unit}}",
+    "countUnknown": "{{done}} {{unit}}",
+    "units": {
+      "rows": "строк",
+      "tables": "таблиц",
+      "queries": "запросов",
+      "iterations": "итераций",
+      "refresh_pairs": "пар обновления"
+    }
   }
 }

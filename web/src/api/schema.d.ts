@@ -3424,6 +3424,32 @@ export interface components {
         RunPhase: "queued" | "provisioning" | "deploying" | "workload" | "collecting" | "teardown" | "done";
         /** @enum {string} */
         Trigger: "manual" | "suite" | "api" | "schedule";
+        /** @description One activity stroppy is working on inside a step. */
+        ProgressSource: {
+            /** @description stroppy step id, e.g. `load_data`, `full/run_1/power_queries`. */
+            step: string;
+            /** @description Named activity inside the step: a table being loaded, a query being run. */
+            activity?: string;
+            /** @description Unit of work: rows, tables, queries, iterations, refresh_pairs. */
+            unit: string;
+            worker?: number;
+            /** @description Work done so far. */
+            current: number;
+            /** @description Total work */
+            total?: number;
+            active: boolean;
+            elapsed_seconds?: number;
+        };
+        /** @description stroppy's own workload progress (6.5.0), sampled from the metric store while the run is live. `ratio` is a heuristic 0..1 estimate over the whole workload — not a success rate or a runtime prediction. Absent until the store has it (older stroppy, or before the workload). */
+        NativeProgress: {
+            ratio: number;
+            /**
+             * Format: date-time
+             * @description When the sample was read.
+             */
+            at: string;
+            sources?: components["schemas"]["ProgressSource"][];
+        };
         RunRef: {
             /** Format: uuid */
             id: string;
@@ -3449,6 +3475,7 @@ export interface components {
             phase_progress_pct?: number;
             /** @description Current workload segment while running. */
             segment?: string;
+            native_progress?: components["schemas"]["NativeProgress"];
             /**
              * Format: date-time
              * @description Where the workload's planned time starts (read-time): the workload phase's start shifted past the running segment's data preparation. With `expected_finish_at` it gives the workload's progress at any instant: (now − workload_from) / (expected_finish_at − workload_from).

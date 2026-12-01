@@ -218,6 +218,9 @@ func summaryOf(s run.Summary) oas.RunSummary {
 	if s.Segment != "" {
 		out.Segment = oas.NewOptString(s.Segment)
 	}
+	if s.NativeProgress != nil {
+		out.NativeProgress = oas.NewOptNativeProgress(nativeProgressOf(*s.NativeProgress))
+	}
 	if len(s.Headline) > 0 {
 		out.Headline = oas.NewOptRunSummaryHeadline(oas.RunSummaryHeadline(s.Headline))
 	}
@@ -230,16 +233,38 @@ func summaryOf(s run.Summary) oas.RunSummary {
 	return out
 }
 
+// nativeProgressOf maps stroppy's sampled workload progress to the contract.
+func nativeProgressOf(np run.NativeProgress) oas.NativeProgress {
+	out := oas.NativeProgress{Ratio: np.Ratio, At: np.At, Sources: make([]oas.ProgressSource, 0, len(np.Sources))}
+	for _, s := range np.Sources {
+		src := oas.ProgressSource{Step: s.Step, Unit: s.Unit, Current: s.Current, Active: s.Active}
+		if s.Activity != "" {
+			src.Activity = oas.NewOptString(s.Activity)
+		}
+		if s.Worker != 0 {
+			src.Worker = oas.NewOptInt(s.Worker)
+		}
+		if s.Total != nil {
+			src.Total = oas.NewOptFloat64(*s.Total)
+		}
+		if s.ElapsedSeconds != 0 {
+			src.ElapsedSeconds = oas.NewOptFloat64(s.ElapsedSeconds)
+		}
+		out.Sources = append(out.Sources, src)
+	}
+	return out
+}
+
 // runSummaryOf adds what is derived from the live run to its stored summary.
 func runSummaryOf(r run.Run) oas.RunSummary {
 	out := summaryOf(r.Summary)
 	now := time.Now()
 	out.ProgressPct = oas.NewOptFloat64(math.Round(r.ProgressPct(now)))
 	out.PhaseProgressPct = oas.NewOptFloat64(math.Round(r.PhaseProgressPct(now)))
-	if at := r.ExpectedFinishAt(); at != nil {
+	if at := r.ExpectedFinishAt(now); at != nil {
 		out.ExpectedFinishAt = oas.NewOptNilDateTime(*at)
 	}
-	if from := r.WorkloadFrom(); from != nil {
+	if from := r.WorkloadFrom(now); from != nil {
 		out.WorkloadFrom = oas.NewOptDateTime(*from)
 	}
 	if !r.Stage.IsZero() {

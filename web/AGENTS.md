@@ -539,7 +539,9 @@ cd web && yarn lint     # biome check
 историю прогонов, QPS, результаты и участников; обновление страницы сбрасывает
 мок-состояние. `UserAvatar` строит стабильный identicon по ID без внешних запросов.
 Живые поля рана (`summary.expected_finish_at` по warmup+duration сегментов,
-`headline` и `qps_series` из сэмплов фазы workload, прогресс сегментов) —
+`headline` и `qps_series` из сэмплов фазы workload, прогресс сегментов,
+`summary.native_progress` — нативный прогресс stroppy 6.5.0 (ratio + активные
+источники step/activity/unit/current/total) из metric store, панель `RunActivity`) —
 `api/mock/live-summary.ts`, общий для сида и симуляции; симуляция стартует с
 первого запроса мока. Сортировка прогонов (`sort` enum listRuns/listTestRuns/
 adminListRuns, `default` = избранные → живые → новые, пустые значения в конце) —

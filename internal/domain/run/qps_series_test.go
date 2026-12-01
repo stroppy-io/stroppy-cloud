@@ -12,10 +12,11 @@ import (
 )
 
 type fakeTelemetry struct {
-	mu     sync.Mutex
-	points []Point
-	err    map[uuid.UUID]error
-	calls  int
+	mu       sync.Mutex
+	points   []Point
+	err      map[uuid.UUID]error
+	calls    int
+	progress *NativeProgress
 }
 
 func (f *fakeTelemetry) QPSSeries(_ context.Context, r Run, from, to time.Time, step time.Duration) ([]Point, error) {
@@ -29,6 +30,15 @@ func (f *fakeTelemetry) QPSSeries(_ context.Context, r Run, from, to time.Time, 
 		return nil, err
 	}
 	return f.points, nil
+}
+
+func (f *fakeTelemetry) Progress(_ context.Context, _ Run) (NativeProgress, bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.progress == nil {
+		return NativeProgress{}, false
+	}
+	return *f.progress, true
 }
 
 func TestFinishStoresQPSSeries(t *testing.T) {

@@ -367,6 +367,19 @@ func (r *RunRepo) SetHeadline(ctx context.Context, id uuid.UUID, headline map[st
 	return nil
 }
 
+// SetNativeProgress stores stroppy's own workload progress sampled while the
+// run is live.
+func (r *RunRepo) SetNativeProgress(ctx context.Context, id uuid.UUID, np *run.NativeProgress) error {
+	raw, err := json.Marshal(np)
+	if err != nil {
+		return infraf("run: set native progress: %v", err)
+	}
+	if err := r.q.SetRunNativeProgress(ctx, db.SetRunNativeProgressParams{ID: id, Progress: raw}); err != nil {
+		return infraf("run: set native progress: %v", err)
+	}
+	return nil
+}
+
 func (r *RunRepo) SetKeep(ctx context.Context, id uuid.UUID, kept bool, until *time.Time) error {
 	if err := r.q.SetRunKeep(ctx, db.SetRunKeepParams{ID: id, StandKept: kept, KeepUntil: until}); err != nil {
 		return infraf("run: set keep: %v", err)

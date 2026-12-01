@@ -2276,6 +2276,20 @@ func (q *Queries) SetRunHeadline(ctx context.Context, arg SetRunHeadlineParams) 
 	return err
 }
 
+const setRunNativeProgressSQL = `-- stroppy's own workload progress sampled while the run is live; a derived
+-- field, updated_at stays.
+UPDATE runs SET summary = jsonb_set(summary, '{native_progress}', $1::jsonb) WHERE id = $2;`
+
+type SetRunNativeProgressParams struct {
+	Progress json.RawMessage
+	ID       uuid.UUID
+}
+
+func (q *Queries) SetRunNativeProgress(ctx context.Context, arg SetRunNativeProgressParams) error {
+	_, err := q.db.Exec(ctx, setRunNativeProgressSQL, arg.Progress, arg.ID)
+	return err
+}
+
 const setRunQpsSeriesSQL = `-- A derived field: updated_at stays, the run did not change.
 UPDATE runs SET summary = jsonb_set(summary, '{qps_series}', $1::jsonb) WHERE id = $2;`
 

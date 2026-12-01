@@ -170,6 +170,11 @@ LIMIT @lim;
 -- A derived field: updated_at stays, the run did not change.
 UPDATE runs SET summary = jsonb_set(jsonb_set(summary, '{headline}', @headline::jsonb), '{headline_rev}', to_jsonb(@rev::int)) WHERE id = @id;
 
+-- name: SetRunNativeProgress :exec
+-- stroppy's own workload progress sampled while the run is live; a derived
+-- field, updated_at stays.
+UPDATE runs SET summary = jsonb_set(summary, '{native_progress}', @progress::jsonb) WHERE id = @id;
+
 -- name: SetRunQPSSeries :exec
 -- A derived field: updated_at stays, the run did not change.
 UPDATE runs SET summary = jsonb_set(summary, '{qps_series}', @series::jsonb) WHERE id = @id;

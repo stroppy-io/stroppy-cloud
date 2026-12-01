@@ -9,6 +9,9 @@ import type { TFunction } from 'i18next'
 export function phasePct(run: Run, now: number): number {
   if (run.status === 'completed') return 100
   const s = run.summary
+  if (run.phase === 'workload' && s?.native_progress) {
+    return Math.max(0, Math.min(100, s.native_progress.ratio * 100))
+  }
   if (run.phase === 'workload' && s?.workload_from && s.expected_finish_at) {
     const from = new Date(s.workload_from).getTime()
     const to = new Date(s.expected_finish_at).getTime()

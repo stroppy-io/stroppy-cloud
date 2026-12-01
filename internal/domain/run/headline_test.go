@@ -188,7 +188,7 @@ func TestExpectedFinishAt(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			got := tc.r.ExpectedFinishAt()
+			got := tc.r.ExpectedFinishAt(time.Now())
 			switch {
 			case tc.want == nil && got != nil:
 				t.Fatalf("want nil, got %v", *got)

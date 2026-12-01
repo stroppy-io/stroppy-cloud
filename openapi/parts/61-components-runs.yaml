@@ -9,6 +9,33 @@ components:
     Trigger:
       type: string
       enum: [manual, suite, api, schedule]
+    ProgressSource:
+      type: object
+      description: One activity stroppy is working on inside a step.
+      required: [step, unit, current, active]
+      properties:
+        step: { type: string, description: 'stroppy step id, e.g. `load_data`, `full/run_1/power_queries`.' }
+        activity: { type: string, description: 'Named activity inside the step: a table being loaded, a query being run.' }
+        unit: { type: string, description: 'Unit of work: rows, tables, queries, iterations, refresh_pairs.' }
+        worker: { type: integer }
+        current: { type: number, description: Work done so far. }
+        total: { type: number, description: Total work, absent when unknown. }
+        active: { type: boolean }
+        elapsed_seconds: { type: number }
+    NativeProgress:
+      type: object
+      description: >-
+        stroppy's own workload progress (6.5.0), sampled from the metric store
+        while the run is live. `ratio` is a heuristic 0..1 estimate over the
+        whole workload — not a success rate or a runtime prediction. Absent
+        until the store has it (older stroppy, or before the workload).
+      required: [ratio, at]
+      properties:
+        ratio: { type: number, minimum: 0, maximum: 1 }
+        at: { type: string, format: date-time, description: When the sample was read. }
+        sources:
+          type: array
+          items: { $ref: '#/components/schemas/ProgressSource' }
     RunRef:
       type: object
       required: [id]
@@ -34,6 +61,8 @@ components:
         progress_pct: { type: number, minimum: 0, maximum: 100 }
         phase_progress_pct: { type: number, minimum: 0, maximum: 100, description: 'How far the current phase is (read-time): the workload by elapsed planned time, other phases by finished steps.' }
         segment: { type: string, description: Current workload segment while running. }
+        native_progress:
+          $ref: '#/components/schemas/NativeProgress'
         workload_from:
           type: string
           format: date-time

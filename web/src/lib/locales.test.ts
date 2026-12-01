@@ -5,6 +5,8 @@ import { describe, expect, it } from 'vitest'
 // the deliberate ones (products, formats, units, technical terms).
 const LATIN_BY_DESIGN = new Set([
   'admin.sort.email',
+  'runs.activity.count',
+  'runs.activity.countUnknown',
   'common.appName',
   'common.trigger.api',
   'common.fields.email',

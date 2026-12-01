@@ -22,6 +22,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { ConnectivityPanel } from './ConnectivityPanel'
 import { PhaseTimeline } from './PhaseTimeline'
+import { RunActivity } from './RunActivity'
 import { RunSidebar } from './RunSidebar'
 import { ComponentsTable, MachinesTable, SegmentsTable } from './StandTables'
 
@@ -210,6 +211,7 @@ export function RunOverviewTab({ id }: { id: string }) {
           </Alert>
         )}
         <ResultStats run={run} />
+        <RunActivity run={run} />
         <section className={styles.panel}>
           <LatencyPanel segments={run.result?.segments as ResultSegment[] | undefined} />
           <ErrorsPanel

@@ -65,6 +65,9 @@ type Telemetry interface {
 	// QPSSeries samples queries per second over [from, to] at step. An
 	// empty answer means the store has no such series.
 	QPSSeries(ctx context.Context, r Run, from, to time.Time, step time.Duration) ([]Point, error)
+	// Progress samples stroppy's own workload progress; false when the store
+	// has no progress series for the run.
+	Progress(ctx context.Context, r Run) (NativeProgress, bool)
 }
 
 // WithTelemetry connects the metric store the finish path samples the
@@ -204,6 +207,7 @@ func (p *Projector) follow(ctx context.Context, l Live) {
 		}
 	}
 	state, status, lastID := r.State, r.Status, r.LastEventID
+	curPhase := r.Phase
 	finished := false
 	stream, stopStream := context.WithTimeout(sctx, p.window)
 	defer stopStream()
@@ -251,6 +255,7 @@ func (p *Projector) follow(ctx context.Context, l Live) {
 				return err
 			}
 			status = out.Status
+			curPhase = phase
 		}
 		if out.Finished {
 			finished = true
@@ -268,6 +273,9 @@ func (p *Projector) follow(ctx context.Context, l Live) {
 	if finished || stream.Err() != nil {
 		return
 	}
+	if status == StatusRunning && curPhase == PhaseWorkload {
+		p.sampleProgress(ctx, sctx, r)
+	}
 	// Stream closed without a terminal event: ask once.
 	st, err := p.graphene.RunStatus(sctx, r.GrapheneID())
 	if err != nil {
@@ -282,6 +290,23 @@ func (p *Projector) follow(ctx context.Context, l Live) {
 		}
 		r.State = state
 		p.finish(ctx, sctx, r, final, reason, time.Now().UTC())
+	}
+}
+
+// sampleProgress stores stroppy's own workload progress for a live run so
+// the API and the live stream show real work, not an elapsed-time guess.
+func (p *Projector) sampleProgress(ctx, sctx context.Context, r Run) {
+	if p.telemetry == nil {
+		return
+	}
+	cctx, cancel := context.WithTimeout(sctx, qpsSeriesTimeout)
+	defer cancel()
+	np, ok := p.telemetry.Progress(cctx, r)
+	if !ok {
+		return
+	}
+	if err := p.repo.SetNativeProgress(ctx, r.ID, &np); err != nil {
+		p.log.Warn("projector: native progress", xlog.String("run", r.ID.String()), xlog.Error("error", err))
 	}
 }
 

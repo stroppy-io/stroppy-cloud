@@ -187,19 +187,22 @@ type MachineSnapshot struct {
 
 // Summary is the denormalized header for lists and sorting.
 type Summary struct {
-	DBKind          string             `json:"db_kind,omitempty"`
-	DBVersion       string             `json:"db_version,omitempty"`
-	WorkloadName    string             `json:"workload_name,omitempty"`
-	Protocol        string             `json:"protocol,omitempty"`
-	StroppyVersion  string             `json:"stroppy_version,omitempty"`
-	Topology        topology.Shape     `json:"topology,omitzero"`
-	NodeCount       int                `json:"node_count,omitempty"`
-	ProviderKind    string             `json:"provider_kind,omitempty"`
-	ProviderProfile *Ref               `json:"provider_profile,omitempty"`
-	Sizes           map[string]string  `json:"sizes,omitempty"`
-	ProgressPct     float64            `json:"progress_pct"`
-	Segment         string             `json:"segment,omitempty"`
-	Headline        map[string]float64 `json:"headline,omitempty"`
+	DBKind          string            `json:"db_kind,omitempty"`
+	DBVersion       string            `json:"db_version,omitempty"`
+	WorkloadName    string            `json:"workload_name,omitempty"`
+	Protocol        string            `json:"protocol,omitempty"`
+	StroppyVersion  string            `json:"stroppy_version,omitempty"`
+	Topology        topology.Shape    `json:"topology,omitzero"`
+	NodeCount       int               `json:"node_count,omitempty"`
+	ProviderKind    string            `json:"provider_kind,omitempty"`
+	ProviderProfile *Ref              `json:"provider_profile,omitempty"`
+	Sizes           map[string]string `json:"sizes,omitempty"`
+	ProgressPct     float64           `json:"progress_pct"`
+	// NativeProgress is stroppy's own workload progress sampled from the
+	// metric store while the run is live; nil until the store has it.
+	NativeProgress *NativeProgress    `json:"native_progress,omitempty"`
+	Segment        string             `json:"segment,omitempty"`
+	Headline       map[string]float64 `json:"headline,omitempty"`
 	// HeadlineRev is the derivation revision the headline was computed with.
 	HeadlineRev int `json:"headline_rev,omitempty"`
 	// QPSSeries is the workload throughput sampled for the list sparkline,
@@ -477,6 +480,8 @@ type Repository interface {
 	// SetHeadline replaces the headline and its revision; the run's
 	// updated_at stays, the run did not change.
 	SetHeadline(ctx context.Context, id uuid.UUID, headline map[string]float64, rev int) error
+	// SetNativeProgress stores stroppy's own workload progress sampled live.
+	SetNativeProgress(ctx context.Context, id uuid.UUID, np *NativeProgress) error
 	SetKeep(ctx context.Context, id uuid.UUID, kept bool, until *time.Time) error
 	SoftDelete(ctx context.Context, id uuid.UUID) error
 

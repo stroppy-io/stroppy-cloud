@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -441,6 +442,67 @@ func (s *Service) QPSSeries(ctx context.Context, r run.Run, from, to time.Time, 
 		return nil, failures[0]
 	}
 	return sumSeries(series), nil
+}
+
+// Progress reads stroppy's own workload progress (6.5.0, PR #299) from the
+// metric store: the run-level ratio gauge and the per-activity sources that
+// are active right now. The second result is false when the store has no
+// progress series for the run (an older stroppy, or a phase before workload).
+func (s *Service) Progress(ctx context.Context, r run.Run) (run.NativeProgress, bool) {
+	if s.metrics == nil {
+		return run.NativeProgress{}, false
+	}
+	end := time.Now()
+	start, step := end.Add(-time.Minute), 15*time.Second
+	scope := ScopeOf(r)
+	rows := func(query string) []promRow {
+		raw, err := s.metrics.Raw(ctx, scope, query, start, end, step)
+		if err != nil {
+			return nil
+		}
+		out, err := promMatrix(raw)
+		if err != nil {
+			return nil
+		}
+		return out
+	}
+	last := func(query string) map[string]float64 {
+		out := map[string]float64{}
+		for _, row := range rows(query) {
+			_, _, _, v, _ := aggregatesOf(row.points)
+			out[sourceKey(row.labels)] = v
+		}
+		return out
+	}
+	ratioRows := rows("stroppy_progress_ratio")
+	if len(ratioRows) == 0 {
+		return run.NativeProgress{}, false
+	}
+	_, _, _, ratio, _ := aggregatesOf(ratioRows[0].points)
+	np := run.NativeProgress{Ratio: ratio, At: end}
+	current, total := last("stroppy_progress_current"), last("stroppy_progress_total")
+	for _, row := range rows("stroppy_progress_activity_active") {
+		_, _, _, active, _ := aggregatesOf(row.points)
+		if active < 1 {
+			continue
+		}
+		l := row.labels
+		src := run.ProgressSource{Step: l["step"], Activity: l["activity"], Unit: l["unit"], Active: true, Current: current[sourceKey(l)]}
+		if w, err := strconv.Atoi(l["worker"]); err == nil {
+			src.Worker = w
+		}
+		if t, ok := total[sourceKey(l)]; ok {
+			src.Total = &t
+		}
+		np.Sources = append(np.Sources, src)
+	}
+	return np, true
+}
+
+// sourceKey identifies one progress source across the current/total/active
+// gauges, which share the step/worker/unit/activity labels.
+func sourceKey(l map[string]string) string {
+	return l["step"] + "\x00" + l["worker"] + "\x00" + l["unit"] + "\x00" + l["activity"]
 }
 
 // sumSeries folds parallel series into one line: values at the same

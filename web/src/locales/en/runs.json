@@ -709,5 +709,17 @@
     "preparing": "Preparing data",
     "load": "Load",
     "step": "step {{step}}"
+  },
+  "activity": {
+    "title": "Current activity",
+    "count": "{{done}} / {{total}} {{unit}}",
+    "countUnknown": "{{done}} {{unit}}",
+    "units": {
+      "rows": "rows",
+      "tables": "tables",
+      "queries": "queries",
+      "iterations": "iterations",
+      "refresh_pairs": "refresh pairs"
+    }
   }
 }

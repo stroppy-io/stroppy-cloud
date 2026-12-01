@@ -11490,6 +11490,47 @@ func (s *MetricValue) SetAvg(val OptFloat64) {
 	s.Avg = val
 }
 
+// Stroppy's own workload progress (6.5.0), sampled from the metric store while the run is live.
+// `ratio` is a heuristic 0..1 estimate over the whole workload — not a success rate or a runtime
+// prediction. Absent until the store has it (older stroppy, or before the workload).
+// Ref: #/components/schemas/NativeProgress
+type NativeProgress struct {
+	Ratio float64 `json:"ratio"`
+	// When the sample was read.
+	At      time.Time        `json:"at"`
+	Sources []ProgressSource `json:"sources"`
+}
+
+// GetRatio returns the value of Ratio.
+func (s *NativeProgress) GetRatio() float64 {
+	return s.Ratio
+}
+
+// GetAt returns the value of At.
+func (s *NativeProgress) GetAt() time.Time {
+	return s.At
+}
+
+// GetSources returns the value of Sources.
+func (s *NativeProgress) GetSources() []ProgressSource {
+	return s.Sources
+}
+
+// SetRatio sets the value of Ratio.
+func (s *NativeProgress) SetRatio(val float64) {
+	s.Ratio = val
+}
+
+// SetAt sets the value of At.
+func (s *NativeProgress) SetAt(val time.Time) {
+	s.At = val
+}
+
+// SetSources sets the value of Sources.
+func (s *NativeProgress) SetSources(val []ProgressSource) {
+	s.Sources = val
+}
+
 // NewNilDateTime returns new NilDateTime with value set to v.
 func NewNilDateTime(v time.Time) NilDateTime {
 	return NilDateTime{
@@ -14601,6 +14642,52 @@ func (o OptMetricSeriesFn) Get() (v MetricSeriesFn, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptMetricSeriesFn) Or(d MetricSeriesFn) MetricSeriesFn {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptNativeProgress returns new OptNativeProgress with value set to v.
+func NewOptNativeProgress(v NativeProgress) OptNativeProgress {
+	return OptNativeProgress{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptNativeProgress is optional NativeProgress.
+type OptNativeProgress struct {
+	Value NativeProgress
+	Set   bool
+}
+
+// IsSet returns true if OptNativeProgress was set.
+func (o OptNativeProgress) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptNativeProgress) Reset() {
+	var v NativeProgress
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptNativeProgress) SetTo(v NativeProgress) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptNativeProgress) Get() (v NativeProgress, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptNativeProgress) Or(d NativeProgress) NativeProgress {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -20906,6 +20993,104 @@ func (s *ProblemStatusCode) SetResponse(val Problem) {
 	s.Response = val
 }
 
+// One activity stroppy is working on inside a step.
+// Ref: #/components/schemas/ProgressSource
+type ProgressSource struct {
+	// Stroppy step id, e.g. `load_data`, `full/run_1/power_queries`.
+	Step string `json:"step"`
+	// Named activity inside the step: a table being loaded, a query being run.
+	Activity OptString `json:"activity"`
+	// Unit of work: rows, tables, queries, iterations, refresh_pairs.
+	Unit   string `json:"unit"`
+	Worker OptInt `json:"worker"`
+	// Work done so far.
+	Current float64 `json:"current"`
+	// Total work.
+	Total          OptFloat64 `json:"total"`
+	Active         bool       `json:"active"`
+	ElapsedSeconds OptFloat64 `json:"elapsed_seconds"`
+}
+
+// GetStep returns the value of Step.
+func (s *ProgressSource) GetStep() string {
+	return s.Step
+}
+
+// GetActivity returns the value of Activity.
+func (s *ProgressSource) GetActivity() OptString {
+	return s.Activity
+}
+
+// GetUnit returns the value of Unit.
+func (s *ProgressSource) GetUnit() string {
+	return s.Unit
+}
+
+// GetWorker returns the value of Worker.
+func (s *ProgressSource) GetWorker() OptInt {
+	return s.Worker
+}
+
+// GetCurrent returns the value of Current.
+func (s *ProgressSource) GetCurrent() float64 {
+	return s.Current
+}
+
+// GetTotal returns the value of Total.
+func (s *ProgressSource) GetTotal() OptFloat64 {
+	return s.Total
+}
+
+// GetActive returns the value of Active.
+func (s *ProgressSource) GetActive() bool {
+	return s.Active
+}
+
+// GetElapsedSeconds returns the value of ElapsedSeconds.
+func (s *ProgressSource) GetElapsedSeconds() OptFloat64 {
+	return s.ElapsedSeconds
+}
+
+// SetStep sets the value of Step.
+func (s *ProgressSource) SetStep(val string) {
+	s.Step = val
+}
+
+// SetActivity sets the value of Activity.
+func (s *ProgressSource) SetActivity(val OptString) {
+	s.Activity = val
+}
+
+// SetUnit sets the value of Unit.
+func (s *ProgressSource) SetUnit(val string) {
+	s.Unit = val
+}
+
+// SetWorker sets the value of Worker.
+func (s *ProgressSource) SetWorker(val OptInt) {
+	s.Worker = val
+}
+
+// SetCurrent sets the value of Current.
+func (s *ProgressSource) SetCurrent(val float64) {
+	s.Current = val
+}
+
+// SetTotal sets the value of Total.
+func (s *ProgressSource) SetTotal(val OptFloat64) {
+	s.Total = val
+}
+
+// SetActive sets the value of Active.
+func (s *ProgressSource) SetActive(val bool) {
+	s.Active = val
+}
+
+// SetElapsedSeconds sets the value of ElapsedSeconds.
+func (s *ProgressSource) SetElapsedSeconds(val OptFloat64) {
+	s.ElapsedSeconds = val
+}
+
 // Ref: #/components/schemas/Protocol
 type Protocol string
 
@@ -27034,7 +27219,8 @@ type RunSummary struct {
 	// finished steps.
 	PhaseProgressPct OptFloat64 `json:"phase_progress_pct"`
 	// Current workload segment while running.
-	Segment OptString `json:"segment"`
+	Segment        OptString         `json:"segment"`
+	NativeProgress OptNativeProgress `json:"native_progress"`
 	// Where the workload's planned time starts (read-time): the workload phase's start shifted past the
 	// running segment's data preparation. With `expected_finish_at` it gives the workload's progress at
 	// any instant: (now − workload_from) / (expected_finish_at − workload_from).
@@ -27122,6 +27308,11 @@ func (s *RunSummary) GetPhaseProgressPct() OptFloat64 {
 // GetSegment returns the value of Segment.
 func (s *RunSummary) GetSegment() OptString {
 	return s.Segment
+}
+
+// GetNativeProgress returns the value of NativeProgress.
+func (s *RunSummary) GetNativeProgress() OptNativeProgress {
+	return s.NativeProgress
 }
 
 // GetWorkloadFrom returns the value of WorkloadFrom.
@@ -27212,6 +27403,11 @@ func (s *RunSummary) SetPhaseProgressPct(val OptFloat64) {
 // SetSegment sets the value of Segment.
 func (s *RunSummary) SetSegment(val OptString) {
 	s.Segment = val
+}
+
+// SetNativeProgress sets the value of NativeProgress.
+func (s *RunSummary) SetNativeProgress(val OptNativeProgress) {
+	s.NativeProgress = val
 }
 
 // SetWorkloadFrom sets the value of WorkloadFrom.
