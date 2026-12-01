@@ -20,6 +20,7 @@ type recoveryRepo struct {
 	r        Run
 	writeErr error
 	events   map[int64]Event
+	native   *NativeProgress
 }
 
 func (m *recoveryRepo) ByID(context.Context, uuid.UUID) (Run, error) { return m.r, nil }
@@ -51,6 +52,11 @@ func (m *recoveryRepo) SetResult(_ context.Context, _ uuid.UUID, raw json.RawMes
 }
 func (m *recoveryRepo) SetKeep(_ context.Context, _ uuid.UUID, kept bool, until *time.Time) error {
 	m.r.StandKept, m.r.KeepUntil = kept, until
+	return nil
+}
+func (m *recoveryRepo) SetNativeProgress(_ context.Context, _ uuid.UUID, np *NativeProgress) error {
+	m.native = np
+	m.r.Summary.NativeProgress = np
 	return nil
 }
 

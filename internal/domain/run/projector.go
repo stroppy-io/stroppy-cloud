@@ -270,11 +270,13 @@ func (p *Projector) follow(ctx context.Context, l Live) {
 		// the next tick retries.
 		p.log.Debug("projector: events", xlog.String("run", r.ID.String()), xlog.Error("error", err))
 	}
+	// The window ends by closing the stream (stream.Err() is its deadline),
+	// so sample progress before that return: a live workload shows real work.
+	if !finished && status == StatusRunning && curPhase == PhaseWorkload {
+		p.sampleProgress(ctx, sctx, r)
+	}
 	if finished || stream.Err() != nil {
 		return
-	}
-	if status == StatusRunning && curPhase == PhaseWorkload {
-		p.sampleProgress(ctx, sctx, r)
 	}
 	// Stream closed without a terminal event: ask once.
 	st, err := p.graphene.RunStatus(sctx, r.GrapheneID())

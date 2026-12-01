@@ -68,3 +68,26 @@ func TestFollowWindowEndsReadingNotWriting(t *testing.T) {
 		t.Fatalf("a window that ended normally asked the run status %d times", graphene.statusCalls)
 	}
 }
+
+// A live workload's native progress is sampled even though the event stream
+// ends by its window deadline (stream.Err() != nil): the percent and the
+// activity panel must reach the run while it works, not only at its end.
+func TestFollowSamplesNativeProgressOnWindowClose(t *testing.T) {
+	t.Parallel()
+	base, g, p := recoveryFixture()
+	now := time.Now().UTC()
+	base.r.Status = StatusRunning
+	base.r.Phase = PhaseWorkload
+	base.r.StartedAt = &now
+	graphene := &lateGraphene{recoveryGraphene: g}
+	graphene.events = nil // no events; the window just closes
+	p.repo, p.graphene = base, graphene
+	p.window, p.grace = 20*time.Millisecond, time.Second
+	p.telemetry = &fakeTelemetry{progress: &NativeProgress{Ratio: 0.4, At: now}}
+
+	p.follow(context.Background(), Live{ID: base.r.ID})
+
+	if base.native == nil || base.native.Ratio != 0.4 {
+		t.Fatalf("native progress not sampled on window close: %+v", base.native)
+	}
+}
