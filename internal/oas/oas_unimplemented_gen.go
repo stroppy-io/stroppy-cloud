@@ -76,6 +76,15 @@ func (UnimplementedHandler) AdminListAudit(ctx context.Context, params AdminList
 	return r, ht.ErrNotImplemented
 }
 
+// AdminListPacks implements adminListPacks operation.
+//
+// Every package of every area with its versions.
+//
+// GET /api/v1/admin/packs
+func (UnimplementedHandler) AdminListPacks(ctx context.Context) (r *AdminListPacksOK, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // AdminListRuns implements adminListRuns operation.
 //
 // Runs across all tenants (queue view).
@@ -109,6 +118,15 @@ func (UnimplementedHandler) AdminListUsers(ctx context.Context, params AdminList
 //
 // PATCH /api/v1/admin/users/{userId}
 func (UnimplementedHandler) AdminPatchUser(ctx context.Context, req *AdminPatchUserReq, params AdminPatchUserParams) (r *AdminUser, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// AdminPublishPack implements adminPublishPack operation.
+//
+// Publish into the shared stroppy/* area (our CI). Same pipeline as the tenant door.
+//
+// POST /api/v1/admin/packs:publish
+func (UnimplementedHandler) AdminPublishPack(ctx context.Context, req *PackPublishRequest) (r *PackPublishResult, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -582,6 +600,24 @@ func (UnimplementedHandler) GetMe(ctx context.Context) (r *Me, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
+// GetPack implements getPack operation.
+//
+// One package with its versions (newest first).
+//
+// GET /api/v1/t/{slug}/packs/{owner}/{name}
+func (UnimplementedHandler) GetPack(ctx context.Context, params GetPackParams) (r *PackPackage, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// GetPackRelease implements getPackRelease operation.
+//
+// A version: manifest, tests, files by sha256, closure, yank.
+//
+// GET /api/v1/t/{slug}/packs/{owner}/{name}/{version}
+func (UnimplementedHandler) GetPackRelease(ctx context.Context, params GetPackReleaseParams) (r *PackRelease, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // GetProviderProfile implements getProviderProfile operation.
 //
 // Provider profile.
@@ -961,6 +997,15 @@ func (UnimplementedHandler) ListMyTokens(ctx context.Context) (r *ListMyTokensOK
 	return r, ht.ErrNotImplemented
 }
 
+// ListPacks implements listPacks operation.
+//
+// Packages the tenant sees — the shared stroppy/* area and its own.
+//
+// GET /api/v1/t/{slug}/packs
+func (UnimplementedHandler) ListPacks(ctx context.Context, params ListPacksParams) (r *ListPacksOK, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // ListProviderProfiles implements listProviderProfiles operation.
 //
 // Provider profiles.
@@ -1304,6 +1349,17 @@ func (UnimplementedHandler) PreviewWorkload(ctx context.Context, req *WorkloadWr
 	return r, ht.ErrNotImplemented
 }
 
+// PublishPack implements publishPack operation.
+//
+// Publish a package version (X.Y.Z or X.Y.Z-rc.N from pack.star) into the tenant's area. Resolves
+// the closure, evaluates, runs the §7.3 checks and the *_test.star; nothing is stored unless
+// everything passes.
+//
+// POST /api/v1/t/{slug}/packs:publish
+func (UnimplementedHandler) PublishPack(ctx context.Context, req *PackPublishRequest, params PublishPackParams) (r *PackPublishResult, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // QueryRunLogs implements queryRunLogs operation.
 //
 // Typed log query through Graphene, scoped to the run.
@@ -1409,6 +1465,16 @@ func (UnimplementedHandler) ReplayWebhookDelivery(ctx context.Context, params Re
 //
 // POST /api/v1/t/{slug}/runs/{id}:rerun
 func (UnimplementedHandler) RerunRun(ctx context.Context, req OptRerunRunReq, params RerunRunParams) (r *Run, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// ResolvePack implements resolvePack operation.
+//
+// Resolve a package with its dependencies by MVS into a pinned closure (owner/name@vN -> version +
+// files by sha256). A foreign name is not found.
+//
+// POST /api/v1/t/{slug}/packs:resolve
+func (UnimplementedHandler) ResolvePack(ctx context.Context, req *PackResolveRequest, params ResolvePackParams) (r *PackClosure, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -1571,6 +1637,15 @@ func (UnimplementedHandler) ValidateTest(ctx context.Context, req *TestWrite, pa
 //
 // POST /api/v1/t/{slug}/providers/{id}:verify
 func (UnimplementedHandler) VerifyProviderProfile(ctx context.Context, params VerifyProviderProfileParams) (r *ProviderProfile, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// YankPack implements yankPack operation.
+//
+// Yank a version with a reason. New resolves skip it; pinned runs keep working. Admin+.
+//
+// POST /api/v1/t/{slug}/packs/{owner}/{name}/{version}:yank
+func (UnimplementedHandler) YankPack(ctx context.Context, req *PackYankRequest, params YankPackParams) (r *PackRelease, _ error) {
 	return r, ht.ErrNotImplemented
 }
 

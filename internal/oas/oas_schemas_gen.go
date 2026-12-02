@@ -31,6 +31,20 @@ func (s *AdminAssignOwnerReq) SetUserID(val string) {
 	s.UserID = val
 }
 
+type AdminListPacksOK struct {
+	Data []PackPackage `json:"data"`
+}
+
+// GetData returns the value of Data.
+func (s *AdminListPacksOK) GetData() []PackPackage {
+	return s.Data
+}
+
+// SetData sets the value of Data.
+func (s *AdminListPacksOK) SetData(val []PackPackage) {
+	s.Data = val
+}
+
 type AdminListRunsOK struct {
 	Data []AdminListRunsOKDataItem `json:"data"`
 	Meta PageMeta                  `json:"meta"`
@@ -2267,6 +2281,8 @@ const (
 	AuditActionWorkloadCreate         AuditAction = "workload.create"
 	AuditActionWorkloadDelete         AuditAction = "workload.delete"
 	AuditActionWorkloadUpdate         AuditAction = "workload.update"
+	AuditActionPackPublish            AuditAction = "pack.publish"
+	AuditActionPackYank               AuditAction = "pack.yank"
 )
 
 // AllValues returns all AuditAction values.
@@ -2326,6 +2342,8 @@ func (AuditAction) AllValues() []AuditAction {
 		AuditActionWorkloadCreate,
 		AuditActionWorkloadDelete,
 		AuditActionWorkloadUpdate,
+		AuditActionPackPublish,
+		AuditActionPackYank,
 	}
 }
 
@@ -2439,6 +2457,10 @@ func (s AuditAction) MarshalText() ([]byte, error) {
 	case AuditActionWorkloadDelete:
 		return []byte(s), nil
 	case AuditActionWorkloadUpdate:
+		return []byte(s), nil
+	case AuditActionPackPublish:
+		return []byte(s), nil
+	case AuditActionPackYank:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -2609,6 +2631,12 @@ func (s *AuditAction) UnmarshalText(data []byte) error {
 		return nil
 	case AuditActionWorkloadUpdate:
 		*s = AuditActionWorkloadUpdate
+		return nil
+	case AuditActionPackPublish:
+		*s = AuditActionPackPublish
+		return nil
+	case AuditActionPackYank:
+		*s = AuditActionPackYank
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -2892,6 +2920,7 @@ const (
 	AuditTargetKindUser           AuditTargetKind = "user"
 	AuditTargetKindWebhook        AuditTargetKind = "webhook"
 	AuditTargetKindWorkload       AuditTargetKind = "workload"
+	AuditTargetKindPackage        AuditTargetKind = "package"
 )
 
 // AllValues returns all AuditTargetKind values.
@@ -2913,6 +2942,7 @@ func (AuditTargetKind) AllValues() []AuditTargetKind {
 		AuditTargetKindUser,
 		AuditTargetKindWebhook,
 		AuditTargetKindWorkload,
+		AuditTargetKindPackage,
 	}
 }
 
@@ -2950,6 +2980,8 @@ func (s AuditTargetKind) MarshalText() ([]byte, error) {
 	case AuditTargetKindWebhook:
 		return []byte(s), nil
 	case AuditTargetKindWorkload:
+		return []byte(s), nil
+	case AuditTargetKindPackage:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -3006,6 +3038,9 @@ func (s *AuditTargetKind) UnmarshalText(data []byte) error {
 		return nil
 	case AuditTargetKindWorkload:
 		*s = AuditTargetKindWorkload
+		return nil
+	case AuditTargetKindPackage:
+		*s = AuditTargetKindPackage
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -5505,6 +5540,12 @@ const (
 	ErrorReasonOwnerRoleByTransferOnly             ErrorReason = "owner_role_by_transfer_only"
 	ErrorReasonPatroniImageRequired                ErrorReason = "patroni_image_required"
 	ErrorReasonPatroniRequiresHaproxy              ErrorReason = "patroni_requires_haproxy"
+	ErrorReasonPackAbiUnsupported                  ErrorReason = "pack_abi_unsupported"
+	ErrorReasonPackAlreadyPublished                ErrorReason = "pack_already_published"
+	ErrorReasonPackNotFound                        ErrorReason = "pack_not_found"
+	ErrorReasonPackScopeForbidden                  ErrorReason = "pack_scope_forbidden"
+	ErrorReasonPackVersionInvalid                  ErrorReason = "pack_version_invalid"
+	ErrorReasonPackYanked                          ErrorReason = "pack_yanked"
 	ErrorReasonPdfExportIsNotAvailableYet          ErrorReason = "pdf_export_is_not_available_yet"
 	ErrorReasonPicodataDataExceedsMemtx            ErrorReason = "picodata_data_exceeds_memtx"
 	ErrorReasonPicodataScaleExceedsMemory          ErrorReason = "picodata_scale_exceeds_memory"
@@ -5747,6 +5788,12 @@ func (ErrorReason) AllValues() []ErrorReason {
 		ErrorReasonOwnerRoleByTransferOnly,
 		ErrorReasonPatroniImageRequired,
 		ErrorReasonPatroniRequiresHaproxy,
+		ErrorReasonPackAbiUnsupported,
+		ErrorReasonPackAlreadyPublished,
+		ErrorReasonPackNotFound,
+		ErrorReasonPackScopeForbidden,
+		ErrorReasonPackVersionInvalid,
+		ErrorReasonPackYanked,
 		ErrorReasonPdfExportIsNotAvailableYet,
 		ErrorReasonPicodataDataExceedsMemtx,
 		ErrorReasonPicodataScaleExceedsMemory,
@@ -6087,6 +6134,18 @@ func (s ErrorReason) MarshalText() ([]byte, error) {
 	case ErrorReasonPatroniImageRequired:
 		return []byte(s), nil
 	case ErrorReasonPatroniRequiresHaproxy:
+		return []byte(s), nil
+	case ErrorReasonPackAbiUnsupported:
+		return []byte(s), nil
+	case ErrorReasonPackAlreadyPublished:
+		return []byte(s), nil
+	case ErrorReasonPackNotFound:
+		return []byte(s), nil
+	case ErrorReasonPackScopeForbidden:
+		return []byte(s), nil
+	case ErrorReasonPackVersionInvalid:
+		return []byte(s), nil
+	case ErrorReasonPackYanked:
 		return []byte(s), nil
 	case ErrorReasonPdfExportIsNotAvailableYet:
 		return []byte(s), nil
@@ -6667,6 +6726,24 @@ func (s *ErrorReason) UnmarshalText(data []byte) error {
 		return nil
 	case ErrorReasonPatroniRequiresHaproxy:
 		*s = ErrorReasonPatroniRequiresHaproxy
+		return nil
+	case ErrorReasonPackAbiUnsupported:
+		*s = ErrorReasonPackAbiUnsupported
+		return nil
+	case ErrorReasonPackAlreadyPublished:
+		*s = ErrorReasonPackAlreadyPublished
+		return nil
+	case ErrorReasonPackNotFound:
+		*s = ErrorReasonPackNotFound
+		return nil
+	case ErrorReasonPackScopeForbidden:
+		*s = ErrorReasonPackScopeForbidden
+		return nil
+	case ErrorReasonPackVersionInvalid:
+		*s = ErrorReasonPackVersionInvalid
+		return nil
+	case ErrorReasonPackYanked:
+		*s = ErrorReasonPackYanked
 		return nil
 	case ErrorReasonPdfExportIsNotAvailableYet:
 		*s = ErrorReasonPdfExportIsNotAvailableYet
@@ -8956,6 +9033,20 @@ func (s *ListMyTokensOK) GetData() []ApiToken {
 
 // SetData sets the value of Data.
 func (s *ListMyTokensOK) SetData(val []ApiToken) {
+	s.Data = val
+}
+
+type ListPacksOK struct {
+	Data []PackPackage `json:"data"`
+}
+
+// GetData returns the value of Data.
+func (s *ListPacksOK) GetData() []PackPackage {
+	return s.Data
+}
+
+// SetData sets the value of Data.
+func (s *ListPacksOK) SetData(val []PackPackage) {
 	s.Data = val
 }
 
@@ -15084,6 +15175,190 @@ func (o OptOrder) Or(d Order) Order {
 	return d
 }
 
+// NewOptPackDiagnosticParams returns new OptPackDiagnosticParams with value set to v.
+func NewOptPackDiagnosticParams(v PackDiagnosticParams) OptPackDiagnosticParams {
+	return OptPackDiagnosticParams{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptPackDiagnosticParams is optional PackDiagnosticParams.
+type OptPackDiagnosticParams struct {
+	Value PackDiagnosticParams
+	Set   bool
+}
+
+// IsSet returns true if OptPackDiagnosticParams was set.
+func (o OptPackDiagnosticParams) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptPackDiagnosticParams) Reset() {
+	var v PackDiagnosticParams
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptPackDiagnosticParams) SetTo(v PackDiagnosticParams) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptPackDiagnosticParams) Get() (v PackDiagnosticParams, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptPackDiagnosticParams) Or(d PackDiagnosticParams) PackDiagnosticParams {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptPackResolveRequestDeps returns new OptPackResolveRequestDeps with value set to v.
+func NewOptPackResolveRequestDeps(v PackResolveRequestDeps) OptPackResolveRequestDeps {
+	return OptPackResolveRequestDeps{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptPackResolveRequestDeps is optional PackResolveRequestDeps.
+type OptPackResolveRequestDeps struct {
+	Value PackResolveRequestDeps
+	Set   bool
+}
+
+// IsSet returns true if OptPackResolveRequestDeps was set.
+func (o OptPackResolveRequestDeps) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptPackResolveRequestDeps) Reset() {
+	var v PackResolveRequestDeps
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptPackResolveRequestDeps) SetTo(v PackResolveRequestDeps) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptPackResolveRequestDeps) Get() (v PackResolveRequestDeps, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptPackResolveRequestDeps) Or(d PackResolveRequestDeps) PackResolveRequestDeps {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptPackSource returns new OptPackSource with value set to v.
+func NewOptPackSource(v PackSource) OptPackSource {
+	return OptPackSource{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptPackSource is optional PackSource.
+type OptPackSource struct {
+	Value PackSource
+	Set   bool
+}
+
+// IsSet returns true if OptPackSource was set.
+func (o OptPackSource) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptPackSource) Reset() {
+	var v PackSource
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptPackSource) SetTo(v PackSource) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptPackSource) Get() (v PackSource, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptPackSource) Or(d PackSource) PackSource {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptPackSourceLabels returns new OptPackSourceLabels with value set to v.
+func NewOptPackSourceLabels(v PackSourceLabels) OptPackSourceLabels {
+	return OptPackSourceLabels{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptPackSourceLabels is optional PackSourceLabels.
+type OptPackSourceLabels struct {
+	Value PackSourceLabels
+	Set   bool
+}
+
+// IsSet returns true if OptPackSourceLabels was set.
+func (o OptPackSourceLabels) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptPackSourceLabels) Reset() {
+	var v PackSourceLabels
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptPackSourceLabels) SetTo(v PackSourceLabels) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptPackSourceLabels) Get() (v PackSourceLabels, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptPackSourceLabels) Or(d PackSourceLabels) PackSourceLabels {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptPipelineSummary returns new OptPipelineSummary with value set to v.
 func NewOptPipelineSummary(v PipelineSummary) OptPipelineSummary {
 	return OptPipelineSummary{
@@ -20597,6 +20872,2015 @@ func (s *Order) UnmarshalText(data []byte) error {
 	default:
 		return errors.Errorf("invalid value: %q", data)
 	}
+}
+
+// Ref: #/components/schemas/PackAlert
+type PackAlert struct {
+	Key     string         `json:"key"`
+	Measure string         `json:"measure"`
+	Above   OptFloat64     `json:"above"`
+	Below   OptFloat64     `json:"below"`
+	Level   PackAlertLevel `json:"level"`
+	Hold    string         `json:"hold"`
+}
+
+// GetKey returns the value of Key.
+func (s *PackAlert) GetKey() string {
+	return s.Key
+}
+
+// GetMeasure returns the value of Measure.
+func (s *PackAlert) GetMeasure() string {
+	return s.Measure
+}
+
+// GetAbove returns the value of Above.
+func (s *PackAlert) GetAbove() OptFloat64 {
+	return s.Above
+}
+
+// GetBelow returns the value of Below.
+func (s *PackAlert) GetBelow() OptFloat64 {
+	return s.Below
+}
+
+// GetLevel returns the value of Level.
+func (s *PackAlert) GetLevel() PackAlertLevel {
+	return s.Level
+}
+
+// GetHold returns the value of Hold.
+func (s *PackAlert) GetHold() string {
+	return s.Hold
+}
+
+// SetKey sets the value of Key.
+func (s *PackAlert) SetKey(val string) {
+	s.Key = val
+}
+
+// SetMeasure sets the value of Measure.
+func (s *PackAlert) SetMeasure(val string) {
+	s.Measure = val
+}
+
+// SetAbove sets the value of Above.
+func (s *PackAlert) SetAbove(val OptFloat64) {
+	s.Above = val
+}
+
+// SetBelow sets the value of Below.
+func (s *PackAlert) SetBelow(val OptFloat64) {
+	s.Below = val
+}
+
+// SetLevel sets the value of Level.
+func (s *PackAlert) SetLevel(val PackAlertLevel) {
+	s.Level = val
+}
+
+// SetHold sets the value of Hold.
+func (s *PackAlert) SetHold(val string) {
+	s.Hold = val
+}
+
+type PackAlertLevel string
+
+const (
+	PackAlertLevelWarn PackAlertLevel = "warn"
+	PackAlertLevelFail PackAlertLevel = "fail"
+)
+
+// AllValues returns all PackAlertLevel values.
+func (PackAlertLevel) AllValues() []PackAlertLevel {
+	return []PackAlertLevel{
+		PackAlertLevelWarn,
+		PackAlertLevelFail,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s PackAlertLevel) MarshalText() ([]byte, error) {
+	switch s {
+	case PackAlertLevelWarn:
+		return []byte(s), nil
+	case PackAlertLevelFail:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *PackAlertLevel) UnmarshalText(data []byte) error {
+	switch PackAlertLevel(data) {
+	case PackAlertLevelWarn:
+		*s = PackAlertLevelWarn
+		return nil
+	case PackAlertLevelFail:
+		*s = PackAlertLevelFail
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// A publication check (§7.3) or evaluation failure; the server's list (pipelines/pack/check) equals
+// this enum. The UI shows its own text.
+// Ref: #/components/schemas/PackCheckCode
+type PackCheckCode string
+
+const (
+	PackCheckCodeKeyInvalid       PackCheckCode = "key_invalid"
+	PackCheckCodeKeyDuplicate     PackCheckCode = "key_duplicate"
+	PackCheckCodeKeyReserved      PackCheckCode = "key_reserved"
+	PackCheckCodeNotInTest        PackCheckCode = "not_in_test"
+	PackCheckCodePassedTwice      PackCheckCode = "passed_twice"
+	PackCheckCodeNameKeyMismatch  PackCheckCode = "name_key_mismatch"
+	PackCheckCodeTextMissing      PackCheckCode = "text_missing"
+	PackCheckCodeQueryInvalid     PackCheckCode = "query_invalid"
+	PackCheckCodeParamsMismatch   PackCheckCode = "params_mismatch"
+	PackCheckCodeFieldUnknown     PackCheckCode = "field_unknown"
+	PackCheckCodePauseInRelease   PackCheckCode = "pause_in_release"
+	PackCheckCodeEvaluationFailed PackCheckCode = "evaluation_failed"
+	PackCheckCodeTestFailed       PackCheckCode = "test_failed"
+	PackCheckCodeNoTest           PackCheckCode = "no_test"
+	PackCheckCodeLocaleInvalid    PackCheckCode = "locale_invalid"
+	PackCheckCodeCountUnknown     PackCheckCode = "count_unknown"
+)
+
+// AllValues returns all PackCheckCode values.
+func (PackCheckCode) AllValues() []PackCheckCode {
+	return []PackCheckCode{
+		PackCheckCodeKeyInvalid,
+		PackCheckCodeKeyDuplicate,
+		PackCheckCodeKeyReserved,
+		PackCheckCodeNotInTest,
+		PackCheckCodePassedTwice,
+		PackCheckCodeNameKeyMismatch,
+		PackCheckCodeTextMissing,
+		PackCheckCodeQueryInvalid,
+		PackCheckCodeParamsMismatch,
+		PackCheckCodeFieldUnknown,
+		PackCheckCodePauseInRelease,
+		PackCheckCodeEvaluationFailed,
+		PackCheckCodeTestFailed,
+		PackCheckCodeNoTest,
+		PackCheckCodeLocaleInvalid,
+		PackCheckCodeCountUnknown,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s PackCheckCode) MarshalText() ([]byte, error) {
+	switch s {
+	case PackCheckCodeKeyInvalid:
+		return []byte(s), nil
+	case PackCheckCodeKeyDuplicate:
+		return []byte(s), nil
+	case PackCheckCodeKeyReserved:
+		return []byte(s), nil
+	case PackCheckCodeNotInTest:
+		return []byte(s), nil
+	case PackCheckCodePassedTwice:
+		return []byte(s), nil
+	case PackCheckCodeNameKeyMismatch:
+		return []byte(s), nil
+	case PackCheckCodeTextMissing:
+		return []byte(s), nil
+	case PackCheckCodeQueryInvalid:
+		return []byte(s), nil
+	case PackCheckCodeParamsMismatch:
+		return []byte(s), nil
+	case PackCheckCodeFieldUnknown:
+		return []byte(s), nil
+	case PackCheckCodePauseInRelease:
+		return []byte(s), nil
+	case PackCheckCodeEvaluationFailed:
+		return []byte(s), nil
+	case PackCheckCodeTestFailed:
+		return []byte(s), nil
+	case PackCheckCodeNoTest:
+		return []byte(s), nil
+	case PackCheckCodeLocaleInvalid:
+		return []byte(s), nil
+	case PackCheckCodeCountUnknown:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *PackCheckCode) UnmarshalText(data []byte) error {
+	switch PackCheckCode(data) {
+	case PackCheckCodeKeyInvalid:
+		*s = PackCheckCodeKeyInvalid
+		return nil
+	case PackCheckCodeKeyDuplicate:
+		*s = PackCheckCodeKeyDuplicate
+		return nil
+	case PackCheckCodeKeyReserved:
+		*s = PackCheckCodeKeyReserved
+		return nil
+	case PackCheckCodeNotInTest:
+		*s = PackCheckCodeNotInTest
+		return nil
+	case PackCheckCodePassedTwice:
+		*s = PackCheckCodePassedTwice
+		return nil
+	case PackCheckCodeNameKeyMismatch:
+		*s = PackCheckCodeNameKeyMismatch
+		return nil
+	case PackCheckCodeTextMissing:
+		*s = PackCheckCodeTextMissing
+		return nil
+	case PackCheckCodeQueryInvalid:
+		*s = PackCheckCodeQueryInvalid
+		return nil
+	case PackCheckCodeParamsMismatch:
+		*s = PackCheckCodeParamsMismatch
+		return nil
+	case PackCheckCodeFieldUnknown:
+		*s = PackCheckCodeFieldUnknown
+		return nil
+	case PackCheckCodePauseInRelease:
+		*s = PackCheckCodePauseInRelease
+		return nil
+	case PackCheckCodeEvaluationFailed:
+		*s = PackCheckCodeEvaluationFailed
+		return nil
+	case PackCheckCodeTestFailed:
+		*s = PackCheckCodeTestFailed
+		return nil
+	case PackCheckCodeNoTest:
+		*s = PackCheckCodeNoTest
+		return nil
+	case PackCheckCodeLocaleInvalid:
+		*s = PackCheckCodeLocaleInvalid
+		return nil
+	case PackCheckCodeCountUnknown:
+		*s = PackCheckCodeCountUnknown
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Ref: #/components/schemas/PackClosure
+type PackClosure struct {
+	Closure PackClosureClosure `json:"closure"`
+}
+
+// GetClosure returns the value of Closure.
+func (s *PackClosure) GetClosure() PackClosureClosure {
+	return s.Closure
+}
+
+// SetClosure sets the value of Closure.
+func (s *PackClosure) SetClosure(val PackClosureClosure) {
+	s.Closure = val
+}
+
+type PackClosureClosure map[string]PackPinnedModule
+
+func (s *PackClosureClosure) init() PackClosureClosure {
+	m := *s
+	if m == nil {
+		m = map[string]PackPinnedModule{}
+		*s = m
+	}
+	return m
+}
+
+// Ref: #/components/schemas/PackDiagnostic
+type PackDiagnostic struct {
+	Severity PackDiagnosticSeverity  `json:"severity"`
+	Code     PackCheckCode           `json:"code"`
+	File     string                  `json:"file"`
+	Line     int                     `json:"line"`
+	Col      int                     `json:"col"`
+	Message  string                  `json:"message"`
+	Params   OptPackDiagnosticParams `json:"params"`
+}
+
+// GetSeverity returns the value of Severity.
+func (s *PackDiagnostic) GetSeverity() PackDiagnosticSeverity {
+	return s.Severity
+}
+
+// GetCode returns the value of Code.
+func (s *PackDiagnostic) GetCode() PackCheckCode {
+	return s.Code
+}
+
+// GetFile returns the value of File.
+func (s *PackDiagnostic) GetFile() string {
+	return s.File
+}
+
+// GetLine returns the value of Line.
+func (s *PackDiagnostic) GetLine() int {
+	return s.Line
+}
+
+// GetCol returns the value of Col.
+func (s *PackDiagnostic) GetCol() int {
+	return s.Col
+}
+
+// GetMessage returns the value of Message.
+func (s *PackDiagnostic) GetMessage() string {
+	return s.Message
+}
+
+// GetParams returns the value of Params.
+func (s *PackDiagnostic) GetParams() OptPackDiagnosticParams {
+	return s.Params
+}
+
+// SetSeverity sets the value of Severity.
+func (s *PackDiagnostic) SetSeverity(val PackDiagnosticSeverity) {
+	s.Severity = val
+}
+
+// SetCode sets the value of Code.
+func (s *PackDiagnostic) SetCode(val PackCheckCode) {
+	s.Code = val
+}
+
+// SetFile sets the value of File.
+func (s *PackDiagnostic) SetFile(val string) {
+	s.File = val
+}
+
+// SetLine sets the value of Line.
+func (s *PackDiagnostic) SetLine(val int) {
+	s.Line = val
+}
+
+// SetCol sets the value of Col.
+func (s *PackDiagnostic) SetCol(val int) {
+	s.Col = val
+}
+
+// SetMessage sets the value of Message.
+func (s *PackDiagnostic) SetMessage(val string) {
+	s.Message = val
+}
+
+// SetParams sets the value of Params.
+func (s *PackDiagnostic) SetParams(val OptPackDiagnosticParams) {
+	s.Params = val
+}
+
+type PackDiagnosticParams map[string]string
+
+func (s *PackDiagnosticParams) init() PackDiagnosticParams {
+	m := *s
+	if m == nil {
+		m = map[string]string{}
+		*s = m
+	}
+	return m
+}
+
+type PackDiagnosticSeverity string
+
+const (
+	PackDiagnosticSeverityError   PackDiagnosticSeverity = "error"
+	PackDiagnosticSeverityWarning PackDiagnosticSeverity = "warning"
+)
+
+// AllValues returns all PackDiagnosticSeverity values.
+func (PackDiagnosticSeverity) AllValues() []PackDiagnosticSeverity {
+	return []PackDiagnosticSeverity{
+		PackDiagnosticSeverityError,
+		PackDiagnosticSeverityWarning,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s PackDiagnosticSeverity) MarshalText() ([]byte, error) {
+	switch s {
+	case PackDiagnosticSeverityError:
+		return []byte(s), nil
+	case PackDiagnosticSeverityWarning:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *PackDiagnosticSeverity) UnmarshalText(data []byte) error {
+	switch PackDiagnosticSeverity(data) {
+	case PackDiagnosticSeverityError:
+		*s = PackDiagnosticSeverityError
+		return nil
+	case PackDiagnosticSeverityWarning:
+		*s = PackDiagnosticSeverityWarning
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Ref: #/components/schemas/PackFile
+type PackFile struct {
+	SHA256 string `json:"sha256"`
+	Size   int64  `json:"size"`
+}
+
+// GetSHA256 returns the value of SHA256.
+func (s *PackFile) GetSHA256() string {
+	return s.SHA256
+}
+
+// GetSize returns the value of Size.
+func (s *PackFile) GetSize() int64 {
+	return s.Size
+}
+
+// SetSHA256 sets the value of SHA256.
+func (s *PackFile) SetSHA256(val string) {
+	s.SHA256 = val
+}
+
+// SetSize sets the value of Size.
+func (s *PackFile) SetSize(val int64) {
+	s.Size = val
+}
+
+// Ref: #/components/schemas/PackFileDecl
+type PackFileDecl struct {
+	Key  string           `json:"key"`
+	Kind PackFileDeclKind `json:"kind"`
+}
+
+// GetKey returns the value of Key.
+func (s *PackFileDecl) GetKey() string {
+	return s.Key
+}
+
+// GetKind returns the value of Kind.
+func (s *PackFileDecl) GetKind() PackFileDeclKind {
+	return s.Kind
+}
+
+// SetKey sets the value of Key.
+func (s *PackFileDecl) SetKey(val string) {
+	s.Key = val
+}
+
+// SetKind sets the value of Kind.
+func (s *PackFileDecl) SetKind(val PackFileDeclKind) {
+	s.Kind = val
+}
+
+type PackFileDeclKind string
+
+const (
+	PackFileDeclKindJSON    PackFileDeclKind = "json"
+	PackFileDeclKindText    PackFileDeclKind = "text"
+	PackFileDeclKindArchive PackFileDeclKind = "archive"
+)
+
+// AllValues returns all PackFileDeclKind values.
+func (PackFileDeclKind) AllValues() []PackFileDeclKind {
+	return []PackFileDeclKind{
+		PackFileDeclKindJSON,
+		PackFileDeclKindText,
+		PackFileDeclKindArchive,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s PackFileDeclKind) MarshalText() ([]byte, error) {
+	switch s {
+	case PackFileDeclKindJSON:
+		return []byte(s), nil
+	case PackFileDeclKindText:
+		return []byte(s), nil
+	case PackFileDeclKindArchive:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *PackFileDeclKind) UnmarshalText(data []byte) error {
+	switch PackFileDeclKind(data) {
+	case PackFileDeclKindJSON:
+		*s = PackFileDeclKindJSON
+		return nil
+	case PackFileDeclKindText:
+		*s = PackFileDeclKindText
+		return nil
+	case PackFileDeclKindArchive:
+		*s = PackFileDeclKindArchive
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Ref: #/components/schemas/PackInput
+type PackInput struct {
+	Key string `json:"key"`
+	// Int.
+	Kind string `json:"kind"`
+	// CEL gate; the field exists only when true.
+	When    OptString `json:"when"`
+	Default jx.Raw    `json:"default"`
+}
+
+// GetKey returns the value of Key.
+func (s *PackInput) GetKey() string {
+	return s.Key
+}
+
+// GetKind returns the value of Kind.
+func (s *PackInput) GetKind() string {
+	return s.Kind
+}
+
+// GetWhen returns the value of When.
+func (s *PackInput) GetWhen() OptString {
+	return s.When
+}
+
+// GetDefault returns the value of Default.
+func (s *PackInput) GetDefault() jx.Raw {
+	return s.Default
+}
+
+// SetKey sets the value of Key.
+func (s *PackInput) SetKey(val string) {
+	s.Key = val
+}
+
+// SetKind sets the value of Kind.
+func (s *PackInput) SetKind(val string) {
+	s.Kind = val
+}
+
+// SetWhen sets the value of When.
+func (s *PackInput) SetWhen(val OptString) {
+	s.When = val
+}
+
+// SetDefault sets the value of Default.
+func (s *PackInput) SetDefault(val jx.Raw) {
+	s.Default = val
+}
+
+// Ref: #/components/schemas/PackKeyed
+type PackKeyed struct {
+	Key    string   `json:"key"`
+	Params []string `json:"params"`
+}
+
+// GetKey returns the value of Key.
+func (s *PackKeyed) GetKey() string {
+	return s.Key
+}
+
+// GetParams returns the value of Params.
+func (s *PackKeyed) GetParams() []string {
+	return s.Params
+}
+
+// SetKey sets the value of Key.
+func (s *PackKeyed) SetKey(val string) {
+	s.Key = val
+}
+
+// SetParams sets the value of Params.
+func (s *PackKeyed) SetParams(val []string) {
+	s.Params = val
+}
+
+// Ref: #/components/schemas/PackManifest
+type PackManifest struct {
+	// Owner/name.
+	Name    string `json:"name"`
+	Version string `json:"version"`
+	Abi     int    `json:"abi"`
+	// Owner/name@vN -> minimal version.
+	Deps        PackManifestDeps `json:"deps"`
+	Exports     []string         `json:"exports"`
+	Locales     OptString        `json:"locales"`
+	Description OptString        `json:"description"`
+}
+
+// GetName returns the value of Name.
+func (s *PackManifest) GetName() string {
+	return s.Name
+}
+
+// GetVersion returns the value of Version.
+func (s *PackManifest) GetVersion() string {
+	return s.Version
+}
+
+// GetAbi returns the value of Abi.
+func (s *PackManifest) GetAbi() int {
+	return s.Abi
+}
+
+// GetDeps returns the value of Deps.
+func (s *PackManifest) GetDeps() PackManifestDeps {
+	return s.Deps
+}
+
+// GetExports returns the value of Exports.
+func (s *PackManifest) GetExports() []string {
+	return s.Exports
+}
+
+// GetLocales returns the value of Locales.
+func (s *PackManifest) GetLocales() OptString {
+	return s.Locales
+}
+
+// GetDescription returns the value of Description.
+func (s *PackManifest) GetDescription() OptString {
+	return s.Description
+}
+
+// SetName sets the value of Name.
+func (s *PackManifest) SetName(val string) {
+	s.Name = val
+}
+
+// SetVersion sets the value of Version.
+func (s *PackManifest) SetVersion(val string) {
+	s.Version = val
+}
+
+// SetAbi sets the value of Abi.
+func (s *PackManifest) SetAbi(val int) {
+	s.Abi = val
+}
+
+// SetDeps sets the value of Deps.
+func (s *PackManifest) SetDeps(val PackManifestDeps) {
+	s.Deps = val
+}
+
+// SetExports sets the value of Exports.
+func (s *PackManifest) SetExports(val []string) {
+	s.Exports = val
+}
+
+// SetLocales sets the value of Locales.
+func (s *PackManifest) SetLocales(val OptString) {
+	s.Locales = val
+}
+
+// SetDescription sets the value of Description.
+func (s *PackManifest) SetDescription(val OptString) {
+	s.Description = val
+}
+
+// Owner/name@vN -> minimal version.
+type PackManifestDeps map[string]string
+
+func (s *PackManifestDeps) init() PackManifestDeps {
+	m := *s
+	if m == nil {
+		m = map[string]string{}
+		*s = m
+	}
+	return m
+}
+
+// Ref: #/components/schemas/PackMeasure
+type PackMeasure struct {
+	Key    string            `json:"key"`
+	Unit   string            `json:"unit"`
+	Better PackMeasureBetter `json:"better"`
+	Series OptPackSource     `json:"series"`
+	// Avg.
+	Result OptString `json:"result"`
+	// The step whose window is aggregated.
+	Over OptString `json:"over"`
+	By   []string  `json:"by"`
+}
+
+// GetKey returns the value of Key.
+func (s *PackMeasure) GetKey() string {
+	return s.Key
+}
+
+// GetUnit returns the value of Unit.
+func (s *PackMeasure) GetUnit() string {
+	return s.Unit
+}
+
+// GetBetter returns the value of Better.
+func (s *PackMeasure) GetBetter() PackMeasureBetter {
+	return s.Better
+}
+
+// GetSeries returns the value of Series.
+func (s *PackMeasure) GetSeries() OptPackSource {
+	return s.Series
+}
+
+// GetResult returns the value of Result.
+func (s *PackMeasure) GetResult() OptString {
+	return s.Result
+}
+
+// GetOver returns the value of Over.
+func (s *PackMeasure) GetOver() OptString {
+	return s.Over
+}
+
+// GetBy returns the value of By.
+func (s *PackMeasure) GetBy() []string {
+	return s.By
+}
+
+// SetKey sets the value of Key.
+func (s *PackMeasure) SetKey(val string) {
+	s.Key = val
+}
+
+// SetUnit sets the value of Unit.
+func (s *PackMeasure) SetUnit(val string) {
+	s.Unit = val
+}
+
+// SetBetter sets the value of Better.
+func (s *PackMeasure) SetBetter(val PackMeasureBetter) {
+	s.Better = val
+}
+
+// SetSeries sets the value of Series.
+func (s *PackMeasure) SetSeries(val OptPackSource) {
+	s.Series = val
+}
+
+// SetResult sets the value of Result.
+func (s *PackMeasure) SetResult(val OptString) {
+	s.Result = val
+}
+
+// SetOver sets the value of Over.
+func (s *PackMeasure) SetOver(val OptString) {
+	s.Over = val
+}
+
+// SetBy sets the value of By.
+func (s *PackMeasure) SetBy(val []string) {
+	s.By = val
+}
+
+type PackMeasureBetter string
+
+const (
+	PackMeasureBetterHigher PackMeasureBetter = "higher"
+	PackMeasureBetterLower  PackMeasureBetter = "lower"
+)
+
+// AllValues returns all PackMeasureBetter values.
+func (PackMeasureBetter) AllValues() []PackMeasureBetter {
+	return []PackMeasureBetter{
+		PackMeasureBetterHigher,
+		PackMeasureBetterLower,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s PackMeasureBetter) MarshalText() ([]byte, error) {
+	switch s {
+	case PackMeasureBetterHigher:
+		return []byte(s), nil
+	case PackMeasureBetterLower:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *PackMeasureBetter) UnmarshalText(data []byte) error {
+	switch PackMeasureBetter(data) {
+	case PackMeasureBetterHigher:
+		*s = PackMeasureBetterHigher
+		return nil
+	case PackMeasureBetterLower:
+		*s = PackMeasureBetterLower
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Ref: #/components/schemas/PackPackage
+type PackPackage struct {
+	// Stroppy or a tenant slug.
+	Owner string    `json:"owner"`
+	Name  string    `json:"name"`
+	Scope PackScope `json:"scope"`
+	// The newest release (never a pre-release); empty when there is none.
+	Latest   string               `json:"latest"`
+	Versions []PackVersionSummary `json:"versions"`
+}
+
+// GetOwner returns the value of Owner.
+func (s *PackPackage) GetOwner() string {
+	return s.Owner
+}
+
+// GetName returns the value of Name.
+func (s *PackPackage) GetName() string {
+	return s.Name
+}
+
+// GetScope returns the value of Scope.
+func (s *PackPackage) GetScope() PackScope {
+	return s.Scope
+}
+
+// GetLatest returns the value of Latest.
+func (s *PackPackage) GetLatest() string {
+	return s.Latest
+}
+
+// GetVersions returns the value of Versions.
+func (s *PackPackage) GetVersions() []PackVersionSummary {
+	return s.Versions
+}
+
+// SetOwner sets the value of Owner.
+func (s *PackPackage) SetOwner(val string) {
+	s.Owner = val
+}
+
+// SetName sets the value of Name.
+func (s *PackPackage) SetName(val string) {
+	s.Name = val
+}
+
+// SetScope sets the value of Scope.
+func (s *PackPackage) SetScope(val PackScope) {
+	s.Scope = val
+}
+
+// SetLatest sets the value of Latest.
+func (s *PackPackage) SetLatest(val string) {
+	s.Latest = val
+}
+
+// SetVersions sets the value of Versions.
+func (s *PackPackage) SetVersions(val []PackVersionSummary) {
+	s.Versions = val
+}
+
+// Ref: #/components/schemas/PackPinnedModule
+type PackPinnedModule struct {
+	Version string                `json:"version"`
+	Files   PackPinnedModuleFiles `json:"files"`
+}
+
+// GetVersion returns the value of Version.
+func (s *PackPinnedModule) GetVersion() string {
+	return s.Version
+}
+
+// GetFiles returns the value of Files.
+func (s *PackPinnedModule) GetFiles() PackPinnedModuleFiles {
+	return s.Files
+}
+
+// SetVersion sets the value of Version.
+func (s *PackPinnedModule) SetVersion(val string) {
+	s.Version = val
+}
+
+// SetFiles sets the value of Files.
+func (s *PackPinnedModule) SetFiles(val PackPinnedModuleFiles) {
+	s.Files = val
+}
+
+type PackPinnedModuleFiles map[string]PackFile
+
+func (s *PackPinnedModuleFiles) init() PackPinnedModuleFiles {
+	m := *s
+	if m == nil {
+		m = map[string]PackFile{}
+		*s = m
+	}
+	return m
+}
+
+// Ref: #/components/schemas/PackPublishFile
+type PackPublishFile struct {
+	SHA256 string `json:"sha256"`
+	// The file's bytes.
+	Content []byte `json:"content"`
+}
+
+// GetSHA256 returns the value of SHA256.
+func (s *PackPublishFile) GetSHA256() string {
+	return s.SHA256
+}
+
+// GetContent returns the value of Content.
+func (s *PackPublishFile) GetContent() []byte {
+	return s.Content
+}
+
+// SetSHA256 sets the value of SHA256.
+func (s *PackPublishFile) SetSHA256(val string) {
+	s.SHA256 = val
+}
+
+// SetContent sets the value of Content.
+func (s *PackPublishFile) SetContent(val []byte) {
+	s.Content = val
+}
+
+// Ref: #/components/schemas/PackPublishRequest
+type PackPublishRequest struct {
+	// Owner/name; stroppy/* through the admin door only.
+	Name string `json:"name"`
+	// Every file of the package by path, pack.star included.
+	Files PackPublishRequestFiles `json:"files"`
+}
+
+// GetName returns the value of Name.
+func (s *PackPublishRequest) GetName() string {
+	return s.Name
+}
+
+// GetFiles returns the value of Files.
+func (s *PackPublishRequest) GetFiles() PackPublishRequestFiles {
+	return s.Files
+}
+
+// SetName sets the value of Name.
+func (s *PackPublishRequest) SetName(val string) {
+	s.Name = val
+}
+
+// SetFiles sets the value of Files.
+func (s *PackPublishRequest) SetFiles(val PackPublishRequestFiles) {
+	s.Files = val
+}
+
+// Every file of the package by path, pack.star included.
+type PackPublishRequestFiles map[string]PackPublishFile
+
+func (s *PackPublishRequestFiles) init() PackPublishRequestFiles {
+	m := *s
+	if m == nil {
+		m = map[string]PackPublishFile{}
+		*s = m
+	}
+	return m
+}
+
+// Ref: #/components/schemas/PackPublishResult
+type PackPublishResult struct {
+	Ok bool `json:"ok"`
+	// Owner/name@version when published.
+	Address     OptString        `json:"address"`
+	Error       OptString        `json:"error"`
+	Diagnostics []PackDiagnostic `json:"diagnostics"`
+	Tests       []PackTestCase   `json:"tests"`
+}
+
+// GetOk returns the value of Ok.
+func (s *PackPublishResult) GetOk() bool {
+	return s.Ok
+}
+
+// GetAddress returns the value of Address.
+func (s *PackPublishResult) GetAddress() OptString {
+	return s.Address
+}
+
+// GetError returns the value of Error.
+func (s *PackPublishResult) GetError() OptString {
+	return s.Error
+}
+
+// GetDiagnostics returns the value of Diagnostics.
+func (s *PackPublishResult) GetDiagnostics() []PackDiagnostic {
+	return s.Diagnostics
+}
+
+// GetTests returns the value of Tests.
+func (s *PackPublishResult) GetTests() []PackTestCase {
+	return s.Tests
+}
+
+// SetOk sets the value of Ok.
+func (s *PackPublishResult) SetOk(val bool) {
+	s.Ok = val
+}
+
+// SetAddress sets the value of Address.
+func (s *PackPublishResult) SetAddress(val OptString) {
+	s.Address = val
+}
+
+// SetError sets the value of Error.
+func (s *PackPublishResult) SetError(val OptString) {
+	s.Error = val
+}
+
+// SetDiagnostics sets the value of Diagnostics.
+func (s *PackPublishResult) SetDiagnostics(val []PackDiagnostic) {
+	s.Diagnostics = val
+}
+
+// SetTests sets the value of Tests.
+func (s *PackPublishResult) SetTests(val []PackTestCase) {
+	s.Tests = val
+}
+
+// Ref: #/components/schemas/PackRank
+type PackRank struct {
+	Key       string            `json:"key"`
+	Measure   string            `json:"measure"`
+	Aggregate PackRankAggregate `json:"aggregate"`
+	CompareBy []string          `json:"compare_by"`
+	Partition []string          `json:"partition"`
+}
+
+// GetKey returns the value of Key.
+func (s *PackRank) GetKey() string {
+	return s.Key
+}
+
+// GetMeasure returns the value of Measure.
+func (s *PackRank) GetMeasure() string {
+	return s.Measure
+}
+
+// GetAggregate returns the value of Aggregate.
+func (s *PackRank) GetAggregate() PackRankAggregate {
+	return s.Aggregate
+}
+
+// GetCompareBy returns the value of CompareBy.
+func (s *PackRank) GetCompareBy() []string {
+	return s.CompareBy
+}
+
+// GetPartition returns the value of Partition.
+func (s *PackRank) GetPartition() []string {
+	return s.Partition
+}
+
+// SetKey sets the value of Key.
+func (s *PackRank) SetKey(val string) {
+	s.Key = val
+}
+
+// SetMeasure sets the value of Measure.
+func (s *PackRank) SetMeasure(val string) {
+	s.Measure = val
+}
+
+// SetAggregate sets the value of Aggregate.
+func (s *PackRank) SetAggregate(val PackRankAggregate) {
+	s.Aggregate = val
+}
+
+// SetCompareBy sets the value of CompareBy.
+func (s *PackRank) SetCompareBy(val []string) {
+	s.CompareBy = val
+}
+
+// SetPartition sets the value of Partition.
+func (s *PackRank) SetPartition(val []string) {
+	s.Partition = val
+}
+
+type PackRankAggregate string
+
+const (
+	PackRankAggregateBest   PackRankAggregate = "best"
+	PackRankAggregateMedian PackRankAggregate = "median"
+	PackRankAggregateLatest PackRankAggregate = "latest"
+)
+
+// AllValues returns all PackRankAggregate values.
+func (PackRankAggregate) AllValues() []PackRankAggregate {
+	return []PackRankAggregate{
+		PackRankAggregateBest,
+		PackRankAggregateMedian,
+		PackRankAggregateLatest,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s PackRankAggregate) MarshalText() ([]byte, error) {
+	switch s {
+	case PackRankAggregateBest:
+		return []byte(s), nil
+	case PackRankAggregateMedian:
+		return []byte(s), nil
+	case PackRankAggregateLatest:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *PackRankAggregate) UnmarshalText(data []byte) error {
+	switch PackRankAggregate(data) {
+	case PackRankAggregateBest:
+		*s = PackRankAggregateBest
+		return nil
+	case PackRankAggregateMedian:
+		*s = PackRankAggregateMedian
+		return nil
+	case PackRankAggregateLatest:
+		*s = PackRankAggregateLatest
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Ref: #/components/schemas/PackRefusal
+type PackRefusal struct {
+	Key    string   `json:"key"`
+	Params []string `json:"params"`
+	// The input the refusal is shown at.
+	Field OptString `json:"field"`
+}
+
+// GetKey returns the value of Key.
+func (s *PackRefusal) GetKey() string {
+	return s.Key
+}
+
+// GetParams returns the value of Params.
+func (s *PackRefusal) GetParams() []string {
+	return s.Params
+}
+
+// GetField returns the value of Field.
+func (s *PackRefusal) GetField() OptString {
+	return s.Field
+}
+
+// SetKey sets the value of Key.
+func (s *PackRefusal) SetKey(val string) {
+	s.Key = val
+}
+
+// SetParams sets the value of Params.
+func (s *PackRefusal) SetParams(val []string) {
+	s.Params = val
+}
+
+// SetField sets the value of Field.
+func (s *PackRefusal) SetField(val OptString) {
+	s.Field = val
+}
+
+// Ref: #/components/schemas/PackRelease
+type PackRelease struct {
+	Owner      string             `json:"owner"`
+	Name       string             `json:"name"`
+	Version    string             `json:"version"`
+	Prerelease bool               `json:"prerelease"`
+	Abi        int                `json:"abi"`
+	Manifest   PackManifest       `json:"manifest"`
+	Tests      []PackTestManifest `json:"tests"`
+	Files      PackReleaseFiles   `json:"files"`
+	Closure    SchemaValue        `json:"closure"`
+	CreatedBy  OptUUID            `json:"created_by"`
+	CreatedAt  time.Time          `json:"created_at"`
+	Yanked     bool               `json:"yanked"`
+	YankedAt   OptDateTime        `json:"yanked_at"`
+	YankReason OptString          `json:"yank_reason"`
+}
+
+// GetOwner returns the value of Owner.
+func (s *PackRelease) GetOwner() string {
+	return s.Owner
+}
+
+// GetName returns the value of Name.
+func (s *PackRelease) GetName() string {
+	return s.Name
+}
+
+// GetVersion returns the value of Version.
+func (s *PackRelease) GetVersion() string {
+	return s.Version
+}
+
+// GetPrerelease returns the value of Prerelease.
+func (s *PackRelease) GetPrerelease() bool {
+	return s.Prerelease
+}
+
+// GetAbi returns the value of Abi.
+func (s *PackRelease) GetAbi() int {
+	return s.Abi
+}
+
+// GetManifest returns the value of Manifest.
+func (s *PackRelease) GetManifest() PackManifest {
+	return s.Manifest
+}
+
+// GetTests returns the value of Tests.
+func (s *PackRelease) GetTests() []PackTestManifest {
+	return s.Tests
+}
+
+// GetFiles returns the value of Files.
+func (s *PackRelease) GetFiles() PackReleaseFiles {
+	return s.Files
+}
+
+// GetClosure returns the value of Closure.
+func (s *PackRelease) GetClosure() SchemaValue {
+	return s.Closure
+}
+
+// GetCreatedBy returns the value of CreatedBy.
+func (s *PackRelease) GetCreatedBy() OptUUID {
+	return s.CreatedBy
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *PackRelease) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// GetYanked returns the value of Yanked.
+func (s *PackRelease) GetYanked() bool {
+	return s.Yanked
+}
+
+// GetYankedAt returns the value of YankedAt.
+func (s *PackRelease) GetYankedAt() OptDateTime {
+	return s.YankedAt
+}
+
+// GetYankReason returns the value of YankReason.
+func (s *PackRelease) GetYankReason() OptString {
+	return s.YankReason
+}
+
+// SetOwner sets the value of Owner.
+func (s *PackRelease) SetOwner(val string) {
+	s.Owner = val
+}
+
+// SetName sets the value of Name.
+func (s *PackRelease) SetName(val string) {
+	s.Name = val
+}
+
+// SetVersion sets the value of Version.
+func (s *PackRelease) SetVersion(val string) {
+	s.Version = val
+}
+
+// SetPrerelease sets the value of Prerelease.
+func (s *PackRelease) SetPrerelease(val bool) {
+	s.Prerelease = val
+}
+
+// SetAbi sets the value of Abi.
+func (s *PackRelease) SetAbi(val int) {
+	s.Abi = val
+}
+
+// SetManifest sets the value of Manifest.
+func (s *PackRelease) SetManifest(val PackManifest) {
+	s.Manifest = val
+}
+
+// SetTests sets the value of Tests.
+func (s *PackRelease) SetTests(val []PackTestManifest) {
+	s.Tests = val
+}
+
+// SetFiles sets the value of Files.
+func (s *PackRelease) SetFiles(val PackReleaseFiles) {
+	s.Files = val
+}
+
+// SetClosure sets the value of Closure.
+func (s *PackRelease) SetClosure(val SchemaValue) {
+	s.Closure = val
+}
+
+// SetCreatedBy sets the value of CreatedBy.
+func (s *PackRelease) SetCreatedBy(val OptUUID) {
+	s.CreatedBy = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *PackRelease) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
+// SetYanked sets the value of Yanked.
+func (s *PackRelease) SetYanked(val bool) {
+	s.Yanked = val
+}
+
+// SetYankedAt sets the value of YankedAt.
+func (s *PackRelease) SetYankedAt(val OptDateTime) {
+	s.YankedAt = val
+}
+
+// SetYankReason sets the value of YankReason.
+func (s *PackRelease) SetYankReason(val OptString) {
+	s.YankReason = val
+}
+
+type PackReleaseFiles map[string]PackFile
+
+func (s *PackReleaseFiles) init() PackReleaseFiles {
+	m := *s
+	if m == nil {
+		m = map[string]PackFile{}
+		*s = m
+	}
+	return m
+}
+
+// Ref: #/components/schemas/PackResolveRequest
+type PackResolveRequest struct {
+	// Owner/name@vN.
+	Package string `json:"package"`
+	// Extra minimums (a preset naming an rc).
+	Deps OptPackResolveRequestDeps `json:"deps"`
+}
+
+// GetPackage returns the value of Package.
+func (s *PackResolveRequest) GetPackage() string {
+	return s.Package
+}
+
+// GetDeps returns the value of Deps.
+func (s *PackResolveRequest) GetDeps() OptPackResolveRequestDeps {
+	return s.Deps
+}
+
+// SetPackage sets the value of Package.
+func (s *PackResolveRequest) SetPackage(val string) {
+	s.Package = val
+}
+
+// SetDeps sets the value of Deps.
+func (s *PackResolveRequest) SetDeps(val OptPackResolveRequestDeps) {
+	s.Deps = val
+}
+
+// Extra minimums (a preset naming an rc).
+type PackResolveRequestDeps map[string]string
+
+func (s *PackResolveRequestDeps) init() PackResolveRequestDeps {
+	m := *s
+	if m == nil {
+		m = map[string]string{}
+		*s = m
+	}
+	return m
+}
+
+// Ref: #/components/schemas/PackRule
+type PackRule struct {
+	Expr string `json:"expr"`
+	Key  string `json:"key"`
+}
+
+// GetExpr returns the value of Expr.
+func (s *PackRule) GetExpr() string {
+	return s.Expr
+}
+
+// GetKey returns the value of Key.
+func (s *PackRule) GetKey() string {
+	return s.Key
+}
+
+// SetExpr sets the value of Expr.
+func (s *PackRule) SetExpr(val string) {
+	s.Expr = val
+}
+
+// SetKey sets the value of Key.
+func (s *PackRule) SetKey(val string) {
+	s.Key = val
+}
+
+// The area a package lives in.
+// Ref: #/components/schemas/PackScope
+type PackScope string
+
+const (
+	PackScopeShared PackScope = "shared"
+	PackScopeTenant PackScope = "tenant"
+)
+
+// AllValues returns all PackScope values.
+func (PackScope) AllValues() []PackScope {
+	return []PackScope{
+		PackScopeShared,
+		PackScopeTenant,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s PackScope) MarshalText() ([]byte, error) {
+	switch s {
+	case PackScopeShared:
+		return []byte(s), nil
+	case PackScopeTenant:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *PackScope) UnmarshalText(data []byte) error {
+	switch PackScope(data) {
+	case PackScopeShared:
+		*s = PackScopeShared
+		return nil
+	case PackScopeTenant:
+		*s = PackScopeTenant
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Ref: #/components/schemas/PackSource
+type PackSource struct {
+	// Metric.
+	Kind string    `json:"kind"`
+	Expr OptString `json:"expr"`
+	// JSON path into the file.
+	Path    OptString           `json:"path"`
+	By      []string            `json:"by"`
+	Measure OptString           `json:"measure"`
+	File    OptString           `json:"file"`
+	Labels  OptPackSourceLabels `json:"labels"`
+}
+
+// GetKind returns the value of Kind.
+func (s *PackSource) GetKind() string {
+	return s.Kind
+}
+
+// GetExpr returns the value of Expr.
+func (s *PackSource) GetExpr() OptString {
+	return s.Expr
+}
+
+// GetPath returns the value of Path.
+func (s *PackSource) GetPath() OptString {
+	return s.Path
+}
+
+// GetBy returns the value of By.
+func (s *PackSource) GetBy() []string {
+	return s.By
+}
+
+// GetMeasure returns the value of Measure.
+func (s *PackSource) GetMeasure() OptString {
+	return s.Measure
+}
+
+// GetFile returns the value of File.
+func (s *PackSource) GetFile() OptString {
+	return s.File
+}
+
+// GetLabels returns the value of Labels.
+func (s *PackSource) GetLabels() OptPackSourceLabels {
+	return s.Labels
+}
+
+// SetKind sets the value of Kind.
+func (s *PackSource) SetKind(val string) {
+	s.Kind = val
+}
+
+// SetExpr sets the value of Expr.
+func (s *PackSource) SetExpr(val OptString) {
+	s.Expr = val
+}
+
+// SetPath sets the value of Path.
+func (s *PackSource) SetPath(val OptString) {
+	s.Path = val
+}
+
+// SetBy sets the value of By.
+func (s *PackSource) SetBy(val []string) {
+	s.By = val
+}
+
+// SetMeasure sets the value of Measure.
+func (s *PackSource) SetMeasure(val OptString) {
+	s.Measure = val
+}
+
+// SetFile sets the value of File.
+func (s *PackSource) SetFile(val OptString) {
+	s.File = val
+}
+
+// SetLabels sets the value of Labels.
+func (s *PackSource) SetLabels(val OptPackSourceLabels) {
+	s.Labels = val
+}
+
+type PackSourceLabels map[string]string
+
+func (s *PackSourceLabels) init() PackSourceLabels {
+	m := *s
+	if m == nil {
+		m = map[string]string{}
+		*s = m
+	}
+	return m
+}
+
+// Ref: #/components/schemas/PackStep
+type PackStep struct {
+	Key string `json:"key"`
+	// A duration.
+	Expected OptString `json:"expected"`
+	Progress bool      `json:"progress"`
+}
+
+// GetKey returns the value of Key.
+func (s *PackStep) GetKey() string {
+	return s.Key
+}
+
+// GetExpected returns the value of Expected.
+func (s *PackStep) GetExpected() OptString {
+	return s.Expected
+}
+
+// GetProgress returns the value of Progress.
+func (s *PackStep) GetProgress() bool {
+	return s.Progress
+}
+
+// SetKey sets the value of Key.
+func (s *PackStep) SetKey(val string) {
+	s.Key = val
+}
+
+// SetExpected sets the value of Expected.
+func (s *PackStep) SetExpected(val OptString) {
+	s.Expected = val
+}
+
+// SetProgress sets the value of Progress.
+func (s *PackStep) SetProgress(val bool) {
+	s.Progress = val
+}
+
+// Ref: #/components/schemas/PackTab
+type PackTab struct {
+	Key    string     `json:"key"`
+	Widget PackWidget `json:"widget"`
+}
+
+// GetKey returns the value of Key.
+func (s *PackTab) GetKey() string {
+	return s.Key
+}
+
+// GetWidget returns the value of Widget.
+func (s *PackTab) GetWidget() PackWidget {
+	return s.Widget
+}
+
+// SetKey sets the value of Key.
+func (s *PackTab) SetKey(val string) {
+	s.Key = val
+}
+
+// SetWidget sets the value of Widget.
+func (s *PackTab) SetWidget(val PackWidget) {
+	s.Widget = val
+}
+
+// Ref: #/components/schemas/PackTestCase
+type PackTestCase struct {
+	File   string    `json:"file"`
+	Name   string    `json:"name"`
+	Line   int       `json:"line"`
+	Ok     bool      `json:"ok"`
+	Error  OptString `json:"error"`
+	Detail OptString `json:"detail"`
+}
+
+// GetFile returns the value of File.
+func (s *PackTestCase) GetFile() string {
+	return s.File
+}
+
+// GetName returns the value of Name.
+func (s *PackTestCase) GetName() string {
+	return s.Name
+}
+
+// GetLine returns the value of Line.
+func (s *PackTestCase) GetLine() int {
+	return s.Line
+}
+
+// GetOk returns the value of Ok.
+func (s *PackTestCase) GetOk() bool {
+	return s.Ok
+}
+
+// GetError returns the value of Error.
+func (s *PackTestCase) GetError() OptString {
+	return s.Error
+}
+
+// GetDetail returns the value of Detail.
+func (s *PackTestCase) GetDetail() OptString {
+	return s.Detail
+}
+
+// SetFile sets the value of File.
+func (s *PackTestCase) SetFile(val string) {
+	s.File = val
+}
+
+// SetName sets the value of Name.
+func (s *PackTestCase) SetName(val string) {
+	s.Name = val
+}
+
+// SetLine sets the value of Line.
+func (s *PackTestCase) SetLine(val int) {
+	s.Line = val
+}
+
+// SetOk sets the value of Ok.
+func (s *PackTestCase) SetOk(val bool) {
+	s.Ok = val
+}
+
+// SetError sets the value of Error.
+func (s *PackTestCase) SetError(val OptString) {
+	s.Error = val
+}
+
+// SetDetail sets the value of Detail.
+func (s *PackTestCase) SetDetail(val OptString) {
+	s.Detail = val
+}
+
+// Ref: #/components/schemas/PackTestManifest
+type PackTestManifest struct {
+	Key string `json:"key"`
+	// Owner/name@version/file.star of the export.
+	Module   string                `json:"module"`
+	Pack     PackManifest          `json:"pack"`
+	Schema   OptSchemaValue        `json:"schema"`
+	Inputs   []PackInput           `json:"inputs"`
+	Steps    []PackStep            `json:"steps"`
+	Measures []PackMeasure         `json:"measures"`
+	Alerts   []PackAlert           `json:"alerts"`
+	Files    []PackFileDecl        `json:"files"`
+	Failures []PackKeyed           `json:"failures"`
+	Refusals []PackRefusal         `json:"refusals"`
+	Ranks    []PackRank            `json:"ranks"`
+	Rules    []PackRule            `json:"rules"`
+	Pages    PackTestManifestPages `json:"pages"`
+	HasRun   bool                  `json:"has_run"`
+}
+
+// GetKey returns the value of Key.
+func (s *PackTestManifest) GetKey() string {
+	return s.Key
+}
+
+// GetModule returns the value of Module.
+func (s *PackTestManifest) GetModule() string {
+	return s.Module
+}
+
+// GetPack returns the value of Pack.
+func (s *PackTestManifest) GetPack() PackManifest {
+	return s.Pack
+}
+
+// GetSchema returns the value of Schema.
+func (s *PackTestManifest) GetSchema() OptSchemaValue {
+	return s.Schema
+}
+
+// GetInputs returns the value of Inputs.
+func (s *PackTestManifest) GetInputs() []PackInput {
+	return s.Inputs
+}
+
+// GetSteps returns the value of Steps.
+func (s *PackTestManifest) GetSteps() []PackStep {
+	return s.Steps
+}
+
+// GetMeasures returns the value of Measures.
+func (s *PackTestManifest) GetMeasures() []PackMeasure {
+	return s.Measures
+}
+
+// GetAlerts returns the value of Alerts.
+func (s *PackTestManifest) GetAlerts() []PackAlert {
+	return s.Alerts
+}
+
+// GetFiles returns the value of Files.
+func (s *PackTestManifest) GetFiles() []PackFileDecl {
+	return s.Files
+}
+
+// GetFailures returns the value of Failures.
+func (s *PackTestManifest) GetFailures() []PackKeyed {
+	return s.Failures
+}
+
+// GetRefusals returns the value of Refusals.
+func (s *PackTestManifest) GetRefusals() []PackRefusal {
+	return s.Refusals
+}
+
+// GetRanks returns the value of Ranks.
+func (s *PackTestManifest) GetRanks() []PackRank {
+	return s.Ranks
+}
+
+// GetRules returns the value of Rules.
+func (s *PackTestManifest) GetRules() []PackRule {
+	return s.Rules
+}
+
+// GetPages returns the value of Pages.
+func (s *PackTestManifest) GetPages() PackTestManifestPages {
+	return s.Pages
+}
+
+// GetHasRun returns the value of HasRun.
+func (s *PackTestManifest) GetHasRun() bool {
+	return s.HasRun
+}
+
+// SetKey sets the value of Key.
+func (s *PackTestManifest) SetKey(val string) {
+	s.Key = val
+}
+
+// SetModule sets the value of Module.
+func (s *PackTestManifest) SetModule(val string) {
+	s.Module = val
+}
+
+// SetPack sets the value of Pack.
+func (s *PackTestManifest) SetPack(val PackManifest) {
+	s.Pack = val
+}
+
+// SetSchema sets the value of Schema.
+func (s *PackTestManifest) SetSchema(val OptSchemaValue) {
+	s.Schema = val
+}
+
+// SetInputs sets the value of Inputs.
+func (s *PackTestManifest) SetInputs(val []PackInput) {
+	s.Inputs = val
+}
+
+// SetSteps sets the value of Steps.
+func (s *PackTestManifest) SetSteps(val []PackStep) {
+	s.Steps = val
+}
+
+// SetMeasures sets the value of Measures.
+func (s *PackTestManifest) SetMeasures(val []PackMeasure) {
+	s.Measures = val
+}
+
+// SetAlerts sets the value of Alerts.
+func (s *PackTestManifest) SetAlerts(val []PackAlert) {
+	s.Alerts = val
+}
+
+// SetFiles sets the value of Files.
+func (s *PackTestManifest) SetFiles(val []PackFileDecl) {
+	s.Files = val
+}
+
+// SetFailures sets the value of Failures.
+func (s *PackTestManifest) SetFailures(val []PackKeyed) {
+	s.Failures = val
+}
+
+// SetRefusals sets the value of Refusals.
+func (s *PackTestManifest) SetRefusals(val []PackRefusal) {
+	s.Refusals = val
+}
+
+// SetRanks sets the value of Ranks.
+func (s *PackTestManifest) SetRanks(val []PackRank) {
+	s.Ranks = val
+}
+
+// SetRules sets the value of Rules.
+func (s *PackTestManifest) SetRules(val []PackRule) {
+	s.Rules = val
+}
+
+// SetPages sets the value of Pages.
+func (s *PackTestManifest) SetPages(val PackTestManifestPages) {
+	s.Pages = val
+}
+
+// SetHasRun sets the value of HasRun.
+func (s *PackTestManifest) SetHasRun(val bool) {
+	s.HasRun = val
+}
+
+type PackTestManifestPages map[string]PackWidget
+
+func (s *PackTestManifestPages) init() PackTestManifestPages {
+	m := *s
+	if m == nil {
+		m = map[string]PackWidget{}
+		*s = m
+	}
+	return m
+}
+
+// Ref: #/components/schemas/PackVersionSummary
+type PackVersionSummary struct {
+	Version string `json:"version"`
+	// X.Y.Z-rc.N.
+	Prerelease bool      `json:"prerelease"`
+	Yanked     bool      `json:"yanked"`
+	CreatedAt  time.Time `json:"created_at"`
+}
+
+// GetVersion returns the value of Version.
+func (s *PackVersionSummary) GetVersion() string {
+	return s.Version
+}
+
+// GetPrerelease returns the value of Prerelease.
+func (s *PackVersionSummary) GetPrerelease() bool {
+	return s.Prerelease
+}
+
+// GetYanked returns the value of Yanked.
+func (s *PackVersionSummary) GetYanked() bool {
+	return s.Yanked
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *PackVersionSummary) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// SetVersion sets the value of Version.
+func (s *PackVersionSummary) SetVersion(val string) {
+	s.Version = val
+}
+
+// SetPrerelease sets the value of Prerelease.
+func (s *PackVersionSummary) SetPrerelease(val bool) {
+	s.Prerelease = val
+}
+
+// SetYanked sets the value of Yanked.
+func (s *PackVersionSummary) SetYanked(val bool) {
+	s.Yanked = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *PackVersionSummary) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
+// Ref: #/components/schemas/PackWidget
+type PackWidget struct {
+	Kind     string         `json:"kind"`
+	Key      OptString      `json:"key"`
+	Params   OptSchemaValue `json:"params"`
+	Field    OptSchemaValue `json:"field"`
+	Sources  []PackSource   `json:"sources"`
+	Children []PackWidget   `json:"children"`
+	Tabs     []PackTab      `json:"tabs"`
+}
+
+// GetKind returns the value of Kind.
+func (s *PackWidget) GetKind() string {
+	return s.Kind
+}
+
+// GetKey returns the value of Key.
+func (s *PackWidget) GetKey() OptString {
+	return s.Key
+}
+
+// GetParams returns the value of Params.
+func (s *PackWidget) GetParams() OptSchemaValue {
+	return s.Params
+}
+
+// GetField returns the value of Field.
+func (s *PackWidget) GetField() OptSchemaValue {
+	return s.Field
+}
+
+// GetSources returns the value of Sources.
+func (s *PackWidget) GetSources() []PackSource {
+	return s.Sources
+}
+
+// GetChildren returns the value of Children.
+func (s *PackWidget) GetChildren() []PackWidget {
+	return s.Children
+}
+
+// GetTabs returns the value of Tabs.
+func (s *PackWidget) GetTabs() []PackTab {
+	return s.Tabs
+}
+
+// SetKind sets the value of Kind.
+func (s *PackWidget) SetKind(val string) {
+	s.Kind = val
+}
+
+// SetKey sets the value of Key.
+func (s *PackWidget) SetKey(val OptString) {
+	s.Key = val
+}
+
+// SetParams sets the value of Params.
+func (s *PackWidget) SetParams(val OptSchemaValue) {
+	s.Params = val
+}
+
+// SetField sets the value of Field.
+func (s *PackWidget) SetField(val OptSchemaValue) {
+	s.Field = val
+}
+
+// SetSources sets the value of Sources.
+func (s *PackWidget) SetSources(val []PackSource) {
+	s.Sources = val
+}
+
+// SetChildren sets the value of Children.
+func (s *PackWidget) SetChildren(val []PackWidget) {
+	s.Children = val
+}
+
+// SetTabs sets the value of Tabs.
+func (s *PackWidget) SetTabs(val []PackTab) {
+	s.Tabs = val
+}
+
+// Ref: #/components/schemas/PackYankRequest
+type PackYankRequest struct {
+	Reason string `json:"reason"`
+}
+
+// GetReason returns the value of Reason.
+func (s *PackYankRequest) GetReason() string {
+	return s.Reason
+}
+
+// SetReason sets the value of Reason.
+func (s *PackYankRequest) SetReason(val string) {
+	s.Reason = val
 }
 
 // Ref: #/components/schemas/PageMeta

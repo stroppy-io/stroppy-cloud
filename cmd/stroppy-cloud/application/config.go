@@ -95,6 +95,25 @@ type InfraConfig struct {
 	// Quay (for example docker.stroppy.io); run machines pull public
 	// images through it. Empty = pull from the registries directly.
 	RegistryMirror string `json:"registry_mirror,omitempty"`
+	// Packs is the package platform: the Starlark executor pool and the
+	// blob store of the registry.
+	Packs PacksConfig `json:"packs" schemapb:"default={}"`
+}
+
+// PacksConfig is the Starlark executor and the registry's blobs.
+type PacksConfig struct {
+	// ExecutorPool is the number of pack-exec worker processes.
+	ExecutorPool int `json:"executor_pool" schemapb:"default=2;gte=1"`
+	// ExecutorMemoryMB is a worker's address-space limit.
+	ExecutorMemoryMB int `json:"executor_memory_mb" schemapb:"default=2048;gte=0"`
+	// ExecutorTimeout bounds one evaluation.
+	ExecutorTimeout time.Duration `json:"executor_timeout" schemapb:"default=60s"`
+	// MaxSteps is the Starlark step budget of one evaluation.
+	MaxSteps uint64 `json:"max_steps" schemapb:"default=50000000"`
+	// MaxOutputBytes caps an evaluation's result.
+	MaxOutputBytes uint64 `json:"max_output_bytes" schemapb:"default=8388608"`
+	// BlobsDir is where package files live, by sha256.
+	BlobsDir string `json:"blobs_dir" schemapb:"default=/var/lib/stroppy/blobs"`
 }
 
 // PipelinesConfig is the pipeline push worker.

@@ -331,7 +331,9 @@
       "admin_tenant_suspend": "Tenant suspended",
       "admin_user_platform_admin": "Platform admin rights changed",
       "member_leave": "Member left",
-      "member_remove": "Member removed"
+      "member_remove": "Member removed",
+      "pack_publish": "Published a package",
+      "pack_yank": "Yanked a package"
     },
     "targetKinds": {
       "database": "database",

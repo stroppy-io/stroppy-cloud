@@ -18,6 +18,7 @@ import (
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/examples"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/library"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/observe"
+	"github.com/stroppy-io/stroppy-cloud/internal/domain/packages"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/profile"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/provider"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/rating"
@@ -55,6 +56,8 @@ type Deps struct {
 	Examples  *examples.Service
 	Observe   *observe.Service
 	Shell     *shell.Service
+	// Packages is the registry; nil disables the package doors.
+	Packages  *packages.Service
 	Live      LiveProjection
 	Grafana   GrafanaConfig
 	Schemas   *schemas.Registry

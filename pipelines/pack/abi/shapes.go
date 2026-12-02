@@ -1,10 +1,13 @@
 package abi
 
 import (
+	"fmt"
 	"time"
 
 	schemapb "github.com/gopherex/schemapb/go/schemapb"
 	"go.starlark.net/starlark"
+
+	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/version"
 )
 
 // The Go shapes a test declaration resolves to. Code (stand, run, lambdas,
@@ -28,6 +31,18 @@ type Manifest struct {
 	Locales     string            `json:"locales,omitempty"` // directory; "" = none
 	Description string            `json:"description,omitempty"`
 	Pos         Position          `json:"-"`
+}
+
+// Check validates what the platform decides: the version's shape and the
+// ABI the core can run. The pack builtin and every publish run it.
+func (m *Manifest) Check() error {
+	if _, err := version.Parse(m.Version); err != nil {
+		return fmt.Errorf("version %q is not X.Y.Z or X.Y.Z-rc.N", m.Version)
+	}
+	if m.ABI < 1 || m.ABI > ABI {
+		return fmt.Errorf("abi %d: the core's ABI is %d, a package requires 1..%d", m.ABI, ABI, ABI)
+	}
+	return nil
 }
 
 // PreRelease reports whether the version is X.Y.Z-rc.N.

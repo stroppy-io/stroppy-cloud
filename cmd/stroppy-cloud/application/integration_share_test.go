@@ -202,13 +202,13 @@ func TestE2EShareCompareRating(t *testing.T) {
 				Key string `json:"key"`
 			} `json:"hardware"`
 			Data []struct {
-				Rank      int     `json:"rank"`
-				Value     float64 `json:"value"`
-				Median    float64 `json:"median"`
-				Runs      int     `json:"runs"`
-				RunAt     string  `json:"run_at"`
-				LastRunAt string  `json:"last_run_at"`
-				RunID     string  `json:"run_id"`
+				Rank        int     `json:"rank"`
+				Value       float64 `json:"value"`
+				Median      float64 `json:"median"`
+				Runs        int     `json:"runs"`
+				RunAt       string  `json:"run_at"`
+				LastRunAt   string  `json:"last_run_at"`
+				RunID       string  `json:"run_id"`
 				Scenario    string  `json:"scenario"`
 				ScaleFactor float64 `json:"scale_factor"`
 				Hardware    struct {

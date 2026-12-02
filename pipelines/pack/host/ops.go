@@ -62,6 +62,10 @@ func (h *Host) Evaluate(closure Closure, pkg version.Module) (*EvalResult, error
 		return res, nil
 	}
 	h.manifest = m
+	if err := m.Check(); err != nil {
+		res.Diagnostics = append(res.Diagnostics, check.Diagnostic{Severity: check.SevError, Code: check.CodeEvalFailed, File: PackFile, Line: m.Pos.Line, Col: m.Pos.Col, Message: err.Error()})
+		return res, nil
+	}
 	if m.Name != pkg.Path() {
 		res.Diagnostics = append(res.Diagnostics, check.Diagnostic{Severity: check.SevError, Code: check.CodeEvalFailed, File: PackFile, Line: m.Pos.Line, Col: m.Pos.Col, Message: fmt.Sprintf("pack name %q is not the package %s", m.Name, pkg.Path())})
 		return res, nil

@@ -3,6 +3,7 @@ package application
 import (
 	"context"
 	"encoding/json"
+	"time"
 
 	"connectrpc.com/connect"
 
@@ -14,6 +15,7 @@ import (
 	"github.com/stroppy-io/stroppy-cloud/internal/api"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/admin"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/audit"
+	"github.com/stroppy-io/stroppy-cloud/internal/domain/auth"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/catalog"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/compare"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/compile"
@@ -21,6 +23,7 @@ import (
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/examples"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/library"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/observe"
+	"github.com/stroppy-io/stroppy-cloud/internal/domain/packages"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/profile"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/provider"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/rating"
@@ -33,12 +36,15 @@ import (
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/tenant"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/token"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/webhook"
+	"github.com/stroppy-io/stroppy-cloud/internal/infrastructure/blobs"
+	"github.com/stroppy-io/stroppy-cloud/internal/infrastructure/executor"
 	"github.com/stroppy-io/stroppy-cloud/internal/infrastructure/graphene"
 	"github.com/stroppy-io/stroppy-cloud/internal/infrastructure/mail"
 	"github.com/stroppy-io/stroppy-cloud/internal/infrastructure/pipelines"
 	"github.com/stroppy-io/stroppy-cloud/internal/infrastructure/postgres"
 	"github.com/stroppy-io/stroppy-cloud/internal/infrastructure/postgres/repositories"
 	"github.com/stroppy-io/stroppy-cloud/internal/infrastructure/schemas"
+	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/host"
 )
 
 /*
@@ -72,6 +78,8 @@ type Services struct {
 	Examples  *examples.Service
 	Observe   *observe.Service
 	Shell     *shell.Service
+	// Packs is the package registry; the executor pool is closed on stop.
+	Packs *packages.Service
 	// Dispatcher delivers webhooks; started by the worker loop.
 	Dispatcher *webhook.Dispatcher
 }
@@ -137,6 +145,7 @@ func buildServices(ctx context.Context, cfg *Config, infra *Infra, manager *xshu
 	adminSvc.WithPipelines(pusherStates{pusher})
 	observeSvc := observe.NewService(runs, graphene.NewLogs(infra.Graphene), graphene.NewMetrics(infra.Graphene), cat)
 	projector.WithTelemetry(observeSvc)
+	packs := buildPacks(cfg, infra, tenants, adminSvc, auditSvc, manager, log)
 	return &Services{
 		Profiles:   profile.NewService(repositories.NewProfileRepo(db)),
 		Tenants:    tenants,
@@ -159,10 +168,39 @@ func buildServices(ctx context.Context, cfg *Config, infra *Infra, manager *xshu
 		Examples:   examples.NewService(lib, suites),
 		Observe:    observeSvc,
 		Shell:      shell.NewService(graphene.NewPty(infra.Graphene)),
+		Packs:      packs,
 		Schemas:    registry,
 		Catalog:    cat,
 		Dispatcher: webhook.NewDispatcher(webhookRepo),
 	}, nil
+}
+
+// buildPacks assembles the package registry: the executor pool over this
+// binary, the blob store, the repositories and the service.
+func buildPacks(cfg *Config, infra *Infra, tenants *tenant.Service, admins *admin.Service, auditSvc *audit.Service, manager *xshutdown.Manager, log *xlog.Logger) *packages.Service {
+	db := infra.Postgres.TxDB
+	ex := executor.New(executor.Config{
+		Pool: cfg.Infra.Packs.ExecutorPool, MemoryMB: cfg.Infra.Packs.ExecutorMemoryMB, Timeout: cfg.Infra.Packs.ExecutorTimeout + time.Minute,
+		Limits: host.Limits{MaxSteps: cfg.Infra.Packs.MaxSteps, Timeout: cfg.Infra.Packs.ExecutorTimeout, MaxOutputBytes: int(cfg.Infra.Packs.MaxOutputBytes)},
+	})
+	manager.RegisterFnErr(func(context.Context) error { ex.Close(); return nil })
+	store := blobs.NewDir(cfg.Infra.Packs.BlobsDir, log)
+	return packages.NewService(repositories.NewPackRepo(db), store, ex, registryAccess{tenants: tenants, admins: admins}, auditSvc)
+}
+
+// registryAccess adapts the tenant and admin services to the registry's
+// Access port.
+type registryAccess struct {
+	tenants *tenant.Service
+	admins  *admin.Service
+}
+
+func (r registryAccess) RoleIn(ctx context.Context, actor auth.Actor, tenantID uuid.UUID) (string, string, error) {
+	return r.tenants.RoleIn(ctx, actor, tenantID)
+}
+
+func (r registryAccess) IsPlatformAdmin(ctx context.Context, actor auth.Actor) (bool, error) {
+	return r.admins != nil && r.admins.IsAdmin(ctx, actor), nil
 }
 
 // probePipelines runs the two probe pipelines through Graphene.

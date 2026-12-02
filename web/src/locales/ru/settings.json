@@ -339,7 +339,9 @@
       "admin_tenant_suspend": "Тенант приостановлен",
       "admin_user_platform_admin": "Изменены права администратора платформы",
       "member_leave": "Участник вышел",
-      "member_remove": "Участник удалён"
+      "member_remove": "Участник удалён",
+      "pack_publish": "Опубликовано пакет",
+      "pack_yank": "Отозван пакет"
     },
     "targetKinds": {
       "database": "база",

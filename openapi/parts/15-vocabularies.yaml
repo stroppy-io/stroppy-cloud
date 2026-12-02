@@ -136,6 +136,8 @@ components:
         - "workload.create"
         - "workload.delete"
         - "workload.update"
+        - "pack.publish"
+        - "pack.yank"
     AuditTargetKind:
       type: string
       description: >-
@@ -157,6 +159,7 @@ components:
         - "user"
         - "webhook"
         - "workload"
+        - "package"
     MetricKey:
       type: string
       description: >-
@@ -395,6 +398,12 @@ components:
         - "owner_role_by_transfer_only"
         - "patroni_image_required"
         - "patroni_requires_haproxy"
+        - "pack_abi_unsupported"
+        - "pack_already_published"
+        - "pack_not_found"
+        - "pack_scope_forbidden"
+        - "pack_version_invalid"
+        - "pack_yanked"
         - "pdf_export_is_not_available_yet"
         - "picodata_data_exceeds_memtx"
         - "picodata_scale_exceeds_memory"

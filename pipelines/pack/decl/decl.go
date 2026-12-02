@@ -209,11 +209,8 @@ func packBuiltin(thread *starlark.Thread, a map[string]starlark.Value) (starlark
 	if _, err := version.ParseModule(m.Name + "@v0"); err != nil {
 		return nil, fmt.Errorf("pack: name: %w", err)
 	}
-	if _, err := version.Parse(m.Version); err != nil {
+	if err := m.Check(); err != nil {
 		return nil, fmt.Errorf("pack: %w", err)
-	}
-	if m.ABI < 1 || m.ABI > abi.ABI {
-		return nil, fmt.Errorf("pack: abi %d: the core's ABI is %d; a package requires 1..%d", m.ABI, abi.ABI, abi.ABI)
 	}
 	if len(m.Exports) == 0 {
 		return nil, fmt.Errorf("pack: exports: at least one file")

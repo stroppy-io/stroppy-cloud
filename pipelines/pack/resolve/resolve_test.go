@@ -77,7 +77,7 @@ func TestResolveMVS(t *testing.T) {
 
 	// The package asks std 0.12.0, postgres asks 0.13.0: the higher
 	// minimum is selected, exactly (0.14.0 exists but nobody asked).
-	r, err := Resolve(ctx, src, tpcc, files)
+	r, err := Resolve(ctx, src, tpcc, files, nil)
 	require.NoError(t, err)
 	require.Equal(t, "0.13.0", r.Closure["stroppy/std@v0"].Version.String())
 	require.Equal(t, "0.6.0", r.Closure["stroppy/postgres@v0"].Version.String())
@@ -87,28 +87,28 @@ func TestResolveMVS(t *testing.T) {
 
 	// A named pre-release is taken exactly.
 	files["pack.star"] = mustFile("pack.star", []byte(pack("stroppy/tpcc", "0.4.0", `{"stroppy/std@v0": "0.13.0-rc.2"}`)))
-	r, err = Resolve(ctx, src, tpcc, files)
+	r, err = Resolve(ctx, src, tpcc, files, nil)
 	require.NoError(t, err)
 	require.Equal(t, "0.13.0-rc.2", r.Closure["stroppy/std@v0"].Version.String())
 
 	// A version nobody published is not found, not bumped to the next one.
 	files["pack.star"] = mustFile("pack.star", []byte(pack("stroppy/tpcc", "0.4.0", `{"stroppy/std@v0": "0.12.5"}`)))
-	_, err = Resolve(ctx, src, tpcc, files)
+	_, err = Resolve(ctx, src, tpcc, files, nil)
 	require.ErrorIs(t, err, ErrNotFound)
 
 	// Missing dependency: not found, named.
 	files["pack.star"] = mustFile("pack.star", []byte(pack("stroppy/tpcc", "0.4.0", `{"acme/nope@v0": "1.0.0"}`)))
-	_, err = Resolve(ctx, src, tpcc, files)
+	_, err = Resolve(ctx, src, tpcc, files, nil)
 	require.ErrorIs(t, err, ErrNotFound)
 	require.Contains(t, err.Error(), "acme/nope@v0")
 
 	// The manifest must name the package.
 	files["pack.star"] = mustFile("pack.star", []byte(pack("stroppy/other", "0.4.0", nodeps)))
-	_, err = Resolve(ctx, src, tpcc, files)
+	_, err = Resolve(ctx, src, tpcc, files, nil)
 	require.ErrorContains(t, err, "names stroppy/other")
 
 	// No manifest.
-	_, err = Resolve(ctx, src, tpcc, map[string]host.File{})
+	_, err = Resolve(ctx, src, tpcc, map[string]host.File{}, nil)
 	require.ErrorContains(t, err, "no pack.star")
 }
 
@@ -142,7 +142,7 @@ func TestDirSource(t *testing.T) {
 	tpcc, _ := version.ParseModule("acme/tpcc@v0")
 	tpccFiles, err := src.Files(ctx, tpcc, version.Version{})
 	require.NoError(t, err)
-	r, err := Resolve(ctx, src, tpcc, tpccFiles)
+	r, err := Resolve(ctx, src, tpcc, tpccFiles, nil)
 	require.NoError(t, err)
 	require.Equal(t, "0.4.0-rc.1", r.Closure["acme/tpcc@v0"].Version.String())
 	require.Equal(t, "0.12.0", r.Closure["stroppy/std@v0"].Version.String())
@@ -174,7 +174,7 @@ func BenchmarkResolve(b *testing.B) {
 	tpcc, _ := version.ParseModule("stroppy/tpcc@v0")
 	files := map[string]host.File{"pack.star": mustFile("pack.star", []byte(pack("stroppy/tpcc", "0.4.0", `{"stroppy/std@v0": "0.12.0", "stroppy/postgres@v0": "0.6.0"}`)))}
 	for b.Loop() {
-		if _, err := Resolve(ctx, src, tpcc, files); err != nil {
+		if _, err := Resolve(ctx, src, tpcc, files, nil); err != nil {
 			b.Fatal(err)
 		}
 	}

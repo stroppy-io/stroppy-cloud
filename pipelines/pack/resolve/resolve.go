@@ -40,7 +40,7 @@ type Result struct {
 // of all minimums asked for a module, the highest is selected, exactly;
 // a pre-release is a minimum only when it is the named one. Dependencies of dependencies are
 // read from their pack.star, so the closure is complete and fixed.
-func Resolve(ctx context.Context, src Source, pkg version.Module, files map[string]host.File) (*Result, error) {
+func Resolve(ctx context.Context, src Source, pkg version.Module, files map[string]host.File, extra map[string]string) (*Result, error) {
 	m, err := host.ReadManifest(files)
 	if err != nil {
 		return nil, err
@@ -60,6 +60,11 @@ func Resolve(ctx context.Context, src Source, pkg version.Module, files map[stri
 	mins := map[string]string{}
 	for mod, min := range m.Deps {
 		mins[mod] = min
+	}
+	for mod, min := range extra {
+		if cur, ok := mins[mod]; !ok || less(cur, min) {
+			mins[mod] = min
+		}
 	}
 	pinned := map[string]version.Version{}
 	for {

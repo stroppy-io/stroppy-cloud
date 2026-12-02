@@ -1123,6 +1123,251 @@ func (q *Queries) DeleteMember(ctx context.Context, arg DeleteMemberParams) (int
 	return tag.RowsAffected(), err
 }
 
+const putPackPackageSQL = `INSERT INTO pack_packages (owner, name, tenant_id)
+VALUES ($1, $2, $3)
+ON CONFLICT (owner, name) DO NOTHING;`
+
+type PutPackPackageParams struct {
+	Owner    string
+	Name     string
+	TenantID *uuid.UUID
+}
+
+func (q *Queries) PutPackPackage(ctx context.Context, arg PutPackPackageParams) error {
+	_, err := q.db.Exec(ctx, putPackPackageSQL, arg.Owner, arg.Name, arg.TenantID)
+	return err
+}
+
+const packPackageSQL = `SELECT owner, name, tenant_id, created_at FROM pack_packages WHERE owner = $1 AND name = $2;`
+
+type PackPackageParams struct {
+	Owner string
+	Name  string
+}
+
+type PackPackageRow struct {
+	Owner     string
+	Name      string
+	TenantID  *uuid.UUID
+	CreatedAt time.Time
+}
+
+func (q *Queries) PackPackage(ctx context.Context, arg PackPackageParams) (PackPackageRow, error) {
+	row := q.db.QueryRow(ctx, packPackageSQL, arg.Owner, arg.Name)
+	var i PackPackageRow
+	err := row.Scan(&i.Owner, &i.Name, &i.TenantID, &i.CreatedAt)
+	return i, err
+}
+
+const packPackagesOfTenantSQL = `-- The shared area and the tenant's own; nothing of other tenants.
+SELECT owner, name, tenant_id, created_at FROM pack_packages
+WHERE tenant_id IS NULL OR tenant_id = $1::uuid
+ORDER BY owner, name;`
+
+type PackPackagesOfTenantRow struct {
+	Owner     string
+	Name      string
+	TenantID  *uuid.UUID
+	CreatedAt time.Time
+}
+
+func (q *Queries) PackPackagesOfTenant(ctx context.Context, tenantID *uuid.UUID) ([]PackPackagesOfTenantRow, error) {
+	rows, err := q.db.Query(ctx, packPackagesOfTenantSQL, tenantID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []PackPackagesOfTenantRow
+	for rows.Next() {
+		var i PackPackagesOfTenantRow
+		if err := rows.Scan(&i.Owner, &i.Name, &i.TenantID, &i.CreatedAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const allPackPackagesSQL = `SELECT owner, name, tenant_id, created_at FROM pack_packages ORDER BY owner, name;`
+
+type AllPackPackagesRow struct {
+	Owner     string
+	Name      string
+	TenantID  *uuid.UUID
+	CreatedAt time.Time
+}
+
+func (q *Queries) AllPackPackages(ctx context.Context) ([]AllPackPackagesRow, error) {
+	rows, err := q.db.Query(ctx, allPackPackagesSQL)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []AllPackPackagesRow
+	for rows.Next() {
+		var i AllPackPackagesRow
+		if err := rows.Scan(&i.Owner, &i.Name, &i.TenantID, &i.CreatedAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const putPackReleaseSQL = `INSERT INTO pack_releases (id, owner, name, version, prerelease, abi, manifest, tests, files, closure, created_by)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11);`
+
+type PutPackReleaseParams struct {
+	ID         uuid.UUID
+	Owner      string
+	Name       string
+	Version    string
+	Prerelease bool
+	Abi        int32
+	Manifest   json.RawMessage
+	Tests      json.RawMessage
+	Files      json.RawMessage
+	Closure    json.RawMessage
+	CreatedBy  *uuid.UUID
+}
+
+func (q *Queries) PutPackRelease(ctx context.Context, arg PutPackReleaseParams) error {
+	_, err := q.db.Exec(ctx, putPackReleaseSQL, arg.ID, arg.Owner, arg.Name, arg.Version, arg.Prerelease, arg.Abi, arg.Manifest, arg.Tests, arg.Files, arg.Closure, arg.CreatedBy)
+	return err
+}
+
+const packReleaseSQL = `SELECT id, owner, name, version, prerelease, abi, manifest, tests, files, closure, created_by, created_at, yanked_at, yank_reason
+FROM pack_releases WHERE owner = $1 AND name = $2 AND version = $3;`
+
+type PackReleaseParams struct {
+	Owner   string
+	Name    string
+	Version string
+}
+
+type PackReleaseRow struct {
+	ID         uuid.UUID
+	Owner      string
+	Name       string
+	Version    string
+	Prerelease bool
+	Abi        int32
+	Manifest   json.RawMessage
+	Tests      json.RawMessage
+	Files      json.RawMessage
+	Closure    json.RawMessage
+	CreatedBy  *uuid.UUID
+	CreatedAt  time.Time
+	YankedAt   *time.Time
+	YankReason string
+}
+
+func (q *Queries) PackRelease(ctx context.Context, arg PackReleaseParams) (PackReleaseRow, error) {
+	row := q.db.QueryRow(ctx, packReleaseSQL, arg.Owner, arg.Name, arg.Version)
+	var i PackReleaseRow
+	err := row.Scan(&i.ID, &i.Owner, &i.Name, &i.Version, &i.Prerelease, &i.Abi, &i.Manifest, &i.Tests, &i.Files, &i.Closure, &i.CreatedBy, &i.CreatedAt, &i.YankedAt, &i.YankReason)
+	return i, err
+}
+
+const packReleasesSQL = `SELECT id, owner, name, version, prerelease, abi, manifest, tests, files, closure, created_by, created_at, yanked_at, yank_reason
+FROM pack_releases WHERE owner = $1 AND name = $2 ORDER BY created_at DESC;`
+
+type PackReleasesParams struct {
+	Owner string
+	Name  string
+}
+
+type PackReleasesRow struct {
+	ID         uuid.UUID
+	Owner      string
+	Name       string
+	Version    string
+	Prerelease bool
+	Abi        int32
+	Manifest   json.RawMessage
+	Tests      json.RawMessage
+	Files      json.RawMessage
+	Closure    json.RawMessage
+	CreatedBy  *uuid.UUID
+	CreatedAt  time.Time
+	YankedAt   *time.Time
+	YankReason string
+}
+
+func (q *Queries) PackReleases(ctx context.Context, arg PackReleasesParams) ([]PackReleasesRow, error) {
+	rows, err := q.db.Query(ctx, packReleasesSQL, arg.Owner, arg.Name)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []PackReleasesRow
+	for rows.Next() {
+		var i PackReleasesRow
+		if err := rows.Scan(&i.ID, &i.Owner, &i.Name, &i.Version, &i.Prerelease, &i.Abi, &i.Manifest, &i.Tests, &i.Files, &i.Closure, &i.CreatedBy, &i.CreatedAt, &i.YankedAt, &i.YankReason); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const yankPackReleaseSQL = `UPDATE pack_releases SET yanked_at = now(), yank_reason = $1 WHERE owner = $2 AND name = $3 AND version = $4 AND yanked_at IS NULL;`
+
+type YankPackReleaseParams struct {
+	Reason  string
+	Owner   string
+	Name    string
+	Version string
+}
+
+func (q *Queries) YankPackRelease(ctx context.Context, arg YankPackReleaseParams) (int64, error) {
+	tag, err := q.db.Exec(ctx, yankPackReleaseSQL, arg.Reason, arg.Owner, arg.Name, arg.Version)
+	return tag.RowsAffected(), err
+}
+
+const packReleaseSummariesSQL = `-- Every release of every package, newest first: one query for the listings.
+SELECT owner, name, version, prerelease, created_at, yanked_at, yank_reason
+FROM pack_releases ORDER BY owner, name, created_at DESC;`
+
+type PackReleaseSummariesRow struct {
+	Owner      string
+	Name       string
+	Version    string
+	Prerelease bool
+	CreatedAt  time.Time
+	YankedAt   *time.Time
+	YankReason string
+}
+
+func (q *Queries) PackReleaseSummaries(ctx context.Context) ([]PackReleaseSummariesRow, error) {
+	rows, err := q.db.Query(ctx, packReleaseSummariesSQL)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []PackReleaseSummariesRow
+	for rows.Next() {
+		var i PackReleaseSummariesRow
+		if err := rows.Scan(&i.Owner, &i.Name, &i.Version, &i.Prerelease, &i.CreatedAt, &i.YankedAt, &i.YankReason); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const pipelinePushesSQL = `SELECT namespace, revision, status, error, pushed_at, updated_at FROM pipeline_pushes ORDER BY namespace;`
 
 type PipelinePushesRow struct {
@@ -1743,6 +1988,184 @@ type SetProviderSecretNamesParams struct {
 func (q *Queries) SetProviderSecretNames(ctx context.Context, arg SetProviderSecretNamesParams) error {
 	_, err := q.db.Exec(ctx, setProviderSecretNamesSQL, arg.SecretNames, arg.ID)
 	return err
+}
+
+const putRunResultSQL = `-- Idempotent on (run, measure, labels): a replayed record overwrites.
+INSERT INTO run_results (run_id, measure, value, unit, better, labels, class, hardware, calib, origin, provider, region, pack, test, recorded_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, now())
+ON CONFLICT (run_id, measure, labels) DO UPDATE SET
+    value = EXCLUDED.value, unit = EXCLUDED.unit, better = EXCLUDED.better, recorded_at = run_results.recorded_at;`
+
+type PutRunResultParams struct {
+	RunID    uuid.UUID
+	Measure  string
+	Value    float64
+	Unit     string
+	Better   string
+	Labels   json.RawMessage
+	Class    string
+	Hardware string
+	Calib    json.RawMessage
+	Origin   string
+	Provider string
+	Region   string
+	Pack     string
+	Test     string
+}
+
+func (q *Queries) PutRunResult(ctx context.Context, arg PutRunResultParams) error {
+	_, err := q.db.Exec(ctx, putRunResultSQL, arg.RunID, arg.Measure, arg.Value, arg.Unit, arg.Better, arg.Labels, arg.Class, arg.Hardware, arg.Calib, arg.Origin, arg.Provider, arg.Region, arg.Pack, arg.Test)
+	return err
+}
+
+const runResultsOfRunSQL = `SELECT run_id, measure, value, unit, better, labels, class, hardware, calib, origin, provider, region, pack, test, recorded_at
+FROM run_results WHERE run_id = $1 ORDER BY measure, labels;`
+
+type RunResultsOfRunRow struct {
+	RunID      uuid.UUID
+	Measure    string
+	Value      float64
+	Unit       string
+	Better     string
+	Labels     json.RawMessage
+	Class      string
+	Hardware   string
+	Calib      json.RawMessage
+	Origin     string
+	Provider   string
+	Region     string
+	Pack       string
+	Test       string
+	RecordedAt time.Time
+}
+
+func (q *Queries) RunResultsOfRun(ctx context.Context, runID uuid.UUID) ([]RunResultsOfRunRow, error) {
+	rows, err := q.db.Query(ctx, runResultsOfRunSQL, runID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []RunResultsOfRunRow
+	for rows.Next() {
+		var i RunResultsOfRunRow
+		if err := rows.Scan(&i.RunID, &i.Measure, &i.Value, &i.Unit, &i.Better, &i.Labels, &i.Class, &i.Hardware, &i.Calib, &i.Origin, &i.Provider, &i.Region, &i.Pack, &i.Test, &i.RecordedAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const runResultMedianSQL = `-- The median of a measure over comparable runs: same pack line and test,
+-- labels containing the given ones.
+SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY value) AS median
+FROM run_results
+WHERE measure = $1 AND test = $2 AND pack LIKE $3 AND labels @> $4::jsonb AND origin <> 'brought';`
+
+type RunResultMedianParams struct {
+	Measure string
+	Test    string
+	Pack    string
+	Labels  json.RawMessage
+}
+
+type RunResultMedianRow struct {
+	Median any
+}
+
+func (q *Queries) RunResultMedian(ctx context.Context, arg RunResultMedianParams) (RunResultMedianRow, error) {
+	row := q.db.QueryRow(ctx, runResultMedianSQL, arg.Measure, arg.Test, arg.Pack, arg.Labels)
+	var i RunResultMedianRow
+	err := row.Scan(&i.Median)
+	return i, err
+}
+
+const runResultBestSQL = `-- The best value (by the measure's better direction) over comparable runs.
+SELECT DISTINCT ON (pack) value, pack, recorded_at FROM run_results
+WHERE measure = $1 AND test = $2 AND pack LIKE $3 AND labels @> $4::jsonb AND origin <> 'brought'
+ORDER BY pack, CASE WHEN $5::text = 'higher' THEN -value ELSE value END, recorded_at DESC
+LIMIT 1;`
+
+type RunResultBestParams struct {
+	Measure string
+	Test    string
+	Pack    string
+	Labels  json.RawMessage
+	Better  string
+}
+
+type RunResultBestRow struct {
+	Value      float64
+	Pack       string
+	RecordedAt time.Time
+}
+
+func (q *Queries) RunResultBest(ctx context.Context, arg RunResultBestParams) (RunResultBestRow, error) {
+	row := q.db.QueryRow(ctx, runResultBestSQL, arg.Measure, arg.Test, arg.Pack, arg.Labels, arg.Better)
+	var i RunResultBestRow
+	err := row.Scan(&i.Value, &i.Pack, &i.RecordedAt)
+	return i, err
+}
+
+const runResultLatestSQL = `SELECT value, pack, recorded_at FROM run_results
+WHERE measure = $1 AND test = $2 AND pack LIKE $3 AND labels @> $4::jsonb
+ORDER BY recorded_at DESC LIMIT 1;`
+
+type RunResultLatestParams struct {
+	Measure string
+	Test    string
+	Pack    string
+	Labels  json.RawMessage
+}
+
+type RunResultLatestRow struct {
+	Value      float64
+	Pack       string
+	RecordedAt time.Time
+}
+
+func (q *Queries) RunResultLatest(ctx context.Context, arg RunResultLatestParams) (RunResultLatestRow, error) {
+	row := q.db.QueryRow(ctx, runResultLatestSQL, arg.Measure, arg.Test, arg.Pack, arg.Labels)
+	var i RunResultLatestRow
+	err := row.Scan(&i.Value, &i.Pack, &i.RecordedAt)
+	return i, err
+}
+
+const runResultSQL = `SELECT run_id, measure, value, unit, better, labels, class, hardware, calib, origin, provider, region, pack, test, recorded_at
+FROM run_results WHERE run_id = $1 AND measure = $2 AND labels = $3::jsonb;`
+
+type RunResultParams struct {
+	RunID   uuid.UUID
+	Measure string
+	Labels  json.RawMessage
+}
+
+type RunResultRow struct {
+	RunID      uuid.UUID
+	Measure    string
+	Value      float64
+	Unit       string
+	Better     string
+	Labels     json.RawMessage
+	Class      string
+	Hardware   string
+	Calib      json.RawMessage
+	Origin     string
+	Provider   string
+	Region     string
+	Pack       string
+	Test       string
+	RecordedAt time.Time
+}
+
+func (q *Queries) RunResult(ctx context.Context, arg RunResultParams) (RunResultRow, error) {
+	row := q.db.QueryRow(ctx, runResultSQL, arg.RunID, arg.Measure, arg.Labels)
+	var i RunResultRow
+	err := row.Scan(&i.RunID, &i.Measure, &i.Value, &i.Unit, &i.Better, &i.Labels, &i.Class, &i.Hardware, &i.Calib, &i.Origin, &i.Provider, &i.Region, &i.Pack, &i.Test, &i.RecordedAt)
+	return i, err
 }
 
 const insertRunSQL = `-- created_at comes from the caller: the queue orders by it, and the cells of

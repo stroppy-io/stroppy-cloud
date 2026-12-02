@@ -669,6 +669,142 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/t/{slug}/packs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Packages the tenant sees — the shared stroppy/* area and its own. */
+        get: operations["listPacks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/t/{slug}/packs:publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Publish a package version (X.Y.Z or X.Y.Z-rc.N from pack.star) into the tenant's area. Resolves the closure, evaluates, runs the §7.3 checks and the *_test.star; nothing is stored unless everything passes. */
+        post: operations["publishPack"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/t/{slug}/packs:resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Resolve a package with its dependencies by MVS into a pinned closure (owner/name@vN -> version + files by sha256). A foreign name is not found. */
+        post: operations["resolvePack"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/t/{slug}/packs/{owner}/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One package with its versions (newest first). */
+        get: operations["getPack"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/t/{slug}/packs/{owner}/{name}/{version}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A version: manifest, tests, files by sha256, closure, yank. */
+        get: operations["getPackRelease"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/t/{slug}/packs/{owner}/{name}/{version}:yank": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Yank a version with a reason. New resolves skip it; pinned runs keep working. Admin+. */
+        post: operations["yankPack"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/packs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every package of every area with its versions. */
+        get: operations["adminListPacks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/packs:publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Publish into the shared stroppy/* area (our CI). Same pipeline as the tenant door. */
+        post: operations["adminPublishPack"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/catalog/databases": {
         parameters: {
             query?: never;
@@ -2597,12 +2733,12 @@ export interface components {
          * @description What an audit entry records.
          * @enum {string}
          */
-        AuditAction: "admin.pipelines.resync" | "admin.run.cancel" | "admin.settings.update" | "admin.tenant.assign_owner" | "admin.tenant.delete" | "admin.tenant.resume" | "admin.tenant.suspend" | "admin.user.platform_admin" | "database.create" | "database.delete" | "database.update" | "invite.accept" | "invite.create" | "invite.revoke" | "member.leave" | "member.remove" | "member.role" | "provider.create" | "provider.delete" | "provider.update" | "run.cancel" | "run.delete" | "run.keep.extend" | "run.keep.release" | "run.launch" | "run.update" | "schedule.create" | "schedule.delete" | "schedule.update" | "share.create" | "share.rebuild" | "share.revoke" | "suite.create" | "suite.delete" | "suite.launch" | "suite.update" | "suite_run.cancel" | "suite_run.delete" | "tenant.create" | "tenant.delete" | "tenant.transfer" | "tenant.update" | "test.create" | "test.delete" | "test.update" | "token.create" | "token.revoke" | "webhook.create" | "webhook.delete" | "webhook.rotate" | "webhook.update" | "workload.create" | "workload.delete" | "workload.update";
+        AuditAction: "admin.pipelines.resync" | "admin.run.cancel" | "admin.settings.update" | "admin.tenant.assign_owner" | "admin.tenant.delete" | "admin.tenant.resume" | "admin.tenant.suspend" | "admin.user.platform_admin" | "database.create" | "database.delete" | "database.update" | "invite.accept" | "invite.create" | "invite.revoke" | "member.leave" | "member.remove" | "member.role" | "provider.create" | "provider.delete" | "provider.update" | "run.cancel" | "run.delete" | "run.keep.extend" | "run.keep.release" | "run.launch" | "run.update" | "schedule.create" | "schedule.delete" | "schedule.update" | "share.create" | "share.rebuild" | "share.revoke" | "suite.create" | "suite.delete" | "suite.launch" | "suite.update" | "suite_run.cancel" | "suite_run.delete" | "tenant.create" | "tenant.delete" | "tenant.transfer" | "tenant.update" | "test.create" | "test.delete" | "test.update" | "token.create" | "token.revoke" | "webhook.create" | "webhook.delete" | "webhook.rotate" | "webhook.update" | "workload.create" | "workload.delete" | "workload.update" | "pack.publish" | "pack.yank";
         /**
          * @description The kind of object an audit entry is about.
          * @enum {string}
          */
-        AuditTargetKind: "database" | "invite" | "namespace" | "provider" | "run" | "schedule" | "share" | "suite" | "suite_run" | "system_settings" | "tenant" | "test" | "token" | "user" | "webhook" | "workload";
+        AuditTargetKind: "database" | "invite" | "namespace" | "provider" | "run" | "schedule" | "share" | "suite" | "suite_run" | "system_settings" | "tenant" | "test" | "token" | "user" | "webhook" | "workload" | "package";
         /**
          * @description A metric of the catalog.
          * @enum {string}
@@ -2642,7 +2778,7 @@ export interface components {
          * @description Why exactly a request failed (Problem.reason); its text and the params it reads are the client's.
          * @enum {string}
          */
-        ErrorReason: "a_database_with_this_name_exists" | "a_pending_invite_for_this_email_exists" | "a_profile_with_this_name_exists" | "a_suite_with_this_name_exists" | "a_test_with_this_name_exists" | "a_workload_with_this_name_exists" | "account_already_owns_a_tenant" | "after_is_not_an_event_id" | "already_the_owner" | "artifact_not_downloadable" | "artifact_not_found" | "artifact_unavailable" | "at_least_one_event" | "at_least_one_segment" | "at_most_20_notification_emails" | "authentication_required" | "cancel_run_before_delete" | "cancel_suite_run_before_delete" | "cancel_unavailable" | "catalog_no_qps_series" | "comparison_request_is_required" | "config_version_mismatch" | "cron_invalid" | "cron_never_fires" | "cursor_invalid" | "cursor_is_not_an_event_id" | "database_not_found" | "database_ref_and_inline_are_exclusive" | "db_kind_not_launchable" | "mpp_dialect_unavailable" | "db_kind_unknown" | "db_version_no_image" | "db_version_unknown" | "default_keep_is_not_a_duration" | "default_keep_range" | "delete_resources_unavailable" | "delivery_id_is_not_a_uuid" | "delivery_not_found" | "disk_size_out_of_range" | "display_name_longer_than_64" | "document_api_version" | "document_kind" | "document_kind_must_be_suite" | "duration_is_not_a_positive_duration" | "duration_max_is_not_a_duration" | "duration_min_is_not_a_duration" | "email_is_not_valid" | "end_must_be_after_start" | "example_not_found" | "examples_not_found" | "expires_at_is_in_the_past" | "export_format_unavailable" | "favorites_belong_to_users_not_tokens" | "grafana_is_not_connected" | "graphene_dropped_log_records" | "graphene_dropped_metric_records" | "graphene_telemetry_run_not_found" | "invalid_log_cursor_for_this_selection" | "invalid_log_direction" | "invalid_metric_step" | "invite_is_not_pending" | "invite_not_found" | "is_platform_admin_is_required" | "keep_is_not_a_duration" | "keep_must_not_be_negative" | "kind_must_be_yandex_or_aws" | "log_cursor_ambiguous" | "logs_store_is_not_connected" | "managed_ydb_autoscaling_unsupported" | "managed_ydb_deletion_protection" | "managed_ydb_requires_named_credentials" | "managed_ydb_requires_yandex_cloud" | "managed_ydb_type_unknown" | "maxscale_mariadb_only" | "member_not_found" | "metadata_name_is_required" | "metric_agg_unknown" | "metric_fn_unknown" | "metric_label_unknown" | "metric_name_required" | "metric_not_found" | "metric_not_rating_eligible" | "metrics_snapshot_invalid" | "metrics_store_is_not_connected" | "metrics_unavailable" | "metrics_unknown" | "name_is_required" | "name_must_be_1_128_characters" | "name_must_be_1_64_characters" | "no_cells_to_run" | "no_failed_cells" | "notification_email_invalid" | "only_test_examples_can_be_quick_run" | "options_is_not_a_json_object" | "owner_cannot_be_removed" | "owner_role_by_transfer_only" | "patroni_image_required" | "patroni_requires_haproxy" | "pdf_export_is_not_available_yet" | "picodata_data_exceeds_memtx" | "picodata_scale_exceeds_memory" | "platform_admin_required" | "profile_is_not_verified" | "profile_not_found" | "profile_not_ready" | "provider_busy" | "provider_cleanup_failed" | "provider_cleanup_pending" | "provider_is_being_deleted" | "provider_is_not_ready" | "provider_is_unavailable" | "provider_kind_unknown" | "provider_profile_id_is_not_a_uuid" | "provider_profile_not_found" | "provider_quota_check_unavailable" | "provider_quota_exceeded" | "provider_secret_unavailable" | "pty_streams_are_not_connected_yet" | "public_rating_not_found" | "query_is_required" | "quick_run_needs_profile" | "ref_id_not_uuid" | "ref_needs_id_or_name" | "ref_not_found" | "referenced_by_tests" | "requires_role" | "requires_role_admin" | "requires_role_member" | "resume_machine_missing" | "resume_stand_unknown" | "retention_days_range" | "role_must_be_admin_member_or_viewer" | "role_must_be_member_or_viewer" | "run_already_finished" | "run_id_is_not_a_uuid" | "run_id_is_required" | "run_idempotency_conflict" | "run_ids_2_to_16_runs" | "run_not_found" | "run_submit_unavailable" | "schedule_fire_failed" | "schedule_not_found" | "schema_has_no_templates" | "schema_not_found" | "scope_must_be_overview_metrics_or_configs" | "script_protocol_unsupported" | "segment_not_found" | "share_already_revoked" | "share_metrics_single_run_only" | "share_not_found" | "shell_input_failed" | "shell_input_invalid" | "shell_machine_unknown" | "shell_not_found" | "shell_open_failed" | "shell_session_ended" | "shell_size_invalid" | "shell_stand_gone" | "size_not_chosen" | "size_unavailable" | "size_unknown" | "slug_format" | "slug_is_taken" | "spec_is_required" | "stand_lost_run" | "stand_unavailable" | "step_is_not_a_duration" | "stroppy_protocol_unsupported" | "stroppy_script_unknown" | "stroppy_version_not_found" | "stroppy_version_unknown" | "sub_id_and_topic_are_required" | "subscription_exists_or_too_many" | "suite_cell_invalid" | "suite_not_found" | "suite_run_already_finished" | "suite_run_id_is_not_a_uuid" | "suite_run_id_is_required" | "suite_run_idempotency_conflict" | "suite_run_not_found" | "suite_test_invalid" | "suite_test_ref_or_inline" | "suites_are_not_available" | "target_kind_must_be_test_or_suite" | "telemetry_requires_a_run_scope" | "telemetry_unavailable" | "tenant_creation_admin_only" | "tenant_creation_value" | "tenant_has_active_work" | "tenant_has_live_runs" | "tenant_is_being_deleted" | "tenant_is_suspended" | "tenant_namespace_unavailable" | "tenant_not_found" | "tenant_slug_taken" | "test_does_not_fit" | "test_is_not_fully_resolved" | "test_not_found" | "test_used_by" | "the_new_owner_already_owns_a_tenant" | "the_stand_is_not_kept" | "the_suite_of_this_run_is_gone" | "theme_unknown" | "this_share_does_not_include_metrics" | "timezone_unknown" | "token_expired" | "token_not_found" | "token_not_recognized" | "token_rejected" | "token_role_cannot_exceed_your_role" | "tokens_cannot_accept_invites" | "tokens_cannot_create_tenants" | "tokens_cannot_mint_tokens" | "topic_must_be_kind_id" | "ttl_is_not_a_positive_duration" | "unknown_share_kind" | "unsupported_document_body" | "url_not_absolute_http" | "user_already_owns_a_tenant" | "user_id_is_not_a_uuid" | "user_not_found" | "value_is_not_a_json_object" | "viewers_cannot_change_schedules" | "viewers_cannot_change_suites" | "viewers_cannot_launch_or_change_runs" | "viewers_cannot_share" | "webhook_event_unknown" | "webhook_not_found" | "window_does_not_overlap_the_shared_run" | "workload_not_found" | "workload_ref_and_inline_are_exclusive" | "ydb_disk_too_small" | "ydb_mirror3dc_yandex_only" | "ydb_needs_three_zones" | "ydb_storage_nodes_required" | "ydb_zone_invalid" | "ydb_zones_not_strings";
+        ErrorReason: "a_database_with_this_name_exists" | "a_pending_invite_for_this_email_exists" | "a_profile_with_this_name_exists" | "a_suite_with_this_name_exists" | "a_test_with_this_name_exists" | "a_workload_with_this_name_exists" | "account_already_owns_a_tenant" | "after_is_not_an_event_id" | "already_the_owner" | "artifact_not_downloadable" | "artifact_not_found" | "artifact_unavailable" | "at_least_one_event" | "at_least_one_segment" | "at_most_20_notification_emails" | "authentication_required" | "cancel_run_before_delete" | "cancel_suite_run_before_delete" | "cancel_unavailable" | "catalog_no_qps_series" | "comparison_request_is_required" | "config_version_mismatch" | "cron_invalid" | "cron_never_fires" | "cursor_invalid" | "cursor_is_not_an_event_id" | "database_not_found" | "database_ref_and_inline_are_exclusive" | "db_kind_not_launchable" | "mpp_dialect_unavailable" | "db_kind_unknown" | "db_version_no_image" | "db_version_unknown" | "default_keep_is_not_a_duration" | "default_keep_range" | "delete_resources_unavailable" | "delivery_id_is_not_a_uuid" | "delivery_not_found" | "disk_size_out_of_range" | "display_name_longer_than_64" | "document_api_version" | "document_kind" | "document_kind_must_be_suite" | "duration_is_not_a_positive_duration" | "duration_max_is_not_a_duration" | "duration_min_is_not_a_duration" | "email_is_not_valid" | "end_must_be_after_start" | "example_not_found" | "examples_not_found" | "expires_at_is_in_the_past" | "export_format_unavailable" | "favorites_belong_to_users_not_tokens" | "grafana_is_not_connected" | "graphene_dropped_log_records" | "graphene_dropped_metric_records" | "graphene_telemetry_run_not_found" | "invalid_log_cursor_for_this_selection" | "invalid_log_direction" | "invalid_metric_step" | "invite_is_not_pending" | "invite_not_found" | "is_platform_admin_is_required" | "keep_is_not_a_duration" | "keep_must_not_be_negative" | "kind_must_be_yandex_or_aws" | "log_cursor_ambiguous" | "logs_store_is_not_connected" | "managed_ydb_autoscaling_unsupported" | "managed_ydb_deletion_protection" | "managed_ydb_requires_named_credentials" | "managed_ydb_requires_yandex_cloud" | "managed_ydb_type_unknown" | "maxscale_mariadb_only" | "member_not_found" | "metadata_name_is_required" | "metric_agg_unknown" | "metric_fn_unknown" | "metric_label_unknown" | "metric_name_required" | "metric_not_found" | "metric_not_rating_eligible" | "metrics_snapshot_invalid" | "metrics_store_is_not_connected" | "metrics_unavailable" | "metrics_unknown" | "name_is_required" | "name_must_be_1_128_characters" | "name_must_be_1_64_characters" | "no_cells_to_run" | "no_failed_cells" | "notification_email_invalid" | "only_test_examples_can_be_quick_run" | "options_is_not_a_json_object" | "owner_cannot_be_removed" | "owner_role_by_transfer_only" | "patroni_image_required" | "patroni_requires_haproxy" | "pack_abi_unsupported" | "pack_already_published" | "pack_not_found" | "pack_scope_forbidden" | "pack_version_invalid" | "pack_yanked" | "pdf_export_is_not_available_yet" | "picodata_data_exceeds_memtx" | "picodata_scale_exceeds_memory" | "platform_admin_required" | "profile_is_not_verified" | "profile_not_found" | "profile_not_ready" | "provider_busy" | "provider_cleanup_failed" | "provider_cleanup_pending" | "provider_is_being_deleted" | "provider_is_not_ready" | "provider_is_unavailable" | "provider_kind_unknown" | "provider_profile_id_is_not_a_uuid" | "provider_profile_not_found" | "provider_quota_check_unavailable" | "provider_quota_exceeded" | "provider_secret_unavailable" | "pty_streams_are_not_connected_yet" | "public_rating_not_found" | "query_is_required" | "quick_run_needs_profile" | "ref_id_not_uuid" | "ref_needs_id_or_name" | "ref_not_found" | "referenced_by_tests" | "requires_role" | "requires_role_admin" | "requires_role_member" | "resume_machine_missing" | "resume_stand_unknown" | "retention_days_range" | "role_must_be_admin_member_or_viewer" | "role_must_be_member_or_viewer" | "run_already_finished" | "run_id_is_not_a_uuid" | "run_id_is_required" | "run_idempotency_conflict" | "run_ids_2_to_16_runs" | "run_not_found" | "run_submit_unavailable" | "schedule_fire_failed" | "schedule_not_found" | "schema_has_no_templates" | "schema_not_found" | "scope_must_be_overview_metrics_or_configs" | "script_protocol_unsupported" | "segment_not_found" | "share_already_revoked" | "share_metrics_single_run_only" | "share_not_found" | "shell_input_failed" | "shell_input_invalid" | "shell_machine_unknown" | "shell_not_found" | "shell_open_failed" | "shell_session_ended" | "shell_size_invalid" | "shell_stand_gone" | "size_not_chosen" | "size_unavailable" | "size_unknown" | "slug_format" | "slug_is_taken" | "spec_is_required" | "stand_lost_run" | "stand_unavailable" | "step_is_not_a_duration" | "stroppy_protocol_unsupported" | "stroppy_script_unknown" | "stroppy_version_not_found" | "stroppy_version_unknown" | "sub_id_and_topic_are_required" | "subscription_exists_or_too_many" | "suite_cell_invalid" | "suite_not_found" | "suite_run_already_finished" | "suite_run_id_is_not_a_uuid" | "suite_run_id_is_required" | "suite_run_idempotency_conflict" | "suite_run_not_found" | "suite_test_invalid" | "suite_test_ref_or_inline" | "suites_are_not_available" | "target_kind_must_be_test_or_suite" | "telemetry_requires_a_run_scope" | "telemetry_unavailable" | "tenant_creation_admin_only" | "tenant_creation_value" | "tenant_has_active_work" | "tenant_has_live_runs" | "tenant_is_being_deleted" | "tenant_is_suspended" | "tenant_namespace_unavailable" | "tenant_not_found" | "tenant_slug_taken" | "test_does_not_fit" | "test_is_not_fully_resolved" | "test_not_found" | "test_used_by" | "the_new_owner_already_owns_a_tenant" | "the_stand_is_not_kept" | "the_suite_of_this_run_is_gone" | "theme_unknown" | "this_share_does_not_include_metrics" | "timezone_unknown" | "token_expired" | "token_not_found" | "token_not_recognized" | "token_rejected" | "token_role_cannot_exceed_your_role" | "tokens_cannot_accept_invites" | "tokens_cannot_create_tenants" | "tokens_cannot_mint_tokens" | "topic_must_be_kind_id" | "ttl_is_not_a_positive_duration" | "unknown_share_kind" | "unsupported_document_body" | "url_not_absolute_http" | "user_already_owns_a_tenant" | "user_id_is_not_a_uuid" | "user_not_found" | "value_is_not_a_json_object" | "viewers_cannot_change_schedules" | "viewers_cannot_change_suites" | "viewers_cannot_launch_or_change_runs" | "viewers_cannot_share" | "webhook_event_unknown" | "webhook_not_found" | "window_does_not_overlap_the_shared_run" | "workload_not_found" | "workload_ref_and_inline_are_exclusive" | "ydb_disk_too_small" | "ydb_mirror3dc_yandex_only" | "ydb_needs_three_zones" | "ydb_storage_nodes_required" | "ydb_zone_invalid" | "ydb_zones_not_strings";
         /**
          * @description The flavor of a topology its nodes do not show (the parameter value it comes from); absent for a plain one.
          * @enum {string}
@@ -3007,6 +3143,246 @@ export interface components {
             };
             /** Format: date-time */
             created_at: string;
+        };
+        /**
+         * @description The area a package lives in.
+         * @enum {string}
+         */
+        PackScope: "shared" | "tenant";
+        /**
+         * @description A publication check (§7.3) or evaluation failure; the server's list (pipelines/pack/check) equals this enum. The UI shows its own text.
+         * @enum {string}
+         */
+        PackCheckCode: "key_invalid" | "key_duplicate" | "key_reserved" | "not_in_test" | "passed_twice" | "name_key_mismatch" | "text_missing" | "query_invalid" | "params_mismatch" | "field_unknown" | "pause_in_release" | "evaluation_failed" | "test_failed" | "no_test" | "locale_invalid" | "count_unknown";
+        PackVersionSummary: {
+            version: string;
+            /** @description X.Y.Z-rc.N. */
+            prerelease: boolean;
+            yanked: boolean;
+            /** Format: date-time */
+            created_at: string;
+        };
+        PackPackage: {
+            /** @description stroppy or a tenant slug. */
+            owner: string;
+            name: string;
+            scope: components["schemas"]["PackScope"];
+            /** @description The newest release (never a pre-release); empty when there is none. */
+            latest: string;
+            versions: components["schemas"]["PackVersionSummary"][];
+        };
+        PackFile: {
+            sha256: string;
+            /** Format: int64 */
+            size: number;
+        };
+        PackManifest: {
+            /** @description owner/name. */
+            name: string;
+            version: string;
+            abi: number;
+            /** @description owner/name@vN -> minimal version. */
+            deps: {
+                [key: string]: string;
+            };
+            exports: string[];
+            locales?: string;
+            description?: string;
+        };
+        PackInput: {
+            key: string;
+            /** @description int */
+            kind: string;
+            /** @description CEL gate; the field exists only when true. */
+            when?: string;
+            default?: unknown;
+        };
+        PackStep: {
+            key: string;
+            /** @description A duration */
+            expected?: string;
+            progress: boolean;
+        };
+        PackSource: {
+            /** @description metric */
+            kind: string;
+            expr?: string;
+            /** @description JSON path into the file */
+            path?: string;
+            by?: string[];
+            measure?: string;
+            file?: string;
+            labels?: {
+                [key: string]: string;
+            };
+        };
+        PackMeasure: {
+            key: string;
+            unit: string;
+            /** @enum {string} */
+            better: "higher" | "lower";
+            series?: components["schemas"]["PackSource"];
+            /** @description avg */
+            result?: string;
+            /** @description The step whose window is aggregated. */
+            over?: string;
+            by?: string[];
+        };
+        PackAlert: {
+            key: string;
+            measure: string;
+            above?: number;
+            below?: number;
+            /** @enum {string} */
+            level: "warn" | "fail";
+            hold: string;
+        };
+        PackFileDecl: {
+            key: string;
+            /** @enum {string} */
+            kind: "json" | "text" | "archive";
+        };
+        PackKeyed: {
+            key: string;
+            params?: string[];
+        };
+        PackRefusal: {
+            key: string;
+            params?: string[];
+            /** @description The input the refusal is shown at. */
+            field?: string;
+        };
+        PackRank: {
+            key: string;
+            measure: string;
+            /** @enum {string} */
+            aggregate: "best" | "median" | "latest";
+            compare_by?: string[];
+            partition?: string[];
+        };
+        PackRule: {
+            expr: string;
+            key: string;
+        };
+        PackTab: {
+            key: string;
+            widget: components["schemas"]["PackWidget"];
+        };
+        PackWidget: {
+            kind: string;
+            key?: string;
+            params?: components["schemas"]["SchemaValue"];
+            field?: components["schemas"]["SchemaValue"];
+            sources?: components["schemas"]["PackSource"][];
+            children?: components["schemas"]["PackWidget"][];
+            tabs?: components["schemas"]["PackTab"][];
+        };
+        PackTestManifest: {
+            key: string;
+            /** @description owner/name@version/file.star of the export. */
+            module: string;
+            pack: components["schemas"]["PackManifest"];
+            schema?: components["schemas"]["SchemaValue"];
+            inputs: components["schemas"]["PackInput"][];
+            steps: components["schemas"]["PackStep"][];
+            measures: components["schemas"]["PackMeasure"][];
+            alerts: components["schemas"]["PackAlert"][];
+            files: components["schemas"]["PackFileDecl"][];
+            failures: components["schemas"]["PackKeyed"][];
+            refusals: components["schemas"]["PackRefusal"][];
+            ranks: components["schemas"]["PackRank"][];
+            rules: components["schemas"]["PackRule"][];
+            pages: {
+                [key: string]: components["schemas"]["PackWidget"];
+            };
+            has_run: boolean;
+        };
+        PackRelease: {
+            owner: string;
+            name: string;
+            version: string;
+            prerelease: boolean;
+            abi: number;
+            manifest: components["schemas"]["PackManifest"];
+            tests: components["schemas"]["PackTestManifest"][];
+            files: {
+                [key: string]: components["schemas"]["PackFile"];
+            };
+            closure: components["schemas"]["SchemaValue"];
+            /** Format: uuid */
+            created_by?: string;
+            /** Format: date-time */
+            created_at: string;
+            yanked: boolean;
+            /** Format: date-time */
+            yanked_at?: string;
+            yank_reason?: string;
+        };
+        PackPublishFile: {
+            sha256: string;
+            /**
+             * Format: byte
+             * @description The file's bytes
+             */
+            content: string;
+        };
+        PackPublishRequest: {
+            /** @description owner/name; stroppy/* through the admin door only. */
+            name: string;
+            /** @description Every file of the package by path, pack.star included. */
+            files: {
+                [key: string]: components["schemas"]["PackPublishFile"];
+            };
+        };
+        PackDiagnostic: {
+            /** @enum {string} */
+            severity: "error" | "warning";
+            code: components["schemas"]["PackCheckCode"];
+            file: string;
+            line: number;
+            col: number;
+            message: string;
+            params?: {
+                [key: string]: string;
+            };
+        };
+        PackTestCase: {
+            file: string;
+            name: string;
+            line: number;
+            ok: boolean;
+            error?: string;
+            detail?: string;
+        };
+        PackPublishResult: {
+            ok: boolean;
+            /** @description owner/name@version when published. */
+            address?: string;
+            error?: string;
+            diagnostics: components["schemas"]["PackDiagnostic"][];
+            tests: components["schemas"]["PackTestCase"][];
+        };
+        PackResolveRequest: {
+            /** @description owner/name@vN. */
+            package: string;
+            /** @description Extra minimums (a preset naming an rc). */
+            deps?: {
+                [key: string]: string;
+            };
+        };
+        PackPinnedModule: {
+            version: string;
+            files: {
+                [key: string]: components["schemas"]["PackFile"];
+            };
+        };
+        PackClosure: {
+            closure: {
+                [key: string]: components["schemas"]["PackPinnedModule"];
+            };
+        };
+        PackYankRequest: {
+            reason: string;
         };
         /** @enum {string} */
         Protocol: "pg" | "mysql" | "picodata" | "ydb_grpc" | "ydb_grpcs" | "cockroach" | "noop";
@@ -6020,6 +6396,220 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WebhookDelivery"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listPacks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Tenant slug. */
+                slug: components["parameters"]["slug"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Packages with their versions. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["PackPackage"][];
+                    };
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    publishPack: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Tenant slug. */
+                slug: components["parameters"]["slug"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PackPublishRequest"];
+            };
+        };
+        responses: {
+            /** @description The verdict; diagnostics and test cases name what failed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackPublishResult"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    resolvePack: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Tenant slug. */
+                slug: components["parameters"]["slug"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PackResolveRequest"];
+            };
+        };
+        responses: {
+            /** @description The closure. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackClosure"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getPack: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Tenant slug. */
+                slug: components["parameters"]["slug"];
+                owner: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The package. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackPackage"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getPackRelease: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Tenant slug. */
+                slug: components["parameters"]["slug"];
+                owner: string;
+                name: string;
+                version: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The release. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackRelease"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    yankPack: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Tenant slug. */
+                slug: components["parameters"]["slug"];
+                owner: string;
+                name: string;
+                version: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PackYankRequest"];
+            };
+        };
+        responses: {
+            /** @description The release, yanked. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackRelease"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    adminListPacks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Packages. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["PackPackage"][];
+                    };
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    adminPublishPack: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PackPublishRequest"];
+            };
+        };
+        responses: {
+            /** @description The verdict. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackPublishResult"];
                 };
             };
             default: components["responses"]["Problem"];

@@ -50,6 +50,12 @@ type Handler interface {
 	//
 	// GET /api/v1/admin/audit
 	AdminListAudit(ctx context.Context, params AdminListAuditParams) (*AuditPage, error)
+	// AdminListPacks implements adminListPacks operation.
+	//
+	// Every package of every area with its versions.
+	//
+	// GET /api/v1/admin/packs
+	AdminListPacks(ctx context.Context) (*AdminListPacksOK, error)
 	// AdminListRuns implements adminListRuns operation.
 	//
 	// Runs across all tenants (queue view).
@@ -74,6 +80,12 @@ type Handler interface {
 	//
 	// PATCH /api/v1/admin/users/{userId}
 	AdminPatchUser(ctx context.Context, req *AdminPatchUserReq, params AdminPatchUserParams) (*AdminUser, error)
+	// AdminPublishPack implements adminPublishPack operation.
+	//
+	// Publish into the shared stroppy/* area (our CI). Same pipeline as the tenant door.
+	//
+	// POST /api/v1/admin/packs:publish
+	AdminPublishPack(ctx context.Context, req *PackPublishRequest) (*PackPublishResult, error)
 	// AdminResumeTenant implements adminResumeTenant operation.
 	//
 	// Resume.
@@ -388,6 +400,18 @@ type Handler interface {
 	//
 	// GET /api/v1/me
 	GetMe(ctx context.Context) (*Me, error)
+	// GetPack implements getPack operation.
+	//
+	// One package with its versions (newest first).
+	//
+	// GET /api/v1/t/{slug}/packs/{owner}/{name}
+	GetPack(ctx context.Context, params GetPackParams) (*PackPackage, error)
+	// GetPackRelease implements getPackRelease operation.
+	//
+	// A version: manifest, tests, files by sha256, closure, yank.
+	//
+	// GET /api/v1/t/{slug}/packs/{owner}/{name}/{version}
+	GetPackRelease(ctx context.Context, params GetPackReleaseParams) (*PackRelease, error)
 	// GetProviderProfile implements getProviderProfile operation.
 	//
 	// Provider profile.
@@ -641,6 +665,12 @@ type Handler interface {
 	//
 	// GET /api/v1/me/tokens
 	ListMyTokens(ctx context.Context) (*ListMyTokensOK, error)
+	// ListPacks implements listPacks operation.
+	//
+	// Packages the tenant sees — the shared stroppy/* area and its own.
+	//
+	// GET /api/v1/t/{slug}/packs
+	ListPacks(ctx context.Context, params ListPacksParams) (*ListPacksOK, error)
 	// ListProviderProfiles implements listProviderProfiles operation.
 	//
 	// Provider profiles.
@@ -870,6 +900,14 @@ type Handler interface {
 	//
 	// POST /api/v1/t/{slug}/workloads:preview
 	PreviewWorkload(ctx context.Context, req *WorkloadWrite, params PreviewWorkloadParams) (*WorkloadPreview, error)
+	// PublishPack implements publishPack operation.
+	//
+	// Publish a package version (X.Y.Z or X.Y.Z-rc.N from pack.star) into the tenant's area. Resolves
+	// the closure, evaluates, runs the §7.3 checks and the *_test.star; nothing is stored unless
+	// everything passes.
+	//
+	// POST /api/v1/t/{slug}/packs:publish
+	PublishPack(ctx context.Context, req *PackPublishRequest, params PublishPackParams) (*PackPublishResult, error)
 	// QueryRunLogs implements queryRunLogs operation.
 	//
 	// Typed log query through Graphene, scoped to the run.
@@ -942,6 +980,13 @@ type Handler interface {
 	//
 	// POST /api/v1/t/{slug}/runs/{id}:rerun
 	RerunRun(ctx context.Context, req OptRerunRunReq, params RerunRunParams) (*Run, error)
+	// ResolvePack implements resolvePack operation.
+	//
+	// Resolve a package with its dependencies by MVS into a pinned closure (owner/name@vN -> version +
+	// files by sha256). A foreign name is not found.
+	//
+	// POST /api/v1/t/{slug}/packs:resolve
+	ResolvePack(ctx context.Context, req *PackResolveRequest, params ResolvePackParams) (*PackClosure, error)
 	// ResumeSchedule implements resumeSchedule operation.
 	//
 	// Resume.
@@ -1050,6 +1095,12 @@ type Handler interface {
 	//
 	// POST /api/v1/t/{slug}/providers/{id}:verify
 	VerifyProviderProfile(ctx context.Context, params VerifyProviderProfileParams) (*ProviderProfile, error)
+	// YankPack implements yankPack operation.
+	//
+	// Yank a version with a reason. New resolves skip it; pinned runs keep working. Admin+.
+	//
+	// POST /api/v1/t/{slug}/packs/{owner}/{name}/{version}:yank
+	YankPack(ctx context.Context, req *PackYankRequest, params YankPackParams) (*PackRelease, error)
 	// NewError creates *ProblemStatusCode from error returned by handler.
 	//
 	// Used for common default response.

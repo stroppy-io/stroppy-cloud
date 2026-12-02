@@ -438,7 +438,7 @@ func TestMPPStatementMemCountsBenchmarkStreams(t *testing.T) {
 		{"benchmark mode", seg(`,"mode":"benchmark"`), "1350MB"},
 		// TPC-H throughput runs S query sessions and one refresh session; full
 		// mode at SF10 needs at least three streams (stroppy 6.5.0 tpch README).
-		{"tpch full SF10", tpch(`"mode":"full","scale_factor":10`), "1350MB"},       // 0.75 × 7200 / (3 + 1)
+		{"tpch full SF10", tpch(`"mode":"full","scale_factor":10`), "1350MB"},             // 0.75 × 7200 / (3 + 1)
 		{"tpch throughput six streams", tpch(`"mode":"throughput","streams":6`), "771MB"}, // 0.75 × 7200 / 7
 		{"tpch power", tpch(`"mode":"power","scale_factor":10`), "5400MB"},
 	} {

@@ -39,6 +39,20 @@ func encodeAdminPatchUserRequest(
 	return nil
 }
 
+func encodeAdminPublishPackRequest(
+	req *PackPublishRequest,
+	r *http.Request,
+) error {
+	const contentType = "application/json"
+	e := new(jx.Encoder)
+	{
+		req.Encode(e)
+	}
+	encoded := e.Bytes()
+	ht.SetBody(r, bytes.NewReader(encoded), contentType)
+	return nil
+}
+
 func encodeAdminSuspendTenantRequest(
 	req OptAdminSuspendTenantReq,
 	r *http.Request,
@@ -715,6 +729,20 @@ func encodePreviewWorkloadRequest(
 	return nil
 }
 
+func encodePublishPackRequest(
+	req *PackPublishRequest,
+	r *http.Request,
+) error {
+	const contentType = "application/json"
+	e := new(jx.Encoder)
+	{
+		req.Encode(e)
+	}
+	encoded := e.Bytes()
+	ht.SetBody(r, bytes.NewReader(encoded), contentType)
+	return nil
+}
+
 func encodeQueryRunLogsRawRequest(
 	req *QueryRunLogsRawReq,
 	r *http.Request,
@@ -785,6 +813,20 @@ func encodeRerunRunRequest(
 		if req.Set {
 			req.Encode(e)
 		}
+	}
+	encoded := e.Bytes()
+	ht.SetBody(r, bytes.NewReader(encoded), contentType)
+	return nil
+}
+
+func encodeResolvePackRequest(
+	req *PackResolveRequest,
+	r *http.Request,
+) error {
+	const contentType = "application/json"
+	e := new(jx.Encoder)
+	{
+		req.Encode(e)
 	}
 	encoded := e.Bytes()
 	ht.SetBody(r, bytes.NewReader(encoded), contentType)
@@ -897,6 +939,20 @@ func encodeValidateSchemaValueRequest(
 
 func encodeValidateTestRequest(
 	req *TestWrite,
+	r *http.Request,
+) error {
+	const contentType = "application/json"
+	e := new(jx.Encoder)
+	{
+		req.Encode(e)
+	}
+	encoded := e.Bytes()
+	ht.SetBody(r, bytes.NewReader(encoded), contentType)
+	return nil
+}
+
+func encodeYankPackRequest(
+	req *PackYankRequest,
 	r *http.Request,
 ) error {
 	const contentType = "application/json"

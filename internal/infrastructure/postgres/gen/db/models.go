@@ -383,3 +383,45 @@ type PipelinePushes struct {
 	PushedAt  *time.Time
 	UpdatedAt time.Time
 }
+
+type PackPackages struct {
+	Owner     string
+	Name      string
+	TenantID  *uuid.UUID
+	CreatedAt time.Time
+}
+
+type PackReleases struct {
+	ID         uuid.UUID
+	Owner      string
+	Name       string
+	Version    string
+	Prerelease bool
+	Abi        int32
+	Manifest   json.RawMessage
+	Tests      json.RawMessage
+	Files      json.RawMessage
+	Closure    json.RawMessage
+	CreatedBy  *uuid.UUID
+	CreatedAt  time.Time
+	YankedAt   *time.Time
+	YankReason string
+}
+
+type RunResults struct {
+	RunID      uuid.UUID
+	Measure    string
+	Value      float64
+	Unit       string
+	Better     string
+	Labels     json.RawMessage
+	Class      string
+	Hardware   string
+	Calib      json.RawMessage
+	Origin     string
+	Provider   string
+	Region     string
+	Pack       string
+	Test       string
+	RecordedAt time.Time
+}

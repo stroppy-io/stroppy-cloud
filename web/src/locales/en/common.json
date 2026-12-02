@@ -394,7 +394,13 @@
       "ydb_needs_three_zones": "Distributed YDB needs exactly three provider zones",
       "ydb_storage_nodes_required": "At least one YDB storage node is needed",
       "ydb_zone_invalid": "Zone “{{zone}}” does not fit. Three distinct supported zones are needed",
-      "ydb_zones_not_strings": "YDB zones are given as strings"
+      "ydb_zones_not_strings": "YDB zones are given as strings",
+      "pack_not_found": "Package not found",
+      "pack_already_published": "This version is already published; a version is immutable",
+      "pack_abi_unsupported": "The package needs a newer core ABI",
+      "pack_scope_forbidden": "This area is not yours to publish to",
+      "pack_version_invalid": "The version is not X.Y.Z or X.Y.Z-rc.N",
+      "pack_yanked": "The version is yanked"
     },
     "checks": {
       "choice_not_allowed": "This option is not available here",
@@ -633,5 +639,25 @@
     "mirror-3-dc": "mirror-3-dc",
     "dedicated": "Dedicated",
     "serverless": "Serverless"
+  },
+  "packs": {
+    "checks": {
+      "key_invalid": "The key must match [a-z][a-z0-9_]*",
+      "key_duplicate": "Two objects share this key",
+      "key_reserved": "This key is reserved for the stand (env, machines, links)",
+      "not_in_test": "The object is referenced but not passed to test(...)",
+      "passed_twice": "The object is passed to test(...) twice",
+      "name_key_mismatch": "The variable name differs from the key",
+      "text_missing": "A text is missing in a locale",
+      "query_invalid": "The expression does not parse",
+      "params_mismatch": "The parameters differ from the declaration or the locale placeholders",
+      "field_unknown": "The field is not declared",
+      "pause_in_release": "ctx.pause is allowed in a pre-release only",
+      "evaluation_failed": "The package failed to evaluate",
+      "test_failed": "A test of the package failed",
+      "no_test": "No export creates a test",
+      "locale_invalid": "A locale file is missing or invalid",
+      "count_unknown": "Unknown check"
+    }
   }
 }

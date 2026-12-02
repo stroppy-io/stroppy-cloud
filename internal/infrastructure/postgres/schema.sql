@@ -480,3 +480,67 @@ CREATE TABLE pipeline_pushes (
     pushed_at  timestamptz,
     updated_at timestamptz NOT NULL DEFAULT now()
 );
+
+-- pack_packages: a package of the registry in one of the two areas (§5):
+-- the shared stroppy/* (tenant_id NULL, published by our CI) or a tenant's
+-- own (tenant_id set, owner = the tenant's slug). Versions are immutable
+-- rows of pack_releases; the content lives in the blob store by sha256.
+CREATE TABLE pack_packages (
+    owner       text        NOT NULL,
+    name        text        NOT NULL,
+    tenant_id   uuid        REFERENCES tenants (id) ON DELETE CASCADE,
+    created_at  timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (owner, name)
+);
+CREATE INDEX pack_packages_tenant_idx ON pack_packages (tenant_id) WHERE tenant_id IS NOT NULL;
+
+-- pack_releases: an immutable version: the manifest as declared, the
+-- tests' manifests, the files by sha256 and size, the pinned closure of
+-- dependencies, and the yank (a yanked version is not resolved any more;
+-- pinned runs keep working).
+CREATE TABLE pack_releases (
+    id          uuid        PRIMARY KEY,
+    owner       text        NOT NULL,
+    name        text        NOT NULL,
+    version     text        NOT NULL,
+    prerelease  boolean     NOT NULL DEFAULT false,
+    abi         int         NOT NULL,
+    manifest    jsonb       NOT NULL,
+    tests       jsonb       NOT NULL DEFAULT '[]'::jsonb,
+    files       jsonb       NOT NULL,
+    closure     jsonb       NOT NULL DEFAULT '{}'::jsonb,
+    created_by  uuid        REFERENCES profiles (id) ON DELETE SET NULL,
+    created_at  timestamptz NOT NULL DEFAULT now(),
+    yanked_at   timestamptz,
+    yank_reason text        NOT NULL DEFAULT '',
+    FOREIGN KEY (owner, name) REFERENCES pack_packages (owner, name) ON DELETE CASCADE
+);
+CREATE UNIQUE INDEX pack_releases_version_idx ON pack_releases (owner, name, version);
+CREATE INDEX pack_releases_package_idx ON pack_releases (owner, name, created_at DESC);
+
+-- run_results: the results of measures (§12.2): one row per (run, measure,
+-- labels), idempotent on that key, written in batches by ctx.record and
+-- platform.collect. The platform labels ride on every row: class (the
+-- effective class of the loaded roles), hardware (the fingerprint), calib,
+-- origin (provisioned | brought), provider, region, pack, test.
+CREATE TABLE run_results (
+    run_id      uuid        NOT NULL REFERENCES runs (id) ON DELETE CASCADE,
+    measure     text        NOT NULL,
+    value       double precision NOT NULL,
+    unit        text        NOT NULL DEFAULT '',
+    better      text        NOT NULL DEFAULT '',
+    labels      jsonb       NOT NULL DEFAULT '{}'::jsonb,
+    class       text        NOT NULL DEFAULT '',
+    hardware    text        NOT NULL DEFAULT '',
+    calib       jsonb,
+    origin      text        NOT NULL DEFAULT '',
+    provider    text        NOT NULL DEFAULT '',
+    region      text        NOT NULL DEFAULT '',
+    pack        text        NOT NULL DEFAULT '',
+    test        text        NOT NULL DEFAULT '',
+    recorded_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (run_id, measure, labels)
+);
+CREATE INDEX run_results_measure_idx ON run_results (measure);
+CREATE INDEX run_results_labels_gin ON run_results USING gin (labels jsonb_path_ops);
+CREATE INDEX run_results_pack_idx ON run_results (pack, test, measure);

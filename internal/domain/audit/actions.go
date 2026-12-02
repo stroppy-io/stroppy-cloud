@@ -20,10 +20,11 @@ var Actions = []string{
 	"token.create", "token.revoke",
 	"webhook.create", "webhook.delete", "webhook.rotate", "webhook.update",
 	"workload.create", "workload.delete", "workload.update",
+	"pack.publish",
+	"pack.yank",
 }
 
 // TargetKinds is every kind of object an entry is about (AuditTargetKind).
 var TargetKinds = []string{
 	"database", "invite", "namespace", "provider", "run", "schedule", "share", "suite", "suite_run",
-	"system_settings", "tenant", "test", "token", "user", "webhook", "workload",
-}
+	"system_settings", "tenant", "test", "token", "user", "webhook", "workload", "package"}

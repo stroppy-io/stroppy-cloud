@@ -50,6 +50,8 @@ tags:
   description: Suites (tests × axes → cells) and suite runs.
 - name: Schedules
   description: Cron schedules targeting a test or a suite.
+- name: Packages
+  description: The package registry — stroppy/* shared, tenant/* private; publish, resolve, yank.
 - name: Favorites
   description: Favorites on any library or run entity.
 - name: Shares
@@ -79,6 +81,7 @@ x-tagGroups:
   - Compare
   - Suites
   - Schedules
+  - Packages
 - name: Results
   tags:
   - Favorites
@@ -1179,6 +1182,220 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/WebhookDelivery'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/t/{slug}/packs:
+    get:
+      operationId: listPacks
+      tags:
+      - Packages
+      summary: Packages the tenant sees — the shared stroppy/* area and its own.
+      parameters:
+      - $ref: '#/components/parameters/slug'
+      responses:
+        '200':
+          description: Packages with their versions.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/PackPackage'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/t/{slug}/packs:publish:
+    post:
+      operationId: publishPack
+      tags:
+      - Packages
+      summary: Publish a package version (X.Y.Z or X.Y.Z-rc.N from pack.star) into the tenant's area.
+        Resolves the closure, evaluates, runs the §7.3 checks and the *_test.star; nothing is stored unless
+        everything passes.
+      parameters:
+      - $ref: '#/components/parameters/slug'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PackPublishRequest'
+      responses:
+        '200':
+          description: The verdict; diagnostics and test cases name what failed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PackPublishResult'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/t/{slug}/packs:resolve:
+    post:
+      operationId: resolvePack
+      tags:
+      - Packages
+      summary: Resolve a package with its dependencies by MVS into a pinned closure (owner/name@vN ->
+        version + files by sha256). A foreign name is not found.
+      parameters:
+      - $ref: '#/components/parameters/slug'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PackResolveRequest'
+      responses:
+        '200':
+          description: The closure.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PackClosure'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/t/{slug}/packs/{owner}/{name}:
+    get:
+      operationId: getPack
+      tags:
+      - Packages
+      summary: One package with its versions (newest first).
+      parameters:
+      - $ref: '#/components/parameters/slug'
+      - name: owner
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: name
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: The package.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PackPackage'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/t/{slug}/packs/{owner}/{name}/{version}:
+    get:
+      operationId: getPackRelease
+      tags:
+      - Packages
+      summary: 'A version: manifest, tests, files by sha256, closure, yank.'
+      parameters:
+      - $ref: '#/components/parameters/slug'
+      - name: owner
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: name
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: version
+        in: path
+        required: true
+        schema:
+          type: string
+          description: X.Y.Z or X.Y.Z-rc.N
+      responses:
+        '200':
+          description: The release.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PackRelease'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/t/{slug}/packs/{owner}/{name}/{version}:yank:
+    post:
+      operationId: yankPack
+      tags:
+      - Packages
+      summary: Yank a version with a reason. New resolves skip it; pinned runs keep working. Admin+.
+      parameters:
+      - $ref: '#/components/parameters/slug'
+      - name: owner
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: name
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: version
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PackYankRequest'
+      responses:
+        '200':
+          description: The release, yanked.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PackRelease'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/admin/packs:
+    get:
+      operationId: adminListPacks
+      tags:
+      - Admin
+      summary: Every package of every area with its versions.
+      responses:
+        '200':
+          description: Packages.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/PackPackage'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/admin/packs:publish:
+    post:
+      operationId: adminPublishPack
+      tags:
+      - Admin
+      summary: Publish into the shared stroppy/* area (our CI). Same pipeline as the tenant door.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PackPublishRequest'
+      responses:
+        '200':
+          description: The verdict.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PackPublishResult'
         default:
           $ref: '#/components/responses/Problem'
   /api/v1/catalog/databases:
@@ -5400,6 +5617,8 @@ components:
       - workload.create
       - workload.delete
       - workload.update
+      - pack.publish
+      - pack.yank
     AuditTargetKind:
       type: string
       description: The kind of object an audit entry is about.
@@ -5420,6 +5639,7 @@ components:
       - user
       - webhook
       - workload
+      - package
     MetricKey:
       type: string
       description: A metric of the catalog.
@@ -5650,6 +5870,12 @@ components:
       - owner_role_by_transfer_only
       - patroni_image_required
       - patroni_requires_haproxy
+      - pack_abi_unsupported
+      - pack_already_published
+      - pack_not_found
+      - pack_scope_forbidden
+      - pack_version_invalid
+      - pack_yanked
       - pdf_export_is_not_available_yet
       - picodata_data_exceeds_memtx
       - picodata_scale_exceeds_memory
@@ -6670,6 +6896,604 @@ components:
         created_at:
           type: string
           format: date-time
+    PackScope:
+      type: string
+      description: The area a package lives in.
+      enum:
+      - shared
+      - tenant
+    PackCheckCode:
+      type: string
+      description: A publication check (§7.3) or evaluation failure; the server's list (pipelines/pack/check)
+        equals this enum. The UI shows its own text.
+      enum:
+      - key_invalid
+      - key_duplicate
+      - key_reserved
+      - not_in_test
+      - passed_twice
+      - name_key_mismatch
+      - text_missing
+      - query_invalid
+      - params_mismatch
+      - field_unknown
+      - pause_in_release
+      - evaluation_failed
+      - test_failed
+      - no_test
+      - locale_invalid
+      - count_unknown
+    PackVersionSummary:
+      type: object
+      required:
+      - version
+      - prerelease
+      - yanked
+      - created_at
+      properties:
+        version:
+          type: string
+        prerelease:
+          type: boolean
+          description: X.Y.Z-rc.N.
+        yanked:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+    PackPackage:
+      type: object
+      required:
+      - owner
+      - name
+      - scope
+      - latest
+      - versions
+      properties:
+        owner:
+          type: string
+          description: stroppy or a tenant slug.
+        name:
+          type: string
+        scope:
+          $ref: '#/components/schemas/PackScope'
+        latest:
+          type: string
+          description: The newest release (never a pre-release); empty when there is none.
+        versions:
+          type: array
+          items:
+            $ref: '#/components/schemas/PackVersionSummary'
+    PackFile:
+      type: object
+      required:
+      - sha256
+      - size
+      properties:
+        sha256:
+          type: string
+        size:
+          type: integer
+          format: int64
+    PackManifest:
+      type: object
+      required:
+      - name
+      - version
+      - abi
+      - deps
+      - exports
+      properties:
+        name:
+          type: string
+          description: owner/name.
+        version:
+          type: string
+        abi:
+          type: integer
+        deps:
+          type: object
+          additionalProperties:
+            type: string
+          description: owner/name@vN -> minimal version.
+        exports:
+          type: array
+          items:
+            type: string
+        locales:
+          type: string
+        description:
+          type: string
+    PackInput:
+      type: object
+      required:
+      - key
+      - kind
+      properties:
+        key:
+          type: string
+        kind:
+          type: string
+          description: int
+          float: null
+          bool: null
+          string: null
+          text: null
+          choice: null
+          duration or size.: null
+        when:
+          type: string
+          description: CEL gate; the field exists only when true.
+        default: {}
+    PackStep:
+      type: object
+      required:
+      - key
+      - progress
+      properties:
+        key:
+          type: string
+        expected:
+          type: string
+          description: A duration
+          or "fn" when computed from the inputs.: null
+        progress:
+          type: boolean
+    PackSource:
+      type: object
+      required:
+      - kind
+      properties:
+        kind:
+          type: string
+          description: metric
+          cel: null
+          log_counts: null
+          measure_value: null
+          measure_series or file.: null
+        expr:
+          type: string
+        path:
+          type: string
+          description: JSON path into the file
+          filters included.: null
+        by:
+          type: array
+          items:
+            type: string
+        measure:
+          type: string
+        file:
+          type: string
+        labels:
+          type: object
+          additionalProperties:
+            type: string
+    PackMeasure:
+      type: object
+      required:
+      - key
+      - unit
+      - better
+      properties:
+        key:
+          type: string
+        unit:
+          type: string
+        better:
+          type: string
+          enum:
+          - higher
+          - lower
+        series:
+          $ref: '#/components/schemas/PackSource'
+        result:
+          type: string
+          description: avg
+          max: null
+          min: null
+          p50: null
+          p95: null
+          p99 or last.: null
+        over:
+          type: string
+          description: The step whose window is aggregated.
+        by:
+          type: array
+          items:
+            type: string
+    PackAlert:
+      type: object
+      required:
+      - key
+      - measure
+      - level
+      - hold
+      properties:
+        key:
+          type: string
+        measure:
+          type: string
+        above:
+          type: number
+        below:
+          type: number
+        level:
+          type: string
+          enum:
+          - warn
+          - fail
+        hold:
+          type: string
+    PackFileDecl:
+      type: object
+      required:
+      - key
+      - kind
+      properties:
+        key:
+          type: string
+        kind:
+          type: string
+          enum:
+          - json
+          - text
+          - archive
+    PackKeyed:
+      type: object
+      required:
+      - key
+      properties:
+        key:
+          type: string
+        params:
+          type: array
+          items:
+            type: string
+    PackRefusal:
+      type: object
+      required:
+      - key
+      properties:
+        key:
+          type: string
+        params:
+          type: array
+          items:
+            type: string
+        field:
+          type: string
+          description: The input the refusal is shown at.
+    PackRank:
+      type: object
+      required:
+      - key
+      - measure
+      - aggregate
+      properties:
+        key:
+          type: string
+        measure:
+          type: string
+        aggregate:
+          type: string
+          enum:
+          - best
+          - median
+          - latest
+        compare_by:
+          type: array
+          items:
+            type: string
+        partition:
+          type: array
+          items:
+            type: string
+    PackRule:
+      type: object
+      required:
+      - expr
+      - key
+      properties:
+        expr:
+          type: string
+        key:
+          type: string
+    PackTab:
+      type: object
+      required:
+      - key
+      - widget
+      properties:
+        key:
+          type: string
+        widget:
+          $ref: '#/components/schemas/PackWidget'
+    PackWidget:
+      type: object
+      required:
+      - kind
+      properties:
+        kind:
+          type: string
+        key:
+          type: string
+        params:
+          $ref: '#/components/schemas/SchemaValue'
+        field:
+          $ref: '#/components/schemas/SchemaValue'
+        sources:
+          type: array
+          items:
+            $ref: '#/components/schemas/PackSource'
+        children:
+          type: array
+          items:
+            $ref: '#/components/schemas/PackWidget'
+        tabs:
+          type: array
+          items:
+            $ref: '#/components/schemas/PackTab'
+    PackTestManifest:
+      type: object
+      required:
+      - key
+      - module
+      - pack
+      - inputs
+      - steps
+      - measures
+      - alerts
+      - files
+      - failures
+      - refusals
+      - ranks
+      - rules
+      - pages
+      - has_run
+      properties:
+        key:
+          type: string
+        module:
+          type: string
+          description: owner/name@version/file.star of the export.
+        pack:
+          $ref: '#/components/schemas/PackManifest'
+        schema:
+          $ref: '#/components/schemas/SchemaValue'
+        inputs:
+          type: array
+          items:
+            $ref: '#/components/schemas/PackInput'
+        steps:
+          type: array
+          items:
+            $ref: '#/components/schemas/PackStep'
+        measures:
+          type: array
+          items:
+            $ref: '#/components/schemas/PackMeasure'
+        alerts:
+          type: array
+          items:
+            $ref: '#/components/schemas/PackAlert'
+        files:
+          type: array
+          items:
+            $ref: '#/components/schemas/PackFileDecl'
+        failures:
+          type: array
+          items:
+            $ref: '#/components/schemas/PackKeyed'
+        refusals:
+          type: array
+          items:
+            $ref: '#/components/schemas/PackRefusal'
+        ranks:
+          type: array
+          items:
+            $ref: '#/components/schemas/PackRank'
+        rules:
+          type: array
+          items:
+            $ref: '#/components/schemas/PackRule'
+        pages:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/PackWidget'
+        has_run:
+          type: boolean
+    PackRelease:
+      type: object
+      required:
+      - owner
+      - name
+      - version
+      - prerelease
+      - abi
+      - manifest
+      - tests
+      - files
+      - closure
+      - created_at
+      - yanked
+      properties:
+        owner:
+          type: string
+        name:
+          type: string
+        version:
+          type: string
+        prerelease:
+          type: boolean
+        abi:
+          type: integer
+        manifest:
+          $ref: '#/components/schemas/PackManifest'
+        tests:
+          type: array
+          items:
+            $ref: '#/components/schemas/PackTestManifest'
+        files:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/PackFile'
+        closure:
+          $ref: '#/components/schemas/SchemaValue'
+        created_by:
+          type: string
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+        yanked:
+          type: boolean
+        yanked_at:
+          type: string
+          format: date-time
+        yank_reason:
+          type: string
+    PackPublishFile:
+      type: object
+      required:
+      - sha256
+      - content
+      properties:
+        sha256:
+          type: string
+        content:
+          type: string
+          format: byte
+          description: The file's bytes
+          base64.: null
+    PackPublishRequest:
+      type: object
+      required:
+      - name
+      - files
+      properties:
+        name:
+          type: string
+          description: owner/name; stroppy/* through the admin door only.
+        files:
+          type: object
+          description: Every file of the package by path, pack.star included.
+          additionalProperties:
+            $ref: '#/components/schemas/PackPublishFile'
+    PackDiagnostic:
+      type: object
+      required:
+      - severity
+      - code
+      - file
+      - line
+      - col
+      - message
+      properties:
+        severity:
+          type: string
+          enum:
+          - error
+          - warning
+        code:
+          $ref: '#/components/schemas/PackCheckCode'
+        file:
+          type: string
+        line:
+          type: integer
+        col:
+          type: integer
+        message:
+          type: string
+        params:
+          type: object
+          additionalProperties:
+            type: string
+    PackTestCase:
+      type: object
+      required:
+      - file
+      - name
+      - line
+      - ok
+      properties:
+        file:
+          type: string
+        name:
+          type: string
+        line:
+          type: integer
+        ok:
+          type: boolean
+        error:
+          type: string
+        detail:
+          type: string
+    PackPublishResult:
+      type: object
+      required:
+      - ok
+      - diagnostics
+      - tests
+      properties:
+        ok:
+          type: boolean
+        address:
+          type: string
+          description: owner/name@version when published.
+        error:
+          type: string
+        diagnostics:
+          type: array
+          items:
+            $ref: '#/components/schemas/PackDiagnostic'
+        tests:
+          type: array
+          items:
+            $ref: '#/components/schemas/PackTestCase'
+    PackResolveRequest:
+      type: object
+      required:
+      - package
+      properties:
+        package:
+          type: string
+          description: owner/name@vN.
+        deps:
+          type: object
+          additionalProperties:
+            type: string
+          description: Extra minimums (a preset naming an rc).
+    PackPinnedModule:
+      type: object
+      required:
+      - version
+      - files
+      properties:
+        version:
+          type: string
+        files:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/PackFile'
+    PackClosure:
+      type: object
+      required:
+      - closure
+      properties:
+        closure:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/PackPinnedModule'
+    PackYankRequest:
+      type: object
+      required:
+      - reason
+      properties:
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 1024
     Protocol:
       type: string
       enum:

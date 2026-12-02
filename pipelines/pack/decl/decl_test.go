@@ -334,8 +334,6 @@ func TestErrors(t *testing.T) {
 		name, src, want string
 	}{
 		{"pack name", `pack(name = "nope", version = "1.0.0", abi = 1, exports = ["a.star"])`, "want owner/name"},
-		{"pack version", `pack(name = "a/b", version = "1.0", abi = 1, exports = ["a.star"])`, "want X.Y.Z"},
-		{"pack abi", `pack(name = "a/b", version = "1.0.0", abi = 99, exports = ["a.star"])`, "the core's ABI is"},
 		{"pack exports", `pack(name = "a/b", version = "1.0.0", abi = 1, exports = [])`, "at least one file"},
 		{"pack export path", `pack(name = "a/b", version = "1.0.0", abi = 1, exports = ["/x.star"])`, "want a .star path"},
 		{"pack deps", `pack(name = "a/b", version = "1.0.0", abi = 1, exports = ["a.star"], deps = {"x@v0": "1.0.0"})`, "want owner/name@vN"},

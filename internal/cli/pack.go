@@ -105,7 +105,7 @@ func resolveDir(dir, packs string) (*resolve.Result, string, error) {
 	if err != nil {
 		return nil, "", err
 	}
-	r, err := resolve.Resolve(context.Background(), resolve.DirSource{Root: packs}, pkg, files)
+	r, err := resolve.Resolve(context.Background(), resolve.DirSource{Root: packs}, pkg, files, nil)
 	if err != nil {
 		return nil, "", err
 	}

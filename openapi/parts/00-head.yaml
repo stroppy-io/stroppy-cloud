@@ -60,6 +60,8 @@ tags:
     description: Suites (tests × axes → cells) and suite runs.
   - name: Schedules
     description: Cron schedules targeting a test or a suite.
+  - name: Packages
+    description: The package registry — stroppy/* shared, tenant/* private; publish, resolve, yank.
   - name: Favorites
     description: Favorites on any library or run entity.
   - name: Shares
@@ -76,7 +78,7 @@ x-tagGroups:
   - name: Tenant
     tags: [Tenant Settings, Catalog, Databases, Workloads, Tests]
   - name: Execution
-    tags: [Runs, Compare, Suites, Schedules]
+    tags: [Runs, Compare, Suites, Schedules, Packages]
   - name: Results
     tags: [Favorites, Shares, Rating]
   - name: Platform
