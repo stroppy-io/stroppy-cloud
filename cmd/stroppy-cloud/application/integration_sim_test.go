@@ -18,6 +18,7 @@ import (
 	tlog "go.temporal.io/sdk/log"
 	"go.temporal.io/sdk/temporal"
 	"go.temporal.io/sdk/testsuite"
+	"go.temporal.io/sdk/worker"
 	"go.temporal.io/sdk/workflow"
 
 	"github.com/graphene-ci/library/docker/dockertest"
@@ -169,6 +170,7 @@ func simulate(runID, pipelineID string, params json.RawMessage, start time.Time,
 	w := pipelinetest.Install(st, env)
 	rr.w = w
 	env.SetTestTimeout(2 * time.Minute)
+	env.SetWorkerOptions(worker.Options{DeadlockDetectionTimeout: testDeadlockTimeout()})
 	env.SetStartTime(start)
 	// Milestones are read back from the emit dispatches (see history).
 	w.Handle(workflows.ActivityEmit, func(workflow.Context, []any) (any, error) { return nil, nil })
