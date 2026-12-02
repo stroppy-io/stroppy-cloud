@@ -19,6 +19,7 @@ import (
 
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/auth"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/token"
+	"github.com/stroppy-io/stroppy-cloud/internal/transport/wstoken"
 )
 
 /*
@@ -31,10 +32,9 @@ mid-session ends the session at its next request.
 */
 
 // lspURL is the door's address for a package version.
-func lspURL(e *e2e, tokenValue, slug, owner, name, ver string) string {
+func lspURL(e *e2e, slug, owner, name, ver string) string {
 	return "ws" + strings.TrimPrefix(e.ts.URL, "http") +
-		"/api/v1/t/" + slug + "/packs/lsp?owner=" + owner + "&name=" + name + "&version=" + ver +
-		"&token=" + tokenValue
+		"/api/v1/t/" + slug + "/packs/lsp?owner=" + owner + "&name=" + name + "&version=" + ver
 }
 
 // lspSession is one LSP client over the door.
@@ -45,13 +45,13 @@ type lspSession struct {
 
 // dialLSP opens a session; the response's status is returned for refusals
 // (the door answers before upgrading).
-func dialLSP(t *testing.T, e *e2e, url string) (*lspSession, int, error) {
+func dialLSP(t *testing.T, e *e2e, tokenValue, url string) (*lspSession, int, error) {
 	t.Helper()
 
 	ctx, cancel := context.WithTimeout(e.ctx, 30*time.Second)
 	t.Cleanup(cancel)
 
-	socket, response, err := websocket.Dial(ctx, url, nil)
+	socket, response, err := websocket.Dial(ctx, url, &websocket.DialOptions{Subprotocols: wstoken.Offer(tokenValue)})
 	if err != nil {
 		return nil, statusOf(response), err
 	}
@@ -142,19 +142,25 @@ func TestIntegrationLSPDoor(t *testing.T) {
 	e.want(e.req("POST", "/api/v1/t/"+tenA.Slug+"/packs:publish", publishBody(t, "alpha/x", alphaFiles()), tokA), 200, new(packRelease))
 	e.want(e.req("POST", "/api/v1/t/"+tenB.Slug+"/packs:publish", publishBody(t, "beta/y", betaFiles()), tokB), 200, new(packRelease))
 
+	// The token never travels in the URL: a query-string token is refused
+	// before the upgrade, whatever else the URL says.
+	_, status, err := dialLSP(t, e, "", lspURL(e, tenA.Slug, "alpha", "x", "0.1.0")+"&token="+tokA)
+	require.Error(t, err, "a query-string token is refused")
+	require.Equal(t, http.StatusUnauthorized, status)
+
 	// A stranger (no membership) never gets a socket: refused before the
 	// upgrade, with the registry's own answer.
-	_, status, err := dialLSP(t, e, lspURL(e, strangerTok, tenB.Slug, "beta", "y", "0.1.0"))
+	_, status, err = dialLSP(t, e, strangerTok, lspURL(e, tenB.Slug, "beta", "y", "0.1.0"))
 	require.Error(t, err, "the upgrade is refused")
 	require.Equal(t, http.StatusForbidden, status)
 
 	// A member of Alpha cannot open Beta's package, under Alpha's door
 	// (not found) nor under Beta's (not a member).
-	_, status, err = dialLSP(t, e, lspURL(e, tokA, tenA.Slug, "beta", "y", "0.1.0"))
+	_, status, err = dialLSP(t, e, tokA, lspURL(e, tenA.Slug, "beta", "y", "0.1.0"))
 	require.Error(t, err)
 	require.Equal(t, http.StatusNotFound, status)
 
-	_, status, err = dialLSP(t, e, lspURL(e, tokA, tenB.Slug, "beta", "y", "0.1.0"))
+	_, status, err = dialLSP(t, e, tokA, lspURL(e, tenB.Slug, "beta", "y", "0.1.0"))
 	require.Error(t, err)
 	require.Equal(t, http.StatusForbidden, status)
 
@@ -164,7 +170,7 @@ func TestIntegrationLSPDoor(t *testing.T) {
 	ctx, cancel := context.WithTimeout(e.ctx, time.Minute)
 	t.Cleanup(cancel)
 
-	session, _, err := dialLSP(t, e, lspURL(e, tokA, tenA.Slug, "alpha", "x", "0.1.0"))
+	session, _, err := dialLSP(t, e, tokA, lspURL(e, tenA.Slug, "alpha", "x", "0.1.0"))
 	require.NoError(t, err)
 	session.initialize(t, ctx)
 

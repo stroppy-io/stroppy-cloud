@@ -21,7 +21,7 @@ func TestCanceledSubscriptionPreservesConnection(t *testing.T) {
 			t.Errorf("accept: %v", err)
 			return
 		}
-		defer conn.CloseNow() //nolint:errcheck // best-effort on exit
+		defer conn.CloseNow()
 		s := &session{h: &Handler{}, conn: conn, ctx: ctx}
 		subCtx, unsubscribe := context.WithCancel(ctx)
 		unsubscribe()
@@ -33,7 +33,7 @@ func TestCanceledSubscriptionPreservesConnection(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer conn.CloseNow() //nolint:errcheck // best-effort on exit
+	defer conn.CloseNow()
 	var got Frame
 	if err := wsjson.Read(ctx, conn, &got); err != nil {
 		t.Fatalf("connection must survive subscription cancellation: %v", err)

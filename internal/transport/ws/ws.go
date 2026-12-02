@@ -19,7 +19,6 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
-	"strings"
 	"sync"
 	"time"
 
@@ -30,9 +29,11 @@ import (
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/auth"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/errs"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/shell"
+	"github.com/stroppy-io/stroppy-cloud/internal/transport/wstoken"
 )
 
-// Verifier resolves a bearer token (header or ?token= for browsers).
+// Verifier resolves a bearer token: the Authorization header, or the
+// subprotocol a browser offers (internal/transport/wstoken).
 type Verifier interface {
 	Verify(ctx context.Context, token string) (auth.Actor, error)
 }
@@ -93,20 +94,21 @@ const (
 )
 
 func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	token := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
-	if token == "" {
-		token = r.URL.Query().Get("token")
-	}
-	if token == "" {
+	token, ok := wstoken.FromRequest(r)
+	if !ok {
 		http.Error(w, "authentication required", http.StatusUnauthorized)
+
 		return
 	}
+
 	actor, err := h.verifier.Verify(r.Context(), token)
 	if err != nil {
 		http.Error(w, "token rejected", http.StatusUnauthorized)
+
 		return
 	}
-	conn, err := websocket.Accept(w, r, &websocket.AcceptOptions{OriginPatterns: h.Origins})
+
+	conn, err := websocket.Accept(w, r, wstoken.AcceptOptions(h.Origins))
 	if err != nil {
 		return
 	}

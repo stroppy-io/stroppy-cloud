@@ -414,9 +414,8 @@ function mount(
         owner: props.owner,
         name: props.name,
         version: props.version ?? '',
-        token,
       })
-      return openLsp(`${proto}://${location.host}/api/v1/t/${props.slug}/packs/lsp?${query}`)
+      return openLsp(`${proto}://${location.host}/api/v1/t/${props.slug}/packs/lsp?${query}`, token)
     })
     .then((conn) => {
       if (disposed) {

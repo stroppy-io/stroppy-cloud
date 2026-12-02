@@ -168,6 +168,22 @@ Clients:
   --tenant <slug>`) and `stroppy/std@v0` into the shared area as the
   platform admin (the CI-token door above) — then Library → Packages →
   «Edit».
+- **The door** (`GET /api/v1/t/{slug}/packs/lsp?owner=O&name=N&version=V`):
+  a WebSocket carrying the protocol's header framing. The token never
+  travels in the URL: a browser offers it as a subprotocol
+  (`Sec-WebSocket-Protocol: stroppy.v1, bearer.<base64url(token)>`, the
+  Kubernetes remote-console pattern; `internal/transport/wstoken`), the
+  server verifies it before the upgrade and echoes only `stroppy.v1`; a
+  non-browser client sends `Authorization: Bearer`. `?token=` is refused
+  on both WebSocket doors (the live socket and this one), and the access
+  log records the path only — never a query string or a header. Rules the
+  door applies: a caller who is not a member of the tenant gets `403`
+  before the upgrade; a package the tenant cannot see is `404`; every
+  request on the session re-proves the token and the membership
+  (`Options.Reauth`), so a revoked token ends the session at its next
+  request. The documents live under `/packs/<owner>/<name>@vN/<version>/`;
+  dependencies are read-only, a definition into `std` lands in std's file
+  of the closure, a foreign tenant's file is not a document of the session.
 
 ## The registry
 

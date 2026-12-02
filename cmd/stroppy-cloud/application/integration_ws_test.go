@@ -14,9 +14,10 @@ import (
 	"github.com/coder/websocket/wsjson"
 
 	"github.com/stroppy-io/stroppy-cloud/internal/transport/ws"
+	"github.com/stroppy-io/stroppy-cloud/internal/transport/wstoken"
 )
 
-// wsClient dials the socket with a bearer in the query (browser style)
+// wsClient dials the socket offering the bearer as a subprotocol (browser style)
 // and reads frames with a deadline.
 type wsClient struct {
 	t    *testing.T
@@ -28,8 +29,8 @@ func dialWS(t *testing.T, e *e2e, token string) *wsClient {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(e.ctx, 30*time.Second)
 	t.Cleanup(cancel)
-	url := "ws" + strings.TrimPrefix(e.ts.URL, "http") + "/api/v1/ws?token=" + token
-	conn, _, err := websocket.Dial(ctx, url, nil)
+	url := "ws" + strings.TrimPrefix(e.ts.URL, "http") + "/api/v1/ws"
+	conn, _, err := websocket.Dial(ctx, url, &websocket.DialOptions{Subprotocols: wstoken.Offer(token)})
 	if err != nil {
 		t.Fatalf("dial: %v", err)
 	}
@@ -73,7 +74,7 @@ func TestE2EWebSocket(t *testing.T) {
 		}
 		r = e.req(http.MethodGet, "/api/v1/ws?token=stc_nope", nil, "")
 		if r.Status != http.StatusUnauthorized {
-			t.Fatalf("bad token: %d", r.Status)
+			t.Fatalf("a query-string token is refused: %d", r.Status)
 		}
 	})
 

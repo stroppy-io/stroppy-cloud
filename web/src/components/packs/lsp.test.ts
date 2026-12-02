@@ -1,14 +1,26 @@
 import { describe, expect, it, vi } from 'vitest'
-import { bumpManifest, nextRC, openLsp, toLspPosition, utf8Length, utf16Column } from './lsp'
+import {
+  base64Url,
+  bumpManifest,
+  nextRC,
+  openLsp,
+  toLspPosition,
+  utf8Length,
+  utf16Column,
+} from './lsp'
 
 // A fake door: the handshake answered over the real framing.
 class FakeSocket {
+  static last: FakeSocket
   onopen: (() => void) | null = null
   onerror: (() => void) | null = null
   onclose: (() => void) | null = null
   onmessage: ((ev: { data: string }) => void) | null = null
   sent: string[] = []
-  constructor() {
+  protocols: string[]
+  constructor(_url: string, protocols: string[]) {
+    this.protocols = protocols
+    FakeSocket.last = this
     queueMicrotask(() => this.onopen?.())
   }
   send(data: string) {
@@ -35,8 +47,9 @@ describe('lsp client', () => {
   it('completes the handshake over the header framing', async () => {
     vi.stubGlobal('WebSocket', FakeSocket)
     try {
-      const conn = await openLsp('ws://x/door')
+      const conn = await openLsp('ws://x/door', 'stc_abc')
       expect(conn.status).toBe('open')
+      expect(FakeSocket.last.protocols).toEqual(['stroppy.v1', 'bearer.c3RjX2FiYw'])
       expect(
         await conn.connection.sendRequest('workspace/executeCommand', {
           command: 'c',
@@ -48,6 +61,10 @@ describe('lsp client', () => {
     } finally {
       vi.unstubAllGlobals()
     }
+  })
+
+  it('encodes the token URL-safe without padding', () => {
+    expect(base64Url('stc_a+b/c=')).toBe('c3RjX2ErYi9jPQ')
   })
 
   it.each([

@@ -2,9 +2,10 @@
 // speaks LSP to the same server the CLI serves over stdio. The socket
 // carries the protocol's header framing; a client opens
 // /api/v1/t/{slug}/packs/lsp?owner=O&name=N&version=V with its token
-// (Bearer or ?token=, as the event socket) and the server runs the session
-// for that package version: its dependencies read-only from the registry,
-// the version's files as the initial documents.
+// (Authorization: Bearer, or the subprotocol a browser offers — never
+// the URL, internal/transport/wstoken) and the server runs the session for
+// that package version: its dependencies read-only from the registry, the
+// version's files as the initial documents.
 package lsp
 
 import (
@@ -21,6 +22,7 @@ import (
 
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/auth"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/tenant"
+	"github.com/stroppy-io/stroppy-cloud/internal/transport/wstoken"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/lsp"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/version"
 )
@@ -82,11 +84,11 @@ func (h *Handler) ServeHTTP(response http.ResponseWriter, request *http.Request)
 
 // serve authenticates and runs one session until the client goes away.
 func (h *Handler) serve(response http.ResponseWriter, request *http.Request, slug, owner, name, ver string) {
-	query := request.URL.Query()
+	token, ok := wstoken.FromRequest(request)
+	if !ok {
+		http.Error(response, "unauthenticated", http.StatusUnauthorized)
 
-	token := strings.TrimPrefix(request.Header.Get("Authorization"), "Bearer ")
-	if token == "" {
-		token = query.Get("token")
+		return
 	}
 
 	actor, err := h.verifier.Verify(request.Context(), token)
@@ -139,7 +141,7 @@ func (h *Handler) serve(response http.ResponseWriter, request *http.Request, slu
 
 	opts.Root = "/packs/" + pkg.String() + "/" + ver
 
-	socket, err := websocket.Accept(response, request, &websocket.AcceptOptions{OriginPatterns: h.Origins})
+	socket, err := websocket.Accept(response, request, wstoken.AcceptOptions(h.Origins))
 	if err != nil {
 		return
 	}

@@ -15,6 +15,7 @@ import (
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/auth"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/errs"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/shell"
+	"github.com/stroppy-io/stroppy-cloud/internal/transport/wstoken"
 )
 
 type okVerifier struct{ revoked *atomic.Bool }
@@ -97,11 +98,11 @@ func TestShellClosesWhenAccessIsLost(t *testing.T) {
 			h.Base = ctx
 			server := httptest.NewServer(h)
 			defer server.Close()
-			conn, _, err := websocket.Dial(ctx, "ws"+strings.TrimPrefix(server.URL, "http")+"?token=t", nil)
+			conn, _, err := websocket.Dial(ctx, "ws"+strings.TrimPrefix(server.URL, "http"), &websocket.DialOptions{Subprotocols: wstoken.Offer("t")})
 			if err != nil {
 				t.Fatal(err)
 			}
-			defer conn.CloseNow() //nolint:errcheck // best-effort on exit
+			defer conn.CloseNow()
 			if err := wsjson.Write(ctx, conn, Frame{Type: "subscribe", SubID: "sh", Topic: "agent.pty/r/db-1"}); err != nil {
 				t.Fatal(err)
 			}

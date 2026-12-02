@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"net/http"
 	"net/http/httptest"
 	"strings"
 	"sync/atomic"
@@ -21,6 +22,7 @@ import (
 
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/auth"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/tenant"
+	"github.com/stroppy-io/stroppy-cloud/internal/transport/wstoken"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/host"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/lsp"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/version"
@@ -88,10 +90,13 @@ func dial(t *testing.T, srv *httptest.Server) *session {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	t.Cleanup(cancel)
 
-	url := "ws" + strings.TrimPrefix(srv.URL, "http") + "/api/v1/t/ten/packs/lsp?owner=a&name=b&version=0.1.0&token=x"
-	socket, _, err := websocket.Dial(ctx, url, nil)
+	url := "ws" + strings.TrimPrefix(srv.URL, "http") + "/api/v1/t/ten/packs/lsp?owner=a&name=b&version=0.1.0"
+	socket, response, err := websocket.Dial(ctx, url, &websocket.DialOptions{Subprotocols: wstoken.Offer("x")})
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = socket.CloseNow() })
+
+	// The door echoes its own protocol alone, never the entry with the token.
+	require.Equal(t, wstoken.Protocol, response.Header.Get("Sec-WebSocket-Protocol"))
 
 	conn := jsonrpc2.NewConn(jsonrpc2.NewHeaderStream(socketIO{socket: socket}))
 	client := protocol.ServerDispatcher(conn)
@@ -166,4 +171,30 @@ func TestDoorRevokedTokenEndsSession(t *testing.T) {
 	case <-ctx.Done():
 		t.Fatal("the session stayed open after the re-check failed")
 	}
+}
+
+// The token never travels in the URL: a query-string token is refused
+// before the upgrade, and a revoked token is refused at the upgrade.
+func TestDoorRefusesQueryAndRevokedTokens(t *testing.T) {
+	t.Parallel()
+
+	verifier, srv := newDoor(t)
+
+	dialAt(t, srv, "/api/v1/t/ten/packs/lsp?owner=a&name=b&version=0.1.0&token=x", nil, http.StatusUnauthorized)
+
+	verifier.revoked.Store(true)
+	dialAt(t, srv, "/api/v1/t/ten/packs/lsp?owner=a&name=b&version=0.1.0", wstoken.Offer("x"), http.StatusUnauthorized)
+}
+
+// dialAt dials the door and requires the status of its refusal.
+func dialAt(t *testing.T, srv *httptest.Server, path string, protocols []string, want int) {
+	t.Helper()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	t.Cleanup(cancel)
+
+	_, response, err := websocket.Dial(ctx, "ws"+strings.TrimPrefix(srv.URL, "http")+path, &websocket.DialOptions{Subprotocols: protocols})
+	require.Error(t, err)
+	require.NotNil(t, response)
+	require.Equal(t, want, response.StatusCode)
 }

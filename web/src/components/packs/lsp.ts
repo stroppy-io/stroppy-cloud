@@ -90,8 +90,8 @@ function* takeMessages(buffer: () => string): Generator<string> {
 // openLsp connects to the door and completes the handshake. A closed socket
 // stays closed (the page offers a reload: a session is bound to one package
 // version, a reconnect is a new page).
-export async function openLsp(url: string): Promise<LspConnection> {
-  const socket = await dial(url)
+export async function openLsp(url: string, token: string): Promise<LspConnection> {
+  const socket = await dial(url, [PROTO, `bearer.${base64Url(token)}`])
   const port = new SocketPort(socket)
   const connection = createProtocolConnection(
     new BrowserMessageReader(port),
@@ -164,9 +164,11 @@ const CLIENT_CAPABILITIES = {
   general: { positionEncodings: ['utf-8'] },
 }
 
-function dial(url: string): Promise<WebSocket> {
+// dial opens the socket offering the door's protocol and the token as a
+// subprotocol: the token never enters the URL (proxy logs, browser history).
+function dial(url: string, protocols: string[]): Promise<WebSocket> {
   return new Promise((resolve, reject) => {
-    const socket = new WebSocket(url)
+    const socket = new WebSocket(url, protocols)
     socket.onopen = () => resolve(socket)
     socket.onerror = () => reject(new LspRefused())
   })
@@ -183,6 +185,19 @@ export function toLspPosition(line: string, lineNumber: number, column: number) 
 // line to Monaco's 1-based ones.
 export function fromLspPosition(line: string, position: { line: number; character: number }) {
   return { lineNumber: position.line + 1, column: utf16Column(line, position.character) }
+}
+
+// PROTO is the door's subprotocol: the one name the server echoes back.
+export const PROTO = 'stroppy.v1'
+
+// base64Url is base64 without padding, URL-safe: a subprotocol entry.
+export function base64Url(text: string): string {
+  const bytes = new TextEncoder().encode(text)
+  let binary = ''
+  for (let i = 0; i < bytes.length; i += 0x8000) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
+  }
+  return btoa(binary).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '')
 }
 
 export function utf8Length(text: string): number {
