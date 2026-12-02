@@ -3239,7 +3239,7 @@ export interface components {
          * @description A publication check (§7.3) or evaluation failure; the server's list (pipelines/pack/check) equals this enum. The UI shows its own text.
          * @enum {string}
          */
-        PackCheckCode: "key_invalid" | "key_duplicate" | "key_reserved" | "not_in_test" | "passed_twice" | "name_key_mismatch" | "text_missing" | "query_invalid" | "params_mismatch" | "field_unknown" | "pause_in_release" | "evaluation_failed" | "test_failed" | "no_test" | "locale_invalid";
+        PackCheckCode: "key_invalid" | "key_duplicate" | "key_reserved" | "not_in_test" | "passed_twice" | "name_key_mismatch" | "text_missing" | "query_invalid" | "params_mismatch" | "field_unknown" | "pause_in_release" | "evaluation_failed" | "test_failed" | "no_test" | "locale_invalid" | "locale_key_unused";
         PackVersionSummary: {
             version: string;
             /** @description X.Y.Z-rc.N. */

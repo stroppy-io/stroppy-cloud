@@ -27274,6 +27274,8 @@ func (s *PackCheckCode) Decode(d *jx.Decoder) error {
 		*s = PackCheckCodeNoTest
 	case PackCheckCodeLocaleInvalid:
 		*s = PackCheckCodeLocaleInvalid
+	case PackCheckCodeLocaleKeyUnused:
+		*s = PackCheckCodeLocaleKeyUnused
 	default:
 		*s = PackCheckCode(v)
 	}

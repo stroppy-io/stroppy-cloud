@@ -30,7 +30,7 @@ export const metricSeriesAggValues = ["sum", "avg", "max", "min"] as const satis
 
 export const metricSeriesFnValues = ["value", "rate"] as const satisfies readonly Schemas['MetricSeriesFn'][]
 
-export const packCheckCodeValues = ["key_invalid", "key_duplicate", "key_reserved", "not_in_test", "passed_twice", "name_key_mismatch", "text_missing", "query_invalid", "params_mismatch", "field_unknown", "pause_in_release", "evaluation_failed", "test_failed", "no_test", "locale_invalid"] as const satisfies readonly Schemas['PackCheckCode'][]
+export const packCheckCodeValues = ["key_invalid", "key_duplicate", "key_reserved", "not_in_test", "passed_twice", "name_key_mismatch", "text_missing", "query_invalid", "params_mismatch", "field_unknown", "pause_in_release", "evaluation_failed", "test_failed", "no_test", "locale_invalid", "locale_key_unused"] as const satisfies readonly Schemas['PackCheckCode'][]
 
 export const packScopeValues = ["shared", "tenant"] as const satisfies readonly Schemas['PackScope'][]
 

@@ -41,6 +41,8 @@ type Workspace struct {
 	mu    sync.RWMutex
 	files map[string]*Index
 	texts map[string]string
+	// parsed are the dependency files parsed on demand (workspace symbols).
+	parsed map[string]*Index
 	// Limits bound the live checks; zero means the host's defaults.
 	Limits host.Limits
 }
@@ -125,6 +127,11 @@ func (space *Workspace) LineText(file string, line int32) string {
 	}
 
 	return lines[line-1]
+}
+
+// LineCount is a package file's number of lines.
+func (space *Workspace) LineCount(file string) int {
+	return strings.Count(space.Text(file), "\n") + 1
 }
 
 // target is the closure file a load statement of a file addresses, as the

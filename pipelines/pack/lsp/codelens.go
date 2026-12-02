@@ -30,7 +30,7 @@ func (ws *Workspace) CodeLenses(name string) []CodeLens {
 		}
 	}
 
-	if sym, found := idx.Lookup(testDeclaration(idx)); found && sym.Kind == KindObject && sym.Type == "test" {
+	if sym, found := idx.Lookup(testDeclaration(idx)); found && sym.Kind == KindObject && sym.Type == wordTest {
 		out = append(out, CodeLens{Pos: sym.Pos})
 	}
 
@@ -40,7 +40,7 @@ func (ws *Workspace) CodeLenses(name string) []CodeLens {
 // testDeclaration is the name of the file's test(...) binding, "" when none.
 func testDeclaration(idx *Index) string {
 	for _, sym := range idx.Syms {
-		if sym.Kind == KindObject && sym.Type == "test" {
+		if sym.Kind == KindObject && sym.Type == wordTest {
 			return sym.Name
 		}
 	}

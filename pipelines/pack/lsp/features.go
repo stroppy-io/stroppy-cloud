@@ -1,0 +1,521 @@
+package lsp
+
+import (
+	"context"
+	"encoding/json"
+	"sort"
+	"strings"
+
+	"go.lsp.dev/protocol"
+	"go.lsp.dev/uri"
+	"go.starlark.net/syntax"
+
+	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/version"
+)
+
+// The editor's navigation over the package: links, highlights, folding,
+// selection, the call hierarchy, the type behind an object, formatting of
+// a range, semantic tokens of a range, the symbols of the package and its
+// dependencies, quick fixes, and the keys of the locale files as first-class
+// citizens (definition, references, rename from a text to its object and
+// back).
+
+// DocumentLink makes every load address clickable: the dependency's file in
+// the closure, or the package file a relative load names.
+func (s *Session) DocumentLink(
+	_ context.Context, params *protocol.DocumentLinkParams,
+) ([]protocol.DocumentLink, error) {
+	file := s.path(params.TextDocument.URI)
+	idx, ok := s.ws.Index(file)
+	if !ok || idx.File == nil {
+		return nil, nil
+	}
+
+	var out []protocol.DocumentLink
+
+	for _, stmt := range idx.File.Stmts {
+		load, isLoad := stmt.(*syntax.LoadStmt)
+		if !isLoad || load.Module == nil {
+			continue
+		}
+
+		target, loads := s.ws.target(file, &Symbol{Type: moduleName(load)})
+		if !loads || !s.ws.Has(target) {
+			continue
+		}
+
+		document := s.docURI(target)
+		start, end := load.Module.Span()
+
+		out = append(out, protocol.DocumentLink{
+			Range:  protocol.Range{Start: s.pos(file, start), End: s.pos(file, end)},
+			Target: &document,
+		})
+	}
+
+	return out, nil
+}
+
+// DocumentHighlight is every occurrence of the name under the cursor in
+// the file: the definition is a write, the uses are reads.
+func (s *Session) DocumentHighlight(_ context.Context, params *protocol.DocumentHighlightParams) ([]protocol.DocumentHighlight, error) {
+	file, at, ok := s.at(params.TextDocumentPositionParams)
+	if !ok {
+		return nil, nil
+	}
+
+	idx, _ := s.ws.Index(file)
+	name, isName := idx.At(at).(*syntax.Ident)
+	if !isName {
+		return nil, nil
+	}
+
+	var out []protocol.DocumentHighlight
+
+	for _, sym := range idx.Syms {
+		if sym.Def == nil || sym.Def.Name != name.Name {
+			continue
+		}
+
+		out = append(out, protocol.DocumentHighlight{
+			Range: s.wordRange(file, sym.Def.NamePos, name.Name), Kind: protocol.DocumentHighlightKindWrite,
+		})
+
+		for _, ref := range idx.References(sym) {
+			out = append(out, protocol.DocumentHighlight{
+				Range: s.wordRange(file, ref, name.Name), Kind: protocol.DocumentHighlightKindRead,
+			})
+		}
+	}
+
+	return out, nil
+}
+
+// FoldingRange folds the file: every function, every multi-line call, the
+// block of loads at the top and the test(...) declaration.
+func (s *Session) FoldingRange(_ context.Context, params *protocol.FoldingRangeParams) ([]protocol.FoldingRange, error) {
+	file := s.path(params.TextDocument.URI)
+	idx, ok := s.ws.Index(file)
+	if !ok || idx.File == nil {
+		return nil, nil
+	}
+
+	var out []protocol.FoldingRange
+
+	kind := protocol.FoldingRangeKindRegion
+	var firstLoad, lastLoad int32
+
+	for _, stmt := range idx.File.Stmts {
+		start, end := stmt.Span()
+		if end.Line > start.Line {
+			out = append(out, protocol.FoldingRange{StartLine: wire32(start.Line - 1), EndLine: wire32(end.Line - 1), Kind: kind})
+		}
+
+		if load, isLoad := stmt.(*syntax.LoadStmt); isLoad {
+			if firstLoad == 0 {
+				firstLoad = start.Line
+			}
+
+			_, loadEnd := load.Span()
+			lastLoad = loadEnd.Line
+		}
+	}
+
+	if firstLoad > 0 && firstLoad < lastLoad {
+		out = append(out, protocol.FoldingRange{
+			StartLine: wire32(firstLoad - 1), EndLine: wire32(lastLoad - 1), Kind: protocol.FoldingRangeKindImports,
+		})
+	}
+
+	return out, nil
+}
+
+// SelectionRange is the chain of syntax nodes around each position, the
+// innermost first: the way "extend selection" walks out of a name to its
+// statement.
+func (s *Session) SelectionRange(_ context.Context, params *protocol.SelectionRangeParams) ([]protocol.SelectionRange, error) {
+	file := s.path(params.TextDocument.URI)
+	idx, ok := s.ws.Index(file)
+	if !ok || idx.File == nil {
+		return nil, nil
+	}
+
+	out := make([]protocol.SelectionRange, 0, len(params.Positions))
+
+	for _, position := range params.Positions {
+		var spans []protocol.Range
+
+		syntax.Walk(idx.File, func(node syntax.Node) bool {
+			if node == nil {
+				return false
+			}
+
+			start, end := node.Span()
+			if s.covers(file, start, end, position) {
+				spans = append(spans, protocol.Range{Start: s.pos(file, start), End: s.pos(file, end)})
+			}
+
+			return true
+		})
+
+		// The outermost first, every following one nested in the previous: the
+		// answer is the innermost, with its parents going outward.
+		var innermost *protocol.SelectionRange
+
+		for _, span := range spans {
+			if innermost != nil && innermost.Range == span {
+				continue
+			}
+
+			innermost = &protocol.SelectionRange{Range: span, Parent: innermost}
+		}
+
+		if innermost != nil {
+			out = append(out, *innermost)
+		}
+	}
+
+	return out, nil
+}
+
+// PrepareCallHierarchy is the function under the cursor as a hierarchy item.
+func (s *Session) PrepareCallHierarchy(_ context.Context, params *protocol.CallHierarchyPrepareParams) ([]protocol.CallHierarchyItem, error) {
+	file, at, ok := s.at(params.TextDocumentPositionParams)
+	if !ok {
+		return nil, nil
+	}
+
+	def := s.functionAt(file, at)
+	if def == nil {
+		return nil, nil
+	}
+
+	return []protocol.CallHierarchyItem{s.hierarchyItem(file, def)}, nil
+}
+
+// IncomingCalls are the calls of the function from the package's files.
+func (s *Session) IncomingCalls(_ context.Context, params *protocol.CallHierarchyIncomingCallsParams) ([]protocol.CallHierarchyIncomingCall, error) {
+	item := params.Item
+	file := s.path(item.URI)
+	def := s.functionAt(file, syntax.Position{
+		Line: clamp32(int(item.Range.Start.Line) + 1), Col: clamp32(int(item.Range.Start.Character) + 1),
+	})
+	if def == nil {
+		return nil, nil
+	}
+
+	var out []protocol.CallHierarchyIncomingCall
+
+	for _, ref := range s.ws.callers(file, def.Name.Name) {
+		caller := s.functionAt(ref.File, ref.Pos)
+		if caller == nil {
+			continue
+		}
+
+		out = append(out, protocol.CallHierarchyIncomingCall{
+			From: s.hierarchyItem(ref.File, caller),
+			FromRanges: []protocol.Range{
+				s.wordRange(ref.File, syntax.Position{Line: ref.Pos.Line, Col: ref.Pos.Col}, def.Name.Name),
+			},
+		})
+	}
+
+	return out, nil
+}
+
+// OutgoingCalls are the functions the function under the cursor calls.
+func (s *Session) OutgoingCalls(_ context.Context, params *protocol.CallHierarchyOutgoingCallsParams) ([]protocol.CallHierarchyOutgoingCall, error) {
+	item := params.Item
+	file := s.path(item.URI)
+	def := s.functionAt(file, syntax.Position{
+		Line: clamp32(int(item.Range.Start.Line) + 1), Col: clamp32(int(item.Range.Start.Character) + 1),
+	})
+	if def == nil {
+		return nil, nil
+	}
+
+	var out []protocol.CallHierarchyOutgoingCall
+
+	for _, call := range s.ws.callees(file, def) {
+		callee := s.ws.functionByName(call.File, call.Name)
+		if callee == nil {
+			continue
+		}
+
+		out = append(out, protocol.CallHierarchyOutgoingCall{
+			To: s.hierarchyItem(call.File, callee),
+			FromRanges: []protocol.Range{
+				s.wordRange(call.File, syntax.Position{Line: call.Pos.Line, Col: call.Pos.Col}, call.Name),
+			},
+		})
+	}
+
+	return out, nil
+}
+
+// TypeDefinition jumps from an object to where its type is applied: the
+// builtin that made it, whose hover carries the ABI's documentation.
+func (s *Session) TypeDefinition(_ context.Context, params *protocol.TypeDefinitionParams) (protocol.DefinitionResult, error) {
+	file, at, ok := s.at(params.TextDocumentPositionParams)
+	if !ok {
+		return protocol.LocationSlice{}, nil
+	}
+
+	idx, _ := s.ws.Index(file)
+	ident, isIdent := idx.At(at).(*syntax.Ident)
+	if !isIdent {
+		return protocol.LocationSlice{}, nil
+	}
+
+	sym, found := idx.Lookup(ident.Name)
+	if !found || sym.Constructor == nil {
+		return protocol.LocationSlice{}, nil
+	}
+
+	start, _ := sym.Constructor.Fn.Span()
+
+	return LocationSlice{s.location(Location{File: file, Pos: start})}, nil
+}
+
+// RangeFormatting formats a range of the file: the whole file is formatted
+// and the lines of the range take the formatted text when the line counts
+// agree; otherwise the whole document is the edit (a formatter's output for
+// a range depends on the file).
+func (s *Session) RangeFormatting(_ context.Context, params *protocol.DocumentRangeFormattingParams) ([]protocol.TextEdit, error) {
+	file := s.path(params.TextDocument.URI)
+	text := s.ws.Text(file)
+
+	result := Format(text)
+	if !result.Formatted || result.Text == text {
+		return nil, nil
+	}
+
+	from, to := int(params.Range.Start.Line), int(params.Range.End.Line)
+	before, after := strings.Split(text, "\n"), strings.Split(result.Text, "\n")
+	if len(before) != len(after) || to >= len(after) {
+		return []protocol.TextEdit{{Range: s.wholeDocument(text), NewText: result.Text}}, nil
+	}
+
+	original := strings.Join(before[from:to+1], "\n")
+	formatted := strings.Join(after[from:to+1], "\n")
+	if original == formatted {
+		return nil, nil
+	}
+
+	start := protocol.Position{Line: params.Range.Start.Line, Character: 0}
+	end := protocol.Position{Line: wire32(clamp32(to)), Character: wire32(clamp32(len(after[to])))}
+
+	return []protocol.TextEdit{{Range: protocol.Range{Start: start, End: end}, NewText: formatted}}, nil
+}
+
+// SemanticTokensRange highlights a range of the file.
+func (s *Session) SemanticTokensRange(_ context.Context, params *protocol.SemanticTokensRangeParams) (*protocol.SemanticTokens, error) {
+	file := s.path(params.TextDocument.URI)
+	from, to := clamp32(int(params.Range.Start.Line)+1), clamp32(int(params.Range.End.Line)+1)
+
+	var tokens []Token
+	for _, tok := range s.ws.Tokens(file) {
+		if tok.Line >= from && tok.Line <= to {
+			tokens = append(tokens, tok)
+		}
+	}
+
+	return &protocol.SemanticTokens{Data: s.encode(file, tokens)}, nil
+}
+
+// SemanticTokensFullDelta answers a delta request with the full tokens: a
+// client must accept a full answer.
+func (s *Session) SemanticTokensFullDelta(
+	ctx context.Context, params *protocol.SemanticTokensDeltaParams,
+) (protocol.SemanticTokensDeltaResult, error) {
+	return s.SemanticTokensFull(ctx, &protocol.SemanticTokensParams{TextDocument: params.TextDocument})
+}
+
+// WorkspaceSymbol is every symbol of the package and of its dependencies
+// whose name carries the query, the package's first.
+func (s *Session) WorkspaceSymbol(_ context.Context, params *protocol.WorkspaceSymbolParams) ([]protocol.WorkspaceSymbol, error) {
+	query := strings.ToLower(params.Query)
+
+	var out []protocol.WorkspaceSymbol
+
+	for _, file := range s.ws.Paths() {
+		out = append(out, s.symbolsMatching(file, query)...)
+	}
+
+	for _, addr := range s.ws.Dependencies() {
+		for _, file := range s.ws.DependencyFiles(addr) {
+			out = append(out, s.symbolsMatching(addr+"/"+file, query)...)
+		}
+	}
+
+	return out, nil
+}
+
+// CodeAction is the quick fixes for the diagnostics the client shows.
+func (s *Session) CodeAction(_ context.Context, params *protocol.CodeActionParams) ([]protocol.CommandOrCodeAction, error) {
+	file := s.path(params.TextDocument.URI)
+
+	var diagnostics []Diagnostic
+	for i := range params.Context.Diagnostics {
+		d := params.Context.Diagnostics[i]
+		if len(d.Data) == 0 {
+			continue
+		}
+
+		var finding Diagnostic
+		if err := json.Unmarshal(d.Data, &finding); err != nil {
+			continue
+		}
+
+		diagnostics = append(diagnostics, finding)
+	}
+
+	fixes := s.ws.Fixes(file, diagnostics)
+	out := make([]protocol.CommandOrCodeAction, 0, len(fixes))
+
+	for i := range fixes {
+		fix := fixes[i]
+		kind := protocol.CodeActionKindQuickFix
+		action := protocol.CodeAction{
+			Title: fix.Title, Kind: &kind,
+			Diagnostics: []protocol.Diagnostic{s.diagnostic(fix.Diagnostic)},
+			Edit:        s.workspaceEdit(fix.Edit),
+		}
+		out = append(out, &action)
+	}
+
+	return out, nil
+}
+
+// symbolsMatching are the top-level symbols of a file whose name carries the
+// query; a dependency's file is addressed as `addr/file`.
+func (s *Session) symbolsMatching(file, query string) []protocol.WorkspaceSymbol {
+	idx, ok := s.ws.indexed(file)
+	if !ok || idx.File == nil {
+		return nil
+	}
+
+	var out []protocol.WorkspaceSymbol
+
+	for _, sym := range idx.Syms {
+		if sym.Kind == KindLoaded || (query != "" && !strings.Contains(strings.ToLower(sym.Name), query)) {
+			continue
+		}
+
+		out = append(out, protocol.WorkspaceSymbol{
+			Name: sym.Name, Kind: symbolKind(sym.Kind), Location: &protocol.Location{URI: s.docURI(file), Range: protocol.Range{
+				Start: s.pos(file, sym.Pos), End: s.pos(file, sym.Pos),
+			}},
+		})
+	}
+
+	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
+
+	return out
+}
+
+// hierarchyItem is a function as a call-hierarchy item.
+func (s *Session) hierarchyItem(file string, def *syntax.DefStmt) protocol.CallHierarchyItem {
+	kind := protocol.SymbolKindFunction
+	start, end := def.Span()
+
+	return protocol.CallHierarchyItem{
+		Name: def.Name.Name, Kind: kind, URI: s.docURI(file), Tags: []protocol.SymbolTag{},
+		Range:          protocol.Range{Start: s.pos(file, start), End: s.pos(file, end)},
+		SelectionRange: s.wordRange(file, def.Name.NamePos, def.Name.Name),
+	}
+}
+
+// functionAt is the function whose body contains a position (the def line
+// itself included).
+func (s *Session) functionAt(file string, at syntax.Position) *syntax.DefStmt {
+	idx, ok := s.ws.Index(file)
+	if !ok || idx.File == nil {
+		return nil
+	}
+
+	for _, stmt := range idx.File.Stmts {
+		def, isDef := stmt.(*syntax.DefStmt)
+		if !isDef {
+			continue
+		}
+
+		start, end := def.Span()
+		if at.Line >= start.Line && at.Line <= end.Line {
+			return def
+		}
+	}
+
+	return nil
+}
+
+// wordRange is the range of a name at a position.
+func (s *Session) wordRange(file string, at syntax.Position, name string) protocol.Range {
+	start := s.pos(file, at)
+
+	return protocol.Range{Start: start, End: protocol.Position{Line: start.Line, Character: start.Character + wire32(clamp32(len(name)))}}
+}
+
+// covers reports whether a wire position is inside a byte span.
+func (s *Session) covers(file string, start, end syntax.Position, position protocol.Position) bool {
+	line := clamp32(int(position.Line) + 1)
+	if line < start.Line || line > end.Line {
+		return false
+	}
+
+	if line == start.Line && clamp32(int(position.Character)) < byteToUTF16(s.ws.LineText(file, start.Line), start.Col-1)-1 {
+		return false
+	}
+
+	if line == end.Line && clamp32(int(position.Character)) > byteToUTF16(s.ws.LineText(file, end.Line), end.Col-1)-1 {
+		return false
+	}
+
+	return true
+}
+
+// workspaceEdit is the protocol's shape of edits grouped by file.
+func (s *Session) workspaceEdit(edits []Edit) *protocol.WorkspaceEdit {
+	changes := map[uri.URI][]protocol.TextEdit{}
+
+	for _, edit := range edits {
+		changes[s.docURI(edit.File)] = append(changes[s.docURI(edit.File)], protocol.TextEdit{
+			Range:   protocol.Range{Start: s.pos(edit.File, edit.Start), End: s.pos(edit.File, edit.End)},
+			NewText: edit.Text,
+		})
+	}
+
+	return &protocol.WorkspaceEdit{Changes: changes}
+}
+
+// Registry lists the versions of a module, for pack.star's dependencies.
+type Registry interface {
+	Versions(ctx context.Context, module version.Module) ([]version.Version, error)
+}
+
+// versionsOf is the available versions of a module from the registry (""
+// without a registry).
+func (s *Session) versionsOf(ctx context.Context, module string) []string {
+	if s.Registry == nil {
+		return nil
+	}
+
+	mod, err := version.ParseModule(module)
+	if err != nil {
+		return nil
+	}
+
+	found, err := s.Registry.Versions(ctx, mod)
+	if err != nil {
+		return nil
+	}
+
+	out := make([]string, 0, len(found))
+	for _, v := range found {
+		out = append(out, v.String())
+	}
+
+	sort.Strings(out)
+
+	return out
+}

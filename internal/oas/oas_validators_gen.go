@@ -6027,6 +6027,8 @@ func (s PackCheckCode) Validate() error {
 		return nil
 	case "locale_invalid":
 		return nil
+	case "locale_key_unused":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}

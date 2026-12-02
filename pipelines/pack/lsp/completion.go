@@ -16,28 +16,46 @@ type CompletionItem struct {
 	Kind   SymbolKind
 	Detail string
 	Doc    string
+	// Snippet is a template to insert (LSP snippet syntax) instead of the label.
+	Snippet string
+	// SortText orders the item ahead of plain matches ("" = by label).
+	SortText string
+	// Import is the load an auto-import inserts with the name.
+	Import *Import
 }
 
 // Complete is what fits at the position: the parameters of the ABI call
 // the cursor is in (by type, default and text), the members of a record
 // after a dot, or the names in scope at top level.
 func (ws *Workspace) Complete(name string, pos syntax.Position) []CompletionItem {
+	items, topLevel := ws.completeAt(name, pos)
+	if !topLevel {
+		return items
+	}
+
+	return append(items, append(snippetItems(), ws.AutoImports(name)...)...)
+}
+
+// completeAt is what fits the call or the dot at the position; topLevel is
+// true at the top level of a file, where the skeletons and the auto-imports
+// belong too.
+func (ws *Workspace) completeAt(name string, pos syntax.Position) ([]CompletionItem, bool) {
 	idx, ok := ws.Index(name)
 	if !ok || idx.File == nil {
-		return nil
+		return nil, false
 	}
 
 	if dot, isMember := idx.dotAt(pos); isMember {
-		return ws.members(idx, dot)
+		return ws.members(idx, dot), false
 	}
 
 	if call, param, inCall := ws.callAt(idx, pos); inCall {
 		if builtin, found := ws.table.Builtin(callName(call)); found {
-			return ws.callItems(idx, builtin, call, param)
+			return ws.callItems(idx, builtin, call, param), false
 		}
 	}
 
-	return ws.scopeItems(idx)
+	return ws.scopeItems(idx), true
 }
 
 // callItems are the keyword parameters the call has not given yet, and

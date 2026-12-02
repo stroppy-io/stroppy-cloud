@@ -7085,6 +7085,7 @@ components:
       - test_failed
       - no_test
       - locale_invalid
+      - locale_key_unused
     PackVersionSummary:
       type: object
       required:

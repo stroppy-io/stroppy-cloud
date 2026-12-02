@@ -21210,6 +21210,7 @@ const (
 	PackCheckCodeTestFailed       PackCheckCode = "test_failed"
 	PackCheckCodeNoTest           PackCheckCode = "no_test"
 	PackCheckCodeLocaleInvalid    PackCheckCode = "locale_invalid"
+	PackCheckCodeLocaleKeyUnused  PackCheckCode = "locale_key_unused"
 )
 
 // AllValues returns all PackCheckCode values.
@@ -21230,6 +21231,7 @@ func (PackCheckCode) AllValues() []PackCheckCode {
 		PackCheckCodeTestFailed,
 		PackCheckCodeNoTest,
 		PackCheckCodeLocaleInvalid,
+		PackCheckCodeLocaleKeyUnused,
 	}
 }
 
@@ -21265,6 +21267,8 @@ func (s PackCheckCode) MarshalText() ([]byte, error) {
 	case PackCheckCodeNoTest:
 		return []byte(s), nil
 	case PackCheckCodeLocaleInvalid:
+		return []byte(s), nil
+	case PackCheckCodeLocaleKeyUnused:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -21318,6 +21322,9 @@ func (s *PackCheckCode) UnmarshalText(data []byte) error {
 		return nil
 	case PackCheckCodeLocaleInvalid:
 		*s = PackCheckCodeLocaleInvalid
+		return nil
+	case PackCheckCodeLocaleKeyUnused:
+		*s = PackCheckCodeLocaleKeyUnused
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)

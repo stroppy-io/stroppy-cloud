@@ -44,6 +44,9 @@ const (
 	CodeTestFailed      = "test_failed"
 	CodeNoTest          = "no_test"
 	CodeLocaleInvalid   = "locale_invalid"
+	// CodeLocaleKeyUnused is a text of a locale file that no object declares
+	// (the editor reports it; a publish does not refuse on it).
+	CodeLocaleKeyUnused = "locale_key_unused"
 )
 
 // Widget kinds the checks name.
@@ -61,7 +64,7 @@ func Codes() []string {
 	return []string{
 		CodeKeyInvalid, CodeKeyDuplicate, CodeKeyReserved, CodeNotInTest, CodePassedTwice, CodeNameKeyMismatch,
 		CodeTextMissing, CodeQueryInvalid, CodeParamsMismatch, CodeFieldUnknown, CodePauseInRelease,
-		CodeEvalFailed, CodeTestFailed, CodeNoTest, CodeLocaleInvalid,
+		CodeEvalFailed, CodeTestFailed, CodeNoTest, CodeLocaleInvalid, CodeLocaleKeyUnused,
 	}
 }
 
@@ -120,43 +123,44 @@ type Input struct {
 	PreRelease bool
 }
 
-// kind is a class of keyed objects and the test parameter they are passed in.
-type kind struct {
-	param string // test(...) parameter: steps, measures, ...
-	text  string // locale prefix
+// Kind is the class of a keyed object type: the test(...) parameter it is
+// passed through and the prefix of its locale texts.
+type Kind struct {
+	Param string // test(...) parameter: steps, measures, ...
+	Text  string // locale prefix
 }
 
-// kindOf is the class of a keyed object type; ok is false for a type that
+// KindOf is the class of a keyed object type; ok is false for a type that
 // is keyed for uniqueness alone (a section, a text widget, a role).
-func kindOf(typ string) (kind, bool) {
+func KindOf(typ string) (Kind, bool) {
 	switch typ {
 	case abi.TInput:
-		return kind{param: "inputs", text: "inputs"}, true
+		return Kind{Param: "inputs", Text: "inputs"}, true
 	case abi.TStep:
-		return kind{param: "steps", text: "steps"}, true
+		return Kind{Param: "steps", Text: "steps"}, true
 	case abi.TMeasure:
-		return kind{param: "measures", text: "measures"}, true
+		return Kind{Param: "measures", Text: "measures"}, true
 	case abi.TAlert:
-		return kind{param: "alerts", text: "alerts"}, true
+		return Kind{Param: "alerts", Text: "alerts"}, true
 	case abi.TFile:
-		return kind{param: "files", text: "files"}, true
+		return Kind{Param: "files", Text: "files"}, true
 	case abi.TFailure:
-		return kind{param: "failures", text: "failures"}, true
+		return Kind{Param: "failures", Text: "failures"}, true
 	case abi.TRefusal:
-		return kind{param: "refusals", text: "refusals"}, true
+		return Kind{Param: "refusals", Text: "refusals"}, true
 	case abi.TRank:
-		return kind{param: "ranks", text: "ranks"}, true
+		return Kind{Param: "ranks", Text: "ranks"}, true
 	case abi.TColumn:
-		return kind{param: "pages", text: "columns"}, true
+		return Kind{Param: "pages", Text: "columns"}, true
 	case abi.TVar:
-		return kind{param: "pages", text: "vars"}, true
+		return Kind{Param: "pages", Text: "vars"}, true
 	case abi.TTest:
-		return kind{text: "tests"}, true
+		return Kind{Text: "tests"}, true
 	case abi.TRule:
-		return kind{text: "rules"}, true
+		return Kind{Text: "rules"}, true
 	}
 
-	return kind{}, false
+	return Kind{}, false
 }
 
 // sposNarrow converts positions to the parser's int32 after a range
@@ -403,8 +407,8 @@ func spos(p abi.Position) syntax.Position {
 // texts requires a text for every keyed object and every titled widget.
 func (ch *checker) texts() {
 	for _, item := range ch.keyedOf() {
-		if k, ok := kindOf(item.typ); ok {
-			ch.requireText(k.text+"."+item.key, item.pos)
+		if k, ok := KindOf(item.typ); ok {
+			ch.requireText(k.Text+"."+item.key, item.pos)
 		}
 	}
 
@@ -730,7 +734,7 @@ func (r *reach) passedUnder(arg syntax.Expr, param string, passed map[string]int
 		r.enqueue(identity.Name)
 
 		if obj, isObj := r.objs[identity.Name]; isObj {
-			if k, ok := kindOf(obj.typ); ok && k.param == param {
+			if k, ok := KindOf(obj.typ); ok && k.Param == param {
 				passed[identity.Name]++
 			}
 		}
@@ -820,10 +824,10 @@ func isDefinition(n syntax.Node, objs map[string]*object, file string) bool {
 // notReachable reports a referenced object that is neither passed to
 // test(...) nor returned by stand.
 func (ch *checker) notReachable(obj *object, pos syntax.Position) {
-	if k, ok := kindOf(obj.typ); ok && k.param != "" {
+	if k, ok := KindOf(obj.typ); ok && k.Param != "" {
 		ch.add(SevError, CodeNotInTest, obj.file, pos,
-			fmt.Sprintf("%s %s is referenced but not passed to test.%s", obj.typ, obj.name, k.param),
-			"kind", obj.typ, "name", obj.name, "param", k.param)
+			fmt.Sprintf("%s %s is referenced but not passed to test.%s", obj.typ, obj.name, k.Param),
+			"kind", obj.typ, "name", obj.name, "param", k.Param)
 
 		return
 	}

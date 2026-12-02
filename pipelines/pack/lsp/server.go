@@ -31,6 +31,8 @@ type Session struct {
 	// Command runs «pack test» for a test file ("" = the whole package)
 	// and returns the verdict to show; nil hides the lens.
 	Command func(ctx context.Context, file string) (string, error)
+	// Registry lists the versions of a module (pack.star's deps); nil offers none.
+	Registry Registry
 	// Limits bound the live checks; zero means the host's defaults.
 
 	client  protocol.Client
@@ -54,15 +56,24 @@ func (s *Session) Initialize(context.Context, *protocol.InitializeParams) (*prot
 			SignatureHelpProvider: &protocol.SignatureHelpOptions{
 				TriggerCharacters: []string{"(", ","}, RetriggerCharacters: []string{","},
 			},
-			DefinitionProvider:         protocol.Boolean(true),
-			ReferencesProvider:         protocol.Boolean(true),
-			RenameProvider:             &protocol.RenameOptions{PrepareProvider: &open},
-			DocumentSymbolProvider:     protocol.Boolean(true),
-			SemanticTokensProvider:     &protocol.SemanticTokensOptions{Legend: legend(), Full: protocol.Boolean(true)},
-			InlayHintProvider:          protocol.Boolean(true),
-			CodeLensProvider:           &protocol.CodeLensOptions{},
-			DocumentFormattingProvider: protocol.Boolean(true),
-			ExecuteCommandProvider:     protocol.ExecuteCommandOptions{Commands: []string{CommandPackTest}},
+			DefinitionProvider:              protocol.Boolean(true),
+			ReferencesProvider:              protocol.Boolean(true),
+			RenameProvider:                  &protocol.RenameOptions{PrepareProvider: &open},
+			DocumentSymbolProvider:          protocol.Boolean(true),
+			SemanticTokensProvider:          &protocol.SemanticTokensOptions{Legend: legend(), Full: protocol.Boolean(true)},
+			InlayHintProvider:               protocol.Boolean(true),
+			CodeLensProvider:                &protocol.CodeLensOptions{},
+			DocumentFormattingProvider:      protocol.Boolean(true),
+			ExecuteCommandProvider:          protocol.ExecuteCommandOptions{Commands: []string{CommandPackTest}},
+			DocumentLinkProvider:            &protocol.DocumentLinkOptions{},
+			DocumentHighlightProvider:       protocol.Boolean(true),
+			FoldingRangeProvider:            protocol.Boolean(true),
+			SelectionRangeProvider:          protocol.Boolean(true),
+			CallHierarchyProvider:           protocol.Boolean(true),
+			TypeDefinitionProvider:          protocol.Boolean(true),
+			DocumentRangeFormattingProvider: protocol.Boolean(true),
+			WorkspaceSymbolProvider:         protocol.Boolean(true),
+			CodeActionProvider:              &protocol.CodeActionOptions{CodeActionKinds: []protocol.CodeActionKind{protocol.CodeActionKindQuickFix, protocol.CodeActionKindRefactor}},
 		},
 		ServerInfo: protocol.ServerInfo{Name: "stroppy-pack", Version: protocol.NewOptional("0.8")},
 	}, nil
@@ -134,6 +145,8 @@ func (s *Session) publish(ctx context.Context, document uri.URI) error {
 		return err
 	}
 
+	diagnostics = append(diagnostics, s.ws.LocaleDiagnostics()...)
+
 	out := make([]protocol.Diagnostic, 0, len(diagnostics))
 	for _, d := range diagnostics {
 		if s.docURI(d.File) != document {
@@ -177,7 +190,32 @@ func (s *Session) diagnostic(finding Diagnostic) protocol.Diagnostic {
 	return protocol.Diagnostic{
 		Range: protocol.Range{Start: start, End: end}, Severity: severity, Code: protocol.String(finding.Code),
 		Source: protocol.NewOptional("stroppy"), Message: protocol.String(finding.Message),
+		Data: s.dataOf(finding),
 	}
+}
+
+// dataOf is a finding on the diagnostic, for its quick fix.
+func (s *Session) dataOf(finding Diagnostic) protocol.LSPAny {
+	if len(finding.Params) == 0 {
+		return nil
+	}
+
+	raw, err := json.Marshal(finding)
+	if err != nil {
+		return nil
+	}
+
+	return protocol.LSPAny(raw)
+}
+
+// renameEdits are the edits of a rename: a locale key renames in the code
+// and in every language's file, a name in the package.
+func (s *Session) renameEdits(file string, at syntax.Position, newName string) []Edit {
+	if _, isKey := s.ws.KeyAt(file, at); isKey {
+		return s.ws.RenameKey(file, at, newName)
+	}
+
+	return s.ws.Rename(file, at, newName)
 }
 
 // Hover documents the name under the cursor.
@@ -213,10 +251,25 @@ func (s *Session) Completion(_ context.Context, params *protocol.CompletionParam
 	out := make([]protocol.CompletionItem, 0, len(items))
 
 	for _, item := range items {
-		out = append(out, protocol.CompletionItem{
+		p := protocol.CompletionItem{
 			Label: item.Label, Kind: completionKind(item.Kind), Detail: protocol.NewOptional(item.Detail),
 			Documentation: &protocol.MarkupContent{Kind: protocol.MarkupKindMarkdown, Value: item.Doc},
-		})
+		}
+		if item.SortText != "" {
+			p.SortText = protocol.NewOptional(item.SortText)
+		}
+		if item.Snippet != "" {
+			p.InsertText = protocol.NewOptional(item.Snippet)
+			p.InsertTextFormat = protocol.InsertTextFormatSnippet
+		}
+		if item.Import != nil {
+			if edit, loaded := s.ws.LoadEdit(file, item.Import.Module, item.Import.Name); loaded {
+				p.AdditionalTextEdits = []protocol.TextEdit{{
+					Range: protocol.Range{Start: s.pos(file, edit.Start), End: s.pos(file, edit.End)}, NewText: edit.Text,
+				}}
+			}
+		}
+		out = append(out, p)
 	}
 
 	return &protocol.CompletionList{IsIncomplete: false, Items: out}, nil
@@ -273,6 +326,15 @@ func (s *Session) Definition(_ context.Context, params *protocol.DefinitionParam
 		return protocol.LocationSlice{}, nil
 	}
 
+	if targets, found := s.ws.KeyDefinition(file, at); found {
+		out := make(LocationSlice, 0, len(targets))
+		for _, target := range targets {
+			out = append(out, s.location(target))
+		}
+
+		return out, nil
+	}
+
 	def, found := s.ws.Definition(file, at)
 	if !found {
 		return protocol.LocationSlice{}, nil
@@ -295,9 +357,20 @@ func (s *Session) location(loc Location) protocol.Location {
 
 // References are every use across the package.
 func (s *Session) References(_ context.Context, params *protocol.ReferenceParams) ([]protocol.Location, error) {
-	file, at, ok := s.at(params.TextDocumentPositionParams)
-	if !ok {
+	file, at, known := s.at(params.TextDocumentPositionParams)
+	if !known {
 		return nil, nil
+	}
+
+	if _, isKey := s.ws.KeyAt(file, at); isKey {
+		refs := s.ws.KeyReferences(file, at)
+
+		out := make([]protocol.Location, 0, len(refs))
+		for _, ref := range refs {
+			out = append(out, s.location(ref))
+		}
+
+		return out, nil
 	}
 
 	refs := s.ws.References(file, at)
@@ -319,7 +392,7 @@ func (s *Session) PrepareRename(
 		return nil, nil
 	}
 
-	edits := s.ws.Rename(file, at, s.ws.Text(file))
+	edits := s.renameEdits(file, at, s.ws.Text(file))
 	if len(edits) == 0 {
 		return nil, nil
 	}
@@ -337,7 +410,7 @@ func (s *Session) Rename(_ context.Context, params *protocol.RenameParams) (*pro
 		return nil, nil
 	}
 
-	edits := s.ws.Rename(file, at, params.NewName)
+	edits := s.renameEdits(file, at, params.NewName)
 	changes := map[uri.URI][]protocol.TextEdit{}
 
 	for _, edit := range edits {

@@ -21,6 +21,9 @@ type Diagnostic struct {
 	Severity  string
 	Code      string
 	Message   string
+	// Params are the check's details (the key, the kind, the language): what a
+	// quick fix acts on.
+	Params map[string]string
 }
 
 // Check runs the publication checks live over the workspace as the client
@@ -91,6 +94,7 @@ func (ws *Workspace) Check(ctx context.Context) ([]Diagnostic, error) {
 	for _, d := range result.Diagnostics {
 		out = append(out, Diagnostic{
 			File: d.File, Line: clamp32(d.Line), Col: clamp32(d.Col), Severity: d.Severity, Code: d.Code, Message: d.Message,
+			Params: d.Params,
 		})
 	}
 
