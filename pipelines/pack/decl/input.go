@@ -356,6 +356,18 @@ func Defaults(test *abi.Test) (map[string]any, error) {
 	return out, nil
 }
 
+// HasRequired reports whether the test has an input without a default: one
+// the launch must fill in.
+func HasRequired(test *abi.Test) bool {
+	for _, input := range test.Inputs {
+		if !input.HasDef {
+			return true
+		}
+	}
+
+	return false
+}
+
 // Record builds the i record from baked values.
 func Record(baked *schemapb.Baked) (starlark.StringDict, error) {
 	out := starlark.StringDict{}

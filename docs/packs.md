@@ -14,6 +14,7 @@ repository implements it today.
 | `pipelines/pack/decl` | constructor bodies; `input.*` on schemapb; lazy references; pages defaults; the manifest |
 | `pipelines/pack/check` | the publication checks of §7.3 over the AST and the declarations |
 | `pipelines/pack/ctx` | the recording fake of the `ctx` primitives (the interpreter gives them their acting bodies) |
+
 | `pipelines/pack/testing` | `@testing`: stand fixtures, refusals, failures, golden files |
 | `pipelines/pack/host` | the loader from a closure, limits, evaluate and test operations |
 | `pipelines/pack/exec` | the `pack-exec` worker and the process pool (kernel-enforced memory bound, output cap) |
@@ -105,6 +106,12 @@ golden files. The pipeline packages are tested too:
 ```bash
 cd pipelines && go test ./pack/...
 ```
+
+An input without a default (the launch fills it in) keeps the stand on the
+form's defaults out of the publication checks, and the `st.*` field check
+with it; every static check still runs, and the stand and the form are
+checked when the inputs are known (`runs:validate`, the launch).
+
 
 ## The editor
 

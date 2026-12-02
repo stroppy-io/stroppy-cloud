@@ -1163,7 +1163,9 @@ func (ch *checker) fields() {
 						fmt.Sprintf("input %q is not declared (i.%s)", attr.Name.Name, attr.Name.Name), "field", attr.Name.Name)
 				}
 			case nameIs(attr.X, "st"):
-				if !standKeys[attr.Name.Name] {
+				// Without an evaluated stand (a required input keeps the stand
+				// for the launch) the declared st.* fields are not known.
+				if ch.in.Stand != nil && !standKeys[attr.Name.Name] {
 					ch.add(SevError, CodeFieldUnknown, file, start(attr),
 						fmt.Sprintf("st.%s is not declared by stand (roles, services, jobs, env, machines, links)", attr.Name.Name),
 						"field", attr.Name.Name)

@@ -222,6 +222,17 @@ func (h *Host) evalTest(
 ) {
 	inputs, ok := h.formOf(test, res)
 	if !ok {
+		// A required input is filled in at launch; the form's defaults and
+		// the stand on them are checked when the inputs are known. The
+		// static checks still run.
+		if decl.HasRequired(test) {
+			diags := check.Run(check.Input{
+				Test: test, Sources: sources, Locales: locales, Stand: nil, PreRelease: test.Pack.PreRelease(),
+			})
+			res.Diagnostics = append(res.Diagnostics, diags...)
+			h.declare(test, res)
+		}
+
 		return
 	}
 
@@ -235,6 +246,12 @@ func (h *Host) evalTest(
 	})
 	res.Diagnostics = append(res.Diagnostics, diags...)
 
+	h.declare(test, res)
+}
+
+// declare completes every test a file exports: its pack (from the
+// manifest), its address and its form.
+func (h *Host) declare(test *abi.Test, res *EvalResult) {
 	manifest, err := decl.ManifestOf(test)
 	if err != nil {
 		res.fail(err)
@@ -249,6 +266,10 @@ func (h *Host) evalTest(
 // the i record on the defaults. ok is false when the defaults do not
 // validate (the diagnostic says why).
 func (h *Host) formOf(test *abi.Test, res *EvalResult) (starlark.Value, bool) {
+	if decl.HasRequired(test) {
+		return nil, false
+	}
+
 	if err := decl.BuildSchema(test); err != nil {
 		res.fail(err)
 
