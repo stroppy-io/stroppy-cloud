@@ -23,11 +23,19 @@ import (
 // Kind of token.
 type Kind string
 
-// Kinds.
+// Kinds. A CI token belongs to no tenant and no person: its only right is
+// to publish and yank in the shared package scope (stroppy/*).
 const (
 	KindPersonal Kind = "personal"
 	KindService  Kind = "service"
+	KindCI       Kind = "ci"
 )
+
+// RoleCI is the role stored on CI tokens and carried on the actor.
+const RoleCI = "ci"
+
+// tokenTarget is the audit and error target name of a token.
+const tokenTarget = "token"
 
 const (
 	wirePrefix = "stc_"
@@ -67,6 +75,10 @@ type Repository interface {
 	Revoke(ctx context.Context, id uuid.UUID, ownerID, tenantID *uuid.UUID) (bool, error)
 	RevokeOfMember(ctx context.Context, tenantID, ownerID uuid.UUID) error
 	Touch(ctx context.Context, id uuid.UUID) error
+	// CIList lists the live CI tokens; RevokeCI revokes one (false = no
+	// such live CI token).
+	CIList(ctx context.Context) ([]Token, error)
+	RevokeCI(ctx context.Context, id uuid.UUID) (bool, error)
 }
 
 // Access resolves a caller's role in a tenant (the tenant service).
@@ -74,17 +86,26 @@ type Access interface {
 	RoleIn(ctx context.Context, actor auth.Actor, tenantID uuid.UUID) (slug string, role string, err error)
 }
 
+// Admin reports the platform admin flag (the admin service).
+type Admin interface {
+	IsAdmin(ctx context.Context, actor auth.Actor) bool
+}
+
 // Service is the token use cases.
 type Service struct {
 	repo   Repository
 	access Access
 	audit  *audit.Service
+	admin  Admin
 }
 
 // NewService builds the service.
-func NewService(repo Repository, access Access, auditSvc *audit.Service) *Service {
-	return &Service{repo: repo, access: access, audit: auditSvc}
+func NewService(repo Repository, access Access, auditSvc *audit.Service, admin Admin) *Service {
+	return &Service{repo: repo, access: access, audit: auditSvc, admin: admin}
 }
+
+// IsCI reports an actor carrying a CI token.
+func IsCI(actor auth.Actor) bool { return actor.TokenID != uuid.Nil && actor.TokenRole == RoleCI }
 
 // Created is a freshly minted token with its one-time secret.
 type Created struct {
@@ -127,6 +148,61 @@ func (s *Service) CreateService(ctx context.Context, actor auth.Actor, tenantID 
 	return s.mint(ctx, Token{Kind: KindService, Name: name, TenantID: tenantID, TenantSlug: slug, Role: role, ExpiresAt: expires})
 }
 
+// CreateCI mints a CI token for the shared package scope: a platform
+// admin's call, the secret shown once.
+func (s *Service) CreateCI(ctx context.Context, actor auth.Actor, name string, expires *time.Time) (Created, error) {
+	if actor.IsAPIToken() {
+		return Created{}, errs.Forbidden("tokens cannot mint tokens").Because("tokens_cannot_mint_tokens")
+	}
+
+	if err := s.requireAdmin(ctx, actor); err != nil {
+		return Created{}, err
+	}
+
+	return s.mint(ctx, Token{Kind: KindCI, Name: name, Role: RoleCI, ExpiresAt: expires})
+}
+
+// CIList lists the live CI tokens (platform admin).
+func (s *Service) CIList(ctx context.Context, actor auth.Actor) ([]Token, error) {
+	if err := s.requireAdmin(ctx, actor); err != nil {
+		return nil, err
+	}
+
+	return s.repo.CIList(ctx)
+}
+
+// RevokeCI revokes a CI token (platform admin).
+func (s *Service) RevokeCI(ctx context.Context, actor auth.Actor, tokenID uuid.UUID) error {
+	if err := s.requireAdmin(ctx, actor); err != nil {
+		return err
+	}
+
+	ok, err := s.repo.RevokeCI(ctx, tokenID)
+	if err != nil {
+		return err
+	}
+
+	if !ok {
+		return errs.NotFound(tokenTarget).Because("token_not_found")
+	}
+
+	entry := audit.Entry{
+		Action: "token.revoke", Target: audit.Target{Kind: tokenTarget, ID: tokenID.String()},
+		Details: map[string]any{"kind": KindCI},
+	}
+	_ = s.audit.Record(ctx, entry)
+
+	return nil
+}
+
+func (s *Service) requireAdmin(ctx context.Context, actor auth.Actor) error {
+	if s.admin == nil || !s.admin.IsAdmin(ctx, actor) {
+		return errs.Forbidden("requires the platform admin").Because("platform_admin_required")
+	}
+
+	return nil
+}
+
 func (s *Service) mint(ctx context.Context, t Token) (Created, error) {
 	t.Name = strings.TrimSpace(t.Name)
 	if t.Name == "" || len(t.Name) > 64 {
@@ -142,6 +218,10 @@ func (s *Service) mint(ctx context.Context, t Token) (Created, error) {
 	if err := s.repo.Insert(ctx, t, hash(secret)); err != nil {
 		return Created{}, err
 	}
+
+	if t.TenantID == uuid.Nil {
+		t.TenantSlug, t.TenantName = "", ""
+	}
 	_ = s.audit.Record(ctx, audit.Entry{TenantID: &t.TenantID, Action: "token.create", Target: audit.Target{Kind: "token", ID: t.ID.String(), Name: t.Name}, Details: map[string]any{"kind": t.Kind, "role": t.Role}}) //nolint:errcheck // audit never blocks
 	return Created{Token: t, Secret: wirePrefix + t.Prefix + "_" + secret}, nil
 }
@@ -152,14 +232,15 @@ func (s *Service) Mine(ctx context.Context, actor auth.Actor) ([]Token, error) {
 }
 
 // RevokeMine revokes a personal token of the caller.
-func (s *Service) RevokeMine(ctx context.Context, actor auth.Actor, id uuid.UUID) error {
+func (s *Service) RevokeMine(ctx context.Context, actor auth.Actor, tokenID uuid.UUID) error {
 	owner := actor.UserID
-	ok, err := s.repo.Revoke(ctx, id, &owner, nil)
+
+	ok, err := s.repo.Revoke(ctx, tokenID, &owner, nil)
 	if err != nil {
 		return err
 	}
 	if !ok {
-		return errs.NotFound("token")
+		return errs.NotFound(tokenTarget)
 	}
 	return nil
 }
@@ -175,20 +256,25 @@ func (s *Service) ServiceTokens(ctx context.Context, actor auth.Actor, tenantID 
 }
 
 // RevokeService revokes a tenant's service token (admin+).
-func (s *Service) RevokeService(ctx context.Context, actor auth.Actor, tenantID, id uuid.UUID) error {
+func (s *Service) RevokeService(ctx context.Context, actor auth.Actor, tenantID, tokenID uuid.UUID) error {
 	if _, own, err := s.access.RoleIn(ctx, actor, tenantID); err != nil {
 		return err
 	} else if rank(own) < rank("admin") {
 		return errs.Forbidden("requires role admin").Because("requires_role_admin")
 	}
-	ok, err := s.repo.Revoke(ctx, id, nil, &tenantID)
+
+	ok, err := s.repo.Revoke(ctx, tokenID, nil, &tenantID)
 	if err != nil {
 		return err
 	}
 	if !ok {
-		return errs.NotFound("token")
+		return errs.NotFound(tokenTarget)
 	}
-	_ = s.audit.Record(ctx, audit.Entry{TenantID: &tenantID, Action: "token.revoke", Target: audit.Target{Kind: "token", ID: id.String()}}) //nolint:errcheck // audit never blocks
+
+	entry := audit.Entry{
+		TenantID: &tenantID, Action: "token.revoke", Target: audit.Target{Kind: tokenTarget, ID: tokenID.String()},
+	}
+	_ = s.audit.Record(ctx, entry)
 	return nil
 }
 
@@ -212,14 +298,22 @@ func (s *Service) Verify(ctx context.Context, wire string) (auth.Actor, error) {
 	if err != nil {
 		return auth.Actor{}, errs.Unauthenticated("token not recognized").Because("token_not_recognized")
 	}
+
+	// Defense in depth behind the query and the table's constraint: only a
+	// CI token may have no tenant.
+	if stored.Kind != KindCI && stored.TenantID == uuid.Nil {
+		return auth.Actor{}, errs.Unauthenticated("token not recognized").Because("token_not_recognized")
+	}
 	if subtle.ConstantTimeCompare(stored.SecretHash, hash(secret)) != 1 {
 		return auth.Actor{}, errs.Unauthenticated("token not recognized").Because("token_not_recognized")
 	}
 	if stored.ExpiresAt != nil && stored.ExpiresAt.Before(time.Now()) {
 		return auth.Actor{}, errs.Unauthenticated("token expired").Because("token_expired")
 	}
-	_ = s.repo.Touch(ctx, stored.ID) //nolint:errcheck // best-effort
-	a := auth.Actor{TokenID: stored.ID, TokenTenant: stored.TenantID, TokenRole: stored.Role}
+	// The touch is best-effort: a failed update of last_used_at never refuses.
+	_ = s.repo.Touch(ctx, stored.ID)
+
+	a := auth.Actor{TokenID: stored.ID, TokenTenant: stored.TenantID, TokenRole: stored.Role, TokenName: stored.Name}
 	if stored.OwnerID != nil {
 		a.UserID = *stored.OwnerID
 	}

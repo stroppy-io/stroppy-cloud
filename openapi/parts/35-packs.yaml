@@ -144,6 +144,29 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/PackPublishResult' }
         default: { $ref: '#/components/responses/Problem' }
+  /api/v1/admin/packs/{owner}/{name}/{version}:yank:
+    post:
+      operationId: adminYankPack
+      tags: [Admin]
+      summary: >-
+        Yank a version in the shared area (our CI); the same gate as the
+        admin publish: the platform admin or a CI token.
+      parameters:
+        - { name: owner, in: path, required: true, schema: { type: string } }
+        - { name: name, in: path, required: true, schema: { type: string } }
+        - { name: version, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PackYankRequest' }
+      responses:
+        '200':
+          description: The release, yanked.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PackRelease' }
+        default: { $ref: '#/components/responses/Problem' }
 components:
   schemas:
     PackScope:
@@ -170,7 +193,6 @@ components:
         - test_failed
         - no_test
         - locale_invalid
-        - count_unknown
     PackVersionSummary:
       type: object
       required: [version, prerelease, yanked, created_at]

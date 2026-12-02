@@ -80,7 +80,7 @@ func (s *Service) Record(ctx context.Context, e Entry) error {
 	case e.ActorKind == ActorAdmin && !a.IsAnonymous():
 		e.ActorID, e.ActorName = a.UserID.String(), a.Email
 	case a.IsAPIToken():
-		e.ActorKind, e.ActorID = ActorToken, a.TokenID.String()
+		e.ActorKind, e.ActorID, e.ActorName = ActorToken, a.TokenID.String(), a.TokenName
 	case !a.IsAnonymous():
 		e.ActorKind, e.ActorID, e.ActorName = ActorUser, a.UserID.String(), a.Email
 	default:

@@ -32,6 +32,13 @@ type Handler interface {
 	//
 	// POST /api/v1/admin/runs/{id}:cancel
 	AdminCancelRun(ctx context.Context, params AdminCancelRunParams) (*Run, error)
+	// AdminCreateCIToken implements adminCreateCIToken operation.
+	//
+	// Mint a CI token for the shared package scope. The secret is shown once and never stored; the token
+	// publishes and yanks in stroppy/* and has no other right.
+	//
+	// POST /api/v1/admin/ci-tokens
+	AdminCreateCIToken(ctx context.Context, req *AdminCreateCITokenReq) (*CITokenCreated, error)
 	// AdminDeleteTenant implements adminDeleteTenant operation.
 	//
 	// Delete a tenant (cancels live runs first).
@@ -50,6 +57,12 @@ type Handler interface {
 	//
 	// GET /api/v1/admin/audit
 	AdminListAudit(ctx context.Context, params AdminListAuditParams) (*AuditPage, error)
+	// AdminListCITokens implements adminListCITokens operation.
+	//
+	// The CI tokens (live), platform admin.
+	//
+	// GET /api/v1/admin/ci-tokens
+	AdminListCITokens(ctx context.Context) (*AdminListCITokensOK, error)
 	// AdminListPacks implements adminListPacks operation.
 	//
 	// Every package of every area with its versions.
@@ -92,12 +105,25 @@ type Handler interface {
 	//
 	// POST /api/v1/admin/tenants/{slug}:resume
 	AdminResumeTenant(ctx context.Context, params AdminResumeTenantParams) (*AdminTenant, error)
+	// AdminRevokeCIToken implements adminRevokeCIToken operation.
+	//
+	// Revoke a CI token; it stops authenticating at once.
+	//
+	// POST /api/v1/admin/ci-tokens/{id}:revoke
+	AdminRevokeCIToken(ctx context.Context, params AdminRevokeCITokenParams) error
 	// AdminSuspendTenant implements adminSuspendTenant operation.
 	//
 	// Suspend — no new launches, schedules paused.
 	//
 	// POST /api/v1/admin/tenants/{slug}:suspend
 	AdminSuspendTenant(ctx context.Context, req OptAdminSuspendTenantReq, params AdminSuspendTenantParams) (*AdminTenant, error)
+	// AdminYankPack implements adminYankPack operation.
+	//
+	// Yank a version in the shared area (our CI); the same gate as the admin publish: the platform admin
+	// or a CI token.
+	//
+	// POST /api/v1/admin/packs/{owner}/{name}/{version}:yank
+	AdminYankPack(ctx context.Context, req *PackYankRequest, params AdminYankPackParams) (*PackRelease, error)
 	// CancelRun implements cancelRun operation.
 	//
 	// Cancel (member: own runs; admin: any). Teardown follows.

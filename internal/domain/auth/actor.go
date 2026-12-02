@@ -17,11 +17,14 @@ type Actor struct {
 	SessionID string
 	// Email as IAM reported it in the token or profile; may be empty.
 	Email string
-	// TokenID is set when the actor came through a personal API token; such
-	// an actor is confined to TokenTenant with TokenRole.
+	// TokenID is set when the actor came through an API token; a personal
+	// or tenant service token is confined to TokenTenant with TokenRole, a
+	// CI token (TokenRole "ci") has no tenant and only publishes and yanks
+	// in the shared package scope. TokenName is the token's name.
 	TokenID     uuid.UUID
 	TokenTenant uuid.UUID
 	TokenRole   string
+	TokenName   string
 }
 
 // IsAnonymous reports the zero actor (no person and no token).

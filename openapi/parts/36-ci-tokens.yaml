@@ -1,0 +1,67 @@
+paths:
+  /api/v1/admin/ci-tokens:
+    get:
+      operationId: adminListCITokens
+      tags: [Admin]
+      summary: The CI tokens (live), platform admin.
+      responses:
+        '200':
+          description: Tokens.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/CIToken' } }
+        default: { $ref: '#/components/responses/Problem' }
+    post:
+      operationId: adminCreateCIToken
+      tags: [Admin]
+      summary: Mint a CI token for the shared package scope. The secret is shown once and never stored; the token publishes and yanks in stroppy/* and has no other right.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string, minLength: 1, maxLength: 64 }
+                expires_at: { type: string, format: date-time }
+      responses:
+        '201':
+          description: The token with its one-time secret.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CITokenCreated' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/admin/ci-tokens/{id}:revoke:
+    post:
+      operationId: adminRevokeCIToken
+      tags: [Admin]
+      summary: Revoke a CI token; it stops authenticating at once.
+      parameters:
+        - $ref: '#/components/parameters/id'
+      responses:
+        '204': { description: Revoked. }
+        default: { $ref: '#/components/responses/Problem' }
+components:
+  schemas:
+    CIToken:
+      type: object
+      required: [id, name, prefix, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        prefix: { type: string, description: The visible part of the secret. }
+        expires_at: { type: string, format: date-time }
+        last_used_at: { type: string, format: date-time }
+        created_at: { type: string, format: date-time }
+    CITokenCreated:
+      allOf:
+        - $ref: '#/components/schemas/CIToken'
+        - type: object
+          required: [secret]
+          properties:
+            secret: { type: string, description: The wire token (stc_...), shown once. }

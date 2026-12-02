@@ -24,384 +24,580 @@ import (
 
 // ListPacks — what the tenant sees.
 func (h *Handler) ListPacks(ctx context.Context, params oas.ListPacksParams) (*oas.ListPacksOK, error) {
-	_, t, err := h.tenantOf(ctx, params.Slug)
+	_, tenant, err := h.tenantOf(ctx, params.Slug)
 	if err != nil {
 		return nil, err
 	}
-	list, err := h.deps.Packages.List(ctx, &t.ID)
+
+	list, err := h.deps.Packages.List(ctx, &tenant.ID)
 	if err != nil {
 		return nil, err
 	}
+
 	return &oas.ListPacksOK{Data: packPackagesOf(list)}, nil
 }
 
 // GetPack — one package.
 func (h *Handler) GetPack(ctx context.Context, params oas.GetPackParams) (*oas.PackPackage, error) {
-	_, t, err := h.tenantOf(ctx, params.Slug)
+	_, tenant, err := h.tenantOf(ctx, params.Slug)
 	if err != nil {
 		return nil, err
 	}
-	p, err := h.deps.Packages.Get(ctx, &t.ID, params.Owner, params.Name)
+
+	pkg, err := h.deps.Packages.Get(ctx, &tenant.ID, params.Owner, params.Name)
 	if err != nil {
 		return nil, err
 	}
-	out := packPackageOf(p)
+
+	out := packPackageOf(pkg)
+
 	return &out, nil
 }
 
 // GetPackRelease — one version.
 func (h *Handler) GetPackRelease(ctx context.Context, params oas.GetPackReleaseParams) (*oas.PackRelease, error) {
-	_, t, err := h.tenantOf(ctx, params.Slug)
+	_, tenant, err := h.tenantOf(ctx, params.Slug)
 	if err != nil {
 		return nil, err
 	}
-	r, err := h.deps.Packages.ReleaseOf(ctx, &t.ID, params.Owner, params.Name, params.Version)
+
+	release, err := h.deps.Packages.ReleaseOf(ctx, &tenant.ID, params.Owner, params.Name, params.Version)
 	if err != nil {
 		return nil, err
 	}
-	out := packReleaseOf(r)
+
+	out := packReleaseOf(release)
+
 	return &out, nil
 }
 
 // PublishPack — into the tenant's area.
-func (h *Handler) PublishPack(ctx context.Context, req *oas.PackPublishRequest, params oas.PublishPackParams) (*oas.PackPublishResult, error) {
-	a, t, err := h.tenantOf(ctx, params.Slug)
+func (h *Handler) PublishPack(
+	ctx context.Context, req *oas.PackPublishRequest, params oas.PublishPackParams,
+) (*oas.PackPublishResult, error) {
+	caller, tenant, err := h.tenantOf(ctx, params.Slug)
 	if err != nil {
 		return nil, err
 	}
-	return h.publish(ctx, a, &t.ID, req)
+
+	return h.publish(ctx, caller, &tenant.ID, req)
 }
 
 // AdminPublishPack — into the shared area.
 func (h *Handler) AdminPublishPack(ctx context.Context, req *oas.PackPublishRequest) (*oas.PackPublishResult, error) {
-	a, err := actor(ctx)
+	caller, err := actor(ctx)
 	if err != nil {
 		return nil, err
 	}
+
 	// The door mirrors the domain: the shared area is the platform
-	// admin's, whoever reaches this handler.
-	if h.deps.Admin == nil || !h.deps.Admin.IsAdmin(ctx, a) {
-		return nil, errs.Forbidden("publishing stroppy/* requires the platform admin").Because("platform_admin_required")
+	// admin's and the CI token's, whoever reaches this handler.
+	if err := h.requireSharedScope(ctx, "publishing stroppy/*"); err != nil {
+		return nil, err
 	}
-	return h.publish(ctx, a, nil, req)
+
+	return h.publish(ctx, caller, nil, req)
 }
 
-func (h *Handler) publish(ctx context.Context, a auth.Actor, tenantID *uuid.UUID, req *oas.PackPublishRequest) (*oas.PackPublishResult, error) {
-	files := make(map[string]host.File, len(req.Files))
-	for name, f := range req.Files {
-		hf, err := host.NewFile(name, f.Content)
-		if err != nil {
-			return nil, errs.Invalid(err.Error())
-		}
-		if f.SHA256 != "" && f.SHA256 != hf.SHA256 {
-			return nil, errs.Invalid(fmt.Sprintf("%s: content does not match its sha256", name)).Because("pack_version_invalid")
-		}
-		files[name] = hf
-	}
-	out, err := h.deps.Packages.Publish(ctx, a, tenantID, files)
+// AdminYankPack — withdraw a version in the shared area.
+func (h *Handler) AdminYankPack(
+	ctx context.Context, req *oas.PackYankRequest, params oas.AdminYankPackParams,
+) (*oas.PackRelease, error) {
+	caller, err := actor(ctx)
 	if err != nil {
 		return nil, err
 	}
-	res := &oas.PackPublishResult{Ok: out.OK, Diagnostics: packDiagnosticsOf(out.Diagnostics), Tests: packTestCasesOf(out.Tests)}
+
+	if err := h.requireSharedScope(ctx, "yanking in stroppy/*"); err != nil {
+		return nil, err
+	}
+
+	release, err := h.deps.Packages.Yank(ctx, caller, nil, params.Owner, params.Name, params.Version, req.Reason)
+	if err != nil {
+		return nil, err
+	}
+
+	out := packReleaseOf(release)
+
+	return &out, nil
+}
+
+func (h *Handler) publish(
+	ctx context.Context, caller auth.Actor, tenantID *uuid.UUID, req *oas.PackPublishRequest,
+) (*oas.PackPublishResult, error) {
+	files, err := publishFiles(req)
+	if err != nil {
+		return nil, err
+	}
+
+	out, err := h.deps.Packages.Publish(ctx, caller, tenantID, files)
+	if err != nil {
+		return nil, err
+	}
+
+	res := &oas.PackPublishResult{
+		Ok: out.OK, Diagnostics: packDiagnosticsOf(out.Diagnostics), Tests: packTestCasesOf(out.Tests),
+	}
 	if out.Address != "" {
 		res.Address = oas.NewOptString(out.Address)
 	}
+
 	if out.Error != "" {
 		res.Error = oas.NewOptString(out.Error)
 	}
+
 	return res, nil
 }
 
+// publishFiles checks every published file's name and hash.
+func publishFiles(req *oas.PackPublishRequest) (map[string]host.File, error) {
+	files := make(map[string]host.File, len(req.Files))
+	for name, wire := range req.Files {
+		file, err := host.NewFile(name, wire.Content)
+		if err != nil {
+			return nil, errs.Invalid(err.Error())
+		}
+
+		if wire.SHA256 != "" && wire.SHA256 != file.SHA256 {
+			return nil, errs.Invalid(name + ": content does not match its sha256").Because("pack_version_invalid")
+		}
+
+		files[name] = file
+	}
+
+	return files, nil
+}
+
 // ResolvePack — the pinned closure for a run.
-func (h *Handler) ResolvePack(ctx context.Context, req *oas.PackResolveRequest, params oas.ResolvePackParams) (*oas.PackClosure, error) {
-	_, t, err := h.tenantOf(ctx, params.Slug)
+func (h *Handler) ResolvePack(
+	ctx context.Context, req *oas.PackResolveRequest, params oas.ResolvePackParams,
+) (*oas.PackClosure, error) {
+	_, tenant, err := h.tenantOf(ctx, params.Slug)
 	if err != nil {
 		return nil, err
 	}
+
 	mod, err := version.ParseModule(req.Package)
 	if err != nil {
 		return nil, errs.Invalid(err.Error())
 	}
+
 	extra := map[string]string{}
-	if d, ok := req.Deps.Get(); ok {
-		extra = d
+	if deps, ok := req.Deps.Get(); ok {
+		extra = deps
 	}
-	pinned, err := h.deps.Packages.Resolve(ctx, &t.ID, mod, extra)
+
+	pinned, err := h.deps.Packages.Resolve(ctx, &tenant.ID, mod, extra)
 	if err != nil {
 		return nil, err
 	}
-	closure := oas.PackClosureClosure{}
-	for addr, pm := range pinned {
-		files := oas.PackPinnedModuleFiles{}
-		for name, fi := range pm.Files {
-			files[name] = oas.PackFile{SHA256: fi.SHA256, Size: fi.Size}
-		}
-		closure[addr] = oas.PackPinnedModule{Version: pm.Version, Files: files}
-	}
-	return &oas.PackClosure{Closure: closure}, nil
+
+	return &oas.PackClosure{Closure: packClosureOf(pinned)}, nil
 }
 
 // YankPack — withdraw a version.
-func (h *Handler) YankPack(ctx context.Context, req *oas.PackYankRequest, params oas.YankPackParams) (*oas.PackRelease, error) {
-	a, t, err := h.tenantOf(ctx, params.Slug)
+func (h *Handler) YankPack(
+	ctx context.Context, req *oas.PackYankRequest, params oas.YankPackParams,
+) (*oas.PackRelease, error) {
+	caller, tenant, err := h.tenantOf(ctx, params.Slug)
 	if err != nil {
 		return nil, err
 	}
-	r, err := h.deps.Packages.Yank(ctx, a, &t.ID, params.Owner, params.Name, params.Version, req.Reason)
+
+	release, err := h.deps.Packages.Yank(ctx, caller, &tenant.ID, params.Owner, params.Name, params.Version, req.Reason)
 	if err != nil {
 		return nil, err
 	}
-	out := packReleaseOf(r)
+
+	out := packReleaseOf(release)
+
 	return &out, nil
 }
 
 // AdminListPacks — everything.
 func (h *Handler) AdminListPacks(ctx context.Context) (*oas.AdminListPacksOK, error) {
-	a, err := actor(ctx)
-	if err != nil {
+	if err := h.requirePlatformAdmin(ctx, "listing every package"); err != nil {
 		return nil, err
 	}
-	if h.deps.Admin == nil || !h.deps.Admin.IsAdmin(ctx, a) {
-		return nil, errs.Forbidden("listing every package requires the platform admin").Because("platform_admin_required")
-	}
+
 	list, err := h.deps.Packages.ListAll(ctx)
 	if err != nil {
 		return nil, err
 	}
+
 	return &oas.AdminListPacksOK{Data: packPackagesOf(list)}, nil
 }
 
 func packPackagesOf(list []packages.Package) []oas.PackPackage {
 	out := make([]oas.PackPackage, 0, len(list))
-	for _, p := range list {
-		out = append(out, packPackageOf(p))
+	for i := range list {
+		out = append(out, packPackageOf(list[i]))
 	}
+
 	return out
 }
 
-func packPackageOf(p packages.Package) oas.PackPackage {
+func packPackageOf(pkg packages.Package) oas.PackPackage {
 	scope := oas.PackScopeShared
-	if p.Scope == packages.ScopeTenant {
+	if pkg.Scope == packages.ScopeTenant {
 		scope = oas.PackScopeTenant
 	}
-	vers := make([]oas.PackVersionSummary, 0, len(p.Versions))
-	for _, v := range p.Versions {
-		vers = append(vers, oas.PackVersionSummary{Version: v.Version, Prerelease: v.Prerelease, Yanked: v.Yanked, CreatedAt: v.CreatedAt})
+
+	versions := make([]oas.PackVersionSummary, 0, len(pkg.Versions))
+	for i := range pkg.Versions {
+		ver := pkg.Versions[i]
+		versions = append(versions, oas.PackVersionSummary{
+			Version: ver.Version, Prerelease: ver.Prerelease, Yanked: ver.Yanked, CreatedAt: ver.CreatedAt,
+		})
 	}
-	return oas.PackPackage{Owner: p.Owner, Name: p.Name, Scope: scope, Latest: p.Latest, Versions: vers}
+
+	return oas.PackPackage{Owner: pkg.Owner, Name: pkg.Name, Scope: scope, Latest: pkg.Latest, Versions: versions}
 }
 
-func packReleaseOf(r packages.Release) oas.PackRelease {
-	tests := make([]oas.PackTestManifest, 0, len(r.Tests))
-	for _, t := range r.Tests {
-		tests = append(tests, packTestManifestOf(t))
+func packReleaseOf(release packages.Release) oas.PackRelease {
+	tests := make([]oas.PackTestManifest, 0, len(release.Tests))
+	for i := range release.Tests {
+		tests = append(tests, packTestManifestOf(release.Tests[i]))
 	}
+
 	files := oas.PackReleaseFiles{}
-	for name, fi := range r.Files {
-		files[name] = oas.PackFile{SHA256: fi.SHA256, Size: fi.Size}
+	for name, info := range release.Files {
+		files[name] = oas.PackFile{SHA256: info.SHA256, Size: info.Size}
 	}
+
 	out := oas.PackRelease{
-		Owner: r.Owner, Name: r.Name, Version: r.Version, Prerelease: r.Prerelease, Abi: r.ABI,
-		Manifest: packManifestOf(r.Manifest), Tests: tests, Files: files, CreatedAt: r.CreatedAt, Yanked: r.Yanked(),
+		Owner: release.Owner, Name: release.Name, Version: release.Version, Prerelease: release.Prerelease,
+		Abi: release.ABI, Manifest: packManifestOf(release.Manifest), Tests: tests, Files: files,
+		CreatedAt: release.CreatedAt, Yanked: release.Yanked(), Closure: schemaValue(release.Closure),
 	}
-	if r.CreatedBy != nil {
-		out.CreatedBy = oas.NewOptUUID(*r.CreatedBy)
+	if release.CreatedBy != nil {
+		out.CreatedBy = oas.NewOptUUID(*release.CreatedBy)
 	}
-	if r.YankedAt != nil {
-		out.YankedAt = oas.NewOptDateTime(*r.YankedAt)
+
+	if release.YankedAt != nil {
+		out.YankedAt = oas.NewOptDateTime(*release.YankedAt)
 	}
-	if r.YankReason != "" {
-		out.YankReason = oas.NewOptString(r.YankReason)
+
+	if release.YankReason != "" {
+		out.YankReason = oas.NewOptString(release.YankReason)
 	}
-	out.Closure = schemaValue(r.Closure)
+
 	return out
 }
 
-func packManifestOf(m *abi.Manifest) oas.PackManifest {
-	if m == nil {
+// packClosureOf is a pinned closure without content.
+func packClosureOf(pinned map[string]packages.PinnedModule) oas.PackClosureClosure {
+	closure := oas.PackClosureClosure{}
+
+	for addr, mod := range pinned {
+		files := oas.PackPinnedModuleFiles{}
+		for name, info := range mod.Files {
+			files[name] = oas.PackFile{SHA256: info.SHA256, Size: info.Size}
+		}
+
+		closure[addr] = oas.PackPinnedModule{Version: mod.Version, Files: files}
+	}
+
+	return closure
+}
+
+func packManifestOf(manifest *abi.Manifest) oas.PackManifest {
+	if manifest == nil {
 		return oas.PackManifest{}
 	}
-	out := oas.PackManifest{Name: m.Name, Version: m.Version, Abi: m.ABI, Exports: m.Exports, Deps: oas.PackManifestDeps(m.Deps)}
-	if m.Locales != "" {
-		out.Locales = oas.NewOptString(m.Locales)
+
+	out := oas.PackManifest{
+		Name: manifest.Name, Version: manifest.Version, Abi: manifest.ABI,
+		Exports: manifest.Exports, Deps: oas.PackManifestDeps(manifest.Deps),
 	}
-	if m.Description != "" {
-		out.Description = oas.NewOptString(m.Description)
+	if manifest.Locales != "" {
+		out.Locales = oas.NewOptString(manifest.Locales)
 	}
+
+	if manifest.Description != "" {
+		out.Description = oas.NewOptString(manifest.Description)
+	}
+
 	return out
 }
 
-func packTestManifestOf(t *abi.TestManifest) oas.PackTestManifest {
-	inputs := make([]oas.PackInput, 0, len(t.Inputs))
-	for _, in := range t.Inputs {
-		pi := oas.PackInput{Key: in.Key, Kind: in.Kind, Default: plainJSON(in.Default)}
-		if in.When != "" {
-			pi.When = oas.NewOptString(in.When)
-		}
-		inputs = append(inputs, pi)
-	}
-	steps := make([]oas.PackStep, 0, len(t.Steps))
-	for _, s := range t.Steps {
-		ps := oas.PackStep{Key: s.Key, Progress: s.Progress}
-		if s.Expected != "" {
-			ps.Expected = oas.NewOptString(s.Expected)
-		}
-		steps = append(steps, ps)
-	}
-	measures := make([]oas.PackMeasure, 0, len(t.Measures))
-	for _, m := range t.Measures {
-		pm := oas.PackMeasure{Key: m.Key, Unit: m.Unit, Better: oas.PackMeasureBetter(m.Better), By: m.By}
-		if m.Series != nil {
-			pm.Series = oas.NewOptPackSource(packSourceOf(m.Series))
-		}
-		if m.Result != "" {
-			pm.Result = oas.NewOptString(m.Result)
-		}
-		if m.Over != "" {
-			pm.Over = oas.NewOptString(m.Over)
-		}
-		measures = append(measures, pm)
-	}
-	alerts := make([]oas.PackAlert, 0, len(t.Alerts))
-	for _, a := range t.Alerts {
-		pa := oas.PackAlert{Key: a.Key, Measure: a.Measure, Level: oas.PackAlertLevel(a.Level), Hold: a.Hold}
-		if a.Above != nil {
-			pa.Above = oas.NewOptFloat64(*a.Above)
-		}
-		if a.Below != nil {
-			pa.Below = oas.NewOptFloat64(*a.Below)
-		}
-		alerts = append(alerts, pa)
-	}
-	files := make([]oas.PackFileDecl, 0, len(t.Files))
-	for _, f := range t.Files {
-		files = append(files, oas.PackFileDecl{Key: f.Key, Kind: oas.PackFileDeclKind(f.Kind)})
-	}
-	failures := make([]oas.PackKeyed, 0, len(t.Failures))
-	for _, f := range t.Failures {
-		failures = append(failures, oas.PackKeyed{Key: f.Key, Params: f.Params})
-	}
-	refusals := make([]oas.PackRefusal, 0, len(t.Refusals))
-	for _, r := range t.Refusals {
-		pr := oas.PackRefusal{Key: r.Key, Params: r.Params}
-		if r.Field != "" {
-			pr.Field = oas.NewOptString(r.Field)
-		}
-		refusals = append(refusals, pr)
-	}
-	ranks := make([]oas.PackRank, 0, len(t.Ranks))
-	for _, r := range t.Ranks {
-		ranks = append(ranks, oas.PackRank{Key: r.Key, Measure: r.Measure, Aggregate: oas.PackRankAggregate(r.Aggregate), CompareBy: r.CompareBy, Partition: r.Partition})
-	}
-	rules := make([]oas.PackRule, 0, len(t.Rules))
-	for _, r := range t.Rules {
-		rules = append(rules, oas.PackRule{Expr: r.Expr, Key: r.Key})
-	}
+func packTestManifestOf(manifest *abi.TestManifest) oas.PackTestManifest {
 	pages := oas.PackTestManifestPages{}
-	for surface, w := range t.Pages {
-		pw := packWidgetOf(w)
-		pages[surface] = pw
+	for surface, widget := range manifest.Pages {
+		pages[surface] = packWidgetOf(widget)
 	}
+
 	out := oas.PackTestManifest{
-		Key: t.Key, Module: t.Module, Pack: packManifestOf(t.Pack), Inputs: inputs, Steps: steps, Measures: measures,
-		Alerts: alerts, Files: files, Failures: failures, Refusals: refusals, Ranks: ranks, Rules: rules, Pages: pages, HasRun: t.HasRun,
+		Key: manifest.Key, Module: manifest.Module, Pack: packManifestOf(manifest.Pack),
+		Inputs: packInputsOf(manifest.Inputs), Steps: packStepsOf(manifest.Steps),
+		Measures: packMeasuresOf(manifest.Measures), Alerts: packAlertsOf(manifest.Alerts),
+		Files: packFileDeclsOf(manifest.Files), Failures: packKeyedOf(manifest.Failures),
+		Refusals: packRefusalsOf(manifest.Refusals), Ranks: packRanksOf(manifest.Ranks),
+		Rules: packRulesOf(manifest.Rules), Pages: pages, HasRun: manifest.HasRun,
 	}
-	if len(t.Schema) > 0 {
-		out.Schema = oas.NewOptSchemaValue(schemaValue(t.Schema))
+	if len(manifest.Schema) > 0 {
+		out.Schema = oas.NewOptSchemaValue(schemaValue(manifest.Schema))
 	}
+
 	return out
 }
 
-func packSourceOf(s *abi.Source) oas.PackSource {
-	out := oas.PackSource{Kind: s.Kind, By: s.By}
-	if s.Expr != "" {
-		out.Expr = oas.NewOptString(s.Expr)
+func packInputsOf(inputs []abi.InputM) []oas.PackInput {
+	out := make([]oas.PackInput, 0, len(inputs))
+	for i := range inputs {
+		in := inputs[i]
+
+		wire := oas.PackInput{Key: in.Key, Kind: in.Kind, Default: plainJSON(in.Default)}
+		if in.When != "" {
+			wire.When = oas.NewOptString(in.When)
+		}
+
+		out = append(out, wire)
 	}
-	if s.Path != "" {
-		out.Path = oas.NewOptString(s.Path)
-	}
-	if s.Measure != "" {
-		out.Measure = oas.NewOptString(s.Measure)
-	}
-	if s.File != "" {
-		out.File = oas.NewOptString(s.File)
-	}
-	if len(s.Labels) > 0 {
-		out.Labels = oas.NewOptPackSourceLabels(s.Labels)
-	}
+
 	return out
 }
 
-func packWidgetOf(w *abi.Widget) oas.PackWidget {
-	out := oas.PackWidget{Kind: w.Kind}
-	if w.Key != "" {
-		out.Key = oas.NewOptString(w.Key)
+func packStepsOf(steps []abi.StepM) []oas.PackStep {
+	out := make([]oas.PackStep, 0, len(steps))
+	for i := range steps {
+		wire := oas.PackStep{Key: steps[i].Key, Progress: steps[i].Progress}
+		if steps[i].Expected != "" {
+			wire.Expected = oas.NewOptString(steps[i].Expected)
+		}
+
+		out = append(out, wire)
 	}
-	if len(w.Params) > 0 {
-		out.Params = oas.NewOptSchemaValue(schemaValue(w.Params))
+
+	return out
+}
+
+func packMeasuresOf(measures []abi.MeasureM) []oas.PackMeasure {
+	out := make([]oas.PackMeasure, 0, len(measures))
+	for i := range measures {
+		measure := measures[i]
+
+		wire := oas.PackMeasure{
+			Key: measure.Key, Unit: measure.Unit, Better: oas.PackMeasureBetter(measure.Better), By: measure.By,
+		}
+		if measure.Series != nil {
+			wire.Series = oas.NewOptPackSource(packSourceOf(measure.Series))
+		}
+
+		if measure.Result != "" {
+			wire.Result = oas.NewOptString(measure.Result)
+		}
+
+		if measure.Over != "" {
+			wire.Over = oas.NewOptString(measure.Over)
+		}
+
+		out = append(out, wire)
 	}
-	if len(w.Field) > 0 {
-		out.Field = oas.NewOptSchemaValue(schemaValue(w.Field))
+
+	return out
+}
+
+func packAlertsOf(alerts []abi.AlertM) []oas.PackAlert {
+	out := make([]oas.PackAlert, 0, len(alerts))
+	for i := range alerts {
+		alert := alerts[i]
+
+		wire := oas.PackAlert{
+			Key: alert.Key, Measure: alert.Measure, Level: oas.PackAlertLevel(alert.Level), Hold: alert.Hold,
+		}
+		if alert.Above != nil {
+			wire.Above = oas.NewOptFloat64(*alert.Above)
+		}
+
+		if alert.Below != nil {
+			wire.Below = oas.NewOptFloat64(*alert.Below)
+		}
+
+		out = append(out, wire)
 	}
-	for _, s := range w.Sources {
-		out.Sources = append(out.Sources, packSourceOf(s))
+
+	return out
+}
+
+func packFileDeclsOf(files []abi.FileM) []oas.PackFileDecl {
+	out := make([]oas.PackFileDecl, 0, len(files))
+	for i := range files {
+		out = append(out, oas.PackFileDecl{Key: files[i].Key, Kind: oas.PackFileDeclKind(files[i].Kind)})
 	}
-	for _, c := range w.Children {
-		out.Children = append(out.Children, packWidgetOf(c))
+
+	return out
+}
+
+func packKeyedOf(keyed []abi.KeyedM) []oas.PackKeyed {
+	out := make([]oas.PackKeyed, 0, len(keyed))
+	for i := range keyed {
+		out = append(out, oas.PackKeyed{Key: keyed[i].Key, Params: keyed[i].Params})
 	}
-	for _, tab := range w.Tabs {
-		out.Tabs = append(out.Tabs, oas.PackTab{Key: tab.Key, Widget: packWidgetOf(tab.Widget)})
+
+	return out
+}
+
+func packRefusalsOf(refusals []abi.RefusalM) []oas.PackRefusal {
+	out := make([]oas.PackRefusal, 0, len(refusals))
+	for i := range refusals {
+		refusal := refusals[i]
+
+		wire := oas.PackRefusal{Key: refusal.Key, Params: refusal.Params}
+		if refusal.Field != "" {
+			wire.Field = oas.NewOptString(refusal.Field)
+		}
+
+		out = append(out, wire)
 	}
+
+	return out
+}
+
+func packRanksOf(ranks []abi.RankM) []oas.PackRank {
+	out := make([]oas.PackRank, 0, len(ranks))
+	for i := range ranks {
+		rank := ranks[i]
+		out = append(out, oas.PackRank{
+			Key: rank.Key, Measure: rank.Measure, Aggregate: oas.PackRankAggregate(rank.Aggregate),
+			CompareBy: rank.CompareBy, Partition: rank.Partition,
+		})
+	}
+
+	return out
+}
+
+func packRulesOf(rules []abi.Rule) []oas.PackRule {
+	out := make([]oas.PackRule, 0, len(rules))
+	for i := range rules {
+		out = append(out, oas.PackRule{Expr: rules[i].Expr, Key: rules[i].Key})
+	}
+
+	return out
+}
+
+func packSourceOf(source *abi.Source) oas.PackSource {
+	out := oas.PackSource{Kind: source.Kind, By: source.By}
+	if source.Expr != "" {
+		out.Expr = oas.NewOptString(source.Expr)
+	}
+
+	if source.Path != "" {
+		out.Path = oas.NewOptString(source.Path)
+	}
+
+	if source.Measure != "" {
+		out.Measure = oas.NewOptString(source.Measure)
+	}
+
+	if source.File != "" {
+		out.File = oas.NewOptString(source.File)
+	}
+
+	if len(source.Labels) > 0 {
+		out.Labels = oas.NewOptPackSourceLabels(source.Labels)
+	}
+
+	return out
+}
+
+func packWidgetOf(widget *abi.Widget) oas.PackWidget {
+	out := oas.PackWidget{Kind: widget.Kind}
+	if widget.Key != "" {
+		out.Key = oas.NewOptString(widget.Key)
+	}
+
+	if len(widget.Params) > 0 {
+		out.Params = oas.NewOptSchemaValue(schemaValue(widget.Params))
+	}
+
+	if len(widget.Field) > 0 {
+		out.Field = oas.NewOptSchemaValue(schemaValue(widget.Field))
+	}
+
+	for i := range widget.Sources {
+		out.Sources = append(out.Sources, packSourceOf(widget.Sources[i]))
+	}
+
+	for i := range widget.Children {
+		out.Children = append(out.Children, packWidgetOf(widget.Children[i]))
+	}
+
+	for i := range widget.Tabs {
+		out.Tabs = append(out.Tabs, oas.PackTab{Key: widget.Tabs[i].Key, Widget: packWidgetOf(widget.Tabs[i].Widget)})
+	}
+
 	return out
 }
 
 func packDiagnosticsOf(diags []check.Diagnostic) []oas.PackDiagnostic {
 	out := make([]oas.PackDiagnostic, 0, len(diags))
-	for _, d := range diags {
-		pd := oas.PackDiagnostic{Severity: oas.PackDiagnosticSeverity(d.Severity), Code: oas.PackCheckCode(d.Code), File: d.File, Line: d.Line, Col: d.Col, Message: d.Message}
-		if len(d.Params) > 0 {
-			pd.Params = oas.NewOptPackDiagnosticParams(d.Params)
+	for i := range diags {
+		diag := diags[i]
+
+		wire := oas.PackDiagnostic{
+			Severity: oas.PackDiagnosticSeverity(diag.Severity), Code: oas.PackCheckCode(diag.Code),
+			File: diag.File, Line: diag.Line, Col: diag.Col, Message: diag.Message,
 		}
-		out = append(out, pd)
+		if len(diag.Params) > 0 {
+			wire.Params = oas.NewOptPackDiagnosticParams(diag.Params)
+		}
+
+		out = append(out, wire)
 	}
+
 	return out
 }
 
 func packTestCasesOf(cases []host.TestCase) []oas.PackTestCase {
 	out := make([]oas.PackTestCase, 0, len(cases))
-	for _, c := range cases {
-		tc := oas.PackTestCase{File: c.File, Name: c.Name, Line: c.Line, Ok: c.OK}
-		if c.Error != "" {
-			tc.Error = oas.NewOptString(c.Error)
+	for i := range cases {
+		testCase := cases[i]
+
+		wire := oas.PackTestCase{File: testCase.File, Name: testCase.Name, Line: testCase.Line, Ok: testCase.OK}
+		if testCase.Error != "" {
+			wire.Error = oas.NewOptString(testCase.Error)
 		}
-		if c.Detail != "" {
-			tc.Detail = oas.NewOptString(c.Detail)
+
+		if testCase.Detail != "" {
+			wire.Detail = oas.NewOptString(testCase.Detail)
 		}
-		out = append(out, tc)
+
+		out = append(out, wire)
 	}
+
 	return out
 }
 
 // plainJSON is a plain value as raw JSON ({} for nil and failures).
-func plainJSON(v any) jx.Raw {
-	raw, err := json.Marshal(v)
+func plainJSON(value any) jx.Raw {
+	raw, err := json.Marshal(value)
 	if err != nil || raw == nil {
 		return jx.Raw("{}")
 	}
+
 	return jx.Raw(raw)
 }
 
 // schemaValue is a free-form object decoded from JSON; an empty map on
 // a decode failure (the manifest is the server's own encoding).
-func schemaValue(v any) oas.SchemaValue {
-	m := oas.SchemaValue{}
-	err := jx.DecodeBytes(plainJSON(v)).Obj(func(d *jx.Decoder, key string) error {
-		raw, err := d.Raw()
-		m[key] = raw
-		return err
-	})
-	if err != nil {
+func schemaValue(value any) oas.SchemaValue {
+	out := oas.SchemaValue{}
+
+	decode := func(decoder *jx.Decoder, key string) error {
+		raw, err := decoder.Raw()
+		if err != nil {
+			return fmt.Errorf("schema value %q: %w", key, err)
+		}
+
+		out[key] = raw
+
+		return nil
+	}
+
+	if err := jx.DecodeBytes(plainJSON(value)).Obj(decode); err != nil {
 		return oas.SchemaValue{}
 	}
-	return m
+
+	return out
 }

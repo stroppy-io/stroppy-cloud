@@ -65,7 +65,7 @@ func TestVocabulariesMatchTheContract(t *testing.T) {
 		{"MetricOrigin", strs(observe.MetricOrigins), values(oas.MetricOrigin("").AllValues())},
 		{"MetricKind", strs(observe.MetricKinds), values(oas.MetricKind("").AllValues())},
 		{"ErrorReason", errorReasons(t), values(oas.ErrorReason("").AllValues())},
-		{"PackCheckCode", check.Codes, values(oas.PackCheckCode("").AllValues())},
+		{"PackCheckCode", check.Codes(), values(oas.PackCheckCode("").AllValues())},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			domain, contract := set(tc.domain), set(tc.contract)

@@ -77,13 +77,16 @@ CREATE TABLE api_tokens (
     name         text        NOT NULL,
     prefix       text        NOT NULL,
     secret_hash  bytea       NOT NULL,
-    tenant_id    uuid        NOT NULL REFERENCES tenants (id) ON DELETE CASCADE,
+    -- tenant_id is NULL for a CI token (shared package scope only).
+    tenant_id    uuid        REFERENCES tenants (id) ON DELETE CASCADE,
     role         text        NOT NULL,
     owner_id     uuid        REFERENCES profiles (id) ON DELETE CASCADE,
     expires_at   timestamptz,
     last_used_at timestamptz,
     created_at   timestamptz NOT NULL DEFAULT now(),
-    revoked_at   timestamptz
+    revoked_at   timestamptz,
+    -- A CI token never carries a tenant; a tenant token never lacks one.
+    CONSTRAINT api_tokens_kind_tenant_check CHECK ((kind = 'ci') = (tenant_id IS NULL))
 );
 CREATE UNIQUE INDEX api_tokens_prefix_idx ON api_tokens (prefix);
 CREATE INDEX api_tokens_owner_idx ON api_tokens (owner_id) WHERE revoked_at IS NULL;

@@ -57,10 +57,6 @@ func (m *memRepo) Package(_ context.Context, tenantID *uuid.UUID, owner, name st
 	return p, true, nil
 }
 
-func (m *memRepo) tenant(owner string) uuid.UUID {
-	return uuid.NewSHA1(uuid.NameSpaceDNS, []byte(owner))
-}
-
 func (m *memRepo) Packages(_ context.Context, tenantID *uuid.UUID) ([]Package, error) {
 	var out []Package
 	for _, p := range m.packages {
@@ -149,13 +145,23 @@ type memAccess struct {
 	roles map[uuid.UUID]string // tenant -> role; its slug is the owner name
 }
 
-func (a *memAccess) RoleIn(_ context.Context, _ auth.Actor, tenantID uuid.UUID) (string, string, error) {
+func (a *memAccess) RoleIn(_ context.Context, actor auth.Actor, tenantID uuid.UUID) (string, string, error) {
+	// A token is confined to its tenant: a CI token (no tenant) is a
+	// member of none.
+	if actor.IsAPIToken() && actor.TokenTenant != tenantID {
+		return "", "viewer", nil
+	}
 	if role, ok := a.roles[tenantID]; ok {
 		return slugOf[tenantID], role, nil
 	}
 	return "", "viewer", nil
 }
+
 func (a *memAccess) IsPlatformAdmin(context.Context, auth.Actor) (bool, error) { return a.admin, nil }
+
+func (a *memAccess) IsCIToken(_ context.Context, actor auth.Actor) (bool, error) {
+	return actor.TokenRole == "ci", nil
+}
 
 // slugOf names each known tenant by its slug.
 var slugOf = map[uuid.UUID]string{acme: "acme", uuid.MustParse("22222222-2222-2222-2222-222222222222"): "other"}
@@ -196,24 +202,29 @@ var xLocales = map[string]string{
 	"ru": `{"tests.x":"x","inputs.warehouses":"w","steps.run":"r","measures.tps":"t"}`,
 }
 
-func f(name, content string) host.File {
+func hf(tb testing.TB, name, content string) host.File {
+	tb.Helper()
+
 	hf, err := host.NewFile(name, []byte(content))
-	if err != nil {
-		panic(err)
-	}
+	require.NoError(tb, err)
+
 	return hf
 }
 
-func filesOf(m map[string]string) map[string]host.File {
+func filesOf(tb testing.TB, m map[string]string) map[string]host.File {
+	tb.Helper()
+
 	out := map[string]host.File{}
 	for k, v := range m {
-		out[k] = f(k, v)
+		out[k] = hf(tb, k, v)
 	}
 	return out
 }
 
-func xFiles(testFile string) map[string]host.File {
-	return filesOf(map[string]string{
+func xFiles(tb testing.TB, testFile string) map[string]host.File {
+	tb.Helper()
+
+	return filesOf(tb, map[string]string{
 		"pack.star": `pack(name = "acme/x", version = "0.1.0", abi = 1, deps = {"stroppy/std@v0": "0.12.0"}, exports = ["x.star"], locales = "locales")`,
 		"x.star":    xSrc, "x_test.star": testFile, "locales/en.json": xLocales["en"], "locales/ru.json": xLocales["ru"],
 	})
@@ -221,26 +232,35 @@ func xFiles(testFile string) map[string]host.File {
 
 var acme = uuid.MustParse("11111111-1111-1111-1111-111111111111")
 
-func setup(t *testing.T, testFile string) (*Service, *memRepo, *memBlobs, *memAudit) {
+// harness is a registry under test with its in-memory ports.
+type harness struct {
+	svc      *Service
+	repo     *memRepo
+	blobs    *memBlobs
+	auditLog *memAudit
+}
+
+func setup(t *testing.T, testFile string) *harness {
 	t.Helper()
 	repo, blobs, auditLog := newRepo(), &memBlobs{}, &memAudit{}
-	s := NewService(repo, blobs, &fakeExec{host: host.New(nil, host.DefaultLimits)}, &memAccess{admin: true, roles: map[uuid.UUID]string{acme: "admin"}}, auditLog)
+	s := NewService(repo, blobs, &fakeExec{host: host.New(nil, host.DefaultLimits())}, &memAccess{admin: true, roles: map[uuid.UUID]string{acme: "admin"}}, auditLog)
 	// std is published in the shared area.
 	std, _ := version.ParseModule("stroppy/std@v0")
 	require.NoError(t, repo.EnsurePackage(context.Background(), "stroppy", "std", nil))
 	for _, c := range []string{stdPack, stdSrc} {
-		require.NoError(t, s.blobs.Put(context.Background(), f("s", c).SHA256, []byte(c)))
+		require.NoError(t, s.blobs.Put(context.Background(), hf(t, "s", c).SHA256, []byte(c)))
 	}
-	repo.releases["stroppy/std@0.12.0"] = Release{ID: uuid.New(), Owner: "stroppy", Name: "std", Version: "0.12.0", ABI: 1, Manifest: &Manifest{Name: "stroppy/std", Version: "0.12.0", ABI: 1}, Files: map[string]FileInfo{"pack.star": {SHA256: f("s", stdPack).SHA256, Size: int64(len(stdPack))}, "stroppy.star": {SHA256: f("s", stdSrc).SHA256, Size: int64(len(stdSrc))}}, Closure: map[string]PinnedModule{}}
+	repo.releases["stroppy/std@0.12.0"] = Release{ID: uuid.New(), Owner: "stroppy", Name: "std", Version: "0.12.0", ABI: 1, Manifest: &Manifest{Name: "stroppy/std", Version: "0.12.0", ABI: 1}, Files: map[string]FileInfo{"pack.star": {SHA256: hf(t, "s", stdPack).SHA256, Size: int64(len(stdPack))}, "stroppy.star": {SHA256: hf(t, "s", stdSrc).SHA256, Size: int64(len(stdSrc))}}, Closure: map[string]PinnedModule{}}
 	_ = std
-	return s, repo, blobs, auditLog
+	return &harness{svc: s, repo: repo, blobs: blobs, auditLog: auditLog}
 }
 
 func TestPublishTenantPackage(t *testing.T) {
 	t.Parallel()
-	s, repo, blobs, auditLog := setup(t, xTestSrc)
+	h := setup(t, xTestSrc)
+	s, repo, blobs, auditLog := h.svc, h.repo, h.blobs, h.auditLog
 	actor := auth.Actor{UserID: uuid.New(), Email: "a@acme"}
-	out, err := s.Publish(context.Background(), actor, &acme, xFiles(xTestSrc))
+	out, err := s.Publish(context.Background(), actor, &acme, xFiles(t, xTestSrc))
 	require.NoError(t, err)
 	require.True(t, out.OK, "%+v", out)
 	require.Equal(t, "acme/x@0.1.0", out.Address)
@@ -254,14 +274,13 @@ func TestPublishTenantPackage(t *testing.T) {
 	require.Equal(t, "acme/x@0.1.0/x.star", r.Tests[0].Module)
 	require.Equal(t, ScopeTenant, repo.packages["acme/x"].Scope)
 	for _, fi := range r.Files {
-		_, ok := blobs.blobs[fi.SHA256]
-		require.True(t, ok)
+		require.Contains(t, blobs.blobs, fi.SHA256)
 	}
 	require.Len(t, auditLog.entries, 1)
 	require.Equal(t, "pack.publish", auditLog.entries[0].Action)
 
 	// Immutable: the same version again is a conflict.
-	_, err = s.Publish(context.Background(), actor, &acme, xFiles(xTestSrc))
+	_, err = s.Publish(context.Background(), actor, &acme, xFiles(t, xTestSrc))
 	var de *errs.Error
 	require.ErrorAs(t, err, &de)
 	require.ErrorAs(t, err, &de)
@@ -269,8 +288,8 @@ func TestPublishTenantPackage(t *testing.T) {
 	require.Equal(t, "pack_already_published", de.Reason)
 
 	// An rc of the same line publishes beside the release.
-	rc := xFiles(xTestSrc)
-	rc["pack.star"] = f("pack.star", `pack(name = "acme/x", version = "0.1.1-rc.1", abi = 1, deps = {"stroppy/std@v0": "0.12.0"}, exports = ["x.star"], locales = "locales")`)
+	rc := xFiles(t, xTestSrc)
+	rc["pack.star"] = hf(t, "pack.star", `pack(name = "acme/x", version = "0.1.1-rc.1", abi = 1, deps = {"stroppy/std@v0": "0.12.0"}, exports = ["x.star"], locales = "locales")`)
 	out, err = s.Publish(context.Background(), actor, &acme, rc)
 	require.NoError(t, err)
 	require.True(t, out.OK)
@@ -289,25 +308,25 @@ func TestPublishRejects(t *testing.T) {
 		nonAdmin bool
 	}{
 		{"failing test", func(files map[string]host.File) {
-			files["x_test.star"] = f("x_test.star", strings.Replace(xTestSrc, `t.eq(x.key, "x")`, `t.eq(x.key, "y")`, 1))
+			files["x_test.star"] = hf(t, "x_test.star", strings.Replace(xTestSrc, `t.eq(x.key, "x")`, `t.eq(x.key, "y")`, 1))
 		}, auth.Actor{UserID: uuid.New()}, &acme, "", "tests failed", false},
 		{"check failure", func(files map[string]host.File) {
-			files["x.star"] = f("x.star", strings.Replace(xSrc, `steps = [s_run]`, `steps = []`, 1))
+			files["x.star"] = hf(t, "x.star", strings.Replace(xSrc, `steps = [s_run]`, `steps = []`, 1))
 		}, auth.Actor{UserID: uuid.New()}, &acme, "", "checks failed", false},
 		{"missing dep", func(files map[string]host.File) {
-			files["pack.star"] = f("pack.star", `pack(name = "acme/x", version = "0.1.0", abi = 1, deps = {"nope/lib@v0": "1.0.0"}, exports = ["x.star"], locales = "locales")`)
+			files["pack.star"] = hf(t, "pack.star", `pack(name = "acme/x", version = "0.1.0", abi = 1, deps = {"nope/lib@v0": "1.0.0"}, exports = ["x.star"], locales = "locales")`)
 		}, auth.Actor{UserID: uuid.New()}, &acme, "pack_not_found", "", false},
 		{"bad abi", func(files map[string]host.File) {
-			files["pack.star"] = f("pack.star", `pack(name = "acme/x", version = "0.1.0", abi = 99, exports = ["x.star"], locales = "locales")`)
+			files["pack.star"] = hf(t, "pack.star", `pack(name = "acme/x", version = "0.1.0", abi = 99, exports = ["x.star"], locales = "locales")`)
 		}, auth.Actor{UserID: uuid.New()}, &acme, "pack_abi_unsupported", "", false},
 		{"bad version", func(files map[string]host.File) {
-			files["pack.star"] = f("pack.star", `pack(name = "acme/x", version = "0.1", abi = 1, exports = ["x.star"], locales = "locales")`)
+			files["pack.star"] = hf(t, "pack.star", `pack(name = "acme/x", version = "0.1", abi = 1, exports = ["x.star"], locales = "locales")`)
 		}, auth.Actor{UserID: uuid.New()}, &acme, "pack_version_invalid", "", false},
 		{"broken manifest", func(files map[string]host.File) {
-			files["pack.star"] = f("pack.star", `pack(name = "acme/x", version = )`)
+			files["pack.star"] = hf(t, "pack.star", `pack(name = "acme/x", version = )`)
 		}, auth.Actor{UserID: uuid.New()}, &acme, "invalid", "", false},
 		{"shared needs admin", func(files map[string]host.File) {
-			files["pack.star"] = f("pack.star", `pack(name = "stroppy/y", version = "0.1.0", abi = 1, exports = ["x.star"], locales = "locales")`)
+			files["pack.star"] = hf(t, "pack.star", `pack(name = "stroppy/y", version = "0.1.0", abi = 1, exports = ["x.star"], locales = "locales")`)
 		}, auth.Actor{UserID: uuid.New()}, nil, "platform_admin_required", "", true},
 		{"tenant package through admin door", func(files map[string]host.File) {}, auth.Actor{UserID: uuid.New()}, nil, "pack_scope_forbidden", "", false},
 		{"hostile path", func(files map[string]host.File) {
@@ -317,11 +336,12 @@ func TestPublishRejects(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			s, repo, _, _ := setup(t, xTestSrc)
+			h := setup(t, xTestSrc)
+			s, repo := h.svc, h.repo
 			if tc.nonAdmin {
 				s = NewService(repo, s.blobs, s.exec, &memAccess{admin: false}, nil)
 			}
-			files := xFiles(xTestSrc)
+			files := xFiles(t, xTestSrc)
 			tc.mutate(files)
 			out, err := s.Publish(context.Background(), tc.actor, tc.tenant, files)
 			if tc.reason != "" {
@@ -344,11 +364,39 @@ func TestPublishRejects(t *testing.T) {
 	}
 }
 
+// A CI token publishes and yanks in the shared scope and nowhere else.
+func TestCITokenScope(t *testing.T) {
+	t.Parallel()
+	h := setup(t, xTestSrc)
+	s, repo, auditLog := h.svc, h.repo, h.auditLog
+	ci := auth.Actor{TokenID: uuid.New(), TokenRole: "ci", TokenName: "github-actions"}
+	shared := xFiles(t, xTestSrc)
+	shared["pack.star"] = hf(t, "pack.star", `pack(name = "stroppy/y", version = "0.1.0", abi = 1, deps = {"stroppy/std@v0": "0.12.0"}, exports = ["x.star"], locales = "locales")`)
+	out, err := s.Publish(context.Background(), ci, nil, shared)
+	require.NoError(t, err)
+	require.True(t, out.OK, "%+v", out)
+	require.Equal(t, "github-actions", auditLog.entries[0].ActorName)
+	require.Equal(t, audit.ActorToken, auditLog.entries[0].ActorKind)
+	_, err = s.Yank(context.Background(), ci, nil, "stroppy", "y", "0.1.0", "done")
+	require.NoError(t, err)
+	// Not a tenant admin, not a platform admin: tenant doors and the
+	// admin listing refuse it.
+	_, err = s.Publish(context.Background(), ci, &acme, xFiles(t, xTestSrc))
+	require.ErrorAs(t, err, new(*errs.Error))
+	_, err = s.Yank(context.Background(), ci, &acme, "stroppy", "std", "0.12.0", "nope")
+	require.ErrorAs(t, err, new(*errs.Error))
+	s = NewService(repo, s.blobs, s.exec, &memAccess{admin: false, roles: map[uuid.UUID]string{acme: "admin"}}, nil)
+	_, err = s.Publish(context.Background(), ci, nil, shared)
+	require.ErrorAs(t, err, new(*errs.Error))
+	require.True(t, repo.releases["stroppy/y@0.1.0"].Yanked())
+}
+
 func TestPublishSharedAsAdmin(t *testing.T) {
 	t.Parallel()
-	s, repo, _, _ := setup(t, xTestSrc)
-	files := xFiles(xTestSrc)
-	files["pack.star"] = f("pack.star", `pack(name = "stroppy/y", version = "0.1.0", abi = 1, deps = {"stroppy/std@v0": "0.12.0"}, exports = ["x.star"], locales = "locales")`)
+	h := setup(t, xTestSrc)
+	s, repo := h.svc, h.repo
+	files := xFiles(t, xTestSrc)
+	files["pack.star"] = hf(t, "pack.star", `pack(name = "stroppy/y", version = "0.1.0", abi = 1, deps = {"stroppy/std@v0": "0.12.0"}, exports = ["x.star"], locales = "locales")`)
 	out, err := s.Publish(context.Background(), auth.Actor{UserID: uuid.New()}, nil, files)
 	require.NoError(t, err)
 	require.True(t, out.OK, "%+v", out)
@@ -360,8 +408,9 @@ func TestPublishSharedAsAdmin(t *testing.T) {
 // not found on every read and every resolve.
 func TestIsolation(t *testing.T) {
 	t.Parallel()
-	s, repo, _, _ := setup(t, xTestSrc)
-	_, err := s.Publish(context.Background(), auth.Actor{UserID: uuid.New()}, &acme, xFiles(xTestSrc))
+	h := setup(t, xTestSrc)
+	s, repo := h.svc, h.repo
+	_, err := s.Publish(context.Background(), auth.Actor{UserID: uuid.New()}, &acme, xFiles(t, xTestSrc))
 	require.NoError(t, err)
 	other := uuid.MustParse("22222222-2222-2222-2222-222222222222")
 	list, err := s.List(context.Background(), &other)
@@ -382,8 +431,8 @@ func TestIsolation(t *testing.T) {
 	require.Equal(t, "0.1.0", closure["acme/x@v0"].Version)
 	require.Equal(t, "0.12.0", closure["stroppy/std@v0"].Version)
 	// A tenant package cannot be a dependency of the shared area.
-	shared := xFiles(xTestSrc)
-	shared["pack.star"] = f("pack.star", `pack(name = "stroppy/y", version = "0.1.0", abi = 1, deps = {"acme/x@v0": "0.1.0"}, exports = ["x.star"], locales = "locales")`)
+	shared := xFiles(t, xTestSrc)
+	shared["pack.star"] = hf(t, "pack.star", `pack(name = "stroppy/y", version = "0.1.0", abi = 1, deps = {"acme/x@v0": "0.1.0"}, exports = ["x.star"], locales = "locales")`)
 	_, err = s.Publish(context.Background(), auth.Actor{UserID: uuid.New()}, nil, shared)
 	var de *errs.Error
 	require.ErrorAs(t, err, &de)
@@ -394,12 +443,13 @@ func TestIsolation(t *testing.T) {
 
 func TestResolveYankAndNamedRC(t *testing.T) {
 	t.Parallel()
-	s, _, _, _ := setup(t, xTestSrc)
+	h := setup(t, xTestSrc)
+	s := h.svc
 	x, _ := version.ParseModule("acme/x@v0")
-	_, err := s.Publish(context.Background(), auth.Actor{UserID: uuid.New()}, &acme, xFiles(xTestSrc))
+	_, err := s.Publish(context.Background(), auth.Actor{UserID: uuid.New()}, &acme, xFiles(t, xTestSrc))
 	require.NoError(t, err)
-	rc := xFiles(xTestSrc)
-	rc["pack.star"] = f("pack.star", `pack(name = "acme/x", version = "0.2.0-rc.1", abi = 1, deps = {"stroppy/std@v0": "0.12.0"}, exports = ["x.star"], locales = "locales")`)
+	rc := xFiles(t, xTestSrc)
+	rc["pack.star"] = hf(t, "pack.star", `pack(name = "acme/x", version = "0.2.0-rc.1", abi = 1, deps = {"stroppy/std@v0": "0.12.0"}, exports = ["x.star"], locales = "locales")`)
 	_, err = s.Publish(context.Background(), auth.Actor{UserID: uuid.New()}, &acme, rc)
 	require.NoError(t, err)
 	// @v0 resolves the latest release; the rc only when named.
@@ -418,20 +468,21 @@ func TestResolveYankAndNamedRC(t *testing.T) {
 	require.ErrorAs(t, err, new(*errs.Error))
 	_, err = s.Yank(context.Background(), auth.Actor{UserID: uuid.New()}, &acme, "acme", "x", "0.1.0", "again")
 	require.ErrorAs(t, err, new(*errs.Error))
-	pinned := map[string]PinnedModule{"acme/x@v0": {Version: "0.1.0", Files: map[string]FileInfo{"x.star": {SHA256: f("x.star", xSrc).SHA256}}}}
+	pinned := map[string]PinnedModule{"acme/x@v0": {Version: "0.1.0", Files: map[string]FileInfo{"x.star": {SHA256: hf(t, "x.star", xSrc).SHA256}}}}
 	contents, err := s.ClosureFiles(context.Background(), pinned)
 	require.NoError(t, err)
 	require.Len(t, contents["acme/x@v0"].Files, 1)
 	// A hash mismatch is refused.
-	pinned["acme/x@v0"].Files["x.star"] = FileInfo{SHA256: f("x.star", "other").SHA256}
+	pinned["acme/x@v0"].Files["x.star"] = FileInfo{SHA256: hf(t, "x.star", "other").SHA256}
 	_, err = s.ClosureFiles(context.Background(), pinned)
 	require.Error(t, err)
 }
 
 func TestDiagnosticsOfAFailedTest(t *testing.T) {
 	t.Parallel()
-	s, _, _, _ := setup(t, xTestSrc)
-	files := xFiles(strings.Replace(xTestSrc, `t.eq(x.key, "x")`, `t.eq(x.key, "y")`, 1))
+	h := setup(t, xTestSrc)
+	s := h.svc
+	files := xFiles(t, strings.Replace(xTestSrc, `t.eq(x.key, "x")`, `t.eq(x.key, "y")`, 1))
 	out, err := s.Publish(context.Background(), auth.Actor{UserID: uuid.New()}, &acme, files)
 	require.NoError(t, err)
 	require.False(t, out.OK)

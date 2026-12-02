@@ -49,6 +49,16 @@ func (UnimplementedHandler) AdminCancelRun(ctx context.Context, params AdminCanc
 	return r, ht.ErrNotImplemented
 }
 
+// AdminCreateCIToken implements adminCreateCIToken operation.
+//
+// Mint a CI token for the shared package scope. The secret is shown once and never stored; the token
+// publishes and yanks in stroppy/* and has no other right.
+//
+// POST /api/v1/admin/ci-tokens
+func (UnimplementedHandler) AdminCreateCIToken(ctx context.Context, req *AdminCreateCITokenReq) (r *CITokenCreated, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // AdminDeleteTenant implements adminDeleteTenant operation.
 //
 // Delete a tenant (cancels live runs first).
@@ -73,6 +83,15 @@ func (UnimplementedHandler) AdminGetTenant(ctx context.Context, params AdminGetT
 //
 // GET /api/v1/admin/audit
 func (UnimplementedHandler) AdminListAudit(ctx context.Context, params AdminListAuditParams) (r *AuditPage, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// AdminListCITokens implements adminListCITokens operation.
+//
+// The CI tokens (live), platform admin.
+//
+// GET /api/v1/admin/ci-tokens
+func (UnimplementedHandler) AdminListCITokens(ctx context.Context) (r *AdminListCITokensOK, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -139,12 +158,31 @@ func (UnimplementedHandler) AdminResumeTenant(ctx context.Context, params AdminR
 	return r, ht.ErrNotImplemented
 }
 
+// AdminRevokeCIToken implements adminRevokeCIToken operation.
+//
+// Revoke a CI token; it stops authenticating at once.
+//
+// POST /api/v1/admin/ci-tokens/{id}:revoke
+func (UnimplementedHandler) AdminRevokeCIToken(ctx context.Context, params AdminRevokeCITokenParams) error {
+	return ht.ErrNotImplemented
+}
+
 // AdminSuspendTenant implements adminSuspendTenant operation.
 //
 // Suspend — no new launches, schedules paused.
 //
 // POST /api/v1/admin/tenants/{slug}:suspend
 func (UnimplementedHandler) AdminSuspendTenant(ctx context.Context, req OptAdminSuspendTenantReq, params AdminSuspendTenantParams) (r *AdminTenant, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// AdminYankPack implements adminYankPack operation.
+//
+// Yank a version in the shared area (our CI); the same gate as the admin publish: the platform admin
+// or a CI token.
+//
+// POST /api/v1/admin/packs/{owner}/{name}/{version}:yank
+func (UnimplementedHandler) AdminYankPack(ctx context.Context, req *PackYankRequest, params AdminYankPackParams) (r *PackRelease, _ error) {
 	return r, ht.ErrNotImplemented
 }
 

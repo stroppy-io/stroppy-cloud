@@ -25,6 +25,15 @@ import (
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/version"
 )
 
+// Audit target kind of a package.
+const auditTarget = "package"
+
+// Roles allowed to publish into a tenant's area.
+const (
+	roleOwner = "owner"
+	roleAdmin = "admin"
+)
+
 // Scope is the area a package lives in.
 type Scope string
 
@@ -36,6 +45,17 @@ const (
 
 // SharedOwner is the owner of the shared area.
 const SharedOwner = abi.ScopeShared
+
+// Errors of the domain.
+var (
+	// ErrPublished is a unique violation on (owner, name, version): the
+	// version is immutable and already there.
+	ErrPublished = errors.New("already published")
+	// ErrHashMismatch is a blob whose content is not its sha256.
+	ErrHashMismatch = errors.New("blob does not match its hash")
+	// errBadName is a pack.star name that is not owner/name.
+	errBadName = errors.New("pack.star: name must be owner/name")
+)
 
 // FileInfo is a stored file: its hash and size.
 type FileInfo struct {
@@ -119,10 +139,6 @@ type Repository interface {
 	Yank(ctx context.Context, owner, name, ver, reason string) (bool, error)
 }
 
-// ErrPublished is a unique violation on (owner, name, version): the
-// version is immutable and already there.
-var ErrPublished = errors.New("already published")
-
 // Blobs is the content store by sha256.
 type Blobs interface {
 	Put(ctx context.Context, sha string, content []byte) error
@@ -137,10 +153,12 @@ type Executor interface {
 	Test(ctx context.Context, closure host.Closure, pkg version.Module) (*host.TestResult, error)
 }
 
-// Access resolves the caller's role in a tenant and the platform admin flag.
+// Access resolves the caller's role in a tenant, the platform admin flag
+// and whether the actor carries a CI token.
 type Access interface {
 	RoleIn(ctx context.Context, actor auth.Actor, tenantID uuid.UUID) (slug, role string, err error)
 	IsPlatformAdmin(ctx context.Context, actor auth.Actor) (bool, error)
+	IsCIToken(ctx context.Context, actor auth.Actor) (bool, error)
 }
 
 // Recorder writes audit entries.
@@ -162,71 +180,86 @@ func NewService(repo Repository, blobs Blobs, exec Executor, access Access, audi
 	return &Service{repo: repo, blobs: blobs, exec: exec, access: access, audit: auditSvc}
 }
 
-// Source is the registry as a resolve.Source for one viewer: nil sees the
+// Viewer is the registry as a resolve.Source for one viewer: nil sees the
 // shared area alone, a tenant sees it and its own packages. Every other
 // name is not found: isolation on every resolve.
-func (s *Service) Source(tenantID *uuid.UUID) resolve.Source {
-	return &viewer{s: s, tenantID: tenantID}
-}
-
-type viewer struct {
+type Viewer struct {
 	s        *Service
 	tenantID *uuid.UUID
 }
 
+// Source is the registry as a resolve.Source for one viewer.
+func (s *Service) Source(tenantID *uuid.UUID) *Viewer {
+	return &Viewer{s: s, tenantID: tenantID}
+}
+
 // sees reports whether the viewer may read the owner's packages.
-func (v *viewer) sees(ctx context.Context, owner, name string) (bool, error) {
+func (v *Viewer) sees(ctx context.Context, owner, name string) (bool, error) {
 	if owner == SharedOwner {
 		return true, nil
 	}
+
 	if v.tenantID == nil {
 		return false, nil
 	}
+
 	_, ok, err := v.s.repo.Package(ctx, v.tenantID, owner, name)
+
 	return ok, err
 }
 
-func (v *viewer) Versions(ctx context.Context, mod version.Module) ([]version.Version, error) {
+// Versions lists the owner's publishable versions of the module's line.
+func (v *Viewer) Versions(ctx context.Context, mod version.Module) ([]version.Version, error) {
 	if ok, err := v.sees(ctx, mod.Owner, mod.Name); err != nil {
 		return nil, err
 	} else if !ok {
 		return nil, fmt.Errorf("%s: %w", mod, resolve.ErrNotFound)
 	}
+
 	releases, err := v.s.repo.Releases(ctx, mod.Owner, mod.Name)
 	if err != nil {
 		return nil, err
 	}
+
 	out := make([]version.Version, 0, len(releases))
-	for _, r := range releases {
-		if r.Yanked() {
+	for i := range releases {
+		if releases[i].Yanked() {
 			continue
 		}
-		ver, err := version.Parse(r.Version)
+
+		ver, err := version.Parse(releases[i].Version)
 		if err != nil || ver.Major != mod.Major {
 			continue
 		}
+
 		out = append(out, ver)
 	}
+
 	if len(out) == 0 {
 		return nil, fmt.Errorf("%s: %w", mod, resolve.ErrNotFound)
 	}
+
 	return out, nil
 }
 
-func (v *viewer) Files(ctx context.Context, mod version.Module, ver version.Version) (map[string]host.File, error) {
+// Files returns the version's files out of the blob store.
+func (v *Viewer) Files(ctx context.Context, mod version.Module, ver version.Version) (map[string]host.File, error) {
 	if ok, err := v.sees(ctx, mod.Owner, mod.Name); err != nil {
 		return nil, err
 	} else if !ok {
 		return nil, fmt.Errorf("%s: %w", mod, resolve.ErrNotFound)
 	}
-	r, ok, err := v.s.repo.Release(ctx, mod.Owner, mod.Name, ver.String())
+
+	release, ok, err := v.s.repo.Release(ctx, mod.Owner, mod.Name, ver.String())
 	if err != nil {
 		return nil, err
 	}
-	if !ok || r.Yanked() {
+
+	if !ok || release.Yanked() {
 		return nil, fmt.Errorf("%s@%s: %w", mod, ver, resolve.ErrNotFound)
 	}
-	return v.s.contents(ctx, r.Files)
+
+	return v.s.contents(ctx, release.Files)
 }
 
 // contents reads a release's files out of the blob store, verifying
@@ -238,15 +271,19 @@ func (s *Service) contents(ctx context.Context, files map[string]FileInfo) (map[
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", name, err)
 		}
-		f, err := host.NewFile(name, content)
+
+		file, err := host.NewFile(name, content)
 		if err != nil {
 			return nil, err
 		}
-		if f.SHA256 != info.SHA256 {
-			return nil, fmt.Errorf("%s: blob %s does not match its hash", name, info.SHA256)
+
+		if file.SHA256 != info.SHA256 {
+			return nil, fmt.Errorf("%s: blob %s: %w", name, info.SHA256, ErrHashMismatch)
 		}
-		out[name] = f
+
+		out[name] = file
 	}
+
 	return out, nil
 }
 
@@ -255,91 +292,178 @@ func (s *Service) contents(ctx context.Context, files map[string]FileInfo) (map[
 // door; a tenant package is its tenant's admins'), then resolve,
 // evaluate, check, test, store. Nothing is stored unless everything
 // passes. tenantID nil is the admin door.
-func (s *Service) Publish(ctx context.Context, actor auth.Actor, tenantID *uuid.UUID, files map[string]host.File) (*PublishOutcome, error) {
-	for name, f := range files {
-		if _, err := path.ParsePath(name); err != nil {
-			return nil, errs.Invalid(fmt.Sprintf("%s: %v", name, err))
-		}
-		if string(f.Path) != name {
-			nf, err := host.NewFile(name, f.Content)
-			if err != nil {
-				return nil, errs.Invalid(fmt.Sprintf("%s: %v", name, err))
-			}
-			files[name] = nf
-		}
+func (s *Service) Publish(
+	ctx context.Context, actor auth.Actor, tenantID *uuid.UUID, files map[string]host.File,
+) (*PublishOutcome, error) {
+	if err := normalize(files); err != nil {
+		return nil, err
 	}
-	m, err := host.ReadManifest(files)
+
+	manifest, err := host.ReadManifest(files)
 	if err != nil {
 		return nil, manifestErr(err)
 	}
-	owner, name, _ := strings.Cut(m.Name, "/")
+
+	owner, name, _ := strings.Cut(manifest.Name, "/")
 	if owner == "" || name == "" || strings.Contains(name, "/") {
-		return &PublishOutcome{Error: "pack.star: name must be owner/name"}, nil
+		return &PublishOutcome{Error: errBadName.Error()}, nil
 	}
+
 	if err := s.authorize(ctx, actor, tenantID, owner, "publishing"); err != nil {
 		return nil, err
 	}
-	ver, err := version.Parse(m.Version)
-	if err != nil {
-		return nil, errs.Invalid(fmt.Sprintf("pack.star: %v", err)).Because("pack_version_invalid")
+
+	if err := manifest.Check(); err != nil {
+		return nil, manifestErr(err)
 	}
-	if m.ABI < 1 || m.ABI > abi.ABI {
-		return nil, errs.Invalid(fmt.Sprintf("pack %s requires abi %d, the core's is %d", m.Name, m.ABI, abi.ABI)).Because("pack_abi_unsupported")
-	}
+
+	ver, _ := version.Parse(manifest.Version)
 	pkg := version.Module{Owner: owner, Name: name, Major: ver.Major}
-	if _, exists, err := s.repo.Release(ctx, owner, name, m.Version); err != nil {
+
+	if err := s.refusePublished(ctx, owner, name, manifest.Version); err != nil {
 		return nil, err
-	} else if exists {
-		return nil, errs.Conflict(fmt.Sprintf("%s@%s is already published; a version is immutable", m.Name, m.Version)).Because("pack_already_published")
 	}
-	res, err := resolve.Resolve(ctx, s.Source(tenantID), pkg, files, nil)
+
+	closure, err := resolve.Resolve(ctx, s.Source(tenantID), pkg, files, nil)
 	if err != nil {
-		if errors.Is(err, resolve.ErrNotFound) {
-			return nil, errs.NotFound(err.Error()).Because("pack_not_found")
+		return nil, resolveErr(err)
+	}
+
+	out, manifests, err := s.evaluate(ctx, closure.Closure, pkg)
+	if err != nil || out.Error != "" {
+		return out, err
+	}
+
+	release, err := s.store(ctx, actor, tenantID, owner, name, manifest, closure, manifests)
+	if err != nil {
+		if errors.Is(err, ErrPublished) {
+			conflict := errs.Conflict(fmt.Sprintf("%s@%s is already published", name, manifest.Version))
+
+			return nil, conflict.Because("pack_already_published")
 		}
-		return &PublishOutcome{Error: err.Error()}, nil
+
+		return nil, err
 	}
-	out := &PublishOutcome{}
-	eval, err := s.exec.Evaluate(ctx, res.Closure, pkg)
+
+	published := map[string]any{"version": release.Version}
+	if err := s.record(ctx, actor, tenantID, "pack.publish", release, published); err != nil {
+		out.Diagnostics = append(out.Diagnostics, check.Diagnostic{
+			Severity: check.SevWarning, Code: check.CodeEvalFailed, File: host.PackFile,
+			Message: "published, but the audit entry failed: " + err.Error(),
+		})
+	}
+
+	out.OK = true
+	out.Address = release.Address()
+
+	return out, nil
+}
+
+// refusePublished refuses a version that is already in the registry: a
+// version is immutable.
+func (s *Service) refusePublished(ctx context.Context, owner, name, ver string) error {
+	_, exists, err := s.repo.Release(ctx, owner, name, ver)
 	if err != nil {
-		return nil, errs.Wrap(errs.CodeUnavailable, "executor", err)
+		return err
 	}
+
+	if !exists {
+		return nil
+	}
+
+	conflict := errs.Conflict(fmt.Sprintf("%s@%s is already published; a version is immutable", name, ver))
+
+	return conflict.Because("pack_already_published")
+}
+
+// normalize checks every file name and gives each file its path.
+func normalize(files map[string]host.File) error {
+	for name, file := range files {
+		if _, err := path.ParsePath(name); err != nil {
+			return errs.Invalid(fmt.Sprintf("%s: %v", name, err))
+		}
+
+		if string(file.Path) != name {
+			normalized, err := host.NewFile(name, file.Content)
+			if err != nil {
+				return errs.Invalid(fmt.Sprintf("%s: %v", name, err))
+			}
+
+			files[name] = normalized
+		}
+	}
+
+	return nil
+}
+
+// resolveErr maps a resolver failure: a missing module is not found,
+// anything else is the resolver's verdict.
+func resolveErr(err error) error {
+	if errors.Is(err, resolve.ErrNotFound) {
+		return errs.NotFound(err.Error()).Because("pack_not_found")
+	}
+
+	return nil
+}
+
+// evaluate runs the publish-time pass and the package's tests; the
+// outcome is not OK when a check or a test failed.
+func (s *Service) evaluate(
+	ctx context.Context, closure host.Closure, pkg version.Module,
+) (*PublishOutcome, []*abi.TestManifest, error) {
+	out := &PublishOutcome{}
+
+	eval, err := s.exec.Evaluate(ctx, closure, pkg)
+	if err != nil {
+		return nil, nil, errs.Wrap(errs.CodeUnavailable, "executor", err)
+	}
+
 	out.Diagnostics = eval.Diagnostics
 	if check.HasErrors(eval.Diagnostics) {
 		out.Error = "the publication checks failed"
-		return out, nil
+
+		return out, nil, nil
 	}
-	tests, err := s.exec.Test(ctx, res.Closure, pkg)
+
+	tests, err := s.exec.Test(ctx, closure, pkg)
 	if err != nil {
-		return nil, errs.Wrap(errs.CodeUnavailable, "executor", err)
+		return nil, nil, errs.Wrap(errs.CodeUnavailable, "executor", err)
 	}
+
 	out.Tests = tests.Tests
 	out.Diagnostics = append(out.Diagnostics, tests.Diagnostics...)
-	failed := len(tests.Diagnostics) > 0
-	for _, tc := range tests.Tests {
-		if tc.OK {
+
+	if failed := failedTests(tests); failed != nil {
+		out.Diagnostics = append(out.Diagnostics, failed...)
+		out.Error = "the package's tests failed"
+
+		return out, nil, nil
+	}
+
+	return out, eval.Tests, nil
+}
+
+// failedTests is the diagnostic of every failed test case, nil when all
+// passed (a test file that did not evaluate counts as failed).
+func failedTests(tests *host.TestResult) []check.Diagnostic {
+	var out []check.Diagnostic
+
+	if len(tests.Diagnostics) > 0 {
+		out = append(out, tests.Diagnostics...)
+	}
+
+	for _, testCase := range tests.Tests {
+		if testCase.OK {
 			continue
 		}
-		failed = true
-		out.Diagnostics = append(out.Diagnostics, check.Diagnostic{Severity: check.SevError, Code: check.CodeTestFailed, File: tc.File, Line: tc.Line, Message: fmt.Sprintf("%s: %s", tc.Name, tc.Error)})
+
+		out = append(out, check.Diagnostic{
+			Severity: check.SevError, Code: check.CodeTestFailed, File: testCase.File, Line: testCase.Line,
+			Message: fmt.Sprintf("%s: %s", testCase.Name, testCase.Error),
+		})
 	}
-	if failed {
-		out.Error = "the package's tests failed"
-		return out, nil
-	}
-	r, err := s.store(ctx, actor, tenantID, owner, name, m, res, eval)
-	if err != nil {
-		if errors.Is(err, ErrPublished) {
-			return nil, errs.Conflict(fmt.Sprintf("%s@%s is already published", m.Name, m.Version)).Because("pack_already_published")
-		}
-		return nil, err
-	}
-	if err := s.record(ctx, actor, tenantID, "pack.publish", r, map[string]any{"version": r.Version}); err != nil {
-		out.Diagnostics = append(out.Diagnostics, check.Diagnostic{Severity: check.SevWarning, Code: check.CodeEvalFailed, File: host.PackFile, Message: "published, but the audit entry failed: " + err.Error()})
-	}
-	out.OK = true
-	out.Address = r.Address()
-	return out, nil
+
+	return out
 }
 
 // manifestErr maps a pack.star problem to a pack_* reason: the version's
@@ -352,6 +476,7 @@ func manifestErr(err error) error {
 	case strings.Contains(msg, "ABI"):
 		return errs.Invalid(msg).Because("pack_abi_unsupported")
 	}
+
 	return errs.Invalid(msg)
 }
 
@@ -360,184 +485,244 @@ func manifestErr(err error) error {
 // its tenant's admins' (owner equal to the tenant's slug).
 func (s *Service) authorize(ctx context.Context, actor auth.Actor, tenantID *uuid.UUID, owner, what string) error {
 	if owner == SharedOwner {
-		if tenantID != nil {
-			return errs.Forbidden("the shared area is managed through the admin door").Because("pack_scope_forbidden")
-		}
-		admin, err := s.access.IsPlatformAdmin(ctx, actor)
-		if err != nil {
-			return err
-		}
-		if !admin {
-			return errs.Forbidden(what + " stroppy/* requires the platform admin").Because("platform_admin_required")
-		}
-		return nil
+		return s.authorizeShared(ctx, actor, tenantID, what)
 	}
+
 	if tenantID == nil {
 		return errs.Forbidden("a tenant package is managed through its tenant").Because("pack_scope_forbidden")
 	}
+
 	slug, role, err := s.access.RoleIn(ctx, actor, *tenantID)
 	if err != nil {
 		return err
 	}
-	if role != "owner" && role != "admin" {
+
+	if role != roleOwner && role != roleAdmin {
 		return errs.Forbidden(what + " requires role admin").Because("requires_role_admin")
 	}
+
 	if slug != owner {
-		return errs.Forbidden(fmt.Sprintf("the package owner %q is not this tenant (%s)", owner, slug)).Because("pack_scope_forbidden")
+		forbidden := errs.Forbidden(fmt.Sprintf("the package owner %q is not this tenant (%s)", owner, slug))
+
+		return forbidden.Because("pack_scope_forbidden")
 	}
+
+	return nil
+}
+
+// authorizeShared is the shared area's rule: through the admin door only,
+// by the platform admin or a CI token (whose one and only right it is).
+func (s *Service) authorizeShared(ctx context.Context, actor auth.Actor, tenantID *uuid.UUID, what string) error {
+	if tenantID != nil {
+		return errs.Forbidden("the shared area is managed through the admin door").Because("pack_scope_forbidden")
+	}
+
+	admin, err := s.access.IsPlatformAdmin(ctx, actor)
+	if err != nil {
+		return err
+	}
+
+	ci, err := s.access.IsCIToken(ctx, actor)
+	if err != nil {
+		return err
+	}
+
+	if !admin && !ci {
+		return errs.Forbidden(what + " stroppy/* requires the platform admin or a CI token").
+			Because("platform_admin_required")
+	}
+
 	return nil
 }
 
 // store writes the blobs and the release row; the package row is
 // ensured first.
-func (s *Service) store(ctx context.Context, actor auth.Actor, tenantID *uuid.UUID, owner, name string, m *Manifest, res *resolve.Result, eval *host.EvalResult) (Release, error) {
-	pkgFiles := res.Closure[fmt.Sprintf("%s/%s@v%d", owner, name, majorOf(m.Version))]
-	files := map[string]FileInfo{}
-	for _, f := range pkgFiles.Files {
-		if err := s.blobs.Put(ctx, f.SHA256, f.Content); err != nil {
+func (s *Service) store(
+	ctx context.Context, actor auth.Actor, tenantID *uuid.UUID, owner, name string,
+	manifest *Manifest, result *resolve.Result, tests []*abi.TestManifest,
+) (Release, error) {
+	release := Release{
+		ID: uuid.New(), Owner: owner, Name: name, Version: manifest.Version, Prerelease: manifest.PreRelease(),
+		ABI: manifest.ABI, Manifest: manifest, Tests: tests, Closure: pin(result.Closure),
+		Files: map[string]FileInfo{},
+	}
+
+	if actor.UserID != uuid.Nil {
+		creator := actor.UserID
+		release.CreatedBy = &creator
+	}
+
+	pkgFiles := result.Closure[fmt.Sprintf("%s/%s@v%d", owner, name, majorOf(manifest.Version))]
+	for _, file := range pkgFiles.Files {
+		if err := s.blobs.Put(ctx, file.SHA256, file.Content); err != nil {
 			return Release{}, errs.Wrap(errs.CodeInternal, "blobs", err)
 		}
-		files[string(f.Path)] = FileInfo{SHA256: f.SHA256, Size: int64(len(f.Content))}
+
+		release.Files[string(file.Path)] = FileInfo{SHA256: file.SHA256, Size: int64(len(file.Content))}
 	}
-	closure := pin(res.Closure)
-	var creator *uuid.UUID
-	if actor.UserID != uuid.Nil {
-		id := actor.UserID
-		creator = &id
-	}
-	r := Release{
-		ID: uuid.New(), Owner: owner, Name: name, Version: m.Version, Prerelease: m.PreRelease(), ABI: m.ABI,
-		Manifest: m, Tests: eval.Tests, Files: files, Closure: closure, CreatedBy: creator,
-	}
-	var owner0 *uuid.UUID
+
+	var ownerTenant *uuid.UUID
 	if owner != SharedOwner {
-		owner0 = tenantID
+		ownerTenant = tenantID
 	}
-	if err := s.repo.EnsurePackage(ctx, owner, name, owner0); err != nil {
+
+	if err := s.repo.EnsurePackage(ctx, owner, name, ownerTenant); err != nil {
 		return Release{}, err
 	}
-	if err := s.repo.PutRelease(ctx, r); err != nil {
+
+	if err := s.repo.PutRelease(ctx, release); err != nil {
 		return Release{}, err
 	}
-	return r, nil
+
+	return release, nil
 }
 
 // pin is a closure without content: versions and files by hash.
-func pin(c host.Closure) map[string]PinnedModule {
-	out := make(map[string]PinnedModule, len(c))
-	for addr, mod := range c {
-		pm := PinnedModule{Version: mod.Version.String(), Files: map[string]FileInfo{}}
-		for name, f := range mod.Files {
-			pm.Files[name] = FileInfo{SHA256: f.SHA256, Size: int64(len(f.Content))}
+func pin(closure host.Closure) map[string]PinnedModule {
+	out := make(map[string]PinnedModule, len(closure))
+	for addr, mod := range closure {
+		pinned := PinnedModule{Version: mod.Version.String(), Files: map[string]FileInfo{}}
+		for name, file := range mod.Files {
+			pinned.Files[name] = FileInfo{SHA256: file.SHA256, Size: int64(len(file.Content))}
 		}
-		out[addr] = pm
+
+		out[addr] = pinned
 	}
+
 	return out
 }
 
-func majorOf(v string) int {
-	if p, err := version.Parse(v); err == nil {
-		return p.Major
+func majorOf(ver string) int {
+	if parsed, err := version.Parse(ver); err == nil {
+		return parsed.Major
 	}
+
 	return 0
 }
 
 // record writes the audit entry; a failure is returned to be shown, not
 // hidden: the mutation happened, the trail of it did not.
-func (s *Service) record(ctx context.Context, actor auth.Actor, tenantID *uuid.UUID, action string, r Release, details map[string]any) error {
+func (s *Service) record(
+	ctx context.Context, actor auth.Actor, tenantID *uuid.UUID, action string, release Release, details map[string]any,
+) error {
 	if s.audit == nil {
 		return nil
 	}
-	e := audit.Entry{TenantID: tenantID, Action: action, Target: audit.Target{Kind: "package", ID: r.Address(), Name: r.Address()}, Details: details}
+
+	entry := audit.Entry{
+		TenantID: tenantID, Action: action,
+		Target:  audit.Target{Kind: auditTarget, ID: release.Address(), Name: release.Address()},
+		Details: details,
+	}
+
 	switch {
 	case actor.UserID != uuid.Nil:
-		e.ActorKind, e.ActorID, e.ActorName = audit.ActorUser, actor.UserID.String(), actor.Email
+		entry.ActorKind, entry.ActorID, entry.ActorName = audit.ActorUser, actor.UserID.String(), actor.Email
 	case actor.TokenID != uuid.Nil:
-		e.ActorKind, e.ActorID = audit.ActorToken, actor.TokenID.String()
+		entry.ActorKind, entry.ActorID, entry.ActorName = audit.ActorToken, actor.TokenID.String(), actor.TokenName
 	default:
-		e.ActorKind = audit.ActorSystem
+		entry.ActorKind = audit.ActorSystem
 	}
-	return s.audit.Record(ctx, e)
+
+	return s.audit.Record(ctx, entry)
 }
 
 // Resolve pins a package's latest release with its dependencies for a
 // viewer, as a closure without content (run submission pins this, the
 // interpreter fetches the blobs). extra are the preset's minimums: a
 // named pre-release is the only way an rc enters a closure.
-func (s *Service) Resolve(ctx context.Context, tenantID *uuid.UUID, pkg version.Module, extra map[string]string) (map[string]PinnedModule, error) {
-	src := s.Source(tenantID)
-	vers, err := src.Versions(ctx, pkg)
+func (s *Service) Resolve(
+	ctx context.Context, tenantID *uuid.UUID, pkg version.Module, extra map[string]string,
+) (map[string]PinnedModule, error) {
+	source := s.Source(tenantID)
+
+	versions, err := source.Versions(ctx, pkg)
 	if err != nil {
 		return nil, errs.NotFound(pkg.Path()).Because("pack_not_found")
 	}
+
 	// The package itself: the latest release of its line, or the named rc.
-	files, err := src.Files(ctx, pkg, pickSelf(vers, extra[fmt.Sprintf("%s@v%d", pkg.Path(), pkg.Major)]))
+	named := extra[fmt.Sprintf("%s@v%d", pkg.Path(), pkg.Major)]
+
+	files, err := source.Files(ctx, pkg, pickSelf(versions, named))
 	if err != nil {
 		return nil, errs.NotFound(err.Error()).Because("pack_not_found")
 	}
-	res, err := resolve.Resolve(ctx, src, pkg, files, extra)
+
+	result, err := resolve.Resolve(ctx, source, pkg, files, extra)
 	if err != nil {
 		if errors.Is(err, resolve.ErrNotFound) {
 			return nil, errs.NotFound(err.Error()).Because("pack_not_found")
 		}
+
 		return nil, errs.Invalid(err.Error())
 	}
-	return pin(res.Closure), nil
+
+	return pin(result.Closure), nil
 }
 
 // pickSelf is the version the package itself resolves to: the newest
 // release, or the rc the preset named for owner/name@vN.
-func pickSelf(vers []version.Version, named string) version.Version {
-	if named != "" {
-		want, err := version.Parse(named)
-		if err == nil {
-			for _, v := range vers {
-				if v == want {
-					return v
-				}
+func pickSelf(versions []version.Version, named string) version.Version {
+	if want, err := version.Parse(named); err == nil {
+		for _, candidate := range versions {
+			if candidate == want {
+				return candidate
 			}
 		}
 	}
+
 	var best version.Version
+
 	found := false
-	for _, v := range vers {
-		if v.IsRelease() && (!found || best.Less(v)) {
-			best, found = v, true
+	for _, candidate := range versions {
+		if candidate.IsRelease() && (!found || best.Less(candidate)) {
+			best, found = candidate, true
 		}
 	}
+
 	return best
 }
 
 // ClosureFiles reads a pinned closure's contents by hash for a run.
 func (s *Service) ClosureFiles(ctx context.Context, pinned map[string]PinnedModule) (host.Closure, error) {
-	c := host.Closure{}
-	for addr, pm := range pinned {
+	closure := host.Closure{}
+
+	for addr, mod := range pinned {
 		files := map[string]host.File{}
-		for name, info := range pm.Files {
+
+		for name, info := range mod.Files {
 			content, err := s.blobs.Open(ctx, info.SHA256)
 			if err != nil {
 				return nil, fmt.Errorf("%s/%s: %w", addr, name, err)
 			}
-			f, err := host.NewFile(name, content)
+
+			file, err := host.NewFile(name, content)
 			if err != nil {
 				return nil, err
 			}
-			if f.SHA256 != info.SHA256 {
-				return nil, fmt.Errorf("%s/%s: blob does not match its hash", addr, name)
+
+			if file.SHA256 != info.SHA256 {
+				return nil, fmt.Errorf("%s/%s: %w", addr, name, ErrHashMismatch)
 			}
-			files[name] = f
+
+			files[name] = file
 		}
-		mod, err := version.ParseModule(addr)
+
+		parsed, err := version.ParseModule(addr)
 		if err != nil {
 			return nil, err
 		}
-		ver, err := version.Parse(pm.Version)
+
+		ver, err := version.Parse(mod.Version)
 		if err != nil {
 			return nil, err
 		}
-		c.Put(mod, ver, files)
+
+		closure.Put(parsed, ver, files)
 	}
-	return c, nil
+
+	return closure, nil
 }
 
 // List is what a viewer sees: the shared area and, for a tenant, its own.
@@ -545,19 +730,21 @@ func (s *Service) List(ctx context.Context, tenantID *uuid.UUID) ([]Package, err
 	return s.repo.Packages(ctx, tenantID)
 }
 
-// Get is one package, if the viewer sees it.
 // ListAll is every package of every area (the admin's listing).
 func (s *Service) ListAll(ctx context.Context) ([]Package, error) { return s.repo.AllPackages(ctx) }
 
+// Get is one package, if the viewer sees it.
 func (s *Service) Get(ctx context.Context, tenantID *uuid.UUID, owner, name string) (Package, error) {
-	p, ok, err := s.repo.Package(ctx, tenantID, owner, name)
+	pkg, ok, err := s.repo.Package(ctx, tenantID, owner, name)
 	if err != nil {
 		return Package{}, err
 	}
+
 	if !ok {
 		return Package{}, errs.NotFound(owner + "/" + name).Because("pack_not_found")
 	}
-	return p, nil
+
+	return pkg, nil
 }
 
 // ReleaseOf is one version, if the viewer sees its package.
@@ -567,43 +754,56 @@ func (s *Service) ReleaseOf(ctx context.Context, tenantID *uuid.UUID, owner, nam
 	} else if !ok {
 		return Release{}, errs.NotFound(owner + "/" + name).Because("pack_not_found")
 	}
-	r, ok, err := s.repo.Release(ctx, owner, name, ver)
+
+	release, ok, err := s.repo.Release(ctx, owner, name, ver)
 	if err != nil {
 		return Release{}, err
 	}
+
 	if !ok {
 		return Release{}, errs.NotFound(owner + "/" + name + "@" + ver).Because("pack_not_found")
 	}
-	return r, nil
+
+	return release, nil
 }
 
 // Yank withdraws a version from resolution with a reason; pinned runs
 // keep working. Role admin+ (the shared area: the platform admin).
-func (s *Service) Yank(ctx context.Context, actor auth.Actor, tenantID *uuid.UUID, owner, name, ver, reason string) (Release, error) {
+func (s *Service) Yank(
+	ctx context.Context, actor auth.Actor, tenantID *uuid.UUID, owner, name, ver, reason string,
+) (Release, error) {
 	if err := s.authorize(ctx, actor, tenantID, owner, "yanking"); err != nil {
 		return Release{}, err
 	}
-	r, ok, err := s.repo.Release(ctx, owner, name, ver)
+
+	release, ok, err := s.repo.Release(ctx, owner, name, ver)
 	if err != nil {
 		return Release{}, err
 	}
+
 	if !ok {
 		return Release{}, errs.NotFound(owner + "/" + name + "@" + ver).Because("pack_not_found")
 	}
-	if r.Yanked() {
+
+	if release.Yanked() {
 		return Release{}, errs.Conflict("already yanked").Because("pack_yanked")
 	}
+
 	done, err := s.repo.Yank(ctx, owner, name, ver, reason)
 	if err != nil {
 		return Release{}, err
 	}
+
 	if !done {
 		return Release{}, errs.Conflict("already yanked").Because("pack_yanked")
 	}
+
 	now := time.Now()
-	r.YankedAt, r.YankReason = &now, reason
-	if err := s.record(ctx, actor, tenantID, "pack.yank", r, map[string]any{"reason": reason}); err != nil {
-		return r, fmt.Errorf("yanked %s, but the audit entry failed: %w", r.Address(), err)
+
+	release.YankedAt, release.YankReason = &now, reason
+	if err := s.record(ctx, actor, tenantID, "pack.yank", release, map[string]any{"reason": reason}); err != nil {
+		return release, fmt.Errorf("yanked %s, but the audit entry failed: %w", release.Address(), err)
 	}
-	return r, nil
+
+	return release, nil
 }

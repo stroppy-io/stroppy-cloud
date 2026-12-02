@@ -31,6 +31,45 @@ func (s *AdminAssignOwnerReq) SetUserID(val string) {
 	s.UserID = val
 }
 
+type AdminCreateCITokenReq struct {
+	Name      string      `json:"name"`
+	ExpiresAt OptDateTime `json:"expires_at"`
+}
+
+// GetName returns the value of Name.
+func (s *AdminCreateCITokenReq) GetName() string {
+	return s.Name
+}
+
+// GetExpiresAt returns the value of ExpiresAt.
+func (s *AdminCreateCITokenReq) GetExpiresAt() OptDateTime {
+	return s.ExpiresAt
+}
+
+// SetName sets the value of Name.
+func (s *AdminCreateCITokenReq) SetName(val string) {
+	s.Name = val
+}
+
+// SetExpiresAt sets the value of ExpiresAt.
+func (s *AdminCreateCITokenReq) SetExpiresAt(val OptDateTime) {
+	s.ExpiresAt = val
+}
+
+type AdminListCITokensOK struct {
+	Data []CIToken `json:"data"`
+}
+
+// GetData returns the value of Data.
+func (s *AdminListCITokensOK) GetData() []CIToken {
+	return s.Data
+}
+
+// SetData sets the value of Data.
+func (s *AdminListCITokensOK) SetData(val []CIToken) {
+	s.Data = val
+}
+
 type AdminListPacksOK struct {
 	Data []PackPackage `json:"data"`
 }
@@ -894,6 +933,9 @@ func (s *AdminPatchUserReq) GetIsPlatformAdmin() OptBool {
 func (s *AdminPatchUserReq) SetIsPlatformAdmin(val OptBool) {
 	s.IsPlatformAdmin = val
 }
+
+// AdminRevokeCITokenNoContent is response for AdminRevokeCIToken operation.
+type AdminRevokeCITokenNoContent struct{}
 
 // Ref: #/components/schemas/AdminStatus
 type AdminStatus struct {
@@ -3119,6 +3161,161 @@ func (s *BearerAuth) SetToken(val string) {
 // SetRoles sets the value of Roles.
 func (s *BearerAuth) SetRoles(val []string) {
 	s.Roles = val
+}
+
+// Ref: #/components/schemas/CIToken
+type CIToken struct {
+	ID   uuid.UUID `json:"id"`
+	Name string    `json:"name"`
+	// The visible part of the secret.
+	Prefix     string      `json:"prefix"`
+	ExpiresAt  OptDateTime `json:"expires_at"`
+	LastUsedAt OptDateTime `json:"last_used_at"`
+	CreatedAt  time.Time   `json:"created_at"`
+}
+
+// GetID returns the value of ID.
+func (s *CIToken) GetID() uuid.UUID {
+	return s.ID
+}
+
+// GetName returns the value of Name.
+func (s *CIToken) GetName() string {
+	return s.Name
+}
+
+// GetPrefix returns the value of Prefix.
+func (s *CIToken) GetPrefix() string {
+	return s.Prefix
+}
+
+// GetExpiresAt returns the value of ExpiresAt.
+func (s *CIToken) GetExpiresAt() OptDateTime {
+	return s.ExpiresAt
+}
+
+// GetLastUsedAt returns the value of LastUsedAt.
+func (s *CIToken) GetLastUsedAt() OptDateTime {
+	return s.LastUsedAt
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *CIToken) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// SetID sets the value of ID.
+func (s *CIToken) SetID(val uuid.UUID) {
+	s.ID = val
+}
+
+// SetName sets the value of Name.
+func (s *CIToken) SetName(val string) {
+	s.Name = val
+}
+
+// SetPrefix sets the value of Prefix.
+func (s *CIToken) SetPrefix(val string) {
+	s.Prefix = val
+}
+
+// SetExpiresAt sets the value of ExpiresAt.
+func (s *CIToken) SetExpiresAt(val OptDateTime) {
+	s.ExpiresAt = val
+}
+
+// SetLastUsedAt sets the value of LastUsedAt.
+func (s *CIToken) SetLastUsedAt(val OptDateTime) {
+	s.LastUsedAt = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *CIToken) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
+// Merged schema.
+// Ref: #/components/schemas/CITokenCreated
+type CITokenCreated struct {
+	ID   uuid.UUID `json:"id"`
+	Name string    `json:"name"`
+	// The visible part of the secret.
+	Prefix     string      `json:"prefix"`
+	ExpiresAt  OptDateTime `json:"expires_at"`
+	LastUsedAt OptDateTime `json:"last_used_at"`
+	CreatedAt  time.Time   `json:"created_at"`
+	// The wire token (stc_...).
+	Secret string `json:"secret"`
+}
+
+// GetID returns the value of ID.
+func (s *CITokenCreated) GetID() uuid.UUID {
+	return s.ID
+}
+
+// GetName returns the value of Name.
+func (s *CITokenCreated) GetName() string {
+	return s.Name
+}
+
+// GetPrefix returns the value of Prefix.
+func (s *CITokenCreated) GetPrefix() string {
+	return s.Prefix
+}
+
+// GetExpiresAt returns the value of ExpiresAt.
+func (s *CITokenCreated) GetExpiresAt() OptDateTime {
+	return s.ExpiresAt
+}
+
+// GetLastUsedAt returns the value of LastUsedAt.
+func (s *CITokenCreated) GetLastUsedAt() OptDateTime {
+	return s.LastUsedAt
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *CITokenCreated) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// GetSecret returns the value of Secret.
+func (s *CITokenCreated) GetSecret() string {
+	return s.Secret
+}
+
+// SetID sets the value of ID.
+func (s *CITokenCreated) SetID(val uuid.UUID) {
+	s.ID = val
+}
+
+// SetName sets the value of Name.
+func (s *CITokenCreated) SetName(val string) {
+	s.Name = val
+}
+
+// SetPrefix sets the value of Prefix.
+func (s *CITokenCreated) SetPrefix(val string) {
+	s.Prefix = val
+}
+
+// SetExpiresAt sets the value of ExpiresAt.
+func (s *CITokenCreated) SetExpiresAt(val OptDateTime) {
+	s.ExpiresAt = val
+}
+
+// SetLastUsedAt sets the value of LastUsedAt.
+func (s *CITokenCreated) SetLastUsedAt(val OptDateTime) {
+	s.LastUsedAt = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *CITokenCreated) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
+// SetSecret sets the value of Secret.
+func (s *CITokenCreated) SetSecret(val string) {
+	s.Secret = val
 }
 
 // Ref: #/components/schemas/CatalogDatabase
@@ -21006,7 +21203,6 @@ const (
 	PackCheckCodeTestFailed       PackCheckCode = "test_failed"
 	PackCheckCodeNoTest           PackCheckCode = "no_test"
 	PackCheckCodeLocaleInvalid    PackCheckCode = "locale_invalid"
-	PackCheckCodeCountUnknown     PackCheckCode = "count_unknown"
 )
 
 // AllValues returns all PackCheckCode values.
@@ -21027,7 +21223,6 @@ func (PackCheckCode) AllValues() []PackCheckCode {
 		PackCheckCodeTestFailed,
 		PackCheckCodeNoTest,
 		PackCheckCodeLocaleInvalid,
-		PackCheckCodeCountUnknown,
 	}
 }
 
@@ -21063,8 +21258,6 @@ func (s PackCheckCode) MarshalText() ([]byte, error) {
 	case PackCheckCodeNoTest:
 		return []byte(s), nil
 	case PackCheckCodeLocaleInvalid:
-		return []byte(s), nil
-	case PackCheckCodeCountUnknown:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -21118,9 +21311,6 @@ func (s *PackCheckCode) UnmarshalText(data []byte) error {
 		return nil
 	case PackCheckCodeLocaleInvalid:
 		*s = PackCheckCodeLocaleInvalid
-		return nil
-	case PackCheckCodeCountUnknown:
-		*s = PackCheckCodeCountUnknown
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)

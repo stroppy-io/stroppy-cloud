@@ -4624,7 +4624,7 @@ type InsertTokenParams struct {
 	Name       string
 	Prefix     string
 	SecretHash []byte
-	TenantID   uuid.UUID
+	TenantID   *uuid.UUID
 	Role       string
 	OwnerID    *uuid.UUID
 	ExpiresAt  *time.Time
@@ -4635,12 +4635,15 @@ func (q *Queries) InsertToken(ctx context.Context, arg InsertTokenParams) error 
 	return err
 }
 
-const tokenByPrefixSQL = `-- Live token with its tenant slug; the verifier compares the hash itself.
+const tokenByPrefixSQL = `-- Live token with its tenant slug (NULL for a CI token); the verifier
+-- compares the hash itself. A tenant token is returned only with a live
+-- tenant: a deleted or missing one fails closed.
 SELECT a.id, a.kind, a.name, a.prefix, a.secret_hash, a.tenant_id, a.role, a.owner_id, a.expires_at, a.last_used_at, a.created_at,
        t.slug AS tenant_slug, t.name AS tenant_name
 FROM api_tokens a
-JOIN tenants t ON t.id = a.tenant_id AND t.deleted_at IS NULL
-WHERE a.prefix = $1 AND a.revoked_at IS NULL;`
+LEFT JOIN tenants t ON t.id = a.tenant_id AND t.deleted_at IS NULL
+WHERE a.prefix = $1 AND a.revoked_at IS NULL
+  AND ((a.kind = 'ci' AND a.tenant_id IS NULL) OR (a.kind <> 'ci' AND t.id IS NOT NULL));`
 
 type TokenByPrefixRow struct {
 	ID         uuid.UUID
@@ -4648,14 +4651,14 @@ type TokenByPrefixRow struct {
 	Name       string
 	Prefix     string
 	SecretHash []byte
-	TenantID   uuid.UUID
+	TenantID   *uuid.UUID
 	Role       string
 	OwnerID    *uuid.UUID
 	ExpiresAt  *time.Time
 	LastUsedAt *time.Time
 	CreatedAt  time.Time
-	TenantSlug string
-	TenantName string
+	TenantSlug *string
+	TenantName *string
 }
 
 func (q *Queries) TokenByPrefix(ctx context.Context, prefix string) (TokenByPrefixRow, error) {
@@ -4677,7 +4680,7 @@ type TokensOfOwnerRow struct {
 	Kind       string
 	Name       string
 	Prefix     string
-	TenantID   uuid.UUID
+	TenantID   *uuid.UUID
 	Role       string
 	OwnerID    *uuid.UUID
 	ExpiresAt  *time.Time
@@ -4719,7 +4722,7 @@ type ServiceTokensOfTenantRow struct {
 	Kind       string
 	Name       string
 	Prefix     string
-	TenantID   uuid.UUID
+	TenantID   *uuid.UUID
 	Role       string
 	OwnerID    *uuid.UUID
 	ExpiresAt  *time.Time
@@ -4729,7 +4732,7 @@ type ServiceTokensOfTenantRow struct {
 	TenantName string
 }
 
-func (q *Queries) ServiceTokensOfTenant(ctx context.Context, tenantID uuid.UUID) ([]ServiceTokensOfTenantRow, error) {
+func (q *Queries) ServiceTokensOfTenant(ctx context.Context, tenantID *uuid.UUID) ([]ServiceTokensOfTenantRow, error) {
 	rows, err := q.db.Query(ctx, serviceTokensOfTenantSQL, tenantID)
 	if err != nil {
 		return nil, err
@@ -4770,12 +4773,61 @@ UPDATE api_tokens SET revoked_at = now()
 WHERE tenant_id = $1 AND owner_id = $2 AND kind = 'personal' AND revoked_at IS NULL;`
 
 type RevokeTokensOfMemberParams struct {
-	TenantID uuid.UUID
+	TenantID *uuid.UUID
 	OwnerID  *uuid.UUID
 }
 
 func (q *Queries) RevokeTokensOfMember(ctx context.Context, arg RevokeTokensOfMemberParams) (int64, error) {
 	tag, err := q.db.Exec(ctx, revokeTokensOfMemberSQL, arg.TenantID, arg.OwnerID)
+	return tag.RowsAffected(), err
+}
+
+const ciTokensSQL = `SELECT a.id, a.kind, a.name, a.prefix, a.tenant_id, a.role, a.owner_id, a.expires_at, a.last_used_at, a.created_at,
+       NULL::text AS tenant_slug, NULL::text AS tenant_name
+FROM api_tokens a
+WHERE a.kind = 'ci' AND a.revoked_at IS NULL
+ORDER BY a.created_at;`
+
+type CiTokensRow struct {
+	ID         uuid.UUID
+	Kind       string
+	Name       string
+	Prefix     string
+	TenantID   *uuid.UUID
+	Role       string
+	OwnerID    *uuid.UUID
+	ExpiresAt  *time.Time
+	LastUsedAt *time.Time
+	CreatedAt  time.Time
+	TenantSlug *string
+	TenantName *string
+}
+
+func (q *Queries) CiTokens(ctx context.Context) ([]CiTokensRow, error) {
+	rows, err := q.db.Query(ctx, ciTokensSQL)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []CiTokensRow
+	for rows.Next() {
+		var i CiTokensRow
+		if err := rows.Scan(&i.ID, &i.Kind, &i.Name, &i.Prefix, &i.TenantID, &i.Role, &i.OwnerID, &i.ExpiresAt, &i.LastUsedAt, &i.CreatedAt, &i.TenantSlug, &i.TenantName); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const revokeCiTokenSQL = `UPDATE api_tokens SET revoked_at = now()
+WHERE id = $1 AND kind = 'ci' AND revoked_at IS NULL;`
+
+func (q *Queries) RevokeCiToken(ctx context.Context, id uuid.UUID) (int64, error) {
+	tag, err := q.db.Exec(ctx, revokeCiTokenSQL, id)
 	return tag.RowsAffected(), err
 }
 

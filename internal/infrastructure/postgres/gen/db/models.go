@@ -63,7 +63,7 @@ type APITokens struct {
 	Name       string
 	Prefix     string
 	SecretHash []byte
-	TenantID   uuid.UUID
+	TenantID   *uuid.UUID
 	Role       string
 	OwnerID    *uuid.UUID
 	ExpiresAt  *time.Time

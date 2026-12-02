@@ -805,6 +805,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/packs/{owner}/{name}/{version}:yank": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Yank a version in the shared area (our CI); the same gate as the admin publish: the platform admin or a CI token. */
+        post: operations["adminYankPack"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/ci-tokens": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The CI tokens (live), platform admin. */
+        get: operations["adminListCITokens"];
+        put?: never;
+        /** Mint a CI token for the shared package scope. The secret is shown once and never stored; the token publishes and yanks in stroppy/* and has no other right. */
+        post: operations["adminCreateCIToken"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/ci-tokens/{id}:revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Revoke a CI token; it stops authenticating at once. */
+        post: operations["adminRevokeCIToken"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/catalog/databases": {
         parameters: {
             query?: never;
@@ -3153,7 +3205,7 @@ export interface components {
          * @description A publication check (§7.3) or evaluation failure; the server's list (pipelines/pack/check) equals this enum. The UI shows its own text.
          * @enum {string}
          */
-        PackCheckCode: "key_invalid" | "key_duplicate" | "key_reserved" | "not_in_test" | "passed_twice" | "name_key_mismatch" | "text_missing" | "query_invalid" | "params_mismatch" | "field_unknown" | "pause_in_release" | "evaluation_failed" | "test_failed" | "no_test" | "locale_invalid" | "count_unknown";
+        PackCheckCode: "key_invalid" | "key_duplicate" | "key_reserved" | "not_in_test" | "passed_twice" | "name_key_mismatch" | "text_missing" | "query_invalid" | "params_mismatch" | "field_unknown" | "pause_in_release" | "evaluation_failed" | "test_failed" | "no_test" | "locale_invalid";
         PackVersionSummary: {
             version: string;
             /** @description X.Y.Z-rc.N. */
@@ -3383,6 +3435,23 @@ export interface components {
         };
         PackYankRequest: {
             reason: string;
+        };
+        CIToken: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @description The visible part of the secret. */
+            prefix: string;
+            /** Format: date-time */
+            expires_at?: string;
+            /** Format: date-time */
+            last_used_at?: string;
+            /** Format: date-time */
+            created_at: string;
+        };
+        CITokenCreated: components["schemas"]["CIToken"] & {
+            /** @description The wire token (stc_...) */
+            secret: string;
         };
         /** @enum {string} */
         Protocol: "pg" | "mysql" | "picodata" | "ydb_grpc" | "ydb_grpcs" | "cockroach" | "noop";
@@ -6611,6 +6680,108 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["PackPublishResult"];
                 };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    adminYankPack: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                owner: string;
+                name: string;
+                version: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PackYankRequest"];
+            };
+        };
+        responses: {
+            /** @description The release, yanked. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackRelease"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    adminListCITokens: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Tokens. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["CIToken"][];
+                    };
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    adminCreateCIToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name: string;
+                    /** Format: date-time */
+                    expires_at?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The token with its one-time secret. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CITokenCreated"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    adminRevokeCIToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Revoked. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             default: components["responses"]["Problem"];
         };
