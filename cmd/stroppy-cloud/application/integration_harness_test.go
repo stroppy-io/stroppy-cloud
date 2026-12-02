@@ -331,15 +331,20 @@ func (e *e2e) want(r resp, status int, dst any) {
 	}
 }
 
-// problem decodes a Problem body and asserts its code.
-func (e *e2e) problem(r resp, status int, code string) {
+// problem decodes a Problem body and asserts its code; a second argument
+// asserts the machine reason of a typed refusal.
+func (e *e2e) problem(r resp, status int, code string, reason ...string) {
 	e.t.Helper()
 	var p struct {
-		Code string `json:"code"`
+		Code   string `json:"code"`
+		Reason string `json:"reason"`
 	}
 	e.want(r, status, &p)
 	if p.Code != code {
 		e.t.Fatalf("problem code = %q, want %q\nbody: %s", p.Code, code, r.Body)
+	}
+	if len(reason) == 1 && p.Reason != reason[0] {
+		e.t.Fatalf("problem reason = %q, want %q\nbody: %s", p.Reason, reason[0], r.Body)
 	}
 }
 

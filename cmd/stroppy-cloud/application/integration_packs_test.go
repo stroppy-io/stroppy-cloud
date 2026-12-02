@@ -189,7 +189,7 @@ func TestIntegrationPublishAndResolve(t *testing.T) {
 		require.True(t, shared.OK, "%+v", shared)
 		require.Equal(t, "stroppy/std@0.12.0", shared.Address)
 	} else {
-		e.problem(first, 409, "pack_already_published")
+		e.problem(first, 409, "conflict", "pack_already_published")
 	}
 
 	// A tenant's admin publishes the tenant package; std comes from the registry.
