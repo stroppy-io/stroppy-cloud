@@ -106,6 +106,55 @@ golden files. The pipeline packages are tested too:
 cd pipelines && go test ./pack/...
 ```
 
+## The editor
+
+The language server is `pipelines/pack/lsp` on `go.lsp.dev/protocol`; the
+same server serves every client. It analyses Starlark with
+`go.starlark.net/syntax` and the resolver, and knows the builtins from the
+ABI descriptors (`pipelines/pack/abi`) — no hand-written stubs.
+
+What it gives:
+
+- completion by type: the parameters a builtin wants (a `test(...)`, a
+  `page`, a `step`), the members of a record, the names in scope, the
+  builtins and the dependencies' exports
+- hover (signature and doc), signature help, inlay hints for the defaults
+  of omitted `test(...)` / `pages(...)` parameters
+- go-to-definition and references across the whole closure, `std` and the
+  other dependencies included (read-only); rename inside the package
+- diagnostics: the §7.3 publication checks and a live evaluation of the
+  files as the editor holds them
+- the code lens «pack test» on every `test_*` case and on the test's
+  declaration; the command `stroppy.packTest` runs it
+- formatting (buildtools) and semantic tokens
+
+A file is analysed even when the resolver finds an undefined name: the
+error is a diagnostic, the symbols, jumps and completion stay.
+
+Clients:
+
+- **CLI**: `stroppy-cloud pack lsp [dir] [--packs DIR]` speaks LSP over
+  stdio; the dependencies come from the nearest `packs/` tree.
+- **VS Code**: `editors/vscode` is a thin extension that spawns the CLI
+  (`stroppyPack.serverPath`, `stroppyPack.packsRoot`). Install from the
+  sources: `cd editors/vscode && npx @vscode/vsce package` or open the
+  folder with «Extension Development Host».
+- **JetBrains** (IntelliJ, PyCharm): LSP4IJ — Settings → Languages &
+  Frameworks → Language Servers → add a server: command
+  `stroppy-cloud pack lsp <dir>`, stdio, language mappings `starlark`
+  (file patterns `*.star`, `*.bzl`). Nothing else: the server is a plain
+  stdio LSP.
+- **The web editor**: `GET /api/v1/t/{slug}/packs/lsp?owner=O&name=N&version=V`
+  is a WebSocket carrying the protocol's header framing; the token goes as
+  `Authorization: Bearer` or `?token=`. Rules the door applies: a caller
+  who is not a member of the tenant gets `403` before the upgrade; a
+  package the tenant cannot see is `404`; every request on the session
+  re-proves the token and the membership (`Options.Reauth`), so a revoked
+  token ends the session at its next request. The documents live under
+  `/packs/<owner>/<name>@vN/<version>/`; dependencies are read-only, a
+  definition into `std` lands in std's file of the closure, a foreign
+  tenant's file is not a document of the session at all.
+
 ## The registry
 
 - `POST /api/v1/t/{slug}/packs:publish` — the tenant door; the admin
