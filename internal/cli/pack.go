@@ -15,6 +15,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gopherex/xlog"
+
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/abi"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/exec"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/host"
@@ -602,6 +604,7 @@ func packLSP(args []string) error {
 
 	opts := lsp.Options{
 		Pkg: pkg, Closure: result.Closure, Texts: texts, Root: root,
+		Log: xlog.NewConsole(),
 		Command: func(ctx context.Context, file string) (string, error) {
 			return testVerdict(ctx, result.Closure, pkg, root, file)
 		},

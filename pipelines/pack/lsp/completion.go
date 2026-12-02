@@ -185,7 +185,12 @@ func builtinMembers(table *ABI, root string) []CompletionItem {
 
 // dependencyMembers are a dependency module's top-level names.
 func (ws *Workspace) dependencyMembers(sym *Symbol) []CompletionItem {
-	def, ok := ws.exportedDefinition(ws.target("", sym), sym.Remote)
+	target, loads := ws.target("", sym)
+	if !loads {
+		return nil
+	}
+
+	def, ok := ws.exportedDefinition(target, sym.Remote)
 	if !ok {
 		return nil
 	}

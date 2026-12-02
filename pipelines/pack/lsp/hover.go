@@ -173,7 +173,10 @@ func (ws *Workspace) loadedHover(sym *Symbol, ident *syntax.Ident) (Hover, bool)
 		return builtinHover(ws.table, sym.Remote, ident.NamePos, ident.Name)
 	}
 
-	target := ws.target("", sym)
+	target, loads := ws.target("", sym)
+	if !loads {
+		return Hover{}, false
+	}
 
 	def, ok := ws.exportedDefinition(target, sym.Remote)
 	if !ok {
@@ -282,7 +285,12 @@ func (ws *Workspace) memberHover(idx *Index, dot *syntax.DotExpr) (Hover, bool) 
 		return Hover{}, false
 	}
 
-	def, ok := ws.exportedDefinition(ws.target("", sym), dot.Name.Name)
+	target, loads := ws.target("", sym)
+	if !loads {
+		return Hover{}, false
+	}
+
+	def, ok := ws.exportedDefinition(target, dot.Name.Name)
 	if !ok {
 		return Hover{}, false
 	}

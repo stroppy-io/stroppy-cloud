@@ -121,6 +121,11 @@ migrate-clear: tools ## Regenerate the single bootstrap migration from schema.sq
 # workflow goroutine runs slower than the sdk's 1 s deadlock detector
 # (TMPRL1101) and fires on healthy code. The switch is read when the sdk
 # loads, so it is set for the test process here, never for a server.
+# The language server runs inside the API server: a bounded fuzz over its
+# request handlers (the seeds run with every `go test`).
+fuzz-lsp:
+	cd pipelines && go test ./pack/lsp/ -run xxx -fuzz=FuzzRequests -fuzztime=30s
+
 test-db: tools ## Run integration tests under the race detector (testcontainers Postgres, RustFS, Victoria; fake Graphene; needs Docker)
 	TEMPORAL_DEBUG=1 go test -tags=integration -race ./cmd/... -count=1 -p 1 -timeout=40m
 

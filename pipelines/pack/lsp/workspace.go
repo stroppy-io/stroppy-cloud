@@ -9,6 +9,7 @@ import (
 	"go.starlark.net/syntax"
 
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/host"
+	packpath "github.com/stroppy-io/stroppy-cloud/pipelines/pack/path"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/version"
 )
 
@@ -106,10 +107,11 @@ func (space *Workspace) Paths() []string {
 // as the client holds it, or a dependency's; "" beyond the end.
 func (space *Workspace) LineText(file string, line int32) string {
 	space.mu.RLock()
-	text := space.texts[file]
+	text, own := space.texts[file]
 	space.mu.RUnlock()
 
-	if text == "" {
+	if !own {
+		// Not a package file: a dependency's, when the name parses as one.
 		text = space.depText(file)
 	}
 
@@ -125,44 +127,52 @@ func (space *Workspace) LineText(file string, line int32) string {
 	return lines[line-1]
 }
 
-// resolveLoad maps a load's module to a closure file: an address
-// (owner/name@vN/path.star), a relative path inside the loading package,
-// or a builtin module ("" — no file).
-func (space *Workspace) resolveLoad(from, module string) string {
+// target is the closure file a load statement of a file addresses, as the
+// closure names it: a dependency's file (its address), or a file of the
+// loading package relative to the loading file. False for a builtin module
+// or a name that parses as neither.
+func (space *Workspace) target(from string, loaded *Symbol) (string, bool) {
+	module := loaded.Type
 	if strings.HasPrefix(module, "@") {
+		return "", false
+	}
+
+	if strings.Contains(module, "@") {
+		addr, err := ParseAddress(module)
+		if err != nil {
+			return "", false
+		}
+
+		return addr.String(), true
+	}
+
+	local, err := packpath.ParsePath(path.Join(path.Dir(from), module))
+	if err != nil {
+		return "", false
+	}
+
+	return local.String(), true
+}
+
+// depText is a dependency file's source ("" when the name is not a
+// dependency address or the file is not in the closure).
+func (space *Workspace) depText(file string) string {
+	addr, err := ParseAddress(file)
+	if err != nil {
 		return ""
 	}
 
-	if at := strings.IndexByte(module, '@'); at > 0 {
-		return module
-	}
-
-	return space.pkg.String() + "/" + path.Join(path.Dir(from), module)
-}
-
-// depText is a dependency file's source ("" when it is not in the closure).
-func (space *Workspace) depText(addr string) string {
-	// owner/name@vN/path.star: the file starts after the address's slash.
-	at := strings.IndexByte(addr, '@')
-	slash := strings.IndexByte(addr[at:], '/')
-	mod, file := addr[:at+slash], addr[at+slash+1:]
-
-	module, found := space.deps.Get(mod)
+	module, found := space.deps.Get(addr.Module.String())
 	if !found {
 		return ""
 	}
 
-	source, ok := module.Files[file]
+	source, ok := module.Files[addr.File]
 	if !ok {
 		return ""
 	}
 
 	return string(source.Content)
-}
-
-// target is the closure file a load statement of a file addresses.
-func (space *Workspace) target(from string, loaded *Symbol) string {
-	return space.resolveLoad(from, loaded.Type)
 }
 
 // Definition is where the name at pos is bound: in the same file, in
@@ -189,7 +199,12 @@ func (space *Workspace) Definition(name string, pos syntax.Position) (Location, 
 			return Location{File: name, Pos: sym.Pos}, true
 		}
 
-		return space.exportedDefinition(space.target(name, sym), sym.Remote)
+		target, loads := space.target(name, sym)
+		if !loads {
+			return Location{}, false
+		}
+
+		return space.exportedDefinition(target, sym.Remote)
 	}
 
 	// A local or a parameter: its own first binding.
@@ -199,25 +214,17 @@ func (space *Workspace) Definition(name string, pos syntax.Position) (Location, 
 // exportedDefinition is a name's binding in a file it is loaded from: a
 // package file or a dependency's.
 func (space *Workspace) exportedDefinition(target, remote string) (Location, bool) {
-	if target == "" {
-		return Location{}, false
-	}
-
-	if idx, ok := space.files[target]; ok {
-		if sym, found := idx.Lookup(remote); found && sym.Def != nil {
-			return Location{File: target, Pos: sym.Pos}, true
+	idx, ok := space.files[target]
+	if !ok {
+		src := space.depText(target)
+		if src == "" {
+			return Location{}, false
 		}
 
-		return Location{}, false
+		idx = Parse(space.table, target, src)
 	}
 
-	src := space.depText(target)
-	if src == "" {
-		return Location{}, false
-	}
-
-	dep := Parse(space.table, target, src)
-	if sym, found := dep.Lookup(remote); found && sym.Def != nil {
+	if sym, found := idx.Lookup(remote); found && sym.Def != nil {
 		return Location{File: target, Pos: sym.Pos}, true
 	}
 
@@ -272,7 +279,7 @@ func (space *Workspace) importers(other, from, name string) []*Symbol {
 	var out []*Symbol
 
 	for _, loaded := range idx.Loadeds() {
-		if loaded.Remote == name && space.target(other, loaded) == space.pkg.String()+"/"+from {
+		if target, loads := space.target(other, loaded); loaded.Remote == name && loads && target == from {
 			out = append(out, loaded)
 		}
 	}

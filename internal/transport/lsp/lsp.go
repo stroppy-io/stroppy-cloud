@@ -121,8 +121,29 @@ func (h *Handler) serve(response http.ResponseWriter, request *http.Request, slu
 		return
 	}
 
+	h.finish(&opts, actor, slug, token, pkg, ver)
+
+	socket, err := websocket.Accept(response, request, wstoken.AcceptOptions(h.Origins))
+	if err != nil {
+		return
+	}
+
+	ctx, cancel := context.WithCancel(request.Context())
+	defer cancel()
+
+	go func() { <-ctx.Done(); _ = socket.Close(websocket.StatusGoingAway, "server shutdown") }()
+
+	err = lsp.Serve(ctx, jsonrpc2.NewHeaderStream(socketIO{socket: socket}), opts)
+	if err != nil && !errors.Is(err, lsp.ErrClosed) {
+		h.log.Warn("lsp session: " + err.Error())
+	}
+}
+
+// finish completes the opener's options with what only the door knows: the
+// pack-test command, the session's re-proof, the documents' root and the log.
+func (h *Handler) finish(opts *lsp.Options, actor auth.Actor, slug, token string, pkg version.Module, ver string) {
 	opts.Command = func(ctx context.Context, file string) (string, error) {
-		return h.opener.Check(ctx, actor, slug, opts, file)
+		return h.opener.Check(ctx, actor, slug, *opts, file)
 	}
 
 	// Every request on the session proves the token is still valid and the
@@ -140,21 +161,7 @@ func (h *Handler) serve(response http.ResponseWriter, request *http.Request, slu
 	}
 
 	opts.Root = "/packs/" + pkg.String() + "/" + ver
-
-	socket, err := websocket.Accept(response, request, wstoken.AcceptOptions(h.Origins))
-	if err != nil {
-		return
-	}
-
-	ctx, cancel := context.WithCancel(request.Context())
-	defer cancel()
-
-	go func() { <-ctx.Done(); _ = socket.Close(websocket.StatusGoingAway, "server shutdown") }()
-
-	err = lsp.Serve(ctx, jsonrpc2.NewHeaderStream(socketIO{socket: socket}), opts)
-	if err != nil && !errors.Is(err, lsp.ErrClosed) {
-		h.log.Warn("lsp session: " + err.Error())
-	}
+	opts.Log = h.log
 }
 
 // slugFromPath reads the tenant slug of /api/v1/t/{slug}/packs/lsp.

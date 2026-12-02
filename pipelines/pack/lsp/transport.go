@@ -6,9 +6,12 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"runtime/debug"
 
 	"go.lsp.dev/jsonrpc2"
 	"go.lsp.dev/protocol"
+
+	"github.com/gopherex/xlog"
 
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/host"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/version"
@@ -37,6 +40,9 @@ type Options struct {
 	// token still valid, the caller still a member); nil never checks.
 	// A failed check answers the request with the error and closes the session.
 	Reauth func(ctx context.Context) error
+	// Log hears a panicking request as a technical failure, once, with its
+	// stack; the request gets an internal error and the session goes on.
+	Log *xlog.Logger
 }
 
 // Serve runs the language server over a stream until the client goes
@@ -68,7 +74,7 @@ func Serve(ctx context.Context, stream jsonrpc2.Stream, opts Options) error {
 	session.client = protocol.ClientDispatcher(conn)
 
 	inner := protocol.Handlers(protocol.ServerHandler(session, jsonrpc2.MethodNotFoundHandler))
-	conn.Go(protocol.WithClient(ctx, session.client), gate(inner, opts.Reauth, cancel))
+	conn.Go(protocol.WithClient(ctx, session.client), gate(inner, opts.Reauth, cancel, opts.Log))
 
 	<-conn.Done()
 
@@ -79,12 +85,16 @@ func Serve(ctx context.Context, stream jsonrpc2.Stream, opts Options) error {
 	return ErrClosed
 }
 
-// gate wraps a handler: every request first proves the session may go on;
-// a failed proof is answered with the error and ends the session.
-func gate(inner jsonrpc2.Handler, reauth func(ctx context.Context) error, cancel context.CancelFunc) jsonrpc2.Handler {
+// gate wraps a handler: every request first proves the session may go on
+// (a failed proof is answered with the error and ends the session), and a
+// panic in a handler is that request's internal error — the server runs
+// inside the API server, one crafted request must never kill the process.
+func gate(
+	inner jsonrpc2.Handler, reauth func(ctx context.Context) error, cancel context.CancelFunc, log *xlog.Logger,
+) jsonrpc2.Handler {
 	return func(ctx context.Context, req *jsonrpc2.Request) (any, error) {
 		if reauth == nil {
-			return inner(ctx, req)
+			return guarded(inner, log)(ctx, req)
 		}
 
 		if err := reauth(ctx); err != nil {
@@ -93,7 +103,42 @@ func gate(inner jsonrpc2.Handler, reauth func(ctx context.Context) error, cancel
 			return nil, err
 		}
 
-		return inner(ctx, req)
+		return guarded(inner, log)(ctx, req)
+	}
+}
+
+// outcome carries a handler's answer across a recover: the values a deferred
+// function assigns reach the caller only through a shared box.
+type outcome struct {
+	result any
+	err    error
+}
+
+// guarded runs a handler with a panic turned into that request's internal
+// error, logged once with its stack.
+func guarded(inner jsonrpc2.Handler, log *xlog.Logger) jsonrpc2.Handler {
+	return func(ctx context.Context, req *jsonrpc2.Request) (any, error) {
+		out := &outcome{}
+
+		func() {
+			defer func() {
+				if recovered := recover(); recovered != nil {
+					out.result, out.err = nil, jsonrpc2.ErrInternal
+
+					if log != nil {
+						log.Error("lsp: request panicked",
+							xlog.String("method", req.Method()),
+							xlog.String("panic", fmt.Sprint(recovered)),
+							xlog.String("stack", string(debug.Stack())),
+						)
+					}
+				}
+			}()
+
+			out.result, out.err = inner(ctx, req)
+		}()
+
+		return out.result, out.err
 	}
 }
 
