@@ -8,27 +8,64 @@ import { createProtocolConnection, type ProtocolConnection } from 'vscode-langua
 
 export type EditorStatus = 'connecting' | 'open' | 'closed'
 
+// SocketLike is what framed needs from the door's WebSocket: the real
+// socket and a test's stand-in both fit.
+export type SocketLike = {
+  onmessage: ((ev: MessageEvent) => void) | null
+  onclose: ((ev: CloseEvent) => void) | null
+  onerror: ((ev: Event) => void) | null
+  addEventListener: WebSocket['addEventListener']
+  send: (data: string | ArrayBufferLike | Blob | ArrayBufferView) => void
+  close: () => void
+}
+
+const CR = 13
+const LF = 10
+
+// headerEnd is where the framing's blank line ends, -1 while incomplete.
+function headerEnd(bytes: Uint8Array): number {
+  for (let i = 0; i + 3 < bytes.length; i++) {
+    if (bytes[i] === CR && bytes[i + 1] === LF && bytes[i + 2] === CR && bytes[i + 3] === LF)
+      return i
+  }
+  return -1
+}
+
+function concat(head: Uint8Array, tail: Uint8Array): Uint8Array {
+  const out = new Uint8Array(head.length + tail.length)
+  out.set(head)
+  out.set(tail, head.length)
+  return out
+}
+
 // framed is the door's socket as the MessagePort the framing expects: the
 // door carries the protocol's header framing (Content-Length, one message
 // per text frame or split across frames); the reader wants whole messages.
-export function framed(socket: WebSocket): MessagePort {
+// Content-Length counts bytes, so the buffer is bytes: a string buffer
+// would wait forever on a body with Cyrillic (more bytes than characters)
+// and hold back every message behind it.
+export function framed(socket: SocketLike): MessagePort {
   const target = new EventTarget() as EventTarget & {
     onmessage: ((ev: MessageEvent) => void) | null
     onmessageerror: ((ev: Event) => void) | null
   }
-  let buffer = ''
+  const encoder = new TextEncoder()
+  const decoder = new TextDecoder()
+  let buffer = new Uint8Array()
   target.onmessage = null
   target.onmessageerror = null
   socket.onmessage = (ev) => {
     if (typeof ev.data !== 'string') return
-    buffer += ev.data
+    buffer = concat(buffer, encoder.encode(ev.data))
     for (;;) {
-      const end = buffer.indexOf('\r\n\r\n')
+      const end = headerEnd(buffer)
       if (end < 0) return
-      const length = Number(/Content-Length: (\d+)/i.exec(buffer.slice(0, end))?.[1])
+      const length = Number(
+        /Content-Length: (\d+)/i.exec(decoder.decode(buffer.subarray(0, end)))?.[1]
+      )
       const start = end + 4
       if (buffer.length < start + length) return
-      const body = buffer.slice(start, start + length)
+      const body = decoder.decode(buffer.subarray(start, start + length))
       buffer = buffer.slice(start + length)
       target.onmessage?.(new MessageEvent('message', { data: JSON.parse(body) }))
     }

@@ -246,6 +246,11 @@ linters:
       - path: pipelines/pack/lsp/server\.go
         linters:
           - nilnil
+      # LSP dispatcher: a notification past its deadline answers (nil, nil) —
+      # the library fails the whole connection on a notification's error.
+      - path: pipelines/pack/lsp/transport\.go
+        linters:
+          - nilnil
       # The ABI table is data: one literal per module, a thousand lines of
       # it, split per module already.
       - path: pipelines/pack/abi/modules\.go

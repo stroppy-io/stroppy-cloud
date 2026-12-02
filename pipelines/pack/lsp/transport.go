@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"runtime/debug"
+	"time"
 
 	"github.com/go-json-experiment/json"
 	"go.lsp.dev/jsonrpc2"
@@ -44,7 +45,18 @@ type Options struct {
 	// Log hears a panicking request as a technical failure, once, with its
 	// stack; the request gets an internal error and the session goes on.
 	Log *xlog.Logger
+	// Deadline bounds one request (the re-proof, the handler, its answer): a
+	// request still running past it is answered with a cancellation error,
+	// its context is canceled and the session goes on; zero bounds nothing.
+	Deadline time.Duration
 }
+
+// DefaultDeadline bounds one request when nothing configures it.
+const DefaultDeadline = 90 * time.Second
+
+// serverCancelled is the LSP's JSON-RPC code of a request the server gave
+// up on (LSPServerCancelled).
+const serverCancelled jsonrpc2.Code = -32802
 
 // Serve runs the language server over a stream until the client goes
 // away: nil on a clean shutdown, ErrClosed otherwise.
@@ -70,12 +82,16 @@ func Serve(ctx context.Context, stream jsonrpc2.Stream, opts Options) error {
 	defer cancel()
 
 	// The connection's read loop is started here once, gated: the
-	// protocol's NewServer would start its own.
+	// protocol's NewServer would start its own. The chain leaves out the
+	// protocol's AsyncHandler: the gate detaches each request itself, once,
+	// before it runs the handler under the deadline.
 	conn := jsonrpc2.NewConn(stream)
 	session.client = protocol.ClientDispatcher(conn)
 
-	inner := protocol.Handlers(protocol.ServerHandler(session, jsonrpc2.MethodNotFoundHandler))
-	conn.Go(protocol.WithClient(ctx, session.client), gate(session, inner, opts.Reauth, cancel, opts.Log))
+	inner := protocol.CancelHandler(protocol.ServerHandler(session, jsonrpc2.MethodNotFoundHandler))
+	conn.Go(protocol.WithClient(ctx, session.client), gate(session, inner, opts.Reauth, cancel, opts.Deadline, opts.Log))
+
+	endWithSession(ctx, stream)
 
 	<-conn.Done()
 
@@ -86,29 +102,105 @@ func Serve(ctx context.Context, stream jsonrpc2.Stream, opts Options) error {
 	return ErrClosed
 }
 
+// endWithSession closes the stream when the session's context ends: the
+// read loop ends on a stream error alone, and a detached reader may already
+// sit in a blocking read when the session is canceled (a failed re-proof) —
+// closing the stream is the one thing that wakes it.
+func endWithSession(ctx context.Context, stream jsonrpc2.Stream) {
+	go func() {
+		<-ctx.Done()
+
+		_ = stream.Close()
+	}()
+}
+
 // gate wraps a handler: every request first proves the session may go on
-// (a failed proof is answered with the error and ends the session), and a
-// panic in a handler is that request's internal error — the server runs
-// inside the API server, one crafted request must never kill the process.
+// (a failed proof is answered with the error and ends the session), runs
+// under the deadline (a request past it is answered with a cancellation
+// error, its context canceled, and the session goes on), and a panic in a
+// handler is that request's internal error — the server runs inside the
+// API server, one crafted request must never kill the process or hold
+// the connection.
 func gate(
 	session *Session, inner jsonrpc2.Handler, reauth func(context.Context) error,
-	cancel context.CancelFunc, log *xlog.Logger,
+	cancel context.CancelFunc, deadline time.Duration, log *xlog.Logger,
 ) jsonrpc2.Handler {
 	return func(ctx context.Context, req *jsonrpc2.Request) (any, error) {
-		handler := guarded(custom(session, inner), log)
+		// The read loop moves on now: the request is detached (its method and
+		// params owned by this handler, never pooled) and the next message is
+		// read while this one runs. The one legal escape of a request past
+		// its frame, called once per request.
+		jsonrpc2.Async(ctx)
 
-		if reauth == nil {
-			return handler(ctx, req)
+		step := func(ctx context.Context) (any, error) {
+			if reauth != nil {
+				if err := reauth(ctx); err != nil {
+					cancel()
+
+					return nil, err
+				}
+			}
+
+			return guarded(custom(session, inner), log)(ctx, req)
 		}
 
-		if err := reauth(ctx); err != nil {
-			cancel()
-
-			return nil, err
+		if deadline <= 0 {
+			return step(ctx)
 		}
 
-		return handler(ctx, req)
+		ctx, stop := context.WithTimeout(ctx, deadline)
+		defer stop()
+
+		return within(ctx, req, deadline, step, log)
 	}
+}
+
+// within runs one request under its deadline: a handler still running when
+// the deadline passes is answered with a cancellation error and left to its
+// canceled context (an evaluation stops at its next step; a handler stuck
+// in Go code keeps its goroutine until it returns — the price of never
+// dropping a request silently). The request was detached by Async, so the
+// abandoned handler may hold it until it returns. The session goes on.
+func within(
+	ctx context.Context, req *jsonrpc2.Request, deadline time.Duration,
+	step func(context.Context) (any, error), log *xlog.Logger,
+) (any, error) {
+	out := &outcome{}
+	done := make(chan struct{})
+
+	go func() {
+		defer close(done)
+
+		out.result, out.err = step(ctx)
+	}()
+
+	select {
+	case <-done:
+		return out.result, out.err
+	case <-ctx.Done():
+	}
+
+	timedOut := errors.Is(ctx.Err(), context.DeadlineExceeded)
+
+	if timedOut && log != nil {
+		log.Error("lsp: request timed out",
+			xlog.String("method", req.Method()),
+			xlog.String("deadline", deadline.String()),
+		)
+	}
+
+	if !req.IsCall() {
+		// A notification has nothing to answer, and an error here would
+		// fail the connection: the cancellation and the log are its outcome.
+		return nil, nil
+	}
+
+	if !timedOut {
+		return nil, fmt.Errorf("lsp: %s: %w", req.Method(), ctx.Err())
+	}
+
+	return nil, fmt.Errorf("lsp: %w", jsonrpc2.NewError(serverCancelled,
+		fmt.Sprintf("%s: the request exceeded %s and was canceled", req.Method(), deadline)))
 }
 
 // custom answers the session's own requests before the protocol's dispatch.

@@ -604,7 +604,7 @@ func packLSP(args []string) error {
 
 	opts := lsp.Options{
 		Pkg: pkg, Closure: result.Closure, Texts: texts, Root: root,
-		Log: xlog.NewConsole(),
+		Log: xlog.NewConsole(), Deadline: lsp.DefaultDeadline,
 		Command: func(ctx context.Context, file string) (string, error) {
 			return testVerdict(ctx, result.Closure, pkg, root, file)
 		},

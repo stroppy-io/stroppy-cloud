@@ -1,6 +1,7 @@
 package lsp
 
 import (
+	"bufio"
 	"context"
 	"errors"
 	"io"
@@ -12,6 +13,7 @@ import (
 	"time"
 
 	"github.com/coder/websocket"
+	"github.com/go-json-experiment/json"
 	"github.com/go-json-experiment/json/jsontext"
 	"github.com/stretchr/testify/require"
 	"go.lsp.dev/jsonrpc2"
@@ -62,10 +64,14 @@ func (stubOpener) Check(context.Context, auth.Actor, string, lsp.Options, string
 	return "ok", nil
 }
 
-// session is a client's open session against the door.
+// session is a client's open session against the door. published receives
+// the document of every diagnostics push: the server handles requests
+// concurrently, so a test waits for a document's push before asking about
+// the text it sent in didOpen.
 type session struct {
-	client protocol.Server
-	conn   jsonrpc2.Conn
+	client    protocol.Server
+	conn      jsonrpc2.Conn
+	published chan string
 }
 
 // definition is the raw wire answer of a jump (its shape is the test's to
@@ -98,14 +104,25 @@ func dial(t *testing.T, srv *httptest.Server) *session {
 	// The door echoes its own protocol alone, never the entry with the token.
 	require.Equal(t, wstoken.Protocol, response.Header.Get("Sec-WebSocket-Protocol"))
 
-	conn := jsonrpc2.NewConn(jsonrpc2.NewHeaderStream(socketIO{socket: socket}))
+	conn := jsonrpc2.NewConn(jsonrpc2.NewHeaderStream(&socketIO{socket: socket}))
 	client := protocol.ServerDispatcher(conn)
-	conn.Go(ctx, protocol.ClientHandler(protocol.UnimplementedClient{}, nil))
+	s := &session{client: client, conn: conn, published: make(chan string, 16)}
+	inner := protocol.ClientHandler(protocol.UnimplementedClient{}, nil)
+	conn.Go(ctx, func(ctx context.Context, req *jsonrpc2.Request) (any, error) {
+		if req.Method() == protocol.MethodTextDocumentPublishDiagnostics {
+			var params protocol.PublishDiagnosticsParams
+
+			_ = json.Unmarshal(req.Params(), &params)
+			s.published <- params.URI.String()
+		}
+
+		return inner(ctx, req)
+	})
 
 	_, err = client.Initialize(ctx, &protocol.InitializeParams{})
 	require.NoError(t, err)
 
-	return &session{client: client, conn: conn}
+	return s
 }
 
 func (s *session) hover(ctx context.Context) error {
@@ -123,7 +140,7 @@ func newDoor(t *testing.T) (*stubVerifier, *httptest.Server) {
 	t.Helper()
 
 	verifier := &stubVerifier{}
-	srv := httptest.NewServer(New(verifier, stubOpener{}, xlog.NewConsole(xlog.WithWriter(io.Discard))))
+	srv := httptest.NewServer(New(verifier, stubOpener{}, lsp.DefaultDeadline, xlog.NewConsole(xlog.WithWriter(io.Discard))))
 	t.Cleanup(srv.Close)
 
 	return verifier, srv
@@ -142,6 +159,14 @@ func TestDoorServesAMember(t *testing.T) {
 	require.NoError(t, s.client.DidOpen(ctx, &protocol.DidOpenTextDocumentParams{
 		TextDocument: protocol.TextDocumentItem{URI: uri.MustParse("file:///p/x.star"), Text: "x = 1\ny = x\n"},
 	}))
+
+	// Every request is detached and concurrent: the push proves the open
+	// landed before the jump asks about it.
+	select {
+	case <-s.published:
+	case <-ctx.Done():
+		t.Fatal("no diagnostics pushed after didOpen")
+	}
 
 	// `x` on line 2 is a use of the line-1 binding: the jump lands on line 1.
 	raw, err := s.definition(ctx, "file:///p/x.star")
@@ -197,4 +222,82 @@ func dialAt(t *testing.T, srv *httptest.Server, path string, protocols []string,
 	require.Error(t, err)
 	require.NotNil(t, response)
 	require.Equal(t, want, response.StatusCode)
+}
+
+// A document larger than one read of the header stream (4 KiB) must reach
+// the server whole: the socket is a byte stream, not a message per read.
+// The first shape of the adapter dropped the tail of a long message, the
+// framing lost sync and every later request of the session was swallowed.
+func TestDoorKeepsALongDocumentOnTheWire(t *testing.T) {
+	t.Parallel()
+
+	_, srv := newDoor(t)
+	s := dial(t, srv)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	t.Cleanup(cancel)
+
+	const padding = 200
+
+	text := strings.Repeat("# a comment line padding the document past one read\n", padding) + "x = 1\ny = x\n"
+	require.NoError(t, s.client.DidOpen(ctx, &protocol.DidOpenTextDocumentParams{
+		TextDocument: protocol.TextDocumentItem{URI: uri.MustParse("file:///p/x.star"), Text: text},
+	}))
+
+	// Requests run concurrently on the server: the push proves the text
+	// landed before the jump asks about it.
+	select {
+	case <-s.published:
+	case <-ctx.Done():
+		t.Fatal("no diagnostics pushed after didOpen")
+	}
+
+	var raw jsontext.Value
+
+	_, err := s.conn.Call(ctx, "textDocument/definition", &protocol.DefinitionParams{
+		TextDocumentPositionParams: protocol.TextDocumentPositionParams{
+			TextDocument: protocol.TextDocumentIdentifier{URI: uri.MustParse("file:///p/x.star")},
+			Position:     protocol.Position{Line: padding + 1, Character: 4},
+		},
+	}, &raw)
+	require.NoError(t, err)
+	require.Contains(t, string(raw), `"line":200`)
+}
+
+const (
+	// longMessageKiB is a message eight bufio fills of the header stream long.
+	longMessageKiB = 32
+	// streamRead is the header stream's read size.
+	streamRead = 4096
+)
+
+// The socket as a byte stream serves a message longer than the reader's
+// buffer whole: the tail waits for the next read.
+func TestSocketStreamServesALongMessageAcrossReads(t *testing.T) {
+	t.Parallel()
+
+	payload := []byte(strings.Repeat("0123456789abcdef", longMessageKiB*64))
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		socket, err := websocket.Accept(w, r, nil)
+		if err != nil {
+			return
+		}
+
+		defer socket.CloseNow()
+
+		_ = socket.Write(r.Context(), websocket.MessageText, payload)
+	}))
+	t.Cleanup(srv.Close)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	t.Cleanup(cancel)
+
+	socket, _, err := websocket.Dial(ctx, "ws"+strings.TrimPrefix(srv.URL, "http"), nil)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = socket.CloseNow() })
+
+	got := make([]byte, len(payload))
+	_, err = io.ReadFull(bufio.NewReaderSize(&socketIO{socket: socket}, streamRead), got)
+	require.NoError(t, err)
+	require.Equal(t, payload, got)
 }

@@ -4,7 +4,9 @@ import (
 	"context"
 	"io"
 	"strings"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 	"go.lsp.dev/jsonrpc2"
@@ -78,24 +80,12 @@ func TestAPanicIsOneRequestsInternalError(t *testing.T) {
 	t.Parallel()
 
 	logs := &strings.Builder{}
-	ctx, cancel := context.WithCancel(t.Context())
-
-	serverRead, clientWrite := io.Pipe()
-	clientRead, serverWrite := io.Pipe()
-	t.Cleanup(func() {
-		_ = serverRead.Close()
-		_ = serverWrite.Close()
-		_ = clientRead.Close()
-		_ = clientWrite.Close()
+	client := pipes(t, func(cancel context.CancelFunc) jsonrpc2.Handler {
+		return gate(&Session{}, crashOn("test/panic"), nil, cancel, 0, xlog.NewConsole(xlog.WithWriter(logs)))
 	})
 
-	server := jsonrpc2.NewConn(jsonrpc2.NewHeaderStream(rwc{serverRead, serverWrite}))
-	server.Go(ctx, gate(&Session{}, crashOn("test/panic"), nil, cancel, xlog.NewConsole(xlog.WithWriter(logs))))
-	client := jsonrpc2.NewConn(jsonrpc2.NewHeaderStream(rwc{clientRead, clientWrite}))
-	client.Go(ctx, jsonrpc2.MethodNotFoundHandler)
-
 	var answer any
-	_, err := client.Call(ctx, "test/panic", nil, &answer)
+	_, err := client.Call(t.Context(), "test/panic", nil, &answer)
 	require.Error(t, err)
 
 	var failure *jsonrpc2.Error
@@ -104,9 +94,73 @@ func TestAPanicIsOneRequestsInternalError(t *testing.T) {
 	require.Equal(t, 1, strings.Count(logs.String(), "request panicked"))
 	require.Contains(t, logs.String(), "runtime/debug.Stack")
 
-	_, err = client.Call(ctx, "test/fine", nil, &answer)
+	_, err = client.Call(t.Context(), "test/fine", nil, &answer)
 	require.NoError(t, err)
 	require.Equal(t, "still here", answer)
+}
+
+const (
+	// cutAfter is the deadline of the slow-request test.
+	cutAfter = 50 * time.Millisecond
+	// cutWithin is how soon the cut-off request must be answered.
+	cutWithin = 5 * time.Second
+	// fuzzBudget bounds one handler call of the fuzz target: a hang inside
+	// a server-embedded LSP is the class of a panic.
+	fuzzBudget = 5 * time.Second
+)
+
+// A request past its deadline is answered with a cancellation error, its
+// handler sees the cancellation, and the session answers the next request:
+// a hung handler costs its request, not the connection.
+func TestASlowRequestIsCutOffAtTheDeadline(t *testing.T) {
+	t.Parallel()
+
+	logs := &strings.Builder{}
+	slow, canceled := slowOn("test/slow")
+	client := pipes(t, func(cancel context.CancelFunc) jsonrpc2.Handler {
+		return gate(&Session{}, slow, nil, cancel, cutAfter, xlog.NewConsole(xlog.WithWriter(logs)))
+	})
+
+	var answer any
+
+	started := time.Now()
+	_, err := client.Call(t.Context(), "test/slow", nil, &answer)
+	require.Error(t, err)
+	require.Less(t, time.Since(started), cutWithin)
+
+	var failure *jsonrpc2.Error
+	require.ErrorAs(t, err, &failure)
+	require.Equal(t, serverCancelled, failure.Code)
+	require.Equal(t, 1, strings.Count(logs.String(), "request timed out"))
+	require.Eventually(t, canceled, cutWithin, 10*time.Millisecond)
+
+	_, err = client.Call(t.Context(), "test/fine", nil, &answer)
+	require.NoError(t, err)
+	require.Equal(t, "still here", answer)
+}
+
+// pipes joins a client to a server through two pipes; the server's handler
+// is built with the session's cancel. The cleanup closes everything.
+func pipes(t *testing.T, server func(cancel context.CancelFunc) jsonrpc2.Handler) jsonrpc2.Conn {
+	t.Helper()
+
+	ctx, cancel := context.WithCancel(t.Context())
+	serverRead, clientWrite := io.Pipe()
+	clientRead, serverWrite := io.Pipe()
+	t.Cleanup(func() {
+		cancel()
+		_ = serverRead.Close()
+		_ = serverWrite.Close()
+		_ = clientRead.Close()
+		_ = clientWrite.Close()
+	})
+
+	serving := jsonrpc2.NewConn(jsonrpc2.NewHeaderStream(rwc{serverRead, serverWrite}))
+	serving.Go(ctx, server(cancel))
+	client := jsonrpc2.NewConn(jsonrpc2.NewHeaderStream(rwc{clientRead, clientWrite}))
+	client.Go(ctx, jsonrpc2.MethodNotFoundHandler)
+
+	return client
 }
 
 // rwc is two pipes as one read-write-closer.
@@ -130,6 +184,24 @@ func crashOn(method string) jsonrpc2.Handler {
 
 		return "still here", nil
 	}
+}
+
+// slowOn is a handler that waits for its context's cancellation on one
+// method and answers the others; the second value reports whether the
+// handler saw the cancellation.
+func slowOn(method string) (jsonrpc2.Handler, func() bool) {
+	var seen atomic.Bool
+
+	return func(ctx context.Context, req *jsonrpc2.Request) (any, error) {
+		if req.Method() == method {
+			<-ctx.Done()
+			seen.Store(true)
+
+			return nil, ctx.Err()
+		}
+
+		return "still here", nil
+	}, seen.Load
 }
 
 // FuzzRequests drives the main handlers with arbitrary document paths and
@@ -158,19 +230,55 @@ func FuzzRequests(f *testing.F) {
 		}
 		ctx := t.Context()
 
-		_, _, _ = session.at(params)
-		_, _ = session.Hover(ctx, &protocol.HoverParams{TextDocumentPositionParams: params})
-		_, _ = session.Definition(ctx, &protocol.DefinitionParams{TextDocumentPositionParams: params})
-		_, _ = session.References(ctx, &protocol.ReferenceParams{TextDocumentPositionParams: params})
-		_, _ = session.Completion(ctx, &protocol.CompletionParams{TextDocumentPositionParams: params})
-		_, _ = session.Rename(ctx, &protocol.RenameParams{TextDocumentPositionParams: params, NewName: "renamed"})
-		_, _ = session.SemanticTokensFull(ctx, &protocol.SemanticTokensParams{TextDocument: params.TextDocument})
-		_, _ = session.DocumentSymbol(ctx, &protocol.DocumentSymbolParams{TextDocument: params.TextDocument})
-		_, _ = session.InlayHint(ctx, &protocol.InlayHintParams{TextDocument: params.TextDocument})
-		_, _ = session.CodeLens(ctx, &protocol.CodeLensParams{TextDocument: params.TextDocument})
-		_, _ = session.Formatting(ctx, &protocol.DocumentFormattingParams{TextDocument: params.TextDocument})
-		_ = space.LineText(session.path(params.TextDocument.URI), int32(line))
+		bounded(t, "at", func() { _, _, _ = session.at(params) })
+		bounded(t, "hover", func() { _, _ = session.Hover(ctx, &protocol.HoverParams{TextDocumentPositionParams: params}) })
+		bounded(t, "definition", func() {
+			_, _ = session.Definition(ctx, &protocol.DefinitionParams{TextDocumentPositionParams: params})
+		})
+		bounded(t, "references", func() {
+			_, _ = session.References(ctx, &protocol.ReferenceParams{TextDocumentPositionParams: params})
+		})
+		bounded(t, "completion", func() {
+			_, _ = session.Completion(ctx, &protocol.CompletionParams{TextDocumentPositionParams: params})
+		})
+		bounded(t, "rename", func() {
+			_, _ = session.Rename(ctx, &protocol.RenameParams{TextDocumentPositionParams: params, NewName: "renamed"})
+		})
+		bounded(t, "semantic tokens", func() {
+			_, _ = session.SemanticTokensFull(ctx, &protocol.SemanticTokensParams{TextDocument: params.TextDocument})
+		})
+		bounded(t, "symbols", func() {
+			_, _ = session.DocumentSymbol(ctx, &protocol.DocumentSymbolParams{TextDocument: params.TextDocument})
+		})
+		bounded(t, "inlay hints", func() {
+			_, _ = session.InlayHint(ctx, &protocol.InlayHintParams{TextDocument: params.TextDocument})
+		})
+		bounded(t, "code lens", func() { _, _ = session.CodeLens(ctx, &protocol.CodeLensParams{TextDocument: params.TextDocument}) })
+		bounded(t, "formatting", func() {
+			_, _ = session.Formatting(ctx, &protocol.DocumentFormattingParams{TextDocument: params.TextDocument})
+		})
+		bounded(t, "line text", func() { _ = space.LineText(session.path(params.TextDocument.URI), int32(line)) })
 	})
+}
+
+// bounded fails the test when a handler call outlives fuzzBudget: a hang
+// is caught like a panic, by the test, not by a waiting client.
+func bounded(t *testing.T, name string, call func()) {
+	t.Helper()
+
+	done := make(chan struct{})
+
+	go func() {
+		defer close(done)
+
+		call()
+	}()
+
+	select {
+	case <-done:
+	case <-time.After(fuzzBudget):
+		t.Fatalf("%s: no answer within %s", name, fuzzBudget)
+	}
 }
 
 // fuzzWorkspace is a package with an empty file, a broken file and a

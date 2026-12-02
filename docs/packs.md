@@ -197,7 +197,11 @@ Clients:
   before the upgrade; a package the tenant cannot see is `404`; every
   request on the session re-proves the token and the membership
   (`Options.Reauth`), so a revoked token ends the session at its next
-  request. The documents live under `/packs/<owner>/<name>@vN/<version>/`;
+  request. Every request is detached from the read loop and runs under
+  `lsp_request_timeout`: one past it is cancelled and answered with the LSP
+  `ServerCancelled` error, a panicking one is answered with an internal
+  error and logged with its stack — in both cases the session goes on.
+  The documents live under `/packs/<owner>/<name>@vN/<version>/`;
   dependencies are read-only, a definition into `std` lands in std's file
   of the closure, a foreign tenant's file is not a document of the session.
 
@@ -221,7 +225,9 @@ Clients:
 
 Settings (`STROPPY_INFRA_PACKS_*`): `executor_pool` (2),
 `executor_memory_mb` (2048: RLIMIT_DATA per worker, the collector's limit just under it; a worker that runs past it is killed and replaced, the package gets an `evaluation_failed`), `executor_timeout` (60s), `max_steps`
-(50000000), `max_output_bytes` (8 MiB) and the blob store `s3.*`:
+(50000000), `max_output_bytes` (8 MiB), `lsp_request_timeout` (90s: one
+request of the web editor's language server past it is cancelled and answered
+with an error, the session goes on; keep it above `executor_timeout`) and the blob store `s3.*`:
 `endpoint` (empty = AWS), `region` (us-east-1), `bucket`
 (stroppy-packs), `prefix`, `path_style` (true), `access_key`,
 `secret_key` (from the environment, never committed). The server creates

@@ -14,6 +14,7 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/coder/websocket"
 	"go.lsp.dev/jsonrpc2"
@@ -52,13 +53,15 @@ type Handler struct {
 	verifier Verifier
 	opener   Opener
 	log      *xlog.Logger
+	// deadline bounds one request of a session (zero bounds nothing).
+	deadline time.Duration
 	// Origins are allowed WebSocket origins (nil = any).
 	Origins []string
 }
 
-// New builds the door.
-func New(verifier Verifier, opener Opener, log *xlog.Logger) *Handler {
-	return &Handler{verifier: verifier, opener: opener, log: log}
+// New builds the door; deadline bounds one request of a session.
+func New(verifier Verifier, opener Opener, deadline time.Duration, log *xlog.Logger) *Handler {
+	return &Handler{verifier: verifier, opener: opener, log: log, deadline: deadline}
 }
 
 // ServeHTTP validates the request and runs one session.
@@ -133,7 +136,7 @@ func (h *Handler) serve(response http.ResponseWriter, request *http.Request, slu
 
 	go func() { <-ctx.Done(); _ = socket.Close(websocket.StatusGoingAway, "server shutdown") }()
 
-	err = lsp.Serve(ctx, jsonrpc2.NewHeaderStream(socketIO{socket: socket}), opts)
+	err = lsp.Serve(ctx, jsonrpc2.NewHeaderStream(&socketIO{socket: socket}), opts)
 	if err != nil && !errors.Is(err, lsp.ErrClosed) {
 		h.log.Warn("lsp session: " + err.Error())
 	}
@@ -162,6 +165,7 @@ func (h *Handler) finish(opts *lsp.Options, actor auth.Actor, slug, token string
 
 	opts.Root = "/packs/" + pkg.String() + "/" + ver
 	opts.Log = h.log
+	opts.Deadline = h.deadline
 }
 
 // slugFromPath reads the tenant slug of /api/v1/t/{slug}/packs/lsp.
@@ -183,20 +187,34 @@ func slugFromPath(path string) (string, bool) {
 	return rest[:slash], true
 }
 
-// socketIO is a WebSocket as a byte stream: each read delivers one
-// message, the header framing reassembles the lines.
-type socketIO struct{ socket *websocket.Conn }
-
-func (s socketIO) Read(buf []byte) (int, error) {
-	_, raw, err := s.socket.Read(context.Background())
-	if err != nil {
-		return 0, fmt.Errorf("lsp socket read: %w", err)
-	}
-
-	return copy(buf, raw), nil
+// socketIO is a WebSocket as a byte stream. The header framing reads in
+// 4 KiB pieces while a message (a whole document in didOpen) is larger:
+// the unread tail of a message waits for the next read, never dropped,
+// or the framing loses sync and swallows every later message of the session.
+// A blocked read ends with the socket: the door closes it when the request
+// that owns the session ends.
+type socketIO struct {
+	socket *websocket.Conn
+	rest   []byte
 }
 
-func (s socketIO) Write(buf []byte) (int, error) {
+func (s *socketIO) Read(buf []byte) (int, error) {
+	for len(s.rest) == 0 {
+		_, raw, err := s.socket.Read(context.Background())
+		if err != nil {
+			return 0, fmt.Errorf("lsp socket read: %w", err)
+		}
+
+		s.rest = raw
+	}
+
+	n := copy(buf, s.rest)
+	s.rest = s.rest[n:]
+
+	return n, nil
+}
+
+func (s *socketIO) Write(buf []byte) (int, error) {
 	err := s.socket.Write(context.Background(), websocket.MessageText, buf)
 	if err != nil {
 		return 0, fmt.Errorf("lsp socket write: %w", err)

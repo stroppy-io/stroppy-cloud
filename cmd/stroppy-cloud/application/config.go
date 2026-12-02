@@ -114,6 +114,11 @@ type PacksConfig struct {
 	MaxSteps uint64 `json:"max_steps" schemapb:"default=50000000"`
 	// MaxOutputBytes caps an evaluation's result.
 	MaxOutputBytes uint64 `json:"max_output_bytes" schemapb:"default=8388608"`
+	// LSPRequestTimeout bounds one editor request (the web editor's language
+	// server runs inside this process): a request past it is canceled and
+	// answered with an error, the session goes on. Keep it above
+	// ExecutorTimeout, which one live check may spend in full.
+	LSPRequestTimeout time.Duration `json:"lsp_request_timeout" schemapb:"default=90s;gte=1s"`
 	// S3 is the blob store of package files, by sha256.
 	S3 blobs.Config `json:"s3" schemapb:"default={}"`
 	// WorkerCommand replaces the pack-exec worker command (tests); never

@@ -166,7 +166,7 @@ func (a *Application) handler() (http.Handler, error) {
 // serves over stdio, over a WebSocket, for a package version of the
 // registry.
 func (a *Application) lspDoor(verifier api.Verifier, handler *api.Handler) http.Handler {
-	door := lsptransport.New(verifier, api.NewPackOpener(handler), a.log)
+	door := lsptransport.New(verifier, api.NewPackOpener(handler), a.cfg.Infra.Packs.LSPRequestTimeout, a.log)
 	door.Origins = a.cfg.HTTP.CORSOrigins
 
 	return door

@@ -49,7 +49,7 @@ Test), прогоны (Run) с живым наблюдением, Suite-матр
 | Тесты | vitest (+ существующий node contract-тест) | `yarn test` |
 | Линт/формат | biome | 2 пробела, width 100, single quotes, без `;` |
 | Редакторы | grafana `CodeEditor` (monaco, lazy) для YAML/JSON | `CodeMirrorEditor` из `@grafana/ui/unstable` — только после проверки |
-| LSP в редакторе | `vscode-languageserver-protocol` + `vscode-jsonrpc` (browser-сборки) поверх WebSocket-двери сервера (`internal/transport/lsp`) | `monaco-languageclient` не берём: ему нужен Monaco новее, чем у `@grafana/ui`; провайдеры Monaco регистрируются сами (`components/packs/starlark.ts`) |
+| LSP в редакторе | `vscode-languageserver-protocol` + `vscode-jsonrpc` (browser-сборки) поверх WebSocket-двери сервера (`internal/transport/lsp`) | `monaco-languageclient` не берём: ему нужен Monaco новее, чем у `@grafana/ui`; провайдеры Monaco регистрируются сами (`components/packs/editor.ts`) |
 
 Не тащим: `react-router`, `react-hook-form` (транзитивно внутри
 `@grafana/ui` — не импортировать), `recharts` (есть uPlot-панели),
