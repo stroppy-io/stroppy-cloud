@@ -198,7 +198,11 @@ func ReadDir(dir string) (map[string]host.File, error) {
 		if err != nil {
 			return err
 		}
-		out[filepath.ToSlash(rel)] = host.NewFile(rel, content)
+		f, err := host.NewFile(filepath.ToSlash(rel), content)
+		if err != nil {
+			return err
+		}
+		out[string(f.Path)] = f
 		return nil
 	})
 	if err != nil {

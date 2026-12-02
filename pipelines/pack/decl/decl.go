@@ -14,6 +14,7 @@ import (
 
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/abi"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/builtins"
+	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/path"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/version"
 )
 
@@ -218,8 +219,13 @@ func packBuiltin(thread *starlark.Thread, a map[string]starlark.Value) (starlark
 		return nil, fmt.Errorf("pack: exports: at least one file")
 	}
 	for _, e := range m.Exports {
-		if strings.HasPrefix(e, "/") || strings.Contains(e, "..") || !strings.HasSuffix(e, ".star") {
-			return nil, fmt.Errorf("pack: exports: %q: want a .star path inside the package", e)
+		if _, err := path.ParsePath(e); err != nil || !strings.HasSuffix(e, ".star") {
+			return nil, fmt.Errorf("pack: exports: %q: want a .star path inside the package (%v)", e, err)
+		}
+	}
+	if m.Locales != "" {
+		if _, err := path.ParsePath(m.Locales); err != nil {
+			return nil, fmt.Errorf("pack: locales: %q: %w", m.Locales, err)
 		}
 	}
 	if sink, ok := thread.Local(manifestKey).(**abi.Manifest); ok && sink != nil {

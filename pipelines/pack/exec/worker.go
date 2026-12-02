@@ -32,9 +32,8 @@ func Main(args []string, stdin io.Reader, stdout io.Writer) error {
 
 // loop reads requests until EOF, one response line per request.
 func loop(in io.Reader, out io.Writer) error {
-	dec := json.NewDecoder(bufio.NewReaderSize(in, 1<<20))
+	dec := json.NewDecoder(bufio.NewReaderSize(in, 16<<20))
 	w := bufio.NewWriter(out)
-	enc := json.NewEncoder(w)
 	for {
 		var req Request
 		if err := dec.Decode(&req); err != nil {
@@ -43,7 +42,20 @@ func loop(in io.Reader, out io.Writer) error {
 			}
 			return err
 		}
-		if err := enc.Encode(run(req)); err != nil {
+		raw, err := json.Marshal(run(req))
+		if err != nil {
+			return err
+		}
+		if limits := req.Limits.MaxOutputBytes; limits > 0 && len(raw) > limits {
+			raw, err = json.Marshal(Response{Error: fmt.Sprintf("response exceeds %d bytes", limits)})
+			if err != nil {
+				return err
+			}
+		}
+		if _, err := w.Write(raw); err != nil {
+			return err
+		}
+		if _, err := w.WriteString("\n"); err != nil {
 			return err
 		}
 		if err := w.Flush(); err != nil {

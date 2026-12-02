@@ -2,8 +2,6 @@ package exec
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"os"
 	"sync"
 	"testing"
@@ -48,8 +46,11 @@ func pool(tb testing.TB, size int, memoryMB int, timeout time.Duration) *Pool {
 }
 
 func f(path, content string) host.File {
-	sum := sha256.Sum256([]byte(content))
-	return host.File{Path: path, SHA256: hex.EncodeToString(sum[:]), Content: []byte(content)}
+	hf, err := host.NewFile(path, []byte(content))
+	if err != nil {
+		panic(err)
+	}
+	return hf
 }
 
 const packSrc = `pack(name = "stroppy/x", version = "0.1.0", abi = 1, exports = ["x.star"], locales = "locales")`
@@ -208,6 +209,44 @@ func messages(diags []check.Diagnostic) string {
 		out += d.Message + ";"
 	}
 	return out
+}
+
+// The worker caps its own response: an oversized answer becomes a typed
+// error instead of an unbounded line.
+func TestWorkerOutputCap(t *testing.T) {
+	t.Parallel()
+	p := pool(t, 1, 0, time.Minute)
+	c := goodPackage()
+	c["stroppy/x@v0"].Files["x.star"] = f("x.star", `
+def stand(i, env):
+    return []
+big = "x" * 200000
+x = test("x", inputs = [], stand = stand, run = stand, pages = pages(results = vega({"spec": big})))
+`)
+	resp, err := p.Do(context.Background(), Request{Op: OpEvaluate, Closure: c, Package: pkg(), Limits: host.Limits{MaxSteps: 5_000_000, Timeout: time.Second, MaxOutputBytes: 50_000}})
+	require.NoError(t, err)
+	require.False(t, resp.OK)
+	require.Contains(t, resp.Error, "exceeds 50000 bytes")
+	require.Empty(t, resp.Eval)
+}
+
+// The parent caps what it reads: a line longer than the cap discards the
+// worker and fails the request; the pool then starts a fresh worker.
+func TestParentOutputCap(t *testing.T) {
+	t.Parallel()
+	exe, err := os.Executable()
+	require.NoError(t, err)
+	p := NewPool(PoolConfig{
+		Exe: exe, Args: []string{"-test.run=TestHelperProcess", "--"}, Size: 1,
+		Limits: host.Limits{MaxSteps: 5_000_000, Timeout: time.Second, MaxOutputBytes: 1024}, Timeout: time.Minute,
+		Env: []string{"GO_WANT_HELPER_PROCESS=1"},
+	})
+	defer p.Close()
+	_, err = p.Do(context.Background(), Request{Op: OpEvaluate, Closure: goodPackage(), Package: pkg(), Limits: host.Limits{MaxSteps: 5_000_000, Timeout: time.Second}})
+	require.ErrorContains(t, err, "exceeds 1024 bytes")
+	resp, err := p.Do(context.Background(), Request{Op: OpEvaluate, Closure: goodPackage(), Package: pkg(), Limits: host.Limits{MaxSteps: 5_000_000, Timeout: time.Second}})
+	require.ErrorContains(t, err, "exceeds 1024 bytes")
+	require.Nil(t, resp)
 }
 
 func TestClosedPool(t *testing.T) {

@@ -1,8 +1,6 @@
 package host
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -16,16 +14,23 @@ import (
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/version"
 )
 
+// file builds a closure file without a path: the map key names it.
 func file(content string) File {
-	sum := sha256.Sum256([]byte(content))
-	return File{Path: "", SHA256: hex.EncodeToString(sum[:]), Content: []byte(content)}
+	f, err := NewFile("x.star", []byte(content))
+	if err != nil {
+		panic(err)
+	}
+	f.Path = ""
+	return f
 }
 
 func files(kv map[string]string) map[string]File {
 	out := map[string]File{}
 	for p, c := range kv {
-		f := file(c)
-		f.Path = p
+		f, err := NewFile(p, []byte(c))
+		if err != nil {
+			panic(err)
+		}
 		out[p] = f
 	}
 	return out
@@ -198,7 +203,6 @@ func TestEvaluate(t *testing.T) {
 	// The extra step is referenced nowhere: passing it in steps clears the diagnostic.
 	c := closure()
 	f := file(strings.Replace(xSrc, "steps = [s_run]", "steps = [s_run, s_extra]", 1))
-	f.Path = "x.star"
 	c[pkg().String()].Files["x.star"] = f
 	res, err = h.Evaluate(c, pkg())
 	require.NoError(t, err)
@@ -228,27 +232,22 @@ func TestEvaluateErrors(t *testing.T) {
 		{"no test is a library, not an error", func(c Closure) { c[pkg().String()].Files["x.star"] = file("x = 1") }, ""},
 		{"expected not a duration", func(c Closure) {
 			f := file(strings.Replace(xSrc, "seconds(double(i.warehouses))", "double(i.warehouses)", 1))
-			f.Path = "x.star"
 			c[pkg().String()].Files["x.star"] = f
 		}, check.CodeEvalFailed},
 		{"stand error", func(c Closure) {
 			f := file(strings.Replace(xSrc, "role(\"db\", count = double(1)", "role(\"db\", count = \"two\"", 1))
-			f.Path = "x.star"
 			c[pkg().String()].Files["x.star"] = f
 		}, check.CodeEvalFailed},
 		{"unknown module", func(c Closure) {
 			f := file("load(\"@nope\", \"x\")")
-			f.Path = "x.star"
 			c[pkg().String()].Files["x.star"] = f
 		}, check.CodeEvalFailed},
 		{"unknown provider", func(c Closure) {
 			f := file("load(\"@provider/yandex\", \"bucket\")")
-			f.Path = "x.star"
 			c[pkg().String()].Files["x.star"] = f
 		}, check.CodeEvalFailed},
 		{"foreign module not in closure", func(c Closure) {
 			f := file("load(\"acme/other@v0/x.star\", \"x\")")
-			f.Path = "x.star"
 			c[pkg().String()].Files["x.star"] = f
 		}, check.CodeEvalFailed},
 	}
@@ -275,7 +274,6 @@ func TestLimits(t *testing.T) {
 	t.Parallel()
 	c := closure()
 	f := file(strings.Replace(xSrc, "def run(ctx, i, st):", "def spin():\n    while True:\n        pass\nspin()\ndef run(ctx, i, st):", 1))
-	f.Path = "x.star"
 	c[pkg().String()].Files["x.star"] = f
 	steps := New(nil, Limits{MaxSteps: 10_000, Timeout: time.Minute})
 	res, err := steps.Evaluate(c, pkg())

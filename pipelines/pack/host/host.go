@@ -21,6 +21,7 @@ import (
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/builtins"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/check"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/decl"
+	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/path"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/testing"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/version"
 )
@@ -40,9 +41,9 @@ var DefaultLimits = Limits{MaxSteps: 50_000_000, Timeout: 60 * time.Second, MaxO
 
 // File is one file of a module in a closure.
 type File struct {
-	Path    string `json:"path"`
-	SHA256  string `json:"sha256"`
-	Content []byte `json:"content"`
+	Path    path.Path `json:"path"`
+	SHA256  string    `json:"sha256"`
+	Content []byte    `json:"content"`
 }
 
 // Module is a pinned module: exact version and every file by hash.
@@ -288,10 +289,32 @@ func copyDict(v any) starlark.StringDict {
 	return out
 }
 
-// NewFile hashes content into a closure file.
-func NewFile(path string, content []byte) File {
+// NewFile hashes content into a closure file; the path must be a valid
+// package path (path.ParsePath), which is what keeps a closure inside its
+// directory.
+func NewFile(name string, content []byte) (File, error) {
+	p, err := path.ParsePath(name)
+	if err != nil {
+		return File{}, err
+	}
 	sum := sha256.Sum256(content)
-	return File{Path: path, SHA256: hex.EncodeToString(sum[:]), Content: content}
+	return File{Path: p, SHA256: hex.EncodeToString(sum[:]), Content: content}, nil
+}
+
+// validateClosure checks every path of every module before an operation
+// touches the files.
+func validateClosure(c Closure) error {
+	for addr, m := range c {
+		for name, f := range m.Files {
+			if _, err := path.ParsePath(name); err != nil {
+				return fmt.Errorf("%s: %w", addr, err)
+			}
+			if f.Path != "" && string(f.Path) != name {
+				return fmt.Errorf("%s: %q: file %q: %w", addr, name, f.Path, path.ErrPath)
+			}
+		}
+	}
+	return nil
 }
 
 // ReadManifest evaluates a package's pack.star alone and returns its

@@ -108,7 +108,13 @@ func (p *Pool) start() (*worker, error) {
 	if err := cmd.Start(); err != nil {
 		return nil, fmt.Errorf("pack worker: %w", err)
 	}
-	w := &worker{cmd: cmd, stdin: stdin, stdout: bufio.NewReaderSize(stdout, 1<<20), err: make(chan error, 1)}
+	// The reader's buffer is the output cap plus one: a longer line makes
+	// ReadSlice fail with ErrBufferFull and the worker is discarded.
+	size := p.cfg.Limits.MaxOutputBytes + 1
+	if size <= 1 {
+		size = 1 << 20
+	}
+	w := &worker{cmd: cmd, stdin: stdin, stdout: bufio.NewReaderSize(stdout, size), err: make(chan error, 1)}
 	go func() { w.err <- cmd.Wait() }()
 	return w, nil
 }
@@ -198,7 +204,11 @@ func (p *Pool) roundTrip(ctx context.Context, w *worker, req Request) (*Response
 	}
 	ch := make(chan read, 1)
 	go func() {
-		line, err := w.stdout.ReadBytes('\n')
+		line, err := w.stdout.ReadSlice('\n')
+		if errors.Is(err, bufio.ErrBufferFull) {
+			ch <- read{err: fmt.Errorf("pack worker: response exceeds %d bytes", p.cfg.Limits.MaxOutputBytes)}
+			return
+		}
 		if err != nil {
 			ch <- read{err: fmt.Errorf("pack worker: read: %w", err)}
 			return

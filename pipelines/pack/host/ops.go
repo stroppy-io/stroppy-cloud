@@ -14,6 +14,7 @@ import (
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/builtins"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/check"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/decl"
+	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/path"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/testing"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/version"
 )
@@ -37,6 +38,9 @@ type EvalResult struct {
 // Evaluate runs the package of the closure from pack.star.
 func (h *Host) Evaluate(closure Closure, pkg version.Module) (*EvalResult, error) {
 	h.reset()
+	if err := validateClosure(closure); err != nil {
+		return nil, err
+	}
 	res := &EvalResult{Stands: map[string]map[string]any{}}
 	packBuiltin, err := builtins.Module(h.Reg, decl.Impls(), abi.ModPack)
 	if err != nil {
@@ -73,6 +77,10 @@ func (h *Host) Evaluate(closure Closure, pkg version.Module) (*EvalResult, error
 	sources := starlarkSources(mod.Files)
 	var tests []*abi.Test
 	for _, export := range m.Exports {
+		if _, err := path.ParsePath(export); err != nil {
+			res.Diagnostics = append(res.Diagnostics, check.Diagnostic{Severity: check.SevError, Code: check.CodeEvalFailed, File: PackFile, Message: fmt.Sprintf("exports: %v", err)})
+			continue
+		}
 		thread, stop, err := h.thread(export, closure, nil)
 		if err != nil {
 			return nil, err
@@ -184,8 +192,8 @@ func sortedKeys(d starlark.StringDict) []string {
 func starlarkSources(files map[string]File) map[string]string {
 	out := map[string]string{}
 	for path, f := range files {
-		if strings.HasSuffix(path, ".star") {
-			out[path] = string(f.Content)
+		if strings.HasSuffix(string(path), ".star") {
+			out[string(path)] = string(f.Content)
 		}
 	}
 	return out
@@ -199,7 +207,7 @@ func readLocales(m *abi.Manifest, files map[string]File) (map[string]map[string]
 	}
 	var diags []check.Diagnostic
 	for path, f := range files {
-		rel, ok := strings.CutPrefix(path, m.Locales+"/")
+		rel, ok := strings.CutPrefix(string(path), m.Locales+"/")
 		if !ok || !strings.HasSuffix(rel, ".json") {
 			continue
 		}
@@ -240,6 +248,9 @@ type TestResult struct {
 // package's files to a temporary directory.
 func (h *Host) TestPackage(closure Closure, pkg version.Module, root string) (*TestResult, error) {
 	h.reset()
+	if err := validateClosure(closure); err != nil {
+		return nil, err
+	}
 	mod := closure[pkg.String()]
 	if mod == nil {
 		return nil, fmt.Errorf("module %s not found in the closure", pkg)
@@ -263,8 +274,15 @@ func (h *Host) TestPackage(closure Closure, pkg version.Module, root string) (*T
 			return nil, err
 		}
 		cleanup = func() { _ = os.RemoveAll(dir) }
-		for path, f := range mod.Files {
-			full := filepath.Join(dir, filepath.FromSlash(path))
+		for name, f := range mod.Files {
+			// The path is validated (path.ParsePath on decoding) and
+			// checked again here: the file must land under the package
+			// directory.
+			full, err := path.Path(name).Under(dir)
+			if err != nil {
+				cleanup()
+				return nil, err
+			}
 			if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
 				cleanup()
 				return nil, err
@@ -325,7 +343,7 @@ func (h *Host) runCase(thread *starlark.Thread, file, name string, fn *starlark.
 func sortedPaths(files map[string]File) []string {
 	out := make([]string, 0, len(files))
 	for p := range files {
-		out = append(out, p)
+		out = append(out, string(p))
 	}
 	sort.Strings(out)
 	return out
