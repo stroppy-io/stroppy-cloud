@@ -357,11 +357,11 @@ func (s *session) input(ctx context.Context, f Frame) {
 	sub, ok := s.subs[f.SubID]
 
 	var (
-		sess *shell.Session
-		id   string
+		sess      *shell.Session
+		sessionID string
 	)
 	if ok {
-		sess, id = sub.shell, sub.sessionID
+		sess, sessionID = sub.shell, sub.sessionID
 	}
 	s.mu.Unlock()
 
@@ -378,7 +378,8 @@ func (s *session) input(ctx context.Context, f Frame) {
 		return
 	}
 
-	if err := sess.Input(ctx, id, shell.Input{Data: []byte(in.Data), Cols: in.Cols, Rows: in.Rows, Close: in.Close}); err != nil {
+	chunk := shell.Input{Data: []byte(in.Data), Cols: in.Cols, Rows: in.Rows, Close: in.Close}
+	if err := sess.Input(ctx, sessionID, chunk); err != nil {
 		s.fail(ctx, f.SubID, errs.Wrap(errs.CodeUnavailable, "shell input", err).Because("shell_input_failed"))
 	}
 }
