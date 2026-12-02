@@ -78,7 +78,7 @@ func evaluate(t *testing.T, src string, preRelease bool, withStand bool) Input {
 	thread := &starlark.Thread{Name: "x"}
 	var m *abi.Manifest
 	defer decl.WithManifest(thread, &m)()
-	g, err := starlark.ExecFileOptions(dialect(), thread, "x.star", src, predeclared(t))
+	g, err := starlark.ExecFileOptions(Dialect(), thread, "x.star", src, predeclared(t))
 	require.NoError(t, err)
 	test, ok := decl.TestOf(g["x"])
 	require.True(t, ok)
@@ -244,7 +244,7 @@ func BenchmarkRun(b *testing.B) {
 	thread := &starlark.Thread{Name: "x"}
 	var m *abi.Manifest
 	defer decl.WithManifest(thread, &m)()
-	g, err := starlark.ExecFileOptions(dialect(), thread, "x.star", base, predeclared(b))
+	g, err := starlark.ExecFileOptions(Dialect(), thread, "x.star", base, predeclared(b))
 	if err != nil {
 		b.Fatal(err)
 	}

@@ -362,3 +362,28 @@ func BenchmarkEvaluate(b *testing.B) {
 		_ = res
 	}
 }
+
+// A syntax error in an export is reported at its position (the parser
+// returns its error by value).
+func TestSyntaxErrorPosition(t *testing.T) {
+	t.Parallel()
+	h := New(nil, DefaultLimits())
+	c := closure(t)
+	broken, _ := c.Get("stroppy/x@v0")
+	broken.Files["x.star"] = file(t, "def broken(:\n    pass\n")
+
+	res, err := h.Evaluate(c, pkg())
+	require.NoError(t, err)
+
+	position := check.Diagnostic{}
+	for _, d := range res.Diagnostics {
+		if d.File == "x.star" {
+			position = d
+		}
+	}
+
+	require.Equal(t, "x.star", position.File)
+	require.Equal(t, 1, position.Line)
+	require.Positive(t, position.Col)
+	require.Equal(t, check.CodeEvalFailed, position.Code)
+}

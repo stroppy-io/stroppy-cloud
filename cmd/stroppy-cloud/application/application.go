@@ -22,6 +22,7 @@ import (
 	"github.com/stroppy-io/stroppy-cloud/internal/infrastructure/kratos/courier"
 	"github.com/stroppy-io/stroppy-cloud/internal/oas"
 	transport "github.com/stroppy-io/stroppy-cloud/internal/transport/http"
+	lsptransport "github.com/stroppy-io/stroppy-cloud/internal/transport/lsp"
 	"github.com/stroppy-io/stroppy-cloud/internal/transport/ws"
 	"github.com/stroppy-io/stroppy-cloud/web"
 )
@@ -161,6 +162,16 @@ func (a *Application) handler() (http.Handler, error) {
 // httpHandler is the transport over an already-built verifier: the API
 // server, the SPA and the probes. Tests build it with a verifier of their
 // own.
+// lspDoor is the web editor's language server: the same server the CLI
+// serves over stdio, over a WebSocket, for a package version of the
+// registry.
+func (a *Application) lspDoor(verifier api.Verifier, handler *api.Handler) http.Handler {
+	door := lsptransport.New(verifier, api.NewPackOpener(handler), a.log)
+	door.Origins = a.cfg.HTTP.CORSOrigins
+
+	return door
+}
+
 func (a *Application) httpHandler(verifier api.Verifier) (http.Handler, error) {
 	handler := api.New(api.Deps{
 		Profiles:  a.services.Profiles,
@@ -226,6 +237,7 @@ func (a *Application) httpHandler(verifier api.Verifier) (http.Handler, error) {
 	return transport.New(transport.Deps{
 		API:            api.AcceptMiddleware(apiServer),
 		WS:             socket,
+		LSP:            a.lspDoor(verifier, handler),
 		KratosUpstream: kratosUpstream,
 		PublicConfig:   a.publicConfig(),
 		SPA:            dist,

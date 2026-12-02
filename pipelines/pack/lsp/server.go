@@ -1,0 +1,538 @@
+package lsp
+
+import (
+	"context"
+	"fmt"
+	"strconv"
+	"strings"
+	"sync/atomic"
+
+	"github.com/go-json-experiment/json"
+	"go.lsp.dev/protocol"
+	"go.lsp.dev/uri"
+	"go.starlark.net/syntax"
+
+	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/check"
+)
+
+// Command name of «pack test».
+const CommandPackTest = "stroppy.packTest"
+
+// Session is one editor connection: the workspace as the client holds it
+// and the client to push diagnostics and messages to.
+type Session struct {
+	protocol.UnimplementedServer
+	// ws is the workspace; named, since its methods share the protocol's names.
+	ws *Workspace
+	// Root is the path every package file's document sits under: the
+	// package directory for stdio, a virtual one for the web.
+	Root string
+	// Command runs «pack test» for a test file ("" = the whole package)
+	// and returns the verdict to show; nil hides the lens.
+	Command func(ctx context.Context, file string) (string, error)
+	// Limits bound the live checks; zero means the host's defaults.
+
+	client  protocol.Client
+	stopped atomic.Bool
+}
+
+// Compile-time check of the server interface.
+var _ protocol.Server = (*Session)(nil)
+
+// Initialize answers with the server's capabilities.
+func (s *Session) Initialize(context.Context, *protocol.InitializeParams) (*protocol.InitializeResult, error) {
+	kind := protocol.TextDocumentSyncKindFull
+	open := true
+
+	return &protocol.InitializeResult{
+		Capabilities: protocol.ServerCapabilities{
+			PositionEncoding:   protocol.PositionEncodingKindUTF8,
+			TextDocumentSync:   &protocol.TextDocumentSyncOptions{OpenClose: &open, Change: &kind},
+			CompletionProvider: &protocol.CompletionOptions{TriggerCharacters: []string{".", "(", "="}},
+			HoverProvider:      protocol.Boolean(true),
+			SignatureHelpProvider: &protocol.SignatureHelpOptions{
+				TriggerCharacters: []string{"(", ","}, RetriggerCharacters: []string{","},
+			},
+			DefinitionProvider:         protocol.Boolean(true),
+			ReferencesProvider:         protocol.Boolean(true),
+			RenameProvider:             &protocol.RenameOptions{PrepareProvider: &open},
+			DocumentSymbolProvider:     protocol.Boolean(true),
+			SemanticTokensProvider:     &protocol.SemanticTokensOptions{Legend: legend(), Full: protocol.Boolean(true)},
+			InlayHintProvider:          protocol.Boolean(true),
+			CodeLensProvider:           &protocol.CodeLensOptions{},
+			DocumentFormattingProvider: protocol.Boolean(true),
+			ExecuteCommandProvider:     protocol.ExecuteCommandOptions{Commands: []string{CommandPackTest}},
+		},
+		ServerInfo: protocol.ServerInfo{Name: "stroppy-pack", Version: protocol.NewOptional("0.8")},
+	}, nil
+}
+
+// legend is the semantic token legend the server declares.
+func legend() protocol.SemanticTokensLegend {
+	return protocol.SemanticTokensLegend{TokenTypes: Legend(), TokenModifiers: []string{}}
+}
+
+// Initialized is the client's acknowledgement; nothing to do.
+func (s *Session) Initialized(context.Context, *protocol.InitializedParams) error { return nil }
+
+// Shutdown marks a clean stop.
+func (s *Session) Shutdown(ctx context.Context) error {
+	_, cancel := context.WithCancel(ctx)
+	defer cancel()
+
+	s.stopped.Store(true)
+
+	return nil
+}
+
+// Exit is the client's last word; the connection closes after it.
+func (s *Session) Exit(ctx context.Context) error {
+	_, cancel := context.WithCancel(ctx)
+	defer cancel()
+
+	return nil
+}
+
+// DidOpen takes the client's text of a file and checks it.
+func (s *Session) DidOpen(ctx context.Context, params *protocol.DidOpenTextDocumentParams) error {
+	s.ws.Set(s.path(params.TextDocument.URI), params.TextDocument.Text)
+
+	return s.publish(ctx, params.TextDocument.URI)
+}
+
+// DidChange takes the client's last text of a file (full sync) and checks it.
+func (s *Session) DidChange(ctx context.Context, params *protocol.DidChangeTextDocumentParams) error {
+	if len(params.ContentChanges) == 0 {
+		return nil
+	}
+
+	event := params.ContentChanges[len(params.ContentChanges)-1]
+
+	// Full sync: the client sends the whole document.
+	switch change := event.(type) {
+	case *protocol.TextDocumentContentChangeWholeDocument:
+		s.ws.Set(s.path(params.TextDocument.URI), change.Text)
+	default:
+		return nil
+	}
+
+	return s.publish(ctx, params.TextDocument.URI)
+}
+
+// DidClose keeps the file as last held: the closure still needs it.
+func (s *Session) DidClose(context.Context, *protocol.DidCloseTextDocumentParams) error { return nil }
+
+// publish pushes the live diagnostics of one document.
+func (s *Session) publish(ctx context.Context, document uri.URI) error {
+	if s.client == nil {
+		return nil
+	}
+
+	diagnostics, err := s.ws.Check(ctx)
+	if err != nil {
+		return err
+	}
+
+	out := make([]protocol.Diagnostic, 0, len(diagnostics))
+	for _, d := range diagnostics {
+		if s.docURI(d.File) != document {
+			continue
+		}
+
+		out = append(out, s.diagnostic(d))
+	}
+
+	params := &protocol.PublishDiagnosticsParams{URI: document, Diagnostics: out}
+	if err := s.client.PublishDiagnostics(ctx, params); err != nil {
+		return fmt.Errorf("lsp: publish diagnostics: %w", err)
+	}
+
+	return nil
+}
+
+// path is a document's package path.
+func (s *Session) path(document uri.URI) string {
+	return strings.TrimPrefix(document.FsPath(), s.Root+"/")
+}
+
+// docURI is a package file's document.
+func (s *Session) docURI(file string) uri.URI { return uri.File(s.Root + "/" + file) }
+
+// diagnostic is one finding on the wire.
+func (s *Session) diagnostic(finding Diagnostic) protocol.Diagnostic {
+	severity := protocol.DiagnosticSeverityError
+	if finding.Severity == check.SevWarning {
+		severity = protocol.DiagnosticSeverityWarning
+	}
+
+	start := protocol.Position{Line: wire32(nonnegative(finding.Line - 1))}
+	if finding.Col > 0 {
+		start = s.pos(syntax.Position{Line: finding.Line, Col: finding.Col})
+	}
+
+	end := start
+	end.Character++
+
+	return protocol.Diagnostic{
+		Range: protocol.Range{Start: start, End: end}, Severity: severity, Code: protocol.String(finding.Code),
+		Source: protocol.NewOptional("stroppy"), Message: protocol.String(finding.Message),
+	}
+}
+
+// Hover documents the name under the cursor.
+func (s *Session) Hover(_ context.Context, params *protocol.HoverParams) (*protocol.Hover, error) {
+	file, at, ok := s.at(params.TextDocumentPositionParams)
+	if !ok {
+		return nil, nil
+	}
+
+	hover, found := s.ws.Hover(file, at)
+	if !found {
+		return nil, nil
+	}
+
+	hoverRange := protocol.Range{
+		Start: s.pos(syntax.Position{Line: hover.Pos.Line, Col: hover.Pos.Col}),
+		End:   s.pos(syntax.Position{Line: hover.End.Line, Col: hover.End.Col}),
+	}
+
+	contents := &protocol.MarkupContent{Kind: protocol.MarkupKindMarkdown, Value: hover.Contents}
+
+	return &protocol.Hover{Contents: contents, Range: &hoverRange}, nil
+}
+
+// Completion is what fits at the cursor.
+func (s *Session) Completion(_ context.Context, params *protocol.CompletionParams) (protocol.CompletionResult, error) {
+	file, at, ok := s.at(params.TextDocumentPositionParams)
+	if !ok {
+		return nil, nil
+	}
+
+	items := s.ws.Complete(file, at)
+	out := make([]protocol.CompletionItem, 0, len(items))
+
+	for _, item := range items {
+		out = append(out, protocol.CompletionItem{
+			Label: item.Label, Kind: completionKind(item.Kind), Detail: protocol.NewOptional(item.Detail),
+			Documentation: &protocol.MarkupContent{Kind: protocol.MarkupKindMarkdown, Value: item.Doc},
+		})
+	}
+
+	return &protocol.CompletionList{IsIncomplete: false, Items: out}, nil
+}
+
+// completionKind maps the server's symbol kinds to the protocol's.
+func completionKind(kind SymbolKind) protocol.CompletionItemKind {
+	switch kind {
+	case KindFunction:
+		return protocol.CompletionItemKindFunction
+	case KindObject, KindLoaded:
+		return protocol.CompletionItemKindField
+	default:
+		return protocol.CompletionItemKindVariable
+	}
+}
+
+// SignatureHelp documents the call the cursor is in.
+func (s *Session) SignatureHelp(
+	_ context.Context, params *protocol.SignatureHelpParams,
+) (*protocol.SignatureHelp, error) {
+	file, at, ok := s.at(params.TextDocumentPositionParams)
+	if !ok {
+		return nil, nil
+	}
+
+	sig, found := s.ws.SignatureHelp(file, at)
+	if !found {
+		return nil, nil
+	}
+
+	parameters := make([]protocol.ParameterInformation, 0, len(sig.Builtin.Params))
+	for _, param := range sig.Builtin.Params {
+		parameters = append(parameters, protocol.ParameterInformation{Label: protocol.String(param.Render())})
+	}
+
+	active := wire32(nonnegative(clamp32(sig.Active)))
+	activeSignature := uint32(0)
+
+	return &protocol.SignatureHelp{
+		Signatures: []protocol.SignatureInformation{{
+			Label:         sig.Builtin.Signature(),
+			Documentation: &protocol.MarkupContent{Kind: protocol.MarkupKindMarkdown, Value: sig.Builtin.Doc},
+			Parameters:    parameters,
+		}},
+		ActiveSignature: &activeSignature, ActiveParameter: protocol.NewNullable(active),
+	}, nil
+}
+
+// Definition jumps to the definition.
+func (s *Session) Definition(_ context.Context, params *protocol.DefinitionParams) (protocol.DefinitionResult, error) {
+	file, at, ok := s.at(params.TextDocumentPositionParams)
+	if !ok {
+		return protocol.LocationSlice{}, nil
+	}
+
+	def, found := s.ws.Definition(file, at)
+	if !found {
+		return protocol.LocationSlice{}, nil
+	}
+
+	return LocationSlice{s.location(def)}, nil
+}
+
+// LocationSlice is a definition result of locations (the protocol's union).
+type LocationSlice = protocol.LocationSlice
+
+// location is a workspace location on the wire.
+func (s *Session) location(loc Location) protocol.Location {
+	at := s.pos(syntax.Position{Line: loc.Pos.Line, Col: loc.Pos.Col})
+	end := at
+	end.Character++
+
+	return protocol.Location{URI: s.docURI(loc.File), Range: protocol.Range{Start: at, End: end}}
+}
+
+// References are every use across the package.
+func (s *Session) References(_ context.Context, params *protocol.ReferenceParams) ([]protocol.Location, error) {
+	file, at, ok := s.at(params.TextDocumentPositionParams)
+	if !ok {
+		return nil, nil
+	}
+
+	refs := s.ws.References(file, at)
+
+	out := make([]protocol.Location, 0, len(refs))
+	for _, ref := range refs {
+		out = append(out, s.location(ref))
+	}
+
+	return out, nil
+}
+
+// PrepareRename is the range a rename edits at the cursor.
+func (s *Session) PrepareRename(
+	_ context.Context, params *protocol.PrepareRenameParams,
+) (protocol.PrepareRenameResult, error) {
+	file, at, ok := s.at(params.TextDocumentPositionParams)
+	if !ok {
+		return nil, nil
+	}
+
+	edits := s.ws.Rename(file, at, s.ws.Text(file))
+	if len(edits) == 0 {
+		return nil, nil
+	}
+
+	return &protocol.Range{
+		Start: s.pos(syntax.Position{Line: edits[0].Start.Line, Col: edits[0].Start.Col}),
+		End:   s.pos(syntax.Position{Line: edits[0].End.Line, Col: edits[0].End.Col}),
+	}, nil
+}
+
+// Rename edits the name everywhere the package uses it.
+func (s *Session) Rename(_ context.Context, params *protocol.RenameParams) (*protocol.WorkspaceEdit, error) {
+	file, at, ok := s.at(params.TextDocumentPositionParams)
+	if !ok {
+		return nil, nil
+	}
+
+	edits := s.ws.Rename(file, at, params.NewName)
+	changes := map[uri.URI][]protocol.TextEdit{}
+
+	for _, edit := range edits {
+		changes[s.docURI(edit.File)] = append(changes[s.docURI(edit.File)], protocol.TextEdit{
+			Range: protocol.Range{
+				Start: s.pos(syntax.Position{Line: edit.Start.Line, Col: edit.Start.Col}),
+				End:   s.pos(syntax.Position{Line: edit.End.Line, Col: edit.End.Col}),
+			},
+			NewText: edit.Text,
+		})
+	}
+
+	return &protocol.WorkspaceEdit{Changes: changes}, nil
+}
+
+// DocumentSymbol is the outline.
+func (s *Session) DocumentSymbol(
+	_ context.Context, params *protocol.DocumentSymbolParams,
+) (protocol.DocumentSymbolResult, error) {
+	file := s.path(params.TextDocument.URI)
+	if _, known := s.ws.Index(file); !known {
+		return nil, nil
+	}
+
+	symbols := s.ws.Symbols(file)
+	out := make([]protocol.DocumentSymbol, 0, len(symbols))
+
+	for _, sym := range symbols {
+		name := s.pos(syntax.Position{Line: sym.Pos.Line, Col: sym.Pos.Col})
+
+		out = append(out, protocol.DocumentSymbol{
+			Name: sym.Name, Detail: &sym.Detail, Kind: symbolKind(sym.Kind),
+			Range: protocol.Range{
+				Start: s.pos(syntax.Position{Line: sym.Pos.Line, Col: sym.Pos.Col}),
+				End:   s.pos(syntax.Position{Line: sym.End.Line, Col: sym.End.Col}),
+			},
+			SelectionRange: protocol.Range{
+				Start: name, End: s.pos(syntax.Position{Line: sym.Pos.Line, Col: sym.Pos.Col + clamp32(len(sym.Name))}),
+			},
+		})
+	}
+
+	return protocol.DocumentSymbolSlice(out), nil
+}
+
+// symbolKind maps the server's kinds to the protocol's.
+func symbolKind(kind SymbolKind) protocol.SymbolKind {
+	switch kind {
+	case KindFunction:
+		return protocol.SymbolKindFunction
+	case KindObject:
+		return protocol.SymbolKindClass
+	case KindLoaded:
+		return protocol.SymbolKindModule
+	default:
+		return protocol.SymbolKindVariable
+	}
+}
+
+// SemanticTokensFull highlights the file.
+func (s *Session) SemanticTokensFull(
+	_ context.Context, params *protocol.SemanticTokensParams,
+) (*protocol.SemanticTokens, error) {
+	return &protocol.SemanticTokens{Data: Encode(s.ws.Tokens(s.path(params.TextDocument.URI)))}, nil
+}
+
+// InlayHint shows the defaults of omitted parameters.
+func (s *Session) InlayHint(_ context.Context, params *protocol.InlayHintParams) ([]protocol.InlayHint, error) {
+	file := s.path(params.TextDocument.URI)
+	inlays := s.ws.Inlays(file)
+	out := make([]protocol.InlayHint, 0, len(inlays))
+
+	for _, inlay := range inlays {
+		kind := protocol.InlayHintKindParameter
+
+		out = append(out, protocol.InlayHint{
+			Position: s.pos(syntax.Position{Line: inlay.Pos.Line, Col: inlay.Pos.Col}),
+			Label:    protocol.String(strings.TrimSuffix(inlay.Text, ", ")), Kind: kind,
+		})
+	}
+
+	return out, nil
+}
+
+// CodeLens offers «pack test» on the test cases and the test declaration.
+func (s *Session) CodeLens(_ context.Context, params *protocol.CodeLensParams) ([]protocol.CodeLens, error) {
+	if s.Command == nil {
+		return nil, nil
+	}
+
+	file := s.path(params.TextDocument.URI)
+	lenses := s.ws.CodeLenses(file)
+	out := make([]protocol.CodeLens, 0, len(lenses))
+
+	for _, lens := range lenses {
+		target := lens.File
+		if target == "" {
+			target = file
+		}
+
+		at := s.pos(syntax.Position{Line: lens.Pos.Line, Col: lens.Pos.Col})
+
+		out = append(out, protocol.CodeLens{
+			Range: protocol.Range{Start: at, End: s.pos(syntax.Position{Line: lens.Pos.Line, Col: lens.Pos.Col + 1})},
+			Command: protocol.Command{
+				Title: "pack test", Command: CommandPackTest, Arguments: []protocol.LSPAny{protocol.LSPAny(strconv.Quote(target))},
+			},
+		})
+	}
+
+	return out, nil
+}
+
+// ExecuteCommand runs «pack test» and shows the verdict.
+func (s *Session) ExecuteCommand(ctx context.Context, params *protocol.ExecuteCommandParams) (protocol.LSPAny, error) {
+	if params.Command != CommandPackTest || s.Command == nil || len(params.Arguments) == 0 {
+		return nil, nil
+	}
+
+	var target string
+	if err := json.Unmarshal(params.Arguments[0], &target); err != nil {
+		return nil, fmt.Errorf("lsp: command argument: %w", err)
+	}
+
+	verdict, err := s.Command(ctx, target)
+	if err != nil {
+		return nil, err
+	}
+
+	message := &protocol.ShowMessageParams{Type: protocol.MessageTypeInfo, Message: verdict}
+	if err := s.client.ShowMessage(ctx, message); err != nil {
+		return nil, fmt.Errorf("lsp: show message: %w", err)
+	}
+
+	return nil, nil
+}
+
+// Formatting reformats the file when buildifier can parse it.
+func (s *Session) Formatting(
+	_ context.Context, params *protocol.DocumentFormattingParams,
+) ([]protocol.TextEdit, error) {
+	file := s.path(params.TextDocument.URI)
+	text := s.ws.Text(file)
+
+	result := Format(text)
+	if !result.Formatted || result.Text == text {
+		return nil, nil
+	}
+
+	return []protocol.TextEdit{{Range: wholeDocument(text), NewText: result.Text}}, nil
+}
+
+// wholeDocument is the range covering all of a text.
+func wholeDocument(text string) protocol.Range {
+	lines := strings.Split(text, "\n")
+
+	return protocol.Range{
+		Start: protocol.Position{Line: 0, Character: 0},
+		End:   protocol.Position{Line: wire32(clamp32(len(lines) - 1)), Character: wire32(clamp32(len(lines[len(lines)-1])))},
+	}
+}
+
+// pos is a parser position on the wire: 0-based line, UTF-8 byte column
+// (the server declares UTF-8 position encoding).
+func (s *Session) pos(at syntax.Position) protocol.Position {
+	return protocol.Position{Line: wire32(nonnegative(at.Line - 1)), Character: wire32(nonnegative(at.Col - 1))}
+}
+
+// at is the file and parser position of a document position.
+func (s *Session) at(params protocol.TextDocumentPositionParams) (string, syntax.Position, bool) {
+	file := s.path(params.TextDocument.URI)
+	if _, known := s.ws.Index(file); !known {
+		return "", syntax.Position{}, false
+	}
+
+	at := syntax.Position{Line: clamp32(int(params.Position.Line + 1)), Col: clamp32(int(params.Position.Character + 1))}
+
+	return file, at, true
+}
+
+// nonnegative clamps a column or line at zero.
+func nonnegative(v int32) int32 { return max(v, 0) }
+
+// wire32 is a non-negative int32 as the protocol's number (a delta is
+// never negative: tokens and positions come in order).
+func wire32(v int32) uint32 {
+	if v < 0 {
+		return 0
+	}
+
+	return uint32(v)
+}
+
+// Symbols (a workspace-wide symbol search) is not offered: a package's
+// symbols are its documents'. Defined to settle the name the embedded
+// workspace shares with the protocol.
+func (s *Session) Symbols(context.Context, *protocol.WorkspaceSymbolParams) (protocol.WorkspaceSymbolResult, error) {
+	return nil, nil
+}

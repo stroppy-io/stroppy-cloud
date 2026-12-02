@@ -27,6 +27,9 @@ type Deps struct {
 	API http.Handler
 	// WS is the WebSocket at /api/v1/ws; nil = not mounted.
 	WS http.Handler
+	// LSP is the language server's WebSocket at /api/v1/t/{slug}/packs/lsp;
+	// nil = not mounted.
+	LSP http.Handler
 	// KratosUpstream is the Kratos public URL proxied under /v1: the SPA's
 	// browser flows (login, registration, whoami) stay same-origin, so
 	// their cookies need no cross-site games. Empty = not mounted.
@@ -91,6 +94,10 @@ func New(d Deps) (http.Handler, error) {
 	// middleware's recorder unwraps to the hijacker).
 	if d.WS != nil {
 		r.Handle(apiPrefix+"/v1/ws", d.WS)
+	}
+
+	if d.LSP != nil {
+		r.Handle(apiPrefix+"/v1/t/{slug}/packs/lsp", d.LSP)
 	}
 	// The API: otelhttp names the server span after the route; ogen adds
 	// the operation-level span underneath.

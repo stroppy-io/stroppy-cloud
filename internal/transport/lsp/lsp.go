@@ -1,0 +1,205 @@
+// Package lsp is the language server's WebSocket door: the web editor
+// speaks LSP to the same server the CLI serves over stdio. The socket
+// carries the protocol's header framing; a client opens
+// /api/v1/t/{slug}/packs/lsp?owner=O&name=N&version=V with its token
+// (Bearer or ?token=, as the event socket) and the server runs the session
+// for that package version: its dependencies read-only from the registry,
+// the version's files as the initial documents.
+package lsp
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/http"
+	"strings"
+
+	"github.com/coder/websocket"
+	"go.lsp.dev/jsonrpc2"
+
+	"github.com/gopherex/xlog"
+
+	"github.com/stroppy-io/stroppy-cloud/internal/domain/auth"
+	"github.com/stroppy-io/stroppy-cloud/internal/domain/tenant"
+	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/lsp"
+	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/version"
+)
+
+// Verifier resolves a bearer token.
+type Verifier interface {
+	Verify(ctx context.Context, token string) (auth.Actor, error)
+}
+
+// Opener is what a session needs from the registry: the tenant membership
+// rule, the package's closure and files, and a live check (the §7.3
+// checks and the tests) of files as the editor holds them.
+type Opener interface {
+	// Tenant resolves the tenant for a verified actor and refuses a
+	// non-member.
+	Tenant(ctx context.Context, actor auth.Actor, tenantSlug string) (tenant.Tenant, error)
+	// Open resolves the package version's closure for the tenant and
+	// returns it with the version's files.
+	Open(ctx context.Context, actor auth.Actor, tenantSlug string, pkg version.Module, ver string) (lsp.Options, error)
+	// Check runs the publication checks and the tests over the session's
+	// files and returns the verdict as text.
+	Check(ctx context.Context, actor auth.Actor, tenantSlug string, opts lsp.Options, file string) (string, error)
+}
+
+// Handler is the LSP WebSocket door.
+type Handler struct {
+	verifier Verifier
+	opener   Opener
+	log      *xlog.Logger
+	// Origins are allowed WebSocket origins (nil = any).
+	Origins []string
+}
+
+// New builds the door.
+func New(verifier Verifier, opener Opener, log *xlog.Logger) *Handler {
+	return &Handler{verifier: verifier, opener: opener, log: log}
+}
+
+// ServeHTTP validates the request and runs one session.
+func (h *Handler) ServeHTTP(response http.ResponseWriter, request *http.Request) {
+	slug, ok := slugFromPath(request.URL.Path)
+	if !ok {
+		http.Error(response, "not an lsp path", http.StatusNotFound)
+
+		return
+	}
+
+	query := request.URL.Query()
+
+	owner, name, ver := query.Get("owner"), query.Get("name"), query.Get("version")
+	if owner == "" || name == "" || ver == "" {
+		http.Error(response, "owner, name and version are required", http.StatusBadRequest)
+
+		return
+	}
+
+	h.serve(response, request, slug, owner, name, ver)
+}
+
+// serve authenticates and runs one session until the client goes away.
+func (h *Handler) serve(response http.ResponseWriter, request *http.Request, slug, owner, name, ver string) {
+	query := request.URL.Query()
+
+	token := strings.TrimPrefix(request.Header.Get("Authorization"), "Bearer ")
+	if token == "" {
+		token = query.Get("token")
+	}
+
+	actor, err := h.verifier.Verify(request.Context(), token)
+	if err != nil {
+		http.Error(response, "unauthenticated", http.StatusUnauthorized)
+
+		return
+	}
+
+	// Membership before the upgrade: a caller outside the tenant never
+	// gets a socket, whatever it asks for afterwards.
+	if _, err := h.opener.Tenant(request.Context(), actor, slug); err != nil {
+		h.log.Warn("lsp door refused: " + err.Error())
+		http.Error(response, "forbidden", http.StatusForbidden)
+
+		return
+	}
+
+	pkg, err := version.ParseModule(fmt.Sprintf("%s/%s@v0", owner, name))
+	if err != nil {
+		http.Error(response, err.Error(), http.StatusBadRequest)
+
+		return
+	}
+
+	opts, err := h.opener.Open(request.Context(), actor, slug, pkg, ver)
+	if err != nil {
+		http.Error(response, err.Error(), http.StatusNotFound)
+
+		return
+	}
+
+	opts.Command = func(ctx context.Context, file string) (string, error) {
+		return h.opener.Check(ctx, actor, slug, opts, file)
+	}
+
+	// Every request on the session proves the token is still valid and the
+	// caller still a member: a revoked token ends the session at its next
+	// request, not at the next reconnect.
+	opts.Reauth = func(ctx context.Context) error {
+		current, err := h.verifier.Verify(ctx, token)
+		if err != nil {
+			return err
+		}
+
+		_, err = h.opener.Tenant(ctx, current, slug)
+
+		return err
+	}
+
+	opts.Root = "/packs/" + pkg.String() + "/" + ver
+
+	socket, err := websocket.Accept(response, request, &websocket.AcceptOptions{OriginPatterns: h.Origins})
+	if err != nil {
+		return
+	}
+
+	ctx, cancel := context.WithCancel(request.Context())
+	defer cancel()
+
+	go func() { <-ctx.Done(); _ = socket.Close(websocket.StatusGoingAway, "server shutdown") }()
+
+	err = lsp.Serve(ctx, jsonrpc2.NewHeaderStream(socketIO{socket: socket}), opts)
+	if err != nil && !errors.Is(err, lsp.ErrClosed) {
+		h.log.Warn("lsp session: " + err.Error())
+	}
+}
+
+// slugFromPath reads the tenant slug of /api/v1/t/{slug}/packs/lsp.
+func slugFromPath(path string) (string, bool) {
+	const mark = "/api/v1/t/"
+
+	at := strings.Index(path, mark)
+	if at < 0 {
+		return "", false
+	}
+
+	rest := path[at+len(mark):]
+
+	slash := strings.IndexByte(rest, '/')
+	if slash <= 0 || rest[slash:] != "/packs/lsp" {
+		return "", false
+	}
+
+	return rest[:slash], true
+}
+
+// socketIO is a WebSocket as a byte stream: each read delivers one
+// message, the header framing reassembles the lines.
+type socketIO struct{ socket *websocket.Conn }
+
+func (s socketIO) Read(buf []byte) (int, error) {
+	_, raw, err := s.socket.Read(context.Background())
+	if err != nil {
+		return 0, fmt.Errorf("lsp socket read: %w", err)
+	}
+
+	return copy(buf, raw), nil
+}
+
+func (s socketIO) Write(buf []byte) (int, error) {
+	err := s.socket.Write(context.Background(), websocket.MessageText, buf)
+	if err != nil {
+		return 0, fmt.Errorf("lsp socket write: %w", err)
+	}
+
+	return len(buf), nil
+}
+
+func (s socketIO) Close() error {
+	if err := s.socket.Close(websocket.StatusNormalClosure, "done"); err != nil {
+		return fmt.Errorf("lsp socket close: %w", err)
+	}
+
+	return nil
+}

@@ -460,8 +460,9 @@ func ReadManifest(files map[string]File) (*abi.Manifest, error) {
 func errorDiagnostic(err error) check.Diagnostic {
 	diag := check.Diagnostic{Severity: check.SevError, Code: check.CodeEvalFailed}
 
+	// The parser returns its Error by value; the evaluator by pointer.
 	var (
-		syntaxErr *syntax.Error
+		syntaxErr syntax.Error
 		evalErr   *starlark.EvalError
 	)
 

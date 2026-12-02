@@ -1020,15 +1020,49 @@ func (ch *checker) placeholders(key string) []string {
 
 var placeholderRe = regexp.MustCompile(`\{([a-z][a-z0-9_]*)\}`)
 
+// callName is a call's callee as written: `step`, `ctx.fail`, `input.int`.
+func callName(call *syntax.CallExpr) string {
+	switch fn := call.Fn.(type) {
+	case *syntax.Ident:
+		return fn.Name
+	case *syntax.DotExpr:
+		if base, isIdent := fn.X.(*syntax.Ident); isIdent {
+			return base.Name + "." + fn.Name.Name
+		}
+	}
+
+	return ""
+}
+
+// abiParams are the keyword parameters of a builtin the declarations do
+// not describe: ctx.fail's `cause` is the ABI's own, not a placeholder of
+// the failure's text.
+func abiParams(name string) map[string]bool {
+	out := map[string]bool{}
+
+	for _, module := range abi.Default().Modules {
+		for _, builtin := range module.Builtins {
+			if builtin.Name == name {
+				for _, param := range builtin.Params {
+					out[param.Name] = true
+				}
+			}
+		}
+	}
+
+	return out
+}
+
 // compareParams reports a keyword set that differs from the declared one.
 func (ch *checker) compareParams(
 	file string, pos syntax.Position, where string, declared []string, call *syntax.CallExpr,
 ) {
 	given := map[string]bool{}
+	builtinParams := abiParams(callName(call))
 
 	for _, kw := range kwargsOf(call) {
 		if kv, isKw := kw.(*syntax.BinaryExpr); isKw {
-			if n, isIdent := kv.X.(*syntax.Ident); isIdent {
+			if n, isIdent := kv.X.(*syntax.Ident); isIdent && !builtinParams[n.Name] {
 				given[n.Name] = true
 			}
 		}
@@ -1197,7 +1231,7 @@ func (ch *checker) namesIn(expr syntax.Expr, visit func(name string) bool) {
 // parse parses a package file with the platform's dialect; a syntax
 // error yields no tree (the host reports it).
 func parse(file, src string) (*syntax.File, error) {
-	tree, err := dialect().Parse(file, src, 0)
+	tree, err := Dialect().Parse(file, src, 0)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", file, err)
 	}
@@ -1206,7 +1240,9 @@ func parse(file, src string) (*syntax.File, error) {
 }
 
 // dialect is the Starlark every package file is written in (the host's).
-func dialect() *syntax.FileOptions {
+// Dialect is the Starlark every package file is written in (the host's):
+// sets, while loops and top-level control flow on, global reassignment off.
+func Dialect() *syntax.FileOptions {
 	return &syntax.FileOptions{Set: true, While: true, TopLevelControl: true}
 }
 

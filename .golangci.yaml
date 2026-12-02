@@ -232,7 +232,7 @@ linters:
         text: "G704"
       # A Starlark builtin body returns starlark.Value: the library's own
       # signature, not a design choice of ours.
-      - path: pipelines/pack/(abi|decl|testing|ctx|builtins|host|exec)/.*\.go
+      - path: pipelines/pack/(abi|decl|testing|ctx|builtins|host|exec|lsp)/.*\.go
         linters:
           - ireturn
       # A worker process outlives every request: its context is the pool's
@@ -241,6 +241,11 @@ linters:
       - path: pipelines/pack/exec/exec\.go
         linters:
           - contextcheck
+      # LSP: a nil result with a nil error is the protocol's own "nothing
+      # here" answer (a hover, a definition...), not a failure.
+      - path: pipelines/pack/lsp/server\.go
+        linters:
+          - nilnil
       # The ABI table is data: one literal per module, a thousand lines of
       # it, split per module already.
       - path: pipelines/pack/abi/modules\.go

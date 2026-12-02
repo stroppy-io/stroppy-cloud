@@ -18,6 +18,7 @@ import (
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/abi"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/exec"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/host"
+	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/lsp"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/resolve"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/version"
 )
@@ -63,6 +64,8 @@ func Pack(args []string, stdout, stderr io.Writer) error {
 		err = packTest(args[1:], stdout, stderr)
 	case "publish":
 		err = packPublish(args[1:], stdout, stderr)
+	case "lsp":
+		err = packLSP(args[1:])
 	case "-h", "--help", "help":
 		return usage(stdout)
 	default:
@@ -82,7 +85,8 @@ func usage(out io.Writer) error {
   new <owner/name> [dir]      write a package template
   test [dir] [--packs DIR]    run the *_test.star against the packs/ tree
   publish [dir] --server URL --token T
-                               publish to the registry (version from pack.star)`)
+                               publish to the registry (version from pack.star)
+  lsp [dir] [--packs DIR]        the language server over stdio (an editor starts it)`)
 
 	return nil
 }
@@ -151,33 +155,33 @@ func packsTree(flagged, dir string) (string, error) {
 }
 
 // resolveDir resolves a package directory against a packs/ tree.
-func resolveDir(dir, packs string) (*resolve.Result, string, error) {
+func resolveDir(dir, packs string) (*resolve.Result, error) {
 	files, err := resolve.ReadDir(dir)
 	if err != nil {
-		return nil, "", err
+		return nil, err
 	}
 
 	manifest, err := host.ReadManifest(files)
 	if err != nil {
-		return nil, "", fmt.Errorf("%s: %w", dir, err)
+		return nil, fmt.Errorf("%s: %w", dir, err)
 	}
 
 	ver, err := version.Parse(manifest.Version)
 	if err != nil {
-		return nil, "", err
+		return nil, err
 	}
 
 	pkg, err := version.ParseModule(fmt.Sprintf("%s@v%d", manifest.Name, ver.Major))
 	if err != nil {
-		return nil, "", err
+		return nil, err
 	}
 
 	result, err := resolve.Resolve(context.Background(), resolve.DirSource{Root: packs}, pkg, files, nil)
 	if err != nil {
-		return nil, "", err
+		return nil, err
 	}
 
-	return result, dir, nil
+	return result, nil
 }
 
 // executor is the pool over this binary.
@@ -211,7 +215,7 @@ func packTest(args []string, stdout, stderr io.Writer) error {
 		return err
 	}
 
-	result, _, err := resolveDir(dir, tree)
+	result, err := resolveDir(dir, tree)
 	if err != nil {
 		return err
 	}
@@ -552,4 +556,102 @@ func printPublish(stdout io.Writer, result *publishResult) {
 	}
 
 	fmt.Fprintf(stdout, "not published: %s\n", result.Error)
+}
+
+// packLSP serves the editor: the package's directory resolved against the
+// packs/ tree as the closure, the package's files as the documents, and
+// `pack test` for the code lens. Editors start it as `stroppy-cloud pack
+// lsp` and speak LSP over stdio.
+func packLSP(args []string) error {
+	flags := flag.NewFlagSet("lsp", flag.ContinueOnError)
+	flags.SetOutput(io.Discard)
+
+	packs := flags.String("packs", "", "packages tree (default: the nearest packs/ above the package)")
+
+	flagArgs, positional := splitArgs(args)
+	if err := flags.Parse(flagArgs); err != nil {
+		return fmt.Errorf("pack lsp: %w", err)
+	}
+
+	dir := packDir(positional)
+
+	tree, err := packsTree(*packs, dir)
+	if err != nil {
+		return err
+	}
+
+	result, err := resolveDir(dir, tree)
+	if err != nil {
+		return err
+	}
+
+	root, err := filepath.Abs(dir)
+	if err != nil {
+		return fmt.Errorf("package directory: %w", err)
+	}
+
+	pkg, err := version.ParseModule(result.Pack.Name + "@" + majorAddress(result))
+	if err != nil {
+		return err
+	}
+
+	texts := map[string]string{}
+	for name, file := range result.Closure[pkg.String()].Files {
+		texts[name] = string(file.Content)
+	}
+
+	opts := lsp.Options{
+		Pkg: pkg, Closure: result.Closure, Texts: texts, Root: root,
+		Command: func(ctx context.Context, file string) (string, error) {
+			return testVerdict(ctx, result.Closure, pkg, root, file)
+		},
+	}
+
+	return lsp.Stdio(context.Background(), opts)
+}
+
+// majorAddress is the package's major line as spelled in an address (vN).
+func majorAddress(result *resolve.Result) string {
+	for addr := range result.Closure {
+		if at := strings.IndexByte(addr, '@'); at > 0 && addr[:at] == result.Pack.Name {
+			return addr[at+1:]
+		}
+	}
+
+	return "v0"
+}
+
+// testVerdict runs the package's tests (one file, or all of them) and
+// formats the outcome for the editor.
+func testVerdict(_ context.Context, closure host.Closure, pkg version.Module, root, file string) (string, error) {
+	result, err := host.New(nil, host.DefaultLimits()).TestPackage(closure, pkg, root)
+	if err != nil {
+		return "", err
+	}
+
+	var out strings.Builder
+
+	for _, diagnostic := range result.Diagnostics {
+		fmt.Fprintln(&out, diagnostic)
+	}
+
+	passed := 0
+
+	for _, testCase := range result.Tests {
+		if file != "" && testCase.File != file {
+			continue
+		}
+
+		if testCase.OK {
+			passed++
+
+			continue
+		}
+
+		fmt.Fprintf(&out, "FAIL %s (%s:%d): %s\n", testCase.Name, testCase.File, testCase.Line, testCase.Error)
+	}
+
+	fmt.Fprintf(&out, "pack test: %d passed, %d failed\n", passed, len(result.Tests)-passed)
+
+	return strings.TrimSpace(out.String()), nil
 }
