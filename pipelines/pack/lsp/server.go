@@ -222,12 +222,12 @@ func (s *Session) renameEdits(file string, at syntax.Position, newName string) [
 
 // Hover documents the name under the cursor.
 func (s *Session) Hover(_ context.Context, params *protocol.HoverParams) (*protocol.Hover, error) {
-	file, at, ok := s.at(params.TextDocumentPositionParams)
+	file, position, ok := s.at(params.TextDocumentPositionParams)
 	if !ok {
 		return nil, nil
 	}
 
-	hover, found := s.ws.Hover(file, at)
+	hover, found := s.ws.Hover(file, position)
 	if !found {
 		return nil, nil
 	}
@@ -244,34 +244,37 @@ func (s *Session) Hover(_ context.Context, params *protocol.HoverParams) (*proto
 
 // Completion is what fits at the cursor.
 func (s *Session) Completion(_ context.Context, params *protocol.CompletionParams) (protocol.CompletionResult, error) {
-	file, at, ok := s.at(params.TextDocumentPositionParams)
+	file, position, ok := s.at(params.TextDocumentPositionParams)
 	if !ok {
 		return nil, nil
 	}
 
-	items := s.ws.Complete(file, at)
+	items := s.ws.Complete(file, position)
 	out := make([]protocol.CompletionItem, 0, len(items))
 
 	for _, item := range items {
-		p := protocol.CompletionItem{
+		wire := protocol.CompletionItem{
 			Label: item.Label, Kind: completionKind(item.Kind), Detail: protocol.NewOptional(item.Detail),
 			Documentation: &protocol.MarkupContent{Kind: protocol.MarkupKindMarkdown, Value: item.Doc},
 		}
 		if item.SortText != "" {
-			p.SortText = protocol.NewOptional(item.SortText)
+			wire.SortText = protocol.NewOptional(item.SortText)
 		}
+
 		if item.Snippet != "" {
-			p.InsertText = protocol.NewOptional(item.Snippet)
-			p.InsertTextFormat = protocol.InsertTextFormatSnippet
+			wire.InsertText = protocol.NewOptional(item.Snippet)
+			wire.InsertTextFormat = protocol.InsertTextFormatSnippet
 		}
+
 		if item.Import != nil {
 			if edit, loaded := s.ws.LoadEdit(file, item.Import.Module, item.Import.Name); loaded {
-				p.AdditionalTextEdits = []protocol.TextEdit{{
+				wire.AdditionalTextEdits = []protocol.TextEdit{{
 					Range: protocol.Range{Start: s.pos(file, edit.Start), End: s.pos(file, edit.End)}, NewText: edit.Text,
 				}}
 			}
 		}
-		out = append(out, p)
+
+		out = append(out, wire)
 	}
 
 	return &protocol.CompletionList{IsIncomplete: false, Items: out}, nil
@@ -293,12 +296,12 @@ func completionKind(kind SymbolKind) protocol.CompletionItemKind {
 func (s *Session) SignatureHelp(
 	_ context.Context, params *protocol.SignatureHelpParams,
 ) (*protocol.SignatureHelp, error) {
-	file, at, ok := s.at(params.TextDocumentPositionParams)
+	file, position, ok := s.at(params.TextDocumentPositionParams)
 	if !ok {
 		return nil, nil
 	}
 
-	sig, found := s.ws.SignatureHelp(file, at)
+	sig, found := s.ws.SignatureHelp(file, position)
 	if !found {
 		return nil, nil
 	}
@@ -323,12 +326,12 @@ func (s *Session) SignatureHelp(
 
 // Definition jumps to the definition.
 func (s *Session) Definition(_ context.Context, params *protocol.DefinitionParams) (protocol.DefinitionResult, error) {
-	file, at, ok := s.at(params.TextDocumentPositionParams)
+	file, position, ok := s.at(params.TextDocumentPositionParams)
 	if !ok {
 		return protocol.LocationSlice{}, nil
 	}
 
-	if targets, found := s.ws.KeyDefinition(file, at); found {
+	if targets, found := s.ws.KeyDefinition(file, position); found {
 		out := make(LocationSlice, 0, len(targets))
 		for _, target := range targets {
 			out = append(out, s.location(target))
@@ -337,7 +340,7 @@ func (s *Session) Definition(_ context.Context, params *protocol.DefinitionParam
 		return out, nil
 	}
 
-	def, found := s.ws.Definition(file, at)
+	def, found := s.ws.Definition(file, position)
 	if !found {
 		return protocol.LocationSlice{}, nil
 	}
@@ -359,13 +362,13 @@ func (s *Session) location(loc Location) protocol.Location {
 
 // References are every use across the package.
 func (s *Session) References(_ context.Context, params *protocol.ReferenceParams) ([]protocol.Location, error) {
-	file, at, known := s.at(params.TextDocumentPositionParams)
+	file, position, known := s.at(params.TextDocumentPositionParams)
 	if !known {
 		return nil, nil
 	}
 
-	if _, isKey := s.ws.KeyAt(file, at); isKey {
-		refs := s.ws.KeyReferences(file, at)
+	if _, isKey := s.ws.KeyAt(file, position); isKey {
+		refs := s.ws.KeyReferences(file, position)
 
 		out := make([]protocol.Location, 0, len(refs))
 		for _, ref := range refs {
@@ -375,7 +378,7 @@ func (s *Session) References(_ context.Context, params *protocol.ReferenceParams
 		return out, nil
 	}
 
-	refs := s.ws.References(file, at)
+	refs := s.ws.References(file, position)
 
 	out := make([]protocol.Location, 0, len(refs))
 	for _, ref := range refs {
@@ -389,12 +392,12 @@ func (s *Session) References(_ context.Context, params *protocol.ReferenceParams
 func (s *Session) PrepareRename(
 	_ context.Context, params *protocol.PrepareRenameParams,
 ) (protocol.PrepareRenameResult, error) {
-	file, at, ok := s.at(params.TextDocumentPositionParams)
+	file, position, ok := s.at(params.TextDocumentPositionParams)
 	if !ok {
 		return nil, nil
 	}
 
-	edits := s.renameEdits(file, at, s.ws.Text(file))
+	edits := s.renameEdits(file, position, s.ws.Text(file))
 	if len(edits) == 0 {
 		return nil, nil
 	}
@@ -407,12 +410,12 @@ func (s *Session) PrepareRename(
 
 // Rename edits the name everywhere the package uses it.
 func (s *Session) Rename(_ context.Context, params *protocol.RenameParams) (*protocol.WorkspaceEdit, error) {
-	file, at, ok := s.at(params.TextDocumentPositionParams)
+	file, position, ok := s.at(params.TextDocumentPositionParams)
 	if !ok {
 		return nil, nil
 	}
 
-	edits := s.renameEdits(file, at, params.NewName)
+	edits := s.renameEdits(file, position, params.NewName)
 	changes := map[uri.URI][]protocol.TextEdit{}
 
 	for _, edit := range edits {

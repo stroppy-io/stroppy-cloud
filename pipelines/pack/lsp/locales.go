@@ -219,6 +219,7 @@ func (ws *Workspace) KeyDefinition(file string, pos syntax.Position) ([]Location
 	}
 
 	locales := ws.localesOf()
+
 	var out []Location
 
 	for _, entry := range locales.keys[key] {
@@ -296,12 +297,14 @@ func (ws *Workspace) RenameKey(file string, pos syntax.Position, newName string)
 // keyedAll is every keyed object of the package, every file.
 func (ws *Workspace) keyedAll() []KeyedObject {
 	ws.mu.RLock()
+
 	files := make([]string, 0, len(ws.texts))
 	for name := range ws.texts {
 		if strings.HasSuffix(name, ".star") {
 			files = append(files, name)
 		}
 	}
+
 	ws.mu.RUnlock()
 
 	sort.Strings(files)
@@ -320,6 +323,7 @@ func (ws *Workspace) localeTexts() map[string]string {
 	defer ws.mu.RUnlock()
 
 	out := map[string]string{}
+
 	for name, text := range ws.texts {
 		if lang, ok := strings.CutPrefix(name, "locales/"); ok && strings.HasSuffix(name, ".json") {
 			out[strings.TrimSuffix(lang, ".json")] = text
@@ -340,9 +344,11 @@ func (ws *Workspace) LocaleDiagnostics() []Diagnostic {
 	}
 
 	objects := ws.keyedAll()
+
 	var out []Diagnostic
 
 	declared := map[string]*KeyedObject{}
+
 	for i := range objects {
 		obj := &objects[i]
 		declared[obj.Kind+"."+obj.Key] = obj
@@ -413,11 +419,13 @@ func placeholdersMatch(text string, params []string) string {
 	}
 
 	var missing, extra []string
+
 	for name := range wanted {
 		if !got[name] {
 			missing = append(missing, name)
 		}
 	}
+
 	for name := range got {
 		if !wanted[name] {
 			extra = append(extra, name)
@@ -443,22 +451,23 @@ func placeholdersMatch(text string, params []string) string {
 // refusal (params = [...]).
 func placeholderParams(call *syntax.CallExpr) []string {
 	for _, arg := range call.Args {
-		kw, isKw := arg.(*syntax.BinaryExpr)
-		if !isKw || kw.Op != syntax.EQ {
+		pair, isKw := arg.(*syntax.BinaryExpr)
+		if !isKw || pair.Op != syntax.EQ {
 			continue
 		}
 
-		name, isIdent := kw.X.(*syntax.Ident)
+		name, isIdent := pair.X.(*syntax.Ident)
 		if !isIdent || name.Name != "params" {
 			continue
 		}
 
-		list, isList := kw.Y.(*syntax.ListExpr)
+		list, isList := pair.Y.(*syntax.ListExpr)
 		if !isList {
 			continue
 		}
 
 		var out []string
+
 		for _, item := range list.List {
 			literal, isLiteral := item.(*syntax.Literal)
 			if !isLiteral || literal.Token != syntax.STRING {

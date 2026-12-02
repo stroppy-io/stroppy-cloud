@@ -371,7 +371,7 @@ func TestCompletionHasSnippetsAndImports(t *testing.T) {
 		}
 	}
 	require.GreaterOrEqual(t, snippets, 10)
-	require.Greater(t, imports, 0)
+	require.Positive(t, imports)
 }
 
 // Locale keys are first-class: from a text to its object and back, rename

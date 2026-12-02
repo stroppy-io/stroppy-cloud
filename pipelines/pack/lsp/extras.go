@@ -65,8 +65,8 @@ func (space *Workspace) callers(file, name string) []Call {
 				return true
 			}
 
-			if fn, isIdent := call.Fn.(*syntax.Ident); isIdent && fn.Name == name {
-				out = append(out, Call{Name: name, File: other, Pos: fn.NamePos})
+			if callee, isIdent := call.Fn.(*syntax.Ident); isIdent && callee.Name == name {
+				out = append(out, Call{Name: name, File: other, Pos: callee.NamePos})
 			}
 
 			return true
@@ -84,6 +84,7 @@ func (space *Workspace) callees(file string, def *syntax.DefStmt) []Call {
 	}
 
 	seen := map[string]bool{}
+
 	var out []Call
 
 	for _, stmt := range def.Body {
@@ -97,14 +98,14 @@ func (space *Workspace) callees(file string, def *syntax.DefStmt) []Call {
 				return true
 			}
 
-			fn, isIdent := call.Fn.(*syntax.Ident)
-			if !isIdent || seen[fn.Name] {
+			callee, isIdent := call.Fn.(*syntax.Ident)
+			if !isIdent || seen[callee.Name] {
 				return true
 			}
 
-			if sym, found := idx.Lookup(fn.Name); found && sym.Kind == KindFunction {
-				seen[fn.Name] = true
-				out = append(out, Call{Name: fn.Name, File: file, Pos: fn.NamePos})
+			if sym, found := idx.Lookup(callee.Name); found && sym.Kind == KindFunction {
+				seen[callee.Name] = true
+				out = append(out, Call{Name: callee.Name, File: file, Pos: callee.NamePos})
 			}
 
 			return true
@@ -147,10 +148,12 @@ func (space *Workspace) indexed(file string) (*Index, bool) {
 // own address first.
 func (space *Workspace) Dependencies() []string {
 	space.mu.RLock()
+
 	out := make([]string, 0, len(space.deps))
 	for addr := range space.deps {
 		out = append(out, addr)
 	}
+
 	space.mu.RUnlock()
 
 	sort.Strings(out)
@@ -169,6 +172,7 @@ func (space *Workspace) DependencyFiles(addr string) []string {
 	}
 
 	var out []string
+
 	for name := range module.Files {
 		if strings.HasSuffix(name, ".star") {
 			out = append(out, name)

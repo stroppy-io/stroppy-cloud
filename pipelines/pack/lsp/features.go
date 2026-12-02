@@ -25,6 +25,7 @@ func (s *Session) DocumentLink(
 	_ context.Context, params *protocol.DocumentLinkParams,
 ) ([]protocol.DocumentLink, error) {
 	file := s.path(params.TextDocument.URI)
+
 	idx, ok := s.ws.Index(file)
 	if !ok || idx.File == nil {
 		return nil, nil
@@ -60,13 +61,14 @@ func (s *Session) DocumentLink(
 func (s *Session) DocumentHighlight(
 	_ context.Context, params *protocol.DocumentHighlightParams,
 ) ([]protocol.DocumentHighlight, error) {
-	file, at, ok := s.at(params.TextDocumentPositionParams)
+	file, spot, ok := s.at(params.TextDocumentPositionParams)
 	if !ok {
 		return nil, nil
 	}
 
 	idx, _ := s.ws.Index(file)
-	name, isName := idx.At(at).(*syntax.Ident)
+
+	name, isName := idx.At(spot).(*syntax.Ident)
 	if !isName {
 		return nil, nil
 	}
@@ -98,6 +100,7 @@ func (s *Session) FoldingRange(
 	_ context.Context, params *protocol.FoldingRangeParams,
 ) ([]protocol.FoldingRange, error) {
 	file := s.path(params.TextDocument.URI)
+
 	idx, ok := s.ws.Index(file)
 	if !ok || idx.File == nil {
 		return nil, nil
@@ -106,6 +109,7 @@ func (s *Session) FoldingRange(
 	var out []protocol.FoldingRange
 
 	kind := protocol.FoldingRangeKindRegion
+
 	var firstLoad, lastLoad int32
 
 	for _, stmt := range idx.File.Stmts {
@@ -142,6 +146,7 @@ func (s *Session) SelectionRange(
 	_ context.Context, params *protocol.SelectionRangeParams,
 ) ([]protocol.SelectionRange, error) {
 	file := s.path(params.TextDocument.URI)
+
 	idx, ok := s.ws.Index(file)
 	if !ok || idx.File == nil {
 		return nil, nil
@@ -208,6 +213,7 @@ func (s *Session) IncomingCalls(
 ) ([]protocol.CallHierarchyIncomingCall, error) {
 	item := params.Item
 	file := s.path(item.URI)
+
 	def := s.functionAt(file, syntax.Position{
 		Line: clamp32(int(item.Range.Start.Line) + 1), Col: clamp32(int(item.Range.Start.Character) + 1),
 	})
@@ -240,6 +246,7 @@ func (s *Session) OutgoingCalls(
 ) ([]protocol.CallHierarchyOutgoingCall, error) {
 	item := params.Item
 	file := s.path(item.URI)
+
 	def := s.functionAt(file, syntax.Position{
 		Line: clamp32(int(item.Range.Start.Line) + 1), Col: clamp32(int(item.Range.Start.Character) + 1),
 	})
@@ -271,13 +278,14 @@ func (s *Session) OutgoingCalls(
 func (s *Session) TypeDefinition(
 	_ context.Context, params *protocol.TypeDefinitionParams,
 ) (protocol.DefinitionResult, error) {
-	file, at, ok := s.at(params.TextDocumentPositionParams)
+	file, spot, ok := s.at(params.TextDocumentPositionParams)
 	if !ok {
 		return protocol.LocationSlice{}, nil
 	}
 
 	idx, _ := s.ws.Index(file)
-	ident, isIdent := idx.At(at).(*syntax.Ident)
+
+	ident, isIdent := idx.At(spot).(*syntax.Ident)
 	if !isIdent {
 		return protocol.LocationSlice{}, nil
 	}
@@ -307,20 +315,22 @@ func (s *Session) RangeFormatting(
 		return nil, nil
 	}
 
-	from, to := int(params.Range.Start.Line), int(params.Range.End.Line)
+	from, lastLine := int(params.Range.Start.Line), int(params.Range.End.Line)
+
 	before, after := strings.Split(text, "\n"), strings.Split(result.Text, "\n")
-	if len(before) != len(after) || to >= len(after) {
+	if len(before) != len(after) || lastLine >= len(after) {
 		return []protocol.TextEdit{{Range: s.wholeDocument(text), NewText: result.Text}}, nil
 	}
 
-	original := strings.Join(before[from:to+1], "\n")
-	formatted := strings.Join(after[from:to+1], "\n")
+	original := strings.Join(before[from:lastLine+1], "\n")
+
+	formatted := strings.Join(after[from:lastLine+1], "\n")
 	if original == formatted {
 		return nil, nil
 	}
 
 	start := protocol.Position{Line: params.Range.Start.Line, Character: 0}
-	end := protocol.Position{Line: wire32(clamp32(to)), Character: wire32(clamp32(len(after[to])))}
+	end := protocol.Position{Line: wire32(clamp32(lastLine)), Character: wire32(clamp32(len(after[lastLine])))}
 
 	return []protocol.TextEdit{{Range: protocol.Range{Start: start, End: end}, NewText: formatted}}, nil
 }
@@ -334,6 +344,7 @@ func (s *Session) SemanticTokensRange(
 	from, to := clamp32(int(params.Range.Start.Line)+1), clamp32(int(params.Range.End.Line)+1)
 
 	var tokens []Token
+
 	for _, tok := range s.ws.Tokens(file) {
 		if tok.Line >= from && tok.Line <= to {
 			tokens = append(tokens, tok)
@@ -400,6 +411,7 @@ func (s *Session) CodeAction(
 
 	for i := range fixes {
 		fix := fixes[i]
+
 		kind := protocol.CodeActionKindQuickFix
 		if fix.Kind == fixRefactor {
 			kind = protocol.CodeActionKindRefactor
@@ -468,7 +480,7 @@ func (s *Session) hierarchyItem(file string, def *syntax.DefStmt) protocol.CallH
 
 // functionAt is the function whose body contains a position (the def line
 // itself included).
-func (s *Session) functionAt(file string, at syntax.Position) *syntax.DefStmt {
+func (s *Session) functionAt(file string, position syntax.Position) *syntax.DefStmt {
 	idx, ok := s.ws.Index(file)
 	if !ok || idx.File == nil {
 		return nil
@@ -481,7 +493,7 @@ func (s *Session) functionAt(file string, at syntax.Position) *syntax.DefStmt {
 		}
 
 		start, end := def.Span()
-		if at.Line >= start.Line && at.Line <= end.Line {
+		if position.Line >= start.Line && position.Line <= end.Line {
 			return def
 		}
 	}
@@ -490,8 +502,8 @@ func (s *Session) functionAt(file string, at syntax.Position) *syntax.DefStmt {
 }
 
 // wordRange is the range of a name at a position.
-func (s *Session) wordRange(file string, at syntax.Position, name string) protocol.Range {
-	start := s.pos(file, at)
+func (s *Session) wordRange(file string, position syntax.Position, name string) protocol.Range {
+	start := s.pos(file, position)
 
 	end := protocol.Position{Line: start.Line, Character: start.Character + wire32(clamp32(len(name)))}
 

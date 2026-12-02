@@ -49,26 +49,27 @@ type Fix struct {
 func (ws *Workspace) Fixes(file string, diagnostics []Diagnostic) []Fix {
 	var out []Fix
 
-	for _, d := range diagnostics {
-		switch d.Code {
+	for i := range diagnostics {
+		finding := diagnostics[i]
+		switch finding.Code {
 		case check.CodeTextMissing:
-			if lang, key := d.Params["lang"], d.Params["key"]; lang != "" && key != "" {
-				out = append(out, ws.addLocaleText(lang, key, d))
+			if lang, key := finding.Params["lang"], finding.Params["key"]; lang != "" && key != "" {
+				out = append(out, ws.addLocaleText(lang, key, finding))
 			}
 		case check.CodeNotInTest:
-			if name, param := d.Params["name"], d.Params["param"]; name != "" && param != "" {
-				if fix, ok := ws.passToTest(name, param, d); ok {
+			if name, param := finding.Params["name"], finding.Params["param"]; name != "" && param != "" {
+				if fix, ok := ws.passToTest(name, param, finding); ok {
 					out = append(out, fix)
 				}
 			}
 		case check.CodeNameKeyMismatch:
-			if name, key := d.Params["name"], d.Params["key"]; name != "" && key != "" {
-				if fix, ok := ws.renameToKey(d.File, name, key, d); ok {
+			if name, key := finding.Params["name"], finding.Params["key"]; name != "" && key != "" {
+				if fix, ok := ws.renameToKey(finding.File, name, key, finding); ok {
 					out = append(out, fix)
 				}
 			}
 		case check.CodeLocaleKeyUnused:
-			if fix, ok := ws.removeLocaleText(d.Params["lang"], d.Params["key"], d); ok {
+			if fix, ok := ws.removeLocaleText(finding.Params["lang"], finding.Params["key"], finding); ok {
 				out = append(out, fix)
 			}
 		}
@@ -82,19 +83,20 @@ func (ws *Workspace) Fixes(file string, diagnostics []Diagnostic) []Fix {
 func (ws *Workspace) undefinedFixes(file string, diagnostics []Diagnostic) []Fix {
 	var out []Fix
 
-	for _, d := range diagnostics {
-		if d.Code != check.CodeEvalFailed {
+	for i := range diagnostics {
+		finding := diagnostics[i]
+		if finding.Code != check.CodeEvalFailed {
 			continue
 		}
 
-		name, ok := undefinedName(d.Message)
+		name, ok := undefinedName(finding.Message)
 		if !ok {
 			continue
 		}
 
-		out = append(out, ws.importName(file, name, d)...)
+		out = append(out, ws.importName(file, name, finding)...)
 
-		if fix, found := ws.declareReason(file, name, d); found {
+		if fix, found := ws.declareReason(file, name, finding); found {
 			out = append(out, fix)
 		}
 	}
@@ -104,12 +106,13 @@ func (ws *Workspace) undefinedFixes(file string, diagnostics []Diagnostic) []Fix
 
 // addLocaleText inserts a text into a language's file, sorted among the
 // keys of its kind.
-func (ws *Workspace) addLocaleText(lang, key string, d Diagnostic) Fix {
+func (ws *Workspace) addLocaleText(lang, key string, finding Diagnostic) Fix {
 	texts := ws.localeTexts()
 	entries := map[string]string{}
 	_ = json.Unmarshal([]byte(texts[lang]), &entries)
 
 	entries[key] = defaultText(key)
+
 	body, err := json.MarshalIndent(entries, "", "  ")
 	if err != nil {
 		return Fix{}
@@ -120,13 +123,13 @@ func (ws *Workspace) addLocaleText(lang, key string, d Diagnostic) Fix {
 	end := syntax.Position{Line: clamp32(strings.Count(texts[lang], "\n") + 1), Col: 1}
 
 	return Fix{
-		Title: "Add the text " + key + " to " + lang, Kind: fixQuick, Diagnostic: d,
+		Title: "Add the text " + key + " to " + lang, Kind: fixQuick, Diagnostic: finding,
 		Edit: []Edit{{File: file, Start: start, End: end, Text: string(body) + "\n"}},
 	}
 }
 
 // removeLocaleText drops a text nobody declares from a language's file.
-func (ws *Workspace) removeLocaleText(lang, key string, d Diagnostic) (Fix, bool) {
+func (ws *Workspace) removeLocaleText(lang, key string, finding Diagnostic) (Fix, bool) {
 	if lang == "" || key == "" {
 		return Fix{}, false
 	}
@@ -143,6 +146,7 @@ func (ws *Workspace) removeLocaleText(lang, key string, d Diagnostic) (Fix, bool
 	}
 
 	delete(entries, key)
+
 	body, err := json.MarshalIndent(entries, "", "  ")
 	if err != nil {
 		return Fix{}, false
@@ -152,15 +156,15 @@ func (ws *Workspace) removeLocaleText(lang, key string, d Diagnostic) (Fix, bool
 	end := syntax.Position{Line: clamp32(strings.Count(texts[lang], "\n") + 1), Col: 1}
 
 	return Fix{
-		Title: "Remove the unused text " + key + " from " + lang, Kind: fixQuick, Diagnostic: d,
+		Title: "Remove the unused text " + key + " from " + lang, Kind: fixQuick, Diagnostic: finding,
 		Edit: []Edit{{File: "locales/" + lang + ".json", Start: start, End: end, Text: string(body) + "\n"}},
 	}, true
 }
 
 // passToTest adds a name to the test's parameter of its kind.
-func (ws *Workspace) passToTest(name, param string, d Diagnostic) (Fix, bool) {
-	for _, f := range ws.starFiles() {
-		idx, ok := ws.Index(f)
+func (ws *Workspace) passToTest(name, param string, finding Diagnostic) (Fix, bool) {
+	for _, file := range ws.starFiles() {
+		idx, ok := ws.Index(file)
 		if !ok || idx.File == nil {
 			continue
 		}
@@ -170,13 +174,13 @@ func (ws *Workspace) passToTest(name, param string, d Diagnostic) (Fix, bool) {
 				continue
 			}
 
-			edit, inserted := listInsert(sym.Constructor, param, name, f)
+			edit, inserted := listInsert(sym.Constructor, param, name, file)
 			if !inserted {
 				continue
 			}
 
 			return Fix{
-				Title: "Pass " + name + " to test(" + param + "=...)", Kind: fixQuick, Diagnostic: d, Edit: []Edit{edit},
+				Title: "Pass " + name + " to test(" + param + "=...)", Kind: fixQuick, Diagnostic: finding, Edit: []Edit{edit},
 			}, true
 		}
 	}
@@ -188,17 +192,17 @@ func (ws *Workspace) passToTest(name, param string, d Diagnostic) (Fix, bool) {
 // argument, or adds the keyword when it is absent.
 func listInsert(call *syntax.CallExpr, keyword, name, file string) (Edit, bool) {
 	for _, arg := range call.Args {
-		kw, isKw := arg.(*syntax.BinaryExpr)
-		if !isKw || kw.Op != syntax.EQ {
+		pair, isKw := arg.(*syntax.BinaryExpr)
+		if !isKw || pair.Op != syntax.EQ {
 			continue
 		}
 
-		ident, isIdent := kw.X.(*syntax.Ident)
+		ident, isIdent := pair.X.(*syntax.Ident)
 		if !isIdent || ident.Name != keyword {
 			continue
 		}
 
-		list, isList := kw.Y.(*syntax.ListExpr)
+		list, isList := pair.Y.(*syntax.ListExpr)
 		if !isList {
 			return Edit{}, false
 		}
@@ -228,7 +232,7 @@ func listInsert(call *syntax.CallExpr, keyword, name, file string) (Edit, bool) 
 
 // renameToKey renames the variable a keyed object is bound to after the
 // object's key.
-func (ws *Workspace) renameToKey(file, name, key string, d Diagnostic) (Fix, bool) {
+func (ws *Workspace) renameToKey(file, name, key string, finding Diagnostic) (Fix, bool) {
 	idx, ok := ws.Index(file)
 	if !ok || idx.File == nil {
 		return Fix{}, false
@@ -244,13 +248,13 @@ func (ws *Workspace) renameToKey(file, name, key string, d Diagnostic) (Fix, boo
 	}
 
 	return Fix{
-		Title: "Rename " + name + " to " + key, Kind: fixRefactor, Diagnostic: d,
+		Title: "Rename " + name + " to " + key, Kind: fixRefactor, Diagnostic: finding,
 		Edit: ws.Rename(file, sym.Def.NamePos, key),
 	}, true
 }
 
 // importName loads a name a dependency exports (every module that does).
-func (ws *Workspace) importName(file, name string, d Diagnostic) []Fix {
+func (ws *Workspace) importName(file, name string, finding Diagnostic) []Fix {
 	var out []Fix
 
 	for _, exp := range ws.closureExports() {
@@ -264,7 +268,7 @@ func (ws *Workspace) importName(file, name string, d Diagnostic) []Fix {
 		}
 
 		out = append(out, Fix{
-			Title: "Load " + name + " from " + exp.Module, Kind: fixQuick, Diagnostic: d, Edit: []Edit{edit},
+			Title: "Load " + name + " from " + exp.Module, Kind: fixQuick, Diagnostic: finding, Edit: []Edit{edit},
 		})
 	}
 
@@ -273,7 +277,7 @@ func (ws *Workspace) importName(file, name string, d Diagnostic) []Fix {
 
 // declareReason declares the failure or refusal a ctx.fail / refuse names:
 // the kind comes from how the file uses the name, not from the message.
-func (ws *Workspace) declareReason(file, name string, d Diagnostic) (Fix, bool) {
+func (ws *Workspace) declareReason(file, name string, finding Diagnostic) (Fix, bool) {
 	kind := ws.reasonKindOf(file, name)
 	if kind == "" || !keyPattern.MatchString(name) {
 		return Fix{}, false
@@ -289,7 +293,7 @@ func (ws *Workspace) declareReason(file, name string, d Diagnostic) (Fix, bool) 
 	at := syntax.Position{Line: lastTopLevelAssign(idx) + 1, Col: 1}
 
 	return Fix{
-		Title: "Declare " + name + " = " + kind + "(\"" + name + "\")", Kind: fixQuick, Diagnostic: d,
+		Title: "Declare " + name + " = " + kind + "(\"" + name + "\")", Kind: fixQuick, Diagnostic: finding,
 		Edit: []Edit{{File: file, Start: at, End: at, Text: name + " = " + kind + "(\"" + name + "\")\n"}},
 	}, true
 }
@@ -303,6 +307,7 @@ func (ws *Workspace) reasonKindOf(file, name string) string {
 	}
 
 	kind := ""
+
 	syntax.Walk(idx.File, func(node syntax.Node) bool {
 		if node == nil || kind != "" {
 			return false
@@ -318,13 +323,13 @@ func (ws *Workspace) reasonKindOf(file, name string) string {
 			return true
 		}
 
-		switch fn := call.Fn.(type) {
+		switch callee := call.Fn.(type) {
 		case *syntax.DotExpr:
-			if base, isBase := fn.X.(*syntax.Ident); isBase && base.Name == "ctx" && fn.Name.Name == "fail" {
+			if base, isBase := callee.X.(*syntax.Ident); isBase && base.Name == "ctx" && callee.Name.Name == "fail" {
 				kind = kindFailure
 			}
 		case *syntax.Ident:
-			if fn.Name == "refuse" {
+			if callee.Name == "refuse" {
 				kind = kindRefusal
 			}
 		}
@@ -360,6 +365,7 @@ func (ws *Workspace) starFiles() []string {
 	defer ws.mu.RUnlock()
 
 	var out []string
+
 	for name := range ws.texts {
 		if strings.HasSuffix(name, ".star") {
 			out = append(out, name)

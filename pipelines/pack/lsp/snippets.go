@@ -95,6 +95,7 @@ func snippets() []snippet {
 // snippetItems are the skeletons as completion items.
 func snippetItems() []CompletionItem {
 	list := snippets()
+
 	out := make([]CompletionItem, 0, len(list))
 	for _, s := range list {
 		out = append(out, CompletionItem{
@@ -131,6 +132,7 @@ func (ws *Workspace) AutoImports(file string) []CompletionItem {
 	}
 
 	var out []CompletionItem
+
 	for _, exp := range ws.closureExports() {
 		_, here := idx.Lookup(exp.Name)
 		if loaded[exp.Name] || here {
@@ -155,6 +157,7 @@ func (ws *Workspace) LoadEdit(file, module, name string) (Edit, bool) {
 	}
 
 	line := int32(1)
+
 	for _, stmt := range idx.File.Stmts {
 		load, isLoad := stmt.(*syntax.LoadStmt)
 		if !isLoad {
@@ -181,6 +184,7 @@ func (ws *Workspace) LoadEdit(file, module, name string) (Edit, bool) {
 // exports, the package first.
 func (ws *Workspace) closureExports() []Import {
 	ws.mu.RLock()
+
 	texts := make(map[string]string, len(ws.texts)+len(ws.deps))
 	for name, text := range ws.texts {
 		texts[ws.pkg.String()+"/"+name] = text
@@ -193,12 +197,14 @@ func (ws *Workspace) closureExports() []Import {
 			texts[addr+"/"+name] = string(file.Content)
 		}
 	}
+
 	ws.mu.RUnlock()
 
 	sort.Strings(addresses)
 	order := append([]string{ws.pkg.String()}, addresses...)
 
 	var out []Import
+
 	for _, addr := range order {
 		if addr == ws.pkg.String() {
 			out = append(out, exportsOf(ws.table, addr, texts, true)...)
