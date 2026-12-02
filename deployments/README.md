@@ -16,7 +16,7 @@ identity: login, registration, verification and recovery codes, TOTP),
 waits for the healthchecks and lets the server apply migrations. Kratos
 keeps its state in a `kratos` database of the same PostgreSQL instance
 (created by `postgres/init`); its courier sends every e-mail to Mailpit
-(`http://localhost:8025`), nothing leaves the machine. PostgreSQL data
+(`http://localhost:8025`, host port `STROPPY_MAILPIT_HTTP_PORT`), nothing leaves the machine. PostgreSQL data
 lives in the `pgdata` volume. The server is published on `127.0.0.1:18347`,
 Kratos public on `127.0.0.1:4433` (admin on `:4434`). Sign in through the
 UI — register, then confirm the e-mail in Mailpit; invites and the admin

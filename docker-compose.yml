@@ -44,8 +44,8 @@ services:
       postgres:
         condition: service_healthy
     ports:
-      - "127.0.0.1:4433:4433"
-      - "127.0.0.1:4434:4434"
+      - "127.0.0.1:${STROPPY_KRATOS_PUBLIC_PORT:-4433}:4433"
+      - "127.0.0.1:${STROPPY_KRATOS_ADMIN_PORT:-4434}:4434"
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:4434/admin/health/ready || exit 1"]
       interval: 10s
@@ -58,8 +58,8 @@ services:
     image: axllent/mailpit:v1.24
     restart: unless-stopped
     ports:
-      - "127.0.0.1:8025:8025"
-      - "127.0.0.1:1025:1025"
+      - "127.0.0.1:${STROPPY_MAILPIT_HTTP_PORT:-8025}:8025"
+      - "127.0.0.1:${STROPPY_MAILPIT_SMTP_PORT:-1025}:1025"
 
   # RustFS: the package registry's blob store (S3, path-style; MinIO's own
   # image left Docker Hub). The server creates the bucket at start when it
@@ -78,8 +78,8 @@ services:
     volumes:
       - rustfs:/data
     ports:
-      - "127.0.0.1:9000:9000"
-      - "127.0.0.1:9001:9001"
+      - "127.0.0.1:${STROPPY_S3_PORT:-9000}:9000"
+      - "127.0.0.1:${STROPPY_S3_CONSOLE_PORT:-9001}:9001"
 
   server:
     build:
