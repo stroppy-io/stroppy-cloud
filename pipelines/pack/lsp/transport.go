@@ -8,6 +8,7 @@ import (
 	"os"
 	"runtime/debug"
 
+	"github.com/go-json-experiment/json"
 	"go.lsp.dev/jsonrpc2"
 	"go.lsp.dev/protocol"
 
@@ -74,7 +75,7 @@ func Serve(ctx context.Context, stream jsonrpc2.Stream, opts Options) error {
 	session.client = protocol.ClientDispatcher(conn)
 
 	inner := protocol.Handlers(protocol.ServerHandler(session, jsonrpc2.MethodNotFoundHandler))
-	conn.Go(protocol.WithClient(ctx, session.client), gate(inner, opts.Reauth, cancel, opts.Log))
+	conn.Go(protocol.WithClient(ctx, session.client), gate(session, inner, opts.Reauth, cancel, opts.Log))
 
 	<-conn.Done()
 
@@ -90,11 +91,14 @@ func Serve(ctx context.Context, stream jsonrpc2.Stream, opts Options) error {
 // panic in a handler is that request's internal error — the server runs
 // inside the API server, one crafted request must never kill the process.
 func gate(
-	inner jsonrpc2.Handler, reauth func(ctx context.Context) error, cancel context.CancelFunc, log *xlog.Logger,
+	session *Session, inner jsonrpc2.Handler, reauth func(context.Context) error,
+	cancel context.CancelFunc, log *xlog.Logger,
 ) jsonrpc2.Handler {
 	return func(ctx context.Context, req *jsonrpc2.Request) (any, error) {
+		handler := guarded(custom(session, inner), log)
+
 		if reauth == nil {
-			return guarded(inner, log)(ctx, req)
+			return handler(ctx, req)
 		}
 
 		if err := reauth(ctx); err != nil {
@@ -103,7 +107,23 @@ func gate(
 			return nil, err
 		}
 
-		return guarded(inner, log)(ctx, req)
+		return handler(ctx, req)
+	}
+}
+
+// custom answers the session's own requests before the protocol's dispatch.
+func custom(session *Session, inner jsonrpc2.Handler) jsonrpc2.Handler {
+	return func(ctx context.Context, req *jsonrpc2.Request) (any, error) {
+		if req.Method() == LockedLinesRequest {
+			var params protocol.TextDocumentIdentifier
+			if err := json.Unmarshal(req.Params(), &params); err != nil {
+				return nil, fmt.Errorf("lsp: %s: %w", LockedLinesRequest, err)
+			}
+
+			return session.LockedLines(ctx, &params)
+		}
+
+		return inner(ctx, req)
 	}
 }
 

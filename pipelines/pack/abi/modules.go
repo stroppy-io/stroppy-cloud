@@ -127,6 +127,7 @@ func Modules() []*Module {
 			},
 			Objects: []*ObjectType{{Name: TManifest, Module: ModPack, Doc: "The manifest value."}},
 		},
+		platformModule(typ),
 		{
 			Name: ModTest,
 			Doc: "The test definition: inputs, steps, measures, alerts, files, failures, refusals, ranks " +

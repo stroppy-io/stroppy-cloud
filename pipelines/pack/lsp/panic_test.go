@@ -90,7 +90,7 @@ func TestAPanicIsOneRequestsInternalError(t *testing.T) {
 	})
 
 	server := jsonrpc2.NewConn(jsonrpc2.NewHeaderStream(rwc{serverRead, serverWrite}))
-	server.Go(ctx, gate(crashOn("test/panic"), nil, cancel, xlog.NewConsole(xlog.WithWriter(logs))))
+	server.Go(ctx, gate(&Session{}, crashOn("test/panic"), nil, cancel, xlog.NewConsole(xlog.WithWriter(logs))))
 	client := jsonrpc2.NewConn(jsonrpc2.NewHeaderStream(rwc{clientRead, clientWrite}))
 	client.Go(ctx, jsonrpc2.MethodNotFoundHandler)
 

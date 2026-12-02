@@ -406,11 +406,26 @@ func (s *Session) SemanticTokensFull(
 	return &protocol.SemanticTokens{Data: s.encode(file, s.ws.Tokens(file))}, nil
 }
 
-// InlayHint shows the defaults of omitted parameters.
+// InlayHint shows the defaults of omitted parameters and the platform's
+// locked lines around `run` (design §7.1, §11.1): the latter open their
+// line, with their documentation as the tooltip.
 func (s *Session) InlayHint(_ context.Context, params *protocol.InlayHintParams) ([]protocol.InlayHint, error) {
 	file := s.path(params.TextDocument.URI)
 	inlays := s.ws.Inlays(file)
-	out := make([]protocol.InlayHint, 0, len(inlays))
+	locked := s.ws.LockedLines(file)
+	out := make([]protocol.InlayHint, 0, len(inlays)+len(locked))
+
+	for _, line := range locked {
+		hint := protocol.InlayHint{
+			Position: protocol.Position{Line: wire32(nonnegative(line.Line - 1))},
+			Label:    protocol.InlayHintLabel(protocol.String("┃ " + line.Text + "  ")),
+			Kind:     protocol.InlayHintKindType,
+			Tooltip:  &protocol.MarkupContent{Kind: protocol.MarkupKindMarkdown, Value: line.Doc},
+		}
+		open := true
+		hint.PaddingLeft = &open
+		out = append(out, hint)
+	}
 
 	for _, inlay := range inlays {
 		kind := protocol.InlayHintKindParameter
@@ -653,6 +668,16 @@ func wire32(v int32) uint32 {
 	}
 
 	return uint32(v)
+}
+
+// LockedLinesRequest is the custom request of a client that draws the
+// platform's locked lines as whole virtual lines (a view zone): the inlay
+// hints are the fallback for every other client.
+const LockedLinesRequest = "stroppy/lockedLines"
+
+// LockedLines are the locked lines of a document.
+func (s *Session) LockedLines(_ context.Context, params *protocol.TextDocumentIdentifier) ([]LockedLine, error) {
+	return s.ws.LockedLines(s.path(params.URI)), nil
 }
 
 // Symbols (a workspace-wide symbol search) is not offered: a package's
