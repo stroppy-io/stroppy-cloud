@@ -7,9 +7,9 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
-
 	"github.com/go-chi/chi/v5/middleware"
 	"github.com/google/uuid"
+
 	"github.com/gopherex/xlog"
 	"github.com/gopherex/xshutdown"
 
@@ -92,7 +92,6 @@ func buildServices(ctx context.Context, cfg *Config, infra *Infra, manager *xshu
 	tokenRepo := repositories.NewTokenRepo(db)
 	tenants := tenant.NewService(repositories.NewTenantRepo(db), namespaces{infra.Graphene}, tokenRepo, tx, auditSvc, nil).
 		WithMailer(inviteMailer{sender: mail.New(&cfg.Mail, log), publicURL: cfg.HTTP.PublicURL, log: log})
-	tokens := token.NewService(tokenRepo, tenants, auditSvc)
 	registry := schemas.New()
 	cat, err := catalog.New(ctx, registry, registry, dbkind.Databases())
 	if err != nil {
@@ -144,9 +143,15 @@ func buildServices(ctx context.Context, cfg *Config, infra *Infra, manager *xshu
 	})
 	projector.OnFinish(runs.Nudge)
 	adminSvc.WithPipelines(pusherStates{pusher})
+	tokens := token.NewService(tokenRepo, tenants, auditSvc, adminSvc)
 	observeSvc := observe.NewService(runs, graphene.NewLogs(infra.Graphene), graphene.NewMetrics(infra.Graphene), cat)
 	projector.WithTelemetry(observeSvc)
-	packs := buildPacks(cfg, infra, tenants, adminSvc, auditSvc, manager, log)
+
+	packs, err := buildPacks(ctx, cfg, infra, tenants, adminSvc, auditSvc, manager)
+	if err != nil {
+		return nil, err
+	}
+
 	return &Services{
 		Profiles:   profile.NewService(repositories.NewProfileRepo(db)),
 		Tenants:    tenants,
@@ -178,16 +183,92 @@ func buildServices(ctx context.Context, cfg *Config, infra *Infra, manager *xshu
 
 // buildPacks assembles the package registry: the executor pool over this
 // binary, the blob store, the repositories and the service.
-func buildPacks(cfg *Config, infra *Infra, tenants *tenant.Service, admins *admin.Service, auditSvc *audit.Service, manager *xshutdown.Manager, log *xlog.Logger) *packages.Service {
-	db := infra.Postgres.TxDB
-	ex := executor.New(executor.Config{
+func buildPacks(
+	ctx context.Context, cfg *Config, infra *Infra, tenants *tenant.Service, admins *admin.Service,
+	auditSvc *audit.Service, manager *xshutdown.Manager,
+) (*packages.Service, error) {
+	database := infra.Postgres.TxDB
+
+	pool, err := executor.New(executor.Config{
 		Worker: cfg.Infra.Packs.WorkerCommand,
-		Pool:   cfg.Infra.Packs.ExecutorPool, MemoryMB: cfg.Infra.Packs.ExecutorMemoryMB, Timeout: cfg.Infra.Packs.ExecutorTimeout + time.Minute,
-		Limits: host.Limits{MaxSteps: cfg.Infra.Packs.MaxSteps, Timeout: cfg.Infra.Packs.ExecutorTimeout, MaxOutputBytes: outputBytes(cfg.Infra.Packs.MaxOutputBytes)},
+		Pool:   cfg.Infra.Packs.ExecutorPool, MemoryMB: cfg.Infra.Packs.ExecutorMemoryMB,
+		Timeout: cfg.Infra.Packs.ExecutorTimeout + time.Minute,
+		Limits: host.Limits{
+			MaxSteps: cfg.Infra.Packs.MaxSteps, Timeout: cfg.Infra.Packs.ExecutorTimeout,
+			MaxOutputBytes: outputBytes(cfg.Infra.Packs.MaxOutputBytes),
+		},
 	})
-	manager.RegisterFnErr(func(context.Context) error { ex.Close(); return nil })
-	store := blobs.NewDir(cfg.Infra.Packs.BlobsDir, log)
-	return packages.NewService(repositories.NewPackRepo(db), store, ex, registryAccess{tenants: tenants, admins: admins}, auditSvc)
+	if err != nil {
+		return nil, err
+	}
+
+	manager.RegisterFnErr(func(context.Context) error {
+		pool.Close()
+
+		return nil
+	})
+
+	store, err := blobs.NewS3(cfg.Infra.Packs.S3)
+	if err != nil {
+		pool.Close()
+
+		return nil, err
+	}
+
+	if err := ensureBucket(ctx, store); err != nil {
+		pool.Close()
+
+		return nil, err
+	}
+
+	repo := repositories.NewPackRepo(database)
+	access := registryAccess{tenants: tenants, admins: admins}
+
+	return packages.NewService(repo, store, pool, access, auditSvc), nil
+}
+
+// The bucket wait: the local stand's S3 may still be starting when the
+// server comes up.
+const (
+	bucketWaitMax     = time.Minute
+	bucketWaitStep    = time.Second
+	bucketWaitCeiling = 8 * time.Second
+	bucketWaitFactor  = 2
+)
+
+// ensureBucket creates the blob store's bucket when missing, waiting for
+// the store to answer for up to a minute.
+func ensureBucket(ctx context.Context, store *blobs.S3) error {
+	ctx, cancel := context.WithTimeout(ctx, bucketWaitMax)
+	defer cancel()
+
+	for wait := bucketWaitStep; ; wait = min(bucketWaitFactor*wait, bucketWaitCeiling) {
+		err := store.EnsureBucket(ctx)
+		if err == nil {
+			return nil
+		}
+
+		if ctx.Err() != nil {
+			return err
+		}
+
+		if !sleep(ctx, wait) {
+			return err
+		}
+	}
+}
+
+// sleep waits for d or the context's end; false when the context ended.
+func sleep(ctx context.Context, d time.Duration) bool {
+	timer := time.NewTimer(d)
+	defer timer.Stop()
+
+	select {
+	case <-ctx.Done():
+		return false
+	case <-timer.C:
+		return true
+	}
 }
 
 // registryAccess adapts the tenant and admin services to the registry's
@@ -197,7 +278,9 @@ type registryAccess struct {
 	admins  *admin.Service
 }
 
-func (r registryAccess) RoleIn(ctx context.Context, actor auth.Actor, tenantID uuid.UUID) (slug, role string, err error) {
+func (r registryAccess) RoleIn(
+	ctx context.Context, actor auth.Actor, tenantID uuid.UUID,
+) (string, string, error) {
 	return r.tenants.RoleIn(ctx, actor, tenantID)
 }
 
@@ -207,11 +290,16 @@ func outputBytes(v uint64) int {
 	if v > uint64(math.MaxInt32) {
 		return math.MaxInt32
 	}
+
 	return int(v)
 }
 
 func (r registryAccess) IsPlatformAdmin(ctx context.Context, actor auth.Actor) (bool, error) {
 	return r.admins != nil && r.admins.IsAdmin(ctx, actor), nil
+}
+
+func (r registryAccess) IsCIToken(_ context.Context, actor auth.Actor) (bool, error) {
+	return token.IsCI(actor), nil
 }
 
 // probePipelines runs the two probe pipelines through Graphene.

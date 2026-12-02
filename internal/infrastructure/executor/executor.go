@@ -1,10 +1,11 @@
 // Package executor is the server's side of the Starlark executor: the
 // process pool (the server binary's pack-exec workers under an
-// address-space limit) behind the registry's Executor port.
+// heap limit) behind the registry's Executor port.
 package executor
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"time"
@@ -15,6 +16,9 @@ import (
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/version"
 )
 
+// errEmptyAnswer is a worker that answered without the expected payload.
+var errEmptyAnswer = errors.New("pack executor: empty answer")
+
 // Config shapes the pool.
 type Config struct {
 	// Worker is the worker command: the binary and its arguments before
@@ -22,7 +26,8 @@ type Config struct {
 	Worker []string
 	// Pool is the number of worker processes.
 	Pool int
-	// MemoryMB is a worker's address-space limit (RLIMIT_AS).
+	// MemoryMB is a worker's Go heap limit (debug.SetMemoryLimit); the
+	// step and time limits are the hard bounds.
 	MemoryMB int
 	// Limits bound every evaluation inside the workers.
 	Limits host.Limits
@@ -37,17 +42,23 @@ type Executor struct {
 }
 
 // New builds the executor; workers start on first use.
-func New(cfg Config) *Executor {
-	var exe string
-	var err error
+func New(cfg Config) (*Executor, error) {
+	exe, err := os.Executable()
+	if err != nil {
+		return nil, fmt.Errorf("pack executor: %w", err)
+	}
+
 	args := []string{exec.Subcommand}
 	if len(cfg.Worker) > 0 {
 		exe, args = cfg.Worker[0], cfg.Worker[1:]
-	} else if exe, err = os.Executable(); err != nil {
-		panic("pack executor: " + err.Error())
 	}
-	pool := exec.NewPool(exec.PoolConfig{Exe: exe, Args: args, Size: cfg.Pool, Limits: cfg.Limits, MemoryMB: cfg.MemoryMB, Timeout: cfg.Timeout})
-	return &Executor{pool: pool, limits: cfg.Limits}
+
+	pool := exec.NewPool(exec.PoolConfig{
+		Exe: exe, Args: args, Size: cfg.Pool, Limits: cfg.Limits,
+		MemoryMB: cfg.MemoryMB, Timeout: cfg.Timeout,
+	})
+
+	return &Executor{pool: pool, limits: cfg.Limits}, nil
 }
 
 // Close stops every worker.
@@ -60,9 +71,11 @@ func (e *Executor) Evaluate(ctx context.Context, closure host.Closure, pkg versi
 	if err != nil {
 		return nil, err
 	}
+
 	if resp.Eval == nil {
-		return nil, fmt.Errorf("pack executor: empty evaluate answer")
+		return nil, fmt.Errorf("%w: evaluate", errEmptyAnswer)
 	}
+
 	return resp.Eval, nil
 }
 
@@ -72,9 +85,11 @@ func (e *Executor) Test(ctx context.Context, closure host.Closure, pkg version.M
 	if err != nil {
 		return nil, err
 	}
+
 	if resp.Test == nil {
-		return nil, fmt.Errorf("pack executor: empty test answer")
+		return nil, fmt.Errorf("%w: test", errEmptyAnswer)
 	}
+
 	return resp.Test, nil
 }
 
@@ -82,19 +97,26 @@ func (e *Executor) Test(ctx context.Context, closure host.Closure, pkg version.M
 // the answer so the caller sees one shape (an evaluation that failed).
 func (e *Executor) do(ctx context.Context, req exec.Request) (*exec.Response, error) {
 	req.Limits = e.limits
+
 	resp, err := e.pool.Do(ctx, req)
 	if err != nil {
 		return nil, err
 	}
+
 	if resp.Error != "" {
-		failed := check.Diagnostic{Severity: check.SevError, Code: check.CodeEvalFailed, File: host.PackFile, Message: resp.Error}
+		failed := check.Diagnostic{
+			Severity: check.SevError, Code: check.CodeEvalFailed, File: host.PackFile, Message: resp.Error,
+		}
+
 		switch req.Op {
 		case exec.OpEvaluate:
 			resp.Eval = &host.EvalResult{Diagnostics: []check.Diagnostic{failed}}
 		case exec.OpTest:
 			resp.Test = &host.TestResult{Diagnostics: []check.Diagnostic{failed}}
 		}
+
 		resp.Error = ""
 	}
+
 	return resp, nil
 }

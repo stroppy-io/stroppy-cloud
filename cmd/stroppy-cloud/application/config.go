@@ -12,6 +12,7 @@ import (
 	"github.com/gopherex/xconf/contrib/sources/dotenv"
 	"github.com/gopherex/xconf/contrib/sources/env"
 
+	"github.com/stroppy-io/stroppy-cloud/internal/infrastructure/blobs"
 	"github.com/stroppy-io/stroppy-cloud/internal/infrastructure/graphene"
 	"github.com/stroppy-io/stroppy-cloud/internal/infrastructure/mail"
 	"github.com/stroppy-io/stroppy-cloud/internal/infrastructure/pipelines"
@@ -104,7 +105,7 @@ type InfraConfig struct {
 type PacksConfig struct {
 	// ExecutorPool is the number of pack-exec worker processes.
 	ExecutorPool int `json:"executor_pool" schemapb:"default=2;gte=1"`
-	// ExecutorMemoryMB is a worker's address-space limit.
+	// ExecutorMemoryMB is a worker's Go heap limit.
 	ExecutorMemoryMB int `json:"executor_memory_mb" schemapb:"default=2048;gte=0"`
 	// ExecutorTimeout bounds one evaluation.
 	ExecutorTimeout time.Duration `json:"executor_timeout" schemapb:"default=60s"`
@@ -112,8 +113,8 @@ type PacksConfig struct {
 	MaxSteps uint64 `json:"max_steps" schemapb:"default=50000000"`
 	// MaxOutputBytes caps an evaluation's result.
 	MaxOutputBytes uint64 `json:"max_output_bytes" schemapb:"default=8388608"`
-	// BlobsDir is where package files live, by sha256.
-	BlobsDir string `json:"blobs_dir" schemapb:"default=/var/lib/stroppy/blobs"`
+	// S3 is the blob store of package files, by sha256.
+	S3 blobs.Config `json:"s3" schemapb:"default={}"`
 	// WorkerCommand replaces the pack-exec worker command (tests); never
 	// configured.
 	WorkerCommand []string `json:"-"`

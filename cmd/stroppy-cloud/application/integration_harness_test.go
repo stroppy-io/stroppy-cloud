@@ -143,9 +143,9 @@ func e2eServerWith(t *testing.T, opts e2eOptions) *e2e {
 	pushes := &fakePusher{}
 	cfg.Infra.Pipelines.Runner = pushes
 	// The package registry runs for real: the executor pool is this test
-	// binary (pack-exec), the blobs a throwaway directory.
+	// binary (pack-exec), the blobs the suite's MinIO.
 	cfg.Infra.Packs = PacksConfig{
-		ExecutorPool: 1, ExecutorMemoryMB: 0, ExecutorTimeout: time.Minute, MaxSteps: 5_000_000, MaxOutputBytes: 8 << 20, BlobsDir: blobsDir,
+		ExecutorPool: 1, ExecutorMemoryMB: 0, ExecutorTimeout: time.Minute, MaxSteps: 5_000_000, MaxOutputBytes: 8 << 20, S3: minio.Config,
 		WorkerCommand: []string{os.Args[0], "-test.run=TestPackExecHelper", "--"},
 	}
 	t.Setenv("GO_WANT_PACK_EXEC", "1")
