@@ -2,8 +2,9 @@
 
 // Integration tests run the assembled application against a real Postgres
 // (testcontainers) and a fake Graphene door served in-process. Run with
-// `make test-db` (go test -tags=integration ./cmd/... -p 1). Excluded from
-// the default `go test ./...`.
+// `make test-db` (TEMPORAL_DEBUG=1 go test -tags=integration -race
+// ./cmd/... -p 1: the test env's patience for the race detector, see the
+// Makefile). Excluded from the default `go test ./...`.
 package application
 
 import (

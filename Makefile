@@ -117,8 +117,12 @@ migrate-clear: tools ## Regenerate the single bootstrap migration from schema.sq
 # ============================================================
 # Test / lint
 # ============================================================
-test-db: tools ## Run integration tests (testcontainers Postgres + fake Graphene; needs Docker)
-	go test -tags=integration ./cmd/... -count=1 -p 1 -timeout=20m
+# TEMPORAL_DEBUG is the test environment's patience: under the race detector a
+# workflow goroutine runs slower than the sdk's 1 s deadlock detector
+# (TMPRL1101) and fires on healthy code. The switch is read when the sdk
+# loads, so it is set for the test process here, never for a server.
+test-db: tools ## Run integration tests under the race detector (testcontainers Postgres, RustFS, Victoria; fake Graphene; needs Docker)
+	TEMPORAL_DEBUG=1 go test -tags=integration -race ./cmd/... -count=1 -p 1 -timeout=40m
 
 test: ## Run unit tests
 	go test ./... -count=1 -race
