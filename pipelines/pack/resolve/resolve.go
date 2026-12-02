@@ -7,6 +7,7 @@ package resolve
 import (
 	"context"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"sort"
@@ -57,20 +58,20 @@ func Resolve(ctx context.Context, src Source, pkg version.Module, files map[stri
 	}
 	c := host.Closure{}
 	c.Put(pkg, v, files)
-	mins := map[string]string{}
-	for mod, min := range m.Deps {
-		mins[mod] = min
+	minimums := map[string]string{}
+	for mod, minimum := range m.Deps {
+		minimums[mod] = minimum
 	}
-	for mod, min := range extra {
-		if cur, ok := mins[mod]; !ok || less(cur, min) {
-			mins[mod] = min
+	for mod, minimum := range extra {
+		if cur, ok := minimums[mod]; !ok || less(cur, minimum) {
+			minimums[mod] = minimum
 		}
 	}
 	pinned := map[string]version.Version{}
 	for {
 		changed := false
-		names := make([]string, 0, len(mins))
-		for name := range mins {
+		names := make([]string, 0, len(minimums))
+		for name := range minimums {
 			names = append(names, name)
 		}
 		sort.Strings(names)
@@ -79,7 +80,7 @@ func Resolve(ctx context.Context, src Source, pkg version.Module, files map[stri
 			if err != nil {
 				return nil, fmt.Errorf("deps: %w", err)
 			}
-			sel, err := pick(ctx, src, mod, mins[name])
+			sel, err := pick(ctx, src, mod, minimums[name])
 			if err != nil {
 				return nil, err
 			}
@@ -88,12 +89,12 @@ func Resolve(ctx context.Context, src Source, pkg version.Module, files map[stri
 			}
 			pinned[name] = sel
 			changed = true
-			fs, err := src.Files(ctx, mod, sel)
+			files, err := src.Files(ctx, mod, sel)
 			if err != nil {
 				return nil, fmt.Errorf("%s@%s: %w", mod, sel, err)
 			}
-			c.Put(mod, sel, fs)
-			dm, err := host.ReadManifest(fs)
+			c.Put(mod, sel, files)
+			dm, err := host.ReadManifest(files)
 			if err != nil {
 				return nil, fmt.Errorf("%s@%s: %w", mod, sel, err)
 			}
@@ -101,8 +102,8 @@ func Resolve(ctx context.Context, src Source, pkg version.Module, files map[stri
 				return nil, fmt.Errorf("%s: pack.star names %s", mod, dm.Name)
 			}
 			for dep, depMin := range dm.Deps {
-				if cur, ok := mins[dep]; !ok || less(cur, depMin) {
-					mins[dep] = depMin
+				if cur, ok := minimums[dep]; !ok || less(cur, depMin) {
+					minimums[dep] = depMin
 				}
 			}
 		}
@@ -124,8 +125,8 @@ func less(a, b string) bool {
 // of all minimums asked for a module (the caller computes it), so the
 // selected version is exactly that one; a pre-release is a minimum only
 // when it is the named one.
-func pick(ctx context.Context, src Source, mod version.Module, min string) (version.Version, error) {
-	want, err := version.Parse(min)
+func pick(ctx context.Context, src Source, mod version.Module, minimum string) (version.Version, error) {
+	want, err := version.Parse(minimum)
 	if err != nil {
 		return version.Version{}, fmt.Errorf("%s: %w", mod, err)
 	}
@@ -179,27 +180,33 @@ func (d DirSource) Files(_ context.Context, mod version.Module, _ version.Versio
 }
 
 // ReadDir reads every file under dir (recursively) keyed by slash path,
-// skipping hidden files and directories.
+// skipping hidden files and directories. The tree is read through an
+// os.Root, so a symlink cannot lead outside it.
 func ReadDir(dir string) (map[string]host.File, error) {
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return nil, err
+	}
+	defer root.Close()
 	out := map[string]host.File{}
-	err := filepath.WalkDir(dir, func(p string, e os.DirEntry, err error) error {
+	err = fs.WalkDir(root.FS(), ".", func(p string, e fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
 		if e.IsDir() {
-			if strings.HasPrefix(e.Name(), ".") && p != dir {
-				return filepath.SkipDir
+			if strings.HasPrefix(e.Name(), ".") && p != "." {
+				return fs.SkipDir
 			}
 			return nil
 		}
 		if strings.HasPrefix(e.Name(), ".") {
 			return nil
 		}
-		rel, err := filepath.Rel(dir, p)
+		rel, err := filepath.Rel(".", p)
 		if err != nil {
 			return err
 		}
-		content, err := os.ReadFile(p)
+		content, err := root.ReadFile(rel)
 		if err != nil {
 			return err
 		}

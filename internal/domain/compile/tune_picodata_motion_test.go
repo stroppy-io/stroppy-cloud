@@ -41,19 +41,27 @@ func TestPicoMotionRows(t *testing.T) {
 		{"tpch next to tpcc keeps the larger", []string{picoSegment("tpcc/tx", 1, 1), picoSegment("tpch/tx", 0.1, 1)}, picoXL, 1600000, nil},
 		{"tpch without a scale factor is SF 1", []string{`{"name":"main","workload":{"script":"tpch/tx"},"run":{"vus":1}}`}, picoXL16, 6601337, nil},
 		{
-			"tpch SF 0.5 on M does not fit", []string{picoSegment("tpch/tx", 0.5, 1)}, picoM, 0,
+			"tpch SF 0.5 on M does not fit",
+			[]string{picoSegment("tpch/tx", 0.5, 1)},
+			picoM, 0,
 			map[string]string{"scale_factor": "0.5", "max_scale_factor": "0.43", "memory_gb": "32", "instances_per_machine": "8", "concurrent_queries": "1"},
 		},
 		{
-			"tpch SF 1 on XL with an instance per vCPU does not fit", []string{picoSegment("tpch/tx", 1, 1)}, picoXL, 0,
+			"tpch SF 1 on XL with an instance per vCPU does not fit",
+			[]string{picoSegment("tpch/tx", 1, 1)},
+			picoXL, 0,
 			map[string]string{"scale_factor": "1", "max_scale_factor": "0.62", "memory_gb": "128", "instances_per_machine": "32", "concurrent_queries": "1"},
 		},
 		{
-			"tpch SF 10 on XL does not fit", []string{picoSegment("tpch/tx", 10, 1)}, picoXL, 0,
+			"tpch SF 10 on XL does not fit",
+			[]string{picoSegment("tpch/tx", 10, 1)},
+			picoXL, 0,
 			map[string]string{"scale_factor": "10", "max_scale_factor": "0.62", "memory_gb": "128", "instances_per_machine": "32", "concurrent_queries": "1"},
 		},
 		{
-			"two concurrent queries halve the budget", []string{picoSegment("tpch/tx", 1, 2)}, picoXL16, 0,
+			"two concurrent queries halve the budget",
+			[]string{picoSegment("tpch/tx", 1, 2)},
+			picoXL16, 0,
 			map[string]string{"scale_factor": "1", "max_scale_factor": "0.55", "memory_gb": "128", "instances_per_machine": "16", "concurrent_queries": "2"},
 		},
 	} {

@@ -109,7 +109,11 @@ func WithRefusals(thread *starlark.Thread, sink *[]Refusal) func() {
 
 func refuseBuiltin(thread *starlark.Thread, a map[string]starlark.Value) (starlark.Value, error) {
 	o, _ := builtins.AsObject(a["refusal"], abi.TRefusal)
-	r := Refusal{Decl: o.Payload().(*abi.Refusal), Params: map[string]string{}}
+	refusal, err := of[*abi.Refusal](o)
+	if err != nil {
+		return nil, err
+	}
+	r := Refusal{Decl: refusal, Params: map[string]string{}}
 	d, ok := a["params"].(*starlark.Dict)
 	if !ok {
 		return nil, fmt.Errorf("refuse: params: want dict")
@@ -118,12 +122,24 @@ func refuseBuiltin(thread *starlark.Thread, a map[string]starlark.Value) (starla
 		k, _ := starlark.AsString(kv[0])
 		r.Params[k] = kv[1].String()
 	}
-	sink, _ := thread.Local(refusalsKey).(*[]Refusal)
+	sink := refusalsOf(thread)
 	if sink == nil {
 		return nil, fmt.Errorf("refuse: called outside can_start")
 	}
 	*sink = append(*sink, r)
 	return starlark.None, nil
+}
+
+// of reads the typed payload of an object the descriptor already typed:
+// a step carries *abi.Step. A miss is a programming error.
+func of[T any](v starlark.Value) (T, error) { return builtins.PayloadAs[T](v) }
+
+// refusalsOf reads the thread's refusal sink.
+func refusalsOf(thread *starlark.Thread) *[]Refusal {
+	if sink, ok := thread.Local(refusalsKey).(*[]Refusal); ok {
+		return sink
+	}
+	return nil
 }
 
 // str, boolean and mustInt read typed arguments the descriptor already
@@ -139,9 +155,8 @@ func boolean(a map[string]starlark.Value, name string) bool {
 }
 
 // boolOf reads a bool through a type switch.
-func boolOf(v starlark.Value) (bool, bool) {
-	switch b := v.(type) {
-	case starlark.Bool:
+func boolOf(v starlark.Value) (value, ok bool) {
+	if b, is := v.(starlark.Bool); is {
 		return bool(b), true
 	}
 	return false, false
@@ -164,17 +179,20 @@ func strList(v starlark.Value) []string {
 	if builtins.IsNone(v) {
 		return nil
 	}
-	out, _ := builtins.StrList(v)
+	out, err := builtins.StrList(v)
+	if err != nil {
+		return nil
+	}
 	return out
 }
 
 // obj builds the result Object of a constructor: the arguments are its fields.
-func obj(typ, key string, a map[string]starlark.Value, attrs starlark.StringDict, payload any, thread *starlark.Thread) *builtins.Object {
+func obj(typ, key string, a map[string]starlark.Value, payload any, thread *starlark.Thread) *builtins.Object {
 	fields := starlark.StringDict{}
 	for n, v := range a {
 		fields[n] = v
 	}
-	return builtins.NewObject(typ, key, fields, attrs, payload, pos(thread))
+	return builtins.NewObject(typ, key, fields, nil, payload, pos(thread))
 }
 
 func pos(thread *starlark.Thread) abi.Position { return builtins.Pos(thread) }
@@ -216,8 +234,11 @@ func packBuiltin(thread *starlark.Thread, a map[string]starlark.Value) (starlark
 		return nil, fmt.Errorf("pack: exports: at least one file")
 	}
 	for _, e := range m.Exports {
-		if _, err := path.ParsePath(e); err != nil || !strings.HasSuffix(e, ".star") {
-			return nil, fmt.Errorf("pack: exports: %q: want a .star path inside the package (%v)", e, err)
+		if _, err := path.ParsePath(e); err != nil {
+			return nil, fmt.Errorf("pack: exports: %q: %w", e, err)
+		}
+		if !strings.HasSuffix(e, ".star") {
+			return nil, fmt.Errorf("pack: exports: %q: want a .star path inside the package", e)
 		}
 	}
 	if m.Locales != "" {
@@ -228,7 +249,7 @@ func packBuiltin(thread *starlark.Thread, a map[string]starlark.Value) (starlark
 	if sink, ok := thread.Local(manifestKey).(**abi.Manifest); ok && sink != nil {
 		*sink = m
 	}
-	return obj(abi.TManifest, "", a, nil, m, thread), nil
+	return obj(abi.TManifest, "", a, m, thread), nil
 }
 
 // PackOf extracts the manifest of a pack(...) value.
@@ -258,9 +279,13 @@ func stepBuiltin(thread *starlark.Thread, a map[string]starlark.Value) (starlark
 	}
 	if !builtins.IsNone(a["progress"]) {
 		p, _ := builtins.AsObject(a["progress"], abi.TProgress)
-		s.Progress = p.Payload().(*abi.Progress)
+		progress, perr := of[*abi.Progress](p)
+		if perr != nil {
+			return nil, perr
+		}
+		s.Progress = progress
 	}
-	return obj(abi.TStep, s.Key, a, nil, s, thread), nil
+	return obj(abi.TStep, s.Key, a, s, thread), nil
 }
 
 func progressBuiltin(thread *starlark.Thread, a map[string]starlark.Value) (starlark.Value, error) {
@@ -271,7 +296,7 @@ func progressBuiltin(thread *starlark.Thread, a map[string]starlark.Value) (star
 	if !builtins.IsNone(a["activities"]) {
 		p.Activities = a["activities"]
 	}
-	return obj(abi.TProgress, "", a, nil, p, thread), nil
+	return obj(abi.TProgress, "", a, p, thread), nil
 }
 
 func measureBuiltin(thread *starlark.Thread, a map[string]starlark.Value) (starlark.Value, error) {
@@ -281,12 +306,16 @@ func measureBuiltin(thread *starlark.Thread, a map[string]starlark.Value) (starl
 	}
 	if !builtins.IsNone(a["result"]) {
 		ag, _ := builtins.AsObject(a["result"], abi.TAggregate)
-		m.Result = ag.Payload().(*abi.Aggregate)
+		result, rerr := of[*abi.Aggregate](ag)
+		if rerr != nil {
+			return nil, rerr
+		}
+		m.Result = result
 	}
 	if m.Series == nil && m.Result != nil {
 		return nil, fmt.Errorf("measure %q: result needs a series", m.Key)
 	}
-	self := obj(abi.TMeasure, m.Key, a, nil, m, thread)
+	self := obj(abi.TMeasure, m.Key, a, m, thread)
 	self.SetAttrs(starlark.StringDict{
 		"value":  bound("value", self, abi.SrcMeasureValue),
 		"series": bound("series", self, abi.SrcMeasureSeries),
@@ -303,7 +332,10 @@ func bound(name string, self *builtins.Object, kind string) starlark.Value {
 			v, _ := starlark.AsString(kv[1])
 			labels[k] = v
 		}
-		m := self.Payload().(*abi.Measure)
+		m, err := of[*abi.Measure](self)
+		if err != nil {
+			return nil, err
+		}
 		src := &abi.Source{Kind: kind, Measure: m.Key, Labels: labels}
 		return builtins.NewObject(abi.TSource, "", starlark.StringDict{"measure": self}, nil, src, pos(thread)), nil
 	})
@@ -311,7 +343,11 @@ func bound(name string, self *builtins.Object, kind string) starlark.Value {
 
 func alertBuiltin(thread *starlark.Thread, a map[string]starlark.Value) (starlark.Value, error) {
 	m, _ := builtins.AsObject(a["measure"], abi.TMeasure)
-	al := &abi.Alert{Key: key(a), Measure: m.Payload().(*abi.Measure), Level: str(a, "level"), Pos: pos(thread)}
+	measure, err := of[*abi.Measure](m)
+	if err != nil {
+		return nil, err
+	}
+	al := &abi.Alert{Key: key(a), Measure: measure, Level: str(a, "level"), Pos: pos(thread)}
 	if !builtins.IsNone(a["above"]) {
 		f, _ := builtins.Number(a["above"])
 		al.Above = &f
@@ -327,7 +363,7 @@ func alertBuiltin(thread *starlark.Thread, a map[string]starlark.Value) (starlar
 	if d, ok := builtins.AsDuration(a["hold"]); ok && !builtins.IsNone(a["hold"]) {
 		al.Hold = d
 	}
-	return obj(abi.TAlert, al.Key, a, nil, al, thread), nil
+	return obj(abi.TAlert, al.Key, a, al, thread), nil
 }
 
 func fileBuiltin(thread *starlark.Thread, a map[string]starlark.Value) (starlark.Value, error) {
@@ -335,7 +371,7 @@ func fileBuiltin(thread *starlark.Thread, a map[string]starlark.Value) (starlark
 	if !builtins.IsNone(a["schema"]) {
 		f.Schema = a["schema"]
 	}
-	self := obj(abi.TFile, f.Key, a, nil, f, thread)
+	self := obj(abi.TFile, f.Key, a, f, thread)
 	self.SetAttrs(starlark.StringDict{"at": starlark.NewBuiltin("at", func(thread *starlark.Thread, _ *starlark.Builtin, args starlark.Tuple, _ []starlark.Tuple) (starlark.Value, error) {
 		if len(args) != 1 {
 			return nil, fmt.Errorf("at: one path")
@@ -352,7 +388,7 @@ func fileBuiltin(thread *starlark.Thread, a map[string]starlark.Value) (starlark
 
 func keyedBuiltin(typ string, payload func(key string, a map[string]starlark.Value) any) func(thread *starlark.Thread, a map[string]starlark.Value) (starlark.Value, error) {
 	return func(thread *starlark.Thread, a map[string]starlark.Value) (starlark.Value, error) {
-		return obj(typ, key(a), a, nil, payload(key(a), a), thread), nil
+		return obj(typ, key(a), a, payload(key(a), a), thread), nil
 	}
 }
 
@@ -360,33 +396,41 @@ func refusalBuiltin(thread *starlark.Thread, a map[string]starlark.Value) (starl
 	r := &abi.Refusal{Key: key(a), Params: strList(a["params"]), Pos: pos(thread)}
 	if !builtins.IsNone(a["field"]) {
 		in, _ := builtins.AsObject(a["field"], abi.TInput)
-		r.Field = in.Payload().(*abi.Input)
+		field, ferr := of[*abi.Input](in)
+		if ferr != nil {
+			return nil, ferr
+		}
+		r.Field = field
 	}
-	return obj(abi.TRefusal, r.Key, a, nil, r, thread), nil
+	return obj(abi.TRefusal, r.Key, a, r, thread), nil
 }
 
 func rankBuiltin(thread *starlark.Thread, a map[string]starlark.Value) (starlark.Value, error) {
 	m, _ := builtins.AsObject(a["measure"], abi.TMeasure)
-	r := &abi.Rank{Key: key(a), Measure: m.Payload().(*abi.Measure), Aggregate: str(a, "aggregate"), Pos: pos(thread)}
-	compare, _ := a["compare_by"].(*starlark.List)
+	measure, err := of[*abi.Measure](m)
+	if err != nil {
+		return nil, err
+	}
+	r := &abi.Rank{Key: key(a), Measure: measure, Aggregate: str(a, "aggregate"), Pos: pos(thread)}
+	compare, _ := builtins.AsList(a["compare_by"])
 	for i := range compare.Len() {
 		r.CompareBy = append(r.CompareBy, compare.Index(i))
 	}
-	partition, _ := a["partition"].(*starlark.List)
+	partition, _ := builtins.AsList(a["partition"])
 	for i := range partition.Len() {
 		r.Partition = append(r.Partition, partition.Index(i))
 	}
-	return obj(abi.TRank, r.Key, a, nil, r, thread), nil
+	return obj(abi.TRank, r.Key, a, r, thread), nil
 }
 
 func ruleBuiltin(thread *starlark.Thread, a map[string]starlark.Value) (starlark.Value, error) {
 	expr, _ := starlark.AsString(a["cel"])
-	return obj(abi.TRule, key(a), a, nil, &abi.Rule{Expr: expr, Key: key(a)}, thread), nil
+	return obj(abi.TRule, key(a), a, &abi.Rule{Expr: expr, Key: key(a)}, thread), nil
 }
 
 func labelBuiltin(name string) func(thread *starlark.Thread, a map[string]starlark.Value) (starlark.Value, error) {
 	return func(thread *starlark.Thread, a map[string]starlark.Value) (starlark.Value, error) {
-		return obj(abi.TLabel, name, a, nil, &abi.Label{Name: name}, thread), nil
+		return obj(abi.TLabel, name, a, &abi.Label{Name: name}, thread), nil
 	}
 }
 
@@ -406,50 +450,59 @@ func testBuiltin(thread *starlark.Thread, a map[string]starlark.Value) (starlark
 		t.CanStart = a["can_start"]
 	}
 	var err error
-	if t.Inputs, err = list(a["inputs"], abi.TInput, func(o *builtins.Object) *abi.Input { return o.Payload().(*abi.Input) }); err != nil {
+	if t.Inputs, err = list[*abi.Input](a["inputs"], abi.TInput); err != nil {
 		return nil, err
 	}
-	if t.Steps, err = list(a["steps"], abi.TStep, func(o *builtins.Object) *abi.Step { return o.Payload().(*abi.Step) }); err != nil {
+	if t.Steps, err = list[*abi.Step](a["steps"], abi.TStep); err != nil {
 		return nil, err
 	}
-	if t.Measures, err = list(a["measures"], abi.TMeasure, func(o *builtins.Object) *abi.Measure { return o.Payload().(*abi.Measure) }); err != nil {
+	if t.Measures, err = list[*abi.Measure](a["measures"], abi.TMeasure); err != nil {
 		return nil, err
 	}
-	if t.Alerts, err = list(a["alerts"], abi.TAlert, func(o *builtins.Object) *abi.Alert { return o.Payload().(*abi.Alert) }); err != nil {
+	if t.Alerts, err = list[*abi.Alert](a["alerts"], abi.TAlert); err != nil {
 		return nil, err
 	}
-	if t.Files, err = list(a["files"], abi.TFile, func(o *builtins.Object) *abi.File { return o.Payload().(*abi.File) }); err != nil {
+	if t.Files, err = list[*abi.File](a["files"], abi.TFile); err != nil {
 		return nil, err
 	}
-	if t.Failures, err = list(a["failures"], abi.TFailure, func(o *builtins.Object) *abi.Failure { return o.Payload().(*abi.Failure) }); err != nil {
+	if t.Failures, err = list[*abi.Failure](a["failures"], abi.TFailure); err != nil {
 		return nil, err
 	}
-	if t.Refusals, err = list(a["refusals"], abi.TRefusal, func(o *builtins.Object) *abi.Refusal { return o.Payload().(*abi.Refusal) }); err != nil {
+	if t.Refusals, err = list[*abi.Refusal](a["refusals"], abi.TRefusal); err != nil {
 		return nil, err
 	}
-	if t.Ranks, err = list(a["ranks"], abi.TRank, func(o *builtins.Object) *abi.Rank { return o.Payload().(*abi.Rank) }); err != nil {
+	if t.Ranks, err = list[*abi.Rank](a["ranks"], abi.TRank); err != nil {
 		return nil, err
 	}
-	if t.Rules, err = list(a["rules"], abi.TRule, func(o *builtins.Object) *abi.Rule { return o.Payload().(*abi.Rule) }); err != nil {
+	if t.Rules, err = list[*abi.Rule](a["rules"], abi.TRule); err != nil {
 		return nil, err
 	}
 	if !builtins.IsNone(a["pages"]) {
 		p, _ := builtins.AsObject(a["pages"], abi.TPages)
-		t.Pages = *p.Payload().(*abi.Pages)
+		pages, err := of[*abi.Pages](p)
+		if err != nil {
+			return nil, err
+		}
+		t.Pages = *pages
 	}
 	attrs := starlark.StringDict{"key": starlark.String(t.Key), "inputs": a["inputs"], "steps": a["steps"], "measures": a["measures"], "failures": a["failures"], "refusals": a["refusals"], "files": a["files"], "alerts": a["alerts"], "ranks": a["ranks"], "run": t.Run, "stand": t.Stand, "can_start": a["can_start"]}
 	return builtins.NewObject(abi.TTest, t.Key, a, attrs, t, t.Pos), nil
 }
 
 // list reads a list of objects of one type.
-func list[T any](v starlark.Value, typ string, get func(*builtins.Object) T) ([]T, error) {
+// list reads a list of objects of one type into their payloads.
+func list[T any](v starlark.Value, typ string) ([]T, error) {
 	objs, err := builtins.ObjectsOf(v, typ)
 	if err != nil {
 		return nil, err
 	}
 	out := make([]T, 0, len(objs))
 	for _, o := range objs {
-		out = append(out, get(o))
+		p, err := builtins.PayloadAs[T](o)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, p)
 	}
 	return out, nil
 }
@@ -477,13 +530,17 @@ func logCountsBuiltin(thread *starlark.Thread, a map[string]starlark.Value) (sta
 }
 
 func sourceObj(thread *starlark.Thread, a map[string]starlark.Value, src *abi.Source) starlark.Value {
-	return obj(abi.TSource, "", a, nil, src, thread)
+	return obj(abi.TSource, "", a, src, thread)
 }
 
 func aggregateBuiltin(fn string) func(thread *starlark.Thread, a map[string]starlark.Value) (starlark.Value, error) {
 	return func(thread *starlark.Thread, a map[string]starlark.Value) (starlark.Value, error) {
 		s, _ := builtins.AsObject(a["over"], abi.TStep)
-		return obj(abi.TAggregate, fn, a, nil, &abi.Aggregate{Fn: fn, Over: s.Payload().(*abi.Step)}, thread), nil
+		step, err := of[*abi.Step](s)
+		if err != nil {
+			return nil, err
+		}
+		return obj(abi.TAggregate, fn, a, &abi.Aggregate{Fn: fn, Over: step}, thread), nil
 	}
 }
 
@@ -498,11 +555,11 @@ func pagesBuiltin(thread *starlark.Thread, a map[string]starlark.Value) (starlar
 }
 
 func columnBuiltin(thread *starlark.Thread, a map[string]starlark.Value) (starlark.Value, error) {
-	return obj(abi.TColumn, key(a), a, nil, &abi.Widget{Kind: "column", Key: key(a)}, thread), nil
+	return obj(abi.TColumn, key(a), a, &abi.Widget{Kind: "column", Key: key(a)}, thread), nil
 }
 
 func varBuiltin(thread *starlark.Thread, a map[string]starlark.Value) (starlark.Value, error) {
-	return obj(abi.TVar, key(a), a, nil, &abi.Widget{Kind: "var", Key: key(a)}, thread), nil
+	return obj(abi.TVar, key(a), a, &abi.Widget{Kind: "var", Key: key(a)}, thread), nil
 }
 
 func fmtBuiltin(thread *starlark.Thread, a map[string]starlark.Value) (starlark.Value, error) {
@@ -559,7 +616,11 @@ func widgets(v starlark.Value) ([]*abi.Widget, error) {
 	}
 	out := make([]*abi.Widget, 0, len(objs))
 	for _, o := range objs {
-		out = append(out, o.Payload().(*abi.Widget))
+		w, err := of[*abi.Widget](o)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, w)
 	}
 	return out, nil
 }
@@ -571,7 +632,11 @@ func sources(v starlark.Value) ([]*abi.Source, error) {
 	}
 	out := make([]*abi.Source, 0, len(objs))
 	for _, o := range objs {
-		out = append(out, o.Payload().(*abi.Source))
+		w, err := of[*abi.Source](o)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, w)
 	}
 	return out, nil
 }
@@ -599,7 +664,10 @@ func gridBuiltin(thread *starlark.Thread, a map[string]starlark.Value) (starlark
 
 func tabsBuiltin(thread *starlark.Thread, a map[string]starlark.Value) (starlark.Value, error) {
 	w := &abi.Widget{Kind: "tabs"}
-	tabs, _ := a["tabs"].(*starlark.List)
+	tabs, ok := builtins.AsList(a["tabs"])
+	if !ok {
+		return nil, fmt.Errorf("tabs: want a list of (key, widget)")
+	}
 	for i := range tabs.Len() {
 		pair, ok := tupleOf(tabs.Index(i))
 		if !ok || pair.Len() != 2 {
@@ -610,7 +678,11 @@ func tabsBuiltin(thread *starlark.Thread, a map[string]starlark.Value) (starlark
 		if !ok {
 			return nil, fmt.Errorf("tabs: %q: want a widget", k)
 		}
-		w.Tabs = append(w.Tabs, abi.Tab{Key: k, Widget: o.Payload().(*abi.Widget)})
+		child, err := of[*abi.Widget](o)
+		if err != nil {
+			return nil, err
+		}
+		w.Tabs = append(w.Tabs, abi.Tab{Key: k, Widget: child})
 	}
 	return widget(thread, w, a), nil
 }
@@ -642,8 +714,7 @@ func codeBuiltin(thread *starlark.Thread, a map[string]starlark.Value) (starlark
 func one(v starlark.Value) starlark.Value { return starlark.Tuple{v} }
 
 func tupleOf(v starlark.Value) (starlark.Tuple, bool) {
-	switch t := v.(type) {
-	case starlark.Tuple:
+	if t, ok := v.(starlark.Tuple); ok {
 		return t, true
 	}
 	return nil, false
@@ -671,7 +742,11 @@ func kvBuiltin(thread *starlark.Thread, a map[string]starlark.Value) (starlark.V
 	for _, kv := range d.Items() {
 		k, _ := starlark.AsString(kv[0])
 		o, _ := builtins.AsObject(kv[1], abi.TSource)
-		w.Tabs = append(w.Tabs, abi.Tab{Key: k, Widget: &abi.Widget{Kind: "source", Sources: []*abi.Source{o.Payload().(*abi.Source)}}})
+		src, err := of[*abi.Source](o)
+		if err != nil {
+			return nil, err
+		}
+		w.Tabs = append(w.Tabs, abi.Tab{Key: k, Widget: &abi.Widget{Kind: "source", Sources: []*abi.Source{src}}})
 	}
 	return widget(thread, w, a), nil
 }
@@ -740,7 +815,11 @@ func checksBuiltin(thread *starlark.Thread, a map[string]starlark.Value) (starla
 	w.Sources = src
 	if !builtins.IsNone(a["ok"]) {
 		o, _ := builtins.AsObject(a["ok"], abi.TSource)
-		w.Params["ok"] = o.Payload().(*abi.Source).Expr
+		src, err := of[*abi.Source](o)
+		if err != nil {
+			return nil, err
+		}
+		w.Params["ok"] = src.Expr
 	}
 	if !builtins.IsNone(a["label"]) {
 		s, _ := starlark.AsString(a["label"])

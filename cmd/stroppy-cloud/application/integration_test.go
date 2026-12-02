@@ -27,7 +27,10 @@ var (
 	testDB *postgres.Client
 	// victoriaLogsURL/victoriaMetricsURL are the real telemetry stores.
 	victoriaLogsURL, victoriaMetricsURL string
-	testLog                             = xlog.NewConsole(xlog.WithLevel(xlog.WarnLevel), xlog.WithWriter(os.Stderr))
+	// blobsDir is the package registry's blob store for the whole run:
+	// like one server, it keeps the shared area across tests.
+	blobsDir string
+	testLog  = xlog.NewConsole(xlog.WithLevel(xlog.WarnLevel), xlog.WithWriter(os.Stderr))
 )
 
 func TestMain(m *testing.M) {
@@ -64,6 +67,10 @@ func TestMain(m *testing.M) {
 		panic("migrate: " + err.Error())
 	}
 	testDB = db
+	blobsDir, err = os.MkdirTemp("", "stroppy-blobs-*")
+	if err != nil {
+		panic("blobs dir: " + err.Error())
+	}
 
 	vl, vlURL, err := startStore(ctx, "victoriametrics/victoria-logs:v1.52.0", "9428/tcp", "-retentionPeriod=30d")
 	if err != nil {
@@ -78,6 +85,7 @@ func TestMain(m *testing.M) {
 	code := m.Run()
 
 	db.Close()
+	_ = os.RemoveAll(blobsDir)
 	_ = container.Terminate(ctx)
 	_ = vl.Terminate(ctx)
 	_ = vm.Terminate(ctx)

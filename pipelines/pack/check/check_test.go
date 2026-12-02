@@ -94,7 +94,7 @@ func evaluate(t *testing.T, src string, preRelease bool, withStand bool) Input {
 		i, err := decl.Record(baked)
 		require.NoError(t, err)
 		rec := builtins.NewObject(abi.TI, "", i, nil, nil, abi.Position{})
-		st, err := starlark.Call(thread, test.Stand, starlark.Tuple{rec, decl.Env("yandex", "p", "", nil)}, nil)
+		st, err := starlark.Call(thread, test.Stand, starlark.Tuple{rec, envOf(t, "yandex", "p", "", nil)}, nil)
 		require.NoError(t, err)
 		in.Stand, err = decl.StandOf(st)
 		require.NoError(t, err)
@@ -265,4 +265,12 @@ func BenchmarkRun(b *testing.B) {
 			b.Fatal(diags)
 		}
 	}
+}
+
+// envOf builds the reference env for a test.
+func envOf(t testing.TB, provider, profile, region string, classes map[string]string) starlark.Value {
+	t.Helper()
+	v, err := decl.Env(provider, profile, region, classes)
+	require.NoError(t, err)
+	return v
 }

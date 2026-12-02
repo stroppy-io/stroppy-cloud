@@ -145,7 +145,8 @@ func TestStand(t *testing.T) {
 	require.Equal(t, 4, machines.Len())
 	links := mustAttr(t, st, "links").(*starlark.List)
 	require.Equal(t, 1, links.Len())
-	_, ok = builtins.PayloadOf(st).(*Bound)
+	_, err = builtins.PayloadAs[*Bound](st)
+	require.NoError(t, err)
 	require.True(t, ok)
 
 	// Overrides change the count and the disks.
@@ -198,8 +199,8 @@ func TestFailedAndGolden(t *testing.T) {
 	defer WithRoot(thread, root)()
 	fake, err := call(t, thread, "fake_ctx", starlark.String("files"), dict(t, "/nope", starlark.String("x")))
 	require.NoError(t, err)
-	f, ok := builtins.PayloadOf(fake).(*ctx.Fake)
-	require.True(t, ok)
+	f, err := builtins.PayloadAs[*ctx.Fake](fake)
+	require.NoError(t, err)
 	require.Equal(t, map[string]string{"/nope": "x"}, f.Files)
 	// run reads /out/report.json, absent in the fake: the run fails with broken.
 	_, err = call(t, thread, "failed", starlark.String("test"), g["tpcc"], starlark.String("ctx"), fake, starlark.String("failure"), g["broken"])

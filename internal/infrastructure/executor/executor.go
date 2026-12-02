@@ -17,6 +17,9 @@ import (
 
 // Config shapes the pool.
 type Config struct {
+	// Worker is the worker command: the binary and its arguments before
+	// the flags. Empty = this executable with the pack-exec subcommand.
+	Worker []string
 	// Pool is the number of worker processes.
 	Pool int
 	// MemoryMB is a worker's address-space limit (RLIMIT_AS).
@@ -35,11 +38,15 @@ type Executor struct {
 
 // New builds the executor; workers start on first use.
 func New(cfg Config) *Executor {
-	exe, err := os.Executable()
-	if err != nil {
+	var exe string
+	var err error
+	args := []string{exec.Subcommand}
+	if len(cfg.Worker) > 0 {
+		exe, args = cfg.Worker[0], cfg.Worker[1:]
+	} else if exe, err = os.Executable(); err != nil {
 		panic("pack executor: " + err.Error())
 	}
-	pool := exec.NewPool(exec.PoolConfig{Exe: exe, Args: []string{exec.Subcommand}, Size: cfg.Pool, Limits: cfg.Limits, MemoryMB: cfg.MemoryMB, Timeout: cfg.Timeout})
+	pool := exec.NewPool(exec.PoolConfig{Exe: exe, Args: args, Size: cfg.Pool, Limits: cfg.Limits, MemoryMB: cfg.MemoryMB, Timeout: cfg.Timeout})
 	return &Executor{pool: pool, limits: cfg.Limits}
 }
 

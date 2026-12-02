@@ -30,6 +30,9 @@ internal/cloud        SDK-клиенты yc/aws для verify/quotas
 internal/probe        тела пайплайнов verify/quotas
 internal/events       Emit(ctx, name, payload) — milestones для проекции сервера
 internal/topo         toposort/GroupBy/Slug — чистые, тестируемые
+pack/             платформа пакетов на Starlark (docs/packs.md в корне):
+                  abi (дескрипторы примитивов и формы), builtins, decl, check,
+                  ctx (fake), testing (@testing), host, exec, resolve, path, version
 ```
 
 Сьют пайплайна нет: ячейки сьюты — обычные `stroppy-run`, их запускает
@@ -273,6 +276,7 @@ ensure/delete сети профиля (fake dynamic client) и порядок ac
 ```
 cd pipelines
 go test ./... -count=1               # 113 тестов, golden: -update
+go test ./pack/... -count=1 -race    # платформа пакетов
 golangci-lint run --config ../.golangci.yaml ./...
 make -C .. build-pipelines           # bin/stroppy-*
 GRAPHENE_MANIFEST=1 ../bin/stroppy-run | jq '.activities|length'   # 27

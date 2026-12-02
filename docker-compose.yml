@@ -76,6 +76,7 @@ services:
       # Public half of the Kratos signing key: local JWT verification,
       # the server never calls Kratos per request.
       - ./deployments/kratos:/etc/stroppy/kratos:ro
+      - blobs:/var/lib/stroppy/blobs
     environment:
       STROPPY_HTTP_ADDR: :18347
       STROPPY_HTTP_PUBLIC_URL: ${STROPPY_HTTP_PUBLIC_URL:-http://localhost:18347}
@@ -110,6 +111,10 @@ services:
       STROPPY_INFRA_PIPELINES_DIR: /opt/stroppy/pipelines
       STROPPY_INFRA_PIPELINES_INTERVAL: 10m
       STROPPY_INFRA_REGISTRY_MIRROR: ${STROPPY_INFRA_REGISTRY_MIRROR:-}
+      # Package registry: Starlark runs in pack-exec workers of this image;
+      # package files live by sha256 in a volume.
+      STROPPY_INFRA_PACKS_EXECUTOR_POOL: "1"
+      STROPPY_INFRA_PACKS_BLOBS_DIR: /var/lib/stroppy/blobs
     ports:
       - "127.0.0.1:${STROPPY_LOCAL_PORT:-18347}:18347"
     extra_hosts:
@@ -117,3 +122,4 @@ services:
 
 volumes:
   pgdata:
+  blobs:

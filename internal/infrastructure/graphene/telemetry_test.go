@@ -25,6 +25,7 @@ type observeDoor struct {
 func (d observeDoor) Logs(ctx context.Context, r *connect.Request[managementv1.LogsRequest], s *connect.ServerStream[managementv1.LogChunk]) error {
 	return d.logs(ctx, r, s)
 }
+
 func (d observeDoor) Metrics(ctx context.Context, r *connect.Request[managementv1.MetricsRequest], s *connect.ServerStream[managementv1.MetricsChunk]) error {
 	return d.metrics(ctx, r, s)
 }

@@ -8,10 +8,21 @@ import (
 	"github.com/google/cel-go/parser"
 )
 
+// celParser parses one expression with the default options: a parser
+// per call (the parser is not safe for concurrent use). Parsing only,
+// since the runtime declares its own variables.
+func celParser() *parser.Parser {
+	p, err := parser.NewParser()
+	if err != nil {
+		panic("cel parser: " + err.Error())
+	}
+	return p
+}
+
 // validCEL parses a CEL expression: syntax only, since the runtime
 // declares its own variables (inputs, status, run.*).
 func validCEL(expr string) error {
-	if _, errs := parser.Parse(common.NewStringSource(expr, "")); errs != nil && len(errs.GetErrors()) > 0 {
+	if _, errs := celParser().Parse(common.NewStringSource(expr, "")); errs != nil && len(errs.GetErrors()) > 0 {
 		return fmt.Errorf("%s", errs.GetErrors()[0].Message)
 	}
 	return nil

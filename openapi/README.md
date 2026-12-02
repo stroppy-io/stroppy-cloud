@@ -17,6 +17,7 @@ path or component defined twice is a merge error.
 | `70-suites-schedules.yaml` | suites, suite runs, schedules |
 | `80-results.yaml` | favorites, shares, rating, dashboard |
 | `90-admin.yaml` | platform administration |
+| `35-packs.yaml` | packages: list, get, release, publish, resolve, yank; admin publish and listing; `PackCheckCode` vocabulary |
 
 Pipeline: `parts/*.yaml` → `openapi.yaml` (3.1, source of truth) →
 `.build/openapi.3.0.yaml` (`scripts/openapi_to_30.py`, ogen consumes 3.0) →

@@ -105,6 +105,22 @@ linters:
           - errcheck
           - gosec
           - noctx
+      # Starlark's HasAttrs/HasBinary contract: Attr and Binary return
+      # (nil, nil) for an absent attribute or an unsupported operator.
+      - path: pipelines/pack/builtins/value\.go
+        linters:
+          - nilnil
+      # starlark.Iterator is the library's signature: Next(p *Value) bool.
+      # pack publish: the URL is the operator's own --server flag, checked
+      # to be http(s) before any request (endpoint()); not attacker input.
+      - path: pipelines/pack/builtins/value\.go
+        linters:
+          - gocritic
+        text: "ptrToRefParam"
+      - path: internal/cli/publish\.go
+        linters:
+          - gosec
+        text: "G704"
 
 formatters:
   enable:

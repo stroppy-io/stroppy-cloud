@@ -139,6 +139,7 @@ type fakeExec struct{ host *host.Host }
 func (f *fakeExec) Evaluate(ctx context.Context, c host.Closure, pkg version.Module) (*host.EvalResult, error) {
 	return f.host.Evaluate(c, pkg)
 }
+
 func (f *fakeExec) Test(ctx context.Context, c host.Closure, pkg version.Module) (*host.TestResult, error) {
 	return f.host.TestPackage(c, pkg, "")
 }
@@ -166,8 +167,10 @@ func (m *memAudit) Record(_ context.Context, e audit.Entry) error {
 	return nil
 }
 
-const stdPack = `pack(name = "stroppy/std", version = "0.12.0", abi = 1, exports = ["stroppy.star"])`
-const stdSrc = `feature = 1`
+const (
+	stdPack = `pack(name = "stroppy/std", version = "0.12.0", abi = 1, exports = ["stroppy.star"])`
+	stdSrc  = `feature = 1`
+)
 
 const xSrc = `
 load("stroppy/std@v0/stroppy.star", "feature")

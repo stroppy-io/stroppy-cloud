@@ -2,6 +2,7 @@ package host
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -80,25 +81,25 @@ func (h *Host) Evaluate(closure Closure, pkg version.Module) (*EvalResult, error
 	res.Diagnostics = append(res.Diagnostics, diags...)
 	sources := starlarkSources(mod.Files)
 	var tests []*abi.Test
-	for _, export := range m.Exports {
-		if _, err := path.ParsePath(export); err != nil {
+	for _, name := range m.Exports {
+		if _, err := path.ParsePath(name); err != nil {
 			res.Diagnostics = append(res.Diagnostics, check.Diagnostic{Severity: check.SevError, Code: check.CodeEvalFailed, File: PackFile, Message: fmt.Sprintf("exports: %v", err)})
 			continue
 		}
-		thread, stop, err := h.thread(export, closure, nil)
+		thread, stop, err := h.thread(name, closure, nil)
 		if err != nil {
 			return nil, err
 		}
-		g, err := h.execFile(thread, closure, pkg, export, nil)
+		g, err := h.execFile(thread, closure, pkg, name, nil)
 		stop()
 		if err != nil {
 			res.Diagnostics = append(res.Diagnostics, errorDiagnostic(err))
 			continue
 		}
-		for _, name := range sortedKeys(g) {
-			if t, ok := decl.TestOf(g[name]); ok {
+		for _, global := range sortedKeys(g) {
+			if t, ok := decl.TestOf(g[global]); ok {
 				t.Pack = m
-				t.Module = pkg.Path() + "@" + m.Version + "/" + export
+				t.Module = pkg.Path() + "@" + m.Version + "/" + name
 				tests = append(tests, t)
 			}
 		}
@@ -145,7 +146,12 @@ func (h *Host) evalTest(thread *starlark.Thread, t *abi.Test, sources map[string
 	i := builtins.NewObject(abi.TI, "", rec, nil, nil, abi.Position{})
 	var stand *abi.Stand
 	if t.Stand != nil {
-		decls, err := starlark.Call(thread, t.Stand, starlark.Tuple{i, decl.Env("yandex", "default", "ru-central1", nil)}, nil)
+		env, err := decl.Env("yandex", "default", "ru-central1", nil)
+		if err != nil {
+			fail(err)
+			return
+		}
+		decls, err := starlark.Call(thread, t.Stand, starlark.Tuple{i, env}, nil)
 		if err != nil {
 			fail(err)
 			return
@@ -196,8 +202,8 @@ func sortedKeys(d starlark.StringDict) []string {
 func starlarkSources(files map[string]File) map[string]string {
 	out := map[string]string{}
 	for path, f := range files {
-		if strings.HasSuffix(string(path), ".star") {
-			out[string(path)] = string(f.Content)
+		if strings.HasSuffix(path, ".star") {
+			out[path] = string(f.Content)
 		}
 	}
 	return out
@@ -211,7 +217,7 @@ func readLocales(m *abi.Manifest, files map[string]File) (map[string]map[string]
 	}
 	var diags []check.Diagnostic
 	for path, f := range files {
-		rel, ok := strings.CutPrefix(string(path), m.Locales+"/")
+		rel, ok := strings.CutPrefix(path, m.Locales+"/")
 		if !ok || !strings.HasSuffix(rel, ".json") {
 			continue
 		}
@@ -287,11 +293,11 @@ func (h *Host) TestPackage(closure Closure, pkg version.Module, root string) (*T
 				cleanup()
 				return nil, err
 			}
-			if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+			if err := os.MkdirAll(filepath.Dir(full), 0o750); err != nil {
 				cleanup()
 				return nil, err
 			}
-			if err := os.WriteFile(full, f.Content, 0o644); err != nil {
+			if err := os.WriteFile(full, f.Content, 0o600); err != nil {
 				cleanup()
 				return nil, err
 			}
@@ -303,17 +309,18 @@ func (h *Host) TestPackage(closure Closure, pkg version.Module, root string) (*T
 	if err != nil {
 		return nil, err
 	}
-	for _, path := range sortedPaths(mod.Files) {
-		if !strings.HasSuffix(path, "_test.star") {
+	for _, file := range sortedPaths(mod.Files) {
+		if !strings.HasSuffix(file, "_test.star") {
 			continue
 		}
-		thread, stop, err := h.thread(path, closure, tm)
+		thread, stop, err := h.thread(file, closure, tm)
 		if err != nil {
 			return nil, err
 		}
-		defer testing.WithRoot(thread, root)()
-		g, err := h.execFile(thread, closure, pkg, path, nil)
+		restore := testing.WithRoot(thread, root)
+		g, err := h.execFile(thread, closure, pkg, file, nil)
 		if err != nil {
+			restore()
 			stop()
 			res.Diagnostics = append(res.Diagnostics, errorDiagnostic(err))
 			continue
@@ -323,7 +330,7 @@ func (h *Host) TestPackage(closure Closure, pkg version.Module, root string) (*T
 			if !ok || !strings.HasPrefix(name, "test_") {
 				continue
 			}
-			res.Tests = append(res.Tests, h.runCase(thread, path, name, fn))
+			res.Tests = append(res.Tests, h.runCase(thread, file, name, fn))
 		}
 		stop()
 	}
@@ -335,7 +342,8 @@ func (h *Host) runCase(thread *starlark.Thread, file, name string, fn *starlark.
 	_, err := starlark.Call(thread, fn, nil, nil)
 	if err != nil {
 		tc.Error = err.Error()
-		if ee, ok := err.(*starlark.EvalError); ok {
+		var ee *starlark.EvalError
+		if errors.As(err, &ee) {
 			tc.Detail = ee.Backtrace()
 		}
 		return tc
@@ -347,7 +355,7 @@ func (h *Host) runCase(thread *starlark.Thread, file, name string, fn *starlark.
 func sortedPaths(files map[string]File) []string {
 	out := make([]string, 0, len(files))
 	for p := range files {
-		out = append(out, string(p))
+		out = append(out, p)
 	}
 	sort.Strings(out)
 	return out

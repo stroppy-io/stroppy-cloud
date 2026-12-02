@@ -56,6 +56,7 @@ type shellSource struct{ allowed *atomic.Bool }
 func (shellSource) Snapshot(context.Context, auth.Actor, string) (any, string, error) {
 	return nil, "", nil
 }
+
 func (shellSource) Events(context.Context, auth.Actor, string, string) ([]any, string, error) {
 	return nil, "", nil
 }
@@ -63,9 +64,11 @@ func (shellSource) IsEvents(string) bool { return false }
 func (shellSource) IsShell(topic string) bool {
 	return strings.HasPrefix(topic, "agent.pty/")
 }
+
 func (shellSource) OpenShell(context.Context, auth.Actor, string, uint32, uint32) (shell.Session, error) {
 	return shell.Session{Stream: &openStream{done: make(chan struct{})}}, nil
 }
+
 func (s shellSource) MayShell(context.Context, auth.Actor, string) error {
 	if !s.allowed.Load() {
 		return errs.Forbidden("requires role member").Because("requires_role", "role", "member")

@@ -16,10 +16,14 @@ import (
 // selectorOf turns a role (all its machines) or a selector into a selector.
 func selectorOf(v starlark.Value) (*abi.Selector, error) {
 	if o, ok := builtins.AsObject(v, abi.TSelector); ok {
-		return o.Payload().(*abi.Selector), nil
+		return of[*abi.Selector](o)
 	}
 	if o, ok := builtins.AsObject(v, abi.TRole); ok {
-		return &abi.Selector{Role: o.Payload().(*abi.Role)}, nil
+		role, err := of[*abi.Role](o)
+		if err != nil {
+			return nil, err
+		}
+		return &abi.Selector{Role: role}, nil
 	}
 	return nil, fmt.Errorf("got %s, want a role or role.first()/rest()", v.Type())
 }
@@ -36,7 +40,7 @@ func roleBuiltin(thread *starlark.Thread, a map[string]starlark.Value) (starlark
 	r := &abi.Role{Key: key(a), Count: count, Size: strOr(a, "size", "m"), Mem: strOr(a, "mem", "standard"), Pos: pos(thread)}
 	r.Load = boolean(a, "generator")
 	var err error
-	if r.Disks, err = list(a["disks"], abi.TDisk, func(o *builtins.Object) *abi.DiskDecl { return o.Payload().(*abi.DiskDecl) }); err != nil {
+	if r.Disks, err = list[*abi.DiskDecl](a["disks"], abi.TDisk); err != nil {
 		return nil, err
 	}
 	if r.Labels, err = builtins.StringDictOf(a["labels"]); err != nil {
@@ -48,7 +52,7 @@ func roleBuiltin(thread *starlark.Thread, a map[string]starlark.Value) (starlark
 	if !validChoice(r.Mem, abi.Mems) {
 		return nil, fmt.Errorf("role %q: mem %q is not one of %s", r.Key, r.Mem, strings.Join(abi.Mems, ", "))
 	}
-	self := obj(abi.TRole, r.Key, a, nil, r, thread)
+	self := obj(abi.TRole, r.Key, a, r, thread)
 	self.SetAttrs(starlark.StringDict{
 		"first": starlark.NewBuiltin("first", func(thread *starlark.Thread, _ *starlark.Builtin, _ starlark.Tuple, _ []starlark.Tuple) (starlark.Value, error) {
 			return selObj(thread, &abi.Selector{Role: r, First: true, Index: -1}, self), nil
@@ -71,7 +75,7 @@ func diskBuiltin(thread *starlark.Thread, a map[string]starlark.Value) (starlark
 	if s, ok := starlark.AsString(a["mount"]); ok && !builtins.IsNone(a["mount"]) {
 		d.Mount = s
 	}
-	return obj(abi.TDisk, d.Key, a, nil, d, thread), nil
+	return obj(abi.TDisk, d.Key, a, d, thread), nil
 }
 
 // afterOf reads `after` into named keys.
@@ -106,9 +110,11 @@ func serviceBuiltin(thread *starlark.Thread, a map[string]starlark.Value) (starl
 	}
 	s := &abi.Service{Key: key(a), On: sel, Image: str(a, "image"), Logs: strv(a["logs"]), Scrape: strv(a["scrape"]), Cmd: a["cmd"], Env: a["env"], Files: a["files"], Ready: a["ready"], Pos: pos(thread)}
 	if l, ok := a["args"].(*starlark.List); ok && l.Len() > 0 {
-		s.Args, _ = builtins.StrList(l)
+		if s.Args, err = builtins.StrList(l); err != nil {
+			return nil, err
+		}
 	}
-	ports, _ := a["ports"].(*starlark.List)
+	ports, _ := builtins.AsList(a["ports"])
 	for i := range ports.Len() {
 		n, ok := builtins.Int(ports.Index(i))
 		if !ok || n < 1 || n > 65535 {
@@ -119,7 +125,7 @@ func serviceBuiltin(thread *starlark.Thread, a map[string]starlark.Value) (starl
 	if s.After, err = afterOf(a["after"]); err != nil {
 		return nil, fmt.Errorf("service %q: %w", s.Key, err)
 	}
-	self := obj(abi.TService, s.Key, a, nil, s, thread)
+	self := obj(abi.TService, s.Key, a, s, thread)
 	self.SetAttrs(starlark.StringDict{"on": starlark.NewBuiltin("on", func(thread *starlark.Thread, _ *starlark.Builtin, args starlark.Tuple, _ []starlark.Tuple) (starlark.Value, error) {
 		if len(args) != 1 {
 			return nil, fmt.Errorf("on: one selector")
@@ -150,7 +156,7 @@ func jobBuiltin(thread *starlark.Thread, a map[string]starlark.Value) (starlark.
 	if j.After, err = afterOf(a["after"]); err != nil {
 		return nil, fmt.Errorf("job %q: %w", j.Key, err)
 	}
-	return obj(abi.TJob, j.Key, a, nil, j, thread), nil
+	return obj(abi.TJob, j.Key, a, j, thread), nil
 }
 
 // refObj is a reference to a service's instance on a selection. With a
@@ -163,7 +169,7 @@ func refObj(thread *starlark.Thread, s *abi.Service, sel *abi.Selector) starlark
 	if res == nil {
 		self := builtins.NewObject(abi.TRef, "", starlark.StringDict{"service": starlark.String(s.Key)}, nil, r, pos(thread))
 		self.SetAttrs(starlark.StringDict{"ip": &Lazy{ref: r, attr: "ip"}, "endpoint": &Lazy{ref: r, attr: "endpoint"}, "secret": &Lazy{ref: r, attr: "secret"}})
-		self.SetAttrs(starlark.StringDict{"port": portBuiltin(thread, r, nil)})
+		self.SetAttrs(starlark.StringDict{"port": portBuiltin(r, nil)})
 		return self
 	}
 	ip, err := res.InstanceIP(s.Key, sel)
@@ -173,12 +179,12 @@ func refObj(thread *starlark.Thread, s *abi.Service, sel *abi.Selector) starlark
 	self := builtins.NewObject(abi.TRef, "", starlark.StringDict{
 		"service": starlark.String(s.Key), "ip": starlark.String(ip), "endpoint": starlark.String(ip), "secret": starlark.String(""),
 	}, nil, r, pos(thread))
-	self.SetAttrs(starlark.StringDict{"port": portBuiltin(thread, r, res)})
+	self.SetAttrs(starlark.StringDict{"port": portBuiltin(r, res)})
 	return self
 }
 
 // portBuiltin is ref.port(n): resolved through the resolver, lazy otherwise.
-func portBuiltin(thread *starlark.Thread, r *Ref, res Resolver) starlark.Value {
+func portBuiltin(r *Ref, res Resolver) starlark.Value {
 	return starlark.NewBuiltin("port", func(thread *starlark.Thread, _ *starlark.Builtin, args starlark.Tuple, _ []starlark.Tuple) (starlark.Value, error) {
 		if len(args) != 1 {
 			return nil, fmt.Errorf("port: one port number")
@@ -204,14 +210,16 @@ func validChoice(v string, choices []string) bool {
 }
 
 // Env is the launch profile record given to stand(i, env).
-func Env(provider, profile, region string, diskClasses map[string]string) starlark.Value {
+func Env(provider, profile, region string, diskClasses map[string]string) (starlark.Value, error) {
 	classes := starlark.NewDict(len(diskClasses))
 	for k, v := range diskClasses {
-		classes.SetKey(starlark.String(k), starlark.String(v))
+		if err := classes.SetKey(starlark.String(k), starlark.String(v)); err != nil {
+			return nil, err
+		}
 	}
 	return builtins.NewObject(abi.TEnv, "", starlark.StringDict{
 		"provider": starlark.String(provider), "profile": starlark.String(profile), "region": starlark.String(region), "disk_classes": classes,
-	}, nil, nil, abi.Position{})
+	}, nil, nil, abi.Position{}), nil
 }
 
 // Ref is a lazy reference: service + selector + wanted attribute.
@@ -258,10 +266,17 @@ func WithResolver(thread *starlark.Thread, r Resolver) func() {
 	return func() { thread.SetLocal(resolverKey, nil) }
 }
 
+// resolverOf reads the thread's resolver (nil when none).
+func resolverOf(thread *starlark.Thread) Resolver {
+	if r, ok := thread.Local(resolverKey).(Resolver); ok {
+		return r
+	}
+	return nil
+}
+
 // ResolverOf reads the thread's resolver (nil when none).
 func ResolverOf(thread *starlark.Thread) Resolver {
-	r, _ := thread.Local(resolverKey).(Resolver)
-	return r
+	return resolverOf(thread)
 }
 
 func hostBuiltin(kind string) func(thread *starlark.Thread, a map[string]starlark.Value) (starlark.Value, error) {
@@ -301,9 +316,13 @@ func hostBuiltin(kind string) func(thread *starlark.Thread, a map[string]starlar
 			h.Enable = boolean(a, "enable")
 		case "mount":
 			h.Path, h.Source, h.FSType = strv(a["path"]), strv(a["source"]), strv(a["fstype"])
-			h.Opts, _ = builtins.StrList(a["opts"])
+			opts, oerr := builtins.StrList(a["opts"])
+			if oerr != nil {
+				return nil, oerr
+			}
+			h.Opts = opts
 		}
-		return obj(abi.THost, "", a, nil, h, thread), nil
+		return obj(abi.THost, "", a, h, thread), nil
 	}
 }
 
@@ -317,7 +336,7 @@ func linkBuiltin(thread *starlark.Thread, a map[string]starlark.Value) (starlark
 		return nil, fmt.Errorf("link: to: %w", err)
 	}
 	l := &abi.Link{From: from, To: to}
-	return obj(abi.TLink, "", a, nil, l, thread), nil
+	return obj(abi.TLink, "", a, l, thread), nil
 }
 
 // namedOf names the role, service, job, selector or reference a link end is.
@@ -351,15 +370,35 @@ func StandOf(v starlark.Value) (*abi.Stand, error) {
 	for _, o := range objs {
 		switch o.Type() {
 		case abi.TRole:
-			s.Roles = append(s.Roles, o.Payload().(*abi.Role))
+			r, err := of[*abi.Role](o)
+			if err != nil {
+				return nil, err
+			}
+			s.Roles = append(s.Roles, r)
 		case abi.TService:
-			s.Services = append(s.Services, o.Payload().(*abi.Service))
+			svc, err := of[*abi.Service](o)
+			if err != nil {
+				return nil, err
+			}
+			s.Services = append(s.Services, svc)
 		case abi.TJob:
-			s.Jobs = append(s.Jobs, o.Payload().(*abi.Job))
+			j, err := of[*abi.Job](o)
+			if err != nil {
+				return nil, err
+			}
+			s.Jobs = append(s.Jobs, j)
 		case abi.THost:
-			s.Hosts = append(s.Hosts, o.Payload().(*abi.HostSetting))
+			h, err := of[*abi.HostSetting](o)
+			if err != nil {
+				return nil, err
+			}
+			s.Hosts = append(s.Hosts, h)
 		case abi.TLink:
-			s.Links = append(s.Links, o.Payload().(*abi.Link))
+			l, err := of[*abi.Link](o)
+			if err != nil {
+				return nil, err
+			}
+			s.Links = append(s.Links, l)
 		default:
 			return nil, fmt.Errorf("stand: got %s, want role, disk, service, job, host.* or link", o.Type())
 		}

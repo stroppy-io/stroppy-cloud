@@ -4,7 +4,7 @@
 package builtins
 
 import (
-	"cmp"
+	cmps "cmp"
 	"fmt"
 	"hash/fnv"
 	"sort"
@@ -32,7 +32,7 @@ type Object struct {
 }
 
 // NewObject builds an object.
-func NewObject(typ, key string, fields starlark.StringDict, attrs starlark.StringDict, payload any, pos abi.Position) *Object {
+func NewObject(typ, key string, fields, attrs starlark.StringDict, payload any, pos abi.Position) *Object {
 	if attrs == nil {
 		attrs = starlark.StringDict{}
 	}
@@ -132,7 +132,10 @@ func (it *objectIterator) Next(p *starlark.Value) bool {
 		return false
 	}
 	n := it.names[it.i]
-	v, _ := it.o.Attr(n)
+	v := it.o.fields[n]
+	if v == nil {
+		v = it.o.attrs[n]
+	}
 	*p = starlark.Tuple{starlark.String(n), v}
 	it.i++
 	return true
@@ -142,28 +145,49 @@ func (it *objectIterator) Done() {}
 
 // SetPayload attaches the Go payload to an object value; false when the
 // value is not an object.
-func SetPayload(v starlark.Value, payload any) bool {
-	switch o := v.(type) {
-	case *Object:
-		o.payload = payload
-		return true
-	}
-	return false
-}
+// SetPayload attaches the Go payload to an object value.
+func SetPayload(o *Object, payload any) { o.payload = payload }
 
 // PayloadOf reads an object value's payload (nil when none).
-func PayloadOf(v starlark.Value) any {
-	switch o := v.(type) {
-	case *Object:
-		return o.payload
-	}
-	return nil
-}
+func PayloadOf(o *Object) any { return o.payload }
 
 // AsObject casts a value to an Object of the wanted type name.
 func AsObject(v starlark.Value, typ string) (*Object, bool) {
-	o, ok := v.(*Object)
-	return o, ok && o.typ == typ
+	if o, ok := v.(*Object); ok {
+		return o, o.typ == typ
+	}
+	return nil, false
+}
+
+// AsList reads a list value (false for tuples and anything else).
+func AsList(v starlark.Value) (*starlark.List, bool) {
+	if l, ok := v.(*starlark.List); ok {
+		return l, true
+	}
+	return nil, false
+}
+
+// AsPayload reads an object's payload as T when the value is an object
+// carrying exactly that type (a column object carries a widget).
+func AsPayload[T any](v starlark.Value) (T, bool) {
+	var zero T
+	if o, ok := v.(*Object); ok && o != nil {
+		if p, is := o.payload.(T); is {
+			return p, true
+		}
+	}
+	return zero, false
+}
+
+// PayloadAs reads an object's payload as T: the type the object's kind
+// carries (a step carries *abi.Step), so a miss is a programming error
+// reported as such.
+func PayloadAs[T any](v starlark.Value) (T, error) {
+	var zero T
+	if p, ok := AsPayload[T](v); ok {
+		return p, nil
+	}
+	return zero, fmt.Errorf("internal: %s carries another payload", v.Type())
 }
 
 // ObjectsOf lists the objects of a type in an iterable (list or tuple).
@@ -211,8 +235,10 @@ func (d *Duration) String() string { return d.D.String() }
 
 // Compare orders durations.
 func (d *Duration) CompareSameType(op syntaxToken, y starlark.Value, depth int) (bool, error) {
-	other := y.(*Duration)
-	return threeway(op, cmp.Compare(d.D, other.D)), nil
+	if other, ok := y.(*Duration); ok {
+		return threeway(op, cmps.Compare(d.D, other.D)), nil
+	}
+	return false, fmt.Errorf("duration compared with %s", y.Type())
 }
 
 // Attr exposes seconds and minutes as numbers.
@@ -234,36 +260,39 @@ func (d *Duration) Binary(op syntaxToken, y starlark.Value, side starlark.Side) 
 	if side == starlark.Right {
 		return nil, nil
 	}
-	o, ok := y.(*Duration)
-	if !ok {
+	var o *Duration
+	switch other := y.(type) {
+	case *Duration:
+		o = other
+	default:
 		if op == tokenSub || op == tokenAdd {
 			return nil, fmt.Errorf("unsupported binary op: duration %s %s (a duration is minutes(n) or seconds(n), not a string)", op, y.Type())
 		}
 		return nil, nil
 	}
-	switch op {
-	case tokenAdd:
+	if op == tokenAdd {
 		return NewDuration(d.D + o.D), nil
-	case tokenSub:
+	}
+	if op == tokenSub {
 		return NewDuration(d.D - o.D), nil
 	}
 	return nil, nil
 }
 
+// comparisons maps a comparison token to its test on a three-way result.
+var comparisons = map[syntaxToken]func(cmp int) bool{
+	tokenEQL: func(c int) bool { return c == 0 },
+	tokenNEQ: func(c int) bool { return c != 0 },
+	tokenLT:  func(c int) bool { return c < 0 },
+	tokenLE:  func(c int) bool { return c <= 0 },
+	tokenGT:  func(c int) bool { return c > 0 },
+	tokenGE:  func(c int) bool { return c >= 0 },
+}
+
+// threeway evaluates a comparison from a three-way result.
 func threeway(op syntaxToken, cmp int) bool {
-	switch op {
-	case tokenEQL:
-		return cmp == 0
-	case tokenNEQ:
-		return cmp != 0
-	case tokenLT:
-		return cmp < 0
-	case tokenLE:
-		return cmp <= 0
-	case tokenGT:
-		return cmp > 0
-	case tokenGE:
-		return cmp >= 0
+	if test, ok := comparisons[op]; ok {
+		return test(cmp)
 	}
 	return false
 }
@@ -276,7 +305,8 @@ func structBuiltin(thread *starlark.Thread, _ *starlark.Builtin, args starlark.T
 	}
 	fields := starlark.StringDict{}
 	for _, kv := range kwargs {
-		fields[string(kv[0].(starlark.String))] = kv[1]
+		name, _ := starlark.AsString(kv[0])
+		fields[name] = kv[1]
 	}
 	return NewObject(abi.TStruct, "", fields, nil, nil, Pos(thread)), nil
 }

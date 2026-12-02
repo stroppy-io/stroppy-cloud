@@ -34,15 +34,18 @@ func (m *recoveryRepo) SetStatus(_ context.Context, _ uuid.UUID, status Status, 
 	}
 	return nil
 }
+
 func (m *recoveryRepo) SetProjection(_ context.Context, _ uuid.UUID, state State, cursor int64) error {
 	m.r.State, m.r.LastEventID = state, cursor
 	return nil
 }
+
 func (m *recoveryRepo) InsertEvent(_ context.Context, e Event) (bool, error) {
 	_, exists := m.events[e.GrapheneID]
 	m.events[e.GrapheneID] = e
 	return !exists, nil
 }
+
 func (m *recoveryRepo) SetResult(_ context.Context, _ uuid.UUID, raw json.RawMessage, summary Summary, tps *float64) error {
 	if m.writeErr != nil {
 		return m.writeErr
@@ -50,10 +53,12 @@ func (m *recoveryRepo) SetResult(_ context.Context, _ uuid.UUID, raw json.RawMes
 	m.r.Result, m.r.Summary, m.r.TPS = raw, summary, tps
 	return nil
 }
+
 func (m *recoveryRepo) SetKeep(_ context.Context, _ uuid.UUID, kept bool, until *time.Time) error {
 	m.r.StandKept, m.r.KeepUntil = kept, until
 	return nil
 }
+
 func (m *recoveryRepo) SetNativeProgress(_ context.Context, _ uuid.UUID, np *NativeProgress) error {
 	m.native = np
 	m.r.Summary.NativeProgress = np
@@ -82,6 +87,7 @@ func (g *recoveryGraphene) StartRun(_ context.Context, id, _ string, params any,
 	g.params = append(g.params, string(raw))
 	return g.startErr
 }
+
 func (g *recoveryGraphene) Events(_ context.Context, _ string, after int64, _ bool, fn func(RawEvent) error) error {
 	for _, e := range g.events {
 		if e.ID > after {
@@ -92,9 +98,11 @@ func (g *recoveryGraphene) Events(_ context.Context, _ string, after int64, _ bo
 	}
 	return nil
 }
+
 func (g *recoveryGraphene) RunStatus(context.Context, string) (string, error) {
 	return g.status, g.statusErr
 }
+
 func (g *recoveryGraphene) RunClose(context.Context, string) (json.RawMessage, string, error) {
 	return g.raw, "", g.closeErr
 }

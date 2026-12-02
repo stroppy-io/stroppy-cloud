@@ -645,25 +645,5 @@
     "mirror-3-dc": "mirror-3-dc",
     "dedicated": "Выделенная",
     "serverless": "Бессерверная"
-  },
-  "packs": {
-    "checks": {
-      "key_invalid": "Ключ должен соответствовать [a-z][a-z0-9_]*",
-      "key_duplicate": "Два объекта с одним ключом",
-      "key_reserved": "Ключ зарезервирован за стендом (env, machines, links)",
-      "not_in_test": "Объект используется, но не передан в test(...)",
-      "passed_twice": "Объект передан в test(...) дважды",
-      "name_key_mismatch": "Имя переменной расходится с ключом",
-      "text_missing": "Нет текста в локали",
-      "query_invalid": "Выражение не разбирается",
-      "params_mismatch": "Параметры расходятся с объявлением или плейсхолдерами локали",
-      "field_unknown": "Поле не объявлено",
-      "pause_in_release": "ctx.pause разрешён только в pre-release",
-      "evaluation_failed": "Пакет не вычислился",
-      "test_failed": "Тест пакета не прошёл",
-      "no_test": "Ни один экспорт не создаёт test",
-      "locale_invalid": "Файл локали отсутствует или испорчен",
-      "count_unknown": "Неизвестная проверка"
-    }
   }
 }

@@ -54,8 +54,10 @@ func WithRoot(thread *starlark.Thread, dir string) func() {
 }
 
 func rootOf(thread *starlark.Thread) string {
-	s, _ := thread.Local(rootKey).(string)
-	return s
+	if s, ok := thread.Local(rootKey).(string); ok {
+		return s
+	}
+	return ""
 }
 
 func machineOf(v starlark.Value) (*Machine, bool) {
@@ -193,7 +195,11 @@ func bind(thread *starlark.Thread, t *abi.Test, inputs map[string]starlark.Value
 	if t.Schema == nil {
 		return nil, fmt.Errorf("test %q: form not built", t.Key)
 	}
-	decls, err := starlark.Call(thread, t.Stand, starlark.Tuple{i, decl.Env(provider, provider, "", nil)}, nil)
+	env, err := decl.Env(provider, provider, "", nil)
+	if err != nil {
+		return nil, err
+	}
+	decls, err := starlark.Call(thread, t.Stand, starlark.Tuple{i, env}, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -206,7 +212,7 @@ func bind(thread *starlark.Thread, t *abi.Test, inputs map[string]starlark.Value
 	var machines []starlark.Value
 	ip := 1
 	for _, r := range st.Roles {
-		count := 1
+		var count int
 		switch c := r.Count.(type) {
 		case starlark.Int:
 			n, _ := builtins.Int(c)
@@ -252,7 +258,11 @@ func bind(thread *starlark.Thread, t *abi.Test, inputs map[string]starlark.Value
 	for _, j := range st.Jobs {
 		fields[j.Key] = groupValue(abi.TJob, j.Key, selectMachines(byRole, j.On))
 	}
-	fields["env"] = decl.Env(provider, provider, "", nil)
+	env, err = decl.Env(provider, provider, "", nil)
+	if err != nil {
+		return nil, err
+	}
+	fields["env"] = env
 	fields["machines"] = starlark.NewList(machines)
 	var links []starlark.Value
 	for _, l := range st.Links {
@@ -264,7 +274,7 @@ func bind(thread *starlark.Thread, t *abi.Test, inputs map[string]starlark.Value
 	return &boundResult{st: bound, b: b}, nil
 }
 
-func diskGB(thread *starlark.Thread, v starlark.Value, i starlark.Value) float64 {
+func diskGB(thread *starlark.Thread, v, i starlark.Value) float64 {
 	if n, ok := builtins.Number(v); ok {
 		return n
 	}
@@ -416,7 +426,7 @@ func refusedBuiltin(thread *starlark.Thread, a map[string]starlark.Value) (starl
 
 // testStand resolves the test and st arguments of t.refused into the
 // test, the st value and the i the st was built with.
-func testStand(thread *starlark.Thread, a map[string]starlark.Value) (*abi.Test, starlark.Value, starlark.Value, error) {
+func testStand(thread *starlark.Thread, a map[string]starlark.Value) (t *abi.Test, st, i starlark.Value, err error) {
 	t, ok := decl.TestOf(a["test"])
 	if !ok {
 		return nil, nil, nil, fmt.Errorf("test: want a test")
@@ -425,8 +435,8 @@ func testStand(thread *starlark.Thread, a map[string]starlark.Value) (*abi.Test,
 		return nil, nil, nil, fmt.Errorf("test %q declares no can_start", t.Key)
 	}
 	if !builtins.IsNone(a["st"]) {
-		b, ok := builtins.PayloadOf(a["st"]).(*Bound)
-		if !ok {
+		b, err := builtins.PayloadAs[*Bound](a["st"])
+		if err != nil {
 			return nil, nil, nil, fmt.Errorf("st: got %s, want t.stand(...)", a["st"].Type())
 		}
 		i, err := inputsRecord(t, b.Inputs)
@@ -437,8 +447,8 @@ func testStand(thread *starlark.Thread, a map[string]starlark.Value) (*abi.Test,
 	if err != nil {
 		return nil, nil, nil, err
 	}
-	i, err := inputsRecord(t, inputs)
-	return t, b.st, i, err
+	rec, rerr := inputsRecord(t, inputs)
+	return t, b.st, rec, rerr
 }
 
 // failedBuiltin runs run(ctx, i, st) against the fake and asserts fail.
@@ -447,7 +457,14 @@ func failedBuiltin(thread *starlark.Thread, a map[string]starlark.Value) (starla
 	if !ok {
 		return nil, fmt.Errorf("t.failed: test: want a test")
 	}
-	fake, ok := builtins.PayloadOf(a["ctx"]).(*ctx.Fake)
+	ctxObj, ok := builtins.AsObject(a["ctx"], abi.TCtx)
+	if !ok {
+		return nil, fmt.Errorf("t.failed: ctx: got %s, want t.fake_ctx(...)", a["ctx"].Type())
+	}
+	fake, err := builtins.PayloadAs[*ctx.Fake](ctxObj)
+	if err != nil {
+		return nil, fmt.Errorf("t.failed: ctx: %w", err)
+	}
 	if !ok {
 		return nil, fmt.Errorf("t.failed: ctx: got %s, want t.fake_ctx(...)", a["ctx"].Type())
 	}
@@ -480,8 +497,8 @@ func goldenBuiltin(thread *starlark.Thread, a map[string]starlark.Value) (starla
 	if !ok {
 		return nil, fmt.Errorf("t.golden: st: got %s, want t.stand(...)", a["st"].Type())
 	}
-	b, ok := builtins.PayloadOf(so).(*Bound)
-	if !ok {
+	b, err := builtins.PayloadAs[*Bound](so)
+	if err != nil {
 		return nil, fmt.Errorf("t.golden: st: got %s, want t.stand(...)", a["st"].Type())
 	}
 	path, _ := starlark.AsString(a["path"])
@@ -502,7 +519,7 @@ func goldenBuiltin(thread *starlark.Thread, a map[string]starlark.Value) (starla
 		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
 			return nil, err
 		}
-		if err := os.WriteFile(full, raw, 0o644); err != nil {
+		if err := os.WriteFile(full, raw, 0o600); err != nil {
 			return nil, err
 		}
 		return starlark.None, nil

@@ -225,7 +225,7 @@ func TestStand(t *testing.T) {
 	tpcc, _ := TestOf(g["tpcc"])
 	thread := &starlark.Thread{Name: "stand"}
 	rec := builtins.NewObject(abi.TI, "", starlark.StringDict{"replicas": starlark.MakeInt(2), "size": starlark.String("xl"), "version": starlark.String("17"), "warehouses": starlark.MakeInt(100)}, nil, nil, abi.Position{})
-	decls, err := starlark.Call(thread, tpcc.Stand, starlark.Tuple{rec, Env("yandex", "prod", "ru-central1", map[string]string{"ssd": "network-ssd"})}, nil)
+	decls, err := starlark.Call(thread, tpcc.Stand, starlark.Tuple{rec, envOf(t, "yandex", "prod", "ru-central1", map[string]string{"ssd": "network-ssd"})}, nil)
 	require.NoError(t, err)
 	st, err := StandOf(decls)
 	require.NoError(t, err)
@@ -335,7 +335,7 @@ func TestErrors(t *testing.T) {
 	}{
 		{"pack name", `pack(name = "nope", version = "1.0.0", abi = 1, exports = ["a.star"])`, "want owner/name"},
 		{"pack exports", `pack(name = "a/b", version = "1.0.0", abi = 1, exports = [])`, "at least one file"},
-		{"pack export path", `pack(name = "a/b", version = "1.0.0", abi = 1, exports = ["/x.star"])`, "want a .star path"},
+		{"pack export path", `pack(name = "a/b", version = "1.0.0", abi = 1, exports = ["/x.star"])`, "bad package path"},
 		{"pack deps", `pack(name = "a/b", version = "1.0.0", abi = 1, exports = ["a.star"], deps = {"x@v0": "1.0.0"})`, "want owner/name@vN"},
 		{"pack dep version", `pack(name = "a/b", version = "1.0.0", abi = 1, exports = ["a.star"], deps = {"a/b@v0": "1.0"})`, `version "1.0"`},
 		{"pack deps type", `pack(name = "a/b", version = "1.0.0", abi = 1, exports = ["a.star"], deps = "x")`, "deps: got string"},
@@ -465,7 +465,7 @@ func BenchmarkStandOf(b *testing.B) {
 	tpcc := benchEval(b)
 	thread := &starlark.Thread{Name: "b"}
 	rec := builtins.NewObject(abi.TI, "", starlark.StringDict{"replicas": starlark.MakeInt(2), "size": starlark.String("xl"), "version": starlark.String("17"), "warehouses": starlark.MakeInt(100)}, nil, nil, abi.Position{})
-	decls, err := starlark.Call(thread, tpcc.Stand, starlark.Tuple{rec, Env("yandex", "prod", "", nil)}, nil)
+	decls, err := starlark.Call(thread, tpcc.Stand, starlark.Tuple{rec, envOf(b, "yandex", "prod", "", nil)}, nil)
 	if err != nil {
 		b.Fatal(err)
 	}
@@ -474,4 +474,12 @@ func BenchmarkStandOf(b *testing.B) {
 			b.Fatal(err)
 		}
 	}
+}
+
+// envOf builds the reference env for a test.
+func envOf(t testing.TB, provider, profile, region string, classes map[string]string) starlark.Value {
+	t.Helper()
+	v, err := Env(provider, profile, region, classes)
+	require.NoError(t, err)
+	return v
 }

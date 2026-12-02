@@ -41,7 +41,7 @@ func inputBuiltin(kind string, field fieldOf) func(thread *starlark.Thread, a ma
 			def = required(def)
 		}
 		in.Field = common(def, k, in.When).Done()
-		return obj(abi.TInput, k, a, nil, in, thread), nil
+		return obj(abi.TInput, k, a, in, thread), nil
 	}
 }
 
@@ -147,10 +147,14 @@ func boolInput(k string, a map[string]starlark.Value) (schemapb.FieldDef, error)
 func stringInput(k string, a map[string]starlark.Value) (schemapb.FieldDef, error) {
 	f := schemapb.Str(schemapb.FieldName(k))
 	if v, ok := optInt(a["min_len"]); ok {
-		f.MinLen(uint64(v))
+		if v >= 0 {
+			f.MinLen(uint64(v))
+		}
 	}
 	if v, ok := optInt(a["max_len"]); ok {
-		f.MaxLen(uint64(v))
+		if v >= 0 {
+			f.MaxLen(uint64(v))
+		}
 	}
 	if s, ok := optStr(a["pattern"]); ok {
 		f.Pattern(s)
@@ -345,7 +349,9 @@ func FromGo(x any) (starlark.Value, error) {
 			if err != nil {
 				return nil, err
 			}
-			out.SetKey(starlark.String(k), ev)
+			if err := out.SetKey(starlark.String(k), ev); err != nil {
+				return nil, err
+			}
 		}
 		return out, nil
 	}

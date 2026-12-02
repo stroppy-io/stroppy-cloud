@@ -104,22 +104,23 @@ func sparkline(m *abi.Measure) *abi.Widget {
 func valueOf(m *abi.Measure) *abi.Source {
 	return &abi.Source{Kind: abi.SrcMeasureValue, Measure: m.Key}
 }
+
 func seriesOf(m *abi.Measure) *abi.Source {
 	return &abi.Source{Kind: abi.SrcMeasureSeries, Measure: m.Key}
 }
 
-// WidgetOf converts a widget value (or a list of inputs, for sidebar) to
-// the plain tree.
+// WidgetOf converts a widget value (a list of inputs for the sidebar, a
+// column -> widget dict for a row) to the plain tree.
 func WidgetOf(v starlark.Value) (*abi.Widget, error) {
-	switch x := v.(type) {
-	case *builtins.Object:
-		switch p := x.Payload().(type) {
-		case *abi.Widget:
-			return p, nil
-		case *abi.Input:
+	if w, ok := builtins.AsPayload[*abi.Widget](v); ok {
+		return w, nil
+	}
+	if in, ok := builtins.AsObject(v, abi.TInput); ok {
+		if p, ok := builtins.AsPayload[*abi.Input](in); ok {
 			return &abi.Widget{Kind: "input", Key: p.Key}, nil
 		}
-		return nil, fmt.Errorf("got %s, want a widget or an input", x.Type())
+	}
+	switch x := v.(type) {
 	case *starlark.Dict:
 		w := &abi.Widget{Kind: "row"}
 		for _, kv := range x.Items() {
@@ -193,9 +194,17 @@ func ManifestOf(t *abi.Test) (*abi.TestManifest, error) {
 		mm := abi.MeasureM{Key: x.Key, Unit: x.Unit, Better: x.Better, By: x.By}
 		if x.Series != nil {
 			if o, ok := builtins.AsObject(x.Series, abi.TSource); ok {
-				mm.Series = o.Payload().(*abi.Source)
+				src, err := of[*abi.Source](o)
+				if err != nil {
+					return nil, err
+				}
+				mm.Series = src
 			} else if o, ok := x.Series.(*builtins.Object); ok && o.Type() == abi.TMeasure {
-				mm.Series = seriesOf(o.Payload().(*abi.Measure))
+				m, err := of[*abi.Measure](o)
+				if err != nil {
+					return nil, err
+				}
+				mm.Series = seriesOf(m)
 			} else {
 				return nil, fmt.Errorf("measure %q: series: got %s", x.Key, x.Series.Type())
 			}

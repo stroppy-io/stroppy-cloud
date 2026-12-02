@@ -283,10 +283,18 @@ func TestPicodataSQLSettings(t *testing.T) {
 		// Three instances: 50000 rows of the router's virtual table per instance.
 		{"three-behind-haproxy", "26.2", map[string]any{"tiers": picoTiers(3, 3, nil), "haproxy": 1}, append([]string{"sql_runtime_concurrency_max = 64", "sql_motion_row_max = 150000"}, auto...), nil},
 		{"25.3-has-no-concurrency", "25.3", map[string]any{"tiers": picoTiers(1, 1, nil)}, one, []string{"sql_runtime_concurrency_max"}},
-		{"stock", "26.1", map[string]any{"tiers": picoTiers(1, 1, nil), "tuning": "stock"}, []string{"sql_vdbe_opcode_max = 0"},
-			[]string{"sql_runtime_concurrency_max", "sql_storage_cache", "sql_motion_row_max"}},
-		{"explicit", "26.1", map[string]any{"tiers": picoTiers(1, 1, nil), "tuning": "stock", "sql_runtime_concurrency_max": 500, "sql_storage_cache_size_max_mb": 8},
-			[]string{"sql_runtime_concurrency_max = 500", "sql_storage_cache_size_max = 8388608"}, []string{"sql_motion_row_max"}},
+		{
+			"stock", "26.1",
+			map[string]any{"tiers": picoTiers(1, 1, nil), "tuning": "stock"},
+			[]string{"sql_vdbe_opcode_max = 0"},
+			[]string{"sql_runtime_concurrency_max", "sql_storage_cache", "sql_motion_row_max"},
+		},
+		{
+			"explicit", "26.1",
+			map[string]any{"tiers": picoTiers(1, 1, nil), "tuning": "stock", "sql_runtime_concurrency_max": 500, "sql_storage_cache_size_max_mb": 8},
+			[]string{"sql_runtime_concurrency_max = 500", "sql_storage_cache_size_max = 8388608"},
+			[]string{"sql_motion_row_max"},
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			out, eff := compileTuned(t, picoCase(tc.version, tc.params))

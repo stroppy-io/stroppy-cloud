@@ -20,6 +20,7 @@ type recoveryRunsAPI struct {
 func (g recoveryRunsAPI) GetRun(context.Context, *connect.Request[managementv1.GetRunRequest]) (*connect.Response[managementv1.GetRunResponse], error) {
 	return nil, g.err
 }
+
 func (g recoveryRunsAPI) StartRun(context.Context, *connect.Request[managementv1.StartRunRequest]) (*connect.Response[managementv1.StartRunResponse], error) {
 	return nil, g.err
 }

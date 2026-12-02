@@ -15,6 +15,18 @@ import (
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/host"
 )
 
+// endpoint joins the server URL and a route into an absolute http(s)
+// URL; anything else is refused before a request is made.
+func endpoint(server, route string) (*url.URL, error) {
+	u, err := url.Parse(server)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		return nil, fmt.Errorf("server %q must be an http or https URL", server)
+	}
+	u.Path = strings.TrimRight(u.Path, "/") + route
+	u.RawQuery, u.Fragment = "", ""
+	return u, nil
+}
+
 // publishResult is the registry's answer to a publish.
 type publishResult struct {
 	OK          bool               `json:"ok"`
@@ -41,13 +53,17 @@ func publishHTTP(ctx context.Context, server, token, slug, name string, files ma
 	if err != nil {
 		return nil, err
 	}
-	path := "/api/v1/t/" + url.PathEscape(slug) + "/packs:publish"
+	route := "/api/v1/t/" + url.PathEscape(slug) + "/packs:publish"
 	if owner, _, _ := strings.Cut(name, "/"); owner == abi.ScopeShared {
-		path = "/api/v1/admin/packs:publish"
+		route = "/api/v1/admin/packs:publish"
+	}
+	target, err := endpoint(server, route)
+	if err != nil {
+		return nil, err
 	}
 	ctx, cancel := context.WithTimeout(ctx, publishTimeout)
 	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, strings.TrimRight(server, "/")+path, bytes.NewReader(body))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, target.String(), bytes.NewReader(body))
 	if err != nil {
 		return nil, err
 	}
@@ -71,8 +87,11 @@ func publishHTTP(ctx context.Context, server, token, slug, name string, files ma
 			Code   string `json:"code"`
 			Detail string `json:"detail"`
 		}
-		_ = json.Unmarshal(raw, &problem)
-		out.Error = strings.TrimSpace(problem.Code + " " + problem.Detail)
+		if err := json.Unmarshal(raw, &problem); err != nil {
+			out.Error = res.Status
+		} else {
+			out.Error = strings.TrimSpace(problem.Code + " " + problem.Detail)
+		}
 	}
 	return &out, nil
 }

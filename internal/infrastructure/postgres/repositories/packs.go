@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"math"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -51,7 +52,7 @@ func (r *PackRepo) Package(ctx context.Context, tenantID *uuid.UUID, owner, name
 
 // visible is the area rule for reads: the shared area is everyone's; a
 // tenant package is its tenant's alone.
-func visible(owner *uuid.UUID, viewer *uuid.UUID) bool {
+func visible(owner, viewer *uuid.UUID) bool {
 	return owner == nil || (viewer != nil && *owner == *viewer)
 }
 
@@ -105,6 +106,9 @@ func (r *PackRepo) assemble(ctx context.Context, rows []packageRow) ([]packages.
 }
 
 func (r *PackRepo) PutRelease(ctx context.Context, p packages.Release) error {
+	if p.ABI > math.MaxInt32 || p.ABI < math.MinInt32 {
+		return infraf("packs: abi %d out of range", p.ABI)
+	}
 	manifest, err := json.Marshal(p.Manifest)
 	if err != nil {
 		return infraf("packs: manifest: %v", err)

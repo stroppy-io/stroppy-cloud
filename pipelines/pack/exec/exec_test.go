@@ -95,14 +95,14 @@ func TestPoolEvaluate(t *testing.T) {
 	p := pool(t, 2, 0, time.Minute)
 	resp, err := p.Do(context.Background(), Request{Op: OpEvaluate, Closure: goodPackage(), Package: pkg()})
 	require.NoError(t, err)
-	require.True(t, resp.OK, "%+v", resp.Eval)
+	require.True(t, resp.OK, "error=%q eval=%+v", resp.Error, resp.Eval)
 	require.Equal(t, "stroppy/x", resp.Eval.Pack.Name)
 	require.Len(t, resp.Eval.Tests, 1)
 	require.Equal(t, "0.1.0", resp.Eval.Pack.Version)
 
 	resp, err = p.Do(context.Background(), Request{Op: OpTest, Closure: goodPackage(), Package: pkg()})
 	require.NoError(t, err)
-	require.True(t, resp.OK, "%+v", resp.Test)
+	require.True(t, resp.OK, "error=%q test=%+v", resp.Error, resp.Test)
 	require.Len(t, resp.Test.Tests, 1)
 	require.True(t, resp.Test.Tests[0].OK)
 

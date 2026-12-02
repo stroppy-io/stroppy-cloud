@@ -20,7 +20,7 @@ type Module struct {
 
 var (
 	nameRe    = regexp.MustCompile(`^[a-z][a-z0-9_-]{0,61}$`)
-	versionRe = regexp.MustCompile(`^([0-9]+)\.([0-9]+)\.([0-9]+)(?:-rc\.([0-9]+))?$`)
+	versionRe = regexp.MustCompile(`^(\d+)\.(\d+)\.(\d+)(?:-rc\.(\d+))?$`)
 )
 
 // ParseModule parses owner/name@vN.
@@ -87,10 +87,14 @@ func Parse(s string) (Version, error) {
 	}
 	v := Version{}
 	for i, dst := range []*int{&v.Major, &v.Minor, &v.Patch} {
-		*dst, _ = strconv.Atoi(m[i+1])
+		if n, err := strconv.Atoi(m[i+1]); err == nil {
+			*dst = n
+		}
 	}
 	if m[4] != "" {
-		v.RC, _ = strconv.Atoi(m[4])
+		if n, err := strconv.Atoi(m[4]); err == nil {
+			v.RC = n
+		}
 		v.HasRC = true
 	}
 	return v, nil

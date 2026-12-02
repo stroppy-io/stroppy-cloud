@@ -183,8 +183,9 @@ func packTest(args []string, stdout, stderr io.Writer) error {
 func majorOf(r *resolve.Result) int {
 	for k := range r.Closure {
 		if strings.HasPrefix(k, r.Pack.Name+"@v") {
-			m, _ := version.ParseModule(k)
-			return m.Major
+			if m, err := version.ParseModule(k); err == nil {
+				return m.Major
+			}
 		}
 	}
 	return 0
@@ -214,7 +215,7 @@ func packNew(args []string, stdout io.Writer) error {
 		}
 	}
 	write := func(name, content string) error {
-		return os.WriteFile(filepath.Join(dir, name), []byte(content), 0o644)
+		return os.WriteFile(filepath.Join(dir, name), []byte(content), 0o600)
 	}
 	if err := write("pack.star", packTemplate(mod)); err != nil {
 		return err
@@ -323,12 +324,19 @@ def test_stand():
 
 func localeTemplate(m version.Module, lang string) string {
 	byLang := map[string]map[string]string{
-		"en": {"tests." + m.Name: m.Name + " test", "inputs.warehouses": "Warehouses", "inputs.duration": "Duration",
-			"steps.run": "Run", "measures.tps": "TPS", "files.report": "Report", "failures.broken": "Broken: {check}", "sections.results": "Results"},
-		"ru": {"tests." + m.Name: "Тест " + m.Name, "inputs.warehouses": "Склады", "inputs.duration": "Длительность",
-			"steps.run": "Замер", "measures.tps": "TPS", "files.report": "Отчёт", "failures.broken": "Сломано: {check}", "sections.results": "Результаты"},
+		"en": {
+			"tests." + m.Name: m.Name + " test", "inputs.warehouses": "Warehouses", "inputs.duration": "Duration",
+			"steps.run": "Run", "measures.tps": "TPS", "files.report": "Report", "failures.broken": "Broken: {check}", "sections.results": "Results",
+		},
+		"ru": {
+			"tests." + m.Name: "Тест " + m.Name, "inputs.warehouses": "Склады", "inputs.duration": "Длительность",
+			"steps.run": "Замер", "measures.tps": "TPS", "files.report": "Отчёт", "failures.broken": "Сломано: {check}", "sections.results": "Результаты",
+		},
 	}
-	raw, _ := json.MarshalIndent(byLang[lang], "", "  ")
+	raw, err := json.MarshalIndent(byLang[lang], "", "  ")
+	if err != nil {
+		return "{}\n"
+	}
 	return string(raw) + "\n"
 }
 

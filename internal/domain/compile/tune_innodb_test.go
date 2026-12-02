@@ -28,12 +28,18 @@ func TestInnoDBAutoBySize(t *testing.T) {
 	mysql := map[string]want{
 		// pool 70% rounded down to 128M x instances; redo pool/4; io from
 		// the disk (S: 4000 IOPS / 60 MB/s, M: 7000 / 105, L: 28000 / 410).
-		"S": {"innodb_buffer_pool_size": 11264, "innodb_buffer_pool_instances": 2, "innodb_redo_log_capacity": 2816,
-			"innodb_io_capacity": 1500, "innodb_io_capacity_max": 2600, "innodb_page_cleaners": 2, "innodb_purge_threads": 2},
-		"M": {"innodb_buffer_pool_size": 22528, "innodb_buffer_pool_instances": 4, "innodb_redo_log_capacity": 5632,
-			"innodb_io_capacity": 2600, "innodb_io_capacity_max": 4700, "innodb_page_cleaners": 4, "innodb_purge_threads": 4},
-		"L": {"innodb_buffer_pool_size": 45056, "innodb_buffer_pool_instances": 8, "innodb_redo_log_capacity": 11264,
-			"innodb_io_capacity": 10400, "innodb_io_capacity_max": 18300, "innodb_page_cleaners": 8, "innodb_purge_threads": 4},
+		"S": {
+			"innodb_buffer_pool_size": 11264, "innodb_buffer_pool_instances": 2, "innodb_redo_log_capacity": 2816,
+			"innodb_io_capacity": 1500, "innodb_io_capacity_max": 2600, "innodb_page_cleaners": 2, "innodb_purge_threads": 2,
+		},
+		"M": {
+			"innodb_buffer_pool_size": 22528, "innodb_buffer_pool_instances": 4, "innodb_redo_log_capacity": 5632,
+			"innodb_io_capacity": 2600, "innodb_io_capacity_max": 4700, "innodb_page_cleaners": 4, "innodb_purge_threads": 4,
+		},
+		"L": {
+			"innodb_buffer_pool_size": 45056, "innodb_buffer_pool_instances": 8, "innodb_redo_log_capacity": 11264,
+			"innodb_io_capacity": 10400, "innodb_io_capacity_max": 18300, "innodb_page_cleaners": 8, "innodb_purge_threads": 4,
+		},
 	}
 	maria := map[string]want{
 		"S": {"innodb_buffer_pool_size": 11468, "innodb_log_file_size": 2867, "innodb_io_capacity": 1500, "innodb_io_capacity_max": 2600},
@@ -41,8 +47,10 @@ func TestInnoDBAutoBySize(t *testing.T) {
 		"L": {"innodb_buffer_pool_size": 45875, "innodb_log_file_size": 11468, "innodb_io_capacity": 10400, "innodb_io_capacity_max": 18300},
 	}
 	common := want{"innodb_log_buffer_size": 64, "skip_name_resolve": "ON", "binlog_expire_logs_seconds": 86400}
-	mysqlCommon := want{"max_connections": 500, "open_files_limit": 65535, "innodb_adaptive_hash_index": "OFF",
-		"innodb_change_buffering": "none", "innodb_use_fdatasync": "ON", "innodb_flush_neighbors": 0}
+	mysqlCommon := want{
+		"max_connections": 500, "open_files_limit": 65535, "innodb_adaptive_hash_index": "OFF",
+		"innodb_change_buffering": "none", "innodb_use_fdatasync": "ON", "innodb_flush_neighbors": 0,
+	}
 	mariaCommon := want{"max_connections": 300, "sync_binlog": 1}
 	for _, kind := range []catalog.DatabaseKind{catalog.MySQL, catalog.MariaDB} {
 		versions := []string{"8.0", "8.4"}
@@ -147,8 +155,10 @@ func TestInnoDBStockUnchanged(t *testing.T) {
 // MariaDB semi_sync really is semi-synchronous: the built-in plugin is on
 // on both sides and waits after sync.
 func TestMariaDBSemiSyncEnabled(t *testing.T) {
-	out, _ := compileTuned(t, tuneCase{kind: catalog.MariaDB, version: "11.4", protocol: catalog.ProtoMySQL,
-		params: map[string]any{"replicas": 1, "replication": "semi_sync"}})
+	out, _ := compileTuned(t, tuneCase{
+		kind: catalog.MariaDB, version: "11.4", protocol: catalog.ProtoMySQL,
+		params: map[string]any{"replicas": 1, "replication": "semi_sync"},
+	})
 	primary, replica := "", ""
 	for _, ct := range out.Spec.Containers {
 		for _, f := range ct.Files {
@@ -176,8 +186,10 @@ func TestMariaDBSemiSyncEnabled(t *testing.T) {
 // MySQL semi-sync waits after sync; replicas are super_read_only from the
 // real server's start (persisted, so the image's init server can write).
 func TestMySQLSemiSyncReplica(t *testing.T) {
-	out, eff := compileTuned(t, tuneCase{kind: catalog.MySQL, version: "8.0", protocol: catalog.ProtoMySQL,
-		params: map[string]any{"replicas": 1, "replication": "semi_sync"}})
+	out, eff := compileTuned(t, tuneCase{
+		kind: catalog.MySQL, version: "8.0", protocol: catalog.ProtoMySQL,
+		params: map[string]any{"replicas": 1, "replication": "semi_sync"},
+	})
 	if conf := fileOf(out, "db-1-mysql", mysqlConf); !strings.Contains(conf, "loose-rpl_semi_sync_source_wait_point = AFTER_SYNC\n") {
 		t.Errorf("primary semi-sync wait point:\n%s", conf)
 	}
@@ -211,8 +223,10 @@ func TestMySQLSemiSyncReplica(t *testing.T) {
 // versions (the preset's BEFORE is kept).
 func TestMySQLGroupReplicationExplicit(t *testing.T) {
 	for _, version := range []string{"8.0", "8.4"} {
-		out, _ := compileTuned(t, tuneCase{kind: catalog.MySQL, version: version, protocol: catalog.ProtoMySQL,
-			params: map[string]any{"replicas": 2, "replication": "group", "proxysql": 1}})
+		out, _ := compileTuned(t, tuneCase{
+			kind: catalog.MySQL, version: version, protocol: catalog.ProtoMySQL,
+			params: map[string]any{"replicas": 2, "replication": "group", "proxysql": 1},
+		})
 		conf := fileOf(out, "db-1-mysql", mysqlConf)
 		for _, line := range []string{"loose-group_replication_consistency = BEFORE", "loose-group_replication_exit_state_action = READ_ONLY"} {
 			if !strings.Contains(conf, line+"\n") {
@@ -226,8 +240,10 @@ func TestMySQLGroupReplicationExplicit(t *testing.T) {
 // vCPU; ProxySQL sized to its machine and the workload, everything on the
 // writer; the MariaDB containers may use io_uring.
 func TestGaleraAuto(t *testing.T) {
-	out, eff := compileTuned(t, tuneCase{kind: catalog.MariaDB, version: "11.4", protocol: catalog.ProtoMySQL,
-		params: map[string]any{"replication": "galera", "galera_nodes": 3, "proxysql": 1}})
+	out, eff := compileTuned(t, tuneCase{
+		kind: catalog.MariaDB, version: "11.4", protocol: catalog.ProtoMySQL,
+		params: map[string]any{"replication": "galera", "galera_nodes": 3, "proxysql": 1},
+	})
 	conf := fileOf(out, "db-1-mariadb", mysqlConf)
 	for _, line := range []string{
 		"wsrep_sync_wait = 0", "wsrep_slave_threads = 8",
@@ -268,8 +284,10 @@ func TestGaleraAuto(t *testing.T) {
 // The server and the proxy take the client's pool: 1000 VUs on 32-vCPU
 // members share 8 × 32 = 256 connections, under MySQL's floor of 500.
 func TestInnoDBConnectionsFollowThePool(t *testing.T) {
-	out, _ := compileTuned(t, tuneCase{kind: catalog.MySQL, version: "8.4", protocol: catalog.ProtoMySQL, vus: 1000, size: "XL",
-		params: map[string]any{"replicas": 2, "replication": "group", "proxysql": 1}})
+	out, _ := compileTuned(t, tuneCase{
+		kind: catalog.MySQL, version: "8.4", protocol: catalog.ProtoMySQL, vus: 1000, size: "XL",
+		params: map[string]any{"replicas": 2, "replication": "group", "proxysql": 1},
+	})
 	if conf := fileOf(out, "db-1-mysql", mysqlConf); !strings.Contains(conf, "\nmax_connections = 500\n") {
 		t.Errorf("1000 VUs: %s", conf)
 	}
@@ -293,10 +311,16 @@ func TestProxySQLHealthCheckOutlastsLoad(t *testing.T) {
 		params map[string]any
 		want   []string
 	}{
-		{"group replication", catalog.MySQL, map[string]any{"replicas": 2, "replication": "group", "proxysql": 1},
-			[]string{"monitor_groupreplication_healthcheck_timeout=5000\n", "monitor_groupreplication_healthcheck_max_timeout_count=10\n"}},
-		{"galera", catalog.MariaDB, map[string]any{"replication": "galera", "galera_nodes": 3, "proxysql": 1},
-			[]string{"monitor_galera_healthcheck_timeout=5000\n", "monitor_galera_healthcheck_max_timeout_count=10\n"}},
+		{
+			"group replication", catalog.MySQL,
+			map[string]any{"replicas": 2, "replication": "group", "proxysql": 1},
+			[]string{"monitor_groupreplication_healthcheck_timeout=5000\n", "monitor_groupreplication_healthcheck_max_timeout_count=10\n"},
+		},
+		{
+			"galera", catalog.MariaDB,
+			map[string]any{"replication": "galera", "galera_nodes": 3, "proxysql": 1},
+			[]string{"monitor_galera_healthcheck_timeout=5000\n", "monitor_galera_healthcheck_max_timeout_count=10\n"},
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()

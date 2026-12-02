@@ -158,8 +158,8 @@ type Service struct {
 }
 
 // NewService builds the service.
-func NewService(repo Repository, blobs Blobs, exec Executor, access Access, audit Recorder) *Service {
-	return &Service{repo: repo, blobs: blobs, exec: exec, access: access, audit: audit}
+func NewService(repo Repository, blobs Blobs, exec Executor, access Access, auditSvc Recorder) *Service {
+	return &Service{repo: repo, blobs: blobs, exec: exec, access: access, audit: auditSvc}
 }
 
 // Source is the registry as a resolve.Source for one viewer: nil sees the
@@ -334,7 +334,9 @@ func (s *Service) Publish(ctx context.Context, actor auth.Actor, tenantID *uuid.
 		}
 		return nil, err
 	}
-	s.record(ctx, actor, tenantID, "pack.publish", r, map[string]any{"version": r.Version})
+	if err := s.record(ctx, actor, tenantID, "pack.publish", r, map[string]any{"version": r.Version}); err != nil {
+		out.Diagnostics = append(out.Diagnostics, check.Diagnostic{Severity: check.SevWarning, Code: check.CodeEvalFailed, File: host.PackFile, Message: "published, but the audit entry failed: " + err.Error()})
+	}
 	out.OK = true
 	out.Address = r.Address()
 	return out, nil
@@ -426,7 +428,7 @@ func pin(c host.Closure) map[string]PinnedModule {
 	for addr, mod := range c {
 		pm := PinnedModule{Version: mod.Version.String(), Files: map[string]FileInfo{}}
 		for name, f := range mod.Files {
-			pm.Files[string(name)] = FileInfo{SHA256: f.SHA256, Size: int64(len(f.Content))}
+			pm.Files[name] = FileInfo{SHA256: f.SHA256, Size: int64(len(f.Content))}
 		}
 		out[addr] = pm
 	}
@@ -434,13 +436,17 @@ func pin(c host.Closure) map[string]PinnedModule {
 }
 
 func majorOf(v string) int {
-	p, _ := version.Parse(v)
-	return p.Major
+	if p, err := version.Parse(v); err == nil {
+		return p.Major
+	}
+	return 0
 }
 
-func (s *Service) record(ctx context.Context, actor auth.Actor, tenantID *uuid.UUID, action string, r Release, details map[string]any) {
+// record writes the audit entry; a failure is returned to be shown, not
+// hidden: the mutation happened, the trail of it did not.
+func (s *Service) record(ctx context.Context, actor auth.Actor, tenantID *uuid.UUID, action string, r Release, details map[string]any) error {
 	if s.audit == nil {
-		return
+		return nil
 	}
 	e := audit.Entry{TenantID: tenantID, Action: action, Target: audit.Target{Kind: "package", ID: r.Address(), Name: r.Address()}, Details: details}
 	switch {
@@ -451,7 +457,7 @@ func (s *Service) record(ctx context.Context, actor auth.Actor, tenantID *uuid.U
 	default:
 		e.ActorKind = audit.ActorSystem
 	}
-	_ = s.audit.Record(ctx, e)
+	return s.audit.Record(ctx, e)
 }
 
 // Resolve pins a package's latest release with its dependencies for a
@@ -596,6 +602,8 @@ func (s *Service) Yank(ctx context.Context, actor auth.Actor, tenantID *uuid.UUI
 	}
 	now := time.Now()
 	r.YankedAt, r.YankReason = &now, reason
-	s.record(ctx, actor, tenantID, "pack.yank", r, map[string]any{"reason": reason})
+	if err := s.record(ctx, actor, tenantID, "pack.yank", r, map[string]any{"reason": reason}); err != nil {
+		return r, fmt.Errorf("yanked %s, but the audit entry failed: %w", r.Address(), err)
+	}
 	return r, nil
 }

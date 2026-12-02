@@ -1,12 +1,11 @@
 package compile
 
 import (
+	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
-
-	"os"
 )
 
 func scriptParts(only string) mppScriptParts {

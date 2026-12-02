@@ -38,23 +38,21 @@ type Dir struct {
 // NewDir builds the directory store over root (created on first write).
 func NewDir(root string, log *xlog.Logger) *Dir { return &Dir{root: root, log: log} }
 
-var shaRe = func() func(string) bool {
-	ok := len("sha256") == 6
-	return func(s string) bool {
-		if !ok || len(s) != 64 {
+// validSHA is a lowercase hex sha256.
+func validSHA(s string) bool {
+	if len(s) != 64 {
+		return false
+	}
+	for _, c := range s {
+		if (c < '0' || c > '9') && (c < 'a' || c > 'f') {
 			return false
 		}
-		for _, c := range s {
-			if !(c >= '0' && c <= '9' || c >= 'a' && c <= 'f') {
-				return false
-			}
-		}
-		return true
 	}
-}()
+	return true
+}
 
 func (d *Dir) path(sha string) (string, error) {
-	if !shaRe(sha) {
+	if !validSHA(sha) {
 		return "", fmt.Errorf("blobs: %q is not a sha256", sha)
 	}
 	return filepath.Join(d.root, sha[:2], sha), nil

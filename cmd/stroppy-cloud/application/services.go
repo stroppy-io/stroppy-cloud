@@ -3,6 +3,7 @@ package application
 import (
 	"context"
 	"encoding/json"
+	"math"
 	"time"
 
 	"connectrpc.com/connect"
@@ -180,8 +181,9 @@ func buildServices(ctx context.Context, cfg *Config, infra *Infra, manager *xshu
 func buildPacks(cfg *Config, infra *Infra, tenants *tenant.Service, admins *admin.Service, auditSvc *audit.Service, manager *xshutdown.Manager, log *xlog.Logger) *packages.Service {
 	db := infra.Postgres.TxDB
 	ex := executor.New(executor.Config{
-		Pool: cfg.Infra.Packs.ExecutorPool, MemoryMB: cfg.Infra.Packs.ExecutorMemoryMB, Timeout: cfg.Infra.Packs.ExecutorTimeout + time.Minute,
-		Limits: host.Limits{MaxSteps: cfg.Infra.Packs.MaxSteps, Timeout: cfg.Infra.Packs.ExecutorTimeout, MaxOutputBytes: int(cfg.Infra.Packs.MaxOutputBytes)},
+		Worker: cfg.Infra.Packs.WorkerCommand,
+		Pool:   cfg.Infra.Packs.ExecutorPool, MemoryMB: cfg.Infra.Packs.ExecutorMemoryMB, Timeout: cfg.Infra.Packs.ExecutorTimeout + time.Minute,
+		Limits: host.Limits{MaxSteps: cfg.Infra.Packs.MaxSteps, Timeout: cfg.Infra.Packs.ExecutorTimeout, MaxOutputBytes: outputBytes(cfg.Infra.Packs.MaxOutputBytes)},
 	})
 	manager.RegisterFnErr(func(context.Context) error { ex.Close(); return nil })
 	store := blobs.NewDir(cfg.Infra.Packs.BlobsDir, log)
@@ -195,8 +197,17 @@ type registryAccess struct {
 	admins  *admin.Service
 }
 
-func (r registryAccess) RoleIn(ctx context.Context, actor auth.Actor, tenantID uuid.UUID) (string, string, error) {
+func (r registryAccess) RoleIn(ctx context.Context, actor auth.Actor, tenantID uuid.UUID) (slug, role string, err error) {
 	return r.tenants.RoleIn(ctx, actor, tenantID)
+}
+
+// outputBytes is the output cap as an int (saturating at the platform's
+// maximum; a cap above that is a cap anyway).
+func outputBytes(v uint64) int {
+	if v > uint64(math.MaxInt32) {
+		return math.MaxInt32
+	}
+	return int(v)
 }
 
 func (r registryAccess) IsPlatformAdmin(ctx context.Context, actor auth.Actor) (bool, error) {

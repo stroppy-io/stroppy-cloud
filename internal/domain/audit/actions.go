@@ -27,4 +27,5 @@ var Actions = []string{
 // TargetKinds is every kind of object an entry is about (AuditTargetKind).
 var TargetKinds = []string{
 	"database", "invite", "namespace", "provider", "run", "schedule", "share", "suite", "suite_run",
-	"system_settings", "tenant", "test", "token", "user", "webhook", "workload", "package"}
+	"system_settings", "tenant", "test", "token", "user", "webhook", "workload", "package",
+}

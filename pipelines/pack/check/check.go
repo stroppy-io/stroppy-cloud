@@ -5,6 +5,7 @@ package check
 
 import (
 	"fmt"
+	"math"
 	"regexp"
 	"sort"
 	"strings"
@@ -122,6 +123,15 @@ var kinds = map[string]kind{
 	abi.TRank:    {param: "ranks", text: "ranks"},
 	abi.TColumn:  {param: "pages", text: "columns"},
 	abi.TVar:     {param: "pages", text: "vars"},
+}
+
+// sposNarrow converts positions to the parser's int32 after a range
+// check (a source line and column fit easily).
+func sposNarrow(line, col int) syntax.Position {
+	if line < math.MinInt32 || line > math.MaxInt32 || col < math.MinInt32 || col > math.MaxInt32 {
+		return syntax.Position{}
+	}
+	return syntax.Position{Line: int32(line), Col: int32(col)}
 }
 
 // keyRe is the shape of every key.
@@ -276,7 +286,7 @@ func isReserved(typ, key string) bool {
 }
 
 func spos(p abi.Position) syntax.Position {
-	return syntax.Position{Line: int32(p.Line), Col: int32(p.Col)}
+	return sposNarrow(p.Line, p.Col)
 }
 
 // textKinds are the keyed kinds whose texts must exist; the test itself
@@ -437,7 +447,10 @@ func (c *checker) queries() {
 
 // sourceOf reads a source out of a Starlark value (nil when none).
 func sourceOf(v starlark.Value) *abi.Source {
-	if src, ok := builtins.PayloadOf(v).(*abi.Source); ok {
+	if builtins.IsNone(v) {
+		return nil
+	}
+	if src, ok := builtins.AsPayload[*abi.Source](v); ok {
 		return src
 	}
 	return nil
@@ -476,7 +489,7 @@ func (c *checker) pause() {
 func (c *checker) ast() {
 	objs := map[string]*object{} // global name -> object
 	for file, src := range c.in.Sources {
-		tree, err := syntax.Parse(file, src, 0)
+		tree, err := parse(file, src)
 		if err != nil {
 			continue // the host reports syntax errors
 		}
@@ -558,7 +571,7 @@ func (c *checker) ast() {
 	// inside another call (a link, a role's disks) does not count: what
 	// stand does not return is not deployed.
 	for file, src := range c.in.Sources {
-		tree, err := syntax.Parse(file, src, 0)
+		tree, err := parse(file, src)
 		if err != nil {
 			continue
 		}
@@ -583,7 +596,7 @@ func (c *checker) ast() {
 	// References: every other use of an object's name anywhere.
 	referenced := map[string][]syntax.Position{}
 	for file, src := range c.in.Sources {
-		tree, err := syntax.Parse(file, src, 0)
+		tree, err := parse(file, src)
 		if err != nil {
 			continue
 		}
@@ -679,7 +692,7 @@ func constructorOf(call *syntax.CallExpr) (typ, key string, ok bool) {
 // the declarations and the locale placeholders.
 func (c *checker) params(objs map[string]*object) {
 	for file, src := range c.in.Sources {
-		tree, err := syntax.Parse(file, src, 0)
+		tree, err := parse(file, src)
 		if err != nil {
 			continue
 		}
@@ -710,7 +723,10 @@ func (c *checker) params(objs map[string]*object) {
 					}
 				case "fmt":
 					if lit, ok := call.Args[0].(*syntax.Literal); ok && lit.Token == syntax.STRING {
-						key, _ := lit.Value.(string)
+						key, isStr := lit.Value.(string)
+						if !isStr {
+							return true
+						}
 						want := c.placeholders("texts." + key)
 						c.compareParams(file, pos, "fmt(\""+key+"\")", want, call)
 					}
@@ -823,7 +839,7 @@ func (c *checker) fields() {
 		standKeys[r] = true
 	}
 	for file, src := range c.in.Sources {
-		tree, err := syntax.Parse(file, src, 0)
+		tree, err := parse(file, src)
 		if err != nil {
 			continue
 		}
@@ -856,7 +872,7 @@ var envFields = map[string]bool{"provider": true, "profile": true, "region": tru
 // eachCall visits every call of every file.
 func (c *checker) eachCall(fn func(call *syntax.CallExpr, file string, callee syntax.Expr, args []syntax.Expr)) {
 	for file, src := range c.in.Sources {
-		tree, err := syntax.Parse(file, src, 0)
+		tree, err := parse(file, src)
 		if err != nil {
 			continue
 		}
@@ -889,6 +905,15 @@ func (c *checker) namesIn(expr syntax.Expr, fn func(name string) bool) {
 		return true
 	})
 }
+
+// parse parses a package file with the platform's dialect; a syntax
+// error yields no tree (the host reports it).
+func parse(file, src string) (*syntax.File, error) {
+	return dialect.Parse(file, src, 0)
+}
+
+// dialect is the Starlark every package file is written in (the host's).
+var dialect = &syntax.FileOptions{Set: true, While: true, TopLevelControl: true}
 
 // start is a node's start position.
 func start(n syntax.Node) syntax.Position {

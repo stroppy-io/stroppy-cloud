@@ -66,7 +66,7 @@ func (r *ResultRepo) OfRun(ctx context.Context, runID uuid.UUID) ([]results.Stor
 
 // Median is the median of a measure over comparable runs; ok is false
 // when there is no such run.
-func (r *ResultRepo) Median(ctx context.Context, q results.Comparable) (float64, bool, error) {
+func (r *ResultRepo) Median(ctx context.Context, q results.Comparable) (median float64, ok bool, err error) {
 	row, err := r.q.RunResultMedian(ctx, db.RunResultMedianParams{Measure: q.Measure, Test: q.Test, Pack: q.Pack, Labels: json.RawMessage(q.Labels)})
 	if errors.Is(err, pgx.ErrNoRows) || (err == nil && row.Median == nil) {
 		return 0, false, nil
@@ -99,7 +99,7 @@ func one(err error, value float64, pack string, at time.Time) (results.Stored, b
 	return results.Stored{Value: value, Pack: pack, RecordedAt: at}, true, nil
 }
 
-func numeric(v any) (float64, bool, error) {
+func numeric(v any) (median float64, ok bool, err error) {
 	switch x := v.(type) {
 	case float64:
 		return x, true, nil
@@ -109,8 +109,12 @@ func numeric(v any) (float64, bool, error) {
 	return 0, false, nil
 }
 
+// labelsOf decodes a row's labels; an undecodable value is an empty set
+// (the row was written by the server's own encoder).
 func labelsOf(raw json.RawMessage) map[string]string {
 	out := map[string]string{}
-	_ = json.Unmarshal(raw, &out)
+	if err := json.Unmarshal(raw, &out); err != nil {
+		return map[string]string{}
+	}
 	return out
 }

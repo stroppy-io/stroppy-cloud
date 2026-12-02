@@ -1,0 +1,125 @@
+# Packages: the Starlark platform and the registry
+
+A test is a Starlark package: inputs, steps, measures, pages and the body
+of the run are code; the core knows only the primitives. The design is
+`.claude/out/v0.8.md` (§5–§13, §19, §21–§22); this page is how the
+repository implements it today.
+
+## Where things live
+
+| Path | What |
+|---|---|
+| `pipelines/pack/abi` | every primitive of `@test`, `@stand`, `@source`, `@ui`, `@ctx`, `@testing` as typed Go descriptors (parameters, defaults, docs); the Go shapes and the manifest |
+| `pipelines/pack/builtins` | Starlark values, descriptor-driven argument checking, module records |
+| `pipelines/pack/decl` | constructor bodies; `input.*` on schemapb; lazy references; pages defaults; the manifest |
+| `pipelines/pack/check` | the publication checks of §7.3 over the AST and the declarations |
+| `pipelines/pack/ctx` | the recording fake of the `ctx` primitives (the interpreter gives them their acting bodies) |
+| `pipelines/pack/testing` | `@testing`: stand fixtures, refusals, failures, golden files |
+| `pipelines/pack/host` | the loader from a closure, limits, evaluate and test operations |
+| `pipelines/pack/exec` | the `pack-exec` worker and the process pool (`RLIMIT_AS`, output cap) |
+| `pipelines/pack/resolve` | MVS over a source; the `packs/` directory source |
+| `packs/` | fixture packages: `stroppy/std`, `stroppy/postgres`, `stroppy/postgres-tpcc`, `acme/s3-compat` |
+| `internal/domain/packages` | the registry: areas, publication pipeline, isolation, yank |
+| `internal/infrastructure/{executor,blobs}` | the pool behind the registry; content by sha256 |
+| `internal/cli` | `stroppy-cloud pack` |
+
+## The language in one breath
+
+```python
+load("@test",   "test", "input", "step", "measure", "failure", "minutes")
+load("@stand",  "role", "service", "link")
+load("@source", "metric", "avg")
+load("@ui",     "pages", "section", "grid", "stat", "chart")
+
+warehouses = input.int("warehouses", min = 1, max = 10000, default = 1000)
+s_run = step("run", expected = lambda i: minutes(30))
+tps   = measure("tps", unit = "reqps", better = "higher",
+                series = metric("sum(rate(tx_total[30s]))"), result = avg(over = s_run))
+broken = failure("broken", params = ["check"])
+
+def stand(i, env):
+    db = role("db", size = "m")
+    runner = role("runner", size = "s", generator = True)
+    return [db, runner, service("svc", on = db, image = "image:tag", ports = [8080]), link(runner, db)]
+
+def run(ctx, i, st):
+    ctx.step(s_run)
+    r = ctx.container(st.runner.first(), "image:tag", args = ["--warehouses", str(i.warehouses)])
+    if not r.ok:
+        ctx.fail(broken, check = "exit %d" % r.exit_code)
+
+x = test("x", inputs = [warehouses], stand = stand, steps = [s_run], measures = [tps],
+         failures = [broken], run = run,
+         pages = pages(results = section("results", grid(stat(tps.value()), chart(tps.series())))))
+```
+
+Rules the checker enforces at publish (`pipelines/pack/check`):
+
+- a key is `[a-z][a-z0-9_]*` and unique in its kind; `env`, `machines`,
+  `links` are reserved for the stand;
+- every object referenced anywhere is passed to `test(...)` (or returned by
+  `stand`); nothing is passed twice; a variable named unlike its key is a
+  warning (`s_load` for `load` is fine: a short kind prefix counts);
+- every key has a text in `locales/en.json` and `locales/ru.json`:
+  `tests.<key>`, `inputs.<key>`, `steps.<key>`, `measures.<key>`,
+  `alerts.<key>`, `files.<key>`, `failures.<key>`, `refusals.<key>`,
+  `ranks.<key>`, `columns.<key>`, `sections.<key>`, `texts.<key>`,
+  `rules.<key>`;
+- MetricsQL, CEL and LogsQL parse (CEL is parsed, not resolved: the
+  runtime declares the variables);
+- the keyword arguments of `ctx.fail`, `refuse` and `fmt` match the
+  declared parameters and the locale placeholders `{name}`;
+- `i.<field>`, `st.<field>` and `env.<field>` exist;
+- `ctx.pause` only in a pre-release.
+
+Two names differ from the design text because Starlark reserves them:
+`role(..., generator = True)` (not `load`) and `cols.workload` (not
+`cols.load`); `@ui`'s file link is `file_link` (`@test` exports `file`).
+
+## Commands
+
+```bash
+go build -o bin/stroppy-cloud ./cmd/stroppy-cloud/        # server + pack CLI + pack-exec
+./bin/stroppy-cloud pack new acme/demo                    # a template: every test(...) parameter commented
+./bin/stroppy-cloud pack test packs/stroppy/postgres-tpcc@v0
+STROPPY_PACK_TEST_UPDATE=1 ./bin/stroppy-cloud pack test packs/acme/s3-compat@v0   # rewrite goldens
+./bin/stroppy-cloud pack publish packs/acme/s3-compat@v0 --server http://localhost:18347 --token stc_... --tenant acme
+./bin/stroppy-cloud pack publish packs/stroppy/std@v0 --server ... --token ...   # stroppy/*: a platform admin's token
+```
+
+`pack test` resolves the package's dependencies from the nearest `packs/`
+tree (`--packs DIR` overrides), runs its `*_test.star` in a `pack-exec`
+worker and reports every case. `STROPPY_PACK_TEST_UPDATE=1` rewrites the
+golden files. The pipeline packages are tested too:
+
+```bash
+cd pipelines && go test ./pack/...
+```
+
+## The registry
+
+- `POST /api/v1/t/{slug}/packs:publish` — the tenant door; the admin
+  door `POST /api/v1/admin/packs:publish` is for `stroppy/*`. The
+  request carries every file by path (base64). The server resolves the
+  closure from the registry, evaluates the package, runs the checks and
+  the `*_test.star` in the executor, and stores blobs (by sha256) and the
+  release row only when everything passes. The answer carries
+  diagnostics and test cases.
+- `GET /api/v1/t/{slug}/packs`, `.../packs/{owner}/{name}`,
+  `.../packs/{owner}/{name}/{version}` — what the tenant sees: the
+  shared area and its own.
+- `POST /api/v1/t/{slug}/packs:resolve` — the pinned closure by MVS
+  (`{package: "owner/name@vN", deps: {...}}`); `deps` names a
+  pre-release for a preset. A foreign name is not found.
+- `POST .../packs/{owner}/{name}/{version}:yank` — new resolves skip it,
+  pinned runs keep working.
+
+Settings (`STROPPY_INFRA_PACKS_*`): `executor_pool` (2),
+`executor_memory_mb` (2048), `executor_timeout` (60s), `max_steps`
+(50000000), `max_output_bytes` (8 MiB), `blobs_dir`
+(`/var/lib/stroppy/blobs`). The local stand (`make dev`) needs a
+`blobs_dir` volume.
+
+Tables: `pack_packages`, `pack_releases` (manifest, tests, files by
+hash, closure, yank) and `run_results` (§12.2: one row per run, measure
+and labels; the platform labels on every row).

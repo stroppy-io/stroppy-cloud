@@ -159,9 +159,12 @@ func (f *Fake) Value() (starlark.Value, error) {
 	if err != nil {
 		return nil, err
 	}
-	cv := module["ctx"]
-	builtins.SetPayload(cv, f)
-	return cv, nil
+	o, ok := builtins.AsObject(module["ctx"], abi.TCtx)
+	if !ok {
+		return nil, fmt.Errorf("ctx module is not a record")
+	}
+	builtins.SetPayload(o, f)
+	return o, nil
 }
 
 func result(ok bool, code int, out string) starlark.Value {
@@ -190,7 +193,10 @@ func (f *Fake) waitDone(thread *starlark.Thread, a map[string]starlark.Value) (s
 	f.actions = append(f.actions, Action{Kind: "wait.done", Pos: builtins.Pos(thread), Args: a})
 	j, ok := builtins.AsObject(a["job"], abi.TJobHandle)
 	out := ""
-	if ok {
+	if !ok {
+		return nil, fmt.Errorf("wait.done: job: want a started container")
+	}
+	if true {
 		out, _ = starlark.AsString(j.Field("out"))
 	}
 	return result(f.ExitCode == 0, f.ExitCode, out), nil
@@ -214,7 +220,10 @@ func (f *Fake) probe(thread *starlark.Thread, a map[string]starlark.Value) (star
 
 func (f *Fake) parallel(thread *starlark.Thread, a map[string]starlark.Value) (starlark.Value, error) {
 	f.actions = append(f.actions, Action{Kind: "parallel", Pos: builtins.Pos(thread), Args: a})
-	fns, _ := a["fns"].(*starlark.List)
+	fns, ok := builtins.AsList(a["fns"])
+	if !ok {
+		return nil, fmt.Errorf("parallel: fns: want list")
+	}
 	out := make([]starlark.Value, 0, fns.Len())
 	for i := range fns.Len() {
 		v, err := starlark.Call(thread, fns.Index(i), nil, nil)

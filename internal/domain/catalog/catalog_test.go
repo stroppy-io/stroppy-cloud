@@ -172,8 +172,10 @@ func TestStroppyStepsCarryTheirModes(t *testing.T) {
 		steps[s.ID] = s
 		order = append(order, s.ID)
 	}
-	want := []string{"drop_schema", "create_schema", "create_procedures", "create_terminal_procedures", "load_data", "create_indexes",
-		"create_foreign_keys", "analyze", "validate_population", "initialize_terminals", "workload", "delivery_results"}
+	want := []string{
+		"drop_schema", "create_schema", "create_procedures", "create_terminal_procedures", "load_data", "create_indexes",
+		"create_foreign_keys", "analyze", "validate_population", "initialize_terminals", "workload", "delivery_results",
+	}
 	if !slices.Equal(order, want) {
 		t.Fatalf("tpcc/procs steps %v", order)
 	}

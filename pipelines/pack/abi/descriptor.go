@@ -1,7 +1,6 @@
 package abi
 
 import (
-	"fmt"
 	"strings"
 )
 
@@ -45,7 +44,7 @@ func NewParam(name string, t *Type, doc string) Param {
 }
 
 // OptParam builds an optional parameter with its default.
-func OptParam(name string, t *Type, def string, doc string) Param {
+func OptParam(name string, t *Type, def, doc string) Param {
 	return Param{Name: name, Type: Opt(t), Default: def, Doc: doc}
 }
 
@@ -219,9 +218,6 @@ type Error struct {
 }
 
 func (e *Error) Error() string { return e.Message }
-
-// errf builds an ABI error.
-func errf(format string, args ...any) error { return &Error{Message: fmt.Sprintf(format, args...)} }
 
 // Exports lists the names a module exports under load("@mod", ...): the
 // records (the first segment of a dotted builtin, like input or ctx.wait)

@@ -93,9 +93,15 @@ type worker struct {
 
 // start launches one worker process.
 func (p *Pool) start() (*worker, error) {
-	args := append(append([]string{}, p.cfg.Args...), "--memory-mb", fmt.Sprint(p.cfg.MemoryMB))
-	cmd := exec.Command(p.cfg.Exe, args...)
-	cmd.Env = append(os.Environ(), p.cfg.Env...)
+	return startWorker(p.cfg.Exe, append(append([]string{}, p.cfg.Args...), "--memory-mb", fmt.Sprint(p.cfg.MemoryMB)), p.cfg.Env, p.cfg.Limits.MaxOutputBytes)
+}
+
+// startWorker launches the worker binary with its arguments and the
+// environment. Split from the pool so the binary is a plain argument.
+func startWorker(binary string, args, env []string, maxOutput int) (*worker, error) {
+	cmd := exec.CommandContext(context.Background(), binary)
+	cmd.Args = append(cmd.Args, args...)
+	cmd.Env = append(os.Environ(), env...)
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
 		return nil, err
@@ -110,7 +116,7 @@ func (p *Pool) start() (*worker, error) {
 	}
 	// The reader's buffer is the output cap plus one: a longer line makes
 	// ReadSlice fail with ErrBufferFull and the worker is discarded.
-	size := p.cfg.Limits.MaxOutputBytes + 1
+	size := maxOutput + 1
 	if size <= 1 {
 		size = 1 << 20
 	}
@@ -127,7 +133,9 @@ func (p *Pool) Do(ctx context.Context, req Request) (*Response, error) {
 	}
 	resp, err := p.roundTrip(ctx, w, req)
 	if err != nil {
-		p.discard(w)
+		if derr := p.discard(w); derr != nil {
+			return nil, errors.Join(err, derr)
+		}
 		return nil, err
 	}
 	p.release(w)
@@ -167,12 +175,14 @@ func (p *Pool) acquire(ctx context.Context) (*worker, error) {
 
 func (p *Pool) release(w *worker) { p.idle <- w }
 
-func (p *Pool) discard(w *worker) {
-	_ = w.stdin.Close()
-	_ = w.cmd.Process.Kill()
+func (p *Pool) discard(w *worker) error {
+	if err := errors.Join(w.stdin.Close(), w.cmd.Process.Kill()); err != nil {
+		return err
+	}
 	p.mu.Lock()
 	p.seen--
 	p.mu.Unlock()
+	return nil
 }
 
 func (p *Pool) roundTrip(ctx context.Context, w *worker, req Request) (*Response, error) {
@@ -242,10 +252,14 @@ func (p *Pool) Close() {
 	for {
 		select {
 		case w := <-p.idle:
-			_ = w.stdin.Close()
-			_ = w.cmd.Process.Kill()
+			if err := w.die(); err != nil {
+				return
+			}
 		default:
 			return
 		}
 	}
 }
+
+// die closes a worker's input and kills it.
+func (w *worker) die() error { return errors.Join(w.stdin.Close(), w.cmd.Process.Kill()) }

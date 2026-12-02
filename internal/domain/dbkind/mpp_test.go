@@ -128,8 +128,11 @@ func TestMPPPlan(t *testing.T) {
 					return slices.ContainsFunc(p.Flows, func(f topology.Flow) bool { return f.From == from && f.To == to && f.Protocol == protocol })
 				}
 				for _, want := range [][3]string{
-					{"coordinator", "db", "mpp-ssh"}, {"coordinator", "db", "mpp-segment"}, {"coordinator", "db", "mpp-interconnect"},
-					{"db", "coordinator", "mpp-interconnect"}, {"runner", "coordinator", "pg"},
+					{"coordinator", "db", "mpp-ssh"},
+					{"coordinator", "db", "mpp-segment"},
+					{"coordinator", "db", "mpp-interconnect"},
+					{"db", "coordinator", "mpp-interconnect"},
+					{"runner", "coordinator", "pg"},
 				} {
 					if !has(want[0], want[1], want[2]) {
 						t.Errorf("flow %v is missing in %v", want, p.Flows)

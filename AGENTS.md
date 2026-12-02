@@ -13,7 +13,9 @@ identity — self-hosted Ory Kratos (`deployments/kratos/`). Рабочий до
 | `cmd/stroppy-cloud/` | бинарник сервера: API + встроенная SPA | — |
 | `internal/` | код сервера (домен, api, transport, oas generated) | — |
 | `openapi/parts/` | источник контракта; `make openapi` → `openapi.yaml` → ogen Go + TS-типы | `openapi/README.md` |
-| `pipelines/` | Graphene-пайплайны, отдельный Go-модуль; `pipelines/spec` — RunSpec | `pipelines/AGENTS.md` |
+| `pipelines/` | Graphene-пайплайны, отдельный Go-модуль; `pipelines/spec` — RunSpec; `pipelines/pack` — платформа пакетов на Starlark (ABI, хост, проверки, исполнитель, резолвер) | `pipelines/AGENTS.md`, `docs/packs.md` |
+| `packs/` | пакеты-фикстуры: `stroppy/std`, `stroppy/postgres`, `stroppy/postgres-tpcc`, `acme/s3-compat` | `docs/packs.md` |
+| `internal/domain/packages`, `internal/infrastructure/{executor,blobs}`, `internal/cli` | registry пакетов, пул процессов-исполнителей, блобы по sha256, `stroppy-cloud pack` | `docs/packs.md` |
 | `pipelines/schemas/` | schemapb-схемы форм/конфигов (источник для UI и сервера) | `pipelines/schemas/AGENTS.md` |
 | `web/` | SPA: React 19 + Vite + `@grafana/ui` | `web/AGENTS.md` |
 | `deployments/` | Dockerfile, compose | `deployments/README.md` |
@@ -65,6 +67,16 @@ enum в контракте (`openapi/parts/15-vocabularies.yaml` и рядом �
 проверяет перевод каждого значения на обоих языках. Новое значение =
 правка домена, контракта и локалей в одном изменении; сервер прозы не шлёт.
 
+## Пакеты (0.8)
+
+Платформа пакетов на Starlark описана в `docs/packs.md`: язык (`@test`,
+`@stand`, `@source`, `@ui`, `@ctx`), проверки публикации, `packs/`,
+registry, CLI `stroppy-cloud pack new|test|publish`. Ядро не знает
+домена: в `internal/` нет слов `postgres`, `tpcc`, `stroppy-config` вне
+старого пути (он удаляется задачей 1.10). Примитивы объявлены один раз в
+`pipelines/pack/abi`; новое значение словаря `PackCheckCode` = правка
+`pipelines/pack/check.Codes`, enum контракта и локалей.
+
 ## Generated code — не править руками
 
 `internal/oas/*` (ogen), `web/src/api/schema.d.ts` (openapi-typescript),
@@ -81,6 +93,9 @@ make build              # web-build + бинарник с встроенной S
 make test lint          # Go
 make dev                # compose: сервер + Postgres, встроенная UI
 make web-dev            # vite dev с proxy на :18347
+go build -o bin/stroppy-cloud ./cmd/stroppy-cloud/   # сервер + pack CLI + pack-exec
+./bin/stroppy-cloud pack test packs/stroppy/postgres-tpcc@v0
+(cd pipelines && go test ./pack/...)
 ```
 
 Git: Conventional Commits, без co-author-футеров. Коммит/пуш — только по

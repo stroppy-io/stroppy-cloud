@@ -114,6 +114,9 @@ type PacksConfig struct {
 	MaxOutputBytes uint64 `json:"max_output_bytes" schemapb:"default=8388608"`
 	// BlobsDir is where package files live, by sha256.
 	BlobsDir string `json:"blobs_dir" schemapb:"default=/var/lib/stroppy/blobs"`
+	// WorkerCommand replaces the pack-exec worker command (tests); never
+	// configured.
+	WorkerCommand []string `json:"-"`
 }
 
 // PipelinesConfig is the pipeline push worker.

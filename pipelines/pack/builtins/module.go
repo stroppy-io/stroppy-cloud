@@ -46,7 +46,7 @@ func Module(reg *abi.Registry, impls Impls, name string) (starlark.StringDict, e
 	}
 	out := starlark.StringDict{}
 	for n, v := range tree {
-		out[n] = render(impls, m.Name, n, v, recordType(n))
+		out[n] = render(impls, n, v, recordType(n))
 	}
 	return out, nil
 }
@@ -61,7 +61,7 @@ func recordType(name string) string {
 }
 
 // render turns one tree node into a builtin or a record of builtins.
-func render(impls Impls, module, prefix string, node any, typ string) starlark.Value {
+func render(impls Impls, prefix string, node any, typ string) starlark.Value {
 	switch v := node.(type) {
 	case *abi.Builtin:
 		return builtin(impls, v)
@@ -73,7 +73,7 @@ func render(impls Impls, module, prefix string, node any, typ string) starlark.V
 		sort.Strings(names)
 		attrs := starlark.StringDict{}
 		for _, n := range names {
-			attrs[n] = render(impls, module, prefix+"."+n, v[n], "module")
+			attrs[n] = render(impls, prefix+"."+n, v[n], "module")
 		}
 		return NewObject(typ, "", nil, attrs, nil, abi.Position{})
 	}

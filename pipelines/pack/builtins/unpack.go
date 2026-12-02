@@ -1,6 +1,7 @@
 package builtins
 
 import (
+	"errors"
 	"fmt"
 	"time"
 
@@ -56,7 +57,7 @@ func Unpack(b *abi.Builtin, args starlark.Tuple, kwargs []starlark.Tuple) (map[s
 	if pos < len(args) && variadic == nil {
 		return nil, fmt.Errorf("%s: got %d arguments, want at most %d", b.Name, len(args), pos)
 	}
-	rest := starlark.Tuple(args[min(pos, len(args)):])
+	rest := args[min(pos, len(args)):]
 	extraKwargs := []starlark.Tuple{}
 	for _, kv := range kwargs {
 		name, ok := starlark.AsString(kv[0])
@@ -82,7 +83,9 @@ func Unpack(b *abi.Builtin, args starlark.Tuple, kwargs []starlark.Tuple) (map[s
 			if err := check(b.Name, variadic.Name, variadic.Type, v); err != nil {
 				return nil, err
 			}
-			list.Append(v)
+			if err := list.Append(v); err != nil {
+				return nil, err
+			}
 		}
 		out[variadic.Name] = list
 	}
@@ -96,7 +99,9 @@ func Unpack(b *abi.Builtin, args starlark.Tuple, kwargs []starlark.Tuple) (map[s
 			if err := check(b.Name, kw.Name, kw.Type.Value, kv[1]); err != nil {
 				return nil, err
 			}
-			d.SetKey(kv[0], kv[1])
+			if err := d.SetKey(kv[0], kv[1]); err != nil {
+				return nil, err
+			}
 		}
 		out[kw.Name] = d
 	}
@@ -201,7 +206,7 @@ func check(where, name string, t *abi.Type, v starlark.Value) error {
 	case abi.KDict:
 		d, ok := v.(*starlark.Dict)
 		if !ok {
-			return nil
+			return errNotIterable
 		}
 		for _, kv := range d.Items() {
 			if err := check(where, name+" key", t.Key, kv[0]); err != nil {
@@ -211,6 +216,8 @@ func check(where, name string, t *abi.Type, v starlark.Value) error {
 				return err
 			}
 		}
+	case abi.KAny, abi.KBool, abi.KInt, abi.KFloat, abi.KStr, abi.KDuration, abi.KCallable, abi.KUnion, abi.KRef, abi.KFn, abi.KEnum, abi.KNone:
+		return nil
 	}
 	return nil
 }
@@ -226,6 +233,13 @@ func checkElems(where, name string, elem *abi.Type, v starlark.Value) error {
 	}
 	return nil
 }
+
+// errNotIterable is a non-iterable value where the type check passed
+// (it cannot happen for the ABI's own types).
+var errNotIterable = errors.New("not iterable")
+
+// goNone is the Go form of None (JSON null).
+func goNone() any { return nil }
 
 // AsDuration returns the Duration of a value that passed a duration check.
 func AsDuration(v starlark.Value) (time.Duration, bool) {
@@ -296,7 +310,7 @@ func StringDictOf(v starlark.Value) (map[string]string, error) {
 func Go(v starlark.Value) (any, error) {
 	switch x := v.(type) {
 	case nil, starlark.NoneType:
-		return nil, nil
+		return goNone, nil
 	case starlark.Bool:
 		return bool(x), nil
 	case starlark.Int:

@@ -639,25 +639,5 @@
     "mirror-3-dc": "mirror-3-dc",
     "dedicated": "Dedicated",
     "serverless": "Serverless"
-  },
-  "packs": {
-    "checks": {
-      "key_invalid": "The key must match [a-z][a-z0-9_]*",
-      "key_duplicate": "Two objects share this key",
-      "key_reserved": "This key is reserved for the stand (env, machines, links)",
-      "not_in_test": "The object is referenced but not passed to test(...)",
-      "passed_twice": "The object is passed to test(...) twice",
-      "name_key_mismatch": "The variable name differs from the key",
-      "text_missing": "A text is missing in a locale",
-      "query_invalid": "The expression does not parse",
-      "params_mismatch": "The parameters differ from the declaration or the locale placeholders",
-      "field_unknown": "The field is not declared",
-      "pause_in_release": "ctx.pause is allowed in a pre-release only",
-      "evaluation_failed": "The package failed to evaluate",
-      "test_failed": "A test of the package failed",
-      "no_test": "No export creates a test",
-      "locale_invalid": "A locale file is missing or invalid",
-      "count_unknown": "Unknown check"
-    }
   }
 }

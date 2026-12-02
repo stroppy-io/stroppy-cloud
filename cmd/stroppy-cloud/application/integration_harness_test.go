@@ -11,6 +11,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"sync"
 	"testing"
@@ -141,6 +142,13 @@ func e2eServerWith(t *testing.T, opts e2eOptions) *e2e {
 	}
 	pushes := &fakePusher{}
 	cfg.Infra.Pipelines.Runner = pushes
+	// The package registry runs for real: the executor pool is this test
+	// binary (pack-exec), the blobs a throwaway directory.
+	cfg.Infra.Packs = PacksConfig{
+		ExecutorPool: 1, ExecutorMemoryMB: 0, ExecutorTimeout: time.Minute, MaxSteps: 5_000_000, MaxOutputBytes: 8 << 20, BlobsDir: blobsDir,
+		WorkerCommand: []string{os.Args[0], "-test.run=TestPackExecHelper", "--"},
+	}
+	t.Setenv("GO_WANT_PACK_EXEC", "1")
 	cfg.Infra.Graphene = graphene.Config{Address: door.Listener.Addr().String(), Token: "test", Insecure: true}
 	// Every simulated run leaves its telemetry in the real stores.
 	fake.recorded = func(r *doorRun) {

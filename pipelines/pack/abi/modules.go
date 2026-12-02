@@ -6,7 +6,6 @@ package abi
 // is the builtin.
 
 var (
-	anyT   = Any()
 	strT   = Str()
 	intT   = Int()
 	numT   = Float()

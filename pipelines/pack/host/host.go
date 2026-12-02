@@ -118,7 +118,7 @@ func (h *Host) thread(name string, closure Closure, extra starlark.StringDict) (
 	for k, v := range extra {
 		pre[k] = v
 	}
-	thread := &starlark.Thread{Name: name, Load: h.loader(closure, pre)}
+	thread := &starlark.Thread{Name: name, Load: h.loader(closure)}
 	thread.SetLocal(predeclaredKey, pre)
 	if h.Limits.MaxSteps > 0 {
 		thread.SetMaxExecutionSteps(h.Limits.MaxSteps)
@@ -138,17 +138,17 @@ const predeclaredKey = "pack.host.predeclared"
 // loader resolves every load(): a package path owner/name@vN/path.star
 // from the closure, a relative path inside the current module, or a
 // builtin module (@test, @provider/<name>).
-func (h *Host) loader(closure Closure, pre starlark.StringDict) func(*starlark.Thread, string) (starlark.StringDict, error) {
+func (h *Host) loader(closure Closure) func(*starlark.Thread, string) (starlark.StringDict, error) {
 	return func(thread *starlark.Thread, module string) (starlark.StringDict, error) {
 		switch {
 		case strings.HasPrefix(module, "@"):
-			return h.builtin(module, thread)
+			return h.builtin(module)
 		case strings.Contains(module, "@"):
 			return h.loadFile(thread, closure, module)
 		default:
 			// Relative to the file being loaded: the loader tracks the
 			// current module in the thread.
-			cur, _ := thread.Local(currentModuleKey).(string)
+			cur := currentModule(thread)
 			if cur == "" {
 				return nil, fmt.Errorf("load %q: relative loads need a module file", module)
 			}
@@ -160,7 +160,7 @@ func (h *Host) loader(closure Closure, pre starlark.StringDict) func(*starlark.T
 const currentModuleKey = "pack.host.module"
 
 // builtin returns a builtin module by its load name.
-func (h *Host) builtin(module string, thread *starlark.Thread) (starlark.StringDict, error) {
+func (h *Host) builtin(module string) (starlark.StringDict, error) {
 	if _, ok := h.Reg.Module(module); !ok {
 		return nil, fmt.Errorf("unknown module %q", module)
 	}
@@ -182,7 +182,7 @@ func (h *Host) builtin(module string, thread *starlark.Thread) (starlark.StringD
 
 // loadFile loads owner/name@vN/path.star from the closure.
 func (h *Host) loadFile(thread *starlark.Thread, closure Closure, addr string) (starlark.StringDict, error) {
-	mod, path, err := version.ParseAddress(addr)
+	mod, file, err := version.ParseAddress(addr)
 	if err != nil {
 		return nil, fmt.Errorf("load %q: %w", addr, err)
 	}
@@ -190,11 +190,11 @@ func (h *Host) loadFile(thread *starlark.Thread, closure Closure, addr string) (
 	if !ok {
 		return nil, fmt.Errorf("load %q: module not found in the closure", addr)
 	}
-	f, ok := m.Files[path]
+	f, ok := m.Files[file]
 	if !ok {
 		return nil, fmt.Errorf("load %q: no such file in %s", addr, mod)
 	}
-	key := mod.String() + "/" + path
+	key := mod.String() + "/" + file
 	if g, ok := h.cache[key]; ok {
 		return g, nil
 	}
@@ -212,13 +212,15 @@ func (h *Host) loadFile(thread *starlark.Thread, closure Closure, addr string) (
 		thread.SetLocal(currentFileKey, prevFile)
 	}()
 	thread.SetLocal(currentModuleKey, mod.String())
-	thread.SetLocal(currentFileKey, path)
-	g, err := starlark.ExecFileOptions(dialect, thread, path, f.Content, pre)
+	thread.SetLocal(currentFileKey, file)
+	g, err := starlark.ExecFileOptions(dialect, thread, file, f.Content, pre)
 	if err != nil {
 		return nil, err
 	}
 	g.Freeze()
-	h.finalize(g, mod, path)
+	if err := h.finalize(g, mod, file); err != nil {
+		return nil, err
+	}
 	h.cache[key] = g
 	return g, nil
 }
@@ -226,34 +228,36 @@ func (h *Host) loadFile(thread *starlark.Thread, closure Closure, addr string) (
 const currentFileKey = "pack.host.file"
 
 // execFile runs one file of a module with the thread's predeclared bindings.
-func (h *Host) execFile(thread *starlark.Thread, closure Closure, mod version.Module, path string, extra starlark.StringDict) (starlark.StringDict, error) {
+func (h *Host) execFile(thread *starlark.Thread, closure Closure, mod version.Module, file string, extra starlark.StringDict) (starlark.StringDict, error) {
 	m, ok := closure.Get(mod.String())
 	if !ok {
 		return nil, fmt.Errorf("module %s not found in the closure", mod)
 	}
-	f, ok := m.Files[path]
+	f, ok := m.Files[file]
 	if !ok {
-		return nil, fmt.Errorf("%s/%s: no such file in the package", mod, path)
+		return nil, fmt.Errorf("%s/%s: no such file in the package", mod, file)
 	}
 	pre := copyDict(thread.Local(predeclaredKey))
 	for k, v := range extra {
 		pre[k] = v
 	}
 	thread.SetLocal(currentModuleKey, mod.String())
-	thread.SetLocal(currentFileKey, path)
-	g, err := starlark.ExecFileOptions(dialect, thread, path, f.Content, pre)
+	thread.SetLocal(currentFileKey, file)
+	g, err := starlark.ExecFileOptions(dialect, thread, file, f.Content, pre)
 	if err != nil {
 		return nil, err
 	}
-	h.finalize(g, mod, path)
+	if err := h.finalize(g, mod, file); err != nil {
+		return nil, err
+	}
 	return g, nil
 }
 
 // finalize completes every test a file exports: its pack (from the
 // manifest), its address and its form.
-func (h *Host) finalize(g starlark.StringDict, mod version.Module, path string) {
+func (h *Host) finalize(g starlark.StringDict, mod version.Module, file string) error {
 	if h.manifest == nil {
-		return
+		return nil
 	}
 	for _, v := range g {
 		t, ok := decl.TestOf(v)
@@ -261,9 +265,20 @@ func (h *Host) finalize(g starlark.StringDict, mod version.Module, path string) 
 			continue
 		}
 		t.Pack = h.manifest
-		t.Module = mod.Path() + "@" + h.manifest.Version + "/" + path
-		_ = decl.BuildSchema(t)
+		t.Module = mod.Path() + "@" + h.manifest.Version + "/" + file
+		if err := decl.BuildSchema(t); err != nil {
+			return err
+		}
 	}
+	return nil
+}
+
+// currentModule is the module of the file being loaded.
+func currentModule(thread *starlark.Thread) string {
+	if s, ok := thread.Local(currentModuleKey).(string); ok {
+		return s
+	}
+	return ""
 }
 
 // reset clears the module cache for a new operation.

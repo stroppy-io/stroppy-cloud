@@ -352,7 +352,8 @@
       "user": "user",
       "webhook": "webhook",
       "workload": "workload",
-      "member": "member"
+      "member": "member",
+      "package": "Package"
     }
   },
   "table": {

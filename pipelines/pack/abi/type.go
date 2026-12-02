@@ -165,12 +165,11 @@ func (t *Type) String() string {
 // Accepts reports whether a Starlark type name (as reported by
 // starlark.Value.Type()) is a value of this type.
 func (t *Type) Accepts(typeName string) bool {
-	if t.Kind == KAny {
-		return true
-	}
 	// The caller resolves object types by their own names (step, measure...):
 	// every non-core type is reported by name and matched by KRef.
 	switch t.Kind {
+	case KAny:
+		return true
 	case KBool:
 		return typeName == "bool"
 	case KInt:
@@ -202,8 +201,9 @@ func (t *Type) Accepts(typeName string) bool {
 		return Callable().Accepts(typeName)
 	case KEnum, KNone:
 		return typeName == "NoneType"
+	default:
+		return false
 	}
-	return false
 }
 
 // IsFn reports whether the type is a function (typed or any callable).

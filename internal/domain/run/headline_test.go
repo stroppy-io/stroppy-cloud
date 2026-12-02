@@ -164,26 +164,32 @@ func TestExpectedFinishAt(t *testing.T) {
 		},
 		{
 			name: "a segment preparing its data has no planned end",
-			r: run.Run{Status: run.StatusRunning, Snapshot: snap, Stage: run.Stage{Kind: run.StagePreparing, Step: "load_data", Since: *at(17)},
+			r: run.Run{
+				Status: run.StatusRunning, Snapshot: snap, Stage: run.Stage{Kind: run.StagePreparing, Step: "load_data", Since: *at(17)},
 				State: run.State{Phases: []run.PhaseState{workload}, Segments: []run.SegmentState{
 					{Name: "load", Index: 0, StartedAt: at(2), FinishedAt: at(15)},
 					{Name: "main", Index: 1, StartedAt: at(16)},
-				}}},
+				}},
+			},
 		},
 		{
 			name: "under load the plan counts from the load's start",
-			r: run.Run{Status: run.StatusRunning, Snapshot: snap, Stage: run.Stage{Kind: run.StageLoad, Step: "validate_population", Since: *at(40)},
+			r: run.Run{
+				Status: run.StatusRunning, Snapshot: snap, Stage: run.Stage{Kind: run.StageLoad, Step: "validate_population", Since: *at(40)},
 				State: run.State{Phases: []run.PhaseState{workload}, Segments: []run.SegmentState{
 					{Name: "load", Index: 0, StartedAt: at(2), FinishedAt: at(15)},
 					{Name: "main", Index: 1, StartedAt: at(16)},
-				}}},
+				}},
+			},
 			want: at(60),
 		},
 		{name: "finished run", r: run.Run{Status: run.StatusCompleted, Snapshot: snap, State: run.State{Phases: []run.PhaseState{workload}}}},
 		{
 			name: "a segment without a duration is unpredictable",
-			r: run.Run{Status: run.StatusRunning, Snapshot: segmentsSnapshot(t, map[string]any{"name": "q", "run": map[string]any{"iterations": 10}}),
-				State: run.State{Phases: []run.PhaseState{workload}}},
+			r: run.Run{
+				Status: run.StatusRunning, Snapshot: segmentsSnapshot(t, map[string]any{"name": "q", "run": map[string]any{"iterations": 10}}),
+				State: run.State{Phases: []run.PhaseState{workload}},
+			},
 		},
 	}
 	for _, tc := range cases {
