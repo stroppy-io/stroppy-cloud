@@ -1,0 +1,150 @@
+package ctx
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/require"
+	"go.starlark.net/starlark"
+
+	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/abi"
+	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/builtins"
+	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/decl"
+)
+
+func run(t *testing.T, f *Fake, src string) starlark.StringDict {
+	t.Helper()
+	cv, err := f.Value()
+	require.NoError(t, err)
+	thread := &starlark.Thread{Name: "run"}
+	machine := builtins.NewObject(abi.TMachine, "", starlark.StringDict{"name": starlark.String("db-1")}, nil, nil, abi.Position{})
+	test, err := builtins.Modules(abi.Default(), decl.Impls(), abi.ModTest, abi.ModSource)
+	require.NoError(t, err)
+	pre := starlark.StringDict{"ctx": cv, "machine": machine, "struct": builtins.Predeclared()["struct"], "minutes": test["minutes"], "seconds": test["seconds"], "step": test["step"], "measure": test["measure"], "file": test["file"], "failure": test["failure"], "metric": test["metric"]}
+	g, err := starlark.ExecFile(thread, "run.star", src, pre)
+	require.NoError(t, err)
+	return g
+}
+
+func TestFakeRecords(t *testing.T) {
+	t.Parallel()
+	f := NewFake()
+	f.Files["/out/report.json"] = `{"tpmc": 100}`
+	g := run(t, f, `
+s = step("load")
+failed = failure("failed", params = ["check"])
+m = measure("tpmc", unit = "tpmC", better = "higher")
+ctx.step(s)
+r = ctx.container(machine, "img:1", args = ["a"], env = {"E": "1"}, files = {"/c": "x"}, out = "/out")
+j = ctx.start(machine, "img:1", out = "/out")
+ctx.wait.done(j)
+ctx.wait.tcp(machine, machine, 5432, timeout = minutes(1))
+ctx.wait.ready("postgres")
+ctx.wait.until(condition = metric("up"), timeout = seconds(5))
+ctx.command(machine, ["ls"])
+f = ctx.file.read(machine, "/out/report.json")
+missing = ctx.file.read(machine, "/nope")
+ctx.files.write(machine, {"/w": "1"})
+p = ctx.net.probe(machine, machine)
+ctx.sleep(seconds(1))
+par = ctx.parallel([lambda: 1, lambda: 2])
+ctx.record({m: 1.5}, tx = "x")
+ctx.save(file("report"), {"a": 1})
+ctx.log.info("done", tpmc = 100)
+ctx.log.warn("w")
+ctx.log.error("e")
+ctx.log.debug("d")
+ctx.snapshot(machine)
+ctx.pause("why")
+ctx.fail(failed, cause = r, check = "c")
+x = ctx.step(s)
+`)
+	require.Equal(t, []string{"load", "load"}, f.Steps())
+	require.Equal(t, []string{"failed"}, f.Failures())
+	require.True(t, f.FailedWith("failed"))
+	require.False(t, f.FailedWith("other"))
+	require.Len(t, f.Of("container"), 1)
+	require.Len(t, f.Of("start"), 1)
+	require.Len(t, f.Of("log.info"), 1)
+	require.Len(t, f.Of("parallel"), 1)
+	require.Equal(t, starlark.True, g["r"].(*builtins.Object).Field("ok"))
+	require.Equal(t, `"/out"`, g["r"].(*builtins.Object).Field("out").String())
+	require.Equal(t, "0", g["r"].(*builtins.Object).Field("exit_code").String())
+	require.Equal(t, "[1, 2]", g["par"].String())
+	fr := g["f"].(*builtins.Object)
+	require.Equal(t, starlark.True, fr.Field("ok"))
+	text, ok := starlark.AsString(fr.Field("text"))
+	require.True(t, ok)
+	require.Equal(t, `{"tpmc": 100}`, text)
+	require.Equal(t, "", strv(fr.Field("error")))
+	miss := g["missing"].(*builtins.Object)
+	require.Equal(t, starlark.False, miss.Field("ok"))
+	require.Equal(t, "", strv(miss.Field("text")))
+	require.Contains(t, strv(miss.Field("error")), "/nope")
+	require.Equal(t, starlark.True, g["p"].(*builtins.Object).Field("ok"))
+	saved := f.Saved()
+	require.Contains(t, saved, "report")
+	recs := f.Records()
+	require.Len(t, recs, 1)
+	require.Equal(t, "1.5", recs[0]["tpmc"].String())
+	require.Equal(t, starlark.None, g["x"])
+	require.Len(t, f.Actions(), 24)
+}
+
+func TestFakeFailures(t *testing.T) {
+	t.Parallel()
+	f := NewFake()
+	m := builtins.NewObject(abi.TMeasure, "m", nil, nil, nil, abi.Position{})
+	_, err := starlark.ExecFile(&starlark.Thread{Name: "run"}, "run.star", `ctx.record({m: "not a number"})`, starlark.StringDict{"ctx": mustValue(t, f), "m": m})
+	require.ErrorContains(t, err, "want number")
+	_, err = starlark.ExecFile(&starlark.Thread{Name: "run"}, "run.star", `
+ctx.record({"tpmc": 1})
+`, starlark.StringDict{"ctx": mustValue(t, f)})
+	require.ErrorContains(t, err, "values key: got string, want measure")
+	_, err = starlark.ExecFile(&starlark.Thread{Name: "run"}, "run.star", `
+ctx.step("load")
+`, starlark.StringDict{"ctx": mustValue(t, f)})
+	require.ErrorContains(t, err, "s: got string, want step")
+	_, err = starlark.ExecFile(&starlark.Thread{Name: "run"}, "run.star", `
+ctx.container(machine, "img", out = "5m")
+`, starlark.StringDict{"ctx": mustValue(t, f)})
+	require.ErrorContains(t, err, "machine")
+	_, err = starlark.ExecFile(&starlark.Thread{Name: "run"}, "run.star", `
+ctx.pause()
+ctx.nope()
+`, starlark.StringDict{"ctx": mustValue(t, f)})
+	require.ErrorContains(t, err, "no .nope field")
+	f.ExitCode = 3
+	g := run(t, f, `r = ctx.command(machine, ["false"])`)
+	require.Equal(t, starlark.False, g["r"].(*builtins.Object).Field("ok"))
+	require.Equal(t, "3", g["r"].(*builtins.Object).Field("exit_code").String())
+}
+
+func strv(v starlark.Value) string {
+	s, _ := starlark.AsString(v)
+	return s
+}
+
+func mustValue(t *testing.T, f *Fake) starlark.Value {
+	t.Helper()
+	v, err := f.Value()
+	require.NoError(t, err)
+	return v
+}
+
+func TestParallelError(t *testing.T) {
+	t.Parallel()
+	f := NewFake()
+	_, err := starlark.ExecFile(&starlark.Thread{Name: "run"}, "run.star", `ctx.parallel([lambda: 1 // 0])`, starlark.StringDict{"ctx": mustValue(t, f)})
+	require.ErrorContains(t, err, "division")
+	require.Len(t, f.Of("parallel"), 1)
+}
+
+func BenchmarkFakeActions(b *testing.B) {
+	f := NewFake()
+	f.actions = make([]Action, 0, 64)
+	for b.Loop() {
+		f.actions = append(f.actions, Action{Kind: "step"})
+		_ = f.Steps()
+		f.actions = f.actions[:0]
+	}
+}
