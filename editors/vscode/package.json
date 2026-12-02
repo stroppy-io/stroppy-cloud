@@ -1,0 +1,39 @@
+{
+  "name": "stroppy-pack",
+  "displayName": "Stroppy Pack",
+  "description": "Starlark packages for Stroppy Cloud: completion, docs, navigation and the publication checks.",
+  "version": "0.8.0",
+  "publisher": "stroppy-io",
+  "license": "Apache-2.0",
+  "engines": { "vscode": "^1.90.0" },
+  "categories": ["Programming Languages", "Linters"],
+  "activationEvents": ["onLanguage:starlark"],
+  "main": "./extension.mjs",
+  "dependencies": { "vscode-languageclient": "^10.1.2" },
+  "devDependencies": { "@types/vscode": "^1.90.0" },
+  "contributes": {
+    "languages": [
+      {
+        "id": "starlark",
+        "aliases": ["Starlark", "star"],
+        "extensions": [".star", ".bzl"],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "configuration": {
+      "title": "Stroppy Pack",
+      "properties": {
+        "stroppyPack.serverPath": {
+          "type": "string",
+          "default": "stroppy-cloud",
+          "description": "The stroppy-cloud binary; the server runs as `stroppy-cloud pack lsp`."
+        },
+        "stroppyPack.packsRoot": {
+          "type": "string",
+          "default": "",
+          "description": "The packs/ tree to resolve dependencies from (default: the nearest packs/ above the package)."
+        }
+      }
+    }
+  }
+}
