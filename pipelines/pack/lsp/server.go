@@ -3,9 +3,10 @@ package lsp
 import (
 	"context"
 	"fmt"
-	"strconv"
 	"strings"
 	"sync/atomic"
+	"unicode/utf16"
+	"unicode/utf8"
 
 	"github.com/go-json-experiment/json"
 	"go.lsp.dev/protocol"
@@ -46,7 +47,7 @@ func (s *Session) Initialize(context.Context, *protocol.InitializeParams) (*prot
 
 	return &protocol.InitializeResult{
 		Capabilities: protocol.ServerCapabilities{
-			PositionEncoding:   protocol.PositionEncodingKindUTF8,
+			PositionEncoding:   protocol.PositionEncodingKindUTF16,
 			TextDocumentSync:   &protocol.TextDocumentSyncOptions{OpenClose: &open, Change: &kind},
 			CompletionProvider: &protocol.CompletionOptions{TriggerCharacters: []string{".", "(", "="}},
 			HoverProvider:      protocol.Boolean(true),
@@ -167,7 +168,7 @@ func (s *Session) diagnostic(finding Diagnostic) protocol.Diagnostic {
 
 	start := protocol.Position{Line: wire32(nonnegative(finding.Line - 1))}
 	if finding.Col > 0 {
-		start = s.pos(syntax.Position{Line: finding.Line, Col: finding.Col})
+		start = s.pos(finding.File, syntax.Position{Line: finding.Line, Col: finding.Col})
 	}
 
 	end := start
@@ -192,8 +193,8 @@ func (s *Session) Hover(_ context.Context, params *protocol.HoverParams) (*proto
 	}
 
 	hoverRange := protocol.Range{
-		Start: s.pos(syntax.Position{Line: hover.Pos.Line, Col: hover.Pos.Col}),
-		End:   s.pos(syntax.Position{Line: hover.End.Line, Col: hover.End.Col}),
+		Start: s.pos(file, syntax.Position{Line: hover.Pos.Line, Col: hover.Pos.Col}),
+		End:   s.pos(file, syntax.Position{Line: hover.End.Line, Col: hover.End.Col}),
 	}
 
 	contents := &protocol.MarkupContent{Kind: protocol.MarkupKindMarkdown, Value: hover.Contents}
@@ -285,7 +286,7 @@ type LocationSlice = protocol.LocationSlice
 
 // location is a workspace location on the wire.
 func (s *Session) location(loc Location) protocol.Location {
-	at := s.pos(syntax.Position{Line: loc.Pos.Line, Col: loc.Pos.Col})
+	at := s.pos(loc.File, syntax.Position{Line: loc.Pos.Line, Col: loc.Pos.Col})
 	end := at
 	end.Character++
 
@@ -324,8 +325,8 @@ func (s *Session) PrepareRename(
 	}
 
 	return &protocol.Range{
-		Start: s.pos(syntax.Position{Line: edits[0].Start.Line, Col: edits[0].Start.Col}),
-		End:   s.pos(syntax.Position{Line: edits[0].End.Line, Col: edits[0].End.Col}),
+		Start: s.pos(edits[0].File, syntax.Position{Line: edits[0].Start.Line, Col: edits[0].Start.Col}),
+		End:   s.pos(edits[0].File, syntax.Position{Line: edits[0].End.Line, Col: edits[0].End.Col}),
 	}, nil
 }
 
@@ -342,8 +343,8 @@ func (s *Session) Rename(_ context.Context, params *protocol.RenameParams) (*pro
 	for _, edit := range edits {
 		changes[s.docURI(edit.File)] = append(changes[s.docURI(edit.File)], protocol.TextEdit{
 			Range: protocol.Range{
-				Start: s.pos(syntax.Position{Line: edit.Start.Line, Col: edit.Start.Col}),
-				End:   s.pos(syntax.Position{Line: edit.End.Line, Col: edit.End.Col}),
+				Start: s.pos(edit.File, syntax.Position{Line: edit.Start.Line, Col: edit.Start.Col}),
+				End:   s.pos(edit.File, syntax.Position{Line: edit.End.Line, Col: edit.End.Col}),
 			},
 			NewText: edit.Text,
 		})
@@ -365,16 +366,16 @@ func (s *Session) DocumentSymbol(
 	out := make([]protocol.DocumentSymbol, 0, len(symbols))
 
 	for _, sym := range symbols {
-		name := s.pos(syntax.Position{Line: sym.Pos.Line, Col: sym.Pos.Col})
+		name := s.pos(file, syntax.Position{Line: sym.Pos.Line, Col: sym.Pos.Col})
 
 		out = append(out, protocol.DocumentSymbol{
 			Name: sym.Name, Detail: &sym.Detail, Kind: symbolKind(sym.Kind),
 			Range: protocol.Range{
-				Start: s.pos(syntax.Position{Line: sym.Pos.Line, Col: sym.Pos.Col}),
-				End:   s.pos(syntax.Position{Line: sym.End.Line, Col: sym.End.Col}),
+				Start: name,
+				End:   s.pos(file, syntax.Position{Line: sym.End.Line, Col: sym.End.Col}),
 			},
 			SelectionRange: protocol.Range{
-				Start: name, End: s.pos(syntax.Position{Line: sym.Pos.Line, Col: sym.Pos.Col + clamp32(len(sym.Name))}),
+				Start: name, End: s.pos(file, syntax.Position{Line: sym.Pos.Line, Col: sym.Pos.Col + clamp32(len(sym.Name))}),
 			},
 		})
 	}
@@ -400,7 +401,9 @@ func symbolKind(kind SymbolKind) protocol.SymbolKind {
 func (s *Session) SemanticTokensFull(
 	_ context.Context, params *protocol.SemanticTokensParams,
 ) (*protocol.SemanticTokens, error) {
-	return &protocol.SemanticTokens{Data: Encode(s.ws.Tokens(s.path(params.TextDocument.URI)))}, nil
+	file := s.path(params.TextDocument.URI)
+
+	return &protocol.SemanticTokens{Data: s.encode(file, s.ws.Tokens(file))}, nil
 }
 
 // InlayHint shows the defaults of omitted parameters.
@@ -413,7 +416,7 @@ func (s *Session) InlayHint(_ context.Context, params *protocol.InlayHintParams)
 		kind := protocol.InlayHintKindParameter
 
 		out = append(out, protocol.InlayHint{
-			Position: s.pos(syntax.Position{Line: inlay.Pos.Line, Col: inlay.Pos.Col}),
+			Position: s.pos(file, syntax.Position{Line: inlay.Pos.Line, Col: inlay.Pos.Col}),
 			Label:    protocol.String(strings.TrimSuffix(inlay.Text, ", ")), Kind: kind,
 		})
 	}
@@ -437,17 +440,28 @@ func (s *Session) CodeLens(_ context.Context, params *protocol.CodeLensParams) (
 			target = file
 		}
 
-		at := s.pos(syntax.Position{Line: lens.Pos.Line, Col: lens.Pos.Col})
+		at := s.pos(file, syntax.Position{Line: lens.Pos.Line, Col: lens.Pos.Col})
 
 		out = append(out, protocol.CodeLens{
-			Range: protocol.Range{Start: at, End: s.pos(syntax.Position{Line: lens.Pos.Line, Col: lens.Pos.Col + 1})},
+			Range: protocol.Range{Start: at, End: s.pos(file, syntax.Position{Line: lens.Pos.Line, Col: lens.Pos.Col + 1})},
 			Command: protocol.Command{
-				Title: "pack test", Command: CommandPackTest, Arguments: []protocol.LSPAny{protocol.LSPAny(strconv.Quote(target))},
+				Title: "pack test", Command: CommandPackTest, Arguments: []protocol.LSPAny{s.lensArgument(target)},
 			},
 		})
 	}
 
 	return out, nil
+}
+
+// lensArgument is the test file as the command's argument on the wire: a
+// JSON string, not a Go-quoted one.
+func (s *Session) lensArgument(target string) protocol.LSPAny {
+	raw, err := json.Marshal(target)
+	if err != nil {
+		return protocol.LSPAny(`""`)
+	}
+
+	return protocol.LSPAny(raw)
 }
 
 // ExecuteCommand runs «pack test» and shows the verdict.
@@ -466,12 +480,14 @@ func (s *Session) ExecuteCommand(ctx context.Context, params *protocol.ExecuteCo
 		return nil, err
 	}
 
+	// The verdict is the command's result for a client that shows it itself;
+	// a client without a UI (a plain stdio session) gets a message too.
 	message := &protocol.ShowMessageParams{Type: protocol.MessageTypeInfo, Message: verdict}
 	if err := s.client.ShowMessage(ctx, message); err != nil {
 		return nil, fmt.Errorf("lsp: show message: %w", err)
 	}
 
-	return nil, nil
+	return protocol.LSPAny(verdict), nil
 }
 
 // Formatting reformats the file when buildifier can parse it.
@@ -486,36 +502,145 @@ func (s *Session) Formatting(
 		return nil, nil
 	}
 
-	return []protocol.TextEdit{{Range: wholeDocument(text), NewText: result.Text}}, nil
+	return []protocol.TextEdit{{Range: s.wholeDocument(text), NewText: result.Text}}, nil
 }
 
-// wholeDocument is the range covering all of a text.
-func wholeDocument(text string) protocol.Range {
+// wholeDocument is the range covering all of a text, in UTF-16 units.
+func (s *Session) wholeDocument(text string) protocol.Range {
 	lines := strings.Split(text, "\n")
 
 	return protocol.Range{
 		Start: protocol.Position{Line: 0, Character: 0},
-		End:   protocol.Position{Line: wire32(clamp32(len(lines) - 1)), Character: wire32(clamp32(len(lines[len(lines)-1])))},
+		End: protocol.Position{
+			Line: wire32(clamp32(len(lines) - 1)), Character: wire32(clamp32(utf16Units(lines[len(lines)-1]))),
+		},
 	}
 }
 
-// pos is a parser position on the wire: 0-based line, UTF-8 byte column
-// (the server declares UTF-8 position encoding).
-func (s *Session) pos(at syntax.Position) protocol.Position {
-	return protocol.Position{Line: wire32(nonnegative(at.Line - 1)), Character: wire32(nonnegative(at.Col - 1))}
+// pos is a parser position on the wire: 0-based line, UTF-16 units (the
+// protocol's default encoding; the parser counts UTF-8 bytes).
+func (s *Session) pos(file string, at syntax.Position) protocol.Position {
+	return protocol.Position{
+		Line:      wire32(nonnegative(at.Line - 1)),
+		Character: wire32(nonnegative(byteToUTF16(s.ws.LineText(file, at.Line), at.Col-1) - 1)),
+	}
 }
 
-// at is the file and parser position of a document position.
+// at is the file and parser position of a document position (UTF-16 units
+// on the wire, bytes in the parser).
 func (s *Session) at(params protocol.TextDocumentPositionParams) (string, syntax.Position, bool) {
 	file := s.path(params.TextDocument.URI)
 	if _, known := s.ws.Index(file); !known {
 		return "", syntax.Position{}, false
 	}
 
-	at := syntax.Position{Line: clamp32(int(params.Position.Line + 1)), Col: clamp32(int(params.Position.Character + 1))}
+	units := clamp32(int(params.Position.Character))
+	col := utf16ToByte(s.ws.LineText(file, clamp32(int(params.Position.Line+1))), units) + 1
 
-	return file, at, true
+	return file, syntax.Position{Line: clamp32(int(params.Position.Line + 1)), Col: col}, true
 }
+
+// encode is the semantic tokens of a file in the protocol's delta form:
+// line, start and length in UTF-16 units.
+func (s *Session) encode(file string, tokens []Token) []uint32 {
+	out := make([]uint32, 0, len(tokens)*tokenFields)
+
+	var prevLine, prevStart int32
+
+	for _, tok := range tokens {
+		start := byteToUTF16(s.ws.LineText(file, tok.Line), tok.Start-1)
+		end := byteToUTF16(s.ws.LineText(file, tok.Line), tok.End-1)
+
+		out = append(out,
+			wire32(tok.Line-prevLine), wire32(start-1-prevStart), wire32(max(end-start, 1)),
+			uint32(tok.Type), 0,
+		)
+		prevLine, prevStart = tok.Line, start-1
+	}
+
+	return out
+}
+
+// byteToUTF16 is the 1-based UTF-16 column of a 0-based UTF-8 byte offset
+// on a line.
+func byteToUTF16(line string, offset int32) int32 {
+	if offset < 0 {
+		return 1
+	}
+
+	if int(offset) >= len(line) {
+		return clamp32(utf16Units(line)) + 1
+	}
+
+	// An offset inside a rune is the rune's start.
+	for offset > 0 && !utf8.RuneStart(line[offset]) {
+		offset--
+	}
+
+	return clamp32(utf16Units(line[:offset])) + 1
+}
+
+// utf16ToByte is the 0-based UTF-8 byte offset of a UTF-16 unit offset on a
+// line; a unit in the middle of a surrogate pair lands before it.
+func utf16ToByte(line string, units int32) int32 {
+	if units <= 0 {
+		return 0
+	}
+
+	var seen int32
+
+	for _, char := range line {
+		width := runeUnits(char)
+
+		if seen+width > units {
+			break
+		}
+
+		seen += width
+	}
+
+	if seen > 0 {
+		// The bytes of the first `seen` units.
+		var bytes int32
+
+		var count int32
+
+		for _, char := range line {
+			if count >= seen {
+				break
+			}
+
+			width := runeUnits(char)
+
+			if count+width > seen {
+				break
+			}
+
+			count += width
+			bytes += clamp32(utf8.RuneLen(char))
+		}
+
+		return bytes
+	}
+
+	return 0
+}
+
+// astralUnits is the width of a rune beyond the BMP in UTF-16 code units.
+const astralUnits = 2
+
+// runeUnits is a rune's width in UTF-16 code units (an invalid rune counts
+// as one).
+func runeUnits(r rune) int32 {
+	if utf16.RuneLen(r) == astralUnits {
+		return astralUnits
+	}
+
+	return 1
+}
+
+// utf16Units is a string's length in UTF-16 code units.
+func utf16Units(text string) int { return len(utf16.Encode([]rune(text))) }
 
 // nonnegative clamps a column or line at zero.
 func nonnegative(v int32) int32 { return max(v, 0) }

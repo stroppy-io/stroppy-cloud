@@ -102,6 +102,29 @@ func (space *Workspace) Paths() []string {
 	return out
 }
 
+// LineText is a line (1-based) of a file of the workspace: a package file
+// as the client holds it, or a dependency's; "" beyond the end.
+func (space *Workspace) LineText(file string, line int32) string {
+	space.mu.RLock()
+	text := space.texts[file]
+	space.mu.RUnlock()
+
+	if text == "" {
+		text = space.depText(file)
+	}
+
+	if line <= 0 || text == "" {
+		return ""
+	}
+
+	lines := strings.Split(text, "\n")
+	if int(line) > len(lines) {
+		return ""
+	}
+
+	return lines[line-1]
+}
+
 // resolveLoad maps a load's module to a closure file: an address
 // (owner/name@vN/path.star), a relative path inside the loading package,
 // or a builtin module ("" — no file).
