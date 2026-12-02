@@ -6,14 +6,12 @@
 // provider for the call hierarchy or for workspace symbols: the server
 // offers both, the stdio clients (VS Code, JetBrains) show them.
 import * as monaco from 'monaco-editor'
-import { BrowserMessageReader, BrowserMessageWriter } from 'vscode-jsonrpc/browser'
 import {
   type CodeAction,
   CodeActionRequest,
   CodeLensRequest,
   type Command,
   CompletionRequest,
-  createProtocolConnection,
   DefinitionRequest,
   type Diagnostic,
   DidChangeTextDocumentNotification,
@@ -51,27 +49,13 @@ export const THEME = 'stroppy-pack'
 export const LOCKED_LINES_REQUEST = 'stroppy/lockedLines'
 
 export type EditorStatus = 'connecting' | 'open' | 'closed'
+export { open }
 
 // EditorModule is this module as the page loads it lazily.
 export type EditorModule = typeof import('./editor')
 
+export { TOKEN_TYPES } from './connection'
 export { monaco }
-
-// TOKEN_TYPES is the server's legend, in its order.
-export const TOKEN_TYPES = [
-  'keyword',
-  'string',
-  'number',
-  'comment',
-  'function',
-  'method',
-  'variable',
-  'parameter',
-  'property',
-  'builtin',
-  'operator',
-  'type',
-] as const
 
 // startServices loads Monaco from our bundle (the design system's loader
 // configuration) once per page load.
@@ -117,130 +101,20 @@ export function defineTheme(colors: {
   })
 }
 
-// framed is the door's socket as the MessagePort the framing expects: the
-// door carries the protocol's header framing (Content-Length, one message
-// per text frame or split across frames); the reader wants whole messages.
-export function framed(socket: WebSocket): MessagePort {
-  const target = new EventTarget() as EventTarget & {
-    onmessage: ((ev: MessageEvent) => void) | null
-    onmessageerror: ((ev: Event) => void) | null
-  }
-  let buffer = ''
-  target.onmessage = null
-  target.onmessageerror = null
-  socket.onmessage = (ev) => {
-    if (typeof ev.data !== 'string') return
-    buffer += ev.data
-    for (;;) {
-      const end = buffer.indexOf('\r\n\r\n')
-      if (end < 0) return
-      const length = Number(/Content-Length: (\d+)/i.exec(buffer.slice(0, end))?.[1])
-      const start = end + 4
-      if (buffer.length < start + length) return
-      const body = buffer.slice(start, start + length)
-      buffer = buffer.slice(start + length)
-      target.onmessage?.(new MessageEvent('message', { data: JSON.parse(body) }))
-    }
-  }
-  socket.onerror = (ev) => target.dispatchEvent(new Event('error', ev))
-  socket.onclose = () => target.dispatchEvent(new Event('close'))
-  return Object.assign(target, {
-    postMessage(data: object | string) {
-      const body = typeof data === 'string' ? data : JSON.stringify(data)
-      const bytes = new TextEncoder().encode(body).length
-      socket.send(`Content-Length: ${bytes}\r\n\r\n${body}`)
-    },
-    start() {},
-    close() {
-      socket.close()
-    },
-  }) as MessagePort
-}
+// PackClient is the protocol connection over the door (see connection.ts).
+export { LspRefused } from './connection'
 
-export interface PackClient {
-  connection: ProtocolConnection
-  close(): void
-}
+import { open, type PackClient, TOKEN_TYPES } from './connection'
 
-// connect opens the door with the offered subprotocols (the token never
-// travels in the URL) and starts the protocol connection over it. A refused
-// upgrade or a closed socket is reported through onStatus.
+// connect loads Monaco's services, then opens the door (connection.ts).
 export async function connect(
   url: string,
   protocols: string[],
   onStatus: (status: EditorStatus) => void
 ): Promise<PackClient> {
   startServices()
-  const socket = new WebSocket(url, protocols)
-  const port = framed(socket)
-  const connection = createProtocolConnection(
-    new BrowserMessageReader(port),
-    new BrowserMessageWriter(port)
-  )
-  connection.onError(([error]) => {
-    if (error) onStatus('closed')
-  })
-  connection.onClose(() => onStatus('closed'))
-  socket.onerror = () => onStatus('closed')
-  onStatus('connecting')
-  connection.listen()
-  await connection.sendRequest('initialize', { capabilities: CLIENT_CAPABILITIES })
-  await connection.sendNotification('initialized', {})
-  onStatus('open')
 
-  return {
-    connection,
-    close: () => {
-      onStatus('closed')
-      connection.dispose()
-      socket.close()
-    },
-  }
-}
-
-// CLIENT_CAPABILITIES is what the editor supports: everything the server
-// offers that this Monaco has a provider for, in the protocol's default
-// position encoding (UTF-16).
-const CLIENT_CAPABILITIES = {
-  textDocument: {
-    publishDiagnostics: {
-      relatedInformation: true,
-      versionSupport: false,
-      codeDescriptionSupport: true,
-      dataSupport: false,
-    },
-    hover: { contentFormat: ['markdown', 'plaintext'] },
-    completion: {
-      completionItem: {
-        documentationFormat: ['markdown', 'plaintext'],
-        snippetSupport: true,
-        additionalTextEdits: true,
-        insertReplaceSupport: true,
-      },
-    },
-    signatureHelp: { signatureInformation: { documentationFormat: ['markdown', 'plaintext'] } },
-    definition: { linkSupport: true },
-    typeDefinition: { linkSupport: true },
-    references: {},
-    documentHighlight: {},
-    documentSymbol: { hierarchicalDocumentSymbolSupport: true },
-    codeAction: {
-      codeActionLiteralSupport: { codeActionKind: { valueSet: ['quickfix', 'refactor'] } },
-      isPreferredSupport: true,
-    },
-    rename: { prepareSupport: true },
-    foldingRange: {},
-    selectionRange: {},
-    semanticTokens: {
-      requests: { full: true, range: true },
-      tokenTypes: TOKEN_TYPES,
-      tokenModifiers: [],
-      formats: ['relative'],
-    },
-    inlayHint: {},
-    codeLens: {},
-    documentLink: {},
-  },
+  return open(url, protocols, onStatus)
 }
 
 // LockedLine is one of the platform's locked lines as the server lists them.
