@@ -138,7 +138,7 @@ func TestSelectionRanges(t *testing.T) {
 	require.Len(t, ranges, 1)
 	require.NotNil(t, ranges[0].Parent, "a name sits in a statement")
 	require.Equal(t, uint32(sym.Pos.Line-1), ranges[0].Range.Start.Line)
-	require.Greater(t, ranges[0].Range.End.Character, ranges[0].Range.Start.Character)
+	require.Positive(t, ranges[0].Range.End.Character-ranges[0].Range.Start.Character)
 	require.True(t, coversRange(ranges[0].Parent.Range, ranges[0].Range), "the parent covers the name")
 }
 

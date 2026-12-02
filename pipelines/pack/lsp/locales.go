@@ -88,7 +88,6 @@ type LocaleKey struct {
 
 // locales is a package's locale files: the languages and their keys.
 type locales struct {
-	texts map[string]string
 	langs []string
 	keys  map[string][]LocaleKey
 }
@@ -283,7 +282,7 @@ func (ws *Workspace) RenameKey(file string, pos syntax.Position, newName string)
 				continue
 			}
 
-			col := clamp32(strings.Index(line, `"`+key+`"`)) + 2
+			col := clamp32(strings.Index(line, `"`+key+`"`)) + quoteWidth
 			out = append(out, Edit{
 				File: "locales/" + lang + ".json", Start: syntax.Position{Line: clamp32(i + 1), Col: col},
 				End: syntax.Position{Line: clamp32(i + 1), Col: col + clamp32(len(key))}, Text: newName,

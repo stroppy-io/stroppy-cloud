@@ -57,7 +57,7 @@ func (ws *Workspace) Fixes(file string, diagnostics []Diagnostic) []Fix {
 			}
 		case check.CodeNotInTest:
 			if name, param := d.Params["name"], d.Params["param"]; name != "" && param != "" {
-				if fix, ok := ws.passToTest(file, name, param, d); ok {
+				if fix, ok := ws.passToTest(name, param, d); ok {
 					out = append(out, fix)
 				}
 			}
@@ -158,7 +158,7 @@ func (ws *Workspace) removeLocaleText(lang, key string, d Diagnostic) (Fix, bool
 }
 
 // passToTest adds a name to the test's parameter of its kind.
-func (ws *Workspace) passToTest(file, name, param string, d Diagnostic) (Fix, bool) {
+func (ws *Workspace) passToTest(name, param string, d Diagnostic) (Fix, bool) {
 	for _, f := range ws.starFiles() {
 		idx, ok := ws.Index(f)
 		if !ok || idx.File == nil {
