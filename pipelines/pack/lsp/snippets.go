@@ -25,7 +25,9 @@ func snippets() []snippet {
 	return []snippet{
 		{
 			"test", "!test", "The test: inputs, steps, measures, alerts, the entry point",
-			"${1:name} = test(\"${2:key}\",\n    inputs = [${3}],\n    stand = ${4:stand},\n    steps = [${5}],\n    measures = [${6}],\n    alerts = [${7}],\n    files = [${8}],\n    failures = [${9}],\n    refusals = [${10}],\n    run = ${11:run},\n)",
+			"${1:name} = test(\"${2:key}\",\n    inputs = [${3}],\n    stand = ${4:stand},\n    steps = [${5}],\n" +
+				"    measures = [${6}],\n    alerts = [${7}],\n    files = [${8}],\n    failures = [${9}],\n" +
+				"    refusals = [${10}],\n    run = ${11:run},\n",
 		},
 		{
 			"step", "!step", "A step of the run: progress, ETA, the window of results",
@@ -95,7 +97,9 @@ func snippetItems() []CompletionItem {
 	list := snippets()
 	out := make([]CompletionItem, 0, len(list))
 	for _, s := range list {
-		out = append(out, CompletionItem{Label: s.label, Kind: KindFunction, Detail: s.detail, Snippet: s.body, SortText: s.sort})
+		out = append(out, CompletionItem{
+			Label: s.label, Kind: KindFunction, Detail: s.detail, Snippet: s.body, SortText: s.sort,
+		})
 	}
 
 	return out

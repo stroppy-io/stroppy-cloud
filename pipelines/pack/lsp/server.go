@@ -73,7 +73,9 @@ func (s *Session) Initialize(context.Context, *protocol.InitializeParams) (*prot
 			TypeDefinitionProvider:          protocol.Boolean(true),
 			DocumentRangeFormattingProvider: protocol.Boolean(true),
 			WorkspaceSymbolProvider:         protocol.Boolean(true),
-			CodeActionProvider:              &protocol.CodeActionOptions{CodeActionKinds: []protocol.CodeActionKind{protocol.CodeActionKindQuickFix, protocol.CodeActionKindRefactor}},
+			CodeActionProvider: &protocol.CodeActionOptions{CodeActionKinds: []protocol.CodeActionKind{
+				protocol.CodeActionKindQuickFix, protocol.CodeActionKindRefactor,
+			}},
 		},
 		ServerInfo: protocol.ServerInfo{Name: "stroppy-pack", Version: protocol.NewOptional("0.8")},
 	}, nil

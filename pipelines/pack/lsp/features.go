@@ -2,7 +2,6 @@ package lsp
 
 import (
 	"context"
-	"encoding/json"
 	"sort"
 	"strings"
 
@@ -112,7 +111,9 @@ func (s *Session) FoldingRange(
 	for _, stmt := range idx.File.Stmts {
 		start, end := stmt.Span()
 		if end.Line > start.Line {
-			out = append(out, protocol.FoldingRange{StartLine: wire32(start.Line - 1), EndLine: wire32(end.Line - 1), Kind: kind})
+			out = append(out, protocol.FoldingRange{
+				StartLine: wire32(start.Line - 1), EndLine: wire32(end.Line - 1), Kind: kind,
+			})
 		}
 
 		if load, isLoad := stmt.(*syntax.LoadStmt); isLoad {
@@ -372,42 +373,58 @@ func (s *Session) WorkspaceSymbol(
 	return out, nil
 }
 
-// CodeAction is the quick fixes for the diagnostics the client shows.
+// CodeAction is the quick fixes for the diagnostics inside the request's
+// range: the live diagnostics of the file, so a client without a memory for
+// diagnostic data (Monaco's markers) gets the same fixes as one with it.
 func (s *Session) CodeAction(
-	_ context.Context, params *protocol.CodeActionParams,
+	ctx context.Context, params *protocol.CodeActionParams,
 ) ([]protocol.CommandOrCodeAction, error) {
 	file := s.path(params.TextDocument.URI)
 
-	var diagnostics []Diagnostic
-	for i := range params.Context.Diagnostics {
-		d := params.Context.Diagnostics[i]
-		if len(d.Data) == 0 {
-			continue
-		}
-
-		var finding Diagnostic
-		if err := json.Unmarshal(d.Data, &finding); err != nil {
-			continue
-		}
-
-		diagnostics = append(diagnostics, finding)
+	diagnostics, err := s.ws.Check(ctx)
+	if err != nil {
+		return nil, err
 	}
 
-	fixes := s.ws.Fixes(file, diagnostics)
+	diagnostics = append(diagnostics, s.ws.LocaleDiagnostics()...)
+
+	inRange := make([]Diagnostic, 0, len(diagnostics))
+	for _, d := range diagnostics {
+		if d.File == file && s.overlaps(d, params.Range) {
+			inRange = append(inRange, d)
+		}
+	}
+
+	fixes := s.ws.Fixes(file, inRange)
 	out := make([]protocol.CommandOrCodeAction, 0, len(fixes))
 
 	for i := range fixes {
 		fix := fixes[i]
 		kind := protocol.CodeActionKindQuickFix
+		if fix.Kind == fixRefactor {
+			kind = protocol.CodeActionKindRefactor
+		}
+
 		action := protocol.CodeAction{
 			Title: fix.Title, Kind: &kind,
 			Diagnostics: []protocol.Diagnostic{s.diagnostic(fix.Diagnostic)},
-			Edit:        s.workspaceEdit(fix.Edit),
 		}
+
+		preferred := true
+		action.IsPreferred = &preferred
+		action.Edit = s.workspaceEdit(fix.Edit)
 		out = append(out, &action)
 	}
 
 	return out, nil
+}
+
+// overlaps reports whether a finding sits inside a range of the same file.
+func (s *Session) overlaps(d Diagnostic, span protocol.Range) bool {
+	start := protocol.Position{Line: wire32(nonnegative(d.Line - 1))}
+	end := start
+
+	return span.Start.Line <= start.Line && end.Line <= span.End.Line
 }
 
 // symbolsMatching are the top-level symbols of a file whose name carries the
@@ -476,7 +493,9 @@ func (s *Session) functionAt(file string, at syntax.Position) *syntax.DefStmt {
 func (s *Session) wordRange(file string, at syntax.Position, name string) protocol.Range {
 	start := s.pos(file, at)
 
-	return protocol.Range{Start: start, End: protocol.Position{Line: start.Line, Character: start.Character + wire32(clamp32(len(name)))}}
+	end := protocol.Position{Line: start.Line, Character: start.Character + wire32(clamp32(len(name)))}
+
+	return protocol.Range{Start: start, End: end}
 }
 
 // covers reports whether a wire position is inside a byte span.
@@ -486,11 +505,13 @@ func (s *Session) covers(file string, start, end syntax.Position, position proto
 		return false
 	}
 
-	if line == start.Line && clamp32(int(position.Character)) < byteToUTF16(s.ws.LineText(file, start.Line), start.Col-1)-1 {
+	column := clamp32(int(position.Character))
+
+	if line == start.Line && column < byteToUTF16(s.ws.LineText(file, start.Line), start.Col-1)-1 {
 		return false
 	}
 
-	if line == end.Line && clamp32(int(position.Character)) > byteToUTF16(s.ws.LineText(file, end.Line), end.Col-1)-1 {
+	if line == end.Line && column > byteToUTF16(s.ws.LineText(file, end.Line), end.Col-1)-1 {
 		return false
 	}
 

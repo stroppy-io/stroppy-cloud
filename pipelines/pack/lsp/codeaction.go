@@ -27,6 +27,7 @@ import (
 // the quick-fix kind, the diagnostic parameters.
 const (
 	fixQuick    = "quickfix"
+	fixRefactor = "refactor"
 	wordTest    = "test"
 	kindInput   = "input"
 	kindFailure = "failure"
@@ -243,7 +244,7 @@ func (ws *Workspace) renameToKey(file, name, key string, d Diagnostic) (Fix, boo
 	}
 
 	return Fix{
-		Title: "Rename " + name + " to " + key, Kind: "refactor", Diagnostic: d,
+		Title: "Rename " + name + " to " + key, Kind: fixRefactor, Diagnostic: d,
 		Edit: ws.Rename(file, sym.Def.NamePos, key),
 	}, true
 }
@@ -385,7 +386,7 @@ func undefinedName(message string) (string, bool) {
 }
 
 // defaultText is the text a new key starts with: the key's last part,
-// humanised, so every language reads something sensible until edited.
+// humanized, so every language reads something sensible until edited.
 func defaultText(key string) string {
 	_, last, _ := strings.Cut(key, ".")
 

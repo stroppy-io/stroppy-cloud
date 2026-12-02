@@ -18,6 +18,9 @@ import (
 // renames both together, and reads the locale files for what is missing,
 // unused or mismatched.
 //
+// quoteWidth is the width of the two quotes around a key in code.
+const quoteWidth = 2
+
 // placeholderRe is a text's placeholder: `{name}`.
 var placeholderRe = regexp.MustCompile(`\{([a-z][a-z0-9_]*)\}`)
 
@@ -187,7 +190,7 @@ func (ws *Workspace) KeyAt(file string, pos syntax.Position) (string, bool) {
 	}
 
 	for _, obj := range ws.KeyedObjects(file) {
-		if obj.Pos.Line == pos.Line && (pos.Col >= obj.Pos.Col && pos.Col <= obj.Pos.Col+clamp32(len(obj.Key))+2) {
+		if obj.Pos.Line == pos.Line && (pos.Col >= obj.Pos.Col && pos.Col <= obj.Pos.Col+clamp32(len(obj.Key))+quoteWidth) {
 			return obj.Kind + "." + obj.Key, true
 		}
 	}
@@ -304,7 +307,7 @@ func (ws *Workspace) keyedAll() []KeyedObject {
 
 	sort.Strings(files)
 
-	var out []KeyedObject
+	out := make([]KeyedObject, 0, len(files))
 	for _, file := range files {
 		out = append(out, ws.KeyedObjects(file)...)
 	}
