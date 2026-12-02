@@ -29,10 +29,16 @@ help: ## Show this help
 # ============================================================
 # Configure — check all dependencies
 # ============================================================
+GO_MINOR := 27
+GO_PATCH := 4
+
 configure: ## Check that all required tools are installed
 	@echo "Checking dependencies..."
 	@command -v go >/dev/null 2>&1 || { echo "ERROR: go is not installed"; exit 1; }
-	@echo "  go $$(go version | awk '{print $$3}')"
+	@v=$$(go version | awk '{print $$3}'); echo "  go $$v"; \
+		min="1.$(GO_MINOR).$(GO_PATCH)"; \
+		ok=$$(printf '%s\n%s\n' "$$min" "$${v#go}" | sort -V | head -1); \
+		[ "$$ok" = "$$min" ] || { echo "ERROR: go $$min or newer is required (go.mod), found $$v"; exit 1; }
 	@command -v node >/dev/null 2>&1 && echo "  node $$(node --version)" || echo "  WARNING: node not found (needed for web)"
 	@command -v yarn >/dev/null 2>&1 && echo "  yarn $$(yarn --version)" || echo "  WARNING: yarn not found (needed for web)"
 	@command -v golangci-lint >/dev/null 2>&1 && echo "  golangci-lint $$(golangci-lint --version 2>/dev/null | awk '{print $$4}')" || echo "  WARNING: golangci-lint not found"

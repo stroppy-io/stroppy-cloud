@@ -3,7 +3,7 @@
 # pipeline binaries it pushes into every tenant namespace (STROPPY.MD §7).
 # One image = one revision of both.
 
-ARG GO_VERSION=1.26
+ARG GO_VERSION=1.27.4
 ARG NODE_VERSION=22
 
 # --- web --------------------------------------------------------------------
