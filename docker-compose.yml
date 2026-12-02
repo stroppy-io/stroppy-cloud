@@ -122,6 +122,7 @@ services:
       STROPPY_AUTH_KRATOS_PUBLIC_URL: ${STROPPY_AUTH_KRATOS_PUBLIC_URL:-http://localhost:18347/v1}
       STROPPY_AUTH_KRATOS_UPSTREAM: http://kratos:4433
       STROPPY_ADMIN_EMAILS: ${STROPPY_ADMIN_EMAILS:-dev@stroppy.local}
+      STROPPY_DEV_USERS: ${STROPPY_DEV_USERS:-}
       # Server mail (tenant invites) goes to Mailpit like Kratos's: http://localhost:8025.
       STROPPY_MAIL_HOST: mailpit
       STROPPY_MAIL_PORT: "1025"
