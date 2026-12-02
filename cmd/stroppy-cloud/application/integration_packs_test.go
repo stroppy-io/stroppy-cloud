@@ -1,0 +1,333 @@
+//go:build integration
+
+package application
+
+import (
+	"bytes"
+	"encoding/base64"
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/exec"
+
+	"github.com/stretchr/testify/require"
+)
+
+/*
+REGISTRY: the package doors over real Postgres, the real executor pool
+(this test binary re-executed as pack-exec) and the directory blob store.
+*/
+
+// TestPackExecHelper is the worker process of the integration tests: the
+// pool spawns this test binary with -test.run=TestPackExecHelper, and the
+// helper serves pack-exec over stdin/stdout (the standard helper-process
+// pattern; the real server spawns itself with the pack-exec subcommand).
+func TestPackExecHelper(t *testing.T) {
+	if os.Getenv("GO_WANT_PACK_EXEC") != "1" {
+		return
+	}
+	args := os.Args
+	for i, a := range args {
+		if a == "--" {
+			args = args[i+1:]
+		}
+	}
+	if err := exec.Main(args, os.Stdin, os.Stdout); err != nil {
+		os.Exit(3)
+	}
+	os.Exit(0)
+}
+
+type packFile struct {
+	SHA256  string `json:"sha256"`
+	Content string `json:"content"`
+}
+
+func publishBody(t *testing.T, name string, files map[string][]byte) map[string]any {
+	t.Helper()
+	body := map[string]any{"name": name, "files": map[string]packFile{}}
+	for path, content := range files {
+		body["files"].(map[string]packFile)[path] = packFile{SHA256: "", Content: base64.StdEncoding.EncodeToString(content)}
+	}
+	return body
+}
+
+const xPack = `pack(name = "acme/x", version = "0.1.0", abi = 1, deps = {"stroppy/std@v0": "0.12.0"}, exports = ["x.star"], locales = "locales")`
+
+const xSrc = `
+load("stroppy/std@v0/stroppy.star", "stroppy")
+STROPPY = stroppy.release("6.6.0")
+warehouses = input.int("warehouses", min = 1, default = 10)
+s_run = step("run", progress = STROPPY.progress(stroppy.RUN))
+tps = measure("tps", unit = "reqps", better = "higher")
+def stand(i, env):
+    return [role("db", count = 1)]
+def run(ctx, i, st):
+    ctx.step(s_run)
+x = test("x", inputs = [warehouses], stand = stand, steps = [s_run], measures = [tps], run = run)
+`
+
+const xTestSrc = `
+load("@testing", "t")
+load("x.star", "x")
+def test_ok():
+    t.eq(x.key, "x")
+`
+
+var xLocales = map[string]string{
+	"en": `{"tests.x":"x","inputs.warehouses":"w","steps.run":"r","measures.tps":"t"}`,
+	"ru": `{"tests.x":"x","inputs.warehouses":"w","steps.run":"r","measures.tps":"t"}`,
+}
+
+func xFiles() map[string][]byte {
+	return map[string][]byte{
+		"pack.star": []byte(xPack), "x.star": []byte(xSrc), "x_test.star": []byte(xTestSrc),
+		"locales/en.json": []byte(xLocales["en"]), "locales/ru.json": []byte(xLocales["ru"]),
+	}
+}
+
+// treeFiles reads a packs/ fixture package from the working tree.
+func treeFiles(t *testing.T, dir string) map[string][]byte {
+	t.Helper()
+	out := map[string][]byte{}
+	require.NoError(t, filepath.WalkDir(dir, func(p string, d os.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		rel, err := filepath.Rel(dir, p)
+		if err != nil {
+			return err
+		}
+		raw, err := os.ReadFile(p)
+		if err != nil {
+			return err
+		}
+		out[filepath.ToSlash(rel)] = raw
+		return nil
+	}))
+	return out
+}
+
+type packPkg struct {
+	Owner    string `json:"owner"`
+	Name     string `json:"name"`
+	Scope    string `json:"scope"`
+	Latest   string `json:"latest"`
+	Versions []struct {
+		Version    string `json:"version"`
+		Prerelease bool   `json:"prerelease"`
+		Yanked     bool   `json:"yanked"`
+	} `json:"versions"`
+}
+
+type packList struct {
+	Data []packPkg `json:"data"`
+}
+
+type packRelease struct {
+	Owner      string `json:"owner"`
+	Name       string `json:"name"`
+	Version    string `json:"version"`
+	Prerelease bool   `json:"prerelease"`
+	ABI        int    `json:"abi"`
+	Manifest   struct {
+		Name    string            `json:"name"`
+		Version string            `json:"version"`
+		Deps    map[string]string `json:"deps"`
+	} `json:"manifest"`
+	Tests []struct {
+		Key    string `json:"key"`
+		Module string `json:"module"`
+		Steps  []struct {
+			Key      string `json:"key"`
+			Progress bool   `json:"progress"`
+		} `json:"steps"`
+		Pages map[string]struct {
+			Kind string `json:"kind"`
+		} `json:"pages"`
+	} `json:"tests"`
+	Files       map[string]struct{ SHA256 string } `json:"files"`
+	Yanked      bool                               `json:"yanked"`
+	Address     string                             `json:"address"`
+	OK          bool                               `json:"ok"`
+	Error       string                             `json:"error"`
+	Diagnostics []struct {
+		Code    string `json:"code"`
+		File    string `json:"file"`
+		Line    int    `json:"line"`
+		Message string `json:"message"`
+	} `json:"diagnostics"`
+}
+
+func TestIntegrationPublishAndResolve(t *testing.T) {
+	e := e2eServer(t)
+	owner := e.person("dev@acme.test", "Dev")
+	ten := e.tenant(owner, "Acme")
+	tok := e.token(owner, ten)
+	slug := ten.Slug
+
+	// The dependency is published first, into the shared area by the admin.
+	root := e.person("root@example.com", "Root")
+	e.member(ten, root, "admin")
+	adminTok := e.token(root, ten)
+	std := treeFiles(t, "../../../packs/stroppy/std@v0")
+	var shared packRelease
+	e.want(e.req("POST", "/api/v1/admin/packs:publish", publishBody(t, "stroppy/std", std), adminTok), 200, &shared)
+	require.True(t, shared.OK, "%+v", shared)
+	require.Equal(t, "stroppy/std@0.12.0", shared.Address)
+
+	// A tenant's admin publishes the tenant package; std comes from the registry.
+	var res packRelease
+	e.want(e.req("POST", "/api/v1/t/"+slug+"/packs:publish", publishBody(t, "acme/x", xFiles()), tok), 200, &res)
+	require.True(t, res.OK, "%+v", res)
+	require.Equal(t, "acme/x@0.1.0", res.Address)
+	require.Len(t, res.Tests, 1) // the package's test case ran and passed
+
+	// The version is immutable.
+	e.problem(e.req("POST", "/api/v1/t/"+slug+"/packs:publish", publishBody(t, "acme/x", xFiles()), tok), 409, "conflict")
+
+	// The tenant sees the shared area and its own package; the release
+	// carries the manifest, the test manifest, the files by hash.
+	var list packList
+	e.want(e.req("GET", "/api/v1/t/"+slug+"/packs", nil, tok), 200, &list)
+	names := map[string]bool{}
+	for _, p := range list.Data {
+		names[p.Owner+"/"+p.Name] = true
+		if p.Owner == "acme" {
+			require.Equal(t, "tenant", p.Scope)
+			require.Equal(t, "0.1.0", p.Latest)
+		}
+	}
+	require.True(t, names["stroppy/std"] && names["acme/x"], "%v", names)
+	var rel packRelease
+	e.want(e.req("GET", "/api/v1/t/"+slug+"/packs/acme/x/0.1.0", nil, tok), 200, &rel)
+	require.Equal(t, "0.12.0", rel.Manifest.Deps["stroppy/std@v0"])
+	require.Len(t, rel.Tests, 1)
+	require.Equal(t, "acme/x@0.1.0/x.star", rel.Tests[0].Module)
+	require.True(t, rel.Tests[0].Steps[0].Progress)
+	require.Equal(t, "grid", rel.Tests[0].Pages["row"].Kind)
+	for _, f := range rel.Files {
+		require.Len(t, f.SHA256, 64)
+	}
+	require.Len(t, rel.Files, 5)
+
+	// Resolve pins the closure by MVS: std at the package's minimum.
+	var closure struct {
+		Closure map[string]struct {
+			Version string                             `json:"version"`
+			Files   map[string]struct{ SHA256 string } `json:"files"`
+		} `json:"closure"`
+	}
+	e.want(e.req("POST", "/api/v1/t/"+slug+"/packs:resolve", map[string]any{"package": "acme/x@v0"}, tok), 200, &closure)
+	require.Equal(t, "0.1.0", closure.Closure["acme/x@v0"].Version)
+	require.Equal(t, "0.12.0", closure.Closure["stroppy/std@v0"].Version)
+	require.Len(t, closure.Closure["stroppy/std@v0"].Files, 3)
+	for _, f := range closure.Closure["stroppy/std@v0"].Files {
+		require.Len(t, f.SHA256, 64)
+	}
+
+	// A foreign tenant sees nothing of acme's and cannot resolve it.
+	other := e.person("other@other.test", "Other")
+	otherTen := e.tenant(other, "Other")
+	otherTok := e.token(other, otherTen)
+	e.want(e.req("GET", "/api/v1/t/"+otherTen.Slug+"/packs", nil, otherTok), 200, &list)
+	for _, p := range list.Data {
+		require.NotEqual(t, "acme", p.Owner)
+	}
+	e.problem(e.req("GET", "/api/v1/t/"+otherTen.Slug+"/packs/acme/x", nil, otherTok), 404, "not_found")
+	e.problem(e.req("POST", "/api/v1/t/"+otherTen.Slug+"/packs:resolve", map[string]any{"package": "acme/x@v0"}, otherTok), 404, "not_found")
+	// Tenant B cannot yank or republish tenant A's package, by name or
+	// through its own door with A's owner: forbidden, never found.
+	e.problem(e.req("POST", "/api/v1/t/"+otherTen.Slug+"/packs/acme/x/0.1.0:yank", map[string]any{"reason": "nope"}, otherTok), 403, "forbidden")
+	e.problem(e.req("POST", "/api/v1/t/"+otherTen.Slug+"/packs:publish", publishBody(t, "acme/x", xFiles()), otherTok), 403, "forbidden")
+	e.problem(e.req("GET", "/api/v1/t/"+otherTen.Slug+"/packs/acme/x/0.1.0", nil, otherTok), 404, "not_found")
+	// A tenant package published through the admin door is refused.
+	e.problem(e.req("POST", "/api/v1/admin/packs:publish", publishBody(t, "acme/x", xFiles()), adminTok), 403, "forbidden")
+	// A non-admin cannot publish into the shared area, nor through the
+	// tenant door with a stroppy/* name; neither can it yank there.
+	e.problem(e.req("POST", "/api/v1/admin/packs:publish", publishBody(t, "stroppy/std", std), tok), 403, "forbidden")
+	e.problem(e.req("POST", "/api/v1/t/"+slug+"/packs:publish", publishBody(t, "stroppy/std", std), tok), 403, "forbidden")
+	e.problem(e.req("POST", "/api/v1/t/"+slug+"/packs/stroppy/std/0.12.0:yank", map[string]any{"reason": "nope"}, tok), 403, "forbidden")
+	e.problem(e.req("POST", "/api/v1/t/"+slug+"/packs/stroppy/std/0.12.0:yank", map[string]any{"reason": "nope"}, adminTok), 403, "forbidden")
+
+	// An rc publishes beside the release; @v0 resolves the release; the
+	// named rc resolves when the preset names it.
+	rc := xFiles()
+	rc["pack.star"] = []byte(`pack(name = "acme/x", version = "0.2.0-rc.1", abi = 1, deps = {"stroppy/std@v0": "0.12.0"}, exports = ["x.star"], locales = "locales")`)
+	e.want(e.req("POST", "/api/v1/t/"+slug+"/packs:publish", publishBody(t, "acme/x", rc), tok), 200, &res)
+	require.True(t, res.OK, "%+v", res)
+	e.want(e.req("POST", "/api/v1/t/"+slug+"/packs:resolve", map[string]any{"package": "acme/x@v0"}, tok), 200, &closure)
+	require.Equal(t, "0.1.0", closure.Closure["acme/x@v0"].Version)
+	e.want(e.req("POST", "/api/v1/t/"+slug+"/packs:resolve", map[string]any{"package": "acme/x@v0", "deps": map[string]string{"acme/x@v0": "0.2.0-rc.1"}}, tok), 200, &closure)
+	require.Equal(t, "0.2.0-rc.1", closure.Closure["acme/x@v0"].Version)
+
+	// Yank the release: resolves move past it, the listing shows it yanked.
+	e.want(e.req("POST", "/api/v1/t/"+slug+"/packs/acme/x/0.1.0:yank", map[string]any{"reason": "broken stand"}, tok), 200, &rel)
+	require.True(t, rel.Yanked)
+	e.problem(e.req("POST", "/api/v1/t/"+slug+"/packs/acme/x/0.1.0:yank", map[string]any{"reason": "again"}, tok), 409, "conflict")
+	e.want(e.req("GET", "/api/v1/t/"+slug+"/packs/acme/x", nil, tok), 200, &struct{ packPkg }{})
+	e.want(e.req("GET", "/api/v1/t/"+slug+"/packs", nil, tok), 200, &list)
+	for _, p := range list.Data {
+		if p.Owner == "acme" {
+			require.Len(t, p.Versions, 2)
+			require.True(t, p.Versions[0].Prerelease)
+			require.Empty(t, p.Latest)
+		}
+	}
+	e.want(e.req("POST", "/api/v1/t/"+slug+"/packs:resolve", map[string]any{"package": "acme/x@v0"}, tok), 404, &struct{}{})
+
+	// A failing package is not stored, and the verdict names why.
+	bad := xFiles()
+	bad["x.star"] = []byte(`load("stroppy/std@v0/stroppy.star", "stroppy")
+def stand(i, env):
+    return [role("db", count = 1)]
+def run(ctx, i, st):
+    ctx.step(step("Bad Key"))
+x = test("x", inputs = [], stand = stand, run = run, steps = [step("Bad Key")])
+`)
+	bad["pack.star"] = []byte(`pack(name = "acme/bad", version = "0.1.0", abi = 1, deps = {"stroppy/std@v0": "0.12.0"}, exports = ["x.star"], locales = "locales")`)
+	e.want(e.req("POST", "/api/v1/t/"+slug+"/packs:publish", publishBody(t, "acme/bad", bad), tok), 200, &res)
+	require.False(t, res.OK)
+	found := false
+	for _, d := range res.Diagnostics {
+		if d.Code == "key_invalid" {
+			found = true
+			require.Equal(t, "x.star", d.File)
+			require.Positive(t, d.Line)
+		}
+	}
+	require.True(t, found, "%+v", res.Diagnostics)
+	e.problem(e.req("GET", "/api/v1/t/"+slug+"/packs/acme/bad", nil, tok), 404, "not_found")
+}
+
+func TestIntegrationPublishRunsTests(t *testing.T) {
+	e := e2eServer(t)
+	// A tenant package's owner is its tenant's slug.
+	owner := e.person("dev@acme3.test", "Dev Three")
+	ten := e.tenant(owner, "Acme Three")
+	tok := e.token(owner, ten)
+	slug := ten.Slug
+	// std is already in the shared area (the first test published it), and
+	// the shared area is every tenant's to resolve from.
+
+	files := xFiles()
+	files["pack.star"] = bytes.ReplaceAll(files["pack.star"], []byte(`"acme/x"`), []byte(`"`+slug+`/x"`))
+	files["x_test.star"] = []byte(`
+load("@testing", "t")
+load("x.star", "x")
+def test_broken():
+    t.eq(1, 2)
+`)
+	var res packRelease
+	e.want(e.req("POST", "/api/v1/t/"+slug+"/packs:publish", publishBody(t, slug+"/x", files), tok), 200, &res)
+	require.False(t, res.OK)
+	require.Contains(t, res.Error, "tests failed")
+	codes := map[string]bool{}
+	for _, d := range res.Diagnostics {
+		codes[d.Code] = true
+		require.Equal(t, "x_test.star", d.File)
+	}
+	require.True(t, codes["test_failed"], "%+v", res.Diagnostics)
+	e.problem(e.req("GET", "/api/v1/t/"+slug+"/packs/"+slug+"/x", nil, tok), 404, "not_found")
+}

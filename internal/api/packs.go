@@ -78,6 +78,11 @@ func (h *Handler) AdminPublishPack(ctx context.Context, req *oas.PackPublishRequ
 	if err != nil {
 		return nil, err
 	}
+	// The door mirrors the domain: the shared area is the platform
+	// admin's, whoever reaches this handler.
+	if h.deps.Admin == nil || !h.deps.Admin.IsAdmin(ctx, a) {
+		return nil, errs.Forbidden("publishing stroppy/* requires the platform admin").Because("platform_admin_required")
+	}
 	return h.publish(ctx, a, nil, req)
 }
 
@@ -302,7 +307,7 @@ func packTestManifestOf(t *abi.TestManifest) oas.PackTestManifest {
 		Alerts: alerts, Files: files, Failures: failures, Refusals: refusals, Ranks: ranks, Rules: rules, Pages: pages, HasRun: t.HasRun,
 	}
 	if len(t.Schema) > 0 {
-		out.Schema = oas.NewOptSchemaValue(schemaValue(json.RawMessage(t.Schema)))
+		out.Schema = oas.NewOptSchemaValue(schemaValue(t.Schema))
 	}
 	return out
 }
