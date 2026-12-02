@@ -81,8 +81,10 @@ func (ws *Workspace) argumentHover(idx *Index, pos syntax.Position) (Hover, bool
 		return Hover{}, false
 	}
 
+	// The position may sit in a call without filling an argument (on the
+	// callee's name, between arguments): no parameter then.
 	builtin, found := ws.table.Builtin(callName(call))
-	if !found || param >= len(builtin.Params) {
+	if !found || param < 0 || param >= len(builtin.Params) {
 		return Hover{}, false
 	}
 

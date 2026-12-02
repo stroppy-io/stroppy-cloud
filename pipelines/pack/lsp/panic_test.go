@@ -138,10 +138,16 @@ func crashOn(method string) jsonrpc2.Handler {
 func FuzzRequests(f *testing.F) {
 	for _, seed := range []string{
 		"x.star", "", "@", "a@v0/", "stroppy/std@v0/stroppy.star", "../x.star", "/packs/a/b@v0/0.1.0/x.star",
+		// Inside a call of a builtin: on the callee's name, on the string.
+		"call.star",
 	} {
 		f.Add(seed, uint32(0), uint32(0))
 		f.Add(seed, uint32(7), uint32(13))
 	}
+
+	f.Add("call.star", uint32(0), uint32(4))
+	f.Add("call.star", uint32(0), uint32(14))
+	f.Add("call.star", uint32(0), uint32(16))
 
 	f.Fuzz(func(t *testing.T, document string, line, col uint32) {
 		space := fuzzWorkspace(t)
@@ -188,6 +194,7 @@ func fuzzWorkspace(tb testing.TB) *Workspace {
 		"empty.star":  "",
 		"broken.star": "def broken(:\n    pass\n",
 		"x.star":      "x = 1\ny = x\nпривет = \"мир\"\n",
+		"call.star":   "k = input.int(\"k\", min = 1)\n",
 	}
 
 	return Open(NewABI(), mod, closure, texts)

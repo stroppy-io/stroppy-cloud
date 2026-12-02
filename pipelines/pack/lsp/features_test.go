@@ -472,3 +472,28 @@ func TestClosureExportsIncludeStd(t *testing.T) {
 	}
 	require.True(t, found)
 }
+
+// A hover on a call's name (inside the call, filling no argument) is no
+// parameter hover and never panics: the live stand found it.
+func TestHoverOnACalleeName(t *testing.T) {
+	t.Parallel()
+
+	s, ws := sessionOf(t, "stroppy/postgres-tpcc")
+
+	idx, _ := ws.Index("tpcc.star")
+	sym, found := idx.Lookup("warehouses")
+	require.True(t, found)
+
+	// `warehouses = input.int("warehouses", ...)`: the callee's name.
+	calleeStart, _ := sym.Constructor.Fn.Span()
+	callee := syntax.Position{Line: calleeStart.Line, Col: calleeStart.Col + 1}
+
+	_, ok := ws.Hover("tpcc.star", callee)
+	require.NotPanics(t, func() {
+		_, _ = s.Hover(context.Background(), &protocol.HoverParams{TextDocumentPositionParams: protocol.TextDocumentPositionParams{
+			TextDocument: protocol.TextDocumentIdentifier{URI: uri.File("/p/tpcc.star")},
+			Position:     protocol.Position{Line: uint32(callee.Line - 1), Character: uint32(callee.Col - 1)},
+		}})
+	})
+	require.False(t, ok, "no argument is under the callee's name")
+}
