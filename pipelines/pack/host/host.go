@@ -7,6 +7,7 @@
 package host
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
@@ -143,8 +144,11 @@ func providerModules(p map[string]Provider) map[string]*abi.Module {
 }
 
 // thread prepares a thread with the loader, the predeclared bindings and
-// the limits; the returned function stops the timeout watchdog.
-func (reader *Host) thread(name string, closure Closure, extra starlark.StringDict) (*starlark.Thread, func(), error) {
+// the limits; the Starlark thread is canceled when ctx ends, and the
+// returned function stops both that hook and the timeout watchdog.
+func (reader *Host) thread(
+	ctx context.Context, name string, closure Closure, extra starlark.StringDict,
+) (*starlark.Thread, func(), error) {
 	pre := builtins.Predeclared()
 
 	mods, err := builtins.Modules(reader.Reg, decl.Impls(), abi.ModTest, abi.ModStand, abi.ModSource, abi.ModUI)
@@ -169,11 +173,20 @@ func (reader *Host) thread(name string, closure Closure, extra starlark.StringDi
 
 	stop := func() {}
 
+	if ctx != nil {
+		stopCancel := context.AfterFunc(ctx, func() { thread.Cancel(ctx.Err().Error()) })
+		stop = func() { stopCancel() }
+	}
+
 	if reader.Limits.Timeout > 0 {
 		timer := time.AfterFunc(reader.Limits.Timeout, func() {
 			thread.Cancel(fmt.Sprintf("evaluation exceeded %s", reader.Limits.Timeout))
 		})
-		stop = func() { timer.Stop() }
+		previous := stop
+		stop = func() {
+			timer.Stop()
+			previous()
+		}
 	}
 
 	return thread, stop, nil
@@ -419,7 +432,7 @@ func validateClosure(c Closure) error {
 // ReadManifest evaluates a package's pack.star alone and returns its
 // manifest: the resolver needs the dependencies before anything else
 // can run.
-func ReadManifest(files map[string]File) (*abi.Manifest, error) {
+func ReadManifest(ctx context.Context, files map[string]File) (*abi.Manifest, error) {
 	source, found := files[PackFile]
 	if !found {
 		return nil, fmt.Errorf("%w %s", errNoFile, PackFile)
@@ -432,7 +445,7 @@ func ReadManifest(files map[string]File) (*abi.Manifest, error) {
 		return nil, err
 	}
 
-	thread, stop, err := reader.thread(PackFile, Closure{}, starlark.StringDict{"pack": packBuiltin["pack"]})
+	thread, stop, err := reader.thread(ctx, PackFile, Closure{}, starlark.StringDict{"pack": packBuiltin["pack"]})
 	if err != nil {
 		return nil, err
 	}

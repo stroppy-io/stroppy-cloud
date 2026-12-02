@@ -50,7 +50,7 @@ type Result struct {
 func Resolve(
 	ctx context.Context, src Source, pkg version.Module, files map[string]host.File, extra map[string]string,
 ) (*Result, error) {
-	manifest, err := host.ReadManifest(files)
+	manifest, err := host.ReadManifest(ctx, files)
 	if err != nil {
 		return nil, err
 	}
@@ -156,7 +156,7 @@ func pin(
 
 	closure.Put(mod, sel, depFiles)
 
-	depManifest, err := host.ReadManifest(depFiles)
+	depManifest, err := host.ReadManifest(ctx, depFiles)
 	if err != nil {
 		return fmt.Errorf("%s@%s: %w", mod, sel, err)
 	}
@@ -232,7 +232,7 @@ func (d DirSource) Versions(ctx context.Context, mod version.Module) ([]version.
 		return nil, err
 	}
 
-	m, err := host.ReadManifest(files)
+	m, err := host.ReadManifest(ctx, files)
 	if err != nil {
 		return nil, err
 	}

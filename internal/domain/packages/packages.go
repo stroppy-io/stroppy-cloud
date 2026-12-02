@@ -300,7 +300,7 @@ func (s *Service) Publish(
 		return nil, err
 	}
 
-	manifest, err := host.ReadManifest(files)
+	manifest, err := host.ReadManifest(ctx, files)
 	if err != nil {
 		return nil, manifestErr(err)
 	}
@@ -420,7 +420,7 @@ func (s *Service) Check(
 		return nil, err
 	}
 
-	manifest, err := host.ReadManifest(files)
+	manifest, err := host.ReadManifest(ctx, files)
 	if err != nil {
 		return nil, manifestErr(err)
 	}

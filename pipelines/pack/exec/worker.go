@@ -2,12 +2,16 @@ package exec
 
 import (
 	"bufio"
+	"context"
 	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
 	"io"
+	"os"
+	"os/signal"
 	"runtime/debug"
+	"syscall"
 
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/check"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/host"
@@ -42,11 +46,15 @@ func Main(args []string, stdin io.Reader, stdout io.Writer) error {
 		return err
 	}
 
-	return loop(stdin, stdout)
+	// A signal ends the worker: the evaluation in flight is canceled too.
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	return loop(ctx, stdin, stdout)
 }
 
 // loop reads requests until EOF, one response line per request.
-func loop(in io.Reader, out io.Writer) error {
+func loop(ctx context.Context, in io.Reader, out io.Writer) error {
 	dec := json.NewDecoder(bufio.NewReaderSize(in, inputBufferSize))
 	writer := bufio.NewWriter(out)
 
@@ -60,7 +68,7 @@ func loop(in io.Reader, out io.Writer) error {
 			return fmt.Errorf("pack worker: decode: %w", err)
 		}
 
-		raw, err := json.Marshal(run(req))
+		raw, err := json.Marshal(run(ctx, req))
 		if err != nil {
 			return fmt.Errorf("pack worker: encode: %w", err)
 		}
@@ -105,11 +113,11 @@ func wrapFlush(writer *bufio.Writer) error {
 }
 
 // run performs one request, turning a panic into an error response.
-func run(req Request) Response {
+func run(ctx context.Context, req Request) Response {
 	resp := new(Response)
 	defer catchPanic(resp)
 
-	*resp = perform(req)
+	*resp = perform(ctx, req)
 
 	return *resp
 }
@@ -122,7 +130,7 @@ func catchPanic(resp *Response) {
 }
 
 // perform is one request on a fresh host.
-func perform(req Request) Response {
+func perform(ctx context.Context, req Request) Response {
 	limits := req.Limits
 	if limits == (host.Limits{}) {
 		limits = host.DefaultLimits()
@@ -132,14 +140,14 @@ func perform(req Request) Response {
 
 	switch req.Op {
 	case OpEvaluate:
-		res, err := evaluator.Evaluate(req.Closure, req.Package)
+		res, err := evaluator.Evaluate(ctx, req.Closure, req.Package)
 		if err != nil {
 			return Response{Error: err.Error()}
 		}
 
 		return Response{OK: !check.HasErrors(res.Diagnostics), Eval: res}
 	case OpTest:
-		res, err := evaluator.TestPackage(req.Closure, req.Package, req.Root)
+		res, err := evaluator.TestPackage(ctx, req.Closure, req.Package, req.Root)
 		if err != nil {
 			return Response{Error: err.Error()}
 		}

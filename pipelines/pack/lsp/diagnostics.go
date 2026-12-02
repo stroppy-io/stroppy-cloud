@@ -28,9 +28,7 @@ type Diagnostic struct {
 // stored — and returns every diagnostic of every package file. A syntax
 // error in a file is reported for that file first; the rest still runs
 // so one broken file does not blind the others.
-// Check is bounded by the workspace's limits (the host's watchdog), not by a
-// caller's context: the host's evaluation API takes none.
-func (ws *Workspace) Check(context.Context) ([]Diagnostic, error) {
+func (ws *Workspace) Check(ctx context.Context) ([]Diagnostic, error) {
 	ws.mu.RLock()
 	defer ws.mu.RUnlock()
 
@@ -76,7 +74,7 @@ func (ws *Workspace) Check(context.Context) ([]Diagnostic, error) {
 		}
 	}
 
-	ver, _ := version.Parse(manifestVersion(files))
+	ver, _ := version.Parse(manifestVersion(ctx, files))
 	closure.Put(ws.pkg, ver, files)
 
 	limits := ws.Limits
@@ -84,7 +82,7 @@ func (ws *Workspace) Check(context.Context) ([]Diagnostic, error) {
 		limits = host.DefaultLimits()
 	}
 
-	result, err := host.New(nil, limits).Evaluate(closure, ws.pkg)
+	result, err := host.New(nil, limits).Evaluate(ctx, closure, ws.pkg)
 	if err != nil {
 		return nil, err
 	}
@@ -107,8 +105,8 @@ func isLocale(name string) bool { return strings.HasSuffix(name, ".json") }
 
 // manifestVersion is the package's declared version (X.Y.Z-rc.N) from its
 // pack.star, "0.0.0" when it does not parse.
-func manifestVersion(files map[string]host.File) string {
-	manifest, err := host.ReadManifest(files)
+func manifestVersion(ctx context.Context, files map[string]host.File) string {
+	manifest, err := host.ReadManifest(ctx, files)
 	if err != nil || manifest == nil {
 		return "0.0.0"
 	}

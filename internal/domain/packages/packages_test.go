@@ -135,11 +135,11 @@ func (m *memBlobs) Open(_ context.Context, sha string) ([]byte, error) {
 type fakeExec struct{ host *host.Host }
 
 func (f *fakeExec) Evaluate(ctx context.Context, c host.Closure, pkg version.Module) (*host.EvalResult, error) {
-	return f.host.Evaluate(c, pkg)
+	return f.host.Evaluate(ctx, c, pkg)
 }
 
 func (f *fakeExec) Test(ctx context.Context, c host.Closure, pkg version.Module) (*host.TestResult, error) {
-	return f.host.TestPackage(c, pkg, "")
+	return f.host.TestPackage(ctx, c, pkg, "")
 }
 
 type memAccess struct {

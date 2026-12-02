@@ -1,6 +1,7 @@
 package host
 
 import (
+	"context"
 	"encoding/json"
 	"testing"
 
@@ -48,10 +49,10 @@ func TestOperationsRefuseHostileClosure(t *testing.T) {
 	h := New(nil, DefaultLimits())
 	pkg, _ := version.ParseModule("stroppy/x@v0")
 	c := Closure{pkg.String(): {Files: map[string]File{"x.star": {Path: "../../escape.star", Content: []byte("x = 1")}}}}
-	_, err := h.Evaluate(c, pkg)
+	_, err := h.Evaluate(context.Background(), c, pkg)
 	require.ErrorIs(t, err, path.ErrPath)
 	root := t.TempDir()
-	_, err = h.TestPackage(c, pkg, root)
+	_, err = h.TestPackage(context.Background(), c, pkg, root)
 	require.ErrorIs(t, err, path.ErrPath)
 	entries, err := json.Marshal([]string{})
 	require.NoError(t, err)
@@ -64,13 +65,13 @@ func TestExportsValidated(t *testing.T) {
 	pkg, _ := version.ParseModule("stroppy/x@v0")
 	f, _ := NewFile("pack.star", []byte(`pack(name = "stroppy/x", version = "0.1.0", abi = 1, exports = ["../x.star"])`))
 	c := Closure{pkg.String(): {Files: map[string]File{"pack.star": f}}}
-	res, err := h.Evaluate(c, pkg)
+	res, err := h.Evaluate(context.Background(), c, pkg)
 	require.NoError(t, err)
 	require.Contains(t, res.Diagnostics[0].Message, "exports")
 	require.Equal(t, check.CodeEvalFailed, res.Diagnostics[0].Code)
 	f, _ = NewFile("pack.star", []byte(`pack(name = "stroppy/x", version = "0.1.0", abi = 1, exports = ["x.star"], locales = "../locales")`))
 	c = Closure{pkg.String(): {Files: map[string]File{"pack.star": f}}}
-	res, err = h.Evaluate(c, pkg)
+	res, err = h.Evaluate(context.Background(), c, pkg)
 	require.NoError(t, err)
 	require.Contains(t, res.Diagnostics[0].Message, "locales")
 }

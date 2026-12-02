@@ -161,7 +161,7 @@ func resolveDir(dir, packs string) (*resolve.Result, error) {
 		return nil, err
 	}
 
-	manifest, err := host.ReadManifest(files)
+	manifest, err := host.ReadManifest(context.Background(), files)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", dir, err)
 	}
@@ -500,7 +500,7 @@ func packPublish(args []string, stdout, stderr io.Writer) error {
 		return err
 	}
 
-	manifest, err := host.ReadManifest(files)
+	manifest, err := host.ReadManifest(context.Background(), files)
 	if err != nil {
 		return err
 	}
@@ -623,8 +623,8 @@ func majorAddress(result *resolve.Result) string {
 
 // testVerdict runs the package's tests (one file, or all of them) and
 // formats the outcome for the editor.
-func testVerdict(_ context.Context, closure host.Closure, pkg version.Module, root, file string) (string, error) {
-	result, err := host.New(nil, host.DefaultLimits()).TestPackage(closure, pkg, root)
+func testVerdict(ctx context.Context, closure host.Closure, pkg version.Module, root, file string) (string, error) {
+	result, err := host.New(nil, host.DefaultLimits()).TestPackage(ctx, closure, pkg, root)
 	if err != nil {
 		return "", err
 	}

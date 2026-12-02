@@ -1,6 +1,7 @@
 package host
 
 import (
+	"context"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -189,7 +190,7 @@ func codes(diags []check.Diagnostic) []string {
 func TestEvaluate(t *testing.T) {
 	t.Parallel()
 	h := New(nil, Limits{MaxSteps: 1_000_000, Timeout: time.Minute})
-	res, err := h.Evaluate(closure(t), pkg())
+	res, err := h.Evaluate(context.Background(), closure(t), pkg())
 	require.NoError(t, err)
 	require.Equal(t, []string{"not_in_test"}, codes(res.Diagnostics), "%v", res.Diagnostics)
 	require.Equal(t, "stroppy/x", res.Pack.Name)
@@ -207,7 +208,7 @@ func TestEvaluate(t *testing.T) {
 	c := closure(t)
 	f := file(t, strings.Replace(xSrc, "steps = [s_run]", "steps = [s_run, s_extra]", 1))
 	c[pkg().String()].Files["x.star"] = f
-	res, err = h.Evaluate(c, pkg())
+	res, err = h.Evaluate(context.Background(), c, pkg())
 	require.NoError(t, err)
 	require.Empty(t, res.Diagnostics, "%v", res.Diagnostics)
 	require.Len(t, res.Tests[0].Steps, 2)
@@ -260,7 +261,7 @@ func TestEvaluateErrors(t *testing.T) {
 			c := closure(t)
 			tc.mutate(c)
 			h := New(nil, Limits{MaxSteps: 1_000_000, Timeout: time.Minute})
-			res, err := h.Evaluate(c, pkg())
+			res, err := h.Evaluate(context.Background(), c, pkg())
 			require.NoError(t, err)
 			if tc.code == "" {
 				require.Empty(t, res.Diagnostics)
@@ -279,7 +280,7 @@ func TestLimits(t *testing.T) {
 	f := file(t, strings.Replace(xSrc, "def run(ctx, i, st):", "def spin():\n    while True:\n        pass\nspin()\ndef run(ctx, i, st):", 1))
 	c[pkg().String()].Files["x.star"] = f
 	steps := New(nil, Limits{MaxSteps: 10_000, Timeout: time.Minute})
-	res, err := steps.Evaluate(c, pkg())
+	res, err := steps.Evaluate(context.Background(), c, pkg())
 	require.NoError(t, err)
 	require.Contains(t, codes(res.Diagnostics), check.CodeEvalFailed)
 	for _, d := range res.Diagnostics {
@@ -289,7 +290,7 @@ func TestLimits(t *testing.T) {
 	}
 	hang := New(nil, Limits{MaxSteps: 0, Timeout: 200 * time.Millisecond})
 	start := time.Now()
-	res, err = hang.Evaluate(c, pkg())
+	res, err = hang.Evaluate(context.Background(), c, pkg())
 	require.NoError(t, err)
 	require.Contains(t, codes(res.Diagnostics), check.CodeEvalFailed)
 	require.Contains(t, messages(res.Diagnostics), "exceeded")
@@ -299,7 +300,7 @@ func TestLimits(t *testing.T) {
 func TestTestPackage(t *testing.T) {
 	t.Parallel()
 	h := New(nil, DefaultLimits())
-	res, err := h.TestPackage(closure(t), pkg(), "")
+	res, err := h.TestPackage(context.Background(), closure(t), pkg(), "")
 	require.NoError(t, err)
 	require.Empty(t, res.Diagnostics, "%v", res.Diagnostics)
 	byName := map[string]TestCase{}
@@ -318,7 +319,7 @@ func TestTestPackage(t *testing.T) {
 	root := t.TempDir()
 	require.NoError(t, os.MkdirAll(filepath.Join(root, "testdata"), 0o755))
 	require.NoError(t, os.WriteFile(filepath.Join(root, "testdata", "stand.json"), []byte("{}"), 0o644))
-	res, err = h.TestPackage(closure(t), pkg(), root)
+	res, err = h.TestPackage(context.Background(), closure(t), pkg(), root)
 	require.NoError(t, err)
 	for _, tc := range res.Tests {
 		if tc.Name == "test_golden" {
@@ -333,7 +334,7 @@ func TestTestPackageBroken(t *testing.T) {
 	h := New(nil, DefaultLimits())
 	c := closure(t)
 	c[pkg().String()].Files["x_test.star"] = file(t, "load(\"nope.star\", \"x\")")
-	res, err := h.TestPackage(c, pkg(), "")
+	res, err := h.TestPackage(context.Background(), c, pkg(), "")
 	require.NoError(t, err)
 	require.Len(t, res.Diagnostics, 1)
 	require.Equal(t, check.CodeEvalFailed, res.Diagnostics[0].Code)
@@ -355,7 +356,7 @@ func TestModuleJSON(t *testing.T) {
 func BenchmarkEvaluate(b *testing.B) {
 	h := New(nil, DefaultLimits())
 	for b.Loop() {
-		res, err := h.Evaluate(closure(b), pkg())
+		res, err := h.Evaluate(context.Background(), closure(b), pkg())
 		if err != nil {
 			b.Fatal(err)
 		}
@@ -372,7 +373,7 @@ func TestSyntaxErrorPosition(t *testing.T) {
 	broken, _ := c.Get("stroppy/x@v0")
 	broken.Files["x.star"] = file(t, "def broken(:\n    pass\n")
 
-	res, err := h.Evaluate(c, pkg())
+	res, err := h.Evaluate(context.Background(), c, pkg())
 	require.NoError(t, err)
 
 	position := check.Diagnostic{}

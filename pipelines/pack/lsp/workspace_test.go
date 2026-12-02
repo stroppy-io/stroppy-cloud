@@ -28,7 +28,7 @@ func fixture(tb testing.TB, pkg string) (*Workspace, map[string]string) {
 	packFiles, err := resolve.ReadDir(root)
 	require.NoError(tb, err)
 
-	pack, err := host.ReadManifest(packFiles)
+	pack, err := host.ReadManifest(context.Background(), packFiles)
 	require.NoError(tb, err)
 	require.Equal(tb, mod.Path(), pack.Name)
 

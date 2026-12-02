@@ -1,6 +1,7 @@
 package host
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -49,7 +50,7 @@ func (res *EvalResult) fail(err error) {
 }
 
 // Evaluate runs the package of the closure from pack.star.
-func (h *Host) Evaluate(closure Closure, pkg version.Module) (*EvalResult, error) {
+func (h *Host) Evaluate(ctx context.Context, closure Closure, pkg version.Module) (*EvalResult, error) {
 	h.reset()
 
 	if err := validateClosure(closure); err != nil {
@@ -58,7 +59,7 @@ func (h *Host) Evaluate(closure Closure, pkg version.Module) (*EvalResult, error
 
 	res := &EvalResult{Stands: map[string]map[string]any{}}
 
-	manifest, ok := h.evalPack(closure, pkg, res)
+	manifest, ok := h.evalPack(ctx, closure, pkg, res)
 	if !ok {
 		return res, nil
 	}
@@ -80,7 +81,7 @@ func (h *Host) Evaluate(closure Closure, pkg version.Module) (*EvalResult, error
 
 	sources := starlarkSources(mod.Files)
 
-	tests, thread, err := h.evalExports(closure, pkg, manifest, res)
+	tests, thread, err := h.evalExports(ctx, closure, pkg, manifest, res)
 	if err != nil {
 		return nil, err
 	}
@@ -98,7 +99,9 @@ func (h *Host) Evaluate(closure Closure, pkg version.Module) (*EvalResult, error
 
 // evalPack runs pack.star and checks the manifest against the package;
 // ok is false when the diagnostics already say why.
-func (h *Host) evalPack(closure Closure, pkg version.Module, res *EvalResult) (*abi.Manifest, bool) {
+func (h *Host) evalPack(
+	ctx context.Context, closure Closure, pkg version.Module, res *EvalResult,
+) (*abi.Manifest, bool) {
 	packBuiltin, err := builtins.Module(h.Reg, decl.Impls(), abi.ModPack)
 	if err != nil {
 		res.fail(err)
@@ -106,7 +109,7 @@ func (h *Host) evalPack(closure Closure, pkg version.Module, res *EvalResult) (*
 		return nil, false
 	}
 
-	thread, stop, err := h.thread(PackFile, closure, starlark.StringDict{"pack": packBuiltin["pack"]})
+	thread, stop, err := h.thread(ctx, PackFile, closure, starlark.StringDict{"pack": packBuiltin["pack"]})
 	if err != nil {
 		res.fail(err)
 
@@ -166,7 +169,7 @@ func checkManifest(manifest *abi.Manifest, pkg version.Module, res *EvalResult) 
 // evalExports runs every exported file and collects the tests they export;
 // the thread is the last file's, for evaluating the tests.
 func (h *Host) evalExports(
-	closure Closure, pkg version.Module, manifest *abi.Manifest, res *EvalResult,
+	ctx context.Context, closure Closure, pkg version.Module, manifest *abi.Manifest, res *EvalResult,
 ) ([]*abi.Test, *starlark.Thread, error) {
 	var (
 		tests  []*abi.Test
@@ -182,7 +185,7 @@ func (h *Host) evalExports(
 			continue
 		}
 
-		fileThread, stop, err := h.thread(name, closure, nil)
+		fileThread, stop, err := h.thread(ctx, name, closure, nil)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -437,7 +440,7 @@ type TestResult struct {
 // TestPackage runs every *_test.star of the package with @testing. Root
 // is where golden files live (the package's directory); empty writes the
 // package's files to a temporary directory.
-func (h *Host) TestPackage(closure Closure, pkg version.Module, root string) (*TestResult, error) {
+func (h *Host) TestPackage(ctx context.Context, closure Closure, pkg version.Module, root string) (*TestResult, error) {
 	h.reset()
 
 	if err := validateClosure(closure); err != nil {
@@ -452,7 +455,7 @@ func (h *Host) TestPackage(closure Closure, pkg version.Module, root string) (*T
 	res := &TestResult{}
 	// The manifest first: the tests the test files load take their pack
 	// from it.
-	eval, err := h.Evaluate(closure, pkg)
+	eval, err := h.Evaluate(ctx, closure, pkg)
 	if err != nil {
 		return nil, err
 	}
@@ -477,7 +480,7 @@ func (h *Host) TestPackage(closure Closure, pkg version.Module, root string) (*T
 		root = dir
 	}
 
-	return h.runTestFiles(closure, pkg, mod, root, res)
+	return h.runTestFiles(ctx, closure, pkg, mod, root, res)
 }
 
 // materialize writes the package's files into a fresh directory; the
@@ -520,7 +523,7 @@ func materialize(mod *Module) (string, func(), error) {
 // runTestFiles runs every *_test.star of the package: each test_*
 // function of a file is one case.
 func (h *Host) runTestFiles(
-	closure Closure, pkg version.Module, mod *Module, root string, res *TestResult,
+	ctx context.Context, closure Closure, pkg version.Module, mod *Module, root string, res *TestResult,
 ) (*TestResult, error) {
 	module, err := builtins.Module(h.Reg, testing.Impls(), abi.ModTesting)
 	if err != nil {
@@ -532,7 +535,7 @@ func (h *Host) runTestFiles(
 			continue
 		}
 
-		thread, stop, err := h.thread(file, closure, module)
+		thread, stop, err := h.thread(ctx, file, closure, module)
 		if err != nil {
 			return nil, err
 		}
