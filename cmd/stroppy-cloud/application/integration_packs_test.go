@@ -250,7 +250,10 @@ func TestIntegrationPublishAndResolve(t *testing.T) {
 		} `json:"files"`
 	}
 	e.want(e.req("GET", "/api/v1/t/"+slug+"/packs/acropack/x/0.1.0/files", nil, tok), 200, &contents)
-	require.Equal(t, xPack, contents.Files["pack.star"].Content)
+	// The wire carries the bytes as base64 (contract: format byte).
+	packStar, err := base64.StdEncoding.DecodeString(contents.Files["pack.star"].Content)
+	require.NoError(t, err)
+	require.Equal(t, xPack, string(packStar))
 
 	checked := publishBody(t, "acropack/x", xFiles())
 	delete(checked, "name")
