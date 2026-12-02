@@ -7,13 +7,13 @@ import (
 	"fmt"
 	"math"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 
 	"github.com/VictoriaMetrics/metricsql"
-	"go.starlark.net/syntax"
-
 	"go.starlark.net/starlark"
+	"go.starlark.net/syntax"
 
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/abi"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/builtins"
@@ -44,37 +44,52 @@ const (
 	CodeTestFailed      = "test_failed"
 	CodeNoTest          = "no_test"
 	CodeLocaleInvalid   = "locale_invalid"
-	CodeCountUnknown    = "count_unknown"
+)
+
+// Widget kinds the checks name.
+const (
+	kindColumn  = "column"
+	kindVar     = "var"
+	kindSection = "section"
+	kindText    = "text"
+	kindFmt     = "fmt"
+	kindRule    = "rule"
 )
 
 // Codes is every check code.
-var Codes = []string{
-	CodeKeyInvalid, CodeKeyDuplicate, CodeKeyReserved, CodeNotInTest, CodePassedTwice, CodeNameKeyMismatch,
-	CodeTextMissing, CodeQueryInvalid, CodeParamsMismatch, CodeFieldUnknown, CodePauseInRelease,
-	CodeEvalFailed, CodeTestFailed, CodeNoTest, CodeLocaleInvalid, CodeCountUnknown,
+func Codes() []string {
+	return []string{
+		CodeKeyInvalid, CodeKeyDuplicate, CodeKeyReserved, CodeNotInTest, CodePassedTwice, CodeNameKeyMismatch,
+		CodeTextMissing, CodeQueryInvalid, CodeParamsMismatch, CodeFieldUnknown, CodePauseInRelease,
+		CodeEvalFailed, CodeTestFailed, CodeNoTest, CodeLocaleInvalid,
+	}
 }
 
 // Sort orders diagnostics by file and position (stable).
 func Sort(diags []Diagnostic) []Diagnostic {
-	sort.SliceStable(diags, func(i, j int) bool {
-		if diags[i].File != diags[j].File {
-			return diags[i].File < diags[j].File
+	sort.SliceStable(diags, func(i, other int) bool {
+		if diags[i].File != diags[other].File {
+			return diags[i].File < diags[other].File
 		}
-		if diags[i].Line != diags[j].Line {
-			return diags[i].Line < diags[j].Line
+
+		if diags[i].Line != diags[other].Line {
+			return diags[i].Line < diags[other].Line
 		}
-		return diags[i].Col < diags[j].Col
+
+		return diags[i].Col < diags[other].Col
 	})
+
 	return diags
 }
 
 // HasErrors reports whether any diagnostic is an error.
 func HasErrors(diags []Diagnostic) bool {
-	for _, d := range diags {
-		if d.Severity == SevError {
+	for _, diag := range diags {
+		if diag.Severity == SevError {
 			return true
 		}
 	}
+
 	return false
 }
 
@@ -89,8 +104,8 @@ type Diagnostic struct {
 	Params   map[string]string `json:"params,omitempty"`
 }
 
-func (d Diagnostic) String() string {
-	return fmt.Sprintf("%s:%d:%d: %s: %s", d.File, d.Line, d.Col, d.Code, d.Message)
+func (diag Diagnostic) String() string {
+	return fmt.Sprintf("%s:%d:%d: %s: %s", diag.File, diag.Line, diag.Col, diag.Code, diag.Message)
 }
 
 // Input is what the checks read: the evaluated test, the sources of the
@@ -111,18 +126,37 @@ type kind struct {
 	text  string // locale prefix
 }
 
-// kinds by object type name.
-var kinds = map[string]kind{
-	abi.TInput:   {param: "inputs", text: "inputs"},
-	abi.TStep:    {param: "steps", text: "steps"},
-	abi.TMeasure: {param: "measures", text: "measures"},
-	abi.TAlert:   {param: "alerts", text: "alerts"},
-	abi.TFile:    {param: "files", text: "files"},
-	abi.TFailure: {param: "failures", text: "failures"},
-	abi.TRefusal: {param: "refusals", text: "refusals"},
-	abi.TRank:    {param: "ranks", text: "ranks"},
-	abi.TColumn:  {param: "pages", text: "columns"},
-	abi.TVar:     {param: "pages", text: "vars"},
+// kindOf is the class of a keyed object type; ok is false for a type that
+// is keyed for uniqueness alone (a section, a text widget, a role).
+func kindOf(typ string) (kind, bool) {
+	switch typ {
+	case abi.TInput:
+		return kind{param: "inputs", text: "inputs"}, true
+	case abi.TStep:
+		return kind{param: "steps", text: "steps"}, true
+	case abi.TMeasure:
+		return kind{param: "measures", text: "measures"}, true
+	case abi.TAlert:
+		return kind{param: "alerts", text: "alerts"}, true
+	case abi.TFile:
+		return kind{param: "files", text: "files"}, true
+	case abi.TFailure:
+		return kind{param: "failures", text: "failures"}, true
+	case abi.TRefusal:
+		return kind{param: "refusals", text: "refusals"}, true
+	case abi.TRank:
+		return kind{param: "ranks", text: "ranks"}, true
+	case abi.TColumn:
+		return kind{param: "pages", text: "columns"}, true
+	case abi.TVar:
+		return kind{param: "pages", text: "vars"}, true
+	case abi.TTest:
+		return kind{text: "tests"}, true
+	case abi.TRule:
+		return kind{text: "rules"}, true
+	}
+
+	return kind{}, false
 }
 
 // sposNarrow converts positions to the parser's int32 after a range
@@ -131,6 +165,7 @@ func sposNarrow(line, col int) syntax.Position {
 	if line < math.MinInt32 || line > math.MaxInt32 || col < math.MinInt32 || col > math.MaxInt32 {
 		return syntax.Position{}
 	}
+
 	return syntax.Position{Line: int32(line), Col: int32(col)}
 }
 
@@ -139,14 +174,15 @@ var keyRe = regexp.MustCompile(abi.KeyPattern)
 
 // Run performs every check and returns the diagnostics sorted by position.
 func Run(in Input) []Diagnostic {
-	c := &checker{in: in, seen: map[string]string{}, diags: map[string]bool{}}
-	c.keys()
-	c.texts()
-	c.queries()
-	c.pause()
-	c.ast()
-	c.fields()
-	return c.sorted()
+	checks := &checker{in: in, seen: map[string]string{}, diags: map[string]bool{}}
+	checks.keys()
+	checks.texts()
+	checks.queries()
+	checks.pause()
+	checks.ast()
+	checks.fields()
+
+	return checks.sorted()
 }
 
 type checker struct {
@@ -156,132 +192,207 @@ type checker struct {
 	out   []Diagnostic
 }
 
-func (c *checker) add(sev, code, file string, pos syntax.Position, msg string, kv ...string) {
-	d := Diagnostic{Severity: sev, Code: code, File: file, Line: int(pos.Line), Col: int(pos.Col), Message: msg}
+func (ch *checker) add(sev, code, file string, pos syntax.Position, msg string, kv ...string) {
+	diag := Diagnostic{Severity: sev, Code: code, File: file, Line: int(pos.Line), Col: int(pos.Col), Message: msg}
 	if len(kv) > 1 {
-		d.Params = map[string]string{}
+		diag.Params = map[string]string{}
 		for i := 0; i+1 < len(kv); i += 2 {
-			d.Params[kv[i]] = kv[i+1]
+			diag.Params[kv[i]] = kv[i+1]
 		}
 	}
-	if c.diags[d.String()] {
+
+	if ch.diags[diag.String()] {
 		return
 	}
-	c.diags[d.String()] = true
-	c.out = append(c.out, d)
+
+	ch.diags[diag.String()] = true
+	ch.out = append(ch.out, diag)
 }
 
-func (c *checker) sorted() []Diagnostic {
-	sort.SliceStable(c.out, func(i, j int) bool {
-		if c.out[i].File != c.out[j].File {
-			return c.out[i].File < c.out[j].File
+func (ch *checker) sorted() []Diagnostic {
+	sort.SliceStable(ch.out, func(i, other int) bool {
+		if ch.out[i].File != ch.out[other].File {
+			return ch.out[i].File < ch.out[other].File
 		}
-		if c.out[i].Line != c.out[j].Line {
-			return c.out[i].Line < c.out[j].Line
+
+		if ch.out[i].Line != ch.out[other].Line {
+			return ch.out[i].Line < ch.out[other].Line
 		}
-		return c.out[i].Col < c.out[j].Col
+
+		return ch.out[i].Col < ch.out[other].Col
 	})
-	return c.out
+
+	return ch.out
+}
+
+// entry is a keyed object of the test: its type, key and position.
+type entry struct {
+	typ, key string
+	pos      abi.Position
+}
+
+// keyedOf lists every keyed object of the test: its own declarations,
+// the stand's objects, the keyed widgets of its pages and the rules.
+func (ch *checker) keyedOf() []entry {
+	entries := ch.ownKeys()
+	entries = append(entries, ch.contextKeys()...)
+
+	return append(entries, ch.ruleKeys()...)
+}
+
+// ownKeys are the test itself and the objects its parameters declare.
+func (ch *checker) ownKeys() []entry {
+	test := ch.in.Test
+
+	entries := []entry{{typ: abi.TTest, key: test.Key, pos: test.Pos}}
+	add := func(typ, key string, pos abi.Position) { entries = append(entries, entry{typ, key, pos}) }
+
+	for _, x := range test.Inputs {
+		add(abi.TInput, x.Key, x.Pos)
+	}
+
+	for _, x := range test.Steps {
+		add(abi.TStep, x.Key, x.Pos)
+	}
+
+	for _, x := range test.Measures {
+		add(abi.TMeasure, x.Key, x.Pos)
+	}
+
+	for _, x := range test.Alerts {
+		add(abi.TAlert, x.Key, x.Pos)
+	}
+
+	for _, x := range test.Files {
+		add(abi.TFile, x.Key, x.Pos)
+	}
+
+	for _, x := range test.Failures {
+		add(abi.TFailure, x.Key, x.Pos)
+	}
+
+	for _, x := range test.Refusals {
+		add(abi.TRefusal, x.Key, x.Pos)
+	}
+
+	for _, x := range test.Ranks {
+		add(abi.TRank, x.Key, x.Pos)
+	}
+
+	return entries
+}
+
+// contextKeys are the stand's objects and the keyed widgets of the pages.
+func (ch *checker) contextKeys() []entry {
+	var entries []entry
+
+	if ch.in.Stand != nil {
+		for _, r := range ch.in.Stand.Roles {
+			entries = append(entries, entry{abi.TRole, r.Key, r.Pos})
+		}
+
+		for _, s := range ch.in.Stand.Services {
+			entries = append(entries, entry{abi.TService, s.Key, s.Pos})
+		}
+
+		for _, other := range ch.in.Stand.Jobs {
+			entries = append(entries, entry{abi.TJob, other.Key, other.Pos})
+		}
+	}
+
+	test := ch.in.Test
+
+	ch.eachDeclaredWidget(func(widget *abi.Widget) {
+		switch widget.Kind {
+		case kindColumn:
+			entries = append(entries, entry{abi.TColumn, widget.Key, test.Pos})
+		case kindVar:
+			entries = append(entries, entry{abi.TVar, widget.Key, test.Pos})
+		case kindSection:
+			entries = append(entries, entry{kindSection, widget.Key, test.Pos})
+		case kindFmt:
+			entries = append(entries, entry{kindText, widget.Key, test.Pos})
+		}
+	})
+
+	return entries
+}
+
+// ruleKeys are the form-wide rules.
+func (ch *checker) ruleKeys() []entry {
+	test := ch.in.Test
+
+	entries := make([]entry, 0, len(test.Rules))
+	for _, r := range test.Rules {
+		entries = append(entries, entry{abi.TRule, r.Key, test.Pos})
+	}
+
+	return entries
+}
+
+// eachDeclaredWidget visits every widget of every surface the package
+// declared (a default surface is not the package's own).
+func (ch *checker) eachDeclaredWidget(visit func(widget *abi.Widget)) {
+	pages, err := decl.Effective(ch.in.Test)
+	if err != nil {
+		return
+	}
+
+	for surface, widget := range pages {
+		if decl.IsDefault(ch.in.Test, surface) {
+			continue
+		}
+
+		walkWidgets(widget, visit)
+	}
 }
 
 // keys checks the shape and uniqueness of every keyed object's key.
-func (c *checker) keys() {
-	t := c.in.Test
-	type entry struct {
-		typ, key string
-		pos      abi.Position
+func (ch *checker) keys() {
+	test := ch.in.Test
+	if test.Input(test.Key) != nil {
+		ch.add(SevError, CodeKeyInvalid, test.Pos.File, spos(test.Pos),
+			fmt.Sprintf("test key %q is also an input key", test.Key))
 	}
-	var entries []entry
-	add := func(typ, key string, pos abi.Position) { entries = append(entries, entry{typ, key, pos}) }
-	for _, x := range t.Inputs {
-		add(abi.TInput, x.Key, x.Pos)
-	}
-	for _, x := range t.Steps {
-		add(abi.TStep, x.Key, x.Pos)
-	}
-	for _, x := range t.Measures {
-		add(abi.TMeasure, x.Key, x.Pos)
-	}
-	for _, x := range t.Alerts {
-		add(abi.TAlert, x.Key, x.Pos)
-	}
-	for _, x := range t.Files {
-		add(abi.TFile, x.Key, x.Pos)
-	}
-	for _, x := range t.Failures {
-		add(abi.TFailure, x.Key, x.Pos)
-	}
-	for _, x := range t.Refusals {
-		add(abi.TRefusal, x.Key, x.Pos)
-	}
-	for _, x := range t.Ranks {
-		add(abi.TRank, x.Key, x.Pos)
-	}
-	if in := t.Input(t.Key); in != nil {
-		c.add(SevError, CodeKeyInvalid, t.Pos.File, spos(t.Pos), fmt.Sprintf("test key %q is also an input key", t.Key))
-	}
-	add(abi.TTest, t.Key, t.Pos)
-	if c.in.Stand != nil {
-		for _, r := range c.in.Stand.Roles {
-			add(abi.TRole, r.Key, r.Pos)
-		}
-		for _, s := range c.in.Stand.Services {
-			add(abi.TService, s.Key, s.Pos)
-		}
-		for _, j := range c.in.Stand.Jobs {
-			add(abi.TJob, j.Key, j.Pos)
-		}
-	}
-	pages, err := decl.Effective(t)
-	if err == nil {
-		for surface, w := range pages {
-			if decl.IsDefault(t, surface) {
-				continue
-			}
-			walkWidgets(w, func(w *abi.Widget) {
-				if w.Key != "" {
-					switch w.Kind {
-					case "column":
-						add(abi.TColumn, w.Key, t.Pos)
-					case "var":
-						add(abi.TVar, w.Key, t.Pos)
-					case "section":
-						add("section", w.Key, t.Pos)
-					case "fmt":
-						add("text", w.Key, t.Pos)
-					}
-				}
-			})
-		}
-	}
-	for _, r := range t.Rules {
-		add("rule", r.Key, t.Pos)
-	}
-	for _, e := range entries {
-		id := e.typ + "/" + e.key
-		if !keyRe.MatchString(e.key) {
-			c.add(SevError, CodeKeyInvalid, e.pos.File, spos(e.pos), fmt.Sprintf("%s key %q must match %s", e.typ, e.key, abi.KeyPattern), "kind", e.typ, "key", e.key)
-		}
-		if isReserved(e.typ, e.key) {
-			c.add(SevError, CodeKeyReserved, e.pos.File, spos(e.pos), fmt.Sprintf("%s key %q is reserved for the stand (env, machines, links)", e.typ, e.key), "kind", e.typ, "key", e.key)
-		}
-		if first, dup := c.seen[id]; dup {
-			c.add(SevError, CodeKeyDuplicate, e.pos.File, spos(e.pos), fmt.Sprintf("%s key %q is already declared at %s", e.typ, e.key, first), "kind", e.typ, "key", e.key, "first", first)
-			continue
-		}
-		c.seen[id] = fmt.Sprintf("%s:%d", e.pos.File, e.pos.Line)
+
+	for _, item := range ch.keyedOf() {
+		ch.checkKey(item)
 	}
 }
 
+// checkKey checks one key's shape, reservation and uniqueness.
+func (ch *checker) checkKey(item entry) {
+	identity := item.typ + "/" + item.key
+
+	if !keyRe.MatchString(item.key) {
+		ch.add(SevError, CodeKeyInvalid, item.pos.File, spos(item.pos),
+			fmt.Sprintf("%s key %q must match %s", item.typ, item.key, abi.KeyPattern), "kind", item.typ, "key", item.key)
+	}
+
+	if isReserved(item.typ, item.key) {
+		ch.add(SevError, CodeKeyReserved, item.pos.File, spos(item.pos),
+			fmt.Sprintf("%s key %q is reserved for the stand (env, machines, links)", item.typ, item.key),
+			"kind", item.typ, "key", item.key)
+	}
+
+	if first, dup := ch.seen[identity]; dup {
+		ch.add(SevError, CodeKeyDuplicate, item.pos.File, spos(item.pos),
+			fmt.Sprintf("%s key %q is already declared at %s", item.typ, item.key, first),
+			"kind", item.typ, "key", item.key, "first", first)
+
+		return
+	}
+
+	ch.seen[identity] = fmt.Sprintf("%s:%d", item.pos.File, item.pos.Line)
+}
+
+// isReserved reports whether a key is one the stand keeps.
 func isReserved(typ, key string) bool {
 	switch typ {
 	case abi.TRole, abi.TService, abi.TJob:
-		for _, r := range abi.Reserved {
-			if r == key {
-				return true
-			}
-		}
+		return slices.Contains(abi.Reserved(), key)
 	}
+
 	return false
 }
 
@@ -289,159 +400,128 @@ func spos(p abi.Position) syntax.Position {
 	return sposNarrow(p.Line, p.Col)
 }
 
-// textKinds are the keyed kinds whose texts must exist; the test itself
-// and rules too.
-func (c *checker) texts() {
-	t := c.in.Test
-	require := func(key, file string, pos abi.Position) {
-		for _, lang := range c.langs() {
-			if _, ok := c.in.Locales[lang][key]; !ok {
-				c.add(SevError, CodeTextMissing, file, spos(pos), fmt.Sprintf("no %s text for %q", lang, key), "lang", lang, "key", key)
-			}
+// texts requires a text for every keyed object and every titled widget.
+func (ch *checker) texts() {
+	for _, item := range ch.keyedOf() {
+		if k, ok := kindOf(item.typ); ok {
+			ch.requireText(k.text+"."+item.key, item.pos)
 		}
 	}
-	require("tests."+t.Key, t.Pos.File, t.Pos)
-	for _, x := range t.Inputs {
-		require("inputs."+x.Key, x.Pos.File, x.Pos)
-	}
-	for _, x := range t.Steps {
-		require("steps."+x.Key, x.Pos.File, x.Pos)
-	}
-	for _, x := range t.Measures {
-		require("measures."+x.Key, x.Pos.File, x.Pos)
-	}
-	for _, x := range t.Alerts {
-		require("alerts."+x.Key, x.Pos.File, x.Pos)
-	}
-	for _, x := range t.Files {
-		require("files."+x.Key, x.Pos.File, x.Pos)
-	}
-	for _, x := range t.Failures {
-		require("failures."+x.Key, x.Pos.File, x.Pos)
-	}
-	for _, x := range t.Refusals {
-		require("refusals."+x.Key, x.Pos.File, x.Pos)
-	}
-	for _, x := range t.Ranks {
-		require("ranks."+x.Key, x.Pos.File, x.Pos)
-	}
-	for _, r := range t.Rules {
-		require("rules."+r.Key, t.Pos.File, t.Pos)
-	}
-	for _, id := range c.sortedIDs() {
-		typ, key, _ := strings.Cut(id, "/")
-		k, ok := kinds[typ]
-		if !ok || typ == abi.TInput {
-			continue
+
+	ch.textsOfWidgets()
+}
+
+// textsOfWidgets requires the texts of the sections and text widgets.
+func (ch *checker) textsOfWidgets() {
+	pos := ch.in.Test.Pos
+
+	ch.eachDeclaredWidget(func(widget *abi.Widget) {
+		switch widget.Kind {
+		case kindSection:
+			ch.requireText("sections."+widget.Key, pos)
+		case kindFmt, kindText:
+			ch.requireText("texts."+widget.Key, pos)
 		}
-		require(k.text+"."+key, t.Pos.File, t.Pos)
-	}
-	pages, err := decl.Effective(t)
-	if err != nil {
-		return
-	}
-	for surface, w := range pages {
-		if decl.IsDefault(t, surface) {
-			continue
+	})
+}
+
+// requireText requires a text in every language.
+func (ch *checker) requireText(key string, pos abi.Position) {
+	for _, lang := range ch.langs() {
+		if _, ok := ch.in.Locales[lang][key]; !ok {
+			ch.add(SevError, CodeTextMissing, pos.File, spos(pos), fmt.Sprintf("no %s text for %q", lang, key),
+				"lang", lang, "key", key)
 		}
-		walkWidgets(w, func(w *abi.Widget) {
-			switch w.Kind {
-			case "section":
-				require("sections."+w.Key, t.Pos.File, t.Pos)
-			case "fmt", "text":
-				require("texts."+w.Key, t.Pos.File, t.Pos)
-			}
-		})
 	}
 }
 
-// sortedIDs lists the seen keys of widget kinds (columns, vars).
-func (c *checker) sortedIDs() []string {
-	var out []string
-	for id := range c.seen {
-		if strings.HasPrefix(id, abi.TColumn+"/") || strings.HasPrefix(id, abi.TVar+"/") {
-			out = append(out, id)
-		}
-	}
-	sort.Strings(out)
-	return out
-}
-
-func (c *checker) langs() []string {
-	var out []string
-	for lang := range c.in.Locales {
+func (ch *checker) langs() []string {
+	out := make([]string, 0, len(ch.in.Locales))
+	for lang := range ch.in.Locales {
 		out = append(out, lang)
 	}
+
 	sort.Strings(out)
+
 	return out
 }
 
-func walkWidgets(w *abi.Widget, fn func(*abi.Widget)) {
-	if w == nil {
+func walkWidgets(widget *abi.Widget, visit func(*abi.Widget)) {
+	if widget == nil {
 		return
 	}
-	fn(w)
-	for _, ch := range w.Children {
-		walkWidgets(ch, fn)
+
+	visit(widget)
+
+	for _, ch := range widget.Children {
+		walkWidgets(ch, visit)
 	}
-	for _, tb := range w.Tabs {
-		walkWidgets(tb.Widget, fn)
+
+	for _, tb := range widget.Tabs {
+		walkWidgets(tb.Widget, visit)
 	}
 }
 
 // queries parses every MetricsQL, CEL and LogsQL expression.
-func (c *checker) queries() {
-	t := c.in.Test
-	for _, m := range t.Measures {
-		if src := sourceOf(m.Series); src != nil {
-			c.query(src, m.Pos)
-		}
+func (ch *checker) queries() {
+	ch.querySeries()
+	ch.queryExpressions()
+	ch.queryWidgets()
+}
+
+// querySeries parses the sources of the measures and of the steps' progress.
+func (ch *checker) querySeries() {
+	test := ch.in.Test
+	for _, m := range test.Measures {
+		ch.querySource(m.Series, m.Pos)
 	}
-	for _, s := range t.Steps {
+
+	for _, s := range test.Steps {
 		if s.Progress != nil {
-			for _, v := range []starlark.Value{s.Progress.Ratio, s.Progress.Activities} {
-				if src := sourceOf(v); src != nil {
-					c.query(src, s.Pos)
-				}
-			}
+			ch.querySource(s.Progress.Ratio, s.Pos)
+			ch.querySource(s.Progress.Activities, s.Pos)
 		}
 	}
-	for _, r := range t.Rules {
-		if err := validCEL(r.Expr); err != nil {
-			c.add(SevError, CodeQueryInvalid, t.Pos.File, spos(t.Pos), fmt.Sprintf("rule %q: %v", r.Key, err), "expr", r.Expr)
-		}
+}
+
+// queryExpressions parses the rules and the inputs' conditions.
+func (ch *checker) queryExpressions() {
+	test := ch.in.Test
+	for _, r := range test.Rules {
+		ch.cel(r.Expr, "rule "+fmt.Sprintf("%q", r.Key), test.Pos)
 	}
-	for _, in := range t.Inputs {
+
+	for _, in := range test.Inputs {
 		if in.When != "" {
-			if err := validCEL(in.When); err != nil {
-				c.add(SevError, CodeQueryInvalid, in.Pos.File, spos(in.Pos), fmt.Sprintf("input %q when: %v", in.Key, err), "expr", in.When)
-			}
+			ch.cel(in.When, fmt.Sprintf("input %q when", in.Key), in.Pos)
 		}
 	}
-	pages, err := decl.Effective(t)
-	if err != nil {
-		return
-	}
-	for _, w := range pages {
-		walkWidgets(w, func(w *abi.Widget) {
-			for _, src := range w.Sources {
-				c.query(src, t.Pos)
-			}
-			if ok, okk := w.Params["ok"]; okk {
-				if expr, is := ok.(string); is {
-					if err := validCEL(expr); err != nil {
-						c.add(SevError, CodeQueryInvalid, t.Pos.File, spos(t.Pos), fmt.Sprintf("%s ok: %v", w.Kind, err), "expr", expr)
-					}
-				}
-			}
-			if q, ok := w.Params["query"]; ok {
-				if expr, is := q.(string); is {
-					if err := validLogsQL(expr); err != nil {
-						c.add(SevError, CodeQueryInvalid, t.Pos.File, spos(t.Pos), fmt.Sprintf("logs query: %v", err), "expr", expr)
-					}
-				}
-			}
-		})
+}
+
+// queryWidgets parses the sources, the ok condition and the logs query
+// of every declared widget.
+func (ch *checker) queryWidgets() {
+	pos := ch.in.Test.Pos
+
+	ch.eachDeclaredWidget(func(widget *abi.Widget) {
+		for _, src := range widget.Sources {
+			ch.query(src, pos)
+		}
+
+		if expr, is := widget.Params["ok"].(string); is {
+			ch.cel(expr, widget.Kind+" ok", pos)
+		}
+
+		if expr, is := widget.Params["query"].(string); is {
+			ch.logs(expr, pos)
+		}
+	})
+}
+
+// querySource parses the source a Starlark value carries (nil when none).
+func (ch *checker) querySource(v starlark.Value, pos abi.Position) {
+	if src := sourceOf(v); src != nil {
+		ch.query(src, pos)
 	}
 }
 
@@ -450,196 +530,320 @@ func sourceOf(v starlark.Value) *abi.Source {
 	if builtins.IsNone(v) {
 		return nil
 	}
+
 	if src, ok := builtins.AsPayload[*abi.Source](v); ok {
 		return src
 	}
+
 	return nil
 }
 
-func (c *checker) query(src *abi.Source, pos abi.Position) {
+func (ch *checker) query(src *abi.Source, pos abi.Position) {
 	switch src.Kind {
 	case abi.SrcMetric:
 		if _, err := metricsql.Parse(src.Expr); err != nil {
-			c.add(SevError, CodeQueryInvalid, pos.File, spos(pos), fmt.Sprintf("MetricsQL: %v", err), "expr", src.Expr)
+			ch.add(SevError, CodeQueryInvalid, pos.File, spos(pos), fmt.Sprintf("MetricsQL: %v", err), "expr", src.Expr)
 		}
 	case abi.SrcCEL:
-		if err := validCEL(src.Expr); err != nil {
-			c.add(SevError, CodeQueryInvalid, pos.File, spos(pos), fmt.Sprintf("CEL: %v", err), "expr", src.Expr)
-		}
+		ch.cel(src.Expr, "CEL", pos)
 	case abi.SrcLogCounts:
-		if err := validLogsQL(src.Expr); err != nil {
-			c.add(SevError, CodeQueryInvalid, pos.File, spos(pos), fmt.Sprintf("LogsQL: %v", err), "expr", src.Expr)
-		}
+		ch.logs(src.Expr, pos)
+	}
+}
+
+// cel reports an invalid CEL expression; where names its place.
+func (ch *checker) cel(expr, where string, pos abi.Position) {
+	if err := validCEL(expr); err != nil {
+		ch.add(SevError, CodeQueryInvalid, pos.File, spos(pos), fmt.Sprintf("%s: %v", where, err), "expr", expr)
+	}
+}
+
+// logs reports an invalid LogsQL query.
+func (ch *checker) logs(expr string, pos abi.Position) {
+	if err := validLogsQL(expr); err != nil {
+		ch.add(SevError, CodeQueryInvalid, pos.File, spos(pos), fmt.Sprintf("logs query: %v", err), "expr", expr)
 	}
 }
 
 // pause forbids ctx.pause in a release.
-func (c *checker) pause() {
-	if c.in.PreRelease {
+func (ch *checker) pause() {
+	if ch.in.PreRelease {
 		return
 	}
-	c.eachCall(func(call *syntax.CallExpr, file string, fn syntax.Expr, args []syntax.Expr) {
-		if attr, ok := fn.(*syntax.DotExpr); ok && nameIs(attr.X, "ctx") && attr.Name.Name == "pause" {
-			c.add(SevError, CodePauseInRelease, file, start(call), "ctx.pause is allowed in a pre-release only (X.Y.Z-rc.N)")
+
+	ch.eachCall(func(call *syntax.CallExpr, file string, callee syntax.Expr, _ []syntax.Expr) {
+		if attr, ok := callee.(*syntax.DotExpr); ok && nameIs(attr.X, "ctx") && attr.Name.Name == "pause" {
+			ch.add(SevError, CodePauseInRelease, file, start(call), "ctx.pause is allowed in a pre-release only (X.Y.Z-rc.N)")
 		}
 	})
 }
 
 // ast runs the structural checks over the package's files.
-func (c *checker) ast() {
-	objs := map[string]*object{} // global name -> object
-	for file, src := range c.in.Sources {
+func (ch *checker) ast() {
+	objs := ch.definitions()
+	ch.nameKeyMismatch(objs)
+
+	reach := newReach(ch, objs)
+	passed := reach.throughTest()
+	reach.throughStandReturns()
+
+	ch.references(objs, reach)
+	ch.passedTwice(objs, passed)
+
+	ch.params(objs)
+}
+
+// definitions collects `NAME = kind("key", ...)` of every file: a global
+// name and the keyed object it holds.
+func (ch *checker) definitions() map[string]*object {
+	objs := map[string]*object{}
+
+	for file, src := range ch.in.Sources {
 		tree, err := parse(file, src)
 		if err != nil {
 			continue // the host reports syntax errors
 		}
-		// Definitions: NAME = kind("key", ...).
+
 		syntax.Walk(tree, func(n syntax.Node) bool {
-			as, ok := n.(*syntax.AssignStmt)
-			if !ok || as.Op != syntax.EQ {
-				return true
+			if name, obj, ok := definition(n, file); ok {
+				objs[name] = obj
 			}
-			name, ok := as.LHS.(*syntax.Ident)
-			if !ok {
-				return true
-			}
-			call, ok := as.RHS.(*syntax.CallExpr)
-			if !ok {
-				return true
-			}
-			if typ, key, hasKey := constructorOf(call); hasKey {
-				objs[name.Name] = &object{typ: typ, key: key, name: name.Name, file: file, pos: start(as), call: call}
-			}
+
 			return true
 		})
 	}
-	// Name/key mismatch is a lint warning.
+
+	return objs
+}
+
+// definition reads an assignment NAME = kind("key", ...).
+func definition(n syntax.Node, file string) (string, *object, bool) {
+	assign, isAssign := n.(*syntax.AssignStmt)
+	if !isAssign || assign.Op != syntax.EQ {
+		return "", nil, false
+	}
+
+	name, isIdent := assign.LHS.(*syntax.Ident)
+	if !isIdent {
+		return "", nil, false
+	}
+
+	call, isCall := assign.RHS.(*syntax.CallExpr)
+	if !isCall {
+		return "", nil, false
+	}
+
+	typ, key, hasKey := constructorOf(call)
+	if !hasKey {
+		return "", nil, false
+	}
+
+	return name.Name, &object{typ: typ, key: key, name: name.Name, file: file, pos: start(assign), call: call}, true
+}
+
+// nameKeyMismatch warns that a variable is not named assign its key.
+func (ch *checker) nameKeyMismatch(objs map[string]*object) {
 	for _, o := range objs {
 		if o.name != o.key && !prefixed(o.name, o.key) {
-			c.add(SevWarning, CodeNameKeyMismatch, o.file, o.pos, fmt.Sprintf("variable %s is the %s with key %q: name it as the key", o.name, o.typ, o.key), "name", o.name, "key", o.key)
+			ch.add(SevWarning, CodeNameKeyMismatch, o.file, o.pos,
+				fmt.Sprintf("variable %s is the %s with key %q: name it assign the key", o.name, o.typ, o.key),
+				"name", o.name, "key", o.key)
 		}
 	}
-	// Reachable objects: passed to test(...), or referenced by a reachable
-	// object's arguments, by stand's return list, or by a link/host call.
-	reachable := map[string]bool{}
-	var queue []*object
-	enqueue := func(name string) bool {
-		if o, ok := objs[name]; ok && !reachable[name] {
-			reachable[name] = true
-			queue = append(queue, o)
-		}
-		return true
+}
+
+// reach is the set of objects reachable from test(...) and stand's return
+// list, with the queue of those not yet expanded. A reference from inside
+// another call (a link, a role's disks) does not count: what stand does
+// not return is not deployed.
+type reach struct {
+	checker   *checker
+	objs      map[string]*object
+	reachable map[string]bool
+	queue     []*object
+}
+
+func newReach(ch *checker, objs map[string]*object) *reach {
+	return &reach{checker: ch, objs: objs, reachable: map[string]bool{}}
+}
+
+// enqueue marks an object reachable and queues it once.
+func (r *reach) enqueue(name string) bool {
+	if obj, ok := r.objs[name]; ok && !r.reachable[name] {
+		r.reachable[name] = true
+		r.queue = append(r.queue, obj)
 	}
+
+	return true
+}
+
+// drain expands every queued object: the names inside its call are
+// reachable too.
+func (r *reach) drain() {
+	for len(r.queue) > 0 {
+		obj := r.queue[0]
+		r.queue = r.queue[1:]
+
+		r.checker.namesIn(obj.call, r.enqueue)
+	}
+}
+
+// throughTest enqueues every name in test(...)'s arguments and counts the
+// keyed objects passed under their own parameter.
+func (r *reach) throughTest() map[string]int {
 	passed := map[string]int{}
-	c.eachCall(func(call *syntax.CallExpr, file string, fn syntax.Expr, args []syntax.Expr) {
-		if !nameIs(fn, "test") {
+
+	r.checker.eachCall(func(_ *syntax.CallExpr, _ string, callee syntax.Expr, args []syntax.Expr) {
+		if !nameIs(callee, "test") {
 			return
 		}
+
 		for _, arg := range args {
 			param := ""
-			if kv, ok := arg.(*syntax.BinaryExpr); ok && kv.Op == syntax.EQ {
-				if id, ok := kv.X.(*syntax.Ident); ok {
-					param = id.Name
+
+			if kv, isKw := arg.(*syntax.BinaryExpr); isKw && kv.Op == syntax.EQ {
+				if identity, isIdent := kv.X.(*syntax.Ident); isIdent {
+					param = identity.Name
 				}
+
 				arg = kv.Y
 			}
-			c.eachArg(arg, func(e syntax.Expr) bool {
-				id, ok := e.(*syntax.Ident)
-				if !ok {
-					return true
-				}
-				enqueue(id.Name)
-				if o, isObj := objs[id.Name]; isObj && kinds[o.typ].param == param {
-					passed[id.Name]++
-				}
-				return true
-			})
+
+			r.passedUnder(arg, param, passed)
 		}
 	})
-	for len(queue) > 0 {
-		o := queue[0]
-		queue = queue[1:]
-		c.eachArg(o.call, func(e syntax.Expr) bool {
-			if n, ok := e.(*syntax.Ident); ok {
-				enqueue(n.Name)
+
+	r.drain()
+
+	return passed
+}
+
+// passedUnder enqueues every name of an argument and counts the keyed
+// objects of the argument's parameter.
+func (r *reach) passedUnder(arg syntax.Expr, param string, passed map[string]int) {
+	r.checker.eachArg(arg, func(item syntax.Expr) bool {
+		identity, isIdent := item.(*syntax.Ident)
+		if !isIdent {
+			return true
+		}
+
+		r.enqueue(identity.Name)
+
+		if obj, isObj := r.objs[identity.Name]; isObj {
+			if k, ok := kindOf(obj.typ); ok && k.param == param {
+				passed[identity.Name]++
 			}
-			return false
-		})
-	}
-	// Objects that are elements of stand's return list are reachable:
-	// the stand's declarations live as locals of stand. A reference from
-	// inside another call (a link, a role's disks) does not count: what
-	// stand does not return is not deployed.
-	for file, src := range c.in.Sources {
+		}
+
+		return true
+	})
+}
+
+// throughStandReturns enqueues the elements of every stand's return list:
+// the stand's declarations live assign locals of stand.
+func (r *reach) throughStandReturns() {
+	for file, src := range r.checker.in.Sources {
 		tree, err := parse(file, src)
 		if err != nil {
 			continue
 		}
+
 		syntax.Walk(tree, func(n syntax.Node) bool {
-			if st, ok := n.(*syntax.ReturnStmt); ok {
-				if lst, ok := st.Result.(*syntax.ListExpr); ok {
-					for _, e := range lst.List {
-						if id, ok := e.(*syntax.Ident); ok {
-							enqueue(id.Name)
+			if ret, isReturn := n.(*syntax.ReturnStmt); isReturn {
+				if lst, isList := ret.Result.(*syntax.ListExpr); isList {
+					for _, item := range lst.List {
+						if identity, isIdent := item.(*syntax.Ident); isIdent {
+							r.enqueue(identity.Name)
 						}
 					}
 				}
 			}
+
 			return true
 		})
 	}
-	for len(queue) > 0 {
-		o := queue[0]
-		queue = queue[1:]
-		c.namesIn(o.call, enqueue)
-	}
-	// References: every other use of an object's name anywhere.
+
+	r.drain()
+}
+
+// references reports every keyed object referenced by name but not reachable.
+func (ch *checker) references(objs map[string]*object, reach *reach) {
 	referenced := map[string][]syntax.Position{}
-	for file, src := range c.in.Sources {
+
+	for file, src := range ch.in.Sources {
 		tree, err := parse(file, src)
 		if err != nil {
 			continue
 		}
+
 		syntax.Walk(tree, func(n syntax.Node) bool {
-			if as, ok := n.(*syntax.AssignStmt); ok && as.Op == syntax.EQ {
-				if nm, ok := as.LHS.(*syntax.Ident); ok {
-					if o, isObj := objs[nm.Name]; isObj && o.file == file && o.pos == start(as) {
-						return false // the definition itself
-					}
+			if isDefinition(n, objs, file) {
+				return false // the definition itself
+			}
+
+			if identity, isIdent := n.(*syntax.Ident); isIdent {
+				if _, isObj := objs[identity.Name]; isObj {
+					referenced[identity.Name] = append(referenced[identity.Name], start(identity))
 				}
 			}
-			if call, ok := n.(*syntax.CallExpr); ok {
-				if n, ok := call.Fn.(*syntax.Ident); ok && n.Name == "test" {
-					return true
-				}
-			}
-			if nm, ok := n.(*syntax.Ident); ok {
-				if _, isObj := objs[nm.Name]; isObj {
-					referenced[nm.Name] = append(referenced[nm.Name], start(nm))
-				}
-			}
+
 			return true
 		})
 	}
+
 	for name, poses := range referenced {
-		o := objs[name]
-		if reachable[name] {
+		if reach.reachable[name] {
 			continue
 		}
-		if k, ok := kinds[o.typ]; ok && k.param != "" {
-			param := k.param
-			c.add(SevError, CodeNotInTest, o.file, poses[0], fmt.Sprintf("%s %s is referenced but not passed to test.%s", o.typ, o.name, param), "kind", o.typ, "name", o.name, "param", param)
-		} else if o.typ == abi.TRole || o.typ == abi.TService || o.typ == abi.TJob || o.typ == abi.TLink {
-			c.add(SevError, CodeNotInTest, o.file, poses[0], fmt.Sprintf("%s %s is referenced but not returned by stand", o.typ, o.name), "kind", o.typ, "name", o.name)
+
+		ch.notReachable(objs[name], poses[0])
+	}
+}
+
+// isDefinition reports the assignment that defines an object.
+func isDefinition(n syntax.Node, objs map[string]*object, file string) bool {
+	assign, isAssign := n.(*syntax.AssignStmt)
+	if !isAssign || assign.Op != syntax.EQ {
+		return false
+	}
+
+	nm, isIdent := assign.LHS.(*syntax.Ident)
+	if !isIdent {
+		return false
+	}
+
+	obj, isObj := objs[nm.Name]
+
+	return isObj && obj.file == file && obj.pos == start(assign)
+}
+
+// notReachable reports a referenced object that is neither passed to
+// test(...) nor returned by stand.
+func (ch *checker) notReachable(obj *object, pos syntax.Position) {
+	if k, ok := kindOf(obj.typ); ok && k.param != "" {
+		ch.add(SevError, CodeNotInTest, obj.file, pos,
+			fmt.Sprintf("%s %s is referenced but not passed to test.%s", obj.typ, obj.name, k.param),
+			"kind", obj.typ, "name", obj.name, "param", k.param)
+
+		return
+	}
+
+	switch obj.typ {
+	case abi.TRole, abi.TService, abi.TJob, abi.TLink:
+		ch.add(SevError, CodeNotInTest, obj.file, pos,
+			fmt.Sprintf("%s %s is referenced but not returned by stand", obj.typ, obj.name), "kind", obj.typ, "name", obj.name)
+	}
+}
+
+// passedTwice reports the objects passed to test(...) more than once.
+func (ch *checker) passedTwice(objs map[string]*object, passed map[string]int) {
+	for name, count := range passed {
+		if count > 1 {
+			obj := objs[name]
+			ch.add(SevError, CodePassedTwice, obj.file, obj.pos,
+				fmt.Sprintf("%s %s is passed to test(...) twice", obj.typ, obj.name), "kind", obj.typ, "name", obj.name)
 		}
 	}
-	for name, n := range passed {
-		if n > 1 {
-			o := objs[name]
-			c.add(SevError, CodePassedTwice, o.file, o.pos, fmt.Sprintf("%s %s is passed to test(...) twice", o.typ, o.name), "kind", o.typ, "name", o.name)
-		}
-	}
-	c.params(objs)
 }
 
 // prefixed reports whether a variable name is the key behind a short kind
@@ -648,6 +852,7 @@ func prefixed(name, key string) bool {
 	if i := strings.IndexByte(name, '_'); i > 0 && i <= 4 && strings.HasSuffix(name, key) {
 		return name[i+1:] == key
 	}
+
 	return false
 }
 
@@ -659,161 +864,219 @@ type object struct {
 }
 
 // constructorOf names the kind and key of `kind("key", ...)` calls.
-func constructorOf(call *syntax.CallExpr) (typ, key string, ok bool) {
+func constructorOf(call *syntax.CallExpr) (string, string, bool) {
 	var name string
-	switch fn := call.Fn.(type) {
+
+	switch visit := call.Fn.(type) {
 	case *syntax.Ident:
-		name = fn.Name
+		name = visit.Name
 	case *syntax.DotExpr:
-		if base, ok := fn.X.(*syntax.Ident); ok {
-			name = base.Name + "." + fn.Name.Name
+		if base, isIdent := visit.X.(*syntax.Ident); isIdent {
+			name = base.Name + "." + visit.Name.Name
 		}
 	}
-	byName := map[string]string{
-		"step": abi.TStep, "measure": abi.TMeasure, "alert": abi.TAlert, "file": abi.TFile, "failure": abi.TFailure,
-		"refusal": abi.TRefusal, "rank": abi.TRank, "column": abi.TColumn, "var": abi.TVar,
-		"input.int": abi.TInput, "input.float": abi.TInput, "input.bool": abi.TInput, "input.string": abi.TInput, "input.text": abi.TInput,
-		"input.choice": abi.TInput, "input.duration": abi.TInput, "input.size": abi.TInput,
-		"role": abi.TRole, "service": abi.TService, "job": abi.TJob,
-	}
-	typ, ok = byName[name]
+
+	typ, ok := constructorKinds()[name]
 	if !ok || len(call.Args) == 0 {
 		return "", "", false
 	}
+
 	lit, isLit := call.Args[0].(*syntax.Literal)
 	if !isLit || lit.Token != syntax.STRING {
 		return "", "", false
 	}
+
 	s, isStr := lit.Value.(string)
+
 	return typ, s, isStr
+}
+
+// constructorKinds is every constructor that creates a keyed object, by
+// its call name.
+func constructorKinds() map[string]string {
+	return map[string]string{
+		"step": abi.TStep, "measure": abi.TMeasure, "alert": abi.TAlert, "file": abi.TFile, "failure": abi.TFailure,
+		"refusal": abi.TRefusal, "rank": abi.TRank, "column": abi.TColumn, "var": abi.TVar,
+		"input.int": abi.TInput, "input.float": abi.TInput, "input.bool": abi.TInput, "input.string": abi.TInput,
+		"input.text": abi.TInput, "input.choice": abi.TInput, "input.duration": abi.TInput, "input.size": abi.TInput,
+		"role": abi.TRole, "service": abi.TService, "job": abi.TJob,
+	}
 }
 
 // params checks the keyword arguments of ctx.fail, refuse and fmt against
 // the declarations and the locale placeholders.
-func (c *checker) params(objs map[string]*object) {
-	for file, src := range c.in.Sources {
+func (ch *checker) params(objs map[string]*object) {
+	for file, src := range ch.in.Sources {
 		tree, err := parse(file, src)
 		if err != nil {
 			continue
 		}
+
 		syntax.Walk(tree, func(n syntax.Node) bool {
-			call, ok := n.(*syntax.CallExpr)
-			if !ok || len(call.Args) == 0 {
-				return true
+			if call, isCall := n.(*syntax.CallExpr); isCall && len(call.Args) > 0 {
+				ch.checkCall(objs, file, call)
 			}
-			pos := start(call)
-			switch fn := call.Fn.(type) {
-			case *syntax.DotExpr:
-				if nameIs(fn.X, "ctx") && fn.Name.Name == "fail" {
-					if nm, ok := call.Args[0].(*syntax.Ident); ok {
-						if o, isObj := objs[nm.Name]; isObj && o.typ == abi.TFailure {
-							declared := c.declaredParams(abi.TFailure, o.key)
-							c.compareParams(file, pos, "ctx.fail("+o.name+")", declared, call)
-						}
-					}
-				}
-			case *syntax.Ident:
-				switch fn.Name {
-				case "refuse":
-					if nm, ok := call.Args[0].(*syntax.Ident); ok {
-						if o, isObj := objs[nm.Name]; isObj && o.typ == abi.TRefusal {
-							declared := c.declaredParams(abi.TRefusal, o.key)
-							c.compareParams(file, pos, "refuse("+o.name+")", declared, call)
-						}
-					}
-				case "fmt":
-					if lit, ok := call.Args[0].(*syntax.Literal); ok && lit.Token == syntax.STRING {
-						key, isStr := lit.Value.(string)
-						if !isStr {
-							return true
-						}
-						want := c.placeholders("texts." + key)
-						c.compareParams(file, pos, "fmt(\""+key+"\")", want, call)
-					}
-				}
-			}
+
 			return true
 		})
 	}
 }
 
-func (c *checker) declaredParams(typ, key string) []string {
-	t := c.in.Test
+// checkCall checks the keyword arguments of a ctx.fail, refuse or fmt call.
+func (ch *checker) checkCall(objs map[string]*object, file string, call *syntax.CallExpr) {
+	switch visit := call.Fn.(type) {
+	case *syntax.DotExpr:
+		if nameIs(visit.X, "ctx") && visit.Name.Name == "fail" {
+			ch.checkFail(objs, file, call)
+		}
+	case *syntax.Ident:
+		switch visit.Name {
+		case "refuse":
+			ch.checkRefuse(objs, file, call)
+		case kindFmt:
+			ch.checkFmt(file, call)
+		}
+	}
+}
+
+// checkFail compares ctx.fail(failure, ...) with the failure's declared
+// parameters.
+func (ch *checker) checkFail(objs map[string]*object, file string, call *syntax.CallExpr) {
+	nm, isIdent := call.Args[0].(*syntax.Ident)
+	if !isIdent {
+		return
+	}
+
+	obj, isObj := objs[nm.Name]
+	if !isObj || obj.typ != abi.TFailure {
+		return
+	}
+
+	ch.compareParams(file, start(call), "ctx.fail("+obj.name+")", ch.declaredParams(abi.TFailure, obj.key), call)
+}
+
+// checkRefuse compares refuse(refusal, ...) with the refusal's declared
+// parameters.
+func (ch *checker) checkRefuse(objs map[string]*object, file string, call *syntax.CallExpr) {
+	nm, isIdent := call.Args[0].(*syntax.Ident)
+	if !isIdent {
+		return
+	}
+
+	obj, isObj := objs[nm.Name]
+	if !isObj || obj.typ != abi.TRefusal {
+		return
+	}
+
+	ch.compareParams(file, start(call), "refuse("+obj.name+")", ch.declaredParams(abi.TRefusal, obj.key), call)
+}
+
+// checkFmt compares fmt("key", ...) with the text's placeholders.
+func (ch *checker) checkFmt(file string, call *syntax.CallExpr) {
+	lit, isLit := call.Args[0].(*syntax.Literal)
+	if !isLit || lit.Token != syntax.STRING {
+		return
+	}
+
+	key, isStr := lit.Value.(string)
+	if !isStr {
+		return
+	}
+
+	ch.compareParams(file, start(call), "fmt(\""+key+"\")", ch.placeholders("texts."+key), call)
+}
+
+func (ch *checker) declaredParams(typ, key string) []string {
+	test := ch.in.Test
 	if typ == abi.TFailure {
-		for _, f := range t.Failures {
+		for _, f := range test.Failures {
 			if f.Key == key {
 				return f.Params
 			}
 		}
 	}
-	for _, r := range t.Refusals {
+
+	for _, r := range test.Refusals {
 		if r.Key == key {
 			return r.Params
 		}
 	}
+
 	return nil
 }
 
 // placeholders lists the {name} placeholders of a text in every language.
-func (c *checker) placeholders(key string) []string {
+func (ch *checker) placeholders(key string) []string {
 	set := map[string]bool{}
-	for _, texts := range c.in.Locales {
+
+	for _, texts := range ch.in.Locales {
 		for _, m := range placeholderRe.FindAllStringSubmatch(texts[key], -1) {
 			set[m[1]] = true
 		}
 	}
-	out := make([]string, 0, len(set))
-	for k := range set {
-		out = append(out, k)
-	}
-	sort.Strings(out)
-	return out
+
+	return keysOf(set)
 }
 
 var placeholderRe = regexp.MustCompile(`\{([a-z][a-z0-9_]*)\}`)
 
 // compareParams reports a keyword set that differs from the declared one.
-func (c *checker) compareParams(file string, pos syntax.Position, where string, declared []string, call *syntax.CallExpr) {
+func (ch *checker) compareParams(
+	file string, pos syntax.Position, where string, declared []string, call *syntax.CallExpr,
+) {
 	given := map[string]bool{}
+
 	for _, kw := range kwargsOf(call) {
-		if kv, ok := kw.(*syntax.BinaryExpr); ok {
-			if n, ok := kv.X.(*syntax.Ident); ok {
+		if kv, isKw := kw.(*syntax.BinaryExpr); isKw {
+			if n, isIdent := kv.X.(*syntax.Ident); isIdent {
 				given[n.Name] = true
 			}
 		}
 	}
-	var missing, extra []string
-	for _, d := range declared {
-		if !given[d] {
-			missing = append(missing, d)
+
+	var missing []string
+
+	for _, diag := range declared {
+		if !given[diag] {
+			missing = append(missing, diag)
 		}
 	}
-	for g := range given {
-		found := false
-		for _, d := range declared {
-			if d == g {
-				found = true
-			}
-		}
-		if !found {
-			extra = append(extra, g)
-		}
-	}
-	sort.Strings(extra)
+
+	extra := keysOf(without(given, declared))
+
+	sort.Strings(missing)
+
 	if len(missing) > 0 || len(extra) > 0 {
-		c.add(SevError, CodeParamsMismatch, file, pos, fmt.Sprintf("%s parameters: declared %v, given %v", where, declared, keysOf(given)), "missing", strings.Join(missing, ","), "extra", strings.Join(extra, ","))
+		ch.add(SevError, CodeParamsMismatch, file, pos,
+			fmt.Sprintf("%s parameters: declared %v, given %v", where, declared, keysOf(given)),
+			"missing", strings.Join(missing, ","), "extra", strings.Join(extra, ","))
 	}
+}
+
+// without is the set without the declared names.
+func without(set map[string]bool, declared []string) map[string]bool {
+	out := map[string]bool{}
+
+	for name := range set {
+		if !slices.Contains(declared, name) {
+			out[name] = true
+		}
+	}
+
+	return out
 }
 
 func kwargsOf(call *syntax.CallExpr) []syntax.Expr {
 	var out []syntax.Expr
+
 	for _, a := range call.Args {
-		if kv, ok := a.(*syntax.BinaryExpr); ok && kv.Op == syntax.EQ {
+		if kv, isKw := a.(*syntax.BinaryExpr); isKw && kv.Op == syntax.EQ {
 			if _, isName := kv.X.(*syntax.Ident); isName {
 				out = append(out, a)
 			}
 		}
 	}
+
 	return out
 }
 
@@ -822,64 +1085,87 @@ func keysOf(set map[string]bool) []string {
 	for k := range set {
 		out = append(out, k)
 	}
+
 	sort.Strings(out)
+
 	return out
 }
 
 // fields checks every i.x, st.x and env.x access against the declaration.
-func (c *checker) fields() {
-	t := c.in.Test
+func (ch *checker) fields() {
+	test := ch.in.Test
 	standKeys := map[string]bool{}
-	if c.in.Stand != nil {
-		for _, k := range c.in.Stand.Keys() {
+
+	if ch.in.Stand != nil {
+		for _, k := range ch.in.Stand.Keys() {
 			standKeys[k] = true
 		}
 	}
-	for _, r := range abi.Reserved {
+
+	for _, r := range abi.Reserved() {
 		standKeys[r] = true
 	}
-	for file, src := range c.in.Sources {
+
+	for file, src := range ch.in.Sources {
 		tree, err := parse(file, src)
 		if err != nil {
 			continue
 		}
+
 		syntax.Walk(tree, func(n syntax.Node) bool {
-			attr, ok := n.(*syntax.DotExpr)
-			if !ok {
+			attr, isDot := n.(*syntax.DotExpr)
+			if !isDot {
 				return true
 			}
+
 			switch {
 			case nameIs(attr.X, "i"):
-				if t.Input(attr.Name.Name) == nil {
-					c.add(SevError, CodeFieldUnknown, file, start(attr), fmt.Sprintf("input %q is not declared (i.%s)", attr.Name.Name, attr.Name.Name), "field", attr.Name.Name)
+				if test.Input(attr.Name.Name) == nil {
+					ch.add(SevError, CodeFieldUnknown, file, start(attr),
+						fmt.Sprintf("input %q is not declared (i.%s)", attr.Name.Name, attr.Name.Name), "field", attr.Name.Name)
 				}
 			case nameIs(attr.X, "st"):
 				if !standKeys[attr.Name.Name] {
-					c.add(SevError, CodeFieldUnknown, file, start(attr), fmt.Sprintf("st.%s is not declared by stand (roles, services, jobs, env, machines, links)", attr.Name.Name), "field", attr.Name.Name)
+					ch.add(SevError, CodeFieldUnknown, file, start(attr),
+						fmt.Sprintf("st.%s is not declared by stand (roles, services, jobs, env, machines, links)", attr.Name.Name),
+						"field", attr.Name.Name)
 				}
 			case nameIs(attr.X, "env"):
-				if !envFields[attr.Name.Name] {
-					c.add(SevError, CodeFieldUnknown, file, start(attr), fmt.Sprintf("env.%s is not a profile field (provider, profile, region, disk_classes)", attr.Name.Name), "field", attr.Name.Name)
+				if !isEnvField(attr.Name.Name) {
+					ch.add(SevError, CodeFieldUnknown, file, start(attr),
+						fmt.Sprintf("env.%s is not a profile field (provider, profile, region, disk_classes)", attr.Name.Name),
+						"field", attr.Name.Name)
 				}
 			}
+
 			return true
 		})
 	}
 }
 
-var envFields = map[string]bool{"provider": true, "profile": true, "region": true, "disk_classes": true}
+// isEnvField reports whether env carries the field.
+func isEnvField(name string) bool {
+	switch name {
+	case "provider", "profile", "region", "disk_classes":
+		return true
+	}
+
+	return false
+}
 
 // eachCall visits every call of every file.
-func (c *checker) eachCall(fn func(call *syntax.CallExpr, file string, callee syntax.Expr, args []syntax.Expr)) {
-	for file, src := range c.in.Sources {
+func (ch *checker) eachCall(visit func(call *syntax.CallExpr, file string, callee syntax.Expr, args []syntax.Expr)) {
+	for file, src := range ch.in.Sources {
 		tree, err := parse(file, src)
 		if err != nil {
 			continue
 		}
+
 		syntax.Walk(tree, func(n syntax.Node) bool {
-			if call, ok := n.(*syntax.CallExpr); ok {
-				fn(call, file, call.Fn, call.Args)
+			if call, isCall := n.(*syntax.CallExpr); isCall {
+				visit(call, file, call.Fn, call.Args)
 			}
+
 			return true
 		})
 	}
@@ -887,21 +1173,23 @@ func (c *checker) eachCall(fn func(call *syntax.CallExpr, file string, callee sy
 
 // eachArg walks an argument expression, visiting every name it contains
 // (lists, dicts, calls, lambdas).
-func (c *checker) eachArg(expr syntax.Expr, fn func(syntax.Expr) bool) {
+func (ch *checker) eachArg(expr syntax.Expr, visit func(syntax.Expr) bool) {
 	syntax.Walk(expr, func(n syntax.Node) bool {
-		if id, ok := n.(*syntax.Ident); ok {
-			return fn(id)
+		if identity, isIdent := n.(*syntax.Ident); isIdent {
+			return visit(identity)
 		}
+
 		return true
 	})
 }
 
-// namesIn calls fn with every identifier inside an expression.
-func (c *checker) namesIn(expr syntax.Expr, fn func(name string) bool) {
+// namesIn calls visit with every identifier inside an expression.
+func (ch *checker) namesIn(expr syntax.Expr, visit func(name string) bool) {
 	syntax.Walk(expr, func(n syntax.Node) bool {
-		if id, ok := n.(*syntax.Ident); ok {
-			return fn(id.Name)
+		if identity, isIdent := n.(*syntax.Ident); isIdent {
+			return visit(identity.Name)
 		}
+
 		return true
 	})
 }
@@ -909,19 +1197,28 @@ func (c *checker) namesIn(expr syntax.Expr, fn func(name string) bool) {
 // parse parses a package file with the platform's dialect; a syntax
 // error yields no tree (the host reports it).
 func parse(file, src string) (*syntax.File, error) {
-	return dialect.Parse(file, src, 0)
+	tree, err := dialect().Parse(file, src, 0)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", file, err)
+	}
+
+	return tree, nil
 }
 
 // dialect is the Starlark every package file is written in (the host's).
-var dialect = &syntax.FileOptions{Set: true, While: true, TopLevelControl: true}
+func dialect() *syntax.FileOptions {
+	return &syntax.FileOptions{Set: true, While: true, TopLevelControl: true}
+}
 
 // start is a node's start position.
 func start(n syntax.Node) syntax.Position {
 	s, _ := n.Span()
+
 	return s
 }
 
-func nameIs(e syntax.Expr, name string) bool {
-	n, ok := e.(*syntax.Ident)
+func nameIs(item syntax.Expr, name string) bool {
+	n, ok := item.(*syntax.Ident)
+
 	return ok && n.Name == name
 }

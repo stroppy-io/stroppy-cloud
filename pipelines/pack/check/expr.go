@@ -1,6 +1,7 @@
 package check
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 
@@ -8,116 +9,158 @@ import (
 	"github.com/google/cel-go/parser"
 )
 
-// celParser parses one expression with the default options: a parser
-// per call (the parser is not safe for concurrent use). Parsing only,
-// since the runtime declares its own variables.
-func celParser() *parser.Parser {
-	p, err := parser.NewParser()
-	if err != nil {
-		panic("cel parser: " + err.Error())
-	}
-	return p
-}
+// Errors of the expression checks.
+var (
+	errUnbalanced       = errors.New("unbalanced brackets")
+	errUnterminated     = errors.New("unterminated string")
+	errEmptyQuery       = errors.New("empty query")
+	errUnbalancedStage  = errors.New("unbalanced stage")
+	errUnknownPipeStage = errors.New("unknown pipe function")
+)
+
+// celError is a CEL syntax error carrying the parser's own message.
+type celError struct{ message string }
+
+func (e celError) Error() string { return e.message }
 
 // validCEL parses a CEL expression: syntax only, since the runtime
-// declares its own variables (inputs, status, run.*).
+// declares its own variables (inputs, status, run.*). A parser per call:
+// the parser is not safe for concurrent use.
 func validCEL(expr string) error {
-	if _, errs := celParser().Parse(common.NewStringSource(expr, "")); errs != nil && len(errs.GetErrors()) > 0 {
-		return fmt.Errorf("%s", errs.GetErrors()[0].Message)
+	p, err := parser.NewParser()
+	if err != nil {
+		return fmt.Errorf("cel parser: %w", err)
 	}
+
+	if _, errs := p.Parse(common.NewStringSource(expr, "")); errs != nil && len(errs.GetErrors()) > 0 {
+		return celError{message: errs.GetErrors()[0].Message}
+	}
+
 	return nil
 }
 
-// logsqlStages are the pipe functions of LogsQL the structural check
-// accepts after a `|`. LogsQL has no importable permissive parser: the
-// check verifies quoting, bracket balance and that every stage starts
-// with a known function.
-var logsqlStages = map[string]bool{
-	"block_stats": true, "collapse_nums": true, "copy": true, "decolorize": true, "drop": true, "extract": true, "fields": true,
-	"filter": true, "format": true, "highlight": true, "keep": true, "limit": true, "math": true, "offset": true, "pipe": true,
-	"rename": true, "replace": true, "sort": true, "split": true, "stats": true, "top": true, "union": true, "uniq": true,
+// isLogsqlStage reports whether a name is a pipe function of LogsQL the
+// structural check accepts after a `|`. LogsQL has no importable
+// permissive parser: the check verifies quoting, bracket balance and that
+// every stage starts with a known function.
+func isLogsqlStage(name string) bool {
+	switch name {
+	case "block_stats", "collapse_nums", "copy", "decolorize", "drop", "extract", "fields", "filter",
+		"format", "highlight", "keep", "limit", "math", "offset", "pipe", "rename", "replace",
+		"sort", "split", "stats", "top", "union", "uniq":
+		return true
+	}
+
+	return false
 }
 
 // validLogsQL checks a LogsQL query structurally.
-func validLogsQL(q string) error {
-	stages, err := splitStages(q)
+func validLogsQL(query string) error {
+	stages, err := splitStages(query)
 	if err != nil {
 		return err
 	}
-	for _, st := range stages[1:] {
-		name, _, _ := strings.Cut(strings.TrimSpace(st), " ")
+
+	for _, stage := range stages[1:] {
+		name, _, _ := strings.Cut(strings.TrimSpace(stage), " ")
 		name, _, _ = strings.Cut(name, "(")
+
 		name, _, _ = strings.Cut(name, " ")
-		if !logsqlStages[name] {
-			return fmt.Errorf("unknown pipe function %q", name)
+		if !isLogsqlStage(name) {
+			return fmt.Errorf("%w %q", errUnknownPipeStage, name)
 		}
-		if err := balanced(st); err != nil {
+
+		if err := balanced(stage); err != nil {
 			return err
 		}
 	}
+
 	return nil
 }
 
 // splitStages splits on `|` outside quotes and brackets.
-func splitStages(q string) ([]string, error) {
-	var stages []string
-	var cur strings.Builder
+func splitStages(query string) ([]string, error) {
+	var (
+		stages []string
+		cur    strings.Builder
+	)
+
 	depth := 0
+
 	var quote rune
-	for _, r := range q {
-		switch {
-		case quote != 0:
-			if r == quote {
+
+	for _, char := range query {
+		if quote != 0 {
+			if char == quote {
 				quote = 0
 			}
-		case r == '"' || r == '`' || r == '\'':
-			quote = r
-		case r == '(' || r == '[' || r == '{':
-			depth++
-		case r == ')' || r == ']' || r == '}':
-			depth--
-			if depth < 0 {
-				return nil, fmt.Errorf("unbalanced brackets")
-			}
-		case r == '|' && depth == 0:
-			stages = append(stages, cur.String())
-			cur.Reset()
+
+			cur.WriteRune(char)
+
 			continue
 		}
-		cur.WriteRune(r)
+
+		switch char {
+		case '"', '`', '\'':
+			quote = char
+		case '(', '[', '{':
+			depth++
+		case ')', ']', '}':
+			depth--
+			if depth < 0 {
+				return nil, errUnbalanced
+			}
+		case '|':
+			if depth == 0 {
+				stages = append(stages, cur.String())
+				cur.Reset()
+
+				continue
+			}
+		}
+
+		cur.WriteRune(char)
 	}
+
 	if quote != 0 {
-		return nil, fmt.Errorf("unterminated string")
+		return nil, errUnterminated
 	}
+
 	if depth != 0 {
-		return nil, fmt.Errorf("unbalanced brackets")
+		return nil, errUnbalanced
 	}
+
 	stages = append(stages, cur.String())
-	if strings.TrimSpace(stages[0]) == "" && len(stages) == 1 {
-		return nil, fmt.Errorf("empty query")
+	if len(stages) == 1 && strings.TrimSpace(stages[0]) == "" {
+		return nil, errEmptyQuery
 	}
+
 	return stages, nil
 }
 
 func balanced(s string) error {
 	depth := 0
+
 	var quote rune
-	for _, r := range s {
+
+	for _, char := range s {
 		switch {
 		case quote != 0:
-			if r == quote {
+			if char == quote {
 				quote = 0
 			}
-		case r == '"' || r == '`':
-			quote = r
-		case r == '(' || r == '[' || r == '{':
+		case char == '"' || char == '`':
+			quote = char
+		case char == '(' || char == '[' || char == '{':
 			depth++
-		case r == ')' || r == ']' || r == '}':
+		case char == ')' || char == ']' || char == '}':
 			depth--
 		}
 	}
+
 	if depth != 0 || quote != 0 {
-		return fmt.Errorf("unbalanced stage")
+		return errUnbalancedStage
 	}
+
 	return nil
 }

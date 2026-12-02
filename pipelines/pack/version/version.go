@@ -1,8 +1,9 @@
-// Package version is the package system's addressing: owner/name@vN
+// Package version is the package system'value addressing: owner/name@vN
 // modules, semver versions with rc pre-releases, and their ordering.
 package version
 
 import (
+	"errors"
 	"fmt"
 	"regexp"
 	"strconv"
@@ -11,11 +12,20 @@ import (
 	"golang.org/x/mod/semver"
 )
 
+// Errors of parsing.
+var (
+	errWantModule  = errors.New("want owner/name@vN")
+	errMajorLine   = errors.New("major must be vN")
+	errWantAddress = errors.New("want owner/name@vN/path.star")
+	errBadPath     = errors.New("bad path")
+	errWantVersion = errors.New("want X.Y.Z or X.Y.Z-rc.N")
+)
+
 // Module is an address without a path: owner/name@vN.
 type Module struct {
-	Owner string
-	Name  string
-	Major int
+	Owner string `json:"owner"`
+	Name  string `json:"name"`
+	Major int    `json:"major"`
 }
 
 var (
@@ -24,51 +34,60 @@ var (
 )
 
 // ParseModule parses owner/name@vN.
-func ParseModule(s string) (Module, error) {
-	base, major, ok := strings.Cut(s, "@")
-	if !ok {
-		return Module{}, fmt.Errorf("module %q: want owner/name@vN", s)
+func ParseModule(value string) (Module, error) {
+	base, major, found := strings.Cut(value, "@")
+	if !found {
+		return Module{}, fmt.Errorf("module %q: %w", value, errWantModule)
 	}
-	owner, name, ok := strings.Cut(base, "/")
-	if !ok || !nameRe.MatchString(owner) || !nameRe.MatchString(name) {
-		return Module{}, fmt.Errorf("module %q: want owner/name@vN", s)
+
+	owner, name, found := strings.Cut(base, "/")
+	if !found || !nameRe.MatchString(owner) || !nameRe.MatchString(name) {
+		return Module{}, fmt.Errorf("module %q: %w", value, errWantModule)
 	}
+
 	if !strings.HasPrefix(major, "v") {
-		return Module{}, fmt.Errorf("module %q: major must be vN", s)
+		return Module{}, fmt.Errorf("module %q: %w", value, errMajorLine)
 	}
+
 	n, err := strconv.Atoi(major[1:])
 	if err != nil || n < 0 {
-		return Module{}, fmt.Errorf("module %q: major must be vN", s)
+		return Module{}, fmt.Errorf("module %q: %w", value, errMajorLine)
 	}
+
 	return Module{Owner: owner, Name: name, Major: n}, nil
 }
 
 // String renders owner/name@vN.
-func (m Module) String() string { return fmt.Sprintf("%s/%s@v%d", m.Owner, m.Name, m.Major) }
+func (mod Module) String() string { return fmt.Sprintf("%s/%s@v%d", mod.Owner, mod.Name, mod.Major) }
 
-// Path is owner/name (the package's scope and name).
-func (m Module) Path() string { return m.Owner + "/" + m.Name }
+// Path is owner/name (the package'value scope and name).
+func (mod Module) Path() string { return mod.Owner + "/" + mod.Name }
 
 // ParseAddress parses owner/name@vN/path.star into its module and path.
-func ParseAddress(s string) (Module, string, error) {
-	at := strings.Index(s, "@")
-	if at < 0 {
-		return Module{}, "", fmt.Errorf("address %q: want owner/name@vN/path.star", s)
+func ParseAddress(value string) (Module, string, error) {
+	atIdx := strings.Index(value, "@")
+	if atIdx < 0 {
+		return Module{}, "", fmt.Errorf("address %q: %w", value, errWantAddress)
 	}
-	slash := strings.Index(s[at:], "/")
+
+	slash := strings.Index(value[atIdx:], "/")
 	if slash < 0 {
-		return Module{}, "", fmt.Errorf("address %q: want owner/name@vN/path.star", s)
+		return Module{}, "", fmt.Errorf("address %q: %w", value, errWantAddress)
 	}
-	slash += at
-	m, err := ParseModule(s[:slash])
+
+	slash += atIdx
+
+	mod, err := ParseModule(value[:slash])
 	if err != nil {
 		return Module{}, "", err
 	}
-	path := s[slash+1:]
+
+	path := value[slash+1:]
 	if path == "" || strings.HasPrefix(path, "/") || strings.Contains(path, "..") {
-		return Module{}, "", fmt.Errorf("address %q: bad path", s)
+		return Module{}, "", fmt.Errorf("address %q: %w", value, errBadPath)
 	}
-	return m, path, nil
+
+	return mod, path, nil
 }
 
 // Version is X.Y.Z or X.Y.Z-rc.N.
@@ -80,64 +99,75 @@ type Version struct {
 }
 
 // Parse parses a version.
-func Parse(s string) (Version, error) {
-	m := versionRe.FindStringSubmatch(s)
-	if m == nil {
-		return Version{}, fmt.Errorf("version %q: want X.Y.Z or X.Y.Z-rc.N", s)
+func Parse(value string) (Version, error) {
+	mod := versionRe.FindStringSubmatch(value)
+	if mod == nil {
+		return Version{}, fmt.Errorf("version %q: %w", value, errWantVersion)
 	}
-	v := Version{}
-	for i, dst := range []*int{&v.Major, &v.Minor, &v.Patch} {
-		if n, err := strconv.Atoi(m[i+1]); err == nil {
+
+	ver := Version{}
+	for i, dst := range []*int{&ver.Major, &ver.Minor, &ver.Patch} {
+		if n, err := strconv.Atoi(mod[i+1]); err == nil {
 			*dst = n
 		}
 	}
-	if m[4] != "" {
-		if n, err := strconv.Atoi(m[4]); err == nil {
-			v.RC = n
+
+	if mod[4] != "" {
+		if n, err := strconv.Atoi(mod[4]); err == nil {
+			ver.RC = n
 		}
-		v.HasRC = true
+
+		ver.HasRC = true
 	}
-	return v, nil
+
+	return ver, nil
 }
 
 // String renders the version.
-func (v Version) String() string {
-	if v.HasRC {
-		return fmt.Sprintf("%d.%d.%d-rc.%d", v.Major, v.Minor, v.Patch, v.RC)
+func (ver Version) String() string {
+	if ver.HasRC {
+		return fmt.Sprintf("%d.%d.%d-rc.%d", ver.Major, ver.Minor, ver.Patch, ver.RC)
 	}
-	return fmt.Sprintf("%d.%d.%d", v.Major, v.Minor, v.Patch)
+
+	return fmt.Sprintf("%d.%d.%d", ver.Major, ver.Minor, ver.Patch)
 }
 
 // Release drops the pre-release: the release an rc leads to.
-func (v Version) Release() Version { return Version{Major: v.Major, Minor: v.Minor, Patch: v.Patch} }
+func (ver Version) Release() Version {
+	return Version{Major: ver.Major, Minor: ver.Minor, Patch: ver.Patch}
+}
 
-// NextRC is the first rc of the release after v.
-func (v Version) NextRC() Version {
-	return Version{Major: v.Major, Minor: v.Minor, Patch: v.Patch + 1, RC: 1, HasRC: true}
+// NextRC is the first rc of the release after ver.
+func (ver Version) NextRC() Version {
+	return Version{Major: ver.Major, Minor: ver.Minor, Patch: ver.Patch + 1, RC: 1, HasRC: true}
 }
 
 // MarshalText is the version on the wire.
-func (v Version) MarshalText() ([]byte, error) { return []byte(v.String()), nil }
+func (ver Version) MarshalText() ([]byte, error) { return []byte(ver.String()), nil }
 
 // UnmarshalText reads a version from the wire.
-func (v *Version) UnmarshalText(b []byte) error {
+func (ver *Version) UnmarshalText(b []byte) error {
 	p, err := Parse(string(b))
 	if err != nil {
 		return err
 	}
-	*v = p
+
+	*ver = p
+
 	return nil
 }
 
 // IsRelease reports whether it is a release (not an rc).
-func (v Version) IsRelease() bool { return !v.HasRC }
+func (ver Version) IsRelease() bool { return !ver.HasRC }
 
 // Compare orders versions: a release is higher than its own rc; rc.N grows
 // with N (golang.org/x/mod/semver semantics).
-func (v Version) Compare(o Version) int { return semver.Compare("v"+v.String(), "v"+o.String()) }
+func (ver Version) Compare(o Version) int {
+	return semver.Compare("v"+ver.String(), "v"+o.String())
+}
 
-// Less reports whether v is below o.
-func (v Version) Less(o Version) bool { return v.Compare(o) < 0 }
+// Less reports whether ver is below o.
+func (ver Version) Less(o Version) bool { return ver.Compare(o) < 0 }
 
 // Valid reports whether a string is a version.
-func Valid(s string) bool { return versionRe.MatchString(s) }
+func Valid(value string) bool { return versionRe.MatchString(value) }

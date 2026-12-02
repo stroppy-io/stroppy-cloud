@@ -18,19 +18,22 @@ var ErrPath = errors.New("bad package path")
 // ParsePath validates and returns a package path. An absolute path, a
 // `..` or `.` segment, an empty segment, a trailing slash, a backslash, a
 // NUL byte or a length over 512 are refused.
-func ParsePath(s string) (Path, error) {
-	if s == "" || len(s) > 512 {
-		return "", fmt.Errorf("%q: %w", s, ErrPath)
+func ParsePath(value string) (Path, error) {
+	if value == "" || len(value) > 512 {
+		return "", fmt.Errorf("%q: %w", value, ErrPath)
 	}
-	if strings.ContainsAny(s, "\x00\\") || strings.HasPrefix(s, "/") || strings.HasSuffix(s, "/") {
-		return "", fmt.Errorf("%q: %w", s, ErrPath)
+
+	if strings.ContainsAny(value, "\x00\\") || strings.HasPrefix(value, "/") || strings.HasSuffix(value, "/") {
+		return "", fmt.Errorf("%q: %w", value, ErrPath)
 	}
-	for _, seg := range strings.Split(s, "/") {
+
+	for _, seg := range strings.Split(value, "/") {
 		if seg == "" || seg == "." || seg == ".." {
-			return "", fmt.Errorf("%q: %w", s, ErrPath)
+			return "", fmt.Errorf("%q: %w", value, ErrPath)
 		}
 	}
-	return Path(s), nil
+
+	return Path(value), nil
 }
 
 // String is the path.
@@ -43,7 +46,9 @@ func (p *Path) UnmarshalText(b []byte) error {
 	if err != nil {
 		return err
 	}
+
 	*p = parsed
+
 	return nil
 }
 
@@ -51,9 +56,11 @@ func (p *Path) UnmarshalText(b []byte) error {
 // check behind the parsed type.
 func (p Path) Under(dir string) (string, error) {
 	full := filepath.Join(dir, filepath.FromSlash(string(p)))
+
 	rel, err := filepath.Rel(dir, full)
 	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
 		return "", fmt.Errorf("%q: %w", p, ErrPath)
 	}
+
 	return full, nil
 }

@@ -2,6 +2,7 @@ package abi
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 )
 
@@ -25,6 +26,17 @@ const (
 	KFn
 	KEnum
 	KNone
+)
+
+// Starlark type names the core kinds match.
+const (
+	typeNameBool     = "bool"
+	typeNameInt      = "int"
+	typeNameFloat    = "float"
+	typeNameString   = "string"
+	typeNameDuration = "duration"
+	typeNameNone     = "NoneType"
+	typeTextNone     = "None"
 )
 
 // Type is a value type of the ABI, rendered as it reads in a signature:
@@ -82,6 +94,7 @@ func Union(members ...*Type) *Type {
 			flat = append(flat, m)
 		}
 	}
+
 	return &Type{Kind: KUnion, Elems: flat}
 }
 
@@ -105,61 +118,90 @@ func (t *Type) String() string {
 	if t == nil {
 		return "None"
 	}
+
+	if name, ok := scalarName(t.Kind); ok {
+		return name
+	}
+
 	switch t.Kind {
-	case KAny:
-		return "any"
-	case KBool:
-		return "bool"
-	case KInt:
-		return "int"
-	case KFloat:
-		return "number"
-	case KStr:
-		return "str"
-	case KDuration:
-		return "duration"
-	case KCallable:
-		return "callable"
 	case KList:
 		return "list[" + t.Elem.String() + "]"
 	case KDict:
 		return "dict[" + t.Key.String() + ", " + t.Value.String() + "]"
 	case KTuple:
-		parts := make([]string, len(t.Elems))
-		for i, e := range t.Elems {
-			parts[i] = e.String()
-		}
-		return "(" + strings.Join(parts, ", ") + ")"
+		return "(" + strings.Join(rendered(t.Elems), ", ") + ")"
 	case KUnion:
-		parts := make([]string, len(t.Elems))
-		for i, e := range t.Elems {
-			parts[i] = e.String()
-		}
-		return strings.Join(parts, " | ")
+		return strings.Join(rendered(t.Elems), " | ")
 	case KRef:
 		return t.Ref
 	case KFn:
-		parts := make([]string, len(t.Params))
-		for i, p := range t.Params {
-			parts[i] = p.String()
-		}
-		if t.Result == nil {
-			return "fn(" + strings.Join(parts, ", ") + ")"
-		}
-		return "fn(" + strings.Join(parts, ", ") + ") -> " + t.Result.String()
+		return t.fn()
 	case KEnum:
-		if t.NoUnion {
-			return t.Values[0]
-		}
-		quoted := make([]string, len(t.Values))
-		for i, v := range t.Values {
-			quoted[i] = fmt.Sprintf("%q", v)
-		}
-		return strings.Join(quoted, " | ")
+		return t.enum()
 	case KNone:
-		return "None"
+		return typeTextNone
+	default:
+		return fmt.Sprintf("type(%d)", t.Kind)
 	}
-	return fmt.Sprintf("type(%d)", t.Kind)
+}
+
+// scalarName is the rendering of a scalar kind; ok is false for the
+// composite kinds.
+func scalarName(kind Kind) (string, bool) {
+	switch kind {
+	case KAny:
+		return "any", true
+	case KBool:
+		return typeNameBool, true
+	case KInt:
+		return typeNameInt, true
+	case KFloat:
+		return "number", true
+	case KStr:
+		return "str", true
+	case KDuration:
+		return typeNameDuration, true
+	case KCallable:
+		return "callable", true
+	case KNone:
+		return typeTextNone, true
+	default:
+		return "", false
+	}
+}
+
+// fn renders a function type: `fn(i, env) -> list[decl]`.
+func (t *Type) fn() string {
+	call := "fn(" + strings.Join(rendered(t.Params), ", ") + ")"
+	if t.Result == nil {
+		return call
+	}
+
+	return call + " -> " + t.Result.String()
+}
+
+// enum renders an enum: one word, or the quoted values joined.
+func (t *Type) enum() string {
+	if t.NoUnion {
+		return t.Values[0]
+	}
+
+	quoted := make([]string, len(t.Values))
+	for i, v := range t.Values {
+		quoted[i] = fmt.Sprintf("%q", v)
+	}
+
+	return strings.Join(quoted, " | ")
+}
+
+// rendered is every member type rendered.
+func rendered(types []*Type) []string {
+	out := make([]string, len(types))
+	for i, t := range types {
+		out[i] = t.String()
+	}
+
+	return out
 }
 
 // Accepts reports whether a Starlark type name (as reported by
@@ -170,39 +212,46 @@ func (t *Type) Accepts(typeName string) bool {
 	switch t.Kind {
 	case KAny:
 		return true
-	case KBool:
-		return typeName == "bool"
-	case KInt:
-		return typeName == "int"
-	case KFloat:
-		return typeName == "int" || typeName == "float"
-	case KStr:
-		return typeName == "string"
-	case KDuration:
-		return typeName == "duration"
-	case KCallable:
-		return strings.HasPrefix(typeName, "function") || strings.HasPrefix(typeName, "builtin_function_or_method") || typeName == "bound_method"
+	case KUnion:
+		return slices.ContainsFunc(t.Elems, func(member *Type) bool { return member.Accepts(typeName) })
+	case KCallable, KFn:
+		return isCallable(typeName)
 	case KList:
 		return typeName == "list" || typeName == "tuple"
-	case KDict:
-		return typeName == "dict"
 	case KTuple:
 		return typeName == "tuple"
-	case KUnion:
-		for _, m := range t.Elems {
-			if m.Accepts(typeName) {
-				return true
-			}
-		}
-		return false
+	case KDict:
+		return typeName == "dict"
 	case KRef:
 		return typeName == t.Ref
-	case KFn:
-		return Callable().Accepts(typeName)
-	case KEnum, KNone:
-		return typeName == "NoneType"
 	default:
-		return false
+		return slices.Contains(coreNames(t.Kind), typeName)
+	}
+}
+
+// isCallable reports whether a type name is a function value.
+func isCallable(typeName string) bool {
+	return strings.HasPrefix(typeName, "function") ||
+		strings.HasPrefix(typeName, "builtin_function_or_method") || typeName == "bound_method"
+}
+
+// coreNames are the Starlark type names of the scalar kinds.
+func coreNames(kind Kind) []string {
+	switch kind {
+	case KBool:
+		return []string{typeNameBool}
+	case KInt:
+		return []string{typeNameInt}
+	case KFloat:
+		return []string{typeNameInt, typeNameFloat}
+	case KStr:
+		return []string{typeNameString}
+	case KDuration:
+		return []string{typeNameDuration}
+	case KEnum, KNone:
+		return []string{typeNameNone}
+	default:
+		return nil
 	}
 }
 

@@ -7,6 +7,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"go.starlark.net/starlark"
+	"go.starlark.net/syntax"
 
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/abi"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/builtins"
@@ -66,7 +67,7 @@ func setup(t *testing.T) (starlark.StringDict, *abi.Test, *starlark.Thread) {
 	thread := &starlark.Thread{Name: "pack"}
 	var m *abi.Manifest
 	defer decl.WithManifest(thread, &m)()
-	g, err := starlark.ExecFile(thread, "tpcc.star", packSrc, pre)
+	g, err := starlark.ExecFileOptions(testDialect(), thread, "tpcc.star", packSrc, pre)
 	require.NoError(t, err)
 	tpcc, ok := decl.TestOf(g["tpcc"])
 	require.True(t, ok)
@@ -106,6 +107,7 @@ func callPos(t *testing.T, thread *starlark.Thread, name string, args ...starlar
 }
 
 func TestStand(t *testing.T) {
+	t.Parallel()
 	g, _, thread := setup(t)
 	st, err := call(t, thread, "stand", starlark.String("test"), g["tpcc"], starlark.String("inputs"), starlark.NewDict(0))
 	require.NoError(t, err)
@@ -167,6 +169,7 @@ func TestStand(t *testing.T) {
 }
 
 func TestBindAndRefused(t *testing.T) {
+	t.Parallel()
 	g, tpcc, thread := setup(t)
 	_ = tpcc
 	machine, err := call(t, thread, "machine", starlark.String("name"), starlark.String("lab-1"), starlark.String("disk_gb"), dict(t, "data", starlark.MakeInt(100)), starlark.String("hardware"), dict(t, "cpu", starlark.MakeInt(8)))
@@ -247,7 +250,7 @@ func TestFailedAndGolden(t *testing.T) {
 func TestPlain(t *testing.T) {
 	t.Parallel()
 	require.Equal(t, "fn", decl.Plain(starlark.NewBuiltin("f", nil)))
-	require.Equal(t, nil, decl.Plain(starlark.None))
+	require.Nil(t, decl.Plain(starlark.None))
 	require.Equal(t, "0s", decl.Plain(builtins.NewDuration(0)))
 	require.Equal(t, int64(1), decl.Plain(starlark.MakeInt(1)))
 	require.Equal(t, []string{"a", "b"}, decl.NamedJSON([]abi.Named{{Key: "b"}, {Key: "a"}}))
@@ -303,7 +306,7 @@ func BenchmarkBind(b *testing.B) {
 	thread := &starlark.Thread{Name: "b"}
 	var m *abi.Manifest
 	defer decl.WithManifest(thread, &m)()
-	g, err := starlark.ExecFile(thread, "tpcc.star", packSrc, pre)
+	g, err := starlark.ExecFileOptions(testDialect(), thread, "tpcc.star", packSrc, pre)
 	if err != nil {
 		b.Fatal(err)
 	}
@@ -317,4 +320,9 @@ func BenchmarkBind(b *testing.B) {
 			b.Fatal(err)
 		}
 	}
+}
+
+// testDialect is the package file dialect the host evaluates with.
+func testDialect() *syntax.FileOptions {
+	return &syntax.FileOptions{Set: true, While: true, TopLevelControl: true}
 }

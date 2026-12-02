@@ -12,260 +12,384 @@ import (
 // Pages: every surface's effective widget tree (the declared one or the
 // documented default of §13.1) and the manifest of a test.
 
+// Default widget kinds of the surfaces.
+const (
+	kindRow       = "row"
+	kindInputs    = "inputs"
+	kindCard      = "card"
+	kindCompare   = "compare_auto"
+	kindInput     = "input"
+	kindSparkline = "sparkline"
+
+	// rowCells is how many widgets the default row holds.
+	rowCells = 4
+)
+
 // Effective returns the widget tree of every surface with defaults applied.
-func Effective(t *abi.Test) (map[string]*abi.Widget, error) {
+func Effective(test *abi.Test) (map[string]*abi.Widget, error) {
 	out := map[string]*abi.Widget{}
-	results := defaultResults(t)
-	for _, s := range abi.Surfaces {
-		v := t.Pages.Get(s)
-		var w *abi.Widget
-		var err error
+
+	results := defaultResults(test)
+
+	for _, surface := range abi.Surfaces() {
+		value := test.Pages.Get(surface)
+
+		var (
+			wid *abi.Widget
+			err error
+		)
+
 		switch {
-		case !builtins.IsNone(v):
-			w, err = WidgetOf(v)
-		case s == "row":
-			w = defaultRow(t)
-		case s == "results", s == "report":
-			w = results
-		case s == "overview":
-			w = &abi.Widget{Kind: "section", Key: "overview"}
-		case s == "sidebar":
-			keys := make([]string, 0, len(t.Inputs))
-			for _, in := range t.Inputs {
-				keys = append(keys, in.Key)
+		case !builtins.IsNone(value):
+			wid, err = WidgetOf(value)
+		case surface == "row":
+			wid = defaultRow(test)
+		case surface == "results", surface == "report":
+			wid = results
+		case surface == "overview":
+			wid = &abi.Widget{Kind: kindSection, Key: "overview"}
+		case surface == "sidebar":
+			keys := make([]string, 0, len(test.Inputs))
+			for _, input := range test.Inputs {
+				keys = append(keys, input.Key)
 			}
-			w = &abi.Widget{Kind: "inputs", Params: map[string]any{"keys": keys}}
-		case s == "card":
-			w = &abi.Widget{Kind: "card"}
-		case s == "tile":
-			w = firstMeasure(t)
-		case s == "compare":
-			w = &abi.Widget{Kind: "compare_auto"}
+
+			wid = &abi.Widget{Kind: kindInputs, Params: map[string]any{"keys": keys}}
+		case surface == "card":
+			wid = &abi.Widget{Kind: kindCard}
+		case surface == "tile":
+			wid = firstMeasure(test)
+		case surface == "compare":
+			wid = &abi.Widget{Kind: kindCompare}
 		}
+
 		if err != nil {
-			return nil, fmt.Errorf("pages.%s: %w", s, err)
+			return nil, fmt.Errorf("pages.%s: %w", surface, err)
 		}
-		out[s] = w
+
+		out[surface] = wid
 	}
+
 	return out, nil
 }
 
 // IsDefault reports whether a surface takes its default (the package
 // did not declare it).
-func IsDefault(t *abi.Test, surface string) bool {
-	return builtins.IsNone(t.Pages.Get(surface))
+func IsDefault(test *abi.Test, surface string) bool {
+	return builtins.IsNone(test.Pages.Get(surface))
 }
 
 // defaultRow is the first two measures: value and sparkline.
-func defaultRow(t *abi.Test) *abi.Widget {
-	w := &abi.Widget{Kind: "grid"}
-	for _, m := range t.Measures {
-		if len(w.Children) >= 4 {
+func defaultRow(test *abi.Test) *abi.Widget {
+	wid := &abi.Widget{Kind: kindGrid}
+	for _, measure := range test.Measures {
+		if len(wid.Children) >= rowCells {
 			break
 		}
-		w.Children = append(w.Children, stat(m))
-		if m.Series != nil {
-			w.Children = append(w.Children, sparkline(m))
+
+		wid.Children = append(wid.Children, statWidget(measure))
+		if measure.Series != nil {
+			wid.Children = append(wid.Children, sparklineWidget(measure))
 		}
 	}
-	return w
+
+	return wid
 }
 
 // defaultResults is every measure: a stat each, then a chart per series.
-func defaultResults(t *abi.Test) *abi.Widget {
-	grid := &abi.Widget{Kind: "grid"}
+func defaultResults(test *abi.Test) *abi.Widget {
+	grid := &abi.Widget{Kind: kindGrid}
+
 	var charts []*abi.Widget
-	for _, m := range t.Measures {
-		grid.Children = append(grid.Children, stat(m))
-		if m.Series != nil {
-			charts = append(charts, &abi.Widget{Kind: "chart", Key: m.Key, Sources: []*abi.Source{seriesOf(m)}})
+
+	for _, measure := range test.Measures {
+		grid.Children = append(grid.Children, statWidget(measure))
+		if measure.Series != nil {
+			charts = append(charts, &abi.Widget{
+				Kind: kindChart, Key: measure.Key, Sources: []*abi.Source{seriesOf(measure)},
+			})
 		}
 	}
-	w := &abi.Widget{Kind: "section", Key: "results", Children: []*abi.Widget{grid}}
-	w.Children = append(w.Children, charts...)
-	return w
+
+	wid := &abi.Widget{Kind: kindSection, Key: "results", Children: []*abi.Widget{grid}}
+	wid.Children = append(wid.Children, charts...)
+
+	return wid
 }
 
-func firstMeasure(t *abi.Test) *abi.Widget {
-	if len(t.Measures) == 0 {
-		return &abi.Widget{Kind: "stat"}
+func firstMeasure(test *abi.Test) *abi.Widget {
+	if len(test.Measures) == 0 {
+		return &abi.Widget{Kind: kindStat}
 	}
-	return stat(t.Measures[0])
+
+	return statWidget(test.Measures[0])
 }
 
-func stat(m *abi.Measure) *abi.Widget {
-	return &abi.Widget{Kind: "stat", Key: m.Key, Sources: []*abi.Source{valueOf(m)}}
+func statWidget(measure *abi.Measure) *abi.Widget {
+	return &abi.Widget{Kind: kindStat, Key: measure.Key, Sources: []*abi.Source{valueOf(measure)}}
 }
 
-func sparkline(m *abi.Measure) *abi.Widget {
-	return &abi.Widget{Kind: "sparkline", Key: m.Key, Sources: []*abi.Source{seriesOf(m)}}
+func sparklineWidget(measure *abi.Measure) *abi.Widget {
+	return &abi.Widget{Kind: kindSparkline, Key: measure.Key, Sources: []*abi.Source{seriesOf(measure)}}
 }
 
-func valueOf(m *abi.Measure) *abi.Source {
-	return &abi.Source{Kind: abi.SrcMeasureValue, Measure: m.Key}
+func valueOf(measure *abi.Measure) *abi.Source {
+	return &abi.Source{Kind: abi.SrcMeasureValue, Measure: measure.Key}
 }
 
-func seriesOf(m *abi.Measure) *abi.Source {
-	return &abi.Source{Kind: abi.SrcMeasureSeries, Measure: m.Key}
+func seriesOf(measure *abi.Measure) *abi.Source {
+	return &abi.Source{Kind: abi.SrcMeasureSeries, Measure: measure.Key}
 }
 
 // WidgetOf converts a widget value (a list of inputs for the sidebar, a
 // column -> widget dict for a row) to the plain tree.
-func WidgetOf(v starlark.Value) (*abi.Widget, error) {
-	if w, ok := builtins.AsPayload[*abi.Widget](v); ok {
-		return w, nil
+func WidgetOf(value starlark.Value) (*abi.Widget, error) {
+	if wid, ok := builtins.AsPayload[*abi.Widget](value); ok {
+		return wid, nil
 	}
-	if in, ok := builtins.AsObject(v, abi.TInput); ok {
-		if p, ok := builtins.AsPayload[*abi.Input](in); ok {
-			return &abi.Widget{Kind: "input", Key: p.Key}, nil
-		}
+
+	if input, ok := builtins.AsPayload[*abi.Input](value); ok {
+		return &abi.Widget{Kind: kindInput, Key: input.Key}, nil
 	}
-	switch x := v.(type) {
+
+	switch val := value.(type) {
 	case *starlark.Dict:
-		w := &abi.Widget{Kind: "row"}
-		for _, kv := range x.Items() {
-			c, err := WidgetOf(kv[1])
+		wid := &abi.Widget{Kind: kindRow}
+
+		for _, item := range val.Items() {
+			child, err := WidgetOf(item[1])
 			if err != nil {
 				return nil, err
 			}
-			if c.Params == nil {
-				c.Params = map[string]any{}
+
+			if child.Params == nil {
+				child.Params = map[string]any{}
 			}
-			c.Params["column"] = columnKey(kv[0])
-			w.Children = append(w.Children, c)
+
+			child.Params["column"] = columnKey(item[0])
+			wid.Children = append(wid.Children, child)
 		}
-		return w, nil
+
+		return wid, nil
 	case *starlark.List:
-		w := &abi.Widget{Kind: "grid"}
-		for i := range x.Len() {
-			c, err := WidgetOf(x.Index(i))
+		wid := &abi.Widget{Kind: kindGrid}
+
+		for i := range val.Len() {
+			child, err := WidgetOf(val.Index(i))
 			if err != nil {
 				return nil, err
 			}
-			w.Children = append(w.Children, c)
+
+			wid.Children = append(wid.Children, child)
 		}
-		return w, nil
+
+		return wid, nil
 	}
-	return nil, fmt.Errorf("got %s, want a widget, an input or a list of them", v.Type())
+
+	return nil, fmt.Errorf("got %s: %w", value.Type(), errWantWidget)
 }
 
 // columnKey names a row's column: a column object by its key.
-func columnKey(v starlark.Value) string {
-	if o, ok := builtins.AsObject(v, abi.TColumn); ok {
-		return o.Key()
+func columnKey(value starlark.Value) string {
+	if declared, ok := builtins.AsObject(value, abi.TColumn); ok {
+		return declared.Key()
 	}
-	return v.String()
+
+	return value.String()
 }
 
 // ManifestOf projects the test to its plain manifest.
-func ManifestOf(t *abi.Test) (*abi.TestManifest, error) {
-	if t.Schema == nil {
-		return nil, fmt.Errorf("test %q: form not built", t.Key)
+func ManifestOf(test *abi.Test) (*abi.TestManifest, error) {
+	if test.Schema == nil {
+		return nil, fmt.Errorf("test %q: %w", test.Key, errFormNotBuilt)
 	}
-	m := &abi.TestManifest{Key: t.Key, Module: t.Module, Pack: t.Pack, HasRun: t.Run != nil}
-	raw, err := SchemaJSON(t)
+
+	manifest := &abi.TestManifest{
+		Key: test.Key, Module: test.Module, Pack: test.Pack, HasRun: test.Run != nil,
+	}
+
+	raw, err := SchemaJSON(test)
 	if err != nil {
 		return nil, err
 	}
-	m.Schema = raw
-	for _, in := range t.Inputs {
-		im := abi.InputM{Key: in.Key, Kind: in.Kind, When: in.When}
-		if in.HasDef {
-			if im.Default, err = builtins.Go(in.Def); err != nil {
-				if d, ok := builtins.AsDuration(in.Def); ok {
-					im.Default = d.String()
-				} else {
-					return nil, fmt.Errorf("input %q: %w", in.Key, err)
-				}
-			}
-		}
-		m.Inputs = append(m.Inputs, im)
-	}
-	for _, s := range t.Steps {
-		sm := abi.StepM{Key: s.Key, Progress: s.Progress != nil}
-		if d, ok := builtins.AsDuration(s.Expected); ok {
-			sm.Expected = d.String()
-		} else if !builtins.IsNone(s.Expected) {
-			sm.Expected = "fn"
-		}
-		m.Steps = append(m.Steps, sm)
-	}
-	for _, x := range t.Measures {
-		mm := abi.MeasureM{Key: x.Key, Unit: x.Unit, Better: x.Better, By: x.By}
-		if x.Series != nil {
-			if o, ok := builtins.AsObject(x.Series, abi.TSource); ok {
-				src, err := of[*abi.Source](o)
-				if err != nil {
-					return nil, err
-				}
-				mm.Series = src
-			} else if o, ok := x.Series.(*builtins.Object); ok && o.Type() == abi.TMeasure {
-				m, err := of[*abi.Measure](o)
-				if err != nil {
-					return nil, err
-				}
-				mm.Series = seriesOf(m)
-			} else {
-				return nil, fmt.Errorf("measure %q: series: got %s", x.Key, x.Series.Type())
-			}
-		}
-		if x.Result != nil {
-			mm.Result, mm.Over = x.Result.Fn, x.Result.Over.Key
-		}
-		m.Measures = append(m.Measures, mm)
-	}
-	for _, x := range t.Alerts {
-		m.Alerts = append(m.Alerts, abi.AlertM{Key: x.Key, Measure: x.Measure.Key, Above: x.Above, Below: x.Below, Level: x.Level, Hold: x.Hold.String()})
-	}
-	for _, x := range t.Files {
-		m.Files = append(m.Files, abi.FileM{Key: x.Key, Kind: x.Kind})
-	}
-	for _, x := range t.Failures {
-		m.Failures = append(m.Failures, abi.KeyedM{Key: x.Key, Params: x.Params})
-	}
-	for _, x := range t.Refusals {
-		rm := abi.RefusalM{KeyedM: abi.KeyedM{Key: x.Key, Params: x.Params}}
-		if x.Field != nil {
-			rm.Field = x.Field.Key
-		}
-		m.Refusals = append(m.Refusals, rm)
-	}
-	for _, x := range t.Ranks {
-		rm := abi.RankM{Key: x.Key, Measure: x.Measure.Key, Aggregate: x.Aggregate}
-		for _, v := range x.CompareBy {
-			name, err := referenced(v)
-			if err != nil {
-				return nil, fmt.Errorf("rank %q: compare_by: %w", x.Key, err)
-			}
-			rm.CompareBy = append(rm.CompareBy, name)
-		}
-		for _, v := range x.Partition {
-			name, err := referenced(v)
-			if err != nil {
-				return nil, fmt.Errorf("rank %q: partition: %w", x.Key, err)
-			}
-			rm.Partition = append(rm.Partition, name)
-		}
-		m.Ranks = append(m.Ranks, rm)
-	}
-	for _, r := range t.Rules {
-		m.Rules = append(m.Rules, *r)
-	}
-	if m.Pages, err = Effective(t); err != nil {
+
+	manifest.Schema = raw
+
+	if manifest.Inputs, err = manifestInputs(test); err != nil {
 		return nil, err
 	}
-	return m, nil
+
+	manifest.Steps = manifestSteps(test)
+
+	if manifest.Measures, err = manifestMeasures(test); err != nil {
+		return nil, err
+	}
+
+	for _, alert := range test.Alerts {
+		manifest.Alerts = append(manifest.Alerts, abi.AlertM{
+			Key: alert.Key, Measure: alert.Measure.Key, Above: alert.Above, Below: alert.Below,
+			Level: alert.Level, Hold: alert.Hold.String(),
+		})
+	}
+
+	for _, file := range test.Files {
+		manifest.Files = append(manifest.Files, abi.FileM{Key: file.Key, Kind: file.Kind})
+	}
+
+	for _, failure := range test.Failures {
+		manifest.Failures = append(manifest.Failures, abi.KeyedM{Key: failure.Key, Params: failure.Params})
+	}
+
+	for _, refusal := range test.Refusals {
+		entry := abi.RefusalM{KeyedM: abi.KeyedM{Key: refusal.Key, Params: refusal.Params}}
+		if refusal.Field != nil {
+			entry.Field = refusal.Field.Key
+		}
+
+		manifest.Refusals = append(manifest.Refusals, entry)
+	}
+
+	if manifest.Ranks, err = manifestRanks(test); err != nil {
+		return nil, err
+	}
+
+	for _, rule := range test.Rules {
+		manifest.Rules = append(manifest.Rules, *rule)
+	}
+
+	if manifest.Pages, err = Effective(test); err != nil {
+		return nil, err
+	}
+
+	return manifest, nil
+}
+
+// manifestInputs is every input with its default as a plain value.
+func manifestInputs(test *abi.Test) ([]abi.InputM, error) {
+	var out []abi.InputM
+
+	for _, input := range test.Inputs {
+		entry := abi.InputM{Key: input.Key, Kind: input.Kind, When: input.When}
+		if input.HasDef {
+			plain, err := builtins.Go(input.Def)
+			if err != nil {
+				d, isDuration := builtins.AsDuration(input.Def)
+				if !isDuration {
+					return nil, fmt.Errorf("input %q: %w", input.Key, err)
+				}
+
+				entry.Default = d.String()
+			} else {
+				entry.Default = plain
+			}
+		}
+
+		out = append(out, entry)
+	}
+
+	return out, nil
+}
+
+// manifestSteps is every step with its expected duration or "fn".
+func manifestSteps(test *abi.Test) []abi.StepM {
+	out := make([]abi.StepM, 0, len(test.Steps))
+
+	for _, step := range test.Steps {
+		entry := abi.StepM{Key: step.Key, Progress: step.Progress != nil}
+		if d, ok := builtins.AsDuration(step.Expected); ok {
+			entry.Expected = d.String()
+		} else if !builtins.IsNone(step.Expected) {
+			entry.Expected = "fn"
+		}
+
+		out = append(out, entry)
+	}
+
+	return out
+}
+
+// manifestMeasures is every measure with its series source and result.
+func manifestMeasures(test *abi.Test) ([]abi.MeasureM, error) {
+	out := make([]abi.MeasureM, 0, len(test.Measures))
+
+	for _, measure := range test.Measures {
+		entry := abi.MeasureM{Key: measure.Key, Unit: measure.Unit, Better: measure.Better, By: measure.By}
+
+		if measure.Series != nil {
+			src, err := measureSeries(measure)
+			if err != nil {
+				return nil, err
+			}
+
+			entry.Series = src
+		}
+
+		if measure.Result != nil {
+			entry.Result, entry.Over = measure.Result.Fn, measure.Result.Over.Key
+		}
+
+		out = append(out, entry)
+	}
+
+	return out, nil
+}
+
+// measureSeries reads a measure's series: a source, or the series of the
+// measure it refers to.
+func measureSeries(measure *abi.Measure) (*abi.Source, error) {
+	if src, ok := builtins.AsPayload[*abi.Source](measure.Series); ok {
+		return src, nil
+	}
+
+	other, isMeasure := builtins.AsPayload[*abi.Measure](measure.Series)
+	if !isMeasure {
+		return nil, fmt.Errorf("measure %q: series: got %s: %w", measure.Key, measure.Series.Type(), errWantSource)
+	}
+
+	return seriesOf(other), nil
+}
+
+// manifestRanks is every rank with its compare_by and partition named.
+func manifestRanks(test *abi.Test) ([]abi.RankM, error) {
+	out := make([]abi.RankM, 0, len(test.Ranks))
+
+	for _, rank := range test.Ranks {
+		entry := abi.RankM{Key: rank.Key, Measure: rank.Measure.Key, Aggregate: rank.Aggregate}
+
+		for _, value := range rank.CompareBy {
+			name, err := referenced(value)
+			if err != nil {
+				return nil, fmt.Errorf("rank %q: compare_by: %w", rank.Key, err)
+			}
+
+			entry.CompareBy = append(entry.CompareBy, name)
+		}
+
+		for _, value := range rank.Partition {
+			name, err := referenced(value)
+			if err != nil {
+				return nil, fmt.Errorf("rank %q: partition: %w", rank.Key, err)
+			}
+
+			entry.Partition = append(entry.Partition, name)
+		}
+
+		out = append(out, entry)
+	}
+
+	return out, nil
 }
 
 // referenced names an input or a label object.
-func referenced(v starlark.Value) (string, error) {
-	if o, ok := v.(*builtins.Object); ok {
-		switch p := o.Payload().(type) {
+func referenced(value starlark.Value) (string, error) {
+	if declared, ok := value.(*builtins.Object); ok {
+		switch payload := declared.Payload().(type) {
 		case *abi.Input:
-			return p.Key, nil
+			return payload.Key, nil
 		case *abi.Label:
-			return p.Name, nil
+			return payload.Name, nil
 		}
 	}
-	return "", fmt.Errorf("got %s, want an input or a platform label", v.Type())
+
+	return "", fmt.Errorf("got %s: %w", value.Type(), errWantReference)
 }

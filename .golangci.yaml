@@ -1,144 +1,328 @@
+# Canonical golangci-lint config for Go repos (source: komeet platform/.golangci.yaml).
+# Copy as .golangci.yaml into the repo. Adapt ONLY the places marked ADAPT; never
+# weaken a linter or a threshold, never add //nolint. A per-file exclusion is allowed
+# only where a library interface makes the rule impossible to satisfy: one rule per
+# file, with the reason in a comment.
 version: "2"
-
-run:
-  timeout: 5m
-  tests: false
-  modules-download-mode: readonly
-
+output:
+  formats:
+    text:
+      path: stdout
+  sort-order:
+    - linter
+    - severity
+    - file
 linters:
-  # Явный список лучше для CI, чем default: all:
-  # новые линтеры не будут внезапно ломать сборку после обновления golangci-lint.
   default: none
-
   enable:
-    # базовые / почти must-have
-    - govet
-    - staticcheck
-    - ineffassign
-    - unused
-    - errcheck
-
-    # баги, ошибки, безопасность
-    - asciicheck
+    - asasalint
     - bidichk
     - bodyclose
-    - copyloopvar
+    - canonicalheader
+    - containedctx
+    - contextcheck
+    - cyclop
+    - decorder
+    - dogsled
+    - dupl
+    - dupword
     - durationcheck
+    - err113
+    - errcheck
+    - errchkjson
     - errname
     - errorlint
     - exhaustive
     - fatcontext
+    - forbidigo
+    - forcetypeassert
+    - funlen
+    - gocheckcompilerdirectives
+    - gochecknoglobals
+    - gochecknoinits
+    - gochecksumtype
+    - gocognit
+    - goconst
+    - gocritic
+    - gocyclo
+    - godot
+    - godox
+    - gomoddirectives
+    - gomodguard_v2
+    - goprintffuncname
     - gosec
+    - gosmopolitan
+    - govet
+    - grouper
+    - importas
+    - inamedparam
+    - ineffassign
+    - interfacebloat
+    - intrange
+    - ireturn
+    - lll
+    - loggercheck
+    - maintidx
     - makezero
+    - mirror
+    - misspell
+    - mnd
+    - musttag
+    - nakedret
+    - nestif
     - nilerr
     - nilnil
+    - nlreturn
     - noctx
-    - rowserrcheck
-    - sqlclosecheck
-    - wastedassign
-
-    # стиль / поддерживаемость, но без жести типа lll/funlen/varnamelen
-    - gocritic
-    - misspell
     - nolintlint
+    - nonamedreturns
+    - nosprintfhostport
+    - paralleltest
+    - perfsprint
+    - prealloc
+    - predeclared
+    - promlinter
+    - protogetter
+    - reassign
     - revive
+    - rowserrcheck
+    - sloglint
+    - spancheck
+    - sqlclosecheck
+    - staticcheck
+    - tagalign
+    - tagliatelle
+    - testableexamples
     - testifylint
+    - thelper
+    - tparallel
     - unconvert
     - unparam
+    - unused
     - usestdlibvars
+    - varnamelen
+    - wastedassign
     - whitespace
-
+    - wrapcheck
+    - wsl_v5
   settings:
     errcheck:
       check-type-assertions: true
-      check-blank: true
-
+    forbidigo:
+      # A panic never crashes the process and is never raised on purpose: errors
+      # travel up as values. Must* helpers are panics too: gocritic ruleguard (ruleguard.go)
+      # allows them only as package-level var initializers, which fail at start-up.
+      forbid:
+        - pattern: ^(fmt\.Print(|f|ln)|print|println)$
+        - pattern: ^panic$
+          msg: return an error instead; explicit panics are forbidden
     exhaustive:
       check:
         - switch
-
+        - mapliteral
+      default-signifies-exhaustive: true
+    cyclop:
+      max-complexity: 15
+    funlen:
+      lines: 75
+    gocognit:
+      min-complexity: 30
     gocritic:
+      disabled-checks:
+        - dupImport
+        - octalLiteral
+        # Contradicts nonamedreturns: a function with three or more results
+        # cannot satisfy both. Results stay unnamed.
+        - unnamedResult
+        - whyNoLint
       enabled-tags:
         - diagnostic
-        - performance
         - style
-      disabled-checks:
-        - hugeParam
-        - rangeValCopy
-
-    gosec:
-      # G104 пересекается с errcheck и часто шумит.
-      excludes:
-        - G104
-
+        - performance
+        - experimental
+        - opinionated
+      settings:
+        # Values immutable after construction (scenarios, ports, configs) are passed by
+        # value; the default threshold of 80 pushed them into pointers and workaround fields.
+        hugeParam:
+          sizeThreshold: 256
+        captLocal:
+          paramsOnly: false
+        underef:
+          skipRecvDeref: false
+        # Repo rules in ruleguard.go next to this file (copied from ~/.claude/rules/lang/go.ruleguard.go);
+        # its dsl import needs `require github.com/quasilyte/go-ruleguard/dsl` in go.mod.
+        ruleguard:
+          rules: ${base-path}/ruleguard.go
+          failOn: all
+    govet:
+      disable:
+        - fieldalignment
+      enable-all: true
+      settings:
+        shadow:
+          strict: true
+    importas:
+      no-unaliased: true
+      # ADAPT: import paths (regexps) and their required aliases for this module.
+      alias: []
+    lll:
+      line-length: 120
     misspell:
       locale: US
-      ignore-rules:
-        - nto # ydb state_storage.nto_select
-        - cancelled # API vocabulary (RunStatus) is British: cancelled / cancelling
-        - cancelling
-
+    nakedret:
+      max-func-lines: 0
     nolintlint:
       require-explanation: true
       require-specific: true
-
-    revive:
-      severity: warning
-      rules:
-        # Часто шумят на публичных API / интерфейсах.
-        - name: unused-parameter
-          disabled: true
-        - name: var-naming
-          disabled: true
-
+      allow-no-explanation:
+        - funlen
+        - gocognit
+        - lll
+      allow-unused: false
+    tagliatelle:
+      case:
+        rules:
+          json: snake
+    varnamelen:
+      max-distance: 5
+      min-name-length: 3
+      check-receiver: false
+      check-return: false
+      check-type-param: false
+      ignore-names:
+        - err
+        - tc
+      ignore-type-assert-ok: false
+      ignore-map-index-ok: false
+      ignore-chan-recv-ok: false
+      ignore-decls:
+        - t testing.T
+        - e error
+        - i int
+        - T any
+    wrapcheck:
+      # ADAPT: this module and the user's own libraries whose errors pass through unwrapped.
+      ignore-package-globs:
+        - github.com/stroppy-io/stroppy-cloud/*
+        - github.com/gopherex/*
   exclusions:
-    generated: strict
-    warn-unused: true
+    generated: lax
     presets:
       - comments
       - common-false-positives
       - legacy
       - std-error-handling
     rules:
-      - path: _test\.go
-        linters:
-          - errcheck
-          - gosec
-          - noctx
       # Starlark's HasAttrs/HasBinary contract: Attr and Binary return
       # (nil, nil) for an absent attribute or an unsupported operator.
       - path: pipelines/pack/builtins/value\.go
         linters:
           - nilnil
       # starlark.Iterator is the library's signature: Next(p *Value) bool.
-      # pack publish: the URL is the operator's own --server flag, checked
-      # to be http(s) before any request (endpoint()); not attacker input.
       - path: pipelines/pack/builtins/value\.go
         linters:
           - gocritic
         text: "ptrToRefParam"
+      # pack publish: the URL is the operator's own --server flag, checked
+      # to be http(s) before any request (endpoint()); not attacker input.
       - path: internal/cli/publish\.go
         linters:
           - gosec
         text: "G704"
-
+      # A Starlark builtin body returns starlark.Value: the library's own
+      # signature, not a design choice of ours.
+      - path: pipelines/pack/(abi|decl|testing|ctx|builtins|host|exec)/.*\.go
+        linters:
+          - ireturn
+      # A worker process outlives every request: its context is the pool's
+      # own, not a caller's (noctx wants CommandContext, contextcheck wants
+      # an inherited context; the two cannot both hold here).
+      - path: pipelines/pack/exec/exec\.go
+        linters:
+          - contextcheck
+      # The ABI table is data: one literal per module, a thousand lines of
+      # it, split per module already.
+      - path: pipelines/pack/abi/modules\.go
+        linters:
+          - funlen
+          - maintidx
+      - linters:
+          - lll
+        source: ^//\s*go:generate\s
+      # Tests are checked for real defects only (govet, staticcheck, unused, ineffassign, errorlint,
+      # nilerr, protogetter, testifylint, thelper, tparallel, paralleltest, forbidigo, godox);
+      # style and shape rules do not apply to test code.
+      - linters:
+          - bodyclose
+          - containedctx
+          - cyclop
+          - decorder
+          - dupl
+          - dupword
+          - err113
+          - errcheck
+          - exhaustive
+          - forcetypeassert
+          - funlen
+          - gochecknoglobals
+          - gocognit
+          - goconst
+          - gocritic
+          - gocyclo
+          - godot
+          - gosec
+          - grouper
+          - inamedparam
+          - intrange
+          - ireturn
+          - lll
+          - maintidx
+          - mnd
+          - nestif
+          - nlreturn
+          - noctx
+          - nonamedreturns
+          - perfsprint
+          - prealloc
+          - revive
+          - unparam
+          - varnamelen
+          - whitespace
+          - wrapcheck
+          - wsl_v5
+        path: (_test\.go$|(^|/)tests/)
+      - linters:
+          - govet
+        text: 'shadow: declaration of "(err|ctx)" shadows declaration at'
+    paths:
+      - third_party$
+      - builtin$
+      - examples$
+issues:
+  max-same-issues: 50
 formatters:
   enable:
-    - goimports
-    # Раскомментируй, если хочешь более строгий gofmt:
+    - gci
     - gofumpt
-
+    - goimports
   settings:
-    goimports:
-      # Замени на module path из go.mod.
-      local-prefixes:
-        - github.com/stroppy-io/stroppy-cloud
-
-issues:
-  max-issues-per-linter: 0
-  max-same-issues: 0
-
-output:
-  sort-order:
-    - file
-    - linter
+    gofumpt:
+      # ADAPT: the module path from go.mod.
+      module-path: github.com/stroppy-io/stroppy-cloud
+    gci:
+      # ADAPT: own-ecosystem prefixes the module imports; localmodule stays last before blank/dot.
+      sections:
+        - standard
+        - default
+        - prefix(github.com/gopherex)
+        - localmodule
+        - blank
+        - dot
+      custom-order: true
+  exclusions:
+    generated: lax
+    paths:
+      - third_party$
+      - builtin$
+      - examples$

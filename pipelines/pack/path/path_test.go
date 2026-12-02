@@ -52,11 +52,15 @@ func TestJSONRejectsHostilePaths(t *testing.T) {
 			Content string `json:"content"`
 		}{"k": {Path: bad, SHA256: "00", Content: "eA=="}})
 		require.NoError(t, err)
-		var files map[string]struct{ Path Path }
+		var files map[string]struct {
+			Path Path `json:"path"`
+		}
 		err = json.Unmarshal(raw, &files)
 		require.ErrorIs(t, err, ErrPath, "%q: %s", bad, raw)
 	}
-	var files map[string]struct{ Path Path }
+	var files map[string]struct {
+		Path Path `json:"path"`
+	}
 	require.NoError(t, json.Unmarshal([]byte(`{"a.star":{"path":"a.star"}}`), &files))
 	require.Equal(t, Path("a.star"), files["a.star"].Path)
 }

@@ -45,7 +45,7 @@ func TestRequestDecodingRejectsHostilePaths(t *testing.T) {
 // operation writes or reads a file.
 func TestOperationsRefuseHostileClosure(t *testing.T) {
 	t.Parallel()
-	h := New(nil, DefaultLimits)
+	h := New(nil, DefaultLimits())
 	pkg, _ := version.ParseModule("stroppy/x@v0")
 	c := Closure{pkg.String(): {Files: map[string]File{"x.star": {Path: "../../escape.star", Content: []byte("x = 1")}}}}
 	_, err := h.Evaluate(c, pkg)
@@ -60,7 +60,7 @@ func TestOperationsRefuseHostileClosure(t *testing.T) {
 
 func TestExportsValidated(t *testing.T) {
 	t.Parallel()
-	h := New(nil, DefaultLimits)
+	h := New(nil, DefaultLimits())
 	pkg, _ := version.ParseModule("stroppy/x@v0")
 	f, _ := NewFile("pack.star", []byte(`pack(name = "stroppy/x", version = "0.1.0", abi = 1, exports = ["../x.star"])`))
 	c := Closure{pkg.String(): {Files: map[string]File{"pack.star": f}}}

@@ -21,7 +21,7 @@ func TestTypeString(t *testing.T) {
 		{"list of ref", List(Ref(TInput)), "list[input]"},
 		{"dict", Dict(Str(), Str()), "dict[str, str]"},
 		{"tuple", Tuple(Str(), Ref(TWidget)), "(str, widget)"},
-		{"union", Union(Duration(), Fn([]*Type{Ref(TI)}, Duration()), None()), "duration | fn(i) -> duration | None"},
+		{"union", Union(Duration(), Fn([]*Type{Ref(TInputs)}, Duration()), None()), "duration | fn(i) -> duration | None"},
 		{"enum", Enum("warn", "fail"), `"warn" | "fail"`},
 		{"fn no result", Fn(nil, nil), "fn()"},
 		{"none", None(), "None"},
@@ -67,7 +67,7 @@ func TestParamRender(t *testing.T) {
 	require.Equal(t, "pages: pages | None = None", opt("pages", Ref(TPages), "None", "").Render())
 	require.Equal(t, "*children: widget", VariadicParam("children", Ref(TWidget), "").Render())
 	require.Equal(t, "**labels: dict[str, str]", KwParamsParam("labels", Str(), Str(), "").Render())
-	require.Equal(t, "expected: fn(i) -> duration | None = None", OptFnParam("expected", []*Type{Ref(TI)}, Duration(), "").Render())
+	require.Equal(t, "expected: fn(i) -> duration | None = None", OptFnParam("expected", []*Type{Ref(TInputs)}, Duration(), "").Render())
 }
 
 func TestRegistryLookups(t *testing.T) {
@@ -81,7 +81,7 @@ func TestRegistryLookups(t *testing.T) {
 	require.Equal(t, "step(key: str, expected: duration | fn(i) -> duration | None = None, progress: progress | None = None) -> step", b.Signature())
 	_, ok = r.Module("@provider/yandex")
 	require.False(t, ok)
-	prov := NewRegistry(modules, map[string]*Module{"yandex": {Name: "yandex", Builtins: []*Builtin{{Name: "bucket", Module: "@provider/yandex", Result: Ref("bucket")}}}})
+	prov := NewRegistry(Modules(), map[string]*Module{"yandex": {Name: "yandex", Builtins: []*Builtin{{Name: "bucket", Module: "@provider/yandex", Result: Ref("bucket")}}}})
 	_, ok = prov.Module("@provider/yandex")
 	require.True(t, ok)
 	o, ok := r.ObjectType(TMeasure)
@@ -95,7 +95,7 @@ func TestRegistryLookups(t *testing.T) {
 func TestTablesAreWellFormed(t *testing.T) {
 	t.Parallel()
 	keyRe := regexp.MustCompile(KeyPattern)
-	for _, m := range modules {
+	for _, m := range Modules() {
 		m := m
 		t.Run(m.Name, func(t *testing.T) {
 			t.Parallel()
@@ -134,7 +134,7 @@ func TestTablesAreWellFormed(t *testing.T) {
 			}
 		})
 	}
-	for _, k := range Keyed {
+	for _, k := range Keyed() {
 		require.True(t, keyRe.MatchString(k))
 	}
 	_, ok := Default().ObjectType(TTest)
@@ -169,7 +169,7 @@ func TestManifestPreRelease(t *testing.T) {
 func TestPagesGet(t *testing.T) {
 	t.Parallel()
 	p := Pages{}
-	for _, s := range Surfaces {
+	for _, s := range Surfaces() {
 		require.Nil(t, p.Get(s))
 	}
 	require.Nil(t, p.Get("nope"))
@@ -185,7 +185,7 @@ func BenchmarkRegistryModule(b *testing.B) {
 }
 
 func BenchmarkTypeString(b *testing.B) {
-	typ := Union(Duration(), Fn([]*Type{Ref(TI)}, Duration()), None())
+	typ := Union(Duration(), Fn([]*Type{Ref(TInputs)}, Duration()), None())
 	for b.Loop() {
 		_ = typ.String()
 	}

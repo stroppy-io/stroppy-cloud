@@ -5,6 +5,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"go.starlark.net/starlark"
+	"go.starlark.net/syntax"
 
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/abi"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/builtins"
@@ -20,7 +21,7 @@ func run(t *testing.T, f *Fake, src string) starlark.StringDict {
 	test, err := builtins.Modules(abi.Default(), decl.Impls(), abi.ModTest, abi.ModSource)
 	require.NoError(t, err)
 	pre := starlark.StringDict{"ctx": cv, "machine": machine, "struct": builtins.Predeclared()["struct"], "minutes": test["minutes"], "seconds": test["seconds"], "step": test["step"], "measure": test["measure"], "file": test["file"], "failure": test["failure"], "metric": test["metric"]}
-	g, err := starlark.ExecFile(thread, "run.star", src, pre)
+	g, err := starlark.ExecFileOptions(testDialect(), thread, "run.star", src, pre)
 	require.NoError(t, err)
 	return g
 }
@@ -29,7 +30,7 @@ func TestFakeRecords(t *testing.T) {
 	t.Parallel()
 	f := NewFake()
 	f.Files["/out/report.json"] = `{"tpmc": 100}`
-	// fail aborts the run: the thread is cancelled with the failure's key,
+	// fail aborts the run: the thread is canceled with the failure's key,
 	// which is the error ExecFile reports after the last statement.
 	g, abort := execExpectingAbort(t, f, `
 s = step("load")
@@ -77,10 +78,10 @@ ctx.fail(failed, cause = r, check = "c")
 	text, ok := starlark.AsString(fr.Field("text"))
 	require.True(t, ok)
 	require.Equal(t, `{"tpmc": 100}`, text)
-	require.Equal(t, "", strv(fr.Field("error")))
+	require.Empty(t, strv(fr.Field("error")))
 	miss := g["missing"].(*builtins.Object)
 	require.Equal(t, starlark.False, miss.Field("ok"))
-	require.Equal(t, "", strv(miss.Field("text")))
+	require.Empty(t, strv(miss.Field("text")))
 	require.Contains(t, strv(miss.Field("error")), "/nope")
 	require.Equal(t, starlark.True, g["p"].(*builtins.Object).Field("ok"))
 	saved := f.Saved()
@@ -104,28 +105,28 @@ func execExpectingAbort(t *testing.T, f *Fake, src string) (starlark.StringDict,
 	require.NoError(t, err)
 	machine := builtins.NewObject(abi.TMachine, "", starlark.StringDict{"name": starlark.String("db-1")}, nil, nil, abi.Position{})
 	pre := starlark.StringDict{"ctx": cv, "machine": machine, "struct": builtins.Predeclared()["struct"], "minutes": test["minutes"], "seconds": test["seconds"], "step": test["step"], "measure": test["measure"], "file": test["file"], "failure": test["failure"], "metric": test["metric"]}
-	return starlark.ExecFile(thread, "run.star", src, pre)
+	return starlark.ExecFileOptions(testDialect(), thread, "run.star", src, pre)
 }
 
 func TestFakeFailures(t *testing.T) {
 	t.Parallel()
 	f := NewFake()
 	m := builtins.NewObject(abi.TMeasure, "m", nil, nil, nil, abi.Position{})
-	_, err := starlark.ExecFile(&starlark.Thread{Name: "run"}, "run.star", `ctx.record({m: "not a number"})`, starlark.StringDict{"ctx": mustValue(t, f), "m": m})
+	_, err := starlark.ExecFileOptions(testDialect(), &starlark.Thread{Name: "run"}, "run.star", `ctx.record({m: "not a number"})`, starlark.StringDict{"ctx": mustValue(t, f), "m": m})
 	require.ErrorContains(t, err, "want number")
-	_, err = starlark.ExecFile(&starlark.Thread{Name: "run"}, "run.star", `
+	_, err = starlark.ExecFileOptions(testDialect(), &starlark.Thread{Name: "run"}, "run.star", `
 ctx.record({"tpmc": 1})
 `, starlark.StringDict{"ctx": mustValue(t, f)})
 	require.ErrorContains(t, err, "values key: got string, want measure")
-	_, err = starlark.ExecFile(&starlark.Thread{Name: "run"}, "run.star", `
+	_, err = starlark.ExecFileOptions(testDialect(), &starlark.Thread{Name: "run"}, "run.star", `
 ctx.step("load")
 `, starlark.StringDict{"ctx": mustValue(t, f)})
 	require.ErrorContains(t, err, "s: got string, want step")
-	_, err = starlark.ExecFile(&starlark.Thread{Name: "run"}, "run.star", `
+	_, err = starlark.ExecFileOptions(testDialect(), &starlark.Thread{Name: "run"}, "run.star", `
 ctx.container(machine, "img", out = "5m")
 `, starlark.StringDict{"ctx": mustValue(t, f)})
 	require.ErrorContains(t, err, "machine")
-	_, err = starlark.ExecFile(&starlark.Thread{Name: "run"}, "run.star", `
+	_, err = starlark.ExecFileOptions(testDialect(), &starlark.Thread{Name: "run"}, "run.star", `
 ctx.pause()
 ctx.nope()
 `, starlark.StringDict{"ctx": mustValue(t, f)})
@@ -151,7 +152,7 @@ func mustValue(t *testing.T, f *Fake) starlark.Value {
 func TestParallelError(t *testing.T) {
 	t.Parallel()
 	f := NewFake()
-	_, err := starlark.ExecFile(&starlark.Thread{Name: "run"}, "run.star", `ctx.parallel([lambda: 1 // 0])`, starlark.StringDict{"ctx": mustValue(t, f)})
+	_, err := starlark.ExecFileOptions(testDialect(), &starlark.Thread{Name: "run"}, "run.star", `ctx.parallel([lambda: 1 // 0])`, starlark.StringDict{"ctx": mustValue(t, f)})
 	require.ErrorContains(t, err, "division")
 	require.Len(t, f.Of("parallel"), 1)
 }
@@ -164,4 +165,9 @@ func BenchmarkFakeActions(b *testing.B) {
 		_ = f.Steps()
 		f.actions = f.actions[:0]
 	}
+}
+
+// testDialect is the package file dialect the host evaluates with.
+func testDialect() *syntax.FileOptions {
+	return &syntax.FileOptions{Set: true, While: true, TopLevelControl: true}
 }

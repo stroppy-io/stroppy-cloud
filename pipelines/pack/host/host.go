@@ -26,18 +26,50 @@ import (
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/version"
 )
 
+// The defaults: the executor's and the CLI's limits, and the tighter ones
+// pack.star alone is read with (a manifest is a small file).
+const (
+	defaultSteps  = 50_000_000
+	defaultWindow = 60 * time.Second
+	defaultOutput = 8 << 20
+
+	manifestSteps  = 100_000
+	manifestWindow = 10 * time.Second
+)
+
+// Modes of the files a package is materialized with.
+const (
+	dirPerm  = 0o750
+	filePerm = 0o600
+)
+
+// Errors of loading and evaluating a package.
+var (
+	errRelativeLoad        = errors.New("relative loads need a module file")
+	errUnknownModule       = errors.New("unknown module")
+	errUnknownProvider     = errors.New("unknown provider module")
+	errModuleNotInClosure  = errors.New("not found in the closure")
+	errNoSuchFile          = errors.New("no such file in")
+	errNoSuchFileInPackage = errors.New("no such file in the package")
+	errCycle               = errors.New("cycle")
+	errNoFile              = errors.New("no")
+	errNoPackCall          = errors.New("does not call pack(...)")
+)
+
 // Limits bound one evaluation.
 type Limits struct {
 	// MaxSteps is the Starlark step budget (thread.SetMaxExecutionSteps).
-	MaxSteps uint64
+	MaxSteps uint64 `json:"max_steps"`
 	// Timeout cancels the evaluation after this long.
-	Timeout time.Duration
+	Timeout time.Duration `json:"timeout"`
 	// MaxOutputBytes caps a result's JSON encoding.
-	MaxOutputBytes int
+	MaxOutputBytes int `json:"max_output_bytes"`
 }
 
 // DefaultLimits are the limits of the executor and the CLI.
-var DefaultLimits = Limits{MaxSteps: 50_000_000, Timeout: 60 * time.Second, MaxOutputBytes: 8 << 20}
+func DefaultLimits() Limits {
+	return Limits{MaxSteps: defaultSteps, Timeout: defaultWindow, MaxOutputBytes: defaultOutput}
+}
 
 // File is one file of a module in a closure.
 type File struct {
@@ -57,8 +89,9 @@ type Closure map[string]*Module
 
 // Get returns a module by its address owner/name@vN.
 func (c Closure) Get(addr string) (*Module, bool) {
-	m, ok := c[addr]
-	return m, ok
+	mod, found := c[addr]
+
+	return mod, found
 }
 
 // Put adds or replaces a module (the package under test joins its deps).
@@ -93,43 +126,56 @@ func New(providers map[string]Provider, limits Limits) *Host {
 	if providers == nil {
 		providers = map[string]Provider{}
 	}
-	return &Host{Reg: abi.NewRegistry(abi.Default().Modules, providerModules(providers)), Providers: providers, Limits: limits, cache: map[string]starlark.StringDict{}, loading: map[string]bool{}}
+
+	return &Host{
+		Reg: abi.NewRegistry(abi.Modules(), providerModules(providers)), Providers: providers, Limits: limits,
+		cache: map[string]starlark.StringDict{}, loading: map[string]bool{},
+	}
 }
 
 func providerModules(p map[string]Provider) map[string]*abi.Module {
 	out := make(map[string]*abi.Module, len(p))
-	for name, p := range p {
-		out[name] = p.Module
+	for name, prov := range p {
+		out[name] = prov.Module
 	}
+
 	return out
 }
 
 // thread prepares a thread with the loader, the predeclared bindings and
 // the limits; the returned function stops the timeout watchdog.
-func (h *Host) thread(name string, closure Closure, extra starlark.StringDict) (*starlark.Thread, func(), error) {
+func (reader *Host) thread(name string, closure Closure, extra starlark.StringDict) (*starlark.Thread, func(), error) {
 	pre := builtins.Predeclared()
-	mods, err := builtins.Modules(h.Reg, decl.Impls(), abi.ModTest, abi.ModStand, abi.ModSource, abi.ModUI)
+
+	mods, err := builtins.Modules(reader.Reg, decl.Impls(), abi.ModTest, abi.ModStand, abi.ModSource, abi.ModUI)
 	if err != nil {
 		return nil, nil, err
 	}
+
 	for k, v := range mods {
 		pre[k] = v
 	}
+
 	for k, v := range extra {
 		pre[k] = v
 	}
-	thread := &starlark.Thread{Name: name, Load: h.loader(closure)}
+
+	thread := &starlark.Thread{Name: name, Load: reader.loader(closure)}
 	thread.SetLocal(predeclaredKey, pre)
-	if h.Limits.MaxSteps > 0 {
-		thread.SetMaxExecutionSteps(h.Limits.MaxSteps)
+
+	if reader.Limits.MaxSteps > 0 {
+		thread.SetMaxExecutionSteps(reader.Limits.MaxSteps)
 	}
+
 	stop := func() {}
-	if h.Limits.Timeout > 0 {
-		timer := time.AfterFunc(h.Limits.Timeout, func() {
-			thread.Cancel(fmt.Sprintf("evaluation exceeded %s", h.Limits.Timeout))
+
+	if reader.Limits.Timeout > 0 {
+		timer := time.AfterFunc(reader.Limits.Timeout, func() {
+			thread.Cancel(fmt.Sprintf("evaluation exceeded %s", reader.Limits.Timeout))
 		})
 		stop = func() { timer.Stop() }
 	}
+
 	return thread, stop, nil
 }
 
@@ -138,21 +184,22 @@ const predeclaredKey = "pack.host.predeclared"
 // loader resolves every load(): a package path owner/name@vN/path.star
 // from the closure, a relative path inside the current module, or a
 // builtin module (@test, @provider/<name>).
-func (h *Host) loader(closure Closure) func(*starlark.Thread, string) (starlark.StringDict, error) {
+func (reader *Host) loader(closure Closure) func(*starlark.Thread, string) (starlark.StringDict, error) {
 	return func(thread *starlark.Thread, module string) (starlark.StringDict, error) {
 		switch {
 		case strings.HasPrefix(module, "@"):
-			return h.builtin(module)
+			return reader.builtin(module)
 		case strings.Contains(module, "@"):
-			return h.loadFile(thread, closure, module)
+			return reader.loadFile(thread, closure, module)
 		default:
 			// Relative to the file being loaded: the loader tracks the
 			// current module in the thread.
 			cur := currentModule(thread)
 			if cur == "" {
-				return nil, fmt.Errorf("load %q: relative loads need a module file", module)
+				return nil, fmt.Errorf("load %q: %w", module, errRelativeLoad)
 			}
-			return h.loadFile(thread, closure, cur+"/"+module)
+
+			return reader.loadFile(thread, closure, cur+"/"+module)
 		}
 	}
 }
@@ -160,49 +207,59 @@ func (h *Host) loader(closure Closure) func(*starlark.Thread, string) (starlark.
 const currentModuleKey = "pack.host.module"
 
 // builtin returns a builtin module by its load name.
-func (h *Host) builtin(module string) (starlark.StringDict, error) {
-	if _, ok := h.Reg.Module(module); !ok {
-		return nil, fmt.Errorf("unknown module %q", module)
+func (reader *Host) builtin(module string) (starlark.StringDict, error) {
+	if _, found := reader.Reg.Module(module); !found {
+		return nil, fmt.Errorf("%w %q", errUnknownModule, module)
 	}
+
 	var impls builtins.Impls
-	switch p, isProvider := strings.CutPrefix(module, abi.ProviderPrefix); {
+
+	switch prefix, isProvider := strings.CutPrefix(module, abi.ProviderPrefix); {
 	case isProvider:
-		prov, ok := h.Providers[p]
-		if !ok {
-			return nil, fmt.Errorf("unknown provider module %q", module)
+		prov, found := reader.Providers[prefix]
+		if !found {
+			return nil, fmt.Errorf("%w %q", errUnknownProvider, module)
 		}
+
 		impls = prov.Impls
 	case module == abi.ModTesting:
 		impls = testing.Impls()
 	default:
 		impls = decl.Impls()
 	}
-	return builtins.Module(h.Reg, impls, module)
+
+	return builtins.Module(reader.Reg, impls, module)
 }
 
 // loadFile loads owner/name@vN/path.star from the closure.
-func (h *Host) loadFile(thread *starlark.Thread, closure Closure, addr string) (starlark.StringDict, error) {
+func (reader *Host) loadFile(thread *starlark.Thread, closure Closure, addr string) (starlark.StringDict, error) {
 	mod, file, err := version.ParseAddress(addr)
 	if err != nil {
 		return nil, fmt.Errorf("load %q: %w", addr, err)
 	}
-	m, ok := closure.Get(mod.String())
-	if !ok {
-		return nil, fmt.Errorf("load %q: module not found in the closure", addr)
+
+	pinned, found := closure.Get(mod.String())
+	if !found {
+		return nil, fmt.Errorf("load %q: %w", addr, errModuleNotInClosure)
 	}
-	f, ok := m.Files[file]
-	if !ok {
-		return nil, fmt.Errorf("load %q: no such file in %s", addr, mod)
+
+	source, found := pinned.Files[file]
+	if !found {
+		return nil, fmt.Errorf("load %q: %w %s", addr, errNoSuchFile, mod)
 	}
+
 	key := mod.String() + "/" + file
-	if g, ok := h.cache[key]; ok {
-		return g, nil
+	if cached, hit := reader.cache[key]; hit {
+		return cached, nil
 	}
-	if h.loading[key] {
-		return nil, fmt.Errorf("load %q: cycle", addr)
+
+	if reader.loading[key] {
+		return nil, fmt.Errorf("load %q: %w", addr, errCycle)
 	}
-	h.loading[key] = true
-	defer delete(h.loading, key)
+
+	reader.loading[key] = true
+	defer delete(reader.loading, key)
+
 	pre := copyDict(thread.Local(predeclaredKey))
 	// Relative loads inside the file resolve against this module; the
 	// caller's module is restored on return.
@@ -211,96 +268,119 @@ func (h *Host) loadFile(thread *starlark.Thread, closure Closure, addr string) (
 		thread.SetLocal(currentModuleKey, prevMod)
 		thread.SetLocal(currentFileKey, prevFile)
 	}()
+
 	thread.SetLocal(currentModuleKey, mod.String())
 	thread.SetLocal(currentFileKey, file)
-	g, err := starlark.ExecFileOptions(dialect, thread, file, f.Content, pre)
+
+	globals, err := starlark.ExecFileOptions(dialect(), thread, file, source.Content, pre)
 	if err != nil {
+		return nil, fmt.Errorf("%s: %w", file, err)
+	}
+
+	globals.Freeze()
+
+	if err := reader.finalize(globals, mod, file); err != nil {
 		return nil, err
 	}
-	g.Freeze()
-	if err := h.finalize(g, mod, file); err != nil {
-		return nil, err
-	}
-	h.cache[key] = g
-	return g, nil
+
+	reader.cache[key] = globals
+
+	return globals, nil
 }
 
 const currentFileKey = "pack.host.file"
 
 // execFile runs one file of a module with the thread's predeclared bindings.
-func (h *Host) execFile(thread *starlark.Thread, closure Closure, mod version.Module, file string, extra starlark.StringDict) (starlark.StringDict, error) {
-	m, ok := closure.Get(mod.String())
-	if !ok {
-		return nil, fmt.Errorf("module %s not found in the closure", mod)
+func (reader *Host) execFile(
+	thread *starlark.Thread, closure Closure, mod version.Module, file string, extra starlark.StringDict,
+) (starlark.StringDict, error) {
+	pinned, found := closure.Get(mod.String())
+	if !found {
+		return nil, fmt.Errorf("module %s: %w", mod, errModuleNotInClosure)
 	}
-	f, ok := m.Files[file]
-	if !ok {
-		return nil, fmt.Errorf("%s/%s: no such file in the package", mod, file)
+
+	source, found := pinned.Files[file]
+	if !found {
+		return nil, fmt.Errorf("%s/%s: %w", mod, file, errNoSuchFileInPackage)
 	}
+
 	pre := copyDict(thread.Local(predeclaredKey))
 	for k, v := range extra {
 		pre[k] = v
 	}
+
 	thread.SetLocal(currentModuleKey, mod.String())
 	thread.SetLocal(currentFileKey, file)
-	g, err := starlark.ExecFileOptions(dialect, thread, file, f.Content, pre)
+
+	globals, err := starlark.ExecFileOptions(dialect(), thread, file, source.Content, pre)
 	if err != nil {
+		return nil, fmt.Errorf("%s: %w", file, err)
+	}
+
+	if err := reader.finalize(globals, mod, file); err != nil {
 		return nil, err
 	}
-	if err := h.finalize(g, mod, file); err != nil {
-		return nil, err
-	}
-	return g, nil
+
+	return globals, nil
 }
 
 // finalize completes every test a file exports: its pack (from the
 // manifest), its address and its form.
-func (h *Host) finalize(g starlark.StringDict, mod version.Module, file string) error {
-	if h.manifest == nil {
+func (reader *Host) finalize(globals starlark.StringDict, mod version.Module, file string) error {
+	if reader.manifest == nil {
 		return nil
 	}
-	for _, v := range g {
-		t, ok := decl.TestOf(v)
-		if !ok || t.Pack != nil {
+
+	for _, v := range globals {
+		test, found := decl.TestOf(v)
+		if !found || test.Pack != nil {
 			continue
 		}
-		t.Pack = h.manifest
-		t.Module = mod.Path() + "@" + h.manifest.Version + "/" + file
-		if err := decl.BuildSchema(t); err != nil {
+
+		test.Pack = reader.manifest
+
+		test.Module = mod.Path() + "@" + reader.manifest.Version + "/" + file
+		if err := decl.BuildSchema(test); err != nil {
 			return err
 		}
 	}
+
 	return nil
 }
 
 // currentModule is the module of the file being loaded.
 func currentModule(thread *starlark.Thread) string {
-	if s, ok := thread.Local(currentModuleKey).(string); ok {
+	if s, found := thread.Local(currentModuleKey).(string); found {
 		return s
 	}
+
 	return ""
 }
 
 // reset clears the module cache for a new operation.
-func (h *Host) reset() {
-	h.cache = map[string]starlark.StringDict{}
-	h.loading = map[string]bool{}
-	h.manifest = nil
+func (reader *Host) reset() {
+	reader.cache = map[string]starlark.StringDict{}
+	reader.loading = map[string]bool{}
+	reader.manifest = nil
 }
 
 // dialect is the Starlark every package file is written in: sets, while
 // loops and top-level control flow on, global reassignment off.
-var dialect = &syntax.FileOptions{Set: true, While: true, TopLevelControl: true}
+func dialect() *syntax.FileOptions {
+	return &syntax.FileOptions{Set: true, While: true, TopLevelControl: true}
+}
 
 // copyDict copies the thread's predeclared bindings (any) so a file's
 // extras do not leak into the next.
 func copyDict(v any) starlark.StringDict {
 	out := starlark.StringDict{}
-	if d, ok := v.(starlark.StringDict); ok {
-		for k, x := range d {
+
+	if diag, found := v.(starlark.StringDict); found {
+		for k, x := range diag {
 			out[k] = x
 		}
 	}
+
 	return out
 }
 
@@ -308,27 +388,31 @@ func copyDict(v any) starlark.StringDict {
 // package path (path.ParsePath), which is what keeps a closure inside its
 // directory.
 func NewFile(name string, content []byte) (File, error) {
-	p, err := path.ParsePath(name)
+	parsed, err := path.ParsePath(name)
 	if err != nil {
 		return File{}, err
 	}
+
 	sum := sha256.Sum256(content)
-	return File{Path: p, SHA256: hex.EncodeToString(sum[:]), Content: content}, nil
+
+	return File{Path: parsed, SHA256: hex.EncodeToString(sum[:]), Content: content}, nil
 }
 
 // validateClosure checks every path of every module before an operation
 // touches the files.
 func validateClosure(c Closure) error {
-	for addr, m := range c {
-		for name, f := range m.Files {
+	for addr, mod := range c {
+		for name, file := range mod.Files {
 			if _, err := path.ParsePath(name); err != nil {
 				return fmt.Errorf("%s: %w", addr, err)
 			}
-			if f.Path != "" && string(f.Path) != name {
-				return fmt.Errorf("%s: %q: file %q: %w", addr, name, f.Path, path.ErrPath)
+
+			if file.Path != "" && string(file.Path) != name {
+				return fmt.Errorf("%s: %q: file %q: %w", addr, name, file.Path, path.ErrPath)
 			}
 		}
 	}
+
 	return nil
 }
 
@@ -336,50 +420,66 @@ func validateClosure(c Closure) error {
 // manifest: the resolver needs the dependencies before anything else
 // can run.
 func ReadManifest(files map[string]File) (*abi.Manifest, error) {
-	f, ok := files[PackFile]
-	if !ok {
-		return nil, fmt.Errorf("no %s", PackFile)
+	source, found := files[PackFile]
+	if !found {
+		return nil, fmt.Errorf("%w %s", errNoFile, PackFile)
 	}
-	h := New(nil, Limits{MaxSteps: 100_000, Timeout: 10 * time.Second})
-	packBuiltin, err := builtins.Module(h.Reg, decl.Impls(), abi.ModPack)
+
+	reader := New(nil, Limits{MaxSteps: manifestSteps, Timeout: manifestWindow})
+
+	packBuiltin, err := builtins.Module(reader.Reg, decl.Impls(), abi.ModPack)
 	if err != nil {
 		return nil, err
 	}
-	thread, stop, err := h.thread(PackFile, Closure{}, starlark.StringDict{"pack": packBuiltin["pack"]})
+
+	thread, stop, err := reader.thread(PackFile, Closure{}, starlark.StringDict{"pack": packBuiltin["pack"]})
 	if err != nil {
 		return nil, err
 	}
 	defer stop()
-	var m *abi.Manifest
-	defer decl.WithManifest(thread, &m)()
-	if _, err := starlark.ExecFileOptions(dialect, thread, PackFile, f.Content, copyDict(thread.Local(predeclaredKey))); err != nil {
-		d := errorDiagnostic(err)
-		return nil, fmt.Errorf("%s:%d:%d: %s", d.File, d.Line, d.Col, d.Message)
+
+	var manifest *abi.Manifest
+	defer decl.WithManifest(thread, &manifest)()
+
+	pre := copyDict(thread.Local(predeclaredKey))
+
+	if _, err := starlark.ExecFileOptions(dialect(), thread, PackFile, source.Content, pre); err != nil {
+		diag := errorDiagnostic(err)
+
+		return nil, fmt.Errorf("%s:%d:%d: %w", diag.File, diag.Line, diag.Col, err)
 	}
-	if m == nil {
-		return nil, fmt.Errorf("%s does not call pack(...)", PackFile)
+
+	if manifest == nil {
+		return nil, fmt.Errorf("%s %w", PackFile, errNoPackCall)
 	}
-	return m, nil
+
+	return manifest, nil
 }
 
-// Position of an evaluation error, as a diagnostic.
+// errorDiagnostic is the position of an evaluation error, as a diagnostic.
 func errorDiagnostic(err error) check.Diagnostic {
-	d := check.Diagnostic{Severity: check.SevError, Code: check.CodeEvalFailed}
-	var se *syntax.Error
-	var ee *starlark.EvalError
+	diag := check.Diagnostic{Severity: check.SevError, Code: check.CodeEvalFailed}
+
+	var (
+		syntaxErr *syntax.Error
+		evalErr   *starlark.EvalError
+	)
+
 	switch {
-	case errors.As(err, &se):
-		d.File, d.Line, d.Col = se.Pos.Filename(), int(se.Pos.Line), int(se.Pos.Col)
-		d.Message = se.Msg
-	case errors.As(err, &ee):
-		fr := ee.CallStack.At(0)
-		d.File, d.Line, d.Col = fr.Pos.Filename(), int(fr.Pos.Line), int(fr.Pos.Col)
-		d.Message = ee.Msg
-		if len(ee.CallStack) > 1 {
-			d.Message += " (" + ee.CallStack.String() + ")"
+	case errors.As(err, &syntaxErr):
+		diag.File, diag.Line, diag.Col = syntaxErr.Pos.Filename(), int(syntaxErr.Pos.Line), int(syntaxErr.Pos.Col)
+		diag.Message = syntaxErr.Msg
+	case errors.As(err, &evalErr):
+		fr := evalErr.CallStack.At(0)
+		diag.File, diag.Line, diag.Col = fr.Pos.Filename(), int(fr.Pos.Line), int(fr.Pos.Col)
+
+		diag.Message = evalErr.Msg
+		if len(evalErr.CallStack) > 1 {
+			diag.Message += " (" + evalErr.CallStack.String() + ")"
 		}
 	default:
-		d.Message = err.Error()
+		diag.Message = err.Error()
 	}
-	return d
+
+	return diag
 }

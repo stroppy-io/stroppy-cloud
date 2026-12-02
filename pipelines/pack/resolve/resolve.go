@@ -6,6 +6,7 @@ package resolve
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io/fs"
 	"os"
@@ -28,8 +29,13 @@ type Source interface {
 	Files(ctx context.Context, mod version.Module, v version.Version) (map[string]host.File, error)
 }
 
-// ErrNotFound is a module or version the source does not have.
-var ErrNotFound = fmt.Errorf("not found")
+// Errors of a resolve.
+var (
+	// ErrNotFound is a module or version the source does not have.
+	ErrNotFound    = errors.New("not found")
+	errPackNames   = errors.New("pack.star names")
+	errPackVersion = errors.New("pack.star version")
+)
 
 // Result is a resolved package: its closure and its manifest.
 type Result struct {
@@ -41,83 +47,146 @@ type Result struct {
 // of all minimums asked for a module, the highest is selected, exactly;
 // a pre-release is a minimum only when it is the named one. Dependencies of dependencies are
 // read from their pack.star, so the closure is complete and fixed.
-func Resolve(ctx context.Context, src Source, pkg version.Module, files map[string]host.File, extra map[string]string) (*Result, error) {
-	m, err := host.ReadManifest(files)
+func Resolve(
+	ctx context.Context, src Source, pkg version.Module, files map[string]host.File, extra map[string]string,
+) (*Result, error) {
+	manifest, err := host.ReadManifest(files)
 	if err != nil {
 		return nil, err
 	}
-	if m.Name != pkg.Path() {
-		return nil, fmt.Errorf("pack.star names %s, the package is %s", m.Name, pkg.Path())
-	}
-	v, err := version.Parse(m.Version)
+
+	ver, err := checkManifest(manifest, pkg)
 	if err != nil {
 		return nil, err
 	}
-	if v.Major != pkg.Major {
-		return nil, fmt.Errorf("pack.star version %s is not %s's major line", m.Version, pkg)
-	}
-	c := host.Closure{}
-	c.Put(pkg, v, files)
+
+	closure := host.Closure{}
+	closure.Put(pkg, ver, files)
+
 	minimums := map[string]string{}
-	for mod, minimum := range m.Deps {
+	for mod, minimum := range manifest.Deps {
 		minimums[mod] = minimum
 	}
+
+	raise(minimums, extra)
+
+	if err := pinAll(ctx, src, minimums, closure); err != nil {
+		return nil, err
+	}
+
+	return &Result{Closure: closure, Pack: manifest}, nil
+}
+
+// checkManifest requires pack.star to name the package and its major
+// line, and returns its version.
+func checkManifest(manifest *abi.Manifest, pkg version.Module) (version.Version, error) {
+	if manifest.Name != pkg.Path() {
+		return version.Version{}, fmt.Errorf("%w %s, the package is %s", errPackNames, manifest.Name, pkg.Path())
+	}
+
+	ver, err := version.Parse(manifest.Version)
+	if err != nil {
+		return version.Version{}, err
+	}
+
+	if ver.Major != pkg.Major {
+		return version.Version{}, fmt.Errorf("%w %s is not %s's major line", errPackVersion, manifest.Version, pkg)
+	}
+
+	return ver, nil
+}
+
+// raise lifts every minimum of extra into minimums: the higher of the two
+// stays.
+func raise(minimums, extra map[string]string) {
 	for mod, minimum := range extra {
 		if cur, ok := minimums[mod]; !ok || less(cur, minimum) {
 			minimums[mod] = minimum
 		}
 	}
+}
+
+// pinAll pins every module of the minimums and, repeatedly, of the
+// dependencies their pack.star files declare, until nothing changes.
+func pinAll(ctx context.Context, src Source, minimums map[string]string, closure host.Closure) error {
 	pinned := map[string]version.Version{}
+
 	for {
 		changed := false
-		names := make([]string, 0, len(minimums))
-		for name := range minimums {
-			names = append(names, name)
-		}
-		sort.Strings(names)
-		for _, name := range names {
+
+		for _, name := range sortedKeys(minimums) {
 			mod, err := version.ParseModule(name)
 			if err != nil {
-				return nil, fmt.Errorf("deps: %w", err)
+				return fmt.Errorf("deps: %w", err)
 			}
+
 			sel, err := pick(ctx, src, mod, minimums[name])
 			if err != nil {
-				return nil, err
+				return err
 			}
+
 			if prev, ok := pinned[name]; ok && prev == sel {
 				continue
 			}
+
 			pinned[name] = sel
 			changed = true
-			files, err := src.Files(ctx, mod, sel)
-			if err != nil {
-				return nil, fmt.Errorf("%s@%s: %w", mod, sel, err)
-			}
-			c.Put(mod, sel, files)
-			dm, err := host.ReadManifest(files)
-			if err != nil {
-				return nil, fmt.Errorf("%s@%s: %w", mod, sel, err)
-			}
-			if dm.Name != mod.Path() {
-				return nil, fmt.Errorf("%s: pack.star names %s", mod, dm.Name)
-			}
-			for dep, depMin := range dm.Deps {
-				if cur, ok := minimums[dep]; !ok || less(cur, depMin) {
-					minimums[dep] = depMin
-				}
+
+			if err := pin(ctx, src, mod, sel, closure, minimums); err != nil {
+				return err
 			}
 		}
+
 		if !changed {
-			break
+			return nil
 		}
 	}
-	return &Result{Closure: c, Pack: m}, nil
+}
+
+// pin adds a module's version to the closure and raises the minimums by
+// the dependencies its pack.star declares.
+func pin(
+	ctx context.Context, src Source, mod version.Module, sel version.Version,
+	closure host.Closure, minimums map[string]string,
+) error {
+	depFiles, err := src.Files(ctx, mod, sel)
+	if err != nil {
+		return fmt.Errorf("%s@%s: %w", mod, sel, err)
+	}
+
+	closure.Put(mod, sel, depFiles)
+
+	depManifest, err := host.ReadManifest(depFiles)
+	if err != nil {
+		return fmt.Errorf("%s@%s: %w", mod, sel, err)
+	}
+
+	if depManifest.Name != mod.Path() {
+		return fmt.Errorf("%s: %w %s", mod, errPackNames, depManifest.Name)
+	}
+
+	raise(minimums, depManifest.Deps)
+
+	return nil
+}
+
+// sortedKeys are a map's keys in order, so the walk is deterministic.
+func sortedKeys(minimums map[string]string) []string {
+	out := make([]string, 0, len(minimums))
+	for name := range minimums {
+		out = append(out, name)
+	}
+
+	sort.Strings(out)
+
+	return out
 }
 
 // less reports whether version a is below b.
 func less(a, b string) bool {
 	va, err1 := version.Parse(a)
 	vb, err2 := version.Parse(b)
+
 	return err1 == nil && err2 == nil && va.Less(vb)
 }
 
@@ -130,15 +199,18 @@ func pick(ctx context.Context, src Source, mod version.Module, minimum string) (
 	if err != nil {
 		return version.Version{}, fmt.Errorf("%s: %w", mod, err)
 	}
+
 	versions, err := src.Versions(ctx, mod)
 	if err != nil {
 		return version.Version{}, fmt.Errorf("%s: %w", mod, err)
 	}
+
 	for _, v := range versions {
 		if v == want {
 			return v, nil
 		}
 	}
+
 	return version.Version{}, fmt.Errorf("%s@%s: %w", mod, want, ErrNotFound)
 }
 
@@ -159,14 +231,17 @@ func (d DirSource) Versions(ctx context.Context, mod version.Module) ([]version.
 	if err != nil {
 		return nil, err
 	}
+
 	m, err := host.ReadManifest(files)
 	if err != nil {
 		return nil, err
 	}
+
 	v, err := version.Parse(m.Version)
 	if err != nil {
 		return nil, err
 	}
+
 	return []version.Version{v}, nil
 }
 
@@ -176,6 +251,7 @@ func (d DirSource) Files(_ context.Context, mod version.Module, _ version.Versio
 	if _, err := os.Stat(filepath.Join(d.dir(mod), host.PackFile)); err != nil {
 		return nil, fmt.Errorf("%s: %w", mod, ErrNotFound)
 	}
+
 	return ReadDir(d.dir(mod))
 }
 
@@ -185,40 +261,51 @@ func (d DirSource) Files(_ context.Context, mod version.Module, _ version.Versio
 func ReadDir(dir string) (map[string]host.File, error) {
 	root, err := os.OpenRoot(dir)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("open package tree %s: %w", dir, err)
 	}
 	defer root.Close()
+
 	out := map[string]host.File{}
-	err = fs.WalkDir(root.FS(), ".", func(p string, e fs.DirEntry, err error) error {
+
+	err = fs.WalkDir(root.FS(), ".", func(name string, entry fs.DirEntry, err error) error {
 		if err != nil {
-			return err
+			return fmt.Errorf("%s: %w", name, err)
 		}
-		if e.IsDir() {
-			if strings.HasPrefix(e.Name(), ".") && p != "." {
+
+		if entry.IsDir() {
+			if strings.HasPrefix(entry.Name(), ".") && name != "." {
 				return fs.SkipDir
 			}
+
 			return nil
 		}
-		if strings.HasPrefix(e.Name(), ".") {
+
+		if strings.HasPrefix(entry.Name(), ".") {
 			return nil
 		}
-		rel, err := filepath.Rel(".", p)
+
+		rel, err := filepath.Rel(".", name)
 		if err != nil {
-			return err
+			return fmt.Errorf("%s: %w", name, err)
 		}
+
 		content, err := root.ReadFile(rel)
 		if err != nil {
-			return err
+			return fmt.Errorf("%s: %w", name, err)
 		}
+
 		f, err := host.NewFile(filepath.ToSlash(rel), content)
 		if err != nil {
-			return err
+			return fmt.Errorf("%s: %w", name, err)
 		}
+
 		out[string(f.Path)] = f
+
 		return nil
 	})
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("read package tree %s: %w", dir, err)
 	}
+
 	return out, nil
 }

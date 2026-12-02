@@ -192,7 +192,7 @@ func TestConversions(t *testing.T) {
 	require.False(t, ok)
 	n, ok = Number(starlark.MakeInt(7))
 	require.True(t, ok)
-	require.Equal(t, 7.0, n)
+	require.InDelta(t, 7.0, n, floatEpsilon)
 	sl, err := StrList(starlarTuple(starlark.String("a"), starlark.MakeInt(1)))
 	require.ErrorContains(t, err, "want str")
 	require.Nil(t, sl)
@@ -294,3 +294,6 @@ func BenchmarkObjectAttr(b *testing.B) {
 		}
 	}
 }
+
+// floatEpsilon is the tolerance of a float comparison.
+const floatEpsilon = 1e-9

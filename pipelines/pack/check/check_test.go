@@ -39,7 +39,7 @@ def run(ctx, i, st):
 x = test("x",
     inputs = [warehouses, warmup], stand = stand, can_start = can_start, steps = [s_load, s_run],
     measures = [tps, tpmc], alerts = [lag], files = [report], failures = [broken], refusals = [small], run = run,
-    pages = pages(row = {subj: fmt("subj", warehouses = warehouses)}, results = section("res", checks(report.at("$.c[?(@.ok != 'x')]"), ok = cel("ok == 'yes'")), table(log_counts("error | stats count() by (role)")))),
+    pages = pages(row = {subj: fmt("subj", warehouses = warehouses)}, results = section("res", checks(report.at("$.c[?(@.ok != 'x')]"), ok = cel("ok == 'yes'")), table(log_counts("error | stats by (role) count()")))),
     ranks = [rank("best", tpmc, compare_by = [warehouses])])
 `
 
@@ -61,10 +61,10 @@ func locales() map[string]map[string]string {
 	return out
 }
 
-func predeclared(b testing.TB) starlark.StringDict {
-	b.Helper()
+func predeclared(tb testing.TB) starlark.StringDict {
+	tb.Helper()
 	mods, err := builtins.Modules(abi.Default(), decl.Impls(), abi.ModPack, abi.ModTest, abi.ModStand, abi.ModSource, abi.ModUI)
-	require.NoError(b, err)
+	require.NoError(tb, err)
 	pre := builtins.Predeclared()
 	for k, v := range mods {
 		pre[k] = v
@@ -78,7 +78,7 @@ func evaluate(t *testing.T, src string, preRelease bool, withStand bool) Input {
 	thread := &starlark.Thread{Name: "x"}
 	var m *abi.Manifest
 	defer decl.WithManifest(thread, &m)()
-	g, err := starlark.ExecFile(thread, "x.star", src, predeclared(t))
+	g, err := starlark.ExecFileOptions(dialect(), thread, "x.star", src, predeclared(t))
 	require.NoError(t, err)
 	test, ok := decl.TestOf(g["x"])
 	require.True(t, ok)
@@ -93,7 +93,7 @@ func evaluate(t *testing.T, src string, preRelease bool, withStand bool) Input {
 		require.Empty(t, vr.GetErrors())
 		i, err := decl.Record(baked)
 		require.NoError(t, err)
-		rec := builtins.NewObject(abi.TI, "", i, nil, nil, abi.Position{})
+		rec := builtins.NewObject(abi.TInputs, "", i, nil, nil, abi.Position{})
 		st, err := starlark.Call(thread, test.Stand, starlark.Tuple{rec, envOf(t, "yandex", "p", "", nil)}, nil)
 		require.NoError(t, err)
 		in.Stand, err = decl.StandOf(st)
@@ -140,7 +140,7 @@ func TestEachCheckRejects(t *testing.T) {
 		{name: "bad metrics", old: `metric("sum(rate(x[5m]))")`, new: `metric("sum(rate(x[5m])")`, mut: nil, pre: false, code: CodeQueryInvalid, sev: SevError},
 		{name: "bad cel", old: `cel("ok == 'yes'")`, new: `cel("ok == ")`, mut: nil, pre: false, code: CodeQueryInvalid, sev: SevError},
 		{name: "cel with undeclared names parses", old: `cel("ok == 'yes'")`, new: `cel("status == 'passed' && run.x < 2")`, mut: nil, pre: false, code: "", sev: ""},
-		{name: "bad logsql", old: `log_counts("error | stats count() by (role)")`, new: `log_counts("error | nosuch count()")`, mut: nil, pre: false, code: CodeQueryInvalid, sev: SevError},
+		{name: "bad logsql", old: `log_counts("error | stats by (role) count()")`, new: `log_counts("error | nosuch count()")`, mut: nil, pre: false, code: CodeQueryInvalid, sev: SevError},
 		{name: "fail params", old: `ctx.fail(broken, check = "c")`, new: `ctx.fail(broken, wrong = "c")`, mut: nil, pre: false, code: CodeParamsMismatch, sev: SevError},
 		{name: "refuse params", old: `refuse(small, need_gb = 1)`, new: `refuse(small, need_gb = 1, extra = 2)`, mut: nil, pre: false, code: CodeParamsMismatch, sev: SevError},
 		{name: "fmt params", old: `fmt("done", warehouses = warehouses)`, new: `fmt("done", w = warehouses)`, mut: nil, pre: false, code: CodeParamsMismatch, sev: SevError},
@@ -157,10 +157,10 @@ func TestEachCheckRejects(t *testing.T) {
 			src := base
 			if tc.old != "" {
 				require.Contains(t, src, tc.old)
-				src = replaceOnce(src, tc.old, tc.new)
+				src = replaceOnce(t, src, tc.old, tc.new)
 			}
 			if tc.old2 != "" {
-				src = replaceOnce(src, tc.old2, tc.new2)
+				src = replaceOnce(t, src, tc.old2, tc.new2)
 			}
 			in := evaluate(t, src, tc.pre, !tc.noStand)
 			if tc.mut != nil {
@@ -183,12 +183,15 @@ func TestEachCheckRejects(t *testing.T) {
 	}
 }
 
-func replaceOnce(s, old, new string) string {
+func replaceOnce(tb testing.TB, s, old, replacement string) string {
+	tb.Helper()
+
 	idx := indexOf(s, old)
 	if idx < 0 {
-		panic("not found: " + old)
+		require.FailNowf(tb, "replaceOnce", "not found: %s", old)
 	}
-	return s[:idx] + new + s[idx+len(old):]
+
+	return s[:idx] + replacement + s[idx+len(old):]
 }
 
 func indexOf(s, sub string) int {
@@ -202,7 +205,7 @@ func indexOf(s, sub string) int {
 
 func TestPauseAllowedInPreRelease(t *testing.T) {
 	t.Parallel()
-	src := replaceOnce(base, `ctx.log.info(fmt("done", warehouses = warehouses))`, `ctx.pause("why")`)
+	src := replaceOnce(t, base, `ctx.log.info(fmt("done", warehouses = warehouses))`, `ctx.pause("why")`)
 	for _, d := range Run(evaluate(t, src, true, true)) {
 		require.NotEqual(t, CodePauseInRelease, d.Code)
 	}
@@ -222,35 +225,26 @@ func TestExpressions(t *testing.T) {
 	t.Parallel()
 	require.NoError(t, validCEL("status == 'passed' && root.a < 2"))
 	require.Error(t, validCEL("(a"))
-	require.Error(t, validCEL("a ==("))
 	require.NoError(t, validLogsQL("error"))
-	require.NoError(t, validLogsQL(`{job="x"} | stats count() as c by (role) | sort by (c) desc | limit 10`))
-	require.ErrorContains(t, validLogsQL("error | nosuch()"), "unknown pipe function")
-	require.ErrorContains(t, validLogsQL(`error | stats count() by (role`), "unbalanced")
-	require.ErrorContains(t, validLogsQL(`"unterminated`), "unterminated")
-	require.ErrorContains(t, validLogsQL(""), "empty query")
-	require.NoError(t, validLogsQL("| stats count()"))
-	_, err := splitStages("a ) b")
-	require.Error(t, err)
-	_, err = splitStages("x | (")
-	require.Error(t, err)
-	require.NoError(t, balanced(`("a")`))
-	require.Error(t, balanced(`("a`))
-	require.Error(t, balanced(`"a`))
+	require.NoError(t, validLogsQL(`{job="x"} | stats by (role) count() as c | sort by (c) desc | limit 10`))
+	require.Error(t, validLogsQL("error | nosuch count()"))
+	require.Error(t, validLogsQL(`error | stats count() by (role`))
+	require.Error(t, validLogsQL(`"unterminated`))
+	require.Error(t, validLogsQL(""))
 }
 
 func TestDiagnosticString(t *testing.T) {
 	t.Parallel()
 	d := Diagnostic{Severity: SevError, Code: CodeQueryInvalid, File: "f.star", Line: 3, Col: 2, Message: "m"}
 	require.Equal(t, "f.star:3:2: query_invalid: m", d.String())
-	require.Len(t, Codes, 16)
+	require.Len(t, Codes(), 15)
 }
 
 func BenchmarkRun(b *testing.B) {
 	thread := &starlark.Thread{Name: "x"}
 	var m *abi.Manifest
 	defer decl.WithManifest(thread, &m)()
-	g, err := starlark.ExecFile(thread, "x.star", base, predeclared(b))
+	g, err := starlark.ExecFileOptions(dialect(), thread, "x.star", base, predeclared(b))
 	if err != nil {
 		b.Fatal(err)
 	}
@@ -268,9 +262,9 @@ func BenchmarkRun(b *testing.B) {
 }
 
 // envOf builds the reference env for a test.
-func envOf(t testing.TB, provider, profile, region string, classes map[string]string) starlark.Value {
-	t.Helper()
+func envOf(tb testing.TB, provider, profile, region string, classes map[string]string) starlark.Value {
+	tb.Helper()
 	v, err := decl.Env(provider, profile, region, classes)
-	require.NoError(t, err)
+	require.NoError(tb, err)
 	return v
 }

@@ -1,11 +1,14 @@
 package abi
 
 import (
+	"errors"
 	"fmt"
+	"strings"
 	"time"
 
-	schemapb "github.com/gopherex/schemapb/go/schemapb"
 	"go.starlark.net/starlark"
+
+	schemapb "github.com/gopherex/schemapb/go/schemapb"
 
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/version"
 )
@@ -13,6 +16,12 @@ import (
 // The Go shapes a test declaration resolves to. Code (stand, run, lambdas,
 // widget trees) stays a Starlark value: the pipeline interpreter executes it;
 // everything the core reads without executing is plain data.
+
+// Errors of the manifest's own checks.
+var (
+	errVersionShape = errors.New("is not X.Y.Z or X.Y.Z-rc.N")
+	errABIRange     = errors.New("the core's ABI is")
+)
 
 // Position is where a value was created.
 type Position struct {
@@ -37,26 +46,29 @@ type Manifest struct {
 // ABI the core can run. The pack builtin and every publish run it.
 func (m *Manifest) Check() error {
 	if _, err := version.Parse(m.Version); err != nil {
-		return fmt.Errorf("version %q is not X.Y.Z or X.Y.Z-rc.N", m.Version)
+		return fmt.Errorf("version %q: %w", m.Version, errVersionShape)
 	}
+
 	if m.ABI < 1 || m.ABI > ABI {
-		return fmt.Errorf("abi %d: the core's ABI is %d, a package requires 1..%d", m.ABI, ABI, ABI)
+		return fmt.Errorf("abi %d: %w %d, a package requires 1..%d", m.ABI, errABIRange, ABI, ABI)
 	}
+
 	return nil
 }
 
 // PreRelease reports whether the version is X.Y.Z-rc.N.
 func (m Manifest) PreRelease() bool {
 	_, pre := splitVersion(m.Version)
+
 	return pre != ""
 }
 
-func splitVersion(v string) (base, pre string) {
-	for i := 0; i+3 < len(v); i++ {
-		if v[i] == '-' && v[i+1] == 'r' && v[i+2] == 'c' && v[i+3] == '.' {
-			return v[:i], v[i+1:]
-		}
+// splitVersion is a version without and with its rc part.
+func splitVersion(v string) (string, string) {
+	if at := strings.Index(v, "-rc."); at >= 0 {
+		return v[:at], v[at+1:]
 	}
+
 	return v, ""
 }
 
@@ -157,6 +169,18 @@ type Rule struct {
 	Key  string `json:"key"`
 }
 
+// Surfaces of pages(...), by the name they are declared and read under.
+const (
+	SurfaceRow      = "row"
+	SurfaceResults  = "results"
+	SurfaceOverview = "overview"
+	SurfaceSidebar  = "sidebar"
+	SurfaceReport   = "report"
+	SurfaceCard     = "card"
+	SurfaceTile     = "tile"
+	SurfaceCompare  = "compare"
+)
+
 // Pages holds the surfaces; a nil field takes its default (§13.1).
 type Pages struct {
 	Row      starlark.Value
@@ -170,50 +194,56 @@ type Pages struct {
 }
 
 // Surfaces are the pages fields by name.
-var Surfaces = []string{"row", "results", "overview", "sidebar", "report", "card", "tile", "compare"}
+func Surfaces() []string {
+	return []string{
+		SurfaceRow, SurfaceResults, SurfaceOverview, SurfaceSidebar,
+		SurfaceReport, SurfaceCard, SurfaceTile, SurfaceCompare,
+	}
+}
 
 // Set sets a surface's value.
-func (p *Pages) Set(name string, v starlark.Value) {
+func (p *Pages) Set(name string, value starlark.Value) {
 	switch name {
-	case "row":
-		p.Row = v
-	case "results":
-		p.Results = v
-	case "overview":
-		p.Overview = v
-	case "sidebar":
-		p.Sidebar = v
-	case "report":
-		p.Report = v
-	case "card":
-		p.Card = v
-	case "tile":
-		p.Tile = v
-	case "compare":
-		p.Compare = v
+	case SurfaceRow:
+		p.Row = value
+	case SurfaceResults:
+		p.Results = value
+	case SurfaceOverview:
+		p.Overview = value
+	case SurfaceSidebar:
+		p.Sidebar = value
+	case SurfaceReport:
+		p.Report = value
+	case SurfaceCard:
+		p.Card = value
+	case SurfaceTile:
+		p.Tile = value
+	case SurfaceCompare:
+		p.Compare = value
 	}
 }
 
 // Get returns a surface's value by name (nil = default).
 func (p Pages) Get(name string) starlark.Value {
 	switch name {
-	case "row":
+	case SurfaceRow:
 		return p.Row
-	case "results":
+	case SurfaceResults:
 		return p.Results
-	case "overview":
+	case SurfaceOverview:
 		return p.Overview
-	case "sidebar":
+	case SurfaceSidebar:
 		return p.Sidebar
-	case "report":
+	case SurfaceReport:
 		return p.Report
-	case "card":
+	case SurfaceCard:
 		return p.Card
-	case "tile":
+	case SurfaceTile:
 		return p.Tile
-	case "compare":
+	case SurfaceCompare:
 		return p.Compare
 	}
+
 	return nil
 }
 
@@ -244,6 +274,7 @@ func (t *Test) Address() string {
 	if t.Pack == nil {
 		return t.Key
 	}
+
 	return t.Pack.Name + "@" + t.Pack.Version + "/" + t.Key
 }
 
@@ -254,6 +285,7 @@ func (t *Test) Input(key string) *Input {
 			return in
 		}
 	}
+
 	return nil
 }
 
@@ -264,6 +296,7 @@ func (t *Test) Step(key string) *Step {
 			return s
 		}
 	}
+
 	return nil
 }
 
@@ -274,6 +307,7 @@ func (t *Test) Measure(key string) *Measure {
 			return m
 		}
 	}
+
 	return nil
 }
 
@@ -383,6 +417,7 @@ func (s *Stand) Role(key string) *Role {
 			return r
 		}
 	}
+
 	return nil
 }
 
@@ -393,6 +428,7 @@ func (s *Stand) Service(key string) *Service {
 			return r
 		}
 	}
+
 	return nil
 }
 
@@ -402,23 +438,26 @@ func (s *Stand) Keys() []string {
 	for _, r := range s.Roles {
 		out = append(out, r.Key)
 	}
+
 	for _, r := range s.Services {
 		out = append(out, r.Key)
 	}
+
 	for _, r := range s.Jobs {
 		out = append(out, r.Key)
 	}
+
 	return out
 }
 
 // Reserved are the st keys the platform keeps (§7.3).
-var Reserved = []string{"env", "machines", "links"}
+func Reserved() []string { return []string{"env", "machines", "links"} }
 
-// Sizes is the nominal class ladder (§10.1); mems are the memory profiles.
-var (
-	Sizes = []string{"xs", "s", "m", "l", "xl", "xxl", "3xl"}
-	Mems  = []string{"highcpu", "standard", "highmem"}
-)
+// Sizes is the nominal class ladder (§10.1); Mems are the memory profiles.
+func Sizes() []string { return []string{"xs", "s", "m", "l", "xl", "xxl", "3xl"} }
+
+// Mems are the memory profiles.
+func Mems() []string { return []string{"highcpu", "standard", "highmem"} }
 
 // KeyPattern is the shape of every key: [a-z][a-z0-9_]*.
 const KeyPattern = `^[a-z][a-z0-9_]*$`

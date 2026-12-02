@@ -81,10 +81,12 @@ func (p Param) Render() string {
 	case p.KwArgs:
 		name = "**" + name
 	}
+
 	s := name + ": " + p.Type.String()
 	if p.Optional() && !p.Variadic && !p.KwArgs {
 		s += " = " + p.Default
 	}
+
 	return s
 }
 
@@ -103,6 +105,7 @@ func (b *Builtin) Signature() string {
 	for i, p := range b.Params {
 		parts[i] = p.Render()
 	}
+
 	return b.Name + "(" + strings.Join(parts, ", ") + ") -> " + b.Result.String()
 }
 
@@ -129,6 +132,7 @@ func Method(name string, params []Param, result *Type, doc string) *Attr {
 	for i, p := range params {
 		types[i] = p.Type
 	}
+
 	return &Attr{Name: name, Type: Fn(types, result), Doc: doc, Method: true}
 }
 
@@ -151,6 +155,7 @@ func (m *Module) Builtin(name string) (*Builtin, bool) {
 			return b, true
 		}
 	}
+
 	return nil, false
 }
 
@@ -161,6 +166,7 @@ func (m *Module) Object(name string) (*ObjectType, bool) {
 			return o, true
 		}
 	}
+
 	return nil, false
 }
 
@@ -174,19 +180,22 @@ type Registry struct {
 // NewRegistry indexes the modules: core modules and provider modules are
 // found by their load name.
 func NewRegistry(modules []*Module, providers map[string]*Module) *Registry {
-	r := &Registry{Modules: modules, Providers: providers, byName: map[string]*Module{}}
+	registry := &Registry{Modules: modules, Providers: providers, byName: map[string]*Module{}}
 	for _, m := range modules {
-		r.byName[m.Name] = m
+		registry.byName[m.Name] = m
 	}
+
 	for name, m := range providers {
-		r.byName[ProviderPrefix+name] = m
+		registry.byName[ProviderPrefix+name] = m
 	}
-	return r
+
+	return registry
 }
 
 // Module returns a module by its load name (`@test`, `@provider/yandex`).
 func (r *Registry) Module(name string) (*Module, bool) {
 	m, ok := r.byName[name]
+
 	return m, ok
 }
 
@@ -196,6 +205,7 @@ func (r *Registry) Builtin(module, name string) (*Builtin, bool) {
 	if !ok {
 		return nil, false
 	}
+
 	return m.Builtin(name)
 }
 
@@ -206,11 +216,12 @@ func (r *Registry) ObjectType(name string) (*ObjectType, bool) {
 			return o, true
 		}
 	}
+
 	return nil, false
 }
 
 // Default returns the full ABI registry.
-func Default() *Registry { return NewRegistry(modules, nil) }
+func Default() *Registry { return NewRegistry(Modules(), nil) }
 
 // Error is a wrong use of the ABI by Starlark code.
 type Error struct {
@@ -224,7 +235,9 @@ func (e *Error) Error() string { return e.Message }
 // and the plain builtins.
 func Exports(m *Module) []string {
 	seen := map[string]bool{}
+
 	var out []string
+
 	for _, b := range m.Builtins {
 		name, _, _ := strings.Cut(b.Name, ".")
 		if !seen[name] {
@@ -232,5 +245,6 @@ func Exports(m *Module) []string {
 			out = append(out, name)
 		}
 	}
+
 	return out
 }

@@ -17,6 +17,7 @@ import (
 // The worker is this test binary re-executed (the standard helper-process
 // pattern); the pool's arguments end with "--", the rest go to Main.
 func TestHelperProcess(t *testing.T) {
+	t.Parallel()
 	if os.Getenv("GO_WANT_HELPER_PROCESS") != "1" {
 		return
 	}
@@ -45,23 +46,26 @@ func pool(tb testing.TB, size int, memoryMB int, timeout time.Duration) *Pool {
 	return p
 }
 
-func f(path, content string) host.File {
-	hf, err := host.NewFile(path, []byte(content))
-	if err != nil {
-		panic(err)
-	}
-	return hf
+func f(tb testing.TB, path, content string) host.File {
+	tb.Helper()
+
+	file, err := host.NewFile(path, []byte(content))
+	require.NoError(tb, err)
+
+	return file
 }
 
 const packSrc = `pack(name = "stroppy/x", version = "0.1.0", abi = 1, exports = ["x.star"], locales = "locales")`
 
-func goodPackage() host.Closure {
+func goodPackage(tb testing.TB) host.Closure {
+	tb.Helper()
+
 	c := host.Closure{}
 	v, _ := version.Parse("0.1.0")
 	m, _ := version.ParseModule("stroppy/x@v0")
 	c.Put(m, v, map[string]host.File{
-		"pack.star": f("pack.star", packSrc),
-		"x.star": f("x.star", `
+		"pack.star": f(tb, "pack.star", packSrc),
+		"x.star": f(tb, "x.star", `
 warehouses = input.int("warehouses", min = 1, default = 10)
 s_run = step("run")
 tps = measure("tps", unit = "reqps", better = "higher")
@@ -72,15 +76,15 @@ def run(ctx, i, st):
     ctx.step(s_run)
 x = test("x", inputs = [warehouses], stand = stand, steps = [s_run], measures = [tps], run = run)
 `),
-		"x_test.star": f("x_test.star", `
+		"x_test.star": f(tb, "x_test.star", `
 load("@testing", "t")
 load("x.star", "x")
 def test_one_node():
     st = t.stand(x)
     t.eq(st.db.count, 1)
 `),
-		"locales/en.json": f("locales/en.json", `{"tests.x": "x", "inputs.warehouses": "w", "steps.run": "r", "measures.tps": "t"}`),
-		"locales/ru.json": f("locales/ru.json", `{"tests.x": "x", "inputs.warehouses": "w", "steps.run": "r", "measures.tps": "t"}`),
+		"locales/en.json": f(tb, "locales/en.json", `{"tests.x": "x", "inputs.warehouses": "w", "steps.run": "r", "measures.tps": "t"}`),
+		"locales/ru.json": f(tb, "locales/ru.json", `{"tests.x": "x", "inputs.warehouses": "w", "steps.run": "r", "measures.tps": "t"}`),
 	})
 	return c
 }
@@ -93,22 +97,22 @@ func pkg() version.Module {
 func TestPoolEvaluate(t *testing.T) {
 	t.Parallel()
 	p := pool(t, 2, 0, time.Minute)
-	resp, err := p.Do(context.Background(), Request{Op: OpEvaluate, Closure: goodPackage(), Package: pkg()})
+	resp, err := p.Do(context.Background(), Request{Op: OpEvaluate, Closure: goodPackage(t), Package: pkg()})
 	require.NoError(t, err)
 	require.True(t, resp.OK, "error=%q eval=%+v", resp.Error, resp.Eval)
 	require.Equal(t, "stroppy/x", resp.Eval.Pack.Name)
 	require.Len(t, resp.Eval.Tests, 1)
 	require.Equal(t, "0.1.0", resp.Eval.Pack.Version)
 
-	resp, err = p.Do(context.Background(), Request{Op: OpTest, Closure: goodPackage(), Package: pkg()})
+	resp, err = p.Do(context.Background(), Request{Op: OpTest, Closure: goodPackage(t), Package: pkg()})
 	require.NoError(t, err)
 	require.True(t, resp.OK, "error=%q test=%+v", resp.Error, resp.Test)
 	require.Len(t, resp.Test.Tests, 1)
 	require.True(t, resp.Test.Tests[0].OK)
 
 	// A bad package answers with diagnostics, not an error.
-	c := goodPackage()
-	c["stroppy/x@v0"].Files["x.star"] = f("x.star", `
+	c := goodPackage(t)
+	c["stroppy/x@v0"].Files["x.star"] = f(t, "x.star", `
 def stand(i, env):
     return []
 x = test("x", inputs = [], stand = stand, run = stand, steps = [step("Bad Key")])
@@ -135,8 +139,8 @@ func codes(diags []check.Diagnostic) []string {
 func TestPoolTimeoutReplacesWorker(t *testing.T) {
 	t.Parallel()
 	p := pool(t, 1, 0, 2*time.Second)
-	c := goodPackage()
-	c["stroppy/x@v0"].Files["x.star"] = f("x.star", `
+	c := goodPackage(t)
+	c["stroppy/x@v0"].Files["x.star"] = f(t, "x.star", `
 def spin():
     while True:
         pass
@@ -145,7 +149,7 @@ spin()
 	_, err := p.Do(context.Background(), Request{Op: OpEvaluate, Closure: c, Package: pkg(), Limits: host.Limits{MaxSteps: 0, Timeout: time.Hour}})
 	require.ErrorContains(t, err, "context deadline")
 	// The worker was killed; the next request gets a fresh one.
-	resp, err := p.Do(context.Background(), Request{Op: OpEvaluate, Closure: goodPackage(), Package: pkg()})
+	resp, err := p.Do(context.Background(), Request{Op: OpEvaluate, Closure: goodPackage(t), Package: pkg()})
 	require.NoError(t, err)
 	require.True(t, resp.OK)
 }
@@ -153,13 +157,15 @@ spin()
 func TestPoolConcurrency(t *testing.T) {
 	t.Parallel()
 	p := pool(t, 2, 0, time.Minute)
+	closure := goodPackage(t)
+
 	var wg sync.WaitGroup
 	errs := make(chan error, 8)
 	for i := 0; i < 8; i++ {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			resp, err := p.Do(context.Background(), Request{Op: OpTest, Closure: goodPackage(), Package: pkg()})
+			resp, err := p.Do(context.Background(), Request{Op: OpTest, Closure: closure, Package: pkg()})
 			if err != nil {
 				errs <- err
 				return
@@ -188,8 +194,8 @@ func TestPoolMemoryLimit(t *testing.T) {
 		t.Skip("rlimit is a Linux kernel facility; the CI runner may forbid it")
 	}
 	p := pool(t, 1, 512, time.Minute)
-	c := goodPackage()
-	c["stroppy/x@v0"].Files["x.star"] = f("x.star", `
+	c := goodPackage(t)
+	c["stroppy/x@v0"].Files["x.star"] = f(t, "x.star", `
 big = "x" * (2 * 1024 * 1024 * 1024)
 `)
 	// The Go runtime dies on a failed mmap (not a panic), so the worker
@@ -203,21 +209,13 @@ big = "x" * (2 * 1024 * 1024 * 1024)
 	require.False(t, resp.OK)
 }
 
-func messages(diags []check.Diagnostic) string {
-	var out string
-	for _, d := range diags {
-		out += d.Message + ";"
-	}
-	return out
-}
-
 // The worker caps its own response: an oversized answer becomes a typed
 // error instead of an unbounded line.
 func TestWorkerOutputCap(t *testing.T) {
 	t.Parallel()
 	p := pool(t, 1, 0, time.Minute)
-	c := goodPackage()
-	c["stroppy/x@v0"].Files["x.star"] = f("x.star", `
+	c := goodPackage(t)
+	c["stroppy/x@v0"].Files["x.star"] = f(t, "x.star", `
 def stand(i, env):
     return []
 big = "x" * 200000
@@ -242,9 +240,9 @@ func TestParentOutputCap(t *testing.T) {
 		Env: []string{"GO_WANT_HELPER_PROCESS=1"},
 	})
 	defer p.Close()
-	_, err = p.Do(context.Background(), Request{Op: OpEvaluate, Closure: goodPackage(), Package: pkg(), Limits: host.Limits{MaxSteps: 5_000_000, Timeout: time.Second}})
+	_, err = p.Do(context.Background(), Request{Op: OpEvaluate, Closure: goodPackage(t), Package: pkg(), Limits: host.Limits{MaxSteps: 5_000_000, Timeout: time.Second}})
 	require.ErrorContains(t, err, "exceeds 1024 bytes")
-	resp, err := p.Do(context.Background(), Request{Op: OpEvaluate, Closure: goodPackage(), Package: pkg(), Limits: host.Limits{MaxSteps: 5_000_000, Timeout: time.Second}})
+	resp, err := p.Do(context.Background(), Request{Op: OpEvaluate, Closure: goodPackage(t), Package: pkg(), Limits: host.Limits{MaxSteps: 5_000_000, Timeout: time.Second}})
 	require.ErrorContains(t, err, "exceeds 1024 bytes")
 	require.Nil(t, resp)
 }
@@ -253,7 +251,7 @@ func TestClosedPool(t *testing.T) {
 	t.Parallel()
 	p := pool(t, 1, 0, time.Minute)
 	p.Close()
-	_, err := p.Do(context.Background(), Request{Op: OpEvaluate, Closure: goodPackage(), Package: pkg()})
+	_, err := p.Do(context.Background(), Request{Op: OpEvaluate, Closure: goodPackage(t), Package: pkg()})
 	require.ErrorContains(t, err, "closed")
 	p.Close()
 }
@@ -261,7 +259,7 @@ func TestClosedPool(t *testing.T) {
 func BenchmarkPoolRoundTrip(b *testing.B) {
 	p := pool(b, 1, 0, time.Minute)
 	for b.Loop() {
-		if _, err := p.Do(context.Background(), Request{Op: OpTest, Closure: goodPackage(), Package: pkg()}); err != nil {
+		if _, err := p.Do(context.Background(), Request{Op: OpTest, Closure: goodPackage(b), Package: pkg()}); err != nil {
 			b.Fatal(err)
 		}
 	}

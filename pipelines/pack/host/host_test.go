@@ -15,22 +15,23 @@ import (
 )
 
 // file builds a closure file without a path: the map key names it.
-func file(content string) File {
-	f, err := NewFile("x.star", []byte(content))
-	if err != nil {
-		panic(err)
-	}
-	f.Path = ""
-	return f
+func file(tb testing.TB, content string) File {
+	tb.Helper()
+
+	built, err := NewFile("x.star", []byte(content))
+	require.NoError(tb, err)
+	built.Path = ""
+
+	return built
 }
 
-func files(kv map[string]string) map[string]File {
+func files(tb testing.TB, kv map[string]string) map[string]File {
+	tb.Helper()
+
 	out := map[string]File{}
 	for p, c := range kv {
 		f, err := NewFile(p, []byte(c))
-		if err != nil {
-			panic(err)
-		}
+		require.NoError(tb, err)
 		out[p] = f
 	}
 	return out
@@ -94,14 +95,16 @@ def test_broken():
     t.eq(1, 2)
 `
 
-func closure() Closure {
+func closure(tb testing.TB) Closure {
+	tb.Helper()
+
 	v0, _ := version.Parse("0.12.0")
 	v1, _ := version.Parse("0.1.0")
 	std, _ := version.ParseModule("stroppy/std@v0")
 	x, _ := version.ParseModule("stroppy/x@v0")
 	c := Closure{}
-	c.Put(std, v0, files(map[string]string{"stroppy.star": stdSrc}))
-	c.Put(x, v1, files(map[string]string{
+	c.Put(std, v0, files(tb, map[string]string{"stroppy.star": stdSrc}))
+	c.Put(x, v1, files(tb, map[string]string{
 		"pack.star": packSrc, "x.star": xSrc, "helper.star": helperSrc, "x_test.star": xTestSrc,
 		"locales/en.json": locales["en"], "locales/ru.json": locales["ru"],
 		"testdata/stand.json": golden,
@@ -186,7 +189,7 @@ func codes(diags []check.Diagnostic) []string {
 func TestEvaluate(t *testing.T) {
 	t.Parallel()
 	h := New(nil, Limits{MaxSteps: 1_000_000, Timeout: time.Minute})
-	res, err := h.Evaluate(closure(), pkg())
+	res, err := h.Evaluate(closure(t), pkg())
 	require.NoError(t, err)
 	require.Equal(t, []string{"not_in_test"}, codes(res.Diagnostics), "%v", res.Diagnostics)
 	require.Equal(t, "stroppy/x", res.Pack.Name)
@@ -201,8 +204,8 @@ func TestEvaluate(t *testing.T) {
 	require.Contains(t, string(raw), `"version":"0.1.0"`)
 
 	// The extra step is referenced nowhere: passing it in steps clears the diagnostic.
-	c := closure()
-	f := file(strings.Replace(xSrc, "steps = [s_run]", "steps = [s_run, s_extra]", 1))
+	c := closure(t)
+	f := file(t, strings.Replace(xSrc, "steps = [s_run]", "steps = [s_run, s_extra]", 1))
 	c[pkg().String()].Files["x.star"] = f
 	res, err = h.Evaluate(c, pkg())
 	require.NoError(t, err)
@@ -217,44 +220,44 @@ func TestEvaluateErrors(t *testing.T) {
 		mutate func(c Closure)
 		code   string
 	}{
-		{"no pack call", func(c Closure) { c[pkg().String()].Files["pack.star"] = file(`x = 1`) }, check.CodeEvalFailed},
-		{"syntax error", func(c Closure) { c[pkg().String()].Files["x.star"] = file("def :") }, check.CodeEvalFailed},
+		{"no pack call", func(c Closure) { c[pkg().String()].Files["pack.star"] = file(t, `x = 1`) }, check.CodeEvalFailed},
+		{"syntax error", func(c Closure) { c[pkg().String()].Files["x.star"] = file(t, "def :") }, check.CodeEvalFailed},
 		{"name mismatch", func(c Closure) {
-			c[pkg().String()].Files["pack.star"] = file(strings.Replace(packSrc, "stroppy/x", "stroppy/y", 1))
+			c[pkg().String()].Files["pack.star"] = file(t, strings.Replace(packSrc, "stroppy/x", "stroppy/y", 1))
 		}, check.CodeEvalFailed},
 		{"version mismatch", func(c Closure) {
-			c[pkg().String()].Files["pack.star"] = file(strings.Replace(packSrc, "0.1.0", "0.2.0", 1))
+			c[pkg().String()].Files["pack.star"] = file(t, strings.Replace(packSrc, "0.1.0", "0.2.0", 1))
 		}, check.CodeEvalFailed},
 		{"missing locale", func(c Closure) { delete(c[pkg().String()].Files, "locales/ru.json") }, check.CodeLocaleInvalid},
-		{"bad locale", func(c Closure) { c[pkg().String()].Files["locales/en.json"] = file("{") }, check.CodeLocaleInvalid},
+		{"bad locale", func(c Closure) { c[pkg().String()].Files["locales/en.json"] = file(t, "{") }, check.CodeLocaleInvalid},
 		{"missing dep", func(c Closure) { delete(c, "stroppy/std@v0") }, check.CodeEvalFailed},
 		{"missing file in dep", func(c Closure) { delete(c["stroppy/std@v0"].Files, "stroppy.star") }, check.CodeEvalFailed},
-		{"no test is a library, not an error", func(c Closure) { c[pkg().String()].Files["x.star"] = file("x = 1") }, ""},
+		{"no test is a library, not an error", func(c Closure) { c[pkg().String()].Files["x.star"] = file(t, "x = 1") }, ""},
 		{"expected not a duration", func(c Closure) {
-			f := file(strings.Replace(xSrc, "seconds(double(i.warehouses))", "double(i.warehouses)", 1))
+			f := file(t, strings.Replace(xSrc, "seconds(double(i.warehouses))", "double(i.warehouses)", 1))
 			c[pkg().String()].Files["x.star"] = f
 		}, check.CodeEvalFailed},
 		{"stand error", func(c Closure) {
-			f := file(strings.Replace(xSrc, "role(\"db\", count = double(1)", "role(\"db\", count = \"two\"", 1))
+			f := file(t, strings.Replace(xSrc, "role(\"db\", count = double(1)", "role(\"db\", count = \"two\"", 1))
 			c[pkg().String()].Files["x.star"] = f
 		}, check.CodeEvalFailed},
 		{"unknown module", func(c Closure) {
-			f := file("load(\"@nope\", \"x\")")
+			f := file(t, "load(\"@nope\", \"x\")")
 			c[pkg().String()].Files["x.star"] = f
 		}, check.CodeEvalFailed},
 		{"unknown provider", func(c Closure) {
-			f := file("load(\"@provider/yandex\", \"bucket\")")
+			f := file(t, "load(\"@provider/yandex\", \"bucket\")")
 			c[pkg().String()].Files["x.star"] = f
 		}, check.CodeEvalFailed},
 		{"foreign module not in closure", func(c Closure) {
-			f := file("load(\"acme/other@v0/x.star\", \"x\")")
+			f := file(t, "load(\"acme/other@v0/x.star\", \"x\")")
 			c[pkg().String()].Files["x.star"] = f
 		}, check.CodeEvalFailed},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			c := closure()
+			c := closure(t)
 			tc.mutate(c)
 			h := New(nil, Limits{MaxSteps: 1_000_000, Timeout: time.Minute})
 			res, err := h.Evaluate(c, pkg())
@@ -272,8 +275,8 @@ func TestEvaluateErrors(t *testing.T) {
 
 func TestLimits(t *testing.T) {
 	t.Parallel()
-	c := closure()
-	f := file(strings.Replace(xSrc, "def run(ctx, i, st):", "def spin():\n    while True:\n        pass\nspin()\ndef run(ctx, i, st):", 1))
+	c := closure(t)
+	f := file(t, strings.Replace(xSrc, "def run(ctx, i, st):", "def spin():\n    while True:\n        pass\nspin()\ndef run(ctx, i, st):", 1))
 	c[pkg().String()].Files["x.star"] = f
 	steps := New(nil, Limits{MaxSteps: 10_000, Timeout: time.Minute})
 	res, err := steps.Evaluate(c, pkg())
@@ -295,8 +298,8 @@ func TestLimits(t *testing.T) {
 
 func TestTestPackage(t *testing.T) {
 	t.Parallel()
-	h := New(nil, DefaultLimits)
-	res, err := h.TestPackage(closure(), pkg(), "")
+	h := New(nil, DefaultLimits())
+	res, err := h.TestPackage(closure(t), pkg(), "")
 	require.NoError(t, err)
 	require.Empty(t, res.Diagnostics, "%v", res.Diagnostics)
 	byName := map[string]TestCase{}
@@ -315,7 +318,7 @@ func TestTestPackage(t *testing.T) {
 	root := t.TempDir()
 	require.NoError(t, os.MkdirAll(filepath.Join(root, "testdata"), 0o755))
 	require.NoError(t, os.WriteFile(filepath.Join(root, "testdata", "stand.json"), []byte("{}"), 0o644))
-	res, err = h.TestPackage(closure(), pkg(), root)
+	res, err = h.TestPackage(closure(t), pkg(), root)
 	require.NoError(t, err)
 	for _, tc := range res.Tests {
 		if tc.Name == "test_golden" {
@@ -327,9 +330,9 @@ func TestTestPackage(t *testing.T) {
 
 func TestTestPackageBroken(t *testing.T) {
 	t.Parallel()
-	h := New(nil, DefaultLimits)
-	c := closure()
-	c[pkg().String()].Files["x_test.star"] = file("load(\"nope.star\", \"x\")")
+	h := New(nil, DefaultLimits())
+	c := closure(t)
+	c[pkg().String()].Files["x_test.star"] = file(t, "load(\"nope.star\", \"x\")")
 	res, err := h.TestPackage(c, pkg(), "")
 	require.NoError(t, err)
 	require.Len(t, res.Diagnostics, 1)
@@ -340,7 +343,7 @@ func TestTestPackageBroken(t *testing.T) {
 func TestModuleJSON(t *testing.T) {
 	t.Parallel()
 	v, _ := version.Parse("0.12.0-rc.1")
-	m := Module{Version: v, Files: files(map[string]string{"a.star": "x = 1"})}
+	m := Module{Version: v, Files: files(t, map[string]string{"a.star": "x = 1"})}
 	raw, err := json.Marshal(m)
 	require.NoError(t, err)
 	require.Contains(t, string(raw), `"version":"0.12.0-rc.1"`)
@@ -350,9 +353,9 @@ func TestModuleJSON(t *testing.T) {
 }
 
 func BenchmarkEvaluate(b *testing.B) {
-	h := New(nil, DefaultLimits)
+	h := New(nil, DefaultLimits())
 	for b.Loop() {
-		res, err := h.Evaluate(closure(), pkg())
+		res, err := h.Evaluate(closure(b), pkg())
 		if err != nil {
 			b.Fatal(err)
 		}

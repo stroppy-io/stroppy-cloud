@@ -6,6 +6,7 @@
 package ctx
 
 import (
+	"errors"
 	"fmt"
 
 	"go.starlark.net/starlark"
@@ -14,12 +15,25 @@ import (
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/builtins"
 )
 
+// probeLatency is the fake's answer to a network probe, in milliseconds.
+const probeLatency = 0.2
+
 // Action is one recorded call.
 type Action struct {
 	Kind string // step, container, fail, ...
 	Pos  abi.Position
 	Args starlark.StringDict
 }
+
+// Errors of the fake.
+var (
+	errCtxNotRecord = errors.New("ctx module is not a record")
+	errWantStarted  = errors.New("wait.done: job: want a started container")
+	errParallelFns  = errors.New("parallel: fns: want list")
+	errRecordDict   = errors.New("record: values: want dict")
+	errNotMeasure   = errors.New("is not a measure")
+	errWantNumber   = errors.New("want a number")
+)
 
 // Fake is the recording ctx of a test.
 type Fake struct {
@@ -40,29 +54,23 @@ func NewFake() *Fake {
 // Actions are the recorded calls in order.
 func (f *Fake) Actions() []Action { return f.actions }
 
-// Steps are the keys of the steps ctx.step was called with.
-func (f *Fake) Steps() []string {
-	var out []string
-	for _, a := range f.actions {
-		if a.Kind == "step" {
-			o, _ := builtins.AsObject(a.Args["s"], abi.TStep)
-			out = append(out, o.Key())
-		}
+// keysOf is the keys of the objects an argument names, over the actions of a kind.
+func (f *Fake) keysOf(kind, arg, typ string) []string {
+	out := make([]string, 0, len(f.actions))
+
+	for _, action := range f.Of(kind) {
+		obj, _ := builtins.AsObject(action.Args[arg], typ)
+		out = append(out, obj.Key())
 	}
+
 	return out
 }
 
+// Steps are the keys of the steps ctx.step was called with.
+func (f *Fake) Steps() []string { return f.keysOf("step", "s", abi.TStep) }
+
 // Failures are the keys ctx.fail was called with.
-func (f *Fake) Failures() []string {
-	var out []string
-	for _, a := range f.actions {
-		if a.Kind == "fail" {
-			o, _ := builtins.AsObject(a.Args["failure"], abi.TFailure)
-			out = append(out, o.Key())
-		}
-	}
-	return out
-}
+func (f *Fake) Failures() []string { return f.keysOf("fail", "failure", abi.TFailure) }
 
 // FailedWith reports whether ctx.fail was called with the key.
 func (f *Fake) FailedWith(key string) bool {
@@ -71,118 +79,153 @@ func (f *Fake) FailedWith(key string) bool {
 			return true
 		}
 	}
+
 	return false
 }
 
 // Of returns the actions of a kind.
 func (f *Fake) Of(kind string) []Action {
 	var out []Action
-	for _, a := range f.actions {
-		if a.Kind == kind {
-			out = append(out, a)
+
+	for _, action := range f.actions {
+		if action.Kind == kind {
+			out = append(out, action)
 		}
 	}
+
 	return out
 }
 
 // Saved are the files ctx.save stored: file key -> content.
 func (f *Fake) Saved() map[string]starlark.Value {
 	out := map[string]starlark.Value{}
-	for _, a := range f.Of("save") {
-		o, _ := builtins.AsObject(a.Args["file"], abi.TFile)
-		out[o.Key()] = a.Args["content"]
+
+	for _, action := range f.Of("save") {
+		file, _ := builtins.AsObject(action.Args["file"], abi.TFile)
+		out[file.Key()] = action.Args["content"]
 	}
+
 	return out
 }
 
 // Records are the ctx.record calls: measure key -> value per call.
 func (f *Fake) Records() []map[string]starlark.Value {
 	var out []map[string]starlark.Value
-	for _, a := range f.Of("record") {
-		m := map[string]starlark.Value{}
-		d, ok := a.Args["values"].(*starlark.Dict)
-		if !ok {
+
+	for _, action := range f.Of("record") {
+		values := map[string]starlark.Value{}
+
+		dict, isDict := action.Args["values"].(*starlark.Dict)
+		if !isDict {
 			continue
 		}
-		for _, kv := range d.Items() {
-			if o, ok := builtins.AsObject(kv[0], abi.TMeasure); ok {
-				m[o.Key()] = kv[1]
+
+		for _, item := range dict.Items() {
+			if measure, isMeasure := builtins.AsObject(item[0], abi.TMeasure); isMeasure {
+				values[measure.Key()] = item[1]
 			}
 		}
-		out = append(out, m)
+
+		out = append(out, values)
 	}
+
 	return out
 }
 
 // Impls are the recording bodies of every ctx primitive.
 func (f *Fake) Impls() builtins.Impls {
-	m := builtins.Impls{}
+	impls := builtins.Impls{}
+
 	record := func(kind string) func(thread *starlark.Thread, a map[string]starlark.Value) (starlark.Value, error) {
 		return func(thread *starlark.Thread, a map[string]starlark.Value) (starlark.Value, error) {
 			f.actions = append(f.actions, Action{Kind: kind, Pos: builtins.Pos(thread), Args: a})
+
 			return starlark.None, nil
 		}
 	}
-	for _, kind := range []string{"step", "sleep", "snapshot", "pause", "wait.tcp", "wait.ready", "wait.until", "files.write"} {
-		m[abi.ModCtx+".ctx."+kind] = record(kind)
+
+	plain := []string{"step", "sleep", "snapshot", "pause", "wait.tcp", "wait.ready", "wait.until", "files.write"}
+	for _, kind := range plain {
+		impls[abi.ModCtx+".ctx."+kind] = record(kind)
 	}
+
 	for _, lvl := range []string{"debug", "info", "warn", "error"} {
-		m[abi.ModCtx+".ctx.log."+lvl] = record("log." + lvl)
+		impls[abi.ModCtx+".ctx.log."+lvl] = record("log." + lvl)
 	}
-	m[abi.ModCtx+".ctx.container"] = f.container("container")
-	m[abi.ModCtx+".ctx.start"] = f.start
-	m[abi.ModCtx+".ctx.wait.done"] = f.waitDone
-	m[abi.ModCtx+".ctx.command"] = f.container("command")
-	m[abi.ModCtx+".ctx.file.read"] = f.fileRead
-	m[abi.ModCtx+".ctx.net.probe"] = f.probe
-	m[abi.ModCtx+".ctx.parallel"] = f.parallel
-	m[abi.ModCtx+".ctx.record"] = f.record
-	m[abi.ModCtx+".ctx.save"] = record("save")
-	m[abi.ModCtx+".ctx.fail"] = f.fail
-	return m
+
+	impls[abi.ModCtx+".ctx.container"] = f.container("container")
+	impls[abi.ModCtx+".ctx.start"] = f.start
+	impls[abi.ModCtx+".ctx.wait.done"] = f.waitDone
+	impls[abi.ModCtx+".ctx.command"] = f.container("command")
+	impls[abi.ModCtx+".ctx.file.read"] = f.fileRead
+	impls[abi.ModCtx+".ctx.net.probe"] = f.probe
+	impls[abi.ModCtx+".ctx.parallel"] = f.parallel
+	impls[abi.ModCtx+".ctx.record"] = f.record
+	impls[abi.ModCtx+".ctx.save"] = record("save")
+	impls[abi.ModCtx+".ctx.fail"] = f.fail
+
+	return impls
 }
 
 // fail records the failure and aborts the run as the interpreter does:
-// the thread is cancelled with the failure's key, so nothing after the
+// the thread is canceled with the failure's key, so nothing after the
 // call runs.
 func (f *Fake) fail(thread *starlark.Thread, a map[string]starlark.Value) (starlark.Value, error) {
 	f.actions = append(f.actions, Action{Kind: "fail", Pos: builtins.Pos(thread), Args: a})
-	o, _ := builtins.AsObject(a["failure"], abi.TFailure)
-	thread.Cancel("fail: " + o.Key())
+	failure, _ := builtins.AsObject(a["failure"], abi.TFailure)
+	thread.Cancel("fail: " + failure.Key())
+
 	return starlark.None, nil
 }
 
 // Value is the ctx record Starlark code calls.
 func (f *Fake) Value() (starlark.Value, error) {
 	impls := f.Impls()
+
 	module, err := builtins.Module(abi.Default(), impls, abi.ModCtx)
 	if err != nil {
 		return nil, err
 	}
-	o, ok := builtins.AsObject(module["ctx"], abi.TCtx)
-	if !ok {
-		return nil, fmt.Errorf("ctx module is not a record")
+
+	record, isRecord := builtins.AsObject(module["ctx"], abi.TCtx)
+	if !isRecord {
+		return nil, errCtxNotRecord
 	}
-	builtins.SetPayload(o, f)
-	return o, nil
+
+	builtins.SetPayload(record, f)
+
+	return record, nil
 }
 
+// result is the fake's answer to a container or command.
 func result(ok bool, code int, out string) starlark.Value {
-	return builtins.NewObject(abi.TResult, "", starlark.StringDict{
-		"ok": starlark.Bool(ok), "exit_code": starlark.MakeInt(code), "stderr_tail": starlark.String(""), "out": starlark.String(out),
-	}, nil, nil, abi.Position{})
+	fields := starlark.StringDict{
+		"ok": starlark.Bool(ok), "exit_code": starlark.MakeInt(code),
+		"stderr_tail": starlark.String(""), "out": starlark.String(out),
+	}
+
+	return builtins.NewObject(abi.TResult, "", fields, nil, nil, abi.Position{})
 }
 
-func (f *Fake) container(kind string) func(thread *starlark.Thread, a map[string]starlark.Value) (starlark.Value, error) {
+// recordAction appends a call to the record.
+func (f *Fake) recordAction(thread *starlark.Thread, kind string, a map[string]starlark.Value) {
+	f.actions = append(f.actions, Action{Kind: kind, Pos: builtins.Pos(thread), Args: a})
+}
+
+func (f *Fake) container(kind string) func(
+	thread *starlark.Thread, a map[string]starlark.Value,
+) (starlark.Value, error) {
 	return func(thread *starlark.Thread, a map[string]starlark.Value) (starlark.Value, error) {
-		f.actions = append(f.actions, Action{Kind: kind, Pos: builtins.Pos(thread), Args: a})
+		f.recordAction(thread, kind, a)
 		out, _ := starlark.AsString(a["out"])
+
 		return result(f.ExitCode == 0, f.ExitCode, out), nil
 	}
 }
 
 func (f *Fake) start(thread *starlark.Thread, a map[string]starlark.Value) (starlark.Value, error) {
-	f.actions = append(f.actions, Action{Kind: "start", Pos: builtins.Pos(thread), Args: a})
+	f.recordAction(thread, "start", a)
+
 	return builtins.NewObject(abi.TJobHandle, "", a, nil, &Job{}, builtins.Pos(thread)), nil
 }
 
@@ -190,48 +233,57 @@ func (f *Fake) start(thread *starlark.Thread, a map[string]starlark.Value) (star
 type Job struct{}
 
 func (f *Fake) waitDone(thread *starlark.Thread, a map[string]starlark.Value) (starlark.Value, error) {
-	f.actions = append(f.actions, Action{Kind: "wait.done", Pos: builtins.Pos(thread), Args: a})
-	j, ok := builtins.AsObject(a["job"], abi.TJobHandle)
-	out := ""
-	if !ok {
-		return nil, fmt.Errorf("wait.done: job: want a started container")
+	f.recordAction(thread, "wait.done", a)
+
+	job, isJob := builtins.AsObject(a["job"], abi.TJobHandle)
+	if !isJob {
+		return nil, errWantStarted
 	}
-	if true {
-		out, _ = starlark.AsString(j.Field("out"))
-	}
+
+	out, _ := starlark.AsString(job.Field("out"))
+
 	return result(f.ExitCode == 0, f.ExitCode, out), nil
 }
 
 func (f *Fake) fileRead(thread *starlark.Thread, a map[string]starlark.Value) (starlark.Value, error) {
-	f.actions = append(f.actions, Action{Kind: "file.read", Pos: builtins.Pos(thread), Args: a})
+	f.recordAction(thread, "file.read", a)
 	path, _ := starlark.AsString(a["path"])
 	text, ok := f.Files[path]
+
 	fields := starlark.StringDict{"ok": starlark.Bool(ok), "text": starlark.String(text), "error": starlark.String("")}
 	if !ok {
 		fields["error"] = starlark.String("no such file: " + path)
 	}
+
 	return builtins.NewObject(abi.TFileResult, "", fields, nil, nil, builtins.Pos(thread)), nil
 }
 
 func (f *Fake) probe(thread *starlark.Thread, a map[string]starlark.Value) (starlark.Value, error) {
-	f.actions = append(f.actions, Action{Kind: "net.probe", Pos: builtins.Pos(thread), Args: a})
-	return builtins.NewObject(abi.TProbe, "", starlark.StringDict{"ok": starlark.True, "latency_ms": starlark.Float(0.2)}, nil, nil, builtins.Pos(thread)), nil
+	f.recordAction(thread, "net.probe", a)
+
+	fields := starlark.StringDict{"ok": starlark.True, "latency_ms": starlark.Float(probeLatency)}
+
+	return builtins.NewObject(abi.TProbe, "", fields, nil, nil, builtins.Pos(thread)), nil
 }
 
 func (f *Fake) parallel(thread *starlark.Thread, a map[string]starlark.Value) (starlark.Value, error) {
-	f.actions = append(f.actions, Action{Kind: "parallel", Pos: builtins.Pos(thread), Args: a})
-	fns, ok := builtins.AsList(a["fns"])
-	if !ok {
-		return nil, fmt.Errorf("parallel: fns: want list")
+	f.recordAction(thread, "parallel", a)
+
+	fns, isList := builtins.AsList(a["fns"])
+	if !isList {
+		return nil, errParallelFns
 	}
+
 	out := make([]starlark.Value, 0, fns.Len())
 	for i := range fns.Len() {
-		v, err := starlark.Call(thread, fns.Index(i), nil, nil)
+		value, err := starlark.Call(thread, fns.Index(i), nil, nil)
 		if err != nil {
-			return nil, err
+			return nil, fmt.Errorf("parallel: fn %d: %w", i, err)
 		}
-		out = append(out, v)
+
+		out = append(out, value)
 	}
+
 	return starlark.NewList(out), nil
 }
 
@@ -239,26 +291,30 @@ func (f *Fake) record(thread *starlark.Thread, a map[string]starlark.Value) (sta
 	if err := checkMeasures(a["values"]); err != nil {
 		return nil, err
 	}
-	f.actions = append(f.actions, Action{Kind: "record", Pos: builtins.Pos(thread), Args: a})
+
+	f.recordAction(thread, "record", a)
+
 	return starlark.None, nil
 }
 
 // checkMeasures refuses a value keyed by anything but a declared measure:
 // the same rule the run follows (§7.3).
 func checkMeasures(v starlark.Value) error {
-	d, ok := v.(*starlark.Dict)
-	if !ok {
-		return fmt.Errorf("record: values: want dict")
+	dict, isDict := v.(*starlark.Dict)
+	if !isDict {
+		return errRecordDict
 	}
-	for _, kv := range d.Items() {
-		o, ok := builtins.AsObject(kv[0], abi.TMeasure)
-		if !ok {
-			return fmt.Errorf("record: %s is not a measure", kv[0])
+
+	for _, item := range dict.Items() {
+		_, isMeasure := builtins.AsObject(item[0], abi.TMeasure)
+		if !isMeasure {
+			return fmt.Errorf("record: %s: %w", item[0], errNotMeasure)
 		}
-		_ = o
-		if _, ok := builtins.Number(kv[1]); !ok {
-			return fmt.Errorf("record: %s: got %s, want a number", kv[0], kv[1].Type())
+
+		if _, isNumber := builtins.Number(item[1]); !isNumber {
+			return fmt.Errorf("record: %s: got %s: %w", item[0], item[1].Type(), errWantNumber)
 		}
 	}
+
 	return nil
 }

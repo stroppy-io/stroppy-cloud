@@ -5,6 +5,7 @@ package builtins
 
 import (
 	cmps "cmp"
+	"errors"
 	"fmt"
 	"hash/fnv"
 	"sort"
@@ -13,8 +14,24 @@ import (
 
 	"go.starlark.net/lib/json"
 	"go.starlark.net/starlark"
+	"go.starlark.net/syntax"
 
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/abi"
+)
+
+// Token names of the binary and comparison operators (kept apart from
+// syntax's tokens so the value types stay small).
+type syntaxToken = syntax.Token
+
+const (
+	tokenAdd = syntax.PLUS
+	tokenSub = syntax.MINUS
+	tokenEQL = syntax.EQL
+	tokenNEQ = syntax.NEQ
+	tokenLT  = syntax.LT
+	tokenLE  = syntax.LE
+	tokenGT  = syntax.GT
+	tokenGE  = syntax.GE
 )
 
 // Object is a value created by an ABI constructor (step, measure, role, a
@@ -36,6 +53,7 @@ func NewObject(typ, key string, fields, attrs starlark.StringDict, payload any, 
 	if attrs == nil {
 		attrs = starlark.StringDict{}
 	}
+
 	return &Object{typ: typ, key: key, fields: fields, attrs: attrs, payload: payload, pos: pos}
 }
 
@@ -47,15 +65,18 @@ func (o *Object) String() string {
 	if o.key != "" {
 		return fmt.Sprintf("<%s %q>", o.typ, o.key)
 	}
+
 	keys := make([]string, 0, len(o.fields))
 	for k := range o.fields {
 		keys = append(keys, k)
 	}
+
 	sort.Strings(keys)
+
 	return fmt.Sprintf("<%s {%s}>", o.typ, strings.Join(keys, ", "))
 }
 
-// Freeze is a no-op: objects are built frozen.
+// Freeze is a no-operator: objects are built frozen.
 func (o *Object) Freeze() {}
 
 // Truth is always true.
@@ -65,31 +86,37 @@ func (o *Object) Truth() starlark.Bool { return starlark.True }
 func (o *Object) Hash() (uint32, error) {
 	h := fnv.New32a()
 	fmt.Fprint(h, o)
+
 	return h.Sum32(), nil
 }
 
 // Attr returns a method (which wins over a same-named constructor argument,
 // as measure.series over its series argument) or a field.
 func (o *Object) Attr(name string) (starlark.Value, error) {
-	if v, ok := o.attrs[name]; ok {
-		return v, nil
+	if value, ok := o.attrs[name]; ok {
+		return value, nil
 	}
-	if v, ok := o.fields[name]; ok {
-		return v, nil
+
+	if value, ok := o.fields[name]; ok {
+		return value, nil
 	}
+
 	return nil, nil
 }
 
 // AttrNames lists fields then attributes.
 func (o *Object) AttrNames() []string {
 	names := make([]string, 0, len(o.fields)+len(o.attrs))
-	for n := range o.fields {
-		names = append(names, n)
+	for name := range o.fields {
+		names = append(names, name)
 	}
-	for n := range o.attrs {
-		names = append(names, n)
+
+	for name := range o.attrs {
+		names = append(names, name)
 	}
+
 	sort.Strings(names)
+
 	return names
 }
 
@@ -105,10 +132,10 @@ func (o *Object) Field(name string) starlark.Value { return o.fields[name] }
 // Payload is the typed shape.
 func (o *Object) Payload() any { return o.payload }
 
-// SetAttrs adds attributes (built after the object: methods bound to it).
+// SetAttrs adds attributes (built after the object: methods bound to iter).
 func (o *Object) SetAttrs(attrs starlark.StringDict) {
-	for k, v := range attrs {
-		o.attrs[k] = v
+	for k, value := range attrs {
+		o.attrs[k] = value
 	}
 }
 
@@ -118,7 +145,8 @@ func (o *Object) Pos() abi.Position { return o.pos }
 // Iterate yields (name, value) pairs like a struct's items().
 func (o *Object) Iterate() starlark.Iterator {
 	names := o.AttrNames()
-	return &objectIterator{names: names, i: 0, o: o}
+
+	return &objectIterator{names: names, o: o}
 }
 
 type objectIterator struct {
@@ -127,24 +155,26 @@ type objectIterator struct {
 	o     *Object
 }
 
-func (it *objectIterator) Next(p *starlark.Value) bool {
-	if it.i >= len(it.names) {
+func (iter *objectIterator) Next(out *starlark.Value) bool {
+	if iter.i >= len(iter.names) {
 		return false
 	}
-	n := it.names[it.i]
-	v := it.o.fields[n]
-	if v == nil {
-		v = it.o.attrs[n]
+
+	name := iter.names[iter.i]
+
+	value := iter.o.fields[name]
+	if value == nil {
+		value = iter.o.attrs[name]
 	}
-	*p = starlark.Tuple{starlark.String(n), v}
-	it.i++
+
+	*out = starlark.Tuple{starlark.String(name), value}
+	iter.i++
+
 	return true
 }
 
-func (it *objectIterator) Done() {}
+func (iter *objectIterator) Done() {}
 
-// SetPayload attaches the Go payload to an object value; false when the
-// value is not an object.
 // SetPayload attaches the Go payload to an object value.
 func SetPayload(o *Object, payload any) { o.payload = payload }
 
@@ -152,64 +182,76 @@ func SetPayload(o *Object, payload any) { o.payload = payload }
 func PayloadOf(o *Object) any { return o.payload }
 
 // AsObject casts a value to an Object of the wanted type name.
-func AsObject(v starlark.Value, typ string) (*Object, bool) {
-	if o, ok := v.(*Object); ok {
+func AsObject(value starlark.Value, typ string) (*Object, bool) {
+	if o, ok := value.(*Object); ok {
 		return o, o.typ == typ
 	}
+
 	return nil, false
 }
 
 // AsList reads a list value (false for tuples and anything else).
-func AsList(v starlark.Value) (*starlark.List, bool) {
-	if l, ok := v.(*starlark.List); ok {
+func AsList(value starlark.Value) (*starlark.List, bool) {
+	if l, ok := value.(*starlark.List); ok {
 		return l, true
 	}
+
 	return nil, false
 }
 
 // AsPayload reads an object's payload as T when the value is an object
 // carrying exactly that type (a column object carries a widget).
-func AsPayload[T any](v starlark.Value) (T, bool) {
+func AsPayload[T any](value starlark.Value) (T, bool) {
 	var zero T
-	if o, ok := v.(*Object); ok && o != nil {
-		if p, is := o.payload.(T); is {
-			return p, true
+
+	if o, ok := value.(*Object); ok && o != nil {
+		if out, is := o.payload.(T); is {
+			return out, true
 		}
 	}
+
 	return zero, false
 }
 
 // PayloadAs reads an object's payload as T: the type the object's kind
 // carries (a step carries *abi.Step), so a miss is a programming error
 // reported as such.
-func PayloadAs[T any](v starlark.Value) (T, error) {
+func PayloadAs[T any](value starlark.Value) (T, error) {
 	var zero T
-	if p, ok := AsPayload[T](v); ok {
-		return p, nil
+
+	if out, ok := AsPayload[T](value); ok {
+		return out, nil
 	}
-	return zero, fmt.Errorf("internal: %s carries another payload", v.Type())
+
+	return zero, fmt.Errorf("internal: %s %w", value.Type(), errOtherPayload)
 }
 
 // ObjectsOf lists the objects of a type in an iterable (list or tuple).
-func ObjectsOf(v starlark.Value, typ string) ([]*Object, error) {
-	it := starlark.Iterate(v)
-	if it == nil {
-		return nil, fmt.Errorf("expected a list of %s, got %s", typ, v.Type())
+func ObjectsOf(value starlark.Value, typ string) ([]*Object, error) {
+	iter := starlark.Iterate(value)
+	if iter == nil {
+		return nil, fmt.Errorf("%w a list of %s, got %s", errExpected, typ, value.Type())
 	}
-	defer it.Done()
-	var out []*Object
-	var e starlark.Value
-	for it.Next(&e) {
-		o, ok := AsObject(e, typ)
+	defer iter.Done()
+
+	var (
+		out  []*Object
+		elem starlark.Value
+	)
+
+	for iter.Next(&elem) {
+		o, ok := AsObject(elem, typ)
 		if !ok {
-			return nil, fmt.Errorf("expected %s, got %s", typ, e.Type())
+			return nil, fmt.Errorf("%w %s, got %s", errExpected, typ, elem.Type())
 		}
+
 		out = append(out, o)
 	}
+
 	return out, nil
 }
 
-// Duration is the duration type: minutes(n), seconds(n); a string where a
+// Duration is the duration type: minutes(name), seconds(name); a string where a
 // duration is expected is a type error.
 type Duration struct {
 	D time.Duration
@@ -221,24 +263,32 @@ func NewDuration(d time.Duration) *Duration { return &Duration{D: d} }
 // Type is "duration".
 func (d *Duration) Type() string { return abi.TDuration }
 
-// Freeze is a no-op.
+// Freeze is a no-operator.
 func (d *Duration) Freeze() {}
 
 // Truth is nonzero.
 func (d *Duration) Truth() starlark.Bool { return starlark.Bool(d.D != 0) }
 
 // Hash hashes the nanoseconds.
-func (d *Duration) Hash() (uint32, error) { return starlark.MakeInt64(int64(d.D)).Hash() }
+func (d *Duration) Hash() (uint32, error) {
+	hash, err := starlark.MakeInt64(int64(d.D)).Hash()
+	if err != nil {
+		return 0, fmt.Errorf("duration: %w", err)
+	}
+
+	return hash, nil
+}
 
 // String renders like Go.
 func (d *Duration) String() string { return d.D.String() }
 
 // Compare orders durations.
-func (d *Duration) CompareSameType(op syntaxToken, y starlark.Value, depth int) (bool, error) {
-	if other, ok := y.(*Duration); ok {
-		return threeway(op, cmps.Compare(d.D, other.D)), nil
+func (d *Duration) CompareSameType(operator syntaxToken, right starlark.Value, _ int) (bool, error) {
+	if other, isDuration := right.(*Duration); isDuration {
+		return threeway(operator, cmps.Compare(d.D, other.D)), nil
 	}
-	return false, fmt.Errorf("duration compared with %s", y.Type())
+
+	return false, fmt.Errorf("duration %w %s", errComparedWith, right.Type())
 }
 
 // Attr exposes seconds and minutes as numbers.
@@ -249,6 +299,7 @@ func (d *Duration) Attr(name string) (starlark.Value, error) {
 	case "minutes":
 		return starlark.Float(d.D.Minutes()), nil
 	}
+
 	return nil, nil
 }
 
@@ -256,79 +307,102 @@ func (d *Duration) Attr(name string) (starlark.Value, error) {
 func (d *Duration) AttrNames() []string { return []string{"minutes", "seconds"} }
 
 // Binary adds and subtracts durations; a string operand is refused.
-func (d *Duration) Binary(op syntaxToken, y starlark.Value, side starlark.Side) (starlark.Value, error) {
+func (d *Duration) Binary(operator syntaxToken, right starlark.Value, side starlark.Side) (starlark.Value, error) {
 	if side == starlark.Right {
 		return nil, nil
 	}
-	var o *Duration
-	switch other := y.(type) {
-	case *Duration:
-		o = other
-	default:
-		if op == tokenSub || op == tokenAdd {
-			return nil, fmt.Errorf("unsupported binary op: duration %s %s (a duration is minutes(n) or seconds(n), not a string)", op, y.Type())
+
+	other, isDuration := right.(*Duration)
+	if !isDuration {
+		if operator == tokenSub || operator == tokenAdd {
+			return nil, fmt.Errorf(
+				"%w: duration %s %s (a duration is minutes(n) or seconds(n), not a string)",
+				errUnsupportedBinary, operator, right.Type(),
+			)
 		}
+
 		return nil, nil
 	}
-	if op == tokenAdd {
-		return NewDuration(d.D + o.D), nil
-	}
-	if op == tokenSub {
-		return NewDuration(d.D - o.D), nil
-	}
-	return nil, nil
-}
 
-// comparisons maps a comparison token to its test on a three-way result.
-var comparisons = map[syntaxToken]func(cmp int) bool{
-	tokenEQL: func(c int) bool { return c == 0 },
-	tokenNEQ: func(c int) bool { return c != 0 },
-	tokenLT:  func(c int) bool { return c < 0 },
-	tokenLE:  func(c int) bool { return c <= 0 },
-	tokenGT:  func(c int) bool { return c > 0 },
-	tokenGE:  func(c int) bool { return c >= 0 },
+	switch operator {
+	case tokenAdd:
+		return NewDuration(d.D + other.D), nil
+	case tokenSub:
+		return NewDuration(d.D - other.D), nil
+	default:
+		return nil, nil
+	}
 }
 
 // threeway evaluates a comparison from a three-way result.
-func threeway(op syntaxToken, cmp int) bool {
-	if test, ok := comparisons[op]; ok {
-		return test(cmp)
+func threeway(operator syntaxToken, cmp int) bool {
+	switch operator {
+	case tokenEQL:
+		return cmp == 0
+	case tokenNEQ:
+		return cmp != 0
+	case tokenLT:
+		return cmp < 0
+	case tokenLE:
+		return cmp <= 0
+	case tokenGT:
+		return cmp > 0
+	case tokenGE:
+		return cmp >= 0
+	default:
+		return false
 	}
-	return false
 }
 
-// struct(**kwargs) is a frozen record: the way std returns a value with
-// attributes (stroppy.release(...), cols).
-func structBuiltin(thread *starlark.Thread, _ *starlark.Builtin, args starlark.Tuple, kwargs []starlark.Tuple) (starlark.Value, error) {
+// Errors of the value types.
+var (
+	errStructPositional  = errors.New("struct: unexpected positional arguments")
+	errOtherPayload      = errors.New("carries another payload")
+	errExpected          = errors.New("expected")
+	errComparedWith      = errors.New("compared with")
+	errUnsupportedBinary = errors.New("unsupported binary op")
+)
+
+// structBuiltin is struct(**kwargs): a frozen record, the way std returns
+// a value with attributes (stroppy.release(...), cols).
+func structBuiltin(
+	thread *starlark.Thread, _ *starlark.Builtin, args starlark.Tuple, kwargs []starlark.Tuple,
+) (starlark.Value, error) {
 	if len(args) > 0 {
-		return nil, fmt.Errorf("struct: unexpected positional arguments")
+		return nil, errStructPositional
 	}
+
 	fields := starlark.StringDict{}
+
 	for _, kv := range kwargs {
 		name, _ := starlark.AsString(kv[0])
 		fields[name] = kv[1]
 	}
+
 	return NewObject(abi.TStruct, "", fields, nil, nil, Pos(thread)), nil
 }
+
+// callerFrame is the frame below Pos's own: a call from Go outside any
+// Starlark frame has no position to report.
+const callerFrame = 2
 
 // Pos is the current Starlark position of the thread (zero when called
 // from Go outside any Starlark frame).
 func Pos(thread *starlark.Thread) abi.Position {
-	if thread.CallStackDepth() < 2 {
+	if thread.CallStackDepth() < callerFrame {
 		return abi.Position{}
 	}
-	p := thread.CallFrame(1).Pos
-	return abi.Position{File: p.Filename(), Line: int(p.Line), Col: int(p.Col)}
-}
 
-// jsonModule is the standard json module of go.starlark.net.
-func jsonModule() starlark.Value { return json.Module }
+	out := thread.CallFrame(1).Pos
+
+	return abi.Position{File: out.Filename(), Line: int(out.Line), Col: int(out.Col)}
+}
 
 // Predeclared returns the values every file sees besides the standard
 // builtins: struct and the standard json module.
 func Predeclared() starlark.StringDict {
 	return starlark.StringDict{
 		"struct": starlark.NewBuiltin("struct", structBuiltin),
-		"json":   jsonModule(),
+		"json":   json.Module,
 	}
 }

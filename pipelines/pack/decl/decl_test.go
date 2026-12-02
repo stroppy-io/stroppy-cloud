@@ -7,17 +7,26 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"go.starlark.net/starlark"
+	"go.starlark.net/syntax"
 
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/abi"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/builtins"
 )
 
+// floatEpsilon is the tolerance of a float comparison.
+const floatEpsilon = 1e-9
+
+// testDialect is the package file dialect the host evaluates with.
+func testDialect() *syntax.FileOptions {
+	return &syntax.FileOptions{Set: true, While: true, TopLevelControl: true}
+}
+
 // predeclared is what every package file sees: the declaring modules and
 // the standard struct/json.
-func predeclared(t testing.TB) starlark.StringDict {
-	t.Helper()
+func predeclared(tb testing.TB) starlark.StringDict {
+	tb.Helper()
 	mods, err := builtins.Modules(abi.Default(), Impls(), abi.ModPack, abi.ModTest, abi.ModStand, abi.ModSource, abi.ModUI)
-	require.NoError(t, err)
+	require.NoError(tb, err)
 	out := builtins.Predeclared()
 	for k, v := range mods {
 		out[k] = v
@@ -32,7 +41,7 @@ func exec(t *testing.T, src string) starlark.StringDict {
 	thread := &starlark.Thread{Name: "test"}
 	var m *abi.Manifest
 	defer WithManifest(thread, &m)()
-	g, err := starlark.ExecFile(thread, "tpcc.star", src, predeclared(t))
+	g, err := starlark.ExecFileOptions(testDialect(), thread, "tpcc.star", src, predeclared(t))
 	require.NoError(t, err)
 	if m != nil {
 		g["@pack"] = builtins.NewObject(abi.TManifest, "", nil, nil, m, m.Pos)
@@ -116,7 +125,7 @@ func TestModuleEvaluates(t *testing.T) {
 	require.Equal(t, "avg", tpcc.Measures[0].Result.Fn)
 	require.Equal(t, "measure", tpcc.Measures[0].Result.Over.Key)
 	require.Nil(t, tpcc.Measures[1].Series)
-	require.Equal(t, 5.0, *tpcc.Alerts[0].Above)
+	require.InDelta(t, 5.0, *tpcc.Alerts[0].Above, floatEpsilon)
 	require.Equal(t, time.Minute, tpcc.Alerts[0].Hold)
 	require.Equal(t, "warehouses", tpcc.Refusals[0].Field.Key)
 	require.Equal(t, "tpmc", tpcc.Ranks[0].Measure.Key)
@@ -163,7 +172,7 @@ func TestSchemaAndRecord(t *testing.T) {
 	require.NotEmpty(t, vr.GetErrors())
 	baked, vr, err := Validate(tpcc, map[string]any{"warehouses": 1000, "token": "x"})
 	require.NoError(t, err)
-	require.Len(t, vr.GetErrors(), 0)
+	require.Empty(t, vr.GetErrors())
 	rec, err := Record(baked)
 	require.NoError(t, err)
 	require.Equal(t, "1000", rec["warehouses"].String())
@@ -224,7 +233,7 @@ func TestStand(t *testing.T) {
 	g := exec(t, tpccSrc)
 	tpcc, _ := TestOf(g["tpcc"])
 	thread := &starlark.Thread{Name: "stand"}
-	rec := builtins.NewObject(abi.TI, "", starlark.StringDict{"replicas": starlark.MakeInt(2), "size": starlark.String("xl"), "version": starlark.String("17"), "warehouses": starlark.MakeInt(100)}, nil, nil, abi.Position{})
+	rec := builtins.NewObject(abi.TInputs, "", starlark.StringDict{"replicas": starlark.MakeInt(2), "size": starlark.String("xl"), "version": starlark.String("17"), "warehouses": starlark.MakeInt(100)}, nil, nil, abi.Position{})
 	decls, err := starlark.Call(thread, tpcc.Stand, starlark.Tuple{rec, envOf(t, "yandex", "prod", "ru-central1", map[string]string{"ssd": "network-ssd"})}, nil)
 	require.NoError(t, err)
 	st, err := StandOf(decls)
@@ -360,7 +369,7 @@ func TestErrors(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			_, err := starlark.ExecFile(&starlark.Thread{Name: "e"}, "e.star", tc.src, predeclared(t))
+			_, err := starlark.ExecFileOptions(testDialect(), &starlark.Thread{Name: "e"}, "e.star", tc.src, predeclared(t))
 			require.ErrorContains(t, err, tc.want)
 		})
 	}
@@ -427,7 +436,7 @@ func benchEval(b *testing.B) *abi.Test {
 	thread := &starlark.Thread{Name: "b"}
 	var m *abi.Manifest
 	defer WithManifest(thread, &m)()
-	g, err := starlark.ExecFile(thread, "tpcc.star", tpccSrc, predeclared(b))
+	g, err := starlark.ExecFileOptions(testDialect(), thread, "tpcc.star", tpccSrc, predeclared(b))
 	if err != nil {
 		b.Fatal(err)
 	}
@@ -464,7 +473,7 @@ func BenchmarkManifestOf(b *testing.B) {
 func BenchmarkStandOf(b *testing.B) {
 	tpcc := benchEval(b)
 	thread := &starlark.Thread{Name: "b"}
-	rec := builtins.NewObject(abi.TI, "", starlark.StringDict{"replicas": starlark.MakeInt(2), "size": starlark.String("xl"), "version": starlark.String("17"), "warehouses": starlark.MakeInt(100)}, nil, nil, abi.Position{})
+	rec := builtins.NewObject(abi.TInputs, "", starlark.StringDict{"replicas": starlark.MakeInt(2), "size": starlark.String("xl"), "version": starlark.String("17"), "warehouses": starlark.MakeInt(100)}, nil, nil, abi.Position{})
 	decls, err := starlark.Call(thread, tpcc.Stand, starlark.Tuple{rec, envOf(b, "yandex", "prod", "", nil)}, nil)
 	if err != nil {
 		b.Fatal(err)
@@ -477,9 +486,9 @@ func BenchmarkStandOf(b *testing.B) {
 }
 
 // envOf builds the reference env for a test.
-func envOf(t testing.TB, provider, profile, region string, classes map[string]string) starlark.Value {
-	t.Helper()
+func envOf(tb testing.TB, provider, profile, region string, classes map[string]string) starlark.Value {
+	tb.Helper()
 	v, err := Env(provider, profile, region, classes)
-	require.NoError(t, err)
+	require.NoError(tb, err)
 	return v
 }
