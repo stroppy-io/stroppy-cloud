@@ -19,6 +19,7 @@ import (
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/errs"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/abi"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/check"
+	packexec "github.com/stroppy-io/stroppy-cloud/pipelines/pack/exec"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/host"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/path"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/resolve"
@@ -414,6 +415,10 @@ func (s *Service) evaluate(
 	out := &PublishOutcome{}
 
 	eval, err := s.exec.Evaluate(ctx, closure, pkg)
+	if errors.Is(err, packexec.ErrWorkerDied) {
+		return outOfMemory(), nil, nil
+	}
+
 	if err != nil {
 		return nil, nil, errs.Wrap(errs.CodeUnavailable, "executor", err)
 	}
@@ -426,6 +431,10 @@ func (s *Service) evaluate(
 	}
 
 	tests, err := s.exec.Test(ctx, closure, pkg)
+	if errors.Is(err, packexec.ErrWorkerDied) {
+		return outOfMemory(), nil, nil
+	}
+
 	if err != nil {
 		return nil, nil, errs.Wrap(errs.CodeUnavailable, "executor", err)
 	}
@@ -441,6 +450,18 @@ func (s *Service) evaluate(
 	}
 
 	return out, eval.Tests, nil
+}
+
+// outOfMemory is the outcome of an evaluation the kernel killed for
+// memory: a typed refusal, not an outage.
+func outOfMemory() *PublishOutcome {
+	return &PublishOutcome{
+		Error: "the evaluation exceeded its memory and was killed",
+		Diagnostics: []check.Diagnostic{{
+			Severity: check.SevError, Code: check.CodeEvalFailed, File: host.PackFile,
+			Message: "the evaluation exceeded its memory and was killed",
+		}},
+	}
 }
 
 // failedTests is the diagnostic of every failed test case, nil when all

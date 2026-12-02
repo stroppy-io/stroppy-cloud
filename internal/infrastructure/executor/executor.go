@@ -26,8 +26,8 @@ type Config struct {
 	Worker []string
 	// Pool is the number of worker processes.
 	Pool int
-	// MemoryMB is a worker's Go heap limit (debug.SetMemoryLimit); the
-	// step and time limits are the hard bounds.
+	// MemoryMB is a worker's memory bound, enforced by the kernel; the
+	// step and time limits bound the run otherwise.
 	MemoryMB int
 	// Limits bound every evaluation inside the workers.
 	Limits host.Limits

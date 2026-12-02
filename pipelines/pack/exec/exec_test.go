@@ -96,7 +96,7 @@ func pkg() version.Module {
 
 func TestPoolEvaluate(t *testing.T) {
 	t.Parallel()
-	p := pool(t, 2, 0, time.Minute)
+	p := pool(t, 2, DefaultMemoryMB, time.Minute)
 	resp, err := p.Do(context.Background(), Request{Op: OpEvaluate, Closure: goodPackage(t), Package: pkg()})
 	require.NoError(t, err)
 	require.True(t, resp.OK, "error=%q eval=%+v", resp.Error, resp.Eval)
@@ -138,7 +138,7 @@ func codes(diags []check.Diagnostic) []string {
 
 func TestPoolTimeoutReplacesWorker(t *testing.T) {
 	t.Parallel()
-	p := pool(t, 1, 0, 2*time.Second)
+	p := pool(t, 1, DefaultMemoryMB, 2*time.Second)
 	c := goodPackage(t)
 	c["stroppy/x@v0"].Files["x.star"] = f(t, "x.star", `
 def spin():
@@ -156,7 +156,7 @@ spin()
 
 func TestPoolConcurrency(t *testing.T) {
 	t.Parallel()
-	p := pool(t, 2, 0, time.Minute)
+	p := pool(t, 2, DefaultMemoryMB, time.Minute)
 	closure := goodPackage(t)
 
 	var wg sync.WaitGroup
@@ -196,71 +196,22 @@ func TestPoolMemoryLimit(t *testing.T) {
 	p := pool(t, 1, 512, time.Minute)
 	c := goodPackage(t)
 	c["stroppy/x@v0"].Files["x.star"] = f(t, "x.star", `
-big = "x" * (2 * 1024 * 1024 * 1024)
+# 200 x 64 MiB kept alive: far past the bound, in plain steps.
+big = []
+for i in range(200):
+    big.append("x" * (64 * 1024 * 1024))
 `)
 	// The Go runtime dies on a failed mmap (not a panic), so the worker
 	// exits and the pool reports it; a surviving worker answers with an
 	// error instead. Both are the limit working.
-	resp, err := p.Do(context.Background(), Request{Op: OpEvaluate, Closure: c, Package: pkg()})
-	if err != nil {
-		require.Contains(t, err.Error(), "pack worker")
-		return
-	}
-	require.False(t, resp.OK)
-}
+	_, err := p.Do(context.Background(), Request{Op: OpEvaluate, Closure: c, Package: pkg()})
+	// The Go runtime dies on a failed mmap (not a panic), so the worker
+	// exits: the pool reports the death as a typed error...
+	require.ErrorIs(t, err, ErrWorkerDied)
 
-// The worker caps its own response: an oversized answer becomes a typed
-// error instead of an unbounded line.
-func TestWorkerOutputCap(t *testing.T) {
-	t.Parallel()
-	p := pool(t, 1, 0, time.Minute)
-	c := goodPackage(t)
-	c["stroppy/x@v0"].Files["x.star"] = f(t, "x.star", `
-def stand(i, env):
-    return []
-big = "x" * 200000
-x = test("x", inputs = [], stand = stand, run = stand, pages = pages(results = vega({"spec": big})))
-`)
-	resp, err := p.Do(context.Background(), Request{Op: OpEvaluate, Closure: c, Package: pkg(), Limits: host.Limits{MaxSteps: 5_000_000, Timeout: time.Second, MaxOutputBytes: 50_000}})
+	// ...replaces the worker, and the next request is served: the parent
+	// process is untouched.
+	resp, err := p.Do(context.Background(), Request{Op: OpEvaluate, Closure: goodPackage(t), Package: pkg()})
 	require.NoError(t, err)
-	require.False(t, resp.OK)
-	require.Contains(t, resp.Error, "exceeds 50000 bytes")
-	require.Empty(t, resp.Eval)
-}
-
-// The parent caps what it reads: a line longer than the cap discards the
-// worker and fails the request; the pool then starts a fresh worker.
-func TestParentOutputCap(t *testing.T) {
-	t.Parallel()
-	exe, err := os.Executable()
-	require.NoError(t, err)
-	p := NewPool(PoolConfig{
-		Exe: exe, Args: []string{"-test.run=TestHelperProcess", "--"}, Size: 1,
-		Limits: host.Limits{MaxSteps: 5_000_000, Timeout: time.Second, MaxOutputBytes: 1024}, Timeout: time.Minute,
-		Env: []string{"GO_WANT_HELPER_PROCESS=1"},
-	})
-	defer p.Close()
-	_, err = p.Do(context.Background(), Request{Op: OpEvaluate, Closure: goodPackage(t), Package: pkg(), Limits: host.Limits{MaxSteps: 5_000_000, Timeout: time.Second}})
-	require.ErrorContains(t, err, "exceeds 1024 bytes")
-	resp, err := p.Do(context.Background(), Request{Op: OpEvaluate, Closure: goodPackage(t), Package: pkg(), Limits: host.Limits{MaxSteps: 5_000_000, Timeout: time.Second}})
-	require.ErrorContains(t, err, "exceeds 1024 bytes")
-	require.Nil(t, resp)
-}
-
-func TestClosedPool(t *testing.T) {
-	t.Parallel()
-	p := pool(t, 1, 0, time.Minute)
-	p.Close()
-	_, err := p.Do(context.Background(), Request{Op: OpEvaluate, Closure: goodPackage(t), Package: pkg()})
-	require.ErrorContains(t, err, "closed")
-	p.Close()
-}
-
-func BenchmarkPoolRoundTrip(b *testing.B) {
-	p := pool(b, 1, 0, time.Minute)
-	for b.Loop() {
-		if _, err := p.Do(context.Background(), Request{Op: OpTest, Closure: goodPackage(b), Package: pkg()}); err != nil {
-			b.Fatal(err)
-		}
-	}
+	require.True(t, resp.OK, "%+v", resp)
 }

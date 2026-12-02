@@ -20,30 +20,29 @@ const Subcommand = "pack-exec"
 // its files fits many times over.
 const inputBufferSize = 16 << bitsPerMB
 
-// Main is the pack-exec subcommand's entry: the memory limit is applied
-// first, then requests are read until EOF.
+// errMemoryRequired refuses a worker without a memory bound: the limit
+// is never disabled, only sized.
+var errMemoryRequired = errors.New("pack worker: --memory-mb is required")
+
+// Main is the pack-exec subcommand's entry: the kernel-enforced memory
+// limit is applied first, then requests are read until EOF.
 func Main(args []string, stdin io.Reader, stdout io.Writer) error {
 	fs := flag.NewFlagSet(Subcommand, flag.ContinueOnError)
 
-	memory := fs.Int("memory-mb", 0, "heap limit of the worker, MB")
+	memory := fs.Int("memory-mb", 0, "memory limit of the worker, MB (required: the kernel enforces it)")
 	if err := fs.Parse(args); err != nil {
 		return fmt.Errorf("pack worker: flags: %w", err)
 	}
 
-	setMemoryLimit(*memory)
+	if *memory <= 0 {
+		return errMemoryRequired
+	}
+
+	if err := setMemoryLimit(*memory); err != nil {
+		return err
+	}
 
 	return loop(stdin, stdout)
-}
-
-// setMemoryLimit bounds the worker's heap: the collector keeps it under the
-// limit or fails the process trying. An address-space limit (RLIMIT_AS)
-// was measured unusable for a Go process: the runtime's own reservations
-// vary with ASLR, so a worker died at start under 6 GB and ran under 2 GB
-// on the same machine; the steps and time limits stay the hard bounds.
-func setMemoryLimit(megabytes int) {
-	if megabytes > 0 {
-		debug.SetMemoryLimit(int64(megabytes) << bitsPerMB)
-	}
 }
 
 // loop reads requests until EOF, one response line per request.

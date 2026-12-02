@@ -32,6 +32,9 @@ const (
 var (
 	errPoolClosed = errors.New("pack pool is closed")
 	errExceeds    = errors.New("exceeds")
+	// ErrWorkerDied is a worker that exited before answering: it ran past
+	// its memory limit or crashed. The pool replaced it.
+	ErrWorkerDied = errors.New("pack worker died")
 )
 
 // bitsPerMB shifts a megabyte count into bytes.
@@ -68,7 +71,8 @@ type PoolConfig struct {
 	Size int
 	// Limits bound every evaluation inside the workers.
 	Limits host.Limits
-	// MemoryMB is a worker's Go heap limit (debug.SetMemoryLimit).
+	// MemoryMB is a worker's memory bound, enforced by the kernel
+	// (RLIMIT_DATA); the collector's limit sits just under it.
 	MemoryMB int
 	// Timeout bounds one request; zero = the evaluation limits' timeout
 	// plus a minute.
@@ -76,6 +80,9 @@ type PoolConfig struct {
 	// Env is appended to the workers' environment.
 	Env []string
 }
+
+// DefaultMemoryMB is a worker's memory bound when the caller names none.
+const DefaultMemoryMB = 2048
 
 // Pool is the worker process pool. A worker process lives as long as the
 // pool and is killed explicitly: never tied to one request's context.
@@ -161,9 +168,7 @@ func (p *Pool) Do(ctx context.Context, req Request) (*Response, error) {
 
 	resp, err := p.roundTrip(ctx, wrk, req)
 	if err != nil {
-		if derr := p.discard(wrk); derr != nil {
-			return nil, errors.Join(err, derr)
-		}
+		p.discard(wrk)
 
 		return nil, err
 	}
@@ -238,16 +243,14 @@ func (p *Pool) unreserve() {
 
 func (p *Pool) release(wrk *worker) { p.idle <- wrk }
 
-func (p *Pool) discard(wrk *worker) error {
-	if err := errors.Join(wrk.stdin.Close(), wrk.cmd.Process.Kill()); err != nil {
-		return err
-	}
+// discard frees the worker's slot and kills it. A dead worker's stdin
+// fails to close; that is expected, and the slot is freed regardless: a
+// leaked slot is a pool that waits forever (measured: every later request
+// hung after one worker died).
+func (p *Pool) discard(wrk *worker) {
+	p.unreserve()
 
-	p.mu.Lock()
-	p.seen--
-	p.mu.Unlock()
-
-	return nil
+	_ = errors.Join(wrk.stdin.Close(), wrk.cmd.Process.Kill())
 }
 
 func (p *Pool) roundTrip(ctx context.Context, wrk *worker, req Request) (*Response, error) {
@@ -273,7 +276,8 @@ func (p *Pool) roundTrip(ctx context.Context, wrk *worker, req Request) (*Respon
 	select {
 	case err := <-done:
 		if err != nil {
-			return nil, fmt.Errorf("pack worker: write: %w", err)
+			// The pipe is gone: the worker exited before the request landed.
+			return nil, fmt.Errorf("%w: write: %w", ErrWorkerDied, err)
 		}
 	case <-ctx.Done():
 		return nil, fmt.Errorf("pack worker: %w", ctx.Err())
@@ -295,14 +299,15 @@ func (p *Pool) roundTrip(ctx context.Context, wrk *worker, req Request) (*Respon
 		}
 
 		if err != nil {
-			answers <- read{err: fmt.Errorf("pack worker: read: %w", err)}
+			// EOF or a broken pipe: the worker exited before answering.
+			answers <- read{err: fmt.Errorf("%w: read: %w", ErrWorkerDied, err)}
 
 			return
 		}
 
 		var resp Response
 		if err := json.Unmarshal(line, &resp); err != nil {
-			answers <- read{err: fmt.Errorf("pack worker: decode: %w", err)}
+			answers <- read{err: fmt.Errorf("%w: decode: %w", ErrWorkerDied, err)}
 
 			return
 		}
@@ -316,7 +321,7 @@ func (p *Pool) roundTrip(ctx context.Context, wrk *worker, req Request) (*Respon
 	case <-ctx.Done():
 		return nil, fmt.Errorf("pack worker: %w", ctx.Err())
 	case err := <-wrk.err:
-		return nil, fmt.Errorf("pack worker exited: %w", err)
+		return nil, fmt.Errorf("%w: %w", ErrWorkerDied, err)
 	}
 }
 

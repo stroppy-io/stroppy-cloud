@@ -188,7 +188,7 @@ func executor() (*exec.Pool, error) {
 	}
 
 	return exec.NewPool(exec.PoolConfig{
-		Exe: exe, Args: []string{exec.Subcommand}, Size: 1, Limits: host.DefaultLimits(),
+		Exe: exe, Args: []string{exec.Subcommand}, Size: 1, Limits: host.DefaultLimits(), MemoryMB: exec.DefaultMemoryMB,
 	}), nil
 }
 

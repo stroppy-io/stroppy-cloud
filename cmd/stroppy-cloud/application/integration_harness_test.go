@@ -145,7 +145,9 @@ func e2eServerWith(t *testing.T, opts e2eOptions) *e2e {
 	// The package registry runs for real: the executor pool is this test
 	// binary (pack-exec), the blobs the suite's MinIO.
 	cfg.Infra.Packs = PacksConfig{
-		ExecutorPool: 1, ExecutorMemoryMB: 0, ExecutorTimeout: time.Minute, MaxSteps: 5_000_000, MaxOutputBytes: 8 << 20, S3: minio.Config,
+		// The race detector's shadow memory is about four times the heap:
+		// the bound is sized for it, not removed.
+		ExecutorPool: 1, ExecutorMemoryMB: 8192, ExecutorTimeout: time.Minute, MaxSteps: 5_000_000, MaxOutputBytes: 8 << 20, S3: minio.Config,
 		WorkerCommand: []string{os.Args[0], "-test.run=TestPackExecHelper", "--"},
 	}
 	t.Setenv("GO_WANT_PACK_EXEC", "1")

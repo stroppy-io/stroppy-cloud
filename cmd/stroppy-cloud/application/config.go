@@ -105,8 +105,9 @@ type InfraConfig struct {
 type PacksConfig struct {
 	// ExecutorPool is the number of pack-exec worker processes.
 	ExecutorPool int `json:"executor_pool" schemapb:"default=2;gte=1"`
-	// ExecutorMemoryMB is a worker's Go heap limit.
-	ExecutorMemoryMB int `json:"executor_memory_mb" schemapb:"default=2048;gte=0"`
+	// ExecutorMemoryMB is a worker's memory bound, enforced by the kernel
+	// (RLIMIT_DATA); never disabled.
+	ExecutorMemoryMB int `json:"executor_memory_mb" schemapb:"default=2048;gte=256"`
 	// ExecutorTimeout bounds one evaluation.
 	ExecutorTimeout time.Duration `json:"executor_timeout" schemapb:"default=60s"`
 	// MaxSteps is the Starlark step budget of one evaluation.

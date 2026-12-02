@@ -16,7 +16,7 @@ repository implements it today.
 | `pipelines/pack/ctx` | the recording fake of the `ctx` primitives (the interpreter gives them their acting bodies) |
 | `pipelines/pack/testing` | `@testing`: stand fixtures, refusals, failures, golden files |
 | `pipelines/pack/host` | the loader from a closure, limits, evaluate and test operations |
-| `pipelines/pack/exec` | the `pack-exec` worker and the process pool (heap limit, output cap) |
+| `pipelines/pack/exec` | the `pack-exec` worker and the process pool (kernel-enforced memory bound, output cap) |
 | `pipelines/pack/resolve` | MVS over a source; the `packs/` directory source |
 | `packs/` | fixture packages: `stroppy/std`, `stroppy/postgres`, `stroppy/postgres-tpcc`, `acme/s3-compat` |
 | `internal/domain/packages` | the registry: areas, publication pipeline, isolation, yank |
@@ -125,7 +125,7 @@ cd pipelines && go test ./pack/...
   pinned runs keep working.
 
 Settings (`STROPPY_INFRA_PACKS_*`): `executor_pool` (2),
-`executor_memory_mb` (2048), `executor_timeout` (60s), `max_steps`
+`executor_memory_mb` (2048: RLIMIT_DATA per worker, the collector's limit just under it; a worker that runs past it is killed and replaced, the package gets an `evaluation_failed`), `executor_timeout` (60s), `max_steps`
 (50000000), `max_output_bytes` (8 MiB) and the blob store `s3.*`:
 `endpoint` (empty = AWS), `region` (us-east-1), `bucket`
 (stroppy-packs), `prefix`, `path_style` (true), `access_key`,

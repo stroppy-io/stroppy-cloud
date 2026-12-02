@@ -3,6 +3,7 @@ package packages
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -14,6 +15,7 @@ import (
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/auth"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/errs"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/check"
+	packexec "github.com/stroppy-io/stroppy-cloud/pipelines/pack/exec"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/host"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/version"
 )
@@ -492,4 +494,30 @@ func TestDiagnosticsOfAFailedTest(t *testing.T) {
 	}
 	require.Contains(t, codes, check.CodeTestFailed)
 	require.Equal(t, "pack.star", files["pack.star"].Path.String())
+}
+
+// dyingExec is an executor whose worker the kernel killed for memory.
+type dyingExec struct{}
+
+func (d *dyingExec) Evaluate(context.Context, host.Closure, version.Module) (*host.EvalResult, error) {
+	return nil, fmt.Errorf("%w: exit status 2", packexec.ErrWorkerDied)
+}
+
+func (d *dyingExec) Test(context.Context, host.Closure, version.Module) (*host.TestResult, error) {
+	return nil, fmt.Errorf("%w: exit status 2", packexec.ErrWorkerDied)
+}
+
+// A worker killed for memory is a typed refusal of the package, not an
+// outage: the publish ends with an evaluation_failed diagnostic.
+func TestWorkerOutOfMemoryIsATypedRefusal(t *testing.T) {
+	t.Parallel()
+	base := setup(t, xTestSrc)
+	svc := NewService(base.repo, base.blobs, &dyingExec{}, &memAccess{admin: true, roles: map[uuid.UUID]string{acme: "admin"}}, base.auditLog)
+
+	out, err := svc.Publish(context.Background(), auth.Actor{UserID: uuid.New()}, &acme, xFiles(t, xTestSrc))
+	require.NoError(t, err)
+	require.False(t, out.OK)
+	require.Contains(t, out.Error, "exceeded its memory")
+	require.Len(t, out.Diagnostics, 1)
+	require.Equal(t, check.CodeEvalFailed, out.Diagnostics[0].Code)
 }
