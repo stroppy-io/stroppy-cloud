@@ -53,6 +53,14 @@ func publishBody(t *testing.T, name string, files map[string][]byte) map[string]
 	return body
 }
 
+// brokenFiles is xFiles with a file that names an unknown function.
+func brokenFiles() map[string][]byte {
+	files := xFiles()
+	files["x.star"] = []byte("load(\"stroppy/std@v0/stroppy.star\", \"stroppy\")\nnope = unknown_fn(1)\n")
+
+	return files
+}
+
 const xPack = `pack(name = "acropack/x", version = "0.1.0", abi = 1, deps = {"stroppy/std@v0": "0.12.0"}, exports = ["x.star"], locales = "locales")`
 
 const xSrc = `
@@ -233,6 +241,31 @@ func TestIntegrationPublishAndResolve(t *testing.T) {
 	for _, f := range closure.Closure["stroppy/std@v0"].Files {
 		require.Len(t, f.SHA256, 64)
 	}
+
+	// The editor's doors: a version's contents, and a live check of the
+	// files as held (nothing stored; the tests only when asked).
+	var contents struct {
+		Files map[string]struct {
+			Content string `json:"content"`
+		} `json:"files"`
+	}
+	e.want(e.req("GET", "/api/v1/t/"+slug+"/packs/acropack/x/0.1.0/files", nil, tok), 200, &contents)
+	require.Equal(t, xPack, contents.Files["pack.star"].Content)
+
+	checked := publishBody(t, "acropack/x", xFiles())
+	delete(checked, "name")
+	e.want(e.req("POST", "/api/v1/t/"+slug+"/packs:check", checked, tok), 200, &res)
+	require.True(t, res.OK, "%+v", res)
+	require.Empty(t, res.Tests)
+	checked["run_tests"] = true
+	e.want(e.req("POST", "/api/v1/t/"+slug+"/packs:check", checked, tok), 200, &res)
+	require.True(t, res.OK, "%+v", res)
+	// A broken file is refused by the checks, not by the door.
+	brokenBody := publishBody(t, "acropack/x", brokenFiles())
+	delete(brokenBody, "name")
+	e.want(e.req("POST", "/api/v1/t/"+slug+"/packs:check", brokenBody, tok), 200, &res)
+	require.False(t, res.OK, "%+v", res)
+	require.NotEmpty(t, res.Diagnostics)
 
 	// A foreign tenant sees nothing of acropack's and cannot resolve it.
 	other := e.person("other@other.test", "Other")

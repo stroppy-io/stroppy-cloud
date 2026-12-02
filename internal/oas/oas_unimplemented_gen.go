@@ -204,6 +204,17 @@ func (UnimplementedHandler) CancelSuiteRun(ctx context.Context, params CancelSui
 	return r, ht.ErrNotImplemented
 }
 
+// CheckPack implements checkPack operation.
+//
+// Check a package's files as the editor types — the same §7.3 checks as a publish (and the *_test.
+// star when run_tests is set), without storing anything. Dependencies come from the registry as the
+// tenant sees them.
+//
+// POST /api/v1/t/{slug}/packs:check
+func (UnimplementedHandler) CheckPack(ctx context.Context, req *PackCheckRequest, params CheckPackParams) (r *PackPublishResult, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // CloneDatabase implements cloneDatabase operation.
 //
 // Clone.
@@ -644,6 +655,15 @@ func (UnimplementedHandler) GetMe(ctx context.Context) (r *Me, _ error) {
 //
 // GET /api/v1/t/{slug}/packs/{owner}/{name}
 func (UnimplementedHandler) GetPack(ctx context.Context, params GetPackParams) (r *PackPackage, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// GetPackFiles implements getPackFiles operation.
+//
+// A version's files with their contents — what the editor opens.
+//
+// GET /api/v1/t/{slug}/packs/{owner}/{name}/{version}/files
+func (UnimplementedHandler) GetPackFiles(ctx context.Context, params GetPackFilesParams) (r *PackFiles, _ error) {
 	return r, ht.ErrNotImplemented
 }
 

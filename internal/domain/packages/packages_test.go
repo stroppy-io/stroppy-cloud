@@ -545,3 +545,37 @@ func TestResolveVerdictIsATypedRefusal(t *testing.T) {
 	require.Equal(t, errs.CodeInvalid, refusal.Code)
 	require.Equal(t, "pack_not_resolvable", refusal.Reason)
 }
+
+// Check is the editor's live pass: the publication checks over the files
+// as held, nothing stored; the tests only when asked.
+func TestCheckStoresNothing(t *testing.T) {
+	t.Parallel()
+	base := setup(t, xTestSrc)
+	actor := auth.Actor{UserID: uuid.New()}
+
+	out, err := base.svc.Check(context.Background(), actor, &acme, xFiles(t, xTestSrc), false)
+	require.NoError(t, err)
+	require.True(t, out.OK, "%+v", out)
+	require.Empty(t, out.Tests)
+	_, stored, err := base.repo.Release(context.Background(), "acme", "x", "0.1.0")
+	require.NoError(t, err)
+	require.False(t, stored, "check must not publish")
+
+	out, err = base.svc.Check(context.Background(), actor, &acme, xFiles(t, xTestSrc), true)
+	require.NoError(t, err)
+	require.True(t, out.OK, "%+v", out)
+	require.Len(t, out.Tests, 1)
+}
+
+// Files is a version's contents for the viewer (empty for a stranger).
+func TestFilesOfRelease(t *testing.T) {
+	t.Parallel()
+	base := setup(t, xTestSrc)
+	files, err := base.svc.Files(context.Background(), nil, "stroppy", "std", "0.12.0")
+	require.NoError(t, err)
+	require.Len(t, files, 2)
+	require.Equal(t, stdPack, string(files["pack.star"].Content))
+
+	_, err = base.svc.Files(context.Background(), nil, "acme", "x", "0.1.0")
+	require.Error(t, err)
+}

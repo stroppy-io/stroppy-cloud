@@ -330,7 +330,7 @@ func (s *Service) Publish(
 		return nil, resolveErr(err)
 	}
 
-	out, manifests, err := s.evaluate(ctx, closure.Closure, pkg)
+	out, manifests, err := s.evaluate(ctx, closure.Closure, pkg, true)
 	if err != nil || out.Error != "" {
 		return out, err
 	}
@@ -410,10 +410,65 @@ func resolveErr(err error) error {
 	return errs.Invalid(err.Error()).Because("pack_not_resolvable")
 }
 
-// evaluate runs the publish-time pass and the package's tests; the
-// outcome is not OK when a check or a test failed.
+// Check runs the publication checks over files as the editor holds them,
+// and the package's tests when asked, without storing anything: the
+// live pass of the editor, the same rules as a publish.
+func (s *Service) Check(
+	ctx context.Context, actor auth.Actor, tenantID *uuid.UUID, files map[string]host.File, runTests bool,
+) (*PublishOutcome, error) {
+	if err := normalize(files); err != nil {
+		return nil, err
+	}
+
+	manifest, err := host.ReadManifest(files)
+	if err != nil {
+		return nil, manifestErr(err)
+	}
+
+	owner, name, _ := strings.Cut(manifest.Name, "/")
+	if err := s.authorize(ctx, actor, tenantID, owner, "checking"); err != nil {
+		return nil, err
+	}
+
+	if err := manifest.Check(); err != nil {
+		return nil, manifestErr(err)
+	}
+
+	ver, _ := version.Parse(manifest.Version)
+	pkg := version.Module{Owner: owner, Name: name, Major: ver.Major}
+
+	closure, err := resolve.Resolve(ctx, s.Source(tenantID), pkg, files, nil)
+	if err != nil {
+		return nil, resolveErr(err)
+	}
+
+	out, _, err := s.evaluate(ctx, closure.Closure, pkg, runTests)
+	if err != nil {
+		return nil, err
+	}
+
+	out.OK = out.Error == ""
+
+	return out, nil
+}
+
+// Files is a version's files with their contents, if the viewer sees its
+// package: what the editor opens.
+func (s *Service) Files(
+	ctx context.Context, tenantID *uuid.UUID, owner, name, ver string,
+) (map[string]host.File, error) {
+	release, err := s.ReleaseOf(ctx, tenantID, owner, name, ver)
+	if err != nil {
+		return nil, err
+	}
+
+	return s.contents(ctx, release.Files)
+}
+
+// evaluate runs the publish-time pass and, when asked, the package's
+// tests; the outcome is not OK when a check or a test failed.
 func (s *Service) evaluate(
-	ctx context.Context, closure host.Closure, pkg version.Module,
+	ctx context.Context, closure host.Closure, pkg version.Module, runTests bool,
 ) (*PublishOutcome, []*abi.TestManifest, error) {
 	out := &PublishOutcome{}
 
@@ -430,6 +485,10 @@ func (s *Service) evaluate(
 	if check.HasErrors(eval.Diagnostics) {
 		out.Error = "the publication checks failed"
 
+		return out, nil, nil
+	}
+
+	if !runTests {
 		return out, nil, nil
 	}
 

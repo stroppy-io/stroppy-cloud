@@ -1257,6 +1257,31 @@ paths:
                 $ref: '#/components/schemas/PackClosure'
         default:
           $ref: '#/components/responses/Problem'
+  /api/v1/t/{slug}/packs:check:
+    post:
+      operationId: checkPack
+      tags:
+      - Packages
+      summary: Check a package's files as the editor types — the same §7.3 checks as a publish (and the
+        *_test.star when run_tests is set), without storing anything. Dependencies come from the registry
+        as the tenant sees them.
+      parameters:
+      - $ref: '#/components/parameters/slug'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PackCheckRequest'
+      responses:
+        '200':
+          description: The verdict; diagnostics and test cases name what failed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PackPublishResult'
+        default:
+          $ref: '#/components/responses/Problem'
   /api/v1/t/{slug}/packs/{owner}/{name}:
     get:
       operationId: getPack
@@ -1315,6 +1340,39 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/PackRelease'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/t/{slug}/packs/{owner}/{name}/{version}/files:
+    get:
+      operationId: getPackFiles
+      tags:
+      - Packages
+      summary: A version's files with their contents — what the editor opens.
+      parameters:
+      - $ref: '#/components/parameters/slug'
+      - name: owner
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: name
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: version
+        in: path
+        required: true
+        schema:
+          type: string
+          description: X.Y.Z or X.Y.Z-rc.N
+      responses:
+        '200':
+          description: The files by path.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PackFiles'
         default:
           $ref: '#/components/responses/Problem'
   /api/v1/t/{slug}/packs/{owner}/{name}/{version}:yank:
@@ -7555,6 +7613,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/PackTestCase'
+    PackFiles:
+      type: object
+      required:
+      - files
+      properties:
+        files:
+          type: object
+          description: Every file of the version by path with its bytes.
+          additionalProperties:
+            $ref: '#/components/schemas/PackPublishFile'
+    PackCheckRequest:
+      type: object
+      required:
+      - files
+      properties:
+        files:
+          type: object
+          description: Every file of the package by path, pack.star included, as the editor holds them.
+          additionalProperties:
+            $ref: '#/components/schemas/PackPublishFile'
+        run_tests:
+          type: boolean
+          description: Also run the *_test.star; slower.
     PackResolveRequest:
       type: object
       required:

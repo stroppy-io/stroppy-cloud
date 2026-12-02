@@ -720,6 +720,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/t/{slug}/packs:check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Check a package's files as the editor types — the same §7.3 checks as a publish (and the *_test.star when run_tests is set), without storing anything. Dependencies come from the registry as the tenant sees them. */
+        post: operations["checkPack"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/t/{slug}/packs/{owner}/{name}": {
         parameters: {
             query?: never;
@@ -746,6 +763,23 @@ export interface paths {
         };
         /** A version: manifest, tests, files by sha256, closure, yank. */
         get: operations["getPackRelease"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/t/{slug}/packs/{owner}/{name}/{version}/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A version's files with their contents — what the editor opens. */
+        get: operations["getPackFiles"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3413,6 +3447,20 @@ export interface components {
             error?: string;
             diagnostics: components["schemas"]["PackDiagnostic"][];
             tests: components["schemas"]["PackTestCase"][];
+        };
+        PackFiles: {
+            /** @description Every file of the version by path with its bytes. */
+            files: {
+                [key: string]: components["schemas"]["PackPublishFile"];
+            };
+        };
+        PackCheckRequest: {
+            /** @description Every file of the package by path, pack.star included, as the editor holds them. */
+            files: {
+                [key: string]: components["schemas"]["PackPublishFile"];
+            };
+            /** @description Also run the *_test.star; slower. */
+            run_tests?: boolean;
         };
         PackResolveRequest: {
             /** @description owner/name@vN. */
@@ -6552,6 +6600,34 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
+    checkPack: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Tenant slug. */
+                slug: components["parameters"]["slug"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PackCheckRequest"];
+            };
+        };
+        responses: {
+            /** @description The verdict; diagnostics and test cases name what failed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackPublishResult"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
     getPack: {
         parameters: {
             query?: never;
@@ -6600,6 +6676,33 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PackRelease"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getPackFiles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Tenant slug. */
+                slug: components["parameters"]["slug"];
+                owner: string;
+                name: string;
+                version: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The files by path. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackFiles"];
                 };
             };
             default: components["responses"]["Problem"];

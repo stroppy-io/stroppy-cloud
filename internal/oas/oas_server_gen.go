@@ -136,6 +136,14 @@ type Handler interface {
 	//
 	// POST /api/v1/t/{slug}/suite-runs/{id}:cancel
 	CancelSuiteRun(ctx context.Context, params CancelSuiteRunParams) (*SuiteRun, error)
+	// CheckPack implements checkPack operation.
+	//
+	// Check a package's files as the editor types — the same §7.3 checks as a publish (and the *_test.
+	// star when run_tests is set), without storing anything. Dependencies come from the registry as the
+	// tenant sees them.
+	//
+	// POST /api/v1/t/{slug}/packs:check
+	CheckPack(ctx context.Context, req *PackCheckRequest, params CheckPackParams) (*PackPublishResult, error)
 	// CloneDatabase implements cloneDatabase operation.
 	//
 	// Clone.
@@ -432,6 +440,12 @@ type Handler interface {
 	//
 	// GET /api/v1/t/{slug}/packs/{owner}/{name}
 	GetPack(ctx context.Context, params GetPackParams) (*PackPackage, error)
+	// GetPackFiles implements getPackFiles operation.
+	//
+	// A version's files with their contents — what the editor opens.
+	//
+	// GET /api/v1/t/{slug}/packs/{owner}/{name}/{version}/files
+	GetPackFiles(ctx context.Context, params GetPackFilesParams) (*PackFiles, error)
 	// GetPackRelease implements getPackRelease operation.
 	//
 	// A version: manifest, tests, files by sha256, closure, yank.

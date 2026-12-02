@@ -21324,6 +21324,46 @@ func (s *PackCheckCode) UnmarshalText(data []byte) error {
 	}
 }
 
+// Ref: #/components/schemas/PackCheckRequest
+type PackCheckRequest struct {
+	// Every file of the package by path, pack.star included, as the editor holds them.
+	Files PackCheckRequestFiles `json:"files"`
+	// Also run the *_test.star; slower.
+	RunTests OptBool `json:"run_tests"`
+}
+
+// GetFiles returns the value of Files.
+func (s *PackCheckRequest) GetFiles() PackCheckRequestFiles {
+	return s.Files
+}
+
+// GetRunTests returns the value of RunTests.
+func (s *PackCheckRequest) GetRunTests() OptBool {
+	return s.RunTests
+}
+
+// SetFiles sets the value of Files.
+func (s *PackCheckRequest) SetFiles(val PackCheckRequestFiles) {
+	s.Files = val
+}
+
+// SetRunTests sets the value of RunTests.
+func (s *PackCheckRequest) SetRunTests(val OptBool) {
+	s.RunTests = val
+}
+
+// Every file of the package by path, pack.star included, as the editor holds them.
+type PackCheckRequestFiles map[string]PackPublishFile
+
+func (s *PackCheckRequestFiles) init() PackCheckRequestFiles {
+	m := *s
+	if m == nil {
+		m = map[string]PackPublishFile{}
+		*s = m
+	}
+	return m
+}
+
 // Ref: #/components/schemas/PackClosure
 type PackClosure struct {
 	Closure PackClosureClosure `json:"closure"`
@@ -21581,6 +21621,34 @@ func (s *PackFileDeclKind) UnmarshalText(data []byte) error {
 	default:
 		return errors.Errorf("invalid value: %q", data)
 	}
+}
+
+// Ref: #/components/schemas/PackFiles
+type PackFiles struct {
+	// Every file of the version by path with its bytes.
+	Files PackFilesFiles `json:"files"`
+}
+
+// GetFiles returns the value of Files.
+func (s *PackFiles) GetFiles() PackFilesFiles {
+	return s.Files
+}
+
+// SetFiles sets the value of Files.
+func (s *PackFiles) SetFiles(val PackFilesFiles) {
+	s.Files = val
+}
+
+// Every file of the version by path with its bytes.
+type PackFilesFiles map[string]PackPublishFile
+
+func (s *PackFilesFiles) init() PackFilesFiles {
+	m := *s
+	if m == nil {
+		m = map[string]PackPublishFile{}
+		*s = m
+	}
+	return m
 }
 
 // Ref: #/components/schemas/PackInput

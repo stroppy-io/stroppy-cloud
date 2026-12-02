@@ -135,6 +135,11 @@ func (h *Handler) publish(
 		return nil, err
 	}
 
+	return publishResultOf(out), nil
+}
+
+// publishResultOf is the wire form of a publish or a check.
+func publishResultOf(out *packages.PublishOutcome) *oas.PackPublishResult {
 	res := &oas.PackPublishResult{
 		Ok: out.OK, Diagnostics: packDiagnosticsOf(out.Diagnostics), Tests: packTestCasesOf(out.Tests),
 	}
@@ -146,7 +151,7 @@ func (h *Handler) publish(
 		res.Error = oas.NewOptString(out.Error)
 	}
 
-	return res, nil
+	return res
 }
 
 // publishFiles checks every published file's name and hash.
@@ -166,6 +171,51 @@ func publishFiles(req *oas.PackPublishRequest) (map[string]host.File, error) {
 	}
 
 	return files, nil
+}
+
+// CheckPack — the editor's live pass: the publication checks (and the
+// tests when asked) over the files as held, nothing stored.
+func (h *Handler) CheckPack(
+	ctx context.Context, req *oas.PackCheckRequest, params oas.CheckPackParams,
+) (*oas.PackPublishResult, error) {
+	caller, tenant, err := h.tenantOf(ctx, params.Slug)
+	if err != nil {
+		return nil, err
+	}
+
+	files, err := publishFiles(&oas.PackPublishRequest{Files: oas.PackPublishRequestFiles(req.Files)})
+	if err != nil {
+		return nil, err
+	}
+
+	runTests := req.RunTests.IsSet() && req.RunTests.Value
+
+	out, err := h.deps.Packages.Check(ctx, caller, &tenant.ID, files, runTests)
+	if err != nil {
+		return nil, err
+	}
+
+	return publishResultOf(out), nil
+}
+
+// GetPackFiles — a version's files with their contents.
+func (h *Handler) GetPackFiles(ctx context.Context, params oas.GetPackFilesParams) (*oas.PackFiles, error) {
+	_, tenant, err := h.tenantOf(ctx, params.Slug)
+	if err != nil {
+		return nil, err
+	}
+
+	files, err := h.deps.Packages.Files(ctx, &tenant.ID, params.Owner, params.Name, params.Version)
+	if err != nil {
+		return nil, err
+	}
+
+	out := oas.PackFilesFiles{}
+	for name, file := range files {
+		out[name] = oas.PackPublishFile{SHA256: file.SHA256, Content: file.Content}
+	}
+
+	return &oas.PackFiles{Files: out}, nil
 }
 
 // ResolvePack — the pinned closure for a run.
