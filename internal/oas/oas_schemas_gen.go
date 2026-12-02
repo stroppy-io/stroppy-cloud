@@ -5740,6 +5740,7 @@ const (
 	ErrorReasonPackAbiUnsupported                  ErrorReason = "pack_abi_unsupported"
 	ErrorReasonPackAlreadyPublished                ErrorReason = "pack_already_published"
 	ErrorReasonPackNotFound                        ErrorReason = "pack_not_found"
+	ErrorReasonPackNotResolvable                   ErrorReason = "pack_not_resolvable"
 	ErrorReasonPackScopeForbidden                  ErrorReason = "pack_scope_forbidden"
 	ErrorReasonPackVersionInvalid                  ErrorReason = "pack_version_invalid"
 	ErrorReasonPackYanked                          ErrorReason = "pack_yanked"
@@ -5988,6 +5989,7 @@ func (ErrorReason) AllValues() []ErrorReason {
 		ErrorReasonPackAbiUnsupported,
 		ErrorReasonPackAlreadyPublished,
 		ErrorReasonPackNotFound,
+		ErrorReasonPackNotResolvable,
 		ErrorReasonPackScopeForbidden,
 		ErrorReasonPackVersionInvalid,
 		ErrorReasonPackYanked,
@@ -6337,6 +6339,8 @@ func (s ErrorReason) MarshalText() ([]byte, error) {
 	case ErrorReasonPackAlreadyPublished:
 		return []byte(s), nil
 	case ErrorReasonPackNotFound:
+		return []byte(s), nil
+	case ErrorReasonPackNotResolvable:
 		return []byte(s), nil
 	case ErrorReasonPackScopeForbidden:
 		return []byte(s), nil
@@ -6932,6 +6936,9 @@ func (s *ErrorReason) UnmarshalText(data []byte) error {
 		return nil
 	case ErrorReasonPackNotFound:
 		*s = ErrorReasonPackNotFound
+		return nil
+	case ErrorReasonPackNotResolvable:
+		*s = ErrorReasonPackNotResolvable
 		return nil
 	case ErrorReasonPackScopeForbidden:
 		*s = ErrorReasonPackScopeForbidden

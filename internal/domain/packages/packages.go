@@ -399,12 +399,15 @@ func normalize(files map[string]host.File) error {
 
 // resolveErr maps a resolver failure: a missing module is not found,
 // anything else is the resolver's verdict.
+// resolveErr maps a resolver failure: a missing module is not found,
+// anything else is the resolver's verdict on the package (never nil: a
+// swallowed error here once turned a failed publish into a nil outcome).
 func resolveErr(err error) error {
 	if errors.Is(err, resolve.ErrNotFound) {
 		return errs.NotFound(err.Error()).Because("pack_not_found")
 	}
 
-	return nil
+	return errs.Invalid(err.Error()).Because("pack_not_resolvable")
 }
 
 // evaluate runs the publish-time pass and the package's tests; the

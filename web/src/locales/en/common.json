@@ -396,6 +396,7 @@
       "ydb_zone_invalid": "Zone “{{zone}}” does not fit. Three distinct supported zones are needed",
       "ydb_zones_not_strings": "YDB zones are given as strings",
       "pack_not_found": "Package not found",
+      "pack_not_resolvable": "The package does not resolve: {detail}",
       "pack_already_published": "This version is already published; a version is immutable",
       "pack_abi_unsupported": "The package needs a newer core ABI",
       "pack_scope_forbidden": "This area is not yours to publish to",

@@ -99,9 +99,9 @@ func TestMain(m *testing.M) {
 	os.Exit(code)
 }
 
-// minioImage is the suite's S3: MinIO as rebuilt by pgsty (MinIO's own
-// image is gone from Docker Hub), pinned by release.
-const minioImage = "pgsty/minio:RELEASE.2026-08-04T00-00-00Z"
+// s3Image is the suite's S3: RustFS (S3-compatible; MinIO's own image is
+// gone from Docker Hub), pinned by release.
+const s3Image = "rustfs/rustfs:1.0.7"
 
 // s3Store is the suite's MinIO: the container and its settings.
 type s3Store struct {
@@ -114,9 +114,9 @@ func startS3(ctx context.Context) (s3Store, error) {
 	const access, secret = "stroppy", "stroppypassword"
 	c, err := testcontainers.GenericContainer(ctx, testcontainers.GenericContainerRequest{
 		ContainerRequest: testcontainers.ContainerRequest{
-			Image: minioImage, Cmd: []string{"server", "/data"}, ExposedPorts: []string{"9000/tcp"},
-			Env:        map[string]string{"MINIO_ROOT_USER": access, "MINIO_ROOT_PASSWORD": secret},
-			WaitingFor: wait.ForHTTP("/minio/health/ready").WithPort("9000/tcp").WithStartupTimeout(90 * time.Second),
+			Image: s3Image, ExposedPorts: []string{"9000/tcp"},
+			Env:        map[string]string{"RUSTFS_ACCESS_KEY": access, "RUSTFS_SECRET_KEY": secret},
+			WaitingFor: wait.ForHTTP("/health").WithPort("9000/tcp").WithStartupTimeout(90 * time.Second),
 		},
 		Started: true,
 	})

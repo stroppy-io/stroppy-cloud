@@ -5977,6 +5977,7 @@ components:
       - pack_abi_unsupported
       - pack_already_published
       - pack_not_found
+      - pack_not_resolvable
       - pack_scope_forbidden
       - pack_version_invalid
       - pack_yanked

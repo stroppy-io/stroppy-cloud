@@ -61,18 +61,22 @@ services:
       - "127.0.0.1:8025:8025"
       - "127.0.0.1:1025:1025"
 
-  # MinIO: the package registry's blob store (S3, path-style). The server
-  # creates the bucket at start when it is missing. MinIO's own image left
-  # Docker Hub; the pgsty rebuild is MinIO's source, pinned by release.
-  minio:
-    image: pgsty/minio:RELEASE.2026-08-04T00-00-00Z
+  # RustFS: the package registry's blob store (S3, path-style; MinIO's own
+  # image left Docker Hub). The server creates the bucket at start when it
+  # is missing.
+  rustfs:
+    image: rustfs/rustfs:1.0.7
     restart: unless-stopped
-    command: server /data --console-address ":9001"
     environment:
-      MINIO_ROOT_USER: ${STROPPY_INFRA_PACKS_S3_ACCESS_KEY:-minioadmin}
-      MINIO_ROOT_PASSWORD: ${STROPPY_INFRA_PACKS_S3_SECRET_KEY:-minioadmin}
+      RUSTFS_ACCESS_KEY: ${STROPPY_INFRA_PACKS_S3_ACCESS_KEY:-minioadmin}
+      RUSTFS_SECRET_KEY: ${STROPPY_INFRA_PACKS_S3_SECRET_KEY:-minioadmin}
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:9000/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
     volumes:
-      - minio:/data
+      - rustfs:/data
     ports:
       - "127.0.0.1:9000:9000"
       - "127.0.0.1:9001:9001"
@@ -88,8 +92,8 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
-      minio:
-        condition: service_started
+      rustfs:
+        condition: service_healthy
     volumes:
       # Public half of the Kratos signing key: local JWT verification,
       # the server never calls Kratos per request.
@@ -132,7 +136,7 @@ services:
       # package files live by sha256 in the MinIO bucket below. Credentials
       # are MinIO's local defaults, for the local stand only.
       STROPPY_INFRA_PACKS_EXECUTOR_POOL: "1"
-      STROPPY_INFRA_PACKS_S3_ENDPOINT: http://minio:9000
+      STROPPY_INFRA_PACKS_S3_ENDPOINT: http://rustfs:9000
       STROPPY_INFRA_PACKS_S3_BUCKET: stroppy-packs
       STROPPY_INFRA_PACKS_S3_ACCESS_KEY: minioadmin
       STROPPY_INFRA_PACKS_S3_SECRET_KEY: minioadmin
@@ -143,4 +147,4 @@ services:
 
 volumes:
   pgdata:
-  minio:
+  rustfs:

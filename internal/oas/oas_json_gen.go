@@ -12084,6 +12084,8 @@ func (s *ErrorReason) Decode(d *jx.Decoder) error {
 		*s = ErrorReasonPackAlreadyPublished
 	case ErrorReasonPackNotFound:
 		*s = ErrorReasonPackNotFound
+	case ErrorReasonPackNotResolvable:
+		*s = ErrorReasonPackNotResolvable
 	case ErrorReasonPackScopeForbidden:
 		*s = ErrorReasonPackScopeForbidden
 	case ErrorReasonPackVersionInvalid:

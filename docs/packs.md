@@ -131,8 +131,8 @@ Settings (`STROPPY_INFRA_PACKS_*`): `executor_pool` (2),
 (stroppy-packs), `prefix`, `path_style` (true), `access_key`,
 `secret_key` (from the environment, never committed). The server creates
 the bucket at start when it is missing (and waits for the store up to a
-minute). The local stand (`make dev`) runs MinIO in the compose (the
-`pgsty/minio` rebuild: MinIO's own image left Docker Hub). Production needs an S3 bucket and credentials
+minute). The local stand (`make dev`) runs RustFS (S3-compatible;
+MinIO's own image left Docker Hub) in the compose. Production needs an S3 bucket and credentials
 provisioned by the user (`STROPPY_INFRA_PACKS_S3_BUCKET`,
 `STROPPY_INFRA_PACKS_S3_ACCESS_KEY`, `STROPPY_INFRA_PACKS_S3_SECRET_KEY`,
 and for an S3-compatible store `STROPPY_INFRA_PACKS_S3_ENDPOINT`).

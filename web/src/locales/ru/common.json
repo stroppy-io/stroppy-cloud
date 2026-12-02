@@ -396,6 +396,7 @@
       "ydb_zone_invalid": "Зона «{{zone}}» не подходит — нужны три разные поддерживаемые зоны",
       "ydb_zones_not_strings": "Зоны YDB указываются строками",
       "pack_not_found": "Пакет не найден",
+      "pack_not_resolvable": "Пакет не разрешается: {detail}",
       "pack_already_published": "Эта версия уже опубликована; версия неизменяема",
       "pack_abi_unsupported": "Пакету нужна более новая версия ABI ядра",
       "pack_scope_forbidden": "В эту область публиковать нельзя",

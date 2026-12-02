@@ -521,3 +521,27 @@ func TestWorkerOutOfMemoryIsATypedRefusal(t *testing.T) {
 	require.Len(t, out.Diagnostics, 1)
 	require.Equal(t, check.CodeEvalFailed, out.Diagnostics[0].Code)
 }
+
+// A resolver verdict (not a missing module) is a typed refusal of the
+// publish, never a nil outcome.
+func TestResolveVerdictIsATypedRefusal(t *testing.T) {
+	t.Parallel()
+	base := setup(t, xTestSrc)
+	// The registry's std names another package in its pack.star.
+	bad := hf(t, "pack.star", strings.Replace(stdPack, `"stroppy/std"`, `"stroppy/other"`, 1))
+	base.blobs.blobs[bad.SHA256] = bad.Content
+
+	release := base.repo.releases["stroppy/std@0.12.0"]
+	release.Files["pack.star"] = FileInfo{SHA256: bad.SHA256, Size: int64(len(bad.Content))}
+	base.repo.releases["stroppy/std@0.12.0"] = release
+
+	out, err := base.svc.Publish(context.Background(), auth.Actor{UserID: uuid.New()}, &acme, xFiles(t, xTestSrc))
+	require.Error(t, err)
+	require.Nil(t, out)
+	require.ErrorContains(t, err, "pack.star names")
+
+	var refusal *errs.Error
+	require.ErrorAs(t, err, &refusal)
+	require.Equal(t, errs.CodeInvalid, refusal.Code)
+	require.Equal(t, "pack_not_resolvable", refusal.Reason)
+}

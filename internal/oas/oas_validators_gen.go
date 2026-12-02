@@ -2713,6 +2713,8 @@ func (s ErrorReason) Validate() error {
 		return nil
 	case "pack_not_found":
 		return nil
+	case "pack_not_resolvable":
+		return nil
 	case "pack_scope_forbidden":
 		return nil
 	case "pack_version_invalid":
