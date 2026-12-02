@@ -23,6 +23,7 @@ func main() {
 
 func run() error {
 	ctx := context.Background()
+
 	switch {
 	case len(os.Args) > 1 && os.Args[1] == exec.Subcommand:
 		return exec.Main(os.Args[2:], os.Stdin, os.Stdout)

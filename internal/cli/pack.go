@@ -11,6 +11,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -21,12 +22,40 @@ import (
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/version"
 )
 
+// File modes of the template the CLI writes.
+const (
+	dirPerm  os.FileMode = 0o750
+	filePerm os.FileMode = 0o600
+)
+
+// Errors of the tool.
+var (
+	// errFailed is a completed run whose answer is "not ok".
+	errFailed = errors.New("failed")
+	// errWorker is the worker's own verdict of a test run.
+	errWorker = errors.New("pack test")
+	// errUsageNew is `pack new` without a name.
+	errUsageNew = errors.New("usage: stroppy-cloud pack new <owner/name> [dir]")
+	// errNoPacksTree is no packs/ directory found above the package.
+	errNoPacksTree = errors.New("no packs/ tree above the package: pass --packs DIR")
+	// errHasPackStar is `pack new` into an existing package.
+	errHasPackStar = errors.New("already has a pack.star")
+	// errPublishNeeds is `pack publish` without a server or a token.
+	errPublishNeeds = errors.New("publish needs --server and --token (or STROPPY_SERVER, STROPPY_TOKEN)")
+	// errNoName is a pack.star without a package name.
+	errNoName = errors.New("pack.star does not name the package")
+	// errNeedsTenant is a tenant package published without its tenant.
+	errNeedsTenant = errors.New("a tenant package needs --tenant (the tenant slug owning it)")
+)
+
 // Pack is `stroppy-cloud pack <new|test|publish>`.
 func Pack(args []string, stdout, stderr io.Writer) error {
 	if len(args) == 0 {
 		return usage(stderr)
 	}
+
 	var err error
+
 	switch args[0] {
 	case "new":
 		err = packNew(args[1:], stdout)
@@ -39,23 +68,48 @@ func Pack(args []string, stdout, stderr io.Writer) error {
 	default:
 		return usage(stderr)
 	}
+
 	if errors.Is(err, errFailed) {
 		return err
 	}
+
 	return err
 }
 
-// errFailed is a completed run whose answer is "not ok".
-var errFailed = errors.New("failed")
+func usage(out io.Writer) error {
+	fmt.Fprintln(out, `usage: stroppy-cloud pack <command>
 
-func usage(w io.Writer) error {
-	fmt.Fprintln(w, `usage: stroppy-cloud pack <command>
-
-  new <owner/name> [dir]      write a package template: every test(...) parameter with its comment
-  test [dir] [--packs DIR]    run the *_test.star of the package against the packs/ tree
+  new <owner/name> [dir]      write a package template
+  test [dir] [--packs DIR]    run the *_test.star against the packs/ tree
   publish [dir] --server URL --token T
-                               publish the package to the registry (X.Y.Z or X.Y.Z-rc.N from pack.star)`)
+                               publish to the registry (version from pack.star)`)
+
 	return nil
+}
+
+// splitArgs parts a command line into its flags (each with its value) and
+// its positionals, so `pack publish DIR --server URL` reads as the flag
+// package needs: flags first.
+func splitArgs(args []string) ([]string, []string) {
+	var flags, positional []string
+
+	for i := 0; i < len(args); i++ {
+		arg := args[i]
+		if !strings.HasPrefix(arg, "-") {
+			positional = append(positional, arg)
+
+			continue
+		}
+
+		flags = append(flags, arg)
+
+		if !strings.Contains(arg, "=") && i+1 < len(args) && !strings.HasPrefix(args[i+1], "-") {
+			i++
+			flags = append(flags, args[i])
+		}
+	}
+
+	return flags, positional
 }
 
 // packDir is the package directory: the argument or the working directory.
@@ -63,6 +117,7 @@ func packDir(args []string) string {
 	if len(args) > 0 {
 		return args[0]
 	}
+
 	return "."
 }
 
@@ -70,19 +125,27 @@ func packDir(args []string) string {
 // the package directory.
 func packsTree(flagged, dir string) (string, error) {
 	if flagged != "" {
-		return filepath.Abs(flagged)
+		tree, err := filepath.Abs(flagged)
+		if err != nil {
+			return "", fmt.Errorf("packs tree: %w", err)
+		}
+
+		return tree, nil
 	}
+
 	abs, err := filepath.Abs(dir)
 	if err != nil {
-		return "", err
+		return "", fmt.Errorf("package directory: %w", err)
 	}
-	for p := abs; ; p = filepath.Dir(p) {
-		candidate := filepath.Join(p, "packs")
-		if st, err := os.Stat(candidate); err == nil && st.IsDir() {
+
+	for cur := abs; ; cur = filepath.Dir(cur) {
+		candidate := filepath.Join(cur, "packs")
+		if info, err := os.Stat(candidate); err == nil && info.IsDir() {
 			return candidate, nil
 		}
-		if filepath.Dir(p) == p {
-			return "", fmt.Errorf("no packs/ tree above %s: pass --packs DIR", abs)
+
+		if filepath.Dir(cur) == cur {
+			return "", errNoPacksTree
 		}
 	}
 }
@@ -93,150 +156,196 @@ func resolveDir(dir, packs string) (*resolve.Result, string, error) {
 	if err != nil {
 		return nil, "", err
 	}
-	m, err := host.ReadManifest(files)
+
+	manifest, err := host.ReadManifest(files)
 	if err != nil {
 		return nil, "", fmt.Errorf("%s: %w", dir, err)
 	}
-	v, err := version.Parse(m.Version)
+
+	ver, err := version.Parse(manifest.Version)
 	if err != nil {
 		return nil, "", err
 	}
-	pkg, err := version.ParseModule(fmt.Sprintf("%s@v%d", m.Name, v.Major))
+
+	pkg, err := version.ParseModule(fmt.Sprintf("%s@v%d", manifest.Name, ver.Major))
 	if err != nil {
 		return nil, "", err
 	}
-	r, err := resolve.Resolve(context.Background(), resolve.DirSource{Root: packs}, pkg, files, nil)
+
+	result, err := resolve.Resolve(context.Background(), resolve.DirSource{Root: packs}, pkg, files, nil)
 	if err != nil {
 		return nil, "", err
 	}
-	return r, dir, nil
+
+	return result, dir, nil
 }
 
 // executor is the pool over this binary.
 func executor() (*exec.Pool, error) {
 	exe, err := os.Executable()
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("pack test: %w", err)
 	}
-	return exec.NewPool(exec.PoolConfig{Exe: exe, Args: []string{exec.Subcommand}, Size: 1, Limits: host.DefaultLimits}), nil
+
+	return exec.NewPool(exec.PoolConfig{
+		Exe: exe, Args: []string{exec.Subcommand}, Size: 1, Limits: host.DefaultLimits(),
+	}), nil
 }
 
 // packTest runs the package's *_test.star with @testing.
 func packTest(args []string, stdout, stderr io.Writer) error {
-	fs := flag.NewFlagSet("test", flag.ContinueOnError)
-	fs.SetOutput(stderr)
-	packs := fs.String("packs", "", "packages tree (default: the nearest packs/ above the package)")
-	if err := fs.Parse(args); err != nil {
-		return err
+	flags := flag.NewFlagSet("test", flag.ContinueOnError)
+	flags.SetOutput(stderr)
+
+	packs := flags.String("packs", "", "packages tree (default: the nearest packs/ above the package)")
+	flagArgs, positional := splitArgs(args)
+
+	if err := flags.Parse(flagArgs); err != nil {
+		return fmt.Errorf("pack test: %w", err)
 	}
-	dir := packDir(fs.Args())
+
+	dir := packDir(positional)
+
 	tree, err := packsTree(*packs, dir)
 	if err != nil {
 		return err
 	}
-	r, _, err := resolveDir(dir, tree)
+
+	result, _, err := resolveDir(dir, tree)
 	if err != nil {
 		return err
 	}
+
+	pkg, err := version.ParseModule(result.Pack.Name + "@v" + strconv.Itoa(majorOf(result)))
+	if err != nil {
+		return err
+	}
+
+	root, err := filepath.Abs(dir)
+	if err != nil {
+		return fmt.Errorf("package directory: %w", err)
+	}
+
 	pool, err := executor()
 	if err != nil {
 		return err
 	}
 	defer pool.Close()
-	pkg, err := version.ParseModule(r.Pack.Name + "@v" + fmt.Sprint(majorOf(r)))
+
+	request := exec.Request{Op: exec.OpTest, Closure: result.Closure, Package: pkg, Root: root}
+
+	resp, err := pool.Do(context.Background(), request)
 	if err != nil {
 		return err
 	}
-	root, err := filepath.Abs(dir)
-	if err != nil {
-		return err
-	}
-	resp, err := pool.Do(context.Background(), exec.Request{Op: exec.OpTest, Closure: r.Closure, Package: pkg, Root: root})
-	if err != nil {
-		return err
-	}
+
 	if resp.Error != "" {
-		return fmt.Errorf("%s", resp.Error)
+		return fmt.Errorf("%w: %s", errWorker, resp.Error)
 	}
-	for _, d := range resp.Test.Diagnostics {
-		fmt.Fprintln(stdout, d)
-	}
-	failed := 0
-	for _, tc := range resp.Test.Tests {
-		if tc.OK {
-			fmt.Fprintf(stdout, "ok   %s (%s:%d)\n", tc.Name, tc.File, tc.Line)
-			continue
-		}
-		failed++
-		fmt.Fprintf(stdout, "FAIL %s (%s:%d): %s\n", tc.Name, tc.File, tc.Line, tc.Error)
-		if tc.Detail != "" {
-			fmt.Fprintln(stdout, tc.Detail)
-		}
-	}
-	fmt.Fprintf(stdout, "%d passed, %d failed\n", len(resp.Test.Tests)-failed, failed)
+
+	printTests(stdout, resp.Test)
+
 	if !resp.OK {
 		return errFailed
 	}
+
 	return nil
 }
 
-func majorOf(r *resolve.Result) int {
-	for k := range r.Closure {
-		if strings.HasPrefix(k, r.Pack.Name+"@v") {
-			if m, err := version.ParseModule(k); err == nil {
-				return m.Major
+// printTests writes every diagnostic and test case of a package test run.
+func printTests(stdout io.Writer, result *host.TestResult) {
+	for _, diag := range result.Diagnostics {
+		fmt.Fprintln(stdout, diag)
+	}
+
+	failed := 0
+
+	for _, testCase := range result.Tests {
+		if testCase.OK {
+			fmt.Fprintf(stdout, "ok   %s (%s:%d)\n", testCase.Name, testCase.File, testCase.Line)
+
+			continue
+		}
+
+		failed++
+
+		fmt.Fprintf(stdout, "FAIL %s (%s:%d): %s\n", testCase.Name, testCase.File, testCase.Line, testCase.Error)
+
+		if testCase.Detail != "" {
+			fmt.Fprintln(stdout, testCase.Detail)
+		}
+	}
+
+	fmt.Fprintf(stdout, "%d passed, %d failed\n", len(result.Tests)-failed, failed)
+}
+
+func majorOf(result *resolve.Result) int {
+	for addr := range result.Closure {
+		if strings.HasPrefix(addr, result.Pack.Name+"@v") {
+			if mod, err := version.ParseModule(addr); err == nil {
+				return mod.Major
 			}
 		}
 	}
+
 	return 0
 }
 
 // packNew writes a package template listing every test(...) parameter.
 func packNew(args []string, stdout io.Writer) error {
 	if len(args) == 0 {
-		return fmt.Errorf("usage: stroppy-cloud pack new <owner/name> [dir]")
+		return errUsageNew
 	}
+
 	mod, err := version.ParseModule(args[0] + "@v0")
 	if err != nil {
 		return err
 	}
-	dir := ""
+
+	dir := mod.Name
 	if len(args) > 1 {
 		dir = args[1]
-	} else {
-		dir = mod.Name
 	}
+
 	if _, err := os.Stat(filepath.Join(dir, "pack.star")); err == nil {
-		return fmt.Errorf("%s already has a pack.star", dir)
+		return fmt.Errorf("%w: %s", errHasPackStar, dir)
 	}
+
 	for _, sub := range []string{"locales", "testdata"} {
-		if err := os.MkdirAll(filepath.Join(dir, sub), 0o755); err != nil {
-			return err
+		if err := os.MkdirAll(filepath.Join(dir, sub), dirPerm); err != nil {
+			return fmt.Errorf("pack new: %w", err)
 		}
 	}
+
 	write := func(name, content string) error {
-		return os.WriteFile(filepath.Join(dir, name), []byte(content), 0o600)
+		return os.WriteFile(filepath.Join(dir, name), []byte(content), filePerm)
 	}
+
 	if err := write("pack.star", packTemplate(mod)); err != nil {
-		return err
+		return fmt.Errorf("pack new: %w", err)
 	}
+
 	if err := write(mod.Name+".star", testTemplate(mod)); err != nil {
-		return err
+		return fmt.Errorf("pack new: %w", err)
 	}
+
 	if err := write(mod.Name+"_test.star", testFileTemplate(mod)); err != nil {
-		return err
+		return fmt.Errorf("pack new: %w", err)
 	}
+
 	for _, lang := range []string{"en", "ru"} {
 		if err := write("locales/"+lang+".json", localeTemplate(mod, lang)); err != nil {
-			return err
+			return fmt.Errorf("pack new: %w", err)
 		}
 	}
+
 	fmt.Fprintf(stdout, "wrote %s: pack.star, %s.star, %s_test.star, locales/\n", dir, mod.Name, mod.Name)
 	fmt.Fprintln(stdout, "next: fill the inputs, then `stroppy-cloud pack test`")
+
 	return nil
 }
 
-func packTemplate(m version.Module) string {
+func packTemplate(mod version.Module) string {
 	return fmt.Sprintf(`pack(
     name = %q,
     version = "0.0.1-rc.1",       # work in progress: X.Y.Z-rc.N; the release is X.Y.Z
@@ -244,15 +353,16 @@ func packTemplate(m version.Module) string {
     exports = [%q],
     locales = "locales",           # en.json, ru.json: a text for every key
 )
-`, m.Path(), abi.ABI, m.Name+".star")
+`, mod.Path(), abi.ABI, mod.Name+".star")
 }
 
 // testTemplate is the test file with every test(...) parameter commented.
-func testTemplate(m version.Module) string {
-	b, _ := abi.Default().Builtin(abi.ModTest, "test")
-	var sb strings.Builder
-	fmt.Fprintf(&sb, "# %s: what the test measures, in one line.\n", m.Name)
-	sb.WriteString(`load("@test",   "test", "input", "step", "measure", "file", "failure", "minutes")
+func testTemplate(mod version.Module) string {
+	entry, _ := abi.Default().Builtin(abi.ModTest, "test")
+
+	var out strings.Builder
+	fmt.Fprintf(&out, "# %s: what the test measures, in one line.\n", mod.Name)
+	out.WriteString(`load("@test",   "test", "input", "step", "measure", "file", "failure", "minutes")
 load("@stand",  "role", "service", "link")
 load("@source", "metric", "avg")
 load("@ui",     "pages", "fmt", "section", "grid", "stat", "chart")
@@ -280,127 +390,166 @@ def run(ctx, i, st):
     ctx.save(report, json.decode(ctx.file.read(st.runner.first(), r.out + "/report.json").text))
 
 `)
-	fmt.Fprintf(&sb, "# Every parameter of test(...), its type, default and meaning:\n")
-	for _, p := range b.Params {
-		fmt.Fprintf(&sb, "#   %-12s %s\n", p.Name+":", p.Type)
-		fmt.Fprintf(&sb, "#   %-12s %s\n", "", p.Doc)
-		if p.Optional() {
-			fmt.Fprintf(&sb, "#   %-12s default: %s\n", "", p.Default)
+	fmt.Fprintf(&out, "# Every parameter of test(...), its type, default and meaning:\n")
+
+	for _, param := range entry.Params {
+		fmt.Fprintf(&out, "#   %-12s %s\n", param.Name+":", param.Type)
+		fmt.Fprintf(&out, "#   %-12s %s\n", "", param.Doc)
+
+		if param.Optional() {
+			fmt.Fprintf(&out, "#   %-12s default: %s\n", "", param.Default)
 		}
 	}
-	fmt.Fprintf(&sb, "\n%s = test(%q,\n", m.Name, m.Name)
-	for _, p := range b.Params {
-		val := map[string]string{
-			"inputs": "[" + "warehouses, duration]", "stand": "stand", "run": "run",
-			"steps": "[s_run]", "measures": "[tps]", "files": "[report]", "failures": "[broken]",
-			"can_start": "None", "alerts": "[]", "refusals": "[]", "ranks": "[]", "rules": "[]",
-		}[p.Name]
+
+	fmt.Fprintf(&out, "\n%s = test(%q,\n", mod.Name, mod.Name)
+
+	for _, param := range entry.Params {
 		comment := ""
-		if !p.Required {
-			comment = "  # " + p.Doc
+		if !param.Required {
+			comment = "  # " + param.Doc
 		}
-		if p.Name == "pages" {
-			val = "pages(results = section(\"results\", grid(stat(tps.value()), chart(tps.series()))))"
-		}
-		if p.Required {
-			fmt.Fprintf(&sb, "    %s = %s,\n", p.Name, val)
+
+		if param.Required {
+			fmt.Fprintf(&out, "    %s = %s,\n", param.Name, paramValue(param.Name))
+
 			continue
 		}
-		fmt.Fprintf(&sb, "    %s = %s,%s\n", p.Name, val, comment)
+
+		fmt.Fprintf(&out, "    %s = %s,%s\n", param.Name, paramValue(param.Name), comment)
 	}
-	sb.WriteString(")\n")
-	return sb.String()
+
+	out.WriteString(")\n")
+
+	return out.String()
 }
 
-func testFileTemplate(m version.Module) string {
+// paramValue is the template's example for a test(...) parameter.
+func paramValue(name string) string {
+	if name == "pages" {
+		return `pages(results = section("results", grid(stat(tps.value()), chart(tps.series()))))`
+	}
+
+	return map[string]string{
+		"inputs": "[warehouses, duration]", "stand": "stand", "run": "run",
+		"steps": "[s_run]", "measures": "[tps]", "files": "[report]", "failures": "[broken]",
+		"can_start": "None", "alerts": "[]", "refusals": "[]", "ranks": "[]", "rules": "[]",
+	}[name]
+}
+
+func testFileTemplate(mod version.Module) string {
 	return fmt.Sprintf(`load("@testing", "t")
 load("%[1]s.star", "%[1]s")
 
 def test_stand():
     st = t.stand(%[1]s)
     t.eq(st.db.count, 1)
-`, m.Name)
+`, mod.Name)
 }
 
-func localeTemplate(m version.Module, lang string) string {
+func localeTemplate(mod version.Module, lang string) string {
+	testKey := "tests." + mod.Name
+	name := mod.Name
+
 	byLang := map[string]map[string]string{
 		"en": {
-			"tests." + m.Name: m.Name + " test", "inputs.warehouses": "Warehouses", "inputs.duration": "Duration",
-			"steps.run": "Run", "measures.tps": "TPS", "files.report": "Report", "failures.broken": "Broken: {check}", "sections.results": "Results",
+			testKey: name + " test", "inputs.warehouses": "Warehouses", "inputs.duration": "Duration",
+			"steps.run": "Run", "measures.tps": "TPS", "files.report": "Report", "failures.broken": "Broken: {check}",
+			"sections.results": "Results",
 		},
 		"ru": {
-			"tests." + m.Name: "Тест " + m.Name, "inputs.warehouses": "Склады", "inputs.duration": "Длительность",
-			"steps.run": "Замер", "measures.tps": "TPS", "files.report": "Отчёт", "failures.broken": "Сломано: {check}", "sections.results": "Результаты",
+			testKey: "Тест " + name, "inputs.warehouses": "Склады", "inputs.duration": "Длительность",
+			"steps.run": "Замер", "measures.tps": "TPS", "files.report": "Отчёт", "failures.broken": "Сломано: {check}",
+			"sections.results": "Результаты",
 		},
 	}
+
 	raw, err := json.MarshalIndent(byLang[lang], "", "  ")
 	if err != nil {
 		return "{}\n"
 	}
+
 	return string(raw) + "\n"
 }
 
 // packPublish publishes a package directory through the registry API.
 func packPublish(args []string, stdout, stderr io.Writer) error {
-	fs := flag.NewFlagSet("publish", flag.ContinueOnError)
-	fs.SetOutput(stderr)
-	server := fs.String("server", os.Getenv("STROPPY_SERVER"), "registry server URL")
-	token := fs.String("token", os.Getenv("STROPPY_TOKEN"), "API token")
-	tenant := fs.String("tenant", os.Getenv("STROPPY_TENANT"), "tenant slug (the owner of a tenant package)")
-	if err := fs.Parse(args); err != nil {
-		return err
+	flags := flag.NewFlagSet("publish", flag.ContinueOnError)
+	flags.SetOutput(stderr)
+	server := flags.String("server", os.Getenv("STROPPY_SERVER"), "registry server URL")
+	token := flags.String("token", os.Getenv("STROPPY_TOKEN"), "API token")
+
+	tenant := flags.String("tenant", os.Getenv("STROPPY_TENANT"), "tenant slug (the owner of a tenant package)")
+	flagArgs, positional := splitArgs(args)
+
+	if err := flags.Parse(flagArgs); err != nil {
+		return fmt.Errorf("pack publish: %w", err)
 	}
+
 	if *server == "" || *token == "" {
-		return fmt.Errorf("publish needs --server and --token (or STROPPY_SERVER, STROPPY_TOKEN)")
+		return errPublishNeeds
 	}
-	dir := packDir(fs.Args())
+
+	dir := packDir(positional)
+
 	files, err := resolve.ReadDir(dir)
 	if err != nil {
 		return err
 	}
-	m, err := host.ReadManifest(files)
+
+	manifest, err := host.ReadManifest(files)
 	if err != nil {
 		return err
 	}
-	if m.Name == "" {
-		return fmt.Errorf("%s: pack.star does not name the package", dir)
+
+	if manifest.Name == "" {
+		return fmt.Errorf("%w: %s", errNoName, dir)
 	}
-	owner, _, _ := strings.Cut(m.Name, "/")
-	if owner != "stroppy" && *tenant == "" {
-		return fmt.Errorf("a tenant package needs --tenant (the tenant slug owning %s)", owner)
+
+	owner, _, _ := strings.Cut(manifest.Name, "/")
+	if owner != abi.ScopeShared && *tenant == "" {
+		return fmt.Errorf("%w: %s", errNeedsTenant, owner)
 	}
+
 	slug := *tenant
-	if owner == "stroppy" {
-		slug = "stroppy"
+	if owner == abi.ScopeShared {
+		slug = abi.ScopeShared
 	}
-	res, err := publishHTTP(context.Background(), *server, *token, slug, m.Name, files)
+
+	result, err := publishHTTP(context.Background(), *server, *token, slug, manifest.Name, files)
 	if err != nil {
 		return err
 	}
-	printPublish(stdout, res)
-	if !res.OK {
+
+	printPublish(stdout, result)
+
+	if !result.OK {
 		return errFailed
 	}
+
 	return nil
 }
 
 // publishTimeout bounds one publish round trip.
 const publishTimeout = 10 * time.Minute
 
-func printPublish(stdout io.Writer, res *publishResult) {
-	for _, d := range res.Diagnostics {
-		fmt.Fprintln(stdout, d)
+func printPublish(stdout io.Writer, result *publishResult) {
+	for _, diag := range result.Diagnostics {
+		fmt.Fprintln(stdout, diag)
 	}
-	for _, tc := range res.Tests {
-		if tc.OK {
-			fmt.Fprintf(stdout, "ok   %s (%s:%d)\n", tc.Name, tc.File, tc.Line)
+
+	for _, testCase := range result.Tests {
+		if testCase.OK {
+			fmt.Fprintf(stdout, "ok   %s (%s:%d)\n", testCase.Name, testCase.File, testCase.Line)
 		} else {
-			fmt.Fprintf(stdout, "FAIL %s (%s:%d): %s\n", tc.Name, tc.File, tc.Line, tc.Error)
+			fmt.Fprintf(stdout, "FAIL %s (%s:%d): %s\n", testCase.Name, testCase.File, testCase.Line, testCase.Error)
 		}
 	}
-	if res.OK {
-		fmt.Fprintf(stdout, "published %s\n", res.Address)
+
+	if result.OK {
+		fmt.Fprintf(stdout, "published %s\n", result.Address)
+
 		return
 	}
-	fmt.Fprintf(stdout, "not published: %s\n", res.Error)
+
+	fmt.Fprintf(stdout, "not published: %s\n", result.Error)
 }
