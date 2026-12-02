@@ -87,15 +87,14 @@ func TestShellClosesWhenAccessIsLost(t *testing.T) {
 		{"session revoked", func(_, session *atomic.Bool) { session.Store(true) }, "shell_session_ended"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			prev := shellRecheck
-			shellRecheck = 50 * time.Millisecond
-			t.Cleanup(func() { shellRecheck = prev })
 			ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 			defer cancel()
 			allowed, revoked := &atomic.Bool{}, &atomic.Bool{}
 			allowed.Store(true)
-			h := New(okVerifier{revoked: revoked}, shellSource{allowed: allowed}, nil)
-			h.Base = ctx
+			h := New(okVerifier{revoked: revoked}, shellSource{allowed: allowed}, nil, func() context.Context { return ctx })
+			prev := h.recheck
+			h.recheck = 50 * time.Millisecond
+			t.Cleanup(func() { h.recheck = prev })
 			server := httptest.NewServer(h)
 			defer server.Close()
 			conn, _, err := websocket.Dial(ctx, "ws"+strings.TrimPrefix(server.URL, "http"), &websocket.DialOptions{Subprotocols: wstoken.Offer("t")})

@@ -18,12 +18,14 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"sync"
 	"time"
 
 	"github.com/coder/websocket"
 	"github.com/coder/websocket/wsjson"
+
 	"github.com/gopherex/xlog"
 
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/auth"
@@ -58,9 +60,6 @@ type Shells interface {
 	MayShell(ctx context.Context, actor auth.Actor, topic string) error
 }
 
-// shellRecheck is how often an open terminal's access is checked again.
-var shellRecheck = 15 * time.Second
-
 // Frame is one message either way.
 type Frame struct {
 	Type    string          `json:"type"`
@@ -79,18 +78,26 @@ type Handler struct {
 	Poll time.Duration
 	// Origins are the allowed browser origins (empty = same host only).
 	Origins []string
-	// Base is the process context sessions derive from (shutdown ends them).
-	Base context.Context
+	// base yields the process context sessions derive from: the request's own
+	// context ends with the hijack, a session lives until the client goes
+	// away or the process shuts down.
+	base func() context.Context
+	// recheck is how often an open terminal's access is checked again.
+	recheck time.Duration
 }
 
-// New builds the handler.
-func New(v Verifier, s Source, log *xlog.Logger) *Handler {
-	return &Handler{verifier: v, source: s, log: log, Poll: 2 * time.Second}
+// New builds the handler over the process context.
+func New(v Verifier, s Source, log *xlog.Logger, base func() context.Context) *Handler {
+	return &Handler{verifier: v, source: s, log: log, base: base, Poll: pollInterval, recheck: shellRecheck}
 }
 
 const (
 	maxSubscriptions = 32
 	writeTimeout     = 10 * time.Second
+	// pollInterval is how often a topic is refreshed.
+	pollInterval = 2 * time.Second
+	// shellRecheck is how often an open terminal's access is checked again.
+	shellRecheck = 15 * time.Second
 )
 
 func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -113,13 +120,8 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer conn.CloseNow() //nolint:errcheck // best-effort on exit
-	// The request context ends with the hijack; the session lives on the
-	// process context until the client goes away.
-	base := h.Base
-	if base == nil {
-		base = context.Background()
-	}
-	ctx := auth.WithActor(base, actor)
+
+	ctx := auth.WithActor(h.base(), actor)
 	s := &session{h: h, conn: conn, actor: actor, token: token, subs: map[string]*subscription{}}
 	s.run(ctx)
 }
@@ -131,12 +133,9 @@ type session struct {
 	actor auth.Actor
 	// token is re-verified while a terminal is open.
 	token string
-	// ctx is the session context (frames after a subscription ended still
-	// go through it).
-	ctx  context.Context
-	mu   sync.Mutex
-	subs map[string]*subscription
-	wmu  sync.Mutex
+	mu    sync.Mutex
+	subs  map[string]*subscription
+	wmu   sync.Mutex
 }
 
 type subscription struct {
@@ -176,17 +175,21 @@ type shellClosed struct {
 }
 
 func (s *session) run(ctx context.Context) {
+	// The session context is passed down, never stored: a frame after a
+	// subscription ended still goes through it.
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	s.ctx = ctx
+
 	for {
 		var f Frame
 		if err := wsjson.Read(ctx, s.conn, &f); err != nil {
 			if s.h.log != nil {
 				s.h.log.Debug("ws: read", xlog.Error("error", err))
 			}
+
 			return
 		}
+
 		switch f.Type {
 		case "subscribe":
 			s.subscribe(ctx, f)
@@ -205,21 +208,26 @@ func (s *session) run(ctx context.Context) {
 func (s *session) subscribe(ctx context.Context, f Frame) {
 	if f.SubID == "" || f.Topic == "" {
 		s.fail(ctx, f.SubID, errs.Invalid("sub_id and topic are required").Because("sub_id_and_topic_are_required"))
+
 		return
 	}
+
 	s.mu.Lock()
 	if _, dup := s.subs[f.SubID]; dup || len(s.subs) >= maxSubscriptions {
 		s.mu.Unlock()
 		s.fail(ctx, f.SubID, errs.Conflict("subscription exists or too many").Because("subscription_exists_or_too_many"))
+
 		return
 	}
-	// Cancelled by unsubscribe or the session end.
+	// Canceled by unsubscribe or the session end.
 	sctx, cancel := context.WithCancel(ctx)
 	sub := &subscription{id: f.SubID, topic: f.Topic, cursor: f.Cursor, cancel: cancel}
 	s.subs[f.SubID] = sub
 	s.mu.Unlock()
+
 	if shells, ok := s.h.source.(Shells); ok && shells.IsShell(f.Topic) {
 		s.openShell(ctx, sctx, shells, sub, f.Payload)
+
 		return
 	}
 	// First answer synchronously: access errors reach the client at once.
@@ -227,12 +235,16 @@ func (s *session) subscribe(ctx context.Context, f Frame) {
 		cancel()
 		s.unsubscribe(sub.id)
 		s.fail(ctx, sub.id, err)
+
 		return
 	}
+
 	s.send(ctx, Frame{Type: "ack", SubID: sub.id, Topic: sub.topic})
+
 	go func() {
 		defer cancel()
-		s.poll(sctx, sub)
+
+		s.poll(ctx, sctx, sub)
 	}()
 }
 
@@ -243,42 +255,57 @@ func (s *session) openShell(ctx, sctx context.Context, shells Shells, sub *subsc
 	if len(payload) > 0 {
 		if err := json.Unmarshal(payload, &size); err != nil {
 			s.drop(ctx, sub, errs.Invalid("shell size is not {cols, rows}").Because("shell_size_invalid"))
+
 			return
 		}
 	}
+
 	sess, err := shells.OpenShell(sctx, s.actor, sub.topic, size.Cols, size.Rows)
 	if err != nil {
 		s.drop(ctx, sub, err)
+
 		return
 	}
+
 	first, err := sess.Recv()
 	if err != nil {
 		_ = sess.Close()
-		s.drop(ctx, sub, errs.Wrap(errs.CodeUnavailable, "open shell", err).Because("shell_open_failed", "machine", sub.topic))
+
+		s.drop(ctx, sub,
+			errs.Wrap(errs.CodeUnavailable, "open shell", err).Because("shell_open_failed", "machine", sub.topic),
+		)
+
 		return
 	}
+
 	s.mu.Lock()
 	sub.shell, sub.sessionID = &sess, first.SessionID
 	s.mu.Unlock()
 	s.send(ctx, Frame{Type: "ack", SubID: sub.id, Topic: sub.topic})
-	_ = s.sendPayload(ctx, sub, "", shellEvent{SessionID: first.SessionID}) //nolint:errcheck // a payload of plain fields
-	go s.watchShell(sctx, shells, sub)
+
+	_ = s.sendPayload(ctx, sub, "", shellEvent{SessionID: first.SessionID})
+	go s.watchShell(ctx, sctx, shells, sub)
 	go func() {
 		defer s.unsubscribe(sub.id)
 		defer sess.Close()
+
 		for {
 			c, err := sess.Recv()
 			if err != nil {
 				if sctx.Err() == nil {
-					_ = s.sendPayload(ctx, sub, "", shellEvent{Closed: &shellClosed{ExitCode: -1, Message: err.Error()}}) //nolint:errcheck // plain fields
+					_ = s.sendPayload(ctx, sub, "", shellEvent{Closed: &shellClosed{ExitCode: -1, Message: err.Error()}})
 				}
+
 				return
 			}
+
 			ev := shellEvent{Data: c.Data}
 			if c.Closed != nil {
 				ev = shellEvent{Closed: &shellClosed{ExitCode: c.Closed.ExitCode, Message: c.Closed.Message}}
 			}
-			_ = s.sendPayload(ctx, sub, "", ev) //nolint:errcheck // plain fields
+
+			_ = s.sendPayload(ctx, sub, "", ev)
+
 			if c.Closed != nil {
 				return
 			}
@@ -286,26 +313,32 @@ func (s *session) openShell(ctx, sctx context.Context, shells Shells, sub *subsc
 	}()
 }
 
-// watchShell closes the terminal once the actor may no longer hold it.
-func (s *session) watchShell(ctx context.Context, shells Shells, sub *subscription) {
-	t := time.NewTicker(shellRecheck)
-	defer t.Stop()
+// watchShell closes the terminal once the actor may no longer hold it; the
+// session context outlives the subscription, so the closing frame still goes
+// out after it.
+func (s *session) watchShell(ctx, sctx context.Context, shells Shells, sub *subscription) {
+	ticker := time.NewTicker(s.h.recheck)
+	defer ticker.Stop()
+
 	for {
 		select {
-		case <-ctx.Done():
+		case <-sctx.Done():
 			return
-		case <-t.C:
-			err := shells.MayShell(ctx, s.actor, sub.topic)
+		case <-ticker.C:
+			err := shells.MayShell(sctx, s.actor, sub.topic)
 			if err == nil {
-				if _, verr := s.h.verifier.Verify(ctx, s.token); verr != nil {
+				if _, verr := s.h.verifier.Verify(sctx, s.token); verr != nil {
 					err = errs.New(errs.CodeUnauthenticated, "session ended").Because("shell_session_ended")
 				}
 			}
+
 			if err != nil {
-				if ctx.Err() != nil {
+				if sctx.Err() != nil {
 					return
 				}
-				s.drop(s.ctx, sub, err)
+
+				s.drop(ctx, sub, err)
+
 				return
 			}
 		}
@@ -322,21 +355,29 @@ func (s *session) drop(ctx context.Context, sub *subscription, err error) {
 func (s *session) input(ctx context.Context, f Frame) {
 	s.mu.Lock()
 	sub, ok := s.subs[f.SubID]
-	var sess *shell.Session
-	var id string
+
+	var (
+		sess *shell.Session
+		id   string
+	)
 	if ok {
 		sess, id = sub.shell, sub.sessionID
 	}
 	s.mu.Unlock()
+
 	if sess == nil {
 		s.fail(ctx, f.SubID, errs.NotFound("shell"))
+
 		return
 	}
+
 	var in shellInput
 	if err := json.Unmarshal(f.Payload, &in); err != nil {
 		s.fail(ctx, f.SubID, errs.Invalid("input is not {data} | {cols, rows} | {close}").Because("shell_input_invalid"))
+
 		return
 	}
+
 	if err := sess.Input(ctx, id, shell.Input{Data: []byte(in.Data), Cols: in.Cols, Rows: in.Rows, Close: in.Close}); err != nil {
 		s.fail(ctx, f.SubID, errs.Wrap(errs.CodeUnavailable, "shell input", err).Because("shell_input_failed"))
 	}
@@ -344,33 +385,39 @@ func (s *session) input(ctx context.Context, f Frame) {
 
 func (s *session) unsubscribe(id string) {
 	s.mu.Lock()
+
 	sub, ok := s.subs[id]
 	if ok {
 		delete(s.subs, id)
 	}
 	s.mu.Unlock()
+
 	if ok {
 		sub.cancel()
 	}
 }
 
-func (s *session) poll(ctx context.Context, sub *subscription) {
+func (s *session) poll(ctx, sctx context.Context, sub *subscription) {
 	t := time.NewTicker(s.h.Poll)
 	defer t.Stop()
+
 	for {
 		select {
-		case <-ctx.Done():
+		case <-sctx.Done():
 			return
 		case <-t.C:
-			if err := s.tick(ctx, sub, false); err != nil {
-				if ctx.Err() != nil {
+			if err := s.tick(sctx, sub, false); err != nil {
+				if sctx.Err() != nil {
 					return
 				}
+
 				if s.h.log != nil {
 					s.h.log.Warn("ws: topic failed", xlog.String("topic", sub.topic), xlog.Error("error", err))
 				}
+
 				s.unsubscribe(sub.id)
-				s.fail(s.ctx, sub.id, err)
+				s.fail(ctx, sub.id, err)
+
 				return
 			}
 		}
@@ -384,22 +431,29 @@ func (s *session) tick(ctx context.Context, sub *subscription, first bool) error
 		if err != nil {
 			return err
 		}
+
 		for _, e := range events {
 			if err := s.sendPayload(ctx, sub, next, e); err != nil {
 				return err
 			}
 		}
+
 		sub.cursor = next
+
 		return nil
 	}
+
 	payload, version, err := s.h.source.Snapshot(ctx, s.actor, sub.topic)
 	if err != nil {
 		return err
 	}
+
 	if !first && version == sub.cursor {
 		return nil
 	}
+
 	sub.cursor = version
+
 	return s.sendPayload(ctx, sub, version, payload)
 }
 
@@ -408,32 +462,45 @@ func (s *session) sendPayload(ctx context.Context, sub *subscription, cursor str
 	if err != nil {
 		return err
 	}
+
 	s.send(ctx, Frame{Type: "event", Topic: sub.topic, SubID: sub.id, Cursor: cursor, Payload: raw})
+
 	return nil
 }
 
 func (s *session) fail(ctx context.Context, subID string, err error) {
 	code := errs.CodeOf(err)
 	detail := err.Error()
+
 	var domain *errs.Error
 	if errors.As(err, &domain) {
 		detail = domain.Detail
 	}
+
 	reason, params := errs.ReasonOf(err)
-	raw, _ := json.Marshal(map[string]any{"code": string(code), "detail": detail, "reason": reason, "params": params}) //nolint:errcheck // plain values
+
+	raw, err := json.Marshal(map[string]any{"code": string(code), "detail": detail, "reason": reason, "params": params})
+	if err != nil {
+		// The frame is still an error, without the details the map could not carry.
+		raw = []byte(fmt.Sprintf(`{"code": %q, "detail": "internal", "reason": "internal"}`, code))
+	}
+
 	s.send(ctx, Frame{Type: "error", SubID: subID, Payload: raw})
 }
 
 func (s *session) send(ctx context.Context, f Frame) {
 	s.wmu.Lock()
 	defer s.wmu.Unlock()
+
 	if ctx.Err() != nil {
 		return
 	}
-	// Unsubscribing may cancel ctx during a write. The websocket library closes
-	// the entire connection on write cancellation, so use the session lifetime.
-	wctx, cancel := context.WithTimeout(s.ctx, writeTimeout)
+	// Unsubscribing may cancel the caller's ctx during a write. The websocket
+	// library closes the entire connection on write cancellation, so the write
+	// ignores cancellation and is bounded by the timeout alone.
+	wctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), writeTimeout)
 	defer cancel()
+
 	if err := wsjson.Write(wctx, s.conn, f); err != nil && s.h.log != nil {
 		s.h.log.Debug("ws: write", xlog.Error("error", err))
 	}

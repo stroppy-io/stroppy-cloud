@@ -223,9 +223,8 @@ func (a *Application) httpHandler(verifier api.Verifier) (http.Handler, error) {
 	alive.Set(true)
 	a.shutdown.RegisterFnErr(func(context.Context) error { alive.Set(false); return nil })
 
-	socket := ws.New(verifier, api.NewStreams(handler), a.log)
+	socket := ws.New(verifier, api.NewStreams(handler), a.log, a.shutdown.Context)
 	socket.Origins = a.cfg.HTTP.CORSOrigins
-	socket.Base = a.shutdown.Context()
 	if a.cfg.HTTP.WSPoll > 0 {
 		socket.Poll = a.cfg.HTTP.WSPoll
 	}

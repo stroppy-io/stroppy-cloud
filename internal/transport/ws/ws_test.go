@@ -22,7 +22,7 @@ func TestCanceledSubscriptionPreservesConnection(t *testing.T) {
 			return
 		}
 		defer conn.CloseNow()
-		s := &session{h: &Handler{}, conn: conn, ctx: ctx}
+		s := &session{h: &Handler{}, conn: conn}
 		subCtx, unsubscribe := context.WithCancel(ctx)
 		unsubscribe()
 		s.send(subCtx, Frame{Type: "event", SubID: "canceled"})
