@@ -58,7 +58,9 @@ func (s *Session) DocumentLink(
 
 // DocumentHighlight is every occurrence of the name under the cursor in
 // the file: the definition is a write, the uses are reads.
-func (s *Session) DocumentHighlight(_ context.Context, params *protocol.DocumentHighlightParams) ([]protocol.DocumentHighlight, error) {
+func (s *Session) DocumentHighlight(
+	_ context.Context, params *protocol.DocumentHighlightParams,
+) ([]protocol.DocumentHighlight, error) {
 	file, at, ok := s.at(params.TextDocumentPositionParams)
 	if !ok {
 		return nil, nil
@@ -93,7 +95,9 @@ func (s *Session) DocumentHighlight(_ context.Context, params *protocol.Document
 
 // FoldingRange folds the file: every function, every multi-line call, the
 // block of loads at the top and the test(...) declaration.
-func (s *Session) FoldingRange(_ context.Context, params *protocol.FoldingRangeParams) ([]protocol.FoldingRange, error) {
+func (s *Session) FoldingRange(
+	_ context.Context, params *protocol.FoldingRangeParams,
+) ([]protocol.FoldingRange, error) {
 	file := s.path(params.TextDocument.URI)
 	idx, ok := s.ws.Index(file)
 	if !ok || idx.File == nil {
@@ -133,7 +137,9 @@ func (s *Session) FoldingRange(_ context.Context, params *protocol.FoldingRangeP
 // SelectionRange is the chain of syntax nodes around each position, the
 // innermost first: the way "extend selection" walks out of a name to its
 // statement.
-func (s *Session) SelectionRange(_ context.Context, params *protocol.SelectionRangeParams) ([]protocol.SelectionRange, error) {
+func (s *Session) SelectionRange(
+	_ context.Context, params *protocol.SelectionRangeParams,
+) ([]protocol.SelectionRange, error) {
 	file := s.path(params.TextDocument.URI)
 	idx, ok := s.ws.Index(file)
 	if !ok || idx.File == nil {
@@ -179,7 +185,9 @@ func (s *Session) SelectionRange(_ context.Context, params *protocol.SelectionRa
 }
 
 // PrepareCallHierarchy is the function under the cursor as a hierarchy item.
-func (s *Session) PrepareCallHierarchy(_ context.Context, params *protocol.CallHierarchyPrepareParams) ([]protocol.CallHierarchyItem, error) {
+func (s *Session) PrepareCallHierarchy(
+	_ context.Context, params *protocol.CallHierarchyPrepareParams,
+) ([]protocol.CallHierarchyItem, error) {
 	file, at, ok := s.at(params.TextDocumentPositionParams)
 	if !ok {
 		return nil, nil
@@ -194,7 +202,9 @@ func (s *Session) PrepareCallHierarchy(_ context.Context, params *protocol.CallH
 }
 
 // IncomingCalls are the calls of the function from the package's files.
-func (s *Session) IncomingCalls(_ context.Context, params *protocol.CallHierarchyIncomingCallsParams) ([]protocol.CallHierarchyIncomingCall, error) {
+func (s *Session) IncomingCalls(
+	_ context.Context, params *protocol.CallHierarchyIncomingCallsParams,
+) ([]protocol.CallHierarchyIncomingCall, error) {
 	item := params.Item
 	file := s.path(item.URI)
 	def := s.functionAt(file, syntax.Position{
@@ -224,7 +234,9 @@ func (s *Session) IncomingCalls(_ context.Context, params *protocol.CallHierarch
 }
 
 // OutgoingCalls are the functions the function under the cursor calls.
-func (s *Session) OutgoingCalls(_ context.Context, params *protocol.CallHierarchyOutgoingCallsParams) ([]protocol.CallHierarchyOutgoingCall, error) {
+func (s *Session) OutgoingCalls(
+	_ context.Context, params *protocol.CallHierarchyOutgoingCallsParams,
+) ([]protocol.CallHierarchyOutgoingCall, error) {
 	item := params.Item
 	file := s.path(item.URI)
 	def := s.functionAt(file, syntax.Position{
@@ -255,7 +267,9 @@ func (s *Session) OutgoingCalls(_ context.Context, params *protocol.CallHierarch
 
 // TypeDefinition jumps from an object to where its type is applied: the
 // builtin that made it, whose hover carries the ABI's documentation.
-func (s *Session) TypeDefinition(_ context.Context, params *protocol.TypeDefinitionParams) (protocol.DefinitionResult, error) {
+func (s *Session) TypeDefinition(
+	_ context.Context, params *protocol.TypeDefinitionParams,
+) (protocol.DefinitionResult, error) {
 	file, at, ok := s.at(params.TextDocumentPositionParams)
 	if !ok {
 		return protocol.LocationSlice{}, nil
@@ -281,7 +295,9 @@ func (s *Session) TypeDefinition(_ context.Context, params *protocol.TypeDefinit
 // and the lines of the range take the formatted text when the line counts
 // agree; otherwise the whole document is the edit (a formatter's output for
 // a range depends on the file).
-func (s *Session) RangeFormatting(_ context.Context, params *protocol.DocumentRangeFormattingParams) ([]protocol.TextEdit, error) {
+func (s *Session) RangeFormatting(
+	_ context.Context, params *protocol.DocumentRangeFormattingParams,
+) ([]protocol.TextEdit, error) {
 	file := s.path(params.TextDocument.URI)
 	text := s.ws.Text(file)
 
@@ -309,7 +325,10 @@ func (s *Session) RangeFormatting(_ context.Context, params *protocol.DocumentRa
 }
 
 // SemanticTokensRange highlights a range of the file.
-func (s *Session) SemanticTokensRange(_ context.Context, params *protocol.SemanticTokensRangeParams) (*protocol.SemanticTokens, error) {
+func (s *Session) SemanticTokensRange(
+	_ context.Context,
+	params *protocol.SemanticTokensRangeParams,
+) (*protocol.SemanticTokens, error) {
 	file := s.path(params.TextDocument.URI)
 	from, to := clamp32(int(params.Range.Start.Line)+1), clamp32(int(params.Range.End.Line)+1)
 
@@ -333,7 +352,9 @@ func (s *Session) SemanticTokensFullDelta(
 
 // WorkspaceSymbol is every symbol of the package and of its dependencies
 // whose name carries the query, the package's first.
-func (s *Session) WorkspaceSymbol(_ context.Context, params *protocol.WorkspaceSymbolParams) ([]protocol.WorkspaceSymbol, error) {
+func (s *Session) WorkspaceSymbol(
+	_ context.Context, params *protocol.WorkspaceSymbolParams,
+) ([]protocol.WorkspaceSymbol, error) {
 	query := strings.ToLower(params.Query)
 
 	var out []protocol.WorkspaceSymbol
@@ -352,7 +373,9 @@ func (s *Session) WorkspaceSymbol(_ context.Context, params *protocol.WorkspaceS
 }
 
 // CodeAction is the quick fixes for the diagnostics the client shows.
-func (s *Session) CodeAction(_ context.Context, params *protocol.CodeActionParams) ([]protocol.CommandOrCodeAction, error) {
+func (s *Session) CodeAction(
+	_ context.Context, params *protocol.CodeActionParams,
+) ([]protocol.CommandOrCodeAction, error) {
 	file := s.path(params.TextDocument.URI)
 
 	var diagnostics []Diagnostic
