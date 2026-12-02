@@ -29,7 +29,9 @@ func TestFakeRecords(t *testing.T) {
 	t.Parallel()
 	f := NewFake()
 	f.Files["/out/report.json"] = `{"tpmc": 100}`
-	g := run(t, f, `
+	// fail aborts the run: the thread is cancelled with the failure's key,
+	// which is the error ExecFile reports after the last statement.
+	g, abort := execExpectingAbort(t, f, `
 s = step("load")
 failed = failure("failed", params = ["check"])
 m = measure("tpmc", unit = "tpmC", better = "higher")
@@ -55,8 +57,8 @@ ctx.log.error("e")
 ctx.log.debug("d")
 ctx.snapshot(machine)
 ctx.pause("why")
-ctx.fail(failed, cause = r, check = "c")
 x = ctx.step(s)
+ctx.fail(failed, cause = r, check = "c")
 `)
 	require.Equal(t, []string{"load", "load"}, f.Steps())
 	require.Equal(t, []string{"failed"}, f.Failures())
@@ -88,6 +90,21 @@ x = ctx.step(s)
 	require.Equal(t, "1.5", recs[0]["tpmc"].String())
 	require.Equal(t, starlark.None, g["x"])
 	require.Len(t, f.Actions(), 24)
+	require.ErrorContains(t, abort, "fail: failed")
+}
+
+// execExpectingAbort runs a script whose ctx.fail aborts it and returns
+// the globals assigned before the abort and the abort error.
+func execExpectingAbort(t *testing.T, f *Fake, src string) (starlark.StringDict, error) {
+	t.Helper()
+	cv, err := f.Value()
+	require.NoError(t, err)
+	thread := &starlark.Thread{Name: "run"}
+	test, err := builtins.Modules(abi.Default(), decl.Impls(), abi.ModTest, abi.ModSource)
+	require.NoError(t, err)
+	machine := builtins.NewObject(abi.TMachine, "", starlark.StringDict{"name": starlark.String("db-1")}, nil, nil, abi.Position{})
+	pre := starlark.StringDict{"ctx": cv, "machine": machine, "struct": builtins.Predeclared()["struct"], "minutes": test["minutes"], "seconds": test["seconds"], "step": test["step"], "measure": test["measure"], "file": test["file"], "failure": test["failure"], "metric": test["metric"]}
+	return starlark.ExecFile(thread, "run.star", src, pre)
 }
 
 func TestFakeFailures(t *testing.T) {

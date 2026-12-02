@@ -1,0 +1,8 @@
+{
+  "summary": {"total": 3, "passed": 1, "failed": 1, "skipped": 1, "error": 0},
+  "tests": [
+    {"nodeid": "s3tests/functional/test_s3.py::test_bucket_list", "outcome": "passed"},
+    {"nodeid": "s3tests/functional/test_s3.py::test_object_put", "outcome": "failed"},
+    {"nodeid": "s3tests/functional/test_s3.py::test_multipart", "outcome": "skipped"}
+  ]
+}

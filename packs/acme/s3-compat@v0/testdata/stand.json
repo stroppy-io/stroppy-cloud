@@ -1,0 +1,90 @@
+{
+  "hosts": [],
+  "jobs": [
+    {
+      "after": [
+        "s3"
+      ],
+      "args": null,
+      "cmd": "fn",
+      "env": {},
+      "files": {},
+      "image": "minio/mc:RELEASE.2026-01-01T00-00-00Z",
+      "key": "users",
+      "on": "s3"
+    }
+  ],
+  "links": [
+    {
+      "from": "runner",
+      "to": "s3"
+    }
+  ],
+  "roles": [
+    {
+      "count": 1,
+      "disks": [
+        {
+          "cls": "",
+          "gb": 100,
+          "key": "data",
+          "mount": "/data"
+        }
+      ],
+      "generator": false,
+      "key": "s3",
+      "labels": {},
+      "machines": [
+        {
+          "ip": "10.0.0.1",
+          "name": "s3-1"
+        }
+      ],
+      "mem": "standard",
+      "size": "m"
+    },
+    {
+      "count": 1,
+      "disks": [],
+      "generator": true,
+      "key": "runner",
+      "labels": {},
+      "machines": [
+        {
+          "ip": "10.0.0.2",
+          "name": "runner-1"
+        }
+      ],
+      "mem": "standard",
+      "size": "s"
+    }
+  ],
+  "services": [
+    {
+      "after": [],
+      "args": null,
+      "cmd": [
+        "server",
+        "/data"
+      ],
+      "env": {
+        "MINIO_ROOT_PASSWORD": "root0secret",
+        "MINIO_ROOT_USER": "root0access"
+      },
+      "files": {},
+      "image": "minio/minio:RELEASE.2026-01-01T00-00-00Z",
+      "key": "s3",
+      "logs": "",
+      "on": "s3",
+      "ports": [
+        9000
+      ],
+      "ready": [
+        "curl",
+        "-sf",
+        "http://localhost:9000/minio/health/ready"
+      ],
+      "scrape": ""
+    }
+  ]
+}

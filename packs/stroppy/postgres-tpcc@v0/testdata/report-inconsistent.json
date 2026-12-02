@@ -1,0 +1,8 @@
+{
+  "tpmc": 123456,
+  "efficiency": 90,
+  "checks": [
+    {"name": "warehouse_rows", "status": "passed"},
+    {"name": "district_balance", "status": "failed"}
+  ]
+}

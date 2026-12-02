@@ -1,0 +1,21 @@
+{
+  "tests.s3compat": "S3 compatibility: ceph/s3-tests against the server",
+  "inputs.image": "S3 server under test",
+  "inputs.mc_image": "Admin CLI image of the server",
+  "inputs.suite": "Test suite image",
+  "inputs.markers": "pytest markers selecting the subset",
+  "steps.suite": "The suite",
+  "measures.passed": "Passed",
+  "measures.failed": "Failed",
+  "measures.skipped": "Skipped",
+  "measures.errors": "Errors",
+  "measures.pass_rate": "Pass rate",
+  "files.report": "pytest report",
+  "failures.suite_crashed": "The suite crashed instead of running",
+  "failures.report_missing": "No pytest report: {error}",
+  "ranks.pass_rate_best": "Best pass rate",
+  "sections.results": "Results",
+  "texts.server": "Server {image}",
+  "columns.server": "Server",
+  "columns.result": "Result"
+}

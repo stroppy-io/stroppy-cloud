@@ -45,7 +45,8 @@ func (f *Fake) Steps() []string {
 	var out []string
 	for _, a := range f.actions {
 		if a.Kind == "step" {
-			out = append(out, a.Args["s"].(*builtins.Object).Key())
+			o, _ := builtins.AsObject(a.Args["s"], abi.TStep)
+			out = append(out, o.Key())
 		}
 	}
 	return out
@@ -56,7 +57,8 @@ func (f *Fake) Failures() []string {
 	var out []string
 	for _, a := range f.actions {
 		if a.Kind == "fail" {
-			out = append(out, a.Args["failure"].(*builtins.Object).Key())
+			o, _ := builtins.AsObject(a.Args["failure"], abi.TFailure)
+			out = append(out, o.Key())
 		}
 	}
 	return out
@@ -87,7 +89,8 @@ func (f *Fake) Of(kind string) []Action {
 func (f *Fake) Saved() map[string]starlark.Value {
 	out := map[string]starlark.Value{}
 	for _, a := range f.Of("save") {
-		out[a.Args["file"].(*builtins.Object).Key()] = a.Args["content"]
+		o, _ := builtins.AsObject(a.Args["file"], abi.TFile)
+		out[o.Key()] = a.Args["content"]
 	}
 	return out
 }
@@ -102,7 +105,7 @@ func (f *Fake) Records() []map[string]starlark.Value {
 			continue
 		}
 		for _, kv := range d.Items() {
-			if o, ok := kv[0].(*builtins.Object); ok {
+			if o, ok := builtins.AsObject(kv[0], abi.TMeasure); ok {
 				m[o.Key()] = kv[1]
 			}
 		}
@@ -135,8 +138,18 @@ func (f *Fake) Impls() builtins.Impls {
 	m[abi.ModCtx+".ctx.parallel"] = f.parallel
 	m[abi.ModCtx+".ctx.record"] = f.record
 	m[abi.ModCtx+".ctx.save"] = record("save")
-	m[abi.ModCtx+".ctx.fail"] = record("fail")
+	m[abi.ModCtx+".ctx.fail"] = f.fail
 	return m
+}
+
+// fail records the failure and aborts the run as the interpreter does:
+// the thread is cancelled with the failure's key, so nothing after the
+// call runs.
+func (f *Fake) fail(thread *starlark.Thread, a map[string]starlark.Value) (starlark.Value, error) {
+	f.actions = append(f.actions, Action{Kind: "fail", Pos: builtins.Pos(thread), Args: a})
+	o, _ := builtins.AsObject(a["failure"], abi.TFailure)
+	thread.Cancel("fail: " + o.Key())
+	return starlark.None, nil
 }
 
 // Value is the ctx record Starlark code calls.

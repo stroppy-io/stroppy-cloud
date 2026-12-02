@@ -460,7 +460,12 @@ func failedBuiltin(thread *starlark.Thread, a map[string]starlark.Value) (starla
 	if err != nil {
 		return nil, err
 	}
-	if _, err := starlark.Call(thread, t.Run, starlark.Tuple{a["ctx"], i, b.st}, nil); err != nil {
+	_, err = starlark.Call(thread, t.Run, starlark.Tuple{a["ctx"], i, b.st}, nil)
+	// The fake's fail cancels the thread: an abort after the expected
+	// failure is the run ending as the interpreter would end it. The
+	// cancel is lifted so the next test of the file runs.
+	thread.Uncancel()
+	if err != nil && !fake.FailedWith(want.Key()) {
 		return nil, err
 	}
 	if !fake.FailedWith(want.Key()) {
@@ -512,6 +517,20 @@ func goldenBuiltin(thread *starlark.Thread, a map[string]starlark.Value) (starla
 	return starlark.None, nil
 }
 
+// fixtureContent is a fake file's content: a path under the package
+// directory when such a file exists (testdata/report.json), else the
+// literal text.
+func fixtureContent(root, value string) string {
+	if root != "" {
+		if err := insideRoot(root, value); err == nil {
+			if raw, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(value))); err == nil {
+				return string(raw)
+			}
+		}
+	}
+	return value
+}
+
 // insideRoot refuses a path that leaves the package directory.
 func insideRoot(root, path string) error {
 	rel, err := filepath.Rel(root, filepath.Join(root, filepath.FromSlash(path)))
@@ -532,12 +551,12 @@ func eqBuiltin(_ *starlark.Thread, a map[string]starlark.Value) (starlark.Value,
 	return starlark.None, nil
 }
 
-func fakeCtxBuiltin(_ *starlark.Thread, a map[string]starlark.Value) (starlark.Value, error) {
+func fakeCtxBuiltin(thread *starlark.Thread, a map[string]starlark.Value) (starlark.Value, error) {
 	f := ctx.NewFake()
 	if d, ok := a["files"].(*starlark.Dict); ok {
 		for _, kv := range d.Items() {
 			k, _ := starlark.AsString(kv[0])
-			f.Files[k], _ = starlark.AsString(kv[1])
+			f.Files[k] = fixtureContent(rootOf(thread), str(kv[1]))
 		}
 	}
 	for k, v := range dictOf(a["inputs"]) {

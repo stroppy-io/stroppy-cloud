@@ -5,6 +5,9 @@ import (
 	"strings"
 )
 
+// ScopeShared is the owner of the shared area: stroppy/*.
+const ScopeShared = "stroppy"
+
 // Module names as `load("<module>", ...)` spells them.
 const (
 	ModTest    = "@test"

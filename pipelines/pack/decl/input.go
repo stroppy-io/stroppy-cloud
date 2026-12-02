@@ -36,6 +36,9 @@ func inputBuiltin(kind string, field fieldOf) func(thread *starlark.Thread, a ma
 		if !builtins.IsNone(a["default"]) {
 			in.HasDef = true
 			in.Def = a["default"]
+		} else if in.When == "" {
+			// A field without a default must be filled in: required.
+			def = required(def)
 		}
 		in.Field = common(def, k, in.When).Done()
 		return obj(abi.TInput, k, a, nil, in, thread), nil
@@ -58,6 +61,25 @@ func common(def schemapb.FieldDef, k, when string) schemapb.FieldDef {
 		return f.Title(title).Desc(desc).Group(group).When(when)
 	case *schemapb.DurationB:
 		return f.Title(title).Desc(desc).Group(group).When(when)
+	}
+	return def
+}
+
+// required marks a field required through the builder kinds inputs use.
+func required(def schemapb.FieldDef) schemapb.FieldDef {
+	switch f := def.(type) {
+	case *schemapb.NumB[int64]:
+		return f.Required()
+	case *schemapb.NumB[float64]:
+		return f.Required()
+	case *schemapb.BoolB:
+		return f.Required()
+	case *schemapb.StrB:
+		return f.Required()
+	case *schemapb.ChoiceB:
+		return f.Required()
+	case *schemapb.DurationB:
+		return f.Required()
 	}
 	return def
 }

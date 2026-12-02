@@ -1,0 +1,132 @@
+{
+  "hosts": [],
+  "jobs": [
+    {
+      "after": [
+        "postgres"
+      ],
+      "args": null,
+      "cmd": "fn",
+      "env": {},
+      "files": {},
+      "image": "postgres:17",
+      "key": "seed",
+      "on": "db.rest()"
+    }
+  ],
+  "links": [
+    {
+      "from": "runner",
+      "to": "postgres"
+    },
+    {
+      "from": "db",
+      "to": "postgres"
+    }
+  ],
+  "roles": [
+    {
+      "count": 3,
+      "disks": [
+        {
+          "cls": "",
+          "gb": 500,
+          "key": "data",
+          "mount": "/data"
+        }
+      ],
+      "generator": false,
+      "key": "db",
+      "labels": {},
+      "machines": [
+        {
+          "ip": "10.0.0.1",
+          "name": "db-1"
+        },
+        {
+          "ip": "10.0.0.2",
+          "name": "db-2"
+        },
+        {
+          "ip": "10.0.0.3",
+          "name": "db-3"
+        }
+      ],
+      "mem": "standard",
+      "size": "xl"
+    },
+    {
+      "count": 1,
+      "disks": [],
+      "generator": true,
+      "key": "runner",
+      "labels": {},
+      "machines": [
+        {
+          "ip": "10.0.0.4",
+          "name": "runner-1"
+        }
+      ],
+      "mem": "highcpu",
+      "size": "xl"
+    }
+  ],
+  "services": [
+    {
+      "after": [],
+      "args": null,
+      "cmd": [],
+      "env": {},
+      "files": "fn",
+      "image": "postgres:17",
+      "key": "postgres",
+      "logs": "json",
+      "on": "db.first()",
+      "ports": [
+        5432
+      ],
+      "ready": [
+        "pg_isready",
+        "-U",
+        "bench"
+      ],
+      "scrape": ""
+    },
+    {
+      "after": [
+        "seed"
+      ],
+      "args": null,
+      "cmd": [],
+      "env": {},
+      "files": "fn",
+      "image": "postgres:17",
+      "key": "replica",
+      "logs": "json",
+      "on": "db.rest()",
+      "ports": [
+        5432
+      ],
+      "ready": [
+        "pg_isready",
+        "-U",
+        "bench"
+      ],
+      "scrape": ""
+    },
+    {
+      "after": [],
+      "args": null,
+      "cmd": [],
+      "env": "fn",
+      "files": {},
+      "image": "prom/postgres-exporter:v0.15.0",
+      "key": "exporter",
+      "logs": "",
+      "on": "db",
+      "ports": [],
+      "ready": null,
+      "scrape": ":9187/metrics"
+    }
+  ]
+}

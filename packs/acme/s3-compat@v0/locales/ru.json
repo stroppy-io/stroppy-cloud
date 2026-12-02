@@ -1,0 +1,21 @@
+{
+  "tests.s3compat": "Совместимость с S3: ceph/s3-tests против сервера",
+  "inputs.image": "S3-сервер под тестом",
+  "inputs.mc_image": "Образ админ-CLI сервера",
+  "inputs.suite": "Образ набора тестов",
+  "inputs.markers": "Маркеры pytest для поднабора",
+  "steps.suite": "Набор тестов",
+  "measures.passed": "Пройдено",
+  "measures.failed": "Провалено",
+  "measures.skipped": "Пропущено",
+  "measures.errors": "Ошибки",
+  "measures.pass_rate": "Доля пройденных",
+  "files.report": "Отчёт pytest",
+  "failures.suite_crashed": "Набор упал, а не тесты",
+  "failures.report_missing": "Нет отчёта pytest: {error}",
+  "ranks.pass_rate_best": "Лучшая доля пройденных",
+  "sections.results": "Результаты",
+  "texts.server": "Сервер {image}",
+  "columns.server": "Сервер",
+  "columns.result": "Результат"
+}
