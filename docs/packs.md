@@ -16,7 +16,7 @@ repository implements it today.
 | `pipelines/pack/ctx` | the recording fake of the `ctx` primitives (the interpreter gives them their acting bodies) |
 | `pipelines/pack/testing` | `@testing`: stand fixtures, refusals, failures, golden files |
 | `pipelines/pack/host` | the loader from a closure, limits, evaluate and test operations |
-| `pipelines/pack/exec` | the `pack-exec` worker and the process pool (`RLIMIT_AS`, output cap) |
+| `pipelines/pack/exec` | the `pack-exec` worker and the process pool (heap limit, output cap) |
 | `pipelines/pack/resolve` | MVS over a source; the `packs/` directory source |
 | `packs/` | fixture packages: `stroppy/std`, `stroppy/postgres`, `stroppy/postgres-tpcc`, `acme/s3-compat` |
 | `internal/domain/packages` | the registry: areas, publication pipeline, isolation, yank |
@@ -87,6 +87,16 @@ STROPPY_PACK_TEST_UPDATE=1 ./bin/stroppy-cloud pack test packs/acme/s3-compat@v0
 ./bin/stroppy-cloud pack publish packs/stroppy/std@v0 --server ... --token ...   # stroppy/*: a platform admin's token
 ```
 
+Publishing into `stroppy/*` is our CI's: a platform admin mints a CI token
+while signed in, never with a token (`POST /api/v1/admin/ci-tokens`, the
+secret is shown once; revoke with
+`POST /api/v1/admin/ci-tokens/{id}:revoke`). The token publishes and yanks
+in the shared scope and has no other right (no tenant, no admin). CI:
+
+```bash
+STROPPY_TOKEN=<ci token> ./bin/stroppy-cloud pack publish packs/stroppy/std@v0 --server https://cloud.stroppy.io
+```
+
 `pack test` resolves the package's dependencies from the nearest `packs/`
 tree (`--packs DIR` overrides), runs its `*_test.star` in a `pack-exec`
 worker and reports every case. `STROPPY_PACK_TEST_UPDATE=1` rewrites the
@@ -116,9 +126,16 @@ cd pipelines && go test ./pack/...
 
 Settings (`STROPPY_INFRA_PACKS_*`): `executor_pool` (2),
 `executor_memory_mb` (2048), `executor_timeout` (60s), `max_steps`
-(50000000), `max_output_bytes` (8 MiB), `blobs_dir`
-(`/var/lib/stroppy/blobs`). The local stand (`make dev`) needs a
-`blobs_dir` volume.
+(50000000), `max_output_bytes` (8 MiB) and the blob store `s3.*`:
+`endpoint` (empty = AWS), `region` (us-east-1), `bucket`
+(stroppy-packs), `prefix`, `path_style` (true), `access_key`,
+`secret_key` (from the environment, never committed). The server creates
+the bucket at start when it is missing (and waits for the store up to a
+minute). The local stand (`make dev`) runs MinIO in the compose (the
+`pgsty/minio` rebuild: MinIO's own image left Docker Hub). Production needs an S3 bucket and credentials
+provisioned by the user (`STROPPY_INFRA_PACKS_S3_BUCKET`,
+`STROPPY_INFRA_PACKS_S3_ACCESS_KEY`, `STROPPY_INFRA_PACKS_S3_SECRET_KEY`,
+and for an S3-compatible store `STROPPY_INFRA_PACKS_S3_ENDPOINT`).
 
 Tables: `pack_packages`, `pack_releases` (manifest, tests, files by
 hash, closure, yank) and `run_results` (§12.2: one row per run, measure
