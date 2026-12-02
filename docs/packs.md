@@ -146,22 +146,31 @@ Clients:
   stdio LSP.
 - **The web editor**: `web/src/components/packs` — the registry list
   (`/t/<slug>/packs`, Library → Packages in the sidebar) and the editor at
-  `/t/<slug>/packs/edit?owner=O&name=N&version=V` (the latest version when
-  `version` is omitted). Monaco comes from the design system's `CodeEditor`
-  (the bundled `monaco-editor`); every language feature is a Monaco provider
-  wired to the server over `vscode-languageserver-protocol` and
-  `vscode-jsonrpc` (no second Monaco, no `monaco-languageclient`: it needs a
-  newer Monaco than the design system ships). Positions convert between
-  Monaco's UTF-16 units and the server's UTF-8 bytes on every boundary.
-  The page edits a version's files (text files; binaries are listed, not
-  edited), shows the server's diagnostics live, «Check» runs the publication
-  checks and the tests through the command `stroppy.packTest`, and «Save as
-  X.Y.Z-rc.N» bumps `pack.star`'s version and publishes the files as the
-  next rc through `packs:publish`; a shared package (`stroppy/*`) opens
-  read-only (it is published through the admin door). A jump into a
-  dependency opens its file read-only (`getPackFiles`). A closed session
-  (revoked token, changed membership) shows a reload: a session is bound to
-  one package version.
+  `/t/<slug/packs/edit?owner=O&name=N&version=V` (the latest version when
+  `version` is omitted). Monaco is the design system's (the one the whole
+  app ships, 0.34), loaded with the page's chunk, not with the application;
+  every language feature is a Monaco provider wired to the server over
+  `vscode-languageserver-protocol` and `vscode-jsonrpc` (`editor.ts`).
+  `monaco-languageclient` is not used: it needs the VSCode-aware Monaco
+  build, whose packages (`@codingage/monaco-vscode-api`,
+  `@codingage/monaco-vscode-editor-api`) both public registries answer 404
+  for (registry.yarnpkg.com and registry.npmjs.org, 2026-12-02). Two of the
+  server's features have no provider in this Monaco — the call hierarchy and
+  the workspace symbols; the stdio clients (VS Code, JetBrains) show them.
+  Positions convert between Monaco's UTF-16 units and the server's UTF-8
+  bytes on the server's boundary (the protocol's default encoding). The
+  platform's locked lines are drawn as whole virtual lines above `run`'s
+  body and after it (view zones, never part of the model), with the ABI's
+  documentation on hover. The page edits a version's files (text files;
+  binaries are listed, not edited), shows the server's diagnostics live,
+  «Check» runs the publication checks and the tests through the command
+  `stroppy.packTest`, quick fixes apply the server's edits to the open
+  models, and «Save as X.Y.Z-rc.N» bumps `pack.star`'s version and
+  publishes the files as the next rc through `packs:publish`; a shared
+  package (`stroppy/*`) opens read-only (it is published through the admin
+  door); unsaved changes guard a reload. A jump into a dependency opens its
+  file read-only (`getPackFiles`). A closed session (revoked token, changed
+  membership) shows a reload: a session is bound to one package version.
   On the local stand: `make dev`, open `http://localhost:18347`, sign in;
   publish a package into your tenant (`stroppy-cloud pack publish
   packs/acme/s3-compat@v0 --server http://localhost:18347 --token stc_...

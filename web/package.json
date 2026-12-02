@@ -18,6 +18,8 @@
     "build:kit": "node scripts/kit-bundle.mjs"
   },
   "dependencies": {
+    "@codingame/monaco-vscode-api": "^37.6.0",
+    "@codingame/monaco-vscode-editor-api": "37.6.1",
     "@emotion/css": "^11.13.5",
     "@emotion/react": "^11.14.0",
     "@grafana/data": "13.2.2",
@@ -48,6 +50,7 @@
     "sonner": "^2.0.7",
     "uplot": "1.6.32",
     "vscode-jsonrpc": "10.0.2",
+    "vscode-languageclient": "~10.1.2",
     "vscode-languageserver-protocol": "3.18.7",
     "zod": "^4.4.3"
   },

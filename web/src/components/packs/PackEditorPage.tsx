@@ -1,6 +1,9 @@
-// The package editor: a version's files in Monaco with the language server
-// behind the WebSocket door, the publication checks live, «pack test» on
-// a lens, and a save that publishes the edited files as the next rc.
+// The package editor: a version's files in Monaco with every language
+// feature wired to the pack language server over the WebSocket door, the
+// publication checks live, «pack test» on a lens, the platform's locked
+// lines as virtual lines, and a save that publishes the edited files as the
+// next rc. Monaco and the protocol library load with the page's editor,
+// not with the application.
 import { api, unwrap } from '@api/client'
 import { keys } from '@api/queries/keys'
 import { packMutations, packQueries } from '@api/queries/packs'
@@ -9,56 +12,24 @@ import { PageHeader } from '@app/PageHeader'
 import { toast } from '@app/Toaster'
 import { css } from '@emotion/css'
 import type { GrafanaTheme2 } from '@grafana/data'
-import { Button, LoadingPlaceholder, type Monaco, type MonacoEditor, useStyles2 } from '@grafana/ui'
+import { Button, LoadingPlaceholder, useStyles2, useTheme2 } from '@grafana/ui'
 import { getAccessToken } from '@lib/auth'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import type * as monaco from 'monaco-editor'
-import { lazy, type ReactNode, Suspense, useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { Diagnostic } from 'vscode-languageserver-protocol'
+import { ApplyWorkspaceEditRequest } from 'vscode-languageserver-protocol'
 import { z } from 'zod'
 import { Panel } from '../library/shared/Panel'
-import {
-  type DecodedFiles,
-  decodeBase64,
-  decodeFiles,
-  dependencyOf,
-  isTextFile,
-  publishFiles,
-} from './fileCodec'
-import {
-  bumpManifest,
-  type LspConnection,
-  LspRefused,
-  type LspStatus,
-  nextRC,
-  openLsp,
-} from './lsp'
-import {
-  LANGUAGE,
-  openDocument,
-  PACK_TEST_COMMAND,
-  registerStarlark,
-  runCommand,
-  type ServerHooks,
-  syncDocument,
-  wire,
-} from './starlark'
+import type { EditorModule, EditorStatus } from './editor'
+import { decodeBase64, decodeFiles, dependencyOf, isTextFile, publishFiles } from './fileCodec'
+import { bumpManifest, nextRC, offerProtocols } from './lsp'
 
 export const editorSearchSchema = z.object({
   owner: z.string().min(1),
   name: z.string().min(1),
   version: z.string().optional().catch(undefined),
-})
-
-const CodeEditor = lazy(async () => {
-  const [{ setupMonaco }, ui] = await Promise.all([
-    import('../code/monaco-setup'),
-    import('@grafana/ui'),
-  ])
-  setupMonaco()
-  return { default: ui.CodeEditor }
 })
 
 export interface PackEditorPageProps {
@@ -67,6 +38,10 @@ export interface PackEditorPageProps {
   name: string
   version?: string
 }
+
+type Model = monaco.editor.ITextModel
+type Editor = monaco.editor.IStandaloneCodeEditor
+type Client = Awaited<ReturnType<EditorModule['connect']>>
 
 // PackEditorPage resolves the version (the latest when the URL names none);
 // the session is keyed by it: a new version is a new session.
@@ -100,6 +75,7 @@ function EditorSession(props: SessionProps) {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const styles = useStyles2(getStyles)
+  const theme = useTheme2()
   const publish = useMutation(packMutations.publish(props.slug))
   const files = useQuery({
     ...packQueries.files(props.slug, props.owner, props.name, props.version ?? ''),
@@ -109,38 +85,39 @@ function EditorSession(props: SessionProps) {
 
   const [active, setActive] = useState<string | null>(null)
   const [edits, setEdits] = useState<Record<string, string>>({})
-  const [diagnostics, setDiagnostics] = useState<Map<string, Diagnostic[]>>(new Map())
+  const [markers, setMarkers] = useState<monaco.editor.IMarker[]>([])
   const [verdict, setVerdict] = useState<string | null>(null)
-  const [lspStatus, setLspStatus] = useState<LspStatus>('connecting')
-  const [refused, setRefused] = useState(false)
-  const [readOnly, setReadOnly] = useState(false)
-  const lspRef = useRef<LspConnection | null>(null)
+  const [status, setStatus] = useState<EditorStatus>('connecting')
+  const [_readOnly, setReadOnly] = useState(false)
+  const editorRef = useRef<Editor | null>(null)
+  const clientRef = useRef<Client | null>(null)
+  const modelsRef = useRef(new Map<string, Model>())
+  const openedRef = useRef(new Map<string, Model>())
   const switchRef = useRef<((path: string) => void) | null>(null)
   const cleanupRef = useRef<(() => void) | null>(null)
-  const ensureModelRef = useRef<(uri: monaco.Uri) => Promise<monaco.editor.ITextModel | null>>(
-    async () => null
-  )
+  const ensureModelRef = useRef<(uri: monaco.Uri) => Promise<Model | null>>(async () => null)
+  const root = `/packs/${props.owner}/${props.name}@v0/${props.version}`
 
-  const currentFile = active ?? (decoded && sortedFiles(decoded)[0]) ?? null
+  const currentFile = active ?? (decoded && Object.keys(decoded.texts).sort()[0]) ?? null
   const textOf = (path: string) => edits[path] ?? decoded?.texts[path]
   const dirty = Object.keys(edits).some((path) => edits[path] !== decoded?.texts[path])
   const next = nextRC(props.latest ?? props.version ?? '0.0.0')
-
-  const hooks: ServerHooks = useMemo(
-    () => ({
-      ensureModel: (uri) => ensureModelRef.current(uri),
-      onDiagnostics: (uri, items) => setDiagnostics((prev) => new Map(prev).set(uri.path, items)),
-      onMessage: (text) => toast.info(text),
-      onCommand: (text) => setVerdict(text),
-    }),
-    []
-  )
 
   useEffect(() => () => cleanupRef.current?.(), [])
 
   useEffect(() => {
     if (currentFile) switchRef.current?.(currentFile)
   }, [currentFile])
+
+  // Unsaved changes guard the way out: a reload or a navigation away asks.
+  useEffect(() => {
+    if (!dirty) return
+    const guard = (event: BeforeUnloadEvent) => {
+      event.preventDefault()
+    }
+    window.addEventListener('beforeunload', guard)
+    return () => window.removeEventListener('beforeunload', guard)
+  }, [dirty])
 
   const save = async () => {
     if (!decoded || !files.data) return
@@ -173,16 +150,14 @@ function EditorSession(props: SessionProps) {
     )
   }
 
+  const check = () => {
+    const client = clientRef.current
+    if (client) void runCommandLazy(client, '').then(setVerdict)
+  }
+
   const actions = (
     <>
-      <Button
-        variant="secondary"
-        icon="play"
-        onClick={() =>
-          lspRef.current && void runCommand(lspRef.current, hooks, PACK_TEST_COMMAND, [''])
-        }
-        disabled={!lspRef.current}
-      >
+      <Button variant="secondary" icon="play" onClick={check} disabled={status !== 'open'}>
         {t('packs.editor.check')}
       </Button>
       {!props.shared && (
@@ -198,7 +173,6 @@ function EditorSession(props: SessionProps) {
     </>
   )
 
-  const problemCount = [...diagnostics.values()].reduce((n, items) => n + items.length, 0)
   const binary = currentFile !== null && !isTextFile(currentFile)
 
   return (
@@ -209,8 +183,7 @@ function EditorSession(props: SessionProps) {
         actions={actions}
       />
       {props.shared && <div className={styles.hint}>{t('packs.list.readOnlyHint')}</div>}
-      {refused && <Panel title={t('packs.editor.refused')}>{t('packs.editor.refusedHint')}</Panel>}
-      {lspStatus === 'closed' && (
+      {status === 'closed' && (
         <Panel
           title={t('packs.editor.connectionLost')}
           actions={
@@ -249,37 +222,38 @@ function EditorSession(props: SessionProps) {
                 {currentFile}
               </Panel>
             ) : (
-              <Suspense fallback={<LoadingPlaceholder text={t('common.misc.loading')} />}>
-                <FillEditor>
-                  {(height) => (
-                    <CodeEditor
-                      value=""
-                      language={LANGUAGE}
-                      height={height}
-                      readOnly={readOnly || props.shared}
-                      showMiniMap={false}
-                      showLineNumbers
-                      monacoOptions={{ scrollBeyondLastLine: false, fontSize: 12 }}
-                      onEditorDidMount={(editor, monacoModule) => {
-                        cleanupRef.current = mount(
-                          editor,
-                          monacoModule,
-                          props,
-                          decoded.texts,
-                          hooks,
-                          setEdits,
-                          setReadOnly,
-                          setLspStatus,
-                          setRefused,
-                          lspRef,
-                          switchRef,
-                          ensureModelRef
-                        )
-                      }}
-                    />
-                  )}
-                </FillEditor>
-              </Suspense>
+              <EditorBox
+                texts={decoded.texts}
+                root={root}
+                colors={{
+                  background: theme.colors.background.canvas,
+                  foreground: theme.colors.text.primary,
+                  muted: theme.colors.text.secondary,
+                  border: theme.colors.border.weak,
+                  accent: theme.colors.info.text,
+                  isDark: theme.isDark,
+                }}
+                onMount={(editor, m) => {
+                  editorRef.current = editor
+                  cleanupRef.current = mount(
+                    editor,
+                    m,
+                    props,
+                    root,
+                    decoded.texts,
+                    modelsRef,
+                    openedRef,
+                    switchRef,
+                    ensureModelRef,
+                    clientRef,
+                    setEdits,
+                    setMarkers,
+                    setReadOnly,
+                    setStatus,
+                    setVerdict
+                  )
+                }}
+              />
             )}
           </div>
           <div className={styles.footer}>
@@ -288,26 +262,24 @@ function EditorSession(props: SessionProps) {
                 <pre className={styles.pre}>{verdict}</pre>
               </Panel>
             )}
-            <Panel title={t('packs.editor.problems', { count: problemCount })} dense>
-              {problemCount === 0 ? (
+            <Panel title={t('packs.editor.problems', { count: markers.length })} dense>
+              {markers.length === 0 ? (
                 <span className={styles.muted}>{t('packs.editor.noProblems')}</span>
               ) : (
                 <ul className={styles.problems}>
-                  {[...diagnostics.entries()].flatMap(([path, items]) =>
-                    items.map((d, i) => (
-                      <li key={`${path}:${i}`}>
-                        <button
-                          type="button"
-                          className={styles.link}
-                          onClick={() => setActive(path)}
-                        >
-                          {path}:{d.range.start.line + 1}:{d.range.start.character + 1}
-                        </button>{' '}
-                        <span className={styles.code}>{t(`packs.checks.${codeKey(d)}`)}</span>{' '}
-                        {typeof d.message === 'string' ? d.message : d.message.value}
-                      </li>
-                    ))
-                  )}
+                  {markers.map((marker, i) => (
+                    <li key={`${marker.resource.path}:${i}`}>
+                      <button
+                        type="button"
+                        className={styles.link}
+                        onClick={() => setActive(relative(marker.resource.path, root))}
+                      >
+                        {relative(marker.resource.path, root)}:{marker.startLineNumber}:
+                        {marker.startColumn}
+                      </button>{' '}
+                      <span className={styles.code}>{codeText(marker)}</span> {marker.message}
+                    </li>
+                  ))}
                 </ul>
               )}
             </Panel>
@@ -318,55 +290,94 @@ function EditorSession(props: SessionProps) {
   )
 }
 
-// FillEditor measures its box and renders the editor at that height: the
-// design system's CodeEditor sizes itself to a number, not to a flex cell.
-function FillEditor({ children }: { children: (height: number) => ReactNode }) {
-  const ref = useRef<HTMLDivElement>(null)
-  const [height, setHeight] = useState(0)
-  useEffect(() => {
-    const el = ref.current
-    if (!el) return
-    const ro = new ResizeObserver(([entry]) => {
-      if (entry) setHeight(Math.floor(entry.contentRect.height))
-    })
-    ro.observe(el)
-    return () => ro.disconnect()
-  }, [])
-  return <div ref={ref}>{height > 0 && children(height)}</div>
+// runCommandLazy runs «pack test» without the editor module at hand: the
+// connection is the client's own.
+async function runCommandLazy(client: Client, file: string): Promise<string> {
+  const result = await client.connection.sendRequest('workspace/executeCommand', {
+    command: 'stroppy.packTest',
+    arguments: [file],
+  })
+  return typeof result === 'string' ? result : ''
 }
 
-type Model = monaco.editor.ITextModel
+// EditorBox measures its box, loads the editor module and mounts the editor
+// once, with the first file's model.
+function EditorBox({
+  texts,
+  root,
+  colors,
+  onMount,
+}: {
+  texts: Record<string, string>
+  root: string
+  colors: Parameters<EditorModule['defineTheme']>[0]
+  onMount: (editor: Editor, m: EditorModule) => void
+}) {
+  const ref = useRef<HTMLDivElement>(null)
+  const mounted = useRef(false)
 
-// mount builds the session's models, wires the server and opens the door;
-// it returns the cleanup for the editor's unmount.
+  useEffect(() => {
+    const container = ref.current
+    if (!container || mounted.current) return
+    mounted.current = true
+    let editor: Editor | undefined
+
+    void import('./editor').then((m) => {
+      if (!ref.current) return
+      m.defineTheme(colors)
+      const first = Object.keys(texts).sort()[0] ?? 'pack.star'
+      const model = m.monaco.editor.createModel(
+        texts[first] ?? '',
+        m.LANGUAGE,
+        m.monaco.Uri.file(`${root}/${first}`)
+      )
+      editor = m.createEditor(container, model, {
+        minimap: { enabled: false },
+        fontSize: 12,
+        scrollBeyondLastLine: false,
+        tabSize: 4,
+        renderWhitespace: 'selection',
+      })
+      onMount(editor, m)
+    })
+
+    return () => {
+      mounted.current = false
+      editor?.dispose()
+    }
+    // The texts at mount are the session's; later edits flow through models.
+  }, [texts, root, onMount, colors])
+
+  return <div ref={ref} className={css({ flex: '1 1 auto', minHeight: 320, display: 'flex' })} />
+}
+
+// mount builds the session's models, wires the language client over the door
+// and keeps the page informed; it returns the cleanup for an unmount.
 function mount(
-  editor: MonacoEditor,
-  monacoModule: Monaco,
+  editor: Editor,
+  m: EditorModule,
   props: SessionProps,
+  root: string,
   texts: Record<string, string>,
-  hooks: ServerHooks,
-  setEdits: (updater: (prev: Record<string, string>) => Record<string, string>) => void,
-  setReadOnly: (v: boolean) => void,
-  setLspStatus: (s: LspStatus) => void,
-  setRefused: (v: boolean) => void,
-  lspRef: { current: LspConnection | null },
+  modelsRef: { current: Map<string, Model> },
+  openedRef: { current: Map<string, Model> },
   switchRef: { current: ((path: string) => void) | null },
-  ensureModelRef: { current: (uri: monaco.Uri) => Promise<Model | null> }
+  ensureModelRef: { current: (uri: monaco.Uri) => Promise<Model | null> },
+  clientRef: { current: Client | null },
+  setEdits: (updater: (prev: Record<string, string>) => Record<string, string>) => void,
+  setMarkers: (markers: monaco.editor.IMarker[]) => void,
+  setReadOnly: (v: boolean) => void,
+  setStatus: (s: EditorStatus) => void,
+  setVerdict: (v: string | null) => void
 ): () => void {
-  registerStarlark(monacoModule)
-  const root = `/packs/${props.owner}/${props.name}@v0/${props.version}`
-  const models = new Map<string, Model>()
-  const opened = new Map<string, Model>()
+  const models = modelsRef.current
+  const opened = openedRef.current
   const dispose: monaco.IDisposable[] = []
-  let session: LspConnection | null = null
-  let disposed = false
 
   for (const [path, text] of Object.entries(texts)) {
-    const model = monacoModule.editor.createModel(
-      text,
-      LANGUAGE,
-      monacoModule.Uri.file(`${root}/${path}`)
-    )
+    if (models.has(path)) continue
+    const language = path.endsWith('.star') ? m.LANGUAGE : 'plaintext'
+    const model = m.monaco.editor.createModel(text, language, m.monaco.Uri.file(`${root}/${path}`))
     models.set(path, model)
     model.onDidChangeContent(() => setEdits((prev) => ({ ...prev, [path]: model.getValue() })))
   }
@@ -389,23 +400,71 @@ function mount(
     )
     for (const [path, file] of Object.entries(files.files)) {
       if (!isTextFile(path)) continue
-      const model = monacoModule.editor.createModel(
+      const model = m.monaco.editor.createModel(
         decodeBase64(file.content),
-        path.endsWith('.star') ? LANGUAGE : 'plaintext',
-        monacoModule.Uri.file(`/packs/${dep.owner}/${dep.name}@v0/${dep.version}/${path}`)
+        path.endsWith('.star') ? m.LANGUAGE : 'plaintext',
+        m.monaco.Uri.file(`/packs/${dep.owner}/${dep.name}@v0/${dep.version}/${path}`)
       )
       opened.set(model.uri.path, model)
-      if (session) openDocument(session, model)
+      if (clientRef.current) m.announce(clientRef.current, model, dispose)
     }
     return opened.get(uri.path) ?? null
   }
+  m.setModelOpener(ensureModelRef.current)
 
   switchRef.current = (path) => {
     const model = models.get(path) ?? opened.get(path)
     if (!model) return
     editor.setModel(model)
     setReadOnly(!models.has(path))
+    editor.updateOptions({ readOnly: !models.has(path) || props.shared })
   }
+
+  const collectMarkers = () => {
+    const resources = [...models.values(), ...opened.values()].map((model) => model.uri)
+    setMarkers(resources.flatMap((resource) => m.monaco.editor.getModelMarkers({ resource })))
+  }
+  dispose.push(m.monaco.editor.onDidChangeMarkers(collectMarkers))
+
+  // The platform's locked lines of the current file as whole virtual lines:
+  // above the first statement of `run`'s body and after its last one, never
+  // part of the model; a hover shows the documentation.
+  let zones: monaco.editor.IViewZoneChangeAccessor | null = null
+  const zoneIds: string[] = []
+  const drawLockedLines = async () => {
+    const client = clientRef.current
+    const model = editor.getModel()
+    if (!client || !model || model.getLanguageId() !== m.LANGUAGE) return
+    const lines = await m.lockedLines(client.connection, model.uri.toString())
+    if (zones) {
+      for (const id of zoneIds.splice(0)) zones.removeZone(id)
+    }
+    editor.changeViewZones((accessor) => {
+      zones = accessor
+      const byLine = new Map<number, typeof lines>()
+      for (const line of lines) byLine.set(line.Line, [...(byLine.get(line.Line) ?? []), line])
+      for (const [afterLineNumber, group] of byLine) {
+        const node = document.createElement('div')
+        node.style.cssText = 'font: 12px monospace; line-height: 18px; opacity: 0.85;'
+        for (const line of group) {
+          const row = document.createElement('div')
+          row.textContent = `┃ ${line.Text}    # ${line.Doc.split('.')[0]}`
+          row.title = line.Doc
+          row.style.cursor = 'help'
+          node.appendChild(row)
+        }
+        const id = accessor.addZone({
+          afterLineNumber: afterLineNumber - 1,
+          heightInLines: group.length,
+          domNode: node,
+        })
+        zoneIds.push(id)
+      }
+    })
+  }
+
+  let client: Client | null = null
+  let disposed = false
 
   void getAccessToken()
     .then((token) => {
@@ -415,37 +474,53 @@ function mount(
         name: props.name,
         version: props.version ?? '',
       })
-      return openLsp(`${proto}://${location.host}/api/v1/t/${props.slug}/packs/lsp?${query}`, token)
+      const url = `${proto}://${location.host}/api/v1/t/${props.slug}/packs/lsp?${query}`
+      return m.connect(url, offerProtocols(token), (s) => {
+        if (!disposed) setStatus(s)
+      })
     })
     .then((conn) => {
-      if (disposed) {
-        conn.close()
-        return
-      }
-      session = conn
-      lspRef.current = conn
-      const off = conn.onStatus(setLspStatus)
-      dispose.push({ dispose: off })
-      dispose.push(...wire(monacoModule, editor, conn, hooks))
-      for (const model of [...models.values(), ...opened.values()]) {
-        openDocument(conn, model)
-        dispose.push(syncDocument(conn, model))
-      }
+      if (!conn || disposed) return
+      client = conn
+      clientRef.current = conn
+      dispose.push(...m.wire(conn))
+      m.bindCommand(editor, conn.connection, setVerdict)
+      // A quick fix's edits go through the models.
+      dispose.push(
+        conn.connection.onRequest(ApplyWorkspaceEditRequest.type, async (params) => {
+          await m.applyWorkspaceEdit(params.edit)
+          return { applied: true }
+        })
+      )
+      const refresh = () => void drawLockedLines()
+      refresh()
+      dispose.push(editor.onDidChangeModel(refresh))
+      for (const model of models.values()) dispose.push(model.onDidChangeContent(refresh))
     })
     .catch((err: Error) => {
       if (disposed) return
-      if (err instanceof LspRefused) setRefused(true)
-      else setLspStatus('closed')
+      setStatus('closed')
+      toast.error(err.message)
     })
 
   return () => {
     disposed = true
     for (const d of dispose) d.dispose()
-    session?.close()
+    client?.close()
     switchRef.current = null
-    lspRef.current = null
-    for (const m of [...models.values(), ...opened.values()]) m.dispose()
+    clientRef.current = null
+    for (const model of [...models.values(), ...opened.values()]) model.dispose()
+    models.clear()
+    opened.clear()
   }
+}
+
+function relative(path: string, root: string): string {
+  return path.startsWith(`${root}/`) ? path.slice(root.length + 1) : path
+}
+
+function codeText(marker: monaco.editor.IMarker): string {
+  return typeof marker.code === 'string' ? marker.code : (marker.code?.value ?? '')
 }
 
 const getStyles = (theme: GrafanaTheme2) => ({
@@ -474,8 +549,7 @@ const getStyles = (theme: GrafanaTheme2) => ({
       fontFamily: theme.typography.fontFamilyMonospace,
       fontSize: 12,
     }),
-  editor: css({ flex: '1 1 auto', minHeight: 240, display: 'flex', flexDirection: 'column' }),
-  fill: css({ flex: '1 1 auto', minHeight: 0 }),
+  editor: css({ flex: '1 1 auto', minHeight: 320, display: 'flex', flexDirection: 'column' }),
   footer: css({
     display: 'flex',
     flexDirection: 'column',
@@ -509,14 +583,6 @@ const getStyles = (theme: GrafanaTheme2) => ({
   code: css({ color: theme.colors.text.secondary }),
   muted: css({ color: theme.colors.text.secondary }),
 })
-
-function sortedFiles(decoded: DecodedFiles): string[] {
-  return Object.keys(decoded.texts).sort()
-}
-
-function codeKey(d: Diagnostic): string {
-  return typeof d.code === 'string' ? d.code : 'evaluation_failed'
-}
 
 function refusedText(items: { file: string; line: number; col: number; code: string }[]): string {
   return items.map((d) => `${d.file}:${d.line}:${d.col} ${d.code}`).join('\n')

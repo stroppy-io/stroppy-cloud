@@ -1,4 +1,4 @@
-import { base64Url, PROTO } from '@components/packs/lsp'
+import { offerProtocols } from '@components/packs/lsp'
 import { getAccessToken } from '@lib/auth'
 import { apiMode } from './mode'
 
@@ -73,10 +73,7 @@ function createRealWs(path: string): WsClient {
       const proto = location.protocol === 'https:' ? 'wss' : 'ws'
       // The token never travels in the URL: it is offered as a subprotocol
       // (internal/transport/wstoken reads it); the server echoes only stroppy.v1.
-      socket = new WebSocket(`${proto}://${location.host}${path}`, [
-        PROTO,
-        `bearer.${base64Url(token)}`,
-      ])
+      socket = new WebSocket(`${proto}://${location.host}${path}`, offerProtocols(token))
       socket.onopen = () => {
         attempt = 0
         setStatus('open')
