@@ -39,11 +39,43 @@ const (
 	CodeParamsMismatch  = "params_mismatch"
 	CodeFieldUnknown    = "field_unknown"
 	CodePauseInRelease  = "pause_in_release"
+	CodeEvalFailed      = "evaluation_failed"
+	CodeTestFailed      = "test_failed"
+	CodeNoTest          = "no_test"
+	CodeLocaleInvalid   = "locale_invalid"
 	CodeCountUnknown    = "count_unknown"
 )
 
 // Codes is every check code.
-var Codes = []string{CodeKeyInvalid, CodeKeyDuplicate, CodeKeyReserved, CodeNotInTest, CodePassedTwice, CodeNameKeyMismatch, CodeTextMissing, CodeQueryInvalid, CodeParamsMismatch, CodeFieldUnknown, CodePauseInRelease, CodeCountUnknown}
+var Codes = []string{
+	CodeKeyInvalid, CodeKeyDuplicate, CodeKeyReserved, CodeNotInTest, CodePassedTwice, CodeNameKeyMismatch,
+	CodeTextMissing, CodeQueryInvalid, CodeParamsMismatch, CodeFieldUnknown, CodePauseInRelease,
+	CodeEvalFailed, CodeTestFailed, CodeNoTest, CodeLocaleInvalid, CodeCountUnknown,
+}
+
+// Sort orders diagnostics by file and position (stable).
+func Sort(diags []Diagnostic) []Diagnostic {
+	sort.SliceStable(diags, func(i, j int) bool {
+		if diags[i].File != diags[j].File {
+			return diags[i].File < diags[j].File
+		}
+		if diags[i].Line != diags[j].Line {
+			return diags[i].Line < diags[j].Line
+		}
+		return diags[i].Col < diags[j].Col
+	})
+	return diags
+}
+
+// HasErrors reports whether any diagnostic is an error.
+func HasErrors(diags []Diagnostic) bool {
+	for _, d := range diags {
+		if d.Severity == SevError {
+			return true
+		}
+	}
+	return false
+}
 
 // Diagnostic is one finding.
 type Diagnostic struct {
@@ -192,7 +224,10 @@ func (c *checker) keys() {
 	}
 	pages, err := decl.Effective(t)
 	if err == nil {
-		for _, w := range pages {
+		for surface, w := range pages {
+			if decl.IsDefault(t, surface) {
+				continue
+			}
 			walkWidgets(w, func(w *abi.Widget) {
 				if w.Key != "" {
 					switch w.Kind {

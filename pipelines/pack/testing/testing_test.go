@@ -245,15 +245,15 @@ func TestFailedAndGolden(t *testing.T) {
 
 func TestPlain(t *testing.T) {
 	t.Parallel()
-	require.Equal(t, "fn", plain(starlark.NewBuiltin("f", nil)))
-	require.Equal(t, nil, plain(starlark.None))
-	require.Equal(t, "0s", plain(builtins.NewDuration(0)))
-	require.Equal(t, int64(1), plain(starlark.MakeInt(1)))
-	require.Equal(t, []string{"a", "b"}, namedJSON([]abi.Named{{Key: "b"}, {Key: "a"}}))
-	require.Equal(t, []int{1, 2}, portsJSON([]int{2, 1}))
-	require.Equal(t, "all", selectorJSON(nil))
-	require.Equal(t, "r.rest()", selectorJSON(&abi.Selector{Role: &abi.Role{Key: "r"}, Rest: true}))
-	require.Equal(t, []any{}, machinesJSON(nil))
+	require.Equal(t, "fn", decl.Plain(starlark.NewBuiltin("f", nil)))
+	require.Equal(t, nil, decl.Plain(starlark.None))
+	require.Equal(t, "0s", decl.Plain(builtins.NewDuration(0)))
+	require.Equal(t, int64(1), decl.Plain(starlark.MakeInt(1)))
+	require.Equal(t, []string{"a", "b"}, decl.NamedJSON([]abi.Named{{Key: "b"}, {Key: "a"}}))
+	require.Equal(t, []int{1, 2}, decl.PortsJSON([]int{2, 1}))
+	require.Equal(t, "all", decl.SelectorJSON(nil))
+	require.Equal(t, "r.rest()", decl.SelectorJSON(&abi.Selector{Role: &abi.Role{Key: "r"}, Rest: true}))
+	require.Equal(t, []any{}, decl.MachinesJSON(nil))
 }
 
 // dict builds a dict from (key string, value) pairs.

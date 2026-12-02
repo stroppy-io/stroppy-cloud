@@ -112,6 +112,19 @@ func (v Version) NextRC() Version {
 	return Version{Major: v.Major, Minor: v.Minor, Patch: v.Patch + 1, RC: 1, HasRC: true}
 }
 
+// MarshalText is the version on the wire.
+func (v Version) MarshalText() ([]byte, error) { return []byte(v.String()), nil }
+
+// UnmarshalText reads a version from the wire.
+func (v *Version) UnmarshalText(b []byte) error {
+	p, err := Parse(string(b))
+	if err != nil {
+		return err
+	}
+	*v = p
+	return nil
+}
+
 // IsRelease reports whether it is a release (not an rc).
 func (v Version) IsRelease() bool { return !v.HasRC }
 

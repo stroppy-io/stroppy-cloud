@@ -1,0 +1,169 @@
+package resolve
+
+import (
+	"context"
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/stretchr/testify/require"
+
+	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/host"
+	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/version"
+)
+
+// fake is a Source over in-memory versions.
+type fake map[string]map[string]map[string]string // module -> version -> files
+
+func (f fake) Versions(_ context.Context, mod version.Module) ([]version.Version, error) {
+	vs, ok := f[mod.String()]
+	if !ok {
+		return nil, ErrNotFound
+	}
+	out := make([]version.Version, 0, len(vs))
+	for s := range vs {
+		v, _ := version.Parse(s)
+		out = append(out, v)
+	}
+	return out, nil
+}
+
+func (f fake) Files(_ context.Context, mod version.Module, v version.Version) (map[string]host.File, error) {
+	vs, ok := f[mod.String()]
+	if !ok {
+		return nil, ErrNotFound
+	}
+	files, ok := vs[v.String()]
+	if !ok {
+		return nil, ErrNotFound
+	}
+	out := map[string]host.File{}
+	for p, c := range files {
+		out[p] = host.NewFile(p, []byte(c))
+	}
+	return out, nil
+}
+
+func pack(name, ver string, deps string) string {
+	return "pack(name = \"" + name + "\", version = \"" + ver + "\", abi = 1, exports = [\"x.star\"], deps = " + deps + ")"
+}
+
+const nodeps = "{}"
+
+func TestResolveMVS(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	src := fake{
+		"stroppy/std@v0": {
+			"0.12.0":      {"pack.star": pack("stroppy/std", "0.12.0", nodeps)},
+			"0.13.0-rc.2": {"pack.star": pack("stroppy/std", "0.13.0-rc.2", nodeps)},
+			"0.13.0":      {"pack.star": pack("stroppy/std", "0.13.0", nodeps)},
+			"0.14.0":      {"pack.star": pack("stroppy/std", "0.14.0", nodeps)},
+		},
+		"stroppy/postgres@v0": {
+			"0.6.0": {"pack.star": pack("stroppy/postgres", "0.6.0", `{"stroppy/std@v0": "0.13.0"}`)},
+			"0.7.0": {"pack.star": pack("stroppy/postgres", "0.7.0", `{"stroppy/std@v0": "0.12.0"}`)},
+		},
+		"stroppy/extra@v0": {
+			"1.0.0": {"pack.star": pack("stroppy/extra", "1.0.0", `{"stroppy/std@v0": "0.13.0-rc.2"}`)},
+		},
+	}
+	tpcc, _ := version.ParseModule("stroppy/tpcc@v0")
+	files := map[string]host.File{"pack.star": host.NewFile("pack.star", []byte(pack("stroppy/tpcc", "0.4.0", `{"stroppy/std@v0": "0.12.0", "stroppy/postgres@v0": "0.6.0"}`)))}
+
+	// The package asks std 0.12.0, postgres asks 0.13.0: the higher
+	// minimum is selected, exactly (0.14.0 exists but nobody asked).
+	r, err := Resolve(ctx, src, tpcc, files)
+	require.NoError(t, err)
+	require.Equal(t, "0.13.0", r.Closure["stroppy/std@v0"].Version.String())
+	require.Equal(t, "0.6.0", r.Closure["stroppy/postgres@v0"].Version.String())
+	require.Equal(t, "0.4.0", r.Closure["stroppy/tpcc@v0"].Version.String())
+	require.Len(t, r.Closure, 3)
+	require.Equal(t, "0.12.0", r.Pack.Deps["stroppy/std@v0"])
+
+	// A named pre-release is taken exactly.
+	files["pack.star"] = host.NewFile("pack.star", []byte(pack("stroppy/tpcc", "0.4.0", `{"stroppy/std@v0": "0.13.0-rc.2"}`)))
+	r, err = Resolve(ctx, src, tpcc, files)
+	require.NoError(t, err)
+	require.Equal(t, "0.13.0-rc.2", r.Closure["stroppy/std@v0"].Version.String())
+
+	// A version nobody published is not found, not bumped to the next one.
+	files["pack.star"] = host.NewFile("pack.star", []byte(pack("stroppy/tpcc", "0.4.0", `{"stroppy/std@v0": "0.12.5"}`)))
+	_, err = Resolve(ctx, src, tpcc, files)
+	require.ErrorIs(t, err, ErrNotFound)
+
+	// Missing dependency: not found, named.
+	files["pack.star"] = host.NewFile("pack.star", []byte(pack("stroppy/tpcc", "0.4.0", `{"acme/nope@v0": "1.0.0"}`)))
+	_, err = Resolve(ctx, src, tpcc, files)
+	require.ErrorIs(t, err, ErrNotFound)
+	require.Contains(t, err.Error(), "acme/nope@v0")
+
+	// The manifest must name the package.
+	files["pack.star"] = host.NewFile("pack.star", []byte(pack("stroppy/other", "0.4.0", nodeps)))
+	_, err = Resolve(ctx, src, tpcc, files)
+	require.ErrorContains(t, err, "names stroppy/other")
+
+	// No manifest.
+	_, err = Resolve(ctx, src, tpcc, map[string]host.File{})
+	require.ErrorContains(t, err, "no pack.star")
+}
+
+func TestDirSource(t *testing.T) {
+	t.Parallel()
+	root := t.TempDir()
+	write := func(dir string, kv map[string]string) {
+		t.Helper()
+		full := filepath.Join(root, dir)
+		require.NoError(t, os.MkdirAll(full, 0o755))
+		for p, c := range kv {
+			f := filepath.Join(full, p)
+			require.NoError(t, os.MkdirAll(filepath.Dir(f), 0o755))
+			require.NoError(t, os.WriteFile(f, []byte(c), 0o644))
+		}
+	}
+	write("stroppy/std@v0", map[string]string{"pack.star": pack("stroppy/std", "0.12.0", nodeps), "stroppy.star": "x = 1", ".hidden/x": "y", "sub/.skip": "z", "sub/a.star": "z = 1"})
+	write("acme/tpcc@v0", map[string]string{"pack.star": pack("acme/tpcc", "0.4.0-rc.1", `{"stroppy/std@v0": "0.12.0"}`), "tpcc.star": "y = 2"})
+	src := DirSource{Root: root}
+	ctx := context.Background()
+	std, _ := version.ParseModule("stroppy/std@v0")
+	files, err := src.Files(ctx, std, version.Version{})
+	require.NoError(t, err)
+	require.Equal(t, map[string]bool{"pack.star": true, "stroppy.star": true, "sub/a.star": true}, keys(files))
+	vs, err := src.Versions(ctx, std)
+	require.NoError(t, err)
+	require.Equal(t, "0.12.0", vs[0].String())
+	missing, _ := version.ParseModule("acme/nope@v0")
+	_, err = src.Versions(ctx, missing)
+	require.ErrorIs(t, err, ErrNotFound)
+	tpcc, _ := version.ParseModule("acme/tpcc@v0")
+	tpccFiles, err := src.Files(ctx, tpcc, version.Version{})
+	require.NoError(t, err)
+	r, err := Resolve(ctx, src, tpcc, tpccFiles)
+	require.NoError(t, err)
+	require.Equal(t, "0.4.0-rc.1", r.Closure["acme/tpcc@v0"].Version.String())
+	require.Equal(t, "0.12.0", r.Closure["stroppy/std@v0"].Version.String())
+	require.Len(t, r.Closure["stroppy/std@v0"].Files, 3)
+}
+
+func keys(m map[string]host.File) map[string]bool {
+	out := map[string]bool{}
+	for k := range m {
+		out[k] = true
+	}
+	return out
+}
+
+func BenchmarkResolve(b *testing.B) {
+	ctx := context.Background()
+	src := fake{
+		"stroppy/std@v0":      {"0.12.0": {"pack.star": pack("stroppy/std", "0.12.0", nodeps)}},
+		"stroppy/postgres@v0": {"0.6.0": {"pack.star": pack("stroppy/postgres", "0.6.0", `{"stroppy/std@v0": "0.12.0"}`)}},
+	}
+	tpcc, _ := version.ParseModule("stroppy/tpcc@v0")
+	files := map[string]host.File{"pack.star": host.NewFile("pack.star", []byte(pack("stroppy/tpcc", "0.4.0", `{"stroppy/std@v0": "0.12.0", "stroppy/postgres@v0": "0.6.0"}`)))}
+	for b.Loop() {
+		if _, err := Resolve(ctx, src, tpcc, files); err != nil {
+			b.Fatal(err)
+		}
+	}
+}
