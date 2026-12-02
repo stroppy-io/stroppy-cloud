@@ -1,3 +1,4 @@
+/// <reference types="vitest/config" />
 import { readdir, readFile, stat, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -105,6 +106,11 @@ export default defineConfig({
   ],
   resolve: {
     alias: {
+      // Exported under the `browser` condition only; vitest's node resolver needs the file.
+      'vscode-jsonrpc/browser': path.resolve(
+        __dirname,
+        'node_modules/vscode-jsonrpc/lib/browser/main.js'
+      ),
       '@': path.resolve(__dirname, './src'),
       '@app': path.resolve(__dirname, './src/app'),
       '@components': path.resolve(__dirname, './src/components'),

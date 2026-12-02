@@ -1,4 +1,32 @@
 {
+  "list": {
+    "title": "Packages",
+    "empty": "No packages in the registry yet",
+    "edit": "Edit",
+    "scope_shared": "shared",
+    "scope_tenant": "tenant",
+    "latest": "Latest",
+    "versions": "Versions",
+    "readOnlyHint": "A shared package opens read-only: it is published through the admin door"
+  },
+  "editor": {
+    "version": "version {{version}}",
+    "check": "Check",
+    "save": "Save as {{version}}",
+    "saved": "Published as {{version}}",
+    "saveFailed": "The publication was refused: see the check result",
+    "noManifest": "The package has no pack.star",
+    "verdict": "Check result",
+    "problems": "Problems ({{count}})",
+    "noProblems": "No problems",
+    "binary": "A binary file: not editable here",
+    "connectionLost": "The session ended",
+    "connectionLostHint": "The token was revoked or the membership changed. Reload to open a new session.",
+    "reload": "Reload",
+    "refused": "The editor is unavailable",
+    "refusedHint": "The registry refused this package or the membership. The files query above says which.",
+    "demo": "The editor needs the real server; the demo mode has no language server."
+  },
   "checks": {
     "key_invalid": "The key must match [a-z][a-z0-9_]*",
     "key_duplicate": "Two objects share this key",

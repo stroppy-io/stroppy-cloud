@@ -144,16 +144,30 @@ Clients:
   `stroppy-cloud pack lsp <dir>`, stdio, language mappings `starlark`
   (file patterns `*.star`, `*.bzl`). Nothing else: the server is a plain
   stdio LSP.
-- **The web editor**: `GET /api/v1/t/{slug}/packs/lsp?owner=O&name=N&version=V`
-  is a WebSocket carrying the protocol's header framing; the token goes as
-  `Authorization: Bearer` or `?token=`. Rules the door applies: a caller
-  who is not a member of the tenant gets `403` before the upgrade; a
-  package the tenant cannot see is `404`; every request on the session
-  re-proves the token and the membership (`Options.Reauth`), so a revoked
-  token ends the session at its next request. The documents live under
-  `/packs/<owner>/<name>@vN/<version>/`; dependencies are read-only, a
-  definition into `std` lands in std's file of the closure, a foreign
-  tenant's file is not a document of the session at all.
+- **The web editor**: `web/src/components/packs` — the registry list
+  (`/t/<slug>/packs`, Library → Packages in the sidebar) and the editor at
+  `/t/<slug>/packs/edit?owner=O&name=N&version=V` (the latest version when
+  `version` is omitted). Monaco comes from the design system's `CodeEditor`
+  (the bundled `monaco-editor`); every language feature is a Monaco provider
+  wired to the server over `vscode-languageserver-protocol` and
+  `vscode-jsonrpc` (no second Monaco, no `monaco-languageclient`: it needs a
+  newer Monaco than the design system ships). Positions convert between
+  Monaco's UTF-16 units and the server's UTF-8 bytes on every boundary.
+  The page edits a version's files (text files; binaries are listed, not
+  edited), shows the server's diagnostics live, «Check» runs the publication
+  checks and the tests through the command `stroppy.packTest`, and «Save as
+  X.Y.Z-rc.N» bumps `pack.star`'s version and publishes the files as the
+  next rc through `packs:publish`; a shared package (`stroppy/*`) opens
+  read-only (it is published through the admin door). A jump into a
+  dependency opens its file read-only (`getPackFiles`). A closed session
+  (revoked token, changed membership) shows a reload: a session is bound to
+  one package version.
+  On the local stand: `make dev`, open `http://localhost:18347`, sign in;
+  publish a package into your tenant (`stroppy-cloud pack publish
+  packs/acme/s3-compat@v0 --server http://localhost:18347 --token stc_...
+  --tenant <slug>`) and `stroppy/std@v0` into the shared area as the
+  platform admin (the CI-token door above) — then Library → Packages →
+  «Edit».
 
 ## The registry
 

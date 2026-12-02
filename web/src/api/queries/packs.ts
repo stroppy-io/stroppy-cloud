@@ -1,0 +1,56 @@
+import { api, unwrap } from '@api/client'
+import type { Paths, Schemas } from '@api/types'
+import { mutationOptions, queryOptions } from '@tanstack/react-query'
+import { keys } from './keys'
+
+export type PackPackage = Schemas['PackPackage']
+export type PackFiles = Schemas['PackFiles']
+export type PackPublishResult = Schemas['PackPublishResult']
+export type PublishFile = Schemas['PackPublishFile']
+
+export const packQueries = {
+  list: (slug: string) =>
+    queryOptions({
+      queryKey: [...keys.t(slug), 'packs', 'list'],
+      queryFn: () => unwrap(api.GET('/api/v1/t/{slug}/packs', { params: { path: { slug } } })),
+      staleTime: 30_000,
+    }),
+  detail: (slug: string, owner: string, name: string) =>
+    queryOptions({
+      queryKey: [...keys.t(slug), 'packs', 'detail', owner, name],
+      queryFn: () =>
+        unwrap(
+          api.GET('/api/v1/t/{slug}/packs/{owner}/{name}', {
+            params: { path: { slug, owner, name } },
+          })
+        ),
+      staleTime: 30_000,
+    }),
+  files: (slug: string, owner: string, name: string, version: string) =>
+    queryOptions({
+      queryKey: [...keys.t(slug), 'packs', 'files', owner, name, version],
+      queryFn: () =>
+        unwrap(
+          api.GET('/api/v1/t/{slug}/packs/{owner}/{name}/{version}/files', {
+            params: { path: { slug, owner, name, version } },
+          })
+        ),
+      staleTime: 60_000,
+    }),
+}
+
+export const packMutations = {
+  publish: (slug: string) =>
+    mutationOptions({
+      mutationFn: (
+        body: Paths['/api/v1/t/{slug}/packs:publish']['post']['requestBody']['content']['application/json']
+      ) => unwrap(api.POST('/api/v1/t/{slug}/packs:publish', { params: { path: { slug } }, body })),
+      meta: { invalidate: [...keys.t(slug), 'packs'] },
+    }),
+  check: (slug: string) =>
+    mutationOptions({
+      mutationFn: (
+        body: Paths['/api/v1/t/{slug}/packs:check']['post']['requestBody']['content']['application/json']
+      ) => unwrap(api.POST('/api/v1/t/{slug}/packs:check', { params: { path: { slug } }, body })),
+    }),
+}

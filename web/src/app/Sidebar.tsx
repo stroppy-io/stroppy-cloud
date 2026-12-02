@@ -58,6 +58,7 @@ const SECTIONS: Section[] = [
         to: '/t/$slug/library/databases',
       },
       { id: 'workloads', labelKey: 'workloads', icon: 'bolt', to: '/t/$slug/library/workloads' },
+      { id: 'packs', labelKey: 'packs', icon: 'layers-alt', to: '/t/$slug/packs' },
     ],
   },
   {
