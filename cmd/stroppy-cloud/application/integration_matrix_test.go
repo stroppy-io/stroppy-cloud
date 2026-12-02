@@ -240,7 +240,7 @@ func TestE2EDatabaseMatrix(t *testing.T) {
 				t.Fatalf("launch %d %s", launched.Status, launched.Body)
 			}
 			e.want(launched, http.StatusCreated, &r)
-			if r = finishRun(t, e, base, tok, r.ID); r.Status != "completed" {
+			if r = finishRunWithin(t, e, base, tok, r.ID, 2*time.Minute); r.Status != "completed" {
 				t.Fatalf("run %s: %s", r.Status, r.StatusReason)
 			}
 			var ov overviewView

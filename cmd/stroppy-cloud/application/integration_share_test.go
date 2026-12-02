@@ -17,11 +17,20 @@ func launchWithTPS(t *testing.T, e *e2e, base, testID, tok string, tps float64, 
 	e.want(e.req(http.MethodPost, base+"/tests/"+testID+":launch", body, tok), http.StatusCreated, dst)
 }
 
-// finishRun waits for a launched run to be projected to its end.
+// finishRun waits for a launched run to be projected to its end: ten
+// seconds, enough for a pipeline on the test stand.
 func finishRun(t *testing.T, e *e2e, base, tok, id string) runView {
 	t.Helper()
+	return finishRunWithin(t, e, base, tok, id, 10*time.Second)
+}
+
+// finishRunWithin waits for a launched run to be projected to its end for
+// up to a duration: a heavy topology (a three-datacenter mirror) under the
+// race detector and the whole suite's load needs more than ten seconds.
+func finishRunWithin(t *testing.T, e *e2e, base, tok, id string, within time.Duration) runView {
+	t.Helper()
 	var r runView
-	eventually(t, 10*time.Second, func() bool {
+	eventually(t, within, func() bool {
 		e.app.services.Runs.AdmitQueued(e.ctx)
 		e.app.services.Projector.Tick(e.ctx)
 		e.want(e.req(http.MethodGet, base+"/runs/"+id, nil, tok), http.StatusOK, &r)
