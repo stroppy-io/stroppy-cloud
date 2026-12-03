@@ -235,13 +235,6 @@ async function start(deps: WorkbenchDeps): Promise<Workbench> {
   const api = new MonacoVscodeApiWrapper(config)
   await api.start()
 
-  // The secondary side bar opens by default with nothing in it: no view is
-  // contributed there, and its box takes the editors' width. Closed once;
-  // the user opens it like any other.
-  if (isPartVisibile(Parts.AUXILIARYBAR_PART)) {
-    await vscode.commands.executeCommand('workbench.action.toggleAuxiliaryBar')
-  }
-
   const registered = api.getExtensionRegisterResult(EXTENSION_ID)
   if (!isLocalProcess(registered)) {
     throw new Error(`the ${EXTENSION_ID} extension was not registered`)
