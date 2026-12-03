@@ -183,6 +183,9 @@ dev: ## Build and start the local server with embedded UI and PostgreSQL
 dev-down: ## Stop the local stack, keeping PostgreSQL data and cloud resources
 	$(COMPOSE) down
 
+stand-seed: ## Seed the stand: the Kratos identity dev@stroppy.local owning tenant acme, the packages published (deployments/stand/seed.py)
+	python3 -I deployments/stand/seed.py
+
 dev-reset: ## Stop the local stack and DROP local data (postgres volume included)
 	$(COMPOSE) down -v
 
