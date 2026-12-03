@@ -136,8 +136,11 @@ function WorkbenchSession(props: SessionProps) {
     let cancelled = false
     const shadow = element.shadowRoot ?? element.attachShadow({ mode: 'open' })
 
-    void (async () => {
-      try {
+    // The whole start — the workbench, the package, the extension, the
+    // language server — is bounded: a start that neither resolves nor
+    // rejects inside the bound is a failure, shown like any other.
+    void withTimeout(
+      (async () => {
         const [{ workbench: start }, { activate }, lsp, client] = await Promise.all([
           import('./ide/workbench'),
           import('./ide/extension'),
@@ -151,13 +154,7 @@ function WorkbenchSession(props: SessionProps) {
         // another user since the last editor session empties the store, the
         // package's files open under the editor with this tenant's loader.
         await syncDraftSubject(subject)
-        // Any start that neither resolves nor rejects inside the bound is a
-        // start failure, shown like any other — never a silent loading.
-        const wb = await withTimeout(
-          start({ locale: i18n.language, theme, t }),
-          START_TIMEOUT_MS,
-          () => t('packs.ide.startTimeout', { seconds: START_TIMEOUT_MS / 1000 })
-        )
+        const wb = await start({ locale: i18n.language, theme, t })
         if (cancelled) return
         shadow.appendChild(wb.container)
         // The layout service listens to the window: a remount is a resize.
@@ -267,12 +264,14 @@ function WorkbenchSession(props: SessionProps) {
         activation.current = await activate(session, wb.fs)
         await connectLsp()
         setStatus('ready')
-      } catch (error) {
-        if (cancelled) return
-        setFailure(error instanceof Error ? error.message : String(error))
-        setStatus('failed')
-      }
-    })()
+      })(),
+      START_TIMEOUT_MS,
+      () => t('packs.ide.startTimeout', { seconds: START_TIMEOUT_MS / 1000 })
+    ).catch((error: unknown) => {
+      if (cancelled) return
+      setFailure(error instanceof Error ? error.message : String(error))
+      setStatus('failed')
+    })
 
     return () => {
       cancelled = true
