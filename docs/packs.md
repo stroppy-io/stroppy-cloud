@@ -165,7 +165,11 @@ Clients:
   `@codingame/monaco-vscode-api` 37.6.1 with `monaco-languageclient` 11.0.3
   (the client's declared peer range is `^37.6.0`), rendered once per
   application in a shadow root of the page (`ide/workbench.ts`), loaded
-  with the page's chunk. VS Code's services are the editor's: explorer,
+  with the page's chunk. The page passes its shadow root and the container
+  is mounted into it before the services start: the api injects VS Code's
+  stylesheets into the root its container is in at that moment, so a
+  container mounted later lays out without styles. VS Code's services are
+  the editor's: explorer,
   editor groups (tabs, split, drag), search in files, problems, outline,
   breadcrumbs, quick access, peek, call hierarchy, workspace symbols,
   navigation history, keybindings, bulk edit (`ide/keybindings.ts`

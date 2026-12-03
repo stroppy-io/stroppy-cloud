@@ -49,7 +49,7 @@ Test), прогоны (Run) с живым наблюдением, Suite-матр
 | Тесты | vitest (+ существующий node contract-тест) | `yarn test` |
 | Линт/формат | biome | 2 пробела, width 100, single quotes, без `;` |
 | Редакторы | grafana `CodeEditor` (monaco, lazy) для YAML/JSON | `CodeMirrorEditor` из `@grafana/ui/unstable` — только после проверки |
-| Редактор пакетов | VS Code workbench: `@codingame/monaco-vscode-api` 37.6.1 + `monaco-languageclient` 11.0.3 (его peer-диапазон `^37.6.0`) + needed `*-service-override`, в shadow root страницы, один на приложение (`components/packs/ide/`) | Grafana Monaco (0.34) остаётся для остальных редакторов в своих lazy-чанках; `window.MonacoEnvironment` общий — дополняется, не заменяется (`components/code/monaco-setup.ts`); свои панели только там, где у VS Code нет (`ide/extension.ts`) |
+| Редактор пакетов | VS Code workbench: `@codingame/monaco-vscode-api` 37.6.1 + `monaco-languageclient` 11.0.3 (его peer-диапазон `^37.6.0`) + needed `*-service-override`, в shadow root страницы, один на приложение (`components/packs/ide/`); контейнер монтируется в этот root до старта сервисов — api инжектит стили VS Code в тот root, где контейнер находится в момент старта, отдельный контейнер получает их в document и раскладывается без стилей | Grafana Monaco (0.34) остаётся для остальных редакторов в своих lazy-чанках; `window.MonacoEnvironment` общий — дополняется, не заменяется (`components/code/monaco-setup.ts`); свои панели только там, где у VS Code нет (`ide/extension.ts`) |
 
 Не тащим: `react-router`, `react-hook-form` (транзитивно внутри
 `@grafana/ui` — не импортировать), `recharts` (есть uPlot-панели),
