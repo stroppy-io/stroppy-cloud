@@ -4,6 +4,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/go-json-experiment/json"
 	"go.starlark.net/syntax"
@@ -189,7 +190,8 @@ func (ws *Workspace) KeyAt(file string, pos syntax.Position) (string, bool) {
 	}
 
 	for _, obj := range ws.KeyedObjects(file) {
-		if obj.Pos.Line == pos.Line && (pos.Col >= obj.Pos.Col && pos.Col <= obj.Pos.Col+clamp32(len(obj.Key))+quoteWidth) {
+		if obj.Pos.Line == pos.Line && (pos.Col >= obj.Pos.Col &&
+			pos.Col <= obj.Pos.Col+clamp32(utf8.RuneCountInString(obj.Key))+quoteWidth) {
 			return obj.Kind + "." + obj.Key, true
 		}
 	}
@@ -271,7 +273,10 @@ func (ws *Workspace) RenameKey(file string, pos syntax.Position, newName string)
 
 		out = append(out, Edit{
 			File: obj.File, Start: syntax.Position{Line: obj.Pos.Line, Col: obj.Pos.Col + 1},
-			End: syntax.Position{Line: obj.Pos.Line, Col: obj.Pos.Col + clamp32(len(obj.Key)) + 1}, Text: newName,
+			End: syntax.Position{
+				Line: obj.Pos.Line, Col: obj.Pos.Col + clamp32(utf8.RuneCountInString(obj.Key)) + 1,
+			},
+			Text: newName,
 		})
 	}
 
@@ -286,7 +291,7 @@ func (ws *Workspace) RenameKey(file string, pos syntax.Position, newName string)
 			col := clamp32(strings.Index(line, `"`+key+`"`)) + quoteWidth
 			out = append(out, Edit{
 				File: "locales/" + lang + ".json", Start: syntax.Position{Line: clamp32(i + 1), Col: col},
-				End: syntax.Position{Line: clamp32(i + 1), Col: col + clamp32(len(key))}, Text: newName,
+				End: syntax.Position{Line: clamp32(i + 1), Col: col + clamp32(utf8.RuneCountInString(key))}, Text: newName,
 			})
 		}
 	}

@@ -519,11 +519,11 @@ func (s *Session) covers(file string, start, end syntax.Position, position proto
 
 	column := clamp32(int(position.Character))
 
-	if line == start.Line && column < runeToUTF16(s.ws.LineText(file, start.Line), start.Col) {
+	if line == start.Line && column < s.encoding.offset(s.ws.LineText(file, start.Line), start.Col) {
 		return false
 	}
 
-	if line == end.Line && column > runeToUTF16(s.ws.LineText(file, end.Line), end.Col) {
+	if line == end.Line && column > s.encoding.offset(s.ws.LineText(file, end.Line), end.Col) {
 		return false
 	}
 

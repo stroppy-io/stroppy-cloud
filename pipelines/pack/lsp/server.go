@@ -34,21 +34,30 @@ type Session struct {
 	Registry Registry
 	// Limits bound the live checks; zero means the host's defaults.
 
-	client  protocol.Client
-	stopped atomic.Bool
+	// encoding is the negotiated position encoding of the session (UTF-16
+	// until Initialize says otherwise): every wire position goes through it.
+	encoding encoding
+	client   protocol.Client
+	stopped  atomic.Bool
 }
 
 // Compile-time check of the server interface.
 var _ protocol.Server = (*Session)(nil)
 
-// Initialize answers with the server's capabilities.
-func (s *Session) Initialize(context.Context, *protocol.InitializeParams) (*protocol.InitializeResult, error) {
+// Initialize negotiates the position encoding (the client's offer, the
+// server's preference: UTF-8, UTF-32, UTF-16; nothing offered is UTF-16)
+// and answers with the server's capabilities.
+func (s *Session) Initialize(_ context.Context, params *protocol.InitializeParams) (*protocol.InitializeResult, error) {
 	kind := protocol.TextDocumentSyncKindFull
 	open := true
 
+	if general := params.Capabilities.General; general != nil {
+		s.encoding = negotiateEncoding(general.PositionEncodings)
+	}
+
 	return &protocol.InitializeResult{
 		Capabilities: protocol.ServerCapabilities{
-			PositionEncoding:   protocol.PositionEncodingKindUTF16,
+			PositionEncoding:   s.encoding.Kind(),
 			TextDocumentSync:   &protocol.TextDocumentSyncOptions{OpenClose: &open, Change: &kind},
 			CompletionProvider: &protocol.CompletionOptions{TriggerCharacters: []string{".", "(", "="}},
 			HoverProvider:      protocol.Boolean(true),
@@ -614,7 +623,7 @@ func (s *Session) wholeDocument(text string) protocol.Range {
 func (s *Session) pos(file string, at syntax.Position) protocol.Position {
 	return protocol.Position{
 		Line:      wire32(nonnegative(at.Line - 1)),
-		Character: wire32(nonnegative(runeToUTF16(s.ws.LineText(file, at.Line), at.Col))),
+		Character: wire32(nonnegative(s.encoding.offset(s.ws.LineText(file, at.Line), at.Col))),
 	}
 }
 
@@ -627,7 +636,7 @@ func (s *Session) at(params protocol.TextDocumentPositionParams) (string, syntax
 	}
 
 	units := clamp32(int(params.Position.Character))
-	col := utf16ToRune(s.ws.LineText(file, clamp32(int(params.Position.Line+1))), units)
+	col := s.encoding.column(s.ws.LineText(file, clamp32(int(params.Position.Line+1))), units)
 
 	return file, syntax.Position{Line: clamp32(int(params.Position.Line + 1)), Col: col}, true
 }
@@ -641,8 +650,8 @@ func (s *Session) encode(file string, tokens []Token) []uint32 {
 
 	for _, tok := range tokens {
 		line := s.ws.LineText(file, tok.Line)
-		start := runeToUTF16(line, tok.Start)
-		end := runeToUTF16(line, tok.End)
+		start := s.encoding.offset(line, tok.Start)
+		end := s.encoding.offset(line, tok.End)
 
 		out = append(out,
 			wire32(tok.Line-prevLine), wire32(start-prevStart), wire32(max(end-start, 1)),
@@ -652,53 +661,6 @@ func (s *Session) encode(file string, tokens []Token) []uint32 {
 	}
 
 	return out
-}
-
-// runeToUTF16 is the 0-based UTF-16 unit offset of a parser column on a
-// line: the parser counts runes (1-based), the wire counts UTF-16 units, so
-// a Cyrillic letter is one of each and an emoji two units. A column past the
-// line is its end.
-func runeToUTF16(line string, col int32) int32 {
-	if col <= 1 {
-		return 0
-	}
-
-	var units, runes int32
-
-	for _, char := range line {
-		if runes >= col-1 {
-			break
-		}
-
-		runes++
-		units += runeUnits(char)
-	}
-
-	return units
-}
-
-// utf16ToRune is the parser column (1-based, runes) of a 0-based UTF-16 unit
-// offset on a line; a unit in the middle of a surrogate pair lands before
-// the pair.
-func utf16ToRune(line string, units int32) int32 {
-	if units <= 0 {
-		return 1
-	}
-
-	var seen, runes int32
-
-	for _, char := range line {
-		width := runeUnits(char)
-
-		if seen+width > units {
-			break
-		}
-
-		seen += width
-		runes++
-	}
-
-	return runes + 1
 }
 
 // astralUnits is the width of a rune beyond the BMP in UTF-16 code units.

@@ -43,7 +43,7 @@ func TestTokensEndInsideTheirLines(t *testing.T) {
 		line := lines[token.Line-1]
 		width := len(utf16.Encode([]rune(line)))
 
-		start, end := runeToUTF16(line, token.Start), runeToUTF16(line, token.End)
+		start, end := (encoding{}).offset(line, token.Start), (encoding{}).offset(line, token.End)
 		if start < 0 || end > int32(width) || start >= end {
 			t.Fatalf("token %+v (units %d..%d) lies outside line %d (width %d): %q", token, start, end, token.Line, width, line)
 		}
@@ -64,7 +64,7 @@ func TestTokensEndInsideTheirLines(t *testing.T) {
 	hash := len(utf16.Encode([]rune(cyrillic[:strings.Index(cyrillic, "#")])))
 	for _, token := range tokens {
 		if token.Type == TokenComment && token.Line == 8 {
-			require.Equal(t, int32(hash), runeToUTF16(cyrillic, token.Start))
+			require.Equal(t, int32(hash), (encoding{}).offset(cyrillic, token.Start))
 		}
 	}
 }

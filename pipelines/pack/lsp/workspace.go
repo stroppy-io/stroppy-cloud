@@ -5,6 +5,7 @@ import (
 	"path"
 	"strings"
 	"sync"
+	"unicode/utf8"
 
 	"go.starlark.net/syntax"
 
@@ -336,7 +337,8 @@ func (space *Workspace) Rename(name string, pos syntax.Position, newName string)
 // posAfter is the position right after a name starting at pos (columns
 // are bytes, as the parser counts them).
 func posAfter(pos syntax.Position, name string) syntax.Position {
-	growth := len(name)
+	// The parser's columns are runes, not bytes.
+	growth := utf8.RuneCountInString(name)
 	if growth > math.MaxInt32 {
 		growth = math.MaxInt32
 	}
