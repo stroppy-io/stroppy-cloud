@@ -15,6 +15,7 @@ import (
 
 	"github.com/gopherex/xlog"
 
+	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/check"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/host"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/version"
 )
@@ -36,6 +37,9 @@ type Options struct {
 	Root string
 	// Limits bound the live checks (the host's defaults when zero).
 	Limits host.Limits
+	// LogsQL validates the logs queries of the live checks through the
+	// installation's VictoriaLogs; nil reports every one as unchecked.
+	LogsQL check.LogsQL
 	// Command runs «pack test» for the code lens; nil hides the lens.
 	Command func(ctx context.Context, file string) (string, error)
 	// Reauth proves, before every request, that the session may go on (the
@@ -77,6 +81,7 @@ func Serve(ctx context.Context, stream jsonrpc2.Stream, opts Options) error {
 		Root: opts.Root, Command: opts.Command,
 	}
 	session.ws.Limits = opts.Limits
+	session.ws.LogsQL = opts.LogsQL
 
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()

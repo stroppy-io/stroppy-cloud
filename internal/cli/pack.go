@@ -627,7 +627,7 @@ func majorAddress(result *resolve.Result) string {
 // testVerdict runs the package's tests (one file, or all of them) and
 // formats the outcome for the editor.
 func testVerdict(ctx context.Context, closure host.Closure, pkg version.Module, root, file string) (string, error) {
-	result, err := host.New(nil, host.DefaultLimits()).TestPackage(ctx, closure, pkg, root)
+	result, err := host.New(nil, host.DefaultLimits(), nil).TestPackage(ctx, closure, pkg, root)
 	if err != nil {
 		return "", err
 	}

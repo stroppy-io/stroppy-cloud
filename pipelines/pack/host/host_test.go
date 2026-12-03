@@ -189,7 +189,7 @@ func codes(diags []check.Diagnostic) []string {
 
 func TestEvaluate(t *testing.T) {
 	t.Parallel()
-	h := New(nil, Limits{MaxSteps: 1_000_000, Timeout: time.Minute})
+	h := New(nil, Limits{MaxSteps: 1_000_000, Timeout: time.Minute}, nil)
 	res, err := h.Evaluate(context.Background(), closure(t), pkg())
 	require.NoError(t, err)
 	require.Equal(t, []string{"not_in_test"}, codes(res.Diagnostics), "%v", res.Diagnostics)
@@ -260,7 +260,7 @@ func TestEvaluateErrors(t *testing.T) {
 			t.Parallel()
 			c := closure(t)
 			tc.mutate(c)
-			h := New(nil, Limits{MaxSteps: 1_000_000, Timeout: time.Minute})
+			h := New(nil, Limits{MaxSteps: 1_000_000, Timeout: time.Minute}, nil)
 			res, err := h.Evaluate(context.Background(), c, pkg())
 			require.NoError(t, err)
 			if tc.code == "" {
@@ -279,7 +279,7 @@ func TestLimits(t *testing.T) {
 	c := closure(t)
 	f := file(t, strings.Replace(xSrc, "def run(ctx, i, st):", "def spin():\n    while True:\n        pass\nspin()\ndef run(ctx, i, st):", 1))
 	c[pkg().String()].Files["x.star"] = f
-	steps := New(nil, Limits{MaxSteps: 10_000, Timeout: time.Minute})
+	steps := New(nil, Limits{MaxSteps: 10_000, Timeout: time.Minute}, nil)
 	res, err := steps.Evaluate(context.Background(), c, pkg())
 	require.NoError(t, err)
 	require.Contains(t, codes(res.Diagnostics), check.CodeEvalFailed)
@@ -288,7 +288,7 @@ func TestLimits(t *testing.T) {
 			require.Contains(t, d.Message, "too many steps")
 		}
 	}
-	hang := New(nil, Limits{MaxSteps: 0, Timeout: 200 * time.Millisecond})
+	hang := New(nil, Limits{MaxSteps: 0, Timeout: 200 * time.Millisecond}, nil)
 	start := time.Now()
 	res, err = hang.Evaluate(context.Background(), c, pkg())
 	require.NoError(t, err)
@@ -299,7 +299,7 @@ func TestLimits(t *testing.T) {
 
 func TestTestPackage(t *testing.T) {
 	t.Parallel()
-	h := New(nil, DefaultLimits())
+	h := New(nil, DefaultLimits(), nil)
 	res, err := h.TestPackage(context.Background(), closure(t), pkg(), "")
 	require.NoError(t, err)
 	require.Empty(t, res.Diagnostics, "%v", res.Diagnostics)
@@ -331,7 +331,7 @@ func TestTestPackage(t *testing.T) {
 
 func TestTestPackageBroken(t *testing.T) {
 	t.Parallel()
-	h := New(nil, DefaultLimits())
+	h := New(nil, DefaultLimits(), nil)
 	c := closure(t)
 	c[pkg().String()].Files["x_test.star"] = file(t, "load(\"nope.star\", \"x\")")
 	res, err := h.TestPackage(context.Background(), c, pkg(), "")
@@ -354,7 +354,7 @@ func TestModuleJSON(t *testing.T) {
 }
 
 func BenchmarkEvaluate(b *testing.B) {
-	h := New(nil, DefaultLimits())
+	h := New(nil, DefaultLimits(), nil)
 	for b.Loop() {
 		res, err := h.Evaluate(context.Background(), closure(b), pkg())
 		if err != nil {
@@ -368,7 +368,7 @@ func BenchmarkEvaluate(b *testing.B) {
 // returns its error by value).
 func TestSyntaxErrorPosition(t *testing.T) {
 	t.Parallel()
-	h := New(nil, DefaultLimits())
+	h := New(nil, DefaultLimits(), nil)
 	c := closure(t)
 	broken, _ := c.Get("stroppy/x@v0")
 	broken.Files["x.star"] = file(t, "def broken(:\n    pass\n")

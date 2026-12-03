@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/host"
+	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/logsql"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/version"
 )
 
@@ -51,6 +52,9 @@ type Request struct {
 	Root     string         `json:"root,omitempty"`
 	Limits   host.Limits    `json:"limits"`
 	MemoryMB int            `json:"memory_mb,omitempty"`
+	// Logs is the VictoriaLogs the publication checks ask about LogsQL
+	// (empty: no instance, the checks report every logs query unchecked).
+	Logs logsql.Target `json:"logs,omitempty"`
 }
 
 // Response is the operation's answer.

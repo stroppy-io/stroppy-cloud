@@ -4,6 +4,8 @@
 package check
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"math"
 	"regexp"
@@ -121,7 +123,54 @@ type Input struct {
 	Locales    map[string]map[string]string
 	Stand      *abi.Stand
 	PreRelease bool
+	// LogsQL validates LogsQL expressions (nil: none is configured, every
+	// logs query is reported as unchecked).
+	LogsQL LogsQL
 }
+
+// LogsQL is the validator of LogsQL expressions: VictoriaLogs itself (the
+// language has no other parser). A syntax error is LogsQLInvalidError; an
+// unreachable instance is LogsQLUnreachableError; no instance is
+// ErrLogsQLUnset — the two latter never pass a query silently.
+type LogsQL interface {
+	ValidateLogsQL(ctx context.Context, query string) error
+}
+
+// LogsQLInvalidError is VictoriaLogs' own message for a query it cannot parse.
+type LogsQLInvalidError struct{ Message string }
+
+func (e LogsQLInvalidError) Error() string { return "invalid LogsQL: " + e.Message }
+
+// LogsQLUnreachableError is a VictoriaLogs that did not answer.
+type LogsQLUnreachableError struct{ Cause error }
+
+func (e LogsQLUnreachableError) Error() string {
+	return "VictoriaLogs is unreachable: " + e.Cause.Error()
+}
+
+// Unwrap keeps the cause for errors.Is and errors.As.
+func (e LogsQLUnreachableError) Unwrap() error { return e.Cause }
+
+// ErrLogsQLUnset is no VictoriaLogs configured at all.
+var ErrLogsQLUnset = errors.New("no VictoriaLogs is configured")
+
+// NoLogsQL is the validator of a caller without VictoriaLogs: every query
+// is left unchecked (ErrLogsQLUnset), never silently.
+type NoLogsQL struct{}
+
+// ValidateLogsQL answers that no instance was configured.
+func (NoLogsQL) ValidateLogsQL(context.Context, string) error { return ErrLogsQLUnset }
+
+// Params of a logs diagnostic the callers branch on: UncheckedParam names
+// why a query was not validated (a publish refuses on it; the editor and
+// the CLI show it).
+const (
+	UncheckedParam = "unchecked"
+	// UncheckedUnset: no instance configured.
+	UncheckedUnset = "no_victorialogs"
+	// UncheckedUnreachable: the instance did not answer.
+	UncheckedUnreachable = "victorialogs_unreachable"
+)
 
 // Kind is the class of a keyed object type: the test(...) parameter it is
 // passed through and the prefix of its locale texts.
@@ -177,11 +226,12 @@ func sposNarrow(line, col int) syntax.Position {
 var keyRe = regexp.MustCompile(abi.KeyPattern)
 
 // Run performs every check and returns the diagnostics sorted by position.
-func Run(in Input) []Diagnostic {
+// The LogsQL expressions go to VictoriaLogs under ctx.
+func Run(ctx context.Context, in Input) []Diagnostic {
 	checks := &checker{in: in, seen: map[string]string{}, diags: map[string]bool{}}
 	checks.keys()
 	checks.texts()
-	checks.queries()
+	checks.queries(ctx)
 	checks.pause()
 	checks.ast()
 	checks.fields()
@@ -467,23 +517,23 @@ func walkWidgets(widget *abi.Widget, visit func(*abi.Widget)) {
 }
 
 // queries parses every MetricsQL, CEL and LogsQL expression.
-func (ch *checker) queries() {
-	ch.querySeries()
+func (ch *checker) queries(ctx context.Context) {
+	ch.querySeries(ctx)
 	ch.queryExpressions()
-	ch.queryWidgets()
+	ch.queryWidgets(ctx)
 }
 
 // querySeries parses the sources of the measures and of the steps' progress.
-func (ch *checker) querySeries() {
+func (ch *checker) querySeries(ctx context.Context) {
 	test := ch.in.Test
 	for _, m := range test.Measures {
-		ch.querySource(m.Series, m.Pos)
+		ch.querySource(ctx, m.Series, m.Pos)
 	}
 
 	for _, s := range test.Steps {
 		if s.Progress != nil {
-			ch.querySource(s.Progress.Ratio, s.Pos)
-			ch.querySource(s.Progress.Activities, s.Pos)
+			ch.querySource(ctx, s.Progress.Ratio, s.Pos)
+			ch.querySource(ctx, s.Progress.Activities, s.Pos)
 		}
 	}
 }
@@ -504,12 +554,12 @@ func (ch *checker) queryExpressions() {
 
 // queryWidgets parses the sources, the ok condition and the logs query
 // of every declared widget.
-func (ch *checker) queryWidgets() {
+func (ch *checker) queryWidgets(ctx context.Context) {
 	pos := ch.in.Test.Pos
 
 	ch.eachDeclaredWidget(func(widget *abi.Widget) {
 		for _, src := range widget.Sources {
-			ch.query(src, pos)
+			ch.query(ctx, src, pos)
 		}
 
 		if expr, is := widget.Params["ok"].(string); is {
@@ -517,15 +567,15 @@ func (ch *checker) queryWidgets() {
 		}
 
 		if expr, is := widget.Params["query"].(string); is {
-			ch.logs(expr, pos)
+			ch.logs(ctx, expr, pos)
 		}
 	})
 }
 
 // querySource parses the source a Starlark value carries (nil when none).
-func (ch *checker) querySource(v starlark.Value, pos abi.Position) {
+func (ch *checker) querySource(ctx context.Context, v starlark.Value, pos abi.Position) {
 	if src := sourceOf(v); src != nil {
-		ch.query(src, pos)
+		ch.query(ctx, src, pos)
 	}
 }
 
@@ -542,7 +592,7 @@ func sourceOf(v starlark.Value) *abi.Source {
 	return nil
 }
 
-func (ch *checker) query(src *abi.Source, pos abi.Position) {
+func (ch *checker) query(ctx context.Context, src *abi.Source, pos abi.Position) {
 	switch src.Kind {
 	case abi.SrcMetric:
 		if _, err := metricsql.Parse(src.Expr); err != nil {
@@ -551,7 +601,7 @@ func (ch *checker) query(src *abi.Source, pos abi.Position) {
 	case abi.SrcCEL:
 		ch.cel(src.Expr, "CEL", pos)
 	case abi.SrcLogCounts:
-		ch.logs(src.Expr, pos)
+		ch.logs(ctx, src.Expr, pos)
 	}
 }
 
@@ -562,10 +612,43 @@ func (ch *checker) cel(expr, where string, pos abi.Position) {
 	}
 }
 
-// logs reports an invalid LogsQL query.
-func (ch *checker) logs(expr string, pos abi.Position) {
-	if err := validLogsQL(expr); err != nil {
+// logs asks VictoriaLogs about a LogsQL query. Its refusal is the
+// diagnostic (error, the instance's own message); an instance that cannot
+// answer, or none at all, leaves the query unchecked — a warning that
+// names the cause, never a silent pass: a publish refuses on it, the
+// editor and the CLI show it.
+func (ch *checker) logs(ctx context.Context, expr string, pos abi.Position) {
+	if expr == "" {
+		ch.add(SevError, CodeQueryInvalid, pos.File, spos(pos), "logs query: empty query", "expr", expr)
+
+		return
+	}
+
+	validator := ch.in.LogsQL
+	if validator == nil {
+		validator = NoLogsQL{}
+	}
+
+	err := validator.ValidateLogsQL(ctx, expr)
+
+	var (
+		invalid     LogsQLInvalidError
+		unreachable LogsQLUnreachableError
+	)
+
+	switch {
+	case err == nil:
+	case errors.As(err, &invalid):
 		ch.add(SevError, CodeQueryInvalid, pos.File, spos(pos), fmt.Sprintf("logs query: %v", err), "expr", expr)
+	case errors.As(err, &unreachable):
+		ch.add(SevWarning, CodeQueryInvalid, pos.File, spos(pos),
+			fmt.Sprintf("logs query was not validated: %v", err), "expr", expr, UncheckedParam, UncheckedUnreachable)
+	case errors.Is(err, ErrLogsQLUnset):
+		ch.add(SevWarning, CodeQueryInvalid, pos.File, spos(pos),
+			"logs query was not validated: no VictoriaLogs is configured", "expr", expr, UncheckedParam, UncheckedUnset)
+	default:
+		ch.add(SevWarning, CodeQueryInvalid, pos.File, spos(pos),
+			fmt.Sprintf("logs query was not validated: %v", err), "expr", expr, UncheckedParam, UncheckedUnreachable)
 	}
 }
 

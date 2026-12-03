@@ -9,6 +9,7 @@ import (
 
 	"go.starlark.net/syntax"
 
+	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/check"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/host"
 	packpath "github.com/stroppy-io/stroppy-cloud/pipelines/pack/path"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/version"
@@ -46,6 +47,9 @@ type Workspace struct {
 	parsed map[string]*Index
 	// Limits bound the live checks; zero means the host's defaults.
 	Limits host.Limits
+	// LogsQL validates the logs queries of the live checks (nil: every one
+	// is reported as unchecked).
+	LogsQL check.LogsQL
 }
 
 // Open builds the workspace over a resolved closure: the files named in

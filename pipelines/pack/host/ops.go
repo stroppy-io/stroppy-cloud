@@ -89,7 +89,7 @@ func (h *Host) Evaluate(ctx context.Context, closure Closure, pkg version.Module
 	for _, test := range tests {
 		thread.SetLocal(currentModuleKey, pkg.String())
 		thread.SetLocal(currentFileKey, filepath.Base(test.Module))
-		h.evalTest(thread, test, sources, locales, res)
+		h.evalTest(ctx, thread, test, sources, locales, res)
 	}
 
 	res.Diagnostics = check.Sort(res.Diagnostics)
@@ -215,10 +215,11 @@ func (h *Host) evalExports(
 }
 
 // evalTest prepares one test: form, manifest, stand on reference inputs,
-// expected durations, publication checks.
+// expected durations, publication checks (the LogsQL ones ask VictoriaLogs
+// under ctx).
 func (h *Host) evalTest(
-	thread *starlark.Thread, test *abi.Test, sources map[string]string, locales map[string]map[string]string,
-	res *EvalResult,
+	ctx context.Context, thread *starlark.Thread, test *abi.Test, sources map[string]string,
+	locales map[string]map[string]string, res *EvalResult,
 ) {
 	inputs, ok := h.formOf(test, res)
 	if !ok {
@@ -226,8 +227,9 @@ func (h *Host) evalTest(
 		// the stand on them are checked when the inputs are known. The
 		// static checks still run.
 		if decl.HasRequired(test) {
-			diags := check.Run(check.Input{
+			diags := check.Run(ctx, check.Input{
 				Test: test, Sources: sources, Locales: locales, Stand: nil, PreRelease: test.Pack.PreRelease(),
+				LogsQL: h.LogsQL,
 			})
 			res.Diagnostics = append(res.Diagnostics, diags...)
 			h.declare(test, res)
@@ -241,8 +243,9 @@ func (h *Host) evalTest(
 		return
 	}
 
-	diags := check.Run(check.Input{
+	diags := check.Run(ctx, check.Input{
 		Test: test, Sources: sources, Locales: locales, Stand: stand, PreRelease: test.Pack.PreRelease(),
+		LogsQL: h.LogsQL,
 	})
 	res.Diagnostics = append(res.Diagnostics, diags...)
 

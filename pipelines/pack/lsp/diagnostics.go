@@ -85,7 +85,7 @@ func (ws *Workspace) Check(ctx context.Context) ([]Diagnostic, error) {
 		limits = host.DefaultLimits()
 	}
 
-	result, err := host.New(nil, limits).Evaluate(ctx, closure, ws.pkg)
+	result, err := host.New(nil, limits, ws.LogsQL).Evaluate(ctx, closure, ws.pkg)
 	if err != nil {
 		return nil, err
 	}

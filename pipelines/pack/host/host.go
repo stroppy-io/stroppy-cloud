@@ -112,6 +112,9 @@ type Host struct {
 	Reg       *abi.Registry
 	Providers map[string]Provider
 	Limits    Limits
+	// LogsQL validates the LogsQL expressions of the publication checks
+	// (nil: no VictoriaLogs, every logs query is reported as unchecked).
+	LogsQL check.LogsQL
 	// manifest is the package's pack(...) once its pack.star ran: tests
 	// loaded later (a *_test.star loading its package) take their pack
 	// from it.
@@ -120,16 +123,16 @@ type Host struct {
 	loading  map[string]bool
 }
 
-// New builds a host over the ABI with the given providers and limits. A
-// Host runs one operation at a time; Evaluate and TestPackage reset its
-// module cache.
-func New(providers map[string]Provider, limits Limits) *Host {
+// New builds a host over the ABI with the given providers, limits and
+// LogsQL validator. A Host runs one operation at a time; Evaluate and
+// TestPackage reset its module cache.
+func New(providers map[string]Provider, limits Limits, logs check.LogsQL) *Host {
 	if providers == nil {
 		providers = map[string]Provider{}
 	}
 
 	return &Host{
-		Reg: abi.NewRegistry(abi.Modules(), providerModules(providers)), Providers: providers, Limits: limits,
+		Reg: abi.NewRegistry(abi.Modules(), providerModules(providers)), Providers: providers, Limits: limits, LogsQL: logs,
 		cache: map[string]starlark.StringDict{}, loading: map[string]bool{},
 	}
 }
@@ -438,7 +441,7 @@ func ReadManifest(ctx context.Context, files map[string]File) (*abi.Manifest, er
 		return nil, fmt.Errorf("%w %s", errNoFile, PackFile)
 	}
 
-	reader := New(nil, Limits{MaxSteps: manifestSteps, Timeout: manifestWindow})
+	reader := New(nil, Limits{MaxSteps: manifestSteps, Timeout: manifestWindow}, nil)
 
 	packBuiltin, err := builtins.Module(reader.Reg, decl.Impls(), abi.ModPack)
 	if err != nil {

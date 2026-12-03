@@ -30,7 +30,7 @@ func TestRequiredInputsPublish(t *testing.T) {
 	result, err := resolve.Resolve(context.Background(), resolve.DirSource{Root: root}, mod, files, nil)
 	require.NoError(t, err)
 
-	res, err := host.New(nil, host.Limits{}).Evaluate(context.Background(), result.Closure, mod)
+	res, err := host.New(nil, host.Limits{}, nil).Evaluate(context.Background(), result.Closure, mod)
 	require.NoError(t, err)
 
 	for _, d := range res.Diagnostics {
@@ -72,7 +72,7 @@ y = test("y", inputs = [image], steps = [s_run], failures = [failed], stand = st
 	}
 	c.Put(mod, ver, decoded)
 
-	res, err := host.New(nil, host.Limits{}).Evaluate(context.Background(), c, mod)
+	res, err := host.New(nil, host.Limits{}, nil).Evaluate(context.Background(), c, mod)
 	require.NoError(t, err)
 
 	var missingText bool

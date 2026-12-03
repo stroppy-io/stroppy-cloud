@@ -15,6 +15,7 @@ import (
 
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/check"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/host"
+	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/logsql"
 )
 
 // Subcommand is the server binary's argument that selects the worker.
@@ -136,7 +137,7 @@ func perform(ctx context.Context, req Request) Response {
 		limits = host.DefaultLimits()
 	}
 
-	evaluator := host.New(nil, limits)
+	evaluator := host.New(nil, limits, logsql.New(req.Logs, nil))
 
 	switch req.Op {
 	case OpEvaluate:

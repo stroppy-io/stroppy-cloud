@@ -245,7 +245,7 @@ type harness struct {
 func setup(t *testing.T, testFile string) *harness {
 	t.Helper()
 	repo, blobs, auditLog := newRepo(), &memBlobs{}, &memAudit{}
-	s := NewService(repo, blobs, &fakeExec{host: host.New(nil, host.DefaultLimits())}, &memAccess{admin: true, roles: map[uuid.UUID]string{acme: "admin"}}, auditLog)
+	s := NewService(repo, blobs, &fakeExec{host: host.New(nil, host.DefaultLimits(), nil)}, &memAccess{admin: true, roles: map[uuid.UUID]string{acme: "admin"}}, auditLog)
 	// std is published in the shared area.
 	std, _ := version.ParseModule("stroppy/std@v0")
 	require.NoError(t, repo.EnsurePackage(context.Background(), "stroppy", "std", nil))

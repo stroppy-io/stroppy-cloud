@@ -1,6 +1,8 @@
 package check
 
 import (
+	"context"
+	"errors"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -84,7 +86,9 @@ func evaluate(t *testing.T, src string, preRelease bool, withStand bool) Input {
 	require.True(t, ok)
 	test.Pack = m
 	require.NoError(t, decl.BuildSchema(test))
-	in := Input{Test: test, Sources: map[string]string{"x.star": src}, Locales: locales(), PreRelease: preRelease}
+	// VictoriaLogs accepts every logs query of the base unless a case
+	// scripts its own validator.
+	in := Input{Test: test, Sources: map[string]string{"x.star": src}, Locales: locales(), PreRelease: preRelease, LogsQL: acceptingLogsQL{}}
 	if test.Stand != nil && withStand {
 		def, err := decl.Defaults(test)
 		require.NoError(t, err)
@@ -113,7 +117,7 @@ func codes(diags []Diagnostic) []string {
 func TestValidPackage(t *testing.T) {
 	t.Parallel()
 	in := evaluate(t, base, false, true)
-	require.Empty(t, Run(in))
+	require.Empty(t, Run(context.Background(), in))
 }
 
 func TestEachCheckRejects(t *testing.T) {
@@ -140,7 +144,7 @@ func TestEachCheckRejects(t *testing.T) {
 		{name: "bad metrics", old: `metric("sum(rate(x[5m]))")`, new: `metric("sum(rate(x[5m])")`, mut: nil, pre: false, code: CodeQueryInvalid, sev: SevError},
 		{name: "bad cel", old: `cel("ok == 'yes'")`, new: `cel("ok == ")`, mut: nil, pre: false, code: CodeQueryInvalid, sev: SevError},
 		{name: "cel with undeclared names parses", old: `cel("ok == 'yes'")`, new: `cel("status == 'passed' && run.x < 2")`, mut: nil, pre: false, code: "", sev: ""},
-		{name: "bad logsql", old: `log_counts("error | stats by (role) count()")`, new: `log_counts("error | nosuch count()")`, mut: nil, pre: false, code: CodeQueryInvalid, sev: SevError},
+		{name: "bad logsql", old: `log_counts("error | stats by (role) count()")`, new: `log_counts("error | nosuch count()")`, mut: func(in *Input) { in.LogsQL = refusingLogsQL{} }, pre: false, code: CodeQueryInvalid, sev: SevError},
 		{name: "fail params", old: `ctx.fail(broken, check = "c")`, new: `ctx.fail(broken, wrong = "c")`, mut: nil, pre: false, code: CodeParamsMismatch, sev: SevError},
 		{name: "refuse params", old: `refuse(small, need_gb = 1)`, new: `refuse(small, need_gb = 1, extra = 2)`, mut: nil, pre: false, code: CodeParamsMismatch, sev: SevError},
 		{name: "fmt params", old: `fmt("done", warehouses = warehouses)`, new: `fmt("done", w = warehouses)`, mut: nil, pre: false, code: CodeParamsMismatch, sev: SevError},
@@ -166,7 +170,7 @@ func TestEachCheckRejects(t *testing.T) {
 			if tc.mut != nil {
 				tc.mut(&in)
 			}
-			diags := Run(in)
+			diags := Run(context.Background(), in)
 			if tc.code == "" {
 				require.Empty(t, diags)
 				return
@@ -206,7 +210,7 @@ func indexOf(s, sub string) int {
 func TestPauseAllowedInPreRelease(t *testing.T) {
 	t.Parallel()
 	src := replaceOnce(t, base, `ctx.log.info(fmt("done", warehouses = warehouses))`, `ctx.pause("why")`)
-	for _, d := range Run(evaluate(t, src, true, true)) {
+	for _, d := range Run(context.Background(), evaluate(t, src, true, true)) {
 		require.NotEqual(t, CodePauseInRelease, d.Code)
 	}
 }
@@ -225,12 +229,92 @@ func TestExpressions(t *testing.T) {
 	t.Parallel()
 	require.NoError(t, validCEL("status == 'passed' && root.a < 2"))
 	require.Error(t, validCEL("(a"))
-	require.NoError(t, validLogsQL("error"))
-	require.NoError(t, validLogsQL(`{job="x"} | stats by (role) count() as c | sort by (c) desc | limit 10`))
-	require.Error(t, validLogsQL("error | nosuch count()"))
-	require.Error(t, validLogsQL(`error | stats count() by (role`))
-	require.Error(t, validLogsQL(`"unterminated`))
-	require.Error(t, validLogsQL(""))
+}
+
+// acceptingLogsQL is a VictoriaLogs that parses everything.
+type acceptingLogsQL struct{}
+
+func (acceptingLogsQL) ValidateLogsQL(context.Context, string) error { return nil }
+
+// refusingLogsQL is a VictoriaLogs that refuses every query it cannot parse.
+type refusingLogsQL struct{}
+
+func (refusingLogsQL) ValidateLogsQL(context.Context, string) error {
+	return LogsQLInvalidError{Message: `cannot parse "nosuch"`}
+}
+
+// scriptedLogsQL is a validator with one scripted answer.
+type scriptedLogsQL struct {
+	err error
+}
+
+func (s scriptedLogsQL) ValidateLogsQL(context.Context, string) error { return s.err }
+
+// A logs query goes to VictoriaLogs: its refusal is the diagnostic, an
+// instance that cannot answer (or none) leaves the query unchecked, never
+// silently.
+func TestLogsQueries(t *testing.T) {
+	t.Parallel()
+
+	pos := abi.Position{File: "x.star", Line: 3, Col: 5}
+	const expr = `{job="x"} | stats count()`
+	cases := []struct {
+		name    string
+		logs    LogsQL
+		expr    string
+		sev     string
+		message string
+		param   string
+	}{
+		{name: "a valid query", logs: scriptedLogsQL{}, expr: expr},
+		{
+			name: "VictoriaLogs' message", logs: scriptedLogsQL{err: LogsQLInvalidError{Message: `cannot parse "stats"`}},
+			expr: expr, sev: SevError, message: `logs query: invalid LogsQL: cannot parse "stats"`,
+		},
+		{
+			name: "unreachable", logs: scriptedLogsQL{err: LogsQLUnreachableError{Cause: errors.New("dial: refused")}},
+			expr: expr, sev: SevWarning, message: "logs query was not validated: VictoriaLogs is unreachable: dial: refused",
+			param: UncheckedUnreachable,
+		},
+		{
+			name: "no validator at all", logs: nil, expr: expr,
+			sev: SevWarning, message: "logs query was not validated: no VictoriaLogs is configured", param: UncheckedUnset,
+		},
+		{
+			name: "unset", logs: scriptedLogsQL{err: ErrLogsQLUnset}, expr: expr,
+			sev: SevWarning, message: "logs query was not validated: no VictoriaLogs is configured", param: UncheckedUnset,
+		},
+		{
+			name: "empty", logs: scriptedLogsQL{}, expr: "",
+			sev: SevError, message: "logs query: empty query",
+		},
+	}
+
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+
+			ch := &checker{in: Input{LogsQL: c.logs}, seen: map[string]string{}, diags: map[string]bool{}}
+			ch.logs(context.Background(), c.expr, pos)
+
+			if c.sev == "" {
+				require.Empty(t, ch.out)
+
+				return
+			}
+
+			require.Len(t, ch.out, 1)
+			got := ch.out[0]
+			require.Equal(t, c.sev, got.Severity)
+			require.Equal(t, CodeQueryInvalid, got.Code)
+			require.Equal(t, "x.star", got.File)
+			require.Equal(t, 3, got.Line)
+			require.Equal(t, 5, got.Col)
+			require.Equal(t, c.message, got.Message)
+			require.Equal(t, c.param, got.Params[UncheckedParam])
+			require.Equal(t, c.expr, got.Params["expr"])
+		})
+	}
 }
 
 func TestDiagnosticString(t *testing.T) {
@@ -255,7 +339,7 @@ func BenchmarkRun(b *testing.B) {
 	}
 	in := Input{Test: test, Sources: map[string]string{"x.star": base}, Locales: locales()}
 	for b.Loop() {
-		if diags := Run(in); len(diags) != 0 {
+		if diags := Run(context.Background(), in); len(diags) != 0 {
 			b.Fatal(diags)
 		}
 	}
