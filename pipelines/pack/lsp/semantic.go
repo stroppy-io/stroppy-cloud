@@ -1,6 +1,8 @@
 package lsp
 
 import (
+	"strings"
+
 	"go.starlark.net/resolve"
 	"go.starlark.net/syntax"
 )
@@ -114,7 +116,8 @@ func (t *tokens) comments(node syntax.Node) {
 
 	for _, group := range [][]syntax.Comment{all.Before, all.Suffix, all.After} {
 		for _, comment := range group {
-			t.add(comment.Start, posAfter(comment.Start, comment.Text), TokenComment)
+			// A comment's text carries its newline: the token ends at the line.
+			t.add(comment.Start, posAfter(comment.Start, strings.TrimRight(comment.Text, "\r\n")), TokenComment)
 		}
 	}
 }
@@ -158,7 +161,8 @@ func (t *tokens) memberType(dot *syntax.DotExpr) TokenType {
 	return TokenProperty
 }
 
-// add records a token on one line (a token never spans lines).
+// add records a token on one line (a token never spans lines); the columns
+// are the parser's (1-based, runes), converted to UTF-16 on the wire.
 func (t *tokens) add(start, end syntax.Position, typ TokenType) {
 	if start.Line != end.Line || start.Col >= end.Col {
 		return

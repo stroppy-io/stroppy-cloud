@@ -6,7 +6,6 @@ import (
 	"strings"
 	"sync/atomic"
 	"unicode/utf16"
-	"unicode/utf8"
 
 	"github.com/go-json-experiment/json"
 	"go.lsp.dev/protocol"
@@ -615,7 +614,7 @@ func (s *Session) wholeDocument(text string) protocol.Range {
 func (s *Session) pos(file string, at syntax.Position) protocol.Position {
 	return protocol.Position{
 		Line:      wire32(nonnegative(at.Line - 1)),
-		Character: wire32(nonnegative(byteToUTF16(s.ws.LineText(file, at.Line), at.Col-1) - 1)),
+		Character: wire32(nonnegative(runeToUTF16(s.ws.LineText(file, at.Line), at.Col))),
 	}
 }
 
@@ -628,7 +627,7 @@ func (s *Session) at(params protocol.TextDocumentPositionParams) (string, syntax
 	}
 
 	units := clamp32(int(params.Position.Character))
-	col := utf16ToByte(s.ws.LineText(file, clamp32(int(params.Position.Line+1))), units) + 1
+	col := utf16ToRune(s.ws.LineText(file, clamp32(int(params.Position.Line+1))), units)
 
 	return file, syntax.Position{Line: clamp32(int(params.Position.Line + 1)), Col: col}, true
 }
@@ -641,46 +640,52 @@ func (s *Session) encode(file string, tokens []Token) []uint32 {
 	var prevLine, prevStart int32
 
 	for _, tok := range tokens {
-		start := byteToUTF16(s.ws.LineText(file, tok.Line), tok.Start-1)
-		end := byteToUTF16(s.ws.LineText(file, tok.Line), tok.End-1)
+		line := s.ws.LineText(file, tok.Line)
+		start := runeToUTF16(line, tok.Start)
+		end := runeToUTF16(line, tok.End)
 
 		out = append(out,
-			wire32(tok.Line-prevLine), wire32(start-1-prevStart), wire32(max(end-start, 1)),
+			wire32(tok.Line-prevLine), wire32(start-prevStart), wire32(max(end-start, 1)),
 			uint32(tok.Type), 0,
 		)
-		prevLine, prevStart = tok.Line, start-1
+		prevLine, prevStart = tok.Line, start
 	}
 
 	return out
 }
 
-// byteToUTF16 is the 1-based UTF-16 column of a 0-based UTF-8 byte offset
-// on a line.
-func byteToUTF16(line string, offset int32) int32 {
-	if offset < 0 {
-		return 1
-	}
-
-	if int(offset) >= len(line) {
-		return clamp32(utf16Units(line)) + 1
-	}
-
-	// An offset inside a rune is the rune's start.
-	for offset > 0 && !utf8.RuneStart(line[offset]) {
-		offset--
-	}
-
-	return clamp32(utf16Units(line[:offset])) + 1
-}
-
-// utf16ToByte is the 0-based UTF-8 byte offset of a UTF-16 unit offset on a
-// line; a unit in the middle of a surrogate pair lands before it.
-func utf16ToByte(line string, units int32) int32 {
-	if units <= 0 {
+// runeToUTF16 is the 0-based UTF-16 unit offset of a parser column on a
+// line: the parser counts runes (1-based), the wire counts UTF-16 units, so
+// a Cyrillic letter is one of each and an emoji two units. A column past the
+// line is its end.
+func runeToUTF16(line string, col int32) int32 {
+	if col <= 1 {
 		return 0
 	}
 
-	var seen int32
+	var units, runes int32
+
+	for _, char := range line {
+		if runes >= col-1 {
+			break
+		}
+
+		runes++
+		units += runeUnits(char)
+	}
+
+	return units
+}
+
+// utf16ToRune is the parser column (1-based, runes) of a 0-based UTF-16 unit
+// offset on a line; a unit in the middle of a surrogate pair lands before
+// the pair.
+func utf16ToRune(line string, units int32) int32 {
+	if units <= 0 {
+		return 1
+	}
+
+	var seen, runes int32
 
 	for _, char := range line {
 		width := runeUnits(char)
@@ -690,33 +695,10 @@ func utf16ToByte(line string, units int32) int32 {
 		}
 
 		seen += width
+		runes++
 	}
 
-	if seen > 0 {
-		// The bytes of the first `seen` units.
-		var bytes int32
-
-		var count int32
-
-		for _, char := range line {
-			if count >= seen {
-				break
-			}
-
-			width := runeUnits(char)
-
-			if count+width > seen {
-				break
-			}
-
-			count += width
-			bytes += clamp32(utf8.RuneLen(char))
-		}
-
-		return bytes
-	}
-
-	return 0
+	return runes + 1
 }
 
 // astralUnits is the width of a rune beyond the BMP in UTF-16 code units.

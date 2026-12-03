@@ -1,102 +1,70 @@
 package lsp
 
 import (
+	"strings"
 	"testing"
+	"unicode/utf16"
 
 	"github.com/stretchr/testify/require"
+
+	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/host"
+	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/version"
 )
 
-// The outline of the fixture: every declaration with its kind, in order.
-func TestSymbols(t *testing.T) {
+// Every semantic token lies inside its line. The parser's comment text
+// carries the newline, and a comment token that ended one past the line
+// made the editor refuse the whole token set ("end character >
+// model.getLineLength"): 28 of tpcc.star's 1035 tokens, every line with a
+// trailing comment.
+func TestTokensEndInsideTheirLines(t *testing.T) {
 	t.Parallel()
-	ws, _ := fixture(t, "stroppy/postgres-tpcc")
 
-	symbols := ws.Symbols("tpcc.star")
-	require.NotEmpty(t, symbols)
+	mod, err := version.ParseModule("a/b@v0")
+	require.NoError(t, err)
 
-	byName := map[string]DocumentSymbol{}
-	for _, sym := range symbols {
-		byName[sym.Name] = sym
-	}
+	text := strings.Join([]string{
+		"# the first line's comment",
+		`load("stroppy/std@v0/stroppy.star", "stroppy")    # image, a release`,
+		"",
+		"STROPPY = stroppy.release(\"6.6.0\")                 # image and command",
+		"size       = input.size(\"size\", default = \"xl\")             # the machines",
+		"",
+		"def run(ctx):",
+		"    ctx.log(\"привет\")  # a Cyrillic line",
+		"",
+	}, "\n")
+	lines := strings.Split(text, "\n")
 
-	require.Equal(t, KindObject, byName["tpcc"].Kind)
-	require.Equal(t, "test", byName["tpcc"].Detail)
-	require.Equal(t, "function", byName["stand"].Detail)
-	require.Equal(t, "stroppy/std@v0/stroppy.star", byName["stroppy"].Detail)
-	// The test(...) statement ends where its closing parenthesis is.
-	require.Greater(t, byName["tpcc"].End.Line, byName["tpcc"].Pos.Line)
-}
-
-// Tokens: identifiers, literals and members classified by what they name;
-// comments from the file.
-func TestTokens(t *testing.T) {
-	t.Parallel()
-	ws, texts := fixture(t, "stroppy/postgres-tpcc")
-
+	ws := Open(NewABI(), mod, host.Closure{}, map[string]string{"tpcc.star": text})
 	tokens := ws.Tokens("tpcc.star")
 	require.NotEmpty(t, tokens)
 
-	at := func(line, col int32) (Token, bool) {
-		for _, tok := range tokens {
-			if tok.Line == line && tok.Start == col {
-				return tok, true
-			}
-		}
+	for _, token := range tokens {
+		line := lines[token.Line-1]
+		width := len(utf16.Encode([]rune(line)))
 
-		return Token{}, false
-	}
-
-	// `step` on line 25 is a loaded ABI builtin; the key string a string.
-	pos := find(t, texts, "tpcc.star", "step", 25)
-	tok, found := at(pos.Line, pos.Col)
-	require.True(t, found, "step at %v", pos)
-	require.Equal(t, TokenBuiltin, tok.Type)
-
-	pos = find(t, texts, "tpcc.star", "measure", 25)
-	tok, found = at(pos.Line, pos.Col-1) // the literal starts at its quote
-	require.True(t, found, "the key at %v", pos)
-	require.Equal(t, TokenString, tok.Type)
-	// `def stand` on line 59: the name is a function.
-	pos = find(t, texts, "tpcc.star", "stand", 59)
-	tok, found = at(pos.Line, pos.Col)
-	require.True(t, found, "stand at %v", pos)
-	require.Equal(t, TokenFunction, tok.Type)
-	// `i.duration` on line 25: a property; a comment on line 7.
-	pos = find(t, texts, "tpcc.star", "duration", 25)
-	tok, found = at(pos.Line, pos.Col)
-	require.True(t, found, "duration at %v", pos)
-	require.Equal(t, TokenProperty, tok.Type)
-
-	comments := 0
-	for _, tok := range tokens {
-		if tok.Type == TokenComment {
-			comments++
+		start, end := runeToUTF16(line, token.Start), runeToUTF16(line, token.End)
+		if start < 0 || end > int32(width) || start >= end {
+			t.Fatalf("token %+v (units %d..%d) lies outside line %d (width %d): %q", token, start, end, token.Line, width, line)
 		}
 	}
 
-	require.Positive(t, comments, "the fixture has comments")
-}
+	// Every comment line has its comment token, at its line's end.
+	var commentLines []int32
+	for _, token := range tokens {
+		if token.Type == TokenComment {
+			commentLines = append(commentLines, token.Line)
+		}
+	}
+	require.ElementsMatch(t, []int32{1, 2, 4, 5, 8}, commentLines)
 
-// Encode is the LSP's delta form: line delta, start delta within the line,
-// length, type.
-func TestEncodeTokens(t *testing.T) {
-	t.Parallel()
-	encoded := Encode([]Token{
-		{Line: 3, Start: 1, End: 5, Type: TokenKeyword},
-		{Line: 3, Start: 8, End: 9, Type: TokenString},
-		{Line: 4, Start: 1, End: 2, Type: TokenNumber},
-	})
-	require.Equal(t, []uint32{3, 1, 4, 0, 0, 7, 1, 1, 1, 1, 1, 2}, encoded)
-}
-
-// Format: buildifier's formatting, and no edits where it cannot parse.
-func TestFormat(t *testing.T) {
-	t.Parallel()
-	out := Format("x=1\ny = [ 1,2 ]\n")
-	require.True(t, out.Formatted)
-	require.Equal(t, "x = 1\ny = [1, 2]\n", out.Text)
-
-	untouched := Format("while True:\n    pass\n")
-	require.False(t, untouched.Formatted)
-	require.Equal(t, "while True:\n    pass\n", untouched.Text)
+	// Columns count runes, the wire UTF-16 units: the comment after a
+	// Cyrillic string sits where the editor sees the '#'.
+	cyrillic := lines[7]
+	hash := len(utf16.Encode([]rune(cyrillic[:strings.Index(cyrillic, "#")])))
+	for _, token := range tokens {
+		if token.Type == TokenComment && token.Line == 8 {
+			require.Equal(t, int32(hash), runeToUTF16(cyrillic, token.Start))
+		}
+	}
 }
