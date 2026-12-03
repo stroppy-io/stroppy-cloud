@@ -1,17 +1,12 @@
 // Drafts are the editor's unsaved work: the package's text files as the
-// user holds them, kept per package and base version in the browser
-// (IndexedDB), so a reload, a navigation or a closed tab keeps them. A null
-// is a deleted file; a path missing here is the registry's file as it is.
+// user holds them, kept per user, tenant, package and base version in the
+// browser (@lib/pack-drafts), so a reload, a navigation or a closed tab
+// keeps them. A null is a deleted file; a path missing here is the
+// registry's file as it is.
 
-export type Drafts = Record<string, string | null>
+import type { Drafts } from '@lib/pack-drafts'
 
-export interface DraftStore {
-  load(key: string): Promise<Drafts>
-  save(key: string, drafts: Drafts): Promise<void>
-}
-
-export const draftKey = (owner: string, name: string, version: string): string =>
-  `${owner}/${name}@${version}`
+export type { DraftStore, Drafts } from '@lib/pack-drafts'
 
 // applyDrafts is the working set: the base files with the drafts applied
 // (a modified or added text in, a deleted file out).
@@ -42,71 +37,4 @@ export function draftsOf(
     if (!(path in workingFiles)) out[path] = null
   }
   return out
-}
-
-function isDrafts(value: unknown): value is Drafts {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false
-  return Object.values(value).every((v) => typeof v === 'string' || v === null)
-}
-
-// memoryDrafts keeps drafts for the life of the page (tests, and a browser
-// without IndexedDB).
-export function memoryDrafts(): DraftStore {
-  const store = new Map<string, Drafts>()
-  return {
-    load: async (key) => store.get(key) ?? {},
-    save: async (key, drafts) => {
-      store.set(key, drafts)
-    },
-  }
-}
-
-// indexedDrafts keeps drafts in IndexedDB: database `stroppy-packs`, store
-// `drafts`, one record per package and base version. A database that cannot
-// be opened degrades to memory: the editor works, the drafts last the page.
-export function indexedDrafts(): DraftStore {
-  const fallback = memoryDrafts()
-  const opening = new Promise<IDBDatabase | null>((resolve) => {
-    if (typeof indexedDB === 'undefined') {
-      resolve(null)
-      return
-    }
-    const request = indexedDB.open('stroppy-packs', 1)
-    request.onupgradeneeded = () => request.result.createObjectStore('drafts')
-    request.onsuccess = () => resolve(request.result)
-    request.onerror = () => resolve(null)
-    request.onblocked = () => resolve(null)
-  })
-
-  const run = <T>(mode: IDBTransactionMode, op: (store: IDBObjectStore) => IDBRequest<T>) =>
-    opening.then(
-      (db) =>
-        new Promise<T>((resolve, reject) => {
-          if (!db) {
-            reject(new Error('IndexedDB is unavailable'))
-            return
-          }
-          const request = op(db.transaction('drafts', mode).objectStore('drafts'))
-          request.onsuccess = () => resolve(request.result)
-          request.onerror = () => reject(request.error ?? new Error('IndexedDB request failed'))
-        })
-    )
-
-  return {
-    load: async (key) => {
-      try {
-        const value: unknown = await run('readonly', (store) => store.get(key))
-        return isDrafts(value) ? value : {}
-      } catch {
-        return fallback.load(key)
-      }
-    },
-    save: async (key, drafts) => {
-      try {
-        await run('readwrite', (store) => store.put(drafts, key))
-      } catch {
-        await fallback.save(key, drafts)
-      }
-    },
-  }
 }

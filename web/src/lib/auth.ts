@@ -11,6 +11,8 @@
 // Dev mode (a local stand without Kratos): a static bearer token accepted
 // by the server (`STROPPY_DEV_USERS`), entered on the login page.
 
+import { clearPackDrafts } from './pack-drafts'
+
 const TOKEN_KEY = 'stroppy.token'
 // Refresh when less than this is left of the JWT's 10m life.
 const REFRESH_MARGIN_MS = 60_000
@@ -375,6 +377,8 @@ export function tokenClaims(): { email?: string; emailVerified?: boolean } {
 /** Revokes the Kratos session and forgets the JWT. */
 export async function logout(): Promise<void> {
   forgetToken()
+  // The pack editor's drafts belong to the signed-in user: they go too.
+  void clearPackDrafts()
   if (!kratosBase) return
   try {
     // Cookie sessions log out in two steps: the browser flow yields a

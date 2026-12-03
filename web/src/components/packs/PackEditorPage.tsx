@@ -21,7 +21,9 @@ import { PageHeader } from '@app/PageHeader'
 import { css } from '@emotion/css'
 import type { GrafanaTheme2 } from '@grafana/data'
 import { Button, LoadingPlaceholder, useStyles2, useTheme2 } from '@grafana/ui'
+import { useMe } from '@hooks/useMe'
 import { getAccessToken } from '@lib/auth'
+import { draftKey, indexedDrafts, syncDraftSubject } from '@lib/pack-drafts'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -29,9 +31,8 @@ import { useTranslation } from 'react-i18next'
 import { z } from 'zod'
 import { Panel } from '../library/shared/Panel'
 import { decodeFileBytes, decodeFiles, publishFiles } from './fileCodec'
-import { draftKey, indexedDrafts } from './ide/drafts'
 import type { Activation, DependencyInfo, LspStatus, PackSession } from './ide/extension'
-import type { FileMap } from './ide/fs'
+import type { Dependency, FileMap } from './ide/fs'
 import { COMMANDS, type Translate } from './ide/manifest'
 import { themeSettings } from './ide/theme'
 import type { Workbench } from './ide/workbench'
@@ -98,6 +99,8 @@ function WorkbenchSession(props: SessionProps) {
   const queryClient = useQueryClient()
   const styles = useStyles2(getStyles)
   const theme = useTheme2()
+  // The drafts are the signed-in user's alone.
+  const subject = useMe().id
 
   const files = useQuery({
     ...packQueries.files(slug, owner, name, version ?? ''),
@@ -125,7 +128,7 @@ function WorkbenchSession(props: SessionProps) {
   const [lsp, setLsp] = useState<LspStatus>('closed')
 
   const root = `/packs/${owner}/${name}@v0/${version}`
-  const key = draftKey(owner, name, version ?? '')
+  const key = draftKey(subject, slug, owner, name, version ?? '')
 
   useEffect(() => {
     const element = host.current
@@ -144,11 +147,34 @@ function WorkbenchSession(props: SessionProps) {
         const { DoorRealization, languageClientConfig } = lsp
         const drafts = indexedDrafts()
 
-        const wb = await start({
-          locale: i18n.language,
-          theme,
-          t,
-          first: {
+        // The workbench is the application's; this mount binds its session:
+        // another user since the last editor session empties the store, the
+        // package's files open under the editor with this tenant's loader.
+        await syncDraftSubject(subject)
+        const wb = await start({ locale: i18n.language, theme, t })
+        if (cancelled) return
+        shadow.appendChild(wb.container)
+        // The layout service listens to the window: a remount is a resize.
+        window.dispatchEvent(new Event('resize'))
+        workbench.current = wb
+
+        const loadDependency = async (dependency: Dependency): Promise<FileMap> => {
+          const packFiles = await unwrap(
+            api.GET('/api/v1/t/{slug}/packs/{owner}/{name}/{version}/files', {
+              params: {
+                path: {
+                  slug,
+                  owner: dependency.owner,
+                  name: dependency.name,
+                  version: dependency.version,
+                },
+              },
+            })
+          )
+          return decodeFileBytes(packFiles.files)
+        }
+        await wb.openPackage(
+          {
             owner,
             name,
             version,
@@ -157,29 +183,8 @@ function WorkbenchSession(props: SessionProps) {
             drafts: await drafts.load(key),
             readonly: shared,
           },
-          loadDependency: async (dependency): Promise<FileMap> => {
-            const packFiles = await unwrap(
-              api.GET('/api/v1/t/{slug}/packs/{owner}/{name}/{version}/files', {
-                params: {
-                  path: {
-                    slug,
-                    owner: dependency.owner,
-                    name: dependency.name,
-                    version: dependency.version,
-                  },
-                },
-              })
-            )
-            return decodeFileBytes(packFiles.files)
-          },
-          // The session's own code registers after the files are known.
-          activate: async () => {},
-        })
-        if (cancelled) return
-        shadow.appendChild(wb.container)
-        // The layout service listens to the window: a remount is a resize.
-        window.dispatchEvent(new Event('resize'))
-        workbench.current = wb
+          loadDependency
+        )
 
         // connectLsp opens the language server's door: the token as a
         // subprotocol, the package folder as the workspace. A drop shows
@@ -209,6 +214,7 @@ function WorkbenchSession(props: SessionProps) {
         }
 
         const session: PackSession = {
+          subject,
           slug,
           owner,
           name,
@@ -287,6 +293,7 @@ function WorkbenchSession(props: SessionProps) {
     versions,
     shared,
     closureKey,
+    subject,
     i18n.language,
     theme,
     t,

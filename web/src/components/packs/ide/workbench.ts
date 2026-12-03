@@ -69,9 +69,6 @@ export interface WorkbenchDeps {
   locale: string
   theme: GrafanaTheme2
   t: Translate
-  first: OpenedPackage
-  loadDependency: DependencyLoader
-  activate: (api: typeof vscode) => Promise<void>
 }
 
 export interface Workbench {
@@ -79,14 +76,18 @@ export interface Workbench {
   readonly container: HTMLElement
   readonly fs: PackFileSystem
   readonly vscode: typeof vscode
-  // openPackage switches the package under the editor.
-  openPackage: (pkg: OpenedPackage) => void
+  // openPackage binds a session: the package under the editor and its own
+  // dependency loader (the loader carries the tenant and the credentials).
+  // The previous session's editors close; nothing of it stays readable.
+  openPackage: (pkg: OpenedPackage, loadDependency: DependencyLoader) => Promise<void>
 }
 
 let starting: Promise<Workbench> | null = null
 
-// workbench starts the one workbench of the application; every later call
-// returns the same promise.
+// workbench starts the one workbench of the application — VS Code's
+// services initialize once — and every later call returns the same
+// promise; what is bound to a session (the package, the loader, the
+// language server, the token) comes through openPackage on every mount.
 export function workbench(deps: WorkbenchDeps): Promise<Workbench> {
   starting ??= start(deps)
   return starting
@@ -103,8 +104,7 @@ function isLocalProcess(
 async function start(deps: WorkbenchDeps): Promise<Workbench> {
   await initLocaleLoader(deps.locale)
 
-  const fs = new PackFileSystem(deps.loadDependency)
-  fs.openPackage(deps.first)
+  const fs = new PackFileSystem()
   registerFileSystemOverlay(1, fs)
 
   const container = document.createElement('div')
@@ -185,16 +185,17 @@ async function start(deps: WorkbenchDeps): Promise<Workbench> {
 
   languages.setMonarchTokensProvider(LANGUAGE_ID, MONARCH)
 
-  await deps.activate(vscode)
-
   return {
     container,
     fs,
     vscode,
-    openPackage: (pkg) => {
-      fs.openPackage(pkg)
+    openPackage: async (pkg, loadDependency) => {
+      // The old session's editors go first: their models are released
+      // with them, and nothing of the old package stays open.
+      await vscode.commands.executeCommand('workbench.action.closeAllEditors')
+      fs.openPackage(pkg, loadDependency)
       const count = vscode.workspace.workspaceFolders?.length ?? 0
-      void vscode.workspace.updateWorkspaceFolders(0, count, {
+      await vscode.workspace.updateWorkspaceFolders(0, count, {
         uri: vscode.Uri.file(pkg.root),
         name: `${pkg.owner}/${pkg.name}`,
       })

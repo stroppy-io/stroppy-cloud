@@ -79,6 +79,22 @@ function readonly(resource: URI): FileSystemProviderError {
   )
 }
 
+// packageRoot is where a session's package lives in the workbench's file
+// system: the language server's path convention.
+export function packageRoot(session: { owner: string; name: string; version: string }): string {
+  return `${PACKS}${session.owner}/${session.name}@v0/${session.version}`
+}
+
+// isOpenFor tells whether the files under the editor are the session's: a
+// check, a publish or a run must never touch another package's files or
+// send them through another tenant's session.
+export function isOpenFor(
+  fs: { root: string | null },
+  session: { owner: string; name: string; version: string }
+): boolean {
+  return fs.root === packageRoot(session)
+}
+
 // workspaceContent is the multi-root workspace file: one folder, the package.
 export function workspaceContent(pkg: { root: string; owner: string; name: string }): string {
   return JSON.stringify(
@@ -106,18 +122,18 @@ export class PackFileSystem
   private readonly entries = new Map<string, Entry>()
   private readonly loadedRoots = new Set<string>()
   private pkg: OpenedPackage | null = null
+  // The session's dependency loader: set with the package it belongs to.
+  private loadDependency: DependencyLoader = async () => ({})
 
-  constructor(private readonly loadDependency: DependencyLoader) {
-    super()
-  }
-
-  // openPackage makes a package the one under the editor: its base files
-  // with the drafts applied. The previous package's files leave with a
-  // change event.
-  openPackage(pkg: OpenedPackage): void {
+  // openPackage makes a package the one under the editor — its base files
+  // with the drafts applied, its own loader for dependencies (the loader
+  // carries the session: the tenant, the credentials). The previous
+  // package's files leave with a change event; nothing of it stays.
+  openPackage(pkg: OpenedPackage, loadDependency: DependencyLoader): void {
     const before = [...this.entries.keys()].filter((path) => path !== WORKSPACE_FILE)
     this.entries.clear()
     this.pkg = pkg
+    this.loadDependency = loadDependency
     this.loadedRoots.clear()
     this.loadedRoots.add(pkg.root)
 

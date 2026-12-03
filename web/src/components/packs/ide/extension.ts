@@ -5,10 +5,10 @@
 // the language server's state and the cheat sheet.
 
 import type { PublishFile } from '@api/queries/packs'
+import { type DraftStore, draftKey } from '@lib/pack-drafts'
 import * as vscode from 'vscode'
 import { publishFiles } from '../fileCodec'
-import { type DraftStore, draftKey } from './drafts'
-import type { PackFileSystem } from './fs'
+import { isOpenFor, type PackFileSystem } from './fs'
 import { KEYMAP } from './keybindings'
 import { COMMANDS, type Translate, VIEWS } from './manifest'
 import { changedPaths, publishTexts, type VersionChoice, versionCandidates } from './publish'
@@ -33,6 +33,8 @@ export interface DependencyInfo {
 // page's own reactions (a published version navigates, a dropped language
 // server reconnects).
 export interface PackSession {
+  // The signed-in user: the drafts are theirs alone.
+  subject: string
   slug: string
   owner: string
   name: string
@@ -81,10 +83,22 @@ export async function activate(session: PackSession, fs: PackFileSystem): Promis
 
   const fileUri = (path: string): vscode.Uri => vscode.Uri.file(`${fs.root ?? ''}/${path}`)
 
+  // assertOpen refuses a verb when the files under the editor are not the
+  // session's: nothing goes to the registry for a package the user is no
+  // longer looking at, and never through another tenant's session.
+  const assertOpen = (): boolean => {
+    if (isOpenFor(fs, session)) return true
+    void vscode.window.showErrorMessage(session.t('packs.ide.wrongPackage'))
+    return false
+  }
+
   // Drafts reach the store as they happen.
   add(
     fs.onDraftChange(() => {
-      void session.drafts.save(draftKey(session.owner, session.name, session.version), fs.drafts())
+      void session.drafts.save(
+        draftKey(session.subject, session.slug, session.owner, session.name, session.version),
+        fs.drafts()
+      )
     })
   )
 
@@ -167,7 +181,10 @@ export async function activate(session: PackSession, fs: PackFileSystem): Promis
   const discard = async (item?: vscode.TreeItem | undefined): Promise<void> => {
     const paths = item?.id ? [item.id] : Object.keys(fs.drafts())
     for (const path of paths) await fs.discard(path)
-    await session.drafts.save(draftKey(session.owner, session.name, session.version), fs.drafts())
+    await session.drafts.save(
+      draftKey(session.subject, session.slug, session.owner, session.name, session.version),
+      fs.drafts()
+    )
     void vscode.window.showInformationMessage(
       paths.length === 1
         ? session.t('packs.ide.drafts.discarded')
@@ -222,6 +239,7 @@ export async function activate(session: PackSession, fs: PackFileSystem): Promis
   }
   add(
     vscode.commands.registerCommand(COMMANDS.check, async (): Promise<void> => {
+      if (!assertOpen()) return
       const result = await session.check(fs.textFiles(), false)
       showDiagnostics(result)
       const errors = result.diagnostics.filter((finding) => finding.severity === 'error').length
@@ -270,6 +288,7 @@ export async function activate(session: PackSession, fs: PackFileSystem): Promis
       session.t('packs.ide.tests.run'),
       vscode.TestRunProfileKind.Run,
       async (request) => {
+        if (!assertOpen()) return
         syncItems()
         const run = controller.createTestRun(request)
         const requested = new Set<string>()
@@ -349,6 +368,7 @@ export async function activate(session: PackSession, fs: PackFileSystem): Promis
   )
   add(
     vscode.commands.registerCommand(COMMANDS.publish, async (): Promise<void> => {
+      if (!assertOpen()) return
       if (session.readonly) {
         void vscode.window.showWarningMessage(session.t('packs.ide.publish.readonly'))
         return

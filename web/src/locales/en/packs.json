@@ -18,6 +18,7 @@
   "ide": {
     "name": "Stroppy package editor",
     "failed": "The editor could not start",
+    "wrongPackage": "The editor shows another package: reopen this one",
     "actions": { "run": "Run tests" },
     "commands": {
       "publish": "Publish as…",
