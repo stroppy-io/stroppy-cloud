@@ -654,7 +654,8 @@ func (s *Session) encode(file string, tokens []Token) []uint32 {
 		end := s.encoding.offset(line, tok.End)
 
 		out = append(out,
-			wire32(tok.Line-prevLine), wire32(start-prevStart), wire32(max(end-start, 1)),
+			// The wire's lines are 0-based; the parser's are 1-based.
+			wire32(tok.Line-1-prevLine), wire32(start-prevStart), wire32(max(end-start, 1)),
 			uint32(tok.Type), 0,
 		)
 		prevLine, prevStart = tok.Line, start
@@ -700,11 +701,4 @@ const LockedLinesRequest = "stroppy/lockedLines"
 // LockedLines are the locked lines of a document.
 func (s *Session) LockedLines(_ context.Context, params *protocol.TextDocumentIdentifier) ([]LockedLine, error) {
 	return s.ws.LockedLines(s.path(params.URI)), nil
-}
-
-// Symbols (a workspace-wide symbol search) is not offered: a package's
-// symbols are its documents'. Defined to settle the name the embedded
-// workspace shares with the protocol.
-func (s *Session) Symbols(context.Context, *protocol.WorkspaceSymbolParams) (protocol.WorkspaceSymbolResult, error) {
-	return nil, nil
 }

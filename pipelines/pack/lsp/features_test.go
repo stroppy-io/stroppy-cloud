@@ -102,7 +102,7 @@ func TestFoldingRanges(t *testing.T) {
 	require.NotNil(t, def)
 	start, end := def.Span()
 
-	folds, err := s.FoldingRange(context.Background(), &protocol.FoldingRangeParams{
+	folds, err := s.FoldingRanges(context.Background(), &protocol.FoldingRangeParams{
 		TextDocument: protocol.TextDocumentIdentifier{URI: uri.File("/p/tpcc.star")},
 	})
 	require.NoError(t, err)
@@ -266,14 +266,18 @@ func TestWorkspaceSymbolsAcrossTheClosure(t *testing.T) {
 
 	s, _ := sessionOf(t, "stroppy/postgres-tpcc")
 
-	symbols, err := s.WorkspaceSymbol(context.Background(), &protocol.WorkspaceSymbolParams{Query: "tps"})
+	result, err := s.Symbols(context.Background(), &protocol.WorkspaceSymbolParams{Query: "tps"})
 	require.NoError(t, err)
+
+	// The result is the protocol's union: a list of workspace symbols.
+	symbols, ok := result.(protocol.WorkspaceSymbolSlice)
+	require.True(t, ok, "a workspace symbol list, got %T", result)
 	require.NotEmpty(t, symbols)
 
 	var files []string
 	for _, sym := range symbols {
-		location, ok := sym.Location.(*protocol.Location)
-		require.True(t, ok)
+		location, located := sym.Location.(*protocol.Location)
+		require.True(t, located)
 		files = append(files, location.URI.FsPath())
 	}
 

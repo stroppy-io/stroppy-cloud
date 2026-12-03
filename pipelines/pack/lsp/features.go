@@ -96,7 +96,7 @@ func (s *Session) DocumentHighlight(
 
 // FoldingRange folds the file: every function, every multi-line call, the
 // block of loads at the top and the test(...) declaration.
-func (s *Session) FoldingRange(
+func (s *Session) FoldingRanges(
 	_ context.Context, params *protocol.FoldingRangeParams,
 ) ([]protocol.FoldingRange, error) {
 	file := s.path(params.TextDocument.URI)
@@ -362,11 +362,12 @@ func (s *Session) SemanticTokensFullDelta(
 	return s.SemanticTokensFull(ctx, &protocol.SemanticTokensParams{TextDocument: params.TextDocument})
 }
 
-// WorkspaceSymbol is every symbol of the package and of its dependencies
-// whose name carries the query, the package's first.
-func (s *Session) WorkspaceSymbol(
+// Symbols (the protocol's workspace-wide symbol search) is every symbol
+// of the package and of its dependencies whose name carries the query, the
+// package's first.
+func (s *Session) Symbols(
 	_ context.Context, params *protocol.WorkspaceSymbolParams,
-) ([]protocol.WorkspaceSymbol, error) {
+) (protocol.WorkspaceSymbolResult, error) {
 	query := strings.ToLower(params.Query)
 
 	var out []protocol.WorkspaceSymbol
@@ -381,7 +382,7 @@ func (s *Session) WorkspaceSymbol(
 		}
 	}
 
-	return out, nil
+	return protocol.WorkspaceSymbolSlice(out), nil
 }
 
 // CodeAction is the quick fixes for the diagnostics inside the request's
