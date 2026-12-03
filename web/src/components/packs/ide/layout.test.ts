@@ -41,7 +41,7 @@ describe('the workbench layout', () => {
 
       return layout.slice(start, layout.indexOf('}', start))
     }
-    expect(rule('#workbench-container')).toMatch(/height: 100%/)
+    expect(rule('#workbench-container')).toMatch(/inset: 0/)
     expect(rule('#workbench-top')).toMatch(/display: flex/)
     expect(rule('#editorsDiv')).toMatch(/flex: 1 1 auto/)
     expect(rule('#editorsDiv')).toMatch(/min-width: 0/)
