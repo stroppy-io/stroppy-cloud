@@ -29,6 +29,7 @@ import getKeybindingsServiceOverride from '@codingame/monaco-vscode-keybindings-
 import getLifecycleServiceOverride from '@codingame/monaco-vscode-lifecycle-service-override'
 import getLocalizationServiceOverride from '@codingame/monaco-vscode-localization-service-override'
 import getMarkersServiceOverride from '@codingame/monaco-vscode-markers-service-override'
+import getMonarchServiceOverride from '@codingame/monaco-vscode-monarch-service-override'
 import getNotificationsServiceOverride from '@codingame/monaco-vscode-notifications-service-override'
 import getOutlineServiceOverride from '@codingame/monaco-vscode-outline-service-override'
 import '@codingame/monaco-vscode-search-result-default-extension'
@@ -185,6 +186,10 @@ async function start(deps: WorkbenchDeps): Promise<Workbench> {
       ...getExplorerServiceOverride(),
       ...getSearchServiceOverride(),
       ...getMarkersServiceOverride(),
+      // Starlark highlights through Monarch: the override makes Monarch
+      // tokenizers run under VS Code's tokenization (the standalone call
+      // alone expects a standalone theme the workbench never sets).
+      ...getMonarchServiceOverride(),
       ...getOutlineServiceOverride(),
       ...getStorageServiceOverride(),
       ...getNotificationsServiceOverride(),

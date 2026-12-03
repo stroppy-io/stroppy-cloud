@@ -60,7 +60,6 @@ export function themeSettings(theme: GrafanaTheme2): Settings {
     'editor.formatOnSave': true,
     'editor.wordBasedSuggestions': 'off',
     'files.autoSave': 'off',
-    'workbench.startupEditor': 'none',
     'workbench.tips.enabled': false,
     'workbench.enableExperiments': false,
     'workbench.editor.enablePreview': false,
