@@ -34,6 +34,10 @@ func negotiateEncoding(offered []protocol.PositionEncodingKind) encoding {
 	return encoding{}
 }
 
+// wireFields is how many numbers encode one semantic token on the wire: the
+// line delta, the start delta, the length, the type, the modifiers.
+const wireFields = 5
+
 // Kind is the encoding to advertise: UTF-16 when nothing was negotiated.
 func (e encoding) Kind() protocol.PositionEncodingKind {
 	if e.kind == "" {

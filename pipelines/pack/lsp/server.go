@@ -3,6 +3,7 @@ package lsp
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"unicode/utf16"
@@ -644,11 +645,22 @@ func (s *Session) at(params protocol.TextDocumentPositionParams) (string, syntax
 // encode is the semantic tokens of a file in the protocol's delta form:
 // line, start and length in UTF-16 units.
 func (s *Session) encode(file string, tokens []Token) []uint32 {
-	out := make([]uint32, 0, len(tokens)*tokenFields)
+	// The delta form needs the tokens in line, then column order: the walk
+	// visits a statement's nodes before its suffix comment.
+	ordered := append([]Token(nil), tokens...)
+	slices.SortStableFunc(ordered, func(a, b Token) int {
+		if a.Line != b.Line {
+			return int(a.Line - b.Line)
+		}
+
+		return int(a.Start - b.Start)
+	})
+
+	out := make([]uint32, 0, len(ordered)*wireFields)
 
 	var prevLine, prevStart int32
 
-	for _, tok := range tokens {
+	for _, tok := range ordered {
 		line := s.ws.LineText(file, tok.Line)
 		start := s.encoding.offset(line, tok.Start)
 		end := s.encoding.offset(line, tok.End)
@@ -658,7 +670,7 @@ func (s *Session) encode(file string, tokens []Token) []uint32 {
 			wire32(tok.Line-1-prevLine), wire32(start-prevStart), wire32(max(end-start, 1)),
 			uint32(tok.Type), 0,
 		)
-		prevLine, prevStart = tok.Line, start
+		prevLine, prevStart = tok.Line-1, start
 	}
 
 	return out

@@ -27,9 +27,6 @@ const (
 	TokenObject
 )
 
-// tokenFields is how many numbers encode one token.
-const tokenFields = 4
-
 // Legend is the token types the server declares, in TokenType order.
 func Legend() []string {
 	return []string{
@@ -169,37 +166,4 @@ func (t *tokens) add(start, end syntax.Position, typ TokenType) {
 	}
 
 	t.items = append(t.items, Token{Line: start.Line, Start: start.Col, End: end.Col, Type: typ})
-}
-
-// Encode is the wire form: per token four numbers (line delta, start
-// column delta within the line, length, type), as the protocol's
-// semantic tokens encoding defines.
-func Encode(items []Token) []uint32 {
-	out := make([]uint32, 0, len(items)*tokenFields)
-
-	previousLine, previousCol := int32(0), int32(0)
-
-	for _, item := range items {
-		lineDelta := item.Line - previousLine
-
-		colDelta := item.Start
-		if lineDelta == 0 {
-			colDelta -= previousCol
-		}
-
-		out = append(out, toUint32(lineDelta), toUint32(colDelta), toUint32(item.End-item.Start), uint32(item.Type))
-		previousLine, previousCol = item.Line, item.Start
-	}
-
-	return out
-}
-
-// toUint32 is a non-negative int32 as the wire's number (a delta is never
-// negative: tokens come in order).
-func toUint32(v int32) uint32 {
-	if v < 0 {
-		return 0
-	}
-
-	return uint32(v)
 }
