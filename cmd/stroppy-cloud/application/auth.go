@@ -118,16 +118,17 @@ const (
 	modeDev    = "dev"
 )
 
-// resolveAuthMode: Kratos is configured with an upstream and a key source;
-// then it is the sign-in, mounted and reported. Without Kratos, development
-// tokens are dev mode. Without either, nothing can sign in and the verifier
-// chain refuses everything (the installation is misconfigured; the
-// start-up log says it).
+// resolveAuthMode: Kratos is configured by a key source (a JWKS file or
+// URL); then it is the sign-in, reported, and the /v1 proxy mounts when an
+// upstream is set too (a server may verify tokens without proxying Kratos).
+// Without Kratos, development tokens are dev mode. Without either, nothing
+// can sign in and the verifier chain refuses everything (the installation
+// is misconfigured; the start-up log says it).
 func resolveAuthMode(kratosConfig AuthConfig, devConfig DevConfig) authMode {
 	mode := authMode{}
 
 	switch {
-	case kratosConfig.KratosUpstream != "" && (kratosConfig.JWKSFile != "" || kratosConfig.JWKSURL != ""):
+	case kratosConfig.JWKSFile != "" || kratosConfig.JWKSURL != "":
 		mode.Mode, mode.KratosUpstream, mode.Kratos = modeKratos, kratosConfig.KratosUpstream, true
 	case devConfig.Enabled():
 		mode.Mode = modeDev

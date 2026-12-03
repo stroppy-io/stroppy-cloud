@@ -41,6 +41,11 @@ func TestResolveAuthMode(t *testing.T) {
 			auth: AuthConfig{KratosUpstream: upstream}, dev: DevConfig{Users: []string{"dev=dev@x"}},
 			wantMode: "dev", wantProxy: "", wantKratos: false,
 		},
+		{
+			name:     "a key source without an upstream is kratos without a proxy",
+			auth:     AuthConfig{Config: kratos.Config{JWKSFile: "/jwks.json"}},
+			wantMode: "kratos", wantProxy: "", wantKratos: true,
+		},
 	}
 
 	for _, c := range cases {
