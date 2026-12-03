@@ -61,7 +61,6 @@ export function themeSettings(theme: GrafanaTheme2): Settings {
     'editor.wordBasedSuggestions': 'off',
     'files.autoSave': 'off',
     'workbench.tips.enabled': false,
-    'workbench.enableExperiments': false,
     'workbench.editor.enablePreview': false,
     'telemetry.telemetryLevel': 'off',
   }
