@@ -126,11 +126,18 @@ func gate(
 	cancel context.CancelFunc, deadline time.Duration, log *xlog.Logger,
 ) jsonrpc2.Handler {
 	return func(ctx context.Context, req *jsonrpc2.Request) (any, error) {
-		// The read loop moves on now: the request is detached (its method and
-		// params owned by this handler, never pooled) and the next message is
-		// read while this one runs. The one legal escape of a request past
-		// its frame, called once per request.
-		jsonrpc2.Async(ctx)
+		// Messages keep their wire order: a didOpen or didChange is applied
+		// before the request after it is handled. Detaching the handler from
+		// the read loop (jsonrpc2.Async) ran the two concurrently, and the
+		// first hover after an open answered null (the protocol conformance
+		// test caught it). A handler that overruns the deadline below still
+		// frees the loop: the bound is what keeps a hung request from
+		// holding the session, not concurrency.
+		// The step runs on a copy of the request: the read loop recycles the
+		// pooled request the moment this handler returns, and a step outliving the
+		// return (the deadline) must never read it again.
+		owned := ownRequest(req)
+		method, call := req.Method(), req.IsCall()
 
 		step := func(ctx context.Context) (any, error) {
 			if reauth != nil {
@@ -141,17 +148,14 @@ func gate(
 				}
 			}
 
-			return guarded(custom(session, inner), log)(ctx, req)
+			return guarded(custom(session, inner), log)(ctx, owned)
 		}
 
 		if deadline <= 0 {
 			return step(ctx)
 		}
 
-		ctx, stop := context.WithTimeout(ctx, deadline)
-		defer stop()
-
-		return within(ctx, req, deadline, step, log)
+		return within(ctx, method, call, deadline, step, log)
 	}
 }
 
@@ -162,45 +166,67 @@ func gate(
 // dropping a request silently). The request was detached by Async, so the
 // abandoned handler may hold it until it returns. The session goes on.
 func within(
-	ctx context.Context, req *jsonrpc2.Request, deadline time.Duration,
+	ctx context.Context, method string, call bool, deadline time.Duration,
 	step func(context.Context) (any, error), log *xlog.Logger,
 ) (any, error) {
 	out := &outcome{}
 	done := make(chan struct{})
 
+	// The step runs on a context of its own, cut from the request's: a
+	// request's context is the pooled request object itself (the library
+	// recycles it the moment the handler returns), and a step outliving the
+	// return must never touch it again.
+	stepCtx, stop := context.WithTimeout(context.WithoutCancel(ctx), deadline)
+	defer stop()
+
 	go func() {
 		defer close(done)
 
-		out.result, out.err = step(ctx)
+		out.result, out.err = step(stepCtx)
 	}()
 
 	select {
 	case <-done:
 		return out.result, out.err
+	case <-stepCtx.Done():
 	case <-ctx.Done():
 	}
 
-	timedOut := errors.Is(ctx.Err(), context.DeadlineExceeded)
+	// The step's context carries the deadline; the request's carries the
+	// client's cancellation. A step that gives up on its canceled context
+	// and returns a value is still past the deadline: the cancellation is
+	// the answer.
+	timedOut := errors.Is(stepCtx.Err(), context.DeadlineExceeded)
 
 	if timedOut && log != nil {
 		log.Error("lsp: request timed out",
-			xlog.String("method", req.Method()),
+			xlog.String("method", method),
 			xlog.String("deadline", deadline.String()),
 		)
 	}
 
-	if !req.IsCall() {
+	if !call {
 		// A notification has nothing to answer, and an error here would
 		// fail the connection: the cancellation and the log are its outcome.
 		return nil, nil
 	}
 
 	if !timedOut {
-		return nil, fmt.Errorf("lsp: %s: %w", req.Method(), ctx.Err())
+		return nil, fmt.Errorf("lsp: %s: %w", method, ctx.Err())
 	}
 
 	return nil, fmt.Errorf("lsp: %w", jsonrpc2.NewError(serverCancelled,
-		fmt.Sprintf("%s: the request exceeded %s and was canceled", req.Method(), deadline)))
+		fmt.Sprintf("%s: the request exceeded %s and was canceled", method, deadline)))
+}
+
+// ownRequest is a copy of the request for a step that may outlive the
+// handler's return: the read loop zeroes the pooled request at the return,
+// while the parameters' bytes (allocated per message, never rewritten) stay
+// valid, so the copied slice header is all the step needs.
+func ownRequest(req *jsonrpc2.Request) *jsonrpc2.Request {
+	owned := *req
+
+	return &owned
 }
 
 // custom answers the session's own requests before the protocol's dispatch.

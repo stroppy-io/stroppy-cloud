@@ -1,6 +1,7 @@
 package lsp
 
 import (
+	"slices"
 	"strings"
 
 	"go.starlark.net/resolve"
@@ -64,13 +65,43 @@ func (ws *Workspace) Tokens(name string) []Token {
 		return true
 	})
 
-	return out.items
+	return out.unique()
 }
 
 // tokens collects a file's tokens.
 type tokens struct {
 	table *ABI
 	items []Token
+}
+
+// unique is the tokens in line and column order with every token that
+// overlaps the one before it dropped: the walk reaches a definition's name
+// as a statement and again as an identifier, a member as a dot expression
+// and again as an identifier, and the editor refuses overlapping tokens.
+func (t *tokens) unique() []Token {
+	ordered := append([]Token(nil), t.items...)
+	slices.SortStableFunc(ordered, func(first, other Token) int {
+		if first.Line != other.Line {
+			return int(first.Line - other.Line)
+		}
+
+		if first.Start != other.Start {
+			return int(first.Start - other.Start)
+		}
+
+		return int(first.End - other.End)
+	})
+
+	out := make([]Token, 0, len(ordered))
+	for _, token := range ordered {
+		if last := len(out) - 1; last >= 0 && out[last].Line == token.Line && out[last].End > token.Start {
+			continue
+		}
+
+		out = append(out, token)
+	}
+
+	return out
 }
 
 // node classifies one AST node.

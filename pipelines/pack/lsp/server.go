@@ -340,6 +340,12 @@ func (s *Session) Definition(_ context.Context, params *protocol.DefinitionParam
 		return protocol.LocationSlice{}, nil
 	}
 
+	// A load statement's strings: the module opens the dependency file, a
+	// remote name jumps to its definition there.
+	if location := s.loadDefinition(file, position); location != nil {
+		return LocationSlice{*location}, nil
+	}
+
 	if targets, found := s.ws.KeyDefinition(file, position); found {
 		out := make(LocationSlice, 0, len(targets))
 		for _, target := range targets {
@@ -589,7 +595,14 @@ func (s *Session) ExecuteCommand(ctx context.Context, params *protocol.ExecuteCo
 		return nil, fmt.Errorf("lsp: show message: %w", err)
 	}
 
-	return protocol.LSPAny(verdict), nil
+	// LSPAny is raw JSON bytes: a bare string is not JSON, and the client
+	// answered the command with a parse error.
+	raw, err := json.Marshal(verdict)
+	if err != nil {
+		return nil, fmt.Errorf("lsp: command result: %w", err)
+	}
+
+	return protocol.LSPAny(raw), nil
 }
 
 // Formatting reformats the file when buildifier can parse it.

@@ -56,6 +56,91 @@ func (s *Session) DocumentLink(
 	return out, nil
 }
 
+// loadDefinition is the jump from a load statement's strings: the module
+// string opens the dependency file, a remote name jumps to its definition
+// there. The position is the parser's.
+func (s *Session) loadDefinition(file string, position syntax.Position) *protocol.Location {
+	idx, ok := s.ws.Index(file)
+	if !ok || idx.File == nil {
+		return nil
+	}
+
+	for _, stmt := range idx.File.Stmts {
+		load, isLoad := stmt.(*syntax.LoadStmt)
+		if !isLoad {
+			continue
+		}
+
+		if location := s.loadTarget(file, load, position); location != nil {
+			return location
+		}
+	}
+
+	return nil
+}
+
+// loadTarget is the jump target for a position inside one load statement:
+// its module string, or a remote name's string.
+func (s *Session) loadTarget(file string, load *syntax.LoadStmt, position syntax.Position) *protocol.Location {
+	if load.Module != nil {
+		start, end := load.Module.Span()
+		if position.Line == start.Line && position.Col >= start.Col && position.Col <= end.Col {
+			return s.moduleDefinition(file, load)
+		}
+	}
+
+	for _, from := range load.From {
+		start, end := from.Span()
+		if position.Line == start.Line && position.Col >= start.Col && position.Col <= end.Col {
+			return s.remoteDefinition(file, load, from.Name)
+		}
+	}
+
+	return nil
+}
+
+// moduleDefinition is the dependency file a load's module string names.
+func (s *Session) moduleDefinition(file string, load *syntax.LoadStmt) *protocol.Location {
+	target, loads := s.ws.target(file, &Symbol{Type: moduleName(load)})
+	if !loads || !s.ws.Has(target) {
+		return nil
+	}
+
+	return &protocol.Location{
+		URI: s.docURI(target),
+		Range: protocol.Range{
+			Start: protocol.Position{Line: 0, Character: 0},
+			End:   protocol.Position{Line: 0, Character: 1},
+		},
+	}
+}
+
+// remoteDefinition is where a load's remote name is defined in its
+// dependency.
+func (s *Session) remoteDefinition(file string, load *syntax.LoadStmt, name string) *protocol.Location {
+	target, loads := s.ws.target(file, &Symbol{Type: moduleName(load)})
+	if !loads || !s.ws.Has(target) {
+		return nil
+	}
+
+	dep, indexed := s.ws.indexed(target)
+	if !indexed {
+		return nil
+	}
+
+	symbol, found := dep.Lookup(name)
+	if !found || symbol.Def == nil {
+		return nil
+	}
+
+	defStart, defEnd := symbol.Def.Span()
+
+	return &protocol.Location{
+		URI:   s.docURI(target),
+		Range: protocol.Range{Start: s.pos(target, defStart), End: s.pos(target, defEnd)},
+	}
+}
+
 // DocumentHighlight is every occurrence of the name under the cursor in
 // the file: the definition is a write, the uses are reads.
 func (s *Session) DocumentHighlight(
@@ -369,8 +454,8 @@ func (s *Session) Symbols(
 	_ context.Context, params *protocol.WorkspaceSymbolParams,
 ) (protocol.WorkspaceSymbolResult, error) {
 	query := strings.ToLower(params.Query)
-
-	var out []protocol.WorkspaceSymbol
+	// Never nil: a nil slice is `null` on the wire, not an empty list.
+	out := []protocol.WorkspaceSymbol{}
 
 	for _, file := range s.ws.Paths() {
 		out = append(out, s.symbolsMatching(file, query)...)
