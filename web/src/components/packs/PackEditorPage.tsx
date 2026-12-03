@@ -154,9 +154,8 @@ function WorkbenchSession(props: SessionProps) {
         // another user since the last editor session empties the store, the
         // package's files open under the editor with this tenant's loader.
         await syncDraftSubject(subject)
-        const wb = await start({ locale: i18n.language, theme, t })
+        const wb = await start({ locale: i18n.language, theme, t, root: shadow })
         if (cancelled) return
-        shadow.appendChild(wb.container)
         // The layout service listens to the window: a remount is a resize.
         window.dispatchEvent(new Event('resize'))
         workbench.current = wb

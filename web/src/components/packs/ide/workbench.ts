@@ -77,10 +77,16 @@ export interface WorkbenchDeps {
   locale: string
   theme: GrafanaTheme2
   t: Translate
+  // The page's shadow root the workbench is mounted in: the container is
+  // appended to it before the services start, because the api injects VS
+  // Code's styles into the root its container is in at that moment — a
+  // detached container puts them into the document, outside the shadow
+  // root, and the workbench lays out unstyled.
+  root: ShadowRoot
 }
 
 export interface Workbench {
-  // The workbench's DOM: the page appends it to its shadow root on mount.
+  // The workbench's DOM, already inside the page's shadow root.
   readonly container: HTMLElement
   readonly fs: PackFileSystem
   readonly vscode: typeof vscode
@@ -143,6 +149,8 @@ async function start(deps: WorkbenchDeps): Promise<Workbench> {
     width: '100%',
     height: '100%',
   })
+  // Mounted before the services start: the styles go where the container is.
+  deps.root.append(container)
 
   const workspaceConfig: IWorkbenchConstructionOptions = {
     workspaceProvider: {
