@@ -168,7 +168,10 @@ Clients:
   with the page's chunk. The page passes its shadow root and the container
   is mounted into it before the services start: the api injects VS Code's
   stylesheets into the root its container is in at that moment, so a
-  container mounted later lays out without styles. VS Code's services are
+  container mounted later lays out without styles. The layout of the
+  markup's boxes (sidebar, activity bar, editors, panel, status bar) is the
+  application's: `ide/layout.css`, and its test holds a rule for every id
+  of the library's markup. VS Code's services are
   the editor's: explorer,
   editor groups (tabs, split, drag), search in files, problems, outline,
   breadcrumbs, quick access, peek, call hierarchy, workspace symbols,

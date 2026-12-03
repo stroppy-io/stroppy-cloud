@@ -61,6 +61,7 @@ import { configureDefaultWorkerFactory } from 'monaco-languageclient/workerFacto
 import * as vscode from 'vscode'
 import 'vscode/localExtensionHost'
 import { type DependencyLoader, type OpenedPackage, PackFileSystem, workspaceContent } from './fs'
+import layout from './layout.css?inline'
 import {
   EXTENSION_ID,
   GRAMMAR_FILE,
@@ -149,6 +150,11 @@ async function start(deps: WorkbenchDeps): Promise<Workbench> {
     width: '100%',
     height: '100%',
   })
+  // The layout of the markup the api augments the container with: the
+  // boxes are ours, the parts inside them are the api's.
+  const style = document.createElement('style')
+  style.textContent = layout
+  deps.root.append(style)
   // Mounted before the services start: the styles go where the container is.
   deps.root.append(container)
 

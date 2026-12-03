@@ -1,0 +1,93 @@
+/*
+ * The layout of the workbench's markup (monaco-languageclient's
+ * defaultViewsHtml). The api styles VS Code's parts itself; the boxes the
+ * parts are attached to are the application's: every box is a flex item
+ * with its size, the api's ResizeObserver lays the part out inside it.
+ * The parts the workbench hides are set to display:none by the api.
+ */
+#workbench-container {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+}
+
+#titleBar,
+#banner,
+#statusBar,
+#panel {
+  position: relative;
+  flex: none;
+  overflow: hidden;
+}
+
+#titleBar {
+  height: 35px;
+}
+
+#statusBar {
+  height: 22px;
+}
+
+/* The bottom panel (problems, output, terminal): a fixed row when visible. */
+#panel {
+  height: 200px;
+  min-height: 0;
+}
+
+#workbench-top {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+}
+
+#sidebarDiv,
+#sidebarRightDiv {
+  display: flex;
+  flex: none;
+  min-height: 0;
+}
+
+#activityBar,
+#activityBar-right,
+#sidebar,
+#sidebar-right,
+#auxiliaryBar,
+#auxiliaryBar-left {
+  position: relative;
+  flex: none;
+  overflow: hidden;
+  min-height: 0;
+}
+
+#activityBar,
+#activityBar-right {
+  width: 48px;
+}
+
+#sidebar,
+#sidebar-right {
+  width: 300px;
+}
+
+#auxiliaryBar,
+#auxiliaryBar-left {
+  width: 300px;
+}
+
+#editorsDiv {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+}
+
+#editors {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+}
