@@ -1,0 +1,66 @@
+{
+  "name": "Starlark",
+  "scopeName": "source.starlark",
+  "comment": "Starlark for stroppy packs: the workbench's TextMate grammar (the server's semantic tokens refine it).",
+  "patterns": [
+    { "include": "#comments" },
+    { "include": "#strings" },
+    { "include": "#keywords" },
+    { "include": "#builtins" },
+    { "include": "#calls" },
+    { "include": "#numbers" },
+    { "include": "#operators" }
+  ],
+  "repository": {
+    "comments": {
+      "match": "#.*$",
+      "name": "comment.line.number-sign.starlark"
+    },
+    "strings": {
+      "patterns": [
+        {
+          "begin": "\"\"\"",
+          "end": "\"\"\"",
+          "name": "string.quoted.double.block.starlark"
+        },
+        {
+          "begin": "'''",
+          "end": "'''",
+          "name": "string.quoted.single.block.starlark"
+        },
+        {
+          "begin": "\"",
+          "end": "\"",
+          "name": "string.quoted.double.starlark",
+          "patterns": [{ "match": "\\\\.", "name": "constant.character.escape.starlark" }]
+        },
+        {
+          "begin": "'",
+          "end": "'",
+          "name": "string.quoted.single.starlark",
+          "patterns": [{ "match": "\\\\.", "name": "constant.character.escape.starlark" }]
+        }
+      ]
+    },
+    "keywords": {
+      "match": "\\b(and|break|continue|def|elif|else|for|if|in|lambda|load|not|or|pass|return|while)\\b",
+      "name": "keyword.control.starlark"
+    },
+    "builtins": {
+      "match": "\\b(True|False|None|input|ctx|platform|test|env|i|st|fail|refuse|fmt|len|range|str|int|bool|dict|list|tuple|print|sorted|min|max|abs|any|all|enumerate|zip|hasattr|type|repr|reversed)\\b",
+      "name": "support.function.builtin.starlark"
+    },
+    "calls": {
+      "match": "\\b([A-Za-z_][A-Za-z0-9_\\.]*)\\s*(?=\\()",
+      "name": "entity.name.function.call.starlark"
+    },
+    "numbers": {
+      "match": "\\b\\d+(\\.\\d+)?\\b",
+      "name": "constant.numeric.starlark"
+    },
+    "operators": {
+      "match": "=|\\+|-|\\*|/|%|<|>|!|&|\\||~|\\^|:",
+      "name": "keyword.operator.starlark"
+    }
+  }
+}

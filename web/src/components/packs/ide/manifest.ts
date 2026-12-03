@@ -31,6 +31,7 @@ export const VIEWS = {
 export const LANGUAGE_ID = 'starlark'
 
 export const LANGUAGE_CONFIGURATION_FILE = 'starlark.language-configuration'
+export const GRAMMAR_FILE = 'starlark.tmLanguage.json'
 
 export type Translate = (key: string, options?: Record<string, unknown>) => string
 
@@ -62,6 +63,12 @@ export function manifest(t: Translate): IExtensionManifest {
           extensions: ['.star'],
           configuration: `./${LANGUAGE_CONFIGURATION_FILE}`,
         },
+      ],
+      // Starlark's highlighting is a TextMate grammar: the workbench
+      // tokenizes with TextMate, and Monarch's standalone tokenizer has no
+      // theme there.
+      grammars: [
+        { scopeName: 'source.starlark', language: LANGUAGE_ID, path: `./${GRAMMAR_FILE}` },
       ],
       commands,
       keybindings: contributed(),

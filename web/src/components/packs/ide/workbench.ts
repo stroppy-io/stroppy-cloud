@@ -16,7 +16,6 @@ import type {
 } from '@codingame/monaco-vscode-api/extensions'
 import getBulkEditServiceOverride from '@codingame/monaco-vscode-bulk-edit-service-override'
 import getDialogsServiceOverride from '@codingame/monaco-vscode-dialogs-service-override'
-import { languages } from '@codingame/monaco-vscode-editor-api'
 import getExplorerServiceOverride from '@codingame/monaco-vscode-explorer-service-override'
 import {
   type IFileWriteOptions,
@@ -29,7 +28,6 @@ import getKeybindingsServiceOverride from '@codingame/monaco-vscode-keybindings-
 import getLifecycleServiceOverride from '@codingame/monaco-vscode-lifecycle-service-override'
 import getLocalizationServiceOverride from '@codingame/monaco-vscode-localization-service-override'
 import getMarkersServiceOverride from '@codingame/monaco-vscode-markers-service-override'
-import getMonarchServiceOverride from '@codingame/monaco-vscode-monarch-service-override'
 import getNotificationsServiceOverride from '@codingame/monaco-vscode-notifications-service-override'
 import getOutlineServiceOverride from '@codingame/monaco-vscode-outline-service-override'
 import '@codingame/monaco-vscode-search-result-default-extension'
@@ -65,13 +63,13 @@ import 'vscode/localExtensionHost'
 import { type DependencyLoader, type OpenedPackage, PackFileSystem, workspaceContent } from './fs'
 import {
   EXTENSION_ID,
+  GRAMMAR_FILE,
   LANGUAGE_CONFIGURATION_FILE,
-  LANGUAGE_ID,
   languageConfiguration,
   manifest,
   type Translate,
 } from './manifest'
-import { MONARCH } from './monarch'
+import grammar from './starlark.tmLanguage.json?raw'
 import { userConfiguration } from './theme'
 
 export interface WorkbenchDeps {
@@ -186,10 +184,8 @@ async function start(deps: WorkbenchDeps): Promise<Workbench> {
       ...getExplorerServiceOverride(),
       ...getSearchServiceOverride(),
       ...getMarkersServiceOverride(),
-      // Starlark highlights through Monarch: the override makes Monarch
       // tokenizers run under VS Code's tokenization (the standalone call
       // alone expects a standalone theme the workbench never sets).
-      ...getMonarchServiceOverride(),
       ...getOutlineServiceOverride(),
       ...getStorageServiceOverride(),
       ...getNotificationsServiceOverride(),
@@ -203,7 +199,10 @@ async function start(deps: WorkbenchDeps): Promise<Workbench> {
     extensions: [
       {
         config: manifest(deps.t),
-        filesOrContents: new Map([[LANGUAGE_CONFIGURATION_FILE, languageConfiguration()]]),
+        filesOrContents: new Map([
+          [LANGUAGE_CONFIGURATION_FILE, languageConfiguration()],
+          [GRAMMAR_FILE, grammar],
+        ]),
       },
     ],
     monacoWorkerFactory: configureDefaultWorkerFactory,
@@ -225,8 +224,6 @@ async function start(deps: WorkbenchDeps): Promise<Workbench> {
     throw new Error(`the ${EXTENSION_ID} extension was not registered`)
   }
   await registered.setAsDefaultApi()
-
-  languages.setMonarchTokensProvider(LANGUAGE_ID, MONARCH)
 
   return {
     container,
