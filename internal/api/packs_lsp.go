@@ -67,7 +67,7 @@ func (o *PackOpener) Open(
 		texts[name] = string(file.Content)
 	}
 
-	return lsp.Options{Pkg: pkg, Closure: closure, Texts: texts}, nil
+	return lsp.Options{Pkg: pkg, Closure: closure, Texts: texts, LogsQL: o.handler.deps.LogsQL}, nil
 }
 
 // Check runs the §7.3 checks and the package's tests over the session's

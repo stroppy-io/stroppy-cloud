@@ -13,6 +13,7 @@ import (
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/check"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/exec"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/host"
+	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/logsql"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/version"
 )
 
@@ -31,6 +32,9 @@ type Config struct {
 	MemoryMB int
 	// Limits bound every evaluation inside the workers.
 	Limits host.Limits
+	// Logs is the VictoriaLogs the workers' publication checks ask about
+	// LogsQL; empty = none, every logs query is reported unchecked.
+	Logs logsql.Target
 	// Timeout bounds one request from the server's side.
 	Timeout time.Duration
 }
@@ -39,6 +43,7 @@ type Config struct {
 type Executor struct {
 	pool   *exec.Pool
 	limits host.Limits
+	logs   logsql.Target
 }
 
 // New builds the executor; workers start on first use.
@@ -58,7 +63,7 @@ func New(cfg Config) (*Executor, error) {
 		MemoryMB: cfg.MemoryMB, Timeout: cfg.Timeout,
 	})
 
-	return &Executor{pool: pool, limits: cfg.Limits}, nil
+	return &Executor{pool: pool, limits: cfg.Limits, logs: cfg.Logs}, nil
 }
 
 // Close stops every worker.
@@ -97,6 +102,7 @@ func (e *Executor) Test(ctx context.Context, closure host.Closure, pkg version.M
 // the answer so the caller sees one shape (an evaluation that failed).
 func (e *Executor) do(ctx context.Context, req exec.Request) (*exec.Response, error) {
 	req.Limits = e.limits
+	req.Logs = e.logs
 
 	resp, err := e.pool.Do(ctx, req)
 	if err != nil {

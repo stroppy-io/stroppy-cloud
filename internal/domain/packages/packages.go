@@ -465,6 +465,18 @@ func (s *Service) Files(
 	return s.contents(ctx, release.Files)
 }
 
+// unchecked names why a logs query of the diagnostics was not validated
+// ("" when every one was): VictoriaLogs unreachable, or none configured.
+func unchecked(diags []check.Diagnostic) string {
+	for _, diag := range diags {
+		if why, ok := diag.Params[check.UncheckedParam]; ok {
+			return diag.Message + " (" + why + ")"
+		}
+	}
+
+	return ""
+}
+
 // evaluate runs the publish-time pass and, when asked, the package's
 // tests; the outcome is not OK when a check or a test failed.
 func (s *Service) evaluate(
@@ -484,6 +496,14 @@ func (s *Service) evaluate(
 	out.Diagnostics = eval.Diagnostics
 	if check.HasErrors(eval.Diagnostics) {
 		out.Error = "the publication checks failed"
+
+		return out, nil, nil
+	}
+
+	// A logs query nobody could ask VictoriaLogs about is never published on
+	// trust: the warning is shown, and it is the refusal.
+	if cause := unchecked(eval.Diagnostics); cause != "" {
+		out.Error = "the publication checks could not run: " + cause
 
 		return out, nil, nil
 	}

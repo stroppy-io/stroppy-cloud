@@ -119,6 +119,13 @@ type PacksConfig struct {
 	// answered with an error, the session goes on. Keep it above
 	// ExecutorTimeout, which one live check may spend in full.
 	LSPRequestTimeout time.Duration `json:"lsp_request_timeout" schemapb:"default=90s;gte=1s"`
+	// VictoriaLogsURL is the VictoriaLogs the publication checks ask about
+	// LogsQL expressions (the only parser of the language). Empty: no
+	// instance, a publish refuses on every logs query with that cause and
+	// the editor reports it; `pack test` without a server never validates.
+	VictoriaLogsURL string `json:"victoria_logs_url,omitempty"`
+	// LogsQLTimeout bounds one LogsQL validation.
+	LogsQLTimeout time.Duration `json:"logsql_timeout" schemapb:"default=5s;gte=1s"`
 	// S3 is the blob store of package files, by sha256.
 	S3 blobs.Config `json:"s3" schemapb:"default={}"`
 	// WorkerCommand replaces the pack-exec worker command (tests); never

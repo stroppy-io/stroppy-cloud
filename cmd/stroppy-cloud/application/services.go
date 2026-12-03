@@ -45,7 +45,10 @@ import (
 	"github.com/stroppy-io/stroppy-cloud/internal/infrastructure/postgres"
 	"github.com/stroppy-io/stroppy-cloud/internal/infrastructure/postgres/repositories"
 	"github.com/stroppy-io/stroppy-cloud/internal/infrastructure/schemas"
+	"github.com/stroppy-io/stroppy-cloud/internal/infrastructure/victorialogs"
+	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/check"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/host"
+	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/logsql"
 )
 
 /*
@@ -81,6 +84,9 @@ type Services struct {
 	Shell     *shell.Service
 	// Packs is the package registry; the executor pool is closed on stop.
 	Packs *packages.Service
+	// LogsQL validates LogsQL expressions through the installation's
+	// VictoriaLogs (the editor's live checks use it in this process).
+	LogsQL check.LogsQL
 	// Dispatcher delivers webhooks; started by the worker loop.
 	Dispatcher *webhook.Dispatcher
 }
@@ -147,7 +153,11 @@ func buildServices(ctx context.Context, cfg *Config, infra *Infra, manager *xshu
 	observeSvc := observe.NewService(runs, graphene.NewLogs(infra.Graphene), graphene.NewMetrics(infra.Graphene), cat)
 	projector.WithTelemetry(observeSvc)
 
-	packs, err := buildPacks(ctx, cfg, infra, tenants, adminSvc, auditSvc, manager)
+	// One VictoriaLogs for every LogsQL question: the workers' publication
+	// checks and the editor's live checks.
+	logsTarget := logsql.Target{URL: cfg.Infra.Packs.VictoriaLogsURL, Timeout: cfg.Infra.Packs.LogsQLTimeout}
+
+	packs, err := buildPacks(ctx, cfg, infra, tenants, adminSvc, auditSvc, manager, logsTarget)
 	if err != nil {
 		return nil, err
 	}
@@ -175,6 +185,7 @@ func buildServices(ctx context.Context, cfg *Config, infra *Infra, manager *xshu
 		Observe:    observeSvc,
 		Shell:      shell.NewService(graphene.NewPty(infra.Graphene)),
 		Packs:      packs,
+		LogsQL:     victorialogs.New(logsTarget),
 		Schemas:    registry,
 		Catalog:    cat,
 		Dispatcher: webhook.NewDispatcher(webhookRepo),
@@ -185,7 +196,7 @@ func buildServices(ctx context.Context, cfg *Config, infra *Infra, manager *xshu
 // binary, the blob store, the repositories and the service.
 func buildPacks(
 	ctx context.Context, cfg *Config, infra *Infra, tenants *tenant.Service, admins *admin.Service,
-	auditSvc *audit.Service, manager *xshutdown.Manager,
+	auditSvc *audit.Service, manager *xshutdown.Manager, logs logsql.Target,
 ) (*packages.Service, error) {
 	database := infra.Postgres.TxDB
 
@@ -197,6 +208,7 @@ func buildPacks(
 			MaxSteps: cfg.Infra.Packs.MaxSteps, Timeout: cfg.Infra.Packs.ExecutorTimeout,
 			MaxOutputBytes: outputBytes(cfg.Infra.Packs.MaxOutputBytes),
 		},
+		Logs: logs,
 	})
 	if err != nil {
 		return nil, err

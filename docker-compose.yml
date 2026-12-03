@@ -81,6 +81,19 @@ services:
       - "127.0.0.1:${STROPPY_S3_PORT:-9000}:9000"
       - "127.0.0.1:${STROPPY_S3_CONSOLE_PORT:-9001}:9001"
 
+  # The VictoriaLogs the package checks ask about LogsQL expressions (the
+  # only parser of the language). Local stand only: nothing is stored here
+  # beyond the validation requests.
+  victoria-logs:
+    image: victoriametrics/victoria-logs:v1.52.0
+    restart: unless-stopped
+    command: ["-retentionPeriod=1d"]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:9428/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
   server:
     build:
       context: .
@@ -136,6 +149,7 @@ services:
       # package files live by sha256 in the MinIO bucket below. Credentials
       # are MinIO's local defaults, for the local stand only.
       STROPPY_INFRA_PACKS_EXECUTOR_POOL: "1"
+      STROPPY_INFRA_PACKS_VICTORIA_LOGS_URL: http://victoria-logs:9428
       STROPPY_INFRA_PACKS_S3_ENDPOINT: http://rustfs:9000
       STROPPY_INFRA_PACKS_S3_BUCKET: stroppy-packs
       STROPPY_INFRA_PACKS_S3_ACCESS_KEY: minioadmin

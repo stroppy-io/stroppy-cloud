@@ -221,6 +221,7 @@ func (a *Application) httpHandler(verifier api.Verifier) (http.Handler, error) {
 		Observe:   a.services.Observe,
 		Shell:     a.services.Shell,
 		Packages:  a.services.Packs,
+		LogsQL:    a.services.LogsQL,
 		Live:      a.services.Projector,
 		Schemas:   a.services.Schemas,
 		Public: api.PublicConfig{

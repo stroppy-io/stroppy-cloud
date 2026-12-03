@@ -66,15 +66,18 @@ Rules the checker enforces at publish (`pipelines/pack/check`):
   `alerts.<key>`, `files.<key>`, `failures.<key>`, `refusals.<key>`,
   `ranks.<key>`, `columns.<key>`, `sections.<key>`, `texts.<key>`,
   `rules.<key>`;
-- MetricsQL, CEL and LogsQL parse (CEL is parsed, not resolved: the
-  runtime declares the variables). Known limit: LogsQL is checked
-  structurally (quoting, brackets, known pipe functions) by our own code,
-  not by VictoriaLogs' parser `lib/logstorage`: every published
-  VictoriaLogs tag declares the wrong module path, and the unreleased
-  master that fixes it pulls VictoriaMetrics master, whose `go.mod`
-  requires `k8s.io/client-go v0.37.2` and breaks the pipeline module's
-  pinned k8s set. The switch to `logstorage.ParseQuery` waits for a
-  VictoriaLogs release with the correct module path;
+- MetricsQL and CEL parse (CEL is parsed, not resolved: the runtime
+  declares the variables). LogsQL has no parser but VictoriaLogs' own: the
+  server sends every logs query to the installation's VictoriaLogs
+  (`/select/logsql/query` with `limit=0`, bounded by
+  `infra.packs.logsql_timeout`, a traced client) and the instance's
+  message is the diagnostic, with the expression's position. VictoriaLogs
+  unreachable, or none configured (`infra.packs.victoria_logs_url`
+  empty), never passes silently: the diagnostic is a warning naming the
+  cause (`query_invalid` with `unchecked` = `victorialogs_unreachable` or
+  `no_victorialogs`), the editor shows it, and a publish refuses on it
+  with the cause. `stroppy-cloud pack test` without a server skips the
+  validation and prints that warning for every logs query;
 - the keyword arguments of `ctx.fail`, `refuse` and `fmt` match the
   declared parameters and the locale placeholders `{name}`;
 - `i.<field>`, `st.<field>` and `env.<field>` exist;
@@ -108,7 +111,9 @@ STROPPY_TOKEN=<ci token> ./bin/stroppy-cloud pack publish packs/stroppy/std@v0 -
 `pack test` resolves the package's dependencies from the nearest `packs/`
 tree (`--packs DIR` overrides), runs its `*_test.star` in a `pack-exec`
 worker and reports every case. `STROPPY_PACK_TEST_UPDATE=1` rewrites the
-golden files. The pipeline packages are tested too:
+golden files. Without a server there is no VictoriaLogs to ask: every logs
+query is reported unchecked, as a warning, and never as validated. The
+pipeline packages are tested too:
 
 ```bash
 cd pipelines && go test ./pack/...
@@ -262,7 +267,11 @@ Settings (`STROPPY_INFRA_PACKS_*`): `executor_pool` (2),
 `executor_memory_mb` (2048: RLIMIT_DATA per worker, the collector's limit just under it; a worker that runs past it is killed and replaced, the package gets an `evaluation_failed`), `executor_timeout` (60s), `max_steps`
 (50000000), `max_output_bytes` (8 MiB), `lsp_request_timeout` (90s: one
 request of the web editor's language server past it is cancelled and answered
-with an error, the session goes on; keep it above `executor_timeout`) and the blob store `s3.*`:
+with an error, the session goes on; keep it above `executor_timeout`),
+`victoria_logs_url` (empty: the VictoriaLogs the publication checks ask
+about LogsQL; with none a publish refuses on every logs query and the
+editor reports them unchecked), `logsql_timeout` (5s: one validation) and
+the blob store `s3.*`:
 `endpoint` (empty = AWS), `region` (us-east-1), `bucket`
 (stroppy-packs), `prefix`, `path_style` (true), `access_key`,
 `secret_key` (from the environment, never committed). The server creates

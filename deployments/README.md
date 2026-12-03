@@ -50,6 +50,14 @@ identity `dev@stroppy.local` (name Dev, verified address, password
 owner of the tenant `acme`, mints the CI token `stand-seed` and publishes the
 fixture packages — idempotent on rerun.
 
+The stand runs its own VictoriaLogs (`victoria-logs`, nothing stored beyond
+the validation requests): the package checks ask it about every LogsQL
+expression (`STROPPY_INFRA_PACKS_VICTORIA_LOGS_URL=http://victoria-logs:9428`).
+An installation without one must set the address of its VictoriaLogs the
+same way — with none, a publish refuses on every logs query with that cause
+and the editor reports them unchecked; `pack test` without a server never
+validates them and prints the warning.
+
 Set Graphene's address and TLS mode alongside the token if using a different
 cluster. The token must authorize the server's tenant namespace management,
 pipeline publication and execution. This is a real Graphene connection;

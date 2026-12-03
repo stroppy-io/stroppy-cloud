@@ -33,6 +33,7 @@ import (
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/webhook"
 	"github.com/stroppy-io/stroppy-cloud/internal/infrastructure/schemas"
 	"github.com/stroppy-io/stroppy-cloud/internal/oas"
+	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/check"
 )
 
 // Deps are the services the handlers call.
@@ -57,7 +58,10 @@ type Deps struct {
 	Observe   *observe.Service
 	Shell     *shell.Service
 	// Packages is the registry; nil disables the package doors.
-	Packages  *packages.Service
+	Packages *packages.Service
+	// LogsQL validates LogsQL expressions for the editor's live checks;
+	// nil leaves every logs query unchecked (reported, never silent).
+	LogsQL    check.LogsQL
 	Live      LiveProjection
 	Grafana   GrafanaConfig
 	Schemas   *schemas.Registry
