@@ -143,12 +143,14 @@ async function start(deps: WorkbenchDeps): Promise<Workbench> {
   registerFileSystemOverlay(2, workspaceFiles)
   registerFileSystemOverlay(1, fs)
 
+  // The container fills the page's host (position: relative): an absolute
+  // box does not depend on the page's height chain, a percentage would.
   const container = document.createElement('div')
   Object.assign(container.style, {
+    position: 'absolute',
+    inset: '0',
     display: 'flex',
     flexDirection: 'column',
-    width: '100%',
-    height: '100%',
   })
   // The layout of the markup the api augments the container with: the
   // boxes are ours, the parts inside them are the api's.

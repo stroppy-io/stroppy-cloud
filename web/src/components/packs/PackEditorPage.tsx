@@ -409,5 +409,11 @@ function withTimeout<T>(promise: Promise<T>, ms: number, message: () => string):
 
 const getStyles = (theme: GrafanaTheme2) => ({
   hint: css({ color: theme.colors.text.secondary, fontSize: theme.typography.bodySmall.fontSize }),
-  host: css({ flex: '1 1 auto', minHeight: 0, display: 'flex', flexDirection: 'column' }),
+  host: css({
+    position: 'relative',
+    flex: '1 1 auto',
+    minHeight: 0,
+    display: 'flex',
+    flexDirection: 'column',
+  }),
 })
