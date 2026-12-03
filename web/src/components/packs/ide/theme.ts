@@ -62,8 +62,6 @@ export function themeSettings(theme: GrafanaTheme2): Settings {
     'files.autoSave': 'off',
     'workbench.tips.enabled': false,
     'workbench.editor.enablePreview': false,
-    // The secondary side bar opens empty and takes the editors' width.
-    'workbench.secondarySideBar.defaultVisibility': 'hidden',
   }
 }
 
