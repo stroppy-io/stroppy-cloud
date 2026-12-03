@@ -18,6 +18,7 @@
   "ide": {
     "name": "Stroppy package editor",
     "failed": "The editor could not start",
+    "startTimeout": "The editor did not start within {{seconds}} s",
     "wrongPackage": "The editor shows another package: reopen this one",
     "actions": { "run": "Run tests" },
     "commands": {

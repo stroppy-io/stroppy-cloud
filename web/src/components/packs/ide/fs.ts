@@ -60,7 +60,6 @@ export interface DraftChange {
 }
 
 const PACKS = '/packs/'
-export const WORKSPACE_FILE = '/packs/stroppy.code-workspace'
 
 const encoder = new TextEncoder()
 const decoder = new TextDecoder()
@@ -130,7 +129,7 @@ export class PackFileSystem
   // carries the session: the tenant, the credentials). The previous
   // package's files leave with a change event; nothing of it stays.
   openPackage(pkg: OpenedPackage, loadDependency: DependencyLoader): void {
-    const before = [...this.entries.keys()].filter((path) => path !== WORKSPACE_FILE)
+    const before = [...this.entries.keys()]
     this.entries.clear()
     this.pkg = pkg
     this.loadDependency = loadDependency
@@ -153,8 +152,6 @@ export class PackFileSystem
         })
       }
     }
-    this.put(WORKSPACE_FILE, encoder.encode(workspaceContent(pkg)), { readonly: true, mtime: 0 })
-
     // The base version's files beside the package, read-only: the original
     // side of a review's diff.
     for (const [path, bytes] of Object.entries(pkg.files)) {
@@ -328,13 +325,7 @@ export class PackFileSystem
   // asked for; its files are then read-only entries.
   private async ensureDependency(path: string): Promise<void> {
     const pkg = this.pkg
-    if (
-      !pkg ||
-      !path.startsWith(PACKS) ||
-      path.startsWith(`${pkg.root}/`) ||
-      path === WORKSPACE_FILE
-    )
-      return
+    if (!pkg || !path.startsWith(PACKS) || path.startsWith(`${pkg.root}/`)) return
     const dependency = dependencyOf(path, pkg.root)
     if (!dependency) return
     const root = `${PACKS}${dependency.owner}/${dependency.name}@v0/${dependency.version}`

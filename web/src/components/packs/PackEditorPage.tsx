@@ -151,7 +151,13 @@ function WorkbenchSession(props: SessionProps) {
         // another user since the last editor session empties the store, the
         // package's files open under the editor with this tenant's loader.
         await syncDraftSubject(subject)
-        const wb = await start({ locale: i18n.language, theme, t })
+        // Any start that neither resolves nor rejects inside the bound is a
+        // start failure, shown like any other — never a silent loading.
+        const wb = await withTimeout(
+          start({ locale: i18n.language, theme, t }),
+          START_TIMEOUT_MS,
+          () => t('packs.ide.startTimeout', { seconds: START_TIMEOUT_MS / 1000 })
+        )
         if (cancelled) return
         shadow.appendChild(wb.container)
         // The layout service listens to the window: a remount is a resize.
@@ -378,6 +384,29 @@ function WorkbenchSession(props: SessionProps) {
       <div ref={host} className={styles.host} hidden={status !== 'ready'} />
     </Page>
   )
+}
+
+// START_TIMEOUT_MS bounds the workbench's start: the VS Code services
+// initialize once, with workers and a wasm tokenizer; a slow machine takes
+// a while, a hung one must still hear it failed.
+const START_TIMEOUT_MS = 90_000
+
+// withTimeout rejects when the promise outlives the bound: a start that
+// hangs is a start that failed.
+function withTimeout<T>(promise: Promise<T>, ms: number, message: () => string): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(message())), ms)
+    promise.then(
+      (value) => {
+        clearTimeout(timer)
+        resolve(value)
+      },
+      (error: unknown) => {
+        clearTimeout(timer)
+        reject(error instanceof Error ? error : new Error(String(error)))
+      }
+    )
+  })
 }
 
 const getStyles = (theme: GrafanaTheme2) => ({

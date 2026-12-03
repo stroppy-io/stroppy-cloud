@@ -4,6 +4,11 @@
 // keybindings, bulk edit, testing), the package's files as its file system
 // and the language server over the door. Initialized once per application.
 
+// The browser runtime abstraction layers first: the language client's
+// modules evaluate against them, and a module that runs before its layer
+// is installed throws "No runtime abstraction layer installed".
+import 'vscode-jsonrpc/browser'
+import 'vscode-languageclient/browser'
 import { type IWorkbenchConstructionOptions, LogLevel } from '@codingame/monaco-vscode-api'
 import type {
   RegisterExtensionResult,
@@ -13,7 +18,11 @@ import getBulkEditServiceOverride from '@codingame/monaco-vscode-bulk-edit-servi
 import getDialogsServiceOverride from '@codingame/monaco-vscode-dialogs-service-override'
 import { languages } from '@codingame/monaco-vscode-editor-api'
 import getExplorerServiceOverride from '@codingame/monaco-vscode-explorer-service-override'
-import { registerFileSystemOverlay } from '@codingame/monaco-vscode-files-service-override'
+import {
+  type IFileWriteOptions,
+  InMemoryFileSystemProvider,
+  registerFileSystemOverlay,
+} from '@codingame/monaco-vscode-files-service-override'
 import type { GrafanaTheme2 } from '@grafana/data'
 import '@codingame/monaco-vscode-json-default-extension'
 import getKeybindingsServiceOverride from '@codingame/monaco-vscode-keybindings-service-override'
@@ -52,7 +61,7 @@ import {
 import { configureDefaultWorkerFactory } from 'monaco-languageclient/workerFactory'
 import * as vscode from 'vscode'
 import 'vscode/localExtensionHost'
-import { type DependencyLoader, type OpenedPackage, PackFileSystem, WORKSPACE_FILE } from './fs'
+import { type DependencyLoader, type OpenedPackage, PackFileSystem, workspaceContent } from './fs'
 import {
   EXTENSION_ID,
   LANGUAGE_CONFIGURATION_FILE,
@@ -82,6 +91,26 @@ export interface Workbench {
   openPackage: (pkg: OpenedPackage, loadDependency: DependencyLoader) => Promise<void>
 }
 
+// The workspace file lives in VS Code's user-data file system — writable,
+// in memory — never in the package's file system: the workbench saves it
+// whenever the folders change.
+// The workspace file lives in its own in-memory provider — writable, never
+// the package's file system: the workbench saves it whenever the folders
+// change. The provider is registered as an overlay before the services start.
+const WORKSPACE = vscode.Uri.file('/stroppy.code-workspace')
+const workspaceFiles = new InMemoryFileSystemProvider()
+const WORKSPACE_WRITE: IFileWriteOptions = {
+  create: true,
+  overwrite: true,
+  unlock: false,
+  atomic: false,
+}
+const utf8 = new TextEncoder()
+
+async function writeWorkspace(pkg: { root: string; owner: string; name: string }): Promise<void> {
+  await workspaceFiles.writeFile(WORKSPACE, utf8.encode(workspaceContent(pkg)), WORKSPACE_WRITE)
+}
+
 let starting: Promise<Workbench> | null = null
 
 // workbench starts the one workbench of the application — VS Code's
@@ -105,6 +134,7 @@ async function start(deps: WorkbenchDeps): Promise<Workbench> {
   await initLocaleLoader(deps.locale)
 
   const fs = new PackFileSystem()
+  registerFileSystemOverlay(2, workspaceFiles)
   registerFileSystemOverlay(1, fs)
 
   const container = document.createElement('div')
@@ -118,7 +148,7 @@ async function start(deps: WorkbenchDeps): Promise<Workbench> {
   const workspaceConfig: IWorkbenchConstructionOptions = {
     workspaceProvider: {
       trusted: true,
-      workspace: { workspaceUri: vscode.Uri.file(WORKSPACE_FILE) },
+      workspace: { workspaceUri: WORKSPACE },
       open: async () => true,
     },
     configurationDefaults: {
@@ -174,6 +204,14 @@ async function start(deps: WorkbenchDeps): Promise<Workbench> {
     monacoWorkerFactory: configureDefaultWorkerFactory,
   }
 
+  // The workbench reads the workspace at start: an empty multi-root
+  // workspace, the package's folder joins on the first openPackage.
+  await workspaceFiles.writeFile(
+    WORKSPACE,
+    utf8.encode(JSON.stringify({ folders: [] })),
+    WORKSPACE_WRITE
+  )
+
   const api = new MonacoVscodeApiWrapper(config)
   await api.start()
 
@@ -194,6 +232,7 @@ async function start(deps: WorkbenchDeps): Promise<Workbench> {
       // with them, and nothing of the old package stays open.
       await vscode.commands.executeCommand('workbench.action.closeAllEditors')
       fs.openPackage(pkg, loadDependency)
+      await writeWorkspace(pkg)
       const count = vscode.workspace.workspaceFolders?.length ?? 0
       await vscode.workspace.updateWorkspaceFolders(0, count, {
         uri: vscode.Uri.file(pkg.root),

@@ -6,7 +6,7 @@ import {
   type IFileWriteOptions,
 } from '@codingame/monaco-vscode-files-service-override'
 import { describe, expect, it } from 'vitest'
-import { isOpenFor, PackFileSystem, packageRoot, WORKSPACE_FILE, workspaceContent } from './fs'
+import { isOpenFor, PackFileSystem, packageRoot, workspaceContent } from './fs'
 
 const ROOT = '/packs/acme/demo@v0/0.1.0'
 const encoder = new TextEncoder()
@@ -121,13 +121,10 @@ describe('PackFileSystem', () => {
     )
   })
 
-  it('serves the multi-root workspace file naming the package folder', async () => {
-    const fs = new PackFileSystem()
-    fs.openPackage(opened(), noDependencies)
-    expect(JSON.parse(decoder.decode(await fs.readFile(URI.file(WORKSPACE_FILE))))).toEqual({
+  it('the workspace file content names the package folder (the workbench writes it to user data)', () => {
+    expect(JSON.parse(workspaceContent({ root: ROOT, owner: 'acme', name: 'demo' }))).toEqual({
       folders: [{ path: ROOT, name: 'acme/demo' }],
     })
-    expect(workspaceContent({ root: ROOT, owner: 'acme', name: 'demo' })).toContain(ROOT)
   })
 
   // A second mount (another package, another tenant) binds its own session:
@@ -168,9 +165,6 @@ describe('PackFileSystem', () => {
     expect(
       decoder.decode(await fs.readFile(URI.file('/packs/stroppy/std@v0/0.12.0/dep.star')))
     ).toBe('d = 1\n')
-    expect(JSON.parse(decoder.decode(await fs.readFile(URI.file(WORKSPACE_FILE))))).toEqual({
-      folders: [{ path: OTHER, name: 'stroppy/other' }],
-    })
   })
 })
 
