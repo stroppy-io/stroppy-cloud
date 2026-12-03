@@ -175,11 +175,17 @@ Clients:
   framing over WebSocket, the token as a subprotocol — and carries every
   VS Code capability, so each server feature works. The package's files
   are the workbench's file system (`ide/fs.ts`, a `file://` overlay): base
-  files from the registry, drafts in IndexedDB per package and base
-  version (`ide/drafts.ts`, the Drafts view and the explorer badge `M`/`U`,
-  «Discard draft»), dependencies read-only and fetched when a jump first
-  needs them (the Dependencies view lists the closure from `packs:resolve`),
-  the base version beside them for the review's diff. The `stroppy-pack`
+  files from the registry, drafts in IndexedDB per user, tenant, package
+  and base version (`lib/pack-drafts.ts`, `ide/drafts.ts`; the Drafts view
+  and the explorer badge `M`/`U`, «Discard draft»; the store is cleared on
+  logout and when the signed-in user changes), dependencies read-only and
+  fetched when a jump first needs them (the Dependencies view lists the
+  closure from `packs:resolve`), the base version beside them for the
+  review's diff. The workbench is the application's singleton; every mount
+  binds its session through `openPackage` — the package, the tenant's own
+  dependency loader, the drafts — and the previous session's editors close
+  with nothing of it left; a check, a publish or a test run refuses when
+  the files under the editor are not the session's. The `stroppy-pack`
   extension (`ide/manifest.ts`, `ide/extension.ts`) adds what VS Code has
   nothing for: the run panel — a TestController over `packs:check` with the
   tests on (`test_*` of `*_test.star`, or any function under `@test`;
