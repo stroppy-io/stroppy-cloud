@@ -123,6 +123,9 @@ services:
       STROPPY_AUTH_KRATOS_UPSTREAM: http://kratos:4433
       STROPPY_ADMIN_EMAILS: ${STROPPY_ADMIN_EMAILS:-dev@stroppy.local}
       STROPPY_DEV_USERS: ${STROPPY_DEV_USERS:-}
+      # The stand's server listens on every interface inside its container:
+      # the explicit opt-in for development tokens on a non-loopback listener.
+      STROPPY_DEV_ALLOW_NON_LOOPBACK: "true"
       # Server mail (tenant invites) goes to Mailpit like Kratos's: http://localhost:8025.
       STROPPY_MAIL_HOST: mailpit
       STROPPY_MAIL_PORT: "1025"

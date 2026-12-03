@@ -42,7 +42,10 @@ sign-in: the `/v1` proxy stays, the login page shows the Kratos form with a
 token card under it, and scripts (the stand's seed) sign in with a token.
 Without Kratos they are the only way in (`auth.mode: dev`). The server logs
 a warning either way: never expose such an installation — the tokens are the
-passwords.
+passwords. The server refuses to start with development tokens on an HTTP
+listener that is not loopback (`127.0.0.1`, `::1`, `localhost`): the compose
+stand's server listens on every interface inside its container, so the stand
+sets `STROPPY_DEV_ALLOW_NON_LOOPBACK=true` — a deployment must never set it.
 
 Set Graphene's address and TLS mode alongside the token if using a different
 cluster. The token must authorize the server's tenant namespace management,

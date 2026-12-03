@@ -14,6 +14,9 @@
 import { clearPackDrafts } from './pack-drafts'
 
 const TOKEN_KEY = 'stroppy.token'
+// A development token (STROPPY_DEV_USERS) typed on the login page is a
+// session too: beside Kratos, or the only way in (dev mode).
+const DEV_TOKEN_KEY = 'stroppy.dev.token'
 // Refresh when less than this is left of the JWT's 10m life.
 const REFRESH_MARGIN_MS = 60_000
 
@@ -58,6 +61,9 @@ function decodeExp(jwt: string): number {
  * token, which is the whole answer then).
  */
 export async function getAccessToken(force = false): Promise<string> {
+  // A development token is the session, whatever the mode: Kratos is not asked.
+  const dev = getDevToken()
+  if (dev !== '') return dev
   if (!kratosBase) return getToken() // dev mode: the static token
   const current = getToken()
   if (!force && current !== '' && decodeExp(current) - REFRESH_MARGIN_MS > Date.now()) {
@@ -90,18 +96,34 @@ async function exchange(): Promise<string> {
 /** Dev mode: remember a manually entered static token. */
 export function setToken(token: string): void {
   try {
-    localStorage.setItem(TOKEN_KEY, token)
+    localStorage.setItem(DEV_TOKEN_KEY, token)
   } catch {
     // ignore
+  }
+}
+
+export function getDevToken(): string {
+  try {
+    return localStorage.getItem(DEV_TOKEN_KEY) ?? ''
+  } catch {
+    return ''
   }
 }
 
 function forgetToken(): void {
   try {
     localStorage.removeItem(TOKEN_KEY)
+    localStorage.removeItem(DEV_TOKEN_KEY)
   } catch {
     // ignore
   }
+}
+
+// hasSession is the route guard's question: a development token is a session
+// in every mode, dev mode needs no proof, otherwise Kratos's cookie session.
+export async function hasSession(mode: 'kratos' | 'dev'): Promise<boolean> {
+  if (mode === 'dev' || getDevToken() !== '') return true
+  return (await getAccessToken()) !== ''
 }
 
 // --- kratos browser flows ---------------------------------------------------

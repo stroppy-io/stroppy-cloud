@@ -1,7 +1,7 @@
 import { ErrorState } from '@app/ErrorState'
 import { Page } from '@app/Page'
 import { Button, EmptyState, ErrorBoundary, Icon, LoadingPlaceholder } from '@grafana/ui'
-import { getAccessToken } from '@lib/auth'
+import { hasSession } from '@lib/auth'
 import { loadPublicConfig } from '@lib/config'
 import type { QueryClient } from '@tanstack/react-query'
 import { createRootRouteWithContext, Outlet, redirect, useNavigate } from '@tanstack/react-router'
@@ -113,7 +113,8 @@ export const Route = createRootRouteWithContext<RouterContext>()({
     // `/` is public too: the landing for guests, the app for the signed in.
     if (isPublicPath(location.pathname)) return
     const cfg = await loadPublicConfig()
-    if (cfg.auth.mode === 'kratos' && !(await getAccessToken())) {
+    // A development token typed on the login page is a session in every mode.
+    if (!(await hasSession(cfg.auth.mode))) {
       throw redirect({ to: '/login', search: { next: location.href } })
     }
   },

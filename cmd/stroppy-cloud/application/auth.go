@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net"
 	"strings"
 
 	"github.com/google/uuid"
@@ -52,7 +53,43 @@ type DevConfig struct {
 	// entry turns the tokens on; a token is a user.
 	// NEVER for a shared installation — the tokens are the passwords.
 	Users []string `json:"users,omitempty"`
+	// AllowNonLoopback accepts the tokens on an HTTP listener that is not
+	// loopback: the compose stand's explicit opt-in (its server listens on
+	// every interface inside the container). Never set in a deployment.
+	AllowNonLoopback bool `json:"allow_non_loopback,omitempty"`
 }
+
+// devUsersRefusal refuses development tokens on a listener the world can
+// reach: a static token is a password, and beside Kratos it would be
+// accepted silently. Loopback (127.0.0.1, ::1, localhost) is allowed, and
+// so is the stand's explicit flag; anything else stops the start-up with
+// the setting named.
+func devUsersRefusal(httpAddr string, dev DevConfig) error {
+	if !dev.Enabled() || dev.AllowNonLoopback {
+		return nil
+	}
+
+	host := httpAddr
+	if split, _, err := net.SplitHostPort(httpAddr); err == nil {
+		host = split
+	}
+
+	if strings.EqualFold(host, "localhost") {
+		return nil
+	}
+
+	if ip := net.ParseIP(host); ip != nil && ip.IsLoopback() {
+		return nil
+	}
+
+	return fmt.Errorf("%w: the HTTP listener is %q", errDevUsersOnPublicListener, httpAddr)
+}
+
+// errDevUsersOnPublicListener stops the start: STROPPY_DEV_USERS are passwords
+// and a listener the world can reach would take them.
+var errDevUsersOnPublicListener = errors.New(
+	"dev users are refused: STROPPY_DEV_USERS are passwords and the HTTP listener is not loopback; " +
+		"bind STROPPY_HTTP_ADDR to 127.0.0.1 or ::1, or set STROPPY_DEV_ALLOW_NON_LOOPBACK=true on a local stand")
 
 // Enabled reports whether development tokens are configured.
 func (c *DevConfig) Enabled() bool { return len(c.Users) > 0 }

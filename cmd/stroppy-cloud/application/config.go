@@ -181,5 +181,10 @@ func loadConfig(environment xconf.Source) (*Config, error) {
 	if cfg.HTTP.PublicCORSOrigins == nil {
 		cfg.HTTP.PublicCORSOrigins = defaultPublicCORSOrigins
 	}
+	// Development tokens are passwords: the start stops here, not at the
+	// first accepted request.
+	if err := devUsersRefusal(cfg.HTTP.Addr, cfg.Dev); err != nil {
+		return nil, err
+	}
 	return &cfg, nil
 }
