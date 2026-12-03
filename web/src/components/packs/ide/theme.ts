@@ -62,7 +62,6 @@ export function themeSettings(theme: GrafanaTheme2): Settings {
     'files.autoSave': 'off',
     'workbench.tips.enabled': false,
     'workbench.editor.enablePreview': false,
-    'telemetry.telemetryLevel': 'off',
   }
 }
 
