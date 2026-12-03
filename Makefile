@@ -129,8 +129,9 @@ fuzz-lsp:
 test-db: tools ## Run integration tests under the race detector (testcontainers Postgres, RustFS, Victoria; fake Graphene; needs Docker)
 	TEMPORAL_DEBUG=1 go test -tags=integration -race ./cmd/... -count=1 -p 1 -timeout=40m
 
-test: ## Run unit tests
+test: ## Run unit tests (both modules: the server and the pipelines, the LSP conformance included)
 	go test ./... -count=1 -race
+	cd pipelines && go test ./... -count=1 -race
 
 # Until task 1.10 removes the old path, the gate covers code newer than
 # main; block-A code passes the full global config (AGENTS.md).
