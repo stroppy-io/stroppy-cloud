@@ -109,6 +109,9 @@ type e2eOptions struct {
 	// KratosUpstream is where /v1/* is proxied ("" = no proxy): a test's
 	// stand-in for Kratos.
 	KratosUpstream string
+	// VictoriaLogsURL overrides the VictoriaLogs the package checks ask
+	// about LogsQL ("" = the suite's real store).
+	VictoriaLogsURL string
 }
 
 // e2eServerWith assembles the application with options.
@@ -152,7 +155,12 @@ func e2eServerWith(t *testing.T, opts e2eOptions) *e2e {
 		// The race detector's shadow memory is about four times the heap:
 		// the bound is sized for it, not removed.
 		ExecutorPool: 1, ExecutorMemoryMB: 8192, ExecutorTimeout: time.Minute, MaxSteps: 5_000_000, MaxOutputBytes: 8 << 20, S3: minio.Config,
-		WorkerCommand: []string{os.Args[0], "-test.run=TestPackExecHelper", "--"},
+		// The LogsQL checks ask the suite's real VictoriaLogs.
+		VictoriaLogsURL: victoriaLogsURL,
+		WorkerCommand:   []string{os.Args[0], "-test.run=TestPackExecHelper", "--"},
+	}
+	if opts.VictoriaLogsURL != "" {
+		cfg.Infra.Packs.VictoriaLogsURL = opts.VictoriaLogsURL
 	}
 	t.Setenv("GO_WANT_PACK_EXEC", "1")
 	cfg.Infra.Graphene = graphene.Config{Address: door.Listener.Addr().String(), Token: "test", Insecure: true}
