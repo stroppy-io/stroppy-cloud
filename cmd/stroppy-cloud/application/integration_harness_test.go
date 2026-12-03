@@ -106,6 +106,9 @@ type e2eOptions struct {
 	Addr string
 	// PublicURL overrides the SPA origin.
 	PublicURL string
+	// KratosUpstream is where /v1/* is proxied ("" = no proxy): a test's
+	// stand-in for Kratos.
+	KratosUpstream string
 }
 
 // e2eServerWith assembles the application with options.
@@ -128,6 +131,7 @@ func e2eServerWith(t *testing.T, opts e2eOptions) *e2e {
 	cfg.HTTP.PublicURL = "http://stroppy.test"
 	cfg.HTTP.WSPoll = 200 * time.Millisecond
 	cfg.Auth.KratosPublicURL = "http://kratos.test"
+	cfg.Auth.KratosUpstream = opts.KratosUpstream
 	cfg.AdminEmails = []string{"root@example.com"}
 	cfg.Dev.Users = opts.DevUsers
 	if opts.PublicURL != "" {

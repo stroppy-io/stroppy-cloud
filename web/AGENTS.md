@@ -424,9 +424,14 @@ workload, провайдеры, sizes): generic-рендерер `components/sch
 ## 11. Авторизация: Kratos (локальный JWT) + dev-режим
 
 - Сервер в kratos-режиме (прод/compose) проверяет Bearer-JWT **локально**
-  (`deployments/kratos/`); в dev-режиме (`STROPPY_DEV_USERS=…`) принимает
-  статический bearer. `GET /api/v1/public/config` отдаёт
-  `auth{mode: kratos|dev, kratos{public_url}}`.
+  (`deployments/kratos/`); статические bearer'ы (`STROPPY_DEV_USERS=…`)
+  принимаются **дополнительно** к Kratos, когда он настроен (прокси `/v1`
+  остаётся, скрипты и стенд работают токеном), и являются единственным
+  способом входа без Kratos (dev-режим). Режим решает одна функция
+  сервера (`resolveAuthMode`): прокси, верификатор и
+  `GET /api/v1/public/config` (`auth{mode: kratos|dev, dev_users,
+  kratos{public_url}}`) не расходятся. При `mode: kratos` и `dev_users:
+  true` страница входа показывает форму Kratos, а под ней — поле токена.
 - SPA: `lib/auth.ts` — единственный модуль, знающий про токены и Kratos.
   Kratos на том же origin под `/v1` (прокси сервера); все self-service
   flow'ы — browser-флоу с `Accept: application/json` (`getFlow(kind, id?)`,

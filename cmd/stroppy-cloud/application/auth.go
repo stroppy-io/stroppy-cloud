@@ -44,16 +44,59 @@ type AuthConfig struct {
 	KratosUpstream string `json:"kratos_upstream" schemapb:"default=http://localhost:4433" validate:"url"`
 }
 
-// DevConfig is the `dev` section: a local installation without Kratos.
+// DevConfig is the `dev` section: static development tokens. With Kratos
+// configured they are accepted beside the Kratos sign-in (scripts, the
+// local stand's seed); without it they are the only way in (dev mode).
 type DevConfig struct {
 	// Users are static bearer tokens, `token=email[=Display name]`. Any
-	// entry turns dev mode on: Kratos is not asked, a token is a user.
+	// entry turns the tokens on; a token is a user.
 	// NEVER for a shared installation — the tokens are the passwords.
 	Users []string `json:"users,omitempty"`
 }
 
-// Enabled reports dev mode.
+// Enabled reports whether development tokens are configured.
 func (c *DevConfig) Enabled() bool { return len(c.Users) > 0 }
+
+// authMode is the one decision of how the installation signs people in:
+// the proxy, the public config and the verifier chain all read it, so they
+// cannot disagree.
+type authMode struct {
+	// Mode is what the public config reports: "kratos" or "dev".
+	Mode string
+	// KratosUpstream is where /v1/* is proxied; empty mounts no proxy.
+	KratosUpstream string
+	// Kratos tells the verifier chain to verify session JWTs.
+	Kratos bool
+	// DevUsers tells the verifier chain to accept the static tokens and the
+	// public config to say so.
+	DevUsers bool
+}
+
+// The modes the public config reports.
+const (
+	modeKratos = "kratos"
+	modeDev    = "dev"
+)
+
+// resolveAuthMode: Kratos is configured with an upstream and a key source;
+// then it is the sign-in, mounted and reported, whether or not development
+// tokens are configured beside it. Without Kratos, development tokens are
+// dev mode. Without either, nothing can sign in and the verifier chain
+// refuses everything (the installation is misconfigured; the start-up log
+// of the Kratos verifier says it).
+func resolveAuthMode(kratosConfig AuthConfig, devConfig DevConfig) authMode {
+	mode := authMode{DevUsers: devConfig.Enabled()}
+	switch {
+	case kratosConfig.KratosUpstream != "" && (kratosConfig.JWKSFile != "" || kratosConfig.JWKSURL != ""):
+		mode.Mode, mode.KratosUpstream, mode.Kratos = modeKratos, kratosConfig.KratosUpstream, true
+	case devConfig.Enabled():
+		mode.Mode = modeDev
+	default:
+		mode.Mode = modeKratos
+	}
+
+	return mode
+}
 
 // devUser is one static identity.
 type devUser struct {

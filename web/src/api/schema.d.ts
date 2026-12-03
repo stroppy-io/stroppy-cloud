@@ -2889,10 +2889,11 @@ export interface components {
         PublicConfig: {
             /** @description A public report (`/s/<token>`) of a real run that first-run screens offer as "what a result looks like"; absent when the installation has none. */
             demo_report_url?: string;
-            /** @description How the SPA signs in; `kratos` (the normal mode) or `dev` (a local stand without Kratos asks for a static token). */
+            /** @description How the SPA signs in: `kratos` (the normal mode, with or without development tokens accepted beside it) or `dev` (a local stand without Kratos asks for a static token). `dev_users` is true when the installation accepts static development tokens additionally; the SPA then offers the token card under the Kratos form. */
             auth: {
                 /** @enum {string} */
                 mode: "kratos" | "dev";
+                dev_users: boolean;
                 /** @description The origin the browser reaches Ory Kratos at. */
                 kratos: {
                     public_url: string;

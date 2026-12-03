@@ -20,10 +20,14 @@ import { z } from 'zod'
  */
 export function LoginPage({
   mode,
+  devUsers = false,
   next,
   flow: flowId,
 }: {
   mode: 'kratos' | 'dev'
+  // Development tokens are accepted beside Kratos: the token card shows
+  // under the form.
+  devUsers?: boolean
   next?: string
   flow?: string
 }) {
@@ -65,93 +69,97 @@ export function LoginPage({
   }
 
   return (
-    <AuthCard title={t('auth.login.title')} subtitle={t('auth.login.subtitle')}>
-      <FlowNotes flow={flow} />
-      <OidcButtons flow={flow} divider />
-      <form
-        onSubmit={(e) => {
-          e.preventDefault()
-          void form.handleSubmit()
-        }}
-      >
-        <Stack direction="column" gap={1}>
-          <form.Field name="email">
-            {(field) => (
-              <Field
-                label={t('auth.login.email')}
-                invalid={!!firstError(field.state.meta)}
-                error={firstError(field.state.meta)}
-                htmlFor={field.name}
-                required
-              >
-                <Input
-                  id={field.name}
-                  autoFocus
-                  type="email"
-                  value={field.state.value}
-                  onBlur={field.handleBlur}
-                  onChange={(e) => field.handleChange(e.currentTarget.value)}
-                />
-              </Field>
-            )}
-          </form.Field>
-          <form.Field name="password">
-            {(field) => (
-              <Field
-                label={t('auth.login.password')}
-                invalid={!!firstError(field.state.meta)}
-                error={firstError(field.state.meta)}
-                htmlFor={field.name}
-                required
-              >
-                <Input
-                  id={field.name}
-                  type="password"
-                  value={field.state.value}
-                  onBlur={field.handleBlur}
-                  onChange={(e) => field.handleChange(e.currentTarget.value)}
-                />
-              </Field>
-            )}
-          </form.Field>
-          <form.Subscribe selector={(s) => [s.isSubmitting, s.errorMap.onServer] as const}>
-            {([isSubmitting, serverError]) => (
-              <Stack direction="column" gap={1}>
-                <ServerErrorAlert error={serverError} />
-                <Button size="lg" type="submit" disabled={isSubmitting}>
-                  {t('auth.login.submit')}
-                </Button>
-              </Stack>
-            )}
-          </form.Subscribe>
-          <Stack justifyContent="space-between" alignItems="center">
-            <Button
-              size="sm"
-              variant="secondary"
-              fill="text"
-              type="button"
-              onClick={() => void navigate({ to: '/recovery', search: {} })}
-            >
-              {t('auth.login.forgot')}
-            </Button>
-            <Stack alignItems="center" gap={0.5}>
-              <Text variant="bodySmall" color="secondary">
-                {t('auth.login.noAccount')}
-              </Text>
+    <>
+      <AuthCard title={t('auth.login.title')} subtitle={t('auth.login.subtitle')}>
+        <FlowNotes flow={flow} />
+        <OidcButtons flow={flow} divider />
+        <form
+          onSubmit={(e) => {
+            e.preventDefault()
+            void form.handleSubmit()
+          }}
+        >
+          <Stack direction="column" gap={1}>
+            <form.Field name="email">
+              {(field) => (
+                <Field
+                  label={t('auth.login.email')}
+                  invalid={!!firstError(field.state.meta)}
+                  error={firstError(field.state.meta)}
+                  htmlFor={field.name}
+                  required
+                >
+                  <Input
+                    id={field.name}
+                    autoFocus
+                    type="email"
+                    value={field.state.value}
+                    onBlur={field.handleBlur}
+                    onChange={(e) => field.handleChange(e.currentTarget.value)}
+                  />
+                </Field>
+              )}
+            </form.Field>
+            <form.Field name="password">
+              {(field) => (
+                <Field
+                  label={t('auth.login.password')}
+                  invalid={!!firstError(field.state.meta)}
+                  error={firstError(field.state.meta)}
+                  htmlFor={field.name}
+                  required
+                >
+                  <Input
+                    id={field.name}
+                    type="password"
+                    value={field.state.value}
+                    onBlur={field.handleBlur}
+                    onChange={(e) => field.handleChange(e.currentTarget.value)}
+                  />
+                </Field>
+              )}
+            </form.Field>
+            <form.Subscribe selector={(s) => [s.isSubmitting, s.errorMap.onServer] as const}>
+              {([isSubmitting, serverError]) => (
+                <Stack direction="column" gap={1}>
+                  <ServerErrorAlert error={serverError} />
+                  <Button size="lg" type="submit" disabled={isSubmitting}>
+                    {t('auth.login.submit')}
+                  </Button>
+                </Stack>
+              )}
+            </form.Subscribe>
+            <Stack justifyContent="space-between" alignItems="center">
               <Button
                 size="sm"
                 variant="secondary"
                 fill="text"
                 type="button"
-                onClick={() => void navigate({ to: '/register', search: { next } })}
+                onClick={() => void navigate({ to: '/recovery', search: {} })}
               >
-                {t('auth.login.register')}
+                {t('auth.login.forgot')}
               </Button>
+              <Stack alignItems="center" gap={0.5}>
+                <Text variant="bodySmall" color="secondary">
+                  {t('auth.login.noAccount')}
+                </Text>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  fill="text"
+                  type="button"
+                  onClick={() => void navigate({ to: '/register', search: { next } })}
+                >
+                  {t('auth.login.register')}
+                </Button>
+              </Stack>
             </Stack>
           </Stack>
-        </Stack>
-      </form>
-    </AuthCard>
+        </form>
+      </AuthCard>
+      {/* Development tokens beside Kratos: the same card as dev mode, under the form. */}
+      {devUsers && <DevTokenCard onDone={done} />}
+    </>
   )
 }
 

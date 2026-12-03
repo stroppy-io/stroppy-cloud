@@ -50,6 +50,10 @@ type Application struct {
 	shutdown *xshutdown.Manager
 	ready    *xprobe.Bool
 	fatal    chan error
+	// authMode is decided by handler() before the transport is built;
+	// httpHandler decides it itself when a test builds the transport
+	// directly.
+	authMode authMode
 }
 
 // New raises everything except the listener; Run starts it.
@@ -138,25 +142,47 @@ func (a *Application) Run(ctx context.Context) (runErr error) {
 	}
 }
 
-// handler assembles the HTTP surface: the verifier, then the transport.
+// handler assembles the HTTP surface: the verifier, then the transport. The
+// auth mode is decided once here; the proxy and the public config read it.
 func (a *Application) handler() (http.Handler, error) {
-	if a.cfg.Dev.Enabled() {
+	a.authMode = resolveAuthMode(a.cfg.Auth, a.cfg.Dev)
+	chain := verifierChain{tokens: a.services.Tokens}
+
+	if a.authMode.Kratos {
+		kratos, err := newKratosVerifier(&a.cfg.Auth, a.services.Profiles, a.services.Tenants, a.log)
+		if err != nil {
+			return nil, err
+		}
+
+		chain.kratos = kratos
+
+		a.log.Info("kratos is active",
+			xlog.String("jwks", a.cfg.Auth.JWKSFile+""+a.cfg.Auth.JWKSURL),
+			xlog.String("issuer", a.cfg.Auth.Issuer))
+	}
+
+	if a.authMode.DevUsers {
 		dev, err := newDevVerifier(&a.cfg.Dev, a.services.Profiles, a.services.Tenants, a.log)
 		if err != nil {
 			return nil, err
 		}
-		a.log.Warn("DEV MODE: static tokens log in, Kratos is not asked — never expose this installation",
-			xlog.Int("users", len(a.cfg.Dev.Users)))
-		return a.httpHandler(verifierChain{tokens: a.services.Tokens, dev: dev})
+
+		chain.dev = dev
+
+		a.log.Warn(devWarning(a.authMode.Kratos), xlog.Int("users", len(a.cfg.Dev.Users)))
 	}
-	kratos, err := newKratosVerifier(&a.cfg.Auth, a.services.Profiles, a.services.Tenants, a.log)
-	if err != nil {
-		return nil, err
+
+	return a.httpHandler(chain)
+}
+
+// devWarning names the exposure development tokens bring: the only way in,
+// or accepted beside the Kratos sign-in.
+func devWarning(besideKratos bool) string {
+	if besideKratos {
+		return "DEV USERS: static tokens are accepted beside the Kratos sign-in — never expose this installation"
 	}
-	a.log.Info("kratos is active",
-		xlog.String("jwks", a.cfg.Auth.JWKSFile+""+a.cfg.Auth.JWKSURL),
-		xlog.String("issuer", a.cfg.Auth.Issuer))
-	return a.httpHandler(verifierChain{tokens: a.services.Tokens, kratos: kratos})
+
+	return "DEV MODE: static tokens log in, Kratos is not asked — never expose this installation"
 }
 
 // httpHandler is the transport over an already-built verifier: the API
@@ -173,6 +199,13 @@ func (a *Application) lspDoor(verifier api.Verifier, handler *api.Handler) http.
 }
 
 func (a *Application) httpHandler(verifier api.Verifier) (http.Handler, error) {
+	// The auth mode decides the public config and the proxy together; a
+	// test that builds the transport directly gets the same decision.
+	mode := a.authMode
+	if mode.Mode == "" {
+		mode = resolveAuthMode(a.cfg.Auth, a.cfg.Dev)
+		a.authMode = mode
+	}
 	handler := api.New(api.Deps{
 		Profiles:  a.services.Profiles,
 		Tenants:   a.services.Tenants,
@@ -197,7 +230,7 @@ func (a *Application) httpHandler(verifier api.Verifier) (http.Handler, error) {
 		Live:      a.services.Projector,
 		Schemas:   a.services.Schemas,
 		Public: api.PublicConfig{
-			AuthMode: "kratos", KratosPublicURL: a.cfg.Auth.KratosPublicURL,
+			AuthMode: mode.Mode, DevUsers: mode.DevUsers, KratosPublicURL: a.cfg.Auth.KratosPublicURL,
 			TenantCreation: "anyone", PublicRating: true, Examples: true, DemoReportURL: a.cfg.DemoReportURL,
 			EmbedOrigins: a.cfg.HTTP.PublicCORSOrigins,
 		},
@@ -228,16 +261,13 @@ func (a *Application) httpHandler(verifier api.Verifier) (http.Handler, error) {
 	if a.cfg.HTTP.WSPoll > 0 {
 		socket.Poll = a.cfg.HTTP.WSPoll
 	}
-	// The Kratos proxy is pointless (and confusing) in dev mode.
-	kratosUpstream := a.cfg.Auth.KratosUpstream
-	if a.cfg.Dev.Enabled() {
-		kratosUpstream = ""
-	}
+	// The proxy follows the auth mode: mounted whenever Kratos is the
+	// sign-in, development tokens beside it or not.
 	return transport.New(transport.Deps{
 		API:            api.AcceptMiddleware(apiServer),
 		WS:             socket,
 		LSP:            a.lspDoor(verifier, handler),
-		KratosUpstream: kratosUpstream,
+		KratosUpstream: mode.KratosUpstream,
 		PublicConfig:   a.publicConfig(),
 		SPA:            dist,
 		Liveness:       alive,
@@ -249,15 +279,16 @@ func (a *Application) httpHandler(verifier api.Verifier) (http.Handler, error) {
 }
 
 // publicConfig is what the SPA needs before login: the auth mode and where
-// the browser reaches Kratos.
+// the browser reaches Kratos. The mode is the one the proxy and the
+// verifier were built with.
 func (a *Application) publicConfig() http.Handler {
-	mode := "kratos"
-	if a.cfg.Dev.Enabled() {
-		// The SPA asks for a token instead of talking to Kratos.
-		mode = "dev"
+	mode := a.authMode
+	if mode.Mode == "" {
+		mode = resolveAuthMode(a.cfg.Auth, a.cfg.Dev)
 	}
 	body, _ := json.Marshal(map[string]any{ //nolint:errcheck // static map
-		"auth_mode": mode,
+		"auth_mode": mode.Mode,
+		"dev_users": mode.DevUsers,
 		"kratos":    map[string]string{"public_url": a.cfg.Auth.KratosPublicURL},
 		"version":   map[string]string{"version": buildVersion(), "commit": buildCommit()},
 	})

@@ -13,6 +13,9 @@ import (
 type PublicConfig struct {
 	// AuthMode is "kratos" (the normal mode) or "dev".
 	AuthMode string
+	// DevUsers is true when static development tokens are accepted beside
+	// the Kratos sign-in (or as the only way in, in dev mode).
+	DevUsers bool
 	// KratosPublicURL is the origin the browser reaches Kratos at.
 	KratosPublicURL string
 	// TenantCreation is "anyone" or "admin_only".
@@ -30,7 +33,10 @@ type PublicConfig struct {
 func (h *Handler) GetPublicConfig(ctx context.Context) (*oas.PublicConfig, error) {
 	c := h.publicConfig(ctx)
 	out := &oas.PublicConfig{
-		Auth:                oas.PublicConfigAuth{Mode: oas.PublicConfigAuthMode(c.AuthMode), Kratos: oas.PublicConfigAuthKratos{PublicURL: c.KratosPublicURL}},
+		Auth: oas.PublicConfigAuth{
+			Mode: oas.PublicConfigAuthMode(c.AuthMode), DevUsers: c.DevUsers,
+			Kratos: oas.PublicConfigAuthKratos{PublicURL: c.KratosPublicURL},
+		},
 		TenantCreation:      oas.PublicConfigTenantCreation(c.TenantCreation),
 		PublicRatingEnabled: c.PublicRating,
 		ExamplesEnabled:     oas.NewOptBool(c.Examples),

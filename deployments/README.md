@@ -36,6 +36,14 @@ chmod 600 .env.compose
 make dev
 ```
 
+`STROPPY_DEV_USERS` (`token=email[=Display name],…`) adds static development
+tokens. With Kratos configured they are accepted **beside** the Kratos
+sign-in: the `/v1` proxy stays, the login page shows the Kratos form with a
+token card under it, and scripts (the stand's seed) sign in with a token.
+Without Kratos they are the only way in (`auth.mode: dev`). The server logs
+a warning either way: never expose such an installation — the tokens are the
+passwords.
+
 Set Graphene's address and TLS mode alongside the token if using a different
 cluster. The token must authorize the server's tenant namespace management,
 pipeline publication and execution. This is a real Graphene connection;
