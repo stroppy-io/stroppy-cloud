@@ -34877,19 +34877,14 @@ func (s *PublicConfigAuth) encodeFields(e *jx.Encoder) {
 		s.Mode.Encode(e)
 	}
 	{
-		e.FieldStart("dev_users")
-		e.Bool(s.DevUsers)
-	}
-	{
 		e.FieldStart("kratos")
 		s.Kratos.Encode(e)
 	}
 }
 
-var jsonFieldsNameOfPublicConfigAuth = [3]string{
+var jsonFieldsNameOfPublicConfigAuth = [2]string{
 	0: "mode",
-	1: "dev_users",
-	2: "kratos",
+	1: "kratos",
 }
 
 // Decode decodes PublicConfigAuth from json.
@@ -34911,20 +34906,8 @@ func (s *PublicConfigAuth) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"mode\"")
 			}
-		case "dev_users":
-			requiredBitSet[0] |= 1 << 1
-			if err := func() error {
-				v, err := d.Bool()
-				s.DevUsers = bool(v)
-				if err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"dev_users\"")
-			}
 		case "kratos":
-			requiredBitSet[0] |= 1 << 2
+			requiredBitSet[0] |= 1 << 1
 			if err := func() error {
 				if err := s.Kratos.Decode(d); err != nil {
 					return err
@@ -34943,7 +34926,7 @@ func (s *PublicConfigAuth) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00000111,
+		0b00000011,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.

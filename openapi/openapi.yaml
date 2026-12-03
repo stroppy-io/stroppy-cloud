@@ -6245,20 +6245,15 @@ components:
           type: object
           required:
           - mode
-          - dev_users
           - kratos
-          description: 'How the SPA signs in: `kratos` (the normal mode, with or without development tokens
-            accepted beside it) or `dev` (a local stand without Kratos asks for a static token). `dev_users`
-            is true when the installation accepts static development tokens additionally; the SPA then
-            offers the token card under the Kratos form.'
+          description: How the SPA signs in; `kratos` (the normal mode) or `dev` (an installation without
+            Kratos asks for a static token).
           properties:
             mode:
               type: string
               enum:
               - kratos
               - dev
-            dev_users:
-              type: boolean
             kratos:
               type: object
               required:

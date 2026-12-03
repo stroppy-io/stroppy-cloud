@@ -5104,7 +5104,7 @@ vscode-languageserver-protocol@3.18.4:
     vscode-jsonrpc "9.0.3"
     vscode-languageserver-types "3.18.4"
 
-vscode-languageserver-protocol@3.18.7, vscode-languageserver-protocol@~3.18.4:
+vscode-languageserver-protocol@~3.18.4:
   version "3.18.7"
   resolved "https://registry.yarnpkg.com/vscode-languageserver-protocol/-/vscode-languageserver-protocol-3.18.7.tgz#71cd63672951ffd3af741bd430d2585c2d48b5b5"
   integrity sha512-5oItSZDTTehe0zXzwJCFUMso6RfUb2FWVTFfQxAesV3nTbkY1hjW3O6q8872M9TACEXFcALaU5xU37sGudYI8g==

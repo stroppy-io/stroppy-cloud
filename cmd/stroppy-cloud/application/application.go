@@ -161,7 +161,7 @@ func (a *Application) handler() (http.Handler, error) {
 			xlog.String("issuer", a.cfg.Auth.Issuer))
 	}
 
-	if a.authMode.DevUsers {
+	if a.authMode.Mode == modeDev {
 		dev, err := newDevVerifier(&a.cfg.Dev, a.services.Profiles, a.services.Tenants, a.log)
 		if err != nil {
 			return nil, err
@@ -169,21 +169,15 @@ func (a *Application) handler() (http.Handler, error) {
 
 		chain.dev = dev
 
-		a.log.Warn(devWarning(a.authMode.Kratos), xlog.Int("users", len(a.cfg.Dev.Users)))
+		a.log.Warn(devWarning, xlog.Int("users", len(a.cfg.Dev.Users)))
 	}
 
 	return a.httpHandler(chain)
 }
 
-// devWarning names the exposure development tokens bring: the only way in,
-// or accepted beside the Kratos sign-in.
-func devWarning(besideKratos bool) string {
-	if besideKratos {
-		return "DEV USERS: static tokens are accepted beside the Kratos sign-in — never expose this installation"
-	}
-
-	return "DEV MODE: static tokens log in, Kratos is not asked — never expose this installation"
-}
+// devWarning names the exposure development tokens bring: the tokens are
+// the passwords, and dev mode has no other sign-in.
+const devWarning = "DEV MODE: static tokens log in, Kratos is not asked — never expose this installation"
 
 // httpHandler is the transport over an already-built verifier: the API
 // server, the SPA and the probes. Tests build it with a verifier of their
@@ -230,7 +224,7 @@ func (a *Application) httpHandler(verifier api.Verifier) (http.Handler, error) {
 		Live:      a.services.Projector,
 		Schemas:   a.services.Schemas,
 		Public: api.PublicConfig{
-			AuthMode: mode.Mode, DevUsers: mode.DevUsers, KratosPublicURL: a.cfg.Auth.KratosPublicURL,
+			AuthMode: mode.Mode, KratosPublicURL: a.cfg.Auth.KratosPublicURL,
 			TenantCreation: "anyone", PublicRating: true, Examples: true, DemoReportURL: a.cfg.DemoReportURL,
 			EmbedOrigins: a.cfg.HTTP.PublicCORSOrigins,
 		},
@@ -288,7 +282,6 @@ func (a *Application) publicConfig() http.Handler {
 	}
 	body, _ := json.Marshal(map[string]any{ //nolint:errcheck // static map
 		"auth_mode": mode.Mode,
-		"dev_users": mode.DevUsers,
 		"kratos":    map[string]string{"public_url": a.cfg.Auth.KratosPublicURL},
 		"version":   map[string]string{"version": buildVersion(), "commit": buildCommit()},
 	})

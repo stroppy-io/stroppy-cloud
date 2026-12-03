@@ -183,7 +183,7 @@ func loadConfig(environment xconf.Source) (*Config, error) {
 	}
 	// Development tokens are passwords: the start stops here, not at the
 	// first accepted request.
-	if err := devUsersRefusal(cfg.HTTP.Addr, cfg.Dev); err != nil {
+	if err := devUsersRefusal(cfg.Auth, cfg.HTTP.Addr, cfg.Dev); err != nil {
 		return nil, err
 	}
 	return &cfg, nil

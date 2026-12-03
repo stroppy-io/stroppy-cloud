@@ -3,45 +3,70 @@ package application
 import (
 	"strings"
 	"testing"
+
+	"github.com/stroppy-io/stroppy-cloud/internal/infrastructure/kratos"
 )
 
-// Development tokens are passwords: the server starts with them only on a
-// loopback listener, or with the stand's explicit flag — never on a
-// listener the world can reach.
+// Development tokens are passwords. Beside a Kratos sign-in they are a back
+// door and the start refuses them; alone (dev mode) they are allowed on a
+// loopback listener only — dev mode is local by definition.
 func TestDevUsersRefusal(t *testing.T) {
 	t.Parallel()
 
 	dev := DevConfig{Users: []string{"dev=dev@x"}}
+	kratos := AuthConfig{
+		KratosUpstream: "http://kratos:4433",
+		Config:         kratos.Config{JWKSFile: "/jwks.json"},
+	}
 	cases := []struct {
 		name    string
+		auth    AuthConfig
 		addr    string
 		dev     DevConfig
-		wantErr bool
+		wantErr string
 	}{
-		{name: "no tokens, any listener", addr: ":18347", dev: DevConfig{}},
-		{name: "tokens on every interface", addr: ":18347", dev: dev, wantErr: true},
-		{name: "tokens on 0.0.0.0", addr: "0.0.0.0:18347", dev: dev, wantErr: true},
-		{name: "tokens on a public name", addr: "cloud.stroppy.io:443", dev: dev, wantErr: true},
-		{name: "tokens on the empty listener", addr: "", dev: dev, wantErr: true},
-		{name: "tokens on 127.0.0.1", addr: "127.0.0.1:18347", dev: dev},
-		{name: "tokens on ::1", addr: "[::1]:18347", dev: dev},
-		{name: "tokens on localhost", addr: "localhost:18347", dev: dev},
+		{name: "no tokens, Kratos on any listener", auth: kratos, addr: ":18347", dev: DevConfig{}},
+		{name: "tokens beside Kratos are a back door", auth: kratos, addr: "127.0.0.1:18347", dev: dev, wantErr: "STROPPY_DEV_USERS"},
+		{name: "tokens on every interface in dev mode", addr: ":18347", dev: dev, wantErr: "STROPPY_HTTP_ADDR"},
+		{name: "tokens on 0.0.0.0 in dev mode", addr: "0.0.0.0:18347", dev: dev, wantErr: "STROPPY_HTTP_ADDR"},
+		{name: "tokens on a public name in dev mode", addr: "cloud.stroppy.io:443", dev: dev, wantErr: "STROPPY_HTTP_ADDR"},
+		{name: "tokens on the empty listener in dev mode", addr: "", dev: dev, wantErr: "STROPPY_HTTP_ADDR"},
+		{name: "tokens on 127.0.0.1 in dev mode", addr: "127.0.0.1:18347", dev: dev},
+		{name: "tokens on ::1 in dev mode", addr: "[::1]:18347", dev: dev},
+		{name: "tokens on localhost in dev mode", addr: "localhost:18347", dev: dev},
 		{name: "tokens on a loopback without a port", addr: "127.0.0.1", dev: dev},
-		{name: "tokens on every interface with the stand's flag", addr: ":18347", dev: DevConfig{Users: dev.Users, AllowNonLoopback: true}},
 	}
 
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 
-			err := devUsersRefusal(c.addr, c.dev)
-			if (err != nil) != c.wantErr {
-				t.Fatalf("addr %q: error %v, want error %v", c.addr, err, c.wantErr)
+			err := devUsersRefusal(c.auth, c.addr, c.dev)
+			if c.wantErr == "" {
+				if err != nil {
+					t.Fatalf("addr %q: unexpected error %v", c.addr, err)
+				}
+
+				return
 			}
 
-			if c.wantErr && !strings.Contains(err.Error(), "STROPPY_DEV_ALLOW_NON_LOOPBACK") {
-				t.Fatalf("the refusal must name the setting: %v", err)
+			if err == nil {
+				t.Fatalf("addr %q: want a refusal naming %s", c.addr, c.wantErr)
+			}
+
+			if !strings.Contains(err.Error(), c.wantErr) {
+				t.Fatalf("addr %q: %v does not name %s", c.addr, err, c.wantErr)
 			}
 		})
 	}
+
+	t.Run("the back-door refusal names both settings", func(t *testing.T) {
+		t.Parallel()
+
+		err := devUsersRefusal(kratos, "127.0.0.1:18347", dev)
+		if err == nil || !strings.Contains(err.Error(), "STROPPY_DEV_USERS") ||
+			!strings.Contains(err.Error(), "STROPPY_AUTH_KRATOS_UPSTREAM") {
+			t.Fatalf("want both settings named, got %v", err)
+		}
+	})
 }

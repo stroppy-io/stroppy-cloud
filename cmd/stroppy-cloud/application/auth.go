@@ -45,28 +45,31 @@ type AuthConfig struct {
 	KratosUpstream string `json:"kratos_upstream" schemapb:"default=http://localhost:4433" validate:"url"`
 }
 
-// DevConfig is the `dev` section: static development tokens. With Kratos
-// configured they are accepted beside the Kratos sign-in (scripts, the
-// local stand's seed); without it they are the only way in (dev mode).
+// DevConfig is the `dev` section: static development tokens, the whole
+// sign-in of an installation without Kratos (tests, a Kratos-less run).
+// With Kratos configured they are refused: a static token beside a real
+// sign-in is a back door.
 type DevConfig struct {
 	// Users are static bearer tokens, `token=email[=Display name]`. Any
 	// entry turns the tokens on; a token is a user.
 	// NEVER for a shared installation — the tokens are the passwords.
 	Users []string `json:"users,omitempty"`
-	// AllowNonLoopback accepts the tokens on an HTTP listener that is not
-	// loopback: the compose stand's explicit opt-in (its server listens on
-	// every interface inside the container). Never set in a deployment.
-	AllowNonLoopback bool `json:"allow_non_loopback,omitempty"`
 }
 
-// devUsersRefusal refuses development tokens on a listener the world can
-// reach: a static token is a password, and beside Kratos it would be
-// accepted silently. Loopback (127.0.0.1, ::1, localhost) is allowed, and
-// so is the stand's explicit flag; anything else stops the start-up with
-// the setting named.
-func devUsersRefusal(httpAddr string, dev DevConfig) error {
-	if !dev.Enabled() || dev.AllowNonLoopback {
+// Enabled reports whether development tokens are configured.
+func (c *DevConfig) Enabled() bool { return len(c.Users) > 0 }
+
+// devUsersRefusal stops the start when development tokens meet a Kratos
+// sign-in (the back door), or a listener the world can reach (dev mode is
+// local by definition: the tokens are passwords). Loopback — 127.0.0.1,
+// ::1, localhost — is the only listener dev mode may have.
+func devUsersRefusal(kratosConfig AuthConfig, httpAddr string, dev DevConfig) error {
+	if !dev.Enabled() {
 		return nil
+	}
+
+	if kratosConfig.KratosUpstream != "" && (kratosConfig.JWKSFile != "" || kratosConfig.JWKSURL != "") {
+		return errDevUsersBesideKratos
 	}
 
 	host := httpAddr
@@ -85,18 +88,21 @@ func devUsersRefusal(httpAddr string, dev DevConfig) error {
 	return fmt.Errorf("%w: the HTTP listener is %q", errDevUsersOnPublicListener, httpAddr)
 }
 
-// errDevUsersOnPublicListener stops the start: STROPPY_DEV_USERS are passwords
-// and a listener the world can reach would take them.
-var errDevUsersOnPublicListener = errors.New(
-	"dev users are refused: STROPPY_DEV_USERS are passwords and the HTTP listener is not loopback; " +
-		"bind STROPPY_HTTP_ADDR to 127.0.0.1 or ::1, or set STROPPY_DEV_ALLOW_NON_LOOPBACK=true on a local stand")
+// The two refusals of development tokens; each names the settings.
+var (
+	errDevUsersBesideKratos = errors.New(
+		"STROPPY_DEV_USERS is set while Kratos is configured (STROPPY_AUTH_KRATOS_UPSTREAM and a JWKS source): " +
+			"static tokens beside a real sign-in are a back door — unset STROPPY_DEV_USERS, or unset the Kratos " +
+			"settings for a Kratos-less installation")
+	errDevUsersOnPublicListener = errors.New(
+		"STROPPY_DEV_USERS are passwords and the HTTP listener is not loopback; " +
+			"bind STROPPY_HTTP_ADDR to 127.0.0.1 or ::1 for dev mode")
+)
 
-// Enabled reports whether development tokens are configured.
-func (c *DevConfig) Enabled() bool { return len(c.Users) > 0 }
-
-// authMode is the one decision of how the installation signs people in:
-// the proxy, the public config and the verifier chain all read it, so they
-// cannot disagree.
+// authMode is the one decision of how an installation signs people in: the
+// proxy, the public config and the verifier chain all read it, so they
+// cannot disagree. Kratos, or development tokens — never both (the start
+// refuses that).
 type authMode struct {
 	// Mode is what the public config reports: "kratos" or "dev".
 	Mode string
@@ -104,9 +110,6 @@ type authMode struct {
 	KratosUpstream string
 	// Kratos tells the verifier chain to verify session JWTs.
 	Kratos bool
-	// DevUsers tells the verifier chain to accept the static tokens and the
-	// public config to say so.
-	DevUsers bool
 }
 
 // The modes the public config reports.
@@ -116,13 +119,13 @@ const (
 )
 
 // resolveAuthMode: Kratos is configured with an upstream and a key source;
-// then it is the sign-in, mounted and reported, whether or not development
-// tokens are configured beside it. Without Kratos, development tokens are
-// dev mode. Without either, nothing can sign in and the verifier chain
-// refuses everything (the installation is misconfigured; the start-up log
-// of the Kratos verifier says it).
+// then it is the sign-in, mounted and reported. Without Kratos, development
+// tokens are dev mode. Without either, nothing can sign in and the verifier
+// chain refuses everything (the installation is misconfigured; the
+// start-up log says it).
 func resolveAuthMode(kratosConfig AuthConfig, devConfig DevConfig) authMode {
-	mode := authMode{DevUsers: devConfig.Enabled()}
+	mode := authMode{}
+
 	switch {
 	case kratosConfig.KratosUpstream != "" && (kratosConfig.JWKSFile != "" || kratosConfig.JWKSURL != ""):
 		mode.Mode, mode.KratosUpstream, mode.Kratos = modeKratos, kratosConfig.KratosUpstream, true

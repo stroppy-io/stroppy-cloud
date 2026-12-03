@@ -36,16 +36,19 @@ chmod 600 .env.compose
 make dev
 ```
 
-`STROPPY_DEV_USERS` (`token=email[=Display name],…`) adds static development
-tokens. With Kratos configured they are accepted **beside** the Kratos
-sign-in: the `/v1` proxy stays, the login page shows the Kratos form with a
-token card under it, and scripts (the stand's seed) sign in with a token.
-Without Kratos they are the only way in (`auth.mode: dev`). The server logs
-a warning either way: never expose such an installation — the tokens are the
-passwords. The server refuses to start with development tokens on an HTTP
-listener that is not loopback (`127.0.0.1`, `::1`, `localhost`): the compose
-stand's server listens on every interface inside its container, so the stand
-sets `STROPPY_DEV_ALLOW_NON_LOOPBACK=true` — a deployment must never set it.
+`STROPPY_DEV_USERS` (`token=email[=Display name],…`) turns an installation
+without Kratos into dev mode: static tokens are the only sign-in
+(`auth.mode: dev`), for tests and Kratos-less runs. With Kratos configured
+the server refuses to start (the error names `STROPPY_DEV_USERS` and the
+Kratos settings): a static token beside a real sign-in is a back door. Dev
+mode is local by definition — the server also refuses a non-loopback
+listener (`127.0.0.1`, `::1`, `localhost`) — and logs a warning: never expose
+such an installation, the tokens are the passwords. The compose stand is
+Kratos-only: `make stand-seed` (deployments/stand/seed.py) creates the
+identity `dev@stroppy.local` (name Dev, verified address, password
+`Stroppy-dev-2026!`, platform admin through `STROPPY_ADMIN_EMAILS`), makes it
+owner of the tenant `acme`, mints the CI token `stand-seed` and publishes the
+fixture packages — idempotent on rerun.
 
 Set Graphene's address and TLS mode alongside the token if using a different
 cluster. The token must authorize the server's tenant namespace management,

@@ -7,12 +7,13 @@ import (
 )
 
 // The auth mode is one decision for the proxy, the verifier chain and the
-// public config: every combination of Kratos settings and development
-// tokens resolves the same way wherever it is read.
+// public config: every allowed combination of Kratos settings and
+// development tokens resolves the same way wherever it is read.
 func TestResolveAuthMode(t *testing.T) {
 	t.Parallel()
 
 	const upstream = "http://kratos:4433"
+	kratosOnly := AuthConfig{KratosUpstream: upstream, Config: kratos.Config{JWKSFile: "/jwks.json"}}
 	cases := []struct {
 		name       string
 		auth       AuthConfig
@@ -20,31 +21,25 @@ func TestResolveAuthMode(t *testing.T) {
 		wantMode   string
 		wantProxy  string
 		wantKratos bool
-		wantDev    bool
 	}{
 		{
-			name: "kratos only", auth: AuthConfig{KratosUpstream: upstream, Config: kratos.Config{JWKSFile: "/jwks.json"}},
+			name: "kratos only", auth: kratosOnly,
 			wantMode: "kratos", wantProxy: upstream, wantKratos: true,
-		},
-		{
-			name: "kratos and development tokens coexist",
-			auth: AuthConfig{KratosUpstream: upstream, Config: kratos.Config{JWKSFile: "/jwks.json"}}, dev: DevConfig{Users: []string{"dev=dev@x"}},
-			wantMode: "kratos", wantProxy: upstream, wantKratos: true, wantDev: true,
 		},
 		{
 			name: "development tokens only: dev mode, no proxy",
 			auth: AuthConfig{}, dev: DevConfig{Users: []string{"dev=dev@x"}},
-			wantMode: "dev", wantProxy: "", wantKratos: false, wantDev: true,
+			wantMode: "dev", wantProxy: "", wantKratos: false,
 		},
 		{
 			name: "nothing configured: kratos reported, no key source, no proxy",
 			auth: AuthConfig{}, dev: DevConfig{},
-			wantMode: "kratos", wantProxy: "", wantKratos: false, wantDev: false,
+			wantMode: "kratos", wantProxy: "", wantKratos: false,
 		},
 		{
-			name: "upstream without a key source is not kratos: dev when tokens exist",
-			auth: AuthConfig{KratosUpstream: "http://kratos:4433"}, dev: DevConfig{Users: []string{"dev=dev@x"}},
-			wantMode: "dev", wantProxy: "", wantKratos: false, wantDev: true,
+			name: "an upstream without a key source is not kratos: dev when tokens exist",
+			auth: AuthConfig{KratosUpstream: upstream}, dev: DevConfig{Users: []string{"dev=dev@x"}},
+			wantMode: "dev", wantProxy: "", wantKratos: false,
 		},
 	}
 
@@ -53,9 +48,8 @@ func TestResolveAuthMode(t *testing.T) {
 			t.Parallel()
 
 			got := resolveAuthMode(c.auth, c.dev)
-			if got.Mode != c.wantMode || got.KratosUpstream != c.wantProxy || got.Kratos != c.wantKratos ||
-				got.DevUsers != c.wantDev {
-				t.Fatalf("got %+v, want mode %q proxy %q kratos %v dev %v", got, c.wantMode, c.wantProxy, c.wantKratos, c.wantDev)
+			if got.Mode != c.wantMode || got.KratosUpstream != c.wantProxy || got.Kratos != c.wantKratos {
+				t.Fatalf("got %+v, want mode %q proxy %q kratos %v", got, c.wantMode, c.wantProxy, c.wantKratos)
 			}
 		})
 	}

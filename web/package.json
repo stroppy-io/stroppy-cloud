@@ -70,9 +70,8 @@
     "react-i18next": "^17.0.9",
     "sonner": "^2.0.7",
     "uplot": "1.6.32",
-    "vscode-jsonrpc": "10.0.2",
+    "vscode-jsonrpc": "9.0.3",
     "vscode-languageclient": "~10.1.2",
-    "vscode-languageserver-protocol": "3.18.7",
     "zod": "^4.4.3"
   },
   "devDependencies": {
@@ -87,5 +86,8 @@
     "typescript": "~5.8.3",
     "vite": "^7.2.7",
     "vitest": "^5.0.2"
+  },
+  "resolutions": {
+    "monaco-languageclient/vscode-languageserver-protocol": "3.18.4"
   }
 }

@@ -3,7 +3,7 @@ import { AuthCard } from '@components/auth/AuthCard'
 import { applyKratosErrors } from '@components/auth/kratos-errors'
 import { FlowNotes, OidcButtons, useAuthFlow } from '@components/auth/OidcButtons'
 import { ServerErrorAlert } from '@components/ServerErrorAlert'
-import { Alert, Button, Divider, Field, Input, Stack, Text } from '@grafana/ui'
+import { Alert, Button, Field, Input, Stack, Text } from '@grafana/ui'
 import { firstError, REWARD_EARLY } from '@helpers/form'
 import { login, setToken } from '@lib/auth'
 import { useForm } from '@tanstack/react-form'
@@ -20,14 +20,10 @@ import { z } from 'zod'
  */
 export function LoginPage({
   mode,
-  devUsers = false,
   next,
   flow: flowId,
 }: {
   mode: 'kratos' | 'dev'
-  // Development tokens are accepted beside Kratos: the token card shows
-  // under the form.
-  devUsers?: boolean
   next?: string
   flow?: string
 }) {
@@ -155,58 +151,41 @@ export function LoginPage({
           </Stack>
         </Stack>
       </form>
-      {/* Development tokens beside Kratos: one section of the same page. */}
-      {devUsers && (
-        <>
-          <Divider />
-          <Text variant="h6">{t('auth.login.devBesideTitle')}</Text>
-          <Text color="secondary">{t('auth.login.devBesideBody')}</Text>
-          <DevTokenFields onDone={done} autoFocus={false} />
-        </>
-      )}
     </AuthCard>
   )
 }
 
-/** A static token of STROPPY_DEV_USERS: the only way in (dev mode) or beside Kratos. */
-function DevTokenFields({ onDone, autoFocus }: { onDone: () => void; autoFocus: boolean }) {
-  const { t } = useTranslation()
-  const [token, setTokenState] = useState('')
-  return (
-    <form
-      onSubmit={(e) => {
-        e.preventDefault()
-        if (!token.trim()) return
-        setToken(token.trim())
-        toast.success(t('auth.login.devSet'))
-        onDone()
-      }}
-    >
-      <Stack direction="column" gap={1}>
-        <Field label={t('auth.login.devToken')} htmlFor="dev-token" required>
-          <Input
-            id="dev-token"
-            autoFocus={autoFocus}
-            value={token}
-            placeholder="dev"
-            onChange={(e) => setTokenState(e.currentTarget.value)}
-          />
-        </Field>
-        <Button type="submit">{t('auth.login.submit')}</Button>
-      </Stack>
-    </form>
-  )
-}
-
-/** Dev mode: the token is the whole login page. */
+/** Dev mode: a static token of STROPPY_DEV_USERS is the password. */
 function DevTokenCard({ onDone }: { onDone: () => void }) {
   const { t } = useTranslation()
+  const [token, setTokenState] = useState('')
   return (
     <AuthCard title={t('auth.login.devTitle')}>
       <Alert severity="info" title={t('auth.login.devTitle')}>
         {t('auth.login.devBody')}
       </Alert>
-      <DevTokenFields onDone={onDone} autoFocus />
+      <form
+        onSubmit={(e) => {
+          e.preventDefault()
+          if (!token.trim()) return
+          setToken(token.trim())
+          toast.success(t('auth.login.devSet'))
+          onDone()
+        }}
+      >
+        <Stack direction="column" gap={1}>
+          <Field label={t('auth.login.devToken')} htmlFor="dev-token" required>
+            <Input
+              id="dev-token"
+              autoFocus
+              value={token}
+              placeholder="dev"
+              onChange={(e) => setTokenState(e.currentTarget.value)}
+            />
+          </Field>
+          <Button type="submit">{t('auth.login.submit')}</Button>
+        </Stack>
+      </form>
     </AuthCard>
   )
 }

@@ -24119,10 +24119,8 @@ type PublicConfig struct {
 	// A public report (`/s/<token>`) of a real run that first-run screens offer as "what a result looks
 	// like"; absent when the installation has none.
 	DemoReportURL OptString `json:"demo_report_url"`
-	// How the SPA signs in: `kratos` (the normal mode, with or without development tokens accepted
-	// beside it) or `dev` (a local stand without Kratos asks for a static token). `dev_users` is true
-	// when the installation accepts static development tokens additionally; the SPA then offers the
-	// token card under the Kratos form.
+	// How the SPA signs in; `kratos` (the normal mode) or `dev` (an installation without Kratos asks for
+	// a static token).
 	Auth                PublicConfigAuth           `json:"auth"`
 	TenantCreation      PublicConfigTenantCreation `json:"tenant_creation"`
 	PublicRatingEnabled bool                       `json:"public_rating_enabled"`
@@ -24214,13 +24212,10 @@ func (s *PublicConfig) SetCommit(val OptString) {
 	s.Commit = val
 }
 
-// How the SPA signs in: `kratos` (the normal mode, with or without development tokens accepted
-// beside it) or `dev` (a local stand without Kratos asks for a static token). `dev_users` is true
-// when the installation accepts static development tokens additionally; the SPA then offers the
-// token card under the Kratos form.
+// How the SPA signs in; `kratos` (the normal mode) or `dev` (an installation without Kratos asks for
+// a static token).
 type PublicConfigAuth struct {
-	Mode     PublicConfigAuthMode `json:"mode"`
-	DevUsers bool                 `json:"dev_users"`
+	Mode PublicConfigAuthMode `json:"mode"`
 	// The origin the browser reaches Ory Kratos at.
 	Kratos PublicConfigAuthKratos `json:"kratos"`
 }
@@ -24228,11 +24223,6 @@ type PublicConfigAuth struct {
 // GetMode returns the value of Mode.
 func (s *PublicConfigAuth) GetMode() PublicConfigAuthMode {
 	return s.Mode
-}
-
-// GetDevUsers returns the value of DevUsers.
-func (s *PublicConfigAuth) GetDevUsers() bool {
-	return s.DevUsers
 }
 
 // GetKratos returns the value of Kratos.
@@ -24243,11 +24233,6 @@ func (s *PublicConfigAuth) GetKratos() PublicConfigAuthKratos {
 // SetMode sets the value of Mode.
 func (s *PublicConfigAuth) SetMode(val PublicConfigAuthMode) {
 	s.Mode = val
-}
-
-// SetDevUsers sets the value of DevUsers.
-func (s *PublicConfigAuth) SetDevUsers(val bool) {
-	s.DevUsers = val
 }
 
 // SetKratos sets the value of Kratos.

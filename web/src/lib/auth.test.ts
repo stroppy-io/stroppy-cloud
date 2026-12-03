@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { getAccessToken, getDevToken, hasSession, logout, setKratosBase, setToken } from './auth'
+import { getAccessToken, hasSession, logout, setKratosBase, setToken } from './auth'
 
 // whoami is Kratos's answer to "signed in?": the test decides it.
 function stubWhoami(ok: boolean, body: unknown = {}) {
@@ -17,16 +17,7 @@ describe('the session source', () => {
 
   afterEach(() => vi.unstubAllGlobals())
 
-  it('a typed development token is the bearer in every mode, and Kratos is not asked', async () => {
-    setToken('dev')
-    const fetchMock = stubWhoami(false)
-    expect(await getAccessToken()).toBe('dev')
-    expect(await hasSession('kratos')).toBe(true)
-    expect(await hasSession('dev')).toBe(true)
-    expect(fetchMock).not.toHaveBeenCalled()
-  })
-
-  it('kratos mode without a token asks Kratos: a cookie session is a session, a refusal is not', async () => {
+  it('kratos mode asks Kratos: a cookie session is a session, a refusal is not', async () => {
     stubWhoami(false)
     expect(await hasSession('kratos')).toBe(false)
 
@@ -36,16 +27,26 @@ describe('the session source', () => {
     expect(localStorage.getItem('stroppy.token')).toBe('jwt.from.kratos')
   })
 
-  it('dev mode needs no proof', async () => {
+  it('kratos mode never takes a typed token for a session', async () => {
+    setToken('dev')
     const fetchMock = stubWhoami(false)
+    expect(await hasSession('kratos')).toBe(false)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('dev mode needs no proof: the typed token is the bearer', async () => {
+    setKratosBase('')
+    const fetchMock = stubWhoami(false)
+    setToken('dev-alice')
     expect(await hasSession('dev')).toBe(true)
+    expect(await getAccessToken()).toBe('dev-alice')
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
-  it('logout forgets the development token with the session', async () => {
-    setToken('dev')
+  it('logout forgets the stored token with the session', async () => {
+    setToken('dev-alice')
     setKratosBase('')
     await logout()
-    expect(getDevToken()).toBe('')
+    expect(localStorage.getItem('stroppy.token')).toBeNull()
   })
 })

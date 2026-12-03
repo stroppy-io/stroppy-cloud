@@ -10,30 +10,25 @@ import (
 )
 
 // The public config, the /v1 proxy and the accepted tokens agree for every
-// way an installation can be configured: what the config says is what the
-// door does. Kratos stands in as a server that answers every request.
+// way an installation may be configured — Kratos, or development tokens,
+// never both (that combination refuses to start, TestDevUsersRefusal): what
+// the config says is what the door does. Kratos stands in as a server that
+// answers every request.
 func TestE2EAuthModeAgreement(t *testing.T) {
-	dev := []string{"dev-alice=alice@stroppy.local=Alice"}
-
 	cases := []struct {
 		name      string
 		opts      e2eOptions
 		mode      string
-		devUsers  bool
 		proxy     bool
 		devTokens bool
 	}{
 		{
 			name: "development tokens only: dev mode, no proxy, tokens sign in",
-			opts: e2eOptions{DevUsers: dev}, mode: "dev", devUsers: true, proxy: false, devTokens: true,
+			opts: e2eOptions{DevUsers: []string{"dev-alice=alice@stroppy.local=Alice"}}, mode: "dev", proxy: false, devTokens: true,
 		},
 		{
 			name: "kratos only: the proxy, no development tokens",
-			opts: e2eOptions{JWTKeys: true}, mode: "kratos", devUsers: false, proxy: true, devTokens: false,
-		},
-		{
-			name: "kratos with development tokens beside it: the proxy stays, tokens sign in too",
-			opts: e2eOptions{JWTKeys: true, DevUsers: dev}, mode: "kratos", devUsers: true, proxy: true, devTokens: true,
+			opts: e2eOptions{JWTKeys: true}, mode: "kratos", proxy: true, devTokens: false,
 		},
 	}
 
@@ -53,13 +48,12 @@ func TestE2EAuthModeAgreement(t *testing.T) {
 
 			var cfg struct {
 				Auth struct {
-					Mode     string `json:"mode"`
-					DevUsers bool   `json:"dev_users"`
+					Mode string `json:"mode"`
 				} `json:"auth"`
 			}
 			e.want(e.req(http.MethodGet, "/api/v1/public/config", nil, ""), http.StatusOK, &cfg)
-			if cfg.Auth.Mode != c.mode || cfg.Auth.DevUsers != c.devUsers {
-				t.Fatalf("public config: mode %q dev_users %v, want %q %v", cfg.Auth.Mode, cfg.Auth.DevUsers, c.mode, c.devUsers)
+			if cfg.Auth.Mode != c.mode {
+				t.Fatalf("public config: mode %q, want %q", cfg.Auth.Mode, c.mode)
 			}
 
 			// The proxy is mounted exactly when the config says kratos: a
