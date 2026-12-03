@@ -6,6 +6,8 @@
 // before the upgrade and echoes only its own protocol name
 // (internal/transport/wstoken).
 
+import { LspRefused } from './connection'
+
 // PROTO is the door's subprotocol: the one name the server echoes back.
 export const PROTO = 'stroppy.v1'
 
@@ -36,4 +38,35 @@ export function bumpManifest(packStar: string, version: string): string {
   const m = /\bversion\s*=\s*"([^"]*)"/.exec(packStar)
   if (!m) throw new Error('pack.star has no version field')
   return `${packStar.slice(0, m.index)}version = "${version}"${packStar.slice(m.index + m[0].length)}`
+}
+
+const OPEN_TIMEOUT_MS = 15_000
+
+// doorSocket opens the door and resolves on the upgrade's answer: the
+// browser sends nothing before the socket is open (a send on a connecting
+// socket throws), and a refusal (401, 403, 404) is the error event.
+export function doorSocket(
+  url: string,
+  token: string,
+  timeoutMs = OPEN_TIMEOUT_MS
+): Promise<WebSocket> {
+  return new Promise((resolve, reject) => {
+    const socket = new WebSocket(url, offerProtocols(token))
+    const timer = setTimeout(() => {
+      socket.close()
+      reject(new Error(`the language server did not answer within ${timeoutMs} ms`))
+    }, timeoutMs)
+    socket.addEventListener('open', () => {
+      clearTimeout(timer)
+      resolve(socket)
+    })
+    socket.addEventListener('error', () => {
+      clearTimeout(timer)
+      reject(new LspRefused())
+    })
+    socket.addEventListener('close', (event) => {
+      clearTimeout(timer)
+      reject(new LspRefused(event.code))
+    })
+  })
 }

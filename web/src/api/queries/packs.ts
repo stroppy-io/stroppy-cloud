@@ -42,15 +42,35 @@ export const packQueries = {
 export const packMutations = {
   publish: (slug: string) =>
     mutationOptions({
-      mutationFn: (
-        body: Paths['/api/v1/t/{slug}/packs:publish']['post']['requestBody']['content']['application/json']
-      ) => unwrap(api.POST('/api/v1/t/{slug}/packs:publish', { params: { path: { slug } }, body })),
+      mutationFn: (body: PublishBody) =>
+        unwrap(api.POST('/api/v1/t/{slug}/packs:publish', { params: { path: { slug } }, body })),
       meta: { invalidate: [...keys.t(slug), 'packs'] },
     }),
   check: (slug: string) =>
     mutationOptions({
-      mutationFn: (
-        body: Paths['/api/v1/t/{slug}/packs:check']['post']['requestBody']['content']['application/json']
-      ) => unwrap(api.POST('/api/v1/t/{slug}/packs:check', { params: { path: { slug } }, body })),
+      mutationFn: (body: CheckBody) =>
+        unwrap(api.POST('/api/v1/t/{slug}/packs:check', { params: { path: { slug } }, body })),
     }),
 }
+
+export type PublishBody =
+  Paths['/api/v1/t/{slug}/packs:publish']['post']['requestBody']['content']['application/json']
+export type CheckBody =
+  Paths['/api/v1/t/{slug}/packs:check']['post']['requestBody']['content']['application/json']
+export type PackClosure = Schemas['PackClosure']
+
+// The same verbs outside React hooks: the pack editor's workbench runs
+// them from VS Code commands, where no hook is in reach.
+export const publishPack = (slug: string, body: PublishBody): Promise<PackPublishResult> =>
+  unwrap(api.POST('/api/v1/t/{slug}/packs:publish', { params: { path: { slug } }, body }))
+
+export const checkPack = (slug: string, body: CheckBody): Promise<PackPublishResult> =>
+  unwrap(api.POST('/api/v1/t/{slug}/packs:check', { params: { path: { slug } }, body }))
+
+export const resolvePack = (slug: string, pkg: string): Promise<PackClosure> =>
+  unwrap(
+    api.POST('/api/v1/t/{slug}/packs:resolve', {
+      params: { path: { slug } },
+      body: { package: pkg },
+    })
+  )

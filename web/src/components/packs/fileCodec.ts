@@ -43,6 +43,18 @@ export function decodeFiles(files: Record<string, PublishFile>): DecodedFiles {
   return { texts, binaries }
 }
 
+export function decodeBytes(b64: string): Uint8Array {
+  return Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))
+}
+
+// decodeFileBytes is every file of a version as its bytes, by path: what
+// the editor's file system serves.
+export function decodeFileBytes(files: Record<string, PublishFile>): Record<string, Uint8Array> {
+  const out: Record<string, Uint8Array> = {}
+  for (const [path, file] of Object.entries(files)) out[path] = decodeBytes(file.content)
+  return out
+}
+
 export function decodeBase64(b64: string): string {
   const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))
   return new TextDecoder().decode(bytes)

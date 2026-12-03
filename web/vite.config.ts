@@ -91,6 +91,27 @@ function precompress(): Plugin {
   }
 }
 
+// The pack editor's workbench (monaco-vscode-api) lives in a shadow root so
+// VS Code's styles and the application's never meet. For that the
+// workbench's css must arrive as strings, not as <style> tags in the page
+// head: the api injects them into the shadow root itself.
+function vscodeCssAsString(): Plugin {
+  return {
+    name: 'load-vscode-css-as-string',
+    enforce: 'pre',
+    async resolveId(source, importer, options) {
+      const resolved = await this.resolve(source, importer, options)
+      if (
+        !resolved ||
+        !/node_modules\/(@codingame\/monaco-vscode|vscode|monaco-editor).*\.css$/.test(resolved.id)
+      ) {
+        return undefined
+      }
+      return { ...resolved, id: `${resolved.id}?inline` }
+    },
+  }
+}
+
 // Port 5173 is the origin registered for the IAM "cloud web (dev)" client.
 export default defineConfig({
   plugins: [
@@ -103,13 +124,32 @@ export default defineConfig({
     react(),
     bootCanvas(),
     precompress(),
+    vscodeCssAsString(),
   ],
+  // The workbench's workers are ES modules.
+  worker: { format: 'es' },
+  test: {
+    server: {
+      deps: {
+        // The api's modules import css; under Vitest they go through Vite.
+        inline: ['@codingame/monaco-vscode-'],
+      },
+    },
+  },
   resolve: {
+    // The api, the client and the overrides all import `vscode`: one copy.
+    dedupe: ['vscode'],
     alias: {
       // Exported under the `browser` condition only; vitest's node resolver needs the file.
       'vscode-jsonrpc/browser': path.resolve(
         __dirname,
         'node_modules/vscode-jsonrpc/lib/browser/main.js'
+      ),
+      // xterm's ligature addon (the workbench's terminal) imports node's
+      // diagnostics_channel by named exports the browser stub lacks.
+      'node:diagnostics_channel': path.resolve(
+        __dirname,
+        'src/components/packs/ide/node-diagnostics-channel.ts'
       ),
       '@': path.resolve(__dirname, './src'),
       '@app': path.resolve(__dirname, './src/app'),

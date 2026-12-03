@@ -439,10 +439,39 @@
   dependencies:
     "@codingame/monaco-vscode-api" "37.6.1"
 
-"@codingame/monaco-vscode-editor-api@37.6.1":
+"@codingame/monaco-vscode-bulk-edit-service-override@37.6.1":
+  version "37.6.1"
+  resolved "https://registry.yarnpkg.com/@codingame/monaco-vscode-bulk-edit-service-override/-/monaco-vscode-bulk-edit-service-override-37.6.1.tgz#87abe2c10c60715f5eab39a717a0e700f5caeb35"
+  integrity sha512-WXYc/YlCr0VJS2MxkypYlW0i/fjXj0HRkr+sk8S0jC+Al9n1QZejLGblQlFgQGHkLgLeJ2Hs3rF7vp+NecSm+w==
+  dependencies:
+    "@codingame/monaco-vscode-api" "37.6.1"
+
+"@codingame/monaco-vscode-configuration-service-override@^37.6.0":
+  version "37.6.1"
+  resolved "https://registry.yarnpkg.com/@codingame/monaco-vscode-configuration-service-override/-/monaco-vscode-configuration-service-override-37.6.1.tgz#564ebfccc51f0579036c5b1f241a0415f5681324"
+  integrity sha512-ZdEeY2qSFwnRoyB9LCse2UJ7sjdh3/t46HZPi0q/OiMKAeA5/4FYTf9Mr5HZfvfOQpkADc5yfRvZxu/rAylX5w==
+  dependencies:
+    "@codingame/monaco-vscode-api" "37.6.1"
+    "@codingame/monaco-vscode-files-service-override" "37.6.1"
+
+"@codingame/monaco-vscode-dialogs-service-override@37.6.1":
+  version "37.6.1"
+  resolved "https://registry.yarnpkg.com/@codingame/monaco-vscode-dialogs-service-override/-/monaco-vscode-dialogs-service-override-37.6.1.tgz#ef6fa538a243339ad66d7ac729eddaab0bebb6ad"
+  integrity sha512-E9upJS6EMei4M5BacGXWZbvmQwq09QwToBCpe3F3SixQZVcDDusEur/aDi+cmmwSSq154NNDTiVYRALYVqiWbA==
+  dependencies:
+    "@codingame/monaco-vscode-api" "37.6.1"
+
+"@codingame/monaco-vscode-editor-api@37.6.1", "@codingame/monaco-vscode-editor-api@^37.6.0":
   version "37.6.1"
   resolved "https://registry.yarnpkg.com/@codingame/monaco-vscode-editor-api/-/monaco-vscode-editor-api-37.6.1.tgz#95a06207bf4201e0de7aa81a46f9250572f834e7"
   integrity sha512-nm9sc9+88u47C5vsD1bvReMEbvrfpdcf87OBUbtrcJ++YXlVcgoBs8BckACZmnC32VeUC1IQomdDB9kpM6uhHg==
+  dependencies:
+    "@codingame/monaco-vscode-api" "37.6.1"
+
+"@codingame/monaco-vscode-editor-service-override@^37.6.0":
+  version "37.6.1"
+  resolved "https://registry.yarnpkg.com/@codingame/monaco-vscode-editor-service-override/-/monaco-vscode-editor-service-override-37.6.1.tgz#801943ef7f1b8d5551a547cccc42701b408b7d43"
+  integrity sha512-4nFx36StsD2lNeZc72NHqCGlP7xlAWTxxWoqahgJfwb2X2FHduCO+3X8tM+X/9bm8+6yA8d18Ji37IUK5OQIUA==
   dependencies:
     "@codingame/monaco-vscode-api" "37.6.1"
 
@@ -453,7 +482,14 @@
   dependencies:
     "@codingame/monaco-vscode-api" "37.6.1"
 
-"@codingame/monaco-vscode-extensions-service-override@37.6.1":
+"@codingame/monaco-vscode-explorer-service-override@37.6.1":
+  version "37.6.1"
+  resolved "https://registry.yarnpkg.com/@codingame/monaco-vscode-explorer-service-override/-/monaco-vscode-explorer-service-override-37.6.1.tgz#962fda1ca00abb95414177264f736beeeb89c438"
+  integrity sha512-Oh3tKQu1U1FTTP7wbMZKnUCrW1h+O4iWjA6q6483gbClmVHND/tKMrAYTixMGJRA8G/c9+X5sajGpHY9pLXijg==
+  dependencies:
+    "@codingame/monaco-vscode-api" "37.6.1"
+
+"@codingame/monaco-vscode-extensions-service-override@37.6.1", "@codingame/monaco-vscode-extensions-service-override@^37.6.0":
   version "37.6.1"
   resolved "https://registry.yarnpkg.com/@codingame/monaco-vscode-extensions-service-override/-/monaco-vscode-extensions-service-override-37.6.1.tgz#2b9501d6b845c25738259057f6b1834d4fa4f006"
   integrity sha512-s8ANOIqL0FtQk5P6M9gkP4Y3ABC5LlTZr7OBxK/LCL1IEyediTCcHs4uN7kFjqebIiw2BxaSQ682UzuRcnyAnA==
@@ -461,7 +497,7 @@
     "@codingame/monaco-vscode-api" "37.6.1"
     "@codingame/monaco-vscode-files-service-override" "37.6.1"
 
-"@codingame/monaco-vscode-files-service-override@37.6.1":
+"@codingame/monaco-vscode-files-service-override@37.6.1", "@codingame/monaco-vscode-files-service-override@^37.6.0":
   version "37.6.1"
   resolved "https://registry.yarnpkg.com/@codingame/monaco-vscode-files-service-override/-/monaco-vscode-files-service-override-37.6.1.tgz#88cab0b36dae97a3d97d67586e35ab09010d9220"
   integrity sha512-e+VAoSYGowJQDdcyp1Uw0yCLYqkCvDnJMa9fa+xekcRnAswOYb8MVp4YaHF4vED2rgZ5TxWpCIwdXDAztLuGnQ==
@@ -475,10 +511,210 @@
   dependencies:
     "@codingame/monaco-vscode-api" "37.6.1"
 
+"@codingame/monaco-vscode-json-default-extension@37.6.1":
+  version "37.6.1"
+  resolved "https://registry.yarnpkg.com/@codingame/monaco-vscode-json-default-extension/-/monaco-vscode-json-default-extension-37.6.1.tgz#df2c6f75583db3dd30b7038d3d2aedcd7ad63f52"
+  integrity sha512-t+mqSaA3257qnPgSczC4AuxdmcADeKGgB5yS4KGsl4Oz78nL3fCohiXpRj6CqxDHEk15GS3M68YlO0hDJYCH8Q==
+  dependencies:
+    "@codingame/monaco-vscode-api" "37.6.1"
+
+"@codingame/monaco-vscode-json-language-features-default-extension@37.6.1":
+  version "37.6.1"
+  resolved "https://registry.yarnpkg.com/@codingame/monaco-vscode-json-language-features-default-extension/-/monaco-vscode-json-language-features-default-extension-37.6.1.tgz#9128628fca957a9a9e80d3ffbfe3dd8cc7ce757f"
+  integrity sha512-k1gszc20itrA5Hfit3c0eHAqaA0dYCu+ItlMzr5HEswYgz2UU6zjB5ScWFR7x7b8mrxjYoa1mKhiHMrW2+8ykQ==
+  dependencies:
+    "@codingame/monaco-vscode-api" "37.6.1"
+
+"@codingame/monaco-vscode-katex-common@37.6.1":
+  version "37.6.1"
+  resolved "https://registry.yarnpkg.com/@codingame/monaco-vscode-katex-common/-/monaco-vscode-katex-common-37.6.1.tgz#47bd00b6754929826414f74e928cac4449c4a67c"
+  integrity sha512-Tbnt4euu8SOd/iczvTG+f4LXTuh7xF1z78MevYiGF14ZUXqTI4gYClwGfbaVhujiGkNProPXMrjdzgeXTVfoYA==
+  dependencies:
+    "@codingame/monaco-vscode-api" "37.6.1"
+    katex "0.16.45"
+
+"@codingame/monaco-vscode-keybindings-service-override@37.6.1":
+  version "37.6.1"
+  resolved "https://registry.yarnpkg.com/@codingame/monaco-vscode-keybindings-service-override/-/monaco-vscode-keybindings-service-override-37.6.1.tgz#a923ffc289cef05bff6d73c871a6c71c550ad0e9"
+  integrity sha512-EH8xdvernLYT+Qk9s8vX6fXogJ6vh/0LW1oJNT4qHKGGh4/yfoL421y5C9TP5krO+uoIPRj6dm0aky3f98ProA==
+  dependencies:
+    "@codingame/monaco-vscode-api" "37.6.1"
+    "@codingame/monaco-vscode-files-service-override" "37.6.1"
+
+"@codingame/monaco-vscode-language-pack-cs@^37.6.0":
+  version "37.6.1"
+  resolved "https://registry.yarnpkg.com/@codingame/monaco-vscode-language-pack-cs/-/monaco-vscode-language-pack-cs-37.6.1.tgz#5e564bd166aa9fd6b7d94167177a7376d18e6739"
+  integrity sha512-03xKcUmYeMJHVpULoYP8WFZDo9gvHp9WpNnZ9pOJdwpmdrZ2+Mjq+aZzon7gscFEjMjBy5zd7UXSwdmKL/MNdg==
+  dependencies:
+    "@codingame/monaco-vscode-api" "37.6.1"
+
+"@codingame/monaco-vscode-language-pack-de@^37.6.0":
+  version "37.6.1"
+  resolved "https://registry.yarnpkg.com/@codingame/monaco-vscode-language-pack-de/-/monaco-vscode-language-pack-de-37.6.1.tgz#c5be6f86c85bae521757acaa8c9d545964882e8d"
+  integrity sha512-OqBZ5+Xuc9ZMVSsRixJni3/5cRIULSBaeAtwm/iGZk1t6uSWaI0MKSPMj2puZ6tznXaxrxC2Z1PTasmw5PXlPQ==
+  dependencies:
+    "@codingame/monaco-vscode-api" "37.6.1"
+
+"@codingame/monaco-vscode-language-pack-es@^37.6.0":
+  version "37.6.1"
+  resolved "https://registry.yarnpkg.com/@codingame/monaco-vscode-language-pack-es/-/monaco-vscode-language-pack-es-37.6.1.tgz#fff2f2da49546378fa8d6b79148db6300a0a4a07"
+  integrity sha512-soyE21z6mOfIz8zWMPSULKuydjCi81EYFGrn/qbewMlGgclQ7swgciIm3HzkgpdxZBjMS6YNGM1Yjh2uInK2aA==
+  dependencies:
+    "@codingame/monaco-vscode-api" "37.6.1"
+
+"@codingame/monaco-vscode-language-pack-fr@^37.6.0":
+  version "37.6.1"
+  resolved "https://registry.yarnpkg.com/@codingame/monaco-vscode-language-pack-fr/-/monaco-vscode-language-pack-fr-37.6.1.tgz#58d733e92bdf635c60939dde6616deeb2f897385"
+  integrity sha512-X73+O7yGZC6djCjboH5KGdbjMKh+50xOTBl8ewyuMUkpU4jXYLQ8RhaEFl2Wd+jybhSf9mE/0QrqFhbdYi9JnQ==
+  dependencies:
+    "@codingame/monaco-vscode-api" "37.6.1"
+
+"@codingame/monaco-vscode-language-pack-it@^37.6.0":
+  version "37.6.1"
+  resolved "https://registry.yarnpkg.com/@codingame/monaco-vscode-language-pack-it/-/monaco-vscode-language-pack-it-37.6.1.tgz#3c820494a5574492721ef4f23a64ca2ceacabf93"
+  integrity sha512-NlzoenzxIvpWcBhJFMXIeljeXH+UBKLWy1s3s7xmY7HA548iEa+Cw6abamNBv82mkCpx1MAVmvq07MAH/TZAgQ==
+  dependencies:
+    "@codingame/monaco-vscode-api" "37.6.1"
+
+"@codingame/monaco-vscode-language-pack-ja@^37.6.0":
+  version "37.6.1"
+  resolved "https://registry.yarnpkg.com/@codingame/monaco-vscode-language-pack-ja/-/monaco-vscode-language-pack-ja-37.6.1.tgz#620e8cb1159ade5e85db70f6a95de0ac32045686"
+  integrity sha512-V6shDVTmAxQP6NAFD1B52fqXXIxnPci4k7k5M7Hha6CwPXtfI0FvtdMyq8wTXZDLoTgG1vT+Ul7Hi7fAFDdVYw==
+  dependencies:
+    "@codingame/monaco-vscode-api" "37.6.1"
+
+"@codingame/monaco-vscode-language-pack-ko@^37.6.0":
+  version "37.6.1"
+  resolved "https://registry.yarnpkg.com/@codingame/monaco-vscode-language-pack-ko/-/monaco-vscode-language-pack-ko-37.6.1.tgz#f04a3923f74b9a8730eed4ce224ded42b9863504"
+  integrity sha512-qjysL8dBVaaUCoPYYPxn9ozqqkXyP7RW4HNTYc2eblwyQhMhz+YZ1CUlW7NF9/Vo7ESHoeKvVTBMj+T69kD/mQ==
+  dependencies:
+    "@codingame/monaco-vscode-api" "37.6.1"
+
+"@codingame/monaco-vscode-language-pack-pl@^37.6.0":
+  version "37.6.1"
+  resolved "https://registry.yarnpkg.com/@codingame/monaco-vscode-language-pack-pl/-/monaco-vscode-language-pack-pl-37.6.1.tgz#b01b38de94927d39ddcf72a7988a44a60e566185"
+  integrity sha512-vxVgHQSX9qC4EjwXLLtePaQbzV7szFCNEQcPg+LuoXaSbAcRRF0Wb+qwXxUJbFO2b4Lkz3i6vZjWf0cWT59Qvg==
+  dependencies:
+    "@codingame/monaco-vscode-api" "37.6.1"
+
+"@codingame/monaco-vscode-language-pack-pt-br@^37.6.0":
+  version "37.6.1"
+  resolved "https://registry.yarnpkg.com/@codingame/monaco-vscode-language-pack-pt-br/-/monaco-vscode-language-pack-pt-br-37.6.1.tgz#d8f3b0ac09ba3dc1187cd10ee5d669bbd2278d56"
+  integrity sha512-aZDDLkLMsWBg0JbVTzxNx6UlT9D8rKypW75KfckldpxHYbpz34yf72geEL4GH+6OLslhgO51C1pjjme9ybhO5g==
+  dependencies:
+    "@codingame/monaco-vscode-api" "37.6.1"
+
+"@codingame/monaco-vscode-language-pack-qps-ploc@^37.6.0":
+  version "37.6.1"
+  resolved "https://registry.yarnpkg.com/@codingame/monaco-vscode-language-pack-qps-ploc/-/monaco-vscode-language-pack-qps-ploc-37.6.1.tgz#7c46eb2a0619f1c320be025135d35d288b0aac2c"
+  integrity sha512-s172dV3SiLFrIW9I0eRZ6Yq0+erbvFbiC5gfeE3LI//bSixvrhVeBMy69lnX6pwrn+NHSf9XzEm31fulsKaIGA==
+  dependencies:
+    "@codingame/monaco-vscode-api" "37.6.1"
+
+"@codingame/monaco-vscode-language-pack-ru@^37.6.0":
+  version "37.6.1"
+  resolved "https://registry.yarnpkg.com/@codingame/monaco-vscode-language-pack-ru/-/monaco-vscode-language-pack-ru-37.6.1.tgz#fa4fe7610dc8603f28d4d8321c3f5fd16c4e47a3"
+  integrity sha512-VEhpZflrDeVbTQE/gREwDpbagckYg1GqAsFOmoz+tzGcFRqVL/2d/YX5t0mqZlkKG53oeihFF6sWzPNUpSOOCQ==
+  dependencies:
+    "@codingame/monaco-vscode-api" "37.6.1"
+
+"@codingame/monaco-vscode-language-pack-tr@^37.6.0":
+  version "37.6.1"
+  resolved "https://registry.yarnpkg.com/@codingame/monaco-vscode-language-pack-tr/-/monaco-vscode-language-pack-tr-37.6.1.tgz#9da6e221e738097efc9b06e3d1fc44015943c055"
+  integrity sha512-FYox4g18IqqxlPP3NGvt+rmzthYK2pRfwCS9AdA5lSyZW/TVxIK3asJEqdQVZCSJFPQ3Y6nCtlf1wgj7pcYHnw==
+  dependencies:
+    "@codingame/monaco-vscode-api" "37.6.1"
+
+"@codingame/monaco-vscode-language-pack-zh-hans@^37.6.0":
+  version "37.6.1"
+  resolved "https://registry.yarnpkg.com/@codingame/monaco-vscode-language-pack-zh-hans/-/monaco-vscode-language-pack-zh-hans-37.6.1.tgz#94722fa3465899af64562aa76ec3b0745290b839"
+  integrity sha512-/JKxRraVzGjgxDzSXHGHR9ZsS+pxKd6MvkUSrRaCSAtlKV4GkYtxISUMc0Ku9G+LXwAQyo8FEFPTPMHiemWh7g==
+  dependencies:
+    "@codingame/monaco-vscode-api" "37.6.1"
+
+"@codingame/monaco-vscode-language-pack-zh-hant@^37.6.0":
+  version "37.6.1"
+  resolved "https://registry.yarnpkg.com/@codingame/monaco-vscode-language-pack-zh-hant/-/monaco-vscode-language-pack-zh-hant-37.6.1.tgz#a4e37ccc3bd5865509ec78025136e6d633b92454"
+  integrity sha512-o4oERCc1G9J7LHwV2+eQQpoSgGOz8Nn/lpUp2+rU9d8Vy1V2a1HJbL4kLirYz/RTn289mVxNkdFXSKXjBy5O4w==
+  dependencies:
+    "@codingame/monaco-vscode-api" "37.6.1"
+
+"@codingame/monaco-vscode-languages-service-override@^37.6.0":
+  version "37.6.1"
+  resolved "https://registry.yarnpkg.com/@codingame/monaco-vscode-languages-service-override/-/monaco-vscode-languages-service-override-37.6.1.tgz#54f2ca5c1690051d8a2b26810e18cba0448fcb52"
+  integrity sha512-tWBKrRJ5wMNK+LLBnk38z+fjiXKSFRI6ofraNAJavYThaj0WFCKQJGOMI5GO8BYhzP38h6OQul+sUWMwJ9ZZqA==
+  dependencies:
+    "@codingame/monaco-vscode-api" "37.6.1"
+    "@codingame/monaco-vscode-files-service-override" "37.6.1"
+
 "@codingame/monaco-vscode-layout-service-override@37.6.1":
   version "37.6.1"
   resolved "https://registry.yarnpkg.com/@codingame/monaco-vscode-layout-service-override/-/monaco-vscode-layout-service-override-37.6.1.tgz#776e62951697fcd46abb4eada0857c9f3aed07d6"
   integrity sha512-LCNwOHcmQeWewcVvIHoLQR8mOP3aDuovCq3uazr3tiO7CP9SRDya44gzDLmmafYcOSTwL1/bAnjLnTj8aWXa6g==
+  dependencies:
+    "@codingame/monaco-vscode-api" "37.6.1"
+
+"@codingame/monaco-vscode-lifecycle-service-override@37.6.1":
+  version "37.6.1"
+  resolved "https://registry.yarnpkg.com/@codingame/monaco-vscode-lifecycle-service-override/-/monaco-vscode-lifecycle-service-override-37.6.1.tgz#0e55bca56a1dc1c2132bd56911826e26d02da04d"
+  integrity sha512-3wlNrzvNUJ0gQht2uKRkrISv4LsQvaVQly6X5ojb1T+8ooG03BLLNxH2cOecJd/UP/QNT2fPGMEcGgm/yyChQA==
+  dependencies:
+    "@codingame/monaco-vscode-api" "37.6.1"
+
+"@codingame/monaco-vscode-localization-service-override@^37.6.0":
+  version "37.6.1"
+  resolved "https://registry.yarnpkg.com/@codingame/monaco-vscode-localization-service-override/-/monaco-vscode-localization-service-override-37.6.1.tgz#dc85f26b812448da2d5fdc08c1985f563bcff3fa"
+  integrity sha512-fT7tWUuJTm6SKKa5aHY1smaeZPBZ3YYxurRqCMNGcdsxqG2s6vdl9szKix3UdcPqrZXJqDETZSFT6K1vt3gN1Q==
+  dependencies:
+    "@codingame/monaco-vscode-api" "37.6.1"
+
+"@codingame/monaco-vscode-log-service-override@^37.6.0":
+  version "37.6.1"
+  resolved "https://registry.yarnpkg.com/@codingame/monaco-vscode-log-service-override/-/monaco-vscode-log-service-override-37.6.1.tgz#f546dc660d378a1cf0926d671ed70d0a902bde02"
+  integrity sha512-DlQXnEvIOPEibxrDDm0mvtZ9yhMRYoJ53P1nVuXWncGjEK+MlHjkHiZmS9e/z+CEasr/J/pJNuEhd5PYH5m38Q==
+  dependencies:
+    "@codingame/monaco-vscode-api" "37.6.1"
+    "@codingame/monaco-vscode-environment-service-override" "37.6.1"
+
+"@codingame/monaco-vscode-markers-service-override@37.6.1":
+  version "37.6.1"
+  resolved "https://registry.yarnpkg.com/@codingame/monaco-vscode-markers-service-override/-/monaco-vscode-markers-service-override-37.6.1.tgz#21d5f1fbfb0af9dfb9f39b05552d415f7eabb314"
+  integrity sha512-dWnkYqjVfF/eLNOCaVt9XBCok6SxZnDTutpxLlkMmfqCPOmsobdr51dcqjgFBpxbbJQoBFmuSFzi6K1CmU/OEw==
+  dependencies:
+    "@codingame/monaco-vscode-api" "37.6.1"
+
+"@codingame/monaco-vscode-model-service-override@^37.6.0":
+  version "37.6.1"
+  resolved "https://registry.yarnpkg.com/@codingame/monaco-vscode-model-service-override/-/monaco-vscode-model-service-override-37.6.1.tgz#6be1691dd715d4eb69e36f65c4124d5f972b0bd7"
+  integrity sha512-6nW/dBaLqrTV1xcVubGtkRSoQhqHfChTpCr20gwbUPIWytMVhTZ4c7Dd1itwOlHT46Jl5zm8CBuyyUlW6t8GjQ==
+  dependencies:
+    "@codingame/monaco-vscode-api" "37.6.1"
+
+"@codingame/monaco-vscode-monarch-service-override@^37.6.0":
+  version "37.6.1"
+  resolved "https://registry.yarnpkg.com/@codingame/monaco-vscode-monarch-service-override/-/monaco-vscode-monarch-service-override-37.6.1.tgz#8d6e16ea1a0881c9525a05d4656f232edaefbc3f"
+  integrity sha512-CbXfnwmr2DJiF9XKBfhyaIWSxb0EPfblxa2eWXJc5JVGhNo/RqrEEYG8tEw2X4BeBgwHhbB8K1vHVGQ2llp/tg==
+  dependencies:
+    "@codingame/monaco-vscode-api" "37.6.1"
+
+"@codingame/monaco-vscode-notifications-service-override@37.6.1":
+  version "37.6.1"
+  resolved "https://registry.yarnpkg.com/@codingame/monaco-vscode-notifications-service-override/-/monaco-vscode-notifications-service-override-37.6.1.tgz#ebdabd42db5c997a2d594ef63c2ba1ce29c47922"
+  integrity sha512-D0csUlFoOmsZ/zu0oBifMnxUd8XT/mWzs+JiOk1G1LiwfQ8vG48x1iJtKqJzF1olNc4YvepgciBs5s8BC39++g==
+  dependencies:
+    "@codingame/monaco-vscode-api" "37.6.1"
+
+"@codingame/monaco-vscode-outline-service-override@37.6.1":
+  version "37.6.1"
+  resolved "https://registry.yarnpkg.com/@codingame/monaco-vscode-outline-service-override/-/monaco-vscode-outline-service-override-37.6.1.tgz#7b0c5fdc84ca93a73d9b3dda28a6cc63a2127478"
+  integrity sha512-qo6phcStjPuTKmNVMWwZLn8zorUjLAVk3H8ws5ZZCjNBiUGJhq0dE/h/3wNsrVRD+XXVjnOn47AGqX6way88UQ==
+  dependencies:
+    "@codingame/monaco-vscode-api" "37.6.1"
+
+"@codingame/monaco-vscode-preferences-service-override@37.6.1":
+  version "37.6.1"
+  resolved "https://registry.yarnpkg.com/@codingame/monaco-vscode-preferences-service-override/-/monaco-vscode-preferences-service-override-37.6.1.tgz#5dfc53cba98786725189ff6c3868df62eeb2fa16"
+  integrity sha512-PhiM2w9x1m4oQkPnx0qsq8Tc9V3PDZKoi+LuFdyfmJK7cEdnD1WNkyyWHrThEV+tK7Fy1cIJd/f/lneDO8WsHw==
   dependencies:
     "@codingame/monaco-vscode-api" "37.6.1"
 
@@ -488,6 +724,193 @@
   integrity sha512-Td8WPVkVumOMBUTSlg4/aeNJr68b+SaAjYqGapOboe453WQgBba/ld4RBy4PweimDtIXf3B+u9H3/udM8W+r8A==
   dependencies:
     "@codingame/monaco-vscode-api" "37.6.1"
+
+"@codingame/monaco-vscode-remote-agent-service-override@37.6.1":
+  version "37.6.1"
+  resolved "https://registry.yarnpkg.com/@codingame/monaco-vscode-remote-agent-service-override/-/monaco-vscode-remote-agent-service-override-37.6.1.tgz#6052c83f51c76a126ee8501e00df999639b9a657"
+  integrity sha512-3xv/y+iMrZQ7NhQQX3R1/CDE4I3oMgxhSTbc3bOFuoAS0coGf/Ppfc1EkmsFOLzAkkdQlzJcWjCwpZMNs2WgiQ==
+  dependencies:
+    "@codingame/monaco-vscode-api" "37.6.1"
+    "@codingame/monaco-vscode-environment-service-override" "37.6.1"
+
+"@codingame/monaco-vscode-search-result-default-extension@37.6.1":
+  version "37.6.1"
+  resolved "https://registry.yarnpkg.com/@codingame/monaco-vscode-search-result-default-extension/-/monaco-vscode-search-result-default-extension-37.6.1.tgz#aa051987fe2d50beb84b4bbc96b3413b69a0b963"
+  integrity sha512-lCZZQAqqON/Xb2MM1Y/ajBkbvqzfk3457Xh2e1K1zDgKkCSeRm/Hatkj8GQ4CavTAh9yqTLpCcI+8mC8FJJmSw==
+  dependencies:
+    "@codingame/monaco-vscode-api" "37.6.1"
+
+"@codingame/monaco-vscode-search-service-override@37.6.1":
+  version "37.6.1"
+  resolved "https://registry.yarnpkg.com/@codingame/monaco-vscode-search-service-override/-/monaco-vscode-search-service-override-37.6.1.tgz#5106a82e92478da1d10ff432c6eb6b50d438b258"
+  integrity sha512-Q526mgFCztOGqd9HvvnJISwJ4bcBg7wxd8rw4Hc8XiUUDTzn3/McwJbF9ehP6hQmMGrIzCFXadM+lGBdZ6YqXQ==
+  dependencies:
+    "@codingame/monaco-vscode-api" "37.6.1"
+
+"@codingame/monaco-vscode-secret-storage-service-override@37.6.1":
+  version "37.6.1"
+  resolved "https://registry.yarnpkg.com/@codingame/monaco-vscode-secret-storage-service-override/-/monaco-vscode-secret-storage-service-override-37.6.1.tgz#277e5a4676f62144897804a0d686bfae0c31b671"
+  integrity sha512-ody0p32LmiVTN0LwaRktRiAnvOwkqvO83M7S+y9XyhrtyapW0FJSBC2tpcJq9/xF2DzfUS5cfUtFDcIJo3LBVA==
+  dependencies:
+    "@codingame/monaco-vscode-api" "37.6.1"
+
+"@codingame/monaco-vscode-snippets-service-override@37.6.1":
+  version "37.6.1"
+  resolved "https://registry.yarnpkg.com/@codingame/monaco-vscode-snippets-service-override/-/monaco-vscode-snippets-service-override-37.6.1.tgz#b83d0dac7dc09a3abee506750c740361e135679b"
+  integrity sha512-tka6vjZARayst2JXi36JvgJeFhzMF9jOGj7V9kOd1dOkpMa7H9h5Y3utxQO70BRV0l6VNvQ2yjCwog423KntYA==
+  dependencies:
+    "@codingame/monaco-vscode-api" "37.6.1"
+    "@codingame/monaco-vscode-files-service-override" "37.6.1"
+
+"@codingame/monaco-vscode-storage-service-override@37.6.1":
+  version "37.6.1"
+  resolved "https://registry.yarnpkg.com/@codingame/monaco-vscode-storage-service-override/-/monaco-vscode-storage-service-override-37.6.1.tgz#3ed40b293658b7a86a90d222c5ee70426fc8d29c"
+  integrity sha512-ixx5bpuRtLeH6f1+QA+cLn8FzDjMKjG89KteH/7QbYA4D6YxEm2rEV5rWXuO0PhFpOluRuwTOsMqME4LkhTGPw==
+  dependencies:
+    "@codingame/monaco-vscode-api" "37.6.1"
+
+"@codingame/monaco-vscode-terminal-service-override@37.6.1":
+  version "37.6.1"
+  resolved "https://registry.yarnpkg.com/@codingame/monaco-vscode-terminal-service-override/-/monaco-vscode-terminal-service-override-37.6.1.tgz#a1736578d5467f105d94b9c124f330cf991a25a0"
+  integrity sha512-D8Drdxl57adAnGAkvqFfQKTYEjoCNGT7MdgDFn77Kx0sdgrpD1dMj8H5G9SMlZvDfvArbq8NCTJz+ayiXq3THw==
+  dependencies:
+    "@codingame/monaco-vscode-api" "37.6.1"
+    "@codingame/monaco-vscode-xterm-addons-common" "37.6.1"
+    "@codingame/monaco-vscode-xterm-common" "37.6.1"
+
+"@codingame/monaco-vscode-testing-service-override@37.6.1":
+  version "37.6.1"
+  resolved "https://registry.yarnpkg.com/@codingame/monaco-vscode-testing-service-override/-/monaco-vscode-testing-service-override-37.6.1.tgz#6f80112f8fdcde358473be2ffedfccfb6fbad311"
+  integrity sha512-bAGuTu+7K4M9Fust2QFTC2KjUttuWC4ACfpA1P24F2Rb2Opy/hQlgfHPdJ2cqBqHbIKoisHnYQydsvb1rf+Qnw==
+  dependencies:
+    "@codingame/monaco-vscode-api" "37.6.1"
+    "@codingame/monaco-vscode-terminal-service-override" "37.6.1"
+    "@codingame/monaco-vscode-xterm-addons-common" "37.6.1"
+
+"@codingame/monaco-vscode-textmate-service-override@^37.6.0":
+  version "37.6.1"
+  resolved "https://registry.yarnpkg.com/@codingame/monaco-vscode-textmate-service-override/-/monaco-vscode-textmate-service-override-37.6.1.tgz#6ec86cb3a500613831231533f41c0e007ded7c02"
+  integrity sha512-YGkqAPqzULq7APYBBtgXY9xmmZgFwbGgZlTbg1Rf4iYAVvZ9/NySeKmevMOUGE8158OygqMWiNgiUiXZ9F361Q==
+  dependencies:
+    "@codingame/monaco-vscode-api" "37.6.1"
+    "@codingame/monaco-vscode-files-service-override" "37.6.1"
+
+"@codingame/monaco-vscode-theme-defaults-default-extension@^37.6.0":
+  version "37.6.1"
+  resolved "https://registry.yarnpkg.com/@codingame/monaco-vscode-theme-defaults-default-extension/-/monaco-vscode-theme-defaults-default-extension-37.6.1.tgz#4794cf3c23448a2dfb4fd56ebffc96c74286eca3"
+  integrity sha512-X5A5R4Eez0BitIe83scscG0wgbrm74kQ72A/0LBjqvj/1W/eWIgc2g4RSoNHsUlkiHQSvTorQQw5YZ4ePhmtgA==
+  dependencies:
+    "@codingame/monaco-vscode-api" "37.6.1"
+
+"@codingame/monaco-vscode-theme-service-override@^37.6.0":
+  version "37.6.1"
+  resolved "https://registry.yarnpkg.com/@codingame/monaco-vscode-theme-service-override/-/monaco-vscode-theme-service-override-37.6.1.tgz#4673bdb6969209a5c64e21bb3df3fd210e47fb02"
+  integrity sha512-BfrgyjtRapTSp6Byo/6RkM8ExHojNMbFczy4aqxxe3C4gjpeAA33/Mx63M02t8S1R7PEiRNLYuczen7W1p22IA==
+  dependencies:
+    "@codingame/monaco-vscode-api" "37.6.1"
+    "@codingame/monaco-vscode-files-service-override" "37.6.1"
+
+"@codingame/monaco-vscode-timeline-service-override@37.6.1":
+  version "37.6.1"
+  resolved "https://registry.yarnpkg.com/@codingame/monaco-vscode-timeline-service-override/-/monaco-vscode-timeline-service-override-37.6.1.tgz#f9384e6d16d148bdd0074cc08a7ecee414c36f7f"
+  integrity sha512-0iJSsw+YaCkLAafWBn9mXx/FGrNOStA/gEEiTCmhaOyqaCyFYi7p3Ht7+KcYTmwJg6zx6Z8cTna7ESFvpznACA==
+  dependencies:
+    "@codingame/monaco-vscode-api" "37.6.1"
+
+"@codingame/monaco-vscode-view-banner-service-override@37.6.1":
+  version "37.6.1"
+  resolved "https://registry.yarnpkg.com/@codingame/monaco-vscode-view-banner-service-override/-/monaco-vscode-view-banner-service-override-37.6.1.tgz#df606f62c97fb4e59e92980242c769f1d242801a"
+  integrity sha512-taGwFGWeRijFxmKZtcL7y+PeNYnMsUCcYzEM+No+2yxH3HVzvY5XNt863V1JnFmG4KQGyDFTDGJ0CFdoBn6Gww==
+  dependencies:
+    "@codingame/monaco-vscode-api" "37.6.1"
+
+"@codingame/monaco-vscode-view-common-service-override@37.6.1":
+  version "37.6.1"
+  resolved "https://registry.yarnpkg.com/@codingame/monaco-vscode-view-common-service-override/-/monaco-vscode-view-common-service-override-37.6.1.tgz#5cedac2b8a1f338bae85ba3e5a3913698b0fd24b"
+  integrity sha512-EjU6hLt2vVoRCqRDr8mXOdEidugYAE+6BDInoGkRrn5toGxz23nP9WxRRgIQfg+7pmvzV0GrtxmJb4dSRykPxg==
+  dependencies:
+    "@codingame/monaco-vscode-api" "37.6.1"
+    "@codingame/monaco-vscode-bulk-edit-service-override" "37.6.1"
+
+"@codingame/monaco-vscode-view-status-bar-service-override@37.6.1":
+  version "37.6.1"
+  resolved "https://registry.yarnpkg.com/@codingame/monaco-vscode-view-status-bar-service-override/-/monaco-vscode-view-status-bar-service-override-37.6.1.tgz#07eee1887f592b9aac87b5e0e1422c508d0a0d0c"
+  integrity sha512-bLAncsdsZQ6/WhYN7RXaYVqZGDohj4j6Cvnu+O9g0SLXLgwYR9cEX2EAD1Uhpym7AHjUpzSQWenSGJzxtdhyNw==
+  dependencies:
+    "@codingame/monaco-vscode-api" "37.6.1"
+
+"@codingame/monaco-vscode-view-title-bar-service-override@37.6.1":
+  version "37.6.1"
+  resolved "https://registry.yarnpkg.com/@codingame/monaco-vscode-view-title-bar-service-override/-/monaco-vscode-view-title-bar-service-override-37.6.1.tgz#59a7eaf8abbc32bf1c0c4a5ccde7c2404fad5641"
+  integrity sha512-X7ELdAwXf/fPzbKO6+YPzGvIE5BTcCw8TRWMoPLSv1nhV0USbYOzIJuvsozCX0gO1h5VlCXixSEusnEsLoLO2w==
+  dependencies:
+    "@codingame/monaco-vscode-api" "37.6.1"
+
+"@codingame/monaco-vscode-views-service-override@^37.6.0":
+  version "37.6.1"
+  resolved "https://registry.yarnpkg.com/@codingame/monaco-vscode-views-service-override/-/monaco-vscode-views-service-override-37.6.1.tgz#6a637eff3dd81b63464bd9e4f843be40984afd91"
+  integrity sha512-xAAihnWQJgOwICPwzl41VPQompJHRqAt0w7FBG/+czJi6+TeTfRSXpgBImQhdzSftmzLlvdxES7X1rXxA4NIAA==
+  dependencies:
+    "@codingame/monaco-vscode-api" "37.6.1"
+    "@codingame/monaco-vscode-keybindings-service-override" "37.6.1"
+    "@codingame/monaco-vscode-layout-service-override" "37.6.1"
+    "@codingame/monaco-vscode-quickaccess-service-override" "37.6.1"
+    "@codingame/monaco-vscode-view-common-service-override" "37.6.1"
+
+"@codingame/monaco-vscode-welcome-service-override@37.6.1":
+  version "37.6.1"
+  resolved "https://registry.yarnpkg.com/@codingame/monaco-vscode-welcome-service-override/-/monaco-vscode-welcome-service-override-37.6.1.tgz#785324febab8009776a04ebd27eecc2e28a654a7"
+  integrity sha512-phUcnHcGdyQVP2zPXNbsAoI+NUuKN9l8R11yw6em2Sw3FHWbUNeKz16iCzkVlwoW5OvAdqLw6wSMdiExAshWhQ==
+  dependencies:
+    "@codingame/monaco-vscode-api" "37.6.1"
+    "@codingame/monaco-vscode-katex-common" "37.6.1"
+
+"@codingame/monaco-vscode-workbench-service-override@^37.6.0":
+  version "37.6.1"
+  resolved "https://registry.yarnpkg.com/@codingame/monaco-vscode-workbench-service-override/-/monaco-vscode-workbench-service-override-37.6.1.tgz#dd4ff38371a39f76032efe33cb22f8c953294e10"
+  integrity sha512-4XYwuLzNpFxx2MqXKgoLWm0vo9uT9K8EO3phjJUfFc9o0SVmwHvzIfx3x+ePM8Wgi/tJNlco7V2yRYwXWcV9zQ==
+  dependencies:
+    "@codingame/monaco-vscode-api" "37.6.1"
+    "@codingame/monaco-vscode-environment-service-override" "37.6.1"
+    "@codingame/monaco-vscode-katex-common" "37.6.1"
+    "@codingame/monaco-vscode-keybindings-service-override" "37.6.1"
+    "@codingame/monaco-vscode-quickaccess-service-override" "37.6.1"
+    "@codingame/monaco-vscode-view-banner-service-override" "37.6.1"
+    "@codingame/monaco-vscode-view-common-service-override" "37.6.1"
+    "@codingame/monaco-vscode-view-status-bar-service-override" "37.6.1"
+    "@codingame/monaco-vscode-view-title-bar-service-override" "37.6.1"
+
+"@codingame/monaco-vscode-working-copy-service-override@37.6.1":
+  version "37.6.1"
+  resolved "https://registry.yarnpkg.com/@codingame/monaco-vscode-working-copy-service-override/-/monaco-vscode-working-copy-service-override-37.6.1.tgz#8d78c48452b4a3aa52fe4baf63cb4a8363a8bf26"
+  integrity sha512-zJ80dLsIX9hfNKFgOGS+v6uWcsiWXS/tZu7rGPIFuoecLBp8uBSXTtp3Kuvlu3TOLIAlkkDWdhbKiRZY6UxM6Q==
+  dependencies:
+    "@codingame/monaco-vscode-api" "37.6.1"
+    "@codingame/monaco-vscode-files-service-override" "37.6.1"
+
+"@codingame/monaco-vscode-xterm-addons-common@37.6.1":
+  version "37.6.1"
+  resolved "https://registry.yarnpkg.com/@codingame/monaco-vscode-xterm-addons-common/-/monaco-vscode-xterm-addons-common-37.6.1.tgz#6ca9ba1940fedb08986977259606753fda84263c"
+  integrity sha512-HEkqGurwPQSo0lDIc04i6hXAs26iAfaJuicQ8Mc4Rk0pZbZOLji2u4f1j8h87lxGn3lDOjVWPLgEC4RObb4qNA==
+  dependencies:
+    "@codingame/monaco-vscode-api" "37.6.1"
+    "@xterm/addon-clipboard" "0.3.0-beta.303"
+    "@xterm/addon-image" "0.10.0-beta.301"
+    "@xterm/addon-ligatures" "0.11.0-beta.301"
+    "@xterm/addon-progress" "0.3.0-beta.301"
+    "@xterm/addon-search" "0.17.0-beta.301"
+    "@xterm/addon-serialize" "0.15.0-beta.301"
+    "@xterm/addon-unicode11" "0.10.0-beta.301"
+    "@xterm/addon-webgl" "0.20.0-beta.300"
+
+"@codingame/monaco-vscode-xterm-common@37.6.1":
+  version "37.6.1"
+  resolved "https://registry.yarnpkg.com/@codingame/monaco-vscode-xterm-common/-/monaco-vscode-xterm-common-37.6.1.tgz#2542bd6f35c60e6b521b98c753b6cf8ca46ec02f"
+  integrity sha512-/i3heJw2RyCHTIIxrUOOruOPR2QlltpYY0s8yq9tz/nd7IBXSsTAJNTwLlxpM9UW7eobI/jAf4LVKI6CbPUAdw==
+  dependencies:
+    "@codingame/monaco-vscode-api" "37.6.1"
+    "@codingame/monaco-vscode-xterm-addons-common" "37.6.1"
+    "@xterm/xterm" "6.1.0-beta.304"
 
 "@corvu/utils@~0.4.2":
   version "0.4.2"
@@ -731,6 +1154,11 @@
   integrity sha512-cuadcxVFE8sDK6iWJbs8Sn0av2Nrh2QSGQhVlBW9AaAHqHwjWsZHT8LJ4hFGPh7ASBV2deFdM7H/DPjulmh8rg==
   dependencies:
     eslint-visitor-keys "^3.4.3"
+
+"@exodus/bytes@^1.15.1", "@exodus/bytes@^1.16.0":
+  version "1.16.0"
+  resolved "https://registry.yarnpkg.com/@exodus/bytes/-/bytes-1.16.0.tgz#954c9d9dd7eec15b966b2e8f2d883c04295b720c"
+  integrity sha512-IcpW84uEn3N7ETtNZMlxKhfl6Pec8rUNGOTBtWbK1FKhJxIFAptZyVrvVRVBimAJxJCgc3PxepxkdWWG4DVzfA==
 
 "@floating-ui/core@^1.8.0":
   version "1.8.0"
@@ -1988,6 +2416,16 @@
   resolved "https://registry.yarnpkg.com/@thesvg/react/-/react-3.4.1.tgz#7122bfb34f7ada5b03bbe5c4dbca3366e1c6d340"
   integrity sha512-LEMkBJDp5o3eWXvKRn+MerGWby2J3HtPgpax8SNEyjDnfiLN+dapt8AqqZr1B+YsvnECB9Ct1cdzr6cBNE60rQ==
 
+"@typefox/monaco-editor-react@8.0.3":
+  version "8.0.3"
+  resolved "https://registry.yarnpkg.com/@typefox/monaco-editor-react/-/monaco-editor-react-8.0.3.tgz#5e4ccd5494e2a12383dea00801b997e10f87d9b1"
+  integrity sha512-QSIyAg5pQRox3B9g+4H6WJ7Xu9MIeEAd2W8ua9HTHm7P8Tm58nXd0XMSMTnDrGcgnwTViECfXH1273o3M1cJlQ==
+  dependencies:
+    "@codingame/monaco-vscode-api" "^37.6.0"
+    "@codingame/monaco-vscode-log-service-override" "^37.6.0"
+    monaco-languageclient "~11.0.3"
+    react ">=18.0.0 || <20.0.0"
+
 "@types/babel__core@^7.20.5":
   version "7.20.5"
   resolved "https://registry.yarnpkg.com/@types/babel__core/-/babel__core-7.20.5.tgz#3df15f27ba85319caa07ba08d0721889bb39c017"
@@ -2298,15 +2736,63 @@
   resolved "https://registry.yarnpkg.com/@xobotyi/scrollbar-width/-/scrollbar-width-1.9.5.tgz#80224a6919272f405b87913ca13b92929bdf3c4d"
   integrity sha512-N8tkAACJx2ww8vFMneJmaAgmjAG1tnVBZJRLRcx061tmsLRZHSEZSLuGWnwPtunsSLvSqXQ2wfp7Mgqg1I+2dQ==
 
+"@xterm/addon-clipboard@0.3.0-beta.303":
+  version "0.3.0-beta.303"
+  resolved "https://registry.yarnpkg.com/@xterm/addon-clipboard/-/addon-clipboard-0.3.0-beta.303.tgz#59a66daf99cb6a6809422dfc0956eec90d1e8a5f"
+  integrity sha512-AVw9y9f50uVcI1/LIzp4vkQzPXiRad8SFHjqo33kg7wWL4jes+Z/08jWDBLGvNfYNGhmElp9H2cg/ITErex55g==
+
 "@xterm/addon-fit@0.11.0":
   version "0.11.0"
   resolved "https://registry.yarnpkg.com/@xterm/addon-fit/-/addon-fit-0.11.0.tgz#ba4778b69fcc9044a060c2176bbe077657d7b37e"
   integrity sha512-jYcgT6xtVYhnhgxh3QgYDnnNMYTcf8ElbxxFzX0IZo+vabQqSPAjC3c1wJrKB5E19VwQei89QCiZZP86DCPF7g==
 
+"@xterm/addon-image@0.10.0-beta.301":
+  version "0.10.0-beta.301"
+  resolved "https://registry.yarnpkg.com/@xterm/addon-image/-/addon-image-0.10.0-beta.301.tgz#1f6c345dbb8fc447d46e2c33843517e6286e4933"
+  integrity sha512-PJZL4GlQ1ReIgbffFMaOAFxc3wOit21/G2UEM82RpH3hNHjn6MH8ilz3ToDeBjYuOqU7ienBaeIuMbNktX4/HA==
+
+"@xterm/addon-ligatures@0.11.0-beta.301":
+  version "0.11.0-beta.301"
+  resolved "https://registry.yarnpkg.com/@xterm/addon-ligatures/-/addon-ligatures-0.11.0-beta.301.tgz#72659040efbffb5669be570ceb05758b679804c2"
+  integrity sha512-8F3D/DHbi3W+ool0xIV90paDGJYqUU/SQ9Pdltgx2nw9QFFgjtq+OscXANhrNhDzIU80p2GCnwV0jW+a6Dal0w==
+  dependencies:
+    lru-cache "^11.3.6"
+    opentype.js "^2.0.0"
+
+"@xterm/addon-progress@0.3.0-beta.301":
+  version "0.3.0-beta.301"
+  resolved "https://registry.yarnpkg.com/@xterm/addon-progress/-/addon-progress-0.3.0-beta.301.tgz#573081bab52e2fd7d9a5871e1c68a2a6cd0a7c42"
+  integrity sha512-9V04P0yncSSOZTgNvlEo6D3xiaHxALqoxEgQqgGhf20mj2eOQE0sfVPRMtO6wJwi4uI2viORUkBuiYBObvif3g==
+
+"@xterm/addon-search@0.17.0-beta.301":
+  version "0.17.0-beta.301"
+  resolved "https://registry.yarnpkg.com/@xterm/addon-search/-/addon-search-0.17.0-beta.301.tgz#afd2c7d609aaac5da3ac75dc83e598ac86361720"
+  integrity sha512-Dj8q+p2/5c4fcS4hag6QaXngxstnc4DdzREN/IhpGxz5a1JpW/3FnF9/JE1P1wvNLp9fApgGmZqBMW4xCF6HKg==
+
+"@xterm/addon-serialize@0.15.0-beta.301":
+  version "0.15.0-beta.301"
+  resolved "https://registry.yarnpkg.com/@xterm/addon-serialize/-/addon-serialize-0.15.0-beta.301.tgz#c0432e95f4a0350bbf66ab4bd7ef7dc68ecee0e9"
+  integrity sha512-zWT0Sy5GCSTnarAXRiicu3XYHgam8DPtpkWfSLPME+A3s7U1A6Jy+ZATt8vMkatyeVOPI0GICYRuQJLZVgnVow==
+
+"@xterm/addon-unicode11@0.10.0-beta.301":
+  version "0.10.0-beta.301"
+  resolved "https://registry.yarnpkg.com/@xterm/addon-unicode11/-/addon-unicode11-0.10.0-beta.301.tgz#2274aa9269c4b33b0129b501df301137812a4b93"
+  integrity sha512-SS5BzfbvfFIikE4xZFAtHu6n0Kl5R1ZCPx41RL2WULLSE+HFo/WmYee53tMxNK/QUjpcQWepeVB7HebCPhHnig==
+
+"@xterm/addon-webgl@0.20.0-beta.300":
+  version "0.20.0-beta.300"
+  resolved "https://registry.yarnpkg.com/@xterm/addon-webgl/-/addon-webgl-0.20.0-beta.300.tgz#1715ac9c6968de1b8cb0fd13a82929e0b00ae769"
+  integrity sha512-BJQiOx8I+zz2woe+/E9nWprRRPevo9slPgyOd43E8o18aG307ccsyaTJoIbSu99uqfDoVLWDRLTy91ZXTFsdig==
+
 "@xterm/xterm@6.0.0":
   version "6.0.0"
   resolved "https://registry.yarnpkg.com/@xterm/xterm/-/xterm-6.0.0.tgz#93637b0f2ee3a70718b5746a27c9c506af16745b"
   integrity sha512-TQwDdQGtwwDt+2cgKDLn0IRaSxYu1tSUjgKarSDkUM0ZNiSRXFpjxEsvc/Zgc5kq5omJ+V0a8/kIM2WD3sMOYg==
+
+"@xterm/xterm@6.1.0-beta.304":
+  version "6.1.0-beta.304"
+  resolved "https://registry.yarnpkg.com/@xterm/xterm/-/xterm-6.1.0-beta.304.tgz#05d8529b76a574b6bb34fcabf27bb224676e7e01"
+  integrity sha512-Wq9d4qFYslYQBIan+riXotdyurtREc6v+HWdAwV6Y2JSDI9eJ1dkWm/fzYb2rCGgGnM3baiYuSK4Z6OLNKLzDw==
 
 "@xyflow/react@^12":
   version "12.12.0"
@@ -2416,6 +2902,20 @@ baseline-browser-mapping@^2.11.26:
   resolved "https://registry.yarnpkg.com/baseline-browser-mapping/-/baseline-browser-mapping-2.11.26.tgz#01bf6774efb3fbb9de20afc6b923ab85c7d230a6"
   integrity sha512-GLQdD3y6UF8iVuMJl5fHgE4jdn/ua7n+toKfLgNlg3BqQtOZjpy68T8Tup8/wGWZCDlm7KMg7tPb4MPn7oN0TQ==
 
+bcp-47-match@^2.0.3:
+  version "2.0.3"
+  resolved "https://registry.yarnpkg.com/bcp-47-match/-/bcp-47-match-2.0.3.tgz#603226f6e5d3914a581408be33b28a53144b09d0"
+  integrity sha512-JtTezzbAibu8G0R9op9zb3vcWZd9JF6M0xOYGPn0fNCd7wOpRB1mU2mH9T8gaBGbAAyIIVgB2G7xG0GP98zMAQ==
+
+bcp-47@^2.1.2:
+  version "2.1.2"
+  resolved "https://registry.yarnpkg.com/bcp-47/-/bcp-47-2.1.2.tgz#daf552d46cf73300da467eee035a90141de97b9c"
+  integrity sha512-wsv86UuNFuPnVieKLyECTT+CP1WSAHeoIg5P3xu2kA9Z+7fVPoKt7dxzSeEhtJel0AI+NW3fIW3KtTKQKUCngg==
+  dependencies:
+    is-alphabetical "^2.0.0"
+    is-alphanumerical "^2.0.0"
+    is-decimal "^2.0.0"
+
 brace-expansion@^2.0.1:
   version "2.1.7"
   resolved "https://registry.yarnpkg.com/brace-expansion/-/brace-expansion-2.1.7.tgz#14ea3836731823bb24740225ea43b941b436f9d1"
@@ -2505,6 +3005,11 @@ commander@^2.20.3:
   version "2.20.3"
   resolved "https://registry.yarnpkg.com/commander/-/commander-2.20.3.tgz#fd485e84c03eb4881c20722ba48035e8531aeb33"
   integrity sha512-GpVkmM8vF2vQUkj2LvZmD35JxeJOLCwJ9cUkugyk2nuhbv3+mJvpLYYt+0+USMxE+oj+ey/lJEnhZw75x/OMcQ==
+
+commander@^8.3.0:
+  version "8.3.0"
+  resolved "https://registry.yarnpkg.com/commander/-/commander-8.3.0.tgz#4837ea1b2da67b9c616a67afbb0fafee567bca66"
+  integrity sha512-OkTL9umf+He2DZkUq8f8J9of7yL6RJKI24dVITBmNfZBmri9zYZQrKkuXiKhyfPSu8tUhnVBB1iKXevvnlR4Ww==
 
 compute-scroll-into-view@^3.1.1:
   version "3.1.1"
@@ -2656,6 +3161,14 @@ d3-zoom@^3.0.0:
     d3-selection "2 - 3"
     d3-transition "2 - 3"
 
+data-urls@^8.0.0:
+  version "8.0.0"
+  resolved "https://registry.yarnpkg.com/data-urls/-/data-urls-8.0.0.tgz#d4e925beae8249dbe99a1defed36cebb9cc7a84c"
+  integrity sha512-JQUCCK+/CAGbGGx618PlFZMXH81Jtj7t73CHv9dd/zVWvxgGT2zLFRjnKb+Ng46GIwcy+f7f88qd4duqllK+WQ==
+  dependencies:
+    whatwg-mimetype "^5.0.0"
+    whatwg-url "^17.1.2"
+
 date-fns@^4.1.0:
   version "4.4.0"
   resolved "https://registry.yarnpkg.com/date-fns/-/date-fns-4.4.0.tgz#806539edf45c616b2b76b5f78b88c56ed3c7e036"
@@ -2680,7 +3193,7 @@ debug@^3.1.0:
   dependencies:
     ms "^2.1.1"
 
-decimal.js@^10.4.3:
+decimal.js@^10.4.3, decimal.js@^10.6.0:
   version "10.6.0"
   resolved "https://registry.yarnpkg.com/decimal.js/-/decimal.js-10.6.0.tgz#e649a43e3ab953a72192ff5983865e509f37ed9a"
   integrity sha512-YpgQiITW3JXGntzdUmyUR1V812Hn8T1YVXhCu+wO3OpS4eU9l4YdD3qjyiKdV6mvV29zapkMeD390UVEf2lkUg==
@@ -2751,6 +3264,11 @@ electron-to-chromium@^1.5.439:
   version "1.5.439"
   resolved "https://registry.yarnpkg.com/electron-to-chromium/-/electron-to-chromium-1.5.439.tgz#d14ad21f157ee83b77d1e46fc031776eec9013c9"
   integrity sha512-qu6QIPXhsb+CRcAiTMNjR4A1y/7tCYKkKjr5CZXRVih6qkDf79peZ2BpEU3qoDBNCRrcy3Mra3X9nG5oruuA7Q==
+
+entities@^9.0.0:
+  version "9.0.0"
+  resolved "https://registry.yarnpkg.com/entities/-/entities-9.0.0.tgz#c45df3cdbc5ce805474759f4ec4ea7907d9d5477"
+  integrity sha512-oJFNDJg3kTPwAD1cNn2+WmUq4wFoo09npc3Ydf1D7ED4smRiWrsKnaLxykrTWgyGEcusc87P5dxlAleol9kpkg==
 
 error-ex@^1.3.1:
   version "1.3.4"
@@ -2987,6 +3505,13 @@ hoist-non-react-statics@^3.1.0, hoist-non-react-statics@^3.3.1, hoist-non-react-
   dependencies:
     react-is "^16.7.0"
 
+html-encoding-sniffer@^7.0.0:
+  version "7.0.0"
+  resolved "https://registry.yarnpkg.com/html-encoding-sniffer/-/html-encoding-sniffer-7.0.0.tgz#cf995009e50fa6f90d74906ab5137f8ee9b7c9d8"
+  integrity sha512-UikN5yr7xsCDAq87Or5or0PAlD3HJJOKVzM05az588WnpDJ4Ux7a2A53Qi6gofGg2/EtvF/H4hCi/TXfCW4Y6w==
+  dependencies:
+    "@exodus/bytes" "^1.15.1"
+
 html-parse-stringify@^4.0.1:
   version "4.0.1"
   resolved "https://registry.yarnpkg.com/html-parse-stringify/-/html-parse-stringify-4.0.1.tgz#7264be901df0fef8829eb04632191be0aa94f55e"
@@ -3063,6 +3588,19 @@ invariant@^2.2.2:
   dependencies:
     loose-envify "^1.0.0"
 
+is-alphabetical@^2.0.0:
+  version "2.0.1"
+  resolved "https://registry.yarnpkg.com/is-alphabetical/-/is-alphabetical-2.0.1.tgz#01072053ea7c1036df3c7d19a6daaec7f19e789b"
+  integrity sha512-FWyyY60MeTNyeSRpkM2Iry0G9hpr7/9kD40mD/cGQEuilcZYS4okz8SN2Q6rLCJ8gbCt6fN+rC+6tMGS99LaxQ==
+
+is-alphanumerical@^2.0.0:
+  version "2.0.1"
+  resolved "https://registry.yarnpkg.com/is-alphanumerical/-/is-alphanumerical-2.0.1.tgz#7c03fbe96e3e931113e57f964b0a368cc2dfd875"
+  integrity sha512-hmbYhX/9MUMF5uh7tOXyK/n0ZvWpad5caBA17GsC6vyuCqaWliRG5K1qS9inmUhEMaOBIW7/whAnSwveW/LtZw==
+  dependencies:
+    is-alphabetical "^2.0.0"
+    is-decimal "^2.0.0"
+
 is-arrayish@^0.2.1:
   version "0.2.1"
   resolved "https://registry.yarnpkg.com/is-arrayish/-/is-arrayish-0.2.1.tgz#77c99840527aa8ecb1a8ba697b80645a7a926a9d"
@@ -3074,6 +3612,11 @@ is-core-module@^2.16.1:
   integrity sha512-J/vG0zBCbIKOQFfufSwyXdMrsohyJIUNkrnmo6WZGzoM7tr/lsbfW5b2BvisL6zsyMzK9UxV9L6c7AoFbyXHOA==
   dependencies:
     hasown "^2.0.4"
+
+is-decimal@^2.0.0:
+  version "2.0.1"
+  resolved "https://registry.yarnpkg.com/is-decimal/-/is-decimal-2.0.1.tgz#9469d2dc190d0214fd87d78b78caecc0cc14eef7"
+  integrity sha512-AAB9hiomQs5DXWcRB1rqsxGUstbRroFOPPVAomNk/3XHR5JyEZChOyTWe2oayKnsSsr/kcGqF+z6yuH6HHpN0A==
 
 is-hotkey@0.1.4:
   version "0.1.4"
@@ -3101,6 +3644,11 @@ is-plain-object@^2.0.4:
   integrity sha512-h5PpgXkWitc38BBMYawTYMWJHFZJVnBquFE57xFpjB8pJFiF6gZ+bU+WyI/yqXiFR5mdLsgYNaPe8uao6Uv9Og==
   dependencies:
     isobject "^3.0.1"
+
+is-potential-custom-element-name@^1.0.1:
+  version "1.0.1"
+  resolved "https://registry.yarnpkg.com/is-potential-custom-element-name/-/is-potential-custom-element-name-1.0.1.tgz#171ed6f19e3ac554394edf78caa05784a45bebb5"
+  integrity sha512-bCYeRA2rVibKZd+s2625gGnGF/t7DSqDs4dP7CrLA1m7jKWz6pps0LpYLJN8Q64HtmPKJ1hrN3nzPNKFEKOUiQ==
 
 is-window@^1.0.2:
   version "1.0.2"
@@ -3164,6 +3712,30 @@ jschardet@3.1.4:
   resolved "https://registry.yarnpkg.com/jschardet/-/jschardet-3.1.4.tgz#fff6e3c4b7867b361c2acc3870c42ea25d4f675b"
   integrity sha512-/kmVISmrwVwtyYU40iQUOp3SUPk2dhNCMsZBQX0R1/jZ8maaXJ/oZIzUOiyOqcgtLnETFKYChbJ5iDC/eWmFHg==
 
+jsdom@^31.0.1:
+  version "31.0.1"
+  resolved "https://registry.yarnpkg.com/jsdom/-/jsdom-31.0.1.tgz#2f543cea1a4fb30bc5e00ed2a3e37153f82eff33"
+  integrity sha512-CbhJL8ZQg3eKswxSZth4QO9tW0jPIhmR0vtSXQSbKSfWbwIT6hoRc17wdHIVTQ43KI0mdV5iTJr3281IDgVZ5g==
+  dependencies:
+    "@exodus/bytes" "^1.16.0"
+    bcp-47 "^2.1.2"
+    bcp-47-match "^2.0.3"
+    data-urls "^8.0.0"
+    decimal.js "^10.6.0"
+    html-encoding-sniffer "^7.0.0"
+    is-potential-custom-element-name "^1.0.1"
+    lru-cache "^11.5.3"
+    parse5 "^8.1.0"
+    parse5-parser-stream "^8.1.0"
+    saxes "^6.0.0"
+    tough-cookie "^6.0.2"
+    undici "^8.12.3"
+    w3c-xmlserializer "^6.0.0"
+    webidl-conversions "^8.0.1"
+    whatwg-mimetype "^5.0.0"
+    whatwg-url "^17.3.0"
+    xml-name-validator "^5.0.0"
+
 jsesc@^3.0.2:
   version "3.1.0"
   resolved "https://registry.yarnpkg.com/jsesc/-/jsesc-3.1.0.tgz#74d335a234f67ed19907fdadfac7ccf9d409825d"
@@ -3183,6 +3755,13 @@ json5@^2.2.3:
   version "2.2.3"
   resolved "https://registry.yarnpkg.com/json5/-/json5-2.2.3.tgz#78cd6f1a19bdc12b73db5ad0c61efd66c1e29283"
   integrity sha512-XmOWe7eyHYH14cLdVPoyg+GOH3rYX++KpzrylJwSW98t3Nk+U8XOl8FWKOgwtzdb8lXGf6zYwDUzeHMWfxasyg==
+
+katex@0.16.45:
+  version "0.16.45"
+  resolved "https://registry.yarnpkg.com/katex/-/katex-0.16.45.tgz#ba60d39c54746b6b8d39ce0e7f6eace07143149c"
+  integrity sha512-pQpZbdBu7wCTmQUh7ufPmLr0pFoObnGUoL/yhtwJDgmmQpbkg/0HSVti25Fu4rmd1oCR6NGWe9vqTWuWv3GcNA==
+  dependencies:
+    commander "^8.3.0"
 
 lerc@^3.0.0:
   version "3.0.0"
@@ -3205,6 +3784,11 @@ loose-envify@^1.0.0, loose-envify@^1.2.0, loose-envify@^1.3.1, loose-envify@^1.4
   integrity sha512-lyuxPGr/Wfhrlem2CL/UcnUc1zcqKAImBDzukY7Y5F/yQiNdko6+fRLevlw1HgMySw7f611UIY408EtxRSoK3Q==
   dependencies:
     js-tokens "^3.0.0 || ^4.0.0"
+
+lru-cache@^11.3.6, lru-cache@^11.5.3:
+  version "11.5.4"
+  resolved "https://registry.yarnpkg.com/lru-cache/-/lru-cache-11.5.4.tgz#6073dda1feb2a438e568f791fd13fffa223be76f"
+  integrity sha512-B8nJCTi8JuSaDBg0tBdnImV6j5O2CXaqKfdj24ZTCFbyivN8KZ2Z+RL3aHjwJAfLutD9cNnObG4SIgW4gMufiw==
 
 lru-cache@^5.1.1:
   version "5.1.1"
@@ -3310,6 +3894,46 @@ monaco-editor@^0.34.1:
   resolved "https://registry.yarnpkg.com/monaco-editor/-/monaco-editor-0.34.1.tgz#1b75c4ad6bc4c1f9da656d740d98e0b850a22f87"
   integrity sha512-FKc80TyiMaruhJKKPz5SpJPIjL+dflGvz4CpuThaPMc94AyN7SeC9HQ8hrvaxX7EyHdJcUY5i4D0gNyJj1vSZQ==
 
+monaco-languageclient@11.0.3, monaco-languageclient@~11.0.3:
+  version "11.0.3"
+  resolved "https://registry.yarnpkg.com/monaco-languageclient/-/monaco-languageclient-11.0.3.tgz#3a4924b98cba822271ac4ddedfa5e357ae4c6ede"
+  integrity sha512-2PZJVcDH+0rqdC+ibTM+pb5swBs3KLSJZ1bNOpjOjEOhW9fKqBJuj+UobRcXR9lMmivMJuJnBADRh+miUqH/ow==
+  dependencies:
+    "@codingame/monaco-vscode-api" "^37.6.0"
+    "@codingame/monaco-vscode-configuration-service-override" "^37.6.0"
+    "@codingame/monaco-vscode-editor-api" "^37.6.0"
+    "@codingame/monaco-vscode-editor-service-override" "^37.6.0"
+    "@codingame/monaco-vscode-extensions-service-override" "^37.6.0"
+    "@codingame/monaco-vscode-files-service-override" "^37.6.0"
+    "@codingame/monaco-vscode-language-pack-cs" "^37.6.0"
+    "@codingame/monaco-vscode-language-pack-de" "^37.6.0"
+    "@codingame/monaco-vscode-language-pack-es" "^37.6.0"
+    "@codingame/monaco-vscode-language-pack-fr" "^37.6.0"
+    "@codingame/monaco-vscode-language-pack-it" "^37.6.0"
+    "@codingame/monaco-vscode-language-pack-ja" "^37.6.0"
+    "@codingame/monaco-vscode-language-pack-ko" "^37.6.0"
+    "@codingame/monaco-vscode-language-pack-pl" "^37.6.0"
+    "@codingame/monaco-vscode-language-pack-pt-br" "^37.6.0"
+    "@codingame/monaco-vscode-language-pack-qps-ploc" "^37.6.0"
+    "@codingame/monaco-vscode-language-pack-ru" "^37.6.0"
+    "@codingame/monaco-vscode-language-pack-tr" "^37.6.0"
+    "@codingame/monaco-vscode-language-pack-zh-hans" "^37.6.0"
+    "@codingame/monaco-vscode-language-pack-zh-hant" "^37.6.0"
+    "@codingame/monaco-vscode-languages-service-override" "^37.6.0"
+    "@codingame/monaco-vscode-localization-service-override" "^37.6.0"
+    "@codingame/monaco-vscode-log-service-override" "^37.6.0"
+    "@codingame/monaco-vscode-model-service-override" "^37.6.0"
+    "@codingame/monaco-vscode-monarch-service-override" "^37.6.0"
+    "@codingame/monaco-vscode-textmate-service-override" "^37.6.0"
+    "@codingame/monaco-vscode-theme-defaults-default-extension" "^37.6.0"
+    "@codingame/monaco-vscode-theme-service-override" "^37.6.0"
+    "@codingame/monaco-vscode-views-service-override" "^37.6.0"
+    "@codingame/monaco-vscode-workbench-service-override" "^37.6.0"
+    vscode "npm:@codingame/monaco-vscode-extension-api@^37.6.0"
+    vscode-languageclient "~10.1.2"
+    vscode-languageserver-protocol "~3.18.4"
+    vscode-ws-jsonrpc "~4.0.3"
+
 motion-dom@14.1.1:
   version "14.1.1"
   resolved "https://registry.yarnpkg.com/motion-dom/-/motion-dom-14.1.1.tgz#02eee2a163d96e1b64fe6ad1f579d5e899ea7d32"
@@ -3412,6 +4036,11 @@ openapi-typescript@7:
     supports-color "^10.2.2"
     yargs-parser "^21.1.1"
 
+opentype.js@^2.0.0:
+  version "2.0.0"
+  resolved "https://registry.yarnpkg.com/opentype.js/-/opentype.js-2.0.0.tgz#b87fcec8107075aabb6f50fe5e6bb4d8db6c8c7d"
+  integrity sha512-kCyjv6xdDY1W/jLWZ/L3QhhTlKUqDZMQ5+Jdlw12b3dXkKNpYBqqlMMj0YDQPShWFTMwgZI1hG14kN3XUDSg/A==
+
 pako@^2.0.4:
   version "2.2.0"
   resolved "https://registry.yarnpkg.com/pako/-/pako-2.2.0.tgz#246b9d4c841a8d308e484c0d03786651b143e63a"
@@ -3452,6 +4081,20 @@ parse-json@^8.3.0:
     "@babel/code-frame" "^7.26.2"
     index-to-position "^1.1.0"
     type-fest "^4.39.1"
+
+parse5-parser-stream@^8.1.0:
+  version "8.1.1"
+  resolved "https://registry.yarnpkg.com/parse5-parser-stream/-/parse5-parser-stream-8.1.1.tgz#27e0507c62b705bf327741cd24b96765173b0ca2"
+  integrity sha512-hMcVbbUJcQmP8rURWUdYrT1flRiBiBVjq/RYGguJpDUgIXSqdYKlE0CxthmdMWoSlBAuL5bUBa73g0pttSy7Hw==
+  dependencies:
+    parse5 "^8.1.1"
+
+parse5@^8.1.0, parse5@^8.1.1:
+  version "8.1.1"
+  resolved "https://registry.yarnpkg.com/parse5/-/parse5-8.1.1.tgz#d73eb52282024c921e9c5a19b870f53492e631b2"
+  integrity sha512-EcR/6WDcU7b2N3vQSxKALCk9lXGtUMQxXio008OEMBE0kavu/7JLfBEeFPzi43nMqVDSbEn3QCK+BMCc9zO//w==
+  dependencies:
+    entities "^9.0.0"
 
 path-parse@^1.0.7:
   version "1.0.7"
@@ -3539,6 +4182,11 @@ protocol-buffers-schema@^3.3.1:
   version "3.6.1"
   resolved "https://registry.yarnpkg.com/protocol-buffers-schema/-/protocol-buffers-schema-3.6.1.tgz#fd9a58a5c4e96385b964808f3ddd58f9ef18c3c8"
   integrity sha512-VG2K63Igkiv9p76tk1lilczEK1cT+kCjKtkdhw1dQZV3k3IXJbd3o6Ho8b9zJZaHSnT2hKe4I+ObmX9w6m5SmQ==
+
+punycode@^2.3.1:
+  version "2.3.1"
+  resolved "https://registry.yarnpkg.com/punycode/-/punycode-2.3.1.tgz#027422e2faec0b25e1549c3e1bd8309b9133b6e5"
+  integrity sha512-vYt7UD1U9Wg6138shLtLOvdAu+8DsC/ilFtEVHcH+wydcSpNE20AfSOduf6MkRFahL5FY7X1oU7nKVZFtfq8Fg==
 
 quick-lru@^6.1.1:
   version "6.1.2"
@@ -3817,6 +4465,11 @@ react-window@^1.8.11:
     "@babel/runtime" "^7.0.0"
     memoize-one ">=3.1.1 <6"
 
+"react@>=18.0.0 || <20.0.0":
+  version "19.3.1"
+  resolved "https://registry.yarnpkg.com/react/-/react-19.3.1.tgz#26e9523fc36ea06be5050ebb780249a133260ad7"
+  integrity sha512-QNhWdt7nrgVWWQG58QuGsAR3jv3Hbe4mb4vz7w2csnHavciZJgda1CPNaldF6eVxv90ud3jUXpKlHL69gO38yw==
+
 react@^19.1.0:
   version "19.3.0"
   resolved "https://registry.yarnpkg.com/react/-/react-19.3.0.tgz#e20aa3a14687075ce863351b5878b0608c3fbfb2"
@@ -3927,6 +4580,13 @@ rxjs@^7.8.2:
   integrity sha512-dhKf903U/PQZY6boNNtAGdWbG85WAbjT/1xYoZIC7FAY0yWapOBQVsVrDl58W86//e1VpMNBtRV4MaXfdMySFA==
   dependencies:
     tslib "^2.1.0"
+
+saxes@^6.0.0:
+  version "6.0.0"
+  resolved "https://registry.yarnpkg.com/saxes/-/saxes-6.0.0.tgz#fe5b4a4768df4f14a201b1ba6a65c1f3d9988cc5"
+  integrity sha512-xAg7SOnEhrm5zI3puOOKyy1OMcMlIJZYNJY7xLBwSze0UjhPLnWfj2GF2EpT0jmzaJKIWKHLsaSSajf35bcYnA==
+  dependencies:
+    xmlchars "^2.2.0"
 
 scheduler@^0.28.0:
   version "0.28.0"
@@ -4236,6 +4896,18 @@ tinyglobby@^0.2.15, tinyglobby@^0.2.17:
     fdir "^6.5.0"
     picomatch "^4.0.4"
 
+tldts-core@^7.6.4:
+  version "7.6.4"
+  resolved "https://registry.yarnpkg.com/tldts-core/-/tldts-core-7.6.4.tgz#ea3d475cf0f09564d54fb5dcd73289d1a74828c5"
+  integrity sha512-QywQ9lgQyZMuc3NVlqmuxHOhlwirSdvgD/vDLvX8dZYcYgy1cdri5rY/TXDHcF4J3VBSdJLcJNIJI6zGJ7jE+w==
+
+tldts@^7.0.5:
+  version "7.6.4"
+  resolved "https://registry.yarnpkg.com/tldts/-/tldts-7.6.4.tgz#4cf4a818a4309916a634b6de46fa6130375f96e3"
+  integrity sha512-wp+ZdvQyov404xynNcjbXoJyeGM28W/aCwMmry/rJ+Y0SsObukJYkWwuxWGbNpIjeqMaEbNUtXPNtPPfI5cTFA==
+  dependencies:
+    tldts-core "^7.6.4"
+
 to-camel-case@1.0.0:
   version "1.0.0"
   resolved "https://registry.yarnpkg.com/to-camel-case/-/to-camel-case-1.0.0.tgz#1a56054b2f9d696298ce66a60897322b6f423e46"
@@ -4259,6 +4931,20 @@ toggle-selection@^1.0.6:
   version "1.0.6"
   resolved "https://registry.yarnpkg.com/toggle-selection/-/toggle-selection-1.0.6.tgz#6e45b1263f2017fa0acc7d89d78b15b8bf77da32"
   integrity sha512-BiZS+C1OS8g/q2RRbJmy59xpyghNBqrr6k5L/uKBGRsTfxmu3ffiRnd8mlGPUVayg8pvfi5urfnu8TU7DVOkLQ==
+
+tough-cookie@^6.0.2:
+  version "6.1.0"
+  resolved "https://registry.yarnpkg.com/tough-cookie/-/tough-cookie-6.1.0.tgz#eafa6e331d2b948cdd73d75ee1190cb5a8f0df0d"
+  integrity sha512-FTxc8u8Kl2tz0Lat1u8ksvcy8bwHRyEMawwTWybo51JqaC6O7SvfuhAKg+Ld6VqyIe2QRJBzY9HA7y2WyFRT2w==
+  dependencies:
+    tldts "^7.0.5"
+
+tr46@^7.0.0:
+  version "7.0.0"
+  resolved "https://registry.yarnpkg.com/tr46/-/tr46-7.0.0.tgz#af39140d4a8860868de4e16477a4a946bda03a62"
+  integrity sha512-BcDSDW+SIGWVOns1Zm6Yg91q9AEj7eaID0QDY9oIqJD1A8dscNwMcl9Sms2DeuWCNov1X0/oXanHGYQBSLwZsg==
+  dependencies:
+    punycode "^2.3.1"
 
 ts-api-utils@^2.5.0:
   version "2.5.0"
@@ -4299,6 +4985,11 @@ undici-types@~8.9.0:
   version "8.9.0"
   resolved "https://registry.yarnpkg.com/undici-types/-/undici-types-8.9.0.tgz#e240d97c8b5d85e5347ce73d25865c7906c1ec9f"
   integrity sha512-KTDyRTYX8sWmKXAikPHHSyc63CRPETMctyjKFupcC6OBLXT3xsN0e9aF7m+mIXutFWpUXuedtowG7iLOzp0kQg==
+
+undici@^8.12.3:
+  version "8.14.0"
+  resolved "https://registry.yarnpkg.com/undici/-/undici-8.14.0.tgz#25f8b8172b69c5f67f1b671522052030451748e6"
+  integrity sha512-MqM6wqORYo0jb1WFUwFKZTFWFz6VeBMPj9op5Hq+RvlrQjISQCyLEfx5+/iqOLWC/LL1HliJ5t0NP1BgYpXeVQ==
 
 unplugin@^3.3.0:
   version "3.4.0"
@@ -4390,7 +5081,7 @@ vscode-jsonrpc@10.0.2:
   resolved "https://registry.yarnpkg.com/vscode-jsonrpc/-/vscode-jsonrpc-10.0.2.tgz#b31a5f69ecc33391787e4d1339818e6ffdd4dce2"
   integrity sha512-U6K7wa1t8jTZf7eoHJLKSNdHE0oi9r/+/4TSXWPSLQ2FSQVMYLR5TvzQHrYjwW/lLjq0eTm+pi8vWz4jSV7o4w==
 
-vscode-jsonrpc@9.0.3:
+vscode-jsonrpc@9.0.3, vscode-jsonrpc@~9.0.3:
   version "9.0.3"
   resolved "https://registry.yarnpkg.com/vscode-jsonrpc/-/vscode-jsonrpc-9.0.3.tgz#98c7c2873de7824402ee5785851e33149bb4fd3a"
   integrity sha512-qETYf9PCl1lVfwR+oBmMfc4vP2nqLNA35ABxorw3j06+xlKRgDVxbLgKm4Y/xPL0YWdeDjLoI4ImICIT3nB0zQ==
@@ -4413,7 +5104,7 @@ vscode-languageserver-protocol@3.18.4:
     vscode-jsonrpc "9.0.3"
     vscode-languageserver-types "3.18.4"
 
-vscode-languageserver-protocol@3.18.7:
+vscode-languageserver-protocol@3.18.7, vscode-languageserver-protocol@~3.18.4:
   version "3.18.7"
   resolved "https://registry.yarnpkg.com/vscode-languageserver-protocol/-/vscode-languageserver-protocol-3.18.7.tgz#71cd63672951ffd3af741bd430d2585c2d48b5b5"
   integrity sha512-5oItSZDTTehe0zXzwJCFUMso6RfUb2FWVTFfQxAesV3nTbkY1hjW3O6q8872M9TACEXFcALaU5xU37sGudYI8g==
@@ -4436,10 +5127,32 @@ vscode-languageserver-types@3.18.6:
   resolved "https://registry.yarnpkg.com/vscode-languageserver-types/-/vscode-languageserver-types-3.18.6.tgz#32b34fa1a7da18480efa83a66649e1d9bda730eb"
   integrity sha512-DEDtik4YupS+nOg4JxqJ2H5ec/m4tTD9a5mGcBVGYkQKZQo1AIF3ZToiP8+A0kUzyhyqX5dMnPDEnhtmzts7GA==
 
+vscode-ws-jsonrpc@~4.0.3:
+  version "4.0.3"
+  resolved "https://registry.yarnpkg.com/vscode-ws-jsonrpc/-/vscode-ws-jsonrpc-4.0.3.tgz#b3807afc35f6fce8d65cca24634c75feca680661"
+  integrity sha512-5I/iEtSq05icgwXJxYtU6mQNQgVZpxcuae6qXEIi7DKlIdah3dAbTB5r9ikTtmmQcudXbD451lty8F+/Ga6Bqg==
+  dependencies:
+    vscode-jsonrpc "~9.0.3"
+
+"vscode@npm:@codingame/monaco-vscode-extension-api@^37.6.0":
+  version "37.6.1"
+  resolved "https://registry.yarnpkg.com/@codingame/monaco-vscode-extension-api/-/monaco-vscode-extension-api-37.6.1.tgz#371d3c5c2de122a234363a4dc436e7bfd5cbe22c"
+  integrity sha512-lyYHQLncm/20otMVKwRHTkNvlQixxN7qoHATiUjKoodSQLYzvsES4OpL75fv1H/jaeCkTAqAPH8h8SYrWyZq/A==
+  dependencies:
+    "@codingame/monaco-vscode-api" "37.6.1"
+    "@codingame/monaco-vscode-extensions-service-override" "37.6.1"
+
 w3c-keyname@^2.2.4:
   version "2.2.8"
   resolved "https://registry.yarnpkg.com/w3c-keyname/-/w3c-keyname-2.2.8.tgz#7b17c8c6883d4e8b86ac8aba79d39e880f8869c5"
   integrity sha512-dpojBhNsCNN7T82Tm7k26A6G9ML3NkhDsnw9n/eoxSRlVBB4CEtIQ/KTCLI2Fwf3ataSXRhYFkQi3SlnFwPvPQ==
+
+w3c-xmlserializer@^6.0.0:
+  version "6.0.0"
+  resolved "https://registry.yarnpkg.com/w3c-xmlserializer/-/w3c-xmlserializer-6.0.0.tgz#27c0747e0091ada8cdb513c3645362e71fc50d82"
+  integrity sha512-4Nsy8K5Tr6SPDH9jhKJOHf7ChDrc1zufZTVSF7x72hwuEXBqxqk9G6cK+K2NRUtB3iELRJqjXb4JPDMBjMTl2Q==
+  dependencies:
+    xml-name-validator "^5.0.0"
 
 warning@^4.0.0:
   version "4.0.3"
@@ -4458,10 +5171,29 @@ web-worker@^1.5.0:
   resolved "https://registry.yarnpkg.com/web-worker/-/web-worker-1.5.0.tgz#71b2b0fbcc4293e8f0aa4f6b8a3ffebff733dcc5"
   integrity sha512-RiMReJrTAiA+mBjGONMnjVDP2u3p9R1vkcGz6gDIrOMT3oGuYwX2WRMYI9ipkphSuE5XKEhydbhNEJh4NY9mlw==
 
+webidl-conversions@^8.0.1:
+  version "8.0.1"
+  resolved "https://registry.yarnpkg.com/webidl-conversions/-/webidl-conversions-8.0.1.tgz#0657e571fe6f06fcb15ca50ed1fdbcb495cd1686"
+  integrity sha512-BMhLD/Sw+GbJC21C/UgyaZX41nPt8bUTg+jWyDeg7e7YN4xOM05YPSIXceACnXVtqyEw/LMClUQMtMZ+PGGpqQ==
+
 webpack-virtual-modules@^0.6.2:
   version "0.6.2"
   resolved "https://registry.yarnpkg.com/webpack-virtual-modules/-/webpack-virtual-modules-0.6.2.tgz#057faa9065c8acf48f24cb57ac0e77739ab9a7e8"
   integrity sha512-66/V2i5hQanC51vBQKPH4aI8NMAcBW59FVBs+rC7eGHupMyfn34q7rZIE+ETlJ+XTevqfUhVVBgSUNSW2flEUQ==
+
+whatwg-mimetype@^5.0.0:
+  version "5.0.0"
+  resolved "https://registry.yarnpkg.com/whatwg-mimetype/-/whatwg-mimetype-5.0.0.tgz#d8232895dbd527ceaee74efd4162008fb8a8cf48"
+  integrity sha512-sXcNcHOC51uPGF0P/D4NVtrkjSU2fNsm9iog4ZvZJsL3rjoDAzXZhkm2MWt1y+PUdggKAYVoMAIYcs78wJ51Cw==
+
+whatwg-url@^17.1.2, whatwg-url@^17.3.0:
+  version "17.3.0"
+  resolved "https://registry.yarnpkg.com/whatwg-url/-/whatwg-url-17.3.0.tgz#261af70e10e3a6788a842751c5c81ad63f04e87f"
+  integrity sha512-KwOAJrpf+GTgBvcBQJcP38sMF0DsQKdwtG+TxM2pW44P6E5k0hDbWrDmyuJDIF0Uef0aQq0ZoJs+5oI+k8ddhg==
+  dependencies:
+    "@exodus/bytes" "^1.16.0"
+    tr46 "^7.0.0"
+    webidl-conversions "^8.0.1"
 
 why-is-node-running@^3.2.1:
   version "3.2.2"
@@ -4473,10 +5205,20 @@ ws@^8.18.3:
   resolved "https://registry.yarnpkg.com/ws/-/ws-8.22.0.tgz#40f16e1d7588ac0575041be5c49b8eb261c28e73"
   integrity sha512-Ydggc987+RO0AnWtZ/7Wq9FtNvcrL1b/RO0ud9mWjUPgDrsAAwQSF51sm2hm1XofbU/4jkpGEsLFsZZxU+1DOg==
 
+xml-name-validator@^5.0.0:
+  version "5.0.0"
+  resolved "https://registry.yarnpkg.com/xml-name-validator/-/xml-name-validator-5.0.0.tgz#82be9b957f7afdacf961e5980f1bf227c0bf7673"
+  integrity sha512-EvGK8EJ3DhaHfbRlETOWAS5pO9MZITeauHKJyb8wyajUfQUenkIg2MvLDTZ4T/TgIcm3HU0TFBgWWboAZ30UHg==
+
 xml-utils@^1.10.2:
   version "1.10.2"
   resolved "https://registry.yarnpkg.com/xml-utils/-/xml-utils-1.10.2.tgz#436b39ccc25a663ce367ea21abb717afdea5d6b1"
   integrity sha512-RqM+2o1RYs6T8+3DzDSoTRAUfrvaejbVHcp3+thnAtDKo8LskR+HomLajEy5UjTz24rpka7AxVBRR3g2wTUkJA==
+
+xmlchars@^2.2.0:
+  version "2.2.0"
+  resolved "https://registry.yarnpkg.com/xmlchars/-/xmlchars-2.2.0.tgz#060fe1bcb7f9c76fe2a17db86a9bc3ab894210cb"
+  integrity sha512-JZnDKK8B0RCDw84FNdDAIpZK+JuJw+s7Lz8nksI7SIuU3UXJJslUthsi+uWBUYOwPFwW7W7PRLRfUKpxjtjFCw==
 
 xss@^1.0.14:
   version "1.0.15"

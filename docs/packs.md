@@ -67,7 +67,14 @@ Rules the checker enforces at publish (`pipelines/pack/check`):
   `ranks.<key>`, `columns.<key>`, `sections.<key>`, `texts.<key>`,
   `rules.<key>`;
 - MetricsQL, CEL and LogsQL parse (CEL is parsed, not resolved: the
-  runtime declares the variables);
+  runtime declares the variables). Known limit: LogsQL is checked
+  structurally (quoting, brackets, known pipe functions) by our own code,
+  not by VictoriaLogs' parser `lib/logstorage`: every published
+  VictoriaLogs tag declares the wrong module path, and the unreleased
+  master that fixes it pulls VictoriaMetrics master, whose `go.mod`
+  requires `k8s.io/client-go v0.37.2` and breaks the pipeline module's
+  pinned k8s set. The switch to `logstorage.ParseQuery` waits for a
+  VictoriaLogs release with the correct module path;
 - the keyword arguments of `ctx.fail`, `refuse` and `fmt` match the
   declared parameters and the locale placeholders `{name}`;
 - `i.<field>`, `st.<field>` and `env.<field>` exist;
@@ -154,30 +161,45 @@ Clients:
 - **The web editor**: `web/src/components/packs` — the registry list
   (`/t/<slug>/packs`, Library → Packages in the sidebar) and the editor at
   `/t/<slug/packs/edit?owner=O&name=N&version=V` (the latest version when
-  `version` is omitted). Monaco is the design system's (the one the whole
-  app ships, 0.34), loaded with the page's chunk, not with the application;
-  every language feature is a Monaco provider wired to the server over
-  `vscode-languageserver-protocol` and `vscode-jsonrpc` (`editor.ts`).
-  `monaco-languageclient` is not used: it needs the VSCode-aware Monaco
-  build, whose packages (`@codingage/monaco-vscode-api`,
-  `@codingage/monaco-vscode-editor-api`) both public registries answer 404
-  for (registry.yarnpkg.com and registry.npmjs.org, 2026-12-02). Two of the
-  server's features have no provider in this Monaco — the call hierarchy and
-  the workspace symbols; the stdio clients (VS Code, JetBrains) show them.
-  Positions convert between Monaco's UTF-16 units and the server's UTF-8
-  bytes on the server's boundary (the protocol's default encoding). The
-  platform's locked lines are drawn as whole virtual lines above `run`'s
-  body and after it (view zones, never part of the model), with the ABI's
-  documentation on hover. The page edits a version's files (text files;
-  binaries are listed, not edited), shows the server's diagnostics live,
-  «Check» runs the publication checks and the tests through the command
-  `stroppy.packTest`, quick fixes apply the server's edits to the open
-  models, and «Save as X.Y.Z-rc.N» bumps `pack.star`'s version and
-  publishes the files as the next rc through `packs:publish`; a shared
-  package (`stroppy/*`) opens read-only (it is published through the admin
-  door); unsaved changes guard a reload. A jump into a dependency opens its
-  file read-only (`getPackFiles`). A closed session (revoked token, changed
-  membership) shows a reload: a session is bound to one package version.
+  `version` is omitted). The editor is VS Code's own workbench:
+  `@codingame/monaco-vscode-api` 37.6.1 with `monaco-languageclient` 11.0.3
+  (the client's declared peer range is `^37.6.0`), rendered once per
+  application in a shadow root of the page (`ide/workbench.ts`), loaded
+  with the page's chunk. VS Code's services are the editor's: explorer,
+  editor groups (tabs, split, drag), search in files, problems, outline,
+  breadcrumbs, quick access, peek, call hierarchy, workspace symbols,
+  navigation history, keybindings, bulk edit (`ide/keybindings.ts`
+  contributes IntelliJ IDEA's defaults as extension keybindings; the
+  cheat sheet command lists them). The language client
+  (`ide/lsp.ts`) speaks to the same door as the stdio clients — the header
+  framing over WebSocket, the token as a subprotocol — and carries every
+  VS Code capability, so each server feature works. The package's files
+  are the workbench's file system (`ide/fs.ts`, a `file://` overlay): base
+  files from the registry, drafts in IndexedDB per package and base
+  version (`ide/drafts.ts`, the Drafts view and the explorer badge `M`/`U`,
+  «Discard draft»), dependencies read-only and fetched when a jump first
+  needs them (the Dependencies view lists the closure from `packs:resolve`),
+  the base version beside them for the review's diff. The `stroppy-pack`
+  extension (`ide/manifest.ts`, `ide/extension.ts`) adds what VS Code has
+  nothing for: the run panel — a TestController over `packs:check` with the
+  tests on (`test_*` of `*_test.star`, or any function under `@test`;
+  gutter run icons, per-test results, rerun failed); the publish flow —
+  version picker (next rc first, then existing rc versions, or a typed
+  `X.Y.Z[-rc.N]`), review of every changed file against the base in the
+  multi-diff editor, a modal confirm, `packs:publish` with `pack.star`'s
+  version bumped, the page then navigates to the published version; a
+  check's and a publish's diagnostics as editor diagnostics; the language
+  server's state in the status bar and a banner with «Reconnect». The page
+  (`PackEditorPage.tsx`) owns the session: files, drafts, the client, the
+  registry's verbs; states — loading, refused (the registry's cause),
+  failed to start (the error, reload), read-only for a shared package
+  (`stroppy/*`, published through the admin door), language server
+  disconnected. The theme is VS Code's light or dark default with the
+  Grafana palette in `workbench.colorCustomizations`, following the
+  application's theme (`ide/theme.ts`); the workbench's own language
+  follows the application's at start. Grafana's Monaco (0.34, the other
+  editors) stays in its own lazy chunks; the two share
+  `window.MonacoEnvironment` by adding to it (`components/code/monaco-setup.ts`).
   On the local stand: `make dev`, open `http://localhost:18347`, sign in;
   publish a package into your tenant (`stroppy-cloud pack publish
   packs/acme/s3-compat@v0 --server http://localhost:18347 --token stc_...

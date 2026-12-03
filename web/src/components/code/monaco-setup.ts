@@ -9,7 +9,11 @@ let configured = false
 export function setupMonaco(): void {
   if (configured) return
   configured = true
+  // The pack editor's workbench (monaco-vscode-api) shares this object: it
+  // reads its workers through getWorkerUrl/getWorkerOptions, Grafana's
+  // Monaco through getWorker. One is added to the other, never replaced.
   window.MonacoEnvironment = {
+    ...window.MonacoEnvironment,
     getWorker: (_id: string, label: string) =>
       label === 'json' ? new jsonWorker() : new editorWorker(),
   }

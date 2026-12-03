@@ -1,12 +1,7 @@
-// The protocol connection over the WebSocket door: the door carries the
-// protocol's header framing in text messages, the jsonrpc browser reader
-// wants whole messages; the token travels as a subprotocol, never in the
-// URL (internal/transport/wstoken).
-
-import { BrowserMessageReader, BrowserMessageWriter } from 'vscode-jsonrpc/browser'
-import { createProtocolConnection, type ProtocolConnection } from 'vscode-languageserver-protocol'
-
-export type EditorStatus = 'connecting' | 'open' | 'closed'
+// The language server's WebSocket door carries the protocol's header
+// framing in text messages; the token travels as a subprotocol, never in
+// the URL (internal/transport/wstoken). framed turns the socket into the
+// MessagePort the jsonrpc browser reader and writer want.
 
 // SocketLike is what framed needs from the door's WebSocket: the real
 // socket and a test's stand-in both fit.
@@ -75,7 +70,7 @@ export function framed(socket: SocketLike): MessagePort {
   return Object.assign(target, {
     postMessage(data: object | string) {
       const body = typeof data === 'string' ? data : JSON.stringify(data)
-      const bytes = new TextEncoder().encode(body).length
+      const bytes = encoder.encode(body).length
       socket.send(`Content-Length: ${bytes}\r\n\r\n${body}`)
     },
     start() {},
@@ -85,118 +80,11 @@ export function framed(socket: SocketLike): MessagePort {
   }) as MessagePort
 }
 
-export interface PackClient {
-  connection: ProtocolConnection
-  close(): void
-}
-
 // LspRefused: the door refused the upgrade (no membership, a package the
-// tenant cannot see).
+// tenant cannot see, a token no longer valid); code is the WebSocket close
+// code when there was one.
 export class LspRefused extends Error {
-  constructor() {
-    super('lsp door refused the upgrade')
+  constructor(readonly code?: number) {
+    super(`lsp door refused the upgrade${code === undefined ? '' : ` (close ${code})`}`)
   }
-}
-
-// connect opens the door with the offered subprotocols (the token never
-// travels in the URL) and starts the protocol connection over it. A refused
-// upgrade or a closed socket is reported through onStatus.
-export async function open(
-  url: string,
-  protocols: string[],
-  onStatus: (status: EditorStatus) => void
-): Promise<PackClient> {
-  const socket = new WebSocket(url, protocols)
-  const port = framed(socket)
-  // Nothing goes out before the upgrade answers: a send on a connecting
-  // socket throws (the browser and Node alike).
-  await new Promise<void>((resolve, reject) => {
-    socket.addEventListener('open', () => resolve())
-    socket.addEventListener('error', () => reject(new LspRefused()))
-  })
-
-  const connection = createProtocolConnection(
-    new BrowserMessageReader(port),
-    new BrowserMessageWriter(port)
-  )
-  connection.onError(([error]) => {
-    if (error) onStatus('closed')
-  })
-  connection.onClose(() => onStatus('closed'))
-  socket.onerror = () => onStatus('closed')
-  onStatus('connecting')
-  connection.listen()
-  await connection.sendRequest('initialize', { capabilities: CLIENT_CAPABILITIES })
-  await connection.sendNotification('initialized', {})
-  onStatus('open')
-
-  return {
-    connection,
-    close: () => {
-      onStatus('closed')
-      connection.dispose()
-      socket.close()
-    },
-  }
-}
-
-// TOKEN_TYPES is the server's legend, in its order.
-export const TOKEN_TYPES = [
-  'keyword',
-  'string',
-  'number',
-  'comment',
-  'function',
-  'method',
-  'variable',
-  'parameter',
-  'property',
-  'builtin',
-  'operator',
-  'type',
-] as const
-
-// CLIENT_CAPABILITIES is what the editor supports: everything the server
-// offers that this Monaco has a provider for, in the protocol's default
-// position encoding (UTF-16).
-const CLIENT_CAPABILITIES = {
-  textDocument: {
-    publishDiagnostics: {
-      relatedInformation: true,
-      versionSupport: false,
-      codeDescriptionSupport: true,
-      dataSupport: false,
-    },
-    hover: { contentFormat: ['markdown', 'plaintext'] },
-    completion: {
-      completionItem: {
-        documentationFormat: ['markdown', 'plaintext'],
-        snippetSupport: true,
-        additionalTextEdits: true,
-        insertReplaceSupport: true,
-      },
-    },
-    signatureHelp: { signatureInformation: { documentationFormat: ['markdown', 'plaintext'] } },
-    definition: { linkSupport: true },
-    typeDefinition: { linkSupport: true },
-    references: {},
-    documentHighlight: {},
-    documentSymbol: { hierarchicalDocumentSymbolSupport: true },
-    codeAction: {
-      codeActionLiteralSupport: { codeActionKind: { valueSet: ['quickfix', 'refactor'] } },
-      isPreferredSupport: true,
-    },
-    rename: { prepareSupport: true },
-    foldingRange: {},
-    selectionRange: {},
-    semanticTokens: {
-      requests: { full: true, range: true },
-      tokenTypes: TOKEN_TYPES,
-      tokenModifiers: [],
-      formats: ['relative'],
-    },
-    inlayHint: {},
-    codeLens: {},
-    documentLink: {},
-  },
 }
