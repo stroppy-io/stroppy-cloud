@@ -40,12 +40,37 @@ func TestConfigDefaults(t *testing.T) {
 	require.False(t, cfg.Dev.Enabled())
 }
 
+// Development tokens are the sign-in of a Kratos-less installation on a
+// loopback listener, nothing else: the start refuses them beside Kratos
+// (the back door) and on a listener the world can reach. Through the real
+// start path, loadConfig. Kratos-less means no JWKS source: the default
+// upstream alone is not a sign-in.
+func TestConfigDevTokensRefusals(t *testing.T) {
+	t.Parallel()
+
+	dev := "STROPPY_DEV_USERS=tok=dev@stroppy.local"
+	loopback := "STROPPY_HTTP_ADDR=127.0.0.1:18347"
+
+	// No t.Chdir here (parallel): the repository root has no .env, and the
+	// loader reads none elsewhere.
+	_, err := loadConfig(env.New(append(envOptions(), env.Environment(append(required, dev, loopback)))...))
+	require.NoError(t, err)
+
+	for _, refused := range [][]string{
+		append(required, dev), // every interface
+		append(required, dev, loopback, "STROPPY_AUTH_JWKS_FILE=/etc/jwks.json"), // beside Kratos
+	} {
+		_, err := loadConfig(env.New(append(envOptions(), env.Environment(refused))...))
+		require.Error(t, err, refused)
+		require.Contains(t, err.Error(), "STROPPY_DEV_USERS", refused)
+	}
+}
+
 func TestConfigFromEnvironment(t *testing.T) {
 	cfg := load(t, append(required,
 		"STROPPY_HTTP_PUBLIC_URL=https://cloud.stroppy.io",
 		"STROPPY_HTTP_PUBLIC_CORS_ORIGINS=https://stroppy.io,https://www.stroppy.io",
 		"STROPPY_ADMIN_EMAILS=a@stroppy.io,b@stroppy.io",
-		"STROPPY_DEV_USERS=tok=dev@stroppy.local",
 		"STROPPY_INFRA_POSTGRES_HOST=db",
 		"STROPPY_INFRA_POSTGRES_POOL_MAX_CONNS=20",
 		"STROPPY_INFRA_POSTGRES_POOL_MAX_CONN_LIFETIME=1h",
@@ -59,7 +84,7 @@ func TestConfigFromEnvironment(t *testing.T) {
 	require.Equal(t, "https://cloud.stroppy.io", cfg.HTTP.PublicURL)
 	require.Equal(t, []string{"https://stroppy.io", "https://www.stroppy.io"}, cfg.HTTP.PublicCORSOrigins)
 	require.Equal(t, []string{"a@stroppy.io", "b@stroppy.io"}, cfg.AdminEmails)
-	require.True(t, cfg.Dev.Enabled())
+	require.False(t, cfg.Dev.Enabled())
 	require.Equal(t, "db", cfg.Infra.Postgres.Host)
 	require.EqualValues(t, 20, cfg.Infra.Postgres.PoolMaxConns)
 	require.Equal(t, time.Hour, cfg.Infra.Postgres.PoolMaxConnLifetime)
