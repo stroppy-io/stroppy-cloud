@@ -131,7 +131,7 @@ test-db: tools ## Run integration tests under the race detector (testcontainers 
 
 test: ## Run unit tests (both modules: the server and the pipelines, the LSP conformance included)
 	go test ./... -count=1 -race
-	cd pipelines && go test ./... -count=1 -race
+	TEMPORAL_DEBUG=1 cd pipelines && go test ./... -count=1 -race
 
 # Until task 1.10 removes the old path, the gate covers code newer than
 # main; block-A code passes the full global config (AGENTS.md).
