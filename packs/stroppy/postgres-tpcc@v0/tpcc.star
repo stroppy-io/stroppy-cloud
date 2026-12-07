@@ -4,9 +4,16 @@ load("@stand",  "role", "disk", "service", "job", "link")
 load("@source", "metric", "cel", "avg", "p95", "last")
 load("@ui",     "pages", "fmt", "section", "grid", "stat", "sparkline", "chart", "percentiles",
                 "table", "checks")
-load("stroppy/std@v0/stroppy.star", "stroppy")    # image, arguments, progress, report schema
-load("stroppy/std@v0/pages.star", "cols")          # common columns of the run table
+load("stroppy/cockroach@v0/cockroach.star", "cockroach")
+load("stroppy/mysql@v0/mariadb.star", "mariadb")
+load("stroppy/mysql@v0/mysql.star", "mysql")
+load("stroppy/orioledb@v0/orioledb.star", "orioledb")
+load("stroppy/picodata@v0/picodata.star", "picodata")
 load("stroppy/postgres@v0/postgres.star", "postgres")
+load("stroppy/std@v0/pages.star", "cols")          # common columns of the run table
+load("stroppy/std@v0/stroppy.star", "stroppy")    # image, arguments, progress, report schema
+load("stroppy/std@v0/workload.star", "benchmark", "report_totals", "qps", "errors", "load_duration", "latencies", "tps")
+load("stroppy/ydb@v0/ydb.star", "ydb")
 
 STROPPY = stroppy.release("6.6.0")                 # image and argument schema of this release
 
@@ -19,16 +26,13 @@ warmup     = input.duration("warmup", default = minutes(5))
 duration   = input.duration("duration", default = minutes(30))
 
 # -- Steps: progress, time left, timeline, window of logs and metrics --
-s_load    = step("load", expected = lambda i: seconds(i.warehouses * 0.6),
-                 progress = STROPPY.progress(stroppy.LOAD_DATA))   # share and activities from stroppy's metrics
+s_load    = step("load",
+                 progress = STROPPY.progress)   # share and activities from stroppy's metrics
 s_warmup  = step("warmup", expected = lambda i: i.warmup)
 s_measure = step("measure", expected = lambda i: i.duration,
-                 progress = STROPPY.progress(stroppy.RUN))
+                 progress = STROPPY.progress)
 
 # -- Measures: a live series during the run and a result over the step window --
-tps        = measure("tps", unit = "reqps", better = "higher", by = ["tx"],
-                     series = metric("sum(rate(stroppy_tx_total[30s])) by (tx)"),
-                     result = avg(over = s_measure))
 latency    = measure("latency", unit = "ms", better = "lower", by = ["tx", "quantile"],
                      series = metric(STROPPY.latency_ms),
                      result = last(over = s_measure))
@@ -39,20 +43,19 @@ repl_lag   = measure("repl_lag", unit = "s", better = "lower",
                      series = metric("max(pg_replication_lag_seconds)"),
                      result = p95(over = s_measure))
 tpmc       = measure("tpmc", unit = "tpmC", better = "higher")         # no series: run records the result
-efficiency = measure("efficiency", unit = "percent", better = "higher")
+
 
 # -- A check of a series during the run: a mark on the timeline, not a failure --
 lag_high = alert("lag_high", repl_lag, above = 5, level = "warn", hold = minutes(1))
 
 # -- Files of the run --
 report = file("report", kind = "json", schema = STROPPY.report_schema)
-config = file("config", kind = "text")
 
 # -- Reasons of failure and refusal: parameters match the locale placeholders --
 stroppy_failed     = failure("stroppy_failed")                          # cause = the container result
 report_missing     = failure("report_missing", params = ["error"])
 consistency_failed = failure("consistency_failed", params = ["check"])
-efficiency_low     = failure("efficiency_low", params = ["value"])
+report_invalid = failure("report_invalid")
 disk_too_small     = refusal("disk_too_small", field = warehouses, params = ["need_gb", "have_gb"])
 
 # -- The stand: what the test needs; the preset decides the hardware --
@@ -82,40 +85,70 @@ def can_start(i, st):
             refuse(disk_too_small, need_gb = need, have_gb = have)
 
 # -- The body: actions only --
+def read_report(ctx, runner, result):
+    artifact = ctx.file.read(runner, result.out + "/report.json")
+    if not artifact.ok:
+        ctx.fail(report_missing, error = artifact.error)
+    data = json.decode(artifact.text, default = None)
+    if type(data) != "dict" or data.get("schema") != 4 or data.get("kind") != "run" or data.get("workload") != "tpcc/tx" or type(data.get("metrics")) != "dict" or type(data.get("errors")) != "dict":
+        ctx.fail(report_invalid)
+    return data
+
 def run(ctx, i, st):
     ctx.step(s_load)
-    url = "postgres://bench@%s:5432/bench" % st.postgres.first().ip
     runner = st.runner.first()
-
-    r = ctx.container(runner, STROPPY.image, out = "/out",
-                      args = STROPPY.args(url, "tpcc", steps = [stroppy.LOAD_DATA], warehouses = i.warehouses))
-    if not r.ok:
-        ctx.fail(stroppy_failed, cause = r)
-
-    ctx.step(s_warmup)
-    bench = ctx.start(runner, STROPPY.image, out = "/out",
-                      args = STROPPY.args(url, "tpcc", steps = [stroppy.WARMUP, stroppy.RUN],
-                                          warehouses = i.warehouses, warmup = i.warmup, duration = i.duration))
-    ctx.wait.until(condition = STROPPY.step_started(stroppy.RUN), timeout = i.warmup + minutes(10))
-    ctx.step(s_measure)
-    r = ctx.wait.done(bench)
-    if not r.ok:
-        ctx.fail(stroppy_failed, cause = r)
-
-    f = ctx.file.read(runner, r.out + "/report.json")
-    if not f.ok:
-        ctx.fail(report_missing, error = f.error)
-    data = json.decode(f.text)
+    url = "postgres://bench@%s:5432/bench" % st.postgres.first().ip
+    setup = ctx.container(runner, STROPPY.image, out = "/out", args = STROPPY.args(
+        "tpcc/tx", "pg", url, {"scale-factor": i.warehouses, "no-steps": "warmup,workload"}))
+    if not setup.ok:
+        ctx.fail(stroppy_failed, cause = setup)
+    load_values = report_totals(read_report(ctx, runner, setup))
+    if i.warmup.seconds > 0:
+        ctx.step(s_warmup)
+    else:
+        ctx.step(s_measure)
+    bench = ctx.start(runner, STROPPY.image, out = "/out", args = STROPPY.args(
+        "tpcc/tx", "pg", url, {"scale-factor": i.warehouses, "steps": "warmup,workload", "warmup": str(i.warmup)}, duration = i.duration))
+    if i.warmup.seconds > 0:
+        ctx.wait.until(condition = STROPPY.step_started(stroppy.RUN), timeout = i.warmup + minutes(10))
+        ctx.step(s_measure)
+    result = ctx.wait.done(bench)
+    if not result.ok:
+        ctx.fail(stroppy_failed, cause = result)
+    data = read_report(ctx, runner, result)
     ctx.save(report, data)
-    ctx.save(config, ctx.file.read(st.postgres.first().machine, "/etc/postgresql/postgresql.conf").text)
-    ctx.record({tpmc: data["tpmc"], efficiency: data["efficiency"]})      # one milestone
-    ctx.log.info("tpcc finished", tpmc = data["tpmc"], efficiency = data["efficiency"])
+    values = report_totals(data)
+    if load_duration in load_values:
+        values[load_duration] = load_values[load_duration]
+    compliance = None
+    for payload in data.get("workload_reports", []):
+        if payload.get("kind") == "tpcc.compliance" and payload.get("schema") == 1 and payload.get("status") == "ok":
+            compliance = payload["data"]
+            if compliance.get("tpm_c", 0) > 0:
+                values[tpmc] = compliance["tpm_c"]
+    ctx.record(values)      # one milestone
+    if compliance and compliance.get("compliance_applicable"):
+        for check in ["mix_compliant", "response_compliant"]:
+            if compliance.get(check) == False:
+                ctx.fail(consistency_failed, check = check)
 
-    for c in data["checks"]:
-        if c["status"] != "passed":
-            ctx.fail(consistency_failed, check = c["name"])
-    if data["efficiency"] < 85:
-        ctx.fail(efficiency_low, value = data["efficiency"])
+# -- The same test on every other engine of the catalog, through the shared
+# benchmark: the load is a step of its own, tpmC comes from the compliance
+# report. The old planning budget: 0.1 GB a warehouse. --
+tx_warehouses = input.int("warehouses", min = 1, max = 10000, default = 1)
+
+def tx(key, engine):
+    return benchmark(key, engine, "tpcc/tx", [tx_warehouses], lambda i: i.warehouses * 0.1,
+                     lambda i: {"scale-factor": i.warehouses}, scale = tx_warehouses,
+                     headline = tpmc, score = struct(kind = "tpcc.compliance", field = "tpm_c", measure = tpmc),
+                     measure_from = "workload")
+
+tpcc_orioledb = tx("tpcc_orioledb", orioledb)
+tpcc_mysql = tx("tpcc_mysql", mysql)
+tpcc_mariadb = tx("tpcc_mariadb", mariadb)
+tpcc_cockroach = tx("tpcc_cockroach", cockroach)
+tpcc_ydb = tx("tpcc_ydb", ydb)
+tpcc_picodata = tx("tpcc_picodata", picodata)
 
 # -- The export: the only entry point, address stroppy/postgres-tpcc@v0/tpcc --
 tpcc = test("tpcc",
@@ -123,10 +156,10 @@ tpcc = test("tpcc",
     stand     = stand,
     can_start = can_start,
     steps     = [s_load, s_warmup, s_measure],
-    measures  = [tps, latency, db_cpu, repl_lag, tpmc, efficiency],
+    measures  = [tps, latency, db_cpu, repl_lag, tpmc, qps, errors, load_duration] + [m for m, _, _ in latencies],
     alerts    = [lag_high],
-    files     = [report, config],
-    failures  = [stroppy_failed, report_missing, consistency_failed, efficiency_low],
+    files     = [report],
+    failures  = [stroppy_failed, report_missing, consistency_failed, report_invalid],
     refusals  = [disk_too_small],
     run       = run,
     pages     = pages(
@@ -138,11 +171,11 @@ tpcc = test("tpcc",
                                stat(latency.value(tx = "new_order", quantile = "0.99"))),
         },
         results = section("results",
-            grid(stat(tpmc.value()), stat(efficiency.value()), stat(db_cpu.value()), stat(repl_lag.value())),
+            grid(stat(tpmc.value()), stat(qps.value()), stat(db_cpu.value()), stat(repl_lag.value())),
             chart(tps.series()),
             percentiles(latency.series()),
-            checks(report.at("$.checks[*]"), ok = cel("status == 'passed'"), label = "name")),
-        overview = section("errors", table(STROPPY.error_counts(), sort = "count")),
+            checks(report.at("$.workload_reports[?(@.kind == 'tpcc.compliance')].data.transactions[*]"), ok = cel("failed == 0"), label = "name")),
+        overview = section("errors", table(metric("sum by (operation, error_class) (stroppy_terminal_errors_total)"), sort = "count")),
         sidebar  = [version, replicas, warehouses],   # without this field: all inputs
     ),
     ranks = [rank("tpmc_best", tpmc, aggregate = "best", compare_by = [warehouses], partition = [hw_class()])],

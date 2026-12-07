@@ -2,8 +2,12 @@ package run
 
 import (
 	"encoding/json"
+	"slices"
 	"strings"
 	"time"
+
+	"github.com/stroppy-io/stroppy-cloud/pipelines/spec"
+	"github.com/stroppy-io/stroppy-cloud/pipelines/workflows"
 )
 
 /*
@@ -73,6 +77,32 @@ func (e RawEvent) milestone() (Milestone, bool) {
 // Apply folds one event into the state.
 func (st *State) Apply(current Status, e RawEvent) Outcome {
 	st.ObservedAt = e.At
+
+	if e.Kind == "note" && (e.Subject == workflows.StepStarted || e.Subject == workflows.StepFinished) {
+		st.applyPackStep(e)
+
+		return Outcome{}
+	}
+
+	if e.Kind == "note" && e.Subject == workflows.RunAlert {
+		var alert spec.AlertHit
+		if json.Unmarshal(e.Input, &alert) == nil && alert.Key != "" && (alert.Level == "warn" || alert.Level == "fail") {
+			if alert.At.IsZero() {
+				alert.At = e.At
+			}
+
+			st.PackAlerts = append(st.PackAlerts, alert)
+		}
+
+		return Outcome{}
+	}
+
+	if e.Kind == "note" && e.Subject == workflows.RunProgress {
+		st.applyPackProgress(e)
+
+		return Outcome{}
+	}
+
 	if m, ok := e.milestone(); ok {
 		return st.applyMilestone(e, m)
 	}
@@ -100,6 +130,33 @@ func (st *State) Apply(current Status, e RawEvent) Outcome {
 		return Outcome{}
 	}
 	return Outcome{}
+}
+
+func (st *State) applyPackStep(event RawEvent) {
+	var step spec.StepWindow
+	if err := json.Unmarshal(event.Input, &step); err != nil || step.Key == "" || step.ExpectedMS < 0 {
+		return
+	}
+
+	if event.Subject == workflows.StepStarted {
+		if step.StartedAt.IsZero() {
+			step.StartedAt = event.At
+		}
+
+		step.FinishedAt, step.TimedOut = time.Time{}, false
+	} else if step.StartedAt.IsZero() || step.FinishedAt.IsZero() || step.FinishedAt.Before(step.StartedAt) {
+		return
+	}
+
+	i := slices.IndexFunc(st.PackSteps, func(s spec.StepWindow) bool {
+		return s.Key == step.Key && s.StartedAt.Equal(step.StartedAt)
+	})
+	if i < 0 {
+		st.PackProgress = PackStepProgress{}
+		st.PackSteps = append(st.PackSteps, step)
+	} else if event.Subject == workflows.StepFinished {
+		st.PackSteps[i] = step
+	}
 }
 
 func (e RawEvent) timeline(title, errText string) *Event {

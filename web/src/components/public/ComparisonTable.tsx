@@ -10,6 +10,7 @@ import { StatusBadge } from '@components/StatusBadge'
 import { css, cx } from '@emotion/css'
 import type { GrafanaTheme2 } from '@grafana/data'
 import { Badge, Text, useStyles2 } from '@grafana/ui'
+import { formatComparisonDelta } from '@helpers/comparison'
 import { dbLabel, formatDuration, formatMetric } from '@helpers/format'
 import { formatDate } from '@helpers/time'
 import { topologyText } from '@helpers/topology'
@@ -73,8 +74,15 @@ export function ComparisonTable({
                   )}
                 </div>
                 <div className={styles.colSub}>
-                  {dbLabel(c.summary?.db_kind, c.summary?.db_version)} ·{' '}
-                  {topologyText(c.summary?.topology)}
+                  {/* A package run is known by the test it pinned. */}
+                  {c.pack ? (
+                    c.pack.test
+                  ) : (
+                    <>
+                      {dbLabel(c.summary?.db_kind, c.summary?.db_version)} ·{' '}
+                      {topologyText(c.summary?.topology)}
+                    </>
+                  )}
                   <br />
                   {formatDate(c.started_at)} · {formatDuration(c.duration)}{' '}
                   <StatusBadge status={c.status} iconOnly />
@@ -205,8 +213,7 @@ function GroupRows({
                       v === 'better' ? styles.better : v === 'worse' ? styles.worse : styles.same
                     )}
                   >
-                    {cell.diff_pct > 0 ? '+' : ''}
-                    {cell.diff_pct}%
+                    {formatComparisonDelta(cell.diff_pct)}
                   </span>
                 )}
               </td>

@@ -20,6 +20,13 @@ type Handler interface {
 	//
 	// PUT /api/v1/t/{slug}/favorites/{kind}/{id}
 	AddFavorite(ctx context.Context, params AddFavoriteParams) error
+	// AddStandMachines implements addStandMachines operation.
+	//
+	// Take machines over ssh: the agent is installed on each, the machine joins the stand. Runs in the
+	// background; the run's id is the answer.
+	//
+	// POST /api/v1/t/{slug}/stands/{id}/machines
+	AddStandMachines(ctx context.Context, req *StandMachines, params AddStandMachinesParams) (*StandRun, error)
 	// AdminAssignOwner implements adminAssignOwner operation.
 	//
 	// Assign an owner to an orphaned tenant.
@@ -99,6 +106,13 @@ type Handler interface {
 	//
 	// POST /api/v1/admin/packs:publish
 	AdminPublishPack(ctx context.Context, req *PackPublishRequest) (*PackPublishResult, error)
+	// AdminRenderRunsPage implements adminRenderRunsPage operation.
+	//
+	// As `renderRunsPage`, over runs of any tenant. The package runs among the requested ids are in the
+	// answer; an id that is no run, or no package run, is left out.
+	//
+	// POST /api/v1/admin/runs:render
+	AdminRenderRunsPage(ctx context.Context, req *PackRenderSetRequest) (*PackRenderedSet, error)
 	// AdminResumeTenant implements adminResumeTenant operation.
 	//
 	// Resume.
@@ -124,6 +138,12 @@ type Handler interface {
 	//
 	// POST /api/v1/admin/packs/{owner}/{name}/{version}:yank
 	AdminYankPack(ctx context.Context, req *PackYankRequest, params AdminYankPackParams) (*PackRelease, error)
+	// CancelMatrixRun implements cancelMatrixRun operation.
+	//
+	// Stop the launch — every run of its cells that is still going is asked to stop.
+	//
+	// POST /api/v1/t/{slug}/matrix-runs/{id}:cancel
+	CancelMatrixRun(ctx context.Context, params CancelMatrixRunParams) (*PackMatrixRun, error)
 	// CancelRun implements cancelRun operation.
 	//
 	// Cancel (member: own runs; admin: any). Teardown follows.
@@ -152,10 +172,14 @@ type Handler interface {
 	CloneDatabase(ctx context.Context, req OptCloneRequest, params CloneDatabaseParams) (*Database, error)
 	// CloneExample implements cloneExample operation.
 	//
-	// Clone an example into the tenant library (creates the entity and its dependencies).
+	// Save an example as a preset of the tenant.
 	//
 	// POST /api/v1/t/{slug}/examples/{exampleId}:clone
-	CloneExample(ctx context.Context, req OptCloneExampleReq, params CloneExampleParams) (*CloneExampleCreated, error)
+	CloneExample(ctx context.Context, req *ExampleClone, params CloneExampleParams) (*Preset, error)
+	// ClonePreset implements clonePreset operation.
+	//
+	// POST /api/v1/t/{slug}/presets/{id}:clone
+	ClonePreset(ctx context.Context, req *ClonePresetReq, params ClonePresetParams) (*Preset, error)
 	// CloneSuite implements cloneSuite operation.
 	//
 	// Clone.
@@ -192,12 +216,20 @@ type Handler interface {
 	//
 	// POST /api/v1/tenants/{slug}/invites
 	CreateInvite(ctx context.Context, req *CreateInviteReq, params CreateInviteParams) (*Invite, error)
+	// CreateMatrix implements createMatrix operation.
+	//
+	// POST /api/v1/t/{slug}/matrices
+	CreateMatrix(ctx context.Context, req *MatrixWrite, params CreateMatrixParams) (*PackMatrix, error)
 	// CreateMyToken implements createMyToken operation.
 	//
 	// Create a personal API token scoped to one tenant.
 	//
 	// POST /api/v1/me/tokens
 	CreateMyToken(ctx context.Context, req *ApiTokenCreate) (*ApiTokenCreated, error)
+	// CreatePreset implements createPreset operation.
+	//
+	// POST /api/v1/t/{slug}/presets
+	CreatePreset(ctx context.Context, req *PresetWrite, params CreatePresetParams) (*Preset, error)
 	// CreateProviderProfile implements createProviderProfile operation.
 	//
 	// Add a provider profile (admin). Credentials go to Graphene; verification pipeline starts.
@@ -210,6 +242,18 @@ type Handler interface {
 	//
 	// POST /api/v1/public/share/{token}/grafana-session
 	CreatePublicShareGrafanaSession(ctx context.Context, params CreatePublicShareGrafanaSessionParams) (*GrafanaSession, error)
+	// CreateQuery implements createQuery operation.
+	//
+	// Save a query.
+	//
+	// POST /api/v1/t/{slug}/queries
+	CreateQuery(ctx context.Context, req *PackQueryWrite, params CreateQueryParams) (*PackQuery, error)
+	// CreateRun implements createRun operation.
+	//
+	// Queue a published package test.
+	//
+	// POST /api/v1/t/{slug}/runs
+	CreateRun(ctx context.Context, req *PackRunInput, params CreateRunParams) (*PackRunReceipt, error)
 	// CreateRunGrafanaSession implements createRunGrafanaSession operation.
 	//
 	// Grafana session (unavailable until supported through Graphene).
@@ -222,6 +266,13 @@ type Handler interface {
 	//
 	// POST /api/v1/t/{slug}/schedules
 	CreateSchedule(ctx context.Context, req *ScheduleWrite, params CreateScheduleParams) (*Schedule, error)
+	// CreateStand implements createStand operation.
+	//
+	// Create an empty named stand — machines are added to it over ssh; a kept run's stand is created
+	// by the run.
+	//
+	// POST /api/v1/t/{slug}/stands
+	CreateStand(ctx context.Context, req *StandWrite, params CreateStandParams) (*Stand, error)
 	// CreateSuite implements createSuite operation.
 	//
 	// Create a suite.
@@ -272,12 +323,24 @@ type Handler interface {
 	//
 	// DELETE /api/v1/t/{slug}/databases/{id}
 	DeleteDatabase(ctx context.Context, params DeleteDatabaseParams) error
+	// DeleteMatrix implements deleteMatrix operation.
+	//
+	// DELETE /api/v1/t/{slug}/matrices/{id}
+	DeleteMatrix(ctx context.Context, params DeleteMatrixParams) error
+	// DeletePreset implements deletePreset operation.
+	//
+	// DELETE /api/v1/t/{slug}/presets/{id}
+	DeletePreset(ctx context.Context, params DeletePresetParams) error
 	// DeleteProviderProfile implements deleteProviderProfile operation.
 	//
 	// Delete a profile (no live runs on it).
 	//
 	// DELETE /api/v1/t/{slug}/providers/{id}
 	DeleteProviderProfile(ctx context.Context, params DeleteProviderProfileParams) error
+	// DeleteQuery implements deleteQuery operation.
+	//
+	// DELETE /api/v1/t/{slug}/queries/{id}
+	DeleteQuery(ctx context.Context, params DeleteQueryParams) error
 	// DeleteRun implements deleteRun operation.
 	//
 	// Soft-delete; cascades the Graphene run (stand, artifacts). Live runs must be cancelled first.
@@ -290,6 +353,12 @@ type Handler interface {
 	//
 	// DELETE /api/v1/t/{slug}/schedules/{id}
 	DeleteSchedule(ctx context.Context, params DeleteScheduleParams) error
+	// DeleteStand implements deleteStand operation.
+	//
+	// Tear the stand down with everything it holds — machines included. A leased stand is refused.
+	//
+	// DELETE /api/v1/t/{slug}/stands/{id}
+	DeleteStand(ctx context.Context, params DeleteStandParams) error
 	// DeleteSuite implements deleteSuite operation.
 	//
 	// Delete (schedules targeting it are disabled).
@@ -326,12 +395,38 @@ type Handler interface {
 	//
 	// DELETE /api/v1/t/{slug}/workloads/{id}
 	DeleteWorkload(ctx context.Context, params DeleteWorkloadParams) error
+	// DeployStand implements deployStand operation.
+	//
+	// «Развернуть стенд» — deploy a test's stand without running the test; the
+	// services stay on the stand for later runs.
+	//
+	// POST /api/v1/t/{slug}/stands/{id}:deploy
+	DeployStand(ctx context.Context, req *StandDeploy, params DeployStandParams) (*StandRun, error)
+	// DescribePreset implements describePreset operation.
+	//
+	// The test a preset names right now — its exact address, closure and manifest.
+	//
+	// GET /api/v1/t/{slug}/presets/{id}:describe
+	DescribePreset(ctx context.Context, params DescribePresetParams) (*PackResolvedTest, error)
+	// DescribeQuery implements describeQuery operation.
+	//
+	// What the builder offers for a measure: the launch inputs that are no secrets and the labels its
+	// rows carry, and the values of the given dimensions with the rows behind each.
+	//
+	// POST /api/v1/t/{slug}/queries:catalog
+	DescribeQuery(ctx context.Context, req *PackQueryLook, params DescribeQueryParams) (*PackQueryCatalog, error)
 	// DiffDatabases implements diffDatabases operation.
 	//
 	// Field-by-field diff of two definitions.
 	//
 	// GET /api/v1/t/{slug}/databases:diff
 	DiffDatabases(ctx context.Context, params DiffDatabasesParams) (*Diff, error)
+	// DiffPreset implements diffPreset operation.
+	//
+	// What differs between two presets, field by field, as their documents read.
+	//
+	// GET /api/v1/t/{slug}/presets/{id}:diff
+	DiffPreset(ctx context.Context, params DiffPresetParams) (*Diff, error)
 	// DiffTests implements diffTests operation.
 	//
 	// Diff of two tests (with resolved references).
@@ -350,12 +445,26 @@ type Handler interface {
 	//
 	// GET /api/v1/t/{slug}/runs/{id}/artifacts/{artifactId}
 	DownloadRunArtifact(ctx context.Context, params DownloadRunArtifactParams) (DownloadRunArtifactOK, error)
+	// ExecuteQuery implements executeQuery operation.
+	//
+	// Answer a query over the tenant's completed runs: one row per combination of its columns' values,
+	// the best first. A query over more rows than one answer is built from is refused, never read in
+	// part.
+	//
+	// POST /api/v1/t/{slug}/queries:execute
+	ExecuteQuery(ctx context.Context, req *PackQuerySpec, params ExecuteQueryParams) (*PackQueryResult, error)
 	// ExportDatabase implements exportDatabase operation.
 	//
 	// Portable document (YAML or JSON by `Accept`).
 	//
 	// GET /api/v1/t/{slug}/databases/{id}:export
 	ExportDatabase(ctx context.Context, params ExportDatabaseParams) (ExportDatabaseRes, error)
+	// ExportPreset implements exportPreset operation.
+	//
+	// Portable document (YAML or JSON by `Accept`); an input the test's form marks secret is left out.
+	//
+	// GET /api/v1/t/{slug}/presets/{id}:export
+	ExportPreset(ctx context.Context, params ExportPresetParams) (ExportPresetRes, error)
 	// ExportPublicShare implements exportPublicShare operation.
 	//
 	// Export the shared report.
@@ -428,6 +537,14 @@ type Handler interface {
 	//
 	// GET /api/v1/t/{slug}/databases/{id}
 	GetDatabase(ctx context.Context, params GetDatabaseParams) (*Database, error)
+	// GetMatrix implements getMatrix operation.
+	//
+	// GET /api/v1/t/{slug}/matrices/{id}
+	GetMatrix(ctx context.Context, params GetMatrixParams) (*PackMatrix, error)
+	// GetMatrixRun implements getMatrixRun operation.
+	//
+	// GET /api/v1/t/{slug}/matrix-runs/{id}
+	GetMatrixRun(ctx context.Context, params GetMatrixRunParams) (*PackMatrixRun, error)
 	// GetMe implements getMe operation.
 	//
 	// Current profile, tenants and preferences.
@@ -440,6 +557,14 @@ type Handler interface {
 	//
 	// GET /api/v1/t/{slug}/packs/{owner}/{name}
 	GetPack(ctx context.Context, params GetPackParams) (*PackPackage, error)
+	// GetPackClosure implements getPackClosure operation.
+	//
+	// A closure document by its digest: the exact code a run pins (owner/name@version -> version and
+	// files with their bytes). What a pack run's interpreter fetches with the run's token; as everywhere
+	// in the registry the tenant sees the shared area and its own.
+	//
+	// GET /api/v1/t/{slug}/packs/closures/{sha256}
+	GetPackClosure(ctx context.Context, params GetPackClosureParams) (*PackClosureDocument, error)
 	// GetPackFiles implements getPackFiles operation.
 	//
 	// A version's files with their contents — what the editor opens.
@@ -452,6 +577,22 @@ type Handler interface {
 	//
 	// GET /api/v1/t/{slug}/packs/{owner}/{name}/{version}
 	GetPackRelease(ctx context.Context, params GetPackReleaseParams) (*PackRelease, error)
+	// GetPackRunResults implements getPackRunResults operation.
+	//
+	// Recorded results of the run's pinned test, including partial results.
+	//
+	// GET /api/v1/t/{slug}/runs/{id}/results
+	GetPackRunResults(ctx context.Context, params GetPackRunResultsParams) (*PackRunResults, error)
+	// GetPackRunTimeline implements getPackRunTimeline operation.
+	//
+	// Persisted phase, activity and test-step windows of a pack run.
+	//
+	// GET /api/v1/t/{slug}/runs/{id}/timeline
+	GetPackRunTimeline(ctx context.Context, params GetPackRunTimelineParams) (*PackRunTimeline, error)
+	// GetPreset implements getPreset operation.
+	//
+	// GET /api/v1/t/{slug}/presets/{id}
+	GetPreset(ctx context.Context, params GetPresetParams) (*Preset, error)
 	// GetProviderProfile implements getProviderProfile operation.
 	//
 	// Provider profile.
@@ -506,6 +647,10 @@ type Handler interface {
 	//
 	// GET /api/v1/public/share/{token}/metrics
 	GetPublicShareMetrics(ctx context.Context, params GetPublicShareMetricsParams) (*RunMetrics, error)
+	// GetQuery implements getQuery operation.
+	//
+	// GET /api/v1/t/{slug}/queries/{id}
+	GetQuery(ctx context.Context, params GetQueryParams) (*PackQuery, error)
 	// GetRun implements getRun operation.
 	//
 	// Run record with snapshot and summary.
@@ -543,6 +688,14 @@ type Handler interface {
 	//
 	// GET /api/v1/t/{slug}/runs/{id}/overview
 	GetRunOverview(ctx context.Context, params GetRunOverviewParams) (*RunOverview, error)
+	// GetRunTrace implements getRunTrace operation.
+	//
+	// Traces of the run that start inside the window, from Graphene ObserveAPI.Trace — typed spans
+	// whose attributes come from an allowlist; statements, targets, headers and everything else a span
+	// may carry are not served.
+	//
+	// GET /api/v1/t/{slug}/runs/{id}/trace
+	GetRunTrace(ctx context.Context, params GetRunTraceParams) (*RunTrace, error)
 	// GetRunTree implements getRunTree operation.
 	//
 	// Raw Graphene ownership tree of the run (advanced).
@@ -567,6 +720,13 @@ type Handler interface {
 	//
 	// GET /api/v1/t/{slug}/shares/{id}
 	GetShare(ctx context.Context, params GetShareParams) (*Share, error)
+	// GetStand implements getStand operation.
+	//
+	// One stand with its machines (names, labels, addresses, identity, calibration) and the services it
+	// keeps.
+	//
+	// GET /api/v1/t/{slug}/stands/{id}
+	GetStand(ctx context.Context, params GetStandParams) (*Stand, error)
 	// GetSuite implements getSuite operation.
 	//
 	// Suite with computed cells.
@@ -633,6 +793,12 @@ type Handler interface {
 	//
 	// POST /api/v1/t/{slug}/databases:import
 	ImportDatabase(ctx context.Context, req ImportDatabaseReq, params ImportDatabaseParams) (*Database, error)
+	// ImportPreset implements importPreset operation.
+	//
+	// Create a preset from a portable document; the provider profile is found by its name.
+	//
+	// POST /api/v1/t/{slug}/presets:import
+	ImportPreset(ctx context.Context, req ImportPresetReq, params ImportPresetParams) (*Preset, error)
 	// ImportSuite implements importSuite operation.
 	//
 	// Create or update from a document.
@@ -651,6 +817,14 @@ type Handler interface {
 	//
 	// POST /api/v1/t/{slug}/workloads:import
 	ImportWorkload(ctx context.Context, req ImportWorkloadReq, params ImportWorkloadParams) (*Workload, error)
+	// LaunchMatrix implements launchMatrix operation.
+	//
+	// POST /api/v1/t/{slug}/matrices/{id}:run
+	LaunchMatrix(ctx context.Context, params LaunchMatrixParams) (*PackMatrixRun, error)
+	// LaunchPreset implements launchPreset operation.
+	//
+	// POST /api/v1/t/{slug}/presets/{id}:run
+	LaunchPreset(ctx context.Context, params LaunchPresetParams) (*PackRunReceipt, error)
 	// LaunchSuite implements launchSuite operation.
 	//
 	// Start a suite run.
@@ -671,7 +845,8 @@ type Handler interface {
 	ListDatabases(ctx context.Context, params ListDatabasesParams) (*ListDatabasesOK, error)
 	// ListExamples implements listExamples operation.
 	//
-	// Read-only example gallery shipped with the server.
+	// The gallery shipped with the server: tests of the stroppy packages under inputs that start as they
+	// are. The client names them in its language.
 	//
 	// GET /api/v1/catalog/examples
 	ListExamples(ctx context.Context, params ListExamplesParams) (*ListExamplesOK, error)
@@ -681,6 +856,14 @@ type Handler interface {
 	//
 	// GET /api/v1/tenants/{slug}/invites
 	ListInvites(ctx context.Context, params ListInvitesParams) (*ListInvitesOK, error)
+	// ListMatrices implements listMatrices operation.
+	//
+	// GET /api/v1/t/{slug}/matrices
+	ListMatrices(ctx context.Context, params ListMatricesParams) (*MatrixPage, error)
+	// ListMatrixRuns implements listMatrixRuns operation.
+	//
+	// GET /api/v1/t/{slug}/matrix-runs
+	ListMatrixRuns(ctx context.Context, params ListMatrixRunsParams) (*MatrixRunPage, error)
 	// ListMembers implements listMembers operation.
 	//
 	// Members and their roles.
@@ -705,24 +888,54 @@ type Handler interface {
 	//
 	// GET /api/v1/me/tokens
 	ListMyTokens(ctx context.Context) (*ListMyTokensOK, error)
+	// ListPackRating implements listPackRating operation.
+	//
+	// Rating of one package line's versions by the rank declarations of their pinned tests over the
+	// tenant's completed runs opted into `rating.tenant`.
+	//
+	// GET /api/v1/t/{slug}/packs/rating
+	ListPackRating(ctx context.Context, params ListPackRatingParams) (*PackRatingPage, error)
 	// ListPacks implements listPacks operation.
 	//
 	// Packages the tenant sees — the shared stroppy/* area and its own.
 	//
 	// GET /api/v1/t/{slug}/packs
 	ListPacks(ctx context.Context, params ListPacksParams) (*ListPacksOK, error)
+	// ListPresets implements listPresets operation.
+	//
+	// GET /api/v1/t/{slug}/presets
+	ListPresets(ctx context.Context, params ListPresetsParams) (*PresetPage, error)
 	// ListProviderProfiles implements listProviderProfiles operation.
 	//
 	// Provider profiles.
 	//
 	// GET /api/v1/t/{slug}/providers
 	ListProviderProfiles(ctx context.Context, params ListProviderProfilesParams) (*ListProviderProfilesOK, error)
+	// ListPublicPackRating implements listPublicPackRating operation.
+	//
+	// Global rating of a system package line (`stroppy/<name>`) by the rank declarations of its pinned
+	// tests over the completed runs every tenant published with `rating.global`.
+	//
+	// GET /api/v1/public/packs/rating
+	ListPublicPackRating(ctx context.Context, params ListPublicPackRatingParams) (*PackRatingPage, error)
 	// ListPublicShareMetricNames implements listPublicShareMetricNames operation.
 	//
 	// Every metric of a shared run (scope +metrics).
 	//
 	// GET /api/v1/public/share/{token}/metrics:names
 	ListPublicShareMetricNames(ctx context.Context, params ListPublicShareMetricNamesParams) (*RunMetricNames, error)
+	// ListQueries implements listQueries operation.
+	//
+	// The tenant's saved queries, newest first.
+	//
+	// GET /api/v1/t/{slug}/queries
+	ListQueries(ctx context.Context, params ListQueriesParams) (*PackQueryList, error)
+	// ListQueryMeasures implements listQueryMeasures operation.
+	//
+	// The measures the tenant's completed runs recorded, each with a test that recorded it.
+	//
+	// GET /api/v1/t/{slug}/queries:measures
+	ListQueryMeasures(ctx context.Context, params ListQueryMeasuresParams) (*ListQueryMeasuresOK, error)
 	// ListRunArtifacts implements listRunArtifacts operation.
 	//
 	// Artifacts (stroppy raw, report, rendered configs).
@@ -772,6 +985,12 @@ type Handler interface {
 	//
 	// GET /api/v1/t/{slug}/shares
 	ListShares(ctx context.Context, params ListSharesParams) (*ListSharesOK, error)
+	// ListStands implements listStands operation.
+	//
+	// The tenant's stands — kept by runs, made by hand over ssh, deployed without a run.
+	//
+	// GET /api/v1/t/{slug}/stands
+	ListStands(ctx context.Context, params ListStandsParams) (*ListStandsOK, error)
 	// ListSuiteRuns implements listSuiteRuns operation.
 	//
 	// List suite runs.
@@ -874,6 +1093,12 @@ type Handler interface {
 	//
 	// PATCH /api/v1/t/{slug}/shares/{id}
 	PatchShare(ctx context.Context, req *PatchShareReq, params PatchShareParams) (*Share, error)
+	// PatchStand implements patchStand operation.
+	//
+	// Rename or relabel.
+	//
+	// PATCH /api/v1/t/{slug}/stands/{id}
+	PatchStand(ctx context.Context, req *StandPatch, params PatchStandParams) (*Stand, error)
 	// PatchSuite implements patchSuite operation.
 	//
 	// Update.
@@ -928,6 +1153,10 @@ type Handler interface {
 	//
 	// POST /api/v1/t/{slug}/databases:preview
 	PreviewDatabase(ctx context.Context, req *DatabaseWrite, params PreviewDatabaseParams) (*DatabasePreview, error)
+	// PreviewMatrix implements previewMatrix operation.
+	//
+	// POST /api/v1/t/{slug}/matrices/{id}:preview
+	PreviewMatrix(ctx context.Context, params PreviewMatrixParams) (*PreviewMatrixOK, error)
 	// PreviewSuite implements previewSuite operation.
 	//
 	// Compute cells for an unsaved suite with totals, quota check and validation.
@@ -968,10 +1197,10 @@ type Handler interface {
 	QueryRunMetricsRaw(ctx context.Context, req *QueryRunMetricsRawReq, params QueryRunMetricsRawParams) (QueryRunMetricsRawOK, error)
 	// QuickRunExample implements quickRunExample operation.
 	//
-	// Launch a test example as a run without saving it to the library.
+	// Launch an example as it is, without saving it.
 	//
 	// POST /api/v1/t/{slug}/examples/{exampleId}:quick-run
-	QuickRunExample(ctx context.Context, req *LaunchOverrides, params QuickRunExampleParams) (*Run, error)
+	QuickRunExample(ctx context.Context, req *ExampleRun, params QuickRunExampleParams) (*PackRunReceipt, error)
 	// RebuildShare implements rebuildShare operation.
 	//
 	// Re-capture the snapshot from the current state of the target.
@@ -990,6 +1219,12 @@ type Handler interface {
 	//
 	// POST /api/v1/t/{slug}/runs/{id}:keep-release
 	ReleaseRunKeep(ctx context.Context, params ReleaseRunKeepParams) (*Run, error)
+	// ReleaseStand implements releaseStand operation.
+	//
+	// Release the lease and forget the dirt: the stand is free for the next run. Its machines stay.
+	//
+	// POST /api/v1/t/{slug}/stands/{id}:release
+	ReleaseStand(ctx context.Context, req OptStandRelease, params ReleaseStandParams) (*Stand, error)
 	// RemoveFavorite implements removeFavorite operation.
 	//
 	// Unmark.
@@ -1002,12 +1237,48 @@ type Handler interface {
 	//
 	// DELETE /api/v1/tenants/{slug}/members/{userId}
 	RemoveMember(ctx context.Context, params RemoveMemberParams) error
+	// RenderComparisonPages implements renderComparisonPages operation.
+	//
+	// The `compare` pages of a set of runs — the page once per pinned test (the results page unless
+	// the package declares its own), and what each run brings to it. A run that cannot be read is marked
+	// unavailable.
+	//
+	// POST /api/v1/t/{slug}/compare:render
+	RenderComparisonPages(ctx context.Context, req *PackCompareRenderRequest, params RenderComparisonPagesParams) (*PackRenderedSet, error)
+	// RenderRunPage implements renderRunPage operation.
+	//
+	// Render a pinned pack page and evaluate its visible sources in one batch.
+	//
+	// POST /api/v1/t/{slug}/runs/{id}/pages/{surface}:render
+	RenderRunPage(ctx context.Context, req *PackRenderRequest, params RenderRunPageParams) (*PackRenderedPage, error)
+	// RenderRunsPage implements renderRunsPage operation.
+	//
+	// The run table and the dashboard. Every requested id is in the answer; a run that is no package run
+	// of this caller, or whose page could not be read, is marked unavailable and leaves the rest of the
+	// set intact.
+	//
+	// POST /api/v1/t/{slug}/runs:render
+	RenderRunsPage(ctx context.Context, req *PackRenderSetRequest, params RenderRunsPageParams) (*PackRenderedSet, error)
 	// RenderSchemaValue implements renderSchemaValue operation.
 	//
 	// Render a config value to its file form (e.g. postgresql.conf) via the schema template.
 	//
 	// POST /api/v1/catalog/schemas/{schemaId}:render
 	RenderSchemaValue(ctx context.Context, req *RenderSchemaValueReq, params RenderSchemaValueParams) (RenderSchemaValueOK, error)
+	// ReplaceMatrix implements replaceMatrix operation.
+	//
+	// PUT /api/v1/t/{slug}/matrices/{id}
+	ReplaceMatrix(ctx context.Context, req *MatrixWrite, params ReplaceMatrixParams) (*PackMatrix, error)
+	// ReplacePreset implements replacePreset operation.
+	//
+	// PUT /api/v1/t/{slug}/presets/{id}
+	ReplacePreset(ctx context.Context, req *PresetWrite, params ReplacePresetParams) (*Preset, error)
+	// ReplaceQuery implements replaceQuery operation.
+	//
+	// Replace a saved query's name, description and spec.
+	//
+	// PUT /api/v1/t/{slug}/queries/{id}
+	ReplaceQuery(ctx context.Context, req *PackQueryWrite, params ReplaceQueryParams) (*PackQuery, error)
 	// ReplayWebhookDelivery implements replayWebhookDelivery operation.
 	//
 	// Re-send a delivery.
@@ -1045,6 +1316,13 @@ type Handler interface {
 	//
 	// POST /api/v1/t/{slug}/suite-runs/{id}:retry-failed
 	RetryFailedSuiteRun(ctx context.Context, params RetryFailedSuiteRunParams) (*SuiteRun, error)
+	// RetryMatrixRun implements retryMatrixRun operation.
+	//
+	// Launch again, inside the same submission, the cells that made no run or whose run failed or was
+	// cancelled. Cells whose run went well are left alone.
+	//
+	// POST /api/v1/t/{slug}/matrix-runs/{id}:retry-failed
+	RetryMatrixRun(ctx context.Context, params RetryMatrixRunParams) (*PackMatrixRun, error)
 	// RevokeInvite implements revokeInvite operation.
 	//
 	// Revoke an invite.
@@ -1117,6 +1395,16 @@ type Handler interface {
 	//
 	// POST /api/v1/tenants/{slug}:transfer
 	TransferTenant(ctx context.Context, req *TransferTenantReq, params TransferTenantParams) (*Tenant, error)
+	// ValidatePreset implements validatePreset operation.
+	//
+	// POST /api/v1/t/{slug}/presets/{id}:validate
+	ValidatePreset(ctx context.Context, params ValidatePresetParams) (*PackRunValidation, error)
+	// ValidateRun implements validateRun operation.
+	//
+	// Evaluate a package test's inputs and bound stand without submitting a run.
+	//
+	// POST /api/v1/t/{slug}/runs:validate
+	ValidateRun(ctx context.Context, req *PackRunInput, params ValidateRunParams) (*PackRunValidation, error)
 	// ValidateSchemaValue implements validateSchemaValue operation.
 	//
 	// Validate (resolve + bake) a value; returns the result and the resolved value.

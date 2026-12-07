@@ -251,6 +251,12 @@ linters:
       - path: pipelines/pack/lsp/transport\.go
         linters:
           - nilnil
+      # ogen's union response is an interface: a handler that answers with
+      # one of several status codes returns it, as the generated server
+      # interface demands.
+      - path: internal/api/pack_library\.go
+        linters:
+          - ireturn
       # The ABI table is data: one literal per module, a thousand lines of
       # it, split per module already.
       - path: pipelines/pack/abi/modules\.go

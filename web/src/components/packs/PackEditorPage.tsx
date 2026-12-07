@@ -1,42 +1,36 @@
-// The package editor: VS Code's own workbench (monaco-vscode-api, in a
-// shadow root) over the version's files — the explorer, editor groups,
-// search, problems, outline, quick access, keybindings, peek, call
-// hierarchy and workspace symbols are VS Code's; the stroppy-pack
-// extension adds the run panel, the publish flow, drafts and the
-// dependency tree (ide/extension.ts). The page owns the session: the
-// package's files and drafts, the language client over the door, the
-// registry's verbs. The workbench itself is the application's, started
-// once; the heavy modules load with this page.
-import { api, unwrap } from '@api/client'
+// The package editor: an IntelliJ-like shell (ide/PackIde) over Monaco
+// editors and VS Code's services (TextMate highlighting, models, the
+// language client) — no part of VS Code's own interface. The page owns
+// the session: the package's files and drafts, the language client over
+// the door, the registry's verbs. The services are the application's,
+// started once; the heavy modules load with this page's first session.
+
 import { keys } from '@api/queries/keys'
-import {
-  checkPack,
-  type PackClosure,
-  packQueries,
-  publishPack,
-  resolvePack,
-} from '@api/queries/packs'
+import { checkPack, packQueries, publishPack } from '@api/queries/packs'
 import { Page } from '@app/Page'
-import { PageHeader } from '@app/PageHeader'
 import { css } from '@emotion/css'
-import type { GrafanaTheme2 } from '@grafana/data'
 import { Button, LoadingPlaceholder, useStyles2, useTheme2 } from '@grafana/ui'
 import { useMe } from '@hooks/useMe'
 import { getAccessToken } from '@lib/auth'
 import { draftKey, indexedDrafts, syncDraftSubject } from '@lib/pack-drafts'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { type ComponentType, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { z } from 'zod'
+import type { Mode } from '@/kit/tokens'
 import { Panel } from '../library/shared/Panel'
 import { decodeFileBytes, decodeFiles, publishFiles } from './fileCodec'
-import type { Activation, DependencyInfo, LspStatus, PackSession } from './ide/extension'
+import type { IdeController, PackSession, SavedLayout } from './ide/controller'
+import { dependenciesOf } from './ide/dependencies'
 import type { Dependency, FileMap } from './ide/fs'
-import { COMMANDS, type Translate } from './ide/manifest'
-import { themeSettings } from './ide/theme'
-import type { Workbench } from './ide/workbench'
-import { doorSocket } from './lsp'
+import type { Translate } from './ide/manifest'
+import type { PackIdeProps } from './ide/PackIde'
+import { moduleAddress, packageRoot } from './ide/package-path'
+import { RENEW_EVERY_MS, RENEW_SESSION, renewer, Supervisor } from './ide/reconnect'
+import type { Services } from './ide/services'
+import { browseVersion } from './list-model'
+import { doorSocket, STUB_REQUEST } from './lsp'
 
 export const editorSearchSchema = z.object({
   owner: z.string().min(1),
@@ -55,22 +49,24 @@ export interface PackEditorPageProps {
 // the session is keyed by it: a new version is a new session.
 export function PackEditorPage({ slug, owner, name, version }: PackEditorPageProps) {
   const detail = useQuery(packQueries.detail(slug, owner, name))
-  const ver = version ?? detail.data?.latest
+  const ver = version ?? (detail.data && browseVersion(detail.data))
   const versions = useMemo(
     () => detail.data?.versions.map((entry) => entry.version) ?? [],
     [detail.data]
   )
   return (
-    <WorkbenchSession
-      key={ver ?? 'none'}
-      slug={slug}
-      owner={owner}
-      name={name}
-      version={ver}
-      latest={detail.data?.latest ?? ''}
-      versions={versions}
-      shared={detail.data?.scope === 'shared'}
-    />
+    <Page fill width="wide">
+      <EditorSession
+        key={ver ?? 'none'}
+        slug={slug}
+        owner={owner}
+        name={name}
+        version={ver}
+        latest={detail.data?.latest ?? ''}
+        versions={versions}
+        shared={detail.data?.scope === 'shared'}
+      />
+    </Page>
   )
 }
 
@@ -84,14 +80,41 @@ interface SessionProps {
   shared: boolean
 }
 
-type Status = 'loading' | 'ready' | 'failed'
+type Started =
+  | { status: 'loading' }
+  | { status: 'failed'; error: string }
+  | {
+      status: 'ready'
+      controller: IdeController
+      Ide: ComponentType<PackIdeProps>
+      reconnect: () => void
+    }
 
-interface LanguageClient {
-  start(): Promise<void>
-  dispose(): Promise<void>
+// The layout a package's editor kept across reloads: localStorage is the
+// outside, so it is parsed, never trusted.
+const layoutSchema = z.object({
+  tabs: z.array(z.array(z.string())).max(2),
+  active: z.array(z.string().nullable()).max(2),
+  side: z.enum(['project', 'structure']).nullable(),
+  bottom: z.enum(['problems', 'run', 'find']).nullable(),
+})
+
+function layoutStore(owner: string, name: string): PackSession['layout'] {
+  const key = `stroppy.pack-ide.${owner}/${name}`
+  return {
+    load: (): SavedLayout | null => {
+      try {
+        const parsed = layoutSchema.safeParse(JSON.parse(localStorage.getItem(key) ?? 'null'))
+        return parsed.success ? parsed.data : null
+      } catch {
+        return null
+      }
+    },
+    save: (layout) => localStorage.setItem(key, JSON.stringify(layout)),
+  }
 }
 
-function WorkbenchSession(props: SessionProps) {
+function EditorSession(props: SessionProps) {
   const { slug, owner, name, version, latest, versions, shared } = props
   const { t: translate, i18n } = useTranslation()
   const t = useMemo<Translate>(() => (key, options) => translate(key, options), [translate])
@@ -99,6 +122,10 @@ function WorkbenchSession(props: SessionProps) {
   const queryClient = useQueryClient()
   const styles = useStyles2(getStyles)
   const theme = useTheme2()
+  const mode: Mode = theme.isDark ? 'dark' : 'light'
+  // The services start in the theme of the moment; later changes go
+  // through setMode.
+  const startMode = useRef(mode)
   // The drafts are the signed-in user's alone.
   const subject = useMe().id
 
@@ -107,115 +134,56 @@ function WorkbenchSession(props: SessionProps) {
     enabled: !!version,
   })
   const decoded = useMemo(() => files.data && decodeFiles(files.data.files), [files.data])
-  // The closure is fetched here and read by the extension when it lists
-  // the dependencies: a verb reads the cache, never a render's value.
-  const closureKey = useMemo(
-    () => [...keys.t(slug), 'packs', 'closure', owner, name, version],
-    [slug, owner, name, version]
-  )
-  useQuery({
-    queryKey: closureKey,
-    queryFn: () => resolvePack(slug, `${owner}/${name}@v0`),
-    enabled: !!version && !!files.data,
+  const release = useQuery({
+    ...packQueries.release(slug, owner, name, version ?? ''),
+    enabled: !!version,
+    select: (data) => data.closure,
   })
+  const pinned = release.data
 
-  const host = useRef<HTMLDivElement>(null)
-  const workbench = useRef<Workbench | null>(null)
-  const activation = useRef<Activation | null>(null)
-  const languageClient = useRef<LanguageClient | null>(null)
-  const [status, setStatus] = useState<Status>('loading')
-  const [failure, setFailure] = useState<string | null>(null)
-  const [lsp, setLsp] = useState<LspStatus>('closed')
-
-  const root = `/packs/${owner}/${name}@v0/${version}`
-  const key = draftKey(subject, slug, owner, name, version ?? '')
+  const [started, setStarted] = useState<Started>({ status: 'loading' })
+  const [svc, setSvc] = useState<Services | null>(null)
 
   useEffect(() => {
-    const element = host.current
-    if (!element || !version || !files.data || !decoded) return
+    if (!version || !files.data || !decoded || !pinned) return
+    const packFiles = files.data.files
     let cancelled = false
-    const shadow = element.shadowRoot ?? element.attachShadow({ mode: 'open' })
+    let dispose = (): void => {}
 
-    // The whole start — the workbench, the package, the extension, the
-    // language server — is bounded: a start that neither resolves nor
-    // rejects inside the bound is a failure, shown like any other.
     void withTimeout(
       (async () => {
-        const [{ workbench: start }, { activate }, lsp, client] = await Promise.all([
-          import('./ide/workbench'),
-          import('./ide/extension'),
-          import('./ide/lsp'),
-          import('monaco-languageclient/lcwrapper'),
-        ])
-        const { DoorRealization, languageClientConfig } = lsp
+        const start = await import('./ide/start')
         const drafts = indexedDrafts()
-
-        // The workbench is the application's; this mount binds its session:
-        // another user since the last editor session empties the store, the
-        // package's files open under the editor with this tenant's loader.
+        // Another user since the last editor session empties the store.
         await syncDraftSubject(subject)
-        const wb = await start({ locale: i18n.language, theme, t, root: shadow })
+        const services = await start.services({ locale: i18n.language, mode: startMode.current })
         if (cancelled) return
-        // The layout service listens to the window: a remount is a resize.
-        window.dispatchEvent(new Event('resize'))
-        workbench.current = wb
-
+        const key = draftKey(subject, slug, owner, name, version)
+        const savedDrafts = await drafts.load(key)
+        if (cancelled) return
+        const deactivate = services.activateStyles()
+        const pkg = { owner, name, version }
         const loadDependency = async (dependency: Dependency): Promise<FileMap> => {
-          const packFiles = await unwrap(
-            api.GET('/api/v1/t/{slug}/packs/{owner}/{name}/{version}/files', {
-              params: {
-                path: {
-                  slug,
-                  owner: dependency.owner,
-                  name: dependency.name,
-                  version: dependency.version,
-                },
-              },
-            })
+          if (pinned[moduleAddress(dependency)]?.version !== dependency.version) return {}
+          const found = await queryClient.fetchQuery(
+            packQueries.files(slug, dependency.owner, dependency.name, dependency.version)
           )
-          return decodeFileBytes(packFiles.files)
+          return decodeFileBytes(found.files)
         }
-        await wb.openPackage(
+        const mount = services.fs.openPackage(
           {
             owner,
             name,
             version,
-            root,
-            files: decodeFileBytes(files.data.files),
-            drafts: await drafts.load(key),
+            files: decodeFileBytes(packFiles),
+            drafts: savedDrafts,
             readonly: shared,
           },
           loadDependency
         )
 
-        // connectLsp opens the language server's door: the token as a
-        // subprotocol, the package folder as the workspace. A drop shows
-        // in the status bar and the banner; Reconnect opens a new session.
-        const connectLsp = async (): Promise<void> => {
-          const token = await getAccessToken()
-          const scheme = location.protocol === 'https:' ? 'wss' : 'ws'
-          const query = new URLSearchParams({ owner, name, version })
-          const url = `${scheme}://${location.host}/api/v1/t/${slug}/packs/lsp?${query}`
-          const realization = new DoorRealization(
-            () => doorSocket(url, token),
-            () => {
-              if (cancelled) return
-              setLsp('closed')
-              activation.current?.setLspStatus('closed')
-            }
-          )
-          const wrapper = new client.LanguageClientWrapper(
-            languageClientConfig(realization, root, url)
-          )
-          await wrapper.start()
-          await languageClient.current?.dispose()
-          languageClient.current = wrapper
-          if (cancelled) return
-          setLsp('open')
-          activation.current?.setLspStatus('open')
-        }
-
         const session: PackSession = {
+          mount,
           subject,
           slug,
           owner,
@@ -225,70 +193,130 @@ function WorkbenchSession(props: SessionProps) {
           versions,
           readonly: shared,
           t,
-          originals: files.data.files,
+          originals: packFiles,
           baseTexts: decoded.texts,
+          versionTexts: async (other) =>
+            decodeFiles(
+              (await queryClient.fetchQuery(packQueries.files(slug, owner, name, other))).files
+            ).texts,
           drafts,
-          dependencies: async (): Promise<DependencyInfo[]> => {
-            const closure: PackClosure | undefined = queryClient.getQueryData(closureKey)
-            return Object.entries(closure?.closure ?? {}).map(([address, pinned]) => {
-              const slash = address.lastIndexOf('/')
-              const at = address.lastIndexOf('@')
-              return {
-                owner: address.slice(0, slash),
-                name: address.slice(slash + 1, at),
-                version: pinned.version,
-                files: Object.keys(pinned.files),
-              }
-            })
-          },
-          check: async (texts, runTests) =>
+          dependencies: dependenciesOf(pinned, moduleAddress(pkg)),
+          check: async (texts, runTests, tests) =>
             checkPack(slug, {
-              files: await publishFiles(files.data.files, texts),
+              files: await publishFiles(packFiles, texts),
               run_tests: runTests,
+              tests,
             }),
-          publish: async (fileMap) =>
-            publishPack(slug, { name: `${owner}/${name}`, files: fileMap }),
-          onPublished: (published) => {
-            void queryClient.invalidateQueries({ queryKey: [...keys.t(slug), 'packs'] })
-            void navigate({
-              to: '/t/$slug/packs/edit',
-              params: { slug },
-              search: { owner, name, version: published },
-              replace: true,
-            })
+          publish: async (fileMap) => {
+            const result = await publishPack(slug, { name: `${owner}/${name}`, files: fileMap })
+            if (result.ok)
+              await queryClient.invalidateQueries({ queryKey: [...keys.t(slug), 'packs'] })
+            return result
           },
-          reconnect: () => void connectLsp(),
-          reload: () => location.reload(),
+          layout: layoutStore(owner, name),
         }
-        activation.current = await activate(session, wb.fs)
-        await connectLsp()
-        setStatus('ready')
+        const controller = new start.IdeController(session, services.fs, services.setOpener)
+
+        // The language server's link: the token as a subprotocol, the
+        // package folder as the workspace. The supervisor keeps it up — a
+        // drop reconnects quietly, the status bar says so, and only a link
+        // down for the whole window asks the user (the banner). The open
+        // session gets every fresh token, so it outlives the first one.
+        let wrapper: InstanceType<typeof start.LanguageClientWrapper> | null = null
+        let renewal: ReturnType<typeof setInterval> | undefined
+        const root = packageRoot(pkg)
+        const open = async (): Promise<boolean> => {
+          clearInterval(renewal)
+          const token = await getAccessToken()
+          const scheme = location.protocol === 'https:' ? 'wss' : 'ws'
+          const query = new URLSearchParams({ owner, name, version })
+          const url = `${scheme}://${location.host}/api/v1/t/${slug}/packs/lsp?${query}`
+          const realization = new start.DoorRealization(
+            () => doorSocket(url, token),
+            () => {
+              if (!cancelled && wrapper === next) supervisor.dropped()
+            }
+          )
+          const next = new start.LanguageClientWrapper(
+            start.languageClientConfig(realization, root, url, t)
+          )
+          await wrapper?.dispose()
+          wrapper = next
+          try {
+            await next.start()
+          } catch {
+            return false
+          }
+          const client = next.getLanguageClient()
+          if (!client || cancelled || wrapper !== next) return false
+          services.fs.setStubLoader((path) =>
+            client.sendRequest<string>(STUB_REQUEST, { uri: `file://${path}` }).catch(() => null)
+          )
+          const tick = renewer(
+            () => getAccessToken(),
+            async (fresh) => {
+              await client.sendRequest(RENEW_SESSION, { token: fresh })
+            },
+            token,
+            () => supervisor.dropped()
+          )
+          renewal = setInterval(() => void tick(), RENEW_EVERY_MS)
+          return true
+        }
+        const supervisor = new Supervisor(open, (state) => {
+          if (cancelled) return
+          const client = state === 'open' ? (wrapper?.getLanguageClient() ?? null) : null
+          controller.setServer(client, state)
+        })
+        const nudge = () => {
+          if (document.visibilityState === 'visible') void supervisor.nudge()
+        }
+        const checkpoint = () => void controller.saveDrafts()
+        const visibility = () => {
+          if (document.visibilityState === 'hidden') checkpoint()
+          else nudge()
+        }
+        window.addEventListener('online', nudge)
+        window.addEventListener('pagehide', checkpoint)
+        document.addEventListener('visibilitychange', visibility)
+
+        dispose = () => {
+          window.removeEventListener('online', nudge)
+          window.removeEventListener('pagehide', checkpoint)
+          document.removeEventListener('visibilitychange', visibility)
+          clearInterval(renewal)
+          supervisor.dispose()
+          controller.dispose()
+          void wrapper?.dispose()
+          deactivate()
+        }
+        if (cancelled) return dispose()
+        setSvc(services)
+        setStarted({
+          status: 'ready',
+          controller,
+          Ide: start.PackIde,
+          reconnect: () => void supervisor.retryNow(),
+        })
+        await supervisor.start()
       })(),
       START_TIMEOUT_MS,
       () => t('packs.ide.startTimeout', { seconds: START_TIMEOUT_MS / 1000 })
-    ).catch((error: unknown) => {
-      if (cancelled) return
-      setFailure(error instanceof Error ? error.message : String(error))
-      setStatus('failed')
+    ).catch((error: Error) => {
+      if (!cancelled) setStarted({ status: 'failed', error: error.message })
     })
 
     return () => {
       cancelled = true
-      activation.current?.dispose()
-      activation.current = null
-      void languageClient.current?.dispose()
-      languageClient.current = null
-      workbench.current = null
-      shadow.replaceChildren()
+      dispose()
     }
     // The files at mount are the session's; later edits flow through the
-    // workbench's own file system. The package's coordinates are the
-    // session's identity: a new one is a new session.
+    // editor's own file system. The package's coordinates are the
+    // session's identity: a new one is a new session. The theme follows
+    // through setMode below, not a new session.
   }, [
     decoded,
     files.data,
-    root,
-    key,
     slug,
     owner,
     name,
@@ -296,101 +324,68 @@ function WorkbenchSession(props: SessionProps) {
     latest,
     versions,
     shared,
-    closureKey,
+    pinned,
     subject,
     i18n.language,
-    theme,
     t,
-    navigate,
     queryClient,
   ])
 
-  // The workbench follows the application's theme as it changes.
+  // The editor follows the application's theme as it changes.
   useEffect(() => {
-    const wb = workbench.current
-    if (!wb || status !== 'ready') return
-    const settings = themeSettings(theme)
-    void (async () => {
-      for (const [setting, value] of Object.entries(settings)) {
-        const dot = setting.lastIndexOf('.')
-        const section = dot < 0 ? '' : setting.slice(0, dot)
-        const name = dot < 0 ? setting : setting.slice(dot + 1)
-        await wb.vscode.workspace
-          .getConfiguration(section)
-          .update(name, value, wb.vscode.ConfigurationTarget.Global)
-      }
-    })()
-  }, [theme, status])
+    void svc?.setMode(mode)
+  }, [svc, mode])
 
-  const run = (command: string) => (): void =>
-    void workbench.current?.vscode.commands.executeCommand(command)
+  const loadError = files.error ?? release.error
+  if (loadError) return <Panel title={t('packs.editor.refused')}>{loadError.message}</Panel>
+  if (started.status === 'failed') {
+    return (
+      <Panel
+        title={t('packs.ide.failed')}
+        actions={
+          <Button variant="secondary" size="sm" onClick={() => location.reload()}>
+            {t('packs.editor.reload')}
+          </Button>
+        }
+      >
+        {started.error}
+      </Panel>
+    )
+  }
+  if (started.status === 'loading') return <LoadingPlaceholder text={t('common.misc.loading')} />
 
-  const actions = status === 'ready' && (
-    <>
-      <Button variant="secondary" icon="play" onClick={run(COMMANDS.runTests)}>
-        {t('packs.ide.actions.run')}
-      </Button>
-      <Button variant="secondary" icon="check" onClick={run(COMMANDS.check)}>
-        {t('packs.editor.check')}
-      </Button>
-      {!shared && (
-        <Button variant="primary" icon="cloud-upload" onClick={run(COMMANDS.publish)}>
-          {t('packs.ide.commands.publish')}
-        </Button>
-      )}
-    </>
-  )
-
+  const { Ide, controller, reconnect } = started
   return (
-    <Page fill width="wide">
-      <PageHeader
-        title={`${owner}/${name}`}
-        subtitle={version && t('packs.editor.version', { version })}
-        actions={actions}
+    <div className={styles.host}>
+      <Ide
+        controller={controller}
+        onReconnect={reconnect}
+        onVersion={(other) =>
+          void navigate({
+            to: '/t/$slug/packs/edit',
+            params: { slug },
+            search: { owner, name, version: other },
+          })
+        }
+        onPublished={(published) =>
+          void navigate({
+            to: '/t/$slug/packs/edit',
+            params: { slug },
+            search: { owner, name, version: published },
+            replace: true,
+          })
+        }
       />
-      {shared && status === 'ready' && (
-        <div className={styles.hint}>{t('packs.list.readOnlyHint')}</div>
-      )}
-      {files.error && <Panel title={t('packs.editor.refused')}>{files.error.message}</Panel>}
-      {status === 'failed' && failure !== null && (
-        <Panel
-          title={t('packs.ide.failed')}
-          actions={
-            <Button variant="secondary" size="sm" onClick={() => location.reload()}>
-              {t('packs.editor.reload')}
-            </Button>
-          }
-        >
-          {failure}
-        </Panel>
-      )}
-      {status === 'ready' && lsp === 'closed' && (
-        <Panel
-          title={t('packs.ide.lsp.closed')}
-          actions={
-            <Button variant="secondary" size="sm" onClick={run(COMMANDS.reconnect)}>
-              {t('packs.ide.commands.reconnect')}
-            </Button>
-          }
-        >
-          {t('packs.ide.lsp.closedHint')}
-        </Panel>
-      )}
-      {status === 'loading' && !files.error && (
-        <LoadingPlaceholder text={t('common.misc.loading')} />
-      )}
-      <div ref={host} className={styles.host} hidden={status !== 'ready'} />
-    </Page>
+    </div>
   )
 }
 
-// START_TIMEOUT_MS bounds the workbench's start: the VS Code services
-// initialize once, with workers and a wasm tokenizer; a slow machine takes
-// a while, a hung one must still hear it failed.
+// START_TIMEOUT_MS bounds the editor's start: the services initialize once,
+// with workers and a wasm tokenizer; a slow machine takes a while, a hung
+// one must still hear it failed.
 const START_TIMEOUT_MS = 90_000
 
-// withTimeout rejects when the promise outlives the bound: a start that
-// hangs is a start that failed.
+// withTimeout rejects when the promise outlives the bound.
 function withTimeout<T>(promise: Promise<T>, ms: number, message: () => string): Promise<T> {
   return new Promise<T>((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error(message())), ms)
@@ -399,21 +394,14 @@ function withTimeout<T>(promise: Promise<T>, ms: number, message: () => string):
         clearTimeout(timer)
         resolve(value)
       },
-      (error: unknown) => {
+      (error: Error) => {
         clearTimeout(timer)
-        reject(error instanceof Error ? error : new Error(String(error)))
+        reject(error)
       }
     )
   })
 }
 
-const getStyles = (theme: GrafanaTheme2) => ({
-  hint: css({ color: theme.colors.text.secondary, fontSize: theme.typography.bodySmall.fontSize }),
-  host: css({
-    position: 'relative',
-    flex: '1 1 auto',
-    minHeight: 0,
-    display: 'flex',
-    flexDirection: 'column',
-  }),
+const getStyles = () => ({
+  host: css({ flex: '1 1 auto', minHeight: 0, display: 'flex', flexDirection: 'column' }),
 })

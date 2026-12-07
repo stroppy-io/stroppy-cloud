@@ -18,15 +18,23 @@ import (
 	"sync"
 	"time"
 
-	"github.com/gopherex/xlog"
+	"github.com/google/go-containerregistry/pkg/authn"
+	"github.com/google/go-containerregistry/pkg/name"
+	"github.com/google/go-containerregistry/pkg/v1/remote"
 	"github.com/graphene-ci/pipeline/pkg/selfbuild"
+
+	"github.com/gopherex/xlog"
 
 	"github.com/stroppy-io/stroppy-cloud/internal/build"
 	"github.com/stroppy-io/stroppy-cloud/internal/infrastructure/graphene"
 )
 
 // Pipelines are the binaries to push, in order.
-var Pipelines = []string{"stroppy-run", "stroppy-provider-verify", "stroppy-quotas", "stroppy-provider-config"}
+func PipelineIDs() []string {
+	return []string{
+		"stroppy-run", "stroppy-pack-run", "stroppy-provider-verify", "stroppy-quotas", "stroppy-provider-config",
+	}
+}
 
 // Runner executes one push of one pipeline into a namespace.
 type Runner interface {
@@ -91,7 +99,7 @@ type Readiness struct {
 
 // Ready reports whether the namespace carries this server's pipelines.
 func (p *Pusher) Ready(ctx context.Context, namespace string) Readiness {
-	out := Readiness{Total: len(Pipelines)}
+	out := Readiness{Total: len(PipelineIDs())}
 	p.mu.Lock()
 	n, busy := p.pushed[namespace]
 	p.mu.Unlock()
@@ -102,7 +110,7 @@ func (p *Pusher) Ready(ctx context.Context, namespace string) Readiness {
 	case !ok:
 		out.Status = "pending"
 	case st.Status == "synced" && st.Revision == p.revision:
-		out.Status, out.Pushed = "synced", len(Pipelines)
+		out.Status, out.Pushed = "synced", len(PipelineIDs())
 	case st.Status == "synced":
 		out.Status = "behind"
 	default:
@@ -153,7 +161,7 @@ func (p *Pusher) Sync(ctx context.Context, namespace string) bool {
 	defer func() { p.mu.Lock(); delete(p.busy, namespace); delete(p.pushed, namespace); p.mu.Unlock() }()
 
 	_ = p.store.Set(ctx, State{Namespace: namespace, Revision: p.revision, Status: "pending"}) //nolint:errcheck // best-effort progress
-	for _, pipeline := range Pipelines {
+	for _, pipeline := range PipelineIDs() {
 		if err := p.runner.Push(ctx, pipeline, namespace); err != nil {
 			p.log.Warn("pipelines: push failed", xlog.String("namespace", namespace), xlog.String("pipeline", pipeline), xlog.Error("error", err))
 			_ = p.store.Set(ctx, State{Namespace: namespace, Revision: p.revision, Status: "failed", Error: pipeline + ": " + err.Error()}) //nolint:errcheck // reported by status
@@ -242,7 +250,35 @@ func (r ExecRunner) Push(ctx context.Context, pipeline, namespace string) error 
 	if err != nil {
 		return fmt.Errorf("%s image: %w", pipeline, err)
 	}
+
+	if pipeline == graphene.PipelinePackRun {
+		image, err = pinWorkerImage(cctx, r.Cfg, image)
+		if err != nil {
+			return err
+		}
+	}
 	return publishManifest(cctx, r.Cfg, namespace, image, manifestJSON)
+}
+
+// pinWorkerImage records the registry digest, not a mutable tag. Every
+// admission and submission retry can then use the exact previous worker.
+func pinWorkerImage(ctx context.Context, cfg *graphene.Config, image string) (string, error) {
+	var opts []name.Option
+	if cfg.Insecure {
+		opts = append(opts, name.Insecure)
+	}
+
+	tag, err := name.NewTag(image, opts...)
+	if err != nil {
+		return "", fmt.Errorf("parse interpreter tag: %w", err)
+	}
+
+	desc, err := remote.Head(tag, remote.WithContext(ctx), remote.WithAuth(&authn.Bearer{Token: cfg.Token}))
+	if err != nil {
+		return "", fmt.Errorf("pin interpreter image: %w", err)
+	}
+
+	return tag.Context().Digest(desc.Digest.String()).Name(), nil
 }
 
 func readManifest(ctx context.Context, bin, pipeline string) ([]byte, error) {
@@ -279,7 +315,8 @@ func CheckDir(dir string) error {
 	if dir == "" {
 		return ErrNoBinaries
 	}
-	for _, p := range Pipelines {
+
+	for _, p := range PipelineIDs() {
 		if _, err := os.Stat(filepath.Join(dir, p)); err != nil {
 			return fmt.Errorf("%w: %s", ErrNoBinaries, p)
 		}

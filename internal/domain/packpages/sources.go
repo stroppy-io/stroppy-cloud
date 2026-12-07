@@ -1,0 +1,98 @@
+package packpages
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"maps"
+	"slices"
+
+	"github.com/stroppy-io/stroppy-cloud/internal/domain/observe"
+	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/abi"
+	"github.com/stroppy-io/stroppy-cloud/pipelines/spec"
+)
+
+// SourceRequest is an authorized source from a pinned manifest, not a request
+// expression supplied by the web client.
+type SourceRequest struct {
+	Source abi.Source
+	Scope  observe.Scope
+	Range  Range
+	File   spec.FileRef
+}
+
+type Sources interface {
+	Read(ctx context.Context, request *SourceRequest) ([]Frame, error)
+}
+
+type NoSources struct{}
+
+func (NoSources) Read(context.Context, *SourceRequest) ([]Frame, error) {
+	return nil, sourceUnavailable()
+}
+
+func (r *renderer) measureFrames(ctx context.Context, source abi.Source) ([]Frame, error) {
+	measure, ok := r.measures[source.Measure]
+	if !ok {
+		return nil, nil
+	}
+
+	if source.Kind == abi.SrcMeasureSeries && measure.Series != nil && measure.Series.Kind == abi.SrcMetric {
+		return r.external(ctx, *measure.Series)
+	}
+
+	return measureFrames(r.rows, source)
+}
+
+func measureFrames(rows []ResultRow, source abi.Source) ([]Frame, error) {
+	byLabels := map[string]int{}
+
+	var frames []Frame
+
+	for _, row := range rows {
+		if row.Measure != source.Measure || !hasLabels(row.Labels, source.Labels) {
+			continue
+		}
+
+		key, err := json.Marshal(row.Labels)
+		if err != nil {
+			return nil, fmt.Errorf("encode result labels: %w", err)
+		}
+
+		index, exists := byLabels[string(key)]
+		if !exists {
+			index = len(frames)
+			byLabels[string(key)] = index
+
+			frame := Frame{Name: row.Measure, Fields: []Field{{
+				Name: row.Measure, Type: "number", Unit: row.Unit,
+				Labels: maps.Clone(row.Labels),
+			}}}
+			if source.Kind == abi.SrcMeasureSeries {
+				frame.Fields = append(frame.Fields, Field{Name: "time", Type: "time"})
+			}
+
+			frames = append(frames, frame)
+		}
+
+		fields := frames[index].Fields
+		if source.Kind == abi.SrcMeasureValue {
+			fields[0].Values = []any{row.Value}
+		} else {
+			fields[0].Values = append(fields[0].Values, row.Value)
+			fields[1].Values = append(fields[1].Values, row.RecordedAt.UnixMilli())
+		}
+	}
+
+	return slices.Clip(frames), nil
+}
+
+func hasLabels(labels, filter map[string]string) bool {
+	for key, want := range filter {
+		if got, ok := labels[key]; !ok || got != want {
+			return false
+		}
+	}
+
+	return true
+}

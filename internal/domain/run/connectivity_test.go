@@ -47,13 +47,31 @@ func TestArtifactRefsIncludeNetworkSnapshots(t *testing.T) {
 		{Machine: "db-1", Artifact: "artifact/a-netdiag-probe-db-1"},
 		{Machine: "runner-1", Artifact: "artifact/a-netdiag-probe-runner-1"},
 	}}
-	got := artifactRefs(r)
+	got := artifactRefs(&r)
 	if strings.Join(got, ",") != "artifact/a-log,artifact/a-netdiag-probe-db-1,artifact/a-netdiag-probe-runner-1" {
 		t.Fatalf("refs %v", got)
 	}
 	// A run without a result still serves its snapshots.
 	r.Result = nil
-	if got := artifactRefs(r); len(got) != 2 {
+	if refs := artifactRefs(&r); len(refs) != 2 {
+		t.Fatalf("refs %v", refs)
+	}
+}
+
+// A package run's result names its saved files without the kind prefix; the
+// handlers ask Graphene for them by their full ref, once each.
+func TestArtifactRefsIncludePackageFiles(t *testing.T) {
+	t.Parallel()
+
+	r := Run{Result: json.RawMessage(`{"test":"x","files":[{"key":"report","name":"file-report","sha256":"abc","size":21},{"key":"config","name":"file-config","sha256":"def","size":4}]}`)}
+	refs := artifactRefs(&r)
+	if strings.Join(refs, ",") != "artifact/file-report,artifact/file-config" {
+		t.Fatalf("refs %v", refs)
+	}
+	// A legacy result keeps its own list; a connectivity snapshot joins once.
+	r.Result = json.RawMessage(`{"artifacts":["artifact/a-log"],"files":[{"key":"report","name":"file-report","sha256":"abc","size":21}]}`)
+	r.State.Connectivity = &ConnectivityState{Snapshots: []ConnectivitySnapshot{{Machine: "db-1", Artifact: "artifact/file-report"}}}
+	if got := artifactRefs(&r); strings.Join(got, ",") != "artifact/a-log,artifact/file-report" {
 		t.Fatalf("refs %v", got)
 	}
 }

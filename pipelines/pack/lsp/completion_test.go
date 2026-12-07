@@ -1,9 +1,13 @@
 package lsp
 
 import (
+	"context"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
+	"go.lsp.dev/protocol"
+	"go.lsp.dev/uri"
 )
 
 // labels are the completion items' labels.
@@ -118,4 +122,43 @@ func itemsText(inlays []Inlay) []string {
 	}
 
 	return out
+}
+
+// Inlay hints on the wire: every hint of a call is padded on both sides,
+// so each reads as its own chip, and only the last of a call drops the
+// separator the real argument would carry.
+func TestInlayHintsOnTheWire(t *testing.T) {
+	t.Parallel()
+	ws, _ := fixture(t, "stroppy/postgres-tpcc")
+	session := &Session{ws: ws, Root: "/p"}
+
+	hints, err := session.InlayHint(context.Background(), &protocol.InlayHintParams{
+		TextDocument: protocol.TextDocumentIdentifier{URI: uri.File("/p/tpcc.star")},
+	})
+	require.NoError(t, err)
+
+	byPos := map[protocol.Position][]string{}
+
+	for _, hint := range hints {
+		if hint.Kind != protocol.InlayHintKindParameter {
+			continue
+		}
+
+		require.NotNil(t, hint.PaddingLeft)
+		require.NotNil(t, hint.PaddingRight)
+		require.True(t, *hint.PaddingLeft)
+		require.True(t, *hint.PaddingRight)
+
+		label, isString := hint.Label.(protocol.String)
+		require.True(t, isString)
+		byPos[hint.Position] = append(byPos[hint.Position], string(label))
+	}
+
+	require.NotEmpty(t, byPos)
+
+	for at, group := range byPos {
+		for i, label := range group {
+			require.Equal(t, i < len(group)-1, strings.HasSuffix(label, ", "), "%q at %v", label, at)
+		}
+	}
 }

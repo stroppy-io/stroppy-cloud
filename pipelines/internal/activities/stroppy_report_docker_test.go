@@ -11,8 +11,9 @@ import (
 	dockerclient "github.com/docker/docker/client"
 	"github.com/graphene-ci/pipeline/pkg/machine"
 	"github.com/stretchr/testify/require"
-	"github.com/stroppy-io/stroppy-cloud/pipelines/spec"
 	"go.temporal.io/sdk/testsuite"
+
+	"github.com/stroppy-io/stroppy-cloud/pipelines/spec"
 )
 
 // Explicitly opt in with a pinned image digest; uses a local Docker daemon only.

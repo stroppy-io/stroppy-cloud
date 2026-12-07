@@ -332,7 +332,7 @@ func cdf(x, median float64) float64 {
 	if math.IsInf(x, 1) {
 		return 1
 	}
-	return 0.5 * math.Erfc(-(math.Log(x/median))/(0.6*math.Sqrt2))
+	return 0.5 * math.Erfc(-math.Log(x/median)/(0.6*math.Sqrt2))
 }
 
 func (t *telemetry) machine(name string) spec.Machine {

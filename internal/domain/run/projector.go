@@ -4,11 +4,13 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/google/uuid"
+
 	"github.com/gopherex/xlog"
 
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/errs"
@@ -21,6 +23,7 @@ import (
 // run; Tick starts followers for runs nobody follows yet (fresh launches,
 // runs inherited after a restart).
 type Projector struct {
+	pack      *PackAdmission
 	repo      Repository
 	graphene  Graphene
 	publisher Publisher
@@ -186,13 +189,20 @@ func (p *Projector) follow(ctx context.Context, l Live) {
 		return // the queue starts it
 	}
 	if r.Status == StatusPending || (r.Status == StatusCancelling && r.StartedAt == nil) {
-		err := Submit(sctx, p.graphene, r.submittedAt(), r.GrapheneID(), "stroppy-run", r.RunSpec, runLabels(r))
+		err := submitRun(sctx, p.graphene, p.pack, &r)
 		switch {
 		case errors.Is(err, ErrStartConflict):
 			// The execution under the run's id is the run: follow it.
 			p.log.Error("projector: submission conflict", xlog.String("run", r.ID.String()), xlog.Error("error", err))
 		case err != nil:
 			if errors.Is(err, ErrStartRejected) {
+				if r.Snapshot.Pack != nil {
+					if cleanupErr := p.pack.finish(ctx, sctx, &r, spec.PackResult{}); cleanupErr != nil {
+						p.log.Warn("projector: pack submission cleanup", xlog.Error("error", cleanupErr))
+
+						return
+					}
+				}
 				_ = p.repo.SetStatus(ctx, r.ID, StatusFailed, PhaseDone, "start: "+err.Error(), nil, ptr(time.Now().UTC())) //nolint:errcheck // retried on the next tick
 			}
 			p.log.Warn("projector: submission", xlog.String("run", r.ID.String()), xlog.Error("error", err))
@@ -365,6 +375,12 @@ func (p *Projector) finish(ctx, sctx context.Context, r Run, status Status, reas
 	case err != nil:
 		p.log.Warn("projector: result", xlog.String("run", r.ID.String()), xlog.Error("error", err))
 		return
+	case r.Snapshot.Pack != nil:
+		if err := p.finishPack(ctx, sctx, &r, status, raw); err != nil {
+			p.log.Warn("projector: pack result", xlog.String("run", r.ID.String()), xlog.Error("error", err))
+
+			return
+		}
 	case len(raw) == 0:
 		// Nothing was collected (the run died before its first phase).
 		p.log.Debug("projector: no result", xlog.String("run", r.ID.String()), xlog.String("failure", failure))
@@ -538,4 +554,28 @@ func (p *Projector) backfillOne(ctx context.Context, r Run) ([]Point, bool) {
 		return nil, false
 	}
 	return series, true
+}
+
+func (p *Projector) finishPack(ctx, sctx context.Context, row *Run, status Status, raw json.RawMessage) error {
+	var result spec.PackResult
+	if len(raw) > 0 {
+		if err := json.Unmarshal(raw, &result); err != nil {
+			return fmt.Errorf("decode pack result: %w", err)
+		}
+
+		if err := p.pack.results.Record(ctx, row, result); err != nil {
+			return err
+		}
+
+		summary := row.Summary
+		if status == StatusCompleted {
+			summary.ProgressPct = 100
+		}
+
+		if err := p.repo.SetResult(ctx, row.ID, raw, summary, nil); err != nil {
+			return err
+		}
+	}
+
+	return p.pack.finish(ctx, sctx, row, result)
 }

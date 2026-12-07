@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { discoverTests, failedIn, messageOf, outcomeOf } from './testing'
+import { discoverTests, messageOf } from './testing'
 
 describe('discoverTests', () => {
   it('finds test_* functions of *_test.star with their lines', () => {
@@ -21,8 +21,8 @@ describe('discoverTests', () => {
   })
 })
 
-describe('check results as test outcomes', () => {
-  const passed = { file: 'a_test.star', name: 'test_a', line: 3, ok: true }
+describe('messageOf', () => {
+  const passed = { file: 'a_test.star', name: 'test_a', line: 3, ok: true, duration_ms: 4 }
   const failed = {
     file: 'a_test.star',
     name: 'test_b',
@@ -30,18 +30,11 @@ describe('check results as test outcomes', () => {
     ok: false,
     error: 'stand too small',
     detail: 'disk = 10 GiB',
+    duration_ms: 12,
   }
 
-  it('tells passed from failed and shows the error with its detail', () => {
-    expect(outcomeOf(passed)).toBe('passed')
-    expect(outcomeOf(failed)).toBe('failed')
+  it('shows the error with its backtrace, nothing for a pass', () => {
     expect(messageOf(failed)).toBe('stand too small\ndisk = 10 GiB')
     expect(messageOf(passed)).toBe('')
-  })
-
-  it('names the failed tests to rerun', () => {
-    expect(failedIn({ ok: false, diagnostics: [], tests: [passed, failed] })).toEqual([
-      'a_test.star::test_b',
-    ])
   })
 })

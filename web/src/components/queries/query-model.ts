@@ -1,0 +1,197 @@
+import type { PackQueryMeasure, PackQuerySpec } from '@api/queries/tenant-queries'
+import { z } from 'zod'
+
+// The facts of a run a query narrows and groups by, beside the labels the
+// measure recorded (`label.<key>`) and the launch inputs that are no
+// secrets (`input.<key>`).
+export const PLATFORM_DIMENSIONS = [
+  'test',
+  'pack',
+  'version',
+  'class',
+  'hardware',
+  'origin',
+  'provider',
+  'region',
+] as const
+
+export const AGGREGATES = ['best', 'median', 'latest'] as const
+export const WINDOWS = ['7d', '30d', '90d', '1y', 'all'] as const
+
+const key = /^[a-z][a-z0-9_]*$/
+const dimension = /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)?$/
+
+// A dimension is one of the platform's facts, or a label or an input by key.
+export const dimensionSchema = z
+  .string()
+  .refine(
+    (name) =>
+      (PLATFORM_DIMENSIONS as readonly string[]).includes(name) ||
+      (dimension.test(name) && /^(label|input)\./.test(name)),
+    'not a dimension'
+  )
+
+// A filter entry in the address: `dimension:value,value`.
+const filterEntry = z.string().regex(/^[a-z][a-z0-9_.]*:[^\s]+$/)
+
+// A list of at most `most` entries where one the address carries wrongly is
+// dropped alone, not the rest with it. A hand-written address may give the
+// list as one text, `a,b`.
+function kept(entry: z.ZodType<string>, most: number) {
+  return z.preprocess((list) => {
+    const items = typeof list === 'string' ? list.split(',') : Array.isArray(list) ? list : []
+    return items.filter((item) => entry.safeParse(item).success).slice(0, most)
+  }, z.array(entry))
+}
+
+// The spec of a query as the address carries it: a measure, its test, the
+// aggregate, the window, the columns and the filters.
+export const querySearchSchema = z.object({
+  id: z.string().uuid().optional().catch(undefined),
+  measure: z.string().regex(key).optional().catch(undefined),
+  test: z.string().regex(key).optional().catch(undefined),
+  aggregate: z.enum(AGGREGATES).default('best').catch('best'),
+  window: z.enum(WINDOWS).default('30d').catch('30d'),
+  // The first three of the columns the address carries; a fourth is dropped.
+  rows: kept(dimensionSchema, 3).default([]).catch([]),
+  // One filter per entry: `dimension:value,value`.
+  filter: kept(filterEntry, 50).default([]).catch([]),
+})
+export type QuerySearch = z.infer<typeof querySearchSchema>
+
+export const QUERY_DEFAULTS = { aggregate: 'best', window: '30d' } as const
+
+// The change of a query as the address writes it: an empty list is no
+// parameter.
+export function addressOf(next: Partial<QuerySearch>): Partial<QuerySearch> {
+  return {
+    ...next,
+    rows: next.rows?.length ? next.rows : undefined,
+    filter: next.filter?.length ? next.filter : undefined,
+  }
+}
+
+// A filter as the builder holds it.
+export interface Filter {
+  dimension: string
+  values: string[]
+}
+
+// The spec the API takes; nothing while no measure is chosen.
+export function specOf(search: QuerySearch): PackQuerySpec | undefined {
+  if (!search.measure) return undefined
+  const spec: PackQuerySpec = {
+    measure: search.measure,
+    aggregate: search.aggregate,
+    window: search.window,
+  }
+  if (search.test) spec.test = search.test
+  if (search.rows.length > 0) spec.rows = search.rows
+  const where = whereOf(search.filter)
+  if (Object.keys(where).length > 0) spec.where = where
+  return spec
+}
+
+export function whereOf(filters: readonly string[]): Record<string, string[]> {
+  const where: Record<string, string[]> = {}
+  for (const filter of filters) {
+    const at = filter.indexOf(':')
+    if (at <= 0) continue
+    const values = filter
+      .slice(at + 1)
+      .split(',')
+      .filter(Boolean)
+    if (values.length > 0) where[filter.slice(0, at)] = values
+  }
+  return where
+}
+
+// At most as many filters as columns: a query stays readable.
+export const maxFilters = 3
+
+// The filters of the address: a dimension and its values each.
+export function filtersOf(filters: readonly string[]): Filter[] {
+  return filters.map((entry) => {
+    const at = entry.indexOf(':')
+    return {
+      dimension: entry.slice(0, at),
+      values: entry
+        .slice(at + 1)
+        .split(',')
+        .filter(Boolean),
+    }
+  })
+}
+
+export function filterOf(dimension: string, values: readonly string[]): string {
+  return `${dimension}:${values.join(',')}`
+}
+
+// The search of a changed filter: a filter without values is gone.
+export function withFilter(search: QuerySearch, filter: Filter): QuerySearch {
+  const rest = search.filter.filter((entry) => entry.split(':')[0] !== filter.dimension)
+  return {
+    ...search,
+    filter: filter.values.length ? [...rest, filterOf(filter.dimension, filter.values)] : rest,
+  }
+}
+
+// The search that shows a saved query.
+export function searchOfSpec(id: string | undefined, spec: PackQuerySpec): QuerySearch {
+  return {
+    id,
+    measure: spec.measure,
+    test: spec.test,
+    aggregate: spec.aggregate,
+    window: spec.window,
+    rows: spec.rows ?? [],
+    filter: Object.entries(spec.where ?? {}).map(([name, values]) => filterOf(name, values)),
+  }
+}
+
+// Whether the address still shows the saved query it names.
+export function sameSpec(search: QuerySearch, spec: PackQuerySpec): boolean {
+  const current = specOf(search)
+  return (
+    current !== undefined && JSON.stringify(canonical(current)) === JSON.stringify(canonical(spec))
+  )
+}
+
+// A value as text with its keys sorted at every level.
+function canonical(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(canonical)
+  if (value === null || typeof value !== 'object') return value
+  const out: Record<string, unknown> = {}
+  for (const key of Object.keys(value as Record<string, unknown>).sort()) {
+    out[key] = canonical((value as Record<string, unknown>)[key])
+  }
+  return out
+}
+
+// The measures to choose from, the best known first: one entry per measure
+// and test, the rows behind it as its count.
+export function measureOptions(measures: readonly PackQueryMeasure[]) {
+  return measures.map((measure) => ({
+    value: measureKey(measure),
+    label: measure.measure,
+    description: measure.test,
+    measure,
+  }))
+}
+
+// A measure and its test in one value, as the choice names them.
+export function measureKey(measure: Pick<PackQueryMeasure, 'measure' | 'test'>): string {
+  return `${measure.measure}@${measure.test}`
+}
+
+// The dimensions the builder offers for a measure: the platform's facts, the
+// labels its rows carry and the launch inputs that are no secrets.
+export function dimensionOptions(
+  catalog: { inputs: readonly string[]; labels: readonly string[] } | undefined
+): { value: string; group: 'platform' | 'label' | 'input' }[] {
+  return [
+    ...PLATFORM_DIMENSIONS.map((value) => ({ value, group: 'platform' as const })),
+    ...(catalog?.labels ?? []).map((key) => ({ value: `label.${key}`, group: 'label' as const })),
+    ...(catalog?.inputs ?? []).map((key) => ({ value: `input.${key}`, group: 'input' as const })),
+  ]
+}

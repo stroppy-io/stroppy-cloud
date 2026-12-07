@@ -19,14 +19,15 @@ import (
 	"github.com/aws/aws-sdk-go-v2/credentials"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	s3types "github.com/aws/aws-sdk-go-v2/service/s3/types"
-
-	"github.com/gopherex/xlog"
 	"github.com/testcontainers/testcontainers-go"
 	tcpostgres "github.com/testcontainers/testcontainers-go/modules/postgres"
 	"github.com/testcontainers/testcontainers-go/wait"
 
+	"github.com/gopherex/xlog"
+
 	"github.com/stroppy-io/stroppy-cloud/internal/infrastructure/blobs"
 	"github.com/stroppy-io/stroppy-cloud/internal/infrastructure/postgres"
+	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/exec"
 )
 
 // testDB is the shared, migrated connection to the throwaway Postgres. Tests
@@ -41,7 +42,18 @@ var (
 	testLog = xlog.NewConsole(xlog.WithLevel(xlog.WarnLevel), xlog.WithWriter(os.Stderr))
 )
 
+const integrationPackWorker = "pack-exec-integration-worker"
+
 func TestMain(m *testing.M) {
+	// The test binary doubles as the executor worker. Start no test stores in that process.
+	if len(os.Args) > 1 && os.Args[1] == integrationPackWorker {
+		if err := exec.Main(os.Args[2:], os.Stdin, os.Stdout); err != nil {
+			os.Exit(3)
+		}
+
+		os.Exit(0)
+	}
+
 	ctx := context.Background()
 	container, err := tcpostgres.Run(ctx, "postgres:17-alpine",
 		tcpostgres.WithDatabase("stroppy"),

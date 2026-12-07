@@ -1,0 +1,12 @@
+{
+  "inputs.version": "Версия CockroachDB",
+  "inputs.nodes": "Число узлов CockroachDB",
+  "inputs.haproxy": "Число узлов HAProxy",
+  "inputs.init_sql": "SQL для инициализации",
+  "inputs.tuning": "Настройки производительности",
+  "roles.db": "Узлы CockroachDB",
+  "roles.proxy": "Узлы прокси",
+  "services.cockroach": "CockroachDB",
+  "services.haproxy": "HAProxy",
+  "jobs.cockroach_init": "Инициализация CockroachDB"
+}

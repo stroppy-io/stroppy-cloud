@@ -6,11 +6,10 @@ import (
 	"strings"
 	"testing"
 
-	schemasinfra "github.com/stroppy-io/stroppy-cloud/internal/infrastructure/schemas"
-
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/catalog"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/dbkind"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/library"
+	schemasinfra "github.com/stroppy-io/stroppy-cloud/internal/infrastructure/schemas"
 )
 
 func TestConnectionOptionsReachDSNAndNativeDriver(t *testing.T) {

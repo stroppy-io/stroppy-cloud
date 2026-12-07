@@ -9,26 +9,12 @@ import {
   FieldType,
   type GrafanaTheme2,
 } from '@grafana/data'
+import { grafanaUnit } from '@helpers/format'
 import { metricTitle } from '@helpers/metrics'
 import { tokens } from '@/kit/tokens'
 
 // Points are `[unix_ms, value]`; tolerate seconds from older servers.
 const toMs = (t: number): number => (t < 1e12 ? t * 1000 : t)
-
-const UNIT_MAP: Record<string, string> = {
-  ms: 'ms',
-  s: 's',
-  percent: 'percent',
-  '%': 'percent',
-  Bps: 'Bps',
-  'bytes/s': 'Bps',
-  bytes: 'bytes',
-  tps: 'ops',
-  ops: 'ops',
-  '1/s': 'ops',
-  count: 'short',
-  short: 'short',
-}
 
 // Outside the Grafana app the standard field-config registry is empty, so `applyFieldOverrides`
 // never merges `defaults` into fields. Colors and draw options are therefore set on the field
@@ -72,7 +58,7 @@ export function metricsToFrames(
             config: {
               ...SERIES_CONFIG,
               color: seriesColor(theme, i),
-              unit: UNIT_MAP[s.unit ?? ''] ?? s.unit,
+              unit: grafanaUnit(s.unit),
               displayName: s.machine
                 ? `${metricTitle(s.key, s.title)} · ${s.machine}`
                 : metricTitle(s.key, s.title),
@@ -113,7 +99,7 @@ export function seriesToFrames(series: SeriesInput[], theme: GrafanaTheme2): Dat
             config: {
               ...SERIES_CONFIG,
               color: seriesColor(theme, i),
-              unit: UNIT_MAP[s.unit ?? ''] ?? s.unit,
+              unit: grafanaUnit(s.unit),
               displayName: s.name,
             },
           },

@@ -64,10 +64,10 @@ func TestProtocolConformance(t *testing.T) {
 			t.Run(pkg+" as "+string(negotiateEncoding(offered).Kind()), func(t *testing.T) {
 				t.Parallel()
 
-				ws, texts := fixture(t, pkg)
+				ws, texts := corpusWorkspace(t, pkg)
 				log := xlog.NewConsole(xlog.WithWriter(io.Discard))
 				w := dialWire(t, ws, Options{
-					Pkg: ws.pkg, Closure: ws.deps, Texts: texts, Root: "/p", Log: log,
+					Pkg: ws.pkg, Closure: ws.deps, Texts: texts, Root: "/p", Deps: Layout{Root: "/d", Versioned: true}, Log: log,
 					Command:  func(context.Context, string) (string, error) { return "ok", nil },
 					Deadline: 15 * time.Second,
 				}, offered)
@@ -457,8 +457,12 @@ func (w *wire) conform(pkg string) {
 
 	// The documents the package's links may point to: the closure's files.
 	for _, addr := range w.dependencies() {
+		module, _ := w.ws.deps.Get(addr)
 		for _, file := range w.dependencyFiles(addr) {
-			w.known["/p/"+addr+"/"+file] = true
+			path := "/d/" + addr + "/" + module.Version.String() + "/" + file
+			text := string(module.Files[file].Content)
+			w.docs[path] = &wireDoc{name: file, uri: uri.File(path), text: text, lines: strings.Split(text, "\n")}
+			w.known[path] = true
 		}
 	}
 
@@ -723,13 +727,6 @@ func (w *wire) conform(pkg string) {
 		require.Less(w.t, hint.Position.Line, uint32(len(main.lines)), "inlay hint %v", hint.Position)
 	}
 	w.answered("InlayHintProvider", len(hints) > 0)
-
-	lenses, err := w.client.CodeLens(w.ctx, &protocol.CodeLensParams{TextDocument: doc})
-	require.NoError(w.t, err, "code lens")
-	for _, lens := range lenses {
-		w.checkRange(main, lens.Range, "code lens")
-	}
-	w.answered("CodeLensProvider", len(lenses) > 0)
 
 	// formatting: the misformatted file; the edits apply and the result is
 	// stable.

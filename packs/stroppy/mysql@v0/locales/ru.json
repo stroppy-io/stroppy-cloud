@@ -1,0 +1,14 @@
+{
+  "inputs.version": "Версия сервера",
+  "inputs.replicas": "Реплики",
+  "inputs.replication": "Режим репликации",
+  "inputs.single_primary": "Один ведущий узел в Group Replication",
+  "inputs.semi_sync_wait_for_slave_count": "Подтверждения от реплик",
+  "inputs.buffer_pool": "Режим буферного пула",
+  "inputs.buffer_pool_mb": "Размер буферного пула (МБ)",
+  "inputs.proxysql": "Число экземпляров ProxySQL",
+  "inputs.maxscale": "MaxScale вместо ProxySQL",
+  "inputs.galera_nodes": "Число узлов Galera",
+  "inputs.init_sql": "SQL при инициализации",
+  "inputs.tuning": "Настройка производительности"
+}

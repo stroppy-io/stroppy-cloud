@@ -122,30 +122,37 @@ func DiskBlockSize(gb, explicit int) int {
 }
 
 // doc: https://yandex.cloud/en/docs/compute/concepts/disk
-func checkDisk(provider ProviderKind, d Disk, p string, add func(string, string, string, string)) {
+func checkDisk(provider ProviderKind, disk Disk, path string, add func(string, string, string, string)) {
 	if provider == ProviderAWS {
-		if d.BlockSize != 0 {
-			add(p+".block_size", "provider_option", "ERROR", "AWS EBS does not expose physical block size")
+		if disk.BlockSize != 0 {
+			add(path+".block_size", "provider_option", "ERROR", "AWS EBS does not expose physical block size")
 		}
+
 		return
 	}
 	if provider != ProviderYandex {
 		return
 	}
-	block := DiskBlockSize(d.GB, d.BlockSize)
+
+	block := DiskBlockSize(disk.GB, disk.BlockSize)
 	if !slices.Contains([]int{4096, 8192, 16384, 32768, 65536, 131072}, block) {
-		add(p+".block_size", "block_size", "ERROR", "block size must be a power of two between 4096 and 131072")
+		add(path+".block_size", "block_size", "ERROR", "block size must be a power of two between 4096 and 131072")
 	}
-	switch d.Type {
-	case "network-ssd-nonreplicated", "network-ssd-io-m3":
-		if d.GB%93 != 0 {
-			add(p+".gb", "disk_granularity", "ERROR", "non-replicated and ultra high-speed SSD size must be a multiple of 93 GiB")
+
+	switch disk.Type {
+	case YandexDiskNonreplicated, YandexDiskUltra:
+		step := YandexDiskAllocation(disk.Type).StepGB
+		if disk.GB%step != 0 {
+			add(path+".gb", "disk_granularity", "ERROR",
+				fmt.Sprintf("non-replicated and ultra high-speed SSD size must be a multiple of %d GiB", step))
 		}
-	case "network-ssd", "network-hdd":
-		if d.GB > block*2 {
-			add(p+".block_size", "disk_addressability", "ERROR", "disk size exceeds the addressable capacity of the selected block size")
+	case YandexDiskSSD, YandexDiskHDD:
+		if disk.GB > block*2 {
+			add(path+".block_size", "disk_addressability", "ERROR",
+				"disk size exceeds the addressable capacity of the selected block size")
 		}
 	default:
-		add(p+".type", "disk_type_unverified", "WARNING", "disk type is not in the local YC capability snapshot; provider validation is required")
+		add(path+".type", "disk_type_unverified", "WARNING",
+			"disk type is not in the local YC capability snapshot; provider validation is required")
 	}
 }

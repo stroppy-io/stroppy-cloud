@@ -35,16 +35,10 @@ const (
 
 // Errors of @testing.
 var (
-	errDiskKey        = errors.New("disk: one key")
-	errPortNumber     = errors.New("port: one number")
-	errFirstEmpty     = errors.New("first: no machine")
 	errWantTest       = errors.New("want a test")
 	errBindRoles      = errors.New("t.bind: roles: want machine fixtures")
 	errGoldenNoRoot   = errors.New("t.golden: no package root")
 	errFormNotBuilt   = errors.New("form not built")
-	errNoDisk         = errors.New("has no disk")
-	errAt             = errors.New("at")
-	errWantInt        = errors.New("want int")
 	errWantMachine    = errors.New("want t.machine(...)")
 	errDidNotRefuse   = errors.New("can_start did not refuse with")
 	errNoCanStart     = errors.New("declares no can_start")
@@ -55,14 +49,6 @@ var (
 	errOutsidePackage = errors.New("is outside the package")
 	errNotEqual       = errors.New("!=")
 )
-
-// Machine is a fixture machine (t.machine).
-type Machine struct {
-	Name     string
-	IP       string
-	DiskGB   map[string]float64
-	Hardware map[string]starlark.Value
-}
 
 // Impls are the bodies of @testing.
 func Impls() builtins.Impls {
@@ -95,20 +81,10 @@ func rootOf(thread *starlark.Thread) string {
 	return ""
 }
 
-func machineOf(value starlark.Value) (*Machine, bool) {
-	o, found := builtins.AsObject(value, abi.TMachine)
-	if !found {
-		return nil, false
-	}
-
-	machine, found := o.Payload().(*Machine)
-
-	return machine, found
-}
-
 func machineBuiltin(_ *starlark.Thread, args map[string]starlark.Value) (starlark.Value, error) {
-	machine := &Machine{
-		Name: str(args["name"]), IP: str(args["ip"]), DiskGB: map[string]float64{}, Hardware: starlark.StringDict{},
+	machine := &decl.Machine{
+		Name: str(args["name"]), IP: str(args["ip"]), CPU: fixtureCPU, RAMGB: fixtureRAM,
+		DiskGB: map[string]float64{}, Hardware: starlark.StringDict{},
 	}
 	if dict, found := args["disk_gb"].(*starlark.Dict); found {
 		for _, item := range dict.Items() {
@@ -124,119 +100,13 @@ func machineBuiltin(_ *starlark.Thread, args map[string]starlark.Value) (starlar
 		}
 	}
 
-	return machineValue(machine, nil, nil), nil
-}
-
-// machineValue builds the Starlark machine: name, ip, public_ip, role,
-// hardware, disk(key).
-func machineValue(machine *Machine, role *abi.Role, disks []*abi.DiskDecl) starlark.Value {
-	hardware := starlark.StringDict{
-		"cpu": starlark.MakeInt(fixtureCPU), "ram_gb": starlark.Float(fixtureRAM), "calib": starlark.NewDict(0),
-	}
-
-	var views []starlark.Value
-
-	for _, dict := range disks {
-		if gb, found := machine.DiskGB[dict.Key]; found {
-			views = append(views, diskView(dict, gb))
-		}
-	}
-
-	hardware["disks"] = starlark.NewList(views)
-	for key, value := range machine.Hardware {
-		hardware[key] = value
-	}
-
-	fields := starlark.StringDict{
-		"name": starlark.String(machine.Name), "ip": starlark.String(machine.IP),
-		"public_ip": starlark.String(""), "role": starlark.String(keyOf(role)),
-	}
-	hwObject := builtins.NewObject(abi.THardware, "", hardware, nil, nil, abi.Position{})
-	hardwareAttr := starlark.StringDict{"hardware": hwObject}
-	self := builtins.NewObject(abi.TMachine, "", fields, hardwareAttr, machine, abi.Position{})
-	self.SetAttrs(starlark.StringDict{"disk": diskBuiltin(machine, disks)})
-
-	return self
-}
-
-// diskBuiltin is machine.disk(key): the view of one of the machine's disks.
-func diskBuiltin(machine *Machine, disks []*abi.DiskDecl) starlark.Value {
-	return starlark.NewBuiltin("disk", func(
-		_ *starlark.Thread, _ *starlark.Builtin, args starlark.Tuple, _ []starlark.Tuple,
-	) (starlark.Value, error) {
-		if len(args) != 1 {
-			return nil, errDiskKey
-		}
-
-		key, _ := starlark.AsString(args[0])
-		for _, dict := range disks {
-			if dict.Key == key {
-				return diskView(dict, machine.DiskGB[key]), nil
-			}
-		}
-
-		return nil, fmt.Errorf("machine %s %w %q", machine.Name, errNoDisk, key)
-	})
-}
-
-func diskView(dict *abi.DiskDecl, gb float64) starlark.Value {
-	return builtins.NewObject(abi.TDiskView, "",
-		starlark.StringDict{"gb": starlark.Float(gb), "cls": starlark.String(dict.Cls), "mount": starlark.String(dict.Mount)},
-		nil, nil, abi.Position{})
-}
-
-func keyOf(role *abi.Role) string {
-	if role == nil {
-		return ""
-	}
-
-	return role.Key
+	return decl.MachineValue(machine, nil, nil), nil
 }
 
 func str(value starlark.Value) string {
 	s, _ := starlark.AsString(value)
 
 	return s
-}
-
-// inputsRecord builds the i record of the test's defaults plus overrides.
-func inputsRecord(test *abi.Test, overrides map[string]starlark.Value) (starlark.Value, error) {
-	def, err := decl.Defaults(test)
-	if err != nil {
-		return nil, err
-	}
-
-	for key, value := range overrides {
-		plain, err := builtins.Go(value)
-		if err != nil {
-			dict, isDuration := builtins.AsDuration(value)
-			if !isDuration {
-				return nil, fmt.Errorf("input %q: %w", key, err)
-			}
-
-			plain = dict
-		}
-
-		def[key] = plain
-	}
-
-	baked, validation, err := decl.Validate(test, def)
-	if err != nil {
-		return nil, err
-	}
-
-	if len(validation.GetErrors()) > 0 {
-		first := validation.GetErrors()[0]
-
-		return nil, fmt.Errorf("inputs: %s %w %s", first.GetMessage(), errAt, first.GetPath())
-	}
-
-	rec, err := decl.Record(baked)
-	if err != nil {
-		return nil, err
-	}
-
-	return builtins.NewObject(abi.TInputs, "", rec, nil, nil, abi.Position{}), nil
 }
 
 // Bound is the payload of an st built by t.stand/t.bind: the stand, the
@@ -259,9 +129,9 @@ type boundResult struct {
 // bind evaluates stand and binds roles to fixtures.
 func bind(
 	thread *starlark.Thread, test *abi.Test, inputs map[string]starlark.Value,
-	provider string, overrides map[string]*Machine,
+	provider string, overrides map[string]*decl.Machine,
 ) (*boundResult, error) {
-	record, err := inputsRecord(test, inputs)
+	record, err := decl.InputsRecord(test, inputs)
 	if err != nil {
 		return nil, err
 	}
@@ -270,7 +140,7 @@ func bind(
 		return nil, fmt.Errorf("test %q: %w", test.Key, errFormNotBuilt)
 	}
 
-	env, err := decl.Env(provider, provider, "", nil)
+	env, err := decl.Env(provider, provider, "", "", nil)
 	if err != nil {
 		return nil, err
 	}
@@ -291,7 +161,7 @@ func bind(
 	}
 
 	bound := &Bound{Stand: stand, Inputs: inputs, plain: standJSON(stand, byRole)}
-	value := builtins.NewObject(abi.TSt, "", standFields(stand, byRole, machines, env), nil, bound, abi.Position{})
+	value := builtins.NewObject(abi.TSt, "", decl.StandFields(stand, byRole, machines, env), nil, bound, abi.Position{})
 
 	return &boundResult{stand: value, bound: bound}, nil
 }
@@ -299,7 +169,7 @@ func bind(
 // bindRoles binds every role to its machines: the override fixture when
 // one is given, else count generated machines. by role, and in order.
 func bindRoles(
-	thread *starlark.Thread, stand *abi.Stand, inputs starlark.Value, overrides map[string]*Machine,
+	thread *starlark.Thread, stand *abi.Stand, inputs starlark.Value, overrides map[string]*decl.Machine,
 ) (map[string][]starlark.Value, []starlark.Value, error) {
 	byRole := map[string][]starlark.Value{}
 
@@ -309,30 +179,36 @@ func bindRoles(
 
 	for _, role := range stand.Roles {
 		if fixture, found := overrides[role.Key]; found {
-			group := []starlark.Value{machineValue(fixture, role, role.Disks)}
+			group := []starlark.Value{decl.MachineValue(fixture, role, role.Disks)}
 			byRole[role.Key] = group
 			machines = append(machines, group...)
 
 			continue
 		}
 
-		count, err := roleCount(thread, role, inputs)
+		count, err := decl.RoleCount(thread, role, inputs)
 		if err != nil {
 			return nil, nil, err
 		}
 
 		group := make([]starlark.Value, 0, count)
 		for n := 1; n <= count; n++ {
-			machine := &Machine{
-				Name: fmt.Sprintf("%s-%d", role.Key, n), IP: "10.0.0." + strconv.Itoa(addr), DiskGB: map[string]float64{},
+			machine := &decl.Machine{
+				Name: fmt.Sprintf("%s-%d", role.Key, n), IP: "10.0.0." + strconv.Itoa(addr),
+				CPU: fixtureCPU, RAMGB: fixtureRAM, DiskGB: map[string]float64{},
 			}
 			addr++
 
 			for _, dict := range role.Disks {
-				machine.DiskGB[dict.Key] = diskGB(thread, dict.GB, inputs)
+				gb, err := decl.DiskGB(thread, dict.GB, inputs)
+				if err != nil {
+					return nil, nil, err
+				}
+
+				machine.DiskGB[dict.Key] = gb
 			}
 
-			group = append(group, machineValue(machine, role, role.Disks))
+			group = append(group, decl.MachineValue(machine, role, role.Disks))
 		}
 
 		byRole[role.Key] = group
@@ -340,165 +216,6 @@ func bindRoles(
 	}
 
 	return byRole, machines, nil
-}
-
-// roleCount is a role's machine count: a literal, or a function of the
-// inputs evaluated to one.
-func roleCount(thread *starlark.Thread, role *abi.Role, inputs starlark.Value) (int, error) {
-	if c, isInt := role.Count.(starlark.Int); isInt {
-		n, _ := builtins.Int(c)
-
-		return n, nil
-	}
-
-	value, err := starlark.Call(thread, role.Count, starlark.Tuple{inputs}, nil)
-	if err != nil {
-		return 0, fmt.Errorf("role %q: count: %w", role.Key, err)
-	}
-
-	n, found := builtins.Int(value)
-	if !found || n < 0 {
-		return 0, fmt.Errorf("role %q: count: got %s, %w", role.Key, value.Type(), errWantInt)
-	}
-
-	return n, nil
-}
-
-// standFields is the st record: a field per role, service and job (all(),
-// first(), rest(), count, instances), plus env, machines and links.
-func standFields(
-	stand *abi.Stand, byRole map[string][]starlark.Value, machines []starlark.Value, env starlark.Value,
-) starlark.StringDict {
-	fields := starlark.StringDict{}
-
-	for _, role := range stand.Roles {
-		fields[role.Key] = groupValue(abi.TRole, role.Key, byRole[role.Key])
-	}
-
-	for _, s := range stand.Services {
-		fields[s.Key] = groupValue(abi.TService, s.Key, selectMachines(byRole, s.On))
-	}
-
-	for _, j := range stand.Jobs {
-		fields[j.Key] = groupValue(abi.TJob, j.Key, selectMachines(byRole, j.On))
-	}
-
-	fields["env"] = env
-	fields["machines"] = starlark.NewList(machines)
-
-	links := make([]starlark.Value, 0, len(stand.Links))
-	for _, l := range stand.Links {
-		links = append(links, builtins.NewObject(abi.TLink, "",
-			starlark.StringDict{"from": starlark.String(l.From.Key), "to": starlark.String(l.To.Key)}, nil, l, abi.Position{}))
-	}
-
-	fields["links"] = starlark.NewList(links)
-
-	return fields
-}
-
-func diskGB(thread *starlark.Thread, value, inputs starlark.Value) float64 {
-	if n, found := builtins.Number(value); found {
-		return n
-	}
-
-	res, err := starlark.Call(thread, value, starlark.Tuple{inputs}, nil)
-	if err != nil {
-		return 0
-	}
-
-	n, _ := builtins.Number(res)
-
-	return n
-}
-
-// selectMachines picks the machines a selector addresses.
-func selectMachines(byRole map[string][]starlark.Value, sel *abi.Selector) []starlark.Value {
-	machines := byRole[sel.Role.Key]
-	switch {
-	case sel.First:
-		if len(machines) > 0 {
-			return machines[:1]
-		}
-	case sel.Rest:
-		if len(machines) > 1 {
-			return machines[1:]
-		}
-	default:
-		return machines
-	}
-
-	return nil
-}
-
-// groupValue is a bound role, service or job: all(), first(), rest(),
-// count, and instances with ip, machine and port(n).
-func groupValue(typ, key string, machines []starlark.Value) starlark.Value {
-	isRole := typ == abi.TRole
-
-	instances := make([]starlark.Value, 0, len(machines))
-	for _, machine := range machines {
-		if isRole {
-			instances = append(instances, machine)
-
-			continue
-		}
-
-		instances = append(instances, instanceValue(machine))
-	}
-
-	self := builtins.NewObject(typ, key,
-		starlark.StringDict{"key": starlark.String(key), "count": starlark.MakeInt(len(instances))}, nil, nil, abi.Position{})
-	all := func(vs []starlark.Value) []starlark.Value { return vs }
-	head := func(vs []starlark.Value) []starlark.Value { return vs[:min(1, len(vs))] }
-	tail := func(vs []starlark.Value) []starlark.Value { return vs[min(1, len(vs)):] }
-	self.SetAttrs(starlark.StringDict{
-		"all":   namedPicker("all", instances, all),
-		"first": namedPicker("first", instances, head),
-		"rest":  namedPicker("rest", instances, tail),
-	})
-
-	return self
-}
-
-// instanceValue is a service's instance on a machine, with port(n).
-func instanceValue(machine starlark.Value) starlark.Value {
-	mo, _ := builtins.AsObject(machine, abi.TMachine)
-	addr, _ := starlark.AsString(mo.Field("ip"))
-
-	fields := starlark.StringDict{"ip": starlark.String(addr), "machine": machine}
-	inst := builtins.NewObject(abi.TInstance, "", fields, nil, nil, abi.Position{})
-	inst.SetAttrs(starlark.StringDict{"port": starlark.NewBuiltin("port", func(
-		_ *starlark.Thread, _ *starlark.Builtin, args starlark.Tuple, _ []starlark.Tuple,
-	) (starlark.Value, error) {
-		if len(args) != 1 {
-			return nil, errPortNumber
-		}
-
-		n, _ := builtins.Int(args.Index(0))
-
-		return starlark.MakeInt(n), nil
-	})})
-
-	return inst
-}
-
-// namedPicker builds all()/rest() -> list and first() -> one value.
-func namedPicker(name string, vs []starlark.Value, pick func([]starlark.Value) []starlark.Value) starlark.Value {
-	return starlark.NewBuiltin(name, func(
-		_ *starlark.Thread, _ *starlark.Builtin, _ starlark.Tuple, _ []starlark.Tuple,
-	) (starlark.Value, error) {
-		got := pick(vs)
-		if name != "first" {
-			return starlark.NewList(got), nil
-		}
-
-		if len(got) == 0 {
-			return nil, errFirstEmpty
-		}
-
-		return got[0], nil
-	})
 }
 
 func standBuiltin(thread *starlark.Thread, args map[string]starlark.Value) (starlark.Value, error) {
@@ -521,7 +238,7 @@ func bindBuiltin(thread *starlark.Thread, args map[string]starlark.Value) (starl
 		return nil, fmt.Errorf("t.bind: test: %w", errWantTest)
 	}
 
-	roles := map[string]*Machine{}
+	roles := map[string]*decl.Machine{}
 
 	dict, found := args["roles"].(*starlark.Dict)
 	if !found {
@@ -531,7 +248,7 @@ func bindBuiltin(thread *starlark.Thread, args map[string]starlark.Value) (starl
 	for _, item := range dict.Items() {
 		key, _ := starlark.AsString(item[0])
 
-		machine, isMachine := machineOf(item[1])
+		machine, isMachine := decl.MachineOf(item[1])
 		if !isMachine {
 			return nil, fmt.Errorf("t.bind: %s: got %s, %w", key, item[1].Type(), errWantMachine)
 		}
@@ -613,7 +330,7 @@ func testStand(
 			return nil, nil, nil, fmt.Errorf("st: got %s, %w", args["st"].Type(), errWantStand)
 		}
 
-		record, err := inputsRecord(test, bound.Inputs)
+		record, err := decl.InputsRecord(test, bound.Inputs)
 
 		return test, args["st"], record, err
 	}
@@ -625,7 +342,7 @@ func testStand(
 		return nil, nil, nil, err
 	}
 
-	record, err := inputsRecord(test, inputs)
+	record, err := decl.InputsRecord(test, inputs)
 
 	return test, bound.stand, record, err
 }
@@ -654,7 +371,7 @@ func failedBuiltin(thread *starlark.Thread, args map[string]starlark.Value) (sta
 		return nil, fmt.Errorf("t.failed: %w", err)
 	}
 
-	inputs, err := inputsRecord(test, fake.Inputs)
+	inputs, err := decl.InputsRecord(test, fake.Inputs)
 	if err != nil {
 		return nil, err
 	}

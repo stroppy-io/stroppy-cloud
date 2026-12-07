@@ -58,10 +58,8 @@ route('GET', '/api/v1/catalog/stroppy', ({ store }) => ({ json: store.catalog.st
 route('GET', '/api/v1/catalog/metrics', ({ store }) => ({ json: { data: store.catalog.metrics } }))
 
 route('GET', '/api/v1/catalog/examples', ({ store, query }) => {
-  const kind = query.get('kind')
   const db = query.get('db_kind')
   let items = store.catalog.examples
-  if (kind) items = items.filter((e) => e.kind === kind)
   if (db) items = items.filter((e) => e.db_kind === db)
   return { json: { data: items } }
 })
@@ -172,40 +170,18 @@ route('POST', '/api/v1/t/:slug/examples/:exampleId:clone', ({ store, params, bod
   if (!t) return notFound('tenant')
   const ex = store.catalog.examples.find((e) => e.id === params.exampleId)
   if (!ex) return notFound('example')
-  const name = (body as { name?: string })?.name ?? ex.title
-  const base = {
-    id: crypto.randomUUID(),
-    name,
-    description: ex.description,
-    tags: ex.tags,
-    author: { id: store.me.id, display_name: store.me.display_name },
-    created_at: new Date().toISOString(),
-    updated_at: new Date().toISOString(),
+  const name = (body as { name?: string })?.name ?? ''
+  if (!name.trim()) return problem(422, 'invalid', 'name is required')
+  const now = new Date().toISOString()
+  return {
+    status: 201,
+    json: {
+      id: crypto.randomUUID(),
+      name,
+      test: ex.test,
+      inputs: ex.inputs,
+      created_at: now,
+      updated_at: now,
+    },
   }
-  if (ex.kind === 'database') {
-    const src = t.databases[0] ?? store.tenants.main?.databases[0]
-    if (!src) return problem(500, 'no_template')
-    const d = { ...src, ...base }
-    t.databases.unshift(d)
-    return { status: 201, json: { created: [{ kind: 'database', id: d.id, name: d.name }] } }
-  }
-  if (ex.kind === 'workload') {
-    const src = t.workloads[0] ?? store.tenants.main?.workloads[0]
-    if (!src) return problem(500, 'no_template')
-    const w = { ...src, ...base }
-    t.workloads.unshift(w)
-    return { status: 201, json: { created: [{ kind: 'workload', id: w.id, name: w.name }] } }
-  }
-  if (ex.kind === 'suite') {
-    const src = store.tenants.main?.suites[0]
-    if (!src) return problem(500, 'no_template')
-    const s = { ...src, ...base }
-    t.suites.unshift(s)
-    return { status: 201, json: { created: [{ kind: 'suite', id: s.id, name: s.name }] } }
-  }
-  const src = store.tenants.main?.tests[0]
-  if (!src) return problem(500, 'no_template')
-  const test = { ...src, ...base, status: 'draft' as const }
-  t.tests.unshift(test)
-  return { status: 201, json: { created: [{ kind: 'test', id: test.id, name: test.name }] } }
 })

@@ -1,0 +1,60 @@
+package bind
+
+import (
+	"errors"
+	"fmt"
+
+	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/abi"
+	"github.com/stroppy-io/stroppy-cloud/pipelines/spec"
+)
+
+var ErrDedicatedContainer = errors.New("container privileges and clock sync require a new disposable machine")
+
+// CheckDedicatedContainers checks the exact placement before the admission
+// queue or interpreter creates any resources.
+func CheckDedicatedContainers(input *spec.PackRun, bound *Bound) error {
+	disposable := input.Keep.Std() == 0 && input.KeepStand == "" && input.Stand == nil
+	check := func(key string, selector *abi.Selector, ulimits map[string]int64, options []string) error {
+		if !abi.RequiresDedicatedMachine(ulimits, options) {
+			return nil
+		}
+
+		return requireDisposable(bound, disposable, key, selector)
+	}
+
+	for _, svc := range bound.Stand.Services {
+		if err := check(svc.Key, svc.On, svc.Ulimits, svc.SecurityOpt); err != nil {
+			return err
+		}
+	}
+
+	for _, job := range bound.Stand.Jobs {
+		if err := check(job.Key, job.On, job.Ulimits, job.SecurityOpt); err != nil {
+			return err
+		}
+	}
+
+	for _, setting := range bound.Stand.Hosts {
+		if setting.Kind == "clock_sync" {
+			if err := requireDisposable(bound, disposable, "clock sync", setting.On); err != nil {
+				return err
+			}
+		}
+	}
+
+	return nil
+}
+
+func requireDisposable(bound *Bound, disposable bool, key string, selector *abi.Selector) error {
+	if !disposable {
+		return fmt.Errorf("%s: %w", key, ErrDedicatedContainer)
+	}
+
+	for _, machine := range resolve(selector, bound) {
+		if machine.Brought != nil || machine.Reuse {
+			return fmt.Errorf("%s on %s: %w", key, machine.Name, ErrDedicatedContainer)
+		}
+	}
+
+	return nil
+}

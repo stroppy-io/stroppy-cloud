@@ -76,21 +76,6 @@ const getStyles = (theme: GrafanaTheme2) => ({
     gap: theme.spacing(1.5),
   }),
   muted: css({ color: theme.colors.text.secondary }),
-  pre: css({
-    margin: 0,
-    padding: theme.spacing(1.5, 2),
-    fontFamily: theme.typography.fontFamilyMonospace,
-    fontSize: theme.typography.bodySmall.fontSize,
-    lineHeight: 1.5,
-    whiteSpace: 'pre-wrap',
-    wordBreak: 'break-word',
-    background: theme.colors.background.canvas,
-    border: `1px solid ${theme.colors.border.weak}`,
-    borderRadius: theme.shape.radius.default,
-    maxHeight: 480,
-    overflow: 'auto',
-    '@media print': { maxHeight: 'none' },
-  }),
 })
 
 export function useReportStyles() {
@@ -140,11 +125,6 @@ export function SimpleTable({ children, className }: { children: ReactNode; clas
       <table className={styles.table}>{children}</table>
     </div>
   )
-}
-
-export function Pre({ children }: { children: string }) {
-  const styles = useReportStyles()
-  return <pre className={styles.pre}>{children}</pre>
 }
 
 export function valueToText(v: unknown): string {

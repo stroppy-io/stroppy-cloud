@@ -42,12 +42,6 @@ export function discoverTests(files: Record<string, string>): DiscoveredTest[] {
   return out
 }
 
-export type TestOutcome = 'passed' | 'failed'
-
-export function outcomeOf(test: TestCase): TestOutcome {
-  return test.ok ? 'passed' : 'failed'
-}
-
 // messageOf is what the panel shows under a test: the error, then the detail.
 export function messageOf(test: TestCase): string {
   return [test.error, test.detail]
@@ -56,8 +50,3 @@ export function messageOf(test: TestCase): string {
 }
 
 export const testKey = (file: string, name: string): string => `${file}::${name}`
-
-// failedIn names the tests to rerun after a run: the ones that failed.
-export function failedIn(result: CheckResult): string[] {
-  return result.tests.filter((test) => !test.ok).map((test) => testKey(test.file, test.name))
-}

@@ -1,144 +1,319 @@
 {
+  "launch": {
+    "title": "Run package test",
+    "action": "Run",
+    "provider": "Provider profile",
+    "noProfile": "No ready provider profiles",
+    "badSchema": "The package returned a launch form this version cannot read",
+    "validate": "Check launch",
+    "topology": "Machines in this run"
+  },
+  "release": {
+    "preview": "Run columns with default inputs",
+    "title": "Tests in this version",
+    "yanked": "Withdrawn",
+    "noTests": "This version exports no tests",
+    "badLocale": "Cannot read the package translations for this language",
+    "noCard": "The test manifest has no card"
+  },
+  "pages": {
+    "runData": "Data is available in a run",
+    "heatmap": "Heatmap",
+    "heatmapKey": "Dashes: no measurement. Blank: no bucket.",
+    "badHeatmap": "Expected non-overlapping time and value intervals with nonnegative counts.",
+    "timeline": "State timeline",
+    "badTimeline": "Expected state changes with timestamps or non-overlapping start and end times.",
+    "histogram": "Histogram",
+    "badHistogram": "Expected finite, non-overlapping bucket boundaries and nonnegative counts.",
+    "histogramDensity": "Height is count divided by interval width. Area represents count.",
+    "bars": "Bars",
+    "badBar": "The chart needs numbers and a category or timestamp for each row.",
+    "fileUnavailable": "File unavailable in this run",
+    "runOnly": "Link available only inside a run",
+    "percentiles": "Percentiles",
+    "badQuantile": "Each series needs timestamps and a distinct quantile from 0 to 1 within its group.",
+    "missingText": "Package text not found: {{key}}",
+    "badField": "Invalid or unsupported display settings for this widget",
+    "unsupported": "This widget is not supported: {{kind}}",
+    "checkNumber": "Check {{n}}",
+    "checkStatus": {
+      "passed": "Passed",
+      "failed": "Failed",
+      "undetermined": "Undetermined"
+    },
+    "sourceStatus": {
+      "unavailable": "Data source unavailable",
+      "limit_exceeded": "Data source limit exceeded"
+    },
+    "checksTitle": "Check"
+  },
   "list": {
     "title": "Packages",
     "empty": "No packages in the registry yet",
     "edit": "Edit",
     "scope_shared": "shared",
     "scope_tenant": "tenant",
-    "latest": "Latest",
-    "versions": "Versions",
-    "readOnlyHint": "A shared package opens read-only: it is published through the admin door"
+    "subtitle": "Starlark packages: the code of the tests, each in versions — the shared stroppy area and this tenant's own",
+    "columns": {
+      "package": "Package",
+      "scope": "Area",
+      "latest": "Latest",
+      "versions": "Versions",
+      "updated": "Updated"
+    }
   },
   "editor": {
-    "version": "version {{version}}",
-    "check": "Check",
     "reload": "Reload",
     "refused": "The editor is unavailable"
   },
   "ide": {
-    "name": "Stroppy package editor",
     "failed": "The editor could not start",
     "startTimeout": "The editor did not start within {{seconds}} s",
-    "wrongPackage": "The editor shows another package: reopen this one",
-    "actions": { "run": "Run tests" },
-    "commands": {
-      "publish": "Publish as…",
-      "review": "Review changes",
+    "toolWindows": "Tool windows",
+    "hide": "Hide",
+    "resize": "Resize",
+    "toolbar": {
+      "version": "Version",
+      "latest": "latest",
+      "target": "What to run",
+      "allTests": "All tests",
+      "run": "Run tests",
       "check": "Check the package",
-      "runTests": "Run the tests",
-      "runFile": "Run this file's tests",
-      "discard": "Discard draft",
-      "discardAll": "Discard all drafts",
-      "reconnect": "Reconnect the language server",
-      "cheatSheet": "Keyboard shortcuts",
-      "refreshDependencies": "Refresh dependencies"
+      "publish": "Publish {{version}}",
+      "publishTitle": "Publish the draft as {{version}}",
+      "publishUnchanged": "Nothing changed since {{version}}: edit a file to publish a new version",
+      "search": "Search"
     },
-    "views": { "dependencies": "Dependencies", "drafts": "Drafts" },
-    "status": { "package": "The package under the editor" },
+    "readonly": {
+      "message": "This file is read-only",
+      "badge": "read-only"
+    },
     "lsp": {
-      "open": "Language server: connected",
-      "closed": "The language server is disconnected",
-      "openHint": "Checks, completions and jumps are live",
-      "closedHint": "The token was revoked, the membership changed or the connection dropped. Reconnect opens a new session; your drafts are kept."
+      "state": {
+        "connecting": "Language server: connecting",
+        "open": "Language server",
+        "reconnecting": "Language server: reconnecting",
+        "closed": "Language server: disconnected"
+      },
+      "closed": "The language server has been unreachable for a minute: hints and checks are paused, your edits are kept in the draft",
+      "reconnect": "Reconnect",
+      "hint": {
+        "connecting": "Connecting to the language server",
+        "open": "Checks, completions and jumps work",
+        "reconnecting": "The connection dropped; the editor reconnects by itself, your edits are kept",
+        "closed": "Check the network or sign in again, then click to reconnect"
+      }
     },
-    "drafts": {
-      "hint": "Changes kept in the browser until published",
-      "modified": "modified",
-      "added": "new",
-      "deleted": "deleted",
-      "discard": "Discard this draft",
-      "discarded": "The draft is discarded",
-      "discardedAll": "All drafts are discarded"
+    "status": {
+      "writable": "The file can be changed",
+      "readonly": "The file is read-only"
     },
-    "tests": { "title": "Pack tests", "run": "Run", "notRun": "The test was not run" },
-    "check": { "ok": "No problems", "problems": "{{count}} problems" },
+    "project": {
+      "title": "Project",
+      "files": "Package files",
+      "newFile": "New file",
+      "collapse": "Collapse all",
+      "rename": "Rename",
+      "discard": "Discard changes",
+      "delete": "Delete",
+      "deleteTitle": "Delete {{path}}?",
+      "deleteBody": "{{path}} is removed from the draft. Discard changes on the file brings it back while the version is not published.",
+      "dependencies": "Dependencies",
+      "readOnly": "read-only",
+      "namePlaceholder": "name.star or folder/name.star",
+      "pathProblem": {
+        "empty": "Type a name",
+        "invalid": "Use letters, digits, dot, dash and underscore; folders with /",
+        "exists": "This name is taken"
+      }
+    },
+    "structure": {
+      "title": "Structure",
+      "empty": "No symbols in this file",
+      "noServer": "The structure comes from the language server"
+    },
+    "tabs": {
+      "close": "Close",
+      "closeOthers": "Close other tabs",
+      "split": "Split right",
+      "moveToOther": "Move to the other group",
+      "group": "Editor group {{number}}"
+    },
+    "problems": {
+      "title": "Problems",
+      "empty": "No problems",
+      "checkSource": "check",
+      "count_one": "{{count}} problem",
+      "count_other": "{{count}} problems"
+    },
+    "run": {
+      "title": "Run",
+      "runAll": "Run all tests",
+      "rerunFailed": "Rerun failed tests",
+      "runFile": "Run this file's tests",
+      "runTest": "Run {{name}}",
+      "noTests": "The package has no tests: a test_* function of a *_test.star file",
+      "notRun": "The test was not run yet",
+      "passed": "Passed",
+      "pick": "Pick a test to see its output",
+      "failed": "The tests did not run"
+    },
+    "find": {
+      "title": "Find",
+      "placeholder": "Text to find in the package",
+      "replacePlaceholder": "Replace with",
+      "matchCase": "Match case",
+      "words": "Whole words",
+      "regex": "Regular expression",
+      "badRegex": "The regular expression does not parse",
+      "count_one": "{{count}} match",
+      "count_other": "{{count}} matches",
+      "tooMany_one": "First {{count}} match",
+      "tooMany_other": "First {{count}} matches",
+      "inFile_one": "{{count}} match",
+      "inFile_other": "{{count}} matches",
+      "replaceAll_one": "Replace {{count}} match",
+      "replaceAll_other": "Replace {{count}} matches",
+      "replaced_one": "Replaced {{count}} match",
+      "replaced_other": "Replaced {{count}} matches"
+    },
+    "search": {
+      "close": "Close search",
+      "nothing": "Nothing found",
+      "tabs": {
+        "all": "All",
+        "files": "Files",
+        "symbols": "Symbols",
+        "actions": "Actions",
+        "recent": "Recent files"
+      },
+      "placeholder": {
+        "all": "Files, symbols, actions",
+        "files": "File name",
+        "symbols": "Symbol name",
+        "actions": "Action name",
+        "recent": "Recent file"
+      }
+    },
+    "check": {
+      "ok": "No problems",
+      "failed": "The check failed",
+      "problems_one": "{{count}} problem: see Problems",
+      "problems_other": "{{count}} problems: see Problems",
+      "warnings_one": "No errors, {{count}} warning",
+      "warnings_other": "No errors, {{count}} warnings"
+    },
     "publish": {
-      "nothing": "Nothing to publish: the files match the base version",
-      "readonly": "A shared package publishes through the admin door",
-      "pickTitle": "Publish as",
-      "kinds": { "next": "the next rc", "rc": "existing rc" },
+      "title": "Publish {{name}} {{version}}",
+      "immutable": "A published version never changes. An rc is not taken by runs, presets and matrices on @v0: only by its exact name.",
+      "version": "Version",
+      "compare": "Compare with",
+      "base": "{{version}} (base)",
       "custom": "Other version…",
-      "customHint": "X.Y.Z or X.Y.Z-rc.N",
       "customPrompt": "The version to publish as",
-      "customPlaceHolder": "1.2.3-rc.4",
+      "customPlaceholder": "1.2.3-rc.4",
       "invalidVersion": "Use X.Y.Z or X.Y.Z-rc.N",
-      "reviewTitle": "Changes to publish",
-      "confirm": "Publish {{count}} changed file(s) as {{version}}?",
+      "kinds": {
+        "next": "next rc",
+        "rc": "existing rc"
+      },
+      "change": {
+        "added": "new",
+        "modified": "changed",
+        "deleted": "deleted"
+      },
+      "checking": "Checking…",
+      "checksPassed": "Checks passed",
+      "checksFailed_one": "Checks: {{count}} error",
+      "checksFailed_other": "Checks: {{count}} errors",
+      "fixFirst": "Fix the check errors first",
+      "nothing": "Nothing to publish: the files match the version",
       "action": "Publish",
       "noManifest": "The package has no pack.star",
-      "refused": "The publication was refused: {{count}} problems are in the Problems panel",
+      "refused_one": "The publication was refused: {{count}} problem",
+      "refused_other": "The publication was refused: {{count}} problems",
       "done": "Published as {{version}}",
-      "failed": "The publication failed: {{error}}"
+      "failed": "The publication failed"
     },
     "keys": {
-      "categories": {
-        "navigate": "Navigation",
-        "edit": "Editing",
-        "search": "Search",
-        "panels": "Panels",
-        "run": "Run"
-      },
-      "file": "Go to file",
       "everywhere": "Search everywhere",
+      "file": "Go to file",
       "symbol": "Go to symbol",
-      "recent": "Recent files",
       "action": "Find action",
-      "line": "Go to line",
-      "declaration": "Go to declaration",
-      "typeDeclaration": "Go to type definition",
-      "usages": "Find usages",
-      "callHierarchy": "Call hierarchy",
-      "lastEdit": "Last edit location",
+      "recent": "Recent files",
       "back": "Back",
       "forward": "Forward",
-      "newFile": "New file",
+      "line": "Go to line",
+      "declaration": "Go to declaration",
+      "typeDeclaration": "Go to type declaration",
+      "usages": "Find usages",
+      "peek": "Quick definition",
+      "nextProblem": "Next problem",
+      "previousProblem": "Previous problem",
+      "quickDoc": "Quick documentation",
+      "parameterInfo": "Parameter info",
+      "quickFix": "Show fixes",
+      "complete": "Complete code",
       "reformat": "Reformat code",
       "rename": "Rename",
       "duplicate": "Duplicate line",
-      "addSelection": "Add selection to the next occurrence",
+      "addSelection": "Select next occurrence",
       "deleteLine": "Delete line",
       "redo": "Redo",
-      "extend": "Extend selection",
-      "shrink": "Shrink selection",
+      "comment": "Comment line",
       "moveUp": "Move line up",
       "moveDown": "Move line down",
-      "close": "Close editor",
+      "newFile": "New file",
+      "close": "Close tab",
       "find": "Find",
       "replace": "Replace",
       "findNext": "Find next",
       "findPrevious": "Find previous",
       "findFiles": "Find in files",
       "replaceFiles": "Replace in files",
-      "nextProblem": "Next problem",
-      "previousProblem": "Previous problem",
-      "explorer": "Explorer",
-      "runPanel": "Run panel",
+      "project": "Project",
+      "runPanel": "Run",
       "problems": "Problems",
+      "structure": "Structure",
+      "hideTools": "Hide tool windows",
       "run": "Run tests",
       "runFile": "Run this file's tests",
-      "publish": "Publish as…"
+      "check": "Check the package",
+      "publish": "Publish"
     },
-    "cheatSheet": {
-      "title": "Keyboard shortcuts",
-      "hint": "Type to filter; Enter runs the shortcut's command"
-    }
+    "wrongPackage": "The editor shows another package: reopen this one",
+    "noDescription": "No description in pack.star"
   },
   "checks": {
-    "key_invalid": "The key must match [a-z][a-z0-9_]*",
-    "key_duplicate": "Two objects share this key",
-    "key_reserved": "This key is reserved for the stand (env, machines, links)",
-    "not_in_test": "The object is referenced but not passed to test(...)",
-    "passed_twice": "The object is passed to test(...) twice",
-    "name_key_mismatch": "The variable name differs from the key",
-    "text_missing": "A text is missing in a locale",
-    "query_invalid": "The expression does not parse",
-    "params_mismatch": "The parameters differ from the declaration or the locale placeholders",
+    "key_invalid": "The {{kind}} key \"{{key}}\" must match [a-z][a-z0-9_]*",
+    "key_invalid_input": "The test's key \"{{key}}\" is already an input's key",
+    "key_duplicate": "The {{kind}} key \"{{key}}\" is already declared at {{first}}",
+    "key_reserved": "The {{kind}} key \"{{key}}\" is reserved for the stand (env, machines, links)",
+    "not_in_test": "The {{kind}} {{name}} is referenced but not passed to test({{param}})",
+    "not_in_test_stand": "The {{kind}} {{name}} is referenced but not returned by stand",
+    "passed_twice": "The {{kind}} {{name}} is passed to test(...) twice",
+    "name_key_mismatch": "The variable {{name}} is the {{kind}} with the key \"{{key}}\": name it after the key (a kind prefix is fine, s_load for load)",
+    "text_missing": "No {{lang}} text for {{key}}",
+    "query_invalid": "The expression does not parse: {{detail}}",
+    "query_invalid_unchecked": "The logs query was not checked: {{reason}}",
+    "params_mismatch": "The parameters differ from the declaration",
+    "params_mismatch_missing": "Parameters differ from the declaration: {{missing}} not given",
+    "params_mismatch_extra": "Parameters differ from the declaration: {{extra}} not declared",
+    "params_mismatch_both": "Parameters differ from the declaration: {{missing}} not given, {{extra}} not declared",
+    "params_mismatch_placeholders": "The placeholders of the text {{key}} ({{lang}}) differ from its parameters",
     "field_unknown": "The field is not declared",
-    "pause_in_release": "ctx.pause is allowed in a pre-release only",
-    "evaluation_failed": "The package failed to evaluate",
-    "test_failed": "A test of the package failed",
+    "field_unknown_inputs": "The input \"{{field}}\" is not declared (i.{{field}})",
+    "field_unknown_stand": "st.{{field}} is not declared by stand (roles, services, jobs, env, machines, links)",
+    "field_unknown_env": "env.{{field}} is not a profile field (provider, profile, region, disk_classes)",
+    "pause_in_release": "ctx.pause is allowed in a pre-release only (X.Y.Z-rc.N)",
+    "evaluation_failed": "The package failed to evaluate: {{detail}}",
+    "test_failed": "A test of the package failed: {{detail}}",
     "no_test": "No export creates a test",
-    "locale_invalid": "A locale file is missing or invalid",
-    "locale_key_unused": "A text of a locale file that no object declares"
+    "locale_invalid": "A locale file is missing or invalid: {{detail}}",
+    "locale_key_unused": "No object declares the text {{key}} ({{lang}})",
+    "unchecked": {
+      "victorialogs_unreachable": "VictoriaLogs is unreachable",
+      "no_victorialogs": "no VictoriaLogs is configured"
+    }
   }
 }

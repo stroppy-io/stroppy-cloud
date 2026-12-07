@@ -21,18 +21,24 @@ import (
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/compare"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/compile"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/dbkind"
-	"github.com/stroppy-io/stroppy-cloud/internal/domain/examples"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/library"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/observe"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/packages"
+	"github.com/stroppy-io/stroppy-cloud/internal/domain/packlibrary"
+	"github.com/stroppy-io/stroppy-cloud/internal/domain/packpages"
+	"github.com/stroppy-io/stroppy-cloud/internal/domain/packrating"
+	"github.com/stroppy-io/stroppy-cloud/internal/domain/packrun"
+	"github.com/stroppy-io/stroppy-cloud/internal/domain/presets"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/profile"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/provider"
+	"github.com/stroppy-io/stroppy-cloud/internal/domain/queries"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/rating"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/run"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/schedule"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/settings"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/share"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/shell"
+	"github.com/stroppy-io/stroppy-cloud/internal/domain/stands"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/suite"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/tenant"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/token"
@@ -49,6 +55,7 @@ import (
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/check"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/host"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/logsql"
+	"github.com/stroppy-io/stroppy-cloud/pipelines/spec"
 )
 
 /*
@@ -79,11 +86,21 @@ type Services struct {
 	Rating    *rating.Service
 	Admin     *admin.Service
 	Pipelines *pipelines.Pusher
-	Examples  *examples.Service
 	Observe   *observe.Service
 	Shell     *shell.Service
 	// Packs is the package registry; the executor pool is closed on stop.
 	Packs *packages.Service
+	// Stands is the stand entity (design §9); StandRuns launches its runs.
+	Stands    *stands.Service
+	StandRuns *stands.Operations
+	// PackRuns prepares the input of a stroppy-pack-run run.
+	PackRuns    *packrun.Service
+	PackPages   *packpages.Service
+	PackLibrary *packlibrary.Service
+	// Queries are the tenants' saved queries over recorded results.
+	Queries *queries.Service
+	// PackRating ranks package versions over recorded results.
+	PackRating *packrating.Service
 	// LogsQL validates LogsQL expressions through the installation's
 	// VictoriaLogs (the editor's live checks use it in this process).
 	LogsQL check.LogsQL
@@ -124,11 +141,8 @@ func buildServices(ctx context.Context, cfg *Config, infra *Infra, manager *xshu
 	suiteRepo := repositories.NewSuiteRepo(db)
 	suites := suite.NewService(suiteRepo, runs, runRepo, infra.Graphene, tenants, lib, webhooks, auditSvc, graphene.WithNamespace)
 	suiteProj := suite.NewProjector(suiteRepo, runRepo, webhooks, log)
-	schedules := schedule.NewService(repositories.NewScheduleRepo(db), tenants, scheduleLauncher{runs: runs, suites: suites, lib: lib}, auditSvc, log)
 	lib.WithTestUsers(testUsers{suites: suites, schedules: suiteRepo})
 	cmp := compare.NewService(runRepo, tenants, cat)
-	shares := share.NewService(repositories.NewShareRepo(db), runRepo, suites, cmp, tenants, registry, auditSvc, cfg.HTTP.PublicURL)
-	ratings := rating.NewService(runRepo, tenants, cat, shares)
 	tenantRepo := repositories.NewTenantRepo(db)
 	adminSvc := admin.NewService(repositories.NewAdminRepo(db), tenantRepo, repositories.NewProfileRepo(db), runRepo, runs, namespaces{infra.Graphene}, probeComponents{infra}, auditSvc, cfg.AdminEmails, infra.Graphene, graphene.WithNamespace)
 	var runner pipelines.Runner = pipelines.ExecRunner{
@@ -150,46 +164,201 @@ func buildServices(ctx context.Context, cfg *Config, infra *Infra, manager *xshu
 	projector.OnFinish(runs.Nudge)
 	adminSvc.WithPipelines(pusherStates{pusher})
 	tokens := token.NewService(tokenRepo, tenants, auditSvc, adminSvc)
-	observeSvc := observe.NewService(runs, graphene.NewLogs(infra.Graphene), graphene.NewMetrics(infra.Graphene), cat)
+	logs, metrics := graphene.NewLogs(infra.Graphene), graphene.NewMetrics(infra.Graphene)
+	observeSvc := observe.NewService(runs, logs, metrics, cat).WithTraces(graphene.NewTraces(infra.Graphene))
 	projector.WithTelemetry(observeSvc)
 
 	// One VictoriaLogs for every LogsQL question: the workers' publication
 	// checks and the editor's live checks.
 	logsTarget := logsql.Target{URL: cfg.Infra.Packs.VictoriaLogsURL, Timeout: cfg.Infra.Packs.LogsQLTimeout}
 
-	packs, err := buildPacks(ctx, cfg, infra, tenants, adminSvc, auditSvc, manager, logsTarget)
+	packs, packExecutor, err := buildPacks(ctx, cfg, infra, tenants, adminSvc, auditSvc, manager, logsTarget)
 	if err != nil {
 		return nil, err
 	}
 
+	packRatings := packrating.NewService(repositories.NewResultRepo(db), packs, time.Now)
+
+	packPages, err := packpages.New(runs, packs, packs, graphene.NewPackSources(infra.Graphene, metrics, logs), time.Now)
+	if err != nil {
+		return nil, err
+	}
+
+	// A publication of a package run reads its report page, so the shares
+	// are assembled once the package pages are.
+	adminSvc.WithPackPages(packPages)
+	shares := share.NewService(repositories.NewShareRepo(db), runRepo, suites, cmp, tenants, registry, packPages,
+		auditSvc, cfg.HTTP.PublicURL)
+	ratings := rating.NewService(runRepo, tenants, cat, shares)
+
+	packruns := packrun.NewService(packRunConfigOf(cfg), packs, providers, infra.Graphene, tokens, graphene.WithNamespace)
+
+	standRepo := repositories.NewStandRepo(db)
+	standSvc := stands.NewService(standRepo, standRepo, infra.Graphene, tenants, auditSvc)
+	standSvc.WithPackLeases(standRepo)
+
+	resultRecorder := packPages.Recorder(repositories.NewResultRepo(db))
+	admission := run.NewPackAdmission(packruns, packs, packExecutor, infra.Graphene, standSvc, resultRecorder)
+	runs.WithPackAdmission(admission)
+	projector.WithPackAdmission(admission)
+
+	standRuns := stands.NewOperations(
+		standRepo, tenants,
+		standLauncher{g: infra.Graphene, tenants: tenants, runs: packruns, cfg: cfg},
+		standRunsSource{runs: packruns, tenants: tenants, cfg: cfg},
+	)
+
+	packLibrary := packlibrary.New(repositories.NewPackLibraryRepo(db), tenants, presets.NewResolver(packs), runs)
+	packLibrary.WithProfiles(repositories.NewProviderRepo(db, tx))
+	tenantQueries := queries.NewService(
+		repositories.NewTenantQueryRepo(db), repositories.NewTenantQueryRepo(db), tenants, time.Now,
+	)
+	scheduleTargets := scheduleLauncher{runs: runs, suites: suites, lib: lib, packs: packLibrary}
+	schedules := schedule.NewService(repositories.NewScheduleRepo(db), tenants, scheduleTargets, auditSvc, log)
 	return &Services{
-		Profiles:   profile.NewService(repositories.NewProfileRepo(db)),
-		Tenants:    tenants,
-		Tokens:     tokens,
-		Audit:      auditSvc,
-		Settings:   settingsSvc,
-		Library:    lib,
-		Providers:  providers,
-		Webhooks:   webhooks,
-		Runs:       runs,
-		Projector:  projector,
-		Suites:     suites,
-		SuiteProj:  suiteProj,
-		Schedules:  schedules,
-		Shares:     shares,
-		Compare:    cmp,
-		Rating:     ratings,
-		Admin:      adminSvc,
-		Pipelines:  pusher,
-		Examples:   examples.NewService(lib, suites),
-		Observe:    observeSvc,
-		Shell:      shell.NewService(graphene.NewPty(infra.Graphene)),
-		Packs:      packs,
-		LogsQL:     victorialogs.New(logsTarget),
-		Schemas:    registry,
-		Catalog:    cat,
-		Dispatcher: webhook.NewDispatcher(webhookRepo),
+		Profiles:    profile.NewService(repositories.NewProfileRepo(db)),
+		Tenants:     tenants,
+		Tokens:      tokens,
+		Audit:       auditSvc,
+		Settings:    settingsSvc,
+		Library:     lib,
+		Providers:   providers,
+		Webhooks:    webhooks,
+		Runs:        runs,
+		Projector:   projector,
+		Suites:      suites,
+		SuiteProj:   suiteProj,
+		Schedules:   schedules,
+		Shares:      shares,
+		Compare:     cmp,
+		Rating:      ratings,
+		PackRating:  packRatings,
+		Admin:       adminSvc,
+		Pipelines:   pusher,
+		Observe:     observeSvc,
+		Shell:       shell.NewService(graphene.NewPty(infra.Graphene)),
+		Packs:       packs,
+		PackRuns:    packruns,
+		PackPages:   packPages,
+		PackLibrary: packLibrary,
+		Queries:     tenantQueries,
+		Stands:      standSvc,
+		StandRuns:   standRuns,
+		LogsQL:      victorialogs.New(logsTarget),
+		Schemas:     registry,
+		Catalog:     cat,
+		Dispatcher:  webhook.NewDispatcher(webhookRepo),
 	}, nil
+}
+
+// standRunInput is the run input of an enrollment — no test, no closure —
+// from the settings: the machines, the ladder and the limits. The
+// registry's secret is named by the stands service per run.
+func standRunInput(cfg *Config) func(string) spec.PackRun {
+	runSettings := cfg.Infra.Packs.Run
+
+	return func(tenant string) spec.PackRun {
+		return spec.PackRun{
+			Tenant: tenant, Registry: spec.Registry{URL: cfg.HTTP.PublicURL},
+			Machines: spec.MachineDefaults{
+				Image: runSettings.Machines.Image, DiskType: runSettings.Machines.DiskType, Zone: runSettings.Machines.Zone,
+			},
+			Lineup: runSettings.Lineup,
+			Limits: spec.PackLimits{
+				RunTimeoutMS: runSettings.RunTimeout.Milliseconds(), StepTimeoutFactor: runSettings.StepTimeoutFactor,
+				StepTimeoutSlackMS: runSettings.StepTimeoutSlack.Milliseconds(),
+				PauseTimeoutMS:     runSettings.PauseTimeout.Milliseconds(),
+				MaxSteps:           cfg.Infra.Packs.MaxSteps, MaxRecords: runSettings.MaxRecords,
+				MaxMachines: runSettings.MaxMachines,
+			},
+		}
+	}
+}
+
+// standRunsSource is how the run of a stand operation is born on the
+// server: an enrollment from the settings, a deployment from the pack-run
+// preparation (a tenant id becomes the preparation's scope).
+type standRunsSource struct {
+	runs    *packrun.Service
+	tenants *tenant.Service
+	cfg     *Config
+}
+
+// Enrollment is the settings' input of an enrollment.
+func (p standRunsSource) Enrollment(slug string) spec.PackRun { return standRunInput(p.cfg)(slug) }
+
+func (p standRunsSource) Prepare(
+	ctx context.Context, actor auth.Actor, tenantID uuid.UUID, test string, inputs map[string]any,
+) (spec.PackRun, error) {
+	slug, _, err := p.tenants.RoleIn(ctx, actor, tenantID)
+	if err != nil {
+		return spec.PackRun{}, err
+	}
+
+	namespace, err := p.tenants.NamespaceOf(ctx, tenantID)
+	if err != nil {
+		return spec.PackRun{}, err
+	}
+
+	prepared, err := p.runs.Prepare(ctx, actor,
+		packrun.Scope{ID: tenantID, Slug: slug, Namespace: namespace}, packrun.Request{Test: test, Inputs: inputs})
+	if err != nil {
+		return spec.PackRun{}, err
+	}
+
+	return prepared.Run, nil
+}
+
+// standLauncher starts a stand operation's run: the registry token is
+// minted for it, and Graphene starts the interpreter in the tenant's
+// namespace.
+type standLauncher struct {
+	g       *graphene.Client
+	tenants *tenant.Service
+	runs    *packrun.Service
+	cfg     *Config
+}
+
+func (l standLauncher) Launch(
+	ctx context.Context, namespace string, tenantID uuid.UUID, input *spec.PackRun, labels map[string]string,
+) error {
+	scope := packrun.Scope{ID: tenantID, Slug: input.Tenant, Namespace: namespace}
+	if _, err := l.runs.MintRegistryToken(ctx, scope, input.RunID, input.Registry.TokenSecret); err != nil {
+		return err
+	}
+
+	return l.g.StartRun(graphene.WithNamespace(ctx, namespace), input.RunID, graphene.PipelinePackRun, input, labels)
+}
+
+// packRunConfigOf is what every pack run is prepared with, from the settings.
+func packRunConfigOf(cfg *Config) *packrun.Config {
+	runSettings := cfg.Infra.Packs.Run
+
+	classes := make(map[string]string, len(runSettings.Machines.DiskClasses))
+	for _, class := range runSettings.Machines.DiskClasses {
+		classes[class.Class] = class.Type
+	}
+
+	return &packrun.Config{
+		PublicURL: cfg.HTTP.PublicURL, MetricsURL: runSettings.MetricsURL, TokenGrace: runSettings.TokenGrace,
+		Limits: spec.PackLimits{
+			RunTimeoutMS: runSettings.RunTimeout.Milliseconds(), StepTimeoutFactor: runSettings.StepTimeoutFactor,
+			StepTimeoutSlackMS: runSettings.StepTimeoutSlack.Milliseconds(),
+			ProgressIntervalMS: runSettings.ProgressInterval.Milliseconds(),
+			PauseTimeoutMS:     runSettings.PauseTimeout.Milliseconds(), MaxSteps: cfg.Infra.Packs.MaxSteps,
+			MaxRecords: runSettings.MaxRecords, MaxMachines: runSettings.MaxMachines,
+		},
+		Machines: spec.MachineDefaults{
+			Image: runSettings.Machines.Image, DiskType: runSettings.Machines.DiskType, Zone: runSettings.Machines.Zone,
+			DiskClasses: classes,
+		},
+		Lineup: runSettings.Lineup,
+		Calibration: spec.Calibration{
+			Image: runSettings.Calibration.Image, Version: runSettings.Calibration.Version,
+			ReferenceST: runSettings.Calibration.ReferenceST, StealThreshold: runSettings.Calibration.StealThreshold,
+			IntervalMS: runSettings.Calibration.IntervalMS, Seconds: runSettings.Calibration.Seconds,
+		},
+	}
 }
 
 // buildPacks assembles the package registry: the executor pool over this
@@ -197,7 +366,7 @@ func buildServices(ctx context.Context, cfg *Config, infra *Infra, manager *xshu
 func buildPacks(
 	ctx context.Context, cfg *Config, infra *Infra, tenants *tenant.Service, admins *admin.Service,
 	auditSvc *audit.Service, manager *xshutdown.Manager, logs logsql.Target,
-) (*packages.Service, error) {
+) (*packages.Service, *executor.Executor, error) {
 	database := infra.Postgres.TxDB
 
 	pool, err := executor.New(executor.Config{
@@ -211,7 +380,7 @@ func buildPacks(
 		Logs: logs,
 	})
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
 	manager.RegisterFnErr(func(context.Context) error {
@@ -224,19 +393,19 @@ func buildPacks(
 	if err != nil {
 		pool.Close()
 
-		return nil, err
+		return nil, nil, err
 	}
 
 	if err := ensureBucket(ctx, store); err != nil {
 		pool.Close()
 
-		return nil, err
+		return nil, nil, err
 	}
 
 	repo := repositories.NewPackRepo(database)
 	access := registryAccess{tenants: tenants, admins: admins}
 
-	return packages.NewService(repo, store, pool, access, auditSvc), nil
+	return packages.NewService(repo, store, pool, access, auditSvc), pool, nil
 }
 
 // The bucket wait: the local stand's S3 may still be starting when the
@@ -371,7 +540,7 @@ func (r pipelineReadiness) PipelinesReady(ctx context.Context, ns string) (ready
 // TenantPipelines is the push state for the tenant's dashboard.
 func (r pipelineReadiness) TenantPipelines(ctx context.Context, ns string) api.PipelinePush {
 	if !r.enabled {
-		return api.PipelinePush{Status: "synced", Pushed: len(pipelines.Pipelines), Total: len(pipelines.Pipelines)}
+		return api.PipelinePush{Status: "synced", Pushed: len(pipelines.PipelineIDs()), Total: len(pipelines.PipelineIDs())}
 	}
 	st := r.p.Ready(ctx, ns)
 	return api.PipelinePush{Status: st.Status, Pushed: st.Pushed, Total: st.Total, Error: st.Error}

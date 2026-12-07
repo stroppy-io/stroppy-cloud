@@ -1,0 +1,5707 @@
+{
+  "schema": 4,
+  "kind": "run",
+  "id": "9ab1a7ee-fb65-45f6-96cb-577a77fda6af",
+  "stroppy_version": "unknown",
+  "started_at": "2026-12-04T16:05:06.222988576Z",
+  "finished_at": "2026-12-04T16:06:08.802931887Z",
+  "status": "completed_with_errors",
+  "workload": "tpcc/procs",
+  "driver": "postgres",
+  "drivers": [
+    {
+      "name": "default",
+      "type": "postgres"
+    }
+  ],
+  "host": {
+    "os": "linux",
+    "arch": "amd64",
+    "go_version": "go1.27.4",
+    "cpus": 20,
+    "gomaxprocs": 20
+  },
+  "scenario": {
+    "executor": "constant-vus",
+    "vus": 4,
+    "duration_seconds": 60,
+    "iterations_requested": null
+  },
+  "parameters": {
+    "run": {
+      "drain-timeout": {
+        "value": "30s",
+        "source": "default"
+      },
+      "duration": {
+        "value": "1m0s",
+        "source": "cli"
+      },
+      "executor": {
+        "value": "constant-vus",
+        "source": "cli"
+      },
+      "iterations": {
+        "value": 1,
+        "source": "default"
+      },
+      "query-timeout": {
+        "value": "0s",
+        "source": "default"
+      },
+      "vus": {
+        "value": 4,
+        "source": "cli"
+      }
+    },
+    "workload": {
+      "delivery-results": {
+        "value": "tpcc-delivery.jsonl",
+        "source": "default"
+      },
+      "load-items": {
+        "value": true,
+        "source": "default"
+      },
+      "load-workers": {
+        "value": 2,
+        "source": "cli"
+      },
+      "pacing": {
+        "value": false,
+        "source": "default"
+      },
+      "pg-unlogged": {
+        "value": false,
+        "source": "default"
+      },
+      "retry-attempts": {
+        "value": 3,
+        "source": "default"
+      },
+      "scale-factor": {
+        "value": 1,
+        "source": "cli"
+      },
+      "spread-warehouses": {
+        "value": false,
+        "source": "default"
+      },
+      "sql-dialect": {
+        "value": "",
+        "source": "default"
+      },
+      "sql-file": {
+        "value": "",
+        "source": "default"
+      },
+      "terminal-model": {
+        "value": "stress",
+        "source": "default"
+      },
+      "tx-isolation": {
+        "value": "",
+        "source": "default"
+      },
+      "warehouse-start": {
+        "value": 1,
+        "source": "default"
+      },
+      "warmup": {
+        "value": "0s",
+        "source": "default"
+      }
+    }
+  },
+  "step_selection": {
+    "only": [],
+    "exclude": []
+  },
+  "steps": [
+    {
+      "name": "drop_schema",
+      "status": "completed",
+      "executions": 1,
+      "duration_seconds": 0.03482604
+    },
+    {
+      "name": "create_schema",
+      "status": "completed",
+      "executions": 1,
+      "duration_seconds": 0.073258301
+    },
+    {
+      "name": "create_procedures",
+      "status": "completed",
+      "executions": 1,
+      "duration_seconds": 0.052474051
+    },
+    {
+      "name": "load_data",
+      "status": "completed",
+      "executions": 1,
+      "duration_seconds": 0.997182078
+    },
+    {
+      "name": "create_indexes",
+      "status": "completed",
+      "executions": 1,
+      "duration_seconds": 0.060495623
+    },
+    {
+      "name": "create_foreign_keys",
+      "status": "completed",
+      "executions": 1,
+      "duration_seconds": 0.103842457
+    },
+    {
+      "name": "analyze",
+      "status": "completed",
+      "executions": 1,
+      "duration_seconds": 1.1677125560000001
+    },
+    {
+      "name": "validate_population",
+      "status": "completed",
+      "executions": 1,
+      "duration_seconds": 0.063800078
+    },
+    {
+      "name": "workload",
+      "status": "completed_with_errors",
+      "executions": 1,
+      "duration_seconds": 60.021879486
+    }
+  ],
+  "measurements": {
+    "workload": 60.021797878
+  },
+  "executions": {
+    "workload": {
+      "executor": "constant-vus",
+      "workers": 4,
+      "duration_seconds": 60,
+      "drain_timeout_seconds": 30,
+      "measurement_seconds": 60.021797878,
+      "drain_seconds": 0.021797878000000992
+    }
+  },
+  "measurement_seconds": 60.021797878,
+  "metrics": {
+    "failed_iterations_total": {
+      "type": "counter",
+      "total": 1158,
+      "series": [
+        {
+          "total": 0
+        },
+        {
+          "attributes": {
+            "error_class": "serialization",
+            "operation": "workload"
+          },
+          "total": 1158
+        }
+      ]
+    },
+    "failed_queries_total": {
+      "type": "counter",
+      "total": 0,
+      "series": [
+        {
+          "total": 0
+        }
+      ]
+    },
+    "insert_duration": {
+      "type": "histogram",
+      "unit": "ms",
+      "count": 8,
+      "sum": 996.1915909999998,
+      "average": 124.52394887499997,
+      "bounds": [
+        0.005,
+        0.01,
+        0.025,
+        0.05,
+        0.1,
+        0.25,
+        0.5,
+        1,
+        2.5,
+        5,
+        10,
+        25,
+        50,
+        100,
+        250,
+        500,
+        1000,
+        2500,
+        5000,
+        10000,
+        20000,
+        30000,
+        60000
+      ],
+      "bucket_counts": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        2,
+        1,
+        0,
+        2,
+        2,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "percentiles": {
+        "p50": 50,
+        "p90": 500,
+        "p95": 500,
+        "p99": 500
+      },
+      "series": [
+        {
+          "attributes": {
+            "step": "load_data",
+            "table_name": "orders"
+          },
+          "count": 1,
+          "sum": 40.629486,
+          "average": 40.629486,
+          "bounds": [
+            0.005,
+            0.01,
+            0.025,
+            0.05,
+            0.1,
+            0.25,
+            0.5,
+            1,
+            2.5,
+            5,
+            10,
+            25,
+            50,
+            100,
+            250,
+            500,
+            1000,
+            2500,
+            5000,
+            10000,
+            20000,
+            30000,
+            60000
+          ],
+          "bucket_counts": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "attributes": {
+            "step": "load_data",
+            "table_name": "order_line"
+          },
+          "count": 1,
+          "sum": 366.29927699999996,
+          "average": 366.29927699999996,
+          "bounds": [
+            0.005,
+            0.01,
+            0.025,
+            0.05,
+            0.1,
+            0.25,
+            0.5,
+            1,
+            2.5,
+            5,
+            10,
+            25,
+            50,
+            100,
+            250,
+            500,
+            1000,
+            2500,
+            5000,
+            10000,
+            20000,
+            30000,
+            60000
+          ],
+          "bucket_counts": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "attributes": {
+            "step": "load_data",
+            "table_name": "new_order"
+          },
+          "count": 1,
+          "sum": 22.767993999999998,
+          "average": 22.767993999999998,
+          "bounds": [
+            0.005,
+            0.01,
+            0.025,
+            0.05,
+            0.1,
+            0.25,
+            0.5,
+            1,
+            2.5,
+            5,
+            10,
+            25,
+            50,
+            100,
+            250,
+            500,
+            1000,
+            2500,
+            5000,
+            10000,
+            20000,
+            30000,
+            60000
+          ],
+          "bucket_counts": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "attributes": {
+            "step": "load_data",
+            "table_name": "warehouse"
+          },
+          "count": 1,
+          "sum": 8.246895,
+          "average": 8.246895,
+          "bounds": [
+            0.005,
+            0.01,
+            0.025,
+            0.05,
+            0.1,
+            0.25,
+            0.5,
+            1,
+            2.5,
+            5,
+            10,
+            25,
+            50,
+            100,
+            250,
+            500,
+            1000,
+            2500,
+            5000,
+            10000,
+            20000,
+            30000,
+            60000
+          ],
+          "bucket_counts": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "attributes": {
+            "step": "load_data",
+            "table_name": "district"
+          },
+          "count": 1,
+          "sum": 15.350252999999999,
+          "average": 15.350252999999999,
+          "bounds": [
+            0.005,
+            0.01,
+            0.025,
+            0.05,
+            0.1,
+            0.25,
+            0.5,
+            1,
+            2.5,
+            5,
+            10,
+            25,
+            50,
+            100,
+            250,
+            500,
+            1000,
+            2500,
+            5000,
+            10000,
+            20000,
+            30000,
+            60000
+          ],
+          "bucket_counts": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "attributes": {
+            "step": "load_data",
+            "table_name": "customer"
+          },
+          "count": 1,
+          "sum": 174.54760199999998,
+          "average": 174.54760199999998,
+          "bounds": [
+            0.005,
+            0.01,
+            0.025,
+            0.05,
+            0.1,
+            0.25,
+            0.5,
+            1,
+            2.5,
+            5,
+            10,
+            25,
+            50,
+            100,
+            250,
+            500,
+            1000,
+            2500,
+            5000,
+            10000,
+            20000,
+            30000,
+            60000
+          ],
+          "bucket_counts": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "attributes": {
+            "step": "load_data",
+            "table_name": "item"
+          },
+          "count": 1,
+          "sum": 102.53622299999999,
+          "average": 102.53622299999999,
+          "bounds": [
+            0.005,
+            0.01,
+            0.025,
+            0.05,
+            0.1,
+            0.25,
+            0.5,
+            1,
+            2.5,
+            5,
+            10,
+            25,
+            50,
+            100,
+            250,
+            500,
+            1000,
+            2500,
+            5000,
+            10000,
+            20000,
+            30000,
+            60000
+          ],
+          "bucket_counts": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "attributes": {
+            "step": "load_data",
+            "table_name": "stock"
+          },
+          "count": 1,
+          "sum": 265.813861,
+          "average": 265.813861,
+          "bounds": [
+            0.005,
+            0.01,
+            0.025,
+            0.05,
+            0.1,
+            0.25,
+            0.5,
+            1,
+            2.5,
+            5,
+            10,
+            25,
+            50,
+            100,
+            250,
+            500,
+            1000,
+            2500,
+            5000,
+            10000,
+            20000,
+            30000,
+            60000
+          ],
+          "bucket_counts": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    "insert_operations_total": {
+      "type": "counter",
+      "total": 8,
+      "series": [
+        {
+          "attributes": {
+            "step": "load_data",
+            "table_name": "district"
+          },
+          "total": 1
+        },
+        {
+          "attributes": {
+            "step": "load_data",
+            "table_name": "customer"
+          },
+          "total": 1
+        },
+        {
+          "attributes": {
+            "step": "load_data",
+            "table_name": "item"
+          },
+          "total": 1
+        },
+        {
+          "attributes": {
+            "step": "load_data",
+            "table_name": "stock"
+          },
+          "total": 1
+        },
+        {
+          "attributes": {
+            "step": "load_data",
+            "table_name": "orders"
+          },
+          "total": 1
+        },
+        {
+          "attributes": {
+            "step": "load_data",
+            "table_name": "order_line"
+          },
+          "total": 1
+        },
+        {
+          "attributes": {
+            "step": "load_data",
+            "table_name": "new_order"
+          },
+          "total": 1
+        },
+        {
+          "attributes": {
+            "step": "load_data",
+            "table_name": "warehouse"
+          },
+          "total": 1
+        }
+      ]
+    },
+    "insert_progress_rows_per_second": {
+      "type": "gauge",
+      "total": 3476270.3695843,
+      "series": [
+        {
+          "attributes": {
+            "event": "completed",
+            "method": "native",
+            "row_kind": "confirmed",
+            "step": "load_data",
+            "table_name": "customer"
+          },
+          "total": 171864.81933679042
+        },
+        {
+          "attributes": {
+            "event": "completed",
+            "method": "native",
+            "row_kind": "confirmed",
+            "step": "load_data",
+            "table_name": "item"
+          },
+          "total": 975177.6049526852
+        },
+        {
+          "attributes": {
+            "event": "completed",
+            "method": "native",
+            "row_kind": "confirmed",
+            "step": "load_data",
+            "table_name": "stock"
+          },
+          "total": 376188.038975654
+        },
+        {
+          "attributes": {
+            "event": "completed",
+            "method": "native",
+            "row_kind": "confirmed",
+            "step": "load_data",
+            "table_name": "orders"
+          },
+          "total": 738181.8197923966
+        },
+        {
+          "attributes": {
+            "event": "completed",
+            "method": "native",
+            "row_kind": "confirmed",
+            "step": "load_data",
+            "table_name": "order_line"
+          },
+          "total": 818983.4376815602
+        },
+        {
+          "attributes": {
+            "event": "completed",
+            "method": "native",
+            "row_kind": "confirmed",
+            "step": "load_data",
+            "table_name": "new_order"
+          },
+          "total": 395102.62395554624
+        },
+        {
+          "attributes": {
+            "event": "completed",
+            "method": "native",
+            "row_kind": "confirmed",
+            "step": "load_data",
+            "table_name": "warehouse"
+          },
+          "total": 121.03620059620012
+        },
+        {
+          "attributes": {
+            "event": "completed",
+            "method": "native",
+            "row_kind": "confirmed",
+            "step": "load_data",
+            "table_name": "district"
+          },
+          "total": 650.9886890715273
+        }
+      ]
+    },
+    "insert_progress_rows_total": {
+      "type": "counter",
+      "total": 569011,
+      "series": [
+        {
+          "attributes": {
+            "event": "completed",
+            "method": "native",
+            "row_kind": "confirmed",
+            "step": "load_data",
+            "table_name": "orders"
+          },
+          "total": 30000
+        },
+        {
+          "attributes": {
+            "event": "completed",
+            "method": "native",
+            "row_kind": "confirmed",
+            "step": "load_data",
+            "table_name": "order_line"
+          },
+          "total": 300000
+        },
+        {
+          "attributes": {
+            "event": "completed",
+            "method": "native",
+            "row_kind": "confirmed",
+            "step": "load_data",
+            "table_name": "new_order"
+          },
+          "total": 9000
+        },
+        {
+          "attributes": {
+            "event": "completed",
+            "method": "native",
+            "row_kind": "confirmed",
+            "step": "load_data",
+            "table_name": "warehouse"
+          },
+          "total": 1
+        },
+        {
+          "attributes": {
+            "event": "completed",
+            "method": "native",
+            "row_kind": "confirmed",
+            "step": "load_data",
+            "table_name": "district"
+          },
+          "total": 10
+        },
+        {
+          "attributes": {
+            "event": "completed",
+            "method": "native",
+            "row_kind": "confirmed",
+            "step": "load_data",
+            "table_name": "customer"
+          },
+          "total": 30000
+        },
+        {
+          "attributes": {
+            "event": "completed",
+            "method": "native",
+            "row_kind": "confirmed",
+            "step": "load_data",
+            "table_name": "item"
+          },
+          "total": 100000
+        },
+        {
+          "attributes": {
+            "event": "completed",
+            "method": "native",
+            "row_kind": "confirmed",
+            "step": "load_data",
+            "table_name": "stock"
+          },
+          "total": 100000
+        }
+      ]
+    },
+    "insert_rows_total": {
+      "type": "counter",
+      "total": 569011,
+      "series": [
+        {
+          "attributes": {
+            "step": "load_data",
+            "table_name": "district"
+          },
+          "total": 10
+        },
+        {
+          "attributes": {
+            "step": "load_data",
+            "table_name": "customer"
+          },
+          "total": 30000
+        },
+        {
+          "attributes": {
+            "step": "load_data",
+            "table_name": "item"
+          },
+          "total": 100000
+        },
+        {
+          "attributes": {
+            "step": "load_data",
+            "table_name": "stock"
+          },
+          "total": 100000
+        },
+        {
+          "attributes": {
+            "step": "load_data",
+            "table_name": "orders"
+          },
+          "total": 30000
+        },
+        {
+          "attributes": {
+            "step": "load_data",
+            "table_name": "order_line"
+          },
+          "total": 300000
+        },
+        {
+          "attributes": {
+            "step": "load_data",
+            "table_name": "new_order"
+          },
+          "total": 9000
+        },
+        {
+          "attributes": {
+            "step": "load_data",
+            "table_name": "warehouse"
+          },
+          "total": 1
+        }
+      ]
+    },
+    "iteration_duration": {
+      "type": "histogram",
+      "unit": "ms",
+      "count": 10166,
+      "sum": 240051.334561,
+      "average": 23.613155081743066,
+      "bounds": [
+        0.005,
+        0.01,
+        0.025,
+        0.05,
+        0.1,
+        0.25,
+        0.5,
+        1,
+        2.5,
+        5,
+        10,
+        25,
+        50,
+        100,
+        250,
+        500,
+        1000,
+        2500,
+        5000,
+        10000,
+        20000,
+        30000,
+        60000
+      ],
+      "bucket_counts": [
+        0,
+        0,
+        0,
+        0,
+        4,
+        147,
+        221,
+        262,
+        202,
+        0,
+        454,
+        5194,
+        2996,
+        651,
+        35,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "percentiles": {
+        "p50": 25,
+        "p90": 50,
+        "p95": 100,
+        "p99": 100
+      },
+      "series": [
+        {
+          "attributes": {
+            "step": "workload"
+          },
+          "count": 10166,
+          "sum": 240051.334561,
+          "average": 23.613155081743066,
+          "bounds": [
+            0.005,
+            0.01,
+            0.025,
+            0.05,
+            0.1,
+            0.25,
+            0.5,
+            1,
+            2.5,
+            5,
+            10,
+            25,
+            50,
+            100,
+            250,
+            500,
+            1000,
+            2500,
+            5000,
+            10000,
+            20000,
+            30000,
+            60000
+          ],
+          "bucket_counts": [
+            0,
+            0,
+            0,
+            0,
+            4,
+            147,
+            221,
+            262,
+            202,
+            0,
+            454,
+            5194,
+            2996,
+            651,
+            35,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    "iterations_per_second": {
+      "type": "gauge",
+      "unit": "{iteration}/s",
+      "total": 169.3718009024548,
+      "series": [
+        {
+          "attributes": {
+            "step": "workload"
+          },
+          "total": 169.3718009024548
+        }
+      ]
+    },
+    "iterations_total": {
+      "type": "counter",
+      "total": 10166,
+      "series": [
+        {
+          "attributes": {
+            "step": "workload"
+          },
+          "total": 10166
+        }
+      ]
+    },
+    "measurement_seconds": {
+      "type": "gauge",
+      "unit": "s",
+      "total": 60.021797878,
+      "series": [
+        {
+          "attributes": {
+            "step": "workload"
+          },
+          "total": 60.021797878
+        }
+      ]
+    },
+    "pool_connections_idle": {
+      "type": "gauge",
+      "series": [
+        {
+          "attributes": {
+            "database": "default",
+            "driver": "postgres",
+            "pool_backend": "pgxpool",
+            "pool_scope": "all driver operations",
+            "step": "validate_population",
+            "step_execution": 8
+          },
+          "total": 2
+        },
+        {
+          "attributes": {
+            "database": "default",
+            "driver": "postgres",
+            "pool_backend": "pgxpool",
+            "pool_scope": "all driver operations",
+            "step": "drop_schema",
+            "step_execution": 1
+          },
+          "total": 1
+        },
+        {
+          "attributes": {
+            "database": "default",
+            "driver": "postgres",
+            "pool_backend": "pgxpool",
+            "pool_scope": "all driver operations",
+            "step": "create_procedures",
+            "step_execution": 3
+          },
+          "total": 1
+        },
+        {
+          "attributes": {
+            "database": "default",
+            "driver": "postgres",
+            "pool_backend": "pgxpool",
+            "pool_scope": "all driver operations",
+            "step": "analyze",
+            "step_execution": 7
+          },
+          "total": 2
+        },
+        {
+          "attributes": {
+            "database": "default",
+            "driver": "postgres",
+            "pool_backend": "pgxpool",
+            "pool_scope": "all driver operations",
+            "step": "workload",
+            "step_execution": 9
+          },
+          "total": 4
+        },
+        {
+          "attributes": {
+            "database": "default",
+            "driver": "postgres",
+            "pool_backend": "pgxpool",
+            "pool_scope": "all driver operations",
+            "step": "create_schema",
+            "step_execution": 2
+          },
+          "total": 1
+        },
+        {
+          "attributes": {
+            "database": "default",
+            "driver": "postgres",
+            "pool_backend": "pgxpool",
+            "pool_scope": "all driver operations",
+            "step": "create_foreign_keys",
+            "step_execution": 6
+          },
+          "total": 2
+        },
+        {
+          "attributes": {
+            "database": "default",
+            "driver": "postgres",
+            "pool_backend": "pgxpool",
+            "pool_scope": "all driver operations",
+            "step": "load_data",
+            "step_execution": 4
+          },
+          "total": 2
+        },
+        {
+          "attributes": {
+            "database": "default",
+            "driver": "postgres",
+            "pool_backend": "pgxpool",
+            "pool_scope": "all driver operations",
+            "step": "create_indexes",
+            "step_execution": 5
+          },
+          "total": 2
+        }
+      ]
+    },
+    "pool_connections_in_use": {
+      "type": "gauge",
+      "series": [
+        {
+          "attributes": {
+            "database": "default",
+            "driver": "postgres",
+            "pool_backend": "pgxpool",
+            "pool_scope": "all driver operations",
+            "step": "create_indexes",
+            "step_execution": 5
+          },
+          "total": 0
+        },
+        {
+          "attributes": {
+            "database": "default",
+            "driver": "postgres",
+            "pool_backend": "pgxpool",
+            "pool_scope": "all driver operations",
+            "step": "create_foreign_keys",
+            "step_execution": 6
+          },
+          "total": 0
+        },
+        {
+          "attributes": {
+            "database": "default",
+            "driver": "postgres",
+            "pool_backend": "pgxpool",
+            "pool_scope": "all driver operations",
+            "step": "drop_schema",
+            "step_execution": 1
+          },
+          "total": 0
+        },
+        {
+          "attributes": {
+            "database": "default",
+            "driver": "postgres",
+            "pool_backend": "pgxpool",
+            "pool_scope": "all driver operations",
+            "step": "validate_population",
+            "step_execution": 8
+          },
+          "total": 0
+        },
+        {
+          "attributes": {
+            "database": "default",
+            "driver": "postgres",
+            "pool_backend": "pgxpool",
+            "pool_scope": "all driver operations",
+            "step": "workload",
+            "step_execution": 9
+          },
+          "total": 0
+        },
+        {
+          "attributes": {
+            "database": "default",
+            "driver": "postgres",
+            "pool_backend": "pgxpool",
+            "pool_scope": "all driver operations",
+            "step": "analyze",
+            "step_execution": 7
+          },
+          "total": 0
+        },
+        {
+          "attributes": {
+            "database": "default",
+            "driver": "postgres",
+            "pool_backend": "pgxpool",
+            "pool_scope": "all driver operations",
+            "step": "create_schema",
+            "step_execution": 2
+          },
+          "total": 0
+        },
+        {
+          "attributes": {
+            "database": "default",
+            "driver": "postgres",
+            "pool_backend": "pgxpool",
+            "pool_scope": "all driver operations",
+            "step": "create_procedures",
+            "step_execution": 3
+          },
+          "total": 0
+        },
+        {
+          "attributes": {
+            "database": "default",
+            "driver": "postgres",
+            "pool_backend": "pgxpool",
+            "pool_scope": "all driver operations",
+            "step": "load_data",
+            "step_execution": 4
+          },
+          "total": 0
+        }
+      ]
+    },
+    "pool_connections_max": {
+      "type": "gauge",
+      "series": [
+        {
+          "attributes": {
+            "database": "default",
+            "driver": "postgres",
+            "pool_backend": "pgxpool",
+            "pool_scope": "all driver operations",
+            "step": "create_foreign_keys",
+            "step_execution": 6
+          },
+          "total": 20
+        },
+        {
+          "attributes": {
+            "database": "default",
+            "driver": "postgres",
+            "pool_backend": "pgxpool",
+            "pool_scope": "all driver operations",
+            "step": "load_data",
+            "step_execution": 4
+          },
+          "total": 20
+        },
+        {
+          "attributes": {
+            "database": "default",
+            "driver": "postgres",
+            "pool_backend": "pgxpool",
+            "pool_scope": "all driver operations",
+            "step": "create_procedures",
+            "step_execution": 3
+          },
+          "total": 20
+        },
+        {
+          "attributes": {
+            "database": "default",
+            "driver": "postgres",
+            "pool_backend": "pgxpool",
+            "pool_scope": "all driver operations",
+            "step": "workload",
+            "step_execution": 9
+          },
+          "total": 20
+        },
+        {
+          "attributes": {
+            "database": "default",
+            "driver": "postgres",
+            "pool_backend": "pgxpool",
+            "pool_scope": "all driver operations",
+            "step": "validate_population",
+            "step_execution": 8
+          },
+          "total": 20
+        },
+        {
+          "attributes": {
+            "database": "default",
+            "driver": "postgres",
+            "pool_backend": "pgxpool",
+            "pool_scope": "all driver operations",
+            "step": "analyze",
+            "step_execution": 7
+          },
+          "total": 20
+        },
+        {
+          "attributes": {
+            "database": "default",
+            "driver": "postgres",
+            "pool_backend": "pgxpool",
+            "pool_scope": "all driver operations",
+            "step": "create_indexes",
+            "step_execution": 5
+          },
+          "total": 20
+        },
+        {
+          "attributes": {
+            "database": "default",
+            "driver": "postgres",
+            "pool_backend": "pgxpool",
+            "pool_scope": "all driver operations",
+            "step": "create_schema",
+            "step_execution": 2
+          },
+          "total": 20
+        },
+        {
+          "attributes": {
+            "database": "default",
+            "driver": "postgres",
+            "pool_backend": "pgxpool",
+            "pool_scope": "all driver operations",
+            "step": "drop_schema",
+            "step_execution": 1
+          },
+          "total": 20
+        }
+      ]
+    },
+    "pool_connections_open": {
+      "type": "gauge",
+      "series": [
+        {
+          "attributes": {
+            "database": "default",
+            "driver": "postgres",
+            "pool_backend": "pgxpool",
+            "pool_scope": "all driver operations",
+            "step": "workload",
+            "step_execution": 9
+          },
+          "total": 4
+        },
+        {
+          "attributes": {
+            "database": "default",
+            "driver": "postgres",
+            "pool_backend": "pgxpool",
+            "pool_scope": "all driver operations",
+            "step": "load_data",
+            "step_execution": 4
+          },
+          "total": 2
+        },
+        {
+          "attributes": {
+            "database": "default",
+            "driver": "postgres",
+            "pool_backend": "pgxpool",
+            "pool_scope": "all driver operations",
+            "step": "create_foreign_keys",
+            "step_execution": 6
+          },
+          "total": 2
+        },
+        {
+          "attributes": {
+            "database": "default",
+            "driver": "postgres",
+            "pool_backend": "pgxpool",
+            "pool_scope": "all driver operations",
+            "step": "create_schema",
+            "step_execution": 2
+          },
+          "total": 1
+        },
+        {
+          "attributes": {
+            "database": "default",
+            "driver": "postgres",
+            "pool_backend": "pgxpool",
+            "pool_scope": "all driver operations",
+            "step": "drop_schema",
+            "step_execution": 1
+          },
+          "total": 1
+        },
+        {
+          "attributes": {
+            "database": "default",
+            "driver": "postgres",
+            "pool_backend": "pgxpool",
+            "pool_scope": "all driver operations",
+            "step": "validate_population",
+            "step_execution": 8
+          },
+          "total": 2
+        },
+        {
+          "attributes": {
+            "database": "default",
+            "driver": "postgres",
+            "pool_backend": "pgxpool",
+            "pool_scope": "all driver operations",
+            "step": "analyze",
+            "step_execution": 7
+          },
+          "total": 2
+        },
+        {
+          "attributes": {
+            "database": "default",
+            "driver": "postgres",
+            "pool_backend": "pgxpool",
+            "pool_scope": "all driver operations",
+            "step": "create_indexes",
+            "step_execution": 5
+          },
+          "total": 2
+        },
+        {
+          "attributes": {
+            "database": "default",
+            "driver": "postgres",
+            "pool_backend": "pgxpool",
+            "pool_scope": "all driver operations",
+            "step": "create_procedures",
+            "step_execution": 3
+          },
+          "total": 1
+        }
+      ]
+    },
+    "pool_pgx_canceled_acquires_total": {
+      "type": "counter",
+      "unit": "{acquisition}",
+      "total": 0,
+      "series": [
+        {
+          "attributes": {
+            "database": "default",
+            "driver": "postgres",
+            "pool_backend": "pgxpool",
+            "pool_scope": "all driver operations",
+            "step": "create_schema",
+            "step_execution": 2
+          },
+          "total": 0
+        },
+        {
+          "attributes": {
+            "database": "default",
+            "driver": "postgres",
+            "pool_backend": "pgxpool",
+            "pool_scope": "all driver operations",
+            "step": "validate_population",
+            "step_execution": 8
+          },
+          "total": 0
+        },
+        {
+          "attributes": {
+            "database": "default",
+            "driver": "postgres",
+            "pool_backend": "pgxpool",
+            "pool_scope": "all driver operations",
+            "step": "create_indexes",
+            "step_execution": 5
+          },
+          "total": 0
+        },
+        {
+          "attributes": {
+            "database": "default",
+            "driver": "postgres",
+            "pool_backend": "pgxpool",
+            "pool_scope": "all driver operations",
+            "step": "drop_schema",
+            "step_execution": 1
+          },
+          "total": 0
+        },
+        {
+          "attributes": {
+            "database": "default",
+            "driver": "postgres",
+            "pool_backend": "pgxpool",
+            "pool_scope": "all driver operations",
+            "step": "load_data",
+            "step_execution": 4
+          },
+          "total": 0
+        },
+        {
+          "attributes": {
+            "database": "default",
+            "driver": "postgres",
+            "pool_backend": "pgxpool",
+            "pool_scope": "all driver operations",
+            "step": "create_procedures",
+            "step_execution": 3
+          },
+          "total": 0
+        },
+        {
+          "attributes": {
+            "database": "default",
+            "driver": "postgres",
+            "pool_backend": "pgxpool",
+            "pool_scope": "all driver operations",
+            "step": "analyze",
+            "step_execution": 7
+          },
+          "total": 0
+        },
+        {
+          "attributes": {
+            "database": "default",
+            "driver": "postgres",
+            "pool_backend": "pgxpool",
+            "pool_scope": "all driver operations",
+            "step": "workload",
+            "step_execution": 9
+          },
+          "total": 0
+        },
+        {
+          "attributes": {
+            "database": "default",
+            "driver": "postgres",
+            "pool_backend": "pgxpool",
+            "pool_scope": "all driver operations",
+            "step": "create_foreign_keys",
+            "step_execution": 6
+          },
+          "total": 0
+        }
+      ]
+    },
+    "pool_pgx_empty_acquire_seconds_total": {
+      "type": "counter",
+      "unit": "s",
+      "total": 0.009533413,
+      "series": [
+        {
+          "attributes": {
+            "database": "default",
+            "driver": "postgres",
+            "pool_backend": "pgxpool",
+            "pool_scope": "all driver operations",
+            "step": "validate_population",
+            "step_execution": 8
+          },
+          "total": 0
+        },
+        {
+          "attributes": {
+            "database": "default",
+            "driver": "postgres",
+            "pool_backend": "pgxpool",
+            "pool_scope": "all driver operations",
+            "step": "load_data",
+            "step_execution": 4
+          },
+          "total": 0.002981403
+        },
+        {
+          "attributes": {
+            "database": "default",
+            "driver": "postgres",
+            "pool_backend": "pgxpool",
+            "pool_scope": "all driver operations",
+            "step": "create_foreign_keys",
+            "step_execution": 6
+          },
+          "total": 0
+        },
+        {
+          "attributes": {
+            "database": "default",
+            "driver": "postgres",
+            "pool_backend": "pgxpool",
+            "pool_scope": "all driver operations",
+            "step": "drop_schema",
+            "step_execution": 1
+          },
+          "total": 0
+        },
+        {
+          "attributes": {
+            "database": "default",
+            "driver": "postgres",
+            "pool_backend": "pgxpool",
+            "pool_scope": "all driver operations",
+            "step": "create_indexes",
+            "step_execution": 5
+          },
+          "total": 0
+        },
+        {
+          "attributes": {
+            "database": "default",
+            "driver": "postgres",
+            "pool_backend": "pgxpool",
+            "pool_scope": "all driver operations",
+            "step": "analyze",
+            "step_execution": 7
+          },
+          "total": 0
+        },
+        {
+          "attributes": {
+            "database": "default",
+            "driver": "postgres",
+            "pool_backend": "pgxpool",
+            "pool_scope": "all driver operations",
+            "step": "create_procedures",
+            "step_execution": 3
+          },
+          "total": 0
+        },
+        {
+          "attributes": {
+            "database": "default",
+            "driver": "postgres",
+            "pool_backend": "pgxpool",
+            "pool_scope": "all driver operations",
+            "step": "workload",
+            "step_execution": 9
+          },
+          "total": 0.00655201
+        },
+        {
+          "attributes": {
+            "database": "default",
+            "driver": "postgres",
+            "pool_backend": "pgxpool",
+            "pool_scope": "all driver operations",
+            "step": "create_schema",
+            "step_execution": 2
+          },
+          "total": 0
+        }
+      ]
+    },
+    "pool_pgx_empty_acquires_total": {
+      "type": "counter",
+      "unit": "{acquisition}",
+      "total": 3,
+      "series": [
+        {
+          "attributes": {
+            "database": "default",
+            "driver": "postgres",
+            "pool_backend": "pgxpool",
+            "pool_scope": "all driver operations",
+            "step": "create_procedures",
+            "step_execution": 3
+          },
+          "total": 0
+        },
+        {
+          "attributes": {
+            "database": "default",
+            "driver": "postgres",
+            "pool_backend": "pgxpool",
+            "pool_scope": "all driver operations",
+            "step": "drop_schema",
+            "step_execution": 1
+          },
+          "total": 0
+        },
+        {
+          "attributes": {
+            "database": "default",
+            "driver": "postgres",
+            "pool_backend": "pgxpool",
+            "pool_scope": "all driver operations",
+            "step": "analyze",
+            "step_execution": 7
+          },
+          "total": 0
+        },
+        {
+          "attributes": {
+            "database": "default",
+            "driver": "postgres",
+            "pool_backend": "pgxpool",
+            "pool_scope": "all driver operations",
+            "step": "create_schema",
+            "step_execution": 2
+          },
+          "total": 0
+        },
+        {
+          "attributes": {
+            "database": "default",
+            "driver": "postgres",
+            "pool_backend": "pgxpool",
+            "pool_scope": "all driver operations",
+            "step": "create_foreign_keys",
+            "step_execution": 6
+          },
+          "total": 0
+        },
+        {
+          "attributes": {
+            "database": "default",
+            "driver": "postgres",
+            "pool_backend": "pgxpool",
+            "pool_scope": "all driver operations",
+            "step": "workload",
+            "step_execution": 9
+          },
+          "total": 2
+        },
+        {
+          "attributes": {
+            "database": "default",
+            "driver": "postgres",
+            "pool_backend": "pgxpool",
+            "pool_scope": "all driver operations",
+            "step": "create_indexes",
+            "step_execution": 5
+          },
+          "total": 0
+        },
+        {
+          "attributes": {
+            "database": "default",
+            "driver": "postgres",
+            "pool_backend": "pgxpool",
+            "pool_scope": "all driver operations",
+            "step": "load_data",
+            "step_execution": 4
+          },
+          "total": 1
+        },
+        {
+          "attributes": {
+            "database": "default",
+            "driver": "postgres",
+            "pool_backend": "pgxpool",
+            "pool_scope": "all driver operations",
+            "step": "validate_population",
+            "step_execution": 8
+          },
+          "total": 0
+        }
+      ]
+    },
+    "pool_stats_available": {
+      "type": "gauge",
+      "series": [
+        {
+          "attributes": {
+            "database": "default",
+            "driver": "postgres",
+            "pool_backend": "pgxpool",
+            "pool_scope": "all driver operations",
+            "step": "create_indexes",
+            "step_execution": 5
+          },
+          "total": 1
+        },
+        {
+          "attributes": {
+            "database": "default",
+            "driver": "postgres",
+            "pool_backend": "pgxpool",
+            "pool_scope": "all driver operations",
+            "step": "create_schema",
+            "step_execution": 2
+          },
+          "total": 1
+        },
+        {
+          "attributes": {
+            "database": "default",
+            "driver": "postgres",
+            "pool_backend": "pgxpool",
+            "pool_scope": "all driver operations",
+            "step": "drop_schema",
+            "step_execution": 1
+          },
+          "total": 1
+        },
+        {
+          "attributes": {
+            "database": "default",
+            "driver": "postgres",
+            "pool_backend": "pgxpool",
+            "pool_scope": "all driver operations",
+            "step": "create_procedures",
+            "step_execution": 3
+          },
+          "total": 1
+        },
+        {
+          "attributes": {
+            "database": "default",
+            "driver": "postgres",
+            "pool_backend": "pgxpool",
+            "pool_scope": "all driver operations",
+            "step": "validate_population",
+            "step_execution": 8
+          },
+          "total": 1
+        },
+        {
+          "attributes": {
+            "database": "default",
+            "driver": "postgres",
+            "pool_backend": "pgxpool",
+            "pool_scope": "all driver operations",
+            "step": "load_data",
+            "step_execution": 4
+          },
+          "total": 1
+        },
+        {
+          "attributes": {
+            "database": "default",
+            "driver": "postgres",
+            "pool_backend": "pgxpool",
+            "pool_scope": "all driver operations",
+            "step": "create_foreign_keys",
+            "step_execution": 6
+          },
+          "total": 1
+        },
+        {
+          "attributes": {
+            "database": "default",
+            "driver": "postgres",
+            "pool_backend": "pgxpool",
+            "pool_scope": "all driver operations",
+            "step": "analyze",
+            "step_execution": 7
+          },
+          "total": 1
+        },
+        {
+          "attributes": {
+            "database": "default",
+            "driver": "postgres",
+            "pool_backend": "pgxpool",
+            "pool_scope": "all driver operations",
+            "step": "workload",
+            "step_execution": 9
+          },
+          "total": 1
+        }
+      ]
+    },
+    "progress_activity_active": {
+      "type": "gauge",
+      "unit": "1",
+      "series": [
+        {
+          "attributes": {
+            "activity": "",
+            "step": "workload",
+            "unit": "seconds",
+            "worker": 0
+          },
+          "total": 0
+        },
+        {
+          "attributes": {
+            "activity": "new_order",
+            "step": "load_data",
+            "unit": "rows",
+            "worker": 0
+          },
+          "total": 0
+        },
+        {
+          "attributes": {
+            "activity": "new_order",
+            "step": "load_data",
+            "unit": "tables",
+            "worker": 0
+          },
+          "total": 0
+        }
+      ]
+    },
+    "progress_activity_elapsed_seconds": {
+      "type": "gauge",
+      "unit": "s",
+      "series": [
+        {
+          "attributes": {
+            "activity": "new_order",
+            "step": "load_data",
+            "unit": "rows",
+            "worker": 0
+          },
+          "total": 0.022778892
+        },
+        {
+          "attributes": {
+            "activity": "new_order",
+            "step": "load_data",
+            "unit": "tables",
+            "worker": 0
+          },
+          "total": 0.022859988
+        },
+        {
+          "attributes": {
+            "activity": "",
+            "step": "workload",
+            "unit": "seconds",
+            "worker": 0
+          },
+          "total": 0
+        }
+      ]
+    },
+    "progress_current": {
+      "type": "gauge",
+      "unit": "1",
+      "series": [
+        {
+          "attributes": {
+            "activity": "",
+            "step": "workload",
+            "unit": "seconds",
+            "worker": 0
+          },
+          "total": 60
+        },
+        {
+          "attributes": {
+            "activity": "new_order",
+            "step": "load_data",
+            "unit": "tables",
+            "worker": 0
+          },
+          "total": 8
+        },
+        {
+          "attributes": {
+            "activity": "new_order",
+            "step": "load_data",
+            "unit": "rows",
+            "worker": 0
+          },
+          "total": 9000
+        }
+      ]
+    },
+    "progress_elapsed_seconds": {
+      "type": "gauge",
+      "unit": "s",
+      "total": 62.579270476,
+      "series": [
+        {
+          "total": 62.579270476
+        }
+      ]
+    },
+    "progress_events_total": {
+      "type": "counter",
+      "total": 20,
+      "series": [
+        {
+          "attributes": {
+            "event": "started",
+            "step": "create_foreign_keys"
+          },
+          "total": 1
+        },
+        {
+          "attributes": {
+            "event": "started",
+            "step": "workload"
+          },
+          "total": 1
+        },
+        {
+          "attributes": {
+            "event": "completed",
+            "step": "create_foreign_keys"
+          },
+          "total": 1
+        },
+        {
+          "attributes": {
+            "event": "started",
+            "step": "create_indexes"
+          },
+          "total": 1
+        },
+        {
+          "attributes": {
+            "event": "started",
+            "step": "drop_schema"
+          },
+          "total": 1
+        },
+        {
+          "attributes": {
+            "event": "completed",
+            "step": "analyze"
+          },
+          "total": 1
+        },
+        {
+          "attributes": {
+            "event": "completed",
+            "step": "validate_population"
+          },
+          "total": 1
+        },
+        {
+          "attributes": {
+            "event": "completed",
+            "step": "create_schema"
+          },
+          "total": 1
+        },
+        {
+          "attributes": {
+            "event": "completed_with_errors",
+            "step": "workload"
+          },
+          "total": 1
+        },
+        {
+          "attributes": {
+            "event": "started",
+            "step": "analyze"
+          },
+          "total": 1
+        },
+        {
+          "attributes": {
+            "event": "started",
+            "step": "create_procedures"
+          },
+          "total": 1
+        },
+        {
+          "attributes": {
+            "event": "started",
+            "step": "create_schema"
+          },
+          "total": 1
+        },
+        {
+          "attributes": {
+            "event": "started",
+            "step": "validate_population"
+          },
+          "total": 1
+        },
+        {
+          "attributes": {
+            "event": "completed",
+            "step": "drop_schema"
+          },
+          "total": 1
+        },
+        {
+          "attributes": {
+            "event": "started",
+            "step": "load_data"
+          },
+          "total": 1
+        },
+        {
+          "attributes": {
+            "event": "draining",
+            "step": "workload"
+          },
+          "total": 1
+        },
+        {
+          "attributes": {
+            "event": "completed",
+            "step": "create_indexes"
+          },
+          "total": 1
+        },
+        {
+          "attributes": {
+            "event": "completed",
+            "step": "load_data"
+          },
+          "total": 1
+        },
+        {
+          "attributes": {
+            "event": "completed_with_errors",
+            "step": ""
+          },
+          "total": 1
+        },
+        {
+          "attributes": {
+            "event": "completed",
+            "step": "create_procedures"
+          },
+          "total": 1
+        }
+      ]
+    },
+    "progress_ratio": {
+      "type": "gauge",
+      "unit": "1",
+      "total": 1,
+      "series": [
+        {
+          "total": 1
+        }
+      ]
+    },
+    "progress_source_ratio": {
+      "type": "gauge",
+      "unit": "1",
+      "series": [
+        {
+          "attributes": {
+            "activity": "",
+            "step": "workload",
+            "unit": "seconds",
+            "worker": 0
+          },
+          "total": 1
+        },
+        {
+          "attributes": {
+            "activity": "new_order",
+            "step": "load_data",
+            "unit": "rows",
+            "worker": 0
+          },
+          "total": 1
+        },
+        {
+          "attributes": {
+            "activity": "new_order",
+            "step": "load_data",
+            "unit": "tables",
+            "worker": 0
+          },
+          "total": 1
+        }
+      ]
+    },
+    "progress_step_elapsed_seconds": {
+      "type": "gauge",
+      "unit": "s",
+      "total": 62.57549238,
+      "series": [
+        {
+          "attributes": {
+            "step": "workload"
+          },
+          "total": 60.021885164
+        },
+        {
+          "attributes": {
+            "step": "create_procedures"
+          },
+          "total": 0.052476316
+        },
+        {
+          "attributes": {
+            "step": "create_schema"
+          },
+          "total": 0.073260268
+        },
+        {
+          "attributes": {
+            "step": "analyze"
+          },
+          "total": 1.167714331
+        },
+        {
+          "attributes": {
+            "step": "load_data"
+          },
+          "total": 0.99718399
+        },
+        {
+          "attributes": {
+            "step": "drop_schema"
+          },
+          "total": 0.034827759
+        },
+        {
+          "attributes": {
+            "step": "create_indexes"
+          },
+          "total": 0.0604982
+        },
+        {
+          "attributes": {
+            "step": "create_foreign_keys"
+          },
+          "total": 0.103844198
+        },
+        {
+          "attributes": {
+            "step": "validate_population"
+          },
+          "total": 0.063802154
+        }
+      ]
+    },
+    "progress_total": {
+      "type": "gauge",
+      "unit": "1",
+      "series": [
+        {
+          "attributes": {
+            "activity": "",
+            "step": "workload",
+            "unit": "seconds",
+            "worker": 0
+          },
+          "total": 60
+        },
+        {
+          "attributes": {
+            "activity": "new_order",
+            "step": "load_data",
+            "unit": "tables",
+            "worker": 0
+          },
+          "total": 8
+        },
+        {
+          "attributes": {
+            "activity": "new_order",
+            "step": "load_data",
+            "unit": "rows",
+            "worker": 0
+          },
+          "total": 9000
+        }
+      ]
+    },
+    "queries_per_second": {
+      "type": "gauge",
+      "unit": "{query}/s",
+      "total": 149.44570667863658,
+      "series": [
+        {
+          "attributes": {
+            "step": "workload"
+          },
+          "total": 149.44570667863658
+        }
+      ]
+    },
+    "retry_attempts_total": {
+      "type": "counter",
+      "total": 5095,
+      "series": [
+        {
+          "total": 5095
+        }
+      ]
+    },
+    "run_query_duration": {
+      "type": "histogram",
+      "unit": "ms",
+      "count": 9017,
+      "sum": 155600.81202399987,
+      "average": 17.256383722302303,
+      "bounds": [
+        0.005,
+        0.01,
+        0.025,
+        0.05,
+        0.1,
+        0.25,
+        0.5,
+        1,
+        2.5,
+        5,
+        10,
+        25,
+        50,
+        100,
+        250,
+        500,
+        1000,
+        2500,
+        5000,
+        10000,
+        20000,
+        30000,
+        60000
+      ],
+      "bucket_counts": [
+        0,
+        0,
+        0,
+        0,
+        6,
+        197,
+        178,
+        249,
+        189,
+        3,
+        855,
+        5691,
+        1548,
+        99,
+        1,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "percentiles": {
+        "p50": 25,
+        "p90": 50,
+        "p95": 50,
+        "p99": 100
+      },
+      "series": [
+        {
+          "attributes": {
+            "step": "drop_schema"
+          },
+          "count": 2,
+          "sum": 30.482841,
+          "average": 15.2414205,
+          "bounds": [
+            0.005,
+            0.01,
+            0.025,
+            0.05,
+            0.1,
+            0.25,
+            0.5,
+            1,
+            2.5,
+            5,
+            10,
+            25,
+            50,
+            100,
+            250,
+            500,
+            1000,
+            2500,
+            5000,
+            10000,
+            20000,
+            30000,
+            60000
+          ],
+          "bucket_counts": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            2,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "attributes": {
+            "step": "create_schema"
+          },
+          "count": 9,
+          "sum": 73.015512,
+          "average": 8.112834666666666,
+          "bounds": [
+            0.005,
+            0.01,
+            0.025,
+            0.05,
+            0.1,
+            0.25,
+            0.5,
+            1,
+            2.5,
+            5,
+            10,
+            25,
+            50,
+            100,
+            250,
+            500,
+            1000,
+            2500,
+            5000,
+            10000,
+            20000,
+            30000,
+            60000
+          ],
+          "bucket_counts": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            9,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "attributes": {
+            "step": "create_procedures"
+          },
+          "count": 5,
+          "sum": 51.761032,
+          "average": 10.3522064,
+          "bounds": [
+            0.005,
+            0.01,
+            0.025,
+            0.05,
+            0.1,
+            0.25,
+            0.5,
+            1,
+            2.5,
+            5,
+            10,
+            25,
+            50,
+            100,
+            250,
+            500,
+            1000,
+            2500,
+            5000,
+            10000,
+            20000,
+            30000,
+            60000
+          ],
+          "bucket_counts": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            3,
+            2,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "attributes": {
+            "step": "create_indexes"
+          },
+          "count": 2,
+          "sum": 60.37477199999999,
+          "average": 30.187385999999996,
+          "bounds": [
+            0.005,
+            0.01,
+            0.025,
+            0.05,
+            0.1,
+            0.25,
+            0.5,
+            1,
+            2.5,
+            5,
+            10,
+            25,
+            50,
+            100,
+            250,
+            500,
+            1000,
+            2500,
+            5000,
+            10000,
+            20000,
+            30000,
+            60000
+          ],
+          "bucket_counts": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "attributes": {
+            "step": "create_foreign_keys"
+          },
+          "count": 7,
+          "sum": 103.63531199999998,
+          "average": 14.805044571428569,
+          "bounds": [
+            0.005,
+            0.01,
+            0.025,
+            0.05,
+            0.1,
+            0.25,
+            0.5,
+            1,
+            2.5,
+            5,
+            10,
+            25,
+            50,
+            100,
+            250,
+            500,
+            1000,
+            2500,
+            5000,
+            10000,
+            20000,
+            30000,
+            60000
+          ],
+          "bucket_counts": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            3,
+            2,
+            2,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "attributes": {
+            "step": "analyze"
+          },
+          "count": 1,
+          "sum": 1167.616499,
+          "average": 1167.616499,
+          "bounds": [
+            0.005,
+            0.01,
+            0.025,
+            0.05,
+            0.1,
+            0.25,
+            0.5,
+            1,
+            2.5,
+            5,
+            10,
+            25,
+            50,
+            100,
+            250,
+            500,
+            1000,
+            2500,
+            5000,
+            10000,
+            20000,
+            30000,
+            60000
+          ],
+          "bucket_counts": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "attributes": {
+            "step": "validate_population"
+          },
+          "count": 21,
+          "sum": 63.23426799999999,
+          "average": 3.0111556190476185,
+          "bounds": [
+            0.005,
+            0.01,
+            0.025,
+            0.05,
+            0.1,
+            0.25,
+            0.5,
+            1,
+            2.5,
+            5,
+            10,
+            25,
+            50,
+            100,
+            250,
+            500,
+            1000,
+            2500,
+            5000,
+            10000,
+            20000,
+            30000,
+            60000
+          ],
+          "bucket_counts": [
+            0,
+            0,
+            0,
+            0,
+            1,
+            3,
+            4,
+            1,
+            4,
+            3,
+            5,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "attributes": {
+            "step": "workload"
+          },
+          "count": 8970,
+          "sum": 154050.69178799988,
+          "average": 17.173990165886273,
+          "bounds": [
+            0.005,
+            0.01,
+            0.025,
+            0.05,
+            0.1,
+            0.25,
+            0.5,
+            1,
+            2.5,
+            5,
+            10,
+            25,
+            50,
+            100,
+            250,
+            500,
+            1000,
+            2500,
+            5000,
+            10000,
+            20000,
+            30000,
+            60000
+          ],
+          "bucket_counts": [
+            0,
+            0,
+            0,
+            0,
+            5,
+            194,
+            174,
+            248,
+            185,
+            0,
+            835,
+            5684,
+            1545,
+            99,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    "run_query_errors_total": {
+      "type": "counter",
+      "total": 6292,
+      "series": [
+        {
+          "attributes": {
+            "step": "workload"
+          },
+          "total": 6292
+        }
+      ]
+    },
+    "run_query_operations_total": {
+      "type": "counter",
+      "total": 15309,
+      "series": [
+        {
+          "attributes": {
+            "step": "create_procedures"
+          },
+          "total": 5
+        },
+        {
+          "attributes": {
+            "step": "create_indexes"
+          },
+          "total": 2
+        },
+        {
+          "attributes": {
+            "step": "create_foreign_keys"
+          },
+          "total": 7
+        },
+        {
+          "attributes": {
+            "step": "analyze"
+          },
+          "total": 1
+        },
+        {
+          "attributes": {
+            "step": "validate_population"
+          },
+          "total": 21
+        },
+        {
+          "attributes": {
+            "step": "workload"
+          },
+          "total": 15262
+        },
+        {
+          "attributes": {
+            "step": "drop_schema"
+          },
+          "total": 2
+        },
+        {
+          "attributes": {
+            "step": "create_schema"
+          },
+          "total": 9
+        }
+      ]
+    },
+    "successful_transactions_total": {
+      "type": "counter",
+      "total": 9008,
+      "series": [
+        {
+          "attributes": {
+            "step": "workload"
+          },
+          "total": 9008
+        }
+      ]
+    },
+    "terminal_errors_total": {
+      "type": "counter",
+      "total": 1158,
+      "series": [
+        {
+          "total": 0
+        },
+        {
+          "attributes": {
+            "error_class": "serialization",
+            "operation": "workload"
+          },
+          "total": 1158
+        }
+      ]
+    },
+    "tpcc_delivery_duration": {
+      "type": "histogram",
+      "unit": "ms",
+      "count": 368,
+      "sum": 7549,
+      "average": 20.51358695652174,
+      "bounds": [
+        0.005,
+        0.01,
+        0.025,
+        0.05,
+        0.1,
+        0.25,
+        0.5,
+        1,
+        2.5,
+        5,
+        10,
+        25,
+        50,
+        100,
+        250,
+        500,
+        1000,
+        2500,
+        5000,
+        10000,
+        20000,
+        30000,
+        60000
+      ],
+      "bucket_counts": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        7,
+        275,
+        76,
+        10,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "percentiles": {
+        "p50": 25,
+        "p90": 50,
+        "p95": 50,
+        "p99": 100
+      },
+      "series": [
+        {
+          "attributes": {
+            "outcome": "success",
+            "phase": "measurement",
+            "step": "workload"
+          },
+          "count": 368,
+          "sum": 7549,
+          "average": 20.51358695652174,
+          "bounds": [
+            0.005,
+            0.01,
+            0.025,
+            0.05,
+            0.1,
+            0.25,
+            0.5,
+            1,
+            2.5,
+            5,
+            10,
+            25,
+            50,
+            100,
+            250,
+            500,
+            1000,
+            2500,
+            5000,
+            10000,
+            20000,
+            30000,
+            60000
+          ],
+          "bucket_counts": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            7,
+            275,
+            76,
+            10,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    "tpcc_delivery_total": {
+      "type": "counter",
+      "total": 368,
+      "series": [
+        {
+          "attributes": {
+            "step": "workload"
+          },
+          "total": 368
+        }
+      ]
+    },
+    "tpcc_new_order_duration": {
+      "type": "histogram",
+      "unit": "ms",
+      "count": 4685,
+      "sum": 100414,
+      "average": 21.43308431163287,
+      "bounds": [
+        0.005,
+        0.01,
+        0.025,
+        0.05,
+        0.1,
+        0.25,
+        0.5,
+        1,
+        2.5,
+        5,
+        10,
+        25,
+        50,
+        100,
+        250,
+        500,
+        1000,
+        2500,
+        5000,
+        10000,
+        20000,
+        30000,
+        60000
+      ],
+      "bucket_counts": [
+        23,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        8,
+        0,
+        1,
+        101,
+        3259,
+        1165,
+        124,
+        4,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "percentiles": {
+        "p50": 25,
+        "p90": 50,
+        "p95": 50,
+        "p99": 100
+      },
+      "series": [
+        {
+          "attributes": {
+            "outcome": "error",
+            "phase": "measurement",
+            "step": "workload"
+          },
+          "count": 14,
+          "sum": 710,
+          "average": 50.714285714285715,
+          "bounds": [
+            0.005,
+            0.01,
+            0.025,
+            0.05,
+            0.1,
+            0.25,
+            0.5,
+            1,
+            2.5,
+            5,
+            10,
+            25,
+            50,
+            100,
+            250,
+            500,
+            1000,
+            2500,
+            5000,
+            10000,
+            20000,
+            30000,
+            60000
+          ],
+          "bucket_counts": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            7,
+            6,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "attributes": {
+            "outcome": "success",
+            "phase": "drain",
+            "step": "workload"
+          },
+          "count": 2,
+          "sum": 62,
+          "average": 31,
+          "bounds": [
+            0.005,
+            0.01,
+            0.025,
+            0.05,
+            0.1,
+            0.25,
+            0.5,
+            1,
+            2.5,
+            5,
+            10,
+            25,
+            50,
+            100,
+            250,
+            500,
+            1000,
+            2500,
+            5000,
+            10000,
+            20000,
+            30000,
+            60000
+          ],
+          "bucket_counts": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            2,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "attributes": {
+            "outcome": "success",
+            "phase": "measurement",
+            "step": "workload"
+          },
+          "count": 4669,
+          "sum": 99642,
+          "average": 21.341186549582353,
+          "bounds": [
+            0.005,
+            0.01,
+            0.025,
+            0.05,
+            0.1,
+            0.25,
+            0.5,
+            1,
+            2.5,
+            5,
+            10,
+            25,
+            50,
+            100,
+            250,
+            500,
+            1000,
+            2500,
+            5000,
+            10000,
+            20000,
+            30000,
+            60000
+          ],
+          "bucket_counts": [
+            23,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            8,
+            0,
+            1,
+            101,
+            3258,
+            1156,
+            118,
+            4,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    "tpcc_new_order_total": {
+      "type": "counter",
+      "total": 4685,
+      "series": [
+        {
+          "attributes": {
+            "step": "workload"
+          },
+          "total": 4685
+        }
+      ]
+    },
+    "tpcc_order_status_byname": {
+      "type": "counter",
+      "total": 214,
+      "series": [
+        {
+          "attributes": {
+            "step": "workload"
+          },
+          "total": 214
+        }
+      ]
+    },
+    "tpcc_order_status_duration": {
+      "type": "histogram",
+      "unit": "ms",
+      "count": 388,
+      "sum": 2,
+      "average": 0.005154639175257732,
+      "bounds": [
+        0.005,
+        0.01,
+        0.025,
+        0.05,
+        0.1,
+        0.25,
+        0.5,
+        1,
+        2.5,
+        5,
+        10,
+        25,
+        50,
+        100,
+        250,
+        500,
+        1000,
+        2500,
+        5000,
+        10000,
+        20000,
+        30000,
+        60000
+      ],
+      "bucket_counts": [
+        386,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        2,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "percentiles": {
+        "p50": 0.005,
+        "p90": 0.005,
+        "p95": 0.005,
+        "p99": 0.005
+      },
+      "series": [
+        {
+          "attributes": {
+            "outcome": "success",
+            "phase": "measurement",
+            "step": "workload"
+          },
+          "count": 388,
+          "sum": 2,
+          "average": 0.005154639175257732,
+          "bounds": [
+            0.005,
+            0.01,
+            0.025,
+            0.05,
+            0.1,
+            0.25,
+            0.5,
+            1,
+            2.5,
+            5,
+            10,
+            25,
+            50,
+            100,
+            250,
+            500,
+            1000,
+            2500,
+            5000,
+            10000,
+            20000,
+            30000,
+            60000
+          ],
+          "bucket_counts": [
+            386,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            2,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    "tpcc_order_status_total": {
+      "type": "counter",
+      "total": 388,
+      "series": [
+        {
+          "attributes": {
+            "step": "workload"
+          },
+          "total": 388
+        }
+      ]
+    },
+    "tpcc_payment_byname": {
+      "type": "counter",
+      "total": 2600,
+      "series": [
+        {
+          "attributes": {
+            "step": "workload"
+          },
+          "total": 2600
+        }
+      ]
+    },
+    "tpcc_payment_duration": {
+      "type": "histogram",
+      "unit": "ms",
+      "count": 4308,
+      "sum": 126903,
+      "average": 29.457520891364904,
+      "bounds": [
+        0.005,
+        0.01,
+        0.025,
+        0.05,
+        0.1,
+        0.25,
+        0.5,
+        1,
+        2.5,
+        5,
+        10,
+        25,
+        50,
+        100,
+        250,
+        500,
+        1000,
+        2500,
+        5000,
+        10000,
+        20000,
+        30000,
+        60000
+      ],
+      "bucket_counts": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        6,
+        409,
+        1634,
+        1767,
+        463,
+        29,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "percentiles": {
+        "p50": 50,
+        "p90": 100,
+        "p95": 100,
+        "p99": 100
+      },
+      "series": [
+        {
+          "attributes": {
+            "outcome": "success",
+            "phase": "measurement",
+            "step": "workload"
+          },
+          "count": 3163,
+          "sum": 78794,
+          "average": 24.911160290863105,
+          "bounds": [
+            0.005,
+            0.01,
+            0.025,
+            0.05,
+            0.1,
+            0.25,
+            0.5,
+            1,
+            2.5,
+            5,
+            10,
+            25,
+            50,
+            100,
+            250,
+            500,
+            1000,
+            2500,
+            5000,
+            10000,
+            20000,
+            30000,
+            60000
+          ],
+          "bucket_counts": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            6,
+            409,
+            1508,
+            1007,
+            223,
+            10,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "attributes": {
+            "outcome": "error",
+            "phase": "measurement",
+            "step": "workload"
+          },
+          "count": 1143,
+          "sum": 47997,
+          "average": 41.99212598425197,
+          "bounds": [
+            0.005,
+            0.01,
+            0.025,
+            0.05,
+            0.1,
+            0.25,
+            0.5,
+            1,
+            2.5,
+            5,
+            10,
+            25,
+            50,
+            100,
+            250,
+            500,
+            1000,
+            2500,
+            5000,
+            10000,
+            20000,
+            30000,
+            60000
+          ],
+          "bucket_counts": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            126,
+            759,
+            239,
+            19,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "attributes": {
+            "outcome": "success",
+            "phase": "drain",
+            "step": "workload"
+          },
+          "count": 1,
+          "sum": 32,
+          "average": 32,
+          "bounds": [
+            0.005,
+            0.01,
+            0.025,
+            0.05,
+            0.1,
+            0.25,
+            0.5,
+            1,
+            2.5,
+            5,
+            10,
+            25,
+            50,
+            100,
+            250,
+            500,
+            1000,
+            2500,
+            5000,
+            10000,
+            20000,
+            30000,
+            60000
+          ],
+          "bucket_counts": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "attributes": {
+            "outcome": "error",
+            "phase": "drain",
+            "step": "workload"
+          },
+          "count": 1,
+          "sum": 80,
+          "average": 80,
+          "bounds": [
+            0.005,
+            0.01,
+            0.025,
+            0.05,
+            0.1,
+            0.25,
+            0.5,
+            1,
+            2.5,
+            5,
+            10,
+            25,
+            50,
+            100,
+            250,
+            500,
+            1000,
+            2500,
+            5000,
+            10000,
+            20000,
+            30000,
+            60000
+          ],
+          "bucket_counts": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    "tpcc_payment_total": {
+      "type": "counter",
+      "total": 4308,
+      "series": [
+        {
+          "attributes": {
+            "step": "workload"
+          },
+          "total": 4308
+        }
+      ]
+    },
+    "tpcc_retry_attempts": {
+      "type": "counter",
+      "total": 5095,
+      "series": [
+        {
+          "attributes": {
+            "step": "workload"
+          },
+          "total": 5095
+        }
+      ]
+    },
+    "tpcc_rollback_decided": {
+      "type": "counter",
+      "total": 39,
+      "series": [
+        {
+          "attributes": {
+            "step": "workload"
+          },
+          "total": 39
+        }
+      ]
+    },
+    "tpcc_rollback_done": {
+      "type": "counter",
+      "total": 39,
+      "series": [
+        {
+          "attributes": {
+            "step": "workload"
+          },
+          "total": 39
+        }
+      ]
+    },
+    "tpcc_stock_level_duration": {
+      "type": "histogram",
+      "unit": "ms",
+      "count": 417,
+      "sum": 189,
+      "average": 0.45323741007194246,
+      "bounds": [
+        0.005,
+        0.01,
+        0.025,
+        0.05,
+        0.1,
+        0.25,
+        0.5,
+        1,
+        2.5,
+        5,
+        10,
+        25,
+        50,
+        100,
+        250,
+        500,
+        1000,
+        2500,
+        5000,
+        10000,
+        20000,
+        30000,
+        60000
+      ],
+      "bucket_counts": [
+        229,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        187,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "percentiles": {
+        "p50": 0.005,
+        "p90": 1,
+        "p95": 1,
+        "p99": 1
+      },
+      "series": [
+        {
+          "attributes": {
+            "outcome": "success",
+            "phase": "measurement",
+            "step": "workload"
+          },
+          "count": 417,
+          "sum": 189,
+          "average": 0.45323741007194246,
+          "bounds": [
+            0.005,
+            0.01,
+            0.025,
+            0.05,
+            0.1,
+            0.25,
+            0.5,
+            1,
+            2.5,
+            5,
+            10,
+            25,
+            50,
+            100,
+            250,
+            500,
+            1000,
+            2500,
+            5000,
+            10000,
+            20000,
+            30000,
+            60000
+          ],
+          "bucket_counts": [
+            229,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            187,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    "tpcc_stock_level_total": {
+      "type": "counter",
+      "total": 417,
+      "series": [
+        {
+          "attributes": {
+            "step": "workload"
+          },
+          "total": 417
+        }
+      ]
+    },
+    "tps": {
+      "type": "gauge",
+      "unit": "{transaction}/s",
+      "total": 150.0788100068181,
+      "series": [
+        {
+          "attributes": {
+            "step": "workload"
+          },
+          "total": 150.0788100068181
+        }
+      ]
+    },
+    "transactions_total": {
+      "type": "counter",
+      "total": 15261,
+      "series": [
+        {
+          "attributes": {
+            "step": "workload",
+            "tx_action": "commit",
+            "tx_isolation": "repeatable_read",
+            "tx_name": "stock_level"
+          },
+          "total": 417
+        },
+        {
+          "attributes": {
+            "step": "workload",
+            "tx_action": "rollback",
+            "tx_isolation": "repeatable_read",
+            "tx_name": "delivery"
+          },
+          "total": 31
+        },
+        {
+          "attributes": {
+            "step": "workload",
+            "tx_action": "commit",
+            "tx_isolation": "repeatable_read",
+            "tx_name": "new_order"
+          },
+          "total": 4632
+        },
+        {
+          "attributes": {
+            "step": "workload",
+            "tx_action": "commit",
+            "tx_isolation": "repeatable_read",
+            "tx_name": "delivery"
+          },
+          "total": 368
+        },
+        {
+          "attributes": {
+            "step": "workload",
+            "tx_action": "commit",
+            "tx_isolation": "repeatable_read",
+            "tx_name": "payment"
+          },
+          "total": 3164
+        },
+        {
+          "attributes": {
+            "step": "workload",
+            "tx_action": "rollback",
+            "tx_isolation": "repeatable_read",
+            "tx_name": "payment"
+          },
+          "total": 5439
+        },
+        {
+          "attributes": {
+            "step": "workload",
+            "tx_action": "commit",
+            "tx_isolation": "repeatable_read",
+            "tx_name": "order_status"
+          },
+          "total": 388
+        },
+        {
+          "attributes": {
+            "step": "workload",
+            "tx_action": "rollback",
+            "tx_isolation": "repeatable_read",
+            "tx_name": "new_order"
+          },
+          "total": 822
+        }
+      ]
+    },
+    "tx_commits_total": {
+      "type": "counter",
+      "total": 8969,
+      "series": [
+        {
+          "attributes": {
+            "step": "workload",
+            "tx_action": "commit",
+            "tx_isolation": "repeatable_read",
+            "tx_name": "new_order"
+          },
+          "total": 4632
+        },
+        {
+          "attributes": {
+            "step": "workload",
+            "tx_action": "commit",
+            "tx_isolation": "repeatable_read",
+            "tx_name": "delivery"
+          },
+          "total": 368
+        },
+        {
+          "attributes": {
+            "step": "workload",
+            "tx_action": "commit",
+            "tx_isolation": "repeatable_read",
+            "tx_name": "payment"
+          },
+          "total": 3164
+        },
+        {
+          "attributes": {
+            "step": "workload",
+            "tx_action": "commit",
+            "tx_isolation": "repeatable_read",
+            "tx_name": "order_status"
+          },
+          "total": 388
+        },
+        {
+          "attributes": {
+            "step": "workload",
+            "tx_action": "commit",
+            "tx_isolation": "repeatable_read",
+            "tx_name": "stock_level"
+          },
+          "total": 417
+        }
+      ]
+    },
+    "tx_errors_total": {
+      "type": "counter",
+      "total": 6292,
+      "series": [
+        {
+          "attributes": {
+            "step": "workload",
+            "tx_action": "rollback",
+            "tx_isolation": "repeatable_read",
+            "tx_name": "payment"
+          },
+          "total": 5439
+        },
+        {
+          "attributes": {
+            "step": "workload",
+            "tx_action": "rollback",
+            "tx_isolation": "repeatable_read",
+            "tx_name": "new_order"
+          },
+          "total": 822
+        },
+        {
+          "attributes": {
+            "step": "workload",
+            "tx_action": "rollback",
+            "tx_isolation": "repeatable_read",
+            "tx_name": "delivery"
+          },
+          "total": 31
+        }
+      ]
+    },
+    "tx_queries_per_tx": {
+      "type": "histogram",
+      "count": 15261,
+      "sum": 15261,
+      "average": 1,
+      "bounds": [
+        0,
+        1,
+        2,
+        5,
+        10,
+        20,
+        50,
+        100,
+        250,
+        500,
+        1000
+      ],
+      "bucket_counts": [
+        0,
+        15261,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "percentiles": {
+        "p50": 1,
+        "p90": 1,
+        "p95": 1,
+        "p99": 1
+      },
+      "series": [
+        {
+          "attributes": {
+            "step": "workload",
+            "tx_action": "rollback",
+            "tx_isolation": "repeatable_read",
+            "tx_name": "payment"
+          },
+          "count": 5439,
+          "sum": 5439,
+          "average": 1,
+          "bounds": [
+            0,
+            1,
+            2,
+            5,
+            10,
+            20,
+            50,
+            100,
+            250,
+            500,
+            1000
+          ],
+          "bucket_counts": [
+            0,
+            5439,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "attributes": {
+            "step": "workload",
+            "tx_action": "commit",
+            "tx_isolation": "repeatable_read",
+            "tx_name": "order_status"
+          },
+          "count": 388,
+          "sum": 388,
+          "average": 1,
+          "bounds": [
+            0,
+            1,
+            2,
+            5,
+            10,
+            20,
+            50,
+            100,
+            250,
+            500,
+            1000
+          ],
+          "bucket_counts": [
+            0,
+            388,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "attributes": {
+            "step": "workload",
+            "tx_action": "rollback",
+            "tx_isolation": "repeatable_read",
+            "tx_name": "new_order"
+          },
+          "count": 822,
+          "sum": 822,
+          "average": 1,
+          "bounds": [
+            0,
+            1,
+            2,
+            5,
+            10,
+            20,
+            50,
+            100,
+            250,
+            500,
+            1000
+          ],
+          "bucket_counts": [
+            0,
+            822,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "attributes": {
+            "step": "workload",
+            "tx_action": "commit",
+            "tx_isolation": "repeatable_read",
+            "tx_name": "stock_level"
+          },
+          "count": 417,
+          "sum": 417,
+          "average": 1,
+          "bounds": [
+            0,
+            1,
+            2,
+            5,
+            10,
+            20,
+            50,
+            100,
+            250,
+            500,
+            1000
+          ],
+          "bucket_counts": [
+            0,
+            417,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "attributes": {
+            "step": "workload",
+            "tx_action": "rollback",
+            "tx_isolation": "repeatable_read",
+            "tx_name": "delivery"
+          },
+          "count": 31,
+          "sum": 31,
+          "average": 1,
+          "bounds": [
+            0,
+            1,
+            2,
+            5,
+            10,
+            20,
+            50,
+            100,
+            250,
+            500,
+            1000
+          ],
+          "bucket_counts": [
+            0,
+            31,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "attributes": {
+            "step": "workload",
+            "tx_action": "commit",
+            "tx_isolation": "repeatable_read",
+            "tx_name": "new_order"
+          },
+          "count": 4632,
+          "sum": 4632,
+          "average": 1,
+          "bounds": [
+            0,
+            1,
+            2,
+            5,
+            10,
+            20,
+            50,
+            100,
+            250,
+            500,
+            1000
+          ],
+          "bucket_counts": [
+            0,
+            4632,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "attributes": {
+            "step": "workload",
+            "tx_action": "commit",
+            "tx_isolation": "repeatable_read",
+            "tx_name": "delivery"
+          },
+          "count": 368,
+          "sum": 368,
+          "average": 1,
+          "bounds": [
+            0,
+            1,
+            2,
+            5,
+            10,
+            20,
+            50,
+            100,
+            250,
+            500,
+            1000
+          ],
+          "bucket_counts": [
+            0,
+            368,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "attributes": {
+            "step": "workload",
+            "tx_action": "commit",
+            "tx_isolation": "repeatable_read",
+            "tx_name": "payment"
+          },
+          "count": 3164,
+          "sum": 3164,
+          "average": 1,
+          "bounds": [
+            0,
+            1,
+            2,
+            5,
+            10,
+            20,
+            50,
+            100,
+            250,
+            500,
+            1000
+          ],
+          "bucket_counts": [
+            0,
+            3164,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    "tx_total_duration": {
+      "type": "histogram",
+      "unit": "ms",
+      "count": 15261,
+      "sum": 239870.85619700002,
+      "average": 15.717898971037286,
+      "bounds": [
+        0.005,
+        0.01,
+        0.025,
+        0.05,
+        0.1,
+        0.25,
+        0.5,
+        1,
+        2.5,
+        5,
+        10,
+        25,
+        50,
+        100,
+        250,
+        500,
+        1000,
+        2500,
+        5000,
+        10000,
+        20000,
+        30000,
+        60000
+      ],
+      "bucket_counts": [
+        0,
+        0,
+        0,
+        0,
+        4,
+        171,
+        200,
+        270,
+        202,
+        6,
+        3632,
+        8559,
+        2085,
+        131,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "percentiles": {
+        "p50": 25,
+        "p90": 50,
+        "p95": 50,
+        "p99": 50
+      },
+      "series": [
+        {
+          "attributes": {
+            "step": "workload",
+            "tx_action": "commit",
+            "tx_isolation": "repeatable_read",
+            "tx_name": "delivery"
+          },
+          "count": 368,
+          "sum": 7353.3437269999995,
+          "average": 19.981912301630434,
+          "bounds": [
+            0.005,
+            0.01,
+            0.025,
+            0.05,
+            0.1,
+            0.25,
+            0.5,
+            1,
+            2.5,
+            5,
+            10,
+            25,
+            50,
+            100,
+            250,
+            500,
+            1000,
+            2500,
+            5000,
+            10000,
+            20000,
+            30000,
+            60000
+          ],
+          "bucket_counts": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            2,
+            289,
+            70,
+            7,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "attributes": {
+            "step": "workload",
+            "tx_action": "commit",
+            "tx_isolation": "repeatable_read",
+            "tx_name": "payment"
+          },
+          "count": 3164,
+          "sum": 54215.642938000005,
+          "average": 17.135158956384323,
+          "bounds": [
+            0.005,
+            0.01,
+            0.025,
+            0.05,
+            0.1,
+            0.25,
+            0.5,
+            1,
+            2.5,
+            5,
+            10,
+            25,
+            50,
+            100,
+            250,
+            500,
+            1000,
+            2500,
+            5000,
+            10000,
+            20000,
+            30000,
+            60000
+          ],
+          "bucket_counts": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            752,
+            1878,
+            498,
+            35,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "attributes": {
+            "step": "workload",
+            "tx_action": "rollback",
+            "tx_isolation": "repeatable_read",
+            "tx_name": "payment"
+          },
+          "count": 5439,
+          "sum": 74750.18093500003,
+          "average": 13.743368438132014,
+          "bounds": [
+            0.005,
+            0.01,
+            0.025,
+            0.05,
+            0.1,
+            0.25,
+            0.5,
+            1,
+            2.5,
+            5,
+            10,
+            25,
+            50,
+            100,
+            250,
+            500,
+            1000,
+            2500,
+            5000,
+            10000,
+            20000,
+            30000,
+            60000
+          ],
+          "bucket_counts": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            1,
+            2,
+            2413,
+            2527,
+            465,
+            30,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "attributes": {
+            "step": "workload",
+            "tx_action": "commit",
+            "tx_isolation": "repeatable_read",
+            "tx_name": "order_status"
+          },
+          "count": 388,
+          "sum": 110.489031,
+          "average": 0.284765543814433,
+          "bounds": [
+            0.005,
+            0.01,
+            0.025,
+            0.05,
+            0.1,
+            0.25,
+            0.5,
+            1,
+            2.5,
+            5,
+            10,
+            25,
+            50,
+            100,
+            250,
+            500,
+            1000,
+            2500,
+            5000,
+            10000,
+            20000,
+            30000,
+            60000
+          ],
+          "bucket_counts": [
+            0,
+            0,
+            0,
+            0,
+            4,
+            171,
+            195,
+            16,
+            2,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "attributes": {
+            "step": "workload",
+            "tx_action": "rollback",
+            "tx_isolation": "repeatable_read",
+            "tx_name": "new_order"
+          },
+          "count": 822,
+          "sum": 10483.564832000002,
+          "average": 12.753728506082727,
+          "bounds": [
+            0.005,
+            0.01,
+            0.025,
+            0.05,
+            0.1,
+            0.25,
+            0.5,
+            1,
+            2.5,
+            5,
+            10,
+            25,
+            50,
+            100,
+            250,
+            500,
+            1000,
+            2500,
+            5000,
+            10000,
+            20000,
+            30000,
+            60000
+          ],
+          "bucket_counts": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            4,
+            23,
+            13,
+            4,
+            369,
+            335,
+            72,
+            2,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "attributes": {
+            "step": "workload",
+            "tx_action": "commit",
+            "tx_isolation": "repeatable_read",
+            "tx_name": "stock_level"
+          },
+          "count": 417,
+          "sum": 420.3186350000001,
+          "average": 1.0079583573141488,
+          "bounds": [
+            0.005,
+            0.01,
+            0.025,
+            0.05,
+            0.1,
+            0.25,
+            0.5,
+            1,
+            2.5,
+            5,
+            10,
+            25,
+            50,
+            100,
+            250,
+            500,
+            1000,
+            2500,
+            5000,
+            10000,
+            20000,
+            30000,
+            60000
+          ],
+          "bucket_counts": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            230,
+            186,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "attributes": {
+            "step": "workload",
+            "tx_action": "rollback",
+            "tx_isolation": "repeatable_read",
+            "tx_name": "delivery"
+          },
+          "count": 31,
+          "sum": 368.399759,
+          "average": 11.883863193548388,
+          "bounds": [
+            0.005,
+            0.01,
+            0.025,
+            0.05,
+            0.1,
+            0.25,
+            0.5,
+            1,
+            2.5,
+            5,
+            10,
+            25,
+            50,
+            100,
+            250,
+            500,
+            1000,
+            2500,
+            5000,
+            10000,
+            20000,
+            30000,
+            60000
+          ],
+          "bucket_counts": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            18,
+            12,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "attributes": {
+            "step": "workload",
+            "tx_action": "commit",
+            "tx_isolation": "repeatable_read",
+            "tx_name": "new_order"
+          },
+          "count": 4632,
+          "sum": 92168.91633999995,
+          "average": 19.898298000863548,
+          "bounds": [
+            0.005,
+            0.01,
+            0.025,
+            0.05,
+            0.1,
+            0.25,
+            0.5,
+            1,
+            2.5,
+            5,
+            10,
+            25,
+            50,
+            100,
+            250,
+            500,
+            1000,
+            2500,
+            5000,
+            10000,
+            20000,
+            30000,
+            60000
+          ],
+          "bucket_counts": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            78,
+            3518,
+            979,
+            57,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    }
+  },
+  "errors": {
+    "terminal_errors": 1158,
+    "failed_iterations": 1158,
+    "failed_queries": 0,
+    "retry_attempts": 5095,
+    "groups": [
+      {
+        "operation": "workload",
+        "class": "serialization",
+        "count": 1158,
+        "code": "40001",
+        "sample": "could not serialize access due to concurrent update"
+      }
+    ]
+  },
+  "pools": [
+    {
+      "step": "drop_schema",
+      "execution": 1,
+      "database": "default",
+      "driver": "postgres",
+      "backend": "pgxpool",
+      "scope": "all driver operations",
+      "supported": true,
+      "open": 1,
+      "in_use": 0,
+      "idle": 1,
+      "max_connections": 20,
+      "wait_count": 0,
+      "wait_seconds": 0,
+      "canceled_acquires": 0
+    },
+    {
+      "step": "create_schema",
+      "execution": 2,
+      "database": "default",
+      "driver": "postgres",
+      "backend": "pgxpool",
+      "scope": "all driver operations",
+      "supported": true,
+      "open": 1,
+      "in_use": 0,
+      "idle": 1,
+      "max_connections": 20,
+      "wait_count": 0,
+      "wait_seconds": 0,
+      "canceled_acquires": 0
+    },
+    {
+      "step": "create_procedures",
+      "execution": 3,
+      "database": "default",
+      "driver": "postgres",
+      "backend": "pgxpool",
+      "scope": "all driver operations",
+      "supported": true,
+      "open": 1,
+      "in_use": 0,
+      "idle": 1,
+      "max_connections": 20,
+      "wait_count": 0,
+      "wait_seconds": 0,
+      "canceled_acquires": 0
+    },
+    {
+      "step": "load_data",
+      "execution": 4,
+      "database": "default",
+      "driver": "postgres",
+      "backend": "pgxpool",
+      "scope": "all driver operations",
+      "supported": true,
+      "open": 2,
+      "in_use": 0,
+      "idle": 2,
+      "max_connections": 20,
+      "wait_count": 1,
+      "wait_seconds": 0.002981403,
+      "canceled_acquires": 0
+    },
+    {
+      "step": "create_indexes",
+      "execution": 5,
+      "database": "default",
+      "driver": "postgres",
+      "backend": "pgxpool",
+      "scope": "all driver operations",
+      "supported": true,
+      "open": 2,
+      "in_use": 0,
+      "idle": 2,
+      "max_connections": 20,
+      "wait_count": 0,
+      "wait_seconds": 0,
+      "canceled_acquires": 0
+    },
+    {
+      "step": "create_foreign_keys",
+      "execution": 6,
+      "database": "default",
+      "driver": "postgres",
+      "backend": "pgxpool",
+      "scope": "all driver operations",
+      "supported": true,
+      "open": 2,
+      "in_use": 0,
+      "idle": 2,
+      "max_connections": 20,
+      "wait_count": 0,
+      "wait_seconds": 0,
+      "canceled_acquires": 0
+    },
+    {
+      "step": "analyze",
+      "execution": 7,
+      "database": "default",
+      "driver": "postgres",
+      "backend": "pgxpool",
+      "scope": "all driver operations",
+      "supported": true,
+      "open": 2,
+      "in_use": 0,
+      "idle": 2,
+      "max_connections": 20,
+      "wait_count": 0,
+      "wait_seconds": 0,
+      "canceled_acquires": 0
+    },
+    {
+      "step": "validate_population",
+      "execution": 8,
+      "database": "default",
+      "driver": "postgres",
+      "backend": "pgxpool",
+      "scope": "all driver operations",
+      "supported": true,
+      "open": 2,
+      "in_use": 0,
+      "idle": 2,
+      "max_connections": 20,
+      "wait_count": 0,
+      "wait_seconds": 0,
+      "canceled_acquires": 0
+    },
+    {
+      "step": "workload",
+      "execution": 9,
+      "database": "default",
+      "driver": "postgres",
+      "backend": "pgxpool",
+      "scope": "all driver operations",
+      "supported": true,
+      "open": 4,
+      "in_use": 0,
+      "idle": 4,
+      "max_connections": 20,
+      "wait_count": 2,
+      "wait_seconds": 0.00655201,
+      "canceled_acquires": 0
+    }
+  ],
+  "progress": {
+    "ratio": 1,
+    "status": "completed_with_errors",
+    "method": "equal selected phase weights; best-effort work estimate",
+    "elapsed_seconds": 62.579270476,
+    "step_elapsed_seconds": 0,
+    "sources": [
+      {
+        "step": "load_data",
+        "worker": 0,
+        "activity": "new_order",
+        "active": false,
+        "unit": "tables",
+        "current": 8,
+        "total": 8,
+        "elapsed_seconds": 0.022859988
+      },
+      {
+        "step": "load_data",
+        "worker": 0,
+        "activity": "new_order",
+        "active": false,
+        "unit": "rows",
+        "current": 9000,
+        "total": 9000,
+        "elapsed_seconds": 0.022778892
+      },
+      {
+        "step": "workload",
+        "worker": 0,
+        "active": false,
+        "unit": "seconds",
+        "current": 60,
+        "total": 60,
+        "elapsed_seconds": 0
+      }
+    ]
+  },
+  "workload_reports": [
+    {
+      "kind": "tpcc.compliance",
+      "schema": 1,
+      "status": "ok",
+      "data": {
+        "workload": "tpcc/procs",
+        "paced": false,
+        "compliance_applicable": false,
+        "elapsed_seconds": 60,
+        "drain_seconds": 0.021797878000000992,
+        "tpm_c": 4669,
+        "mix_compliant": null,
+        "response_compliant": null,
+        "mix_tolerance_pct": 1,
+        "transactions": [
+          {
+            "name": "new_order",
+            "count": 4683,
+            "successful": 4669,
+            "failed": 14,
+            "canceled": 0,
+            "drained": 2,
+            "mix_percent": 46.083448140129896,
+            "throughput_per_sec": 77.81666666666666,
+            "p50_ms": 25,
+            "p90_ms": 50,
+            "p95_ms": 50,
+            "p99_ms": 100,
+            "ceiling_ms": null,
+            "mix_min_percent": null,
+            "mix_pass": null,
+            "response_pass": null
+          },
+          {
+            "name": "payment",
+            "count": 4306,
+            "successful": 3163,
+            "failed": 1143,
+            "canceled": 0,
+            "drained": 2,
+            "mix_percent": 42.373548514072034,
+            "throughput_per_sec": 52.71666666666667,
+            "p50_ms": 50,
+            "p90_ms": 100,
+            "p95_ms": 100,
+            "p99_ms": 100,
+            "ceiling_ms": null,
+            "mix_min_percent": null,
+            "mix_pass": null,
+            "response_pass": null
+          },
+          {
+            "name": "order_status",
+            "count": 388,
+            "successful": 388,
+            "failed": 0,
+            "canceled": 0,
+            "drained": 0,
+            "mix_percent": 3.8181460342452276,
+            "throughput_per_sec": 6.466666666666667,
+            "p50_ms": 0.005,
+            "p90_ms": 0.005,
+            "p95_ms": 0.005,
+            "p99_ms": 0.005,
+            "ceiling_ms": null,
+            "mix_min_percent": null,
+            "mix_pass": null,
+            "response_pass": null
+          },
+          {
+            "name": "delivery",
+            "count": 368,
+            "successful": 368,
+            "failed": 0,
+            "canceled": 0,
+            "drained": 0,
+            "mix_percent": 3.621334382995473,
+            "throughput_per_sec": 6.133333333333334,
+            "p50_ms": 25,
+            "p90_ms": 50,
+            "p95_ms": 50,
+            "p99_ms": 100,
+            "ceiling_ms": null,
+            "mix_min_percent": null,
+            "mix_pass": null,
+            "response_pass": null
+          },
+          {
+            "name": "stock_level",
+            "count": 417,
+            "successful": 417,
+            "failed": 0,
+            "canceled": 0,
+            "drained": 0,
+            "mix_percent": 4.10352292855737,
+            "throughput_per_sec": 6.95,
+            "p50_ms": 0.005,
+            "p90_ms": 1,
+            "p95_ms": 1,
+            "p99_ms": 1,
+            "ceiling_ms": null,
+            "mix_min_percent": null,
+            "mix_pass": null,
+            "response_pass": null
+          }
+        ],
+        "statistical": {
+          "total_measurements": 10162,
+          "new_orders": 4669,
+          "sufficient": false,
+          "reason": "terminal population is not ten per active warehouse: TPC-C compliance is not applicable"
+        },
+        "steadiness": {
+          "status": "not_assessed",
+          "cv": 0,
+          "mean_new_orders_per_sec": 0,
+          "sigma_new_orders_per_sec": 0,
+          "buckets": 0,
+          "truncated": false,
+          "reason": "terminal population is not ten per active warehouse: TPC-C compliance is not applicable"
+        },
+        "note": "terminal population is not ten per active warehouse: TPC-C compliance is not applicable",
+        "terminal_population_mismatch": true
+      }
+    },
+    {
+      "kind": "stroppy.execution_graphs",
+      "schema": 1,
+      "status": "ok",
+      "data": [
+        {
+          "name": "tpcc",
+          "mode": "",
+          "nodes": [
+            {
+              "name": "drop_schema",
+              "status": "completed",
+              "workers": 1,
+              "executor": "once",
+              "started_seconds": 0.000179626,
+              "finished_seconds": 0.034936092
+            },
+            {
+              "name": "create_schema",
+              "status": "completed",
+              "dependencies": [
+                {
+                  "node": "drop_schema",
+                  "event": "ordered"
+                }
+              ],
+              "workers": 1,
+              "executor": "once",
+              "started_seconds": 0.034979531,
+              "finished_seconds": 0.108215106
+            },
+            {
+              "name": "create_procedures",
+              "status": "completed",
+              "dependencies": [
+                {
+                  "node": "create_schema",
+                  "event": "ordered"
+                }
+              ],
+              "workers": 1,
+              "executor": "once",
+              "started_seconds": 0.108285247,
+              "finished_seconds": 0.160727915
+            },
+            {
+              "name": "load_data",
+              "status": "completed",
+              "dependencies": [
+                {
+                  "node": "create_procedures",
+                  "event": "ordered"
+                }
+              ],
+              "workers": 1,
+              "executor": "once",
+              "started_seconds": 0.160799483,
+              "finished_seconds": 1.157941319
+            },
+            {
+              "name": "create_indexes",
+              "status": "completed",
+              "dependencies": [
+                {
+                  "node": "load_data",
+                  "event": "ordered"
+                }
+              ],
+              "workers": 1,
+              "executor": "once",
+              "started_seconds": 1.157985656,
+              "finished_seconds": 1.21845989
+            },
+            {
+              "name": "create_foreign_keys",
+              "status": "completed",
+              "dependencies": [
+                {
+                  "node": "create_indexes",
+                  "event": "ordered"
+                }
+              ],
+              "workers": 1,
+              "executor": "once",
+              "started_seconds": 1.218527851,
+              "finished_seconds": 1.322327256
+            },
+            {
+              "name": "analyze",
+              "status": "completed",
+              "dependencies": [
+                {
+                  "node": "create_foreign_keys",
+                  "event": "ordered"
+                }
+              ],
+              "workers": 1,
+              "executor": "once",
+              "started_seconds": 1.322377645,
+              "finished_seconds": 2.490059877
+            },
+            {
+              "name": "validate_population",
+              "status": "completed",
+              "dependencies": [
+                {
+                  "node": "analyze",
+                  "event": "ordered"
+                }
+              ],
+              "workers": 1,
+              "executor": "once",
+              "started_seconds": 2.490105463,
+              "finished_seconds": 2.553878892
+            },
+            {
+              "name": "workload",
+              "status": "completed_with_errors",
+              "dependencies": [
+                {
+                  "node": "validate_population",
+                  "event": "ordered"
+                }
+              ],
+              "workers": 4,
+              "executor": "constant-vus",
+              "started_seconds": 2.553977761,
+              "finished_seconds": 62.575787366
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -12,9 +12,8 @@ import (
 	"strings"
 	"time"
 
-	pipelinespec "github.com/stroppy-io/stroppy-cloud/pipelines/spec"
-
 	"github.com/google/uuid"
+
 	"github.com/gopherex/xlog"
 
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/audit"
@@ -23,12 +22,14 @@ import (
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/library"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/provider"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/tenant"
+	pipelinespec "github.com/stroppy-io/stroppy-cloud/pipelines/spec"
 )
 
 // Service is the run use cases: launch (from a test, a previous run or a
 // resumed stand), the lifecycle actions, reads and favorites. The
 // projection of Graphene events into the stored state lives in Projector.
 type Service struct {
+	pack      *PackAdmission
 	repo      Repository
 	graphene  Graphene
 	access    Access
@@ -98,9 +99,11 @@ func (s *Service) writer(ctx context.Context, actor auth.Actor, tenantID uuid.UU
 	if err != nil {
 		return err
 	}
-	if role == string(tenant.RoleViewer) {
+
+	if !tenant.Role(role).AtLeast(tenant.RoleMember) {
 		return errs.Forbidden("viewers cannot launch or change runs").Because("viewers_cannot_launch_or_change_runs")
 	}
+
 	return nil
 }
 
@@ -150,13 +153,19 @@ func (s *Service) Rerun(ctx context.Context, actor auth.Actor, tenantID, runID u
 	if err := s.writer(ctx, actor, tenantID); err != nil {
 		return Run{}, err
 	}
-	if r, ok, err := s.replay(ctx, tenantID, idempotencyKey); err != nil || ok {
-		return r, err
-	}
 	prev, err := s.owned(ctx, tenantID, runID)
 	if err != nil {
 		return Run{}, err
 	}
+
+	if prev.Snapshot.Pack != nil {
+		return s.rerunPack(ctx, actor, &prev, &o, idempotencyKey)
+	}
+
+	if r, ok, err := s.replay(ctx, tenantID, idempotencyKey); err != nil || ok {
+		return r, err
+	}
+
 	spec := prev.snapshotSpec()
 	if o.ParentRunID == nil {
 		o.ParentRunID = &prev.ID
@@ -443,16 +452,31 @@ func (s *Service) AdmitTenant(ctx context.Context, tenantID uuid.UUID) {
 // Start hands a stored run to Graphene and records the outcome.
 func (s *Service) Start(ctx context.Context, r Run) (Run, error) {
 	_ = s.audit.Record(ctx, audit.Entry{TenantID: &r.TenantID, Action: "run.launch", Target: audit.Target{Kind: "run", ID: r.ID.String(), Name: r.Name}, Details: map[string]any{"test": r.TestID, "trigger": r.Trigger}}) //nolint:errcheck // audit never blocks
-	if err := Submit(s.scope(ctx, r.GrapheneNamespace), s.graphene, r.submittedAt(), r.GrapheneID(), "stroppy-run", r.RunSpec, runLabels(r)); err != nil && !errors.Is(err, ErrStartConflict) {
-		// A conflict names the run's own execution: the projector follows it.
-		if errors.Is(err, ErrStartRejected) {
-			_ = s.repo.SetStatus(ctx, r.ID, StatusFailed, PhaseDone, "start: "+err.Error(), nil, ptr(time.Now().UTC())) //nolint:errcheck // reported below
-			return Run{}, errs.Wrap(errs.CodeUnavailable, "graphene rejected the run", err).Because("run_submit_unavailable")
+	scoped := s.scope(ctx, r.GrapheneNamespace)
+
+	err := submitRun(scoped, s.graphene, s.pack, &r)
+	if errors.Is(err, ErrStartRejected) {
+		if r.Snapshot.Pack != nil {
+			if cleanupErr := s.pack.finish(ctx, scoped, &r, pipelinespec.PackResult{}); cleanupErr != nil {
+				return Run{}, cleanupErr
+			}
 		}
+
+		// The rejection is returned to the caller below, even if the status write fails.
+		_ = s.repo.SetStatus(
+			ctx, r.ID, StatusFailed, PhaseDone, "start: "+err.Error(), nil, ptr(time.Now().UTC()),
+		)
+
+		return Run{}, errs.Wrap(errs.CodeUnavailable, "graphene rejected the run", err).Because("run_submit_unavailable")
+	}
+
+	// A conflict names the run's own execution: the projector follows it.
+	if err != nil && !errors.Is(err, ErrStartConflict) {
 		// The durable row is the accepted command. A lost answer does not
 		// mean rejection; the projector submits it after connection recovery.
 		return r, nil
 	}
+
 	s.publish(ctx, r.TenantID, EventRunStarted, r)
 	return s.repo.ByID(ctx, r.ID)
 }
@@ -518,20 +542,35 @@ func segmentNames(w library.WorkloadSpec) []string {
 // checkQuotas refuses a run that can never fit: it needs more than a
 // provider quota's whole limit. A run that only waits for room is queued.
 func (s *Service) checkQuotas(ctx context.Context, p provider.Profile, res pipelinespec.Run) error {
-	quotas, err := s.profiles.FreshQuotas(ctx, p)
+	_, err := s.quotaSnapshot(ctx, &p, &res)
+
+	return err
+}
+
+func (s *Service) quotaSnapshot(ctx context.Context, p *provider.Profile, res *pipelinespec.Run) (
+	[]provider.Quota, error,
+) {
+	quotas, err := s.profiles.FreshQuotas(ctx, *p)
 	if err != nil {
-		return errs.Wrap(errs.CodeUnavailable, "provider quotas", err).Because("provider_quota_check_unavailable")
+		return nil, errs.Wrap(errs.CodeUnavailable, "provider quotas", err).Because("provider_quota_check_unavailable")
 	}
-	sf, never := quotaShortfall(quotas, nil, res)
+
+	short, never := quotaShortfall(quotas, nil, *res)
 	if !never {
-		return nil
+		return quotas, nil
 	}
-	q := sf.quota
-	name := q.Name
-	if q.Zone != "" {
-		name += " (" + q.Zone + ")"
+
+	quota := short.quota
+	name := quota.Name
+
+	if quota.Zone != "" {
+		name += " (" + quota.Zone + ")"
 	}
-	return errs.Newf(errs.CodeLimit, "provider quota %s: %.0f needed > %.0f %s limit", name, sf.need, q.Limit, q.Unit).Because("provider_quota_exceeded", "quota", q.Name, "zone", q.Zone, "used", strconv.FormatFloat(q.Used, 'f', 0, 64), "need", strconv.FormatFloat(sf.need, 'f', 0, 64), "limit", strconv.FormatFloat(q.Limit, 'f', 0, 64), "unit", q.Unit)
+
+	return nil, errs.Newf(errs.CodeLimit, "provider quota %s: %.0f needed > %.0f %s limit", name, short.need,
+		quota.Limit, quota.Unit).Because("provider_quota_exceeded", "quota", quota.Name, "zone", quota.Zone, "used",
+		strconv.FormatFloat(quota.Used, 'f', 0, 64), "need", strconv.FormatFloat(short.need, 'f', 0, 64), "limit",
+		strconv.FormatFloat(quota.Limit, 'f', 0, 64), "unit", quota.Unit)
 }
 
 // shortfall is the first quota a run does not fit into.
@@ -554,6 +593,9 @@ func quotaShortfall(quotas []provider.Quota, held []pipelinespec.Run, res pipeli
 	for i, h := range held {
 		heldDemand[i].total, heldDemand[i].byZone = runDemand(h)
 	}
+
+	var waiting *shortfall
+
 	for _, q := range quotas {
 		d := total
 		if q.Zone != "" {
@@ -575,11 +617,13 @@ func quotaShortfall(quotas []provider.Quota, held []pipelinespec.Run, res pipeli
 			n, _ := hd.need(q, h)
 			taken += n
 		}
-		if q.Used+taken+need > q.Limit {
-			return &shortfall{quota: q, need: need, free: max(0, q.Limit-q.Used-taken)}, false
+
+		if waiting == nil && q.Used+taken+need > q.Limit {
+			waiting = &shortfall{quota: q, need: need, free: max(0, q.Limit-q.Used-taken)}
 		}
 	}
-	return nil, false
+
+	return waiting, false
 }
 
 // demand is what a set of machines takes from the provider.
@@ -885,25 +929,38 @@ func standHoldings(held []Holding) []Holding {
 	return out
 }
 
-// artifactRefs are the artifact records the run published: the pipeline
-// names them in its result (they live under the stand, not the run).
-func artifactRefs(r Run) []string {
+// artifactRefs are the artifact records the run published: the legacy
+// pipeline names them in its result (they live under the stand, not the
+// run); a package run names the files its test saved, under the artifact
+// kind.
+func artifactRefs(run *Run) []string {
 	var res struct {
 		Artifacts []string `json:"artifacts"`
+		Files     []struct {
+			Name string `json:"name"`
+		} `json:"files"`
 	}
-	if len(r.Result) > 0 {
-		_ = json.Unmarshal(r.Result, &res) //nolint:errcheck // a result without artifacts has none
+	if len(run.Result) > 0 {
+		_ = json.Unmarshal(run.Result, &res)
+	}
+
+	refs := res.Artifacts
+	for _, f := range res.Files {
+		if f.Name != "" && !slices.Contains(refs, "artifact/"+f.Name) {
+			refs = append(refs, "artifact/"+f.Name)
+		}
 	}
 	// A run that failed its connectivity check may have no result; its
 	// network snapshots are its own all the same.
-	if c := r.State.Connectivity; c != nil {
+	if c := run.State.Connectivity; c != nil {
 		for _, s := range c.Snapshots {
-			if s.Artifact != "" && !slices.Contains(res.Artifacts, s.Artifact) {
-				res.Artifacts = append(res.Artifacts, s.Artifact)
+			if s.Artifact != "" && !slices.Contains(refs, s.Artifact) {
+				refs = append(refs, s.Artifact)
 			}
 		}
 	}
-	return res.Artifacts
+
+	return refs
 }
 
 // Artifacts lists the run's downloadable outputs.
@@ -912,7 +969,8 @@ func (s *Service) Artifacts(ctx context.Context, actor auth.Actor, tenantID, id 
 	if err != nil {
 		return nil, err
 	}
-	refs := artifactRefs(r)
+
+	refs := artifactRefs(&r)
 	if len(refs) == 0 {
 		return []Artifact{}, nil
 	}
@@ -925,7 +983,8 @@ func (s *Service) Download(ctx context.Context, actor auth.Actor, tenantID, id u
 	if err != nil {
 		return Artifact{}, nil, err
 	}
-	arts, err := s.graphene.Artifacts(s.scope(ctx, r.GrapheneNamespace), artifactRefs(r))
+
+	arts, err := s.graphene.Artifacts(s.scope(ctx, r.GrapheneNamespace), artifactRefs(&r))
 	if err != nil {
 		return Artifact{}, nil, err
 	}
@@ -1102,6 +1161,13 @@ func (s *Service) SaveAsTest(ctx context.Context, actor auth.Actor, tenantID, id
 	if err != nil {
 		return library.Test{}, library.Fit{}, library.Resolved{}, err
 	}
+
+	if r.Snapshot.Pack != nil {
+		invalid := errs.Invalid("package runs cannot become legacy tests").Because("pack_run_invalid")
+
+		return library.Test{}, library.Fit{}, library.Resolved{}, invalid
+	}
+
 	spec := r.snapshotSpec()
 	if dbName != "" {
 		db, _, err := s.library.CreateDatabase(ctx, actor, tenantID, library.EntityWrite{Name: dbName}, r.Snapshot.Database)

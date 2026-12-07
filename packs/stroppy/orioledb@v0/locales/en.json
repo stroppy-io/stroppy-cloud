@@ -1,0 +1,10 @@
+{
+  "inputs.image_tag": "Image tag",
+  "inputs.replicas": "Streaming replicas",
+  "inputs.haproxy": "HAProxy nodes",
+  "inputs.main_buffers_mb": "OrioleDB main buffers, MB (0 = from the machine)",
+  "inputs.initdb_locale": "initdb locale",
+  "inputs.default_table_access_method": "OrioleDB as the default table access method",
+  "inputs.init_sql": "Init SQL",
+  "inputs.tuning": "Tuning"
+}

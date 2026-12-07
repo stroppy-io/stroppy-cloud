@@ -1,12 +1,13 @@
 import type { Run } from '@api/types'
 import { Dash } from '@components/DataTable/cells'
 import { useDensity } from '@components/DataTable/prefs'
+import { MetricSparkline } from '@components/metrics/MetricSparkline'
 import { RelativeTime } from '@components/RelativeTime'
 import { css, cx } from '@emotion/css'
 import type { GrafanaTheme2, IconName } from '@grafana/data'
-import { Icon, Sparkline, Tooltip, useStyles2, useTheme2 } from '@grafana/ui'
+import { Icon, Tooltip, useStyles2, useTheme2 } from '@grafana/ui'
 import { seriesToFrame } from '@helpers/dataframe'
-import { dbLabel, durationSeconds, formatDuration, formatMetric } from '@helpers/format'
+import { dbLabel, durationSeconds, formatDuration } from '@helpers/format'
 import { queueText } from '@helpers/queue'
 import { formatTime } from '@helpers/time'
 import { topologyText } from '@helpers/topology'
@@ -14,6 +15,7 @@ import { useNow } from '@hooks/useNow'
 import type { TFunction } from 'i18next'
 import { type ReactNode, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
+import { runReadings } from './readings'
 
 // Cells of the runs table (web/docs/tables-guide.md §14). Pure views over a `Run`; the column
 // definitions in `RunListPage` only place them.
@@ -96,29 +98,9 @@ export function providerView(r: Run) {
   }
 }
 
-// Throughput points for the sparkline. The server stores a short series in the summary;
-// tolerate both `{ t, v }[]` and `[t, v][]`.
-function qpsPoints(r: Run): number[][] {
-  const raw = (r.summary as { qps_series?: unknown } | undefined)?.qps_series
-  if (!Array.isArray(raw)) return []
-  const out: number[][] = []
-  for (const p of raw) {
-    if (Array.isArray(p) && p.length >= 2) out.push([Number(p[0]), Number(p[1])])
-    else if (p && typeof p === 'object' && 't' in p && 'v' in p)
-      out.push([Number((p as { t: unknown }).t), Number((p as { v: unknown }).v)])
-  }
-  return out.filter((p) => Number.isFinite(p[0]) && Number.isFinite(p[1]))
-}
-
-function headline(r: Run, key: string): number | undefined {
-  const v = r.summary?.headline?.[key]
-  return typeof v === 'number' && Number.isFinite(v) ? v : undefined
-}
-
 const getStyles = (theme: GrafanaTheme2) => ({
   metrics: css({ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }),
   top: css({ display: 'flex', alignItems: 'center', gap: theme.spacing(1), minWidth: 0 }),
-  spark: css({ flex: '0 0 auto', display: 'inline-flex' }),
   num: css({
     marginLeft: 'auto',
     fontFamily: theme.typography.fontFamilyMonospace,
@@ -159,59 +141,49 @@ export function RunMetricsCell({ run }: { run: Run }) {
   const theme = useTheme2()
   const density = useDensity()
   const { t } = useTranslation()
-  const points = useMemo(() => qpsPoints(run), [run])
+  const series = run.summary?.qps_series
   const frame = useMemo(
-    () => (points.length > 1 ? seriesToFrame('qps', points, '1/s', theme) : undefined),
-    [points, theme]
+    () =>
+      series && series.length > 1
+        ? seriesToFrame(
+            'QPS',
+            series.map(({ t, v }) => [t, v]),
+            'reqps',
+            theme
+          )
+        : undefined,
+    [series, theme]
   )
-  const qps = headline(run, 'qps') ?? headline(run, 'tps')
-  const p99 = headline(run, 'latency_p99_ms')
-  const p50 = headline(run, 'latency_p50_ms')
-  const errors = headline(run, 'errors')
-  if (qps === undefined && p99 === undefined && p50 === undefined)
+  const readings = runReadings(run.summary, t)
+  const [primary, ...rest] = readings
+  if (!primary)
     return (
       <div className={styles.empty}>
         <Dash />
       </div>
     )
-  const unit = headline(run, 'qps') !== undefined ? 'qps' : 'tps'
-  const sub = [
-    p99 !== undefined ? `p99 ${formatMetric(p99, 'ms')}` : undefined,
-    p50 !== undefined ? `p50 ${formatMetric(p50, 'ms')}` : undefined,
-  ]
-    .filter(Boolean)
-    .join(' · ')
   return (
-    <div className={styles.metrics}>
+    <div className={styles.metrics} title={readings.map((r) => r.text).join(' · ')}>
       <div className={styles.top}>
         {frame && (
-          <span className={styles.spark} aria-hidden>
-            <Sparkline
-              width={SPARK_W}
-              height={SPARK_H}
-              theme={theme}
-              sparkline={{ x: frame.fields[0], y: frame.fields[1] }}
-              config={{
-                ...frame.fields[1].config,
-                custom: { drawStyle: 'line', lineWidth: 1, fillOpacity: 15 } as never,
-                color: { mode: 'fixed' as never, fixedColor: theme.colors.primary.main },
-              }}
-            />
-          </span>
+          <MetricSparkline
+            frame={frame}
+            width={SPARK_W}
+            height={SPARK_H}
+            label={t('runs.list.qpsTrend')}
+            color={theme.colors.primary.main}
+          />
         )}
-        <span className={styles.num}>
-          {qps !== undefined ? `${formatMetric(qps, 'count')} ${unit}` : '—'}
-        </span>
+        <span className={cx(styles.num, primary.alarm && styles.err)}>{primary.text}</span>
       </div>
-      {density !== 'compact' && (sub || errors) && (
+      {density !== 'compact' && rest.length > 0 && (
         <div className={styles.sub}>
-          {sub}
-          {errors ? (
-            <span className={styles.err}>
-              {sub ? ' · ' : ''}
-              {t('runs.list.errors', { count: errors })}
+          {rest.map((reading, i) => (
+            <span key={reading.text} className={reading.alarm ? styles.err : undefined}>
+              {i > 0 ? ' · ' : ''}
+              {reading.text}
             </span>
-          ) : null}
+          ))}
         </div>
       )}
     </div>

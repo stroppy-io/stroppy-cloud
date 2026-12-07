@@ -10,6 +10,7 @@ import (
 
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/abi"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/builtins"
+	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/provider"
 )
 
 // ABI is the platform's vocabulary for the editor, read from the ABI
@@ -29,7 +30,7 @@ type ABI struct {
 // NewABI reads the full ABI.
 func NewABI() *ABI {
 	table := &ABI{
-		reg: abi.Default(), builtins: map[string]*abi.Builtin{},
+		reg: abi.NewRegistry(abi.Modules(), provider.Modules()), builtins: map[string]*abi.Builtin{},
 		records: map[string]string{}, constructors: map[string]string{},
 	}
 
@@ -88,6 +89,25 @@ func (table *ABI) RecordType(root string) (string, bool) {
 	module, ok := table.records[root]
 
 	return module, ok
+}
+
+// ModuleOf is the module a builtin or a record belongs to, by the name a
+// package calls it (`service`, `input.int`, `input`, `ctx.wait`).
+func (table *ABI) ModuleOf(name string) (string, bool) {
+	if builtin, found := table.builtins[name]; found {
+		return builtin.Module, true
+	}
+
+	if module, found := table.records[name]; found {
+		return module, true
+	}
+
+	// A nested record (ctx.wait): the module of the builtins under it.
+	for _, builtinName := range table.recordNames(name) {
+		return table.builtins[builtinName].Module, true
+	}
+
+	return "", false
 }
 
 // Module is an ABI module by its load name.

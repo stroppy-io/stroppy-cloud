@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+
 	"github.com/gopherex/xlog"
 
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/provider"
@@ -105,6 +106,9 @@ func (s *Service) admitTenant(ctx context.Context, tenantID uuid.UUID, queued []
 		}
 		quotas[id] = s.readQuotas(ctx, tenantID, id)
 	}
+
+	image := s.packImage(ctx, queued)
+
 	var admitted []Run
 	err := s.repo.Admit(ctx, tenantID, func(ctx context.Context) error {
 		admitted = admitted[:0]
@@ -114,41 +118,52 @@ func (s *Service) admitTenant(ctx context.Context, tenantID uuid.UUID, queued []
 		if queued, err = s.repo.QueuedOf(ctx, tenantID); err != nil {
 			return err
 		}
-		for _, r := range queued {
-			id := r.Snapshot.ProviderProfile.ID
-			if _, ok := quotas[id]; !ok {
-				quotas[id] = s.readQuotas(ctx, tenantID, id)
-			}
-		}
+
 		prioritize(queued)
-		d, err := s.decide(ctx, tenantID, queued, quotas)
+
+		choice, err := s.decideWithImage(ctx, tenantID, queued, quotas, image)
 		if err != nil {
 			return err
 		}
-		for i, r := range queued {
-			if d.admit[i] {
-				ok, err := s.repo.AdmitQueued(ctx, r.ID)
-				if err != nil {
-					return err
-				}
-				if !ok {
-					continue
-				}
-				if d.specs[i] != nil {
-					if err := s.repo.SetQueuedSpec(ctx, r.ID, d.specs[i]); err != nil {
+
+		for i := range queued {
+			row := &queued[i]
+			if !choice.admit[i] {
+				if choice.waits[i] != row.Queue {
+					if err := s.repo.SetQueue(ctx, row.ID, choice.waits[i]); err != nil {
 						return err
 					}
-					r.RunSpec = d.specs[i]
 				}
-				admitted = append(admitted, r)
+
 				continue
 			}
-			if d.waits[i] != r.Queue {
-				if err := s.repo.SetQueue(ctx, r.ID, d.waits[i]); err != nil {
+
+			ok, err := s.repo.AdmitQueued(ctx, row.ID)
+			if err != nil {
+				return err
+			}
+
+			if !ok {
+				continue
+			}
+
+			if choice.specs[i] != nil {
+				row.RunSpec = choice.specs[i]
+			}
+
+			if row.Snapshot.Pack != nil {
+				row.PipelineRevision = image
+			}
+
+			if choice.specs[i] != nil || row.Snapshot.Pack != nil {
+				if err := s.repo.SetQueuedSpec(ctx, row.ID, row.RunSpec, row.PipelineRevision); err != nil {
 					return err
 				}
 			}
+
+			admitted = append(admitted, *row)
 		}
+
 		return nil
 	})
 	if err != nil {
@@ -196,119 +211,76 @@ type decision struct {
 //
 //nolint:funlen,gocognit // one ordered checklist
 func (s *Service) decide(ctx context.Context, tenantID uuid.UUID, queued []Run, quotas map[uuid.UUID]quotaRead) (decision, error) {
-	d := decision{admit: make([]bool, len(queued)), waits: make([]Queue, len(queued)), specs: make([]json.RawMessage, len(queued))}
+	return s.decideWithImage(ctx, tenantID, queued, quotas, "")
+}
+
+func (s *Service) decideWithImage(
+	ctx context.Context, tenantID uuid.UUID, queued []Run, quotas map[uuid.UUID]quotaRead, image string,
+) (decision, error) {
+	decisionOut := decision{
+		admit: make([]bool, len(queued)), waits: make([]Queue, len(queued)), specs: make([]json.RawMessage, len(queued)),
+	}
 	// Another pass may have admitted everything between the read and the lock.
 	if len(queued) == 0 {
-		return d, nil
+		return decisionOut, nil
 	}
-	// Launch checked the author's rights; a run admitted later still must
-	// not start for a tenant a platform admin suspended meanwhile.
-	if suspended, err := s.access.Suspended(ctx, tenantID); err != nil {
-		return d, err
-	} else if suspended {
+
+	wait, err := s.queueWait(ctx, tenantID, queued[0].GrapheneNamespace)
+	if err != nil {
+		return decisionOut, err
+	}
+
+	if wait.WaitingFor != "" {
 		for i := range queued {
-			d.waits[i] = Queue{WaitingFor: WaitSuspended, Position: i + 1}
+			wait.Position = i + 1
+			decisionOut.waits[i] = wait
 		}
-		return d, nil
+
+		return decisionOut, nil
 	}
-	if s.pipelines != nil {
-		if ready, status := s.pipelines.PipelinesReady(ctx, queued[0].GrapheneNamespace); !ready {
-			for i := range queued {
-				d.waits[i] = Queue{WaitingFor: WaitPipelines, Position: i + 1, Detail: status}
-			}
-			return d, nil
-		}
-	}
+
 	cells, err := s.repo.LiveCells(ctx, tenantID)
 	if err != nil {
-		return d, err
+		return decisionOut, err
 	}
 	starting, err := s.repo.Starting(ctx, tenantID)
 	if err != nil {
-		return d, err
+		return decisionOut, err
 	}
 	held := map[uuid.UUID][]pipelinespec.Run{}
 	for _, st := range starting {
-		var spec pipelinespec.Run
-		if json.Unmarshal(st.Spec, &spec) == nil && spec.Resume == nil {
+		spec, err := s.startingDemand(ctx, st)
+		if err != nil {
+			return decisionOut, err
+		}
+
+		if spec.Resume == nil {
 			held[st.ProfileID] = append(held[st.ProfileID], spec)
 		}
 	}
-	concurrency := map[uuid.UUID]int{}
-	pools := map[uuid.UUID]*subnetPool{}
-	// one decides a run: it takes its room, or records what it waits for.
-	one := func(i int, r Run) error {
-		wait := Queue{Position: i + 1}
-		if r.SuiteRunID != nil && s.suites != nil {
-			sr := *r.SuiteRunID
-			c, ok := concurrency[sr]
-			if !ok {
-				if c, err = s.suites.SuiteConcurrency(ctx, sr); err != nil {
-					return err
-				}
-				concurrency[sr] = c
-			}
-			if c > 0 && cells[sr] >= c {
-				wait.WaitingFor, wait.Live, wait.Limit = WaitSuiteSlot, cells[sr], c
-				d.waits[i] = wait
-				return nil
-			}
-		}
-		var spec pipelinespec.Run
-		if err := json.Unmarshal(r.RunSpec, &spec); err != nil {
-			return err
-		}
-		profileID := r.Snapshot.ProviderProfile.ID
-		if spec.Resume == nil {
-			qr := quotas[profileID]
-			if reason, detail, waits := profileWait(qr); waits {
-				wait.WaitingFor, wait.Detail = reason, detail
-				d.waits[i] = wait
-				return nil
-			}
-			if sf, _ := quotaShortfall(qr.quotas, held[profileID], spec); sf != nil {
-				wait.WaitingFor, wait.Quota, wait.Zone = WaitQuota, sf.quota.Name, sf.quota.Zone
-				wait.Need, wait.Free, wait.Unit = sf.need, sf.free, sf.quota.Unit
-				d.waits[i] = wait
-				return nil
-			}
-			if spec.Provider.Kind == pipelinespec.ProviderYandex {
-				pool, ok := pools[profileID]
-				if !ok {
-					runs, err := s.repo.NetworkRuns(ctx, tenantID, profileID, time.Now().Add(-subnetCleanup))
-					if err != nil {
-						return err
-					}
-					pool = newSubnetPool(runs)
-					pools[profileID] = pool
-				}
-				rewritten, waitPool, err := allocateRun(pool, spec, r.RunSpec)
-				if err != nil {
-					return err
-				}
-				if waitPool != "" {
-					wait.WaitingFor, wait.Detail = WaitSubnets, waitPool
-					d.waits[i] = wait
-					return nil
-				}
-				d.specs[i] = rewritten
-				if rewritten != nil {
-					_ = json.Unmarshal(rewritten, &spec) //nolint:errcheck // just marshaled
-				}
-			}
-			held[profileID] = append(held[profileID], spec)
-		}
-		d.admit[i] = true
-		if r.SuiteRunID != nil {
-			cells[*r.SuiteRunID]++
-		}
-		return nil
+
+	room := queueRoom{
+		cells: cells, concurrency: map[uuid.UUID]int{}, pools: map[uuid.UUID]*subnetPool{},
+		held: held, quotas: quotas,
 	}
+
 	// The suite runs whose next waiting cell already keeps its room.
 	reservedSuites := map[uuid.UUID]bool{}
-	for i, r := range queued {
-		if err := one(i, r); err != nil {
-			return d, err
+
+	for i := range queued {
+		row := &queued[i]
+
+		choice, rewritten, err := s.decideOne(ctx, tenantID, row, &room, image != "")
+		if err != nil {
+			return decisionOut, err
+		}
+
+		decisionOut.admit[i] = choice.WaitingFor == ""
+		if decisionOut.admit[i] {
+			decisionOut.specs[i] = rewritten
+		} else {
+			choice.Position = i + 1
+			decisionOut.waits[i] = choice
 		}
 		// A scheduled run that waits keeps its machines reserved in its
 		// profile: the runs behind it start only in the room left after it,
@@ -316,20 +288,192 @@ func (s *Service) decide(ctx context.Context, tenantID uuid.UUID, queued []Run, 
 		// one waits for its suite slot. A suite run keeps room for its next
 		// cell only: the cells after it start one by one, each in the room
 		// the one before frees.
-		reserved, ok := scheduledReservation(r, d.admit[i], d.waits[i].WaitingFor)
-		if !ok {
-			continue
-		}
-		if r.SuiteRunID != nil {
-			if reservedSuites[*r.SuiteRunID] {
-				continue
-			}
-			reservedSuites[*r.SuiteRunID] = true
-		}
-		id := r.Snapshot.ProviderProfile.ID
-		held[id] = append(held[id], reserved)
+		room.reserveSchedule(row, decisionOut.admit[i], decisionOut.waits[i].WaitingFor, reservedSuites)
 	}
-	return d, nil
+
+	return decisionOut, nil
+}
+
+// queueWait checks the tenant again because admission can follow launch much later.
+func (s *Service) queueWait(ctx context.Context, tenantID uuid.UUID, namespace string) (Queue, error) {
+	suspended, err := s.access.Suspended(ctx, tenantID)
+	if err != nil {
+		return Queue{}, err
+	}
+
+	if suspended {
+		return Queue{WaitingFor: WaitSuspended}, nil
+	}
+
+	if s.pipelines != nil {
+		if ready, status := s.pipelines.PipelinesReady(ctx, namespace); !ready {
+			return Queue{WaitingFor: WaitPipelines, Detail: status}, nil
+		}
+	}
+
+	return Queue{}, nil
+}
+
+type queueRoom struct {
+	cells       map[uuid.UUID]int
+	concurrency map[uuid.UUID]int
+	pools       map[uuid.UUID]*subnetPool
+	held        map[uuid.UUID][]pipelinespec.Run
+	quotas      map[uuid.UUID]quotaRead
+}
+
+func (room *queueRoom) reserveSchedule(row *Run, admitted bool, waiting WaitReason, reservedSuites map[uuid.UUID]bool) {
+	reserved, ok := scheduledReservation(*row, admitted, waiting)
+	if !ok {
+		return
+	}
+
+	if row.SuiteRunID != nil {
+		if reservedSuites[*row.SuiteRunID] {
+			return
+		}
+
+		reservedSuites[*row.SuiteRunID] = true
+	}
+
+	profileID := row.Snapshot.ProviderProfile.ID
+	room.held[profileID] = append(room.held[profileID], reserved)
+}
+
+func (s *Service) decideOne(
+	ctx context.Context, tenantID uuid.UUID, row *Run, room *queueRoom, packReady bool,
+) (Queue, json.RawMessage, error) {
+	wait, err := s.suiteSlot(ctx, row.SuiteRunID, room)
+	if err != nil || wait.WaitingFor != "" {
+		return wait, nil, err
+	}
+
+	isPack := row.Snapshot.Pack != nil
+	if isPack && !packReady {
+		return Queue{WaitingFor: WaitPipelines}, nil, nil
+	}
+
+	demand, err := admissionSpec(row)
+	if err != nil {
+		return Queue{}, nil, err
+	}
+
+	profileID := row.Snapshot.ProviderProfile.ID
+	if quota := room.quotaWait(profileID, &demand); quota.WaitingFor != "" {
+		return quota, nil, nil
+	}
+
+	rewritten, trial, wait, err := s.trialSubnet(ctx, tenantID, row, room, &demand)
+	if err != nil || wait.WaitingFor != "" {
+		return wait, nil, err
+	}
+
+	if isPack {
+		leased, err := s.pack.lease(ctx, row)
+		if err != nil {
+			return Queue{}, nil, err
+		}
+
+		if !leased {
+			return Queue{WaitingFor: WaitStandLeased}, nil, nil
+		}
+	}
+
+	if trial != nil {
+		room.pools[profileID] = trial
+	}
+
+	if demand.Resume == nil {
+		room.held[profileID] = append(room.held[profileID], demand)
+	}
+
+	if row.SuiteRunID != nil {
+		room.cells[*row.SuiteRunID]++
+	}
+
+	return Queue{}, rewritten, nil
+}
+
+func (s *Service) suiteSlot(ctx context.Context, suiteID *uuid.UUID, room *queueRoom) (Queue, error) {
+	if suiteID == nil || s.suites == nil {
+		return Queue{}, nil
+	}
+
+	limit, found := room.concurrency[*suiteID]
+	if !found {
+		var err error
+
+		limit, err = s.suites.SuiteConcurrency(ctx, *suiteID)
+		if err != nil {
+			return Queue{}, err
+		}
+
+		room.concurrency[*suiteID] = limit
+	}
+
+	if live := room.cells[*suiteID]; limit > 0 && live >= limit {
+		return Queue{WaitingFor: WaitSuiteSlot, Live: live, Limit: limit}, nil
+	}
+
+	return Queue{}, nil
+}
+
+func (room *queueRoom) quotaWait(profileID uuid.UUID, demand *pipelinespec.Run) Queue {
+	if demand.Resume != nil {
+		return Queue{}
+	}
+
+	read, sampled := room.quotas[profileID]
+	if !sampled {
+		return Queue{WaitingFor: WaitQuotaUnknown}
+	}
+
+	if reason, detail, waits := profileWait(read); waits {
+		return Queue{WaitingFor: reason, Detail: detail}
+	}
+
+	if short, _ := quotaShortfall(read.quotas, room.held[profileID], *demand); short != nil {
+		return Queue{
+			WaitingFor: WaitQuota, Quota: short.quota.Name, Zone: short.quota.Zone,
+			Need: short.need, Free: short.free, Unit: short.quota.Unit,
+		}
+	}
+
+	return Queue{}
+}
+
+func (s *Service) trialSubnet(
+	ctx context.Context, tenantID uuid.UUID, row *Run, room *queueRoom, demand *pipelinespec.Run,
+) (json.RawMessage, *subnetPool, Queue, error) {
+	if demand.Resume != nil || demand.Provider.Kind != pipelinespec.ProviderYandex || len(demand.Machines) == 0 {
+		return nil, nil, Queue{}, nil
+	}
+
+	profileID := row.Snapshot.ProviderProfile.ID
+
+	pool, found := room.pools[profileID]
+	if !found {
+		runs, err := s.repo.NetworkRuns(ctx, tenantID, profileID, time.Now().Add(-subnetCleanup))
+		if err != nil {
+			return nil, nil, Queue{}, err
+		}
+
+		pool = newSubnetPool(runs)
+		room.pools[profileID] = pool
+	}
+
+	trial := *pool
+
+	rewritten, wait, err := allocateRun(&trial, *demand, row.RunSpec)
+	if err != nil {
+		return nil, nil, Queue{}, err
+	}
+
+	if wait != "" {
+		return nil, nil, Queue{WaitingFor: WaitSubnets, Detail: wait}, nil
+	}
+
+	return rewritten, &trial, Queue{}, nil
 }
 
 // profileWait is what holds every run of a profile before its quotas are
@@ -359,14 +503,15 @@ func scheduledReservation(r Run, admitted bool, waiting WaitReason) (pipelinespe
 	}
 	switch waiting {
 	case WaitSuiteSlot, WaitQuota, WaitSubnets:
-	case WaitPipelines, WaitQuotaUnknown, WaitProvider, WaitSuspended:
+	case WaitPipelines, WaitQuotaUnknown, WaitProvider, WaitSuspended, WaitStandLeased:
 		// Nothing of the tenant starts on these, so there is nothing to keep.
 		return pipelinespec.Run{}, false
 	default:
 		return pipelinespec.Run{}, false
 	}
-	var spec pipelinespec.Run
-	if json.Unmarshal(r.RunSpec, &spec) != nil || spec.Resume != nil {
+
+	spec, err := admissionSpec(&r)
+	if err != nil || spec.Resume != nil {
 		return pipelinespec.Run{}, false
 	}
 	return spec, true

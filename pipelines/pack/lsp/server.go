@@ -2,6 +2,7 @@ package lsp
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -28,6 +29,8 @@ type Session struct {
 	// Root is the path every package file's document sits under: the
 	// package directory for stdio, a virtual one for the web.
 	Root string
+	// Deps is where the client holds the dependencies' files.
+	Deps Layout
 	// Command runs «pack test» for a test file ("" = the whole package)
 	// and returns the verdict to show; nil hides the lens.
 	Command func(ctx context.Context, file string) (string, error)
@@ -71,7 +74,6 @@ func (s *Session) Initialize(_ context.Context, params *protocol.InitializeParam
 			DocumentSymbolProvider:          protocol.Boolean(true),
 			SemanticTokensProvider:          &protocol.SemanticTokensOptions{Legend: legend(), Full: protocol.Boolean(true)},
 			InlayHintProvider:               protocol.Boolean(true),
-			CodeLensProvider:                &protocol.CodeLensOptions{},
 			DocumentFormattingProvider:      protocol.Boolean(true),
 			ExecuteCommandProvider:          protocol.ExecuteCommandOptions{Commands: []string{CommandPackTest}},
 			DocumentLinkProvider:            &protocol.DocumentLinkOptions{},
@@ -118,7 +120,12 @@ func (s *Session) Exit(ctx context.Context) error {
 
 // DidOpen takes the client's text of a file and checks it.
 func (s *Session) DidOpen(ctx context.Context, params *protocol.DidOpenTextDocumentParams) error {
-	s.ws.Set(s.path(params.TextDocument.URI), params.TextDocument.Text)
+	file := s.path(params.TextDocument.URI)
+	if s.readOnly(file) {
+		return nil
+	}
+
+	s.ws.Set(file, params.TextDocument.Text)
 
 	return s.publish(ctx, params.TextDocument.URI)
 }
@@ -134,7 +141,12 @@ func (s *Session) DidChange(ctx context.Context, params *protocol.DidChangeTextD
 	// Full sync: the client sends the whole document.
 	switch change := event.(type) {
 	case *protocol.TextDocumentContentChangeWholeDocument:
-		s.ws.Set(s.path(params.TextDocument.URI), change.Text)
+		file := s.path(params.TextDocument.URI)
+		if s.readOnly(file) {
+			return nil
+		}
+
+		s.ws.Set(file, change.Text)
 	default:
 		return nil
 	}
@@ -174,14 +186,6 @@ func (s *Session) publish(ctx context.Context, document uri.URI) error {
 
 	return nil
 }
-
-// path is a document's package path.
-func (s *Session) path(document uri.URI) string {
-	return strings.TrimPrefix(document.FsPath(), s.Root+"/")
-}
-
-// docURI is a package file's document.
-func (s *Session) docURI(file string) uri.URI { return uri.File(s.Root + "/" + file) }
 
 // diagnostic is one finding on the wire.
 func (s *Session) diagnostic(finding Diagnostic) protocol.Diagnostic {
@@ -520,56 +524,25 @@ func (s *Session) InlayHint(_ context.Context, params *protocol.InlayHintParams)
 		out = append(out, hint)
 	}
 
-	for _, inlay := range inlays {
-		kind := protocol.InlayHintKindParameter
+	for i, inlay := range inlays {
+		// The hints of one call sit side by side before its parenthesis:
+		// each keeps the separator the real argument would carry, except
+		// the last, and pads itself so every one reads as its own chip.
+		text := inlay.Text
+		if i == len(inlays)-1 || inlays[i+1].Pos != inlay.Pos {
+			text = strings.TrimSuffix(text, ", ")
+		}
+
+		open := true
 
 		out = append(out, protocol.InlayHint{
 			Position: s.pos(file, syntax.Position{Line: inlay.Pos.Line, Col: inlay.Pos.Col}),
-			Label:    protocol.String(strings.TrimSuffix(inlay.Text, ", ")), Kind: kind,
+			Label:    protocol.String(text), Kind: protocol.InlayHintKindParameter,
+			PaddingLeft: &open, PaddingRight: &open,
 		})
 	}
 
 	return out, nil
-}
-
-// CodeLens offers «pack test» on the test cases and the test declaration.
-func (s *Session) CodeLens(_ context.Context, params *protocol.CodeLensParams) ([]protocol.CodeLens, error) {
-	if s.Command == nil {
-		return nil, nil
-	}
-
-	file := s.path(params.TextDocument.URI)
-	lenses := s.ws.CodeLenses(file)
-	out := make([]protocol.CodeLens, 0, len(lenses))
-
-	for _, lens := range lenses {
-		target := lens.File
-		if target == "" {
-			target = file
-		}
-
-		at := s.pos(file, syntax.Position{Line: lens.Pos.Line, Col: lens.Pos.Col})
-
-		out = append(out, protocol.CodeLens{
-			Range: protocol.Range{Start: at, End: s.pos(file, syntax.Position{Line: lens.Pos.Line, Col: lens.Pos.Col + 1})},
-			Command: protocol.Command{
-				Title: "pack test", Command: CommandPackTest, Arguments: []protocol.LSPAny{s.lensArgument(target)},
-			},
-		})
-	}
-
-	return out, nil
-}
-
-// lensArgument is the test file as the command's argument on the wire: a
-// JSON string, not a Go-quoted one.
-func (s *Session) lensArgument(target string) protocol.LSPAny {
-	raw, err := json.Marshal(target)
-	if err != nil {
-		return protocol.LSPAny(`""`)
-	}
-
-	return protocol.LSPAny(raw)
 }
 
 // ExecuteCommand runs «pack test» and shows the verdict.
@@ -645,7 +618,7 @@ func (s *Session) pos(file string, at syntax.Position) protocol.Position {
 // on the wire, bytes in the parser).
 func (s *Session) at(params protocol.TextDocumentPositionParams) (string, syntax.Position, bool) {
 	file := s.path(params.TextDocument.URI)
-	if _, known := s.ws.Index(file); !known {
+	if _, known := s.ws.indexed(file); !known {
 		return "", syntax.Position{}, false
 	}
 
@@ -678,9 +651,20 @@ func (s *Session) encode(file string, tokens []Token) []uint32 {
 		start := s.encoding.offset(line, tok.Start)
 		end := s.encoding.offset(line, tok.End)
 
+		// The wire's lines are 0-based; the parser's are 1-based. The
+		// start is a delta from the previous token on the same line and
+		// absolute on a new one: taken from the previous line's last
+		// token, the first token of every line landed on column 0 with
+		// its own length and split the identifier it sat in.
+		deltaLine := tok.Line - 1 - prevLine
+		deltaStart := start
+
+		if deltaLine == 0 {
+			deltaStart -= prevStart
+		}
+
 		out = append(out,
-			// The wire's lines are 0-based; the parser's are 1-based.
-			wire32(tok.Line-1-prevLine), wire32(start-prevStart), wire32(max(end-start, 1)),
+			wire32(deltaLine), wire32(deltaStart), wire32(max(end-start, 1)),
 			uint32(tok.Type), 0,
 		)
 		prevLine, prevStart = tok.Line-1, start
@@ -717,6 +701,23 @@ func wire32(v int32) uint32 {
 
 	return uint32(v)
 }
+
+// StubRequest is the custom request of a client that holds no stub files
+// (the web editor): a stub document's text.
+const StubRequest = "stroppy/stub"
+
+// Stub is a stub document's text; an error for any other document.
+func (s *Session) Stub(_ context.Context, params *protocol.TextDocumentIdentifier) (string, error) {
+	text := s.ws.stubText(s.path(params.URI))
+	if text == "" {
+		return "", fmt.Errorf("%w: %s", ErrNoStub, params.URI)
+	}
+
+	return text, nil
+}
+
+// ErrNoStub is a stub request for a document that is no stub.
+var ErrNoStub = errors.New("lsp: no stub")
 
 // LockedLinesRequest is the custom request of a client that draws the
 // platform's locked lines as whole virtual lines (a view zone): the inlay

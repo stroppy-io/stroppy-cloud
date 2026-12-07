@@ -6,7 +6,7 @@ import type { ReactNode } from 'react'
 const getStyles = (theme: GrafanaTheme2) => ({
   dl: css({
     display: 'grid',
-    gridTemplateColumns: 'minmax(96px, max-content) 1fr',
+    gridTemplateColumns: 'fit-content(45%) minmax(0, 1fr)',
     gap: theme.spacing(0.75, 2),
     margin: 0,
     alignItems: 'baseline',
@@ -14,7 +14,8 @@ const getStyles = (theme: GrafanaTheme2) => ({
   dt: css({
     color: theme.colors.text.secondary,
     fontSize: theme.typography.bodySmall.fontSize,
-    whiteSpace: 'nowrap',
+    minWidth: 0,
+    overflowWrap: 'anywhere',
   }),
   dd: css({ margin: 0, minWidth: 0, overflowWrap: 'anywhere' }),
   section: css({ display: 'flex', flexDirection: 'column', gap: theme.spacing(1) }),

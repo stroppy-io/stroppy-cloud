@@ -1,0 +1,51 @@
+load("@stand", "link", "role")
+load("@testing", "t")
+load("ydb.star", "ydb")
+
+_step = step("run", expected = seconds(1))
+_measure = measure("m", unit = "ms", better = "lower")
+
+
+def _stand(i, env):
+    items = ydb.stand(i, env, struct(data_gb = i.data_gb))
+    runner = role("runner", size = "xs", generator = True)
+    return items + [runner, link(runner, ydb.client(items, i))]
+
+
+def _run(ctx, i, st):
+    ctx.step(_step)
+
+
+_fixture = test(
+    "fixture",
+    inputs = ydb.inputs + [input.int("data_gb", min = 0, default = 3)],
+    stand = _stand,
+    steps = [_step],
+    measures = [_measure],
+    run = _run,
+)
+
+
+def test_storage_floor_and_compute_endpoint():
+    st = t.stand(_fixture)
+    t.eq(len(st.db.all()), 1)
+    t.eq(st.db.first().disk("data").gb, 100.0)
+    compute = st.db_compute.first()
+    t.eq(compute.disk("data").gb, 20.0)
+    t.eq(ydb.url(st, struct(database_path = "/Root/stroppy")), "grpc://%s:2136/Root/stroppy" % compute.ip)
+
+
+def test_block_4_2_spreads_redundancy_over_storage_only():
+    st = t.stand(_fixture, inputs = {
+        "fault_tolerance": "block-4-2",
+        "storage_nodes": 8,
+        "database_nodes": 2,
+        "pdisks_per_node": 2,
+        "data_gb": 1001,
+    })
+    t.eq(len(st.db.all()), 8)
+    for m in st.db.all():
+        t.eq(m.disk("data").gb, 188.0)
+    t.eq(len(st.db_compute.all()), 2)
+    for m in st.db_compute.all():
+        t.eq(m.disk("data").gb, 20.0)

@@ -7,6 +7,8 @@ import { RelativeTime } from '@components/RelativeTime'
 import { ErrorsPanel, LatencyPanel } from '@components/report/RunResultPanels'
 import { RunSetup } from '@components/report/RunSetup'
 import { headlineLatency, type ResultSegment } from '@components/report/segment-metrics'
+import { PackRunPage } from '@components/runs/detail/PackRunPage'
+import type { PackResultsSearch } from '@components/runs/detail/pack-run-view'
 import { TopologyMini } from '@components/runs/topology/TopologyView'
 import { StatusBadge } from '@components/StatusBadge'
 import { css } from '@emotion/css'
@@ -16,6 +18,7 @@ import { formatMetric } from '@helpers/format'
 import { isTerminal } from '@helpers/run-status'
 import { topologyText } from '@helpers/topology'
 import { useRun } from '@hooks/useRun'
+import { useTelemetryRange } from '@hooks/useTelemetryRange'
 import { useTenant } from '@hooks/useTenant'
 import { useTopic } from '@hooks/useTopic'
 import { useQuery } from '@tanstack/react-query'
@@ -138,12 +141,22 @@ function ResultStats({ run }: { run: Run }) {
   )
 }
 
-export function RunOverviewTab({ id }: { id: string }) {
+export function RunOverviewTab({
+  id,
+  search,
+  onSearchChange,
+}: {
+  id: string
+  search: PackResultsSearch
+  onSearchChange: (next: Partial<PackResultsSearch>) => void
+}) {
   const styles = useStyles2(getStyles)
   const { t } = useTranslation()
   const { slug } = useTenant()
   const runQ = useRun(slug, id)
   const run = runQ.data
+  // A package run shows its pages in the window the telemetry tabs share.
+  const range = useTelemetryRange(slug, id, search, onSearchChange)
   const terminal = isTerminal(run?.status)
   const ov = useQuery({
     ...runQueries.overview(slug, id),
@@ -210,64 +223,85 @@ export function RunOverviewTab({ id }: { id: string }) {
             )}
           </Alert>
         )}
-        <ResultStats run={run} />
-        <RunActivity run={run} />
-        <section className={styles.panel}>
-          <LatencyPanel segments={run.result?.segments as ResultSegment[] | undefined} />
-          <ErrorsPanel
-            segments={run.result?.segments as ResultSegment[] | undefined}
-            logsLink={() => (
-              <AppLink
-                to="/t/$slug/runs/$id/logs"
-                params={{ slug, id: run.id }}
-                // Errors of the client and the database alike: database lines
-                // carry no segment, so the level alone narrows them.
-                search={{ level: ['error', 'warn'] }}
-              >
-                {t('report.errors.openLogs')}
-              </AppLink>
+        {run.pack && (
+          <PackRunPage
+            slug={slug}
+            id={id}
+            surface="overview"
+            selection={search.pageTabs}
+            onSelect={(next) => onSearchChange({ pageTabs: next })}
+            start={range.start}
+            end={range.end}
+            height={280}
+            timeline="below"
+            onStepWindow={(window) => onSearchChange(window)}
+          />
+        )}
+        {/* The panels below read the legacy workload report; a package run has none. */}
+        {!run.pack && <ResultStats run={run} />}
+        {!run.pack && <RunActivity run={run} />}
+        {!run.pack && (
+          <section className={styles.panel}>
+            <LatencyPanel segments={run.result?.segments as ResultSegment[] | undefined} />
+            <ErrorsPanel
+              segments={run.result?.segments as ResultSegment[] | undefined}
+              logsLink={() => (
+                <AppLink
+                  to="/t/$slug/runs/$id/logs"
+                  params={{ slug, id: run.id }}
+                  // Errors of the client and the database alike: database lines
+                  // carry no segment, so the level alone narrows them.
+                  search={{ level: ['error', 'warn'] }}
+                >
+                  {t('report.errors.openLogs')}
+                </AppLink>
+              )}
+            />
+            {run.snapshot.database && run.snapshot.workload && (
+              <RunSetup
+                kind={run.snapshot.database.kind}
+                version={run.snapshot.database.version}
+                params={run.snapshot.database.params as Record<string, unknown> | undefined}
+                topology={topologyText(run.summary?.topology)}
+                provider={run.snapshot.provider_profile.name}
+                machines={run.snapshot.machines}
+                tuning={run.snapshot.tuning}
+                segments={run.snapshot.workload.segments}
+              />
             )}
-          />
-          <RunSetup
-            kind={run.snapshot.database.kind}
-            version={run.snapshot.database.version}
-            params={run.snapshot.database.params as Record<string, unknown> | undefined}
-            topology={topologyText(run.summary?.topology)}
-            provider={run.snapshot.provider_profile.name}
-            machines={run.snapshot.machines}
-            tuning={run.snapshot.tuning}
-            segments={run.snapshot.workload.segments}
-          />
-        </section>
+          </section>
+        )}
         {o.connectivity && <ConnectivityPanel runId={run.id} check={o.connectivity} />}
-        <section className={styles.panel}>
-          <Stack direction="column" gap={2}>
-            <SectionTitle
-              right={
-                <span className={styles.sourceRow}>
-                  <Badge
-                    text={t(`common.status.${o.source}`)}
-                    color={
-                      o.source === 'live'
-                        ? 'green'
-                        : o.source === 'persisted'
-                          ? 'darkgrey'
-                          : 'orange'
-                    }
-                    icon={o.source === 'live' ? 'sync' : undefined}
-                  />
-                  <span>
-                    {t('runs.overview.observed')}{' '}
-                    <RelativeTime value={o.observed_at} refresh={5000} />
+        {!run.pack && (
+          <section className={styles.panel}>
+            <Stack direction="column" gap={2}>
+              <SectionTitle
+                right={
+                  <span className={styles.sourceRow}>
+                    <Badge
+                      text={t(`common.status.${o.source}`)}
+                      color={
+                        o.source === 'live'
+                          ? 'green'
+                          : o.source === 'persisted'
+                            ? 'darkgrey'
+                            : 'orange'
+                      }
+                      icon={o.source === 'live' ? 'sync' : undefined}
+                    />
+                    <span>
+                      {t('runs.overview.observed')}{' '}
+                      <RelativeTime value={o.observed_at} refresh={5000} />
+                    </span>
                   </span>
-                </span>
-              }
-            >
-              {t('runs.overview.phases')}
-            </SectionTitle>
-            <PhaseTimeline phases={o.phases} />
-          </Stack>
-        </section>
+                }
+              >
+                {t('runs.overview.phases')}
+              </SectionTitle>
+              <PhaseTimeline phases={o.phases} slug={slug} id={id} terminal={terminal} />
+            </Stack>
+          </section>
+        )}
         <section>
           <Stack direction="column" gap={1}>
             <SectionTitle
@@ -333,7 +367,11 @@ export function RunOverviewTab({ id }: { id: string }) {
         </Stack>
       </div>
       <aside className={styles.side}>
-        <RunSidebar run={run} />
+        <RunSidebar
+          run={run}
+          pageTabs={search.pageTabs}
+          onSelect={(next) => onSearchChange({ pageTabs: next })}
+        />
       </aside>
     </div>
   )

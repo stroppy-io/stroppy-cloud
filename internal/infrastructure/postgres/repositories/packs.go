@@ -54,7 +54,14 @@ func (r *PackRepo) Package(
 		return packages.Package{}, false, infraf("packs: releases: %v", err)
 	}
 
-	return packageOf(row.Owner, row.Name, row.TenantID, releaseSummaries(vers)), true, nil
+	facts := make([]releaseFacts, 0, len(vers))
+	for i := range vers {
+		facts = append(facts, releaseFacts{
+			Prerelease: vers[i].Prerelease, Yanked: vers[i].YankedAt != nil, Manifest: vers[i].Manifest,
+		})
+	}
+
+	return packageOf(row.Owner, row.Name, row.TenantID, releaseSummaries(vers), descriptionOf(facts)), true, nil
 }
 
 // visible is the area rule for reads: the shared area is everyone's; a
@@ -115,7 +122,16 @@ func (r *PackRepo) assemble(ctx context.Context, rows []packageRow) ([]packages.
 
 	out := make([]packages.Package, 0, len(rows))
 	for _, row := range rows {
-		out = append(out, packageOf(row.Owner, row.Name, row.TenantID, summaries(byPkg[row.Owner+"/"+row.Name])))
+		releases := byPkg[row.Owner+"/"+row.Name]
+
+		facts := make([]releaseFacts, 0, len(releases))
+		for i := range releases {
+			facts = append(facts, releaseFacts{
+				Prerelease: releases[i].Prerelease, Yanked: releases[i].YankedAt != nil, Manifest: releases[i].Manifest,
+			})
+		}
+
+		out = append(out, packageOf(row.Owner, row.Name, row.TenantID, summaries(releases), descriptionOf(facts)))
 	}
 
 	return out, nil
@@ -149,7 +165,8 @@ func (r *PackRepo) PutRelease(ctx context.Context, release packages.Release) err
 	err = r.q.PutPackRelease(ctx, db.PutPackReleaseParams{
 		ID: release.ID, Owner: release.Owner, Name: release.Name, Version: release.Version,
 		Prerelease: release.Prerelease, Abi: int32(release.ABI),
-		Manifest: manifest, Tests: tests, Files: files, Closure: closure, CreatedBy: release.CreatedBy,
+		Manifest: manifest, Tests: tests, Files: files, Closure: closure,
+		ClosureSha256: release.ClosureSHA256, CreatedBy: release.CreatedBy,
 	})
 	if isUnique(err) {
 		return packages.ErrPublished
@@ -170,6 +187,32 @@ func (r *PackRepo) Release(ctx context.Context, owner, name, ver string) (packag
 		}
 
 		return packages.Release{}, false, infraf("packs: release: %v", err)
+	}
+
+	out, err := releaseOf(db.PackReleasesRow(row))
+
+	return out, err == nil, err
+}
+
+func (r *PackRepo) ReleaseByClosure(
+	ctx context.Context, tenantID *uuid.UUID, sha string,
+) (packages.Release, bool, error) {
+	row, err := r.q.PackReleaseByClosure(ctx, sha)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return packages.Release{}, false, nil
+		}
+
+		return packages.Release{}, false, infraf("packs: release by closure: %v", err)
+	}
+
+	pkg, err := r.q.PackPackage(ctx, db.PackPackageParams{Owner: row.Owner, Name: row.Name})
+	if err != nil {
+		return packages.Release{}, false, infraf("packs: package of a closure: %v", err)
+	}
+
+	if !visible(pkg.TenantID, tenantID) {
+		return packages.Release{}, false, nil
 	}
 
 	out, err := releaseOf(db.PackReleasesRow(row))
@@ -230,18 +273,57 @@ func releaseOf(row db.PackReleasesRow) (packages.Release, error) {
 
 	return packages.Release{
 		ID: row.ID, Owner: row.Owner, Name: row.Name, Version: row.Version, Prerelease: row.Prerelease, ABI: int(row.Abi),
-		Manifest: &manifest, Tests: tests, Files: files, Closure: closure, CreatedBy: row.CreatedBy, CreatedAt: row.CreatedAt,
+		Manifest: &manifest, Tests: tests, Files: files, Closure: closure, ClosureSHA256: row.ClosureSha256,
+		CreatedBy: row.CreatedBy, CreatedAt: row.CreatedAt,
 		YankedAt: row.YankedAt, YankReason: row.YankReason,
 	}, nil
 }
 
-func packageOf(owner, name string, tenantID *uuid.UUID, vers []packages.VersionSummary) packages.Package {
+// releaseFacts is what the choice of a package's description needs of a
+// release row, whichever query produced it.
+type releaseFacts struct {
+	Prerelease bool
+	Yanked     bool
+	Manifest   json.RawMessage
+}
+
+// descriptionOf is the description the package shows: its latest release's
+// (the same choice as Latest: a release that is not yanked), else the
+// newest release's; empty when there is none.
+func descriptionOf(rows []releaseFacts) string {
+	if len(rows) == 0 {
+		return ""
+	}
+
+	chosen := rows[0]
+	for _, row := range rows {
+		if !row.Prerelease && !row.Yanked {
+			chosen = row
+
+			break
+		}
+	}
+
+	var manifest struct {
+		Description string `json:"description"`
+	}
+
+	if err := json.Unmarshal(chosen.Manifest, &manifest); err != nil {
+		return ""
+	}
+
+	return manifest.Description
+}
+
+func packageOf(
+	owner, name string, tenantID *uuid.UUID, vers []packages.VersionSummary, description string,
+) packages.Package {
 	scope := packages.ScopeTenant
 	if tenantID == nil {
 		scope = packages.ScopeShared
 	}
 
-	pkg := packages.Package{Owner: owner, Name: name, Scope: scope, Versions: vers}
+	pkg := packages.Package{Owner: owner, Name: name, Scope: scope, Description: description, Versions: vers}
 	for _, v := range vers {
 		if !v.Prerelease && !v.Yanked {
 			pkg.Latest = v.Version

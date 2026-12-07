@@ -24,6 +24,7 @@ import (
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/path"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/resolve"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/version"
+	"github.com/stroppy-io/stroppy-cloud/pipelines/spec"
 )
 
 // Audit target kind of a package.
@@ -86,10 +87,14 @@ type Release struct {
 	Tests      []*abi.TestManifest
 	Files      map[string]FileInfo
 	Closure    map[string]PinnedModule
-	CreatedBy  *uuid.UUID
-	CreatedAt  time.Time
-	YankedAt   *time.Time
-	YankReason string
+	// ClosureSHA256 is the digest of the release's closure document: what a
+	// run pins and what the closures door serves it by. Empty on a release
+	// stored before the digest existed.
+	ClosureSHA256 string
+	CreatedBy     *uuid.UUID
+	CreatedAt     time.Time
+	YankedAt      *time.Time
+	YankReason    string
 }
 
 // Yanked reports whether the version was yanked.
@@ -108,11 +113,13 @@ type VersionSummary struct {
 
 // Package is a package with its versions, newest first.
 type Package struct {
-	Owner    string
-	Name     string
-	Scope    Scope
-	Latest   string
-	Versions []VersionSummary
+	Owner  string
+	Name   string
+	Scope  Scope
+	Latest string
+	// Description is the latest release's (pack.star description=).
+	Description string
+	Versions    []VersionSummary
 }
 
 // PublishOutcome is the verdict of a publish.
@@ -136,6 +143,9 @@ type Repository interface {
 	AllPackages(ctx context.Context) ([]Package, error)
 	PutRelease(ctx context.Context, r Release) error
 	Release(ctx context.Context, owner, name, ver string) (Release, bool, error)
+	// ReleaseByClosure reads the release whose closure document has this
+	// digest, under the viewer's area rule.
+	ReleaseByClosure(ctx context.Context, tenantID *uuid.UUID, sha string) (Release, bool, error)
 	Releases(ctx context.Context, owner, name string) ([]Release, error)
 	Yank(ctx context.Context, owner, name, ver, reason string) (bool, error)
 }
@@ -150,8 +160,9 @@ type Blobs interface {
 type Executor interface {
 	// Evaluate runs the publish-time pass over the closure.
 	Evaluate(ctx context.Context, closure host.Closure, pkg version.Module) (*host.EvalResult, error)
-	// Test runs the package's *_test.star.
-	Test(ctx context.Context, closure host.Closure, pkg version.Module) (*host.TestResult, error)
+	// Test runs the selected cases of the package's *_test.star (all of
+	// them when the selection is empty).
+	Test(ctx context.Context, closure host.Closure, pkg version.Module, selection host.Selection) (*host.TestResult, error)
 }
 
 // Access resolves the caller's role in a tenant, the platform admin flag
@@ -330,7 +341,7 @@ func (s *Service) Publish(
 		return nil, resolveErr(err)
 	}
 
-	out, manifests, err := s.evaluate(ctx, closure.Closure, pkg, true)
+	out, manifests, err := s.evaluate(ctx, closure.Closure, pkg, true, nil)
 	if err != nil || out.Error != "" {
 		return out, err
 	}
@@ -411,10 +422,12 @@ func resolveErr(err error) error {
 }
 
 // Check runs the publication checks over files as the editor holds them,
-// and the package's tests when asked, without storing anything: the
-// live pass of the editor, the same rules as a publish.
+// and the selected tests when asked (every case when the selection is
+// empty), without storing anything: the live pass of the editor, the same
+// rules as a publish.
 func (s *Service) Check(
-	ctx context.Context, actor auth.Actor, tenantID *uuid.UUID, files map[string]host.File, runTests bool,
+	ctx context.Context, tenantID *uuid.UUID, files map[string]host.File,
+	runTests bool, selection host.Selection,
 ) (*PublishOutcome, error) {
 	if err := normalize(files); err != nil {
 		return nil, err
@@ -426,10 +439,11 @@ func (s *Service) Check(
 	}
 
 	owner, name, _ := strings.Cut(manifest.Name, "/")
-	if err := s.authorize(ctx, actor, tenantID, owner, "checking"); err != nil {
-		return nil, err
-	}
 
+	// A check never writes, so it is every member's, whatever area the
+	// files name: the editor of a shared package runs its tests read-only,
+	// and the resolver's source already keeps a tenant to what it sees.
+	// Publishing is the door the area rule guards.
 	if err := manifest.Check(); err != nil {
 		return nil, manifestErr(err)
 	}
@@ -442,7 +456,7 @@ func (s *Service) Check(
 		return nil, resolveErr(err)
 	}
 
-	out, _, err := s.evaluate(ctx, closure.Closure, pkg, runTests)
+	out, _, err := s.evaluate(ctx, closure.Closure, pkg, runTests, selection)
 	if err != nil {
 		return nil, err
 	}
@@ -477,10 +491,11 @@ func unchecked(diags []check.Diagnostic) string {
 	return ""
 }
 
-// evaluate runs the publish-time pass and, when asked, the package's
-// tests; the outcome is not OK when a check or a test failed.
+// evaluate runs the publish-time pass and, when asked, the selected tests
+// of the package (all of them for an empty selection); the outcome is not
+// OK when a check or a test failed.
 func (s *Service) evaluate(
-	ctx context.Context, closure host.Closure, pkg version.Module, runTests bool,
+	ctx context.Context, closure host.Closure, pkg version.Module, runTests bool, selection host.Selection,
 ) (*PublishOutcome, []*abi.TestManifest, error) {
 	out := &PublishOutcome{}
 
@@ -512,7 +527,7 @@ func (s *Service) evaluate(
 		return out, nil, nil
 	}
 
-	tests, err := s.exec.Test(ctx, closure, pkg)
+	tests, err := s.exec.Test(ctx, closure, pkg, selection)
 	if errors.Is(err, packexec.ErrWorkerDied) {
 		return outOfMemory(), nil, nil
 	}
@@ -649,6 +664,13 @@ func (s *Service) store(
 		ABI: manifest.ABI, Manifest: manifest, Tests: tests, Closure: pin(result.Closure),
 		Files: map[string]FileInfo{},
 	}
+
+	digest, err := closureDigest(release.Closure)
+	if err != nil {
+		return Release{}, errs.Wrap(errs.CodeInternal, "closure", err)
+	}
+
+	release.ClosureSHA256 = digest
 
 	if actor.UserID != uuid.Nil {
 		creator := actor.UserID
@@ -828,6 +850,45 @@ func (s *Service) ClosureFiles(ctx context.Context, pinned map[string]PinnedModu
 	return closure, nil
 }
 
+// Open reads an immutable asset whose hash was taken from an already authorized release.
+func (s *Service) Open(ctx context.Context, sha string) ([]byte, error) {
+	return s.blobs.Open(ctx, sha)
+}
+
+// ClosureDocument is what a run's interpreter fetches: the closure a digest
+// names, with every file's content, under the viewer's area rule (the shared
+// area and the tenant's own). The document is verified before it leaves —
+// its digest, then every file's hash and size — the checks the run repeats.
+func (s *Service) ClosureDocument(ctx context.Context, tenantID *uuid.UUID, sha string) (*spec.Closure, error) {
+	release, ok, err := s.repo.ReleaseByClosure(ctx, tenantID, sha)
+	if err != nil {
+		return nil, err
+	}
+
+	if !ok || release.ClosureSHA256 != sha {
+		return nil, errs.NotFound(sha).Because("closure_not_found")
+	}
+
+	files, err := s.ClosureFiles(ctx, release.Closure)
+	if err != nil {
+		return nil, errs.Wrap(errs.CodeInternal, "closure files", err)
+	}
+
+	document := documentOf(files)
+
+	digest, err := document.Digest()
+	if err != nil || digest != sha {
+		return nil, errs.Wrap(errs.CodeInternal, "closure digest",
+			fmt.Errorf("%w: %s is %s", ErrClosureUnavailable, sha, digest))
+	}
+
+	if err := document.Verify(); err != nil {
+		return nil, errs.Wrap(errs.CodeInternal, "closure verify", err)
+	}
+
+	return document, nil
+}
+
 // List is what a viewer sees: the shared area and, for a tenant, its own.
 func (s *Service) List(ctx context.Context, tenantID *uuid.UUID) ([]Package, error) {
 	return s.repo.Packages(ctx, tenantID)
@@ -848,6 +909,33 @@ func (s *Service) Get(ctx context.Context, tenantID *uuid.UUID, owner, name stri
 	}
 
 	return pkg, nil
+}
+
+// LatestRelease resolves a major line to its newest visible, non-yanked stable release.
+func (s *Service) LatestRelease(ctx context.Context, tenantID *uuid.UUID, module version.Module) (Release, error) {
+	available, err := s.Source(tenantID).Versions(ctx, module)
+	if errors.Is(err, resolve.ErrNotFound) {
+		return Release{}, errs.NotFound(module.String()).Because("pack_not_found")
+	}
+
+	if err != nil {
+		return Release{}, err
+	}
+
+	var best version.Version
+
+	found := false
+	for _, ver := range available {
+		if ver.IsRelease() && (!found || best.Less(ver)) {
+			best, found = ver, true
+		}
+	}
+
+	if !found {
+		return Release{}, errs.NotFound(module.String()).Because("pack_not_found")
+	}
+
+	return s.ReleaseOf(ctx, tenantID, module.Owner, module.Name, best.String())
 }
 
 // ReleaseOf is one version, if the viewer sees its package.

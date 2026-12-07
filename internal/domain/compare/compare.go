@@ -6,7 +6,9 @@ package compare
 import (
 	"context"
 	"encoding/json"
-	"sort"
+	"maps"
+	"math"
+	"slices"
 	"strings"
 	"time"
 
@@ -18,6 +20,12 @@ import (
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/library"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/run"
 )
+
+const percentScale = 100
+
+// DefaultDeadbandPct is the contract's default of `deadband_pct`: what a
+// request that names none gets. A named zero is no tolerance at all.
+const DefaultDeadbandPct = 1
 
 // Request is what to compare.
 type Request struct {
@@ -113,31 +121,37 @@ func (s *Service) Compare(ctx context.Context, actor auth.Actor, tenantID uuid.U
 // Build compares already loaded runs; the first is the baseline unless
 // the request names one.
 func Build(runs []run.Run, req Request, cat *catalog.Catalog) Comparison {
-	baseline := runs[0]
+	// The runs are read through pointers: a run is heavy to copy per row.
+	loaded := make([]*run.Run, len(runs))
+
+	for i := range runs {
+		loaded[i] = &runs[i]
+	}
+
+	baseline := loaded[0]
 	if req.BaselineID != nil {
-		for _, r := range runs {
+		for _, r := range loaded {
 			if r.ID == *req.BaselineID {
 				baseline = r
 			}
 		}
 	}
-	deadband := req.DeadbandPct
-	if deadband <= 0 {
-		deadband = 2
-	}
 	out := Comparison{BaselineID: baseline.ID, SpecDiff: map[string]map[uuid.UUID][]library.Change{}}
 	keys := req.MetricKeys
 	if len(keys) == 0 {
 		seen := map[string]bool{}
-		for _, r := range runs {
-			for k := range r.Summary.Headline {
-				if !seen[k] {
-					seen[k] = true
-					keys = append(keys, k)
-				}
+
+		for _, r := range loaded {
+			for key := range maps.Keys(r.Summary.Headline) {
+				seen[key] = true
+			}
+
+			for key := range maps.Keys(r.Summary.PackageMeasures) {
+				seen[key] = true
 			}
 		}
-		sort.Strings(keys)
+
+		keys = slices.Sorted(maps.Keys(seen))
 	}
 	defs := map[string]catalog.Metric{}
 	if cat != nil {
@@ -146,7 +160,7 @@ func Build(runs []run.Run, req Request, cat *catalog.Catalog) Comparison {
 		}
 	}
 	verdicts := map[uuid.UUID]*VerdictCounts{}
-	for _, r := range runs {
+	for _, r := range loaded {
 		verdicts[r.ID] = &VerdictCounts{}
 	}
 	for _, k := range keys {
@@ -154,62 +168,133 @@ func Build(runs []run.Run, req Request, cat *catalog.Catalog) Comparison {
 		if !ok {
 			def = catalog.Metric{Key: k, Title: k, HigherIsBetter: !lowerIsBetter(k)}
 		}
+
+		def = comparedMetric(k, baseline, loaded, def)
 		row := MetricRow{Metric: def}
-		base, baseOK := baseline.Summary.Headline[k]
-		for _, r := range runs {
-			v, ok := r.Summary.Headline[k]
-			c := Cell{RunID: r.ID, Present: ok, Value: v}
+
+		base, baseOK := comparedValue(baseline, def)
+		for _, candidate := range loaded {
+			value, present := comparedValue(candidate, def)
+
+			cell := Cell{RunID: candidate.ID, Present: present, Value: value}
 			switch {
-			case r.ID == baseline.ID:
-				c.Verdict = "baseline"
-				if !ok {
-					c.Verdict = "missing"
+			case candidate.ID == baseline.ID:
+				cell.Verdict = "baseline"
+				if !present {
+					cell.Verdict = "missing"
 				}
-			case !ok || !baseOK:
-				c.Verdict = "missing"
-				verdicts[r.ID].Missing++
+			case !present || !baseOK || (base == 0 && value != 0):
+				cell.Verdict = "missing"
+				verdicts[candidate.ID].Missing++
 			default:
-				c.Verdict = verdictOf(def.HigherIsBetter, v, base, deadband)
+				cell.Verdict = verdictOf(def.HigherIsBetter, value, base, req.DeadbandPct)
 				if base != 0 {
-					d := (v - base) / base * 100
-					c.DiffPct = &d
+					d := (value - base) / math.Abs(base) * percentScale
+					if !math.IsInf(d, 0) {
+						cell.DiffPct = &d
+					}
 				}
-				switch c.Verdict {
+
+				switch cell.Verdict {
 				case "better":
-					verdicts[r.ID].Better++
+					verdicts[candidate.ID].Better++
 				case "worse":
-					verdicts[r.ID].Worse++
+					verdicts[candidate.ID].Worse++
 				default:
-					verdicts[r.ID].Same++
+					verdicts[candidate.ID].Same++
 				}
 			}
-			row.Cells = append(row.Cells, c)
+
+			row.Cells = append(row.Cells, cell)
 		}
 		out.Metrics = append(out.Metrics, row)
 	}
-	for _, r := range runs {
-		out.Columns = append(out.Columns, Column{Run: r, Verdict: *verdicts[r.ID]})
+
+	for _, r := range loaded {
+		out.Columns = append(out.Columns, Column{Run: *r, Verdict: *verdicts[r.ID]})
 	}
 	for section, of := range sections {
 		diffs := map[uuid.UUID][]library.Change{}
-		baseRaw := of(baseline)
-		for _, r := range runs {
-			if r.ID == baseline.ID {
+
+		baseRaw := of(*baseline)
+		for _, other := range loaded {
+			if other.ID == baseline.ID {
 				continue
 			}
-			changes, err := library.Diff(baseRaw, of(r))
+
+			changes, err := library.Diff(baseRaw, of(*other))
 			if err != nil {
 				continue
 			}
-			diffs[r.ID] = changes
+
+			diffs[other.ID] = changes
 		}
 		out.SpecDiff[section] = diffs
 	}
 	return out
 }
 
-// sections are the compared parts of the snapshot.
+// The baseline's declared metadata defines the row. Do not reuse a
+// catalog direction for a package merely because it chose the same key.
+// betterHigher is what a package measure declares when a greater value is
+// the better one.
+const betterHigher = "higher"
+
+func comparedMetric(key string, baseline *run.Run, runs []*run.Run, legacy catalog.Metric) catalog.Metric {
+	if measure, ok := baseline.Summary.PackageMeasures[key]; ok {
+		return packageMetric(key, measure)
+	}
+
+	if _, ok := baseline.Summary.Headline[key]; ok {
+		return legacy
+	}
+
+	for _, r := range runs {
+		if measure, declared := r.Summary.PackageMeasures[key]; declared {
+			return packageMetric(key, measure)
+		}
+	}
+
+	return legacy
+}
+
+// packageMetric is the catalog's row of a measure a package recorded.
+func packageMetric(key string, measure run.PackMeasureResult) catalog.Metric {
+	return catalog.Metric{Key: key, Title: key, Unit: measure.Unit, HigherIsBetter: measure.Better == betterHigher}
+}
+
+func comparedValue(row *run.Run, metric catalog.Metric) (float64, bool) {
+	if measure, ok := row.Summary.PackageMeasures[metric.Key]; ok {
+		if measure.Unit != metric.Unit || (measure.Better == betterHigher) != metric.HigherIsBetter {
+			return 0, false
+		}
+
+		return measure.Value, true
+	}
+
+	value, ok := row.Summary.Headline[metric.Key]
+
+	return value, ok
+}
+
+// sections are the compared parts of the snapshot: the old path's database,
+// workload, sizes, configs and machines; a package run's pinned test with
+// its closure and its launch inputs.
 var sections = map[string]func(run.Run) json.RawMessage{
+	"package": func(r run.Run) json.RawMessage {
+		if r.Snapshot.Pack == nil {
+			return none()
+		}
+
+		return encode(map[string]string{"test": r.Snapshot.Pack.Test, "closure_sha256": r.Snapshot.Pack.ClosureSHA256})
+	},
+	"inputs": func(r run.Run) json.RawMessage {
+		if r.Snapshot.Pack == nil {
+			return none()
+		}
+
+		return encode(r.Snapshot.Pack.VisibleInputs)
+	},
 	"database": func(r run.Run) json.RawMessage {
 		b, _ := json.Marshal(map[string]any{"kind": r.Snapshot.Database.Kind, "version": r.Snapshot.Database.Version, "image": r.Snapshot.Database.Image, "params": r.Snapshot.Database.Params}) //nolint:errcheck // struct
 		return b
@@ -232,20 +317,31 @@ var sections = map[string]func(run.Run) json.RawMessage{
 	},
 }
 
-func verdictOf(higherIsBetter bool, v, base, deadbandPct float64) string {
-	if base == 0 {
-		if v == base {
-			return "same"
-		}
-		return "missing"
+// none is the section of a run that has none.
+func none() json.RawMessage {
+	return json.RawMessage(`{}`)
+}
+
+// encode is a map of strings as JSON, or nothing should it fail.
+func encode[M ~map[string]string](values M) json.RawMessage {
+	raw, err := json.Marshal(values)
+	if err != nil {
+		return nil
 	}
-	diff := (v - base) / base * 100
-	if diff > -deadbandPct && diff < deadbandPct {
+
+	return raw
+}
+
+func verdictOf(higherIsBetter bool, value, base, deadbandPct float64) string {
+	bound := math.Abs(base) * (deadbandPct / percentScale)
+	if value == base || (value >= base-bound && value <= base+bound) {
 		return "same"
 	}
-	if (diff > 0) == higherIsBetter {
+
+	if (value > base) == higherIsBetter {
 		return "better"
 	}
+
 	return "worse"
 }
 
@@ -257,6 +353,7 @@ func lowerIsBetter(key string) bool {
 	if i := strings.LastIndexByte(key, '.'); i >= 0 {
 		key = key[i+1:]
 	}
+
 	switch {
 	case strings.Contains(key, "failed") || strings.Contains(key, "error") || strings.Contains(key, "retry"):
 		return true

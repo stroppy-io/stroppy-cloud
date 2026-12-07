@@ -11,6 +11,7 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 	"go.temporal.io/sdk/testsuite"
+	"go.temporal.io/sdk/worker"
 	"go.temporal.io/sdk/workflow"
 
 	"github.com/graphene-ci/library/docker/dockertest"
@@ -24,6 +25,13 @@ import (
 	"github.com/stroppy-io/stroppy-cloud/pipelines/internal/provision"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/spec"
 )
+
+// simDeadlock is the wall time a workflow task of a simulation may take
+// before Temporal's deadlock detector fires. The production default is one
+// second; a virtual-time run under a loaded race runner takes longer per
+// turn, and a real blocking call still fails, at the environment's own test
+// timeout.
+const simDeadlock = 10 * time.Second
 
 // Simulated run of the whole stroppy-run workflow on Graphene's pipelinetest:
 // Crossplane objects are k8stest fixtures that turn Ready in virtual time,
@@ -109,7 +117,7 @@ func pipelinetestWorkflow(s *sim) func(workflow.Context, spec.Run) (spec.Result,
 func newSim(t *testing.T) *sim {
 	t.Helper()
 	var suite testsuite.WorkflowTestSuite
-	w := pipelinetest.Install(t, suite.NewTestWorkflowEnvironment())
+	w := pipelinetest.Install(t, suite.NewTestWorkflowEnvironment(), worker.Options{DeadlockDetectionTimeout: simDeadlock})
 	s := &sim{w: w, objects: k8stest.Install(w)}
 	dockertest.Install(w, "28.5.2")
 	// Automatic disk preparation is infrastructure plumbing; explicit host steps

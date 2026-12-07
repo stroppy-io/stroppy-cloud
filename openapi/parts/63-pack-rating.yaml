@@ -1,0 +1,110 @@
+paths:
+  /api/v1/t/{slug}/packs/rating:
+    get:
+      operationId: listPackRating
+      tags: [Packages]
+      parameters:
+        - $ref: '#/components/parameters/slug'
+        - $ref: '#/components/parameters/packOwner'
+        - $ref: '#/components/parameters/packName'
+        - $ref: '#/components/parameters/packTest'
+        - $ref: '#/components/parameters/packRank'
+        - $ref: '#/components/parameters/ratingPeriod'
+        - $ref: '#/components/parameters/resultOrigin'
+        - $ref: '#/components/parameters/cursor'
+        - $ref: '#/components/parameters/limit'
+      summary: Rating of one package line's versions by the rank declarations of their pinned tests over the tenant's completed runs opted into `rating.tenant`.
+      responses:
+        '200':
+          description: One entry per version per table (same test, rank, row labels, compare_by and partition values); places count inside a table.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PackRatingPage' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/public/packs/rating:
+    get:
+      operationId: listPublicPackRating
+      tags: [Public]
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/packName'
+        - $ref: '#/components/parameters/packTest'
+        - $ref: '#/components/parameters/packRank'
+        - $ref: '#/components/parameters/ratingPeriod'
+        - $ref: '#/components/parameters/resultOrigin'
+        - $ref: '#/components/parameters/cursor'
+        - $ref: '#/components/parameters/limit'
+      summary: Global rating of a system package line (`stroppy/<name>`) by the rank declarations of its pinned tests over the completed runs every tenant published with `rating.global`.
+      responses:
+        '200':
+          description: Entries as the tenant rating, each with the public name of the tenant that ran it.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PackRatingPage' }
+        default: { $ref: '#/components/responses/Problem' }
+components:
+  parameters:
+    packOwner:
+      name: owner
+      in: query
+      required: true
+      description: Owner of the package line.
+      schema: { type: string, pattern: '^[a-z][a-z0-9_-]{0,61}$' }
+    packName:
+      name: name
+      in: query
+      required: true
+      description: Name of the package line.
+      schema: { type: string, pattern: '^[a-z][a-z0-9_-]{0,61}$' }
+    packTest:
+      name: test
+      in: query
+      description: Only this test's ranks.
+      schema: { type: string }
+    packRank:
+      name: rank
+      in: query
+      description: Only this rank key.
+      schema: { type: string }
+    resultOrigin:
+      name: origin
+      in: query
+      description: Only results measured on this hardware. Brought hardware is marked by `origin` and ranked with the rest unless filtered out.
+      schema: { type: string, enum: [provisioned, brought] }
+  schemas:
+    PackRatingEntry:
+      type: object
+      required: [rank, table_id, partition, pack, test, key, measure, aggregate, unit, better, value, median, runs, last_run_at, run_id, run_at, origin, labels, compare]
+      properties:
+        rank: { type: integer, description: Place inside the entry's table. }
+        table_id: { type: string, description: Stable opaque key for the comparison table. }
+        partition: { type: object, additionalProperties: { type: string }, description: Values of the declared hardware partitions. }
+        pack: { type: string, description: "owner/name@version of the release the run pinned." }
+        test: { type: string }
+        key: { type: string, description: The rank declaration's key. }
+        measure: { type: string }
+        aggregate: { type: string, enum: [best, median, latest] }
+        unit: { type: string }
+        better: { type: string, enum: [higher, lower] }
+        value: { type: number, description: The aggregate of the table's runs in the period; run_id is the run that holds it. }
+        median: { type: number, description: The median of the table's runs in the period. }
+        runs: { type: integer, description: Runs behind the entry in the period. }
+        last_run_at: { type: string, format: date-time }
+        run_id: { type: string, format: uuid }
+        run_at: { type: string, format: date-time, description: When the run holding the value finished. }
+        class: { type: string, description: Effective hardware class of the run (`hw_class`). }
+        hardware: { type: string, description: Hardware fingerprint (`hw_fingerprint`). }
+        origin: { type: string, enum: [provisioned, brought] }
+        provider: { type: string }
+        region: { type: string }
+        labels: { type: object, additionalProperties: { type: string }, description: The recorded row's own labels (the measure's `by`). }
+        compare: { type: object, additionalProperties: { type: string }, description: The compare_by inputs and labels with the values they had at the run; an input the launch left unset shows its declared default, or an empty string when none is declared. }
+        tenant_name: { type: string, description: Public name of the tenant that ran it; the global rating only. }
+    PackRatingPage:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/PackRatingEntry' }
+        meta: { $ref: '#/components/schemas/PageMeta' }

@@ -1,26 +1,20 @@
 import { keys } from '@api/queries/keys'
-import { type RunListQuery, runMutations, runQueries } from '@api/queries/runs'
+import { presetQueries } from '@api/queries/presets'
+import { runMutations, runQueries } from '@api/queries/runs'
 import type { Run } from '@api/types'
+import { isLibraryRun } from '@api/types'
 import { Page } from '@app/Page'
 import { PageHeader } from '@app/PageHeader'
 import { toast } from '@app/Toaster'
-import { TagsCell } from '@components/DataTable/cells'
+import { Dash, TagsCell } from '@components/DataTable/cells'
 import { col } from '@components/DataTable/columns'
 import { DataTable, type DataTableColumn } from '@components/DataTable/DataTable'
-import {
-  authorParam,
-  csvSchema,
-  joinSearch,
-  orderSchema,
-  refreshSchema,
-  secondsToDuration,
-  sizeSchema,
-} from '@components/DataTable/list-search'
 import { useTablePrefs } from '@components/DataTable/prefs'
 import type { RowAction } from '@components/DataTable/RowActionsMenu'
 import { TableSettings } from '@components/DataTable/TableSettings'
 import { type ActivePill, DataTableToolbar } from '@components/DataTable/Toolbar'
 import { useAutoRefresh } from '@components/DataTable/useAutoRefresh'
+import { PackRunCell } from '@components/pack-pages/PackRunCell'
 import { KeepExtendModal } from '@components/runs/detail/KeepExtendModal'
 import { type RerunBody, RerunDrawer } from '@components/runs/detail/RerunDrawer'
 import { SaveAsTestModal } from '@components/runs/detail/SaveAsTestModal'
@@ -32,14 +26,17 @@ import {
   TriggerMark,
   workloadView,
 } from '@components/runs/list/RunCells'
+import { type RunListSearch, toRunListQuery } from '@components/runs/run-list-search'
 import { ShareModal } from '@components/runs/ShareModal'
 import { UserLabel } from '@components/UserAvatar'
 import { css } from '@emotion/css'
 import type { GrafanaTheme2, IconName } from '@grafana/data'
 import { Badge, Button, ConfirmModal, Icon, Stack, Tooltip, useStyles2 } from '@grafana/ui'
+import { packColumnMeasures, packMeasureTitle, packRowKeys, packRowTitle } from '@helpers/pack-rows'
 import { phasePct, stageText } from '@helpers/run-progress'
 import { isTerminal, runStageProgress } from '@helpers/run-status'
 import { useNow } from '@hooks/useNow'
+import { usePackRows } from '@hooks/usePackRows'
 import { useTenant } from '@hooks/useTenant'
 import { useTopic } from '@hooks/useTopic'
 import {
@@ -52,93 +49,15 @@ import {
 import { useNavigate } from '@tanstack/react-router'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { z } from 'zod'
 
-export const RUN_SORT_KEYS = [
-  'default',
-  'qps',
-  'p50',
-  'errors',
-  'started_at',
-  'finished_at',
-  'duration',
-  'tps',
-  'p99',
-  'status',
-  'name',
-  'db_kind',
-  'workload',
-  'topology',
-  'provider',
-  'trigger',
-  'author',
-  'created_at',
-  'updated_at',
-] as const
-
-// Search params of /t/$slug/runs — the URL is the only source of truth for filters.
-export const runListSearchSchema = z.object({
-  q: z.string().optional().catch(undefined),
-  name: z.string().optional().catch(undefined),
-  status: z
-    .array(z.enum(['pending', 'running', 'cancelling', 'completed', 'failed', 'cancelled']))
-    .optional()
-    .catch(undefined),
-  kind: csvSchema,
-  provider: csvSchema,
-  trigger: z
-    .array(z.enum(['manual', 'suite', 'api', 'schedule']))
-    .optional()
-    .catch(undefined),
-  author: csvSchema,
-  labels: z.string().optional().catch(undefined),
-  test: z.string().optional().catch(undefined),
-  suiteRun: z.string().optional().catch(undefined),
-  favorites: z.boolean().optional().catch(undefined),
-  kept: z.boolean().optional().catch(undefined),
-  startedFrom: z.string().optional().catch(undefined),
-  startedTo: z.string().optional().catch(undefined),
-  finishedFrom: z.string().optional().catch(undefined),
-  finishedTo: z.string().optional().catch(undefined),
-  durMin: z.coerce.number().optional().catch(undefined),
-  durMax: z.coerce.number().optional().catch(undefined),
-  sort: z.enum(RUN_SORT_KEYS).default('default').catch('default'),
-  order: orderSchema.default('desc').catch('desc'),
-  size: sizeSchema,
-  refresh: refreshSchema('5s'),
+const getStyles = (theme: GrafanaTheme2) => ({
+  star: css({ color: theme.colors.warning.text }),
+  labels: css({
+    display: 'inline-flex',
+    verticalAlign: 'middle',
+    marginRight: theme.spacing(0.75),
+  }),
 })
-export type RunListSearch = z.infer<typeof runListSearchSchema>
-export const RUN_LIST_DEFAULTS = {
-  sort: 'default',
-  order: 'desc',
-  size: 50,
-  refresh: '5s',
-} as const
-
-export function toRunListQuery(s: RunListSearch): RunListQuery {
-  return {
-    search: joinSearch(s.q, s.name),
-    status: s.status,
-    kind: s.kind as RunListQuery['kind'],
-    provider_profile: s.provider,
-    trigger: s.trigger,
-    author: authorParam(s.author),
-    labels: s.labels,
-    test_id: s.test,
-    suite_run_id: s.suiteRun,
-    favorites: s.favorites,
-    stand_kept: s.kept,
-    started_after: s.startedFrom,
-    started_before: s.startedTo,
-    finished_after: s.finishedFrom,
-    finished_before: s.finishedTo,
-    duration_min: secondsToDuration(s.durMin),
-    duration_max: secondsToDuration(s.durMax),
-    sort: s.sort,
-    order: s.order,
-    limit: s.size,
-  }
-}
 
 const FILTER_KEYS = [
   'q',
@@ -151,6 +70,8 @@ const FILTER_KEYS = [
   'labels',
   'test',
   'suiteRun',
+  'preset',
+  'matrixRun',
   'favorites',
   'kept',
   'startedFrom',
@@ -167,15 +88,6 @@ const TRIGGER_ICON: Record<Run['trigger'], IconName> = {
   api: 'brackets-curly',
   schedule: 'clock-nine',
 }
-
-const getStyles = (theme: GrafanaTheme2) => ({
-  star: css({ color: theme.colors.warning.text }),
-  labels: css({
-    display: 'inline-flex',
-    verticalAlign: 'middle',
-    marginRight: theme.spacing(0.75),
-  }),
-})
 
 type Dialog =
   | { kind: 'none' }
@@ -201,6 +113,16 @@ export function RunListPage({
     refetchInterval: auto.refetchInterval,
   })
   const facets = useQuery(runQueries.facets(slug, query))
+
+  // The names of the preset or the matrix run the list is narrowed to.
+  const preset = useQuery({
+    ...presetQueries.detail(slug, search.preset ?? ''),
+    enabled: !!search.preset,
+  })
+  const matrixRun = useQuery({
+    ...presetQueries.matrixRun(slug, search.matrixRun ?? ''),
+    enabled: !!search.matrixRun,
+  })
   const [selected, setSelected] = useState<Record<string, boolean>>({})
   const [dialog, setDialog] = useState<Dialog>({ kind: 'none' })
   const invalidate = () => qc.invalidateQueries({ queryKey: keys.t(slug) })
@@ -296,6 +218,29 @@ export function RunListPage({
   })
 
   const rows = useMemo(() => list.data?.pages.flatMap((p) => p.data) ?? [], [list.data])
+
+  // A package run's cells are `pages.row` of its pinned test; the columns
+  // of the old path stand only while the list has a run of it.
+  const live = rows.some((r) => !isTerminal(r.status))
+  const packRows = usePackRows({ slug }, rows, live, auto.refetchInterval)
+  // The columns of the old path stand only while the list has a run of it.
+  const legacy = rows.some((r) => !r.pack)
+  const packColumns = useMemo<DataTableColumn<Run>[]>(
+    () =>
+      packRowKeys(packRows).map((column) =>
+        col.custom<Run>({
+          id: `pack:${column}`,
+          header: packRowTitle(packRows, column),
+          minWidth: column === 'subject' ? 260 : column === 'result' ? 200 : 140,
+          sortOptions: packColumnMeasures(packRows, column).map((measure) => ({
+            key: `measure:${measure}`,
+            label: packMeasureTitle(packRows, measure),
+          })),
+          cell: (r) => <PackRunCell run={r} rows={packRows} column={column} slug={slug} />,
+        })
+      ),
+    [packRows, slug]
+  )
   const facet = (field: string) => facets.data?.data.find((f) => f.field === field)?.values ?? []
   const runningCount = facet('status').find((v) => v.value === 'running')?.count ?? 0
   const authorName = (id: string) =>
@@ -429,8 +374,8 @@ export function RunListPage({
         key: 'saveAsTest',
         label: t('runs.actions.saveAsTest'),
         icon: 'save',
-        disabled: !canRun,
-        disabledReason: noPerm,
+        disabled: !canRun || !isLibraryRun(r),
+        disabledReason: !canRun ? noPerm : t('runs.saveAsTest.libraryOnly'),
         onClick: () => setDialog({ kind: 'saveAsTest', run: r }),
       },
       {
@@ -544,53 +489,65 @@ export function RunListPage({
                     <Icon name="favorite" className={styles.star} />
                   </Tooltip>
                 )}
+                {!!r.summary?.pack_alert_count && (
+                  <Badge
+                    color="orange"
+                    icon="exclamation-triangle"
+                    text={t('runs.pack.alertCount', { count: r.summary.pack_alert_count })}
+                  />
+                )}
                 {r.stand_kept && <Badge text="keep" color="purple" icon="lock" />}
               </>
             ),
           }
         },
       }),
-      col.stack<Run>({
-        id: 'database',
-        header: t('runs.columns.database'),
-        minWidth: 200,
-        sortOptions: [
-          { key: 'db_kind', label: t('runs.sort.engine') },
-          { key: 'topology', label: t('runs.sort.topology') },
-        ],
-        filter: {
-          kind: 'checklist',
-          options: facet('kind').map((v) => ({
-            value: v.value,
-            label: v.label ?? v.value,
-            count: v.count,
-          })),
-          value: search.kind,
-          onChange: (v) => onSearchChange({ kind: v }),
-        },
-        value: (r) => r.summary?.db_kind,
-        render: (r) => databaseView(r, t),
-      }),
-      col.stack<Run>({
-        id: 'workload',
-        header: t('runs.columns.workload'),
-        minWidth: 240,
-        sortKey: 'workload',
-        value: (r) => workloadView(r, t).primary,
-        render: (r) => workloadView(r, t),
-      }),
-      col.custom<Run>({
-        id: 'metrics',
-        header: t('runs.columns.metrics'),
-        width: 290,
-        sortOptions: [
-          { key: 'qps', label: 'QPS' },
-          { key: 'p99', label: 'p99' },
-          { key: 'p50', label: 'p50' },
-          { key: 'errors', label: t('runs.sort.errors') },
-        ],
-        cell: (r) => <RunMetricsCell run={r} />,
-      }),
+      ...(legacy
+        ? [
+            col.stack<Run>({
+              id: 'database',
+              header: t('runs.columns.database'),
+              minWidth: 200,
+              sortOptions: [
+                { key: 'db_kind', label: t('runs.sort.engine') },
+                { key: 'topology', label: t('runs.sort.topology') },
+              ],
+              filter: {
+                kind: 'checklist',
+                options: facet('kind').map((v) => ({
+                  value: v.value,
+                  label: v.label ?? v.value,
+                  count: v.count,
+                })),
+                value: search.kind,
+                onChange: (v) => onSearchChange({ kind: v }),
+              },
+              value: (r) => r.summary?.db_kind,
+              render: (r) => databaseView(r, t),
+            }),
+            col.stack<Run>({
+              id: 'workload',
+              header: t('runs.columns.workload'),
+              minWidth: 240,
+              sortKey: 'workload',
+              value: (r) => workloadView(r, t).primary,
+              render: (r) => workloadView(r, t),
+            }),
+            col.custom<Run>({
+              id: 'metrics',
+              header: t('runs.columns.metrics'),
+              width: 290,
+              sortOptions: [
+                { key: 'qps', label: 'QPS' },
+                { key: 'p99', label: 'p99' },
+                { key: 'p50', label: 'p50' },
+                { key: 'errors', label: t('runs.sort.errors') },
+              ],
+              cell: (r) => (r.pack ? <Dash /> : <RunMetricsCell run={r} />),
+            }),
+          ]
+        : []),
+      ...packColumns,
       col.custom<Run>({
         id: 'time',
         header: t('runs.columns.time'),
@@ -649,7 +606,7 @@ export function RunListPage({
       }),
       col.actions<Run>({ title: (r) => r.name, actions: rowActions }),
     ],
-    [t, slug, styles, search, onSearchChange, facets.data, now]
+    [t, slug, styles, search, onSearchChange, facets.data, now, legacy, packColumns]
   )
   const prefs = useTablePrefs('runs', columns)
 
@@ -693,6 +650,22 @@ export function RunListPage({
       ? [pill('labels', `${t('runs.filters.labels')}: ${search.labels}`, { labels: undefined })]
       : []),
     ...(search.test ? [pill('test', `test: ${search.test}`, { test: undefined })] : []),
+    ...(search.preset
+      ? [
+          pill('preset', `${t('runs.filters.preset')}: ${preset.data?.name ?? search.preset}`, {
+            preset: undefined,
+          }),
+        ]
+      : []),
+    ...(search.matrixRun
+      ? [
+          pill(
+            'matrix',
+            `${t('runs.filters.matrixRun')}: ${matrixRun.data?.name ?? search.matrixRun}`,
+            { matrixRun: undefined }
+          ),
+        ]
+      : []),
     ...(search.suiteRun
       ? [
           pill('sr', `${t('runs.overview.trigger.suiteRun')}: ${search.suiteRun}`, {
@@ -862,7 +835,7 @@ export function RunListPage({
           onSubmit={(body) => rerun.mutateAsync({ run: dialog.run, body })}
         />
       )}
-      {dialog.kind === 'saveAsTest' && (
+      {dialog.kind === 'saveAsTest' && isLibraryRun(dialog.run) && (
         <SaveAsTestModal
           run={dialog.run}
           isOpen
@@ -883,6 +856,7 @@ export function RunListPage({
           isOpen
           onClose={() => setDialog({ kind: 'none' })}
           defaultTitle={dialog.run.name}
+          configs={!dialog.run.pack}
           onCreate={async (input) => {
             const share = await runMutations.share(slug, dialog.run.id, {
               scope: input.scope,

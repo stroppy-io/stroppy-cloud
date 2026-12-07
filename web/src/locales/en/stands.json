@@ -1,0 +1,96 @@
+{
+  "list": {
+    "title": "Stands",
+    "subtitle": "Machines that outlive a run: kept by a run, taken over ssh, or deployed without a run.",
+    "name": "Stand",
+    "machines": "Machines",
+    "empty": "No stands. A run keeps its stand with Keep, or create one and add machines over ssh."
+  },
+  "state": {
+    "free": "Free",
+    "busy": "Busy",
+    "dirty": "Dirty"
+  },
+  "stateHint": {
+    "free": "Any run may use this stand.",
+    "busy": "A run is using this stand.",
+    "dirty": "A run ran its own commands on these machines: what they hold may differ from what was deployed. The next run is warned."
+  },
+  "origin": {
+    "keep": "Kept by a run",
+    "ssh": "Machines over ssh",
+    "deploy": "Deployed without a run"
+  },
+  "facts": {
+    "state": "State",
+    "origin": "Origin",
+    "labels": "Labels",
+    "keepUntil": "Torn down",
+    "fromRun": "Kept by",
+    "leasedTo": "Used by",
+    "dirtyBy": "Made dirty by",
+    "created": "Created",
+    "openRun": "Open run"
+  },
+  "machines": {
+    "empty": "No machines yet. Add them over ssh.",
+    "name": "Machine",
+    "agent": "Agent",
+    "address": "Address",
+    "size": "Size",
+    "calibration": "Calibration",
+    "services": "Services",
+    "connected": "Connected",
+    "offline": "Offline"
+  },
+  "form": {
+    "newTitle": "New stand",
+    "editTitle": "Edit stand",
+    "name": "Name",
+    "nameHint": "Lowercase Latin letters, digits and hyphens, not starting or ending with a hyphen. The name cannot change later.",
+    "nameInvalid": "Use 1–64 lowercase Latin letters, digits or hyphens. Do not start or end with a hyphen",
+    "labels": "Labels",
+    "saved": "Stand saved"
+  },
+  "ssh": {
+    "title": "Add a machine over ssh",
+    "hint": "The agent is installed on the machine in the background; the run that does it opens next.",
+    "machineName": "Machine name",
+    "address": "Address",
+    "addressHint": "host and port, like 10.0.0.5:22",
+    "addressInvalid": "Write the address as host:port",
+    "user": "User",
+    "userRequired": "Name the user to connect as.",
+    "keySecret": "Key",
+    "keySecretHint": "The name of the Graphene secret that holds the private key.",
+    "keyRequired": "Name the secret with the private key.",
+    "hostKey": "Host key",
+    "hostKeyHint": "The machine's public host key. Empty: the first key seen is trusted when chosen below.",
+    "trustFirst": "Trust the first host key seen",
+    "trustFirstHint": "Use when the host key is not known yet.",
+    "add": "Add machine"
+  },
+  "deploy": {
+    "title": "Deploy a test's stand",
+    "hint": "The stand of the chosen preset's test is deployed without running the test; its services stay for later runs.",
+    "preset": "Preset",
+    "test": "Test",
+    "noProfile": "The preset names no provider profile.",
+    "action": "Deploy",
+    "noPresets": "No presets yet: save a test with its inputs first."
+  },
+  "release": {
+    "title": "Release the stand",
+    "body": "The stand becomes free for the next run. Its machines stay.",
+    "forget": "Forget what the stand is dirty with",
+    "forgetHint": "The stand is free, not dirty.",
+    "action": "Release"
+  },
+  "released": "Stand released",
+  "delete": {
+    "title": "Tear down {{name}}?",
+    "body": "The stand is torn down with everything it holds, machines included.",
+    "leased": "A run is using this stand: it cannot be torn down now."
+  },
+  "readOnly": "Changing stands needs the member role."
+}

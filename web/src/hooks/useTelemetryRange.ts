@@ -1,6 +1,7 @@
 import { runQueries } from '@api/queries/runs'
 import type { TimeOption, TimeRange } from '@grafana/data'
 import { isTerminal } from '@helpers/run-status'
+import { stepWindows } from '@helpers/step-window'
 import {
   isRangeLive,
   isRunWindow,
@@ -50,7 +51,8 @@ export function useTelemetryRange(
     () => ({ startedAt: run?.started_at ?? run?.created_at, finishedAt: run?.finished_at }),
     [run?.started_at, run?.created_at, run?.finished_at]
   )
-  const raw = useMemo(() => rawFromSearch(search, window), [search, window])
+  const { from, to } = search
+  const raw = useMemo(() => rawFromSearch({ from, to }, window), [from, to, window])
   const refreshMs = terminal ? false : refreshToMs(search.refresh)
 
   const [tick, setTick] = useState(0)
@@ -106,6 +108,9 @@ export function useTelemetryRange(
           to: ms(s.finished_at) ?? 'now',
           display: t('runs.telemetry.ranges.segment', { name: s.name }),
         })
+    const steps = overview.data?.phases.flatMap((phase) => phase.steps ?? []) ?? []
+    for (const { title, from, to } of stepWindows(steps, terminal))
+      opts.push({ from, to, display: t('runs.telemetry.ranges.step', { name: title }) })
     if (!terminal)
       for (const [from, key] of [
         ['now-5m', 'last5m'],

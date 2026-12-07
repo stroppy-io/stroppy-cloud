@@ -2,6 +2,7 @@ package decl
 
 import (
 	"sort"
+	"strconv"
 
 	"go.starlark.net/starlark"
 
@@ -17,49 +18,120 @@ func StandPlain(stand *abi.Stand, machines func(role string) []starlark.Value) m
 		machines = func(string) []starlark.Value { return nil }
 	}
 
-	out := map[string]any{}
+	out := map[string]any{
+		"roles": rolesPlain(stand, machines), "services": servicesPlain(stand.Services), "jobs": jobsPlain(stand.Jobs),
+		"hosts": hostsPlain(stand.Hosts), "links": linksPlain(stand.Links),
+	}
 
-	roles := make([]any, 0, len(stand.Roles))
+	// A stand without provider resources keeps its plain form as it was.
+	if len(stand.Resources) > 0 {
+		out["resources"] = resourcesPlain(stand.Resources)
+	}
+
+	return out
+}
+
+func rolesPlain(stand *abi.Stand, machines func(role string) []starlark.Value) []any {
+	out := make([]any, 0, len(stand.Roles))
+
 	for _, role := range stand.Roles {
-		roles = append(roles, map[string]any{
+		out = append(out, map[string]any{
 			argKey: role.Key, "count": Plain(role.Count), "size": role.Size, "mem": role.Mem,
 			"generator": role.Load, "labels": role.Labels, "disks": disksJSON(role.Disks),
 			"machines": MachinesJSON(machines(role.Key)),
 		})
 	}
 
-	services := make([]any, 0, len(stand.Services))
-	for _, svc := range stand.Services {
-		services = append(services, map[string]any{
-			argKey: svc.Key, "on": SelectorJSON(svc.On), "image": svc.Image, "ports": PortsJSON(svc.Ports),
-			"cmd": Plain(svc.Cmd), "args": svc.Args, "env": Plain(svc.Env), argFiles: Plain(svc.Files),
-			"ready": Plain(svc.Ready), "logs": svc.Logs, "scrape": svc.Scrape, "after": NamedJSON(svc.After),
-		})
+	return out
+}
+
+// containerPlain is a service or a job with the settings every container
+// takes.
+func containerPlain(
+	key string, on *abi.Selector, image string, cmd starlark.Value, args []string, env, files starlark.Value,
+	after []abi.Named, entrypoint []string, mounts map[string]string, ulimits map[string]int64, shmSizeMB int64,
+	securityOpt []string,
+) map[string]any {
+	entry := map[string]any{
+		argKey: key, "on": SelectorJSON(on), "image": image, "cmd": Plain(cmd),
+		"args": args, "env": Plain(env), argFiles: Plain(files), "after": NamedJSON(after),
 	}
 
-	jobs := make([]any, 0, len(stand.Jobs))
-	for _, job := range stand.Jobs {
-		jobs = append(jobs, map[string]any{
-			argKey: job.Key, "on": SelectorJSON(job.On), "image": job.Image, "cmd": Plain(job.Cmd),
-			"args": job.Args, "env": Plain(job.Env), argFiles: Plain(job.Files), "after": NamedJSON(job.After),
-		})
+	if len(entrypoint) > 0 {
+		entry["entrypoint"] = entrypoint
 	}
 
-	hosts := make([]any, 0, len(stand.Hosts))
-	for _, host := range stand.Hosts {
-		hosts = append(hosts, map[string]any{
+	putContainerSettings(entry, mounts, ulimits, shmSizeMB, securityOpt)
+
+	return entry
+}
+
+func servicesPlain(services []*abi.Service) []any {
+	out := make([]any, 0, len(services))
+
+	for _, svc := range services {
+		entry := containerPlain(svc.Key, svc.On, svc.Image, svc.Cmd, svc.Args, svc.Env, svc.Files, svc.After,
+			svc.Entrypoint, svc.Mounts, svc.Ulimits, svc.ShmSizeMB, svc.SecurityOpt)
+		entry["ports"], entry["ready"], entry["logs"], entry["scrape"] = PortsJSON(svc.Ports),
+			Plain(svc.Ready), svc.Logs, svc.Scrape
+
+		if svc.Restart != "" {
+			entry["restart"] = svc.Restart
+		}
+
+		out = append(out, entry)
+	}
+
+	return out
+}
+
+func jobsPlain(jobs []*abi.Job) []any {
+	out := make([]any, 0, len(jobs))
+
+	for _, job := range jobs {
+		out = append(out, containerPlain(job.Key, job.On, job.Image, job.Cmd, job.Args, job.Env, job.Files, job.After,
+			job.Entrypoint, job.Mounts, job.Ulimits, job.ShmSizeMB, job.SecurityOpt))
+	}
+
+	return out
+}
+
+func hostsPlain(hosts []*abi.HostSetting) []any {
+	out := make([]any, 0, len(hosts))
+
+	for _, host := range hosts {
+		entry := map[string]any{
 			"kind": host.Kind, "on": SelectorJSON(host.On), "values": host.Values, "path": host.Path,
-			"value": host.Value, "mode": host.Mode, "owner": host.Owner, "name": host.Name,
+			"value": host.Value, "mode": host.Mode, "owner": host.Owner, fieldName: host.Name,
 			"enable": host.Enable, "source": host.Source, "fstype": host.FSType, "opts": host.Opts,
-		})
+		}
+
+		if host.ValuesFn != nil {
+			entry["values_fn"] = Plain(host.ValuesFn)
+		}
+
+		out = append(out, entry)
 	}
 
-	links := make([]any, 0, len(stand.Links))
-	for _, link := range stand.Links {
-		links = append(links, map[string]any{"from": link.From.Key, "to": link.To.Key})
+	return out
+}
+
+func linksPlain(links []*abi.Link) []any {
+	out := make([]any, 0, len(links))
+
+	for _, link := range links {
+		out = append(out, map[string]any{"from": link.From.Key, "to": link.To.Key})
 	}
 
-	out["roles"], out["services"], out["jobs"], out["hosts"], out["links"] = roles, services, jobs, hosts, links
+	return out
+}
+
+func resourcesPlain(resources []*abi.Resource) []any {
+	out := make([]any, 0, len(resources))
+
+	for _, resource := range resources {
+		out = append(out, map[string]any{"type": resource.Type, argKey: resource.Key})
+	}
 
 	return out
 }
@@ -67,7 +139,7 @@ func StandPlain(stand *abi.Stand, machines func(role string) []starlark.Value) m
 func disksJSON(disks []*abi.DiskDecl) []any {
 	out := make([]any, 0, len(disks))
 	for _, disk := range disks {
-		out = append(out, map[string]any{argKey: disk.Key, "gb": Plain(disk.GB), "cls": disk.Cls, "mount": disk.Mount})
+		out = append(out, map[string]any{argKey: disk.Key, "gb": Plain(disk.GB), "cls": disk.Cls, fieldMount: disk.Mount})
 	}
 
 	return out
@@ -83,9 +155,9 @@ func MachinesJSON(values []starlark.Value) []any {
 			continue
 		}
 
-		name, _ := starlark.AsString(machine.Field("name"))
+		name, _ := starlark.AsString(machine.Field(fieldName))
 		addr, _ := starlark.AsString(machine.Field("ip"))
-		out = append(out, map[string]any{"name": name, "ip": addr})
+		out = append(out, map[string]any{fieldName: name, "ip": addr})
 	}
 
 	return out
@@ -95,11 +167,13 @@ func MachinesJSON(values []starlark.Value) []any {
 func SelectorJSON(sel *abi.Selector) string {
 	switch {
 	case sel == nil:
-		return "all"
+		return pickerAll
 	case sel.First:
 		return sel.Role.Key + ".first()"
 	case sel.Rest:
 		return sel.Role.Key + ".rest()"
+	case sel.Index >= 0:
+		return sel.Role.Key + ".at(" + strconv.Itoa(sel.Index) + ")"
 	}
 
 	return sel.Role.Key
@@ -153,5 +227,27 @@ func Plain(value starlark.Value) any {
 		return plain
 	}
 
-	return value.String()
+	return Text(value)
+}
+
+// putContainerSettings adds a container's settings to its plain form when
+// it has them: a stand without them keeps its golden as it was.
+func putContainerSettings(
+	entry map[string]any, mounts map[string]string, ulimits map[string]int64, shmMB int64, security []string,
+) {
+	if len(mounts) > 0 {
+		entry["mounts"] = mounts
+	}
+
+	if len(ulimits) > 0 {
+		entry["ulimits"] = ulimits
+	}
+
+	if shmMB > 0 {
+		entry["shm_size_mb"] = shmMB
+	}
+
+	if len(security) > 0 {
+		entry["security_opt"] = security
+	}
 }

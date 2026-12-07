@@ -18,8 +18,12 @@ import (
 )
 
 var regexMap = map[string]ogenregex.Regexp{
-	"^[a-z0-9][a-z0-9-]*$":      ogenregex.MustCompile("^[a-z0-9][a-z0-9-]*$"),
-	"^[a-z0-9][a-z0-9-]{1,62}$": ogenregex.MustCompile("^[a-z0-9][a-z0-9-]{1,62}$"),
+	"^[a-z0-9][a-z0-9-]*$":                   ogenregex.MustCompile("^[a-z0-9][a-z0-9-]*$"),
+	"^[a-z0-9][a-z0-9-]{1,62}$":              ogenregex.MustCompile("^[a-z0-9][a-z0-9-]{1,62}$"),
+	"^[a-z][a-z0-9_-]{0,61}$":                ogenregex.MustCompile("^[a-z][a-z0-9_-]{0,61}$"),
+	"^[a-z][a-z0-9_]*$":                      ogenregex.MustCompile("^[a-z][a-z0-9_]*$"),
+	"^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)?$": ogenregex.MustCompile("^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)?$"),
+	"^sha256:[0-9a-f]{64}$":                  ogenregex.MustCompile("^sha256:[0-9a-f]{64}$"),
 }
 var (
 	// Allocate option closure once.

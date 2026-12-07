@@ -16,6 +16,7 @@ import (
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/check"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/host"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/version"
+	"github.com/stroppy-io/stroppy-cloud/pipelines/spec"
 )
 
 // The package registry door: tenant scope (the shared area plus the
@@ -178,7 +179,7 @@ func publishFiles(req *oas.PackPublishRequest) (map[string]host.File, error) {
 func (h *Handler) CheckPack(
 	ctx context.Context, req *oas.PackCheckRequest, params oas.CheckPackParams,
 ) (*oas.PackPublishResult, error) {
-	caller, tenant, err := h.tenantOf(ctx, params.Slug)
+	_, tenant, err := h.tenantOf(ctx, params.Slug)
 	if err != nil {
 		return nil, err
 	}
@@ -190,7 +191,7 @@ func (h *Handler) CheckPack(
 
 	runTests := req.RunTests.IsSet() && req.RunTests.Value
 
-	out, err := h.deps.Packages.Check(ctx, caller, &tenant.ID, files, runTests)
+	out, err := h.deps.Packages.Check(ctx, &tenant.ID, files, runTests, host.Selection(req.Tests))
 	if err != nil {
 		return nil, err
 	}
@@ -243,6 +244,41 @@ func (h *Handler) ResolvePack(
 	}
 
 	return &oas.PackClosure{Closure: packClosureOf(pinned)}, nil
+}
+
+// GetPackClosure — the closure document a run pins, by its digest.
+func (h *Handler) GetPackClosure(
+	ctx context.Context, params oas.GetPackClosureParams,
+) (*oas.PackClosureDocument, error) {
+	_, tenant, err := h.tenantOf(ctx, params.Slug)
+	if err != nil {
+		return nil, err
+	}
+
+	document, err := h.deps.Packages.ClosureDocument(ctx, &tenant.ID, params.SHA256)
+	if err != nil {
+		return nil, err
+	}
+
+	out := packClosureDocumentOf(document)
+
+	return &out, nil
+}
+
+// packClosureDocumentOf is the wire form of a closure document.
+func packClosureDocumentOf(document *spec.Closure) oas.PackClosureDocument {
+	out := oas.PackClosureDocument{Modules: make(oas.PackClosureDocumentModules, len(document.Modules))}
+
+	for addr, mod := range document.Modules {
+		files := make(oas.PackClosureModuleFiles, len(mod.Files))
+		for name, file := range mod.Files {
+			files[name] = oas.PackClosureFile{SHA256: file.SHA256, Size: file.Size, Content: file.Content}
+		}
+
+		out.Modules[addr] = oas.PackClosureModule{Version: mod.Version, Files: files}
+	}
+
+	return out
 }
 
 // YankPack — withdraw a version.
@@ -301,7 +337,14 @@ func packPackageOf(pkg packages.Package) oas.PackPackage {
 		})
 	}
 
-	return oas.PackPackage{Owner: pkg.Owner, Name: pkg.Name, Scope: scope, Latest: pkg.Latest, Versions: versions}
+	out := oas.PackPackage{
+		Owner: pkg.Owner, Name: pkg.Name, Scope: scope, Latest: pkg.Latest, Versions: versions,
+	}
+	if pkg.Description != "" {
+		out.Description = oas.NewOptString(pkg.Description)
+	}
+
+	return out
 }
 
 func packReleaseOf(release packages.Release) oas.PackRelease {
@@ -318,7 +361,9 @@ func packReleaseOf(release packages.Release) oas.PackRelease {
 	out := oas.PackRelease{
 		Owner: release.Owner, Name: release.Name, Version: release.Version, Prerelease: release.Prerelease,
 		Abi: release.ABI, Manifest: packManifestOf(release.Manifest), Tests: tests, Files: files,
-		CreatedAt: release.CreatedAt, Yanked: release.Yanked(), Closure: schemaValue(release.Closure),
+		CreatedAt: release.CreatedAt, Yanked: release.Yanked(),
+		Closure:       oas.PackReleaseClosure(packClosureOf(release.Closure)),
+		ClosureSHA256: release.ClosureSHA256,
 	}
 	if release.CreatedBy != nil {
 		out.CreatedBy = oas.NewOptUUID(*release.CreatedBy)
@@ -362,6 +407,10 @@ func packManifestOf(manifest *abi.Manifest) oas.PackManifest {
 	}
 	if manifest.Locales != "" {
 		out.Locales = oas.NewOptString(manifest.Locales)
+	}
+
+	if manifest.Description != "" {
+		out.Description = oas.NewOptString(manifest.Description)
 	}
 
 	if manifest.Description != "" {
@@ -528,6 +577,10 @@ func packRulesOf(rules []abi.Rule) []oas.PackRule {
 
 func packSourceOf(source *abi.Source) oas.PackSource {
 	out := oas.PackSource{Kind: source.Kind, By: source.By}
+	if source.Placeholder != "" {
+		out.Placeholder = oas.NewOptString(source.Placeholder)
+	}
+
 	if source.Expr != "" {
 		out.Expr = oas.NewOptString(source.Expr)
 	}
@@ -604,7 +657,9 @@ func packTestCasesOf(cases []host.TestCase) []oas.PackTestCase {
 	for i := range cases {
 		testCase := cases[i]
 
-		wire := oas.PackTestCase{File: testCase.File, Name: testCase.Name, Line: testCase.Line, Ok: testCase.OK}
+		wire := oas.PackTestCase{
+			File: testCase.File, Name: testCase.Name, Line: testCase.Line, Ok: testCase.OK, DurationMs: testCase.DurationMS,
+		}
 		if testCase.Error != "" {
 			wire.Error = oas.NewOptString(testCase.Error)
 		}

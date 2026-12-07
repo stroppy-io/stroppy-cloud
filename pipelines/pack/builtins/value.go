@@ -395,7 +395,14 @@ func Pos(thread *starlark.Thread) abi.Position {
 
 	out := thread.CallFrame(1).Pos
 
-	return abi.Position{File: out.Filename(), Line: int(out.Line), Col: int(out.Col)}
+	// The file as the editor opens it: a file executes under its place in
+	// the closure (owner/name@version/path), a record names the file alone.
+	file := out.Filename()
+	if at := strings.LastIndexByte(file, '/'); at >= 0 {
+		file = file[at+1:]
+	}
+
+	return abi.Position{File: file, Line: int(out.Line), Col: int(out.Col)}
 }
 
 // Predeclared returns the values every file sees besides the standard

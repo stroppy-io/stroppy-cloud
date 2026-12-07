@@ -96,7 +96,7 @@ export function ScheduleDetailPage({
 
   if (q.isError)
     return (
-      <Page>
+      <Page width="wide">
         <ErrorState error={q.error} onRetry={() => void q.refetch()} />
       </Page>
     )

@@ -4,40 +4,25 @@ package application
 
 import (
 	"bytes"
+	"context"
 	"encoding/base64"
+	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
+	"time"
 
-	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/exec"
-
+	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
+
+	"github.com/stroppy-io/stroppy-cloud/pipelines/spec"
 )
 
 /*
 REGISTRY: the package doors over real Postgres, the real executor pool
 (this test binary re-executed as pack-exec) and the directory blob store.
 */
-
-// TestPackExecHelper is the worker process of the integration tests: the
-// pool spawns this test binary with -test.run=TestPackExecHelper, and the
-// helper serves pack-exec over stdin/stdout (the standard helper-process
-// pattern; the real server spawns itself with the pack-exec subcommand).
-func TestPackExecHelper(t *testing.T) {
-	if os.Getenv("GO_WANT_PACK_EXEC") != "1" {
-		return
-	}
-	args := os.Args
-	for i, a := range args {
-		if a == "--" {
-			args = args[i+1:]
-		}
-	}
-	if err := exec.Main(args, os.Stdin, os.Stdout); err != nil {
-		os.Exit(3)
-	}
-	os.Exit(0)
-}
 
 type packFile struct {
 	SHA256  string `json:"sha256"`
@@ -51,6 +36,24 @@ func publishBody(t *testing.T, name string, files map[string][]byte) map[string]
 		body["files"].(map[string]packFile)[path] = packFile{SHA256: "", Content: base64.StdEncoding.EncodeToString(content)}
 	}
 	return body
+}
+
+// publishSharedStd publishes stroppy/std to the shared area through the
+// admin door, or accepts that an earlier test already did: the area is one
+// for the whole suite and a published version is immutable.
+func publishSharedStd(t *testing.T, e *e2e, token string) {
+	t.Helper()
+
+	first := e.req("POST", "/api/v1/admin/packs:publish", publishBody(t, "stroppy/std", treeFiles(t, "../../../packs/stroppy/std@v0")), token)
+	if first.Status != http.StatusOK {
+		e.problem(first, http.StatusConflict, "conflict", "pack_already_published")
+
+		return
+	}
+
+	var shared packRelease
+	e.want(first, http.StatusOK, &shared)
+	require.True(t, shared.OK, "%+v", shared)
 }
 
 // brokenFiles is xFiles with a file that names an unknown function.
@@ -67,7 +70,7 @@ const xSrc = `
 load("stroppy/std@v0/stroppy.star", "stroppy")
 STROPPY = stroppy.release("6.6.0")
 warehouses = input.int("warehouses", min = 1, default = 10)
-s_run = step("run", progress = STROPPY.progress(stroppy.RUN))
+s_run = step("run", progress = STROPPY.progress)
 tps = measure("tps", unit = "reqps", better = "higher")
 def stand(i, env):
     return [role("db", count = 1)]
@@ -155,12 +158,13 @@ type packRelease struct {
 			Kind string `json:"kind"`
 		} `json:"pages"`
 	} `json:"tests"`
-	Files       map[string]struct{ SHA256 string } `json:"files"`
-	Yanked      bool                               `json:"yanked"`
-	Address     string                             `json:"address"`
-	OK          bool                               `json:"ok"`
-	Error       string                             `json:"error"`
-	Diagnostics []struct {
+	Files         map[string]struct{ SHA256 string } `json:"files"`
+	ClosureSHA256 string                             `json:"closure_sha256"`
+	Yanked        bool                               `json:"yanked"`
+	Address       string                             `json:"address"`
+	OK            bool                               `json:"ok"`
+	Error         string                             `json:"error"`
+	Diagnostics   []struct {
 		Code    string `json:"code"`
 		File    string `json:"file"`
 		Line    int    `json:"line"`
@@ -237,8 +241,10 @@ func TestIntegrationPublishAndResolve(t *testing.T) {
 	e.want(e.req("POST", "/api/v1/t/"+slug+"/packs:resolve", map[string]any{"package": "acropack/x@v0"}, tok), 200, &closure)
 	require.Equal(t, "0.1.0", closure.Closure["acropack/x@v0"].Version)
 	require.Equal(t, "0.12.0", closure.Closure["stroppy/std@v0"].Version)
-	require.Len(t, closure.Closure["stroppy/std@v0"].Files, 3)
-	for _, f := range closure.Closure["stroppy/std@v0"].Files {
+	// The closure carries every file of the module it pins.
+	require.Len(t, closure.Closure["stroppy/std@v0"].Files, len(std))
+	for name, f := range closure.Closure["stroppy/std@v0"].Files {
+		require.Contains(t, std, name)
 		require.Len(t, f.SHA256, 64)
 	}
 
@@ -373,4 +379,78 @@ def test_broken():
 	}
 	require.True(t, codes["test_failed"], "%+v", res.Diagnostics)
 	e.problem(e.req("GET", "/api/v1/t/"+slug+"/packs/"+slug+"/x", nil, tok), 404, "not_found")
+}
+
+// A pack run pins a closure by digest. The release names it, and the
+// registry serves the whole document to the tenant and to the run's own
+// token — a viewer service token of the tenant — and to nobody else.
+func TestIntegrationPackClosureDocument(t *testing.T) {
+	e := e2eServer(t)
+	ctx := context.Background()
+	// The stand is shared by the whole package: a tenant name is taken once.
+	owner := e.person("dev@closuredoor.test", "Dev Closure")
+	ten := e.tenant(owner, "Closure Door")
+	tok := e.token(owner, ten)
+	slug := ten.Slug
+
+	// std comes from the shared area: published here unless another test of
+	// the suite already did (a version is immutable and stays).
+	root := e.person("root@example.com", "Root")
+	e.member(ten, root, "admin")
+	std := treeFiles(t, "../../../packs/stroppy/std@v0")
+	first := e.req("POST", "/api/v1/admin/packs:publish", publishBody(t, "stroppy/std", std), e.token(root, ten))
+	if first.Status == 200 {
+		var shared packRelease
+		e.want(first, 200, &shared)
+		require.True(t, shared.OK, "%+v", shared)
+	} else {
+		e.problem(first, 409, "conflict", "pack_already_published")
+	}
+
+	files := xFiles()
+	files["pack.star"] = bytes.ReplaceAll(files["pack.star"], []byte(`"acropack/x"`), []byte(`"`+slug+`/x"`))
+
+	var res packRelease
+	e.want(e.req("POST", "/api/v1/t/"+slug+"/packs:publish", publishBody(t, slug+"/x", files), tok), 200, &res)
+	require.True(t, res.OK, "%+v", res)
+
+	// The release names its closure by digest.
+	var release struct {
+		ClosureSHA256 string `json:"closure_sha256"`
+	}
+	e.want(e.req("GET", "/api/v1/t/"+slug+"/packs/"+slug+"/x/0.1.0", nil, tok), 200, &release)
+	require.True(t, strings.HasPrefix(release.ClosureSHA256, "sha256:"), release.ClosureSHA256)
+
+	// The document, decoded as the interpreter decodes it, verifies: the
+	// digest the release named, every file's hash.
+	path := "/api/v1/t/" + slug + "/packs/closures/" + release.ClosureSHA256
+	var document spec.Closure
+	e.want(e.req("GET", path, nil, tok), 200, &document)
+	digest, err := document.Digest()
+	require.NoError(t, err)
+	require.Equal(t, release.ClosureSHA256, digest)
+	require.NoError(t, document.Verify())
+	pkg, found := document.Modules[slug+"/x@v0"]
+	require.True(t, found, "%v", document.Modules)
+	require.Equal(t, "0.1.0", pkg.Version)
+	require.NotEmpty(t, pkg.Files["x.star"].Content)
+
+	// The run's token reads it: minted for the tenant, it sees what the
+	// tenant sees. Another tenant's run token is no member of this tenant
+	// (the tenant itself is not found), an unknown digest is not found, and
+	// no token at all is unauthenticated.
+	expires := time.Now().Add(time.Hour)
+	run, err := e.app.services.Tokens.MintRun(ctx, ten.ID, slug, uuid.NewString(), expires)
+	require.NoError(t, err)
+	var again spec.Closure
+	e.want(e.req("GET", path, nil, run.Secret), 200, &again)
+
+	stranger := e.person("dev@elsewhere.test", "Elsewhere")
+	other := e.tenant(stranger, "Elsewhere")
+	foreign, err := e.app.services.Tokens.MintRun(ctx, other.ID, other.Slug, uuid.NewString(), expires)
+	require.NoError(t, err)
+	e.problem(e.req("GET", path, nil, foreign.Secret), 404, "not_found", "tenant_not_found")
+
+	e.problem(e.req("GET", "/api/v1/t/"+slug+"/packs/closures/sha256:"+strings.Repeat("0", 64), nil, tok), 404, "not_found", "closure_not_found")
+	e.problem(e.req("GET", path, nil, ""), 401, "unauthenticated")
 }

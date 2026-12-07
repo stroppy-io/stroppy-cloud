@@ -2,11 +2,13 @@ package activities
 
 import (
 	"encoding/json"
-	"github.com/stretchr/testify/require"
-	"github.com/stroppy-io/stroppy-cloud/pipelines/spec"
 	"os"
 	"testing"
 	"time"
+
+	"github.com/stretchr/testify/require"
+
+	"github.com/stroppy-io/stroppy-cloud/pipelines/spec"
 )
 
 func TestStroppyConfigUsesExecutorLocalOTLP(t *testing.T) {

@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
-
 	managementv1 "github.com/graphene-ci/graphene/pkg/proto/management/v1"
 
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/errs"

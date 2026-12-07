@@ -51,12 +51,17 @@ build: web-build ## Build the stroppy-server binary (with embedded SPA)
 	@mkdir -p bin
 	CGO_ENABLED=0 go build $(GOFLAGS) -o bin/$(BINARY) ./cmd/stroppy-cloud/
 
+calib-image: ## Build and push the calibration container to our registry (login as stroppy-push first)
+	docker build --platform linux/amd64 -t registry.stroppy.io/stroppy-io/calib:1 deployments/calib
+	docker push registry.stroppy.io/stroppy-io/calib:1
+
 build-pipelines: ## Build the graphene pipeline binaries (linux/amd64, shipped in the server image)
 	@mkdir -p bin
 	cd pipelines && GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -o ../bin/stroppy-run ./cmd/run/
 	cd pipelines && GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -o ../bin/stroppy-provider-verify ./cmd/provider-verify/
 	cd pipelines && GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -o ../bin/stroppy-provider-config ./cmd/provider-config/
 	cd pipelines && GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -o ../bin/stroppy-quotas ./cmd/quotas/
+	cd pipelines && GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -o ../bin/stroppy-pack-run ./cmd/pack-run/
 
 # ============================================================
 # OpenAPI → code

@@ -512,6 +512,10 @@ CREATE TABLE pack_releases (
     tests       jsonb       NOT NULL DEFAULT '[]'::jsonb,
     files       jsonb       NOT NULL,
     closure     jsonb       NOT NULL DEFAULT '{}'::jsonb,
+    -- closure_sha256 is the digest of the release's closure document: what a
+    -- run pins and what the closures door serves it by. A release stored
+    -- before the digest existed keeps '' and cannot run until republished.
+    closure_sha256 text    NOT NULL DEFAULT '',
     created_by  uuid        REFERENCES profiles (id) ON DELETE SET NULL,
     created_at  timestamptz NOT NULL DEFAULT now(),
     yanked_at   timestamptz,
@@ -520,9 +524,41 @@ CREATE TABLE pack_releases (
 );
 CREATE UNIQUE INDEX pack_releases_version_idx ON pack_releases (owner, name, version);
 CREATE INDEX pack_releases_package_idx ON pack_releases (owner, name, created_at DESC);
+CREATE UNIQUE INDEX pack_releases_closure_idx ON pack_releases (closure_sha256) WHERE closure_sha256 <> '';
 
 -- run_results: the results of measures (§12.2): one row per (run, measure,
 -- labels), idempotent on that key, written in batches by ctx.record and
+-- stands: a tenant's named stand (design §9) — Graphene owns what it holds
+-- (the machines' agent records, the service containers), the row owns the
+-- lease, the dirt and the origin. state: free | busy | dirty.
+CREATE TABLE stands (
+    id          uuid        PRIMARY KEY,
+    tenant_id   uuid        NOT NULL REFERENCES tenants (id) ON DELETE CASCADE,
+    name        text        NOT NULL,
+    origin      text        NOT NULL,
+    state       text        NOT NULL DEFAULT 'free',
+    labels      jsonb       NOT NULL DEFAULT '{}'::jsonb,
+    from_run    uuid,
+    leased_to   uuid,
+    dirty_by    uuid,
+    keep_until  timestamptz,
+    created_at  timestamptz NOT NULL DEFAULT now(),
+    updated_at  timestamptz NOT NULL DEFAULT now(),
+    UNIQUE (tenant_id, name)
+);
+CREATE INDEX stands_tenant_idx ON stands (tenant_id, created_at DESC);
+
+-- stand_calibs: a stand machine's measurement, by the method's version: a
+-- run on the stand does not measure what the stand already knows (§10.2).
+CREATE TABLE stand_calibs (
+    stand_id    uuid        NOT NULL REFERENCES stands (id) ON DELETE CASCADE,
+    machine     text        NOT NULL,
+    version     text        NOT NULL,
+    calib       jsonb       NOT NULL,
+    measured_at timestamptz NOT NULL,
+    PRIMARY KEY (stand_id, machine)
+);
+
 -- platform.collect. The platform labels ride on every row: class (the
 -- effective class of the loaded roles), hardware (the fingerprint), calib,
 -- origin (provisioned | brought), provider, region, pack, test.
@@ -547,3 +583,61 @@ CREATE TABLE run_results (
 CREATE INDEX run_results_measure_idx ON run_results (measure);
 CREATE INDEX run_results_labels_gin ON run_results USING gin (labels jsonb_path_ops);
 CREATE INDEX run_results_pack_idx ON run_results (pack, test, measure);
+
+CREATE TABLE presets (
+    id uuid PRIMARY KEY,
+    tenant_id uuid NOT NULL REFERENCES tenants (id) ON DELETE CASCADE,
+    name text NOT NULL,
+    description text NOT NULL,
+    definition jsonb NOT NULL,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now(),
+    UNIQUE (tenant_id, name)
+);
+CREATE INDEX presets_page_idx ON presets (tenant_id, created_at DESC, id DESC);
+
+CREATE TABLE matrices (
+    id uuid PRIMARY KEY,
+    tenant_id uuid NOT NULL REFERENCES tenants (id) ON DELETE CASCADE,
+    name text NOT NULL,
+    description text NOT NULL,
+    definition jsonb NOT NULL,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now(),
+    UNIQUE (tenant_id, name)
+);
+CREATE INDEX matrices_page_idx ON matrices (tenant_id, created_at DESC, id DESC);
+
+CREATE TABLE matrix_runs (
+    id uuid PRIMARY KEY,
+    tenant_id uuid NOT NULL REFERENCES tenants (id) ON DELETE CASCADE,
+    matrix_id uuid NOT NULL,
+    name text NOT NULL,
+    idempotency_key text NOT NULL,
+    snapshot jsonb NOT NULL,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    UNIQUE (tenant_id, matrix_id, idempotency_key)
+);
+CREATE INDEX matrix_runs_page_idx ON matrix_runs (tenant_id, created_at DESC, id DESC);
+
+CREATE TABLE matrix_run_cells (
+    matrix_run_id uuid NOT NULL REFERENCES matrix_runs (id) ON DELETE CASCADE,
+    cell_index integer NOT NULL,
+    run_id uuid REFERENCES runs (id) ON DELETE SET NULL,
+    refusal text NOT NULL DEFAULT '',
+    PRIMARY KEY (matrix_run_id, cell_index)
+);
+CREATE INDEX matrix_run_cells_run_idx ON matrix_run_cells (run_id) WHERE run_id IS NOT NULL;
+
+CREATE TABLE tenant_queries (
+    id uuid PRIMARY KEY,
+    tenant_id uuid NOT NULL REFERENCES tenants (id) ON DELETE CASCADE,
+    name text NOT NULL,
+    description text NOT NULL DEFAULT '',
+    spec jsonb NOT NULL,
+    created_by uuid,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now(),
+    UNIQUE (tenant_id, name)
+);
+CREATE INDEX tenant_queries_page_idx ON tenant_queries (tenant_id, created_at DESC, id DESC);

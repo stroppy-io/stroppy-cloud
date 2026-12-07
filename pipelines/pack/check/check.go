@@ -7,7 +7,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"math"
+	"path"
 	"regexp"
 	"slices"
 	"sort"
@@ -24,8 +26,14 @@ import (
 
 // Severities.
 const (
-	SevError   = "error"
-	SevWarning = "warning"
+	SevError = "error"
+
+	// CodeMountDisk: a service or a job mounts a disk its role lacks.
+	CodeMountDisk = "mount_disk_unknown"
+
+	// CodeMountOverlap: two mounts of one role where one lies under the other.
+	CodeMountOverlap = "mount_overlap"
+	SevWarning       = "warning"
 )
 
 // Check codes: the stable machine keys of a diagnostic (the server's
@@ -118,11 +126,16 @@ func (diag Diagnostic) String() string {
 // the stand on default inputs (for st.* fields), and whether the version
 // being published is a pre-release.
 type Input struct {
-	Test       *abi.Test
-	Sources    map[string]string
-	Locales    map[string]map[string]string
-	Stand      *abi.Stand
-	PreRelease bool
+	Test *abi.Test
+	// PackageTests supplies the other exports for package-wide reachability.
+	PackageTests []*abi.Test
+	// PackageStands are the stands of the package's other tests on their
+	// default inputs: their bodies are in the same sources.
+	PackageStands []*abi.Stand
+	Sources       map[string]string
+	Locales       map[string]map[string]string
+	Stand         *abi.Stand
+	PreRelease    bool
 	// LogsQL validates LogsQL expressions (nil: none is configured, every
 	// logs query is reported as unchecked).
 	LogsQL LogsQL
@@ -233,6 +246,7 @@ func Run(ctx context.Context, in Input) []Diagnostic {
 	checks.texts()
 	checks.queries(ctx)
 	checks.pause()
+	checks.mounts()
 	checks.ast()
 	checks.fields()
 
@@ -288,16 +302,14 @@ type entry struct {
 // keyedOf lists every keyed object of the test: its own declarations,
 // the stand's objects, the keyed widgets of its pages and the rules.
 func (ch *checker) keyedOf() []entry {
-	entries := ch.ownKeys()
+	entries := ownKeys(ch.in.Test)
 	entries = append(entries, ch.contextKeys()...)
 
 	return append(entries, ch.ruleKeys()...)
 }
 
 // ownKeys are the test itself and the objects its parameters declare.
-func (ch *checker) ownKeys() []entry {
-	test := ch.in.Test
-
+func ownKeys(test *abi.Test) []entry {
 	entries := []entry{{typ: abi.TTest, key: test.Key, pos: test.Pos}}
 	add := func(typ, key string, pos abi.Position) { entries = append(entries, entry{typ, key, pos}) }
 
@@ -338,21 +350,7 @@ func (ch *checker) ownKeys() []entry {
 
 // contextKeys are the stand's objects and the keyed widgets of the pages.
 func (ch *checker) contextKeys() []entry {
-	var entries []entry
-
-	if ch.in.Stand != nil {
-		for _, r := range ch.in.Stand.Roles {
-			entries = append(entries, entry{abi.TRole, r.Key, r.Pos})
-		}
-
-		for _, s := range ch.in.Stand.Services {
-			entries = append(entries, entry{abi.TService, s.Key, s.Pos})
-		}
-
-		for _, other := range ch.in.Stand.Jobs {
-			entries = append(entries, entry{abi.TJob, other.Key, other.Pos})
-		}
-	}
+	entries := standKeys(ch.in.Stand)
 
 	test := ch.in.Test
 
@@ -368,6 +366,56 @@ func (ch *checker) contextKeys() []entry {
 			entries = append(entries, entry{kindText, widget.Key, test.Pos})
 		}
 	})
+
+	return entries
+}
+
+// standFields are the keys an st.* access may name: those of the test's own
+// stand and of the package's other tests, whose bodies are in the same
+// sources, and the names the stand keeps.
+func (ch *checker) standFields() map[string]bool {
+	fields := map[string]bool{}
+
+	for _, stand := range slices.Concat([]*abi.Stand{ch.in.Stand}, ch.in.PackageStands) {
+		if stand == nil {
+			continue
+		}
+
+		for _, key := range stand.Keys() {
+			fields[key] = true
+		}
+	}
+
+	for _, reserved := range abi.Reserved() {
+		fields[reserved] = true
+	}
+
+	return fields
+}
+
+// standKeys are the keyed objects an evaluated stand carries, at the
+// positions of their constructors.
+func standKeys(stand *abi.Stand) []entry {
+	if stand == nil {
+		return nil
+	}
+
+	entries := make([]entry, 0, len(stand.Roles)+len(stand.Services)+len(stand.Jobs)+len(stand.Resources))
+	for _, r := range stand.Roles {
+		entries = append(entries, entry{abi.TRole, r.Key, r.Pos})
+	}
+
+	for _, s := range stand.Services {
+		entries = append(entries, entry{abi.TService, s.Key, s.Pos})
+	}
+
+	for _, other := range stand.Jobs {
+		entries = append(entries, entry{abi.TJob, other.Key, other.Pos})
+	}
+
+	for _, resource := range stand.Resources {
+		entries = append(entries, entry{resource.Type, resource.Key, resource.Pos})
+	}
 
 	return entries
 }
@@ -406,7 +454,7 @@ func (ch *checker) keys() {
 	test := ch.in.Test
 	if test.Input(test.Key) != nil {
 		ch.add(SevError, CodeKeyInvalid, test.Pos.File, spos(test.Pos),
-			fmt.Sprintf("test key %q is also an input key", test.Key))
+			fmt.Sprintf("test key %q is also an input key", test.Key), "key", test.Key)
 	}
 
 	for _, item := range ch.keyedOf() {
@@ -447,7 +495,7 @@ func isReserved(typ, key string) bool {
 		return slices.Contains(abi.Reserved(), key)
 	}
 
-	return false
+	return abi.IsResourceType(typ) && slices.Contains(abi.Reserved(), key)
 }
 
 func spos(p abi.Position) syntax.Position {
@@ -674,6 +722,22 @@ func (ch *checker) ast() {
 	passed := reach.throughTest()
 	reach.throughStandReturns()
 
+	entries := ch.keyedOf()
+	for _, test := range ch.in.PackageTests {
+		if test != ch.in.Test {
+			entries = append(entries, ownKeys(test)...)
+		}
+	}
+
+	// The package's other tests return their own objects from stands whose
+	// composition the syntax walk cannot follow; their keys are no
+	// declarations of this test and are not checked as such.
+	for _, stand := range ch.in.PackageStands {
+		entries = append(entries, standKeys(stand)...)
+	}
+
+	reach.throughEvaluatedKeys(entries)
+
 	ch.references(objs, reach)
 	ch.passedTwice(objs, passed)
 
@@ -733,8 +797,9 @@ func (ch *checker) nameKeyMismatch(objs map[string]*object) {
 	for _, o := range objs {
 		if o.name != o.key && !prefixed(o.name, o.key) {
 			ch.add(SevWarning, CodeNameKeyMismatch, o.file, o.pos,
-				fmt.Sprintf("variable %s is the %s with key %q: name it assign the key", o.name, o.typ, o.key),
-				"name", o.name, "key", o.key)
+				fmt.Sprintf("variable %s is the %s with key %q: name it after the key "+
+					"(a kind prefix is fine, s_load for load)", o.name, o.typ, o.key),
+				"kind", o.typ, "name", o.name, "key", o.key)
 		}
 	}
 }
@@ -775,12 +840,20 @@ func (r *reach) drain() {
 	}
 }
 
-// throughTest enqueues every name in test(...)'s arguments and counts the
-// keyed objects passed under their own parameter.
-func (r *reach) throughTest() map[string]int {
-	passed := map[string]int{}
+// passedKey is a keyed object under its own parameter of one test(...) call:
+// the same object may serve several tests of a package.
+type passedKey struct {
+	file string
+	pos  syntax.Position
+	name string
+}
 
-	r.checker.eachCall(func(_ *syntax.CallExpr, _ string, callee syntax.Expr, args []syntax.Expr) {
+// throughTest enqueues every name in test(...)'s arguments and counts, per
+// test(...) call, the keyed objects passed under their own parameter.
+func (r *reach) throughTest() map[passedKey]int {
+	passed := map[passedKey]int{}
+
+	r.checker.eachCall(func(call *syntax.CallExpr, file string, callee syntax.Expr, args []syntax.Expr) {
 		if !nameIs(callee, "test") {
 			return
 		}
@@ -796,7 +869,7 @@ func (r *reach) throughTest() map[string]int {
 				arg = kv.Y
 			}
 
-			r.passedUnder(arg, param, passed)
+			r.passedUnder(arg, param, file, start(call), passed)
 		}
 	})
 
@@ -807,7 +880,7 @@ func (r *reach) throughTest() map[string]int {
 
 // passedUnder enqueues every name of an argument and counts the keyed
 // objects of the argument's parameter.
-func (r *reach) passedUnder(arg syntax.Expr, param string, passed map[string]int) {
+func (r *reach) passedUnder(arg syntax.Expr, param, file string, callAt syntax.Position, passed map[passedKey]int) {
 	r.checker.eachArg(arg, func(item syntax.Expr) bool {
 		identity, isIdent := item.(*syntax.Ident)
 		if !isIdent {
@@ -818,7 +891,7 @@ func (r *reach) passedUnder(arg syntax.Expr, param string, passed map[string]int
 
 		if obj, isObj := r.objs[identity.Name]; isObj {
 			if k, ok := KindOf(obj.typ); ok && k.Param == param {
-				passed[identity.Name]++
+				passed[passedKey{file, callAt, identity.Name}]++
 			}
 		}
 
@@ -837,17 +910,50 @@ func (r *reach) throughStandReturns() {
 
 		syntax.Walk(tree, func(n syntax.Node) bool {
 			if ret, isReturn := n.(*syntax.ReturnStmt); isReturn {
-				if lst, isList := ret.Result.(*syntax.ListExpr); isList {
-					for _, item := range lst.List {
-						if identity, isIdent := item.(*syntax.Ident); isIdent {
-							r.enqueue(identity.Name)
-						}
-					}
-				}
+				r.returnedList(ret.Result)
 			}
 
 			return true
 		})
+	}
+
+	r.drain()
+}
+
+// returnedList follows list composition, not arguments of calls inside the
+// list: link(db, svc) alone does not return either endpoint.
+func (r *reach) returnedList(expr syntax.Expr) {
+	switch expr := expr.(type) {
+	case *syntax.ParenExpr:
+		r.returnedList(expr.X)
+	case *syntax.BinaryExpr:
+		if expr.Op == syntax.PLUS {
+			r.returnedList(expr.X)
+			r.returnedList(expr.Y)
+		}
+	case *syntax.ListExpr:
+		for _, item := range expr.List {
+			if name, ok := item.(*syntax.Ident); ok {
+				r.enqueue(name.Name)
+			}
+		}
+	}
+}
+
+// Computed lists can include declarations the syntax walk cannot follow.
+// Require the constructor's position too: a matching key in another
+// declaration is not proof this object belongs to the test.
+func (r *reach) throughEvaluatedKeys(entries []entry) {
+	for name, obj := range r.objs {
+		call := start(obj.call)
+		for _, item := range entries {
+			if item.typ == obj.typ && item.key == obj.key &&
+				item.pos.File == path.Base(obj.file) && item.pos.Line == int(call.Line) {
+				r.enqueue(name)
+
+				break
+			}
+		}
 	}
 
 	r.drain()
@@ -863,19 +969,28 @@ func (ch *checker) references(objs map[string]*object, reach *reach) {
 			continue
 		}
 
-		syntax.Walk(tree, func(n syntax.Node) bool {
-			if isDefinition(n, objs, file) {
-				return false // the definition itself
-			}
+		var visit func(syntax.Node) bool
 
-			if identity, isIdent := n.(*syntax.Ident); isIdent {
-				if _, isObj := objs[identity.Name]; isObj {
-					referenced[identity.Name] = append(referenced[identity.Name], start(identity))
+		visit = func(n syntax.Node) bool {
+			switch node := n.(type) {
+			case *syntax.AssignStmt:
+				if isDefinition(node, objs, file) {
+					return false // the definition itself
+				}
+			case *syntax.DotExpr:
+				// An attribute's name (st.db) is no reference to a global.
+				syntax.Walk(node.X, visit)
+
+				return false
+			case *syntax.Ident:
+				if _, isObj := objs[node.Name]; isObj {
+					referenced[node.Name] = append(referenced[node.Name], start(node))
 				}
 			}
 
 			return true
-		})
+		}
+		syntax.Walk(tree, visit)
 	}
 
 	for name, poses := range referenced {
@@ -922,11 +1037,11 @@ func (ch *checker) notReachable(obj *object, pos syntax.Position) {
 	}
 }
 
-// passedTwice reports the objects passed to test(...) more than once.
-func (ch *checker) passedTwice(objs map[string]*object, passed map[string]int) {
-	for name, count := range passed {
+// passedTwice reports the objects passed to one test(...) more than once.
+func (ch *checker) passedTwice(objs map[string]*object, passed map[passedKey]int) {
+	for key, count := range passed {
 		if count > 1 {
-			obj := objs[name]
+			obj := objs[key.name]
 			ch.add(SevError, CodePassedTwice, obj.file, obj.pos,
 				fmt.Sprintf("%s %s is passed to test(...) twice", obj.typ, obj.name), "kind", obj.typ, "name", obj.name)
 		}
@@ -1073,19 +1188,23 @@ func (ch *checker) checkFmt(file string, call *syntax.CallExpr) {
 	ch.compareParams(file, start(call), "fmt(\""+key+"\")", ch.placeholders("texts."+key), call)
 }
 
+// declaredParams are the parameters a failure or a refusal declares. The
+// sources carry the bodies of the package's other tests too, so the
+// declaration is read from whichever test declares it.
 func (ch *checker) declaredParams(typ, key string) []string {
-	test := ch.in.Test
-	if typ == abi.TFailure {
-		for _, f := range test.Failures {
-			if f.Key == key {
-				return f.Params
+	for _, test := range slices.Concat([]*abi.Test{ch.in.Test}, ch.in.PackageTests) {
+		if typ == abi.TFailure {
+			for _, f := range test.Failures {
+				if f.Key == key {
+					return f.Params
+				}
 			}
 		}
-	}
 
-	for _, r := range test.Refusals {
-		if r.Key == key {
-			return r.Params
+		for _, r := range test.Refusals {
+			if r.Key == key {
+				return r.Params
+			}
 		}
 	}
 
@@ -1214,18 +1333,8 @@ func keysOf(set map[string]bool) []string {
 
 // fields checks every i.x, st.x and env.x access against the declaration.
 func (ch *checker) fields() {
-	test := ch.in.Test
-	standKeys := map[string]bool{}
-
-	if ch.in.Stand != nil {
-		for _, k := range ch.in.Stand.Keys() {
-			standKeys[k] = true
-		}
-	}
-
-	for _, r := range abi.Reserved() {
-		standKeys[r] = true
-	}
+	inputs := ch.packageInputs()
+	standFields := ch.standFields()
 
 	for file, src := range ch.in.Sources {
 		tree, err := parse(file, src)
@@ -1241,23 +1350,24 @@ func (ch *checker) fields() {
 
 			switch {
 			case nameIs(attr.X, "i"):
-				if test.Input(attr.Name.Name) == nil {
+				if !inputs[attr.Name.Name] {
 					ch.add(SevError, CodeFieldUnknown, file, start(attr),
-						fmt.Sprintf("input %q is not declared (i.%s)", attr.Name.Name, attr.Name.Name), "field", attr.Name.Name)
+						fmt.Sprintf("input %q is not declared (i.%s)", attr.Name.Name, attr.Name.Name),
+						"scope", "inputs", "field", attr.Name.Name)
 				}
 			case nameIs(attr.X, "st"):
 				// Without an evaluated stand (a required input keeps the stand
 				// for the launch) the declared st.* fields are not known.
-				if ch.in.Stand != nil && !standKeys[attr.Name.Name] {
+				if ch.in.Stand != nil && !standFields[attr.Name.Name] {
 					ch.add(SevError, CodeFieldUnknown, file, start(attr),
 						fmt.Sprintf("st.%s is not declared by stand (roles, services, jobs, env, machines, links)", attr.Name.Name),
-						"field", attr.Name.Name)
+						"scope", "stand", "field", attr.Name.Name)
 				}
 			case nameIs(attr.X, "env"):
 				if !isEnvField(attr.Name.Name) {
 					ch.add(SevError, CodeFieldUnknown, file, start(attr),
-						fmt.Sprintf("env.%s is not a profile field (provider, profile, region, disk_classes)", attr.Name.Name),
-						"field", attr.Name.Name)
+						fmt.Sprintf("env.%s is not a profile field (provider, profile, region, disk_classes, run_id)", attr.Name.Name),
+						"scope", "env", "field", attr.Name.Name)
 				}
 			}
 
@@ -1266,10 +1376,29 @@ func (ch *checker) fields() {
 	}
 }
 
+func (ch *checker) packageInputs() map[string]bool {
+	// The sources include every export. A callback may be supplied to a
+	// factory, so its owning test is not always visible in the syntax tree.
+	// Reject names no export declares; runtime uses the actual test record.
+	inputs := map[string]bool{}
+
+	for _, input := range ch.in.Test.Inputs {
+		inputs[input.Key] = true
+	}
+
+	for _, test := range ch.in.PackageTests {
+		for _, input := range test.Inputs {
+			inputs[input.Key] = true
+		}
+	}
+
+	return inputs
+}
+
 // isEnvField reports whether env carries the field.
 func isEnvField(name string) bool {
 	switch name {
-	case "provider", "profile", "region", "disk_classes":
+	case "provider", "profile", "region", "disk_classes", "run_id", "cpu":
 		return true
 	}
 
@@ -1346,4 +1475,85 @@ func nameIs(item syntax.Expr, name string) bool {
 	n, ok := item.(*syntax.Ident)
 
 	return ok && n.Name == name
+}
+
+// mounts requires every mount of a service or a job to name a disk of the
+// role it runs on: the host side of a mount is the platform's own record of
+// that disk, never a path the package wrote.
+func (ch *checker) mounts() {
+	if ch.in.Stand == nil {
+		return
+	}
+
+	check := func(what, key string, pos abi.Position, selector *abi.Selector, mounts map[string]string) {
+		if len(mounts) == 0 || selector == nil || selector.Role == nil {
+			return
+		}
+
+		disks := map[string]bool{}
+		for _, disk := range selector.Role.Disks {
+			disks[disk.Key] = true
+		}
+
+		for _, target := range slices.Sorted(maps.Keys(mounts)) {
+			diskKey, _, _ := strings.Cut(mounts[target], "/")
+			if !disks[diskKey] {
+				ch.add(SevError, CodeMountDisk, pos.File, spos(pos),
+					fmt.Sprintf("%s %q mounts %q from disk %q: role %q has no such disk",
+						what, key, target, diskKey, selector.Role.Key),
+					"kind", what, "key", key, "disk", diskKey)
+			}
+		}
+	}
+
+	for _, svc := range ch.in.Stand.Services {
+		check("service", svc.Key, svc.Pos, svc.On, svc.Mounts)
+	}
+
+	for _, job := range ch.in.Stand.Jobs {
+		check("job", job.Key, job.Pos, job.On, job.Mounts)
+	}
+
+	ch.mountOverlap()
+}
+
+// mountOverlap names mounts of one role that nest: a mount is a leaf.
+func (ch *checker) mountOverlap() {
+	byRole := map[string][]string{}
+
+	note := func(role, source string) { byRole[role] = append(byRole[role], source) }
+
+	for _, svc := range ch.in.Stand.Services {
+		if svc.On != nil && svc.On.Role != nil {
+			for _, source := range svc.Mounts {
+				note(svc.On.Role.Key, source)
+			}
+		}
+	}
+
+	for _, job := range ch.in.Stand.Jobs {
+		if job.On != nil && job.On.Role != nil {
+			for _, source := range job.Mounts {
+				note(job.On.Role.Key, source)
+			}
+		}
+	}
+
+	pos := abi.Position{}
+	if len(ch.in.Stand.Services) > 0 {
+		pos = ch.in.Stand.Services[0].Pos
+	}
+
+	for role, sources := range byRole {
+		sorted := slices.Sorted(slices.Values(sources))
+		for i, a := range sorted {
+			for _, b := range sorted[i+1:] {
+				if strings.HasPrefix(a, b+"/") || strings.HasPrefix(b, a+"/") {
+					ch.add(SevError, CodeMountOverlap, pos.File, spos(pos),
+						fmt.Sprintf("role %q mounts %q and %q: a mount is a leaf, none under another", role, a, b),
+						"role", role, "mount", a, "under", b)
+				}
+			}
+		}
+	}
 }

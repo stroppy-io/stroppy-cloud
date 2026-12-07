@@ -1,0 +1,12 @@
+{
+  "inputs.version": "YDB version",
+  "inputs.tuning": "Tuning",
+  "inputs.fault_tolerance": "Storage redundancy",
+  "inputs.storage_nodes": "Storage nodes",
+  "inputs.database_nodes": "Database nodes",
+  "inputs.pdisks_per_node": "PDisks per storage node",
+  "inputs.disk_type": "PDisk device type",
+  "inputs.storage_groups": "Storage groups",
+  "inputs.auto_size_pdisks": "Size PDisks from the data volume",
+  "inputs.database_path": "Database path"
+}

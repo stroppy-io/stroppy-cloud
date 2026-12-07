@@ -92,6 +92,20 @@ func (m *memRepo) Release(_ context.Context, owner, name, ver string) (Release, 
 	return r, ok, nil
 }
 
+func (m *memRepo) ReleaseByClosure(_ context.Context, tenantID *uuid.UUID, sha string) (Release, bool, error) {
+	for _, r := range m.releases {
+		if sha == "" || r.ClosureSHA256 != sha {
+			continue
+		}
+		pkg := m.packages[key(r.Owner, r.Name)]
+		if pkg.Scope == ScopeTenant && (tenantID == nil || m.tenants[key(r.Owner, r.Name)] == nil || *tenantID != *m.tenants[key(r.Owner, r.Name)]) {
+			return Release{}, false, nil
+		}
+		return r, true, nil
+	}
+	return Release{}, false, nil
+}
+
 func (m *memRepo) Releases(_ context.Context, owner, name string) ([]Release, error) {
 	var out []Release
 	for _, r := range m.releases {
@@ -138,8 +152,10 @@ func (f *fakeExec) Evaluate(ctx context.Context, c host.Closure, pkg version.Mod
 	return f.host.Evaluate(ctx, c, pkg)
 }
 
-func (f *fakeExec) Test(ctx context.Context, c host.Closure, pkg version.Module) (*host.TestResult, error) {
-	return f.host.TestPackage(ctx, c, pkg, "")
+func (f *fakeExec) Test(
+	ctx context.Context, c host.Closure, pkg version.Module, selection host.Selection,
+) (*host.TestResult, error) {
+	return f.host.TestPackage(ctx, c, pkg, "", selection)
 }
 
 type memAccess struct {
@@ -503,7 +519,7 @@ func (d *dyingExec) Evaluate(context.Context, host.Closure, version.Module) (*ho
 	return nil, fmt.Errorf("%w: exit status 2", packexec.ErrWorkerDied)
 }
 
-func (d *dyingExec) Test(context.Context, host.Closure, version.Module) (*host.TestResult, error) {
+func (d *dyingExec) Test(context.Context, host.Closure, version.Module, host.Selection) (*host.TestResult, error) {
 	return nil, fmt.Errorf("%w: exit status 2", packexec.ErrWorkerDied)
 }
 
@@ -551,9 +567,8 @@ func TestResolveVerdictIsATypedRefusal(t *testing.T) {
 func TestCheckStoresNothing(t *testing.T) {
 	t.Parallel()
 	base := setup(t, xTestSrc)
-	actor := auth.Actor{UserID: uuid.New()}
 
-	out, err := base.svc.Check(context.Background(), actor, &acme, xFiles(t, xTestSrc), false)
+	out, err := base.svc.Check(context.Background(), &acme, xFiles(t, xTestSrc), false, nil)
 	require.NoError(t, err)
 	require.True(t, out.OK, "%+v", out)
 	require.Empty(t, out.Tests)
@@ -561,10 +576,17 @@ func TestCheckStoresNothing(t *testing.T) {
 	require.NoError(t, err)
 	require.False(t, stored, "check must not publish")
 
-	out, err = base.svc.Check(context.Background(), actor, &acme, xFiles(t, xTestSrc), true)
+	out, err = base.svc.Check(context.Background(), &acme, xFiles(t, xTestSrc), true, nil)
 	require.NoError(t, err)
 	require.True(t, out.OK, "%+v", out)
 	require.Len(t, out.Tests, 1)
+
+	// A selection that names no case of the package runs none.
+	out, err = base.svc.Check(context.Background(), &acme, xFiles(t, xTestSrc), true,
+		host.Selection{"x_test.star::test_absent"})
+	require.NoError(t, err)
+	require.True(t, out.OK, "%+v", out)
+	require.Empty(t, out.Tests)
 }
 
 // Files is a version's contents for the viewer (empty for a stranger).
@@ -577,5 +599,92 @@ func TestFilesOfRelease(t *testing.T) {
 	require.Equal(t, stdPack, string(files["pack.star"].Content))
 
 	_, err = base.svc.Files(context.Background(), nil, "acme", "x", "0.1.0")
+	require.Error(t, err)
+}
+
+// A check never writes, so it is every member's, whatever area the files
+// name: a member runs the publication checks and the tests of a package
+// named stroppy/* read-only (the editor of a shared package); publishing
+// it stays the admin door's.
+func TestCheckIsForEveryMember(t *testing.T) {
+	t.Parallel()
+	base := setup(t, xTestSrc)
+	s := NewService(base.repo, base.blobs, base.svc.exec, &memAccess{admin: false, roles: map[uuid.UUID]string{acme: "member"}}, base.auditLog)
+	member := auth.Actor{UserID: uuid.New()}
+
+	shared := xFiles(t, xTestSrc)
+	shared["pack.star"] = hf(t, "pack.star", strings.Replace(
+		`pack(name = "acme/x", version = "0.1.0", abi = 1, deps = {"stroppy/std@v0": "0.12.0"}, exports = ["x.star"], locales = "locales")`,
+		"acme/x", "stroppy/x", 1))
+
+	out, err := s.Check(context.Background(), &acme, shared, true, nil)
+	require.NoError(t, err)
+	require.True(t, out.OK, "%+v", out)
+	require.Len(t, out.Tests, 1)
+
+	_, err = s.Publish(context.Background(), member, &acme, shared)
+	var refusal *errs.Error
+	require.ErrorAs(t, err, &refusal)
+	require.Equal(t, "pack_scope_forbidden", refusal.Reason)
+}
+
+// A published release carries the digest of its closure, and the document
+// the digest names is served whole and verified, to its own tenant alone.
+func TestClosureDocument(t *testing.T) {
+	t.Parallel()
+
+	h := setup(t, xTestSrc)
+	ctx := context.Background()
+	actor := auth.Actor{UserID: uuid.New(), Email: "a@acme"}
+	other := uuid.MustParse("22222222-2222-2222-2222-222222222222")
+
+	out, err := h.svc.Publish(ctx, actor, &acme, xFiles(t, xTestSrc))
+	require.NoError(t, err)
+	require.True(t, out.OK, "%+v", out)
+
+	release, ok, err := h.repo.Release(ctx, "acme", "x", "0.1.0")
+	require.NoError(t, err)
+	require.True(t, ok)
+
+	// The digest is of the pinned set without content, the same the bare
+	// document computes.
+	bare, err := bareClosure(release.Closure).Digest()
+	require.NoError(t, err)
+	require.Equal(t, bare, release.ClosureSHA256)
+	require.True(t, strings.HasPrefix(release.ClosureSHA256, "sha256:"))
+
+	// The tenant reads the document: every module, every file with its
+	// content, and it verifies.
+	document, err := h.svc.ClosureDocument(ctx, &acme, release.ClosureSHA256)
+	require.NoError(t, err)
+	require.Len(t, document.Modules, 2)
+
+	pkg := document.Modules["acme/x@v0"]
+	require.Equal(t, "0.1.0", pkg.Version)
+	require.Equal(t, xSrc, string(pkg.Files["x.star"].Content))
+	require.Equal(t, "0.12.0", document.Modules["stroppy/std@v0"].Version)
+
+	digest, err := document.Digest()
+	require.NoError(t, err)
+	require.Equal(t, release.ClosureSHA256, digest)
+	require.NoError(t, document.Verify())
+
+	// Another tenant, the shared area alone and an unknown digest: nothing.
+	for _, viewer := range []*uuid.UUID{&other, nil} {
+		_, err = h.svc.ClosureDocument(ctx, viewer, release.ClosureSHA256)
+		var de *errs.Error
+		require.ErrorAs(t, err, &de)
+		require.Equal(t, errs.CodeNotFound, de.Code)
+		require.Equal(t, "closure_not_found", de.Reason)
+	}
+
+	_, err = h.svc.ClosureDocument(ctx, &acme, "sha256:"+strings.Repeat("0", 64))
+	var de *errs.Error
+	require.ErrorAs(t, err, &de)
+	require.Equal(t, errs.CodeNotFound, de.Code)
+
+	// Content that no longer matches its hash never leaves.
+	h.blobs.blobs[pkg.Files["x.star"].SHA256] = []byte("tampered")
+	_, err = h.svc.ClosureDocument(ctx, &acme, release.ClosureSHA256)
 	require.Error(t, err)
 }

@@ -9,10 +9,9 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
+	"github.com/stretchr/testify/require"
 
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/auth"
-
-	"github.com/stretchr/testify/require"
 )
 
 /*

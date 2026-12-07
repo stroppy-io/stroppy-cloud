@@ -1,10 +1,10 @@
 import { runQueries } from '@api/queries/runs'
+import { RunListPage } from '@components/runs/RunListPage'
 import {
   RUN_LIST_DEFAULTS,
-  RunListPage,
   runListSearchSchema,
   toRunListQuery,
-} from '@components/runs/RunListPage'
+} from '@components/runs/run-list-search'
 import { createFileRoute, stripSearchParams } from '@tanstack/react-router'
 
 export const Route = createFileRoute('/t/$slug/runs/')({

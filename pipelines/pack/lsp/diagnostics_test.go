@@ -2,6 +2,7 @@ package lsp
 
 import (
 	"context"
+	"encoding/json"
 	"strings"
 	"testing"
 
@@ -22,7 +23,7 @@ func TestCheckLive(t *testing.T) {
 	// The fixture as it stands carries one style warning (a variable named
 	// unlike its key) and no error.
 	require.Len(t, diagnostics, 1, "%+v", diagnostics)
-	require.Equal(t, check.SevWarning, diagnostics[0].Severity)
+	require.Equal(t, check.SevWarning, diagnostics[0].Severity, "%+v", diagnostics)
 	require.Equal(t, check.CodeNameKeyMismatch, diagnostics[0].Code)
 
 	// A broken file: the evaluation fails where the unknown name is read.
@@ -56,6 +57,29 @@ func TestCheckLive(t *testing.T) {
 	require.True(t, found, "text_missing among %+v", diagnostics)
 }
 
+// A finding travels in the diagnostic's data under the names the client
+// reads (code, params): the client words the message from them.
+func TestDiagnosticDataOnTheWire(t *testing.T) {
+	t.Parallel()
+	ws, _ := fixture(t, "stroppy/postgres-tpcc")
+	session := &Session{ws: ws, Root: "/p"}
+
+	wire := session.diagnostic(Diagnostic{
+		File: "tpcc.star", Line: 3, Col: 5, Severity: check.SevWarning,
+		Code: check.CodeNameKeyMismatch, Message: "m", Params: map[string]string{"name": "primary"},
+	})
+
+	var data struct {
+		Code   string            `json:"code"`
+		Params map[string]string `json:"params"`
+	}
+	raw, err := json.Marshal(wire.Data)
+	require.NoError(t, err)
+	require.NoError(t, json.Unmarshal(raw, &data))
+	require.Equal(t, check.CodeNameKeyMismatch, data.Code)
+	require.Equal(t, map[string]string{"name": "primary"}, data.Params)
+}
+
 // A syntax error is reported for its file at its position, and the other
 // files are still checked.
 func TestCheckSyntaxError(t *testing.T) {
@@ -72,22 +96,6 @@ func TestCheckSyntaxError(t *testing.T) {
 	}
 
 	require.True(t, onLine, "the syntax error at line 1 among %+v", diagnostics)
-}
-
-// Code lenses: every test case of the test file and the test declaration.
-func TestCodeLenses(t *testing.T) {
-	t.Parallel()
-	ws, _ := fixture(t, "stroppy/postgres-tpcc")
-
-	cases := ws.CodeLenses("tpcc_test.star")
-	require.Len(t, cases, 3)
-	for _, lens := range cases {
-		require.Equal(t, "tpcc_test.star", lens.File)
-	}
-
-	lenses := ws.CodeLenses("tpcc.star")
-	require.Len(t, lenses, 1)
-	require.Empty(t, lenses[0].File)
 }
 
 func BenchmarkCheck(b *testing.B) {

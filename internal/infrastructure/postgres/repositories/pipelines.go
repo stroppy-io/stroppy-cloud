@@ -4,8 +4,9 @@ import (
 	"context"
 	"errors"
 
-	"github.com/gopherex/pgtx/pkg/tx"
 	"github.com/jackc/pgx/v5"
+
+	"github.com/gopherex/pgtx/pkg/tx"
 
 	"github.com/stroppy-io/stroppy-cloud/internal/infrastructure/pipelines"
 	"github.com/stroppy-io/stroppy-cloud/internal/infrastructure/postgres/gen/db"

@@ -1,0 +1,587 @@
+// Package packruntest answers, on Graphene's pipelinetest, what a
+// stroppy-pack-run workflow asks of the world: the registry (a closure
+// served from memory, fetched by the real FetchClosure body against an
+// in-process HTTP server), the machines (a file system and a program per
+// agent), the containers' readiness and images, the provider's config, the
+// network and the metrics API. The cloud itself — machines that turn
+// Ready, agents that connect, docker — stays with the test: k8stest,
+// dockertest and pipelinetest's own declarations.
+package packruntest
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"sort"
+	"strings"
+	"sync"
+
+	dockerlib "github.com/graphene-ci/library/docker"
+	"github.com/graphene-ci/pipeline/pkg/id"
+	"github.com/graphene-ci/pipeline/pkg/pipelinetest"
+	"go.temporal.io/sdk/temporal"
+	"go.temporal.io/sdk/workflow"
+
+	"github.com/stroppy-io/stroppy-cloud/pipelines/internal/activities"
+	"github.com/stroppy-io/stroppy-cloud/pipelines/spec"
+)
+
+// Options is what the world answers.
+type Options struct {
+	// Tenant is the area the registry serves: the run's own.
+	Tenant string
+	// Token is the registry token the registry expects of the run.
+	Token string
+	// Closure is served by its digest; nil: the registry knows no closure.
+	Closure *spec.Closure
+	// RegistryURL is a real registry to fetch from (the server under test);
+	// empty: an in-process one serving Closure.
+	RegistryURL string
+	// RegistryDown makes the registry unreachable: the fetch itself fails.
+	RegistryDown bool
+	// Metric answers a metric condition; nil: no condition ever holds.
+	Metric func(query string) (float64, bool)
+	// Command answers a host program with its exit code and output tail;
+	// nil: every program exits 0.
+	Command func(agent id.AgentId, argv []string) (int, string)
+	// Health is a container's readiness: an error fails its wait for good;
+	// nil: every container is ready at once.
+	Health func(container string) error
+	// Probe answers one probed path; nil: every path is ok.
+	Probe func(agent id.AgentId, target activities.NetTarget) activities.NetPairResult
+	// PullsFail makes every image pull fail.
+	PullsFail error
+	// Calib answers the tools for a machine: the numbers, or false when the
+	// tools fail to answer; nil: a fixed measurement, 1500 events per thread.
+	Calib func(machine string) (activities.Calib, bool)
+	// Stat answers /proc/stat on a machine, call by call; nil: idle jiffies
+	// only, so the steal is zero.
+	Stat func(machine string) activities.CPUStat
+	// Facts answers an agent's facts blob; nil: a generic VM.
+	Facts func(machine string) spec.MachineFacts
+	// Bandwidth is what the iperf3 probe measures, in Gbit per second;
+	// nil: 10.
+	Bandwidth func(from, to string) float64
+}
+
+// Command is a program the stand ran on a machine, as it was given: no
+// shell, the argv verbatim.
+type Command struct {
+	Agent string
+	Argv  []string
+}
+
+// World is the simulated world of one run.
+type World struct {
+	opts     Options
+	mu       sync.Mutex
+	files    map[string]map[string]string
+	commands []Command
+	pulls    []string
+	healths  []string
+	probes   int
+	registry *httptest.Server
+	// statCalls counts /proc/stat readings per machine for the stock answer.
+	statCalls map[string]uint64
+}
+
+// Install registers the activities of stroppy-pack-run: the run queue's
+// and the agents'. Call it after pipelinetest.Install and before the
+// workflow runs; Close when the test ends.
+func Install(sim *pipelinetest.World, opts Options) *World {
+	world := &World{opts: opts, files: map[string]map[string]string{}, statCalls: map[string]uint64{}}
+	if opts.RegistryURL == "" {
+		world.registry = httptest.NewServer(http.HandlerFunc(world.serveClosure))
+	}
+
+	installRegistry(sim, world)
+	installMachines(sim, world)
+	installFiles(sim, world)
+	installHealth(sim, world)
+	installStand(sim, world)
+	installMeasurement(sim, world)
+
+	return world
+}
+
+// installRegistry answers the registry door and the metrics API: the run
+// queue's own activities.
+func installRegistry(sim *pipelinetest.World, world *World) {
+	fetcher := activities.NewClosureFetcher(func(context.Context, string) (string, error) { return world.opts.Token, nil })
+
+	pipelinetest.Handle1(
+		sim, activities.NameClosureFetch,
+		func(_ workflow.Context, req activities.FetchClosureRequest) (activities.FetchClosureResult, error) {
+			req.Registry.URL = world.registryURL()
+
+			return fetcher.FetchClosure(context.Background(), req)
+		},
+	)
+
+	pipelinetest.Handle1(
+		sim, activities.NameMetricQuery,
+		func(_ workflow.Context, req activities.MetricQueryRequest) (activities.MetricQueryResult, error) {
+			if world.opts.Metric == nil {
+				return activities.MetricQueryResult{}, nil
+			}
+
+			if value, found := world.opts.Metric(req.Query); found {
+				return activities.MetricQueryResult{Samples: []activities.Sample{{Value: value, Metric: req.Labels}}}, nil
+			}
+
+			return activities.MetricQueryResult{}, nil
+		},
+	)
+}
+
+// installMachines answers what runs on a machine: programs, files, the
+// container health, the network probes.
+func installMachines(sim *pipelinetest.World, world *World) {
+	pipelinetest.Handle1(sim, activities.NameHostPrep,
+		func(workflow.Context, activities.HostPrepRequest) (activities.HostPrepResult, error) {
+			return activities.HostPrepResult{}, nil
+		})
+
+	pipelinetest.Handle1(
+		sim, activities.NameHostCommand,
+		func(ctx workflow.Context, req activities.HostCommandRequest) (activities.HostCommandResult, error) {
+			agent := pipelinetest.Agent(ctx)
+
+			world.mu.Lock()
+			world.commands = append(world.commands, Command{Agent: string(agent), Argv: req.Argv})
+			world.mu.Unlock()
+
+			if emulated, ok := emulateHostTool(req.Argv); ok {
+				return emulated, nil
+			}
+
+			if world.opts.Command != nil {
+				code, tail := world.opts.Command(agent, req.Argv)
+
+				return activities.HostCommandResult{ExitCode: code, Tail: tail}, nil
+			}
+
+			return activities.HostCommandResult{}, nil
+		},
+	)
+
+	pipelinetest.Handle1(
+		sim, activities.NameNetProbe,
+		func(ctx workflow.Context, req activities.NetProbeRequest) (activities.NetProbeResult, error) {
+			world.mu.Lock()
+			world.probes++
+			world.mu.Unlock()
+
+			agent := pipelinetest.Agent(ctx)
+			out := activities.NetProbeResult{}
+
+			for _, target := range req.Targets {
+				pair := activities.NetPairResult{
+					NetTarget: target, Outcome: activities.NetOK, LatencyMs: probeLatencyMs, Attempts: 1,
+				}
+				if world.opts.Probe != nil {
+					pair = world.opts.Probe(agent, target)
+				}
+
+				out.Pairs = append(out.Pairs, pair)
+			}
+
+			return out, nil
+		},
+	)
+
+	pipelinetest.Handle1(
+		sim, activities.NameNetSnapshot,
+		func(_ workflow.Context, req activities.NetSnapshotRequest) (activities.NetSnapshotResult, error) {
+			return activities.NetSnapshotResult{Path: "/ws/netdiag/" + req.Label + ".txt", Commands: snapshotCommands}, nil
+		},
+	)
+}
+
+// installFiles answers the file operations of a machine.
+func installFiles(sim *pipelinetest.World, world *World) {
+	pipelinetest.Handle1(
+		sim, activities.NameFileRead,
+		func(ctx workflow.Context, req activities.FileReadRequest) (activities.FileReadResult, error) {
+			content, found := world.File(pipelinetest.Agent(ctx), req.Path)
+			if !found {
+				if req.MissingOK {
+					return activities.FileReadResult{Missing: true}, nil
+				}
+
+				return activities.FileReadResult{}, fmt.Errorf("%s: %w", req.Path, ErrNoSuchFile)
+			}
+
+			if req.MaxBytes > 0 && len(content) > req.MaxBytes {
+				return activities.FileReadResult{Content: content[:req.MaxBytes], Truncated: true}, nil
+			}
+
+			return activities.FileReadResult{Content: content}, nil
+		},
+	)
+
+	pipelinetest.Handle1(
+		sim, activities.NameFileWrite,
+		func(ctx workflow.Context, req activities.HostWriteRequest) (activities.HostWriteResult, error) {
+			agent := string(pipelinetest.Agent(ctx))
+
+			world.mu.Lock()
+			defer world.mu.Unlock()
+
+			paths := make([]string, 0, len(req.Files))
+			for path, content := range req.Files {
+				if world.files[agent] == nil {
+					world.files[agent] = map[string]string{}
+				}
+
+				world.files[agent][path] = content
+				paths = append(paths, path)
+			}
+
+			sort.Strings(paths)
+
+			return activities.HostWriteResult{Paths: paths}, nil
+		},
+	)
+}
+
+// installHealth answers a container's readiness and the network probes.
+func installHealth(sim *pipelinetest.World, world *World) {
+	pipelinetest.Handle1(
+		sim, activities.NameWaitHealthy,
+		func(_ workflow.Context, req activities.WaitHealthyRequest) (activities.WaitHealthyResult, error) {
+			world.mu.Lock()
+			world.healths = append(world.healths, req.Container)
+			world.mu.Unlock()
+
+			if world.opts.Health != nil {
+				if err := world.opts.Health(req.Container); err != nil {
+					return activities.WaitHealthyResult{}, temporal.NewNonRetryableApplicationError(err.Error(), "not_ready", err)
+				}
+			}
+
+			return activities.WaitHealthyResult{Attempts: 1}, nil
+		},
+	)
+}
+
+// installStand answers the platform's own steps around a stand: images,
+// the provider's config, the containers' files.
+func installStand(sim *pipelinetest.World, world *World) {
+	pipelinetest.Handle1(
+		sim, activities.NamePullImage,
+		func(_ workflow.Context, req activities.PullImageRequest) (activities.PullImageResult, error) {
+			world.mu.Lock()
+			world.pulls = append(world.pulls, req.Image)
+			world.mu.Unlock()
+
+			return activities.PullImageResult{Image: req.Image}, world.opts.PullsFail
+		},
+	)
+
+	pipelinetest.Handle1(
+		sim, activities.NameWriteFiles,
+		func(_ workflow.Context, req activities.WriteFilesRequest) (activities.WriteFilesResult, error) {
+			paths := make([]string, 0, len(req.Files))
+			for _, file := range req.Files {
+				paths = append(paths, "/ws/containers/"+file.Path)
+			}
+
+			result := activities.WriteFilesResult{Paths: paths}
+			if req.OutputDir != "" {
+				result.Output = "/ws/containers/" + req.OutputDir
+			}
+
+			return result, nil
+		},
+	)
+
+	pipelinetest.Handle1(
+		sim, activities.NameResolveYandexImages,
+		func(_ workflow.Context, req activities.ResolveYandexImagesRequest) (activities.ResolveYandexImagesResult, error) {
+			images := make(map[string]string, len(req.Images))
+			for _, family := range req.Images {
+				// A Yandex image id: fd and 20 lowercase characters, as the pipeline checks.
+				images[family] = "fd8sim" + fmt.Sprintf("%014x", len(family))
+			}
+
+			return activities.ResolveYandexImagesResult{Images: images}, nil
+		},
+	)
+
+	pipelinetest.Handle1(
+		sim, activities.NameEnsureProviderConfig,
+		func(_ workflow.Context, req activities.EnsureProviderConfigRequest) (activities.EnsureProviderConfigResult, error) {
+			return activities.EnsureProviderConfigResult{SecretName: req.Name, Applied: true, RouteTableID: "rt-sim"}, nil
+		},
+	)
+}
+
+// ErrNoSuchFile is a read of a file the machine does not have.
+var ErrNoSuchFile = errors.New("no such file")
+
+// What a healthy network looks like: every path answers in under half a
+// millisecond; a snapshot runs ten commands.
+const (
+	probeLatencyMs   = 0.4
+	snapshotCommands = 10
+)
+
+// Close stops the in-process registry, if there is one.
+func (w *World) Close() {
+	if w.registry != nil {
+		w.registry.Close()
+	}
+}
+
+// registryURL is where the run fetches its closure from.
+func (w *World) registryURL() string {
+	if w.opts.RegistryURL != "" {
+		return w.opts.RegistryURL
+	}
+
+	return w.registry.URL
+}
+
+// serveClosure is the registry's closures door: the tenant's token only,
+// the one closure by its digest, the document as the server sends it.
+func (w *World) serveClosure(writer http.ResponseWriter, req *http.Request) {
+	if w.opts.RegistryDown {
+		http.Error(writer, "registry down", http.StatusBadGateway)
+
+		return
+	}
+
+	prefix := fmt.Sprintf("/api/v1/t/%s/packs/closures/", url.PathEscape(w.opts.Tenant))
+
+	authorized := req.Header.Get("Authorization") == "Bearer "+w.opts.Token
+	if req.Method != http.MethodGet || !strings.HasPrefix(req.URL.Path, prefix) || !authorized {
+		http.Error(writer, `{"code":"unauthenticated"}`, http.StatusUnauthorized)
+
+		return
+	}
+
+	// A world that holds no closure knows none.
+	if w.opts.Closure == nil {
+		http.Error(writer, `{"code":"not_found"}`, http.StatusNotFound)
+
+		return
+	}
+
+	digest, err := w.opts.Closure.Digest()
+	if err != nil || strings.TrimPrefix(req.URL.Path, prefix) != digest {
+		http.Error(writer, `{"code":"not_found"}`, http.StatusNotFound)
+
+		return
+	}
+
+	writer.Header().Set("Content-Type", "application/json")
+
+	if err := json.NewEncoder(writer).Encode(w.opts.Closure); err != nil {
+		http.Error(writer, err.Error(), http.StatusInternalServerError)
+	}
+}
+
+// Seed puts a file on a machine before the run reads it.
+func (w *World) Seed(agent id.AgentId, path, content string) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+
+	if w.files[string(agent)] == nil {
+		w.files[string(agent)] = map[string]string{}
+	}
+
+	w.files[string(agent)][path] = content
+}
+
+// File is a machine's file by path.
+func (w *World) File(agent id.AgentId, path string) (string, bool) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+
+	content, found := w.files[string(agent)][path]
+
+	return content, found
+}
+
+// Files are the files the stand wrote on its machines: agent -> path -> content.
+func (w *World) Files() map[string]map[string]string {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+
+	out := map[string]map[string]string{}
+	for agent, files := range w.files {
+		out[agent] = map[string]string{}
+		for path, content := range files {
+			out[agent][path] = content
+		}
+	}
+
+	return out
+}
+
+// Commands are the programs the stand ran, in order.
+func (w *World) Commands() []Command {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+
+	return append([]Command(nil), w.commands...)
+}
+
+// Pulls are the images pulled, in order.
+func (w *World) Pulls() []string {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+
+	return append([]string(nil), w.pulls...)
+}
+
+// Healths are the containers waited for, in order.
+func (w *World) Healths() []string {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+
+	return append([]string(nil), w.healths...)
+}
+
+// Probes is how many connectivity probes ran.
+func (w *World) Probes() int {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+
+	return w.probes
+}
+
+// The measurement's stock answers: a vCPU of the reference platform scores
+// 1500 events per second on one thread; a probe reads 10 Gbit per second;
+// every /proc/stat reading adds a hundred idle jiffies and no steal.
+const (
+	referenceEvents = 1500
+	probeGbps       = 10
+	idleJiffies     = 100
+	bitsPerGigabit  = 1e9
+	// The stock machine: 8 vCPU, 32 GB, a disk of 10000 IOPS.
+	stockVCPU     = 8
+	stockRAMGB    = 32
+	stockMemGBps  = 20
+	stockDiskIOPS = 10000
+	stockDiskMBps = 500
+)
+
+// installMeasurement answers the calibration: the tools' container by its
+// job name, the iperf3 probes, /proc/stat and the agents' facts.
+func installMeasurement(sim *pipelinetest.World, world *World) {
+	pipelinetest.Handle1(
+		sim, activities.NameHostStat,
+		func(ctx workflow.Context, _ activities.StatRequest) (activities.CPUStat, error) {
+			machine := string(pipelinetest.Agent(ctx))
+			if world.opts.Stat != nil {
+				return world.opts.Stat(machine), nil
+			}
+
+			world.mu.Lock()
+			world.statCalls[machine]++
+			calls := world.statCalls[machine]
+			world.mu.Unlock()
+
+			return activities.CPUStat{Idle: calls * idleJiffies}, nil
+		})
+	pipelinetest.Handle1(
+		sim, activities.NameMachineFacts,
+		func(_ workflow.Context, req activities.FactsRequest) (spec.MachineFacts, error) {
+			if world.opts.Facts != nil {
+				return world.opts.Facts(strings.TrimPrefix(req.Location, "facts/")), nil
+			}
+
+			return spec.MachineFacts{
+				Model: "Intel Xeon Platinum 8272", Vendor: "GenuineIntel", Sockets: 1, CoresPerSocket: stockVCPU, ThreadsPerCore: 1,
+				VCPU: stockVCPU, RAMGB: stockRAMGB, Kernel: "6.8.0", SystemVendor: "Yandex Cloud", Virtualized: true,
+			}, nil
+		})
+	sim.Handle("docker.job", func(ctx workflow.Context, args []any) (any, error) {
+		var job dockerlib.JobSpec
+		if err := pipelinetest.Decode(args, 0, &job); err != nil {
+			return nil, fmt.Errorf("docker.job: %w", err)
+		}
+
+		switch job.Name {
+		case "stroppy-calib":
+			return dockerlib.JobReport{Stdout: world.calibLines(string(pipelinetest.Agent(ctx)))}, nil
+		case "stroppy-iperf":
+			bits := fmt.Sprintf(`{"end":{"sum_received":{"bits_per_second":%.3e}}}`, world.bandwidth()*bitsPerGigabit)
+
+			return dockerlib.JobReport{Stdout: bits}, nil
+		default:
+			return dockerlib.JobReport{}, nil
+		}
+	})
+}
+
+// calibLines is the tools' output for a machine: the stock measurement, or
+// the world's own.
+func (w *World) calibLines(machine string) string {
+	calib := activities.Calib{
+		CPUST: referenceEvents, CPUMT: referenceEvents, MemGBps: stockMemGBps,
+		DiskIOPS: stockDiskIOPS, DiskMBps: stockDiskMBps,
+	}
+
+	if w.opts.Calib != nil {
+		measured, answered := w.opts.Calib(machine)
+		if !answered {
+			return "sysbench: error\n"
+		}
+
+		calib = measured
+	}
+
+	return fmt.Sprintf(`{"metric":"cpu_st","value":%.3f}
+{"metric":"cpu_mt","value":%.3f}
+{"metric":"mem_gbps","value":%.3f}
+{"metric":"disk_iops","value":%.3f}
+{"metric":"disk_mbps","value":%.3f}
+`, calib.CPUST, calib.CPUMT, calib.MemGBps, calib.DiskIOPS, calib.DiskMBps)
+}
+
+// bandwidth is what a probe reads.
+func (w *World) bandwidth() float64 {
+	if w.opts.Bandwidth != nil {
+		return w.opts.Bandwidth("", "")
+	}
+
+	return probeGbps
+}
+
+// emulateHostTool answers the tools the platform's own host steps read
+// from: readlink resolves a path to itself, findmnt names the first
+// directory of a path as its mount point, mkdir and test succeed.
+func emulateHostTool(argv []string) (activities.HostCommandResult, bool) {
+	if len(argv) == 0 {
+		return activities.HostCommandResult{}, false
+	}
+
+	last := argv[len(argv)-1]
+
+	switch argv[0] {
+	case "readlink":
+		return activities.HostCommandResult{Tail: last + "\n"}, true
+	case "findmnt":
+		return activities.HostCommandResult{Tail: firstDirectory(last) + "\n"}, true
+	case "mkdir", "test":
+		return activities.HostCommandResult{}, true
+	}
+
+	return activities.HostCommandResult{}, false
+}
+
+// firstDirectory is the first directory of an absolute path.
+func firstDirectory(p string) string {
+	if i := strings.Index(p[1:], "/"); i >= 0 {
+		return p[:i+1]
+	}
+
+	return p
+}

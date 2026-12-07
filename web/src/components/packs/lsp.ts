@@ -8,6 +8,10 @@
 
 import { LspRefused } from './connection'
 
+// STUB_REQUEST asks the language server for a core module's stub
+// (pipelines/pack/lsp StubRequest).
+export const STUB_REQUEST = 'stroppy/stub'
+
 // PROTO is the door's subprotocol: the one name the server echoes back.
 export const PROTO = 'stroppy.v1'
 

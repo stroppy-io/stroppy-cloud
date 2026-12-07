@@ -15,18 +15,22 @@ import (
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/audit"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/catalog"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/compare"
-	"github.com/stroppy-io/stroppy-cloud/internal/domain/examples"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/library"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/observe"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/packages"
+	"github.com/stroppy-io/stroppy-cloud/internal/domain/packlibrary"
+	"github.com/stroppy-io/stroppy-cloud/internal/domain/packpages"
+	"github.com/stroppy-io/stroppy-cloud/internal/domain/packrating"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/profile"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/provider"
+	"github.com/stroppy-io/stroppy-cloud/internal/domain/queries"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/rating"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/run"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/schedule"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/settings"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/share"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/shell"
+	"github.com/stroppy-io/stroppy-cloud/internal/domain/stands"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/suite"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/tenant"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/token"
@@ -54,11 +58,20 @@ type Deps struct {
 	Compare   *compare.Service
 	Rating    *rating.Service
 	Admin     *admin.Service
-	Examples  *examples.Service
 	Observe   *observe.Service
 	Shell     *shell.Service
 	// Packages is the registry; nil disables the package doors.
-	Packages *packages.Service
+	Packages    *packages.Service
+	PackPages   *packpages.Service
+	PackLibrary *packlibrary.Service
+	// Queries are the tenants' saved queries over recorded results.
+	Queries *queries.Service
+	// PackRating ranks package versions over recorded results; nil disables the rating.
+	PackRating *packrating.Service
+	// Stands is the stand entity (design §9); StandRuns launches the runs of
+	// a stand: machines over ssh, a deploy.
+	Stands    *stands.Service
+	StandRuns *stands.Operations
 	// LogsQL validates LogsQL expressions for the editor's live checks;
 	// nil leaves every logs query unchecked (reported, never silent).
 	LogsQL    check.LogsQL

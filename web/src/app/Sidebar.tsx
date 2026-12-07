@@ -36,6 +36,13 @@ const SECTIONS: Section[] = [
     labelKey: 'sectionScenarios',
     items: [
       { id: 'tests', labelKey: 'tests', icon: 'vial', to: '/t/$slug/library/tests' },
+      { id: 'presets', labelKey: 'presets', icon: 'bookmark', to: '/t/$slug/presets' },
+      {
+        id: 'matrices',
+        labelKey: 'matrices',
+        icon: 'table',
+        to: '/t/$slug/matrices',
+      },
       { id: 'suites', labelKey: 'suites', icon: 'layer-group', to: '/t/$slug/suites' },
     ],
   },
@@ -59,6 +66,7 @@ const SECTIONS: Section[] = [
       },
       { id: 'workloads', labelKey: 'workloads', icon: 'bolt', to: '/t/$slug/library/workloads' },
       { id: 'packs', labelKey: 'packs', icon: 'layers-alt', to: '/t/$slug/packs' },
+      { id: 'stands', labelKey: 'stands', icon: 'cube', to: '/t/$slug/stands' },
     ],
   },
   {
@@ -66,6 +74,7 @@ const SECTIONS: Section[] = [
     labelKey: 'sectionResults',
     items: [
       { id: 'compare', labelKey: 'compare', icon: 'columns', to: '/t/$slug/compare' },
+      { id: 'queries', labelKey: 'queries', icon: 'chart-line', to: '/t/$slug/queries' },
       { id: 'rating', labelKey: 'rating', icon: 'star', to: '/t/$slug/rating' },
       { id: 'shares', labelKey: 'shares', icon: 'share-alt', to: '/t/$slug/shares' },
     ],

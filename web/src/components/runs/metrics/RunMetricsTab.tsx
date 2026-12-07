@@ -12,11 +12,12 @@ import {
   type ExplorerState,
   MetricExplorer,
 } from '@components/metrics/MetricExplorer'
+import { StatValue } from '@components/metrics/StatValue'
 import { TelemetryLayout } from '@components/runs/detail/TelemetryLayout'
 import { TelemetryToolbar } from '@components/runs/detail/TelemetryToolbar'
 import { telemetrySearchSchema } from '@components/runs/detail/telemetry-search'
 import { css } from '@emotion/css'
-import type { GrafanaTheme2 } from '@grafana/data'
+import { FieldType, type GrafanaTheme2 } from '@grafana/data'
 import {
   Icon,
   LoadingPlaceholder,
@@ -28,7 +29,7 @@ import {
   Tooltip,
   useStyles2,
 } from '@grafana/ui'
-import { formatMetric } from '@helpers/format'
+import { formatMetric, grafanaUnit } from '@helpers/format'
 import { metricDescription, metricTitle } from '@helpers/metrics'
 import { selectedValues } from '@helpers/time-range'
 import { useTelemetryRange } from '@hooks/useTelemetryRange'
@@ -99,15 +100,7 @@ const getStyles = (theme: GrafanaTheme2) => ({
     gap: theme.spacing(1),
     whiteSpace: 'nowrap',
   }),
-  statValue: css({
-    fontSize: theme.typography.h2.fontSize,
-    fontWeight: theme.typography.fontWeightMedium,
-    fontVariantNumeric: 'tabular-nums',
-    lineHeight: 1.2,
-    whiteSpace: 'nowrap',
-    overflow: 'hidden',
-    textOverflow: 'ellipsis',
-  }),
+  statValue: css({ flex: '1 1 0', minHeight: 0 }),
   statSub: css({
     color: theme.colors.text.secondary,
     fontSize: theme.typography.bodySmall.fontSize,
@@ -220,7 +213,10 @@ export function RunMetricsTab({
     merge: (prev, payload) => mergeLive(prev, payload),
   })
   const [raw, setRaw] = useState(false)
-  const all = search.view === 'all'
+  // The key metrics are the catalog of a database kind; a package run has
+  // none — its measures are on its results — so it opens on all it stored.
+  const pack = !!run?.pack
+  const all = pack || search.view === 'all'
   const explorerState = explorerStateOf(search)
   const onExplorerChange = (next: Partial<ExplorerState>) => onSearchChange(explorerSearchOf(next))
   const explorerSource = useMemo(() => {
@@ -257,8 +253,8 @@ export function RunMetricsTab({
   const stat = (key: string, label: string, unit: string) => {
     const final = headline[key]?.value
     const agg = live(key)
-    const value = final ?? agg?.avg ?? agg?.last
-    if (value === undefined) return null
+    const value = final ?? agg?.last
+    if (value === undefined && !agg) return null
     return (
       <div key={key} className={styles.stat}>
         <div className={styles.statLabel}>
@@ -271,7 +267,16 @@ export function RunMetricsTab({
             </Tooltip>
           )}
         </div>
-        <div className={styles.statValue}>{formatMetric(value, unit)}</div>
+        <div className={styles.statValue}>
+          <StatValue
+            field={{
+              name: label,
+              type: FieldType.number,
+              config: { unit: grafanaUnit(unit) },
+              values: [value ?? null],
+            }}
+          />
+        </div>
         {agg && (
           <div className={styles.statSub}>
             {final === undefined ? t('runs.metrics.avg') : t('runs.metrics.last')}:{' '}
@@ -301,15 +306,17 @@ export function RunMetricsTab({
       onResetFilters={() => onSearchChange({ group: undefined })}
       actions={
         <>
-          <RadioButtonGroup<RunMetricsSearch['view']>
-            size="md"
-            value={search.view}
-            options={[
-              { value: 'catalog', label: t('runs.metrics.view.catalog') },
-              { value: 'all', label: t('runs.metrics.view.all') },
-            ]}
-            onChange={(v) => onSearchChange({ view: v })}
-          />
+          {!pack && (
+            <RadioButtonGroup<RunMetricsSearch['view']>
+              size="md"
+              value={search.view}
+              options={[
+                { value: 'catalog', label: t('runs.metrics.view.catalog') },
+                { value: 'all', label: t('runs.metrics.view.all') },
+              ]}
+              onChange={(v) => onSearchChange({ view: v })}
+            />
+          )}
           {!all && metrics.data && (
             <Text color="secondary" variant="bodySmall">
               <span className={styles.points}>

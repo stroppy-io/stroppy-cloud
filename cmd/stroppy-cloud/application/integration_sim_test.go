@@ -14,21 +14,21 @@ import (
 	"sync"
 	"time"
 
-	"go.temporal.io/sdk/client"
-	tlog "go.temporal.io/sdk/log"
-	"go.temporal.io/sdk/temporal"
-	"go.temporal.io/sdk/testsuite"
-	"go.temporal.io/sdk/workflow"
-
+	managementv1 "github.com/graphene-ci/graphene/pkg/proto/management/v1"
 	"github.com/graphene-ci/library/docker/dockertest"
 	"github.com/graphene-ci/library/k8s/k8stest"
 	"github.com/graphene-ci/pipeline/pkg/id"
 	"github.com/graphene-ci/pipeline/pkg/pipeline"
 	"github.com/graphene-ci/pipeline/pkg/pipelinetest"
 	"github.com/graphene-ci/pipeline/pkg/ref"
+	"go.temporal.io/sdk/client"
+	tlog "go.temporal.io/sdk/log"
+	"go.temporal.io/sdk/temporal"
+	"go.temporal.io/sdk/testsuite"
+	"go.temporal.io/sdk/worker"
+	"go.temporal.io/sdk/workflow"
 
-	managementv1 "github.com/graphene-ci/graphene/pkg/proto/management/v1"
-
+	"github.com/stroppy-io/stroppy-cloud/pipelines/packruntest"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/spec"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/workflows"
 )
@@ -131,6 +131,12 @@ type simRecord struct {
 // simChildScenario picks the scenario of a suite cell's child run.
 type simChildScenario func(runID string, rs spec.Run) simScenario
 
+// simRegistry is how a simulated run reaches the registry.
+type simRegistry struct {
+	URL    string
+	secret func(name string) string
+}
+
 // simT is the TestingT of a simulation outside a test goroutine: a fatal
 // harness error aborts the simulation, not the test binary.
 type simT struct {
@@ -148,10 +154,20 @@ func (s *simT) Errorf(f string, a ...any) {
 }
 func (s *simT) Fatalf(f string, a ...any) { s.Errorf(f, a...); panic(simAbort{}) }
 
+// simDeadlock is the wall time a workflow task of a simulation may take
+// before Temporal's deadlock detector fires. The production default is one
+// second; a virtual-time run under a loaded race runner takes longer per
+// turn, and a real blocking call still fails, at the environment's own test
+// timeout.
+const simDeadlock = 10 * time.Second
+
 // simulate runs one pipeline to its end in virtual time starting at start.
 // cancelAt > 0 cancels the run at that offset (a re-simulation of a run
 // the operator cancelled: the history is identical up to that instant).
-func simulate(runID, pipelineID string, params json.RawMessage, start time.Time, sc simScenario, cancelAt time.Duration, childScenario simChildScenario) (rec *simRecord, err error) {
+func simulate(
+	runID, pipelineID string, params json.RawMessage, start time.Time, sc simScenario, cancelAt time.Duration,
+	childScenario simChildScenario, reg simRegistry,
+) (rec *simRecord, err error) {
 	st := &simT{}
 	defer func() {
 		if p := recover(); p != nil {
@@ -166,7 +182,7 @@ func simulate(runID, pipelineID string, params json.RawMessage, start time.Time,
 	var ts testsuite.WorkflowTestSuite
 	ts.SetLogger(tlog.NewStructuredLogger(slog.New(slog.DiscardHandler)))
 	env := ts.NewTestWorkflowEnvironment()
-	w := pipelinetest.Install(st, env)
+	w := pipelinetest.Install(st, env, worker.Options{DeadlockDetectionTimeout: simDeadlock})
 	rr.w = w
 	env.SetTestTimeout(2 * time.Minute)
 	env.SetStartTime(start)
@@ -191,6 +207,20 @@ func simulate(runID, pipelineID string, params json.RawMessage, start time.Time,
 			}
 		}
 		wf, input = pipelinetest.Workflow(w, workflows.RunPipelineID, workflows.Run), rs
+	case workflows.PackRunPipelineID:
+		// A pack run's cloud is the same simulated one; its own activities —
+		// the registry door included, reached at the real server with the
+		// run's token — are packruntest's.
+		var in spec.PackRun
+		if err := json.Unmarshal(params, &in); err != nil {
+			return nil, fmt.Errorf("pack run: %w", err)
+		}
+
+		simCloud(w, sc)
+		packruntest.Install(w, packruntest.Options{
+			Tenant: in.Tenant, Token: reg.secret(in.Registry.TokenSecret), RegistryURL: reg.URL,
+		})
+		wf, input = pipelinetest.Workflow(w, workflows.PackRunPipelineID, workflows.PackRun), &in
 	default:
 		return nil, fmt.Errorf("pipeline %s is not simulated", pipelineID)
 	}
@@ -233,7 +263,7 @@ func simulate(runID, pipelineID string, params json.RawMessage, start time.Time,
 		if childScenario != nil && json.Unmarshal(ch.Rec.Params, &cell) == nil {
 			sc = childScenario(ch.RunID, cell)
 		}
-		child, err := simulate(ch.RunID, workflows.RunPipelineID, ch.Rec.Params, start.Add(ch.At), sc, 0, nil)
+		child, err := simulate(ch.RunID, workflows.RunPipelineID, ch.Rec.Params, start.Add(ch.At), sc, 0, nil, reg)
 		if err != nil {
 			return nil, err
 		}
@@ -269,6 +299,8 @@ func partialResult(pipelineID string, err error) json.RawMessage {
 	switch pipelineID {
 	case workflows.RunPipelineID:
 		out = &spec.Result{}
+	case workflows.PackRunPipelineID:
+		out = &spec.PackResult{}
 	default:
 		return nil
 	}

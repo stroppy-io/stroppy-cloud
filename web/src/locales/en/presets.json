@@ -1,0 +1,91 @@
+{
+  "new": "New preset",
+  "saved": "Preset saved",
+  "run": "Run",
+  "clone": "Clone",
+  "cloned": "Copied as {{name}}",
+  "copySuffix": "copy",
+  "cloneTitle": "Clone {{name}}",
+  "deleteTitle": "Delete {{name}}?",
+  "deleteBody": "The preset is deleted. Its runs stay.",
+  "saveFirst": "Save the changes first: the launch runs what is stored.",
+  "discard": "Discard changes",
+  "readOnly": "You can read this preset but not change it: that needs the member role.",
+  "runs": "Runs",
+  "allRuns": "All runs of this preset",
+  "list": {
+    "title": "Presets",
+    "subtitle": "Saved tests with their inputs, ready to run.",
+    "name": "Preset",
+    "updated": "Updated",
+    "empty": "No presets yet. Save a test with its inputs to run it again without filling the form."
+  },
+  "form": {
+    "name": "Name",
+    "namePlaceholder": "nightly tpc-c on postgres 17",
+    "nameRequired": "Give the preset a name.",
+    "description": "Description",
+    "test": "Test",
+    "testHint": "A major line follows the stable releases of the package; an exact release always runs that one.",
+    "testRequired": "Choose a package, a release line and a test.",
+    "inputs": "Inputs",
+    "inputsHint": "What the test is given at each launch.",
+    "pickTestFirst": "Choose the test first: its form follows.",
+    "profile": "Provider profile",
+    "profileHint": "Where the stand is created and which cloud account pays for it.",
+    "profileRequired": "Choose a provider profile.",
+    "binding": "Where it runs",
+    "bindingHint": "A role left out is created by the provider for the run."
+  },
+  "test": {
+    "package": "Package",
+    "packageHint": "The package that holds the test.",
+    "line": "Release",
+    "key": "Test",
+    "follows": "The newest stable release, now {{version}}",
+    "noStable": "No stable release yet",
+    "noStableRelease": "This package has no stable release on this line yet. Pick an exact release.",
+    "prerelease": "Pre-release",
+    "yanked": "Withdrawn",
+    "yankedRelease": "This release is withdrawn: the preset cannot run until the package is published again."
+  },
+  "binding": {
+    "stands": "On existing stands",
+    "standsUnavailable": "The list of stands could not be read.",
+    "role": "Role",
+    "stand": "Stand",
+    "machines": "Machines",
+    "machinesHint": "Leave empty to take all the machines of the stand.",
+    "allMachines": "All machines",
+    "newRole": "role",
+    "addStand": "Add a stand",
+    "external": "External resources",
+    "resource": "Resource",
+    "endpoint": "Endpoint",
+    "addExternal": "Add a resource"
+  },
+  "check": {
+    "title": "Launch check",
+    "expected": "About {{duration}} long.",
+    "topology": "Stand",
+    "bound": "{{count}} × {{size}}, {{created}} of them created",
+    "quotas": "Quotas of the cloud account: used / limit"
+  },
+  "export": {
+    "yaml": "Export YAML",
+    "json": "Export JSON"
+  },
+  "diff": {
+    "action": "Compare with another preset",
+    "needTwo": "Two presets are needed to compare.",
+    "title": "{{name}} against another preset",
+    "against": "The other preset"
+  },
+  "import": {
+    "title": "Import a preset",
+    "hint": "Paste a preset document or drop its file. The provider profile is found by its name; a secret input is never in a document — give it in the form that follows.",
+    "parseError": "The document does not read as a preset: {{detail}}",
+    "failed": "The preset was not imported",
+    "done": "Imported as {{name}}"
+  }
+}

@@ -37,7 +37,15 @@ type Error struct {
 	// Validation is the schemapb validation result for CodeValidation,
 	// serialized by the API; nil otherwise.
 	Validation any
+	Refusals   []Refusal
 	cause      error
+}
+
+// Refusal is a package-declared refusal for a field, with safe display parameters.
+type Refusal struct {
+	Key    string
+	Field  string
+	Params map[string]string
 }
 
 func (e *Error) Error() string {

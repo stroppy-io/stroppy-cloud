@@ -15,6 +15,7 @@ import (
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/audit"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/auth"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/errs"
+	"github.com/stroppy-io/stroppy-cloud/internal/domain/packpages"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/profile"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/run"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/tenant"
@@ -200,6 +201,57 @@ type Service struct {
 	graphene    run.Graphene
 	scope       func(ctx context.Context, namespace string) context.Context
 	pipelines   Pipelines
+	pages       PackPages
+}
+
+// PackPages renders the list cells of package runs across tenants.
+type PackPages interface {
+	RenderRows(ctx context.Context, rows []run.Run, surface string, req packpages.RenderRequest) (
+		packpages.RenderedSet, error,
+	)
+}
+
+// noPackPages is the reader of an installation that renders no package page.
+type noPackPages struct{}
+
+func (noPackPages) RenderRows(
+	context.Context, []run.Run, string, packpages.RenderRequest,
+) (packpages.RenderedSet, error) {
+	return packpages.RenderedSet{}, errs.New(errs.CodeUnavailable, "package pages are not connected").
+		Because("pack_pages_not_connected")
+}
+
+// WithPackPages registers the renderer of package run cells.
+func (s *Service) WithPackPages(p PackPages) *Service {
+	s.pages = p
+
+	return s
+}
+
+// RunCells is one list surface of the package runs among the given ids, as
+// the platform's run list shows them. Only a platform admin reads a run of a
+// tenant they are no member of.
+func (s *Service) RunCells(ctx context.Context, actor auth.Actor, ids []uuid.UUID, surface, locale string) (
+	packpages.RenderedSet, error,
+) {
+	if err := s.Require(ctx, actor); err != nil {
+		return packpages.RenderedSet{}, err
+	}
+
+	rows, err := s.runs.ByIDs(ctx, ids)
+	if err != nil {
+		return packpages.RenderedSet{}, err
+	}
+
+	packs := make([]run.Run, 0, len(rows))
+
+	for i := range rows {
+		if row := &rows[i]; row.Snapshot.Pack != nil && row.DeletedAt == nil {
+			packs = append(packs, *row)
+		}
+	}
+
+	return s.pages.RenderRows(ctx, packs, surface, packpages.RenderRequest{Locale: locale})
 }
 
 // WithPipelines registers the push worker (status + resync).
@@ -224,7 +276,11 @@ func NewService(repo Repository, tenants Tenants, profiles profile.Repository, r
 			emails[e] = true
 		}
 	}
-	return &Service{repo: repo, tenants: tenants, profiles: profiles, runs: runs, runSvc: runSvc, namespaces: ns, probes: probes, audit: auditSvc, adminEmails: emails, graphene: g, scope: scope}
+
+	return &Service{
+		repo: repo, tenants: tenants, profiles: profiles, runs: runs, runSvc: runSvc, namespaces: ns,
+		probes: probes, audit: auditSvc, adminEmails: emails, graphene: g, scope: scope, pages: noPackPages{},
+	}
 }
 
 // IsAdmin reports whether the actor is a platform admin: a person flagged

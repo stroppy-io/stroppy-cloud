@@ -1,0 +1,12 @@
+{
+  "inputs.version": "Версия YDB",
+  "inputs.tuning": "Настройка производительности",
+  "inputs.fault_tolerance": "Отказоустойчивость хранилища",
+  "inputs.storage_nodes": "Узлы хранения",
+  "inputs.database_nodes": "Узлы базы данных",
+  "inputs.pdisks_per_node": "Диски на узел хранения",
+  "inputs.disk_type": "Тип диска",
+  "inputs.storage_groups": "Группы хранения",
+  "inputs.auto_size_pdisks": "Подбирать размер дисков по объёму данных",
+  "inputs.database_path": "Путь к базе данных"
+}

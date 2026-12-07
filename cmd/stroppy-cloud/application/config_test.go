@@ -4,8 +4,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gopherex/xconf/contrib/sources/env"
 	"github.com/stretchr/testify/require"
+
+	"github.com/gopherex/xconf/contrib/sources/env"
 )
 
 func load(t *testing.T, vars ...string) *Config {

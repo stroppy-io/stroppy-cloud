@@ -106,45 +106,52 @@ function StandSection({ kind, version, image, topology, provider, machines }: Ru
           </>
         )}
       </p>
-      {machines && machines.length > 0 && (
-        <SimpleTable>
-          <thead>
-            <tr>
-              <th>{t('report.stand.machine')}</th>
-              <th>{t('report.stand.role')}</th>
-              <th className="num">{t('report.stand.cpuRam')}</th>
-              <th>{t('report.stand.disk')}</th>
-              <th className="num">{t('report.stand.iops')}</th>
-              <th className="num">{t('report.stand.mbps')}</th>
-              <th className="num">
-                <Tooltip content={t('report.stand.cacheHint')}>
-                  <span className={styles.described}>{t('report.stand.cache')}</span>
-                </Tooltip>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {machines.map((m) => (
-              <tr key={m.name}>
-                <td className="mono">{m.name}</td>
-                <td>{roleLabel(t, m.role)}</td>
-                <td className="num">
-                  {m.cpu ?? '—'} / {m.memory_gb !== undefined ? `${m.memory_gb} GB` : '—'}
-                </td>
-                <td>
-                  {m.disk_gb !== undefined
-                    ? `${m.disk_gb} GB${m.disk_type ? ` ${m.disk_type}` : ''}`
-                    : '—'}
-                </td>
-                <td className="num">{pair(m.disk_read_iops, m.disk_write_iops)}</td>
-                <td className="num">{pair(m.disk_read_mbps, m.disk_write_mbps)}</td>
-                <td className="num">{m.cache_mb ? mb(m.cache_mb) : '—'}</td>
-              </tr>
-            ))}
-          </tbody>
-        </SimpleTable>
-      )}
+      {machines && machines.length > 0 && <ReportMachines machines={machines} />}
     </>
+  )
+}
+
+// The stand's machines: each one's name, role, size and disks.
+export function ReportMachines({ machines }: { machines: RunMachine[] }) {
+  const { t } = useTranslation()
+  const styles = useStyles2(getStyles)
+  return (
+    <SimpleTable>
+      <thead>
+        <tr>
+          <th>{t('report.stand.machine')}</th>
+          <th>{t('report.stand.role')}</th>
+          <th className="num">{t('report.stand.cpuRam')}</th>
+          <th>{t('report.stand.disk')}</th>
+          <th className="num">{t('report.stand.iops')}</th>
+          <th className="num">{t('report.stand.mbps')}</th>
+          <th className="num">
+            <Tooltip content={t('report.stand.cacheHint')}>
+              <span className={styles.described}>{t('report.stand.cache')}</span>
+            </Tooltip>
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        {machines.map((m) => (
+          <tr key={m.name}>
+            <td className="mono">{m.name}</td>
+            <td>{roleLabel(t, m.role)}</td>
+            <td className="num">
+              {m.cpu ?? '—'} / {m.memory_gb !== undefined ? `${m.memory_gb} GB` : '—'}
+            </td>
+            <td>
+              {m.disk_gb !== undefined
+                ? `${m.disk_gb} GB${m.disk_type ? ` ${m.disk_type}` : ''}`
+                : '—'}
+            </td>
+            <td className="num">{pair(m.disk_read_iops, m.disk_write_iops)}</td>
+            <td className="num">{pair(m.disk_read_mbps, m.disk_write_mbps)}</td>
+            <td className="num">{m.cache_mb ? mb(m.cache_mb) : '—'}</td>
+          </tr>
+        ))}
+      </tbody>
+    </SimpleTable>
   )
 }
 

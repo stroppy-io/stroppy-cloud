@@ -38,3 +38,19 @@ export function draftsOf(
   }
   return out
 }
+
+// Monaco may still own edits when navigation cancels the autosave timer.
+// Apply them to this session's delta, not to whichever overlay is open next.
+export function snapshotDrafts(
+  base: Record<string, string>,
+  drafts: Drafts,
+  pending: Iterable<readonly [string, string]>
+): Drafts {
+  const result = { ...drafts }
+  for (const [path, text] of pending) {
+    if (drafts[path] === null) continue
+    if (base[path] === text) delete result[path]
+    else result[path] = text
+  }
+  return result
+}

@@ -6,6 +6,7 @@ import {
 } from '@api/queries/admin'
 import { PageFill } from '@app/Page'
 import { toast } from '@app/Toaster'
+import { Dash } from '@components/DataTable/cells'
 import { col } from '@components/DataTable/columns'
 import { DataTable, type DataTableColumn } from '@components/DataTable/DataTable'
 import { orderSchema, refreshSchema } from '@components/DataTable/list-search'
@@ -14,6 +15,7 @@ import type { RowAction } from '@components/DataTable/RowActionsMenu'
 import { TableSettings } from '@components/DataTable/TableSettings'
 import { type ActivePill, DataTableToolbar } from '@components/DataTable/Toolbar'
 import { useAutoRefresh } from '@components/DataTable/useAutoRefresh'
+import { PackRunCell } from '@components/pack-pages/PackRunCell'
 import {
   databaseView,
   RunMetricsCell,
@@ -24,8 +26,10 @@ import {
 import { css } from '@emotion/css'
 import type { GrafanaTheme2, IconName } from '@grafana/data'
 import { Badge, Button, ConfirmModal, Stack, Text, useStyles2 } from '@grafana/ui'
-import { runStageProgress } from '@helpers/run-status'
+import { packRowKeys, packRowTitle } from '@helpers/pack-rows'
+import { isTerminal, runStageProgress } from '@helpers/run-status'
 import { useCopy } from '@hooks/useCopy'
+import { usePackRows } from '@hooks/usePackRows'
 import {
   keepPreviousData,
   useInfiniteQuery,
@@ -122,83 +126,98 @@ export function AdminRunsPage({
   })
   const tenantList = useMemo(() => tenants.data?.pages.flatMap((p) => p.data) ?? [], [tenants.data])
   const tenantSlugs = useMemo(() => new Map(tenantList.map((x) => [x.id, x.slug])), [tenantList])
-  const slugOf = (r: AdminRun) => (r.tenant ? tenantSlugs.get(r.tenant.id) : undefined)
+  // A run's tenant by its slug: the run names it, the tenants' list knows it too.
+  const slugOf = (r: AdminRun) =>
+    r.tenant?.name ?? (r.tenant ? tenantSlugs.get(r.tenant.id) : undefined)
 
-  const rowActions = (r: AdminRun): RowAction[] => {
-    const slug = slugOf(r)
-    const live = r.status === 'running' || r.status === 'pending' || r.status === 'cancelling'
-    const noSlug = t('admin.runs.tenantUnknown')
-    const open = (tab?: 'logs' | 'metrics') =>
-      slug &&
-      void navigate({
-        to: tab ? `/t/$slug/runs/$id/${tab}` : '/t/$slug/runs/$id',
-        params: { slug, id: r.id },
-      } as never)
+  // A package run's cell is `pages.row` of its pinned test, read across
+  // tenants; the columns of the old path stand only while the list has a
+  // run of it.
+  const legacy = rows.some((r) => !r.pack)
+  const packRows = usePackRows(
+    'admin',
+    rows,
+    rows.some((r) => !isTerminal(r.status)),
+    auto.refetchInterval
+  )
+
+  const columns = useMemo<DataTableColumn<AdminRun>[]>(() => {
+    // A run is known by its tenant's slug; until the tenants are read the
+    // link waits.
+    const slugOf = (r: AdminRun) =>
+      r.tenant?.name ?? (r.tenant ? tenantSlugs.get(r.tenant.id) : undefined)
+    const rowActions = (r: AdminRun): RowAction[] => {
+      const slug = slugOf(r)
+      const live = r.status === 'running' || r.status === 'pending' || r.status === 'cancelling'
+      const noSlug = t('admin.runs.tenantUnknown')
+      const open = (tab?: 'logs' | 'metrics') =>
+        slug &&
+        void navigate({
+          to: tab ? `/t/$slug/runs/$id/${tab}` : '/t/$slug/runs/$id',
+          params: { slug, id: r.id },
+        } as never)
+      return [
+        {
+          key: 'open',
+          label: t('common.actions.open'),
+          icon: 'eye',
+          disabled: !slug,
+          disabledReason: noSlug,
+          onClick: () => open(),
+        },
+        {
+          key: 'logs',
+          label: t('runs.tabs.logs'),
+          icon: 'document-info',
+          disabled: !slug,
+          disabledReason: noSlug,
+          onClick: () => open('logs'),
+        },
+        {
+          key: 'metrics',
+          label: t('runs.tabs.metrics'),
+          icon: 'chart-line',
+          disabled: !slug,
+          disabledReason: noSlug,
+          onClick: () => open('metrics'),
+        },
+        {
+          key: 'tenant',
+          label: t('admin.tenants.open'),
+          description: r.tenant?.name,
+          icon: 'building',
+          disabled: !slug,
+          disabledReason: noSlug,
+          onClick: () => slug && void navigate({ to: '/t/$slug', params: { slug } }),
+        },
+        {
+          key: 'copyLink',
+          group: true,
+          label: t('admin.table.copyLink'),
+          icon: 'link',
+          disabled: !slug,
+          disabledReason: noSlug,
+          onClick: () => copy(`${window.location.origin}/t/${slug}/runs/${r.id}`),
+        },
+        {
+          key: 'copyId',
+          label: t('admin.table.copyId'),
+          icon: 'copy',
+          onClick: () => copy(r.id),
+        },
+        {
+          key: 'cancel',
+          group: true,
+          label: t('admin.runs.cancel'),
+          icon: 'times',
+          destructive: true,
+          disabled: !live || cancel.isPending,
+          disabledReason: t('admin.runs.notLive'),
+          onClick: () => setCancelling(r),
+        },
+      ]
+    }
     return [
-      {
-        key: 'open',
-        label: t('common.actions.open'),
-        icon: 'eye',
-        disabled: !slug,
-        disabledReason: noSlug,
-        onClick: () => open(),
-      },
-      {
-        key: 'logs',
-        label: t('runs.tabs.logs'),
-        icon: 'document-info',
-        disabled: !slug,
-        disabledReason: noSlug,
-        onClick: () => open('logs'),
-      },
-      {
-        key: 'metrics',
-        label: t('runs.tabs.metrics'),
-        icon: 'chart-line',
-        disabled: !slug,
-        disabledReason: noSlug,
-        onClick: () => open('metrics'),
-      },
-      {
-        key: 'tenant',
-        label: t('admin.tenants.open'),
-        description: r.tenant?.name,
-        icon: 'building',
-        disabled: !slug,
-        disabledReason: noSlug,
-        onClick: () => slug && void navigate({ to: '/t/$slug', params: { slug } }),
-      },
-      {
-        key: 'copyLink',
-        group: true,
-        label: t('admin.table.copyLink'),
-        icon: 'link',
-        disabled: !slug,
-        disabledReason: noSlug,
-        onClick: () => copy(`${window.location.origin}/t/${slug}/runs/${r.id}`),
-      },
-      {
-        key: 'copyId',
-        label: t('admin.table.copyId'),
-        icon: 'copy',
-        onClick: () => copy(r.id),
-      },
-      {
-        key: 'cancel',
-        group: true,
-        label: t('admin.runs.cancel'),
-        icon: 'times',
-        destructive: true,
-        disabled: !live || cancel.isPending,
-        disabledReason: t('admin.runs.notLive'),
-        onClick: () => setCancelling(r),
-      },
-    ]
-  }
-
-  // biome-ignore lint/correctness/useExhaustiveDependencies: rowActions/slugOf are per-render closures over tenantSlugs + cancel state
-  const columns = useMemo<DataTableColumn<AdminRun>[]>(
-    () => [
       col.status<AdminRun>({
         id: 'status',
         title: t('common.fields.status'),
@@ -260,37 +279,51 @@ export function AdminRunsPage({
           }
         },
       }),
-      col.stack<AdminRun>({
-        id: 'database',
-        header: t('runs.columns.database'),
-        minWidth: 200,
-        sortOptions: [
-          { key: 'db_kind', label: t('runs.sort.engine') },
-          { key: 'topology', label: t('runs.sort.topology') },
-        ],
-        render: (r) => databaseView(r, t),
-      }),
-      col.stack<AdminRun>({
-        id: 'workload',
-        header: t('runs.columns.workload'),
-        minWidth: 220,
-        defaultHidden: true,
-        sortKey: 'workload',
-        render: (r) => workloadView(r, t),
-      }),
-      col.custom<AdminRun>({
-        id: 'metrics',
-        header: t('runs.columns.metrics'),
-        width: 290,
-        defaultHidden: true,
-        sortOptions: [
-          { key: 'qps', label: 'QPS' },
-          { key: 'p99', label: 'p99' },
-          { key: 'p50', label: 'p50' },
-          { key: 'errors', label: t('runs.sort.errors') },
-        ],
-        cell: (r) => <RunMetricsCell run={r} />,
-      }),
+      ...(legacy
+        ? [
+            col.stack<AdminRun>({
+              id: 'database',
+              header: t('runs.columns.database'),
+              minWidth: 200,
+              sortOptions: [
+                { key: 'db_kind', label: t('runs.sort.engine') },
+                { key: 'topology', label: t('runs.sort.topology') },
+              ],
+              render: (r) => databaseView(r, t),
+            }),
+            col.stack<AdminRun>({
+              id: 'workload',
+              header: t('runs.columns.workload'),
+              minWidth: 220,
+              defaultHidden: true,
+              sortKey: 'workload',
+              render: (r) => workloadView(r, t),
+            }),
+            col.custom<AdminRun>({
+              id: 'metrics',
+              header: t('runs.columns.metrics'),
+              width: 290,
+              defaultHidden: true,
+              sortOptions: [
+                { key: 'qps', label: 'QPS' },
+                { key: 'p99', label: 'p99' },
+                { key: 'p50', label: 'p50' },
+                { key: 'errors', label: t('runs.sort.errors') },
+              ],
+              cell: (r) => (r.pack ? <Dash /> : <RunMetricsCell run={r} />),
+            }),
+          ]
+        : []),
+      ...packRowKeys(packRows).map((column) =>
+        col.custom<AdminRun>({
+          id: `pack:${column}`,
+          header: packRowTitle(packRows, column),
+          minWidth: column === 'subject' ? 260 : column === 'result' ? 200 : 140,
+          cell: (r) => (
+            <PackRunCell run={r} rows={packRows} column={column} slug={slugOf(r) ?? ''} />
+          ),
+        })
+      ),
       col.custom<AdminRun>({
         id: 'time',
         header: t('runs.columns.time'),
@@ -310,9 +343,19 @@ export function AdminRunsPage({
         value: (r) => r.author.display_name,
       }),
       col.actions<AdminRun>({ title: (r) => r.name, actions: rowActions }),
-    ],
-    [t, search, onSearchChange, tenantList, tenantSlugs, cancel.isPending]
-  )
+    ]
+  }, [
+    t,
+    search,
+    onSearchChange,
+    tenantList,
+    tenantSlugs,
+    cancel.isPending,
+    legacy,
+    packRows,
+    navigate,
+    copy,
+  ])
   const prefs = useTablePrefs('admin-runs', columns)
 
   const pills: ActivePill[] = [

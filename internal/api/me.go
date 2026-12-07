@@ -4,7 +4,6 @@ import (
 	"context"
 
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/auth"
-
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/profile"
 	"github.com/stroppy-io/stroppy-cloud/internal/oas"
 )

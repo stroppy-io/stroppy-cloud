@@ -83,6 +83,13 @@
     "chart": "Throughput over time"
   },
   "sample": {
+    "details": {
+      "title": "Details",
+      "last": "Last throughput sample for each node in the selected window.",
+      "main": "Primary",
+      "replica": "Replica"
+    },
+    "gauges": "Gauges",
     "heading": "Run tpcc-nightly",
     "lead": "Ordinary console elements in this theme.",
     "launch": "Launch",

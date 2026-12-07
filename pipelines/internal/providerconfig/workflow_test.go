@@ -3,15 +3,24 @@ package providerconfig
 import (
 	"encoding/json"
 	"testing"
+	"time"
 
 	"github.com/graphene-ci/pipeline/pkg/pipelinetest"
 	"github.com/stretchr/testify/require"
 	"go.temporal.io/sdk/temporal"
 	"go.temporal.io/sdk/testsuite"
+	"go.temporal.io/sdk/worker"
 	"go.temporal.io/sdk/workflow"
 
 	"github.com/stroppy-io/stroppy-cloud/pipelines/spec"
 )
+
+// simDeadlock is the wall time a workflow task of a simulation may take
+// before Temporal's deadlock detector fires. The production default is one
+// second; a virtual-time run under a loaded race runner takes longer per
+// turn, and a real blocking call still fails, at the environment's own test
+// timeout.
+const simDeadlock = 10 * time.Second
 
 func TestSimulatedConfigurationLifecycle(t *testing.T) {
 	for _, tc := range []struct {
@@ -31,7 +40,7 @@ func TestSimulatedConfigurationLifecycle(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var suite testsuite.WorkflowTestSuite
-			w := pipelinetest.Install(t, suite.NewTestWorkflowEnvironment())
+			w := pipelinetest.Install(t, suite.NewTestWorkflowEnvironment(), worker.Options{DeadlockDetectionTimeout: simDeadlock})
 			checks, configs, nets := 0, 0, 0
 			var order []string
 			pipelinetest.Handle1(w, VerifyActivity, func(_ workflow.Context, _ spec.ProviderConfig) (spec.ProviderVerifyResult, error) {

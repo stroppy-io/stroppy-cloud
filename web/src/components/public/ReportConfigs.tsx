@@ -1,5 +1,6 @@
 import type { SharedRun } from '@api/types'
-import { Pre, ReportSection, SubTitle, useReportStyles } from '@components/report/ReportPrimitives'
+import { CodeBlock } from '@components/CodeBlock'
+import { ReportSection, SubTitle, useReportStyles } from '@components/report/ReportPrimitives'
 import { CollapsableSection, Text } from '@grafana/ui'
 import { useTranslation } from 'react-i18next'
 
@@ -39,7 +40,7 @@ export function ReportConfigs({
                 }
                 isOpen
               >
-                <Pre>{text}</Pre>
+                <CodeBlock>{text}</CodeBlock>
               </CollapsableSection>
             ))}
           </div>

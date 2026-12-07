@@ -244,7 +244,7 @@ export function Onboarding({
                 size="sm"
                 icon="book-open"
                 variant={state(2) === 'current' ? 'primary' : 'secondary'}
-                onClick={() => void navigate({ to: '/examples', search: { kind: 'test' } })}
+                onClick={() => void navigate({ to: '/examples', search: { use: 'smoke' } })}
               >
                 {t('dashboard.onboarding.test.example')}
               </Button>

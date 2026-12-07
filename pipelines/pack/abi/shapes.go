@@ -316,14 +316,15 @@ func (t *Test) Measure(key string) *Measure {
 
 // Role is a group of machines.
 type Role struct {
-	Key    string
-	Count  starlark.Value // int or function of i
-	Size   string
-	Mem    string
-	Disks  []*DiskDecl
-	Load   bool
-	Labels map[string]string
-	Pos    Position
+	Key        string
+	Count      starlark.Value // int or function of i
+	Size       string
+	Mem        string
+	Disks      []*DiskDecl
+	Load       bool
+	Labels     map[string]string
+	ZoneSpread int
+	Pos        Position
 }
 
 // DiskDecl is a disk of a role.
@@ -344,32 +345,56 @@ type Selector struct {
 
 // Service is a long-running container.
 type Service struct {
-	Key    string
-	On     *Selector
-	Image  string
-	Ports  []int
-	Cmd    starlark.Value
-	Args   []string
-	Env    starlark.Value
-	Files  starlark.Value
-	Ready  starlark.Value
-	Logs   string
-	Scrape string
-	After  []Named
-	Pos    Position
+	Key           string
+	On            *Selector
+	Image         string
+	Ports         []int
+	Cmd           starlark.Value
+	Entrypoint    []string
+	Args          []string
+	Env           starlark.Value
+	Files         starlark.Value
+	Ready         starlark.Value
+	ReadyInterval time.Duration
+	ReadyAttempts int
+	Logs          string
+	Scrape        string
+	After         []Named
+	SSHGroup      string
+	SSHDir        string
+	// Restart is the restart policy: always or on-failure ("" = never).
+	Restart string
+	// Mounts are bind mounts: container path -> host path.
+	Mounts map[string]string
+	// Ulimits are the container's rlimits by name, soft and hard alike.
+	Ulimits map[string]int64
+	// ShmSizeMB sizes /dev/shm (0 = Docker's default).
+	ShmSizeMB int64
+	// SecurityOpt are docker --security-opt values.
+	SecurityOpt []string
+	Pos         Position
 }
 
 // Job is a one-shot container.
 type Job struct {
-	Key   string
-	On    *Selector
-	Image string
-	Cmd   starlark.Value
-	Args  []string
-	Env   starlark.Value
-	Files starlark.Value
-	After []Named
-	Pos   Position
+	Key        string
+	On         *Selector
+	Image      string
+	Cmd        starlark.Value
+	Entrypoint []string
+	Args       []string
+	Env        starlark.Value
+	Files      starlark.Value
+	After      []Named
+	// Mounts are bind mounts: container path -> host path.
+	Mounts map[string]string
+	// Ulimits are the container's rlimits by name, soft and hard alike.
+	Ulimits map[string]int64
+	// ShmSizeMB sizes /dev/shm (0 = Docker's default).
+	ShmSizeMB int64
+	// SecurityOpt are docker --security-opt values.
+	SecurityOpt []string
+	Pos         Position
 }
 
 // Named is something with an order key (a service or a job) for `after`.
@@ -386,19 +411,22 @@ type Link struct {
 
 // HostSetting is a reversible host change.
 type HostSetting struct {
-	Kind    string // sysctl | sysfs | dir | unit | mount
-	On      *Selector
-	Values  map[string]string // sysctl
-	Path    string            // sysfs, dir, mount
-	Value   string            // sysfs
-	Mode    string            // dir, mount (opts joined)
-	Owner   string            // dir
-	Name    string            // unit
-	Content string            // unit
-	Enable  bool              // unit
-	Source  string            // mount
-	FSType  string            // mount
-	Opts    []string          // mount
+	Kind   string // sysctl | sysfs | dir | unit | mount
+	On     *Selector
+	Values map[string]string // sysctl
+	// ValuesFn is sysctl values as a function of the machine, evaluated
+	// once per machine when the machines are bound.
+	ValuesFn starlark.Value
+	Path     string   // sysfs, dir, mount
+	Value    string   // sysfs
+	Mode     string   // dir, mount (opts joined)
+	Owner    string   // dir
+	Name     string   // unit
+	Content  string   // unit
+	Enable   bool     // unit
+	Source   string   // mount
+	FSType   string   // mount
+	Opts     []string // mount
 }
 
 // Stand is the extracted declaration.
@@ -408,7 +436,24 @@ type Stand struct {
 	Jobs     []*Job
 	Hosts    []*HostSetting
 	Links    []*Link
+	// Resources are the provider resources stand declares (a bucket, a
+	// database), as the objects the provider's builtins made.
+	Resources []*Resource
 }
+
+// Resource is a provider resource declared by stand: the object as
+// declared, kept for the interpreter, which reads each provider's
+// payload from it.
+type Resource struct {
+	Type  string
+	Key   string
+	Value starlark.Value
+	Pos   Position
+}
+
+// IsResourceType tells an object type of a provider's resources: the ABI
+// names them `<provider>.<resource>`, the only object types with a dot.
+func IsResourceType(typ string) bool { return strings.Contains(typ, ".") }
 
 // Role returns the role by key.
 func (s *Stand) Role(key string) *Role {
@@ -434,7 +479,7 @@ func (s *Stand) Service(key string) *Service {
 
 // Keys are the stand object keys (roles, services, jobs): the fields of st.
 func (s *Stand) Keys() []string {
-	out := make([]string, 0, len(s.Roles)+len(s.Services)+len(s.Jobs))
+	out := make([]string, 0, len(s.Roles)+len(s.Services)+len(s.Jobs)+len(s.Resources))
 	for _, r := range s.Roles {
 		out = append(out, r.Key)
 	}
@@ -445,6 +490,10 @@ func (s *Stand) Keys() []string {
 
 	for _, r := range s.Jobs {
 		out = append(out, r.Key)
+	}
+
+	for _, res := range s.Resources {
+		out = append(out, res.Key)
 	}
 
 	return out

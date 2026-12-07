@@ -1,0 +1,136 @@
+# TPC-H: twenty-two decision-support queries over a scale factor, on every
+# engine of the catalog (Picodata 25.3 refuses the load). YDB, Picodata and
+# the Greenplum family take the legacy pass only: the first two have no
+# generated query streams, the family no refresh functions. The legacy pass
+# runs the workload step for a duration; a named mode owns its schedule
+# and takes no duration or VUs: power runs the single-stream test once,
+# throughput the multi-stream test once, full both twice. Stroppy reports
+# QphH@SF (tpch.benchmark) only for an eligible full run at a standard scale
+# factor; the other modes and an incomplete run record no score.
+load("@test", "input", "measure", "refusal", "refuse", "hw_class")
+load("stroppy/cloudberry@v0/cloudberry.star", "cloudberry")
+load("stroppy/cockroach@v0/cockroach.star", "cockroach")
+load("stroppy/greengage@v0/greengage.star", "greengage")
+load("stroppy/greenplum@v0/greenplum.star", "greenplum")
+load("stroppy/mysql@v0/mariadb.star", "mariadb")
+load("stroppy/mysql@v0/mysql.star", "mysql")
+load("stroppy/opengpdb@v0/opengpdb.star", "opengpdb")
+load("stroppy/orioledb@v0/orioledb.star", "orioledb")
+load("stroppy/picodata@v0/picodata.star", "picodata")
+load("stroppy/postgres@v0/postgres.star", "postgres")
+load("stroppy/std@v0/workload.star", "benchmark", "query_geomean")
+load("stroppy/warehousepg@v0/warehousepg.star", "warehousepg")
+load("stroppy/ydb@v0/ydb.star", "ydb")
+
+# -- Inputs: the old form's names --
+scale_factor = input.float("scale_factor", min = 0.001, default = 1.0)
+streams_in = input.int("streams", min = 0, max = 256, default = 0)   # 0: the TPC-H minimum for the scale factor
+
+# -- Measures beyond the run's own --
+qphh = measure("qphh", unit = "QphH", better = "higher")                 # no series: only stroppy's report has it
+power_seconds = measure("power_seconds", unit = "s", better = "lower")  # the power test of the selected run
+throughput_seconds = measure("throughput_seconds", unit = "s", better = "lower")
+# No placeholders: the publication check reads each test's refusals against every
+# refuse() of the package, and the legacy test declares none.
+streams_too_few = refusal("streams_too_few", field = streams_in)
+
+# TPC-H 5.3.4: the fewest throughput streams a standard scale factor takes —
+# the old form's table; stroppy itself refuses fewer.
+_min_streams = [[1, 2], [10, 3], [30, 4], [100, 5], [300, 6], [1000, 7], [3000, 8], [10000, 9], [30000, 10], [100000, 11]]
+
+def min_streams(sf):
+    n = 2
+    for row in _min_streams:
+        if sf >= row[0]:
+            n = row[1]
+    return n
+
+# The sessions a named mode opens, as the old tuning sized the pool: the
+# streams of the throughput test and its refresh session, one worker for power.
+def sessions(i, mode):
+    if mode == "throughput" or mode == "full":
+        return min_streams(i.scale_factor) + 1 if i.streams == 0 else i.streams + 1
+    return 1
+
+# A gigabyte per scale factor: the old planning budget.
+def data(i):
+    return i.scale_factor
+
+# The seconds of the selected run's tests, from stroppy's benchmark report.
+def phase_seconds(data):
+    for payload in data.get("workload_reports", []):
+        if payload["kind"] == "tpch.benchmark" and payload["schema"] == 1 and payload["status"] == "ok":
+            report = payload["data"]
+            out = {}
+            for run in report.get("runs", []):
+                if report.get("selected_run") != None and run.get("number") != report["selected_run"]:
+                    continue
+                for phase, m in (("power", power_seconds), ("throughput", throughput_seconds)):
+                    test = run.get(phase)
+                    if test != None and test.get("complete") and test.get("measurement_seconds") != None:
+                        out[m] = test["measurement_seconds"]
+            return out
+    return {}
+
+phases = struct(measures = [power_seconds, throughput_seconds], values = phase_seconds)
+
+def can_start_named(i, st):
+    if i.streams > 0 and i.streams < min_streams(i.scale_factor):
+        refuse(streams_too_few)
+
+# -- The tests --
+def legacy(key, engine):
+    """The legacy pass: the workload step for a duration, answers validated first."""
+    return benchmark(key, engine, "tpch/tx", [scale_factor], data, lambda i: {"scale-factor": i.scale_factor},
+                      scale = scale_factor, analytics = True, headline = query_geomean, query_set = True,
+                      measure_from = "workload")
+
+def named(key, engine, mode):
+    """A named mode: one invocation loads and runs the mode's schedule."""
+    score = struct(kind = "tpch.benchmark", field = "qphh_at_size", measure = qphh)
+    lead = qphh if mode == "full" else (query_geomean if mode == "power" else throughput_seconds)
+    return benchmark(key, engine, "tpch/tx", [scale_factor, streams_in], data,
+                      lambda i: {"mode": mode, "scale-factor": i.scale_factor} | ({} if i.streams == 0 else {"streams": i.streams}),
+                      scale = scale_factor, analytics = True, scheduled = True, score = score,
+                      workers = lambda i: sessions(i, mode), headline = lead, query_set = True, extra = phases,
+                      can_start = can_start_named, refusals = [streams_too_few])
+
+# Picodata at SF 0.1 and one query at a time: under auto tuning its motion
+# rows are the rows of lineitem, and the small machine holds that many for
+# one query, as the old form's own refusal says.
+picodata_scale = input.float("scale_factor", min = 0.001, default = 0.1)
+picodata_vus = input.int("vus", min = 1, max = 4, default = 1)
+
+def on_picodata(engine):
+    """The legacy pass on Picodata, on the scale and load its small machines hold."""
+    return benchmark("tpch_picodata", engine, "tpch/tx", [picodata_scale], data,
+                     lambda i: {"scale-factor": i.scale_factor}, scale = picodata_scale, analytics = True,
+                     headline = query_geomean, query_set = True, measure_from = "workload", vus_input = picodata_vus)
+
+tpch = legacy("tpch", postgres)
+tpch_power = named("tpch_power", postgres, "power")
+tpch_throughput = named("tpch_throughput", postgres, "throughput")
+tpch_full = named("tpch_full", postgres, "full")
+tpch_orioledb = legacy("tpch_orioledb", orioledb)
+tpch_power_orioledb = named("tpch_power_orioledb", orioledb, "power")
+tpch_throughput_orioledb = named("tpch_throughput_orioledb", orioledb, "throughput")
+tpch_full_orioledb = named("tpch_full_orioledb", orioledb, "full")
+tpch_mysql = legacy("tpch_mysql", mysql)
+tpch_power_mysql = named("tpch_power_mysql", mysql, "power")
+tpch_throughput_mysql = named("tpch_throughput_mysql", mysql, "throughput")
+tpch_full_mysql = named("tpch_full_mysql", mysql, "full")
+tpch_mariadb = legacy("tpch_mariadb", mariadb)
+tpch_power_mariadb = named("tpch_power_mariadb", mariadb, "power")
+tpch_throughput_mariadb = named("tpch_throughput_mariadb", mariadb, "throughput")
+tpch_full_mariadb = named("tpch_full_mariadb", mariadb, "full")
+tpch_cockroach = legacy("tpch_cockroach", cockroach)
+tpch_power_cockroach = named("tpch_power_cockroach", cockroach, "power")
+tpch_throughput_cockroach = named("tpch_throughput_cockroach", cockroach, "throughput")
+tpch_full_cockroach = named("tpch_full_cockroach", cockroach, "full")
+tpch_ydb = legacy("tpch_ydb", ydb)
+tpch_picodata = on_picodata(picodata)
+tpch_greenplum = legacy("tpch_greenplum", greenplum)
+tpch_greengage = legacy("tpch_greengage", greengage)
+tpch_warehousepg = legacy("tpch_warehousepg", warehousepg)
+tpch_opengpdb = legacy("tpch_opengpdb", opengpdb)
+tpch_cloudberry = legacy("tpch_cloudberry", cloudberry)

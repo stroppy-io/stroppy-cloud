@@ -12,8 +12,9 @@ import (
 
 	"github.com/go-faster/jx"
 	"github.com/google/uuid"
-	schemapb "github.com/gopherex/schemapb/go/schemapb"
 	"gopkg.in/yaml.v3"
+
+	schemapb "github.com/gopherex/schemapb/go/schemapb"
 
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/errs"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/library"
@@ -319,6 +320,8 @@ func documentOf(req any) (library.Document, error) {
 	case *oas.ImportTestReqApplicationYaml:
 		return documentFromYAML(r.Data)
 	case *oas.ImportSuiteReqApplicationYaml:
+		return documentFromYAML(r.Data)
+	case *oas.ImportPresetReqApplicationYaml:
 		return documentFromYAML(r.Data)
 	}
 	return library.Document{}, errs.Invalid("unsupported document body").Because("unsupported_document_body")

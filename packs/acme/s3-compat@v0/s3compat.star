@@ -41,11 +41,11 @@ def stand(i, env):
     node = role("s3", size = "m", mem = "standard",
                 disks = [disk("data", gb = 100, mount = "/data")])
     runner = role("runner", size = "s", mem = "standard", generator = True)
-    s3 = service("s3", on = node, image = i.image, ports = [9000], cmd = ["server", "/data"],
+    s3 = service("s3", on = node, image = i.image, ports = [9000], cmd = ["server", "/data"], mounts = {"/data": "data/minio"},
                  env = {"MINIO_ROOT_USER": ROOT[0], "MINIO_ROOT_PASSWORD": ROOT[1]},
                  ready = ["curl", "-sf", "http://localhost:9000/minio/health/ready"])
     users = job("users", on = node, image = i.mc_image, after = [s3],
-                cmd = lambda m: ["sh", "-c", create_users(s3.on(m).ip)])
+                entrypoint = ["/bin/sh"], cmd = lambda m: ["-c", create_users(m.ip)])
     return [node, runner, s3, users, link(runner, s3)]
 
 def create_users(ip):

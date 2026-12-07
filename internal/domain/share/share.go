@@ -18,6 +18,7 @@ import (
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/auth"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/compare"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/errs"
+	"github.com/stroppy-io/stroppy-cloud/internal/domain/packpages"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/run"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/suite"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/tenant"
@@ -84,7 +85,10 @@ type Snapshot struct {
 
 // SharedRun is the allowlisted projection of a run.
 type SharedRun struct {
-	ID          uuid.UUID                    `json:"id"`
+	ID uuid.UUID `json:"id"`
+	// Pack is the run's publication as a package run: none for a run of the
+	// old path.
+	Pack        *packpages.Report            `json:"pack,omitempty"`
 	Name        string                       `json:"name"`
 	Status      run.Status                   `json:"status"`
 	StartedAt   *time.Time                   `json:"started_at,omitempty"`
@@ -182,6 +186,12 @@ type Masker interface {
 	Render(ctx context.Context, schemaID, template string, value json.RawMessage) (string, error)
 }
 
+// PackReports reads a package run's publication: what it pinned and what
+// its launch was given, its steps, and the report page when asked.
+type PackReports interface {
+	Report(ctx context.Context, actor auth.Actor, tenantID, runID uuid.UUID, withData bool) (packpages.Report, error)
+}
+
 // Access resolves the caller and the tenant.
 type Access interface {
 	RoleIn(ctx context.Context, actor auth.Actor, tenantID uuid.UUID) (slug, role string, err error)
@@ -197,6 +207,7 @@ type Service struct {
 	access    Access
 	masker    Masker
 	audit     *audit.Service
+	packs     PackReports
 	publicURL string
 
 	ratingMu sync.Mutex // one auto-created rating share per run
@@ -204,8 +215,14 @@ type Service struct {
 
 // NewService wires the use cases; publicURL is the SPA origin the links
 // point at (/s/<token>).
-func NewService(repo Repository, runs run.Repository, suites *suite.Service, cmp *compare.Service, access Access, masker Masker, auditSvc *audit.Service, publicURL string) *Service {
-	return &Service{repo: repo, runs: runs, suites: suites, compare: cmp, access: access, masker: masker, audit: auditSvc, publicURL: publicURL}
+func NewService(
+	repo Repository, runs run.Repository, suites *suite.Service, cmp *compare.Service, access Access, masker Masker,
+	packs PackReports, auditSvc *audit.Service, publicURL string,
+) *Service {
+	return &Service{
+		repo: repo, runs: runs, suites: suites, compare: cmp, access: access, masker: masker, packs: packs,
+		audit: auditSvc, publicURL: publicURL,
+	}
 }
 
 // URL of a share.
@@ -291,7 +308,8 @@ func (s *Service) capture(ctx context.Context, actor auth.Actor, sh Share) (Snap
 		if err != nil {
 			return Snapshot{}, "", err
 		}
-		sr, err := s.project(ctx, r, sh.Scope)
+
+		sr, err := s.project(ctx, actor, &r, sh.Scope)
 		if err != nil {
 			return Snapshot{}, "", err
 		}
@@ -311,7 +329,7 @@ func (s *Service) capture(ctx context.Context, actor auth.Actor, sh Share) (Snap
 		}
 		out := &SharedSuiteRun{Name: sr.Name, Status: sr.Status, Summary: summary, Cells: make([]SharedRun, 0, len(sr.Runs))}
 		for _, child := range sr.Runs {
-			p, err := s.project(ctx, child, sh.Scope)
+			p, err := s.project(ctx, actor, &child, sh.Scope)
 			if err != nil {
 				return Snapshot{}, "", err
 			}
@@ -328,15 +346,9 @@ func (s *Service) capture(ctx context.Context, actor auth.Actor, sh Share) (Snap
 		if err != nil {
 			return Snapshot{}, "", err
 		}
-		snap.Comparison = &SharedComparison{Request: req, Comparison: cmp}
-		snap.Runs = map[string]SharedRun{}
-		for _, c := range cmp.Columns {
-			p, err := s.project(ctx, c.Run, sh.Scope)
-			if err != nil {
-				return Snapshot{}, "", err
-			}
-			snap.Runs[c.Run.ID.String()] = p
-		}
+
+		req.BaselineID = &cmp.BaselineID
+		snap.Comparison = &SharedComparison{Request: req, Comparison: publicComparison(cmp)}
 		return snap, "comparison of " + itoa(len(cmp.Columns)) + " runs", nil
 	default:
 		return Snapshot{}, "", errs.Invalid("unknown share kind").Because("unknown_share_kind")
@@ -354,21 +366,37 @@ func (s *Service) run(ctx context.Context, tenantID, id uuid.UUID) (run.Run, err
 	return r, nil
 }
 
+// projectedEvents bounds the timeline a publication keeps of a run.
+const projectedEvents = 1000
+
 // project is the allowlist: nothing from the run spec, no external DSN,
-// configs rendered with secrets masked (scope configs only).
-func (s *Service) project(ctx context.Context, r run.Run, scope Scope) (SharedRun, error) {
-	events, err := s.runs.EventsAfter(ctx, r.ID, 0, 1000)
+// configs rendered with secrets masked (scope configs only). A package run
+// brings its publication instead: its inputs without their secrets, and
+// its report page once the scope shows data.
+func (s *Service) project(ctx context.Context, actor auth.Actor, target *run.Run, scope Scope) (SharedRun, error) {
+	events, err := s.runs.EventsAfter(ctx, target.ID, 0, projectedEvents)
 	if err != nil {
 		return SharedRun{}, err
 	}
+
 	if events == nil {
 		events = []run.Event{}
 	}
+
 	out := SharedRun{
-		ID: r.ID, Name: r.Name, Status: r.Status, StartedAt: r.StartedAt, FinishedAt: r.FinishedAt, Duration: r.DurationSeconds, Summary: r.Summary, Result: r.Result, Timeline: events,
-		Database: SharedDatabase{Kind: string(r.Snapshot.Database.Kind), Version: r.Snapshot.Database.Version, Image: r.Snapshot.Database.Image, Params: r.Snapshot.Database.Params},
-		Workload: SharedWorkload{StroppyVersion: r.Snapshot.Workload.StroppyVersion, Protocol: string(r.Snapshot.Workload.Protocol), Segments: r.Snapshot.Workload.Segments},
-		Machines: r.Snapshot.Machines, Tuning: r.Snapshot.Tuning, Segments: r.State.Segments,
+		ID: target.ID, Name: target.Name, Status: target.Status,
+		StartedAt: target.StartedAt, FinishedAt: target.FinishedAt, Duration: target.DurationSeconds,
+		Summary: target.Summary, Result: target.Result, Timeline: events,
+		Database: SharedDatabase{
+			Kind: string(target.Snapshot.Database.Kind), Version: target.Snapshot.Database.Version,
+			Image: target.Snapshot.Database.Image, Params: target.Snapshot.Database.Params,
+		},
+		Workload: SharedWorkload{
+			StroppyVersion: target.Snapshot.Workload.StroppyVersion,
+			Protocol:       string(target.Snapshot.Workload.Protocol),
+			Segments:       target.Snapshot.Workload.Segments,
+		},
+		Machines: target.Snapshot.Machines, Tuning: target.Snapshot.Tuning, Segments: target.State.Segments,
 	}
 	if out.Machines == nil {
 		out.Machines = []run.MachineSnapshot{}
@@ -378,7 +406,8 @@ func (s *Service) project(ctx context.Context, r run.Run, scope Scope) (SharedRu
 	}
 	if scope == ScopeConfigs && s.masker != nil {
 		out.Configs = map[string]map[string]string{}
-		for role, byID := range r.Snapshot.EffectiveConfigs {
+
+		for role, byID := range target.Snapshot.EffectiveConfigs {
 			for id, raw := range byID {
 				masked := s.masker.MaskSecrets(id, raw)
 				rendered, err := s.masker.Render(ctx, id, "", masked)
@@ -393,6 +422,16 @@ func (s *Service) project(ctx context.Context, r run.Run, scope Scope) (SharedRu
 			}
 		}
 	}
+
+	if target.Snapshot.Pack != nil {
+		report, err := s.packs.Report(ctx, actor, target.TenantID, target.ID, scope != ScopeOverview)
+		if err != nil {
+			return SharedRun{}, err
+		}
+
+		out.Pack = &report
+	}
+
 	return out, nil
 }
 
@@ -556,6 +595,12 @@ func (s *Service) Public(ctx context.Context, token string) (Share, error) {
 		return Share{}, errs.NotFound("share")
 	}
 	_ = s.repo.BumpViews(ctx, sh.ID) //nolint:errcheck // best-effort
+	if sh.Snapshot.Comparison != nil {
+		comparison := *sh.Snapshot.Comparison
+		comparison.Comparison = publicComparison(comparison.Comparison)
+		sh.Snapshot.Comparison = &comparison
+		sh.Snapshot.Runs = nil
+	}
 	return sh, nil
 }
 

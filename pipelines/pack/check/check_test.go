@@ -3,6 +3,7 @@ package check
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -118,6 +119,22 @@ func TestValidPackage(t *testing.T) {
 	t.Parallel()
 	in := evaluate(t, base, false, true)
 	require.Empty(t, Run(context.Background(), in))
+}
+
+func TestHelperPassesDeclaredInputs(t *testing.T) {
+	t.Parallel()
+	definitions, test, found := strings.Cut(base, "x = test(")
+	require.True(t, found)
+	test = strings.Replace(test, "inputs = [warehouses, warmup]", "inputs = arguments", 1)
+	body := strings.TrimSuffix("return test("+test, "\n")
+	src := definitions + "def make_test(arguments):\n    " + strings.ReplaceAll(body, "\n", "\n    ") + "\nx = make_test([warehouses, warmup])\n"
+	require.Empty(t, Run(t.Context(), evaluate(t, src, false, true)))
+}
+
+func TestStandReturnsConcatenatedLists(t *testing.T) {
+	t.Parallel()
+	src := replaceOnce(t, base, "return [db, svc, link(db, svc)]", "return [link(db, svc)] + ([db] + [svc])")
+	require.Empty(t, Run(t.Context(), evaluate(t, src, false, true)))
 }
 
 func TestEachCheckRejects(t *testing.T) {
@@ -348,7 +365,7 @@ func BenchmarkRun(b *testing.B) {
 // envOf builds the reference env for a test.
 func envOf(tb testing.TB, provider, profile, region string, classes map[string]string) starlark.Value {
 	tb.Helper()
-	v, err := decl.Env(provider, profile, region, classes)
+	v, err := decl.Env(provider, profile, region, "", classes)
 	require.NoError(tb, err)
 	return v
 }

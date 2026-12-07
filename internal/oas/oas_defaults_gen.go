@@ -11,6 +11,30 @@ func (s *CompareRequest) setDefaults() {
 }
 
 // setDefaults set default value of fields.
+func (s *PackCompareRenderRequest) setDefaults() {
+	{
+		val := PackCompareRenderRequestLocale("en")
+		s.Locale.SetTo(val)
+	}
+}
+
+// setDefaults set default value of fields.
+func (s *PackRenderRequest) setDefaults() {
+	{
+		val := PackRenderRequestLocale("en")
+		s.Locale.SetTo(val)
+	}
+}
+
+// setDefaults set default value of fields.
+func (s *PackRenderSetRequest) setDefaults() {
+	{
+		val := PackRenderSetRequestLocale("en")
+		s.Locale.SetTo(val)
+	}
+}
+
+// setDefaults set default value of fields.
 func (s *QueryRunLogsRawReq) setDefaults() {
 	{
 		val := int(1000)

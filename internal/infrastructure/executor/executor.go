@@ -10,11 +10,18 @@ import (
 	"os"
 	"time"
 
+	"google.golang.org/protobuf/encoding/protojson"
+
+	"github.com/gopherex/schemapb/go/schemapb"
+
+	"github.com/stroppy-io/stroppy-cloud/internal/domain/errs"
+	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/bind"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/check"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/exec"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/host"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/logsql"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/version"
+	"github.com/stroppy-io/stroppy-cloud/pipelines/spec"
 )
 
 // errEmptyAnswer is a worker that answered without the expected payload.
@@ -84,9 +91,12 @@ func (e *Executor) Evaluate(ctx context.Context, closure host.Closure, pkg versi
 	return resp.Eval, nil
 }
 
-// Test runs the package's *_test.star.
-func (e *Executor) Test(ctx context.Context, closure host.Closure, pkg version.Module) (*host.TestResult, error) {
-	resp, err := e.do(ctx, exec.Request{Op: exec.OpTest, Closure: closure, Package: pkg})
+// Test runs the selected cases of the package's *_test.star (all of them
+// when the selection is empty).
+func (e *Executor) Test(
+	ctx context.Context, closure host.Closure, pkg version.Module, selection host.Selection,
+) (*host.TestResult, error) {
+	resp, err := e.do(ctx, exec.Request{Op: exec.OpTest, Closure: closure, Package: pkg, Tests: selection})
 	if err != nil {
 		return nil, err
 	}
@@ -96,6 +106,49 @@ func (e *Executor) Test(ctx context.Context, closure host.Closure, pkg version.M
 	}
 
 	return resp.Test, nil
+}
+
+// Preview runs the launch preflight in the same bounded pool as publication.
+func (e *Executor) Preview(
+	ctx context.Context, closure host.Closure, pkg version.Module, run *spec.PackRun,
+) (bind.Plan, error) {
+	resp, err := e.pool.Do(ctx, exec.Request{
+		Op: exec.OpPreview, Closure: closure, Package: pkg, Run: run, Limits: e.limits, Logs: e.logs,
+	})
+	if err != nil {
+		return bind.Plan{}, fmt.Errorf("preview worker: %w", err)
+	}
+
+	switch resp.Refusal {
+	case "":
+	case "test_address":
+		return bind.Plan{}, errs.Invalid("invalid test address").Because("test_address")
+	case "pack_inputs_invalid":
+		problem := errs.Invalid("package inputs are invalid").Because("pack_inputs_invalid")
+
+		if len(resp.Validation) > 0 {
+			var validation schemapb.ValidationResult
+			if err := protojson.Unmarshal(resp.Validation, &validation); err != nil {
+				return bind.Plan{}, fmt.Errorf("decode input validation: %w", err)
+			}
+
+			problem.Validation = &validation
+		}
+
+		return bind.Plan{}, problem
+	case "spec_mismatch":
+		return bind.Plan{}, errs.Conflict("the stand's kept services do not match the test").Because("spec_mismatch")
+	case "pack_binding_invalid":
+		return bind.Plan{}, errs.Invalid("stand binding is invalid").Because("pack_binding_invalid")
+	default:
+		return bind.Plan{}, fmt.Errorf("%w: unknown preview refusal", errEmptyAnswer)
+	}
+
+	if resp.Plan == nil {
+		return bind.Plan{}, fmt.Errorf("%w: preview: %s", errEmptyAnswer, resp.Error)
+	}
+
+	return *resp.Plan, nil
 }
 
 // do performs a request; a worker's own error becomes a diagnostic of

@@ -31,7 +31,7 @@ func (o *PackOpener) Tenant(ctx context.Context, actor auth.Actor, tenantSlug st
 // NewPackOpener builds it over the API handler's services.
 func NewPackOpener(handler *Handler) *PackOpener { return &PackOpener{handler: handler} }
 
-// Open resolves the version's closure for the tenant: the version's own
+// Open reads the tenant-visible release's stored closure (even after yank): the version's own
 // files as the initial documents, its dependencies read-only.
 func (o *PackOpener) Open(
 	ctx context.Context, actor auth.Actor, tenantSlug string, pkg version.Module, ver string,
@@ -45,25 +45,23 @@ func (o *PackOpener) Open(
 		return lsp.Options{}, err
 	}
 
-	extra := map[string]string{fmt.Sprintf("%s@v%d", pkg.Path(), pkg.Major): ver}
-
-	pinned, err := o.handler.deps.Packages.Resolve(ctx, &ten.ID, pkg, extra)
+	release, err := o.handler.deps.Packages.ReleaseOf(ctx, &ten.ID, pkg.Owner, pkg.Name, ver)
 	if err != nil {
 		return lsp.Options{}, err
 	}
 
-	closure, err := o.handler.deps.Packages.ClosureFiles(ctx, pinned)
+	closure, err := o.handler.deps.Packages.ClosureFiles(ctx, release.Closure)
 	if err != nil {
 		return lsp.Options{}, err
 	}
 
-	files, err := o.handler.deps.Packages.Files(ctx, &ten.ID, pkg.Owner, pkg.Name, ver)
-	if err != nil {
-		return lsp.Options{}, err
+	root, ok := closure.Get(pkg.String())
+	if !ok || root.Version.String() != ver {
+		return lsp.Options{}, errs.New(errs.CodeInternal, "stored closure does not contain the opened release")
 	}
 
-	texts := map[string]string{}
-	for name, file := range files {
+	texts := make(map[string]string, len(root.Files))
+	for name, file := range root.Files {
 		texts[name] = string(file.Content)
 	}
 
@@ -72,6 +70,9 @@ func (o *PackOpener) Open(
 
 // Check runs the §7.3 checks and the package's tests over the session's
 // files and returns the verdict as text.
+// Check runs the registry's check for the session's tenant: membership
+// is the door's (the actor proves it), the check itself is every
+// member's.
 func (o *PackOpener) Check(
 	ctx context.Context, actor auth.Actor, tenantSlug string, opts lsp.Options, file string,
 ) (string, error) {
@@ -91,7 +92,14 @@ func (o *PackOpener) Check(
 		files[name] = decoded
 	}
 
-	out, err := o.handler.deps.Packages.Check(ctx, actor, &ten.ID, files, true)
+	// A lens on a test file runs that file; the lens on a test's
+	// declaration runs every case.
+	var selection host.Selection
+	if strings.HasSuffix(file, "_test.star") {
+		selection = host.Selection{file}
+	}
+
+	out, err := o.handler.deps.Packages.Check(ctx, &ten.ID, files, true, selection)
 	if err != nil {
 		return "", err
 	}

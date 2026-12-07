@@ -15,7 +15,6 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
-
 	managementv1 "github.com/graphene-ci/graphene/pkg/proto/management/v1"
 	"github.com/graphene-ci/graphene/pkg/proto/management/v1/managementv1connect"
 	"github.com/graphene-ci/pipeline/pkg/pipeline"
@@ -55,9 +54,13 @@ type fakeGraphene struct {
 	mu         sync.Mutex
 	namespaces map[string]bool
 	secrets    map[string]string // "<ns>/<name>" → value
-	runs       map[string]*doorRun
-	commands   []string // "<ref> <command>" of every Invoke
-	deleted    []string // refs deleted
+	// registryURL is where a simulated pack run fetches its closure: the
+	// real server under test.
+	registryURL string
+	packImage   string
+	runs        map[string]*doorRun
+	commands    []string // "<ref> <command>" of every Invoke
+	deleted     []string // refs deleted
 	// speed is virtual seconds per wall second; 0 = instant.
 	speed float64
 	// advanced moves stand deadlines forward (instant mode).
@@ -83,10 +86,15 @@ type fakeGraphene struct {
 // doorRun is one run the door knows, with its replay state.
 type doorRun struct {
 	id, namespace, pipeline string
+	image                   string
 	params                  json.RawMessage
 	labels                  map[string]string
 	parent                  string
 	rec                     *simRecord
+	// preparing: the run's simulation is being computed. Until it is
+	// installed the door knows no such workflow — a run is not a probe,
+	// which finishes as soon as it is started.
+	preparing bool
 	// wall0 is the wall time of the run's virtual start.
 	wall0 time.Time
 	// hold is the index of the last visible event while held (-1 = none).
@@ -106,6 +114,20 @@ func newFakeGraphene() *fakeGraphene {
 }
 
 func nsOf(req connect.AnyRequest) string { return req.Header().Get(graphene.NamespaceHeader) }
+
+// simRegistry is how a simulated run reaches the real registry: the server
+// under test, with the secrets the door holds for the run's namespace.
+func (f *fakeGraphene) simRegistry(ns string) simRegistry {
+	return simRegistry{
+		URL: f.registryURL,
+		secret: func(name string) string {
+			f.mu.Lock()
+			defer f.mu.Unlock()
+
+			return f.secrets[ns+"/"+name]
+		},
+	}
+}
 
 // --- the virtual clock -------------------------------------------------------
 
@@ -169,10 +191,11 @@ func (f *fakeGraphene) started(r *doorRun) bool {
 	return !ok || !r.rec.Start.After(at)
 }
 
-// lookup finds a run of the namespace (children appear once started).
+// lookup finds a run of the namespace (children appear once started, a run
+// being prepared does not exist yet).
 func (f *fakeGraphene) lookup(ns, id string) (*doorRun, bool) {
 	r, ok := f.runs[id]
-	if !ok || (ns != "" && r.namespace != ns) || !f.started(r) {
+	if !ok || r.preparing || (ns != "" && r.namespace != ns) || !f.started(r) {
 		return nil, false
 	}
 	return r, true
@@ -195,7 +218,7 @@ func (f *fakeGraphene) scenarioOf(runID string, params json.RawMessage) simScena
 
 // install registers a simulated run (and its children) at a wall start.
 func (f *fakeGraphene) install(r *doorRun, rec *simRecord, wall0 time.Time) {
-	r.rec, r.wall0, r.hold = rec, wall0, -1
+	r.rec, r.wall0, r.hold, r.preparing = rec, wall0, -1, false
 	if r.keepUntil == nil {
 		r.keepUntil, r.released = map[string]time.Time{}, map[string]time.Time{}
 	}
@@ -245,12 +268,15 @@ func (f *fakeGraphene) StartRun(_ context.Context, req *connect.Request[manageme
 		f.mu.Unlock()
 		// Graphene 0.2.24 replays identical submissions in every state;
 		// a failed execution is never restarted under its old identity.
-		if prev.namespace != nsOf(req) || prev.pipeline != pipelineID || !sameRunParams(prev.params, params) {
+		if prev.namespace != nsOf(req) || prev.pipeline != pipelineID || prev.image != req.Msg.GetImage() || !sameRunParams(prev.params, params) {
 			return nil, connect.NewError(connect.CodeAlreadyExists, fmt.Errorf("run/%s names another request", id))
 		}
 		return connect.NewResponse(&managementv1.StartRunResponse{WorkflowId: "run/" + id, RunId: id, Decision: "exists"}), nil
 	}
-	r := &doorRun{id: id, namespace: nsOf(req), pipeline: pipelineID, params: params, labels: req.Msg.GetLabels(), hold: -1}
+	r := &doorRun{id: id, namespace: nsOf(req), pipeline: pipelineID, image: req.Msg.GetImage(), params: params, labels: req.Msg.GetLabels(), hold: -1}
+	// A run exists for the server before its simulation does: a duplicate
+	// submission is recognised, everything else waits for the installation.
+	r.preparing = pipelineID == workflows.RunPipelineID || pipelineID == workflows.PackRunPipelineID
 	f.runs[id] = r
 	sc := f.scenarioOf(id, params)
 	if v := req.Msg.GetLabels()["sim"]; f.labelScenarios && v != "" {
@@ -260,19 +286,22 @@ func (f *fakeGraphene) StartRun(_ context.Context, req *connect.Request[manageme
 	f.mu.Unlock()
 
 	switch pipelineID {
-	case workflows.RunPipelineID:
+	case workflows.RunPipelineID, workflows.PackRunPipelineID:
 		now := time.Now().UTC()
-		rec, err := simulate(id, pipelineID, params, now, sc, 0, childScenario)
+		rec, err := simulate(id, pipelineID, params, now, sc, 0, childScenario, f.simRegistry(r.namespace))
 		if err == nil && f.speed <= 0 {
 			// Instant: the run has already happened — it ends now, so
 			// its telemetry lies in the past like a finished run's.
 			// (Durations do not depend on the start: live it again there.)
 			now = now.Add(-rec.Duration - time.Second)
-			rec, err = simulate(id, pipelineID, params, now, sc, 0, childScenario)
+			rec, err = simulate(id, pipelineID, params, now, sc, 0, childScenario, f.simRegistry(r.namespace))
 		}
 		f.mu.Lock()
 		if err != nil {
 			r.err = err
+			// A simulation that failed left no workflow: the next submission
+			// answers the same refusal, not a phantom.
+			delete(f.runs, id)
 			f.mu.Unlock()
 			return nil, connect.NewError(connect.CodeInvalidArgument, err)
 		}
@@ -397,7 +426,7 @@ func (f *fakeGraphene) cancelAt(r *doorRun, t time.Time) error {
 	offset = max(offset, time.Millisecond)
 	sc := r.rec.Scenario
 	sc.Hold = ""
-	rec, err := simulate(r.id, r.pipeline, r.params, r.rec.Start, sc, offset, f.childScenario)
+	rec, err := simulate(r.id, r.pipeline, r.params, r.rec.Start, sc, offset, f.childScenario, simRegistry{})
 	if err != nil {
 		return err
 	}
@@ -737,6 +766,12 @@ func (f *fakeGraphene) Get(_ context.Context, req *connect.Request[managementv1.
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	ns, name := nsOf(req), req.Msg.GetRef()
+	if name == "pipeline/"+graphene.PipelinePackRun && f.packImage != "" {
+		return connect.NewResponse(&managementv1.GetResponse{Resource: &managementv1.Resource{Ref: name, State: []byte(fmt.Sprintf(`{"image":%q}`, f.packImage))}}), nil
+	}
+	if secret, ok := strings.CutPrefix(name, "secret/"); ok && f.secrets[ns+"/"+secret] != "" {
+		return connect.NewResponse(&managementv1.GetResponse{Resource: &managementv1.Resource{Ref: name}}), nil
+	}
 	if id, ok := strings.CutPrefix(name, "run/"); ok {
 		r, ok := f.lookup(ns, id)
 		if !ok {

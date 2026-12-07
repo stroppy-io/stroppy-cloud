@@ -10,6 +10,7 @@ go.work: сервер подключает `schemas`/`spec` как обычну�
 | `cmd/provider-verify` | `stroppy-provider-verify` | Проверка ключа/прав провайдера, read-only, ничего не создаёт |
 | `cmd/provider-config` | `stroppy-provider-config` | Проверка YC/AWS + постоянная конфигурация профиля; удаление с проверкой использования |
 | `cmd/quotas` | `stroppy-quotas` | Квоты и usage compute/vpc провайдера |
+| `cmd/pack-run` | `stroppy-pack-run` | Интерпретатор 0.8: `run(ctx, i, st)` опубликованного теста на стенде, который платформа провижнит, разворачивает и сносит вокруг него (`internal/packrun`, вход — `spec.PackRun`, выход — `spec.PackResult`; правила — `docs/packs.md`) |
 
 Все входы/выходы — `spec/` (Go-зеркало схем `schemas/spec/*`), протестировано
 на совпадение через `Bake` (`spec/spec_test.go`).
@@ -38,6 +39,95 @@ pack/             платформа пакетов на Starlark (docs/packs.md
 Сьют пайплайна нет: ячейки сьюты — обычные `stroppy-run`, их запускает
 очередь сервера (не больше concurrency сьюты одновременно), статус сьюты
 сервер выводит из ячеек.
+
+## Стенды (1.6, §9)
+
+Стенд — именованный владелец в Graphene (`stand/<id>`), записи `agent/*` и
+контейнеры под ним. Сервер держит строку (аренда, грязь, origin), читает
+машины через `graphene.Client.Machines` (дерево + состояние агента), создаёт
+и удаляет стенд через `Resources.Apply/Delete`. Интерпретатор: `bind.Bind`
+принимает `stands` из входа (по именам или `select` по меткам; одна машина —
+несколько ролей; ниже номинала — предупреждение; `reuse` → `spec_mismatch`
+с диффом), привязанные машины `pipeline.AttachAgent` вместо объявления (ВМ для
+них нет), сервис при reuse — `dockerlib.AttachContainer`, `ctx.command`/job на
+привязанной машине → `PackResult.Dirty`, `KeepStand` → `pipeline.OnStand`,
+`PackRun.Stand` — режимы `enroll` (`NewAgentViaSSH`) и `deploy` (без `run()`).
+Симуляция: `sim_stands_test.go` (агенты стенда — `w.SeedAgent` до запуска,
+именованный стенд — `w.Stand(id)`, `docker.attach` — `w.Handle`).
+
+## Контейнеры пакетов (1.7)
+
+`service(...)`/`job(...)` принимают `mounts`, `restart`, `ulimits`,
+`shm_size_mb`, `security_opt`. Хост-сторона монтирования — только
+платформенная: `mounts` называет диск роли и чистый относительный путь под
+ним (`{"/var/lib/postgresql/data": "data/pg"}`), движок разрешает его в
+`<точка монтирования диска>/stroppy/<путь>` (`mountSource` в
+`internal/packrun/deploy.go`). Свой путь хоста пакет объявить не может;
+принесённая машина (ssh-стенд) не имеет тома платформы — монтирование на ней
+отказано. Монтирования — листья: никакое не лежит под другим монтированием
+той же роли (`bind.checkMountOverlap`), включая то, что пишут сохранённые
+сервисы стенда (метка контейнера `stroppy-mounts` → `BroughtService.Mounts`).
+Перед созданием контейнера платформа сама создаёт каталоги и доказывает их
+на машине (`mountPlan`/`confineMounts`: `mkdir`, `findmnt` — смонтированная
+ФС в точке диска, `test -d`, `test ! -L`, `readlink -f` — путь разрешается
+в себя); иначе отказ `mount_refused`. Точка монтирования диска — вне
+системных каталогов, пути — только `[A-Za-z0-9._/-]` (`validMountPoint` в
+`pack/decl`). `ulimits` — только `nofile` и `nproc`, конечные, до 1048576
+(`abi.UlimitAllowed`). Из `security_opt` допустим только
+`no-new-privileges`; `/dev/shm` не больше 8192 МБ. Проверки стоят в четырёх
+местах: конструктор (`pack/decl`), публикация (`check.mounts`,
+`check.mountOverlap`), связывание (`bind.checkMounts`, `checkMountOverlap`)
+и перед созданием контейнера (`prepareMounts`, `applyContainerSettings`).
+Вид, которому нужно больше (pg-noop — `seccomp=unconfined`, `memlock -1`),
+просит платформу, а не пакет.
+
+Примитивы 1.7: `ref.instances()` (`decl.instancesBuiltin`, резолвер
+`Instances(service, sel)` в `internal/packrun/bind.go`) — инстансы сервиса на
+каждой машине выборки, разрешаются при развёртывании; `host.sysctl(values)`
+принимает функцию машины (`abi.HostSetting.ValuesFn`, движок вычисляет один
+раз на машину после связывания — `resolveHostValues` в `hosts.go`, фазы
+деплоя Старларк не вызывают); `fmt` выносит удалённые зависимости в
+`Widget.Sources` с `Placeholder` (`fmtParam` в `decl.go`), в params — только
+локальные значения и литералы. `ctx.save` пишет канонический JSON через
+`json.encode` и заполняет `FileRef.SHA256`. В пакете нет `math` и встроенных
+`min`/`max` (это агрегаты `@test`): арифметика пакета — целочисленная
+(`-(-v // step) * step`), свои `_min`/`_max`. Ключи ролей — `[a-z][a-z0-9_]*`
+(старые `db-replica` → `db_replica`). Золотой паритет старого компилятора. Оракул объёма 0.7 — старый каталог;
+`internal/domain/compile/parity_matrix_test.go` держит три факта: каждая
+клетка каталога (kind × протокол × скрипт, 220 клеток; виды, к которым
+платформа только подключается, — по протоколам) названа в `workloadTests`, и
+каждый названный тест грузится; каждый пакет `packs/stroppy` проходит проверки
+публикации без ошибок и не содержит теста вне матрицы (`stroppy/iceberg` —
+новинка 0.8); языки пакета называют одни ключи. Стенды:
+`parity_test.go` — PostgreSQL и OrioleDB, `parity_{mysql,mpp,distributed,
+picodata,pg_noop}_test.go` — остальные kind'ы, каждый на всех версиях
+каталога. Нагрузки: `parity_workloads_test.go` — каждый скрипт каталога на
+каждом движке, который ему дал каталог (стенд, argv stroppy против старого
+конфига, итоги против старого headline на реальных отчётах 6.6.0). Движки —
+`packs/stroppy/postgres@v0` 0.7.0 (семейство: `plain_services(...,
+engine)`, `postgres_engine(i)`) и `packs/stroppy/orioledb@v0` 0.1.0
+(`orioledb_engine(i)` поверх кусочков семейства). Проверяются обе роли БД
+(тюнинг и huge pages реплики — отдельно). Проверки публикации читают тест
+пакета по его собственным объявлениям и стендам соседних тестов
+(`check.Input.PackageStands`): пакет с несколькими тестами делит исходники. Для латентности std задаёт ранги
+`latency_quantiles` через MetricsQL `label_set` (проверка на реальной
+Victoria: `TestIntegrationLatencySeries`; у тестового экземпляра
+`-search.latencyOffset=1s`, иначе свежие семплы не видны запросам).
+Правило пакета: `i` несёт только входы теста; чужое читается через аргументы.
+## Машины (1.5, §10)
+
+Линейка — конфиг ядра (`infra.packs.run.lineup`: vCPU и индекс класса, ГБ/vCPU
+профиля памяти), ключи — словарь языка (`pack/abi.Sizes/Mems`), сервер не
+стартует с иной. `pack/bind.Bind(..., lineup, ...)` читает её из входа прогона;
+провайдер даёт семейство по профилю памяти (`host.Provider.Platform`,
+yandex: standard-v3/highcpu-v3/highmem-v3). Калибровка — `activities.CalibJob`
+(контейнер `deployments/calib`, `make calib-image`) + `activities.ParseCalib`,
+`NameHostStat` до и после (`activities.StealPct`), идёт в `prepareMachines`
+параллельно с pull; индекс = 100 × cpu_mt / `reference_st` (пока 0 — не
+считается), эффективный класс — `spec.Lineup.NearestClass`; отпечаток —
+`spec.HardwareKey` из фактов агента (`NameMachineFacts`, blob из worker plane);
+шум — `armNoise`/`pollSteal` за время теста, p95 против `steal_threshold`.
+Кэш замера — `PackRun.Calibs` по имени машины (заполняет стенд, 1.6).
 
 ## Правила workflow-кода (`internal/run`, `internal/probe`)
 
@@ -263,13 +353,33 @@ resume ничего не создаёт и не выделяет. `sim_netcheck_
 только предупреждает; провал reachability-ожидания снимает `reach`; потеря
 probe-activity не валит прогон. `internal/providerconfig/*_test.go` —
 ensure/delete сети профиля (fake dynamic client) и порядок activities.
-`internal/probe/sim_test.go` — verify/quotas. Правило:
+`internal/probe/sim_test.go` — verify/quotas. `internal/packrun/sim_test.go`
+— весь workflow `stroppy-pack-run` на `pipelines/packruntest` (11 сценариев:
+happy path, ненулевой exit как данные, `ctx.fail` test/tool, ошибка пакета с
+позицией, `service_not_ready`, registry недоступен, cancel на pause, pause +
+signal continue, `keep` → stand, `bind.stand` → отказ; `sim_calib_test.go` — калибровка: замер → индекс →
+эффективный класс, кэш замера пропускает замер, незамеренная машина бежит
+дальше, шум p95 → `noisy`, тихая машина — нет). Правило:
 любой новый шаг workflow — сначала сюда, потом на кластер.
 
 Ловушка Temporal: контексты выводятся по конкретному типу — в
 `workflow.WithCancel/Go/NewWaitGroup/AwaitWithTimeout` отдавать
 `ctx.Context` (встроенный `workflow.Context`), не `pipeline.Context`,
 иначе `panic: cancelCtx not found` на первом же параллельном ожидании.
+Вторая ловушка того же рода: блокироваться (`Future.Get`, `Receive`,
+`events.Emit`, activity) можно только контекстом своей корутины — внутри
+`workflow.Go` тело берёт свой параметр, а фаза, работающая в корутине,
+эмитит через контекст фазы, не через корневой `r.ctx`: иначе
+`trying to block on coroutine which is already blocked`. И третья:
+`OnAgentActivity` — конфигурация до запуска; из `OnDeclare` во время
+выполнения нельзя, для activity по имени используйте `w.Handle`.
+Четвёртая: детектор дедлока Temporal меряет стеночное время одной задачи
+workflow — на проде 1 с; в виртуальном времени под загруженным `-race`
+один ход занимает дольше, и `[TMPRL1101] Potential deadlock detected` —
+ложный сигнал. Каждая симуляция ставит `pipelinetest.Install(...,
+worker.Options{DeadlockDetectionTimeout: simDeadlock})` (`simDeadlock` =
+стеночный таймаут среды, 10 с): настоящий блокирующий вызов всё равно
+падает — по таймауту среды.
 
 ## Проверка
 

@@ -7,6 +7,7 @@ import { Icon, useStyles2 } from '@grafana/ui'
 import { dbLabel, formatDuration, formatMetric, formatNumber } from '@helpers/format'
 import { formatDateTime } from '@helpers/time'
 import { topologyText } from '@helpers/topology'
+import { Fragment, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
 const getStyles = (theme: GrafanaTheme2) => ({
@@ -116,13 +117,22 @@ function useLead(run: SharedRun): { db: string; load: string } {
   }
 }
 
-export function ReportSummary({ run, title }: { run: SharedRun; title?: string }) {
+// The head of a report: what the run is, how it went, and what was measured.
+// `lead` is what was tested, read first; `children` are the numbers.
+export function ReportHero({
+  run,
+  name,
+  lead,
+  children,
+}: {
+  run: SharedRun
+  name: string
+  lead: [label: string, value: string][]
+  children?: ReactNode
+}) {
   const { t } = useTranslation()
   const styles = useStyles2(getStyles)
   const h = run.result?.summary
-  const lat = headlineLatency(run.result?.segments as ResultSegment[] | undefined)
-  const lead = useLead(run)
-  const name = title ?? run.name
   return (
     <header className={styles.hero} id="summary">
       <div className={styles.eyebrow}>
@@ -130,20 +140,14 @@ export function ReportSummary({ run, title }: { run: SharedRun; title?: string }
         <StatusBadge status={run.status} />
       </div>
       <h1 className={styles.h1}>{name}</h1>
-      {(lead.db || lead.load) && (
+      {lead.length > 0 && (
         <dl className={styles.lead}>
-          {lead.db && (
-            <>
-              <dt>{t('public.summary.database')}</dt>
-              <dd>{lead.db}</dd>
-            </>
-          )}
-          {lead.load && (
-            <>
-              <dt>{t('public.summary.load')}</dt>
-              <dd>{lead.load}</dd>
-            </>
-          )}
+          {lead.map(([label, value]) => (
+            <Fragment key={label}>
+              <dt>{label}</dt>
+              <dd>{value}</dd>
+            </Fragment>
+          ))}
         </dl>
       )}
       <div className={styles.facts}>
@@ -163,47 +167,82 @@ export function ReportSummary({ run, title }: { run: SharedRun; title?: string }
         )}
         {name !== run.name && <span className={styles.fact}>{run.name}</span>}
       </div>
+      {children}
+    </header>
+  )
+}
+
+export function ReportSummary({ run, title }: { run: SharedRun; title?: string }) {
+  const { t } = useTranslation()
+  const styles = useStyles2(getStyles)
+  const h = run.result?.summary
+  const lat = headlineLatency(run.result?.segments as ResultSegment[] | undefined)
+  const what = useLead(run)
+  const name = title ?? run.name
+  const lead: [string, string][] = []
+  if (what.db) lead.push([t('public.summary.database'), what.db])
+  if (what.load) lead.push([t('public.summary.load'), what.load])
+  return (
+    <ReportHero run={run} name={name} lead={lead}>
       {h ? (
-        <div className={styles.metrics}>
-          <div className={styles.metric}>
-            <div className={styles.mLabel}>{t('public.summary.tps')}</div>
-            <div className={styles.mValue}>{formatNumber(h.tps, 0)}</div>
-            <div className={styles.mSub}>{t('public.summary.tpsHint')}</div>
-          </div>
-          <div className={styles.metric}>
-            <div className={styles.mLabel}>{t('public.summary.p99')}</div>
-            <div className={styles.mValue}>{formatMetric(lat?.p99 ?? h.latency_p99_ms, 'ms')}</div>
-            <div className={styles.mSub}>
-              p50 {formatMetric(lat?.p50 ?? h.latency_p50_ms, 'ms')} · p95{' '}
-              {formatMetric(lat?.p95 ?? h.latency_p95_ms, 'ms')}
-            </div>
-          </div>
-          <div className={styles.metric}>
-            <div className={styles.mLabel}>{t('public.summary.errors')}</div>
-            <div className={cx(styles.mValue, (h.errors ?? 0) > 0 ? styles.bad : styles.good)}>
-              {formatNumber(h.errors ?? 0)}
-            </div>
-            <div className={styles.mSub}>
-              {run.result?.metrics?.error_rate
+        <HeadlineTiles
+          tiles={[
+            {
+              label: t('public.summary.tps'),
+              value: formatNumber(h.tps, 0),
+              sub: t('public.summary.tpsHint'),
+            },
+            {
+              label: t('public.summary.p99'),
+              value: formatMetric(lat?.p99 ?? h.latency_p99_ms, 'ms'),
+              sub: `p50 ${formatMetric(lat?.p50 ?? h.latency_p50_ms, 'ms')} · p95 ${formatMetric(lat?.p95 ?? h.latency_p95_ms, 'ms')}`,
+            },
+            {
+              label: t('public.summary.errors'),
+              value: (
+                <span className={cx(styles.mValue, (h.errors ?? 0) > 0 ? styles.bad : styles.good)}>
+                  {formatNumber(h.errors ?? 0)}
+                </span>
+              ),
+              sub: run.result?.metrics?.error_rate
                 ? t('public.summary.errorRate', {
                     rate: formatMetric(run.result.metrics.error_rate.value, 'percent'),
                   })
-                : t('public.summary.errorsHint')}
-            </div>
-          </div>
-          <div className={styles.metric}>
-            <div className={styles.mLabel}>{t('public.summary.loadDuration')}</div>
-            <div className={styles.mValue}>{formatDuration(h.duration ?? run.duration)}</div>
-            <div className={styles.mSub}>
-              {t('public.summary.segments', {
+                : t('public.summary.errorsHint'),
+            },
+            {
+              label: t('public.summary.loadDuration'),
+              value: formatDuration(h.duration ?? run.duration),
+              sub: t('public.summary.segments', {
                 count: run.workload_segments?.length ?? run.result?.segments?.length ?? 0,
-              })}
-            </div>
-          </div>
-        </div>
+              }),
+            },
+          ]}
+        />
       ) : (
         <div className={styles.hint}>{t('public.summary.noHeadline')}</div>
       )}
-    </header>
+    </ReportHero>
+  )
+}
+
+// The numbers a report is read by: each with its name, a line under it
+// saying what it counts, and the tiles in rows of four.
+export function HeadlineTiles({
+  tiles,
+}: {
+  tiles: { label: string; value: ReactNode; sub?: ReactNode }[]
+}) {
+  const styles = useStyles2(getStyles)
+  return (
+    <div className={styles.metrics}>
+      {tiles.map((tile) => (
+        <div key={tile.label} className={styles.metric}>
+          <div className={styles.mLabel}>{tile.label}</div>
+          <div className={styles.mValue}>{tile.value}</div>
+          {tile.sub && <div className={styles.mSub}>{tile.sub}</div>}
+        </div>
+      ))}
+    </div>
   )
 }

@@ -143,13 +143,13 @@ function pickHandles(srcX: number, tgtX: number): { sourceHandle: string; target
 }
 
 function readParams(snapshot?: Run['snapshot']) {
-  const p = (snapshot?.database.params ?? {}) as Record<string, unknown>
+  const p = (snapshot?.database?.params ?? {}) as Record<string, unknown>
   const num = (k: string) => (typeof p[k] === 'number' ? (p[k] as number) : undefined)
   return {
     replicas: num('replicas') ?? 0,
     ha: typeof p.ha === 'string' ? (p.ha as string) : undefined,
     galera: p.galera === true,
-    kind: snapshot?.database.kind as string | undefined,
+    kind: snapshot?.database?.kind,
   }
 }
 
@@ -220,7 +220,7 @@ export function buildTopologyGraph(input: TopoInput, colors: TopoColors): TopoGr
     const key = target ?? `${f.protocol ?? 'tcp'}:${f.port ?? ''}`
     if (!externals.has(key))
       externals.set(key, {
-        title: target ?? snapshot?.database.kind ?? 'external',
+        title: target ?? snapshot?.database?.kind ?? 'external',
         subtitle: [f.protocol, f.port].filter(Boolean).join(':') || undefined,
       })
     return key

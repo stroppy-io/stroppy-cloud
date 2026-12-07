@@ -1,8 +1,8 @@
-// The package's files as the workbench's file system. Paths are the
-// language server's: /packs/<owner>/<name>@v0/<version>/<file>. The package
+// The package's files as the editor services' file system. Paths are the
+// language server's: /packs/<owner>/<name>@vN/<version>/<file>. The package
 // under the editor is writable (its drafts are the browser's), its
 // dependencies are read-only and fetched from the registry when a jump
-// first needs them, and the workspace file is served here too.
+// first needs them.
 
 import { Emitter, Event } from '@codingame/monaco-vscode-api/vscode/vs/base/common/event'
 import {
@@ -24,8 +24,9 @@ import {
   type IFileWriteOptions,
   type IStat,
 } from '@codingame/monaco-vscode-files-service-override'
-import { dependencyOf, isTextFile } from '../fileCodec'
+import { isTextFile } from '../fileCodec'
 import { type Drafts, draftsOf } from './drafts'
+import { dependencyOf, packageRoot } from './package-path'
 
 export type FileMap = Record<string, Uint8Array>
 
@@ -41,7 +42,6 @@ export interface OpenedPackage {
   owner: string
   name: string
   version: string
-  root: string
   files: FileMap
   drafts: Drafts
   readonly: boolean
@@ -60,6 +60,13 @@ export interface DraftChange {
 }
 
 const PACKS = '/packs/'
+// STUBS holds the core modules' stubs (pipelines/pack/lsp abistub.go): the
+// language server renders them, a jump to a primitive opens one.
+const STUBS = '/abi/'
+
+// StubLoader is a stub's text from the session's language server; null
+// when the server knows no such stub.
+export type StubLoader = (path: string) => Promise<string | null>
 
 const encoder = new TextEncoder()
 const decoder = new TextDecoder()
@@ -78,29 +85,11 @@ function readonly(resource: URI): FileSystemProviderError {
   )
 }
 
-// packageRoot is where a session's package lives in the workbench's file
-// system: the language server's path convention.
-export function packageRoot(session: { owner: string; name: string; version: string }): string {
-  return `${PACKS}${session.owner}/${session.name}@v0/${session.version}`
-}
-
-// isOpenFor tells whether the files under the editor are the session's: a
-// check, a publish or a run must never touch another package's files or
-// send them through another tenant's session.
-export function isOpenFor(
-  fs: { root: string | null },
-  session: { owner: string; name: string; version: string }
-): boolean {
-  return fs.root === packageRoot(session)
-}
-
-// workspaceContent is the multi-root workspace file: one folder, the package.
-export function workspaceContent(pkg: { root: string; owner: string; name: string }): string {
-  return JSON.stringify(
-    { folders: [{ path: pkg.root, name: `${pkg.owner}/${pkg.name}` }] },
-    null,
-    2
-  )
+// URI equality does not identify a mount: another tenant or editor can open
+// the exact same release. A handle belongs to one openPackage call only.
+export interface PackageMount {
+  readonly root: string
+  current(): boolean
 }
 
 export class PackFileSystem
@@ -108,6 +97,9 @@ export class PackFileSystem
   implements IFileSystemProviderWithFileReadWriteCapability
 {
   readonly capabilities = FileSystemProviderCapabilities.FileReadWrite
+  // The services' workspace folder: every package, the one under the
+  // editor and its dependencies, lives under it.
+  readonly workspace = URI.file(PACKS.slice(0, -1))
 
   private readonly changeEmitter = new Emitter<readonly IFileChange[]>()
   readonly onDidChangeFile = this.changeEmitter.event
@@ -120,15 +112,21 @@ export class PackFileSystem
 
   private readonly entries = new Map<string, Entry>()
   private readonly loadedRoots = new Set<string>()
-  private pkg: OpenedPackage | null = null
+  private pending = new Map<string, Promise<void>>()
+  private pkg: (OpenedPackage & { root: string }) | null = null
   // The session's dependency loader: set with the package it belongs to.
   private loadDependency: DependencyLoader = async () => ({})
+  // The session's stub loader: set with each language server link.
+  private loadStub: StubLoader = async () => null
 
   // openPackage makes a package the one under the editor — its base files
   // with the drafts applied, its own loader for dependencies (the loader
   // carries the session: the tenant, the credentials). The previous
   // package's files leave with a change event; nothing of it stays.
-  openPackage(pkg: OpenedPackage, loadDependency: DependencyLoader): void {
+  openPackage(release: OpenedPackage, loadDependency: DependencyLoader): PackageMount {
+    const pkg = { ...release, root: packageRoot(release) }
+    this.pending = new Map()
+    this.loadStub = async () => null
     const before = [...this.entries.keys()]
     this.entries.clear()
     this.pkg = pkg
@@ -165,6 +163,12 @@ export class PackFileSystem
         resource: URI.file(path),
       })),
     ])
+    return { root: pkg.root, current: () => this.pkg === pkg }
+  }
+
+  // setStubLoader takes the stubs from a new language server link.
+  setStubLoader(loader: StubLoader): void {
+    this.loadStub = loader
   }
 
   // packageRoot is the folder under the editor.
@@ -183,6 +187,21 @@ export class PackFileSystem
       out[path.slice(pkg.root.length + 1)] = decoder.decode(entry.bytes)
     }
     return out
+  }
+
+  // files is every path of the package under the editor, relative to it.
+  files(): string[] {
+    const pkg = this.pkg
+    if (!pkg) return []
+    return [...this.entries.keys()]
+      .filter((path) => path.startsWith(`${pkg.root}/`))
+      .map((path) => path.slice(pkg.root.length + 1))
+      .sort()
+  }
+
+  // has tells whether a full path is a file the editor holds now.
+  has(path: string): boolean {
+    return this.entries.has(path)
   }
 
   // drafts is the current delta against the base.
@@ -210,7 +229,9 @@ export class PackFileSystem
   }
 
   async stat(resource: URI): Promise<IStat> {
+    const session = this.pkg
     const entry = await this.lookup(resource.path)
+    if (session !== this.pkg) throw notFound(resource)
     if (entry) {
       const stat: IStat = {
         type: FileType.File,
@@ -220,14 +241,16 @@ export class PackFileSystem
       }
       return entry.readonly ? { ...stat, permissions: FilePermission.Readonly } : stat
     }
-    if (await this.isDirectory(resource.path)) {
+    if (this.isDirectory(resource.path)) {
       return { type: FileType.Directory, ctime: 0, mtime: 0, size: 0 }
     }
     throw notFound(resource)
   }
 
   async readdir(resource: URI): Promise<[string, FileType][]> {
+    const session = this.pkg
     await this.ensureDependency(resource.path)
+    if (session !== this.pkg) throw notFound(resource)
     const prefix = resource.path.endsWith('/') ? resource.path : `${resource.path}/`
     const children = new Map<string, FileType>()
     for (const path of this.entries.keys()) {
@@ -237,18 +260,20 @@ export class PackFileSystem
       if (!name) continue
       children.set(name, rest.includes('/') ? FileType.Directory : FileType.File)
     }
-    if (children.size === 0 && !(await this.isDirectory(resource.path))) throw notFound(resource)
+    if (children.size === 0 && !this.isDirectory(resource.path)) throw notFound(resource)
     return [...children]
   }
 
   async readFile(resource: URI): Promise<Uint8Array> {
+    const session = this.pkg
     const entry = await this.lookup(resource.path)
+    if (session !== this.pkg) throw notFound(resource)
     if (!entry) throw notFound(resource)
     return entry.bytes
   }
 
   async writeFile(resource: URI, content: Uint8Array, _options: IFileWriteOptions): Promise<void> {
-    const existing = await this.lookup(resource.path)
+    const existing = this.entries.get(resource.path)
     if (existing?.readonly) throw readonly(resource)
     if (!this.writable(resource.path)) throw notFound(resource)
     this.put(resource.path, content, { readonly: false, mtime: Date.now() })
@@ -259,22 +284,26 @@ export class PackFileSystem
   // Directories exist by their files; creating one is the first file in it.
   async mkdir(): Promise<void> {}
 
+  // delete removes a file, or a folder with every file in it.
   async delete(resource: URI, _options: IFileDeleteOptions): Promise<void> {
-    const entry = await this.lookup(resource.path)
-    if (!entry) throw notFound(resource)
-    if (entry.readonly || !this.writable(resource.path)) throw readonly(resource)
     const prefix = resource.path.endsWith('/') ? resource.path : `${resource.path}/`
     const gone = [...this.entries.keys()].filter(
       (path) => path === resource.path || path.startsWith(prefix)
     )
+    if (gone.length === 0) throw notFound(resource)
+    if (!this.writable(resource.path) || gone.some((path) => this.entries.get(path)?.readonly)) {
+      throw readonly(resource)
+    }
     for (const path of gone) this.entries.delete(path)
     this.fire(gone.map((path) => ({ type: FileChangeType.DELETED, resource: URI.file(path) })))
     for (const path of gone) this.draftsChanged(this.relative(path), null)
   }
 
   async rename(from: URI, to: URI, _options: IFileOverwriteOptions): Promise<void> {
-    const entry = await this.lookup(from.path)
-    if (!entry || entry.readonly) throw readonly(from)
+    if (!this.writable(from.path)) throw readonly(from)
+    const entry = this.entries.get(from.path)
+    if (!entry) throw notFound(from)
+    if (entry.readonly) throw readonly(from)
     if (!this.writable(to.path)) throw readonly(to)
     this.entries.delete(from.path)
     this.put(to.path, entry.bytes, { readonly: false, mtime: Date.now() })
@@ -317,8 +346,15 @@ export class PackFileSystem
   private async lookup(path: string): Promise<Entry | undefined> {
     const entry = this.entries.get(path)
     if (entry) return entry
+    const session = this.pkg
+    if (path.startsWith(STUBS)) {
+      const text = await this.loadStub(path)
+      if (session !== this.pkg) return undefined
+      if (text !== null) this.put(path, encoder.encode(text), { readonly: true, mtime: 0 })
+      return this.entries.get(path)
+    }
     await this.ensureDependency(path)
-    return this.entries.get(path)
+    return session === this.pkg ? this.entries.get(path) : undefined
   }
 
   // ensureDependency fetches a dependency the first time a path under it is
@@ -328,18 +364,26 @@ export class PackFileSystem
     if (!pkg || !path.startsWith(PACKS) || path.startsWith(`${pkg.root}/`)) return
     const dependency = dependencyOf(path, pkg.root)
     if (!dependency) return
-    const root = `${PACKS}${dependency.owner}/${dependency.name}@v0/${dependency.version}`
+    const root = packageRoot(dependency)
     if (this.loadedRoots.has(root)) return
-    this.loadedRoots.add(root)
-    const files = await this.loadDependency(dependency)
-    for (const [name, bytes] of Object.entries(files)) {
-      this.put(`${root}/${name}`, bytes, { readonly: true, mtime: 0 })
-    }
+    const pending = this.pending
+    const active = pending.get(root)
+    if (active) return active
+    const load = this.loadDependency(dependency)
+      .then((files) => {
+        if (this.pkg !== pkg) return
+        const entries = Object.entries(files)
+        for (const [name, bytes] of entries)
+          this.put(`${root}/${name}`, bytes, { readonly: true, mtime: 0 })
+        if (entries.length) this.loadedRoots.add(root)
+      })
+      .finally(() => pending.delete(root))
+    pending.set(root, load)
+    return load
   }
 
-  private async isDirectory(path: string): Promise<boolean> {
-    if (path === '/' || path === PACKS) return true
-    await this.ensureDependency(path)
+  private isDirectory(path: string): boolean {
+    if (path === '/' || path === PACKS || `${path}/` === PACKS) return true
     const prefix = path.endsWith('/') ? path : `${path}/`
     for (const entry of this.entries.keys()) {
       if (entry.startsWith(prefix)) return true

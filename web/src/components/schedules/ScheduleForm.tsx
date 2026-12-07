@@ -1,3 +1,4 @@
+import { api, unwrap } from '@api/client'
 import { isApiError } from '@api/errors'
 import { testQueries } from '@api/queries/library'
 import { providerQueries } from '@api/queries/settings'
@@ -33,7 +34,7 @@ import { CronPreview } from './CronPreview'
 
 export interface ScheduleFormValues {
   name: string
-  targetKind: 'test' | 'suite'
+  targetKind: Schedule['target']['kind']
   targetId: string
   cron: string
   timezone: string
@@ -49,7 +50,7 @@ export interface ScheduleFormValues {
 
 export function scheduleFormDefaults(
   s?: Schedule,
-  preset?: { kind?: 'test' | 'suite'; target?: string }
+  preset?: { kind?: Schedule['target']['kind']; target?: string }
 ): ScheduleFormValues {
   return {
     name: s?.name ?? '',
@@ -144,7 +145,7 @@ export function ScheduleForm({
           .trim()
           .min(1, t('schedules.form.errors.name'))
           .max(120, t('schedules.form.errors.name')), // ScheduleWrite.name
-        targetKind: z.enum(['test', 'suite']), // ScheduleTarget.kind
+        targetKind: z.enum(['test', 'suite', 'preset', 'matrix']), // ScheduleTarget.kind
         targetId: z.string().min(1, t('schedules.form.errors.target')), // ScheduleTarget.id
         cron: z.string().refine((v) => isValidCron(v), t('schedules.form.errors.cron')), // ScheduleWrite.cron
         timezone: z.string().refine((v) => isValidTimeZone(v), t('schedules.form.errors.timezone')),
@@ -251,10 +252,12 @@ export function ScheduleForm({
           <form.Field name="targetKind">
             {(field) => (
               <Field label={t('schedules.form.targetKind')}>
-                <RadioButtonGroup<'test' | 'suite'>
+                <RadioButtonGroup<Schedule['target']['kind']>
                   options={[
                     { label: t('schedules.target.test'), value: 'test', icon: 'vial' },
                     { label: t('schedules.target.suite'), value: 'suite', icon: 'layer-group' },
+                    { label: t('schedules.target.preset'), value: 'preset' },
+                    { label: t('schedules.target.matrix'), value: 'matrix' },
                   ]}
                   value={field.state.value}
                   onChange={(v) => {
@@ -276,14 +279,34 @@ export function ScheduleForm({
               >
                 <Combobox
                   id={field.name}
-                  options={targetOptions}
+                  options={
+                    targetKind === 'preset' || targetKind === 'matrix'
+                      ? async (query) => {
+                          const endpoint =
+                            targetKind === 'preset'
+                              ? '/api/v1/t/{slug}/presets'
+                              : '/api/v1/t/{slug}/matrices'
+                          const page = await unwrap(
+                            api.GET(endpoint, {
+                              params: { path: { slug }, query: { q: query, limit: 100 } },
+                            })
+                          )
+                          return page.items.map(({ id, name }) => ({ label: name, value: id }))
+                        }
+                      : targetOptions
+                  }
                   value={field.state.value || null}
                   isClearable
-                  loading={targetKind === 'test' ? tests.isPending : suites.isPending}
+                  loading={
+                    (targetKind === 'test' && tests.isPending) ||
+                    (targetKind === 'suite' && suites.isPending)
+                  }
                   placeholder={
                     targetKind === 'test'
                       ? t('schedules.form.targetPlaceholderTest')
-                      : t('schedules.form.targetPlaceholderSuite')
+                      : targetKind === 'suite'
+                        ? t('schedules.form.targetPlaceholderSuite')
+                        : t('schedules.form.target')
                   }
                   onBlur={field.handleBlur}
                   onChange={(o) => field.handleChange(o?.value ?? '')}

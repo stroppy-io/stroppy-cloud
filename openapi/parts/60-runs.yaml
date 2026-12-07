@@ -14,6 +14,8 @@ paths:
         - { name: provider_profile, in: query, style: form, explode: false, schema: { type: array, items: { type: string, format: uuid } } }
         - { name: test_id, in: query, schema: { type: string, format: uuid } }
         - { name: suite_run_id, in: query, schema: { type: string, format: uuid } }
+        - { name: preset_id, in: query, schema: { type: string, format: uuid } }
+        - { name: matrix_run_id, in: query, schema: { type: string, format: uuid } }
         - { name: standalone, in: query, schema: { type: boolean }, description: Only runs not belonging to a suite run. }
         - { name: trigger, in: query, style: form, explode: false, schema: { type: array, items: { $ref: '#/components/schemas/Trigger' } } }
         - { name: labels, in: query, schema: { type: string }, description: 'Comma-separated key=value run labels.' }
@@ -30,8 +32,13 @@ paths:
             Sort key. `default` puts the caller's favorites first, then live
             runs (pending, running, cancelling), then the newest; `order` is
             ignored for it. `qps`, `p50`, `p99` read the headline; `errors`
-            sorts a run without errors as 0. Missing values sort last.
-          schema: { type: string, enum: [default, started_at, finished_at, duration, tps, qps, p50, p99, errors, status, name, db_kind, workload, topology, provider, trigger, author, created_at, updated_at], default: default }
+            sorts a run without errors as 0. `measure` sorts a package run
+            by its recorded value of `measure`. Missing values sort last.
+          schema: { type: string, enum: [default, started_at, finished_at, duration, tps, qps, p50, p99, errors, status, name, db_kind, workload, topology, provider, trigger, author, created_at, updated_at, measure], default: default }
+        - name: measure
+          in: query
+          description: The measure key of a package run, when `sort` is `measure`.
+          schema: { type: string, pattern: '^[a-z][a-z0-9_]*$', maxLength: 64 }
         - $ref: '#/components/parameters/order'
         - $ref: '#/components/parameters/cursor'
         - $ref: '#/components/parameters/limit'
@@ -49,6 +56,44 @@ paths:
                     type: array
                     items: { $ref: '#/components/schemas/Run' }
                   meta: { $ref: '#/components/schemas/PageMeta' }
+        default: { $ref: '#/components/responses/Problem' }
+    post:
+      operationId: createRun
+      tags: [Runs]
+      summary: Queue a published package test.
+      parameters:
+        - $ref: '#/components/parameters/slug'
+        - $ref: '#/components/parameters/idempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PackRunInput' }
+      responses:
+        '201':
+          description: Run accepted, including when it must wait for resources.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PackRunReceipt' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/t/{slug}/runs:validate:
+    post:
+      operationId: validateRun
+      tags: [Runs]
+      summary: Evaluate a package test's inputs and bound stand without submitting a run.
+      parameters:
+        - $ref: '#/components/parameters/slug'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PackRunInput' }
+      responses:
+        '200':
+          description: Resolved test, topology and current provider quotas.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PackRunValidation' }
         default: { $ref: '#/components/responses/Problem' }
   /api/v1/t/{slug}/runs:facets:
     get:

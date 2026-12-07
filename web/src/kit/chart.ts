@@ -53,6 +53,8 @@ export interface ChartOptions {
   origin?: number
   /** Phases and events drawn over the plot. */
   markers?: ChartMarker[]
+  /** Optional field formatter shared by axis ticks and tooltip values. */
+  formatValue?: (value: number) => string
   /** Accessible name of the drawn chart. */
   label?: string
 }
@@ -175,7 +177,8 @@ function tooltipPlugin(
   look: Look,
   title: (x: number) => string,
   unit: string | undefined,
-  bars: boolean
+  bars: boolean,
+  formatter?: ChartOptions['formatValue']
 ): uPlot.Plugin {
   let tip: HTMLDivElement
   return {
@@ -204,7 +207,9 @@ function tooltipPlugin(
           const name = document.createElement('span')
           name.textContent = s.title
           const value = document.createElement('b')
-          value.textContent = formatValue(u.data[k + 1][i] as number | null, s.unit ?? unit, true)
+          const v = u.data[k + 1][i]
+          value.textContent =
+            typeof v === 'number' && formatter ? formatter(v) : formatValue(v, s.unit ?? unit, true)
           row.append(bars ? square(k) : swatch(k, look), name, value)
           return row
         })
@@ -383,6 +388,16 @@ export function barRange(min: number | null, max: number | null): [number, numbe
   return [lo < 0 ? (a ?? lo) : 0, hi > 0 ? (b ?? hi) : 0]
 }
 
+/** Align sparse category indices in one pass; the first point for an index wins. */
+export function barValues(points: ChartSeries['points'], count: number): (number | null)[] {
+  const out = Array<number | null>(count).fill(null)
+  for (let i = points.length - 1; i >= 0; i--) {
+    const [index, value] = points[i]
+    if (Number.isInteger(index) && index >= 0 && index < count) out[index] = value
+  }
+  return out
+}
+
 /** Grouped bars: each category a group, each series one bar in it, side by side, from zero. */
 function groupedBars(k: number, n: number): uPlot.Series.PathBuilder {
   return (u, seriesIdx, idx0, idx1) => {
@@ -433,9 +448,17 @@ function build(
   const unit = opts.unit ?? series[0]?.unit
   const bars = opts.kind === 'bars'
   const elapsed = !bars && opts.time === 'elapsed'
-  const first = series.flatMap((s) => s.points.map((p) => toSeconds(p[0]))).sort((a, b) => a - b)[0]
+  const first =
+    elapsed && opts.origin == null
+      ? series.flatMap((s) => s.points.map((p) => toSeconds(p[0]))).sort((a, b) => a - b)[0]
+      : undefined
   const shift = elapsed ? (opts.origin != null ? toSeconds(opts.origin) : (first ?? 0)) : 0
   const categories = opts.categories ?? []
+  const meter = document.createElement('canvas').getContext('2d')
+  if (meter) meter.font = look.font
+  const widthOf = (text: string) => meter?.measureText(text).width ?? text.length * AXIS_FONT_SIZE
+  const widestCategory = categories.reduce((wide, name) => Math.max(wide, widthOf(name)), 0)
+
   const axis = {
     stroke: look.muted,
     font: look.font,
@@ -447,7 +470,14 @@ function build(
         ...axis,
         size: 32,
         grid: { show: false },
-        splits: () => categories.map((_, i) => i),
+        splits: (u) => {
+          const width = Math.max(1, u.bbox.width / uPlot.pxRatio)
+          const step = Math.max(
+            1,
+            Math.ceil((categories.length * (widestCategory + AXIS_FONT_SIZE)) / width)
+          )
+          return categories.flatMap((_, i) => (i % step === 0 ? [i] : []))
+        },
         values: (_u, ticks) => ticks.map((i) => categories[i] ?? ''),
       }
     : elapsed
@@ -472,7 +502,7 @@ function build(
     : elapsed
       ? (x: number) => `+${formatElapsed(x)}`
       : formatStamp
-  const plugins = [tooltipPlugin(series, look, title, unit, bars)]
+  const plugins = [tooltipPlugin(series, look, title, unit, bars, opts.formatValue)]
   if (onReady) plugins.push({ hooks: { ready: () => onReady() } })
   if (opts.markers?.length && !bars) plugins.push(markersPlugin(root, opts.markers, shift, look))
   const plot = document.createElement('div')
@@ -497,7 +527,17 @@ function build(
         : { x: { time: !elapsed } },
       axes: [
         xAxis,
-        { ...axis, size: 56, values: (_u, ticks) => ticks.map((v) => formatValue(v, unit)) },
+        {
+          ...axis,
+          size: (_u, values) =>
+            Math.max(
+              56,
+              (values ?? []).reduce((wide, text) => Math.max(wide, widthOf(text)), 0) +
+                AXIS_FONT_SIZE
+            ),
+          values: (_u, ticks) =>
+            ticks.map((v) => (opts.formatValue ? opts.formatValue(v) : formatValue(v, unit))),
+        },
       ],
       series: [
         {},
@@ -523,12 +563,7 @@ function build(
       plugins,
     },
     bars
-      ? [
-          categories.map((_, i) => i),
-          ...series.map((s) =>
-            categories.map((_, i) => s.points.find((p) => p[0] === i)?.[1] ?? null)
-          ),
-        ]
+      ? [categories.map((_, i) => i), ...series.map((s) => barValues(s.points, categories.length))]
       : align(series, shift),
     plot
   )

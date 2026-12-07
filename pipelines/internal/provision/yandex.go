@@ -5,6 +5,7 @@ import (
 
 	xpv1 "github.com/crossplane/crossplane-runtime/v2/apis/common/v1"
 	compute "github.com/yandex-cloud/crossplane-provider-yc/apis/cluster/compute/v1alpha1"
+	storage "github.com/yandex-cloud/crossplane-provider-yc/apis/cluster/storage/v1alpha1"
 	vpc "github.com/yandex-cloud/crossplane-provider-yc/apis/cluster/vpc/v1alpha1"
 	ydb "github.com/yandex-cloud/crossplane-provider-yc/apis/cluster/ydb/v1alpha1"
 
@@ -39,6 +40,8 @@ func (Yandex) Scheme() k8slib.ClientOption {
 func (y Yandex) Record(ctx pipeline.Context, k8s *k8slib.Client) {
 	k8slib.Resource(ctx, k8s, "record-ydb-serverless", &ydb.DatabaseServerless{}, k8slib.WithReady(yandexServerlessReady), failedOn[ydb.DatabaseServerless]())
 	k8slib.Resource(ctx, k8s, "record-ydb-dedicated", &ydb.DatabaseDedicated{}, k8slib.WithReady(yandexDedicatedReady), failedOn[ydb.DatabaseDedicated]())
+	k8slib.Resource(ctx, k8s, "record-bucket", &storage.Bucket{},
+		k8slib.WithReady(yandexBucketReady), failedOn[storage.Bucket]())
 	k8slib.Resource(ctx, k8s, "record-nat", &vpc.Gateway{}, k8slib.WithReady(yandexGatewayReady), failedOn[vpc.Gateway]())
 	k8slib.Resource(ctx, k8s, "record-routes", &vpc.RouteTable{}, k8slib.WithReady(yandexRouteTableReady), failedOn[vpc.RouteTable]())
 	k8slib.Resource(ctx, k8s, "record-net", &vpc.Network{}, k8slib.WithReady(yandexNetworkReady), failedOn[vpc.Network]())

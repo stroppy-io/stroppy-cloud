@@ -15,6 +15,40 @@ func note(id int64, name string, payload map[string]any) run.RawEvent {
 	return run.RawEvent{ID: id, At: time.Unix(id, 0), Kind: "note", Subject: name, Input: raw}
 }
 
+func TestPackStepProjection(t *testing.T) {
+	t.Parallel()
+
+	var st run.State
+	start, end := time.Unix(1, 0).UTC(), time.Unix(3, 0).UTC()
+	st.Apply(run.StatusRunning, note(1, "step.started", map[string]any{"key": "load", "expected_ms": 2000}))
+	if len(st.PackSteps) != 1 || !st.PackSteps[0].StartedAt.Equal(start) || !st.PackSteps[0].FinishedAt.IsZero() || st.PackSteps[0].ExpectedMS != 2000 {
+		t.Fatalf("open step: %+v", st.PackSteps)
+	}
+	st.Apply(run.StatusRunning, note(2, "step.finished", map[string]any{
+		"key": "load", "started_at": start, "finished_at": end, "expected_ms": 2000, "timed_out": true,
+	}))
+	if len(st.PackSteps) != 1 || !st.PackSteps[0].FinishedAt.Equal(end) || !st.PackSteps[0].TimedOut {
+		t.Fatalf("closed step: %+v", st.PackSteps)
+	}
+	st.Apply(run.StatusRunning, note(3, "step.finished", map[string]any{"key": "bad", "started_at": end, "finished_at": start}))
+	if len(st.PackSteps) != 1 {
+		t.Fatalf("invalid milestone changed timeline: %+v", st.PackSteps)
+	}
+}
+
+func TestPackStepProjectionKeepsRepeatedWindows(t *testing.T) {
+	t.Parallel()
+	var st run.State
+	first, second := time.Unix(1, 0).UTC(), time.Unix(3, 0).UTC()
+	st.Apply(run.StatusRunning, note(1, "step.started", map[string]any{"key": "load"}))
+	st.Apply(run.StatusRunning, note(2, "step.finished", map[string]any{"key": "load", "started_at": first, "finished_at": time.Unix(2, 0).UTC()}))
+	st.Apply(run.StatusRunning, note(3, "step.started", map[string]any{"key": "load"}))
+	st.Apply(run.StatusRunning, note(4, "step.finished", map[string]any{"key": "load", "started_at": second, "finished_at": time.Unix(4, 0).UTC()}))
+	if len(st.PackSteps) != 2 || !st.PackSteps[0].StartedAt.Equal(first) || !st.PackSteps[1].StartedAt.Equal(second) {
+		t.Fatalf("repeated step lost its first window: %+v", st.PackSteps)
+	}
+}
+
 func TestProjectionHappyPath(t *testing.T) {
 	st := run.NewState([]run.MachineSnapshot{{Name: "db-1", Role: "db"}, {Name: "runner-1", Role: "runner"}}, []string{"main"})
 	status := run.StatusPending
@@ -78,5 +112,25 @@ func TestProjectionFailureSettlesPhases(t *testing.T) {
 	}
 	if st.Segments[0].Status != "failed" || st.Segments[1].Status != "skipped" {
 		t.Fatalf("segments %+v", st.Segments)
+	}
+}
+
+func TestPackStepProgressIgnoresPreviousStep(t *testing.T) {
+	t.Parallel()
+
+	var st run.State
+	st.Apply(run.StatusRunning, note(1, "step.started", map[string]any{"key": "load", "expected_ms": 2000}))
+	st.Apply(run.StatusRunning, note(2, "run.progress", map[string]any{"step": "load", "ratio": 0.5, "activities": 2}))
+	load, ok := st.CurrentPackStep()
+	if !ok || load.Key != "load" || load.Ratio == nil || *load.Ratio != 0.5 || load.Activities == nil || *load.Activities != 2 {
+		t.Fatalf("load progress = %+v", load)
+	}
+
+	st.Apply(run.StatusRunning, note(3, "step.started", map[string]any{"key": "measure"}))
+	st.Apply(run.StatusRunning, note(4, "run.progress", map[string]any{"step": "load", "ratio": 1}))
+	st.Apply(run.StatusRunning, note(5, "run.progress", map[string]any{"step": "measure", "ratio": 1.2}))
+	measure, ok := st.CurrentPackStep()
+	if !ok || measure.Key != "measure" || measure.Ratio != nil || measure.Activities != nil {
+		t.Fatalf("new step inherited a stale or invalid sample: %+v", measure)
 	}
 }

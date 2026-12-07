@@ -8,6 +8,7 @@ import (
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/auth"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/errs"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/library"
+	"github.com/stroppy-io/stroppy-cloud/internal/domain/packlibrary"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/run"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/schedule"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/suite"
@@ -19,6 +20,7 @@ type scheduleLauncher struct {
 	runs   *run.Service
 	suites *suite.Service
 	lib    *library.Service
+	packs  *packlibrary.Service
 }
 
 func (l scheduleLauncher) LaunchTest(ctx context.Context, actor auth.Actor, tenantID, testID uuid.UUID, o run.Overrides) (id uuid.UUID, name, status string, err error) {
@@ -38,6 +40,32 @@ func (l scheduleLauncher) LaunchSuite(ctx context.Context, actor auth.Actor, ten
 	return r.ID, r.Name, string(r.Status), nil
 }
 
+// LaunchPackTarget uses the schedule's firing identity as the admission key.
+func (l scheduleLauncher) LaunchPackTarget(
+	ctx context.Context, actor auth.Actor, tenantID uuid.UUID,
+	kind schedule.TargetKind, targetID uuid.UUID, o run.Overrides, key string,
+) (schedule.RunRef, error) {
+	opts := run.PackLaunchOptions{
+		Name: o.Name, ProfileID: o.ProviderProfileID, Keep: o.Keep,
+		ScheduleID: o.ScheduleID, Trigger: run.TriggerSchedule,
+	}
+	if kind == schedule.TargetPreset {
+		r, err := l.packs.LaunchPreset(ctx, actor, tenantID, targetID, opts, key)
+		if err != nil {
+			return schedule.RunRef{Kind: "run"}, err
+		}
+
+		return schedule.RunRef{Kind: "run", ID: &r.ID, Name: r.Name, Status: string(r.Status)}, nil
+	}
+
+	mr, err := l.packs.LaunchMatrix(ctx, actor, tenantID, targetID, opts, key)
+	if err != nil {
+		return schedule.RunRef{Kind: "matrix_run"}, err
+	}
+
+	return schedule.RunRef{Kind: "matrix_run", ID: &mr.ID, Name: mr.Name, Status: string(run.StatusPending)}, nil
+}
+
 func (l scheduleLauncher) TargetName(ctx context.Context, actor auth.Actor, tenantID uuid.UUID, kind schedule.TargetKind, id uuid.UUID) (string, error) {
 	switch kind {
 	case schedule.TargetTest:
@@ -52,8 +80,16 @@ func (l scheduleLauncher) TargetName(ctx context.Context, actor auth.Actor, tena
 			return "", err
 		}
 		return s.Suite.Name, nil
+	case schedule.TargetPreset:
+		p, err := l.packs.Preset(ctx, actor, tenantID, id)
+
+		return p.Name, err
+	case schedule.TargetMatrix:
+		m, err := l.packs.Matrix(ctx, actor, tenantID, id)
+
+		return m.Name, err
 	default:
-		return "", errs.Invalid("target.kind must be test or suite")
+		return "", errs.Invalid("unknown schedule target")
 	}
 }
 

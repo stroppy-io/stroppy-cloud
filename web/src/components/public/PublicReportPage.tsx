@@ -6,6 +6,12 @@ import { LoadingPlaceholder, Tab, TabsBar, Text, useStyles2 } from '@grafana/ui'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { ComparisonTable } from './ComparisonTable'
+import {
+  PackReportResults,
+  PackReportSetup,
+  PackReportSummary,
+  PackReportTimeline,
+} from './PackReport'
 import { PublicHeader } from './PublicHeader'
 import { ReportConfigs } from './ReportConfigs'
 import { ReportExplorer, ReportResults } from './ReportResults'
@@ -49,6 +55,9 @@ const getStyles = (theme: GrafanaTheme2) => ({
 
 export const reportTabs = ['results', 'explorer', 'setup', 'timeline', 'configs'] as const
 export type ReportTab = (typeof reportTabs)[number]
+// A package run has no metrics explorer and no config files: it shows its
+// report page (when the publication carries data), its setup and its steps.
+const packReportTabs: readonly ReportTab[] = ['results', 'setup', 'timeline']
 export type ReportSearch = ExplorerSearch & { tab?: ReportTab }
 
 // Public lab-report: no AppShell, no auth. Works for run / suite_run / comparison targets.
@@ -68,11 +77,14 @@ export function PublicReportPage({
   const q = useQuery(publicQueries.share(token))
   const snap = q.data
   const run = snap?.run
-  const withConfigs = snap?.scope === 'configs'
+  const pack = run?.pack
+  const withConfigs = snap?.scope === 'configs' && !pack
   const withMetrics = snap !== undefined && snap.scope !== 'overview'
-  const tabs = reportTabs.filter(
-    (id) => (id !== 'explorer' || withMetrics) && (id !== 'configs' || withConfigs)
-  )
+  const tabs = pack
+    ? packReportTabs.filter((id) => id !== 'results' || !!pack.page)
+    : reportTabs.filter(
+        (id) => (id !== 'explorer' || withMetrics) && (id !== 'configs' || withConfigs)
+      )
   const tab = search.tab && tabs.includes(search.tab) ? search.tab : 'results'
   const panel = (id: ReportTab) => (id === tab ? undefined : styles.inactive)
   return (
@@ -85,7 +97,33 @@ export function PublicReportPage({
           <ShareGone error={q.error} />
         ) : (
           <>
-            {run && (
+            {run && pack && (
+              <>
+                <PackReportSummary run={run} pack={pack} title={snap.title} />
+                <TabsBar className={styles.tabs}>
+                  {tabs.map((id) => (
+                    <Tab
+                      key={id}
+                      label={t(`public.tabs.${id}`)}
+                      active={id === tab}
+                      onChangeTab={() => onSearchChange({ tab: id === 'results' ? undefined : id })}
+                    />
+                  ))}
+                </TabsBar>
+                {pack.page && (
+                  <div className={panel('results')}>
+                    <PackReportResults page={pack.page} texts={pack.texts} tabbed />
+                  </div>
+                )}
+                <div className={panel('setup')}>
+                  <PackReportSetup pack={pack} tabbed />
+                </div>
+                <div className={panel('timeline')}>
+                  <PackReportTimeline pack={pack} status={run.status} tabbed />
+                </div>
+              </>
+            )}
+            {run && !pack && (
               <>
                 <ReportSummary run={run} title={snap.title} />
                 <TabsBar className={styles.tabs}>

@@ -8,10 +8,10 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
-
-	"github.com/gopherex/xprobe"
 	managementv1 "github.com/graphene-ci/graphene/pkg/proto/management/v1"
 	"github.com/graphene-ci/graphene/pkg/proto/management/v1/managementv1connect"
+
+	"github.com/gopherex/xprobe"
 )
 
 /*

@@ -87,3 +87,74 @@ func TestSemanticTokensRangeOnTheWire(t *testing.T) {
 	require.NotEmpty(t, result.Data)
 	require.Zero(t, result.Data[0], "the first token is on line 0")
 }
+
+// Decoded back to text, every token is exactly a word of the source: the
+// first token of a line used to land on column 0 with its own length and
+// split the identifier it sat in (it took its start from the previous
+// line's last token). The sample has indented code and a Cyrillic line.
+func TestSemanticTokensDecodeToTexts(t *testing.T) {
+	t.Parallel()
+
+	text := strings.Join([]string{
+		"load(\"@test\", \"test\")                       # a long trailing comment",
+		"warehouses = input.int(\"warehouses\", min = 1, max = 10000)",
+		"",
+		"def run(ctx):",
+		"    ctx.step(s_run)",
+		"    r = ctx.container(st.runner.first(), \"image\")  # изображ",
+		"    ctx.log.info(\"привет\", count = 1)",
+	}, "\n")
+	lines := strings.Split(text, "\n")
+	mod, err := version.ParseModule("a/b@v0")
+	require.NoError(t, err)
+	ws := Open(NewABI(), mod, host.Closure{}, map[string]string{"x.star": text})
+	session := &Session{ws: ws, Root: "/p"}
+
+	var texts []string
+	var line, start int32
+
+	data := session.encode("x.star", ws.Tokens("x.star"))
+	require.Greater(t, len(data), 5*wireFields)
+
+	for i := 0; i < len(data); i += wireFields {
+		line += int32(data[i])
+		if data[i] != 0 {
+			start = 0
+		}
+
+		start += int32(data[i+1])
+		length := int32(data[i+2])
+
+		units := utf16.Encode([]rune(lines[line]))
+		from, to := start, start+length
+		require.GreaterOrEqual(t, from, int32(0))
+		require.LessOrEqual(t, to, int32(len(units)), "line %d", line)
+
+		word := string(utf16.Decode(units[from:to]))
+		texts = append(texts, word)
+
+		require.Equal(t, strings.TrimSpace(word), word, "token %q is not a word", word)
+	}
+
+	require.Contains(t, texts, "warehouses")
+	require.Contains(t, texts, "s_run")
+	require.Contains(t, texts, "runner")
+	require.Contains(t, texts, "first")
+	require.Contains(t, texts, "container")
+	require.Contains(t, texts, "\"привет\"")
+	require.Equal(t, 4, countOf(texts, "ctx"), "ctx on every line it is used")
+	require.NotContains(t, texts, "   ctx")
+	require.NotContains(t, texts, "versio")
+}
+
+func countOf(texts []string, word string) int {
+	n := 0
+
+	for _, text := range texts {
+		if text == word {
+			n++
+		}
+	}
+
+	return n
+}

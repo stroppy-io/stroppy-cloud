@@ -7,6 +7,9 @@
       ],
       "args": null,
       "cmd": "fn",
+      "entrypoint": [
+        "/bin/sh"
+      ],
       "env": {},
       "files": {},
       "image": "minio/mc:RELEASE.2026-01-01T00-00-00Z",
@@ -75,6 +78,9 @@
       "image": "minio/minio:RELEASE.2026-01-01T00-00-00Z",
       "key": "s3",
       "logs": "",
+      "mounts": {
+        "/data": "data/minio"
+      },
       "on": "s3",
       "ports": [
         9000

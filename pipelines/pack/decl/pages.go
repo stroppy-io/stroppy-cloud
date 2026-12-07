@@ -17,18 +17,20 @@ const (
 	kindRow       = "row"
 	kindInputs    = "inputs"
 	kindCard      = "card"
-	kindCompare   = "compare_auto"
 	kindInput     = "input"
 	kindSparkline = "sparkline"
 
-	// rowCells is how many widgets the default row holds.
-	rowCells = 4
+	// rowMeasures is how many measures the default row shows: the value and
+	// the sparkline of each.
+	rowMeasures = 2
 )
 
 // Effective returns the widget tree of every surface with defaults applied.
 func Effective(test *abi.Test) (map[string]*abi.Widget, error) {
 	out := map[string]*abi.Widget{}
 
+	// results is the effective results page: the default until the package
+	// declares its own; report and compare default to it (§13.1).
 	results := defaultResults(test)
 
 	for _, surface := range abi.Surfaces() {
@@ -44,7 +46,7 @@ func Effective(test *abi.Test) (map[string]*abi.Widget, error) {
 			wid, err = WidgetOf(value)
 		case surface == "row":
 			wid = defaultRow(test)
-		case surface == "results", surface == "report":
+		case surface == "results", surface == "report", surface == "compare":
 			wid = results
 		case surface == "overview":
 			wid = &abi.Widget{Kind: kindSection, Key: "overview"}
@@ -59,12 +61,14 @@ func Effective(test *abi.Test) (map[string]*abi.Widget, error) {
 			wid = &abi.Widget{Kind: kindCard}
 		case surface == "tile":
 			wid = firstMeasure(test)
-		case surface == "compare":
-			wid = &abi.Widget{Kind: kindCompare}
 		}
 
 		if err != nil {
 			return nil, fmt.Errorf("pages.%s: %w", surface, err)
+		}
+
+		if surface == abi.SurfaceResults {
+			results = wid
 		}
 
 		out[surface] = wid
@@ -82,8 +86,9 @@ func IsDefault(test *abi.Test, surface string) bool {
 // defaultRow is the first two measures: value and sparkline.
 func defaultRow(test *abi.Test) *abi.Widget {
 	wid := &abi.Widget{Kind: kindGrid}
-	for _, measure := range test.Measures {
-		if len(wid.Children) >= rowCells {
+
+	for i, measure := range test.Measures {
+		if i >= rowMeasures {
 			break
 		}
 
@@ -195,7 +200,7 @@ func columnKey(value starlark.Value) string {
 		return declared.Key()
 	}
 
-	return value.String()
+	return Text(value)
 }
 
 // ManifestOf projects the test to its plain manifest.

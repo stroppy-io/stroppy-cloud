@@ -1,0 +1,389 @@
+paths:
+  /api/v1/t/{slug}/presets:
+    get:
+      operationId: listPresets
+      tags: [Presets]
+      parameters:
+        - $ref: '#/components/parameters/slug'
+        - $ref: '#/components/parameters/cursor'
+        - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/packLibrarySearch'
+      responses:
+        '200':
+          description: Tenant presets, newest first.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PresetPage' }
+        default: { $ref: '#/components/responses/Problem' }
+    post:
+      operationId: createPreset
+      tags: [Presets]
+      parameters: [{ $ref: '#/components/parameters/slug' }]
+      requestBody: { $ref: '#/components/requestBodies/PresetWrite' }
+      responses:
+        '201': { $ref: '#/components/responses/Preset' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/t/{slug}/presets/{id}:
+    parameters: [{ $ref: '#/components/parameters/slug' }, { $ref: '#/components/parameters/id' }]
+    get:
+      operationId: getPreset
+      tags: [Presets]
+      responses:
+        '200': { $ref: '#/components/responses/Preset' }
+        default: { $ref: '#/components/responses/Problem' }
+    put:
+      operationId: replacePreset
+      tags: [Presets]
+      requestBody: { $ref: '#/components/requestBodies/PresetWrite' }
+      responses:
+        '200': { $ref: '#/components/responses/Preset' }
+        default: { $ref: '#/components/responses/Problem' }
+    delete:
+      operationId: deletePreset
+      tags: [Presets]
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/t/{slug}/presets/{id}:validate:
+    post:
+      operationId: validatePreset
+      tags: [Presets]
+      parameters: [{ $ref: '#/components/parameters/slug' }, { $ref: '#/components/parameters/id' }]
+      responses:
+        '200':
+          description: Admission preflight for the selected release.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PackRunValidation' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/t/{slug}/presets/{id}:export:
+    get:
+      operationId: exportPreset
+      tags: [Presets]
+      summary: Portable document (YAML or JSON by `Accept`); an input the test's form marks secret is left out.
+      parameters: [{ $ref: '#/components/parameters/slug' }, { $ref: '#/components/parameters/id' }]
+      responses:
+        '200':
+          description: Document.
+          content:
+            application/json: { schema: { $ref: '#/components/schemas/ExportDocument' } }
+            application/yaml: { schema: { type: string } }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/t/{slug}/presets/{id}:diff:
+    get:
+      operationId: diffPreset
+      tags: [Presets]
+      summary: What differs between two presets, field by field, as their documents read.
+      parameters:
+        - $ref: '#/components/parameters/slug'
+        - $ref: '#/components/parameters/id'
+        - { name: against, in: query, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Changes.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Diff' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/t/{slug}/presets:import:
+    post:
+      operationId: importPreset
+      tags: [Presets]
+      parameters: [{ $ref: '#/components/parameters/slug' }]
+      summary: Create a preset from a portable document; the provider profile is found by its name.
+      requestBody:
+        required: true
+        content:
+          application/json: { schema: { $ref: '#/components/schemas/ExportDocument' } }
+          application/yaml: { schema: { type: string } }
+      responses:
+        '201': { $ref: '#/components/responses/Preset' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/t/{slug}/presets/{id}:describe:
+    get:
+      operationId: describePreset
+      tags: [Presets]
+      summary: The test a preset names right now — its exact address, closure and manifest.
+      parameters: [{ $ref: '#/components/parameters/slug' }, { $ref: '#/components/parameters/id' }]
+      responses:
+        '200':
+          description: What the next launch of the preset would pin.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PackResolvedTest' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/t/{slug}/presets/{id}:run:
+    post:
+      operationId: launchPreset
+      tags: [Presets]
+      parameters:
+        - $ref: '#/components/parameters/slug'
+        - $ref: '#/components/parameters/id'
+        - $ref: '#/components/parameters/idempotencyKey'
+      responses:
+        '202':
+          description: Run admitted to the queue.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PackRunReceipt' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/t/{slug}/presets/{id}:clone:
+    post:
+      operationId: clonePreset
+      tags: [Presets]
+      parameters: [{ $ref: '#/components/parameters/slug' }, { $ref: '#/components/parameters/id' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string, minLength: 1, maxLength: 128 }
+      responses:
+        '201': { $ref: '#/components/responses/Preset' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/t/{slug}/matrices:
+    get:
+      operationId: listMatrices
+      tags: [Matrices]
+      parameters:
+        - $ref: '#/components/parameters/slug'
+        - $ref: '#/components/parameters/cursor'
+        - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/packLibrarySearch'
+      responses:
+        '200':
+          description: Tenant matrices, newest first.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MatrixPage' }
+        default: { $ref: '#/components/responses/Problem' }
+    post:
+      operationId: createMatrix
+      tags: [Matrices]
+      parameters: [{ $ref: '#/components/parameters/slug' }]
+      requestBody: { $ref: '#/components/requestBodies/MatrixWrite' }
+      responses:
+        '201': { $ref: '#/components/responses/PackMatrix' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/t/{slug}/matrices/{id}:
+    parameters: [{ $ref: '#/components/parameters/slug' }, { $ref: '#/components/parameters/id' }]
+    get:
+      operationId: getMatrix
+      tags: [Matrices]
+      responses:
+        '200': { $ref: '#/components/responses/PackMatrix' }
+        default: { $ref: '#/components/responses/Problem' }
+    put:
+      operationId: replaceMatrix
+      tags: [Matrices]
+      requestBody: { $ref: '#/components/requestBodies/MatrixWrite' }
+      responses:
+        '200': { $ref: '#/components/responses/PackMatrix' }
+        default: { $ref: '#/components/responses/Problem' }
+    delete:
+      operationId: deleteMatrix
+      tags: [Matrices]
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/t/{slug}/matrices/{id}:preview:
+    post:
+      operationId: previewMatrix
+      tags: [Matrices]
+      parameters: [{ $ref: '#/components/parameters/slug' }, { $ref: '#/components/parameters/id' }]
+      responses:
+        '200':
+          description: Cells in preset order crossed with the declared axes, checked against current admission without queuing.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [cells]
+                properties:
+                  cells: { type: array, items: { $ref: '#/components/schemas/PackMatrixCell' } }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/t/{slug}/matrices/{id}:run:
+    post:
+      operationId: launchMatrix
+      tags: [Matrices]
+      parameters:
+        - $ref: '#/components/parameters/slug'
+        - $ref: '#/components/parameters/id'
+        - $ref: '#/components/parameters/idempotencyKey'
+      responses:
+        '202': { $ref: '#/components/responses/PackMatrixRun' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/t/{slug}/matrix-runs:
+    get:
+      operationId: listMatrixRuns
+      tags: [Matrices]
+      parameters:
+        - $ref: '#/components/parameters/slug'
+        - $ref: '#/components/parameters/cursor'
+        - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/packLibrarySearch'
+      responses:
+        '200':
+          description: Matrix run snapshots, newest first.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MatrixRunPage' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/t/{slug}/matrix-runs/{id}:
+    get:
+      operationId: getMatrixRun
+      tags: [Matrices]
+      parameters: [{ $ref: '#/components/parameters/slug' }, { $ref: '#/components/parameters/id' }]
+      responses:
+        '200': { $ref: '#/components/responses/PackMatrixRun' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/t/{slug}/matrix-runs/{id}:cancel:
+    post:
+      operationId: cancelMatrixRun
+      tags: [Matrices]
+      summary: Stop the launch — every run of its cells that is still going is asked to stop.
+      parameters: [{ $ref: '#/components/parameters/slug' }, { $ref: '#/components/parameters/id' }]
+      responses:
+        '200': { $ref: '#/components/responses/PackMatrixRun' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/t/{slug}/matrix-runs/{id}:retry-failed:
+    post:
+      operationId: retryMatrixRun
+      tags: [Matrices]
+      summary: >-
+        Launch again, inside the same submission, the cells that made no run or whose
+        run failed or was cancelled. Cells whose run went well are left alone.
+      parameters:
+        - $ref: '#/components/parameters/slug'
+        - $ref: '#/components/parameters/id'
+        - $ref: '#/components/parameters/idempotencyKey'
+      responses:
+        '202': { $ref: '#/components/responses/PackMatrixRun' }
+        default: { $ref: '#/components/responses/Problem' }
+components:
+  parameters:
+    packLibrarySearch:
+      name: q
+      in: query
+      schema: { type: string, maxLength: 256 }
+  requestBodies:
+    PresetWrite:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/PresetWrite' }
+    MatrixWrite:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/MatrixWrite' }
+  responses:
+    Preset:
+      description: Saved preset.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Preset' }
+    PackMatrix:
+      description: Saved matrix.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/PackMatrix' }
+    PackMatrixRun:
+      description: A matrix submission and its run references.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/PackMatrixRun' }
+  schemas:
+    PresetWrite:
+      type: object
+      required: [name, test]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 128 }
+        description: { type: string, maxLength: 2048 }
+        test: { type: string, maxLength: 256, description: 'owner/name@vN/key tracks stable releases; owner/name@X.Y.Z[-rc.N]/key pins a version.' }
+        inputs: { type: object, additionalProperties: true }
+        bind: { $ref: '#/components/schemas/PackRunBinding' }
+        provider_profile_id: { type: string, format: uuid }
+    Preset:
+      allOf:
+        - $ref: '#/components/schemas/PresetWrite'
+        - type: object
+          required: [id, created_at, updated_at]
+          properties:
+            id: { type: string, format: uuid }
+            created_at: { type: string, format: date-time }
+            updated_at: { type: string, format: date-time }
+    PackResolvedTest:
+      type: object
+      required: [test, closure_sha256, manifest]
+      properties:
+        test: { type: string, description: 'The exact interpreter address: owner/name@vN/X.Y.Z[-rc.N]/key.' }
+        closure_sha256: { type: string }
+        manifest: { $ref: '#/components/schemas/PackTestManifest' }
+    PresetPage:
+      type: object
+      required: [items, next_cursor]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/Preset' } }
+        next_cursor: { type: [string, 'null'] }
+    MatrixWrite:
+      type: object
+      required: [name, presets]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 128 }
+        description: { type: string, maxLength: 2048 }
+        presets: { type: array, minItems: 1, maxItems: 200, items: { type: string, format: uuid } }
+        axes:
+          type: array
+          maxItems: 32
+          items: { $ref: '#/components/schemas/PackMatrixAxis' }
+    PackMatrixAxis:
+      type: object
+      required: [input, values]
+      properties:
+        input: { type: string, pattern: '^[a-z][a-z0-9_]*$' }
+        values: { type: array, minItems: 1, maxItems: 200, items: {} }
+    PackMatrix:
+      allOf:
+        - $ref: '#/components/schemas/MatrixWrite'
+        - type: object
+          required: [id, created_at, updated_at]
+          properties:
+            id: { type: string, format: uuid }
+            created_at: { type: string, format: date-time }
+            updated_at: { type: string, format: date-time }
+    MatrixPage:
+      type: object
+      required: [items, next_cursor]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/PackMatrix' } }
+        next_cursor: { type: [string, 'null'] }
+    PackMatrixCell:
+      type: object
+      required: [index, preset_id, inputs]
+      properties:
+        index: { type: integer, minimum: 0 }
+        preset_id: { type: string, format: uuid }
+        inputs: { type: object, additionalProperties: true }
+        test: { type: string }
+        closure_sha256: { type: string }
+        run_id: { type: string, format: uuid }
+        refusal: { type: string, description: Machine-readable reason the cell cannot start. }
+    PackMatrixRun:
+      type: object
+      required: [id, matrix_id, name, cells, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        matrix_id: { type: string, format: uuid }
+        name: { type: string }
+        cells: { type: array, items: { $ref: '#/components/schemas/PackMatrixCell' } }
+        created_at: { type: string, format: date-time }
+    MatrixRunPage:
+      type: object
+      required: [items, next_cursor]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/PackMatrixRun' } }
+        next_cursor: { type: [string, 'null'] }

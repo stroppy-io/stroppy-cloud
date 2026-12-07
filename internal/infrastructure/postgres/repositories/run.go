@@ -114,10 +114,11 @@ func (r *RunRepo) List(ctx context.Context, tenantID uuid.UUID, q run.ListQuery)
 	durMin, durMax := q.DurationMin.Seconds(), q.DurationMax.Seconds()
 	rows, err := r.q.RunsOfTenant(ctx, db.RunsOfTenantParams{
 		TenantID: tenantID, Search: q.Search, AuthorID: q.AuthorID, Statuses: q.Statuses, Kinds: q.Kinds, Profiles: q.Profiles, Triggers: q.Triggers,
-		TestID: q.TestID, SuiteRunID: q.SuiteRunID, Standalone: q.Standalone, Labels: tagsFilter(q.Labels),
+		TestID: q.TestID, SuiteRunID: q.SuiteRunID, PresetID: q.PresetID, MatrixRunID: &q.MatrixRunID,
+		Standalone: q.Standalone, Labels: tagsFilter(q.Labels),
 		StartedAfter: &q.StartedAfter, StartedBefore: &q.StartedBefore, FinishedAfter: &q.FinishedAfter, FinishedBefore: &q.FinishedBefore,
 		DurationMin: durMin, DurationMax: durMax, StandKeptOnly: q.StandKeptOnly, FavoritesOf: q.FavoritesOf,
-		ViewerID: q.ViewerID, SortKey: q.Sort, Desc: q.Desc, Lim: int64(limit), Off: int64(q.Offset),
+		ViewerID: q.ViewerID, SortKey: q.Sort, Desc: q.Desc, Measure: q.Measure, Lim: int64(limit), Off: int64(q.Offset),
 	})
 	if err != nil {
 		return nil, infraf("run: list: %v", err)
@@ -475,7 +476,7 @@ func (r *RunRepo) Starting(ctx context.Context, tenantID uuid.UUID) ([]run.Start
 	}
 	out := make([]run.Starting, 0, len(rows))
 	for _, row := range rows {
-		st := run.Starting{Spec: row.RunSpec}
+		st := run.Starting{ID: row.ID, Spec: row.RunSpec}
 		if row.ProfileID != nil {
 			st.ProfileID = *row.ProfileID
 		}
@@ -496,13 +497,13 @@ func (r *RunRepo) NetworkRuns(ctx context.Context, tenantID, profileID uuid.UUID
 	return out, nil
 }
 
-func (r *RunRepo) SetQueuedSpec(ctx context.Context, id uuid.UUID, spec json.RawMessage) error {
-	n, err := r.q.SetQueuedRunSpec(ctx, db.SetQueuedRunSpecParams{RunSpec: spec, ID: id})
+func (r *RunRepo) SetQueuedSpec(ctx context.Context, runID uuid.UUID, spec json.RawMessage, revision string) error {
+	n, err := r.q.SetQueuedRunSpec(ctx, db.SetQueuedRunSpecParams{RunSpec: spec, ID: runID, PipelineRevision: revision})
 	if err != nil {
 		return infraf("run: queued spec: %v", err)
 	}
 	if n == 0 {
-		return infraf("run: queued spec: run %s is not queued", id)
+		return infraf("run: queued spec: run %s is not queued", runID)
 	}
 	return nil
 }

@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { align, barRange, formatElapsed, hatchDefs, hatchPath } from './chart'
+import { align, barRange, barValues, formatElapsed, hatchDefs, hatchPath } from './chart'
 import { tokensCSS } from './css'
 import { tokens } from './tokens'
 
@@ -40,6 +40,20 @@ describe('kit chart', () => {
 })
 
 describe('kit bars', () => {
+  it('aligns sparse bar values by category and preserves the first observation for a repeated index', () => {
+    expect(
+      barValues(
+        [
+          [3, 0],
+          [1, null],
+          [1, 8],
+          [-1, 9],
+          [7, 4],
+        ],
+        5
+      )
+    ).toEqual([null, null, null, 0, null])
+  })
   it('measure every bar from zero', () => {
     // issue #6: 528 and 1427 tx/s must not start from an automatic ~450.
     const [lo, hi] = barRange(528.67, 1426.86)

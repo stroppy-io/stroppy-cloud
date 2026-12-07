@@ -1,6 +1,6 @@
 import { api, unwrap } from '@api/client'
 import { toApiError } from '@api/errors'
-import type { LaunchOverrides, LogPage, Paths, Schemas, Share } from '@api/types'
+import type { LaunchOverrides, LogPage, Paths, Schemas } from '@api/types'
 import { sortChronological } from '@helpers/log-lines'
 import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query'
 import { keys } from './keys'
@@ -17,6 +17,12 @@ export type MetricNamesQuery = NonNullable<
 >
 export type MetricSeriesQuery =
   Paths['/api/v1/t/{slug}/runs/{id}/metrics:series']['get']['parameters']['query']
+export type TraceQuery = NonNullable<
+  Paths['/api/v1/t/{slug}/runs/{id}/trace']['get']['parameters']['query']
+>
+
+export type ShareComparisonRequest =
+  Paths['/api/v1/t/{slug}/compare:share']['post']['requestBody']['content']['application/json']
 
 export const runQueries = {
   list: (slug: string, q: RunListQuery = {}) =>
@@ -191,16 +197,19 @@ export const runQueries = {
         ),
       staleTime: 30 * 60_000,
     }),
-  compare: (
-    slug: string,
-    body: { run_ids: string[]; baseline_run_id?: string; deadband_pct?: number }
-  ) =>
+  trace: (slug: string, id: string, q: TraceQuery) =>
     queryOptions({
-      queryKey: [...keys.t(slug), 'compare', body],
+      queryKey: [...keys.t(slug), 'runs', 'trace', id, q],
       queryFn: () =>
         unwrap(
-          api.POST('/api/v1/t/{slug}/compare', { params: { path: { slug } }, body: body as never })
+          api.GET('/api/v1/t/{slug}/runs/{id}/trace', { params: { path: { slug, id }, query: q } })
         ),
+    }),
+  compare: (slug: string, body: Schemas['CompareRequest']) =>
+    queryOptions({
+      queryKey: [...keys.t(slug), 'compare', body],
+      queryFn: ({ signal }) =>
+        unwrap(api.POST('/api/v1/t/{slug}/compare', { params: { path: { slug } }, body, signal })),
       enabled: body.run_ids.length >= 2,
     }),
 }
@@ -238,22 +247,8 @@ export const runMutations = {
     ),
   share: (slug: string, id: string, body: Schemas['ShareCreate']) =>
     unwrap(api.POST('/api/v1/t/{slug}/runs/{id}:share', { params: { path: { slug, id } }, body })),
-  shareComparison: (
-    slug: string,
-    body: {
-      run_ids: string[]
-      baseline_run_id?: string
-      ttl?: string
-      scope?: Share['scope']
-      title?: string
-    }
-  ) =>
-    unwrap(
-      api.POST('/api/v1/t/{slug}/compare:share', {
-        params: { path: { slug } },
-        body: body as never,
-      })
-    ),
+  shareComparison: (slug: string, body: ShareComparisonRequest) =>
+    unwrap(api.POST('/api/v1/t/{slug}/compare:share', { params: { path: { slug } }, body })),
   logsRaw: (
     slug: string,
     id: string,

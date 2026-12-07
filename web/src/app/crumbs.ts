@@ -7,6 +7,8 @@ import { useTranslation } from 'react-i18next'
 //   1. `staticData: { crumb: 'nav.runs' }`          — i18n key (static section)
 //   2. `loader` returns `{ crumb: run.name, ... }`  — entity name from data (detail routes)
 // A route without either is skipped (layouts, index routes). Links point at each match's pathname.
+// A detail route may also return `crumbs: [{ label, href }]`: the chain between the section and
+// itself (the editor of one version of a package: the package links back to the list).
 export interface CrumbContext {
   params: Record<string, string>
   loaderData: unknown
@@ -28,15 +30,25 @@ export interface Crumb {
   current: boolean
 }
 
+// A link a route's loader puts before its own crumb.
+export interface CrumbLink {
+  label: ReactNode
+  href: string
+}
+
 export function useBreadcrumbs(): Crumb[] {
   const { t } = useTranslation()
   const matches = useMatches()
   const out: Crumb[] = []
   matches.forEach((m, i) => {
-    const data = m.loaderData as { crumb?: ReactNode } | undefined
+    const data = m.loaderData as { crumb?: ReactNode; crumbs?: CrumbLink[] } | undefined
     const stat = (
       m.staticData as { crumb?: string | ((ctx: CrumbContext) => ReactNode) } | undefined
     )?.crumb
+    let at = 0
+    for (const link of data?.crumbs ?? []) {
+      out.push({ key: `${m.id}:link:${at++}`, label: link.label, href: link.href, current: false })
+    }
     let label: ReactNode | undefined
     if (data && typeof data === 'object' && data.crumb !== undefined) label = data.crumb
     else if (typeof stat === 'function')

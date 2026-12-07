@@ -7,7 +7,6 @@ import (
 	"fmt"
 
 	"connectrpc.com/connect"
-
 	managementv1 "github.com/graphene-ci/graphene/pkg/proto/management/v1"
 
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/run"
@@ -15,7 +14,9 @@ import (
 
 // Pipeline ids of the product pipelines (one image, four binaries).
 const (
-	PipelineRun            = "stroppy-run"
+	PipelineRun = "stroppy-run"
+	// PipelinePackRun is the 0.8 interpreter (design §11).
+	PipelinePackRun        = "stroppy-pack-run"
 	PipelineProviderVerify = "stroppy-provider-verify"
 	PipelineQuotas         = "stroppy-quotas"
 	PipelineProviderConfig = "stroppy-provider-config"
@@ -23,12 +24,23 @@ const (
 
 // StartRun starts a run of a pipeline in the namespace of ctx.
 func (c *Client) StartRun(ctx context.Context, runID, pipeline string, params any, labels map[string]string) error {
+	return c.startRun(ctx, runID, pipeline, "", params, labels)
+}
+
+// StartPackRun uses the pinned interpreter image, never the active image.
+func (c *Client) StartPackRun(ctx context.Context, runID, image string, params any, labels map[string]string) error {
+	return c.startRun(ctx, runID, PipelinePackRun, image, params, labels)
+}
+
+func (c *Client) startRun(ctx context.Context, runID, pipeline, image string, params any,
+	labels map[string]string,
+) error {
 	raw, err := json.Marshal(params)
 	if err != nil {
 		return err
 	}
 	_, err = c.Runs.StartRun(ctx, connect.NewRequest(&managementv1.StartRunRequest{
-		RunId: runID, Pipeline: pipeline, Params: raw, Labels: labels,
+		RunId: runID, Pipeline: pipeline, Image: image, Params: raw, Labels: labels,
 	}))
 	if err != nil {
 		if code := connect.CodeOf(err); code == connect.CodeInvalidArgument {
@@ -39,6 +51,41 @@ func (c *Client) StartRun(ctx context.Context, runID, pipeline string, params an
 		return fmt.Errorf("graphene: start %s/%s: %w", pipeline, runID, err)
 	}
 	return nil
+}
+
+// PackPipelineImage reads the content-addressed image of the published interpreter.
+func (c *Client) PackPipelineImage(ctx context.Context) (string, error) {
+	res, err := c.Resources.Get(ctx, connect.NewRequest(&managementv1.GetRequest{Ref: "pipeline/" + PipelinePackRun}))
+	if IsNotFound(err) {
+		return "", nil
+	}
+
+	if err != nil {
+		return "", fmt.Errorf("graphene: read pack interpreter: %w", err)
+	}
+
+	var state struct {
+		Image string `json:"image"`
+	}
+	if err := json.Unmarshal(res.Msg.GetResource().GetState(), &state); err != nil {
+		return "", fmt.Errorf("graphene: decode pack interpreter: %w", err)
+	}
+
+	return state.Image, nil
+}
+
+// HasRunSecret reads only the presence of the name, never its value.
+func (c *Client) HasRunSecret(ctx context.Context, name string) (bool, error) {
+	_, err := c.Resources.Get(ctx, connect.NewRequest(&managementv1.GetRequest{Ref: "secret/" + name}))
+	if IsNotFound(err) {
+		return false, nil
+	}
+
+	if err != nil {
+		return false, fmt.Errorf("graphene: check run secret: %w", err)
+	}
+
+	return true, nil
 }
 
 // RunClose is how a run ended: the result it left and, when it did not

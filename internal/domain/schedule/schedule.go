@@ -18,9 +18,20 @@ type TargetKind string
 
 // Target kinds.
 const (
-	TargetTest  TargetKind = "test"
-	TargetSuite TargetKind = "suite"
+	TargetTest   TargetKind = "test"
+	TargetSuite  TargetKind = "suite"
+	TargetPreset TargetKind = "preset"
+	TargetMatrix TargetKind = "matrix"
 )
+
+func (k TargetKind) valid() bool {
+	switch k {
+	case TargetTest, TargetSuite, TargetPreset, TargetMatrix:
+		return true
+	default:
+		return false
+	}
+}
 
 // Overrides are applied to every launch (LaunchOverrides).
 type Overrides struct {
@@ -36,7 +47,7 @@ type Overrides struct {
 
 // RunRef is what a firing produced.
 type RunRef struct {
-	Kind   string     `json:"kind"` // run | suite_run
+	Kind   string     `json:"kind"` // run | suite_run | matrix_run
 	ID     *uuid.UUID `json:"id,omitempty"`
 	Name   string     `json:"name,omitempty"`
 	Status string     `json:"status"`
@@ -118,5 +129,7 @@ type Access interface {
 type Launcher interface {
 	LaunchTest(ctx context.Context, actor auth.Actor, tenantID, testID uuid.UUID, o run.Overrides) (id uuid.UUID, name string, status string, err error)
 	LaunchSuite(ctx context.Context, actor auth.Actor, tenantID, suiteID uuid.UUID, o run.Overrides) (id uuid.UUID, name string, status string, err error)
+	LaunchPackTarget(ctx context.Context, actor auth.Actor, tenantID uuid.UUID, kind TargetKind, id uuid.UUID,
+		o run.Overrides, key string) (RunRef, error)
 	TargetName(ctx context.Context, actor auth.Actor, tenantID uuid.UUID, kind TargetKind, id uuid.UUID) (string, error)
 }

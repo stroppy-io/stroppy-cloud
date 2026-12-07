@@ -1,6 +1,7 @@
 // The registry's files on the wire are sha256 + base64 bytes; the editor
 // works on text. These are the conversions, pure and testable in node.
 import type { PublishFile } from '@api/queries/packs'
+import { decodeBase64, encodeBase64 } from '@helpers/base64'
 
 const TEXT_EXTENSIONS = [
   '.star',
@@ -55,20 +56,6 @@ export function decodeFileBytes(files: Record<string, PublishFile>): Record<stri
   return out
 }
 
-export function decodeBase64(b64: string): string {
-  const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))
-  return new TextDecoder().decode(bytes)
-}
-
-export function encodeBase64(text: string): string {
-  const bytes = new TextEncoder().encode(text)
-  let binary = ''
-  for (let i = 0; i < bytes.length; i += 0x8000) {
-    binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
-  }
-  return btoa(binary)
-}
-
 export async function sha256Hex(text: string): Promise<string> {
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))
   return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('')
@@ -85,17 +72,4 @@ export async function publishFiles(
     out[path] = { sha256: await sha256Hex(text), content: encodeBase64(text) }
   }
   return out
-}
-
-// dependencyOf reads a document path under /packs/: the dependency's
-// owner, name, version and file, or null for the package's own files.
-export function dependencyOf(
-  path: string,
-  root: string
-): { owner: string; name: string; version: string; file: string } | null {
-  if (path.startsWith(`${root}/`)) return null
-  const m = /^\/packs\/([^/]+)\/([^/@]+)@v\d+\/([^/]+)\/(.+)$/.exec(path)
-  if (!m) return null
-  if (!m[1] || !m[2] || !m[3] || !m[4]) return null
-  return { owner: m[1], name: m[2], version: m[3], file: m[4] }
 }

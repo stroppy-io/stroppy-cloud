@@ -392,20 +392,44 @@ type PackPackages struct {
 }
 
 type PackReleases struct {
-	ID         uuid.UUID
-	Owner      string
-	Name       string
+	ID            uuid.UUID
+	Owner         string
+	Name          string
+	Version       string
+	Prerelease    bool
+	Abi           int32
+	Manifest      json.RawMessage
+	Tests         json.RawMessage
+	Files         json.RawMessage
+	Closure       json.RawMessage
+	ClosureSha256 string
+	CreatedBy     *uuid.UUID
+	CreatedAt     time.Time
+	YankedAt      *time.Time
+	YankReason    string
+}
+
+type Stands struct {
+	ID        uuid.UUID
+	TenantID  uuid.UUID
+	Name      string
+	Origin    string
+	State     string
+	Labels    json.RawMessage
+	FromRun   *uuid.UUID
+	LeasedTo  *uuid.UUID
+	DirtyBy   *uuid.UUID
+	KeepUntil *time.Time
+	CreatedAt time.Time
+	UpdatedAt time.Time
+}
+
+type StandCalibs struct {
+	StandID    uuid.UUID
+	Machine    string
 	Version    string
-	Prerelease bool
-	Abi        int32
-	Manifest   json.RawMessage
-	Tests      json.RawMessage
-	Files      json.RawMessage
-	Closure    json.RawMessage
-	CreatedBy  *uuid.UUID
-	CreatedAt  time.Time
-	YankedAt   *time.Time
-	YankReason string
+	Calib      json.RawMessage
+	MeasuredAt time.Time
 }
 
 type RunResults struct {
@@ -424,4 +448,52 @@ type RunResults struct {
 	Pack       string
 	Test       string
 	RecordedAt time.Time
+}
+
+type Presets struct {
+	ID          uuid.UUID
+	TenantID    uuid.UUID
+	Name        string
+	Description string
+	Definition  json.RawMessage
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+}
+
+type Matrices struct {
+	ID          uuid.UUID
+	TenantID    uuid.UUID
+	Name        string
+	Description string
+	Definition  json.RawMessage
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+}
+
+type MatrixRuns struct {
+	ID             uuid.UUID
+	TenantID       uuid.UUID
+	MatrixID       uuid.UUID
+	Name           string
+	IdempotencyKey string
+	Snapshot       json.RawMessage
+	CreatedAt      time.Time
+}
+
+type MatrixRunCells struct {
+	MatrixRunID uuid.UUID
+	CellIndex   int32
+	RunID       *uuid.UUID
+	Refusal     string
+}
+
+type TenantQueries struct {
+	ID          uuid.UUID
+	TenantID    uuid.UUID
+	Name        string
+	Description string
+	Spec        json.RawMessage
+	CreatedBy   *uuid.UUID
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
 }

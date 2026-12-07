@@ -258,6 +258,27 @@ paths:
                             tenant: { $ref: '#/components/schemas/Ref' }
                   meta: { $ref: '#/components/schemas/PageMeta' }
         default: { $ref: '#/components/responses/Problem' }
+  /api/v1/admin/runs:render:
+    post:
+      operationId: adminRenderRunsPage
+      tags: [Admin]
+      summary: Cells of package runs across tenants — the platform's run list.
+      description: >-
+        As `renderRunsPage`, over runs of any tenant. The package runs among
+        the requested ids are in the answer; an id that is no run, or no
+        package run, is left out.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PackRenderSetRequest' }
+      responses:
+        '200':
+          description: The pages by test address, the runs by id.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PackRenderedSet' }
+        default: { $ref: '#/components/responses/Problem' }
   /api/v1/admin/runs/{id}:cancel:
     post:
       operationId: adminCancelRun

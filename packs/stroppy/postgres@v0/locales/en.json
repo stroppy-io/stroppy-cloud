@@ -1,0 +1,12 @@
+{
+  "inputs.version": "PostgreSQL version",
+  "inputs.replicas": "Streaming replicas",
+  "inputs.sync_replicas": "Synchronous replicas",
+  "inputs.ha": "High availability",
+  "inputs.etcd_nodes": "etcd nodes",
+  "inputs.haproxy": "HAProxy nodes",
+  "inputs.pgbouncer": "PgBouncer",
+  "inputs.locale": "initdb locale",
+  "inputs.init_sql": "Init SQL",
+  "inputs.tuning": "Tuning"
+}

@@ -1,5 +1,6 @@
 import type { RatingEntry, Run, Schedule, SuiteRun } from '@api/types'
 import { AppLink } from '@app/AppLink'
+import { PackRunCell } from '@components/pack-pages/PackRunCell'
 import { RelativeTime } from '@components/RelativeTime'
 import { StatusBadge } from '@components/StatusBadge'
 import { css } from '@emotion/css'
@@ -7,8 +8,10 @@ import type { GrafanaTheme2 } from '@grafana/data'
 import { Badge, Text, useStyles2 } from '@grafana/ui'
 import { dbLabel, formatDuration, formatMetric } from '@helpers/format'
 import { hardwareLabel, scenarioLabel } from '@helpers/rating'
+import { isTerminal } from '@helpers/run-status'
 import { relativeTime } from '@helpers/time'
 import { topologyText } from '@helpers/topology'
+import { usePackRows } from '@hooks/usePackRows'
 import { useTranslation } from 'react-i18next'
 import { Panel, PanelEmpty } from './Panel'
 
@@ -37,6 +40,8 @@ const getStyles = (theme: GrafanaTheme2) => ({
     overflow: 'hidden',
     textOverflow: 'ellipsis',
   }),
+  // A package cell sits in a line of text.
+  cell: css({ display: 'inline-flex', verticalAlign: 'middle', maxWidth: '100%' }),
   right: css({
     textAlign: 'right',
     fontSize: theme.typography.bodySmall.fontSize,
@@ -81,6 +86,7 @@ function ViewAll({
 export function LiveNow({ runs, slug }: { runs: Run[]; slug: string }) {
   const { t } = useTranslation()
   const styles = useStyles2(getStyles)
+  const pack = usePackRows({ slug }, runs, true, false)
   return (
     <Panel
       title={
@@ -109,7 +115,22 @@ export function LiveNow({ runs, slug }: { runs: Run[]; slug: string }) {
                 {t(`common.phase.${r.phase}`)}
                 {r.summary?.segment ? ` · ${t('runs.segment', { name: r.summary.segment })}` : ''}
                 {' · '}
-                {dbLabel(r.summary?.db_kind, r.summary?.db_version)} · {r.summary?.workload_name}
+                {r.pack ? (
+                  <>
+                    <span className={styles.cell}>
+                      <PackRunCell run={r} rows={pack} column="subject" slug={slug} />
+                    </span>{' '}
+                    ·{' '}
+                    <span className={styles.cell}>
+                      <PackRunCell run={r} rows={pack} column="workload" slug={slug} />
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    {dbLabel(r.summary?.db_kind, r.summary?.db_version)} ·{' '}
+                    {r.summary?.workload_name}
+                  </>
+                )}
               </div>
               {r.status !== 'pending' && (
                 <div className={styles.progress}>
@@ -133,6 +154,12 @@ export function LiveNow({ runs, slug }: { runs: Run[]; slug: string }) {
 export function RecentRuns({ runs, slug }: { runs: Run[]; slug: string }) {
   const { t } = useTranslation()
   const styles = useStyles2(getStyles)
+  const pack = usePackRows(
+    { slug },
+    runs,
+    runs.some((r) => !isTerminal(r.status)),
+    false
+  )
   return (
     <Panel
       title={t('dashboard.recent.title')}
@@ -153,16 +180,36 @@ export function RecentRuns({ runs, slug }: { runs: Run[]; slug: string }) {
             <div className={styles.main}>
               <div className={styles.name}>{r.name}</div>
               <div className={styles.sub}>
-                {dbLabel(r.summary?.db_kind, r.summary?.db_version)} ·{' '}
-                {topologyText(r.summary?.topology)} · {r.summary?.workload_name}
+                {r.pack ? (
+                  <>
+                    <span className={styles.cell}>
+                      <PackRunCell run={r} rows={pack} column="subject" slug={slug} />
+                    </span>{' '}
+                    ·{' '}
+                    <span className={styles.cell}>
+                      <PackRunCell run={r} rows={pack} column="workload" slug={slug} />
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    {dbLabel(r.summary?.db_kind, r.summary?.db_version)} ·{' '}
+                    {topologyText(r.summary?.topology)} · {r.summary?.workload_name}
+                  </>
+                )}
                 {r.status_reason ? ` · ${r.status_reason}` : ''}
               </div>
             </div>
             <div className={styles.right}>
               <div className={styles.mono}>
-                {r.summary?.headline?.tps !== undefined
-                  ? formatMetric(r.summary.headline.tps, 'tps')
-                  : formatDuration(r.duration ?? undefined)}
+                {r.pack ? (
+                  <span className={styles.cell}>
+                    <PackRunCell run={r} rows={pack} column="result" slug={slug} />
+                  </span>
+                ) : r.summary?.headline?.tps !== undefined ? (
+                  formatMetric(r.summary.headline.tps, 'tps')
+                ) : (
+                  formatDuration(r.duration ?? undefined)
+                )}
               </div>
               <RelativeTime value={r.finished_at ?? r.created_at} />
             </div>

@@ -1,0 +1,66 @@
+package run
+
+import (
+	"encoding/json"
+	"math"
+
+	"github.com/stroppy-io/stroppy-cloud/pipelines/spec"
+)
+
+// PackStepProgress is live telemetry for one package step, not a percent of
+// the whole run. Missing samples do not mean zero progress.
+type PackStepProgress struct {
+	Key        string   `json:"step"`
+	Ratio      *float64 `json:"ratio,omitempty"`
+	Activities *float64 `json:"activities,omitempty"`
+}
+
+type CurrentPackStep struct {
+	spec.StepWindow
+	Ratio      *float64
+	Activities *float64
+}
+
+func (st State) CurrentPackStep() (CurrentPackStep, bool) {
+	if len(st.PackSteps) == 0 {
+		return CurrentPackStep{}, false
+	}
+
+	step := st.PackSteps[len(st.PackSteps)-1]
+	if !step.FinishedAt.IsZero() {
+		return CurrentPackStep{}, false
+	}
+
+	current := CurrentPackStep{StepWindow: step}
+	if st.PackProgress.Key == step.Key {
+		current.Ratio, current.Activities = st.PackProgress.Ratio, st.PackProgress.Activities
+	}
+
+	return current, true
+}
+
+func (st *State) applyPackProgress(event RawEvent) {
+	var sample PackStepProgress
+	if err := json.Unmarshal(event.Input, &sample); err != nil {
+		return
+	}
+
+	current, ok := st.CurrentPackStep()
+	if !ok || sample.Key != current.Key || event.At.Before(current.StartedAt) {
+		return
+	}
+
+	if sample.Ratio != nil && !finiteBetween(*sample.Ratio, 0, 1) {
+		sample.Ratio = nil
+	}
+
+	if sample.Activities != nil && !finiteBetween(*sample.Activities, 0, math.MaxFloat64) {
+		sample.Activities = nil
+	}
+
+	st.PackProgress = sample
+}
+
+func finiteBetween(value, lower, upper float64) bool {
+	return value >= lower && value <= upper
+}

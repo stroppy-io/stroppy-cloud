@@ -23,7 +23,6 @@ import type { RowAction } from '@components/DataTable/RowActionsMenu'
 import { TableSettings } from '@components/DataTable/TableSettings'
 import { type ActivePill, DataTableToolbar } from '@components/DataTable/Toolbar'
 import { useAutoRefresh } from '@components/DataTable/useAutoRefresh'
-import { SeedExamplesButton } from '@components/examples/SeedExamplesButton'
 import { UserLabel } from '@components/UserAvatar'
 import { Badge, Button, ConfirmModal, Stack } from '@grafana/ui'
 import { topologyText } from '@helpers/topology'
@@ -642,7 +641,6 @@ export function TestListPage({
               <Button icon="plus" disabled={!canEdit && !canRun} onClick={newTest}>
                 {t('library.tests.new')}
               </Button>
-              <SeedExamplesButton slug={slug} kind="test" disabled={!canEdit} />
             </Stack>
           ),
         }}

@@ -71,7 +71,7 @@ func TestSimLiveRunSpecs(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		rec, err := simulate("sim-live-input", "stroppy-run", withSubnets(raw), start, simScenario{}, 0, nil)
+		rec, err := simulate("sim-live-input", "stroppy-run", withSubnets(raw), start, simScenario{}, 0, nil, simRegistry{})
 		if err != nil && strings.Contains(err.Error(), "run spec:") {
 			stale++
 			continue

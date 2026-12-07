@@ -1,87 +1,80 @@
 {
   "title": "Examples",
-  "subtitle": "Ready databases, workloads, tests and suites that already work. Copy one into your library or run it as is.",
-  "disabled": "Examples are turned off on this installation, so the gallery is read-only.",
+  "subtitle": "Ready runs of our packages: save one as a preset or start it as is.",
+  "disabled": "Examples are turned off on this installation.",
   "filters": {
-    "kind": "Kind",
-    "db": "Database",
     "all": "All",
+    "use": "What for",
+    "db": "Database",
     "anyDb": "Any database"
   },
-  "kind": {
-    "database": "Databases",
-    "workload": "Workloads",
-    "test": "Tests",
-    "suite": "Suites"
+  "uses": {
+    "smoke": "Quick check",
+    "benchmark": "Benchmark",
+    "analytics": "Analytics"
   },
-  "kindOne": {
-    "database": "Database",
-    "workload": "Workload",
+  "items": {
+    "tpcc-postgres-smoke": {
+      "title": "TPC-C smoke on PostgreSQL 17",
+      "description": "One node, 10 warehouses, 1 minute of warm-up and 5 minutes of measurement. Shows that the stand, the load and the report work."
+    },
+    "tpcc-postgres-standard": {
+      "title": "TPC-C on PostgreSQL 17, 50 warehouses",
+      "description": "One node, 50 warehouses, 5 minutes of warm-up and 30 minutes of measurement. The usual run of the online transaction load."
+    },
+    "tpcc-postgres-ha": {
+      "title": "TPC-C on PostgreSQL 17 with two replicas",
+      "description": "A primary with two streaming replicas, 100 warehouses, 30 minutes of measurement. Replication lag is among the results."
+    },
+    "tpcb-mysql": {
+      "title": "TPC-B on MySQL 8.4",
+      "description": "10 branches on one node. The result is the transaction rate."
+    },
+    "tpcb-cockroach": {
+      "title": "TPC-B on CockroachDB",
+      "description": "10 branches. The result is the transaction rate."
+    },
+    "tpch-postgres": {
+      "title": "TPC-H on PostgreSQL, scale factor 1",
+      "description": "Loads the tables of a 1 GB schema, then runs the 22 queries. The result is the average response time across them."
+    },
+    "banking-postgres": {
+      "title": "Banking on PostgreSQL",
+      "description": "Transfers between 100 accounts, then a check that the money and the account tokens still add up."
+    }
+  },
+  "card": {
     "test": "Test",
-    "suite": "Suite"
+    "inputs": "Inputs"
+  },
+  "actions": {
+    "clone": "Save as preset",
+    "quickRun": "Run now"
+  },
+  "clone": {
+    "title": "Save «{{name}}» as a preset",
+    "name": "Preset name",
+    "nameHint": "The preset keeps the test and the inputs of the example; you can change them later.",
+    "nameRequired": "Give the preset a name.",
+    "done": "Saved to {{tenant}}",
+    "open": "Open",
+    "noTenant": "You have no tenant where you can save. Create one first."
+  },
+  "target": {
+    "tenant": "Tenant"
+  },
+  "quickRun": {
+    "title": "Run «{{name}}»",
+    "hint": "Starts the example in the tenant you pick. Nothing is saved.",
+    "provider": "Provider profile",
+    "providerHint": "Only a provider that passed its check can bring up a stand.",
+    "onlyProvider": "This tenant has one checked provider; it is used.",
+    "noProviders": "This tenant has no checked provider. Add one in Settings → Providers.",
+    "launched": "Run started"
   },
   "empty": {
     "title": "No examples match the filters",
-    "hint": "Try another kind or database.",
-    "none": "No examples yet"
-  },
-  "actions": {
-    "clone": "Clone to library",
-    "quickRun": "Quick run",
-    "cloneShort": "Clone"
-  },
-  "clone": {
-    "title": "Clone «{{name}}»",
-    "tenant": "Target tenant",
-    "name": "Name in the library",
-    "nameHint": "Keep the name or rename it; the example itself won't change.",
-    "submit": "Clone",
-    "done": "Cloned into {{tenant}}",
-    "open": "Open",
-    "noTenant": "There's no tenant you can write to. Create one first."
-  },
-  "quickRun": {
-    "title": "Quick run «{{name}}»",
-    "hint": "Runs the example in the chosen tenant without saving it to the library.",
-    "tenant": "Tenant",
-    "provider": "Provider profile",
-    "providerHint": "Only a provider that passed its check can bring up a stand.",
-    "noProviders": "This tenant has no checked provider. Add one in Settings → Providers.",
-    "runName": "Run name",
-    "submit": "Launch",
-    "launched": "Run launched",
-    "openRun": "Open run"
-  },
-  "table": {
-    "example": "Example",
-    "onlyTests": "Quick run is available for tests only",
-    "disabled": "Examples are disabled on this installation"
-  },
-  "card": {
-    "engine": "Engine",
-    "topology": "Topology",
-    "singleNode": "single node",
-    "protocol": "Protocol",
-    "database": "Database",
-    "sizes": "Sizes",
-    "concurrency": "Concurrency",
-    "segments_one": "{{count}} segment",
-    "segments_other": "{{count}} segments",
-    "tests_one": "{{count}} test",
-    "tests_other": "{{count}} tests",
-    "sizeVariants_one": "{{count}} size variant",
-    "sizeVariants_other": "{{count}} size variants",
-    "iterations_one": "{{count}} iteration",
-    "iterations_other": "{{count}} iterations",
-    "segment": "Segment",
-    "script": "Script",
-    "length": "Length",
-    "workload": "Workload"
-  },
-  "seed": {
-    "button": "Add examples ({{count}})",
-    "failed": "Could not add examples",
-    "done_one": "Added {{count}} example",
-    "done_other": "Added {{count}} examples"
+    "none": "No examples yet",
+    "hint": "Try another use or database."
   }
 }

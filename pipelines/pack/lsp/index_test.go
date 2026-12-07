@@ -1,15 +1,15 @@
 package lsp
 
 import (
-	"fmt"
 	"os"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
 	"go.starlark.net/syntax"
 )
 
-const tpccPath = "../../../packs/stroppy/postgres-tpcc@v0/tpcc.star"
+const tpccPath = "testdata/editor/tpcc.star"
 
 func tpcc(t *testing.T) *Index {
 	t.Helper()
@@ -100,17 +100,16 @@ func TestIndexReferences(t *testing.T) {
 
 	sym, ok := idx.Lookup("warehouses")
 	require.True(t, ok)
-	// Declared once (line 61); used in stand, can_start, run (twice) and
-	// the test's inputs.
+	// Only the bound name counts, not a keyword argument or a field access.
+	src := readSource(t, tpccPath)
 	refs := idx.References(sym)
-	require.Len(t, refs, 5)
-
-	for i, want := range []string{"56:56", "122:43", "135:53", "146:40", "148:72"} {
-		require.Equal(t, want, fmt.Sprintf("%d:%d", refs[i].Line, refs[i].Col), "reference %d", i)
-	}
-
-	for _, ref := range refs {
-		require.Contains(t, nthLine(readSource(t, tpccPath), ref.Line), "warehouses")
+	anchors := []string{"field = warehouses", "size, warehouses, warmup", "warehouses = warehouses)", "replicas, warehouses]", "compare_by = [warehouses]"}
+	require.Len(t, refs, len(anchors))
+	for i, anchor := range anchors {
+		line := sourceLine(t, src, anchor)
+		col := strings.Index(nthLine(src, line), anchor) + strings.LastIndex(anchor, "warehouses") + 1
+		require.Equal(t, line, refs[i].Line, anchor)
+		require.Equal(t, int32(col), refs[i].Col, anchor)
 	}
 }
 

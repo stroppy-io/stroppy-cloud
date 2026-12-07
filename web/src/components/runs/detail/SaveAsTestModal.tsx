@@ -1,5 +1,5 @@
 import { fieldErrorsFrom, isApiError } from '@api/errors'
-import type { Run } from '@api/types'
+import type { LibraryRun } from '@api/types'
 import { Button, Checkbox, Field, Input, Modal, Stack, Text } from '@grafana/ui'
 import { useForm } from '@tanstack/react-form'
 import { useMemo } from 'react'
@@ -13,7 +13,7 @@ export function SaveAsTestModal({
   onClose,
   onSubmit,
 }: {
-  run: Run
+  run: LibraryRun
   isOpen: boolean
   onClose: () => void
   onSubmit: (body: {

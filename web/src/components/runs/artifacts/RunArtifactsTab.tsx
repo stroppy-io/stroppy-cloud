@@ -4,7 +4,7 @@ import { toast } from '@app/Toaster'
 import { col } from '@components/DataTable/columns'
 import { DataTable, type DataTableColumn } from '@components/DataTable/DataTable'
 import type { RowAction } from '@components/DataTable/RowActionsMenu'
-import { Stack, Text } from '@grafana/ui'
+import { FilterPill, Stack, Text } from '@grafana/ui'
 import { formatBytes } from '@helpers/format'
 import { isTerminal } from '@helpers/run-status'
 import { useCopy } from '@hooks/useCopy'
@@ -16,7 +16,15 @@ import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
 // Artifacts of a run (a tab: the table grows, the tab body scrolls). Bounded list → client sort.
-export function RunArtifactsTab({ id }: { id: string }) {
+export function RunArtifactsTab({
+  id,
+  artifact,
+  clearArtifact,
+}: {
+  id: string
+  artifact?: string
+  clearArtifact: () => void
+}) {
   const { t } = useTranslation()
   const { slug } = useTenant()
   const copy = useCopy()
@@ -102,10 +110,19 @@ export function RunArtifactsTab({ id }: { id: string }) {
     ],
     [t, download.isPending, download.variables]
   )
-  const items = q.data?.data ?? []
+  const all = q.data?.data ?? []
+  const items = artifact ? all.filter((item) => item.id === artifact) : all
   const total = items.reduce((a, x) => a + (x.size_bytes ?? 0), 0)
   return (
     <Stack direction="column" gap={1}>
+      {artifact && (
+        <FilterPill
+          selected
+          label={items[0]?.name ?? artifact}
+          icon="times"
+          onClick={clearArtifact}
+        />
+      )}
       {items.length > 0 && (
         <Text color="secondary" variant="bodySmall">
           {t('runs.artifacts.summary', { count: items.length, size: formatBytes(total) })}
@@ -116,6 +133,8 @@ export function RunArtifactsTab({ id }: { id: string }) {
         data={items}
         getRowId={(a) => a.id}
         clientSort
+        filtered={!!artifact}
+        onClearFilters={clearArtifact}
         loading={q.isPending}
         error={q.isError ? q.error : undefined}
         onRetry={() => void q.refetch()}

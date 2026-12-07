@@ -108,6 +108,7 @@ export function PageHeader({
   actions,
   tabs,
   icon,
+  lead,
 }: {
   title: ReactNode
   subtitle?: ReactNode
@@ -116,6 +117,8 @@ export function PageHeader({
   actions?: ReactNode
   tabs?: TabDef[]
   icon?: IconName
+  // lead replaces the icon with a node of the page's own (an avatar).
+  lead?: ReactNode
 }) {
   const styles = useStyles2(getStyles)
   return (
@@ -123,7 +126,7 @@ export function PageHeader({
       <div className={styles.titleRow}>
         <div style={{ minWidth: 0, flex: 1 }}>
           <div className={styles.title}>
-            {icon && <Icon name={icon} size="xl" />}
+            {lead ?? (icon && <Icon name={icon} size="xl" />)}
             <h1 className={styles.h1}>{title}</h1>
             {badge}
           </div>

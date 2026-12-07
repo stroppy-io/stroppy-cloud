@@ -61,6 +61,13 @@ export type TestValidation = Schemas['TestValidation']
 export type LaunchOverrides = Schemas['LaunchOverrides']
 
 export type Run = Schemas['Run']
+export type LibraryRun = Run & {
+  snapshot: Run['snapshot'] & Required<Pick<Run['snapshot'], 'database' | 'workload'>>
+}
+export function isLibraryRun(run: Run): run is LibraryRun {
+  return !run.pack && !!run.snapshot.database && !!run.snapshot.workload
+}
+
 export type RunRef = Schemas['RunRef']
 export type RunStatus = Schemas['RunStatus']
 export type RunPhase = Schemas['RunPhase']
@@ -75,6 +82,10 @@ export type LogLine = Schemas['LogLine']
 export type LogPage = Schemas['LogPage']
 export type RunMetrics = Schemas['RunMetrics']
 export type RunMetricNames = Schemas['RunMetricNames']
+export type RunTrace = Schemas['RunTrace']
+export type RunTraceItem = Schemas['RunTraceItem']
+export type TraceSpan = Schemas['TraceSpan']
+export type TraceEvent = Schemas['TraceEvent']
 export type RunMetricName = RunMetricNames['data'][number]
 export type RunMetricSeries = Schemas['RunMetricSeries']
 export type MetricOrigin = Schemas['MetricOrigin']

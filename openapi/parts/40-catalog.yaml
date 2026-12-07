@@ -53,9 +53,10 @@ paths:
     get:
       operationId: listExamples
       tags: [Catalog]
-      summary: Read-only example gallery shipped with the server.
+      summary: >-
+        The gallery shipped with the server: tests of the stroppy packages
+        under inputs that start as they are. The client names them in its language.
       parameters:
-        - { name: kind, in: query, schema: { type: string, enum: [database, workload, test, suite] } }
         - { name: db_kind, in: query, schema: { $ref: '#/components/schemas/DatabaseKind' } }
       responses:
         '200':
@@ -77,26 +78,14 @@ paths:
       parameters:
         - $ref: '#/components/parameters/slug'
         - $ref: '#/components/parameters/exampleId'
-      summary: Clone an example into the tenant library (creates the entity and its dependencies).
+      summary: Save an example as a preset of the tenant.
       requestBody:
+        required: true
         content:
           application/json:
-            schema:
-              type: object
-              properties:
-                name: { type: string }
+            schema: { $ref: '#/components/schemas/ExampleClone' }
       responses:
-        '201':
-          description: Created entities.
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [created]
-                properties:
-                  created:
-                    type: array
-                    items: { $ref: '#/components/schemas/Usage' }
+        '201': { $ref: '#/components/responses/Preset' }
         default: { $ref: '#/components/responses/Problem' }
   /api/v1/t/{slug}/examples/{exampleId}:quick-run:
     post:
@@ -106,18 +95,18 @@ paths:
         - $ref: '#/components/parameters/slug'
         - $ref: '#/components/parameters/exampleId'
         - $ref: '#/components/parameters/idempotencyKey'
-      summary: Launch a test example as a run without saving it to the library.
+      summary: Launch an example as it is, without saving it.
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/LaunchOverrides' }
+            schema: { $ref: '#/components/schemas/ExampleRun' }
       responses:
-        '201':
-          description: Run.
+        '202':
+          description: Run admitted to the queue.
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/Run' }
+              schema: { $ref: '#/components/schemas/PackRunReceipt' }
         default: { $ref: '#/components/responses/Problem' }
   /api/v1/catalog/schemas:
     get:
@@ -412,15 +401,31 @@ components:
         env: { type: string, example: LOAD_WORKERS }
     Example:
       type: object
-      required: [id, kind, title]
+      required: [id, use, test]
       properties:
-        id: { type: string }
-        kind: { type: string, enum: [database, workload, test, suite] }
-        title: { type: string }
-        description: { type: string }
+        id: { $ref: '#/components/schemas/ExampleId' }
+        use: { $ref: '#/components/schemas/ExampleUse' }
         db_kind: { $ref: '#/components/schemas/DatabaseKind' }
-        tags: { type: object, additionalProperties: { type: string } }
-        document: { $ref: '#/components/schemas/ExportDocument' }
+        test: { type: string, description: 'owner/name@vN/key: the major line tracks the stable releases of the package.' }
+        inputs: { type: object, additionalProperties: true, description: What the example launches the test with; an input left out takes its default. }
+    ExampleClone:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 128
+          description: >-
+            The preset's name: the example's title in the client's language
+            unless changed.
+    ExampleRun:
+      type: object
+      properties:
+        provider_profile_id:
+          type: string
+          format: uuid
+          description: Absent, the tenant's only ready profile is used.
     SchemaInfo:
       type: object
       required: [id, version, namespace, name]

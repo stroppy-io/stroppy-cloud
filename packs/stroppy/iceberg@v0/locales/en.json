@@ -1,0 +1,22 @@
+{
+  "tests.tpcds": "TPC-DS queries on Iceberg",
+  "tests.simple_s3": "Write and verify an Iceberg table",
+  "inputs.image": "Stroppy 6.6.0 image",
+  "inputs.scale_factor": "TPC-DS scale factor",
+  "inputs.streams": "Concurrent query streams",
+  "inputs.rows": "Rows to generate",
+  "steps.load_data": "Load and verify 24 TPC-DS tables",
+  "steps.query": "Run TPC-DS queries",
+  "steps.load_and_verify": "Write Parquet and verify the Iceberg snapshot",
+  "measures.loaded_rows": "Rows loaded",
+  "measures.verified_rows": "Rows verified",
+  "measures.query_p95": "95th-percentile query latency",
+  "measures.phase_seconds": "Phase duration",
+  "measures.phase_rate": "Queries per second",
+  "files.load_report": "TPC-DS load manifest",
+  "files.query_report": "TPC-DS query timings",
+  "failures.workload_failed": "Stroppy exited with an error.",
+  "failures.report_missing": "Could not read {file}.",
+  "failures.report_incomplete": "{file} does not contain a complete result.",
+  "sections.query_results": "TPC-DS query timings (not a TPC-DS score)"
+}

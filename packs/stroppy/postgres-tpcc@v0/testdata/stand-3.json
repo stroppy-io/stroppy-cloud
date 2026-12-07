@@ -120,7 +120,7 @@
       "cmd": [],
       "env": "fn",
       "files": {},
-      "image": "prom/postgres-exporter:v0.15.0",
+      "image": "quay.io/prometheuscommunity/postgres-exporter:v0.18.1",
       "key": "exporter",
       "logs": "",
       "on": "db",

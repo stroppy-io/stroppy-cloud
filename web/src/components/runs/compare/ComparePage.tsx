@@ -1,9 +1,11 @@
 import { runMutations, runQueries } from '@api/queries/runs'
-import type { Comparison, Run } from '@api/types'
+import type { Comparison, Run, Schemas } from '@api/types'
 import { AppLink } from '@app/AppLink'
 import { ErrorState } from '@app/ErrorState'
 import { Page } from '@app/Page'
 import { PageHeader, SectionTitle } from '@app/PageHeader'
+import { SpecChangesTable } from '@components/diff/SpecChangesTable'
+import { PackRunCell } from '@components/pack-pages/PackRunCell'
 import { RelativeTime } from '@components/RelativeTime'
 import { ShareModal } from '@components/runs/ShareModal'
 import { StatusBadge } from '@components/StatusBadge'
@@ -24,21 +26,21 @@ import {
   Tooltip,
   useStyles2,
 } from '@grafana/ui'
+import {
+  comparisonRequest,
+  DEFAULT_COMPARISON_DEADBAND,
+  formatComparisonDelta,
+} from '@helpers/comparison'
 import { dbLabel, formatDuration, formatMetric } from '@helpers/format'
 import { metricTitle } from '@helpers/metrics'
+import { packText } from '@helpers/pack-rows'
+import { usePackRows } from '@hooks/usePackRows'
 import { useTenant } from '@hooks/useTenant'
 import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { Fragment, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { z } from 'zod'
-import { SpecChangesTable } from './SpecChangesTable'
-
-export const compareSearchSchema = z.object({
-  runs: z.array(z.string()).default([]).catch([]),
-  baseline: z.string().optional().catch(undefined),
-  deadband: z.number().min(0).max(50).optional().catch(undefined),
-})
-export type CompareSearch = z.infer<typeof compareSearchSchema>
+import { ComparePackPages } from './ComparePackPages'
+import type { CompareSearch } from './compare-search'
 
 const getStyles = (theme: GrafanaTheme2) => ({
   picker: css({
@@ -99,6 +101,7 @@ const getStyles = (theme: GrafanaTheme2) => ({
     },
     'th:first-child': { zIndex: 3 },
   }),
+  cell: css({ display: 'inline-flex', verticalAlign: 'middle', maxWidth: '100%' }),
   colHead: css({
     display: 'flex',
     flexDirection: 'column',
@@ -114,7 +117,6 @@ const getStyles = (theme: GrafanaTheme2) => ({
     fontSize: theme.typography.bodySmall.fontSize,
     textTransform: 'uppercase',
     letterSpacing: 0.4,
-    textAlign: 'left !important' as 'left',
   }),
   metric: css({ fontWeight: theme.typography.fontWeightMedium }),
   unit: css({ color: theme.colors.text.secondary, fontSize: theme.typography.bodySmall.fontSize }),
@@ -134,6 +136,12 @@ const getStyles = (theme: GrafanaTheme2) => ({
   }),
   deadband: css({ display: 'inline-flex', alignItems: 'center', gap: theme.spacing(0.5) }),
 })
+
+// runOf is the run a comparison column shows: enough of it for its package
+// cells.
+function runOf(column: Comparison['columns'][number]): Pick<Run, 'id' | 'pack'> {
+  return { id: column.run_id, pack: column.pack }
+}
 
 function RunPicker({
   slug,
@@ -159,7 +167,9 @@ function RunPicker({
     .map((r: Run) => ({
       label: r.name,
       value: r.id,
-      description: `${dbLabel(r.summary?.db_kind, r.summary?.db_version)} · ${r.summary?.workload_name ?? ''} · ${formatMetric(r.summary?.headline?.tps, 'tps')}`,
+      description: r.pack
+        ? r.name
+        : `${dbLabel(r.summary?.db_kind, r.summary?.db_version)} · ${r.summary?.workload_name ?? ''} · ${formatMetric(r.summary?.headline?.tps, 'tps')}`,
     }))
   return (
     <Combobox
@@ -170,6 +180,45 @@ function RunPicker({
       loading={list.isFetching}
       onChange={(o) => o && onPick(o.value)}
     />
+  )
+}
+
+function CompareShare({
+  slug,
+  request,
+  enabled,
+}: {
+  slug: string
+  request: Schemas['CompareRequest']
+  enabled: boolean
+}) {
+  const { t } = useTranslation()
+  const [open, setOpen] = useState(false)
+  return (
+    <>
+      <Button
+        variant="secondary"
+        icon="share-alt"
+        disabled={!enabled}
+        onClick={() => setOpen(true)}
+      >
+        {t('common.actions.share')}
+      </Button>
+      {enabled && open && (
+        <ShareModal
+          isOpen
+          onClose={() => setOpen(false)}
+          defaultTitle={t('runs.compare.shareTitle', { count: request.run_ids.length })}
+          onCreate={(input) =>
+            runMutations.shareComparison(slug, {
+              ...request,
+              ...input,
+              title: input.title || undefined,
+            })
+          }
+        />
+      )}
+    </>
   )
 }
 
@@ -184,24 +233,27 @@ export function ComparePage({
   const { t } = useTranslation()
   const { slug, can } = useTenant()
   const ids = search.runs
-  const body = useMemo(
-    () => ({
-      run_ids: ids,
-      baseline_run_id:
-        search.baseline && ids.includes(search.baseline) ? search.baseline : undefined,
-      deadband_pct: search.deadband,
-    }),
-    [ids, search.baseline, search.deadband]
-  )
-  const cmp = useQuery({ ...runQueries.compare(slug, body), placeholderData: keepPreviousData })
-  const [share, setShare] = useState(false)
-  const data = cmp.data as Comparison | undefined
-  const baseline = data?.baseline_run_id ?? body.baseline_run_id ?? ids[0]
+  const body = comparisonRequest(ids, search.baseline, search.deadband)
+  const cmp = useQuery(runQueries.compare(slug, body))
+  const data = cmp.isSuccess && !cmp.isPlaceholderData ? cmp.data : undefined
+  const baseline = data?.baseline_run_id ?? body.baseline_run_id
+  // A package run's stand and load come from its pinned test's row, as in
+  // the run table, and a measure is titled with its package's own words.
+  const runs = useMemo(() => data?.columns.map(runOf) ?? [], [data])
+  const pack = usePackRows({ slug }, runs, false, false)
+  // The test the baseline's render names: a measure is titled as its
+  // package words it.
+  const baseTest = baseline && pack.runs.get(baseline)?.test
+  const titleOf = (row: Comparison['metrics'][number]) =>
+    row.title === row.key
+      ? (packText(pack, baseTest, `measures.${row.key}`) ?? row.key)
+      : metricTitle(row.key, row.title)
+  // Measures without a group stand without a heading: a package names its
+  // measures itself and sorts them as it sees fit.
   const groups = useMemo(() => {
-    const m = new Map<string, Comparison['metrics']>()
+    const m = new Map<string | undefined, Comparison['metrics']>()
     for (const row of data?.metrics ?? []) {
-      const g = row.group ?? 'Other'
-      m.set(g, [...(m.get(g) ?? []), row])
+      m.set(row.group, [...(m.get(row.group) ?? []), row])
     }
     return [...m.entries()]
   }, [data])
@@ -234,23 +286,25 @@ export function ComparePage({
                 width={8}
                 min={0}
                 max={50}
-                step={0.5}
+                step="any"
                 suffix="%"
-                value={search.deadband ?? 2}
+                aria-label={t('runs.compare.deadband')}
+                value={body.deadband_pct}
                 onChange={(e) => {
-                  const n = Number(e.currentTarget.value)
-                  onSearchChange({ deadband: Number.isNaN(n) || n === 2 ? undefined : n })
+                  const n = e.currentTarget.valueAsNumber
+                  onSearchChange({
+                    deadband:
+                      !Number.isFinite(n) || n === DEFAULT_COMPARISON_DEADBAND ? undefined : n,
+                  })
                 }}
               />
             </span>
-            <Button
-              variant="secondary"
-              icon="share-alt"
-              disabled={!data || !can('share')}
-              onClick={() => setShare(true)}
-            >
-              {t('common.actions.share')}
-            </Button>
+            <CompareShare
+              key={JSON.stringify([slug, body])}
+              slug={slug}
+              request={body}
+              enabled={!!data && can('share')}
+            />
           </>
         }
       />
@@ -329,8 +383,32 @@ export function ComparePage({
                             {isBase && <Badge text={t('runs.compare.baseline')} color="blue" />}
                           </Stack>
                           <Text color="secondary" variant="bodySmall">
-                            {dbLabel(c.summary?.db_kind, c.summary?.db_version)} ·{' '}
-                            {c.summary?.workload_name}
+                            {c.pack ? (
+                              <>
+                                <span className={styles.cell}>
+                                  <PackRunCell
+                                    run={runOf(c)}
+                                    rows={pack}
+                                    column="subject"
+                                    slug={slug}
+                                  />
+                                </span>{' '}
+                                ·{' '}
+                                <span className={styles.cell}>
+                                  <PackRunCell
+                                    run={runOf(c)}
+                                    rows={pack}
+                                    column="workload"
+                                    slug={slug}
+                                  />
+                                </span>
+                              </>
+                            ) : (
+                              <>
+                                {dbLabel(c.summary?.db_kind, c.summary?.db_version)} ·{' '}
+                                {c.summary?.workload_name}
+                              </>
+                            )}
                           </Text>
                           <Text color="secondary" variant="bodySmall">
                             {c.summary?.provider_profile?.name ?? '—'}
@@ -359,17 +437,19 @@ export function ComparePage({
                 </tr>
               </thead>
               <tbody>
-                {groups.map(([group, rows]) => (
-                  <Fragment key={group}>
-                    <tr>
-                      <td className={styles.group} colSpan={data.columns.length + 1}>
-                        {group}
-                      </td>
-                    </tr>
+                {groups.map(([group, rows], index) => (
+                  <Fragment key={group ?? index}>
+                    {group && (
+                      <tr>
+                        <td className={styles.group} colSpan={data.columns.length + 1}>
+                          {group}
+                        </td>
+                      </tr>
+                    )}
                     {rows.map((row) => (
                       <tr key={row.key}>
                         <td>
-                          <span className={styles.metric}>{metricTitle(row.key, row.title)}</span>{' '}
+                          <span className={styles.metric}>{titleOf(row)}</span>{' '}
                           <span className={styles.unit}>
                             {row.unit}
                             {row.higher_is_better !== undefined && (
@@ -411,8 +491,7 @@ export function ComparePage({
                                     v === 'same' && styles.same
                                   )}
                                 >
-                                  {cell.diff_pct > 0 ? '+' : ''}
-                                  {cell.diff_pct.toFixed(1)}%
+                                  {formatComparisonDelta(cell.diff_pct)}
                                 </span>
                               )}
                             </td>
@@ -433,6 +512,13 @@ export function ComparePage({
             </table>
           </div>
 
+          <ComparePackPages
+            slug={slug}
+            columns={data.columns}
+            baseline={baseline ?? ''}
+            metrics={data.metrics}
+            deadbandPct={body.deadband_pct}
+          />
           <Stack direction="column" gap={1}>
             <SectionTitle>{t('runs.compare.specDiff')}</SectionTitle>
             {Object.entries(data.spec_diff).length === 0 ? (
@@ -459,20 +545,6 @@ export function ComparePage({
           </Stack>
         </Stack>
       ) : null}
-      <ShareModal
-        isOpen={share}
-        onClose={() => setShare(false)}
-        defaultTitle={t('runs.compare.shareTitle', { count: ids.length })}
-        onCreate={(input) =>
-          runMutations.shareComparison(slug, {
-            run_ids: ids,
-            baseline_run_id: baseline,
-            ttl: input.ttl,
-            scope: input.scope,
-            title: input.title || undefined,
-          })
-        }
-      />
     </Page>
   )
 }

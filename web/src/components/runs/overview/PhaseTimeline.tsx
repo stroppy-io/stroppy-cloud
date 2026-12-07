@@ -1,4 +1,5 @@
 import type { RunOverview } from '@api/types'
+import { AppLink } from '@app/AppLink'
 import { StatusBadge } from '@components/StatusBadge'
 import { css, cx } from '@emotion/css'
 import type { GrafanaTheme2 } from '@grafana/data'
@@ -6,6 +7,7 @@ import { Icon, IconButton, Text, Tooltip, useStyles2 } from '@grafana/ui'
 import { formatDuration } from '@helpers/format'
 import { roleLabel } from '@helpers/roles'
 import { phaseIcon, runStatusMeta } from '@helpers/run-status'
+import { stepWindow } from '@helpers/step-window'
 import { formatDateTime, formatTime } from '@helpers/time'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -98,14 +100,24 @@ function useNow(active: boolean) {
   }, [active])
 }
 
-function phaseDuration(p: Phase): number | undefined {
+function phaseDuration(p: Pick<Phase, 'started_at' | 'finished_at'>): number | undefined {
   if (!p.started_at) return undefined
   const end = p.finished_at ? new Date(p.finished_at).getTime() : Date.now()
   return (end - new Date(p.started_at).getTime()) / 1000
 }
 
 // Vertical phase timeline: current phase highlighted, steps expandable per phase.
-export function PhaseTimeline({ phases }: { phases: Phase[] }) {
+export function PhaseTimeline({
+  phases,
+  slug,
+  id,
+  terminal,
+}: {
+  phases: Phase[]
+  slug: string
+  id: string
+  terminal: boolean
+}) {
   const styles = useStyles2(getStyles)
   const { t } = useTranslation()
   const [open, setOpen] = useState<Record<string, boolean>>({})
@@ -183,33 +195,56 @@ export function PhaseTimeline({ phases }: { phases: Phase[] }) {
               </div>
               {expanded && steps.length > 0 && (
                 <div className={styles.steps}>
-                  {steps.map((s) => (
-                    <div key={s.id} className={styles.step}>
-                      <StatusBadge status={s.status} iconOnly />
-                      <span>{s.title}</span>
-                      {(s.machine || s.role) && (
-                        <span className={styles.stepMeta}>
-                          {s.machine ?? (s.role ? roleLabel(t, s.role) : '')}
-                        </span>
-                      )}
-                      {s.attempt && s.attempt > 1 && (
-                        <span className={styles.stepMeta}>
-                          {t('runs.events.attempt', { n: s.attempt })}
-                        </span>
-                      )}
-                      {s.started_at && (
-                        <span className={styles.stepMeta}>
-                          {formatTime(s.started_at)}
-                          {s.finished_at ? ` · ${formatDuration(phaseDuration(s as Phase))}` : ''}
-                        </span>
-                      )}
-                      {s.error && (
-                        <Text color="error" variant="bodySmall">
-                          {s.error}
-                        </Text>
-                      )}
-                    </div>
-                  ))}
+                  {steps.map((s) => {
+                    const search = stepWindow(s, terminal)
+                    return (
+                      <div key={s.id} className={styles.step}>
+                        <StatusBadge status={s.status} iconOnly />
+                        <span>{s.title}</span>
+                        {(s.machine || s.role) && (
+                          <span className={styles.stepMeta}>
+                            {s.machine ?? (s.role ? roleLabel(t, s.role) : '')}
+                          </span>
+                        )}
+                        {s.attempt && s.attempt > 1 && (
+                          <span className={styles.stepMeta}>
+                            {t('runs.events.attempt', { n: s.attempt })}
+                          </span>
+                        )}
+                        {s.started_at && s.status !== 'pending' && s.status !== 'skipped' && (
+                          <span className={styles.stepMeta}>
+                            {formatTime(s.started_at)}
+                            {search && search.to !== 'now'
+                              ? ` · ${formatDuration(phaseDuration(s))}`
+                              : ''}
+                          </span>
+                        )}
+                        {search && (
+                          <>
+                            <AppLink
+                              to="/t/$slug/runs/$id/logs"
+                              params={{ slug, id }}
+                              search={search}
+                            >
+                              {t('runs.tabs.logs')}
+                            </AppLink>
+                            <AppLink
+                              to="/t/$slug/runs/$id/metrics"
+                              params={{ slug, id }}
+                              search={search}
+                            >
+                              {t('runs.tabs.metrics')}
+                            </AppLink>
+                          </>
+                        )}
+                        {s.error && (
+                          <Text color="error" variant="bodySmall">
+                            {s.error}
+                          </Text>
+                        )}
+                      </div>
+                    )
+                  })}
                 </div>
               )}
             </div>

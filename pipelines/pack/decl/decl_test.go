@@ -188,6 +188,27 @@ func TestSchemaAndRecord(t *testing.T) {
 	require.Error(t, err)
 }
 
+func TestJSONInputKeepsNestedValues(t *testing.T) {
+	t.Parallel()
+	globals := exec(t, `pack(name="acme/json",version="0.1.0",abi=1,exports=["x.star"])
+tiers = input.json("tiers", default=[{"name":"default","replicas":1}])
+def stand(i,env):
+    return []
+def run(ctx,i,st):
+    pass
+x=test("x",inputs=[tiers],stand=stand,run=run)`)
+	test, ok := TestOf(globals["x"])
+	require.True(t, ok)
+	test.Pack, _ = PackOf(globals["@pack"])
+	require.NoError(t, BuildSchema(test))
+	record, err := InputsFrom(test, nil)
+	require.NoError(t, err)
+	require.JSONEq(t, `[{"name": "default", "replicas": 1}]`, attr(t, record, "tiers").String())
+	overridden, err := InputsFrom(test, map[string]any{"tiers": []any{map[string]any{"replicas": 2}}})
+	require.NoError(t, err)
+	require.JSONEq(t, `[{"replicas": 2}]`, attr(t, overridden, "tiers").String())
+}
+
 func TestManifest(t *testing.T) {
 	t.Parallel()
 	g := exec(t, tpccSrc)
@@ -219,7 +240,10 @@ func TestManifest(t *testing.T) {
 	require.Equal(t, map[string]any{"input": "version"}, m.Pages["row"].Children[0].Params["version"])
 	require.Equal(t, "stat", m.Pages["tile"].Kind)
 	require.Equal(t, "tps", m.Pages["tile"].Sources[0].Measure)
-	require.Equal(t, "compare_auto", m.Pages["compare"].Kind)
+	// `report` and `compare` take the effective results: the declared page.
+	require.Equal(t, "results", m.Pages["compare"].Key)
+	require.Equal(t, m.Pages["results"], m.Pages["compare"])
+	require.Equal(t, m.Pages["results"], m.Pages["report"])
 	require.Equal(t, "card", m.Pages["card"].Kind)
 	require.Equal(t, []string{"warehouses", "hw_class"}, m.Ranks[0].CompareBy)
 	require.Equal(t, "warehouses", m.Refusals[0].Field)
@@ -273,7 +297,7 @@ func TestRefs(t *testing.T) {
 	require.True(t, ok)
 	db, ok := builtins.AsObject(g["db"], abi.TRole)
 	require.True(t, ok)
-	require.ElementsMatch(t, []string{"all", "count", "disks", "first", "generator", "key", "labels", "mem", "rest", "size"}, db.AttrNames())
+	require.ElementsMatch(t, []string{"all", "at", "count", "disks", "first", "generator", "instances", "key", "labels", "mem", "rest", "size", "zone_spread"}, db.AttrNames())
 	first := attr(t, db, "first")
 	sel, err := starlark.Call(thread, first, nil, nil)
 	require.NoError(t, err)
@@ -326,6 +350,43 @@ func TestRefs(t *testing.T) {
 type fakeResolver struct{ ip string }
 
 func (f fakeResolver) InstanceIP(string, *abi.Selector) (string, error) { return f.ip, nil }
+
+func (fakeResolver) Instances(string, *abi.Selector) ([]Instance, error) { return nil, nil }
+
+func TestRoleInstancesResolveAtDeploy(t *testing.T) {
+	t.Parallel()
+	role := exec(t, `db = role("db")`)["db"]
+	instances := attr(t, role, "instances")
+	thread := &starlark.Thread{Name: "deployment"}
+	empty, err := starlark.Call(thread, instances, nil, nil)
+	require.NoError(t, err)
+	require.Equal(t, "[]", empty.String())
+	defer WithResolver(thread, roleResolver{})()
+	value, err := starlark.Call(thread, instances, nil, nil)
+	require.NoError(t, err)
+	list, ok := builtins.AsList(value)
+	require.True(t, ok)
+	require.Equal(t, 1, list.Len())
+	require.Equal(t, starlark.String("192.0.2.1"), attr(t, list.Index(0), "ip"))
+}
+
+type roleResolver struct{ fakeResolver }
+
+func (roleResolver) Instances(_ string, selector *abi.Selector) ([]Instance, error) {
+	return []Instance{{IP: "192.0.2.1", Machine: &Machine{Name: "db-1"}, Role: selector.Role}}, nil
+}
+
+func TestServiceSSHIdentityDeclaration(t *testing.T) {
+	t.Parallel()
+	globals := exec(t, `db = role("db")
+svc = service("svc", on=db, image="db", ssh_group="cluster", ssh_dir="/etc/cluster/ssh")`)
+	obj, ok := builtins.AsObject(globals["svc"], abi.TService)
+	require.True(t, ok)
+	svc, err := builtins.PayloadAs[*abi.Service](obj)
+	require.NoError(t, err)
+	require.Equal(t, "cluster", svc.SSHGroup)
+	require.Equal(t, "/etc/cluster/ssh", svc.SSHDir)
+}
 
 func TestLazy(t *testing.T) {
 	t.Parallel()
@@ -488,7 +549,30 @@ func BenchmarkStandOf(b *testing.B) {
 // envOf builds the reference env for a test.
 func envOf(tb testing.TB, provider, profile, region string, classes map[string]string) starlark.Value {
 	tb.Helper()
-	v, err := Env(provider, profile, region, classes)
+	v, err := Env(provider, profile, region, "", classes)
 	require.NoError(tb, err)
 	return v
+}
+
+// A Starlark string reads as itself; a number as its digits.
+func TestText(t *testing.T) {
+	t.Parallel()
+
+	require.Equal(t, "plain", Text(starlark.String("plain")))
+	require.Equal(t, "42", Text(starlark.MakeInt(42)))
+}
+
+func TestRoleAtSelectsOneMachine(t *testing.T) {
+	t.Parallel()
+	globals := exec(t, `db = role("db", count=3)
+member = service("member", on=db.at(1), image="db")
+cluster = service("cluster", on=db, image="db")`)
+	machines := map[string][]starlark.Value{"db": {starlark.String("one"), starlark.String("two"), starlark.String("three")}}
+	for name, want := range map[string][]starlark.Value{"member": {starlark.String("two")}, "cluster": machines["db"]} {
+		obj, ok := builtins.AsObject(globals[name], abi.TService)
+		require.True(t, ok)
+		svc, err := builtins.PayloadAs[*abi.Service](obj)
+		require.NoError(t, err)
+		require.Equal(t, want, SelectMachines(machines, svc.On), name)
+	}
 }

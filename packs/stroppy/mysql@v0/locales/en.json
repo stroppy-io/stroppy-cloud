@@ -1,0 +1,14 @@
+{
+  "inputs.version": "Server version",
+  "inputs.replicas": "Streaming replicas",
+  "inputs.replication": "Replication mode",
+  "inputs.single_primary": "Single primary in Group Replication",
+  "inputs.semi_sync_wait_for_slave_count": "Replica acknowledgements",
+  "inputs.buffer_pool": "Buffer pool mode",
+  "inputs.buffer_pool_mb": "Buffer pool size (MB)",
+  "inputs.proxysql": "ProxySQL instances",
+  "inputs.maxscale": "MaxScale instead of ProxySQL",
+  "inputs.galera_nodes": "Galera nodes",
+  "inputs.init_sql": "Initialization SQL",
+  "inputs.tuning": "Tuning"
+}

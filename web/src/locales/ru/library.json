@@ -302,6 +302,7 @@
     "runCount_many": "{{count}} запусков",
     "runCount_other": "{{count}} запусков",
     "noTrend": "—",
+    "trendFromZero": "Запусков: {{count}} · последний {{last}} · первое значение было нулевым",
     "trendTooltip": "{{count}} завершённых запусков · последний {{last}} · {{delta}} к первому",
     "trendTitle": "TPS по запускам",
     "trendHint_one": "{{count}} завершённый запуск с итоговой метрикой.",

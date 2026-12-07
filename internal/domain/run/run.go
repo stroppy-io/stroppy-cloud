@@ -80,6 +80,7 @@ const (
 // Snapshot is what the run was launched from — self-contained, so a
 // deleted library entry or profile does not change history.
 type Snapshot struct {
+	Pack            *PackSnapshot               `json:"pack,omitempty"`
 	Execution       json.RawMessage             `json:"execution,omitempty"`
 	Database        library.DatabaseSpec        `json:"database"`
 	DatabaseName    string                      `json:"database_name,omitempty"`
@@ -185,6 +186,13 @@ type MachineSnapshot struct {
 	DiskWriteMBps int `json:"disk_write_mbps,omitempty"`
 }
 
+// PackMeasureResult is the latest unlabeled value and its pinned definition.
+type PackMeasureResult struct {
+	Value  float64 `json:"value"`
+	Unit   string  `json:"unit"`
+	Better string  `json:"better"`
+}
+
 // Summary is the denormalized header for lists and sorting.
 type Summary struct {
 	DBKind          string            `json:"db_kind,omitempty"`
@@ -200,9 +208,10 @@ type Summary struct {
 	ProgressPct     float64           `json:"progress_pct"`
 	// NativeProgress is stroppy's own workload progress sampled from the
 	// metric store while the run is live; nil until the store has it.
-	NativeProgress *NativeProgress    `json:"native_progress,omitempty"`
-	Segment        string             `json:"segment,omitempty"`
-	Headline       map[string]float64 `json:"headline,omitempty"`
+	NativeProgress  *NativeProgress              `json:"native_progress,omitempty"`
+	Segment         string                       `json:"segment,omitempty"`
+	Headline        map[string]float64           `json:"headline,omitempty"`
+	PackageMeasures map[string]PackMeasureResult `json:"package_measures,omitempty"`
 	// HeadlineRev is the derivation revision the headline was computed with.
 	HeadlineRev int `json:"headline_rev,omitempty"`
 	// QPSSeries is the workload throughput sampled for the list sparkline,
@@ -307,11 +316,16 @@ const (
 	WaitSuspended WaitReason = "suspended"
 	// WaitSubnets: the provider profile's address pool has no free block
 	// for the run's subnets; Detail is the pool.
-	WaitSubnets WaitReason = "subnets"
+	WaitSubnets     WaitReason = "subnets"
+	WaitStandLeased WaitReason = "stand_leased"
 )
 
 // WaitReasons lists every reason (the contract's enum mirrors it).
-var WaitReasons = []WaitReason{WaitPipelines, WaitSuiteSlot, WaitQuota, WaitQuotaUnknown, WaitProvider, WaitSuspended, WaitSubnets}
+func WaitReasons() []WaitReason {
+	return []WaitReason{
+		WaitPipelines, WaitSuiteSlot, WaitQuota, WaitQuotaUnknown, WaitProvider, WaitSuspended, WaitSubnets, WaitStandLeased,
+	}
+}
 
 // Queue is the place of a queued run and what holds it.
 type Queue struct {
@@ -335,6 +349,7 @@ type Queue struct {
 
 // Starting is an admitted run whose machines may not exist yet.
 type Starting struct {
+	ID        uuid.UUID
 	ProfileID uuid.UUID
 	Spec      json.RawMessage
 }
@@ -395,6 +410,8 @@ type ListQuery struct {
 	Triggers       []string
 	TestID         string
 	SuiteRunID     string
+	PresetID       string
+	MatrixRunID    string
 	Standalone     bool
 	Labels         map[string]string
 	StartedAfter   time.Time
@@ -409,8 +426,10 @@ type ListQuery struct {
 	ViewerID string
 	Sort     string
 	Desc     bool
-	Limit    int
-	Offset   int
+	// Measure is the measure key of a package run under Sort "measure".
+	Measure string
+	Limit   int
+	Offset  int
 }
 
 // Facet is one filter field with its value counts.
@@ -509,7 +528,7 @@ type Repository interface {
 	NetworkRuns(ctx context.Context, tenantID, profileID uuid.UUID, since time.Time) ([]NetworkRun, error)
 	// SetQueuedSpec stores the spec of a run the queue admits (its
 	// allocated subnets) before the run is handed to Graphene.
-	SetQueuedSpec(ctx context.Context, id uuid.UUID, spec json.RawMessage) error
+	SetQueuedSpec(ctx context.Context, id uuid.UUID, spec json.RawMessage, revision string) error
 
 	InsertEvent(ctx context.Context, e Event) (bool, error)
 	EventsAfter(ctx context.Context, runID uuid.UUID, after int64, limit int) ([]Event, error)

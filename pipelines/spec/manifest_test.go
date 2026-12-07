@@ -8,8 +8,9 @@ import (
 	"testing"
 	"time"
 
-	schemapb "github.com/gopherex/schemapb/go/schemapb"
 	"github.com/graphene-ci/pipeline/pkg/manifest"
+
+	schemapb "github.com/gopherex/schemapb/go/schemapb"
 )
 
 // liveFixturePath keeps historical fixture identities while their files live

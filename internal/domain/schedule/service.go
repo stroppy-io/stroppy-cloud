@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+
 	"github.com/gopherex/xlog"
 
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/audit"
@@ -83,8 +84,10 @@ func (s *Service) Create(ctx context.Context, actor auth.Actor, tenantID uuid.UU
 	if strings.TrimSpace(w.Name) == "" {
 		return Schedule{}, errs.Invalid("name is required").Because("name_is_required")
 	}
-	if w.TargetKind != TargetTest && w.TargetKind != TargetSuite {
-		return Schedule{}, errs.Invalid("target.kind must be test or suite").Because("target_kind_must_be_test_or_suite")
+
+	if !w.TargetKind.valid() {
+		return Schedule{}, errs.Invalid("target.kind must be test, suite, preset or matrix").Because(
+			"target_kind_must_be_test_or_suite")
 	}
 	name, err := s.launcher.TargetName(ctx, actor, tenantID, w.TargetKind, w.TargetID)
 	if err != nil {
@@ -153,8 +156,9 @@ func (s *Service) Update(ctx context.Context, actor auth.Actor, tenantID, id uui
 	}
 	targetName := x.TargetName
 	if p.TargetKind != nil || p.TargetID != nil {
-		if kind != TargetTest && kind != TargetSuite {
-			return Schedule{}, errs.Invalid("target.kind must be test or suite").Because("target_kind_must_be_test_or_suite")
+		if !kind.valid() {
+			return Schedule{}, errs.Invalid("target.kind must be test, suite, preset or matrix").Because(
+				"target_kind_must_be_test_or_suite")
 		}
 		if targetName, err = s.launcher.TargetName(ctx, actor, tenantID, kind, target); err != nil {
 			return Schedule{}, err
@@ -222,7 +226,8 @@ func (s *Service) RunNow(ctx context.Context, actor auth.Actor, tenantID, id uui
 	if err != nil {
 		return RunRef{}, err
 	}
-	ref := s.fire(ctx, actor, x)
+
+	ref := s.fire(ctx, actor, &x, uuid.NewString())
 	if ref.Error != "" {
 		return ref, errs.Invalid(ref.Error).Because("schedule_fire_failed", "error", ref.Error)
 	}
@@ -230,35 +235,55 @@ func (s *Service) RunNow(ctx context.Context, actor auth.Actor, tenantID, id uui
 }
 
 // fire launches the target and records the outcome (history + last run).
-func (s *Service) fire(ctx context.Context, actor auth.Actor, x Schedule) RunRef {
+func (s *Service) fire(ctx context.Context, actor auth.Actor, entry *Schedule, key string) RunRef {
 	o := run.Overrides{
-		Name: x.Overrides.Name, ProviderProfileID: x.Overrides.ProviderProfileID, Sizes: x.Overrides.Sizes, Keep: x.Overrides.Keep,
-		RatingTenant: x.Overrides.RatingTenant, RatingGlobal: x.Overrides.RatingGlobal, Labels: x.Overrides.Labels, Notes: x.Overrides.Notes,
-		Trigger: run.TriggerSchedule, ScheduleID: &x.ID,
+		Name: entry.Overrides.Name, ProviderProfileID: entry.Overrides.ProviderProfileID,
+		Sizes: entry.Overrides.Sizes, Keep: entry.Overrides.Keep,
+		RatingTenant: entry.Overrides.RatingTenant, RatingGlobal: entry.Overrides.RatingGlobal,
+		Labels: entry.Overrides.Labels, Notes: entry.Overrides.Notes,
+		Trigger: run.TriggerSchedule, ScheduleID: &entry.ID,
 	}
 	ref := RunRef{At: s.now()}
 	var id uuid.UUID
 	var name, status string
 	var err error
-	switch x.TargetKind { //nolint:exhaustive // test is the default
+
+	switch entry.TargetKind { // test is the default
+	case TargetPreset, TargetMatrix:
+		var launch RunRef
+
+		launch, err = s.launcher.LaunchPackTarget(ctx, actor, entry.TenantID, entry.TargetKind, entry.TargetID, o, key)
+
+		ref.Kind, ref.At = launch.Kind, s.now()
+		if launch.ID != nil {
+			id, name, status = *launch.ID, launch.Name, launch.Status
+		}
 	case TargetSuite:
 		ref.Kind = "suite_run"
-		id, name, status, err = s.launcher.LaunchSuite(ctx, actor, x.TenantID, x.TargetID, o)
+		id, name, status, err = s.launcher.LaunchSuite(ctx, actor, entry.TenantID, entry.TargetID, o)
 	default:
 		ref.Kind = "run"
-		id, name, status, err = s.launcher.LaunchTest(ctx, actor, x.TenantID, x.TargetID, o)
+		id, name, status, err = s.launcher.LaunchTest(ctx, actor, entry.TenantID, entry.TargetID, o)
 	}
 	if err != nil {
 		ref.Status, ref.Error = "failed", err.Error()
 	} else {
 		ref.ID, ref.Name, ref.Status = &id, name, status
 	}
-	_ = s.repo.AddHistory(ctx, x.ID, ref) //nolint:errcheck // best-effort
-	var nextAt *time.Time
-	if x.Enabled {
-		nextAt, _ = next(x.Cron, x.Timezone, s.now()) //nolint:errcheck // validated on write
+
+	if err := s.repo.AddHistory(ctx, entry.ID, ref); err != nil {
+		s.log.Warn("schedule: record history", xlog.Error("error", err))
 	}
-	_ = s.repo.SetFired(ctx, x.ID, nextAt, ref) //nolint:errcheck // best-effort
+
+	var nextAt *time.Time
+	if entry.Enabled {
+		nextAt, _ = next(entry.Cron, entry.Timezone, s.now()) // validated on write
+	}
+
+	if err := s.repo.SetFired(ctx, entry.ID, nextAt, ref); err != nil {
+		s.log.Warn("schedule: record firing", xlog.Error("error", err))
+	}
+
 	return ref
 }
 
@@ -275,8 +300,15 @@ func (s *Service) Tick(ctx context.Context) int {
 			_ = s.repo.SetFired(ctx, x.ID, nil, RunRef{Kind: "run", Status: "failed", At: s.now(), Error: "schedule has no author"}) //nolint:errcheck // best-effort
 			continue
 		}
+
 		actor := auth.Actor{UserID: *x.AuthorID}
-		ref := s.fire(auth.WithActor(ctx, actor), actor, x)
+
+		key := "schedule:" + x.ID.String()
+		if x.NextRunAt != nil {
+			key += ":" + x.NextRunAt.UTC().Format(time.RFC3339Nano)
+		}
+
+		ref := s.fire(auth.WithActor(ctx, actor), actor, &x, key)
 		if ref.Error != "" {
 			s.log.Warn("schedule fired with error", xlog.String("schedule", x.ID.String()), xlog.String("error", ref.Error))
 		}

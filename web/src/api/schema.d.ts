@@ -788,6 +788,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/t/{slug}/packs/closures/{sha256}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A closure document by its digest: the exact code a run pins (owner/name@version -> version and files with their bytes). What a pack run's interpreter fetches with the run's token; as everywhere in the registry the tenant sees the shared area and its own. */
+        get: operations["getPackClosure"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/t/{slug}/packs/{owner}/{name}/{version}:yank": {
         parameters: {
             query?: never;
@@ -891,6 +908,94 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/t/{slug}/stands": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The tenant's stands — kept by runs, made by hand over ssh, deployed without a run. */
+        get: operations["listStands"];
+        put?: never;
+        /** Create an empty named stand — machines are added to it over ssh; a kept run's stand is created by the run. */
+        post: operations["createStand"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/t/{slug}/stands/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One stand with its machines (names, labels, addresses, identity, calibration) and the services it keeps. */
+        get: operations["getStand"];
+        put?: never;
+        post?: never;
+        /** Tear the stand down with everything it holds — machines included. A leased stand is refused. */
+        delete: operations["deleteStand"];
+        options?: never;
+        head?: never;
+        /** Rename or relabel. */
+        patch: operations["patchStand"];
+        trace?: never;
+    };
+    "/api/v1/t/{slug}/stands/{id}:release": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Release the lease and forget the dirt: the stand is free for the next run. Its machines stay. */
+        post: operations["releaseStand"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/t/{slug}/stands/{id}/machines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Take machines over ssh: the agent is installed on each, the machine joins the stand. Runs in the background; the run's id is the answer. */
+        post: operations["addStandMachines"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/t/{slug}/stands/{id}:deploy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** «Развернуть стенд» — deploy a test's stand without running the test; the services stay on the stand for later runs. */
+        post: operations["deployStand"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/catalog/databases": {
         parameters: {
             query?: never;
@@ -949,7 +1054,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Read-only example gallery shipped with the server. */
+        /** The gallery shipped with the server: tests of the stroppy packages under inputs that start as they are. The client names them in its language. */
         get: operations["listExamples"];
         put?: never;
         post?: never;
@@ -968,7 +1073,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Clone an example into the tenant library (creates the entity and its dependencies). */
+        /** Save an example as a preset of the tenant. */
         post: operations["cloneExample"];
         delete?: never;
         options?: never;
@@ -985,7 +1090,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Launch a test example as a run without saving it to the library. */
+        /** Launch an example as it is, without saving it. */
         post: operations["quickRunExample"];
         delete?: never;
         options?: never;
@@ -1488,7 +1593,25 @@ export interface paths {
         /** List runs. */
         get: operations["listRuns"];
         put?: never;
-        post?: never;
+        /** Queue a published package test. */
+        post: operations["createRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/t/{slug}/runs:validate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Evaluate a package test's inputs and bound stand without submitting a run. */
+        post: operations["validateRun"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1905,6 +2028,145 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/t/{slug}/runs/{id}/results": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Recorded results of the run's pinned test, including partial results. */
+        get: operations["getPackRunResults"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/t/{slug}/runs/{id}/timeline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Persisted phase, activity and test-step windows of a pack run. */
+        get: operations["getPackRunTimeline"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/t/{slug}/runs/{id}/pages/{surface}:render": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Render a pinned pack page and evaluate its visible sources in one batch. */
+        post: operations["renderRunPage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/t/{slug}/runs:render": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Render one list surface of many runs — the page once per pinned test, the frames per run.
+         * @description The run table and the dashboard. Every requested id is in the answer; a run that is no package run of this caller, or whose page could not be read, is marked unavailable and leaves the rest of the set intact.
+         */
+        post: operations["renderRunsPage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/t/{slug}/compare:render": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** The `compare` pages of a set of runs — the page once per pinned test (the results page unless the package declares its own), and what each run brings to it. A run that cannot be read is marked unavailable. */
+        post: operations["renderComparisonPages"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/t/{slug}/packs/rating": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Rating of one package line's versions by the rank declarations of their pinned tests over the tenant's completed runs opted into `rating.tenant`. */
+        get: operations["listPackRating"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/packs/rating": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Global rating of a system package line (`stroppy/<name>`) by the rank declarations of its pinned tests over the completed runs every tenant published with `rating.global`. */
+        get: operations["listPublicPackRating"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/t/{slug}/runs/{id}/trace": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Traces of the run that start inside the window, from Graphene ObserveAPI.Trace — typed spans whose attributes come from an allowlist; statements, targets, headers and everything else a span may carry are not served. */
+        get: operations["getRunTrace"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/t/{slug}/suites": {
         parameters: {
             query?: never;
@@ -2252,6 +2514,385 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/t/{slug}/presets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listPresets"];
+        put?: never;
+        post: operations["createPreset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/t/{slug}/presets/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Tenant slug. */
+                slug: components["parameters"]["slug"];
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        get: operations["getPreset"];
+        put: operations["replacePreset"];
+        post?: never;
+        delete: operations["deletePreset"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/t/{slug}/presets/{id}:validate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["validatePreset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/t/{slug}/presets/{id}:export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Portable document (YAML or JSON by `Accept`); an input the test's form marks secret is left out. */
+        get: operations["exportPreset"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/t/{slug}/presets/{id}:diff": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What differs between two presets, field by field, as their documents read. */
+        get: operations["diffPreset"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/t/{slug}/presets:import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create a preset from a portable document; the provider profile is found by its name. */
+        post: operations["importPreset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/t/{slug}/presets/{id}:describe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The test a preset names right now — its exact address, closure and manifest. */
+        get: operations["describePreset"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/t/{slug}/presets/{id}:run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["launchPreset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/t/{slug}/presets/{id}:clone": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["clonePreset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/t/{slug}/matrices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listMatrices"];
+        put?: never;
+        post: operations["createMatrix"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/t/{slug}/matrices/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Tenant slug. */
+                slug: components["parameters"]["slug"];
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        get: operations["getMatrix"];
+        put: operations["replaceMatrix"];
+        post?: never;
+        delete: operations["deleteMatrix"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/t/{slug}/matrices/{id}:preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["previewMatrix"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/t/{slug}/matrices/{id}:run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["launchMatrix"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/t/{slug}/matrix-runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listMatrixRuns"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/t/{slug}/matrix-runs/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getMatrixRun"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/t/{slug}/matrix-runs/{id}:cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Stop the launch — every run of its cells that is still going is asked to stop. */
+        post: operations["cancelMatrixRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/t/{slug}/matrix-runs/{id}:retry-failed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Launch again, inside the same submission, the cells that made no run or whose run failed or was cancelled. Cells whose run went well are left alone. */
+        post: operations["retryMatrixRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/t/{slug}/queries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Tenant slug. */
+                slug: components["parameters"]["slug"];
+            };
+            cookie?: never;
+        };
+        /** The tenant's saved queries, newest first. */
+        get: operations["listQueries"];
+        put?: never;
+        /** Save a query. */
+        post: operations["createQuery"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/t/{slug}/queries:measures": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The measures the tenant's completed runs recorded, each with a test that recorded it. */
+        get: operations["listQueryMeasures"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/t/{slug}/queries:catalog": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** What the builder offers for a measure: the launch inputs that are no secrets and the labels its rows carry, and the values of the given dimensions with the rows behind each. */
+        post: operations["describeQuery"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/t/{slug}/queries:execute": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Answer a query over the tenant's completed runs: one row per combination of its columns' values, the best first. A query over more rows than one answer is built from is refused, never read in part. */
+        post: operations["executeQuery"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/t/{slug}/queries/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Tenant slug. */
+                slug: components["parameters"]["slug"];
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        get: operations["getQuery"];
+        /** Replace a saved query's name, description and spec. */
+        put: operations["replaceQuery"];
+        post?: never;
+        delete: operations["deleteQuery"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/t/{slug}/favorites/{kind}/{id}": {
         parameters: {
             query?: never;
@@ -2546,6 +3187,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/runs:render": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cells of package runs across tenants — the platform's run list.
+         * @description As `renderRunsPage`, over runs of any tenant. The package runs among the requested ids are in the answer; an id that is no run, or no package run, is left out.
+         */
+        post: operations["adminRenderRunsPage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/runs/{id}:cancel": {
         parameters: {
             query?: never;
@@ -2608,6 +3269,13 @@ export interface components {
             params?: {
                 [key: string]: string;
             };
+            refusals?: {
+                key: string;
+                field?: string;
+                params?: {
+                    [key: string]: string;
+                };
+            }[];
             request_id?: string;
             validation?: components["schemas"]["ValidationResult"];
         };
@@ -2769,7 +3437,7 @@ export interface components {
             /** @example stroppy.io/v1 */
             api_version: string;
             /** @enum {string} */
-            kind: "Database" | "Workload" | "Test" | "Suite";
+            kind: "Database" | "Workload" | "Test" | "Suite" | "Preset";
             metadata?: {
                 name?: string;
                 description?: string;
@@ -2819,12 +3487,12 @@ export interface components {
          * @description What an audit entry records.
          * @enum {string}
          */
-        AuditAction: "admin.pipelines.resync" | "admin.run.cancel" | "admin.settings.update" | "admin.tenant.assign_owner" | "admin.tenant.delete" | "admin.tenant.resume" | "admin.tenant.suspend" | "admin.user.platform_admin" | "database.create" | "database.delete" | "database.update" | "invite.accept" | "invite.create" | "invite.revoke" | "member.leave" | "member.remove" | "member.role" | "provider.create" | "provider.delete" | "provider.update" | "run.cancel" | "run.delete" | "run.keep.extend" | "run.keep.release" | "run.launch" | "run.update" | "schedule.create" | "schedule.delete" | "schedule.update" | "share.create" | "share.rebuild" | "share.revoke" | "suite.create" | "suite.delete" | "suite.launch" | "suite.update" | "suite_run.cancel" | "suite_run.delete" | "tenant.create" | "tenant.delete" | "tenant.transfer" | "tenant.update" | "test.create" | "test.delete" | "test.update" | "token.create" | "token.revoke" | "webhook.create" | "webhook.delete" | "webhook.rotate" | "webhook.update" | "workload.create" | "workload.delete" | "workload.update" | "pack.publish" | "pack.yank";
+        AuditAction: "admin.pipelines.resync" | "admin.run.cancel" | "admin.settings.update" | "admin.tenant.assign_owner" | "admin.tenant.delete" | "admin.tenant.resume" | "admin.tenant.suspend" | "admin.user.platform_admin" | "database.create" | "database.delete" | "database.update" | "invite.accept" | "invite.create" | "invite.revoke" | "member.leave" | "member.remove" | "member.role" | "provider.create" | "provider.delete" | "provider.update" | "run.cancel" | "run.delete" | "run.keep.extend" | "run.keep.release" | "run.launch" | "run.update" | "schedule.create" | "schedule.delete" | "schedule.update" | "share.create" | "stand.create" | "stand.delete" | "stand.release" | "stand.update" | "share.rebuild" | "share.revoke" | "suite.create" | "suite.delete" | "suite.launch" | "suite.update" | "suite_run.cancel" | "suite_run.delete" | "tenant.create" | "tenant.delete" | "tenant.transfer" | "tenant.update" | "test.create" | "test.delete" | "test.update" | "token.create" | "token.revoke" | "webhook.create" | "webhook.delete" | "webhook.rotate" | "webhook.update" | "workload.create" | "workload.delete" | "workload.update" | "pack.publish" | "pack.yank";
         /**
          * @description The kind of object an audit entry is about.
          * @enum {string}
          */
-        AuditTargetKind: "database" | "invite" | "namespace" | "provider" | "run" | "schedule" | "share" | "suite" | "suite_run" | "system_settings" | "tenant" | "test" | "token" | "user" | "webhook" | "workload" | "package";
+        AuditTargetKind: "database" | "invite" | "namespace" | "provider" | "run" | "schedule" | "share" | "stand" | "suite" | "suite_run" | "system_settings" | "tenant" | "test" | "token" | "user" | "webhook" | "workload" | "package";
         /**
          * @description A metric of the catalog.
          * @enum {string}
@@ -2864,7 +3532,7 @@ export interface components {
          * @description Why exactly a request failed (Problem.reason); its text and the params it reads are the client's.
          * @enum {string}
          */
-        ErrorReason: "a_database_with_this_name_exists" | "a_pending_invite_for_this_email_exists" | "a_profile_with_this_name_exists" | "a_suite_with_this_name_exists" | "a_test_with_this_name_exists" | "a_workload_with_this_name_exists" | "account_already_owns_a_tenant" | "after_is_not_an_event_id" | "already_the_owner" | "artifact_not_downloadable" | "artifact_not_found" | "artifact_unavailable" | "at_least_one_event" | "at_least_one_segment" | "at_most_20_notification_emails" | "authentication_required" | "cancel_run_before_delete" | "cancel_suite_run_before_delete" | "cancel_unavailable" | "catalog_no_qps_series" | "comparison_request_is_required" | "config_version_mismatch" | "cron_invalid" | "cron_never_fires" | "cursor_invalid" | "cursor_is_not_an_event_id" | "database_not_found" | "database_ref_and_inline_are_exclusive" | "db_kind_not_launchable" | "mpp_dialect_unavailable" | "db_kind_unknown" | "db_version_no_image" | "db_version_unknown" | "default_keep_is_not_a_duration" | "default_keep_range" | "delete_resources_unavailable" | "delivery_id_is_not_a_uuid" | "delivery_not_found" | "disk_size_out_of_range" | "display_name_longer_than_64" | "document_api_version" | "document_kind" | "document_kind_must_be_suite" | "duration_is_not_a_positive_duration" | "duration_max_is_not_a_duration" | "duration_min_is_not_a_duration" | "email_is_not_valid" | "end_must_be_after_start" | "example_not_found" | "examples_not_found" | "expires_at_is_in_the_past" | "export_format_unavailable" | "favorites_belong_to_users_not_tokens" | "grafana_is_not_connected" | "graphene_dropped_log_records" | "graphene_dropped_metric_records" | "graphene_telemetry_run_not_found" | "invalid_log_cursor_for_this_selection" | "invalid_log_direction" | "invalid_metric_step" | "invite_is_not_pending" | "invite_not_found" | "is_platform_admin_is_required" | "keep_is_not_a_duration" | "keep_must_not_be_negative" | "kind_must_be_yandex_or_aws" | "log_cursor_ambiguous" | "logs_store_is_not_connected" | "managed_ydb_autoscaling_unsupported" | "managed_ydb_deletion_protection" | "managed_ydb_requires_named_credentials" | "managed_ydb_requires_yandex_cloud" | "managed_ydb_type_unknown" | "maxscale_mariadb_only" | "member_not_found" | "metadata_name_is_required" | "metric_agg_unknown" | "metric_fn_unknown" | "metric_label_unknown" | "metric_name_required" | "metric_not_found" | "metric_not_rating_eligible" | "metrics_snapshot_invalid" | "metrics_store_is_not_connected" | "metrics_unavailable" | "metrics_unknown" | "name_is_required" | "name_must_be_1_128_characters" | "name_must_be_1_64_characters" | "no_cells_to_run" | "no_failed_cells" | "notification_email_invalid" | "only_test_examples_can_be_quick_run" | "options_is_not_a_json_object" | "owner_cannot_be_removed" | "owner_role_by_transfer_only" | "patroni_image_required" | "patroni_requires_haproxy" | "pack_abi_unsupported" | "pack_already_published" | "pack_not_found" | "pack_not_resolvable" | "pack_scope_forbidden" | "pack_version_invalid" | "pack_yanked" | "pdf_export_is_not_available_yet" | "picodata_data_exceeds_memtx" | "picodata_scale_exceeds_memory" | "platform_admin_required" | "profile_is_not_verified" | "profile_not_found" | "profile_not_ready" | "provider_busy" | "provider_cleanup_failed" | "provider_cleanup_pending" | "provider_is_being_deleted" | "provider_is_not_ready" | "provider_is_unavailable" | "provider_kind_unknown" | "provider_profile_id_is_not_a_uuid" | "provider_profile_not_found" | "provider_quota_check_unavailable" | "provider_quota_exceeded" | "provider_secret_unavailable" | "pty_streams_are_not_connected_yet" | "public_rating_not_found" | "query_is_required" | "quick_run_needs_profile" | "ref_id_not_uuid" | "ref_needs_id_or_name" | "ref_not_found" | "referenced_by_tests" | "requires_role" | "requires_role_admin" | "requires_role_member" | "resume_machine_missing" | "resume_stand_unknown" | "retention_days_range" | "role_must_be_admin_member_or_viewer" | "role_must_be_member_or_viewer" | "run_already_finished" | "run_id_is_not_a_uuid" | "run_id_is_required" | "run_idempotency_conflict" | "run_ids_2_to_16_runs" | "run_not_found" | "run_submit_unavailable" | "schedule_fire_failed" | "schedule_not_found" | "schema_has_no_templates" | "schema_not_found" | "scope_must_be_overview_metrics_or_configs" | "script_protocol_unsupported" | "segment_not_found" | "share_already_revoked" | "share_metrics_single_run_only" | "share_not_found" | "shell_input_failed" | "shell_input_invalid" | "shell_machine_unknown" | "shell_not_found" | "shell_open_failed" | "shell_session_ended" | "shell_size_invalid" | "shell_stand_gone" | "size_not_chosen" | "size_unavailable" | "size_unknown" | "slug_format" | "slug_is_taken" | "spec_is_required" | "stand_lost_run" | "stand_unavailable" | "step_is_not_a_duration" | "stroppy_protocol_unsupported" | "stroppy_script_unknown" | "stroppy_version_not_found" | "stroppy_version_unknown" | "sub_id_and_topic_are_required" | "subscription_exists_or_too_many" | "suite_cell_invalid" | "suite_not_found" | "suite_run_already_finished" | "suite_run_id_is_not_a_uuid" | "suite_run_id_is_required" | "suite_run_idempotency_conflict" | "suite_run_not_found" | "suite_test_invalid" | "suite_test_ref_or_inline" | "suites_are_not_available" | "target_kind_must_be_test_or_suite" | "telemetry_requires_a_run_scope" | "telemetry_unavailable" | "tenant_creation_admin_only" | "tenant_creation_value" | "tenant_has_active_work" | "tenant_has_live_runs" | "tenant_is_being_deleted" | "tenant_is_suspended" | "tenant_namespace_unavailable" | "tenant_not_found" | "tenant_slug_taken" | "test_does_not_fit" | "test_is_not_fully_resolved" | "test_not_found" | "test_used_by" | "the_new_owner_already_owns_a_tenant" | "the_stand_is_not_kept" | "the_suite_of_this_run_is_gone" | "theme_unknown" | "this_share_does_not_include_metrics" | "timezone_unknown" | "token_expired" | "token_not_found" | "token_not_recognized" | "token_rejected" | "token_role_cannot_exceed_your_role" | "tokens_cannot_accept_invites" | "tokens_cannot_create_tenants" | "tokens_cannot_mint_tokens" | "topic_must_be_kind_id" | "ttl_is_not_a_positive_duration" | "unknown_share_kind" | "unsupported_document_body" | "url_not_absolute_http" | "user_already_owns_a_tenant" | "user_id_is_not_a_uuid" | "user_not_found" | "value_is_not_a_json_object" | "viewers_cannot_change_schedules" | "viewers_cannot_change_suites" | "viewers_cannot_launch_or_change_runs" | "viewers_cannot_share" | "webhook_event_unknown" | "webhook_not_found" | "window_does_not_overlap_the_shared_run" | "workload_not_found" | "workload_ref_and_inline_are_exclusive" | "ydb_disk_too_small" | "ydb_mirror3dc_yandex_only" | "ydb_needs_three_zones" | "ydb_storage_nodes_required" | "ydb_zone_invalid" | "ydb_zones_not_strings";
+        ErrorReason: "a_database_with_this_name_exists" | "a_pending_invite_for_this_email_exists" | "a_profile_with_this_name_exists" | "a_suite_with_this_name_exists" | "a_test_with_this_name_exists" | "a_workload_with_this_name_exists" | "account_already_owns_a_tenant" | "after_is_not_an_event_id" | "already_the_owner" | "artifact_not_downloadable" | "artifact_not_found" | "artifact_unavailable" | "at_least_one_event" | "at_least_one_segment" | "at_most_20_notification_emails" | "authentication_required" | "cancel_run_before_delete" | "cancel_suite_run_before_delete" | "cancel_unavailable" | "catalog_no_qps_series" | "closure_not_found" | "closure_unavailable" | "comparison_request_is_required" | "config_version_mismatch" | "cron_invalid" | "cron_never_fires" | "cursor_invalid" | "cursor_is_not_an_event_id" | "database_not_found" | "database_ref_and_inline_are_exclusive" | "db_kind_not_launchable" | "db_kind_unknown" | "db_version_no_image" | "db_version_unknown" | "default_keep_is_not_a_duration" | "default_keep_range" | "delete_resources_unavailable" | "delivery_id_is_not_a_uuid" | "delivery_not_found" | "disk_size_out_of_range" | "display_name_longer_than_64" | "document_api_version" | "document_invalid" | "document_kind" | "document_kind_must_be_suite" | "duration_is_not_a_positive_duration" | "duration_max_is_not_a_duration" | "duration_min_is_not_a_duration" | "email_is_not_valid" | "end_must_be_after_start" | "example_not_found" | "examples_not_found" | "expires_at_is_in_the_past" | "export_format_unavailable" | "favorites_belong_to_users_not_tokens" | "grafana_is_not_connected" | "graphene_dropped_log_records" | "graphene_dropped_metric_records" | "graphene_telemetry_run_not_found" | "invalid_log_cursor_for_this_selection" | "invalid_log_direction" | "invalid_metric_step" | "invite_is_not_pending" | "invite_not_found" | "is_platform_admin_is_required" | "keep_is_not_a_duration" | "keep_must_not_be_negative" | "kind_must_be_yandex_or_aws" | "log_cursor_ambiguous" | "logs_store_is_not_connected" | "managed_ydb_autoscaling_unsupported" | "managed_ydb_deletion_protection" | "managed_ydb_requires_named_credentials" | "managed_ydb_requires_yandex_cloud" | "managed_ydb_type_unknown" | "maxscale_mariadb_only" | "member_not_found" | "metadata_name_is_required" | "metric_agg_unknown" | "metric_fn_unknown" | "metric_label_unknown" | "metric_name_required" | "metric_not_found" | "metric_not_rating_eligible" | "metrics_snapshot_invalid" | "metrics_store_is_not_connected" | "metrics_unavailable" | "metrics_unknown" | "mpp_dialect_unavailable" | "name_is_required" | "name_must_be_1_128_characters" | "name_must_be_1_64_characters" | "no_cells_to_run" | "no_failed_cells" | "notification_email_invalid" | "options_is_not_a_json_object" | "owner_cannot_be_removed" | "owner_role_by_transfer_only" | "pack_abi_unsupported" | "pack_already_published" | "pack_not_found" | "pack_not_resolvable" | "idempotency_key_required" | "pack_inputs_invalid" | "pack_binding_invalid" | "pack_start_refused" | "pack_external_secret_forbidden" | "query_aggregate_invalid" | "query_already_exists" | "query_dimension_invalid" | "query_limit" | "query_look_invalid" | "query_measure_required" | "query_name_invalid" | "query_not_found" | "query_test_invalid" | "query_value_invalid" | "query_window_invalid" | "spec_mismatch" | "pinned_closure_mismatch" | "run_file_not_found" | "matrix_axis_value_invalid" | "invalid_pack_surface" | "matrix_axis_invalid" | "preset_inputs_invalid" | "pack_run_not_found" | "matrix_too_many_cells" | "matrix_presets_invalid" | "matrix_run_not_found" | "pinned_test_not_found" | "invalid_pack_locale" | "pack_page_limit" | "pack_pages_not_connected" | "preset_release_not_found" | "pack_run_invalid" | "pack_scope_forbidden" | "pack_version_invalid" | "pack_yanked" | "patroni_image_required" | "patroni_requires_haproxy" | "pdf_export_is_not_available_yet" | "picodata_data_exceeds_memtx" | "picodata_scale_exceeds_memory" | "platform_admin_required" | "profile_is_not_verified" | "profile_not_found" | "profile_not_ready" | "profile_required" | "provider_busy" | "provider_cleanup_failed" | "provider_cleanup_pending" | "provider_is_being_deleted" | "provider_is_not_ready" | "provider_is_unavailable" | "provider_kind_unknown" | "provider_profile_id_is_not_a_uuid" | "provider_profile_unavailable" | "provider_profile_not_found" | "provider_quota_check_unavailable" | "provider_quota_exceeded" | "provider_secret_unavailable" | "pty_streams_are_not_connected_yet" | "public_rating_not_found" | "query_is_required" | "ref_id_not_uuid" | "ref_needs_id_or_name" | "ref_not_found" | "referenced_by_tests" | "release_yanked" | "requires_role" | "requires_role_admin" | "requires_role_member" | "resume_machine_missing" | "resume_stand_unknown" | "retention_days_range" | "role_must_be_admin_member_or_viewer" | "role_must_be_member_or_viewer" | "run_already_finished" | "run_id_is_not_a_uuid" | "run_id_is_required" | "run_idempotency_conflict" | "run_ids_2_to_16_runs" | "run_not_found" | "run_submit_unavailable" | "schedule_fire_failed" | "schedule_not_found" | "schema_has_no_templates" | "schema_not_found" | "scope_must_be_overview_metrics_or_configs" | "script_protocol_unsupported" | "segment_not_found" | "share_already_revoked" | "share_metrics_single_run_only" | "share_not_found" | "shell_input_failed" | "shell_input_invalid" | "shell_machine_unknown" | "shell_not_found" | "shell_open_failed" | "shell_session_ended" | "shell_size_invalid" | "shell_stand_gone" | "size_not_chosen" | "size_unavailable" | "size_unknown" | "slug_format" | "slug_is_taken" | "spec_is_required" | "stand_graphene_refused" | "stand_leased" | "stand_lost_run" | "stand_name_invalid" | "stand_name_taken" | "stand_not_found" | "stand_op_invalid" | "stand_rename_refused" | "stand_unavailable" | "step_is_not_a_duration" | "stroppy_protocol_unsupported" | "stroppy_script_unknown" | "stroppy_version_not_found" | "stroppy_version_unknown" | "sub_id_and_topic_are_required" | "subscription_exists_or_too_many" | "suite_cell_invalid" | "suite_not_found" | "suite_run_already_finished" | "suite_run_id_is_not_a_uuid" | "suite_run_id_is_required" | "suite_run_idempotency_conflict" | "suite_run_not_found" | "suite_test_invalid" | "suite_test_ref_or_inline" | "target_kind_must_be_test_or_suite" | "telemetry_requires_a_run_scope" | "telemetry_unavailable" | "tenant_creation_admin_only" | "tenant_creation_value" | "tenant_has_active_work" | "tenant_has_live_runs" | "tenant_is_being_deleted" | "tenant_is_suspended" | "tenant_namespace_unavailable" | "tenant_not_found" | "tenant_slug_taken" | "test_address" | "test_does_not_fit" | "test_is_not_fully_resolved" | "test_not_found" | "test_used_by" | "the_new_owner_already_owns_a_tenant" | "the_stand_is_not_kept" | "the_suite_of_this_run_is_gone" | "theme_unknown" | "this_share_does_not_include_metrics" | "timezone_unknown" | "token_expired" | "token_not_found" | "token_not_recognized" | "token_rejected" | "token_role_cannot_exceed_your_role" | "tokens_cannot_accept_invites" | "tokens_cannot_create_tenants" | "tokens_cannot_mint_tokens" | "topic_must_be_kind_id" | "ttl_is_not_a_positive_duration" | "unknown_share_kind" | "unsupported_document_body" | "url_not_absolute_http" | "user_already_owns_a_tenant" | "user_id_is_not_a_uuid" | "user_not_found" | "value_is_not_a_json_object" | "viewers_cannot_change_schedules" | "viewers_cannot_change_stands" | "viewers_cannot_change_suites" | "viewers_cannot_launch_or_change_runs" | "viewers_cannot_save_queries" | "viewers_cannot_share" | "webhook_event_unknown" | "webhook_not_found" | "window_does_not_overlap_the_shared_run" | "workload_not_found" | "workload_ref_and_inline_are_exclusive" | "ydb_disk_too_small" | "ydb_mirror3dc_yandex_only" | "ydb_needs_three_zones" | "ydb_storage_nodes_required" | "ydb_zone_invalid" | "ydb_zones_not_strings";
         /**
          * @description The flavor of a topology its nodes do not show (the parameter value it comes from); absent for a plain one.
          * @enum {string}
@@ -2875,6 +3543,16 @@ export interface components {
          * @enum {string}
          */
         RequirementReason: "engine_baseline" | "wal_archive" | "shared_buffers" | "proxy" | "etcd" | "image_baseline" | "cpu_bound" | "memtx" | "pdisks" | "runner_load";
+        /**
+         * @description An example of the gallery; the client names it in its language.
+         * @enum {string}
+         */
+        ExampleId: "tpcc-postgres-smoke" | "tpcc-postgres-standard" | "tpcc-postgres-ha" | "tpcb-mysql" | "tpcb-cockroach" | "tpch-postgres" | "banking-postgres";
+        /**
+         * @description What an example of the gallery is for.
+         * @enum {string}
+         */
+        ExampleUse: "smoke" | "benchmark" | "analytics";
         /** @description A topology as lists show it; the client names it in its language. */
         TopologyShape: {
             mode?: components["schemas"]["TopologyMode"];
@@ -3255,6 +3933,8 @@ export interface components {
             scope: components["schemas"]["PackScope"];
             /** @description The newest release (never a pre-release); empty when there is none. */
             latest: string;
+            /** @description The latest release's description (pack.star description=); empty when none. */
+            description?: string;
             versions: components["schemas"]["PackVersionSummary"][];
         };
         PackFile: {
@@ -3301,6 +3981,8 @@ export interface components {
             labels?: {
                 [key: string]: string;
             };
+            /** @description The name of the fmt's placeholder this source fills; a fmt's remote dependencies are listed here and never among its params. */
+            placeholder?: string;
         };
         PackMeasure: {
             key: string;
@@ -3394,7 +4076,11 @@ export interface components {
             files: {
                 [key: string]: components["schemas"]["PackFile"];
             };
-            closure: components["schemas"]["SchemaValue"];
+            closure: {
+                [key: string]: components["schemas"]["PackPinnedModule"];
+            };
+            /** @description The digest of the release's closure document (sha256:<hex>), what a run pins. Empty on a release stored before the digest existed: such a release cannot run until it is republished. */
+            closure_sha256: string;
             /** Format: uuid */
             created_by?: string;
             /** Format: date-time */
@@ -3403,6 +4089,58 @@ export interface components {
             /** Format: date-time */
             yanked_at?: string;
             yank_reason?: string;
+        };
+        /** @description A closure as a run reads it: modules by owner/name@vN with the exact version and files by path. The digest is computed over this document without the content. */
+        PackClosureDocument: {
+            modules: {
+                [key: string]: components["schemas"]["PackClosureModule"];
+            };
+        };
+        PackClosureModule: {
+            version: string;
+            files: {
+                [key: string]: components["schemas"]["PackClosureFile"];
+            };
+        };
+        PackClosureFile: {
+            sha256: string;
+            /** Format: int64 */
+            size: number;
+            /**
+             * Format: byte
+             * @description The file's bytes
+             */
+            content: string;
+        };
+        /** @description A machine's identity as its agent reports it (design §10.4): what the stand's fingerprint is built of. */
+        PackMachineFacts: {
+            model: string;
+            vendor: string;
+            sockets: number;
+            cores_per_socket: number;
+            threads_per_core: number;
+            numa_nodes: number;
+            vcpu: number;
+            ram_gb: number;
+            kernel: string;
+            system_vendor: string;
+            virtualized: boolean;
+        };
+        /** @description A machine's calibration (design §10.2). The index is 100 × cpu_mt / the reference platform's single-thread score; zero without a reference. */
+        PackCalib: {
+            version: string;
+            cpu_st: number;
+            cpu_mt: number;
+            mem_gbps: number;
+            disk_iops: number;
+            disk_mbps: number;
+            /** @description The steal over the measurement */
+            steal: number;
+            index: number;
+            effective_class?: string;
+            cached?: boolean;
+            /** Format: date-time */
+            measured_at: string;
         };
         PackPublishFile: {
             sha256: string;
@@ -3438,7 +4176,13 @@ export interface components {
             line: number;
             ok: boolean;
             error?: string;
+            /** @description The Starlark backtrace of a failed case. */
             detail?: string;
+            /**
+             * Format: int64
+             * @description How long the case ran.
+             */
+            duration_ms: number;
         };
         PackPublishResult: {
             ok: boolean;
@@ -3461,6 +4205,8 @@ export interface components {
             };
             /** @description Also run the *_test.star; slower. */
             run_tests?: boolean;
+            /** @description The cases to run with run_tests — a whole test file (x_test.star) or one case of it (x_test.star::test_name); empty runs every case. */
+            tests?: string[];
         };
         PackResolveRequest: {
             /** @description owner/name@vN. */
@@ -3500,6 +4246,105 @@ export interface components {
         CITokenCreated: components["schemas"]["CIToken"] & {
             /** @description The wire token (stc_...) */
             secret: string;
+        };
+        /**
+         * @description free — any run may lease it; busy — leased to a run; dirty — a run ran arbitrary commands on its machines, so what it holds may no longer be what was deployed (the next run is warned, not refused).
+         * @enum {string}
+         */
+        StandState: "free" | "busy" | "dirty";
+        /**
+         * @description How the stand came to be.
+         * @enum {string}
+         */
+        StandOrigin: "keep" | "ssh" | "deploy";
+        Stand: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            origin: components["schemas"]["StandOrigin"];
+            state: components["schemas"]["StandState"];
+            labels: {
+                [key: string]: string;
+            };
+            machines: components["schemas"]["StandMachine"][];
+            /** Format: uuid */
+            from_run?: string;
+            /** Format: uuid */
+            leased_to?: string;
+            /** Format: uuid */
+            dirty_by?: string;
+            /**
+             * Format: date-time
+             * @description When Graphene tears the stand down by itself; absent = until a delete.
+             */
+            keep_until?: string;
+            /** Format: date-time */
+            created_at: string;
+        };
+        StandWrite: {
+            /** @description [a-z0-9-], unique in the tenant: Graphene's stand id. */
+            name: string;
+            labels?: {
+                [key: string]: string;
+            };
+        };
+        StandPatch: {
+            name?: string;
+            labels?: {
+                [key: string]: string;
+            };
+        };
+        StandMachine: {
+            /** @description The machine's name in the stand — the agent's name in Graphene. */
+            name: string;
+            labels: {
+                [key: string]: string;
+            };
+            /** @description The agent is installed and connected. */
+            agent: boolean;
+            ip?: string;
+            facts?: components["schemas"]["PackMachineFacts"];
+            calib?: components["schemas"]["PackCalib"];
+            /** @description The service containers the stand keeps on it. */
+            services?: components["schemas"]["StandService"][];
+        };
+        StandService: {
+            name: string;
+            /** @description The service's key in the package that deployed it. */
+            key: string;
+            image: string;
+            ports?: number[];
+        };
+        StandRelease: {
+            /** @description Forget the dirt too: the stand is free, not dirty. */
+            forget: boolean;
+        };
+        StandMachines: {
+            machines: components["schemas"]["StandSSHMachine"][];
+        };
+        StandSSHMachine: {
+            name: string;
+            /** @description host:port */
+            address: string;
+            user: string;
+            /** @description The Graphene secret holding the private key. */
+            key_secret: string;
+            /** @description The machine's public host key; or trust the first one seen. */
+            host_key?: string;
+            trust_first_host_key?: boolean;
+        };
+        StandDeploy: {
+            /** @description owner/name@vN/<version>/<key> */
+            test: string;
+            inputs?: {
+                [key: string]: unknown;
+            };
+            /** Format: uuid */
+            profile_id?: string;
+        };
+        StandRun: {
+            /** Format: uuid */
+            run_id: string;
         };
         /** @enum {string} */
         Protocol: "pg" | "mysql" | "picodata" | "ydb_grpc" | "ydb_grpcs" | "cockroach" | "noop";
@@ -3639,16 +4484,26 @@ export interface components {
             env?: string;
         };
         Example: {
-            id: string;
-            /** @enum {string} */
-            kind: "database" | "workload" | "test" | "suite";
-            title: string;
-            description?: string;
+            id: components["schemas"]["ExampleId"];
+            use: components["schemas"]["ExampleUse"];
             db_kind?: components["schemas"]["DatabaseKind"];
-            tags?: {
-                [key: string]: string;
+            /** @description owner/name@vN/key: the major line tracks the stable releases of the package. */
+            test: string;
+            /** @description What the example launches the test with; an input left out takes its default. */
+            inputs?: {
+                [key: string]: unknown;
             };
-            document?: components["schemas"]["ExportDocument"];
+        };
+        ExampleClone: {
+            /** @description The preset's name: the example's title in the client's language unless changed. */
+            name: string;
+        };
+        ExampleRun: {
+            /**
+             * Format: uuid
+             * @description Absent, the tenant's only ready profile is used.
+             */
+            provider_profile_id?: string;
         };
         SchemaInfo: {
             /** @example cfg.postgresql.conf */
@@ -3911,6 +4766,70 @@ export interface components {
                 baseline_run_id?: string | null;
             };
         };
+        PackRunInput: {
+            /** @description owner/name@version/key or owner/name@vN/key (latest stable release in the major line). */
+            test: string;
+            inputs?: {
+                [key: string]: unknown;
+            };
+            bind?: components["schemas"]["PackRunBinding"];
+            /** Format: uuid */
+            provider_profile_id?: string;
+        };
+        PackRunBinding: {
+            stands?: {
+                [key: string]: {
+                    stand: string;
+                    machines?: string[];
+                    select?: {
+                        [key: string]: string;
+                    };
+                    reuse?: boolean;
+                };
+            };
+            external?: {
+                [key: string]: {
+                    endpoint: string;
+                    secret?: string;
+                };
+            };
+        };
+        PackRunPin: {
+            /** @description The test address with its exact published version. */
+            test: string;
+            /** @description Digest of the pinned package closure, including the sha256 prefix. */
+            closure_sha256: string;
+        };
+        PackRunReceipt: {
+            /** Format: uuid */
+            id: string;
+            closure_sha256: string;
+            /** @description Position when the request entered the queue; the run record shows its current position. */
+            queue_position?: number;
+        };
+        PackRunValidation: {
+            test: string;
+            closure_sha256: string;
+            topology: components["schemas"]["PackRunTopology"];
+            quotas: components["schemas"]["QuotaReport"];
+            /** Format: int64 */
+            expected_ms?: number;
+        };
+        PackRunTopology: {
+            roles: {
+                key: string;
+                count: number;
+                size: string;
+                created: number;
+            }[];
+            services: string[];
+            resources: string[];
+            links: {
+                from: string;
+                to: string;
+            }[];
+            warnings?: string[];
+        };
         /** @enum {string} */
         RunStatus: "pending" | "running" | "cancelling" | "completed" | "failed" | "cancelled";
         /** @enum {string} */
@@ -3968,6 +4887,18 @@ export interface components {
             phase_progress_pct?: number;
             /** @description Current workload segment while running. */
             segment?: string;
+            /** @description Recorded alerts from the package. */
+            pack_alert_count?: number;
+            /** @description The current package step, only while the run is active. */
+            pack_step?: {
+                key: string;
+                /** Format: date-time */
+                started_at: string;
+                /** Format: int64 */
+                expected_ms?: number;
+                ratio?: number;
+                activities?: number;
+            };
             native_progress?: components["schemas"]["NativeProgress"];
             /**
              * Format: date-time
@@ -4038,6 +4969,7 @@ export interface components {
             /** @description Source test (may be deleted later; snapshot remains). */
             test_ref: components["schemas"]["Ref"];
             snapshot: components["schemas"]["RunSnapshot"];
+            pack?: components["schemas"]["PackRunPin"];
             /** @description The exact RunSpec handed to the pipeline (secrets are names only). */
             readonly run_spec?: components["schemas"]["BakedValue"];
             rating: components["schemas"]["RatingFlags"];
@@ -4092,17 +5024,17 @@ export interface components {
             detail?: string;
         };
         /**
-         * @description pipelines — the tenant's pipelines are not pushed at this server's revision yet; suite_slot — the suite runs as many cells as its concurrency; quota — a provider quota has no room; quota_unknown — the quotas could not be read; provider — the provider profile is not ready; suspended — a platform admin suspended the tenant; subnets — the provider profile's address pool has no free block for the run's subnets (detail is the pool).
+         * @description pipelines — the tenant's pipelines are not pushed at this server's revision yet; suite_slot — the suite runs as many cells as its concurrency; quota — a provider quota has no room; quota_unknown — the quotas could not be read; provider — the provider profile is not ready; suspended — a platform admin suspended the tenant; subnets — the provider profile's address pool has no free block for the run's subnets (detail is the pool); stand_leased — a bound stand is in use.
          * @enum {string}
          */
-        RunWaitReason: "pipelines" | "suite_slot" | "quota" | "quota_unknown" | "provider" | "suspended" | "subnets";
+        RunWaitReason: "pipelines" | "suite_slot" | "quota" | "quota_unknown" | "provider" | "suspended" | "subnets" | "stand_leased";
         /** @description Definition frozen at launch. */
         RunSnapshot: {
             /** @description Frozen final deployment overrides used for replay. */
             execution?: components["schemas"]["SchemaValue"];
-            database: components["schemas"]["DatabaseSpec"];
+            database?: components["schemas"]["DatabaseSpec"];
             database_name?: string;
-            workload: components["schemas"]["WorkloadSpec"];
+            workload?: components["schemas"]["WorkloadSpec"];
             workload_name?: string;
             sizes: components["schemas"]["RoleSizes"];
             provider_profile: components["schemas"]["Ref"];
@@ -4611,6 +5543,7 @@ export interface components {
                 name?: string;
                 status?: components["schemas"]["RunStatus"];
                 summary?: components["schemas"]["RunSummary"];
+                pack?: components["schemas"]["PackRunPin"];
                 /** Format: date-time */
                 started_at?: string;
                 duration?: string;
@@ -4641,6 +5574,316 @@ export interface components {
             spec_diff: {
                 [key: string]: components["schemas"]["Diff"];
             };
+        };
+        PackCompareRenderRequest: {
+            /** @description The ids of the runs of this tenant to compare, a page of the list at most. */
+            runs: string[];
+            /**
+             * @default en
+             * @enum {string}
+             */
+            locale: "en" | "ru";
+        };
+        PackRenderSetRequest: {
+            /** @description The ids of the runs of this tenant to render, a page of the list at most. */
+            runs: string[];
+            /** @enum {string} */
+            surface: "row" | "tile";
+            /**
+             * @default en
+             * @enum {string}
+             */
+            locale: "en" | "ru";
+        };
+        PackRenderedSet: {
+            /** @description The surface of each pinned test, by test address. */
+            pages: {
+                [key: string]: components["schemas"]["PackRenderPage"];
+            };
+            /** @description What each run brings to its page, by run id. */
+            runs: {
+                [key: string]: components["schemas"]["PackRenderedRun"];
+            };
+        };
+        PackRenderPage: {
+            widget?: components["schemas"]["PackWidget"];
+            texts: {
+                [key: string]: string;
+            };
+        };
+        PackRenderedRun: {
+            /** @description The pinned test address */
+            test?: string;
+            frames?: components["schemas"]["PackFrameBatch"][];
+            checks?: components["schemas"]["PackWidgetChecks"][];
+            locals: components["schemas"]["PackPageLocals"];
+            range?: components["schemas"]["PackRenderRange"];
+            unavailable?: boolean;
+        };
+        PackRunResults: {
+            items: components["schemas"]["PackRunResultRow"][];
+        };
+        PackRunResultRow: {
+            measure: string;
+            /** Format: double */
+            value: number;
+            unit: string;
+            /** @enum {string} */
+            better: "higher" | "lower";
+            labels: {
+                [key: string]: string;
+            };
+            step?: string;
+            /** Format: date-time */
+            recorded_at: string;
+        };
+        PackRunTimeline: {
+            steps: components["schemas"]["PackRunStepWindow"][];
+            phases: components["schemas"]["PackRunPhaseWindow"][];
+            alerts?: components["schemas"]["PackRunAlert"][];
+            failure?: components["schemas"]["PackRunTimelineFailure"];
+            refusal?: components["schemas"]["PackRunTimelineRefusal"];
+        };
+        PackRunAlert: {
+            key: string;
+            /** @enum {string} */
+            level: "warn" | "fail";
+            step?: string;
+            value: number;
+            /** Format: date-time */
+            at: string;
+        };
+        PackRunStepWindow: {
+            key: string;
+            /** Format: date-time */
+            started_at: string;
+            /** Format: date-time */
+            finished_at?: string;
+            /** Format: int64 */
+            expected_ms?: number;
+            timed_out?: boolean;
+        };
+        PackRunPhaseWindow: {
+            id: components["schemas"]["RunPhase"];
+            /** @enum {string} */
+            status: "pending" | "running" | "completed" | "failed" | "skipped" | "cancelled";
+            /** Format: date-time */
+            started_at?: string;
+            /** Format: date-time */
+            finished_at?: string;
+            activities: components["schemas"]["PackRunActivityWindow"][];
+        };
+        PackRunActivityWindow: {
+            id: string;
+            title: string;
+            status: string;
+            attempt?: number;
+            /** Format: date-time */
+            started_at?: string;
+            /** Format: date-time */
+            finished_at?: string;
+        };
+        PackRunTimelineFailure: {
+            /** @enum {string} */
+            type: "platform" | "package" | "test" | "tool" | "timeout" | "canceled";
+            key: string;
+            step?: string;
+            attempt?: number;
+            /** @description What the failure's declaration names; the package's text fills its placeholders with them. */
+            params?: {
+                [key: string]: string;
+            };
+        };
+        PackRunTimelineRefusal: {
+            key: string;
+            field?: string;
+            /** @description What the refusal's declaration names; the package's text fills its placeholders with them. */
+            params?: {
+                [key: string]: string;
+            };
+        };
+        PackRenderRequest: {
+            /** @description Selected tab keys by widget path. Only published tab branches can be selected. */
+            tabs?: {
+                [key: string]: string;
+            };
+            /** Format: date-time */
+            start?: string;
+            /** Format: date-time */
+            end?: string;
+            /**
+             * @default en
+             * @enum {string}
+             */
+            locale: "en" | "ru";
+        };
+        PackRenderedPage: {
+            widget?: components["schemas"]["PackWidget"];
+            frames: components["schemas"]["PackFrameBatch"][];
+            checks: components["schemas"]["PackWidgetChecks"][];
+            texts: {
+                [key: string]: string;
+            };
+            locals: components["schemas"]["PackPageLocals"];
+            range?: components["schemas"]["PackRenderRange"];
+        };
+        /** @description Applied intersection with the observed run window. Missing when no window overlaps. */
+        PackRenderRange: {
+            /** Format: date-time */
+            start: string;
+            /** Format: date-time */
+            end: string;
+        };
+        PackPageLocals: {
+            input?: {
+                [key: string]: string;
+            };
+            label?: {
+                [key: string]: string;
+            };
+            step?: {
+                [key: string]: string;
+            };
+        };
+        PackFrameBatch: {
+            source: components["schemas"]["PackSource"];
+            /** @description Empty means the source has no data unless a status is present. */
+            frames: components["schemas"]["PackDataFrame"][];
+            /** @enum {string} */
+            status?: "unavailable" | "limit_exceeded";
+        };
+        PackDataFrame: {
+            name?: string;
+            fields: components["schemas"]["PackDataField"][];
+        };
+        PackDataField: {
+            name: string;
+            /** @enum {string} */
+            type: "number" | "time" | "string" | "boolean" | "other";
+            unit?: string;
+            labels?: {
+                [key: string]: string;
+            };
+            /** @description Column vector. Time values are Unix milliseconds; null is missing data. */
+            values: unknown[];
+        };
+        PackWidgetChecks: {
+            /** @description Surface followed by child indices or tab indices prefixed with t. */
+            path: string;
+            items: components["schemas"]["PackCheckOutcome"][];
+        };
+        PackCheckOutcome: {
+            label?: string;
+            /** @description Absent when CEL could not determine the outcome. */
+            ok?: boolean;
+        };
+        PackRatingEntry: {
+            /** @description Place inside the entry's table. */
+            rank: number;
+            /** @description Stable opaque key for the comparison table. */
+            table_id: string;
+            /** @description Values of the declared hardware partitions. */
+            partition: {
+                [key: string]: string;
+            };
+            /** @description owner/name@version of the release the run pinned. */
+            pack: string;
+            test: string;
+            /** @description The rank declaration's key. */
+            key: string;
+            measure: string;
+            /** @enum {string} */
+            aggregate: "best" | "median" | "latest";
+            unit: string;
+            /** @enum {string} */
+            better: "higher" | "lower";
+            /** @description The aggregate of the table's runs in the period; run_id is the run that holds it. */
+            value: number;
+            /** @description The median of the table's runs in the period. */
+            median: number;
+            /** @description Runs behind the entry in the period. */
+            runs: number;
+            /** Format: date-time */
+            last_run_at: string;
+            /** Format: uuid */
+            run_id: string;
+            /**
+             * Format: date-time
+             * @description When the run holding the value finished.
+             */
+            run_at: string;
+            /** @description Effective hardware class of the run (`hw_class`). */
+            class?: string;
+            /** @description Hardware fingerprint (`hw_fingerprint`). */
+            hardware?: string;
+            /** @enum {string} */
+            origin: "provisioned" | "brought";
+            provider?: string;
+            region?: string;
+            /** @description The recorded row's own labels (the measure's `by`). */
+            labels: {
+                [key: string]: string;
+            };
+            /** @description The compare_by inputs and labels with the values they had at the run; an input the launch left unset shows its declared default */
+            compare: {
+                [key: string]: string;
+            };
+            /** @description Public name of the tenant that ran it; the global rating only. */
+            tenant_name?: string;
+        };
+        PackRatingPage: {
+            data: components["schemas"]["PackRatingEntry"][];
+            meta: components["schemas"]["PageMeta"];
+        };
+        TraceEvent: {
+            /** Format: date-time */
+            at: string;
+            /** @description The event's own name (message */
+            name: string;
+            attributes: {
+                [key: string]: string;
+            };
+        };
+        TraceSpan: {
+            trace_id: string;
+            span_id: string;
+            /** @description The span it is a child of */
+            parent_id?: string;
+            /** @description Jaeger's service name of the process that recorded the span. */
+            service: string;
+            operation: string;
+            /** @description span.kind: client, server, internal, producer, consumer. */
+            kind?: string;
+            /** Format: date-time */
+            start: string;
+            duration_ms: number;
+            /** @description Allowlisted attributes only */
+            attributes: {
+                [key: string]: string;
+            };
+            events: components["schemas"]["TraceEvent"][];
+            /** @description The span carries error = true. */
+            failed: boolean;
+        };
+        RunTraceItem: {
+            trace_id: string;
+            /** Format: date-time */
+            start: string;
+            duration_ms: number;
+            services: string[];
+            spans: components["schemas"]["TraceSpan"][];
+        };
+        RunTrace: {
+            window: {
+                /** Format: date-time */
+                start: string;
+                /** Format: date-time */
+                end: string;
+                segment?: string;
+            };
+            traces: components["schemas"]["RunTraceItem"][];
+            /** @description The trace limit was reached; a narrower window may hold more. */
+            truncated: boolean;
         };
         /** @description Variation axes; the cell set is the product of tests × non-empty axes. */
         SuiteAxes: {
@@ -4828,7 +6071,7 @@ export interface components {
         };
         ScheduleTarget: {
             /** @enum {string} */
-            kind: "test" | "suite";
+            kind: "test" | "suite" | "preset" | "matrix";
             /** Format: uuid */
             id: string;
             readonly name?: string;
@@ -4853,7 +6096,7 @@ export interface components {
         };
         ScheduleRunRef: {
             /** @enum {string} */
-            kind: "run" | "suite_run";
+            kind: "run" | "suite_run" | "matrix_run";
             /** Format: uuid */
             id: string;
             name?: string;
@@ -4862,6 +6105,183 @@ export interface components {
             at: string;
             /** @description Set when the firing itself failed (e.g. the test does not fit). */
             error?: string;
+        };
+        PresetWrite: {
+            name: string;
+            description?: string;
+            /** @description owner/name@vN/key tracks stable releases; owner/name@X.Y.Z[-rc.N]/key pins a version. */
+            test: string;
+            inputs?: {
+                [key: string]: unknown;
+            };
+            bind?: components["schemas"]["PackRunBinding"];
+            /** Format: uuid */
+            provider_profile_id?: string;
+        };
+        Preset: components["schemas"]["PresetWrite"] & {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        PackResolvedTest: {
+            /** @description The exact interpreter address: owner/name@vN/X.Y.Z[-rc.N]/key. */
+            test: string;
+            closure_sha256: string;
+            manifest: components["schemas"]["PackTestManifest"];
+        };
+        PresetPage: {
+            items: components["schemas"]["Preset"][];
+            next_cursor: string | null;
+        };
+        MatrixWrite: {
+            name: string;
+            description?: string;
+            presets: string[];
+            axes?: components["schemas"]["PackMatrixAxis"][];
+        };
+        PackMatrixAxis: {
+            input: string;
+            values: unknown[];
+        };
+        PackMatrix: components["schemas"]["MatrixWrite"] & {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        MatrixPage: {
+            items: components["schemas"]["PackMatrix"][];
+            next_cursor: string | null;
+        };
+        PackMatrixCell: {
+            index: number;
+            /** Format: uuid */
+            preset_id: string;
+            inputs: {
+                [key: string]: unknown;
+            };
+            test?: string;
+            closure_sha256?: string;
+            /** Format: uuid */
+            run_id?: string;
+            /** @description Machine-readable reason the cell cannot start. */
+            refusal?: string;
+        };
+        PackMatrixRun: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            matrix_id: string;
+            name: string;
+            cells: components["schemas"]["PackMatrixCell"][];
+            /** Format: date-time */
+            created_at: string;
+        };
+        MatrixRunPage: {
+            items: components["schemas"]["PackMatrixRun"][];
+            next_cursor: string | null;
+        };
+        PackQuerySpec: {
+            /** @description The measure the answer is built of. */
+            measure: string;
+            /** @description Only the runs of this test */
+            test?: string;
+            /** @enum {string} */
+            aggregate: "best" | "median" | "latest";
+            /**
+             * @description The runs recorded inside the window
+             * @enum {string}
+             */
+            window: "7d" | "30d" | "90d" | "1y" | "all";
+            /** @description The dimensions each answer row is one combination of, in the order the columns show them. A dimension is a fact of the run — `test`, `pack`, `version`, `class`, `hardware`, `origin`, `provider`, `region` —, a label the measure recorded (`label.<key>`) or a launch input that is no secret (`input.<key>`). */
+            rows?: string[];
+            /** @description The filters: a dimension and the values it may take. A run without the fact is left out. */
+            where?: {
+                [key: string]: string[];
+            };
+        };
+        PackQueryWrite: {
+            name: string;
+            description?: string;
+            spec: components["schemas"]["PackQuerySpec"];
+        };
+        PackQuery: components["schemas"]["PackQueryWrite"] & {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        PackQueryList: {
+            items: components["schemas"]["PackQuery"][];
+        };
+        PackQueryMeasure: {
+            measure: string;
+            /** @description A test that recorded the measure */
+            test: string;
+            unit?: string;
+            /** @enum {string} */
+            better?: "higher" | "lower";
+            /** @description The recorded rows behind the measure. */
+            rows: number;
+        };
+        PackQueryLook: {
+            measure: string;
+            test?: string;
+            /** @enum {string} */
+            window: "7d" | "30d" | "90d" | "1y" | "all";
+            /** @description The query's columns and its filters' dimensions, at most six. */
+            dimensions: string[];
+        };
+        PackQueryValue: {
+            value: string;
+            rows: number;
+        };
+        PackQueryCatalog: {
+            measure: components["schemas"]["PackQueryMeasure"];
+            /** @description The launch inputs the rows carry */
+            inputs: string[];
+            /** @description The labels the rows carry */
+            labels: string[];
+            values: {
+                [key: string]: components["schemas"]["PackQueryValue"][];
+            };
+            /** @description A dimension had more values than are listed. */
+            truncated?: boolean;
+        };
+        PackQueryGroup: {
+            /** @description The group's value under each of the query's columns. */
+            key: {
+                [key: string]: string;
+            };
+            /** @description The aggregate of the group's values. */
+            value: number;
+            median: number;
+            runs: number;
+            /** Format: date-time */
+            last_run_at: string;
+            /**
+             * Format: uuid
+             * @description The run that holds the value.
+             */
+            run_id: string;
+        };
+        PackQueryResult: {
+            measure: string;
+            test?: string;
+            unit?: string;
+            /** @enum {string} */
+            better?: "higher" | "lower";
+            /** @enum {string} */
+            aggregate: "best" | "median" | "latest";
+            columns: string[];
+            rows: components["schemas"]["PackQueryGroup"][];
         };
         RatingEntry: {
             rank: number;
@@ -5033,6 +6453,38 @@ export interface components {
                 /** Format: date-time */
                 finished_at?: string;
             }[];
+            /** @description A package run's publication: the test it pinned and what its launch was given — the inputs without their secrets — and its steps. The report page comes with the scopes `metrics` and `configs`, with the words of every language beside it. Absent for a run of the old path. */
+            pack?: {
+                test: string;
+                closure_sha256?: string;
+                inputs: {
+                    [key: string]: string;
+                };
+                timeline: components["schemas"]["PackRunTimeline"];
+                /** @description The test's measures by key, as its headline numbers read them. */
+                measures: {
+                    [key: string]: {
+                        unit?: string;
+                        /** @enum {string} */
+                        better?: "higher" | "lower";
+                    };
+                };
+                /** @description The stand the run was given, as its plan named it. */
+                machines: {
+                    name: string;
+                    role: string;
+                    cpu?: number;
+                    memory_gb?: number;
+                    instance_type?: string;
+                }[];
+                page?: components["schemas"]["PackRenderedPage"];
+                /** @description The package's words, by language. */
+                texts?: {
+                    [key: string]: {
+                        [key: string]: string;
+                    };
+                };
+            };
         };
         TenantDashboard: {
             pipelines: components["schemas"]["TenantPipelines"];
@@ -5162,6 +6614,42 @@ export interface components {
             };
             content?: never;
         };
+        /** @description Saved preset. */
+        Preset: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Preset"];
+            };
+        };
+        /** @description Saved matrix. */
+        PackMatrix: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["PackMatrix"];
+            };
+        };
+        /** @description A matrix submission and its run references. */
+        PackMatrixRun: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["PackMatrixRun"];
+            };
+        };
+        /** @description The saved query. */
+        PackQuery: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["PackQuery"];
+            };
+        };
     };
     parameters: {
         /** @description Stored metric name (metrics:names). */
@@ -5201,6 +6689,17 @@ export interface components {
         schemaId: string;
         diffA: string;
         diffB: string;
+        /** @description Owner of the package line. */
+        packOwner: string;
+        /** @description Name of the package line. */
+        packName: string;
+        /** @description Only this test's ranks. */
+        packTest: string;
+        /** @description Only this rank key. */
+        packRank: string;
+        /** @description Only results measured on this hardware. Brought hardware is marked by `origin` and ranked with the rest unless filtered out. */
+        resultOrigin: "provisioned" | "brought";
+        packLibrarySearch: string;
         favoriteKind: "database" | "workload" | "test" | "run" | "suite" | "suite_run" | "schedule";
         /** @description One metric for every scenario. Absent ranks each scenario by its own benchmark's metric (the script's `rating_metric`, e.g. tpmC for TPC-C, the query geometric mean for TPC-H). */
         ratingMetric: string;
@@ -5215,7 +6714,18 @@ export interface components {
         /** @description The window a configuration's runs are taken from. 30 days by default, so runs of older engine and tool versions age out. */
         ratingPeriod: "7d" | "30d" | "90d" | "1y" | "all";
     };
-    requestBodies: never;
+    requestBodies: {
+        PresetWrite: {
+            content: {
+                "application/json": components["schemas"]["PresetWrite"];
+            };
+        };
+        MatrixWrite: {
+            content: {
+                "application/json": components["schemas"]["MatrixWrite"];
+            };
+        };
+    };
     headers: never;
     pathItems: never;
 }
@@ -6708,6 +8218,31 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
+    getPackClosure: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Tenant slug. */
+                slug: components["parameters"]["slug"];
+                sha256: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The closure document. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackClosureDocument"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
     yankPack: {
         parameters: {
             query?: never;
@@ -6889,6 +8424,225 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
+    listStands: {
+        parameters: {
+            query?: {
+                state?: components["schemas"]["StandState"];
+                sort?: "name" | "state" | "origin" | "created_at" | "keep_until";
+                order?: components["parameters"]["order"];
+                cursor?: components["parameters"]["cursor"];
+                limit?: components["parameters"]["limit"];
+            };
+            header?: never;
+            path: {
+                /** @description Tenant slug. */
+                slug: components["parameters"]["slug"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["Stand"][];
+                        meta: components["schemas"]["PageMeta"];
+                    };
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    createStand: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Tenant slug. */
+                slug: components["parameters"]["slug"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StandWrite"];
+            };
+        };
+        responses: {
+            /** @description Stand. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Stand"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getStand: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Tenant slug. */
+                slug: components["parameters"]["slug"];
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Stand. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Stand"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    deleteStand: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Tenant slug. */
+                slug: components["parameters"]["slug"];
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: components["responses"]["NoContent"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    patchStand: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Tenant slug. */
+                slug: components["parameters"]["slug"];
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StandPatch"];
+            };
+        };
+        responses: {
+            /** @description Stand. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Stand"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    releaseStand: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Tenant slug. */
+                slug: components["parameters"]["slug"];
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["StandRelease"];
+            };
+        };
+        responses: {
+            /** @description Stand. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Stand"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    addStandMachines: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Tenant slug. */
+                slug: components["parameters"]["slug"];
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StandMachines"];
+            };
+        };
+        responses: {
+            /** @description The enrollment run. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandRun"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    deployStand: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Tenant slug. */
+                slug: components["parameters"]["slug"];
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StandDeploy"];
+            };
+        };
+        responses: {
+            /** @description The deployment run. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandRun"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
     getCatalogDatabases: {
         parameters: {
             query?: never;
@@ -6962,7 +8716,6 @@ export interface operations {
     listExamples: {
         parameters: {
             query?: {
-                kind?: "database" | "workload" | "test" | "suite";
                 db_kind?: components["schemas"]["DatabaseKind"];
             };
             header?: never;
@@ -6996,25 +8749,13 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": {
-                    name?: string;
-                };
+                "application/json": components["schemas"]["ExampleClone"];
             };
         };
         responses: {
-            /** @description Created entities. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        created: components["schemas"]["Usage"][];
-                    };
-                };
-            };
+            201: components["responses"]["Preset"];
             default: components["responses"]["Problem"];
         };
     };
@@ -7033,17 +8774,17 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["LaunchOverrides"];
+                "application/json": components["schemas"]["ExampleRun"];
             };
         };
         responses: {
-            /** @description Run. */
-            201: {
+            /** @description Run admitted to the queue. */
+            202: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Run"];
+                    "application/json": components["schemas"]["PackRunReceipt"];
                 };
             };
             default: components["responses"]["Problem"];
@@ -8111,6 +9852,8 @@ export interface operations {
                 provider_profile?: string[];
                 test_id?: string;
                 suite_run_id?: string;
+                preset_id?: string;
+                matrix_run_id?: string;
                 /** @description Only runs not belonging to a suite run. */
                 standalone?: boolean;
                 trigger?: components["schemas"]["Trigger"][];
@@ -8124,8 +9867,10 @@ export interface operations {
                 duration_min?: string;
                 duration_max?: string;
                 stand_kept?: boolean;
-                /** @description Sort key. `default` puts the caller's favorites first, then live runs (pending, running, cancelling), then the newest; `order` is ignored for it. `qps`, `p50`, `p99` read the headline; `errors` sorts a run without errors as 0. Missing values sort last. */
-                sort?: "default" | "started_at" | "finished_at" | "duration" | "tps" | "qps" | "p50" | "p99" | "errors" | "status" | "name" | "db_kind" | "workload" | "topology" | "provider" | "trigger" | "author" | "created_at" | "updated_at";
+                /** @description Sort key. `default` puts the caller's favorites first, then live runs (pending, running, cancelling), then the newest; `order` is ignored for it. `qps`, `p50`, `p99` read the headline; `errors` sorts a run without errors as 0. `measure` sorts a package run by its recorded value of `measure`. Missing values sort last. */
+                sort?: "default" | "started_at" | "finished_at" | "duration" | "tps" | "qps" | "p50" | "p99" | "errors" | "status" | "name" | "db_kind" | "workload" | "topology" | "provider" | "trigger" | "author" | "created_at" | "updated_at" | "measure";
+                /** @description The measure key of a package run, when `sort` is `measure`. */
+                measure?: string;
                 order?: components["parameters"]["order"];
                 cursor?: components["parameters"]["cursor"];
                 limit?: components["parameters"]["limit"];
@@ -8149,6 +9894,64 @@ export interface operations {
                         data: components["schemas"]["Run"][];
                         meta: components["schemas"]["PageMeta"];
                     };
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    createRun: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+            };
+            path: {
+                /** @description Tenant slug. */
+                slug: components["parameters"]["slug"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PackRunInput"];
+            };
+        };
+        responses: {
+            /** @description Run accepted, including when it must wait for resources. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackRunReceipt"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    validateRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Tenant slug. */
+                slug: components["parameters"]["slug"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PackRunInput"];
+            };
+        };
+        responses: {
+            /** @description Resolved test, topology and current provider quotas. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackRunValidation"];
                 };
             };
             default: components["responses"]["Problem"];
@@ -8933,6 +10736,247 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
+    getPackRunResults: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Tenant slug. */
+                slug: components["parameters"]["slug"];
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Recorded rows; unrecorded measures do not appear. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackRunResults"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getPackRunTimeline: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Tenant slug. */
+                slug: components["parameters"]["slug"];
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Timeline of the run. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackRunTimeline"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    renderRunPage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Tenant slug. */
+                slug: components["parameters"]["slug"];
+                id: components["parameters"]["id"];
+                surface: "row" | "results" | "overview" | "sidebar" | "report" | "card" | "tile" | "compare";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PackRenderRequest"];
+            };
+        };
+        responses: {
+            /** @description Widget and data from the authorized run only. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackRenderedPage"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    renderRunsPage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Tenant slug. */
+                slug: components["parameters"]["slug"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PackRenderSetRequest"];
+            };
+        };
+        responses: {
+            /** @description The pages by test address, the runs by id. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackRenderedSet"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    renderComparisonPages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Tenant slug. */
+                slug: components["parameters"]["slug"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PackCompareRenderRequest"];
+            };
+        };
+        responses: {
+            /** @description The pages by test address, the runs by id. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackRenderedSet"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listPackRating: {
+        parameters: {
+            query: {
+                /** @description Owner of the package line. */
+                owner: components["parameters"]["packOwner"];
+                /** @description Name of the package line. */
+                name: components["parameters"]["packName"];
+                /** @description Only this test's ranks. */
+                test?: components["parameters"]["packTest"];
+                /** @description Only this rank key. */
+                rank?: components["parameters"]["packRank"];
+                /** @description The window a configuration's runs are taken from. 30 days by default, so runs of older engine and tool versions age out. */
+                period?: components["parameters"]["ratingPeriod"];
+                /** @description Only results measured on this hardware. Brought hardware is marked by `origin` and ranked with the rest unless filtered out. */
+                origin?: components["parameters"]["resultOrigin"];
+                cursor?: components["parameters"]["cursor"];
+                limit?: components["parameters"]["limit"];
+            };
+            header?: never;
+            path: {
+                /** @description Tenant slug. */
+                slug: components["parameters"]["slug"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One entry per version per table (same test, rank, row labels, compare_by and partition values); places count inside a table. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackRatingPage"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listPublicPackRating: {
+        parameters: {
+            query: {
+                /** @description Name of the package line. */
+                name: components["parameters"]["packName"];
+                /** @description Only this test's ranks. */
+                test?: components["parameters"]["packTest"];
+                /** @description Only this rank key. */
+                rank?: components["parameters"]["packRank"];
+                /** @description The window a configuration's runs are taken from. 30 days by default, so runs of older engine and tool versions age out. */
+                period?: components["parameters"]["ratingPeriod"];
+                /** @description Only results measured on this hardware. Brought hardware is marked by `origin` and ranked with the rest unless filtered out. */
+                origin?: components["parameters"]["resultOrigin"];
+                cursor?: components["parameters"]["cursor"];
+                limit?: components["parameters"]["limit"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Entries as the tenant rating, each with the public name of the tenant that ran it. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackRatingPage"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getRunTrace: {
+        parameters: {
+            query?: {
+                start?: components["parameters"]["windowStart"];
+                end?: components["parameters"]["windowEnd"];
+                /** @description Only the traces of this service (Jaeger's service name). */
+                service?: string;
+                /** @description At most this many traces. */
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                /** @description Tenant slug. */
+                slug: components["parameters"]["slug"];
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Traces in time order, each with its spans in time order. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunTrace"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
     listSuites: {
         parameters: {
             query?: {
@@ -9436,7 +11480,7 @@ export interface operations {
     listSchedules: {
         parameters: {
             query?: {
-                target_kind?: "test" | "suite";
+                target_kind?: "test" | "suite" | "preset" | "matrix";
                 enabled?: boolean;
                 sort?: "name" | "enabled" | "target" | "cron" | "next_run_at" | "last_run_at" | "created_at" | "updated_at" | "author";
                 order?: components["parameters"]["order"];
@@ -9671,6 +11715,678 @@ export interface operations {
                     };
                 };
             };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listPresets: {
+        parameters: {
+            query?: {
+                cursor?: components["parameters"]["cursor"];
+                limit?: components["parameters"]["limit"];
+                q?: components["parameters"]["packLibrarySearch"];
+            };
+            header?: never;
+            path: {
+                /** @description Tenant slug. */
+                slug: components["parameters"]["slug"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Tenant presets, newest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PresetPage"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    createPreset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Tenant slug. */
+                slug: components["parameters"]["slug"];
+            };
+            cookie?: never;
+        };
+        requestBody: components["requestBodies"]["PresetWrite"];
+        responses: {
+            201: components["responses"]["Preset"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    getPreset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Tenant slug. */
+                slug: components["parameters"]["slug"];
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["Preset"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    replacePreset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Tenant slug. */
+                slug: components["parameters"]["slug"];
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        requestBody: components["requestBodies"]["PresetWrite"];
+        responses: {
+            200: components["responses"]["Preset"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    deletePreset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Tenant slug. */
+                slug: components["parameters"]["slug"];
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: components["responses"]["NoContent"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    validatePreset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Tenant slug. */
+                slug: components["parameters"]["slug"];
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Admission preflight for the selected release. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackRunValidation"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    exportPreset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Tenant slug. */
+                slug: components["parameters"]["slug"];
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Document. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExportDocument"];
+                    "application/yaml": string;
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    diffPreset: {
+        parameters: {
+            query: {
+                against: string;
+            };
+            header?: never;
+            path: {
+                /** @description Tenant slug. */
+                slug: components["parameters"]["slug"];
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Changes. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Diff"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    importPreset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Tenant slug. */
+                slug: components["parameters"]["slug"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExportDocument"];
+                "application/yaml": string;
+            };
+        };
+        responses: {
+            201: components["responses"]["Preset"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    describePreset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Tenant slug. */
+                slug: components["parameters"]["slug"];
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What the next launch of the preset would pin. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackResolvedTest"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    launchPreset: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+            };
+            path: {
+                /** @description Tenant slug. */
+                slug: components["parameters"]["slug"];
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Run admitted to the queue. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackRunReceipt"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    clonePreset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Tenant slug. */
+                slug: components["parameters"]["slug"];
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name: string;
+                };
+            };
+        };
+        responses: {
+            201: components["responses"]["Preset"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    listMatrices: {
+        parameters: {
+            query?: {
+                cursor?: components["parameters"]["cursor"];
+                limit?: components["parameters"]["limit"];
+                q?: components["parameters"]["packLibrarySearch"];
+            };
+            header?: never;
+            path: {
+                /** @description Tenant slug. */
+                slug: components["parameters"]["slug"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Tenant matrices, newest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MatrixPage"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    createMatrix: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Tenant slug. */
+                slug: components["parameters"]["slug"];
+            };
+            cookie?: never;
+        };
+        requestBody: components["requestBodies"]["MatrixWrite"];
+        responses: {
+            201: components["responses"]["PackMatrix"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    getMatrix: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Tenant slug. */
+                slug: components["parameters"]["slug"];
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["PackMatrix"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    replaceMatrix: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Tenant slug. */
+                slug: components["parameters"]["slug"];
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        requestBody: components["requestBodies"]["MatrixWrite"];
+        responses: {
+            200: components["responses"]["PackMatrix"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    deleteMatrix: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Tenant slug. */
+                slug: components["parameters"]["slug"];
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: components["responses"]["NoContent"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    previewMatrix: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Tenant slug. */
+                slug: components["parameters"]["slug"];
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Cells in preset order crossed with the declared axes, checked against current admission without queuing. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        cells: components["schemas"]["PackMatrixCell"][];
+                    };
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    launchMatrix: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+            };
+            path: {
+                /** @description Tenant slug. */
+                slug: components["parameters"]["slug"];
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            202: components["responses"]["PackMatrixRun"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    listMatrixRuns: {
+        parameters: {
+            query?: {
+                cursor?: components["parameters"]["cursor"];
+                limit?: components["parameters"]["limit"];
+                q?: components["parameters"]["packLibrarySearch"];
+            };
+            header?: never;
+            path: {
+                /** @description Tenant slug. */
+                slug: components["parameters"]["slug"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Matrix run snapshots, newest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MatrixRunPage"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getMatrixRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Tenant slug. */
+                slug: components["parameters"]["slug"];
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["PackMatrixRun"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    cancelMatrixRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Tenant slug. */
+                slug: components["parameters"]["slug"];
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["PackMatrixRun"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    retryMatrixRun: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+            };
+            path: {
+                /** @description Tenant slug. */
+                slug: components["parameters"]["slug"];
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            202: components["responses"]["PackMatrixRun"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    listQueries: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Tenant slug. */
+                slug: components["parameters"]["slug"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The saved queries. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackQueryList"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    createQuery: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Tenant slug. */
+                slug: components["parameters"]["slug"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PackQueryWrite"];
+            };
+        };
+        responses: {
+            201: components["responses"]["PackQuery"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    listQueryMeasures: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Tenant slug. */
+                slug: components["parameters"]["slug"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The measures. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["PackQueryMeasure"][];
+                    };
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    describeQuery: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Tenant slug. */
+                slug: components["parameters"]["slug"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PackQueryLook"];
+            };
+        };
+        responses: {
+            /** @description The catalog. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackQueryCatalog"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    executeQuery: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Tenant slug. */
+                slug: components["parameters"]["slug"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PackQuerySpec"];
+            };
+        };
+        responses: {
+            /** @description The answer. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackQueryResult"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getQuery: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Tenant slug. */
+                slug: components["parameters"]["slug"];
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["PackQuery"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    replaceQuery: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Tenant slug. */
+                slug: components["parameters"]["slug"];
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PackQueryWrite"];
+            };
+        };
+        responses: {
+            200: components["responses"]["PackQuery"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    deleteQuery: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Tenant slug. */
+                slug: components["parameters"]["slug"];
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: components["responses"]["NoContent"];
             default: components["responses"]["Problem"];
         };
     };
@@ -10255,6 +12971,31 @@ export interface operations {
                         })[];
                         meta: components["schemas"]["PageMeta"];
                     };
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    adminRenderRunsPage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PackRenderSetRequest"];
+            };
+        };
+        responses: {
+            /** @description The pages by test address, the runs by id. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackRenderedSet"];
                 };
             };
             default: components["responses"]["Problem"];

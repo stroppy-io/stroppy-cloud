@@ -42,7 +42,9 @@ type subnetPool struct {
 func newSubnetPool(runs []NetworkRun) *subnetPool {
 	p := &subnetPool{}
 	for _, r := range runs {
-		var spec pipelinespec.Run
+		var spec struct {
+			Network pipelinespec.Network `json:"network"`
+		}
 		if json.Unmarshal(r.Spec, &spec) != nil {
 			continue
 		}

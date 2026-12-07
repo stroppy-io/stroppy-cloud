@@ -52,7 +52,7 @@ func TestOperationsRefuseHostileClosure(t *testing.T) {
 	_, err := h.Evaluate(context.Background(), c, pkg)
 	require.ErrorIs(t, err, path.ErrPath)
 	root := t.TempDir()
-	_, err = h.TestPackage(context.Background(), c, pkg, root)
+	_, err = h.TestPackage(context.Background(), c, pkg, root, nil)
 	require.ErrorIs(t, err, path.ErrPath)
 	entries, err := json.Marshal([]string{})
 	require.NoError(t, err)

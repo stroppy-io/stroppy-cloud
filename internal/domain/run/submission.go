@@ -13,10 +13,20 @@ import (
 // retry a forgotten historical identity: Temporal deduplication has a finite
 // retention horizon. Older ambiguous requests remain pending for investigation.
 func Submit(ctx context.Context, g Graphene, createdAt time.Time, id, pipeline string, params any, labels map[string]string) error {
+	return submitWith(ctx, g, createdAt, id, params, labels, func(ctx context.Context, id string, params any,
+		labels map[string]string,
+	) error {
+		return g.StartRun(ctx, id, pipeline, params, labels)
+	})
+}
+
+func submitWith(ctx context.Context, graphene Graphene, createdAt time.Time, runID string, params any,
+	labels map[string]string, start func(context.Context, string, any, map[string]string) error,
+) error {
 	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
 	if !createdAt.IsZero() && time.Since(createdAt) > 24*time.Hour {
-		if _, err := g.RunStatus(ctx, id); err != nil {
+		if _, err := graphene.RunStatus(ctx, runID); err != nil {
 			return fmt.Errorf("submission older than 24h requires reconciliation, automatic start disabled: %w", err)
 		}
 		return nil
@@ -25,7 +35,8 @@ func Submit(ctx context.Context, g Graphene, createdAt time.Time, id, pipeline s
 	if err != nil {
 		return err
 	}
-	return g.StartRun(ctx, id, pipeline, canonical, labels)
+
+	return start(ctx, runID, canonical, labels)
 }
 
 // canonicalParams is one byte form of the params, whoever holds them: the

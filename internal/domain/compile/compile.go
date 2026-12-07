@@ -21,6 +21,7 @@ import (
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/dbkind"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/errs"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/library"
+	"github.com/stroppy-io/stroppy-cloud/internal/domain/provider"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/run"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/topology"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/spec"
@@ -252,23 +253,7 @@ func (c *compilation) location(settings map[string]any) string {
 // --- network ----------------------------------------------------------------
 
 func (c *compilation) network() {
-	settings := map[string]any{}
-	_ = json.Unmarshal(c.in.ProviderSettings, &settings) //nolint:errcheck // baked upstream
-	n := spec.Network{CIDR: "10.130.0.0/24", AllowPublicIPs: true}
-	network, ok := settings["network"].(map[string]any)
-	if !ok {
-		network = map[string]any{}
-	}
-	// The AWS run VPC. A Yandex run joins the profile network; the queue
-	// allocates its subnets at admission (network.subnets), and the retired
-	// subnet_cidr of older profiles means nothing any more.
-	if cidr, ok := network["cidr"].(string); ok && cidr != "" {
-		n.CIDR = cidr
-	}
-	if v, ok := settings["public_ips"].(bool); ok {
-		n.AllowPublicIPs = v
-	}
-	c.out.Spec.Network = n
+	c.out.Spec.Network = provider.NetworkOf(c.in.ProviderSettings)
 }
 
 // flows: the plan's edges as security-group rules. The plan's protocol

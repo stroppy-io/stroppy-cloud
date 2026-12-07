@@ -23,7 +23,9 @@ var _ results.Repository = (*ResultRepo)(nil)
 // NewResultRepo builds the repository.
 func NewResultRepo(database tx.DB) *ResultRepo { return &ResultRepo{q: db.New(database)} }
 
-// Record writes a batch; every row is idempotent on (run, measure, labels).
+// Record writes a batch; every row is idempotent on (run, measure, labels),
+// and a replay never moves a row back in time: a value older than the
+// stored one leaves it as it is. A value without its instant is recorded now.
 func (r *ResultRepo) Record(
 	ctx context.Context, runID uuid.UUID, platform results.Platform, batch []results.Value,
 ) error {
@@ -32,7 +34,14 @@ func (r *ResultRepo) Record(
 		return err
 	}
 
+	now := time.Now().UTC()
+
 	for _, value := range batch {
+		recordedAt := value.RecordedAt
+		if recordedAt.IsZero() {
+			recordedAt = now
+		}
+
 		labels, err := json.Marshal(value.Labels)
 		if err != nil {
 			return infraf("results: labels: %v", err)
@@ -42,6 +51,7 @@ func (r *ResultRepo) Record(
 			RunID: runID, Measure: value.Measure, Value: value.Value, Unit: value.Unit, Better: value.Better, Labels: labels,
 			Class: platform.Class, Hardware: platform.Hardware, Calib: calib, Origin: platform.Origin,
 			Provider: platform.Provider, Region: platform.Region, Pack: platform.Pack, Test: platform.Test,
+			RecordedAt: recordedAt,
 		})
 		if err != nil {
 			return infraf("results: put: %v", err)

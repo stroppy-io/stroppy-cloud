@@ -71,7 +71,7 @@ export function SuiteDetailPage({
 
   if (suite.isError)
     return (
-      <Page>
+      <Page width="wide">
         <ErrorState error={suite.error} onRetry={() => void suite.refetch()} />
       </Page>
     )

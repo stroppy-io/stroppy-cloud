@@ -21,6 +21,28 @@ func (r *Run) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// UnmarshalJSON preserves exact Starlark integer inputs through the worker
+// protocol and the Graphene workflow's JSON decoder.
+func (r *PackRun) UnmarshalJSON(data []byte) error {
+	type plain PackRun
+
+	out := plain{Network: Network{AllowPublicIPs: true}}
+	dec := json.NewDecoder(bytes.NewReader(data))
+	dec.UseNumber()
+
+	if err := dec.Decode(&out); err != nil {
+		return fmt.Errorf("decode pack run: %w", err)
+	}
+
+	for k, v := range out.Inputs {
+		out.Inputs[k] = exactNumbers(v)
+	}
+
+	*r = PackRun(out)
+
+	return nil
+}
+
 // DecodeObject preserves integer precision in dynamic schema input (notably
 // uint64 seeds), while returning the concrete numeric types schemapb accepts.
 func DecodeObject(data []byte) (map[string]any, error) {

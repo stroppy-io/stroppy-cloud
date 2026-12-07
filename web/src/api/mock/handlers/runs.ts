@@ -1,4 +1,4 @@
-import type { Comparison, LaunchOverrides, Run, RunMetrics, Share } from '@api/types'
+import type { Comparison, LaunchOverrides, LibraryRun, RunMetrics, Share } from '@api/types'
 import { noContent, notFound, problem, route } from '../router'
 import { launchFromTest } from '../run-factory'
 import { sortRuns } from '../run-sort'
@@ -6,7 +6,7 @@ import { getSimulation } from '../simulation'
 import type { Test } from '../store'
 import { facet, iso, matchesSearch, multi, paginate, parseListQuery, uuid } from '../util'
 
-function filterRuns(runs: Run[], q: URLSearchParams, favorites: Set<string>): Run[] {
+function filterRuns(runs: LibraryRun[], q: URLSearchParams, favorites: Set<string>): LibraryRun[] {
   const status = multi(q, 'status')
   const kind = multi(q, 'kind')
   const provider = multi(q, 'provider_profile')
@@ -130,7 +130,7 @@ route('PATCH', '/api/v1/t/:slug/runs/:id', ({ store, params, body }) => {
     name?: string
     notes?: string
     labels?: Record<string, string>
-    rating?: Run['rating']
+    rating?: LibraryRun['rating']
   }
   if (b.name !== undefined) {
     if (!b.name.trim())
@@ -716,7 +716,9 @@ export function buildComparison(
   baseline?: string,
   deadband = 2
 ): Comparison | undefined {
-  const runs = runIds.map((id) => t.runs.find((r) => r.id === id)).filter((r): r is Run => !!r)
+  const runs = runIds
+    .map((id) => t.runs.find((r) => r.id === id))
+    .filter((r): r is LibraryRun => !!r)
   if (runs.length < 2) return undefined
   const base = runs.find((r) => r.id === baseline) ?? runs[0]
   const keys = store.catalog.metrics.filter((m) => runs.some((r) => r.result?.metrics?.[m.key]))
@@ -864,18 +866,12 @@ route('DELETE', '/api/v1/t/:slug/favorites/:kind/:id', ({ store, params }) => {
   return noContent()
 })
 
-route('POST', '/api/v1/t/:slug/examples/:exampleId:quick-run', ({ store, params, body }) => {
+route('POST', '/api/v1/t/:slug/examples/:exampleId:quick-run', ({ store, params }) => {
   const t = store.tenant(params.slug)
   if (!t) return notFound('tenant')
   const ex = store.catalog.examples.find((e) => e.id === params.exampleId)
   if (!ex) return notFound('example')
   const template = store.tenants.main.tests.find((x) => x.status === 'ready') as Test
-  const run = launchFromTest(
-    store,
-    params.slug,
-    t,
-    { ...template, id: `example:${ex.id}`, name: ex.title },
-    (body ?? {}) as LaunchOverrides
-  )
-  return { status: 201, json: run }
+  const run = launchFromTest(store, params.slug, t, { ...template, id: `example:${ex.id}` })
+  return { status: 202, json: { id: run.id, closure_sha256: 'sha256:mock' } }
 })

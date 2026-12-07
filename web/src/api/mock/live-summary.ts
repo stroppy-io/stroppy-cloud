@@ -23,7 +23,7 @@ interface SegmentPlan {
 // Every segment's warmup + duration, as the server's `segmentBudget`. Undefined when a segment
 // has no bounded length (iterations executor), so the finish is unpredictable.
 export function workloadPlan(run: Run): SegmentPlan[] | undefined {
-  const segments = (run.snapshot.workload.segments ?? []) as {
+  const segments = (run.snapshot.workload?.segments ?? []) as {
     name?: string
     warmup?: string
     run?: { duration?: string }
@@ -45,7 +45,7 @@ export function workloadPlan(run: Run): SegmentPlan[] | undefined {
 export function segmentBudgets(run: Run, fallbackMs: number): number[] {
   const plan = workloadPlan(run)
   if (plan) return plan.map((s) => s.ms)
-  const n = Math.max(1, run.snapshot.workload.segments?.length ?? 1)
+  const n = Math.max(1, run.snapshot.workload?.segments?.length ?? 1)
   return Array.from({ length: n }, () => fallbackMs / n)
 }
 

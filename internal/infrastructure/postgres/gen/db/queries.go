@@ -1123,6 +1123,500 @@ func (q *Queries) DeleteMember(ctx context.Context, arg DeleteMemberParams) (int
 	return tag.RowsAffected(), err
 }
 
+const putPresetSQL = `INSERT INTO presets (id, tenant_id, name, description, definition)
+VALUES ($1, $2, $3, $4, $5)
+RETURNING *;`
+
+type PutPresetParams struct {
+	ID          uuid.UUID
+	TenantID    uuid.UUID
+	Name        string
+	Description string
+	Definition  json.RawMessage
+}
+
+type PutPresetRow struct {
+	ID          uuid.UUID
+	TenantID    uuid.UUID
+	Name        string
+	Description string
+	Definition  json.RawMessage
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+}
+
+func (q *Queries) PutPreset(ctx context.Context, arg PutPresetParams) (PutPresetRow, error) {
+	row := q.db.QueryRow(ctx, putPresetSQL, arg.ID, arg.TenantID, arg.Name, arg.Description, arg.Definition)
+	var i PutPresetRow
+	err := row.Scan(&i.ID, &i.TenantID, &i.Name, &i.Description, &i.Definition, &i.CreatedAt, &i.UpdatedAt)
+	return i, err
+}
+
+const packPresetSQL = `SELECT * FROM presets WHERE tenant_id = $1 AND id = $2;`
+
+type PackPresetParams struct {
+	TenantID uuid.UUID
+	ID       uuid.UUID
+}
+
+type PackPresetRow struct {
+	ID          uuid.UUID
+	TenantID    uuid.UUID
+	Name        string
+	Description string
+	Definition  json.RawMessage
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+}
+
+func (q *Queries) PackPreset(ctx context.Context, arg PackPresetParams) (PackPresetRow, error) {
+	row := q.db.QueryRow(ctx, packPresetSQL, arg.TenantID, arg.ID)
+	var i PackPresetRow
+	err := row.Scan(&i.ID, &i.TenantID, &i.Name, &i.Description, &i.Definition, &i.CreatedAt, &i.UpdatedAt)
+	return i, err
+}
+
+const listPackPresetsSQL = `SELECT p.* FROM presets p
+WHERE p.tenant_id = $1
+  AND (strpos(lower(p.name), lower($2::text)) > 0
+      OR strpos(lower(p.description), lower($2::text)) > 0)
+  AND (p.created_at, p.id) < ($3::timestamptz, $4::uuid)
+ORDER BY p.created_at DESC, p.id DESC
+LIMIT $5;`
+
+type ListPackPresetsParams struct {
+	TenantID   uuid.UUID
+	Search     string
+	BeforeTime time.Time
+	BeforeID   uuid.UUID
+	PageSize   int64
+}
+
+type ListPackPresetsRow struct {
+	ID          uuid.UUID
+	TenantID    uuid.UUID
+	Name        string
+	Description string
+	Definition  json.RawMessage
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+}
+
+func (q *Queries) ListPackPresets(ctx context.Context, arg ListPackPresetsParams) ([]ListPackPresetsRow, error) {
+	rows, err := q.db.Query(ctx, listPackPresetsSQL, arg.TenantID, arg.Search, arg.BeforeTime, arg.BeforeID, arg.PageSize)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListPackPresetsRow
+	for rows.Next() {
+		var i ListPackPresetsRow
+		if err := rows.Scan(&i.ID, &i.TenantID, &i.Name, &i.Description, &i.Definition, &i.CreatedAt, &i.UpdatedAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const replacePackPresetSQL = `UPDATE presets SET name = $1, description = $2, definition = $3, updated_at = now()
+WHERE tenant_id = $4 AND id = $5 RETURNING *;`
+
+type ReplacePackPresetParams struct {
+	Name        string
+	Description string
+	Definition  json.RawMessage
+	TenantID    uuid.UUID
+	ID          uuid.UUID
+}
+
+type ReplacePackPresetRow struct {
+	ID          uuid.UUID
+	TenantID    uuid.UUID
+	Name        string
+	Description string
+	Definition  json.RawMessage
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+}
+
+func (q *Queries) ReplacePackPreset(ctx context.Context, arg ReplacePackPresetParams) (ReplacePackPresetRow, error) {
+	row := q.db.QueryRow(ctx, replacePackPresetSQL, arg.Name, arg.Description, arg.Definition, arg.TenantID, arg.ID)
+	var i ReplacePackPresetRow
+	err := row.Scan(&i.ID, &i.TenantID, &i.Name, &i.Description, &i.Definition, &i.CreatedAt, &i.UpdatedAt)
+	return i, err
+}
+
+const deletePackPresetSQL = `DELETE FROM presets WHERE tenant_id = $1 AND id = $2;`
+
+type DeletePackPresetParams struct {
+	TenantID uuid.UUID
+	ID       uuid.UUID
+}
+
+func (q *Queries) DeletePackPreset(ctx context.Context, arg DeletePackPresetParams) (int64, error) {
+	tag, err := q.db.Exec(ctx, deletePackPresetSQL, arg.TenantID, arg.ID)
+	return tag.RowsAffected(), err
+}
+
+const putMatrixSQL = `INSERT INTO matrices (id, tenant_id, name, description, definition)
+VALUES ($1, $2, $3, $4, $5)
+RETURNING *;`
+
+type PutMatrixParams struct {
+	ID          uuid.UUID
+	TenantID    uuid.UUID
+	Name        string
+	Description string
+	Definition  json.RawMessage
+}
+
+type PutMatrixRow struct {
+	ID          uuid.UUID
+	TenantID    uuid.UUID
+	Name        string
+	Description string
+	Definition  json.RawMessage
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+}
+
+func (q *Queries) PutMatrix(ctx context.Context, arg PutMatrixParams) (PutMatrixRow, error) {
+	row := q.db.QueryRow(ctx, putMatrixSQL, arg.ID, arg.TenantID, arg.Name, arg.Description, arg.Definition)
+	var i PutMatrixRow
+	err := row.Scan(&i.ID, &i.TenantID, &i.Name, &i.Description, &i.Definition, &i.CreatedAt, &i.UpdatedAt)
+	return i, err
+}
+
+const packMatrixSQL = `SELECT * FROM matrices WHERE tenant_id = $1 AND id = $2;`
+
+type PackMatrixParams struct {
+	TenantID uuid.UUID
+	ID       uuid.UUID
+}
+
+type PackMatrixRow struct {
+	ID          uuid.UUID
+	TenantID    uuid.UUID
+	Name        string
+	Description string
+	Definition  json.RawMessage
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+}
+
+func (q *Queries) PackMatrix(ctx context.Context, arg PackMatrixParams) (PackMatrixRow, error) {
+	row := q.db.QueryRow(ctx, packMatrixSQL, arg.TenantID, arg.ID)
+	var i PackMatrixRow
+	err := row.Scan(&i.ID, &i.TenantID, &i.Name, &i.Description, &i.Definition, &i.CreatedAt, &i.UpdatedAt)
+	return i, err
+}
+
+const listPackMatricesSQL = `SELECT m.* FROM matrices m
+WHERE m.tenant_id = $1
+  AND (strpos(lower(m.name), lower($2::text)) > 0
+      OR strpos(lower(m.description), lower($2::text)) > 0)
+  AND (m.created_at, m.id) < ($3::timestamptz, $4::uuid)
+ORDER BY m.created_at DESC, m.id DESC
+LIMIT $5;`
+
+type ListPackMatricesParams struct {
+	TenantID   uuid.UUID
+	Search     string
+	BeforeTime time.Time
+	BeforeID   uuid.UUID
+	PageSize   int64
+}
+
+type ListPackMatricesRow struct {
+	ID          uuid.UUID
+	TenantID    uuid.UUID
+	Name        string
+	Description string
+	Definition  json.RawMessage
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+}
+
+func (q *Queries) ListPackMatrices(ctx context.Context, arg ListPackMatricesParams) ([]ListPackMatricesRow, error) {
+	rows, err := q.db.Query(ctx, listPackMatricesSQL, arg.TenantID, arg.Search, arg.BeforeTime, arg.BeforeID, arg.PageSize)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListPackMatricesRow
+	for rows.Next() {
+		var i ListPackMatricesRow
+		if err := rows.Scan(&i.ID, &i.TenantID, &i.Name, &i.Description, &i.Definition, &i.CreatedAt, &i.UpdatedAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const replacePackMatrixSQL = `UPDATE matrices SET name = $1, description = $2, definition = $3, updated_at = now()
+WHERE tenant_id = $4 AND id = $5 RETURNING *;`
+
+type ReplacePackMatrixParams struct {
+	Name        string
+	Description string
+	Definition  json.RawMessage
+	TenantID    uuid.UUID
+	ID          uuid.UUID
+}
+
+type ReplacePackMatrixRow struct {
+	ID          uuid.UUID
+	TenantID    uuid.UUID
+	Name        string
+	Description string
+	Definition  json.RawMessage
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+}
+
+func (q *Queries) ReplacePackMatrix(ctx context.Context, arg ReplacePackMatrixParams) (ReplacePackMatrixRow, error) {
+	row := q.db.QueryRow(ctx, replacePackMatrixSQL, arg.Name, arg.Description, arg.Definition, arg.TenantID, arg.ID)
+	var i ReplacePackMatrixRow
+	err := row.Scan(&i.ID, &i.TenantID, &i.Name, &i.Description, &i.Definition, &i.CreatedAt, &i.UpdatedAt)
+	return i, err
+}
+
+const deletePackMatrixSQL = `DELETE FROM matrices WHERE tenant_id = $1 AND id = $2;`
+
+type DeletePackMatrixParams struct {
+	TenantID uuid.UUID
+	ID       uuid.UUID
+}
+
+func (q *Queries) DeletePackMatrix(ctx context.Context, arg DeletePackMatrixParams) (int64, error) {
+	tag, err := q.db.Exec(ctx, deletePackMatrixSQL, arg.TenantID, arg.ID)
+	return tag.RowsAffected(), err
+}
+
+const putMatrixRunSQL = `INSERT INTO matrix_runs (id, tenant_id, matrix_id, name, idempotency_key, snapshot)
+VALUES ($1, $2, $3, $4, $5, $6)
+ON CONFLICT (tenant_id, matrix_id, idempotency_key) DO UPDATE SET idempotency_key = EXCLUDED.idempotency_key
+RETURNING *;`
+
+type PutMatrixRunParams struct {
+	ID             uuid.UUID
+	TenantID       uuid.UUID
+	MatrixID       uuid.UUID
+	Name           string
+	IdempotencyKey string
+	Snapshot       json.RawMessage
+}
+
+type PutMatrixRunRow struct {
+	ID             uuid.UUID
+	TenantID       uuid.UUID
+	MatrixID       uuid.UUID
+	Name           string
+	IdempotencyKey string
+	Snapshot       json.RawMessage
+	CreatedAt      time.Time
+}
+
+func (q *Queries) PutMatrixRun(ctx context.Context, arg PutMatrixRunParams) (PutMatrixRunRow, error) {
+	row := q.db.QueryRow(ctx, putMatrixRunSQL, arg.ID, arg.TenantID, arg.MatrixID, arg.Name, arg.IdempotencyKey, arg.Snapshot)
+	var i PutMatrixRunRow
+	err := row.Scan(&i.ID, &i.TenantID, &i.MatrixID, &i.Name, &i.IdempotencyKey, &i.Snapshot, &i.CreatedAt)
+	return i, err
+}
+
+const packMatrixRunByKeySQL = `SELECT * FROM matrix_runs WHERE tenant_id = $1 AND matrix_id = $2 AND idempotency_key = $3;`
+
+type PackMatrixRunByKeyParams struct {
+	TenantID       uuid.UUID
+	MatrixID       uuid.UUID
+	IdempotencyKey string
+}
+
+type PackMatrixRunByKeyRow struct {
+	ID             uuid.UUID
+	TenantID       uuid.UUID
+	MatrixID       uuid.UUID
+	Name           string
+	IdempotencyKey string
+	Snapshot       json.RawMessage
+	CreatedAt      time.Time
+}
+
+func (q *Queries) PackMatrixRunByKey(ctx context.Context, arg PackMatrixRunByKeyParams) (PackMatrixRunByKeyRow, error) {
+	row := q.db.QueryRow(ctx, packMatrixRunByKeySQL, arg.TenantID, arg.MatrixID, arg.IdempotencyKey)
+	var i PackMatrixRunByKeyRow
+	err := row.Scan(&i.ID, &i.TenantID, &i.MatrixID, &i.Name, &i.IdempotencyKey, &i.Snapshot, &i.CreatedAt)
+	return i, err
+}
+
+const packMatrixRunSQL = `SELECT * FROM matrix_runs WHERE tenant_id = $1 AND id = $2;`
+
+type PackMatrixRunParams struct {
+	TenantID uuid.UUID
+	ID       uuid.UUID
+}
+
+type PackMatrixRunRow struct {
+	ID             uuid.UUID
+	TenantID       uuid.UUID
+	MatrixID       uuid.UUID
+	Name           string
+	IdempotencyKey string
+	Snapshot       json.RawMessage
+	CreatedAt      time.Time
+}
+
+func (q *Queries) PackMatrixRun(ctx context.Context, arg PackMatrixRunParams) (PackMatrixRunRow, error) {
+	row := q.db.QueryRow(ctx, packMatrixRunSQL, arg.TenantID, arg.ID)
+	var i PackMatrixRunRow
+	err := row.Scan(&i.ID, &i.TenantID, &i.MatrixID, &i.Name, &i.IdempotencyKey, &i.Snapshot, &i.CreatedAt)
+	return i, err
+}
+
+const listPackMatrixRunsSQL = `SELECT m.* FROM matrix_runs m
+WHERE m.tenant_id = $1 AND strpos(lower(m.name), lower($2::text)) > 0
+  AND (m.created_at, m.id) < ($3::timestamptz, $4::uuid)
+ORDER BY m.created_at DESC, m.id DESC
+LIMIT $5;`
+
+type ListPackMatrixRunsParams struct {
+	TenantID   uuid.UUID
+	Search     string
+	BeforeTime time.Time
+	BeforeID   uuid.UUID
+	PageSize   int64
+}
+
+type ListPackMatrixRunsRow struct {
+	ID             uuid.UUID
+	TenantID       uuid.UUID
+	MatrixID       uuid.UUID
+	Name           string
+	IdempotencyKey string
+	Snapshot       json.RawMessage
+	CreatedAt      time.Time
+}
+
+func (q *Queries) ListPackMatrixRuns(ctx context.Context, arg ListPackMatrixRunsParams) ([]ListPackMatrixRunsRow, error) {
+	rows, err := q.db.Query(ctx, listPackMatrixRunsSQL, arg.TenantID, arg.Search, arg.BeforeTime, arg.BeforeID, arg.PageSize)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListPackMatrixRunsRow
+	for rows.Next() {
+		var i ListPackMatrixRunsRow
+		if err := rows.Scan(&i.ID, &i.TenantID, &i.MatrixID, &i.Name, &i.IdempotencyKey, &i.Snapshot, &i.CreatedAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const putMatrixRunCellSQL = `INSERT INTO matrix_run_cells (matrix_run_id, cell_index, run_id)
+SELECT m.id, $1, r.id FROM matrix_runs m
+JOIN runs r ON r.tenant_id = m.tenant_id AND r.id = $2
+WHERE m.tenant_id = $3 AND m.id = $4
+ON CONFLICT (matrix_run_id, cell_index) DO UPDATE SET run_id = EXCLUDED.run_id
+WHERE matrix_run_cells.run_id = EXCLUDED.run_id;`
+
+type PutMatrixRunCellParams struct {
+	CellIndex   int32
+	RunID       uuid.UUID
+	TenantID    uuid.UUID
+	MatrixRunID uuid.UUID
+}
+
+func (q *Queries) PutMatrixRunCell(ctx context.Context, arg PutMatrixRunCellParams) (int64, error) {
+	tag, err := q.db.Exec(ctx, putMatrixRunCellSQL, arg.CellIndex, arg.RunID, arg.TenantID, arg.MatrixRunID)
+	return tag.RowsAffected(), err
+}
+
+const refuseMatrixRunCellSQL = `INSERT INTO matrix_run_cells (matrix_run_id, cell_index, refusal)
+SELECT id, $1, $2 FROM matrix_runs WHERE tenant_id = $3 AND id = $4
+ON CONFLICT (matrix_run_id, cell_index) DO UPDATE SET refusal = EXCLUDED.refusal
+WHERE matrix_run_cells.refusal = EXCLUDED.refusal;`
+
+type RefuseMatrixRunCellParams struct {
+	CellIndex   int32
+	Refusal     string
+	TenantID    uuid.UUID
+	MatrixRunID uuid.UUID
+}
+
+func (q *Queries) RefuseMatrixRunCell(ctx context.Context, arg RefuseMatrixRunCellParams) (int64, error) {
+	tag, err := q.db.Exec(ctx, refuseMatrixRunCellSQL, arg.CellIndex, arg.Refusal, arg.TenantID, arg.MatrixRunID)
+	return tag.RowsAffected(), err
+}
+
+const setMatrixRunCellSQL = `-- A retried cell takes its new outcome, whatever the old one was: a run,
+-- or no run and the refusal that says why.
+INSERT INTO matrix_run_cells (matrix_run_id, cell_index, run_id, refusal)
+SELECT m.id, $1, r.id, $2::text FROM matrix_runs m
+LEFT JOIN runs r ON r.tenant_id = m.tenant_id AND r.id = $3::uuid
+WHERE m.tenant_id = $4 AND m.id = $5
+ON CONFLICT (matrix_run_id, cell_index) DO UPDATE SET run_id = EXCLUDED.run_id, refusal = EXCLUDED.refusal;`
+
+type SetMatrixRunCellParams struct {
+	CellIndex   int32
+	Refusal     string
+	RunID       uuid.UUID
+	TenantID    uuid.UUID
+	MatrixRunID uuid.UUID
+}
+
+func (q *Queries) SetMatrixRunCell(ctx context.Context, arg SetMatrixRunCellParams) (int64, error) {
+	tag, err := q.db.Exec(ctx, setMatrixRunCellSQL, arg.CellIndex, arg.Refusal, arg.RunID, arg.TenantID, arg.MatrixRunID)
+	return tag.RowsAffected(), err
+}
+
+const packMatrixRunCellsSQL = `SELECT c.* FROM matrix_run_cells c JOIN matrix_runs m ON m.id = c.matrix_run_id
+WHERE m.tenant_id = $1 AND c.matrix_run_id = $2 ORDER BY c.cell_index;`
+
+type PackMatrixRunCellsParams struct {
+	TenantID    uuid.UUID
+	MatrixRunID uuid.UUID
+}
+
+type PackMatrixRunCellsRow struct {
+	MatrixRunID uuid.UUID
+	CellIndex   int32
+	RunID       *uuid.UUID
+	Refusal     string
+}
+
+func (q *Queries) PackMatrixRunCells(ctx context.Context, arg PackMatrixRunCellsParams) ([]PackMatrixRunCellsRow, error) {
+	rows, err := q.db.Query(ctx, packMatrixRunCellsSQL, arg.TenantID, arg.MatrixRunID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []PackMatrixRunCellsRow
+	for rows.Next() {
+		var i PackMatrixRunCellsRow
+		if err := rows.Scan(&i.MatrixRunID, &i.CellIndex, &i.RunID, &i.Refusal); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const putPackPackageSQL = `INSERT INTO pack_packages (owner, name, tenant_id)
 VALUES ($1, $2, $3)
 ON CONFLICT (owner, name) DO NOTHING;`
@@ -1220,29 +1714,30 @@ func (q *Queries) AllPackPackages(ctx context.Context) ([]AllPackPackagesRow, er
 	return items, nil
 }
 
-const putPackReleaseSQL = `INSERT INTO pack_releases (id, owner, name, version, prerelease, abi, manifest, tests, files, closure, created_by)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11);`
+const putPackReleaseSQL = `INSERT INTO pack_releases (id, owner, name, version, prerelease, abi, manifest, tests, files, closure, closure_sha256, created_by)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12);`
 
 type PutPackReleaseParams struct {
-	ID         uuid.UUID
-	Owner      string
-	Name       string
-	Version    string
-	Prerelease bool
-	Abi        int32
-	Manifest   json.RawMessage
-	Tests      json.RawMessage
-	Files      json.RawMessage
-	Closure    json.RawMessage
-	CreatedBy  *uuid.UUID
+	ID            uuid.UUID
+	Owner         string
+	Name          string
+	Version       string
+	Prerelease    bool
+	Abi           int32
+	Manifest      json.RawMessage
+	Tests         json.RawMessage
+	Files         json.RawMessage
+	Closure       json.RawMessage
+	ClosureSha256 string
+	CreatedBy     *uuid.UUID
 }
 
 func (q *Queries) PutPackRelease(ctx context.Context, arg PutPackReleaseParams) error {
-	_, err := q.db.Exec(ctx, putPackReleaseSQL, arg.ID, arg.Owner, arg.Name, arg.Version, arg.Prerelease, arg.Abi, arg.Manifest, arg.Tests, arg.Files, arg.Closure, arg.CreatedBy)
+	_, err := q.db.Exec(ctx, putPackReleaseSQL, arg.ID, arg.Owner, arg.Name, arg.Version, arg.Prerelease, arg.Abi, arg.Manifest, arg.Tests, arg.Files, arg.Closure, arg.ClosureSha256, arg.CreatedBy)
 	return err
 }
 
-const packReleaseSQL = `SELECT id, owner, name, version, prerelease, abi, manifest, tests, files, closure, created_by, created_at, yanked_at, yank_reason
+const packReleaseSQL = `SELECT id, owner, name, version, prerelease, abi, manifest, tests, files, closure, closure_sha256, created_by, created_at, yanked_at, yank_reason
 FROM pack_releases WHERE owner = $1 AND name = $2 AND version = $3;`
 
 type PackReleaseParams struct {
@@ -1252,30 +1747,61 @@ type PackReleaseParams struct {
 }
 
 type PackReleaseRow struct {
-	ID         uuid.UUID
-	Owner      string
-	Name       string
-	Version    string
-	Prerelease bool
-	Abi        int32
-	Manifest   json.RawMessage
-	Tests      json.RawMessage
-	Files      json.RawMessage
-	Closure    json.RawMessage
-	CreatedBy  *uuid.UUID
-	CreatedAt  time.Time
-	YankedAt   *time.Time
-	YankReason string
+	ID            uuid.UUID
+	Owner         string
+	Name          string
+	Version       string
+	Prerelease    bool
+	Abi           int32
+	Manifest      json.RawMessage
+	Tests         json.RawMessage
+	Files         json.RawMessage
+	Closure       json.RawMessage
+	ClosureSha256 string
+	CreatedBy     *uuid.UUID
+	CreatedAt     time.Time
+	YankedAt      *time.Time
+	YankReason    string
 }
 
 func (q *Queries) PackRelease(ctx context.Context, arg PackReleaseParams) (PackReleaseRow, error) {
 	row := q.db.QueryRow(ctx, packReleaseSQL, arg.Owner, arg.Name, arg.Version)
 	var i PackReleaseRow
-	err := row.Scan(&i.ID, &i.Owner, &i.Name, &i.Version, &i.Prerelease, &i.Abi, &i.Manifest, &i.Tests, &i.Files, &i.Closure, &i.CreatedBy, &i.CreatedAt, &i.YankedAt, &i.YankReason)
+	err := row.Scan(&i.ID, &i.Owner, &i.Name, &i.Version, &i.Prerelease, &i.Abi, &i.Manifest, &i.Tests, &i.Files, &i.Closure, &i.ClosureSha256, &i.CreatedBy, &i.CreatedAt, &i.YankedAt, &i.YankReason)
 	return i, err
 }
 
-const packReleasesSQL = `SELECT id, owner, name, version, prerelease, abi, manifest, tests, files, closure, created_by, created_at, yanked_at, yank_reason
+const packReleaseByClosureSQL = `-- The release whose closure document has this digest. The package's area is
+-- read beside it and the viewer's rule applied in Go.
+SELECT id, owner, name, version, prerelease, abi, manifest, tests, files, closure, closure_sha256, created_by, created_at, yanked_at, yank_reason
+FROM pack_releases WHERE closure_sha256 = $1;`
+
+type PackReleaseByClosureRow struct {
+	ID            uuid.UUID
+	Owner         string
+	Name          string
+	Version       string
+	Prerelease    bool
+	Abi           int32
+	Manifest      json.RawMessage
+	Tests         json.RawMessage
+	Files         json.RawMessage
+	Closure       json.RawMessage
+	ClosureSha256 string
+	CreatedBy     *uuid.UUID
+	CreatedAt     time.Time
+	YankedAt      *time.Time
+	YankReason    string
+}
+
+func (q *Queries) PackReleaseByClosure(ctx context.Context, closureSha256 string) (PackReleaseByClosureRow, error) {
+	row := q.db.QueryRow(ctx, packReleaseByClosureSQL, closureSha256)
+	var i PackReleaseByClosureRow
+	err := row.Scan(&i.ID, &i.Owner, &i.Name, &i.Version, &i.Prerelease, &i.Abi, &i.Manifest, &i.Tests, &i.Files, &i.Closure, &i.ClosureSha256, &i.CreatedBy, &i.CreatedAt, &i.YankedAt, &i.YankReason)
+	return i, err
+}
+
+const packReleasesSQL = `SELECT id, owner, name, version, prerelease, abi, manifest, tests, files, closure, closure_sha256, created_by, created_at, yanked_at, yank_reason
 FROM pack_releases WHERE owner = $1 AND name = $2 ORDER BY created_at DESC;`
 
 type PackReleasesParams struct {
@@ -1284,20 +1810,21 @@ type PackReleasesParams struct {
 }
 
 type PackReleasesRow struct {
-	ID         uuid.UUID
-	Owner      string
-	Name       string
-	Version    string
-	Prerelease bool
-	Abi        int32
-	Manifest   json.RawMessage
-	Tests      json.RawMessage
-	Files      json.RawMessage
-	Closure    json.RawMessage
-	CreatedBy  *uuid.UUID
-	CreatedAt  time.Time
-	YankedAt   *time.Time
-	YankReason string
+	ID            uuid.UUID
+	Owner         string
+	Name          string
+	Version       string
+	Prerelease    bool
+	Abi           int32
+	Manifest      json.RawMessage
+	Tests         json.RawMessage
+	Files         json.RawMessage
+	Closure       json.RawMessage
+	ClosureSha256 string
+	CreatedBy     *uuid.UUID
+	CreatedAt     time.Time
+	YankedAt      *time.Time
+	YankReason    string
 }
 
 func (q *Queries) PackReleases(ctx context.Context, arg PackReleasesParams) ([]PackReleasesRow, error) {
@@ -1309,7 +1836,7 @@ func (q *Queries) PackReleases(ctx context.Context, arg PackReleasesParams) ([]P
 	var items []PackReleasesRow
 	for rows.Next() {
 		var i PackReleasesRow
-		if err := rows.Scan(&i.ID, &i.Owner, &i.Name, &i.Version, &i.Prerelease, &i.Abi, &i.Manifest, &i.Tests, &i.Files, &i.Closure, &i.CreatedBy, &i.CreatedAt, &i.YankedAt, &i.YankReason); err != nil {
+		if err := rows.Scan(&i.ID, &i.Owner, &i.Name, &i.Version, &i.Prerelease, &i.Abi, &i.Manifest, &i.Tests, &i.Files, &i.Closure, &i.ClosureSha256, &i.CreatedBy, &i.CreatedAt, &i.YankedAt, &i.YankReason); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -1334,8 +1861,9 @@ func (q *Queries) YankPackRelease(ctx context.Context, arg YankPackReleaseParams
 	return tag.RowsAffected(), err
 }
 
-const packReleaseSummariesSQL = `-- Every release of every package, newest first: one query for the listings.
-SELECT owner, name, version, prerelease, created_at, yanked_at, yank_reason
+const packReleaseSummariesSQL = `-- Every release of every package, newest first: one query for the listings. The
+-- manifest comes along for the package's description (its latest release's).
+SELECT owner, name, version, prerelease, created_at, yanked_at, yank_reason, manifest
 FROM pack_releases ORDER BY owner, name, created_at DESC;`
 
 type PackReleaseSummariesRow struct {
@@ -1346,6 +1874,7 @@ type PackReleaseSummariesRow struct {
 	CreatedAt  time.Time
 	YankedAt   *time.Time
 	YankReason string
+	Manifest   json.RawMessage
 }
 
 func (q *Queries) PackReleaseSummaries(ctx context.Context) ([]PackReleaseSummariesRow, error) {
@@ -1357,7 +1886,7 @@ func (q *Queries) PackReleaseSummaries(ctx context.Context) ([]PackReleaseSummar
 	var items []PackReleaseSummariesRow
 	for rows.Next() {
 		var i PackReleaseSummariesRow
-		if err := rows.Scan(&i.Owner, &i.Name, &i.Version, &i.Prerelease, &i.CreatedAt, &i.YankedAt, &i.YankReason); err != nil {
+		if err := rows.Scan(&i.Owner, &i.Name, &i.Version, &i.Prerelease, &i.CreatedAt, &i.YankedAt, &i.YankReason, &i.Manifest); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -1990,31 +2519,133 @@ func (q *Queries) SetProviderSecretNames(ctx context.Context, arg SetProviderSec
 	return err
 }
 
+const tenantQueriesSQL = `-- A tenant's saved queries, newest first.
+SELECT id, tenant_id, name, description, spec, created_by, created_at, updated_at
+FROM tenant_queries WHERE tenant_id = $1
+ORDER BY created_at DESC, id DESC LIMIT $2;`
+
+type TenantQueriesParams struct {
+	TenantID uuid.UUID
+	PageSize int64
+}
+
+type TenantQueriesRow struct {
+	ID          uuid.UUID
+	TenantID    uuid.UUID
+	Name        string
+	Description string
+	Spec        json.RawMessage
+	CreatedBy   *uuid.UUID
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+}
+
+func (q *Queries) TenantQueries(ctx context.Context, arg TenantQueriesParams) ([]TenantQueriesRow, error) {
+	rows, err := q.db.Query(ctx, tenantQueriesSQL, arg.TenantID, arg.PageSize)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []TenantQueriesRow
+	for rows.Next() {
+		var i TenantQueriesRow
+		if err := rows.Scan(&i.ID, &i.TenantID, &i.Name, &i.Description, &i.Spec, &i.CreatedBy, &i.CreatedAt, &i.UpdatedAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const tenantQuerySQL = `SELECT id, tenant_id, name, description, spec, created_by, created_at, updated_at
+FROM tenant_queries WHERE tenant_id = $1 AND id = $2;`
+
+type TenantQueryParams struct {
+	TenantID uuid.UUID
+	ID       uuid.UUID
+}
+
+type TenantQueryRow struct {
+	ID          uuid.UUID
+	TenantID    uuid.UUID
+	Name        string
+	Description string
+	Spec        json.RawMessage
+	CreatedBy   *uuid.UUID
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+}
+
+func (q *Queries) TenantQuery(ctx context.Context, arg TenantQueryParams) (TenantQueryRow, error) {
+	row := q.db.QueryRow(ctx, tenantQuerySQL, arg.TenantID, arg.ID)
+	var i TenantQueryRow
+	err := row.Scan(&i.ID, &i.TenantID, &i.Name, &i.Description, &i.Spec, &i.CreatedBy, &i.CreatedAt, &i.UpdatedAt)
+	return i, err
+}
+
+const putTenantQuerySQL = `INSERT INTO tenant_queries (id, tenant_id, name, description, spec, created_by, created_at, updated_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+ON CONFLICT (id) DO UPDATE SET
+    name = EXCLUDED.name, description = EXCLUDED.description, spec = EXCLUDED.spec, updated_at = EXCLUDED.updated_at;`
+
+type PutTenantQueryParams struct {
+	ID          uuid.UUID
+	TenantID    uuid.UUID
+	Name        string
+	Description string
+	Spec        json.RawMessage
+	CreatedBy   *uuid.UUID
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+}
+
+func (q *Queries) PutTenantQuery(ctx context.Context, arg PutTenantQueryParams) error {
+	_, err := q.db.Exec(ctx, putTenantQuerySQL, arg.ID, arg.TenantID, arg.Name, arg.Description, arg.Spec, arg.CreatedBy, arg.CreatedAt, arg.UpdatedAt)
+	return err
+}
+
+const deleteTenantQuerySQL = `DELETE FROM tenant_queries WHERE tenant_id = $1 AND id = $2;`
+
+type DeleteTenantQueryParams struct {
+	TenantID uuid.UUID
+	ID       uuid.UUID
+}
+
+func (q *Queries) DeleteTenantQuery(ctx context.Context, arg DeleteTenantQueryParams) (int64, error) {
+	tag, err := q.db.Exec(ctx, deleteTenantQuerySQL, arg.TenantID, arg.ID)
+	return tag.RowsAffected(), err
+}
+
 const putRunResultSQL = `-- Idempotent on (run, measure, labels): a replayed record overwrites.
 INSERT INTO run_results (run_id, measure, value, unit, better, labels, class, hardware, calib, origin, provider, region, pack, test, recorded_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, now())
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
 ON CONFLICT (run_id, measure, labels) DO UPDATE SET
-    value = EXCLUDED.value, unit = EXCLUDED.unit, better = EXCLUDED.better, recorded_at = run_results.recorded_at;`
+    value = EXCLUDED.value, unit = EXCLUDED.unit, better = EXCLUDED.better, recorded_at = EXCLUDED.recorded_at
+WHERE EXCLUDED.recorded_at >= run_results.recorded_at;`
 
 type PutRunResultParams struct {
-	RunID    uuid.UUID
-	Measure  string
-	Value    float64
-	Unit     string
-	Better   string
-	Labels   json.RawMessage
-	Class    string
-	Hardware string
-	Calib    json.RawMessage
-	Origin   string
-	Provider string
-	Region   string
-	Pack     string
-	Test     string
+	RunID      uuid.UUID
+	Measure    string
+	Value      float64
+	Unit       string
+	Better     string
+	Labels     json.RawMessage
+	Class      string
+	Hardware   string
+	Calib      json.RawMessage
+	Origin     string
+	Provider   string
+	Region     string
+	Pack       string
+	Test       string
+	RecordedAt time.Time
 }
 
 func (q *Queries) PutRunResult(ctx context.Context, arg PutRunResultParams) error {
-	_, err := q.db.Exec(ctx, putRunResultSQL, arg.RunID, arg.Measure, arg.Value, arg.Unit, arg.Better, arg.Labels, arg.Class, arg.Hardware, arg.Calib, arg.Origin, arg.Provider, arg.Region, arg.Pack, arg.Test)
+	_, err := q.db.Exec(ctx, putRunResultSQL, arg.RunID, arg.Measure, arg.Value, arg.Unit, arg.Better, arg.Labels, arg.Class, arg.Hardware, arg.Calib, arg.Origin, arg.Provider, arg.Region, arg.Pack, arg.Test, arg.RecordedAt)
 	return err
 }
 
@@ -2166,6 +2797,153 @@ func (q *Queries) RunResult(ctx context.Context, arg RunResultParams) (RunResult
 	var i RunResultRow
 	err := row.Scan(&i.RunID, &i.Measure, &i.Value, &i.Unit, &i.Better, &i.Labels, &i.Class, &i.Hardware, &i.Calib, &i.Origin, &i.Provider, &i.Region, &i.Pack, &i.Test, &i.RecordedAt)
 	return i, err
+}
+
+const packRatingPacksSQL = `-- The versions of one package line (owner/name) with their tests that
+-- recorded rows of completed, not deleted runs inside the scope: one tenant's
+-- runs opted into the tenant rating, or the runs published to the global one.
+SELECT DISTINCT rr.pack, rr.test FROM run_results rr
+JOIN runs r ON r.id = rr.run_id
+WHERE starts_with(rr.pack, $1::text || '@')
+  AND r.deleted_at IS NULL AND r.status = 'completed'
+  AND (($2::text <> '' AND r.tenant_id::text = $2::text AND r.rating_tenant) OR ($2::text = '' AND r.rating_global))
+  AND rr.recorded_at >= $3::timestamptz
+  AND ($4::text = '' OR rr.test = $4)
+ORDER BY rr.pack, rr.test;`
+
+type PackRatingPacksParams struct {
+	Line     string
+	TenantID string
+	Since    time.Time
+	Test     string
+}
+
+type PackRatingPacksRow struct {
+	Pack string
+	Test string
+}
+
+func (q *Queries) PackRatingPacks(ctx context.Context, arg PackRatingPacksParams) ([]PackRatingPacksRow, error) {
+	rows, err := q.db.Query(ctx, packRatingPacksSQL, arg.Line, arg.TenantID, arg.Since, arg.Test)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []PackRatingPacksRow
+	for rows.Next() {
+		var i PackRatingPacksRow
+		if err := rows.Scan(&i.Pack, &i.Test); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const tenantQueryRowsSQL = `-- The recorded rows of one measure over a tenant's completed, not deleted
+-- runs inside a window, with what each run was: its labels, the platform's
+-- facts about it and the launch inputs that are no secrets. Bounded: a query
+-- over more rows is refused, not read in parts.
+SELECT rr.pack, rr.test, rr.value, rr.unit, rr.better, rr.labels, rr.class, rr.hardware, rr.origin,
+       rr.provider, rr.region, rr.run_id, rr.recorded_at, r.snapshot->'pack'->'visible_inputs' AS inputs
+FROM run_results rr
+JOIN runs r ON r.id = rr.run_id
+WHERE r.tenant_id = $1 AND r.deleted_at IS NULL AND r.status = 'completed'
+  AND rr.measure = $2 AND ($3::text = '' OR rr.test = $3)
+  AND rr.recorded_at >= $4::timestamptz
+ORDER BY rr.recorded_at, rr.run_id
+LIMIT $5;`
+
+type TenantQueryRowsParams struct {
+	TenantID uuid.UUID
+	Measure  string
+	Test     string
+	Since    time.Time
+	MaxRows  int64
+}
+
+type TenantQueryRowsRow struct {
+	Pack       string
+	Test       string
+	Value      float64
+	Unit       string
+	Better     string
+	Labels     json.RawMessage
+	Class      string
+	Hardware   string
+	Origin     string
+	Provider   string
+	Region     string
+	RunID      uuid.UUID
+	RecordedAt time.Time
+	Inputs     json.RawMessage
+}
+
+func (q *Queries) TenantQueryRows(ctx context.Context, arg TenantQueryRowsParams) ([]TenantQueryRowsRow, error) {
+	rows, err := q.db.Query(ctx, tenantQueryRowsSQL, arg.TenantID, arg.Measure, arg.Test, arg.Since, arg.MaxRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []TenantQueryRowsRow
+	for rows.Next() {
+		var i TenantQueryRowsRow
+		if err := rows.Scan(&i.Pack, &i.Test, &i.Value, &i.Unit, &i.Better, &i.Labels, &i.Class, &i.Hardware, &i.Origin, &i.Provider, &i.Region, &i.RunID, &i.RecordedAt, &i.Inputs); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const tenantQueryMeasuresSQL = `-- The measures the tenant's completed runs recorded, each with a test that
+-- recorded it, the last unit and direction they were recorded with and how
+-- many rows stand behind them.
+SELECT rr.measure, rr.test, max(rr.unit) AS unit, max(rr.better) AS better, count(*) AS runs
+FROM run_results rr
+JOIN runs r ON r.id = rr.run_id
+WHERE r.tenant_id = $1 AND r.deleted_at IS NULL AND r.status = 'completed'
+GROUP BY rr.measure, rr.test
+ORDER BY rr.measure, rr.test
+LIMIT $2;`
+
+type TenantQueryMeasuresParams struct {
+	TenantID    uuid.UUID
+	MaxMeasures int64
+}
+
+type TenantQueryMeasuresRow struct {
+	Measure string
+	Test    string
+	Unit    *string
+	Better  *string
+	Runs    int64
+}
+
+func (q *Queries) TenantQueryMeasures(ctx context.Context, arg TenantQueryMeasuresParams) ([]TenantQueryMeasuresRow, error) {
+	rows, err := q.db.Query(ctx, tenantQueryMeasuresSQL, arg.TenantID, arg.MaxMeasures)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []TenantQueryMeasuresRow
+	for rows.Next() {
+		var i TenantQueryMeasuresRow
+		if err := rows.Scan(&i.Measure, &i.Test, &i.Unit, &i.Better, &i.Runs); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const insertRunSQL = `-- created_at comes from the caller: the queue orders by it, and the cells of
@@ -3201,16 +3979,17 @@ func (q *Queries) ProfileNetworkRuns(ctx context.Context, arg ProfileNetworkRuns
 
 const setQueuedRunSpecSQL = `-- The queue writes the subnets it allocated into the spec of a run it
 -- admits, before the run is handed to Graphene.
-UPDATE runs SET run_spec = $1, updated_at = now()
-WHERE id = $2 AND status = 'pending' AND deleted_at IS NULL;`
+UPDATE runs SET run_spec = $1, pipeline_revision = $2, updated_at = now()
+WHERE id = $3 AND status = 'pending' AND deleted_at IS NULL;`
 
 type SetQueuedRunSpecParams struct {
-	RunSpec json.RawMessage
-	ID      uuid.UUID
+	RunSpec          json.RawMessage
+	PipelineRevision string
+	ID               uuid.UUID
 }
 
 func (q *Queries) SetQueuedRunSpec(ctx context.Context, arg SetQueuedRunSpecParams) (int64, error) {
-	tag, err := q.db.Exec(ctx, setQueuedRunSpecSQL, arg.RunSpec, arg.ID)
+	tag, err := q.db.Exec(ctx, setQueuedRunSpecSQL, arg.RunSpec, arg.PipelineRevision, arg.ID)
 	return tag.RowsAffected(), err
 }
 
@@ -3608,6 +4387,253 @@ func (q *Queries) AllShareSnapshots(ctx context.Context) ([]AllShareSnapshotsRow
 	for rows.Next() {
 		var i AllShareSnapshotsRow
 		if err := rows.Scan(&i.ID, &i.Snapshot, &i.CapturedAt, &i.Title); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const putStandSQL = `INSERT INTO stands (id, tenant_id, name, origin, state, labels, from_run, keep_until)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8);`
+
+type PutStandParams struct {
+	ID        uuid.UUID
+	TenantID  uuid.UUID
+	Name      string
+	Origin    string
+	State     string
+	Labels    json.RawMessage
+	FromRun   *uuid.UUID
+	KeepUntil *time.Time
+}
+
+func (q *Queries) PutStand(ctx context.Context, arg PutStandParams) error {
+	_, err := q.db.Exec(ctx, putStandSQL, arg.ID, arg.TenantID, arg.Name, arg.Origin, arg.State, arg.Labels, arg.FromRun, arg.KeepUntil)
+	return err
+}
+
+const standSQL = `SELECT id, tenant_id, name, origin, state, labels, from_run, leased_to, dirty_by, keep_until, created_at, updated_at
+FROM stands WHERE id = $1;`
+
+type StandRow struct {
+	ID        uuid.UUID
+	TenantID  uuid.UUID
+	Name      string
+	Origin    string
+	State     string
+	Labels    json.RawMessage
+	FromRun   *uuid.UUID
+	LeasedTo  *uuid.UUID
+	DirtyBy   *uuid.UUID
+	KeepUntil *time.Time
+	CreatedAt time.Time
+	UpdatedAt time.Time
+}
+
+func (q *Queries) Stand(ctx context.Context, id uuid.UUID) (StandRow, error) {
+	row := q.db.QueryRow(ctx, standSQL, id)
+	var i StandRow
+	err := row.Scan(&i.ID, &i.TenantID, &i.Name, &i.Origin, &i.State, &i.Labels, &i.FromRun, &i.LeasedTo, &i.DirtyBy, &i.KeepUntil, &i.CreatedAt, &i.UpdatedAt)
+	return i, err
+}
+
+const standByNameSQL = `SELECT id, tenant_id, name, origin, state, labels, from_run, leased_to, dirty_by, keep_until, created_at, updated_at
+FROM stands WHERE tenant_id = $1 AND name = $2;`
+
+type StandByNameParams struct {
+	TenantID uuid.UUID
+	Name     string
+}
+
+type StandByNameRow struct {
+	ID        uuid.UUID
+	TenantID  uuid.UUID
+	Name      string
+	Origin    string
+	State     string
+	Labels    json.RawMessage
+	FromRun   *uuid.UUID
+	LeasedTo  *uuid.UUID
+	DirtyBy   *uuid.UUID
+	KeepUntil *time.Time
+	CreatedAt time.Time
+	UpdatedAt time.Time
+}
+
+func (q *Queries) StandByName(ctx context.Context, arg StandByNameParams) (StandByNameRow, error) {
+	row := q.db.QueryRow(ctx, standByNameSQL, arg.TenantID, arg.Name)
+	var i StandByNameRow
+	err := row.Scan(&i.ID, &i.TenantID, &i.Name, &i.Origin, &i.State, &i.Labels, &i.FromRun, &i.LeasedTo, &i.DirtyBy, &i.KeepUntil, &i.CreatedAt, &i.UpdatedAt)
+	return i, err
+}
+
+const standsOfTenantSQL = `-- Every stand of the tenant, newest first: the listing reads the page in Go.
+SELECT id, tenant_id, name, origin, state, labels, from_run, leased_to, dirty_by, keep_until, created_at, updated_at
+FROM stands WHERE tenant_id = $1 ORDER BY created_at DESC, id;`
+
+type StandsOfTenantRow struct {
+	ID        uuid.UUID
+	TenantID  uuid.UUID
+	Name      string
+	Origin    string
+	State     string
+	Labels    json.RawMessage
+	FromRun   *uuid.UUID
+	LeasedTo  *uuid.UUID
+	DirtyBy   *uuid.UUID
+	KeepUntil *time.Time
+	CreatedAt time.Time
+	UpdatedAt time.Time
+}
+
+func (q *Queries) StandsOfTenant(ctx context.Context, tenantID uuid.UUID) ([]StandsOfTenantRow, error) {
+	rows, err := q.db.Query(ctx, standsOfTenantSQL, tenantID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []StandsOfTenantRow
+	for rows.Next() {
+		var i StandsOfTenantRow
+		if err := rows.Scan(&i.ID, &i.TenantID, &i.Name, &i.Origin, &i.State, &i.Labels, &i.FromRun, &i.LeasedTo, &i.DirtyBy, &i.KeepUntil, &i.CreatedAt, &i.UpdatedAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const updateStandSQL = `UPDATE stands SET name = $1, labels = $2, updated_at = now() WHERE id = $3;`
+
+type UpdateStandParams struct {
+	Name   string
+	Labels json.RawMessage
+	ID     uuid.UUID
+}
+
+func (q *Queries) UpdateStand(ctx context.Context, arg UpdateStandParams) error {
+	_, err := q.db.Exec(ctx, updateStandSQL, arg.Name, arg.Labels, arg.ID)
+	return err
+}
+
+const leaseStandSQL = `-- A lease lands only on a free stand: a busy one is refused by the rows.
+UPDATE stands SET state = 'busy', leased_to = $1, dirty_by = NULL, updated_at = now()
+WHERE id = $2 AND state <> 'busy';`
+
+type LeaseStandParams struct {
+	LeasedTo *uuid.UUID
+	ID       uuid.UUID
+}
+
+func (q *Queries) LeaseStand(ctx context.Context, arg LeaseStandParams) (int64, error) {
+	tag, err := q.db.Exec(ctx, leaseStandSQL, arg.LeasedTo, arg.ID)
+	return tag.RowsAffected(), err
+}
+
+const finishPackStandSQL = `UPDATE stands SET state = CASE WHEN $1::boolean OR dirty_by IS NOT NULL THEN 'dirty' ELSE 'free' END,
+       leased_to = NULL, dirty_by = CASE WHEN $1::boolean THEN $2::uuid ELSE dirty_by END,
+       updated_at = now()
+WHERE id = $3 AND leased_to = $2::uuid;`
+
+type FinishPackStandParams struct {
+	Dirty bool
+	RunID *uuid.UUID
+	ID    uuid.UUID
+}
+
+func (q *Queries) FinishPackStand(ctx context.Context, arg FinishPackStandParams) (int64, error) {
+	tag, err := q.db.Exec(ctx, finishPackStandSQL, arg.Dirty, arg.RunID, arg.ID)
+	return tag.RowsAffected(), err
+}
+
+const dirtyStandSQL = `UPDATE stands SET state = 'dirty', dirty_by = $1, updated_at = now() WHERE id = $2;`
+
+type DirtyStandParams struct {
+	DirtyBy *uuid.UUID
+	ID      uuid.UUID
+}
+
+func (q *Queries) DirtyStand(ctx context.Context, arg DirtyStandParams) error {
+	_, err := q.db.Exec(ctx, dirtyStandSQL, arg.DirtyBy, arg.ID)
+	return err
+}
+
+const releaseStandSQL = `-- The lease ends: a dirty stand stays dirty unless forgotten, any other
+-- is free again.
+UPDATE stands SET state = CASE WHEN dirty_by IS NOT NULL AND NOT $1 THEN 'dirty' ELSE 'free' END,
+       leased_to = NULL, dirty_by = CASE WHEN $1 THEN NULL ELSE dirty_by END,
+       updated_at = now()
+WHERE id = $2;`
+
+type ReleaseStandParams struct {
+	Forget *bool
+	ID     uuid.UUID
+}
+
+func (q *Queries) ReleaseStand(ctx context.Context, arg ReleaseStandParams) (int64, error) {
+	tag, err := q.db.Exec(ctx, releaseStandSQL, arg.Forget, arg.ID)
+	return tag.RowsAffected(), err
+}
+
+const freeStandSQL = `-- A stand nobody holds is free again (its lease was not taken).
+UPDATE stands SET state = 'free', leased_to = NULL, updated_at = now() WHERE id = $1;`
+
+func (q *Queries) FreeStand(ctx context.Context, id uuid.UUID) (int64, error) {
+	tag, err := q.db.Exec(ctx, freeStandSQL, id)
+	return tag.RowsAffected(), err
+}
+
+const deleteStandSQL = `DELETE FROM stands WHERE id = $1 AND state <> 'busy';`
+
+func (q *Queries) DeleteStand(ctx context.Context, id uuid.UUID) (int64, error) {
+	tag, err := q.db.Exec(ctx, deleteStandSQL, id)
+	return tag.RowsAffected(), err
+}
+
+const putStandCalibSQL = `INSERT INTO stand_calibs (stand_id, machine, version, calib, measured_at)
+VALUES ($1, $2, $3, $4, $5)
+ON CONFLICT (stand_id, machine) DO UPDATE SET version = EXCLUDED.version, calib = EXCLUDED.calib, measured_at = EXCLUDED.measured_at;`
+
+type PutStandCalibParams struct {
+	StandID    uuid.UUID
+	Machine    string
+	Version    string
+	Calib      json.RawMessage
+	MeasuredAt time.Time
+}
+
+func (q *Queries) PutStandCalib(ctx context.Context, arg PutStandCalibParams) error {
+	_, err := q.db.Exec(ctx, putStandCalibSQL, arg.StandID, arg.Machine, arg.Version, arg.Calib, arg.MeasuredAt)
+	return err
+}
+
+const standCalibsSQL = `SELECT stand_id, machine, version, calib, measured_at FROM stand_calibs WHERE stand_id = $1;`
+
+type StandCalibsRow struct {
+	StandID    uuid.UUID
+	Machine    string
+	Version    string
+	Calib      json.RawMessage
+	MeasuredAt time.Time
+}
+
+func (q *Queries) StandCalibs(ctx context.Context, standID uuid.UUID) ([]StandCalibsRow, error) {
+	rows, err := q.db.Query(ctx, standCalibsSQL, standID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []StandCalibsRow
+	for rows.Next() {
+		var i StandCalibsRow
+		if err := rows.Scan(&i.StandID, &i.Machine, &i.Version, &i.Calib, &i.MeasuredAt); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -5595,6 +6621,80 @@ func (q *Queries) ProfileRefs(ctx context.Context, arg ProfileRefsParams) ([]Pro
 	return items, rows.Err()
 }
 
+type PackRatingRowsParams struct {
+	Packs    []string
+	Test     string
+	Measure  string
+	TenantID string
+	Since    time.Time
+	Origin   string
+}
+
+type PackRatingRowsRow struct {
+	Pack       string
+	Test       string
+	Measure    string
+	Unit       string
+	Better     string
+	Value      float64
+	Labels     json.RawMessage
+	Class      string
+	Hardware   string
+	Origin     string
+	Provider   string
+	Region     string
+	RunID      uuid.UUID
+	RecordedAt time.Time
+	FinishedAt *time.Time
+	Inputs     json.RawMessage
+	TenantName string
+}
+
+func (q *Queries) PackRatingRows(ctx context.Context, arg PackRatingRowsParams) ([]PackRatingRowsRow, error) {
+	var b strings.Builder
+	var args []any
+	positions := make(map[uint32]int)
+	if positions[1] == 0 {
+		args = append(args, arg.Packs)
+		positions[1] = len(args)
+	}
+	if positions[2] == 0 {
+		args = append(args, arg.Test)
+		positions[2] = len(args)
+	}
+	if positions[3] == 0 {
+		args = append(args, arg.Measure)
+		positions[3] = len(args)
+	}
+	if positions[4] == 0 {
+		args = append(args, arg.TenantID)
+		positions[4] = len(args)
+	}
+	if positions[5] == 0 {
+		args = append(args, arg.Since)
+		positions[5] = len(args)
+	}
+	if positions[6] == 0 {
+		args = append(args, arg.Origin)
+		positions[6] = len(args)
+	}
+	b.WriteString(fmt.Sprintf("-- The recorded rows of one rank declaration over the same scope, with the\n-- launch inputs (compare_by) and the tenant of each run.\nSELECT rr.pack, rr.test, rr.measure, rr.unit, rr.better, rr.value, rr.labels, rr.class, rr.hardware, rr.origin, rr.provider, rr.region,\n       rr.run_id, rr.recorded_at, r.finished_at, r.run_spec->'inputs' AS inputs, t.name AS tenant_name\nFROM run_results rr\nJOIN runs r ON r.id = rr.run_id\nJOIN tenants t ON t.id = r.tenant_id\nWHERE rr.pack = ANY($%d::text[]) AND rr.test = $%d AND rr.measure = $%d\n  AND r.deleted_at IS NULL AND r.status = 'completed'\n  AND (($%d::text <> '' AND r.tenant_id::text = $%d::text AND r.rating_tenant) OR ($%d::text = '' AND r.rating_global))\n  AND rr.recorded_at >= $%d::timestamptz\n  AND ($%d::text = '' OR rr.origin = $%d)\nORDER BY rr.pack, rr.recorded_at, rr.run_id;", positions[1], positions[2], positions[3], positions[4], positions[4], positions[4], positions[5], positions[6], positions[6]))
+	rows, err := q.db.Query(ctx, b.String(), args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []PackRatingRowsRow
+	for rows.Next() {
+		var i PackRatingRowsRow
+		if err := rows.Scan(&i.Pack, &i.Test, &i.Measure, &i.Unit, &i.Better, &i.Value, &i.Labels, &i.Class, &i.Hardware, &i.Origin, &i.Provider, &i.Region, &i.RunID, &i.RecordedAt, &i.FinishedAt, &i.Inputs, &i.TenantName); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	return items, rows.Err()
+}
+
 type RunsOfTenantParams struct {
 	TenantID       uuid.UUID
 	Search         string
@@ -5605,6 +6705,8 @@ type RunsOfTenantParams struct {
 	Triggers       []string
 	TestID         string
 	SuiteRunID     string
+	PresetID       string
+	MatrixRunID    *string
 	Standalone     bool
 	Labels         json.RawMessage
 	StartedAfter   *time.Time
@@ -5618,6 +6720,7 @@ type RunsOfTenantParams struct {
 	SortKey        string
 	ViewerID       string
 	Desc           bool
+	Measure        string
 	Lim            int64
 	Off            int64
 }
@@ -5705,66 +6808,78 @@ func (q *Queries) RunsOfTenant(ctx context.Context, arg RunsOfTenantParams) ([]R
 		positions[9] = len(args)
 	}
 	if positions[10] == 0 {
-		args = append(args, arg.Standalone)
+		args = append(args, arg.PresetID)
 		positions[10] = len(args)
 	}
 	if positions[11] == 0 {
-		args = append(args, arg.Labels)
+		args = append(args, arg.MatrixRunID)
 		positions[11] = len(args)
 	}
 	if positions[12] == 0 {
-		args = append(args, arg.StartedAfter)
+		args = append(args, arg.Standalone)
 		positions[12] = len(args)
 	}
 	if positions[13] == 0 {
-		args = append(args, arg.StartedBefore)
+		args = append(args, arg.Labels)
 		positions[13] = len(args)
 	}
 	if positions[14] == 0 {
-		args = append(args, arg.FinishedAfter)
+		args = append(args, arg.StartedAfter)
 		positions[14] = len(args)
 	}
 	if positions[15] == 0 {
-		args = append(args, arg.FinishedBefore)
+		args = append(args, arg.StartedBefore)
 		positions[15] = len(args)
 	}
 	if positions[16] == 0 {
-		args = append(args, arg.DurationMin)
+		args = append(args, arg.FinishedAfter)
 		positions[16] = len(args)
 	}
 	if positions[17] == 0 {
-		args = append(args, arg.DurationMax)
+		args = append(args, arg.FinishedBefore)
 		positions[17] = len(args)
 	}
 	if positions[18] == 0 {
-		args = append(args, arg.StandKeptOnly)
+		args = append(args, arg.DurationMin)
 		positions[18] = len(args)
 	}
 	if positions[19] == 0 {
-		args = append(args, arg.FavoritesOf)
+		args = append(args, arg.DurationMax)
 		positions[19] = len(args)
 	}
 	if positions[20] == 0 {
-		args = append(args, arg.SortKey)
+		args = append(args, arg.StandKeptOnly)
 		positions[20] = len(args)
 	}
 	if positions[21] == 0 {
-		args = append(args, arg.ViewerID)
+		args = append(args, arg.FavoritesOf)
 		positions[21] = len(args)
 	}
 	if positions[22] == 0 {
-		args = append(args, arg.Desc)
+		args = append(args, arg.SortKey)
 		positions[22] = len(args)
 	}
 	if positions[23] == 0 {
-		args = append(args, arg.Lim)
+		args = append(args, arg.ViewerID)
 		positions[23] = len(args)
 	}
 	if positions[24] == 0 {
-		args = append(args, arg.Off)
+		args = append(args, arg.Desc)
 		positions[24] = len(args)
 	}
-	b.WriteString(fmt.Sprintf("SELECT id, tenant_id, name, status, phase, status_reason, trigger, suite_run_id, cell_id, schedule_id, parent_run_id, test_id, test_name, author_id,\n       snapshot, run_spec, summary, result, runtime_state, last_event_id, rating_tenant, rating_global, keep, keep_until, stand_kept, notes, labels,\n       graphene_namespace, graphene_run_id, pipeline_revision, tps, duration_seconds, created_at, started_at, finished_at, updated_at, deleted_at, admitted_at, queue\nFROM runs\nWHERE tenant_id = $%d AND deleted_at IS NULL\n  AND ($%d::text = '' OR name ILIKE '%%' || $%d::text || '%%' OR test_name ILIKE '%%' || $%d::text || '%%')\n  AND ($%d::text = '' OR author_id::text = $%d::text)\n  AND (COALESCE(cardinality($%d::text[]), 0) = 0 OR status = ANY($%d::text[]))\n  AND (COALESCE(cardinality($%d::text[]), 0) = 0 OR summary->>'db_kind' = ANY($%d::text[]))\n  AND (COALESCE(cardinality($%d::text[]), 0) = 0 OR summary->'provider_profile'->>'id' = ANY($%d::text[]))\n  AND (COALESCE(cardinality($%d::text[]), 0) = 0 OR trigger = ANY($%d::text[]))\n  AND ($%d::text = '' OR test_id::text = $%d::text)\n  AND ($%d::text = '' OR suite_run_id::text = $%d::text)\n  AND (NOT $%d::boolean OR suite_run_id IS NULL)\n  AND ($%d::jsonb IS NULL OR labels @> $%d::jsonb)\n  AND ($%d::timestamptz <= '1970-01-02'::timestamptz OR started_at >= $%d::timestamptz)\n  AND ($%d::timestamptz <= '1970-01-02'::timestamptz OR started_at <= $%d::timestamptz)\n  AND ($%d::timestamptz <= '1970-01-02'::timestamptz OR finished_at >= $%d::timestamptz)\n  AND ($%d::timestamptz <= '1970-01-02'::timestamptz OR finished_at <= $%d::timestamptz)\n  AND ($%d::double precision = 0 OR duration_seconds >= $%d::double precision)\n  AND ($%d::double precision = 0 OR duration_seconds <= $%d::double precision)\n  AND ($%d::boolean = false OR stand_kept)\n  AND ($%d::text = '' OR EXISTS (SELECT 1 FROM favorites f WHERE f.kind = 'run' AND f.target_id = runs.id AND f.user_id::text = $%d::text))\nORDER BY\n  -- default: the viewer's favorites, then the queue (next to start first),\n  -- then running runs, then the most recently finished.\n  CASE WHEN $%d::text = 'default' THEN EXISTS (SELECT 1 FROM favorites f WHERE f.kind = 'run' AND f.target_id = runs.id AND f.user_id::text = $%d::text) END DESC,\n  CASE WHEN $%d::text = 'default' THEN\n    CASE WHEN status = 'pending' AND admitted_at IS NULL THEN 2\n         WHEN status IN ('pending', 'running', 'cancelling') THEN 1\n         ELSE 0 END\n  END DESC,\n  CASE WHEN $%d::text = 'default' AND status = 'pending' AND admitted_at IS NULL THEN created_at END ASC,\n  CASE WHEN $%d::text = 'default' THEN finished_at END DESC NULLS FIRST,\n  CASE WHEN $%d::text = 'name' AND NOT $%d::boolean THEN name END ASC,\n  CASE WHEN $%d::text = 'name' AND $%d::boolean THEN name END DESC,\n  CASE WHEN $%d::text = 'status' AND NOT $%d::boolean THEN status END ASC,\n  CASE WHEN $%d::text = 'status' AND $%d::boolean THEN status END DESC,\n  CASE WHEN $%d::text = 'trigger' AND NOT $%d::boolean THEN trigger END ASC,\n  CASE WHEN $%d::text = 'trigger' AND $%d::boolean THEN trigger END DESC,\n  CASE WHEN $%d::text = 'db_kind' AND NOT $%d::boolean THEN summary->>'db_kind' END ASC NULLS LAST,\n  CASE WHEN $%d::text = 'db_kind' AND $%d::boolean THEN summary->>'db_kind' END DESC NULLS LAST,\n  CASE WHEN $%d::text = 'workload' AND NOT $%d::boolean THEN summary->>'workload_name' END ASC NULLS LAST,\n  CASE WHEN $%d::text = 'workload' AND $%d::boolean THEN summary->>'workload_name' END DESC NULLS LAST,\n  CASE WHEN $%d::text = 'topology' AND NOT $%d::boolean THEN summary->'topology' END ASC NULLS LAST,\n  CASE WHEN $%d::text = 'topology' AND $%d::boolean THEN summary->'topology' END DESC NULLS LAST,\n  CASE WHEN $%d::text = 'provider' AND NOT $%d::boolean THEN summary->'provider_profile'->>'name' END ASC NULLS LAST,\n  CASE WHEN $%d::text = 'provider' AND $%d::boolean THEN summary->'provider_profile'->>'name' END DESC NULLS LAST,\n  CASE WHEN $%d::text = 'author' AND NOT $%d::boolean THEN author_id::text END ASC NULLS LAST,\n  CASE WHEN $%d::text = 'author' AND $%d::boolean THEN author_id::text END DESC NULLS LAST,\n  CASE WHEN $%d::text = 'tps' AND NOT $%d::boolean THEN tps END ASC NULLS LAST,\n  CASE WHEN $%d::text = 'tps' AND $%d::boolean THEN tps END DESC NULLS LAST,\n  CASE WHEN $%d::text = 'p99' AND NOT $%d::boolean THEN (summary->'headline'->>'latency_p99_ms')::float8 END ASC NULLS LAST,\n  CASE WHEN $%d::text = 'p99' AND $%d::boolean THEN (summary->'headline'->>'latency_p99_ms')::float8 END DESC NULLS LAST,\n  CASE WHEN $%d::text = 'p50' AND NOT $%d::boolean THEN (summary->'headline'->>'latency_p50_ms')::float8 END ASC NULLS LAST,\n  CASE WHEN $%d::text = 'p50' AND $%d::boolean THEN (summary->'headline'->>'latency_p50_ms')::float8 END DESC NULLS LAST,\n  CASE WHEN $%d::text = 'qps' AND NOT $%d::boolean THEN (summary->'headline'->>'qps')::float8 END ASC NULLS LAST,\n  CASE WHEN $%d::text = 'qps' AND $%d::boolean THEN (summary->'headline'->>'qps')::float8 END DESC NULLS LAST,\n  -- A run without errors in its headline had none: it sorts as 0.\n  CASE WHEN $%d::text = 'errors' AND NOT $%d::boolean THEN COALESCE((summary->'headline'->>'errors')::float8, 0) END ASC,\n  CASE WHEN $%d::text = 'errors' AND $%d::boolean THEN COALESCE((summary->'headline'->>'errors')::float8, 0) END DESC,\n  CASE WHEN $%d::text = 'duration' AND NOT $%d::boolean THEN duration_seconds END ASC NULLS LAST,\n  CASE WHEN $%d::text = 'duration' AND $%d::boolean THEN duration_seconds END DESC NULLS LAST,\n  CASE WHEN $%d::text = 'started_at' AND NOT $%d::boolean THEN started_at END ASC NULLS LAST,\n  CASE WHEN $%d::text = 'started_at' AND $%d::boolean THEN started_at END DESC NULLS LAST,\n  CASE WHEN $%d::text = 'finished_at' AND NOT $%d::boolean THEN finished_at END ASC NULLS LAST,\n  CASE WHEN $%d::text = 'finished_at' AND $%d::boolean THEN finished_at END DESC NULLS LAST,\n  CASE WHEN $%d::text = 'updated_at' AND NOT $%d::boolean THEN updated_at END ASC,\n  CASE WHEN $%d::text = 'updated_at' AND $%d::boolean THEN updated_at END DESC,\n  CASE WHEN $%d::text = 'created_at' AND NOT $%d::boolean THEN created_at END ASC,\n  CASE WHEN $%d::text = 'created_at' AND $%d::boolean THEN created_at END DESC,\n  created_at DESC, id\nLIMIT $%d OFFSET $%d;", positions[1], positions[2], positions[2], positions[2], positions[3], positions[3], positions[4], positions[4], positions[5], positions[5], positions[6], positions[6], positions[7], positions[7], positions[8], positions[8], positions[9], positions[9], positions[10], positions[11], positions[11], positions[12], positions[12], positions[13], positions[13], positions[14], positions[14], positions[15], positions[15], positions[16], positions[16], positions[17], positions[17], positions[18], positions[19], positions[19], positions[20], positions[21], positions[20], positions[20], positions[20], positions[20], positions[22], positions[20], positions[22], positions[20], positions[22], positions[20], positions[22], positions[20], positions[22], positions[20], positions[22], positions[20], positions[22], positions[20], positions[22], positions[20], positions[22], positions[20], positions[22], positions[20], positions[22], positions[20], positions[22], positions[20], positions[22], positions[20], positions[22], positions[20], positions[22], positions[20], positions[22], positions[20], positions[22], positions[20], positions[22], positions[20], positions[22], positions[20], positions[22], positions[20], positions[22], positions[20], positions[22], positions[20], positions[22], positions[20], positions[22], positions[20], positions[22], positions[20], positions[22], positions[20], positions[22], positions[20], positions[22], positions[20], positions[22], positions[20], positions[22], positions[20], positions[22], positions[20], positions[22], positions[20], positions[22], positions[20], positions[22], positions[20], positions[22], positions[20], positions[22], positions[23], positions[24]))
+	if positions[25] == 0 {
+		args = append(args, arg.Measure)
+		positions[25] = len(args)
+	}
+	if positions[26] == 0 {
+		args = append(args, arg.Lim)
+		positions[26] = len(args)
+	}
+	if positions[27] == 0 {
+		args = append(args, arg.Off)
+		positions[27] = len(args)
+	}
+	b.WriteString(fmt.Sprintf("SELECT id, tenant_id, name, status, phase, status_reason, trigger, suite_run_id, cell_id, schedule_id, parent_run_id, test_id, test_name, author_id,\n       snapshot, run_spec, summary, result, runtime_state, last_event_id, rating_tenant, rating_global, keep, keep_until, stand_kept, notes, labels,\n       graphene_namespace, graphene_run_id, pipeline_revision, tps, duration_seconds, created_at, started_at, finished_at, updated_at, deleted_at, admitted_at, queue\nFROM runs\nWHERE tenant_id = $%d AND deleted_at IS NULL\n  AND ($%d::text = '' OR name ILIKE '%%' || $%d::text || '%%' OR test_name ILIKE '%%' || $%d::text || '%%')\n  AND ($%d::text = '' OR author_id::text = $%d::text)\n  AND (COALESCE(cardinality($%d::text[]), 0) = 0 OR status = ANY($%d::text[]))\n  AND (COALESCE(cardinality($%d::text[]), 0) = 0 OR summary->>'db_kind' = ANY($%d::text[]))\n  AND (COALESCE(cardinality($%d::text[]), 0) = 0 OR summary->'provider_profile'->>'id' = ANY($%d::text[]))\n  AND (COALESCE(cardinality($%d::text[]), 0) = 0 OR trigger = ANY($%d::text[]))\n  AND ($%d::text = '' OR test_id::text = $%d::text)\n  AND ($%d::text = '' OR suite_run_id::text = $%d::text)\n  AND ($%d::text = '' OR snapshot->'pack'->>'preset_id' = $%d::text)\n  AND ($%d::text = '' OR EXISTS (\n      SELECT 1 FROM matrix_run_cells c JOIN matrix_runs m ON m.id = c.matrix_run_id\n      WHERE m.tenant_id = runs.tenant_id AND c.matrix_run_id = NULLIF($%d::text, '')::uuid AND c.run_id = runs.id\n  ))\n  AND (NOT $%d::boolean OR suite_run_id IS NULL)\n  AND ($%d::jsonb IS NULL OR labels @> $%d::jsonb)\n  AND ($%d::timestamptz <= '1970-01-02'::timestamptz OR started_at >= $%d::timestamptz)\n  AND ($%d::timestamptz <= '1970-01-02'::timestamptz OR started_at <= $%d::timestamptz)\n  AND ($%d::timestamptz <= '1970-01-02'::timestamptz OR finished_at >= $%d::timestamptz)\n  AND ($%d::timestamptz <= '1970-01-02'::timestamptz OR finished_at <= $%d::timestamptz)\n  AND ($%d::double precision = 0 OR duration_seconds >= $%d::double precision)\n  AND ($%d::double precision = 0 OR duration_seconds <= $%d::double precision)\n  AND ($%d::boolean = false OR stand_kept)\n  AND ($%d::text = '' OR EXISTS (SELECT 1 FROM favorites f WHERE f.kind = 'run' AND f.target_id = runs.id AND f.user_id::text = $%d::text))\nORDER BY\n  -- default: the viewer's favorites, then the queue (next to start first),\n  -- then running runs, then the most recently finished.\n  CASE WHEN $%d::text = 'default' THEN EXISTS (SELECT 1 FROM favorites f WHERE f.kind = 'run' AND f.target_id = runs.id AND f.user_id::text = $%d::text) END DESC,\n  CASE WHEN $%d::text = 'default' THEN\n    CASE WHEN status = 'pending' AND admitted_at IS NULL THEN 2\n         WHEN status IN ('pending', 'running', 'cancelling') THEN 1\n         ELSE 0 END\n  END DESC,\n  CASE WHEN $%d::text = 'default' AND status = 'pending' AND admitted_at IS NULL THEN created_at END ASC,\n  CASE WHEN $%d::text = 'default' THEN finished_at END DESC NULLS FIRST,\n  CASE WHEN $%d::text = 'name' AND NOT $%d::boolean THEN name END ASC,\n  CASE WHEN $%d::text = 'name' AND $%d::boolean THEN name END DESC,\n  CASE WHEN $%d::text = 'status' AND NOT $%d::boolean THEN status END ASC,\n  CASE WHEN $%d::text = 'status' AND $%d::boolean THEN status END DESC,\n  CASE WHEN $%d::text = 'trigger' AND NOT $%d::boolean THEN trigger END ASC,\n  CASE WHEN $%d::text = 'trigger' AND $%d::boolean THEN trigger END DESC,\n  CASE WHEN $%d::text = 'db_kind' AND NOT $%d::boolean THEN summary->>'db_kind' END ASC NULLS LAST,\n  CASE WHEN $%d::text = 'db_kind' AND $%d::boolean THEN summary->>'db_kind' END DESC NULLS LAST,\n  CASE WHEN $%d::text = 'workload' AND NOT $%d::boolean THEN summary->>'workload_name' END ASC NULLS LAST,\n  CASE WHEN $%d::text = 'workload' AND $%d::boolean THEN summary->>'workload_name' END DESC NULLS LAST,\n  CASE WHEN $%d::text = 'topology' AND NOT $%d::boolean THEN summary->'topology' END ASC NULLS LAST,\n  CASE WHEN $%d::text = 'topology' AND $%d::boolean THEN summary->'topology' END DESC NULLS LAST,\n  CASE WHEN $%d::text = 'provider' AND NOT $%d::boolean THEN summary->'provider_profile'->>'name' END ASC NULLS LAST,\n  CASE WHEN $%d::text = 'provider' AND $%d::boolean THEN summary->'provider_profile'->>'name' END DESC NULLS LAST,\n  CASE WHEN $%d::text = 'author' AND NOT $%d::boolean THEN author_id::text END ASC NULLS LAST,\n  CASE WHEN $%d::text = 'author' AND $%d::boolean THEN author_id::text END DESC NULLS LAST,\n  CASE WHEN $%d::text = 'tps' AND NOT $%d::boolean THEN tps END ASC NULLS LAST,\n  CASE WHEN $%d::text = 'tps' AND $%d::boolean THEN tps END DESC NULLS LAST,\n  CASE WHEN $%d::text = 'p99' AND NOT $%d::boolean THEN (summary->'headline'->>'latency_p99_ms')::float8 END ASC NULLS LAST,\n  CASE WHEN $%d::text = 'p99' AND $%d::boolean THEN (summary->'headline'->>'latency_p99_ms')::float8 END DESC NULLS LAST,\n  CASE WHEN $%d::text = 'p50' AND NOT $%d::boolean THEN (summary->'headline'->>'latency_p50_ms')::float8 END ASC NULLS LAST,\n  CASE WHEN $%d::text = 'p50' AND $%d::boolean THEN (summary->'headline'->>'latency_p50_ms')::float8 END DESC NULLS LAST,\n  CASE WHEN $%d::text = 'qps' AND NOT $%d::boolean THEN (summary->'headline'->>'qps')::float8 END ASC NULLS LAST,\n  CASE WHEN $%d::text = 'qps' AND $%d::boolean THEN (summary->'headline'->>'qps')::float8 END DESC NULLS LAST,\n  -- A run without errors in its headline had none: it sorts as 0.\n  CASE WHEN $%d::text = 'errors' AND NOT $%d::boolean THEN COALESCE((summary->'headline'->>'errors')::float8, 0) END ASC,\n  CASE WHEN $%d::text = 'errors' AND $%d::boolean THEN COALESCE((summary->'headline'->>'errors')::float8, 0) END DESC,\n  -- A package run's recorded value of a measure; a run without it sorts last.\n  CASE WHEN $%d::text = 'measure' AND NOT $%d::boolean\n      THEN (summary->'package_measures'->($%d::text)->>'value')::float8 END ASC NULLS LAST,\n  CASE WHEN $%d::text = 'measure' AND $%d::boolean\n      THEN (summary->'package_measures'->($%d::text)->>'value')::float8 END DESC NULLS LAST,\n  CASE WHEN $%d::text = 'duration' AND NOT $%d::boolean THEN duration_seconds END ASC NULLS LAST,\n  CASE WHEN $%d::text = 'duration' AND $%d::boolean THEN duration_seconds END DESC NULLS LAST,\n  CASE WHEN $%d::text = 'started_at' AND NOT $%d::boolean THEN started_at END ASC NULLS LAST,\n  CASE WHEN $%d::text = 'started_at' AND $%d::boolean THEN started_at END DESC NULLS LAST,\n  CASE WHEN $%d::text = 'finished_at' AND NOT $%d::boolean THEN finished_at END ASC NULLS LAST,\n  CASE WHEN $%d::text = 'finished_at' AND $%d::boolean THEN finished_at END DESC NULLS LAST,\n  CASE WHEN $%d::text = 'updated_at' AND NOT $%d::boolean THEN updated_at END ASC,\n  CASE WHEN $%d::text = 'updated_at' AND $%d::boolean THEN updated_at END DESC,\n  CASE WHEN $%d::text = 'created_at' AND NOT $%d::boolean THEN created_at END ASC,\n  CASE WHEN $%d::text = 'created_at' AND $%d::boolean THEN created_at END DESC,\n  created_at DESC, id\nLIMIT $%d OFFSET $%d;", positions[1], positions[2], positions[2], positions[2], positions[3], positions[3], positions[4], positions[4], positions[5], positions[5], positions[6], positions[6], positions[7], positions[7], positions[8], positions[8], positions[9], positions[9], positions[10], positions[10], positions[11], positions[11], positions[12], positions[13], positions[13], positions[14], positions[14], positions[15], positions[15], positions[16], positions[16], positions[17], positions[17], positions[18], positions[18], positions[19], positions[19], positions[20], positions[21], positions[21], positions[22], positions[23], positions[22], positions[22], positions[22], positions[22], positions[24], positions[22], positions[24], positions[22], positions[24], positions[22], positions[24], positions[22], positions[24], positions[22], positions[24], positions[22], positions[24], positions[22], positions[24], positions[22], positions[24], positions[22], positions[24], positions[22], positions[24], positions[22], positions[24], positions[22], positions[24], positions[22], positions[24], positions[22], positions[24], positions[22], positions[24], positions[22], positions[24], positions[22], positions[24], positions[22], positions[24], positions[22], positions[24], positions[22], positions[24], positions[22], positions[24], positions[22], positions[24], positions[22], positions[24], positions[22], positions[24], positions[22], positions[24], positions[22], positions[24], positions[25], positions[22], positions[24], positions[25], positions[22], positions[24], positions[22], positions[24], positions[22], positions[24], positions[22], positions[24], positions[22], positions[24], positions[22], positions[24], positions[22], positions[24], positions[22], positions[24], positions[22], positions[24], positions[22], positions[24], positions[26], positions[27]))
 	rows, err := q.db.Query(ctx, b.String(), args...)
 	if err != nil {
 		return nil, err
@@ -5992,6 +7107,33 @@ func (q *Queries) TestRunStats(ctx context.Context, arg TestRunStatsParams) ([]T
 		items = append(items, i)
 	}
 	return items, rows.Err()
+}
+
+type LeasePackStandsParams struct {
+	TenantID uuid.UUID
+	Names    []string
+	RunID    *uuid.UUID
+}
+
+func (q *Queries) LeasePackStands(ctx context.Context, arg LeasePackStandsParams) (int64, error) {
+	var b strings.Builder
+	var args []any
+	positions := make(map[uint32]int)
+	if positions[1] == 0 {
+		args = append(args, arg.TenantID)
+		positions[1] = len(args)
+	}
+	if positions[2] == 0 {
+		args = append(args, arg.Names)
+		positions[2] = len(args)
+	}
+	if positions[3] == 0 {
+		args = append(args, arg.RunID)
+		positions[3] = len(args)
+	}
+	b.WriteString(fmt.Sprintf("-- Do not take a subset of the requested stands or clear existing dirt.\nWITH locked AS MATERIALIZED (\n    SELECT id, leased_to FROM stands\n    WHERE tenant_id = $%d AND name = ANY($%d::text[])\n    ORDER BY id FOR UPDATE\n)\nUPDATE stands SET state = 'busy', leased_to = $%d::uuid, updated_at = now()\nWHERE id IN (SELECT id FROM locked)\n  AND (SELECT count(*) FROM locked) = cardinality($%d::text[])\n  AND NOT EXISTS (SELECT 1 FROM locked WHERE leased_to IS NOT NULL AND leased_to <> $%d::uuid);", positions[1], positions[2], positions[3], positions[2], positions[3]))
+	tag, err := q.db.Exec(ctx, b.String(), args...)
+	return tag.RowsAffected(), err
 }
 
 type SuiteRunsOfTenantParams struct {

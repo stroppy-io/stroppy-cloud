@@ -1,0 +1,10 @@
+{
+  "inputs.image_tag": "Тег образа",
+  "inputs.replicas": "Реплики",
+  "inputs.haproxy": "Узлы HAProxy",
+  "inputs.main_buffers_mb": "Основные буферы OrioleDB, МБ (0 = по машине)",
+  "inputs.initdb_locale": "Локаль initdb",
+  "inputs.default_table_access_method": "OrioleDB как метод доступа к таблицам по умолчанию",
+  "inputs.init_sql": "Начальный SQL",
+  "inputs.tuning": "Тюнинг"
+}

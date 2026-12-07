@@ -30,11 +30,12 @@ type Platform struct {
 
 // Value is one measure's result of a run.
 type Value struct {
-	Measure string
-	Value   float64
-	Unit    string
-	Better  string
-	Labels  map[string]string
+	Measure    string
+	Value      float64
+	Unit       string
+	Better     string
+	Labels     map[string]string
+	RecordedAt time.Time
 }
 
 // Stored is a stored result.

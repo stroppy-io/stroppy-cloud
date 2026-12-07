@@ -1,0 +1,22 @@
+{
+  "tests.tpcds": "Запросы TPC-DS к Iceberg",
+  "tests.simple_s3": "Запись и проверка таблицы Iceberg",
+  "inputs.image": "Образ Stroppy 6.6.0",
+  "inputs.scale_factor": "Масштаб данных TPC-DS",
+  "inputs.streams": "Параллельные потоки запросов",
+  "inputs.rows": "Число строк для генерации",
+  "steps.load_data": "Загрузить и проверить 24 таблицы TPC-DS",
+  "steps.query": "Выполнить запросы TPC-DS",
+  "steps.load_and_verify": "Записать Parquet и проверить снимок Iceberg",
+  "measures.loaded_rows": "Строк загружено",
+  "measures.verified_rows": "Строк проверено",
+  "measures.query_p95": "95-й процентиль времени запросов",
+  "measures.phase_seconds": "Длительность фазы",
+  "measures.phase_rate": "Запросов в секунду",
+  "files.load_report": "Описание загруженных данных TPC-DS",
+  "files.query_report": "Время запросов TPC-DS",
+  "failures.workload_failed": "Stroppy завершился с ошибкой.",
+  "failures.report_missing": "Не удалось прочитать {file}.",
+  "failures.report_incomplete": "В {file} нет полного результата.",
+  "sections.query_results": "Время запросов TPC-DS (не балл TPC-DS)"
+}

@@ -9,6 +9,7 @@ import (
 
 	"go.starlark.net/syntax"
 
+	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/abi"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/check"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/host"
 	packpath "github.com/stroppy-io/stroppy-cloud/pipelines/pack/path"
@@ -45,6 +46,8 @@ type Workspace struct {
 	texts map[string]string
 	// parsed are the dependency files parsed on demand (workspace symbols).
 	parsed map[string]*Index
+	// stubs are the core modules' rendered stubs, by module.
+	stubs map[string]Stub
 	// Limits bound the live checks; zero means the host's defaults.
 	Limits host.Limits
 	// LogsQL validates the logs queries of the live checks (nil: every one
@@ -188,9 +191,10 @@ func (space *Workspace) depText(file string) string {
 }
 
 // Definition is where the name at pos is bound: in the same file, in
-// another package file through a load, or in a dependency's source.
+// another package file through a load, in a dependency's source, or for a
+// core primitive in its module's stub (abistub.go).
 func (space *Workspace) Definition(name string, pos syntax.Position) (Location, bool) {
-	idx, ok := space.Index(name)
+	idx, ok := space.indexed(name)
 	if !ok || idx.File == nil {
 		return Location{}, false
 	}
@@ -200,15 +204,24 @@ func (space *Workspace) Definition(name string, pos syntax.Position) (Location, 
 		return Location{}, false
 	}
 
+	if dot := dotOf(idx.File, ident); dot != nil {
+		return space.fieldDefinition(name, dot)
+	}
+
 	bound, isBound := bindingOf(ident)
 	if !isBound || bound.First == nil {
-		return Location{}, false
+		// A name bound without a load: a predeclared primitive's stub.
+		return space.primitive(ident.Name)
 	}
 
 	// A top-level name (defined or used here): its symbol knows the file.
 	if sym, found := idx.Lookup(ident.Name); found && sym.Def == bound.First {
 		if sym.Kind != KindLoaded {
 			return Location{File: name, Pos: sym.Pos}, true
+		}
+
+		if strings.HasPrefix(sym.Type, "@") {
+			return space.stubPlace(sym.Type, sym.Remote)
 		}
 
 		target, loads := space.target(name, sym)
@@ -223,17 +236,264 @@ func (space *Workspace) Definition(name string, pos syntax.Position) (Location, 
 	return Location{File: name, Pos: bound.First.NamePos}, true
 }
 
+// primitive is a core builtin's or record's def in its module's stub.
+func (space *Workspace) primitive(dotted string) (Location, bool) {
+	module, found := space.table.ModuleOf(dotted)
+	if !found {
+		return Location{}, false
+	}
+
+	return space.stubPlace(module, dotted)
+}
+
+// fieldDefinition is where the field of a dot is bound: a core builtin
+// under a record (input.int, ctx.step) in its stub; a field of a struct
+// (stroppy.release) at its keyword, jumping on to the name the keyword is
+// bound to (std's def release); an attribute of a core object
+// (primary.image, db.first) in the object type's stub.
+func (space *Workspace) fieldDefinition(name string, dot *syntax.DotExpr) (Location, bool) {
+	if def, found := space.primitive(dotName(dot)); found {
+		return def, true
+	}
+
+	if owner, found := space.owner(name, dot.X); found {
+		if def, isField := space.structField(owner, dot.Name.Name); isField {
+			return def, true
+		}
+	}
+
+	object, typed := space.typeOf(name, dot.X)
+	if !typed {
+		return Location{}, false
+	}
+
+	typ, known := space.table.ObjectType(object)
+	if !known {
+		return Location{}, false
+	}
+
+	return space.stubPlace(typ.Module, attrPlace(object, dot.Name.Name))
+}
+
+// owner is where the value a dot reads from is bound: a name's binding, a
+// nested field's (ctx.wait in ctx.wait.tcp).
+func (space *Workspace) owner(name string, expr syntax.Expr) (Location, bool) {
+	switch x := expr.(type) {
+	case *syntax.Ident:
+		return space.Definition(name, x.NamePos)
+	case *syntax.DotExpr:
+		return space.fieldDefinition(name, x)
+	default:
+		return Location{}, false
+	}
+}
+
+// structField is a field's keyword in the struct(...) assigned at a
+// binding; a keyword bound to a name jumps on to that name's definition.
+func (space *Workspace) structField(binding Location, field string) (Location, bool) {
+	idx, ok := space.indexed(binding.File)
+	if !ok || idx.File == nil {
+		return Location{}, false
+	}
+
+	call, isCall := assignedAt(idx.File, binding.Pos).(*syntax.CallExpr)
+	if !isCall || callName(call) != "struct" {
+		return Location{}, false
+	}
+
+	for _, arg := range call.Args {
+		kwarg, isKwarg := arg.(*syntax.BinaryExpr)
+		if !isKwarg || kwarg.Op != syntax.EQ {
+			continue
+		}
+
+		key, isKey := kwarg.X.(*syntax.Ident)
+		if !isKey || key.Name != field {
+			continue
+		}
+
+		if value, isName := kwarg.Y.(*syntax.Ident); isName {
+			if def, bound := space.Definition(binding.File, value.NamePos); bound {
+				return def, true
+			}
+		}
+
+		return Location{File: binding.File, Pos: key.NamePos}, true
+	}
+
+	return Location{}, false
+}
+
+// conventionType is the core object the platform hands a package's
+// functions by parameter name: run(ctx, i, st), stand(i, env).
+func conventionType(name string) (string, bool) {
+	switch name {
+	case "ctx":
+		return abi.TCtx, true
+	case "st":
+		return abi.TSt, true
+	case "env":
+		return abi.TEnv, true
+	case "i":
+		return abi.TInputs, true
+	default:
+		return "", false
+	}
+}
+
+// typeDepth bounds the chain of names and attributes typeOf follows: a
+// self-referring assignment (a = a.b) ends there instead of recursing.
+const typeDepth = 16
+
+// typeOf is the core object type an expression evaluates to, as far as
+// the file tells: a constructor's call (service(...)), a method's result
+// (db.first()), an attribute of a typed value, a name assigned one of
+// these, a parameter the platform types by its name.
+func (space *Workspace) typeOf(name string, expr syntax.Expr) (string, bool) {
+	return space.typeWithin(name, expr, typeDepth)
+}
+
+func (space *Workspace) typeWithin(name string, expr syntax.Expr, depth int) (string, bool) {
+	if depth == 0 {
+		return "", false
+	}
+
+	switch value := expr.(type) {
+	case *syntax.CallExpr:
+		if typ := space.table.ConstructorType(callName(value)); typ != "" {
+			return typ, true
+		}
+
+		method, isMethod := value.Fn.(*syntax.DotExpr)
+		if !isMethod {
+			return "", false
+		}
+
+		attr, found := space.attrWithin(name, method, depth-1)
+		if !found || attr.Type.Result == nil {
+			return "", false
+		}
+
+		return refOf(attr.Type.Result)
+	case *syntax.DotExpr:
+		attr, found := space.attrWithin(name, value, depth-1)
+		if !found || attr.Method {
+			return "", false
+		}
+
+		return refOf(attr.Type)
+	case *syntax.Ident:
+		return space.nameType(name, value, depth)
+	default:
+		return "", false
+	}
+}
+
+// nameType is the type of the value a name is assigned, or the platform's
+// type of a parameter by its name.
+func (space *Workspace) nameType(name string, ident *syntax.Ident, depth int) (string, bool) {
+	if binding, found := space.Definition(name, ident.NamePos); found {
+		if idx, ok := space.indexed(binding.File); ok && idx.File != nil {
+			if assigned := assignedAt(idx.File, binding.Pos); assigned != nil {
+				return space.typeWithin(binding.File, assigned, depth-1)
+			}
+		}
+	}
+
+	return conventionType(ident.Name)
+}
+
+// attrWithin is the core attribute a dot reads from a typed value.
+func (space *Workspace) attrWithin(name string, dot *syntax.DotExpr, depth int) (*abi.Attr, bool) {
+	object, typed := space.typeWithin(name, dot.X, depth)
+	if !typed {
+		return nil, false
+	}
+
+	typ, known := space.table.ObjectType(object)
+	if !known {
+		return nil, false
+	}
+
+	for _, attr := range typ.Attrs {
+		if attr.Name == dot.Name.Name {
+			return attr, true
+		}
+	}
+
+	return nil, false
+}
+
+// refOf is the object type a value type names: a reference, or the one
+// reference of an optional (`service | None`).
+func refOf(typ *abi.Type) (string, bool) {
+	switch typ.Kind {
+	case abi.KRef:
+		return typ.Ref, true
+	case abi.KUnion:
+		ref := ""
+
+		for _, member := range typ.Elems {
+			switch {
+			case member.Kind == abi.KNone:
+			case member.Kind == abi.KRef && ref == "":
+				ref = member.Ref
+			default:
+				return "", false
+			}
+		}
+
+		return ref, ref != ""
+	default:
+		return "", false
+	}
+}
+
+// assignedAt is the value assigned to the name bound at a position,
+// anywhere in the file (a top-level global, a local in a def); nil when
+// the name is bound otherwise (a parameter, a loop variable).
+func assignedAt(file *syntax.File, pos syntax.Position) syntax.Expr {
+	var value syntax.Expr
+
+	syntax.Walk(file, func(node syntax.Node) bool {
+		assign, isAssign := node.(*syntax.AssignStmt)
+		if !isAssign || value != nil {
+			return value == nil
+		}
+
+		// The same place, whichever parse of the file the position came from.
+		if lhs, isIdent := assign.LHS.(*syntax.Ident); isIdent && lhs.NamePos.Line == pos.Line && lhs.NamePos.Col == pos.Col {
+			value = assign.RHS
+		}
+
+		return value == nil
+	})
+
+	return value
+}
+
+// dotOf is the field access an identifier names the field of (nil when
+// the identifier is not a field name).
+func dotOf(file *syntax.File, ident *syntax.Ident) *syntax.DotExpr {
+	var found *syntax.DotExpr
+
+	syntax.Walk(file, func(node syntax.Node) bool {
+		if dot, isDot := node.(*syntax.DotExpr); isDot && dot.Name == ident {
+			found = dot
+		}
+
+		return found == nil
+	})
+
+	return found
+}
+
 // exportedDefinition is a name's binding in a file it is loaded from: a
 // package file or a dependency's.
 func (space *Workspace) exportedDefinition(target, remote string) (Location, bool) {
-	idx, ok := space.files[target]
-	if !ok {
-		src := space.depText(target)
-		if src == "" {
-			return Location{}, false
-		}
-
-		idx = Parse(space.table, target, src)
+	idx, ok := space.indexed(target)
+	if !ok || idx.File == nil {
+		return Location{}, false
 	}
 
 	if sym, found := idx.Lookup(remote); found && sym.Def != nil {
@@ -241,6 +501,55 @@ func (space *Workspace) exportedDefinition(target, remote string) (Location, boo
 	}
 
 	return Location{}, false
+}
+
+// stub is a module's rendered stub, made once per workspace.
+func (space *Workspace) stub(module string) (Stub, bool) {
+	space.mu.Lock()
+	defer space.mu.Unlock()
+
+	if rendered, found := space.stubs[module]; found {
+		return rendered, true
+	}
+
+	descriptor, found := space.table.Module(module)
+	if !found {
+		return Stub{}, false
+	}
+
+	if space.stubs == nil {
+		space.stubs = map[string]Stub{}
+	}
+
+	rendered := RenderStub(descriptor)
+	space.stubs[module] = rendered
+
+	return rendered, true
+}
+
+// stubPlace is where a name lands in its module's stub.
+func (space *Workspace) stubPlace(module, name string) (Location, bool) {
+	rendered, found := space.stub(module)
+	if !found {
+		return Location{}, false
+	}
+
+	pos, placed := rendered.Place(name)
+	if !placed {
+		return Location{}, false
+	}
+
+	return Location{File: StubFile(module), Pos: pos}, true
+}
+
+// stubText is a stub file's text ("" for any other file).
+func (space *Workspace) stubText(file string) string {
+	rendered, found := space.stub(stubModule(file))
+	if !found {
+		return ""
+	}
+
+	return rendered.Text
 }
 
 // References are every use of the name at pos across the package: the

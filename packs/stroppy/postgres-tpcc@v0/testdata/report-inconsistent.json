@@ -1,8 +1,20 @@
 {
-  "tpmc": 123456,
-  "efficiency": 90,
-  "checks": [
-    {"name": "warehouse_rows", "status": "passed"},
-    {"name": "district_balance", "status": "failed"}
+  "schema": 4,
+  "kind": "run",
+  "workload": "tpcc/tx",
+  "status": "completed",
+  "metrics": {},
+  "errors": {},
+  "workload_reports": [
+    {
+      "kind": "tpcc.compliance",
+      "schema": 1,
+      "status": "ok",
+      "data": {
+        "compliance_applicable": true,
+        "mix_compliant": false,
+        "response_compliant": true
+      }
+    }
   ]
 }

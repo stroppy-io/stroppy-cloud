@@ -1,0 +1,72 @@
+paths:
+  /api/v1/t/{slug}/runs/{id}/trace:
+    get:
+      operationId: getRunTrace
+      tags: [Runs]
+      parameters:
+        - $ref: '#/components/parameters/slug'
+        - $ref: '#/components/parameters/id'
+        - $ref: '#/components/parameters/windowStart'
+        - $ref: '#/components/parameters/windowEnd'
+        - { name: service, in: query, schema: { type: string, maxLength: 256 }, description: Only the traces of this service (Jaeger's service name). }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 50 }, description: At most this many traces. }
+      summary: Traces of the run that start inside the window, from Graphene ObserveAPI.Trace — typed spans whose attributes come from an allowlist; statements, targets, headers and everything else a span may carry are not served.
+      responses:
+        '200':
+          description: Traces in time order, each with its spans in time order.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RunTrace' }
+        default: { $ref: '#/components/responses/Problem' }
+components:
+  schemas:
+    TraceEvent:
+      type: object
+      required: [at, name, attributes]
+      properties:
+        at: { type: string, format: date-time }
+        name: { type: string, description: The event's own name (message, name or event field). }
+        attributes: { type: object, additionalProperties: { type: string } }
+    TraceSpan:
+      type: object
+      required: [trace_id, span_id, service, operation, start, duration_ms, attributes, events, failed]
+      properties:
+        trace_id: { type: string }
+        span_id: { type: string }
+        parent_id: { type: string, description: The span it is a child of, when the parent is in the answer. }
+        service: { type: string, description: Jaeger's service name of the process that recorded the span. }
+        operation: { type: string }
+        kind: { type: string, description: "span.kind: client, server, internal, producer, consumer." }
+        start: { type: string, format: date-time }
+        duration_ms: { type: number }
+        attributes: { type: object, additionalProperties: { type: string }, description: Allowlisted attributes only, each value capped. }
+        events: { type: array, items: { $ref: '#/components/schemas/TraceEvent' } }
+        failed: { type: boolean, description: The span carries error = true. }
+    RunTraceItem:
+      type: object
+      required: [trace_id, start, duration_ms, services, spans]
+      properties:
+        trace_id: { type: string }
+        start: { type: string, format: date-time }
+        duration_ms: { type: number }
+        services:
+          type: array
+          items: { type: string }
+        spans:
+          type: array
+          items: { $ref: '#/components/schemas/TraceSpan' }
+    RunTrace:
+      type: object
+      required: [window, traces, truncated]
+      properties:
+        window:
+          type: object
+          required: [start, end]
+          properties:
+            start: { type: string, format: date-time }
+            end: { type: string, format: date-time }
+            segment: { type: string }
+        traces:
+          type: array
+          items: { $ref: '#/components/schemas/RunTraceItem' }
+        truncated: { type: boolean, description: The trace limit was reached; a narrower window may hold more. }

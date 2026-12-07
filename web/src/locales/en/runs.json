@@ -1,4 +1,7 @@
 {
+  "packTest": "Package test",
+  "packDigest": "Package closure SHA-256",
+  "snapshotIncomplete": "Run snapshot is missing its database or workload",
   "title": "Runs",
   "new": "New run",
   "search": "Search runs…",
@@ -28,7 +31,9 @@
     "author": "Author",
     "labels": "Labels",
     "favorites": "Favorites only",
-    "kept": "Kept stands"
+    "kept": "Kept stands",
+    "preset": "Preset",
+    "matrixRun": "Matrix run"
   },
   "empty": {
     "title": "No runs yet",
@@ -51,8 +56,10 @@
     "events": "Events",
     "logs": "Logs",
     "metrics": "Metrics",
+    "trace": "Trace",
     "artifacts": "Artifacts",
-    "spec": "Spec"
+    "spec": "Spec",
+    "results": "Results"
   },
   "detail": {
     "triggeredBy": "How this run was started",
@@ -127,6 +134,7 @@
     "resumeFlagHint": "Turn off to provision a fresh stand instead"
   },
   "saveAsTest": {
+    "libraryOnly": "Only library runs can be saved as a test",
     "copy": "copy",
     "hint": "Creates a test with exactly the database, workload, sizes and provider this run used.",
     "name": "Test name",
@@ -154,7 +162,8 @@
     "never": "never",
     "titleField": "Title",
     "expiresAt": "Expires {{time}}",
-    "neverExpires": "This link does not expire"
+    "neverExpires": "This link does not expire",
+    "scopeHintNoConfigs": "Secrets never go into a share."
   },
   "overview": {
     "phases": "Phases",
@@ -480,7 +489,7 @@
     "points": "{{count}} points",
     "last": "last",
     "avg": "avg",
-    "liveHint": "This is the running average; the final value appears at the end",
+    "liveHint": "Latest sample in the selected window. The final result appears when the run ends.",
     "noData": "No data in this window",
     "emptyTitle": "No metrics yet",
     "emptyWaiting": "Metrics appear once the load starts.",
@@ -571,7 +580,7 @@
     }
   },
   "artifacts": {
-    "summary": "{{count}} artifacts · {{size}}",
+    "summary": "Files: {{count}} · {{size}}",
     "digest": "Digest",
     "kinds": {
       "stroppy_raw": "stroppy raw",
@@ -643,7 +652,32 @@
       "remove": "removed",
       "replace": "changed"
     },
-    "shareTitle": "Comparison of {{count}} runs"
+    "shareTitle": "Comparison of {{count}} runs",
+    "pages": "The test pages over the runs",
+    "pagesHint": "The test's own comparison page: each chart overlays the runs' series; a stat and the checks show every run, with its difference from the baseline."
+  },
+  "trace": {
+    "empty": "No traces start in this window",
+    "truncated": "Showing at most {{limit}} traces. Narrow the window or pick a service.",
+    "service": "Service",
+    "allServices": "All services",
+    "search": "Search operation, span or service",
+    "attributes": "Attributes",
+    "events": "Events",
+    "logs": "Logs of this span",
+    "metrics": "Metrics of this span",
+    "phases": "Run phases",
+    "details": {
+      "title": "Span",
+      "span": "Span ID",
+      "parent": "Parent",
+      "started": "Started"
+    },
+    "stats": {
+      "duration": "Duration",
+      "spans": "Spans",
+      "errors": "Errors"
+    }
   },
   "telemetry": {
     "refresh": "Auto-refresh",
@@ -651,6 +685,7 @@
       "wholeRun": "Whole run",
       "workload": "Workload phase",
       "segment": "Segment {{name}}",
+      "step": "Step: {{name}}",
       "last5m": "Last 5 minutes",
       "last15m": "Last 15 minutes",
       "last30m": "Last 30 minutes",
@@ -679,6 +714,7 @@
     "segments_one": "{{count}} segment",
     "segments_other": "{{count}} segments",
     "vus": "{{count}} VU",
+    "qpsTrend": "Queries per second over time",
     "errors_one": "{{count}} error",
     "errors_other": "{{count}} errors",
     "notStarted": "never started"
@@ -703,6 +739,7 @@
     "provider": "The provider is not ready ({{detail}})",
     "hint": "The run starts by itself once there is room. Runs behind it that fit may start first.",
     "suspended": "A platform admin suspended the tenant",
+    "stand_leased": "Waiting for another run to release the stand",
     "subnets": "No free addresses in the provider network range {{detail}}: waiting for other runs to end"
   },
   "stage": {
@@ -721,5 +758,16 @@
       "iterations": "iterations",
       "refresh_pairs": "refresh pairs"
     }
+  },
+  "pack": {
+    "stepRemaining": "Estimated time left: {{time}}",
+    "alertCount": "Alerts: {{count}}",
+    "alertSample": "Measured value: {{value}}",
+    "steps": "Steps",
+    "noSteps": "No step has started yet",
+    "refusal": "The test refused to start",
+    "stepTimeout": "Timed out",
+    "expected": "expected {{duration}}",
+    "stepWindow": "Window of this step"
   }
 }

@@ -148,6 +148,33 @@ func (s *Service) CreateService(ctx context.Context, actor auth.Actor, tenantID 
 	return s.mint(ctx, Token{Kind: KindService, Name: name, TenantID: tenantID, TenantSlug: slug, Role: role, ExpiresAt: expires})
 }
 
+// MintRun mints a pack run's registry token: a service token of the tenant
+// with the viewer role, named after the run and expiring with it. The
+// server mints it for itself when it prepares a run; the registry then
+// answers the run what the tenant sees, nothing more.
+func (s *Service) MintRun(
+	ctx context.Context, tenantID uuid.UUID, slug, runID string, expires time.Time,
+) (Created, error) {
+	return s.mint(ctx, Token{
+		Kind: KindService, Name: "run " + runID, TenantID: tenantID, TenantSlug: slug, Role: "viewer", ExpiresAt: &expires,
+	})
+}
+
+// RevokeRun revokes a token the server minted itself (a run's): the
+// preparation that minted it failed after the mint.
+func (s *Service) RevokeRun(ctx context.Context, tenantID, tokenID uuid.UUID) error {
+	ok, err := s.repo.Revoke(ctx, tokenID, nil, &tenantID)
+	if err != nil {
+		return err
+	}
+
+	if !ok {
+		return errs.NotFound(tokenTarget).Because("token_not_found")
+	}
+
+	return nil
+}
+
 // CreateCI mints a CI token for the shared package scope: a platform
 // admin's call, the secret shown once.
 func (s *Service) CreateCI(ctx context.Context, actor auth.Actor, name string, expires *time.Time) (Created, error) {

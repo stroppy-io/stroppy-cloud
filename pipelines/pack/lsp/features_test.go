@@ -23,7 +23,52 @@ func sessionOf(tb testing.TB, pkg string) (*Session, *Workspace) {
 
 	ws, _ := fixture(tb, pkg)
 
-	return &Session{ws: ws, Root: "/p"}, ws
+	return &Session{ws: ws, Root: "/p", Deps: Layout{Root: "/d", Versioned: true, Stubs: "/abi"}}, ws
+}
+
+// A dependency's file is a document under its module's directory of the
+// layout, both ways: a definition there opens it, and a request from it
+// is answered for that file.
+func TestDependencyDocuments(t *testing.T) {
+	t.Parallel()
+
+	s, ws := sessionOf(t, "stroppy/postgres-tpcc")
+	file := "stroppy/std@v0/stroppy.star"
+	document := uri.File("/d/stroppy/std@v0/0.12.0/stroppy.star")
+
+	require.Equal(t, document, s.docURI(file))
+	require.Equal(t, file, s.path(document))
+	require.Equal(t, "tpcc.star", s.path(uri.File("/p/tpcc.star")))
+	require.Equal(t, uri.File("/p/tpcc.star"), s.docURI("tpcc.star"))
+
+	texts := map[string]string{"tpcc.star": ws.Text("tpcc.star")}
+	field := find(t, texts, "tpcc.star", "release", 11)
+	result, err := s.Definition(context.Background(), &protocol.DefinitionParams{
+		TextDocumentPositionParams: at("tpcc.star", field.Line, field.Col),
+	})
+	require.NoError(t, err)
+
+	locations, isSlice := result.(protocol.LocationSlice)
+	require.True(t, isSlice)
+	require.Len(t, locations, 1)
+	require.Equal(t, document, locations[0].URI)
+	definitionLine := uint32(sourceLine(t, ws.depText(file), "def release(") - 1)
+	require.Equal(t, definitionLine, locations[0].Range.Start.Line)
+
+	bindingLine := sourceLine(t, ws.depText(file), "release = release,")
+	inside, err := s.Definition(context.Background(), &protocol.DefinitionParams{
+		TextDocumentPositionParams: protocol.TextDocumentPositionParams{
+			TextDocument: protocol.TextDocumentIdentifier{URI: document},
+			Position:     protocol.Position{Line: uint32(bindingLine - 1), Character: uint32(strings.LastIndex(nthLine(ws.depText(file), bindingLine), "release"))},
+		},
+	})
+	require.NoError(t, err)
+
+	onward, isSlice := inside.(protocol.LocationSlice)
+	require.True(t, isSlice)
+	require.Len(t, onward, 1)
+	require.Equal(t, document, onward[0].URI)
+	require.Equal(t, definitionLine, onward[0].Range.Start.Line)
 }
 
 func at(file string, line, col int32) protocol.TextDocumentPositionParams {
@@ -52,7 +97,7 @@ func TestDocumentLinksOfLoads(t *testing.T) {
 		targets = append(targets, link.Target.FsPath())
 	}
 
-	require.Contains(t, targets, "/p/stroppy/std@v0/stroppy.star")
+	require.Contains(t, targets, "/d/stroppy/std@v0/0.12.0/stroppy.star")
 
 	idx, _ := ws.Index("tpcc.star")
 	loads := 0
@@ -500,4 +545,71 @@ func TestHoverOnACalleeName(t *testing.T) {
 		}})
 	})
 	require.False(t, ok, "no argument is under the callee's name")
+}
+
+// A stub is a document under the layout's stub directory, both ways; the
+// web client reads its text through the stub request, and a jump to a
+// primitive opens it.
+func TestStubDocuments(t *testing.T) {
+	t.Parallel()
+
+	s, ws := sessionOf(t, "stroppy/postgres-tpcc")
+	document := uri.File("/abi/@stand.star")
+
+	require.Equal(t, document, s.docURI("@stand.star"))
+	require.Equal(t, "@stand.star", s.path(document))
+
+	text, err := s.Stub(context.Background(), &protocol.TextDocumentIdentifier{URI: document})
+	require.NoError(t, err)
+	require.Contains(t, text, "def service(")
+
+	_, err = s.Stub(context.Background(), &protocol.TextDocumentIdentifier{URI: uri.File("/p/tpcc.star")})
+	require.ErrorIs(t, err, ErrNoStub)
+
+	texts := map[string]string{"tpcc.star": ws.Text("tpcc.star")}
+	use := find(t, texts, "tpcc.star", "service", 64)
+	result, err := s.Definition(context.Background(), &protocol.DefinitionParams{
+		TextDocumentPositionParams: at("tpcc.star", use.Line, use.Col),
+	})
+	require.NoError(t, err)
+
+	locations, isSlice := result.(protocol.LocationSlice)
+	require.True(t, isSlice)
+	require.Len(t, locations, 1)
+	require.Equal(t, document, locations[0].URI)
+}
+
+// A dependency's file or a stub the client opens stays the closure's: its
+// text is not taken as a package file.
+func TestOpenedDependencyStaysReadOnly(t *testing.T) {
+	t.Parallel()
+
+	for _, document := range []uri.URI{
+		uri.File("/d/stroppy/std@v0/0.12.0/stroppy.star"),
+		uri.File("/abi/@stand.star"),
+	} {
+		t.Run(string(document), func(t *testing.T) {
+			t.Parallel()
+
+			s, ws := sessionOf(t, "stroppy/postgres-tpcc")
+			require.NoError(t, s.DidOpen(context.Background(), &protocol.DidOpenTextDocumentParams{
+				TextDocument: protocol.TextDocumentItem{URI: document, Text: "broken = ("},
+			}))
+
+			_, own := ws.Index(s.path(document))
+			require.False(t, own, "%s is not a package file", document)
+		})
+	}
+}
+
+func TestCursorInUnparsedDocument(t *testing.T) {
+	t.Parallel()
+	session, ws := sessionOf(t, "stroppy/postgres-tpcc")
+	ws.Set("broken.star", "def unfinished(\n")
+	pos := at("broken.star", 1, 5)
+	_, err := session.TypeDefinition(t.Context(), &protocol.TypeDefinitionParams{TextDocumentPositionParams: pos})
+	require.NoError(t, err)
+	highlights, err := session.DocumentHighlight(t.Context(), &protocol.DocumentHighlightParams{TextDocumentPositionParams: pos})
+	require.NoError(t, err)
+	require.Empty(t, highlights)
 }

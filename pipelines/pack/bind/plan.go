@@ -1,0 +1,291 @@
+package bind
+
+import (
+	"errors"
+	"fmt"
+	"math"
+
+	"go.starlark.net/starlark"
+
+	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/abi"
+	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/builtins"
+	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/decl"
+	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/provider"
+	"github.com/stroppy-io/stroppy-cloud/pipelines/spec"
+)
+
+// Plan is the bounded executor's preview. Machines is demand, not topology:
+// it excludes every borrowed machine and is used by the admission queue.
+type Plan struct {
+	Machines   []spec.Machine   `json:"machines,omitempty"`
+	ManagedYDB *spec.ManagedYDB `json:"managed_ydb,omitempty"`
+	Roles      []RolePlan       `json:"roles"`
+	Services   []string         `json:"services"`
+	Resources  []string         `json:"resources"`
+	Links      []LinkPlan       `json:"links"`
+	Warnings   []string         `json:"warnings,omitempty"`
+	ExpectedMS int64            `json:"expected_ms,omitempty"`
+	Refusals   []spec.Refusal   `json:"refusals,omitempty"`
+}
+
+type RolePlan struct {
+	Key     string `json:"key"`
+	Size    string `json:"size"`
+	Count   int    `json:"count"`
+	Created int    `json:"created"`
+}
+
+type LinkPlan struct {
+	From string `json:"from"`
+	To   string `json:"to"`
+}
+
+func ProfileOf(input *spec.PackRun) Profile {
+	return Profile{
+		RunID: input.RunID, Provider: string(input.Provider.Kind), Name: input.Profile,
+		Region: input.Machines.Zone, DiskClasses: input.Machines.DiskClasses,
+	}
+}
+
+const (
+	standardDiskClass = "ssd"
+	maxDiskGB         = 256 * 1024
+)
+
+var (
+	errDiskClass = errors.New("unknown disk class")
+	errDiskType  = errors.New("unknown Yandex disk type")
+	errDiskSize  = errors.New("invalid disk size")
+)
+
+// Preview executes the same binding and can_start as the runtime, without
+// provisioning or calling the workload.
+func Preview(thread *starlark.Thread, test *abi.Test, inputs starlark.Value, input *spec.PackRun) (Plan, error) {
+	bound, err := Bind(thread, test, inputs, ProfileOf(input), input.Lineup,
+		input.Stands, input.Binding, input.Limits.MaxMachines)
+	if err != nil {
+		return Plan{}, err
+	}
+
+	if err := CheckDedicatedContainers(input, bound); err != nil {
+		return Plan{}, err
+	}
+
+	machines, err := NewMachines(input, bound)
+	if err != nil {
+		return Plan{}, err
+	}
+
+	bound.RefreshStand()
+
+	refusals, err := Refusals(thread, test, bound)
+	if err != nil {
+		return Plan{}, err
+	}
+
+	expected, err := expectedMS(thread, test, inputs)
+	if err != nil {
+		return Plan{}, err
+	}
+
+	managed, err := ManagedYDB(input, bound)
+	if err != nil {
+		return Plan{}, err
+	}
+
+	plan := planOf(bound, machines, refusals, expected)
+	plan.ManagedYDB = managed
+
+	return plan, nil
+}
+
+func planOf(bound *Bound, created []spec.Machine, refusals []spec.Refusal, ms int64) Plan {
+	plan := Plan{
+		Machines: created, Roles: []RolePlan{}, Services: []string{}, Resources: []string{}, Links: []LinkPlan{},
+		Warnings: bound.Warnings, Refusals: refusals, ExpectedMS: ms,
+	}
+	for _, role := range bound.Stand.Roles {
+		machines := bound.Roles[role.Key]
+
+		summary := RolePlan{Key: role.Key, Size: role.Size, Count: len(machines)}
+		for _, machine := range machines {
+			if machine.Brought == nil {
+				summary.Created++
+			}
+		}
+
+		plan.Roles = append(plan.Roles, summary)
+	}
+
+	for _, service := range bound.Stand.Services {
+		plan.Services = append(plan.Services, service.Key)
+	}
+
+	for _, resource := range bound.Stand.Resources {
+		plan.Resources = append(plan.Resources, resource.Key)
+	}
+
+	for _, link := range bound.Stand.Links {
+		plan.Links = append(plan.Links, LinkPlan{From: link.From.Key, To: link.To.Key})
+	}
+
+	return plan
+}
+
+func Refusals(thread *starlark.Thread, test *abi.Test, bound *Bound) ([]spec.Refusal, error) {
+	if test.CanStart == nil {
+		return nil, nil
+	}
+
+	var refusals []decl.Refusal
+
+	restore := decl.WithRefusals(thread, &refusals)
+	defer restore()
+
+	if _, err := starlark.Call(thread, test.CanStart, starlark.Tuple{bound.Inputs, bound.St}, nil); err != nil {
+		return nil, fmt.Errorf("can_start: %w", err)
+	}
+
+	out := make([]spec.Refusal, 0, len(refusals))
+	for _, refusal := range refusals {
+		row := spec.Refusal{Key: refusal.Decl.Key, Params: refusal.Params}
+		if refusal.Decl.Field != nil {
+			row.Field = refusal.Decl.Field.Key
+		}
+
+		out = append(out, row)
+	}
+
+	return out, nil
+}
+
+func expectedMS(thread *starlark.Thread, test *abi.Test, inputs starlark.Value) (int64, error) {
+	var totalMS int64
+
+	for _, step := range test.Steps {
+		expected := step.Expected
+		if expected == nil || builtins.IsNone(expected) {
+			continue
+		}
+
+		if d, ok := builtins.AsDuration(expected); ok {
+			totalMS += d.Milliseconds()
+
+			continue
+		}
+
+		got, err := starlark.Call(thread, expected, starlark.Tuple{inputs}, nil)
+		if err != nil {
+			return 0, fmt.Errorf("step %q expected: %w", step.Key, err)
+		}
+
+		if d, ok := builtins.AsDuration(got); ok {
+			totalMS += d.Milliseconds()
+		}
+	}
+
+	return totalMS, nil
+}
+
+// NewMachines is the physical demand used by preview and provision. The
+// binding retains the logical budgets and any machines the run borrows.
+func NewMachines(input *spec.PackRun, bound *Bound) ([]spec.Machine, error) {
+	var machines []spec.Machine
+
+	for _, machine := range bound.All {
+		if machine.Brought != nil {
+			continue
+		}
+
+		m, err := machineSpec(input, machine)
+		if err != nil {
+			return nil, err
+		}
+
+		machines = append(machines, m)
+	}
+
+	return machines, nil
+}
+
+func machineSpec(input *spec.PackRun, machine *Machine) (spec.Machine, error) {
+	disks := make([]spec.Disk, 0, len(machine.Role.Disks))
+	for _, disk := range machine.Role.Disks {
+		kind, gb, err := diskDemand(input, disk.Cls, machine.Disks[disk.Key])
+		if err != nil {
+			return spec.Machine{}, fmt.Errorf("machine %q disk %q: %w", machine.Name, disk.Key, err)
+		}
+
+		disks = append(disks, spec.Disk{Name: disk.Key, GB: gb, Type: kind, Mount: disk.Mount})
+	}
+
+	zone := input.Machines.Zone
+	if machine.Role.ZoneSpread > 1 {
+		if input.Provider.Kind != spec.ProviderYandex {
+			return spec.Machine{}, fmt.Errorf(
+				"role %q: zone spreading requires Yandex: %w", machine.Role.Key, spec.ErrYandexPlacement,
+			)
+		}
+
+		zones, err := spec.YandexPlacement(input.Provider.Settings, zone, machine.Role.ZoneSpread)
+		if err != nil {
+			return spec.Machine{}, fmt.Errorf("place role %q: %w", machine.Role.Key, err)
+		}
+
+		zone = zones[(machine.Index-1)%len(zones)]
+	}
+
+	machine.Value.Zone = zone
+
+	var platform string
+	if supported, ok := provider.Builtin()[string(input.Provider.Kind)]; ok {
+		platform, _ = supported.Platform(machine.Role.Mem)
+	}
+
+	return spec.Machine{
+		Name: machine.Name, Role: machine.Role.Key, CPU: machine.CPU, MemoryGB: int(machine.RAMGB),
+		Image: input.Machines.Image, Location: zone, InstanceType: platform,
+		Disks: disks, Labels: machine.Role.Labels,
+	}, nil
+}
+
+func diskDemand(input *spec.PackRun, class string, requestedGB float64) (string, int, error) {
+	kind := input.Machines.DiskType
+	if input.Provider.Kind != spec.ProviderYandex {
+		if class != "" {
+			kind = class
+		}
+
+		return kind, int(requestedGB), nil
+	}
+
+	if class != "" {
+		mapped, found := input.Machines.DiskClasses[class]
+		switch {
+		case found:
+			kind = mapped
+		case class == standardDiskClass:
+			kind = spec.YandexDiskSSD
+		default:
+			return "", 0, fmt.Errorf("%w: %q", errDiskClass, class)
+		}
+	}
+
+	allocation := spec.YandexDiskAllocation(kind)
+	if allocation.StepGB == 0 {
+		return "", 0, fmt.Errorf("%w: %q", errDiskType, kind)
+	}
+
+	if !(requestedGB > 0 && requestedGB <= maxDiskGB) {
+		return "", 0, fmt.Errorf("%w: %g GiB, want more than zero and at most %d GiB", errDiskSize, requestedGB, maxDiskGB)
+	}
+
+	whole := max(allocation.MinGB, int(math.Ceil(requestedGB)))
+
+	size := ((whole + allocation.StepGB - 1) / allocation.StepGB) * allocation.StepGB
+	if size > maxDiskGB {
+		return "", 0, fmt.Errorf("%w: %g GiB rounds to %d GiB, above %d GiB", errDiskSize, requestedGB, size, maxDiskGB)
+	}
+
+	return kind, size, nil
+}

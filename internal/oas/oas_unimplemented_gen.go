@@ -31,6 +31,16 @@ func (UnimplementedHandler) AddFavorite(ctx context.Context, params AddFavoriteP
 	return ht.ErrNotImplemented
 }
 
+// AddStandMachines implements addStandMachines operation.
+//
+// Take machines over ssh: the agent is installed on each, the machine joins the stand. Runs in the
+// background; the run's id is the answer.
+//
+// POST /api/v1/t/{slug}/stands/{id}/machines
+func (UnimplementedHandler) AddStandMachines(ctx context.Context, req *StandMachines, params AddStandMachinesParams) (r *StandRun, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // AdminAssignOwner implements adminAssignOwner operation.
 //
 // Assign an owner to an orphaned tenant.
@@ -149,6 +159,16 @@ func (UnimplementedHandler) AdminPublishPack(ctx context.Context, req *PackPubli
 	return r, ht.ErrNotImplemented
 }
 
+// AdminRenderRunsPage implements adminRenderRunsPage operation.
+//
+// As `renderRunsPage`, over runs of any tenant. The package runs among the requested ids are in the
+// answer; an id that is no run, or no package run, is left out.
+//
+// POST /api/v1/admin/runs:render
+func (UnimplementedHandler) AdminRenderRunsPage(ctx context.Context, req *PackRenderSetRequest) (r *PackRenderedSet, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // AdminResumeTenant implements adminResumeTenant operation.
 //
 // Resume.
@@ -183,6 +203,15 @@ func (UnimplementedHandler) AdminSuspendTenant(ctx context.Context, req OptAdmin
 //
 // POST /api/v1/admin/packs/{owner}/{name}/{version}:yank
 func (UnimplementedHandler) AdminYankPack(ctx context.Context, req *PackYankRequest, params AdminYankPackParams) (r *PackRelease, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// CancelMatrixRun implements cancelMatrixRun operation.
+//
+// Stop the launch — every run of its cells that is still going is asked to stop.
+//
+// POST /api/v1/t/{slug}/matrix-runs/{id}:cancel
+func (UnimplementedHandler) CancelMatrixRun(ctx context.Context, params CancelMatrixRunParams) (r *PackMatrixRun, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -226,10 +255,17 @@ func (UnimplementedHandler) CloneDatabase(ctx context.Context, req OptCloneReque
 
 // CloneExample implements cloneExample operation.
 //
-// Clone an example into the tenant library (creates the entity and its dependencies).
+// Save an example as a preset of the tenant.
 //
 // POST /api/v1/t/{slug}/examples/{exampleId}:clone
-func (UnimplementedHandler) CloneExample(ctx context.Context, req OptCloneExampleReq, params CloneExampleParams) (r *CloneExampleCreated, _ error) {
+func (UnimplementedHandler) CloneExample(ctx context.Context, req *ExampleClone, params CloneExampleParams) (r *Preset, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// ClonePreset implements clonePreset operation.
+//
+// POST /api/v1/t/{slug}/presets/{id}:clone
+func (UnimplementedHandler) ClonePreset(ctx context.Context, req *ClonePresetReq, params ClonePresetParams) (r *Preset, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -287,12 +323,26 @@ func (UnimplementedHandler) CreateInvite(ctx context.Context, req *CreateInviteR
 	return r, ht.ErrNotImplemented
 }
 
+// CreateMatrix implements createMatrix operation.
+//
+// POST /api/v1/t/{slug}/matrices
+func (UnimplementedHandler) CreateMatrix(ctx context.Context, req *MatrixWrite, params CreateMatrixParams) (r *PackMatrix, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // CreateMyToken implements createMyToken operation.
 //
 // Create a personal API token scoped to one tenant.
 //
 // POST /api/v1/me/tokens
 func (UnimplementedHandler) CreateMyToken(ctx context.Context, req *ApiTokenCreate) (r *ApiTokenCreated, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// CreatePreset implements createPreset operation.
+//
+// POST /api/v1/t/{slug}/presets
+func (UnimplementedHandler) CreatePreset(ctx context.Context, req *PresetWrite, params CreatePresetParams) (r *Preset, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -314,6 +364,24 @@ func (UnimplementedHandler) CreatePublicShareGrafanaSession(ctx context.Context,
 	return r, ht.ErrNotImplemented
 }
 
+// CreateQuery implements createQuery operation.
+//
+// Save a query.
+//
+// POST /api/v1/t/{slug}/queries
+func (UnimplementedHandler) CreateQuery(ctx context.Context, req *PackQueryWrite, params CreateQueryParams) (r *PackQuery, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// CreateRun implements createRun operation.
+//
+// Queue a published package test.
+//
+// POST /api/v1/t/{slug}/runs
+func (UnimplementedHandler) CreateRun(ctx context.Context, req *PackRunInput, params CreateRunParams) (r *PackRunReceipt, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // CreateRunGrafanaSession implements createRunGrafanaSession operation.
 //
 // Grafana session (unavailable until supported through Graphene).
@@ -329,6 +397,16 @@ func (UnimplementedHandler) CreateRunGrafanaSession(ctx context.Context, params 
 //
 // POST /api/v1/t/{slug}/schedules
 func (UnimplementedHandler) CreateSchedule(ctx context.Context, req *ScheduleWrite, params CreateScheduleParams) (r *Schedule, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// CreateStand implements createStand operation.
+//
+// Create an empty named stand — machines are added to it over ssh; a kept run's stand is created
+// by the run.
+//
+// POST /api/v1/t/{slug}/stands
+func (UnimplementedHandler) CreateStand(ctx context.Context, req *StandWrite, params CreateStandParams) (r *Stand, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -406,12 +484,33 @@ func (UnimplementedHandler) DeleteDatabase(ctx context.Context, params DeleteDat
 	return ht.ErrNotImplemented
 }
 
+// DeleteMatrix implements deleteMatrix operation.
+//
+// DELETE /api/v1/t/{slug}/matrices/{id}
+func (UnimplementedHandler) DeleteMatrix(ctx context.Context, params DeleteMatrixParams) error {
+	return ht.ErrNotImplemented
+}
+
+// DeletePreset implements deletePreset operation.
+//
+// DELETE /api/v1/t/{slug}/presets/{id}
+func (UnimplementedHandler) DeletePreset(ctx context.Context, params DeletePresetParams) error {
+	return ht.ErrNotImplemented
+}
+
 // DeleteProviderProfile implements deleteProviderProfile operation.
 //
 // Delete a profile (no live runs on it).
 //
 // DELETE /api/v1/t/{slug}/providers/{id}
 func (UnimplementedHandler) DeleteProviderProfile(ctx context.Context, params DeleteProviderProfileParams) error {
+	return ht.ErrNotImplemented
+}
+
+// DeleteQuery implements deleteQuery operation.
+//
+// DELETE /api/v1/t/{slug}/queries/{id}
+func (UnimplementedHandler) DeleteQuery(ctx context.Context, params DeleteQueryParams) error {
 	return ht.ErrNotImplemented
 }
 
@@ -430,6 +529,15 @@ func (UnimplementedHandler) DeleteRun(ctx context.Context, params DeleteRunParam
 //
 // DELETE /api/v1/t/{slug}/schedules/{id}
 func (UnimplementedHandler) DeleteSchedule(ctx context.Context, params DeleteScheduleParams) error {
+	return ht.ErrNotImplemented
+}
+
+// DeleteStand implements deleteStand operation.
+//
+// Tear the stand down with everything it holds — machines included. A leased stand is refused.
+//
+// DELETE /api/v1/t/{slug}/stands/{id}
+func (UnimplementedHandler) DeleteStand(ctx context.Context, params DeleteStandParams) error {
 	return ht.ErrNotImplemented
 }
 
@@ -487,12 +595,50 @@ func (UnimplementedHandler) DeleteWorkload(ctx context.Context, params DeleteWor
 	return ht.ErrNotImplemented
 }
 
+// DeployStand implements deployStand operation.
+//
+// «Развернуть стенд» — deploy a test's stand without running the test; the
+// services stay on the stand for later runs.
+//
+// POST /api/v1/t/{slug}/stands/{id}:deploy
+func (UnimplementedHandler) DeployStand(ctx context.Context, req *StandDeploy, params DeployStandParams) (r *StandRun, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// DescribePreset implements describePreset operation.
+//
+// The test a preset names right now — its exact address, closure and manifest.
+//
+// GET /api/v1/t/{slug}/presets/{id}:describe
+func (UnimplementedHandler) DescribePreset(ctx context.Context, params DescribePresetParams) (r *PackResolvedTest, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// DescribeQuery implements describeQuery operation.
+//
+// What the builder offers for a measure: the launch inputs that are no secrets and the labels its
+// rows carry, and the values of the given dimensions with the rows behind each.
+//
+// POST /api/v1/t/{slug}/queries:catalog
+func (UnimplementedHandler) DescribeQuery(ctx context.Context, req *PackQueryLook, params DescribeQueryParams) (r *PackQueryCatalog, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // DiffDatabases implements diffDatabases operation.
 //
 // Field-by-field diff of two definitions.
 //
 // GET /api/v1/t/{slug}/databases:diff
 func (UnimplementedHandler) DiffDatabases(ctx context.Context, params DiffDatabasesParams) (r *Diff, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// DiffPreset implements diffPreset operation.
+//
+// What differs between two presets, field by field, as their documents read.
+//
+// GET /api/v1/t/{slug}/presets/{id}:diff
+func (UnimplementedHandler) DiffPreset(ctx context.Context, params DiffPresetParams) (r *Diff, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -523,12 +669,32 @@ func (UnimplementedHandler) DownloadRunArtifact(ctx context.Context, params Down
 	return r, ht.ErrNotImplemented
 }
 
+// ExecuteQuery implements executeQuery operation.
+//
+// Answer a query over the tenant's completed runs: one row per combination of its columns' values,
+// the best first. A query over more rows than one answer is built from is refused, never read in
+// part.
+//
+// POST /api/v1/t/{slug}/queries:execute
+func (UnimplementedHandler) ExecuteQuery(ctx context.Context, req *PackQuerySpec, params ExecuteQueryParams) (r *PackQueryResult, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // ExportDatabase implements exportDatabase operation.
 //
 // Portable document (YAML or JSON by `Accept`).
 //
 // GET /api/v1/t/{slug}/databases/{id}:export
 func (UnimplementedHandler) ExportDatabase(ctx context.Context, params ExportDatabaseParams) (r ExportDatabaseRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// ExportPreset implements exportPreset operation.
+//
+// Portable document (YAML or JSON by `Accept`); an input the test's form marks secret is left out.
+//
+// GET /api/v1/t/{slug}/presets/{id}:export
+func (UnimplementedHandler) ExportPreset(ctx context.Context, params ExportPresetParams) (r ExportPresetRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -640,6 +806,20 @@ func (UnimplementedHandler) GetDatabase(ctx context.Context, params GetDatabaseP
 	return r, ht.ErrNotImplemented
 }
 
+// GetMatrix implements getMatrix operation.
+//
+// GET /api/v1/t/{slug}/matrices/{id}
+func (UnimplementedHandler) GetMatrix(ctx context.Context, params GetMatrixParams) (r *PackMatrix, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// GetMatrixRun implements getMatrixRun operation.
+//
+// GET /api/v1/t/{slug}/matrix-runs/{id}
+func (UnimplementedHandler) GetMatrixRun(ctx context.Context, params GetMatrixRunParams) (r *PackMatrixRun, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // GetMe implements getMe operation.
 //
 // Current profile, tenants and preferences.
@@ -658,6 +838,17 @@ func (UnimplementedHandler) GetPack(ctx context.Context, params GetPackParams) (
 	return r, ht.ErrNotImplemented
 }
 
+// GetPackClosure implements getPackClosure operation.
+//
+// A closure document by its digest: the exact code a run pins (owner/name@version -> version and
+// files with their bytes). What a pack run's interpreter fetches with the run's token; as everywhere
+// in the registry the tenant sees the shared area and its own.
+//
+// GET /api/v1/t/{slug}/packs/closures/{sha256}
+func (UnimplementedHandler) GetPackClosure(ctx context.Context, params GetPackClosureParams) (r *PackClosureDocument, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // GetPackFiles implements getPackFiles operation.
 //
 // A version's files with their contents — what the editor opens.
@@ -673,6 +864,31 @@ func (UnimplementedHandler) GetPackFiles(ctx context.Context, params GetPackFile
 //
 // GET /api/v1/t/{slug}/packs/{owner}/{name}/{version}
 func (UnimplementedHandler) GetPackRelease(ctx context.Context, params GetPackReleaseParams) (r *PackRelease, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// GetPackRunResults implements getPackRunResults operation.
+//
+// Recorded results of the run's pinned test, including partial results.
+//
+// GET /api/v1/t/{slug}/runs/{id}/results
+func (UnimplementedHandler) GetPackRunResults(ctx context.Context, params GetPackRunResultsParams) (r *PackRunResults, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// GetPackRunTimeline implements getPackRunTimeline operation.
+//
+// Persisted phase, activity and test-step windows of a pack run.
+//
+// GET /api/v1/t/{slug}/runs/{id}/timeline
+func (UnimplementedHandler) GetPackRunTimeline(ctx context.Context, params GetPackRunTimelineParams) (r *PackRunTimeline, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// GetPreset implements getPreset operation.
+//
+// GET /api/v1/t/{slug}/presets/{id}
+func (UnimplementedHandler) GetPreset(ctx context.Context, params GetPresetParams) (r *Preset, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -757,6 +973,13 @@ func (UnimplementedHandler) GetPublicShareMetrics(ctx context.Context, params Ge
 	return r, ht.ErrNotImplemented
 }
 
+// GetQuery implements getQuery operation.
+//
+// GET /api/v1/t/{slug}/queries/{id}
+func (UnimplementedHandler) GetQuery(ctx context.Context, params GetQueryParams) (r *PackQuery, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // GetRun implements getRun operation.
 //
 // Run record with snapshot and summary.
@@ -812,6 +1035,17 @@ func (UnimplementedHandler) GetRunOverview(ctx context.Context, params GetRunOve
 	return r, ht.ErrNotImplemented
 }
 
+// GetRunTrace implements getRunTrace operation.
+//
+// Traces of the run that start inside the window, from Graphene ObserveAPI.Trace — typed spans
+// whose attributes come from an allowlist; statements, targets, headers and everything else a span
+// may carry are not served.
+//
+// GET /api/v1/t/{slug}/runs/{id}/trace
+func (UnimplementedHandler) GetRunTrace(ctx context.Context, params GetRunTraceParams) (r *RunTrace, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // GetRunTree implements getRunTree operation.
 //
 // Raw Graphene ownership tree of the run (advanced).
@@ -845,6 +1079,16 @@ func (UnimplementedHandler) GetSchema(ctx context.Context, params GetSchemaParam
 //
 // GET /api/v1/t/{slug}/shares/{id}
 func (UnimplementedHandler) GetShare(ctx context.Context, params GetShareParams) (r *Share, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// GetStand implements getStand operation.
+//
+// One stand with its machines (names, labels, addresses, identity, calibration) and the services it
+// keeps.
+//
+// GET /api/v1/t/{slug}/stands/{id}
+func (UnimplementedHandler) GetStand(ctx context.Context, params GetStandParams) (r *Stand, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -947,6 +1191,15 @@ func (UnimplementedHandler) ImportDatabase(ctx context.Context, req ImportDataba
 	return r, ht.ErrNotImplemented
 }
 
+// ImportPreset implements importPreset operation.
+//
+// Create a preset from a portable document; the provider profile is found by its name.
+//
+// POST /api/v1/t/{slug}/presets:import
+func (UnimplementedHandler) ImportPreset(ctx context.Context, req ImportPresetReq, params ImportPresetParams) (r *Preset, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // ImportSuite implements importSuite operation.
 //
 // Create or update from a document.
@@ -971,6 +1224,20 @@ func (UnimplementedHandler) ImportTest(ctx context.Context, req ImportTestReq, p
 //
 // POST /api/v1/t/{slug}/workloads:import
 func (UnimplementedHandler) ImportWorkload(ctx context.Context, req ImportWorkloadReq, params ImportWorkloadParams) (r *Workload, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// LaunchMatrix implements launchMatrix operation.
+//
+// POST /api/v1/t/{slug}/matrices/{id}:run
+func (UnimplementedHandler) LaunchMatrix(ctx context.Context, params LaunchMatrixParams) (r *PackMatrixRun, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// LaunchPreset implements launchPreset operation.
+//
+// POST /api/v1/t/{slug}/presets/{id}:run
+func (UnimplementedHandler) LaunchPreset(ctx context.Context, params LaunchPresetParams) (r *PackRunReceipt, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -1003,7 +1270,8 @@ func (UnimplementedHandler) ListDatabases(ctx context.Context, params ListDataba
 
 // ListExamples implements listExamples operation.
 //
-// Read-only example gallery shipped with the server.
+// The gallery shipped with the server: tests of the stroppy packages under inputs that start as they
+// are. The client names them in its language.
 //
 // GET /api/v1/catalog/examples
 func (UnimplementedHandler) ListExamples(ctx context.Context, params ListExamplesParams) (r *ListExamplesOK, _ error) {
@@ -1016,6 +1284,20 @@ func (UnimplementedHandler) ListExamples(ctx context.Context, params ListExample
 //
 // GET /api/v1/tenants/{slug}/invites
 func (UnimplementedHandler) ListInvites(ctx context.Context, params ListInvitesParams) (r *ListInvitesOK, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// ListMatrices implements listMatrices operation.
+//
+// GET /api/v1/t/{slug}/matrices
+func (UnimplementedHandler) ListMatrices(ctx context.Context, params ListMatricesParams) (r *MatrixPage, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// ListMatrixRuns implements listMatrixRuns operation.
+//
+// GET /api/v1/t/{slug}/matrix-runs
+func (UnimplementedHandler) ListMatrixRuns(ctx context.Context, params ListMatrixRunsParams) (r *MatrixRunPage, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -1055,12 +1337,29 @@ func (UnimplementedHandler) ListMyTokens(ctx context.Context) (r *ListMyTokensOK
 	return r, ht.ErrNotImplemented
 }
 
+// ListPackRating implements listPackRating operation.
+//
+// Rating of one package line's versions by the rank declarations of their pinned tests over the
+// tenant's completed runs opted into `rating.tenant`.
+//
+// GET /api/v1/t/{slug}/packs/rating
+func (UnimplementedHandler) ListPackRating(ctx context.Context, params ListPackRatingParams) (r *PackRatingPage, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // ListPacks implements listPacks operation.
 //
 // Packages the tenant sees — the shared stroppy/* area and its own.
 //
 // GET /api/v1/t/{slug}/packs
 func (UnimplementedHandler) ListPacks(ctx context.Context, params ListPacksParams) (r *ListPacksOK, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// ListPresets implements listPresets operation.
+//
+// GET /api/v1/t/{slug}/presets
+func (UnimplementedHandler) ListPresets(ctx context.Context, params ListPresetsParams) (r *PresetPage, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -1073,12 +1372,40 @@ func (UnimplementedHandler) ListProviderProfiles(ctx context.Context, params Lis
 	return r, ht.ErrNotImplemented
 }
 
+// ListPublicPackRating implements listPublicPackRating operation.
+//
+// Global rating of a system package line (`stroppy/<name>`) by the rank declarations of its pinned
+// tests over the completed runs every tenant published with `rating.global`.
+//
+// GET /api/v1/public/packs/rating
+func (UnimplementedHandler) ListPublicPackRating(ctx context.Context, params ListPublicPackRatingParams) (r *PackRatingPage, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // ListPublicShareMetricNames implements listPublicShareMetricNames operation.
 //
 // Every metric of a shared run (scope +metrics).
 //
 // GET /api/v1/public/share/{token}/metrics:names
 func (UnimplementedHandler) ListPublicShareMetricNames(ctx context.Context, params ListPublicShareMetricNamesParams) (r *RunMetricNames, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// ListQueries implements listQueries operation.
+//
+// The tenant's saved queries, newest first.
+//
+// GET /api/v1/t/{slug}/queries
+func (UnimplementedHandler) ListQueries(ctx context.Context, params ListQueriesParams) (r *PackQueryList, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// ListQueryMeasures implements listQueryMeasures operation.
+//
+// The measures the tenant's completed runs recorded, each with a test that recorded it.
+//
+// GET /api/v1/t/{slug}/queries:measures
+func (UnimplementedHandler) ListQueryMeasures(ctx context.Context, params ListQueryMeasuresParams) (r *ListQueryMeasuresOK, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -1152,6 +1479,15 @@ func (UnimplementedHandler) ListSchemas(ctx context.Context, params ListSchemasP
 //
 // GET /api/v1/t/{slug}/shares
 func (UnimplementedHandler) ListShares(ctx context.Context, params ListSharesParams) (r *ListSharesOK, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// ListStands implements listStands operation.
+//
+// The tenant's stands — kept by runs, made by hand over ssh, deployed without a run.
+//
+// GET /api/v1/t/{slug}/stands
+func (UnimplementedHandler) ListStands(ctx context.Context, params ListStandsParams) (r *ListStandsOK, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -1308,6 +1644,15 @@ func (UnimplementedHandler) PatchShare(ctx context.Context, req *PatchShareReq, 
 	return r, ht.ErrNotImplemented
 }
 
+// PatchStand implements patchStand operation.
+//
+// Rename or relabel.
+//
+// PATCH /api/v1/t/{slug}/stands/{id}
+func (UnimplementedHandler) PatchStand(ctx context.Context, req *StandPatch, params PatchStandParams) (r *Stand, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // PatchSuite implements patchSuite operation.
 //
 // Update.
@@ -1389,6 +1734,13 @@ func (UnimplementedHandler) PreviewDatabase(ctx context.Context, req *DatabaseWr
 	return r, ht.ErrNotImplemented
 }
 
+// PreviewMatrix implements previewMatrix operation.
+//
+// POST /api/v1/t/{slug}/matrices/{id}:preview
+func (UnimplementedHandler) PreviewMatrix(ctx context.Context, params PreviewMatrixParams) (r *PreviewMatrixOK, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // PreviewSuite implements previewSuite operation.
 //
 // Compute cells for an unsaved suite with totals, quota check and validation.
@@ -1447,10 +1799,10 @@ func (UnimplementedHandler) QueryRunMetricsRaw(ctx context.Context, req *QueryRu
 
 // QuickRunExample implements quickRunExample operation.
 //
-// Launch a test example as a run without saving it to the library.
+// Launch an example as it is, without saving it.
 //
 // POST /api/v1/t/{slug}/examples/{exampleId}:quick-run
-func (UnimplementedHandler) QuickRunExample(ctx context.Context, req *LaunchOverrides, params QuickRunExampleParams) (r *Run, _ error) {
+func (UnimplementedHandler) QuickRunExample(ctx context.Context, req *ExampleRun, params QuickRunExampleParams) (r *PackRunReceipt, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -1481,6 +1833,15 @@ func (UnimplementedHandler) ReleaseRunKeep(ctx context.Context, params ReleaseRu
 	return r, ht.ErrNotImplemented
 }
 
+// ReleaseStand implements releaseStand operation.
+//
+// Release the lease and forget the dirt: the stand is free for the next run. Its machines stay.
+//
+// POST /api/v1/t/{slug}/stands/{id}:release
+func (UnimplementedHandler) ReleaseStand(ctx context.Context, req OptStandRelease, params ReleaseStandParams) (r *Stand, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // RemoveFavorite implements removeFavorite operation.
 //
 // Unmark.
@@ -1499,12 +1860,66 @@ func (UnimplementedHandler) RemoveMember(ctx context.Context, params RemoveMembe
 	return ht.ErrNotImplemented
 }
 
+// RenderComparisonPages implements renderComparisonPages operation.
+//
+// The `compare` pages of a set of runs — the page once per pinned test (the results page unless
+// the package declares its own), and what each run brings to it. A run that cannot be read is marked
+// unavailable.
+//
+// POST /api/v1/t/{slug}/compare:render
+func (UnimplementedHandler) RenderComparisonPages(ctx context.Context, req *PackCompareRenderRequest, params RenderComparisonPagesParams) (r *PackRenderedSet, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// RenderRunPage implements renderRunPage operation.
+//
+// Render a pinned pack page and evaluate its visible sources in one batch.
+//
+// POST /api/v1/t/{slug}/runs/{id}/pages/{surface}:render
+func (UnimplementedHandler) RenderRunPage(ctx context.Context, req *PackRenderRequest, params RenderRunPageParams) (r *PackRenderedPage, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// RenderRunsPage implements renderRunsPage operation.
+//
+// The run table and the dashboard. Every requested id is in the answer; a run that is no package run
+// of this caller, or whose page could not be read, is marked unavailable and leaves the rest of the
+// set intact.
+//
+// POST /api/v1/t/{slug}/runs:render
+func (UnimplementedHandler) RenderRunsPage(ctx context.Context, req *PackRenderSetRequest, params RenderRunsPageParams) (r *PackRenderedSet, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // RenderSchemaValue implements renderSchemaValue operation.
 //
 // Render a config value to its file form (e.g. postgresql.conf) via the schema template.
 //
 // POST /api/v1/catalog/schemas/{schemaId}:render
 func (UnimplementedHandler) RenderSchemaValue(ctx context.Context, req *RenderSchemaValueReq, params RenderSchemaValueParams) (r RenderSchemaValueOK, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// ReplaceMatrix implements replaceMatrix operation.
+//
+// PUT /api/v1/t/{slug}/matrices/{id}
+func (UnimplementedHandler) ReplaceMatrix(ctx context.Context, req *MatrixWrite, params ReplaceMatrixParams) (r *PackMatrix, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// ReplacePreset implements replacePreset operation.
+//
+// PUT /api/v1/t/{slug}/presets/{id}
+func (UnimplementedHandler) ReplacePreset(ctx context.Context, req *PresetWrite, params ReplacePresetParams) (r *Preset, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// ReplaceQuery implements replaceQuery operation.
+//
+// Replace a saved query's name, description and spec.
+//
+// PUT /api/v1/t/{slug}/queries/{id}
+func (UnimplementedHandler) ReplaceQuery(ctx context.Context, req *PackQueryWrite, params ReplaceQueryParams) (r *PackQuery, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -1560,6 +1975,16 @@ func (UnimplementedHandler) ResyncPipelines(ctx context.Context, req OptResyncPi
 //
 // POST /api/v1/t/{slug}/suite-runs/{id}:retry-failed
 func (UnimplementedHandler) RetryFailedSuiteRun(ctx context.Context, params RetryFailedSuiteRunParams) (r *SuiteRun, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// RetryMatrixRun implements retryMatrixRun operation.
+//
+// Launch again, inside the same submission, the cells that made no run or whose run failed or was
+// cancelled. Cells whose run went well are left alone.
+//
+// POST /api/v1/t/{slug}/matrix-runs/{id}:retry-failed
+func (UnimplementedHandler) RetryMatrixRun(ctx context.Context, params RetryMatrixRunParams) (r *PackMatrixRun, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -1668,6 +2093,22 @@ func (UnimplementedHandler) SuggestTenantName(ctx context.Context, params Sugges
 //
 // POST /api/v1/tenants/{slug}:transfer
 func (UnimplementedHandler) TransferTenant(ctx context.Context, req *TransferTenantReq, params TransferTenantParams) (r *Tenant, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// ValidatePreset implements validatePreset operation.
+//
+// POST /api/v1/t/{slug}/presets/{id}:validate
+func (UnimplementedHandler) ValidatePreset(ctx context.Context, params ValidatePresetParams) (r *PackRunValidation, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// ValidateRun implements validateRun operation.
+//
+// Evaluate a package test's inputs and bound stand without submitting a run.
+//
+// POST /api/v1/t/{slug}/runs:validate
+func (UnimplementedHandler) ValidateRun(ctx context.Context, req *PackRunInput, params ValidateRunParams) (r *PackRunValidation, _ error) {
 	return r, ht.ErrNotImplemented
 }
 

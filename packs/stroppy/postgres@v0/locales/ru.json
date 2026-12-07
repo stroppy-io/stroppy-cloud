@@ -1,0 +1,12 @@
+{
+  "inputs.version": "Версия PostgreSQL",
+  "inputs.replicas": "Реплики",
+  "inputs.sync_replicas": "Синхронные реплики",
+  "inputs.ha": "Отказоустойчивость",
+  "inputs.etcd_nodes": "Узлы etcd",
+  "inputs.haproxy": "Узлы HAProxy",
+  "inputs.pgbouncer": "PgBouncer",
+  "inputs.locale": "Локаль initdb",
+  "inputs.init_sql": "Начальный SQL",
+  "inputs.tuning": "Тюнинг"
+}

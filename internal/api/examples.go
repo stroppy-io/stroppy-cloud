@@ -2,24 +2,50 @@ package api
 
 import (
 	"context"
+	"encoding/json"
+	"maps"
 
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/errs"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/examples"
+	"github.com/stroppy-io/stroppy-cloud/internal/domain/packlibrary"
+	"github.com/stroppy-io/stroppy-cloud/internal/domain/packrun"
 	"github.com/stroppy-io/stroppy-cloud/internal/oas"
 )
 
-func exampleOf(e examples.Example) oas.Example {
-	out := oas.Example{ID: e.ID, Kind: oas.ExampleKind(e.Kind), Title: e.Title, Document: oas.NewOptExportDocument(*exportDocumentOf(e.Document))}
-	if e.Description != "" {
-		out.Description = oas.NewOptString(e.Description)
+func exampleOf(example examples.Example) (oas.Example, error) {
+	out := oas.Example{
+		ID:     oas.ExampleId(example.ID),
+		Use:    oas.ExampleUse(example.Use),
+		DbKind: oas.NewOptDatabaseKind(oas.DatabaseKind(example.DBKind)),
+		Test:   example.Test,
 	}
-	if e.DBKind != "" {
-		out.DbKind = oas.NewOptDatabaseKind(oas.DatabaseKind(e.DBKind))
+
+	if len(example.Inputs) > 0 {
+		inputs := make(oas.ExampleInputs, len(example.Inputs))
+
+		for key, value := range example.Inputs {
+			raw, err := json.Marshal(value)
+			if err != nil {
+				return oas.Example{}, errs.Wrap(errs.CodeInternal, "encode the inputs of example "+example.ID, err)
+			}
+
+			inputs[key] = raw
+		}
+
+		out.Inputs = oas.NewOptExampleInputs(inputs)
 	}
-	if len(e.Tags) > 0 {
-		out.Tags = oas.NewOptExampleTags(oas.ExampleTags(e.Tags))
+
+	return out, nil
+}
+
+// exampleByID finds an example of the gallery.
+func exampleByID(id string) (examples.Example, error) {
+	example, ok := examples.Get(id)
+	if !ok {
+		return examples.Example{}, errs.NotFound("example")
 	}
-	return out
+
+	return example, nil
 }
 
 // ListExamples — the gallery (public catalog).
@@ -27,62 +53,79 @@ func (h *Handler) ListExamples(ctx context.Context, params oas.ListExamplesParam
 	if !h.publicConfig(ctx).Examples {
 		return nil, errs.NotFound("examples")
 	}
-	kind, dbKind := "", ""
-	if v, ok := params.Kind.Get(); ok {
-		kind = string(v)
-	}
+
+	dbKind := ""
 	if v, ok := params.DbKind.Get(); ok {
 		dbKind = string(v)
 	}
-	list := h.deps.Examples.List(kind, dbKind)
+
+	list := examples.List(dbKind)
 	out := &oas.ListExamplesOK{Data: make([]oas.Example, 0, len(list))}
 	for _, e := range list {
-		out.Data = append(out.Data, exampleOf(e))
+		item, err := exampleOf(e)
+		if err != nil {
+			return nil, err
+		}
+
+		out.Data = append(out.Data, item)
 	}
+
 	return out, nil
 }
 
-// CloneExample — copy into the tenant's library.
-func (h *Handler) CloneExample(ctx context.Context, req oas.OptCloneExampleReq, params oas.CloneExampleParams) (*oas.CloneExampleCreated, error) {
-	a, t, err := h.tenantOf(ctx, params.Slug)
+// CloneExample — the example saved as a preset of the tenant, under the
+// name the client gives: the example's title in its language.
+func (h *Handler) CloneExample(ctx context.Context, body *oas.ExampleClone, params oas.CloneExampleParams) (
+	*oas.Preset, error,
+) {
+	actor, tenant, err := h.tenantOf(ctx, params.Slug)
 	if err != nil {
 		return nil, err
 	}
-	name := ""
-	if r, ok := req.Get(); ok {
-		name = r.Name.Or("")
-	}
-	created, err := h.deps.Examples.Clone(ctx, a, t.ID, params.ExampleId, name)
+
+	example, err := exampleByID(params.ExampleId)
 	if err != nil {
 		return nil, err
 	}
-	return &oas.CloneExampleCreated{Created: usagesOf(created)}, nil
+
+	entry, err := h.deps.PackLibrary.WritePreset(ctx, actor, packlibrary.Preset{
+		TenantID: tenant.ID, Name: body.Name,
+		Definition: packrun.Request{Test: example.Test, Inputs: maps.Clone(example.Inputs)},
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	out := new(oas.Preset)
+
+	return out, packPageWire(out, presetOf(entry))
 }
 
-// QuickRunExample — launch an example test without cloning; the overrides
-// carry the provider profile (examples have none).
-func (h *Handler) QuickRunExample(ctx context.Context, req *oas.LaunchOverrides, params oas.QuickRunExampleParams) (*oas.Run, error) {
-	a, t, err := h.tenantOf(ctx, params.Slug)
+// QuickRunExample — the example launched as it is; nothing is saved.
+func (h *Handler) QuickRunExample(ctx context.Context, body *oas.ExampleRun, params oas.QuickRunExampleParams) (
+	*oas.PackRunReceipt, error,
+) {
+	actor, tenant, err := h.tenantOf(ctx, params.Slug)
 	if err != nil {
 		return nil, err
 	}
-	spec, name, err := h.deps.Examples.TestSpec(ctx, t.ID, params.ExampleId)
+
+	example, err := exampleByID(params.ExampleId)
 	if err != nil {
 		return nil, err
 	}
-	o, err := overridesOf(oas.NewOptLaunchOverrides(*req))
+
+	request := packrun.Request{Test: example.Test, Inputs: maps.Clone(example.Inputs)}
+	if profile, ok := body.ProviderProfileID.Get(); ok {
+		request.ProfileID = &profile
+	}
+
+	r, err := h.deps.Runs.LaunchPack(ctx, actor, tenant.ID, request, params.IdempotencyKey.Or(""))
 	if err != nil {
 		return nil, err
 	}
-	if o.Name == "" {
-		o.Name = name
-	}
-	if o.ProviderProfileID == nil && spec.ProviderProfileID == nil {
-		return nil, errs.Invalid("provider_profile_id is required for a quick run").Because("quick_run_needs_profile")
-	}
-	r, err := h.deps.Runs.LaunchSpec(ctx, a, t.ID, spec, o, params.IdempotencyKey.Or(""))
-	if err != nil {
-		return nil, err
-	}
-	return h.runOf(r, nil), nil
+
+	receipt := packRunReceiptOf(&r)
+
+	return &receipt, nil
 }

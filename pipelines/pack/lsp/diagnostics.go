@@ -10,20 +10,22 @@ import (
 
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/check"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/host"
+	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/provider"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/version"
 )
 
 // Diagnostic is one problem the editor shows in a file: the §7.3 checks'
 // own code, severity and text, at a 1-based line and column.
 type Diagnostic struct {
-	File      string
-	Line, Col int32
-	Severity  string
-	Code      string
-	Message   string
+	File     string `json:"file"`
+	Line     int32  `json:"line"`
+	Col      int32  `json:"col"`
+	Severity string `json:"severity"`
+	Code     string `json:"code"`
+	Message  string `json:"message"`
 	// Params are the check's details (the key, the kind, the language): what a
-	// quick fix acts on.
-	Params map[string]string
+	// quick fix acts on and what the client words the message from.
+	Params map[string]string `json:"params,omitempty"`
 }
 
 // Check runs the publication checks live over the workspace as the client
@@ -85,7 +87,7 @@ func (ws *Workspace) Check(ctx context.Context) ([]Diagnostic, error) {
 		limits = host.DefaultLimits()
 	}
 
-	result, err := host.New(nil, limits, ws.LogsQL).Evaluate(ctx, closure, ws.pkg)
+	result, err := host.New(provider.Builtin(), limits, ws.LogsQL).Evaluate(ctx, closure, ws.pkg)
 	if err != nil {
 		return nil, err
 	}

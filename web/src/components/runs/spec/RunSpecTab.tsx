@@ -1,5 +1,5 @@
 import { catalogQueries } from '@api/queries/catalog'
-import type { Run } from '@api/types'
+import { isLibraryRun, type LibraryRun } from '@api/types'
 import { SectionTitle } from '@app/PageHeader'
 import { toast } from '@app/Toaster'
 import { CodeEditorLazy } from '@components/code/CodeEditorLazy'
@@ -75,7 +75,7 @@ const getStyles = (theme: GrafanaTheme2) => ({
   }),
 })
 
-function DatabaseParams({ run }: { run: Run }) {
+function DatabaseParams({ run }: { run: LibraryRun }) {
   const { t } = useTranslation()
   const schemaId = run.snapshot.database.schema?.id ?? `db.${run.snapshot.database.kind}.params`
   const schema = useQuery(catalogQueries.schema(schemaId))
@@ -113,6 +113,19 @@ export function RunSpecTab({ id }: { id: string }) {
     [values, format]
   )
   if (!run) return null
+  if (run.pack)
+    return (
+      <section className={styles.panel}>
+        <SectionTitle>{t('runs.spec.runSpec')}</SectionTitle>
+        <dl>
+          <dt>{t('runs.packTest')}</dt>
+          <dd>{run.pack.test}</dd>
+          <dt>{t('runs.packDigest')}</dt>
+          <dd>{run.pack.closure_sha256}</dd>
+        </dl>
+      </section>
+    )
+  if (!isLibraryRun(run)) return <Alert severity="error" title={t('runs.snapshotIncomplete')} />
   const snap = run.snapshot
   const segments = snap.workload.segments as Record<string, unknown>[]
   const configs = Object.entries(snap.database.configs ?? {})

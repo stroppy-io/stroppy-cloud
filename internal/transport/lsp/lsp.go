@@ -14,6 +14,7 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/coder/websocket"
@@ -27,6 +28,9 @@ import (
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/lsp"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/version"
 )
+
+// errForeignRenewal is a renewal with another caller's token.
+var errForeignRenewal = errors.New("lsp: the renewed token belongs to another caller")
 
 // Verifier resolves a bearer token.
 type Verifier interface {
@@ -110,7 +114,7 @@ func (h *Handler) serve(response http.ResponseWriter, request *http.Request, slu
 		return
 	}
 
-	pkg, err := version.ParseModule(fmt.Sprintf("%s/%s@v0", owner, name))
+	pkg, err := releaseModule(owner, name, ver)
 	if err != nil {
 		http.Error(response, err.Error(), http.StatusBadRequest)
 
@@ -142,6 +146,15 @@ func (h *Handler) serve(response http.ResponseWriter, request *http.Request, slu
 	}
 }
 
+func releaseModule(owner, name, ver string) (version.Module, error) {
+	parsed, err := version.Parse(ver)
+	if err != nil {
+		return version.Module{}, err
+	}
+
+	return version.ParseModule(fmt.Sprintf("%s/%s@v%d", owner, name, parsed.Major))
+}
+
 // finish completes the opener's options with what only the door knows: the
 // pack-test command, the session's re-proof, the documents' root and the log.
 func (h *Handler) finish(opts *lsp.Options, actor auth.Actor, slug, token string, pkg version.Module, ver string) {
@@ -151,19 +164,46 @@ func (h *Handler) finish(opts *lsp.Options, actor auth.Actor, slug, token string
 
 	// Every request on the session proves the token is still valid and the
 	// caller still a member: a revoked token ends the session at its next
-	// request, not at the next reconnect.
+	// request, not at the next reconnect. The browser's token lives
+	// minutes: the client renews it on the session, and a renewal must be
+	// the same caller's.
+	var current atomic.Pointer[string]
+
+	current.Store(&token)
+
 	opts.Reauth = func(ctx context.Context) error {
-		current, err := h.verifier.Verify(ctx, token)
+		proven, err := h.verifier.Verify(ctx, *current.Load())
 		if err != nil {
 			return err
 		}
 
-		_, err = h.opener.Tenant(ctx, current, slug)
+		_, err = h.opener.Tenant(ctx, proven, slug)
 
 		return err
 	}
+	opts.Renew = func(ctx context.Context, fresh string) error {
+		proven, err := h.verifier.Verify(ctx, fresh)
+		if err != nil {
+			return err
+		}
+
+		if proven.UserID != actor.UserID || proven.TokenID != actor.TokenID {
+			return errForeignRenewal
+		}
+
+		if _, err := h.opener.Tenant(ctx, proven, slug); err != nil {
+			return err
+		}
+
+		current.Store(&fresh)
+
+		return nil
+	}
 
 	opts.Root = "/packs/" + pkg.String() + "/" + ver
+	// The web editor holds every package's files the same way: a
+	// dependency's under /packs/<owner>/<name>@vN/<version>.
+	opts.Deps = lsp.Layout{Root: "/packs", Versioned: true, Stubs: "/abi"}
 	opts.Log = h.log
 	opts.Deadline = h.deadline
 }

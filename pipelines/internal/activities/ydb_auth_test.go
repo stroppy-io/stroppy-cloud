@@ -8,16 +8,16 @@ import (
 	"testing"
 	"time"
 
-	"github.com/stroppy-io/stroppy-cloud/pipelines/spec"
-
 	"github.com/stretchr/testify/require"
+
+	"github.com/stroppy-io/stroppy-cloud/pipelines/spec"
 )
 
 func TestYDBServiceAccountFileIsPrivateAndRemoved(t *testing.T) {
 	dir := t.TempDir()
 	config := filepath.Join(dir, "stroppy-config.json")
 	original := []byte(`{"drivers":{"default":{"driverType":"ydb"}}}`)
-	require.NoError(t, os.WriteFile(config, original, 0600))
+	require.NoError(t, os.WriteFile(config, original, 0o600))
 	key := `{"private_key":"test-secret","service_account_id":"sa","id":"key"}`
 	input := []string{"run", "-f", "/workspace/stroppy-config.json"}
 	args, cleanup, err := runtimeServiceAccountConfig(config, key, input)
@@ -38,7 +38,7 @@ func TestYDBServiceAccountFileIsPrivateAndRemoved(t *testing.T) {
 	for _, filename := range []string{runtimePath, keyPath} {
 		info, err := os.Stat(filename)
 		require.NoError(t, err)
-		require.Equal(t, os.FileMode(0600), info.Mode().Perm())
+		require.Equal(t, os.FileMode(0o600), info.Mode().Perm())
 	}
 	stored, err := os.ReadFile(keyPath)
 	require.NoError(t, err)
@@ -113,7 +113,7 @@ func TestYDBRuntimeCredentialDoesNotEnterArtifact(t *testing.T) {
 func TestYDBRuntimeCredentialOnNamedDriver(t *testing.T) {
 	dir := t.TempDir()
 	config := filepath.Join(dir, "stroppy-config.json")
-	require.NoError(t, os.WriteFile(config, []byte(`{"drivers":{"default":{"driverType":"ydb","authToken":"old"}}}`), 0600))
+	require.NoError(t, os.WriteFile(config, []byte(`{"drivers":{"default":{"driverType":"ydb","authToken":"old"}}}`), 0o600))
 	args, cleanup, err := runtimeCredentialConfig(config, "authToken", "fresh", []string{"run", "-f", "/workspace/stroppy-config.json"})
 	require.NoError(t, err)
 	defer cleanup()

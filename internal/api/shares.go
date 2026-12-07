@@ -3,15 +3,17 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"maps"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/go-faster/jx"
 	"github.com/google/uuid"
 
-	"github.com/stroppy-io/stroppy-cloud/internal/domain/compare"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/errs"
+	"github.com/stroppy-io/stroppy-cloud/internal/domain/packpages"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/run"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/share"
 	"github.com/stroppy-io/stroppy-cloud/internal/oas"
@@ -105,14 +107,6 @@ func (h *Handler) ShareSuiteRun(ctx context.Context, req *oas.ShareCreate, param
 		return nil, err
 	}
 	return h.shareOf(s), nil
-}
-
-func compareRequestOf(runIDs []uuid.UUID, baseline oas.OptUUID, keys []string, deadband oas.OptFloat64) compare.Request {
-	req := compare.Request{RunIDs: runIDs, MetricKeys: keys, DeadbandPct: deadband.Or(0)}
-	if b, ok := baseline.Get(); ok {
-		req.BaselineID = &b
-	}
-	return req
 }
 
 // ShareComparison — publish a comparison.
@@ -240,65 +234,214 @@ func (h *Handler) RevokeShare(ctx context.Context, params oas.RevokeShareParams)
 
 // --- public -----------------------------------------------------------------
 
-func sharedRunOf(r share.SharedRun) oas.SharedRun {
+// sharedRunOf is one run of a snapshot. A package run has no database and
+// no workload of the old path: their fields stay absent, an empty value
+// would be refused by the contract.
+func sharedRunOf(source *share.SharedRun) (oas.SharedRun, error) {
 	out := oas.SharedRun{
-		Name: r.Name, Status: oas.RunStatus(r.Status), Summary: summaryOf(r.Summary), Result: resultOf(r.Result), Timeline: make([]oas.RunEvent, 0, len(r.Timeline)),
-		Machines: make([]oas.RunMachine, 0, len(r.Machines)), WorkloadSegments: []oas.SharedRunWorkloadSegmentsItem{},
-		Database: oas.NewOptSharedRunDatabase(oas.SharedRunDatabase{Kind: oas.NewOptDatabaseKind(oas.DatabaseKind(r.Database.Kind)), Version: oas.NewOptString(r.Database.Version)}),
-		Workload: oas.NewOptSharedRunWorkload(oas.SharedRunWorkload{StroppyVersion: oas.NewOptString(r.Workload.StroppyVersion), Protocol: oas.NewOptProtocol(oas.Protocol(r.Workload.Protocol)), Segments: segmentsTo(r.Workload.Segments)}),
+		Name: source.Name, Status: oas.RunStatus(source.Status), Summary: summaryOf(source.Summary),
+		Result: resultOf(source.Result), Timeline: make([]oas.RunEvent, 0, len(source.Timeline)),
+		Machines: make([]oas.RunMachine, 0, len(source.Machines)), WorkloadSegments: []oas.SharedRunWorkloadSegmentsItem{},
+		Database: oas.NewOptSharedRunDatabase(sharedDatabaseOf(source.Database)),
+		Workload: oas.NewOptSharedRunWorkload(sharedWorkloadOf(source.Workload)),
 	}
-	if r.StartedAt != nil {
-		out.StartedAt = oas.NewOptDateTime(*r.StartedAt)
+
+	if source.StartedAt != nil {
+		out.StartedAt = oas.NewOptDateTime(*source.StartedAt)
 	}
-	if r.FinishedAt != nil {
-		out.FinishedAt = oas.NewOptDateTime(*r.FinishedAt)
+
+	if source.FinishedAt != nil {
+		out.FinishedAt = oas.NewOptDateTime(*source.FinishedAt)
 	}
-	if r.Duration != nil {
-		out.Duration = oas.NewOptString(time.Duration(*r.Duration * float64(time.Second)).Round(time.Second).String())
+
+	if source.Duration != nil {
+		out.Duration = oas.NewOptString(time.Duration(*source.Duration * float64(time.Second)).Round(time.Second).String())
 	}
-	if r.Database.Image != "" {
-		db := out.Database.Value
-		db.Image = oas.NewOptString(r.Database.Image)
-		out.Database = oas.NewOptSharedRunDatabase(db)
-	}
-	if len(r.Database.Params) > 0 {
-		db := out.Database.Value
-		db.Params = oas.NewOptSchemaValue(schemaValueOf(r.Database.Params))
-		out.Database = oas.NewOptSharedRunDatabase(db)
-	}
-	for _, e := range r.Timeline {
-		if item, ok := runEventOf(e); ok {
+
+	for i := range source.Timeline {
+		if item, ok := runEventOf(source.Timeline[i]); ok {
 			out.Timeline = append(out.Timeline, item)
 		}
 	}
-	for _, m := range r.Machines {
-		out.Machines = append(out.Machines, machineOf(m))
+
+	for i := range source.Machines {
+		out.Machines = append(out.Machines, machineOf(source.Machines[i]))
 	}
-	if t, ok := tuningOf(r.Tuning); ok {
-		out.Tuning = oas.NewOptRunTuning(t)
+
+	if tuning, ok := tuningOf(source.Tuning); ok {
+		out.Tuning = oas.NewOptRunTuning(tuning)
 	}
-	for _, s := range r.Segments {
-		item := oas.SharedRunWorkloadSegmentsItem{Name: oas.NewOptString(s.Name)}
-		if s.StartedAt != nil {
-			item.StartedAt = oas.NewOptDateTime(*s.StartedAt)
+
+	out.WorkloadSegments = sharedSegmentsOf(source.Segments)
+
+	if len(source.Configs) > 0 {
+		out.Configs = oas.NewOptSharedRunConfigs(sharedConfigsOf(source.Configs))
+	}
+
+	if source.Pack != nil {
+		pack, err := packOf(source.Pack)
+		if err != nil {
+			return oas.SharedRun{}, err
 		}
-		if s.FinishedAt != nil {
-			item.FinishedAt = oas.NewOptDateTime(*s.FinishedAt)
-		}
-		out.WorkloadSegments = append(out.WorkloadSegments, item)
+
+		out.Pack = oas.NewOptSharedRunPack(pack)
 	}
-	if len(r.Configs) > 0 {
-		c := oas.SharedRunConfigs{}
-		for role, byID := range r.Configs {
-			c[role] = oas.SharedRunConfigsItem(byID)
-		}
-		out.Configs = oas.NewOptSharedRunConfigs(c)
+
+	return out, nil
+}
+
+// sharedDatabaseOf carries the database part without its external DSNs.
+func sharedDatabaseOf(database share.SharedDatabase) oas.SharedRunDatabase {
+	out := oas.SharedRunDatabase{}
+	if database.Kind != "" {
+		out.Kind = oas.NewOptDatabaseKind(oas.DatabaseKind(database.Kind))
 	}
+
+	if database.Version != "" {
+		out.Version = oas.NewOptString(database.Version)
+	}
+
+	if database.Image != "" {
+		out.Image = oas.NewOptString(database.Image)
+	}
+
+	if len(database.Params) > 0 {
+		out.Params = oas.NewOptSchemaValue(schemaValueOf(database.Params))
+	}
+
 	return out
 }
 
-func (h *Handler) snapshotOf(s share.Share) oas.ShareSnapshot {
-	snap := s.Snapshot
+// sharedWorkloadOf carries the workload part.
+func sharedWorkloadOf(workload share.SharedWorkload) oas.SharedRunWorkload {
+	out := oas.SharedRunWorkload{Segments: segmentsTo(workload.Segments)}
+	if workload.StroppyVersion != "" {
+		out.StroppyVersion = oas.NewOptString(workload.StroppyVersion)
+	}
+
+	if workload.Protocol != "" {
+		out.Protocol = oas.NewOptProtocol(oas.Protocol(workload.Protocol))
+	}
+
+	return out
+}
+
+// sharedSegmentsOf are the segments of the workload with their windows.
+func sharedSegmentsOf(segments []run.SegmentState) []oas.SharedRunWorkloadSegmentsItem {
+	out := make([]oas.SharedRunWorkloadSegmentsItem, 0, len(segments))
+
+	for i := range segments {
+		segment := &segments[i]
+
+		item := oas.SharedRunWorkloadSegmentsItem{Name: oas.NewOptString(segment.Name)}
+		if segment.StartedAt != nil {
+			item.StartedAt = oas.NewOptDateTime(*segment.StartedAt)
+		}
+
+		if segment.FinishedAt != nil {
+			item.FinishedAt = oas.NewOptDateTime(*segment.FinishedAt)
+		}
+
+		out = append(out, item)
+	}
+
+	return out
+}
+
+// sharedConfigsOf are the rendered configs by role and file.
+func sharedConfigsOf(configs map[string]map[string]string) oas.SharedRunConfigs {
+	out := oas.SharedRunConfigs{}
+	for role, byID := range configs {
+		out[role] = oas.SharedRunConfigsItem(byID)
+	}
+
+	return out
+}
+
+// packOf carries a package run's publication into the contract.
+func packOf(report *packpages.Report) (oas.SharedRunPack, error) {
+	out := oas.SharedRunPack{
+		Test:     report.Test,
+		Inputs:   oas.SharedRunPackInputs(report.Inputs),
+		Measures: packPublicationMeasures(report.Measures),
+		Machines: packPublicationMachines(report.Machines),
+	}
+
+	if report.ClosureSHA256 != "" {
+		out.ClosureSHA256 = oas.NewOptString(report.ClosureSHA256)
+	}
+
+	if err := packPageWire(&out.Timeline, report.Timeline); err != nil {
+		return oas.SharedRunPack{}, err
+	}
+
+	if report.Page != nil {
+		var page oas.PackRenderedPage
+		if err := packPageWire(&page, report.Page); err != nil {
+			return oas.SharedRunPack{}, err
+		}
+
+		out.Page = oas.NewOptPackRenderedPage(page)
+	}
+
+	if len(report.Texts) > 0 {
+		texts := oas.SharedRunPackTexts{}
+		for lang, words := range report.Texts {
+			texts[lang] = words
+		}
+
+		out.Texts = oas.NewOptSharedRunPackTexts(texts)
+	}
+
+	return out, nil
+}
+
+// packMeasuresOf carries each measure's unit and better direction.
+func packPublicationMeasures(measures map[string]packpages.Measure) oas.SharedRunPackMeasures {
+	out := oas.SharedRunPackMeasures{}
+
+	for key, measure := range measures {
+		item := oas.SharedRunPackMeasuresItem{}
+		if measure.Unit != "" {
+			item.Unit = oas.NewOptString(measure.Unit)
+		}
+
+		if measure.Better != "" {
+			item.Better = oas.NewOptSharedRunPackMeasuresItemBetter(oas.SharedRunPackMeasuresItemBetter(measure.Better))
+		}
+
+		out[key] = item
+	}
+
+	return out
+}
+
+// packMachinesOf names each machine of the stand; a machine of a stand the
+// tenant brought has no size of its own here.
+func packPublicationMachines(plan []packpages.Machine) []oas.SharedRunPackMachinesItem {
+	out := make([]oas.SharedRunPackMachinesItem, 0, len(plan))
+	for _, machine := range plan {
+		item := oas.SharedRunPackMachinesItem{Name: machine.Name, Role: machine.Role}
+		if machine.CPU > 0 {
+			item.CPU = oas.NewOptInt(machine.CPU)
+		}
+
+		if machine.MemoryGB > 0 {
+			item.MemoryGB = oas.NewOptInt(machine.MemoryGB)
+		}
+
+		if machine.InstanceType != "" {
+			item.InstanceType = oas.NewOptString(machine.InstanceType)
+		}
+
+		out = append(out, item)
+	}
+
+	return out
+}
+
+func (h *Handler) snapshotOf(source *share.Share) (oas.ShareSnapshot, error) {
+	snap := source.Snapshot
 	out := oas.ShareSnapshot{Kind: oas.ShareTargetKind(snap.Kind), Scope: oas.ShareScope(snap.Scope), CapturedAt: snap.CapturedAt}
 	if snap.Title != "" {
 		out.Title = oas.NewOptString(snap.Title)
@@ -307,23 +450,36 @@ func (h *Handler) snapshotOf(s share.Share) oas.ShareSnapshot {
 		out.TenantName = oas.NewOptString(snap.TenantName)
 	}
 	if snap.Run != nil {
-		out.Run = oas.NewOptSharedRun(sharedRunOf(*snap.Run))
+		shared, err := sharedRunOf(snap.Run)
+		if err != nil {
+			return out, err
+		}
+
+		out.Run = oas.NewOptSharedRun(shared)
 	}
 	if snap.SuiteRun != nil {
-		sr := oas.ShareSnapshotSuiteRun{Name: oas.NewOptString(snap.SuiteRun.Name), Status: oas.NewOptRunStatus(oas.RunStatus(snap.SuiteRun.Status)), Cells: make([]oas.SharedRun, 0, len(snap.SuiteRun.Cells))}
-		for _, c := range snap.SuiteRun.Cells {
-			sr.Cells = append(sr.Cells, sharedRunOf(c))
+		suiteRun := snap.SuiteRun
+
+		suite := oas.ShareSnapshotSuiteRun{
+			Name: oas.NewOptString(suiteRun.Name), Status: oas.NewOptRunStatus(oas.RunStatus(suiteRun.Status)),
+			Cells: make([]oas.SharedRun, 0, len(suiteRun.Cells)),
 		}
-		out.SuiteRun = oas.NewOptShareSnapshotSuiteRun(sr)
+		for i := range snap.SuiteRun.Cells {
+			cell, err := sharedRunOf(&suiteRun.Cells[i])
+			if err != nil {
+				return out, err
+			}
+
+			suite.Cells = append(suite.Cells, cell)
+		}
+
+		out.SuiteRun = oas.NewOptShareSnapshotSuiteRun(suite)
 	}
 	if snap.Comparison != nil {
-		runs := map[uuid.UUID]run.Run{}
-		for _, c := range snap.Comparison.Comparison.Columns {
-			runs[c.Run.ID] = c.Run
-		}
 		out.Comparison = oas.NewOptComparison(comparisonOf(snap.Comparison.Comparison))
 	}
-	return out
+
+	return out, nil
 }
 
 // GetPublicShare — the lab report behind a token.
@@ -332,7 +488,13 @@ func (h *Handler) GetPublicShare(ctx context.Context, params oas.GetPublicShareP
 	if err != nil {
 		return nil, err
 	}
-	return &oas.ShareSnapshotHeaders{XRobotsTag: oas.NewOptString("noindex"), Response: h.snapshotOf(s)}, nil
+
+	snapshot, err := h.snapshotOf(&s)
+	if err != nil {
+		return nil, err
+	}
+
+	return &oas.ShareSnapshotHeaders{XRobotsTag: oas.NewOptString("noindex"), Response: snapshot}, nil
 }
 
 // GetPublicShareMetrics exposes catalog series within the published run window.
@@ -354,9 +516,15 @@ func (h *Handler) ExportPublicShare(ctx context.Context, params oas.ExportPublic
 	if err != nil {
 		return nil, err
 	}
+
+	snapshot, err := h.snapshotOf(&s)
+	if err != nil {
+		return nil, err
+	}
+
 	switch params.Format {
 	case oas.ExportFormatJSON:
-		raw, err := json.Marshal(h.snapshotOf(s))
+		raw, err := json.Marshal(snapshot)
 		if err != nil {
 			return nil, err
 		}
@@ -374,7 +542,16 @@ func (h *Handler) ExportPublicShare(ctx context.Context, params oas.ExportPublic
 		b.printf("# %s\n\n", s.Title)
 		if s.Snapshot.Run != nil {
 			r := s.Snapshot.Run
-			b.printf("- status: %s\n- database: %s %s\n- workload: %s (%s)\n- topology: %s\n", r.Status, r.Database.Kind, r.Database.Version, r.Summary.WorkloadName, r.Workload.Protocol, r.Summary.Topology)
+			if r.Pack != nil {
+				b.printf("- status: %s\n- test: %s\n", r.Status, r.Pack.Test)
+
+				for _, key := range slices.Sorted(maps.Keys(r.Pack.Inputs)) {
+					b.printf("- %s: %s\n", key, r.Pack.Inputs[key])
+				}
+			} else {
+				b.printf("- status: %s\n- database: %s %s\n- workload: %s (%s)\n- topology: %s\n",
+					r.Status, r.Database.Kind, r.Database.Version, r.Summary.WorkloadName, r.Workload.Protocol, r.Summary.Topology)
+			}
 			if len(r.Summary.Headline) > 0 {
 				b.printf("\n| metric | value |\n|---|---|\n")
 				for k, v := range r.Summary.Headline {

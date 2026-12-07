@@ -1,0 +1,3612 @@
+{
+  "schema": 4,
+  "kind": "run",
+  "id": "92e6c3dc-4047-4d1d-bb10-c0839fc7fd88",
+  "stroppy_version": "unknown",
+  "started_at": "2026-12-04T15:31:19.212362287Z",
+  "finished_at": "2026-12-04T15:31:29.311475922Z",
+  "status": "completed",
+  "workload": "tpcds",
+  "driver": "postgres",
+  "drivers": [
+    {
+      "name": "default",
+      "type": "postgres"
+    }
+  ],
+  "host": {
+    "os": "linux",
+    "arch": "amd64",
+    "go_version": "go1.27.4",
+    "cpus": 20,
+    "gomaxprocs": 20
+  },
+  "scenario": {
+    "executor": "shared-iterations",
+    "vus": 1,
+    "duration_seconds": null,
+    "iterations_requested": 1
+  },
+  "parameters": {
+    "run": {
+      "drain-timeout": {
+        "value": "30s",
+        "source": "default"
+      },
+      "duration": {
+        "value": "1m0s",
+        "source": "default"
+      },
+      "executor": {
+        "value": "shared-iterations",
+        "source": "cli"
+      },
+      "iterations": {
+        "value": 1,
+        "source": "cli"
+      },
+      "query-timeout": {
+        "value": "0s",
+        "source": "default"
+      },
+      "vus": {
+        "value": 1,
+        "source": "cli"
+      }
+    },
+    "workload": {
+      "benchmark": {
+        "value": false,
+        "source": "default"
+      },
+      "cache-state": {
+        "value": "unspecified",
+        "source": "default"
+      },
+      "dataset-id": {
+        "value": "",
+        "source": "default"
+      },
+      "load-workers": {
+        "value": 2,
+        "source": "cli"
+      },
+      "mode": {
+        "value": "legacy",
+        "source": "default"
+      },
+      "pg-unlogged": {
+        "value": false,
+        "source": "default"
+      },
+      "query-benchmark": {
+        "value": false,
+        "source": "default"
+      },
+      "query-repetitions": {
+        "value": 1,
+        "source": "default"
+      },
+      "query-seed": {
+        "value": 19620718,
+        "source": "default"
+      },
+      "query-stream": {
+        "value": 0,
+        "source": "default"
+      },
+      "query-warmup": {
+        "value": false,
+        "source": "default"
+      },
+      "refresh-set": {
+        "value": 1,
+        "source": "default"
+      },
+      "s3-metrics-url": {
+        "value": "",
+        "source": "default"
+      },
+      "scale-factor": {
+        "value": 0.01,
+        "source": "cli"
+      },
+      "schema-file": {
+        "value": "",
+        "source": "default"
+      },
+      "sql-dialect": {
+        "value": "",
+        "source": "default"
+      },
+      "sql-file": {
+        "value": "",
+        "source": "default"
+      },
+      "streams": {
+        "value": 1,
+        "source": "default"
+      },
+      "validate-force": {
+        "value": false,
+        "source": "default"
+      },
+      "ydb-store-mode": {
+        "value": "column",
+        "source": "default"
+      }
+    }
+  },
+  "step_selection": {
+    "only": [],
+    "exclude": [
+      "validate_answers",
+      "workload"
+    ]
+  },
+  "steps": [
+    {
+      "name": "drop_schema",
+      "status": "completed",
+      "executions": 1,
+      "duration_seconds": 0.012678638
+    },
+    {
+      "name": "create_schema",
+      "status": "completed",
+      "executions": 1,
+      "duration_seconds": 0.146146653
+    },
+    {
+      "name": "load_data",
+      "status": "completed",
+      "executions": 1,
+      "duration_seconds": 1.740441107
+    },
+    {
+      "name": "create_indexes",
+      "status": "completed",
+      "executions": 1,
+      "duration_seconds": 1.379332256
+    },
+    {
+      "name": "analyze",
+      "status": "completed",
+      "executions": 1,
+      "duration_seconds": 1.530655517
+    }
+  ],
+  "measurements": {
+    "workload": 5.286924078
+  },
+  "executions": null,
+  "measurement_seconds": 5.286924078,
+  "metrics": {
+    "insert_duration": {
+      "type": "histogram",
+      "unit": "ms",
+      "count": 24,
+      "sum": 1737.614081,
+      "average": 72.40058670833334,
+      "bounds": [
+        0.005,
+        0.01,
+        0.025,
+        0.05,
+        0.1,
+        0.25,
+        0.5,
+        1,
+        2.5,
+        5,
+        10,
+        25,
+        50,
+        100,
+        250,
+        500,
+        1000,
+        2500,
+        5000,
+        10000,
+        20000,
+        30000,
+        60000
+      ],
+      "bucket_counts": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        12,
+        6,
+        1,
+        3,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "percentiles": {
+        "p50": 25,
+        "p90": 250,
+        "p95": 250,
+        "p99": 250
+      },
+      "series": [
+        {
+          "attributes": {
+            "step": "load_data",
+            "table_name": "household_demographics"
+          },
+          "count": 1,
+          "sum": 16.335127,
+          "average": 16.335127,
+          "bounds": [
+            0.005,
+            0.01,
+            0.025,
+            0.05,
+            0.1,
+            0.25,
+            0.5,
+            1,
+            2.5,
+            5,
+            10,
+            25,
+            50,
+            100,
+            250,
+            500,
+            1000,
+            2500,
+            5000,
+            10000,
+            20000,
+            30000,
+            60000
+          ],
+          "bucket_counts": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "attributes": {
+            "step": "load_data",
+            "table_name": "store"
+          },
+          "count": 1,
+          "sum": 11.681804,
+          "average": 11.681804,
+          "bounds": [
+            0.005,
+            0.01,
+            0.025,
+            0.05,
+            0.1,
+            0.25,
+            0.5,
+            1,
+            2.5,
+            5,
+            10,
+            25,
+            50,
+            100,
+            250,
+            500,
+            1000,
+            2500,
+            5000,
+            10000,
+            20000,
+            30000,
+            60000
+          ],
+          "bucket_counts": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "attributes": {
+            "step": "load_data",
+            "table_name": "promotion"
+          },
+          "count": 1,
+          "sum": 12.113357,
+          "average": 12.113357,
+          "bounds": [
+            0.005,
+            0.01,
+            0.025,
+            0.05,
+            0.1,
+            0.25,
+            0.5,
+            1,
+            2.5,
+            5,
+            10,
+            25,
+            50,
+            100,
+            250,
+            500,
+            1000,
+            2500,
+            5000,
+            10000,
+            20000,
+            30000,
+            60000
+          ],
+          "bucket_counts": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "attributes": {
+            "step": "load_data",
+            "table_name": "item"
+          },
+          "count": 1,
+          "sum": 29.629116,
+          "average": 29.629116,
+          "bounds": [
+            0.005,
+            0.01,
+            0.025,
+            0.05,
+            0.1,
+            0.25,
+            0.5,
+            1,
+            2.5,
+            5,
+            10,
+            25,
+            50,
+            100,
+            250,
+            500,
+            1000,
+            2500,
+            5000,
+            10000,
+            20000,
+            30000,
+            60000
+          ],
+          "bucket_counts": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "attributes": {
+            "step": "load_data",
+            "table_name": "web_sales"
+          },
+          "count": 1,
+          "sum": 32.366146,
+          "average": 32.366146,
+          "bounds": [
+            0.005,
+            0.01,
+            0.025,
+            0.05,
+            0.1,
+            0.25,
+            0.5,
+            1,
+            2.5,
+            5,
+            10,
+            25,
+            50,
+            100,
+            250,
+            500,
+            1000,
+            2500,
+            5000,
+            10000,
+            20000,
+            30000,
+            60000
+          ],
+          "bucket_counts": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "attributes": {
+            "step": "load_data",
+            "table_name": "call_center"
+          },
+          "count": 1,
+          "sum": 19.619076,
+          "average": 19.619076,
+          "bounds": [
+            0.005,
+            0.01,
+            0.025,
+            0.05,
+            0.1,
+            0.25,
+            0.5,
+            1,
+            2.5,
+            5,
+            10,
+            25,
+            50,
+            100,
+            250,
+            500,
+            1000,
+            2500,
+            5000,
+            10000,
+            20000,
+            30000,
+            60000
+          ],
+          "bucket_counts": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "attributes": {
+            "step": "load_data",
+            "table_name": "customer_demographics"
+          },
+          "count": 1,
+          "sum": 725.525308,
+          "average": 725.525308,
+          "bounds": [
+            0.005,
+            0.01,
+            0.025,
+            0.05,
+            0.1,
+            0.25,
+            0.5,
+            1,
+            2.5,
+            5,
+            10,
+            25,
+            50,
+            100,
+            250,
+            500,
+            1000,
+            2500,
+            5000,
+            10000,
+            20000,
+            30000,
+            60000
+          ],
+          "bucket_counts": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "attributes": {
+            "step": "load_data",
+            "table_name": "time_dim"
+          },
+          "count": 1,
+          "sum": 46.122006,
+          "average": 46.122006,
+          "bounds": [
+            0.005,
+            0.01,
+            0.025,
+            0.05,
+            0.1,
+            0.25,
+            0.5,
+            1,
+            2.5,
+            5,
+            10,
+            25,
+            50,
+            100,
+            250,
+            500,
+            1000,
+            2500,
+            5000,
+            10000,
+            20000,
+            30000,
+            60000
+          ],
+          "bucket_counts": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "attributes": {
+            "step": "load_data",
+            "table_name": "web_page"
+          },
+          "count": 1,
+          "sum": 12.833881,
+          "average": 12.833881,
+          "bounds": [
+            0.005,
+            0.01,
+            0.025,
+            0.05,
+            0.1,
+            0.25,
+            0.5,
+            1,
+            2.5,
+            5,
+            10,
+            25,
+            50,
+            100,
+            250,
+            500,
+            1000,
+            2500,
+            5000,
+            10000,
+            20000,
+            30000,
+            60000
+          ],
+          "bucket_counts": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "attributes": {
+            "step": "load_data",
+            "table_name": "catalog_sales"
+          },
+          "count": 1,
+          "sum": 190.787375,
+          "average": 190.787375,
+          "bounds": [
+            0.005,
+            0.01,
+            0.025,
+            0.05,
+            0.1,
+            0.25,
+            0.5,
+            1,
+            2.5,
+            5,
+            10,
+            25,
+            50,
+            100,
+            250,
+            500,
+            1000,
+            2500,
+            5000,
+            10000,
+            20000,
+            30000,
+            60000
+          ],
+          "bucket_counts": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "attributes": {
+            "step": "load_data",
+            "table_name": "ship_mode"
+          },
+          "count": 1,
+          "sum": 10.506315,
+          "average": 10.506315,
+          "bounds": [
+            0.005,
+            0.01,
+            0.025,
+            0.05,
+            0.1,
+            0.25,
+            0.5,
+            1,
+            2.5,
+            5,
+            10,
+            25,
+            50,
+            100,
+            250,
+            500,
+            1000,
+            2500,
+            5000,
+            10000,
+            20000,
+            30000,
+            60000
+          ],
+          "bucket_counts": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "attributes": {
+            "step": "load_data",
+            "table_name": "date_dim"
+          },
+          "count": 1,
+          "sum": 164.173675,
+          "average": 164.173675,
+          "bounds": [
+            0.005,
+            0.01,
+            0.025,
+            0.05,
+            0.1,
+            0.25,
+            0.5,
+            1,
+            2.5,
+            5,
+            10,
+            25,
+            50,
+            100,
+            250,
+            500,
+            1000,
+            2500,
+            5000,
+            10000,
+            20000,
+            30000,
+            60000
+          ],
+          "bucket_counts": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "attributes": {
+            "step": "load_data",
+            "table_name": "web_site"
+          },
+          "count": 1,
+          "sum": 13.087765,
+          "average": 13.087765,
+          "bounds": [
+            0.005,
+            0.01,
+            0.025,
+            0.05,
+            0.1,
+            0.25,
+            0.5,
+            1,
+            2.5,
+            5,
+            10,
+            25,
+            50,
+            100,
+            250,
+            500,
+            1000,
+            2500,
+            5000,
+            10000,
+            20000,
+            30000,
+            60000
+          ],
+          "bucket_counts": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "attributes": {
+            "step": "load_data",
+            "table_name": "catalog_returns"
+          },
+          "count": 1,
+          "sum": 43.962779,
+          "average": 43.962779,
+          "bounds": [
+            0.005,
+            0.01,
+            0.025,
+            0.05,
+            0.1,
+            0.25,
+            0.5,
+            1,
+            2.5,
+            5,
+            10,
+            25,
+            50,
+            100,
+            250,
+            500,
+            1000,
+            2500,
+            5000,
+            10000,
+            20000,
+            30000,
+            60000
+          ],
+          "bucket_counts": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "attributes": {
+            "step": "load_data",
+            "table_name": "web_returns"
+          },
+          "count": 1,
+          "sum": 15.485325,
+          "average": 15.485325,
+          "bounds": [
+            0.005,
+            0.01,
+            0.025,
+            0.05,
+            0.1,
+            0.25,
+            0.5,
+            1,
+            2.5,
+            5,
+            10,
+            25,
+            50,
+            100,
+            250,
+            500,
+            1000,
+            2500,
+            5000,
+            10000,
+            20000,
+            30000,
+            60000
+          ],
+          "bucket_counts": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "attributes": {
+            "step": "load_data",
+            "table_name": "reason"
+          },
+          "count": 1,
+          "sum": 10.735714,
+          "average": 10.735714,
+          "bounds": [
+            0.005,
+            0.01,
+            0.025,
+            0.05,
+            0.1,
+            0.25,
+            0.5,
+            1,
+            2.5,
+            5,
+            10,
+            25,
+            50,
+            100,
+            250,
+            500,
+            1000,
+            2500,
+            5000,
+            10000,
+            20000,
+            30000,
+            60000
+          ],
+          "bucket_counts": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "attributes": {
+            "step": "load_data",
+            "table_name": "warehouse"
+          },
+          "count": 1,
+          "sum": 8.92516,
+          "average": 8.92516,
+          "bounds": [
+            0.005,
+            0.01,
+            0.025,
+            0.05,
+            0.1,
+            0.25,
+            0.5,
+            1,
+            2.5,
+            5,
+            10,
+            25,
+            50,
+            100,
+            250,
+            500,
+            1000,
+            2500,
+            5000,
+            10000,
+            20000,
+            30000,
+            60000
+          ],
+          "bucket_counts": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "attributes": {
+            "step": "load_data",
+            "table_name": "catalog_page"
+          },
+          "count": 1,
+          "sum": 31.769326,
+          "average": 31.769326,
+          "bounds": [
+            0.005,
+            0.01,
+            0.025,
+            0.05,
+            0.1,
+            0.25,
+            0.5,
+            1,
+            2.5,
+            5,
+            10,
+            25,
+            50,
+            100,
+            250,
+            500,
+            1000,
+            2500,
+            5000,
+            10000,
+            20000,
+            30000,
+            60000
+          ],
+          "bucket_counts": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "attributes": {
+            "step": "load_data",
+            "table_name": "customer_address"
+          },
+          "count": 1,
+          "sum": 21.336662999999998,
+          "average": 21.336662999999998,
+          "bounds": [
+            0.005,
+            0.01,
+            0.025,
+            0.05,
+            0.1,
+            0.25,
+            0.5,
+            1,
+            2.5,
+            5,
+            10,
+            25,
+            50,
+            100,
+            250,
+            500,
+            1000,
+            2500,
+            5000,
+            10000,
+            20000,
+            30000,
+            60000
+          ],
+          "bucket_counts": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "attributes": {
+            "step": "load_data",
+            "table_name": "customer"
+          },
+          "count": 1,
+          "sum": 24.46657,
+          "average": 24.46657,
+          "bounds": [
+            0.005,
+            0.01,
+            0.025,
+            0.05,
+            0.1,
+            0.25,
+            0.5,
+            1,
+            2.5,
+            5,
+            10,
+            25,
+            50,
+            100,
+            250,
+            500,
+            1000,
+            2500,
+            5000,
+            10000,
+            20000,
+            30000,
+            60000
+          ],
+          "bucket_counts": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "attributes": {
+            "step": "load_data",
+            "table_name": "inventory"
+          },
+          "count": 1,
+          "sum": 75.163648,
+          "average": 75.163648,
+          "bounds": [
+            0.005,
+            0.01,
+            0.025,
+            0.05,
+            0.1,
+            0.25,
+            0.5,
+            1,
+            2.5,
+            5,
+            10,
+            25,
+            50,
+            100,
+            250,
+            500,
+            1000,
+            2500,
+            5000,
+            10000,
+            20000,
+            30000,
+            60000
+          ],
+          "bucket_counts": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "attributes": {
+            "step": "load_data",
+            "table_name": "store_sales"
+          },
+          "count": 1,
+          "sum": 170.420304,
+          "average": 170.420304,
+          "bounds": [
+            0.005,
+            0.01,
+            0.025,
+            0.05,
+            0.1,
+            0.25,
+            0.5,
+            1,
+            2.5,
+            5,
+            10,
+            25,
+            50,
+            100,
+            250,
+            500,
+            1000,
+            2500,
+            5000,
+            10000,
+            20000,
+            30000,
+            60000
+          ],
+          "bucket_counts": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "attributes": {
+            "step": "load_data",
+            "table_name": "store_returns"
+          },
+          "count": 1,
+          "sum": 39.656464,
+          "average": 39.656464,
+          "bounds": [
+            0.005,
+            0.01,
+            0.025,
+            0.05,
+            0.1,
+            0.25,
+            0.5,
+            1,
+            2.5,
+            5,
+            10,
+            25,
+            50,
+            100,
+            250,
+            500,
+            1000,
+            2500,
+            5000,
+            10000,
+            20000,
+            30000,
+            60000
+          ],
+          "bucket_counts": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "attributes": {
+            "step": "load_data",
+            "table_name": "income_band"
+          },
+          "count": 1,
+          "sum": 10.911176999999999,
+          "average": 10.911176999999999,
+          "bounds": [
+            0.005,
+            0.01,
+            0.025,
+            0.05,
+            0.1,
+            0.25,
+            0.5,
+            1,
+            2.5,
+            5,
+            10,
+            25,
+            50,
+            100,
+            250,
+            500,
+            1000,
+            2500,
+            5000,
+            10000,
+            20000,
+            30000,
+            60000
+          ],
+          "bucket_counts": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    "insert_operations_total": {
+      "type": "counter",
+      "total": 24,
+      "series": [
+        {
+          "attributes": {
+            "step": "load_data",
+            "table_name": "store"
+          },
+          "total": 1
+        },
+        {
+          "attributes": {
+            "step": "load_data",
+            "table_name": "item"
+          },
+          "total": 1
+        },
+        {
+          "attributes": {
+            "step": "load_data",
+            "table_name": "income_band"
+          },
+          "total": 1
+        },
+        {
+          "attributes": {
+            "step": "load_data",
+            "table_name": "customer_demographics"
+          },
+          "total": 1
+        },
+        {
+          "attributes": {
+            "step": "load_data",
+            "table_name": "customer"
+          },
+          "total": 1
+        },
+        {
+          "attributes": {
+            "step": "load_data",
+            "table_name": "store_returns"
+          },
+          "total": 1
+        },
+        {
+          "attributes": {
+            "step": "load_data",
+            "table_name": "web_sales"
+          },
+          "total": 1
+        },
+        {
+          "attributes": {
+            "step": "load_data",
+            "table_name": "ship_mode"
+          },
+          "total": 1
+        },
+        {
+          "attributes": {
+            "step": "load_data",
+            "table_name": "warehouse"
+          },
+          "total": 1
+        },
+        {
+          "attributes": {
+            "step": "load_data",
+            "table_name": "customer_address"
+          },
+          "total": 1
+        },
+        {
+          "attributes": {
+            "step": "load_data",
+            "table_name": "catalog_sales"
+          },
+          "total": 1
+        },
+        {
+          "attributes": {
+            "step": "load_data",
+            "table_name": "catalog_returns"
+          },
+          "total": 1
+        },
+        {
+          "attributes": {
+            "step": "load_data",
+            "table_name": "web_returns"
+          },
+          "total": 1
+        },
+        {
+          "attributes": {
+            "step": "load_data",
+            "table_name": "reason"
+          },
+          "total": 1
+        },
+        {
+          "attributes": {
+            "step": "load_data",
+            "table_name": "web_site"
+          },
+          "total": 1
+        },
+        {
+          "attributes": {
+            "step": "load_data",
+            "table_name": "promotion"
+          },
+          "total": 1
+        },
+        {
+          "attributes": {
+            "step": "load_data",
+            "table_name": "inventory"
+          },
+          "total": 1
+        },
+        {
+          "attributes": {
+            "step": "load_data",
+            "table_name": "store_sales"
+          },
+          "total": 1
+        },
+        {
+          "attributes": {
+            "step": "load_data",
+            "table_name": "call_center"
+          },
+          "total": 1
+        },
+        {
+          "attributes": {
+            "step": "load_data",
+            "table_name": "household_demographics"
+          },
+          "total": 1
+        },
+        {
+          "attributes": {
+            "step": "load_data",
+            "table_name": "date_dim"
+          },
+          "total": 1
+        },
+        {
+          "attributes": {
+            "step": "load_data",
+            "table_name": "time_dim"
+          },
+          "total": 1
+        },
+        {
+          "attributes": {
+            "step": "load_data",
+            "table_name": "web_page"
+          },
+          "total": 1
+        },
+        {
+          "attributes": {
+            "step": "load_data",
+            "table_name": "catalog_page"
+          },
+          "total": 1
+        }
+      ]
+    },
+    "insert_progress_rows_per_second": {
+      "type": "gauge",
+      "total": 11535620.16249096,
+      "series": [
+        {
+          "attributes": {
+            "event": "completed",
+            "method": "native",
+            "row_kind": "confirmed",
+            "step": "load_data",
+            "table_name": "income_band"
+          },
+          "total": 1830.6032936214458
+        },
+        {
+          "attributes": {
+            "event": "completed",
+            "method": "native",
+            "row_kind": "confirmed",
+            "step": "load_data",
+            "table_name": "ship_mode"
+          },
+          "total": 1902.006169537412
+        },
+        {
+          "attributes": {
+            "event": "completed",
+            "method": "native",
+            "row_kind": "confirmed",
+            "step": "load_data",
+            "table_name": "household_demographics"
+          },
+          "total": 440422.7054787545
+        },
+        {
+          "attributes": {
+            "event": "completed",
+            "method": "native",
+            "row_kind": "confirmed",
+            "step": "load_data",
+            "table_name": "customer_demographics"
+          },
+          "total": 2647432.001777903
+        },
+        {
+          "attributes": {
+            "event": "completed",
+            "method": "native",
+            "row_kind": "confirmed",
+            "step": "load_data",
+            "table_name": "warehouse"
+          },
+          "total": 111.94916254189977
+        },
+        {
+          "attributes": {
+            "event": "completed",
+            "method": "native",
+            "row_kind": "confirmed",
+            "step": "load_data",
+            "table_name": "customer_address"
+          },
+          "total": 46845.50343597714
+        },
+        {
+          "attributes": {
+            "event": "completed",
+            "method": "native",
+            "row_kind": "confirmed",
+            "step": "load_data",
+            "table_name": "inventory"
+          },
+          "total": 3475446.759681093
+        },
+        {
+          "attributes": {
+            "event": "completed",
+            "method": "native",
+            "row_kind": "confirmed",
+            "step": "load_data",
+            "table_name": "web_sales"
+          },
+          "total": 366829.5860354685
+        },
+        {
+          "attributes": {
+            "event": "completed",
+            "method": "native",
+            "row_kind": "confirmed",
+            "step": "load_data",
+            "table_name": "reason"
+          },
+          "total": 3257.516346682387
+        },
+        {
+          "attributes": {
+            "event": "completed",
+            "method": "native",
+            "row_kind": "confirmed",
+            "step": "load_data",
+            "table_name": "date_dim"
+          },
+          "total": 444924.79519916594
+        },
+        {
+          "attributes": {
+            "event": "completed",
+            "method": "native",
+            "row_kind": "confirmed",
+            "step": "load_data",
+            "table_name": "web_page"
+          },
+          "total": 155.72204145056017
+        },
+        {
+          "attributes": {
+            "event": "completed",
+            "method": "native",
+            "row_kind": "confirmed",
+            "step": "load_data",
+            "table_name": "customer"
+          },
+          "total": 40859.500847262614
+        },
+        {
+          "attributes": {
+            "event": "completed",
+            "method": "native",
+            "row_kind": "confirmed",
+            "step": "load_data",
+            "table_name": "store_sales"
+          },
+          "total": 707201.5362726612
+        },
+        {
+          "attributes": {
+            "event": "completed",
+            "method": "native",
+            "row_kind": "confirmed",
+            "step": "load_data",
+            "table_name": "store_returns"
+          },
+          "total": 300617.46449071215
+        },
+        {
+          "attributes": {
+            "event": "completed",
+            "method": "native",
+            "row_kind": "confirmed",
+            "step": "load_data",
+            "table_name": "catalog_sales"
+          },
+          "total": 470695.424383653
+        },
+        {
+          "attributes": {
+            "event": "completed",
+            "method": "native",
+            "row_kind": "confirmed",
+            "step": "load_data",
+            "table_name": "web_returns"
+          },
+          "total": 74349.05370499342
+        },
+        {
+          "attributes": {
+            "event": "completed",
+            "method": "native",
+            "row_kind": "confirmed",
+            "step": "load_data",
+            "table_name": "time_dim"
+          },
+          "total": 1872917.1925214068
+        },
+        {
+          "attributes": {
+            "event": "completed",
+            "method": "native",
+            "row_kind": "confirmed",
+            "step": "load_data",
+            "table_name": "call_center"
+          },
+          "total": 101.88570573604807
+        },
+        {
+          "attributes": {
+            "event": "completed",
+            "method": "native",
+            "row_kind": "confirmed",
+            "step": "load_data",
+            "table_name": "web_site"
+          },
+          "total": 152.68690786108544
+        },
+        {
+          "attributes": {
+            "event": "completed",
+            "method": "native",
+            "row_kind": "confirmed",
+            "step": "load_data",
+            "table_name": "catalog_page"
+          },
+          "total": 368741.8206846099
+        },
+        {
+          "attributes": {
+            "event": "completed",
+            "method": "native",
+            "row_kind": "confirmed",
+            "step": "load_data",
+            "table_name": "store"
+          },
+          "total": 171.0818179119755
+        },
+        {
+          "attributes": {
+            "event": "completed",
+            "method": "native",
+            "row_kind": "confirmed",
+            "step": "load_data",
+            "table_name": "promotion"
+          },
+          "total": 247.46937813914906
+        },
+        {
+          "attributes": {
+            "event": "completed",
+            "method": "native",
+            "row_kind": "confirmed",
+            "step": "load_data",
+            "table_name": "item"
+          },
+          "total": 67478.4936762361
+        },
+        {
+          "attributes": {
+            "event": "completed",
+            "method": "native",
+            "row_kind": "confirmed",
+            "step": "load_data",
+            "table_name": "catalog_returns"
+          },
+          "total": 202927.4034775794
+        }
+      ]
+    },
+    "insert_progress_rows_total": {
+      "type": "counter",
+      "total": 2608725,
+      "series": [
+        {
+          "attributes": {
+            "event": "completed",
+            "method": "native",
+            "row_kind": "confirmed",
+            "step": "load_data",
+            "table_name": "household_demographics"
+          },
+          "total": 7200
+        },
+        {
+          "attributes": {
+            "event": "completed",
+            "method": "native",
+            "row_kind": "confirmed",
+            "step": "load_data",
+            "table_name": "customer_demographics"
+          },
+          "total": 1920800
+        },
+        {
+          "attributes": {
+            "event": "completed",
+            "method": "native",
+            "row_kind": "confirmed",
+            "step": "load_data",
+            "table_name": "inventory"
+          },
+          "total": 261261
+        },
+        {
+          "attributes": {
+            "event": "completed",
+            "method": "native",
+            "row_kind": "confirmed",
+            "step": "load_data",
+            "table_name": "store_sales"
+          },
+          "total": 120527
+        },
+        {
+          "attributes": {
+            "event": "completed",
+            "method": "native",
+            "row_kind": "confirmed",
+            "step": "load_data",
+            "table_name": "date_dim"
+          },
+          "total": 73049
+        },
+        {
+          "attributes": {
+            "event": "completed",
+            "method": "native",
+            "row_kind": "confirmed",
+            "step": "load_data",
+            "table_name": "web_page"
+          },
+          "total": 2
+        },
+        {
+          "attributes": {
+            "event": "completed",
+            "method": "native",
+            "row_kind": "confirmed",
+            "step": "load_data",
+            "table_name": "catalog_page"
+          },
+          "total": 11718
+        },
+        {
+          "attributes": {
+            "event": "completed",
+            "method": "native",
+            "row_kind": "confirmed",
+            "step": "load_data",
+            "table_name": "store_returns"
+          },
+          "total": 11925
+        },
+        {
+          "attributes": {
+            "event": "completed",
+            "method": "native",
+            "row_kind": "confirmed",
+            "step": "load_data",
+            "table_name": "web_sales"
+          },
+          "total": 11876
+        },
+        {
+          "attributes": {
+            "event": "completed",
+            "method": "native",
+            "row_kind": "confirmed",
+            "step": "load_data",
+            "table_name": "web_returns"
+          },
+          "total": 1152
+        },
+        {
+          "attributes": {
+            "event": "completed",
+            "method": "native",
+            "row_kind": "confirmed",
+            "step": "load_data",
+            "table_name": "income_band"
+          },
+          "total": 20
+        },
+        {
+          "attributes": {
+            "event": "completed",
+            "method": "native",
+            "row_kind": "confirmed",
+            "step": "load_data",
+            "table_name": "reason"
+          },
+          "total": 35
+        },
+        {
+          "attributes": {
+            "event": "completed",
+            "method": "native",
+            "row_kind": "confirmed",
+            "step": "load_data",
+            "table_name": "customer"
+          },
+          "total": 1000
+        },
+        {
+          "attributes": {
+            "event": "completed",
+            "method": "native",
+            "row_kind": "confirmed",
+            "step": "load_data",
+            "table_name": "call_center"
+          },
+          "total": 2
+        },
+        {
+          "attributes": {
+            "event": "completed",
+            "method": "native",
+            "row_kind": "confirmed",
+            "step": "load_data",
+            "table_name": "store"
+          },
+          "total": 2
+        },
+        {
+          "attributes": {
+            "event": "completed",
+            "method": "native",
+            "row_kind": "confirmed",
+            "step": "load_data",
+            "table_name": "item"
+          },
+          "total": 2000
+        },
+        {
+          "attributes": {
+            "event": "completed",
+            "method": "native",
+            "row_kind": "confirmed",
+            "step": "load_data",
+            "table_name": "catalog_sales"
+          },
+          "total": 89807
+        },
+        {
+          "attributes": {
+            "event": "completed",
+            "method": "native",
+            "row_kind": "confirmed",
+            "step": "load_data",
+            "table_name": "catalog_returns"
+          },
+          "total": 8923
+        },
+        {
+          "attributes": {
+            "event": "completed",
+            "method": "native",
+            "row_kind": "confirmed",
+            "step": "load_data",
+            "table_name": "time_dim"
+          },
+          "total": 86400
+        },
+        {
+          "attributes": {
+            "event": "completed",
+            "method": "native",
+            "row_kind": "confirmed",
+            "step": "load_data",
+            "table_name": "warehouse"
+          },
+          "total": 1
+        },
+        {
+          "attributes": {
+            "event": "completed",
+            "method": "native",
+            "row_kind": "confirmed",
+            "step": "load_data",
+            "table_name": "web_site"
+          },
+          "total": 2
+        },
+        {
+          "attributes": {
+            "event": "completed",
+            "method": "native",
+            "row_kind": "confirmed",
+            "step": "load_data",
+            "table_name": "customer_address"
+          },
+          "total": 1000
+        },
+        {
+          "attributes": {
+            "event": "completed",
+            "method": "native",
+            "row_kind": "confirmed",
+            "step": "load_data",
+            "table_name": "promotion"
+          },
+          "total": 3
+        },
+        {
+          "attributes": {
+            "event": "completed",
+            "method": "native",
+            "row_kind": "confirmed",
+            "step": "load_data",
+            "table_name": "ship_mode"
+          },
+          "total": 20
+        }
+      ]
+    },
+    "insert_rows_total": {
+      "type": "counter",
+      "total": 2608725,
+      "series": [
+        {
+          "attributes": {
+            "step": "load_data",
+            "table_name": "catalog_returns"
+          },
+          "total": 8923
+        },
+        {
+          "attributes": {
+            "step": "load_data",
+            "table_name": "web_sales"
+          },
+          "total": 11876
+        },
+        {
+          "attributes": {
+            "step": "load_data",
+            "table_name": "income_band"
+          },
+          "total": 20
+        },
+        {
+          "attributes": {
+            "step": "load_data",
+            "table_name": "reason"
+          },
+          "total": 35
+        },
+        {
+          "attributes": {
+            "step": "load_data",
+            "table_name": "time_dim"
+          },
+          "total": 86400
+        },
+        {
+          "attributes": {
+            "step": "load_data",
+            "table_name": "web_page"
+          },
+          "total": 2
+        },
+        {
+          "attributes": {
+            "step": "load_data",
+            "table_name": "web_site"
+          },
+          "total": 2
+        },
+        {
+          "attributes": {
+            "step": "load_data",
+            "table_name": "catalog_page"
+          },
+          "total": 11718
+        },
+        {
+          "attributes": {
+            "step": "load_data",
+            "table_name": "customer_address"
+          },
+          "total": 1000
+        },
+        {
+          "attributes": {
+            "step": "load_data",
+            "table_name": "customer"
+          },
+          "total": 1000
+        },
+        {
+          "attributes": {
+            "step": "load_data",
+            "table_name": "household_demographics"
+          },
+          "total": 7200
+        },
+        {
+          "attributes": {
+            "step": "load_data",
+            "table_name": "date_dim"
+          },
+          "total": 73049
+        },
+        {
+          "attributes": {
+            "step": "load_data",
+            "table_name": "warehouse"
+          },
+          "total": 1
+        },
+        {
+          "attributes": {
+            "step": "load_data",
+            "table_name": "call_center"
+          },
+          "total": 2
+        },
+        {
+          "attributes": {
+            "step": "load_data",
+            "table_name": "store_returns"
+          },
+          "total": 11925
+        },
+        {
+          "attributes": {
+            "step": "load_data",
+            "table_name": "catalog_sales"
+          },
+          "total": 89807
+        },
+        {
+          "attributes": {
+            "step": "load_data",
+            "table_name": "web_returns"
+          },
+          "total": 1152
+        },
+        {
+          "attributes": {
+            "step": "load_data",
+            "table_name": "ship_mode"
+          },
+          "total": 20
+        },
+        {
+          "attributes": {
+            "step": "load_data",
+            "table_name": "customer_demographics"
+          },
+          "total": 1920800
+        },
+        {
+          "attributes": {
+            "step": "load_data",
+            "table_name": "store"
+          },
+          "total": 2
+        },
+        {
+          "attributes": {
+            "step": "load_data",
+            "table_name": "promotion"
+          },
+          "total": 3
+        },
+        {
+          "attributes": {
+            "step": "load_data",
+            "table_name": "item"
+          },
+          "total": 2000
+        },
+        {
+          "attributes": {
+            "step": "load_data",
+            "table_name": "inventory"
+          },
+          "total": 261261
+        },
+        {
+          "attributes": {
+            "step": "load_data",
+            "table_name": "store_sales"
+          },
+          "total": 120527
+        }
+      ]
+    },
+    "pool_connections_idle": {
+      "type": "gauge",
+      "series": [
+        {
+          "attributes": {
+            "database": "default",
+            "driver": "postgres",
+            "pool_backend": "pgxpool",
+            "pool_scope": "all driver operations",
+            "step": "workload",
+            "step_execution": 7
+          },
+          "total": 2
+        },
+        {
+          "attributes": {
+            "database": "default",
+            "driver": "postgres",
+            "pool_backend": "pgxpool",
+            "pool_scope": "all driver operations",
+            "step": "create_schema",
+            "step_execution": 2
+          },
+          "total": 1
+        },
+        {
+          "attributes": {
+            "database": "default",
+            "driver": "postgres",
+            "pool_backend": "pgxpool",
+            "pool_scope": "all driver operations",
+            "step": "create_indexes",
+            "step_execution": 4
+          },
+          "total": 2
+        },
+        {
+          "attributes": {
+            "database": "default",
+            "driver": "postgres",
+            "pool_backend": "pgxpool",
+            "pool_scope": "all driver operations",
+            "step": "drop_schema",
+            "step_execution": 1
+          },
+          "total": 1
+        },
+        {
+          "attributes": {
+            "database": "default",
+            "driver": "postgres",
+            "pool_backend": "pgxpool",
+            "pool_scope": "all driver operations",
+            "step": "load_data",
+            "step_execution": 3
+          },
+          "total": 2
+        },
+        {
+          "attributes": {
+            "database": "default",
+            "driver": "postgres",
+            "pool_backend": "pgxpool",
+            "pool_scope": "all driver operations",
+            "step": "analyze",
+            "step_execution": 5
+          },
+          "total": 2
+        }
+      ]
+    },
+    "pool_connections_in_use": {
+      "type": "gauge",
+      "series": [
+        {
+          "attributes": {
+            "database": "default",
+            "driver": "postgres",
+            "pool_backend": "pgxpool",
+            "pool_scope": "all driver operations",
+            "step": "load_data",
+            "step_execution": 3
+          },
+          "total": 0
+        },
+        {
+          "attributes": {
+            "database": "default",
+            "driver": "postgres",
+            "pool_backend": "pgxpool",
+            "pool_scope": "all driver operations",
+            "step": "create_indexes",
+            "step_execution": 4
+          },
+          "total": 0
+        },
+        {
+          "attributes": {
+            "database": "default",
+            "driver": "postgres",
+            "pool_backend": "pgxpool",
+            "pool_scope": "all driver operations",
+            "step": "drop_schema",
+            "step_execution": 1
+          },
+          "total": 0
+        },
+        {
+          "attributes": {
+            "database": "default",
+            "driver": "postgres",
+            "pool_backend": "pgxpool",
+            "pool_scope": "all driver operations",
+            "step": "create_schema",
+            "step_execution": 2
+          },
+          "total": 0
+        },
+        {
+          "attributes": {
+            "database": "default",
+            "driver": "postgres",
+            "pool_backend": "pgxpool",
+            "pool_scope": "all driver operations",
+            "step": "workload",
+            "step_execution": 7
+          },
+          "total": 0
+        },
+        {
+          "attributes": {
+            "database": "default",
+            "driver": "postgres",
+            "pool_backend": "pgxpool",
+            "pool_scope": "all driver operations",
+            "step": "analyze",
+            "step_execution": 5
+          },
+          "total": 0
+        }
+      ]
+    },
+    "pool_connections_max": {
+      "type": "gauge",
+      "series": [
+        {
+          "attributes": {
+            "database": "default",
+            "driver": "postgres",
+            "pool_backend": "pgxpool",
+            "pool_scope": "all driver operations",
+            "step": "drop_schema",
+            "step_execution": 1
+          },
+          "total": 20
+        },
+        {
+          "attributes": {
+            "database": "default",
+            "driver": "postgres",
+            "pool_backend": "pgxpool",
+            "pool_scope": "all driver operations",
+            "step": "workload",
+            "step_execution": 7
+          },
+          "total": 20
+        },
+        {
+          "attributes": {
+            "database": "default",
+            "driver": "postgres",
+            "pool_backend": "pgxpool",
+            "pool_scope": "all driver operations",
+            "step": "create_indexes",
+            "step_execution": 4
+          },
+          "total": 20
+        },
+        {
+          "attributes": {
+            "database": "default",
+            "driver": "postgres",
+            "pool_backend": "pgxpool",
+            "pool_scope": "all driver operations",
+            "step": "create_schema",
+            "step_execution": 2
+          },
+          "total": 20
+        },
+        {
+          "attributes": {
+            "database": "default",
+            "driver": "postgres",
+            "pool_backend": "pgxpool",
+            "pool_scope": "all driver operations",
+            "step": "load_data",
+            "step_execution": 3
+          },
+          "total": 20
+        },
+        {
+          "attributes": {
+            "database": "default",
+            "driver": "postgres",
+            "pool_backend": "pgxpool",
+            "pool_scope": "all driver operations",
+            "step": "analyze",
+            "step_execution": 5
+          },
+          "total": 20
+        }
+      ]
+    },
+    "pool_connections_open": {
+      "type": "gauge",
+      "series": [
+        {
+          "attributes": {
+            "database": "default",
+            "driver": "postgres",
+            "pool_backend": "pgxpool",
+            "pool_scope": "all driver operations",
+            "step": "analyze",
+            "step_execution": 5
+          },
+          "total": 2
+        },
+        {
+          "attributes": {
+            "database": "default",
+            "driver": "postgres",
+            "pool_backend": "pgxpool",
+            "pool_scope": "all driver operations",
+            "step": "create_schema",
+            "step_execution": 2
+          },
+          "total": 1
+        },
+        {
+          "attributes": {
+            "database": "default",
+            "driver": "postgres",
+            "pool_backend": "pgxpool",
+            "pool_scope": "all driver operations",
+            "step": "drop_schema",
+            "step_execution": 1
+          },
+          "total": 1
+        },
+        {
+          "attributes": {
+            "database": "default",
+            "driver": "postgres",
+            "pool_backend": "pgxpool",
+            "pool_scope": "all driver operations",
+            "step": "create_indexes",
+            "step_execution": 4
+          },
+          "total": 2
+        },
+        {
+          "attributes": {
+            "database": "default",
+            "driver": "postgres",
+            "pool_backend": "pgxpool",
+            "pool_scope": "all driver operations",
+            "step": "workload",
+            "step_execution": 7
+          },
+          "total": 2
+        },
+        {
+          "attributes": {
+            "database": "default",
+            "driver": "postgres",
+            "pool_backend": "pgxpool",
+            "pool_scope": "all driver operations",
+            "step": "load_data",
+            "step_execution": 3
+          },
+          "total": 2
+        }
+      ]
+    },
+    "pool_pgx_canceled_acquires_total": {
+      "type": "counter",
+      "unit": "{acquisition}",
+      "total": 0,
+      "series": [
+        {
+          "attributes": {
+            "database": "default",
+            "driver": "postgres",
+            "pool_backend": "pgxpool",
+            "pool_scope": "all driver operations",
+            "step": "create_indexes",
+            "step_execution": 4
+          },
+          "total": 0
+        },
+        {
+          "attributes": {
+            "database": "default",
+            "driver": "postgres",
+            "pool_backend": "pgxpool",
+            "pool_scope": "all driver operations",
+            "step": "load_data",
+            "step_execution": 3
+          },
+          "total": 0
+        },
+        {
+          "attributes": {
+            "database": "default",
+            "driver": "postgres",
+            "pool_backend": "pgxpool",
+            "pool_scope": "all driver operations",
+            "step": "create_schema",
+            "step_execution": 2
+          },
+          "total": 0
+        },
+        {
+          "attributes": {
+            "database": "default",
+            "driver": "postgres",
+            "pool_backend": "pgxpool",
+            "pool_scope": "all driver operations",
+            "step": "workload",
+            "step_execution": 7
+          },
+          "total": 0
+        },
+        {
+          "attributes": {
+            "database": "default",
+            "driver": "postgres",
+            "pool_backend": "pgxpool",
+            "pool_scope": "all driver operations",
+            "step": "analyze",
+            "step_execution": 5
+          },
+          "total": 0
+        },
+        {
+          "attributes": {
+            "database": "default",
+            "driver": "postgres",
+            "pool_backend": "pgxpool",
+            "pool_scope": "all driver operations",
+            "step": "drop_schema",
+            "step_execution": 1
+          },
+          "total": 0
+        }
+      ]
+    },
+    "pool_pgx_empty_acquire_seconds_total": {
+      "type": "counter",
+      "unit": "s",
+      "total": 0.003433911,
+      "series": [
+        {
+          "attributes": {
+            "database": "default",
+            "driver": "postgres",
+            "pool_backend": "pgxpool",
+            "pool_scope": "all driver operations",
+            "step": "analyze",
+            "step_execution": 5
+          },
+          "total": 0
+        },
+        {
+          "attributes": {
+            "database": "default",
+            "driver": "postgres",
+            "pool_backend": "pgxpool",
+            "pool_scope": "all driver operations",
+            "step": "load_data",
+            "step_execution": 3
+          },
+          "total": 0.003433911
+        },
+        {
+          "attributes": {
+            "database": "default",
+            "driver": "postgres",
+            "pool_backend": "pgxpool",
+            "pool_scope": "all driver operations",
+            "step": "drop_schema",
+            "step_execution": 1
+          },
+          "total": 0
+        },
+        {
+          "attributes": {
+            "database": "default",
+            "driver": "postgres",
+            "pool_backend": "pgxpool",
+            "pool_scope": "all driver operations",
+            "step": "create_indexes",
+            "step_execution": 4
+          },
+          "total": 0
+        },
+        {
+          "attributes": {
+            "database": "default",
+            "driver": "postgres",
+            "pool_backend": "pgxpool",
+            "pool_scope": "all driver operations",
+            "step": "workload",
+            "step_execution": 7
+          },
+          "total": 0
+        },
+        {
+          "attributes": {
+            "database": "default",
+            "driver": "postgres",
+            "pool_backend": "pgxpool",
+            "pool_scope": "all driver operations",
+            "step": "create_schema",
+            "step_execution": 2
+          },
+          "total": 0
+        }
+      ]
+    },
+    "pool_pgx_empty_acquires_total": {
+      "type": "counter",
+      "unit": "{acquisition}",
+      "total": 1,
+      "series": [
+        {
+          "attributes": {
+            "database": "default",
+            "driver": "postgres",
+            "pool_backend": "pgxpool",
+            "pool_scope": "all driver operations",
+            "step": "create_indexes",
+            "step_execution": 4
+          },
+          "total": 0
+        },
+        {
+          "attributes": {
+            "database": "default",
+            "driver": "postgres",
+            "pool_backend": "pgxpool",
+            "pool_scope": "all driver operations",
+            "step": "drop_schema",
+            "step_execution": 1
+          },
+          "total": 0
+        },
+        {
+          "attributes": {
+            "database": "default",
+            "driver": "postgres",
+            "pool_backend": "pgxpool",
+            "pool_scope": "all driver operations",
+            "step": "workload",
+            "step_execution": 7
+          },
+          "total": 0
+        },
+        {
+          "attributes": {
+            "database": "default",
+            "driver": "postgres",
+            "pool_backend": "pgxpool",
+            "pool_scope": "all driver operations",
+            "step": "create_schema",
+            "step_execution": 2
+          },
+          "total": 0
+        },
+        {
+          "attributes": {
+            "database": "default",
+            "driver": "postgres",
+            "pool_backend": "pgxpool",
+            "pool_scope": "all driver operations",
+            "step": "analyze",
+            "step_execution": 5
+          },
+          "total": 0
+        },
+        {
+          "attributes": {
+            "database": "default",
+            "driver": "postgres",
+            "pool_backend": "pgxpool",
+            "pool_scope": "all driver operations",
+            "step": "load_data",
+            "step_execution": 3
+          },
+          "total": 1
+        }
+      ]
+    },
+    "pool_stats_available": {
+      "type": "gauge",
+      "series": [
+        {
+          "attributes": {
+            "database": "default",
+            "driver": "postgres",
+            "pool_backend": "pgxpool",
+            "pool_scope": "all driver operations",
+            "step": "workload",
+            "step_execution": 7
+          },
+          "total": 1
+        },
+        {
+          "attributes": {
+            "database": "default",
+            "driver": "postgres",
+            "pool_backend": "pgxpool",
+            "pool_scope": "all driver operations",
+            "step": "analyze",
+            "step_execution": 5
+          },
+          "total": 1
+        },
+        {
+          "attributes": {
+            "database": "default",
+            "driver": "postgres",
+            "pool_backend": "pgxpool",
+            "pool_scope": "all driver operations",
+            "step": "create_schema",
+            "step_execution": 2
+          },
+          "total": 1
+        },
+        {
+          "attributes": {
+            "database": "default",
+            "driver": "postgres",
+            "pool_backend": "pgxpool",
+            "pool_scope": "all driver operations",
+            "step": "drop_schema",
+            "step_execution": 1
+          },
+          "total": 1
+        },
+        {
+          "attributes": {
+            "database": "default",
+            "driver": "postgres",
+            "pool_backend": "pgxpool",
+            "pool_scope": "all driver operations",
+            "step": "load_data",
+            "step_execution": 3
+          },
+          "total": 1
+        },
+        {
+          "attributes": {
+            "database": "default",
+            "driver": "postgres",
+            "pool_backend": "pgxpool",
+            "pool_scope": "all driver operations",
+            "step": "create_indexes",
+            "step_execution": 4
+          },
+          "total": 1
+        }
+      ]
+    },
+    "progress_activity_active": {
+      "type": "gauge",
+      "unit": "1",
+      "series": [
+        {
+          "attributes": {
+            "activity": "web_returns",
+            "step": "load_data",
+            "unit": "tables",
+            "worker": 0
+          },
+          "total": 0
+        },
+        {
+          "attributes": {
+            "activity": "web_returns",
+            "step": "load_data",
+            "unit": "rows",
+            "worker": 0
+          },
+          "total": 0
+        },
+        {
+          "attributes": {
+            "activity": "",
+            "step": "workload",
+            "unit": "iterations",
+            "worker": 0
+          },
+          "total": 0
+        },
+        {
+          "attributes": {
+            "activity": "query_99",
+            "step": "workload",
+            "unit": "queries",
+            "worker": 0
+          },
+          "total": 0
+        }
+      ]
+    },
+    "progress_activity_elapsed_seconds": {
+      "type": "gauge",
+      "unit": "s",
+      "series": [
+        {
+          "attributes": {
+            "activity": "",
+            "step": "workload",
+            "unit": "iterations",
+            "worker": 0
+          },
+          "total": 0
+        },
+        {
+          "attributes": {
+            "activity": "web_returns",
+            "step": "load_data",
+            "unit": "rows",
+            "worker": 0
+          },
+          "total": 0.015494481
+        },
+        {
+          "attributes": {
+            "activity": "query_99",
+            "step": "workload",
+            "unit": "queries",
+            "worker": 0
+          },
+          "total": 0.019269098
+        },
+        {
+          "attributes": {
+            "activity": "web_returns",
+            "step": "load_data",
+            "unit": "tables",
+            "worker": 0
+          },
+          "total": 0.015589889
+        }
+      ]
+    },
+    "progress_current": {
+      "type": "gauge",
+      "unit": "1",
+      "series": [
+        {
+          "attributes": {
+            "activity": "web_returns",
+            "step": "load_data",
+            "unit": "tables",
+            "worker": 0
+          },
+          "total": 24
+        },
+        {
+          "attributes": {
+            "activity": "web_returns",
+            "step": "load_data",
+            "unit": "rows",
+            "worker": 0
+          },
+          "total": 1152
+        },
+        {
+          "attributes": {
+            "activity": "query_99",
+            "step": "workload",
+            "unit": "queries",
+            "worker": 0
+          },
+          "total": 103
+        },
+        {
+          "attributes": {
+            "activity": "",
+            "step": "workload",
+            "unit": "iterations",
+            "worker": 0
+          },
+          "total": 1
+        }
+      ]
+    },
+    "progress_elapsed_seconds": {
+      "type": "gauge",
+      "unit": "s",
+      "total": 10.098488195,
+      "series": [
+        {
+          "total": 10.098488195
+        }
+      ]
+    },
+    "progress_events_total": {
+      "type": "counter",
+      "total": 15,
+      "series": [
+        {
+          "attributes": {
+            "event": "completed",
+            "step": "create_schema"
+          },
+          "total": 1
+        },
+        {
+          "attributes": {
+            "event": "started",
+            "step": "load_data"
+          },
+          "total": 1
+        },
+        {
+          "attributes": {
+            "event": "completed",
+            "step": "drop_schema"
+          },
+          "total": 1
+        },
+        {
+          "attributes": {
+            "event": "started",
+            "step": "create_indexes"
+          },
+          "total": 1
+        },
+        {
+          "attributes": {
+            "event": "started",
+            "step": "workload"
+          },
+          "total": 1
+        },
+        {
+          "attributes": {
+            "event": "completed",
+            "step": "analyze"
+          },
+          "total": 1
+        },
+        {
+          "attributes": {
+            "event": "completed",
+            "step": "create_indexes"
+          },
+          "total": 1
+        },
+        {
+          "attributes": {
+            "event": "completed",
+            "step": "validate_answers"
+          },
+          "total": 1
+        },
+        {
+          "attributes": {
+            "event": "started",
+            "step": "analyze"
+          },
+          "total": 1
+        },
+        {
+          "attributes": {
+            "event": "started",
+            "step": "drop_schema"
+          },
+          "total": 1
+        },
+        {
+          "attributes": {
+            "event": "completed",
+            "step": "workload"
+          },
+          "total": 1
+        },
+        {
+          "attributes": {
+            "event": "completed",
+            "step": "load_data"
+          },
+          "total": 1
+        },
+        {
+          "attributes": {
+            "event": "completed",
+            "step": ""
+          },
+          "total": 1
+        },
+        {
+          "attributes": {
+            "event": "started",
+            "step": "create_schema"
+          },
+          "total": 1
+        },
+        {
+          "attributes": {
+            "event": "started",
+            "step": "validate_answers"
+          },
+          "total": 1
+        }
+      ]
+    },
+    "progress_ratio": {
+      "type": "gauge",
+      "unit": "1",
+      "total": 1,
+      "series": [
+        {
+          "total": 1
+        }
+      ]
+    },
+    "progress_source_ratio": {
+      "type": "gauge",
+      "unit": "1",
+      "series": [
+        {
+          "attributes": {
+            "activity": "web_returns",
+            "step": "load_data",
+            "unit": "tables",
+            "worker": 0
+          },
+          "total": 1
+        },
+        {
+          "attributes": {
+            "activity": "",
+            "step": "workload",
+            "unit": "iterations",
+            "worker": 0
+          },
+          "total": 1
+        },
+        {
+          "attributes": {
+            "activity": "query_99",
+            "step": "workload",
+            "unit": "queries",
+            "worker": 0
+          },
+          "total": 1
+        },
+        {
+          "attributes": {
+            "activity": "web_returns",
+            "step": "load_data",
+            "unit": "rows",
+            "worker": 0
+          },
+          "total": 0.576
+        }
+      ]
+    },
+    "progress_step_elapsed_seconds": {
+      "type": "gauge",
+      "unit": "s",
+      "total": 10.096325401000001,
+      "series": [
+        {
+          "attributes": {
+            "step": "analyze"
+          },
+          "total": 1.5306570430000002
+        },
+        {
+          "attributes": {
+            "step": "drop_schema"
+          },
+          "total": 0.012680293
+        },
+        {
+          "attributes": {
+            "step": "workload"
+          },
+          "total": 5.286979311
+        },
+        {
+          "attributes": {
+            "step": "load_data"
+          },
+          "total": 1.740442517
+        },
+        {
+          "attributes": {
+            "step": "create_schema"
+          },
+          "total": 0.146148285
+        },
+        {
+          "attributes": {
+            "step": "create_indexes"
+          },
+          "total": 1.379334393
+        },
+        {
+          "attributes": {
+            "step": "validate_answers"
+          },
+          "total": 8.3559e-05
+        }
+      ]
+    },
+    "progress_total": {
+      "type": "gauge",
+      "unit": "1",
+      "series": [
+        {
+          "attributes": {
+            "activity": "",
+            "step": "workload",
+            "unit": "iterations",
+            "worker": 0
+          },
+          "total": 1
+        },
+        {
+          "attributes": {
+            "activity": "web_returns",
+            "step": "load_data",
+            "unit": "rows",
+            "worker": 0
+          },
+          "total": 2000
+        },
+        {
+          "attributes": {
+            "activity": "web_returns",
+            "step": "load_data",
+            "unit": "tables",
+            "worker": 0
+          },
+          "total": 24
+        },
+        {
+          "attributes": {
+            "activity": "query_99",
+            "step": "workload",
+            "unit": "queries",
+            "worker": 0
+          },
+          "total": 103
+        }
+      ]
+    },
+    "terminal_errors_total": {
+      "type": "counter",
+      "total": 0,
+      "series": [
+        {
+          "total": 0
+        }
+      ]
+    }
+  },
+  "errors": {
+    "terminal_errors": 0,
+    "failed_iterations": 0,
+    "failed_queries": 0,
+    "retry_attempts": 0,
+    "groups": []
+  },
+  "pools": [
+    {
+      "step": "drop_schema",
+      "execution": 1,
+      "database": "default",
+      "driver": "postgres",
+      "backend": "pgxpool",
+      "scope": "all driver operations",
+      "supported": true,
+      "open": 1,
+      "in_use": 0,
+      "idle": 1,
+      "max_connections": 20,
+      "wait_count": 0,
+      "wait_seconds": 0,
+      "canceled_acquires": 0
+    },
+    {
+      "step": "create_schema",
+      "execution": 2,
+      "database": "default",
+      "driver": "postgres",
+      "backend": "pgxpool",
+      "scope": "all driver operations",
+      "supported": true,
+      "open": 1,
+      "in_use": 0,
+      "idle": 1,
+      "max_connections": 20,
+      "wait_count": 0,
+      "wait_seconds": 0,
+      "canceled_acquires": 0
+    },
+    {
+      "step": "load_data",
+      "execution": 3,
+      "database": "default",
+      "driver": "postgres",
+      "backend": "pgxpool",
+      "scope": "all driver operations",
+      "supported": true,
+      "open": 2,
+      "in_use": 0,
+      "idle": 2,
+      "max_connections": 20,
+      "wait_count": 1,
+      "wait_seconds": 0.003433911,
+      "canceled_acquires": 0
+    },
+    {
+      "step": "create_indexes",
+      "execution": 4,
+      "database": "default",
+      "driver": "postgres",
+      "backend": "pgxpool",
+      "scope": "all driver operations",
+      "supported": true,
+      "open": 2,
+      "in_use": 0,
+      "idle": 2,
+      "max_connections": 20,
+      "wait_count": 0,
+      "wait_seconds": 0,
+      "canceled_acquires": 0
+    },
+    {
+      "step": "analyze",
+      "execution": 5,
+      "database": "default",
+      "driver": "postgres",
+      "backend": "pgxpool",
+      "scope": "all driver operations",
+      "supported": true,
+      "open": 2,
+      "in_use": 0,
+      "idle": 2,
+      "max_connections": 20,
+      "wait_count": 0,
+      "wait_seconds": 0,
+      "canceled_acquires": 0
+    },
+    {
+      "step": "workload",
+      "execution": 7,
+      "database": "default",
+      "driver": "postgres",
+      "backend": "pgxpool",
+      "scope": "all driver operations",
+      "supported": true,
+      "open": 2,
+      "in_use": 0,
+      "idle": 2,
+      "max_connections": 20,
+      "wait_count": 0,
+      "wait_seconds": 0,
+      "canceled_acquires": 0
+    }
+  ],
+  "progress": null,
+  "workload_reports": []
+}

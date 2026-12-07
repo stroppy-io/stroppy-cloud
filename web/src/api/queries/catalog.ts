@@ -37,7 +37,7 @@ export const catalogQueries = {
       queryFn: () => unwrap(api.GET('/api/v1/catalog/metrics')),
       ...forever,
     }),
-  examples: (q: { kind?: Example['kind']; db_kind?: Example['db_kind'] } = {}) =>
+  examples: (q: { db_kind?: Example['db_kind'] } = {}) =>
     queryOptions({
       queryKey: [...keys.catalog(), 'examples', q],
       queryFn: () => unwrap(api.GET('/api/v1/catalog/examples', { params: { query: q } })),
@@ -74,20 +74,6 @@ export const catalogMutations = {
       api.POST('/api/v1/catalog/schemas/{schemaId}:render', {
         params: { path: { schemaId } },
         body: { value, template },
-      })
-    ),
-  cloneExample: (slug: string, exampleId: string, name?: string) =>
-    unwrap(
-      api.POST('/api/v1/t/{slug}/examples/{exampleId}:clone', {
-        params: { path: { slug, exampleId } },
-        body: { name } as never,
-      })
-    ),
-  quickRunExample: (slug: string, exampleId: string, body: Record<string, unknown> = {}) =>
-    unwrap(
-      api.POST('/api/v1/t/{slug}/examples/{exampleId}:quick-run', {
-        params: { path: { slug, exampleId } },
-        body: body as never,
       })
     ),
 }

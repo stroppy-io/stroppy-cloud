@@ -280,6 +280,7 @@
     "runCount_one": "{{count}} run",
     "runCount_other": "{{count}} runs",
     "noTrend": "—",
+    "trendFromZero": "Runs: {{count}} · last {{last}} · first value was zero",
     "trendTooltip": "{{count}} completed runs · last {{last}} · {{delta}} vs first",
     "trendTitle": "TPS across runs",
     "trendHint_one": "{{count}} completed run with a headline metric.",

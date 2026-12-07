@@ -209,6 +209,27 @@ func (h *Handler) AdminPatchUser(ctx context.Context, req *oas.AdminPatchUserReq
 }
 
 // AdminListRuns — the global queue.
+// AdminRenderRunsPage — the row cells of the package runs of any tenant, as
+// the platform's run list shows them.
+func (h *Handler) AdminRenderRunsPage(
+	ctx context.Context, body *oas.PackRenderSetRequest,
+) (*oas.PackRenderedSet, error) {
+	actor, err := adminActor(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	value, err := h.deps.Admin.RunCells(ctx, actor, body.Runs, string(body.Surface),
+		string(body.Locale.Or(oas.PackRenderSetRequestLocaleEn)))
+	if err != nil {
+		return nil, err
+	}
+
+	out := new(oas.PackRenderedSet)
+
+	return out, packPageWire(out, value)
+}
+
 func (h *Handler) AdminListRuns(ctx context.Context, params oas.AdminListRunsParams) (*oas.AdminListRunsOK, error) {
 	a, err := adminActor(ctx)
 	if err != nil {

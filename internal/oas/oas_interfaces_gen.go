@@ -5,6 +5,10 @@ type ExportDatabaseRes interface {
 	exportDatabaseRes()
 }
 
+type ExportPresetRes interface {
+	exportPresetRes()
+}
+
 type ExportPublicShareRes interface {
 	exportPublicShareRes()
 }
@@ -27,6 +31,10 @@ type ExportWorkloadRes interface {
 
 type ImportDatabaseReq interface {
 	importDatabaseReq()
+}
+
+type ImportPresetReq interface {
+	importPresetReq()
 }
 
 type ImportSuiteReq interface {

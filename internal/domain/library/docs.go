@@ -44,7 +44,8 @@ func document(kind string, e Entity, spec any) (Document, error) {
 	return Document{APIVersion: APIVersion, Kind: kind, Metadata: Metadata{Name: e.Name, Description: e.Description, Tags: e.Tags}, Spec: raw}, nil
 }
 
-func (d Document) check(kind string) error {
+// Validate refuses a document that is not of the kind, has no name or no spec.
+func (d Document) Validate(kind string) error {
 	if d.APIVersion != "" && d.APIVersion != APIVersion {
 		return errs.Invalid("api_version must be "+APIVersion).Because("document_api_version", "version", APIVersion)
 	}
@@ -73,7 +74,7 @@ func (s *Service) ExportDatabase(ctx context.Context, actor auth.Actor, tenantID
 
 // ImportDatabase creates or updates (by name) from a document.
 func (s *Service) ImportDatabase(ctx context.Context, actor auth.Actor, tenantID uuid.UUID, doc Document) (Database, DatabaseDerived, bool, error) {
-	if err := doc.check("Database"); err != nil {
+	if err := doc.Validate("Database"); err != nil {
 		return Database{}, DatabaseDerived{}, false, err
 	}
 	var spec DatabaseSpec
@@ -108,7 +109,7 @@ func (s *Service) ExportWorkload(ctx context.Context, actor auth.Actor, tenantID
 
 // ImportWorkload creates or updates (by name) from a document.
 func (s *Service) ImportWorkload(ctx context.Context, actor auth.Actor, tenantID uuid.UUID, doc Document) (Workload, WorkloadDerived, bool, error) {
-	if err := doc.check("Workload"); err != nil {
+	if err := doc.Validate("Workload"); err != nil {
 		return Workload{}, WorkloadDerived{}, false, err
 	}
 	var spec WorkloadSpec
@@ -174,7 +175,7 @@ func (s *Service) ExportTest(ctx context.Context, actor auth.Actor, tenantID, id
 // ImportTest creates or updates (by name) from a document. References by
 // name resolve inside the tenant.
 func (s *Service) ImportTest(ctx context.Context, actor auth.Actor, tenantID uuid.UUID, doc Document) (Test, Fit, Resolved, bool, error) {
-	if err := doc.check("Test"); err != nil {
+	if err := doc.Validate("Test"); err != nil {
 		return Test{}, Fit{}, Resolved{}, false, err
 	}
 	spec, err := s.testSpecFromJSON(ctx, tenantID, doc.Spec)
@@ -204,7 +205,7 @@ func (s *Service) ImportTest(ctx context.Context, actor auth.Actor, tenantID uui
 
 // TestSpecFromDocument decodes a Test document's spec (examples quick-run).
 func (s *Service) TestSpecFromDocument(ctx context.Context, tenantID uuid.UUID, doc Document) (TestSpec, error) {
-	if err := doc.check("Test"); err != nil {
+	if err := doc.Validate("Test"); err != nil {
 		return TestSpec{}, err
 	}
 	return s.testSpecFromJSON(ctx, tenantID, doc.Spec)

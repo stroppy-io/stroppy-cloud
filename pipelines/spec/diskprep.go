@@ -1,8 +1,9 @@
 package spec
 
 import (
-	_ "embed"
 	"strings"
+
+	_ "embed"
 )
 
 //go:embed mount-data.sh
@@ -10,6 +11,7 @@ var mountDataScript string
 
 // EnsureDiskPreparation handles mounted YC disks for both compiled recipes and
 // direct RunSpec callers. Exact generated steps are deduplicated on replay.
+// Pack runs pass only the machines and disks they provision, not stand attachments.
 func EnsureDiskPreparation(r *Run) {
 	if r.Provider.Kind != ProviderYandex {
 		return

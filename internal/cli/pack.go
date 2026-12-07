@@ -21,6 +21,7 @@ import (
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/exec"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/host"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/lsp"
+	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/provider"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/resolve"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/version"
 )
@@ -602,9 +603,23 @@ func packLSP(args []string) error {
 		texts[name] = string(file.Content)
 	}
 
+	// The core primitives' stubs live in the user's cache, one directory
+	// per ABI: a jump to service or failure opens them as files.
+	cache, err := os.UserCacheDir()
+	if err != nil {
+		return fmt.Errorf("pack lsp: %w", err)
+	}
+
+	stubs := filepath.Join(cache, "stroppy-cloud", fmt.Sprintf("abi-%d", abi.ABI))
+	if err := lsp.WriteStubs(stubs); err != nil {
+		return fmt.Errorf("pack lsp: %w", err)
+	}
+
 	opts := lsp.Options{
 		Pkg: pkg, Closure: result.Closure, Texts: texts, Root: root,
-		Log: xlog.NewConsole(), Deadline: lsp.DefaultDeadline,
+		// A dependency's files are its directory of the packs/ tree.
+		Deps: lsp.Layout{Root: tree, Stubs: stubs},
+		Log:  xlog.NewConsole(), Deadline: lsp.DefaultDeadline,
 		Command: func(ctx context.Context, file string) (string, error) {
 			return testVerdict(ctx, result.Closure, pkg, root, file)
 		},
@@ -627,7 +642,12 @@ func majorAddress(result *resolve.Result) string {
 // testVerdict runs the package's tests (one file, or all of them) and
 // formats the outcome for the editor.
 func testVerdict(ctx context.Context, closure host.Closure, pkg version.Module, root, file string) (string, error) {
-	result, err := host.New(nil, host.DefaultLimits(), nil).TestPackage(ctx, closure, pkg, root)
+	var selection host.Selection
+	if file != "" {
+		selection = host.Selection{file}
+	}
+
+	result, err := host.New(provider.Builtin(), host.DefaultLimits(), nil).TestPackage(ctx, closure, pkg, root, selection)
 	if err != nil {
 		return "", err
 	}
@@ -641,10 +661,6 @@ func testVerdict(ctx context.Context, closure host.Closure, pkg version.Module, 
 	passed := 0
 
 	for _, testCase := range result.Tests {
-		if file != "" && testCase.File != file {
-			continue
-		}
-
 		if testCase.OK {
 			passed++
 

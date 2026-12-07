@@ -11,7 +11,11 @@ const IDEMPOTENT_ACTIONS =
 const auth: Middleware = {
   async onRequest({ request }) {
     request.headers.set('Authorization', `Bearer ${await getAccessToken()}`)
-    if (request.method === 'POST' && IDEMPOTENT_ACTIONS.test(new URL(request.url).pathname)) {
+    if (
+      request.method === 'POST' &&
+      !request.headers.has('Idempotency-Key') &&
+      IDEMPOTENT_ACTIONS.test(new URL(request.url).pathname)
+    ) {
       request.headers.set('Idempotency-Key', crypto.randomUUID())
     }
     return request

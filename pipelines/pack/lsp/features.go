@@ -151,7 +151,7 @@ func (s *Session) DocumentHighlight(
 		return nil, nil
 	}
 
-	idx, _ := s.ws.Index(file)
+	idx, _ := s.ws.indexed(file)
 
 	name, isName := idx.At(spot).(*syntax.Ident)
 	if !isName {
@@ -368,7 +368,7 @@ func (s *Session) TypeDefinition(
 		return protocol.LocationSlice{}, nil
 	}
 
-	idx, _ := s.ws.Index(file)
+	idx, _ := s.ws.indexed(file)
 
 	ident, isIdent := idx.At(spot).(*syntax.Ident)
 	if !isIdent {

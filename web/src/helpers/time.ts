@@ -31,3 +31,20 @@ export function formatDate(iso: string | null | undefined): string {
   if (!iso) return '—'
   return new Date(iso).toLocaleDateString(i18n.language, { dateStyle: 'medium' })
 }
+
+// ECMAScript TimeClip: a Date represents at most 100 million days from the epoch.
+export function isEpochMillis(value: number): boolean {
+  return Number.isSafeInteger(value) && Math.abs(value) <= 8_640_000_000_000_000
+}
+
+export function instantFormatter(language: string) {
+  return new Intl.DateTimeFormat(language, {
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    fractionalSecondDigits: 3,
+  })
+}

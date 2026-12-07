@@ -19,10 +19,16 @@ repository implements it today.
 | `pipelines/pack/host` | the loader from a closure, limits, evaluate and test operations |
 | `pipelines/pack/exec` | the `pack-exec` worker and the process pool (kernel-enforced memory bound, output cap) |
 | `pipelines/pack/resolve` | MVS over a source; the `packs/` directory source |
-| `packs/` | fixture packages: `stroppy/std`, `stroppy/postgres`, `stroppy/postgres-tpcc`, `acme/s3-compat` |
+| `packs/` | fixture packages: `stroppy/std`, `stroppy/postgres`, `stroppy/postgres-tpcc`, `stroppy/postgres-tpcb`, `stroppy/postgres-tpch`, `stroppy/postgres-tpcds`, `stroppy/tpcc-procs`, `stroppy/simple`, `stroppy/execute-sql`, `stroppy/baseline`, `stroppy/banking`, `stroppy/noop`, `stroppy/pg-noop`, `stroppy/external`, `stroppy/custom`, `stroppy/picodata`, `acme/s3-compat` |
 | `internal/domain/packages` | the registry: areas, publication pipeline, isolation, yank |
 | `internal/infrastructure/{executor,blobs}` | the pool behind the registry; content by sha256 |
 | `internal/cli` | `stroppy-cloud pack` |
+| `pipelines/pack/bind` | the binding of a stand's declaration to machines, services, jobs and resources (§8) |
+| `pipelines/pack/provider` | the provider modules (`@provider/yandex`: buckets, managed databases) |
+| `pipelines/internal/packrun` | the interpreter: the `stroppy-pack-run` pipeline that provisions, deploys, runs `run(ctx, i, st)`, collects and tears down |
+| `pipelines/packruntest` | the simulated world of a pack run for tests: the registry door, the machines' files and programs, jobs, images |
+| `pipelines/cmd/pack-run` | the `stroppy-pack-run` binary |
+| `internal/domain/packrun` | the preparation of a run: the pinned closure, the tenant's provider, the limits, the run's registry token |
 
 ## The language in one breath
 
@@ -87,6 +93,89 @@ Two names differ from the design text because Starlark reserves them:
 `role(..., generator = True)` (not `load`) and `cols.workload` (not
 `cols.load`); `@ui`'s file link is `file_link` (`@test` exports `file`).
 
+Every surface of `pages(...)` has a default: `row` shows the first two
+measures (a value each, and a sparkline where the measure has a series);
+`results` shows every measure; `report` and `compare` take the effective
+`results` — the declared one when there is it, else the default (a release
+published with the bare `compare_auto` placeholder renders its results as
+the comparison too); `overview` is empty; `sidebar` lists every input;
+`tile` is the first measure.
+
+A service or a job also says how its container runs. `mounts` names, for
+each container path, a disk of its role and a clean path under it
+(`{"/var/lib/postgresql/data": "data/pg"}`): the platform owns the host
+side — a directory under the disk's mount point on a machine it created —
+so a package never binds a host path of its own, and a brought machine,
+which owns no data volume of the platform's, refuses a mount. Mounts are
+leaves: none lies under another mount of the same role — among the
+services and jobs, and against what a kept service still writes. Before
+the container exists the platform creates every directory itself and
+proves it on the machine: a filesystem is mounted at the disk's mount
+point, and the path resolves to itself, a real directory, through no
+symlink; anything else refuses the container. A disk mounts outside the
+system directories. `restart` is `always` or `on-failure` (a job never
+restarts); `ulimits` accepts finite `nofile`, `nproc`, and `memlock` from
+0 to 1048576, plus unlimited `memlock=-1`; `shm_size_mb` is at most 8192.
+`security_opt` accepts `no-new-privileges` and `seccomp=unconfined`.
+`memlock` and `seccomp=unconfined` are available only on machines created
+for the current disposable run. Admission refuses them on brought,
+reused, or kept stands. This does not enable privileged containers or
+arbitrary host mounts.
+
+Three facts of the language a stand of several machines needs:
+
+- `svc.on(role).instances()` is the service's instance on every machine
+  of the selection, in order — `inst.machine.name`, `inst.ip` — resolved at
+  deploy, when the machines are bound. It is how a proxy lists its
+  backends, an etcd cluster its peers and a Patroni cluster its hosts.
+- `host.sysctl(values, on)` takes the values as a dict or as a function of
+  the machine (`lambda m: {"vm.nr_hugepages": ...}`); the engine evaluates
+  the function once per machine when the machines are bound, so a setting
+  can follow the machine's memory.
+- A `fmt`'s remote dependencies are explicit: a measure's value or series
+  and a source go into the widget's `sources`, each under the placeholder
+  it fills (`placeholder` on the public `PackSource`); an input, a label, a
+  step, a duration or a literal stays in the params, and nothing there is
+  a query. A literal dict is never read as a descriptor.
+
+## Stand inputs and placement
+
+`input.json` preserves JSON objects and arrays as Starlark dictionaries and
+lists. The package checks the domain shape before allocating resources.
+`env.cpu(size, mem)` and `env.ram_gb(size, mem)` read the run's pinned
+lineup, the same lineup used for the physical machine: a package sizes a
+tuning, or refuses a workload, on the machine's memory before anything is
+bound. Reference evaluation uses the default lineup.
+`role(zone_spread = 3)` distributes created YC VMs across three distinct
+profile zones in machine order. Admission counts the same placement when
+allocating subnets; deployment callbacks read the allocated `machine.zone`.
+
+## SSH between benchmark services
+
+Services with the same `ssh_group` use separate, randomly generated agent-local
+identities. `ssh_dir` names the directory **inside the container** where the
+platform mounts `id_ed25519`, `id_ed25519.pub` and `authorized_keys`. The
+private key stays on the machine with mode `0600`; the workflow only receives
+its path and the public key. Each peer's authorization is restricted to its
+bound private IP. This is cluster identity, not an authorization boundary
+against package code already allowed to execute commands on the host.
+
+The MPP packages use this group for the coordinator and segments. The
+coordinator config looks up the runner's bound IP with `role.instances()` in
+a deployment callback. Its readiness allows 100 probes at 20-second intervals;
+segments use 60 probes at the default five-second interval.
+
+## PostgreSQL TPC-C report
+
+`stroppy/postgres-tpcc` calls `stroppy run tpcc/tx` with the `pg` driver.
+Setup excludes `warmup,workload`; the measurement selects those steps and
+reads its own `report.json`. Load time comes from completed setup steps,
+not the duration of either container. The package records `tpmc` only from
+`tpm_c` in a successful `tpcc.compliance` payload of schema 1 inside the
+v4 run report. A missing payload leaves the score absent; the package does
+not infer efficiency from throughput. For runs where compliance applies,
+a false mix or response-time verdict fails the check.
+
 ## Commands
 
 ```bash
@@ -138,13 +227,21 @@ What it gives:
   `page`, a `step`), the members of a record, the names in scope, the
   builtins and the dependencies' exports
 - hover (signature and doc), signature help, inlay hints for the defaults
-  of omitted `test(...)` / `pages(...)` parameters
+  of omitted `test(...)` / `pages(...)` parameters: one padded chip per
+  parameter before the call's parenthesis, each keeping the separator the
+  real argument would carry
 - go-to-definition and references across the whole closure, `std` and the
   other dependencies included (read-only); rename inside the package
 - diagnostics: the §7.3 publication checks and a live evaluation of the
-  files as the editor holds them
-- the code lens «pack test» on every `test_*` case and on the test's
-  declaration; the command `stroppy.packTest` runs it
+  files as the editor holds them. A diagnostic carries the check's code
+  and structured params (LSP `data`), never prose to show: the web editor
+  renders the text from its locales (`packs.checks.<code>`, en and ru) and
+  appends the tool's own detail (a parser's error, a test's output). One
+  finding is one problem: the live diagnostics are the truth, an explicit
+  Check adds only the test failures
+- the command `stroppy.packTest` runs a test file or one case — the web
+  editor's gutter icon calls it. There is no code lens: the editor shows
+  no prose the server wrote
 - formatting (buildtools) and semantic tokens
 
 A file is analysed even when the resolver finds an undefined name: the
@@ -164,60 +261,92 @@ Clients:
   (file patterns `*.star`, `*.bzl`). Nothing else: the server is a plain
   stdio LSP.
 - **The web editor**: `web/src/components/packs` — the registry list
-  (`/t/<slug>/packs`, Library → Packages in the sidebar) and the editor at
+  (`/t/<slug>/packs`, Library → Packages in the sidebar; a table like the
+  library's pages: search in the URL, the package with its description,
+  the area, the latest version, how many, when; Edit on the row) and the editor at
   `/t/<slug/packs/edit?owner=O&name=N&version=V` (the latest version when
-  `version` is omitted). The editor is VS Code's own workbench:
-  `@codingame/monaco-vscode-api` 37.6.1 with `monaco-languageclient` 11.0.3
-  (the client's declared peer range is `^37.6.0`), rendered once per
-  application in a shadow root of the page (`ide/workbench.ts`), loaded
-  with the page's chunk. The page passes its shadow root and the container
-  is mounted into it before the services start: the api injects VS Code's
-  stylesheets into the root its container is in at that moment, so a
-  container mounted later lays out without styles. The layout of the
-  markup's boxes (sidebar, activity bar, editors, panel, status bar) is the
-  application's: `ide/layout.css`, and its test holds a rule for every id
-  of the library's markup. VS Code's services are
-  the editor's: explorer,
-  editor groups (tabs, split, drag), search in files, problems, outline,
-  breadcrumbs, quick access, peek, call hierarchy, workspace symbols,
-  navigation history, keybindings, bulk edit (`ide/keybindings.ts`
-  contributes IntelliJ IDEA's defaults as extension keybindings; the
-  cheat sheet command lists them). The language client
-  (`ide/lsp.ts`) speaks to the same door as the stdio clients — the header
-  framing over WebSocket, the token as a subprotocol — and carries every
-  VS Code capability, so each server feature works. The package's files
-  are the workbench's file system (`ide/fs.ts`, a `file://` overlay): base
-  files from the registry, drafts in IndexedDB per user, tenant, package
-  and base version (`lib/pack-drafts.ts`, `ide/drafts.ts`; the Drafts view
-  and the explorer badge `M`/`U`, «Discard draft»; the store is cleared on
-  logout and when the signed-in user changes), dependencies read-only and
-  fetched when a jump first needs them (the Dependencies view lists the
-  closure from `packs:resolve`), the base version beside them for the
-  review's diff. The workbench is the application's singleton; every mount
-  binds its session through `openPackage` — the package, the tenant's own
-  dependency loader, the drafts — and the previous session's editors close
-  with nothing of it left; a check, a publish or a test run refuses when
-  the files under the editor are not the session's. The `stroppy-pack`
-  extension (`ide/manifest.ts`, `ide/extension.ts`) adds what VS Code has
-  nothing for: the run panel — a TestController over `packs:check` with the
-  tests on (`test_*` of `*_test.star`, or any function under `@test`;
-  gutter run icons, per-test results, rerun failed); the publish flow —
-  version picker (next rc first, then existing rc versions, or a typed
-  `X.Y.Z[-rc.N]`), review of every changed file against the base in the
-  multi-diff editor, a modal confirm, `packs:publish` with `pack.star`'s
-  version bumped, the page then navigates to the published version; a
-  check's and a publish's diagnostics as editor diagnostics; the language
-  server's state in the status bar and a banner with «Reconnect». The page
-  (`PackEditorPage.tsx`) owns the session: files, drafts, the client, the
-  registry's verbs; states — loading, refused (the registry's cause),
-  failed to start (the error, reload), read-only for a shared package
-  (`stroppy/*`, published through the admin door), language server
-  disconnected. The theme is VS Code's light or dark default with the
-  Grafana palette in `workbench.colorCustomizations`, following the
-  application's theme (`ide/theme.ts`); the workbench's own language
-  follows the application's at start. Grafana's Monaco (0.34, the other
-  editors) stays in its own lazy chunks; the two share
-  `window.MonacoEnvironment` by adding to it (`components/code/monaco-setup.ts`).
+  `version` is omitted). The editor is an IntelliJ-like shell of the
+  application's own (`ide/PackIde.tsx`: the main toolbar with the package,
+  the version, what to run, Run, Check and Publish; the tool window
+  stripes; the Project or Structure island, the editors, the Problems, Run
+  or Find island; the status bar) over Monaco editors and VS Code's
+  services from `@codingame/monaco-vscode-api` 37.6.1 with
+  `monaco-languageclient` 11.0.3 (the client's declared peer range is
+  `^37.6.0`): TextMate highlighting, models, keybindings, bulk edit, the
+  language client — no part of VS Code's own interface. The services start
+  once per application (`ide/services.ts`) and load with the page's first
+  session (`ide/start.ts`); their stylesheets are adopted into the
+  document only while the editor is mounted, because Grafana's Monaco
+  (0.34, the other editors, in their own lazy chunks) styles the same class
+  names. The session lives in one store (`ide/controller.ts`, read through
+  `useIde`): the open tabs of up to two editor groups (split, drag between
+  groups, kept in localStorage per package), the models (autosaved into
+  the file system a moment after each change), the problems (the language
+  server's diagnostics and the last check's findings), the tests and their
+  last results (gutter run icons coloured by the result), the outline for
+  the Structure window and the breadcrumbs, recent files and back/forward.
+  The platform's locked lines of `run` come from the server's
+  `stroppy/lockedLines` request and show as whole read-only lines between
+  the source's (Monaco view zones); their inlay-hint form, for other
+  clients, is dropped by the client's middleware. The keymap is IntelliJ
+  IDEA's (`ide/keybindings.ts`): the editor half is contributed to Monaco,
+  the shell half (Search Everywhere on double Shift, Go to file, symbol or
+  action, Recent files, the tool windows, Run, Check, Publish) is heard by
+  the page by physical key, so a Russian layout works. Find (Ctrl+F) and
+  Replace (Ctrl+R) run in the active editor also when the focus is in the
+  tree or a panel (`anywhere` in the keymap), never the browser's own.
+  Search Everywhere
+  (`ide/SearchPopup.tsx`) ranks files, workspace symbols from the language
+  server and the keymap's actions; Find in Files (`ide/search.ts`) searches
+  the package's texts with case, whole words and regex, Replace in Files
+  edits open files through their editors so Ctrl+Z takes it back. The
+  icons are JetBrains' New UI set, vendored (`ide/icons/`, Apache 2.0, see
+  its `NOTICE.md`; `ide/icons.ts` picks one by file type and symbol kind,
+  light or dark by the theme). The language client (`ide/lsp.ts`) speaks to
+  the same door as the stdio clients — the header framing over WebSocket,
+  the token as a subprotocol. The package's files are the services' file
+  system (`ide/fs.ts`, a `file://` overlay): base files from the registry,
+  drafts in IndexedDB per user, tenant, package and base version
+  (`lib/pack-drafts.ts`, `ide/drafts.ts`; changed files are blue and new
+  ones green in the tree and the tabs, «Discard changes» in the file's
+  menu; the store is cleared on logout and when the signed-in user
+  changes). On tab hide and on leaving the editor, the draft snapshot also
+  includes changes still in Monaco's dirty models; it does not wait for the
+  autosave timer. A remount at the same URI is a new session, even when both
+  sessions open the same release. Dependencies are read-only and fetched when first opened (the
+  Project window lists the exact versions from `PackRelease.closure`,
+  omitting the package itself). The editor does not resolve the latest
+  release when opening history: the LSP also reads this stored closure,
+  even if the release or one of its dependencies has since been yanked.
+  Concurrent file reads share the dependency fetch; after a failed read
+  the next one retries. A response from a previous session is discarded. Every mount
+  binds its session through `openPackage`; a check, a run or a publish
+  refuses when the files under the editor are not the session's. The Run
+  window runs every test, one file's or one test's (`packs:check` with
+  `tests` selectors, each case with its duration; a failure shows the
+  error and the backtrace, whose `file:line` places open the spot). The
+  publish dialog (`ide/PublishDialog.tsx`) shows every changed file in a
+  diff against the base or another chosen version, the version to publish
+  as (next rc first, then existing rc versions, or a typed
+  `X.Y.Z[-rc.N]`), and runs the publication's checks and tests at once;
+  Publish waits for a clean check, sends `packs:publish` with
+  `pack.star`'s version bumped, and the page navigates to the published
+  version. The page (`PackEditorPage.tsx`) owns the session: files,
+  drafts, the client, the registry's verbs; the page header is the app's
+  (`PageHeader`): the package with its initials, the version badge with a
+  switcher beside it, the area badge, a read-only badge (a shared package,
+  `stroppy/*`, published through the admin door — the editor's files stay
+  read-only, no banner), the description from `pack.star` (the latest
+  release's, a neutral line when none); the actions are labeled buttons —
+  what to run (all tests, a file, a case), Run, Check, Publish — with the
+  keymap's shortcuts in their tooltips; Search Everywhere sits at the top of
+  the tool stripe. The crumbs read tenant › Packages › package (back to
+  the list, filtered to it) › version. States — loading, refused (the
+  registry's cause), failed to start (the error, reload), language server
+  disconnected (a banner with «Reconnect»). The editor's colours are VS
+  Code's light or dark default with the kit's tokens (`ide/theme.ts`),
+  VS Code's light or dark default with the kit's tokens (`ide/theme.ts`),
+  following the application's theme as it changes.
   On the local stand: `make dev`, open `http://localhost:18347`, sign in;
   publish a package into your tenant (`stroppy-cloud pack publish
   packs/acme/s3-compat@v0 --server http://localhost:18347 --token stc_...
@@ -237,13 +366,45 @@ Clients:
   before the upgrade; a package the tenant cannot see is `404`; every
   request on the session re-proves the token and the membership
   (`Options.Reauth`), so a revoked token ends the session at its next
-  request. Every request is detached from the read loop and runs under
+  request. A browser's token lives ten minutes and the session lives as
+  long as the editor: every 30 s the editor looks at its token and hands a
+  fresh one to the session (`stroppy/renewSession {token}`,
+  `Options.Renew`); the door takes it only from the same user and the same
+  API token, a refused renewal ends the session. A dropped session is
+  reconnected by the editor itself with a growing pause (0.5 s up to 10 s,
+  jittered; `ide/reconnect.ts`), the status bar says «reconnecting»; only a
+  session down for a whole minute shows the banner with Reconnect, and
+  going back online or showing the tab again retries at once. Every request is detached from the read loop and runs under
   `lsp_request_timeout`: one past it is cancelled and answered with the LSP
   `ServerCancelled` error, a panicking one is answered with an internal
   error and logged with its stack — in both cases the session goes on.
-  The documents live under `/packs/<owner>/<name>@vN/<version>/`;
-  dependencies are read-only, a definition into `std` lands in std's file
-  of the closure, a foreign tenant's file is not a document of the session.
+  The documents live under `/packs/<owner>/<name>@vN/<version>/`, the
+  package's and every dependency's alike (`lsp.Layout`; `pack lsp` on disk
+  uses `<packs tree>/<owner>/<name>@vN/`); dependencies are read-only, a
+  definition into `std` lands in std's file of the closure at its own
+  version, and navigation goes on inside it. A field of a module struct
+  (`stroppy.release`) jumps to what the field is bound to (std's
+  `def release`). A dependency's file the editor opens stays the closure's:
+  its text never becomes a package file. A foreign tenant's file is not a
+  document of the session.
+- **Stubs of the core primitives** (`pipelines/pack/lsp/abistub.go`). The
+  primitives (`service`, `failure`, `input.int`, `ctx.step`) have no
+  Starlark source; a jump to one opens a read-only stub of its module
+  (`@stand.star`, `@provider/yandex.star`) rendered from the same ABI
+  descriptors the core binds them by, the way an editor jumps to Python's
+  `builtins.pyi`. Starlark has no syntax for types, so a stub is written
+  like a `.pyi`, not as code: `def input.int(key: str, min: int | None =
+  None, ...) -> input:` with a docstring of the text and each parameter;
+  an object type is a `class` of its attributes, a field with its type
+  (`image: str`), a method with its signature (`def first(self) ->
+  machine: ...`), each with its text in a comment above. Nothing parses
+  a stub: the renderer records the line of every name it writes
+  (`Stub.Place`). A dot on a core object jumps to its attribute: the
+  object's type comes from its constructor (`primary = service(...)`), a
+  method's result (`db.first()`) or the parameter name the platform gives
+  it (`ctx`, `st`, `env`, `i`). The web editor reads a stub under `/abi/`
+  through `stroppy/stub {uri}`; `pack lsp` writes the stubs to
+  `<user cache>/stroppy-cloud/abi-<N>/` and the editor opens them as files.
 
 ## The registry
 
@@ -260,8 +421,20 @@ Clients:
 - `POST /api/v1/t/{slug}/packs:resolve` — the pinned closure by MVS
   (`{package: "owner/name@vN", deps: {...}}`); `deps` names a
   pre-release for a preset. A foreign name is not found.
+- `POST /api/v1/t/{slug}/packs:check` — the publication checks and the
+  tests over files as the editor holds them, storing nothing: every
+  member's, whatever area the files name (the editor of a shared package
+  runs its tests read-only). Publishing is the door the area rule guards.
 - `POST .../packs/{owner}/{name}/{version}:yank` — new resolves skip it,
   pinned runs keep working.
+- `GET /api/v1/t/{slug}/packs/closures/{sha256}` — a closure document
+  by its digest: `owner/name@vN` → the exact version and files with their
+  bytes. Every release carries the digest of its closure
+  (`closure_sha256` on the release); a run pins its closure by it, and the
+  interpreter fetches the document here with the run's token. The registry
+  verifies the document before it leaves: its digest, then every file's
+  hash and size. A release published before closures were digested keeps
+  an empty digest and cannot run until it is republished.
 
 Settings (`STROPPY_INFRA_PACKS_*`): `executor_pool` (2),
 `executor_memory_mb` (2048: RLIMIT_DATA per worker, the collector's limit just under it; a worker that runs past it is killed and replaced, the package gets an `evaluation_failed`), `executor_timeout` (60s), `max_steps`
@@ -282,6 +455,759 @@ provisioned by the user (`STROPPY_INFRA_PACKS_S3_BUCKET`,
 `STROPPY_INFRA_PACKS_S3_ACCESS_KEY`, `STROPPY_INFRA_PACKS_S3_SECRET_KEY`,
 and for an S3-compatible store `STROPPY_INFRA_PACKS_S3_ENDPOINT`).
 
+Settings of a pack run (`STROPPY_INFRA_PACKS_RUN_*`): `run_timeout` (24h)
+bounds a whole run; `step_timeout_factor` (1.5) and `step_timeout_slack`
+(10m) bound a step from its expected duration — limit = expected × factor +
+slack, a step without an expected duration is bounded by the run alone;
+`progress_interval` (5s) is how often a running step's progress is read;
+`pause_timeout` (72h) bounds a `ctx.pause`; `max_records` (100000) caps the
+measurement rows; `max_machines` (8) caps a stand; `metrics_url` (empty)
+is the VictoriaMetrics or Prometheus HTTP API the metric conditions of
+`wait.until` ask — with none a metric condition fails the run with the
+`metrics_unavailable` cause; `token_grace` (1h) is how long the run's
+registry token lives past the run's bound; `machines.*` are the defaults
+every stand machine is ordered with (`image` ubuntu-2404-lts,
+`instance_type` standard-v3, `disk_type` network-ssd, `zone`
+ru-central1-d, `disk_classes` a list of `{class, type}`). `max_steps` is
+the pack executor's own setting.
+
+For a new YC machine, a disk with no `cls` uses `disk_type`. An explicit
+`cls` uses `disk_classes`; without an entry only `ssd` is recognized, as
+`network-ssd`. An unknown class or selected physical type stops the run
+before allocation. Preview and provisioning use the same physical size:
+round `gb` up to the catalog minimum and step (4 GiB for `network-ssd` and
+`network-hdd`; 93 GiB for `network-ssd-nonreplicated` and `network-ssd-io-m3`).
+A nonpositive, nonfinite or out-of-range request, or one that rounds past
+256 TiB, is rejected. The package still reads the original `disk(...).gb`
+budget, not the physical allocation.
+
+After the new machine's agent connects, the platform prepares only its
+new secondary disks with a `mount` path, before calibration or deploy.
+It uses the attachment's device name, never a positional device path.
+The script formats only a blank device, mounts it as ext4 and refuses
+unexpected signatures. Raw disks and disks of brought or reused machines
+are not prepared. A preparation failure stops the run before deploy.
+
 Tables: `pack_packages`, `pack_releases` (manifest, tests, files by
-hash, closure, yank) and `run_results` (§12.2: one row per run, measure
-and labels; the platform labels on every row).
+hash, closure, `closure_sha256`, yank) and `run_results` (§12.2: one row
+per run, measure and labels; the platform labels on every row).
+
+## Machines
+
+A stand's machines are ordered by **nominal class** and **memory profile**
+(design §10): `role(size = "xl", mem = "standard")`. The ladder is core
+configuration, `infra.packs.run.lineup`: a class's vCPU and index, a
+memory profile's GB per vCPU. Its classes (`xs`, `s`, `m`, `l`, `xl`,
+`xxl`, `3xl`) and profiles (`highcpu`, `standard`, `highmem`) are the
+language's vocabulary (`pipelines/pack/abi`); the server refuses to start
+on a lineup that names anything else or leaves one out. With nothing
+configured the ladder is the design's: a class doubles at every step (2
+to 128 vCPU), its index is 100 per vCPU; the profiles are 2, 4 and 8 GB
+per vCPU. The provider maps the profile to its machine family — Yandex:
+`standard-v3`, `highcpu-v3`, `highmem-v3` (`pipelines/pack/provider/yandex`)
+— and the run orders the class's cores and RAM on it. The binding
+(`pipelines/pack/bind`) turns a role into machines with the run's
+`lineup`; the run input carries it, so the editor's topology and the
+interpreter agree.
+
+**Calibration** (design §10.2, `infra.packs.run.calibration`): on every
+machine, after provisioning and before the services, beside the image
+pulls — the run is longer only when measuring takes more than pulling.
+A container (`image`, `docker.stroppy.io/stroppy-io/calib:1`, built and
+pushed to `registry.stroppy.io` with `make calib-image`; the default command
+runs `deployments/calib/calib.sh`, and link probes override it with iperf3)
+runs sysbench cpu on one thread and all threads, sysbench memory, fio
+random 4k and sequential on the data disk (the boot disk when a role
+declares none) and prints one JSON line per metric; `/proc/stat` is read
+on the machine before and after for the **steal**. The links' bandwidth is
+probed with iperf3 between the linked roles' first machines. The tools'
+durations are configuration (`seconds.*`), as is `version`: numbers of
+different versions are not compared.
+
+The **index** is 100 × the all-threads score divided by `reference_st`, the
+single-thread score of one vCPU of the reference platform (Yandex
+`standard-v3`) under this version — a vCPU of the reference is worth 100.
+`reference_st` is zero until it is measured once on the real platform
+(`STROPPY_INFRA_PACKS_RUN_CALIBRATION_REFERENCE_ST`): until then the
+measurements are recorded and the index, the **effective class** (the
+ladder step the index reaches) and the run's class stay empty. The
+**fingerprint** (`hardware` on the result) groups the loaded machines
+(generators excluded) by processor model, vendor, topology, vCPU, RAM,
+disk classes and platform, as the agents' facts (`MachineFacts`, agent
+v0.2.5) report them. **Noise**: while the test runs `/proc/stat` is read
+every `interval_ms` on every machine; a steal p95 past `steal_threshold`
+(5 %) marks the run `noisy` (`noise` on the result). A measurement that
+fails is the platform's loss, logged: the machine reports no calibration
+and the run goes on. A machine the stand already measured
+(`calibs` in the run input, by machine name, of the run's version) is not
+measured again — the stand's cache is 1.6's; the interpreter honours it.
+
+## Parity with the old compiler
+
+The oracle of what 0.7 could launch is the old catalog: every kind,
+version, topology and script it lists. `internal/domain/compile/parity_matrix_test.go`
+keeps three things true:
+
+- `TestEveryCatalogTestHasAPackTest` computes every cell the catalog lets
+  run — a kind runs a script when a version and a topology of it speak a
+  protocol of the script and nothing refuses the script on that version; the
+  kinds that only connect are counted per protocol — and each cell names its
+  package tests in `workloadTests`, every one of which loads. A cell the
+  catalog refused names no test. A new kind or script without a package test
+  fails here.
+- `TestFixturePacksEvaluateClean` evaluates every package under
+  `packs/stroppy` and requires no error from the publication checks; a
+  package that runs catalog scripts names no test outside the matrix
+  (`stroppy/iceberg` is new in 0.8).
+- `TestFixturePackLocalesMatch` requires the languages of a package to name
+  the same keys and no text to be empty.
+
+Each test of a package is checked against its own declarations: a package
+with several tests shares its sources, so a refusal, a failure or a stand
+field is read from the test that declares it, and the stands of the other
+tests make their own objects reachable (`PackageStands` of `check.Input`).
+
+`internal/domain/compile/parity_test.go` stands the PostgreSQL engine
+pack (`packs/stroppy/postgres@v0`) where the old compiler's RunSpec stood,
+for every catalog topology at every catalog version — single,
+primary-replica, Patroni HA with
+etcd and HAProxy, PgBouncer in front — and refuses a difference in: the
+roles and their machine counts; the data volume of every database machine
+(`library.DataDiskGB`: the workload's data times the role's share); the
+containers — image, ports, mounts, files, environment keys, placement
+(first, rest, all) — as a set, the old compiler's node-exporter left out
+as the platform's own; the lines every configuration carries; the client
+entry (scheme, login, port, database, options); every setting the old auto
+tuning recorded for the primary, computed for the same machine; and the
+huge pages asked of the primary's kernel. One difference is written down
+and checked: the old ladder started every data disk at the size
+preset's floor, the new lineup has none, so the old disk is never smaller
+and equal wherever the floor is below the volume. The other engine tests
+(MySQL and MariaDB, CockroachDB, YDB, Picodata, the Greenplum family,
+pg-noop) stand their engine the same way, each at every catalog version.
+
+The old topologies become presets of the engine's inputs (their names are
+the old parameters' names); a role the old compiler named with a hyphen
+(`db-replica`) is `db_replica` as a pack key.
+
+`internal/domain/compile/parity_noop_test.go` stands the plain noop of the
+old catalog (`catalog.Noop`: no database, stroppy's own generator) where
+`packs/stroppy/noop@v0` runs, for every script the old catalog gave the
+noop protocol — tpcc/tx, tpcc/procs, tpcb/tx, tpcb/procs, tpch/tx, tpcds,
+simple, execute_sql, baseline, banking and banking/inject — and for every
+distinct noop RunSpec a live YC run accepted
+(`pipelines/live/tests/noop/**/runs/*/input.json`). The stand is one
+runner and nothing else. The old compiler handed stroppy a config file,
+the package hands it the released CLI; what must agree: the script, the
+driver (`noop`) and its URL (`noop://localhost`), the executor, duration
+and VUs, the validation steps the noop driver skips (`std.validation_steps`:
+validate_population, validate_answers, verify), and every workload parameter the
+package names. Two differences are written down, not asserted equal: the
+package leaves the schema defaults the old compiler baked to stroppy's
+own, and a stroppy release is the package's decision (the old catalog
+pinned 6.5.0, `stroppy/std` runs 6.6.0). The old `query_timeout`,
+`log_level` and `seed` have no input in the package. The noop package is
+not pg-noop: that one is a PostgreSQL-protocol server with the io_uring
+ceiling, a different database and a different measurement.
+
+`internal/domain/compile/parity_external_test.go` stands the external
+database of the old catalog (`catalog.External`: nothing deployed, the
+runner measures through the protocol's exporter) where
+`packs/stroppy/external@v0` runs, for the five protocols of the old
+compiler's own test, each with the scripts the old catalog gave it
+(eleven on PostgreSQL, procedures, TPC-DS, banking and its fault injection
+included; eight on Picodata and YDB; eight on CockroachDB, without TPC-DS
+and banking), and for every distinct external RunSpec a live YC run accepted
+(`pipelines/live/tests/external/**`). A DSN speaks one protocol, so the
+driver is fixed with the test: the package exports one test per script
+and protocol (`simple_pg`, `tpcc_mysql`, …), each with a single-option
+`protocol` input and a secret `dsn` input. What must agree: one runner
+machine and nothing else; for PostgreSQL and MySQL the exporter the old
+compiler placed on the runner — image, port, scrape, restart, environment
+and command with every collector — and no service for the other protocols;
+the driver and the URL, which is the DSN verbatim; the schedule and the
+workload parameters as for noop. No assertion prints a DSN: the examples
+are invented logins, the recorded ones are read at run time. On the
+picodata protocol TPC-DS is its load alone (`--no-steps
+validate_answers,workload`), as the old catalog's rule
+`tpcds-picodata-load-only` limited it; banking is one invocation there, as
+the old run was.
+
+`internal/domain/compile/parity_custom_test.go` stands the custom image of
+the old catalog (`catalog.Custom`: the tenant's Docker image on the db
+machines) where `packs/stroppy/custom@v0` runs: the catalog's own example,
+the official postgres image, for every protocol with the scripts the old
+catalog gave it (as for the external database), and the shape of the old
+compiler's own test (two machines,
+the image's endpoint scraped on a metrics port). As with external, the
+driver is fixed with the test (one test per script and protocol). The
+inputs keep the old form's names (`image`, `port`, `user`, `password` —
+secret, `database`, `url`, `nodes`, `data_dir`, `healthcheck`,
+`metrics_port` — 0 when the image has no endpoint — `metrics_path`); the
+environment and the command are JSON text, since the form has no
+structured inputs. What must agree: as many db machines as `nodes` and one
+runner; the image's container on every db machine — image, port,
+environment, command, data directory on the data disk, restart — and the
+exporter of a PostgreSQL or MySQL image next to it, after it, logged in
+with the tenant's user; the client entry, where the old `${ip:role:db}`
+is read as the role's first machine; the schedule and the workload
+parameters as for noop. Two differences are written down, not asserted
+equal: the old Docker healthcheck ran a shell command with an interval and
+retries, the package waits for the same words as a readiness argv; and the
+old schema refused a YDB protocol whose database is not a path, where the
+package leaves that to stroppy's connection error.
+
+## Workload packages: TPC-B, TPC-H, TPC-DS
+
+`packs/stroppy/postgres-{tpcb,tpch,tpcds}@v0` run TPC-B, TPC-H and TPC-DS
+on every engine the catalog gave them: a test per script and engine
+(`tpcb_mysql`, `tpch_picodata`, `tpcds_greenplum`, …) and, on PostgreSQL,
+OrioleDB, MySQL, MariaDB and CockroachDB, per named mode of TPC-H and per
+TPC-DS mode (`tpcb`, `tpcb_orioledb`, `tpch_power`,
+`tpcds_benchmark_mariadb`, …), built on the engine's stand through
+`std.benchmark(...)`. YDB, Picodata and the Greenplum family take the legacy
+pass only: the first two have no generated query streams, the family no
+refresh functions. On the picodata protocol TPC-DS is its load alone
+(`tpcds_picodata`). TPC-H on Picodata starts from scale factor 0.1 and one
+virtual user: under auto tuning its motion rows are the rows of lineitem at
+the scale factor, and the small machine holds them for at most four queries
+at that scale (`vus` 1–4 there). The inputs keep the old
+form's names (`branches` is TPC-B's scale factor; `scale_factor`,
+`streams`). The flags are those of the released stroppy 6.6.0 CLI, read
+from its `run --help` and `probe -o json`; the packages' `testdata` holds
+real reports of that binary against a local PostgreSQL, and the parity
+test replays them.
+
+- **TPC-B** loads the branches and runs `tpcb/tx` or `tpcb/procs` for a
+  duration; the load before the workload step is a step of its own, the
+  headline is the transaction rate.
+- **TPC-H**: the legacy pass (answers validated, then the workload step for
+  a duration); the named modes of stroppy 6.6 — `power`, `throughput`,
+  `full` — own their schedule and take no duration or VUs; `streams` 0
+  means the TPC-H minimum for the scale factor (the old form's table). The
+  full schedule records `qphh` only when stroppy's `tpch.benchmark` report
+  says `eligible` and carries `qphh_at_size`; power and throughput never
+  do — they lead with the query time and the phase time instead. A scale
+  factor below 1 is nonstandard to stroppy: the score stays withheld.
+- **TPC-DS**: the legacy pass, the `queries` mode (one pass of the query
+  streams for a duration), and the `benchmark` sequence (load, power, two
+  throughput and two maintenance tests), which needs an even number of
+  streams, four at the least — refused by the package before anything is
+  bound, as stroppy refuses it at define time. `qphds` comes only from
+  `tpcds.benchmark`.
+- `query_geomean_ms` and `query_total_seconds` are recorded for a complete,
+  clean single-worker pass of a query set (22 TPC-H statements, 103
+  TPC-DS), the old headline's rule (`headline_derived.go singleStream`),
+  computed from the report's per-query histograms in Starlark.
+- `std.benchmark` grew for these: `headline`, `query_set`, `measure_from`
+  (the load is a step; the measurement opens when the workload step
+  starts), `extra` (measures read from the report's workload reports),
+  `can_start` and `refusals`.
+
+`internal/domain/compile/parity_workloads_test.go` stands each test where
+the old compiler's RunSpec stood (same machines, containers, files, client
+entry and auto tuning — the analytic profile for TPC-H and TPC-DS), reads
+the package's argv as the stroppy config the old pipeline wrote (an absent
+flag is stroppy's documented default; what the old form baked and the
+package leaves to stroppy is written down per case: the stream count of a
+named TPC-H mode), and checks what the run records against the old result's
+headline of the same report — scores and the query pass present when the
+report has them and absent when it does not — for PostgreSQL and OrioleDB;
+the next section's harness covers the other engines. One rule
+of the PostgreSQL settings came out of this: `server_settings` counts the
+analytic `work_mem` from the `shared_buffers` the engine declares in its
+own settings (OrioleDB's 256 MB) and only falls back to its quarter of RAM
+when the engine names none.
+
+## Workload packages: the remaining old scripts
+
+`packs/stroppy/{postgres-tpcc,tpcc-procs,simple,execute-sql,baseline,banking}@v0`
+run the other old scripts on every engine the catalog gave them, one test per
+engine (`tpcc_mysql`, `tpcc_procs_mariadb`, `simple_ydb`, …), on
+`std.benchmark` with the load as a step and the measurement from the
+workload step. Their `testdata` holds real stroppy 6.6.0 reports;
+`TestRemainingWorkloadPacksMatchTheRunSpec` replays them through the old
+compiler for each engine — with the TPC packages' tests on the engines
+their own tests above do not cover.
+
+| Package | Engines | Inputs (the old names) | Headline | Notes |
+|---|---|---|---|---|
+| `postgres-tpcc` (`tpcc_<engine>`) | OrioleDB, MySQL, MariaDB, CockroachDB, YDB, Picodata | `warehouses`, from 1 | `tpmc` from `tpcc.compliance` | beside the PostgreSQL flagship `tpcc` |
+| `tpcc-procs` | PostgreSQL, OrioleDB, MySQL, MariaDB, CockroachDB | `warehouses` | `tpmc` from `tpcc.compliance` | |
+| `simple` | PostgreSQL, OrioleDB, MySQL, MariaDB, CockroachDB, YDB, Picodata, the Greenplum family | — | `qps` | |
+| `execute-sql` | the same eight | `sql_body` | `qps` | the body's `--= name` sections are the queries; a body without one is refused before binding, as stroppy refuses it at define time |
+| `baseline` | the seven without the family: the catalog refuses it there | `rows`, `load_workers` | `tps` | |
+| `banking` | PostgreSQL, OrioleDB, MySQL, MariaDB, YDB, Picodata | `accounts` | `tps` | the measurement is the `transfer` step |
+
+What the catalog refused is not a package test: procedures on YDB,
+Picodata and the Greenplum family; `baseline` on the family; `banking` on
+CockroachDB, which has no ROLLUP; `banking/inject` on the PostgreSQL and
+OrioleDB images the platform deploys, which ship without the Macavity
+extension. `banking/inject` runs where the old catalog let it — on pg-noop
+and noop and, over the pg protocol, on an external database or a custom
+image that has the extension: `std` declares its four inputs
+(`inject_inputs`: `inject_point`, `inject_action`, `inject_every`,
+`inject_occurrence`) and `inject_parameters`, the stroppy flags of the fault.
+
+An engine may carry `dialects` — a dict of script to SQL dialect, or a
+function of the inputs that returns one — and `std.benchmark` passes it as
+`--sql-dialect` when the workload names none, as the old compiler wrote the
+same parameters: the Greenplum family asks `gp` of TPC-H and TPC-DS, MariaDB
+its own dialect of TPC-DS, CockroachDB 24.1 `crdb24` of TPC-C.
+
+The packages for CockroachDB and YDB take stock tuning only (their refusal
+of auto tuning is the harness's own case), so the old form is compiled with
+stock tuning for them; Picodata and the Greenplum family are compared at
+stock tuning in this harness, and under auto tuning by their engine tests.
+The Greenplum family is compared on the old compiler's hardware: class
+labels in the old presets and the lineup are not shapes. A script without a
+built-in population has no data volume: the package gives its disk the
+one-gigabyte floor, and only the roles and machines are compared; YDB's
+storage disks follow its pdisk rule (`sameYDBDisks`).
+
+`std.benchmark` hands an engine the workload as a struct — `script`,
+`data_gb`, `raw_data_gb`, `vus`, `load_workers`, `analytics`,
+`longest_step_s`, `segment_bound_s`, `runner` — and takes `vus_input` when
+an engine needs its own default count of virtual users.
+
+`std.benchmark` passes an engine's `managed_ydb` — the key of a managed YDB
+database the engine binds — into the stroppy container call
+(`ctx.container`/`ctx.start`, `managed_ydb=`), so stroppy runs with the
+provider's IAM credentials for it; an engine without the attribute passes
+nothing.
+
+## pg-noop
+
+`packs/stroppy/pg-noop@v0` is the PostgreSQL-protocol blackhole of the old
+catalog (`catalog.PgNoop`): one container of the official image, by digest
+(`0.2.0` the default, `0.1.2`), on a `db` machine with no disk — a
+protocol-only server stores nothing. The server is told only what the old
+compiler told it: `PGNOOP_HOST=0.0.0.0`, `PGNOOP_PORT`, and `PGNOOP_WORKERS`
+when `workers` is not 0 (0 is one per CPU, the server's own sizing); its
+readiness is the old healthcheck's command (`nc -z 127.0.0.1 <port>`) as an
+argv. The client entry is any login with the PostgreSQL user and database.
+The package runs every script the catalog gave the pg protocol — TPC-C,
+TPC-B, TPC-H, TPC-DS, simple, execute_sql, baseline, banking — with the
+same report reading as on a database (tpmC from the compliance report, the
+query pass for TPC-H and TPC-DS), and refuses TPC-C and simple on build
+0.1.2, which cannot answer them. `latency_ms` and `error_rate` of the old
+form are not offered: the old compiler refused them on 0.1.2 and dropped
+them on 0.2.0 — they never reached the server.
+
+The package requests `seccomp=unconfined` and `memlock=-1` as the old
+compiler did for io_uring. It runs only on a disposable machine; the
+kernel still determines whether io_uring can start. A recorded
+`query_timeout` remains a difference from the old input. The parity replays the recorded pg-noop RunSpecs
+of the live matrix (build 0.1.2, execute_sql) and the real 6.6.0 reports of
+each script; the package's own tests cover the stand, the login and the
+0.1.2 refusal.
+
+## Picodata: instances in slots, tiers, per-core
+
+`packs/stroppy/picodata@v0` is the Picodata engine of the old catalog
+(`catalog.Picodata`): the instances of the launch's tiers are dealt out
+over the machines round-robin, as the old compiler dealt them — instance
+*n* on machine *n* mod machines in slot *n* div machines — and every
+instance is a service of its own (`picodata`, then `picodata_2`,
+`picodata_3`, …) placed with `db.at(machine)`: its ports (3301/4327/8081
+plus the slot), its data directory (`data/picodata/<slot>`), its
+configuration (instance name `<machine>-<slot>`, `failure_domain.host`,
+peers one per machine on iproto 3301) and its own readiness check. The
+directories are `host.dir` under the platform's data mount,
+`/data/stroppy/picodata/<slot>`, mode 0750, owner 1000:1000; a brought
+machine owns no platform data volume, and the platform refuses the mount
+there — the package does not bypass that.
+
+- **Instances per machine**: the launch's `instances_per_machine`, or under
+  auto tuning the CPUs of the machine class (`env.cpu("s")`); the old form's
+  `tiers` rule still holds — a tier's instances divide into replica sets of
+  its `replication_factor`, which needs as many machines as instances per
+  machine give.
+- **Tiers**: `input.json("tiers", default = [])` — a list of tier objects
+  (`name`, `instances`, `replication_factor`, `can_vote`, `bucket_count`,
+  `replication_mode`, `wal_mode`); empty means one tier `default` over
+  `nodes` machines with `replication_factor`. Checked in `stand` before
+  anything is bound, with an explicit `fail` for a wrong shape: an unknown
+  field, a duplicate or missing `default` name, instances that do not
+  divide into replica sets, no voting tier, `sync`/`fsync` on a build before
+  26.2. On 26.2 the configuration names `replication_mode` and `wal_mode`
+  (the launch's or the defaults `async`/`write`), as the old configuration
+  did.
+- **Auto tuning** (`tuning = "auto"`): memtx per machine — RAM less the OS
+  reserve, split over the instances, less 256 MB of system arena and a
+  15 % headroom, in 256 MB steps — and the init sidecar's statements:
+  `sql_runtime_concurrency_max` from the load over the endpoints,
+  `sql_storage_cache_count_max = 200`, `sql_storage_cache_size_max = 32 MiB`,
+  `sql_motion_row_max`: 50000 × instances for the OLTP workloads. TPC-H
+  takes the rows of lineitem at its scale factor (`workload.script`,
+  `workload.raw_data_gb`) with a 10 % headroom, and is refused before
+  anything is bound when a machine's memory (`env.ram_gb("s")`) cannot hold
+  them for the concurrent queries — the old compiler's
+  `picodata_scale_exceeds_memory`.
+- The launch's `memtx_memory_mb` stands as given; the fit refusal of the
+  old form (`picodata_data_exceeds_memtx`) is an engine-level `fail` when
+  the workload's data with tuple overhead exceeds the arenas of the default
+  tier — only with a named memtx, since under auto tuning the arena is
+  known per machine only after binding.
+
+`parity_picodata_test.go` stands the package where the old compiler's
+RunSpec stood for 26.1 and 26.2, stock and auto, four instances on one
+machine and twelve on three (replication factor 3, HAProxy), explicit and
+per-core, and for TPC-H at SF 0.1 with one query (the motion rows under
+auto tuning); the stock parity covers every series, 25.3 included. It
+compares every instance's image, ports, environment, restart, readiness,
+mount and configuration (tier, name, peers, addresses, memtx), the
+directories with their owner, the init sidecar's statements, order and
+mount, and HAProxy's servers in the deal order. The local
+`TestLocalPicodataSlotPackageConfig` runs a second slot's configuration on
+the cached official image 26.1.3 alone, without a network, and waits for
+Online.
+
+## Stands
+
+A **stand** (design §9) is a tenant's named set of machines in Graphene:
+the `agent` records under `stand/<name>`, with the service containers
+beneath them. Graphene owns what it holds; the server's row owns the
+lease, the dirt and the origin. Stands come three ways: a run's **keep**
+(`Keep` on the run hands its records to a named stand — the server
+creates the stand row and the Graphene record for it), **machines added
+over ssh** (`POST .../stands/{id}/machines`: a run installs the agent on
+each and hands it to the stand), and **«Развернуть стенд»**
+(`POST .../stands/{id}:deploy`: a run deploys a test's stand without
+running the test). Every stand operation is a `stroppy-pack-run` run whose
+input carries a `stand` operation instead of — or beside — a test.
+
+**Binding** (`bind` in the run input, §9): `db: {stand: perf-lab,
+machines: [pg-1]}` or `select: {tier: db}` — the first `count` machines
+whose labels match; one stand machine may serve several roles; a bound
+machine below its role's nominal class is a warning, the run goes on.
+The server reads the stand's machines from Graphene into the run's input
+(`stands`); the interpreter **attaches** to their agents instead of
+declaring machines, and the run's `st` carries the stand's addresses.
+A binding to a stand the run does not bring, or to a machine the stand
+does not have, is the `stand_not_bound` refusal. **`reuse: true`**: the
+services the stand keeps on a machine are compared with the
+declaration — the same key, image and ports attach to the kept container
+(`docker.attach`), a difference is the `spec_mismatch` refusal with the
+diff. Every service container carries its image as a label
+(`stroppy-image`), so the comparison reads the tree alone.
+
+**Dirtiness.** `ctx.command` and a `job` with an arbitrary command on a
+brought machine make the stand dirty: the run's result lists them
+(`dirty`: machine, step, command) and the server marks the stand when the
+run ends (`stands.Service.Finished`). `service`, `host.*` and `files`
+are records with rollback and do not dirty it. A leased stand refuses
+another run (`ErrLeased`); `:release` ends the lease, and with `forget`
+the dirt. The stand keeps its machines' measurements (`stand_calibs`):
+a run on the stand does not measure what the stand already knows.
+
+**Writes are a member's.** Every stand mutation — create, patch,
+release, delete, ssh machines, deploy — requires the tenant's write
+permission (`tenant.Role.AtLeast(RoleMember)`): a viewer, a person's or a
+run's scoped token, reads and changes nothing. `TestViewerCannotChangeStands`
+proves no Graphene or database write happens for either. A stand is never renamed — Graphene's stand id is its
+name — the door refuses with `stand_rename_refused`; labels change freely.
+
+## Package measurements
+
+`ctx.record` supplies explicit values. On success, collect additionally
+queries declared measure aggregates over the closed step's time window.
+`alert` polls the worst reported value. A threshold must remain violated
+for its `hold` window; missing samples reset the window. A warning appears
+in the timeline, and `level="fail"` stops the workload with the alert key.
+Every MetricsQL selector is restricted to the current run before the
+query is evaluated, including selectors inside aggregations. An absent
+series produces no row, not zero. The server writes recorded results and
+pinned unit and direction to PostgreSQL before finalizing the run. Replays
+upsert the same `(run, measure, labels)` and do not overwrite a newer value.
+
+## Package ratings
+
+A rank declaration of a test (`rank(key, measure, aggregate, compare_by,
+partition)`) says what makes the runs of a package comparable, and the
+rating reads nothing else. `GET /api/v1/t/{slug}/packs/rating?owner=&name=`
+ranks versions of one package line over the tenant's completed runs.
+`rating.tenant` is on by default and can be turned off; `GET /api/v1/public/packs/rating?name=` ranks a
+system line (`stroppy/<name>`) over the completed runs every tenant
+published with `rating.global`, and answers 404 `public_rating_not_found`
+while the public rating is off. Both narrow by `test`, `rank`, `period`
+(30 days by default), `origin` (`provisioned` | `brought`), `cursor` and
+`limit`.
+
+The declarations come from the pinned manifests. Every version of the line
+that recorded rows in the window is read as a release under the viewer's
+area rule — a version the viewer cannot see is skipped — and versions that
+declare a rank identically are read as one. A result competes in one table:
+the same recorded row labels (the measure's `by`), the same `compare_by`
+values and the same `partition` values. An input of `compare_by` takes the
+value the launch stored or the input's declared default (an empty string
+when neither exists); a platform label takes the row's `class`
+(`hw_class`), `hardware` (`hw_fingerprint`), `origin` or `provider`. The
+entry's `value` is the rank's aggregate over the table's runs in the window
+— the best by the measure's direction (the later recording wins a tie), the
+median (interpolated as `percentile_cont`) or the latest run's value — with
+the median, the run count and the run that holds the value beside it.
+Places count inside the table, so the versions of the line compete with
+each other. Brought hardware is ranked with the rest and marked by its
+`origin`; `origin=provisioned` hides it. The partial results of a failed or
+canceled run never rank, and neither does a run nobody opted in. A package
+launch starts with both rating flags off; `PATCH /runs/{id}` with `rating`
+opts a run in. `TestIntegrationPackRating` covers both ratings end to end.
+
+## Saved package runs
+
+A tenant preset stores a test address, inputs and a binding. An address on a
+major line (`owner/name@v0/key`) selects the latest visible stable release
+when the preset is checked or launched. An exact version can name a
+pre-release. A launch pins the release and closure; a keyed retry returns
+the original run even if someone edited the preset.
+
+A matrix crosses its ordered preset list with its input axes. Preview
+checks each cell against admission without opening a run. Launch stores
+the resolved requests and submits the cells to the ordinary run queue.
+The same matrix launch key resumes that stored submission instead of
+expanding the current definition again. `/runs` can filter by `preset_id`
+and `matrix_run_id`. A schedule can target a preset or a matrix; its
+history points to the run or matrix submission that was created.
+
+A matrix launch can be stopped (`POST /matrix-runs/{id}:cancel`: every run
+of its cells that is still going is asked to stop) and its failures
+launched again (`POST /matrix-runs/{id}:retry-failed`): inside the same
+submission, each cell that made no run or whose run failed or was stopped
+gets a new run, and the cell names that run from then on; a cell whose run
+went well is left alone. The retry takes an `Idempotency-Key`: the same key
+replays the same retry. `GET /presets/{id}:describe` is the test a preset
+names at the moment — a major line moves with the package's stable releases
+— with its closure and manifest; the console reads the kinds of the inputs
+from it to read the values of an axis as the test would.
+
+The run's `results`, `timeline` and `pages` endpoints read the pinned
+published test, not the current release. The timeline shows observed
+step windows while the run is live, then uses the interpreter's final
+or partial result. Results omit values the interpreter never recorded.
+A package rerun uses the original exact test, inputs and binding. It goes
+through admission again; it cannot resume a legacy workload segment or
+create a legacy test from a package run.
+
+A file the test saves with `ctx.save` is an artifact of the run that outlives
+it: the interpreter hands every saved file to the stand for
+`spec.ArtifactRetention` (30 days, the legacy pipeline's log retention — one
+constant for both), after the upload is verified; a failed upload is a
+warning, not a failed run, and a canceled run keeps nothing. The run's
+`files` in its result name each artifact, so `GET /runs/{id}/artifacts`
+lists them and `GET …/artifacts/{id}` downloads the bytes, on a successful
+and on a failed run alike. The file sources (`f.at`) and `file_link` read
+the same record: `PackSources` accepts a record the run owns or one whose
+spec names the run as the one that saved it — the stand holds it afterwards,
+the origin stays the run's. The simulated door collects the artifact records
+and bytes of a pack run the way it does for the legacy pipeline; the
+integration tests `TestIntegrationPackRunSavesFile` and
+`…BeforeFailure` check list, download, a `kv` and a CEL `checks` widget over
+the file; `TestSimulatedPackRunKeepsSavedFile` checks the transfer's owner,
+retention and origin in the test world.
+
+## Comparing and publishing package runs
+
+A comparison of package runs reads every recorded measure: the verdict
+against the baseline uses the measure's own `better` and the request's
+deadband. What else differs between the runs is typed: the `inputs` section
+is what each launch was given and the `package` section is the test it
+pinned with its closure digest. The launch form's secrets are never part of
+either — a run keeps its inputs as text only for the inputs that are not
+secrets (`packrun.VisibleInputs`).
+
+## The gallery of examples
+
+The gallery (`internal/domain/examples`) is tests of the shipped packages
+under inputs chosen to start as they are. An example is the test's address —
+a major line, so it moves with the package's stable releases — and its
+inputs; what it leaves out takes the input's default at the launch. The
+server carries no prose: an example's id and what it is for (`smoke`,
+`benchmark`, `analytics`) are the contract's enums `ExampleId` and
+`ExampleUse`, and the SPA names them.
+
+`TestEveryExampleStartsAsItIs` reads every example's package from `packs/`,
+loads the test with the example's inputs, binds the stand on a provider
+profile and runs the test's own `can_start`: no example is listed that
+does not start. A new example is a line in the gallery, a value in the two
+enums and texts in both languages of the SPA.
+
+- `GET /catalog/examples?db_kind=` lists the gallery (public catalog, while
+  `examples_enabled` is on).
+- `POST /t/{slug}/examples/{id}:clone` saves the example as a preset of the
+  tenant under the name the client gives.
+- `POST /t/{slug}/examples/{id}:quick-run` launches it as it is; the provider
+  profile is the body's, else the tenant's only ready one. The receipt is the
+  package run's.
+
+`TestE2EExamples` publishes every package of `packs/stroppy` through the
+admin door — each after what it depends on — and walks the gallery.
+
+The timeline of a run (`GET /runs/{id}/timeline`, and a publication's copy)
+carries of a failure's and a refusal's parameters only those the test's
+declaration names (`failures`, `refusals` of the manifest): the package's
+text fills its placeholders with them (`fillText` of the SPA) and nothing
+else a package passed along reaches a page.
+
+## The tenant's queries
+
+A tenant asks its own questions over the results its runs recorded and
+saves the ones it comes back to. A query (`GET, POST /queries`,
+`GET, PUT, DELETE /queries/{id}`) is a spec: a measure, optionally one
+test's runs, an aggregate (`best`, `median`, `latest`), a window (`7d`,
+`30d`, `90d`, `1y`, `all`), up to three columns and filters. A dimension is
+a fact of the run — `test`, `pack`, `version`, `class`, `hardware`,
+`origin`, `provider`, `region` —, a label the measure recorded
+(`label.<key>`) or a launch input (`input.<key>`).
+
+`POST /queries:execute` answers a spec: a row per combination of the
+columns' values with the aggregate, the median, the run count and the run
+that holds the value, the best first. `best` is the greater value unless the
+measure was recorded with `better: lower`, a later recording winning a tie;
+`median` is the interpolated median, shown with the run nearest to it. A
+filter keeps the rows under one of its values; a row without that fact is
+left out. Only the tenant's completed, not deleted runs count, and a query
+reads the inputs from the run's snapshot of visible inputs, so a secret
+input is never a column or a filter.
+
+The builder is fed by `GET /queries:measures` (the measures the tenant's
+runs recorded) and `POST /queries:catalog` (for a measure: the inputs and
+labels its rows carry and the values of up to six dimensions). One query
+reads at most 20,000 recorded rows and answers at most 500; more is refused
+with `query_limit` — never read in part. A viewer may ask; saving needs the
+member role. `TestIntegrationTenantQueries` covers the measures, the
+catalog, the answers and a saved query's life.
+
+`POST /compare:render` gives the comparison the test's own pages: the
+`compare` surface once per pinned test among the runs — the results page
+unless the package declares its own; a release published with the bare
+`compare_auto` placeholder renders its results page — and what each run
+brings to it (frames, checks, locals, window). The console overlays the
+runs' series in a chart, and reads a stat and the checks as a table by run
+with the difference from the baseline.
+
+A publication is a snapshot taken when the share is created and rebuilt on
+demand. For a package run it carries the pinned test, the launch inputs
+without their secrets, the stand as its plan named it, the steps and the
+package's words in every language, whatever the scope; the report page
+(`pages.report`, the results page unless the package declares its own)
+comes with the scopes `metrics` and `configs` only. The public report shows
+that page without any link into the tenant. A published comparison keeps the
+typed package fields beside the measures.
+
+The lists read one surface of many runs in one call: `POST /runs:render`
+for a tenant's list and `POST /admin/runs:render` for the platform's, where
+a platform admin reads package runs of tenants they are no member of. The
+page comes once per pinned test, the frames once per run; a run that cannot
+be read is marked unavailable and leaves the rest of the set intact.
+
+## The interpreter
+
+`stroppy-pack-run` (`pipelines/internal/packrun`) executes one published
+test's `run(ctx, i, st)` on a stand the platform provisions, deploys and
+tears down around it. Its input is `spec.PackRun`, its output
+`spec.PackResult` (the steps with their timing, the recorded rows, the
+saved files, and the failure or refusal). The old `stroppy-run` is
+untouched until 1.10.
+
+**Admission.** Tenant members can `POST /api/v1/t/{slug}/runs` with
+`test: "owner/name@version/key"` or `test: "owner/name@vN/key"`. A major
+line resolves to its latest non-yanked stable release; an exact address can
+name an RC. `inputs`, `bind` and `provider_profile_id` are optional. If the
+profile is omitted, the tenant must have exactly one ready profile. Tenant
+service tokens must send `Idempotency-Key`. The same tenant and key replay
+the existing run; a different payload with the same key is refused.
+
+`POST /api/v1/t/{slug}/runs:validate` runs the same bounded Starlark input,
+stand and `can_start` checks, without creating a run or acquiring a lease.
+It returns the concrete test, closure digest, topology, provider quotas and
+any declared duration estimate. External bindings can supply an endpoint,
+not a raw Graphene secret name. Package-defined refusals carry their field
+and safe display parameters in the problem response.
+
+The common run queue accounts for both legacy and package runs. It counts
+only machines the run creates. A run above the entire provider quota is
+refused; one that fits when capacity frees up waits in the queue. A run
+bound to named stands takes all of their leases at admission or waits.
+Admission stores the chosen Yandex subnet blocks and the published
+interpreter image with the same transaction that marks the run admitted.
+Submission and recovery use that stored image, the exact persisted
+`spec.PackRun`, and the same Graphene run ID. A scoped registry token is
+minted only at submission; it expires and its Graphene secret is removed
+at finalization. The projection stores `spec.PackResult` unchanged, even
+when it is partial after a failure. `GET /runs/{id}` and the run list
+identify package runs by `pack.test` and `pack.closure_sha256`.
+
+**Phases.** Provisioning fetches the closure (`stroppy.pack.closure`: the
+registry door with the run's token; the digest and every file's hash are
+verified again), loads the test, evaluates its stand, binds roles to
+machines and declares them at the provider. Deploying puts the host
+settings on the machines (sysctl drop-ins, sysfs values, directories,
+systemd units, mounts — programs with their arguments and files, never a
+shell), installs docker on every machine, pulls the images, starts the
+services in the order of their `after`, waits for their readiness and
+checks the links. The workload is `run(ctx, i, st)`: every `ctx` primitive
+is an activity. Collecting gathers the rows; teardown undoes the host settings
+and, when the run succeeded and asked to keep, hands the stand over
+instead of destroying it. After a failure the stand is torn down as well
+(a keep is ignored), after the network snapshots. A sysfs setting is
+written only after reading a restorable prior value. For attributes that
+list choices, such as transparent huge pages, the platform restores the
+selected token rather than the list. Teardown undoes applied settings in
+reverse order, including after a later setting fails.
+
+**Container files.** `service` and `job` use the image's entrypoint unless
+`entrypoint` supplies a nonempty argument list. Deploy callbacks receive the
+bound machine, including its role and disks. Container `files` are written
+verbatim and mounted read-only. For `ctx.container` and `ctx.start`, `out`
+names a container directory backed by a writable directory unique to that
+invocation in the agent's run workspace. The result of `ctx.container` or
+`ctx.wait.done` exposes the host directory as `result.out`, or an empty
+string when no output was requested. `ctx.file.read` on that machine
+returns `ok=False`, empty `text` and `error="not_found"` for a missing file;
+other read errors fail the activity.
+
+**Timeouts.** The run timeout bounds the whole run (`run_timeout`
+failure at the open step). A step with an expected duration is bounded by
+expected × factor + slack (`step_timeout` at that step); a pause stops the
+step's clock and restarts it with what remained. A `ctx.pause` is bounded
+by `pause_timeout`. `wait.*` use their own `timeout` argument. A pause stops
+the step's clock and its progress polling; when the run continues, both
+resume — the clock from what was left of the limit.
+
+**Failures** are typed. `platform` names its key: `closure_unavailable`,
+`provision_failed`, `machine_unavailable`, `agent_lost`,
+`docker_unavailable`, `image_pull_failed`, `deploy_failed`,
+`service_not_ready`, `link_unreachable`, `metrics_unavailable`,
+`run_timeout`, `step_timeout`, `pause_timeout`, `refused`. A `package`
+failure carries the position in Starlark as
+`owner/name@version/file.star:line:col` — the package and the exact
+version it came from. `ctx.fail(failure, **params)` is a `test` failure
+with the declared parameters; with a `cause` (a command or container
+result) it is a `tool` failure with the exit code and the output tail. A
+non-zero exit of a command or a container is data (`ok`, `exit_code`,
+`stderr_tail`), never a failure by itself. A failed run returns its
+partial result with the failure on it: the SDK carries the result in the
+failure's details, the only thing Temporal keeps. A cancelled run closes
+canceled, not failed.
+
+**Refusals.** `bind.stand` is parsed and validated now and refused with
+`stand_not_bound` until stands are leased (1.6). `can_start` refusals of
+the package are returned as the run's refusal with the declared key,
+parameters and field.
+
+**Simulation and the end-to-end contour.** `internal/packrun/sim_test.go`
+runs the whole workflow on `pipeline/pkg/pipelinetest` with
+`pipelines/packruntest` answering the world: thirteen scenarios — the happy
+path, a non-zero exit as data, `ctx.fail` as a test and as a tool failure,
+a package error with its position, a service never ready, the registry
+down, a cancellation at a pause, a pause continued by the `continue`
+signal, `keep` handing the stand over, a bound stand refused, progress and
+the step clock resuming after a pause. The
+server's integration suite (`cmd/stroppy-cloud/application`) runs the
+same workflow through its fake Graphene door with the closure fetched
+from the real registry door with the real run token
+(`TestIntegrationPackRun`). Package admission tests use separate databases in
+one PostgreSQL container so the simulated Graphene instances cannot pick up
+each other's queued or recovering runs. The test binary starts the executor
+worker without starting another set of test stores.

@@ -1,0 +1,70 @@
+{
+  "title": "Queries",
+  "subtitle": "Your own questions over the results your runs recorded: a measure by what the runs were given, on which machines, inside which window.",
+  "save": "Save query",
+  "readOnly": "Saving queries needs the member role.",
+  "aggregates": {
+    "best": "Best",
+    "median": "Median",
+    "latest": "Latest"
+  },
+  "windows": {
+    "7d": "Last 7 days",
+    "30d": "Last 30 days",
+    "90d": "Last 90 days",
+    "1y": "Last year",
+    "all": "All time"
+  },
+  "dimensions": {
+    "test": "Test",
+    "pack": "Package",
+    "version": "Version",
+    "class": "Machine class",
+    "hardware": "Hardware",
+    "origin": "Hardware origin",
+    "provider": "Provider",
+    "region": "Region"
+  },
+  "dimensionKinds": {
+    "platform": "The run",
+    "label": "Measure label",
+    "input": "Launch input"
+  },
+  "form": {
+    "title": "The question",
+    "measure": "Measure",
+    "measureHint": "A measure with a test that recorded it.",
+    "aggregate": "Result",
+    "window": "Window",
+    "columns": "Group by",
+    "columnsHint": "One row per combination of these, at most three. Start with a launch input, like input.warehouses.",
+    "filters": "Only runs where",
+    "addFilter": "Add a filter",
+    "filterDimension": "Dimension",
+    "filterValues": "Values",
+    "anyValue": "Any value",
+    "pickMeasure": "Choose a measure to ask a question",
+    "nameRequired": "Give the query a name."
+  },
+  "result": {
+    "title": "The answer",
+    "value": "Result",
+    "median": "Median",
+    "runs": "Runs",
+    "lastRun": "Last run",
+    "run": "Held by",
+    "openRun": "Open run",
+    "empty": "No runs recorded this measure in the window with these filters."
+  },
+  "saved": {
+    "title": "Saved queries",
+    "name": "Query",
+    "description": "Description",
+    "updated": "Saved",
+    "empty": "No saved queries yet. Ask a question and save it to come back to it.",
+    "deleteTitle": "Delete {{name}}?",
+    "deleteBody": "The saved query is deleted; the runs stay.",
+    "replace": "Save under a name",
+    "done": "Saved as {{name}}"
+  }
+}

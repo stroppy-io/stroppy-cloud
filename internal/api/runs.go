@@ -51,9 +51,13 @@ func optUUID(id *uuid.UUID) oas.OptUUID {
 
 func snapshotOf(s run.Snapshot) oas.RunSnapshot {
 	out := oas.RunSnapshot{
-		Database: specToWire(s.Database), Workload: workloadSpecToWire(s.Workload), Sizes: sizesTo(s.Sizes),
+		Sizes:           sizesTo(s.Sizes),
 		ProviderProfile: oas.Ref{ID: s.ProviderProfile.ID, Name: oas.NewOptString(s.ProviderProfile.Name)},
 		Machines:        make([]oas.RunMachine, 0, len(s.Machines)),
+	}
+	if s.Pack == nil {
+		out.Database.SetTo(specToWire(s.Database))
+		out.Workload.SetTo(workloadSpecToWire(s.Workload))
 	}
 	if len(s.Execution) > 0 {
 		out.Execution = oas.NewOptSchemaValue(schemaValueOf(s.Execution))
@@ -224,6 +228,15 @@ func summaryOf(s run.Summary) oas.RunSummary {
 	if len(s.Headline) > 0 {
 		out.Headline = oas.NewOptRunSummaryHeadline(oas.RunSummaryHeadline(s.Headline))
 	}
+
+	if len(s.PackageMeasures) > 0 {
+		headline := make(oas.RunSummaryHeadline, len(s.PackageMeasures))
+		for key, measure := range s.PackageMeasures {
+			headline[key] = measure.Value
+		}
+
+		out.Headline = oas.NewOptRunSummaryHeadline(headline)
+	}
 	if s.QPSSeries != nil {
 		out.QPSSeries = make([]oas.RunSummaryQPSSeriesItem, 0, len(s.QPSSeries))
 		for _, p := range s.QPSSeries {
@@ -258,19 +271,60 @@ func nativeProgressOf(np run.NativeProgress) oas.NativeProgress {
 // runSummaryOf adds what is derived from the live run to its stored summary.
 func runSummaryOf(r run.Run) oas.RunSummary {
 	out := summaryOf(r.Summary)
+	if r.Snapshot.Pack != nil {
+		out.PackAlertCount = oas.NewOptInt(len(r.State.PackAlerts))
+		out.PackStep = currentPackStep(&r)
+	}
+
+	finishSummary(&out, &r)
+
+	return out
+}
+
+// currentPackStep is the step a live package run is in, with how long it
+// has run, how far it is and how busy; none once the run is over.
+func currentPackStep(r *run.Run) oas.OptRunSummaryPackStep {
+	step, ok := r.State.CurrentPackStep()
+	if !ok || r.Status.Terminal() {
+		return oas.OptRunSummaryPackStep{}
+	}
+
+	current := oas.RunSummaryPackStep{Key: step.Key, StartedAt: step.StartedAt}
+	if step.ExpectedMS > 0 {
+		current.ExpectedMs = oas.NewOptInt64(step.ExpectedMS)
+	}
+
+	if step.Ratio != nil {
+		current.Ratio = oas.NewOptFloat64(*step.Ratio)
+	}
+
+	if step.Activities != nil {
+		current.Activities = oas.NewOptFloat64(*step.Activities)
+	}
+
+	return oas.NewOptRunSummaryPackStep(current)
+}
+
+// finishSummary adds what is derived from the clock to a live run's
+// summary: progress and the times it is expected to reach.
+func finishSummary(out *oas.RunSummary, source *run.Run) {
 	now := time.Now()
-	out.ProgressPct = oas.NewOptFloat64(math.Round(r.ProgressPct(now)))
-	out.PhaseProgressPct = oas.NewOptFloat64(math.Round(r.PhaseProgressPct(now)))
-	if at := r.ExpectedFinishAt(now); at != nil {
+	out.ProgressPct = oas.NewOptFloat64(math.Round(source.ProgressPct(now)))
+
+	out.PhaseProgressPct = oas.NewOptFloat64(math.Round(source.PhaseProgressPct(now)))
+	if at := source.ExpectedFinishAt(now); at != nil {
 		out.ExpectedFinishAt = oas.NewOptNilDateTime(*at)
 	}
-	if from := r.WorkloadFrom(now); from != nil {
+
+	if from := source.WorkloadFrom(now); from != nil {
 		out.WorkloadFrom = oas.NewOptDateTime(*from)
 	}
-	if !r.Stage.IsZero() {
-		out.Stage = oas.NewOptRunSummaryStage(oas.RunSummaryStage{Kind: oas.RunStageKind(r.Stage.Kind), Step: r.Stage.Step, Since: r.Stage.Since})
+
+	if !source.Stage.IsZero() {
+		out.Stage = oas.NewOptRunSummaryStage(oas.RunSummaryStage{
+			Kind: oas.RunStageKind(source.Stage.Kind), Step: source.Stage.Step, Since: source.Stage.Since,
+		})
 	}
-	return out
 }
 
 // staged reads the stage of the runs under their workload (in parallel,
@@ -281,7 +335,7 @@ func (h *Handler) staged(ctx context.Context, list []run.Run) {
 	}
 	var wg sync.WaitGroup
 	for i := range list {
-		if list[i].Status != run.StatusRunning || list[i].Phase != run.PhaseWorkload {
+		if list[i].Status != run.StatusRunning || list[i].Phase != run.PhaseWorkload || list[i].Snapshot.Pack != nil {
 			continue
 		}
 		wg.Go(func() { list[i].Stage = h.deps.Observe.StageOf(ctx, list[i]) })
@@ -336,7 +390,7 @@ func (h *Handler) runOf(r run.Run, favorite *bool) *oas.Run {
 		Summary: oas.NewOptRunSummary(runSummaryOf(r)), Result: resultOf(r.Result), Shares: h.sharesOf(share.KindRun, r.ID),
 		Graphene: oas.NewOptRunGraphene(oas.RunGraphene{RunRef: oas.NewOptString(r.GrapheneRef()), Namespace: oas.NewOptString(r.GrapheneNamespace)}),
 	}
-	if r.StatusReason != "" {
+	if r.StatusReason != "" && r.Snapshot.Pack == nil {
 		out.StatusReason = oas.NewOptString(r.StatusReason)
 	}
 	if r.Queued() && r.Queue.WaitingFor != "" {
@@ -352,7 +406,11 @@ func (h *Handler) runOf(r run.Run, favorite *bool) *oas.Run {
 	if r.TestID != nil {
 		out.TestRef = oas.Ref{ID: *r.TestID, Name: oas.NewOptString(r.TestName)}
 	}
-	if len(r.RunSpec) > 0 {
+
+	if pack := r.Snapshot.Pack; pack != nil {
+		out.Pack = oas.NewOptPackRunPin(oas.PackRunPin{Test: pack.Test, ClosureSHA256: pack.ClosureSHA256})
+		out.Result = oas.OptRunResult{}
+	} else if len(r.RunSpec) > 0 {
 		out.RunSpec = oas.NewOptBakedValue(bakedValueOf("spec.run", "1", r.RunSpec))
 	}
 	if r.Notes != "" {
@@ -497,6 +555,7 @@ func runListQueryOf(p oas.ListRunsParams) (run.ListQuery, int, error) {
 	q := run.ListQuery{
 		Search: p.Search.Or(""), AuthorID: p.Author.Or(""), Labels: tagsFilterOf(p.Labels), Standalone: p.Standalone.Or(false), StandKeptOnly: p.StandKept.Or(false),
 		Sort: string(p.Sort.Or(oas.ListRunsSortDefault)), Desc: p.Order.Or(oas.OrderDesc) == oas.OrderDesc, Limit: lim + 1, Offset: offset,
+		Measure: p.Measure.Or(""),
 	}
 	for _, s := range p.Status {
 		q.Statuses = append(q.Statuses, string(s))
@@ -516,6 +575,15 @@ func runListQueryOf(p oas.ListRunsParams) (run.ListQuery, int, error) {
 	if v, ok := p.SuiteRunID.Get(); ok {
 		q.SuiteRunID = v.String()
 	}
+
+	if v, ok := p.PresetID.Get(); ok {
+		q.PresetID = v.String()
+	}
+
+	if v, ok := p.MatrixRunID.Get(); ok {
+		q.MatrixRunID = v.String()
+	}
+
 	if v, ok := p.StartedAfter.Get(); ok {
 		q.StartedAfter = v
 	}

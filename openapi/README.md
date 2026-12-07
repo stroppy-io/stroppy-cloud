@@ -14,7 +14,10 @@ path or component defined twice is a merge error.
 | `40-catalog.yaml` | databases, providers/sizes, stroppy, examples, schemas, metrics |
 | `50-library.yaml` | databases, workloads, tests |
 | `60-runs.yaml`, `61-components-runs.yaml` | runs, compare |
+| `62-pack-run-pages.yaml` | package run results, timeline, page rendering and row cells |
+| `63-pack-rating.yaml` | package ratings: tenant and public, over recorded results and rank declarations |
 | `70-suites-schedules.yaml` | suites, suite runs, schedules |
+| `72-presets-matrices.yaml` | package presets, matrices and matrix submissions |
 | `80-results.yaml` | favorites, shares, rating, dashboard |
 | `90-admin.yaml` | platform administration |
 | `35-packs.yaml` | packages: list, get, release, publish, resolve, yank; admin publish and listing; `PackCheckCode` vocabulary |

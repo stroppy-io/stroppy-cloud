@@ -1,12 +1,13 @@
 /// <reference types="vitest/config" />
 import { readdir, readFile, stat, writeFile } from 'node:fs/promises'
+import { createRequire } from 'node:module'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { brotliCompressSync, constants, gzipSync } from 'node:zlib'
 import { tanstackRouter } from '@tanstack/router-plugin/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig, type Plugin, type ProxyOptions } from 'vite'
-import tokens from './src/kit/tokens.json'
+import tokens from './src/kit/tokens.json' with { type: 'json' }
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
@@ -23,6 +24,12 @@ function stand(opts: { ws?: boolean } = {}): ProxyOptions {
     target: STAND,
     changeOrigin: true,
     ws: opts.ws,
+    // The stand's WebSocket doors (the live socket, the pack language
+    // server) check the browser's Origin against the Host they see, and
+    // changeOrigin already made that the stand's: the Origin follows it,
+    // so an upgrade from any dev origin reaches the door same-origin, as it
+    // does in production.
+    rewriteWsOrigin: opts.ws,
     selfHandleResponse: true,
     configure: (proxy) => {
       // Plain bodies, so they can be rewritten.
@@ -91,10 +98,11 @@ function precompress(): Plugin {
   }
 }
 
-// The pack editor's workbench (monaco-vscode-api) lives in a shadow root so
-// VS Code's styles and the application's never meet. For that the
-// workbench's css must arrive as strings, not as <style> tags in the page
-// head: the api injects them into the shadow root itself.
+// The pack editor's services (monaco-vscode-api) take their css as strings
+// and adopt them as constructed stylesheets, which the editor switches on
+// only while it is mounted (components/packs/ide/services.ts): the other
+// Monaco of the application styles the same class names. As <style> tags
+// in the page head they would always apply.
 function vscodeCssAsString(): Plugin {
   return {
     name: 'load-vscode-css-as-string',
@@ -126,9 +134,17 @@ export default defineConfig({
     precompress(),
     vscodeCssAsString(),
   ],
-  // The workbench's workers are ES modules.
+  // The editor's workers are ES modules.
   worker: { format: 'es' },
   test: {
+    // Node cannot import the Grafana ESM build's named `tz` export from
+    // moment-timezone (CommonJS). Use Grafana's published Node entry in tests.
+    alias: [
+      {
+        find: /^@grafana\/data$/,
+        replacement: createRequire(import.meta.url).resolve('@grafana/data'),
+      },
+    ],
     server: {
       deps: {
         // The api's modules import css; under Vitest they go through Vite.
@@ -144,12 +160,6 @@ export default defineConfig({
       'vscode-jsonrpc/browser': path.resolve(
         __dirname,
         'node_modules/vscode-jsonrpc/lib/browser/main.js'
-      ),
-      // xterm's ligature addon (the workbench's terminal) imports node's
-      // diagnostics_channel by named exports the browser stub lacks.
-      'node:diagnostics_channel': path.resolve(
-        __dirname,
-        'src/components/packs/ide/node-diagnostics-channel.ts'
       ),
       '@': path.resolve(__dirname, './src'),
       '@app': path.resolve(__dirname, './src/app'),
@@ -171,6 +181,10 @@ export default defineConfig({
   },
   server: {
     port: 5173,
+    // Node binds `localhost` to ::1 alone on this box; the browser reaches
+    // the server at 127.0.0.1 then never. IPv4 alone serves both names: a
+    // browser falls back to it when ::1 refuses.
+    host: '127.0.0.1',
     proxy: {
       // stroppy-server API + WS; prod serves the SPA from the same origin.
       '/api': stand({ ws: true }),

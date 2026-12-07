@@ -54,7 +54,7 @@ func TestHoverArgument(t *testing.T) {
 	t.Parallel()
 	ws, texts := fixture(t, "stroppy/postgres-tpcc")
 
-	hover, ok := ws.Hover("tpcc.star", find(t, texts, "tpcc.star", "pages", 132))
+	hover, ok := ws.Hover("tpcc.star", find(t, texts, "tpcc.star", "pages", sourceLine(t, texts["tpcc.star"], "= pages(")))
 	require.True(t, ok)
 	require.Contains(t, hover.Contents, "pages: pages | None = None")
 	require.Contains(t, hover.Contents, "What to show")

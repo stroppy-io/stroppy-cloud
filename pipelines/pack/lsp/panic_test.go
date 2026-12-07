@@ -80,8 +80,8 @@ func TestAPanicIsOneRequestsInternalError(t *testing.T) {
 	t.Parallel()
 
 	logs := &strings.Builder{}
-	client := pipes(t, func(cancel context.CancelFunc) jsonrpc2.Handler {
-		return gate(&Session{}, crashOn("test/panic"), nil, cancel, 0, xlog.NewConsole(xlog.WithWriter(logs)))
+	client := pipes(t, func(ctx context.Context, cancel context.CancelFunc) jsonrpc2.Handler {
+		return gate(ctx, &Session{}, crashOn("test/panic"), Options{Log: xlog.NewConsole(xlog.WithWriter(logs))}, cancel)
 	})
 
 	var answer any
@@ -117,8 +117,8 @@ func TestASlowRequestIsCutOffAtTheDeadline(t *testing.T) {
 
 	logs := &strings.Builder{}
 	slow, canceled := slowOn("test/slow")
-	client := pipes(t, func(cancel context.CancelFunc) jsonrpc2.Handler {
-		return gate(&Session{}, slow, nil, cancel, cutAfter, xlog.NewConsole(xlog.WithWriter(logs)))
+	client := pipes(t, func(ctx context.Context, cancel context.CancelFunc) jsonrpc2.Handler {
+		return gate(ctx, &Session{}, slow, Options{Deadline: cutAfter, Log: xlog.NewConsole(xlog.WithWriter(logs))}, cancel)
 	})
 
 	var answer any
@@ -141,7 +141,7 @@ func TestASlowRequestIsCutOffAtTheDeadline(t *testing.T) {
 
 // pipes joins a client to a server through two pipes; the server's handler
 // is built with the session's cancel. The cleanup closes everything.
-func pipes(t *testing.T, server func(cancel context.CancelFunc) jsonrpc2.Handler) jsonrpc2.Conn {
+func pipes(t *testing.T, server func(ctx context.Context, cancel context.CancelFunc) jsonrpc2.Handler) jsonrpc2.Conn {
 	t.Helper()
 
 	ctx, cancel := context.WithCancel(t.Context())
@@ -156,7 +156,7 @@ func pipes(t *testing.T, server func(cancel context.CancelFunc) jsonrpc2.Handler
 	})
 
 	serving := jsonrpc2.NewConn(jsonrpc2.NewHeaderStream(rwc{serverRead, serverWrite}))
-	serving.Go(ctx, server(cancel))
+	serving.Go(ctx, server(ctx, cancel))
 	client := jsonrpc2.NewConn(jsonrpc2.NewHeaderStream(rwc{clientRead, clientWrite}))
 	client.Go(ctx, jsonrpc2.MethodNotFoundHandler)
 
@@ -253,7 +253,6 @@ func FuzzRequests(f *testing.F) {
 		bounded(t, "inlay hints", func() {
 			_, _ = session.InlayHint(ctx, &protocol.InlayHintParams{TextDocument: params.TextDocument})
 		})
-		bounded(t, "code lens", func() { _, _ = session.CodeLens(ctx, &protocol.CodeLensParams{TextDocument: params.TextDocument}) })
 		bounded(t, "formatting", func() {
 			_, _ = session.Formatting(ctx, &protocol.DocumentFormattingParams{TextDocument: params.TextDocument})
 		})
@@ -307,3 +306,55 @@ func fuzzWorkspace(tb testing.TB) *Workspace {
 
 	return Open(NewABI(), mod, closure, texts)
 }
+
+// A handler's context outlives the request's answer: the library recycles
+// its request object (the request's own context) once the handler returns,
+// so the gate hands handlers a context of the session, never the request's.
+// A context derived inside a handler (protocol.CancelHandler's
+// WithCancel), or kept by a step past its deadline, must stay valid after
+// the answer, synchronous gate or not.
+func TestAHandlerContextOutlivesItsRequest(t *testing.T) {
+	t.Parallel()
+
+	for _, deadline := range []time.Duration{0, time.Minute} {
+		t.Run(deadline.String(), func(t *testing.T) {
+			t.Parallel()
+
+			kept := make(chan context.Context, keptRequests)
+			handler := func(ctx context.Context, _ *jsonrpc2.Request) (any, error) {
+				child, stop := context.WithCancel(ctx)
+				stop()
+				<-child.Done()
+				kept <- ctx
+
+				return "ok", nil
+			}
+			client := pipes(t, func(ctx context.Context, cancel context.CancelFunc) jsonrpc2.Handler {
+				return gate(ctx, &Session{}, handler, Options{Deadline: deadline}, cancel)
+			})
+
+			var answer any
+			for range keptRequests {
+				_, err := client.Call(t.Context(), "test/fine", nil, &answer)
+				require.NoError(t, err)
+			}
+
+			close(kept)
+
+			for ctx := range kept {
+				require.NotPanics(t, func() {
+					_ = ctx.Done()
+					_ = ctx.Value(keptKey{})
+					_, stop := context.WithCancel(ctx)
+					stop()
+				})
+			}
+		})
+	}
+}
+
+// keptRequests is how many answered requests' contexts the test reads.
+const keptRequests = 64
+
+// keptKey is a context key no one sets.
+type keptKey struct{}

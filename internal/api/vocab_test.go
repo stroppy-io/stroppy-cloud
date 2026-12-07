@@ -12,8 +12,10 @@ import (
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/audit"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/catalog"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/dbkind"
+	"github.com/stroppy-io/stroppy-cloud/internal/domain/examples"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/observe"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/run"
+	"github.com/stroppy-io/stroppy-cloud/internal/domain/stands"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/topology"
 	"github.com/stroppy-io/stroppy-cloud/internal/oas"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/check"
@@ -36,8 +38,13 @@ func TestVocabulariesMatchTheContract(t *testing.T) {
 		quotaNames = append(quotaNames, q.Name)
 		quotaUnits = append(quotaUnits, q.Unit)
 	}
+	var ids []string
+	for _, e := range examples.Gallery {
+		ids = append(ids, e.ID)
+	}
+
 	var waits []string
-	for _, w := range run.WaitReasons {
+	for _, w := range run.WaitReasons() {
 		waits = append(waits, string(w))
 	}
 	for _, tc := range []struct {
@@ -66,6 +73,10 @@ func TestVocabulariesMatchTheContract(t *testing.T) {
 		{"MetricKind", strs(observe.MetricKinds), values(oas.MetricKind("").AllValues())},
 		{"ErrorReason", errorReasons(t), values(oas.ErrorReason("").AllValues())},
 		{"PackCheckCode", check.Codes(), values(oas.PackCheckCode("").AllValues())},
+		{"StandOrigin", strs(stands.Origins()), values(oas.StandOrigin("").AllValues())},
+		{"StandState", strs(stands.States()), values(oas.StandState("").AllValues())},
+		{"ExampleId", ids, values(oas.ExampleId("").AllValues())},
+		{"ExampleUse", examples.Uses(), values(oas.ExampleUse("").AllValues())},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			domain, contract := set(tc.domain), set(tc.contract)
@@ -104,7 +115,8 @@ func set(in []string) map[string]bool {
 // `<what>_not_found`), plus the kinds library.owned names with a variable.
 func errorReasons(t *testing.T) []string {
 	t.Helper()
-	because := regexp.MustCompile(`\.Because\("([a-z0-9_]+)"`)
+	// A reason may be named on the next line of a chained call.
+	because := regexp.MustCompile(`Because\(\s*"([a-z0-9_]+)"`)
 	notFound := regexp.MustCompile(`errs\.NotFound\("([^"]+)"\)`)
 	word := regexp.MustCompile(`[^a-z0-9]+`)
 	reasons := []string{"database_not_found", "workload_not_found", "test_not_found"}

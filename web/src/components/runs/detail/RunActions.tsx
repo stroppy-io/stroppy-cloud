@@ -1,6 +1,7 @@
 import { keys } from '@api/queries/keys'
 import { runMutations } from '@api/queries/runs'
 import type { Run } from '@api/types'
+import { isLibraryRun } from '@api/types'
 import { toast } from '@app/Toaster'
 import { ConfirmAction } from '@components/ConfirmAction'
 import { FavoriteButton } from '@components/FavoriteButton'
@@ -187,7 +188,7 @@ export function RunActions({ run }: { run: Run }) {
                 label={t('runs.actions.saveAsTest')}
                 description={t('runs.actions.saveAsTestHint')}
                 icon="save"
-                disabled={!canRun}
+                disabled={!canRun || !isLibraryRun(run)}
                 onClick={() => setDialog('saveAsTest')}
               />
               {!terminal && (
@@ -270,12 +271,14 @@ export function RunActions({ run }: { run: Run }) {
           onSubmit={(body) => rerun.mutateAsync(body)}
         />
       )}
-      <SaveAsTestModal
-        run={run}
-        isOpen={dialog === 'saveAsTest'}
-        onClose={() => setDialog('none')}
-        onSubmit={(body) => saveAsTest.mutateAsync(body)}
-      />
+      {isLibraryRun(run) && (
+        <SaveAsTestModal
+          run={run}
+          isOpen={dialog === 'saveAsTest'}
+          onClose={() => setDialog('none')}
+          onSubmit={(body) => saveAsTest.mutateAsync(body)}
+        />
+      )}
       <KeepExtendModal
         run={run}
         isOpen={dialog === 'keep'}
@@ -286,6 +289,7 @@ export function RunActions({ run }: { run: Run }) {
         isOpen={dialog === 'share'}
         onClose={() => setDialog('none')}
         defaultTitle={run.name}
+        configs={!run.pack}
         onCreate={async (input) => {
           const share = await runMutations.share(slug, run.id, {
             scope: input.scope,

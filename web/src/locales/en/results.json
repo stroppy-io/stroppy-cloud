@@ -1,4 +1,21 @@
 {
+  "packRating": {
+    "title": "Package rankings",
+    "scope": "Scope",
+    "package": "Package",
+    "origin": "Hardware source",
+    "brought": "Brought hardware",
+    "provisioned": "Provisioned hardware",
+    "value": "Result",
+    "select": "Select a package",
+    "empty": "No results for this package and filters",
+    "more": "Load more",
+    "aggregate": {
+      "best": "Best",
+      "median": "Median",
+      "latest": "Latest"
+    }
+  },
   "rating": {
     "title": "Rating",
     "tabs": {

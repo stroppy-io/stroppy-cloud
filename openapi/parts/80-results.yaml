@@ -380,6 +380,49 @@ components:
               name: { type: string }
               started_at: { type: string, format: date-time }
               finished_at: { type: string, format: date-time }
+        pack:
+          type: object
+          description: >-
+            A package run's publication: the test it pinned and what its launch
+            was given — the inputs without their secrets — and its steps. The
+            report page comes with the scopes `metrics` and `configs`, with the
+            words of every language beside it. Absent for a run of the old path.
+          required: [test, inputs, timeline, measures, machines]
+          properties:
+            test: { type: string }
+            closure_sha256: { type: string }
+            inputs:
+              type: object
+              additionalProperties: { type: string }
+            timeline: { $ref: '#/components/schemas/PackRunTimeline' }
+            measures:
+              type: object
+              description: >-
+                The test's measures by key, as its headline numbers read them.
+              additionalProperties:
+                type: object
+                properties:
+                  unit: { type: string }
+                  better: { type: string, enum: [higher, lower] }
+            machines:
+              type: array
+              description: The stand the run was given, as its plan named it.
+              items:
+                type: object
+                required: [name, role]
+                properties:
+                  name: { type: string }
+                  role: { type: string }
+                  cpu: { type: integer }
+                  memory_gb: { type: integer }
+                  instance_type: { type: string }
+            page: { $ref: '#/components/schemas/PackRenderedPage' }
+            texts:
+              type: object
+              description: The package's words, by language.
+              additionalProperties:
+                type: object
+                additionalProperties: { type: string }
     TenantDashboard:
       type: object
       required: [run_counts, recent_runs, recent_suite_runs, upcoming, pipelines]

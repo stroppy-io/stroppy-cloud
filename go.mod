@@ -12,10 +12,11 @@ require (
 	github.com/go-chi/chi/v5 v5.3.2
 	github.com/go-faster/errors v0.7.1
 	github.com/go-faster/jx v1.2.0
+	github.com/go-json-experiment/json v0.0.0-20260623181947-01eb4420fa68
 	github.com/google/uuid v1.6.0
 	github.com/gopherex/pgtx v1.1.2
 	github.com/gopherex/pgtx/contrib/otel v1.1.2
-	github.com/gopherex/schemapb/go v1.9.9
+	github.com/gopherex/schemapb/go v1.13.6
 	github.com/gopherex/sqld v1.1.11
 	github.com/gopherex/xconf v1.4.1
 	github.com/gopherex/xconf/contrib/sources/dotenv v1.4.1
@@ -27,9 +28,9 @@ require (
 	github.com/gopherex/xshutdown v1.1.0
 	github.com/gopherex/xtrace/contrib/sdk v1.1.3
 	github.com/graphene-ci/graphene v0.2.30
-	github.com/graphene-ci/library/docker v0.3.7
+	github.com/graphene-ci/library/docker v0.3.11
 	github.com/graphene-ci/library/k8s v0.4.2
-	github.com/graphene-ci/pipeline v0.2.14
+	github.com/graphene-ci/pipeline v0.2.29
 	github.com/jackc/pgx/v5 v5.11.0
 	github.com/lestrrat-go/jwx/v3 v3.1.1
 	github.com/ogen-go/ogen v1.20.3
@@ -40,6 +41,8 @@ require (
 	github.com/testcontainers/testcontainers-go v0.42.0
 	github.com/testcontainers/testcontainers-go/modules/postgres v0.42.0
 	go.lsp.dev/jsonrpc2 v1.0.1
+	go.lsp.dev/protocol v1.0.1
+	go.lsp.dev/uri v1.0.1
 	go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp v0.71.0
 	go.opentelemetry.io/otel v1.46.0
 	go.opentelemetry.io/otel/log v0.21.0
@@ -122,7 +125,6 @@ require (
 	github.com/getkin/kin-openapi v0.133.0 // indirect
 	github.com/ghodss/yaml v1.0.1-0.20190212211648-25d852aebe32 // indirect
 	github.com/go-faster/yaml v0.4.6 // indirect
-	github.com/go-json-experiment/json v0.0.0-20260623181947-01eb4420fa68 // indirect
 	github.com/go-logr/logr v1.4.4 // indirect
 	github.com/go-logr/stdr v1.2.2 // indirect
 	github.com/go-ole/go-ole v1.3.0 // indirect
@@ -155,7 +157,7 @@ require (
 	github.com/google/go-cmp v0.7.0 // indirect
 	github.com/google/go-containerregistry v0.21.9 // indirect
 	github.com/gopherex/xconf/contrib/sources/file v1.4.1 // indirect
-	github.com/graphene-ci/temporal-entity v0.0.0-20260825234335-880e05240305 // indirect
+	github.com/graphene-ci/temporal-entity v0.1.1 // indirect
 	github.com/grpc-ecosystem/go-grpc-middleware/v2 v2.3.3 // indirect
 	github.com/grpc-ecosystem/grpc-gateway/v2 v2.30.0 // indirect
 	github.com/hashicorp/errwrap v1.1.0 // indirect
@@ -259,8 +261,6 @@ require (
 	github.com/yuin/goldmark v1.8.4 // indirect
 	github.com/yusufpapurcu/wmi v1.2.4 // indirect
 	github.com/zclconf/go-cty v1.18.1 // indirect
-	go.lsp.dev/protocol v1.0.1 // indirect
-	go.lsp.dev/uri v1.0.1 // indirect
 	go.opentelemetry.io/auto/sdk v1.2.1 // indirect
 	go.opentelemetry.io/contrib/instrumentation/host v0.68.0 // indirect
 	go.opentelemetry.io/contrib/instrumentation/runtime v0.68.0 // indirect

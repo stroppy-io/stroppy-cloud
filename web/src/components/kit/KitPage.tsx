@@ -1,8 +1,18 @@
+import type { Schemas } from '@api/types'
 import { Logo } from '@components/Logo'
 import { Panel } from '@components/library/shared/Panel'
+import { PackDataWidget } from '@components/pack-pages/PackDataWidget'
+import { PackPageLayout } from '@components/pack-pages/PackPageLayout'
+import { pageSources, sourceKey } from '@components/pack-pages/sources'
 import { StatusBadge } from '@components/StatusBadge'
 import { css } from '@emotion/css'
-import { dateTime, type GrafanaTheme2, ThemeContext } from '@grafana/data'
+import {
+  type DataFrame,
+  dateTime,
+  FieldType,
+  type GrafanaTheme2,
+  ThemeContext,
+} from '@grafana/data'
 import {
   Alert,
   Badge,
@@ -13,19 +23,15 @@ import {
   Field,
   Icon,
   Input,
-  LegendDisplayMode,
   RadioButtonGroup,
   Stack,
   Switch,
-  Tab,
-  TabsBar,
   Text,
-  TimeSeries,
   useStyles2,
   useTheme2,
 } from '@grafana/ui'
 import { seriesToFrames } from '@helpers/dataframe'
-import { useMeasure } from '@hooks/useMeasure'
+import { getRouteApi } from '@tanstack/react-router'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { type ChartSeries, mount } from '@/kit/chart'
@@ -48,7 +54,7 @@ type Source = 'stroppy' | 'grafana'
 // Ten minutes of a run every 5 s: two load levels with a dip, deterministic so
 // both charts draw the same picture.
 const START = 1_760_400_000
-const SAMPLE: ChartSeries[] = [
+const SAMPLE = [
   { title: 'main', unit: 'tps', base: 212, swing: 14 },
   { title: 'replica', unit: 'tps', base: 168, swing: 10 },
 ].map(({ title, unit, base, swing }, k) => ({
@@ -239,7 +245,6 @@ function Swatches({ palette, series }: { palette: Palette; series: string[] }) {
 
 function GrafanaSample({ t }: { t: (k: string) => string }) {
   const styles = useStyles2(getStyles)
-  const [tab, setTab] = useState('runs')
   const [on, setOn] = useState(true)
   const [db, setDb] = useState<string | null>('postgres')
   return (
@@ -277,17 +282,7 @@ function GrafanaSample({ t }: { t: (k: string) => string }) {
         <Badge color="orange" icon="exclamation-triangle" text={t('kit.sample.warn')} />
         <Badge color="purple" icon="cube" text={t('kit.sample.image')} />
       </Stack>
-      <TabsBar>
-        {['runs', 'logs', 'metrics'].map((id) => (
-          <Tab
-            key={id}
-            label={t(`kit.sample.tabs.${id}`)}
-            active={tab === id}
-            onChangeTab={() => setTab(id)}
-            counter={id === 'runs' ? 12 : undefined}
-          />
-        ))}
-      </TabsBar>
+
       <Stack gap={2} wrap="wrap" alignItems="flex-end">
         <Field label={t('kit.sample.name')} noMargin>
           <Input width={28} placeholder="tpcc-nightly" prefix={<Icon name="search" />} />
@@ -324,46 +319,345 @@ function GrafanaSample({ t }: { t: (k: string) => string }) {
           <Card.Description>{t('kit.sample.cardHint')}</Card.Description>
         </Card>
       </Stack>
-      <GrafanaChart />
+      <PackLayoutSample t={t} />
     </div>
   )
 }
 
-/** The sample in Grafana's own TimeSeries, as the app draws a run's metrics. */
-function GrafanaChart() {
+const kitRoute = getRouteApi('/kit')
+const sampleLayout: Schemas['PackWidget'] = {
+  kind: 'section',
+  key: 'results',
+  children: [
+    {
+      kind: 'tabs',
+      tabs: [
+        {
+          key: 'summary',
+          widget: {
+            kind: 'grid',
+            params: { cols: 2 },
+            children: SAMPLE.map((s) => ({
+              kind: 'stat',
+              sources: [{ kind: 'measure_value', measure: s.title }],
+            })),
+          },
+        },
+        {
+          key: 'details',
+          widget: {
+            kind: 'section',
+            key: 'details',
+            children: [
+              { kind: 'text', key: 'last' },
+              {
+                kind: 'kv',
+                tabs: SAMPLE.map((s) => ({
+                  key: s.title,
+                  widget: {
+                    kind: 'source',
+                    sources: [{ kind: 'measure_value', measure: s.title }],
+                  },
+                })),
+              },
+              {
+                kind: 'code',
+                params: { content: 'kv({"main": main.value(), "replica": replica.value()})' },
+              },
+            ],
+          },
+        },
+        {
+          key: 'percentiles',
+          widget: {
+            kind: 'percentiles',
+            sources: [{ kind: 'measure_series', measure: 'latency' }],
+          },
+        },
+        {
+          key: 'heatmap',
+          widget: {
+            kind: 'heatmap',
+            sources: [{ kind: 'file', file: 'report', path: '$.distribution' }],
+          },
+        },
+        {
+          key: 'states',
+          widget: {
+            kind: 'state_timeline',
+            sources: [{ kind: 'file', file: 'report', path: '$.states' }],
+          },
+        },
+        {
+          key: 'histogram',
+          widget: {
+            kind: 'histogram',
+            sources: [{ kind: 'file', file: 'report', path: '$.buckets' }],
+          },
+        },
+        {
+          key: 'bars',
+          widget: { kind: 'bar', sources: [{ kind: 'measure_value', measure: 'workers' }] },
+        },
+        {
+          key: 'gauges',
+          widget: {
+            kind: 'bargauge',
+            sources: [{ kind: 'measure_series', measure: 'throughput' }],
+            field: { unit: 'reqps', decimals: 1, min: 0, max: 250, thresholds: [[175, 'orange']] },
+          },
+        },
+        {
+          key: 'table',
+          widget: {
+            kind: 'table',
+            params: { columns: ['main', 'time'], sort: 'main' },
+            sources: [{ kind: 'measure_series', measure: 'main' }],
+          },
+        },
+        {
+          key: 'metrics',
+          widget: {
+            kind: 'chart',
+            sources: SAMPLE.map((s) => ({ kind: 'measure_series', measure: s.title })),
+          },
+        },
+      ],
+    },
+  ],
+}
+
+function PackLayoutSample({ t }: { t: (k: string) => string }) {
+  const { pageTabs } = kitRoute.useSearch()
+  const texts = new Map([
+    ['texts.last', t('kit.sample.details.last')],
+    ['main', t('kit.sample.details.main')],
+    ['replica', t('kit.sample.details.replica')],
+  ])
+  const navigate = kitRoute.useNavigate()
   const theme = useTheme2()
-  const [ref, { width }] = useMeasure<HTMLDivElement>()
-  const frames = useMemo(
+  // The kit answers one page batch locally. Like the run page it selects
+  // each widget's answer by descriptor, not by the widget label or position.
+  const prepared = useMemo(
     () =>
       seriesToFrames(
-        SAMPLE.map((s) => ({ name: s.title, points: s.points as number[][], unit: s.unit })),
+        SAMPLE.map((s) => ({ name: s.title, points: s.points, unit: s.unit })),
         theme
       ),
     [theme]
   )
+  const batch = useMemo(() => {
+    const data = new Map<string, DataFrame[]>()
+    for (const source of pageSources(sampleLayout, 'sample', pageTabs)) {
+      if (source.kind === 'file' && source.file === 'report' && source.path === '$.distribution') {
+        // Sparse, explicit time buckets. An absent bucket, a null observation
+        // and a measured zero exercise three distinct cells in the kit.
+        const rows = [
+          [0, 120, 0, 2, 2],
+          [0, 120, 2, 8, 0],
+          [0, 120, 8, 20, null],
+          [120, 300, 0, 2, 8],
+          [120, 300, 8, 20, 4],
+          [360, 480, 0, 2, 2],
+          [360, 480, 2, 8, 6],
+          [360, 480, 8, 20, 8],
+          [480, 600, 0, 2, 6],
+          [480, 600, 2, 8, 3],
+          [480, 600, 8, 20, 1],
+        ] satisfies [number, number, number, number, number | null][]
+        data.set(sourceKey(source), [
+          {
+            length: rows.length,
+            fields: [
+              {
+                name: 'xMin',
+                type: FieldType.time,
+                config: {},
+                values: rows.map((r) => (START + r[0]) * 1000),
+              },
+              {
+                name: 'xMax',
+                type: FieldType.time,
+                config: {},
+                values: rows.map((r) => (START + r[1]) * 1000),
+              },
+              {
+                name: 'yMin',
+                type: FieldType.number,
+                config: { unit: 'ms' },
+                values: rows.map((r) => r[2]),
+              },
+              {
+                name: 'yMax',
+                type: FieldType.number,
+                config: { unit: 'ms' },
+                values: rows.map((r) => r[3]),
+              },
+              {
+                name: 'count',
+                type: FieldType.number,
+                config: { displayName: 'requests' },
+                values: rows.map((r) => r[4]),
+              },
+            ],
+          },
+        ])
+        continue
+      }
+      if (source.kind === 'file' && source.file === 'report' && source.path === '$.states') {
+        data.set(sourceKey(source), [
+          {
+            length: 5,
+            fields: [
+              {
+                name: 'time',
+                type: FieldType.time,
+                config: {},
+                values: [0, 60, 180, 360, 480].map((offset) => (START + offset) * 1000),
+              },
+              {
+                name: 'Value',
+                labels: { node: 'primary' },
+                type: FieldType.string,
+                config: {},
+                values: ['boot', 'ready', 'ready', null, 'ready'],
+              },
+              {
+                name: 'Value',
+                labels: { node: 'replica' },
+                type: FieldType.string,
+                config: {},
+                values: [null, 'boot', 'sync', 'ready', 'ready'],
+              },
+            ],
+          },
+        ])
+        continue
+      }
+      if (source.kind === 'file' && source.file === 'report' && source.path === '$.buckets') {
+        data.set(sourceKey(source), [
+          {
+            length: 5,
+            fields: [
+              {
+                name: 'xMin',
+                type: FieldType.number,
+                config: { unit: 'ms' },
+                values: [0, 1, 4, 7, 9],
+              },
+              {
+                name: 'xMax',
+                type: FieldType.number,
+                config: { unit: 'ms' },
+                values: [1, 3, 7, 9, 15],
+              },
+              { name: 'requests', type: FieldType.number, config: {}, values: [8, 8, 3, 0, null] },
+            ],
+          },
+        ])
+        continue
+      }
+      if (source.measure === 'latency') {
+        // Synthetic percentile series for the kit only, with a slower tail
+        // during the middle windows.
+        const ranks = [0.5, 0.95, 0.99]
+        const curves = seriesToFrames(
+          ranks.map((q) => ({
+            name: 'latency',
+            unit: 'ms',
+            points: Array.from({ length: 61 }, (_, i) => [
+              START + i * 10,
+              2 + q * q * (5 + 2 * Math.sin(i / 5)) + (q > 0.9 && i > 24 && i < 43 ? 8 * q : 0),
+            ]),
+          })),
+          theme
+        )
+        for (const [i, curve] of curves.entries())
+          curve.fields[1].labels = { tx: 'new_order', quantile: String(ranks[i]) }
+        data.set(sourceKey(source), curves)
+        continue
+      }
+      if (source.measure === 'workers') {
+        const categories = ['main', 'replica', 'idle', 'offline']
+        data.set(sourceKey(source), [
+          {
+            length: categories.length,
+            fields: [
+              { name: 'node', type: FieldType.string, config: {}, values: categories },
+              {
+                name: 'requests',
+                type: FieldType.number,
+                config: { unit: 'reqps' },
+                values: [199, 160, 0, null],
+              },
+            ],
+          },
+        ])
+        continue
+      }
+      if (source.measure === 'throughput') {
+        data.set(sourceKey(source), prepared)
+        continue
+      }
+      const frame = prepared.find((f) => f.name === source.measure)
+      if (!frame) continue
+      data.set(
+        sourceKey(source),
+        source.kind === 'measure_value'
+          ? [
+              {
+                ...frame,
+                length: 1,
+                fields: frame.fields
+                  .filter((f) => f.type === FieldType.number)
+                  .map((f) => ({ ...f, values: f.values.slice(-1) })),
+              },
+            ]
+          : [frame]
+      )
+    }
+    return data
+  }, [pageTabs, prepared, theme])
   const range = useMemo(() => {
     const from = dateTime(START * 1000)
     const to = dateTime((START + 600) * 1000)
     return { from, to, raw: { from, to } }
   }, [])
   return (
-    <div ref={ref}>
-      {width > 0 && (
-        <TimeSeries
-          frames={frames}
-          width={width}
-          height={200}
-          timeRange={range}
-          timeZone="browser"
-          legend={{
-            displayMode: LegendDisplayMode.List,
-            placement: 'bottom',
-            calcs: [],
-            showLegend: true,
-          }}
-        />
+    <PackPageLayout
+      widget={sampleLayout}
+      path="sample"
+      selection={pageTabs}
+      onSelect={(pageTabs) =>
+        void navigate({ search: (prev) => ({ ...prev, pageTabs }), resetScroll: false })
+      }
+      title={(_kind, key) =>
+        t(
+          key === 'heatmap'
+            ? 'packs.pages.heatmap'
+            : key === 'states'
+              ? 'packs.pages.timeline'
+              : key === 'histogram'
+                ? 'packs.pages.histogram'
+                : key === 'bars'
+                  ? 'packs.pages.bars'
+                  : key === 'percentiles'
+                    ? 'packs.pages.percentiles'
+                    : key === 'details'
+                      ? 'kit.sample.details.title'
+                      : key === 'gauges'
+                        ? 'kit.sample.gauges'
+                        : key === 'table'
+                          ? 'common.table.view'
+                          : key === 'metrics'
+                            ? 'kit.sample.tabs.metrics'
+                            : `kit.doc.nav.${key}`
+        )
+      }
+      leaf={(widget) => (
+        <PackDataWidget widget={widget} texts={texts} batch={batch} range={range} height={200} />
       )}
-    </div>
+    />
   )
 }
 

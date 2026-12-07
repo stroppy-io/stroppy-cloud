@@ -1,4 +1,5 @@
-import { ComparePage, compareSearchSchema } from '@components/runs/compare/ComparePage'
+import { ComparePage } from '@components/runs/compare/ComparePage'
+import { compareSearchSchema } from '@components/runs/compare/compare-search'
 import { createFileRoute } from '@tanstack/react-router'
 
 export const Route = createFileRoute('/t/$slug/compare')({

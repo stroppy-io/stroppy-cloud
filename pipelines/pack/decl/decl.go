@@ -40,6 +40,9 @@ const (
 
 	argKey = "key"
 
+	// wordUnit is the word "unit": a host setting's kind and a parameter's name.
+	wordUnit = "unit"
+
 	argFiles = "files"
 
 	secondsPerMinute = 60
@@ -117,6 +120,7 @@ func addTest(add adder) {
 	add(abi.ModTest, "input.text", inputBuiltin("text", stringInput))
 	add(abi.ModTest, "input.choice", inputBuiltin("choice", choiceInput))
 	add(abi.ModTest, "input.duration", inputBuiltin("duration", durationInput))
+	add(abi.ModTest, "input.json", inputBuiltin("json", jsonInput))
 	add(abi.ModTest, "input.size", inputBuiltin("size", sizeInput))
 }
 
@@ -126,6 +130,7 @@ func addStand(add adder) {
 	add(abi.ModStand, "service", serviceBuiltin)
 	add(abi.ModStand, "job", jobBuiltin)
 	add(abi.ModStand, "host.sysctl", hostBuiltin("sysctl"))
+	add(abi.ModStand, "host.clock_sync", hostBuiltin("clock_sync"))
 	add(abi.ModStand, "host.sysfs", hostBuiltin("sysfs"))
 	add(abi.ModStand, "host.dir", hostBuiltin("dir"))
 	add(abi.ModStand, "host.unit", hostBuiltin("unit"))
@@ -208,7 +213,7 @@ func refuseBuiltin(thread *starlark.Thread, args map[string]starlark.Value) (sta
 
 	for _, item := range dict.Items() {
 		name, _ := starlark.AsString(item[0])
-		recorded.Params[name] = item[1].String()
+		recorded.Params[name] = Text(item[1])
 	}
 
 	sink := refusalsOf(thread)
@@ -799,20 +804,48 @@ func fmtBuiltin(thread *starlark.Thread, args map[string]starlark.Value) (starla
 		return nil, errFmtParamsDict
 	}
 
-	params := map[string]any{}
+	wid := &abi.Widget{Kind: kindFmt, Key: key(args), Params: map[string]any{}}
 
 	for _, item := range dict.Items() {
 		name, _ := starlark.AsString(item[0])
-
-		val, err := Reference(item[1])
-		if err != nil {
+		if err := fmtParam(wid, name, item[1]); err != nil {
 			return nil, fmt.Errorf("fmt: %s: %w", name, err)
 		}
-
-		params[name] = val
 	}
 
-	return widget(thread, &abi.Widget{Kind: kindFmt, Key: key(args), Params: params}, args), nil
+	return widget(thread, wid, args), nil
+}
+
+// fmtParam fills one placeholder of a fmt. A measure or a source is a
+// remote dependency: the widget's sources list it under the placeholder's
+// name, and the params never carry it — there a descriptor would be
+// indistinguishable from a literal dict, and a literal is never a query.
+// An input, a label, a step, a duration or a literal is local and stays
+// in the params.
+func fmtParam(wid *abi.Widget, name string, value starlark.Value) error {
+	if object, ok := value.(*builtins.Object); ok {
+		switch payload := object.Payload().(type) {
+		case *abi.Measure:
+			wid.Sources = append(wid.Sources, &abi.Source{Kind: abi.SrcMeasureValue, Measure: payload.Key, Placeholder: name})
+
+			return nil
+		case *abi.Source:
+			source := *payload
+			source.Placeholder = name
+			wid.Sources = append(wid.Sources, &source)
+
+			return nil
+		}
+	}
+
+	local, err := Reference(value)
+	if err != nil {
+		return err
+	}
+
+	wid.Params[name] = local
+
+	return nil
 }
 
 // Reference is the plain form of a value a widget or a rank refers to at
@@ -1032,7 +1065,7 @@ func vegaBuiltin(thread *starlark.Thread, args map[string]starlark.Value) (starl
 
 // fieldParams are the fieldConfig keys of data widgets.
 func fieldParams() []string {
-	return []string{"unit", "decimals", "min", "max", "thresholds", "color", "overrides"}
+	return []string{wordUnit, "decimals", "min", "max", "thresholds", "color", "overrides"}
 }
 
 func dataWidgetBuiltin(kind string) body {
@@ -1110,4 +1143,14 @@ func checksBuiltin(thread *starlark.Thread, args map[string]starlark.Value) (sta
 	}
 
 	return widget(thread, wid, args), nil
+}
+
+// Text is a Starlark value as the text a parameter, a label, an environment
+// line or a file takes: a string is itself, anything else its notation.
+func Text(value starlark.Value) string {
+	if text, ok := starlark.AsString(value); ok {
+		return text
+	}
+
+	return value.String()
 }

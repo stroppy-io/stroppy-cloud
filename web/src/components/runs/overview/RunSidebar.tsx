@@ -5,6 +5,8 @@ import { AppLink } from '@app/AppLink'
 import { toast } from '@app/Toaster'
 import { CopyText } from '@components/CopyText'
 import { KeyValueList, type KV } from '@components/KeyValueList'
+import type { PageTabs } from '@components/pack-pages/layout'
+import { PackRunPage } from '@components/runs/detail/PackRunPage'
 import { TagsEditor } from '@components/TagsEditor'
 import { UserLabel } from '@components/UserAvatar'
 import { css } from '@emotion/css'
@@ -40,7 +42,16 @@ const getStyles = (theme: GrafanaTheme2) => ({
 })
 
 // Right column of the overview: snapshot, provider & sizes, trigger lineage, rating, labels, notes.
-export function RunSidebar({ run }: { run: Run }) {
+export function RunSidebar({
+  run,
+  pageTabs,
+  onSelect,
+}: {
+  run: Run
+  // The package run's own sidebar page; the core's fields follow it.
+  pageTabs?: PageTabs
+  onSelect?: (next: PageTabs) => void
+}) {
   const styles = useStyles2(getStyles)
   const { t } = useTranslation()
   const { slug, can } = useTenant()
@@ -62,26 +73,44 @@ export function RunSidebar({ run }: { run: Run }) {
 
   return (
     <div className={styles.root}>
+      {run.pack && onSelect && (
+        <>
+          <PackRunPage
+            slug={slug}
+            id={run.id}
+            surface="sidebar"
+            selection={pageTabs}
+            onSelect={onSelect}
+            height={200}
+          />
+          <Divider spacing={0} />
+        </>
+      )}
       <KeyValueList
         title={t('runs.overview.snapshot.title')}
         items={[
-          {
-            label: t('runs.overview.snapshot.database'),
-            value: (
-              <span>
-                {snap.database_name ? (
-                  <>
-                    {snap.database_name}{' '}
-                    <Text color="secondary">
-                      {dbLabel(snap.database.kind, snap.database.version)}
-                    </Text>
-                  </>
-                ) : (
-                  dbLabel(snap.database.kind, snap.database.version)
-                )}
-              </span>
-            ),
-          },
+          ...(run.pack ? [{ label: t('runs.packTest'), value: run.pack.test }] : []),
+          ...(snap.database
+            ? [
+                {
+                  label: t('runs.overview.snapshot.database'),
+                  value: (
+                    <span>
+                      {snap.database_name ? (
+                        <>
+                          {snap.database_name}{' '}
+                          <Text color="secondary">
+                            {dbLabel(snap.database.kind, snap.database.version)}
+                          </Text>
+                        </>
+                      ) : (
+                        dbLabel(snap.database.kind, snap.database.version)
+                      )}
+                    </span>
+                  ),
+                },
+              ]
+            : []),
           {
             label: t('runs.overview.snapshot.topology'),
             value: s?.topology
@@ -92,14 +121,21 @@ export function RunSidebar({ run }: { run: Run }) {
             label: t('runs.overview.snapshot.workload'),
             value: snap.workload_name ?? s?.workload_name ?? '—',
           },
-          {
-            label: t('runs.overview.snapshot.segments'),
-            value: t('runs.overview.snapshot.segmentsCount', {
-              count: snap.workload.segments.length,
-            }),
-          },
-          { label: t('runs.overview.snapshot.stroppy'), value: snap.workload.stroppy_version },
-          { label: t('runs.overview.snapshot.protocol'), value: snap.workload.protocol },
+          ...(snap.workload
+            ? [
+                {
+                  label: t('runs.overview.snapshot.segments'),
+                  value: t('runs.overview.snapshot.segmentsCount', {
+                    count: snap.workload.segments.length,
+                  }),
+                },
+                {
+                  label: t('runs.overview.snapshot.stroppy'),
+                  value: snap.workload.stroppy_version,
+                },
+                { label: t('runs.overview.snapshot.protocol'), value: snap.workload.protocol },
+              ]
+            : []),
           {
             label: t('runs.overview.snapshot.keep'),
             value:
@@ -176,16 +212,20 @@ export function RunSidebar({ run }: { run: Run }) {
         title={t('runs.overview.trigger.title')}
         items={[
           { label: t('runs.filters.trigger'), value: t(`common.trigger.${run.trigger}`) },
-          {
-            label: t('runs.overview.trigger.test'),
-            value: run.test_ref.name ? (
-              <AppLink to="/t/$slug/library/tests/$id" params={{ slug, id: run.test_ref.id }}>
-                {run.test_ref.name}
-              </AppLink>
-            ) : (
-              <Text color="secondary">{t('runs.overview.trigger.testDeleted')}</Text>
-            ),
-          },
+          ...(!run.pack
+            ? [
+                {
+                  label: t('runs.overview.trigger.test'),
+                  value: run.test_ref.name ? (
+                    <AppLink to="/t/$slug/library/tests/$id" params={{ slug, id: run.test_ref.id }}>
+                      {run.test_ref.name}
+                    </AppLink>
+                  ) : (
+                    <Text color="secondary">{t('runs.overview.trigger.testDeleted')}</Text>
+                  ),
+                },
+              ]
+            : []),
           ...(ref?.suite_run_id
             ? [
                 {

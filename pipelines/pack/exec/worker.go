@@ -13,9 +13,14 @@ import (
 	"runtime/debug"
 	"syscall"
 
+	"google.golang.org/protobuf/encoding/protojson"
+
+	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/bind"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/check"
+	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/decl"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/host"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/logsql"
+	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/provider"
 )
 
 // Subcommand is the server binary's argument that selects the worker.
@@ -137,9 +142,11 @@ func perform(ctx context.Context, req Request) Response {
 		limits = host.DefaultLimits()
 	}
 
-	evaluator := host.New(nil, limits, logsql.New(req.Logs, nil))
+	evaluator := host.New(provider.Builtin(), limits, logsql.New(req.Logs, nil))
 
 	switch req.Op {
+	case OpPreview:
+		return preview(ctx, evaluator, req)
 	case OpEvaluate:
 		res, err := evaluator.Evaluate(ctx, req.Closure, req.Package)
 		if err != nil {
@@ -148,7 +155,7 @@ func perform(ctx context.Context, req Request) Response {
 
 		return Response{OK: !check.HasErrors(res.Diagnostics), Eval: res}
 	case OpTest:
-		res, err := evaluator.TestPackage(ctx, req.Closure, req.Package, req.Root)
+		res, err := evaluator.TestPackage(ctx, req.Closure, req.Package, req.Root, req.Tests)
 		if err != nil {
 			return Response{Error: err.Error()}
 		}
@@ -173,4 +180,43 @@ func testsPassed(res *host.TestResult) bool {
 	}
 
 	return true
+}
+
+func preview(ctx context.Context, evaluator *host.Host, req Request) Response {
+	if req.Run == nil {
+		return Response{Refusal: "test_address", Error: "preview requires a run"}
+	}
+
+	address, err := req.Run.Address()
+	if err != nil {
+		return Response{Refusal: "test_address", Error: err.Error()}
+	}
+
+	loaded, err := evaluator.Load(ctx, req.Closure, req.Package, address.Key, req.Run.Inputs)
+	if err != nil {
+		var form *decl.InputValidationError
+		if errors.As(err, &form) {
+			raw, encodeErr := protojson.Marshal(form.Report)
+			if encodeErr != nil {
+				return Response{Error: "encode input validation"}
+			}
+
+			return Response{Refusal: "pack_inputs_invalid", Validation: raw}
+		}
+
+		return Response{Refusal: "pack_inputs_invalid", Error: err.Error()}
+	}
+	defer loaded.Stop()
+
+	plan, err := bind.Preview(loaded.Thread, loaded.Test, loaded.Inputs, req.Run)
+	if err != nil {
+		reason := "pack_binding_invalid"
+		if errors.Is(err, bind.ErrSpecMismatch) {
+			reason = "spec_mismatch"
+		}
+
+		return Response{Refusal: reason, Error: err.Error()}
+	}
+
+	return Response{OK: len(plan.Refusals) == 0, Plan: &plan}
 }

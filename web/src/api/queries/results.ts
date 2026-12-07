@@ -1,5 +1,5 @@
 import { api, unwrap } from '@api/client'
-import type { Example, LaunchOverrides, Paths, Schemas, Share } from '@api/types'
+import type { Example, Paths, Schemas, Share } from '@api/types'
 import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query'
 import { keys } from './keys'
 
@@ -186,7 +186,7 @@ export const publicMutations = {
 // ---------------------------------------------------------------------------------------------
 
 export const exampleQueries = {
-  list: (q: { kind?: Example['kind']; db_kind?: Example['db_kind'] } = {}) =>
+  list: (q: { db_kind?: Example['db_kind'] } = {}) =>
     queryOptions({
       queryKey: [...keys.catalog(), 'examples', q],
       queryFn: () => unwrap(api.GET('/api/v1/catalog/examples', { params: { query: q } })),
@@ -194,15 +194,17 @@ export const exampleQueries = {
     }),
 }
 
+// An example of the gallery is a test of a shipped package: saved as a
+// preset of the tenant or launched as it is.
 export const exampleMutations = {
-  clone: (slug: string, exampleId: string, name?: string) =>
+  clone: (slug: string, exampleId: Example['id'], name: string) =>
     unwrap(
       api.POST('/api/v1/t/{slug}/examples/{exampleId}:clone', {
         params: { path: { slug, exampleId } },
         body: { name },
       })
     ),
-  quickRun: (slug: string, exampleId: string, body: LaunchOverrides = {}) =>
+  quickRun: (slug: string, exampleId: Example['id'], body: Schemas['ExampleRun'] = {}) =>
     unwrap(
       api.POST('/api/v1/t/{slug}/examples/{exampleId}:quick-run', {
         params: { path: { slug, exampleId } },

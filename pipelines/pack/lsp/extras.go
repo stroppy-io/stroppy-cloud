@@ -151,6 +151,10 @@ func (space *Workspace) Dependencies() []string {
 
 	out := make([]string, 0, len(space.deps))
 	for addr := range space.deps {
+		if addr == space.pkg.String() {
+			continue
+		}
+
 		out = append(out, addr)
 	}
 

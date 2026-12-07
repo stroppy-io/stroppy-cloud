@@ -52,7 +52,7 @@ func TestCorpus(t *testing.T) {
 		t.Run(pkg, func(t *testing.T) {
 			t.Parallel()
 
-			ws, texts := fixture(t, pkg)
+			ws, texts := corpusWorkspace(t, pkg)
 			require.NotEmpty(t, ws.Paths(), "no Starlark files")
 
 			for name := range texts {
@@ -89,7 +89,7 @@ func BenchmarkOpen(b *testing.B) {
 	for _, pkg := range everyPackage(b) {
 		b.Run(pkg, func(b *testing.B) {
 			for b.Loop() {
-				fixture(b, pkg)
+				corpusWorkspace(b, pkg)
 			}
 		})
 	}

@@ -12,6 +12,7 @@ var Actions = []string{
 	"provider.create", "provider.delete", "provider.update",
 	"run.cancel", "run.delete", "run.keep.extend", "run.keep.release", "run.launch", "run.update",
 	"schedule.create", "schedule.delete", "schedule.update",
+	"stand.create", "stand.delete", "stand.release", "stand.update",
 	"share.create", "share.rebuild", "share.revoke",
 	"suite.create", "suite.delete", "suite.launch", "suite.update",
 	"suite_run.cancel", "suite_run.delete",
@@ -26,6 +27,6 @@ var Actions = []string{
 
 // TargetKinds is every kind of object an entry is about (AuditTargetKind).
 var TargetKinds = []string{
-	"database", "invite", "namespace", "provider", "run", "schedule", "share", "suite", "suite_run",
+	"database", "invite", "namespace", "provider", "run", "schedule", "share", "stand", "suite", "suite_run",
 	"system_settings", "tenant", "test", "token", "user", "webhook", "workload", "package",
 }

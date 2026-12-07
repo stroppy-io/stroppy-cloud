@@ -65,6 +65,7 @@ width and theme. In the bundle it is `StroppyChart.mount(...)`.
 | `curve` | `smooth` (default) or `linear` — straight segments, nothing interpolated |
 | `time`, `origin` | `clock` (default) or `elapsed` since `origin` (default: first point), labelled `m:ss` |
 | `markers` | `[{ at, label, tone? }]` — phases and events, dashed vertical lines |
+| `formatValue` | Optional field formatter for axis ticks and tooltip values (e.g. a Grafana display processor); null remains missing. |
 | `kind`, `categories` | `bars`: grouped bars, one group per category (histogram buckets); points `[index, value]` |
 | `label` | accessible name of the drawn chart |
 

@@ -6,12 +6,12 @@ import type {
   DatabaseKind,
   Example,
   Invite,
+  LibraryRun,
   Me,
   Member,
   MetricDef,
   ProviderProfile,
   QuotaReport,
-  Run,
   RunOverview,
   RunPhase,
   RunStatus,
@@ -471,51 +471,74 @@ export function metricDefs(): MetricDef[] {
 export function examples(): Example[] {
   return [
     {
-      id: 'ex-pg-selfcheck',
-      kind: 'test',
-      title: 'PostgreSQL self-check',
-      description: 'Single node, TPC-B, 2 minutes. Verifies the whole pipeline end to end.',
+      id: 'tpcc-postgres-smoke',
+      use: 'smoke',
       db_kind: 'postgres',
-      tags: { purpose: 'self-check' },
+      test: 'stroppy/postgres-tpcc@v0/tpcc',
+      inputs: {
+        version: '17',
+        replicas: 0,
+        size: 's',
+        warehouses: 10,
+        warmup: '1m',
+        duration: '5m',
+      },
     },
     {
-      id: 'ex-pg-patroni',
-      kind: 'database',
-      title: 'PostgreSQL Patroni HA',
-      description: 'Primary + 2 replicas, etcd×3, HAProxy×2.',
+      id: 'tpcc-postgres-standard',
+      use: 'benchmark',
       db_kind: 'postgres',
-      tags: { topology: 'ha' },
+      test: 'stroppy/postgres-tpcc@v0/tpcc',
+      inputs: {
+        version: '17',
+        replicas: 0,
+        size: 'm',
+        warehouses: 50,
+        warmup: '5m',
+        duration: '30m',
+      },
     },
     {
-      id: 'ex-tpcc-medium',
-      kind: 'workload',
-      title: 'TPC-C 100 warehouses',
-      description: '10 minutes constant-vus, 64 VUs.',
-      tags: { script: 'tpcc' },
-    },
-    {
-      id: 'ex-tpch-split',
-      kind: 'test',
-      title: 'TPC-C / TPC-H split',
-      description: 'OLTP then OLAP on the same stand, two segments.',
+      id: 'tpcc-postgres-ha',
+      use: 'benchmark',
       db_kind: 'postgres',
+      test: 'stroppy/postgres-tpcc@v0/tpcc',
+      inputs: {
+        version: '17',
+        replicas: 2,
+        size: 'm',
+        warehouses: 100,
+        warmup: '5m',
+        duration: '30m',
+      },
     },
     {
-      id: 'ex-ydb-mirror',
-      kind: 'database',
-      title: 'YDB mirror-3-dc',
-      description: '9 storage nodes, 3 fail domains.',
-      db_kind: 'ydb',
-    },
-    {
-      id: 'ex-mysql-suite',
-      kind: 'suite',
-      title: 'MySQL versions matrix',
-      description: '8.0 vs 8.4 across S/M/L sizes.',
+      id: 'tpcb-mysql',
+      use: 'benchmark',
       db_kind: 'mysql',
+      test: 'stroppy/postgres-tpcb@v0/tpcb_mysql',
+      inputs: { branches: 10 },
     },
-    { id: 'ex-cockroach-3', kind: 'test', title: 'CockroachDB 3-node TPC-C', db_kind: 'cockroach' },
-    { id: 'ex-picodata', kind: 'test', title: 'Picodata simple KV', db_kind: 'picodata' },
+    {
+      id: 'tpcb-cockroach',
+      use: 'benchmark',
+      db_kind: 'cockroach',
+      test: 'stroppy/postgres-tpcb@v0/tpcb_cockroach',
+      inputs: { branches: 10 },
+    },
+    {
+      id: 'tpch-postgres',
+      use: 'analytics',
+      db_kind: 'postgres',
+      test: 'stroppy/postgres-tpch@v0/tpch',
+      inputs: { scale_factor: 1 },
+    },
+    {
+      id: 'banking-postgres',
+      use: 'benchmark',
+      db_kind: 'postgres',
+      test: 'stroppy/banking@v0/banking_postgres',
+    },
   ]
 }
 
@@ -1020,8 +1043,8 @@ export interface RunSeed {
   durationMin: number
   author: UserRef
   provider: ProviderProfile
-  trigger?: Run['trigger']
-  trigger_ref?: Run['trigger_ref']
+  trigger?: LibraryRun['trigger']
+  trigger_ref?: LibraryRun['trigger_ref']
   tps?: number
   p99?: number
   errors?: number
@@ -1077,7 +1100,7 @@ function machinesFor(
   return out
 }
 
-export function buildRun(s: RunSeed): Run {
+export function buildRun(s: RunSeed): LibraryRun {
   const started = now - s.startedMinAgo * 60_000
   const finished = started + s.durationMin * 60_000
   const terminal = s.status === 'completed' || s.status === 'failed' || s.status === 'cancelled'
@@ -1293,7 +1316,7 @@ function mockConnectivity(runId: string, broken: boolean): RunOverview['connecti
 }
 
 // Build a complete "live" record for a terminal run (persisted overview + full event log).
-export function buildLive(run: Run, seedNum: number): RunLive {
+export function buildLive(run: LibraryRun, seedNum: number): RunLive {
   const rand = rng(seedNum)
   const started = new Date(run.started_at ?? run.created_at).getTime()
   const finished = run.finished_at ? new Date(run.finished_at).getTime() : now

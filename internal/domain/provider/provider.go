@@ -10,6 +10,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+
+	"github.com/stroppy-io/stroppy-cloud/pipelines/spec"
 )
 
 // Kind of cloud.
@@ -191,4 +193,31 @@ func ActiveCredentials(p Profile) string {
 		return p.SecretNames[0]
 	}
 	return CredentialsSecret(p.ID)
+}
+
+// defaultRunCIDR is the run VPC of a profile whose settings name no network.
+const defaultRunCIDR = "10.130.0.0/24"
+
+// NetworkOf is the run network a profile's settings ask for: the AWS run
+// VPC's CIDR and public IPs. A Yandex run joins the profile network; the
+// queue allocates its subnets at admission.
+func NetworkOf(settings json.RawMessage) spec.Network {
+	network := spec.Network{CIDR: defaultRunCIDR, AllowPublicIPs: true}
+
+	parsed := map[string]any{}
+	if err := json.Unmarshal(settings, &parsed); err != nil {
+		return network
+	}
+
+	if vpc, ok := parsed["network"].(map[string]any); ok {
+		if cidr, hasCIDR := vpc["cidr"].(string); hasCIDR && cidr != "" {
+			network.CIDR = cidr
+		}
+	}
+
+	if public, ok := parsed["public_ips"].(bool); ok {
+		network.AllowPublicIPs = public
+	}
+
+	return network
 }

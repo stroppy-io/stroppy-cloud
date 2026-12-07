@@ -1,7 +1,8 @@
 import type { Schemas } from '@api/types'
+import { MetricSparkline } from '@components/metrics/MetricSparkline'
 import { css } from '@emotion/css'
 import type { GrafanaTheme2 } from '@grafana/data'
-import { Sparkline, Text, Tooltip, useStyles2, useTheme2 } from '@grafana/ui'
+import { Text, Tooltip, useStyles2, useTheme2 } from '@grafana/ui'
 import { seriesToFrame } from '@helpers/dataframe'
 import { formatMetric } from '@helpers/format'
 import { useMemo } from 'react'
@@ -45,30 +46,30 @@ export function TpsTrend({
     )
   const last = points[points.length - 1][1]
   const first = points[0][1]
-  const delta = first ? ((last - first) / first) * 100 : 0
+  const delta = first !== 0 ? ((last - first) / first) * 100 : undefined
+  const label =
+    delta === undefined
+      ? t('library.tests.trendFromZero', { count: points.length, last: formatMetric(last, 'tps') })
+      : t('library.tests.trendTooltip', {
+          count: points.length,
+          last: formatMetric(last, 'tps'),
+          delta: `${delta >= 0 ? '+' : ''}${delta.toFixed(1)}%`,
+        })
   return (
-    <Tooltip
-      content={t('library.tests.trendTooltip', {
-        count: points.length,
-        last: formatMetric(last, 'tps'),
-        delta: `${delta >= 0 ? '+' : ''}${delta.toFixed(1)}%`,
-      })}
-    >
+    <Tooltip content={label}>
       <span className={styles.wrap}>
-        <Sparkline
+        <MetricSparkline
+          frame={frame}
           width={width}
           height={height}
-          theme={theme}
-          sparkline={{ x: frame.fields[0], y: frame.fields[1] }}
-          config={{
-            ...frame.fields[1].config,
-            // GraphFieldConfig lives in @grafana/schema (transitive) — plain literals are what uPlot reads.
-            custom: { drawStyle: 'line', lineWidth: 1, fillOpacity: 12 } as never,
-            color: {
-              mode: 'fixed' as never,
-              fixedColor: delta < -5 ? theme.colors.error.text : theme.colors.success.text,
-            },
-          }}
+          label={label}
+          color={
+            delta === undefined
+              ? theme.colors.primary.main
+              : delta < -5
+                ? theme.colors.error.text
+                : theme.colors.success.text
+          }
         />
         {showLast && <Text variant="bodySmall">{formatMetric(last, 'tps')}</Text>}
       </span>

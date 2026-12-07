@@ -18,15 +18,18 @@ import (
 	"sync"
 	"time"
 
+	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/bind"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/host"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/logsql"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/version"
+	"github.com/stroppy-io/stroppy-cloud/pipelines/spec"
 )
 
 // Operations.
 const (
 	OpEvaluate = "evaluate"
 	OpTest     = "test"
+	OpPreview  = "preview"
 )
 
 // Errors of the pool.
@@ -46,10 +49,13 @@ const defaultBufferSize = 1 << bitsPerMB
 
 // Request is one operation over the closure.
 type Request struct {
-	Op       string         `json:"op"`
-	Closure  host.Closure   `json:"closure"`
-	Package  version.Module `json:"package"`
-	Root     string         `json:"root,omitempty"`
+	Op      string         `json:"op"`
+	Closure host.Closure   `json:"closure"`
+	Package version.Module `json:"package"`
+	Root    string         `json:"root,omitempty"`
+	// Tests selects the cases of a test run (host.Selection; empty: all).
+	Run      *spec.PackRun  `json:"run,omitempty"`
+	Tests    host.Selection `json:"tests,omitempty"`
 	Limits   host.Limits    `json:"limits"`
 	MemoryMB int            `json:"memory_mb,omitempty"`
 	// Logs is the VictoriaLogs the publication checks ask about LogsQL
@@ -59,10 +65,13 @@ type Request struct {
 
 // Response is the operation's answer.
 type Response struct {
-	OK    bool             `json:"ok"`
-	Error string           `json:"error,omitempty"`
-	Eval  *host.EvalResult `json:"eval,omitempty"`
-	Test  *host.TestResult `json:"test,omitempty"`
+	OK         bool             `json:"ok"`
+	Error      string           `json:"error,omitempty"`
+	Eval       *host.EvalResult `json:"eval,omitempty"`
+	Test       *host.TestResult `json:"test,omitempty"`
+	Plan       *bind.Plan       `json:"plan,omitempty"`
+	Refusal    string           `json:"refusal,omitempty"`
+	Validation json.RawMessage  `json:"validation,omitempty"`
 }
 
 // PoolConfig shapes the pool.

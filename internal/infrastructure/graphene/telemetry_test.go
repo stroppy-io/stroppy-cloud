@@ -13,6 +13,7 @@ import (
 	"connectrpc.com/connect"
 	managementv1 "github.com/graphene-ci/graphene/pkg/proto/management/v1"
 	"github.com/graphene-ci/graphene/pkg/proto/management/v1/managementv1connect"
+
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/observe"
 )
 

@@ -49,7 +49,9 @@
     "finished": "Finished",
     "status": "Status",
     "database": "Database",
-    "load": "Load"
+    "load": "Load",
+    "test": "Test",
+    "inputs": "Inputs"
   },
   "timeline": {
     "title": "Timeline",
@@ -59,11 +61,20 @@
     "empty": "No events were captured.",
     "showAll": "Show all {{count}} events",
     "showLess": "Show fewer",
-    "attempt": "attempt {{n}}"
+    "attempt": "attempt {{n}}",
+    "packHint": "How the run went: each step of the test with its time."
   },
   "setup": {
     "title": "Setup",
-    "hint": "What was tested: the database, its parameters, machines and workload."
+    "hint": "What was tested: the database, its parameters, machines and workload.",
+    "packHint": "What was tested: the test, the exact package files, the inputs and the machines.",
+    "address": "Address",
+    "package": "Package files",
+    "input": "Input",
+    "key": "Key",
+    "value": "Value",
+    "machines": "Machines",
+    "type": "Type"
   },
   "results": {
     "title": "Results",
@@ -83,7 +94,8 @@
     "metrics": "Metrics",
     "metricsHint": "Time series over the workload window.",
     "metricsNotShared": "Metrics were not included in this share.",
-    "noMetrics": "No metric series were captured."
+    "noMetrics": "No metric series were captured.",
+    "packHint": "What the test measured, on the pages its package draws."
   },
   "configs": {
     "title": "Configs",

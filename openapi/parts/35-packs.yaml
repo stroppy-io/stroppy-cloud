@@ -125,6 +125,25 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/PackFiles' }
         default: { $ref: '#/components/responses/Problem' }
+  /api/v1/t/{slug}/packs/closures/{sha256}:
+    get:
+      operationId: getPackClosure
+      tags: [Packages]
+      summary: >-
+        A closure document by its digest: the exact code a run pins
+        (owner/name@version -> version and files with their bytes). What a pack
+        run's interpreter fetches with the run's token; as everywhere in the
+        registry the tenant sees the shared area and its own.
+      parameters:
+        - $ref: '#/components/parameters/slug'
+        - { name: sha256, in: path, required: true, schema: { type: string, pattern: '^sha256:[0-9a-f]{64}$' } }
+      responses:
+        '200':
+          description: The closure document.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PackClosureDocument' }
+        default: { $ref: '#/components/responses/Problem' }
   /api/v1/t/{slug}/packs/{owner}/{name}/{version}:yank:
     post:
       operationId: yankPack
@@ -246,6 +265,7 @@ components:
         name: { type: string }
         scope: { $ref: '#/components/schemas/PackScope' }
         latest: { type: string, description: The newest release (never a pre-release); empty when there is none. }
+        description: { type: string, description: The latest release's description (pack.star description=); empty when none. }
         versions:
           type: array
           items: { $ref: '#/components/schemas/PackVersionSummary' }
@@ -292,6 +312,7 @@ components:
         measure: { type: string }
         file: { type: string }
         labels: { type: object, additionalProperties: { type: string } }
+        placeholder: { type: string, description: The name of the fmt's placeholder this source fills; a fmt's remote dependencies are listed here and never among its params. }
     PackMeasure:
       type: object
       required: [key, unit, better]
@@ -385,7 +406,7 @@ components:
         has_run: { type: boolean }
     PackRelease:
       type: object
-      required: [owner, name, version, prerelease, abi, manifest, tests, files, closure, created_at, yanked]
+      required: [owner, name, version, prerelease, abi, manifest, tests, files, closure, closure_sha256, created_at, yanked]
       properties:
         owner: { type: string }
         name: { type: string }
@@ -395,12 +416,76 @@ components:
         manifest: { $ref: '#/components/schemas/PackManifest' }
         tests: { type: array, items: { $ref: '#/components/schemas/PackTestManifest' } }
         files: { type: object, additionalProperties: { $ref: '#/components/schemas/PackFile' } }
-        closure: { $ref: '#/components/schemas/SchemaValue' }
+        closure: { type: object, additionalProperties: { $ref: '#/components/schemas/PackPinnedModule' } }
+        closure_sha256:
+          type: string
+          description: >-
+            The digest of the release's closure document (sha256:<hex>), what a
+            run pins. Empty on a release stored before the digest existed: such
+            a release cannot run until it is republished.
         created_by: { type: string, format: uuid }
         created_at: { type: string, format: date-time }
         yanked: { type: boolean }
         yanked_at: { type: string, format: date-time }
         yank_reason: { type: string }
+    PackClosureDocument:
+      type: object
+      description: >-
+        A closure as a run reads it: modules by owner/name@vN with the exact
+        version and files by path. The digest is computed over this document
+        without the content.
+      required: [modules]
+      properties:
+        modules: { type: object, additionalProperties: { $ref: '#/components/schemas/PackClosureModule' } }
+    PackClosureModule:
+      type: object
+      required: [version, files]
+      properties:
+        version: { type: string }
+        files: { type: object, additionalProperties: { $ref: '#/components/schemas/PackClosureFile' } }
+    PackClosureFile:
+      type: object
+      required: [sha256, size, content]
+      properties:
+        sha256: { type: string }
+        size: { type: integer, format: int64 }
+        content: { type: string, format: byte, description: The file's bytes, base64. }
+    PackMachineFacts:
+      type: object
+      description: >-
+        A machine's identity as its agent reports it (design §10.4): what the
+        stand's fingerprint is built of.
+      required: [model, vendor, sockets, cores_per_socket, threads_per_core, numa_nodes, vcpu, ram_gb, kernel, system_vendor, virtualized]
+      properties:
+        model: { type: string }
+        vendor: { type: string }
+        sockets: { type: integer }
+        cores_per_socket: { type: integer }
+        threads_per_core: { type: integer }
+        numa_nodes: { type: integer }
+        vcpu: { type: integer }
+        ram_gb: { type: number }
+        kernel: { type: string }
+        system_vendor: { type: string }
+        virtualized: { type: boolean }
+    PackCalib:
+      type: object
+      description: >-
+        A machine's calibration (design §10.2). The index is 100 × cpu_mt /
+        the reference platform's single-thread score; zero without a reference.
+      required: [version, cpu_st, cpu_mt, mem_gbps, disk_iops, disk_mbps, steal, index, measured_at]
+      properties:
+        version: { type: string }
+        cpu_st: { type: number }
+        cpu_mt: { type: number }
+        mem_gbps: { type: number }
+        disk_iops: { type: number }
+        disk_mbps: { type: number }
+        steal: { type: number, description: The steal over the measurement, percent. }
+        index: { type: integer }
+        effective_class: { type: string }
+        cached: { type: boolean }
+        measured_at: { type: string, format: date-time }
     PackPublishFile:
       type: object
       required: [sha256, content]
@@ -429,14 +514,15 @@ components:
         params: { type: object, additionalProperties: { type: string } }
     PackTestCase:
       type: object
-      required: [file, name, line, ok]
+      required: [file, name, line, ok, duration_ms]
       properties:
         file: { type: string }
         name: { type: string }
         line: { type: integer }
         ok: { type: boolean }
         error: { type: string }
-        detail: { type: string }
+        detail: { type: string, description: The Starlark backtrace of a failed case. }
+        duration_ms: { type: integer, format: int64, description: How long the case ran. }
     PackPublishResult:
       type: object
       required: [ok, diagnostics, tests]
@@ -463,6 +549,11 @@ components:
           description: Every file of the package by path, pack.star included, as the editor holds them.
           additionalProperties: { $ref: '#/components/schemas/PackPublishFile' }
         run_tests: { type: boolean, description: Also run the *_test.star; slower. }
+        tests:
+          type: array
+          maxItems: 1000
+          description: The cases to run with run_tests — a whole test file (x_test.star) or one case of it (x_test.star::test_name); empty runs every case.
+          items: { type: string, minLength: 1, maxLength: 512 }
     PackResolveRequest:
       type: object
       required: [package]

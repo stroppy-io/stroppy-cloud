@@ -31,7 +31,7 @@ func TestSegmentOutcomeReadsCompleteLog(t *testing.T) {
 === bench completed with errors ===
   failed_iterations_total  2
 `
-	if err := os.WriteFile(path, []byte(prefix+report), 0600); err != nil {
+	if err := os.WriteFile(path, []byte(prefix+report), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	out := stroppyOutput{Log: []byte(prefix[:stdoutCaptureLimit]), LogPath: path}

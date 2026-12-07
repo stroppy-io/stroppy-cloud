@@ -12,6 +12,8 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	stdpath "path"
+	"regexp"
 	"strings"
 	"time"
 
@@ -105,6 +107,9 @@ func (c Closure) Put(mod version.Module, v version.Version, files map[string]Fil
 type Provider struct {
 	Module *abi.Module
 	Impls  builtins.Impls
+	// Platform is the provider's machine family for a memory profile of the
+	// ladder (design §10.1): what a nominal class is ordered as.
+	Platform func(mem string) (string, error)
 }
 
 // Host evaluates packages from one closure with one ABI.
@@ -115,6 +120,12 @@ type Host struct {
 	// LogsQL validates the LogsQL expressions of the publication checks
 	// (nil: no VictoriaLogs, every logs query is reported as unchecked).
 	LogsQL check.LogsQL
+	// Ctx holds the acting bodies of @ctx (the pipeline interpreter's); nil
+	// leaves them unbound, as in the editor and the publication checks: a
+	// call from a loaded run then refuses.
+	Ctx builtins.Impls
+	// Clock times the test cases; New sets the wall clock, a test its own.
+	Clock func() time.Time
 	// manifest is the package's pack(...) once its pack.star ran: tests
 	// loaded later (a *_test.star loading its package) take their pack
 	// from it.
@@ -132,7 +143,8 @@ func New(providers map[string]Provider, limits Limits, logs check.LogsQL) *Host 
 	}
 
 	return &Host{
-		Reg: abi.NewRegistry(abi.Modules(), providerModules(providers)), Providers: providers, Limits: limits, LogsQL: logs,
+		Reg: abi.NewRegistry(abi.Modules(), providerModules(providers)), Providers: providers,
+		Limits: limits, LogsQL: logs, Clock: time.Now,
 		cache: map[string]starlark.StringDict{}, loading: map[string]bool{},
 	}
 }
@@ -238,6 +250,8 @@ func (reader *Host) builtin(module string) (starlark.StringDict, error) {
 		}
 
 		impls = prov.Impls
+	case module == abi.ModCtx:
+		impls = reader.Ctx
 	case module == abi.ModTesting:
 		impls = testing.Impls()
 	default:
@@ -288,7 +302,9 @@ func (reader *Host) loadFile(thread *starlark.Thread, closure Closure, addr stri
 	thread.SetLocal(currentModuleKey, mod.String())
 	thread.SetLocal(currentFileKey, file)
 
-	globals, err := starlark.ExecFileOptions(dialect(), thread, file, source.Content, pre)
+	name := mod.Owner + "/" + mod.Name + "@" + pinned.Version.String() + "/" + file
+
+	globals, err := starlark.ExecFileOptions(dialect(), thread, name, source.Content, pre)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", file, err)
 	}
@@ -328,7 +344,10 @@ func (reader *Host) execFile(
 	thread.SetLocal(currentModuleKey, mod.String())
 	thread.SetLocal(currentFileKey, file)
 
-	globals, err := starlark.ExecFileOptions(dialect(), thread, file, source.Content, pre)
+	// Under its place in the closure, like every loaded file.
+	name := mod.Owner + "/" + mod.Name + "@" + pinned.Version.String() + "/" + file
+
+	globals, err := starlark.ExecFileOptions(dialect(), thread, name, source.Content, pre)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", file, err)
 	}
@@ -484,19 +503,30 @@ func errorDiagnostic(err error) check.Diagnostic {
 
 	switch {
 	case errors.As(err, &syntaxErr):
-		diag.File, diag.Line, diag.Col = syntaxErr.Pos.Filename(), int(syntaxErr.Pos.Line), int(syntaxErr.Pos.Col)
+		diag.File, diag.Line, diag.Col = stdpath.Base(syntaxErr.Pos.Filename()),
+			int(syntaxErr.Pos.Line), int(syntaxErr.Pos.Col)
 		diag.Message = syntaxErr.Msg
 	case errors.As(err, &evalErr):
 		fr := evalErr.CallStack.At(0)
-		diag.File, diag.Line, diag.Col = fr.Pos.Filename(), int(fr.Pos.Line), int(fr.Pos.Col)
+		diag.File, diag.Line, diag.Col = stdpath.Base(fr.Pos.Filename()), int(fr.Pos.Line), int(fr.Pos.Col)
 
 		diag.Message = evalErr.Msg
 		if len(evalErr.CallStack) > 1 {
-			diag.Message += " (" + evalErr.CallStack.String() + ")"
+			diag.Message += " (" + bareStack(evalErr.CallStack.String()) + ")"
 		}
 	default:
 		diag.Message = err.Error()
 	}
 
 	return diag
+}
+
+// modulePlace is a position's module in a call stack's text:
+// `File "owner/name@version/path.star"`.
+var modulePlace = regexp.MustCompile(`File "(?:[^/"]+/)+[^/"]+@[^/"]+/([^/"]+)"`)
+
+// bareStack is a call stack's text with every file named as the editor
+// opens it: the file alone, not its place in the closure.
+func bareStack(stack string) string {
+	return modulePlace.ReplaceAllString(stack, `File "$1"`)
 }

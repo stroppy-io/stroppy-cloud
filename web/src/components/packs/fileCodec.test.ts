@@ -1,12 +1,6 @@
+import { decodeBase64, encodeBase64 } from '@helpers/base64'
 import { describe, expect, it } from 'vitest'
-import {
-  decodeBase64,
-  decodeFiles,
-  dependencyOf,
-  encodeBase64,
-  isTextFile,
-  sha256Hex,
-} from './fileCodec'
+import { decodeFiles, isTextFile, sha256Hex } from './fileCodec'
 
 describe('file codec', () => {
   it('round-trips text with non-ASCII characters', () => {
@@ -34,17 +28,5 @@ describe('file codec', () => {
     const { texts, binaries } = decodeFiles({ 'x.star': file, 'logo.png': file })
     expect(texts).toEqual({ 'x.star': 'x = 1\n' })
     expect(Object.keys(binaries)).toEqual(['logo.png'])
-  })
-
-  it('reads a dependency out of a document path', () => {
-    expect(
-      dependencyOf('/packs/stroppy/std@v0/0.12.0/stroppy.star', '/packs/a/b@v0/0.1.0')
-    ).toEqual({
-      owner: 'stroppy',
-      name: 'std',
-      version: '0.12.0',
-      file: 'stroppy.star',
-    })
-    expect(dependencyOf('/packs/a/b@v0/0.1.0/x.star', '/packs/a/b@v0/0.1.0')).toBeNull()
   })
 })

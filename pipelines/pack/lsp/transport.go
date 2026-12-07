@@ -35,6 +35,9 @@ type Options struct {
 	// Root is the path prefix of every document: the package directory for
 	// stdio, a virtual path for the web.
 	Root string
+	// Deps is where the client holds the dependencies' files: a definition
+	// in a dependency opens there.
+	Deps Layout
 	// Limits bound the live checks (the host's defaults when zero).
 	Limits host.Limits
 	// LogsQL validates the logs queries of the live checks through the
@@ -46,6 +49,11 @@ type Options struct {
 	// token still valid, the caller still a member); nil never checks.
 	// A failed check answers the request with the error and closes the session.
 	Reauth func(ctx context.Context) error
+	// Renew takes a fresh credential of the same caller for the re-proofs
+	// that follow (RenewRequest): a browser's token lives minutes, the
+	// session lives as long as the editor. A refused renewal ends the
+	// session; nil refuses every renewal as an unknown method.
+	Renew func(ctx context.Context, token string) error
 	// Log hears a panicking request as a technical failure, once, with its
 	// stack; the request gets an internal error and the session goes on.
 	Log *xlog.Logger
@@ -78,7 +86,7 @@ func Serve(ctx context.Context, stream jsonrpc2.Stream, opts Options) error {
 
 	session := &Session{
 		ws:   Open(NewABI(), opts.Pkg, opts.Closure, texts),
-		Root: opts.Root, Command: opts.Command,
+		Root: opts.Root, Deps: opts.Deps, Command: opts.Command,
 	}
 	session.ws.Limits = opts.Limits
 	session.ws.LogsQL = opts.LogsQL
@@ -94,7 +102,8 @@ func Serve(ctx context.Context, stream jsonrpc2.Stream, opts Options) error {
 	session.client = protocol.ClientDispatcher(conn)
 
 	inner := protocol.CancelHandler(protocol.ServerHandler(session, jsonrpc2.MethodNotFoundHandler))
-	conn.Go(protocol.WithClient(ctx, session.client), gate(session, inner, opts.Reauth, cancel, opts.Deadline, opts.Log))
+	base := protocol.WithClient(ctx, session.client)
+	conn.Go(base, gate(base, session, inner, opts, cancel))
 
 	endWithSession(ctx, stream)
 
@@ -119,7 +128,13 @@ func endWithSession(ctx context.Context, stream jsonrpc2.Stream) {
 	}()
 }
 
-// gate wraps a handler: every request first proves the session may go on
+// gate wraps a handler: every request runs on the session's context
+// (base), never the request's — the library's request context is the
+// pooled request object, recycled the moment the handler returns, and a
+// context derived from it (protocol.CancelHandler's WithCancel) or kept by
+// a step past its deadline would read a recycled object; a client's
+// $/cancelRequest still reaches the handler through CancelHandler. Every
+// request first proves the session may go on
 // (a failed proof is answered with the error and ends the session), runs
 // under the deadline (a request past it is answered with a cancellation
 // error, its context canceled, and the session goes on), and a panic in a
@@ -127,10 +142,11 @@ func endWithSession(ctx context.Context, stream jsonrpc2.Stream) {
 // API server, one crafted request must never kill the process or hold
 // the connection.
 func gate(
-	session *Session, inner jsonrpc2.Handler, reauth func(context.Context) error,
-	cancel context.CancelFunc, deadline time.Duration, log *xlog.Logger,
+	base context.Context, session *Session, inner jsonrpc2.Handler, opts Options, cancel context.CancelFunc,
 ) jsonrpc2.Handler {
-	return func(ctx context.Context, req *jsonrpc2.Request) (any, error) {
+	reauth, deadline, log := opts.Reauth, opts.Deadline, opts.Log
+
+	return func(_ context.Context, req *jsonrpc2.Request) (any, error) {
 		// Messages keep their wire order: a didOpen or didChange is applied
 		// before the request after it is handled. Detaching the handler from
 		// the read loop (jsonrpc2.Async) ran the two concurrently, and the
@@ -145,6 +161,12 @@ func gate(
 		method, call := req.Method(), req.IsCall()
 
 		step := func(ctx context.Context) (any, error) {
+			// A renewal proves itself: the credential it replaces may have
+			// expired already.
+			if method == RenewRequest && opts.Renew != nil {
+				return nil, renew(ctx, owned, opts.Renew, cancel)
+			}
+
 			if reauth != nil {
 				if err := reauth(ctx); err != nil {
 					cancel()
@@ -157,10 +179,10 @@ func gate(
 		}
 
 		if deadline <= 0 {
-			return step(ctx)
+			return step(base)
 		}
 
-		return within(ctx, method, call, deadline, step, log)
+		return within(base, method, call, deadline, step, log)
 	}
 }
 
@@ -168,8 +190,9 @@ func gate(
 // the deadline passes is answered with a cancellation error and left to its
 // canceled context (an evaluation stops at its next step; a handler stuck
 // in Go code keeps its goroutine until it returns — the price of never
-// dropping a request silently). The request was detached by Async, so the
-// abandoned handler may hold it until it returns. The session goes on.
+// dropping a request silently). The abandoned handler holds its own copy of
+// the request (ownRequest) and the session's context, never the library's
+// recycled request. The session goes on.
 func within(
 	ctx context.Context, method string, call bool, deadline time.Duration,
 	step func(context.Context) (any, error), log *xlog.Logger,
@@ -177,11 +200,9 @@ func within(
 	out := &outcome{}
 	done := make(chan struct{})
 
-	// The step runs on a context of its own, cut from the request's: a
-	// request's context is the pooled request object itself (the library
-	// recycles it the moment the handler returns), and a step outliving the
-	// return must never touch it again.
-	stepCtx, stop := context.WithTimeout(context.WithoutCancel(ctx), deadline)
+	// The step's context is the session's with the deadline: the session
+	// ending cancels it, a step outliving the answer keeps a valid context.
+	stepCtx, stop := context.WithTimeout(ctx, deadline)
 	defer stop()
 
 	go func() {
@@ -197,10 +218,9 @@ func within(
 	case <-ctx.Done():
 	}
 
-	// The step's context carries the deadline; the request's carries the
-	// client's cancellation. A step that gives up on its canceled context
-	// and returns a value is still past the deadline: the cancellation is
-	// the answer.
+	// The step's context carries the deadline; the session's ends with the
+	// session. A step that gives up on its canceled context and returns a
+	// value is still past the deadline: the cancellation is the answer.
 	timedOut := errors.Is(stepCtx.Err(), context.DeadlineExceeded)
 
 	if timedOut && log != nil {
@@ -234,9 +254,47 @@ func ownRequest(req *jsonrpc2.Request) *jsonrpc2.Request {
 	return &owned
 }
 
+// RenewRequest is the custom request that hands the session a fresh
+// credential of its caller (Options.Renew).
+const RenewRequest = "stroppy/renewSession"
+
+// RenewParams are the renewal's parameters.
+type RenewParams struct {
+	Token string `json:"token"`
+}
+
+// renew applies a renewal; a refused one ends the session.
+func renew(
+	ctx context.Context, req *jsonrpc2.Request, apply func(context.Context, string) error, cancel context.CancelFunc,
+) error {
+	var params RenewParams
+	if err := json.Unmarshal(req.Params(), &params); err != nil {
+		cancel()
+
+		return fmt.Errorf("lsp: %s: %w", RenewRequest, err)
+	}
+
+	if err := apply(ctx, params.Token); err != nil {
+		cancel()
+
+		return fmt.Errorf("lsp: %s: %w", RenewRequest, err)
+	}
+
+	return nil
+}
+
 // custom answers the session's own requests before the protocol's dispatch.
 func custom(session *Session, inner jsonrpc2.Handler) jsonrpc2.Handler {
 	return func(ctx context.Context, req *jsonrpc2.Request) (any, error) {
+		if req.Method() == StubRequest {
+			var params protocol.TextDocumentIdentifier
+			if err := json.Unmarshal(req.Params(), &params); err != nil {
+				return nil, fmt.Errorf("lsp: %s: %w", StubRequest, err)
+			}
+
+			return session.Stub(ctx, &params)
+		}
+
 		if req.Method() == LockedLinesRequest {
 			var params protocol.TextDocumentIdentifier
 			if err := json.Unmarshal(req.Params(), &params); err != nil {

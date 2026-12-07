@@ -1,0 +1,326 @@
+package packpages
+
+import (
+	"context"
+	"encoding/json"
+	"slices"
+	"testing"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/stretchr/testify/require"
+
+	"github.com/stroppy-io/stroppy-cloud/internal/domain/auth"
+	"github.com/stroppy-io/stroppy-cloud/internal/domain/errs"
+	"github.com/stroppy-io/stroppy-cloud/internal/domain/packages"
+	"github.com/stroppy-io/stroppy-cloud/internal/domain/run"
+	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/abi"
+	"github.com/stroppy-io/stroppy-cloud/pipelines/spec"
+)
+
+const (
+	fixtureTest = "acme/check@v1/1.2.3/smoke"
+	fixturePin  = "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+)
+
+type fixtureRuns struct{ run.Run }
+
+func (r fixtureRuns) Get(_ context.Context, _ auth.Actor, tenant, id uuid.UUID) (run.Run, error) {
+	if tenant != r.TenantID || id != r.ID {
+		return run.Run{}, errs.NotFound("run")
+	}
+
+	return r.Run, nil
+}
+
+type fixtureRegistry struct{ packages.Release }
+
+func (r fixtureRegistry) ReleaseOf(_ context.Context, tenant *uuid.UUID, owner, name, version string) (packages.Release, error) {
+	if tenant == nil || owner != "acme" || name != "check" || version != "1.2.3" {
+		return packages.Release{}, errs.NotFound("package")
+	}
+
+	return r.Release, nil
+}
+
+func encode(tb testing.TB, value any) json.RawMessage {
+	tb.Helper()
+
+	data, err := json.Marshal(value)
+	require.NoError(tb, err)
+
+	return data
+}
+
+func fixture(tb testing.TB) (run.Run, packages.Release) {
+	tb.Helper()
+
+	start := time.Unix(100, 0).UTC()
+	end := start.Add(time.Minute)
+	r := run.Run{
+		ID: uuid.New(), TenantID: uuid.New(), Status: run.StatusCompleted, StartedAt: &start, FinishedAt: &end,
+	}
+	r.RunSpec = encode(tb, spec.PackRun{
+		RunID: r.ID.String(), Tenant: "acme", Test: fixtureTest,
+		Closure: spec.ClosureRef{SHA256: fixturePin},
+	})
+	r.Result = encode(tb, spec.PackResult{
+		Test:  fixtureTest,
+		Steps: []spec.StepWindow{{Key: "load", StartedAt: start, FinishedAt: end}},
+		Rows: []spec.Row{
+			{Measure: "rate", Value: 0, Labels: map[string]string{"tx": "write"}, Step: "load", At: end},
+			{Measure: "rate", Value: 4, Labels: map[string]string{"tx": "read"}, At: end},
+		},
+	})
+	widget := &abi.Widget{Kind: "tabs", Tabs: []abi.Tab{
+		{Key: "primary", Widget: &abi.Widget{Kind: "stat", Sources: []*abi.Source{
+			{Kind: abi.SrcMeasureValue, Measure: "rate", Labels: map[string]string{"tx": "write"}},
+			{Kind: abi.SrcMeasureValue, Measure: "latency"},
+		}}},
+		{Key: "other", Widget: &abi.Widget{Kind: "stat", Sources: []*abi.Source{{Kind: abi.SrcCEL, Expr: "1 + 2 == 3"}}}},
+	}}
+
+	return r, packages.Release{ClosureSHA256: fixturePin, YankedAt: &end, Tests: []*abi.TestManifest{{
+		Key: "smoke", Module: "acme/check@v1", Pages: map[string]*abi.Widget{abi.SurfaceResults: widget},
+		Measures: []abi.MeasureM{{Key: "rate", Unit: "ops", Better: "higher"}, {Key: "latency", Unit: "ms", Better: "lower"}},
+	}}}
+}
+
+func TestReadLiveStep(t *testing.T) {
+	t.Parallel()
+
+	r, release := fixture(t)
+	r.Status, r.FinishedAt, r.Result = run.StatusRunning, nil, nil
+	r.State.PackSteps = []spec.StepWindow{{Key: "load", StartedAt: *r.StartedAt, ExpectedMS: 2000}}
+	s, err := New(fixtureRuns{r}, fixtureRegistry{release}, NoBlobs{}, NoSources{}, time.Now)
+	require.NoError(t, err)
+
+	timeline, err := s.Timeline(t.Context(), auth.Actor{}, r.TenantID, r.ID)
+	require.NoError(t, err)
+	require.Len(t, timeline.Steps, 1)
+	require.Equal(t, "load", timeline.Steps[0].Key)
+	require.Zero(t, timeline.Steps[0].FinishedAt)
+}
+
+func TestReadPinnedRun(t *testing.T) {
+	t.Parallel()
+
+	r, release := fixture(t)
+	s, err := New(fixtureRuns{r}, fixtureRegistry{release}, NoBlobs{}, NoSources{}, time.Now)
+	require.NoError(t, err)
+
+	ctx := t.Context()
+	items, err := s.Results(ctx, auth.Actor{}, r.TenantID, r.ID)
+	require.NoError(t, err)
+	require.Len(t, items.Items, 2)
+	require.Equal(t, "ops", items.Items[0].Unit)
+	require.Equal(t, "higher", items.Items[0].Better)
+
+	page, err := s.Render(ctx, auth.Actor{}, r.TenantID, r.ID, abi.SurfaceResults, RenderRequest{})
+	require.NoError(t, err)
+	require.Len(t, page.Frames, 2)
+	require.Equal(t, []any{float64(0)}, page.Frames[0].Frames[0].Fields[0].Values)
+	require.Empty(t, page.Frames[1].Frames)
+
+	timeline, err := s.Timeline(ctx, auth.Actor{}, r.TenantID, r.ID)
+	require.NoError(t, err)
+	require.Equal(t, "load", timeline.Steps[0].Key)
+}
+
+func TestRenderScopeAndTabs(t *testing.T) {
+	t.Parallel()
+
+	r, release := fixture(t)
+	s, err := New(fixtureRuns{r}, fixtureRegistry{release}, NoBlobs{}, NoSources{}, time.Now)
+	require.NoError(t, err)
+
+	_, err = s.Render(t.Context(), auth.Actor{}, uuid.New(), r.ID, abi.SurfaceResults, RenderRequest{})
+	require.Error(t, err)
+
+	page, err := s.Render(t.Context(), auth.Actor{}, r.TenantID, r.ID, abi.SurfaceResults, RenderRequest{
+		Tabs: map[string]string{abi.SurfaceResults: "other"},
+	})
+	require.NoError(t, err)
+	require.Len(t, page.Frames, 1)
+	require.Equal(t, []any{true}, page.Frames[0].Frames[0].Fields[0].Values)
+}
+
+func BenchmarkRender(b *testing.B) {
+	r, release := fixture(b)
+	s, err := New(fixtureRuns{r}, fixtureRegistry{release}, NoBlobs{}, NoSources{}, time.Now)
+	require.NoError(b, err)
+
+	for b.Loop() {
+		_, err := s.Render(b.Context(), auth.Actor{}, r.TenantID, r.ID, abi.SurfaceResults, RenderRequest{})
+		if err != nil {
+			b.Fatal(err)
+		}
+	}
+}
+
+type mapRuns map[uuid.UUID]run.Run
+
+func (r mapRuns) Get(_ context.Context, _ auth.Actor, tenant, id uuid.UUID) (run.Run, error) {
+	row, ok := r[id]
+	if !ok || tenant != row.TenantID {
+		return run.Run{}, errs.NotFound("run")
+	}
+
+	return row, nil
+}
+
+// A list renders one surface of many runs in one call: the page comes once
+// per pinned test, the frames per run; a run that cannot be read is named
+// and leaves the rest of the set intact.
+func TestRenderSet(t *testing.T) {
+	t.Parallel()
+
+	r, release := fixture(t)
+	second, stranger, legacy := r, r, run.Run{ID: uuid.New(), TenantID: r.TenantID}
+	second.ID = uuid.New()
+	stranger.ID, stranger.TenantID = uuid.New(), uuid.New()
+	release.Tests[0].Pages[abi.SurfaceRow] = &abi.Widget{Kind: "stat", Sources: []*abi.Source{
+		{Kind: abi.SrcMeasureValue, Measure: "rate", Labels: map[string]string{"tx": "read"}},
+	}}
+
+	runs := mapRuns{r.ID: r, second.ID: second, stranger.ID: stranger, legacy.ID: legacy}
+	s, err := New(runs, fixtureRegistry{release}, NoBlobs{}, NoSources{}, time.Now)
+	require.NoError(t, err)
+
+	ids := []uuid.UUID{r.ID, second.ID, legacy.ID, stranger.ID, uuid.New(), r.ID}
+	set, err := s.RenderSet(t.Context(), auth.Actor{}, r.TenantID, ids, abi.SurfaceRow, RenderRequest{Locale: "ru"})
+	require.NoError(t, err)
+
+	require.Len(t, set.Pages, 1, "one page per pinned test")
+	require.Equal(t, "stat", set.Pages[fixtureTest].Widget.Kind)
+	require.NotContains(t, string(encode(t, set.Pages[fixtureTest])), "frames", "a page carries no frames")
+
+	for _, id := range []uuid.UUID{r.ID, second.ID} {
+		one := set.Runs[id]
+		require.Equal(t, fixtureTest, one.Test)
+		require.Len(t, one.Frames, 1)
+		require.False(t, one.Unavailable)
+		require.Equal(t, []any{float64(4)}, one.Frames[0].Frames[0].Fields[0].Values)
+	}
+
+	for _, id := range []uuid.UUID{legacy.ID, stranger.ID, ids[4]} {
+		require.True(t, set.Runs[id].Unavailable, "%s is not read", id)
+		require.Empty(t, set.Runs[id].Frames)
+	}
+}
+
+// The platform's run list reads runs of many tenants under one caller who
+// authorized them all: every package run is rendered, a run of the old path
+// and a deleted one are unavailable, and an empty list is an empty set.
+func TestRenderRows(t *testing.T) {
+	t.Parallel()
+
+	r, release := fixture(t)
+	second := r
+	second.ID, second.TenantID = uuid.New(), uuid.New()
+	legacy := run.Run{ID: uuid.New(), TenantID: r.TenantID}
+	deleted := r
+	deleted.ID, deleted.DeletedAt = uuid.New(), &time.Time{}
+	release.Tests[0].Pages[abi.SurfaceRow] = &abi.Widget{Kind: "stat", Sources: []*abi.Source{
+		{Kind: abi.SrcMeasureValue, Measure: "rate", Labels: map[string]string{"tx": "read"}},
+	}}
+	s, err := New(fixtureRuns{r}, fixtureRegistry{release}, NoBlobs{}, NoSources{}, time.Now)
+	require.NoError(t, err)
+
+	set, err := s.RenderRows(t.Context(), []run.Run{r, second, legacy, deleted, r}, abi.SurfaceRow, RenderRequest{Locale: "ru"})
+	require.NoError(t, err)
+
+	require.Len(t, set.Pages, 1, "one page for both tenants: the same pinned test")
+	for _, id := range []uuid.UUID{r.ID, second.ID} {
+		one := set.Runs[id]
+		require.Equal(t, fixtureTest, one.Test)
+		require.Len(t, one.Frames, 1)
+		require.False(t, one.Unavailable)
+	}
+	for _, id := range []uuid.UUID{legacy.ID, deleted.ID} {
+		require.True(t, set.Runs[id].Unavailable, "%s is not read", id)
+	}
+	require.Len(t, set.Runs, 4, "a repeated run is read once")
+
+	empty, err := s.RenderRows(t.Context(), nil, abi.SurfaceRow, RenderRequest{})
+	require.NoError(t, err)
+	require.Empty(t, empty.Runs)
+}
+
+// A comparison renders the `compare` surface of each run's pinned test: the
+// page once, the frames per run. A release published with the bare
+// `compare_auto` placeholder shows its results page as the comparison.
+func TestRenderComparison(t *testing.T) {
+	t.Parallel()
+
+	r, release := fixture(t)
+	second := r
+	second.ID = uuid.New()
+	release.Tests[0].Pages[abi.SurfaceCompare] = &abi.Widget{Kind: "compare_auto"}
+	s, err := New(mapRuns{r.ID: r, second.ID: second}, fixtureRegistry{release}, NoBlobs{}, NoSources{}, time.Now)
+	require.NoError(t, err)
+
+	ctx := t.Context()
+	set, err := s.RenderComparison(ctx, auth.Actor{}, r.TenantID, []uuid.UUID{r.ID, second.ID}, RenderRequest{Locale: "ru"})
+	require.NoError(t, err)
+
+	require.Len(t, set.Pages, 1)
+	require.Equal(t, "tabs", set.Pages[fixtureTest].Widget.Kind, "the results page stands in")
+	for _, id := range []uuid.UUID{r.ID, second.ID} {
+		one := set.Runs[id]
+		require.Equal(t, fixtureTest, one.Test)
+		require.Len(t, one.Frames, 2)
+		require.False(t, one.Unavailable)
+	}
+
+	// A page the package declares is rendered as it is.
+	release.Tests[0].Pages[abi.SurfaceCompare] = &abi.Widget{Kind: "stat", Sources: []*abi.Source{
+		{Kind: abi.SrcMeasureValue, Measure: "rate", Labels: map[string]string{"tx": "read"}},
+	}}
+	set, err = s.RenderComparison(ctx, auth.Actor{}, r.TenantID, []uuid.UUID{r.ID}, RenderRequest{})
+	require.NoError(t, err)
+	require.Equal(t, "stat", set.Pages[fixtureTest].Widget.Kind)
+	require.Equal(t, []any{float64(4)}, set.Runs[r.ID].Frames[0].Frames[0].Fields[0].Values)
+
+	for name, ids := range map[string][]uuid.UUID{
+		"no runs":          nil,
+		"more than a page": slices.Repeat([]uuid.UUID{r.ID}, maxSet+1),
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			_, err := s.RenderComparison(t.Context(), auth.Actor{}, r.TenantID, ids, RenderRequest{})
+			require.Equal(t, errs.CodeLimit, errs.CodeOf(err))
+		})
+	}
+}
+
+// A set is bounded: only the list surfaces, at most one page of runs.
+func TestRenderSetLimits(t *testing.T) {
+	t.Parallel()
+
+	r, release := fixture(t)
+	s, err := New(fixtureRuns{r}, fixtureRegistry{release}, NoBlobs{}, NoSources{}, time.Now)
+	require.NoError(t, err)
+
+	for name, tc := range map[string]struct {
+		ids     []uuid.UUID
+		surface string
+		code    errs.Code
+	}{
+		"no runs":          {nil, abi.SurfaceRow, errs.CodeLimit},
+		"another surface":  {[]uuid.UUID{r.ID}, abi.SurfaceResults, errs.CodeInvalid},
+		"more than a page": {slices.Repeat([]uuid.UUID{r.ID}, maxSet+1), abi.SurfaceRow, errs.CodeLimit},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			_, err := s.RenderSet(t.Context(), auth.Actor{}, r.TenantID, tc.ids, tc.surface, RenderRequest{})
+			require.Equal(t, tc.code, errs.CodeOf(err))
+		})
+	}
+
+	set, err := s.RenderSet(t.Context(), auth.Actor{}, r.TenantID, slices.Repeat([]uuid.UUID{r.ID}, maxSet), abi.SurfaceTile, RenderRequest{})
+	require.NoError(t, err)
+	require.Len(t, set.Runs, 1)
+}

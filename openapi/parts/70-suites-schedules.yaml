@@ -339,7 +339,7 @@ paths:
       tags: [Schedules]
       parameters:
         - $ref: '#/components/parameters/slug'
-        - { name: target_kind, in: query, schema: { type: string, enum: [test, suite] } }
+        - { name: target_kind, in: query, schema: { type: string, enum: [test, suite, preset, matrix] } }
         - { name: enabled, in: query, schema: { type: boolean } }
         - { name: sort, in: query, schema: { type: string, enum: [name, enabled, target, cron, next_run_at, last_run_at, created_at, updated_at, author], default: created_at } }
         - $ref: '#/components/parameters/order'
@@ -722,7 +722,7 @@ components:
       type: object
       required: [kind, id]
       properties:
-        kind: { type: string, enum: [test, suite] }
+        kind: { type: string, enum: [test, suite, preset, matrix] }
         id: { type: string, format: uuid }
         name: { type: string, readOnly: true }
     ScheduleWrite:
@@ -748,7 +748,7 @@ components:
       type: object
       required: [kind, id, status, at]
       properties:
-        kind: { type: string, enum: [run, suite_run] }
+        kind: { type: string, enum: [run, suite_run, matrix_run] }
         id: { type: string, format: uuid }
         name: { type: string }
         status: { $ref: '#/components/schemas/RunStatus' }

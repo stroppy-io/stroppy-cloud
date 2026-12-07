@@ -18,15 +18,17 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/graphene-ci/graphene/pkg/proto/management/v1/managementv1connect"
+
 	"github.com/gopherex/xprobe"
 	"github.com/gopherex/xshutdown"
-
-	"github.com/graphene-ci/graphene/pkg/proto/management/v1/managementv1connect"
 
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/auth"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/tenant"
 	"github.com/stroppy-io/stroppy-cloud/internal/infrastructure/graphene"
+	"github.com/stroppy-io/stroppy-cloud/internal/infrastructure/postgres"
 	"github.com/stroppy-io/stroppy-cloud/internal/infrastructure/postgres/repositories"
+	"github.com/stroppy-io/stroppy-cloud/pipelines/spec"
 )
 
 /*
@@ -117,6 +119,11 @@ type e2eOptions struct {
 // e2eServerWith assembles the application with options.
 func e2eServerWith(t *testing.T, opts e2eOptions) *e2e {
 	t.Helper()
+	return e2eServerOn(t, opts, testDB)
+}
+
+func e2eServerOn(t *testing.T, opts e2eOptions, database *postgres.Client) *e2e {
+	t.Helper()
 	fake := newFakeGraphene()
 	fake.speed = opts.Speed
 	mux := http.NewServeMux()
@@ -155,14 +162,24 @@ func e2eServerWith(t *testing.T, opts e2eOptions) *e2e {
 		// The race detector's shadow memory is about four times the heap:
 		// the bound is sized for it, not removed.
 		ExecutorPool: 1, ExecutorMemoryMB: 8192, ExecutorTimeout: time.Minute, MaxSteps: 5_000_000, MaxOutputBytes: 8 << 20, S3: minio.Config,
-		// The LogsQL checks ask the suite's real VictoriaLogs.
 		VictoriaLogsURL: victoriaLogsURL,
-		WorkerCommand:   []string{os.Args[0], "-test.run=TestPackExecHelper", "--"},
+		// A pack run's limits and machine defaults: the settings' own defaults,
+		// spelled out because the harness builds its config without the loader.
+		Run: PackRunConfig{
+			RunTimeout: 24 * time.Hour, StepTimeoutFactor: 1.5, StepTimeoutSlack: 10 * time.Minute,
+			ProgressInterval: 5 * time.Second, PauseTimeout: 72 * time.Hour, MaxRecords: 100000, MaxMachines: 8,
+			TokenGrace: time.Hour,
+			Machines: PackRunMachines{
+				Image: "ubuntu-2404-lts", DiskType: "network-ssd", Zone: "ru-central1-d",
+			},
+			Lineup:      spec.DefaultLineup(),
+			Calibration: CalibrationConfig{Image: "docker.stroppy.io/stroppy-io/calib:1", Version: "1", IntervalMS: 30_000, Seconds: spec.CalibSeconds{CPU: 5, Memory: 5, DiskRand: 10, DiskSeq: 5}},
+		},
+		WorkerCommand: []string{os.Args[0], integrationPackWorker},
 	}
 	if opts.VictoriaLogsURL != "" {
 		cfg.Infra.Packs.VictoriaLogsURL = opts.VictoriaLogsURL
 	}
-	t.Setenv("GO_WANT_PACK_EXEC", "1")
 	cfg.Infra.Graphene = graphene.Config{Address: door.Listener.Addr().String(), Token: "test", Insecure: true}
 	// Every simulated run leaves its telemetry in the real stores.
 	fake.recorded = func(r *doorRun) {
@@ -173,7 +190,7 @@ func e2eServerWith(t *testing.T, opts e2eOptions) *e2e {
 
 	ctx, cancel := context.WithCancel(context.Background())
 	manager := xshutdown.New(ctx, xshutdown.WithTimeout(10*time.Second))
-	infra := &Infra{Postgres: testDB, Graphene: graphene.New(&cfg.Infra.Graphene)}
+	infra := &Infra{Postgres: database, Graphene: graphene.New(&cfg.Infra.Graphene)}
 	app := &Application{
 		cfg: cfg, log: testLog, infra: infra, shutdown: manager, ready: xprobe.NewBool(), fatal: make(chan error, 1),
 	}
@@ -244,7 +261,7 @@ func (e *e2e) tenant(owner auth.Actor, name string) tenant.Tenant {
 // member adds an actor to a tenant with a role.
 func (e *e2e) member(t tenant.Tenant, a auth.Actor, role tenant.Role) {
 	e.t.Helper()
-	repo := repositories.NewTenantRepo(testDB.TxDB)
+	repo := repositories.NewTenantRepo(e.app.infra.Postgres.TxDB)
 	if err := repo.UpsertMember(context.Background(), t.ID, a.UserID, role); err != nil {
 		e.t.Fatalf("add member: %v", err)
 	}

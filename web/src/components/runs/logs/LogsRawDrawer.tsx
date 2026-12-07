@@ -1,6 +1,5 @@
 import { isApiError } from '@api/errors'
 import { runMutations } from '@api/queries/runs'
-import type { LogPage } from '@api/types'
 import { CodeEditorLazy } from '@components/code/CodeEditorLazy'
 import { Alert, Button, Drawer, Field, Input, Stack, Text } from '@grafana/ui'
 import { downloadText } from '@lib/download'
@@ -15,23 +14,28 @@ export function LogsRawDrawer({
   runId,
   start,
   end,
+  query,
+  onQueryChange,
   onClose,
 }: {
   slug: string
   runId: string
   start?: string
   end?: string
+  query: string
+  onQueryChange: (query: string) => void
   onClose: () => void
 }) {
   const { t } = useTranslation()
-  const [query, setQuery] = useState('_msg:ERROR')
   const [limit, setLimit] = useState(500)
   const [wrap, setWrap] = useState(true)
   const m = useMutation({
-    mutationFn: () => runMutations.logsRaw(slug, runId, { query, start, end, limit }),
+    mutationFn: (body: Parameters<typeof runMutations.logsRaw>[2]) =>
+      runMutations.logsRaw(slug, runId, body),
   })
-  const page = m.data as LogPage | undefined
-  const err = m.error
+  const current = m.variables?.query === query && m.variables.limit === limit
+  const page = current ? m.data : undefined
+  const err = current ? m.error : undefined
   return (
     <Drawer
       title={t('runs.logs.raw.title')}
@@ -55,7 +59,7 @@ export function LogsRawDrawer({
             language="logsql"
             height={100}
             readOnly={false}
-            onChange={setQuery}
+            onChange={onQueryChange}
           />
         </Field>
         <Stack gap={1} alignItems="flex-end" wrap="wrap">
@@ -97,7 +101,11 @@ export function LogsRawDrawer({
           >
             {t('common.actions.download')}
           </Button>
-          <Button icon="play" onClick={() => m.mutate()} disabled={m.isPending}>
+          <Button
+            icon="play"
+            onClick={() => m.mutate({ query, start, end, limit })}
+            disabled={m.isPending}
+          >
             {t('runs.logs.raw.run')}
           </Button>
         </Stack>

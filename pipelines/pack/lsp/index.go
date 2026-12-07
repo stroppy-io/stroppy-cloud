@@ -239,6 +239,10 @@ func (idx *Index) References(sym *Symbol) []syntax.Position {
 // At is the innermost node at a position (nil when the file is empty
 // there).
 func (idx *Index) At(pos syntax.Position) syntax.Node {
+	if idx.File == nil {
+		return nil
+	}
+
 	var best syntax.Node
 
 	syntax.Walk(idx.File, func(node syntax.Node) bool {

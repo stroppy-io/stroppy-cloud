@@ -1,0 +1,317 @@
+paths:
+  /api/v1/t/{slug}/runs/{id}/results:
+    get:
+      operationId: getPackRunResults
+      tags: [Runs]
+      parameters:
+        - $ref: '#/components/parameters/slug'
+        - $ref: '#/components/parameters/id'
+      summary: Recorded results of the run's pinned test, including partial results.
+      responses:
+        '200':
+          description: Recorded rows; unrecorded measures do not appear.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PackRunResults' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/t/{slug}/runs/{id}/timeline:
+    get:
+      operationId: getPackRunTimeline
+      tags: [Runs]
+      parameters:
+        - $ref: '#/components/parameters/slug'
+        - $ref: '#/components/parameters/id'
+      summary: Persisted phase, activity and test-step windows of a pack run.
+      responses:
+        '200':
+          description: Timeline of the run.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PackRunTimeline' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/t/{slug}/runs/{id}/pages/{surface}:render:
+    post:
+      operationId: renderRunPage
+      tags: [Runs]
+      parameters:
+        - $ref: '#/components/parameters/slug'
+        - $ref: '#/components/parameters/id'
+        - name: surface
+          in: path
+          required: true
+          schema: { type: string, enum: [row, results, overview, sidebar, report, card, tile, compare] }
+      summary: Render a pinned pack page and evaluate its visible sources in one batch.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PackRenderRequest' }
+      responses:
+        '200':
+          description: Widget and data from the authorized run only.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PackRenderedPage' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/t/{slug}/runs:render:
+    post:
+      operationId: renderRunsPage
+      tags: [Runs]
+      parameters:
+        - $ref: '#/components/parameters/slug'
+      summary: Render one list surface of many runs — the page once per pinned test, the frames per run.
+      description: >-
+        The run table and the dashboard. Every requested id is in the answer;
+        a run that is no package run of this caller, or whose page could not
+        be read, is marked unavailable and leaves the rest of the set intact.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PackRenderSetRequest' }
+      responses:
+        '200':
+          description: The pages by test address, the runs by id.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PackRenderedSet' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/t/{slug}/compare:render:
+    post:
+      operationId: renderComparisonPages
+      tags: [Runs]
+      parameters:
+        - $ref: '#/components/parameters/slug'
+      summary: >-
+        The `compare` pages of a set of runs — the page once per pinned test
+        (the results page unless the package declares its own), and what each
+        run brings to it. A run that cannot be read is marked unavailable.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PackCompareRenderRequest' }
+      responses:
+        '200':
+          description: The pages by test address, the runs by id.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PackRenderedSet' }
+        default: { $ref: '#/components/responses/Problem' }
+components:
+  schemas:
+    PackCompareRenderRequest:
+      type: object
+      additionalProperties: false
+      required: [runs]
+      properties:
+        runs:
+          description: The ids of the runs of this tenant to compare, a page of the list at most.
+          type: array
+          minItems: 1
+          maxItems: 100
+          items: { type: string, format: uuid }
+        locale: { type: string, enum: [en, ru], default: en }
+    PackRenderSetRequest:
+      type: object
+      additionalProperties: false
+      required: [runs, surface]
+      properties:
+        runs:
+          description: The ids of the runs of this tenant to render, a page of the list at most.
+          type: array
+          minItems: 1
+          maxItems: 100
+          items: { type: string, format: uuid }
+        surface: { type: string, enum: [row, tile] }
+        locale: { type: string, enum: [en, ru], default: en }
+    PackRenderedSet:
+      type: object
+      required: [pages, runs]
+      properties:
+        pages:
+          type: object
+          description: The surface of each pinned test, by test address.
+          additionalProperties: { $ref: '#/components/schemas/PackRenderPage' }
+        runs:
+          type: object
+          description: What each run brings to its page, by run id.
+          additionalProperties: { $ref: '#/components/schemas/PackRenderedRun' }
+    PackRenderPage:
+      type: object
+      required: [texts]
+      properties:
+        widget: { $ref: '#/components/schemas/PackWidget' }
+        texts: { type: object, additionalProperties: { type: string } }
+    PackRenderedRun:
+      type: object
+      required: [locals]
+      properties:
+        test: { type: string, description: The pinned test address, the key of its page. }
+        frames: { type: array, items: { $ref: '#/components/schemas/PackFrameBatch' } }
+        checks: { type: array, items: { $ref: '#/components/schemas/PackWidgetChecks' } }
+        locals: { $ref: '#/components/schemas/PackPageLocals' }
+        range: { $ref: '#/components/schemas/PackRenderRange' }
+        unavailable: { type: boolean }
+    PackRunResults:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/PackRunResultRow' }
+    PackRunResultRow:
+      type: object
+      required: [measure, value, unit, better, labels, recorded_at]
+      properties:
+        measure: { type: string }
+        value: { type: number, format: double }
+        unit: { type: string }
+        better: { type: string, enum: [higher, lower] }
+        labels: { type: object, additionalProperties: { type: string } }
+        step: { type: string }
+        recorded_at: { type: string, format: date-time }
+    PackRunTimeline:
+      type: object
+      required: [steps, phases]
+      properties:
+        steps: { type: array, items: { $ref: '#/components/schemas/PackRunStepWindow' } }
+        phases: { type: array, items: { $ref: '#/components/schemas/PackRunPhaseWindow' } }
+        alerts: { type: array, items: { $ref: '#/components/schemas/PackRunAlert' } }
+        failure: { $ref: '#/components/schemas/PackRunTimelineFailure' }
+        refusal: { $ref: '#/components/schemas/PackRunTimelineRefusal' }
+    PackRunAlert:
+      type: object
+      required: [key, level, value, at]
+      properties:
+        key: { type: string }
+        level: { type: string, enum: [warn, fail] }
+        step: { type: string }
+        value: { type: number }
+        at: { type: string, format: date-time }
+    PackRunStepWindow:
+      type: object
+      required: [key, started_at]
+      properties:
+        key: { type: string }
+        started_at: { type: string, format: date-time }
+        finished_at: { type: string, format: date-time }
+        expected_ms: { type: integer, format: int64 }
+        timed_out: { type: boolean }
+    PackRunPhaseWindow:
+      type: object
+      required: [id, status, activities]
+      properties:
+        id: { $ref: '#/components/schemas/RunPhase' }
+        status: { type: string, enum: [pending, running, completed, failed, skipped, cancelled] }
+        started_at: { type: string, format: date-time }
+        finished_at: { type: string, format: date-time }
+        activities:
+          type: array
+          items: { $ref: '#/components/schemas/PackRunActivityWindow' }
+    PackRunActivityWindow:
+      type: object
+      required: [id, title, status]
+      properties:
+        id: { type: string }
+        title: { type: string }
+        status: { type: string }
+        attempt: { type: integer }
+        started_at: { type: string, format: date-time }
+        finished_at: { type: string, format: date-time }
+    PackRunTimelineFailure:
+      type: object
+      required: [type, key]
+      properties:
+        type: { type: string, enum: [platform, package, test, tool, timeout, canceled] }
+        key: { type: string }
+        step: { type: string }
+        attempt: { type: integer }
+        params:
+          type: object
+          additionalProperties: { type: string }
+          description: What the failure's declaration names; the package's text fills its placeholders with them.
+    PackRunTimelineRefusal:
+      type: object
+      required: [key]
+      properties:
+        key: { type: string }
+        field: { type: string }
+        params:
+          type: object
+          additionalProperties: { type: string }
+          description: What the refusal's declaration names; the package's text fills its placeholders with them.
+    PackRenderRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        tabs:
+          type: object
+          description: Selected tab keys by widget path. Only published tab branches can be selected.
+          maxProperties: 64
+          additionalProperties: { type: string, maxLength: 256 }
+        start: { type: string, format: date-time }
+        end: { type: string, format: date-time }
+        locale: { type: string, enum: [en, ru], default: en }
+    PackRenderedPage:
+      type: object
+      required: [frames, checks, texts, locals]
+      properties:
+        widget: { $ref: '#/components/schemas/PackWidget' }
+        frames: { type: array, items: { $ref: '#/components/schemas/PackFrameBatch' } }
+        checks: { type: array, items: { $ref: '#/components/schemas/PackWidgetChecks' } }
+        texts: { type: object, additionalProperties: { type: string } }
+        locals: { $ref: '#/components/schemas/PackPageLocals' }
+        range: { $ref: '#/components/schemas/PackRenderRange' }
+    PackRenderRange:
+      type: object
+      description: Applied intersection with the observed run window. Missing when no window overlaps.
+      required: [start, end]
+      properties:
+        start: { type: string, format: date-time }
+        end: { type: string, format: date-time }
+    PackPageLocals:
+      type: object
+      properties:
+        input: { type: object, additionalProperties: { type: string } }
+        label: { type: object, additionalProperties: { type: string } }
+        step: { type: object, additionalProperties: { type: string } }
+    PackFrameBatch:
+      type: object
+      required: [source, frames]
+      properties:
+        source: { $ref: '#/components/schemas/PackSource' }
+        frames:
+          type: array
+          description: Empty means the source has no data unless a status is present.
+          items: { $ref: '#/components/schemas/PackDataFrame' }
+        status: { type: string, enum: [unavailable, limit_exceeded] }
+    PackDataFrame:
+      type: object
+      required: [fields]
+      properties:
+        name: { type: string }
+        fields: { type: array, items: { $ref: '#/components/schemas/PackDataField' } }
+    PackDataField:
+      type: object
+      required: [name, type, values]
+      properties:
+        name: { type: string }
+        type: { type: string, enum: [number, time, string, boolean, other] }
+        unit: { type: string }
+        labels: { type: object, additionalProperties: { type: string } }
+        values:
+          type: array
+          description: Column vector. Time values are Unix milliseconds; null is missing data.
+          items: {}
+    PackWidgetChecks:
+      type: object
+      required: [path, items]
+      properties:
+        path: { type: string, description: Surface followed by child indices or tab indices prefixed with t. }
+        items: { type: array, items: { $ref: '#/components/schemas/PackCheckOutcome' } }
+    PackCheckOutcome:
+      type: object
+      properties:
+        label: { type: string }
+        ok: { type: boolean, description: Absent when CEL could not determine the outcome. }

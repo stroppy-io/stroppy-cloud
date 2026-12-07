@@ -24,6 +24,9 @@ type Source struct {
 	Measure string            `json:"measure,omitempty"`
 	File    string            `json:"file,omitempty"`
 	Labels  map[string]string `json:"labels,omitempty"`
+	// Placeholder is the name of a fmt's placeholder the source fills: a
+	// fmt lists its remote dependencies here, never among its params.
+	Placeholder string `json:"placeholder,omitempty"`
 }
 
 // Tab is one tab of a tabs widget.

@@ -1,0 +1,248 @@
+paths:
+  /api/v1/t/{slug}/stands:
+    get:
+      operationId: listStands
+      tags: [Stands]
+      summary: The tenant's stands — kept by runs, made by hand over ssh, deployed without a run.
+      parameters:
+        - $ref: '#/components/parameters/slug'
+        - { name: state, in: query, schema: { $ref: '#/components/schemas/StandState' } }
+        - { name: sort, in: query, schema: { type: string, enum: [name, state, origin, created_at, keep_until] } }
+        - $ref: '#/components/parameters/order'
+        - $ref: '#/components/parameters/cursor'
+        - $ref: '#/components/parameters/limit'
+      responses:
+        '200':
+          description: Page.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Stand' }
+                  meta: { $ref: '#/components/schemas/PageMeta' }
+        default: { $ref: '#/components/responses/Problem' }
+    post:
+      operationId: createStand
+      tags: [Stands]
+      summary: Create an empty named stand — machines are added to it over ssh; a kept run's stand is created by the run.
+      parameters: [{ $ref: '#/components/parameters/slug' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/StandWrite' }
+      responses:
+        '201':
+          description: Stand.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Stand' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/t/{slug}/stands/{id}:
+    get:
+      operationId: getStand
+      tags: [Stands]
+      summary: One stand with its machines (names, labels, addresses, identity, calibration) and the services it keeps.
+      parameters:
+        - $ref: '#/components/parameters/slug'
+        - $ref: '#/components/parameters/id'
+      responses:
+        '200':
+          description: Stand.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Stand' }
+        default: { $ref: '#/components/responses/Problem' }
+    patch:
+      operationId: patchStand
+      tags: [Stands]
+      summary: Rename or relabel.
+      parameters:
+        - $ref: '#/components/parameters/slug'
+        - $ref: '#/components/parameters/id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/StandPatch' }
+      responses:
+        '200':
+          description: Stand.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Stand' }
+        default: { $ref: '#/components/responses/Problem' }
+    delete:
+      operationId: deleteStand
+      tags: [Stands]
+      summary: Tear the stand down with everything it holds — machines included. A leased stand is refused.
+      parameters:
+        - $ref: '#/components/parameters/slug'
+        - $ref: '#/components/parameters/id'
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/t/{slug}/stands/{id}:release:
+    post:
+      operationId: releaseStand
+      tags: [Stands]
+      summary: "Release the lease and forget the dirt: the stand is free for the next run. Its machines stay."
+      parameters:
+        - $ref: '#/components/parameters/slug'
+        - $ref: '#/components/parameters/id'
+      requestBody:
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/StandRelease' }
+      responses:
+        '200':
+          description: Stand.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Stand' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/t/{slug}/stands/{id}/machines:
+    post:
+      operationId: addStandMachines
+      tags: [Stands]
+      summary: "Take machines over ssh: the agent is installed on each, the machine joins the stand. Runs in the background; the run's id is the answer."
+      parameters:
+        - $ref: '#/components/parameters/slug'
+        - $ref: '#/components/parameters/id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/StandMachines' }
+      responses:
+        '202':
+          description: The enrollment run.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StandRun' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/t/{slug}/stands/{id}:deploy:
+    post:
+      operationId: deployStand
+      tags: [Stands]
+      summary: «Развернуть стенд» — deploy a test's stand without running the test; the services stay on the stand for later runs.
+      parameters:
+        - $ref: '#/components/parameters/slug'
+        - $ref: '#/components/parameters/id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/StandDeploy' }
+      responses:
+        '202':
+          description: The deployment run.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StandRun' }
+        default: { $ref: '#/components/responses/Problem' }
+components:
+  schemas:
+    StandState:
+      type: string
+      description: >-
+        free — any run may lease it; busy — leased to a run; dirty — a run
+        ran arbitrary commands on its machines, so what it holds may no longer
+        be what was deployed (the next run is warned, not refused).
+      enum: [free, busy, dirty]
+    StandOrigin:
+      type: string
+      description: How the stand came to be.
+      enum: [keep, ssh, deploy]
+    Stand:
+      type: object
+      required: [id, name, origin, state, labels, machines, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        origin: { $ref: '#/components/schemas/StandOrigin' }
+        state: { $ref: '#/components/schemas/StandState' }
+        labels: { type: object, additionalProperties: { type: string } }
+        machines:
+          type: array
+          items: { $ref: '#/components/schemas/StandMachine' }
+        # from_run is the run whose keep made the stand (origin keep).
+        from_run: { type: string, format: uuid }
+        # leased_to is the run holding the lease (state busy).
+        leased_to: { type: string, format: uuid }
+        # dirty_by names the run that made it dirty (state dirty).
+        dirty_by: { type: string, format: uuid }
+        keep_until: { type: string, format: date-time, description: When Graphene tears the stand down by itself; absent = until a delete. }
+        created_at: { type: string, format: date-time }
+    StandWrite:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 64, description: "[a-z0-9-], unique in the tenant: Graphene's stand id." }
+        labels: { type: object, additionalProperties: { type: string } }
+    StandPatch:
+      type: object
+      properties:
+        name: { type: string, minLength: 1, maxLength: 64 }
+        labels: { type: object, additionalProperties: { type: string } }
+    StandMachine:
+      type: object
+      required: [name, labels, agent]
+      properties:
+        name: { type: string, description: The machine's name in the stand — the agent's name in Graphene. }
+        labels: { type: object, additionalProperties: { type: string } }
+        agent: { type: boolean, description: The agent is installed and connected. }
+        ip: { type: string }
+        facts: { $ref: '#/components/schemas/PackMachineFacts' }
+        calib: { $ref: '#/components/schemas/PackCalib' }
+        services:
+          type: array
+          description: The service containers the stand keeps on it.
+          items: { $ref: '#/components/schemas/StandService' }
+    StandService:
+      type: object
+      required: [name, key, image]
+      properties:
+        name: { type: string }
+        key: { type: string, description: The service's key in the package that deployed it. }
+        image: { type: string }
+        ports: { type: array, items: { type: integer } }
+    StandRelease:
+      type: object
+      required: [forget]
+      properties:
+        forget: { type: boolean, description: "Forget the dirt too: the stand is free, not dirty." }
+    StandMachines:
+      type: object
+      required: [machines]
+      properties:
+        machines:
+          type: array
+          minItems: 1
+          items: { $ref: '#/components/schemas/StandSSHMachine' }
+    StandSSHMachine:
+      type: object
+      required: [name, address, user, key_secret]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 64 }
+        address: { type: string, description: host:port }
+        user: { type: string }
+        key_secret: { type: string, description: The Graphene secret holding the private key. }
+        host_key: { type: string, description: The machine's public host key; or trust the first one seen. }
+        trust_first_host_key: { type: boolean }
+    StandDeploy:
+      type: object
+      required: [test]
+      properties:
+        test: { type: string, description: owner/name@vN/<version>/<key> }
+        inputs: { type: object, additionalProperties: true }
+        profile_id: { type: string, format: uuid }
+    StandRun:
+      type: object
+      required: [run_id]
+      properties:
+        run_id: { type: string, format: uuid }

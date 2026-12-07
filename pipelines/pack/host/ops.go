@@ -86,15 +86,65 @@ func (h *Host) Evaluate(ctx context.Context, closure Closure, pkg version.Module
 		return nil, err
 	}
 
+	// The stands of every test come first: the checks of one test read the
+	// declarations of its package's others, which share the sources.
+	type prepared struct {
+		test  *abi.Test
+		stand *abi.Stand
+	}
+
+	all := make([]prepared, 0, len(tests))
 	for _, test := range tests {
 		thread.SetLocal(currentModuleKey, pkg.String())
 		thread.SetLocal(currentFileKey, filepath.Base(test.Module))
-		h.evalTest(ctx, thread, test, sources, locales, res)
+		all = append(all, prepared{test, h.prepareTest(thread, test, res)})
 	}
 
-	res.Diagnostics = check.Sort(res.Diagnostics)
+	for i, own := range all {
+		thread.SetLocal(currentModuleKey, pkg.String())
+		thread.SetLocal(currentFileKey, filepath.Base(own.test.Module))
+
+		others := make([]*abi.Stand, 0, len(all))
+		for j, other := range all {
+			if j != i && other.stand != nil {
+				others = append(others, other.stand)
+			}
+		}
+
+		res.Diagnostics = append(res.Diagnostics, check.Run(ctx, check.Input{
+			Test: own.test, PackageTests: tests, PackageStands: others, Sources: sources, Locales: locales,
+			Stand: own.stand, PreRelease: own.test.Pack.PreRelease(), LogsQL: h.LogsQL,
+		})...)
+	}
+
+	res.Diagnostics = dedupe(check.Sort(res.Diagnostics))
 
 	return res, nil
+}
+
+// dedupe drops a diagnostic another test of the package already reported:
+// the package-wide checks read the same sources for each of them.
+func dedupe(diags []check.Diagnostic) []check.Diagnostic {
+	type place struct {
+		code, file, message string
+		line, col           int
+	}
+
+	seen := make(map[place]struct{}, len(diags))
+	kept := diags[:0]
+
+	for _, diag := range diags {
+		at := place{diag.Code, diag.File, diag.Message, diag.Line, diag.Col}
+		if _, dup := seen[at]; dup {
+			continue
+		}
+
+		seen[at] = struct{}{}
+
+		kept = append(kept, diag)
+	}
+
+	return kept
 }
 
 // evalPack runs pack.star and checks the manifest against the package;
@@ -214,42 +264,31 @@ func (h *Host) evalExports(
 	return tests, thread, nil
 }
 
-// evalTest prepares one test: form, manifest, stand on reference inputs,
-// expected durations, publication checks (the LogsQL ones ask VictoriaLogs
-// under ctx).
-func (h *Host) evalTest(
-	ctx context.Context, thread *starlark.Thread, test *abi.Test, sources map[string]string,
-	locales map[string]map[string]string, res *EvalResult,
-) {
+// prepareTest readies one test for the checks: its form, its stand on the
+// reference inputs and its expected durations. The stand is nil when the
+// test declares none, has a required input or failed to evaluate (the
+// diagnostic says why); such a test is declared when it has a required
+// input, and the static checks still run.
+func (h *Host) prepareTest(thread *starlark.Thread, test *abi.Test, res *EvalResult) *abi.Stand {
 	inputs, ok := h.formOf(test, res)
 	if !ok {
 		// A required input is filled in at launch; the form's defaults and
-		// the stand on them are checked when the inputs are known. The
-		// static checks still run.
+		// the stand on them are checked when the inputs are known.
 		if decl.HasRequired(test) {
-			diags := check.Run(ctx, check.Input{
-				Test: test, Sources: sources, Locales: locales, Stand: nil, PreRelease: test.Pack.PreRelease(),
-				LogsQL: h.LogsQL,
-			})
-			res.Diagnostics = append(res.Diagnostics, diags...)
 			h.declare(test, res)
 		}
 
-		return
+		return nil
 	}
 
 	stand := h.standOf(thread, test, inputs, res)
 	if !h.checkExpected(thread, test, inputs, res) {
-		return
+		return nil
 	}
 
-	diags := check.Run(ctx, check.Input{
-		Test: test, Sources: sources, Locales: locales, Stand: stand, PreRelease: test.Pack.PreRelease(),
-		LogsQL: h.LogsQL,
-	})
-	res.Diagnostics = append(res.Diagnostics, diags...)
-
 	h.declare(test, res)
+
+	return stand
 }
 
 // declare completes every test a file exports: its pack (from the
@@ -321,7 +360,7 @@ func (h *Host) standOf(thread *starlark.Thread, test *abi.Test, inputs starlark.
 		return nil
 	}
 
-	env, err := decl.Env(referenceProvider, referenceProfile, referenceRegion, nil)
+	env, err := decl.Env(referenceProvider, referenceProfile, referenceRegion, "", nil)
 	if err != nil {
 		res.fail(err)
 
@@ -453,6 +492,47 @@ type TestCase struct {
 	OK     bool   `json:"ok"`
 	Error  string `json:"error,omitempty"`
 	Detail string `json:"detail,omitempty"`
+	// DurationMS is how long the case ran, by the host's clock.
+	DurationMS int64 `json:"duration_ms"`
+}
+
+// selectorSeparator joins a file and a case name in a selector.
+const selectorSeparator = "::"
+
+// Selection names the test cases a run executes: a whole *_test.star
+// ("x_test.star") or one case of it ("x_test.star::test_name"). Empty runs
+// every case of the package.
+type Selection []string
+
+// file reports whether any case of a test file is selected.
+func (s Selection) file(name string) bool {
+	if len(s) == 0 {
+		return true
+	}
+
+	for _, selector := range s {
+		file, _, _ := strings.Cut(selector, selectorSeparator)
+		if file == name {
+			return true
+		}
+	}
+
+	return false
+}
+
+// has reports whether a case is selected.
+func (s Selection) has(file, name string) bool {
+	if len(s) == 0 {
+		return true
+	}
+
+	for _, selector := range s {
+		if selector == file || selector == file+selectorSeparator+name {
+			return true
+		}
+	}
+
+	return false
 }
 
 // TestResult is what TestPackage found.
@@ -461,10 +541,13 @@ type TestResult struct {
 	Diagnostics []check.Diagnostic `json:"diagnostics,omitempty"`
 }
 
-// TestPackage runs every *_test.star of the package with @testing. Root
-// is where golden files live (the package's directory); empty writes the
-// package's files to a temporary directory.
-func (h *Host) TestPackage(ctx context.Context, closure Closure, pkg version.Module, root string) (*TestResult, error) {
+// TestPackage runs the selected cases of the package's *_test.star with
+// @testing (every case when the selection is empty). Root is where golden
+// files live (the package's directory); empty writes the package's files
+// to a temporary directory.
+func (h *Host) TestPackage(
+	ctx context.Context, closure Closure, pkg version.Module, root string, selection Selection,
+) (*TestResult, error) {
 	h.reset()
 
 	if err := validateClosure(closure); err != nil {
@@ -504,7 +587,7 @@ func (h *Host) TestPackage(ctx context.Context, closure Closure, pkg version.Mod
 		root = dir
 	}
 
-	return h.runTestFiles(ctx, closure, pkg, mod, root, res)
+	return h.runTestFiles(ctx, closure, pkg, mod, root, selection, res)
 }
 
 // materialize writes the package's files into a fresh directory; the
@@ -547,7 +630,8 @@ func materialize(mod *Module) (string, func(), error) {
 // runTestFiles runs every *_test.star of the package: each test_*
 // function of a file is one case.
 func (h *Host) runTestFiles(
-	ctx context.Context, closure Closure, pkg version.Module, mod *Module, root string, res *TestResult,
+	ctx context.Context, closure Closure, pkg version.Module, mod *Module, root string,
+	selection Selection, res *TestResult,
 ) (*TestResult, error) {
 	module, err := builtins.Module(h.Reg, testing.Impls(), abi.ModTesting)
 	if err != nil {
@@ -555,7 +639,7 @@ func (h *Host) runTestFiles(
 	}
 
 	for _, file := range sortedPaths(mod.Files) {
-		if !strings.HasSuffix(file, "_test.star") {
+		if !strings.HasSuffix(file, "_test.star") || !selection.file(file) {
 			continue
 		}
 
@@ -578,7 +662,7 @@ func (h *Host) runTestFiles(
 
 		for _, name := range sortedKeys(globals) {
 			fn, isFn := globals[name].(*starlark.Function)
-			if isFn && strings.HasPrefix(name, "test_") {
+			if isFn && strings.HasPrefix(name, "test_") && selection.has(file, name) {
 				res.Tests = append(res.Tests, h.runCase(thread, file, name, fn))
 			}
 		}
@@ -592,7 +676,10 @@ func (h *Host) runTestFiles(
 func (h *Host) runCase(thread *starlark.Thread, file, name string, fn *starlark.Function) TestCase {
 	tc := TestCase{File: file, Name: name, Line: int(fn.Position().Line)}
 
+	start := h.Clock()
 	_, err := starlark.Call(thread, fn, nil, nil)
+	tc.DurationMS = h.Clock().Sub(start).Milliseconds()
+
 	if err != nil {
 		tc.Error = err.Error()
 

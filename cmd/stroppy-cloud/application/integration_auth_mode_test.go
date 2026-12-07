@@ -48,12 +48,19 @@ func TestE2EAuthModeAgreement(t *testing.T) {
 
 			var cfg struct {
 				Auth struct {
-					Mode string `json:"mode"`
+					Mode   string `json:"mode"`
+					Kratos struct {
+						PublicURL string `json:"public_url"`
+					} `json:"kratos"`
 				} `json:"auth"`
 			}
 			e.want(e.req(http.MethodGet, "/api/v1/public/config", nil, ""), http.StatusOK, &cfg)
 			if cfg.Auth.Mode != c.mode {
 				t.Fatalf("public config: mode %q, want %q", cfg.Auth.Mode, c.mode)
+			}
+
+			if got := cfg.Auth.Kratos.PublicURL != ""; got != c.proxy {
+				t.Fatalf("public Kratos address present: %v, want %v (mode %q)", got, c.proxy, c.mode)
 			}
 
 			// The proxy is mounted exactly when the config says kratos: a

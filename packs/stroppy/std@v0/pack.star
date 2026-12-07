@@ -5,5 +5,6 @@ pack(
     name = "stroppy/std",
     version = "0.12.0",
     abi = 1,
-    exports = ["stroppy.star", "pages.star"],
+    description = "Helpers of the benchmark domain over the core primitives: stroppy images, arguments, progress and the common run table columns.",
+    exports = ["stroppy.star", "pages.star", "workload.star", "haproxy.star"],
 )

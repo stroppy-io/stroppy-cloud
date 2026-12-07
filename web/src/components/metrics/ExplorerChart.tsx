@@ -1,12 +1,6 @@
 import type { RunMetricSeries } from '@api/types'
 import { css, cx } from '@emotion/css'
-import {
-  formattedValueToString,
-  type GrafanaTheme2,
-  getValueFormat,
-  LoadingState,
-  type TimeRange,
-} from '@grafana/data'
+import { type GrafanaTheme2, LoadingState, type TimeRange } from '@grafana/data'
 import {
   Alert,
   Icon,
@@ -23,6 +17,7 @@ import {
   useTheme2,
 } from '@grafana/ui'
 import { seriesToFrames } from '@helpers/dataframe'
+import { formatMetric } from '@helpers/format'
 import {
   type ExplorerAgg,
   type ExplorerFn,
@@ -133,9 +128,7 @@ export function ExplorerChart({
   const [hidden, setHidden] = useState<Set<string>>(new Set())
   const fn: ExplorerFn = data?.fn ?? pick.fn ?? 'value'
   const unit = unitOf(pick.name, fn)
-  const format = useMemo(() => getValueFormat(unit ?? 'short'), [unit])
-  const fmt = (v: number | undefined) =>
-    v === undefined || Number.isNaN(v) ? '—' : formattedValueToString(format(v, 2))
+  const fmt = (value: number | undefined) => formatMetric(value, unit ?? 'short', 2)
 
   const rows = useMemo(
     () => (data?.series ?? []).map((s) => ({ ...s, label: seriesLabel(s, pick.name) })),

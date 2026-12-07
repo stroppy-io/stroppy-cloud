@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/google/uuid"
+
 	"github.com/gopherex/xlog"
 
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/auth"
@@ -124,6 +125,14 @@ const (
 // Without Kratos, development tokens are dev mode. Without either, nothing
 // can sign in and the verifier chain refuses everything (the installation
 // is misconfigured; the start-up log says it).
+func (mode authMode) publicKratosURL(url string) string {
+	if mode.Mode != "kratos" {
+		return ""
+	}
+
+	return url
+}
+
 func resolveAuthMode(kratosConfig AuthConfig, devConfig DevConfig) authMode {
 	mode := authMode{}
 

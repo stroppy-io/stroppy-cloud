@@ -201,31 +201,37 @@ func (a *Application) httpHandler(verifier api.Verifier) (http.Handler, error) {
 		a.authMode = mode
 	}
 	handler := api.New(api.Deps{
-		Profiles:  a.services.Profiles,
-		Tenants:   a.services.Tenants,
-		Tokens:    a.services.Tokens,
-		Audit:     a.services.Audit,
-		Settings:  a.services.Settings,
-		Providers: a.services.Providers,
-		Webhooks:  a.services.Webhooks,
-		Catalog:   a.services.Catalog,
-		Library:   a.services.Library,
-		Runs:      a.services.Runs,
-		Suites:    a.services.Suites,
-		Schedules: a.services.Schedules,
-		Shares:    a.services.Shares,
-		Compare:   a.services.Compare,
-		Rating:    a.services.Rating,
-		Admin:     a.services.Admin,
-		Examples:  a.services.Examples,
-		Observe:   a.services.Observe,
-		Shell:     a.services.Shell,
-		Packages:  a.services.Packs,
+		Profiles:    a.services.Profiles,
+		Tenants:     a.services.Tenants,
+		Tokens:      a.services.Tokens,
+		Audit:       a.services.Audit,
+		Settings:    a.services.Settings,
+		Providers:   a.services.Providers,
+		Webhooks:    a.services.Webhooks,
+		Catalog:     a.services.Catalog,
+		Library:     a.services.Library,
+		Runs:        a.services.Runs,
+		Suites:      a.services.Suites,
+		Schedules:   a.services.Schedules,
+		Shares:      a.services.Shares,
+		Compare:     a.services.Compare,
+		Rating:      a.services.Rating,
+		Admin:       a.services.Admin,
+		Observe:     a.services.Observe,
+		Shell:       a.services.Shell,
+		Packages:    a.services.Packs,
+		PackPages:   a.services.PackPages,
+		PackLibrary: a.services.PackLibrary,
+		Queries:     a.services.Queries,
+		PackRating:  a.services.PackRating,
+
+		Stands:    a.services.Stands,
+		StandRuns: a.services.StandRuns,
 		LogsQL:    a.services.LogsQL,
 		Live:      a.services.Projector,
 		Schemas:   a.services.Schemas,
 		Public: api.PublicConfig{
-			AuthMode: mode.Mode, KratosPublicURL: a.cfg.Auth.KratosPublicURL,
+			AuthMode: mode.Mode, KratosPublicURL: mode.publicKratosURL(a.cfg.Auth.KratosPublicURL),
 			TenantCreation: "anyone", PublicRating: true, Examples: true, DemoReportURL: a.cfg.DemoReportURL,
 			EmbedOrigins: a.cfg.HTTP.PublicCORSOrigins,
 		},
@@ -259,7 +265,7 @@ func (a *Application) httpHandler(verifier api.Verifier) (http.Handler, error) {
 	// The proxy follows the auth mode: mounted whenever Kratos is the
 	// sign-in, development tokens beside it or not.
 	return transport.New(transport.Deps{
-		API:            api.AcceptMiddleware(apiServer),
+		API:            api.RetryAfter(api.AcceptMiddleware(apiServer)),
 		WS:             socket,
 		LSP:            a.lspDoor(verifier, handler),
 		KratosUpstream: mode.KratosUpstream,
@@ -283,7 +289,7 @@ func (a *Application) publicConfig() http.Handler {
 	}
 	body, _ := json.Marshal(map[string]any{ //nolint:errcheck // static map
 		"auth_mode": mode.Mode,
-		"kratos":    map[string]string{"public_url": a.cfg.Auth.KratosPublicURL},
+		"kratos":    map[string]string{"public_url": mode.publicKratosURL(a.cfg.Auth.KratosPublicURL)},
 		"version":   map[string]string{"version": buildVersion(), "commit": buildCommit()},
 	})
 	return http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {

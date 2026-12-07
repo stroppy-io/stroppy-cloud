@@ -6,8 +6,9 @@ import (
 	"sync"
 
 	"github.com/google/uuid"
-	"github.com/gopherex/xlog"
 	"github.com/ogen-go/ogen/middleware"
+
+	"github.com/gopherex/xlog"
 
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/auth"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/profile"

@@ -77,6 +77,18 @@ registry, CLI `stroppy-cloud pack new|test|publish`. Ядро не знает
 `pipelines/pack/abi`; новое значение словаря `PackCheckCode` = правка
 `pipelines/pack/check.Codes`, enum контракта и локалей.
 
+Каждый тест, который запускал v0.7, — пакетный тест. Оракул объёма —
+старый каталог: `internal/domain/compile/parity_matrix_test.go` требует,
+чтобы каждая клетка «kind × протокол × скрипт», которую каталог пускает хотя
+бы на одной версии и топологии, была названа в `workloadTests` (220 клеток,
+247 тестов `packs/stroppy`), чтобы каждый пакет проходил проверки публикации
+без ошибок и чтобы языки пакета называли одни ключи. Новый kind или скрипт
+без пакетного теста и тест вне матрицы падают здесь. Паритет со старым
+компилятором — стенды на каждой версии каталога и каждая нагрузка на каждом
+движке (`docs/packs.md`, «Parity with the old compiler»). Тексты пакетов —
+на обоих языках обычными словами: название теста — «что на чём»
+(`TPC-B on MariaDB`, «TPC-B на MariaDB»).
+
 ## Generated code — не править руками
 
 `internal/oas/*` (ogen), `web/src/api/schema.d.ts` (openapi-typescript),

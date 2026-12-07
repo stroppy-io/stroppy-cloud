@@ -1,5 +1,36 @@
 package catalog
 
+import "github.com/stroppy-io/stroppy-cloud/pipelines/spec"
+
+// What Yandex Cloud publishes of its disks, by type: the unit of size the
+// figures are given per, what a unit reads and writes, the ceilings of a
+// whole disk and what one virtual machine may take of it.
+const (
+	ssdUnitGB, ssdUnitReadIOPS, ssdUnitWriteIOPS = 32, 1000, 1000
+	ssdUnitReadMBps, ssdUnitWriteMBps            = 15, 15
+	ssdMaxReadIOPS, ssdMaxWriteIOPS              = 20000, 40000
+	ssdMaxReadMBps, ssdMaxWriteMBps              = 450, 450
+	ssdVMIOPSCPU, ssdVMMBpsCPU                   = 3500, 45
+
+	nrUnitGB, nrUnitReadIOPS, nrUnitWriteIOPS = 93, 28000, 5600
+	nrUnitReadMBps, nrUnitWriteMBps           = 110, 82
+	nrMaxReadIOPS, nrMaxWriteIOPS             = 75000, 75000
+	nrMaxReadMBps, nrMaxWriteMBps             = 1024, 1024
+	nrVMIOPSCPU, nrVMMBpsCPU                  = 10000, 100
+
+	ultraUnitGB, ultraUnitReadIOPS, ultraUnitWriteIOPS = 93, 28000, 5600
+	ultraUnitReadMBps, ultraUnitWriteMBps              = 110, 82
+	ultraMaxReadIOPS, ultraMaxWriteIOPS                = 75000, 40000
+	ultraMaxReadMBps, ultraMaxWriteMBps                = 1024, 1024
+	ultraVMIOPSCPU, ultraVMMBpsCPU                     = 10000, 100
+
+	hddUnitGB, hddUnitReadIOPS, hddUnitWriteIOPS = 256, 300, 300
+	hddUnitReadMBps, hddUnitWriteMBps            = 30, 30
+	hddMaxReadIOPS, hddMaxWriteIOPS              = 2000, 11000
+	hddMaxReadMBps, hddMaxWriteMBps              = 240, 240
+	hddVMIOPSCPU, hddVMMBpsCPU                   = 3500, 45
+)
+
 // providers is the v0 provider table: what the settings schemas offer,
 // plus the size table (system.sizes@1) per role family.
 //
@@ -17,12 +48,7 @@ func providers() []Provider {
 			SettingsSchema: "provider.yandex.settings@1", CredentialsSchema: "provider.yandex.credentials@1",
 			// In order of preference: multi-zone placement without explicit
 			// zones takes the profile's zone and the next ones from here.
-			Locations: []Named{
-				{ID: "ru-central1-d", Title: "ru-central1-d (recommended)"},
-				{ID: "ru-central1-e", Title: "ru-central1-e"},
-				{ID: "ru-central1-a", Title: "ru-central1-a"},
-				{ID: "ru-central1-b", Title: "ru-central1-b"},
-			},
+			Locations: yandexLocations(),
 			Platforms: []Named{
 				{ID: "standard-v3", Title: "Intel Ice Lake (standard-v3)"},
 				{ID: "standard-v2", Title: "Intel Cascade Lake (standard-v2)"},
@@ -30,10 +56,34 @@ func providers() []Provider {
 				{ID: "highfreq-v3", Title: "Intel Ice Lake compute-optimized (highfreq-v3)"},
 			},
 			DiskTypes: []DiskType{
-				{ID: "network-ssd", Title: "Network SSD", MinGB: 4, StepGB: 4, Perf: DiskPerf{UnitGB: 32, ReadIOPSPerUnit: 1000, WriteIOPSPerUnit: 1000, ReadMBpsPerUnit: 15, WriteMBpsPerUnit: 15, MaxReadIOPS: 20000, MaxWriteIOPS: 40000, MaxReadMBps: 450, MaxWriteMBps: 450, VMIOPSPerCPU: 3500, VMMBpsPerCPU: 45}},
-				{ID: "network-ssd-nonreplicated", Title: "Non-replicated SSD", MinGB: 93, StepGB: 93, Perf: DiskPerf{UnitGB: 93, ReadIOPSPerUnit: 28000, WriteIOPSPerUnit: 5600, ReadMBpsPerUnit: 110, WriteMBpsPerUnit: 82, MaxReadIOPS: 75000, MaxWriteIOPS: 75000, MaxReadMBps: 1024, MaxWriteMBps: 1024, VMIOPSPerCPU: 10000, VMMBpsPerCPU: 100}},
-				{ID: "network-ssd-io-m3", Title: "Ultra high-speed SSD (io-m3)", MinGB: 93, StepGB: 93, Perf: DiskPerf{UnitGB: 93, ReadIOPSPerUnit: 28000, WriteIOPSPerUnit: 5600, ReadMBpsPerUnit: 110, WriteMBpsPerUnit: 82, MaxReadIOPS: 75000, MaxWriteIOPS: 40000, MaxReadMBps: 1024, MaxWriteMBps: 1024, VMIOPSPerCPU: 10000, VMMBpsPerCPU: 100}},
-				{ID: "network-hdd", Title: "Network HDD", MinGB: 4, StepGB: 4, Perf: DiskPerf{UnitGB: 256, ReadIOPSPerUnit: 300, WriteIOPSPerUnit: 300, ReadMBpsPerUnit: 30, WriteMBpsPerUnit: 30, MaxReadIOPS: 2000, MaxWriteIOPS: 11000, MaxReadMBps: 240, MaxWriteMBps: 240, VMIOPSPerCPU: 3500, VMMBpsPerCPU: 45}},
+				yandexDiskType(spec.YandexDiskSSD, "Network SSD", DiskPerf{
+					UnitGB: ssdUnitGB, ReadIOPSPerUnit: ssdUnitReadIOPS, WriteIOPSPerUnit: ssdUnitWriteIOPS,
+					ReadMBpsPerUnit: ssdUnitReadMBps, WriteMBpsPerUnit: ssdUnitWriteMBps,
+					MaxReadIOPS: ssdMaxReadIOPS, MaxWriteIOPS: ssdMaxWriteIOPS,
+					MaxReadMBps: ssdMaxReadMBps, MaxWriteMBps: ssdMaxWriteMBps,
+					VMIOPSPerCPU: ssdVMIOPSCPU, VMMBpsPerCPU: ssdVMMBpsCPU,
+				}),
+				yandexDiskType(spec.YandexDiskNonreplicated, "Non-replicated SSD", DiskPerf{
+					UnitGB: nrUnitGB, ReadIOPSPerUnit: nrUnitReadIOPS, WriteIOPSPerUnit: nrUnitWriteIOPS,
+					ReadMBpsPerUnit: nrUnitReadMBps, WriteMBpsPerUnit: nrUnitWriteMBps,
+					MaxReadIOPS: nrMaxReadIOPS, MaxWriteIOPS: nrMaxWriteIOPS,
+					MaxReadMBps: nrMaxReadMBps, MaxWriteMBps: nrMaxWriteMBps,
+					VMIOPSPerCPU: nrVMIOPSCPU, VMMBpsPerCPU: nrVMMBpsCPU,
+				}),
+				yandexDiskType(spec.YandexDiskUltra, "Ultra high-speed SSD (io-m3)", DiskPerf{
+					UnitGB: ultraUnitGB, ReadIOPSPerUnit: ultraUnitReadIOPS, WriteIOPSPerUnit: ultraUnitWriteIOPS,
+					ReadMBpsPerUnit: ultraUnitReadMBps, WriteMBpsPerUnit: ultraUnitWriteMBps,
+					MaxReadIOPS: ultraMaxReadIOPS, MaxWriteIOPS: ultraMaxWriteIOPS,
+					MaxReadMBps: ultraMaxReadMBps, MaxWriteMBps: ultraMaxWriteMBps,
+					VMIOPSPerCPU: ultraVMIOPSCPU, VMMBpsPerCPU: ultraVMMBpsCPU,
+				}),
+				yandexDiskType(spec.YandexDiskHDD, "Network HDD", DiskPerf{
+					UnitGB: hddUnitGB, ReadIOPSPerUnit: hddUnitReadIOPS, WriteIOPSPerUnit: hddUnitWriteIOPS,
+					ReadMBpsPerUnit: hddUnitReadMBps, WriteMBpsPerUnit: hddUnitWriteMBps,
+					MaxReadIOPS: hddMaxReadIOPS, MaxWriteIOPS: hddMaxWriteIOPS,
+					MaxReadMBps: hddMaxReadMBps, MaxWriteMBps: hddMaxWriteMBps,
+					VMIOPSPerCPU: hddVMIOPSCPU, VMMBpsPerCPU: hddVMMBpsCPU,
+				}),
 			},
 			Sizes: map[string]map[string]SizeSpec{
 				"db": {
@@ -130,4 +180,26 @@ func providers() []Provider {
 			},
 		},
 	}
+}
+
+func yandexDiskType(id, title string, perf DiskPerf) DiskType {
+	allocation := spec.YandexDiskAllocation(id)
+
+	return DiskType{ID: id, Title: title, MinGB: allocation.MinGB, StepGB: allocation.StepGB, Perf: perf}
+}
+
+func yandexLocations() []Named {
+	zones := spec.YandexZoneChoices()
+
+	locations := make([]Named, 0, len(zones))
+	for index, zone := range zones {
+		title := zone
+		if index == 0 {
+			title += " (recommended)"
+		}
+
+		locations = append(locations, Named{ID: zone, Title: title})
+	}
+
+	return locations
 }

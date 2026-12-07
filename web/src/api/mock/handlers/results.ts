@@ -1,7 +1,7 @@
 import type {
   Comparison,
+  LibraryRun,
   RatingEntry,
-  Run,
   RunEvent,
   RunMetrics,
   Schemas,
@@ -31,7 +31,7 @@ const PERIOD_DAYS: Record<string, number> = { '7d': 7, '30d': 30, '90d': 90, '1y
 
 // Same keys as the server's rating query: the workload's scripts, and the
 // stand without its runner grouped by vCPU and memory.
-function scenarioOf(r: Run): string {
+function scenarioOf(r: LibraryRun): string {
   const scripts = new Set<string>()
   for (const seg of r.snapshot.workload.segments) {
     const script = (seg as { workload?: { script?: string } }).workload?.script
@@ -40,7 +40,7 @@ function scenarioOf(r: Run): string {
   return [...scripts].sort().join('+')
 }
 
-function hardwareOf(r: Run): Schemas['HardwareClass'] {
+function hardwareOf(r: LibraryRun): Schemas['HardwareClass'] {
   const groups = new Map<string, Schemas['HardwareClass']['machines'][number]>()
   for (const m of r.snapshot.machines ?? []) {
     if (m.role === 'runner' || !m.cpu || !m.memory_gb) continue
@@ -234,7 +234,7 @@ route('GET', '/api/v1/t/:slug/dashboard', ({ store, params }) => {
   const t = store.tenant(params.slug)
   if (!t) return notFound('tenant')
   const week = Date.now() - 7 * DAY
-  const inWeek = (r: Run) => new Date(r.finished_at ?? r.created_at).getTime() >= week
+  const inWeek = (r: LibraryRun) => new Date(r.finished_at ?? r.created_at).getTime() >= week
   const runs = t.runs
   const completed7 = runs.filter((r) => r.status === 'completed' && inWeek(r)).length
   const failed7 = runs.filter((r) => r.status === 'failed' && inWeek(r)).length
@@ -422,7 +422,7 @@ function renderConfig(values: Record<string, unknown>): string {
     .join('\n')
 }
 
-function configsOf(run: Run): SharedRun['configs'] {
+function configsOf(run: LibraryRun): SharedRun['configs'] {
   const out: NonNullable<SharedRun['configs']> = {}
   const eff = run.snapshot.effective_configs
   if (eff) {
@@ -487,7 +487,7 @@ function seriesFromLive(
   }
 }
 
-function topologyOf(t: TenantData, run: Run): TopologyPreview | undefined {
+function topologyOf(t: TenantData, run: LibraryRun): TopologyPreview | undefined {
   const db = t.databases.find((d) => d.name === run.snapshot.database_name)
   const preview = (db as { topology_preview?: TopologyPreview } | undefined)?.topology_preview
   if (preview) return preview
@@ -501,7 +501,7 @@ function topologyOf(t: TenantData, run: Run): TopologyPreview | undefined {
   }
 }
 
-function timelineOf(live: TenantData['runLive'][string] | undefined, run: Run): RunEvent[] {
+function timelineOf(live: TenantData['runLive'][string] | undefined, run: LibraryRun): RunEvent[] {
   if (live?.events.length) return live.events
   const out: RunEvent[] = []
   if (run.started_at)
@@ -522,7 +522,12 @@ function timelineOf(live: TenantData['runLive'][string] | undefined, run: Run): 
   return out
 }
 
-function sharedRun(store: MockStore, t: TenantData, run: Run, scope: Share['scope']): SharedRun {
+function sharedRun(
+  store: MockStore,
+  t: TenantData,
+  run: LibraryRun,
+  scope: Share['scope']
+): SharedRun {
   const live = t.runLive[run.id]
   const withMetrics = scope === 'metrics' || scope === 'configs'
   const withConfigs = scope === 'configs'
@@ -580,7 +585,7 @@ function snapshotOf(store: MockStore, t: TenantData, share: Share): SnapshotResu
     if (!sr) return { err: notFound('shared suite run') }
     const cells = sr.cells
       .map((c) => t.runs.find((r) => r.id === c.run?.id))
-      .filter((r): r is Run => !!r)
+      .filter((r): r is LibraryRun => !!r)
       .map((r) => sharedRun(store, t, r, 'overview'))
     const keys = ['tps', 'latency_p99_ms', 'errors']
     const summary: Schemas['SuiteRunSummary'] = {

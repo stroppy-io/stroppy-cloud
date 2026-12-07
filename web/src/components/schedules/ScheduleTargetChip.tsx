@@ -20,10 +20,12 @@ export function ScheduleTargetChip({ target }: { target: Schedule['target'] }) {
         <AppLink to="/t/$slug/library/tests/$id" params={{ slug, id: target.id }} plain>
           {target.name ?? target.id}
         </AppLink>
-      ) : (
+      ) : target.kind === 'suite' ? (
         <AppLink to="/t/$slug/suites/$id" params={{ slug, id: target.id }} plain>
           {target.name ?? target.id}
         </AppLink>
+      ) : (
+        (target.name ?? target.id)
       )}
     </Stack>
   )

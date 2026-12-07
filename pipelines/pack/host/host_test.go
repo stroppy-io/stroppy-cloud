@@ -300,7 +300,7 @@ func TestLimits(t *testing.T) {
 func TestTestPackage(t *testing.T) {
 	t.Parallel()
 	h := New(nil, DefaultLimits(), nil)
-	res, err := h.TestPackage(context.Background(), closure(t), pkg(), "")
+	res, err := h.TestPackage(context.Background(), closure(t), pkg(), "", nil)
 	require.NoError(t, err)
 	require.Empty(t, res.Diagnostics, "%v", res.Diagnostics)
 	byName := map[string]TestCase{}
@@ -319,7 +319,7 @@ func TestTestPackage(t *testing.T) {
 	root := t.TempDir()
 	require.NoError(t, os.MkdirAll(filepath.Join(root, "testdata"), 0o755))
 	require.NoError(t, os.WriteFile(filepath.Join(root, "testdata", "stand.json"), []byte("{}"), 0o644))
-	res, err = h.TestPackage(context.Background(), closure(t), pkg(), root)
+	res, err = h.TestPackage(context.Background(), closure(t), pkg(), root, nil)
 	require.NoError(t, err)
 	for _, tc := range res.Tests {
 		if tc.Name == "test_golden" {
@@ -329,12 +329,58 @@ func TestTestPackage(t *testing.T) {
 	}
 }
 
+func TestTestPackageSelection(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name      string
+		selection Selection
+		want      []string
+	}{
+		{name: "every case", selection: nil, want: []string{"test_broken", "test_fails", "test_golden", "test_stand_two_nodes"}},
+		{name: "one file", selection: Selection{"x_test.star"}, want: []string{"test_broken", "test_fails", "test_golden", "test_stand_two_nodes"}},
+		{name: "one case", selection: Selection{"x_test.star::test_broken"}, want: []string{"test_broken"}},
+		{name: "two cases", selection: Selection{"x_test.star::test_fails", "x_test.star::test_golden"}, want: []string{"test_fails", "test_golden"}},
+		{name: "another file", selection: Selection{"y_test.star"}, want: nil},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			h := New(nil, DefaultLimits(), nil)
+			res, err := h.TestPackage(context.Background(), closure(t), pkg(), "", tc.selection)
+			require.NoError(t, err)
+			var got []string
+			for _, run := range res.Tests {
+				got = append(got, run.Name)
+			}
+			require.ElementsMatch(t, tc.want, got)
+		})
+	}
+}
+
+func TestTestPackageDuration(t *testing.T) {
+	t.Parallel()
+	h := New(nil, DefaultLimits(), nil)
+	// Each reading of the clock is 7 ms after the previous one: a case
+	// lasts exactly one step.
+	at := time.Unix(0, 0)
+	h.Clock = func() time.Time {
+		at = at.Add(7 * time.Millisecond)
+
+		return at
+	}
+	res, err := h.TestPackage(context.Background(), closure(t), pkg(), "", Selection{"x_test.star::test_broken"})
+	require.NoError(t, err)
+	require.Len(t, res.Tests, 1)
+	require.Equal(t, int64(7), res.Tests[0].DurationMS)
+}
+
 func TestTestPackageBroken(t *testing.T) {
 	t.Parallel()
 	h := New(nil, DefaultLimits(), nil)
 	c := closure(t)
 	c[pkg().String()].Files["x_test.star"] = file(t, "load(\"nope.star\", \"x\")")
-	res, err := h.TestPackage(context.Background(), c, pkg(), "")
+	res, err := h.TestPackage(context.Background(), c, pkg(), "", nil)
 	require.NoError(t, err)
 	require.Len(t, res.Diagnostics, 1)
 	require.Equal(t, check.CodeEvalFailed, res.Diagnostics[0].Code)
@@ -387,4 +433,14 @@ func TestSyntaxErrorPosition(t *testing.T) {
 	require.Equal(t, 1, position.Line)
 	require.Positive(t, position.Col)
 	require.Equal(t, check.CodeEvalFailed, position.Code)
+}
+
+// A diagnostic names the file the editor opens, whatever place in the
+// closure the file was executed under.
+func TestBareStack(t *testing.T) {
+	t.Parallel()
+
+	stack := "\tFile \"acme/x@0.1.0/x.star\", line 4, in run\n\tFile \"stroppy/std@0.12.0/stroppy.star\", line 2, in release\n"
+	require.Equal(t, "\tFile \"x.star\", line 4, in run\n\tFile \"stroppy.star\", line 2, in release\n", bareStack(stack))
+	require.Equal(t, "\tFile \"r.star\", line 1, in <toplevel>\n", bareStack("\tFile \"r.star\", line 1, in <toplevel>\n"))
 }

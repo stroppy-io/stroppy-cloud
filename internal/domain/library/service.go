@@ -10,14 +10,13 @@ import (
 
 	"github.com/google/uuid"
 
-	pipelinespec "github.com/stroppy-io/stroppy-cloud/pipelines/spec"
-
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/audit"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/auth"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/catalog"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/dbkind"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/errs"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/topology"
+	pipelinespec "github.com/stroppy-io/stroppy-cloud/pipelines/spec"
 )
 
 // Service is the library use cases.

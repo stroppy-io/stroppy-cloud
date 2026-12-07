@@ -120,9 +120,11 @@ type ObjectType struct {
 
 // Attr is an attribute of an object type.
 type Attr struct {
-	Name   string
-	Type   *Type
-	Doc    string
+	Name string
+	Type *Type
+	Doc  string
+	// Params are a method's parameters by name (the editor renders them).
+	Params []Param
 	Method bool
 }
 
@@ -133,7 +135,7 @@ func Method(name string, params []Param, result *Type, doc string) *Attr {
 		types[i] = p.Type
 	}
 
-	return &Attr{Name: name, Type: Fn(types, result), Doc: doc, Method: true}
+	return &Attr{Name: name, Type: Fn(types, result), Doc: doc, Params: params, Method: true}
 }
 
 // Field builds a data attribute.

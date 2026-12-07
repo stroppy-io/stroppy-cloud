@@ -1,0 +1,240 @@
+paths:
+  /api/v1/t/{slug}/queries:
+    parameters: [{ $ref: '#/components/parameters/slug' }]
+    get:
+      operationId: listQueries
+      tags: [Queries]
+      summary: The tenant's saved queries, newest first.
+      responses:
+        '200':
+          description: The saved queries.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PackQueryList' }
+        default: { $ref: '#/components/responses/Problem' }
+    post:
+      operationId: createQuery
+      tags: [Queries]
+      summary: Save a query.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PackQueryWrite' }
+      responses:
+        '201': { $ref: '#/components/responses/PackQuery' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/t/{slug}/queries:measures:
+    get:
+      operationId: listQueryMeasures
+      tags: [Queries]
+      summary: The measures the tenant's completed runs recorded, each with a test that recorded it.
+      parameters: [{ $ref: '#/components/parameters/slug' }]
+      responses:
+        '200':
+          description: The measures.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/PackQueryMeasure' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/t/{slug}/queries:catalog:
+    post:
+      operationId: describeQuery
+      tags: [Queries]
+      summary: >-
+        What the builder offers for a measure: the launch inputs that are no
+        secrets and the labels its rows carry, and the values of the given
+        dimensions with the rows behind each.
+      parameters: [{ $ref: '#/components/parameters/slug' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PackQueryLook' }
+      responses:
+        '200':
+          description: The catalog.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PackQueryCatalog' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/t/{slug}/queries:execute:
+    post:
+      operationId: executeQuery
+      tags: [Queries]
+      summary: >-
+        Answer a query over the tenant's completed runs: one row per
+        combination of its columns' values, the best first. A query over more
+        rows than one answer is built from is refused, never read in part.
+      parameters: [{ $ref: '#/components/parameters/slug' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PackQuerySpec' }
+      responses:
+        '200':
+          description: The answer.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PackQueryResult' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/t/{slug}/queries/{id}:
+    parameters: [{ $ref: '#/components/parameters/slug' }, { $ref: '#/components/parameters/id' }]
+    get:
+      operationId: getQuery
+      tags: [Queries]
+      responses:
+        '200': { $ref: '#/components/responses/PackQuery' }
+        default: { $ref: '#/components/responses/Problem' }
+    put:
+      operationId: replaceQuery
+      tags: [Queries]
+      summary: Replace a saved query's name, description and spec.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PackQueryWrite' }
+      responses:
+        '200': { $ref: '#/components/responses/PackQuery' }
+        default: { $ref: '#/components/responses/Problem' }
+    delete:
+      operationId: deleteQuery
+      tags: [Queries]
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        default: { $ref: '#/components/responses/Problem' }
+components:
+  responses:
+    PackQuery:
+      description: The saved query.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/PackQuery' }
+  schemas:
+    PackQuerySpec:
+      type: object
+      additionalProperties: false
+      required: [measure, aggregate, window]
+      properties:
+        measure: { type: string, pattern: '^[a-z][a-z0-9_]*$', description: The measure the answer is built of. }
+        test: { type: string, pattern: '^[a-z][a-z0-9_]*$', description: Only the runs of this test, by its key. }
+        aggregate: { type: string, enum: [best, median, latest] }
+        window: { type: string, enum: [7d, 30d, 90d, 1y, all], description: The runs recorded inside the window, back from now. }
+        rows:
+          type: array
+          maxItems: 3
+          description: >-
+            The dimensions each answer row is one combination of, in the order
+            the columns show them. A dimension is a fact of the run — `test`,
+            `pack`, `version`, `class`, `hardware`, `origin`, `provider`,
+            `region` —, a label the measure recorded (`label.<key>`) or a
+            launch input that is no secret (`input.<key>`).
+          items: { type: string, pattern: '^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)?$' }
+        where:
+          type: object
+          description: >-
+            The filters: a dimension and the values it may take. A run without
+            the fact is left out.
+          additionalProperties:
+            type: array
+            minItems: 1
+            maxItems: 50
+            items: { type: string, minLength: 1, maxLength: 256 }
+    PackQueryWrite:
+      type: object
+      required: [name, spec]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 128 }
+        description: { type: string, maxLength: 1024 }
+        spec: { $ref: '#/components/schemas/PackQuerySpec' }
+    PackQuery:
+      allOf:
+        - $ref: '#/components/schemas/PackQueryWrite'
+        - type: object
+          required: [id, created_at, updated_at]
+          properties:
+            id: { type: string, format: uuid }
+            created_at: { type: string, format: date-time }
+            updated_at: { type: string, format: date-time }
+    PackQueryList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/PackQuery' }
+    PackQueryMeasure:
+      type: object
+      required: [measure, test, rows]
+      properties:
+        measure: { type: string }
+        test: { type: string, description: A test that recorded the measure, by its key. }
+        unit: { type: string }
+        better: { type: string, enum: [higher, lower] }
+        rows: { type: integer, description: The recorded rows behind the measure. }
+    PackQueryLook:
+      type: object
+      additionalProperties: false
+      required: [measure, window, dimensions]
+      properties:
+        measure: { type: string }
+        test: { type: string }
+        window: { type: string, enum: [7d, 30d, 90d, 1y, all] }
+        dimensions:
+          type: array
+          maxItems: 6
+          description: The query's columns and its filters' dimensions, at most six.
+          items: { type: string }
+    PackQueryValue:
+      type: object
+      required: [value, rows]
+      properties:
+        value: { type: string }
+        rows: { type: integer }
+    PackQueryCatalog:
+      type: object
+      required: [measure, inputs, labels, values]
+      properties:
+        measure: { $ref: '#/components/schemas/PackQueryMeasure' }
+        inputs: { type: array, items: { type: string }, description: The launch inputs the rows carry, by key. }
+        labels: { type: array, items: { type: string }, description: The labels the rows carry, by key. }
+        values:
+          type: object
+          additionalProperties:
+            type: array
+            items: { $ref: '#/components/schemas/PackQueryValue' }
+        truncated: { type: boolean, description: A dimension had more values than are listed. }
+    PackQueryGroup:
+      type: object
+      required: [key, value, median, runs, last_run_at, run_id]
+      properties:
+        key:
+          type: object
+          additionalProperties: { type: string }
+          description: The group's value under each of the query's columns.
+        value: { type: number, description: The aggregate of the group's values. }
+        median: { type: number }
+        runs: { type: integer }
+        last_run_at: { type: string, format: date-time }
+        run_id: { type: string, format: uuid, description: The run that holds the value. }
+    PackQueryResult:
+      type: object
+      required: [measure, aggregate, columns, rows]
+      properties:
+        measure: { type: string }
+        test: { type: string }
+        unit: { type: string }
+        better: { type: string, enum: [higher, lower] }
+        aggregate: { type: string, enum: [best, median, latest] }
+        columns: { type: array, items: { type: string } }
+        rows:
+          type: array
+          items: { $ref: '#/components/schemas/PackQueryGroup' }

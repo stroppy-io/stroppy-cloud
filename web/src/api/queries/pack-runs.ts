@@ -1,0 +1,105 @@
+import { api, unwrap } from '@api/client'
+import type { Paths, Schemas } from '@api/types'
+import { queryOptions } from '@tanstack/react-query'
+import { keys } from './keys'
+
+type PagePath = '/api/v1/t/{slug}/runs/{id}/pages/{surface}:render'
+export type PackRunSurface = Paths[PagePath]['post']['parameters']['path']['surface']
+
+export const packRunQueries = {
+  page: (
+    slug: string,
+    id: string,
+    surface: PackRunSurface,
+    body: Schemas['PackRenderRequest'],
+    terminal: boolean
+  ) =>
+    queryOptions({
+      queryKey: [...keys.t(slug), 'runs', 'packPage', id, surface, terminal, body],
+      queryFn: ({ signal }) =>
+        unwrap(
+          api.POST('/api/v1/t/{slug}/runs/{id}/pages/{surface}:render', {
+            params: { path: { slug, id, surface } },
+            body,
+            signal,
+          })
+        ),
+    }),
+  // One list surface of many runs: the page once per pinned test, the frames
+  // per run. The key names every run, so a list of other runs is another query.
+  set: (
+    slug: string,
+    runs: readonly string[],
+    locale: Schemas['PackRenderRequest']['locale'],
+    live: boolean
+  ) =>
+    queryOptions({
+      queryKey: [...keys.t(slug), 'runs', 'packRows', live, locale, ...runs],
+      queryFn: ({ signal }) =>
+        unwrap(
+          api.POST('/api/v1/t/{slug}/runs:render', {
+            params: { path: { slug } },
+            body: { runs: [...runs], surface: 'row', locale },
+            signal,
+          })
+        ),
+    }),
+  // The platform's run list: the cells of the package runs among the given
+  // ids, of any tenant.
+  adminSet: (
+    runs: readonly string[],
+    locale: Schemas['PackRenderRequest']['locale'],
+    live: boolean
+  ) =>
+    queryOptions({
+      queryKey: [...keys.admin(), 'runs', 'packRows', live, locale, ...runs],
+      queryFn: ({ signal }) =>
+        unwrap(
+          api.POST('/api/v1/admin/runs:render', {
+            body: { runs: [...runs], surface: 'row', locale },
+            signal,
+          })
+        ),
+    }),
+  // The compare pages of a set of runs: the page once per pinned test, what
+  // each run brings to it.
+  compare: (
+    slug: string,
+    runs: readonly string[],
+    locale: Schemas['PackRenderRequest']['locale']
+  ) =>
+    queryOptions({
+      queryKey: [...keys.t(slug), 'runs', 'packCompare', locale, ...runs],
+      queryFn: ({ signal }) =>
+        unwrap(
+          api.POST('/api/v1/t/{slug}/compare:render', {
+            params: { path: { slug } },
+            body: { runs: [...runs], locale },
+            signal,
+          })
+        ),
+    }),
+  timeline: (slug: string, id: string, terminal: boolean) =>
+    queryOptions({
+      queryKey: [...keys.t(slug), 'runs', 'packTimeline', id, terminal],
+      queryFn: ({ signal }) =>
+        unwrap(
+          api.GET('/api/v1/t/{slug}/runs/{id}/timeline', {
+            params: { path: { slug, id } },
+            signal,
+          })
+        ),
+    }),
+}
+
+export const packRunMutations = {
+  validate: (slug: string, body: Schemas['PackRunInput']) =>
+    unwrap(api.POST('/api/v1/t/{slug}/runs:validate', { params: { path: { slug } }, body })),
+  launch: (slug: string, body: Schemas['PackRunInput'], key: string) =>
+    unwrap(
+      api.POST('/api/v1/t/{slug}/runs', {
+        params: { path: { slug }, header: { 'Idempotency-Key': key } },
+        body,
+      })
+    ),
+}

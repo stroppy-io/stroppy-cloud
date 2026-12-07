@@ -34,6 +34,18 @@ export function barPct(run: Run, phases: RunPhase[], now: number): number {
 // step validate_population · 21m"): that time has no plan, so neither a percent nor "over plan"
 // fits it. Undefined under load or when the stage is unknown.
 export function stageText(run: Run, t: TFunction, now: number): string | undefined {
+  const step = run.summary?.pack_step
+  if (step) {
+    const parts = [t('runs.stage.step', { step: step.key })]
+    if (step.ratio !== undefined)
+      parts.push(t('runs.progress', { pct: Math.round(step.ratio * 100) }))
+    if (step.expected_ms) {
+      const remaining = Math.max(0, Date.parse(step.started_at) + step.expected_ms - now)
+      if (remaining > 0)
+        parts.push(t('runs.pack.stepRemaining', { time: formatDuration(remaining / 1000) }))
+    }
+    return parts.join(' · ')
+  }
   const stage = run.summary?.stage
   if (stage?.kind !== 'preparing') return undefined
   const took = Math.max(0, (now - new Date(stage.since).getTime()) / 1000)

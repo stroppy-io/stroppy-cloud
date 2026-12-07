@@ -1,9 +1,9 @@
 import { isApiError } from '@api/errors'
 import { testQueries } from '@api/queries/library'
-import type { Run } from '@api/types'
+import type { LibraryRun } from '@api/types'
 import { AppLink } from '@app/AppLink'
 import { ErrorState } from '@app/ErrorState'
-import { SpecChangesTable } from '@components/runs/compare/SpecChangesTable'
+import { SpecChangesTable } from '@components/diff/SpecChangesTable'
 import { Alert, Drawer, LoadingPlaceholder, Stack, Text } from '@grafana/ui'
 import { diffValues, type SpecChange } from '@helpers/spec-diff'
 import { useTenant } from '@hooks/useTenant'
@@ -12,7 +12,7 @@ import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
 // Snapshot (what actually ran) vs the current Test definition in the library.
-export function SpecDiffDrawer({ run, onClose }: { run: Run; onClose: () => void }) {
+export function SpecDiffDrawer({ run, onClose }: { run: LibraryRun; onClose: () => void }) {
   const { t } = useTranslation()
   const { slug } = useTenant()
   const test = useQuery(testQueries.detail(slug, run.test_ref.id))

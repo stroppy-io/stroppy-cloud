@@ -4,9 +4,11 @@ package application
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/url"
 	"os"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -14,6 +16,9 @@ import (
 
 	"gopkg.in/yaml.v3"
 )
+
+// httpMethods are the keys of a path item that name an operation.
+var httpMethods = []string{"get", "put", "post", "delete", "options", "head", "patch", "trace"}
 
 // Record only operation IDs and statuses, never URLs, tokens or response bodies.
 // Reachability is reported separately from semantic acceptance assertions.
@@ -28,10 +33,10 @@ var acceptanceRoutes = sync.OnceValues(func() ([]acceptanceRoute, error) {
 	if err != nil {
 		return nil, err
 	}
+	// A path item carries its operations beside keys of its own (path-level
+	// parameters, a summary): only the HTTP methods are operations.
 	var doc struct {
-		Paths map[string]map[string]struct {
-			ID string `yaml:"operationId"`
-		} `yaml:"paths"`
+		Paths map[string]map[string]yaml.Node `yaml:"paths"`
 	}
 	if err := yaml.Unmarshal(raw, &doc); err != nil {
 		return nil, err
@@ -47,7 +52,17 @@ var acceptanceRoutes = sync.OnceValues(func() ([]acceptanceRoute, error) {
 			loc = idx[1]
 		}
 		pattern += regexp.QuoteMeta(path[loc:]) + "$"
-		for method, op := range methods {
+		for method, node := range methods {
+			if !slices.Contains(httpMethods, method) {
+				continue
+			}
+
+			var op struct {
+				ID string `yaml:"operationId"`
+			}
+			if err := node.Decode(&op); err != nil {
+				return nil, fmt.Errorf("%s %s: %w", method, path, err)
+			}
 			if op.ID != "" {
 				out = append(out, acceptanceRoute{strings.ToUpper(method), op.ID, regexp.MustCompile(pattern), len(wildcard.FindAllStringIndex(path, -1))})
 			}

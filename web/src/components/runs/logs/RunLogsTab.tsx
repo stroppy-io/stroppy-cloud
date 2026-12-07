@@ -37,6 +37,7 @@ export const runLogsSearchSchema = telemetrySearchSchema.extend({
   level: arr(),
   segment: str(),
   q: str(),
+  logsQL: str(),
   // Line `seq` (< 2^53, exact as a JS number). Kept numeric so the URL stays `?line=<seq>`:
   // a digit-only string would be re-serialized by the router as `?line="<seq>"`.
   line: z.coerce.number().int().nonnegative().optional().catch(undefined),
@@ -123,7 +124,6 @@ export function RunLogsTab({
   const [live, setLive] = useState(true)
   const [follow, setFollow] = useState(true)
   const [wrap, setWrap] = useState(false)
-  const [raw, setRaw] = useState(false)
   const isLive = live && liveAllowed
   const viewRef = useRef<LogViewHandle>(null)
   const lines = logs.data?.data ?? []
@@ -298,9 +298,9 @@ export function RunLogsTab({
           range={range}
           facets={facets.data?.data}
           segments={
-            (run?.snapshot.workload.segments as { name?: string }[] | undefined)
-              ?.map((s) => s.name)
-              .filter((n): n is string => !!n) ?? []
+            run?.snapshot.workload?.segments
+              .map((s) => s.name)
+              .filter((n): n is string => typeof n === 'string' && n.length > 0) ?? []
           }
           lineCount={lines.length}
           truncated={!!logs.data?.truncated || !!logs.data?.older}
@@ -322,7 +322,7 @@ export function RunLogsTab({
           onOlder={() => older.mutate()}
           onNewer={() => newer.mutate()}
           onDownload={handleDownload}
-          onOpenRaw={() => setRaw(true)}
+          onOpenRaw={() => onSearchChange({ logsQL: '_msg:ERROR' })}
         />
       }
     >
@@ -349,13 +349,16 @@ export function RunLogsTab({
         onEnd={() => end.mutate()}
         onCopyLink={handleCopyLink}
       />
-      {raw && (
+      {search.logsQL !== undefined && (
         <LogsRawDrawer
+          key={JSON.stringify([slug, id, search.from, search.to])}
           slug={slug}
           runId={id}
           start={range.start}
           end={range.end}
-          onClose={() => setRaw(false)}
+          query={search.logsQL}
+          onQueryChange={(logsQL) => onSearchChange({ logsQL })}
+          onClose={() => onSearchChange({ logsQL: undefined })}
         />
       )}
     </TelemetryLayout>

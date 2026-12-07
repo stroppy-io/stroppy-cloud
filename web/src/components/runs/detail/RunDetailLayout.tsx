@@ -78,6 +78,19 @@ export function RunDetailLayout({ id, children }: { id: string; children: ReactN
       </Page>
     )
 
+  // A package run shows its own results page in the chosen window.
+  const packTabs: TabDef[] = run.pack
+    ? [
+        {
+          id: 'results',
+          label: t('runs.tabs.results'),
+          icon: 'table',
+          to: '/t/$slug/runs/$id/results',
+          params,
+          search: telemetry,
+        },
+      ]
+    : []
   const tabs: TabDef[] = [
     {
       id: 'overview',
@@ -86,6 +99,7 @@ export function RunDetailLayout({ id, children }: { id: string; children: ReactN
       to: '/t/$slug/runs/$id',
       params,
     },
+    ...packTabs,
     {
       id: 'topology',
       label: t('runs.tabs.topology'),
@@ -114,6 +128,14 @@ export function RunDetailLayout({ id, children }: { id: string; children: ReactN
       label: t('runs.tabs.metrics'),
       icon: 'chart-line',
       to: '/t/$slug/runs/$id/metrics',
+      params,
+      search: telemetry,
+    },
+    {
+      id: 'trace',
+      label: t('runs.tabs.trace'),
+      icon: 'graph-bar',
+      to: '/t/$slug/runs/$id/trace',
       params,
       search: telemetry,
     },

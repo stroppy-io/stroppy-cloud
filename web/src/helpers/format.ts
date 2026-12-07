@@ -1,3 +1,5 @@
+import { formattedValueToString, getValueFormat, getValueFormatterIndex } from '@grafana/data'
+
 export function formatBytes(bytes: number | undefined | null, digits = 1): string {
   if (bytes === undefined || bytes === null || Number.isNaN(bytes)) return '—'
   if (bytes === 0) return '0 B'
@@ -58,28 +60,32 @@ export function elapsedSince(iso: string | null | undefined, until?: string | nu
   return Math.max(0, (end - new Date(iso).getTime()) / 1000)
 }
 
-export function formatMetric(value: number | undefined | null, unit?: string): string {
-  if (value === undefined || value === null || Number.isNaN(value)) return '—'
-  const u = unit === 'bytes/s' ? 'Bps' : unit === '%' ? 'percent' : unit === '1/s' ? 'ops' : unit
-  switch (u) {
-    case 'ms':
-      return value >= 1000
-        ? `${(value / 1000).toFixed(2)} s`
-        : `${value.toFixed(value < 10 ? 1 : 0)} ms`
-    case 'percent':
-      return formatPercent(value, value < 10 ? 2 : 1)
-    case 'Bps':
-      return `${formatBytes(value)}/s`
-    case 'bytes':
-      return formatBytes(value)
-    case 'tps':
-    case 'ops':
-      return `${formatNumber(value, value < 100 ? 1 : 0)} ${unit}`
+// Historical API units and package-defined suffixes must mean the same thing
+// on a chart axis, in a run table and in the public report.
+export function grafanaUnit(unit: string | undefined): string {
+  switch (unit) {
+    case undefined:
+    case '':
     case 'count':
-      return formatNumber(value)
+      return 'none'
+    case '%':
+      return 'percent'
+    case 'bytes/s':
+      return 'Bps'
+    case '1/s':
+      return 'ops'
     default:
-      return u ? `${formatNumber(value, 2)} ${u}` : formatNumber(value, 2)
+      return Object.hasOwn(getValueFormatterIndex(), unit) ? unit : `suffix:${unit}`
   }
+}
+
+export function formatMetric(
+  value: number | undefined | null,
+  unit?: string,
+  decimals?: number
+): string {
+  if (value === null || value === undefined || !Number.isFinite(value)) return '—'
+  return formattedValueToString(getValueFormat(grafanaUnit(unit))(value, decimals))
 }
 
 export function truncateMiddle(s: string, max = 24): string {

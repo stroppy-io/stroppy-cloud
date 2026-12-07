@@ -3,17 +3,19 @@ package api
 import (
 	"context"
 	"errors"
+	"net/http"
 	"net/url"
 
 	"github.com/go-chi/chi/v5/middleware"
-	"github.com/gopherex/xlog"
 	ht "github.com/ogen-go/ogen/http"
 	"github.com/ogen-go/ogen/ogenerrors"
 
 	schemapb "github.com/gopherex/schemapb/go/schemapb"
+	"github.com/gopherex/xlog"
 
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/errs"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/library"
+	"github.com/stroppy-io/stroppy-cloud/internal/domain/run"
 	"github.com/stroppy-io/stroppy-cloud/internal/oas"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/spec"
 )
@@ -83,7 +85,22 @@ func (h *Handler) NewError(ctx context.Context, err error) *oas.ProblemStatusCod
 	if code == errs.CodeInternal {
 		h.deps.Log.Ctx().Error(ctx, "request failed", xlog.ErrorCause(err))
 	}
+	// A reason the contract does not know would fail the Problem's validation,
+	// and the encoder writes nothing for a problem that does not validate: the
+	// client would get an empty 200. It is a bug in the server, answered as a
+	// technical failure and logged with its stack.
+	if domain != nil && domain.Reason != "" && oas.ErrorReason(domain.Reason).Validate() != nil {
+		unknown := errs.Newf(errs.CodeInternal, "reason %q is not in the contract: %v", domain.Reason, domain)
+
+		return h.internalProblem(ctx, unknown)
+	}
+
 	status := errs.Status(code)
+
+	var quota *run.PackQuotaError
+	if errors.As(err, &quota) {
+		status = http.StatusTooManyRequests
+	}
 	if errors.Is(err, ht.ErrNotImplemented) {
 		status = 501
 	}
@@ -102,11 +119,47 @@ func (h *Handler) NewError(ctx context.Context, err error) *oas.ProblemStatusCod
 			p.Params = oas.NewOptProblemParams(oas.ProblemParams(domain.Params))
 		}
 	}
+
+	if domain != nil {
+		for _, refusal := range domain.Refusals {
+			item := oas.ProblemRefusalsItem{Key: refusal.Key}
+			if refusal.Field != "" {
+				item.Field.SetTo(refusal.Field)
+			}
+
+			if len(refusal.Params) > 0 {
+				item.Params.SetTo(oas.ProblemRefusalsItemParams(refusal.Params))
+			}
+
+			p.Refusals = append(p.Refusals, item)
+		}
+	}
 	if id := middleware.GetReqID(ctx); id != "" {
 		p.RequestID = oas.NewOptString(id)
 	}
 	p.Validation = validation
-	return &oas.ProblemStatusCode{StatusCode: status, Response: p}
+	problem := &oas.ProblemStatusCode{StatusCode: status, Response: p}
+
+	// Nothing that does not validate reaches the encoder: whatever else went
+	// wrong, the client gets a technical failure, never an empty answer.
+	if err := problem.Validate(); err != nil {
+		return h.internalProblem(ctx, errs.Newf(errs.CodeInternal, "problem does not validate: %v", err))
+	}
+
+	return problem
+}
+
+// internalProblem is a technical failure: 500, bare, logged with its cause.
+func (h *Handler) internalProblem(ctx context.Context, failure *errs.Error) *oas.ProblemStatusCode {
+	h.deps.Log.Ctx().Error(ctx, "request failed", xlog.ErrorCause(failure))
+
+	return &oas.ProblemStatusCode{
+		StatusCode: http.StatusInternalServerError,
+		Response: oas.Problem{
+			Type:  url.URL{Scheme: "https", Host: "stroppy.io", Path: "/problems/" + string(errs.CodeInternal)},
+			Title: title(errs.CodeInternal), Status: http.StatusInternalServerError, Code: string(errs.CodeInternal),
+		},
+	}
 }
 
 func validationScope(scope string) oas.ValidationScope {

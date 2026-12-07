@@ -1,13 +1,14 @@
 package compile
 
 import (
-	_ "embed"
 	"fmt"
 	"strings"
 
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/errs"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/topology"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/spec"
+
+	_ "embed"
 )
 
 //go:embed mysql-group-start.sh

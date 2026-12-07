@@ -244,16 +244,20 @@ export function ScheduleListPage({
         disabledReason: noPerm,
         onClick: open,
       },
-      {
-        key: 'target',
-        label:
-          s.target.kind === 'test'
-            ? t('schedules.actions.openTest')
-            : t('schedules.actions.openSuite'),
-        description: s.target.name,
-        icon: s.target.kind === 'test' ? 'vial' : 'layer-group',
-        onClick: () => openTarget(s),
-      },
+      ...(s.target.kind === 'test' || s.target.kind === 'suite'
+        ? [
+            {
+              key: 'target',
+              label:
+                s.target.kind === 'test'
+                  ? t('schedules.actions.openTest')
+                  : t('schedules.actions.openSuite'),
+              description: s.target.name,
+              icon: s.target.kind === 'test' ? ('vial' as const) : ('layer-group' as const),
+              onClick: () => openTarget(s),
+            },
+          ]
+        : []),
       {
         key: 'copyLink',
         group: true,
@@ -351,10 +355,12 @@ export function ScheduleListPage({
                   <AppLink to="/t/$slug/library/tests/$id" params={{ slug, id: s.target.id }} plain>
                     {name}
                   </AppLink>
-                ) : (
+                ) : s.target.kind === 'suite' ? (
                   <AppLink to="/t/$slug/suites/$id" params={{ slug, id: s.target.id }} plain>
                     {name}
                   </AppLink>
+                ) : (
+                  name
                 )}
               </span>
             ),

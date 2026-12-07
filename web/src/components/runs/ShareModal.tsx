@@ -25,20 +25,26 @@ export interface ShareInput {
   title: string
 }
 
+const allScopes: readonly Share['scope'][] = ['overview', 'metrics', 'configs']
+
 // Create a public share link (run or comparison). Shows the link with copy once created.
+// `configs` says whether the target has config files to share: a package run has none.
 export function ShareModal({
   isOpen,
   onClose,
   defaultTitle,
   onCreate,
+  configs = true,
 }: {
   isOpen: boolean
   onClose: () => void
   defaultTitle: string
   onCreate: (input: ShareInput) => Promise<Share>
+  configs?: boolean
 }) {
   const { t } = useTranslation()
   const [created, setCreated] = useState<Share | undefined>()
+  const scopes = configs ? allScopes : allScopes.filter((s) => s !== 'configs')
   // ShareCreate.ttl: Go duration, `0s` = never (openapi ShareCreate)
   const schema = useMemo(
     () =>
@@ -106,13 +112,13 @@ export function ShareModal({
             {(field) => (
               <Field
                 label={t('runs.share.scopeLabel')}
-                description={t('runs.share.scopeHint')}
+                description={t(configs ? 'runs.share.scopeHint' : 'runs.share.scopeHintNoConfigs')}
                 htmlFor={field.name}
               >
                 <RadioButtonGroup
                   id={field.name}
                   value={field.state.value}
-                  options={(['overview', 'metrics', 'configs'] as Share['scope'][]).map((s) => ({
+                  options={scopes.map((s) => ({
                     value: s,
                     label: t(`runs.share.scope.${s}`),
                   }))}

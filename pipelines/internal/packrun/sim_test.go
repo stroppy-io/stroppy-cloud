@@ -1,0 +1,604 @@
+package packrun
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/graphene-ci/library/docker/dockertest"
+	"github.com/graphene-ci/library/k8s/k8stest"
+	"github.com/graphene-ci/pipeline/pkg/id"
+	"github.com/graphene-ci/pipeline/pkg/pipelinetest"
+	"github.com/stretchr/testify/require"
+	"go.temporal.io/sdk/temporal"
+	"go.temporal.io/sdk/testsuite"
+	"go.temporal.io/sdk/worker"
+	"go.temporal.io/sdk/workflow"
+
+	"github.com/stroppy-io/stroppy-cloud/pipelines/internal/events"
+	"github.com/stroppy-io/stroppy-cloud/pipelines/packruntest"
+	"github.com/stroppy-io/stroppy-cloud/pipelines/spec"
+)
+
+// simDeadlock is the wall time a workflow task of a simulation may take
+// before Temporal's deadlock detector fires. The production default is one
+// second; a virtual-time run under a loaded race runner takes longer per
+// turn, and a real blocking call still fails, at the environment's own test
+// timeout.
+const simDeadlock = 10 * time.Second
+
+// Simulated runs of the whole stroppy-pack-run workflow on Graphene's
+// pipelinetest: machines turn Ready and agents connect through k8stest,
+// containers are dockertest records, the registry, the machines' files
+// and programs and the metrics API are packruntest's world. No cloud, no
+// docker daemon, no Temporal server.
+
+// The simulation's calibration: the reference platform's vCPU scores 1500
+// events per second on one thread; a steal p95 past five percent is noise.
+const (
+	referenceST = 1500
+	noisySteal  = 5
+)
+
+const (
+	simTenant = "acme"
+	simRunID  = "8f1c3f2a-0000-4000-8000-000000000001"
+	simToken  = "stc_run_secret"
+	// agentConnects is how long a machine takes to boot and its agent to
+	// reach the server after the VM runs.
+	agentConnects = 75 * time.Second
+)
+
+const stdSrc = `
+def release(v):
+    return struct(image = "ghcr.io/stroppy-io/stroppy:" + v, version = v)
+def progress(step):
+    return None
+stroppy = struct(release = release, progress = progress, LOAD_DATA = "load_data", RUN = "run")
+`
+
+const localesSrc = `{"tests.x":"x","inputs.warehouses":"w","steps.run":"run","measures.tps":"tps","files.report":"r","failures.broken":"b"}`
+
+// defaultStep is the test module's step: ten seconds planned.
+const defaultStep = `s_run = step("run", expected = seconds(10))`
+
+// xModule is xSrc with its step declared the given way.
+func xModule(body, stepDecl string) string {
+	return strings.Replace(xSrc(body), defaultStep, stepDecl, 1)
+}
+
+// xSrc is the package's test module around a run body: one machine with a
+// service on it, one step, one measure, one file, one failure.
+func xSrc(body string) string {
+	return `
+load("stroppy/std@v0/stroppy.star", "stroppy")
+warehouses = input.int("warehouses", min = 1, default = 10)
+s_run = step("run", expected = seconds(10))
+tps = measure("tps", unit = "reqps", better = "higher")
+report = file("report")
+broken = failure("broken", params = ["check"])
+def stand(i, env):
+    db = role("db", count = 1, size = "m")
+    svc = service("svc", on = db.first(), image = "ghcr.io/stroppy-io/svc:1", ready = ["ok"])
+    return [db, svc, link(db, svc)]
+def run(ctx, i, st):
+` + body + `
+x = test("x", inputs = [warehouses], stand = stand, steps = [s_run], measures = [tps], files = [report], failures = [broken], run = run)
+`
+}
+
+// packOf is the closure of acme/x@v0 (the version given) on stroppy/std.
+func packOf(t *testing.T, pkgVersion, body, stepDecl string) *spec.Closure {
+	t.Helper()
+
+	document := &spec.Closure{Modules: map[string]spec.ClosureModule{}}
+	for addr, set := range map[string]struct {
+		version string
+		files   map[string]string
+	}{
+		"acme/x@v0":      {pkgVersion, map[string]string{"pack.star": fmt.Sprintf(`pack(name = "acme/x", version = %q, abi = 1, deps = {"stroppy/std@v0": "0.12.0"}, exports = ["x.star"], locales = "locales")`, pkgVersion), "x.star": xModule(body, stepDecl), "locales/en.json": localesSrc, "locales/ru.json": localesSrc}},
+		"stroppy/std@v0": {"0.12.0", map[string]string{"stroppy.star": stdSrc}},
+	} {
+		files := map[string]spec.ClosureFile{}
+		for name, content := range set.files {
+			sum := sha256.Sum256([]byte(content))
+			files[name] = spec.ClosureFile{SHA256: hex.EncodeToString(sum[:]), Size: int64(len(content)), Content: []byte(content)}
+		}
+
+		document.Modules[addr] = spec.ClosureModule{Version: set.version, Files: files}
+	}
+
+	return document
+}
+
+// simInput is the run's input: yandex, one subnet, the registry and limits
+// with room for the simulation's clocks.
+func simInput(digest, pkgVersion string) spec.PackRun {
+	return spec.PackRun{
+		RunID: simRunID, Tenant: simTenant,
+		Provider: spec.Provider{
+			Kind:              spec.ProviderYandex,
+			Settings:          json.RawMessage(`{"cloud_id":"b1glku4lgd6gabcdefgh","folder_id":"b1gia87mbaomkfvsleds","zone":"ru-central1-d","network":{"kind":"create"}}`),
+			CredentialsSecret: "yc-sa-key", ProviderConfigName: "t-acme",
+		},
+		Network:  spec.Network{Subnets: []spec.Subnet{{Zone: "ru-central1-d", CIDR: "10.130.0.0/28"}}},
+		Registry: spec.Registry{URL: "https://registry.test", TokenSecret: "pack-token"},
+		Closure:  spec.ClosureRef{SHA256: digest},
+		Test:     "acme/x@v0/" + pkgVersion + "/x", Inputs: map[string]any{"warehouses": 4},
+		Observability: spec.Observability{Labels: map[string]string{"stroppy_run_id": simRunID, "stroppy_tenant": simTenant}},
+		Machines:      spec.MachineDefaults{Image: "ubuntu-2404-lts", DiskType: "network-ssd", Zone: "ru-central1-d"},
+		Lineup:        spec.DefaultLineup(),
+		Calibration: spec.Calibration{
+			Image: "docker.stroppy.io/stroppy-io/calib:1", Version: "1", ReferenceST: referenceST, StealThreshold: noisySteal, IntervalMS: 5_000,
+			Seconds: spec.CalibSeconds{CPU: 5, Memory: 5, DiskRand: 10, DiskSeq: 5},
+		},
+		MetricsURL: "https://vm.test",
+		Limits: spec.PackLimits{
+			RunTimeoutMS: 3_600_000, StepTimeoutFactor: 1.5, StepTimeoutSlackMS: 60_000, ProgressIntervalMS: 5_000,
+			PauseTimeoutMS: 3_600_000, MaxSteps: 1_000_000, MaxRecords: 1_000, MaxMachines: 4,
+		},
+	}
+}
+
+// sim is one simulated run's world.
+type sim struct {
+	w       *pipelinetest.World
+	world   *packruntest.World
+	objects *k8stest.Objects
+	events  []string
+	// onEvent is told every milestone as it is emitted.
+	onEvent func(env *testsuite.TestWorkflowEnvironment, name string)
+	// attached are the containers the run attached to by name.
+	attached []string
+}
+
+func newSim(t *testing.T, closure *spec.Closure, opts packruntest.Options) *sim {
+	t.Helper()
+
+	var suite testsuite.WorkflowTestSuite
+	w := pipelinetest.Install(t, suite.NewTestWorkflowEnvironment(), worker.Options{DeadlockDetectionTimeout: simDeadlock})
+	s := &sim{w: w, objects: k8stest.Install(w)}
+	dockertest.Install(w, "28.5.2")
+
+	opts.Tenant, opts.Token, opts.Closure = simTenant, simToken, closure
+	s.world = packruntest.Install(w, opts)
+	t.Cleanup(s.world.Close)
+
+	w.Handle(events.ActivityName, func(_ workflow.Context, args []any) (any, error) {
+		var req struct {
+			Name string `json:"name"`
+		}
+		if err := pipelinetest.Decode(args, 0, &req); err != nil {
+			return nil, err
+		}
+
+		s.events = append(s.events, req.Name)
+		if s.onEvent != nil {
+			s.onEvent(s.w.Env, req.Name)
+		}
+
+		return struct{}{}, nil
+	})
+
+	converge(w, s.objects)
+
+	return s
+}
+
+// converge makes every declared Crossplane object Ready in virtual time
+// and connects every declared agent: nothing here knows the names a stand
+// produces, the world reports each record as it is declared.
+func converge(w *pipelinetest.World, objects *k8stest.Objects) {
+	machines := 0
+	w.OnDeclare(func(r pipelinetest.Resource) {
+		name := string(r.Ref)
+		switch {
+		case strings.HasPrefix(name, "agent/"):
+			agent := id.AgentId(strings.TrimPrefix(name, "agent/"))
+			w.Env.RegisterDelayedCallback(func() { w.Connect(agent) }, agentConnects)
+		case strings.HasPrefix(name, "k8s."):
+			kind, _, _ := strings.Cut(name, "/")
+			delay, ip := 3*time.Second, ""
+			switch {
+			case strings.HasSuffix(kind, ".Instance"):
+				machines++
+				delay, ip = 40*time.Second, fmt.Sprintf("10.130.0.%d", 9+machines)
+			case strings.HasSuffix(kind, ".Disk"):
+				delay = 8 * time.Second
+			}
+
+			live := readyObject(name, ip)
+			w.Env.RegisterDelayedCallback(func() { _ = objects.Set(r.Ref, live) }, delay)
+		}
+	})
+}
+
+// readyObject is the observed status of a converged object.
+func readyObject(name, ip string) map[string]any {
+	short := name[strings.LastIndexByte(name, '/')+1:]
+	at := map[string]any{
+		"id": "sim-" + short, "status": "running", "instanceState": "running",
+		"ydbFullEndpoint": "grpcs://ydb.serverless.yandexcloud.net:2135/?database=/ru-central1/b1gsim/" + short,
+	}
+	if ip != "" {
+		at["networkInterface"] = []any{map[string]any{"ipAddress": ip}}
+		at["privateIp"] = ip
+	}
+
+	return map[string]any{"status": map[string]any{
+		"conditions": []any{map[string]any{"type": "Ready", "status": "True", "reason": "Available"}},
+		"atProvider": at,
+	}}
+}
+
+// execute runs the workflow to its end and reads the result: the workflow's
+// own, or the partial one the failure carries in its details.
+func (s *sim) execute(t *testing.T, in spec.PackRun, before func(*testsuite.TestWorkflowEnvironment)) (spec.PackResult, error) {
+	t.Helper()
+
+	if before != nil {
+		before(s.w.Env)
+	}
+
+	s.w.Env.ExecuteWorkflow(pipelinetest.Workflow(s.w, PipelineID, Run), &in)
+
+	var result spec.PackResult
+
+	werr := s.w.Env.GetWorkflowError()
+	if werr == nil {
+		require.NoError(t, s.w.Env.GetWorkflowResult(&result))
+
+		return result, nil
+	}
+
+	var app *temporal.ApplicationError
+	if errors.As(werr, &app) {
+		_ = app.Details(&result)
+	}
+
+	var panicked *temporal.PanicError
+	if errors.As(werr, &panicked) {
+		t.Logf("workflow panic:\n%s", panicked.StackTrace())
+	}
+
+	for level, err := 0, werr; err != nil && level < 6; level++ {
+		t.Logf("workflow error level %d %T: %.200s", level, err, err.Error())
+		err = errors.Unwrap(err)
+	}
+
+	return result, werr
+}
+
+// typedFailure is the failure of a failed run, read from the partial result
+// the failure carries in its details (Temporal keeps nothing else of the
+// error's own type).
+func typedFailure(t *testing.T, result spec.PackResult) *spec.Failure {
+	t.Helper()
+	require.NotNil(t, result.Failure, "a failed run carries its failure in the result")
+
+	return result.Failure
+}
+
+// rowValue is a measure's recorded value.
+func rowValue(result spec.PackResult, measure string) float64 {
+	for _, row := range result.Rows {
+		if row.Measure == measure {
+			return row.Value
+		}
+	}
+
+	return 0
+}
+
+// hasEvent tells whether a milestone was emitted.
+func (s *sim) hasEvent(name string) bool {
+	for _, event := range s.events {
+		if event == name {
+			return true
+		}
+	}
+
+	return false
+}
+
+// liveInstances are the VMs still there.
+func (s *sim) liveInstances() []string {
+	var out []string
+	for _, r := range s.w.Resources() {
+		if strings.Contains(string(r.Ref), ".Instance/") && r.Phase != "deleted" {
+			out = append(out, string(r.Ref))
+		}
+	}
+
+	return out
+}
+
+// stoodResources are the resources handed to a stand.
+func (s *sim) stoodResources(owner string) []string {
+	var out []string
+	for _, r := range s.w.Resources() {
+		if strings.HasPrefix(string(r.Owner), owner) {
+			out = append(out, string(r.Ref))
+		}
+	}
+
+	return out
+}
+
+const happyBody = `    ctx.step(s_run)
+    r = ctx.container(st.db.first(), "ghcr.io/stroppy-io/tool:1", args = ["--version"])
+    if not r.ok:
+        ctx.fail(broken, check = "exit %d" % r.exit_code)
+    ctx.record(values = {tps: 42.0})
+    ctx.save(report, content = "done\n")`
+
+// Every scenario of a pack run: the phases, the typed failures with their
+// positions, the data a non-zero exit is, the cancellation, the pause, the
+// kept stand and the refusal of a bound stand.
+func TestSimulatedPackRun(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name    string
+		version string
+		body    string
+		opts    func() packruntest.Options
+		input   func(in *spec.PackRun)
+		before  func(env *testsuite.TestWorkflowEnvironment)
+		onEvent func(env *testsuite.TestWorkflowEnvironment, name string)
+		check   func(t *testing.T, s *sim, result spec.PackResult, werr error)
+	}{
+		{
+			name: "happy path", version: "0.1.0", body: happyBody,
+			check: func(t *testing.T, s *sim, result spec.PackResult, werr error) {
+				t.Helper()
+				require.NoError(t, werr)
+				require.Nil(t, result.Failure)
+				require.Equal(t, "acme/x@v0/0.1.0/x", result.Test)
+				require.Len(t, result.Steps, 1)
+				require.Equal(t, "run", result.Steps[0].Key)
+				require.False(t, result.Steps[0].TimedOut)
+				require.InDelta(t, 42.0, rowValue(result, "tps"), 1e-9)
+				require.Len(t, result.Files, 1)
+				require.Equal(t, "report", result.Files[0].Key)
+				require.Equal(t, int64(5), result.Files[0].Size)
+
+				// The stand was deployed: the service's image pulled, its
+				// health waited for; the tool ran as a container.
+				require.ElementsMatch(t, []string{"ghcr.io/stroppy-io/svc:1", "ghcr.io/stroppy-io/tool:1"}, s.world.Pulls())
+				require.Len(t, s.world.Healths(), 1)
+				require.True(t, strings.HasSuffix(s.world.Healths()[0], "svc"), s.world.Healths()[0])
+
+				t.Logf("last events: %v", s.events[max(0, len(s.events)-10):])
+				t.Logf("pulls: %v healths: %v", s.world.Pulls(), s.world.Healths())
+
+				// Milestones in order: deploy and netcheck before the step,
+				// the measure and the file inside it, teardown last.
+				require.Equal(t, events.PhaseStarted, s.events[0])
+				require.True(t, s.hasEvent(PlatformDeploy))
+				require.True(t, before(s.events, PlatformDeploy, StepStarted))
+				require.True(t, before(s.events, PlatformNetcheck, StepStarted))
+				require.True(t, before(s.events, MeasureRecorded, StepFinished))
+				require.True(t, before(s.events, FileSaved, StepFinished))
+				require.True(t, s.hasEvent(PlatformTeardown))
+
+				// The machines are gone.
+				require.Empty(t, s.liveInstances())
+			},
+		},
+		{
+			name: "non-zero exit is data", version: "0.1.0",
+			body: `    ctx.step(s_run)
+    r = ctx.command(st.db.first(), ["sync; touch /pwned"])
+    ctx.record(values = {tps: float(r.exit_code)})`,
+			opts: func() packruntest.Options {
+				return packruntest.Options{Command: func(_ id.AgentId, argv []string) (int, string) {
+					if argv[0] == "sync; touch /pwned" {
+						return 3, "partial output"
+					}
+
+					return 0, ""
+				}}
+			},
+			check: func(t *testing.T, s *sim, result spec.PackResult, werr error) {
+				t.Helper()
+				require.NoError(t, werr)
+				// One program, one argument: what would be code to a shell
+				// stayed one argument.
+				require.Len(t, s.world.Commands(), 1)
+				require.Equal(t, []string{"sync; touch /pwned"}, s.world.Commands()[0].Argv)
+				require.InDelta(t, 3.0, rowValue(result, "tps"), 1e-9)
+			},
+		},
+		{
+			name: "ctx.fail is a test failure at its step", version: "0.1.0",
+			body: `    ctx.step(s_run)
+    ctx.fail(broken, check = "bad state")`,
+			check: func(t *testing.T, s *sim, result spec.PackResult, werr error) {
+				t.Helper()
+				failure := typedFailure(t, result)
+				require.Equal(t, spec.FailureTest, failure.Type)
+				require.Equal(t, "broken", failure.Key)
+				require.Equal(t, map[string]string{"check": "bad state"}, failure.Params)
+				require.Equal(t, "run", failure.Step)
+				require.Equal(t, "acme/x@0.1.0/x.star", failure.Position.File)
+				require.Positive(t, failure.Position.Line)
+				// The partial result repeats the failure; the stand is gone.
+				require.Equal(t, failure, result.Failure)
+				require.True(t, s.hasEvent(PlatformTeardown))
+				require.Empty(t, s.liveInstances())
+			},
+		},
+		{
+			name: "ctx.fail with a cause is a tool failure", version: "0.1.0",
+			body: `    ctx.step(s_run)
+    r = ctx.command(st.db.first(), ["check"])
+    if not r.ok:
+        ctx.fail(broken, cause = r)`,
+			opts: func() packruntest.Options {
+				return packruntest.Options{Command: func(_ id.AgentId, _ []string) (int, string) { return 2, "" }}
+			},
+			check: func(t *testing.T, _ *sim, result spec.PackResult, werr error) {
+				t.Helper()
+				failure := typedFailure(t, result)
+				require.Equal(t, spec.FailureTool, failure.Type)
+				require.Equal(t, "broken", failure.Key)
+				require.NotNil(t, failure.Cause)
+				require.Equal(t, 2, failure.Cause.ExitCode)
+				require.Equal(t, failure, result.Failure)
+			},
+		},
+		{
+			name: "a package error names its position", version: "0.1.0",
+			body: `    ctx.step(s_run)
+    x = 1 / 0`,
+			check: func(t *testing.T, _ *sim, result spec.PackResult, werr error) {
+				t.Helper()
+				failure := typedFailure(t, result)
+				require.Equal(t, spec.FailurePackage, failure.Type)
+				require.Equal(t, "acme/x@0.1.0/x.star", failure.Position.File)
+				require.Positive(t, failure.Position.Line)
+				require.Contains(t, failure.Error, "division by zero")
+				require.Equal(t, failure, result.Failure)
+			},
+		},
+		{
+			name: "service never ready", version: "0.1.0", body: happyBody,
+			opts: func() packruntest.Options {
+				return packruntest.Options{Health: func(container string) error {
+					if strings.HasSuffix(container, "svc") {
+						return errors.New("not healthy")
+					}
+
+					return nil
+				}}
+			},
+			check: func(t *testing.T, s *sim, result spec.PackResult, werr error) {
+				t.Helper()
+				failure := typedFailure(t, result)
+				require.Equal(t, spec.FailurePlatform, failure.Type)
+				require.Equal(t, FailServiceNotReady, failure.Key)
+				require.Equal(t, failure, result.Failure)
+				// The step never started.
+				require.False(t, s.hasEvent(StepStarted))
+			},
+		},
+		{
+			name: "registry down", version: "0.1.0", body: happyBody,
+			opts: func() packruntest.Options { return packruntest.Options{RegistryDown: true} },
+			check: func(t *testing.T, s *sim, result spec.PackResult, _ error) {
+				t.Helper()
+				failure := typedFailure(t, result)
+				require.Equal(t, spec.FailurePlatform, failure.Type)
+				require.Equal(t, FailClosure, failure.Key)
+				// Nothing was provisioned.
+				require.Empty(t, s.w.Resources())
+			},
+		},
+		{
+			// A run canceled while it waits at a pause: the wait is what
+			// ends, and the run closes canceled, not failed.
+			name:    "cancel ends the run canceled",
+			version: "0.1.0-rc.1",
+			body: `    ctx.step(s_run)
+    ctx.pause(reason = "waiting for the operator")`,
+			onEvent: func(env *testsuite.TestWorkflowEnvironment, name string) {
+				if name == RunPaused {
+					env.RegisterDelayedCallback(env.CancelWorkflow, time.Minute)
+				}
+			},
+			check: func(t *testing.T, s *sim, _ spec.PackResult, werr error) {
+				t.Helper()
+				var canceled *temporal.CanceledError
+				require.ErrorAs(t, werr, &canceled)
+				require.Empty(t, s.liveInstances())
+			},
+		},
+		{
+			name: "pause waits for the continue signal", version: "0.1.0-rc.1",
+			body: `    ctx.step(s_run)
+    ctx.pause(reason = "operator look")
+    ctx.record(values = {tps: 7.0})`,
+			before: func(env *testsuite.TestWorkflowEnvironment) {
+				env.RegisterDelayedCallback(func() { env.SignalWorkflow(continueSignal, nil) }, 10*time.Minute)
+			},
+			check: func(t *testing.T, s *sim, result spec.PackResult, werr error) {
+				t.Helper()
+				require.NoError(t, werr)
+				require.InDelta(t, 7.0, rowValue(result, "tps"), 1e-9)
+				require.True(t, before(s.events, RunPaused, RunContinued))
+			},
+		},
+		{
+			name: "keep hands the stand over", version: "0.1.0", body: happyBody,
+			input: func(in *spec.PackRun) { in.Keep = spec.Duration(30 * time.Minute) },
+			check: func(t *testing.T, s *sim, _ spec.PackResult, werr error) {
+				t.Helper()
+				require.NoError(t, werr)
+				require.NotEmpty(t, s.stoodResources("stand/"))
+				require.True(t, s.hasEvent(events.StandKept))
+			},
+		},
+		{
+			name: "a bound stand is refused", version: "0.1.0", body: happyBody,
+			input: func(in *spec.PackRun) {
+				in.Binding = spec.Binding{Stands: map[string]spec.StandBinding{"db": {Stand: "stand-old", Machines: []string{"old-1"}}}}
+			},
+			check: func(t *testing.T, s *sim, result spec.PackResult, werr error) {
+				t.Helper()
+				failure := typedFailure(t, result)
+				require.Equal(t, FailRefused, failure.Key)
+				require.NotNil(t, failure.Refusal)
+				require.Equal(t, RefusalStandNotBound, failure.Refusal.Key)
+				require.Equal(t, failure.Refusal, result.Refusal)
+				require.Empty(t, s.w.Resources())
+			},
+		},
+	}
+
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+
+			closure := packOf(t, c.version, c.body, defaultStep)
+			digest, err := closure.Digest()
+			require.NoError(t, err)
+
+			var opts packruntest.Options
+			if c.opts != nil {
+				opts = c.opts()
+			}
+
+			s := newSim(t, closure, opts)
+			s.onEvent = c.onEvent
+			in := simInput(digest, c.version)
+			if c.input != nil {
+				c.input(&in)
+			}
+
+			result, werr := s.execute(t, in, c.before)
+			c.check(t, s, result, werr)
+		})
+	}
+}
+
+// before tells whether one milestone came before another.
+func before(events []string, first, second string) bool {
+	seen := false
+	for _, event := range events {
+		if event == first {
+			seen = true
+		}
+
+		if event == second {
+			return seen
+		}
+	}
+
+	return false
+}

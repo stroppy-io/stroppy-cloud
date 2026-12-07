@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/stretchr/testify/require"
 )
 
 // launchWithTPS launches the test; its pipeline measures tps.
@@ -89,9 +91,9 @@ func TestE2EShareCompareRating(t *testing.T) {
 		if tps != "better" || lat != "better" {
 			t.Fatalf("verdicts tps=%s latency=%s", tps, lat)
 		}
-		if _, ok := cmp.SpecDiff["database/"+b.ID]; !ok {
-			t.Fatalf("spec diff %+v", cmp.SpecDiff)
-		}
+		// Both runs are the same launch: nothing in their specs differs, and
+		// the page reads no section for them.
+		require.Empty(t, cmp.SpecDiff, "identical launches have no spec differences")
 		e.problem(e.req(http.MethodPost, base+"/compare", map[string]any{"run_ids": []string{a.ID}}, tok), http.StatusUnprocessableEntity, "invalid")
 	})
 

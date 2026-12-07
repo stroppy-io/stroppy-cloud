@@ -11,6 +11,20 @@ import (
 	ht "github.com/ogen-go/ogen/http"
 )
 
+func encodeAddStandMachinesRequest(
+	req *StandMachines,
+	r *http.Request,
+) error {
+	const contentType = "application/json"
+	e := new(jx.Encoder)
+	{
+		req.Encode(e)
+	}
+	encoded := e.Bytes()
+	ht.SetBody(r, bytes.NewReader(encoded), contentType)
+	return nil
+}
+
 func encodeAdminAssignOwnerRequest(
 	req *AdminAssignOwnerReq,
 	r *http.Request,
@@ -55,6 +69,20 @@ func encodeAdminPatchUserRequest(
 
 func encodeAdminPublishPackRequest(
 	req *PackPublishRequest,
+	r *http.Request,
+) error {
+	const contentType = "application/json"
+	e := new(jx.Encoder)
+	{
+		req.Encode(e)
+	}
+	encoded := e.Bytes()
+	ht.SetBody(r, bytes.NewReader(encoded), contentType)
+	return nil
+}
+
+func encodeAdminRenderRunsPageRequest(
+	req *PackRenderSetRequest,
 	r *http.Request,
 ) error {
 	const contentType = "application/json"
@@ -136,19 +164,27 @@ func encodeCloneDatabaseRequest(
 }
 
 func encodeCloneExampleRequest(
-	req OptCloneExampleReq,
+	req *ExampleClone,
 	r *http.Request,
 ) error {
 	const contentType = "application/json"
-	if !req.Set {
-		// Keep request with empty body if value is not set.
-		return nil
-	}
 	e := new(jx.Encoder)
 	{
-		if req.Set {
-			req.Encode(e)
-		}
+		req.Encode(e)
+	}
+	encoded := e.Bytes()
+	ht.SetBody(r, bytes.NewReader(encoded), contentType)
+	return nil
+}
+
+func encodeClonePresetRequest(
+	req *ClonePresetReq,
+	r *http.Request,
+) error {
+	const contentType = "application/json"
+	e := new(jx.Encoder)
+	{
+		req.Encode(e)
 	}
 	encoded := e.Bytes()
 	ht.SetBody(r, bytes.NewReader(encoded), contentType)
@@ -257,8 +293,36 @@ func encodeCreateInviteRequest(
 	return nil
 }
 
+func encodeCreateMatrixRequest(
+	req *MatrixWrite,
+	r *http.Request,
+) error {
+	const contentType = "application/json"
+	e := new(jx.Encoder)
+	{
+		req.Encode(e)
+	}
+	encoded := e.Bytes()
+	ht.SetBody(r, bytes.NewReader(encoded), contentType)
+	return nil
+}
+
 func encodeCreateMyTokenRequest(
 	req *ApiTokenCreate,
+	r *http.Request,
+) error {
+	const contentType = "application/json"
+	e := new(jx.Encoder)
+	{
+		req.Encode(e)
+	}
+	encoded := e.Bytes()
+	ht.SetBody(r, bytes.NewReader(encoded), contentType)
+	return nil
+}
+
+func encodeCreatePresetRequest(
+	req *PresetWrite,
 	r *http.Request,
 ) error {
 	const contentType = "application/json"
@@ -285,8 +349,50 @@ func encodeCreateProviderProfileRequest(
 	return nil
 }
 
+func encodeCreateQueryRequest(
+	req *PackQueryWrite,
+	r *http.Request,
+) error {
+	const contentType = "application/json"
+	e := new(jx.Encoder)
+	{
+		req.Encode(e)
+	}
+	encoded := e.Bytes()
+	ht.SetBody(r, bytes.NewReader(encoded), contentType)
+	return nil
+}
+
+func encodeCreateRunRequest(
+	req *PackRunInput,
+	r *http.Request,
+) error {
+	const contentType = "application/json"
+	e := new(jx.Encoder)
+	{
+		req.Encode(e)
+	}
+	encoded := e.Bytes()
+	ht.SetBody(r, bytes.NewReader(encoded), contentType)
+	return nil
+}
+
 func encodeCreateScheduleRequest(
 	req *ScheduleWrite,
+	r *http.Request,
+) error {
+	const contentType = "application/json"
+	e := new(jx.Encoder)
+	{
+		req.Encode(e)
+	}
+	encoded := e.Bytes()
+	ht.SetBody(r, bytes.NewReader(encoded), contentType)
+	return nil
+}
+
+func encodeCreateStandRequest(
+	req *StandWrite,
 	r *http.Request,
 ) error {
 	const contentType = "application/json"
@@ -383,6 +489,48 @@ func encodeCreateWorkloadRequest(
 	return nil
 }
 
+func encodeDeployStandRequest(
+	req *StandDeploy,
+	r *http.Request,
+) error {
+	const contentType = "application/json"
+	e := new(jx.Encoder)
+	{
+		req.Encode(e)
+	}
+	encoded := e.Bytes()
+	ht.SetBody(r, bytes.NewReader(encoded), contentType)
+	return nil
+}
+
+func encodeDescribeQueryRequest(
+	req *PackQueryLook,
+	r *http.Request,
+) error {
+	const contentType = "application/json"
+	e := new(jx.Encoder)
+	{
+		req.Encode(e)
+	}
+	encoded := e.Bytes()
+	ht.SetBody(r, bytes.NewReader(encoded), contentType)
+	return nil
+}
+
+func encodeExecuteQueryRequest(
+	req *PackQuerySpec,
+	r *http.Request,
+) error {
+	const contentType = "application/json"
+	e := new(jx.Encoder)
+	{
+		req.Encode(e)
+	}
+	encoded := e.Bytes()
+	ht.SetBody(r, bytes.NewReader(encoded), contentType)
+	return nil
+}
+
 func encodeExtendRunKeepRequest(
 	req *ExtendRunKeepReq,
 	r *http.Request,
@@ -412,6 +560,30 @@ func encodeImportDatabaseRequest(
 		ht.SetBody(r, bytes.NewReader(encoded), contentType)
 		return nil
 	case *ImportDatabaseReqApplicationYaml:
+		const contentType = "application/yaml"
+		body := req
+		ht.SetBody(r, body, contentType)
+		return nil
+	default:
+		return errors.Errorf("unexpected request type: %T", req)
+	}
+}
+
+func encodeImportPresetRequest(
+	req ImportPresetReq,
+	r *http.Request,
+) error {
+	switch req := req.(type) {
+	case *ExportDocument:
+		const contentType = "application/json"
+		e := new(jx.Encoder)
+		{
+			req.Encode(e)
+		}
+		encoded := e.Bytes()
+		ht.SetBody(r, bytes.NewReader(encoded), contentType)
+		return nil
+	case *ImportPresetReqApplicationYaml:
 		const contentType = "application/yaml"
 		body := req
 		ht.SetBody(r, body, contentType)
@@ -631,6 +803,20 @@ func encodePatchShareRequest(
 	return nil
 }
 
+func encodePatchStandRequest(
+	req *StandPatch,
+	r *http.Request,
+) error {
+	const contentType = "application/json"
+	e := new(jx.Encoder)
+	{
+		req.Encode(e)
+	}
+	encoded := e.Bytes()
+	ht.SetBody(r, bytes.NewReader(encoded), contentType)
+	return nil
+}
+
 func encodePatchSuiteRequest(
 	req *SuitePatch,
 	r *http.Request,
@@ -814,7 +1000,69 @@ func encodeQueryRunMetricsRawRequest(
 }
 
 func encodeQuickRunExampleRequest(
-	req *LaunchOverrides,
+	req *ExampleRun,
+	r *http.Request,
+) error {
+	const contentType = "application/json"
+	e := new(jx.Encoder)
+	{
+		req.Encode(e)
+	}
+	encoded := e.Bytes()
+	ht.SetBody(r, bytes.NewReader(encoded), contentType)
+	return nil
+}
+
+func encodeReleaseStandRequest(
+	req OptStandRelease,
+	r *http.Request,
+) error {
+	const contentType = "application/json"
+	if !req.Set {
+		// Keep request with empty body if value is not set.
+		return nil
+	}
+	e := new(jx.Encoder)
+	{
+		if req.Set {
+			req.Encode(e)
+		}
+	}
+	encoded := e.Bytes()
+	ht.SetBody(r, bytes.NewReader(encoded), contentType)
+	return nil
+}
+
+func encodeRenderComparisonPagesRequest(
+	req *PackCompareRenderRequest,
+	r *http.Request,
+) error {
+	const contentType = "application/json"
+	e := new(jx.Encoder)
+	{
+		req.Encode(e)
+	}
+	encoded := e.Bytes()
+	ht.SetBody(r, bytes.NewReader(encoded), contentType)
+	return nil
+}
+
+func encodeRenderRunPageRequest(
+	req *PackRenderRequest,
+	r *http.Request,
+) error {
+	const contentType = "application/json"
+	e := new(jx.Encoder)
+	{
+		req.Encode(e)
+	}
+	encoded := e.Bytes()
+	ht.SetBody(r, bytes.NewReader(encoded), contentType)
+	return nil
+}
+
+func encodeRenderRunsPageRequest(
+	req *PackRenderSetRequest,
 	r *http.Request,
 ) error {
 	const contentType = "application/json"
@@ -829,6 +1077,48 @@ func encodeQuickRunExampleRequest(
 
 func encodeRenderSchemaValueRequest(
 	req *RenderSchemaValueReq,
+	r *http.Request,
+) error {
+	const contentType = "application/json"
+	e := new(jx.Encoder)
+	{
+		req.Encode(e)
+	}
+	encoded := e.Bytes()
+	ht.SetBody(r, bytes.NewReader(encoded), contentType)
+	return nil
+}
+
+func encodeReplaceMatrixRequest(
+	req *MatrixWrite,
+	r *http.Request,
+) error {
+	const contentType = "application/json"
+	e := new(jx.Encoder)
+	{
+		req.Encode(e)
+	}
+	encoded := e.Bytes()
+	ht.SetBody(r, bytes.NewReader(encoded), contentType)
+	return nil
+}
+
+func encodeReplacePresetRequest(
+	req *PresetWrite,
+	r *http.Request,
+) error {
+	const contentType = "application/json"
+	e := new(jx.Encoder)
+	{
+		req.Encode(e)
+	}
+	encoded := e.Bytes()
+	ht.SetBody(r, bytes.NewReader(encoded), contentType)
+	return nil
+}
+
+func encodeReplaceQueryRequest(
+	req *PackQueryWrite,
 	r *http.Request,
 ) error {
 	const contentType = "application/json"
@@ -953,6 +1243,20 @@ func encodeShareSuiteRunRequest(
 
 func encodeTransferTenantRequest(
 	req *TransferTenantReq,
+	r *http.Request,
+) error {
+	const contentType = "application/json"
+	e := new(jx.Encoder)
+	{
+		req.Encode(e)
+	}
+	encoded := e.Bytes()
+	ht.SetBody(r, bytes.NewReader(encoded), contentType)
+	return nil
+}
+
+func encodeValidateRunRequest(
+	req *PackRunInput,
 	r *http.Request,
 ) error {
 	const contentType = "application/json"

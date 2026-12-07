@@ -38,7 +38,7 @@ export function ErrorState({
         {api?.problem?.request_id && (
           <Text color="secondary" variant="bodySmall">
             {' '}
-            · {t('common.errors.requestId')}: {api.problem.request_id}
+            · {t('common.errors.requestId', { id: api.problem.request_id })}
           </Text>
         )}
       </Alert>
@@ -63,7 +63,7 @@ export function ErrorState({
           <Text color="secondary" variant="bodySmall">
             {api.code}
             {api.problem?.request_id
-              ? ` · ${t('common.errors.requestId')}: ${api.problem.request_id}`
+              ? ` · ${t('common.errors.requestId', { id: api.problem.request_id })}`
               : ''}
           </Text>
         )}

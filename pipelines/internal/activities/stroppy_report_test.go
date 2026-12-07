@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+
 	"github.com/stroppy-io/stroppy-cloud/pipelines/spec"
 )
 
@@ -42,10 +43,10 @@ func TestReportOutcomeNeverFallsBackToText(t *testing.T) {
 				raw = []byte(strings.Replace(string(base), tc.replace, tc.with, 1))
 			}
 			if !tc.missing {
-				require.NoError(t, os.WriteFile(name, raw, 0600))
+				require.NoError(t, os.WriteFile(name, raw, 0o600))
 			}
 			logPath := filepath.Join(t.TempDir(), "stroppy.log")
-			require.NoError(t, os.WriteFile(logPath, []byte("loading\nlast words\n"), 0600))
+			require.NoError(t, os.WriteFile(logPath, []byte("loading\nlast words\n"), 0o600))
 			out := stroppyOutput{ReportPath: name, ExitCode: tc.code, StreamErr: tc.streamErr, LogPath: logPath, Log: []byte("=== bench summary ===\n  iterations_total  999\n")}
 			var result spec.SegmentResult
 			status, reason := segmentOutcome(context.Background(), &spec.Segment{}, &out, &result)
@@ -67,7 +68,7 @@ func TestReportThresholdAndSize(t *testing.T) {
 	file := filepath.Join(t.TempDir(), "report.json")
 	// Unknown payloads and integers survive the native path without float conversion.
 	raw = []byte(strings.Replace(string(raw), `"workload_reports": []`, `"workload_reports": [{"kind":"future","schema":2,"status":"ok","data":{"large":18446744073709551615}}]`, 1))
-	require.NoError(t, os.WriteFile(file, raw, 0600))
+	require.NoError(t, os.WriteFile(file, raw, 0o600))
 	out := stroppyOutput{ReportPath: file}
 	var result spec.SegmentResult
 	status, reason := reportOutcome(&spec.Segment{Thresholds: spec.Thresholds{P99Ms: 0.001}}, &out, &result)
@@ -75,7 +76,7 @@ func TestReportThresholdAndSize(t *testing.T) {
 	require.Contains(t, reason, "threshold:")
 	require.Contains(t, string(result.Report), "18446744073709551615")
 	large := strings.Replace(string(raw), `"kind": "run"`, `"padding":"`+strings.Repeat("x", inlineReportLimit)+`","kind":"run"`, 1)
-	require.NoError(t, os.WriteFile(file, []byte(large), 0600))
+	require.NoError(t, os.WriteFile(file, []byte(large), 0o600))
 	result = spec.SegmentResult{}
 	status, reason = reportOutcome(&spec.Segment{}, &out, &result)
 	require.Equal(t, spec.SegmentCompleted, status, reason)
@@ -104,7 +105,7 @@ func TestReportOutcomeParsesBeyondInline(t *testing.T) {
 	raw := []byte(strings.Replace(string(base), `"kind": "run"`, `"padding":"`+strings.Repeat("x", 17<<20)+`","kind":"run"`, 1))
 	require.Greater(t, len(raw), 16<<20)
 	file := filepath.Join(t.TempDir(), "report.json")
-	require.NoError(t, os.WriteFile(file, raw, 0600))
+	require.NoError(t, os.WriteFile(file, raw, 0o600))
 	out := stroppyOutput{ReportPath: file}
 	var result spec.SegmentResult
 	status, reason := reportOutcome(&spec.Segment{}, &out, &result)

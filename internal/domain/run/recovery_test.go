@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+
 	"github.com/gopherex/xlog"
 )
 
@@ -106,7 +107,9 @@ func (g *recoveryGraphene) RunStatus(context.Context, string) (string, error) {
 func (g *recoveryGraphene) RunClose(context.Context, string) (json.RawMessage, string, error) {
 	return g.raw, "", g.closeErr
 }
-func (g *recoveryGraphene) CancelRun(context.Context, string) error             { g.cancels++; return g.cancelErr }
+
+func (g *recoveryGraphene) CancelRun(context.Context, string) error { g.cancels++; return g.cancelErr }
+
 func (g *recoveryGraphene) Holdings(context.Context, string) ([]Holding, error) { return g.held, nil }
 
 func recoveryFixture() (*recoveryRepo, *recoveryGraphene, *Projector) {

@@ -17,11 +17,10 @@ import (
 	"github.com/docker/docker/api/types/registry"
 	dockerclient "github.com/docker/docker/client"
 	"github.com/docker/docker/pkg/stdcopy"
-	"go.temporal.io/sdk/activity"
-	"go.temporal.io/sdk/temporal"
-
 	"github.com/graphene-ci/pipeline/pkg/obs"
 	"github.com/graphene-ci/pipeline/pkg/workerapi"
+	"go.temporal.io/sdk/activity"
+	"go.temporal.io/sdk/temporal"
 )
 
 // Wire names of the docker-side bodies.
@@ -354,6 +353,8 @@ type WriteFilesRequest struct {
 	// run workspace of the agent.
 	Dir   string          `json:"dir"`
 	Files []WorkspaceFile `json:"files"`
+	// OutputDir creates a relative directory for a job's writable output.
+	OutputDir string `json:"output_dir,omitempty"`
 }
 
 // WorkspaceFile is one file: a path relative to Dir, content and mode.
@@ -365,7 +366,8 @@ type WorkspaceFile struct {
 
 // WriteFilesResult lists the absolute paths written.
 type WriteFilesResult struct {
-	Paths []string `json:"paths"`
+	Paths  []string `json:"paths"`
+	Output string   `json:"output,omitempty"`
 }
 
 func tail(s string, n int) string { //nolint:unparam // one tail size today; the knob stays

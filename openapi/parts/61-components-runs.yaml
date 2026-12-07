@@ -1,5 +1,81 @@
 components:
   schemas:
+    PackRunInput:
+      type: object
+      required: [test]
+      properties:
+        test: { type: string, minLength: 1, maxLength: 256, description: 'owner/name@version/key or owner/name@vN/key (latest stable release in the major line).' }
+        inputs: { type: object, additionalProperties: true }
+        bind: { $ref: '#/components/schemas/PackRunBinding' }
+        provider_profile_id: { type: string, format: uuid }
+    PackRunBinding:
+      type: object
+      properties:
+        stands:
+          type: object
+          additionalProperties:
+            type: object
+            required: [stand]
+            properties:
+              stand: { type: string, minLength: 1 }
+              machines: { type: array, items: { type: string } }
+              select: { type: object, additionalProperties: { type: string } }
+              reuse: { type: boolean }
+        external:
+          type: object
+          additionalProperties:
+            type: object
+            required: [endpoint]
+            properties:
+              endpoint: { type: string, minLength: 1 }
+              secret: { type: string }
+    PackRunPin:
+      type: object
+      required: [test, closure_sha256]
+      properties:
+        test: { type: string, description: 'The test address with its exact published version.' }
+        closure_sha256: { type: string, description: 'Digest of the pinned package closure, including the sha256 prefix.' }
+    PackRunReceipt:
+      type: object
+      required: [id, closure_sha256]
+      properties:
+        id: { type: string, format: uuid }
+        closure_sha256: { type: string }
+        queue_position: { type: integer, minimum: 1, description: Position when the request entered the queue; the run record shows its current position. }
+    PackRunValidation:
+      type: object
+      required: [test, closure_sha256, topology, quotas]
+      properties:
+        test: { type: string }
+        closure_sha256: { type: string }
+        topology: { $ref: '#/components/schemas/PackRunTopology' }
+        quotas: { $ref: '#/components/schemas/QuotaReport' }
+        expected_ms: { type: integer, format: int64, minimum: 0 }
+    PackRunTopology:
+      type: object
+      required: [roles, services, resources, links]
+      properties:
+        roles:
+          type: array
+          items:
+            type: object
+            required: [key, count, size, created]
+            properties:
+              key: { type: string }
+              count: { type: integer }
+              size: { type: string }
+              created: { type: integer }
+        services: { type: array, items: { type: string } }
+        resources: { type: array, items: { type: string } }
+        links:
+          type: array
+          items:
+            type: object
+            required: [from, to]
+            properties:
+              from: { type: string }
+              to: { type: string }
+        warnings: { type: array, items: { type: string } }
     RunStatus:
       type: string
       enum: [pending, running, cancelling, completed, failed, cancelled]
@@ -61,6 +137,18 @@ components:
         progress_pct: { type: number, minimum: 0, maximum: 100 }
         phase_progress_pct: { type: number, minimum: 0, maximum: 100, description: 'How far the current phase is (read-time): the workload by elapsed planned time, other phases by finished steps.' }
         segment: { type: string, description: Current workload segment while running. }
+        pack_alert_count: { type: integer, minimum: 0, description: Recorded alerts from the package. }
+        pack_step:
+          type: object
+          description: The current package step, only while the run is active.
+          required: [key, started_at]
+          properties:
+            key: { type: string }
+            started_at: { type: string, format: date-time }
+            expected_ms: { type: integer, format: int64, minimum: 0 }
+            ratio: { type: number, minimum: 0, maximum: 1 }
+            activities: { type: number, minimum: 0 }
+
         native_progress:
           $ref: '#/components/schemas/NativeProgress'
         workload_from:
@@ -141,6 +229,7 @@ components:
           allOf: [{ $ref: '#/components/schemas/Ref' }]
           description: Source test (may be deleted later; snapshot remains).
         snapshot: { $ref: '#/components/schemas/RunSnapshot' }
+        pack: { $ref: '#/components/schemas/PackRunPin' }
         run_spec:
           allOf: [{ $ref: '#/components/schemas/BakedValue' }]
           x-schema: spec.run
@@ -190,18 +279,18 @@ components:
         detail: { type: string, description: 'State behind pipelines, provider and quota_unknown; the address pool behind subnets.' }
     RunWaitReason:
       type: string
-      enum: [pipelines, suite_slot, quota, quota_unknown, provider, suspended, subnets]
+      enum: [pipelines, suite_slot, quota, quota_unknown, provider, suspended, subnets, stand_leased]
       description: >-
         pipelines — the tenant's pipelines are not pushed at this server's revision yet;
         suite_slot — the suite runs as many cells as its
         concurrency; quota — a provider quota has no room; quota_unknown — the quotas could
         not be read; provider — the provider profile is not ready; suspended — a platform
         admin suspended the tenant; subnets — the provider profile's address pool has no
-        free block for the run's subnets (detail is the pool).
+        free block for the run's subnets (detail is the pool); stand_leased — a bound stand is in use.
     RunSnapshot:
       type: object
       description: Definition frozen at launch.
-      required: [database, workload, sizes, provider_profile]
+      required: [sizes, provider_profile]
       properties:
         execution:
           allOf: [{ $ref: '#/components/schemas/SchemaValue' }]
@@ -792,6 +881,8 @@ components:
               name: { type: string }
               status: { $ref: '#/components/schemas/RunStatus' }
               summary: { $ref: '#/components/schemas/RunSummary' }
+              # The test a package run pinned; absent for a run of the old path.
+              pack: { $ref: '#/components/schemas/PackRunPin' }
               started_at: { type: string, format: date-time }
               duration: { type: string }
               verdict:

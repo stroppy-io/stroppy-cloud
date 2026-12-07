@@ -80,6 +80,8 @@ func common(def schemapb.FieldDef, name, when string) schemapb.FieldDef {
 		return builder.Title(title).Desc(desc).Group(group).When(when)
 	case *schemapb.ChoiceB:
 		return builder.Title(title).Desc(desc).Group(group).When(when)
+	case *schemapb.JSONB:
+		return builder.Title(title).Desc(desc).Group(group).When(when)
 	case *schemapb.DurationB:
 		return builder.Title(title).Desc(desc).Group(group).When(when)
 	}
@@ -99,6 +101,8 @@ func required(def schemapb.FieldDef) schemapb.FieldDef {
 	case *schemapb.StrB:
 		return builder.Required()
 	case *schemapb.ChoiceB:
+		return builder.Required()
+	case *schemapb.JSONB:
 		return builder.Required()
 	case *schemapb.DurationB:
 		return builder.Required()
@@ -247,6 +251,26 @@ func choiceInput(name string, args map[string]starlark.Value) (schemapb.FieldDef
 		builder.Default(schemapb.StrV(s))
 	} else {
 		builder.Default(builder.Done().GetChoice().GetOptions()[0].GetValue())
+	}
+
+	return builder, nil
+}
+
+func jsonInput(name string, args map[string]starlark.Value) (schemapb.FieldDef, error) {
+	builder := schemapb.JSON(schemapb.FieldName(name))
+
+	if value := args["default"]; !builtins.IsNone(value) {
+		plain, err := builtins.Go(value)
+		if err != nil {
+			return nil, err
+		}
+
+		defaultValue, err := schemapb.FromGo(plain)
+		if err != nil {
+			return nil, fmt.Errorf("JSON default: %w", err)
+		}
+
+		builder.Default(defaultValue)
 	}
 
 	return builder, nil

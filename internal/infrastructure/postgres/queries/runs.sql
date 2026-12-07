@@ -29,6 +29,11 @@ WHERE tenant_id = @tenant_id AND deleted_at IS NULL
   AND (COALESCE(cardinality(@triggers::text[]), 0) = 0 OR trigger = ANY(@triggers::text[]))
   AND (@test_id::text = '' OR test_id::text = @test_id::text)
   AND (@suite_run_id::text = '' OR suite_run_id::text = @suite_run_id::text)
+  AND (@preset_id::text = '' OR snapshot->'pack'->>'preset_id' = @preset_id::text)
+  AND (@matrix_run_id::text = '' OR EXISTS (
+      SELECT 1 FROM matrix_run_cells c JOIN matrix_runs m ON m.id = c.matrix_run_id
+      WHERE m.tenant_id = runs.tenant_id AND c.matrix_run_id = NULLIF(@matrix_run_id::text, '')::uuid AND c.run_id = runs.id
+  ))
   AND (NOT @standalone::boolean OR suite_run_id IS NULL)
   AND (@labels::jsonb IS NULL OR labels @> @labels::jsonb)
   AND (@started_after::timestamptz <= '1970-01-02'::timestamptz OR started_at >= @started_after::timestamptz)
@@ -77,6 +82,11 @@ ORDER BY
   -- A run without errors in its headline had none: it sorts as 0.
   CASE WHEN @sort_key::text = 'errors' AND NOT @desc::boolean THEN COALESCE((summary->'headline'->>'errors')::float8, 0) END ASC,
   CASE WHEN @sort_key::text = 'errors' AND @desc::boolean THEN COALESCE((summary->'headline'->>'errors')::float8, 0) END DESC,
+  -- A package run's recorded value of a measure; a run without it sorts last.
+  CASE WHEN @sort_key::text = 'measure' AND NOT @desc::boolean
+      THEN (summary->'package_measures'->(@measure::text)->>'value')::float8 END ASC NULLS LAST,
+  CASE WHEN @sort_key::text = 'measure' AND @desc::boolean
+      THEN (summary->'package_measures'->(@measure::text)->>'value')::float8 END DESC NULLS LAST,
   CASE WHEN @sort_key::text = 'duration' AND NOT @desc::boolean THEN duration_seconds END ASC NULLS LAST,
   CASE WHEN @sort_key::text = 'duration' AND @desc::boolean THEN duration_seconds END DESC NULLS LAST,
   CASE WHEN @sort_key::text = 'started_at' AND NOT @desc::boolean THEN started_at END ASC NULLS LAST,
@@ -372,7 +382,7 @@ ORDER BY r.admitted_at, r.id;
 -- name: SetQueuedRunSpec :execrows
 -- The queue writes the subnets it allocated into the spec of a run it
 -- admits, before the run is handed to Graphene.
-UPDATE runs SET run_spec = @run_spec, updated_at = now()
+UPDATE runs SET run_spec = @run_spec, pipeline_revision = @pipeline_revision, updated_at = now()
 WHERE id = @id AND status = 'pending' AND deleted_at IS NULL;
 
 -- name: LiveCellCounts :many

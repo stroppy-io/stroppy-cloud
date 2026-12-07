@@ -1,0 +1,215 @@
+package graphene
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"io"
+	"strconv"
+	"strings"
+	"time"
+
+	"connectrpc.com/connect"
+	managementv1 "github.com/graphene-ci/graphene/pkg/proto/management/v1"
+	"k8s.io/client-go/util/jsonpath"
+
+	"github.com/stroppy-io/stroppy-cloud/internal/domain/errs"
+	"github.com/stroppy-io/stroppy-cloud/internal/domain/packpages"
+	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/abi"
+)
+
+const (
+	packSourcePoints = 300
+	packLogGroups    = 256
+	packFileBytes    = 4 << 20
+)
+
+// PackSources reads only the authorized run through the Graphene door.
+type PackSources struct {
+	client  *Client
+	metrics *Metrics
+	logs    *Logs
+}
+
+func NewPackSources(c *Client, metrics *Metrics, logs *Logs) *PackSources {
+	return &PackSources{client: c, metrics: metrics, logs: logs}
+}
+
+func (p *PackSources) Read(ctx context.Context, request *packpages.SourceRequest) ([]packpages.Frame, error) {
+	switch request.Source.Kind {
+	case abi.SrcMetric:
+		return p.metric(ctx, request)
+	case abi.SrcLogCounts:
+		return p.logCounts(ctx, request)
+	case abi.SrcFile:
+		return p.file(ctx, request)
+	default:
+		return nil, errs.Invalid("unsupported pack source")
+	}
+}
+
+func (p *PackSources) metric(ctx context.Context, r *packpages.SourceRequest) ([]packpages.Frame, error) {
+	step := max(time.Second, r.Range.End.Sub(r.Range.Start)/packSourcePoints)
+
+	raw, err := p.metrics.Raw(ctx, r.Scope, r.Source.Expr, r.Range.Start, r.Range.End, step)
+	if err != nil {
+		return nil, err
+	}
+
+	series, err := seriesOf(raw, "value", "", "")
+	if err != nil {
+		return nil, fmt.Errorf("decode pack metric: %w", err)
+	}
+
+	frames := make([]packpages.Frame, 0, len(series))
+	for i := range series {
+		line := &series[i]
+		times := packpages.Field{Name: "time", Type: "time", Values: make([]any, 0, len(line.Points))}
+
+		values := packpages.Field{Name: "value", Type: "number", Values: make([]any, 0, len(line.Points))}
+		for _, point := range line.Points {
+			times.Values = append(times.Values, point[0]*float64(time.Second/time.Millisecond))
+			values.Values = append(values.Values, point[1])
+		}
+
+		frames = append(frames, packpages.Frame{Name: line.Machine, Fields: []packpages.Field{times, values}})
+	}
+
+	return frames, nil
+}
+
+func (p *PackSources) logCounts(ctx context.Context, request *packpages.SourceRequest) ([]packpages.Frame, error) {
+	const countField = "stroppy_count"
+
+	group := ""
+
+	if len(request.Source.By) > 0 {
+		quoted := make([]string, 0, len(request.Source.By))
+		for _, name := range request.Source.By {
+			quoted = append(quoted, strconv.Quote(name))
+		}
+
+		group = " by (" + strings.Join(quoted, ",") + ")"
+	}
+
+	page, err := p.logs.Raw(ctx, request.Scope, request.Source.Expr+" | stats"+group+" count() as "+countField,
+		request.Range.Start, request.Range.End, packLogGroups)
+	if err != nil {
+		return nil, err
+	}
+
+	if page.Older != "" {
+		return nil, errs.New(errs.CodeLimit, "too many log groups")
+	}
+
+	fields := make([]packpages.Field, 0, len(request.Source.By)+1)
+	for _, name := range request.Source.By {
+		fields = append(fields, packpages.Field{Name: name, Type: "string", Values: []any{}})
+	}
+
+	count := packpages.Field{Name: "count", Type: "number", Values: []any{}}
+
+	for i := range page.Lines {
+		line := &page.Lines[i]
+
+		value, err := strconv.ParseUint(line.Fields[countField], 10, 64)
+		if err != nil {
+			return nil, fmt.Errorf("decode pack log count: %w", err)
+		}
+
+		for i, name := range request.Source.By {
+			fields[i].Values = append(fields[i].Values, line.Fields[name])
+		}
+
+		count.Values = append(count.Values, value)
+	}
+
+	return []packpages.Frame{{Fields: append(fields, count)}}, nil
+}
+
+// packFileOfRun tells a run's saved file from another run's: the record
+// names the run as its owner until the run hands it to the stand, and the
+// spec keeps naming it as the one that saved it afterwards.
+func packFileOfRun(res *managementv1.Resource, run string) bool {
+	if res.GetOwner() == "run/"+run {
+		return true
+	}
+
+	var spec struct {
+		Owner string `json:"owner"`
+	}
+
+	return json.Unmarshal(res.GetSpec(), &spec) == nil && spec.Owner == "run/"+run
+}
+
+func (p *PackSources) file(ctx context.Context, request *packpages.SourceRequest) ([]packpages.Frame, error) {
+	if request.File.Size < 0 || request.File.Size > packFileBytes {
+		return nil, errs.New(errs.CodeLimit, "pack file exceeds read budget")
+	}
+
+	ctx = WithNamespace(ctx, request.Scope.Namespace)
+	ref := "artifact/" + request.File.Name
+
+	res, err := p.client.Resources.Get(ctx, connect.NewRequest(&managementv1.GetRequest{Ref: ref}))
+	if err != nil {
+		return nil, fmt.Errorf("read pack artifact: %w", err)
+	}
+
+	if !packFileOfRun(res.Msg.GetResource(), request.Scope.Run) {
+		return nil, errs.NotFound("run file")
+	}
+
+	reader, err := p.client.Download(ctx, ref)
+	if err != nil {
+		return nil, err
+	}
+	defer reader.Close()
+
+	data, err := io.ReadAll(io.LimitReader(reader, request.File.Size+1))
+	if err != nil {
+		return nil, fmt.Errorf("read pack file: %w", err)
+	}
+
+	sum := sha256.Sum256(data)
+	if int64(len(data)) != request.File.Size || hex.EncodeToString(sum[:]) != request.File.SHA256 {
+		return nil, errs.New(errs.CodeInternal, "run file does not match its digest")
+	}
+
+	return packFileFrames(data, request.Source.Path)
+}
+
+func packFileFrames(data []byte, path string) ([]packpages.Frame, error) {
+	var doc any
+	if err := json.Unmarshal(data, &doc); err != nil {
+		return nil, fmt.Errorf("decode pack JSON file: %w", err)
+	}
+
+	query := jsonpath.New("pack file").AllowMissingKeys(true)
+
+	if path == "" || path == "$" {
+		path = "{@}"
+	} else if !strings.HasPrefix(path, "{") {
+		path = "{" + strings.TrimPrefix(path, "$") + "}"
+	}
+
+	if err := query.Parse(path); err != nil {
+		return nil, fmt.Errorf("parse pack JSON path: %w", err)
+	}
+
+	matches, err := query.FindResults(doc)
+	if err != nil {
+		return nil, fmt.Errorf("read pack JSON path: %w", err)
+	}
+
+	field := packpages.Field{Name: "value", Type: "other", Values: []any{}}
+
+	for _, group := range matches {
+		for _, value := range group {
+			field.Values = append(field.Values, value.Interface())
+		}
+	}
+
+	return []packpages.Frame{{Fields: []packpages.Field{field}}}, nil
+}

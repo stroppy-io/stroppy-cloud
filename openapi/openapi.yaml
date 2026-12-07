@@ -1375,6 +1375,31 @@ paths:
                 $ref: '#/components/schemas/PackFiles'
         default:
           $ref: '#/components/responses/Problem'
+  /api/v1/t/{slug}/packs/closures/{sha256}:
+    get:
+      operationId: getPackClosure
+      tags:
+      - Packages
+      summary: 'A closure document by its digest: the exact code a run pins (owner/name@version -> version
+        and files with their bytes). What a pack run''s interpreter fetches with the run''s token; as
+        everywhere in the registry the tenant sees the shared area and its own.'
+      parameters:
+      - $ref: '#/components/parameters/slug'
+      - name: sha256
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^sha256:[0-9a-f]{64}$
+      responses:
+        '200':
+          description: The closure document.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PackClosureDocument'
+        default:
+          $ref: '#/components/responses/Problem'
   /api/v1/t/{slug}/packs/{owner}/{name}/{version}:yank:
     post:
       operationId: yankPack
@@ -1560,6 +1585,202 @@ paths:
           description: Revoked.
         default:
           $ref: '#/components/responses/Problem'
+  /api/v1/t/{slug}/stands:
+    get:
+      operationId: listStands
+      tags:
+      - Stands
+      summary: The tenant's stands — kept by runs, made by hand over ssh, deployed without a run.
+      parameters:
+      - $ref: '#/components/parameters/slug'
+      - name: state
+        in: query
+        schema:
+          $ref: '#/components/schemas/StandState'
+      - name: sort
+        in: query
+        schema:
+          type: string
+          enum:
+          - name
+          - state
+          - origin
+          - created_at
+          - keep_until
+      - $ref: '#/components/parameters/order'
+      - $ref: '#/components/parameters/cursor'
+      - $ref: '#/components/parameters/limit'
+      responses:
+        '200':
+          description: Page.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - meta
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Stand'
+                  meta:
+                    $ref: '#/components/schemas/PageMeta'
+        default:
+          $ref: '#/components/responses/Problem'
+    post:
+      operationId: createStand
+      tags:
+      - Stands
+      summary: Create an empty named stand — machines are added to it over ssh; a kept run's stand is
+        created by the run.
+      parameters:
+      - $ref: '#/components/parameters/slug'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StandWrite'
+      responses:
+        '201':
+          description: Stand.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Stand'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/t/{slug}/stands/{id}:
+    get:
+      operationId: getStand
+      tags:
+      - Stands
+      summary: One stand with its machines (names, labels, addresses, identity, calibration) and the services
+        it keeps.
+      parameters:
+      - $ref: '#/components/parameters/slug'
+      - $ref: '#/components/parameters/id'
+      responses:
+        '200':
+          description: Stand.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Stand'
+        default:
+          $ref: '#/components/responses/Problem'
+    patch:
+      operationId: patchStand
+      tags:
+      - Stands
+      summary: Rename or relabel.
+      parameters:
+      - $ref: '#/components/parameters/slug'
+      - $ref: '#/components/parameters/id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StandPatch'
+      responses:
+        '200':
+          description: Stand.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Stand'
+        default:
+          $ref: '#/components/responses/Problem'
+    delete:
+      operationId: deleteStand
+      tags:
+      - Stands
+      summary: Tear the stand down with everything it holds — machines included. A leased stand is refused.
+      parameters:
+      - $ref: '#/components/parameters/slug'
+      - $ref: '#/components/parameters/id'
+      responses:
+        '204':
+          $ref: '#/components/responses/NoContent'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/t/{slug}/stands/{id}:release:
+    post:
+      operationId: releaseStand
+      tags:
+      - Stands
+      summary: 'Release the lease and forget the dirt: the stand is free for the next run. Its machines
+        stay.'
+      parameters:
+      - $ref: '#/components/parameters/slug'
+      - $ref: '#/components/parameters/id'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StandRelease'
+      responses:
+        '200':
+          description: Stand.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Stand'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/t/{slug}/stands/{id}/machines:
+    post:
+      operationId: addStandMachines
+      tags:
+      - Stands
+      summary: 'Take machines over ssh: the agent is installed on each, the machine joins the stand. Runs
+        in the background; the run''s id is the answer.'
+      parameters:
+      - $ref: '#/components/parameters/slug'
+      - $ref: '#/components/parameters/id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StandMachines'
+      responses:
+        '202':
+          description: The enrollment run.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StandRun'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/t/{slug}/stands/{id}:deploy:
+    post:
+      operationId: deployStand
+      tags:
+      - Stands
+      summary: «Развернуть стенд» — deploy a test's stand without running the test; the services stay
+        on the stand for later runs.
+      parameters:
+      - $ref: '#/components/parameters/slug'
+      - $ref: '#/components/parameters/id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StandDeploy'
+      responses:
+        '202':
+          description: The deployment run.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StandRun'
+        default:
+          $ref: '#/components/responses/Problem'
   /api/v1/catalog/databases:
     get:
       operationId: getCatalogDatabases
@@ -1630,17 +1851,9 @@ paths:
       operationId: listExamples
       tags:
       - Catalog
-      summary: Read-only example gallery shipped with the server.
+      summary: 'The gallery shipped with the server: tests of the stroppy packages under inputs that start
+        as they are. The client names them in its language.'
       parameters:
-      - name: kind
-        in: query
-        schema:
-          type: string
-          enum:
-          - database
-          - workload
-          - test
-          - suite
       - name: db_kind
         in: query
         schema:
@@ -1669,29 +1882,16 @@ paths:
       parameters:
       - $ref: '#/components/parameters/slug'
       - $ref: '#/components/parameters/exampleId'
-      summary: Clone an example into the tenant library (creates the entity and its dependencies).
+      summary: Save an example as a preset of the tenant.
       requestBody:
+        required: true
         content:
           application/json:
             schema:
-              type: object
-              properties:
-                name:
-                  type: string
+              $ref: '#/components/schemas/ExampleClone'
       responses:
         '201':
-          description: Created entities.
-          content:
-            application/json:
-              schema:
-                type: object
-                required:
-                - created
-                properties:
-                  created:
-                    type: array
-                    items:
-                      $ref: '#/components/schemas/Usage'
+          $ref: '#/components/responses/Preset'
         default:
           $ref: '#/components/responses/Problem'
   /api/v1/t/{slug}/examples/{exampleId}:quick-run:
@@ -1703,20 +1903,20 @@ paths:
       - $ref: '#/components/parameters/slug'
       - $ref: '#/components/parameters/exampleId'
       - $ref: '#/components/parameters/idempotencyKey'
-      summary: Launch a test example as a run without saving it to the library.
+      summary: Launch an example as it is, without saving it.
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/LaunchOverrides'
+              $ref: '#/components/schemas/ExampleRun'
       responses:
-        '201':
-          description: Run.
+        '202':
+          description: Run admitted to the queue.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Run'
+                $ref: '#/components/schemas/PackRunReceipt'
         default:
           $ref: '#/components/responses/Problem'
   /api/v1/catalog/schemas:
@@ -2752,6 +2952,16 @@ paths:
         schema:
           type: string
           format: uuid
+      - name: preset_id
+        in: query
+        schema:
+          type: string
+          format: uuid
+      - name: matrix_run_id
+        in: query
+        schema:
+          type: string
+          format: uuid
       - name: standalone
         in: query
         schema:
@@ -2807,7 +3017,8 @@ paths:
         in: query
         description: Sort key. `default` puts the caller's favorites first, then live runs (pending, running,
           cancelling), then the newest; `order` is ignored for it. `qps`, `p50`, `p99` read the headline;
-          `errors` sorts a run without errors as 0. Missing values sort last.
+          `errors` sorts a run without errors as 0. `measure` sorts a package run by its recorded value
+          of `measure`. Missing values sort last.
         schema:
           type: string
           enum:
@@ -2830,7 +3041,15 @@ paths:
           - author
           - created_at
           - updated_at
+          - measure
           default: default
+      - name: measure
+        in: query
+        description: The measure key of a package run, when `sort` is `measure`.
+        schema:
+          type: string
+          pattern: ^[a-z][a-z0-9_]*$
+          maxLength: 64
       - $ref: '#/components/parameters/order'
       - $ref: '#/components/parameters/cursor'
       - $ref: '#/components/parameters/limit'
@@ -2852,6 +3071,52 @@ paths:
                       $ref: '#/components/schemas/Run'
                   meta:
                     $ref: '#/components/schemas/PageMeta'
+        default:
+          $ref: '#/components/responses/Problem'
+    post:
+      operationId: createRun
+      tags:
+      - Runs
+      summary: Queue a published package test.
+      parameters:
+      - $ref: '#/components/parameters/slug'
+      - $ref: '#/components/parameters/idempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PackRunInput'
+      responses:
+        '201':
+          description: Run accepted, including when it must wait for resources.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PackRunReceipt'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/t/{slug}/runs:validate:
+    post:
+      operationId: validateRun
+      tags:
+      - Runs
+      summary: Evaluate a package test's inputs and bound stand without submitting a run.
+      parameters:
+      - $ref: '#/components/parameters/slug'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PackRunInput'
+      responses:
+        '200':
+          description: Resolved test, topology and current provider quotas.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PackRunValidation'
         default:
           $ref: '#/components/responses/Problem'
   /api/v1/t/{slug}/runs:facets:
@@ -3612,6 +3877,220 @@ paths:
                 $ref: '#/components/schemas/Share'
         default:
           $ref: '#/components/responses/Problem'
+  /api/v1/t/{slug}/runs/{id}/results:
+    get:
+      operationId: getPackRunResults
+      tags:
+      - Runs
+      parameters:
+      - $ref: '#/components/parameters/slug'
+      - $ref: '#/components/parameters/id'
+      summary: Recorded results of the run's pinned test, including partial results.
+      responses:
+        '200':
+          description: Recorded rows; unrecorded measures do not appear.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PackRunResults'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/t/{slug}/runs/{id}/timeline:
+    get:
+      operationId: getPackRunTimeline
+      tags:
+      - Runs
+      parameters:
+      - $ref: '#/components/parameters/slug'
+      - $ref: '#/components/parameters/id'
+      summary: Persisted phase, activity and test-step windows of a pack run.
+      responses:
+        '200':
+          description: Timeline of the run.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PackRunTimeline'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/t/{slug}/runs/{id}/pages/{surface}:render:
+    post:
+      operationId: renderRunPage
+      tags:
+      - Runs
+      parameters:
+      - $ref: '#/components/parameters/slug'
+      - $ref: '#/components/parameters/id'
+      - name: surface
+        in: path
+        required: true
+        schema:
+          type: string
+          enum:
+          - row
+          - results
+          - overview
+          - sidebar
+          - report
+          - card
+          - tile
+          - compare
+      summary: Render a pinned pack page and evaluate its visible sources in one batch.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PackRenderRequest'
+      responses:
+        '200':
+          description: Widget and data from the authorized run only.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PackRenderedPage'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/t/{slug}/runs:render:
+    post:
+      operationId: renderRunsPage
+      tags:
+      - Runs
+      parameters:
+      - $ref: '#/components/parameters/slug'
+      summary: Render one list surface of many runs — the page once per pinned test, the frames per run.
+      description: The run table and the dashboard. Every requested id is in the answer; a run that is
+        no package run of this caller, or whose page could not be read, is marked unavailable and leaves
+        the rest of the set intact.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PackRenderSetRequest'
+      responses:
+        '200':
+          description: The pages by test address, the runs by id.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PackRenderedSet'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/t/{slug}/compare:render:
+    post:
+      operationId: renderComparisonPages
+      tags:
+      - Runs
+      parameters:
+      - $ref: '#/components/parameters/slug'
+      summary: The `compare` pages of a set of runs — the page once per pinned test (the results page
+        unless the package declares its own), and what each run brings to it. A run that cannot be read
+        is marked unavailable.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PackCompareRenderRequest'
+      responses:
+        '200':
+          description: The pages by test address, the runs by id.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PackRenderedSet'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/t/{slug}/packs/rating:
+    get:
+      operationId: listPackRating
+      tags:
+      - Packages
+      parameters:
+      - $ref: '#/components/parameters/slug'
+      - $ref: '#/components/parameters/packOwner'
+      - $ref: '#/components/parameters/packName'
+      - $ref: '#/components/parameters/packTest'
+      - $ref: '#/components/parameters/packRank'
+      - $ref: '#/components/parameters/ratingPeriod'
+      - $ref: '#/components/parameters/resultOrigin'
+      - $ref: '#/components/parameters/cursor'
+      - $ref: '#/components/parameters/limit'
+      summary: Rating of one package line's versions by the rank declarations of their pinned tests over
+        the tenant's completed runs opted into `rating.tenant`.
+      responses:
+        '200':
+          description: One entry per version per table (same test, rank, row labels, compare_by and partition
+            values); places count inside a table.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PackRatingPage'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/public/packs/rating:
+    get:
+      operationId: listPublicPackRating
+      tags:
+      - Public
+      security: []
+      parameters:
+      - $ref: '#/components/parameters/packName'
+      - $ref: '#/components/parameters/packTest'
+      - $ref: '#/components/parameters/packRank'
+      - $ref: '#/components/parameters/ratingPeriod'
+      - $ref: '#/components/parameters/resultOrigin'
+      - $ref: '#/components/parameters/cursor'
+      - $ref: '#/components/parameters/limit'
+      summary: Global rating of a system package line (`stroppy/<name>`) by the rank declarations of its
+        pinned tests over the completed runs every tenant published with `rating.global`.
+      responses:
+        '200':
+          description: Entries as the tenant rating, each with the public name of the tenant that ran
+            it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PackRatingPage'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/t/{slug}/runs/{id}/trace:
+    get:
+      operationId: getRunTrace
+      tags:
+      - Runs
+      parameters:
+      - $ref: '#/components/parameters/slug'
+      - $ref: '#/components/parameters/id'
+      - $ref: '#/components/parameters/windowStart'
+      - $ref: '#/components/parameters/windowEnd'
+      - name: service
+        in: query
+        schema:
+          type: string
+          maxLength: 256
+        description: Only the traces of this service (Jaeger's service name).
+      - name: limit
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 200
+          default: 50
+        description: At most this many traces.
+      summary: Traces of the run that start inside the window, from Graphene ObserveAPI.Trace — typed
+        spans whose attributes come from an allowlist; statements, targets, headers and everything else
+        a span may carry are not served.
+      responses:
+        '200':
+          description: Traces in time order, each with its spans in time order.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RunTrace'
+        default:
+          $ref: '#/components/responses/Problem'
   /api/v1/t/{slug}/suites:
     get:
       operationId: listSuites
@@ -4088,6 +4567,8 @@ paths:
           enum:
           - test
           - suite
+          - preset
+          - matrix
       - name: enabled
         in: query
         schema:
@@ -4289,6 +4770,528 @@ paths:
                       $ref: '#/components/schemas/ScheduleRunRef'
                   meta:
                     $ref: '#/components/schemas/PageMeta'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/t/{slug}/presets:
+    get:
+      operationId: listPresets
+      tags:
+      - Presets
+      parameters:
+      - $ref: '#/components/parameters/slug'
+      - $ref: '#/components/parameters/cursor'
+      - $ref: '#/components/parameters/limit'
+      - $ref: '#/components/parameters/packLibrarySearch'
+      responses:
+        '200':
+          description: Tenant presets, newest first.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PresetPage'
+        default:
+          $ref: '#/components/responses/Problem'
+    post:
+      operationId: createPreset
+      tags:
+      - Presets
+      parameters:
+      - $ref: '#/components/parameters/slug'
+      requestBody:
+        $ref: '#/components/requestBodies/PresetWrite'
+      responses:
+        '201':
+          $ref: '#/components/responses/Preset'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/t/{slug}/presets/{id}:
+    parameters:
+    - $ref: '#/components/parameters/slug'
+    - $ref: '#/components/parameters/id'
+    get:
+      operationId: getPreset
+      tags:
+      - Presets
+      responses:
+        '200':
+          $ref: '#/components/responses/Preset'
+        default:
+          $ref: '#/components/responses/Problem'
+    put:
+      operationId: replacePreset
+      tags:
+      - Presets
+      requestBody:
+        $ref: '#/components/requestBodies/PresetWrite'
+      responses:
+        '200':
+          $ref: '#/components/responses/Preset'
+        default:
+          $ref: '#/components/responses/Problem'
+    delete:
+      operationId: deletePreset
+      tags:
+      - Presets
+      responses:
+        '204':
+          $ref: '#/components/responses/NoContent'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/t/{slug}/presets/{id}:validate:
+    post:
+      operationId: validatePreset
+      tags:
+      - Presets
+      parameters:
+      - $ref: '#/components/parameters/slug'
+      - $ref: '#/components/parameters/id'
+      responses:
+        '200':
+          description: Admission preflight for the selected release.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PackRunValidation'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/t/{slug}/presets/{id}:export:
+    get:
+      operationId: exportPreset
+      tags:
+      - Presets
+      summary: Portable document (YAML or JSON by `Accept`); an input the test's form marks secret is
+        left out.
+      parameters:
+      - $ref: '#/components/parameters/slug'
+      - $ref: '#/components/parameters/id'
+      responses:
+        '200':
+          description: Document.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExportDocument'
+            application/yaml:
+              schema:
+                type: string
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/t/{slug}/presets/{id}:diff:
+    get:
+      operationId: diffPreset
+      tags:
+      - Presets
+      summary: What differs between two presets, field by field, as their documents read.
+      parameters:
+      - $ref: '#/components/parameters/slug'
+      - $ref: '#/components/parameters/id'
+      - name: against
+        in: query
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Changes.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Diff'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/t/{slug}/presets:import:
+    post:
+      operationId: importPreset
+      tags:
+      - Presets
+      parameters:
+      - $ref: '#/components/parameters/slug'
+      summary: Create a preset from a portable document; the provider profile is found by its name.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExportDocument'
+          application/yaml:
+            schema:
+              type: string
+      responses:
+        '201':
+          $ref: '#/components/responses/Preset'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/t/{slug}/presets/{id}:describe:
+    get:
+      operationId: describePreset
+      tags:
+      - Presets
+      summary: The test a preset names right now — its exact address, closure and manifest.
+      parameters:
+      - $ref: '#/components/parameters/slug'
+      - $ref: '#/components/parameters/id'
+      responses:
+        '200':
+          description: What the next launch of the preset would pin.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PackResolvedTest'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/t/{slug}/presets/{id}:run:
+    post:
+      operationId: launchPreset
+      tags:
+      - Presets
+      parameters:
+      - $ref: '#/components/parameters/slug'
+      - $ref: '#/components/parameters/id'
+      - $ref: '#/components/parameters/idempotencyKey'
+      responses:
+        '202':
+          description: Run admitted to the queue.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PackRunReceipt'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/t/{slug}/presets/{id}:clone:
+    post:
+      operationId: clonePreset
+      tags:
+      - Presets
+      parameters:
+      - $ref: '#/components/parameters/slug'
+      - $ref: '#/components/parameters/id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - name
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 128
+      responses:
+        '201':
+          $ref: '#/components/responses/Preset'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/t/{slug}/matrices:
+    get:
+      operationId: listMatrices
+      tags:
+      - Matrices
+      parameters:
+      - $ref: '#/components/parameters/slug'
+      - $ref: '#/components/parameters/cursor'
+      - $ref: '#/components/parameters/limit'
+      - $ref: '#/components/parameters/packLibrarySearch'
+      responses:
+        '200':
+          description: Tenant matrices, newest first.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MatrixPage'
+        default:
+          $ref: '#/components/responses/Problem'
+    post:
+      operationId: createMatrix
+      tags:
+      - Matrices
+      parameters:
+      - $ref: '#/components/parameters/slug'
+      requestBody:
+        $ref: '#/components/requestBodies/MatrixWrite'
+      responses:
+        '201':
+          $ref: '#/components/responses/PackMatrix'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/t/{slug}/matrices/{id}:
+    parameters:
+    - $ref: '#/components/parameters/slug'
+    - $ref: '#/components/parameters/id'
+    get:
+      operationId: getMatrix
+      tags:
+      - Matrices
+      responses:
+        '200':
+          $ref: '#/components/responses/PackMatrix'
+        default:
+          $ref: '#/components/responses/Problem'
+    put:
+      operationId: replaceMatrix
+      tags:
+      - Matrices
+      requestBody:
+        $ref: '#/components/requestBodies/MatrixWrite'
+      responses:
+        '200':
+          $ref: '#/components/responses/PackMatrix'
+        default:
+          $ref: '#/components/responses/Problem'
+    delete:
+      operationId: deleteMatrix
+      tags:
+      - Matrices
+      responses:
+        '204':
+          $ref: '#/components/responses/NoContent'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/t/{slug}/matrices/{id}:preview:
+    post:
+      operationId: previewMatrix
+      tags:
+      - Matrices
+      parameters:
+      - $ref: '#/components/parameters/slug'
+      - $ref: '#/components/parameters/id'
+      responses:
+        '200':
+          description: Cells in preset order crossed with the declared axes, checked against current admission
+            without queuing.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - cells
+                properties:
+                  cells:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/PackMatrixCell'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/t/{slug}/matrices/{id}:run:
+    post:
+      operationId: launchMatrix
+      tags:
+      - Matrices
+      parameters:
+      - $ref: '#/components/parameters/slug'
+      - $ref: '#/components/parameters/id'
+      - $ref: '#/components/parameters/idempotencyKey'
+      responses:
+        '202':
+          $ref: '#/components/responses/PackMatrixRun'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/t/{slug}/matrix-runs:
+    get:
+      operationId: listMatrixRuns
+      tags:
+      - Matrices
+      parameters:
+      - $ref: '#/components/parameters/slug'
+      - $ref: '#/components/parameters/cursor'
+      - $ref: '#/components/parameters/limit'
+      - $ref: '#/components/parameters/packLibrarySearch'
+      responses:
+        '200':
+          description: Matrix run snapshots, newest first.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MatrixRunPage'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/t/{slug}/matrix-runs/{id}:
+    get:
+      operationId: getMatrixRun
+      tags:
+      - Matrices
+      parameters:
+      - $ref: '#/components/parameters/slug'
+      - $ref: '#/components/parameters/id'
+      responses:
+        '200':
+          $ref: '#/components/responses/PackMatrixRun'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/t/{slug}/matrix-runs/{id}:cancel:
+    post:
+      operationId: cancelMatrixRun
+      tags:
+      - Matrices
+      summary: Stop the launch — every run of its cells that is still going is asked to stop.
+      parameters:
+      - $ref: '#/components/parameters/slug'
+      - $ref: '#/components/parameters/id'
+      responses:
+        '200':
+          $ref: '#/components/responses/PackMatrixRun'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/t/{slug}/matrix-runs/{id}:retry-failed:
+    post:
+      operationId: retryMatrixRun
+      tags:
+      - Matrices
+      summary: Launch again, inside the same submission, the cells that made no run or whose run failed
+        or was cancelled. Cells whose run went well are left alone.
+      parameters:
+      - $ref: '#/components/parameters/slug'
+      - $ref: '#/components/parameters/id'
+      - $ref: '#/components/parameters/idempotencyKey'
+      responses:
+        '202':
+          $ref: '#/components/responses/PackMatrixRun'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/t/{slug}/queries:
+    parameters:
+    - $ref: '#/components/parameters/slug'
+    get:
+      operationId: listQueries
+      tags:
+      - Queries
+      summary: The tenant's saved queries, newest first.
+      responses:
+        '200':
+          description: The saved queries.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PackQueryList'
+        default:
+          $ref: '#/components/responses/Problem'
+    post:
+      operationId: createQuery
+      tags:
+      - Queries
+      summary: Save a query.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PackQueryWrite'
+      responses:
+        '201':
+          $ref: '#/components/responses/PackQuery'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/t/{slug}/queries:measures:
+    get:
+      operationId: listQueryMeasures
+      tags:
+      - Queries
+      summary: The measures the tenant's completed runs recorded, each with a test that recorded it.
+      parameters:
+      - $ref: '#/components/parameters/slug'
+      responses:
+        '200':
+          description: The measures.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/PackQueryMeasure'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/t/{slug}/queries:catalog:
+    post:
+      operationId: describeQuery
+      tags:
+      - Queries
+      summary: 'What the builder offers for a measure: the launch inputs that are no secrets and the labels
+        its rows carry, and the values of the given dimensions with the rows behind each.'
+      parameters:
+      - $ref: '#/components/parameters/slug'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PackQueryLook'
+      responses:
+        '200':
+          description: The catalog.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PackQueryCatalog'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/t/{slug}/queries:execute:
+    post:
+      operationId: executeQuery
+      tags:
+      - Queries
+      summary: 'Answer a query over the tenant''s completed runs: one row per combination of its columns''
+        values, the best first. A query over more rows than one answer is built from is refused, never
+        read in part.'
+      parameters:
+      - $ref: '#/components/parameters/slug'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PackQuerySpec'
+      responses:
+        '200':
+          description: The answer.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PackQueryResult'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/t/{slug}/queries/{id}:
+    parameters:
+    - $ref: '#/components/parameters/slug'
+    - $ref: '#/components/parameters/id'
+    get:
+      operationId: getQuery
+      tags:
+      - Queries
+      responses:
+        '200':
+          $ref: '#/components/responses/PackQuery'
+        default:
+          $ref: '#/components/responses/Problem'
+    put:
+      operationId: replaceQuery
+      tags:
+      - Queries
+      summary: Replace a saved query's name, description and spec.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PackQueryWrite'
+      responses:
+        '200':
+          $ref: '#/components/responses/PackQuery'
+        default:
+          $ref: '#/components/responses/Problem'
+    delete:
+      operationId: deleteQuery
+      tags:
+      - Queries
+      responses:
+        '204':
+          $ref: '#/components/responses/NoContent'
         default:
           $ref: '#/components/responses/Problem'
   /api/v1/t/{slug}/favorites/{kind}/{id}:
@@ -4882,6 +5885,29 @@ paths:
                     $ref: '#/components/schemas/PageMeta'
         default:
           $ref: '#/components/responses/Problem'
+  /api/v1/admin/runs:render:
+    post:
+      operationId: adminRenderRunsPage
+      tags:
+      - Admin
+      summary: Cells of package runs across tenants — the platform's run list.
+      description: As `renderRunsPage`, over runs of any tenant. The package runs among the requested
+        ids are in the answer; an id that is no run, or no package run, is left out.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PackRenderSetRequest'
+      responses:
+        '200':
+          description: The pages by test address, the runs by id.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PackRenderedSet'
+        default:
+          $ref: '#/components/responses/Problem'
   /api/v1/admin/runs/{id}:cancel:
     post:
       operationId: adminCancelRun
@@ -5140,6 +6166,50 @@ components:
       schema:
         type: string
         format: uuid
+    packOwner:
+      name: owner
+      in: query
+      required: true
+      description: Owner of the package line.
+      schema:
+        type: string
+        pattern: ^[a-z][a-z0-9_-]{0,61}$
+    packName:
+      name: name
+      in: query
+      required: true
+      description: Name of the package line.
+      schema:
+        type: string
+        pattern: ^[a-z][a-z0-9_-]{0,61}$
+    packTest:
+      name: test
+      in: query
+      description: Only this test's ranks.
+      schema:
+        type: string
+    packRank:
+      name: rank
+      in: query
+      description: Only this rank key.
+      schema:
+        type: string
+    resultOrigin:
+      name: origin
+      in: query
+      description: Only results measured on this hardware. Brought hardware is marked by `origin` and
+        ranked with the rest unless filtered out.
+      schema:
+        type: string
+        enum:
+        - provisioned
+        - brought
+    packLibrarySearch:
+      name: q
+      in: query
+      schema:
+        type: string
+        maxLength: 256
     favoriteKind:
       name: kind
       in: path
@@ -5241,6 +6311,30 @@ components:
             $ref: '#/components/schemas/Problem'
     NoContent:
       description: Done.
+    Preset:
+      description: Saved preset.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Preset'
+    PackMatrix:
+      description: Saved matrix.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/PackMatrix'
+    PackMatrixRun:
+      description: A matrix submission and its run references.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/PackMatrixRun'
+    PackQuery:
+      description: The saved query.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/PackQuery'
   schemas:
     Problem:
       type: object
@@ -5278,6 +6372,21 @@ components:
           description: Values for the reason's text, e.g. slug=acme.
           additionalProperties:
             type: string
+        refusals:
+          type: array
+          items:
+            type: object
+            required:
+            - key
+            properties:
+              key:
+                type: string
+              field:
+                type: string
+              params:
+                type: object
+                additionalProperties:
+                  type: string
         request_id:
           type: string
         validation:
@@ -5608,6 +6717,7 @@ components:
           - Workload
           - Test
           - Suite
+          - Preset
         metadata:
           type: object
           properties:
@@ -5755,6 +6865,10 @@ components:
       - schedule.delete
       - schedule.update
       - share.create
+      - stand.create
+      - stand.delete
+      - stand.release
+      - stand.update
       - share.rebuild
       - share.revoke
       - suite.create
@@ -5792,6 +6906,7 @@ components:
       - run
       - schedule
       - share
+      - stand
       - suite
       - suite_run
       - system_settings
@@ -5954,6 +7069,8 @@ components:
       - cancel_suite_run_before_delete
       - cancel_unavailable
       - catalog_no_qps_series
+      - closure_not_found
+      - closure_unavailable
       - comparison_request_is_required
       - config_version_mismatch
       - cron_invalid
@@ -5963,7 +7080,6 @@ components:
       - database_not_found
       - database_ref_and_inline_are_exclusive
       - db_kind_not_launchable
-      - mpp_dialect_unavailable
       - db_kind_unknown
       - db_version_no_image
       - db_version_unknown
@@ -5975,6 +7091,7 @@ components:
       - disk_size_out_of_range
       - display_name_longer_than_64
       - document_api_version
+      - document_invalid
       - document_kind
       - document_kind_must_be_suite
       - duration_is_not_a_positive_duration
@@ -6020,25 +7137,58 @@ components:
       - metrics_store_is_not_connected
       - metrics_unavailable
       - metrics_unknown
+      - mpp_dialect_unavailable
       - name_is_required
       - name_must_be_1_128_characters
       - name_must_be_1_64_characters
       - no_cells_to_run
       - no_failed_cells
       - notification_email_invalid
-      - only_test_examples_can_be_quick_run
       - options_is_not_a_json_object
       - owner_cannot_be_removed
       - owner_role_by_transfer_only
-      - patroni_image_required
-      - patroni_requires_haproxy
       - pack_abi_unsupported
       - pack_already_published
       - pack_not_found
       - pack_not_resolvable
+      - idempotency_key_required
+      - pack_inputs_invalid
+      - pack_binding_invalid
+      - pack_start_refused
+      - pack_external_secret_forbidden
+      - query_aggregate_invalid
+      - query_already_exists
+      - query_dimension_invalid
+      - query_limit
+      - query_look_invalid
+      - query_measure_required
+      - query_name_invalid
+      - query_not_found
+      - query_test_invalid
+      - query_value_invalid
+      - query_window_invalid
+      - spec_mismatch
+      - pinned_closure_mismatch
+      - run_file_not_found
+      - matrix_axis_value_invalid
+      - invalid_pack_surface
+      - matrix_axis_invalid
+      - preset_inputs_invalid
+      - pack_run_not_found
+      - matrix_too_many_cells
+      - matrix_presets_invalid
+      - matrix_run_not_found
+      - pinned_test_not_found
+      - invalid_pack_locale
+      - pack_page_limit
+      - pack_pages_not_connected
+      - preset_release_not_found
+      - pack_run_invalid
       - pack_scope_forbidden
       - pack_version_invalid
       - pack_yanked
+      - patroni_image_required
+      - patroni_requires_haproxy
       - pdf_export_is_not_available_yet
       - picodata_data_exceeds_memtx
       - picodata_scale_exceeds_memory
@@ -6046,6 +7196,7 @@ components:
       - profile_is_not_verified
       - profile_not_found
       - profile_not_ready
+      - profile_required
       - provider_busy
       - provider_cleanup_failed
       - provider_cleanup_pending
@@ -6054,6 +7205,7 @@ components:
       - provider_is_unavailable
       - provider_kind_unknown
       - provider_profile_id_is_not_a_uuid
+      - provider_profile_unavailable
       - provider_profile_not_found
       - provider_quota_check_unavailable
       - provider_quota_exceeded
@@ -6061,11 +7213,11 @@ components:
       - pty_streams_are_not_connected_yet
       - public_rating_not_found
       - query_is_required
-      - quick_run_needs_profile
       - ref_id_not_uuid
       - ref_needs_id_or_name
       - ref_not_found
       - referenced_by_tests
+      - release_yanked
       - requires_role
       - requires_role_admin
       - requires_role_member
@@ -6105,7 +7257,14 @@ components:
       - slug_format
       - slug_is_taken
       - spec_is_required
+      - stand_graphene_refused
+      - stand_leased
       - stand_lost_run
+      - stand_name_invalid
+      - stand_name_taken
+      - stand_not_found
+      - stand_op_invalid
+      - stand_rename_refused
       - stand_unavailable
       - step_is_not_a_duration
       - stroppy_protocol_unsupported
@@ -6123,7 +7282,6 @@ components:
       - suite_run_not_found
       - suite_test_invalid
       - suite_test_ref_or_inline
-      - suites_are_not_available
       - target_kind_must_be_test_or_suite
       - telemetry_requires_a_run_scope
       - telemetry_unavailable
@@ -6136,6 +7294,7 @@ components:
       - tenant_namespace_unavailable
       - tenant_not_found
       - tenant_slug_taken
+      - test_address
       - test_does_not_fit
       - test_is_not_fully_resolved
       - test_not_found
@@ -6164,8 +7323,10 @@ components:
       - user_not_found
       - value_is_not_a_json_object
       - viewers_cannot_change_schedules
+      - viewers_cannot_change_stands
       - viewers_cannot_change_suites
       - viewers_cannot_launch_or_change_runs
+      - viewers_cannot_save_queries
       - viewers_cannot_share
       - webhook_event_unknown
       - webhook_not_found
@@ -6205,6 +7366,24 @@ components:
       - memtx
       - pdisks
       - runner_load
+    ExampleId:
+      type: string
+      description: An example of the gallery; the client names it in its language.
+      enum:
+      - tpcc-postgres-smoke
+      - tpcc-postgres-standard
+      - tpcc-postgres-ha
+      - tpcb-mysql
+      - tpcb-cockroach
+      - tpch-postgres
+      - banking-postgres
+    ExampleUse:
+      type: string
+      description: What an example of the gallery is for.
+      enum:
+      - smoke
+      - benchmark
+      - analytics
     TopologyShape:
       type: object
       description: A topology as lists show it; the client names it in its language.
@@ -7123,6 +8302,9 @@ components:
         latest:
           type: string
           description: The newest release (never a pre-release); empty when there is none.
+        description:
+          type: string
+          description: The latest release's description (pack.star description=); empty when none.
         versions:
           type: array
           items:
@@ -7232,6 +8414,10 @@ components:
           type: object
           additionalProperties:
             type: string
+        placeholder:
+          type: string
+          description: The name of the fmt's placeholder this source fills; a fmt's remote dependencies
+            are listed here and never among its params.
     PackMeasure:
       type: object
       required:
@@ -7478,6 +8664,7 @@ components:
       - tests
       - files
       - closure
+      - closure_sha256
       - created_at
       - yanked
       properties:
@@ -7502,7 +8689,14 @@ components:
           additionalProperties:
             $ref: '#/components/schemas/PackFile'
         closure:
-          $ref: '#/components/schemas/SchemaValue'
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/PackPinnedModule'
+        closure_sha256:
+          type: string
+          description: 'The digest of the release''s closure document (sha256:<hex>), what a run pins.
+            Empty on a release stored before the digest existed: such a release cannot run until it is
+            republished.'
         created_by:
           type: string
           format: uuid
@@ -7516,6 +8710,125 @@ components:
           format: date-time
         yank_reason:
           type: string
+    PackClosureDocument:
+      type: object
+      description: 'A closure as a run reads it: modules by owner/name@vN with the exact version and files
+        by path. The digest is computed over this document without the content.'
+      required:
+      - modules
+      properties:
+        modules:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/PackClosureModule'
+    PackClosureModule:
+      type: object
+      required:
+      - version
+      - files
+      properties:
+        version:
+          type: string
+        files:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/PackClosureFile'
+    PackClosureFile:
+      type: object
+      required:
+      - sha256
+      - size
+      - content
+      properties:
+        sha256:
+          type: string
+        size:
+          type: integer
+          format: int64
+        content:
+          type: string
+          format: byte
+          description: The file's bytes
+          base64.: null
+    PackMachineFacts:
+      type: object
+      description: 'A machine''s identity as its agent reports it (design §10.4): what the stand''s fingerprint
+        is built of.'
+      required:
+      - model
+      - vendor
+      - sockets
+      - cores_per_socket
+      - threads_per_core
+      - numa_nodes
+      - vcpu
+      - ram_gb
+      - kernel
+      - system_vendor
+      - virtualized
+      properties:
+        model:
+          type: string
+        vendor:
+          type: string
+        sockets:
+          type: integer
+        cores_per_socket:
+          type: integer
+        threads_per_core:
+          type: integer
+        numa_nodes:
+          type: integer
+        vcpu:
+          type: integer
+        ram_gb:
+          type: number
+        kernel:
+          type: string
+        system_vendor:
+          type: string
+        virtualized:
+          type: boolean
+    PackCalib:
+      type: object
+      description: A machine's calibration (design §10.2). The index is 100 × cpu_mt / the reference platform's
+        single-thread score; zero without a reference.
+      required:
+      - version
+      - cpu_st
+      - cpu_mt
+      - mem_gbps
+      - disk_iops
+      - disk_mbps
+      - steal
+      - index
+      - measured_at
+      properties:
+        version:
+          type: string
+        cpu_st:
+          type: number
+        cpu_mt:
+          type: number
+        mem_gbps:
+          type: number
+        disk_iops:
+          type: number
+        disk_mbps:
+          type: number
+        steal:
+          type: number
+          description: The steal over the measurement
+          percent.: null
+        index:
+          type: integer
+        effective_class:
+          type: string
+        cached:
+          type: boolean
+        measured_at:
+          type: string
+          format: date-time
     PackPublishFile:
       type: object
       required:
@@ -7579,6 +8892,7 @@ components:
       - name
       - line
       - ok
+      - duration_ms
       properties:
         file:
           type: string
@@ -7592,6 +8906,11 @@ components:
           type: string
         detail:
           type: string
+          description: The Starlark backtrace of a failed case.
+        duration_ms:
+          type: integer
+          format: int64
+          description: How long the case ran.
     PackPublishResult:
       type: object
       required:
@@ -7637,6 +8956,15 @@ components:
         run_tests:
           type: boolean
           description: Also run the *_test.star; slower.
+        tests:
+          type: array
+          maxItems: 1000
+          description: The cases to run with run_tests — a whole test file (x_test.star) or one case of
+            it (x_test.star::test_name); empty runs every case.
+          items:
+            type: string
+            minLength: 1
+            maxLength: 512
     PackResolveRequest:
       type: object
       required:
@@ -7716,6 +9044,202 @@ components:
             type: string
             description: The wire token (stc_...)
             shown once.: null
+    StandState:
+      type: string
+      description: free — any run may lease it; busy — leased to a run; dirty — a run ran arbitrary commands
+        on its machines, so what it holds may no longer be what was deployed (the next run is warned,
+        not refused).
+      enum:
+      - free
+      - busy
+      - dirty
+    StandOrigin:
+      type: string
+      description: How the stand came to be.
+      enum:
+      - keep
+      - ssh
+      - deploy
+    Stand:
+      type: object
+      required:
+      - id
+      - name
+      - origin
+      - state
+      - labels
+      - machines
+      - created_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        origin:
+          $ref: '#/components/schemas/StandOrigin'
+        state:
+          $ref: '#/components/schemas/StandState'
+        labels:
+          type: object
+          additionalProperties:
+            type: string
+        machines:
+          type: array
+          items:
+            $ref: '#/components/schemas/StandMachine'
+        from_run:
+          type: string
+          format: uuid
+        leased_to:
+          type: string
+          format: uuid
+        dirty_by:
+          type: string
+          format: uuid
+        keep_until:
+          type: string
+          format: date-time
+          description: When Graphene tears the stand down by itself; absent = until a delete.
+        created_at:
+          type: string
+          format: date-time
+    StandWrite:
+      type: object
+      required:
+      - name
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 64
+          description: '[a-z0-9-], unique in the tenant: Graphene''s stand id.'
+        labels:
+          type: object
+          additionalProperties:
+            type: string
+    StandPatch:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 64
+        labels:
+          type: object
+          additionalProperties:
+            type: string
+    StandMachine:
+      type: object
+      required:
+      - name
+      - labels
+      - agent
+      properties:
+        name:
+          type: string
+          description: The machine's name in the stand — the agent's name in Graphene.
+        labels:
+          type: object
+          additionalProperties:
+            type: string
+        agent:
+          type: boolean
+          description: The agent is installed and connected.
+        ip:
+          type: string
+        facts:
+          $ref: '#/components/schemas/PackMachineFacts'
+        calib:
+          $ref: '#/components/schemas/PackCalib'
+        services:
+          type: array
+          description: The service containers the stand keeps on it.
+          items:
+            $ref: '#/components/schemas/StandService'
+    StandService:
+      type: object
+      required:
+      - name
+      - key
+      - image
+      properties:
+        name:
+          type: string
+        key:
+          type: string
+          description: The service's key in the package that deployed it.
+        image:
+          type: string
+        ports:
+          type: array
+          items:
+            type: integer
+    StandRelease:
+      type: object
+      required:
+      - forget
+      properties:
+        forget:
+          type: boolean
+          description: 'Forget the dirt too: the stand is free, not dirty.'
+    StandMachines:
+      type: object
+      required:
+      - machines
+      properties:
+        machines:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/StandSSHMachine'
+    StandSSHMachine:
+      type: object
+      required:
+      - name
+      - address
+      - user
+      - key_secret
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 64
+        address:
+          type: string
+          description: host:port
+        user:
+          type: string
+        key_secret:
+          type: string
+          description: The Graphene secret holding the private key.
+        host_key:
+          type: string
+          description: The machine's public host key; or trust the first one seen.
+        trust_first_host_key:
+          type: boolean
+    StandDeploy:
+      type: object
+      required:
+      - test
+      properties:
+        test:
+          type: string
+          description: owner/name@vN/<version>/<key>
+        inputs:
+          type: object
+          additionalProperties: true
+        profile_id:
+          type: string
+          format: uuid
+    StandRun:
+      type: object
+      required:
+      - run_id
+      properties:
+        run_id:
+          type: string
+          format: uuid
     Protocol:
       type: string
       enum:
@@ -8048,30 +9572,39 @@ components:
       type: object
       required:
       - id
-      - kind
-      - title
+      - use
+      - test
       properties:
         id:
-          type: string
-        kind:
-          type: string
-          enum:
-          - database
-          - workload
-          - test
-          - suite
-        title:
-          type: string
-        description:
-          type: string
+          $ref: '#/components/schemas/ExampleId'
+        use:
+          $ref: '#/components/schemas/ExampleUse'
         db_kind:
           $ref: '#/components/schemas/DatabaseKind'
-        tags:
+        test:
+          type: string
+          description: 'owner/name@vN/key: the major line tracks the stable releases of the package.'
+        inputs:
           type: object
-          additionalProperties:
-            type: string
-        document:
-          $ref: '#/components/schemas/ExportDocument'
+          additionalProperties: true
+          description: What the example launches the test with; an input left out takes its default.
+    ExampleClone:
+      type: object
+      required:
+      - name
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 128
+          description: 'The preset''s name: the example''s title in the client''s language unless changed.'
+    ExampleRun:
+      type: object
+      properties:
+        provider_profile_id:
+          type: string
+          format: uuid
+          description: Absent, the tenant's only ready profile is used.
     SchemaInfo:
       type: object
       required:
@@ -8658,6 +10191,157 @@ components:
               - string
               - 'null'
               format: uuid
+    PackRunInput:
+      type: object
+      required:
+      - test
+      properties:
+        test:
+          type: string
+          minLength: 1
+          maxLength: 256
+          description: owner/name@version/key or owner/name@vN/key (latest stable release in the major
+            line).
+        inputs:
+          type: object
+          additionalProperties: true
+        bind:
+          $ref: '#/components/schemas/PackRunBinding'
+        provider_profile_id:
+          type: string
+          format: uuid
+    PackRunBinding:
+      type: object
+      properties:
+        stands:
+          type: object
+          additionalProperties:
+            type: object
+            required:
+            - stand
+            properties:
+              stand:
+                type: string
+                minLength: 1
+              machines:
+                type: array
+                items:
+                  type: string
+              select:
+                type: object
+                additionalProperties:
+                  type: string
+              reuse:
+                type: boolean
+        external:
+          type: object
+          additionalProperties:
+            type: object
+            required:
+            - endpoint
+            properties:
+              endpoint:
+                type: string
+                minLength: 1
+              secret:
+                type: string
+    PackRunPin:
+      type: object
+      required:
+      - test
+      - closure_sha256
+      properties:
+        test:
+          type: string
+          description: The test address with its exact published version.
+        closure_sha256:
+          type: string
+          description: Digest of the pinned package closure, including the sha256 prefix.
+    PackRunReceipt:
+      type: object
+      required:
+      - id
+      - closure_sha256
+      properties:
+        id:
+          type: string
+          format: uuid
+        closure_sha256:
+          type: string
+        queue_position:
+          type: integer
+          minimum: 1
+          description: Position when the request entered the queue; the run record shows its current position.
+    PackRunValidation:
+      type: object
+      required:
+      - test
+      - closure_sha256
+      - topology
+      - quotas
+      properties:
+        test:
+          type: string
+        closure_sha256:
+          type: string
+        topology:
+          $ref: '#/components/schemas/PackRunTopology'
+        quotas:
+          $ref: '#/components/schemas/QuotaReport'
+        expected_ms:
+          type: integer
+          format: int64
+          minimum: 0
+    PackRunTopology:
+      type: object
+      required:
+      - roles
+      - services
+      - resources
+      - links
+      properties:
+        roles:
+          type: array
+          items:
+            type: object
+            required:
+            - key
+            - count
+            - size
+            - created
+            properties:
+              key:
+                type: string
+              count:
+                type: integer
+              size:
+                type: string
+              created:
+                type: integer
+        services:
+          type: array
+          items:
+            type: string
+        resources:
+          type: array
+          items:
+            type: string
+        links:
+          type: array
+          items:
+            type: object
+            required:
+            - from
+            - to
+            properties:
+              from:
+                type: string
+              to:
+                type: string
+        warnings:
+          type: array
+          items:
+            type: string
     RunStatus:
       type: string
       enum:
@@ -8790,6 +10474,33 @@ components:
         segment:
           type: string
           description: Current workload segment while running.
+        pack_alert_count:
+          type: integer
+          minimum: 0
+          description: Recorded alerts from the package.
+        pack_step:
+          type: object
+          description: The current package step, only while the run is active.
+          required:
+          - key
+          - started_at
+          properties:
+            key:
+              type: string
+            started_at:
+              type: string
+              format: date-time
+            expected_ms:
+              type: integer
+              format: int64
+              minimum: 0
+            ratio:
+              type: number
+              minimum: 0
+              maximum: 1
+            activities:
+              type: number
+              minimum: 0
         native_progress:
           $ref: '#/components/schemas/NativeProgress'
         workload_from:
@@ -8916,6 +10627,8 @@ components:
           description: Source test (may be deleted later; snapshot remains).
         snapshot:
           $ref: '#/components/schemas/RunSnapshot'
+        pack:
+          $ref: '#/components/schemas/PackRunPin'
         run_spec:
           allOf:
           - $ref: '#/components/schemas/BakedValue'
@@ -9026,17 +10739,16 @@ components:
       - provider
       - suspended
       - subnets
+      - stand_leased
       description: pipelines — the tenant's pipelines are not pushed at this server's revision yet; suite_slot
         — the suite runs as many cells as its concurrency; quota — a provider quota has no room; quota_unknown
         — the quotas could not be read; provider — the provider profile is not ready; suspended — a platform
         admin suspended the tenant; subnets — the provider profile's address pool has no free block for
-        the run's subnets (detail is the pool).
+        the run's subnets (detail is the pool); stand_leased — a bound stand is in use.
     RunSnapshot:
       type: object
       description: Definition frozen at launch.
       required:
-      - database
-      - workload
       - sizes
       - provider_profile
       properties:
@@ -10167,6 +11879,8 @@ components:
                 $ref: '#/components/schemas/RunStatus'
               summary:
                 $ref: '#/components/schemas/RunSummary'
+              pack:
+                $ref: '#/components/schemas/PackRunPin'
               started_at:
                 type: string
                 format: date-time
@@ -10230,6 +11944,685 @@ components:
           description: Per run (vs baseline) — field-level differences in database/workload/sizes/configs.
           additionalProperties:
             $ref: '#/components/schemas/Diff'
+    PackCompareRenderRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - runs
+      properties:
+        runs:
+          description: The ids of the runs of this tenant to compare, a page of the list at most.
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            type: string
+            format: uuid
+        locale:
+          type: string
+          enum:
+          - en
+          - ru
+          default: en
+    PackRenderSetRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - runs
+      - surface
+      properties:
+        runs:
+          description: The ids of the runs of this tenant to render, a page of the list at most.
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            type: string
+            format: uuid
+        surface:
+          type: string
+          enum:
+          - row
+          - tile
+        locale:
+          type: string
+          enum:
+          - en
+          - ru
+          default: en
+    PackRenderedSet:
+      type: object
+      required:
+      - pages
+      - runs
+      properties:
+        pages:
+          type: object
+          description: The surface of each pinned test, by test address.
+          additionalProperties:
+            $ref: '#/components/schemas/PackRenderPage'
+        runs:
+          type: object
+          description: What each run brings to its page, by run id.
+          additionalProperties:
+            $ref: '#/components/schemas/PackRenderedRun'
+    PackRenderPage:
+      type: object
+      required:
+      - texts
+      properties:
+        widget:
+          $ref: '#/components/schemas/PackWidget'
+        texts:
+          type: object
+          additionalProperties:
+            type: string
+    PackRenderedRun:
+      type: object
+      required:
+      - locals
+      properties:
+        test:
+          type: string
+          description: The pinned test address
+          the key of its page.: null
+        frames:
+          type: array
+          items:
+            $ref: '#/components/schemas/PackFrameBatch'
+        checks:
+          type: array
+          items:
+            $ref: '#/components/schemas/PackWidgetChecks'
+        locals:
+          $ref: '#/components/schemas/PackPageLocals'
+        range:
+          $ref: '#/components/schemas/PackRenderRange'
+        unavailable:
+          type: boolean
+    PackRunResults:
+      type: object
+      required:
+      - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/PackRunResultRow'
+    PackRunResultRow:
+      type: object
+      required:
+      - measure
+      - value
+      - unit
+      - better
+      - labels
+      - recorded_at
+      properties:
+        measure:
+          type: string
+        value:
+          type: number
+          format: double
+        unit:
+          type: string
+        better:
+          type: string
+          enum:
+          - higher
+          - lower
+        labels:
+          type: object
+          additionalProperties:
+            type: string
+        step:
+          type: string
+        recorded_at:
+          type: string
+          format: date-time
+    PackRunTimeline:
+      type: object
+      required:
+      - steps
+      - phases
+      properties:
+        steps:
+          type: array
+          items:
+            $ref: '#/components/schemas/PackRunStepWindow'
+        phases:
+          type: array
+          items:
+            $ref: '#/components/schemas/PackRunPhaseWindow'
+        alerts:
+          type: array
+          items:
+            $ref: '#/components/schemas/PackRunAlert'
+        failure:
+          $ref: '#/components/schemas/PackRunTimelineFailure'
+        refusal:
+          $ref: '#/components/schemas/PackRunTimelineRefusal'
+    PackRunAlert:
+      type: object
+      required:
+      - key
+      - level
+      - value
+      - at
+      properties:
+        key:
+          type: string
+        level:
+          type: string
+          enum:
+          - warn
+          - fail
+        step:
+          type: string
+        value:
+          type: number
+        at:
+          type: string
+          format: date-time
+    PackRunStepWindow:
+      type: object
+      required:
+      - key
+      - started_at
+      properties:
+        key:
+          type: string
+        started_at:
+          type: string
+          format: date-time
+        finished_at:
+          type: string
+          format: date-time
+        expected_ms:
+          type: integer
+          format: int64
+        timed_out:
+          type: boolean
+    PackRunPhaseWindow:
+      type: object
+      required:
+      - id
+      - status
+      - activities
+      properties:
+        id:
+          $ref: '#/components/schemas/RunPhase'
+        status:
+          type: string
+          enum:
+          - pending
+          - running
+          - completed
+          - failed
+          - skipped
+          - cancelled
+        started_at:
+          type: string
+          format: date-time
+        finished_at:
+          type: string
+          format: date-time
+        activities:
+          type: array
+          items:
+            $ref: '#/components/schemas/PackRunActivityWindow'
+    PackRunActivityWindow:
+      type: object
+      required:
+      - id
+      - title
+      - status
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        status:
+          type: string
+        attempt:
+          type: integer
+        started_at:
+          type: string
+          format: date-time
+        finished_at:
+          type: string
+          format: date-time
+    PackRunTimelineFailure:
+      type: object
+      required:
+      - type
+      - key
+      properties:
+        type:
+          type: string
+          enum:
+          - platform
+          - package
+          - test
+          - tool
+          - timeout
+          - canceled
+        key:
+          type: string
+        step:
+          type: string
+        attempt:
+          type: integer
+        params:
+          type: object
+          additionalProperties:
+            type: string
+          description: What the failure's declaration names; the package's text fills its placeholders
+            with them.
+    PackRunTimelineRefusal:
+      type: object
+      required:
+      - key
+      properties:
+        key:
+          type: string
+        field:
+          type: string
+        params:
+          type: object
+          additionalProperties:
+            type: string
+          description: What the refusal's declaration names; the package's text fills its placeholders
+            with them.
+    PackRenderRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        tabs:
+          type: object
+          description: Selected tab keys by widget path. Only published tab branches can be selected.
+          maxProperties: 64
+          additionalProperties:
+            type: string
+            maxLength: 256
+        start:
+          type: string
+          format: date-time
+        end:
+          type: string
+          format: date-time
+        locale:
+          type: string
+          enum:
+          - en
+          - ru
+          default: en
+    PackRenderedPage:
+      type: object
+      required:
+      - frames
+      - checks
+      - texts
+      - locals
+      properties:
+        widget:
+          $ref: '#/components/schemas/PackWidget'
+        frames:
+          type: array
+          items:
+            $ref: '#/components/schemas/PackFrameBatch'
+        checks:
+          type: array
+          items:
+            $ref: '#/components/schemas/PackWidgetChecks'
+        texts:
+          type: object
+          additionalProperties:
+            type: string
+        locals:
+          $ref: '#/components/schemas/PackPageLocals'
+        range:
+          $ref: '#/components/schemas/PackRenderRange'
+    PackRenderRange:
+      type: object
+      description: Applied intersection with the observed run window. Missing when no window overlaps.
+      required:
+      - start
+      - end
+      properties:
+        start:
+          type: string
+          format: date-time
+        end:
+          type: string
+          format: date-time
+    PackPageLocals:
+      type: object
+      properties:
+        input:
+          type: object
+          additionalProperties:
+            type: string
+        label:
+          type: object
+          additionalProperties:
+            type: string
+        step:
+          type: object
+          additionalProperties:
+            type: string
+    PackFrameBatch:
+      type: object
+      required:
+      - source
+      - frames
+      properties:
+        source:
+          $ref: '#/components/schemas/PackSource'
+        frames:
+          type: array
+          description: Empty means the source has no data unless a status is present.
+          items:
+            $ref: '#/components/schemas/PackDataFrame'
+        status:
+          type: string
+          enum:
+          - unavailable
+          - limit_exceeded
+    PackDataFrame:
+      type: object
+      required:
+      - fields
+      properties:
+        name:
+          type: string
+        fields:
+          type: array
+          items:
+            $ref: '#/components/schemas/PackDataField'
+    PackDataField:
+      type: object
+      required:
+      - name
+      - type
+      - values
+      properties:
+        name:
+          type: string
+        type:
+          type: string
+          enum:
+          - number
+          - time
+          - string
+          - boolean
+          - other
+        unit:
+          type: string
+        labels:
+          type: object
+          additionalProperties:
+            type: string
+        values:
+          type: array
+          description: Column vector. Time values are Unix milliseconds; null is missing data.
+          items: {}
+    PackWidgetChecks:
+      type: object
+      required:
+      - path
+      - items
+      properties:
+        path:
+          type: string
+          description: Surface followed by child indices or tab indices prefixed with t.
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/PackCheckOutcome'
+    PackCheckOutcome:
+      type: object
+      properties:
+        label:
+          type: string
+        ok:
+          type: boolean
+          description: Absent when CEL could not determine the outcome.
+    PackRatingEntry:
+      type: object
+      required:
+      - rank
+      - table_id
+      - partition
+      - pack
+      - test
+      - key
+      - measure
+      - aggregate
+      - unit
+      - better
+      - value
+      - median
+      - runs
+      - last_run_at
+      - run_id
+      - run_at
+      - origin
+      - labels
+      - compare
+      properties:
+        rank:
+          type: integer
+          description: Place inside the entry's table.
+        table_id:
+          type: string
+          description: Stable opaque key for the comparison table.
+        partition:
+          type: object
+          additionalProperties:
+            type: string
+          description: Values of the declared hardware partitions.
+        pack:
+          type: string
+          description: owner/name@version of the release the run pinned.
+        test:
+          type: string
+        key:
+          type: string
+          description: The rank declaration's key.
+        measure:
+          type: string
+        aggregate:
+          type: string
+          enum:
+          - best
+          - median
+          - latest
+        unit:
+          type: string
+        better:
+          type: string
+          enum:
+          - higher
+          - lower
+        value:
+          type: number
+          description: The aggregate of the table's runs in the period; run_id is the run that holds it.
+        median:
+          type: number
+          description: The median of the table's runs in the period.
+        runs:
+          type: integer
+          description: Runs behind the entry in the period.
+        last_run_at:
+          type: string
+          format: date-time
+        run_id:
+          type: string
+          format: uuid
+        run_at:
+          type: string
+          format: date-time
+          description: When the run holding the value finished.
+        class:
+          type: string
+          description: Effective hardware class of the run (`hw_class`).
+        hardware:
+          type: string
+          description: Hardware fingerprint (`hw_fingerprint`).
+        origin:
+          type: string
+          enum:
+          - provisioned
+          - brought
+        provider:
+          type: string
+        region:
+          type: string
+        labels:
+          type: object
+          additionalProperties:
+            type: string
+          description: The recorded row's own labels (the measure's `by`).
+        compare:
+          type: object
+          additionalProperties:
+            type: string
+          description: The compare_by inputs and labels with the values they had at the run; an input
+            the launch left unset shows its declared default
+          or an empty string when none is declared.: null
+        tenant_name:
+          type: string
+          description: Public name of the tenant that ran it; the global rating only.
+    PackRatingPage:
+      type: object
+      required:
+      - data
+      - meta
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/PackRatingEntry'
+        meta:
+          $ref: '#/components/schemas/PageMeta'
+    TraceEvent:
+      type: object
+      required:
+      - at
+      - name
+      - attributes
+      properties:
+        at:
+          type: string
+          format: date-time
+        name:
+          type: string
+          description: The event's own name (message
+          name or event field).: null
+        attributes:
+          type: object
+          additionalProperties:
+            type: string
+    TraceSpan:
+      type: object
+      required:
+      - trace_id
+      - span_id
+      - service
+      - operation
+      - start
+      - duration_ms
+      - attributes
+      - events
+      - failed
+      properties:
+        trace_id:
+          type: string
+        span_id:
+          type: string
+        parent_id:
+          type: string
+          description: The span it is a child of
+          when the parent is in the answer.: null
+        service:
+          type: string
+          description: Jaeger's service name of the process that recorded the span.
+        operation:
+          type: string
+        kind:
+          type: string
+          description: 'span.kind: client, server, internal, producer, consumer.'
+        start:
+          type: string
+          format: date-time
+        duration_ms:
+          type: number
+        attributes:
+          type: object
+          additionalProperties:
+            type: string
+          description: Allowlisted attributes only
+          each value capped.: null
+        events:
+          type: array
+          items:
+            $ref: '#/components/schemas/TraceEvent'
+        failed:
+          type: boolean
+          description: The span carries error = true.
+    RunTraceItem:
+      type: object
+      required:
+      - trace_id
+      - start
+      - duration_ms
+      - services
+      - spans
+      properties:
+        trace_id:
+          type: string
+        start:
+          type: string
+          format: date-time
+        duration_ms:
+          type: number
+        services:
+          type: array
+          items:
+            type: string
+        spans:
+          type: array
+          items:
+            $ref: '#/components/schemas/TraceSpan'
+    RunTrace:
+      type: object
+      required:
+      - window
+      - traces
+      - truncated
+      properties:
+        window:
+          type: object
+          required:
+          - start
+          - end
+          properties:
+            start:
+              type: string
+              format: date-time
+            end:
+              type: string
+              format: date-time
+            segment:
+              type: string
+        traces:
+          type: array
+          items:
+            $ref: '#/components/schemas/RunTraceItem'
+        truncated:
+          type: boolean
+          description: The trace limit was reached; a narrower window may hold more.
     SuiteAxes:
       type: object
       description: Variation axes; the cell set is the product of tests × non-empty axes.
@@ -10656,6 +13049,8 @@ components:
           enum:
           - test
           - suite
+          - preset
+          - matrix
         id:
           type: string
           format: uuid
@@ -10713,6 +13108,7 @@ components:
           enum:
           - run
           - suite_run
+          - matrix_run
         id:
           type: string
           format: uuid
@@ -10726,6 +13122,461 @@ components:
         error:
           type: string
           description: Set when the firing itself failed (e.g. the test does not fit).
+    PresetWrite:
+      type: object
+      required:
+      - name
+      - test
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 128
+        description:
+          type: string
+          maxLength: 2048
+        test:
+          type: string
+          maxLength: 256
+          description: owner/name@vN/key tracks stable releases; owner/name@X.Y.Z[-rc.N]/key pins a version.
+        inputs:
+          type: object
+          additionalProperties: true
+        bind:
+          $ref: '#/components/schemas/PackRunBinding'
+        provider_profile_id:
+          type: string
+          format: uuid
+    Preset:
+      allOf:
+      - $ref: '#/components/schemas/PresetWrite'
+      - type: object
+        required:
+        - id
+        - created_at
+        - updated_at
+        properties:
+          id:
+            type: string
+            format: uuid
+          created_at:
+            type: string
+            format: date-time
+          updated_at:
+            type: string
+            format: date-time
+    PackResolvedTest:
+      type: object
+      required:
+      - test
+      - closure_sha256
+      - manifest
+      properties:
+        test:
+          type: string
+          description: 'The exact interpreter address: owner/name@vN/X.Y.Z[-rc.N]/key.'
+        closure_sha256:
+          type: string
+        manifest:
+          $ref: '#/components/schemas/PackTestManifest'
+    PresetPage:
+      type: object
+      required:
+      - items
+      - next_cursor
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Preset'
+        next_cursor:
+          type:
+          - string
+          - 'null'
+    MatrixWrite:
+      type: object
+      required:
+      - name
+      - presets
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 128
+        description:
+          type: string
+          maxLength: 2048
+        presets:
+          type: array
+          minItems: 1
+          maxItems: 200
+          items:
+            type: string
+            format: uuid
+        axes:
+          type: array
+          maxItems: 32
+          items:
+            $ref: '#/components/schemas/PackMatrixAxis'
+    PackMatrixAxis:
+      type: object
+      required:
+      - input
+      - values
+      properties:
+        input:
+          type: string
+          pattern: ^[a-z][a-z0-9_]*$
+        values:
+          type: array
+          minItems: 1
+          maxItems: 200
+          items: {}
+    PackMatrix:
+      allOf:
+      - $ref: '#/components/schemas/MatrixWrite'
+      - type: object
+        required:
+        - id
+        - created_at
+        - updated_at
+        properties:
+          id:
+            type: string
+            format: uuid
+          created_at:
+            type: string
+            format: date-time
+          updated_at:
+            type: string
+            format: date-time
+    MatrixPage:
+      type: object
+      required:
+      - items
+      - next_cursor
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/PackMatrix'
+        next_cursor:
+          type:
+          - string
+          - 'null'
+    PackMatrixCell:
+      type: object
+      required:
+      - index
+      - preset_id
+      - inputs
+      properties:
+        index:
+          type: integer
+          minimum: 0
+        preset_id:
+          type: string
+          format: uuid
+        inputs:
+          type: object
+          additionalProperties: true
+        test:
+          type: string
+        closure_sha256:
+          type: string
+        run_id:
+          type: string
+          format: uuid
+        refusal:
+          type: string
+          description: Machine-readable reason the cell cannot start.
+    PackMatrixRun:
+      type: object
+      required:
+      - id
+      - matrix_id
+      - name
+      - cells
+      - created_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        matrix_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        cells:
+          type: array
+          items:
+            $ref: '#/components/schemas/PackMatrixCell'
+        created_at:
+          type: string
+          format: date-time
+    MatrixRunPage:
+      type: object
+      required:
+      - items
+      - next_cursor
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/PackMatrixRun'
+        next_cursor:
+          type:
+          - string
+          - 'null'
+    PackQuerySpec:
+      type: object
+      additionalProperties: false
+      required:
+      - measure
+      - aggregate
+      - window
+      properties:
+        measure:
+          type: string
+          pattern: ^[a-z][a-z0-9_]*$
+          description: The measure the answer is built of.
+        test:
+          type: string
+          pattern: ^[a-z][a-z0-9_]*$
+          description: Only the runs of this test
+          by its key.: null
+        aggregate:
+          type: string
+          enum:
+          - best
+          - median
+          - latest
+        window:
+          type: string
+          enum:
+          - 7d
+          - 30d
+          - 90d
+          - 1y
+          - all
+          description: The runs recorded inside the window
+          back from now.: null
+        rows:
+          type: array
+          maxItems: 3
+          description: The dimensions each answer row is one combination of, in the order the columns
+            show them. A dimension is a fact of the run — `test`, `pack`, `version`, `class`, `hardware`,
+            `origin`, `provider`, `region` —, a label the measure recorded (`label.<key>`) or a launch
+            input that is no secret (`input.<key>`).
+          items:
+            type: string
+            pattern: ^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)?$
+        where:
+          type: object
+          description: 'The filters: a dimension and the values it may take. A run without the fact is
+            left out.'
+          additionalProperties:
+            type: array
+            minItems: 1
+            maxItems: 50
+            items:
+              type: string
+              minLength: 1
+              maxLength: 256
+    PackQueryWrite:
+      type: object
+      required:
+      - name
+      - spec
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 128
+        description:
+          type: string
+          maxLength: 1024
+        spec:
+          $ref: '#/components/schemas/PackQuerySpec'
+    PackQuery:
+      allOf:
+      - $ref: '#/components/schemas/PackQueryWrite'
+      - type: object
+        required:
+        - id
+        - created_at
+        - updated_at
+        properties:
+          id:
+            type: string
+            format: uuid
+          created_at:
+            type: string
+            format: date-time
+          updated_at:
+            type: string
+            format: date-time
+    PackQueryList:
+      type: object
+      required:
+      - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/PackQuery'
+    PackQueryMeasure:
+      type: object
+      required:
+      - measure
+      - test
+      - rows
+      properties:
+        measure:
+          type: string
+        test:
+          type: string
+          description: A test that recorded the measure
+          by its key.: null
+        unit:
+          type: string
+        better:
+          type: string
+          enum:
+          - higher
+          - lower
+        rows:
+          type: integer
+          description: The recorded rows behind the measure.
+    PackQueryLook:
+      type: object
+      additionalProperties: false
+      required:
+      - measure
+      - window
+      - dimensions
+      properties:
+        measure:
+          type: string
+        test:
+          type: string
+        window:
+          type: string
+          enum:
+          - 7d
+          - 30d
+          - 90d
+          - 1y
+          - all
+        dimensions:
+          type: array
+          maxItems: 6
+          description: The query's columns and its filters' dimensions, at most six.
+          items:
+            type: string
+    PackQueryValue:
+      type: object
+      required:
+      - value
+      - rows
+      properties:
+        value:
+          type: string
+        rows:
+          type: integer
+    PackQueryCatalog:
+      type: object
+      required:
+      - measure
+      - inputs
+      - labels
+      - values
+      properties:
+        measure:
+          $ref: '#/components/schemas/PackQueryMeasure'
+        inputs:
+          type: array
+          items:
+            type: string
+          description: The launch inputs the rows carry
+          by key.: null
+        labels:
+          type: array
+          items:
+            type: string
+          description: The labels the rows carry
+          by key.: null
+        values:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              $ref: '#/components/schemas/PackQueryValue'
+        truncated:
+          type: boolean
+          description: A dimension had more values than are listed.
+    PackQueryGroup:
+      type: object
+      required:
+      - key
+      - value
+      - median
+      - runs
+      - last_run_at
+      - run_id
+      properties:
+        key:
+          type: object
+          additionalProperties:
+            type: string
+          description: The group's value under each of the query's columns.
+        value:
+          type: number
+          description: The aggregate of the group's values.
+        median:
+          type: number
+        runs:
+          type: integer
+        last_run_at:
+          type: string
+          format: date-time
+        run_id:
+          type: string
+          format: uuid
+          description: The run that holds the value.
+    PackQueryResult:
+      type: object
+      required:
+      - measure
+      - aggregate
+      - columns
+      - rows
+      properties:
+        measure:
+          type: string
+        test:
+          type: string
+        unit:
+          type: string
+        better:
+          type: string
+          enum:
+          - higher
+          - lower
+        aggregate:
+          type: string
+          enum:
+          - best
+          - median
+          - latest
+        columns:
+          type: array
+          items:
+            type: string
+        rows:
+          type: array
+          items:
+            $ref: '#/components/schemas/PackQueryGroup'
     RatingEntry:
       type: object
       required:
@@ -11085,6 +13936,70 @@ components:
               finished_at:
                 type: string
                 format: date-time
+        pack:
+          type: object
+          description: 'A package run''s publication: the test it pinned and what its launch was given
+            — the inputs without their secrets — and its steps. The report page comes with the scopes
+            `metrics` and `configs`, with the words of every language beside it. Absent for a run of the
+            old path.'
+          required:
+          - test
+          - inputs
+          - timeline
+          - measures
+          - machines
+          properties:
+            test:
+              type: string
+            closure_sha256:
+              type: string
+            inputs:
+              type: object
+              additionalProperties:
+                type: string
+            timeline:
+              $ref: '#/components/schemas/PackRunTimeline'
+            measures:
+              type: object
+              description: The test's measures by key, as its headline numbers read them.
+              additionalProperties:
+                type: object
+                properties:
+                  unit:
+                    type: string
+                  better:
+                    type: string
+                    enum:
+                    - higher
+                    - lower
+            machines:
+              type: array
+              description: The stand the run was given, as its plan named it.
+              items:
+                type: object
+                required:
+                - name
+                - role
+                properties:
+                  name:
+                    type: string
+                  role:
+                    type: string
+                  cpu:
+                    type: integer
+                  memory_gb:
+                    type: integer
+                  instance_type:
+                    type: string
+            page:
+              $ref: '#/components/schemas/PackRenderedPage'
+            texts:
+              type: object
+              description: The package's words, by language.
+              additionalProperties:
+                type: object
+                additionalProperties:
+                  type: string
     TenantDashboard:
       type: object
       required:
@@ -11348,3 +14263,16 @@ components:
         stroppy_catalog:
           $ref: '#/components/schemas/SchemaValue'
           x-schema: system.stroppy_catalog
+  requestBodies:
+    PresetWrite:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/PresetWrite'
+    MatrixWrite:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/MatrixWrite'

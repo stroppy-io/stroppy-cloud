@@ -5,6 +5,7 @@ package application
 
 import (
 	"context"
+	"fmt"
 	"time"
 
 	sp "github.com/gopherex/schemapb/go/schemapb"
@@ -17,6 +18,8 @@ import (
 	"github.com/stroppy-io/stroppy-cloud/internal/infrastructure/mail"
 	"github.com/stroppy-io/stroppy-cloud/internal/infrastructure/pipelines"
 	"github.com/stroppy-io/stroppy-cloud/internal/infrastructure/postgres"
+	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/abi"
+	"github.com/stroppy-io/stroppy-cloud/pipelines/spec"
 )
 
 /*
@@ -128,9 +131,84 @@ type PacksConfig struct {
 	LogsQLTimeout time.Duration `json:"logsql_timeout" schemapb:"default=5s;gte=1s"`
 	// S3 is the blob store of package files, by sha256.
 	S3 blobs.Config `json:"s3" schemapb:"default={}"`
+	// Run is what a pack run is bounded and equipped with: the limits of
+	// one run and the machines a stand is ordered with until presets
+	// choose them (1.5).
+	Run PackRunConfig `json:"run" schemapb:"default={}"`
 	// WorkerCommand replaces the pack-exec worker command (tests); never
 	// configured.
 	WorkerCommand []string `json:"-"`
+}
+
+// PackRunConfig is a pack run's limits and machine defaults, as the
+// stroppy-pack-run interpreter takes them (spec.PackRun).
+type PackRunConfig struct {
+	// Lineup is the ladder the stand's sizes mean (design §10.1): a class's
+	// vCPU and index, a memory profile's GB per vCPU. The classes and the
+	// profiles are the language's vocabulary; the numbers are the core's.
+	Lineup spec.Lineup `json:"lineup,omitempty" schemapb:"default={}"`
+	// Calibration is how a run measures its machines.
+	Calibration CalibrationConfig `json:"calibration" schemapb:"default={}"`
+	// RunTimeout bounds a whole run.
+	RunTimeout time.Duration `json:"run_timeout" schemapb:"default=24h;gte=1s"`
+	// StepTimeoutFactor and StepTimeoutSlack bound a step from its expected
+	// duration: limit = expected × factor + slack. A step without an
+	// expected duration is bounded by the run alone.
+	StepTimeoutFactor float64       `json:"step_timeout_factor" schemapb:"default=1.5;gte=1"`
+	StepTimeoutSlack  time.Duration `json:"step_timeout_slack"  schemapb:"default=10m"`
+	// ProgressInterval is how often a running step's progress is read.
+	ProgressInterval time.Duration `json:"progress_interval" schemapb:"default=5s;gte=1s"`
+	// PauseTimeout bounds a ctx.pause; the run fails with timeout past it.
+	PauseTimeout time.Duration `json:"pause_timeout" schemapb:"default=72h;gte=1s"`
+	// MaxRecords caps the measurement rows a run records; MaxMachines caps
+	// a stand's machines.
+	MaxRecords  int `json:"max_records"  schemapb:"default=100000;gte=1"`
+	MaxMachines int `json:"max_machines" schemapb:"default=8;gte=1"`
+	// MetricsURL is the VictoriaMetrics (or Prometheus) HTTP API that the
+	// metric conditions of wait.until ask. Empty: a metric condition fails
+	// the run with that cause.
+	MetricsURL string `json:"metrics_url,omitempty" validate:"omitempty,url"`
+	// TokenGrace is how long a run's registry token lives past the run's
+	// own bound.
+	TokenGrace time.Duration `json:"token_grace" schemapb:"default=1h;gte=1m"`
+	// Machines are the defaults every stand machine is ordered with.
+	Machines PackRunMachines `json:"machines" schemapb:"default={}"`
+}
+
+// CalibrationConfig is the machines' measurement (design §10.2): the
+// container the tools run in, the method's version, the reference the index
+// is counted in, the noise, and the durations.
+type CalibrationConfig struct {
+	Image string `json:"image" schemapb:"default=docker.stroppy.io/stroppy-io/calib:1"`
+	// Version names the method: a change of image or durations is a new one.
+	Version string `json:"version" schemapb:"default=1"`
+	// ReferenceST is the single-thread score of one vCPU of the reference
+	// platform (Yandex standard-v3, events per second) under this version;
+	// zero: no index is counted, the measurements are still recorded.
+	ReferenceST float64 `json:"reference_st" schemapb:"default=0;gte=0"`
+	// StealThreshold is the steal p95 (percent) past which a run is noisy.
+	StealThreshold float64 `json:"steal_threshold" schemapb:"default=5;gte=0"`
+	// IntervalMS is how often the steal is read while the test runs.
+	IntervalMS int64 `json:"interval_ms" schemapb:"default=30000;gte=1000"`
+	// Seconds are the tools' durations.
+	// Seconds are the tools' durations; the design's when none are set.
+	Seconds spec.CalibSeconds `json:"seconds,omitempty" schemapb:"default={}"`
+}
+
+// PackRunMachines is how a stand's machines are ordered by default.
+type PackRunMachines struct {
+	Image    string `json:"image"     schemapb:"default=ubuntu-2404-lts"`
+	DiskType string `json:"disk_type" schemapb:"default=network-ssd"`
+	Zone     string `json:"zone"      schemapb:"default=ru-central1-d"`
+	// DiskClasses map explicit classes to provider disk types. On YC, an
+	// unmapped ssd uses network-ssd; an empty class uses DiskType.
+	DiskClasses []DiskClass `json:"disk_classes,omitempty"`
+}
+
+// DiskClass is one disk class of a stand as the provider's disk type.
+type DiskClass struct {
+	Class string `json:"class"`
+	Type  string `json:"type"`
 }
 
 // PipelinesConfig is the pipeline push worker.
@@ -147,6 +225,15 @@ type PipelinesConfig struct {
 	// Runner replaces the subprocess runner (tests); never configured.
 	Runner pipelines.Runner `json:"-"`
 }
+
+// The calibration's durations (design §10.2): the CPU twice, the memory
+// once, the disk's random run longer than its sequential one.
+const (
+	calibCPUSeconds      = 5
+	calibMemorySeconds   = 5
+	calibDiskRandSeconds = 10
+	calibDiskSeqSeconds  = 5
+)
 
 // defaultPublicCORSOrigins stands in for an unset public CORS list (list
 // defaults are not schema defaults).
@@ -187,6 +274,23 @@ func loadConfig(environment xconf.Source) (*Config, error) {
 	}
 	if cfg.HTTP.PublicCORSOrigins == nil {
 		cfg.HTTP.PublicCORSOrigins = defaultPublicCORSOrigins
+	}
+
+	// The ladder is the core's: with no numbers configured it is the
+	// design's, and whatever is configured names the language's classes and
+	// memory profiles exactly.
+	if len(cfg.Infra.Packs.Run.Lineup.Classes) == 0 && len(cfg.Infra.Packs.Run.Lineup.Memories) == 0 {
+		cfg.Infra.Packs.Run.Lineup = spec.DefaultLineup()
+	}
+
+	if cfg.Infra.Packs.Run.Calibration.Seconds == (spec.CalibSeconds{}) {
+		cfg.Infra.Packs.Run.Calibration.Seconds = spec.CalibSeconds{
+			CPU: calibCPUSeconds, Memory: calibMemorySeconds, DiskRand: calibDiskRandSeconds, DiskSeq: calibDiskSeqSeconds,
+		}
+	}
+
+	if err := cfg.Infra.Packs.Run.Lineup.Validate(abi.Sizes(), abi.Mems()); err != nil {
+		return nil, fmt.Errorf("infra.packs.run.lineup: %w", err)
 	}
 	// Development tokens are passwords: the start stops here, not at the
 	// first accepted request.

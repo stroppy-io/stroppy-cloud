@@ -138,7 +138,7 @@ func TestIntegrationLSPDoor(t *testing.T) {
 	ci, err := e.app.services.Tokens.CreateCI(auth.WithActor(context.Background(), root), root, "lsp-std", nil)
 	require.NoError(t, err)
 
-	e.want(e.req("POST", "/api/v1/admin/packs:publish", publishBody(t, "stroppy/std", treeFiles(t, "../../../packs/stroppy/std@v0")), ci.Secret), 200, new(packRelease))
+	publishSharedStd(t, e, ci.Secret)
 	e.want(e.req("POST", "/api/v1/t/"+tenA.Slug+"/packs:publish", publishBody(t, "alpha/x", alphaFiles()), tokA), 200, new(packRelease))
 	e.want(e.req("POST", "/api/v1/t/"+tenB.Slug+"/packs:publish", publishBody(t, "beta/y", betaFiles()), tokB), 200, new(packRelease))
 
@@ -188,13 +188,38 @@ func TestIntegrationLSPDoor(t *testing.T) {
 	require.NoError(t, err)
 	unescaped, err := url.PathUnescape(defs)
 	require.NoError(t, err)
-	require.Contains(t, unescaped, "stroppy/std@v0/stroppy.star")
+	require.Regexp(t, `file:///packs/stroppy/std@v0/[0-9.]+/stroppy\.star`, unescaped)
 
 	// A foreign tenant's file is not in the closure: a path of Beta's
 	// package is simply not a document of this session (no jump).
 	defs, err = session.definition(ctx, "file:///packs/beta/y@v0/0.1.0/y.star", 0, 0)
 	require.NoError(t, err)
 	require.JSONEq(t, "[]", defs, "nothing outside the closure")
+
+	// Withdrawal removes a release from resolution, not from history. A
+	// reader opens exactly the pinned module, including a different major.
+	t.Run("withdrawn major-one release", func(t *testing.T) {
+		const ver = "1.0.0-rc.1"
+		files := alphaFiles()
+		files["pack.star"] = []byte(strings.Replace(string(files["pack.star"]), `version = "0.1.0"`, `version = "`+ver+`"`, 1))
+		e.want(e.req("POST", "/api/v1/t/"+tenA.Slug+"/packs:publish", publishBody(t, "alpha/x", files), tokA), 200, new(packRelease))
+		e.want(e.req("POST", "/api/v1/t/"+tenA.Slug+"/packs/alpha/x/"+ver+":yank", map[string]string{"reason": "fixture"}, tokA), 200, new(packRelease))
+		history, _, openErr := dialLSP(t, e, tokA, lspURL(e, tenA.Slug, "alpha", "x", ver))
+		require.NoError(t, openErr)
+		history.initialize(t, ctx)
+		const document = "file:///packs/alpha/x@v1/" + ver + "/x.star"
+		// The use in ctx.step(s_run) jumps to the definition in this version.
+		location, jumpErr := history.definition(ctx, document, 9, 14)
+		require.NoError(t, jumpErr)
+		text, decodeErr := url.PathUnescape(location)
+		require.NoError(t, decodeErr)
+		require.Contains(t, text, document)
+		location, jumpErr = history.definition(ctx, document, 2, 10)
+		require.NoError(t, jumpErr)
+		text, decodeErr = url.PathUnescape(location)
+		require.NoError(t, decodeErr)
+		require.Contains(t, text, "/packs/stroppy/std@v0/0.12.0/stroppy.star")
+	})
 
 	// Revoked mid-session: the next request fails and the session ends.
 	for _, tk := range sessionTokens(t, e, ownerA) {

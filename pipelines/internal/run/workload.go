@@ -19,7 +19,7 @@ import (
 
 const (
 	// Logs expire independently of infrastructure; configs have no TTL.
-	logArtifactRetention = 30 * 24 * time.Hour
+	logArtifactRetention = spec.ArtifactRetention
 	segmentHeartbeat     = 5 * time.Minute
 	// baselineBound covers a full two-tier baseline plus the pg-noop
 	// download on a slow machine.

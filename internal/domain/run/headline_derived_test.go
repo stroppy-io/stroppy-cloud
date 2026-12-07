@@ -145,6 +145,7 @@ type headlineRepo struct {
 }
 
 func (h *headlineRepo) StaleHeadline(context.Context, int, int) ([]Run, error) { return h.runs, nil }
+
 func (h *headlineRepo) SetHeadline(_ context.Context, id uuid.UUID, headline map[string]float64, rev int) error {
 	if rev != HeadlineRev {
 		return fmt.Errorf("revision %d", rev)

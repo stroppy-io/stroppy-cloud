@@ -4,6 +4,8 @@ import {
   commitDurabilityValues,
   connectivityOutcomeValues,
   errorReasonValues,
+  exampleIdValues,
+  exampleUseValues,
   metricGroupValues,
   metricKeyValues,
   metricKindValues,
@@ -15,6 +17,8 @@ import {
   runEventKindValues,
   runStageKindValues,
   runWaitReasonValues,
+  standOriginValues,
+  standStateValues,
   topologyModeValues,
   topologyRoleValues,
   tuningModeValues,
@@ -31,6 +35,10 @@ const key = (s: string) => s.replace(/[.-]/g, '_')
 const productGroups = new Set(['PostgreSQL', 'MySQL', 'CockroachDB', 'Picodata'])
 
 const vocabularies: Record<string, string[]> = {
+  StandState: standStateValues.map((s) => `stands.state.${s}`),
+  StandOrigin: standOriginValues.map((o) => `stands.origin.${o}`),
+  ExampleId: exampleIdValues.map((id) => `examples.items.${id}.title`),
+  ExampleUse: exampleUseValues.map((u) => `examples.uses.${u}`),
   TopologyRole: topologyRoleValues.map((r) => `common.topologyRole.${r}`),
   TopologyMode: topologyModeValues.map((m) => `common.topologyMode.${m}`),
   RequirementReason: requirementReasonValues.map((r) => `library.requirements.reasons.${r}`),
@@ -47,6 +55,10 @@ const vocabularies: Record<string, string[]> = {
   QuotaUnit: quotaUnitValues.map((u) => `common.quotaUnit.${key(u)}`),
   ErrorReason: errorReasonValues.map((r) => `common.errors.reasons.${r}`),
   PackCheckCode: packCheckCodeValues.map((c) => `packs.checks.${c}`),
+  // Why a logs query stayed unchecked (check.UncheckedParam values).
+  UncheckedLogsQuery: ['victorialogs_unreachable', 'no_victorialogs'].map(
+    (c) => `packs.checks.unchecked.${c}`
+  ),
   MetricOrigin: metricOriginValues.map((o) => `runs.metrics.origin.${o}`),
   MetricKind: metricKindValues.map((k) => `runs.metrics.kind.${k}`),
   TuningMode: tuningModeValues.map((m) => `runs.overview.tuning.modes.${m}`),

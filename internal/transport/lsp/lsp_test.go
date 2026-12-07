@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -15,6 +16,7 @@ import (
 	"github.com/coder/websocket"
 	"github.com/go-json-experiment/json"
 	"github.com/go-json-experiment/json/jsontext"
+	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 	"go.lsp.dev/jsonrpc2"
 	"go.lsp.dev/protocol"
@@ -31,16 +33,32 @@ import (
 )
 
 // stubs answer the door without a registry: every caller is a member, the
-// package is a one-file closure, the check passes. The verifier refuses
-// everyone once revoked.
-type stubVerifier struct{ revoked atomic.Bool }
+// package is a one-file closure, the check passes. The verifier knows the
+// tokens of two users ("x" and "x2" are one user's, "y" another's),
+// refuses an expired token and everyone once revoked.
+type stubVerifier struct {
+	revoked atomic.Bool
+	expired sync.Map
+}
 
-func (v *stubVerifier) Verify(context.Context, string) (auth.Actor, error) {
-	if v.revoked.Load() {
-		return auth.Actor{}, errors.New("token revoked")
+var (
+	userA = uuid.MustParse("00000000-0000-0000-0000-00000000000a")
+	userB = uuid.MustParse("00000000-0000-0000-0000-00000000000b")
+)
+
+func (v *stubVerifier) Verify(_ context.Context, token string) (auth.Actor, error) {
+	if _, gone := v.expired.Load(token); gone || v.revoked.Load() {
+		return auth.Actor{}, errors.New("token expired or revoked")
 	}
 
-	return auth.Actor{}, nil
+	switch token {
+	case "x", "x2":
+		return auth.Actor{UserID: userA}, nil
+	case "y":
+		return auth.Actor{UserID: userB}, nil
+	default:
+		return auth.Actor{}, errors.New("unknown token")
+	}
 }
 
 type stubOpener struct{}
@@ -125,6 +143,13 @@ func dial(t *testing.T, srv *httptest.Server) *session {
 	return s
 }
 
+// renew hands the session a fresh token.
+func (s *session) renew(ctx context.Context, token string) error {
+	_, err := s.conn.Call(ctx, lsp.RenewRequest, lsp.RenewParams{Token: token}, nil)
+
+	return err
+}
+
 func (s *session) hover(ctx context.Context) error {
 	_, err := s.client.Hover(ctx, &protocol.HoverParams{
 		TextDocumentPositionParams: protocol.TextDocumentPositionParams{
@@ -195,6 +220,49 @@ func TestDoorRevokedTokenEndsSession(t *testing.T) {
 	case <-s.conn.Done():
 	case <-ctx.Done():
 		t.Fatal("the session stayed open after the re-check failed")
+	}
+}
+
+// A browser's token lives minutes: the client hands the session a fresh
+// one before the old expires, and the session outlives the first token.
+func TestDoorRenewedTokenKeepsSession(t *testing.T) {
+	t.Parallel()
+
+	verifier, srv := newDoor(t)
+	s := dial(t, srv)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	t.Cleanup(cancel)
+
+	require.NoError(t, s.renew(ctx, "x2"))
+	verifier.expired.Store("x", true)
+
+	require.NoError(t, s.hover(ctx), "the session goes on with the renewed token")
+}
+
+// A renewal never changes who the session is: another user's token, or a
+// token the verifier refuses, ends the session.
+func TestDoorRefusesForeignRenewal(t *testing.T) {
+	t.Parallel()
+
+	for _, token := range []string{"y", "bogus"} {
+		t.Run(token, func(t *testing.T) {
+			t.Parallel()
+
+			_, srv := newDoor(t)
+			s := dial(t, srv)
+
+			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+			t.Cleanup(cancel)
+
+			require.Error(t, s.renew(ctx, token))
+
+			select {
+			case <-s.conn.Done():
+			case <-ctx.Done():
+				t.Fatal("the session stayed open after a refused renewal")
+			}
+		})
 	}
 }
 

@@ -122,8 +122,9 @@ type AdminListRunsOKDataItem struct {
 	Trigger      Trigger                              `json:"trigger"`
 	TriggerRef   OptAdminListRunsOKDataItemTriggerRef `json:"trigger_ref"`
 	// Source test (may be deleted later; snapshot remains).
-	TestRef  Ref         `json:"test_ref"`
-	Snapshot RunSnapshot `json:"snapshot"`
+	TestRef  Ref           `json:"test_ref"`
+	Snapshot RunSnapshot   `json:"snapshot"`
+	Pack     OptPackRunPin `json:"pack"`
 	// The exact RunSpec handed to the pipeline (secrets are names only).
 	RunSpec OptBakedValue `json:"run_spec"`
 	Rating  RatingFlags   `json:"rating"`
@@ -198,6 +199,11 @@ func (s *AdminListRunsOKDataItem) GetTestRef() Ref {
 // GetSnapshot returns the value of Snapshot.
 func (s *AdminListRunsOKDataItem) GetSnapshot() RunSnapshot {
 	return s.Snapshot
+}
+
+// GetPack returns the value of Pack.
+func (s *AdminListRunsOKDataItem) GetPack() OptPackRunPin {
+	return s.Pack
 }
 
 // GetRunSpec returns the value of RunSpec.
@@ -333,6 +339,11 @@ func (s *AdminListRunsOKDataItem) SetTestRef(val Ref) {
 // SetSnapshot sets the value of Snapshot.
 func (s *AdminListRunsOKDataItem) SetSnapshot(val RunSnapshot) {
 	s.Snapshot = val
+}
+
+// SetPack sets the value of Pack.
+func (s *AdminListRunsOKDataItem) SetPack(val OptPackRunPin) {
+	s.Pack = val
 }
 
 // SetRunSpec sets the value of RunSpec.
@@ -2299,6 +2310,10 @@ const (
 	AuditActionScheduleDelete         AuditAction = "schedule.delete"
 	AuditActionScheduleUpdate         AuditAction = "schedule.update"
 	AuditActionShareCreate            AuditAction = "share.create"
+	AuditActionStandCreate            AuditAction = "stand.create"
+	AuditActionStandDelete            AuditAction = "stand.delete"
+	AuditActionStandRelease           AuditAction = "stand.release"
+	AuditActionStandUpdate            AuditAction = "stand.update"
 	AuditActionShareRebuild           AuditAction = "share.rebuild"
 	AuditActionShareRevoke            AuditAction = "share.revoke"
 	AuditActionSuiteCreate            AuditAction = "suite.create"
@@ -2360,6 +2375,10 @@ func (AuditAction) AllValues() []AuditAction {
 		AuditActionScheduleDelete,
 		AuditActionScheduleUpdate,
 		AuditActionShareCreate,
+		AuditActionStandCreate,
+		AuditActionStandDelete,
+		AuditActionStandRelease,
+		AuditActionStandUpdate,
 		AuditActionShareRebuild,
 		AuditActionShareRevoke,
 		AuditActionSuiteCreate,
@@ -2451,6 +2470,14 @@ func (s AuditAction) MarshalText() ([]byte, error) {
 	case AuditActionScheduleUpdate:
 		return []byte(s), nil
 	case AuditActionShareCreate:
+		return []byte(s), nil
+	case AuditActionStandCreate:
+		return []byte(s), nil
+	case AuditActionStandDelete:
+		return []byte(s), nil
+	case AuditActionStandRelease:
+		return []byte(s), nil
+	case AuditActionStandUpdate:
 		return []byte(s), nil
 	case AuditActionShareRebuild:
 		return []byte(s), nil
@@ -2601,6 +2628,18 @@ func (s *AuditAction) UnmarshalText(data []byte) error {
 		return nil
 	case AuditActionShareCreate:
 		*s = AuditActionShareCreate
+		return nil
+	case AuditActionStandCreate:
+		*s = AuditActionStandCreate
+		return nil
+	case AuditActionStandDelete:
+		*s = AuditActionStandDelete
+		return nil
+	case AuditActionStandRelease:
+		*s = AuditActionStandRelease
+		return nil
+	case AuditActionStandUpdate:
+		*s = AuditActionStandUpdate
 		return nil
 	case AuditActionShareRebuild:
 		*s = AuditActionShareRebuild
@@ -2953,6 +2992,7 @@ const (
 	AuditTargetKindRun            AuditTargetKind = "run"
 	AuditTargetKindSchedule       AuditTargetKind = "schedule"
 	AuditTargetKindShare          AuditTargetKind = "share"
+	AuditTargetKindStand          AuditTargetKind = "stand"
 	AuditTargetKindSuite          AuditTargetKind = "suite"
 	AuditTargetKindSuiteRun       AuditTargetKind = "suite_run"
 	AuditTargetKindSystemSettings AuditTargetKind = "system_settings"
@@ -2975,6 +3015,7 @@ func (AuditTargetKind) AllValues() []AuditTargetKind {
 		AuditTargetKindRun,
 		AuditTargetKindSchedule,
 		AuditTargetKindShare,
+		AuditTargetKindStand,
 		AuditTargetKindSuite,
 		AuditTargetKindSuiteRun,
 		AuditTargetKindSystemSettings,
@@ -3004,6 +3045,8 @@ func (s AuditTargetKind) MarshalText() ([]byte, error) {
 	case AuditTargetKindSchedule:
 		return []byte(s), nil
 	case AuditTargetKindShare:
+		return []byte(s), nil
+	case AuditTargetKindStand:
 		return []byte(s), nil
 	case AuditTargetKindSuite:
 		return []byte(s), nil
@@ -3053,6 +3096,9 @@ func (s *AuditTargetKind) UnmarshalText(data []byte) error {
 		return nil
 	case AuditTargetKindShare:
 		*s = AuditTargetKindShare
+		return nil
+	case AuditTargetKindStand:
+		*s = AuditTargetKindStand
 		return nil
 	case AuditTargetKindSuite:
 		*s = AuditTargetKindSuite
@@ -3805,31 +3851,17 @@ func (s *CatalogProviderSizes) init() CatalogProviderSizes {
 	return m
 }
 
-type CloneExampleCreated struct {
-	Created []Usage `json:"created"`
-}
-
-// GetCreated returns the value of Created.
-func (s *CloneExampleCreated) GetCreated() []Usage {
-	return s.Created
-}
-
-// SetCreated sets the value of Created.
-func (s *CloneExampleCreated) SetCreated(val []Usage) {
-	s.Created = val
-}
-
-type CloneExampleReq struct {
-	Name OptString `json:"name"`
+type ClonePresetReq struct {
+	Name string `json:"name"`
 }
 
 // GetName returns the value of Name.
-func (s *CloneExampleReq) GetName() OptString {
+func (s *ClonePresetReq) GetName() string {
 	return s.Name
 }
 
 // SetName sets the value of Name.
-func (s *CloneExampleReq) SetName(val OptString) {
+func (s *ClonePresetReq) SetName(val string) {
 	s.Name = val
 }
 
@@ -3995,6 +4027,7 @@ type ComparisonColumnsItem struct {
 	Name      OptString                       `json:"name"`
 	Status    OptRunStatus                    `json:"status"`
 	Summary   OptRunSummary                   `json:"summary"`
+	Pack      OptPackRunPin                   `json:"pack"`
 	StartedAt OptDateTime                     `json:"started_at"`
 	Duration  OptString                       `json:"duration"`
 	Verdict   OptComparisonColumnsItemVerdict `json:"verdict"`
@@ -4018,6 +4051,11 @@ func (s *ComparisonColumnsItem) GetStatus() OptRunStatus {
 // GetSummary returns the value of Summary.
 func (s *ComparisonColumnsItem) GetSummary() OptRunSummary {
 	return s.Summary
+}
+
+// GetPack returns the value of Pack.
+func (s *ComparisonColumnsItem) GetPack() OptPackRunPin {
+	return s.Pack
 }
 
 // GetStartedAt returns the value of StartedAt.
@@ -4053,6 +4091,11 @@ func (s *ComparisonColumnsItem) SetStatus(val OptRunStatus) {
 // SetSummary sets the value of Summary.
 func (s *ComparisonColumnsItem) SetSummary(val OptRunSummary) {
 	s.Summary = val
+}
+
+// SetPack sets the value of Pack.
+func (s *ComparisonColumnsItem) SetPack(val OptPackRunPin) {
+	s.Pack = val
 }
 
 // SetStartedAt sets the value of StartedAt.
@@ -5659,6 +5702,8 @@ const (
 	ErrorReasonCancelSuiteRunBeforeDelete          ErrorReason = "cancel_suite_run_before_delete"
 	ErrorReasonCancelUnavailable                   ErrorReason = "cancel_unavailable"
 	ErrorReasonCatalogNoQPSSeries                  ErrorReason = "catalog_no_qps_series"
+	ErrorReasonClosureNotFound                     ErrorReason = "closure_not_found"
+	ErrorReasonClosureUnavailable                  ErrorReason = "closure_unavailable"
 	ErrorReasonComparisonRequestIsRequired         ErrorReason = "comparison_request_is_required"
 	ErrorReasonConfigVersionMismatch               ErrorReason = "config_version_mismatch"
 	ErrorReasonCronInvalid                         ErrorReason = "cron_invalid"
@@ -5668,7 +5713,6 @@ const (
 	ErrorReasonDatabaseNotFound                    ErrorReason = "database_not_found"
 	ErrorReasonDatabaseRefAndInlineAreExclusive    ErrorReason = "database_ref_and_inline_are_exclusive"
 	ErrorReasonDbKindNotLaunchable                 ErrorReason = "db_kind_not_launchable"
-	ErrorReasonMppDialectUnavailable               ErrorReason = "mpp_dialect_unavailable"
 	ErrorReasonDbKindUnknown                       ErrorReason = "db_kind_unknown"
 	ErrorReasonDbVersionNoImage                    ErrorReason = "db_version_no_image"
 	ErrorReasonDbVersionUnknown                    ErrorReason = "db_version_unknown"
@@ -5680,6 +5724,7 @@ const (
 	ErrorReasonDiskSizeOutOfRange                  ErrorReason = "disk_size_out_of_range"
 	ErrorReasonDisplayNameLongerThan64             ErrorReason = "display_name_longer_than_64"
 	ErrorReasonDocumentAPIVersion                  ErrorReason = "document_api_version"
+	ErrorReasonDocumentInvalid                     ErrorReason = "document_invalid"
 	ErrorReasonDocumentKind                        ErrorReason = "document_kind"
 	ErrorReasonDocumentKindMustBeSuite             ErrorReason = "document_kind_must_be_suite"
 	ErrorReasonDurationIsNotAPositiveDuration      ErrorReason = "duration_is_not_a_positive_duration"
@@ -5725,25 +5770,58 @@ const (
 	ErrorReasonMetricsStoreIsNotConnected          ErrorReason = "metrics_store_is_not_connected"
 	ErrorReasonMetricsUnavailable                  ErrorReason = "metrics_unavailable"
 	ErrorReasonMetricsUnknown                      ErrorReason = "metrics_unknown"
+	ErrorReasonMppDialectUnavailable               ErrorReason = "mpp_dialect_unavailable"
 	ErrorReasonNameIsRequired                      ErrorReason = "name_is_required"
 	ErrorReasonNameMustBe1128Characters            ErrorReason = "name_must_be_1_128_characters"
 	ErrorReasonNameMustBe164Characters             ErrorReason = "name_must_be_1_64_characters"
 	ErrorReasonNoCellsToRun                        ErrorReason = "no_cells_to_run"
 	ErrorReasonNoFailedCells                       ErrorReason = "no_failed_cells"
 	ErrorReasonNotificationEmailInvalid            ErrorReason = "notification_email_invalid"
-	ErrorReasonOnlyTestExamplesCanBeQuickRun       ErrorReason = "only_test_examples_can_be_quick_run"
 	ErrorReasonOptionsIsNotAJSONObject             ErrorReason = "options_is_not_a_json_object"
 	ErrorReasonOwnerCannotBeRemoved                ErrorReason = "owner_cannot_be_removed"
 	ErrorReasonOwnerRoleByTransferOnly             ErrorReason = "owner_role_by_transfer_only"
-	ErrorReasonPatroniImageRequired                ErrorReason = "patroni_image_required"
-	ErrorReasonPatroniRequiresHaproxy              ErrorReason = "patroni_requires_haproxy"
 	ErrorReasonPackAbiUnsupported                  ErrorReason = "pack_abi_unsupported"
 	ErrorReasonPackAlreadyPublished                ErrorReason = "pack_already_published"
 	ErrorReasonPackNotFound                        ErrorReason = "pack_not_found"
 	ErrorReasonPackNotResolvable                   ErrorReason = "pack_not_resolvable"
+	ErrorReasonIdempotencyKeyRequired              ErrorReason = "idempotency_key_required"
+	ErrorReasonPackInputsInvalid                   ErrorReason = "pack_inputs_invalid"
+	ErrorReasonPackBindingInvalid                  ErrorReason = "pack_binding_invalid"
+	ErrorReasonPackStartRefused                    ErrorReason = "pack_start_refused"
+	ErrorReasonPackExternalSecretForbidden         ErrorReason = "pack_external_secret_forbidden"
+	ErrorReasonQueryAggregateInvalid               ErrorReason = "query_aggregate_invalid"
+	ErrorReasonQueryAlreadyExists                  ErrorReason = "query_already_exists"
+	ErrorReasonQueryDimensionInvalid               ErrorReason = "query_dimension_invalid"
+	ErrorReasonQueryLimit                          ErrorReason = "query_limit"
+	ErrorReasonQueryLookInvalid                    ErrorReason = "query_look_invalid"
+	ErrorReasonQueryMeasureRequired                ErrorReason = "query_measure_required"
+	ErrorReasonQueryNameInvalid                    ErrorReason = "query_name_invalid"
+	ErrorReasonQueryNotFound                       ErrorReason = "query_not_found"
+	ErrorReasonQueryTestInvalid                    ErrorReason = "query_test_invalid"
+	ErrorReasonQueryValueInvalid                   ErrorReason = "query_value_invalid"
+	ErrorReasonQueryWindowInvalid                  ErrorReason = "query_window_invalid"
+	ErrorReasonSpecMismatch                        ErrorReason = "spec_mismatch"
+	ErrorReasonPinnedClosureMismatch               ErrorReason = "pinned_closure_mismatch"
+	ErrorReasonRunFileNotFound                     ErrorReason = "run_file_not_found"
+	ErrorReasonMatrixAxisValueInvalid              ErrorReason = "matrix_axis_value_invalid"
+	ErrorReasonInvalidPackSurface                  ErrorReason = "invalid_pack_surface"
+	ErrorReasonMatrixAxisInvalid                   ErrorReason = "matrix_axis_invalid"
+	ErrorReasonPresetInputsInvalid                 ErrorReason = "preset_inputs_invalid"
+	ErrorReasonPackRunNotFound                     ErrorReason = "pack_run_not_found"
+	ErrorReasonMatrixTooManyCells                  ErrorReason = "matrix_too_many_cells"
+	ErrorReasonMatrixPresetsInvalid                ErrorReason = "matrix_presets_invalid"
+	ErrorReasonMatrixRunNotFound                   ErrorReason = "matrix_run_not_found"
+	ErrorReasonPinnedTestNotFound                  ErrorReason = "pinned_test_not_found"
+	ErrorReasonInvalidPackLocale                   ErrorReason = "invalid_pack_locale"
+	ErrorReasonPackPageLimit                       ErrorReason = "pack_page_limit"
+	ErrorReasonPackPagesNotConnected               ErrorReason = "pack_pages_not_connected"
+	ErrorReasonPresetReleaseNotFound               ErrorReason = "preset_release_not_found"
+	ErrorReasonPackRunInvalid                      ErrorReason = "pack_run_invalid"
 	ErrorReasonPackScopeForbidden                  ErrorReason = "pack_scope_forbidden"
 	ErrorReasonPackVersionInvalid                  ErrorReason = "pack_version_invalid"
 	ErrorReasonPackYanked                          ErrorReason = "pack_yanked"
+	ErrorReasonPatroniImageRequired                ErrorReason = "patroni_image_required"
+	ErrorReasonPatroniRequiresHaproxy              ErrorReason = "patroni_requires_haproxy"
 	ErrorReasonPdfExportIsNotAvailableYet          ErrorReason = "pdf_export_is_not_available_yet"
 	ErrorReasonPicodataDataExceedsMemtx            ErrorReason = "picodata_data_exceeds_memtx"
 	ErrorReasonPicodataScaleExceedsMemory          ErrorReason = "picodata_scale_exceeds_memory"
@@ -5751,6 +5829,7 @@ const (
 	ErrorReasonProfileIsNotVerified                ErrorReason = "profile_is_not_verified"
 	ErrorReasonProfileNotFound                     ErrorReason = "profile_not_found"
 	ErrorReasonProfileNotReady                     ErrorReason = "profile_not_ready"
+	ErrorReasonProfileRequired                     ErrorReason = "profile_required"
 	ErrorReasonProviderBusy                        ErrorReason = "provider_busy"
 	ErrorReasonProviderCleanupFailed               ErrorReason = "provider_cleanup_failed"
 	ErrorReasonProviderCleanupPending              ErrorReason = "provider_cleanup_pending"
@@ -5759,6 +5838,7 @@ const (
 	ErrorReasonProviderIsUnavailable               ErrorReason = "provider_is_unavailable"
 	ErrorReasonProviderKindUnknown                 ErrorReason = "provider_kind_unknown"
 	ErrorReasonProviderProfileIDIsNotAUUID         ErrorReason = "provider_profile_id_is_not_a_uuid"
+	ErrorReasonProviderProfileUnavailable          ErrorReason = "provider_profile_unavailable"
 	ErrorReasonProviderProfileNotFound             ErrorReason = "provider_profile_not_found"
 	ErrorReasonProviderQuotaCheckUnavailable       ErrorReason = "provider_quota_check_unavailable"
 	ErrorReasonProviderQuotaExceeded               ErrorReason = "provider_quota_exceeded"
@@ -5766,11 +5846,11 @@ const (
 	ErrorReasonPtyStreamsAreNotConnectedYet        ErrorReason = "pty_streams_are_not_connected_yet"
 	ErrorReasonPublicRatingNotFound                ErrorReason = "public_rating_not_found"
 	ErrorReasonQueryIsRequired                     ErrorReason = "query_is_required"
-	ErrorReasonQuickRunNeedsProfile                ErrorReason = "quick_run_needs_profile"
 	ErrorReasonRefIDNotUUID                        ErrorReason = "ref_id_not_uuid"
 	ErrorReasonRefNeedsIDOrName                    ErrorReason = "ref_needs_id_or_name"
 	ErrorReasonRefNotFound                         ErrorReason = "ref_not_found"
 	ErrorReasonReferencedByTests                   ErrorReason = "referenced_by_tests"
+	ErrorReasonReleaseYanked                       ErrorReason = "release_yanked"
 	ErrorReasonRequiresRole                        ErrorReason = "requires_role"
 	ErrorReasonRequiresRoleAdmin                   ErrorReason = "requires_role_admin"
 	ErrorReasonRequiresRoleMember                  ErrorReason = "requires_role_member"
@@ -5810,7 +5890,14 @@ const (
 	ErrorReasonSlugFormat                          ErrorReason = "slug_format"
 	ErrorReasonSlugIsTaken                         ErrorReason = "slug_is_taken"
 	ErrorReasonSpecIsRequired                      ErrorReason = "spec_is_required"
+	ErrorReasonStandGrapheneRefused                ErrorReason = "stand_graphene_refused"
+	ErrorReasonStandLeased                         ErrorReason = "stand_leased"
 	ErrorReasonStandLostRun                        ErrorReason = "stand_lost_run"
+	ErrorReasonStandNameInvalid                    ErrorReason = "stand_name_invalid"
+	ErrorReasonStandNameTaken                      ErrorReason = "stand_name_taken"
+	ErrorReasonStandNotFound                       ErrorReason = "stand_not_found"
+	ErrorReasonStandOpInvalid                      ErrorReason = "stand_op_invalid"
+	ErrorReasonStandRenameRefused                  ErrorReason = "stand_rename_refused"
 	ErrorReasonStandUnavailable                    ErrorReason = "stand_unavailable"
 	ErrorReasonStepIsNotADuration                  ErrorReason = "step_is_not_a_duration"
 	ErrorReasonStroppyProtocolUnsupported          ErrorReason = "stroppy_protocol_unsupported"
@@ -5828,7 +5915,6 @@ const (
 	ErrorReasonSuiteRunNotFound                    ErrorReason = "suite_run_not_found"
 	ErrorReasonSuiteTestInvalid                    ErrorReason = "suite_test_invalid"
 	ErrorReasonSuiteTestRefOrInline                ErrorReason = "suite_test_ref_or_inline"
-	ErrorReasonSuitesAreNotAvailable               ErrorReason = "suites_are_not_available"
 	ErrorReasonTargetKindMustBeTestOrSuite         ErrorReason = "target_kind_must_be_test_or_suite"
 	ErrorReasonTelemetryRequiresARunScope          ErrorReason = "telemetry_requires_a_run_scope"
 	ErrorReasonTelemetryUnavailable                ErrorReason = "telemetry_unavailable"
@@ -5841,6 +5927,7 @@ const (
 	ErrorReasonTenantNamespaceUnavailable          ErrorReason = "tenant_namespace_unavailable"
 	ErrorReasonTenantNotFound                      ErrorReason = "tenant_not_found"
 	ErrorReasonTenantSlugTaken                     ErrorReason = "tenant_slug_taken"
+	ErrorReasonTestAddress                         ErrorReason = "test_address"
 	ErrorReasonTestDoesNotFit                      ErrorReason = "test_does_not_fit"
 	ErrorReasonTestIsNotFullyResolved              ErrorReason = "test_is_not_fully_resolved"
 	ErrorReasonTestNotFound                        ErrorReason = "test_not_found"
@@ -5869,8 +5956,10 @@ const (
 	ErrorReasonUserNotFound                        ErrorReason = "user_not_found"
 	ErrorReasonValueIsNotAJSONObject               ErrorReason = "value_is_not_a_json_object"
 	ErrorReasonViewersCannotChangeSchedules        ErrorReason = "viewers_cannot_change_schedules"
+	ErrorReasonViewersCannotChangeStands           ErrorReason = "viewers_cannot_change_stands"
 	ErrorReasonViewersCannotChangeSuites           ErrorReason = "viewers_cannot_change_suites"
 	ErrorReasonViewersCannotLaunchOrChangeRuns     ErrorReason = "viewers_cannot_launch_or_change_runs"
+	ErrorReasonViewersCannotSaveQueries            ErrorReason = "viewers_cannot_save_queries"
 	ErrorReasonViewersCannotShare                  ErrorReason = "viewers_cannot_share"
 	ErrorReasonWebhookEventUnknown                 ErrorReason = "webhook_event_unknown"
 	ErrorReasonWebhookNotFound                     ErrorReason = "webhook_not_found"
@@ -5908,6 +5997,8 @@ func (ErrorReason) AllValues() []ErrorReason {
 		ErrorReasonCancelSuiteRunBeforeDelete,
 		ErrorReasonCancelUnavailable,
 		ErrorReasonCatalogNoQPSSeries,
+		ErrorReasonClosureNotFound,
+		ErrorReasonClosureUnavailable,
 		ErrorReasonComparisonRequestIsRequired,
 		ErrorReasonConfigVersionMismatch,
 		ErrorReasonCronInvalid,
@@ -5917,7 +6008,6 @@ func (ErrorReason) AllValues() []ErrorReason {
 		ErrorReasonDatabaseNotFound,
 		ErrorReasonDatabaseRefAndInlineAreExclusive,
 		ErrorReasonDbKindNotLaunchable,
-		ErrorReasonMppDialectUnavailable,
 		ErrorReasonDbKindUnknown,
 		ErrorReasonDbVersionNoImage,
 		ErrorReasonDbVersionUnknown,
@@ -5929,6 +6019,7 @@ func (ErrorReason) AllValues() []ErrorReason {
 		ErrorReasonDiskSizeOutOfRange,
 		ErrorReasonDisplayNameLongerThan64,
 		ErrorReasonDocumentAPIVersion,
+		ErrorReasonDocumentInvalid,
 		ErrorReasonDocumentKind,
 		ErrorReasonDocumentKindMustBeSuite,
 		ErrorReasonDurationIsNotAPositiveDuration,
@@ -5974,25 +6065,58 @@ func (ErrorReason) AllValues() []ErrorReason {
 		ErrorReasonMetricsStoreIsNotConnected,
 		ErrorReasonMetricsUnavailable,
 		ErrorReasonMetricsUnknown,
+		ErrorReasonMppDialectUnavailable,
 		ErrorReasonNameIsRequired,
 		ErrorReasonNameMustBe1128Characters,
 		ErrorReasonNameMustBe164Characters,
 		ErrorReasonNoCellsToRun,
 		ErrorReasonNoFailedCells,
 		ErrorReasonNotificationEmailInvalid,
-		ErrorReasonOnlyTestExamplesCanBeQuickRun,
 		ErrorReasonOptionsIsNotAJSONObject,
 		ErrorReasonOwnerCannotBeRemoved,
 		ErrorReasonOwnerRoleByTransferOnly,
-		ErrorReasonPatroniImageRequired,
-		ErrorReasonPatroniRequiresHaproxy,
 		ErrorReasonPackAbiUnsupported,
 		ErrorReasonPackAlreadyPublished,
 		ErrorReasonPackNotFound,
 		ErrorReasonPackNotResolvable,
+		ErrorReasonIdempotencyKeyRequired,
+		ErrorReasonPackInputsInvalid,
+		ErrorReasonPackBindingInvalid,
+		ErrorReasonPackStartRefused,
+		ErrorReasonPackExternalSecretForbidden,
+		ErrorReasonQueryAggregateInvalid,
+		ErrorReasonQueryAlreadyExists,
+		ErrorReasonQueryDimensionInvalid,
+		ErrorReasonQueryLimit,
+		ErrorReasonQueryLookInvalid,
+		ErrorReasonQueryMeasureRequired,
+		ErrorReasonQueryNameInvalid,
+		ErrorReasonQueryNotFound,
+		ErrorReasonQueryTestInvalid,
+		ErrorReasonQueryValueInvalid,
+		ErrorReasonQueryWindowInvalid,
+		ErrorReasonSpecMismatch,
+		ErrorReasonPinnedClosureMismatch,
+		ErrorReasonRunFileNotFound,
+		ErrorReasonMatrixAxisValueInvalid,
+		ErrorReasonInvalidPackSurface,
+		ErrorReasonMatrixAxisInvalid,
+		ErrorReasonPresetInputsInvalid,
+		ErrorReasonPackRunNotFound,
+		ErrorReasonMatrixTooManyCells,
+		ErrorReasonMatrixPresetsInvalid,
+		ErrorReasonMatrixRunNotFound,
+		ErrorReasonPinnedTestNotFound,
+		ErrorReasonInvalidPackLocale,
+		ErrorReasonPackPageLimit,
+		ErrorReasonPackPagesNotConnected,
+		ErrorReasonPresetReleaseNotFound,
+		ErrorReasonPackRunInvalid,
 		ErrorReasonPackScopeForbidden,
 		ErrorReasonPackVersionInvalid,
 		ErrorReasonPackYanked,
+		ErrorReasonPatroniImageRequired,
+		ErrorReasonPatroniRequiresHaproxy,
 		ErrorReasonPdfExportIsNotAvailableYet,
 		ErrorReasonPicodataDataExceedsMemtx,
 		ErrorReasonPicodataScaleExceedsMemory,
@@ -6000,6 +6124,7 @@ func (ErrorReason) AllValues() []ErrorReason {
 		ErrorReasonProfileIsNotVerified,
 		ErrorReasonProfileNotFound,
 		ErrorReasonProfileNotReady,
+		ErrorReasonProfileRequired,
 		ErrorReasonProviderBusy,
 		ErrorReasonProviderCleanupFailed,
 		ErrorReasonProviderCleanupPending,
@@ -6008,6 +6133,7 @@ func (ErrorReason) AllValues() []ErrorReason {
 		ErrorReasonProviderIsUnavailable,
 		ErrorReasonProviderKindUnknown,
 		ErrorReasonProviderProfileIDIsNotAUUID,
+		ErrorReasonProviderProfileUnavailable,
 		ErrorReasonProviderProfileNotFound,
 		ErrorReasonProviderQuotaCheckUnavailable,
 		ErrorReasonProviderQuotaExceeded,
@@ -6015,11 +6141,11 @@ func (ErrorReason) AllValues() []ErrorReason {
 		ErrorReasonPtyStreamsAreNotConnectedYet,
 		ErrorReasonPublicRatingNotFound,
 		ErrorReasonQueryIsRequired,
-		ErrorReasonQuickRunNeedsProfile,
 		ErrorReasonRefIDNotUUID,
 		ErrorReasonRefNeedsIDOrName,
 		ErrorReasonRefNotFound,
 		ErrorReasonReferencedByTests,
+		ErrorReasonReleaseYanked,
 		ErrorReasonRequiresRole,
 		ErrorReasonRequiresRoleAdmin,
 		ErrorReasonRequiresRoleMember,
@@ -6059,7 +6185,14 @@ func (ErrorReason) AllValues() []ErrorReason {
 		ErrorReasonSlugFormat,
 		ErrorReasonSlugIsTaken,
 		ErrorReasonSpecIsRequired,
+		ErrorReasonStandGrapheneRefused,
+		ErrorReasonStandLeased,
 		ErrorReasonStandLostRun,
+		ErrorReasonStandNameInvalid,
+		ErrorReasonStandNameTaken,
+		ErrorReasonStandNotFound,
+		ErrorReasonStandOpInvalid,
+		ErrorReasonStandRenameRefused,
 		ErrorReasonStandUnavailable,
 		ErrorReasonStepIsNotADuration,
 		ErrorReasonStroppyProtocolUnsupported,
@@ -6077,7 +6210,6 @@ func (ErrorReason) AllValues() []ErrorReason {
 		ErrorReasonSuiteRunNotFound,
 		ErrorReasonSuiteTestInvalid,
 		ErrorReasonSuiteTestRefOrInline,
-		ErrorReasonSuitesAreNotAvailable,
 		ErrorReasonTargetKindMustBeTestOrSuite,
 		ErrorReasonTelemetryRequiresARunScope,
 		ErrorReasonTelemetryUnavailable,
@@ -6090,6 +6222,7 @@ func (ErrorReason) AllValues() []ErrorReason {
 		ErrorReasonTenantNamespaceUnavailable,
 		ErrorReasonTenantNotFound,
 		ErrorReasonTenantSlugTaken,
+		ErrorReasonTestAddress,
 		ErrorReasonTestDoesNotFit,
 		ErrorReasonTestIsNotFullyResolved,
 		ErrorReasonTestNotFound,
@@ -6118,8 +6251,10 @@ func (ErrorReason) AllValues() []ErrorReason {
 		ErrorReasonUserNotFound,
 		ErrorReasonValueIsNotAJSONObject,
 		ErrorReasonViewersCannotChangeSchedules,
+		ErrorReasonViewersCannotChangeStands,
 		ErrorReasonViewersCannotChangeSuites,
 		ErrorReasonViewersCannotLaunchOrChangeRuns,
+		ErrorReasonViewersCannotSaveQueries,
 		ErrorReasonViewersCannotShare,
 		ErrorReasonWebhookEventUnknown,
 		ErrorReasonWebhookNotFound,
@@ -6178,6 +6313,10 @@ func (s ErrorReason) MarshalText() ([]byte, error) {
 		return []byte(s), nil
 	case ErrorReasonCatalogNoQPSSeries:
 		return []byte(s), nil
+	case ErrorReasonClosureNotFound:
+		return []byte(s), nil
+	case ErrorReasonClosureUnavailable:
+		return []byte(s), nil
 	case ErrorReasonComparisonRequestIsRequired:
 		return []byte(s), nil
 	case ErrorReasonConfigVersionMismatch:
@@ -6195,8 +6334,6 @@ func (s ErrorReason) MarshalText() ([]byte, error) {
 	case ErrorReasonDatabaseRefAndInlineAreExclusive:
 		return []byte(s), nil
 	case ErrorReasonDbKindNotLaunchable:
-		return []byte(s), nil
-	case ErrorReasonMppDialectUnavailable:
 		return []byte(s), nil
 	case ErrorReasonDbKindUnknown:
 		return []byte(s), nil
@@ -6219,6 +6356,8 @@ func (s ErrorReason) MarshalText() ([]byte, error) {
 	case ErrorReasonDisplayNameLongerThan64:
 		return []byte(s), nil
 	case ErrorReasonDocumentAPIVersion:
+		return []byte(s), nil
+	case ErrorReasonDocumentInvalid:
 		return []byte(s), nil
 	case ErrorReasonDocumentKind:
 		return []byte(s), nil
@@ -6310,6 +6449,8 @@ func (s ErrorReason) MarshalText() ([]byte, error) {
 		return []byte(s), nil
 	case ErrorReasonMetricsUnknown:
 		return []byte(s), nil
+	case ErrorReasonMppDialectUnavailable:
+		return []byte(s), nil
 	case ErrorReasonNameIsRequired:
 		return []byte(s), nil
 	case ErrorReasonNameMustBe1128Characters:
@@ -6322,17 +6463,11 @@ func (s ErrorReason) MarshalText() ([]byte, error) {
 		return []byte(s), nil
 	case ErrorReasonNotificationEmailInvalid:
 		return []byte(s), nil
-	case ErrorReasonOnlyTestExamplesCanBeQuickRun:
-		return []byte(s), nil
 	case ErrorReasonOptionsIsNotAJSONObject:
 		return []byte(s), nil
 	case ErrorReasonOwnerCannotBeRemoved:
 		return []byte(s), nil
 	case ErrorReasonOwnerRoleByTransferOnly:
-		return []byte(s), nil
-	case ErrorReasonPatroniImageRequired:
-		return []byte(s), nil
-	case ErrorReasonPatroniRequiresHaproxy:
 		return []byte(s), nil
 	case ErrorReasonPackAbiUnsupported:
 		return []byte(s), nil
@@ -6342,11 +6477,81 @@ func (s ErrorReason) MarshalText() ([]byte, error) {
 		return []byte(s), nil
 	case ErrorReasonPackNotResolvable:
 		return []byte(s), nil
+	case ErrorReasonIdempotencyKeyRequired:
+		return []byte(s), nil
+	case ErrorReasonPackInputsInvalid:
+		return []byte(s), nil
+	case ErrorReasonPackBindingInvalid:
+		return []byte(s), nil
+	case ErrorReasonPackStartRefused:
+		return []byte(s), nil
+	case ErrorReasonPackExternalSecretForbidden:
+		return []byte(s), nil
+	case ErrorReasonQueryAggregateInvalid:
+		return []byte(s), nil
+	case ErrorReasonQueryAlreadyExists:
+		return []byte(s), nil
+	case ErrorReasonQueryDimensionInvalid:
+		return []byte(s), nil
+	case ErrorReasonQueryLimit:
+		return []byte(s), nil
+	case ErrorReasonQueryLookInvalid:
+		return []byte(s), nil
+	case ErrorReasonQueryMeasureRequired:
+		return []byte(s), nil
+	case ErrorReasonQueryNameInvalid:
+		return []byte(s), nil
+	case ErrorReasonQueryNotFound:
+		return []byte(s), nil
+	case ErrorReasonQueryTestInvalid:
+		return []byte(s), nil
+	case ErrorReasonQueryValueInvalid:
+		return []byte(s), nil
+	case ErrorReasonQueryWindowInvalid:
+		return []byte(s), nil
+	case ErrorReasonSpecMismatch:
+		return []byte(s), nil
+	case ErrorReasonPinnedClosureMismatch:
+		return []byte(s), nil
+	case ErrorReasonRunFileNotFound:
+		return []byte(s), nil
+	case ErrorReasonMatrixAxisValueInvalid:
+		return []byte(s), nil
+	case ErrorReasonInvalidPackSurface:
+		return []byte(s), nil
+	case ErrorReasonMatrixAxisInvalid:
+		return []byte(s), nil
+	case ErrorReasonPresetInputsInvalid:
+		return []byte(s), nil
+	case ErrorReasonPackRunNotFound:
+		return []byte(s), nil
+	case ErrorReasonMatrixTooManyCells:
+		return []byte(s), nil
+	case ErrorReasonMatrixPresetsInvalid:
+		return []byte(s), nil
+	case ErrorReasonMatrixRunNotFound:
+		return []byte(s), nil
+	case ErrorReasonPinnedTestNotFound:
+		return []byte(s), nil
+	case ErrorReasonInvalidPackLocale:
+		return []byte(s), nil
+	case ErrorReasonPackPageLimit:
+		return []byte(s), nil
+	case ErrorReasonPackPagesNotConnected:
+		return []byte(s), nil
+	case ErrorReasonPresetReleaseNotFound:
+		return []byte(s), nil
+	case ErrorReasonPackRunInvalid:
+		return []byte(s), nil
 	case ErrorReasonPackScopeForbidden:
 		return []byte(s), nil
 	case ErrorReasonPackVersionInvalid:
 		return []byte(s), nil
 	case ErrorReasonPackYanked:
+		return []byte(s), nil
+	case ErrorReasonPatroniImageRequired:
+		return []byte(s), nil
+	case ErrorReasonPatroniRequiresHaproxy:
 		return []byte(s), nil
 	case ErrorReasonPdfExportIsNotAvailableYet:
 		return []byte(s), nil
@@ -6361,6 +6566,8 @@ func (s ErrorReason) MarshalText() ([]byte, error) {
 	case ErrorReasonProfileNotFound:
 		return []byte(s), nil
 	case ErrorReasonProfileNotReady:
+		return []byte(s), nil
+	case ErrorReasonProfileRequired:
 		return []byte(s), nil
 	case ErrorReasonProviderBusy:
 		return []byte(s), nil
@@ -6378,6 +6585,8 @@ func (s ErrorReason) MarshalText() ([]byte, error) {
 		return []byte(s), nil
 	case ErrorReasonProviderProfileIDIsNotAUUID:
 		return []byte(s), nil
+	case ErrorReasonProviderProfileUnavailable:
+		return []byte(s), nil
 	case ErrorReasonProviderProfileNotFound:
 		return []byte(s), nil
 	case ErrorReasonProviderQuotaCheckUnavailable:
@@ -6392,8 +6601,6 @@ func (s ErrorReason) MarshalText() ([]byte, error) {
 		return []byte(s), nil
 	case ErrorReasonQueryIsRequired:
 		return []byte(s), nil
-	case ErrorReasonQuickRunNeedsProfile:
-		return []byte(s), nil
 	case ErrorReasonRefIDNotUUID:
 		return []byte(s), nil
 	case ErrorReasonRefNeedsIDOrName:
@@ -6401,6 +6608,8 @@ func (s ErrorReason) MarshalText() ([]byte, error) {
 	case ErrorReasonRefNotFound:
 		return []byte(s), nil
 	case ErrorReasonReferencedByTests:
+		return []byte(s), nil
+	case ErrorReasonReleaseYanked:
 		return []byte(s), nil
 	case ErrorReasonRequiresRole:
 		return []byte(s), nil
@@ -6480,7 +6689,21 @@ func (s ErrorReason) MarshalText() ([]byte, error) {
 		return []byte(s), nil
 	case ErrorReasonSpecIsRequired:
 		return []byte(s), nil
+	case ErrorReasonStandGrapheneRefused:
+		return []byte(s), nil
+	case ErrorReasonStandLeased:
+		return []byte(s), nil
 	case ErrorReasonStandLostRun:
+		return []byte(s), nil
+	case ErrorReasonStandNameInvalid:
+		return []byte(s), nil
+	case ErrorReasonStandNameTaken:
+		return []byte(s), nil
+	case ErrorReasonStandNotFound:
+		return []byte(s), nil
+	case ErrorReasonStandOpInvalid:
+		return []byte(s), nil
+	case ErrorReasonStandRenameRefused:
 		return []byte(s), nil
 	case ErrorReasonStandUnavailable:
 		return []byte(s), nil
@@ -6516,8 +6739,6 @@ func (s ErrorReason) MarshalText() ([]byte, error) {
 		return []byte(s), nil
 	case ErrorReasonSuiteTestRefOrInline:
 		return []byte(s), nil
-	case ErrorReasonSuitesAreNotAvailable:
-		return []byte(s), nil
 	case ErrorReasonTargetKindMustBeTestOrSuite:
 		return []byte(s), nil
 	case ErrorReasonTelemetryRequiresARunScope:
@@ -6541,6 +6762,8 @@ func (s ErrorReason) MarshalText() ([]byte, error) {
 	case ErrorReasonTenantNotFound:
 		return []byte(s), nil
 	case ErrorReasonTenantSlugTaken:
+		return []byte(s), nil
+	case ErrorReasonTestAddress:
 		return []byte(s), nil
 	case ErrorReasonTestDoesNotFit:
 		return []byte(s), nil
@@ -6598,9 +6821,13 @@ func (s ErrorReason) MarshalText() ([]byte, error) {
 		return []byte(s), nil
 	case ErrorReasonViewersCannotChangeSchedules:
 		return []byte(s), nil
+	case ErrorReasonViewersCannotChangeStands:
+		return []byte(s), nil
 	case ErrorReasonViewersCannotChangeSuites:
 		return []byte(s), nil
 	case ErrorReasonViewersCannotLaunchOrChangeRuns:
+		return []byte(s), nil
+	case ErrorReasonViewersCannotSaveQueries:
 		return []byte(s), nil
 	case ErrorReasonViewersCannotShare:
 		return []byte(s), nil
@@ -6694,6 +6921,12 @@ func (s *ErrorReason) UnmarshalText(data []byte) error {
 	case ErrorReasonCatalogNoQPSSeries:
 		*s = ErrorReasonCatalogNoQPSSeries
 		return nil
+	case ErrorReasonClosureNotFound:
+		*s = ErrorReasonClosureNotFound
+		return nil
+	case ErrorReasonClosureUnavailable:
+		*s = ErrorReasonClosureUnavailable
+		return nil
 	case ErrorReasonComparisonRequestIsRequired:
 		*s = ErrorReasonComparisonRequestIsRequired
 		return nil
@@ -6720,9 +6953,6 @@ func (s *ErrorReason) UnmarshalText(data []byte) error {
 		return nil
 	case ErrorReasonDbKindNotLaunchable:
 		*s = ErrorReasonDbKindNotLaunchable
-		return nil
-	case ErrorReasonMppDialectUnavailable:
-		*s = ErrorReasonMppDialectUnavailable
 		return nil
 	case ErrorReasonDbKindUnknown:
 		*s = ErrorReasonDbKindUnknown
@@ -6756,6 +6986,9 @@ func (s *ErrorReason) UnmarshalText(data []byte) error {
 		return nil
 	case ErrorReasonDocumentAPIVersion:
 		*s = ErrorReasonDocumentAPIVersion
+		return nil
+	case ErrorReasonDocumentInvalid:
+		*s = ErrorReasonDocumentInvalid
 		return nil
 	case ErrorReasonDocumentKind:
 		*s = ErrorReasonDocumentKind
@@ -6892,6 +7125,9 @@ func (s *ErrorReason) UnmarshalText(data []byte) error {
 	case ErrorReasonMetricsUnknown:
 		*s = ErrorReasonMetricsUnknown
 		return nil
+	case ErrorReasonMppDialectUnavailable:
+		*s = ErrorReasonMppDialectUnavailable
+		return nil
 	case ErrorReasonNameIsRequired:
 		*s = ErrorReasonNameIsRequired
 		return nil
@@ -6910,9 +7146,6 @@ func (s *ErrorReason) UnmarshalText(data []byte) error {
 	case ErrorReasonNotificationEmailInvalid:
 		*s = ErrorReasonNotificationEmailInvalid
 		return nil
-	case ErrorReasonOnlyTestExamplesCanBeQuickRun:
-		*s = ErrorReasonOnlyTestExamplesCanBeQuickRun
-		return nil
 	case ErrorReasonOptionsIsNotAJSONObject:
 		*s = ErrorReasonOptionsIsNotAJSONObject
 		return nil
@@ -6921,12 +7154,6 @@ func (s *ErrorReason) UnmarshalText(data []byte) error {
 		return nil
 	case ErrorReasonOwnerRoleByTransferOnly:
 		*s = ErrorReasonOwnerRoleByTransferOnly
-		return nil
-	case ErrorReasonPatroniImageRequired:
-		*s = ErrorReasonPatroniImageRequired
-		return nil
-	case ErrorReasonPatroniRequiresHaproxy:
-		*s = ErrorReasonPatroniRequiresHaproxy
 		return nil
 	case ErrorReasonPackAbiUnsupported:
 		*s = ErrorReasonPackAbiUnsupported
@@ -6940,6 +7167,105 @@ func (s *ErrorReason) UnmarshalText(data []byte) error {
 	case ErrorReasonPackNotResolvable:
 		*s = ErrorReasonPackNotResolvable
 		return nil
+	case ErrorReasonIdempotencyKeyRequired:
+		*s = ErrorReasonIdempotencyKeyRequired
+		return nil
+	case ErrorReasonPackInputsInvalid:
+		*s = ErrorReasonPackInputsInvalid
+		return nil
+	case ErrorReasonPackBindingInvalid:
+		*s = ErrorReasonPackBindingInvalid
+		return nil
+	case ErrorReasonPackStartRefused:
+		*s = ErrorReasonPackStartRefused
+		return nil
+	case ErrorReasonPackExternalSecretForbidden:
+		*s = ErrorReasonPackExternalSecretForbidden
+		return nil
+	case ErrorReasonQueryAggregateInvalid:
+		*s = ErrorReasonQueryAggregateInvalid
+		return nil
+	case ErrorReasonQueryAlreadyExists:
+		*s = ErrorReasonQueryAlreadyExists
+		return nil
+	case ErrorReasonQueryDimensionInvalid:
+		*s = ErrorReasonQueryDimensionInvalid
+		return nil
+	case ErrorReasonQueryLimit:
+		*s = ErrorReasonQueryLimit
+		return nil
+	case ErrorReasonQueryLookInvalid:
+		*s = ErrorReasonQueryLookInvalid
+		return nil
+	case ErrorReasonQueryMeasureRequired:
+		*s = ErrorReasonQueryMeasureRequired
+		return nil
+	case ErrorReasonQueryNameInvalid:
+		*s = ErrorReasonQueryNameInvalid
+		return nil
+	case ErrorReasonQueryNotFound:
+		*s = ErrorReasonQueryNotFound
+		return nil
+	case ErrorReasonQueryTestInvalid:
+		*s = ErrorReasonQueryTestInvalid
+		return nil
+	case ErrorReasonQueryValueInvalid:
+		*s = ErrorReasonQueryValueInvalid
+		return nil
+	case ErrorReasonQueryWindowInvalid:
+		*s = ErrorReasonQueryWindowInvalid
+		return nil
+	case ErrorReasonSpecMismatch:
+		*s = ErrorReasonSpecMismatch
+		return nil
+	case ErrorReasonPinnedClosureMismatch:
+		*s = ErrorReasonPinnedClosureMismatch
+		return nil
+	case ErrorReasonRunFileNotFound:
+		*s = ErrorReasonRunFileNotFound
+		return nil
+	case ErrorReasonMatrixAxisValueInvalid:
+		*s = ErrorReasonMatrixAxisValueInvalid
+		return nil
+	case ErrorReasonInvalidPackSurface:
+		*s = ErrorReasonInvalidPackSurface
+		return nil
+	case ErrorReasonMatrixAxisInvalid:
+		*s = ErrorReasonMatrixAxisInvalid
+		return nil
+	case ErrorReasonPresetInputsInvalid:
+		*s = ErrorReasonPresetInputsInvalid
+		return nil
+	case ErrorReasonPackRunNotFound:
+		*s = ErrorReasonPackRunNotFound
+		return nil
+	case ErrorReasonMatrixTooManyCells:
+		*s = ErrorReasonMatrixTooManyCells
+		return nil
+	case ErrorReasonMatrixPresetsInvalid:
+		*s = ErrorReasonMatrixPresetsInvalid
+		return nil
+	case ErrorReasonMatrixRunNotFound:
+		*s = ErrorReasonMatrixRunNotFound
+		return nil
+	case ErrorReasonPinnedTestNotFound:
+		*s = ErrorReasonPinnedTestNotFound
+		return nil
+	case ErrorReasonInvalidPackLocale:
+		*s = ErrorReasonInvalidPackLocale
+		return nil
+	case ErrorReasonPackPageLimit:
+		*s = ErrorReasonPackPageLimit
+		return nil
+	case ErrorReasonPackPagesNotConnected:
+		*s = ErrorReasonPackPagesNotConnected
+		return nil
+	case ErrorReasonPresetReleaseNotFound:
+		*s = ErrorReasonPresetReleaseNotFound
+		return nil
+	case ErrorReasonPackRunInvalid:
+		*s = ErrorReasonPackRunInvalid
+		return nil
 	case ErrorReasonPackScopeForbidden:
 		*s = ErrorReasonPackScopeForbidden
 		return nil
@@ -6948,6 +7274,12 @@ func (s *ErrorReason) UnmarshalText(data []byte) error {
 		return nil
 	case ErrorReasonPackYanked:
 		*s = ErrorReasonPackYanked
+		return nil
+	case ErrorReasonPatroniImageRequired:
+		*s = ErrorReasonPatroniImageRequired
+		return nil
+	case ErrorReasonPatroniRequiresHaproxy:
+		*s = ErrorReasonPatroniRequiresHaproxy
 		return nil
 	case ErrorReasonPdfExportIsNotAvailableYet:
 		*s = ErrorReasonPdfExportIsNotAvailableYet
@@ -6969,6 +7301,9 @@ func (s *ErrorReason) UnmarshalText(data []byte) error {
 		return nil
 	case ErrorReasonProfileNotReady:
 		*s = ErrorReasonProfileNotReady
+		return nil
+	case ErrorReasonProfileRequired:
+		*s = ErrorReasonProfileRequired
 		return nil
 	case ErrorReasonProviderBusy:
 		*s = ErrorReasonProviderBusy
@@ -6994,6 +7329,9 @@ func (s *ErrorReason) UnmarshalText(data []byte) error {
 	case ErrorReasonProviderProfileIDIsNotAUUID:
 		*s = ErrorReasonProviderProfileIDIsNotAUUID
 		return nil
+	case ErrorReasonProviderProfileUnavailable:
+		*s = ErrorReasonProviderProfileUnavailable
+		return nil
 	case ErrorReasonProviderProfileNotFound:
 		*s = ErrorReasonProviderProfileNotFound
 		return nil
@@ -7015,9 +7353,6 @@ func (s *ErrorReason) UnmarshalText(data []byte) error {
 	case ErrorReasonQueryIsRequired:
 		*s = ErrorReasonQueryIsRequired
 		return nil
-	case ErrorReasonQuickRunNeedsProfile:
-		*s = ErrorReasonQuickRunNeedsProfile
-		return nil
 	case ErrorReasonRefIDNotUUID:
 		*s = ErrorReasonRefIDNotUUID
 		return nil
@@ -7029,6 +7364,9 @@ func (s *ErrorReason) UnmarshalText(data []byte) error {
 		return nil
 	case ErrorReasonReferencedByTests:
 		*s = ErrorReasonReferencedByTests
+		return nil
+	case ErrorReasonReleaseYanked:
+		*s = ErrorReasonReleaseYanked
 		return nil
 	case ErrorReasonRequiresRole:
 		*s = ErrorReasonRequiresRole
@@ -7147,8 +7485,29 @@ func (s *ErrorReason) UnmarshalText(data []byte) error {
 	case ErrorReasonSpecIsRequired:
 		*s = ErrorReasonSpecIsRequired
 		return nil
+	case ErrorReasonStandGrapheneRefused:
+		*s = ErrorReasonStandGrapheneRefused
+		return nil
+	case ErrorReasonStandLeased:
+		*s = ErrorReasonStandLeased
+		return nil
 	case ErrorReasonStandLostRun:
 		*s = ErrorReasonStandLostRun
+		return nil
+	case ErrorReasonStandNameInvalid:
+		*s = ErrorReasonStandNameInvalid
+		return nil
+	case ErrorReasonStandNameTaken:
+		*s = ErrorReasonStandNameTaken
+		return nil
+	case ErrorReasonStandNotFound:
+		*s = ErrorReasonStandNotFound
+		return nil
+	case ErrorReasonStandOpInvalid:
+		*s = ErrorReasonStandOpInvalid
+		return nil
+	case ErrorReasonStandRenameRefused:
+		*s = ErrorReasonStandRenameRefused
 		return nil
 	case ErrorReasonStandUnavailable:
 		*s = ErrorReasonStandUnavailable
@@ -7201,9 +7560,6 @@ func (s *ErrorReason) UnmarshalText(data []byte) error {
 	case ErrorReasonSuiteTestRefOrInline:
 		*s = ErrorReasonSuiteTestRefOrInline
 		return nil
-	case ErrorReasonSuitesAreNotAvailable:
-		*s = ErrorReasonSuitesAreNotAvailable
-		return nil
 	case ErrorReasonTargetKindMustBeTestOrSuite:
 		*s = ErrorReasonTargetKindMustBeTestOrSuite
 		return nil
@@ -7239,6 +7595,9 @@ func (s *ErrorReason) UnmarshalText(data []byte) error {
 		return nil
 	case ErrorReasonTenantSlugTaken:
 		*s = ErrorReasonTenantSlugTaken
+		return nil
+	case ErrorReasonTestAddress:
+		*s = ErrorReasonTestAddress
 		return nil
 	case ErrorReasonTestDoesNotFit:
 		*s = ErrorReasonTestDoesNotFit
@@ -7324,11 +7683,17 @@ func (s *ErrorReason) UnmarshalText(data []byte) error {
 	case ErrorReasonViewersCannotChangeSchedules:
 		*s = ErrorReasonViewersCannotChangeSchedules
 		return nil
+	case ErrorReasonViewersCannotChangeStands:
+		*s = ErrorReasonViewersCannotChangeStands
+		return nil
 	case ErrorReasonViewersCannotChangeSuites:
 		*s = ErrorReasonViewersCannotChangeSuites
 		return nil
 	case ErrorReasonViewersCannotLaunchOrChangeRuns:
 		*s = ErrorReasonViewersCannotLaunchOrChangeRuns
+		return nil
+	case ErrorReasonViewersCannotSaveQueries:
+		*s = ErrorReasonViewersCannotSaveQueries
 		return nil
 	case ErrorReasonViewersCannotShare:
 		*s = ErrorReasonViewersCannotShare
@@ -7373,33 +7738,23 @@ func (s *ErrorReason) UnmarshalText(data []byte) error {
 
 // Ref: #/components/schemas/Example
 type Example struct {
-	ID          string            `json:"id"`
-	Kind        ExampleKind       `json:"kind"`
-	Title       string            `json:"title"`
-	Description OptString         `json:"description"`
-	DbKind      OptDatabaseKind   `json:"db_kind"`
-	Tags        OptExampleTags    `json:"tags"`
-	Document    OptExportDocument `json:"document"`
+	ID     ExampleId       `json:"id"`
+	Use    ExampleUse      `json:"use"`
+	DbKind OptDatabaseKind `json:"db_kind"`
+	// Owner/name@vN/key: the major line tracks the stable releases of the package.
+	Test string `json:"test"`
+	// What the example launches the test with; an input left out takes its default.
+	Inputs OptExampleInputs `json:"inputs"`
 }
 
 // GetID returns the value of ID.
-func (s *Example) GetID() string {
+func (s *Example) GetID() ExampleId {
 	return s.ID
 }
 
-// GetKind returns the value of Kind.
-func (s *Example) GetKind() ExampleKind {
-	return s.Kind
-}
-
-// GetTitle returns the value of Title.
-func (s *Example) GetTitle() string {
-	return s.Title
-}
-
-// GetDescription returns the value of Description.
-func (s *Example) GetDescription() OptString {
-	return s.Description
+// GetUse returns the value of Use.
+func (s *Example) GetUse() ExampleUse {
+	return s.Use
 }
 
 // GetDbKind returns the value of DbKind.
@@ -7407,34 +7762,24 @@ func (s *Example) GetDbKind() OptDatabaseKind {
 	return s.DbKind
 }
 
-// GetTags returns the value of Tags.
-func (s *Example) GetTags() OptExampleTags {
-	return s.Tags
+// GetTest returns the value of Test.
+func (s *Example) GetTest() string {
+	return s.Test
 }
 
-// GetDocument returns the value of Document.
-func (s *Example) GetDocument() OptExportDocument {
-	return s.Document
+// GetInputs returns the value of Inputs.
+func (s *Example) GetInputs() OptExampleInputs {
+	return s.Inputs
 }
 
 // SetID sets the value of ID.
-func (s *Example) SetID(val string) {
+func (s *Example) SetID(val ExampleId) {
 	s.ID = val
 }
 
-// SetKind sets the value of Kind.
-func (s *Example) SetKind(val ExampleKind) {
-	s.Kind = val
-}
-
-// SetTitle sets the value of Title.
-func (s *Example) SetTitle(val string) {
-	s.Title = val
-}
-
-// SetDescription sets the value of Description.
-func (s *Example) SetDescription(val OptString) {
-	s.Description = val
+// SetUse sets the value of Use.
+func (s *Example) SetUse(val ExampleUse) {
+	s.Use = val
 }
 
 // SetDbKind sets the value of DbKind.
@@ -7442,45 +7787,75 @@ func (s *Example) SetDbKind(val OptDatabaseKind) {
 	s.DbKind = val
 }
 
-// SetTags sets the value of Tags.
-func (s *Example) SetTags(val OptExampleTags) {
-	s.Tags = val
+// SetTest sets the value of Test.
+func (s *Example) SetTest(val string) {
+	s.Test = val
 }
 
-// SetDocument sets the value of Document.
-func (s *Example) SetDocument(val OptExportDocument) {
-	s.Document = val
+// SetInputs sets the value of Inputs.
+func (s *Example) SetInputs(val OptExampleInputs) {
+	s.Inputs = val
 }
 
-type ExampleKind string
+// Ref: #/components/schemas/ExampleClone
+type ExampleClone struct {
+	// The preset's name: the example's title in the client's language unless changed.
+	Name string `json:"name"`
+}
+
+// GetName returns the value of Name.
+func (s *ExampleClone) GetName() string {
+	return s.Name
+}
+
+// SetName sets the value of Name.
+func (s *ExampleClone) SetName(val string) {
+	s.Name = val
+}
+
+// An example of the gallery; the client names it in its language.
+// Ref: #/components/schemas/ExampleId
+type ExampleId string
 
 const (
-	ExampleKindDatabase ExampleKind = "database"
-	ExampleKindWorkload ExampleKind = "workload"
-	ExampleKindTest     ExampleKind = "test"
-	ExampleKindSuite    ExampleKind = "suite"
+	ExampleIdTpccPostgresSmoke    ExampleId = "tpcc-postgres-smoke"
+	ExampleIdTpccPostgresStandard ExampleId = "tpcc-postgres-standard"
+	ExampleIdTpccPostgresHa       ExampleId = "tpcc-postgres-ha"
+	ExampleIdTpcbMysql            ExampleId = "tpcb-mysql"
+	ExampleIdTpcbCockroach        ExampleId = "tpcb-cockroach"
+	ExampleIdTpchPostgres         ExampleId = "tpch-postgres"
+	ExampleIdBankingPostgres      ExampleId = "banking-postgres"
 )
 
-// AllValues returns all ExampleKind values.
-func (ExampleKind) AllValues() []ExampleKind {
-	return []ExampleKind{
-		ExampleKindDatabase,
-		ExampleKindWorkload,
-		ExampleKindTest,
-		ExampleKindSuite,
+// AllValues returns all ExampleId values.
+func (ExampleId) AllValues() []ExampleId {
+	return []ExampleId{
+		ExampleIdTpccPostgresSmoke,
+		ExampleIdTpccPostgresStandard,
+		ExampleIdTpccPostgresHa,
+		ExampleIdTpcbMysql,
+		ExampleIdTpcbCockroach,
+		ExampleIdTpchPostgres,
+		ExampleIdBankingPostgres,
 	}
 }
 
 // MarshalText implements encoding.TextMarshaler.
-func (s ExampleKind) MarshalText() ([]byte, error) {
+func (s ExampleId) MarshalText() ([]byte, error) {
 	switch s {
-	case ExampleKindDatabase:
+	case ExampleIdTpccPostgresSmoke:
 		return []byte(s), nil
-	case ExampleKindWorkload:
+	case ExampleIdTpccPostgresStandard:
 		return []byte(s), nil
-	case ExampleKindTest:
+	case ExampleIdTpccPostgresHa:
 		return []byte(s), nil
-	case ExampleKindSuite:
+	case ExampleIdTpcbMysql:
+		return []byte(s), nil
+	case ExampleIdTpcbCockroach:
+		return []byte(s), nil
+	case ExampleIdTpchPostgres:
+		return []byte(s), nil
+	case ExampleIdBankingPostgres:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -7488,34 +7863,110 @@ func (s ExampleKind) MarshalText() ([]byte, error) {
 }
 
 // UnmarshalText implements encoding.TextUnmarshaler.
-func (s *ExampleKind) UnmarshalText(data []byte) error {
-	switch ExampleKind(data) {
-	case ExampleKindDatabase:
-		*s = ExampleKindDatabase
+func (s *ExampleId) UnmarshalText(data []byte) error {
+	switch ExampleId(data) {
+	case ExampleIdTpccPostgresSmoke:
+		*s = ExampleIdTpccPostgresSmoke
 		return nil
-	case ExampleKindWorkload:
-		*s = ExampleKindWorkload
+	case ExampleIdTpccPostgresStandard:
+		*s = ExampleIdTpccPostgresStandard
 		return nil
-	case ExampleKindTest:
-		*s = ExampleKindTest
+	case ExampleIdTpccPostgresHa:
+		*s = ExampleIdTpccPostgresHa
 		return nil
-	case ExampleKindSuite:
-		*s = ExampleKindSuite
+	case ExampleIdTpcbMysql:
+		*s = ExampleIdTpcbMysql
+		return nil
+	case ExampleIdTpcbCockroach:
+		*s = ExampleIdTpcbCockroach
+		return nil
+	case ExampleIdTpchPostgres:
+		*s = ExampleIdTpchPostgres
+		return nil
+	case ExampleIdBankingPostgres:
+		*s = ExampleIdBankingPostgres
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
 	}
 }
 
-type ExampleTags map[string]string
+// What the example launches the test with; an input left out takes its default.
+type ExampleInputs map[string]jx.Raw
 
-func (s *ExampleTags) init() ExampleTags {
+func (s *ExampleInputs) init() ExampleInputs {
 	m := *s
 	if m == nil {
-		m = map[string]string{}
+		m = map[string]jx.Raw{}
 		*s = m
 	}
 	return m
+}
+
+// Ref: #/components/schemas/ExampleRun
+type ExampleRun struct {
+	// Absent, the tenant's only ready profile is used.
+	ProviderProfileID OptUUID `json:"provider_profile_id"`
+}
+
+// GetProviderProfileID returns the value of ProviderProfileID.
+func (s *ExampleRun) GetProviderProfileID() OptUUID {
+	return s.ProviderProfileID
+}
+
+// SetProviderProfileID sets the value of ProviderProfileID.
+func (s *ExampleRun) SetProviderProfileID(val OptUUID) {
+	s.ProviderProfileID = val
+}
+
+// What an example of the gallery is for.
+// Ref: #/components/schemas/ExampleUse
+type ExampleUse string
+
+const (
+	ExampleUseSmoke     ExampleUse = "smoke"
+	ExampleUseBenchmark ExampleUse = "benchmark"
+	ExampleUseAnalytics ExampleUse = "analytics"
+)
+
+// AllValues returns all ExampleUse values.
+func (ExampleUse) AllValues() []ExampleUse {
+	return []ExampleUse{
+		ExampleUseSmoke,
+		ExampleUseBenchmark,
+		ExampleUseAnalytics,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ExampleUse) MarshalText() ([]byte, error) {
+	switch s {
+	case ExampleUseSmoke:
+		return []byte(s), nil
+	case ExampleUseBenchmark:
+		return []byte(s), nil
+	case ExampleUseAnalytics:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ExampleUse) UnmarshalText(data []byte) error {
+	switch ExampleUse(data) {
+	case ExampleUseSmoke:
+		*s = ExampleUseSmoke
+		return nil
+	case ExampleUseBenchmark:
+		*s = ExampleUseBenchmark
+		return nil
+	case ExampleUseAnalytics:
+		*s = ExampleUseAnalytics
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
 }
 
 type ExportDatabaseOKApplicationYaml struct {
@@ -7584,10 +8035,12 @@ func (s *ExportDocument) SetSpec(val ExportDocumentSpec) {
 }
 
 func (*ExportDocument) exportDatabaseRes() {}
+func (*ExportDocument) exportPresetRes()   {}
 func (*ExportDocument) exportSuiteRes()    {}
 func (*ExportDocument) exportTestRes()     {}
 func (*ExportDocument) exportWorkloadRes() {}
 func (*ExportDocument) importDatabaseReq() {}
+func (*ExportDocument) importPresetReq()   {}
 func (*ExportDocument) importSuiteReq()    {}
 func (*ExportDocument) importTestReq()     {}
 func (*ExportDocument) importWorkloadReq() {}
@@ -7599,6 +8052,7 @@ const (
 	ExportDocumentKindWorkload ExportDocumentKind = "Workload"
 	ExportDocumentKindTest     ExportDocumentKind = "Test"
 	ExportDocumentKindSuite    ExportDocumentKind = "Suite"
+	ExportDocumentKindPreset   ExportDocumentKind = "Preset"
 )
 
 // AllValues returns all ExportDocumentKind values.
@@ -7608,6 +8062,7 @@ func (ExportDocumentKind) AllValues() []ExportDocumentKind {
 		ExportDocumentKindWorkload,
 		ExportDocumentKindTest,
 		ExportDocumentKindSuite,
+		ExportDocumentKindPreset,
 	}
 }
 
@@ -7621,6 +8076,8 @@ func (s ExportDocumentKind) MarshalText() ([]byte, error) {
 	case ExportDocumentKindTest:
 		return []byte(s), nil
 	case ExportDocumentKindSuite:
+		return []byte(s), nil
+	case ExportDocumentKindPreset:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -7641,6 +8098,9 @@ func (s *ExportDocumentKind) UnmarshalText(data []byte) error {
 		return nil
 	case ExportDocumentKindSuite:
 		*s = ExportDocumentKindSuite
+		return nil
+	case ExportDocumentKindPreset:
+		*s = ExportDocumentKindPreset
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -7759,6 +8219,22 @@ func (s *ExportFormat) UnmarshalText(data []byte) error {
 		return errors.Errorf("invalid value: %q", data)
 	}
 }
+
+type ExportPresetOKApplicationYaml struct {
+	Data io.Reader
+}
+
+// Read reads data from the Data reader.
+//
+// Kept to satisfy the io.Reader interface.
+func (s ExportPresetOKApplicationYaml) Read(p []byte) (n int, err error) {
+	if s.Data == nil {
+		return 0, io.EOF
+	}
+	return s.Data.Read(p)
+}
+
+func (*ExportPresetOKApplicationYaml) exportPresetRes() {}
 
 type ExportPublicShareOKApplicationJSON map[string]jx.Raw
 
@@ -8687,6 +9163,22 @@ func (s ImportDatabaseReqApplicationYaml) Read(p []byte) (n int, err error) {
 
 func (*ImportDatabaseReqApplicationYaml) importDatabaseReq() {}
 
+type ImportPresetReqApplicationYaml struct {
+	Data io.Reader
+}
+
+// Read reads data from the Data reader.
+//
+// Kept to satisfy the io.Reader interface.
+func (s ImportPresetReqApplicationYaml) Read(p []byte) (n int, err error) {
+	if s.Data == nil {
+		return 0, io.EOF
+	}
+	return s.Data.Read(p)
+}
+
+func (*ImportPresetReqApplicationYaml) importPresetReq() {}
+
 type ImportSuiteReqApplicationYaml struct {
 	Data io.Reader
 }
@@ -9101,61 +9593,6 @@ func (s *ListDatabasesSort) UnmarshalText(data []byte) error {
 	}
 }
 
-type ListExamplesKind string
-
-const (
-	ListExamplesKindDatabase ListExamplesKind = "database"
-	ListExamplesKindWorkload ListExamplesKind = "workload"
-	ListExamplesKindTest     ListExamplesKind = "test"
-	ListExamplesKindSuite    ListExamplesKind = "suite"
-)
-
-// AllValues returns all ListExamplesKind values.
-func (ListExamplesKind) AllValues() []ListExamplesKind {
-	return []ListExamplesKind{
-		ListExamplesKindDatabase,
-		ListExamplesKindWorkload,
-		ListExamplesKindTest,
-		ListExamplesKindSuite,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s ListExamplesKind) MarshalText() ([]byte, error) {
-	switch s {
-	case ListExamplesKindDatabase:
-		return []byte(s), nil
-	case ListExamplesKindWorkload:
-		return []byte(s), nil
-	case ListExamplesKindTest:
-		return []byte(s), nil
-	case ListExamplesKindSuite:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *ListExamplesKind) UnmarshalText(data []byte) error {
-	switch ListExamplesKind(data) {
-	case ListExamplesKindDatabase:
-		*s = ListExamplesKindDatabase
-		return nil
-	case ListExamplesKindWorkload:
-		*s = ListExamplesKindWorkload
-		return nil
-	case ListExamplesKindTest:
-		*s = ListExamplesKindTest
-		return nil
-	case ListExamplesKindSuite:
-		*s = ListExamplesKindSuite
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
 type ListExamplesOK struct {
 	Data []Example `json:"data"`
 }
@@ -9268,6 +9705,20 @@ func (s *ListProviderProfilesOK) SetData(val []ProviderProfile) {
 	s.Data = val
 }
 
+type ListQueryMeasuresOK struct {
+	Data []PackQueryMeasure `json:"data"`
+}
+
+// GetData returns the value of Data.
+func (s *ListQueryMeasuresOK) GetData() []PackQueryMeasure {
+	return s.Data
+}
+
+// SetData sets the value of Data.
+func (s *ListQueryMeasuresOK) SetData(val []PackQueryMeasure) {
+	s.Data = val
+}
+
 type ListRunArtifactsOK struct {
 	Data []Artifact `json:"data"`
 }
@@ -9354,6 +9805,7 @@ const (
 	ListRunsSortAuthor     ListRunsSort = "author"
 	ListRunsSortCreatedAt  ListRunsSort = "created_at"
 	ListRunsSortUpdatedAt  ListRunsSort = "updated_at"
+	ListRunsSortMeasure    ListRunsSort = "measure"
 )
 
 // AllValues returns all ListRunsSort values.
@@ -9378,6 +9830,7 @@ func (ListRunsSort) AllValues() []ListRunsSort {
 		ListRunsSortAuthor,
 		ListRunsSortCreatedAt,
 		ListRunsSortUpdatedAt,
+		ListRunsSortMeasure,
 	}
 }
 
@@ -9421,6 +9874,8 @@ func (s ListRunsSort) MarshalText() ([]byte, error) {
 	case ListRunsSortCreatedAt:
 		return []byte(s), nil
 	case ListRunsSortUpdatedAt:
+		return []byte(s), nil
+	case ListRunsSortMeasure:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -9486,6 +9941,9 @@ func (s *ListRunsSort) UnmarshalText(data []byte) error {
 		return nil
 	case ListRunsSortUpdatedAt:
 		*s = ListRunsSortUpdatedAt
+		return nil
+	case ListRunsSortMeasure:
+		*s = ListRunsSortMeasure
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -9635,8 +10093,10 @@ func (s *ListSchedulesSort) UnmarshalText(data []byte) error {
 type ListSchedulesTargetKind string
 
 const (
-	ListSchedulesTargetKindTest  ListSchedulesTargetKind = "test"
-	ListSchedulesTargetKindSuite ListSchedulesTargetKind = "suite"
+	ListSchedulesTargetKindTest   ListSchedulesTargetKind = "test"
+	ListSchedulesTargetKindSuite  ListSchedulesTargetKind = "suite"
+	ListSchedulesTargetKindPreset ListSchedulesTargetKind = "preset"
+	ListSchedulesTargetKindMatrix ListSchedulesTargetKind = "matrix"
 )
 
 // AllValues returns all ListSchedulesTargetKind values.
@@ -9644,6 +10104,8 @@ func (ListSchedulesTargetKind) AllValues() []ListSchedulesTargetKind {
 	return []ListSchedulesTargetKind{
 		ListSchedulesTargetKindTest,
 		ListSchedulesTargetKindSuite,
+		ListSchedulesTargetKindPreset,
+		ListSchedulesTargetKindMatrix,
 	}
 }
 
@@ -9653,6 +10115,10 @@ func (s ListSchedulesTargetKind) MarshalText() ([]byte, error) {
 	case ListSchedulesTargetKindTest:
 		return []byte(s), nil
 	case ListSchedulesTargetKindSuite:
+		return []byte(s), nil
+	case ListSchedulesTargetKindPreset:
+		return []byte(s), nil
+	case ListSchedulesTargetKindMatrix:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -9667,6 +10133,12 @@ func (s *ListSchedulesTargetKind) UnmarshalText(data []byte) error {
 		return nil
 	case ListSchedulesTargetKindSuite:
 		*s = ListSchedulesTargetKindSuite
+		return nil
+	case ListSchedulesTargetKindPreset:
+		*s = ListSchedulesTargetKindPreset
+		return nil
+	case ListSchedulesTargetKindMatrix:
+		*s = ListSchedulesTargetKindMatrix
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -9775,6 +10247,93 @@ func (s *ListSharesSort) UnmarshalText(data []byte) error {
 		return nil
 	case ListSharesSortCreatedAt:
 		*s = ListSharesSortCreatedAt
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ListStandsOK struct {
+	Data []Stand  `json:"data"`
+	Meta PageMeta `json:"meta"`
+}
+
+// GetData returns the value of Data.
+func (s *ListStandsOK) GetData() []Stand {
+	return s.Data
+}
+
+// GetMeta returns the value of Meta.
+func (s *ListStandsOK) GetMeta() PageMeta {
+	return s.Meta
+}
+
+// SetData sets the value of Data.
+func (s *ListStandsOK) SetData(val []Stand) {
+	s.Data = val
+}
+
+// SetMeta sets the value of Meta.
+func (s *ListStandsOK) SetMeta(val PageMeta) {
+	s.Meta = val
+}
+
+type ListStandsSort string
+
+const (
+	ListStandsSortName      ListStandsSort = "name"
+	ListStandsSortState     ListStandsSort = "state"
+	ListStandsSortOrigin    ListStandsSort = "origin"
+	ListStandsSortCreatedAt ListStandsSort = "created_at"
+	ListStandsSortKeepUntil ListStandsSort = "keep_until"
+)
+
+// AllValues returns all ListStandsSort values.
+func (ListStandsSort) AllValues() []ListStandsSort {
+	return []ListStandsSort{
+		ListStandsSortName,
+		ListStandsSortState,
+		ListStandsSortOrigin,
+		ListStandsSortCreatedAt,
+		ListStandsSortKeepUntil,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ListStandsSort) MarshalText() ([]byte, error) {
+	switch s {
+	case ListStandsSortName:
+		return []byte(s), nil
+	case ListStandsSortState:
+		return []byte(s), nil
+	case ListStandsSortOrigin:
+		return []byte(s), nil
+	case ListStandsSortCreatedAt:
+		return []byte(s), nil
+	case ListStandsSortKeepUntil:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ListStandsSort) UnmarshalText(data []byte) error {
+	switch ListStandsSort(data) {
+	case ListStandsSortName:
+		*s = ListStandsSortName
+		return nil
+	case ListStandsSortState:
+		*s = ListStandsSortState
+		return nil
+	case ListStandsSortOrigin:
+		*s = ListStandsSortOrigin
+		return nil
+	case ListStandsSortCreatedAt:
+		*s = ListStandsSortCreatedAt
+		return nil
+	case ListStandsSortKeepUntil:
+		*s = ListStandsSortKeepUntil
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -10706,6 +11265,106 @@ func (s *LogPage) SetNewer(val OptNilString) {
 // SetTruncated sets the value of Truncated.
 func (s *LogPage) SetTruncated(val OptBool) {
 	s.Truncated = val
+}
+
+// Ref: #/components/schemas/MatrixPage
+type MatrixPage struct {
+	Items      []PackMatrix `json:"items"`
+	NextCursor NilString    `json:"next_cursor"`
+}
+
+// GetItems returns the value of Items.
+func (s *MatrixPage) GetItems() []PackMatrix {
+	return s.Items
+}
+
+// GetNextCursor returns the value of NextCursor.
+func (s *MatrixPage) GetNextCursor() NilString {
+	return s.NextCursor
+}
+
+// SetItems sets the value of Items.
+func (s *MatrixPage) SetItems(val []PackMatrix) {
+	s.Items = val
+}
+
+// SetNextCursor sets the value of NextCursor.
+func (s *MatrixPage) SetNextCursor(val NilString) {
+	s.NextCursor = val
+}
+
+// Ref: #/components/schemas/MatrixRunPage
+type MatrixRunPage struct {
+	Items      []PackMatrixRun `json:"items"`
+	NextCursor NilString       `json:"next_cursor"`
+}
+
+// GetItems returns the value of Items.
+func (s *MatrixRunPage) GetItems() []PackMatrixRun {
+	return s.Items
+}
+
+// GetNextCursor returns the value of NextCursor.
+func (s *MatrixRunPage) GetNextCursor() NilString {
+	return s.NextCursor
+}
+
+// SetItems sets the value of Items.
+func (s *MatrixRunPage) SetItems(val []PackMatrixRun) {
+	s.Items = val
+}
+
+// SetNextCursor sets the value of NextCursor.
+func (s *MatrixRunPage) SetNextCursor(val NilString) {
+	s.NextCursor = val
+}
+
+// Ref: #/components/schemas/MatrixWrite
+type MatrixWrite struct {
+	Name        string           `json:"name"`
+	Description OptString        `json:"description"`
+	Presets     []uuid.UUID      `json:"presets"`
+	Axes        []PackMatrixAxis `json:"axes"`
+}
+
+// GetName returns the value of Name.
+func (s *MatrixWrite) GetName() string {
+	return s.Name
+}
+
+// GetDescription returns the value of Description.
+func (s *MatrixWrite) GetDescription() OptString {
+	return s.Description
+}
+
+// GetPresets returns the value of Presets.
+func (s *MatrixWrite) GetPresets() []uuid.UUID {
+	return s.Presets
+}
+
+// GetAxes returns the value of Axes.
+func (s *MatrixWrite) GetAxes() []PackMatrixAxis {
+	return s.Axes
+}
+
+// SetName sets the value of Name.
+func (s *MatrixWrite) SetName(val string) {
+	s.Name = val
+}
+
+// SetDescription sets the value of Description.
+func (s *MatrixWrite) SetDescription(val OptString) {
+	s.Description = val
+}
+
+// SetPresets sets the value of Presets.
+func (s *MatrixWrite) SetPresets(val []uuid.UUID) {
+	s.Presets = val
+}
+
+// SetAxes sets the value of Axes.
+func (s *MatrixWrite) SetAxes(val []PackMatrixAxis) {
+	s.Axes = val
 }
 
 // Ref: #/components/schemas/Me
@@ -11871,6 +12530,51 @@ func (o NilDateTime) Or(d time.Time) time.Time {
 	return d
 }
 
+// NewNilString returns new NilString with value set to v.
+func NewNilString(v string) NilString {
+	return NilString{
+		Value: v,
+	}
+}
+
+// NilString is nullable string.
+type NilString struct {
+	Value string
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilString) SetTo(v string) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilString) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilString) SetToNull() {
+	o.Null = true
+	var v string
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilString) Get() (v string, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilString) Or(d string) string {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // Ref: #/components/responses/NoContent
 type NoContent struct{}
 
@@ -12643,52 +13347,6 @@ func (o OptBool) Or(d bool) bool {
 	return d
 }
 
-// NewOptCloneExampleReq returns new OptCloneExampleReq with value set to v.
-func NewOptCloneExampleReq(v CloneExampleReq) OptCloneExampleReq {
-	return OptCloneExampleReq{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptCloneExampleReq is optional CloneExampleReq.
-type OptCloneExampleReq struct {
-	Value CloneExampleReq
-	Set   bool
-}
-
-// IsSet returns true if OptCloneExampleReq was set.
-func (o OptCloneExampleReq) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptCloneExampleReq) Reset() {
-	var v CloneExampleReq
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptCloneExampleReq) SetTo(v CloneExampleReq) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptCloneExampleReq) Get() (v CloneExampleReq, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptCloneExampleReq) Or(d CloneExampleReq) CloneExampleReq {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
 // NewOptCloneRequest returns new OptCloneRequest with value set to v.
 func NewOptCloneRequest(v CloneRequest) OptCloneRequest {
 	return OptCloneRequest{
@@ -13287,6 +13945,52 @@ func (o OptDatabasePreviewEffectiveConfigs) Or(d DatabasePreviewEffectiveConfigs
 	return d
 }
 
+// NewOptDatabaseSpec returns new OptDatabaseSpec with value set to v.
+func NewOptDatabaseSpec(v DatabaseSpec) OptDatabaseSpec {
+	return OptDatabaseSpec{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptDatabaseSpec is optional DatabaseSpec.
+type OptDatabaseSpec struct {
+	Value DatabaseSpec
+	Set   bool
+}
+
+// IsSet returns true if OptDatabaseSpec was set.
+func (o OptDatabaseSpec) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptDatabaseSpec) Reset() {
+	var v DatabaseSpec
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptDatabaseSpec) SetTo(v DatabaseSpec) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptDatabaseSpec) Get() (v DatabaseSpec, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptDatabaseSpec) Or(d DatabaseSpec) DatabaseSpec {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptDatabaseSpecConfigs returns new OptDatabaseSpecConfigs with value set to v.
 func NewOptDatabaseSpecConfigs(v DatabaseSpecConfigs) OptDatabaseSpecConfigs {
 	return OptDatabaseSpecConfigs{
@@ -13655,38 +14359,38 @@ func (o OptErrorReason) Or(d ErrorReason) ErrorReason {
 	return d
 }
 
-// NewOptExampleTags returns new OptExampleTags with value set to v.
-func NewOptExampleTags(v ExampleTags) OptExampleTags {
-	return OptExampleTags{
+// NewOptExampleInputs returns new OptExampleInputs with value set to v.
+func NewOptExampleInputs(v ExampleInputs) OptExampleInputs {
+	return OptExampleInputs{
 		Value: v,
 		Set:   true,
 	}
 }
 
-// OptExampleTags is optional ExampleTags.
-type OptExampleTags struct {
-	Value ExampleTags
+// OptExampleInputs is optional ExampleInputs.
+type OptExampleInputs struct {
+	Value ExampleInputs
 	Set   bool
 }
 
-// IsSet returns true if OptExampleTags was set.
-func (o OptExampleTags) IsSet() bool { return o.Set }
+// IsSet returns true if OptExampleInputs was set.
+func (o OptExampleInputs) IsSet() bool { return o.Set }
 
 // Reset unsets value.
-func (o *OptExampleTags) Reset() {
-	var v ExampleTags
+func (o *OptExampleInputs) Reset() {
+	var v ExampleInputs
 	o.Value = v
 	o.Set = false
 }
 
 // SetTo sets value to v.
-func (o *OptExampleTags) SetTo(v ExampleTags) {
+func (o *OptExampleInputs) SetTo(v ExampleInputs) {
 	o.Set = true
 	o.Value = v
 }
 
 // Get returns value and boolean that denotes whether value was set.
-func (o OptExampleTags) Get() (v ExampleTags, ok bool) {
+func (o OptExampleInputs) Get() (v ExampleInputs, ok bool) {
 	if !o.Set {
 		return v, false
 	}
@@ -13694,53 +14398,7 @@ func (o OptExampleTags) Get() (v ExampleTags, ok bool) {
 }
 
 // Or returns value if set, or given parameter if does not.
-func (o OptExampleTags) Or(d ExampleTags) ExampleTags {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptExportDocument returns new OptExportDocument with value set to v.
-func NewOptExportDocument(v ExportDocument) OptExportDocument {
-	return OptExportDocument{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptExportDocument is optional ExportDocument.
-type OptExportDocument struct {
-	Value ExportDocument
-	Set   bool
-}
-
-// IsSet returns true if OptExportDocument was set.
-func (o OptExportDocument) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptExportDocument) Reset() {
-	var v ExportDocument
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptExportDocument) SetTo(v ExportDocument) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptExportDocument) Get() (v ExportDocument, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptExportDocument) Or(d ExportDocument) ExportDocument {
+func (o OptExampleInputs) Or(d ExampleInputs) ExampleInputs {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -14207,52 +14865,6 @@ func (o OptListDatabasesSort) Or(d ListDatabasesSort) ListDatabasesSort {
 	return d
 }
 
-// NewOptListExamplesKind returns new OptListExamplesKind with value set to v.
-func NewOptListExamplesKind(v ListExamplesKind) OptListExamplesKind {
-	return OptListExamplesKind{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptListExamplesKind is optional ListExamplesKind.
-type OptListExamplesKind struct {
-	Value ListExamplesKind
-	Set   bool
-}
-
-// IsSet returns true if OptListExamplesKind was set.
-func (o OptListExamplesKind) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptListExamplesKind) Reset() {
-	var v ListExamplesKind
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptListExamplesKind) SetTo(v ListExamplesKind) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptListExamplesKind) Get() (v ListExamplesKind, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptListExamplesKind) Or(d ListExamplesKind) ListExamplesKind {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
 // NewOptListRunsSort returns new OptListRunsSort with value set to v.
 func NewOptListRunsSort(v ListRunsSort) OptListRunsSort {
 	return OptListRunsSort{
@@ -14431,6 +15043,52 @@ func (o OptListSharesSort) Get() (v ListSharesSort, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptListSharesSort) Or(d ListSharesSort) ListSharesSort {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptListStandsSort returns new OptListStandsSort with value set to v.
+func NewOptListStandsSort(v ListStandsSort) OptListStandsSort {
+	return OptListStandsSort{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptListStandsSort is optional ListStandsSort.
+type OptListStandsSort struct {
+	Value ListStandsSort
+	Set   bool
+}
+
+// IsSet returns true if OptListStandsSort was set.
+func (o OptListStandsSort) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptListStandsSort) Reset() {
+	var v ListStandsSort
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptListStandsSort) SetTo(v ListStandsSort) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptListStandsSort) Get() (v ListStandsSort, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptListStandsSort) Or(d ListStandsSort) ListStandsSort {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -15379,6 +16037,144 @@ func (o OptOrder) Or(d Order) Order {
 	return d
 }
 
+// NewOptPackCalib returns new OptPackCalib with value set to v.
+func NewOptPackCalib(v PackCalib) OptPackCalib {
+	return OptPackCalib{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptPackCalib is optional PackCalib.
+type OptPackCalib struct {
+	Value PackCalib
+	Set   bool
+}
+
+// IsSet returns true if OptPackCalib was set.
+func (o OptPackCalib) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptPackCalib) Reset() {
+	var v PackCalib
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptPackCalib) SetTo(v PackCalib) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptPackCalib) Get() (v PackCalib, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptPackCalib) Or(d PackCalib) PackCalib {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptPackCompareRenderRequestLocale returns new OptPackCompareRenderRequestLocale with value set to v.
+func NewOptPackCompareRenderRequestLocale(v PackCompareRenderRequestLocale) OptPackCompareRenderRequestLocale {
+	return OptPackCompareRenderRequestLocale{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptPackCompareRenderRequestLocale is optional PackCompareRenderRequestLocale.
+type OptPackCompareRenderRequestLocale struct {
+	Value PackCompareRenderRequestLocale
+	Set   bool
+}
+
+// IsSet returns true if OptPackCompareRenderRequestLocale was set.
+func (o OptPackCompareRenderRequestLocale) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptPackCompareRenderRequestLocale) Reset() {
+	var v PackCompareRenderRequestLocale
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptPackCompareRenderRequestLocale) SetTo(v PackCompareRenderRequestLocale) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptPackCompareRenderRequestLocale) Get() (v PackCompareRenderRequestLocale, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptPackCompareRenderRequestLocale) Or(d PackCompareRenderRequestLocale) PackCompareRenderRequestLocale {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptPackDataFieldLabels returns new OptPackDataFieldLabels with value set to v.
+func NewOptPackDataFieldLabels(v PackDataFieldLabels) OptPackDataFieldLabels {
+	return OptPackDataFieldLabels{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptPackDataFieldLabels is optional PackDataFieldLabels.
+type OptPackDataFieldLabels struct {
+	Value PackDataFieldLabels
+	Set   bool
+}
+
+// IsSet returns true if OptPackDataFieldLabels was set.
+func (o OptPackDataFieldLabels) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptPackDataFieldLabels) Reset() {
+	var v PackDataFieldLabels
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptPackDataFieldLabels) SetTo(v PackDataFieldLabels) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptPackDataFieldLabels) Get() (v PackDataFieldLabels, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptPackDataFieldLabels) Or(d PackDataFieldLabels) PackDataFieldLabels {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptPackDiagnosticParams returns new OptPackDiagnosticParams with value set to v.
 func NewOptPackDiagnosticParams(v PackDiagnosticParams) OptPackDiagnosticParams {
 	return OptPackDiagnosticParams{
@@ -15425,6 +16221,604 @@ func (o OptPackDiagnosticParams) Or(d PackDiagnosticParams) PackDiagnosticParams
 	return d
 }
 
+// NewOptPackFrameBatchStatus returns new OptPackFrameBatchStatus with value set to v.
+func NewOptPackFrameBatchStatus(v PackFrameBatchStatus) OptPackFrameBatchStatus {
+	return OptPackFrameBatchStatus{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptPackFrameBatchStatus is optional PackFrameBatchStatus.
+type OptPackFrameBatchStatus struct {
+	Value PackFrameBatchStatus
+	Set   bool
+}
+
+// IsSet returns true if OptPackFrameBatchStatus was set.
+func (o OptPackFrameBatchStatus) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptPackFrameBatchStatus) Reset() {
+	var v PackFrameBatchStatus
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptPackFrameBatchStatus) SetTo(v PackFrameBatchStatus) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptPackFrameBatchStatus) Get() (v PackFrameBatchStatus, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptPackFrameBatchStatus) Or(d PackFrameBatchStatus) PackFrameBatchStatus {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptPackMachineFacts returns new OptPackMachineFacts with value set to v.
+func NewOptPackMachineFacts(v PackMachineFacts) OptPackMachineFacts {
+	return OptPackMachineFacts{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptPackMachineFacts is optional PackMachineFacts.
+type OptPackMachineFacts struct {
+	Value PackMachineFacts
+	Set   bool
+}
+
+// IsSet returns true if OptPackMachineFacts was set.
+func (o OptPackMachineFacts) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptPackMachineFacts) Reset() {
+	var v PackMachineFacts
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptPackMachineFacts) SetTo(v PackMachineFacts) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptPackMachineFacts) Get() (v PackMachineFacts, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptPackMachineFacts) Or(d PackMachineFacts) PackMachineFacts {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptPackPageLocalsInput returns new OptPackPageLocalsInput with value set to v.
+func NewOptPackPageLocalsInput(v PackPageLocalsInput) OptPackPageLocalsInput {
+	return OptPackPageLocalsInput{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptPackPageLocalsInput is optional PackPageLocalsInput.
+type OptPackPageLocalsInput struct {
+	Value PackPageLocalsInput
+	Set   bool
+}
+
+// IsSet returns true if OptPackPageLocalsInput was set.
+func (o OptPackPageLocalsInput) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptPackPageLocalsInput) Reset() {
+	var v PackPageLocalsInput
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptPackPageLocalsInput) SetTo(v PackPageLocalsInput) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptPackPageLocalsInput) Get() (v PackPageLocalsInput, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptPackPageLocalsInput) Or(d PackPageLocalsInput) PackPageLocalsInput {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptPackPageLocalsLabel returns new OptPackPageLocalsLabel with value set to v.
+func NewOptPackPageLocalsLabel(v PackPageLocalsLabel) OptPackPageLocalsLabel {
+	return OptPackPageLocalsLabel{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptPackPageLocalsLabel is optional PackPageLocalsLabel.
+type OptPackPageLocalsLabel struct {
+	Value PackPageLocalsLabel
+	Set   bool
+}
+
+// IsSet returns true if OptPackPageLocalsLabel was set.
+func (o OptPackPageLocalsLabel) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptPackPageLocalsLabel) Reset() {
+	var v PackPageLocalsLabel
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptPackPageLocalsLabel) SetTo(v PackPageLocalsLabel) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptPackPageLocalsLabel) Get() (v PackPageLocalsLabel, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptPackPageLocalsLabel) Or(d PackPageLocalsLabel) PackPageLocalsLabel {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptPackPageLocalsStep returns new OptPackPageLocalsStep with value set to v.
+func NewOptPackPageLocalsStep(v PackPageLocalsStep) OptPackPageLocalsStep {
+	return OptPackPageLocalsStep{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptPackPageLocalsStep is optional PackPageLocalsStep.
+type OptPackPageLocalsStep struct {
+	Value PackPageLocalsStep
+	Set   bool
+}
+
+// IsSet returns true if OptPackPageLocalsStep was set.
+func (o OptPackPageLocalsStep) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptPackPageLocalsStep) Reset() {
+	var v PackPageLocalsStep
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptPackPageLocalsStep) SetTo(v PackPageLocalsStep) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptPackPageLocalsStep) Get() (v PackPageLocalsStep, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptPackPageLocalsStep) Or(d PackPageLocalsStep) PackPageLocalsStep {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptPackQueryMeasureBetter returns new OptPackQueryMeasureBetter with value set to v.
+func NewOptPackQueryMeasureBetter(v PackQueryMeasureBetter) OptPackQueryMeasureBetter {
+	return OptPackQueryMeasureBetter{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptPackQueryMeasureBetter is optional PackQueryMeasureBetter.
+type OptPackQueryMeasureBetter struct {
+	Value PackQueryMeasureBetter
+	Set   bool
+}
+
+// IsSet returns true if OptPackQueryMeasureBetter was set.
+func (o OptPackQueryMeasureBetter) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptPackQueryMeasureBetter) Reset() {
+	var v PackQueryMeasureBetter
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptPackQueryMeasureBetter) SetTo(v PackQueryMeasureBetter) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptPackQueryMeasureBetter) Get() (v PackQueryMeasureBetter, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptPackQueryMeasureBetter) Or(d PackQueryMeasureBetter) PackQueryMeasureBetter {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptPackQueryResultBetter returns new OptPackQueryResultBetter with value set to v.
+func NewOptPackQueryResultBetter(v PackQueryResultBetter) OptPackQueryResultBetter {
+	return OptPackQueryResultBetter{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptPackQueryResultBetter is optional PackQueryResultBetter.
+type OptPackQueryResultBetter struct {
+	Value PackQueryResultBetter
+	Set   bool
+}
+
+// IsSet returns true if OptPackQueryResultBetter was set.
+func (o OptPackQueryResultBetter) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptPackQueryResultBetter) Reset() {
+	var v PackQueryResultBetter
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptPackQueryResultBetter) SetTo(v PackQueryResultBetter) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptPackQueryResultBetter) Get() (v PackQueryResultBetter, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptPackQueryResultBetter) Or(d PackQueryResultBetter) PackQueryResultBetter {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptPackQuerySpecWhere returns new OptPackQuerySpecWhere with value set to v.
+func NewOptPackQuerySpecWhere(v PackQuerySpecWhere) OptPackQuerySpecWhere {
+	return OptPackQuerySpecWhere{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptPackQuerySpecWhere is optional PackQuerySpecWhere.
+type OptPackQuerySpecWhere struct {
+	Value PackQuerySpecWhere
+	Set   bool
+}
+
+// IsSet returns true if OptPackQuerySpecWhere was set.
+func (o OptPackQuerySpecWhere) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptPackQuerySpecWhere) Reset() {
+	var v PackQuerySpecWhere
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptPackQuerySpecWhere) SetTo(v PackQuerySpecWhere) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptPackQuerySpecWhere) Get() (v PackQuerySpecWhere, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptPackQuerySpecWhere) Or(d PackQuerySpecWhere) PackQuerySpecWhere {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptPackRenderRange returns new OptPackRenderRange with value set to v.
+func NewOptPackRenderRange(v PackRenderRange) OptPackRenderRange {
+	return OptPackRenderRange{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptPackRenderRange is optional PackRenderRange.
+type OptPackRenderRange struct {
+	Value PackRenderRange
+	Set   bool
+}
+
+// IsSet returns true if OptPackRenderRange was set.
+func (o OptPackRenderRange) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptPackRenderRange) Reset() {
+	var v PackRenderRange
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptPackRenderRange) SetTo(v PackRenderRange) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptPackRenderRange) Get() (v PackRenderRange, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptPackRenderRange) Or(d PackRenderRange) PackRenderRange {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptPackRenderRequestLocale returns new OptPackRenderRequestLocale with value set to v.
+func NewOptPackRenderRequestLocale(v PackRenderRequestLocale) OptPackRenderRequestLocale {
+	return OptPackRenderRequestLocale{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptPackRenderRequestLocale is optional PackRenderRequestLocale.
+type OptPackRenderRequestLocale struct {
+	Value PackRenderRequestLocale
+	Set   bool
+}
+
+// IsSet returns true if OptPackRenderRequestLocale was set.
+func (o OptPackRenderRequestLocale) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptPackRenderRequestLocale) Reset() {
+	var v PackRenderRequestLocale
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptPackRenderRequestLocale) SetTo(v PackRenderRequestLocale) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptPackRenderRequestLocale) Get() (v PackRenderRequestLocale, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptPackRenderRequestLocale) Or(d PackRenderRequestLocale) PackRenderRequestLocale {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptPackRenderRequestTabs returns new OptPackRenderRequestTabs with value set to v.
+func NewOptPackRenderRequestTabs(v PackRenderRequestTabs) OptPackRenderRequestTabs {
+	return OptPackRenderRequestTabs{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptPackRenderRequestTabs is optional PackRenderRequestTabs.
+type OptPackRenderRequestTabs struct {
+	Value PackRenderRequestTabs
+	Set   bool
+}
+
+// IsSet returns true if OptPackRenderRequestTabs was set.
+func (o OptPackRenderRequestTabs) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptPackRenderRequestTabs) Reset() {
+	var v PackRenderRequestTabs
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptPackRenderRequestTabs) SetTo(v PackRenderRequestTabs) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptPackRenderRequestTabs) Get() (v PackRenderRequestTabs, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptPackRenderRequestTabs) Or(d PackRenderRequestTabs) PackRenderRequestTabs {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptPackRenderSetRequestLocale returns new OptPackRenderSetRequestLocale with value set to v.
+func NewOptPackRenderSetRequestLocale(v PackRenderSetRequestLocale) OptPackRenderSetRequestLocale {
+	return OptPackRenderSetRequestLocale{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptPackRenderSetRequestLocale is optional PackRenderSetRequestLocale.
+type OptPackRenderSetRequestLocale struct {
+	Value PackRenderSetRequestLocale
+	Set   bool
+}
+
+// IsSet returns true if OptPackRenderSetRequestLocale was set.
+func (o OptPackRenderSetRequestLocale) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptPackRenderSetRequestLocale) Reset() {
+	var v PackRenderSetRequestLocale
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptPackRenderSetRequestLocale) SetTo(v PackRenderSetRequestLocale) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptPackRenderSetRequestLocale) Get() (v PackRenderSetRequestLocale, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptPackRenderSetRequestLocale) Or(d PackRenderSetRequestLocale) PackRenderSetRequestLocale {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptPackRenderedPage returns new OptPackRenderedPage with value set to v.
+func NewOptPackRenderedPage(v PackRenderedPage) OptPackRenderedPage {
+	return OptPackRenderedPage{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptPackRenderedPage is optional PackRenderedPage.
+type OptPackRenderedPage struct {
+	Value PackRenderedPage
+	Set   bool
+}
+
+// IsSet returns true if OptPackRenderedPage was set.
+func (o OptPackRenderedPage) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptPackRenderedPage) Reset() {
+	var v PackRenderedPage
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptPackRenderedPage) SetTo(v PackRenderedPage) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptPackRenderedPage) Get() (v PackRenderedPage, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptPackRenderedPage) Or(d PackRenderedPage) PackRenderedPage {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptPackResolveRequestDeps returns new OptPackResolveRequestDeps with value set to v.
 func NewOptPackResolveRequestDeps(v PackResolveRequestDeps) OptPackResolveRequestDeps {
 	return OptPackResolveRequestDeps{
@@ -15465,6 +16859,466 @@ func (o OptPackResolveRequestDeps) Get() (v PackResolveRequestDeps, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptPackResolveRequestDeps) Or(d PackResolveRequestDeps) PackResolveRequestDeps {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptPackRunBinding returns new OptPackRunBinding with value set to v.
+func NewOptPackRunBinding(v PackRunBinding) OptPackRunBinding {
+	return OptPackRunBinding{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptPackRunBinding is optional PackRunBinding.
+type OptPackRunBinding struct {
+	Value PackRunBinding
+	Set   bool
+}
+
+// IsSet returns true if OptPackRunBinding was set.
+func (o OptPackRunBinding) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptPackRunBinding) Reset() {
+	var v PackRunBinding
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptPackRunBinding) SetTo(v PackRunBinding) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptPackRunBinding) Get() (v PackRunBinding, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptPackRunBinding) Or(d PackRunBinding) PackRunBinding {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptPackRunBindingExternal returns new OptPackRunBindingExternal with value set to v.
+func NewOptPackRunBindingExternal(v PackRunBindingExternal) OptPackRunBindingExternal {
+	return OptPackRunBindingExternal{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptPackRunBindingExternal is optional PackRunBindingExternal.
+type OptPackRunBindingExternal struct {
+	Value PackRunBindingExternal
+	Set   bool
+}
+
+// IsSet returns true if OptPackRunBindingExternal was set.
+func (o OptPackRunBindingExternal) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptPackRunBindingExternal) Reset() {
+	var v PackRunBindingExternal
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptPackRunBindingExternal) SetTo(v PackRunBindingExternal) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptPackRunBindingExternal) Get() (v PackRunBindingExternal, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptPackRunBindingExternal) Or(d PackRunBindingExternal) PackRunBindingExternal {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptPackRunBindingStands returns new OptPackRunBindingStands with value set to v.
+func NewOptPackRunBindingStands(v PackRunBindingStands) OptPackRunBindingStands {
+	return OptPackRunBindingStands{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptPackRunBindingStands is optional PackRunBindingStands.
+type OptPackRunBindingStands struct {
+	Value PackRunBindingStands
+	Set   bool
+}
+
+// IsSet returns true if OptPackRunBindingStands was set.
+func (o OptPackRunBindingStands) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptPackRunBindingStands) Reset() {
+	var v PackRunBindingStands
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptPackRunBindingStands) SetTo(v PackRunBindingStands) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptPackRunBindingStands) Get() (v PackRunBindingStands, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptPackRunBindingStands) Or(d PackRunBindingStands) PackRunBindingStands {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptPackRunBindingStandsItemSelect returns new OptPackRunBindingStandsItemSelect with value set to v.
+func NewOptPackRunBindingStandsItemSelect(v PackRunBindingStandsItemSelect) OptPackRunBindingStandsItemSelect {
+	return OptPackRunBindingStandsItemSelect{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptPackRunBindingStandsItemSelect is optional PackRunBindingStandsItemSelect.
+type OptPackRunBindingStandsItemSelect struct {
+	Value PackRunBindingStandsItemSelect
+	Set   bool
+}
+
+// IsSet returns true if OptPackRunBindingStandsItemSelect was set.
+func (o OptPackRunBindingStandsItemSelect) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptPackRunBindingStandsItemSelect) Reset() {
+	var v PackRunBindingStandsItemSelect
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptPackRunBindingStandsItemSelect) SetTo(v PackRunBindingStandsItemSelect) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptPackRunBindingStandsItemSelect) Get() (v PackRunBindingStandsItemSelect, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptPackRunBindingStandsItemSelect) Or(d PackRunBindingStandsItemSelect) PackRunBindingStandsItemSelect {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptPackRunInputInputs returns new OptPackRunInputInputs with value set to v.
+func NewOptPackRunInputInputs(v PackRunInputInputs) OptPackRunInputInputs {
+	return OptPackRunInputInputs{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptPackRunInputInputs is optional PackRunInputInputs.
+type OptPackRunInputInputs struct {
+	Value PackRunInputInputs
+	Set   bool
+}
+
+// IsSet returns true if OptPackRunInputInputs was set.
+func (o OptPackRunInputInputs) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptPackRunInputInputs) Reset() {
+	var v PackRunInputInputs
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptPackRunInputInputs) SetTo(v PackRunInputInputs) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptPackRunInputInputs) Get() (v PackRunInputInputs, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptPackRunInputInputs) Or(d PackRunInputInputs) PackRunInputInputs {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptPackRunPin returns new OptPackRunPin with value set to v.
+func NewOptPackRunPin(v PackRunPin) OptPackRunPin {
+	return OptPackRunPin{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptPackRunPin is optional PackRunPin.
+type OptPackRunPin struct {
+	Value PackRunPin
+	Set   bool
+}
+
+// IsSet returns true if OptPackRunPin was set.
+func (o OptPackRunPin) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptPackRunPin) Reset() {
+	var v PackRunPin
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptPackRunPin) SetTo(v PackRunPin) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptPackRunPin) Get() (v PackRunPin, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptPackRunPin) Or(d PackRunPin) PackRunPin {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptPackRunTimelineFailure returns new OptPackRunTimelineFailure with value set to v.
+func NewOptPackRunTimelineFailure(v PackRunTimelineFailure) OptPackRunTimelineFailure {
+	return OptPackRunTimelineFailure{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptPackRunTimelineFailure is optional PackRunTimelineFailure.
+type OptPackRunTimelineFailure struct {
+	Value PackRunTimelineFailure
+	Set   bool
+}
+
+// IsSet returns true if OptPackRunTimelineFailure was set.
+func (o OptPackRunTimelineFailure) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptPackRunTimelineFailure) Reset() {
+	var v PackRunTimelineFailure
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptPackRunTimelineFailure) SetTo(v PackRunTimelineFailure) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptPackRunTimelineFailure) Get() (v PackRunTimelineFailure, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptPackRunTimelineFailure) Or(d PackRunTimelineFailure) PackRunTimelineFailure {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptPackRunTimelineFailureParams returns new OptPackRunTimelineFailureParams with value set to v.
+func NewOptPackRunTimelineFailureParams(v PackRunTimelineFailureParams) OptPackRunTimelineFailureParams {
+	return OptPackRunTimelineFailureParams{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptPackRunTimelineFailureParams is optional PackRunTimelineFailureParams.
+type OptPackRunTimelineFailureParams struct {
+	Value PackRunTimelineFailureParams
+	Set   bool
+}
+
+// IsSet returns true if OptPackRunTimelineFailureParams was set.
+func (o OptPackRunTimelineFailureParams) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptPackRunTimelineFailureParams) Reset() {
+	var v PackRunTimelineFailureParams
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptPackRunTimelineFailureParams) SetTo(v PackRunTimelineFailureParams) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptPackRunTimelineFailureParams) Get() (v PackRunTimelineFailureParams, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptPackRunTimelineFailureParams) Or(d PackRunTimelineFailureParams) PackRunTimelineFailureParams {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptPackRunTimelineRefusal returns new OptPackRunTimelineRefusal with value set to v.
+func NewOptPackRunTimelineRefusal(v PackRunTimelineRefusal) OptPackRunTimelineRefusal {
+	return OptPackRunTimelineRefusal{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptPackRunTimelineRefusal is optional PackRunTimelineRefusal.
+type OptPackRunTimelineRefusal struct {
+	Value PackRunTimelineRefusal
+	Set   bool
+}
+
+// IsSet returns true if OptPackRunTimelineRefusal was set.
+func (o OptPackRunTimelineRefusal) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptPackRunTimelineRefusal) Reset() {
+	var v PackRunTimelineRefusal
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptPackRunTimelineRefusal) SetTo(v PackRunTimelineRefusal) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptPackRunTimelineRefusal) Get() (v PackRunTimelineRefusal, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptPackRunTimelineRefusal) Or(d PackRunTimelineRefusal) PackRunTimelineRefusal {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptPackRunTimelineRefusalParams returns new OptPackRunTimelineRefusalParams with value set to v.
+func NewOptPackRunTimelineRefusalParams(v PackRunTimelineRefusalParams) OptPackRunTimelineRefusalParams {
+	return OptPackRunTimelineRefusalParams{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptPackRunTimelineRefusalParams is optional PackRunTimelineRefusalParams.
+type OptPackRunTimelineRefusalParams struct {
+	Value PackRunTimelineRefusalParams
+	Set   bool
+}
+
+// IsSet returns true if OptPackRunTimelineRefusalParams was set.
+func (o OptPackRunTimelineRefusalParams) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptPackRunTimelineRefusalParams) Reset() {
+	var v PackRunTimelineRefusalParams
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptPackRunTimelineRefusalParams) SetTo(v PackRunTimelineRefusalParams) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptPackRunTimelineRefusalParams) Get() (v PackRunTimelineRefusalParams, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptPackRunTimelineRefusalParams) Or(d PackRunTimelineRefusalParams) PackRunTimelineRefusalParams {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -15557,6 +17411,52 @@ func (o OptPackSourceLabels) Get() (v PackSourceLabels, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptPackSourceLabels) Or(d PackSourceLabels) PackSourceLabels {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptPackWidget returns new OptPackWidget with value set to v.
+func NewOptPackWidget(v PackWidget) OptPackWidget {
+	return OptPackWidget{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptPackWidget is optional PackWidget.
+type OptPackWidget struct {
+	Value PackWidget
+	Set   bool
+}
+
+// IsSet returns true if OptPackWidget was set.
+func (o OptPackWidget) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptPackWidget) Reset() {
+	var v PackWidget
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptPackWidget) SetTo(v PackWidget) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptPackWidget) Get() (v PackWidget, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptPackWidget) Or(d PackWidget) PackWidget {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -15701,6 +17601,98 @@ func (o OptPreferencesTheme) Or(d PreferencesTheme) PreferencesTheme {
 	return d
 }
 
+// NewOptPresetInputs returns new OptPresetInputs with value set to v.
+func NewOptPresetInputs(v PresetInputs) OptPresetInputs {
+	return OptPresetInputs{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptPresetInputs is optional PresetInputs.
+type OptPresetInputs struct {
+	Value PresetInputs
+	Set   bool
+}
+
+// IsSet returns true if OptPresetInputs was set.
+func (o OptPresetInputs) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptPresetInputs) Reset() {
+	var v PresetInputs
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptPresetInputs) SetTo(v PresetInputs) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptPresetInputs) Get() (v PresetInputs, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptPresetInputs) Or(d PresetInputs) PresetInputs {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptPresetWriteInputs returns new OptPresetWriteInputs with value set to v.
+func NewOptPresetWriteInputs(v PresetWriteInputs) OptPresetWriteInputs {
+	return OptPresetWriteInputs{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptPresetWriteInputs is optional PresetWriteInputs.
+type OptPresetWriteInputs struct {
+	Value PresetWriteInputs
+	Set   bool
+}
+
+// IsSet returns true if OptPresetWriteInputs was set.
+func (o OptPresetWriteInputs) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptPresetWriteInputs) Reset() {
+	var v PresetWriteInputs
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptPresetWriteInputs) SetTo(v PresetWriteInputs) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptPresetWriteInputs) Get() (v PresetWriteInputs, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptPresetWriteInputs) Or(d PresetWriteInputs) PresetWriteInputs {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptProblemParams returns new OptProblemParams with value set to v.
 func NewOptProblemParams(v ProblemParams) OptProblemParams {
 	return OptProblemParams{
@@ -15741,6 +17733,52 @@ func (o OptProblemParams) Get() (v ProblemParams, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptProblemParams) Or(d ProblemParams) ProblemParams {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptProblemRefusalsItemParams returns new OptProblemRefusalsItemParams with value set to v.
+func NewOptProblemRefusalsItemParams(v ProblemRefusalsItemParams) OptProblemRefusalsItemParams {
+	return OptProblemRefusalsItemParams{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptProblemRefusalsItemParams is optional ProblemRefusalsItemParams.
+type OptProblemRefusalsItemParams struct {
+	Value ProblemRefusalsItemParams
+	Set   bool
+}
+
+// IsSet returns true if OptProblemRefusalsItemParams was set.
+func (o OptProblemRefusalsItemParams) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptProblemRefusalsItemParams) Reset() {
+	var v ProblemRefusalsItemParams
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptProblemRefusalsItemParams) SetTo(v ProblemRefusalsItemParams) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptProblemRefusalsItemParams) Get() (v ProblemRefusalsItemParams, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptProblemRefusalsItemParams) Or(d ProblemRefusalsItemParams) ProblemRefusalsItemParams {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -16293,6 +18331,52 @@ func (o OptResourceTreeLabels) Get() (v ResourceTreeLabels, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptResourceTreeLabels) Or(d ResourceTreeLabels) ResourceTreeLabels {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptResultOrigin returns new OptResultOrigin with value set to v.
+func NewOptResultOrigin(v ResultOrigin) OptResultOrigin {
+	return OptResultOrigin{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptResultOrigin is optional ResultOrigin.
+type OptResultOrigin struct {
+	Value ResultOrigin
+	Set   bool
+}
+
+// IsSet returns true if OptResultOrigin was set.
+func (o OptResultOrigin) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptResultOrigin) Reset() {
+	var v ResultOrigin
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptResultOrigin) SetTo(v ResultOrigin) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptResultOrigin) Get() (v ResultOrigin, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptResultOrigin) Or(d ResultOrigin) ResultOrigin {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -17495,6 +19579,52 @@ func (o OptRunSummaryHeadline) Or(d RunSummaryHeadline) RunSummaryHeadline {
 	return d
 }
 
+// NewOptRunSummaryPackStep returns new OptRunSummaryPackStep with value set to v.
+func NewOptRunSummaryPackStep(v RunSummaryPackStep) OptRunSummaryPackStep {
+	return OptRunSummaryPackStep{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptRunSummaryPackStep is optional RunSummaryPackStep.
+type OptRunSummaryPackStep struct {
+	Value RunSummaryPackStep
+	Set   bool
+}
+
+// IsSet returns true if OptRunSummaryPackStep was set.
+func (o OptRunSummaryPackStep) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptRunSummaryPackStep) Reset() {
+	var v RunSummaryPackStep
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptRunSummaryPackStep) SetTo(v RunSummaryPackStep) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptRunSummaryPackStep) Get() (v RunSummaryPackStep, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptRunSummaryPackStep) Or(d RunSummaryPackStep) RunSummaryPackStep {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptRunSummaryStage returns new OptRunSummaryStage with value set to v.
 func NewOptRunSummaryStage(v RunSummaryStage) OptRunSummaryStage {
 	return OptRunSummaryStage{
@@ -18231,6 +20361,144 @@ func (o OptSharedRunDatabase) Or(d SharedRunDatabase) SharedRunDatabase {
 	return d
 }
 
+// NewOptSharedRunPack returns new OptSharedRunPack with value set to v.
+func NewOptSharedRunPack(v SharedRunPack) OptSharedRunPack {
+	return OptSharedRunPack{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptSharedRunPack is optional SharedRunPack.
+type OptSharedRunPack struct {
+	Value SharedRunPack
+	Set   bool
+}
+
+// IsSet returns true if OptSharedRunPack was set.
+func (o OptSharedRunPack) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptSharedRunPack) Reset() {
+	var v SharedRunPack
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptSharedRunPack) SetTo(v SharedRunPack) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptSharedRunPack) Get() (v SharedRunPack, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptSharedRunPack) Or(d SharedRunPack) SharedRunPack {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptSharedRunPackMeasuresItemBetter returns new OptSharedRunPackMeasuresItemBetter with value set to v.
+func NewOptSharedRunPackMeasuresItemBetter(v SharedRunPackMeasuresItemBetter) OptSharedRunPackMeasuresItemBetter {
+	return OptSharedRunPackMeasuresItemBetter{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptSharedRunPackMeasuresItemBetter is optional SharedRunPackMeasuresItemBetter.
+type OptSharedRunPackMeasuresItemBetter struct {
+	Value SharedRunPackMeasuresItemBetter
+	Set   bool
+}
+
+// IsSet returns true if OptSharedRunPackMeasuresItemBetter was set.
+func (o OptSharedRunPackMeasuresItemBetter) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptSharedRunPackMeasuresItemBetter) Reset() {
+	var v SharedRunPackMeasuresItemBetter
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptSharedRunPackMeasuresItemBetter) SetTo(v SharedRunPackMeasuresItemBetter) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptSharedRunPackMeasuresItemBetter) Get() (v SharedRunPackMeasuresItemBetter, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptSharedRunPackMeasuresItemBetter) Or(d SharedRunPackMeasuresItemBetter) SharedRunPackMeasuresItemBetter {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptSharedRunPackTexts returns new OptSharedRunPackTexts with value set to v.
+func NewOptSharedRunPackTexts(v SharedRunPackTexts) OptSharedRunPackTexts {
+	return OptSharedRunPackTexts{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptSharedRunPackTexts is optional SharedRunPackTexts.
+type OptSharedRunPackTexts struct {
+	Value SharedRunPackTexts
+	Set   bool
+}
+
+// IsSet returns true if OptSharedRunPackTexts was set.
+func (o OptSharedRunPackTexts) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptSharedRunPackTexts) Reset() {
+	var v SharedRunPackTexts
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptSharedRunPackTexts) SetTo(v SharedRunPackTexts) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptSharedRunPackTexts) Get() (v SharedRunPackTexts, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptSharedRunPackTexts) Or(d SharedRunPackTexts) SharedRunPackTexts {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptSharedRunWorkload returns new OptSharedRunWorkload with value set to v.
 func NewOptSharedRunWorkload(v SharedRunWorkload) OptSharedRunWorkload {
 	return OptSharedRunWorkload{
@@ -18317,6 +20585,236 @@ func (o OptSize) Get() (v Size, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptSize) Or(d Size) Size {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptStandDeployInputs returns new OptStandDeployInputs with value set to v.
+func NewOptStandDeployInputs(v StandDeployInputs) OptStandDeployInputs {
+	return OptStandDeployInputs{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptStandDeployInputs is optional StandDeployInputs.
+type OptStandDeployInputs struct {
+	Value StandDeployInputs
+	Set   bool
+}
+
+// IsSet returns true if OptStandDeployInputs was set.
+func (o OptStandDeployInputs) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptStandDeployInputs) Reset() {
+	var v StandDeployInputs
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptStandDeployInputs) SetTo(v StandDeployInputs) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptStandDeployInputs) Get() (v StandDeployInputs, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptStandDeployInputs) Or(d StandDeployInputs) StandDeployInputs {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptStandPatchLabels returns new OptStandPatchLabels with value set to v.
+func NewOptStandPatchLabels(v StandPatchLabels) OptStandPatchLabels {
+	return OptStandPatchLabels{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptStandPatchLabels is optional StandPatchLabels.
+type OptStandPatchLabels struct {
+	Value StandPatchLabels
+	Set   bool
+}
+
+// IsSet returns true if OptStandPatchLabels was set.
+func (o OptStandPatchLabels) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptStandPatchLabels) Reset() {
+	var v StandPatchLabels
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptStandPatchLabels) SetTo(v StandPatchLabels) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptStandPatchLabels) Get() (v StandPatchLabels, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptStandPatchLabels) Or(d StandPatchLabels) StandPatchLabels {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptStandRelease returns new OptStandRelease with value set to v.
+func NewOptStandRelease(v StandRelease) OptStandRelease {
+	return OptStandRelease{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptStandRelease is optional StandRelease.
+type OptStandRelease struct {
+	Value StandRelease
+	Set   bool
+}
+
+// IsSet returns true if OptStandRelease was set.
+func (o OptStandRelease) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptStandRelease) Reset() {
+	var v StandRelease
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptStandRelease) SetTo(v StandRelease) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptStandRelease) Get() (v StandRelease, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptStandRelease) Or(d StandRelease) StandRelease {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptStandState returns new OptStandState with value set to v.
+func NewOptStandState(v StandState) OptStandState {
+	return OptStandState{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptStandState is optional StandState.
+type OptStandState struct {
+	Value StandState
+	Set   bool
+}
+
+// IsSet returns true if OptStandState was set.
+func (o OptStandState) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptStandState) Reset() {
+	var v StandState
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptStandState) SetTo(v StandState) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptStandState) Get() (v StandState, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptStandState) Or(d StandState) StandState {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptStandWriteLabels returns new OptStandWriteLabels with value set to v.
+func NewOptStandWriteLabels(v StandWriteLabels) OptStandWriteLabels {
+	return OptStandWriteLabels{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptStandWriteLabels is optional StandWriteLabels.
+type OptStandWriteLabels struct {
+	Value StandWriteLabels
+	Set   bool
+}
+
+// IsSet returns true if OptStandWriteLabels was set.
+func (o OptStandWriteLabels) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptStandWriteLabels) Reset() {
+	var v StandWriteLabels
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptStandWriteLabels) SetTo(v StandWriteLabels) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptStandWriteLabels) Get() (v StandWriteLabels, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptStandWriteLabels) Or(d StandWriteLabels) StandWriteLabels {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -20945,6 +23443,52 @@ func (o OptWorkloadPatchTags) Or(d WorkloadPatchTags) WorkloadPatchTags {
 	return d
 }
 
+// NewOptWorkloadSpec returns new OptWorkloadSpec with value set to v.
+func NewOptWorkloadSpec(v WorkloadSpec) OptWorkloadSpec {
+	return OptWorkloadSpec{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptWorkloadSpec is optional WorkloadSpec.
+type OptWorkloadSpec struct {
+	Value WorkloadSpec
+	Set   bool
+}
+
+// IsSet returns true if OptWorkloadSpec was set.
+func (o OptWorkloadSpec) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptWorkloadSpec) Reset() {
+	var v WorkloadSpec
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptWorkloadSpec) SetTo(v WorkloadSpec) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptWorkloadSpec) Get() (v WorkloadSpec, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptWorkloadSpec) Or(d WorkloadSpec) WorkloadSpec {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptWorkloadTags returns new OptWorkloadTags with value set to v.
 func NewOptWorkloadTags(v WorkloadTags) OptWorkloadTags {
 	return OptWorkloadTags{
@@ -21189,6 +23733,134 @@ func (s *PackAlertLevel) UnmarshalText(data []byte) error {
 	}
 }
 
+// A machine's calibration (design §10.2). The index is 100 × cpu_mt / the reference platform's
+// single-thread score; zero without a reference.
+// Ref: #/components/schemas/PackCalib
+type PackCalib struct {
+	Version  string  `json:"version"`
+	CPUSt    float64 `json:"cpu_st"`
+	CPUMt    float64 `json:"cpu_mt"`
+	MemGbps  float64 `json:"mem_gbps"`
+	DiskIops float64 `json:"disk_iops"`
+	DiskMbps float64 `json:"disk_mbps"`
+	// The steal over the measurement.
+	Steal          float64   `json:"steal"`
+	Index          int       `json:"index"`
+	EffectiveClass OptString `json:"effective_class"`
+	Cached         OptBool   `json:"cached"`
+	MeasuredAt     time.Time `json:"measured_at"`
+}
+
+// GetVersion returns the value of Version.
+func (s *PackCalib) GetVersion() string {
+	return s.Version
+}
+
+// GetCPUSt returns the value of CPUSt.
+func (s *PackCalib) GetCPUSt() float64 {
+	return s.CPUSt
+}
+
+// GetCPUMt returns the value of CPUMt.
+func (s *PackCalib) GetCPUMt() float64 {
+	return s.CPUMt
+}
+
+// GetMemGbps returns the value of MemGbps.
+func (s *PackCalib) GetMemGbps() float64 {
+	return s.MemGbps
+}
+
+// GetDiskIops returns the value of DiskIops.
+func (s *PackCalib) GetDiskIops() float64 {
+	return s.DiskIops
+}
+
+// GetDiskMbps returns the value of DiskMbps.
+func (s *PackCalib) GetDiskMbps() float64 {
+	return s.DiskMbps
+}
+
+// GetSteal returns the value of Steal.
+func (s *PackCalib) GetSteal() float64 {
+	return s.Steal
+}
+
+// GetIndex returns the value of Index.
+func (s *PackCalib) GetIndex() int {
+	return s.Index
+}
+
+// GetEffectiveClass returns the value of EffectiveClass.
+func (s *PackCalib) GetEffectiveClass() OptString {
+	return s.EffectiveClass
+}
+
+// GetCached returns the value of Cached.
+func (s *PackCalib) GetCached() OptBool {
+	return s.Cached
+}
+
+// GetMeasuredAt returns the value of MeasuredAt.
+func (s *PackCalib) GetMeasuredAt() time.Time {
+	return s.MeasuredAt
+}
+
+// SetVersion sets the value of Version.
+func (s *PackCalib) SetVersion(val string) {
+	s.Version = val
+}
+
+// SetCPUSt sets the value of CPUSt.
+func (s *PackCalib) SetCPUSt(val float64) {
+	s.CPUSt = val
+}
+
+// SetCPUMt sets the value of CPUMt.
+func (s *PackCalib) SetCPUMt(val float64) {
+	s.CPUMt = val
+}
+
+// SetMemGbps sets the value of MemGbps.
+func (s *PackCalib) SetMemGbps(val float64) {
+	s.MemGbps = val
+}
+
+// SetDiskIops sets the value of DiskIops.
+func (s *PackCalib) SetDiskIops(val float64) {
+	s.DiskIops = val
+}
+
+// SetDiskMbps sets the value of DiskMbps.
+func (s *PackCalib) SetDiskMbps(val float64) {
+	s.DiskMbps = val
+}
+
+// SetSteal sets the value of Steal.
+func (s *PackCalib) SetSteal(val float64) {
+	s.Steal = val
+}
+
+// SetIndex sets the value of Index.
+func (s *PackCalib) SetIndex(val int) {
+	s.Index = val
+}
+
+// SetEffectiveClass sets the value of EffectiveClass.
+func (s *PackCalib) SetEffectiveClass(val OptString) {
+	s.EffectiveClass = val
+}
+
+// SetCached sets the value of Cached.
+func (s *PackCalib) SetCached(val OptBool) {
+	s.Cached = val
+}
+
+// SetMeasuredAt sets the value of MeasuredAt.
+func (s *PackCalib) SetMeasuredAt(val time.Time) {
+	s.MeasuredAt = val
+}
+
 // A publication check (§7.3) or evaluation failure; the server's list (pipelines/pack/check) equals
 // this enum. The UI shows its own text.
 // Ref: #/components/schemas/PackCheckCode
@@ -21331,12 +24003,42 @@ func (s *PackCheckCode) UnmarshalText(data []byte) error {
 	}
 }
 
+// Ref: #/components/schemas/PackCheckOutcome
+type PackCheckOutcome struct {
+	Label OptString `json:"label"`
+	// Absent when CEL could not determine the outcome.
+	Ok OptBool `json:"ok"`
+}
+
+// GetLabel returns the value of Label.
+func (s *PackCheckOutcome) GetLabel() OptString {
+	return s.Label
+}
+
+// GetOk returns the value of Ok.
+func (s *PackCheckOutcome) GetOk() OptBool {
+	return s.Ok
+}
+
+// SetLabel sets the value of Label.
+func (s *PackCheckOutcome) SetLabel(val OptString) {
+	s.Label = val
+}
+
+// SetOk sets the value of Ok.
+func (s *PackCheckOutcome) SetOk(val OptBool) {
+	s.Ok = val
+}
+
 // Ref: #/components/schemas/PackCheckRequest
 type PackCheckRequest struct {
 	// Every file of the package by path, pack.star included, as the editor holds them.
 	Files PackCheckRequestFiles `json:"files"`
 	// Also run the *_test.star; slower.
 	RunTests OptBool `json:"run_tests"`
+	// The cases to run with run_tests — a whole test file (x_test.star) or one case of it (x_test.
+	// star::test_name); empty runs every case.
+	Tests []string `json:"tests"`
 }
 
 // GetFiles returns the value of Files.
@@ -21349,6 +24051,11 @@ func (s *PackCheckRequest) GetRunTests() OptBool {
 	return s.RunTests
 }
 
+// GetTests returns the value of Tests.
+func (s *PackCheckRequest) GetTests() []string {
+	return s.Tests
+}
+
 // SetFiles sets the value of Files.
 func (s *PackCheckRequest) SetFiles(val PackCheckRequestFiles) {
 	s.Files = val
@@ -21357,6 +24064,11 @@ func (s *PackCheckRequest) SetFiles(val PackCheckRequestFiles) {
 // SetRunTests sets the value of RunTests.
 func (s *PackCheckRequest) SetRunTests(val OptBool) {
 	s.RunTests = val
+}
+
+// SetTests sets the value of Tests.
+func (s *PackCheckRequest) SetTests(val []string) {
+	s.Tests = val
 }
 
 // Every file of the package by path, pack.star included, as the editor holds them.
@@ -21395,6 +24107,336 @@ func (s *PackClosureClosure) init() PackClosureClosure {
 		*s = m
 	}
 	return m
+}
+
+// A closure as a run reads it: modules by owner/name@vN with the exact version and files by path.
+// The digest is computed over this document without the content.
+// Ref: #/components/schemas/PackClosureDocument
+type PackClosureDocument struct {
+	Modules PackClosureDocumentModules `json:"modules"`
+}
+
+// GetModules returns the value of Modules.
+func (s *PackClosureDocument) GetModules() PackClosureDocumentModules {
+	return s.Modules
+}
+
+// SetModules sets the value of Modules.
+func (s *PackClosureDocument) SetModules(val PackClosureDocumentModules) {
+	s.Modules = val
+}
+
+type PackClosureDocumentModules map[string]PackClosureModule
+
+func (s *PackClosureDocumentModules) init() PackClosureDocumentModules {
+	m := *s
+	if m == nil {
+		m = map[string]PackClosureModule{}
+		*s = m
+	}
+	return m
+}
+
+// Ref: #/components/schemas/PackClosureFile
+type PackClosureFile struct {
+	SHA256 string `json:"sha256"`
+	Size   int64  `json:"size"`
+	// The file's bytes.
+	Content []byte `json:"content"`
+}
+
+// GetSHA256 returns the value of SHA256.
+func (s *PackClosureFile) GetSHA256() string {
+	return s.SHA256
+}
+
+// GetSize returns the value of Size.
+func (s *PackClosureFile) GetSize() int64 {
+	return s.Size
+}
+
+// GetContent returns the value of Content.
+func (s *PackClosureFile) GetContent() []byte {
+	return s.Content
+}
+
+// SetSHA256 sets the value of SHA256.
+func (s *PackClosureFile) SetSHA256(val string) {
+	s.SHA256 = val
+}
+
+// SetSize sets the value of Size.
+func (s *PackClosureFile) SetSize(val int64) {
+	s.Size = val
+}
+
+// SetContent sets the value of Content.
+func (s *PackClosureFile) SetContent(val []byte) {
+	s.Content = val
+}
+
+// Ref: #/components/schemas/PackClosureModule
+type PackClosureModule struct {
+	Version string                 `json:"version"`
+	Files   PackClosureModuleFiles `json:"files"`
+}
+
+// GetVersion returns the value of Version.
+func (s *PackClosureModule) GetVersion() string {
+	return s.Version
+}
+
+// GetFiles returns the value of Files.
+func (s *PackClosureModule) GetFiles() PackClosureModuleFiles {
+	return s.Files
+}
+
+// SetVersion sets the value of Version.
+func (s *PackClosureModule) SetVersion(val string) {
+	s.Version = val
+}
+
+// SetFiles sets the value of Files.
+func (s *PackClosureModule) SetFiles(val PackClosureModuleFiles) {
+	s.Files = val
+}
+
+type PackClosureModuleFiles map[string]PackClosureFile
+
+func (s *PackClosureModuleFiles) init() PackClosureModuleFiles {
+	m := *s
+	if m == nil {
+		m = map[string]PackClosureFile{}
+		*s = m
+	}
+	return m
+}
+
+// Ref: #/components/schemas/PackCompareRenderRequest
+type PackCompareRenderRequest struct {
+	// The ids of the runs of this tenant to compare, a page of the list at most.
+	Runs   []uuid.UUID                       `json:"runs"`
+	Locale OptPackCompareRenderRequestLocale `json:"locale"`
+}
+
+// GetRuns returns the value of Runs.
+func (s *PackCompareRenderRequest) GetRuns() []uuid.UUID {
+	return s.Runs
+}
+
+// GetLocale returns the value of Locale.
+func (s *PackCompareRenderRequest) GetLocale() OptPackCompareRenderRequestLocale {
+	return s.Locale
+}
+
+// SetRuns sets the value of Runs.
+func (s *PackCompareRenderRequest) SetRuns(val []uuid.UUID) {
+	s.Runs = val
+}
+
+// SetLocale sets the value of Locale.
+func (s *PackCompareRenderRequest) SetLocale(val OptPackCompareRenderRequestLocale) {
+	s.Locale = val
+}
+
+type PackCompareRenderRequestLocale string
+
+const (
+	PackCompareRenderRequestLocaleEn PackCompareRenderRequestLocale = "en"
+	PackCompareRenderRequestLocaleRu PackCompareRenderRequestLocale = "ru"
+)
+
+// AllValues returns all PackCompareRenderRequestLocale values.
+func (PackCompareRenderRequestLocale) AllValues() []PackCompareRenderRequestLocale {
+	return []PackCompareRenderRequestLocale{
+		PackCompareRenderRequestLocaleEn,
+		PackCompareRenderRequestLocaleRu,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s PackCompareRenderRequestLocale) MarshalText() ([]byte, error) {
+	switch s {
+	case PackCompareRenderRequestLocaleEn:
+		return []byte(s), nil
+	case PackCompareRenderRequestLocaleRu:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *PackCompareRenderRequestLocale) UnmarshalText(data []byte) error {
+	switch PackCompareRenderRequestLocale(data) {
+	case PackCompareRenderRequestLocaleEn:
+		*s = PackCompareRenderRequestLocaleEn
+		return nil
+	case PackCompareRenderRequestLocaleRu:
+		*s = PackCompareRenderRequestLocaleRu
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Ref: #/components/schemas/PackDataField
+type PackDataField struct {
+	Name   string                 `json:"name"`
+	Type   PackDataFieldType      `json:"type"`
+	Unit   OptString              `json:"unit"`
+	Labels OptPackDataFieldLabels `json:"labels"`
+	// Column vector. Time values are Unix milliseconds; null is missing data.
+	Values []jx.Raw `json:"values"`
+}
+
+// GetName returns the value of Name.
+func (s *PackDataField) GetName() string {
+	return s.Name
+}
+
+// GetType returns the value of Type.
+func (s *PackDataField) GetType() PackDataFieldType {
+	return s.Type
+}
+
+// GetUnit returns the value of Unit.
+func (s *PackDataField) GetUnit() OptString {
+	return s.Unit
+}
+
+// GetLabels returns the value of Labels.
+func (s *PackDataField) GetLabels() OptPackDataFieldLabels {
+	return s.Labels
+}
+
+// GetValues returns the value of Values.
+func (s *PackDataField) GetValues() []jx.Raw {
+	return s.Values
+}
+
+// SetName sets the value of Name.
+func (s *PackDataField) SetName(val string) {
+	s.Name = val
+}
+
+// SetType sets the value of Type.
+func (s *PackDataField) SetType(val PackDataFieldType) {
+	s.Type = val
+}
+
+// SetUnit sets the value of Unit.
+func (s *PackDataField) SetUnit(val OptString) {
+	s.Unit = val
+}
+
+// SetLabels sets the value of Labels.
+func (s *PackDataField) SetLabels(val OptPackDataFieldLabels) {
+	s.Labels = val
+}
+
+// SetValues sets the value of Values.
+func (s *PackDataField) SetValues(val []jx.Raw) {
+	s.Values = val
+}
+
+type PackDataFieldLabels map[string]string
+
+func (s *PackDataFieldLabels) init() PackDataFieldLabels {
+	m := *s
+	if m == nil {
+		m = map[string]string{}
+		*s = m
+	}
+	return m
+}
+
+type PackDataFieldType string
+
+const (
+	PackDataFieldTypeNumber  PackDataFieldType = "number"
+	PackDataFieldTypeTime    PackDataFieldType = "time"
+	PackDataFieldTypeString  PackDataFieldType = "string"
+	PackDataFieldTypeBoolean PackDataFieldType = "boolean"
+	PackDataFieldTypeOther   PackDataFieldType = "other"
+)
+
+// AllValues returns all PackDataFieldType values.
+func (PackDataFieldType) AllValues() []PackDataFieldType {
+	return []PackDataFieldType{
+		PackDataFieldTypeNumber,
+		PackDataFieldTypeTime,
+		PackDataFieldTypeString,
+		PackDataFieldTypeBoolean,
+		PackDataFieldTypeOther,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s PackDataFieldType) MarshalText() ([]byte, error) {
+	switch s {
+	case PackDataFieldTypeNumber:
+		return []byte(s), nil
+	case PackDataFieldTypeTime:
+		return []byte(s), nil
+	case PackDataFieldTypeString:
+		return []byte(s), nil
+	case PackDataFieldTypeBoolean:
+		return []byte(s), nil
+	case PackDataFieldTypeOther:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *PackDataFieldType) UnmarshalText(data []byte) error {
+	switch PackDataFieldType(data) {
+	case PackDataFieldTypeNumber:
+		*s = PackDataFieldTypeNumber
+		return nil
+	case PackDataFieldTypeTime:
+		*s = PackDataFieldTypeTime
+		return nil
+	case PackDataFieldTypeString:
+		*s = PackDataFieldTypeString
+		return nil
+	case PackDataFieldTypeBoolean:
+		*s = PackDataFieldTypeBoolean
+		return nil
+	case PackDataFieldTypeOther:
+		*s = PackDataFieldTypeOther
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Ref: #/components/schemas/PackDataFrame
+type PackDataFrame struct {
+	Name   OptString       `json:"name"`
+	Fields []PackDataField `json:"fields"`
+}
+
+// GetName returns the value of Name.
+func (s *PackDataFrame) GetName() OptString {
+	return s.Name
+}
+
+// GetFields returns the value of Fields.
+func (s *PackDataFrame) GetFields() []PackDataField {
+	return s.Fields
+}
+
+// SetName sets the value of Name.
+func (s *PackDataFrame) SetName(val OptString) {
+	s.Name = val
+}
+
+// SetFields sets the value of Fields.
+func (s *PackDataFrame) SetFields(val []PackDataField) {
+	s.Fields = val
 }
 
 // Ref: #/components/schemas/PackDiagnostic
@@ -21658,6 +24700,85 @@ func (s *PackFilesFiles) init() PackFilesFiles {
 	return m
 }
 
+// Ref: #/components/schemas/PackFrameBatch
+type PackFrameBatch struct {
+	Source PackSource `json:"source"`
+	// Empty means the source has no data unless a status is present.
+	Frames []PackDataFrame         `json:"frames"`
+	Status OptPackFrameBatchStatus `json:"status"`
+}
+
+// GetSource returns the value of Source.
+func (s *PackFrameBatch) GetSource() PackSource {
+	return s.Source
+}
+
+// GetFrames returns the value of Frames.
+func (s *PackFrameBatch) GetFrames() []PackDataFrame {
+	return s.Frames
+}
+
+// GetStatus returns the value of Status.
+func (s *PackFrameBatch) GetStatus() OptPackFrameBatchStatus {
+	return s.Status
+}
+
+// SetSource sets the value of Source.
+func (s *PackFrameBatch) SetSource(val PackSource) {
+	s.Source = val
+}
+
+// SetFrames sets the value of Frames.
+func (s *PackFrameBatch) SetFrames(val []PackDataFrame) {
+	s.Frames = val
+}
+
+// SetStatus sets the value of Status.
+func (s *PackFrameBatch) SetStatus(val OptPackFrameBatchStatus) {
+	s.Status = val
+}
+
+type PackFrameBatchStatus string
+
+const (
+	PackFrameBatchStatusUnavailable   PackFrameBatchStatus = "unavailable"
+	PackFrameBatchStatusLimitExceeded PackFrameBatchStatus = "limit_exceeded"
+)
+
+// AllValues returns all PackFrameBatchStatus values.
+func (PackFrameBatchStatus) AllValues() []PackFrameBatchStatus {
+	return []PackFrameBatchStatus{
+		PackFrameBatchStatusUnavailable,
+		PackFrameBatchStatusLimitExceeded,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s PackFrameBatchStatus) MarshalText() ([]byte, error) {
+	switch s {
+	case PackFrameBatchStatusUnavailable:
+		return []byte(s), nil
+	case PackFrameBatchStatusLimitExceeded:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *PackFrameBatchStatus) UnmarshalText(data []byte) error {
+	switch PackFrameBatchStatus(data) {
+	case PackFrameBatchStatusUnavailable:
+		*s = PackFrameBatchStatusUnavailable
+		return nil
+	case PackFrameBatchStatusLimitExceeded:
+		*s = PackFrameBatchStatusLimitExceeded
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 // Ref: #/components/schemas/PackInput
 type PackInput struct {
 	Key string `json:"key"`
@@ -21732,6 +24853,133 @@ func (s *PackKeyed) SetKey(val string) {
 // SetParams sets the value of Params.
 func (s *PackKeyed) SetParams(val []string) {
 	s.Params = val
+}
+
+// A machine's identity as its agent reports it (design §10.4): what the stand's fingerprint is
+// built of.
+// Ref: #/components/schemas/PackMachineFacts
+type PackMachineFacts struct {
+	Model          string  `json:"model"`
+	Vendor         string  `json:"vendor"`
+	Sockets        int     `json:"sockets"`
+	CoresPerSocket int     `json:"cores_per_socket"`
+	ThreadsPerCore int     `json:"threads_per_core"`
+	NumaNodes      int     `json:"numa_nodes"`
+	Vcpu           int     `json:"vcpu"`
+	RAMGB          float64 `json:"ram_gb"`
+	Kernel         string  `json:"kernel"`
+	SystemVendor   string  `json:"system_vendor"`
+	Virtualized    bool    `json:"virtualized"`
+}
+
+// GetModel returns the value of Model.
+func (s *PackMachineFacts) GetModel() string {
+	return s.Model
+}
+
+// GetVendor returns the value of Vendor.
+func (s *PackMachineFacts) GetVendor() string {
+	return s.Vendor
+}
+
+// GetSockets returns the value of Sockets.
+func (s *PackMachineFacts) GetSockets() int {
+	return s.Sockets
+}
+
+// GetCoresPerSocket returns the value of CoresPerSocket.
+func (s *PackMachineFacts) GetCoresPerSocket() int {
+	return s.CoresPerSocket
+}
+
+// GetThreadsPerCore returns the value of ThreadsPerCore.
+func (s *PackMachineFacts) GetThreadsPerCore() int {
+	return s.ThreadsPerCore
+}
+
+// GetNumaNodes returns the value of NumaNodes.
+func (s *PackMachineFacts) GetNumaNodes() int {
+	return s.NumaNodes
+}
+
+// GetVcpu returns the value of Vcpu.
+func (s *PackMachineFacts) GetVcpu() int {
+	return s.Vcpu
+}
+
+// GetRAMGB returns the value of RAMGB.
+func (s *PackMachineFacts) GetRAMGB() float64 {
+	return s.RAMGB
+}
+
+// GetKernel returns the value of Kernel.
+func (s *PackMachineFacts) GetKernel() string {
+	return s.Kernel
+}
+
+// GetSystemVendor returns the value of SystemVendor.
+func (s *PackMachineFacts) GetSystemVendor() string {
+	return s.SystemVendor
+}
+
+// GetVirtualized returns the value of Virtualized.
+func (s *PackMachineFacts) GetVirtualized() bool {
+	return s.Virtualized
+}
+
+// SetModel sets the value of Model.
+func (s *PackMachineFacts) SetModel(val string) {
+	s.Model = val
+}
+
+// SetVendor sets the value of Vendor.
+func (s *PackMachineFacts) SetVendor(val string) {
+	s.Vendor = val
+}
+
+// SetSockets sets the value of Sockets.
+func (s *PackMachineFacts) SetSockets(val int) {
+	s.Sockets = val
+}
+
+// SetCoresPerSocket sets the value of CoresPerSocket.
+func (s *PackMachineFacts) SetCoresPerSocket(val int) {
+	s.CoresPerSocket = val
+}
+
+// SetThreadsPerCore sets the value of ThreadsPerCore.
+func (s *PackMachineFacts) SetThreadsPerCore(val int) {
+	s.ThreadsPerCore = val
+}
+
+// SetNumaNodes sets the value of NumaNodes.
+func (s *PackMachineFacts) SetNumaNodes(val int) {
+	s.NumaNodes = val
+}
+
+// SetVcpu sets the value of Vcpu.
+func (s *PackMachineFacts) SetVcpu(val int) {
+	s.Vcpu = val
+}
+
+// SetRAMGB sets the value of RAMGB.
+func (s *PackMachineFacts) SetRAMGB(val float64) {
+	s.RAMGB = val
+}
+
+// SetKernel sets the value of Kernel.
+func (s *PackMachineFacts) SetKernel(val string) {
+	s.Kernel = val
+}
+
+// SetSystemVendor sets the value of SystemVendor.
+func (s *PackMachineFacts) SetSystemVendor(val string) {
+	s.SystemVendor = val
+}
+
+// SetVirtualized sets the value of Virtualized.
+func (s *PackMachineFacts) SetVirtualized(val bool) {
+	s.Virtualized = val
 }
 
 // Ref: #/components/schemas/PackManifest
@@ -21827,6 +25075,266 @@ func (s *PackManifestDeps) init() PackManifestDeps {
 		*s = m
 	}
 	return m
+}
+
+// Merged schema.
+// Ref: #/components/schemas/PackMatrix
+type PackMatrix struct {
+	Name        string           `json:"name"`
+	Description OptString        `json:"description"`
+	Presets     []uuid.UUID      `json:"presets"`
+	Axes        []PackMatrixAxis `json:"axes"`
+	ID          uuid.UUID        `json:"id"`
+	CreatedAt   time.Time        `json:"created_at"`
+	UpdatedAt   time.Time        `json:"updated_at"`
+}
+
+// GetName returns the value of Name.
+func (s *PackMatrix) GetName() string {
+	return s.Name
+}
+
+// GetDescription returns the value of Description.
+func (s *PackMatrix) GetDescription() OptString {
+	return s.Description
+}
+
+// GetPresets returns the value of Presets.
+func (s *PackMatrix) GetPresets() []uuid.UUID {
+	return s.Presets
+}
+
+// GetAxes returns the value of Axes.
+func (s *PackMatrix) GetAxes() []PackMatrixAxis {
+	return s.Axes
+}
+
+// GetID returns the value of ID.
+func (s *PackMatrix) GetID() uuid.UUID {
+	return s.ID
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *PackMatrix) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// GetUpdatedAt returns the value of UpdatedAt.
+func (s *PackMatrix) GetUpdatedAt() time.Time {
+	return s.UpdatedAt
+}
+
+// SetName sets the value of Name.
+func (s *PackMatrix) SetName(val string) {
+	s.Name = val
+}
+
+// SetDescription sets the value of Description.
+func (s *PackMatrix) SetDescription(val OptString) {
+	s.Description = val
+}
+
+// SetPresets sets the value of Presets.
+func (s *PackMatrix) SetPresets(val []uuid.UUID) {
+	s.Presets = val
+}
+
+// SetAxes sets the value of Axes.
+func (s *PackMatrix) SetAxes(val []PackMatrixAxis) {
+	s.Axes = val
+}
+
+// SetID sets the value of ID.
+func (s *PackMatrix) SetID(val uuid.UUID) {
+	s.ID = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *PackMatrix) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
+// SetUpdatedAt sets the value of UpdatedAt.
+func (s *PackMatrix) SetUpdatedAt(val time.Time) {
+	s.UpdatedAt = val
+}
+
+// Ref: #/components/schemas/PackMatrixAxis
+type PackMatrixAxis struct {
+	Input  string   `json:"input"`
+	Values []jx.Raw `json:"values"`
+}
+
+// GetInput returns the value of Input.
+func (s *PackMatrixAxis) GetInput() string {
+	return s.Input
+}
+
+// GetValues returns the value of Values.
+func (s *PackMatrixAxis) GetValues() []jx.Raw {
+	return s.Values
+}
+
+// SetInput sets the value of Input.
+func (s *PackMatrixAxis) SetInput(val string) {
+	s.Input = val
+}
+
+// SetValues sets the value of Values.
+func (s *PackMatrixAxis) SetValues(val []jx.Raw) {
+	s.Values = val
+}
+
+// Ref: #/components/schemas/PackMatrixCell
+type PackMatrixCell struct {
+	Index         int                  `json:"index"`
+	PresetID      uuid.UUID            `json:"preset_id"`
+	Inputs        PackMatrixCellInputs `json:"inputs"`
+	Test          OptString            `json:"test"`
+	ClosureSHA256 OptString            `json:"closure_sha256"`
+	RunID         OptUUID              `json:"run_id"`
+	// Machine-readable reason the cell cannot start.
+	Refusal OptString `json:"refusal"`
+}
+
+// GetIndex returns the value of Index.
+func (s *PackMatrixCell) GetIndex() int {
+	return s.Index
+}
+
+// GetPresetID returns the value of PresetID.
+func (s *PackMatrixCell) GetPresetID() uuid.UUID {
+	return s.PresetID
+}
+
+// GetInputs returns the value of Inputs.
+func (s *PackMatrixCell) GetInputs() PackMatrixCellInputs {
+	return s.Inputs
+}
+
+// GetTest returns the value of Test.
+func (s *PackMatrixCell) GetTest() OptString {
+	return s.Test
+}
+
+// GetClosureSHA256 returns the value of ClosureSHA256.
+func (s *PackMatrixCell) GetClosureSHA256() OptString {
+	return s.ClosureSHA256
+}
+
+// GetRunID returns the value of RunID.
+func (s *PackMatrixCell) GetRunID() OptUUID {
+	return s.RunID
+}
+
+// GetRefusal returns the value of Refusal.
+func (s *PackMatrixCell) GetRefusal() OptString {
+	return s.Refusal
+}
+
+// SetIndex sets the value of Index.
+func (s *PackMatrixCell) SetIndex(val int) {
+	s.Index = val
+}
+
+// SetPresetID sets the value of PresetID.
+func (s *PackMatrixCell) SetPresetID(val uuid.UUID) {
+	s.PresetID = val
+}
+
+// SetInputs sets the value of Inputs.
+func (s *PackMatrixCell) SetInputs(val PackMatrixCellInputs) {
+	s.Inputs = val
+}
+
+// SetTest sets the value of Test.
+func (s *PackMatrixCell) SetTest(val OptString) {
+	s.Test = val
+}
+
+// SetClosureSHA256 sets the value of ClosureSHA256.
+func (s *PackMatrixCell) SetClosureSHA256(val OptString) {
+	s.ClosureSHA256 = val
+}
+
+// SetRunID sets the value of RunID.
+func (s *PackMatrixCell) SetRunID(val OptUUID) {
+	s.RunID = val
+}
+
+// SetRefusal sets the value of Refusal.
+func (s *PackMatrixCell) SetRefusal(val OptString) {
+	s.Refusal = val
+}
+
+type PackMatrixCellInputs map[string]jx.Raw
+
+func (s *PackMatrixCellInputs) init() PackMatrixCellInputs {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Ref: #/components/schemas/PackMatrixRun
+type PackMatrixRun struct {
+	ID        uuid.UUID        `json:"id"`
+	MatrixID  uuid.UUID        `json:"matrix_id"`
+	Name      string           `json:"name"`
+	Cells     []PackMatrixCell `json:"cells"`
+	CreatedAt time.Time        `json:"created_at"`
+}
+
+// GetID returns the value of ID.
+func (s *PackMatrixRun) GetID() uuid.UUID {
+	return s.ID
+}
+
+// GetMatrixID returns the value of MatrixID.
+func (s *PackMatrixRun) GetMatrixID() uuid.UUID {
+	return s.MatrixID
+}
+
+// GetName returns the value of Name.
+func (s *PackMatrixRun) GetName() string {
+	return s.Name
+}
+
+// GetCells returns the value of Cells.
+func (s *PackMatrixRun) GetCells() []PackMatrixCell {
+	return s.Cells
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *PackMatrixRun) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// SetID sets the value of ID.
+func (s *PackMatrixRun) SetID(val uuid.UUID) {
+	s.ID = val
+}
+
+// SetMatrixID sets the value of MatrixID.
+func (s *PackMatrixRun) SetMatrixID(val uuid.UUID) {
+	s.MatrixID = val
+}
+
+// SetName sets the value of Name.
+func (s *PackMatrixRun) SetName(val string) {
+	s.Name = val
+}
+
+// SetCells sets the value of Cells.
+func (s *PackMatrixRun) SetCells(val []PackMatrixCell) {
+	s.Cells = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *PackMatrixRun) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
 }
 
 // Ref: #/components/schemas/PackMeasure
@@ -21960,8 +25468,10 @@ type PackPackage struct {
 	Name  string    `json:"name"`
 	Scope PackScope `json:"scope"`
 	// The newest release (never a pre-release); empty when there is none.
-	Latest   string               `json:"latest"`
-	Versions []PackVersionSummary `json:"versions"`
+	Latest string `json:"latest"`
+	// The latest release's description (pack.star description=); empty when none.
+	Description OptString            `json:"description"`
+	Versions    []PackVersionSummary `json:"versions"`
 }
 
 // GetOwner returns the value of Owner.
@@ -21982,6 +25492,11 @@ func (s *PackPackage) GetScope() PackScope {
 // GetLatest returns the value of Latest.
 func (s *PackPackage) GetLatest() string {
 	return s.Latest
+}
+
+// GetDescription returns the value of Description.
+func (s *PackPackage) GetDescription() OptString {
+	return s.Description
 }
 
 // GetVersions returns the value of Versions.
@@ -22009,9 +25524,84 @@ func (s *PackPackage) SetLatest(val string) {
 	s.Latest = val
 }
 
+// SetDescription sets the value of Description.
+func (s *PackPackage) SetDescription(val OptString) {
+	s.Description = val
+}
+
 // SetVersions sets the value of Versions.
 func (s *PackPackage) SetVersions(val []PackVersionSummary) {
 	s.Versions = val
+}
+
+// Ref: #/components/schemas/PackPageLocals
+type PackPageLocals struct {
+	Input OptPackPageLocalsInput `json:"input"`
+	Label OptPackPageLocalsLabel `json:"label"`
+	Step  OptPackPageLocalsStep  `json:"step"`
+}
+
+// GetInput returns the value of Input.
+func (s *PackPageLocals) GetInput() OptPackPageLocalsInput {
+	return s.Input
+}
+
+// GetLabel returns the value of Label.
+func (s *PackPageLocals) GetLabel() OptPackPageLocalsLabel {
+	return s.Label
+}
+
+// GetStep returns the value of Step.
+func (s *PackPageLocals) GetStep() OptPackPageLocalsStep {
+	return s.Step
+}
+
+// SetInput sets the value of Input.
+func (s *PackPageLocals) SetInput(val OptPackPageLocalsInput) {
+	s.Input = val
+}
+
+// SetLabel sets the value of Label.
+func (s *PackPageLocals) SetLabel(val OptPackPageLocalsLabel) {
+	s.Label = val
+}
+
+// SetStep sets the value of Step.
+func (s *PackPageLocals) SetStep(val OptPackPageLocalsStep) {
+	s.Step = val
+}
+
+type PackPageLocalsInput map[string]string
+
+func (s *PackPageLocalsInput) init() PackPageLocalsInput {
+	m := *s
+	if m == nil {
+		m = map[string]string{}
+		*s = m
+	}
+	return m
+}
+
+type PackPageLocalsLabel map[string]string
+
+func (s *PackPageLocalsLabel) init() PackPageLocalsLabel {
+	m := *s
+	if m == nil {
+		m = map[string]string{}
+		*s = m
+	}
+	return m
+}
+
+type PackPageLocalsStep map[string]string
+
+func (s *PackPageLocalsStep) init() PackPageLocalsStep {
+	m := *s
+	if m == nil {
+		m = map[string]string{}
+		*s = m
+	}
+	return m
 }
 
 // Ref: #/components/schemas/PackPinnedModule
@@ -22178,6 +25768,897 @@ func (s *PackPublishResult) SetTests(val []PackTestCase) {
 	s.Tests = val
 }
 
+// Merged schema.
+// Ref: #/components/schemas/PackQuery
+type PackQuery struct {
+	Name        string        `json:"name"`
+	Description OptString     `json:"description"`
+	Spec        PackQuerySpec `json:"spec"`
+	ID          uuid.UUID     `json:"id"`
+	CreatedAt   time.Time     `json:"created_at"`
+	UpdatedAt   time.Time     `json:"updated_at"`
+}
+
+// GetName returns the value of Name.
+func (s *PackQuery) GetName() string {
+	return s.Name
+}
+
+// GetDescription returns the value of Description.
+func (s *PackQuery) GetDescription() OptString {
+	return s.Description
+}
+
+// GetSpec returns the value of Spec.
+func (s *PackQuery) GetSpec() PackQuerySpec {
+	return s.Spec
+}
+
+// GetID returns the value of ID.
+func (s *PackQuery) GetID() uuid.UUID {
+	return s.ID
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *PackQuery) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// GetUpdatedAt returns the value of UpdatedAt.
+func (s *PackQuery) GetUpdatedAt() time.Time {
+	return s.UpdatedAt
+}
+
+// SetName sets the value of Name.
+func (s *PackQuery) SetName(val string) {
+	s.Name = val
+}
+
+// SetDescription sets the value of Description.
+func (s *PackQuery) SetDescription(val OptString) {
+	s.Description = val
+}
+
+// SetSpec sets the value of Spec.
+func (s *PackQuery) SetSpec(val PackQuerySpec) {
+	s.Spec = val
+}
+
+// SetID sets the value of ID.
+func (s *PackQuery) SetID(val uuid.UUID) {
+	s.ID = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *PackQuery) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
+// SetUpdatedAt sets the value of UpdatedAt.
+func (s *PackQuery) SetUpdatedAt(val time.Time) {
+	s.UpdatedAt = val
+}
+
+// Ref: #/components/schemas/PackQueryCatalog
+type PackQueryCatalog struct {
+	Measure PackQueryMeasure `json:"measure"`
+	// The launch inputs the rows carry.
+	Inputs []string `json:"inputs"`
+	// The labels the rows carry.
+	Labels []string               `json:"labels"`
+	Values PackQueryCatalogValues `json:"values"`
+	// A dimension had more values than are listed.
+	Truncated OptBool `json:"truncated"`
+}
+
+// GetMeasure returns the value of Measure.
+func (s *PackQueryCatalog) GetMeasure() PackQueryMeasure {
+	return s.Measure
+}
+
+// GetInputs returns the value of Inputs.
+func (s *PackQueryCatalog) GetInputs() []string {
+	return s.Inputs
+}
+
+// GetLabels returns the value of Labels.
+func (s *PackQueryCatalog) GetLabels() []string {
+	return s.Labels
+}
+
+// GetValues returns the value of Values.
+func (s *PackQueryCatalog) GetValues() PackQueryCatalogValues {
+	return s.Values
+}
+
+// GetTruncated returns the value of Truncated.
+func (s *PackQueryCatalog) GetTruncated() OptBool {
+	return s.Truncated
+}
+
+// SetMeasure sets the value of Measure.
+func (s *PackQueryCatalog) SetMeasure(val PackQueryMeasure) {
+	s.Measure = val
+}
+
+// SetInputs sets the value of Inputs.
+func (s *PackQueryCatalog) SetInputs(val []string) {
+	s.Inputs = val
+}
+
+// SetLabels sets the value of Labels.
+func (s *PackQueryCatalog) SetLabels(val []string) {
+	s.Labels = val
+}
+
+// SetValues sets the value of Values.
+func (s *PackQueryCatalog) SetValues(val PackQueryCatalogValues) {
+	s.Values = val
+}
+
+// SetTruncated sets the value of Truncated.
+func (s *PackQueryCatalog) SetTruncated(val OptBool) {
+	s.Truncated = val
+}
+
+type PackQueryCatalogValues map[string][]PackQueryValue
+
+func (s *PackQueryCatalogValues) init() PackQueryCatalogValues {
+	m := *s
+	if m == nil {
+		m = map[string][]PackQueryValue{}
+		*s = m
+	}
+	return m
+}
+
+// Ref: #/components/schemas/PackQueryGroup
+type PackQueryGroup struct {
+	// The group's value under each of the query's columns.
+	Key PackQueryGroupKey `json:"key"`
+	// The aggregate of the group's values.
+	Value     float64   `json:"value"`
+	Median    float64   `json:"median"`
+	Runs      int       `json:"runs"`
+	LastRunAt time.Time `json:"last_run_at"`
+	// The run that holds the value.
+	RunID uuid.UUID `json:"run_id"`
+}
+
+// GetKey returns the value of Key.
+func (s *PackQueryGroup) GetKey() PackQueryGroupKey {
+	return s.Key
+}
+
+// GetValue returns the value of Value.
+func (s *PackQueryGroup) GetValue() float64 {
+	return s.Value
+}
+
+// GetMedian returns the value of Median.
+func (s *PackQueryGroup) GetMedian() float64 {
+	return s.Median
+}
+
+// GetRuns returns the value of Runs.
+func (s *PackQueryGroup) GetRuns() int {
+	return s.Runs
+}
+
+// GetLastRunAt returns the value of LastRunAt.
+func (s *PackQueryGroup) GetLastRunAt() time.Time {
+	return s.LastRunAt
+}
+
+// GetRunID returns the value of RunID.
+func (s *PackQueryGroup) GetRunID() uuid.UUID {
+	return s.RunID
+}
+
+// SetKey sets the value of Key.
+func (s *PackQueryGroup) SetKey(val PackQueryGroupKey) {
+	s.Key = val
+}
+
+// SetValue sets the value of Value.
+func (s *PackQueryGroup) SetValue(val float64) {
+	s.Value = val
+}
+
+// SetMedian sets the value of Median.
+func (s *PackQueryGroup) SetMedian(val float64) {
+	s.Median = val
+}
+
+// SetRuns sets the value of Runs.
+func (s *PackQueryGroup) SetRuns(val int) {
+	s.Runs = val
+}
+
+// SetLastRunAt sets the value of LastRunAt.
+func (s *PackQueryGroup) SetLastRunAt(val time.Time) {
+	s.LastRunAt = val
+}
+
+// SetRunID sets the value of RunID.
+func (s *PackQueryGroup) SetRunID(val uuid.UUID) {
+	s.RunID = val
+}
+
+// The group's value under each of the query's columns.
+type PackQueryGroupKey map[string]string
+
+func (s *PackQueryGroupKey) init() PackQueryGroupKey {
+	m := *s
+	if m == nil {
+		m = map[string]string{}
+		*s = m
+	}
+	return m
+}
+
+// Ref: #/components/schemas/PackQueryList
+type PackQueryList struct {
+	Items []PackQuery `json:"items"`
+}
+
+// GetItems returns the value of Items.
+func (s *PackQueryList) GetItems() []PackQuery {
+	return s.Items
+}
+
+// SetItems sets the value of Items.
+func (s *PackQueryList) SetItems(val []PackQuery) {
+	s.Items = val
+}
+
+// Ref: #/components/schemas/PackQueryLook
+type PackQueryLook struct {
+	Measure string              `json:"measure"`
+	Test    OptString           `json:"test"`
+	Window  PackQueryLookWindow `json:"window"`
+	// The query's columns and its filters' dimensions, at most six.
+	Dimensions []string `json:"dimensions"`
+}
+
+// GetMeasure returns the value of Measure.
+func (s *PackQueryLook) GetMeasure() string {
+	return s.Measure
+}
+
+// GetTest returns the value of Test.
+func (s *PackQueryLook) GetTest() OptString {
+	return s.Test
+}
+
+// GetWindow returns the value of Window.
+func (s *PackQueryLook) GetWindow() PackQueryLookWindow {
+	return s.Window
+}
+
+// GetDimensions returns the value of Dimensions.
+func (s *PackQueryLook) GetDimensions() []string {
+	return s.Dimensions
+}
+
+// SetMeasure sets the value of Measure.
+func (s *PackQueryLook) SetMeasure(val string) {
+	s.Measure = val
+}
+
+// SetTest sets the value of Test.
+func (s *PackQueryLook) SetTest(val OptString) {
+	s.Test = val
+}
+
+// SetWindow sets the value of Window.
+func (s *PackQueryLook) SetWindow(val PackQueryLookWindow) {
+	s.Window = val
+}
+
+// SetDimensions sets the value of Dimensions.
+func (s *PackQueryLook) SetDimensions(val []string) {
+	s.Dimensions = val
+}
+
+type PackQueryLookWindow string
+
+const (
+	PackQueryLookWindow7d  PackQueryLookWindow = "7d"
+	PackQueryLookWindow30d PackQueryLookWindow = "30d"
+	PackQueryLookWindow90d PackQueryLookWindow = "90d"
+	PackQueryLookWindow1y  PackQueryLookWindow = "1y"
+	PackQueryLookWindowAll PackQueryLookWindow = "all"
+)
+
+// AllValues returns all PackQueryLookWindow values.
+func (PackQueryLookWindow) AllValues() []PackQueryLookWindow {
+	return []PackQueryLookWindow{
+		PackQueryLookWindow7d,
+		PackQueryLookWindow30d,
+		PackQueryLookWindow90d,
+		PackQueryLookWindow1y,
+		PackQueryLookWindowAll,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s PackQueryLookWindow) MarshalText() ([]byte, error) {
+	switch s {
+	case PackQueryLookWindow7d:
+		return []byte(s), nil
+	case PackQueryLookWindow30d:
+		return []byte(s), nil
+	case PackQueryLookWindow90d:
+		return []byte(s), nil
+	case PackQueryLookWindow1y:
+		return []byte(s), nil
+	case PackQueryLookWindowAll:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *PackQueryLookWindow) UnmarshalText(data []byte) error {
+	switch PackQueryLookWindow(data) {
+	case PackQueryLookWindow7d:
+		*s = PackQueryLookWindow7d
+		return nil
+	case PackQueryLookWindow30d:
+		*s = PackQueryLookWindow30d
+		return nil
+	case PackQueryLookWindow90d:
+		*s = PackQueryLookWindow90d
+		return nil
+	case PackQueryLookWindow1y:
+		*s = PackQueryLookWindow1y
+		return nil
+	case PackQueryLookWindowAll:
+		*s = PackQueryLookWindowAll
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Ref: #/components/schemas/PackQueryMeasure
+type PackQueryMeasure struct {
+	Measure string `json:"measure"`
+	// A test that recorded the measure.
+	Test   string                    `json:"test"`
+	Unit   OptString                 `json:"unit"`
+	Better OptPackQueryMeasureBetter `json:"better"`
+	// The recorded rows behind the measure.
+	Rows int `json:"rows"`
+}
+
+// GetMeasure returns the value of Measure.
+func (s *PackQueryMeasure) GetMeasure() string {
+	return s.Measure
+}
+
+// GetTest returns the value of Test.
+func (s *PackQueryMeasure) GetTest() string {
+	return s.Test
+}
+
+// GetUnit returns the value of Unit.
+func (s *PackQueryMeasure) GetUnit() OptString {
+	return s.Unit
+}
+
+// GetBetter returns the value of Better.
+func (s *PackQueryMeasure) GetBetter() OptPackQueryMeasureBetter {
+	return s.Better
+}
+
+// GetRows returns the value of Rows.
+func (s *PackQueryMeasure) GetRows() int {
+	return s.Rows
+}
+
+// SetMeasure sets the value of Measure.
+func (s *PackQueryMeasure) SetMeasure(val string) {
+	s.Measure = val
+}
+
+// SetTest sets the value of Test.
+func (s *PackQueryMeasure) SetTest(val string) {
+	s.Test = val
+}
+
+// SetUnit sets the value of Unit.
+func (s *PackQueryMeasure) SetUnit(val OptString) {
+	s.Unit = val
+}
+
+// SetBetter sets the value of Better.
+func (s *PackQueryMeasure) SetBetter(val OptPackQueryMeasureBetter) {
+	s.Better = val
+}
+
+// SetRows sets the value of Rows.
+func (s *PackQueryMeasure) SetRows(val int) {
+	s.Rows = val
+}
+
+type PackQueryMeasureBetter string
+
+const (
+	PackQueryMeasureBetterHigher PackQueryMeasureBetter = "higher"
+	PackQueryMeasureBetterLower  PackQueryMeasureBetter = "lower"
+)
+
+// AllValues returns all PackQueryMeasureBetter values.
+func (PackQueryMeasureBetter) AllValues() []PackQueryMeasureBetter {
+	return []PackQueryMeasureBetter{
+		PackQueryMeasureBetterHigher,
+		PackQueryMeasureBetterLower,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s PackQueryMeasureBetter) MarshalText() ([]byte, error) {
+	switch s {
+	case PackQueryMeasureBetterHigher:
+		return []byte(s), nil
+	case PackQueryMeasureBetterLower:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *PackQueryMeasureBetter) UnmarshalText(data []byte) error {
+	switch PackQueryMeasureBetter(data) {
+	case PackQueryMeasureBetterHigher:
+		*s = PackQueryMeasureBetterHigher
+		return nil
+	case PackQueryMeasureBetterLower:
+		*s = PackQueryMeasureBetterLower
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Ref: #/components/schemas/PackQueryResult
+type PackQueryResult struct {
+	Measure   string                   `json:"measure"`
+	Test      OptString                `json:"test"`
+	Unit      OptString                `json:"unit"`
+	Better    OptPackQueryResultBetter `json:"better"`
+	Aggregate PackQueryResultAggregate `json:"aggregate"`
+	Columns   []string                 `json:"columns"`
+	Rows      []PackQueryGroup         `json:"rows"`
+}
+
+// GetMeasure returns the value of Measure.
+func (s *PackQueryResult) GetMeasure() string {
+	return s.Measure
+}
+
+// GetTest returns the value of Test.
+func (s *PackQueryResult) GetTest() OptString {
+	return s.Test
+}
+
+// GetUnit returns the value of Unit.
+func (s *PackQueryResult) GetUnit() OptString {
+	return s.Unit
+}
+
+// GetBetter returns the value of Better.
+func (s *PackQueryResult) GetBetter() OptPackQueryResultBetter {
+	return s.Better
+}
+
+// GetAggregate returns the value of Aggregate.
+func (s *PackQueryResult) GetAggregate() PackQueryResultAggregate {
+	return s.Aggregate
+}
+
+// GetColumns returns the value of Columns.
+func (s *PackQueryResult) GetColumns() []string {
+	return s.Columns
+}
+
+// GetRows returns the value of Rows.
+func (s *PackQueryResult) GetRows() []PackQueryGroup {
+	return s.Rows
+}
+
+// SetMeasure sets the value of Measure.
+func (s *PackQueryResult) SetMeasure(val string) {
+	s.Measure = val
+}
+
+// SetTest sets the value of Test.
+func (s *PackQueryResult) SetTest(val OptString) {
+	s.Test = val
+}
+
+// SetUnit sets the value of Unit.
+func (s *PackQueryResult) SetUnit(val OptString) {
+	s.Unit = val
+}
+
+// SetBetter sets the value of Better.
+func (s *PackQueryResult) SetBetter(val OptPackQueryResultBetter) {
+	s.Better = val
+}
+
+// SetAggregate sets the value of Aggregate.
+func (s *PackQueryResult) SetAggregate(val PackQueryResultAggregate) {
+	s.Aggregate = val
+}
+
+// SetColumns sets the value of Columns.
+func (s *PackQueryResult) SetColumns(val []string) {
+	s.Columns = val
+}
+
+// SetRows sets the value of Rows.
+func (s *PackQueryResult) SetRows(val []PackQueryGroup) {
+	s.Rows = val
+}
+
+type PackQueryResultAggregate string
+
+const (
+	PackQueryResultAggregateBest   PackQueryResultAggregate = "best"
+	PackQueryResultAggregateMedian PackQueryResultAggregate = "median"
+	PackQueryResultAggregateLatest PackQueryResultAggregate = "latest"
+)
+
+// AllValues returns all PackQueryResultAggregate values.
+func (PackQueryResultAggregate) AllValues() []PackQueryResultAggregate {
+	return []PackQueryResultAggregate{
+		PackQueryResultAggregateBest,
+		PackQueryResultAggregateMedian,
+		PackQueryResultAggregateLatest,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s PackQueryResultAggregate) MarshalText() ([]byte, error) {
+	switch s {
+	case PackQueryResultAggregateBest:
+		return []byte(s), nil
+	case PackQueryResultAggregateMedian:
+		return []byte(s), nil
+	case PackQueryResultAggregateLatest:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *PackQueryResultAggregate) UnmarshalText(data []byte) error {
+	switch PackQueryResultAggregate(data) {
+	case PackQueryResultAggregateBest:
+		*s = PackQueryResultAggregateBest
+		return nil
+	case PackQueryResultAggregateMedian:
+		*s = PackQueryResultAggregateMedian
+		return nil
+	case PackQueryResultAggregateLatest:
+		*s = PackQueryResultAggregateLatest
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type PackQueryResultBetter string
+
+const (
+	PackQueryResultBetterHigher PackQueryResultBetter = "higher"
+	PackQueryResultBetterLower  PackQueryResultBetter = "lower"
+)
+
+// AllValues returns all PackQueryResultBetter values.
+func (PackQueryResultBetter) AllValues() []PackQueryResultBetter {
+	return []PackQueryResultBetter{
+		PackQueryResultBetterHigher,
+		PackQueryResultBetterLower,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s PackQueryResultBetter) MarshalText() ([]byte, error) {
+	switch s {
+	case PackQueryResultBetterHigher:
+		return []byte(s), nil
+	case PackQueryResultBetterLower:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *PackQueryResultBetter) UnmarshalText(data []byte) error {
+	switch PackQueryResultBetter(data) {
+	case PackQueryResultBetterHigher:
+		*s = PackQueryResultBetterHigher
+		return nil
+	case PackQueryResultBetterLower:
+		*s = PackQueryResultBetterLower
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Ref: #/components/schemas/PackQuerySpec
+type PackQuerySpec struct {
+	// The measure the answer is built of.
+	Measure string `json:"measure"`
+	// Only the runs of this test.
+	Test      OptString              `json:"test"`
+	Aggregate PackQuerySpecAggregate `json:"aggregate"`
+	// The runs recorded inside the window.
+	Window PackQuerySpecWindow `json:"window"`
+	// The dimensions each answer row is one combination of, in the order the columns show them. A
+	// dimension is a fact of the run — `test`, `pack`, `version`, `class`, `hardware`, `origin`,
+	// `provider`, `region` —, a label the measure recorded (`label.<key>`) or a launch input that is
+	// no secret (`input.<key>`).
+	Rows []string `json:"rows"`
+	// The filters: a dimension and the values it may take. A run without the fact is left out.
+	Where OptPackQuerySpecWhere `json:"where"`
+}
+
+// GetMeasure returns the value of Measure.
+func (s *PackQuerySpec) GetMeasure() string {
+	return s.Measure
+}
+
+// GetTest returns the value of Test.
+func (s *PackQuerySpec) GetTest() OptString {
+	return s.Test
+}
+
+// GetAggregate returns the value of Aggregate.
+func (s *PackQuerySpec) GetAggregate() PackQuerySpecAggregate {
+	return s.Aggregate
+}
+
+// GetWindow returns the value of Window.
+func (s *PackQuerySpec) GetWindow() PackQuerySpecWindow {
+	return s.Window
+}
+
+// GetRows returns the value of Rows.
+func (s *PackQuerySpec) GetRows() []string {
+	return s.Rows
+}
+
+// GetWhere returns the value of Where.
+func (s *PackQuerySpec) GetWhere() OptPackQuerySpecWhere {
+	return s.Where
+}
+
+// SetMeasure sets the value of Measure.
+func (s *PackQuerySpec) SetMeasure(val string) {
+	s.Measure = val
+}
+
+// SetTest sets the value of Test.
+func (s *PackQuerySpec) SetTest(val OptString) {
+	s.Test = val
+}
+
+// SetAggregate sets the value of Aggregate.
+func (s *PackQuerySpec) SetAggregate(val PackQuerySpecAggregate) {
+	s.Aggregate = val
+}
+
+// SetWindow sets the value of Window.
+func (s *PackQuerySpec) SetWindow(val PackQuerySpecWindow) {
+	s.Window = val
+}
+
+// SetRows sets the value of Rows.
+func (s *PackQuerySpec) SetRows(val []string) {
+	s.Rows = val
+}
+
+// SetWhere sets the value of Where.
+func (s *PackQuerySpec) SetWhere(val OptPackQuerySpecWhere) {
+	s.Where = val
+}
+
+type PackQuerySpecAggregate string
+
+const (
+	PackQuerySpecAggregateBest   PackQuerySpecAggregate = "best"
+	PackQuerySpecAggregateMedian PackQuerySpecAggregate = "median"
+	PackQuerySpecAggregateLatest PackQuerySpecAggregate = "latest"
+)
+
+// AllValues returns all PackQuerySpecAggregate values.
+func (PackQuerySpecAggregate) AllValues() []PackQuerySpecAggregate {
+	return []PackQuerySpecAggregate{
+		PackQuerySpecAggregateBest,
+		PackQuerySpecAggregateMedian,
+		PackQuerySpecAggregateLatest,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s PackQuerySpecAggregate) MarshalText() ([]byte, error) {
+	switch s {
+	case PackQuerySpecAggregateBest:
+		return []byte(s), nil
+	case PackQuerySpecAggregateMedian:
+		return []byte(s), nil
+	case PackQuerySpecAggregateLatest:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *PackQuerySpecAggregate) UnmarshalText(data []byte) error {
+	switch PackQuerySpecAggregate(data) {
+	case PackQuerySpecAggregateBest:
+		*s = PackQuerySpecAggregateBest
+		return nil
+	case PackQuerySpecAggregateMedian:
+		*s = PackQuerySpecAggregateMedian
+		return nil
+	case PackQuerySpecAggregateLatest:
+		*s = PackQuerySpecAggregateLatest
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The filters: a dimension and the values it may take. A run without the fact is left out.
+type PackQuerySpecWhere map[string][]string
+
+func (s *PackQuerySpecWhere) init() PackQuerySpecWhere {
+	m := *s
+	if m == nil {
+		m = map[string][]string{}
+		*s = m
+	}
+	return m
+}
+
+// The runs recorded inside the window.
+type PackQuerySpecWindow string
+
+const (
+	PackQuerySpecWindow7d  PackQuerySpecWindow = "7d"
+	PackQuerySpecWindow30d PackQuerySpecWindow = "30d"
+	PackQuerySpecWindow90d PackQuerySpecWindow = "90d"
+	PackQuerySpecWindow1y  PackQuerySpecWindow = "1y"
+	PackQuerySpecWindowAll PackQuerySpecWindow = "all"
+)
+
+// AllValues returns all PackQuerySpecWindow values.
+func (PackQuerySpecWindow) AllValues() []PackQuerySpecWindow {
+	return []PackQuerySpecWindow{
+		PackQuerySpecWindow7d,
+		PackQuerySpecWindow30d,
+		PackQuerySpecWindow90d,
+		PackQuerySpecWindow1y,
+		PackQuerySpecWindowAll,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s PackQuerySpecWindow) MarshalText() ([]byte, error) {
+	switch s {
+	case PackQuerySpecWindow7d:
+		return []byte(s), nil
+	case PackQuerySpecWindow30d:
+		return []byte(s), nil
+	case PackQuerySpecWindow90d:
+		return []byte(s), nil
+	case PackQuerySpecWindow1y:
+		return []byte(s), nil
+	case PackQuerySpecWindowAll:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *PackQuerySpecWindow) UnmarshalText(data []byte) error {
+	switch PackQuerySpecWindow(data) {
+	case PackQuerySpecWindow7d:
+		*s = PackQuerySpecWindow7d
+		return nil
+	case PackQuerySpecWindow30d:
+		*s = PackQuerySpecWindow30d
+		return nil
+	case PackQuerySpecWindow90d:
+		*s = PackQuerySpecWindow90d
+		return nil
+	case PackQuerySpecWindow1y:
+		*s = PackQuerySpecWindow1y
+		return nil
+	case PackQuerySpecWindowAll:
+		*s = PackQuerySpecWindowAll
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Ref: #/components/schemas/PackQueryValue
+type PackQueryValue struct {
+	Value string `json:"value"`
+	Rows  int    `json:"rows"`
+}
+
+// GetValue returns the value of Value.
+func (s *PackQueryValue) GetValue() string {
+	return s.Value
+}
+
+// GetRows returns the value of Rows.
+func (s *PackQueryValue) GetRows() int {
+	return s.Rows
+}
+
+// SetValue sets the value of Value.
+func (s *PackQueryValue) SetValue(val string) {
+	s.Value = val
+}
+
+// SetRows sets the value of Rows.
+func (s *PackQueryValue) SetRows(val int) {
+	s.Rows = val
+}
+
+// Ref: #/components/schemas/PackQueryWrite
+type PackQueryWrite struct {
+	Name        string        `json:"name"`
+	Description OptString     `json:"description"`
+	Spec        PackQuerySpec `json:"spec"`
+}
+
+// GetName returns the value of Name.
+func (s *PackQueryWrite) GetName() string {
+	return s.Name
+}
+
+// GetDescription returns the value of Description.
+func (s *PackQueryWrite) GetDescription() OptString {
+	return s.Description
+}
+
+// GetSpec returns the value of Spec.
+func (s *PackQueryWrite) GetSpec() PackQuerySpec {
+	return s.Spec
+}
+
+// SetName sets the value of Name.
+func (s *PackQueryWrite) SetName(val string) {
+	s.Name = val
+}
+
+// SetDescription sets the value of Description.
+func (s *PackQueryWrite) SetDescription(val OptString) {
+	s.Description = val
+}
+
+// SetSpec sets the value of Spec.
+func (s *PackQueryWrite) SetSpec(val PackQuerySpec) {
+	s.Spec = val
+}
+
 // Ref: #/components/schemas/PackRank
 type PackRank struct {
 	Key       string            `json:"key"`
@@ -22285,6 +26766,482 @@ func (s *PackRankAggregate) UnmarshalText(data []byte) error {
 	}
 }
 
+// Ref: #/components/schemas/PackRatingEntry
+type PackRatingEntry struct {
+	// Place inside the entry's table.
+	Rank int `json:"rank"`
+	// Stable opaque key for the comparison table.
+	TableID string `json:"table_id"`
+	// Values of the declared hardware partitions.
+	Partition PackRatingEntryPartition `json:"partition"`
+	// Owner/name@version of the release the run pinned.
+	Pack string `json:"pack"`
+	Test string `json:"test"`
+	// The rank declaration's key.
+	Key       string                   `json:"key"`
+	Measure   string                   `json:"measure"`
+	Aggregate PackRatingEntryAggregate `json:"aggregate"`
+	Unit      string                   `json:"unit"`
+	Better    PackRatingEntryBetter    `json:"better"`
+	// The aggregate of the table's runs in the period; run_id is the run that holds it.
+	Value float64 `json:"value"`
+	// The median of the table's runs in the period.
+	Median float64 `json:"median"`
+	// Runs behind the entry in the period.
+	Runs      int       `json:"runs"`
+	LastRunAt time.Time `json:"last_run_at"`
+	RunID     uuid.UUID `json:"run_id"`
+	// When the run holding the value finished.
+	RunAt time.Time `json:"run_at"`
+	// Effective hardware class of the run (`hw_class`).
+	Class OptString `json:"class"`
+	// Hardware fingerprint (`hw_fingerprint`).
+	Hardware OptString             `json:"hardware"`
+	Origin   PackRatingEntryOrigin `json:"origin"`
+	Provider OptString             `json:"provider"`
+	Region   OptString             `json:"region"`
+	// The recorded row's own labels (the measure's `by`).
+	Labels PackRatingEntryLabels `json:"labels"`
+	// The compare_by inputs and labels with the values they had at the run; an input the launch left
+	// unset shows its declared default.
+	Compare PackRatingEntryCompare `json:"compare"`
+	// Public name of the tenant that ran it; the global rating only.
+	TenantName OptString `json:"tenant_name"`
+}
+
+// GetRank returns the value of Rank.
+func (s *PackRatingEntry) GetRank() int {
+	return s.Rank
+}
+
+// GetTableID returns the value of TableID.
+func (s *PackRatingEntry) GetTableID() string {
+	return s.TableID
+}
+
+// GetPartition returns the value of Partition.
+func (s *PackRatingEntry) GetPartition() PackRatingEntryPartition {
+	return s.Partition
+}
+
+// GetPack returns the value of Pack.
+func (s *PackRatingEntry) GetPack() string {
+	return s.Pack
+}
+
+// GetTest returns the value of Test.
+func (s *PackRatingEntry) GetTest() string {
+	return s.Test
+}
+
+// GetKey returns the value of Key.
+func (s *PackRatingEntry) GetKey() string {
+	return s.Key
+}
+
+// GetMeasure returns the value of Measure.
+func (s *PackRatingEntry) GetMeasure() string {
+	return s.Measure
+}
+
+// GetAggregate returns the value of Aggregate.
+func (s *PackRatingEntry) GetAggregate() PackRatingEntryAggregate {
+	return s.Aggregate
+}
+
+// GetUnit returns the value of Unit.
+func (s *PackRatingEntry) GetUnit() string {
+	return s.Unit
+}
+
+// GetBetter returns the value of Better.
+func (s *PackRatingEntry) GetBetter() PackRatingEntryBetter {
+	return s.Better
+}
+
+// GetValue returns the value of Value.
+func (s *PackRatingEntry) GetValue() float64 {
+	return s.Value
+}
+
+// GetMedian returns the value of Median.
+func (s *PackRatingEntry) GetMedian() float64 {
+	return s.Median
+}
+
+// GetRuns returns the value of Runs.
+func (s *PackRatingEntry) GetRuns() int {
+	return s.Runs
+}
+
+// GetLastRunAt returns the value of LastRunAt.
+func (s *PackRatingEntry) GetLastRunAt() time.Time {
+	return s.LastRunAt
+}
+
+// GetRunID returns the value of RunID.
+func (s *PackRatingEntry) GetRunID() uuid.UUID {
+	return s.RunID
+}
+
+// GetRunAt returns the value of RunAt.
+func (s *PackRatingEntry) GetRunAt() time.Time {
+	return s.RunAt
+}
+
+// GetClass returns the value of Class.
+func (s *PackRatingEntry) GetClass() OptString {
+	return s.Class
+}
+
+// GetHardware returns the value of Hardware.
+func (s *PackRatingEntry) GetHardware() OptString {
+	return s.Hardware
+}
+
+// GetOrigin returns the value of Origin.
+func (s *PackRatingEntry) GetOrigin() PackRatingEntryOrigin {
+	return s.Origin
+}
+
+// GetProvider returns the value of Provider.
+func (s *PackRatingEntry) GetProvider() OptString {
+	return s.Provider
+}
+
+// GetRegion returns the value of Region.
+func (s *PackRatingEntry) GetRegion() OptString {
+	return s.Region
+}
+
+// GetLabels returns the value of Labels.
+func (s *PackRatingEntry) GetLabels() PackRatingEntryLabels {
+	return s.Labels
+}
+
+// GetCompare returns the value of Compare.
+func (s *PackRatingEntry) GetCompare() PackRatingEntryCompare {
+	return s.Compare
+}
+
+// GetTenantName returns the value of TenantName.
+func (s *PackRatingEntry) GetTenantName() OptString {
+	return s.TenantName
+}
+
+// SetRank sets the value of Rank.
+func (s *PackRatingEntry) SetRank(val int) {
+	s.Rank = val
+}
+
+// SetTableID sets the value of TableID.
+func (s *PackRatingEntry) SetTableID(val string) {
+	s.TableID = val
+}
+
+// SetPartition sets the value of Partition.
+func (s *PackRatingEntry) SetPartition(val PackRatingEntryPartition) {
+	s.Partition = val
+}
+
+// SetPack sets the value of Pack.
+func (s *PackRatingEntry) SetPack(val string) {
+	s.Pack = val
+}
+
+// SetTest sets the value of Test.
+func (s *PackRatingEntry) SetTest(val string) {
+	s.Test = val
+}
+
+// SetKey sets the value of Key.
+func (s *PackRatingEntry) SetKey(val string) {
+	s.Key = val
+}
+
+// SetMeasure sets the value of Measure.
+func (s *PackRatingEntry) SetMeasure(val string) {
+	s.Measure = val
+}
+
+// SetAggregate sets the value of Aggregate.
+func (s *PackRatingEntry) SetAggregate(val PackRatingEntryAggregate) {
+	s.Aggregate = val
+}
+
+// SetUnit sets the value of Unit.
+func (s *PackRatingEntry) SetUnit(val string) {
+	s.Unit = val
+}
+
+// SetBetter sets the value of Better.
+func (s *PackRatingEntry) SetBetter(val PackRatingEntryBetter) {
+	s.Better = val
+}
+
+// SetValue sets the value of Value.
+func (s *PackRatingEntry) SetValue(val float64) {
+	s.Value = val
+}
+
+// SetMedian sets the value of Median.
+func (s *PackRatingEntry) SetMedian(val float64) {
+	s.Median = val
+}
+
+// SetRuns sets the value of Runs.
+func (s *PackRatingEntry) SetRuns(val int) {
+	s.Runs = val
+}
+
+// SetLastRunAt sets the value of LastRunAt.
+func (s *PackRatingEntry) SetLastRunAt(val time.Time) {
+	s.LastRunAt = val
+}
+
+// SetRunID sets the value of RunID.
+func (s *PackRatingEntry) SetRunID(val uuid.UUID) {
+	s.RunID = val
+}
+
+// SetRunAt sets the value of RunAt.
+func (s *PackRatingEntry) SetRunAt(val time.Time) {
+	s.RunAt = val
+}
+
+// SetClass sets the value of Class.
+func (s *PackRatingEntry) SetClass(val OptString) {
+	s.Class = val
+}
+
+// SetHardware sets the value of Hardware.
+func (s *PackRatingEntry) SetHardware(val OptString) {
+	s.Hardware = val
+}
+
+// SetOrigin sets the value of Origin.
+func (s *PackRatingEntry) SetOrigin(val PackRatingEntryOrigin) {
+	s.Origin = val
+}
+
+// SetProvider sets the value of Provider.
+func (s *PackRatingEntry) SetProvider(val OptString) {
+	s.Provider = val
+}
+
+// SetRegion sets the value of Region.
+func (s *PackRatingEntry) SetRegion(val OptString) {
+	s.Region = val
+}
+
+// SetLabels sets the value of Labels.
+func (s *PackRatingEntry) SetLabels(val PackRatingEntryLabels) {
+	s.Labels = val
+}
+
+// SetCompare sets the value of Compare.
+func (s *PackRatingEntry) SetCompare(val PackRatingEntryCompare) {
+	s.Compare = val
+}
+
+// SetTenantName sets the value of TenantName.
+func (s *PackRatingEntry) SetTenantName(val OptString) {
+	s.TenantName = val
+}
+
+type PackRatingEntryAggregate string
+
+const (
+	PackRatingEntryAggregateBest   PackRatingEntryAggregate = "best"
+	PackRatingEntryAggregateMedian PackRatingEntryAggregate = "median"
+	PackRatingEntryAggregateLatest PackRatingEntryAggregate = "latest"
+)
+
+// AllValues returns all PackRatingEntryAggregate values.
+func (PackRatingEntryAggregate) AllValues() []PackRatingEntryAggregate {
+	return []PackRatingEntryAggregate{
+		PackRatingEntryAggregateBest,
+		PackRatingEntryAggregateMedian,
+		PackRatingEntryAggregateLatest,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s PackRatingEntryAggregate) MarshalText() ([]byte, error) {
+	switch s {
+	case PackRatingEntryAggregateBest:
+		return []byte(s), nil
+	case PackRatingEntryAggregateMedian:
+		return []byte(s), nil
+	case PackRatingEntryAggregateLatest:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *PackRatingEntryAggregate) UnmarshalText(data []byte) error {
+	switch PackRatingEntryAggregate(data) {
+	case PackRatingEntryAggregateBest:
+		*s = PackRatingEntryAggregateBest
+		return nil
+	case PackRatingEntryAggregateMedian:
+		*s = PackRatingEntryAggregateMedian
+		return nil
+	case PackRatingEntryAggregateLatest:
+		*s = PackRatingEntryAggregateLatest
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type PackRatingEntryBetter string
+
+const (
+	PackRatingEntryBetterHigher PackRatingEntryBetter = "higher"
+	PackRatingEntryBetterLower  PackRatingEntryBetter = "lower"
+)
+
+// AllValues returns all PackRatingEntryBetter values.
+func (PackRatingEntryBetter) AllValues() []PackRatingEntryBetter {
+	return []PackRatingEntryBetter{
+		PackRatingEntryBetterHigher,
+		PackRatingEntryBetterLower,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s PackRatingEntryBetter) MarshalText() ([]byte, error) {
+	switch s {
+	case PackRatingEntryBetterHigher:
+		return []byte(s), nil
+	case PackRatingEntryBetterLower:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *PackRatingEntryBetter) UnmarshalText(data []byte) error {
+	switch PackRatingEntryBetter(data) {
+	case PackRatingEntryBetterHigher:
+		*s = PackRatingEntryBetterHigher
+		return nil
+	case PackRatingEntryBetterLower:
+		*s = PackRatingEntryBetterLower
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The compare_by inputs and labels with the values they had at the run; an input the launch left
+// unset shows its declared default.
+type PackRatingEntryCompare map[string]string
+
+func (s *PackRatingEntryCompare) init() PackRatingEntryCompare {
+	m := *s
+	if m == nil {
+		m = map[string]string{}
+		*s = m
+	}
+	return m
+}
+
+// The recorded row's own labels (the measure's `by`).
+type PackRatingEntryLabels map[string]string
+
+func (s *PackRatingEntryLabels) init() PackRatingEntryLabels {
+	m := *s
+	if m == nil {
+		m = map[string]string{}
+		*s = m
+	}
+	return m
+}
+
+type PackRatingEntryOrigin string
+
+const (
+	PackRatingEntryOriginProvisioned PackRatingEntryOrigin = "provisioned"
+	PackRatingEntryOriginBrought     PackRatingEntryOrigin = "brought"
+)
+
+// AllValues returns all PackRatingEntryOrigin values.
+func (PackRatingEntryOrigin) AllValues() []PackRatingEntryOrigin {
+	return []PackRatingEntryOrigin{
+		PackRatingEntryOriginProvisioned,
+		PackRatingEntryOriginBrought,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s PackRatingEntryOrigin) MarshalText() ([]byte, error) {
+	switch s {
+	case PackRatingEntryOriginProvisioned:
+		return []byte(s), nil
+	case PackRatingEntryOriginBrought:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *PackRatingEntryOrigin) UnmarshalText(data []byte) error {
+	switch PackRatingEntryOrigin(data) {
+	case PackRatingEntryOriginProvisioned:
+		*s = PackRatingEntryOriginProvisioned
+		return nil
+	case PackRatingEntryOriginBrought:
+		*s = PackRatingEntryOriginBrought
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Values of the declared hardware partitions.
+type PackRatingEntryPartition map[string]string
+
+func (s *PackRatingEntryPartition) init() PackRatingEntryPartition {
+	m := *s
+	if m == nil {
+		m = map[string]string{}
+		*s = m
+	}
+	return m
+}
+
+// Ref: #/components/schemas/PackRatingPage
+type PackRatingPage struct {
+	Data []PackRatingEntry `json:"data"`
+	Meta PageMeta          `json:"meta"`
+}
+
+// GetData returns the value of Data.
+func (s *PackRatingPage) GetData() []PackRatingEntry {
+	return s.Data
+}
+
+// GetMeta returns the value of Meta.
+func (s *PackRatingPage) GetMeta() PageMeta {
+	return s.Meta
+}
+
+// SetData sets the value of Data.
+func (s *PackRatingPage) SetData(val []PackRatingEntry) {
+	s.Data = val
+}
+
+// SetMeta sets the value of Meta.
+func (s *PackRatingPage) SetMeta(val PageMeta) {
+	s.Meta = val
+}
+
 // Ref: #/components/schemas/PackRefusal
 type PackRefusal struct {
 	Key    string   `json:"key"`
@@ -22333,12 +27290,15 @@ type PackRelease struct {
 	Manifest   PackManifest       `json:"manifest"`
 	Tests      []PackTestManifest `json:"tests"`
 	Files      PackReleaseFiles   `json:"files"`
-	Closure    SchemaValue        `json:"closure"`
-	CreatedBy  OptUUID            `json:"created_by"`
-	CreatedAt  time.Time          `json:"created_at"`
-	Yanked     bool               `json:"yanked"`
-	YankedAt   OptDateTime        `json:"yanked_at"`
-	YankReason OptString          `json:"yank_reason"`
+	Closure    PackReleaseClosure `json:"closure"`
+	// The digest of the release's closure document (sha256:<hex>), what a run pins. Empty on a release
+	// stored before the digest existed: such a release cannot run until it is republished.
+	ClosureSHA256 string      `json:"closure_sha256"`
+	CreatedBy     OptUUID     `json:"created_by"`
+	CreatedAt     time.Time   `json:"created_at"`
+	Yanked        bool        `json:"yanked"`
+	YankedAt      OptDateTime `json:"yanked_at"`
+	YankReason    OptString   `json:"yank_reason"`
 }
 
 // GetOwner returns the value of Owner.
@@ -22382,8 +27342,13 @@ func (s *PackRelease) GetFiles() PackReleaseFiles {
 }
 
 // GetClosure returns the value of Closure.
-func (s *PackRelease) GetClosure() SchemaValue {
+func (s *PackRelease) GetClosure() PackReleaseClosure {
 	return s.Closure
+}
+
+// GetClosureSHA256 returns the value of ClosureSHA256.
+func (s *PackRelease) GetClosureSHA256() string {
+	return s.ClosureSHA256
 }
 
 // GetCreatedBy returns the value of CreatedBy.
@@ -22452,8 +27417,13 @@ func (s *PackRelease) SetFiles(val PackReleaseFiles) {
 }
 
 // SetClosure sets the value of Closure.
-func (s *PackRelease) SetClosure(val SchemaValue) {
+func (s *PackRelease) SetClosure(val PackReleaseClosure) {
 	s.Closure = val
+}
+
+// SetClosureSHA256 sets the value of ClosureSHA256.
+func (s *PackRelease) SetClosureSHA256(val string) {
+	s.ClosureSHA256 = val
 }
 
 // SetCreatedBy sets the value of CreatedBy.
@@ -22481,12 +27451,513 @@ func (s *PackRelease) SetYankReason(val OptString) {
 	s.YankReason = val
 }
 
+type PackReleaseClosure map[string]PackPinnedModule
+
+func (s *PackReleaseClosure) init() PackReleaseClosure {
+	m := *s
+	if m == nil {
+		m = map[string]PackPinnedModule{}
+		*s = m
+	}
+	return m
+}
+
 type PackReleaseFiles map[string]PackFile
 
 func (s *PackReleaseFiles) init() PackReleaseFiles {
 	m := *s
 	if m == nil {
 		m = map[string]PackFile{}
+		*s = m
+	}
+	return m
+}
+
+// Ref: #/components/schemas/PackRenderPage
+type PackRenderPage struct {
+	Widget OptPackWidget       `json:"widget"`
+	Texts  PackRenderPageTexts `json:"texts"`
+}
+
+// GetWidget returns the value of Widget.
+func (s *PackRenderPage) GetWidget() OptPackWidget {
+	return s.Widget
+}
+
+// GetTexts returns the value of Texts.
+func (s *PackRenderPage) GetTexts() PackRenderPageTexts {
+	return s.Texts
+}
+
+// SetWidget sets the value of Widget.
+func (s *PackRenderPage) SetWidget(val OptPackWidget) {
+	s.Widget = val
+}
+
+// SetTexts sets the value of Texts.
+func (s *PackRenderPage) SetTexts(val PackRenderPageTexts) {
+	s.Texts = val
+}
+
+type PackRenderPageTexts map[string]string
+
+func (s *PackRenderPageTexts) init() PackRenderPageTexts {
+	m := *s
+	if m == nil {
+		m = map[string]string{}
+		*s = m
+	}
+	return m
+}
+
+// Applied intersection with the observed run window. Missing when no window overlaps.
+// Ref: #/components/schemas/PackRenderRange
+type PackRenderRange struct {
+	Start time.Time `json:"start"`
+	End   time.Time `json:"end"`
+}
+
+// GetStart returns the value of Start.
+func (s *PackRenderRange) GetStart() time.Time {
+	return s.Start
+}
+
+// GetEnd returns the value of End.
+func (s *PackRenderRange) GetEnd() time.Time {
+	return s.End
+}
+
+// SetStart sets the value of Start.
+func (s *PackRenderRange) SetStart(val time.Time) {
+	s.Start = val
+}
+
+// SetEnd sets the value of End.
+func (s *PackRenderRange) SetEnd(val time.Time) {
+	s.End = val
+}
+
+// Ref: #/components/schemas/PackRenderRequest
+type PackRenderRequest struct {
+	// Selected tab keys by widget path. Only published tab branches can be selected.
+	Tabs   OptPackRenderRequestTabs   `json:"tabs"`
+	Start  OptDateTime                `json:"start"`
+	End    OptDateTime                `json:"end"`
+	Locale OptPackRenderRequestLocale `json:"locale"`
+}
+
+// GetTabs returns the value of Tabs.
+func (s *PackRenderRequest) GetTabs() OptPackRenderRequestTabs {
+	return s.Tabs
+}
+
+// GetStart returns the value of Start.
+func (s *PackRenderRequest) GetStart() OptDateTime {
+	return s.Start
+}
+
+// GetEnd returns the value of End.
+func (s *PackRenderRequest) GetEnd() OptDateTime {
+	return s.End
+}
+
+// GetLocale returns the value of Locale.
+func (s *PackRenderRequest) GetLocale() OptPackRenderRequestLocale {
+	return s.Locale
+}
+
+// SetTabs sets the value of Tabs.
+func (s *PackRenderRequest) SetTabs(val OptPackRenderRequestTabs) {
+	s.Tabs = val
+}
+
+// SetStart sets the value of Start.
+func (s *PackRenderRequest) SetStart(val OptDateTime) {
+	s.Start = val
+}
+
+// SetEnd sets the value of End.
+func (s *PackRenderRequest) SetEnd(val OptDateTime) {
+	s.End = val
+}
+
+// SetLocale sets the value of Locale.
+func (s *PackRenderRequest) SetLocale(val OptPackRenderRequestLocale) {
+	s.Locale = val
+}
+
+type PackRenderRequestLocale string
+
+const (
+	PackRenderRequestLocaleEn PackRenderRequestLocale = "en"
+	PackRenderRequestLocaleRu PackRenderRequestLocale = "ru"
+)
+
+// AllValues returns all PackRenderRequestLocale values.
+func (PackRenderRequestLocale) AllValues() []PackRenderRequestLocale {
+	return []PackRenderRequestLocale{
+		PackRenderRequestLocaleEn,
+		PackRenderRequestLocaleRu,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s PackRenderRequestLocale) MarshalText() ([]byte, error) {
+	switch s {
+	case PackRenderRequestLocaleEn:
+		return []byte(s), nil
+	case PackRenderRequestLocaleRu:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *PackRenderRequestLocale) UnmarshalText(data []byte) error {
+	switch PackRenderRequestLocale(data) {
+	case PackRenderRequestLocaleEn:
+		*s = PackRenderRequestLocaleEn
+		return nil
+	case PackRenderRequestLocaleRu:
+		*s = PackRenderRequestLocaleRu
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Selected tab keys by widget path. Only published tab branches can be selected.
+type PackRenderRequestTabs map[string]string
+
+func (s *PackRenderRequestTabs) init() PackRenderRequestTabs {
+	m := *s
+	if m == nil {
+		m = map[string]string{}
+		*s = m
+	}
+	return m
+}
+
+// Ref: #/components/schemas/PackRenderSetRequest
+type PackRenderSetRequest struct {
+	// The ids of the runs of this tenant to render, a page of the list at most.
+	Runs    []uuid.UUID                   `json:"runs"`
+	Surface PackRenderSetRequestSurface   `json:"surface"`
+	Locale  OptPackRenderSetRequestLocale `json:"locale"`
+}
+
+// GetRuns returns the value of Runs.
+func (s *PackRenderSetRequest) GetRuns() []uuid.UUID {
+	return s.Runs
+}
+
+// GetSurface returns the value of Surface.
+func (s *PackRenderSetRequest) GetSurface() PackRenderSetRequestSurface {
+	return s.Surface
+}
+
+// GetLocale returns the value of Locale.
+func (s *PackRenderSetRequest) GetLocale() OptPackRenderSetRequestLocale {
+	return s.Locale
+}
+
+// SetRuns sets the value of Runs.
+func (s *PackRenderSetRequest) SetRuns(val []uuid.UUID) {
+	s.Runs = val
+}
+
+// SetSurface sets the value of Surface.
+func (s *PackRenderSetRequest) SetSurface(val PackRenderSetRequestSurface) {
+	s.Surface = val
+}
+
+// SetLocale sets the value of Locale.
+func (s *PackRenderSetRequest) SetLocale(val OptPackRenderSetRequestLocale) {
+	s.Locale = val
+}
+
+type PackRenderSetRequestLocale string
+
+const (
+	PackRenderSetRequestLocaleEn PackRenderSetRequestLocale = "en"
+	PackRenderSetRequestLocaleRu PackRenderSetRequestLocale = "ru"
+)
+
+// AllValues returns all PackRenderSetRequestLocale values.
+func (PackRenderSetRequestLocale) AllValues() []PackRenderSetRequestLocale {
+	return []PackRenderSetRequestLocale{
+		PackRenderSetRequestLocaleEn,
+		PackRenderSetRequestLocaleRu,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s PackRenderSetRequestLocale) MarshalText() ([]byte, error) {
+	switch s {
+	case PackRenderSetRequestLocaleEn:
+		return []byte(s), nil
+	case PackRenderSetRequestLocaleRu:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *PackRenderSetRequestLocale) UnmarshalText(data []byte) error {
+	switch PackRenderSetRequestLocale(data) {
+	case PackRenderSetRequestLocaleEn:
+		*s = PackRenderSetRequestLocaleEn
+		return nil
+	case PackRenderSetRequestLocaleRu:
+		*s = PackRenderSetRequestLocaleRu
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type PackRenderSetRequestSurface string
+
+const (
+	PackRenderSetRequestSurfaceRow  PackRenderSetRequestSurface = "row"
+	PackRenderSetRequestSurfaceTile PackRenderSetRequestSurface = "tile"
+)
+
+// AllValues returns all PackRenderSetRequestSurface values.
+func (PackRenderSetRequestSurface) AllValues() []PackRenderSetRequestSurface {
+	return []PackRenderSetRequestSurface{
+		PackRenderSetRequestSurfaceRow,
+		PackRenderSetRequestSurfaceTile,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s PackRenderSetRequestSurface) MarshalText() ([]byte, error) {
+	switch s {
+	case PackRenderSetRequestSurfaceRow:
+		return []byte(s), nil
+	case PackRenderSetRequestSurfaceTile:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *PackRenderSetRequestSurface) UnmarshalText(data []byte) error {
+	switch PackRenderSetRequestSurface(data) {
+	case PackRenderSetRequestSurfaceRow:
+		*s = PackRenderSetRequestSurfaceRow
+		return nil
+	case PackRenderSetRequestSurfaceTile:
+		*s = PackRenderSetRequestSurfaceTile
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Ref: #/components/schemas/PackRenderedPage
+type PackRenderedPage struct {
+	Widget OptPackWidget         `json:"widget"`
+	Frames []PackFrameBatch      `json:"frames"`
+	Checks []PackWidgetChecks    `json:"checks"`
+	Texts  PackRenderedPageTexts `json:"texts"`
+	Locals PackPageLocals        `json:"locals"`
+	Range  OptPackRenderRange    `json:"range"`
+}
+
+// GetWidget returns the value of Widget.
+func (s *PackRenderedPage) GetWidget() OptPackWidget {
+	return s.Widget
+}
+
+// GetFrames returns the value of Frames.
+func (s *PackRenderedPage) GetFrames() []PackFrameBatch {
+	return s.Frames
+}
+
+// GetChecks returns the value of Checks.
+func (s *PackRenderedPage) GetChecks() []PackWidgetChecks {
+	return s.Checks
+}
+
+// GetTexts returns the value of Texts.
+func (s *PackRenderedPage) GetTexts() PackRenderedPageTexts {
+	return s.Texts
+}
+
+// GetLocals returns the value of Locals.
+func (s *PackRenderedPage) GetLocals() PackPageLocals {
+	return s.Locals
+}
+
+// GetRange returns the value of Range.
+func (s *PackRenderedPage) GetRange() OptPackRenderRange {
+	return s.Range
+}
+
+// SetWidget sets the value of Widget.
+func (s *PackRenderedPage) SetWidget(val OptPackWidget) {
+	s.Widget = val
+}
+
+// SetFrames sets the value of Frames.
+func (s *PackRenderedPage) SetFrames(val []PackFrameBatch) {
+	s.Frames = val
+}
+
+// SetChecks sets the value of Checks.
+func (s *PackRenderedPage) SetChecks(val []PackWidgetChecks) {
+	s.Checks = val
+}
+
+// SetTexts sets the value of Texts.
+func (s *PackRenderedPage) SetTexts(val PackRenderedPageTexts) {
+	s.Texts = val
+}
+
+// SetLocals sets the value of Locals.
+func (s *PackRenderedPage) SetLocals(val PackPageLocals) {
+	s.Locals = val
+}
+
+// SetRange sets the value of Range.
+func (s *PackRenderedPage) SetRange(val OptPackRenderRange) {
+	s.Range = val
+}
+
+type PackRenderedPageTexts map[string]string
+
+func (s *PackRenderedPageTexts) init() PackRenderedPageTexts {
+	m := *s
+	if m == nil {
+		m = map[string]string{}
+		*s = m
+	}
+	return m
+}
+
+// Ref: #/components/schemas/PackRenderedRun
+type PackRenderedRun struct {
+	// The pinned test address.
+	Test        OptString          `json:"test"`
+	Frames      []PackFrameBatch   `json:"frames"`
+	Checks      []PackWidgetChecks `json:"checks"`
+	Locals      PackPageLocals     `json:"locals"`
+	Range       OptPackRenderRange `json:"range"`
+	Unavailable OptBool            `json:"unavailable"`
+}
+
+// GetTest returns the value of Test.
+func (s *PackRenderedRun) GetTest() OptString {
+	return s.Test
+}
+
+// GetFrames returns the value of Frames.
+func (s *PackRenderedRun) GetFrames() []PackFrameBatch {
+	return s.Frames
+}
+
+// GetChecks returns the value of Checks.
+func (s *PackRenderedRun) GetChecks() []PackWidgetChecks {
+	return s.Checks
+}
+
+// GetLocals returns the value of Locals.
+func (s *PackRenderedRun) GetLocals() PackPageLocals {
+	return s.Locals
+}
+
+// GetRange returns the value of Range.
+func (s *PackRenderedRun) GetRange() OptPackRenderRange {
+	return s.Range
+}
+
+// GetUnavailable returns the value of Unavailable.
+func (s *PackRenderedRun) GetUnavailable() OptBool {
+	return s.Unavailable
+}
+
+// SetTest sets the value of Test.
+func (s *PackRenderedRun) SetTest(val OptString) {
+	s.Test = val
+}
+
+// SetFrames sets the value of Frames.
+func (s *PackRenderedRun) SetFrames(val []PackFrameBatch) {
+	s.Frames = val
+}
+
+// SetChecks sets the value of Checks.
+func (s *PackRenderedRun) SetChecks(val []PackWidgetChecks) {
+	s.Checks = val
+}
+
+// SetLocals sets the value of Locals.
+func (s *PackRenderedRun) SetLocals(val PackPageLocals) {
+	s.Locals = val
+}
+
+// SetRange sets the value of Range.
+func (s *PackRenderedRun) SetRange(val OptPackRenderRange) {
+	s.Range = val
+}
+
+// SetUnavailable sets the value of Unavailable.
+func (s *PackRenderedRun) SetUnavailable(val OptBool) {
+	s.Unavailable = val
+}
+
+// Ref: #/components/schemas/PackRenderedSet
+type PackRenderedSet struct {
+	// The surface of each pinned test, by test address.
+	Pages PackRenderedSetPages `json:"pages"`
+	// What each run brings to its page, by run id.
+	Runs PackRenderedSetRuns `json:"runs"`
+}
+
+// GetPages returns the value of Pages.
+func (s *PackRenderedSet) GetPages() PackRenderedSetPages {
+	return s.Pages
+}
+
+// GetRuns returns the value of Runs.
+func (s *PackRenderedSet) GetRuns() PackRenderedSetRuns {
+	return s.Runs
+}
+
+// SetPages sets the value of Pages.
+func (s *PackRenderedSet) SetPages(val PackRenderedSetPages) {
+	s.Pages = val
+}
+
+// SetRuns sets the value of Runs.
+func (s *PackRenderedSet) SetRuns(val PackRenderedSetRuns) {
+	s.Runs = val
+}
+
+// The surface of each pinned test, by test address.
+type PackRenderedSetPages map[string]PackRenderPage
+
+func (s *PackRenderedSetPages) init() PackRenderedSetPages {
+	m := *s
+	if m == nil {
+		m = map[string]PackRenderPage{}
+		*s = m
+	}
+	return m
+}
+
+// What each run brings to its page, by run id.
+type PackRenderedSetRuns map[string]PackRenderedRun
+
+func (s *PackRenderedSetRuns) init() PackRenderedSetRuns {
+	m := *s
+	if m == nil {
+		m = map[string]PackRenderedRun{}
 		*s = m
 	}
 	return m
@@ -22532,6 +28003,44 @@ func (s *PackResolveRequestDeps) init() PackResolveRequestDeps {
 	return m
 }
 
+// Ref: #/components/schemas/PackResolvedTest
+type PackResolvedTest struct {
+	// The exact interpreter address: owner/name@vN/X.Y.Z[-rc.N]/key.
+	Test          string           `json:"test"`
+	ClosureSHA256 string           `json:"closure_sha256"`
+	Manifest      PackTestManifest `json:"manifest"`
+}
+
+// GetTest returns the value of Test.
+func (s *PackResolvedTest) GetTest() string {
+	return s.Test
+}
+
+// GetClosureSHA256 returns the value of ClosureSHA256.
+func (s *PackResolvedTest) GetClosureSHA256() string {
+	return s.ClosureSHA256
+}
+
+// GetManifest returns the value of Manifest.
+func (s *PackResolvedTest) GetManifest() PackTestManifest {
+	return s.Manifest
+}
+
+// SetTest sets the value of Test.
+func (s *PackResolvedTest) SetTest(val string) {
+	s.Test = val
+}
+
+// SetClosureSHA256 sets the value of ClosureSHA256.
+func (s *PackResolvedTest) SetClosureSHA256(val string) {
+	s.ClosureSHA256 = val
+}
+
+// SetManifest sets the value of Manifest.
+func (s *PackResolvedTest) SetManifest(val PackTestManifest) {
+	s.Manifest = val
+}
+
 // Ref: #/components/schemas/PackRule
 type PackRule struct {
 	Expr string `json:"expr"`
@@ -22556,6 +28065,1208 @@ func (s *PackRule) SetExpr(val string) {
 // SetKey sets the value of Key.
 func (s *PackRule) SetKey(val string) {
 	s.Key = val
+}
+
+// Ref: #/components/schemas/PackRunActivityWindow
+type PackRunActivityWindow struct {
+	ID         string      `json:"id"`
+	Title      string      `json:"title"`
+	Status     string      `json:"status"`
+	Attempt    OptInt      `json:"attempt"`
+	StartedAt  OptDateTime `json:"started_at"`
+	FinishedAt OptDateTime `json:"finished_at"`
+}
+
+// GetID returns the value of ID.
+func (s *PackRunActivityWindow) GetID() string {
+	return s.ID
+}
+
+// GetTitle returns the value of Title.
+func (s *PackRunActivityWindow) GetTitle() string {
+	return s.Title
+}
+
+// GetStatus returns the value of Status.
+func (s *PackRunActivityWindow) GetStatus() string {
+	return s.Status
+}
+
+// GetAttempt returns the value of Attempt.
+func (s *PackRunActivityWindow) GetAttempt() OptInt {
+	return s.Attempt
+}
+
+// GetStartedAt returns the value of StartedAt.
+func (s *PackRunActivityWindow) GetStartedAt() OptDateTime {
+	return s.StartedAt
+}
+
+// GetFinishedAt returns the value of FinishedAt.
+func (s *PackRunActivityWindow) GetFinishedAt() OptDateTime {
+	return s.FinishedAt
+}
+
+// SetID sets the value of ID.
+func (s *PackRunActivityWindow) SetID(val string) {
+	s.ID = val
+}
+
+// SetTitle sets the value of Title.
+func (s *PackRunActivityWindow) SetTitle(val string) {
+	s.Title = val
+}
+
+// SetStatus sets the value of Status.
+func (s *PackRunActivityWindow) SetStatus(val string) {
+	s.Status = val
+}
+
+// SetAttempt sets the value of Attempt.
+func (s *PackRunActivityWindow) SetAttempt(val OptInt) {
+	s.Attempt = val
+}
+
+// SetStartedAt sets the value of StartedAt.
+func (s *PackRunActivityWindow) SetStartedAt(val OptDateTime) {
+	s.StartedAt = val
+}
+
+// SetFinishedAt sets the value of FinishedAt.
+func (s *PackRunActivityWindow) SetFinishedAt(val OptDateTime) {
+	s.FinishedAt = val
+}
+
+// Ref: #/components/schemas/PackRunAlert
+type PackRunAlert struct {
+	Key   string            `json:"key"`
+	Level PackRunAlertLevel `json:"level"`
+	Step  OptString         `json:"step"`
+	Value float64           `json:"value"`
+	At    time.Time         `json:"at"`
+}
+
+// GetKey returns the value of Key.
+func (s *PackRunAlert) GetKey() string {
+	return s.Key
+}
+
+// GetLevel returns the value of Level.
+func (s *PackRunAlert) GetLevel() PackRunAlertLevel {
+	return s.Level
+}
+
+// GetStep returns the value of Step.
+func (s *PackRunAlert) GetStep() OptString {
+	return s.Step
+}
+
+// GetValue returns the value of Value.
+func (s *PackRunAlert) GetValue() float64 {
+	return s.Value
+}
+
+// GetAt returns the value of At.
+func (s *PackRunAlert) GetAt() time.Time {
+	return s.At
+}
+
+// SetKey sets the value of Key.
+func (s *PackRunAlert) SetKey(val string) {
+	s.Key = val
+}
+
+// SetLevel sets the value of Level.
+func (s *PackRunAlert) SetLevel(val PackRunAlertLevel) {
+	s.Level = val
+}
+
+// SetStep sets the value of Step.
+func (s *PackRunAlert) SetStep(val OptString) {
+	s.Step = val
+}
+
+// SetValue sets the value of Value.
+func (s *PackRunAlert) SetValue(val float64) {
+	s.Value = val
+}
+
+// SetAt sets the value of At.
+func (s *PackRunAlert) SetAt(val time.Time) {
+	s.At = val
+}
+
+type PackRunAlertLevel string
+
+const (
+	PackRunAlertLevelWarn PackRunAlertLevel = "warn"
+	PackRunAlertLevelFail PackRunAlertLevel = "fail"
+)
+
+// AllValues returns all PackRunAlertLevel values.
+func (PackRunAlertLevel) AllValues() []PackRunAlertLevel {
+	return []PackRunAlertLevel{
+		PackRunAlertLevelWarn,
+		PackRunAlertLevelFail,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s PackRunAlertLevel) MarshalText() ([]byte, error) {
+	switch s {
+	case PackRunAlertLevelWarn:
+		return []byte(s), nil
+	case PackRunAlertLevelFail:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *PackRunAlertLevel) UnmarshalText(data []byte) error {
+	switch PackRunAlertLevel(data) {
+	case PackRunAlertLevelWarn:
+		*s = PackRunAlertLevelWarn
+		return nil
+	case PackRunAlertLevelFail:
+		*s = PackRunAlertLevelFail
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Ref: #/components/schemas/PackRunBinding
+type PackRunBinding struct {
+	Stands   OptPackRunBindingStands   `json:"stands"`
+	External OptPackRunBindingExternal `json:"external"`
+}
+
+// GetStands returns the value of Stands.
+func (s *PackRunBinding) GetStands() OptPackRunBindingStands {
+	return s.Stands
+}
+
+// GetExternal returns the value of External.
+func (s *PackRunBinding) GetExternal() OptPackRunBindingExternal {
+	return s.External
+}
+
+// SetStands sets the value of Stands.
+func (s *PackRunBinding) SetStands(val OptPackRunBindingStands) {
+	s.Stands = val
+}
+
+// SetExternal sets the value of External.
+func (s *PackRunBinding) SetExternal(val OptPackRunBindingExternal) {
+	s.External = val
+}
+
+type PackRunBindingExternal map[string]PackRunBindingExternalItem
+
+func (s *PackRunBindingExternal) init() PackRunBindingExternal {
+	m := *s
+	if m == nil {
+		m = map[string]PackRunBindingExternalItem{}
+		*s = m
+	}
+	return m
+}
+
+type PackRunBindingExternalItem struct {
+	Endpoint string    `json:"endpoint"`
+	Secret   OptString `json:"secret"`
+}
+
+// GetEndpoint returns the value of Endpoint.
+func (s *PackRunBindingExternalItem) GetEndpoint() string {
+	return s.Endpoint
+}
+
+// GetSecret returns the value of Secret.
+func (s *PackRunBindingExternalItem) GetSecret() OptString {
+	return s.Secret
+}
+
+// SetEndpoint sets the value of Endpoint.
+func (s *PackRunBindingExternalItem) SetEndpoint(val string) {
+	s.Endpoint = val
+}
+
+// SetSecret sets the value of Secret.
+func (s *PackRunBindingExternalItem) SetSecret(val OptString) {
+	s.Secret = val
+}
+
+type PackRunBindingStands map[string]PackRunBindingStandsItem
+
+func (s *PackRunBindingStands) init() PackRunBindingStands {
+	m := *s
+	if m == nil {
+		m = map[string]PackRunBindingStandsItem{}
+		*s = m
+	}
+	return m
+}
+
+type PackRunBindingStandsItem struct {
+	Stand    string                            `json:"stand"`
+	Machines []string                          `json:"machines"`
+	Select   OptPackRunBindingStandsItemSelect `json:"select"`
+	Reuse    OptBool                           `json:"reuse"`
+}
+
+// GetStand returns the value of Stand.
+func (s *PackRunBindingStandsItem) GetStand() string {
+	return s.Stand
+}
+
+// GetMachines returns the value of Machines.
+func (s *PackRunBindingStandsItem) GetMachines() []string {
+	return s.Machines
+}
+
+// GetSelect returns the value of Select.
+func (s *PackRunBindingStandsItem) GetSelect() OptPackRunBindingStandsItemSelect {
+	return s.Select
+}
+
+// GetReuse returns the value of Reuse.
+func (s *PackRunBindingStandsItem) GetReuse() OptBool {
+	return s.Reuse
+}
+
+// SetStand sets the value of Stand.
+func (s *PackRunBindingStandsItem) SetStand(val string) {
+	s.Stand = val
+}
+
+// SetMachines sets the value of Machines.
+func (s *PackRunBindingStandsItem) SetMachines(val []string) {
+	s.Machines = val
+}
+
+// SetSelect sets the value of Select.
+func (s *PackRunBindingStandsItem) SetSelect(val OptPackRunBindingStandsItemSelect) {
+	s.Select = val
+}
+
+// SetReuse sets the value of Reuse.
+func (s *PackRunBindingStandsItem) SetReuse(val OptBool) {
+	s.Reuse = val
+}
+
+type PackRunBindingStandsItemSelect map[string]string
+
+func (s *PackRunBindingStandsItemSelect) init() PackRunBindingStandsItemSelect {
+	m := *s
+	if m == nil {
+		m = map[string]string{}
+		*s = m
+	}
+	return m
+}
+
+// Ref: #/components/schemas/PackRunInput
+type PackRunInput struct {
+	// Owner/name@version/key or owner/name@vN/key (latest stable release in the major line).
+	Test              string                `json:"test"`
+	Inputs            OptPackRunInputInputs `json:"inputs"`
+	Bind              OptPackRunBinding     `json:"bind"`
+	ProviderProfileID OptUUID               `json:"provider_profile_id"`
+}
+
+// GetTest returns the value of Test.
+func (s *PackRunInput) GetTest() string {
+	return s.Test
+}
+
+// GetInputs returns the value of Inputs.
+func (s *PackRunInput) GetInputs() OptPackRunInputInputs {
+	return s.Inputs
+}
+
+// GetBind returns the value of Bind.
+func (s *PackRunInput) GetBind() OptPackRunBinding {
+	return s.Bind
+}
+
+// GetProviderProfileID returns the value of ProviderProfileID.
+func (s *PackRunInput) GetProviderProfileID() OptUUID {
+	return s.ProviderProfileID
+}
+
+// SetTest sets the value of Test.
+func (s *PackRunInput) SetTest(val string) {
+	s.Test = val
+}
+
+// SetInputs sets the value of Inputs.
+func (s *PackRunInput) SetInputs(val OptPackRunInputInputs) {
+	s.Inputs = val
+}
+
+// SetBind sets the value of Bind.
+func (s *PackRunInput) SetBind(val OptPackRunBinding) {
+	s.Bind = val
+}
+
+// SetProviderProfileID sets the value of ProviderProfileID.
+func (s *PackRunInput) SetProviderProfileID(val OptUUID) {
+	s.ProviderProfileID = val
+}
+
+type PackRunInputInputs map[string]jx.Raw
+
+func (s *PackRunInputInputs) init() PackRunInputInputs {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Ref: #/components/schemas/PackRunPhaseWindow
+type PackRunPhaseWindow struct {
+	ID         RunPhase                 `json:"id"`
+	Status     PackRunPhaseWindowStatus `json:"status"`
+	StartedAt  OptDateTime              `json:"started_at"`
+	FinishedAt OptDateTime              `json:"finished_at"`
+	Activities []PackRunActivityWindow  `json:"activities"`
+}
+
+// GetID returns the value of ID.
+func (s *PackRunPhaseWindow) GetID() RunPhase {
+	return s.ID
+}
+
+// GetStatus returns the value of Status.
+func (s *PackRunPhaseWindow) GetStatus() PackRunPhaseWindowStatus {
+	return s.Status
+}
+
+// GetStartedAt returns the value of StartedAt.
+func (s *PackRunPhaseWindow) GetStartedAt() OptDateTime {
+	return s.StartedAt
+}
+
+// GetFinishedAt returns the value of FinishedAt.
+func (s *PackRunPhaseWindow) GetFinishedAt() OptDateTime {
+	return s.FinishedAt
+}
+
+// GetActivities returns the value of Activities.
+func (s *PackRunPhaseWindow) GetActivities() []PackRunActivityWindow {
+	return s.Activities
+}
+
+// SetID sets the value of ID.
+func (s *PackRunPhaseWindow) SetID(val RunPhase) {
+	s.ID = val
+}
+
+// SetStatus sets the value of Status.
+func (s *PackRunPhaseWindow) SetStatus(val PackRunPhaseWindowStatus) {
+	s.Status = val
+}
+
+// SetStartedAt sets the value of StartedAt.
+func (s *PackRunPhaseWindow) SetStartedAt(val OptDateTime) {
+	s.StartedAt = val
+}
+
+// SetFinishedAt sets the value of FinishedAt.
+func (s *PackRunPhaseWindow) SetFinishedAt(val OptDateTime) {
+	s.FinishedAt = val
+}
+
+// SetActivities sets the value of Activities.
+func (s *PackRunPhaseWindow) SetActivities(val []PackRunActivityWindow) {
+	s.Activities = val
+}
+
+type PackRunPhaseWindowStatus string
+
+const (
+	PackRunPhaseWindowStatusPending   PackRunPhaseWindowStatus = "pending"
+	PackRunPhaseWindowStatusRunning   PackRunPhaseWindowStatus = "running"
+	PackRunPhaseWindowStatusCompleted PackRunPhaseWindowStatus = "completed"
+	PackRunPhaseWindowStatusFailed    PackRunPhaseWindowStatus = "failed"
+	PackRunPhaseWindowStatusSkipped   PackRunPhaseWindowStatus = "skipped"
+	PackRunPhaseWindowStatusCancelled PackRunPhaseWindowStatus = "cancelled"
+)
+
+// AllValues returns all PackRunPhaseWindowStatus values.
+func (PackRunPhaseWindowStatus) AllValues() []PackRunPhaseWindowStatus {
+	return []PackRunPhaseWindowStatus{
+		PackRunPhaseWindowStatusPending,
+		PackRunPhaseWindowStatusRunning,
+		PackRunPhaseWindowStatusCompleted,
+		PackRunPhaseWindowStatusFailed,
+		PackRunPhaseWindowStatusSkipped,
+		PackRunPhaseWindowStatusCancelled,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s PackRunPhaseWindowStatus) MarshalText() ([]byte, error) {
+	switch s {
+	case PackRunPhaseWindowStatusPending:
+		return []byte(s), nil
+	case PackRunPhaseWindowStatusRunning:
+		return []byte(s), nil
+	case PackRunPhaseWindowStatusCompleted:
+		return []byte(s), nil
+	case PackRunPhaseWindowStatusFailed:
+		return []byte(s), nil
+	case PackRunPhaseWindowStatusSkipped:
+		return []byte(s), nil
+	case PackRunPhaseWindowStatusCancelled:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *PackRunPhaseWindowStatus) UnmarshalText(data []byte) error {
+	switch PackRunPhaseWindowStatus(data) {
+	case PackRunPhaseWindowStatusPending:
+		*s = PackRunPhaseWindowStatusPending
+		return nil
+	case PackRunPhaseWindowStatusRunning:
+		*s = PackRunPhaseWindowStatusRunning
+		return nil
+	case PackRunPhaseWindowStatusCompleted:
+		*s = PackRunPhaseWindowStatusCompleted
+		return nil
+	case PackRunPhaseWindowStatusFailed:
+		*s = PackRunPhaseWindowStatusFailed
+		return nil
+	case PackRunPhaseWindowStatusSkipped:
+		*s = PackRunPhaseWindowStatusSkipped
+		return nil
+	case PackRunPhaseWindowStatusCancelled:
+		*s = PackRunPhaseWindowStatusCancelled
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Ref: #/components/schemas/PackRunPin
+type PackRunPin struct {
+	// The test address with its exact published version.
+	Test string `json:"test"`
+	// Digest of the pinned package closure, including the sha256 prefix.
+	ClosureSHA256 string `json:"closure_sha256"`
+}
+
+// GetTest returns the value of Test.
+func (s *PackRunPin) GetTest() string {
+	return s.Test
+}
+
+// GetClosureSHA256 returns the value of ClosureSHA256.
+func (s *PackRunPin) GetClosureSHA256() string {
+	return s.ClosureSHA256
+}
+
+// SetTest sets the value of Test.
+func (s *PackRunPin) SetTest(val string) {
+	s.Test = val
+}
+
+// SetClosureSHA256 sets the value of ClosureSHA256.
+func (s *PackRunPin) SetClosureSHA256(val string) {
+	s.ClosureSHA256 = val
+}
+
+// Ref: #/components/schemas/PackRunReceipt
+type PackRunReceipt struct {
+	ID            uuid.UUID `json:"id"`
+	ClosureSHA256 string    `json:"closure_sha256"`
+	// Position when the request entered the queue; the run record shows its current position.
+	QueuePosition OptInt `json:"queue_position"`
+}
+
+// GetID returns the value of ID.
+func (s *PackRunReceipt) GetID() uuid.UUID {
+	return s.ID
+}
+
+// GetClosureSHA256 returns the value of ClosureSHA256.
+func (s *PackRunReceipt) GetClosureSHA256() string {
+	return s.ClosureSHA256
+}
+
+// GetQueuePosition returns the value of QueuePosition.
+func (s *PackRunReceipt) GetQueuePosition() OptInt {
+	return s.QueuePosition
+}
+
+// SetID sets the value of ID.
+func (s *PackRunReceipt) SetID(val uuid.UUID) {
+	s.ID = val
+}
+
+// SetClosureSHA256 sets the value of ClosureSHA256.
+func (s *PackRunReceipt) SetClosureSHA256(val string) {
+	s.ClosureSHA256 = val
+}
+
+// SetQueuePosition sets the value of QueuePosition.
+func (s *PackRunReceipt) SetQueuePosition(val OptInt) {
+	s.QueuePosition = val
+}
+
+// Ref: #/components/schemas/PackRunResultRow
+type PackRunResultRow struct {
+	Measure    string                 `json:"measure"`
+	Value      float64                `json:"value"`
+	Unit       string                 `json:"unit"`
+	Better     PackRunResultRowBetter `json:"better"`
+	Labels     PackRunResultRowLabels `json:"labels"`
+	Step       OptString              `json:"step"`
+	RecordedAt time.Time              `json:"recorded_at"`
+}
+
+// GetMeasure returns the value of Measure.
+func (s *PackRunResultRow) GetMeasure() string {
+	return s.Measure
+}
+
+// GetValue returns the value of Value.
+func (s *PackRunResultRow) GetValue() float64 {
+	return s.Value
+}
+
+// GetUnit returns the value of Unit.
+func (s *PackRunResultRow) GetUnit() string {
+	return s.Unit
+}
+
+// GetBetter returns the value of Better.
+func (s *PackRunResultRow) GetBetter() PackRunResultRowBetter {
+	return s.Better
+}
+
+// GetLabels returns the value of Labels.
+func (s *PackRunResultRow) GetLabels() PackRunResultRowLabels {
+	return s.Labels
+}
+
+// GetStep returns the value of Step.
+func (s *PackRunResultRow) GetStep() OptString {
+	return s.Step
+}
+
+// GetRecordedAt returns the value of RecordedAt.
+func (s *PackRunResultRow) GetRecordedAt() time.Time {
+	return s.RecordedAt
+}
+
+// SetMeasure sets the value of Measure.
+func (s *PackRunResultRow) SetMeasure(val string) {
+	s.Measure = val
+}
+
+// SetValue sets the value of Value.
+func (s *PackRunResultRow) SetValue(val float64) {
+	s.Value = val
+}
+
+// SetUnit sets the value of Unit.
+func (s *PackRunResultRow) SetUnit(val string) {
+	s.Unit = val
+}
+
+// SetBetter sets the value of Better.
+func (s *PackRunResultRow) SetBetter(val PackRunResultRowBetter) {
+	s.Better = val
+}
+
+// SetLabels sets the value of Labels.
+func (s *PackRunResultRow) SetLabels(val PackRunResultRowLabels) {
+	s.Labels = val
+}
+
+// SetStep sets the value of Step.
+func (s *PackRunResultRow) SetStep(val OptString) {
+	s.Step = val
+}
+
+// SetRecordedAt sets the value of RecordedAt.
+func (s *PackRunResultRow) SetRecordedAt(val time.Time) {
+	s.RecordedAt = val
+}
+
+type PackRunResultRowBetter string
+
+const (
+	PackRunResultRowBetterHigher PackRunResultRowBetter = "higher"
+	PackRunResultRowBetterLower  PackRunResultRowBetter = "lower"
+)
+
+// AllValues returns all PackRunResultRowBetter values.
+func (PackRunResultRowBetter) AllValues() []PackRunResultRowBetter {
+	return []PackRunResultRowBetter{
+		PackRunResultRowBetterHigher,
+		PackRunResultRowBetterLower,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s PackRunResultRowBetter) MarshalText() ([]byte, error) {
+	switch s {
+	case PackRunResultRowBetterHigher:
+		return []byte(s), nil
+	case PackRunResultRowBetterLower:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *PackRunResultRowBetter) UnmarshalText(data []byte) error {
+	switch PackRunResultRowBetter(data) {
+	case PackRunResultRowBetterHigher:
+		*s = PackRunResultRowBetterHigher
+		return nil
+	case PackRunResultRowBetterLower:
+		*s = PackRunResultRowBetterLower
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type PackRunResultRowLabels map[string]string
+
+func (s *PackRunResultRowLabels) init() PackRunResultRowLabels {
+	m := *s
+	if m == nil {
+		m = map[string]string{}
+		*s = m
+	}
+	return m
+}
+
+// Ref: #/components/schemas/PackRunResults
+type PackRunResults struct {
+	Items []PackRunResultRow `json:"items"`
+}
+
+// GetItems returns the value of Items.
+func (s *PackRunResults) GetItems() []PackRunResultRow {
+	return s.Items
+}
+
+// SetItems sets the value of Items.
+func (s *PackRunResults) SetItems(val []PackRunResultRow) {
+	s.Items = val
+}
+
+// Ref: #/components/schemas/PackRunStepWindow
+type PackRunStepWindow struct {
+	Key        string      `json:"key"`
+	StartedAt  time.Time   `json:"started_at"`
+	FinishedAt OptDateTime `json:"finished_at"`
+	ExpectedMs OptInt64    `json:"expected_ms"`
+	TimedOut   OptBool     `json:"timed_out"`
+}
+
+// GetKey returns the value of Key.
+func (s *PackRunStepWindow) GetKey() string {
+	return s.Key
+}
+
+// GetStartedAt returns the value of StartedAt.
+func (s *PackRunStepWindow) GetStartedAt() time.Time {
+	return s.StartedAt
+}
+
+// GetFinishedAt returns the value of FinishedAt.
+func (s *PackRunStepWindow) GetFinishedAt() OptDateTime {
+	return s.FinishedAt
+}
+
+// GetExpectedMs returns the value of ExpectedMs.
+func (s *PackRunStepWindow) GetExpectedMs() OptInt64 {
+	return s.ExpectedMs
+}
+
+// GetTimedOut returns the value of TimedOut.
+func (s *PackRunStepWindow) GetTimedOut() OptBool {
+	return s.TimedOut
+}
+
+// SetKey sets the value of Key.
+func (s *PackRunStepWindow) SetKey(val string) {
+	s.Key = val
+}
+
+// SetStartedAt sets the value of StartedAt.
+func (s *PackRunStepWindow) SetStartedAt(val time.Time) {
+	s.StartedAt = val
+}
+
+// SetFinishedAt sets the value of FinishedAt.
+func (s *PackRunStepWindow) SetFinishedAt(val OptDateTime) {
+	s.FinishedAt = val
+}
+
+// SetExpectedMs sets the value of ExpectedMs.
+func (s *PackRunStepWindow) SetExpectedMs(val OptInt64) {
+	s.ExpectedMs = val
+}
+
+// SetTimedOut sets the value of TimedOut.
+func (s *PackRunStepWindow) SetTimedOut(val OptBool) {
+	s.TimedOut = val
+}
+
+// Ref: #/components/schemas/PackRunTimeline
+type PackRunTimeline struct {
+	Steps   []PackRunStepWindow       `json:"steps"`
+	Phases  []PackRunPhaseWindow      `json:"phases"`
+	Alerts  []PackRunAlert            `json:"alerts"`
+	Failure OptPackRunTimelineFailure `json:"failure"`
+	Refusal OptPackRunTimelineRefusal `json:"refusal"`
+}
+
+// GetSteps returns the value of Steps.
+func (s *PackRunTimeline) GetSteps() []PackRunStepWindow {
+	return s.Steps
+}
+
+// GetPhases returns the value of Phases.
+func (s *PackRunTimeline) GetPhases() []PackRunPhaseWindow {
+	return s.Phases
+}
+
+// GetAlerts returns the value of Alerts.
+func (s *PackRunTimeline) GetAlerts() []PackRunAlert {
+	return s.Alerts
+}
+
+// GetFailure returns the value of Failure.
+func (s *PackRunTimeline) GetFailure() OptPackRunTimelineFailure {
+	return s.Failure
+}
+
+// GetRefusal returns the value of Refusal.
+func (s *PackRunTimeline) GetRefusal() OptPackRunTimelineRefusal {
+	return s.Refusal
+}
+
+// SetSteps sets the value of Steps.
+func (s *PackRunTimeline) SetSteps(val []PackRunStepWindow) {
+	s.Steps = val
+}
+
+// SetPhases sets the value of Phases.
+func (s *PackRunTimeline) SetPhases(val []PackRunPhaseWindow) {
+	s.Phases = val
+}
+
+// SetAlerts sets the value of Alerts.
+func (s *PackRunTimeline) SetAlerts(val []PackRunAlert) {
+	s.Alerts = val
+}
+
+// SetFailure sets the value of Failure.
+func (s *PackRunTimeline) SetFailure(val OptPackRunTimelineFailure) {
+	s.Failure = val
+}
+
+// SetRefusal sets the value of Refusal.
+func (s *PackRunTimeline) SetRefusal(val OptPackRunTimelineRefusal) {
+	s.Refusal = val
+}
+
+// Ref: #/components/schemas/PackRunTimelineFailure
+type PackRunTimelineFailure struct {
+	Type    PackRunTimelineFailureType `json:"type"`
+	Key     string                     `json:"key"`
+	Step    OptString                  `json:"step"`
+	Attempt OptInt                     `json:"attempt"`
+	// What the failure's declaration names; the package's text fills its placeholders with them.
+	Params OptPackRunTimelineFailureParams `json:"params"`
+}
+
+// GetType returns the value of Type.
+func (s *PackRunTimelineFailure) GetType() PackRunTimelineFailureType {
+	return s.Type
+}
+
+// GetKey returns the value of Key.
+func (s *PackRunTimelineFailure) GetKey() string {
+	return s.Key
+}
+
+// GetStep returns the value of Step.
+func (s *PackRunTimelineFailure) GetStep() OptString {
+	return s.Step
+}
+
+// GetAttempt returns the value of Attempt.
+func (s *PackRunTimelineFailure) GetAttempt() OptInt {
+	return s.Attempt
+}
+
+// GetParams returns the value of Params.
+func (s *PackRunTimelineFailure) GetParams() OptPackRunTimelineFailureParams {
+	return s.Params
+}
+
+// SetType sets the value of Type.
+func (s *PackRunTimelineFailure) SetType(val PackRunTimelineFailureType) {
+	s.Type = val
+}
+
+// SetKey sets the value of Key.
+func (s *PackRunTimelineFailure) SetKey(val string) {
+	s.Key = val
+}
+
+// SetStep sets the value of Step.
+func (s *PackRunTimelineFailure) SetStep(val OptString) {
+	s.Step = val
+}
+
+// SetAttempt sets the value of Attempt.
+func (s *PackRunTimelineFailure) SetAttempt(val OptInt) {
+	s.Attempt = val
+}
+
+// SetParams sets the value of Params.
+func (s *PackRunTimelineFailure) SetParams(val OptPackRunTimelineFailureParams) {
+	s.Params = val
+}
+
+// What the failure's declaration names; the package's text fills its placeholders with them.
+type PackRunTimelineFailureParams map[string]string
+
+func (s *PackRunTimelineFailureParams) init() PackRunTimelineFailureParams {
+	m := *s
+	if m == nil {
+		m = map[string]string{}
+		*s = m
+	}
+	return m
+}
+
+type PackRunTimelineFailureType string
+
+const (
+	PackRunTimelineFailureTypePlatform PackRunTimelineFailureType = "platform"
+	PackRunTimelineFailureTypePackage  PackRunTimelineFailureType = "package"
+	PackRunTimelineFailureTypeTest     PackRunTimelineFailureType = "test"
+	PackRunTimelineFailureTypeTool     PackRunTimelineFailureType = "tool"
+	PackRunTimelineFailureTypeTimeout  PackRunTimelineFailureType = "timeout"
+	PackRunTimelineFailureTypeCanceled PackRunTimelineFailureType = "canceled"
+)
+
+// AllValues returns all PackRunTimelineFailureType values.
+func (PackRunTimelineFailureType) AllValues() []PackRunTimelineFailureType {
+	return []PackRunTimelineFailureType{
+		PackRunTimelineFailureTypePlatform,
+		PackRunTimelineFailureTypePackage,
+		PackRunTimelineFailureTypeTest,
+		PackRunTimelineFailureTypeTool,
+		PackRunTimelineFailureTypeTimeout,
+		PackRunTimelineFailureTypeCanceled,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s PackRunTimelineFailureType) MarshalText() ([]byte, error) {
+	switch s {
+	case PackRunTimelineFailureTypePlatform:
+		return []byte(s), nil
+	case PackRunTimelineFailureTypePackage:
+		return []byte(s), nil
+	case PackRunTimelineFailureTypeTest:
+		return []byte(s), nil
+	case PackRunTimelineFailureTypeTool:
+		return []byte(s), nil
+	case PackRunTimelineFailureTypeTimeout:
+		return []byte(s), nil
+	case PackRunTimelineFailureTypeCanceled:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *PackRunTimelineFailureType) UnmarshalText(data []byte) error {
+	switch PackRunTimelineFailureType(data) {
+	case PackRunTimelineFailureTypePlatform:
+		*s = PackRunTimelineFailureTypePlatform
+		return nil
+	case PackRunTimelineFailureTypePackage:
+		*s = PackRunTimelineFailureTypePackage
+		return nil
+	case PackRunTimelineFailureTypeTest:
+		*s = PackRunTimelineFailureTypeTest
+		return nil
+	case PackRunTimelineFailureTypeTool:
+		*s = PackRunTimelineFailureTypeTool
+		return nil
+	case PackRunTimelineFailureTypeTimeout:
+		*s = PackRunTimelineFailureTypeTimeout
+		return nil
+	case PackRunTimelineFailureTypeCanceled:
+		*s = PackRunTimelineFailureTypeCanceled
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Ref: #/components/schemas/PackRunTimelineRefusal
+type PackRunTimelineRefusal struct {
+	Key   string    `json:"key"`
+	Field OptString `json:"field"`
+	// What the refusal's declaration names; the package's text fills its placeholders with them.
+	Params OptPackRunTimelineRefusalParams `json:"params"`
+}
+
+// GetKey returns the value of Key.
+func (s *PackRunTimelineRefusal) GetKey() string {
+	return s.Key
+}
+
+// GetField returns the value of Field.
+func (s *PackRunTimelineRefusal) GetField() OptString {
+	return s.Field
+}
+
+// GetParams returns the value of Params.
+func (s *PackRunTimelineRefusal) GetParams() OptPackRunTimelineRefusalParams {
+	return s.Params
+}
+
+// SetKey sets the value of Key.
+func (s *PackRunTimelineRefusal) SetKey(val string) {
+	s.Key = val
+}
+
+// SetField sets the value of Field.
+func (s *PackRunTimelineRefusal) SetField(val OptString) {
+	s.Field = val
+}
+
+// SetParams sets the value of Params.
+func (s *PackRunTimelineRefusal) SetParams(val OptPackRunTimelineRefusalParams) {
+	s.Params = val
+}
+
+// What the refusal's declaration names; the package's text fills its placeholders with them.
+type PackRunTimelineRefusalParams map[string]string
+
+func (s *PackRunTimelineRefusalParams) init() PackRunTimelineRefusalParams {
+	m := *s
+	if m == nil {
+		m = map[string]string{}
+		*s = m
+	}
+	return m
+}
+
+// Ref: #/components/schemas/PackRunTopology
+type PackRunTopology struct {
+	Roles     []PackRunTopologyRolesItem `json:"roles"`
+	Services  []string                   `json:"services"`
+	Resources []string                   `json:"resources"`
+	Links     []PackRunTopologyLinksItem `json:"links"`
+	Warnings  []string                   `json:"warnings"`
+}
+
+// GetRoles returns the value of Roles.
+func (s *PackRunTopology) GetRoles() []PackRunTopologyRolesItem {
+	return s.Roles
+}
+
+// GetServices returns the value of Services.
+func (s *PackRunTopology) GetServices() []string {
+	return s.Services
+}
+
+// GetResources returns the value of Resources.
+func (s *PackRunTopology) GetResources() []string {
+	return s.Resources
+}
+
+// GetLinks returns the value of Links.
+func (s *PackRunTopology) GetLinks() []PackRunTopologyLinksItem {
+	return s.Links
+}
+
+// GetWarnings returns the value of Warnings.
+func (s *PackRunTopology) GetWarnings() []string {
+	return s.Warnings
+}
+
+// SetRoles sets the value of Roles.
+func (s *PackRunTopology) SetRoles(val []PackRunTopologyRolesItem) {
+	s.Roles = val
+}
+
+// SetServices sets the value of Services.
+func (s *PackRunTopology) SetServices(val []string) {
+	s.Services = val
+}
+
+// SetResources sets the value of Resources.
+func (s *PackRunTopology) SetResources(val []string) {
+	s.Resources = val
+}
+
+// SetLinks sets the value of Links.
+func (s *PackRunTopology) SetLinks(val []PackRunTopologyLinksItem) {
+	s.Links = val
+}
+
+// SetWarnings sets the value of Warnings.
+func (s *PackRunTopology) SetWarnings(val []string) {
+	s.Warnings = val
+}
+
+type PackRunTopologyLinksItem struct {
+	From string `json:"from"`
+	To   string `json:"to"`
+}
+
+// GetFrom returns the value of From.
+func (s *PackRunTopologyLinksItem) GetFrom() string {
+	return s.From
+}
+
+// GetTo returns the value of To.
+func (s *PackRunTopologyLinksItem) GetTo() string {
+	return s.To
+}
+
+// SetFrom sets the value of From.
+func (s *PackRunTopologyLinksItem) SetFrom(val string) {
+	s.From = val
+}
+
+// SetTo sets the value of To.
+func (s *PackRunTopologyLinksItem) SetTo(val string) {
+	s.To = val
+}
+
+type PackRunTopologyRolesItem struct {
+	Key     string `json:"key"`
+	Count   int    `json:"count"`
+	Size    string `json:"size"`
+	Created int    `json:"created"`
+}
+
+// GetKey returns the value of Key.
+func (s *PackRunTopologyRolesItem) GetKey() string {
+	return s.Key
+}
+
+// GetCount returns the value of Count.
+func (s *PackRunTopologyRolesItem) GetCount() int {
+	return s.Count
+}
+
+// GetSize returns the value of Size.
+func (s *PackRunTopologyRolesItem) GetSize() string {
+	return s.Size
+}
+
+// GetCreated returns the value of Created.
+func (s *PackRunTopologyRolesItem) GetCreated() int {
+	return s.Created
+}
+
+// SetKey sets the value of Key.
+func (s *PackRunTopologyRolesItem) SetKey(val string) {
+	s.Key = val
+}
+
+// SetCount sets the value of Count.
+func (s *PackRunTopologyRolesItem) SetCount(val int) {
+	s.Count = val
+}
+
+// SetSize sets the value of Size.
+func (s *PackRunTopologyRolesItem) SetSize(val string) {
+	s.Size = val
+}
+
+// SetCreated sets the value of Created.
+func (s *PackRunTopologyRolesItem) SetCreated(val int) {
+	s.Created = val
+}
+
+// Ref: #/components/schemas/PackRunValidation
+type PackRunValidation struct {
+	Test          string          `json:"test"`
+	ClosureSHA256 string          `json:"closure_sha256"`
+	Topology      PackRunTopology `json:"topology"`
+	Quotas        QuotaReport     `json:"quotas"`
+	ExpectedMs    OptInt64        `json:"expected_ms"`
+}
+
+// GetTest returns the value of Test.
+func (s *PackRunValidation) GetTest() string {
+	return s.Test
+}
+
+// GetClosureSHA256 returns the value of ClosureSHA256.
+func (s *PackRunValidation) GetClosureSHA256() string {
+	return s.ClosureSHA256
+}
+
+// GetTopology returns the value of Topology.
+func (s *PackRunValidation) GetTopology() PackRunTopology {
+	return s.Topology
+}
+
+// GetQuotas returns the value of Quotas.
+func (s *PackRunValidation) GetQuotas() QuotaReport {
+	return s.Quotas
+}
+
+// GetExpectedMs returns the value of ExpectedMs.
+func (s *PackRunValidation) GetExpectedMs() OptInt64 {
+	return s.ExpectedMs
+}
+
+// SetTest sets the value of Test.
+func (s *PackRunValidation) SetTest(val string) {
+	s.Test = val
+}
+
+// SetClosureSHA256 sets the value of ClosureSHA256.
+func (s *PackRunValidation) SetClosureSHA256(val string) {
+	s.ClosureSHA256 = val
+}
+
+// SetTopology sets the value of Topology.
+func (s *PackRunValidation) SetTopology(val PackRunTopology) {
+	s.Topology = val
+}
+
+// SetQuotas sets the value of Quotas.
+func (s *PackRunValidation) SetQuotas(val QuotaReport) {
+	s.Quotas = val
+}
+
+// SetExpectedMs sets the value of ExpectedMs.
+func (s *PackRunValidation) SetExpectedMs(val OptInt64) {
+	s.ExpectedMs = val
 }
 
 // The area a package lives in.
@@ -22612,6 +29323,9 @@ type PackSource struct {
 	Measure OptString           `json:"measure"`
 	File    OptString           `json:"file"`
 	Labels  OptPackSourceLabels `json:"labels"`
+	// The name of the fmt's placeholder this source fills; a fmt's remote dependencies are listed here
+	// and never among its params.
+	Placeholder OptString `json:"placeholder"`
 }
 
 // GetKind returns the value of Kind.
@@ -22649,6 +29363,11 @@ func (s *PackSource) GetLabels() OptPackSourceLabels {
 	return s.Labels
 }
 
+// GetPlaceholder returns the value of Placeholder.
+func (s *PackSource) GetPlaceholder() OptString {
+	return s.Placeholder
+}
+
 // SetKind sets the value of Kind.
 func (s *PackSource) SetKind(val string) {
 	s.Kind = val
@@ -22682,6 +29401,11 @@ func (s *PackSource) SetFile(val OptString) {
 // SetLabels sets the value of Labels.
 func (s *PackSource) SetLabels(val OptPackSourceLabels) {
 	s.Labels = val
+}
+
+// SetPlaceholder sets the value of Placeholder.
+func (s *PackSource) SetPlaceholder(val OptString) {
+	s.Placeholder = val
 }
 
 type PackSourceLabels map[string]string
@@ -22761,12 +29485,15 @@ func (s *PackTab) SetWidget(val PackWidget) {
 
 // Ref: #/components/schemas/PackTestCase
 type PackTestCase struct {
-	File   string    `json:"file"`
-	Name   string    `json:"name"`
-	Line   int       `json:"line"`
-	Ok     bool      `json:"ok"`
-	Error  OptString `json:"error"`
+	File  string    `json:"file"`
+	Name  string    `json:"name"`
+	Line  int       `json:"line"`
+	Ok    bool      `json:"ok"`
+	Error OptString `json:"error"`
+	// The Starlark backtrace of a failed case.
 	Detail OptString `json:"detail"`
+	// How long the case ran.
+	DurationMs int64 `json:"duration_ms"`
 }
 
 // GetFile returns the value of File.
@@ -22799,6 +29526,11 @@ func (s *PackTestCase) GetDetail() OptString {
 	return s.Detail
 }
 
+// GetDurationMs returns the value of DurationMs.
+func (s *PackTestCase) GetDurationMs() int64 {
+	return s.DurationMs
+}
+
 // SetFile sets the value of File.
 func (s *PackTestCase) SetFile(val string) {
 	s.File = val
@@ -22827,6 +29559,11 @@ func (s *PackTestCase) SetError(val OptString) {
 // SetDetail sets the value of Detail.
 func (s *PackTestCase) SetDetail(val OptString) {
 	s.Detail = val
+}
+
+// SetDurationMs sets the value of DurationMs.
+func (s *PackTestCase) SetDurationMs(val int64) {
+	s.DurationMs = val
 }
 
 // Ref: #/components/schemas/PackTestManifest
@@ -23140,6 +29877,33 @@ func (s *PackWidget) SetTabs(val []PackTab) {
 	s.Tabs = val
 }
 
+// Ref: #/components/schemas/PackWidgetChecks
+type PackWidgetChecks struct {
+	// Surface followed by child indices or tab indices prefixed with t.
+	Path  string             `json:"path"`
+	Items []PackCheckOutcome `json:"items"`
+}
+
+// GetPath returns the value of Path.
+func (s *PackWidgetChecks) GetPath() string {
+	return s.Path
+}
+
+// GetItems returns the value of Items.
+func (s *PackWidgetChecks) GetItems() []PackCheckOutcome {
+	return s.Items
+}
+
+// SetPath sets the value of Path.
+func (s *PackWidgetChecks) SetPath(val string) {
+	s.Path = val
+}
+
+// SetItems sets the value of Items.
+func (s *PackWidgetChecks) SetItems(val []PackCheckOutcome) {
+	s.Items = val
+}
+
 // Ref: #/components/schemas/PackYankRequest
 type PackYankRequest struct {
 	Reason string `json:"reason"`
@@ -23391,6 +30155,244 @@ func (s *PreferencesTheme) UnmarshalText(data []byte) error {
 	}
 }
 
+// Merged schema.
+// Ref: #/components/schemas/Preset
+type Preset struct {
+	Name        string    `json:"name"`
+	Description OptString `json:"description"`
+	// Owner/name@vN/key tracks stable releases; owner/name@X.Y.Z[-rc.N]/key pins a version.
+	Test              string            `json:"test"`
+	Inputs            OptPresetInputs   `json:"inputs"`
+	Bind              OptPackRunBinding `json:"bind"`
+	ProviderProfileID OptUUID           `json:"provider_profile_id"`
+	ID                uuid.UUID         `json:"id"`
+	CreatedAt         time.Time         `json:"created_at"`
+	UpdatedAt         time.Time         `json:"updated_at"`
+}
+
+// GetName returns the value of Name.
+func (s *Preset) GetName() string {
+	return s.Name
+}
+
+// GetDescription returns the value of Description.
+func (s *Preset) GetDescription() OptString {
+	return s.Description
+}
+
+// GetTest returns the value of Test.
+func (s *Preset) GetTest() string {
+	return s.Test
+}
+
+// GetInputs returns the value of Inputs.
+func (s *Preset) GetInputs() OptPresetInputs {
+	return s.Inputs
+}
+
+// GetBind returns the value of Bind.
+func (s *Preset) GetBind() OptPackRunBinding {
+	return s.Bind
+}
+
+// GetProviderProfileID returns the value of ProviderProfileID.
+func (s *Preset) GetProviderProfileID() OptUUID {
+	return s.ProviderProfileID
+}
+
+// GetID returns the value of ID.
+func (s *Preset) GetID() uuid.UUID {
+	return s.ID
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *Preset) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// GetUpdatedAt returns the value of UpdatedAt.
+func (s *Preset) GetUpdatedAt() time.Time {
+	return s.UpdatedAt
+}
+
+// SetName sets the value of Name.
+func (s *Preset) SetName(val string) {
+	s.Name = val
+}
+
+// SetDescription sets the value of Description.
+func (s *Preset) SetDescription(val OptString) {
+	s.Description = val
+}
+
+// SetTest sets the value of Test.
+func (s *Preset) SetTest(val string) {
+	s.Test = val
+}
+
+// SetInputs sets the value of Inputs.
+func (s *Preset) SetInputs(val OptPresetInputs) {
+	s.Inputs = val
+}
+
+// SetBind sets the value of Bind.
+func (s *Preset) SetBind(val OptPackRunBinding) {
+	s.Bind = val
+}
+
+// SetProviderProfileID sets the value of ProviderProfileID.
+func (s *Preset) SetProviderProfileID(val OptUUID) {
+	s.ProviderProfileID = val
+}
+
+// SetID sets the value of ID.
+func (s *Preset) SetID(val uuid.UUID) {
+	s.ID = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *Preset) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
+// SetUpdatedAt sets the value of UpdatedAt.
+func (s *Preset) SetUpdatedAt(val time.Time) {
+	s.UpdatedAt = val
+}
+
+type PresetInputs map[string]jx.Raw
+
+func (s *PresetInputs) init() PresetInputs {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+// Ref: #/components/schemas/PresetPage
+type PresetPage struct {
+	Items      []Preset  `json:"items"`
+	NextCursor NilString `json:"next_cursor"`
+}
+
+// GetItems returns the value of Items.
+func (s *PresetPage) GetItems() []Preset {
+	return s.Items
+}
+
+// GetNextCursor returns the value of NextCursor.
+func (s *PresetPage) GetNextCursor() NilString {
+	return s.NextCursor
+}
+
+// SetItems sets the value of Items.
+func (s *PresetPage) SetItems(val []Preset) {
+	s.Items = val
+}
+
+// SetNextCursor sets the value of NextCursor.
+func (s *PresetPage) SetNextCursor(val NilString) {
+	s.NextCursor = val
+}
+
+// Ref: #/components/schemas/PresetWrite
+type PresetWrite struct {
+	Name        string    `json:"name"`
+	Description OptString `json:"description"`
+	// Owner/name@vN/key tracks stable releases; owner/name@X.Y.Z[-rc.N]/key pins a version.
+	Test              string               `json:"test"`
+	Inputs            OptPresetWriteInputs `json:"inputs"`
+	Bind              OptPackRunBinding    `json:"bind"`
+	ProviderProfileID OptUUID              `json:"provider_profile_id"`
+}
+
+// GetName returns the value of Name.
+func (s *PresetWrite) GetName() string {
+	return s.Name
+}
+
+// GetDescription returns the value of Description.
+func (s *PresetWrite) GetDescription() OptString {
+	return s.Description
+}
+
+// GetTest returns the value of Test.
+func (s *PresetWrite) GetTest() string {
+	return s.Test
+}
+
+// GetInputs returns the value of Inputs.
+func (s *PresetWrite) GetInputs() OptPresetWriteInputs {
+	return s.Inputs
+}
+
+// GetBind returns the value of Bind.
+func (s *PresetWrite) GetBind() OptPackRunBinding {
+	return s.Bind
+}
+
+// GetProviderProfileID returns the value of ProviderProfileID.
+func (s *PresetWrite) GetProviderProfileID() OptUUID {
+	return s.ProviderProfileID
+}
+
+// SetName sets the value of Name.
+func (s *PresetWrite) SetName(val string) {
+	s.Name = val
+}
+
+// SetDescription sets the value of Description.
+func (s *PresetWrite) SetDescription(val OptString) {
+	s.Description = val
+}
+
+// SetTest sets the value of Test.
+func (s *PresetWrite) SetTest(val string) {
+	s.Test = val
+}
+
+// SetInputs sets the value of Inputs.
+func (s *PresetWrite) SetInputs(val OptPresetWriteInputs) {
+	s.Inputs = val
+}
+
+// SetBind sets the value of Bind.
+func (s *PresetWrite) SetBind(val OptPackRunBinding) {
+	s.Bind = val
+}
+
+// SetProviderProfileID sets the value of ProviderProfileID.
+func (s *PresetWrite) SetProviderProfileID(val OptUUID) {
+	s.ProviderProfileID = val
+}
+
+type PresetWriteInputs map[string]jx.Raw
+
+func (s *PresetWriteInputs) init() PresetWriteInputs {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+type PreviewMatrixOK struct {
+	Cells []PackMatrixCell `json:"cells"`
+}
+
+// GetCells returns the value of Cells.
+func (s *PreviewMatrixOK) GetCells() []PackMatrixCell {
+	return s.Cells
+}
+
+// SetCells sets the value of Cells.
+func (s *PreviewMatrixOK) SetCells(val []PackMatrixCell) {
+	s.Cells = val
+}
+
 // Ref: #/components/schemas/Problem
 type Problem struct {
 	// Problem type URI.
@@ -23406,9 +30408,10 @@ type Problem struct {
 	// the English fallback for an unknown reason.
 	Reason OptErrorReason `json:"reason"`
 	// Values for the reason's text, e.g. slug=acme.
-	Params     OptProblemParams    `json:"params"`
-	RequestID  OptString           `json:"request_id"`
-	Validation OptValidationResult `json:"validation"`
+	Params     OptProblemParams      `json:"params"`
+	Refusals   []ProblemRefusalsItem `json:"refusals"`
+	RequestID  OptString             `json:"request_id"`
+	Validation OptValidationResult   `json:"validation"`
 }
 
 // GetType returns the value of Type.
@@ -23449,6 +30452,11 @@ func (s *Problem) GetReason() OptErrorReason {
 // GetParams returns the value of Params.
 func (s *Problem) GetParams() OptProblemParams {
 	return s.Params
+}
+
+// GetRefusals returns the value of Refusals.
+func (s *Problem) GetRefusals() []ProblemRefusalsItem {
+	return s.Refusals
 }
 
 // GetRequestID returns the value of RequestID.
@@ -23501,6 +30509,11 @@ func (s *Problem) SetParams(val OptProblemParams) {
 	s.Params = val
 }
 
+// SetRefusals sets the value of Refusals.
+func (s *Problem) SetRefusals(val []ProblemRefusalsItem) {
+	s.Refusals = val
+}
+
 // SetRequestID sets the value of RequestID.
 func (s *Problem) SetRequestID(val OptString) {
 	s.RequestID = val
@@ -23515,6 +30528,53 @@ func (s *Problem) SetValidation(val OptValidationResult) {
 type ProblemParams map[string]string
 
 func (s *ProblemParams) init() ProblemParams {
+	m := *s
+	if m == nil {
+		m = map[string]string{}
+		*s = m
+	}
+	return m
+}
+
+type ProblemRefusalsItem struct {
+	Key    string                       `json:"key"`
+	Field  OptString                    `json:"field"`
+	Params OptProblemRefusalsItemParams `json:"params"`
+}
+
+// GetKey returns the value of Key.
+func (s *ProblemRefusalsItem) GetKey() string {
+	return s.Key
+}
+
+// GetField returns the value of Field.
+func (s *ProblemRefusalsItem) GetField() OptString {
+	return s.Field
+}
+
+// GetParams returns the value of Params.
+func (s *ProblemRefusalsItem) GetParams() OptProblemRefusalsItemParams {
+	return s.Params
+}
+
+// SetKey sets the value of Key.
+func (s *ProblemRefusalsItem) SetKey(val string) {
+	s.Key = val
+}
+
+// SetField sets the value of Field.
+func (s *ProblemRefusalsItem) SetField(val OptString) {
+	s.Field = val
+}
+
+// SetParams sets the value of Params.
+func (s *ProblemRefusalsItem) SetParams(val OptProblemRefusalsItemParams) {
+	s.Params = val
+}
+
+type ProblemRefusalsItemParams map[string]string
+
+func (s *ProblemRefusalsItemParams) init() ProblemRefusalsItemParams {
 	m := *s
 	if m == nil {
 		m = map[string]string{}
@@ -25388,6 +32448,89 @@ func (s *Ref) SetName(val OptString) {
 	s.Name = val
 }
 
+type RenderRunPageSurface string
+
+const (
+	RenderRunPageSurfaceRow      RenderRunPageSurface = "row"
+	RenderRunPageSurfaceResults  RenderRunPageSurface = "results"
+	RenderRunPageSurfaceOverview RenderRunPageSurface = "overview"
+	RenderRunPageSurfaceSidebar  RenderRunPageSurface = "sidebar"
+	RenderRunPageSurfaceReport   RenderRunPageSurface = "report"
+	RenderRunPageSurfaceCard     RenderRunPageSurface = "card"
+	RenderRunPageSurfaceTile     RenderRunPageSurface = "tile"
+	RenderRunPageSurfaceCompare  RenderRunPageSurface = "compare"
+)
+
+// AllValues returns all RenderRunPageSurface values.
+func (RenderRunPageSurface) AllValues() []RenderRunPageSurface {
+	return []RenderRunPageSurface{
+		RenderRunPageSurfaceRow,
+		RenderRunPageSurfaceResults,
+		RenderRunPageSurfaceOverview,
+		RenderRunPageSurfaceSidebar,
+		RenderRunPageSurfaceReport,
+		RenderRunPageSurfaceCard,
+		RenderRunPageSurfaceTile,
+		RenderRunPageSurfaceCompare,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s RenderRunPageSurface) MarshalText() ([]byte, error) {
+	switch s {
+	case RenderRunPageSurfaceRow:
+		return []byte(s), nil
+	case RenderRunPageSurfaceResults:
+		return []byte(s), nil
+	case RenderRunPageSurfaceOverview:
+		return []byte(s), nil
+	case RenderRunPageSurfaceSidebar:
+		return []byte(s), nil
+	case RenderRunPageSurfaceReport:
+		return []byte(s), nil
+	case RenderRunPageSurfaceCard:
+		return []byte(s), nil
+	case RenderRunPageSurfaceTile:
+		return []byte(s), nil
+	case RenderRunPageSurfaceCompare:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *RenderRunPageSurface) UnmarshalText(data []byte) error {
+	switch RenderRunPageSurface(data) {
+	case RenderRunPageSurfaceRow:
+		*s = RenderRunPageSurfaceRow
+		return nil
+	case RenderRunPageSurfaceResults:
+		*s = RenderRunPageSurfaceResults
+		return nil
+	case RenderRunPageSurfaceOverview:
+		*s = RenderRunPageSurfaceOverview
+		return nil
+	case RenderRunPageSurfaceSidebar:
+		*s = RenderRunPageSurfaceSidebar
+		return nil
+	case RenderRunPageSurfaceReport:
+		*s = RenderRunPageSurfaceReport
+		return nil
+	case RenderRunPageSurfaceCard:
+		*s = RenderRunPageSurfaceCard
+		return nil
+	case RenderRunPageSurfaceTile:
+		*s = RenderRunPageSurfaceTile
+		return nil
+	case RenderRunPageSurfaceCompare:
+		*s = RenderRunPageSurfaceCompare
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 type RenderSchemaValueOK struct {
 	Data io.Reader
 }
@@ -25806,6 +32949,47 @@ func (s *ResourceTreeLabels) init() ResourceTreeLabels {
 	return m
 }
 
+type ResultOrigin string
+
+const (
+	ResultOriginProvisioned ResultOrigin = "provisioned"
+	ResultOriginBrought     ResultOrigin = "brought"
+)
+
+// AllValues returns all ResultOrigin values.
+func (ResultOrigin) AllValues() []ResultOrigin {
+	return []ResultOrigin{
+		ResultOriginProvisioned,
+		ResultOriginBrought,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ResultOrigin) MarshalText() ([]byte, error) {
+	switch s {
+	case ResultOriginProvisioned:
+		return []byte(s), nil
+	case ResultOriginBrought:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ResultOrigin) UnmarshalText(data []byte) error {
+	switch ResultOrigin(data) {
+	case ResultOriginProvisioned:
+		*s = ResultOriginProvisioned
+		return nil
+	case ResultOriginBrought:
+		*s = ResultOriginBrought
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 type ResyncPipelinesAccepted struct {
 	Namespaces []string `json:"namespaces"`
 }
@@ -25996,8 +33180,9 @@ type Run struct {
 	Trigger      Trigger          `json:"trigger"`
 	TriggerRef   OptRunTriggerRef `json:"trigger_ref"`
 	// Source test (may be deleted later; snapshot remains).
-	TestRef  Ref         `json:"test_ref"`
-	Snapshot RunSnapshot `json:"snapshot"`
+	TestRef  Ref           `json:"test_ref"`
+	Snapshot RunSnapshot   `json:"snapshot"`
+	Pack     OptPackRunPin `json:"pack"`
 	// The exact RunSpec handed to the pipeline (secrets are names only).
 	RunSpec OptBakedValue `json:"run_spec"`
 	Rating  RatingFlags   `json:"rating"`
@@ -26071,6 +33256,11 @@ func (s *Run) GetTestRef() Ref {
 // GetSnapshot returns the value of Snapshot.
 func (s *Run) GetSnapshot() RunSnapshot {
 	return s.Snapshot
+}
+
+// GetPack returns the value of Pack.
+func (s *Run) GetPack() OptPackRunPin {
+	return s.Pack
 }
 
 // GetRunSpec returns the value of RunSpec.
@@ -26201,6 +33391,11 @@ func (s *Run) SetTestRef(val Ref) {
 // SetSnapshot sets the value of Snapshot.
 func (s *Run) SetSnapshot(val RunSnapshot) {
 	s.Snapshot = val
+}
+
+// SetPack sets the value of Pack.
+func (s *Run) SetPack(val OptPackRunPin) {
+	s.Pack = val
 }
 
 // SetRunSpec sets the value of RunSpec.
@@ -29496,14 +36691,14 @@ func (s *RunSegmentErrors) SetRetryAttempts(val int64) {
 // Ref: #/components/schemas/RunSnapshot
 type RunSnapshot struct {
 	// Frozen final deployment overrides used for replay.
-	Execution       OptSchemaValue `json:"execution"`
-	Database        DatabaseSpec   `json:"database"`
-	DatabaseName    OptString      `json:"database_name"`
-	Workload        WorkloadSpec   `json:"workload"`
-	WorkloadName    OptString      `json:"workload_name"`
-	Sizes           RoleSizes      `json:"sizes"`
-	ProviderProfile Ref            `json:"provider_profile"`
-	Keep            OptString      `json:"keep"`
+	Execution       OptSchemaValue  `json:"execution"`
+	Database        OptDatabaseSpec `json:"database"`
+	DatabaseName    OptString       `json:"database_name"`
+	Workload        OptWorkloadSpec `json:"workload"`
+	WorkloadName    OptString       `json:"workload_name"`
+	Sizes           RoleSizes       `json:"sizes"`
+	ProviderProfile Ref             `json:"provider_profile"`
+	Keep            OptString       `json:"keep"`
 	// Per role → config schema id → Baked value that was rendered.
 	EffectiveConfigs OptRunSnapshotEffectiveConfigs `json:"effective_configs"`
 	Machines         []RunMachine                   `json:"machines"`
@@ -29516,7 +36711,7 @@ func (s *RunSnapshot) GetExecution() OptSchemaValue {
 }
 
 // GetDatabase returns the value of Database.
-func (s *RunSnapshot) GetDatabase() DatabaseSpec {
+func (s *RunSnapshot) GetDatabase() OptDatabaseSpec {
 	return s.Database
 }
 
@@ -29526,7 +36721,7 @@ func (s *RunSnapshot) GetDatabaseName() OptString {
 }
 
 // GetWorkload returns the value of Workload.
-func (s *RunSnapshot) GetWorkload() WorkloadSpec {
+func (s *RunSnapshot) GetWorkload() OptWorkloadSpec {
 	return s.Workload
 }
 
@@ -29571,7 +36766,7 @@ func (s *RunSnapshot) SetExecution(val OptSchemaValue) {
 }
 
 // SetDatabase sets the value of Database.
-func (s *RunSnapshot) SetDatabase(val DatabaseSpec) {
+func (s *RunSnapshot) SetDatabase(val OptDatabaseSpec) {
 	s.Database = val
 }
 
@@ -29581,7 +36776,7 @@ func (s *RunSnapshot) SetDatabaseName(val OptString) {
 }
 
 // SetWorkload sets the value of Workload.
-func (s *RunSnapshot) SetWorkload(val WorkloadSpec) {
+func (s *RunSnapshot) SetWorkload(val OptWorkloadSpec) {
 	s.Workload = val
 }
 
@@ -29775,8 +36970,12 @@ type RunSummary struct {
 	// finished steps.
 	PhaseProgressPct OptFloat64 `json:"phase_progress_pct"`
 	// Current workload segment while running.
-	Segment        OptString         `json:"segment"`
-	NativeProgress OptNativeProgress `json:"native_progress"`
+	Segment OptString `json:"segment"`
+	// Recorded alerts from the package.
+	PackAlertCount OptInt `json:"pack_alert_count"`
+	// The current package step, only while the run is active.
+	PackStep       OptRunSummaryPackStep `json:"pack_step"`
+	NativeProgress OptNativeProgress     `json:"native_progress"`
 	// Where the workload's planned time starts (read-time): the workload phase's start shifted past the
 	// running segment's data preparation. With `expected_finish_at` it gives the workload's progress at
 	// any instant: (now − workload_from) / (expected_finish_at − workload_from).
@@ -29864,6 +37063,16 @@ func (s *RunSummary) GetPhaseProgressPct() OptFloat64 {
 // GetSegment returns the value of Segment.
 func (s *RunSummary) GetSegment() OptString {
 	return s.Segment
+}
+
+// GetPackAlertCount returns the value of PackAlertCount.
+func (s *RunSummary) GetPackAlertCount() OptInt {
+	return s.PackAlertCount
+}
+
+// GetPackStep returns the value of PackStep.
+func (s *RunSummary) GetPackStep() OptRunSummaryPackStep {
+	return s.PackStep
 }
 
 // GetNativeProgress returns the value of NativeProgress.
@@ -29961,6 +37170,16 @@ func (s *RunSummary) SetSegment(val OptString) {
 	s.Segment = val
 }
 
+// SetPackAlertCount sets the value of PackAlertCount.
+func (s *RunSummary) SetPackAlertCount(val OptInt) {
+	s.PackAlertCount = val
+}
+
+// SetPackStep sets the value of PackStep.
+func (s *RunSummary) SetPackStep(val OptRunSummaryPackStep) {
+	s.PackStep = val
+}
+
 // SetNativeProgress sets the value of NativeProgress.
 func (s *RunSummary) SetNativeProgress(val OptNativeProgress) {
 	s.NativeProgress = val
@@ -30004,6 +37223,65 @@ func (s *RunSummaryHeadline) init() RunSummaryHeadline {
 		*s = m
 	}
 	return m
+}
+
+// The current package step, only while the run is active.
+type RunSummaryPackStep struct {
+	Key        string     `json:"key"`
+	StartedAt  time.Time  `json:"started_at"`
+	ExpectedMs OptInt64   `json:"expected_ms"`
+	Ratio      OptFloat64 `json:"ratio"`
+	Activities OptFloat64 `json:"activities"`
+}
+
+// GetKey returns the value of Key.
+func (s *RunSummaryPackStep) GetKey() string {
+	return s.Key
+}
+
+// GetStartedAt returns the value of StartedAt.
+func (s *RunSummaryPackStep) GetStartedAt() time.Time {
+	return s.StartedAt
+}
+
+// GetExpectedMs returns the value of ExpectedMs.
+func (s *RunSummaryPackStep) GetExpectedMs() OptInt64 {
+	return s.ExpectedMs
+}
+
+// GetRatio returns the value of Ratio.
+func (s *RunSummaryPackStep) GetRatio() OptFloat64 {
+	return s.Ratio
+}
+
+// GetActivities returns the value of Activities.
+func (s *RunSummaryPackStep) GetActivities() OptFloat64 {
+	return s.Activities
+}
+
+// SetKey sets the value of Key.
+func (s *RunSummaryPackStep) SetKey(val string) {
+	s.Key = val
+}
+
+// SetStartedAt sets the value of StartedAt.
+func (s *RunSummaryPackStep) SetStartedAt(val time.Time) {
+	s.StartedAt = val
+}
+
+// SetExpectedMs sets the value of ExpectedMs.
+func (s *RunSummaryPackStep) SetExpectedMs(val OptInt64) {
+	s.ExpectedMs = val
+}
+
+// SetRatio sets the value of Ratio.
+func (s *RunSummaryPackStep) SetRatio(val OptFloat64) {
+	s.Ratio = val
+}
+
+// SetActivities sets the value of Activities.
+func (s *RunSummaryPackStep) SetActivities(val OptFloat64) {
+	s.Activities = val
 }
 
 type RunSummaryQPSSeriesItem struct {
@@ -30071,6 +37349,139 @@ func (s *RunSummaryStage) SetStep(val string) {
 // SetSince sets the value of Since.
 func (s *RunSummaryStage) SetSince(val time.Time) {
 	s.Since = val
+}
+
+// Ref: #/components/schemas/RunTrace
+type RunTrace struct {
+	Window RunTraceWindow `json:"window"`
+	Traces []RunTraceItem `json:"traces"`
+	// The trace limit was reached; a narrower window may hold more.
+	Truncated bool `json:"truncated"`
+}
+
+// GetWindow returns the value of Window.
+func (s *RunTrace) GetWindow() RunTraceWindow {
+	return s.Window
+}
+
+// GetTraces returns the value of Traces.
+func (s *RunTrace) GetTraces() []RunTraceItem {
+	return s.Traces
+}
+
+// GetTruncated returns the value of Truncated.
+func (s *RunTrace) GetTruncated() bool {
+	return s.Truncated
+}
+
+// SetWindow sets the value of Window.
+func (s *RunTrace) SetWindow(val RunTraceWindow) {
+	s.Window = val
+}
+
+// SetTraces sets the value of Traces.
+func (s *RunTrace) SetTraces(val []RunTraceItem) {
+	s.Traces = val
+}
+
+// SetTruncated sets the value of Truncated.
+func (s *RunTrace) SetTruncated(val bool) {
+	s.Truncated = val
+}
+
+// Ref: #/components/schemas/RunTraceItem
+type RunTraceItem struct {
+	TraceID    string      `json:"trace_id"`
+	Start      time.Time   `json:"start"`
+	DurationMs float64     `json:"duration_ms"`
+	Services   []string    `json:"services"`
+	Spans      []TraceSpan `json:"spans"`
+}
+
+// GetTraceID returns the value of TraceID.
+func (s *RunTraceItem) GetTraceID() string {
+	return s.TraceID
+}
+
+// GetStart returns the value of Start.
+func (s *RunTraceItem) GetStart() time.Time {
+	return s.Start
+}
+
+// GetDurationMs returns the value of DurationMs.
+func (s *RunTraceItem) GetDurationMs() float64 {
+	return s.DurationMs
+}
+
+// GetServices returns the value of Services.
+func (s *RunTraceItem) GetServices() []string {
+	return s.Services
+}
+
+// GetSpans returns the value of Spans.
+func (s *RunTraceItem) GetSpans() []TraceSpan {
+	return s.Spans
+}
+
+// SetTraceID sets the value of TraceID.
+func (s *RunTraceItem) SetTraceID(val string) {
+	s.TraceID = val
+}
+
+// SetStart sets the value of Start.
+func (s *RunTraceItem) SetStart(val time.Time) {
+	s.Start = val
+}
+
+// SetDurationMs sets the value of DurationMs.
+func (s *RunTraceItem) SetDurationMs(val float64) {
+	s.DurationMs = val
+}
+
+// SetServices sets the value of Services.
+func (s *RunTraceItem) SetServices(val []string) {
+	s.Services = val
+}
+
+// SetSpans sets the value of Spans.
+func (s *RunTraceItem) SetSpans(val []TraceSpan) {
+	s.Spans = val
+}
+
+type RunTraceWindow struct {
+	Start   time.Time `json:"start"`
+	End     time.Time `json:"end"`
+	Segment OptString `json:"segment"`
+}
+
+// GetStart returns the value of Start.
+func (s *RunTraceWindow) GetStart() time.Time {
+	return s.Start
+}
+
+// GetEnd returns the value of End.
+func (s *RunTraceWindow) GetEnd() time.Time {
+	return s.End
+}
+
+// GetSegment returns the value of Segment.
+func (s *RunTraceWindow) GetSegment() OptString {
+	return s.Segment
+}
+
+// SetStart sets the value of Start.
+func (s *RunTraceWindow) SetStart(val time.Time) {
+	s.Start = val
+}
+
+// SetEnd sets the value of End.
+func (s *RunTraceWindow) SetEnd(val time.Time) {
+	s.End = val
+}
+
+// SetSegment sets the value of Segment.
+func (s *RunTraceWindow) SetSegment(val OptString) {
+	s.Segment = val
 }
 
 type RunTriggerRef struct {
@@ -30263,7 +37674,8 @@ func (s *RunTuningClientSettings) init() RunTuningClientSettings {
 // the suite runs as many cells as its concurrency; quota — a provider quota has no room;
 // quota_unknown — the quotas could not be read; provider — the provider profile is not ready;
 // suspended — a platform admin suspended the tenant; subnets — the provider profile's address
-// pool has no free block for the run's subnets (detail is the pool).
+// pool has no free block for the run's subnets (detail is the pool); stand_leased — a bound stand
+// is in use.
 // Ref: #/components/schemas/RunWaitReason
 type RunWaitReason string
 
@@ -30275,6 +37687,7 @@ const (
 	RunWaitReasonProvider     RunWaitReason = "provider"
 	RunWaitReasonSuspended    RunWaitReason = "suspended"
 	RunWaitReasonSubnets      RunWaitReason = "subnets"
+	RunWaitReasonStandLeased  RunWaitReason = "stand_leased"
 )
 
 // AllValues returns all RunWaitReason values.
@@ -30287,6 +37700,7 @@ func (RunWaitReason) AllValues() []RunWaitReason {
 		RunWaitReasonProvider,
 		RunWaitReasonSuspended,
 		RunWaitReasonSubnets,
+		RunWaitReasonStandLeased,
 	}
 }
 
@@ -30306,6 +37720,8 @@ func (s RunWaitReason) MarshalText() ([]byte, error) {
 	case RunWaitReasonSuspended:
 		return []byte(s), nil
 	case RunWaitReasonSubnets:
+		return []byte(s), nil
+	case RunWaitReasonStandLeased:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -30335,6 +37751,9 @@ func (s *RunWaitReason) UnmarshalText(data []byte) error {
 		return nil
 	case RunWaitReasonSubnets:
 		*s = RunWaitReasonSubnets
+		return nil
+	case RunWaitReasonStandLeased:
+		*s = RunWaitReasonStandLeased
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -30659,8 +38078,9 @@ func (s *ScheduleRunRef) SetError(val OptString) {
 type ScheduleRunRefKind string
 
 const (
-	ScheduleRunRefKindRun      ScheduleRunRefKind = "run"
-	ScheduleRunRefKindSuiteRun ScheduleRunRefKind = "suite_run"
+	ScheduleRunRefKindRun       ScheduleRunRefKind = "run"
+	ScheduleRunRefKindSuiteRun  ScheduleRunRefKind = "suite_run"
+	ScheduleRunRefKindMatrixRun ScheduleRunRefKind = "matrix_run"
 )
 
 // AllValues returns all ScheduleRunRefKind values.
@@ -30668,6 +38088,7 @@ func (ScheduleRunRefKind) AllValues() []ScheduleRunRefKind {
 	return []ScheduleRunRefKind{
 		ScheduleRunRefKindRun,
 		ScheduleRunRefKindSuiteRun,
+		ScheduleRunRefKindMatrixRun,
 	}
 }
 
@@ -30677,6 +38098,8 @@ func (s ScheduleRunRefKind) MarshalText() ([]byte, error) {
 	case ScheduleRunRefKindRun:
 		return []byte(s), nil
 	case ScheduleRunRefKindSuiteRun:
+		return []byte(s), nil
+	case ScheduleRunRefKindMatrixRun:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -30691,6 +38114,9 @@ func (s *ScheduleRunRefKind) UnmarshalText(data []byte) error {
 		return nil
 	case ScheduleRunRefKindSuiteRun:
 		*s = ScheduleRunRefKindSuiteRun
+		return nil
+	case ScheduleRunRefKindMatrixRun:
+		*s = ScheduleRunRefKindMatrixRun
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -30737,8 +38163,10 @@ func (s *ScheduleTarget) SetName(val OptString) {
 type ScheduleTargetKind string
 
 const (
-	ScheduleTargetKindTest  ScheduleTargetKind = "test"
-	ScheduleTargetKindSuite ScheduleTargetKind = "suite"
+	ScheduleTargetKindTest   ScheduleTargetKind = "test"
+	ScheduleTargetKindSuite  ScheduleTargetKind = "suite"
+	ScheduleTargetKindPreset ScheduleTargetKind = "preset"
+	ScheduleTargetKindMatrix ScheduleTargetKind = "matrix"
 )
 
 // AllValues returns all ScheduleTargetKind values.
@@ -30746,6 +38174,8 @@ func (ScheduleTargetKind) AllValues() []ScheduleTargetKind {
 	return []ScheduleTargetKind{
 		ScheduleTargetKindTest,
 		ScheduleTargetKindSuite,
+		ScheduleTargetKindPreset,
+		ScheduleTargetKindMatrix,
 	}
 }
 
@@ -30755,6 +38185,10 @@ func (s ScheduleTargetKind) MarshalText() ([]byte, error) {
 	case ScheduleTargetKindTest:
 		return []byte(s), nil
 	case ScheduleTargetKindSuite:
+		return []byte(s), nil
+	case ScheduleTargetKindPreset:
+		return []byte(s), nil
+	case ScheduleTargetKindMatrix:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -30769,6 +38203,12 @@ func (s *ScheduleTargetKind) UnmarshalText(data []byte) error {
 		return nil
 	case ScheduleTargetKindSuite:
 		*s = ScheduleTargetKindSuite
+		return nil
+	case ScheduleTargetKindPreset:
+		*s = ScheduleTargetKindPreset
+		return nil
+	case ScheduleTargetKindMatrix:
+		*s = ScheduleTargetKindMatrix
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -31648,6 +39088,10 @@ type SharedRun struct {
 	Configs          OptSharedRunConfigs             `json:"configs"`
 	Metrics          OptRunMetrics                   `json:"metrics"`
 	WorkloadSegments []SharedRunWorkloadSegmentsItem `json:"workload_segments"`
+	// A package run's publication: the test it pinned and what its launch was given — the inputs
+	// without their secrets — and its steps. The report page comes with the scopes `metrics` and
+	// `configs`, with the words of every language beside it. Absent for a run of the old path.
+	Pack OptSharedRunPack `json:"pack"`
 }
 
 // GetName returns the value of Name.
@@ -31730,6 +39174,11 @@ func (s *SharedRun) GetWorkloadSegments() []SharedRunWorkloadSegmentsItem {
 	return s.WorkloadSegments
 }
 
+// GetPack returns the value of Pack.
+func (s *SharedRun) GetPack() OptSharedRunPack {
+	return s.Pack
+}
+
 // SetName sets the value of Name.
 func (s *SharedRun) SetName(val string) {
 	s.Name = val
@@ -31810,6 +39259,11 @@ func (s *SharedRun) SetWorkloadSegments(val []SharedRunWorkloadSegmentsItem) {
 	s.WorkloadSegments = val
 }
 
+// SetPack sets the value of Pack.
+func (s *SharedRun) SetPack(val OptSharedRunPack) {
+	s.Pack = val
+}
+
 // Scope `configs` — rendered files per role (secret fields masked).
 type SharedRunConfigs map[string]SharedRunConfigsItem
 
@@ -31878,6 +39332,273 @@ func (s *SharedRunDatabase) SetImage(val OptString) {
 // SetParams sets the value of Params.
 func (s *SharedRunDatabase) SetParams(val OptSchemaValue) {
 	s.Params = val
+}
+
+// A package run's publication: the test it pinned and what its launch was given — the inputs
+// without their secrets — and its steps. The report page comes with the scopes `metrics` and
+// `configs`, with the words of every language beside it. Absent for a run of the old path.
+type SharedRunPack struct {
+	Test          string              `json:"test"`
+	ClosureSHA256 OptString           `json:"closure_sha256"`
+	Inputs        SharedRunPackInputs `json:"inputs"`
+	Timeline      PackRunTimeline     `json:"timeline"`
+	// The test's measures by key, as its headline numbers read them.
+	Measures SharedRunPackMeasures `json:"measures"`
+	// The stand the run was given, as its plan named it.
+	Machines []SharedRunPackMachinesItem `json:"machines"`
+	Page     OptPackRenderedPage         `json:"page"`
+	// The package's words, by language.
+	Texts OptSharedRunPackTexts `json:"texts"`
+}
+
+// GetTest returns the value of Test.
+func (s *SharedRunPack) GetTest() string {
+	return s.Test
+}
+
+// GetClosureSHA256 returns the value of ClosureSHA256.
+func (s *SharedRunPack) GetClosureSHA256() OptString {
+	return s.ClosureSHA256
+}
+
+// GetInputs returns the value of Inputs.
+func (s *SharedRunPack) GetInputs() SharedRunPackInputs {
+	return s.Inputs
+}
+
+// GetTimeline returns the value of Timeline.
+func (s *SharedRunPack) GetTimeline() PackRunTimeline {
+	return s.Timeline
+}
+
+// GetMeasures returns the value of Measures.
+func (s *SharedRunPack) GetMeasures() SharedRunPackMeasures {
+	return s.Measures
+}
+
+// GetMachines returns the value of Machines.
+func (s *SharedRunPack) GetMachines() []SharedRunPackMachinesItem {
+	return s.Machines
+}
+
+// GetPage returns the value of Page.
+func (s *SharedRunPack) GetPage() OptPackRenderedPage {
+	return s.Page
+}
+
+// GetTexts returns the value of Texts.
+func (s *SharedRunPack) GetTexts() OptSharedRunPackTexts {
+	return s.Texts
+}
+
+// SetTest sets the value of Test.
+func (s *SharedRunPack) SetTest(val string) {
+	s.Test = val
+}
+
+// SetClosureSHA256 sets the value of ClosureSHA256.
+func (s *SharedRunPack) SetClosureSHA256(val OptString) {
+	s.ClosureSHA256 = val
+}
+
+// SetInputs sets the value of Inputs.
+func (s *SharedRunPack) SetInputs(val SharedRunPackInputs) {
+	s.Inputs = val
+}
+
+// SetTimeline sets the value of Timeline.
+func (s *SharedRunPack) SetTimeline(val PackRunTimeline) {
+	s.Timeline = val
+}
+
+// SetMeasures sets the value of Measures.
+func (s *SharedRunPack) SetMeasures(val SharedRunPackMeasures) {
+	s.Measures = val
+}
+
+// SetMachines sets the value of Machines.
+func (s *SharedRunPack) SetMachines(val []SharedRunPackMachinesItem) {
+	s.Machines = val
+}
+
+// SetPage sets the value of Page.
+func (s *SharedRunPack) SetPage(val OptPackRenderedPage) {
+	s.Page = val
+}
+
+// SetTexts sets the value of Texts.
+func (s *SharedRunPack) SetTexts(val OptSharedRunPackTexts) {
+	s.Texts = val
+}
+
+type SharedRunPackInputs map[string]string
+
+func (s *SharedRunPackInputs) init() SharedRunPackInputs {
+	m := *s
+	if m == nil {
+		m = map[string]string{}
+		*s = m
+	}
+	return m
+}
+
+type SharedRunPackMachinesItem struct {
+	Name         string    `json:"name"`
+	Role         string    `json:"role"`
+	CPU          OptInt    `json:"cpu"`
+	MemoryGB     OptInt    `json:"memory_gb"`
+	InstanceType OptString `json:"instance_type"`
+}
+
+// GetName returns the value of Name.
+func (s *SharedRunPackMachinesItem) GetName() string {
+	return s.Name
+}
+
+// GetRole returns the value of Role.
+func (s *SharedRunPackMachinesItem) GetRole() string {
+	return s.Role
+}
+
+// GetCPU returns the value of CPU.
+func (s *SharedRunPackMachinesItem) GetCPU() OptInt {
+	return s.CPU
+}
+
+// GetMemoryGB returns the value of MemoryGB.
+func (s *SharedRunPackMachinesItem) GetMemoryGB() OptInt {
+	return s.MemoryGB
+}
+
+// GetInstanceType returns the value of InstanceType.
+func (s *SharedRunPackMachinesItem) GetInstanceType() OptString {
+	return s.InstanceType
+}
+
+// SetName sets the value of Name.
+func (s *SharedRunPackMachinesItem) SetName(val string) {
+	s.Name = val
+}
+
+// SetRole sets the value of Role.
+func (s *SharedRunPackMachinesItem) SetRole(val string) {
+	s.Role = val
+}
+
+// SetCPU sets the value of CPU.
+func (s *SharedRunPackMachinesItem) SetCPU(val OptInt) {
+	s.CPU = val
+}
+
+// SetMemoryGB sets the value of MemoryGB.
+func (s *SharedRunPackMachinesItem) SetMemoryGB(val OptInt) {
+	s.MemoryGB = val
+}
+
+// SetInstanceType sets the value of InstanceType.
+func (s *SharedRunPackMachinesItem) SetInstanceType(val OptString) {
+	s.InstanceType = val
+}
+
+// The test's measures by key, as its headline numbers read them.
+type SharedRunPackMeasures map[string]SharedRunPackMeasuresItem
+
+func (s *SharedRunPackMeasures) init() SharedRunPackMeasures {
+	m := *s
+	if m == nil {
+		m = map[string]SharedRunPackMeasuresItem{}
+		*s = m
+	}
+	return m
+}
+
+type SharedRunPackMeasuresItem struct {
+	Unit   OptString                          `json:"unit"`
+	Better OptSharedRunPackMeasuresItemBetter `json:"better"`
+}
+
+// GetUnit returns the value of Unit.
+func (s *SharedRunPackMeasuresItem) GetUnit() OptString {
+	return s.Unit
+}
+
+// GetBetter returns the value of Better.
+func (s *SharedRunPackMeasuresItem) GetBetter() OptSharedRunPackMeasuresItemBetter {
+	return s.Better
+}
+
+// SetUnit sets the value of Unit.
+func (s *SharedRunPackMeasuresItem) SetUnit(val OptString) {
+	s.Unit = val
+}
+
+// SetBetter sets the value of Better.
+func (s *SharedRunPackMeasuresItem) SetBetter(val OptSharedRunPackMeasuresItemBetter) {
+	s.Better = val
+}
+
+type SharedRunPackMeasuresItemBetter string
+
+const (
+	SharedRunPackMeasuresItemBetterHigher SharedRunPackMeasuresItemBetter = "higher"
+	SharedRunPackMeasuresItemBetterLower  SharedRunPackMeasuresItemBetter = "lower"
+)
+
+// AllValues returns all SharedRunPackMeasuresItemBetter values.
+func (SharedRunPackMeasuresItemBetter) AllValues() []SharedRunPackMeasuresItemBetter {
+	return []SharedRunPackMeasuresItemBetter{
+		SharedRunPackMeasuresItemBetterHigher,
+		SharedRunPackMeasuresItemBetterLower,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s SharedRunPackMeasuresItemBetter) MarshalText() ([]byte, error) {
+	switch s {
+	case SharedRunPackMeasuresItemBetterHigher:
+		return []byte(s), nil
+	case SharedRunPackMeasuresItemBetterLower:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *SharedRunPackMeasuresItemBetter) UnmarshalText(data []byte) error {
+	switch SharedRunPackMeasuresItemBetter(data) {
+	case SharedRunPackMeasuresItemBetterHigher:
+		*s = SharedRunPackMeasuresItemBetterHigher
+		return nil
+	case SharedRunPackMeasuresItemBetterLower:
+		*s = SharedRunPackMeasuresItemBetterLower
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The package's words, by language.
+type SharedRunPackTexts map[string]SharedRunPackTextsItem
+
+func (s *SharedRunPackTexts) init() SharedRunPackTexts {
+	m := *s
+	if m == nil {
+		m = map[string]SharedRunPackTextsItem{}
+		*s = m
+	}
+	return m
+}
+
+type SharedRunPackTextsItem map[string]string
+
+func (s *SharedRunPackTextsItem) init() SharedRunPackTextsItem {
+	m := *s
+	if m == nil {
+		m = map[string]string{}
+		*s = m
+	}
+	return m
 }
 
 type SharedRunWorkload struct {
@@ -32073,6 +39794,632 @@ func (s *SizeSpec) SetInstanceType(val string) {
 // SetDefaultDiskGB sets the value of DefaultDiskGB.
 func (s *SizeSpec) SetDefaultDiskGB(val OptInt) {
 	s.DefaultDiskGB = val
+}
+
+// Ref: #/components/schemas/Stand
+type Stand struct {
+	ID       uuid.UUID      `json:"id"`
+	Name     string         `json:"name"`
+	Origin   StandOrigin    `json:"origin"`
+	State    StandState     `json:"state"`
+	Labels   StandLabels    `json:"labels"`
+	Machines []StandMachine `json:"machines"`
+	FromRun  OptUUID        `json:"from_run"`
+	LeasedTo OptUUID        `json:"leased_to"`
+	DirtyBy  OptUUID        `json:"dirty_by"`
+	// When Graphene tears the stand down by itself; absent = until a delete.
+	KeepUntil OptDateTime `json:"keep_until"`
+	CreatedAt time.Time   `json:"created_at"`
+}
+
+// GetID returns the value of ID.
+func (s *Stand) GetID() uuid.UUID {
+	return s.ID
+}
+
+// GetName returns the value of Name.
+func (s *Stand) GetName() string {
+	return s.Name
+}
+
+// GetOrigin returns the value of Origin.
+func (s *Stand) GetOrigin() StandOrigin {
+	return s.Origin
+}
+
+// GetState returns the value of State.
+func (s *Stand) GetState() StandState {
+	return s.State
+}
+
+// GetLabels returns the value of Labels.
+func (s *Stand) GetLabels() StandLabels {
+	return s.Labels
+}
+
+// GetMachines returns the value of Machines.
+func (s *Stand) GetMachines() []StandMachine {
+	return s.Machines
+}
+
+// GetFromRun returns the value of FromRun.
+func (s *Stand) GetFromRun() OptUUID {
+	return s.FromRun
+}
+
+// GetLeasedTo returns the value of LeasedTo.
+func (s *Stand) GetLeasedTo() OptUUID {
+	return s.LeasedTo
+}
+
+// GetDirtyBy returns the value of DirtyBy.
+func (s *Stand) GetDirtyBy() OptUUID {
+	return s.DirtyBy
+}
+
+// GetKeepUntil returns the value of KeepUntil.
+func (s *Stand) GetKeepUntil() OptDateTime {
+	return s.KeepUntil
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *Stand) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// SetID sets the value of ID.
+func (s *Stand) SetID(val uuid.UUID) {
+	s.ID = val
+}
+
+// SetName sets the value of Name.
+func (s *Stand) SetName(val string) {
+	s.Name = val
+}
+
+// SetOrigin sets the value of Origin.
+func (s *Stand) SetOrigin(val StandOrigin) {
+	s.Origin = val
+}
+
+// SetState sets the value of State.
+func (s *Stand) SetState(val StandState) {
+	s.State = val
+}
+
+// SetLabels sets the value of Labels.
+func (s *Stand) SetLabels(val StandLabels) {
+	s.Labels = val
+}
+
+// SetMachines sets the value of Machines.
+func (s *Stand) SetMachines(val []StandMachine) {
+	s.Machines = val
+}
+
+// SetFromRun sets the value of FromRun.
+func (s *Stand) SetFromRun(val OptUUID) {
+	s.FromRun = val
+}
+
+// SetLeasedTo sets the value of LeasedTo.
+func (s *Stand) SetLeasedTo(val OptUUID) {
+	s.LeasedTo = val
+}
+
+// SetDirtyBy sets the value of DirtyBy.
+func (s *Stand) SetDirtyBy(val OptUUID) {
+	s.DirtyBy = val
+}
+
+// SetKeepUntil sets the value of KeepUntil.
+func (s *Stand) SetKeepUntil(val OptDateTime) {
+	s.KeepUntil = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *Stand) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
+// Ref: #/components/schemas/StandDeploy
+type StandDeploy struct {
+	// Owner/name@vN/<version>/<key>.
+	Test      string               `json:"test"`
+	Inputs    OptStandDeployInputs `json:"inputs"`
+	ProfileID OptUUID              `json:"profile_id"`
+}
+
+// GetTest returns the value of Test.
+func (s *StandDeploy) GetTest() string {
+	return s.Test
+}
+
+// GetInputs returns the value of Inputs.
+func (s *StandDeploy) GetInputs() OptStandDeployInputs {
+	return s.Inputs
+}
+
+// GetProfileID returns the value of ProfileID.
+func (s *StandDeploy) GetProfileID() OptUUID {
+	return s.ProfileID
+}
+
+// SetTest sets the value of Test.
+func (s *StandDeploy) SetTest(val string) {
+	s.Test = val
+}
+
+// SetInputs sets the value of Inputs.
+func (s *StandDeploy) SetInputs(val OptStandDeployInputs) {
+	s.Inputs = val
+}
+
+// SetProfileID sets the value of ProfileID.
+func (s *StandDeploy) SetProfileID(val OptUUID) {
+	s.ProfileID = val
+}
+
+type StandDeployInputs map[string]jx.Raw
+
+func (s *StandDeployInputs) init() StandDeployInputs {
+	m := *s
+	if m == nil {
+		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+type StandLabels map[string]string
+
+func (s *StandLabels) init() StandLabels {
+	m := *s
+	if m == nil {
+		m = map[string]string{}
+		*s = m
+	}
+	return m
+}
+
+// Ref: #/components/schemas/StandMachine
+type StandMachine struct {
+	// The machine's name in the stand — the agent's name in Graphene.
+	Name   string             `json:"name"`
+	Labels StandMachineLabels `json:"labels"`
+	// The agent is installed and connected.
+	Agent bool                `json:"agent"`
+	IP    OptString           `json:"ip"`
+	Facts OptPackMachineFacts `json:"facts"`
+	Calib OptPackCalib        `json:"calib"`
+	// The service containers the stand keeps on it.
+	Services []StandService `json:"services"`
+}
+
+// GetName returns the value of Name.
+func (s *StandMachine) GetName() string {
+	return s.Name
+}
+
+// GetLabels returns the value of Labels.
+func (s *StandMachine) GetLabels() StandMachineLabels {
+	return s.Labels
+}
+
+// GetAgent returns the value of Agent.
+func (s *StandMachine) GetAgent() bool {
+	return s.Agent
+}
+
+// GetIP returns the value of IP.
+func (s *StandMachine) GetIP() OptString {
+	return s.IP
+}
+
+// GetFacts returns the value of Facts.
+func (s *StandMachine) GetFacts() OptPackMachineFacts {
+	return s.Facts
+}
+
+// GetCalib returns the value of Calib.
+func (s *StandMachine) GetCalib() OptPackCalib {
+	return s.Calib
+}
+
+// GetServices returns the value of Services.
+func (s *StandMachine) GetServices() []StandService {
+	return s.Services
+}
+
+// SetName sets the value of Name.
+func (s *StandMachine) SetName(val string) {
+	s.Name = val
+}
+
+// SetLabels sets the value of Labels.
+func (s *StandMachine) SetLabels(val StandMachineLabels) {
+	s.Labels = val
+}
+
+// SetAgent sets the value of Agent.
+func (s *StandMachine) SetAgent(val bool) {
+	s.Agent = val
+}
+
+// SetIP sets the value of IP.
+func (s *StandMachine) SetIP(val OptString) {
+	s.IP = val
+}
+
+// SetFacts sets the value of Facts.
+func (s *StandMachine) SetFacts(val OptPackMachineFacts) {
+	s.Facts = val
+}
+
+// SetCalib sets the value of Calib.
+func (s *StandMachine) SetCalib(val OptPackCalib) {
+	s.Calib = val
+}
+
+// SetServices sets the value of Services.
+func (s *StandMachine) SetServices(val []StandService) {
+	s.Services = val
+}
+
+type StandMachineLabels map[string]string
+
+func (s *StandMachineLabels) init() StandMachineLabels {
+	m := *s
+	if m == nil {
+		m = map[string]string{}
+		*s = m
+	}
+	return m
+}
+
+// Ref: #/components/schemas/StandMachines
+type StandMachines struct {
+	Machines []StandSSHMachine `json:"machines"`
+}
+
+// GetMachines returns the value of Machines.
+func (s *StandMachines) GetMachines() []StandSSHMachine {
+	return s.Machines
+}
+
+// SetMachines sets the value of Machines.
+func (s *StandMachines) SetMachines(val []StandSSHMachine) {
+	s.Machines = val
+}
+
+// How the stand came to be.
+// Ref: #/components/schemas/StandOrigin
+type StandOrigin string
+
+const (
+	StandOriginKeep   StandOrigin = "keep"
+	StandOriginSSH    StandOrigin = "ssh"
+	StandOriginDeploy StandOrigin = "deploy"
+)
+
+// AllValues returns all StandOrigin values.
+func (StandOrigin) AllValues() []StandOrigin {
+	return []StandOrigin{
+		StandOriginKeep,
+		StandOriginSSH,
+		StandOriginDeploy,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s StandOrigin) MarshalText() ([]byte, error) {
+	switch s {
+	case StandOriginKeep:
+		return []byte(s), nil
+	case StandOriginSSH:
+		return []byte(s), nil
+	case StandOriginDeploy:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *StandOrigin) UnmarshalText(data []byte) error {
+	switch StandOrigin(data) {
+	case StandOriginKeep:
+		*s = StandOriginKeep
+		return nil
+	case StandOriginSSH:
+		*s = StandOriginSSH
+		return nil
+	case StandOriginDeploy:
+		*s = StandOriginDeploy
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Ref: #/components/schemas/StandPatch
+type StandPatch struct {
+	Name   OptString           `json:"name"`
+	Labels OptStandPatchLabels `json:"labels"`
+}
+
+// GetName returns the value of Name.
+func (s *StandPatch) GetName() OptString {
+	return s.Name
+}
+
+// GetLabels returns the value of Labels.
+func (s *StandPatch) GetLabels() OptStandPatchLabels {
+	return s.Labels
+}
+
+// SetName sets the value of Name.
+func (s *StandPatch) SetName(val OptString) {
+	s.Name = val
+}
+
+// SetLabels sets the value of Labels.
+func (s *StandPatch) SetLabels(val OptStandPatchLabels) {
+	s.Labels = val
+}
+
+type StandPatchLabels map[string]string
+
+func (s *StandPatchLabels) init() StandPatchLabels {
+	m := *s
+	if m == nil {
+		m = map[string]string{}
+		*s = m
+	}
+	return m
+}
+
+// Ref: #/components/schemas/StandRelease
+type StandRelease struct {
+	// Forget the dirt too: the stand is free, not dirty.
+	Forget bool `json:"forget"`
+}
+
+// GetForget returns the value of Forget.
+func (s *StandRelease) GetForget() bool {
+	return s.Forget
+}
+
+// SetForget sets the value of Forget.
+func (s *StandRelease) SetForget(val bool) {
+	s.Forget = val
+}
+
+// Ref: #/components/schemas/StandRun
+type StandRun struct {
+	RunID uuid.UUID `json:"run_id"`
+}
+
+// GetRunID returns the value of RunID.
+func (s *StandRun) GetRunID() uuid.UUID {
+	return s.RunID
+}
+
+// SetRunID sets the value of RunID.
+func (s *StandRun) SetRunID(val uuid.UUID) {
+	s.RunID = val
+}
+
+// Ref: #/components/schemas/StandSSHMachine
+type StandSSHMachine struct {
+	Name string `json:"name"`
+	// Host:port.
+	Address string `json:"address"`
+	User    string `json:"user"`
+	// The Graphene secret holding the private key.
+	KeySecret string `json:"key_secret"`
+	// The machine's public host key; or trust the first one seen.
+	HostKey           OptString `json:"host_key"`
+	TrustFirstHostKey OptBool   `json:"trust_first_host_key"`
+}
+
+// GetName returns the value of Name.
+func (s *StandSSHMachine) GetName() string {
+	return s.Name
+}
+
+// GetAddress returns the value of Address.
+func (s *StandSSHMachine) GetAddress() string {
+	return s.Address
+}
+
+// GetUser returns the value of User.
+func (s *StandSSHMachine) GetUser() string {
+	return s.User
+}
+
+// GetKeySecret returns the value of KeySecret.
+func (s *StandSSHMachine) GetKeySecret() string {
+	return s.KeySecret
+}
+
+// GetHostKey returns the value of HostKey.
+func (s *StandSSHMachine) GetHostKey() OptString {
+	return s.HostKey
+}
+
+// GetTrustFirstHostKey returns the value of TrustFirstHostKey.
+func (s *StandSSHMachine) GetTrustFirstHostKey() OptBool {
+	return s.TrustFirstHostKey
+}
+
+// SetName sets the value of Name.
+func (s *StandSSHMachine) SetName(val string) {
+	s.Name = val
+}
+
+// SetAddress sets the value of Address.
+func (s *StandSSHMachine) SetAddress(val string) {
+	s.Address = val
+}
+
+// SetUser sets the value of User.
+func (s *StandSSHMachine) SetUser(val string) {
+	s.User = val
+}
+
+// SetKeySecret sets the value of KeySecret.
+func (s *StandSSHMachine) SetKeySecret(val string) {
+	s.KeySecret = val
+}
+
+// SetHostKey sets the value of HostKey.
+func (s *StandSSHMachine) SetHostKey(val OptString) {
+	s.HostKey = val
+}
+
+// SetTrustFirstHostKey sets the value of TrustFirstHostKey.
+func (s *StandSSHMachine) SetTrustFirstHostKey(val OptBool) {
+	s.TrustFirstHostKey = val
+}
+
+// Ref: #/components/schemas/StandService
+type StandService struct {
+	Name string `json:"name"`
+	// The service's key in the package that deployed it.
+	Key   string `json:"key"`
+	Image string `json:"image"`
+	Ports []int  `json:"ports"`
+}
+
+// GetName returns the value of Name.
+func (s *StandService) GetName() string {
+	return s.Name
+}
+
+// GetKey returns the value of Key.
+func (s *StandService) GetKey() string {
+	return s.Key
+}
+
+// GetImage returns the value of Image.
+func (s *StandService) GetImage() string {
+	return s.Image
+}
+
+// GetPorts returns the value of Ports.
+func (s *StandService) GetPorts() []int {
+	return s.Ports
+}
+
+// SetName sets the value of Name.
+func (s *StandService) SetName(val string) {
+	s.Name = val
+}
+
+// SetKey sets the value of Key.
+func (s *StandService) SetKey(val string) {
+	s.Key = val
+}
+
+// SetImage sets the value of Image.
+func (s *StandService) SetImage(val string) {
+	s.Image = val
+}
+
+// SetPorts sets the value of Ports.
+func (s *StandService) SetPorts(val []int) {
+	s.Ports = val
+}
+
+// Free — any run may lease it; busy — leased to a run; dirty — a run ran arbitrary commands on
+// its machines, so what it holds may no longer be what was deployed (the next run is warned, not
+// refused).
+// Ref: #/components/schemas/StandState
+type StandState string
+
+const (
+	StandStateFree  StandState = "free"
+	StandStateBusy  StandState = "busy"
+	StandStateDirty StandState = "dirty"
+)
+
+// AllValues returns all StandState values.
+func (StandState) AllValues() []StandState {
+	return []StandState{
+		StandStateFree,
+		StandStateBusy,
+		StandStateDirty,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s StandState) MarshalText() ([]byte, error) {
+	switch s {
+	case StandStateFree:
+		return []byte(s), nil
+	case StandStateBusy:
+		return []byte(s), nil
+	case StandStateDirty:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *StandState) UnmarshalText(data []byte) error {
+	switch StandState(data) {
+	case StandStateFree:
+		*s = StandStateFree
+		return nil
+	case StandStateBusy:
+		*s = StandStateBusy
+		return nil
+	case StandStateDirty:
+		*s = StandStateDirty
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Ref: #/components/schemas/StandWrite
+type StandWrite struct {
+	// [a-z0-9-], unique in the tenant: Graphene's stand id.
+	Name   string              `json:"name"`
+	Labels OptStandWriteLabels `json:"labels"`
+}
+
+// GetName returns the value of Name.
+func (s *StandWrite) GetName() string {
+	return s.Name
+}
+
+// GetLabels returns the value of Labels.
+func (s *StandWrite) GetLabels() OptStandWriteLabels {
+	return s.Labels
+}
+
+// SetName sets the value of Name.
+func (s *StandWrite) SetName(val string) {
+	s.Name = val
+}
+
+// SetLabels sets the value of Labels.
+func (s *StandWrite) SetLabels(val OptStandWriteLabels) {
+	s.Labels = val
+}
+
+type StandWriteLabels map[string]string
+
+func (s *StandWriteLabels) init() StandWriteLabels {
+	m := *s
+	if m == nil {
+		m = map[string]string{}
+		*s = m
+	}
+	return m
 }
 
 // Ref: #/components/schemas/StroppyCatalog
@@ -37401,6 +45748,197 @@ func (s *TopologyShapeNodesItem) SetEngine(val OptString) {
 // SetCount sets the value of Count.
 func (s *TopologyShapeNodesItem) SetCount(val int) {
 	s.Count = val
+}
+
+// Ref: #/components/schemas/TraceEvent
+type TraceEvent struct {
+	At time.Time `json:"at"`
+	// The event's own name (message.
+	Name       string               `json:"name"`
+	Attributes TraceEventAttributes `json:"attributes"`
+}
+
+// GetAt returns the value of At.
+func (s *TraceEvent) GetAt() time.Time {
+	return s.At
+}
+
+// GetName returns the value of Name.
+func (s *TraceEvent) GetName() string {
+	return s.Name
+}
+
+// GetAttributes returns the value of Attributes.
+func (s *TraceEvent) GetAttributes() TraceEventAttributes {
+	return s.Attributes
+}
+
+// SetAt sets the value of At.
+func (s *TraceEvent) SetAt(val time.Time) {
+	s.At = val
+}
+
+// SetName sets the value of Name.
+func (s *TraceEvent) SetName(val string) {
+	s.Name = val
+}
+
+// SetAttributes sets the value of Attributes.
+func (s *TraceEvent) SetAttributes(val TraceEventAttributes) {
+	s.Attributes = val
+}
+
+type TraceEventAttributes map[string]string
+
+func (s *TraceEventAttributes) init() TraceEventAttributes {
+	m := *s
+	if m == nil {
+		m = map[string]string{}
+		*s = m
+	}
+	return m
+}
+
+// Ref: #/components/schemas/TraceSpan
+type TraceSpan struct {
+	TraceID string `json:"trace_id"`
+	SpanID  string `json:"span_id"`
+	// The span it is a child of.
+	ParentID OptString `json:"parent_id"`
+	// Jaeger's service name of the process that recorded the span.
+	Service   string `json:"service"`
+	Operation string `json:"operation"`
+	// Span.kind: client, server, internal, producer, consumer.
+	Kind       OptString `json:"kind"`
+	Start      time.Time `json:"start"`
+	DurationMs float64   `json:"duration_ms"`
+	// Allowlisted attributes only.
+	Attributes TraceSpanAttributes `json:"attributes"`
+	Events     []TraceEvent        `json:"events"`
+	// The span carries error = true.
+	Failed bool `json:"failed"`
+}
+
+// GetTraceID returns the value of TraceID.
+func (s *TraceSpan) GetTraceID() string {
+	return s.TraceID
+}
+
+// GetSpanID returns the value of SpanID.
+func (s *TraceSpan) GetSpanID() string {
+	return s.SpanID
+}
+
+// GetParentID returns the value of ParentID.
+func (s *TraceSpan) GetParentID() OptString {
+	return s.ParentID
+}
+
+// GetService returns the value of Service.
+func (s *TraceSpan) GetService() string {
+	return s.Service
+}
+
+// GetOperation returns the value of Operation.
+func (s *TraceSpan) GetOperation() string {
+	return s.Operation
+}
+
+// GetKind returns the value of Kind.
+func (s *TraceSpan) GetKind() OptString {
+	return s.Kind
+}
+
+// GetStart returns the value of Start.
+func (s *TraceSpan) GetStart() time.Time {
+	return s.Start
+}
+
+// GetDurationMs returns the value of DurationMs.
+func (s *TraceSpan) GetDurationMs() float64 {
+	return s.DurationMs
+}
+
+// GetAttributes returns the value of Attributes.
+func (s *TraceSpan) GetAttributes() TraceSpanAttributes {
+	return s.Attributes
+}
+
+// GetEvents returns the value of Events.
+func (s *TraceSpan) GetEvents() []TraceEvent {
+	return s.Events
+}
+
+// GetFailed returns the value of Failed.
+func (s *TraceSpan) GetFailed() bool {
+	return s.Failed
+}
+
+// SetTraceID sets the value of TraceID.
+func (s *TraceSpan) SetTraceID(val string) {
+	s.TraceID = val
+}
+
+// SetSpanID sets the value of SpanID.
+func (s *TraceSpan) SetSpanID(val string) {
+	s.SpanID = val
+}
+
+// SetParentID sets the value of ParentID.
+func (s *TraceSpan) SetParentID(val OptString) {
+	s.ParentID = val
+}
+
+// SetService sets the value of Service.
+func (s *TraceSpan) SetService(val string) {
+	s.Service = val
+}
+
+// SetOperation sets the value of Operation.
+func (s *TraceSpan) SetOperation(val string) {
+	s.Operation = val
+}
+
+// SetKind sets the value of Kind.
+func (s *TraceSpan) SetKind(val OptString) {
+	s.Kind = val
+}
+
+// SetStart sets the value of Start.
+func (s *TraceSpan) SetStart(val time.Time) {
+	s.Start = val
+}
+
+// SetDurationMs sets the value of DurationMs.
+func (s *TraceSpan) SetDurationMs(val float64) {
+	s.DurationMs = val
+}
+
+// SetAttributes sets the value of Attributes.
+func (s *TraceSpan) SetAttributes(val TraceSpanAttributes) {
+	s.Attributes = val
+}
+
+// SetEvents sets the value of Events.
+func (s *TraceSpan) SetEvents(val []TraceEvent) {
+	s.Events = val
+}
+
+// SetFailed sets the value of Failed.
+func (s *TraceSpan) SetFailed(val bool) {
+	s.Failed = val
+}
+
+// Allowlisted attributes only.
+type TraceSpanAttributes map[string]string
+
+func (s *TraceSpanAttributes) init() TraceSpanAttributes {
+	m := *s
+	if m == nil {
+		m = map[string]string{}
+		*s = m
+	}
+	return m
 }
 
 type TransferTenantReq struct {

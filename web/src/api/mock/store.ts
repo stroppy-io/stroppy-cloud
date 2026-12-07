@@ -5,13 +5,13 @@ import type {
   CatalogProvider,
   Example,
   Invite,
+  LibraryRun,
   LogLine,
   Me,
   Member,
   MetricDef,
   ProviderProfile,
   QuotaReport,
-  Run,
   RunEvent,
   RunOverview,
   Schedule,
@@ -60,7 +60,7 @@ export interface TenantData {
   databases: Database[]
   workloads: Workload[]
   tests: Test[]
-  runs: Run[]
+  runs: LibraryRun[]
   runLive: Record<string, RunLive>
   suites: Suite[]
   suiteRuns: SuiteRun[]

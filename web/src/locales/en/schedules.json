@@ -33,6 +33,8 @@
   "neverRan": "never ran",
   "firingFailed": "Last firing failed",
   "target": {
+    "preset": "Preset",
+    "matrix": "Matrix",
     "test": "Test",
     "suite": "Suite",
     "missing": "Target missing"

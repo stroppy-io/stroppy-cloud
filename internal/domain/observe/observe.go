@@ -112,8 +112,9 @@ type Runs interface {
 
 // Window is the resolved time range.
 type Window struct {
-	Start, End time.Time
-	Segment    string
+	Start   time.Time `json:"start"`
+	End     time.Time `json:"end"`
+	Segment string    `json:"segment,omitempty"`
 }
 
 // Service is the use cases.
@@ -121,6 +122,7 @@ type Service struct {
 	runs    Runs
 	logs    Logs
 	metrics Metrics
+	traces  Traces
 	catalog *catalog.Catalog
 	stages  stages
 }
