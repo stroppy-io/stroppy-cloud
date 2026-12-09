@@ -120,6 +120,46 @@ func TestResolveLeavesTheInputsAsGiven(t *testing.T) {
 	require.Equal(t, map[string]any{"warmup": "1m", "warehouses": json.Number("10")}, inputs)
 }
 
+// A list of objects is one input: the copy a check bakes reaches its
+// items too, or a tenant's nested values take the defaults and the
+// canonical form of a bake, and no longer pass their own form.
+func TestResolveLeavesNestedInputsAsGiven(t *testing.T) {
+	t.Parallel()
+
+	run := schemapb.Object(schemapb.FieldName("run"),
+		schemapb.Str(schemapb.FieldName("name")).Default("main"),
+		schemapb.Str(schemapb.FieldName("executor")).Default("constant-vus"),
+		schemapb.Duration(schemapb.FieldName("query_timeout")).Default(time.Duration(0)),
+	)
+	form, err := schemapb.NewSchema(&schemapb.SchemaIdentity{Name: "input", Version: "1"}).
+		Fields(schemapb.List(schemapb.FieldName("runs"), run)).Build()
+	require.NoError(t, err)
+
+	raw, err := protojson.Marshal(form)
+	require.NoError(t, err)
+
+	reg := fixture()
+	release := reg.releases["0.2.0"]
+	release.Tests = []*abi.TestManifest{{Key: "bench", Schema: raw, Inputs: []abi.InputM{{Key: "runs"}}}}
+	reg.releases["0.2.0"] = release
+
+	given := []any{
+		map[string]any{"name": "first", "query_timeout": "30s"},
+		map[string]any{"name": "second"}, // its duration stays the form's default
+	}
+	inputs := map[string]any{"runs": given}
+	_, err = presets.NewResolver(reg).Resolve(t.Context(), uuid.New(), "stroppy/demo@v0/bench", inputs)
+	require.NoError(t, err)
+
+	// The same values pass again: nothing of the first check stayed in them.
+	_, err = presets.NewResolver(reg).Resolve(t.Context(), uuid.New(), "stroppy/demo@v0/bench", inputs)
+	require.NoError(t, err)
+	require.Equal(t, []any{
+		map[string]any{"name": "first", "query_timeout": "30s"},
+		map[string]any{"name": "second"},
+	}, inputs["runs"])
+}
+
 func TestUnknownInput(t *testing.T) {
 	t.Parallel()
 

@@ -4,7 +4,6 @@ package presets
 import (
 	"context"
 	"fmt"
-	"maps"
 	"regexp"
 	"strings"
 
@@ -167,7 +166,7 @@ func validateInputs(test *abi.TestManifest, inputs map[string]any) error {
 
 	// The check bakes a copy: a bake resolves the values it is given in
 	// place, and the inputs stay what the tenant gave.
-	_, validation, err := schema.Bake(maps.Clone(inputs))
+	_, validation, err := schema.Bake(copiedInputs(inputs))
 	if err != nil {
 		return errs.Wrap(errs.CodeInternal, "validate published test form", err)
 	}
@@ -180,6 +179,35 @@ func validateInputs(test *abi.TestManifest, inputs map[string]any) error {
 	}
 
 	return nil
+}
+
+// copiedInputs is a deep copy of a launch's inputs: a bake resolves the
+// values it is given in place, down to a list's items and an object's
+// fields, and what the tenant gave stays as it is.
+func copiedInputs(inputs map[string]any) map[string]any {
+	out := make(map[string]any, len(inputs))
+	for key, value := range inputs {
+		out[key] = copiedValue(value)
+	}
+
+	return out
+}
+
+// copiedValue copies the JSON values an input holds.
+func copiedValue(value any) any {
+	switch typed := value.(type) {
+	case map[string]any:
+		return copiedInputs(typed)
+	case []any:
+		out := make([]any, len(typed))
+		for i, item := range typed {
+			out[i] = copiedValue(item)
+		}
+
+		return out
+	default:
+		return value
+	}
 }
 
 func hasInput(inputs []abi.InputM, key string) bool {
