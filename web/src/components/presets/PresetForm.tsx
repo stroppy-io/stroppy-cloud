@@ -1,7 +1,7 @@
 import type { Preset, PresetWrite } from '@api/queries/presets'
 import { providerQueries } from '@api/queries/settings'
 import { ErrorState } from '@app/ErrorState'
-import { packLaunchSchema } from '@components/packs/pack-launch'
+import { packLaunchSchema, packLaunchValues } from '@components/packs/pack-launch'
 import type { Values } from '@components/schema/engine'
 import { SchemaForm } from '@components/schema/SchemaForm'
 import { Alert, Combobox, Field, Input, TextArea } from '@grafana/ui'
@@ -222,7 +222,7 @@ export function PresetFormFields({
               {schema ? (
                 <SchemaForm
                   schema={schema}
-                  value={field.state.value}
+                  value={{ ...packLaunchValues(source.test?.inputs ?? []), ...field.state.value }}
                   readOnly={readOnly}
                   onChange={(next) => field.handleChange(next)}
                 />

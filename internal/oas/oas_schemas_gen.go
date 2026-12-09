@@ -16429,7 +16429,7 @@ func (s *PackFrameBatchStatus) UnmarshalText(data []byte) error {
 // Ref: #/components/schemas/PackInput
 type PackInput struct {
 	Key string `json:"key"`
-	// Int.
+	// Int, float, bool, string, text, choice, duration, size, json, object, list, map or oneof.
 	Kind string `json:"kind"`
 	// CEL gate; the field exists only when true.
 	When    OptString `json:"when"`

@@ -68,10 +68,10 @@ Rules the checker enforces at publish (`pipelines/pack/check`):
   `stand`); nothing is passed twice; a variable named unlike its key is a
   warning (`s_load` for `load` is fine: a short kind prefix counts);
 - every key has a text in `locales/en.json` and `locales/ru.json`:
-  `tests.<key>`, `inputs.<key>`, `steps.<key>`, `measures.<key>`,
-  `alerts.<key>`, `files.<key>`, `failures.<key>`, `refusals.<key>`,
-  `ranks.<key>`, `columns.<key>`, `sections.<key>`, `texts.<key>`,
-  `rules.<key>`;
+  `tests.<key>`, `inputs.<path>`, `groups.<group>`, `steps.<key>`,
+  `measures.<key>`, `alerts.<key>`, `files.<key>`, `failures.<key>`,
+  `refusals.<key>`, `ranks.<key>`, `columns.<key>`, `sections.<key>`,
+  `texts.<key>`, `rules.<key>` (form-wide and field rules alike);
 - MetricsQL and CEL parse (CEL is parsed, not resolved: the runtime
   declares the variables). LogsQL has no parser but VictoriaLogs' own: the
   server sends every logs query to the installation's VictoriaLogs
@@ -143,10 +143,47 @@ Three facts of the language a stand of several machines needs:
   step, a duration or a literal stays in the params, and nothing there is
   a query. A literal dict is never read as a descriptor.
 
+## The launch form
+
+`input.*` builds the launch form as a schemapb schema; the web console
+renders it with the same form engine as every other schema. Kinds:
+`int`, `float`, `bool`, `string`, `text`, `choice`, `duration`, `size`,
+`json`, and the compound `object(fields)`, `list(item)`, `map(value)`,
+`oneof(discriminator, variants)`, whose nested fields are `input.*` values
+too. Kind options: `min`/`max` (inclusive), `gt`/`lt` (exclusive),
+`one_of`, `not_in`, `multiple_of` for numbers; `min_len`, `max_len`,
+`pattern`, `format`, `one_of`, `not_in`, `secret` for strings;
+`min_items`, `max_items`, `unique`, `count` for lists; `min_entries`,
+`max_entries` for maps; `strict` (default on) for objects.
+
+Every kind takes the same field options:
+
+| Option | Meaning |
+|---|---|
+| `default` | the value when the launch gives none; without it the field is required |
+| `optional = True` | the field may stay unset; the record holds `None` |
+| `group` | the form section; its title is `groups.<group>` |
+| `when` | CEL over `root`; the field exists only while true |
+| `rules` | `rule(cel, key)` over `this` (the value) and `root`; texts `rules.<key>` |
+| `normalize` | CEL over `this` and `root` whose result replaces the value |
+| `unit`, `examples`, `immutable`, `deprecated` | shown by the form |
+
+A field's title is `inputs.<path>` and its optional explanation under the
+field is `hints.<path>`: the key, then a nested field's key
+after a dot (`inputs.segments.vus` for a field of a list's object item,
+`inputs.mode.power` for a oneof variant). A list, a map and a oneof keep
+their default on the input itself, so only a top-level one takes `default`;
+a nested one gets its value from the parent's default. An object without a
+default is its fields' defaults.
+
+The record `i` has a field per input. An unset field, top-level or nested,
+is `None`; objects, oneofs and maps are dictionaries, lists are lists.
+
 ## Stand inputs and placement
 
 `input.json` preserves JSON objects and arrays as Starlark dictionaries and
-lists. The package checks the domain shape before allocating resources.
+lists; the package checks the domain shape itself, so a typed shape is an
+`input.object` or `input.list` instead.
 `env.cpu(size, mem)` and `env.ram_gb(size, mem)` read the run's pinned
 lineup, the same lineup used for the physical machine: a package sizes a
 tuning, or refuses a workload, on the machine's memory before anything is

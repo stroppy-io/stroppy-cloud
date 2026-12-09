@@ -342,7 +342,7 @@ func (h *Host) formOf(test *abi.Test, res *EvalResult) (starlark.Value, bool) {
 		return nil, false
 	}
 
-	rec, err := decl.Record(baked)
+	rec, err := decl.Record(test, baked)
 	if err != nil {
 		res.fail(err)
 

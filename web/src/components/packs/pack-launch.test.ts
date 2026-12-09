@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { packLaunchSchema, packRunInput } from './pack-launch'
+import { packLaunchSchema, packLaunchValues, packRunInput } from './pack-launch'
 
 const address = { owner: 'stroppy', name: 'postgres-tpcc', version: '1.2.3-rc.1' }
 
@@ -14,23 +14,66 @@ describe('package launch', () => {
     })
   })
 
-  it('uses dictionary titles and retains validation properties of launch inputs', () => {
-    expect(
-      packLaunchSchema(
-        {
-          fields: [
-            { name: 'tiers', json: {} },
-            { name: 'version', required: true, string: {} },
-          ],
-        },
-        new Map([['inputs.tiers', 'Тиры']])
-      )
-    ).toEqual({
-      fields: [
-        { name: 'tiers', title: 'Тиры', json: {} },
-        { name: 'version', required: true, string: {} },
-      ],
+  it('puts the package words on every field, nested ones and sections included', () => {
+    const texts = new Map([
+      ['inputs.tiers', 'Тиры'],
+      ['inputs.segments', 'Сегменты'],
+      ['inputs.segments.vus', 'Виртуальные пользователи'],
+      ['hints.segments.vus', 'Сколько сессий держит нагрузка'],
+      ['inputs.mode.power', 'Мощность'],
+      ['inputs.mode.streams', 'Потоки'],
+      ['groups.load', 'Нагрузка'],
+    ])
+    const schema = packLaunchSchema(
+      {
+        fields: [
+          { name: 'tiers', json: {} },
+          { name: 'version', required: true, string: {} },
+          {
+            name: 'segments',
+            group: 'load',
+            list: {
+              items: [
+                { name: 'segment', object: { schema: { fields: [{ name: 'vus', int64: {} }] } } },
+              ],
+            },
+          },
+          {
+            name: 'mode',
+            oneOf: {
+              discriminator: 'kind',
+              variants: { power: { fields: [{ name: 'streams', int64: {} }] }, throughput: {} },
+            },
+          },
+        ],
+      },
+      texts
+    )
+    const [tiers, version, segments, mode] = schema?.fields ?? []
+    expect(tiers?.title).toBe('Тиры')
+    expect(version).toMatchObject({ name: 'version', required: true })
+    expect(segments?.title).toBe('Сегменты')
+    expect(segments?.group).toBe('Нагрузка')
+    expect(segments?.list?.items?.[0]?.object?.schema?.fields[0]).toMatchObject({
+      title: 'Виртуальные пользователи',
+      description: 'Сколько сессий держит нагрузка',
     })
+    expect(mode?.oneOf?.variants.power).toMatchObject({
+      title: 'Мощность',
+      fields: [{ name: 'streams', title: 'Потоки' }],
+    })
+    expect(mode?.oneOf?.variants.throughput).toMatchObject({ title: 'throughput', fields: [] })
     expect(packLaunchSchema({ fields: [{ name: null }] }, new Map())).toBeUndefined()
+  })
+
+  it('starts the form from the defaults a schema cannot carry', () => {
+    expect(
+      packLaunchValues([
+        { key: 'segments', kind: 'list', default: [{ vus: 16 }] },
+        { key: 'mode', kind: 'oneof', default: { kind: 'power' } },
+        { key: 'vus', kind: 'int', default: 8 },
+        { key: 'labels', kind: 'map' },
+      ])
+    ).toEqual({ segments: [{ vus: 16 }], mode: { kind: 'power' } })
   })
 })

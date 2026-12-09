@@ -427,6 +427,12 @@ func (ch *checker) ruleKeys() []entry {
 		entries = append(entries, entry{abi.TRule, r.Key, test.Pos})
 	}
 
+	for _, in := range test.Inputs {
+		for _, key := range in.RuleKeys() {
+			entries = append(entries, entry{abi.TRule, key, in.Pos})
+		}
+	}
+
 	return entries
 }
 
@@ -503,8 +509,18 @@ func spos(p abi.Position) syntax.Position {
 // texts requires a text for every keyed object and every titled widget.
 func (ch *checker) texts() {
 	for _, item := range ch.keyedOf() {
-		if k, ok := KindOf(item.typ); ok {
+		if k, ok := KindOf(item.typ); ok && item.typ != abi.TInput {
 			ch.requireText(k.Text+"."+item.key, item.pos)
+		}
+	}
+
+	for _, input := range ch.in.Test.Inputs {
+		for _, path := range input.Paths() {
+			ch.requireText("inputs."+path, input.Pos)
+		}
+
+		for _, group := range input.Groups() {
+			ch.requireText("groups."+group, input.Pos)
 		}
 	}
 

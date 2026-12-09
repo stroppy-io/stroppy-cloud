@@ -194,7 +194,7 @@ func validateRecord(test *abi.Test, def map[string]any) (starlark.Value, error) 
 		return nil, &InputValidationError{Report: validation}
 	}
 
-	rec, err := Record(baked)
+	rec, err := Record(test, baked)
 	if err != nil {
 		return nil, err
 	}

@@ -1,51 +1,106 @@
 import type { Schemas } from '@api/types'
-import type { Schema, Values } from '@components/schema/engine'
+import type { Schema, SchemaField, Values } from '@components/schema/engine'
 import { z } from 'zod'
 
 const str = z.string().optional()
 const bool = z.boolean().optional()
+const num = z.number().optional()
 const choiceValue = z.object({
   stringValue: str,
   int64Value: str,
   boolValue: bool,
-  doubleValue: z.number().optional(),
+  doubleValue: num,
 })
+const bounds = z.object({ default: str, gte: str, lte: str, gt: str, lt: str })
 
-// The ABI's launch inputs use only these schema field variants. Parse the
-// released descriptor before giving it to the shared form renderer.
-const schema = z.object({
-  fields: z.array(
-    z.object({
-      name: z.string(),
-      title: str,
-      group: str,
-      description: str,
-      required: bool,
-      when: str,
-      secret: bool,
-      string: z
-        .object({ default: str, pattern: str, minLen: str, maxLen: str, multiline: bool })
-        .optional(),
-      int64: z.object({ default: str, gte: str, lte: str }).optional(),
-      double: z
-        .object({
-          default: z.number().optional(),
-          gte: z.number().optional(),
-          lte: z.number().optional(),
-        })
-        .optional(),
-      duration: z.object({ default: str, gte: str, lte: str }).optional(),
-      bool: z.object({ default: bool }).optional(),
-      choice: z
-        .object({
-          default: choiceValue.optional(),
-          options: z.array(z.object({ value: choiceValue, label: str, description: str })),
-        })
-        .optional(),
-      json: z.object({}).optional(),
-    })
-  ),
-})
+// The launch form is a released schemapb descriptor: every field kind the
+// package language builds. Parse it once before the shared form renderer.
+const field: z.ZodType<SchemaField> = z.lazy(() =>
+  z.object({
+    name: z.string(),
+    title: str,
+    description: str,
+    group: str,
+    required: bool,
+    when: str,
+    secret: bool,
+    immutable: bool,
+    deprecated: bool,
+    nullable: bool,
+    unit: str,
+    examples: z.array(choiceValue).optional(),
+    string: z
+      .object({ default: str, pattern: str, minLen: str, maxLen: str, multiline: bool })
+      .optional(),
+    int64: bounds.optional(),
+    uint64: bounds.optional(),
+    double: z.object({ default: num, gte: num, lte: num, gt: num, lt: num }).optional(),
+    duration: bounds.optional(),
+    bool: z.object({ default: bool }).optional(),
+    json: z.object({}).optional(),
+    choice: z
+      .object({
+        default: choiceValue.optional(),
+        options: z.array(z.object({ value: choiceValue, label: str, description: str })),
+      })
+      .optional(),
+    list: z
+      .object({ items: z.array(field).optional(), minItems: str, maxItems: str, unique: bool })
+      .optional(),
+    map: z.object({ valueField: field.optional(), maxEntries: str }).optional(),
+    object: z.object({ schema: z.object({ fields: z.array(field) }) }).optional(),
+    oneOf: z
+      .object({
+        discriminator: z.string(),
+        variants: z.record(z.string(), z.object({ fields: z.array(field).default([]) })),
+      })
+      .optional(),
+    rules: z.array(z.object({ id: str, expr: z.string(), message: str })).optional(),
+  })
+)
+
+const schema = z.object({ fields: z.array(field) })
+
+// localized puts the package's words on a field and its nested fields:
+// inputs.<path> titles, groups.<group> sections, oneof variant titles.
+function localized(f: SchemaField, path: string, texts: ReadonlyMap<string, string>): SchemaField {
+  const nested = (fields: SchemaField[]) =>
+    fields.map((child) => localized(child, `${path}.${child.name}`, texts))
+  const item = f.list?.items?.[0]
+  const value = f.map?.valueField
+  return {
+    ...f,
+    title: texts.get(`inputs.${path}`) ?? f.title,
+    description: texts.get(`hints.${path}`),
+    group: f.group ? (texts.get(`groups.${f.group}`) ?? f.group) : undefined,
+    ...(f.object?.schema ? { object: { schema: { fields: nested(f.object.schema.fields) } } } : {}),
+    ...(item?.object?.schema && f.list
+      ? {
+          list: {
+            ...f.list,
+            items: [{ ...item, object: { schema: { fields: nested(item.object.schema.fields) } } }],
+          },
+        }
+      : {}),
+    ...(f.map && value ? { map: { ...f.map, valueField: localized(value, path, texts) } } : {}),
+    ...(f.oneOf
+      ? {
+          oneOf: {
+            ...f.oneOf,
+            variants: Object.fromEntries(
+              Object.entries(f.oneOf.variants).map(([key, variant]) => [
+                key,
+                {
+                  title: texts.get(`inputs.${path}.${key}`) ?? key,
+                  fields: nested(variant.fields),
+                },
+              ])
+            ),
+          },
+        }
+      : {}),
+  }
+}
 
 export function packLaunchSchema(
   raw: unknown,
@@ -53,16 +108,19 @@ export function packLaunchSchema(
 ): Schema | undefined {
   const parsed = schema.safeParse(raw)
   if (!parsed.success) return
-  return {
-    fields: parsed.data.fields.map((field) => {
-      const title = texts.get(`inputs.${field.name}`)
-      const description =
-        field.description === `Input ${field.name}.` ? undefined : field.description
-      return title || field.description
-        ? { ...field, title: title ?? field.title, description }
-        : field
-    }),
-  }
+  return { fields: parsed.data.fields.map((f) => localized(f, f.name, texts)) }
+}
+
+// A list, a map and a oneof keep their default on the input, not in the
+// schema: the form starts from them.
+const compound = new Set(['list', 'map', 'oneof'])
+
+export function packLaunchValues(inputs: Schemas['PackInput'][]): Values {
+  return Object.fromEntries(
+    inputs
+      .filter((input) => compound.has(input.kind) && input.default !== undefined)
+      .map((input) => [input.key, input.default])
+  )
 }
 
 export function packRunInput(

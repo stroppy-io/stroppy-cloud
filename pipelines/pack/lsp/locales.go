@@ -164,10 +164,49 @@ func (ws *Workspace) KeyedObjects(file string) []KeyedObject {
 
 		out = append(out, KeyedObject{Kind: prefix, Key: key, File: file, Pos: pos, Params: placeholderParams(call)})
 
+		if group, at, named := groupOf(call); named && prefix == textInputs {
+			out = append(out, KeyedObject{Kind: textGroups, Key: group, File: file, Pos: at})
+		}
+
 		return true
 	})
 
 	return out
+}
+
+// Locale prefixes of the form's texts.
+const (
+	textInputs = "inputs"
+	textHints  = "hints"
+	textGroups = "groups"
+)
+
+// groupOf is the literal group = "..." of an input call.
+func groupOf(call *syntax.CallExpr) (string, syntax.Position, bool) {
+	for _, arg := range call.Args {
+		bin, isBinary := arg.(*syntax.BinaryExpr)
+		if !isBinary || bin.Op != syntax.EQ {
+			continue
+		}
+
+		name, isIdent := bin.X.(*syntax.Ident)
+		lit, isLiteral := bin.Y.(*syntax.Literal)
+
+		if !isIdent || !isLiteral || name.Name != "group" {
+			continue
+		}
+
+		switch value := lit.Value.(type) {
+		case string:
+			pos, _ := lit.Span()
+
+			return value, pos, true
+		default:
+			continue
+		}
+	}
+
+	return "", syntax.Position{}, false
 }
 
 // KeyAt is the locale key under a position: in a locale file the key of the
@@ -358,6 +397,12 @@ func (ws *Workspace) LocaleDiagnostics() []Diagnostic {
 		obj := &objects[i]
 		declared[obj.Kind+"."+obj.Key] = obj
 
+		// An input's texts are paths through its nested fields: the
+		// evaluated package's checks name the missing ones.
+		if obj.Kind == textInputs {
+			continue
+		}
+
 		for _, lang := range locales.langs {
 			if !hasKey(locales.keys[obj.Kind+"."+obj.Key], lang) {
 				out = append(out, Diagnostic{
@@ -372,6 +417,10 @@ func (ws *Workspace) LocaleDiagnostics() []Diagnostic {
 	for key, entries := range locales.keys {
 		for _, entry := range entries {
 			obj, known := declared[key]
+			if !known {
+				obj, known = declared[inputRoot(key)]
+			}
+
 			if !known {
 				out = append(out, Diagnostic{
 					File: "locales/" + entry.Lang + ".json", Line: entry.Line, Col: 1, Severity: check.SevWarning,
@@ -393,6 +442,20 @@ func (ws *Workspace) LocaleDiagnostics() []Diagnostic {
 	}
 
 	return out
+}
+
+// inputRoot is the text of the input a nested input path or a hint starts
+// with: inputs.segments.vus and hints.segments.vus -> inputs.segments.
+func inputRoot(key string) string {
+	for _, prefix := range []string{textInputs + ".", textHints + "."} {
+		if rest, found := strings.CutPrefix(key, prefix); found {
+			root, _, _ := strings.Cut(rest, ".")
+
+			return textInputs + "." + root
+		}
+	}
+
+	return key
 }
 
 // hasKey reports whether a key has a text in a language.

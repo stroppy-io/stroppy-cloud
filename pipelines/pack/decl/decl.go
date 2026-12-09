@@ -122,6 +122,10 @@ func addTest(add adder) {
 	add(abi.ModTest, "input.duration", inputBuiltin("duration", durationInput))
 	add(abi.ModTest, "input.json", inputBuiltin("json", jsonInput))
 	add(abi.ModTest, "input.size", inputBuiltin("size", sizeInput))
+	add(abi.ModTest, "input.object", inputBuiltin("object", objectInput))
+	add(abi.ModTest, "input.list", inputBuiltin("list", listInput))
+	add(abi.ModTest, "input.map", inputBuiltin("map", mapInput))
+	add(abi.ModTest, "input.oneof", inputBuiltin("oneof", oneofInput))
 }
 
 func addStand(add adder) {
@@ -143,7 +147,7 @@ func addSource(add adder) {
 	add(abi.ModSource, "cel", sourceBuiltin(abi.SrcCEL, "expr"))
 	add(abi.ModSource, "log_counts", logCountsBuiltin)
 
-	for _, fnName := range []string{"avg", "max", "min", "p50", "p95", "p99", "last"} {
+	for _, fnName := range []string{"avg", argMax, argMin, "p50", "p95", "p99", "last"} {
 		add(abi.ModSource, fnName, aggregateBuiltin(fnName))
 	}
 }
@@ -1065,7 +1069,7 @@ func vegaBuiltin(thread *starlark.Thread, args map[string]starlark.Value) (starl
 
 // fieldParams are the fieldConfig keys of data widgets.
 func fieldParams() []string {
-	return []string{wordUnit, "decimals", "min", "max", "thresholds", "color", "overrides"}
+	return []string{wordUnit, "decimals", argMin, argMax, "thresholds", "color", "overrides"}
 }
 
 func dataWidgetBuiltin(kind string) body {

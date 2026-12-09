@@ -3,6 +3,8 @@ package abi
 import (
 	"errors"
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
 	"time"
 
@@ -75,12 +77,99 @@ func splitVersion(v string) (string, string) {
 // Input is one field of the launch form.
 type Input struct {
 	Key    string
-	Kind   string // int, float, bool, str, text, choice, duration, size
+	Kind   string // int, float, bool, string, text, choice, duration, size, json, object, list, map, oneof
 	Field  *schemapb.Schema_Field
 	When   string // CEL over root; "" = always
 	HasDef bool
 	Def    starlark.Value
 	Pos    Position
+}
+
+// Paths are the input's text paths: its key, then every nested field
+// (object fields, a list item's or a map value's fields, oneof variants and
+// their fields) as key.field, sorted. Texts are inputs.<path>.
+func (in *Input) Paths() []string {
+	set := map[string]bool{in.Key: true}
+	nestedPaths(in.Field, in.Key, set)
+
+	return sortedKeys(set)
+}
+
+// Groups are the form sections the input and its nested fields name, sorted.
+func (in *Input) Groups() []string {
+	set := map[string]bool{}
+
+	walkFields(in.Field, func(f *schemapb.Schema_Field) {
+		if f.GetGroup() != "" {
+			set[f.GetGroup()] = true
+		}
+	})
+
+	return sortedKeys(set)
+}
+
+// RuleKeys are the keys of the rules of the input and its nested fields,
+// sorted. Texts are rules.<key>.
+func (in *Input) RuleKeys() []string {
+	set := map[string]bool{}
+
+	walkFields(in.Field, func(f *schemapb.Schema_Field) {
+		for _, rule := range f.GetRules() {
+			set[rule.GetId()] = true
+		}
+	})
+
+	return sortedKeys(set)
+}
+
+// nestedPaths adds the paths of the fields nested in field under prefix.
+func nestedPaths(field *schemapb.Schema_Field, prefix string, set map[string]bool) {
+	for _, child := range childFields(field) {
+		set[prefix+"."+child.GetName()] = true
+		nestedPaths(child, prefix+"."+child.GetName(), set)
+	}
+
+	for variant := range field.GetOneOf().GetVariants() {
+		set[prefix+"."+variant] = true
+	}
+}
+
+// childFields are the fields nested directly in field: an object's fields,
+// a list item's or a map value's fields when they are objects, every
+// variant's fields of a oneof.
+func childFields(field *schemapb.Schema_Field) []*schemapb.Schema_Field {
+	switch {
+	case field.GetObject() != nil:
+		return field.GetObject().GetSchema().GetFields()
+	case field.GetList() != nil:
+		if items := field.GetList().GetItems(); len(items) > 0 {
+			return childFields(items[0])
+		}
+	case field.GetMap() != nil:
+		return childFields(field.GetMap().GetValueField())
+	case field.GetOneOf() != nil:
+		var out []*schemapb.Schema_Field
+		for _, variant := range sortedKeys(field.GetOneOf().GetVariants()) {
+			out = append(out, field.GetOneOf().GetVariants()[variant].GetFields()...)
+		}
+
+		return out
+	}
+
+	return nil
+}
+
+// walkFields visits field and every field nested in it.
+func walkFields(field *schemapb.Schema_Field, visit func(*schemapb.Schema_Field)) {
+	visit(field)
+
+	for _, child := range childFields(field) {
+		walkFields(child, visit)
+	}
+}
+
+func sortedKeys[V any](set map[string]V) []string {
+	return slices.Sorted(maps.Keys(set))
 }
 
 // Step is a declared step.

@@ -3,13 +3,12 @@ package decl
 import (
 	"testing"
 
-	"github.com/stroppy-io/stroppy-cloud/pipelines/spec"
-
 	"github.com/stretchr/testify/require"
 	"go.starlark.net/starlark"
 
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/abi"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/builtins"
+	"github.com/stroppy-io/stroppy-cloud/pipelines/spec"
 )
 
 // settingsSrc declares a service with every container setting a package may

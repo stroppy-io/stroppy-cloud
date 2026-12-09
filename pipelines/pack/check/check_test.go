@@ -96,7 +96,7 @@ func evaluate(t *testing.T, src string, preRelease bool, withStand bool) Input {
 		baked, vr, err := decl.Validate(test, def)
 		require.NoError(t, err)
 		require.Empty(t, vr.GetErrors())
-		i, err := decl.Record(baked)
+		i, err := decl.Record(test, baked)
 		require.NoError(t, err)
 		rec := builtins.NewObject(abi.TInputs, "", i, nil, nil, abi.Position{})
 		st, err := starlark.Call(thread, test.Stand, starlark.Tuple{rec, envOf(t, "yandex", "p", "", nil)}, nil)
@@ -170,6 +170,16 @@ func TestEachCheckRejects(t *testing.T) {
 		{name: "env field", old: `image = "x:" + env.provider)`, new: `image = "x:" + env.provider + env.nope)`, code: CodeFieldUnknown, sev: SevError, noStand: true},
 		{name: "test key is an input key", old: `warehouses = input.int("warehouses", min = 1, default = 10)`, new: `warehouses = input.int("x", min = 1, default = 10)`, mut: nil, pre: false, code: CodeKeyInvalid, sev: SevError},
 		{name: "missing text", old: "", new: "", mut: func(in *Input) { delete(in.Locales["ru"], "steps.load") }, pre: false, code: CodeTextMissing, sev: SevError},
+		{name: "missing nested input text", old: `warmup = input.duration("warmup", default = minutes(5))`, new: `warmup = input.object("warmup", fields = [input.int("vus", default = 1)])`, code: CodeTextMissing, sev: SevError},
+		{name: "missing group text", old: `warmup = input.duration("warmup", default = minutes(5))`, new: `warmup = input.duration("warmup", default = minutes(5), group = "load")`, code: CodeTextMissing, sev: SevError},
+		{name: "missing field rule text", old: `warmup = input.duration("warmup", default = minutes(5))`, new: `warmup = input.duration("warmup", default = minutes(5), rules = [rule("true", "short")])`, code: CodeTextMissing, sev: SevError},
+		{name: "nested texts present", old: `warmup = input.duration("warmup", default = minutes(5))`, new: `warmup = input.object("warmup", group = "load", fields = [input.int("vus", default = 1, rules = [rule("this > 0", "short")])])`, mut: func(in *Input) {
+			for _, lang := range []string{"en", "ru"} {
+				for _, k := range []string{"inputs.warmup.vus", "groups.load", "rules.short"} {
+					in.Locales[lang][k] = "text"
+				}
+			}
+		}, code: "", sev: ""},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

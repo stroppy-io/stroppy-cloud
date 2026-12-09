@@ -459,20 +459,27 @@ func TestLocaleKeys(t *testing.T) {
 
 	// Diagnostics of the locale files: a text missing, a text unused, a
 	// placeholder mismatch.
-	ws.Set("locales/en.json", strings.Replace(ws.Text("locales/en.json"), `"measures.tps"`, `"measures.tps_renamed"`, 1))
+	// A nested input path is the input's own; a group nobody names is not.
+	en = strings.Replace(ws.Text("locales/en.json"), `"measures.tps"`, `"measures.tps_renamed"`, 1)
+	en = strings.Replace(en, "{", `{"inputs.warehouses.first": "First", "hints.warehouses": "How many", "groups.nope": "Nope",`, 1)
+	ws.Set("locales/en.json", en)
 
 	findings := ws.LocaleDiagnostics()
-	var missing, unused bool
+	unused := map[string]bool{}
+	var missing bool
 	for _, f := range findings {
-		switch {
-		case f.Code == check.CodeTextMissing && f.Params["key"] == "measures.tps":
-			missing = true
-		case f.Code == check.CodeLocaleKeyUnused && f.Params["key"] == "measures.tps_renamed":
-			unused = true
+		switch f.Code {
+		case check.CodeTextMissing:
+			missing = missing || f.Params["key"] == "measures.tps"
+		case check.CodeLocaleKeyUnused:
+			unused[f.Params["key"]] = true
 		}
 	}
 	require.True(t, missing)
-	require.True(t, unused)
+	require.True(t, unused["measures.tps_renamed"])
+	require.True(t, unused["groups.nope"])
+	require.False(t, unused["inputs.warehouses.first"])
+	require.False(t, unused["hints.warehouses"])
 }
 
 // pack.star: the versions of a dependency come from the registry, and its

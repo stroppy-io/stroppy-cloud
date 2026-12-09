@@ -3053,7 +3053,7 @@ export interface components {
         };
         PackInput: {
             key: string;
-            /** @description int */
+            /** @description int, float, bool, string, text, choice, duration, size, json, object, list, map or oneof. */
             kind: string;
             /** @description CEL gate; the field exists only when true. */
             when?: string;

@@ -173,7 +173,7 @@ func TestSchemaAndRecord(t *testing.T) {
 	baked, vr, err := Validate(tpcc, map[string]any{"warehouses": 1000, "token": "x"})
 	require.NoError(t, err)
 	require.Empty(t, vr.GetErrors())
-	rec, err := Record(baked)
+	rec, err := Record(tpcc, baked)
 	require.NoError(t, err)
 	require.Equal(t, "1000", rec["warehouses"].String())
 	require.Equal(t, `"17"`, rec["version"].String())

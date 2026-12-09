@@ -290,7 +290,7 @@ components:
       required: [key, kind]
       properties:
         key: { type: string }
-        kind: { type: string, description: int, float, bool, string, text, choice, duration or size. }
+        kind: { type: string, description: 'int, float, bool, string, text, choice, duration, size, json, object, list, map or oneof.' }
         when: { type: string, description: CEL gate; the field exists only when true. }
         default: {}
     PackStep:

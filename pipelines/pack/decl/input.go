@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"regexp"
 	"time"
 
 	"go.starlark.net/starlark"
@@ -16,99 +17,170 @@ import (
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/version"
 )
 
-// input.* build the same schemapb schema the product uses today: a field
-// per input (Title, Desc, Group), Choice for enums, When for conditional
-// fields, Default from the default, and the test's rules as form-wide
-// CEL rules. Forms, validation and CEL stay as they are.
+// input.* build the launch form as a schemapb schema: every kind and field
+// option of schemapb a form needs (bounds, sets, formats, optional values,
+// groups, field rules, normalization, objects, lists, maps and oneofs) is a
+// parameter of input.*. Titles and descriptions are the package's texts
+// (inputs.<path>, groups.<group>), not part of the schema.
 
 // Errors of the form.
 var (
-	errWantStr       = errors.New("want str")
-	errOptionsOne    = errors.New("options: at least one")
-	errOptionsKind   = errors.New("want list or dict")
-	errNoPack        = errors.New("no pack")
-	errFormNotBuilt  = errors.New("form not built")
-	errNotStarlark   = errors.New("cannot express as a Starlark value")
-	errWantSource    = errors.New("want a source or a measure")
-	errWantWidget    = errors.New("want a widget, an input or a list of them")
-	errWantReference = errors.New("want an input or a platform label")
+	errWantStr        = errors.New("want str")
+	errOptionsOne     = errors.New("options: at least one")
+	errOptionsKind    = errors.New("want list or dict")
+	errNoPack         = errors.New("no pack")
+	errFormNotBuilt   = errors.New("form not built")
+	errNotStarlark    = errors.New("cannot express as a Starlark value")
+	errWantSource     = errors.New("want a source or a measure")
+	errWantWidget     = errors.New("want a widget, an input or a list of them")
+	errWantReference  = errors.New("want an input or a platform label")
+	errGroupKey       = errors.New("group: want [a-z][a-z0-9_]*")
+	errFieldsOne      = errors.New("fields: at least one field")
+	errVariantsOne    = errors.New("variants: at least one variant")
+	errDuplicateField = errors.New("duplicate field")
+	errNestedDefault  = errors.New("the default of a nested list, map or oneof is the parent's default")
+	errWantInput      = errors.New("want input")
+)
+
+// groupKey is a form section key: texts groups.<key>.
+var groupKey = regexp.MustCompile(`^[a-z][a-z0-9_]*$`)
+
+// Parameters of input.* the builders read.
+const (
+	argDefault = "default"
+	argMin     = "min"
+	argMax     = "max"
+	argGt      = "gt"
+	argLt      = "lt"
 )
 
 // fieldOf builds one input's schemapb field from its arguments.
 type fieldOf func(key string, args map[string]starlark.Value) (schemapb.FieldDef, error)
 
+// compound reports a kind whose default lives on the input, not in the
+// schema: the schema has no default for a list, a map or a oneof.
+func compound(kind string) bool {
+	return kind == "list" || kind == "map" || kind == "oneof"
+}
+
 func inputBuiltin(kind string, build fieldOf) body {
 	return func(thread *starlark.Thread, args map[string]starlark.Value) (starlark.Value, error) {
 		name := key(args)
 
-		def, err := build(name, args)
+		input, err := buildInput(kind, name, args, build)
 		if err != nil {
 			return nil, fmt.Errorf("input.%s %q: %w", kind, name, err)
 		}
 
-		input := &abi.Input{Key: name, Kind: kind, Pos: pos(thread)}
-		if s, ok := starlark.AsString(args["when"]); ok && !builtins.IsNone(args["when"]) {
-			input.When = s
-		}
-
-		if !builtins.IsNone(args["default"]) {
-			input.HasDef = true
-			input.Def = args["default"]
-		} else if input.When == "" {
-			// A field without a default must be filled in: required.
-			def = required(def)
-		}
-
-		input.Field = common(def, name, input.When).Done()
+		input.Pos = pos(thread)
 
 		return obj(abi.TInput, name, args, input, thread), nil
 	}
 }
 
-// common sets Title, Desc, Group and When on the field builders inputs use.
-func common(def schemapb.FieldDef, name, when string) schemapb.FieldDef {
-	desc, group, title := "Input "+name+".", schemapb.GroupName("Inputs"), name
-
-	switch builder := def.(type) {
-	case *schemapb.NumB[int64]:
-		return builder.Title(title).Desc(desc).Group(group).When(when)
-	case *schemapb.NumB[float64]:
-		return builder.Title(title).Desc(desc).Group(group).When(when)
-	case *schemapb.BoolB:
-		return builder.Title(title).Desc(desc).Group(group).When(when)
-	case *schemapb.StrB:
-		return builder.Title(title).Desc(desc).Group(group).When(when)
-	case *schemapb.ChoiceB:
-		return builder.Title(title).Desc(desc).Group(group).When(when)
-	case *schemapb.JSONB:
-		return builder.Title(title).Desc(desc).Group(group).When(when)
-	case *schemapb.DurationB:
-		return builder.Title(title).Desc(desc).Group(group).When(when)
+func buildInput(kind, name string, args map[string]starlark.Value, build fieldOf) (*abi.Input, error) {
+	def, err := build(name, args)
+	if err != nil {
+		return nil, err
 	}
 
-	return def
+	input := &abi.Input{Key: name, Kind: kind}
+	if s, ok := optStr(args["when"]); ok {
+		input.When = s
+	}
+
+	field := def.Done()
+	if err := fieldOptions(field, name, args); err != nil {
+		return nil, err
+	}
+
+	switch {
+	case !builtins.IsNone(args[argDefault]):
+		input.HasDef, input.Def = true, args[argDefault]
+	case kind == "object":
+		// An object without a default is its fields' defaults.
+		input.HasDef, input.Def = true, starlark.NewDict(0)
+	case !field.GetNullable() && input.When == "":
+		// A field without a default must be filled in: required.
+		field.Required = true
+	}
+
+	input.Field = field
+
+	return input, nil
 }
 
-// required marks a field required through the builder kinds inputs use.
-func required(def schemapb.FieldDef) schemapb.FieldDef {
-	switch builder := def.(type) {
-	case *schemapb.NumB[int64]:
-		return builder.Required()
-	case *schemapb.NumB[float64]:
-		return builder.Required()
-	case *schemapb.BoolB:
-		return builder.Required()
-	case *schemapb.StrB:
-		return builder.Required()
-	case *schemapb.ChoiceB:
-		return builder.Required()
-	case *schemapb.JSONB:
-		return builder.Required()
-	case *schemapb.DurationB:
-		return builder.Required()
+// fieldOptions sets the options every kind shares on the field.
+func fieldOptions(field *schemapb.Schema_Field, name string, args map[string]starlark.Value) error {
+	field.Title = &name
+	field.Nullable = boolean(args, "optional")
+	field.Immutable = boolean(args, "immutable")
+	field.Deprecated = boolean(args, "deprecated")
+	field.Secret = field.GetSecret() || boolean(args, "secret")
+
+	if s, ok := optStr(args["group"]); ok {
+		if !groupKey.MatchString(s) {
+			return fmt.Errorf("%q: %w", s, errGroupKey)
+		}
+
+		field.Group = &s
 	}
 
-	return def
+	for _, opt := range []struct {
+		name string
+		to   **string
+	}{{"unit", &field.Unit}, {"when", &field.When}, {"normalize", &field.Normalize}} {
+		if s, ok := optStr(args[opt.name]); ok {
+			*opt.to = &s
+		}
+	}
+
+	rules, err := list[*abi.Rule](args["rules"], abi.TRule)
+	if err != nil {
+		return fmt.Errorf("rules: %w", err)
+	}
+
+	for _, rule := range rules {
+		field.Rules = append(field.Rules, schemapb.Rule(rule.Expr, "rule "+rule.Key).ID(schemapb.RuleID(rule.Key)).Done())
+	}
+
+	examples, err := schemaValues(args["examples"])
+	if err != nil {
+		return fmt.Errorf("examples: %w", err)
+	}
+
+	field.Examples = examples
+
+	return nil
+}
+
+// schemaValues converts a Starlark list to schema values (none for None).
+func schemaValues(value starlark.Value) ([]*schemapb.Value, error) {
+	items, ok := builtins.AsList(value)
+	if !ok {
+		return nil, nil
+	}
+
+	out := make([]*schemapb.Value, 0, items.Len())
+	for i := range items.Len() {
+		v, err := schemaValue(items.Index(i))
+		if err != nil {
+			return nil, err
+		}
+
+		out = append(out, v)
+	}
+
+	return out, nil
+}
+
+func schemaValue(value starlark.Value) (*schemapb.Value, error) {
+	plain, err := builtins.Go(value)
+	if err != nil {
+		return nil, err
+	}
+
+	return schemapb.FromGo(plain)
 }
 
 func optInt(value starlark.Value) (int, bool) {
@@ -117,6 +189,14 @@ func optInt(value starlark.Value) (int, bool) {
 	}
 
 	return builtins.Int(value)
+}
+
+func optNum(value starlark.Value) (float64, bool) {
+	if builtins.IsNone(value) {
+		return 0, false
+	}
+
+	return builtins.Number(value)
 }
 
 func optStr(value starlark.Value) (string, bool) {
@@ -135,22 +215,64 @@ func optDur(value starlark.Value) (time.Duration, bool) {
 	return builtins.AsDuration(value)
 }
 
+// ints reads a list of integers (none for None).
+func ints(value starlark.Value) []int64 {
+	items, ok := builtins.AsList(value)
+	if !ok {
+		return nil
+	}
+
+	out := make([]int64, 0, items.Len())
+	for i := range items.Len() {
+		if n, isInt := builtins.Int(items.Index(i)); isInt {
+			out = append(out, int64(n))
+		}
+	}
+
+	return out
+}
+
+// strs reads a list of strings (none for None).
+func strs(value starlark.Value) []string {
+	items, ok := builtins.AsList(value)
+	if !ok {
+		return nil
+	}
+
+	out := make([]string, 0, items.Len())
+	for i := range items.Len() {
+		if s, isStr := starlark.AsString(items.Index(i)); isStr {
+			out = append(out, s)
+		}
+	}
+
+	return out
+}
+
 func intInput(name string, args map[string]starlark.Value) (schemapb.FieldDef, error) {
 	builder := schemapb.Int64(schemapb.FieldName(name))
-	if value, ok := optInt(args["min"]); ok {
-		builder.Gte(int64(value))
+	for _, bound := range []struct {
+		arg string
+		set func(int64) *schemapb.NumB[int64]
+	}{
+		{argMin, builder.Gte},
+		{argMax, builder.Lte},
+		{argGt, builder.Gt},
+		{argLt, builder.Lt},
+		{argDefault, builder.Default},
+		{"multiple_of", builder.MultipleOf},
+	} {
+		if value, ok := optInt(args[bound.arg]); ok {
+			bound.set(int64(value))
+		}
 	}
 
-	if value, ok := optInt(args["max"]); ok {
-		builder.Lte(int64(value))
+	if values := ints(args["one_of"]); len(values) > 0 {
+		builder.In(values...)
 	}
 
-	if value, ok := optInt(args["default"]); ok {
-		builder.Default(int64(value))
-	}
-
-	if s, ok := optStr(args["unit"]); ok {
-		builder.Unit(s)
+	if values := ints(args["not_in"]); len(values) > 0 {
+		builder.NotIn(values...)
 	}
 
 	return builder, nil
@@ -158,16 +280,19 @@ func intInput(name string, args map[string]starlark.Value) (schemapb.FieldDef, e
 
 func floatInput(name string, args map[string]starlark.Value) (schemapb.FieldDef, error) {
 	builder := schemapb.Double(schemapb.FieldName(name))
-	if value, ok := builtins.Number(args["min"]); ok && !builtins.IsNone(args["min"]) {
-		builder.Gte(value)
-	}
-
-	if value, ok := builtins.Number(args["max"]); ok && !builtins.IsNone(args["max"]) {
-		builder.Lte(value)
-	}
-
-	if value, ok := builtins.Number(args["default"]); ok && !builtins.IsNone(args["default"]) {
-		builder.Default(value)
+	for _, bound := range []struct {
+		arg string
+		set func(float64) *schemapb.FloatB[float64]
+	}{
+		{argMin, builder.Gte},
+		{argMax, builder.Lte},
+		{argGt, builder.Gt},
+		{argLt, builder.Lt},
+		{argDefault, builder.Default},
+	} {
+		if value, ok := optNum(args[bound.arg]); ok {
+			bound.set(value)
+		}
 	}
 
 	return builder, nil
@@ -175,7 +300,7 @@ func floatInput(name string, args map[string]starlark.Value) (schemapb.FieldDef,
 
 func boolInput(name string, args map[string]starlark.Value) (schemapb.FieldDef, error) {
 	builder := schemapb.Bool(schemapb.FieldName(name))
-	if b, ok := boolOf(args["default"]); ok {
+	if b, ok := boolOf(args[argDefault]); ok {
 		builder.Default(b)
 	}
 
@@ -197,12 +322,20 @@ func stringInput(name string, args map[string]starlark.Value) (schemapb.FieldDef
 		builder.Pattern(s)
 	}
 
-	if s, ok := optStr(args["default"]); ok {
-		builder.Default(s)
+	if s, ok := optStr(args["format"]); ok {
+		builder.Format(schemapb.Format(s))
 	}
 
-	if b, ok := boolOf(args["secret"]); ok && b {
-		builder.Secret()
+	if values := strs(args["one_of"]); len(values) > 0 {
+		builder.In(values...)
+	}
+
+	if values := strs(args["not_in"]); len(values) > 0 {
+		builder.NotIn(values...)
+	}
+
+	if s, ok := optStr(args[argDefault]); ok {
+		builder.Default(s)
 	}
 
 	return builder, nil
@@ -247,9 +380,10 @@ func choiceInput(name string, args map[string]starlark.Value) (schemapb.FieldDef
 		return nil, fmt.Errorf("options: got %s: %w", args["options"].Type(), errOptionsKind)
 	}
 
-	if s, ok := optStr(args["default"]); ok {
+	switch s, ok := optStr(args[argDefault]); {
+	case ok:
 		builder.Default(schemapb.StrV(s))
-	} else {
+	case !boolean(args, "optional"):
 		builder.Default(builder.Done().GetChoice().GetOptions()[0].GetValue())
 	}
 
@@ -259,13 +393,8 @@ func choiceInput(name string, args map[string]starlark.Value) (schemapb.FieldDef
 func jsonInput(name string, args map[string]starlark.Value) (schemapb.FieldDef, error) {
 	builder := schemapb.JSON(schemapb.FieldName(name))
 
-	if value := args["default"]; !builtins.IsNone(value) {
-		plain, err := builtins.Go(value)
-		if err != nil {
-			return nil, err
-		}
-
-		defaultValue, err := schemapb.FromGo(plain)
+	if value := args[argDefault]; !builtins.IsNone(value) {
+		defaultValue, err := schemaValue(value)
 		if err != nil {
 			return nil, fmt.Errorf("JSON default: %w", err)
 		}
@@ -278,16 +407,19 @@ func jsonInput(name string, args map[string]starlark.Value) (schemapb.FieldDef, 
 
 func durationInput(name string, args map[string]starlark.Value) (schemapb.FieldDef, error) {
 	builder := schemapb.Duration(schemapb.FieldName(name))
-	if d, ok := optDur(args["min"]); ok {
-		builder.Gte(d)
-	}
-
-	if d, ok := optDur(args["max"]); ok {
-		builder.Lte(d)
-	}
-
-	if d, ok := optDur(args["default"]); ok {
-		builder.Default(d)
+	for _, bound := range []struct {
+		arg string
+		set func(time.Duration) *schemapb.DurationB
+	}{
+		{argMin, builder.Gte},
+		{argMax, builder.Lte},
+		{argGt, builder.Gt},
+		{argLt, builder.Lt},
+		{argDefault, builder.Default},
+	} {
+		if d, ok := optDur(args[bound.arg]); ok {
+			bound.set(d)
+		}
 	}
 
 	return builder, nil
@@ -295,10 +427,163 @@ func durationInput(name string, args map[string]starlark.Value) (schemapb.FieldD
 
 func sizeInput(name string, args map[string]starlark.Value) (schemapb.FieldDef, error) {
 	builder := schemapb.Choice(schemapb.FieldName(name)).StrOpts(abi.Sizes()...)
-	if s, ok := optStr(args["default"]); ok {
+	if s, ok := optStr(args[argDefault]); ok {
 		builder.Default(schemapb.StrV(s))
 	} else {
 		builder.Default(schemapb.StrV("m"))
+	}
+
+	return builder, nil
+}
+
+// nested reads the inputs nested in a compound input: their fields, with
+// unique keys; a nested list, map or oneof takes no default of its own.
+func nested(value starlark.Value) ([]schemapb.FieldDef, error) {
+	inputs, err := list[*abi.Input](value, abi.TInput)
+	if err != nil {
+		return nil, err
+	}
+
+	seen := map[string]bool{}
+	out := make([]schemapb.FieldDef, 0, len(inputs))
+
+	for _, input := range inputs {
+		if seen[input.Key] {
+			return nil, fmt.Errorf("%q: %w", input.Key, errDuplicateField)
+		}
+
+		if input.HasDef && compound(input.Kind) {
+			return nil, fmt.Errorf("%q: %w", input.Key, errNestedDefault)
+		}
+
+		seen[input.Key] = true
+		out = append(out, input.Field)
+	}
+
+	return out, nil
+}
+
+// nestedOne reads a single nested input.
+func nestedOne(value starlark.Value) (*abi.Input, error) {
+	fields, err := nested(starlark.NewList([]starlark.Value{value}))
+	if err != nil {
+		return nil, err
+	}
+
+	if len(fields) != 1 {
+		return nil, errWantInput
+	}
+
+	in, err := builtins.PayloadAs[*abi.Input](value)
+	if err != nil {
+		return nil, fmt.Errorf("got %s: %w", value.Type(), errWantInput)
+	}
+
+	return in, nil
+}
+
+func objectInput(name string, args map[string]starlark.Value) (schemapb.FieldDef, error) {
+	fields, err := nested(args["fields"])
+	if err != nil {
+		return nil, fmt.Errorf("fields: %w", err)
+	}
+
+	if len(fields) == 0 {
+		return nil, errFieldsOne
+	}
+
+	builder := schemapb.Object(schemapb.FieldName(name), fields...)
+	if b, ok := boolOf(args["strict"]); !ok || b {
+		builder.Strict()
+	}
+
+	def := &schemapb.StructValue{}
+
+	if value := args[argDefault]; !builtins.IsNone(value) {
+		given, err := schemaValue(value)
+		if err != nil {
+			return nil, fmt.Errorf("default: %w", err)
+		}
+
+		def = given.GetStructValue()
+	}
+
+	builder.Done().GetObject().Default = def
+
+	return builder, nil
+}
+
+func listInput(name string, args map[string]starlark.Value) (schemapb.FieldDef, error) {
+	item, err := nestedOne(args["item"])
+	if err != nil {
+		return nil, fmt.Errorf("item: %w", err)
+	}
+
+	builder := schemapb.List(schemapb.FieldName(name), item.Field)
+	if value, ok := optInt(args["min_items"]); ok && value >= 0 {
+		builder.MinItems(uint64(value))
+	}
+
+	if value, ok := optInt(args["max_items"]); ok && value >= 0 {
+		builder.MaxItems(uint64(value))
+	}
+
+	if boolean(args, "unique") {
+		builder.Unique()
+	}
+
+	if s, ok := optStr(args["count"]); ok {
+		builder.Count(s)
+	}
+
+	return builder, nil
+}
+
+func mapInput(name string, args map[string]starlark.Value) (schemapb.FieldDef, error) {
+	value, err := nestedOne(args["value"])
+	if err != nil {
+		return nil, fmt.Errorf("value: %w", err)
+	}
+
+	builder := schemapb.MapOf(schemapb.FieldName(name), value.Field)
+
+	if n, ok := optInt(args["min_entries"]); ok && n >= 0 {
+		builder.MinEntries(uint64(n))
+	}
+
+	if n, ok := optInt(args["max_entries"]); ok && n >= 0 {
+		builder.MaxEntries(uint64(n))
+	}
+
+	return builder, nil
+}
+
+func oneofInput(name string, args map[string]starlark.Value) (schemapb.FieldDef, error) {
+	discriminator, _ := starlark.AsString(args["discriminator"])
+	builder := schemapb.OneOf(schemapb.FieldName(name), schemapb.FieldName(discriminator))
+
+	var variants []starlark.Tuple
+
+	switch dict := args["variants"].(type) {
+	case *starlark.Dict:
+		variants = dict.Items()
+	default:
+		return nil, errVariantsOne
+	}
+
+	if len(variants) == 0 {
+		return nil, errVariantsOne
+	}
+
+	for _, item := range variants {
+		key, _ := starlark.AsString(item[0])
+
+		fields, err := nested(item[1])
+		if err != nil {
+			return nil, fmt.Errorf("variant %q: %w", key, err)
+		}
+
+		builder.Variant(schemapb.VariantKey(key), fields...)
 	}
 
 	return builder, nil
@@ -384,7 +669,7 @@ func Defaults(test *abi.Test) (map[string]any, error) {
 // the launch must fill in.
 func HasRequired(test *abi.Test) bool {
 	for _, input := range test.Inputs {
-		if !input.HasDef {
+		if input.Field.GetRequired() {
 			return true
 		}
 	}
@@ -392,15 +677,25 @@ func HasRequired(test *abi.Test) bool {
 	return false
 }
 
-// Record builds the i record from baked values.
-func Record(baked *schemapb.Baked) (starlark.StringDict, error) {
-	out := starlark.StringDict{}
-	if baked.GetValues() == nil {
-		return out, nil
+// Record builds the i record from baked values: a field per input, None
+// for an input or a nested field that stayed unset.
+func Record(test *abi.Test, baked *schemapb.Baked) (starlark.StringDict, error) {
+	values := map[string]any{}
+	for name, value := range baked.GetValues().GetFields() {
+		values[name] = value.ToGo()
 	}
 
-	for name, value := range baked.GetValues().GetFields() {
-		val, err := FromGo(value.ToGo())
+	fields := make([]*schemapb.Schema_Field, 0, len(test.Inputs))
+	for _, input := range test.Inputs {
+		fields = append(fields, input.Field)
+	}
+
+	fillUnset(fields, values)
+
+	out := starlark.StringDict{}
+
+	for name, value := range values {
+		val, err := FromGo(value)
 		if err != nil {
 			return nil, fmt.Errorf("input %q: %w", name, err)
 		}
@@ -409,6 +704,49 @@ func Record(baked *schemapb.Baked) (starlark.StringDict, error) {
 	}
 
 	return out, nil
+}
+
+// fillUnset sets every field of fields absent from values to nil, and does
+// the same inside the objects, list items, map values and oneof variants
+// the values hold.
+func fillUnset(fields []*schemapb.Schema_Field, values map[string]any) {
+	for _, field := range fields {
+		value, set := values[field.GetName()]
+		if !set {
+			values[field.GetName()] = nil
+
+			continue
+		}
+
+		fillValue(field, value)
+	}
+}
+
+func fillValue(field *schemapb.Schema_Field, value any) {
+	switch typed := value.(type) {
+	case map[string]any:
+		switch {
+		case field.GetObject() != nil:
+			fillUnset(field.GetObject().GetSchema().GetFields(), typed)
+		case field.GetOneOf() != nil:
+			variant := fmt.Sprint(typed[field.GetOneOf().GetDiscriminator()])
+			fillUnset(field.GetOneOf().GetVariants()[variant].GetFields(), typed)
+		case field.GetMap() != nil:
+			for _, entry := range typed {
+				fillEntry(field.GetMap(), entry)
+			}
+		}
+	case []any:
+		if items := field.GetList().GetItems(); len(items) > 0 {
+			for _, item := range typed {
+				fillValue(items[0], item)
+			}
+		}
+	}
+}
+
+func fillEntry(m *schemapb.Schema_Field_Map, entry any) {
+	fillValue(m.GetValueField(), entry)
 }
 
 // FromGo converts a plain Go value to Starlark (durations included).

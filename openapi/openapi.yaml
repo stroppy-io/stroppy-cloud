@@ -6326,13 +6326,8 @@ components:
           type: string
         kind:
           type: string
-          description: int
-          float: null
-          bool: null
-          string: null
-          text: null
-          choice: null
-          duration or size.: null
+          description: int, float, bool, string, text, choice, duration, size, json, object, list, map
+            or oneof.
         when:
           type: string
           description: CEL gate; the field exists only when true.

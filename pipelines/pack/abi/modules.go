@@ -94,6 +94,30 @@ func (typ types) fieldParams() []Param {
 
 func (typ types) withField(params ...Param) []Param { return append(params, typ.fieldParams()...) }
 
+// inputParams are the parameters of every input kind: its key, then the
+// kind's own parameters, then the field options every kind shares.
+func (typ types) inputParams(own ...Param) []Param {
+	params := []Param{req("key", typ.str, "Input key; in code i.<key>; texts inputs.<path>.")}
+	params = append(params, own...)
+
+	return append(params,
+		opt("optional", typ.bool, "False", "May stay unset; in code None."),
+		opt("group", typ.str, "None", "Form section; texts groups.<group>."),
+		opt("unit", typ.str, "None", "Informative unit."),
+		opt("when", typ.str, "None", "CEL over root; the field exists only when true."),
+		opt("rules", List(Ref(TRule)), "[]", "CEL rules over this (the value) and root; texts rules.<key>."),
+		opt("normalize", typ.str, "None", "CEL over this and root whose result replaces the value."),
+		opt("examples", List(Any()), "[]", "Example values shown in the form."),
+		opt("immutable", typ.bool, "False", "Pinned to its default."),
+		opt("deprecated", typ.bool, "False", "Kept for old presets; the form marks it."),
+	)
+}
+
+// formatNames are the standard string formats of the form.
+func formatNames() []string {
+	return []string{"email", "url", "uuid", "ipv4", "ipv6", "ip", "hostname", "date", "time", "datetime"}
+}
+
 // onParam is the `on` parameter of the host settings.
 func (typ types) onParam() Param {
 	return opt("on", Union(Ref(TRole), Ref(TSelector)), "None", "Machines; all when None.")
@@ -257,7 +281,7 @@ func Modules() []*Module {
 						req("cel", typ.str, "CEL over root: true is valid."),
 						req("key", typ.str, "Text key rules.<key> shown when false."),
 					},
-					Result: Ref(TRule), Doc: "A form-wide rule of the launch form.",
+					Result: Ref(TRule), Doc: "A CEL rule: form-wide in test(rules), of one input in input.*(rules).",
 				},
 				{
 					Name: "hw_class", Module: ModTest, Result: Ref(TLabel),
@@ -283,63 +307,80 @@ func Modules() []*Module {
 					Name: "seconds", Module: ModTest, Params: []Param{req("n", typ.num, "Seconds.")},
 					Result: durT(typ), Doc: "A duration in seconds.",
 				},
-				{Name: "input.int", Module: ModTest, Params: []Param{
-					req("key", typ.str, "Input key; in code i.<key>; texts inputs.<key>."),
-					opt("min", typ.int, "None", "Lower bound."),
-					opt("max", typ.int, "None", "Upper bound."),
+				{Name: "input.int", Module: ModTest, Params: typ.inputParams(
 					opt("default", typ.int, "None", "Default; required when there is none."),
-					opt("unit", typ.str, "None", "Informative unit."),
-					opt("when", typ.str, "None", "CEL over root; the field exists only when true."),
-				}, Result: typ.input(), Doc: "An integer input."},
-				{Name: "input.float", Module: ModTest, Params: []Param{
-					req("key", typ.str, "Input key."),
-					opt("min", typ.num, "None", "Lower bound."),
-					opt("max", typ.num, "None", "Upper bound."),
+					opt("min", typ.int, "None", "Inclusive lower bound."),
+					opt("max", typ.int, "None", "Inclusive upper bound."),
+					opt("gt", typ.int, "None", "Exclusive lower bound."),
+					opt("lt", typ.int, "None", "Exclusive upper bound."),
+					opt("one_of", typ.intL, "None", "Allowed values."),
+					opt("not_in", typ.intL, "None", "Forbidden values."),
+					opt("multiple_of", typ.int, "None", "The value is divisible by it."),
+				), Result: typ.input(), Doc: "An integer input."},
+				{Name: "input.float", Module: ModTest, Params: typ.inputParams(
 					opt("default", typ.num, "None", "Default; required when there is none."),
-					opt("unit", typ.str, "None", "Informative unit."),
-					opt("when", typ.str, "None", "CEL over root."),
-				}, Result: typ.input(), Doc: "A number input."},
-				{Name: "input.bool", Module: ModTest, Params: []Param{
-					req("key", typ.str, "Input key."),
+					opt("min", typ.num, "None", "Inclusive lower bound."),
+					opt("max", typ.num, "None", "Inclusive upper bound."),
+					opt("gt", typ.num, "None", "Exclusive lower bound."),
+					opt("lt", typ.num, "None", "Exclusive upper bound."),
+				), Result: typ.input(), Doc: "A number input."},
+				{Name: "input.bool", Module: ModTest, Params: typ.inputParams(
 					opt("default", typ.bool, "None", "Default; required when there is none."),
-					opt("when", typ.str, "None", "CEL over root."),
-				}, Result: typ.input(), Doc: "A boolean input."},
-				{Name: "input.string", Module: ModTest, Params: []Param{
-					req("key", typ.str, "Input key."),
-					opt("default", typ.str, "None", "Default; empty when there is none."),
+				), Result: typ.input(), Doc: "A boolean input."},
+				{Name: "input.string", Module: ModTest, Params: typ.inputParams(
+					opt("default", typ.str, "None", "Default; required when there is none."),
 					opt("min_len", typ.int, "None", "Minimal length."),
 					opt("max_len", typ.int, "None", "Maximal length."),
 					opt("pattern", typ.str, "None", "Regular expression the value must match."),
+					opt("one_of", typ.strL, "None", "Allowed values."),
+					opt("not_in", typ.strL, "None", "Forbidden values."),
+					opt("format", Enum(formatNames()...), "None", "A standard format the value must have."),
 					opt("secret", typ.bool, "False", "Masked in forms and logs."),
-					opt("when", typ.str, "None", "CEL over root."),
-				}, Result: typ.input(), Doc: "A string input."},
-				{Name: "input.text", Module: ModTest, Params: []Param{
-					req("key", typ.str, "Input key."),
+				), Result: typ.input(), Doc: "A string input."},
+				{Name: "input.text", Module: ModTest, Params: typ.inputParams(
 					opt("default", typ.str, "\"\"", "Default; empty when there is none."),
-					opt("when", typ.str, "None", "CEL over root."),
-				}, Result: typ.input(), Doc: "A multi-line string input."},
-				{Name: "input.choice", Module: ModTest, Params: []Param{
-					req("key", typ.str, "Input key."),
+				), Result: typ.input(), Doc: "A multi-line string input."},
+				{Name: "input.choice", Module: ModTest, Params: typ.inputParams(
 					req("options", Union(typ.strL, Dict(typ.str, typ.str)), "Allowed values, or value -> label."),
-					opt("default", typ.str, "None", "Default; the first option when there is none."),
-					opt("when", typ.str, "None", "CEL over root."),
-				}, Result: typ.input(), Doc: "One of a fixed set of strings."},
-				{Name: "input.json", Module: ModTest, Params: []Param{
-					req("key", typ.str, "Input key."), opt("default", Any(), "None", "JSON default value."),
-					opt("when", typ.str, "None", "CEL over root."),
-				}, Result: typ.input(), Doc: "A structured JSON input. The test validates its domain shape."},
-				{Name: "input.duration", Module: ModTest, Params: []Param{
-					req("key", typ.str, "Input key."),
-					opt("min", typ.dur, "None", "Lower bound."),
-					opt("max", typ.dur, "None", "Upper bound."),
+					opt("default", typ.str, "None", "Default; the first option when there is none and the input is not optional."),
+				), Result: typ.input(), Doc: "One of a fixed set of strings."},
+				{Name: "input.json", Module: ModTest, Params: typ.inputParams(
+					opt("default", Any(), "None", "JSON default value."),
+				), Result: typ.input(), Doc: "A free JSON input. The test validates its domain shape."},
+				{Name: "input.duration", Module: ModTest, Params: typ.inputParams(
 					opt("default", typ.dur, "None", "Default; required when there is none."),
-					opt("when", typ.str, "None", "CEL over root."),
-				}, Result: typ.input(), Doc: "A duration input (a form field in the unit the user picks)."},
-				{Name: "input.size", Module: ModTest, Params: []Param{
-					req("key", typ.str, "Input key."),
+					opt("min", typ.dur, "None", "Inclusive lower bound."),
+					opt("max", typ.dur, "None", "Inclusive upper bound."),
+					opt("gt", typ.dur, "None", "Exclusive lower bound."),
+					opt("lt", typ.dur, "None", "Exclusive upper bound."),
+				), Result: typ.input(), Doc: "A duration input (a form field in the unit the user picks)."},
+				{Name: "input.size", Module: ModTest, Params: typ.inputParams(
 					opt("default", typ.str, "\"m\"", "Nominal class: xs, s, m, l, xl, xxl, 3xl."),
-					opt("when", typ.str, "None", "CEL over root."),
-				}, Result: typ.input(), Doc: "A machine class of the ladder (§10)."},
+				), Result: typ.input(), Doc: "A machine class of the ladder (§10)."},
+				{Name: "input.object", Module: ModTest, Params: typ.inputParams(
+					req("fields", List(typ.input()), "The fields; their keys are the object's keys."),
+					opt("default", Dict(typ.str, Any()), "None", "Default; the fields' own defaults when there is none."),
+					opt("strict", typ.bool, "True", "An unknown key is refused."),
+				), Result: typ.input(), Doc: "An object of typed fields; in code a dict."},
+				{Name: "input.list", Module: ModTest, Params: typ.inputParams(
+					req("item", typ.input(), "The item; its key names it in errors."),
+					opt("default", List(Any()), "None", "Default; top-level inputs only."),
+					opt("min_items", typ.int, "None", "Minimal number of items."),
+					opt("max_items", typ.int, "None", "Maximal number of items."),
+					opt("unique", typ.bool, "False", "Items are unique."),
+					opt("count", typ.str, "None", "CEL over root: the exact number of items."),
+				), Result: typ.input(), Doc: "A list of items of one input kind."},
+				{Name: "input.map", Module: ModTest, Params: typ.inputParams(
+					req("value", typ.input(), "The value of every entry; the keys are free strings."),
+					opt("default", Dict(typ.str, Any()), "None", "Default; top-level inputs only."),
+					opt("min_entries", typ.int, "None", "Minimal number of entries."),
+					opt("max_entries", typ.int, "None", "Maximal number of entries."),
+				), Result: typ.input(), Doc: "A map of free string keys to values of one input kind."},
+				{Name: "input.oneof", Module: ModTest, Params: typ.inputParams(
+					req("discriminator", typ.str, "The key that names the variant."),
+					req("variants", Dict(typ.str, List(typ.input())), "Variant -> its fields."),
+					opt("default", Dict(typ.str, Any()), "None", "Default; top-level inputs only."),
+				), Result: typ.input(), Doc: "An object whose fields depend on its variant; in code a dict."},
 			},
 			Objects: []*ObjectType{
 				{Name: TTest, Module: ModTest, Doc: "The test definition.", Attrs: []*Attr{
