@@ -55,6 +55,17 @@ func (o *Operations) Enroll(
 		return uuid.Nil, err
 	}
 
+	for _, machine := range machines {
+		if machine.DataDir == "" {
+			continue
+		}
+
+		if err := spec.ValidMountPoint(machine.DataDir); err != nil {
+			return uuid.Nil, errs.Wrap(errs.CodeInvalid, err.Error(), err).
+				Because("stand_data_dir_invalid", "machine", machine.Name, "dir", machine.DataDir)
+		}
+	}
+
 	run, err := o.operation(ctx, actor, tenantID, &spec.StandOp{ID: stand.Name, Machines: machines}, nil)
 	if err != nil {
 		return uuid.Nil, err

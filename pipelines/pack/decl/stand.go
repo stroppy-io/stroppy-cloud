@@ -59,7 +59,6 @@ var (
 	)
 	errMountTarget   = errors.New("a mount's container path is absolute and clean, not the root, no colons or commas")
 	errMountDisk     = errors.New("a mount starts with the key of one of the role's disks")
-	errMountPoint    = errors.New("a disk mounts at a clean absolute path of its own, outside the system directories")
 	errSecurityOpt   = errors.New("only no-new-privileges or seccomp=unconfined")
 	errUlimitName    = errors.New("an ulimit is nofile, nproc or memlock")
 	errUlimitValue   = errors.New("an ulimit is from 0 to 1048576, or -1 for memlock")
@@ -157,7 +156,7 @@ func diskBuiltin(thread *starlark.Thread, args map[string]starlark.Value) (starl
 	}
 
 	if s, ok := starlark.AsString(args[fieldMount]); ok && !builtins.IsNone(args[fieldMount]) {
-		if err := validMountPoint(s); err != nil {
+		if err := spec.ValidMountPoint(s); err != nil {
 			return nil, fmt.Errorf("disk %q: mount %q: %w", disk.Key, s, err)
 		}
 
@@ -850,32 +849,12 @@ func ulimitsOf(what, key string, args map[string]starlark.Value) (map[string]int
 	return out, nil
 }
 
-// systemDirs are the directories the platform never mounts a data disk at
-// or under: a disk there would hide the machine's own system.
-const systemDirs = "/bin /boot /dev /etc /home /lib /lib32 /lib64 /proc /root /run /sbin /sys /tmp /usr /var"
-
-// validMountPoint is where a role's disk may mount on its machine: a clean
-// absolute path of its own, outside the system directories.
-func validMountPoint(mount string) error {
-	if !mountPointRe.MatchString(mount) || mount == "/" || path.Clean(mount) != mount {
-		return errMountPoint
-	}
-
-	for _, dir := range strings.Fields(systemDirs) {
-		if mount == dir || strings.HasPrefix(mount, dir+"/") {
-			return errMountPoint
-		}
-	}
-
-	return nil
-}
-
-// The shapes of the paths a mount writes: a disk's mount point, a mount's
-// container path and a mount's path under its disk — letters, digits and a
+// The shapes of the paths a mount writes besides the disk's mount point
+// (spec.ValidMountPoint): a mount's container path and a mount's path
+// under its disk — letters, digits and a
 // few separators, nothing a shell or docker's bind string would read.
 var (
 	mountKeyRe   = regexp.MustCompile(abi.KeyPattern)
-	mountPointRe = regexp.MustCompile(`^/[A-Za-z0-9._/-]+$`)
 	targetPathRe = regexp.MustCompile(`^/[A-Za-z0-9._/+-]+$`)
 	subPathRe    = regexp.MustCompile(`^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*$`)
 )

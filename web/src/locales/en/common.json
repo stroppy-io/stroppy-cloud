@@ -375,6 +375,7 @@
       "stand_name_taken": "A stand with this name already exists",
       "stand_not_found": "Stand not found",
       "stand_op_invalid": "Invalid settings for this stand operation",
+      "stand_data_dir_invalid": "Machine {{machine}}: {{dir}} cannot hold data. Use an absolute path outside system directories such as /etc, /var or /home, for example /srv/stroppy",
       "viewers_cannot_change_stands": "Viewers cannot change stands",
       "pack_not_found": "Package not found",
       "closure_not_found": "The package's dependency set was not found in the registry",

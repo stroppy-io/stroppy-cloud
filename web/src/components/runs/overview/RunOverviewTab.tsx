@@ -230,8 +230,7 @@ export function RunOverviewTab({
             surface="overview"
             selection={search.pageTabs}
             onSelect={(next) => onSearchChange({ pageTabs: next })}
-            start={range.start}
-            end={range.end}
+            range={range}
             height={280}
             timeline="below"
             onStepWindow={(window) => onSearchChange(window)}

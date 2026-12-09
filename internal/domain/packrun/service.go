@@ -61,6 +61,17 @@ type Config struct {
 	TokenGrace time.Duration
 }
 
+// Enrollment is the run input of a stand operation with no test — the
+// machines, the ladder, calibration and limits every pack run carries; the
+// stands service names the run and its stand operation.
+func (s *Service) Enrollment(tenant string) spec.PackRun {
+	return spec.PackRun{
+		Tenant: tenant, Registry: spec.Registry{URL: s.cfg.PublicURL},
+		Machines: s.cfg.Machines, MetricsURL: s.cfg.MetricsURL, Limits: s.cfg.Limits, Lineup: s.cfg.Lineup,
+		Calibration: s.cfg.Calibration,
+	}
+}
+
 // Scope is the tenant a run is prepared in, as its door resolved it.
 type Scope struct {
 	ID        uuid.UUID

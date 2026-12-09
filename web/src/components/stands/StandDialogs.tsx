@@ -143,6 +143,12 @@ export function AddMachinesModal({
     key_secret: z.string().trim().min(1, t('stands.ssh.keyRequired')),
     host_key: z.string(),
     trust_first_host_key: z.boolean(),
+    // The server's rule (spec.ValidMountPoint) decides the path; the client
+    // only checks the shape so a typo is caught while typing.
+    data_dir: z
+      .string()
+      .trim()
+      .regex(/^$|^\/[A-Za-z0-9._/-]+$/, t('stands.ssh.dataDirInvalid')),
   })
   const enroll = useMutation({
     mutationFn: (value: z.infer<typeof schema>) =>
@@ -155,6 +161,7 @@ export function AddMachinesModal({
             key_secret: value.key_secret,
             ...(value.host_key.trim() ? { host_key: value.host_key.trim() } : {}),
             ...(value.trust_first_host_key ? { trust_first_host_key: true } : {}),
+            ...(value.data_dir.trim() ? { data_dir: value.data_dir.trim() } : {}),
           },
         ],
       }),
@@ -172,6 +179,7 @@ export function AddMachinesModal({
       key_secret: '',
       host_key: '',
       trust_first_host_key: false,
+      data_dir: '',
     },
     validators: { onDynamic: schema },
     ...REWARD_EARLY,
@@ -297,6 +305,25 @@ export function AddMachinesModal({
                   id={field.name}
                   value={field.state.value}
                   onChange={(e) => field.handleChange(e.currentTarget.checked)}
+                />
+              </Field>
+            )}
+          </form.Field>
+          <form.Field name="data_dir">
+            {(field) => (
+              <Field
+                label={t('stands.ssh.dataDir')}
+                description={t('stands.ssh.dataDirHint')}
+                htmlFor={field.name}
+                invalid={!!firstError(field.state.meta)}
+                error={firstError(field.state.meta)}
+              >
+                <Input
+                  id={field.name}
+                  value={field.state.value}
+                  onBlur={field.handleBlur}
+                  placeholder="/srv/stroppy"
+                  onChange={(e) => field.handleChange(e.currentTarget.value)}
                 />
               </Field>
             )}

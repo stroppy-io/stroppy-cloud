@@ -113,6 +113,20 @@ func TestIntegrationStands(t *testing.T) {
 		map[string]any{"machines": []map[string]any{{"name": "px-1", "address": "10.0.0.5:22", "user": "ubuntu", "key_secret": "px-key"}}}),
 		http.StatusUnprocessableEntity, "invalid", "stand_op_invalid")
 
+	// A data directory inside the system is refused by name.
+	e.problem(postJSON(t, e, "/api/v1/t/"+slug+"/stands/"+stand.ID.String()+"/machines", member,
+		map[string]any{"machines": []map[string]any{{"name": "px-1", "address": "10.0.0.5:22", "user": "ubuntu", "key_secret": "px-key", "trust_first_host_key": true, "data_dir": "/etc/x"}}}),
+		http.StatusUnprocessableEntity, "invalid", "stand_data_dir_invalid")
+
+	// A valid enrollment starts its run with the settings of every pack run.
+	var enrolled struct {
+		RunID string `json:"run_id"`
+	}
+	e.want(postJSON(t, e, "/api/v1/t/"+slug+"/stands/"+stand.ID.String()+"/machines", member,
+		map[string]any{"machines": []map[string]any{{"name": "px-1", "address": "10.0.0.5:22", "user": "ubuntu", "key_secret": "px-key", "trust_first_host_key": true, "data_dir": "/srv/stroppy"}}}),
+		http.StatusAccepted, &enrolled)
+	require.NotEmpty(t, enrolled.RunID)
+
 	// Delete is a member's; afterwards the stand is gone.
 	e.problem(e.req(http.MethodDelete, "/api/v1/t/"+slug+"/stands/"+stand.ID.String(), nil, viewer),
 		http.StatusForbidden, "forbidden", "viewers_cannot_change_stands")

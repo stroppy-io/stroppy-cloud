@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/stroppy-io/stroppy-cloud/pipelines/spec"
+
 	"connectrpc.com/connect"
 	managementv1 "github.com/graphene-ci/graphene/pkg/proto/management/v1"
 	agentflow "github.com/graphene-ci/pipeline/pkg/flow/agent"
@@ -69,6 +71,7 @@ func (c *Client) Machines(ctx context.Context, name string) ([]stands.Machine, e
 
 		machine := stands.Machine{
 			Name: strings.TrimPrefix(node.Ref, agentPrefix), Labels: node.Labels, Services: servicesOf(node),
+			DataDir: node.Labels[spec.DataDirLabel],
 		}
 
 		if state, err := c.agentState(ctx, node.Ref); err == nil {

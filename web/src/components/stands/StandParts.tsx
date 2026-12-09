@@ -88,6 +88,7 @@ export function StandMachines({ machines }: { machines: Stand['machines'] }) {
           <th>{t('stands.machines.agent')}</th>
           <th>{t('stands.machines.address')}</th>
           <th>{t('stands.machines.size')}</th>
+          <th>{t('stands.machines.dataDir')}</th>
           <th className="num">{t('stands.machines.calibration')}</th>
           <th>{t('stands.machines.services')}</th>
         </tr>
@@ -104,6 +105,7 @@ export function StandMachines({ machines }: { machines: Stand['machines'] }) {
             </td>
             <td className="mono">{machine.ip || '—'}</td>
             <td>{machineSummary(machine) || '—'}</td>
+            <td className="mono">{machine.data_dir || '—'}</td>
             <td className="num">{calibrationText(machine)}</td>
             <td>{(machine.services ?? []).map((service) => service.key).join(', ') || '—'}</td>
           </tr>

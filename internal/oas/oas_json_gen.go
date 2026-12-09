@@ -9580,6 +9580,8 @@ func (s *ErrorReason) Decode(d *jx.Decoder) error {
 		*s = ErrorReasonStandNotFound
 	case ErrorReasonStandOpInvalid:
 		*s = ErrorReasonStandOpInvalid
+	case ErrorReasonStandDataDirInvalid:
+		*s = ErrorReasonStandDataDirInvalid
 	case ErrorReasonStandRenameRefused:
 		*s = ErrorReasonStandRenameRefused
 	case ErrorReasonStandUnavailable:
@@ -62505,6 +62507,12 @@ func (s *StandMachine) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.DataDir.Set {
+			e.FieldStart("data_dir")
+			s.DataDir.Encode(e)
+		}
+	}
+	{
 		if s.Facts.Set {
 			e.FieldStart("facts")
 			s.Facts.Encode(e)
@@ -62528,14 +62536,15 @@ func (s *StandMachine) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfStandMachine = [7]string{
+var jsonFieldsNameOfStandMachine = [8]string{
 	0: "name",
 	1: "labels",
 	2: "agent",
 	3: "ip",
-	4: "facts",
-	5: "calib",
-	6: "services",
+	4: "data_dir",
+	5: "facts",
+	6: "calib",
+	7: "services",
 }
 
 // Decode decodes StandMachine from json.
@@ -62590,6 +62599,16 @@ func (s *StandMachine) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"ip\"")
+			}
+		case "data_dir":
+			if err := func() error {
+				s.DataDir.Reset()
+				if err := s.DataDir.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"data_dir\"")
 			}
 		case "facts":
 			if err := func() error {
@@ -63253,15 +63272,22 @@ func (s *StandSSHMachine) encodeFields(e *jx.Encoder) {
 			s.TrustFirstHostKey.Encode(e)
 		}
 	}
+	{
+		if s.DataDir.Set {
+			e.FieldStart("data_dir")
+			s.DataDir.Encode(e)
+		}
+	}
 }
 
-var jsonFieldsNameOfStandSSHMachine = [6]string{
+var jsonFieldsNameOfStandSSHMachine = [7]string{
 	0: "name",
 	1: "address",
 	2: "user",
 	3: "key_secret",
 	4: "host_key",
 	5: "trust_first_host_key",
+	6: "data_dir",
 }
 
 // Decode decodes StandSSHMachine from json.
@@ -63340,6 +63366,16 @@ func (s *StandSSHMachine) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"trust_first_host_key\"")
+			}
+		case "data_dir":
+			if err := func() error {
+				s.DataDir.Reset()
+				if err := s.DataDir.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"data_dir\"")
 			}
 		default:
 			return d.Skip()

@@ -509,6 +509,7 @@ components:
         - "stand_name_taken"
         - "stand_not_found"
         - "stand_op_invalid"
+        - "stand_data_dir_invalid"
         - "stand_rename_refused"
         - "stand_unavailable"
         - "step_is_not_a_duration"

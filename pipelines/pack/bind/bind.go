@@ -393,13 +393,14 @@ func Shape(role *abi.Role, lineup spec.Lineup) (int, float64, error) {
 }
 
 // ErrMount is a mount the stand cannot give: the disk is not the role's, or
-// a machine of the role was brought and owns no data volume.
+// a machine of the role was brought without a data directory from its owner.
 var ErrMount = errors.New("mount refused")
 
 // checkMounts refuses a service's or a job's mounts before anything is
-// created: each names a disk of the role it runs on, and no machine of that
-// role was brought — the platform owns the host side of a mount, and a
-// brought machine owns no data volume of the platform's.
+// created: each names a disk of the role it runs on, and every brought
+// machine of that role has a data directory its owner gave the platform —
+// the platform owns the host side of a mount, and on a brought machine
+// that directory is the only place it may keep it.
 func checkMounts(bound *Bound, what, key string, selector *abi.Selector, mounts map[string]string) error {
 	if len(mounts) == 0 || selector == nil || selector.Role == nil {
 		return nil
@@ -419,8 +420,8 @@ func checkMounts(bound *Bound, what, key string, selector *abi.Selector, mounts 
 	}
 
 	for _, machine := range bound.Roles[selector.Role.Key] {
-		if machine.Brought != nil {
-			return fmt.Errorf("%w: %s %q mounts a disk and machine %q of role %q was brought: no data volume is the platform's",
+		if machine.Brought != nil && machine.Brought.DataDir == "" {
+			return fmt.Errorf("%w: %s %q mounts a disk and machine %q of role %q was brought without a data directory",
 				ErrMount, what, key, machine.Name, selector.Role.Key)
 		}
 	}

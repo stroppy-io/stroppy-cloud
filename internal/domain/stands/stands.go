@@ -119,6 +119,9 @@ type Machine struct {
 	Facts    *spec.MachineFacts
 	Calib    *spec.Calib
 	Services []KeptService
+	// DataDir is the directory the owner gave the platform at enrollment
+	// (empty: none).
+	DataDir string
 }
 
 // Write is what a create or a patch sets; a patch leaves the name alone
@@ -420,6 +423,7 @@ func brought(machines []Machine) []spec.BroughtMachine {
 
 		out = append(out, spec.BroughtMachine{
 			Name: machine.Name, Labels: machine.Labels, IP: machine.IP, Facts: machine.Facts, Services: services,
+			DataDir: machine.DataDir,
 		})
 	}
 

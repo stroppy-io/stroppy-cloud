@@ -2415,6 +2415,8 @@ func (s ErrorReason) Validate() error {
 		return nil
 	case "stand_op_invalid":
 		return nil
+	case "stand_data_dir_invalid":
+		return nil
 	case "stand_rename_refused":
 		return nil
 	case "stand_unavailable":
@@ -14159,6 +14161,36 @@ func (s *StandSSHMachine) Validate() error {
 	}(); err != nil {
 		failures = append(failures, validate.FieldError{
 			Name:  "name",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if value, ok := s.DataDir.Get(); ok {
+			if err := func() error {
+				if err := (validate.String{
+					MinLength:     0,
+					MinLengthSet:  false,
+					MaxLength:     256,
+					MaxLengthSet:  true,
+					Email:         false,
+					Hostname:      false,
+					Regex:         nil,
+					MinNumeric:    0,
+					MinNumericSet: false,
+					MaxNumeric:    0,
+					MaxNumericSet: false,
+				}).Validate(string(value)); err != nil {
+					return errors.Wrap(err, "string")
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "data_dir",
 			Error: err,
 		})
 	}

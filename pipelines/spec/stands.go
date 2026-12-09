@@ -25,7 +25,15 @@ type BroughtMachine struct {
 	IP       string            `json:"ip"`
 	Facts    *MachineFacts     `json:"facts,omitempty"`
 	Services []BroughtService  `json:"services,omitempty"`
+	// DataDir is the directory the owner gave the platform at enrollment:
+	// where mounts of the stand's services live. Empty: none was given, and
+	// a mount on the machine is refused.
+	DataDir string `json:"data_dir,omitempty"`
 }
+
+// DataDirLabel is the agent record's label that carries a brought
+// machine's data directory from its enrollment to the runs that bind it.
+const DataDirLabel = "data-dir"
 
 // BroughtService is a service container the stand keeps on a machine: what
 // a later run compares its declaration with (design §9, `reuse`).
@@ -62,6 +70,9 @@ type SSHMachine struct {
 	// terminal does with ssh).
 	HostKey           string `json:"host_key,omitempty"`
 	TrustFirstHostKey bool   `json:"trust_first_host_key,omitempty"`
+	// DataDir is a directory the owner gives the platform for the data of
+	// the services it deploys here (mounts); empty gives none.
+	DataDir string `json:"data_dir,omitempty"`
 }
 
 // StandOp is what a run does to a stand instead of running a test: enroll
@@ -92,6 +103,12 @@ func (op StandOp) Validate() error {
 		// Either the key is given, or the first one seen is trusted.
 		if machine.TrustFirstHostKey == (machine.HostKey != "") {
 			return fmt.Errorf("%w: machine %q: host_key or trust_first_host_key, exactly one", ErrStand, machine.Name)
+		}
+
+		if machine.DataDir != "" {
+			if err := ValidMountPoint(machine.DataDir); err != nil {
+				return fmt.Errorf("%w: machine %q: data_dir %q: %w", ErrStand, machine.Name, machine.DataDir, err)
+			}
 		}
 	}
 

@@ -74,8 +74,9 @@ func TestMountOfUnknownDiskRefused(t *testing.T) {
 	require.ErrorIs(t, err, ErrMount)
 }
 
-// A mount on a brought machine is refused: the platform owns the host side
-// of a mount, and a brought machine owns no data volume of the platform's.
+// A mount on a brought machine whose owner gave no data directory is
+// refused: the platform owns the host side of a mount and has no place for
+// it there.
 func TestMountOnBroughtMachineRefused(t *testing.T) {
 	t.Parallel()
 
@@ -85,6 +86,25 @@ func TestMountOnBroughtMachineRefused(t *testing.T) {
 		Stands: map[string]spec.StandBinding{"db": {Stand: "perf-lab", Machines: []string{"pg-1"}}},
 	}, 100)
 	require.ErrorIs(t, err, ErrMount)
+}
+
+// A mount on a brought machine binds when its owner gave the platform a
+// data directory at enrollment.
+func TestMountOnBroughtMachineWithDataDirBinds(t *testing.T) {
+	t.Parallel()
+
+	l, _ := loadedSrc(t, mountsSrc)
+
+	lab := perfLab()
+	given := lab["perf-lab"]
+	given.Machines[0].DataDir = "/srv/stroppy"
+	lab["perf-lab"] = given
+
+	bound, err := Bind(l.Thread, l.Test, l.Inputs, profile, spec.DefaultLineup(), lab, spec.Binding{
+		Stands: map[string]spec.StandBinding{"db": {Stand: "perf-lab", Machines: []string{"pg-1"}}},
+	}, 100)
+	require.NoError(t, err)
+	require.Equal(t, "/srv/stroppy", bound.Roles["db"][0].Brought.DataDir)
 }
 
 // withMount swaps one occurrence in a source.

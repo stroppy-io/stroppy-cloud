@@ -3,6 +3,8 @@ package decl
 import (
 	"testing"
 
+	"github.com/stroppy-io/stroppy-cloud/pipelines/spec"
+
 	"github.com/stretchr/testify/require"
 	"go.starlark.net/starlark"
 
@@ -126,7 +128,7 @@ svc = service("db", on = r.first(), image = "x", mounts = {"/d": "data/my dir"})
 		{"a disk mount point with a space", `
 r = role("db", disks = [disk("data", gb = 10, mount = "/data disk")])
 svc = service("db", on = r.first(), image = "x")
-`, errMountPoint},
+`, spec.ErrMountPoint},
 		{"an unknown restart policy", `
 r = role("db")
 svc = service("db", on = r.first(), image = "x", restart = "never")
@@ -134,11 +136,11 @@ svc = service("db", on = r.first(), image = "x", restart = "never")
 		{"a disk over the system", `
 r = role("db", disks = [disk("data", gb = 10, mount = "/etc/stroppy")])
 svc = service("db", on = r.first(), image = "x")
-`, errMountPoint},
+`, spec.ErrMountPoint},
 		{"the root as a disk's mount", `
 r = role("db", disks = [disk("data", gb = 10, mount = "/")])
 svc = service("db", on = r.first(), image = "x")
-`, errMountPoint},
+`, spec.ErrMountPoint},
 	}
 
 	for _, c := range cases {

@@ -272,3 +272,22 @@ func TestPrepareRevokesWhenTheSecretFails(t *testing.T) {
 	require.ErrorIs(t, err, secrets.fail)
 	require.Equal(t, []uuid.UUID{tokens.minted.ID}, tokens.revoked)
 }
+
+// An enrollment runs with the same settings as every pack run: with a run id
+// and a stand operation it is a run the interpreter accepts.
+func TestEnrollment(t *testing.T) {
+	t.Parallel()
+
+	svc, _, _, _, _ := fixture(t)
+
+	run := svc.Enrollment("acme")
+	run.RunID = uuid.NewString()
+	run.Registry.TokenSecret = RegistrySecret(run.RunID)
+	run.Stand = &spec.StandOp{ID: "lab", Machines: []spec.SSHMachine{{
+		Name: "px-1", Address: "10.0.0.5:22", User: "ubuntu", KeySecret: "k", TrustFirstHostKey: true,
+	}}}
+	require.NoError(t, run.Validate())
+	require.Equal(t, "acme", run.Tenant)
+	require.Equal(t, int64(5_000), run.Limits.ProgressIntervalMS)
+	require.Equal(t, "https://cloud.example", run.Registry.URL)
+}

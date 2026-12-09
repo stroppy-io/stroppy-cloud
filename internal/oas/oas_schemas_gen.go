@@ -4920,6 +4920,7 @@ const (
 	ErrorReasonStandNameTaken                      ErrorReason = "stand_name_taken"
 	ErrorReasonStandNotFound                       ErrorReason = "stand_not_found"
 	ErrorReasonStandOpInvalid                      ErrorReason = "stand_op_invalid"
+	ErrorReasonStandDataDirInvalid                 ErrorReason = "stand_data_dir_invalid"
 	ErrorReasonStandRenameRefused                  ErrorReason = "stand_rename_refused"
 	ErrorReasonStandUnavailable                    ErrorReason = "stand_unavailable"
 	ErrorReasonStepIsNotADuration                  ErrorReason = "step_is_not_a_duration"
@@ -5188,6 +5189,7 @@ func (ErrorReason) AllValues() []ErrorReason {
 		ErrorReasonStandNameTaken,
 		ErrorReasonStandNotFound,
 		ErrorReasonStandOpInvalid,
+		ErrorReasonStandDataDirInvalid,
 		ErrorReasonStandRenameRefused,
 		ErrorReasonStandUnavailable,
 		ErrorReasonStepIsNotADuration,
@@ -5659,6 +5661,8 @@ func (s ErrorReason) MarshalText() ([]byte, error) {
 	case ErrorReasonStandNotFound:
 		return []byte(s), nil
 	case ErrorReasonStandOpInvalid:
+		return []byte(s), nil
+	case ErrorReasonStandDataDirInvalid:
 		return []byte(s), nil
 	case ErrorReasonStandRenameRefused:
 		return []byte(s), nil
@@ -6396,6 +6400,9 @@ func (s *ErrorReason) UnmarshalText(data []byte) error {
 		return nil
 	case ErrorReasonStandOpInvalid:
 		*s = ErrorReasonStandOpInvalid
+		return nil
+	case ErrorReasonStandDataDirInvalid:
+		*s = ErrorReasonStandDataDirInvalid
 		return nil
 	case ErrorReasonStandRenameRefused:
 		*s = ErrorReasonStandRenameRefused
@@ -34840,10 +34847,13 @@ type StandMachine struct {
 	Name   string             `json:"name"`
 	Labels StandMachineLabels `json:"labels"`
 	// The agent is installed and connected.
-	Agent bool                `json:"agent"`
-	IP    OptString           `json:"ip"`
-	Facts OptPackMachineFacts `json:"facts"`
-	Calib OptPackCalib        `json:"calib"`
+	Agent bool      `json:"agent"`
+	IP    OptString `json:"ip"`
+	// The directory the owner gave the platform at enrollment for the data of the services it deploys
+	// here; absent: none, and a package's mounts on the machine are refused.
+	DataDir OptString           `json:"data_dir"`
+	Facts   OptPackMachineFacts `json:"facts"`
+	Calib   OptPackCalib        `json:"calib"`
 	// The service containers the stand keeps on it.
 	Services []StandService `json:"services"`
 }
@@ -34866,6 +34876,11 @@ func (s *StandMachine) GetAgent() bool {
 // GetIP returns the value of IP.
 func (s *StandMachine) GetIP() OptString {
 	return s.IP
+}
+
+// GetDataDir returns the value of DataDir.
+func (s *StandMachine) GetDataDir() OptString {
+	return s.DataDir
 }
 
 // GetFacts returns the value of Facts.
@@ -34901,6 +34916,11 @@ func (s *StandMachine) SetAgent(val bool) {
 // SetIP sets the value of IP.
 func (s *StandMachine) SetIP(val OptString) {
 	s.IP = val
+}
+
+// SetDataDir sets the value of DataDir.
+func (s *StandMachine) SetDataDir(val OptString) {
+	s.DataDir = val
 }
 
 // SetFacts sets the value of Facts.
@@ -35073,6 +35093,10 @@ type StandSSHMachine struct {
 	// The machine's public host key; or trust the first one seen.
 	HostKey           OptString `json:"host_key"`
 	TrustFirstHostKey OptBool   `json:"trust_first_host_key"`
+	// A directory on the machine the owner gives the platform for the data of the services it deploys (a
+	// package's mounts live under <data_dir>/stroppy/): a clean absolute path outside the system
+	// directories; absent: no mounts on this machine. A refused path answers stand_data_dir_invalid.
+	DataDir OptString `json:"data_dir"`
 }
 
 // GetName returns the value of Name.
@@ -35105,6 +35129,11 @@ func (s *StandSSHMachine) GetTrustFirstHostKey() OptBool {
 	return s.TrustFirstHostKey
 }
 
+// GetDataDir returns the value of DataDir.
+func (s *StandSSHMachine) GetDataDir() OptString {
+	return s.DataDir
+}
+
 // SetName sets the value of Name.
 func (s *StandSSHMachine) SetName(val string) {
 	s.Name = val
@@ -35133,6 +35162,11 @@ func (s *StandSSHMachine) SetHostKey(val OptString) {
 // SetTrustFirstHostKey sets the value of TrustFirstHostKey.
 func (s *StandSSHMachine) SetTrustFirstHostKey(val OptBool) {
 	s.TrustFirstHostKey = val
+}
+
+// SetDataDir sets the value of DataDir.
+func (s *StandSSHMachine) SetDataDir(val OptString) {
+	s.DataDir = val
 }
 
 // Ref: #/components/schemas/StandService

@@ -189,7 +189,7 @@ func buildServices(ctx context.Context, cfg *Config, infra *Infra, manager *xshu
 	standRuns := stands.NewOperations(
 		standRepo, tenants,
 		standLauncher{g: infra.Graphene, tenants: tenants, runs: packruns, cfg: cfg},
-		standRunsSource{runs: packruns, tenants: tenants, cfg: cfg},
+		standRunsSource{runs: packruns, tenants: tenants},
 	)
 
 	packLibrary := packlibrary.New(repositories.NewPackLibraryRepo(db), tenants, presets.NewResolver(packs), runs)
@@ -236,41 +236,16 @@ func buildServices(ctx context.Context, cfg *Config, infra *Infra, manager *xshu
 	}, nil
 }
 
-// standRunInput is the run input of an enrollment — no test, no closure —
-// from the settings: the machines, the ladder and the limits. The
-// registry's secret is named by the stands service per run.
-func standRunInput(cfg *Config) func(string) spec.PackRun {
-	runSettings := cfg.Infra.Packs.Run
-
-	return func(tenant string) spec.PackRun {
-		return spec.PackRun{
-			Tenant: tenant, Registry: spec.Registry{URL: cfg.HTTP.PublicURL},
-			Machines: spec.MachineDefaults{
-				Image: runSettings.Machines.Image, DiskType: runSettings.Machines.DiskType, Zone: runSettings.Machines.Zone,
-			},
-			Lineup: runSettings.Lineup,
-			Limits: spec.PackLimits{
-				RunTimeoutMS: runSettings.RunTimeout.Milliseconds(), StepTimeoutFactor: runSettings.StepTimeoutFactor,
-				StepTimeoutSlackMS: runSettings.StepTimeoutSlack.Milliseconds(),
-				PauseTimeoutMS:     runSettings.PauseTimeout.Milliseconds(),
-				MaxSteps:           cfg.Infra.Packs.MaxSteps, MaxRecords: runSettings.MaxRecords,
-				MaxMachines: runSettings.MaxMachines,
-			},
-		}
-	}
-}
-
 // standRunsSource is how the run of a stand operation is born on the
 // server: an enrollment from the settings, a deployment from the pack-run
 // preparation (a tenant id becomes the preparation's scope).
 type standRunsSource struct {
 	runs    *packrun.Service
 	tenants *tenant.Service
-	cfg     *Config
 }
 
 // Enrollment is the settings' input of an enrollment.
-func (p standRunsSource) Enrollment(slug string) spec.PackRun { return standRunInput(p.cfg)(slug) }
+func (p standRunsSource) Enrollment(slug string) spec.PackRun { return p.runs.Enrollment(slug) }
 
 func (p standRunsSource) Prepare(
 	ctx context.Context, actor auth.Actor, tenantID uuid.UUID, test string, inputs map[string]any,

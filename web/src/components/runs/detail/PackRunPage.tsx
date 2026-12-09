@@ -12,7 +12,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { PackRunTimeline, type PackStepWindowSearch } from './PackRunTimeline'
-import { packRenderRequest, packRenderWindow } from './pack-run-view'
+import { type PackRenderRange, packRenderRequest, packRenderWindow } from './pack-run-view'
 
 export { type PackResultsSearch, packResultsSearchSchema } from './pack-run-view'
 
@@ -34,8 +34,7 @@ export function PackRunPage({
   surface,
   selection,
   onSelect = noSelect,
-  start,
-  end,
+  range,
   height,
   timeline = 'none',
   onStepWindow,
@@ -45,8 +44,8 @@ export function PackRunPage({
   surface: PackRunSurface
   selection?: PageTabs
   onSelect?: (next: PageTabs) => void
-  start?: string
-  end?: string
+  // The shared telemetry window; absent or default leaves it to the server.
+  range?: PackRenderRange
   height: number
   // `widget`: the steps render where the page declares a `steps` widget;
   // `below`: the timeline follows the page whatever it declares.
@@ -62,7 +61,7 @@ export function PackRunPage({
       surface,
       {
         ...packRenderRequest(surface, selection, i18n.language),
-        ...packRenderWindow(start, end),
+        ...packRenderWindow(range),
       },
       terminal
     ),

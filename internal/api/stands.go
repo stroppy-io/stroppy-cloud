@@ -208,7 +208,7 @@ func (h *Handler) AddStandMachines(
 		m := m
 		machines = append(machines, spec.SSHMachine{
 			Name: m.Name, Address: m.Address, User: m.User, KeySecret: m.KeySecret,
-			HostKey: m.HostKey.Or(""), TrustFirstHostKey: m.TrustFirstHostKey.Or(false),
+			HostKey: m.HostKey.Or(""), TrustFirstHostKey: m.TrustFirstHostKey.Or(false), DataDir: m.DataDir.Or(""),
 		})
 	}
 
@@ -297,6 +297,10 @@ func standOf(stand stands.Stand, machines []stands.Machine) oas.Stand {
 
 		if kept.IP != "" {
 			machine.IP = oas.NewOptString(kept.IP)
+		}
+
+		if kept.DataDir != "" {
+			machine.DataDir = oas.NewOptString(kept.DataDir)
 		}
 
 		if kept.Facts != nil {

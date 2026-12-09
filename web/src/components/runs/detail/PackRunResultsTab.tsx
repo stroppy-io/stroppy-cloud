@@ -42,8 +42,7 @@ export function PackRunResultsTab({
           surface="results"
           selection={search.pageTabs}
           onSelect={(next) => onSearchChange({ pageTabs: next })}
-          start={range.start}
-          end={range.end}
+          range={range}
           height={320}
           timeline="widget"
           onStepWindow={(window) => onSearchChange(window)}

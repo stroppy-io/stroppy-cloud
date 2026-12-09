@@ -21,7 +21,7 @@ func (r standResources) Tree(context.Context, *connect.Request[managementv1.Tree
 	*connect.Response[managementv1.TreeResponse], error,
 ) {
 	return connect.NewResponse(&managementv1.TreeResponse{Roots: []*managementv1.TreeNode{{
-		Resource: &managementv1.Resource{Ref: "agent/lab-1", Kind: "agent"},
+		Resource: &managementv1.Resource{Ref: "agent/lab-1", Kind: "agent", Labels: map[string]string{spec.DataDirLabel: "/srv/data"}},
 	}}}), nil
 }
 
@@ -44,4 +44,5 @@ func TestStandMachineReadsObservedFacts(t *testing.T) {
 	require.True(t, machines[0].Agent)
 	require.Equal(t, "192.0.2.1", machines[0].IP)
 	require.Equal(t, &spec.MachineFacts{VCPU: 2, RAMGB: 4, Model: "test-cpu"}, machines[0].Facts)
+	require.Equal(t, "/srv/data", machines[0].DataDir, "the enrollment's data directory comes from the agent's label")
 }

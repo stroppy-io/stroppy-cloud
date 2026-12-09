@@ -105,13 +105,19 @@ A service or a job also says how its container runs. `mounts` names, for
 each container path, a disk of its role and a clean path under it
 (`{"/var/lib/postgresql/data": "data/pg"}`): the platform owns the host
 side — a directory under the disk's mount point on a machine it created —
-so a package never binds a host path of its own, and a brought machine,
-which owns no data volume of the platform's, refuses a mount. Mounts are
+so a package never binds a host path of its own. A brought machine has no
+disk of the platform's: a mount on it lands in
+`<data_dir>/stroppy/<disk>/<path>`, where `data_dir` is the directory its
+owner gave when adding the machine over ssh (`data_dir` of
+`StandSSHMachine`, a clean absolute path outside the system directories,
+`spec.ValidMountPoint`); it rides on the agent record as the label
+`data-dir`. A brought machine without one refuses a mount. Mounts are
 leaves: none lies under another mount of the same role — among the
 services and jobs, and against what a kept service still writes. Before
 the container exists the platform creates every directory itself and
 proves it on the machine: a filesystem is mounted at the disk's mount
-point, and the path resolves to itself, a real directory, through no
+point (on a brought machine: the owner's data directory is a real
+directory that resolves to itself), and the path resolves to itself, a real directory, through no
 symlink; anything else refuses the container. A disk mounts outside the
 system directories. `restart` is `always` or `on-failure` (a job never
 restarts); `ulimits` accepts finite `nofile`, `nproc`, and `memlock` from

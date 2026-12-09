@@ -791,8 +791,9 @@ func checkContainerSecurity(ulimits map[string]int64, security []string, machine
 }
 
 // mountSource is where the platform owns a mount's data: a directory the
-// mount names under the mount point of the role's disk, on a machine the
-// platform created. A brought machine owns no data volume of the platform's.
+// mount names under the mount point of the role's disk on a machine the
+// platform created, or under the disk's own directory in the data
+// directory the owner of a brought machine gave.
 func mountSource(mount string, machine *bind.Machine) (string, error) {
 	diskKey, sub, _ := strings.Cut(mount, "/")
 	if machine == nil || machine.Role == nil {
@@ -800,18 +801,36 @@ func mountSource(mount string, machine *bind.Machine) (string, error) {
 	}
 
 	for _, disk := range machine.Role.Disks {
-		if disk.Key != diskKey {
-			continue
-		}
+		if disk.Key == diskKey {
+			root, err := platformRoot(disk, machine)
+			if err != nil {
+				return "", fmt.Errorf("%w: %q: %w", ErrMount, mount, err)
+			}
 
-		if machine.Brought != nil {
-			return "", fmt.Errorf("%w: %q: machine %q was brought and owns no data volume", ErrMount, mount, machine.Name)
+			return path.Join(root, sub), nil
 		}
-
-		return path.Join(disk.Mount, platformDir, sub), nil
 	}
 
 	return "", fmt.Errorf("%w: %q: role %q has no disk %q", ErrMount, mount, machine.Role.Key, diskKey)
+}
+
+// errNoDataDir is a brought machine whose owner gave the platform no data
+// directory: there is no place for a mount on it.
+var errNoDataDir = errors.New("the machine was brought without a data directory")
+
+// platformRoot is the platform's directory of a disk on a machine: under
+// the disk's mount point, or the disk's own under the owner's data
+// directory on a brought machine.
+func platformRoot(disk *abi.DiskDecl, machine *bind.Machine) (string, error) {
+	if machine.Brought == nil {
+		return path.Join(disk.Mount, platformDir), nil
+	}
+
+	if machine.Brought.DataDir == "" {
+		return "", fmt.Errorf("machine %q: %w", machine.Name, errNoDataDir)
+	}
+
+	return path.Join(machine.Brought.DataDir, platformDir, disk.Key), nil
 }
 
 // restartPolicyOf is docker's restart policy of a declared one; an unset
@@ -847,7 +866,9 @@ type mountCheck struct {
 // prepareMounts confines a container's mounts on its machine before the
 // container exists: the platform's root under each disk's mount point and
 // every leaf are created, then proven — a real directory at the very path
-// written, on a filesystem mounted at the disk's mount point.
+// written, on a filesystem mounted at the disk's mount point. On a brought
+// machine the owner's data directory is proven a real directory at the
+// very path given instead of a mount point.
 func (r *run) prepareMounts(ctx pipeline.Context, machine *bind.Machine, mounts map[string]string) error {
 	if len(mounts) == 0 {
 		return nil
@@ -884,18 +905,14 @@ func mountPlan(mounts map[string]string, machine *bind.Machine) ([]mountCheck, e
 			return nil, fmt.Errorf("%w: %q: role %q has no disk %q", ErrMount, mounts[target], machine.Role.Key, diskKey)
 		}
 
-		if machine.Brought != nil {
-			return nil, fmt.Errorf("%w: %q: machine %q was brought and owns no data volume",
-				ErrMount, mounts[target], machine.Name)
+		root, err := platformRoot(disk, machine)
+		if err != nil {
+			return nil, fmt.Errorf("%w: %q: %w", ErrMount, mounts[target], err)
 		}
 
-		root := path.Join(disk.Mount, platformDir)
 		if !roots[root] {
 			roots[root] = true
-			plan = append(plan,
-				mountCheck{argv: []string{mkdir, "-p", "-m", "0755", root}},
-				mountCheck{argv: []string{"findmnt", "-n", "-o", "TARGET", "-T", root}, want: disk.Mount},
-			)
+			plan = append(plan, rootChecks(root, disk, machine)...)
 		}
 
 		source := path.Join(root, sub)
@@ -908,6 +925,26 @@ func mountPlan(mounts map[string]string, machine *bind.Machine) ([]mountCheck, e
 	}
 
 	return plan, nil
+}
+
+// rootChecks prove the platform's root of a disk: on a created machine it
+// is made and lies on the filesystem mounted at the disk's mount point; on
+// a brought one the owner's data directory is a real directory at the very
+// path given (each leaf under it is made and proven on its own).
+func rootChecks(root string, disk *abi.DiskDecl, machine *bind.Machine) []mountCheck {
+	if machine.Brought == nil {
+		return []mountCheck{
+			{argv: []string{mkdir, "-p", "-m", "0755", root}},
+			{argv: []string{"findmnt", "-n", "-o", "TARGET", "-T", root}, want: disk.Mount},
+		}
+	}
+
+	dir := machine.Brought.DataDir
+
+	return []mountCheck{
+		{argv: []string{"test", "-d", dir}},
+		{argv: []string{"readlink", "-f", dir}, want: dir},
+	}
 }
 
 // confineMounts runs a mount plan on a machine; a command that fails or

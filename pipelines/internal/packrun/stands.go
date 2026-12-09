@@ -65,16 +65,26 @@ func (r *run) waitBrought(ctx pipeline.Context, machine *bind.Machine) error {
 }
 
 // enroll declares a machine over ssh for the stand operation: the system
-// installs the agent on the machine.
+// installs the agent on the machine. The data directory its owner gives
+// rides on the agent record to every run that binds the machine.
 func (r *run) enroll(ctx pipeline.Context, machine spec.SSHMachine) pipeline.AgentHandle {
 	install := pipeline.SSHInstall{
 		Address: machine.Address, User: machine.User,
 		KeyRef: ref.Secret(machine.KeySecret), HostKey: machine.HostKey, TrustFirstHostKey: machine.TrustFirstHostKey,
 	}
 
-	return pipeline.NewAgentViaSSH(ctx, machine.Name, install, pipeline.WithLabels(map[string]string{
-		wordStand: r.in.Stand.ID, wordMachine: machine.Name,
-	}))
+	return pipeline.NewAgentViaSSH(ctx, machine.Name, install, pipeline.WithLabels(enrollLabels(r.in.Stand.ID, machine)))
+}
+
+// enrollLabels are an enrolled machine's agent labels: its stand, its name
+// and the data directory its owner gave, if any.
+func enrollLabels(stand string, machine spec.SSHMachine) map[string]string {
+	labels := map[string]string{wordStand: stand, wordMachine: machine.Name}
+	if machine.DataDir != "" {
+		labels[spec.DataDirLabel] = machine.DataDir
+	}
+
+	return labels
 }
 
 // reuseOf is the kept container a service attaches to on a machine, when

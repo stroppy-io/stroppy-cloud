@@ -435,6 +435,19 @@ func TestStandOperationsLaunch(t *testing.T) {
 	_, err = k.ops.Enroll(ctx, owner, tenantID, stand.ID, nil)
 	require.ErrorIs(t, err, spec.ErrStand)
 	require.Len(t, k.launcher.runs, 2)
+
+	// A data directory inside the system is refused before a run starts.
+	_, err = k.ops.Enroll(ctx, owner, tenantID, stand.ID, []SSHMachine{{Name: "px-2", Address: "10.0.0.6:22", User: "ubuntu", KeySecret: "px-key", TrustFirstHostKey: true, DataDir: "/etc/data"}})
+	require.ErrorIs(t, err, spec.ErrMountPoint)
+	reason, params := errs.ReasonOf(err)
+	require.Equal(t, "stand_data_dir_invalid", reason)
+	require.Equal(t, map[string]string{"machine": "px-2", "dir": "/etc/data"}, params)
+	require.Len(t, k.launcher.runs, 2)
+
+	// The owner's data directory travels with the enrollment.
+	_, err = k.ops.Enroll(ctx, owner, tenantID, stand.ID, []SSHMachine{{Name: "px-2", Address: "10.0.0.6:22", User: "ubuntu", KeySecret: "px-key", TrustFirstHostKey: true, DataDir: "/srv/data"}})
+	require.NoError(t, err)
+	require.Equal(t, "/srv/data", k.launcher.runs[2].Stand.Machines[0].DataDir)
 }
 
 // Another tenant's stand is not found; the names follow the rule.

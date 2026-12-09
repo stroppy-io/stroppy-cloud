@@ -65,9 +65,15 @@ describe('package results tab', () => {
   it('narrows the page to the telemetry window and keeps a live end open', () => {
     const start = '2026-12-01T00:00:00.000Z'
     const end = '2026-12-01T00:01:00.000Z'
-    expect(packRenderWindow(start, end)).toEqual({ start, end })
-    expect(packRenderWindow(start, undefined)).toEqual({ start })
-    expect(packRenderWindow(undefined, undefined)).toEqual({})
+    expect(packRenderWindow({ start, end, isDefault: false })).toEqual({ start, end })
+    expect(packRenderWindow({ start, end: undefined, isDefault: false })).toEqual({ start })
+    expect(packRenderWindow({ start: undefined, end: undefined, isDefault: false })).toEqual({})
+  })
+
+  it('leaves the default window to the server, even when the run took no time', () => {
+    const at = '2026-12-01T00:00:00.000Z'
+    expect(packRenderWindow({ start: at, end: at, isDefault: true })).toEqual({})
+    expect(packRenderWindow(undefined)).toEqual({})
   })
 
   it('reads the shared window, refresh and page tabs, dropping invalid values', () => {

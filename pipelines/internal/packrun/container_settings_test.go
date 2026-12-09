@@ -118,8 +118,33 @@ func TestMountPlan(t *testing.T) {
 	}, plan)
 }
 
-// A plan is refused, never planned, for a disk the role lacks or a machine
-// that was brought.
+// On a brought machine the owner's data directory takes the disk's place:
+// it is proven a real directory at the very path given, and each disk of
+// the role gets its own directory under the platform's root there.
+func TestMountPlanBrought(t *testing.T) {
+	t.Parallel()
+
+	brought := createdMachine()
+	brought.Brought = &spec.BroughtMachine{Name: "pg-1", DataDir: "/srv/data"}
+
+	plan, err := mountPlan(map[string]string{"/b": "data/pg"}, brought)
+	require.NoError(t, err)
+	require.Equal(t, []mountCheck{
+		{argv: []string{"test", "-d", "/srv/data"}},
+		{argv: []string{"readlink", "-f", "/srv/data"}, want: "/srv/data"},
+		{argv: []string{"mkdir", "-p", "-m", "0755", "/srv/data/stroppy/data/pg"}},
+		{argv: []string{"test", "-d", "/srv/data/stroppy/data/pg"}},
+		{argv: []string{"test", "!", "-L", "/srv/data/stroppy/data/pg"}},
+		{argv: []string{"readlink", "-f", "/srv/data/stroppy/data/pg"}, want: "/srv/data/stroppy/data/pg"},
+	}, plan)
+
+	source, err := mountSource("data/pg", brought)
+	require.NoError(t, err)
+	require.Equal(t, "/srv/data/stroppy/data/pg", source)
+}
+
+// A plan is refused, never planned, for a disk the role lacks or a brought
+// machine without a data directory from its owner.
 func TestMountPlanRefused(t *testing.T) {
 	t.Parallel()
 

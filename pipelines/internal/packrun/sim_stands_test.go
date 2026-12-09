@@ -1,6 +1,7 @@
 package packrun
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -163,6 +164,7 @@ func TestSimulatedPackRunStands(t *testing.T) {
 				in.Test = ""
 				in.Stand = &spec.StandOp{ID: labStand, Machines: []spec.SSHMachine{
 					{Name: "px-1", Address: "10.0.0.5:22", User: "ubuntu", KeySecret: "px-key", TrustFirstHostKey: true},
+					{Name: "px-2", Address: "10.0.0.6:22", User: "ubuntu", KeySecret: "px-key", TrustFirstHostKey: true, DataDir: "/srv/data"},
 				}}
 			},
 			check: func(t *testing.T, s *sim, result spec.PackResult) {
@@ -170,6 +172,16 @@ func TestSimulatedPackRunStands(t *testing.T) {
 
 				require.NotEmpty(t, s.stoodResources("stand/"+labStand))
 				require.Empty(t, result.Machines, "enrolling creates no machine of the run")
+
+				labels := map[string]map[string]string{}
+				for _, r := range s.w.Resources() {
+					if name, ok := strings.CutPrefix(string(r.Ref), "agent/"); ok {
+						labels[name] = r.Labels
+					}
+				}
+
+				require.NotContains(t, labels["px-1"], spec.DataDirLabel, "no data directory was given")
+				require.Equal(t, "/srv/data", labels["px-2"][spec.DataDirLabel], "the owner's data directory rides on the agent record")
 			},
 		},
 		{

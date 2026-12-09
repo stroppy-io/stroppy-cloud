@@ -41,7 +41,8 @@
     "calibration": "Calibration",
     "services": "Services",
     "connected": "Connected",
-    "offline": "Offline"
+    "offline": "Offline",
+    "dataDir": "Data directory"
   },
   "form": {
     "newTitle": "New stand",
@@ -68,7 +69,10 @@
     "hostKeyHint": "The machine's public host key. Empty: the first key seen is trusted when chosen below.",
     "trustFirst": "Trust the first host key seen",
     "trustFirstHint": "Use when the host key is not known yet.",
-    "add": "Add machine"
+    "add": "Add machine",
+    "dataDir": "Data directory",
+    "dataDirHint": "A directory on this machine where tests keep the data of the services they deploy here, for example /srv/stroppy. Not inside system directories such as /etc, /var or /home. Leave empty if tests only use services already on the machine.",
+    "dataDirInvalid": "Enter an absolute path such as /srv/stroppy: letters, digits, dots, dashes, underscores and slashes."
   },
   "deploy": {
     "title": "Deploy a test's stand",

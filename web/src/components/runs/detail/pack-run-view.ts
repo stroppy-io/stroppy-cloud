@@ -44,10 +44,16 @@ export function showsPackSteps(
 export const packResultsSearchSchema = telemetrySearchSchema.extend(pageTabsSearch.shape)
 export type PackResultsSearch = z.infer<typeof packResultsSearchSchema>
 
-// A window ending at "now" stays open: the server extends it to the run's end.
+// The telemetry window a page is rendered in, as the range hook resolves it.
+export type PackRenderRange = { start?: string; end?: string; isDefault: boolean }
+
+// Only a window the user chose goes to the server: the default one is the
+// server's to pick, since a run that took no time has no non-empty window of
+// its own. A window ending at "now" stays open: the server extends it to the
+// run's end.
 export function packRenderWindow(
-  start: string | undefined,
-  end: string | undefined
+  range: PackRenderRange | undefined
 ): Pick<Schemas['PackRenderRequest'], 'start' | 'end'> {
-  return { ...(start ? { start } : {}), ...(start && end ? { end } : {}) }
+  if (!range || range.isDefault || !range.start) return {}
+  return { start: range.start, ...(range.end ? { end: range.end } : {}) }
 }

@@ -197,6 +197,7 @@ components:
         labels: { type: object, additionalProperties: { type: string } }
         agent: { type: boolean, description: The agent is installed and connected. }
         ip: { type: string }
+        data_dir: { type: string, description: "The directory the owner gave the platform at enrollment for the data of the services it deploys here; absent: none, and a package's mounts on the machine are refused." }
         facts: { $ref: '#/components/schemas/PackMachineFacts' }
         calib: { $ref: '#/components/schemas/PackCalib' }
         services:
@@ -234,6 +235,10 @@ components:
         key_secret: { type: string, description: The Graphene secret holding the private key. }
         host_key: { type: string, description: The machine's public host key; or trust the first one seen. }
         trust_first_host_key: { type: boolean }
+        data_dir:
+          type: string
+          maxLength: 256
+          description: "A directory on the machine the owner gives the platform for the data of the services it deploys (a package's mounts live under <data_dir>/stroppy/): a clean absolute path outside the system directories; absent: no mounts on this machine. A refused path answers stand_data_dir_invalid."
     StandDeploy:
       type: object
       required: [test]
