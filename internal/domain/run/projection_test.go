@@ -150,33 +150,6 @@ func TestProjectionFailureSettlesPhases(t *testing.T) {
 	}
 }
 
-func TestPackStepClockExcludesPausedTime(t *testing.T) {
-	t.Parallel()
-
-	var st run.State
-	st.Apply(run.StatusRunning, note(1, "step.started", map[string]any{"key": "measure"}))
-	st.Apply(run.StatusRunning, note(3, "run.paused", map[string]any{"step": "measure"}))
-	st.Apply(run.StatusRunning, note(4, "run.paused", map[string]any{"step": "measure"}))
-	paused, ok := st.CurrentPackStep()
-	if !ok || !paused.ActiveSince.Equal(time.Unix(1, 0)) || !paused.PausedAt.Equal(time.Unix(3, 0)) {
-		t.Fatalf("paused clock: %+v", paused)
-	}
-
-	st.Apply(run.StatusRunning, note(9, "run.continued", map[string]any{"step": "measure"}))
-	st.Apply(run.StatusRunning, note(10, "run.progress", map[string]any{"step": "measure", "ratio": 0.5}))
-	resumed, ok := st.CurrentPackStep()
-	if !ok || !resumed.ActiveSince.Equal(time.Unix(7, 0)) || !resumed.PausedAt.IsZero() {
-		t.Fatalf("resumed clock: %+v", resumed)
-	}
-
-	st.Apply(run.StatusRunning, note(11, "step.started", map[string]any{"key": "next"}))
-	st.Apply(run.StatusRunning, note(12, "run.paused", map[string]any{"step": "measure"}))
-	next, ok := st.CurrentPackStep()
-	if !ok || !next.ActiveSince.Equal(time.Unix(11, 0)) || !next.PausedAt.IsZero() {
-		t.Fatalf("new step clock: %+v", next)
-	}
-}
-
 func TestPackStepProgressIgnoresPreviousStep(t *testing.T) {
 	t.Parallel()
 

@@ -37,9 +37,6 @@ const (
 // frameKey is the thread local holding the frame a primitive runs in.
 const frameKey = "packrun.frame"
 
-// continueSignal is the signal that ends a pause (§25.4 :continue).
-const continueSignal = "continue"
-
 // frame is one Starlark thread's view of the run: the run and the workflow
 // context its activities are scheduled from (a parallel child has its own).
 type threadFrame struct {
@@ -81,7 +78,6 @@ func (r *run) impls() builtins.Impls {
 		abi.ModCtx + ".ctx.log.warn":    r.log("warn"),
 		abi.ModCtx + ".ctx.log.error":   r.log(wordError),
 		abi.ModCtx + ".ctx.snapshot":    r.snapshot(),
-		abi.ModCtx + ".ctx.pause":       r.pause(),
 	}
 }
 
@@ -132,7 +128,6 @@ func (r *run) step() builtins.Impl {
 
 		events.Emit(frame.ctx, StepStarted, events.Payload{wordKey: key, "expected_ms": window.ExpectedMS})
 
-		r.stepObject = step
 		r.armStepLimit(frame, key, expected)
 		r.armProgress(frame, step, key)
 
@@ -165,12 +160,12 @@ func (r *run) expectedOf(thread *starlark.Thread, step *builtins.Object) (time.D
 	return d, nil
 }
 
-// stepCancel stops the open step's clock and progress; nil when none.
+// stepClockStop stops the open step's clock and progress; nil when none.
 func (r *run) stepClockStop() {
 	if r.cancelStep != nil {
-		r.stepRemaining = max(0, r.stepDeadline.Sub(workflow.Now(r.ctx.Context)))
 		r.cancelStep()
 		r.cancelStep = nil
+		r.stepDeadline = time.Time{}
 	}
 
 	if r.progressCancel != nil {
@@ -194,11 +189,9 @@ func (r *run) armStepLimit(frame *threadFrame, key string, expected time.Duratio
 }
 
 // armLimit starts the open step's clock for a duration: the thread is
-// canceled past it. A pause stops the clock and restarts it with what is
-// left (resumeStepLimit).
+// canceled past it.
 func (r *run) armLimit(frame *threadFrame, key string, limit time.Duration) {
 	r.stepDeadline = workflow.Now(frame.ctx.Context).Add(limit)
-	r.stepRemaining = limit
 
 	tctx, cancel := workflow.WithCancel(frame.ctx.Context)
 	r.cancelStep = cancel
@@ -1031,45 +1024,6 @@ func (r *run) snapshot() builtins.Impl {
 	}
 }
 
-// pause waits for the continue signal, bounded by the pause timeout; a
-// pause past it is a timeout failure at the open step.
-func (r *run) pause() builtins.Impl {
-	return func(thread *starlark.Thread, args map[string]starlark.Value) (starlark.Value, error) {
-		frame := frameOf(thread)
-		reason, _ := starlark.AsString(args["reason"])
-		events.Emit(frame.ctx, RunPaused, events.Payload{"reason": reason, wordStep: r.st.currentStep()})
-
-		// The operator's time is not the step's: the clock waits with the run.
-		r.stepClockStop()
-
-		channel := workflow.GetSignalChannel(frame.ctx.Context, continueSignal)
-		received := false
-
-		workflow.Go(frame.ctx.Context, func(gctx workflow.Context) {
-			channel.Receive(gctx, nil)
-
-			received = true
-		})
-
-		waited := func() bool { return received }
-		if _, err := workflow.AwaitWithTimeout(frame.ctx.Context, r.in.Limits.PauseTimeout(), waited); err != nil {
-			r.failure = &FailureError{
-				Failure: failure(spec.FailureTimeout, spec.FailPauseTimeout, ErrPauseTimeout, nil, r.st.currentStep()),
-			}
-
-			thread.Cancel("pause timeout")
-
-			return starlark.None, r.failure
-		}
-
-		r.resumeStep(frame, r.st.currentStep())
-
-		events.Emit(frame.ctx, RunContinued, events.Payload{wordStep: r.st.currentStep()})
-
-		return starlark.None, nil
-	}
-}
-
 func activitySource(pos abi.Position) activity.SourcePosition {
 	return activity.SourcePosition{File: pos.File, Line: pos.Line, Column: pos.Col}
 }
@@ -1102,19 +1056,6 @@ func fileResult(ok bool, text, errMessage string) *builtins.Object {
 	return builtins.NewObject(abi.TFileResult, "", starlark.StringDict{
 		"ok": starlark.Bool(ok), "text": starlark.String(text), wordError: starlark.String(errMessage),
 	}, nil, nil, abi.Position{})
-}
-
-// resumeStep restarts the open step after a pause: the clock with what was
-// left of its limit (a step without a limit stays unbounded), the progress
-// polling from now on.
-func (r *run) resumeStep(frame *threadFrame, key string) {
-	if r.stepRemaining > 0 {
-		r.armLimit(frame, key, r.stepRemaining)
-	}
-
-	if r.stepObject != nil {
-		r.armProgress(frame, r.stepObject, key)
-	}
 }
 
 // stepFinished emits the milestone of the step the state just closed.

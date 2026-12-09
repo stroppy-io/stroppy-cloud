@@ -53,7 +53,6 @@ export function checkText(
     case 'text_missing':
     case 'passed_twice':
     case 'name_key_mismatch':
-    case 'pause_in_release':
     case 'no_test':
     case 'locale_key_unused':
       return t(`packs.checks.${code}`, p)

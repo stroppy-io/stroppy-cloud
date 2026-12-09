@@ -5337,8 +5337,6 @@ func (s PackCheckCode) Validate() error {
 		return nil
 	case "field_unknown":
 		return nil
-	case "pause_in_release":
-		return nil
 	case "evaluation_failed":
 		return nil
 	case "test_failed":
@@ -6179,8 +6177,6 @@ func (s PackPlatformFailure) Validate() error {
 	case "run_timeout":
 		return nil
 	case "step_timeout":
-		return nil
-	case "pause_timeout":
 		return nil
 	case "refused":
 		return nil

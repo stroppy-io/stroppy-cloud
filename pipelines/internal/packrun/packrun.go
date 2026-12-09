@@ -19,7 +19,6 @@ import (
 	"github.com/stroppy-io/stroppy-cloud/pipelines/internal/events"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/internal/provision"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/abi"
-	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/builtins"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/spec"
 )
 
@@ -68,13 +67,8 @@ type run struct {
 	// cancelStep and progressCancel stop the open step's clock and polling.
 	cancelStep     func()
 	progressCancel func()
-	// stepDeadline and stepRemaining are the open step's clock: when its
-	// limit ends, and what was left when a pause stopped it.
-	stepDeadline  time.Time
-	stepRemaining time.Duration
-	// stepObject is the open step's declaration: its progress is re-armed
-	// after a pause.
-	stepObject *builtins.Object
+	// stepDeadline is when the open step's limit ends (zero: no limit).
+	stepDeadline time.Time
 	// reports are the stand's machines as the run sees them; steals are the
 	// noise poller's samples per machine; links the measured bandwidths.
 	reports map[string]*spec.MachineReport

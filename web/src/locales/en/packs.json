@@ -305,7 +305,6 @@
     "field_unknown_inputs": "The input \"{{field}}\" is not declared (i.{{field}})",
     "field_unknown_stand": "st.{{field}} is not declared by stand (roles, services, jobs, env, machines, links)",
     "field_unknown_env": "env.{{field}} is not a profile field (provider, profile, region, disk_classes)",
-    "pause_in_release": "ctx.pause is allowed in a pre-release only (X.Y.Z-rc.N)",
     "evaluation_failed": "The package failed to evaluate: {{detail}}",
     "test_failed": "A test of the package failed: {{detail}}",
     "no_test": "No export creates a test",

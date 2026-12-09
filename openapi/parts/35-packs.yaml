@@ -243,7 +243,6 @@ components:
         - query_invalid
         - params_mismatch
         - field_unknown
-        - pause_in_release
         - evaluation_failed
         - test_failed
         - no_test

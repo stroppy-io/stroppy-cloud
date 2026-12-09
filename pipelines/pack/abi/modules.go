@@ -1003,10 +1003,6 @@ func Modules() []*Module {
 					Name: "ctx.snapshot", Module: ModCtx, Result: None(), Doc: "Takes machine snapshots.",
 					Params: []Param{req("m", typ.mach(), "Machine.")},
 				},
-				{
-					Name: "ctx.pause", Module: ModCtx, Result: None(), Doc: "Opens a shell and waits; pre-releases only.",
-					Params: []Param{opt("reason", typ.str, "\"\"", "Why.")},
-				},
 			},
 			Objects: []*ObjectType{
 				{Name: TResult, Module: ModCtx, Doc: "Result of a container or command.", Attrs: []*Attr{

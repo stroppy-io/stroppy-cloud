@@ -173,8 +173,6 @@ components:
             key: { type: string }
             started_at: { type: string, format: date-time }
             expected_ms: { type: integer, format: int64, minimum: 0 }
-            active_since_ms: { type: integer, format: int64, description: Unix milliseconds of the step start shifted by completed pauses. }
-            paused_at_ms: { type: integer, format: int64, description: Unix milliseconds of the current pause, absent while the step runs. }
             ratio: { type: number, minimum: 0, maximum: 1 }
             activities: { type: number, minimum: 0 }
 

@@ -762,7 +762,6 @@
   },
   "pack": {
     "stepRemaining": "Estimated time left: {{time}}",
-    "stepPaused": "Paused",
     "alertCount": "Alerts: {{count}}",
     "alertSample": "Measured value: {{value}}",
     "steps": "Steps",
@@ -785,7 +784,6 @@
       "metrics_unavailable": "The metrics could not be read",
       "run_timeout": "The run took longer than its limit",
       "step_timeout": "A step took longer than its limit",
-      "pause_timeout": "The run stayed paused too long",
       "refused": "The platform refused the run"
     },
     "failedStep": "step {{step}}"

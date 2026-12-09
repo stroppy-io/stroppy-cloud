@@ -22,7 +22,6 @@ type State struct {
 	Segments     []SegmentState            `json:"segments,omitempty"`
 	PackSteps    []spec.StepWindow         `json:"pack_steps,omitempty"`
 	PackProgress PackStepProgress          `json:"pack_progress,omitzero"`
-	PackClock    PackStepClock             `json:"pack_clock,omitzero"`
 	PackAlerts   []spec.AlertHit           `json:"pack_alerts,omitempty"`
 	Baseline     *BaselineState            `json:"baseline,omitempty"`
 	// Connectivity is the latest connectivity check of the machines.

@@ -168,7 +168,6 @@ func TestEachCheckRejects(t *testing.T) {
 		{name: "input field", old: `lambda i: seconds(i.warehouses)`, new: `lambda i: seconds(i.warehouse)`, mut: nil, pre: false, code: CodeFieldUnknown, sev: SevError},
 		{name: "st field", old: `if st.db.count < 1:`, new: `if st.nope:`, mut: nil, pre: false, code: CodeFieldUnknown, sev: SevError},
 		{name: "env field", old: `image = "x:" + env.provider)`, new: `image = "x:" + env.provider + env.nope)`, code: CodeFieldUnknown, sev: SevError, noStand: true},
-		{name: "pause in release", old: `ctx.log.info(fmt("done", warehouses = warehouses))`, new: `ctx.pause("why")`, mut: nil, pre: false, code: CodePauseInRelease, sev: SevError},
 		{name: "test key is an input key", old: `warehouses = input.int("warehouses", min = 1, default = 10)`, new: `warehouses = input.int("x", min = 1, default = 10)`, mut: nil, pre: false, code: CodeKeyInvalid, sev: SevError},
 		{name: "missing text", old: "", new: "", mut: func(in *Input) { delete(in.Locales["ru"], "steps.load") }, pre: false, code: CodeTextMissing, sev: SevError},
 	}
@@ -222,14 +221,6 @@ func indexOf(s, sub string) int {
 		}
 	}
 	return -1
-}
-
-func TestPauseAllowedInPreRelease(t *testing.T) {
-	t.Parallel()
-	src := replaceOnce(t, base, `ctx.log.info(fmt("done", warehouses = warehouses))`, `ctx.pause("why")`)
-	for _, d := range Run(context.Background(), evaluate(t, src, true, true)) {
-		require.NotEqual(t, CodePauseInRelease, d.Code)
-	}
 }
 
 func TestPrefixed(t *testing.T) {
@@ -338,7 +329,7 @@ func TestDiagnosticString(t *testing.T) {
 	t.Parallel()
 	d := Diagnostic{Severity: SevError, Code: CodeQueryInvalid, File: "f.star", Line: 3, Col: 2, Message: "m"}
 	require.Equal(t, "f.star:3:2: query_invalid: m", d.String())
-	require.Len(t, Codes(), 16)
+	require.Len(t, Codes(), 15)
 }
 
 func BenchmarkRun(b *testing.B) {

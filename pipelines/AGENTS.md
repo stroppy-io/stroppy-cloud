@@ -362,10 +362,10 @@ resume ничего не создаёт и не выделяет. `sim_netcheck_
 probe-activity не валит прогон. `internal/providerconfig/*_test.go` —
 ensure/delete сети профиля (fake dynamic client) и порядок activities.
 `internal/probe/sim_test.go` — verify/quotas. `internal/packrun/sim_test.go`
-— весь workflow `stroppy-pack-run` на `pipelines/packruntest` (11 сценариев:
-happy path, ненулевой exit как данные, `ctx.fail` test/tool, ошибка пакета с
-позицией, `service_not_ready`, registry недоступен, cancel на pause, pause +
-signal continue, `keep` → stand, `bind.stand` → отказ; `sim_calib_test.go` — калибровка: замер → индекс →
+— весь workflow `stroppy-pack-run` на `pipelines/packruntest` (happy path,
+ненулевой exit как данные, `ctx.fail` test/tool, ошибка пакета с позицией,
+`service_not_ready`, registry недоступен, cancel во время шага, срок прогона,
+`keep` → stand, `bind.stand` → отказ; `sim_calib_test.go` — калибровка: замер → индекс →
 эффективный класс, кэш замера пропускает замер, незамеренная машина бежит
 дальше, шум p95 → `noisy`, тихая машина — нет). Правило:
 любой новый шаг workflow — сначала сюда, потом на кластер.

@@ -6829,7 +6829,6 @@ components:
       - query_invalid
       - params_mismatch
       - field_unknown
-      - pause_in_release
       - evaluation_failed
       - test_failed
       - no_test
@@ -9005,15 +9004,6 @@ components:
               type: integer
               format: int64
               minimum: 0
-            active_since_ms:
-              type: integer
-              format: int64
-              description: Unix milliseconds of the step start shifted by completed pauses.
-            paused_at_ms:
-              type: integer
-              format: int64
-              description: Unix milliseconds of the current pause
-              absent while the step runs.: null
             ratio:
               type: number
               minimum: 0
@@ -10760,7 +10750,6 @@ components:
       - metrics_unavailable
       - run_timeout
       - step_timeout
-      - pause_timeout
       - refused
     PackRunTimelineRefusal:
       type: object

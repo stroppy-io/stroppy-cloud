@@ -115,8 +115,6 @@ type PackLimits struct {
 	StepTimeoutSlackMS int64   `json:"step_timeout_slack_ms"`
 	// ProgressIntervalMS is how often a step's progress is read.
 	ProgressIntervalMS int64 `json:"progress_interval_ms"`
-	// PauseTimeoutMS bounds a pause.
-	PauseTimeoutMS int64 `json:"pause_timeout_ms"`
 	// MaxSteps is the Starlark step budget of run().
 	MaxSteps uint64 `json:"max_steps"`
 	// MaxRecords caps ctx.record rows.
@@ -135,7 +133,7 @@ var (
 	ErrRunTimeout      = errors.New("limits.run_timeout_ms must be positive")
 	ErrStepFactor      = errors.New("limits.step_timeout_factor must be at least 1")
 	ErrLimitsShape     = errors.New("limits.step_timeout_slack_ms must not be negative, " +
-		"progress_interval_ms and pause_timeout_ms must be positive")
+		"progress_interval_ms must be positive")
 	ErrLimitsBudget = errors.New("limits.max_steps, limits.max_records and limits.max_machines must be positive")
 	ErrHashMismatch = errors.New("content does not match its hash")
 	ErrSizeMismatch = errors.New("size does not match the bytes")
@@ -161,11 +159,6 @@ func (l PackLimits) ProgressInterval() time.Duration {
 	return time.Duration(l.ProgressIntervalMS) * time.Millisecond
 }
 
-// PauseTimeout bounds a pause.
-func (l PackLimits) PauseTimeout() time.Duration {
-	return time.Duration(l.PauseTimeoutMS) * time.Millisecond
-}
-
 // Validate refuses a limit set the interpreter cannot run with.
 func (l PackLimits) Validate() error {
 	if l.RunTimeoutMS <= 0 {
@@ -176,7 +169,7 @@ func (l PackLimits) Validate() error {
 		return ErrStepFactor
 	}
 
-	if l.StepTimeoutSlackMS < 0 || l.ProgressIntervalMS <= 0 || l.PauseTimeoutMS <= 0 {
+	if l.StepTimeoutSlackMS < 0 || l.ProgressIntervalMS <= 0 {
 		return ErrLimitsShape
 	}
 

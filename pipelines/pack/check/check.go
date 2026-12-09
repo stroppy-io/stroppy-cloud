@@ -49,7 +49,6 @@ const (
 	CodeQueryInvalid    = "query_invalid"
 	CodeParamsMismatch  = "params_mismatch"
 	CodeFieldUnknown    = "field_unknown"
-	CodePauseInRelease  = "pause_in_release"
 	CodeEvalFailed      = "evaluation_failed"
 	CodeTestFailed      = "test_failed"
 	CodeNoTest          = "no_test"
@@ -73,7 +72,7 @@ const (
 func Codes() []string {
 	return []string{
 		CodeKeyInvalid, CodeKeyDuplicate, CodeKeyReserved, CodeNotInTest, CodePassedTwice, CodeNameKeyMismatch,
-		CodeTextMissing, CodeQueryInvalid, CodeParamsMismatch, CodeFieldUnknown, CodePauseInRelease,
+		CodeTextMissing, CodeQueryInvalid, CodeParamsMismatch, CodeFieldUnknown,
 		CodeEvalFailed, CodeTestFailed, CodeNoTest, CodeLocaleInvalid, CodeLocaleKeyUnused,
 	}
 }
@@ -245,7 +244,6 @@ func Run(ctx context.Context, in Input) []Diagnostic {
 	checks.keys()
 	checks.texts()
 	checks.queries(ctx)
-	checks.pause()
 	checks.mounts()
 	checks.ast()
 	checks.fields()
@@ -698,19 +696,6 @@ func (ch *checker) logs(ctx context.Context, expr string, pos abi.Position) {
 		ch.add(SevWarning, CodeQueryInvalid, pos.File, spos(pos),
 			fmt.Sprintf("logs query was not validated: %v", err), "expr", expr, UncheckedParam, UncheckedUnreachable)
 	}
-}
-
-// pause forbids ctx.pause in a release.
-func (ch *checker) pause() {
-	if ch.in.PreRelease {
-		return
-	}
-
-	ch.eachCall(func(call *syntax.CallExpr, file string, callee syntax.Expr, _ []syntax.Expr) {
-		if attr, ok := callee.(*syntax.DotExpr); ok && nameIs(attr.X, "ctx") && attr.Name.Name == "pause" {
-			ch.add(SevError, CodePauseInRelease, file, start(call), "ctx.pause is allowed in a pre-release only (X.Y.Z-rc.N)")
-		}
-	})
 }
 
 // ast runs the structural checks over the package's files.

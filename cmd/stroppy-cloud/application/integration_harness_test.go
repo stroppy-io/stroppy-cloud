@@ -167,7 +167,7 @@ func e2eServerOn(t *testing.T, opts e2eOptions, database *postgres.Client) *e2e 
 		// spelled out because the harness builds its config without the loader.
 		Run: PackRunConfig{
 			RunTimeout: 24 * time.Hour, StepTimeoutFactor: 1.5, StepTimeoutSlack: 10 * time.Minute,
-			ProgressInterval: 5 * time.Second, PauseTimeout: 72 * time.Hour, MaxRecords: 100000, MaxMachines: 8,
+			ProgressInterval: 5 * time.Second, MaxRecords: 100000, MaxMachines: 8,
 			TokenGrace: time.Hour,
 			Machines: PackRunMachines{
 				Image: "ubuntu-2404-lts", DiskType: "network-ssd", Zone: "ru-central1-d",

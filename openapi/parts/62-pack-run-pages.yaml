@@ -254,7 +254,6 @@ components:
         - metrics_unavailable
         - run_timeout
         - step_timeout
-        - pause_timeout
         - refused
     PackRunTimelineRefusal:
       type: object

@@ -290,14 +290,6 @@ func currentPackStep(r *run.Run) oas.OptRunSummaryPackStep {
 	}
 
 	current := oas.RunSummaryPackStep{Key: step.Key, StartedAt: step.StartedAt}
-	if !step.ActiveSince.IsZero() {
-		current.ActiveSinceMs.SetTo(step.ActiveSince.UnixMilli())
-	}
-
-	if !step.PausedAt.IsZero() {
-		current.PausedAtMs.SetTo(step.PausedAt.UnixMilli())
-	}
-
 	if step.ExpectedMS > 0 {
 		current.ExpectedMs = oas.NewOptInt64(step.ExpectedMS)
 	}

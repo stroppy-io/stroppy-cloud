@@ -18,8 +18,6 @@ const (
 	RunProgress       = "run.progress"
 	MeasureRecorded   = "measure.recorded"
 	FileSaved         = "file.saved"
-	RunPaused         = "run.paused"
-	RunContinued      = "run.continued"
 	RunFailed         = "run.failed"
 	RunRefused        = "run.refused"
 	PlatformCalibrate = "platform.calibrate"

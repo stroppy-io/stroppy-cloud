@@ -144,7 +144,7 @@ func (f *Fake) Impls() builtins.Impls {
 		}
 	}
 
-	plain := []string{"step", "sleep", "snapshot", "pause", "wait.tcp", "wait.ready", "wait.until", "files.write"}
+	plain := []string{"step", "sleep", "snapshot", "wait.tcp", "wait.ready", "wait.until", "files.write"}
 	for _, kind := range plain {
 		impls[abi.ModCtx+".ctx."+kind] = record(kind)
 	}

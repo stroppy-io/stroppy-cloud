@@ -80,7 +80,7 @@ describe('stageText', () => {
     expect(stageText(packageRun, t, Date.parse(since) - 5000)).toBe('runs.stage.step:measure · 1m')
   })
 
-  it('freezes elapsed time during pause and shows an overrun based on active time', () => {
+  it('shows the overrun of a step past its expected time', () => {
     const start = Date.parse(since)
     const r = {
       ...base,
@@ -89,15 +89,13 @@ describe('stageText', () => {
           key: 'measure',
           started_at: since,
           expected_ms: 1000,
-          active_since_ms: start + 4000,
-          paused_at_ms: start + 7000,
         },
       },
     }
     const withKeys: Parameters<typeof stageText>[1] = (key, values) =>
       values?.time ? `${key}:${values.time}` : t(key, values)
-    expect(stageText(r, withKeys, start + 60_000)).toBe(
-      'runs.stage.step:measure · runs.pack.stepPaused · runs.list.overdue:2s'
+    expect(stageText(r, withKeys, start + 3000)).toBe(
+      'runs.stage.step:measure · runs.list.overdue:2s'
     )
   })
 

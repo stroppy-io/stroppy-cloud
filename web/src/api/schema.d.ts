@@ -3223,7 +3223,7 @@ export interface components {
          * @description A publication check (§7.3) or evaluation failure; the server's list (pipelines/pack/check) equals this enum. The UI shows its own text.
          * @enum {string}
          */
-        PackCheckCode: "key_invalid" | "key_duplicate" | "key_reserved" | "not_in_test" | "passed_twice" | "name_key_mismatch" | "text_missing" | "query_invalid" | "params_mismatch" | "field_unknown" | "pause_in_release" | "evaluation_failed" | "test_failed" | "no_test" | "locale_invalid" | "locale_key_unused";
+        PackCheckCode: "key_invalid" | "key_duplicate" | "key_reserved" | "not_in_test" | "passed_twice" | "name_key_mismatch" | "text_missing" | "query_invalid" | "params_mismatch" | "field_unknown" | "evaluation_failed" | "test_failed" | "no_test" | "locale_invalid" | "locale_key_unused";
         PackVersionSummary: {
             version: string;
             /** @description X.Y.Z-rc.N. */
@@ -4171,16 +4171,6 @@ export interface components {
                 started_at: string;
                 /** Format: int64 */
                 expected_ms?: number;
-                /**
-                 * Format: int64
-                 * @description Unix milliseconds of the step start shifted by completed pauses.
-                 */
-                active_since_ms?: number;
-                /**
-                 * Format: int64
-                 * @description Unix milliseconds of the current pause
-                 */
-                paused_at_ms?: number;
                 ratio?: number;
                 activities?: number;
             };
@@ -4983,7 +4973,7 @@ export interface components {
          * @description The key of a failure the platform itself raises (pipelines/spec.PlatformFailures equals this enum); a failure of another key is the package's or the test's own. The UI shows its own text.
          * @enum {string}
          */
-        PackPlatformFailure: "closure_unavailable" | "evaluation_failed" | "provision_failed" | "machine_unavailable" | "agent_lost" | "docker_unavailable" | "image_pull_failed" | "deploy_failed" | "service_not_ready" | "link_unreachable" | "metrics_unavailable" | "run_timeout" | "step_timeout" | "pause_timeout" | "refused";
+        PackPlatformFailure: "closure_unavailable" | "evaluation_failed" | "provision_failed" | "machine_unavailable" | "agent_lost" | "docker_unavailable" | "image_pull_failed" | "deploy_failed" | "service_not_ready" | "link_unreachable" | "metrics_unavailable" | "run_timeout" | "step_timeout" | "refused";
         PackRunTimelineRefusal: {
             key: string;
             field?: string;

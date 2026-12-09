@@ -18,7 +18,6 @@ const (
 	FailMetrics         = "metrics_unavailable"
 	FailRunTimeout      = "run_timeout"
 	FailStepTimeout     = "step_timeout"
-	FailPauseTimeout    = "pause_timeout"
 	FailRefused         = "refused"
 )
 
@@ -26,6 +25,6 @@ const (
 func PlatformFailures() []string {
 	return []string{
 		FailClosure, FailEval, FailProvision, FailMachine, FailAgent, FailDocker, FailPull, FailDeploy,
-		FailServiceNotReady, FailLink, FailMetrics, FailRunTimeout, FailStepTimeout, FailPauseTimeout, FailRefused,
+		FailServiceNotReady, FailLink, FailMetrics, FailRunTimeout, FailStepTimeout, FailRefused,
 	}
 }

@@ -22,7 +22,6 @@ var (
 	ErrWantFile        = errors.New("save: file: want a declared file")
 	ErrCancelled       = errors.New("the run ended")
 	ErrWantFailure     = errors.New("fail: failure: want a declared failure")
-	ErrPauseTimeout    = errors.New("the pause ran out of time")
 	ErrRunTimeout      = errors.New("the run ran out of time")
 	ErrCommandExit     = errors.New("a command of a host setting failed")
 	ErrJobFailed       = errors.New("a job of the stand failed")

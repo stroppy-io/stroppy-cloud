@@ -34,8 +34,6 @@ const (
 	RunProgress       = packrun.RunProgress
 	MeasureRecorded   = packrun.MeasureRecorded
 	FileSaved         = packrun.FileSaved
-	RunPaused         = packrun.RunPaused
-	RunContinued      = packrun.RunContinued
 	RunFailed         = packrun.RunFailed
 	RunAlert          = packrun.RunAlert
 	RunRefused        = packrun.RunRefused

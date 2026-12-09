@@ -8,7 +8,6 @@ type TranslateStage = (
     | 'runs.stage.preparing'
     | 'runs.progress'
     | 'runs.pack.stepRemaining'
-    | 'runs.pack.stepPaused'
     | 'runs.list.overdue',
   values?: { step?: string; pct?: number; time?: string }
 ) => string
@@ -65,14 +64,10 @@ export function stageText(
   const step = currentPackStep(run)
   if (step) {
     const parts = [t('runs.stage.step', { step: step.key })]
-    if (step.paused_at_ms !== undefined) parts.push(t('runs.pack.stepPaused'))
     const pct = packStepPercent(run)
     if (pct !== undefined) parts.push(t('runs.progress', { pct: Math.round(pct) }))
     if (step.expected_ms) {
-      const elapsed = Math.max(
-        0,
-        (step.paused_at_ms ?? now) - (step.active_since_ms ?? Date.parse(step.started_at))
-      )
+      const elapsed = Math.max(0, now - Date.parse(step.started_at))
       const remaining = step.expected_ms - elapsed
       if (remaining > 0)
         parts.push(t('runs.pack.stepRemaining', { time: formatDuration(remaining / 1000) }))

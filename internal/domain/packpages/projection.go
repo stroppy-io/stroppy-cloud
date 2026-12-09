@@ -111,9 +111,9 @@ type Failure struct {
 	// Platform is the key when the platform raised the failure: the SPA owns
 	// its text.
 	Platform string            `json:"platform,omitempty"`
-	Params  map[string]string `json:"params,omitempty"`
-	Step    string            `json:"step,omitempty"`
-	Attempt int               `json:"attempt,omitempty"`
+	Params   map[string]string `json:"params,omitempty"`
+	Step     string            `json:"step,omitempty"`
+	Attempt  int               `json:"attempt,omitempty"`
 }
 
 // Refusal is a refusal of the pipeline with the parameters its declaration

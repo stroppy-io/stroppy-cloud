@@ -158,8 +158,6 @@ type PackRunConfig struct {
 	StepTimeoutSlack  time.Duration `json:"step_timeout_slack"  schemapb:"default=10m"`
 	// ProgressInterval is how often a running step's progress is read.
 	ProgressInterval time.Duration `json:"progress_interval" schemapb:"default=5s;gte=1s"`
-	// PauseTimeout bounds a ctx.pause; the run fails with timeout past it.
-	PauseTimeout time.Duration `json:"pause_timeout" schemapb:"default=72h;gte=1s"`
 	// MaxRecords caps the measurement rows a run records; MaxMachines caps
 	// a stand's machines.
 	MaxRecords  int `json:"max_records"  schemapb:"default=100000;gte=1"`

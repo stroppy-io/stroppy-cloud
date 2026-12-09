@@ -325,7 +325,6 @@
     "field_unknown_inputs": "Вход \"{{field}}\" не объявлен (i.{{field}})",
     "field_unknown_stand": "st.{{field}} не объявлен в stand (roles, services, jobs, env, machines, links)",
     "field_unknown_env": "env.{{field}} — не поле профиля (provider, profile, region, disk_classes)",
-    "pause_in_release": "ctx.pause разрешён только в pre-release (X.Y.Z-rc.N)",
     "evaluation_failed": "Пакет не вычислился: {{detail}}",
     "test_failed": "Тест пакета не прошёл: {{detail}}",
     "no_test": "Ни один экспорт не создаёт test",

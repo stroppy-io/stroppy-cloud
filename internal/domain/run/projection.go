@@ -158,7 +158,6 @@ func (st *State) applyPackStep(event RawEvent) {
 	})
 	if i < 0 {
 		st.PackProgress = PackStepProgress{}
-		st.PackClock = PackStepClock{ActiveSince: step.StartedAt}
 		st.PackSteps = append(st.PackSteps, step)
 	} else if event.Subject == workflows.StepFinished {
 		st.PackSteps[i] = step
@@ -261,8 +260,6 @@ func (st *State) applyMilestone(e RawEvent, m Milestone) Outcome {
 			ev.Error = c.reason()
 		}
 		return Outcome{Timeline: ev}
-	case workflows.RunPaused, workflows.RunContinued:
-		st.applyPackPause(str(p, "step"), e.At, m.Name == workflows.RunPaused)
 	}
 	ev.Title = m.Name
 	return Outcome{Timeline: ev}

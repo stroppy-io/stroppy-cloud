@@ -23765,8 +23765,6 @@ func (s *PackCheckCode) Decode(d *jx.Decoder) error {
 		*s = PackCheckCodeParamsMismatch
 	case PackCheckCodeFieldUnknown:
 		*s = PackCheckCodeFieldUnknown
-	case PackCheckCodePauseInRelease:
-		*s = PackCheckCodePauseInRelease
 	case PackCheckCodeEvaluationFailed:
 		*s = PackCheckCodeEvaluationFailed
 	case PackCheckCodeTestFailed:
@@ -29050,8 +29048,6 @@ func (s *PackPlatformFailure) Decode(d *jx.Decoder) error {
 		*s = PackPlatformFailureRunTimeout
 	case PackPlatformFailureStepTimeout:
 		*s = PackPlatformFailureStepTimeout
-	case PackPlatformFailurePauseTimeout:
-		*s = PackPlatformFailurePauseTimeout
 	case PackPlatformFailureRefused:
 		*s = PackPlatformFailureRefused
 	default:
@@ -55891,18 +55887,6 @@ func (s *RunSummaryPackStep) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
-		if s.ActiveSinceMs.Set {
-			e.FieldStart("active_since_ms")
-			s.ActiveSinceMs.Encode(e)
-		}
-	}
-	{
-		if s.PausedAtMs.Set {
-			e.FieldStart("paused_at_ms")
-			s.PausedAtMs.Encode(e)
-		}
-	}
-	{
 		if s.Ratio.Set {
 			e.FieldStart("ratio")
 			s.Ratio.Encode(e)
@@ -55916,14 +55900,12 @@ func (s *RunSummaryPackStep) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfRunSummaryPackStep = [7]string{
+var jsonFieldsNameOfRunSummaryPackStep = [5]string{
 	0: "key",
 	1: "started_at",
 	2: "expected_ms",
-	3: "active_since_ms",
-	4: "paused_at_ms",
-	5: "ratio",
-	6: "activities",
+	3: "ratio",
+	4: "activities",
 }
 
 // Decode decodes RunSummaryPackStep from json.
@@ -55968,26 +55950,6 @@ func (s *RunSummaryPackStep) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"expected_ms\"")
-			}
-		case "active_since_ms":
-			if err := func() error {
-				s.ActiveSinceMs.Reset()
-				if err := s.ActiveSinceMs.Decode(d); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"active_since_ms\"")
-			}
-		case "paused_at_ms":
-			if err := func() error {
-				s.PausedAtMs.Reset()
-				if err := s.PausedAtMs.Decode(d); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"paused_at_ms\"")
 			}
 		case "ratio":
 			if err := func() error {

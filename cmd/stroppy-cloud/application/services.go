@@ -267,8 +267,8 @@ func packRunConfigOf(cfg *Config) *packrun.Config {
 			RunTimeoutMS: runSettings.RunTimeout.Milliseconds(), StepTimeoutFactor: runSettings.StepTimeoutFactor,
 			StepTimeoutSlackMS: runSettings.StepTimeoutSlack.Milliseconds(),
 			ProgressIntervalMS: runSettings.ProgressInterval.Milliseconds(),
-			PauseTimeoutMS:     runSettings.PauseTimeout.Milliseconds(), MaxSteps: cfg.Infra.Packs.MaxSteps,
-			MaxRecords: runSettings.MaxRecords, MaxMachines: runSettings.MaxMachines,
+			MaxSteps:           cfg.Infra.Packs.MaxSteps,
+			MaxRecords:         runSettings.MaxRecords, MaxMachines: runSettings.MaxMachines,
 		},
 		Machines: spec.MachineDefaults{
 			Image: runSettings.Machines.Image, DiskType: runSettings.Machines.DiskType, Zone: runSettings.Machines.Zone,

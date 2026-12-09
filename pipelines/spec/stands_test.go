@@ -74,7 +74,7 @@ func validRun() PackRun {
 		Closure: ClosureRef{SHA256: "sha256:" + strings.Repeat("0", 64)}, Registry: Registry{URL: "https://cloud.test", TokenSecret: "t"},
 		Machines: MachineDefaults{Image: "ubuntu-2404-lts", DiskType: "network-ssd", Zone: "ru-central1-d"},
 		Lineup:   DefaultLineup(),
-		Limits:   PackLimits{RunTimeoutMS: 60_000, StepTimeoutFactor: 1.5, ProgressIntervalMS: 1_000, PauseTimeoutMS: 1_000, MaxSteps: 1, MaxRecords: 1, MaxMachines: 8},
+		Limits:   PackLimits{RunTimeoutMS: 60_000, StepTimeoutFactor: 1.5, ProgressIntervalMS: 1_000, MaxSteps: 1, MaxRecords: 1, MaxMachines: 8},
 	}
 }
 

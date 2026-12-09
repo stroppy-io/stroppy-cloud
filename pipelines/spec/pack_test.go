@@ -70,7 +70,7 @@ func TestClosureVerify(t *testing.T) {
 func TestStepLimit(t *testing.T) {
 	t.Parallel()
 
-	limits := PackLimits{RunTimeoutMS: 60_000, StepTimeoutFactor: 3, StepTimeoutSlackMS: 600_000, ProgressIntervalMS: 15_000, PauseTimeoutMS: 3_600_000, MaxSteps: 1000, MaxRecords: 100, MaxMachines: 100}
+	limits := PackLimits{RunTimeoutMS: 60_000, StepTimeoutFactor: 3, StepTimeoutSlackMS: 600_000, ProgressIntervalMS: 15_000, MaxSteps: 1000, MaxRecords: 100, MaxMachines: 100}
 
 	cases := []struct {
 		name     string
@@ -96,14 +96,13 @@ func TestStepLimit(t *testing.T) {
 func TestLimitsValidate(t *testing.T) {
 	t.Parallel()
 
-	base := PackLimits{RunTimeoutMS: 1, StepTimeoutFactor: 1, ProgressIntervalMS: 1, PauseTimeoutMS: 1, MaxSteps: 1, MaxRecords: 1, MaxMachines: 1}
+	base := PackLimits{RunTimeoutMS: 1, StepTimeoutFactor: 1, ProgressIntervalMS: 1, MaxSteps: 1, MaxRecords: 1, MaxMachines: 1}
 
 	cases := map[string]func(PackLimits) PackLimits{
 		"no run timeout":       func(l PackLimits) PackLimits { l.RunTimeoutMS = 0; return l },
 		"factor under one":     func(l PackLimits) PackLimits { l.StepTimeoutFactor = 0.5; return l },
 		"negative slack":       func(l PackLimits) PackLimits { l.StepTimeoutSlackMS = -1; return l },
 		"no progress interval": func(l PackLimits) PackLimits { l.ProgressIntervalMS = 0; return l },
-		"no pause timeout":     func(l PackLimits) PackLimits { l.PauseTimeoutMS = 0; return l },
 		"no steps":             func(l PackLimits) PackLimits { l.MaxSteps = 0; return l },
 		"no records":           func(l PackLimits) PackLimits { l.MaxRecords = 0; return l },
 		"no machines":          func(l PackLimits) PackLimits { l.MaxMachines = 0; return l },
@@ -125,7 +124,7 @@ func TestPackRunValidate(t *testing.T) {
 		Closure:  ClosureRef{SHA256: "sha256:" + digestOf([]byte("closure"))},
 		Registry: Registry{URL: "https://cloud.stroppy.io", TokenSecret: "pack-run-8f1c3f2a"},
 		Machines: MachineDefaults{Image: "ubuntu-2404-lts", DiskType: "network-ssd", Zone: "ru-central1-d"}, Lineup: DefaultLineup(),
-		Limits: PackLimits{RunTimeoutMS: 1, StepTimeoutFactor: 1, ProgressIntervalMS: 1, PauseTimeoutMS: 1, MaxSteps: 1, MaxRecords: 1, MaxMachines: 1},
+		Limits: PackLimits{RunTimeoutMS: 1, StepTimeoutFactor: 1, ProgressIntervalMS: 1, MaxSteps: 1, MaxRecords: 1, MaxMachines: 1},
 	}
 	require.NoError(t, good.Validate())
 

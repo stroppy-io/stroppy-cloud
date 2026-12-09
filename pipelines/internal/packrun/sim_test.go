@@ -140,7 +140,7 @@ func simInput(digest, pkgVersion string) spec.PackRun {
 		MetricsURL: "https://vm.test",
 		Limits: spec.PackLimits{
 			RunTimeoutMS: 3_600_000, StepTimeoutFactor: 1.5, StepTimeoutSlackMS: 60_000, ProgressIntervalMS: 5_000,
-			PauseTimeoutMS: 3_600_000, MaxSteps: 1_000_000, MaxRecords: 1_000, MaxMachines: 4,
+			MaxSteps: 1_000_000, MaxRecords: 1_000, MaxMachines: 4,
 		},
 	}
 }
@@ -338,7 +338,7 @@ const happyBody = `    ctx.step(s_run)
     ctx.save(report, content = "done\n")`
 
 // Every scenario of a pack run: the phases, the typed failures with their
-// positions, the data a non-zero exit is, the cancellation, the pause, the
+// positions, the data a non-zero exit is, the cancellation, the
 // kept stand and the refusal of a bound stand.
 func TestSimulatedPackRun(t *testing.T) {
 	t.Parallel()
@@ -501,25 +501,6 @@ func TestSimulatedPackRun(t *testing.T) {
 			},
 		},
 		{
-			// A run canceled while it waits at a pause: the wait is what
-			// ends, and the run closes canceled, not failed.
-			name:    "cancel ends the run canceled",
-			version: "0.1.0-rc.1",
-			body: `    ctx.step(s_run)
-    ctx.pause(reason = "waiting for the operator")`,
-			onEvent: func(env *testsuite.TestWorkflowEnvironment, name string) {
-				if name == RunPaused {
-					env.RegisterDelayedCallback(env.CancelWorkflow, time.Minute)
-				}
-			},
-			check: func(t *testing.T, s *sim, _ spec.PackResult, werr error) {
-				t.Helper()
-				var canceled *temporal.CanceledError
-				require.ErrorAs(t, werr, &canceled)
-				require.Empty(t, s.liveInstances())
-			},
-		},
-		{
 			name:    "cancel while sleeping is not a run timeout",
 			version: "0.1.0",
 			body: `    ctx.step(s_run)
@@ -548,21 +529,6 @@ func TestSimulatedPackRun(t *testing.T) {
 				failure := typedFailure(t, result)
 				require.Equal(t, spec.FailureTimeout, failure.Type)
 				require.Equal(t, spec.FailRunTimeout, failure.Key)
-			},
-		},
-		{
-			name: "pause waits for the continue signal", version: "0.1.0-rc.1",
-			body: `    ctx.step(s_run)
-    ctx.pause(reason = "operator look")
-    ctx.record(values = {tps: 7.0})`,
-			before: func(env *testsuite.TestWorkflowEnvironment) {
-				env.RegisterDelayedCallback(func() { env.SignalWorkflow(continueSignal, nil) }, 10*time.Minute)
-			},
-			check: func(t *testing.T, s *sim, result spec.PackResult, werr error) {
-				t.Helper()
-				require.NoError(t, werr)
-				require.InDelta(t, 7.0, rowValue(result, "tps"), 1e-9)
-				require.True(t, before(s.events, RunPaused, RunContinued))
 			},
 		},
 		{

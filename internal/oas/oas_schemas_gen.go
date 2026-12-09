@@ -18786,7 +18786,6 @@ const (
 	PackCheckCodeQueryInvalid     PackCheckCode = "query_invalid"
 	PackCheckCodeParamsMismatch   PackCheckCode = "params_mismatch"
 	PackCheckCodeFieldUnknown     PackCheckCode = "field_unknown"
-	PackCheckCodePauseInRelease   PackCheckCode = "pause_in_release"
 	PackCheckCodeEvaluationFailed PackCheckCode = "evaluation_failed"
 	PackCheckCodeTestFailed       PackCheckCode = "test_failed"
 	PackCheckCodeNoTest           PackCheckCode = "no_test"
@@ -18807,7 +18806,6 @@ func (PackCheckCode) AllValues() []PackCheckCode {
 		PackCheckCodeQueryInvalid,
 		PackCheckCodeParamsMismatch,
 		PackCheckCodeFieldUnknown,
-		PackCheckCodePauseInRelease,
 		PackCheckCodeEvaluationFailed,
 		PackCheckCodeTestFailed,
 		PackCheckCodeNoTest,
@@ -18838,8 +18836,6 @@ func (s PackCheckCode) MarshalText() ([]byte, error) {
 	case PackCheckCodeParamsMismatch:
 		return []byte(s), nil
 	case PackCheckCodeFieldUnknown:
-		return []byte(s), nil
-	case PackCheckCodePauseInRelease:
 		return []byte(s), nil
 	case PackCheckCodeEvaluationFailed:
 		return []byte(s), nil
@@ -18888,9 +18884,6 @@ func (s *PackCheckCode) UnmarshalText(data []byte) error {
 		return nil
 	case PackCheckCodeFieldUnknown:
 		*s = PackCheckCodeFieldUnknown
-		return nil
-	case PackCheckCodePauseInRelease:
-		*s = PackCheckCodePauseInRelease
 		return nil
 	case PackCheckCodeEvaluationFailed:
 		*s = PackCheckCodeEvaluationFailed
@@ -20729,7 +20722,6 @@ const (
 	PackPlatformFailureMetricsUnavailable PackPlatformFailure = "metrics_unavailable"
 	PackPlatformFailureRunTimeout         PackPlatformFailure = "run_timeout"
 	PackPlatformFailureStepTimeout        PackPlatformFailure = "step_timeout"
-	PackPlatformFailurePauseTimeout       PackPlatformFailure = "pause_timeout"
 	PackPlatformFailureRefused            PackPlatformFailure = "refused"
 )
 
@@ -20749,7 +20741,6 @@ func (PackPlatformFailure) AllValues() []PackPlatformFailure {
 		PackPlatformFailureMetricsUnavailable,
 		PackPlatformFailureRunTimeout,
 		PackPlatformFailureStepTimeout,
-		PackPlatformFailurePauseTimeout,
 		PackPlatformFailureRefused,
 	}
 }
@@ -20782,8 +20773,6 @@ func (s PackPlatformFailure) MarshalText() ([]byte, error) {
 	case PackPlatformFailureRunTimeout:
 		return []byte(s), nil
 	case PackPlatformFailureStepTimeout:
-		return []byte(s), nil
-	case PackPlatformFailurePauseTimeout:
 		return []byte(s), nil
 	case PackPlatformFailureRefused:
 		return []byte(s), nil
@@ -20833,9 +20822,6 @@ func (s *PackPlatformFailure) UnmarshalText(data []byte) error {
 		return nil
 	case PackPlatformFailureStepTimeout:
 		*s = PackPlatformFailureStepTimeout
-		return nil
-	case PackPlatformFailurePauseTimeout:
-		*s = PackPlatformFailurePauseTimeout
 		return nil
 	case PackPlatformFailureRefused:
 		*s = PackPlatformFailureRefused
@@ -32314,13 +32300,9 @@ func (s *RunSummaryHeadline) init() RunSummaryHeadline {
 
 // The current package step, only while the run is active.
 type RunSummaryPackStep struct {
-	Key        string    `json:"key"`
-	StartedAt  time.Time `json:"started_at"`
-	ExpectedMs OptInt64  `json:"expected_ms"`
-	// Unix milliseconds of the step start shifted by completed pauses.
-	ActiveSinceMs OptInt64 `json:"active_since_ms"`
-	// Unix milliseconds of the current pause.
-	PausedAtMs OptInt64   `json:"paused_at_ms"`
+	Key        string     `json:"key"`
+	StartedAt  time.Time  `json:"started_at"`
+	ExpectedMs OptInt64   `json:"expected_ms"`
 	Ratio      OptFloat64 `json:"ratio"`
 	Activities OptFloat64 `json:"activities"`
 }
@@ -32338,16 +32320,6 @@ func (s *RunSummaryPackStep) GetStartedAt() time.Time {
 // GetExpectedMs returns the value of ExpectedMs.
 func (s *RunSummaryPackStep) GetExpectedMs() OptInt64 {
 	return s.ExpectedMs
-}
-
-// GetActiveSinceMs returns the value of ActiveSinceMs.
-func (s *RunSummaryPackStep) GetActiveSinceMs() OptInt64 {
-	return s.ActiveSinceMs
-}
-
-// GetPausedAtMs returns the value of PausedAtMs.
-func (s *RunSummaryPackStep) GetPausedAtMs() OptInt64 {
-	return s.PausedAtMs
 }
 
 // GetRatio returns the value of Ratio.
@@ -32373,16 +32345,6 @@ func (s *RunSummaryPackStep) SetStartedAt(val time.Time) {
 // SetExpectedMs sets the value of ExpectedMs.
 func (s *RunSummaryPackStep) SetExpectedMs(val OptInt64) {
 	s.ExpectedMs = val
-}
-
-// SetActiveSinceMs sets the value of ActiveSinceMs.
-func (s *RunSummaryPackStep) SetActiveSinceMs(val OptInt64) {
-	s.ActiveSinceMs = val
-}
-
-// SetPausedAtMs sets the value of PausedAtMs.
-func (s *RunSummaryPackStep) SetPausedAtMs(val OptInt64) {
-	s.PausedAtMs = val
 }
 
 // SetRatio sets the value of Ratio.

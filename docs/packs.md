@@ -86,8 +86,7 @@ Rules the checker enforces at publish (`pipelines/pack/check`):
   validation and prints that warning for every logs query;
 - the keyword arguments of `ctx.fail`, `refuse` and `fmt` match the
   declared parameters and the locale placeholders `{name}`;
-- `i.<field>`, `st.<field>` and `env.<field>` exist;
-- `ctx.pause` only in a pre-release.
+- `i.<field>`, `st.<field>` and `env.<field>` exist.
 
 Two names differ from the design text because Starlark reserves them:
 `role(..., generator = True)` (not `load`) and `cols.workload` (not
@@ -466,7 +465,7 @@ bounds a whole run; `step_timeout_factor` (1.5) and `step_timeout_slack`
 (10m) bound a step from its expected duration — limit = expected × factor +
 slack, a step without an expected duration is bounded by the run alone;
 `progress_interval` (5s) is how often a running step's progress is read;
-`pause_timeout` (72h) bounds a `ctx.pause`; `max_records` (100000) caps the
+`max_records` (100000) caps the
 measurement rows; `max_machines` (8) caps a stand; `metrics_url` (empty)
 is the VictoriaMetrics or Prometheus HTTP API the metric conditions of
 `wait.until` ask — with none a metric condition fails the run with the
@@ -1232,17 +1231,14 @@ other read errors fail the activity.
 
 **Timeouts.** The run timeout bounds the whole run (`run_timeout`
 failure at the open step). A step with an expected duration is bounded by
-expected × factor + slack (`step_timeout` at that step); a pause stops the
-step's clock and restarts it with what remained. A `ctx.pause` is bounded
-by `pause_timeout`. `wait.*` use their own `timeout` argument. A pause stops
-the step's clock and its progress polling; when the run continues, both
-resume — the clock from what was left of the limit.
+expected × factor + slack (`step_timeout` at that step). `wait.*` use
+their own `timeout` argument.
 
 **Failures** are typed. `platform` names its key: `closure_unavailable`,
 `provision_failed`, `machine_unavailable`, `agent_lost`,
 `docker_unavailable`, `image_pull_failed`, `deploy_failed`,
 `service_not_ready`, `link_unreachable`, `metrics_unavailable`,
-`run_timeout`, `step_timeout`, `pause_timeout`, `refused`
+`run_timeout`, `step_timeout`, `refused`
 (`spec.PlatformFailures`, the contract's `PackPlatformFailure`; a
 `package` failure of bad code is `evaluation_failed`). The timeline marks
 a failure the platform raised (`platform` on `PackRunTimelineFailure`)
@@ -1271,9 +1267,8 @@ runs the whole workflow on `pipeline/pkg/pipelinetest` with
 `pipelines/packruntest` answering the world. It covers the happy path,
 a non-zero exit as data, `ctx.fail` as a test and as a tool failure,
 a package error with its position, a service never ready, the registry
-down, cancellation at a pause and during a step, a real run deadline,
-a pause continued by the `continue` signal, `keep` handing the stand over,
-a bound stand refused, progress and the step clock resuming after a pause.
+down, cancellation during a step, a real run deadline, `keep` handing the
+stand over and a bound stand refused.
 Operator cancellation closes the run as cancelled, not `run_timeout`:
 Temporal wakes a pending timer on cancellation as well as on expiry.
 For a kept package run, the server reads holdings and sends extend or release
