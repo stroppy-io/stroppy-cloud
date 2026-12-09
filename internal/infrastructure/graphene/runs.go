@@ -14,8 +14,7 @@ import (
 
 // Pipeline ids of the product pipelines (one image, four binaries).
 const (
-	PipelineRun = "stroppy-run"
-	// PipelinePackRun is the 0.8 interpreter (design §11).
+	// PipelinePackRun is the package interpreter (design §11).
 	PipelinePackRun        = "stroppy-pack-run"
 	PipelineProviderVerify = "stroppy-provider-verify"
 	PipelineQuotas         = "stroppy-quotas"

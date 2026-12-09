@@ -27,8 +27,8 @@ import (
 
 /*
 DOOR: the Connect half of a Graphene installation, in memory, answering
-the way graphene internal/services does. stroppy-run and stroppy-suite
-are the REAL pipelines (integration_sim_test.go): StartRun simulates the
+the way graphene internal/services does. stroppy-pack-run is the REAL
+pipeline (integration_sim_test.go): StartRun simulates the
 whole run at once and the door replays it on a virtual clock —
 
   - speed > 0: virtual time runs `speed` times faster than the wall clock

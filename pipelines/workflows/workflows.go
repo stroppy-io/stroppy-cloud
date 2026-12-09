@@ -1,4 +1,4 @@
-// Package workflows is the public door to the stroppy-run body: its id, entry points, the wire names of the
+// Package workflows is the public door to the stroppy-pack-run body: its id, entry points, the wire names of the
 // activities they dispatch and the milestones they emit. The implementation
 // stays in internal/; this is what a simulation needs to run the REAL
 // workflow on pipelinetest — the server's end-to-end tests drive it in

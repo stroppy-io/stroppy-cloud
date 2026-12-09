@@ -33,7 +33,7 @@ func TestRunRecoveryErrorMeaning(t *testing.T) {
 			if errors.Is(err, run.ErrRemoteNotFound) != (code == connect.CodeNotFound) || connect.CodeOf(err) != code {
 				t.Fatalf("status lost its meaning: %v", err)
 			}
-			err = c.StartRun(context.Background(), "r", "stroppy-run", map[string]any{}, nil)
+			err = c.StartRun(context.Background(), "r", PipelinePackRun, map[string]any{}, nil)
 			rejected, conflict := code == connect.CodeInvalidArgument, code == connect.CodeAlreadyExists
 			if errors.Is(err, run.ErrStartRejected) != rejected || errors.Is(err, run.ErrStartConflict) != conflict || connect.CodeOf(err) != code {
 				t.Fatalf("submission outcome misclassified: %v", err)
