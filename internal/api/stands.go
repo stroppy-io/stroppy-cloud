@@ -212,7 +212,7 @@ func (h *Handler) AddStandMachines(
 		})
 	}
 
-	runID, err := h.deps.StandRuns.Enroll(ctx, actor, tenant.ID, params.ID, machines)
+	runID, err := h.deps.StandRuns.Enroll(ctx, actor, tenant.ID, params.ID, machines, params.IdempotencyKey.Or(""))
 	if err != nil {
 		return nil, err
 	}
@@ -229,7 +229,12 @@ func (h *Handler) DeployStand(
 		return nil, err
 	}
 
-	runID, err := h.deps.StandRuns.Deploy(ctx, actor, tenant.ID, params.ID, req.Test, inputsOf(req.Inputs))
+	deploy := stands.Deploy{Test: req.Test, Inputs: inputsOf(req.Inputs)}
+	if profile, ok := req.ProfileID.Get(); ok {
+		deploy.ProfileID = &profile
+	}
+
+	runID, err := h.deps.StandRuns.Deploy(ctx, actor, tenant.ID, params.ID, deploy, params.IdempotencyKey.Or(""))
 	if err != nil {
 		return nil, err
 	}

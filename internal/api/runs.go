@@ -416,7 +416,17 @@ func (h *Handler) runOf(r run.Run, favorite *bool) *oas.Run {
 	}
 
 	if pack := r.Snapshot.Pack; pack != nil {
-		out.Pack = oas.NewOptPackRunPin(oas.PackRunPin{Test: pack.Test, ClosureSHA256: pack.ClosureSHA256})
+		// An enrollment pins no test: it is a stand operation, not a package run.
+		if pack.Test != "" {
+			out.Pack = oas.NewOptPackRunPin(oas.PackRunPin{Test: pack.Test, ClosureSHA256: pack.ClosureSHA256})
+		}
+
+		if op := pack.StandOp; op != nil {
+			out.StandOp = oas.NewOptRunStandOp(oas.RunStandOp{
+				Stand: op.Stand, Kind: oas.StandOpKind(op.Kind), Machines: op.Machines,
+			})
+		}
+
 		out.PackSpec.SetTo(packSpecOf(pack))
 		out.Result = oas.OptRunResult{}
 	} else if len(r.RunSpec) > 0 {

@@ -126,6 +126,7 @@ type AdminListRunsOKDataItem struct {
 	Snapshot RunSnapshot    `json:"snapshot"`
 	Pack     OptPackRunPin  `json:"pack"`
 	PackSpec OptPackRunSpec `json:"pack_spec"`
+	StandOp  OptRunStandOp  `json:"stand_op"`
 	// The exact RunSpec handed to the pipeline (secrets are names only).
 	RunSpec OptBakedValue `json:"run_spec"`
 	Rating  RatingFlags   `json:"rating"`
@@ -210,6 +211,11 @@ func (s *AdminListRunsOKDataItem) GetPack() OptPackRunPin {
 // GetPackSpec returns the value of PackSpec.
 func (s *AdminListRunsOKDataItem) GetPackSpec() OptPackRunSpec {
 	return s.PackSpec
+}
+
+// GetStandOp returns the value of StandOp.
+func (s *AdminListRunsOKDataItem) GetStandOp() OptRunStandOp {
+	return s.StandOp
 }
 
 // GetRunSpec returns the value of RunSpec.
@@ -355,6 +361,11 @@ func (s *AdminListRunsOKDataItem) SetPack(val OptPackRunPin) {
 // SetPackSpec sets the value of PackSpec.
 func (s *AdminListRunsOKDataItem) SetPackSpec(val OptPackRunSpec) {
 	s.PackSpec = val
+}
+
+// SetStandOp sets the value of StandOp.
+func (s *AdminListRunsOKDataItem) SetStandOp(val OptRunStandOp) {
+	s.StandOp = val
 }
 
 // SetRunSpec sets the value of RunSpec.
@@ -15946,6 +15957,52 @@ func (o OptRunSnapshotEffectiveConfigs) Or(d RunSnapshotEffectiveConfigs) RunSna
 	return d
 }
 
+// NewOptRunStandOp returns new OptRunStandOp with value set to v.
+func NewOptRunStandOp(v RunStandOp) OptRunStandOp {
+	return OptRunStandOp{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptRunStandOp is optional RunStandOp.
+type OptRunStandOp struct {
+	Value RunStandOp
+	Set   bool
+}
+
+// IsSet returns true if OptRunStandOp was set.
+func (o OptRunStandOp) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptRunStandOp) Reset() {
+	var v RunStandOp
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptRunStandOp) SetTo(v RunStandOp) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptRunStandOp) Get() (v RunStandOp, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptRunStandOp) Or(d RunStandOp) RunStandOp {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptRunStatus returns new OptRunStatus with value set to v.
 func NewOptRunStatus(v RunStatus) OptRunStatus {
 	return OptRunStatus{
@@ -28016,6 +28073,7 @@ type Run struct {
 	Snapshot RunSnapshot    `json:"snapshot"`
 	Pack     OptPackRunPin  `json:"pack"`
 	PackSpec OptPackRunSpec `json:"pack_spec"`
+	StandOp  OptRunStandOp  `json:"stand_op"`
 	// The exact RunSpec handed to the pipeline (secrets are names only).
 	RunSpec OptBakedValue `json:"run_spec"`
 	Rating  RatingFlags   `json:"rating"`
@@ -28099,6 +28157,11 @@ func (s *Run) GetPack() OptPackRunPin {
 // GetPackSpec returns the value of PackSpec.
 func (s *Run) GetPackSpec() OptPackRunSpec {
 	return s.PackSpec
+}
+
+// GetStandOp returns the value of StandOp.
+func (s *Run) GetStandOp() OptRunStandOp {
+	return s.StandOp
 }
 
 // GetRunSpec returns the value of RunSpec.
@@ -28239,6 +28302,11 @@ func (s *Run) SetPack(val OptPackRunPin) {
 // SetPackSpec sets the value of PackSpec.
 func (s *Run) SetPackSpec(val OptPackRunSpec) {
 	s.PackSpec = val
+}
+
+// SetStandOp sets the value of StandOp.
+func (s *Run) SetStandOp(val OptRunStandOp) {
+	s.StandOp = val
 }
 
 // SetRunSpec sets the value of RunSpec.
@@ -31662,6 +31730,47 @@ func (s *RunStageKind) UnmarshalText(data []byte) error {
 	}
 }
 
+// The stand operation a run performs instead of running a test; a deployment also carries its test
+// in pack.
+// Ref: #/components/schemas/RunStandOp
+type RunStandOp struct {
+	// The stand's name.
+	Stand string      `json:"stand"`
+	Kind  StandOpKind `json:"kind"`
+	// The machines an enrollment takes.
+	Machines []string `json:"machines"`
+}
+
+// GetStand returns the value of Stand.
+func (s *RunStandOp) GetStand() string {
+	return s.Stand
+}
+
+// GetKind returns the value of Kind.
+func (s *RunStandOp) GetKind() StandOpKind {
+	return s.Kind
+}
+
+// GetMachines returns the value of Machines.
+func (s *RunStandOp) GetMachines() []string {
+	return s.Machines
+}
+
+// SetStand sets the value of Stand.
+func (s *RunStandOp) SetStand(val string) {
+	s.Stand = val
+}
+
+// SetKind sets the value of Kind.
+func (s *RunStandOp) SetKind(val StandOpKind) {
+	s.Kind = val
+}
+
+// SetMachines sets the value of Machines.
+func (s *RunStandOp) SetMachines(val []string) {
+	s.Machines = val
+}
+
 // Ref: #/components/schemas/RunStatus
 type RunStatus string
 
@@ -34962,6 +35071,50 @@ func (s *StandMachines) GetMachines() []StandSSHMachine {
 // SetMachines sets the value of Machines.
 func (s *StandMachines) SetMachines(val []StandSSHMachine) {
 	s.Machines = val
+}
+
+// What a run does to a stand instead of running a test: enroll takes machines over ssh, deploy
+// deploys a test's stand without running it.
+// Ref: #/components/schemas/StandOpKind
+type StandOpKind string
+
+const (
+	StandOpKindEnroll StandOpKind = "enroll"
+	StandOpKindDeploy StandOpKind = "deploy"
+)
+
+// AllValues returns all StandOpKind values.
+func (StandOpKind) AllValues() []StandOpKind {
+	return []StandOpKind{
+		StandOpKindEnroll,
+		StandOpKindDeploy,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s StandOpKind) MarshalText() ([]byte, error) {
+	switch s {
+	case StandOpKindEnroll:
+		return []byte(s), nil
+	case StandOpKindDeploy:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *StandOpKind) UnmarshalText(data []byte) error {
+	switch StandOpKind(data) {
+	case StandOpKindEnroll:
+		*s = StandOpKindEnroll
+		return nil
+	case StandOpKindDeploy:
+		*s = StandOpKindDeploy
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
 }
 
 // How the stand came to be.

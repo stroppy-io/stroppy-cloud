@@ -76,6 +76,7 @@ func TestVocabulariesMatchTheContract(t *testing.T) {
 		{"ErrorReason", errorReasons(t), values(oas.ErrorReason("").AllValues())},
 		{"PackCheckCode", check.Codes(), values(oas.PackCheckCode("").AllValues())},
 		{"StandOrigin", strs(stands.Origins()), values(oas.StandOrigin("").AllValues())},
+		{"StandOpKind", strs(run.StandOpKinds()), values(oas.StandOpKind("").AllValues())},
 		{"StandState", strs(stands.States()), values(oas.StandState("").AllValues())},
 		{"ExampleId", ids, values(oas.ExampleId("").AllValues())},
 		{"ExampleUse", examples.Uses(), values(oas.ExampleUse("").AllValues())},

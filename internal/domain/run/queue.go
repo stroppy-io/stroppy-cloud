@@ -101,7 +101,7 @@ func (s *Service) admitTenant(ctx context.Context, tenantID uuid.UUID, queued []
 	quotas := map[uuid.UUID]quotaRead{}
 	for _, r := range queued {
 		id := r.Snapshot.ProviderProfile.ID
-		if _, ok := quotas[id]; ok {
+		if _, ok := quotas[id]; ok || id == uuid.Nil {
 			continue
 		}
 		quotas[id] = s.readQuotas(ctx, tenantID, id)
@@ -366,7 +366,9 @@ func (s *Service) decideOne(
 }
 
 func (room *queueRoom) quotaWait(profileID uuid.UUID, demand *pipelinespec.Run) Queue {
-	if demand.Resume != nil {
+	// A run that orders nothing from a provider (a stand operation on
+	// brought machines) takes no quota.
+	if demand.Resume != nil || (len(demand.Machines) == 0 && demand.ManagedYDB == nil) {
 		return Queue{}
 	}
 

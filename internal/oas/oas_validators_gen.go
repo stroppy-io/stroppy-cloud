@@ -227,6 +227,24 @@ func (s *AdminListRunsOKDataItem) Validate() error {
 		})
 	}
 	if err := func() error {
+		if value, ok := s.StandOp.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "stand_op",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if value, ok := s.Summary.Get(); ok {
 			if err := func() error {
 				if err := value.Validate(); err != nil {
@@ -10461,6 +10479,24 @@ func (s *Run) Validate() error {
 		})
 	}
 	if err := func() error {
+		if value, ok := s.StandOp.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "stand_op",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if value, ok := s.Summary.Get(); ok {
 			if err := func() error {
 				if err := value.Validate(); err != nil {
@@ -12122,6 +12158,29 @@ func (s RunStageKind) Validate() error {
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
+}
+
+func (s *RunStandOp) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if err := s.Kind.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "kind",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
 }
 
 func (s RunStatus) Validate() error {
@@ -14078,6 +14137,17 @@ func (s *StandMachines) Validate() error {
 		return &validate.Error{Fields: failures}
 	}
 	return nil
+}
+
+func (s StandOpKind) Validate() error {
+	switch s {
+	case "enroll":
+		return nil
+	case "deploy":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
 }
 
 func (s StandOrigin) Validate() error {

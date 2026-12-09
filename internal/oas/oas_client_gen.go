@@ -101,8 +101,9 @@ type Invoker interface {
 	AddFavorite(ctx context.Context, params AddFavoriteParams, options ...RequestOption) error
 	// AddStandMachines invokes addStandMachines operation.
 	//
-	// Take machines over ssh: the agent is installed on each, the machine joins the stand. Runs in the
-	// background; the run's id is the answer.
+	// Take machines over ssh: the agent is installed on each, the machine joins the stand. An ordinary
+	// run of the tenant: it waits for the stand's lease and its status, events and logs are the run's;
+	// its id is the answer.
 	//
 	// POST /api/v1/t/{slug}/stands/{id}/machines
 	AddStandMachines(ctx context.Context, request *StandMachines, params AddStandMachinesParams, options ...RequestOption) (*StandRun, error)
@@ -844,7 +845,8 @@ type Invoker interface {
 	ListShares(ctx context.Context, params ListSharesParams, options ...RequestOption) (*ListSharesOK, error)
 	// ListStands invokes listStands operation.
 	//
-	// The tenant's stands — kept by runs, made by hand over ssh, deployed without a run.
+	// The tenant's stands — kept by runs, made by hand over ssh, deployed from a test without running
+	// it.
 	//
 	// GET /api/v1/t/{slug}/stands
 	ListStands(ctx context.Context, params ListStandsParams, options ...RequestOption) (*ListStandsOK, error)
@@ -1545,8 +1547,9 @@ func (c *Client) sendAddFavorite(ctx context.Context, params AddFavoriteParams, 
 
 // AddStandMachines invokes addStandMachines operation.
 //
-// Take machines over ssh: the agent is installed on each, the machine joins the stand. Runs in the
-// background; the run's id is the answer.
+// Take machines over ssh: the agent is installed on each, the machine joins the stand. An ordinary
+// run of the tenant: it waits for the stand's lease and its status, events and logs are the run's;
+// its id is the answer.
 //
 // POST /api/v1/t/{slug}/stands/{id}/machines
 func (c *Client) AddStandMachines(ctx context.Context, request *StandMachines, params AddStandMachinesParams, options ...RequestOption) (*StandRun, error) {
@@ -1659,6 +1662,23 @@ func (c *Client) sendAddStandMachines(ctx context.Context, request *StandMachine
 	}
 	if err := encodeAddStandMachinesRequest(request, r); err != nil {
 		return res, errors.Wrap(err, "encode request")
+	}
+
+	stage = "EncodeHeaderParams"
+	h := uri.NewHeaderEncoder(r.Header)
+	{
+		cfg := uri.HeaderParameterEncodingConfig{
+			Name:    "Idempotency-Key",
+			Explode: false,
+		}
+		if err := h.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.IdempotencyKey.Get(); ok {
+				return e.EncodeValue(conv.StringToString(val))
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode header")
+		}
 	}
 
 	{
@@ -9455,6 +9475,23 @@ func (c *Client) sendDeployStand(ctx context.Context, request *StandDeploy, para
 	}
 	if err := encodeDeployStandRequest(request, r); err != nil {
 		return res, errors.Wrap(err, "encode request")
+	}
+
+	stage = "EncodeHeaderParams"
+	h := uri.NewHeaderEncoder(r.Header)
+	{
+		cfg := uri.HeaderParameterEncodingConfig{
+			Name:    "Idempotency-Key",
+			Explode: false,
+		}
+		if err := h.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.IdempotencyKey.Get(); ok {
+				return e.EncodeValue(conv.StringToString(val))
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode header")
+		}
 	}
 
 	{
@@ -22952,7 +22989,8 @@ func (c *Client) sendListShares(ctx context.Context, params ListSharesParams, re
 
 // ListStands invokes listStands operation.
 //
-// The tenant's stands — kept by runs, made by hand over ssh, deployed without a run.
+// The tenant's stands — kept by runs, made by hand over ssh, deployed from a test without running
+// it.
 //
 // GET /api/v1/t/{slug}/stands
 func (c *Client) ListStands(ctx context.Context, params ListStandsParams, options ...RequestOption) (*ListStandsOK, error) {

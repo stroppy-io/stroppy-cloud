@@ -22,8 +22,9 @@ type Handler interface {
 	AddFavorite(ctx context.Context, params AddFavoriteParams) error
 	// AddStandMachines implements addStandMachines operation.
 	//
-	// Take machines over ssh: the agent is installed on each, the machine joins the stand. Runs in the
-	// background; the run's id is the answer.
+	// Take machines over ssh: the agent is installed on each, the machine joins the stand. An ordinary
+	// run of the tenant: it waits for the stand's lease and its status, events and logs are the run's;
+	// its id is the answer.
 	//
 	// POST /api/v1/t/{slug}/stands/{id}/machines
 	AddStandMachines(ctx context.Context, req *StandMachines, params AddStandMachinesParams) (*StandRun, error)
@@ -765,7 +766,8 @@ type Handler interface {
 	ListShares(ctx context.Context, params ListSharesParams) (*ListSharesOK, error)
 	// ListStands implements listStands operation.
 	//
-	// The tenant's stands — kept by runs, made by hand over ssh, deployed without a run.
+	// The tenant's stands — kept by runs, made by hand over ssh, deployed from a test without running
+	// it.
 	//
 	// GET /api/v1/t/{slug}/stands
 	ListStands(ctx context.Context, params ListStandsParams) (*ListStandsOK, error)

@@ -66,6 +66,8 @@ export const shareTargetKindValues = ["run", "matrix_run", "comparison"] as cons
 
 export const sizeValues = ["XS", "S", "M", "L", "XL"] as const satisfies readonly Schemas['Size'][]
 
+export const standOpKindValues = ["enroll", "deploy"] as const satisfies readonly Schemas['StandOpKind'][]
+
 export const standOriginValues = ["keep", "ssh", "deploy"] as const satisfies readonly Schemas['StandOrigin'][]
 
 export const standStateValues = ["free", "busy", "dirty"] as const satisfies readonly Schemas['StandState'][]

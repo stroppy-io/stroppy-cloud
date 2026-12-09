@@ -915,7 +915,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The tenant's stands — kept by runs, made by hand over ssh, deployed without a run. */
+        /** The tenant's stands — kept by runs, made by hand over ssh, deployed from a test without running it. */
         get: operations["listStands"];
         put?: never;
         /** Create an empty named stand — machines are added to it over ssh; a kept run's stand is created by the run. */
@@ -971,7 +971,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Take machines over ssh: the agent is installed on each, the machine joins the stand. Runs in the background; the run's id is the answer. */
+        /** Take machines over ssh: the agent is installed on each, the machine joins the stand. An ordinary run of the tenant: it waits for the stand's lease and its status, events and logs are the run's; its id is the answer. */
         post: operations["addStandMachines"];
         delete?: never;
         options?: never;
@@ -3559,6 +3559,19 @@ export interface components {
          */
         StandState: "free" | "busy" | "dirty";
         /**
+         * @description What a run does to a stand instead of running a test: enroll takes machines over ssh, deploy deploys a test's stand without running it.
+         * @enum {string}
+         */
+        StandOpKind: "enroll" | "deploy";
+        /** @description The stand operation a run performs instead of running a test; a deployment also carries its test in pack. */
+        RunStandOp: {
+            /** @description The stand's name. */
+            stand: string;
+            kind: components["schemas"]["StandOpKind"];
+            /** @description The machines an enrollment takes. */
+            machines?: string[];
+        };
+        /**
          * @description How the stand came to be.
          * @enum {string}
          */
@@ -4243,6 +4256,7 @@ export interface components {
             snapshot: components["schemas"]["RunSnapshot"];
             pack?: components["schemas"]["PackRunPin"];
             pack_spec?: components["schemas"]["PackRunSpec"];
+            stand_op?: components["schemas"]["RunStandOp"];
             /** @description The exact RunSpec handed to the pipeline (secrets are names only). */
             readonly run_spec?: components["schemas"]["BakedValue"];
             rating: components["schemas"]["RatingFlags"];
@@ -7740,7 +7754,9 @@ export interface operations {
     addStandMachines: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+            };
             path: {
                 /** @description Tenant slug. */
                 slug: components["parameters"]["slug"];
@@ -7769,7 +7785,9 @@ export interface operations {
     deployStand: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
+            };
             path: {
                 /** @description Tenant slug. */
                 slug: components["parameters"]["slug"];

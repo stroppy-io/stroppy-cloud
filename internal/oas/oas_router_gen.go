@@ -396,10 +396,10 @@ var (
 		"PATCH":  "Authorization,Content-Type",
 	}
 	rn14AllowedHeaders = map[string]string{
-		"POST": "Authorization,Content-Type",
+		"POST": "Authorization,Content-Type,Idempotency-Key",
 	}
 	rn96AllowedHeaders = map[string]string{
-		"POST": "Authorization,Content-Type",
+		"POST": "Authorization,Content-Type,Idempotency-Key",
 	}
 	rn197AllowedHeaders = map[string]string{
 		"POST": "Authorization,Content-Type",
@@ -10296,7 +10296,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 									switch method {
 									case "GET":
 										r.name = ListStandsOperation
-										r.summary = "The tenant's stands — kept by runs, made by hand over ssh, deployed without a run."
+										r.summary = "The tenant's stands — kept by runs, made by hand over ssh, deployed from a test without running it."
 										r.operationID = "listStands"
 										r.operationGroup = ""
 										r.pathPattern = "/api/v1/t/{slug}/stands"
@@ -10381,7 +10381,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 											switch method {
 											case "POST":
 												r.name = AddStandMachinesOperation
-												r.summary = "Take machines over ssh: the agent is installed on each, the machine joins the stand. Runs in the background; the run's id is the answer."
+												r.summary = "Take machines over ssh: the agent is installed on each, the machine joins the stand. An ordinary run of the tenant: it waits for the stand's lease and its status, events and logs are the run's; its id is the answer."
 												r.operationID = "addStandMachines"
 												r.operationGroup = ""
 												r.pathPattern = "/api/v1/t/{slug}/stands/{id}/machines"

@@ -3,6 +3,7 @@
 package application
 
 import (
+	"encoding/json"
 	"net/http"
 	"testing"
 	"time"
@@ -118,21 +119,48 @@ func TestIntegrationStands(t *testing.T) {
 		map[string]any{"machines": []map[string]any{{"name": "px-1", "address": "10.0.0.5:22", "user": "ubuntu", "key_secret": "px-key", "trust_first_host_key": true, "data_dir": "/etc/x"}}}),
 		http.StatusUnprocessableEntity, "invalid", "stand_data_dir_invalid")
 
-	// A valid enrollment starts its run with the settings of every pack run.
-	var enrolled struct {
-		RunID string `json:"run_id"`
-	}
-	e.want(postJSON(t, e, "/api/v1/t/"+slug+"/stands/"+stand.ID.String()+"/machines", member,
-		map[string]any{"machines": []map[string]any{{"name": "px-1", "address": "10.0.0.5:22", "user": "ubuntu", "key_secret": "px-key", "trust_first_host_key": true, "data_dir": "/srv/stroppy"}}}),
-		http.StatusAccepted, &enrolled)
-	require.NotEmpty(t, enrolled.RunID)
-
 	// Delete is a member's; afterwards the stand is gone.
 	e.problem(e.req(http.MethodDelete, "/api/v1/t/"+slug+"/stands/"+stand.ID.String(), nil, viewer),
 		http.StatusForbidden, "forbidden", "viewers_cannot_change_stands")
 	res := e.req(http.MethodDelete, "/api/v1/t/"+slug+"/stands/"+stand.ID.String(), nil, member)
 	require.Equal(t, http.StatusNoContent, res.Status, string(res.Body))
 	e.problem(e.req(http.MethodGet, "/api/v1/t/"+slug+"/stands/"+stand.ID.String(), nil, member), http.StatusNotFound, "not_found", "stand_not_found")
+
+	// A valid enrollment is an ordinary run of the tenant: it is listed with
+	// its stand operation and no package, holds the stand while it runs and
+	// frees it when it ends.
+	e.graphene.packImage = "registry.test/interpreter:published"
+
+	var lab standWire
+	e.want(postJSON(t, e, "/api/v1/t/"+slug+"/stands", member, map[string]any{"name": "ssh-lab"}), http.StatusCreated, &lab)
+
+	var enrolled struct {
+		RunID string `json:"run_id"`
+	}
+	e.want(postJSON(t, e, "/api/v1/t/"+slug+"/stands/"+lab.ID.String()+"/machines", member,
+		map[string]any{"machines": []map[string]any{{"name": "px-1", "address": "10.0.0.5:22", "user": "ubuntu", "key_secret": "px-key", "trust_first_host_key": true, "data_dir": "/srv/stroppy"}}}),
+		http.StatusAccepted, &enrolled)
+
+	var enrollRun struct {
+		Status  string          `json:"status"`
+		Pack    json.RawMessage `json:"pack"`
+		StandOp struct {
+			Stand    string   `json:"stand"`
+			Kind     string   `json:"kind"`
+			Machines []string `json:"machines"`
+		} `json:"stand_op"`
+	}
+	e.want(e.req(http.MethodGet, "/api/v1/t/"+slug+"/runs/"+enrolled.RunID, nil, member), http.StatusOK, &enrollRun)
+	require.Equal(t, "ssh-lab", enrollRun.StandOp.Stand)
+	require.Equal(t, "enroll", enrollRun.StandOp.Kind)
+	require.Equal(t, []string{"px-1"}, enrollRun.StandOp.Machines)
+	require.Empty(t, enrollRun.Pack, "an enrollment pins no test")
+
+	status := finishRunWithin(t, e, "/api/v1/t/"+slug, member, enrolled.RunID, 30*time.Second).Status
+	require.Equal(t, "completed", status, "the enrollment run ends")
+
+	e.want(e.req(http.MethodGet, "/api/v1/t/"+slug+"/stands/"+lab.ID.String(), nil, member), http.StatusOK, &got)
+	require.Equal(t, "free", got.State, "the ended enrollment frees the stand")
 }
 
 // seedMatrixWarning provides an enrolled agent record without opening an SSH connection.

@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"reflect"
 	"slices"
 	"sort"
@@ -53,7 +54,10 @@ type fakeGraphene struct {
 
 	mu         sync.Mutex
 	namespaces map[string]bool
-	secrets    map[string]string // "<ns>/<name>" → value
+	// stands are the named stands applied, by namespace: what a run's
+	// stand operation, keep or binding finds in Graphene.
+	stands  map[string]map[string]bool
+	secrets map[string]string // "<ns>/<name>" → value
 	// registryURL is where a simulated pack run fetches its closure: the
 	// real server under test.
 	registryURL string
@@ -108,7 +112,7 @@ type doorRun struct {
 
 func newFakeGraphene() *fakeGraphene {
 	return &fakeGraphene{
-		namespaces: map[string]bool{}, secrets: map[string]string{}, runs: map[string]*doorRun{},
+		namespaces: map[string]bool{}, stands: map[string]map[string]bool{}, secrets: map[string]string{}, runs: map[string]*doorRun{},
 		verifyOK: true, quotas: []provider.Quota{{Name: "compute.instanceCores.count", Limit: 32, Used: 4, Unit: "cores"}},
 	}
 }
@@ -118,8 +122,12 @@ func nsOf(req connect.AnyRequest) string { return req.Header().Get(graphene.Name
 // simRegistry is how a simulated run reaches the real registry: the server
 // under test, with the secrets the door holds for the run's namespace.
 func (f *fakeGraphene) simRegistry(ns string) simRegistry {
+	f.mu.Lock()
+	stands := slices.Collect(maps.Keys(f.stands[ns]))
+	f.mu.Unlock()
+
 	return simRegistry{
-		URL: f.registryURL,
+		URL: f.registryURL, Stands: stands,
 		secret: func(name string) string {
 			f.mu.Lock()
 			defer f.mu.Unlock()
@@ -926,8 +934,15 @@ func (f *fakeGraphene) Invoke(_ context.Context, req *connect.Request[management
 func (f *fakeGraphene) Apply(_ context.Context, req *connect.Request[managementv1.ApplyRequest]) (*connect.Response[managementv1.ApplyResponse], error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	if req.Msg.GetKind() == "namespace" {
+	switch req.Msg.GetKind() {
+	case "namespace":
 		f.namespaces[req.Msg.GetId()] = true
+	case "stand":
+		ns := nsOf(req)
+		if f.stands[ns] == nil {
+			f.stands[ns] = map[string]bool{}
+		}
+		f.stands[ns][req.Msg.GetId()] = true
 	}
 	return connect.NewResponse(&managementv1.ApplyResponse{Ref: req.Msg.GetKind() + "/" + req.Msg.GetId()}), nil
 }

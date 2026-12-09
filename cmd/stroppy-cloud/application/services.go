@@ -186,11 +186,7 @@ func buildServices(ctx context.Context, cfg *Config, infra *Infra, manager *xshu
 	runs.WithPackAdmission(admission)
 	projector.WithPackAdmission(admission)
 
-	standRuns := stands.NewOperations(
-		standRepo, tenants,
-		standLauncher{g: infra.Graphene, tenants: tenants, runs: packruns, cfg: cfg},
-		standRunsSource{runs: packruns, tenants: tenants},
-	)
+	standRuns := stands.NewOperations(standRepo, tenants, standRunQueue{runs: runs})
 
 	packLibrary := packlibrary.New(repositories.NewPackLibraryRepo(db), tenants, presets.NewResolver(packs), runs)
 	packLibrary.WithProfiles(repositories.NewProviderRepo(db, tx))
@@ -236,58 +232,24 @@ func buildServices(ctx context.Context, cfg *Config, infra *Infra, manager *xshu
 	}, nil
 }
 
-// standRunsSource is how the run of a stand operation is born on the
-// server: an enrollment from the settings, a deployment from the pack-run
-// preparation (a tenant id becomes the preparation's scope).
-type standRunsSource struct {
-	runs    *packrun.Service
-	tenants *tenant.Service
+// standRunQueue queues stand operations as ordinary runs of the tenant.
+type standRunQueue struct{ runs *run.Service }
+
+func (s standRunQueue) LaunchStandEnroll(
+	ctx context.Context, actor auth.Actor, tenantID uuid.UUID, stand string, machines []stands.SSHMachine, key string,
+) (uuid.UUID, error) {
+	r, err := s.runs.LaunchStandEnroll(ctx, actor, tenantID, stand, machines, key)
+
+	return r.ID, err
 }
 
-// Enrollment is the settings' input of an enrollment.
-func (p standRunsSource) Enrollment(slug string) spec.PackRun { return p.runs.Enrollment(slug) }
+func (s standRunQueue) LaunchStandDeploy(
+	ctx context.Context, actor auth.Actor, tenantID uuid.UUID, stand string, deploy stands.Deploy, key string,
+) (uuid.UUID, error) {
+	r, err := s.runs.LaunchStandDeploy(ctx, actor, tenantID, stand,
+		packrun.Request{Test: deploy.Test, Inputs: deploy.Inputs, ProfileID: deploy.ProfileID}, key)
 
-func (p standRunsSource) Prepare(
-	ctx context.Context, actor auth.Actor, tenantID uuid.UUID, test string, inputs map[string]any,
-) (spec.PackRun, error) {
-	slug, _, err := p.tenants.RoleIn(ctx, actor, tenantID)
-	if err != nil {
-		return spec.PackRun{}, err
-	}
-
-	namespace, err := p.tenants.NamespaceOf(ctx, tenantID)
-	if err != nil {
-		return spec.PackRun{}, err
-	}
-
-	prepared, err := p.runs.Prepare(ctx, actor,
-		packrun.Scope{ID: tenantID, Slug: slug, Namespace: namespace}, packrun.Request{Test: test, Inputs: inputs})
-	if err != nil {
-		return spec.PackRun{}, err
-	}
-
-	return prepared.Run, nil
-}
-
-// standLauncher starts a stand operation's run: the registry token is
-// minted for it, and Graphene starts the interpreter in the tenant's
-// namespace.
-type standLauncher struct {
-	g       *graphene.Client
-	tenants *tenant.Service
-	runs    *packrun.Service
-	cfg     *Config
-}
-
-func (l standLauncher) Launch(
-	ctx context.Context, namespace string, tenantID uuid.UUID, input *spec.PackRun, labels map[string]string,
-) error {
-	scope := packrun.Scope{ID: tenantID, Slug: input.Tenant, Namespace: namespace}
-	if _, err := l.runs.MintRegistryToken(ctx, scope, input.RunID, input.Registry.TokenSecret); err != nil {
-		return err
-	}
-
-	return l.g.StartRun(graphene.WithNamespace(ctx, namespace), input.RunID, graphene.PipelinePackRun, input, labels)
+	return r.ID, err
 }
 
 // packRunConfigOf is what every pack run is prepared with, from the settings.

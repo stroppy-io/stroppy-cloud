@@ -173,11 +173,11 @@ type CalibrationStore interface {
 // Cloud is Graphene's stand door as the server uses it: the stand's record
 // and what it holds.
 type Cloud interface {
-	CreateStand(ctx context.Context, name string) error
-	DeleteStand(ctx context.Context, name string) error
+	CreateStand(ctx context.Context, namespace, name string) error
+	DeleteStand(ctx context.Context, namespace, name string) error
 	// Machines reads the stand's agents with their labels, addresses and
 	// the service containers under them.
-	Machines(ctx context.Context, name string) ([]Machine, error)
+	Machines(ctx context.Context, namespace, name string) ([]Machine, error)
 }
 
 // Access resolves a caller's role in a tenant and the tenant's Graphene
@@ -275,7 +275,12 @@ func (s *Service) Create(ctx context.Context, actor auth.Actor, tenantID uuid.UU
 		return Stand{}, err
 	}
 
-	if err := s.cloud.CreateStand(ctx, stand.Name); err != nil {
+	namespace, err := s.access.NamespaceOf(ctx, stand.TenantID)
+	if err != nil {
+		return Stand{}, err
+	}
+
+	if err := s.cloud.CreateStand(ctx, namespace, stand.Name); err != nil {
 		return Stand{}, grapheneRefusal(err)
 	}
 
@@ -339,7 +344,12 @@ func (s *Service) ForKeep(
 	until := s.now().Add(keep)
 	stand.KeepUntil = &until
 
-	if err := s.cloud.CreateStand(ctx, stand.Name); err != nil {
+	namespace, err := s.access.NamespaceOf(ctx, stand.TenantID)
+	if err != nil {
+		return Stand{}, err
+	}
+
+	if err := s.cloud.CreateStand(ctx, namespace, stand.Name); err != nil {
 		return Stand{}, grapheneRefusal(err)
 	}
 
@@ -389,7 +399,12 @@ func (s *Service) broughtInput(ctx context.Context, stand Stand) (Brought, map[s
 // loaded is the stand's machines as Graphene holds them, with the
 // measurements the server keeps.
 func (s *Service) loaded(ctx context.Context, stand Stand) ([]Machine, error) {
-	machines, err := s.cloud.Machines(ctx, stand.Name)
+	namespace, err := s.access.NamespaceOf(ctx, stand.TenantID)
+	if err != nil {
+		return nil, err
+	}
+
+	machines, err := s.cloud.Machines(ctx, namespace, stand.Name)
 	if err != nil {
 		return nil, grapheneRefusal(err)
 	}
@@ -571,7 +586,12 @@ func (s *Service) Delete(ctx context.Context, actor auth.Actor, tenantID, id uui
 		return fmt.Errorf("%w: %s", ErrLeased, stand.Name)
 	}
 
-	if err := s.cloud.DeleteStand(ctx, stand.Name); err != nil {
+	namespace, err := s.access.NamespaceOf(ctx, stand.TenantID)
+	if err != nil {
+		return err
+	}
+
+	if err := s.cloud.DeleteStand(ctx, namespace, stand.Name); err != nil {
 		return fmt.Errorf("%w: %w", ErrGraphene, err)
 	}
 

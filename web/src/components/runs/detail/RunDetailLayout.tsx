@@ -1,4 +1,5 @@
 import type { Run } from '@api/types'
+import { AppLink } from '@app/AppLink'
 import { ErrorState } from '@app/ErrorState'
 import { Page, PageFill } from '@app/Page'
 import { PageHeader, type TabDef } from '@app/PageHeader'
@@ -190,10 +191,26 @@ export function RunDetailLayout({ id, children }: { id: string; children: ReactN
         subtitle={
           <>
             <div className={styles.meta}>
-              <span className={styles.metaItem}>
-                <Icon name="cloud" size="sm" />
-                {run.summary?.provider_profile?.name ?? run.snapshot.provider_profile.name}
-              </span>
+              {run.stand_op && (
+                <span className={styles.metaItem}>
+                  <Icon name="cube" size="sm" />
+                  {t(`stands.opKind.${run.stand_op.kind}`)}
+                  {' · '}
+                  <AppLink
+                    to="/t/$slug/stands"
+                    params={{ slug }}
+                    search={{ q: run.stand_op.stand }}
+                  >
+                    {run.stand_op.stand}
+                  </AppLink>
+                </span>
+              )}
+              {(run.summary?.provider_profile?.name || run.snapshot.provider_profile.name) && (
+                <span className={styles.metaItem}>
+                  <Icon name="cloud" size="sm" />
+                  {run.summary?.provider_profile?.name || run.snapshot.provider_profile.name}
+                </span>
+              )}
               <span className={styles.metaItem}>
                 <Icon name="user" size="sm" />
                 {run.author.display_name}

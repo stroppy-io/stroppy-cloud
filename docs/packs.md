@@ -888,7 +888,15 @@ over ssh** (`POST .../stands/{id}/machines`: a run installs the agent on
 each and hands it to the stand), and **«Развернуть стенд»**
 (`POST .../stands/{id}:deploy`: a run deploys a test's stand without
 running the test). Every stand operation is a `stroppy-pack-run` run whose
-input carries a `stand` operation instead of — or beside — a test.
+input carries a `stand` operation instead of — or beside — a test. It is
+queued as an ordinary run of the tenant (`run.Service.LaunchStandEnroll`,
+`LaunchStandDeploy`): it waits for the stand's lease, holds it while it
+runs and frees it when it ends; its status, events and logs are a run's,
+and `Run.stand_op` (`stand`, `kind`: `enroll` | `deploy`, `machines`) names
+the operation. An enrollment pins no test and orders nothing from a
+provider, so it names no provider profile and takes no quota. Every
+Graphene call of the stands service is made in the tenant's namespace,
+where the tenant's runs find the stand.
 
 **Binding** (`bind` in the run input, §9): `db: {stand: perf-lab,
 machines: [pg-1]}` or `select: {tier: db}` — the first `count` machines

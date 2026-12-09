@@ -1,7 +1,7 @@
 {
   "list": {
     "title": "Stands",
-    "subtitle": "Machines that outlive a run: kept by a run, taken over ssh, or deployed without a run.",
+    "subtitle": "Machines that outlive a run: kept by a run, taken over ssh, or deployed from a test without running it.",
     "name": "Stand",
     "machines": "Machines",
     "empty": "No stands. A run keeps its stand with Keep, or create one and add machines over ssh."
@@ -19,7 +19,7 @@
   "origin": {
     "keep": "Kept by a run",
     "ssh": "Machines over ssh",
-    "deploy": "Deployed without a run"
+    "deploy": "Deployed from a test"
   },
   "facts": {
     "state": "State",
@@ -96,5 +96,9 @@
     "body": "The stand is torn down with everything it holds, machines included.",
     "leased": "A run is using this stand: it cannot be torn down now."
   },
-  "readOnly": "Changing stands needs the member role."
+  "readOnly": "Changing stands needs the member role.",
+  "opKind": {
+    "enroll": "Adding machines over ssh",
+    "deploy": "Deploying a test's stand"
+  }
 }

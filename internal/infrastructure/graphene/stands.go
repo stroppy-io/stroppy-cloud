@@ -30,8 +30,8 @@ const (
 
 // CreateStand applies a named stand record: the owner a run hands its
 // kept records to.
-func (c *Client) CreateStand(ctx context.Context, name string) error {
-	ref := standKind + "/" + name
+func (c *Client) CreateStand(ctx context.Context, namespace, name string) error {
+	ctx, ref := WithNamespace(ctx, namespace), standKind+"/"+name
 
 	request := connect.NewRequest(&managementv1.ApplyRequest{Kind: standKind, Id: name})
 	if _, err := c.Resources.Apply(ctx, request); err != nil {
@@ -42,8 +42,8 @@ func (c *Client) CreateStand(ctx context.Context, name string) error {
 }
 
 // DeleteStand tears the stand and everything under it down.
-func (c *Client) DeleteStand(ctx context.Context, name string) error {
-	ref := standKind + "/" + name
+func (c *Client) DeleteStand(ctx context.Context, namespace, name string) error {
+	ctx, ref := WithNamespace(ctx, namespace), standKind+"/"+name
 
 	request := connect.NewRequest(&managementv1.DeleteRequest{Ref: ref})
 	if _, err := c.Resources.Delete(ctx, request); err != nil && !IsNotFound(err) {
@@ -57,7 +57,9 @@ func (c *Client) DeleteStand(ctx context.Context, name string) error {
 // their labels from the tree and their connection and address from their
 // state, and the service containers under each — key and image from the
 // container's labels.
-func (c *Client) Machines(ctx context.Context, name string) ([]stands.Machine, error) {
+func (c *Client) Machines(ctx context.Context, namespace, name string) ([]stands.Machine, error) {
+	ctx = WithNamespace(ctx, namespace)
+
 	tree, err := c.Tree(ctx, standKind+"/"+name)
 	if err != nil {
 		return nil, fmt.Errorf("graphene: stand %s: %w", name, err)

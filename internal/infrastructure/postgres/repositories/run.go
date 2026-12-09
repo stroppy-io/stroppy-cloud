@@ -51,12 +51,16 @@ func (r *RunRepo) Insert(ctx context.Context, x run.Run, idempotencyKey string) 
 		if tenant.Retiring {
 			return errs.Conflict("tenant is being deleted").Because("tenant_is_being_deleted")
 		}
-		profile, err := r.q.LockProviderLifecycle(ctx, x.Snapshot.ProviderProfile.ID)
-		if err != nil {
-			return errs.Conflict("provider is unavailable").Because("provider_is_unavailable")
-		}
-		if profile.Status != "ready" {
-			return errs.Conflict("provider is not ready").Because("provider_is_not_ready")
+		// A run on brought machines alone (a stand operation) names no
+		// provider profile: there is nothing to hold.
+		if x.Snapshot.ProviderProfile.ID != uuid.Nil {
+			profile, err := r.q.LockProviderLifecycle(ctx, x.Snapshot.ProviderProfile.ID)
+			if err != nil {
+				return errs.Conflict("provider is unavailable").Because("provider_is_unavailable")
+			}
+			if profile.Status != "ready" {
+				return errs.Conflict("provider is not ready").Because("provider_is_not_ready")
+			}
 		}
 		return r.insert(ctx, x, idempotencyKey)
 	})

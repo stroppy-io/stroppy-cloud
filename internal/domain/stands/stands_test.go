@@ -131,45 +131,62 @@ func (m *memRepo) Calibs(_ context.Context, id uuid.UUID) (map[string]spec.Calib
 	return out, nil
 }
 
+// memCloud is Graphene's stand records; every call names the tenant's
+// namespace, which it records.
 type memCloud struct {
 	creates, deletes, reads int
 	machines                []Machine
+	namespaces              []string
 }
 
-func (c *memCloud) CreateStand(context.Context, string) error { c.creates++; return nil }
-func (c *memCloud) DeleteStand(context.Context, string) error { c.deletes++; return nil }
-func (c *memCloud) Machines(context.Context, string) ([]Machine, error) {
-	c.reads++
-	return c.machines, nil
-}
-
-type memLauncher struct {
-	runs      []spec.PackRun
-	namespace string
-}
-
-func (l *memLauncher) Launch(_ context.Context, namespace string, _ uuid.UUID, run *spec.PackRun, _ map[string]string) error {
-	l.namespace = namespace
-	l.runs = append(l.runs, *run)
+func (c *memCloud) CreateStand(_ context.Context, namespace, _ string) error {
+	c.creates++
+	c.namespaces = append(c.namespaces, namespace)
 	return nil
 }
 
-type memPreparer struct {
-	asks []string
+func (c *memCloud) DeleteStand(_ context.Context, namespace, _ string) error {
+	c.deletes++
+	c.namespaces = append(c.namespaces, namespace)
+	return nil
 }
 
-// Enrollment is the settings' input of an enrollment.
-func (p *memPreparer) Enrollment(tenant string) spec.PackRun { return enrollmentInput(tenant) }
+func (c *memCloud) Machines(_ context.Context, namespace, _ string) ([]Machine, error) {
+	c.reads++
+	c.namespaces = append(c.namespaces, namespace)
+	return c.machines, nil
+}
 
-func (p *memPreparer) Prepare(_ context.Context, _ auth.Actor, _ uuid.UUID, test string, _ map[string]any) (spec.PackRun, error) {
-	p.asks = append(p.asks, test)
-	return spec.PackRun{
-		Tenant: "tenant", Test: test, Closure: spec.ClosureRef{SHA256: "sha256:" + strings.Repeat("0", 64)},
-		Registry: spec.Registry{URL: "https://cloud.test", TokenSecret: "t"},
-		Machines: spec.MachineDefaults{Image: "ubuntu-2404-lts", DiskType: "network-ssd", Zone: "ru-central1-d"},
-		Lineup:   spec.DefaultLineup(),
-		Limits:   spec.PackLimits{RunTimeoutMS: 60_000, StepTimeoutFactor: 1.5, ProgressIntervalMS: 1_000, PauseTimeoutMS: 1_000, MaxSteps: 1, MaxRecords: 1, MaxMachines: 8},
-	}, nil
+// memRuns records the stand operations queued as runs.
+type memRuns struct {
+	enrolls []enrollCall
+	deploys []deployCall
+}
+
+type enrollCall struct {
+	stand    string
+	machines []SSHMachine
+	key      string
+}
+
+type deployCall struct {
+	stand  string
+	deploy Deploy
+	key    string
+}
+
+func (r *memRuns) LaunchStandEnroll(
+	_ context.Context, _ auth.Actor, _ uuid.UUID, stand string, machines []SSHMachine, key string,
+) (uuid.UUID, error) {
+	r.enrolls = append(r.enrolls, enrollCall{stand: stand, machines: machines, key: key})
+	return uuid.New(), nil
+}
+
+func (r *memRuns) LaunchStandDeploy(
+	_ context.Context, _ auth.Actor, _ uuid.UUID, stand string, deploy Deploy, key string,
+) (uuid.UUID, error) {
+	r.deploys = append(r.deploys, deployCall{stand: stand, deploy: deploy, key: key})
+	return uuid.New(), nil
 }
 
 // memAccess gives each caller its role: a token's role is the token's.
@@ -206,34 +223,21 @@ var (
 
 // kit is the stands service under its doubles.
 type kit struct {
-	svc      *Service
-	repo     *memRepo
-	cloud    *memCloud
-	launcher *memLauncher
-	preparer *memPreparer
-	ops      *Operations
-}
-
-// enrollmentInput is the settings' run input of an enrollment.
-
-func enrollmentInput(tenant string) spec.PackRun {
-	return spec.PackRun{
-		Tenant: tenant, Registry: spec.Registry{URL: "https://cloud.test", TokenSecret: "t"},
-		Machines: spec.MachineDefaults{Image: "ubuntu-2404-lts", DiskType: "network-ssd", Zone: "ru-central1-d"},
-		Lineup:   spec.DefaultLineup(),
-		Limits:   spec.PackLimits{RunTimeoutMS: 60_000, StepTimeoutFactor: 1.5, ProgressIntervalMS: 1_000, PauseTimeoutMS: 1_000, MaxSteps: 1, MaxRecords: 1, MaxMachines: 8},
-	}
+	svc   *Service
+	repo  *memRepo
+	cloud *memCloud
+	runs  *memRuns
+	ops   *Operations
 }
 
 func setup() kit {
 	repo := &memRepo{stands: map[uuid.UUID]Stand{}, calibs: map[uuid.UUID]map[string]spec.Calib{}}
 	cloud := &memCloud{machines: []Machine{{Name: "pg-1", Labels: map[string]string{"tier": "db"}, Agent: true, IP: "10.0.0.11"}}}
-	launcher := &memLauncher{}
+	runs := &memRuns{}
 	access := &memAccess{roles: map[uuid.UUID]map[uuid.UUID]string{tenantID: {owner.UserID: "owner", viewer.UserID: "viewer"}}}
-	preparer := &memPreparer{}
 	svc := NewService(repo, repo, cloud, access, &memAudit{})
-	ops := NewOperations(repo, access, launcher, preparer)
-	return kit{svc: svc, ops: ops, repo: repo, cloud: cloud, launcher: launcher, preparer: preparer}
+	ops := NewOperations(repo, access, runs)
+	return kit{svc: svc, ops: ops, repo: repo, cloud: cloud, runs: runs}
 }
 
 // Every mutation is a member's: a viewer — a person's or a run's scoped
@@ -266,14 +270,15 @@ func TestViewerCannotChangeStands(t *testing.T) {
 			_, err = k.svc.Release(context.Background(), actor, tenantID, stand.ID, true)
 			forbidden(err)
 			forbidden(k.svc.Delete(context.Background(), actor, tenantID, stand.ID))
-			_, err = k.ops.Enroll(context.Background(), actor, tenantID, stand.ID, []SSHMachine{{Name: "px-1", Address: "10.0.0.5:22", User: "u", KeySecret: "k", TrustFirstHostKey: true}})
+			_, err = k.ops.Enroll(context.Background(), actor, tenantID, stand.ID, []SSHMachine{{Name: "px-1", Address: "10.0.0.5:22", User: "u", KeySecret: "k", TrustFirstHostKey: true}}, "")
 			forbidden(err)
-			_, err = k.ops.Deploy(context.Background(), actor, tenantID, stand.ID, "acme/x@v0/0.1.0/x", nil)
+			_, err = k.ops.Deploy(context.Background(), actor, tenantID, stand.ID, Deploy{Test: "acme/x@v0/0.1.0/x"}, "")
 			forbidden(err)
 
 			require.Equal(t, before, k.repo.writes, "no database write")
 			require.Equal(t, cloudBefore, k.cloud.creates+k.cloud.deletes, "no Graphene write")
-			require.Empty(t, k.launcher.runs, "no run launched")
+			require.Empty(t, k.runs.enrolls, "no run queued")
+			require.Empty(t, k.runs.deploys, "no run queued")
 
 			// Reading stays open to a viewer.
 			_, _, err = k.svc.Get(context.Background(), actor, tenantID, stand.ID)
@@ -400,8 +405,8 @@ func TestStandForKeep(t *testing.T) {
 	require.ErrorIs(t, err, ErrLeased)
 }
 
-// Enrolling machines and deploying a test start a run each: the run's
-// input carries the stand operation and everything the interpreter needs.
+// Enrolling machines and deploying a test queue a run each on the stand,
+// by its name, with the caller's idempotency key.
 func TestStandOperationsLaunch(t *testing.T) {
 	t.Parallel()
 
@@ -410,44 +415,29 @@ func TestStandOperationsLaunch(t *testing.T) {
 	stand, err := k.svc.Create(ctx, owner, tenantID, Write{Name: "perf-lab"})
 	require.NoError(t, err)
 
-	runID, err := k.ops.Enroll(ctx, owner, tenantID, stand.ID, []SSHMachine{{Name: "px-1", Address: "10.0.0.5:22", User: "ubuntu", KeySecret: "px-key", HostKey: "ssh-ed25519 AAA"}})
+	machines := []SSHMachine{{Name: "px-1", Address: "10.0.0.5:22", User: "ubuntu", KeySecret: "px-key", HostKey: "ssh-ed25519 AAA", DataDir: "/srv/data"}}
+	_, err = k.ops.Enroll(ctx, owner, tenantID, stand.ID, machines, "k1")
 	require.NoError(t, err)
-	require.Len(t, k.launcher.runs, 1)
-	enroll := k.launcher.runs[0]
-	require.Equal(t, runID.String(), enroll.RunID)
-	require.Equal(t, "tenant", enroll.Tenant)
-	require.Equal(t, "ns-tenant", k.launcher.namespace)
-	require.Equal(t, "perf-lab", enroll.Stand.ID)
-	require.Len(t, enroll.Stand.Machines, 1)
-	require.NoError(t, enroll.Validate())
+	require.Equal(t, []enrollCall{{stand: "perf-lab", machines: machines, key: "k1"}}, k.runs.enrolls)
 
-	_, err = k.ops.Deploy(ctx, owner, tenantID, stand.ID, "acme/x@v0/0.1.0/x", map[string]any{"warehouses": 2})
+	profile := uuid.New()
+	deploy := Deploy{Test: "acme/x@v0/0.1.0/x", Inputs: map[string]any{"warehouses": 2}, ProfileID: &profile}
+	_, err = k.ops.Deploy(ctx, owner, tenantID, stand.ID, deploy, "k2")
 	require.NoError(t, err)
-	require.Len(t, k.launcher.runs, 2)
-	deploy := k.launcher.runs[1]
-	require.True(t, deploy.Stand.Deploy)
-	require.Equal(t, "acme/x@v0/0.1.0/x", deploy.Test)
-	require.Equal(t, []string{"acme/x@v0/0.1.0/x"}, k.preparer.asks, "the deployment starts from the prepared run")
-	require.Equal(t, "sha256:"+strings.Repeat("0", 64), deploy.Closure.SHA256)
-	require.NoError(t, deploy.Validate())
+	require.Equal(t, []deployCall{{stand: "perf-lab", deploy: deploy, key: "k2"}}, k.runs.deploys)
 
-	// Nothing to enroll is refused before a run starts.
-	_, err = k.ops.Enroll(ctx, owner, tenantID, stand.ID, nil)
-	require.ErrorIs(t, err, spec.ErrStand)
-	require.Len(t, k.launcher.runs, 2)
-
-	// A data directory inside the system is refused before a run starts.
-	_, err = k.ops.Enroll(ctx, owner, tenantID, stand.ID, []SSHMachine{{Name: "px-2", Address: "10.0.0.6:22", User: "ubuntu", KeySecret: "px-key", TrustFirstHostKey: true, DataDir: "/etc/data"}})
+	// A data directory inside the system is refused before a run is queued.
+	_, err = k.ops.Enroll(ctx, owner, tenantID, stand.ID, []SSHMachine{{Name: "px-2", Address: "10.0.0.6:22", User: "ubuntu", KeySecret: "px-key", TrustFirstHostKey: true, DataDir: "/etc/data"}}, "")
 	require.ErrorIs(t, err, spec.ErrMountPoint)
 	reason, params := errs.ReasonOf(err)
 	require.Equal(t, "stand_data_dir_invalid", reason)
 	require.Equal(t, map[string]string{"machine": "px-2", "dir": "/etc/data"}, params)
-	require.Len(t, k.launcher.runs, 2)
+	require.Len(t, k.runs.enrolls, 1)
 
-	// The owner's data directory travels with the enrollment.
-	_, err = k.ops.Enroll(ctx, owner, tenantID, stand.ID, []SSHMachine{{Name: "px-2", Address: "10.0.0.6:22", User: "ubuntu", KeySecret: "px-key", TrustFirstHostKey: true, DataDir: "/srv/data"}})
-	require.NoError(t, err)
-	require.Equal(t, "/srv/data", k.launcher.runs[2].Stand.Machines[0].DataDir)
+	// Another tenant's stand is not found and queues nothing.
+	_, err = k.ops.Enroll(ctx, owner, uuid.New(), stand.ID, machines, "")
+	require.Error(t, err)
+	require.Len(t, k.runs.enrolls, 1)
 }
 
 // Another tenant's stand is not found; the names follow the rule.
@@ -468,5 +458,24 @@ func TestStandOwnershipAndNames(t *testing.T) {
 	}
 	for name, ok := range cases {
 		require.Equal(t, ok, ValidName(name), name)
+	}
+}
+
+// Every Graphene call of a stand is made in its tenant's namespace, where
+// the tenant's runs find the stand.
+func TestStandCloudCallsUseTenantNamespace(t *testing.T) {
+	t.Parallel()
+
+	k := setup()
+	ctx := context.Background()
+	stand, err := k.svc.Create(ctx, owner, tenantID, Write{Name: "perf-lab"})
+	require.NoError(t, err)
+	_, _, err = k.svc.Get(ctx, owner, tenantID, stand.ID)
+	require.NoError(t, err)
+	require.NoError(t, k.svc.Delete(ctx, owner, tenantID, stand.ID))
+
+	require.NotEmpty(t, k.cloud.namespaces)
+	for _, namespace := range k.cloud.namespaces {
+		require.Equal(t, "ns-tenant", namespace)
 	}
 }

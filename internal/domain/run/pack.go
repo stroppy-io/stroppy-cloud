@@ -44,6 +44,9 @@ type PackSnapshot struct {
 	Topology          *bind.Plan                   `json:"topology,omitempty"`
 	Stands            map[string]spec.StandBinding `json:"stands,omitempty"`
 	ExternalResources []string                     `json:"external_resources,omitempty"`
+	// StandOp is the stand operation the run performs instead of running
+	// its test (nil: an ordinary run).
+	StandOp *StandOpSnapshot `json:"stand_op,omitempty"`
 }
 
 // PackLaunchOptions identifies a product operation launching the package test.
@@ -58,6 +61,8 @@ type PackLaunchOptions struct {
 	ParentRunID  *uuid.UUID     `json:"parent_run_id,omitempty"`
 	SuiteRunID   *uuid.UUID     `json:"suite_run_id"`
 	CellID       string         `json:"cell_id"`
+	// Stand is the stand operation the run performs instead of its test.
+	Stand *spec.StandOp `json:"stand,omitempty"`
 }
 
 // PackValidation is the preview of exactly the path launch prepares.
@@ -260,6 +265,8 @@ func (s *Service) launchPack(
 	if err != nil {
 		return Run{}, err
 	}
+
+	input.Run.Stand = opts.Stand
 
 	row, err := packRow(actor, tenantID, &input, preview, opts, hash)
 	if err != nil {
@@ -476,6 +483,11 @@ func packRow(actor auth.Actor, tenantID uuid.UUID, input *packrun.Input, validat
 	}
 
 	ratingTenant := opts.RatingTenant == nil || *opts.RatingTenant
+	if opts.Stand != nil {
+		// A stand operation measures nothing to rank.
+		ratingTenant = false
+	}
+
 	row := Run{
 		ID: input.ID, TenantID: tenantID, GrapheneNamespace: input.Namespace, Name: name,
 		Status: StatusPending, Phase: PhaseQueued, Trigger: trigger, AuthorID: authorOf(actor), RatingTenant: ratingTenant,
@@ -497,6 +509,15 @@ func packRow(actor auth.Actor, tenantID uuid.UUID, input *packrun.Input, validat
 			},
 		},
 		Summary: Summary{ProviderProfile: &profile, ProviderKind: string(input.Profile.Kind)},
+	}
+
+	if opts.Stand != nil {
+		row.Snapshot.Pack.StandOp = standOpOf(opts.Stand)
+	}
+
+	if validation.Test == "" {
+		// An enrollment plans no stand of a test.
+		row.Snapshot.Pack.Topology = nil
 	}
 
 	return row, nil
@@ -556,7 +577,7 @@ func (p *PackAdmission) lease(ctx context.Context, row *Run) (bool, error) {
 		return false, fmt.Errorf("stored pack binding: %w", err)
 	}
 
-	names := boundStandNames(input.Binding)
+	names := standLeaseNames(&input)
 	if len(names) == 0 {
 		return true, nil
 	}
@@ -616,7 +637,7 @@ func (p *PackAdmission) finish(ctx, sctx context.Context, row *Run, result spec.
 		return fmt.Errorf("stored pack input: %w", err)
 	}
 
-	for _, name := range boundStandNames(input.Binding) {
+	for _, name := range standLeaseNames(&input) {
 		out := stands.Outcome{Run: row.ID, Calibs: make(map[string]spec.Calib)}
 
 		for _, brought := range input.Stands[name].Machines {

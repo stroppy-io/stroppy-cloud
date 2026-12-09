@@ -5,8 +5,10 @@ import { stringifyRequest } from './json'
 import { apiMode } from './mode'
 import type { Paths } from './types'
 
+// Requests that start a run: a retry after a lost answer must not start a
+// second one.
 const IDEMPOTENT_ACTIONS =
-  /(:launch|:run-now|:quick-run|:rerun|:retry-failed)$|\/runs$|\/suite-runs$/
+  /(:launch|:run-now|:quick-run|:rerun|:retry-failed|:deploy)$|\/runs$|\/stands\/[^/]+\/machines$/
 
 const auth: Middleware = {
   async onRequest({ request }) {

@@ -133,7 +133,9 @@ type simChildScenario func(runID string, rs spec.Run) simScenario
 
 // simRegistry is how a simulated run reaches the registry.
 type simRegistry struct {
-	URL    string
+	URL string
+	// Stands are the named stands Graphene holds in the run's namespace.
+	Stands []string
 	secret func(name string) string
 }
 
@@ -217,6 +219,9 @@ func simulate(
 		}
 
 		simCloud(w, sc)
+		for _, stand := range reg.Stands {
+			w.Stand(id.StandId(stand))
+		}
 		packruntest.Install(w, packruntest.Options{
 			Tenant: in.Tenant, Token: reg.secret(in.Registry.TokenSecret), RegistryURL: reg.URL,
 		})

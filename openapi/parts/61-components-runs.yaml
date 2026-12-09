@@ -260,6 +260,7 @@ components:
         snapshot: { $ref: '#/components/schemas/RunSnapshot' }
         pack: { $ref: '#/components/schemas/PackRunPin' }
         pack_spec: { $ref: '#/components/schemas/PackRunSpec' }
+        stand_op: { $ref: '#/components/schemas/RunStandOp' }
         run_spec:
           allOf: [{ $ref: '#/components/schemas/BakedValue' }]
           x-schema: spec.run

@@ -443,8 +443,9 @@ func (s *Server) handleAddFavoriteRequest(args [3]string, argsEscaped bool, w ht
 
 // handleAddStandMachinesRequest handles addStandMachines operation.
 //
-// Take machines over ssh: the agent is installed on each, the machine joins the stand. Runs in the
-// background; the run's id is the answer.
+// Take machines over ssh: the agent is installed on each, the machine joins the stand. An ordinary
+// run of the tenant: it waits for the stand's lease and its status, events and logs are the run's;
+// its id is the answer.
 //
 // POST /api/v1/t/{slug}/stands/{id}/machines
 func (s *Server) handleAddStandMachinesRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -597,7 +598,7 @@ func (s *Server) handleAddStandMachinesRequest(args [2]string, argsEscaped bool,
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    AddStandMachinesOperation,
-			OperationSummary: "Take machines over ssh: the agent is installed on each, the machine joins the stand. Runs in the background; the run's id is the answer.",
+			OperationSummary: "Take machines over ssh: the agent is installed on each, the machine joins the stand. An ordinary run of the tenant: it waits for the stand's lease and its status, events and logs are the run's; its id is the answer.",
 			OperationID:      "addStandMachines",
 			Body:             request,
 			RawBody:          rawBody,
@@ -610,6 +611,10 @@ func (s *Server) handleAddStandMachinesRequest(args [2]string, argsEscaped bool,
 					Name: "id",
 					In:   "path",
 				}: params.ID,
+				{
+					Name: "Idempotency-Key",
+					In:   "header",
+				}: params.IdempotencyKey,
 			},
 			Raw: r,
 		}
@@ -10764,6 +10769,10 @@ func (s *Server) handleDeployStandRequest(args [2]string, argsEscaped bool, w ht
 					Name: "id",
 					In:   "path",
 				}: params.ID,
+				{
+					Name: "Idempotency-Key",
+					In:   "header",
+				}: params.IdempotencyKey,
 			},
 			Raw: r,
 		}
@@ -25917,7 +25926,8 @@ func (s *Server) handleListSharesRequest(args [1]string, argsEscaped bool, w htt
 
 // handleListStandsRequest handles listStands operation.
 //
-// The tenant's stands — kept by runs, made by hand over ssh, deployed without a run.
+// The tenant's stands — kept by runs, made by hand over ssh, deployed from a test without running
+// it.
 //
 // GET /api/v1/t/{slug}/stands
 func (s *Server) handleListStandsRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -26055,7 +26065,7 @@ func (s *Server) handleListStandsRequest(args [1]string, argsEscaped bool, w htt
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    ListStandsOperation,
-			OperationSummary: "The tenant's stands — kept by runs, made by hand over ssh, deployed without a run.",
+			OperationSummary: "The tenant's stands — kept by runs, made by hand over ssh, deployed from a test without running it.",
 			OperationID:      "listStands",
 			Body:             nil,
 			RawBody:          rawBody,
