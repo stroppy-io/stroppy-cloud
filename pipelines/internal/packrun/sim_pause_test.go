@@ -52,7 +52,7 @@ func TestSimulatedPackRunAfterAPause(t *testing.T) {
 
 				failure := typedFailure(t, result)
 				require.Equal(t, spec.FailureTimeout, failure.Type)
-				require.Equal(t, FailStepTimeout, failure.Key)
+				require.Equal(t, spec.FailStepTimeout, failure.Key)
 				require.Equal(t, "run", failure.Step)
 			},
 		},

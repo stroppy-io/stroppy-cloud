@@ -6,11 +6,12 @@ import { ErrorState } from '@app/ErrorState'
 import { PackRunCell } from '@components/pack-pages/PackRunCell'
 import { RelativeTime } from '@components/RelativeTime'
 import { StatusBadge } from '@components/StatusBadge'
-import { css } from '@emotion/css'
+import { css, cx } from '@emotion/css'
 import type { GrafanaTheme2 } from '@grafana/data'
 import { Badge, Icon, LoadingPlaceholder, Text, useStyles2 } from '@grafana/ui'
 import { formatMetric } from '@helpers/format'
 import { matrixSubmissionCounts } from '@helpers/matrix-submission'
+import { runCaption } from '@helpers/run-caption'
 import { packStepPercent, stageText } from '@helpers/run-progress'
 import { isTerminal } from '@helpers/run-status'
 import { inputSummary, type TestAddress } from '@helpers/test-address'
@@ -35,6 +36,12 @@ const getStyles = (theme: GrafanaTheme2) => ({
     '&:hover': { background: theme.colors.action.hover, color: 'inherit' },
   }),
   main: css({ minWidth: 0 }),
+  // A run row: status, name, the package's tile, time. Each row is its own
+  // grid, so the tile and time columns have set widths and line up down the list.
+  runRow: css({
+    gridTemplateColumns: `20px minmax(0, 1fr) ${theme.spacing(30)} ${theme.spacing(14)}`,
+  }),
+  tile: css({ minWidth: 0 }),
   name: css({
     display: 'block',
     fontWeight: theme.typography.fontWeightMedium,
@@ -115,7 +122,7 @@ export function LiveNow({ runs, slug }: { runs: Run[]; slug: string }) {
           const step = r.summary?.pack_step ? stageText(r, t, now) : undefined
           const pct = step ? packStepPercent(r) : r.summary?.progress_pct
           return (
-            <div key={r.id} className={styles.row}>
+            <div key={r.id} className={cx(styles.row, styles.runRow)}>
               <StatusBadge status={r.status} iconOnly />
               <div className={styles.main}>
                 <AppLink
@@ -126,17 +133,23 @@ export function LiveNow({ runs, slug }: { runs: Run[]; slug: string }) {
                 >
                   {r.name}
                 </AppLink>
-                <div className={styles.sub}>{step ?? t(`common.phase.${r.phase}`)}</div>
-                {r.pack && <PackRunCell run={r} rows={pack} slug={slug} />}
-                {r.status !== 'pending' && pct !== undefined && (
+                <div className={styles.sub}>
+                  {r.stand_op
+                    ? `${runCaption(r, t)} · ${t(`common.phase.${r.phase}`)}`
+                    : (step ?? t(`common.phase.${r.phase}`))}
+                </div>
+                {!r.stand_op && r.status !== 'pending' && pct !== undefined && (
                   <div className={styles.progress}>
                     <div style={{ width: `${pct}%` }} />
                   </div>
                 )}
               </div>
+              <div className={styles.tile}>
+                {r.pack && <PackRunCell run={r} rows={pack} slug={slug} />}
+              </div>
               <div className={styles.right}>
                 <div className={styles.mono}>
-                  {!step && pct !== undefined ? t('runs.progress', { pct }) : null}
+                  {!step && !r.stand_op && pct !== undefined ? t('runs.progress', { pct }) : null}
                 </div>
                 <RelativeTime value={r.started_at ?? r.created_at} />
               </div>
@@ -166,7 +179,7 @@ export function RecentRuns({ runs, slug }: { runs: Run[]; slug: string }) {
         <PanelEmpty>{t('dashboard.recent.empty')}</PanelEmpty>
       ) : (
         runs.map((r) => (
-          <div key={r.id} className={styles.row}>
+          <div key={r.id} className={cx(styles.row, styles.runRow)}>
             <StatusBadge status={r.status} iconOnly />
             <div className={styles.main}>
               <AppLink
@@ -177,8 +190,10 @@ export function RecentRuns({ runs, slug }: { runs: Run[]; slug: string }) {
               >
                 {r.name}
               </AppLink>
+              {runCaption(r, t) && <div className={styles.sub}>{runCaption(r, t)}</div>}
+            </div>
+            <div className={styles.tile}>
               {r.pack && <PackRunCell run={r} rows={pack} slug={slug} />}
-              {r.status_reason && <div className={styles.sub}>{r.status_reason}</div>}
             </div>
             <div className={styles.right}>
               <RelativeTime value={r.finished_at ?? r.created_at} />

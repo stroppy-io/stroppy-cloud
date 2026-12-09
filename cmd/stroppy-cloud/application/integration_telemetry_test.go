@@ -82,9 +82,17 @@ func pushTelemetry(ctx context.Context, logsURL, metricsURL string, r *doorRun) 
 	return t.send(ctx)
 }
 
-// The simulator writes a platform series independently of the values a package records.
+// The simulator writes a platform series independently of the values a
+// package records, and the rates stroppy reports while a run measures —
+// what stroppy/std's live series read.
 func (t *telemetry) buildPackageMetrics() {
 	t.addPackageGauge("stroppy_fixture_queue_depth", func(_ time.Duration, index int) float64 { return float64(index) })
+	t.addPackageGauge("stroppy_tps", func(_ time.Duration, index int) float64 {
+		return 30 + 6*math.Sin(float64(index)/4)
+	})
+	t.addPackageGauge("stroppy_queries_per_second", func(_ time.Duration, index int) float64 {
+		return 120 + 20*math.Sin(float64(index)/5)
+	})
 }
 
 func (t *telemetry) addPackageGauge(name string, value func(time.Duration, int) float64, labels ...string) {

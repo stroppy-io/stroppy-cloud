@@ -63,7 +63,7 @@ func prepareDisks(ctx pipeline.Context, infra provision.Infra, steps []spec.Host
 		_, err := activity.Activity(ctx, machine.Agent, activity.Fn(activities.NameHostPrep, activities.HostPrep, req),
 			activity.WithTimeout(diskPrepTimeout), activity.WithHeartbeat(0), activity.WithGuarantee(activity.AtMostOnce))
 		if err != nil {
-			return platform(FailProvision, err, "", map[string]string{wordMachine: step.Machine})
+			return platform(spec.FailProvision, err, "", map[string]string{wordMachine: step.Machine})
 		}
 	}
 
@@ -104,7 +104,7 @@ func (r *run) prepareMachines(ctx pipeline.Context) error {
 			if err != nil {
 				_ = installed
 
-				return platform(FailDocker, err, "", map[string]string{wordMachine: machine.Name})
+				return platform(spec.FailDocker, err, "", map[string]string{wordMachine: machine.Name})
 			}
 
 			// The measurement runs beside the pulls: the run is longer only
@@ -132,7 +132,7 @@ func (r *run) prepareMachines(ctx pipeline.Context) error {
 	}
 
 	if err := parallel(ctx, names, fns); err != nil {
-		return failureOf(err, FailDeploy)
+		return failureOf(err, spec.FailDeploy)
 	}
 
 	return nil
@@ -144,7 +144,7 @@ func (r *run) pullAll(ctx pipeline.Context, agent pipeline.Agent, images []strin
 		if _, err := activity.Activity(ctx, agent, activity.Fn(activities.NamePullImage, activities.PullImage,
 			activities.PullImageRequest{Image: image, RegistrySecret: r.in.Provider.RegistrySecret}),
 			activity.WithTimeout(pullImageTimeout), activity.WithHeartbeat(time.Minute)); err != nil {
-			return platform(FailPull, err, "", map[string]string{wordMachine: machine, "image": image})
+			return platform(spec.FailPull, err, "", map[string]string{wordMachine: machine, "image": image})
 		}
 	}
 
@@ -188,7 +188,7 @@ func (r *run) containers(ctx pipeline.Context) error {
 
 	layers, err := topo.Layers(nodes)
 	if err != nil {
-		return platform(FailDeploy, err, "", nil)
+		return platform(spec.FailDeploy, err, "", nil)
 	}
 
 	for _, layer := range layers {
@@ -519,12 +519,12 @@ func (r *run) startService(ctx pipeline.Context, svc *abi.Service, machine *bind
 
 	cfg, host, err := r.containerSpec(ctx, thread, svc, machine, name)
 	if err != nil {
-		return platform(FailDeploy, err, "", map[string]string{kindService: svc.Key})
+		return platform(spec.FailDeploy, err, "", map[string]string{kindService: svc.Key})
 	}
 
 	healthcheck, err := r.serviceHealthcheck(thread, svc, machine)
 	if err != nil {
-		return platform(FailDeploy, err, "", map[string]string{kindService: svc.Key})
+		return platform(spec.FailDeploy, err, "", map[string]string{kindService: svc.Key})
 	}
 
 	cfg.Healthcheck = healthcheck
@@ -539,7 +539,7 @@ func (r *run) startService(ctx pipeline.Context, svc *abi.Service, machine *bind
 	}
 
 	if err := r.prepareMounts(ctx, machine, svc.Mounts); err != nil {
-		return platform(FailDeploy, err, "", map[string]string{kindService: svc.Key})
+		return platform(spec.FailDeploy, err, "", map[string]string{kindService: svc.Key})
 	}
 
 	labels := map[string]string{
@@ -554,7 +554,7 @@ func (r *run) startService(ctx pipeline.Context, svc *abi.Service, machine *bind
 
 	if _, err := handle.TryReady(ctx); err != nil {
 		return platform(
-			FailServiceNotReady,
+			spec.FailServiceNotReady,
 			err,
 			"",
 			map[string]string{kindService: svc.Key, wordMachine: machine.Name},
@@ -562,7 +562,7 @@ func (r *run) startService(ctx pipeline.Context, svc *abi.Service, machine *bind
 	}
 
 	if err := r.waitServiceReady(ctx, name, machine.Name, cfg.Healthcheck); err != nil {
-		return platform(FailServiceNotReady, err, "", map[string]string{
+		return platform(spec.FailServiceNotReady, err, "", map[string]string{
 			kindService: svc.Key, wordMachine: machine.Name, "tail": err.Error(),
 		})
 	}
@@ -667,13 +667,13 @@ func (r *run) runJobContainer(ctx pipeline.Context, job *abi.Job, machine *bind.
 
 	cfg, host, err := r.containerSpec(ctx, thread, job, machine, name)
 	if err != nil {
-		return platform(FailDeploy, err, "", map[string]string{kindJob: job.Key})
+		return platform(spec.FailDeploy, err, "", map[string]string{kindJob: job.Key})
 	}
 
 	var report dockerlib.JobReport
 
 	if err := r.prepareMounts(ctx, machine, job.Mounts); err != nil {
-		return platform(FailDeploy, err, "", map[string]string{kindJob: job.Key})
+		return platform(spec.FailDeploy, err, "", map[string]string{kindJob: job.Key})
 	}
 
 	report, err = activity.Activity(
@@ -682,12 +682,12 @@ func (r *run) runJobContainer(ctx pipeline.Context, job *abi.Job, machine *bind.
 		dockerlib.Job(dockerlib.JobSpec{Name: name, Config: cfg, Host: host}),
 		agentOptions()...)
 	if err != nil {
-		return platform(FailDeploy, err, "", map[string]string{kindJob: job.Key, wordMachine: machine.Name})
+		return platform(spec.FailDeploy, err, "", map[string]string{kindJob: job.Key, wordMachine: machine.Name})
 	}
 
 	if report.ExitCode != 0 {
 		return platform(
-			FailDeploy,
+			spec.FailDeploy,
 			fmt.Errorf("%w: exit %d: %s", ErrJobFailed, report.ExitCode, report.Tail),
 			"",
 			map[string]string{kindJob: job.Key, wordMachine: machine.Name},
@@ -709,7 +709,7 @@ func (r *run) pull(ctx pipeline.Context, agent pipeline.Agent, image, machine st
 	if _, err := activity.Activity(ctx, agent, activity.Fn(activities.NamePullImage, activities.PullImage,
 		activities.PullImageRequest{Image: image, RegistrySecret: r.in.Provider.RegistrySecret}),
 		activity.WithTimeout(pullImageTimeout), activity.WithHeartbeat(time.Minute)); err != nil {
-		return platform(FailPull, err, r.st.currentStep(), map[string]string{wordMachine: machine, "image": image})
+		return platform(spec.FailPull, err, r.st.currentStep(), map[string]string{wordMachine: machine, "image": image})
 	}
 
 	return nil

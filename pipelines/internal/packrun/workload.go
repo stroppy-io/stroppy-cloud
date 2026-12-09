@@ -72,7 +72,7 @@ func (r *run) outcomeOf(err error) error {
 	}
 
 	if r.timedOut != "" {
-		return &FailureError{Failure: failure(spec.FailureTimeout, FailStepTimeout, err, nil, r.timedOut)}
+		return &FailureError{Failure: failure(spec.FailureTimeout, spec.FailStepTimeout, err, nil, r.timedOut)}
 	}
 
 	return packageFailure(err)
@@ -81,7 +81,7 @@ func (r *run) outcomeOf(err error) error {
 // packageFailure is a failure of the package's code: the message with the
 // place in Starlark the error's first frame names.
 func packageFailure(err error) *FailureError {
-	result := failure(spec.FailurePackage, FailEval, err, nil, "")
+	result := failure(spec.FailurePackage, spec.FailEval, err, nil, "")
 	result.Position = innermost(err)
 
 	return &FailureError{Failure: result}

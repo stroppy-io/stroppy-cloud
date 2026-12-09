@@ -36,7 +36,7 @@ type loadedPack struct {
 func (r *run) load(ctx pipeline.Context) (*loadedPack, error) {
 	address, err := r.in.Address()
 	if err != nil {
-		return nil, platform(FailRefused, err, "", nil)
+		return nil, platform(spec.FailRefused, err, "", nil)
 	}
 
 	actx := workflow.WithActivityOptions(ctx.Context, runQueue(ctx, fetchTimeout))
@@ -47,17 +47,17 @@ func (r *run) load(ctx pipeline.Context) (*loadedPack, error) {
 		Registry: r.in.Registry, Tenant: r.in.Tenant, SHA256: r.in.Closure.SHA256,
 	}).Get(ctx, &fetched)
 	if err != nil {
-		return nil, platform(FailClosure, err, "", map[string]string{"sha256": r.in.Closure.SHA256})
+		return nil, platform(spec.FailClosure, err, "", map[string]string{"sha256": r.in.Closure.SHA256})
 	}
 
 	module, err := version.ParseModule(address.Module)
 	if err != nil {
-		return nil, platform(FailRefused, err, "", nil)
+		return nil, platform(spec.FailRefused, err, "", nil)
 	}
 
 	files, err := hostClosure(fetched.Closure)
 	if err != nil {
-		return nil, platform(FailClosure, err, "", nil)
+		return nil, platform(spec.FailClosure, err, "", nil)
 	}
 
 	h := host.New(provider.Builtin(), host.Limits{MaxSteps: starlarkSteps(r.in.Limits.MaxSteps)}, nil)

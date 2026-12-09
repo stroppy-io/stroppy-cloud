@@ -325,7 +325,7 @@ func (r *run) container() builtins.Impl {
 				return nil, fmt.Errorf("%w: %w", ErrActivity, err)
 			}
 
-			return nil, platform(FailDeploy, err, r.st.currentStep(), map[string]string{wordMachine: machine.Name})
+			return nil, platform(spec.FailDeploy, err, r.st.currentStep(), map[string]string{wordMachine: machine.Name})
 		}
 
 		return resultValue(report.ExitCode == 0, report.ExitCode, report.Tail, out), nil
@@ -526,7 +526,7 @@ func (r *run) waitDone() builtins.Impl {
 				return nil, job.err
 			}
 
-			return nil, platform(FailDeploy, job.err, r.st.currentStep(), nil)
+			return nil, platform(spec.FailDeploy, job.err, r.st.currentStep(), nil)
 		}
 
 		return resultValue(job.report.ExitCode == 0, job.report.ExitCode, job.report.Tail, job.out), nil
@@ -555,7 +555,7 @@ func (r *run) command() builtins.Impl {
 				return nil, fmt.Errorf("%w: %w", ErrActivity, err)
 			}
 
-			return nil, platform(FailDeploy, err, r.st.currentStep(), map[string]string{wordMachine: machine.Name})
+			return nil, platform(spec.FailDeploy, err, r.st.currentStep(), map[string]string{wordMachine: machine.Name})
 		}
 
 		return resultValue(result.ExitCode == 0, result.ExitCode, result.Tail, ""), nil
@@ -584,7 +584,7 @@ func (r *run) fileRead() builtins.Impl {
 				return nil, fmt.Errorf("%w: %w", ErrActivity, err)
 			}
 
-			return nil, platform(FailDeploy, err, r.st.currentStep(), map[string]string{"path": path})
+			return nil, platform(spec.FailDeploy, err, r.st.currentStep(), map[string]string{"path": path})
 		}
 
 		if result.Missing {
@@ -622,7 +622,7 @@ func (r *run) filesWrite() builtins.Impl {
 				return nil, fmt.Errorf("%w: %w", ErrActivity, err)
 			}
 
-			return nil, platform(FailDeploy, err, r.st.currentStep(), nil)
+			return nil, platform(spec.FailDeploy, err, r.st.currentStep(), nil)
 		}
 
 		return fileResult(true, "", ""), nil
@@ -695,7 +695,7 @@ func (r *run) waitUntil() builtins.Impl {
 		frame := frameOf(thread)
 
 		if r.metrics == "" {
-			return nil, platform(FailMetrics, ErrNoVictoria, r.st.currentStep(), nil)
+			return nil, platform(spec.FailMetrics, ErrNoVictoria, r.st.currentStep(), nil)
 		}
 
 		query := sourceOf(args["condition"])
@@ -753,7 +753,7 @@ func (r *run) probe() builtins.Impl {
 				return nil, fmt.Errorf("%w: %w", ErrActivity, err)
 			}
 
-			return nil, platform(FailDeploy, err, r.st.currentStep(), nil)
+			return nil, platform(spec.FailDeploy, err, r.st.currentStep(), nil)
 		}
 
 		fields := starlark.StringDict{"ok": starlark.False, "latency_ms": starlark.MakeInt(0)}
@@ -1054,7 +1054,7 @@ func (r *run) pause() builtins.Impl {
 		waited := func() bool { return received }
 		if _, err := workflow.AwaitWithTimeout(frame.ctx.Context, r.in.Limits.PauseTimeout(), waited); err != nil {
 			r.failure = &FailureError{
-				Failure: failure(spec.FailureTimeout, FailPauseTimeout, ErrPauseTimeout, nil, r.st.currentStep()),
+				Failure: failure(spec.FailureTimeout, spec.FailPauseTimeout, ErrPauseTimeout, nil, r.st.currentStep()),
 			}
 
 			thread.Cancel("pause timeout")

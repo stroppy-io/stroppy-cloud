@@ -1,0 +1,31 @@
+package spec
+
+// Platform failure keys (§15): the key of a failure the platform itself
+// raises, whatever its type. A package's or a test's declared failure has
+// its own key; the server's contract lists these (PackPlatformFailure) and
+// the SPA owns their texts.
+const (
+	FailClosure         = "closure_unavailable"
+	FailEval            = "evaluation_failed"
+	FailProvision       = "provision_failed"
+	FailMachine         = "machine_unavailable"
+	FailAgent           = "agent_lost"
+	FailDocker          = "docker_unavailable"
+	FailPull            = "image_pull_failed"
+	FailDeploy          = "deploy_failed"
+	FailServiceNotReady = "service_not_ready"
+	FailLink            = "link_unreachable"
+	FailMetrics         = "metrics_unavailable"
+	FailRunTimeout      = "run_timeout"
+	FailStepTimeout     = "step_timeout"
+	FailPauseTimeout    = "pause_timeout"
+	FailRefused         = "refused"
+)
+
+// PlatformFailures lists every platform failure key.
+func PlatformFailures() []string {
+	return []string{
+		FailClosure, FailEval, FailProvision, FailMachine, FailAgent, FailDocker, FailPull, FailDeploy,
+		FailServiceNotReady, FailLink, FailMetrics, FailRunTimeout, FailStepTimeout, FailPauseTimeout, FailRefused,
+	}
+}

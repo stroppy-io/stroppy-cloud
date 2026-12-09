@@ -79,16 +79,31 @@ type snapshot struct {
 }
 
 func (s *Service) load(ctx context.Context, actor auth.Actor, tenantID, runID uuid.UUID) (snapshot, error) {
-	current, err := s.runs.Get(ctx, actor, tenantID, runID)
+	current, err := s.authorized(ctx, actor, tenantID, runID)
 	if err != nil {
-		return snapshot{}, fmt.Errorf("authorize pack run: %w", err)
-	}
-
-	if current.TenantID != tenantID || current.ID != runID || current.DeletedAt != nil {
-		return snapshot{}, errs.NotFound("run")
+		return snapshot{}, err
 	}
 
 	return s.loadRow(ctx, &current)
+}
+
+// authorized reads a run the actor may see.
+func (s *Service) authorized(ctx context.Context, actor auth.Actor, tenantID, runID uuid.UUID) (run.Run, error) {
+	current, err := s.runs.Get(ctx, actor, tenantID, runID)
+	if err != nil {
+		return run.Run{}, fmt.Errorf("authorize pack run: %w", err)
+	}
+
+	if current.TenantID != tenantID || current.ID != runID || current.DeletedAt != nil {
+		return run.Run{}, errs.NotFound("run")
+	}
+
+	return current, nil
+}
+
+// standOp tells a run that operates a stand instead of running a test.
+func standOp(row *run.Run) bool {
+	return row.Snapshot.Pack != nil && row.Snapshot.Pack.StandOp != nil
 }
 
 // loadRow reads a run's pinned release and test. It authorizes nothing:
@@ -97,6 +112,10 @@ func (s *Service) loadRow(ctx context.Context, row *run.Run) (snapshot, error) {
 	snap, err := decodeRun(row)
 	if err != nil {
 		return snapshot{}, err
+	}
+
+	if snap.input.Test == "" {
+		return snapshot{}, errs.NotFound("pack run").Because("pack_run_not_found")
 	}
 
 	release, test, err := s.pinned(ctx, row.TenantID, &snap.input)
@@ -115,8 +134,8 @@ func decodeRun(row *run.Run) (snapshot, error) {
 		return snapshot{}, limit("stored run exceeds read budget")
 	}
 
-	if err := json.Unmarshal(row.RunSpec, &snap.input); err != nil || snap.input.Test == "" ||
-		snap.input.Closure.SHA256 == "" {
+	if err := json.Unmarshal(row.RunSpec, &snap.input); err != nil ||
+		!standOp(row) && (snap.input.Test == "" || snap.input.Closure.SHA256 == "") {
 		return snapshot{}, errs.NotFound("pack run").Because("pack_run_not_found")
 	}
 

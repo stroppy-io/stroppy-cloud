@@ -133,7 +133,8 @@ load("@ui", "column", "tabs")
 warehouses = input.int("warehouses", min = 1, default = 1)
 measurement = input.duration("measurement", min = seconds(1), default = seconds(1))
 s_run = step("run", expected = lambda i: i.measurement)
-tps = measure("tps", unit = "reqps", better = "higher")
+# The live series of the rate is the platform's, as stroppy/std reads it.
+tps = measure("tps", unit = "reqps", better = "higher", series = metric("sum(stroppy_tps)"))
 latency = measure("latency", unit = "ms", better = "lower")
 report = file("report", kind = "json", schema = {"type": "object"})
 def stand(i, env):
@@ -241,9 +242,41 @@ func TestIntegrationStandPackageRunsKeepTheirStart(t *testing.T) {
 			} `json:"data"`
 		}
 		e.want(e.req(http.MethodGet, "/api/v1/t/"+slug+"/runs/"+run.ID+"/metrics:names", nil, "dev"), http.StatusOK, &metrics)
-		require.Len(t, metrics.Data, 1, "VictoriaMetrics holds the package fixture's platform series")
-		require.Equal(t, "stroppy_fixture_queue_depth", metrics.Data[0].Name)
-		require.Equal(t, "unknown", metrics.Data[0].Kind, "a rising gauge is not identified as a counter")
+		kinds := map[string]string{}
+		for _, m := range metrics.Data {
+			kinds[m.Name] = m.Kind
+		}
+		require.Equal(t, map[string]string{
+			"stroppy_fixture_queue_depth": "unknown", "stroppy_tps": "unknown", "stroppy_queries_per_second": "unknown",
+		}, kinds, "VictoriaMetrics holds the platform series; a rising gauge is not identified as a counter")
+
+		// The row's sparkline reads the live rate over the run, not the one
+		// recorded result.
+		var rows struct {
+			Runs map[string]struct {
+				Frames []struct {
+					Source struct {
+						Kind string `json:"kind"`
+					} `json:"source"`
+					Frames []struct {
+						Fields []struct {
+							Values []any `json:"values"`
+						} `json:"fields"`
+					} `json:"frames"`
+				} `json:"frames"`
+			} `json:"runs"`
+		}
+		e.want(e.req(http.MethodPost, "/api/v1/t/"+slug+"/runs:render",
+			map[string]any{"runs": []string{run.ID}, "surface": "row", "locale": "en"}, "dev"), http.StatusOK, &rows)
+		points := 0
+		for _, frame := range rows.Runs[run.ID].Frames {
+			if frame.Source.Kind == "measure_series" {
+				for _, f := range frame.Frames {
+					points += len(f.Fields[0].Values)
+				}
+			}
+		}
+		require.Greater(t, points, 1, "the row's series is the run's live rate")
 
 		var drawn struct{ Fn string }
 		seriesPath := "/api/v1/t/" + slug + "/runs/" + run.ID + "/metrics:series?name=stroppy_fixture_queue_depth"

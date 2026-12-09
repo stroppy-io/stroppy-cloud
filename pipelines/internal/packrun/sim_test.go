@@ -482,7 +482,7 @@ func TestSimulatedPackRun(t *testing.T) {
 				t.Helper()
 				failure := typedFailure(t, result)
 				require.Equal(t, spec.FailurePlatform, failure.Type)
-				require.Equal(t, FailServiceNotReady, failure.Key)
+				require.Equal(t, spec.FailServiceNotReady, failure.Key)
 				require.Equal(t, failure, result.Failure)
 				// The step never started.
 				require.False(t, s.hasEvent(StepStarted))
@@ -495,7 +495,7 @@ func TestSimulatedPackRun(t *testing.T) {
 				t.Helper()
 				failure := typedFailure(t, result)
 				require.Equal(t, spec.FailurePlatform, failure.Type)
-				require.Equal(t, FailClosure, failure.Key)
+				require.Equal(t, spec.FailClosure, failure.Key)
 				// Nothing was provisioned.
 				require.Empty(t, s.w.Resources())
 			},
@@ -547,7 +547,7 @@ func TestSimulatedPackRun(t *testing.T) {
 				t.Helper()
 				failure := typedFailure(t, result)
 				require.Equal(t, spec.FailureTimeout, failure.Type)
-				require.Equal(t, FailRunTimeout, failure.Key)
+				require.Equal(t, spec.FailRunTimeout, failure.Key)
 			},
 		},
 		{
@@ -583,7 +583,7 @@ func TestSimulatedPackRun(t *testing.T) {
 			check: func(t *testing.T, s *sim, result spec.PackResult, werr error) {
 				t.Helper()
 				failure := typedFailure(t, result)
-				require.Equal(t, FailRefused, failure.Key)
+				require.Equal(t, spec.FailRefused, failure.Key)
 				require.NotNil(t, failure.Refusal)
 				require.Equal(t, RefusalStandNotBound, failure.Refusal.Key)
 				require.Equal(t, failure.Refusal, result.Refusal)

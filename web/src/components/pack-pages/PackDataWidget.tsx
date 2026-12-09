@@ -214,11 +214,11 @@ export function PackDataWidget({
       // Over a set of runs a stat is a value per run with its difference
       // from the baseline's.
       if (compare) return <PackCompareStat widget={widget} compare={compare} texts={texts} />
+      if (compact) return <PackCompactStat series={series} />
       return <PackSeries kind="stat" series={series} height={height} />
     case 'sparkline':
       if (compare) return <PackSeries kind="sparkline" series={series} height={height} />
-      if (compact)
-        return <PackCompactSeries series={series} sparkline={widget.kind === 'sparkline'} />
+      if (compact) return <PackCompactLines series={series} />
 
       return series.length ? (
         <Stack direction="column" gap={1}>
@@ -282,15 +282,9 @@ function PackSeries({
   )
 }
 
-// A series in a cell of the run table: the line when there is one to draw,
-// then the measure's title and its last value. A single sample is no line.
-function PackCompactSeries({
-  series,
-  sparkline,
-}: {
-  series: ReturnType<typeof numericSeries>
-  sparkline: boolean
-}) {
+// A stat in a cell of the run table: each value under its title, the value
+// first to the eye.
+function PackCompactStat({ series }: { series: ReturnType<typeof numericSeries> }) {
   const { t } = useTranslation()
   const theme = useTheme2()
   const styles = useStyles2(compactStyles)
@@ -301,54 +295,70 @@ function PackCompactSeries({
       </Text>
     )
   }
-
-  const lines = sparkline ? series.filter(({ timeline }) => (timeline?.length ?? 0) > 1) : series
-  // A sparkline without a line says nothing in a cell: the stat beside it
-  // carries the value.
-  if (!lines.length) {
-    return sparkline ? null : (
-      <Text color="secondary" variant="bodySmall">
-        {t('runs.metrics.noData')}
-      </Text>
-    )
-  }
-
   return (
-    <Stack direction="column" gap={0.5}>
-      {lines.map(({ field, label, timeline }, i) => (
-        <div key={i} className={styles.series}>
-          {sparkline && timeline && (
-            <MetricSparkline frame={timeline} label={label} width={lineWidth} height={lineHeight} />
-          )}
-          <span className={styles.label}>{label}</span>
+    <div className={styles.stats}>
+      {series.map(({ field, label }, i) => (
+        <div key={i} className={styles.stat}>
+          <span className={styles.label} title={label}>
+            {label}
+          </span>
           <span className={styles.value}>{formattedValueToString(statValue(field, theme))}</span>
         </div>
       ))}
-    </Stack>
+    </div>
   )
 }
 
-const lineHeight = 20
-const lineWidth = 96
+// A sparkline in a cell of the run table: the line alone — the stat beside
+// it carries the value; its title names the measure and its last sample for
+// whoever reads the cell without the canvas. A single sample is no line.
+function PackCompactLines({ series }: { series: ReturnType<typeof numericSeries> }) {
+  const theme = useTheme2()
+  const styles = useStyles2(compactStyles)
+  const lines = series.filter(({ timeline }) => (timeline?.length ?? 0) > 1)
+  if (!lines.length) return null
+  return (
+    <div className={styles.lines}>
+      {lines.map(({ field, label, timeline }, i) =>
+        timeline ? (
+          <MetricSparkline
+            key={i}
+            frame={timeline}
+            label={`${label}: ${formattedValueToString(statValue(field, theme))}`}
+            width={lineWidth}
+            height={lineHeight}
+          />
+        ) : null
+      )}
+    </div>
+  )
+}
+
+const lineHeight = 28
+const lineWidth = 112
 
 const compactStyles = (theme: GrafanaTheme2) => ({
-  // One line: the line, the title, the value; a long title is cut, not wrapped.
-  series: css({
+  stats: css({
     display: 'flex',
-    alignItems: 'center',
-    columnGap: theme.spacing(1),
-    minWidth: 0,
-    whiteSpace: 'nowrap',
+    flexWrap: 'wrap',
+    columnGap: theme.spacing(2),
+    rowGap: theme.spacing(0.5),
   }),
+  // The title over the value; a long title is cut, not wrapped.
+  stat: css({ display: 'flex', flexDirection: 'column', minWidth: 0 }),
+  lines: css({ display: 'flex', flexDirection: 'column', gap: theme.spacing(0.5) }),
   label: css({
     color: theme.colors.text.secondary,
     fontSize: theme.typography.bodySmall.fontSize,
+    lineHeight: theme.typography.bodySmall.lineHeight,
     overflow: 'hidden',
     textOverflow: 'ellipsis',
+    whiteSpace: 'nowrap',
   }),
   value: css({
-    fontFamily: theme.typography.fontFamilyMonospace,
-    fontSize: theme.typography.bodySmall.fontSize,
+    fontSize: theme.typography.h5.fontSize,
+    fontWeight: theme.typography.fontWeightMedium,
+    lineHeight: theme.typography.h5.lineHeight,
     fontVariantNumeric: 'tabular-nums',
     whiteSpace: 'nowrap',
   }),

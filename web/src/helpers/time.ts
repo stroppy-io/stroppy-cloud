@@ -27,6 +27,13 @@ export function formatTime(iso: string | null | undefined): string {
   })
 }
 
+// formatClock is the hour and minute in the UI language: "15:33" or "3:33 PM",
+// never a 12-hour clock without its half of the day.
+export function formatClock(iso: string | null | undefined): string {
+  if (!iso) return '—'
+  return new Date(iso).toLocaleTimeString(i18n.language, { hour: '2-digit', minute: '2-digit' })
+}
+
 export function formatDate(iso: string | null | undefined): string {
   if (!iso) return '—'
   return new Date(iso).toLocaleDateString(i18n.language, { dateStyle: 'medium' })

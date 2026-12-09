@@ -19293,6 +19293,39 @@ func (s *OptPackPageLocalsStep) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
+// Encode encodes PackPlatformFailure as json.
+func (o OptPackPlatformFailure) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	e.Str(string(o.Value))
+}
+
+// Decode decodes PackPlatformFailure from json.
+func (o *OptPackPlatformFailure) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptPackPlatformFailure to nil")
+	}
+	o.Set = true
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptPackPlatformFailure) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptPackPlatformFailure) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode encodes PackQueryMeasureBetter as json.
 func (o OptPackQueryMeasureBetter) Encode(e *jx.Encoder) {
 	if !o.Set {
@@ -28975,6 +29008,72 @@ func (s *PackPinnedModuleFiles) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
+// Encode encodes PackPlatformFailure as json.
+func (s PackPlatformFailure) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes PackPlatformFailure from json.
+func (s *PackPlatformFailure) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode PackPlatformFailure to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch PackPlatformFailure(v) {
+	case PackPlatformFailureClosureUnavailable:
+		*s = PackPlatformFailureClosureUnavailable
+	case PackPlatformFailureEvaluationFailed:
+		*s = PackPlatformFailureEvaluationFailed
+	case PackPlatformFailureProvisionFailed:
+		*s = PackPlatformFailureProvisionFailed
+	case PackPlatformFailureMachineUnavailable:
+		*s = PackPlatformFailureMachineUnavailable
+	case PackPlatformFailureAgentLost:
+		*s = PackPlatformFailureAgentLost
+	case PackPlatformFailureDockerUnavailable:
+		*s = PackPlatformFailureDockerUnavailable
+	case PackPlatformFailureImagePullFailed:
+		*s = PackPlatformFailureImagePullFailed
+	case PackPlatformFailureDeployFailed:
+		*s = PackPlatformFailureDeployFailed
+	case PackPlatformFailureServiceNotReady:
+		*s = PackPlatformFailureServiceNotReady
+	case PackPlatformFailureLinkUnreachable:
+		*s = PackPlatformFailureLinkUnreachable
+	case PackPlatformFailureMetricsUnavailable:
+		*s = PackPlatformFailureMetricsUnavailable
+	case PackPlatformFailureRunTimeout:
+		*s = PackPlatformFailureRunTimeout
+	case PackPlatformFailureStepTimeout:
+		*s = PackPlatformFailureStepTimeout
+	case PackPlatformFailurePauseTimeout:
+		*s = PackPlatformFailurePauseTimeout
+	case PackPlatformFailureRefused:
+		*s = PackPlatformFailureRefused
+	default:
+		*s = PackPlatformFailure(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s PackPlatformFailure) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *PackPlatformFailure) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode implements json.Marshaler.
 func (s *PackPublishFile) Encode(e *jx.Encoder) {
 	e.ObjStart()
@@ -37836,6 +37935,12 @@ func (s *PackRunTimelineFailure) encodeFields(e *jx.Encoder) {
 		e.Str(s.Key)
 	}
 	{
+		if s.Platform.Set {
+			e.FieldStart("platform")
+			s.Platform.Encode(e)
+		}
+	}
+	{
 		if s.Step.Set {
 			e.FieldStart("step")
 			s.Step.Encode(e)
@@ -37855,12 +37960,13 @@ func (s *PackRunTimelineFailure) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfPackRunTimelineFailure = [5]string{
+var jsonFieldsNameOfPackRunTimelineFailure = [6]string{
 	0: "type",
 	1: "key",
-	2: "step",
-	3: "attempt",
-	4: "params",
+	2: "platform",
+	3: "step",
+	4: "attempt",
+	5: "params",
 }
 
 // Decode decodes PackRunTimelineFailure from json.
@@ -37893,6 +37999,16 @@ func (s *PackRunTimelineFailure) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"key\"")
+			}
+		case "platform":
+			if err := func() error {
+				s.Platform.Reset()
+				if err := s.Platform.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"platform\"")
 			}
 		case "step":
 			if err := func() error {

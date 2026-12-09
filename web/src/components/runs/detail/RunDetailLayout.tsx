@@ -243,7 +243,8 @@ export function RunDetailLayout({ id, children }: { id: string; children: ReactN
                 </Alert>
               </div>
             )}
-            {!isTerminal(run.status) && !run.queue && (
+            {/* A stand operation reports no phases: its overview says how far it got. */}
+            {!isTerminal(run.status) && !run.queue && !run.stand_op && (
               <div className={styles.progress}>
                 <RunProgress run={run} />
               </div>

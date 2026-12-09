@@ -12,25 +12,6 @@ import (
 	"github.com/stroppy-io/stroppy-cloud/pipelines/spec"
 )
 
-// Platform failure keys (the core's enum, §15).
-const (
-	FailClosure         = "closure_unavailable"
-	FailEval            = "evaluation_failed"
-	FailProvision       = "provision_failed"
-	FailMachine         = "machine_unavailable"
-	FailAgent           = "agent_lost"
-	FailDocker          = "docker_unavailable"
-	FailPull            = "image_pull_failed"
-	FailDeploy          = "deploy_failed"
-	FailServiceNotReady = "service_not_ready"
-	FailLink            = "link_unreachable"
-	FailMetrics         = "metrics_unavailable"
-	FailRunTimeout      = "run_timeout"
-	FailStepTimeout     = "step_timeout"
-	FailPauseTimeout    = "pause_timeout"
-	FailRefused         = "refused"
-)
-
 // FailureError is how a run ends with a typed failure: the workflow returns
 // the partial result and fails with it, so Graphene and the server read
 // the type, the key and the place.

@@ -172,7 +172,7 @@ func (r *run) refused(ctx pipeline.Context, key, field string, params map[string
 	events.Emit(ctx, RunRefused, events.Payload{wordKey: key, "field": field, "params": params})
 
 	return &FailureError{Failure: &spec.Failure{
-		Type: spec.FailurePlatform, Key: FailRefused, Params: params, Error: "refused: " + key, Refusal: r.refusal,
+		Type: spec.FailurePlatform, Key: spec.FailRefused, Params: params, Error: "refused: " + key, Refusal: r.refusal,
 	}}
 }
 
@@ -241,16 +241,16 @@ func machineOf(selector *abi.Selector, b *bind.Bound) string {
 func (r *run) provisionMachines(ctx pipeline.Context, loaded *loadedPack, bound *bound) error {
 	platforms, err := provision.Default().For(bound.run.Provider.Kind)
 	if err != nil {
-		return platform(FailProvision, err, "", nil)
+		return platform(spec.FailProvision, err, "", nil)
 	}
 
 	if err := r.resolveImages(ctx, bound.run); err != nil {
-		return platform(FailProvision, err, "", nil)
+		return platform(spec.FailProvision, err, "", nil)
 	}
 
 	shared, err := r.checkProviderConfig(ctx, bound.run)
 	if err != nil {
-		return platform(FailProvision, err, "", nil)
+		return platform(spec.FailProvision, err, "", nil)
 	}
 
 	k8s := k8slib.NewClientInCluster(platforms.Scheme())
@@ -270,7 +270,7 @@ func (r *run) provisionMachines(ctx pipeline.Context, loaded *loadedPack, bound 
 
 	infra, err := platforms.Provision(ctx, k8s, *bound.run, agents, shared)
 	if err != nil {
-		return platform(FailProvision, err, "", nil)
+		return platform(spec.FailProvision, err, "", nil)
 	}
 
 	r.infra = &infra
@@ -400,7 +400,7 @@ func (r *run) waitMachines(ctx pipeline.Context, infra provision.Infra) error {
 	}
 
 	if err := parallel(ctx, names, fns); err != nil {
-		return platform(FailMachine, err, "", nil)
+		return platform(spec.FailMachine, err, "", nil)
 	}
 
 	return nil
@@ -448,7 +448,7 @@ func (r *run) outputs(
 		if provisioned := infra.Machines[machine.Name]; provisioned != nil {
 			info, err := provisioned.TryReady(ctx)
 			if err != nil {
-				return platform(FailMachine, err, "", map[string]string{wordMachine: machine.Name})
+				return platform(spec.FailMachine, err, "", map[string]string{wordMachine: machine.Name})
 			}
 
 			machine.Value.IP = info.PrivateIP
@@ -465,7 +465,7 @@ func (r *run) outputs(
 
 	profile, err := spec.YandexProfileOf(bound.run.Provider.Settings)
 	if err != nil {
-		return platform(FailProvision, err, "", nil)
+		return platform(spec.FailProvision, err, "", nil)
 	}
 
 	for _, resource := range bound.Stand.Resources {
@@ -486,7 +486,7 @@ func (r *run) outputs(
 
 			live, err := handle.TryReady(ctx)
 			if err != nil {
-				return platform(FailProvision, err, "", map[string]string{"resource": declared.Key})
+				return platform(spec.FailProvision, err, "", map[string]string{"resource": declared.Key})
 			}
 
 			object.SetAttrs(starlark.StringDict{
@@ -496,7 +496,7 @@ func (r *run) outputs(
 		case yandex.TYDBServerless, yandex.TYDBDedicated:
 			endpoint, err := infra.ManagedEndpoint(ctx)
 			if err != nil {
-				return platform(FailProvision, err, "", map[string]string{"resource": resource.Key})
+				return platform(spec.FailProvision, err, "", map[string]string{"resource": resource.Key})
 			}
 
 			object.SetAttrs(starlark.StringDict{"endpoint": starlark.String(endpoint)})

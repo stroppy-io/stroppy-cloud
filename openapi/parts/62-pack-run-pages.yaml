@@ -225,12 +225,37 @@ components:
       properties:
         type: { type: string, enum: [platform, package, test, tool, timeout, canceled] }
         key: { type: string }
+        platform: { $ref: '#/components/schemas/PackPlatformFailure' }
         step: { type: string }
         attempt: { type: integer }
         params:
           type: object
           additionalProperties: { type: string }
-          description: What the failure's declaration names; the package's text fills its placeholders with them.
+          description: >-
+            What the failure's declaration names, the package's text fills its placeholders with them;
+            a platform failure (its key in PackPlatformFailure) carries the platform's own: the machine,
+            image, service, resource, measure, path or link it failed on.
+    PackPlatformFailure:
+      type: string
+      description: >-
+        The key of a failure the platform itself raises (pipelines/spec.PlatformFailures equals this
+        enum); a failure of another key is the package's or the test's own. The UI shows its own text.
+      enum:
+        - closure_unavailable
+        - evaluation_failed
+        - provision_failed
+        - machine_unavailable
+        - agent_lost
+        - docker_unavailable
+        - image_pull_failed
+        - deploy_failed
+        - service_not_ready
+        - link_unreachable
+        - metrics_unavailable
+        - run_timeout
+        - step_timeout
+        - pause_timeout
+        - refused
     PackRunTimelineRefusal:
       type: object
       required: [key]

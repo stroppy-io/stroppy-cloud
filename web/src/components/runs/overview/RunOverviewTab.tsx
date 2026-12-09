@@ -1,13 +1,16 @@
+import { packRunQueries } from '@api/queries/pack-runs'
 import { runQueries } from '@api/queries/runs'
 import type { Run, RunOverview } from '@api/types'
 import { AppLink } from '@app/AppLink'
 import { ErrorState } from '@app/ErrorState'
 import { SectionTitle } from '@app/PageHeader'
+import { KeyValueList } from '@components/KeyValueList'
 import { RelativeTime } from '@components/RelativeTime'
 import { ErrorsPanel, LatencyPanel } from '@components/report/RunResultPanels'
 import { RunSetup } from '@components/report/RunSetup'
 import { headlineLatency, type ResultSegment } from '@components/report/segment-metrics'
 import { PackRunPage } from '@components/runs/detail/PackRunPage'
+import { PackRunTimeline } from '@components/runs/detail/PackRunTimeline'
 import type { PackResultsSearch } from '@components/runs/detail/pack-run-view'
 import { TopologyMini } from '@components/runs/topology/TopologyView'
 import { StatusBadge } from '@components/StatusBadge'
@@ -173,11 +176,14 @@ export function RunOverviewTab({
   if (ov.isPending) return <LoadingPlaceholder text={t('common.misc.loading')} />
   if (ov.isError) return <ErrorState error={ov.error} onRetry={() => void ov.refetch()} compact />
   const o = ov.data
+  // A legacy run carries the old workload report; a package run and a stand
+  // operation carry none.
+  const legacy = !run.pack && !run.stand_op
 
   return (
     <div className={styles.grid}>
       <div className={styles.main}>
-        {o.source !== 'live' && !terminal && (
+        {o.source !== 'live' && !terminal && !run.stand_op && (
           <Alert
             severity={o.source === 'synthetic' ? 'info' : 'warning'}
             title={t(`runs.overview.source.${o.source}Title`)}
@@ -236,10 +242,11 @@ export function RunOverviewTab({
             onStepWindow={(window) => onSearchChange(window)}
           />
         )}
-        {/* The panels below read the legacy workload report; a package run has none. */}
-        {!run.pack && <ResultStats run={run} />}
-        {!run.pack && <RunActivity run={run} />}
-        {!run.pack && (
+        {run.stand_op && <StandOpSummary run={run} op={run.stand_op} slug={slug} />}
+        {run.stand_op && !run.pack && <StandOpTimeline slug={slug} id={id} terminal={terminal} />}
+        {legacy && <ResultStats run={run} />}
+        {legacy && <RunActivity run={run} />}
+        {legacy && (
           <section className={styles.panel}>
             <LatencyPanel segments={run.result?.segments as ResultSegment[] | undefined} />
             <ErrorsPanel
@@ -271,7 +278,7 @@ export function RunOverviewTab({
           </section>
         )}
         {o.connectivity && <ConnectivityPanel runId={run.id} check={o.connectivity} />}
-        {(!run.pack ||
+        {(legacy ||
           o.phases.some((phase) => phase.steps?.some((step) => (step.attempt ?? 0) > 1))) && (
           <section className={styles.panel}>
             <Stack direction="column" gap={2}>
@@ -302,20 +309,22 @@ export function RunOverviewTab({
             </Stack>
           </section>
         )}
-        <section>
-          <Stack direction="column" gap={1}>
-            <SectionTitle
-              right={
-                <AppLink to="/t/$slug/runs/$id/topology" params={{ slug, id: run.id }}>
-                  {t('runs.tabs.topology')}
-                </AppLink>
-              }
-            >
-              {t('runs.topology.title')}
-            </SectionTitle>
-            <TopologyMini id={run.id} height={280} />
-          </Stack>
-        </section>
+        {(!run.stand_op || o.machines.length > 0) && (
+          <section>
+            <Stack direction="column" gap={1}>
+              <SectionTitle
+                right={
+                  <AppLink to="/t/$slug/runs/$id/topology" params={{ slug, id: run.id }}>
+                    {t('runs.tabs.topology')}
+                  </AppLink>
+                }
+              >
+                {t('runs.topology.title')}
+              </SectionTitle>
+              <TopologyMini id={run.id} height={280} />
+            </Stack>
+          </section>
+        )}
         {(o.workload_segments?.length ?? 0) > 0 && (
           <Stack direction="column" gap={1}>
             <SectionTitle
@@ -334,37 +343,41 @@ export function RunOverviewTab({
             </div>
           </Stack>
         )}
-        <Stack direction="column" gap={1}>
-          <SectionTitle
-            right={
-              <Text color="secondary" variant="bodySmall">
-                {t('runs.overview.components.count', { count: o.components.length })}
-              </Text>
-            }
-          >
-            {t('runs.overview.components.title')}
-          </SectionTitle>
-          <div className={styles.section}>
-            <ComponentsTable components={o.components} />
-          </div>
-        </Stack>
-        <Stack direction="column" gap={1}>
-          <SectionTitle
-            right={
-              <Text color="secondary" variant="bodySmall">
-                {t('runs.overview.machines.online', {
-                  online: o.machines.filter((m) => m.presence === 'online').length,
-                  total: o.machines.length,
-                })}
-              </Text>
-            }
-          >
-            {t('runs.overview.machines.title')}
-          </SectionTitle>
-          <div className={styles.section}>
-            <MachinesTable machines={o.machines} />
-          </div>
-        </Stack>
+        {(legacy || o.components.length > 0) && (
+          <Stack direction="column" gap={1}>
+            <SectionTitle
+              right={
+                <Text color="secondary" variant="bodySmall">
+                  {t('runs.overview.components.count', { count: o.components.length })}
+                </Text>
+              }
+            >
+              {t('runs.overview.components.title')}
+            </SectionTitle>
+            <div className={styles.section}>
+              <ComponentsTable components={o.components} />
+            </div>
+          </Stack>
+        )}
+        {(!run.stand_op || o.machines.length > 0) && (
+          <Stack direction="column" gap={1}>
+            <SectionTitle
+              right={
+                <Text color="secondary" variant="bodySmall">
+                  {t('runs.overview.machines.online', {
+                    online: o.machines.filter((m) => m.presence === 'online').length,
+                    total: o.machines.length,
+                  })}
+                </Text>
+              }
+            >
+              {t('runs.overview.machines.title')}
+            </SectionTitle>
+            <div className={styles.section}>
+              <MachinesTable machines={o.machines} />
+            </div>
+          </Stack>
+        )}
       </div>
       <aside className={styles.side}>
         <RunSidebar
@@ -374,5 +387,63 @@ export function RunOverviewTab({
         />
       </aside>
     </div>
+  )
+}
+
+// A stand operation's own record: why it failed and the platform phases it
+// went through, when it has either; an enrollment that went well has none.
+function StandOpTimeline({ slug, id, terminal }: { slug: string; id: string; terminal: boolean }) {
+  const styles = useStyles2(getStyles)
+  const timeline = useQuery({
+    ...packRunQueries.timeline(slug, id, terminal),
+    refetchInterval: terminal ? false : 10_000,
+  })
+  const data = timeline.data
+  if (data && !data.failure && !data.refusal && !data.phases.length && !data.alerts?.length)
+    return null
+  return (
+    <section className={styles.panel}>
+      <PackRunTimeline slug={slug} id={id} terminal={terminal} phases steps={false} />
+    </section>
+  )
+}
+
+// What a stand operation works on: the stand and the machines it takes, and
+// once it went well, what came of it.
+function StandOpSummary({
+  run,
+  op,
+  slug,
+}: {
+  run: Run
+  op: NonNullable<Run['stand_op']>
+  slug: string
+}) {
+  const styles = useStyles2(getStyles)
+  const { t } = useTranslation()
+  return (
+    <section className={styles.panel}>
+      <Stack direction="column" gap={1}>
+        <KeyValueList
+          title={t(`stands.opKind.${op.kind}`)}
+          items={[
+            {
+              label: t('stands.op.stand'),
+              value: (
+                <AppLink to="/t/$slug/stands" params={{ slug }} search={{ q: op.stand }}>
+                  {op.stand}
+                </AppLink>
+              ),
+            },
+            ...(op.machines?.length
+              ? [{ label: t('stands.op.machines'), value: op.machines.join(', ') }]
+              : []),
+          ]}
+        />
+        {run.status === 'completed' && (
+          <Text color="success">{t(`stands.op.done.${op.kind}`)}</Text>
+        )}
+      </Stack>
+    </section>
   )
 }

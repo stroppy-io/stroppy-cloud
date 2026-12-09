@@ -196,3 +196,28 @@ func TestPackStepProgressIgnoresPreviousStep(t *testing.T) {
 		t.Fatalf("new step inherited a stale or invalid sample: %+v", measure)
 	}
 }
+
+// A kept stand's event names its keep time when the pipeline reports one,
+// and nothing dangling when it does not.
+func TestStandKeptTitle(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		name    string
+		payload map[string]any
+		want    string
+	}{
+		{"with a keep time", map[string]any{"keep": "2h0m0s"}, "Stand kept for 2h0m0s"},
+		{"without one", map[string]any{}, "Stand kept"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			var st run.State
+			out := st.Apply(run.StatusRunning, note(1, "stand.kept", tc.payload))
+			if out.Timeline == nil || out.Timeline.Title != tc.want {
+				t.Fatalf("title: %+v", out.Timeline)
+			}
+		})
+	}
+}

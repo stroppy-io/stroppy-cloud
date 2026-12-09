@@ -3,6 +3,7 @@ package packpages
 import (
 	"context"
 	"maps"
+	"slices"
 	"time"
 
 	"github.com/google/uuid"
@@ -102,10 +103,14 @@ type ActivityWindow struct {
 }
 
 // Failure is a safe projection of the pipeline's failure: of its parameters
-// only those the test's declaration names — the ones its text fills.
+// only those the test's declaration names — the ones its text fills — or,
+// for a failure the platform raised, the platform's own.
 type Failure struct {
-	Type    string            `json:"type"`
-	Key     string            `json:"key"`
+	Type string `json:"type"`
+	Key  string `json:"key"`
+	// Platform is the key when the platform raised the failure: the SPA owns
+	// its text.
+	Platform string            `json:"platform,omitempty"`
 	Params  map[string]string `json:"params,omitempty"`
 	Step    string            `json:"step,omitempty"`
 	Attempt int               `json:"attempt,omitempty"`
@@ -133,7 +138,22 @@ func (s *Service) Timeline(ctx context.Context, actor auth.Actor, tenantID, id u
 	ctx, cancel := context.WithTimeout(ctx, readTimeout)
 	defer cancel()
 
-	snap, err := s.load(ctx, actor, tenantID, id)
+	current, err := s.authorized(ctx, actor, tenantID, id)
+	if err != nil {
+		return TimelinePage{}, err
+	}
+
+	snap, err := decodeRun(&current)
+	if err != nil {
+		return TimelinePage{}, err
+	}
+
+	// An enrollment pins no test: its timeline is the platform's alone.
+	if snap.input.Test == "" {
+		return timelineOf(&snap.output, nil, current.State.Phases), nil
+	}
+
+	snap, err = s.loadRow(ctx, &current)
 	if err != nil {
 		return TimelinePage{}, err
 	}
@@ -153,6 +173,10 @@ func timelineOf(result *spec.PackResult, test *abi.TestManifest, phases []run.Ph
 		page.Failure = &Failure{
 			Type: failure.Type, Key: failure.Key, Step: failure.Step, Attempt: failure.Attempt,
 			Params: declaredParams(failureDecls(test), failure.Key, failure.Params),
+		}
+
+		if platformRaised(failure) {
+			page.Failure.Platform, page.Failure.Params = failure.Key, maps.Clone(failure.Params)
 		}
 
 		if refusal := failure.Refusal; refusal != nil {
@@ -235,4 +259,11 @@ func phaseWindows(phases []run.PhaseState) []PhaseWindow {
 	}
 
 	return out
+}
+
+// platformRaised tells a failure the platform raised from a test's or a
+// tool's: only those two carry the test's own keys.
+func platformRaised(failure *spec.Failure) bool {
+	return failure.Type != spec.FailureTest && failure.Type != spec.FailureTool &&
+		slices.Contains(spec.PlatformFailures(), failure.Key)
 }

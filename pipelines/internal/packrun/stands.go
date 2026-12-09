@@ -171,7 +171,7 @@ func (r *run) enrollOnly(ctx pipeline.Context) (spec.PackResult, error) {
 
 	for _, handle := range handles {
 		if _, err := handle.TryReady(ctx); err != nil {
-			return r.endWith(ctx, platform(FailAgent, err, "", nil))
+			return r.endWith(ctx, platform(spec.FailAgent, err, "", nil))
 		}
 
 		pipeline.ToStand(ctx, handle, pipeline.OnStand(r.standID()))

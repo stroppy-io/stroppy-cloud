@@ -13013,6 +13013,52 @@ func (o OptPackPageLocalsStep) Or(d PackPageLocalsStep) PackPageLocalsStep {
 	return d
 }
 
+// NewOptPackPlatformFailure returns new OptPackPlatformFailure with value set to v.
+func NewOptPackPlatformFailure(v PackPlatformFailure) OptPackPlatformFailure {
+	return OptPackPlatformFailure{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptPackPlatformFailure is optional PackPlatformFailure.
+type OptPackPlatformFailure struct {
+	Value PackPlatformFailure
+	Set   bool
+}
+
+// IsSet returns true if OptPackPlatformFailure was set.
+func (o OptPackPlatformFailure) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptPackPlatformFailure) Reset() {
+	var v PackPlatformFailure
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptPackPlatformFailure) SetTo(v PackPlatformFailure) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptPackPlatformFailure) Get() (v PackPlatformFailure, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptPackPlatformFailure) Or(d PackPlatformFailure) PackPlatformFailure {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptPackQueryMeasureBetter returns new OptPackQueryMeasureBetter with value set to v.
 func NewOptPackQueryMeasureBetter(v PackQueryMeasureBetter) OptPackQueryMeasureBetter {
 	return OptPackQueryMeasureBetter{
@@ -20662,6 +20708,143 @@ func (s *PackPinnedModuleFiles) init() PackPinnedModuleFiles {
 	return m
 }
 
+// The key of a failure the platform itself raises (pipelines/spec.PlatformFailures equals this enum);
+//
+//	a failure of another key is the package's or the test's own. The UI shows its own text.
+//
+// Ref: #/components/schemas/PackPlatformFailure
+type PackPlatformFailure string
+
+const (
+	PackPlatformFailureClosureUnavailable PackPlatformFailure = "closure_unavailable"
+	PackPlatformFailureEvaluationFailed   PackPlatformFailure = "evaluation_failed"
+	PackPlatformFailureProvisionFailed    PackPlatformFailure = "provision_failed"
+	PackPlatformFailureMachineUnavailable PackPlatformFailure = "machine_unavailable"
+	PackPlatformFailureAgentLost          PackPlatformFailure = "agent_lost"
+	PackPlatformFailureDockerUnavailable  PackPlatformFailure = "docker_unavailable"
+	PackPlatformFailureImagePullFailed    PackPlatformFailure = "image_pull_failed"
+	PackPlatformFailureDeployFailed       PackPlatformFailure = "deploy_failed"
+	PackPlatformFailureServiceNotReady    PackPlatformFailure = "service_not_ready"
+	PackPlatformFailureLinkUnreachable    PackPlatformFailure = "link_unreachable"
+	PackPlatformFailureMetricsUnavailable PackPlatformFailure = "metrics_unavailable"
+	PackPlatformFailureRunTimeout         PackPlatformFailure = "run_timeout"
+	PackPlatformFailureStepTimeout        PackPlatformFailure = "step_timeout"
+	PackPlatformFailurePauseTimeout       PackPlatformFailure = "pause_timeout"
+	PackPlatformFailureRefused            PackPlatformFailure = "refused"
+)
+
+// AllValues returns all PackPlatformFailure values.
+func (PackPlatformFailure) AllValues() []PackPlatformFailure {
+	return []PackPlatformFailure{
+		PackPlatformFailureClosureUnavailable,
+		PackPlatformFailureEvaluationFailed,
+		PackPlatformFailureProvisionFailed,
+		PackPlatformFailureMachineUnavailable,
+		PackPlatformFailureAgentLost,
+		PackPlatformFailureDockerUnavailable,
+		PackPlatformFailureImagePullFailed,
+		PackPlatformFailureDeployFailed,
+		PackPlatformFailureServiceNotReady,
+		PackPlatformFailureLinkUnreachable,
+		PackPlatformFailureMetricsUnavailable,
+		PackPlatformFailureRunTimeout,
+		PackPlatformFailureStepTimeout,
+		PackPlatformFailurePauseTimeout,
+		PackPlatformFailureRefused,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s PackPlatformFailure) MarshalText() ([]byte, error) {
+	switch s {
+	case PackPlatformFailureClosureUnavailable:
+		return []byte(s), nil
+	case PackPlatformFailureEvaluationFailed:
+		return []byte(s), nil
+	case PackPlatformFailureProvisionFailed:
+		return []byte(s), nil
+	case PackPlatformFailureMachineUnavailable:
+		return []byte(s), nil
+	case PackPlatformFailureAgentLost:
+		return []byte(s), nil
+	case PackPlatformFailureDockerUnavailable:
+		return []byte(s), nil
+	case PackPlatformFailureImagePullFailed:
+		return []byte(s), nil
+	case PackPlatformFailureDeployFailed:
+		return []byte(s), nil
+	case PackPlatformFailureServiceNotReady:
+		return []byte(s), nil
+	case PackPlatformFailureLinkUnreachable:
+		return []byte(s), nil
+	case PackPlatformFailureMetricsUnavailable:
+		return []byte(s), nil
+	case PackPlatformFailureRunTimeout:
+		return []byte(s), nil
+	case PackPlatformFailureStepTimeout:
+		return []byte(s), nil
+	case PackPlatformFailurePauseTimeout:
+		return []byte(s), nil
+	case PackPlatformFailureRefused:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *PackPlatformFailure) UnmarshalText(data []byte) error {
+	switch PackPlatformFailure(data) {
+	case PackPlatformFailureClosureUnavailable:
+		*s = PackPlatformFailureClosureUnavailable
+		return nil
+	case PackPlatformFailureEvaluationFailed:
+		*s = PackPlatformFailureEvaluationFailed
+		return nil
+	case PackPlatformFailureProvisionFailed:
+		*s = PackPlatformFailureProvisionFailed
+		return nil
+	case PackPlatformFailureMachineUnavailable:
+		*s = PackPlatformFailureMachineUnavailable
+		return nil
+	case PackPlatformFailureAgentLost:
+		*s = PackPlatformFailureAgentLost
+		return nil
+	case PackPlatformFailureDockerUnavailable:
+		*s = PackPlatformFailureDockerUnavailable
+		return nil
+	case PackPlatformFailureImagePullFailed:
+		*s = PackPlatformFailureImagePullFailed
+		return nil
+	case PackPlatformFailureDeployFailed:
+		*s = PackPlatformFailureDeployFailed
+		return nil
+	case PackPlatformFailureServiceNotReady:
+		*s = PackPlatformFailureServiceNotReady
+		return nil
+	case PackPlatformFailureLinkUnreachable:
+		*s = PackPlatformFailureLinkUnreachable
+		return nil
+	case PackPlatformFailureMetricsUnavailable:
+		*s = PackPlatformFailureMetricsUnavailable
+		return nil
+	case PackPlatformFailureRunTimeout:
+		*s = PackPlatformFailureRunTimeout
+		return nil
+	case PackPlatformFailureStepTimeout:
+		*s = PackPlatformFailureStepTimeout
+		return nil
+	case PackPlatformFailurePauseTimeout:
+		*s = PackPlatformFailurePauseTimeout
+		return nil
+	case PackPlatformFailureRefused:
+		*s = PackPlatformFailureRefused
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 // Ref: #/components/schemas/PackPublishFile
 type PackPublishFile struct {
 	SHA256 string `json:"sha256"`
@@ -24041,11 +24224,14 @@ func (s *PackRunTimeline) SetRefusal(val OptPackRunTimelineRefusal) {
 
 // Ref: #/components/schemas/PackRunTimelineFailure
 type PackRunTimelineFailure struct {
-	Type    PackRunTimelineFailureType `json:"type"`
-	Key     string                     `json:"key"`
-	Step    OptString                  `json:"step"`
-	Attempt OptInt                     `json:"attempt"`
-	// What the failure's declaration names; the package's text fills its placeholders with them.
+	Type     PackRunTimelineFailureType `json:"type"`
+	Key      string                     `json:"key"`
+	Platform OptPackPlatformFailure     `json:"platform"`
+	Step     OptString                  `json:"step"`
+	Attempt  OptInt                     `json:"attempt"`
+	// What the failure's declaration names, the package's text fills its placeholders with them; a
+	// platform failure (its key in PackPlatformFailure) carries the platform's own: the machine, image,
+	// service, resource, measure, path or link it failed on.
 	Params OptPackRunTimelineFailureParams `json:"params"`
 }
 
@@ -24057,6 +24243,11 @@ func (s *PackRunTimelineFailure) GetType() PackRunTimelineFailureType {
 // GetKey returns the value of Key.
 func (s *PackRunTimelineFailure) GetKey() string {
 	return s.Key
+}
+
+// GetPlatform returns the value of Platform.
+func (s *PackRunTimelineFailure) GetPlatform() OptPackPlatformFailure {
+	return s.Platform
 }
 
 // GetStep returns the value of Step.
@@ -24084,6 +24275,11 @@ func (s *PackRunTimelineFailure) SetKey(val string) {
 	s.Key = val
 }
 
+// SetPlatform sets the value of Platform.
+func (s *PackRunTimelineFailure) SetPlatform(val OptPackPlatformFailure) {
+	s.Platform = val
+}
+
 // SetStep sets the value of Step.
 func (s *PackRunTimelineFailure) SetStep(val OptString) {
 	s.Step = val
@@ -24099,7 +24295,9 @@ func (s *PackRunTimelineFailure) SetParams(val OptPackRunTimelineFailureParams) 
 	s.Params = val
 }
 
-// What the failure's declaration names; the package's text fills its placeholders with them.
+// What the failure's declaration names, the package's text fills its placeholders with them; a
+// platform failure (its key in PackPlatformFailure) carries the platform's own: the machine, image,
+// service, resource, measure, path or link it failed on.
 type PackRunTimelineFailureParams map[string]string
 
 func (s *PackRunTimelineFailureParams) init() PackRunTimelineFailureParams {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import ru from '../../../packs/stroppy/postgres-tpcc@v0/locales/ru.json'
 import { encodeBase64 } from './base64'
-import { fillText, releaseTexts } from './pack-texts'
+import { fillText, packFailureText, releaseTexts } from './pack-texts'
 
 const file = (text: string) => ({ sha256: 'hash', content: encodeBase64(text) })
 describe('release dictionary', () => {
@@ -46,5 +46,42 @@ describe('a package text with placeholders', () => {
   it('leaves a text without placeholders and a number as it is', () => {
     expect(fillText('Replica lag above 5 s', { lag: '1' })).toBe('Replica lag above 5 s')
     expect(fillText('{n} rows', { n: 42 })).toBe('42 rows')
+  })
+})
+
+describe('packFailureText', () => {
+  const t = (key: string) => `<${key}>`
+  it.each([
+    [
+      'a platform failure in its own words, with the places it names',
+      {
+        key: 'image_pull_failed',
+        platform: 'image_pull_failed' as const,
+        params: { machine: 'db-1', image: 'pg:17' },
+      },
+      {
+        title: '<runs.pack.platformFailure.image_pull_failed>',
+        detail: 'image: pg:17 · machine: db-1',
+      },
+    ],
+    [
+      'a platform failure naming no place',
+      { key: 'run_timeout', platform: 'run_timeout' as const },
+      { title: '<runs.pack.platformFailure.run_timeout>', detail: undefined },
+    ],
+    [
+      "a test's failure in the package's text",
+      { key: 'report_missing', params: { file: 'r.json' } },
+      { title: 'No report r.json' },
+    ],
+    [
+      'a failure the package does not name',
+      { key: 'stroppy exited 1' },
+      { title: 'stroppy exited 1' },
+    ],
+  ])('%s', (_, failure, want) => {
+    expect(packFailureText(failure, { 'failures.report_missing': 'No report {file}' }, t)).toEqual(
+      want
+    )
   })
 })

@@ -6152,6 +6152,43 @@ func (s *PackPackage) Validate() error {
 	return nil
 }
 
+func (s PackPlatformFailure) Validate() error {
+	switch s {
+	case "closure_unavailable":
+		return nil
+	case "evaluation_failed":
+		return nil
+	case "provision_failed":
+		return nil
+	case "machine_unavailable":
+		return nil
+	case "agent_lost":
+		return nil
+	case "docker_unavailable":
+		return nil
+	case "image_pull_failed":
+		return nil
+	case "deploy_failed":
+		return nil
+	case "service_not_ready":
+		return nil
+	case "link_unreachable":
+		return nil
+	case "metrics_unavailable":
+		return nil
+	case "run_timeout":
+		return nil
+	case "step_timeout":
+		return nil
+	case "pause_timeout":
+		return nil
+	case "refused":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
 func (s *PackPublishResult) Validate() error {
 	if s == nil {
 		return validate.ErrNilPointer
@@ -8153,6 +8190,24 @@ func (s *PackRunTimelineFailure) Validate() error {
 	}(); err != nil {
 		failures = append(failures, validate.FieldError{
 			Name:  "type",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if value, ok := s.Platform.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "platform",
 			Error: err,
 		})
 	}

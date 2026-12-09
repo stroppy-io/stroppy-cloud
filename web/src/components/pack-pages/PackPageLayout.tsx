@@ -13,7 +13,7 @@ interface Props {
   onSelect: (next: PageTabs) => void
   title: (kind: 'section' | 'tab', key: string) => string
   leaf: (widget: Schemas['PackWidget'], path: string) => ReactNode
-  // compact: a cell of the run table — a grid there is one column wide.
+  // compact: a cell of the run table — a grid there is one line.
   compact?: boolean
 }
 
@@ -34,7 +34,15 @@ const stylesOf = (theme: GrafanaTheme2) => ({
       'repeat(auto-fit, minmax(min(100%, max(var(--cell), var(--column, 0px))), 1fr))',
     '& > *': { minWidth: 0 },
   }),
-  compact: css({ gridTemplateColumns: 'minmax(0, 1fr)' }),
+  // A grid in a cell of the run table is one line: the value beside its
+  // sparkline, as the row is read across.
+  compact: css({
+    display: 'flex',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    columnGap: theme.spacing(2),
+    rowGap: theme.spacing(1),
+  }),
 })
 
 // Only the selected tab mounts. The router owns the selections; the release's

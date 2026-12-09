@@ -493,7 +493,7 @@ func packRow(actor auth.Actor, tenantID uuid.UUID, input *packrun.Input, validat
 		Status: StatusPending, Phase: PhaseQueued, Trigger: trigger, AuthorID: authorOf(actor), RatingTenant: ratingTenant,
 		ScheduleID: opts.ScheduleID, ParentRunID: opts.ParentRunID, SuiteRunID: opts.SuiteRunID, CellID: opts.CellID,
 		Keep: keep, RunSpec: raw, CreatedAt: now, UpdatedAt: now, State: NewState(nil, nil),
-		Labels: map[string]string{"stroppy.io/tenant": input.Run.Tenant},
+		Labels: map[string]string{},
 		Snapshot: Snapshot{
 			ProviderProfile: profile, ProviderKind: string(input.Profile.Kind), Keep: keep.String(),
 			Pack: &PackSnapshot{

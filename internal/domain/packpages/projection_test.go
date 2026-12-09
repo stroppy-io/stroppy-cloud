@@ -55,6 +55,7 @@ func TestTimelineKeepsDeclaredParamsOnly(t *testing.T) {
 
 		require.Equal(t, &Refusal{Key: "disk_too_small", Field: "warehouses"}, page.Refusal)
 		require.Empty(t, page.Failure.Params)
+		require.Equal(t, "refused", page.Failure.Platform)
 	})
 
 	t.Run("a failure the test does not declare", func(t *testing.T) {
@@ -66,4 +67,42 @@ func TestTimelineKeepsDeclaredParamsOnly(t *testing.T) {
 
 		require.Equal(t, &Failure{Type: "tool", Key: "stroppy exited 1"}, page.Failure)
 	})
+}
+
+// A failure the platform raises is marked as the platform's, whatever its
+// type, and keeps the platform's own parameters — the machine, image or link
+// it failed on, which its text names. A test's failure of the same key is the
+// test's.
+func TestTimelineMarksPlatformFailures(t *testing.T) {
+	t.Parallel()
+
+	test := &abi.TestManifest{Failures: []abi.KeyedM{{Key: "deploy_failed"}}}
+	for _, tc := range []struct {
+		name    string
+		failure spec.Failure
+		want    Failure
+	}{
+		{
+			"a machine the platform lost",
+			spec.Failure{Type: "platform", Key: "machine_unavailable", Params: map[string]string{"machine": "db-1"}},
+			Failure{Type: "platform", Key: "machine_unavailable", Platform: "machine_unavailable", Params: map[string]string{"machine": "db-1"}},
+		},
+		{
+			"a step over its time",
+			spec.Failure{Type: "timeout", Key: "step_timeout", Step: "load"},
+			Failure{Type: "timeout", Key: "step_timeout", Platform: "step_timeout", Step: "load"},
+		},
+		{
+			"a test's failure of a platform key",
+			spec.Failure{Type: "test", Key: "deploy_failed", Params: map[string]string{"machine": "db-1"}},
+			Failure{Type: "test", Key: "deploy_failed"},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			page := timelineOf(&spec.PackResult{Failure: &tc.failure}, test, nil)
+			require.Equal(t, &tc.want, page.Failure)
+		})
+	}
 }

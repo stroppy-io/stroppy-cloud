@@ -408,7 +408,7 @@ func (r *run) deploy(ctx pipeline.Context) error {
 		})
 
 		if err := r.hostSettings(ctx); err != nil {
-			return platform(FailDeploy, err, "", nil)
+			return platform(spec.FailDeploy, err, "", nil)
 		}
 
 		if err := r.prepareMachines(ctx); err != nil {
@@ -418,7 +418,7 @@ func (r *run) deploy(ctx pipeline.Context) error {
 		r.bandwidth(ctx)
 
 		if err := r.prepareSSH(ctx); err != nil {
-			return platform(FailDeploy, err, "", nil)
+			return platform(spec.FailDeploy, err, "", nil)
 		}
 
 		if err := r.containers(ctx); err != nil {
@@ -487,7 +487,7 @@ func (r *run) resolveHostValues(loaded *loadedPack, bound *bound) error {
 
 		for _, machine := range r.machinesOf(setting.On) {
 			if machine == nil {
-				return platform(FailDeploy, errMachineNotBound, "", map[string]string{"kind": setting.Kind})
+				return platform(spec.FailDeploy, errMachineNotBound, "", map[string]string{"kind": setting.Kind})
 			}
 
 			name := machine.Name
@@ -496,12 +496,12 @@ func (r *run) resolveHostValues(loaded *loadedPack, bound *bound) error {
 			value, err := starlark.Call(loaded.test.Thread, callable,
 				starlark.Tuple{decl.MachineValue(machine.Value, machine.Role, machine.Role.Disks)}, nil)
 			if err != nil {
-				return platform(FailDeploy, err, "", where)
+				return platform(spec.FailDeploy, err, "", where)
 			}
 
 			values, err := decl.SysctlValues(value)
 			if err != nil {
-				return platform(FailDeploy, err, "", where)
+				return platform(spec.FailDeploy, err, "", where)
 			}
 
 			if r.hostValues == nil {

@@ -21,6 +21,7 @@ import { css } from '@emotion/css'
 import type { GrafanaTheme2 } from '@grafana/data'
 import { Badge, Button, ConfirmModal, Stack, Text, useStyles2 } from '@grafana/ui'
 import { packRowKeys, packRowTitle } from '@helpers/pack-rows'
+import { runCaption } from '@helpers/run-caption'
 import { isTerminal, runStageProgress } from '@helpers/run-status'
 import { useCopy } from '@hooks/useCopy'
 import { usePackRows } from '@hooks/usePackRows'
@@ -233,7 +234,7 @@ export function AdminRunsPage({
                 ]
                   .filter(Boolean)
                   .join(' · ')
-              : r.status_reason || r.test_ref.name,
+              : runCaption(r, t),
             progress: running ? runStageProgress(r, t) : undefined,
             badges: r.stand_kept ? <Badge text="keep" color="purple" icon="lock" /> : undefined,
           }

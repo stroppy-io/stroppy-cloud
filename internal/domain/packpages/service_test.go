@@ -324,3 +324,65 @@ func TestRenderSetLimits(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, set.Runs, 1)
 }
+
+// fixtureSources answers every metric source with one series over time.
+type fixtureSources struct{}
+
+func (fixtureSources) Read(context.Context, *SourceRequest) ([]Frame, error) {
+	return []Frame{{Fields: []Field{
+		{Name: "time", Type: "time", Values: []any{int64(1), int64(2)}},
+		{Name: "value", Type: "number", Labels: map[string]string{"tx": "read"}, Values: []any{3.0, 4.0}},
+	}}}, nil
+}
+
+// A measure's live series is read from its metric and named as the measure,
+// with the measure's unit: a cell's line says which measure it draws.
+func TestRenderMeasureSeriesFromMetric(t *testing.T) {
+	t.Parallel()
+
+	r, release := fixture(t)
+	test := release.Tests[0]
+	test.Measures[0].Series = &abi.Source{Kind: abi.SrcMetric, Expr: "sum(rate_total)"}
+	test.Pages[abi.SurfaceRow] = &abi.Widget{Kind: "sparkline", Sources: []*abi.Source{
+		{Kind: abi.SrcMeasureSeries, Measure: "rate"},
+	}}
+	r.GrapheneNamespace = "t-acme"
+	s, err := New(fixtureRuns{r}, fixtureRegistry{release}, NoBlobs{}, fixtureSources{}, time.Now)
+	require.NoError(t, err)
+
+	set, err := s.RenderRows(t.Context(), []run.Run{r}, abi.SurfaceRow, RenderRequest{Locale: "en"})
+	require.NoError(t, err)
+
+	frames := set.Runs[r.ID].Frames
+	require.Len(t, frames, 1)
+	require.Equal(t, []Frame{{Name: "rate", Fields: []Field{
+		{Name: "time", Type: "time", Values: []any{int64(1), int64(2)}},
+		{Name: "rate", Type: "number", Unit: "ops", Labels: map[string]string{"tx": "read"}, Values: []any{3.0, 4.0}},
+	}}}, frames[0].Frames)
+}
+
+// A stand operation pins no test: its timeline is the platform's phases and
+// failure alone.
+func TestTimelineOfStandOperation(t *testing.T) {
+	t.Parallel()
+
+	r, release := fixture(t)
+	r.RunSpec = encode(t, spec.PackRun{RunID: r.ID.String(), Tenant: "acme"})
+	r.Result = encode(t, spec.PackResult{Failure: &spec.Failure{
+		Type: "platform", Key: "machine_unavailable", Params: map[string]string{"machine": "lab-1"},
+	}})
+	r.Snapshot.Pack = &run.PackSnapshot{StandOp: &run.StandOpSnapshot{Stand: "lab", Kind: run.StandOpEnroll}}
+	s, err := New(fixtureRuns{r}, fixtureRegistry{release}, NoBlobs{}, NoSources{}, time.Now)
+	require.NoError(t, err)
+
+	page, err := s.Timeline(t.Context(), auth.Actor{}, r.TenantID, r.ID)
+	require.NoError(t, err)
+	require.Empty(t, page.Steps)
+	require.Equal(t, &Failure{
+		Type: "platform", Key: "machine_unavailable", Platform: "machine_unavailable",
+		Params: map[string]string{"machine": "lab-1"},
+	}, page.Failure)
+
+	_, err = s.Render(t.Context(), auth.Actor{}, r.TenantID, r.ID, abi.SurfaceResults, RenderRequest{})
+	require.Error(t, err, "a stand operation has no pages")
+}

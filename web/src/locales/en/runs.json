@@ -770,6 +770,24 @@
     "refusal": "The test refused to start",
     "stepTimeout": "Timed out",
     "expected": "expected {{duration}}",
-    "stepWindow": "Window of this step"
+    "stepWindow": "Window of this step",
+    "platformFailure": {
+      "closure_unavailable": "The package files could not be fetched",
+      "evaluation_failed": "The package code failed",
+      "provision_failed": "The machines could not be created",
+      "machine_unavailable": "A machine is unreachable",
+      "agent_lost": "The agent on a machine stopped answering",
+      "docker_unavailable": "Docker is not available on a machine",
+      "image_pull_failed": "An image could not be pulled",
+      "deploy_failed": "The stand could not be deployed",
+      "service_not_ready": "A service did not become ready",
+      "link_unreachable": "Machines cannot reach each other",
+      "metrics_unavailable": "The metrics could not be read",
+      "run_timeout": "The run took longer than its limit",
+      "step_timeout": "A step took longer than its limit",
+      "pause_timeout": "The run stayed paused too long",
+      "refused": "The platform refused the run"
+    },
+    "failedStep": "step {{step}}"
   }
 }

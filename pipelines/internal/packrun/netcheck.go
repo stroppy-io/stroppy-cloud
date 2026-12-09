@@ -14,6 +14,7 @@ import (
 	"github.com/stroppy-io/stroppy-cloud/pipelines/internal/events"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/abi"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/bind"
+	"github.com/stroppy-io/stroppy-cloud/pipelines/spec"
 )
 
 // netcheck timing, as the old run's.
@@ -87,7 +88,7 @@ func (r *run) netcheck(ctx pipeline.Context) error {
 
 	r.snapshotPairs(ctx, failed)
 
-	return platform(FailLink, fmt.Errorf("%w: %s", ErrLinkUnreachable, describe(failed)), "",
+	return platform(spec.FailLink, fmt.Errorf("%w: %s", ErrLinkUnreachable, describe(failed)), "",
 		map[string]string{"from": failed[0].Machine, "to": failed[0].Address})
 }
 

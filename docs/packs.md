@@ -894,7 +894,9 @@ queued as an ordinary run of the tenant (`run.Service.LaunchStandEnroll`,
 runs and frees it when it ends; its status, events and logs are a run's,
 and `Run.stand_op` (`stand`, `kind`: `enroll` | `deploy`, `machines`) names
 the operation. An enrollment pins no test and orders nothing from a
-provider, so it names no provider profile and takes no quota. Every
+provider, so it names no provider profile and takes no quota; its
+timeline (`GET .../runs/{id}/timeline`) is the platform's phases and
+failure alone. Every
 Graphene call of the stands service is made in the tenant's namespace,
 where the tenant's runs find the stand.
 
@@ -1240,7 +1242,14 @@ resume — the clock from what was left of the limit.
 `provision_failed`, `machine_unavailable`, `agent_lost`,
 `docker_unavailable`, `image_pull_failed`, `deploy_failed`,
 `service_not_ready`, `link_unreachable`, `metrics_unavailable`,
-`run_timeout`, `step_timeout`, `pause_timeout`, `refused`. A `package`
+`run_timeout`, `step_timeout`, `pause_timeout`, `refused`
+(`spec.PlatformFailures`, the contract's `PackPlatformFailure`; a
+`package` failure of bad code is `evaluation_failed`). The timeline marks
+a failure the platform raised (`platform` on `PackRunTimelineFailure`)
+and keeps the platform's own parameters — the machine, image, service,
+resource, measure, path or link it failed on; the SPA owns its text
+(`runs.pack.platformFailure.<key>`). A `test` or `tool` failure keeps
+only the parameters its declaration names. A `package`
 failure carries the position in Starlark as
 `owner/name@version/file.star:line:col` — the package and the exact
 version it came from. `ctx.fail(failure, **params)` is a `test` failure

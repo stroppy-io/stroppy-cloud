@@ -100,5 +100,13 @@
   "opKind": {
     "enroll": "Adding machines over ssh",
     "deploy": "Deploying a test's stand"
+  },
+  "op": {
+    "stand": "Stand",
+    "machines": "Machines",
+    "done": {
+      "enroll": "The machines joined the stand.",
+      "deploy": "The stand is deployed and kept."
+    }
   }
 }

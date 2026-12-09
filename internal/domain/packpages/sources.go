@@ -38,10 +38,38 @@ func (r *renderer) measureFrames(ctx context.Context, source abi.Source) ([]Fram
 	}
 
 	if source.Kind == abi.SrcMeasureSeries && measure.Series != nil && measure.Series.Kind == abi.SrcMetric {
-		return r.external(ctx, *measure.Series)
+		frames, err := r.external(ctx, *measure.Series)
+		if err != nil {
+			return nil, err
+		}
+
+		return asMeasure(frames, measure), nil
 	}
 
 	return measureFrames(r.rows, source)
+}
+
+// asMeasure names a measure's live series as the measure, with its unit,
+// the way its recorded rows are named: whoever draws the series names the
+// measure, not the metric's "value".
+func asMeasure(frames []Frame, measure abi.MeasureM) []Frame {
+	for i := range frames {
+		frames[i].Name = measure.Key
+
+		for j := range frames[i].Fields {
+			field := &frames[i].Fields[j]
+			if field.Type != "number" {
+				continue
+			}
+
+			field.Name = measure.Key
+			if field.Unit == "" {
+				field.Unit = measure.Unit
+			}
+		}
+	}
+
+	return frames
 }
 
 func measureFrames(rows []ResultRow, source abi.Source) ([]Frame, error) {

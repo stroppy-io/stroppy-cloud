@@ -36,6 +36,8 @@ export const metricSeriesFnValues = ["value", "rate"] as const satisfies readonl
 
 export const packCheckCodeValues = ["key_invalid", "key_duplicate", "key_reserved", "not_in_test", "passed_twice", "name_key_mismatch", "text_missing", "query_invalid", "params_mismatch", "field_unknown", "pause_in_release", "evaluation_failed", "test_failed", "no_test", "locale_invalid", "locale_key_unused"] as const satisfies readonly Schemas['PackCheckCode'][]
 
+export const packPlatformFailureValues = ["closure_unavailable", "evaluation_failed", "provision_failed", "machine_unavailable", "agent_lost", "docker_unavailable", "image_pull_failed", "deploy_failed", "service_not_ready", "link_unreachable", "metrics_unavailable", "run_timeout", "step_timeout", "pause_timeout", "refused"] as const satisfies readonly Schemas['PackPlatformFailure'][]
+
 export const packScopeValues = ["shared", "tenant"] as const satisfies readonly Schemas['PackScope'][]
 
 export const protocolValues = ["pg", "mysql", "picodata", "ydb_grpc", "ydb_grpcs", "cockroach", "noop"] as const satisfies readonly Schemas['Protocol'][]

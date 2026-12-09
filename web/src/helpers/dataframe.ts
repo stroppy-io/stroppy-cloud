@@ -113,12 +113,3 @@ export function seriesToFrames(series: SeriesInput[], theme: GrafanaTheme2): Dat
     theme,
   })
 }
-
-export function seriesToFrame(
-  name: string,
-  points: number[][],
-  unit: string | undefined,
-  theme: GrafanaTheme2
-): DataFrame | undefined {
-  return seriesToFrames([{ name, points, unit }], theme)[0]
-}

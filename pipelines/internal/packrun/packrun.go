@@ -117,7 +117,7 @@ func Run(ctx pipeline.Context, input *spec.PackRun) (spec.PackResult, error) {
 	}
 
 	if err := input.Validate(); err != nil {
-		return failed(spec.PackResult{Test: input.Test}, platform(FailRefused, err, "", nil))
+		return failed(spec.PackResult{Test: input.Test}, platform(spec.FailRefused, err, "", nil))
 	}
 
 	state := newRun(ctx, input)
@@ -199,7 +199,7 @@ func (r *run) execute() (spec.PackResult, error) {
 		r.st.timedOut()
 
 		return r.result(), &FailureError{
-			Failure: failure(spec.FailureTimeout, FailRunTimeout, ErrRunTimeout, nil, r.timedOut),
+			Failure: failure(spec.FailureTimeout, spec.FailRunTimeout, ErrRunTimeout, nil, r.timedOut),
 		}
 	}
 
@@ -295,7 +295,7 @@ func (r *run) endWith(ctx pipeline.Context, err error) (spec.PackResult, error) 
 		return r.result(), canceled
 	}
 
-	typed := failureOf(err, FailProvision)
+	typed := failureOf(err, spec.FailProvision)
 	r.failure = typed
 	result := r.result()
 	result.Failure = typed.Failure

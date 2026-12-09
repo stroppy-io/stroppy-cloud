@@ -69,7 +69,7 @@ func (r *run) collectMeasure(ctx pipeline.Context, measure *abi.Measure, step sp
 	}
 
 	if r.metrics == "" {
-		return platform(FailMetrics, ErrNoVictoria, step.Key, nil)
+		return platform(spec.FailMetrics, ErrNoVictoria, step.Key, nil)
 	}
 
 	var answer activities.MetricQueryResult
@@ -80,7 +80,7 @@ func (r *run) collectMeasure(ctx pipeline.Context, measure *abi.Measure, step sp
 		URL: r.metrics, Query: query, Labels: r.runLabels(), At: step.FinishedAt,
 	}).Get(ctx.Context, &answer)
 	if err != nil {
-		return platform(FailMetrics, err, step.Key, map[string]string{"measure": measure.Key})
+		return platform(spec.FailMetrics, err, step.Key, map[string]string{"measure": measure.Key})
 	}
 
 	r.st.mu.Lock()

@@ -25,7 +25,7 @@
   "signOut": "Sign out",
   "switchTenant": "Switch tenant",
   "createTenant": "Create tenant",
-  "search": "Search runs, tests, databases…",
+  "search": "Search runs, presets, matrices, packages…",
   "searchHint": "Press / to search",
   "shortcuts": "Keyboard shortcuts",
   "theme": "Theme",

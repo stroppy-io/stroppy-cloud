@@ -6,7 +6,7 @@ import { SectionTitle } from '@app/PageHeader'
 import { StatusBadge } from '@components/StatusBadge'
 import { Alert, Button, Stack, Text } from '@grafana/ui'
 import { formatDuration } from '@helpers/format'
-import { fillText } from '@helpers/pack-texts'
+import { fillText, packFailureText } from '@helpers/pack-texts'
 import { packStepWindow } from '@helpers/step-window'
 import { formatDateTime } from '@helpers/time'
 import { useQuery } from '@tanstack/react-query'
@@ -28,6 +28,7 @@ export function PackRunTimeline({
   terminal,
   texts,
   phases = false,
+  steps = true,
   onWindow,
 }: {
   slug: string
@@ -35,6 +36,8 @@ export function PackRunTimeline({
   terminal: boolean
   texts?: Schemas['PackRenderedPage']['texts']
   phases?: boolean
+  // steps: false for a stand operation, which runs no test steps.
+  steps?: boolean
   onWindow?: (window: PackStepWindowSearch) => void
 }) {
   const { t } = useTranslation()
@@ -58,6 +61,7 @@ export function PackRunTimeline({
       terminal={terminal}
       texts={texts}
       phases={phases}
+      steps={steps}
       windowActions={(window) => (
         <>
           <AppLink to="/t/$slug/runs/$id/logs" params={{ slug, id }} search={window}>
@@ -91,24 +95,22 @@ export function PackSteps({
   terminal,
   texts,
   phases = false,
+  steps: showSteps = true,
   windowActions,
 }: {
   timeline: Schemas['PackRunTimeline']
   terminal: boolean
   texts?: Schemas['PackRenderedPage']['texts']
   phases?: boolean
+  steps?: boolean
   windowActions?: (window: PackStepWindowSearch) => ReactNode
 }) {
   const { t } = useTranslation()
   const { steps, failure, refusal } = timeline
   return (
     <Stack direction="column" gap={2}>
-      <SectionTitle>{t('runs.pack.steps')}</SectionTitle>
-      {failure && (
-        <Alert severity="error" title={t('runs.detail.failedReason')} bottomSpacing={0}>
-          {fillText(texts?.[`failures.${failure.key}`] ?? failure.key, failure.params)}
-        </Alert>
-      )}
+      {showSteps && <SectionTitle>{t('runs.pack.steps')}</SectionTitle>}
+      {failure && <FailureAlert failure={failure} texts={texts} />}
       {refusal && (
         <Alert severity="warning" title={t('runs.pack.refusal')} bottomSpacing={0}>
           {fillText(texts?.[`refusals.${refusal.key}`] ?? refusal.key, refusal.params)}
@@ -124,7 +126,7 @@ export function PackSteps({
           {t('runs.pack.alertSample', { value: alert.value })}
         </Alert>
       ))}
-      {steps.length === 0 && <Text color="secondary">{t('runs.pack.noSteps')}</Text>}
+      {showSteps && steps.length === 0 && <Text color="secondary">{t('runs.pack.noSteps')}</Text>}
       {steps.map((step) => {
         const window = packStepWindow(step, terminal)
         const status =
@@ -182,5 +184,30 @@ export function PackSteps({
         </Stack>
       )}
     </Stack>
+  )
+}
+
+// Why the run failed, and where: the step and the place the failure names.
+function FailureAlert({
+  failure,
+  texts,
+}: {
+  failure: Schemas['PackRunTimelineFailure']
+  texts?: Schemas['PackRenderedPage']['texts']
+}) {
+  const { t } = useTranslation()
+  const { title, detail } = packFailureText(failure, texts, t)
+  const step = failure.step ? (texts?.[`steps.${failure.step}`] ?? failure.step) : undefined
+  return (
+    <Alert severity="error" title={t('runs.detail.failedReason')} bottomSpacing={0}>
+      <Stack direction="column" gap={0.5}>
+        <span>{title}</span>
+        {(step || detail) && (
+          <Text color="secondary" variant="bodySmall">
+            {[step && t('runs.pack.failedStep', { step }), detail].filter(Boolean).join(' · ')}
+          </Text>
+        )}
+      </Stack>
+    </Alert>
   )
 }

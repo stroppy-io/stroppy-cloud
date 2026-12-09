@@ -27,6 +27,7 @@ import { css } from '@emotion/css'
 import type { GrafanaTheme2 } from '@grafana/data'
 import { Badge, Button, ConfirmModal, Icon, Stack, Tooltip, useStyles2 } from '@grafana/ui'
 import { packColumnMeasures, packMeasureTitle, packRowKeys, packRowTitle } from '@helpers/pack-rows'
+import { runCaption } from '@helpers/run-caption'
 import { phasePct, stageText } from '@helpers/run-progress'
 import { providerView } from '@helpers/run-provider'
 import { isTerminal, keepActionBlocker, runStageProgress } from '@helpers/run-status'
@@ -434,21 +435,25 @@ export function RunListPage({
                     <TagsCell items={labels} max={2} />
                   </span>
                 )}
-                {running
-                  ? (stageText(r, t, now) ??
-                    [
-                      t(`common.phase.${r.phase}`),
-                      r.summary?.segment
-                        ? t('runs.segment', { name: r.summary.segment })
-                        : undefined,
-                      t('runs.progress', { pct: Math.round(phasePct(r, now)) }),
-                    ]
-                      .filter(Boolean)
-                      .join(' · '))
-                  : r.status_reason || r.test_ref.name}
+                {running && r.stand_op
+                  ? // A stand operation has no workload to measure progress by: its
+                    // phase says how far it got.
+                    `${runCaption(r, t)} · ${t(`common.phase.${r.phase}`)}`
+                  : running
+                    ? (stageText(r, t, now) ??
+                      [
+                        t(`common.phase.${r.phase}`),
+                        r.summary?.segment
+                          ? t('runs.segment', { name: r.summary.segment })
+                          : undefined,
+                        t('runs.progress', { pct: Math.round(phasePct(r, now)) }),
+                      ]
+                        .filter(Boolean)
+                        .join(' · '))
+                    : runCaption(r, t)}
               </>
             ),
-            progress: running ? runStageProgress(r, t, now) : undefined,
+            progress: running && !r.stand_op ? runStageProgress(r, t, now) : undefined,
             badges: (
               <>
                 {r.is_favorite && (

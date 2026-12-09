@@ -241,7 +241,10 @@ func (st *State) applyMilestone(e RawEvent, m Milestone) Outcome {
 		return Outcome{Timeline: ev}
 	case "stand.kept":
 		st.Stand = &StandState{Root: str(p, "root"), Keep: str(p, "keep")}
-		ev.Title = "Stand kept for " + str(p, "keep")
+		ev.Title = "Stand kept"
+		if keep := str(p, "keep"); keep != "" {
+			ev.Title += " for " + keep
+		}
 		return Outcome{Timeline: ev}
 	case "result.published":
 		ev.Title = "Result published"

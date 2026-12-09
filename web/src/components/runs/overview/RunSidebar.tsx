@@ -32,6 +32,8 @@ const getStyles = (theme: GrafanaTheme2) => ({
   hint: css({ color: theme.colors.text.secondary, fontSize: theme.typography.bodySmall.fontSize }),
 })
 
+const nilId = '00000000-0000-0000-0000-000000000000'
+
 // Right column of the overview: snapshot, provider & sizes, trigger lineage, rating, labels, notes.
 export function RunSidebar({
   run,
@@ -60,15 +62,27 @@ export function RunSidebar({
   const snap = run.snapshot
   const ref = run.trigger_ref
   const rankedTest = rankedPackageTest(run)
-  const provider = {
-    label: t('common.fields.provider'),
-    value: (
-      <span>
-        {snap.provider_profile.name ?? s?.provider_profile?.name ?? snap.provider_profile.id}{' '}
-        {s?.provider_kind && <Text color="secondary">· {s.provider_kind}</Text>}
-      </span>
-    ),
-  }
+  // A run launched without a profile carries the nil id: no provider.
+  const providerName =
+    snap.provider_profile.name ||
+    s?.provider_profile?.name ||
+    (snap.provider_profile.id === nilId ? undefined : snap.provider_profile.id)
+  // A stand operation works on machines the stand already has: no provider
+  // stands behind it, no stand is kept after it, and it measures nothing to
+  // rate.
+  const provider = providerName
+    ? [
+        {
+          label: t('common.fields.provider'),
+          value: (
+            <span>
+              {providerName}{' '}
+              {s?.provider_kind && <Text color="secondary">· {s.provider_kind}</Text>}
+            </span>
+          ),
+        },
+      ]
+    : []
 
   return (
     <div className={styles.root}>
@@ -89,12 +103,18 @@ export function RunSidebar({
         title={t('runs.overview.snapshot.title')}
         items={[
           ...(run.pack ? [{ label: t('runs.packTest'), value: run.pack.test }] : []),
-          provider,
-          {
-            label: t('runs.overview.snapshot.keep'),
-            value:
-              snap.keep && snap.keep !== '0s' ? formatDuration(snap.keep) : t('common.misc.no'),
-          },
+          ...provider,
+          ...(run.stand_op
+            ? []
+            : [
+                {
+                  label: t('runs.overview.snapshot.keep'),
+                  value:
+                    snap.keep && snap.keep !== '0s'
+                      ? formatDuration(snap.keep)
+                      : t('common.misc.no'),
+                },
+              ]),
           { label: t('common.fields.id'), value: <CopyText value={run.id} /> },
         ]}
       />
@@ -137,41 +157,43 @@ export function RunSidebar({
             : []),
         ]}
       />
-      <Divider spacing={0} />
-      <Stack direction="column" gap={1}>
-        <Text element="h3" variant="bodySmall" weight="medium" color="secondary">
-          {t('runs.overview.rating.title').toUpperCase()}
-        </Text>
-        <div className={styles.switchRow}>
-          <span>
-            {t('runs.overview.rating.tenant')}
-            <div className={styles.hint}>{t('runs.overview.rating.tenantHint')}</div>
-          </span>
-          <Switch
-            aria-label={t('runs.overview.rating.tenant')}
-            value={!!run.rating?.tenant}
-            disabled={!canEdit || patch.isPending}
-            onChange={(e) =>
-              patch.mutate({ rating: { ...run.rating, tenant: e.currentTarget.checked } })
-            }
-          />
-        </div>
-        <div className={styles.switchRow}>
-          <span>
-            {t('runs.overview.rating.global')}
-            <div className={styles.hint}>{t('runs.overview.rating.globalHint')}</div>
-          </span>
-          <Switch
-            aria-label={t('runs.overview.rating.global')}
-            value={!!run.rating?.global}
-            disabled={!canEdit || patch.isPending || run.status !== 'completed'}
-            onChange={(e) =>
-              patch.mutate({ rating: { ...run.rating, global: e.currentTarget.checked } })
-            }
-          />
-        </div>
-        {rankedTest && <RunRankPlaces slug={slug} test={rankedTest} runId={run.id} />}
-      </Stack>
+      {!run.stand_op && <Divider spacing={0} />}
+      {!run.stand_op && (
+        <Stack direction="column" gap={1}>
+          <Text element="h3" variant="bodySmall" weight="medium" color="secondary">
+            {t('runs.overview.rating.title').toUpperCase()}
+          </Text>
+          <div className={styles.switchRow}>
+            <span>
+              {t('runs.overview.rating.tenant')}
+              <div className={styles.hint}>{t('runs.overview.rating.tenantHint')}</div>
+            </span>
+            <Switch
+              aria-label={t('runs.overview.rating.tenant')}
+              value={!!run.rating?.tenant}
+              disabled={!canEdit || patch.isPending}
+              onChange={(e) =>
+                patch.mutate({ rating: { ...run.rating, tenant: e.currentTarget.checked } })
+              }
+            />
+          </div>
+          <div className={styles.switchRow}>
+            <span>
+              {t('runs.overview.rating.global')}
+              <div className={styles.hint}>{t('runs.overview.rating.globalHint')}</div>
+            </span>
+            <Switch
+              aria-label={t('runs.overview.rating.global')}
+              value={!!run.rating?.global}
+              disabled={!canEdit || patch.isPending || run.status !== 'completed'}
+              onChange={(e) =>
+                patch.mutate({ rating: { ...run.rating, global: e.currentTarget.checked } })
+              }
+            />
+          </div>
+          {rankedTest && <RunRankPlaces slug={slug} test={rankedTest} runId={run.id} />}
+        </Stack>
+      )}
       <Divider spacing={0} />
       <Stack direction="column" gap={1}>
         <Text element="h3" variant="bodySmall" weight="medium" color="secondary">

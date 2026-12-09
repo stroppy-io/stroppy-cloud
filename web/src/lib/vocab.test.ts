@@ -11,6 +11,7 @@ import {
   metricKindValues,
   metricOriginValues,
   packCheckCodeValues,
+  packPlatformFailureValues,
   quotaNameValues,
   quotaUnitValues,
   requirementReasonValues,
@@ -64,6 +65,7 @@ const vocabularies: Record<string, string[]> = {
   QuotaUnit: quotaUnitValues.map((u) => `common.quotaUnit.${key(u)}`),
   ErrorReason: errorReasonValues.map((r) => `common.errors.reasons.${r}`),
   PackCheckCode: packCheckCodeValues.map((c) => `packs.checks.${c}`),
+  PackPlatformFailure: packPlatformFailureValues.map((k) => `runs.pack.platformFailure.${k}`),
   // Why a logs query stayed unchecked (check.UncheckedParam values).
   UncheckedLogsQuery: ['victorialogs_unreachable', 'no_victorialogs'].map(
     (c) => `packs.checks.unchecked.${c}`
