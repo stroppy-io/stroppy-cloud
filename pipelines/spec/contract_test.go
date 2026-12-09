@@ -18,15 +18,11 @@ func TestPipelineFieldContract(t *testing.T) {
 		id    string
 		value any
 	}{
-		{"spec.run@1", Run{}},
-		{"test.runtime@1", Runtime{}},
-		{"spec.result.run@1", Result{}},
 		{"spec.provider_verify@1", ProviderVerify{}},
 		{"spec.provider_config@1", ProviderConfig{}},
 		{"spec.result.provider_verify@1", ProviderVerifyResult{}},
 		{"spec.quotas@1", Quotas{}},
 		{"spec.result.quotas@1", QuotasResult{}},
-		{"workload.segment@1", Segment{}},
 	} {
 		t.Run(tc.id, func(t *testing.T) {
 			s := productSchemas()[tc.id]
@@ -40,7 +36,7 @@ func checkFields(t *testing.T, path string, schema *schemapb.Schema, typ reflect
 	for typ.Kind() == reflect.Pointer {
 		typ = typ.Elem()
 	}
-	if typ.Kind() != reflect.Struct || typ == reflect.TypeFor[WorkloadParams]() {
+	if typ.Kind() != reflect.Struct {
 		return
 	}
 	fields := map[string]reflect.Type{}

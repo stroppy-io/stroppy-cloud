@@ -13,7 +13,6 @@ import (
 	"github.com/docker/docker/api/types/container"
 	dockerlib "github.com/graphene-ci/library/docker"
 	agentflow "github.com/graphene-ci/pipeline/pkg/flow/agent"
-	"github.com/graphene-ci/pipeline/pkg/workerapi"
 
 	"github.com/stroppy-io/stroppy-cloud/pipelines/agentfacts"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/spec"
@@ -167,12 +166,6 @@ type FactsRequest struct {
 // BlobReader opens a blob of the worker plane by its location: the port
 // MachineFacts reads an agent's facts through.
 type BlobReader func(ctx context.Context, location string) (io.ReadCloser, error)
-
-// MachineFacts reads an agent's facts — the machine's inventory the agent
-// sent at hello — from the worker plane's blob store.
-func MachineFacts(ctx context.Context, req FactsRequest) (spec.MachineFacts, error) {
-	return ReadMachineFacts(ctx, workerapi.GetBlob, req)
-}
 
 // ReadMachineFacts decodes an agent's facts blob into the identity the
 // stand's fingerprint is built of.

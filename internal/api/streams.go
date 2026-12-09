@@ -133,21 +133,13 @@ func (s *Streams) snapshot(ctx context.Context, actor auth.Actor, topic string) 
 			return nil, "", err
 		}
 		live := s.h.live(r.ID)
-		one := []run.Run{r}
-		s.h.staged(ctx, one)
-		st := one[0].Stage
-		return overviewOf(one[0], live), fmt.Sprintf("%d/%s/%s/%t/%s/%s/%s", r.LastEventID, r.Status, r.UpdatedAt.Format("20060102150405.000"), live, st.Kind, st.Step, progressVersion(r)), nil
+		return overviewOf(r, live), fmt.Sprintf("%d/%s/%s/%t", r.LastEventID, r.Status, r.UpdatedAt.Format("20060102150405.000"), live), nil
 	case "run":
 		r, err := s.runOf(ctx, actor, arg)
 		if err != nil {
 			return nil, "", err
 		}
-		// The stage is read-time (stroppy's log), not stored: it versions the
-		// payload too, so a step change reaches subscribers.
-		one := []run.Run{r}
-		s.h.staged(ctx, one)
-		st := one[0].Stage
-		return s.h.runOf(one[0], nil), fmt.Sprintf("%s/%s/%s/%s", r.UpdatedAt.Format("20060102150405.000"), st.Kind, st.Step, progressVersion(r)), nil
+		return s.h.runOf(r, nil), r.UpdatedAt.Format("20060102150405.000"), nil
 	case "tenant.runs":
 		t, err := s.h.deps.Tenants.Get(ctx, actor, arg)
 		if err != nil {
@@ -224,11 +216,3 @@ func (s *Streams) Events(ctx context.Context, actor auth.Actor, topic, cursor st
 	return out, next, nil
 }
 
-// progressVersion versions a stream payload by the native progress sample,
-// which is a derived field that does not bump the run's updated_at.
-func progressVersion(r run.Run) string {
-	if np := r.Summary.NativeProgress; np != nil {
-		return np.At.Format("20060102150405.000")
-	}
-	return ""
-}

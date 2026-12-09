@@ -593,228 +593,6 @@ func (q *Queries) ExpireInvites(ctx context.Context) (int64, error) {
 	return tag.RowsAffected(), err
 }
 
-const insertDatabaseSQL = `INSERT INTO databases (id, tenant_id, name, description, tags, author_id, kind, version, image, params, configs, runtime, external, topology)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14);`
-
-type InsertDatabaseParams struct {
-	ID          uuid.UUID
-	TenantID    uuid.UUID
-	Name        string
-	Description string
-	Tags        json.RawMessage
-	AuthorID    *uuid.UUID
-	Kind        string
-	Version     string
-	Image       string
-	Params      json.RawMessage
-	Configs     json.RawMessage
-	Runtime     json.RawMessage
-	External    json.RawMessage
-	Topology    json.RawMessage
-}
-
-func (q *Queries) InsertDatabase(ctx context.Context, arg InsertDatabaseParams) error {
-	_, err := q.db.Exec(ctx, insertDatabaseSQL, arg.ID, arg.TenantID, arg.Name, arg.Description, arg.Tags, arg.AuthorID, arg.Kind, arg.Version, arg.Image, arg.Params, arg.Configs, arg.Runtime, arg.External, arg.Topology)
-	return err
-}
-
-const databaseByIDSQL = `SELECT id, tenant_id, name, description, tags, author_id, kind, version, image, params, configs, runtime, external, created_at, updated_at
-FROM databases WHERE id = $1 AND deleted_at IS NULL;`
-
-type DatabaseByIDRow struct {
-	ID          uuid.UUID
-	TenantID    uuid.UUID
-	Name        string
-	Description string
-	Tags        json.RawMessage
-	AuthorID    *uuid.UUID
-	Kind        string
-	Version     string
-	Image       string
-	Params      json.RawMessage
-	Configs     json.RawMessage
-	Runtime     json.RawMessage
-	External    json.RawMessage
-	CreatedAt   time.Time
-	UpdatedAt   time.Time
-}
-
-func (q *Queries) DatabaseByID(ctx context.Context, id uuid.UUID) (DatabaseByIDRow, error) {
-	row := q.db.QueryRow(ctx, databaseByIDSQL, id)
-	var i DatabaseByIDRow
-	err := row.Scan(&i.ID, &i.TenantID, &i.Name, &i.Description, &i.Tags, &i.AuthorID, &i.Kind, &i.Version, &i.Image, &i.Params, &i.Configs, &i.Runtime, &i.External, &i.CreatedAt, &i.UpdatedAt)
-	return i, err
-}
-
-const insertWorkloadSQL = `INSERT INTO workloads (id, tenant_id, name, description, tags, author_id, stroppy_version, protocol, spec)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9);`
-
-type InsertWorkloadParams struct {
-	ID             uuid.UUID
-	TenantID       uuid.UUID
-	Name           string
-	Description    string
-	Tags           json.RawMessage
-	AuthorID       *uuid.UUID
-	StroppyVersion string
-	Protocol       string
-	Spec           json.RawMessage
-}
-
-func (q *Queries) InsertWorkload(ctx context.Context, arg InsertWorkloadParams) error {
-	_, err := q.db.Exec(ctx, insertWorkloadSQL, arg.ID, arg.TenantID, arg.Name, arg.Description, arg.Tags, arg.AuthorID, arg.StroppyVersion, arg.Protocol, arg.Spec)
-	return err
-}
-
-const workloadByIDSQL = `SELECT id, tenant_id, name, description, tags, author_id, stroppy_version, protocol, spec, created_at, updated_at
-FROM workloads WHERE id = $1 AND deleted_at IS NULL;`
-
-type WorkloadByIDRow struct {
-	ID             uuid.UUID
-	TenantID       uuid.UUID
-	Name           string
-	Description    string
-	Tags           json.RawMessage
-	AuthorID       *uuid.UUID
-	StroppyVersion string
-	Protocol       string
-	Spec           json.RawMessage
-	CreatedAt      time.Time
-	UpdatedAt      time.Time
-}
-
-func (q *Queries) WorkloadByID(ctx context.Context, id uuid.UUID) (WorkloadByIDRow, error) {
-	row := q.db.QueryRow(ctx, workloadByIDSQL, id)
-	var i WorkloadByIDRow
-	err := row.Scan(&i.ID, &i.TenantID, &i.Name, &i.Description, &i.Tags, &i.AuthorID, &i.StroppyVersion, &i.Protocol, &i.Spec, &i.CreatedAt, &i.UpdatedAt)
-	return i, err
-}
-
-const insertTestSQL = `INSERT INTO tests (id, tenant_id, name, description, tags, author_id, database_id, database_inline, workload_id, workload_inline,
-                   sizes, execution, provider_profile_id, keep, rating_tenant, rating_global, status, validated_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10,
-        $11, $12, $13, $14, $15, $16, $17, $18);`
-
-type InsertTestParams struct {
-	ID                uuid.UUID
-	TenantID          uuid.UUID
-	Name              string
-	Description       string
-	Tags              json.RawMessage
-	AuthorID          *uuid.UUID
-	DatabaseID        *uuid.UUID
-	DatabaseInline    json.RawMessage
-	WorkloadID        *uuid.UUID
-	WorkloadInline    json.RawMessage
-	Sizes             json.RawMessage
-	Execution         json.RawMessage
-	ProviderProfileID *uuid.UUID
-	Keep              string
-	RatingTenant      bool
-	RatingGlobal      bool
-	Status            string
-	ValidatedAt       *time.Time
-}
-
-func (q *Queries) InsertTest(ctx context.Context, arg InsertTestParams) error {
-	_, err := q.db.Exec(ctx, insertTestSQL, arg.ID, arg.TenantID, arg.Name, arg.Description, arg.Tags, arg.AuthorID, arg.DatabaseID, arg.DatabaseInline, arg.WorkloadID, arg.WorkloadInline, arg.Sizes, arg.Execution, arg.ProviderProfileID, arg.Keep, arg.RatingTenant, arg.RatingGlobal, arg.Status, arg.ValidatedAt)
-	return err
-}
-
-const testByIDSQL = `SELECT id, tenant_id, name, description, tags, author_id, database_id, database_inline, workload_id, workload_inline,
-       sizes, execution, provider_profile_id, keep, rating_tenant, rating_global, status, validated_at, created_at, updated_at
-FROM tests WHERE id = $1 AND deleted_at IS NULL;`
-
-type TestByIDRow struct {
-	ID                uuid.UUID
-	TenantID          uuid.UUID
-	Name              string
-	Description       string
-	Tags              json.RawMessage
-	AuthorID          *uuid.UUID
-	DatabaseID        *uuid.UUID
-	DatabaseInline    json.RawMessage
-	WorkloadID        *uuid.UUID
-	WorkloadInline    json.RawMessage
-	Sizes             json.RawMessage
-	Execution         json.RawMessage
-	ProviderProfileID *uuid.UUID
-	Keep              string
-	RatingTenant      bool
-	RatingGlobal      bool
-	Status            string
-	ValidatedAt       *time.Time
-	CreatedAt         time.Time
-	UpdatedAt         time.Time
-}
-
-func (q *Queries) TestByID(ctx context.Context, id uuid.UUID) (TestByIDRow, error) {
-	row := q.db.QueryRow(ctx, testByIDSQL, id)
-	var i TestByIDRow
-	err := row.Scan(&i.ID, &i.TenantID, &i.Name, &i.Description, &i.Tags, &i.AuthorID, &i.DatabaseID, &i.DatabaseInline, &i.WorkloadID, &i.WorkloadInline, &i.Sizes, &i.Execution, &i.ProviderProfileID, &i.Keep, &i.RatingTenant, &i.RatingGlobal, &i.Status, &i.ValidatedAt, &i.CreatedAt, &i.UpdatedAt)
-	return i, err
-}
-
-const updateTestSQL = `-- Reference vs inline of a pair switches together: clearing one sets the other.
-UPDATE tests
-SET name                = COALESCE($1::text, name),
-    description         = COALESCE($2::text, description),
-    tags                = COALESCE($3::jsonb, tags),
-    database_id         = CASE WHEN $4::boolean THEN $5::uuid ELSE database_id END,
-    database_inline     = CASE WHEN $4::boolean THEN $6::jsonb ELSE database_inline END,
-    workload_id         = CASE WHEN $7::boolean THEN $8::uuid ELSE workload_id END,
-    workload_inline     = CASE WHEN $7::boolean THEN $9::jsonb ELSE workload_inline END,
-    sizes               = COALESCE($10::jsonb, sizes),
-    execution           = COALESCE($11::jsonb, execution),
-    provider_profile_id = CASE WHEN $12::boolean THEN $13::uuid ELSE provider_profile_id END,
-    keep                = COALESCE($14::text, keep),
-    rating_tenant       = COALESCE($15::boolean, rating_tenant),
-    rating_global       = COALESCE($16::boolean, rating_global),
-    status              = $17,
-    validated_at        = $18,
-    updated_at          = now()
-WHERE id = $19 AND deleted_at IS NULL;`
-
-type UpdateTestParams struct {
-	Name              *string
-	Description       *string
-	Tags              json.RawMessage
-	SetDatabase       bool
-	DatabaseID        *uuid.UUID
-	DatabaseInline    json.RawMessage
-	SetWorkload       bool
-	WorkloadID        *uuid.UUID
-	WorkloadInline    json.RawMessage
-	Sizes             json.RawMessage
-	Execution         json.RawMessage
-	SetProvider       bool
-	ProviderProfileID *uuid.UUID
-	Keep              *string
-	RatingTenant      *bool
-	RatingGlobal      *bool
-	Status            string
-	ValidatedAt       *time.Time
-	ID                uuid.UUID
-}
-
-func (q *Queries) UpdateTest(ctx context.Context, arg UpdateTestParams) (int64, error) {
-	tag, err := q.db.Exec(ctx, updateTestSQL, arg.Name, arg.Description, arg.Tags, arg.SetDatabase, arg.DatabaseID, arg.DatabaseInline, arg.SetWorkload, arg.WorkloadID, arg.WorkloadInline, arg.Sizes, arg.Execution, arg.SetProvider, arg.ProviderProfileID, arg.Keep, arg.RatingTenant, arg.RatingGlobal, arg.Status, arg.ValidatedAt, arg.ID)
-	return tag.RowsAffected(), err
-}
-
-const setTestStatusSQL = `UPDATE tests SET status = $1, validated_at = $2 WHERE id = $3 AND deleted_at IS NULL;`
-
-type SetTestStatusParams struct {
-	Status      string
-	ValidatedAt *time.Time
-	ID          uuid.UUID
-}
-
-func (q *Queries) SetTestStatus(ctx context.Context, arg SetTestStatusParams) error {
-	_, err := q.db.Exec(ctx, setTestStatusSQL, arg.Status, arg.ValidatedAt, arg.ID)
-	return err
-}
-
 const upsertMemberSQL = `INSERT INTO tenant_members (tenant_id, user_id, role)
 VALUES ($1, $2, $3)
 ON CONFLICT (tenant_id, user_id) DO UPDATE SET role = EXCLUDED.role;`
@@ -2643,6 +2421,47 @@ func (q *Queries) PackRatingPacks(ctx context.Context, arg PackRatingPacksParams
 	return items, nil
 }
 
+const packRatingLinesSQL = `-- The owner's package lines with results of completed, not deleted runs
+-- published to the global rating since the time, with how many runs.
+SELECT split_part(rr.pack, '@', 1)::text AS line, count(DISTINCT rr.run_id)::bigint AS runs
+FROM run_results rr
+JOIN runs r ON r.id = rr.run_id
+WHERE starts_with(rr.pack, $1::text || '/')
+  AND r.deleted_at IS NULL AND r.status = 'completed' AND r.rating_global
+  AND rr.recorded_at >= $2::timestamptz
+GROUP BY line
+ORDER BY line;`
+
+type PackRatingLinesParams struct {
+	Owner string
+	Since time.Time
+}
+
+type PackRatingLinesRow struct {
+	Line *string
+	Runs int64
+}
+
+func (q *Queries) PackRatingLines(ctx context.Context, arg PackRatingLinesParams) ([]PackRatingLinesRow, error) {
+	rows, err := q.db.Query(ctx, packRatingLinesSQL, arg.Owner, arg.Since)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []PackRatingLinesRow
+	for rows.Next() {
+		var i PackRatingLinesRow
+		if err := rows.Scan(&i.Line, &i.Runs); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const tenantQueryRowsSQL = `-- The recorded rows of one measure over a tenant's completed, not deleted
 -- runs inside a window, with what each run was: its labels, the platform's
 -- facts about it and the launch inputs that are no secrets. Bounded: a query
@@ -3115,20 +2934,6 @@ func (q *Queries) SetRunResult(ctx context.Context, arg SetRunResultParams) erro
 	return err
 }
 
-const setRunNativeProgressSQL = `-- stroppy's own workload progress sampled while the run is live; a derived
--- field, updated_at stays.
-UPDATE runs SET summary = jsonb_set(summary, '{native_progress}', $1::jsonb) WHERE id = $2;`
-
-type SetRunNativeProgressParams struct {
-	Progress json.RawMessage
-	ID       uuid.UUID
-}
-
-func (q *Queries) SetRunNativeProgress(ctx context.Context, arg SetRunNativeProgressParams) error {
-	_, err := q.db.Exec(ctx, setRunNativeProgressSQL, arg.Progress, arg.ID)
-	return err
-}
-
 const setRunKeepSQL = `UPDATE runs SET stand_kept = $1, keep_until = $2, updated_at = now() WHERE id = $3;`
 
 type SetRunKeepParams struct {
@@ -3263,49 +3068,6 @@ func (q *Queries) FavoritesOf(ctx context.Context, arg FavoritesOfParams) ([]Fav
 	for rows.Next() {
 		var i FavoritesOfRow
 		if err := rows.Scan(&i.TargetID); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const ratingFacetsSQL = `-- The scenarios and hardware the rating can be narrowed to: every pair that
--- has at least one rated run.
-SELECT DISTINCT
-       coalesce((SELECT string_agg(DISTINCT sg->'workload'->>'script', '+' ORDER BY sg->'workload'->>'script')
-                 FROM jsonb_array_elements(coalesce(r.snapshot->'workload'->'segments', '[]'::jsonb)) sg
-                 WHERE coalesce(sg->'workload'->>'script', '') <> ''), '') AS scenario,
-       coalesce((SELECT string_agg(h.n || 'x' || h.cpu || 'c' || h.mem || 'g:' || h.platform || ':' || h.disk, '+'
-                                   ORDER BY h.cpu DESC, h.mem DESC, h.n DESC, h.platform, h.disk)
-                 FROM (SELECT (m->>'cpu')::int AS cpu, (m->>'memory_gb')::int AS mem,
-                              coalesce(m->>'instance_type', '') AS platform, coalesce(m->>'disk_type', '') AS disk, count(*) AS n
-                       FROM jsonb_array_elements(coalesce(r.snapshot->'machines', '[]'::jsonb)) m
-                       WHERE m->>'role' <> 'runner' GROUP BY 1, 2, 3, 4) h), '') AS hardware
-FROM runs r
-WHERE r.deleted_at IS NULL AND r.status = 'completed'
-  AND coalesce(r.summary->>'db_kind', '') NOT IN ('', 'external', 'noop')
-  AND (($1::text <> '' AND r.tenant_id::text = $1::text AND r.rating_tenant) OR ($1::text = '' AND r.rating_global))
-ORDER BY 1, 2;`
-
-type RatingFacetsRow struct {
-	Scenario string
-	Hardware string
-}
-
-func (q *Queries) RatingFacets(ctx context.Context, tenantID string) ([]RatingFacetsRow, error) {
-	rows, err := q.db.Query(ctx, ratingFacetsSQL, tenantID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []RatingFacetsRow
-	for rows.Next() {
-		var i RatingFacetsRow
-		if err := rows.Scan(&i.Scenario, &i.Hardware); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -5227,110 +4989,6 @@ func (q *Queries) RunsOfTenant(ctx context.Context, arg RunsOfTenantParams) ([]R
 	for rows.Next() {
 		var i RunsOfTenantRow
 		if err := rows.Scan(&i.ID, &i.TenantID, &i.Name, &i.Status, &i.Phase, &i.StatusReason, &i.Trigger, &i.SuiteRunID, &i.CellID, &i.ScheduleID, &i.ParentRunID, &i.TestID, &i.TestName, &i.AuthorID, &i.Snapshot, &i.RunSpec, &i.Summary, &i.Result, &i.RuntimeState, &i.LastEventID, &i.RatingTenant, &i.RatingGlobal, &i.Keep, &i.KeepUntil, &i.StandKept, &i.Notes, &i.Labels, &i.GrapheneNamespace, &i.GrapheneRunID, &i.PipelineRevision, &i.Tps, &i.DurationSeconds, &i.CreatedAt, &i.StartedAt, &i.FinishedAt, &i.UpdatedAt, &i.DeletedAt, &i.AdmittedAt, &i.Queue); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	return items, rows.Err()
-}
-
-type RatingRunsParams struct {
-	TenantID        string
-	Kinds           []string
-	Versions        []string
-	Providers       []string
-	StroppyVersions []string
-	Since           *time.Time
-	ScenarioKeys    []string
-	ScenarioMetrics []string
-	ScenarioHigher  []bool
-	Hardware        []string
-	Lim             int64
-	Off             int64
-}
-
-type RatingRunsRow struct {
-	ID               uuid.UUID
-	TenantID         uuid.UUID
-	Name             string
-	AuthorID         *uuid.UUID
-	Summary          json.RawMessage
-	FinishedAt       *time.Time
-	Tps              *float64
-	TenantName       string
-	TenantPublicName *string
-	Scenario         string
-	ScaleFactor      *float64
-	Hardware         string
-	Metric           *string
-	Value            *float64
-	Median           *float64
-	Runs             int64
-	LastRunAt        *time.Time
-}
-
-func (q *Queries) RatingRuns(ctx context.Context, arg RatingRunsParams) ([]RatingRunsRow, error) {
-	var b strings.Builder
-	var args []any
-	positions := make(map[uint32]int)
-	if positions[1] == 0 {
-		args = append(args, arg.TenantID)
-		positions[1] = len(args)
-	}
-	if positions[2] == 0 {
-		args = append(args, arg.Kinds)
-		positions[2] = len(args)
-	}
-	if positions[3] == 0 {
-		args = append(args, arg.Versions)
-		positions[3] = len(args)
-	}
-	if positions[4] == 0 {
-		args = append(args, arg.Providers)
-		positions[4] = len(args)
-	}
-	if positions[5] == 0 {
-		args = append(args, arg.StroppyVersions)
-		positions[5] = len(args)
-	}
-	if positions[6] == 0 {
-		args = append(args, arg.Since)
-		positions[6] = len(args)
-	}
-	if positions[7] == 0 {
-		args = append(args, arg.ScenarioKeys)
-		positions[7] = len(args)
-	}
-	if positions[8] == 0 {
-		args = append(args, arg.ScenarioMetrics)
-		positions[8] = len(args)
-	}
-	if positions[9] == 0 {
-		args = append(args, arg.ScenarioHigher)
-		positions[9] = len(args)
-	}
-	if positions[10] == 0 {
-		args = append(args, arg.Hardware)
-		positions[10] = len(args)
-	}
-	if positions[11] == 0 {
-		args = append(args, arg.Lim)
-		positions[11] = len(args)
-	}
-	if positions[12] == 0 {
-		args = append(args, arg.Off)
-		positions[12] = len(args)
-	}
-	b.WriteString(fmt.Sprintf("-- Completed, opted-in runs ranked by a headline metric. A number means\n-- something only next to runs of the same scenario on the same hardware, so\n-- each row carries both: the scenario is the workload's scripts (tpcc/tx and\n-- tpcc/procs differ: one round trip per statement or per transaction), the\n-- hardware is the stand without its runner, machines grouped by vCPU, memory,\n-- platform and data disk type (\"2x4c16g:standard-v3:network-ssd+1x2c4g:standard-v3:\").\n-- One row per configuration (tenant, database, topology, workload, scenario,\n-- hardware, provider) over the runs the filters keep (the period is the\n-- window, the last 30 days by default): its value is the best of those\n-- runs and links that run; the median and the run count beside it say how\n-- typical the best is.\n-- Each scenario ranks by its own metric: the parallel arrays @scenario_keys,\n-- @scenario_metrics and @scenario_higher say which, and a scenario not in\n-- them is not on the page. Places count within a scenario, so the page is\n-- ordered by scenario first.\n-- scale_factor is the one scale every segment that sets one agrees on; NULL\n-- when none sets it or they differ.\nWITH z AS (\nSELECT x.*, s.metric, s.higher, (x.summary->'headline'->>s.metric)::float8 AS value,\n       concat_ws('|', x.tenant_id::text, x.summary->>'db_kind', x.summary->>'db_version', (x.summary->'topology')::text,\n                 x.summary->>'workload_name', x.summary->>'provider_kind', x.scenario, x.hardware) AS config\nFROM (\n  SELECT r.id, r.tenant_id, r.name, r.author_id, r.summary, r.finished_at, r.tps,\n         t.name AS tenant_name, t.public_name AS tenant_public_name,\n         coalesce((SELECT string_agg(DISTINCT sg->'workload'->>'script', '+' ORDER BY sg->'workload'->>'script')\n                   FROM jsonb_array_elements(coalesce(r.snapshot->'workload'->'segments', '[]'::jsonb)) sg\n                   WHERE coalesce(sg->'workload'->>'script', '') <> ''), '') AS scenario,\n         (SELECT CASE WHEN count(DISTINCT (sg->'workload'->>'scale_factor')::float8) = 1\n                      THEN min((sg->'workload'->>'scale_factor')::float8) END\n          FROM jsonb_array_elements(coalesce(r.snapshot->'workload'->'segments', '[]'::jsonb)) sg\n          WHERE jsonb_typeof(sg->'workload'->'scale_factor') = 'number') AS scale_factor,\n         coalesce((SELECT string_agg(h.n || 'x' || h.cpu || 'c' || h.mem || 'g:' || h.platform || ':' || h.disk, '+'\n                                     ORDER BY h.cpu DESC, h.mem DESC, h.n DESC, h.platform, h.disk)\n                   FROM (SELECT (m->>'cpu')::int AS cpu, (m->>'memory_gb')::int AS mem,\n                                coalesce(m->>'instance_type', '') AS platform, coalesce(m->>'disk_type', '') AS disk, count(*) AS n\n                         FROM jsonb_array_elements(coalesce(r.snapshot->'machines', '[]'::jsonb)) m\n                         WHERE m->>'role' <> 'runner' GROUP BY 1, 2, 3, 4) h), '') AS hardware\n  FROM runs r JOIN tenants t ON t.id = r.tenant_id\n  WHERE r.deleted_at IS NULL AND r.status = 'completed'\n    AND coalesce(r.summary->>'db_kind', '') NOT IN ('', 'external', 'noop')\n    AND (($%d::text <> '' AND r.tenant_id::text = $%d::text AND r.rating_tenant) OR ($%d::text = '' AND r.rating_global))\n    AND (COALESCE(cardinality($%d::text[]), 0) = 0 OR r.summary->>'db_kind' = ANY($%d::text[]))\n    AND (COALESCE(cardinality($%d::text[]), 0) = 0 OR r.summary->>'db_version' = ANY($%d::text[]))\n    AND (COALESCE(cardinality($%d::text[]), 0) = 0 OR r.summary->>'provider_kind' = ANY($%d::text[]))\n    AND (COALESCE(cardinality($%d::text[]), 0) = 0 OR r.summary->>'stroppy_version' = ANY($%d::text[]))\n    AND ($%d::timestamptz < '1970-01-02'::timestamptz OR r.finished_at >= $%d::timestamptz)\n) x\nJOIN unnest($%d::text[], $%d::text[], $%d::boolean[]) AS s(scenario, metric, higher)\n  ON s.scenario = x.scenario\nWHERE x.summary->'headline' ? s.metric\n  AND (COALESCE(cardinality($%d::text[]), 0) = 0 OR x.hardware = ANY($%d::text[]))\n), agg AS (\nSELECT config, percentile_cont(0.5) WITHIN GROUP (ORDER BY value) AS median, count(*) AS runs,\n       max(finished_at) AS last_run\nFROM z GROUP BY config\n)\nSELECT y.id, y.tenant_id, y.name, y.author_id, y.summary, y.finished_at, y.tps,\n       y.tenant_name, y.tenant_public_name, y.scenario, y.scale_factor::float8 AS scale_factor, y.hardware, y.metric::text AS metric,\n       y.value::float8 AS value, y.median::float8 AS median, y.runs::int8 AS runs,\n       y.last_run::timestamptz AS last_run_at\nFROM (\nSELECT z.*, a.median, a.runs, a.last_run,\n       row_number() OVER (PARTITION BY z.config ORDER BY CASE WHEN z.higher THEN -z.value ELSE z.value END, z.finished_at DESC, z.id) AS nth\nFROM z JOIN agg a ON a.config = z.config\n) y\nWHERE y.nth = 1\nORDER BY y.scenario, CASE WHEN y.higher THEN -y.value ELSE y.value END, y.finished_at DESC\nLIMIT $%d OFFSET $%d;", positions[1], positions[1], positions[1], positions[2], positions[2], positions[3], positions[3], positions[4], positions[4], positions[5], positions[5], positions[6], positions[6], positions[7], positions[8], positions[9], positions[10], positions[10], positions[11], positions[12]))
-	rows, err := q.db.Query(ctx, b.String(), args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []RatingRunsRow
-	for rows.Next() {
-		var i RatingRunsRow
-		if err := rows.Scan(&i.ID, &i.TenantID, &i.Name, &i.AuthorID, &i.Summary, &i.FinishedAt, &i.Tps, &i.TenantName, &i.TenantPublicName, &i.Scenario, &i.ScaleFactor, &i.Hardware, &i.Metric, &i.Value, &i.Median, &i.Runs, &i.LastRunAt); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

@@ -5,8 +5,9 @@
 // the SPA names them. Nothing here belongs to a tenant.
 package examples
 
+import "strings"
+
 const (
-	postgres      = "postgres"
 	tpccPostgres  = "stroppy/postgres-tpcc@v0/tpcc"
 	tpcbMySQL     = "stroppy/postgres-tpcb@v0/tpcb_mysql"
 	tpcbCockroach = "stroppy/postgres-tpcb@v0/tpcb_cockroach"
@@ -32,8 +33,6 @@ type Example struct {
 	ID string
 	// Use says what the example is for: smoke, benchmark or analytics.
 	Use string
-	// DBKind is the engine the example runs on.
-	DBKind string
 	// Test is the package test's address; a major line tracks the stable
 	// releases of the package.
 	Test   string
@@ -43,30 +42,30 @@ type Example struct {
 // Gallery is the list.
 var Gallery = []Example{
 	{
-		ID: "tpcc-postgres-smoke", Use: smoke, DBKind: postgres, Test: tpccPostgres,
+		ID: "tpcc-postgres-smoke", Use: smoke, Test: tpccPostgres,
 		Inputs: tpcc(noReplicas, sizeSmall, smokeWarehouses, "1m", "5m"),
 	},
 	{
-		ID: "tpcc-postgres-standard", Use: benchmark, DBKind: postgres, Test: tpccPostgres,
+		ID: "tpcc-postgres-standard", Use: benchmark, Test: tpccPostgres,
 		Inputs: tpcc(noReplicas, sizeMedium, standardWarehouses, "5m", "30m"),
 	},
 	{
-		ID: "tpcc-postgres-ha", Use: benchmark, DBKind: postgres, Test: tpccPostgres,
+		ID: "tpcc-postgres-ha", Use: benchmark, Test: tpccPostgres,
 		Inputs: tpcc(twoReplicas, sizeMedium, haWarehouses, "5m", "30m"),
 	},
 	{
-		ID: "tpcb-mysql", Use: benchmark, DBKind: "mysql", Test: tpcbMySQL,
+		ID: "tpcb-mysql", Use: benchmark, Test: tpcbMySQL,
 		Inputs: map[string]any{"branches": tpcbBranches},
 	},
 	{
-		ID: "tpcb-cockroach", Use: benchmark, DBKind: "cockroach", Test: tpcbCockroach,
+		ID: "tpcb-cockroach", Use: benchmark, Test: tpcbCockroach,
 		Inputs: map[string]any{"branches": tpcbBranches},
 	},
 	{
-		ID: "tpch-postgres", Use: analytics, DBKind: postgres, Test: tpchPostgres,
+		ID: "tpch-postgres", Use: analytics, Test: tpchPostgres,
 		Inputs: map[string]any{"scale_factor": 1},
 	},
-	{ID: "banking-postgres", Use: benchmark, DBKind: postgres, Test: banking},
+	{ID: "banking-postgres", Use: benchmark, Test: banking},
 }
 
 // tpcbBranches is the scale of both TPC-B examples.
@@ -92,11 +91,18 @@ func Get(id string) (Example, bool) {
 	return Example{}, false
 }
 
-// List is the gallery, narrowed to an engine when one is named.
-func List(dbKind string) []Example {
+// Pack is the package the example runs a test of: owner/name.
+func (e Example) Pack() string {
+	pack, _, _ := strings.Cut(e.Test, "@")
+
+	return pack
+}
+
+// List is the gallery, narrowed to a package (owner/name) when one is named.
+func List(pack string) []Example {
 	out := make([]Example, 0, len(Gallery))
 	for _, example := range Gallery {
-		if dbKind == "" || example.DBKind == dbKind {
+		if pack == "" || example.Pack() == pack {
 			out = append(out, example)
 		}
 	}

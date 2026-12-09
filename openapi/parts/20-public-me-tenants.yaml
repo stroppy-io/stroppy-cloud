@@ -13,43 +13,6 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/PublicConfig' }
         default: { $ref: '#/components/responses/Problem' }
-  /api/v1/public/catalog:
-    get:
-      operationId: getPublicCatalog
-      tags: [Public]
-      security: []
-      summary: Supported databases, versions, topologies and providers.
-      responses:
-        '200':
-          description: Catalog.
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/PublicCatalog' }
-        default: { $ref: '#/components/responses/Problem' }
-  /api/v1/public/rating:
-    get:
-      operationId: getPublicRating
-      tags: [Public]
-      security: []
-      summary: Global rating (opt-in runs only).
-      parameters:
-        - $ref: '#/components/parameters/ratingMetric'
-        - $ref: '#/components/parameters/ratingKind'
-        - $ref: '#/components/parameters/ratingVersion'
-        - $ref: '#/components/parameters/ratingProvider'
-        - $ref: '#/components/parameters/ratingStroppy'
-        - $ref: '#/components/parameters/ratingScenario'
-        - $ref: '#/components/parameters/ratingHardware'
-        - $ref: '#/components/parameters/ratingPeriod'
-        - $ref: '#/components/parameters/cursor'
-        - $ref: '#/components/parameters/limit'
-      responses:
-        '200':
-          description: Rating page.
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/RatingPage' }
-        default: { $ref: '#/components/responses/Problem' }
   /api/v1/public/share/{token}:
     get:
       operationId: getPublicShare
@@ -66,23 +29,6 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ShareSnapshot' }
-        default: { $ref: '#/components/responses/Problem' }
-  /api/v1/public/share/{token}/metrics:
-    get:
-      operationId: getPublicShareMetrics
-      tags: [Public]
-      security: []
-      summary: Metrics for a shared run over a window (scope +metrics).
-      parameters:
-        - $ref: '#/components/parameters/shareToken'
-        - $ref: '#/components/parameters/windowStart'
-        - $ref: '#/components/parameters/windowEnd'
-      responses:
-        '200':
-          description: Metrics.
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/RunMetrics' }
         default: { $ref: '#/components/responses/Problem' }
   /api/v1/public/share/{token}/metrics:names:
     get:

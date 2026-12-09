@@ -120,31 +120,6 @@ func (h *Handler) GetRunLogFacets(ctx context.Context, params oas.GetRunLogFacet
 	return out, nil
 }
 
-func seriesOf(list []observe.Series) []oas.RunMetricsSeriesItem {
-	out := make([]oas.RunMetricsSeriesItem, 0, len(list))
-	for _, s := range list {
-		item := oas.RunMetricsSeriesItem{Key: s.Key, Points: make([][]float64, 0, len(s.Points)), Aggregates: oas.NewOptRunMetricsSeriesItemAggregates(oas.RunMetricsSeriesItemAggregates{Avg: oas.NewOptFloat64(s.Avg), Min: oas.NewOptFloat64(s.Min), Max: oas.NewOptFloat64(s.Max), Last: oas.NewOptFloat64(s.Last), P95: oas.NewOptFloat64(s.P95)})}
-		if s.Title != "" {
-			item.Title = oas.NewOptString(s.Title)
-		}
-		if s.Unit != "" {
-			item.Unit = oas.NewOptString(s.Unit)
-		}
-		if s.Role != "" {
-			item.Role = oas.NewOptString(s.Role)
-		}
-		if s.Machine != "" {
-			item.Machine = oas.NewOptString(s.Machine)
-		}
-		for _, p := range s.Points {
-			// Prometheus range queries return unix seconds; the contract is `[unix_ms, value]`.
-			item.Points = append(item.Points, []float64{p[0] * 1000, p[1]})
-		}
-		out = append(out, item)
-	}
-	return out
-}
-
 // QueryRunMetricsRaw — PromQL inside the run scope; the store's answer is
 // returned as is.
 func (h *Handler) QueryRunMetricsRaw(ctx context.Context, req *oas.QueryRunMetricsRawReq, params oas.QueryRunMetricsRawParams) (oas.QueryRunMetricsRawOK, error) {

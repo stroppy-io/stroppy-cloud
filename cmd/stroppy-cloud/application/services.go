@@ -17,9 +17,7 @@ import (
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/admin"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/audit"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/auth"
-	"github.com/stroppy-io/stroppy-cloud/internal/domain/catalog"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/compare"
-	"github.com/stroppy-io/stroppy-cloud/internal/domain/dbkind"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/observe"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/packages"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/packlibrary"
@@ -30,7 +28,6 @@ import (
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/profile"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/provider"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/queries"
-	"github.com/stroppy-io/stroppy-cloud/internal/domain/rating"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/run"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/schedule"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/settings"
@@ -71,13 +68,11 @@ type Services struct {
 	Providers *provider.Service
 	Webhooks  *webhook.Service
 	Schemas   *schemas.Registry
-	Catalog   *catalog.Catalog
 	Runs      *run.Service
 	Projector *run.Projector
 	Schedules *schedule.Service
 	Shares    *share.Service
 	Compare   *compare.Service
-	Rating    *rating.Service
 	Admin     *admin.Service
 	Pipelines *pipelines.Pusher
 	Observe   *observe.Service
@@ -110,10 +105,6 @@ func buildServices(ctx context.Context, cfg *Config, infra *Infra, manager *xshu
 	tenants := tenant.NewService(repositories.NewTenantRepo(db), namespaces{infra.Graphene}, tokenRepo, tx, auditSvc, nil).
 		WithMailer(inviteMailer{sender: mail.New(&cfg.Mail, log), publicURL: cfg.HTTP.PublicURL, log: log})
 	registry := schemas.New()
-	cat, err := catalog.New(ctx, registry, registry, dbkind.Databases())
-	if err != nil {
-		return nil, err
-	}
 	webhookRepo := repositories.NewWebhookRepo(db)
 	// background: detached work under the shutdown manager's context, so a
 	// stop waits for verifications in flight (bounded by its timeout).
@@ -152,8 +143,7 @@ func buildServices(ctx context.Context, cfg *Config, infra *Infra, manager *xshu
 	adminSvc.WithPipelines(pusherStates{pusher})
 	tokens := token.NewService(tokenRepo, tenants, auditSvc, adminSvc)
 	logs, metrics := graphene.NewLogs(infra.Graphene), graphene.NewMetrics(infra.Graphene)
-	observeSvc := observe.NewService(runs, logs, metrics, cat).WithTraces(graphene.NewTraces(infra.Graphene))
-	projector.WithTelemetry(observeSvc)
+	observeSvc := observe.NewService(runs, logs, metrics).WithTraces(graphene.NewTraces(infra.Graphene))
 
 	// One VictoriaLogs for every LogsQL question: the workers' publication
 	// checks and the editor's live checks.
@@ -191,9 +181,8 @@ func buildServices(ctx context.Context, cfg *Config, infra *Infra, manager *xshu
 	packLibrary := packlibrary.New(repositories.NewPackLibraryRepo(db), tenants, presets.NewResolver(packs), runs)
 	packLibrary.WithProfiles(repositories.NewProviderRepo(db, tx))
 
-	shares := share.NewService(repositories.NewShareRepo(db), runRepo, cmp, tenants, registry, packPages,
+	shares := share.NewService(repositories.NewShareRepo(db), runRepo, cmp, tenants, packPages,
 		packLibrary, auditSvc, cfg.HTTP.PublicURL)
-	ratings := rating.NewService(runRepo, tenants, cat, shares)
 	tenantQueries := queries.NewService(
 		repositories.NewTenantQueryRepo(db), repositories.NewTenantQueryRepo(db), tenants, time.Now,
 	)
@@ -212,7 +201,6 @@ func buildServices(ctx context.Context, cfg *Config, infra *Infra, manager *xshu
 		Schedules:   schedules,
 		Shares:      shares,
 		Compare:     cmp,
-		Rating:      ratings,
 		PackRating:  packRatings,
 		Admin:       adminSvc,
 		Pipelines:   pusher,
@@ -227,7 +215,6 @@ func buildServices(ctx context.Context, cfg *Config, infra *Infra, manager *xshu
 		StandRuns:   standRuns,
 		LogsQL:      victorialogs.New(logsTarget),
 		Schemas:     registry,
-		Catalog:     cat,
 		Dispatcher:  webhook.NewDispatcher(webhookRepo),
 	}, nil
 }

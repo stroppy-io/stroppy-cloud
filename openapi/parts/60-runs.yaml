@@ -10,15 +10,11 @@ paths:
         - $ref: '#/components/parameters/author'
         - $ref: '#/components/parameters/favorites'
         - { name: status, in: query, style: form, explode: false, schema: { type: array, items: { $ref: '#/components/schemas/RunStatus' } } }
-        - { name: kind, in: query, style: form, explode: false, schema: { type: array, items: { $ref: '#/components/schemas/DatabaseKind' } } }
         - { name: provider_profile, in: query, style: form, explode: false, schema: { type: array, items: { type: string, format: uuid } } }
-        - { name: test_id, in: query, schema: { type: string, format: uuid } }
         - { name: pack_test, in: query, schema: { type: string, maxLength: 256 }, description: Exact pinned package test address. }
         - { name: created_before, in: query, schema: { type: string, format: date-time }, description: Only runs created strictly before this time. }
-        - { name: suite_run_id, in: query, schema: { type: string, format: uuid } }
         - { name: preset_id, in: query, schema: { type: string, format: uuid } }
         - { name: matrix_run_id, in: query, schema: { type: string, format: uuid } }
-        - { name: standalone, in: query, schema: { type: boolean }, description: Only runs not belonging to a suite run. }
         - { name: trigger, in: query, style: form, explode: false, schema: { type: array, items: { $ref: '#/components/schemas/Trigger' } } }
         - { name: labels, in: query, schema: { type: string }, description: 'Comma-separated key=value run labels.' }
         - { name: started_after, in: query, schema: { type: string, format: date-time } }
@@ -33,10 +29,9 @@ paths:
           description: >-
             Sort key. `default` puts the caller's favorites first, then live
             runs (pending, running, cancelling), then the newest; `order` is
-            ignored for it. `qps`, `p50`, `p99` read the headline; `errors`
-            sorts a run without errors as 0. `measure` sorts a package run
-            by its recorded value of `measure`. Missing values sort last.
-          schema: { type: string, enum: [default, started_at, finished_at, duration, tps, qps, p50, p99, errors, status, name, db_kind, workload, topology, provider, trigger, author, created_at, updated_at, measure], default: default }
+            ignored for it. `measure` sorts a package run by its recorded
+            value of `measure`. Missing values sort last.
+          schema: { type: string, enum: [default, started_at, finished_at, duration, status, name, provider, trigger, author, created_at, updated_at, measure], default: default }
         - name: measure
           in: query
           description: The measure key of a package run, when `sort` is `measure`.

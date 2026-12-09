@@ -21,6 +21,19 @@ type fakeRepo struct {
 	rows    []Row
 	scopes  []Scope
 	filters []Filter
+	lines   []Line
+	asked   []linesQuery
+}
+
+type linesQuery struct {
+	owner string
+	since time.Time
+}
+
+func (f *fakeRepo) Lines(_ context.Context, owner string, since time.Time) ([]Line, error) {
+	f.asked = append(f.asked, linesQuery{owner: owner, since: since})
+
+	return f.lines, nil
 }
 
 func (f *fakeRepo) Packs(_ context.Context, scope Scope) ([]Pack, error) {
@@ -419,4 +432,39 @@ func TestAggregatePicksTheRun(t *testing.T) {
 	require.InDelta(t, 20, agg.median, 1e-9)
 	require.Equal(t, 3, agg.runs)
 	require.Equal(t, at.Add(2*time.Hour), agg.lastRunAt)
+}
+
+// The public lines are the system packages with globally published results
+// in the period; a bad period is refused before the store is asked.
+func TestPublicLines(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		name   string
+		period string
+		since  time.Time
+		err    bool
+	}{
+		{"default period", "", clock.AddDate(0, 0, -30), false},
+		{"a week", "7d", clock.AddDate(0, 0, -7), false},
+		{"all time", "all", time.Time{}, false},
+		{"unknown period", "2w", time.Time{}, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			repo := &fakeRepo{lines: []Line{{Name: "postgres-tpcc", Runs: 3}, {Name: "ydb", Runs: 1}}}
+			lines, err := NewService(repo, &fakeReleases{}, func() time.Time { return clock }).PublicLines(context.Background(), tc.period)
+			if tc.err {
+				require.Error(t, err)
+				require.Empty(t, repo.asked)
+
+				return
+			}
+
+			require.NoError(t, err)
+			require.Equal(t, repo.lines, lines)
+			require.Equal(t, []linesQuery{{owner: SystemOwner, since: tc.since}}, repo.asked)
+		})
+	}
 }

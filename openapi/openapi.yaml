@@ -107,49 +107,6 @@ paths:
                 $ref: '#/components/schemas/PublicConfig'
         default:
           $ref: '#/components/responses/Problem'
-  /api/v1/public/catalog:
-    get:
-      operationId: getPublicCatalog
-      tags:
-      - Public
-      security: []
-      summary: Supported databases, versions, topologies and providers.
-      responses:
-        '200':
-          description: Catalog.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/PublicCatalog'
-        default:
-          $ref: '#/components/responses/Problem'
-  /api/v1/public/rating:
-    get:
-      operationId: getPublicRating
-      tags:
-      - Public
-      security: []
-      summary: Global rating (opt-in runs only).
-      parameters:
-      - $ref: '#/components/parameters/ratingMetric'
-      - $ref: '#/components/parameters/ratingKind'
-      - $ref: '#/components/parameters/ratingVersion'
-      - $ref: '#/components/parameters/ratingProvider'
-      - $ref: '#/components/parameters/ratingStroppy'
-      - $ref: '#/components/parameters/ratingScenario'
-      - $ref: '#/components/parameters/ratingHardware'
-      - $ref: '#/components/parameters/ratingPeriod'
-      - $ref: '#/components/parameters/cursor'
-      - $ref: '#/components/parameters/limit'
-      responses:
-        '200':
-          description: Rating page.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/RatingPage'
-        default:
-          $ref: '#/components/responses/Problem'
   /api/v1/public/share/{token}:
     get:
       operationId: getPublicShare
@@ -171,26 +128,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ShareSnapshot'
-        default:
-          $ref: '#/components/responses/Problem'
-  /api/v1/public/share/{token}/metrics:
-    get:
-      operationId: getPublicShareMetrics
-      tags:
-      - Public
-      security: []
-      summary: Metrics for a shared run over a window (scope +metrics).
-      parameters:
-      - $ref: '#/components/parameters/shareToken'
-      - $ref: '#/components/parameters/windowStart'
-      - $ref: '#/components/parameters/windowEnd'
-      responses:
-        '200':
-          description: Metrics.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/RunMetrics'
         default:
           $ref: '#/components/responses/Problem'
   /api/v1/public/share/{token}/metrics:names:
@@ -1813,10 +1750,12 @@ paths:
       summary: 'The gallery shipped with the server: tests of the stroppy packages under inputs that start
         as they are. The client names them in its language.'
       parameters:
-      - name: db_kind
+      - name: pack
         in: query
         schema:
-          $ref: '#/components/schemas/DatabaseKind'
+          type: string
+          pattern: ^[a-z0-9-]+/[a-z0-9-]+$
+        description: Only the examples of this package (owner/name).
       responses:
         '200':
           description: Examples.
@@ -1959,37 +1898,6 @@ paths:
                     $ref: '#/components/schemas/SchemaValue'
         default:
           $ref: '#/components/responses/Problem'
-  /api/v1/catalog/schemas/{schemaId}:render:
-    post:
-      operationId: renderSchemaValue
-      tags:
-      - Catalog
-      parameters:
-      - $ref: '#/components/parameters/schemaId'
-      summary: Render a config value to its file form (e.g. postgresql.conf) via the schema template.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required:
-              - value
-              properties:
-                value:
-                  $ref: '#/components/schemas/SchemaValue'
-                template:
-                  type: string
-                  default: conf
-      responses:
-        '200':
-          description: Rendered text.
-          content:
-            text/plain:
-              schema:
-                type: string
-        default:
-          $ref: '#/components/responses/Problem'
   /api/v1/t/{slug}/runs:
     get:
       operationId: listRuns
@@ -2009,14 +1917,6 @@ paths:
           type: array
           items:
             $ref: '#/components/schemas/RunStatus'
-      - name: kind
-        in: query
-        style: form
-        explode: false
-        schema:
-          type: array
-          items:
-            $ref: '#/components/schemas/DatabaseKind'
       - name: provider_profile
         in: query
         style: form
@@ -2026,11 +1926,6 @@ paths:
           items:
             type: string
             format: uuid
-      - name: test_id
-        in: query
-        schema:
-          type: string
-          format: uuid
       - name: pack_test
         in: query
         schema:
@@ -2043,11 +1938,6 @@ paths:
           type: string
           format: date-time
         description: Only runs created strictly before this time.
-      - name: suite_run_id
-        in: query
-        schema:
-          type: string
-          format: uuid
       - name: preset_id
         in: query
         schema:
@@ -2058,11 +1948,6 @@ paths:
         schema:
           type: string
           format: uuid
-      - name: standalone
-        in: query
-        schema:
-          type: boolean
-        description: Only runs not belonging to a suite run.
       - name: trigger
         in: query
         style: form
@@ -2112,9 +1997,8 @@ paths:
       - name: sort
         in: query
         description: Sort key. `default` puts the caller's favorites first, then live runs (pending, running,
-          cancelling), then the newest; `order` is ignored for it. `qps`, `p50`, `p99` read the headline;
-          `errors` sorts a run without errors as 0. `measure` sorts a package run by its recorded value
-          of `measure`. Missing values sort last.
+          cancelling), then the newest; `order` is ignored for it. `measure` sorts a package run by its
+          recorded value of `measure`. Missing values sort last.
         schema:
           type: string
           enum:
@@ -2122,16 +2006,8 @@ paths:
           - started_at
           - finished_at
           - duration
-          - tps
-          - qps
-          - p50
-          - p99
-          - errors
           - status
           - name
-          - db_kind
-          - workload
-          - topology
           - provider
           - trigger
           - author
@@ -3075,6 +2951,32 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/PackRatingPage'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/public/packs/rated:
+    get:
+      operationId: listPublicRatedPacks
+      tags:
+      - Public
+      security: []
+      parameters:
+      - $ref: '#/components/parameters/ratingPeriod'
+      summary: The system package lines (`stroppy/<name>`) with runs published to the global rating in
+        the period — what the public rating can show.
+      responses:
+        '200':
+          description: Lines by name.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/PublicRatedPack'
         default:
           $ref: '#/components/responses/Problem'
   /api/v1/t/{slug}/runs/{id}/trace:
@@ -4064,33 +3966,6 @@ paths:
                 $ref: '#/components/schemas/Share'
         default:
           $ref: '#/components/responses/Problem'
-  /api/v1/t/{slug}/rating:
-    get:
-      operationId: getTenantRating
-      tags:
-      - Rating
-      parameters:
-      - $ref: '#/components/parameters/slug'
-      - $ref: '#/components/parameters/ratingMetric'
-      - $ref: '#/components/parameters/ratingKind'
-      - $ref: '#/components/parameters/ratingVersion'
-      - $ref: '#/components/parameters/ratingProvider'
-      - $ref: '#/components/parameters/ratingStroppy'
-      - $ref: '#/components/parameters/ratingScenario'
-      - $ref: '#/components/parameters/ratingHardware'
-      - $ref: '#/components/parameters/ratingPeriod'
-      - $ref: '#/components/parameters/cursor'
-      - $ref: '#/components/parameters/limit'
-      summary: Tenant rating (runs opted into `rating.tenant`).
-      responses:
-        '200':
-          description: Rating page.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/RatingPage'
-        default:
-          $ref: '#/components/responses/Problem'
   /api/v1/t/{slug}/dashboard:
     get:
       operationId: getTenantDashboard
@@ -4756,20 +4631,6 @@ components:
       schema:
         type: string
         example: cfg.postgresql.conf@16
-    diffA:
-      name: a
-      in: query
-      required: true
-      schema:
-        type: string
-        format: uuid
-    diffB:
-      name: b
-      in: query
-      required: true
-      schema:
-        type: string
-        format: uuid
     packOwner:
       name: owner
       in: query
@@ -4828,70 +4689,6 @@ components:
         - suite
         - suite_run
         - schedule
-    ratingMetric:
-      name: metric
-      in: query
-      description: One metric for every scenario. Absent ranks each scenario by its own benchmark's metric
-        (the script's `rating_metric`, e.g. tpmC for TPC-C, the query geometric mean for TPC-H).
-      schema:
-        type: string
-    ratingKind:
-      name: kind
-      in: query
-      style: form
-      explode: false
-      schema:
-        type: array
-        items:
-          $ref: '#/components/schemas/DatabaseKind'
-    ratingVersion:
-      name: version
-      in: query
-      style: form
-      explode: false
-      schema:
-        type: array
-        items:
-          type: string
-    ratingProvider:
-      name: provider
-      in: query
-      style: form
-      explode: false
-      schema:
-        type: array
-        items:
-          $ref: '#/components/schemas/ProviderKind'
-    ratingStroppy:
-      name: stroppy_version
-      in: query
-      style: form
-      explode: false
-      schema:
-        type: array
-        items:
-          type: string
-    ratingScenario:
-      name: scenario
-      in: query
-      style: form
-      explode: false
-      description: Workload scenario (the script, `tpcc/tx`, `tpcc/procs`). A number compares only within
-        one scenario; all when omitted.
-      schema:
-        type: array
-        items:
-          type: string
-    ratingHardware:
-      name: hardware
-      in: query
-      style: form
-      explode: false
-      description: Hardware keys (`HardwareClass.key`) to keep; all when omitted.
-      schema:
-        type: array
-        items:
-          type: string
     ratingPeriod:
       name: period
       in: query
@@ -5052,31 +4849,6 @@ components:
 
         '
       additionalProperties: true
-    BakedValue:
-      type: object
-      description: schemapb `Baked` (schema embedded + canonical values), protoJSON.
-      required:
-      - schema
-      - values
-      properties:
-        schema:
-          type: object
-          additionalProperties: true
-        values:
-          type: object
-          additionalProperties: true
-    SchemaRef:
-      type: object
-      required:
-      - id
-      - version
-      properties:
-        id:
-          type: string
-          example: db.postgres.params
-        version:
-          type: string
-          example: 1.0.0
     PageMeta:
       type: object
       properties:
@@ -5109,60 +4881,6 @@ components:
                 type: string
               count:
                 type: integer
-    Entity:
-      type: object
-      description: Common header of tenant records.
-      required:
-      - id
-      - name
-      - created_at
-      - updated_at
-      - author
-      properties:
-        id:
-          type: string
-          format: uuid
-        name:
-          type: string
-          minLength: 1
-          maxLength: 128
-        description:
-          type: string
-          maxLength: 4096
-        tags:
-          type: object
-          additionalProperties:
-            type: string
-          maxProperties: 64
-        author:
-          $ref: '#/components/schemas/UserRef'
-        created_at:
-          type: string
-          format: date-time
-        updated_at:
-          type: string
-          format: date-time
-        deleted_at:
-          type:
-          - string
-          - 'null'
-          format: date-time
-        is_favorite:
-          type: boolean
-    EntityPatch:
-      type: object
-      properties:
-        name:
-          type: string
-          minLength: 1
-          maxLength: 128
-        description:
-          type: string
-          maxLength: 4096
-        tags:
-          type: object
-          additionalProperties:
-            type: string
     UserRef:
       type: object
       required:
@@ -5179,119 +4897,6 @@ components:
           description: Filled for authenticated callers only.
         avatar:
           type: string
-    Usage:
-      type: object
-      required:
-      - kind
-      - id
-      - name
-      properties:
-        kind:
-          type: string
-          enum:
-          - database
-          - workload
-          - test
-          - suite
-          - schedule
-          - run
-        id:
-          type: string
-          format: uuid
-        name:
-          type: string
-    Requirements:
-      type: object
-      description: Minimal hardware per role, computed by the server.
-      additionalProperties:
-        $ref: '#/components/schemas/RoleRequirement'
-    RoleRequirement:
-      type: object
-      properties:
-        cpu:
-          type: integer
-        memory_gb:
-          type: number
-        disk_gb:
-          type: number
-        reason:
-          $ref: '#/components/schemas/RequirementReason'
-        reason_params:
-          type: object
-          additionalProperties:
-            type: string
-          description: The numbers of the reason (engine, memtx_gb, pdisks, vus, load_workers, shared_buffers_gb).
-    Size:
-      type: string
-      enum:
-      - XS
-      - S
-      - M
-      - L
-      - XL
-    RoleSizes:
-      type: object
-      description: Size per role (`db`, `proxy`, `runner`, ...).
-      additionalProperties:
-        type: object
-        required:
-        - size
-        properties:
-          size:
-            $ref: '#/components/schemas/Size'
-          machine:
-            allOf:
-            - $ref: '#/components/schemas/SchemaValue'
-            x-schema: test.machine@1
-            description: Explicit VM settings over the selected preset.
-          disk:
-            type: object
-            properties:
-              type:
-                type: string
-                description: Provider disk type id from the catalog.
-              gb:
-                type: integer
-                minimum: 10
-    Fit:
-      type: object
-      required:
-      - fits
-      properties:
-        fits:
-          type: boolean
-        issues:
-          type: array
-          items:
-            type: object
-            required:
-            - path
-            - code
-            - severity
-            properties:
-              scope:
-                $ref: '#/components/schemas/ValidationScope'
-              path:
-                type: string
-              code:
-                type: string
-              severity:
-                type: string
-                enum:
-                - ERROR
-                - WARNING
-              message:
-                type: string
-              suggested:
-                description: Suggested value (e.g. a size).
-        stale:
-          type: object
-          description: Referenced library records changed since last validation.
-          properties:
-            database:
-              type: boolean
-            workload:
-              type: boolean
     Ref:
       type: object
       required:
@@ -5355,56 +4960,6 @@ components:
                 - replace
               a: {}
               b: {}
-    DatabaseKind:
-      type: string
-      description: 'A database kind. Adding a kind is a code change: the server list (internal/domain/dbkind)
-        and this enum are kept equal by a test.'
-      enum:
-      - postgres
-      - orioledb
-      - mysql
-      - mariadb
-      - picodata
-      - ydb
-      - ydb_managed
-      - cockroach
-      - greenplum
-      - greengage
-      - warehousepg
-      - opengpdb
-      - cloudberry
-      - pg_noop
-      - noop
-      - external
-      - custom
-    TuningMode:
-      type: string
-      description: 'The database''s tuning: auto sizes the engine''s settings from the machine, role,
-        topology and workload; stock keeps the engine''s defaults.'
-      enum:
-      - auto
-      - stock
-    CommitDurability:
-      type: string
-      description: 'What an acknowledged commit waits for: its log on disk (fsync, or a quorum of replicas
-        that each synced), or nothing (relaxed — a machine crash can lose the last commits).'
-      enum:
-      - fsync_each_commit
-      - relaxed
-    TopologyRole:
-      type: string
-      description: The role of a machine or container in a database topology.
-      enum:
-      - db
-      - db-replica
-      - db-compute
-      - etcd
-      - proxy
-      - runner
-      - coordinator
-      - patroni
-      - patroni-replica
-      - pgbouncer
     RunEventKind:
       type: string
       description: 'A run timeline event: Graphene''s run lifecycle (run-*), a failed step (activity-*),
@@ -5424,11 +4979,6 @@ components:
       - phase.failed
       - machine.ready
       - container.ready
-      - segment.started
-      - segment.finished
-      - segment.failed
-      - baseline.started
-      - baseline.finished
       - stand.kept
       - result.published
       - network.checked
@@ -5518,60 +5068,6 @@ components:
       - webhook
       - workload
       - package
-    MetricKey:
-      type: string
-      description: A metric of the catalog.
-      enum:
-      - tps
-      - qps
-      - latency_p50_ms
-      - latency_p95_ms
-      - latency_p99_ms
-      - errors
-      - iterations_total
-      - iterations_per_second
-      - queries_per_second
-      - failed_iterations_total
-      - failed_queries_total
-      - iteration_duration_avg
-      - iteration_duration_p90
-      - iteration_duration_p99
-      - load_duration_seconds
-      - tpmc
-      - qphds
-      - qphh
-      - query_geomean_ms
-      - query_total_seconds
-      - node_cpu_usage
-      - node_memory_used_bytes
-      - node_disk_io_bytes
-      - node_network_bytes
-      - pg_stat_database_xact_commit
-      - pg_stat_database_xact_rollback
-      - pg_stat_database_blks_hit_ratio
-      - pg_stat_activity_count
-      - pg_locks_count
-      - pg_replication_lag_seconds
-      - mysql_global_status_queries
-      - mysql_global_status_threads_connected
-      - mysql_global_status_innodb_buffer_pool_hit_ratio
-      - mysql_slave_status_seconds_behind_master
-      - cockroach_sql_txn_commit_count
-      - cockroach_sql_service_latency_p99
-      - cockroach_live_nodes
-      - picodata_instances_online
-    MetricGroup:
-      type: string
-      description: The group a metric is shown under; a database group reads as the product name.
-      enum:
-      - Headline
-      - Workload
-      - Bootstrap
-      - Host
-      - PostgreSQL
-      - MySQL
-      - CockroachDB
-      - Picodata
     QuotaName:
       type: string
       description: A provider quota the quotas pipeline reports (Yandex Cloud Quota Manager ids, AWS Service
@@ -5638,23 +5134,13 @@ components:
       - refused
       - timeout
       - other
-    RunStageKind:
-      type: string
-      description: 'What a running workload segment does: `preparing` — stroppy prepares the data (schema,
-        load, indexes, checks), which has no planned length; `load` — the planned load runs.'
-      enum:
-      - preparing
-      - load
     ErrorReason:
       type: string
       description: Why exactly a request failed (Problem.reason); its text and the params it reads are
         the client's.
       enum:
-      - a_database_with_this_name_exists
       - a_pending_invite_for_this_email_exists
       - a_profile_with_this_name_exists
-      - a_test_with_this_name_exists
-      - a_workload_with_this_name_exists
       - account_already_owns_a_tenant
       - after_is_not_an_event_id
       - already_the_owner
@@ -5662,32 +5148,23 @@ components:
       - artifact_not_found
       - artifact_unavailable
       - at_least_one_event
-      - at_least_one_segment
       - at_most_20_notification_emails
       - authentication_required
       - cancel_run_before_delete
       - cancel_unavailable
-      - catalog_no_qps_series
       - closure_not_found
       - closure_unavailable
       - comparison_request_is_required
-      - config_version_mismatch
       - cron_invalid
       - cron_never_fires
       - cursor_invalid
       - cursor_is_not_an_event_id
       - database_not_found
-      - database_ref_and_inline_are_exclusive
-      - db_kind_not_launchable
-      - db_kind_unknown
-      - db_version_no_image
-      - db_version_unknown
       - default_keep_is_not_a_duration
       - default_keep_range
       - delete_resources_unavailable
       - delivery_id_is_not_a_uuid
       - delivery_not_found
-      - disk_size_out_of_range
       - display_name_longer_than_64
       - document_api_version
       - document_invalid
@@ -5717,12 +5194,6 @@ components:
       - kind_must_be_yandex_or_aws
       - log_cursor_ambiguous
       - logs_store_is_not_connected
-      - managed_ydb_autoscaling_unsupported
-      - managed_ydb_deletion_protection
-      - managed_ydb_requires_named_credentials
-      - managed_ydb_requires_yandex_cloud
-      - managed_ydb_type_unknown
-      - maxscale_mariadb_only
       - member_not_found
       - metadata_name_is_required
       - metric_agg_unknown
@@ -5730,17 +5201,12 @@ components:
       - metric_label_unknown
       - metric_name_required
       - metric_not_found
-      - metric_not_rating_eligible
       - metrics_snapshot_invalid
       - metrics_store_is_not_connected
       - metrics_unavailable
-      - metrics_unknown
-      - mpp_dialect_unavailable
       - name_is_required
-      - name_must_be_1_128_characters
       - name_must_be_1_64_characters
       - notification_email_invalid
-      - options_is_not_a_json_object
       - owner_cannot_be_removed
       - owner_role_by_transfer_only
       - pack_abi_unsupported
@@ -5783,11 +5249,7 @@ components:
       - pack_scope_forbidden
       - pack_version_invalid
       - pack_yanked
-      - patroni_image_required
-      - patroni_requires_haproxy
       - pdf_export_is_not_available_yet
-      - picodata_data_exceeds_memtx
-      - picodata_scale_exceeds_memory
       - platform_admin_required
       - profile_is_not_verified
       - profile_not_found
@@ -5799,7 +5261,6 @@ components:
       - provider_is_being_deleted
       - provider_is_not_ready
       - provider_is_unavailable
-      - provider_kind_unknown
       - provider_profile_unavailable
       - provider_profile_not_found
       - provider_quota_check_unavailable
@@ -5811,7 +5272,6 @@ components:
       - release_yanked
       - requires_role
       - requires_role_admin
-      - requires_role_member
       - retention_days_range
       - role_must_be_admin_member_or_viewer
       - role_must_be_member_or_viewer
@@ -5824,10 +5284,8 @@ components:
       - run_submit_unavailable
       - schedule_fire_failed
       - schedule_not_found
-      - schema_has_no_templates
       - schema_not_found
       - scope_must_be_overview_metrics_or_configs
-      - script_protocol_unsupported
       - segment_not_found
       - share_already_revoked
       - share_metrics_single_run_only
@@ -5840,9 +5298,6 @@ components:
       - shell_session_ended
       - shell_size_invalid
       - shell_stand_gone
-      - size_not_chosen
-      - size_unavailable
-      - size_unknown
       - slug_format
       - slug_is_taken
       - spec_is_required
@@ -5857,9 +5312,6 @@ components:
       - stand_rename_refused
       - stand_unavailable
       - step_is_not_a_duration
-      - stroppy_protocol_unsupported
-      - stroppy_script_unknown
-      - stroppy_version_unknown
       - sub_id_and_topic_are_required
       - subscription_exists_or_too_many
       - schedule_target_invalid
@@ -5907,40 +5359,6 @@ components:
       - webhook_not_found
       - window_does_not_overlap_the_shared_run
       - workload_not_found
-      - workload_ref_and_inline_are_exclusive
-      - ydb_disk_too_small
-      - ydb_mirror3dc_yandex_only
-      - ydb_needs_three_zones
-      - ydb_storage_nodes_required
-      - ydb_zone_invalid
-      - ydb_zones_not_strings
-    TopologyMode:
-      type: string
-      description: The flavor of a topology its nodes do not show (the parameter value it comes from);
-        absent for a plain one.
-      enum:
-      - semi_sync
-      - group
-      - galera
-      - patroni
-      - block-4-2
-      - mirror-3-dc
-      - dedicated
-      - serverless
-    RequirementReason:
-      type: string
-      description: What drove a role's minimum hardware; its numbers are in reason_params.
-      enum:
-      - engine_baseline
-      - wal_archive
-      - shared_buffers
-      - proxy
-      - etcd
-      - image_baseline
-      - cpu_bound
-      - memtx
-      - pdisks
-      - runner_load
     ExampleId:
       type: string
       description: An example of the gallery; the client names it in its language.
@@ -5959,30 +5377,6 @@ components:
       - smoke
       - benchmark
       - analytics
-    TopologyShape:
-      type: object
-      description: A topology as lists show it; the client names it in its language.
-      required:
-      - nodes
-      properties:
-        mode:
-          $ref: '#/components/schemas/TopologyMode'
-        nodes:
-          type: array
-          items:
-            type: object
-            required:
-            - role
-            - count
-            properties:
-              role:
-                $ref: '#/components/schemas/TopologyRole'
-              engine:
-                type: string
-                example: haproxy
-              count:
-                type: integer
-                description: 0 for a role sharing another role's machines.
     PublicConfig:
       type: object
       required:
@@ -6035,37 +5429,6 @@ components:
           type: string
         commit:
           type: string
-    PublicCatalog:
-      type: object
-      required:
-      - databases
-      - providers
-      properties:
-        databases:
-          type: array
-          items:
-            type: object
-            required:
-            - kind
-            - versions
-            - topologies
-            properties:
-              kind:
-                $ref: '#/components/schemas/DatabaseKind'
-              title:
-                type: string
-              versions:
-                type: array
-                items:
-                  type: string
-              topologies:
-                type: array
-                items:
-                  type: string
-        providers:
-          type: array
-          items:
-            $ref: '#/components/schemas/ProviderKind'
     Health:
       type: object
       required:
@@ -7844,108 +7207,12 @@ components:
         run_id:
           type: string
           format: uuid
-    Protocol:
-      type: string
-      enum:
-      - pg
-      - mysql
-      - picodata
-      - ydb_grpc
-      - ydb_grpcs
-      - cockroach
-      - noop
-    CatalogDatabase:
-      type: object
-      required:
-      - kind
-      - title
-      - versions
-      - roles
-      - topologies
-      - params_schema
-      - protocols
-      - deployable
-      properties:
-        kind:
-          $ref: '#/components/schemas/DatabaseKind'
-        title:
-          type: string
-        description:
-          type: string
-        versions:
-          type: array
-          items:
-            type: object
-            required:
-            - version
-            properties:
-              version:
-                type: string
-              image:
-                type: string
-                description: Default docker image reference.
-              default:
-                type: boolean
-              deprecated:
-                type: boolean
-        roles:
-          type: array
-          items:
-            type: object
-            required:
-            - role
-            - title
-            properties:
-              role:
-                $ref: '#/components/schemas/TopologyRole'
-              title:
-                type: string
-              engine:
-                type: string
-                example: postgres
-              config_schemas:
-                type: array
-                items:
-                  type: string
-                  example: cfg.postgresql.conf@16
-                description: Software configs rendered for this role.
-        topologies:
-          type: array
-          description: Named starting points for the params form.
-          items:
-            type: object
-            required:
-            - id
-            - title
-            - params
-            properties:
-              id:
-                type: string
-                example: ha
-              title:
-                type: string
-              description:
-                type: string
-              params:
-                $ref: '#/components/schemas/SchemaValue'
-        params_schema:
-          type: string
-          example: db.postgres.params@1
-        protocols:
-          type: array
-          items:
-            $ref: '#/components/schemas/Protocol'
-        deployable:
-          type: boolean
-          description: false for external/noop kinds.
     CatalogProvider:
       type: object
       required:
       - kind
       - title
       - locations
-      - sizes
-      - disk_types
       properties:
         kind:
           $ref: '#/components/schemas/ProviderKind'
@@ -7969,222 +7236,21 @@ components:
                 type: string
               title:
                 type: string
-        platforms:
-          type: array
-          items:
-            type: object
-            required:
-            - id
-            properties:
-              id:
-                type: string
-              title:
-                type: string
-        disk_types:
-          type: array
-          items:
-            type: object
-            required:
-            - id
-            properties:
-              id:
-                type: string
-                example: network-ssd
-              title:
-                type: string
-              min_gb:
-                type: integer
-              step_gb:
-                type: integer
-        sizes:
-          type: object
-          description: Size table per role family.
-          additionalProperties:
-            type: array
-            items:
-              $ref: '#/components/schemas/SizeSpec'
-        images:
-          type: array
-          items:
-            type: object
-            required:
-            - id
-            - os
-            properties:
-              id:
-                type: string
-              os:
-                type: string
-    SizeSpec:
-      type: object
-      required:
-      - size
-      - cpu
-      - memory_gb
-      - instance_type
-      properties:
-        size:
-          $ref: '#/components/schemas/Size'
-        cpu:
-          type: integer
-        memory_gb:
-          type: integer
-        instance_type:
-          type: string
-          description: Provider platform/instance type.
-        default_disk_gb:
-          type: integer
-    StroppyCatalog:
-      type: object
-      required:
-      - versions
-      properties:
-        source:
-          type: string
-          enum:
-          - static
-          - release
-          - probe
-        versions:
-          type: array
-          items:
-            type: object
-            required:
-            - version
-            - image
-            - protocols
-            - scripts
-            properties:
-              version:
-                type: string
-                description: Stroppy build (6.0.0 or nightly-<sha>); 6.0.0 is the minimum, the Go-native
-                  engine.
-                example: 6.0.0
-              image:
-                type: string
-                example: ghcr.io/stroppy-io/stroppy:v6.0.0.62
-              default:
-                type: boolean
-              deprecated:
-                type: boolean
-              baseline:
-                type: boolean
-                description: The build ships `stroppy baseline` (runner self-check).
-              protocols:
-                type: array
-                items:
-                  $ref: '#/components/schemas/Protocol'
-              scripts:
-                type: array
-                items:
-                  $ref: '#/components/schemas/StroppyScript'
-    StroppyScript:
-      type: object
-      required:
-      - id
-      - title
-      - steps
-      properties:
-        id:
-          type: string
-          example: tpcc/tx
-        title:
-          type: string
-        description:
-          type: string
-        protocols:
-          type: array
-          items:
-            $ref: '#/components/schemas/Protocol'
-        steps:
-          type: array
-          items:
-            type: object
-            required:
-            - id
-            properties:
-              id:
-                type: string
-                example: load_data
-              title:
-                type: string
-              description:
-                type: string
-              phase:
-                type: string
-                enum:
-                - bootstrap
-                - workload
-                - teardown
-              modes:
-                type: array
-                description: Values of the script's mode parameter (`terminal_model` for TPC-C, `mode`
-                  for TPC-H and TPC-DS) the step runs in; absent when it runs in every mode. The values
-                  are the workload schema's own choices.
-                items:
-                  type: string
-        params:
-          type: array
-          description: Typed parameters the script declares, as probed from the build (`stroppy probe
-            -o json`).
-          items:
-            $ref: '#/components/schemas/StroppyParam'
-        rating_metric:
-          $ref: '#/components/schemas/MetricKey'
-          description: The metric the script's runs rank by (its benchmark's own headline); absent for
-            scripts that are not benchmarks.
-    StroppyParam:
-      type: object
-      required:
-      - name
-      - config
-      - type
-      properties:
-        name:
-          type: string
-          description: Flag name without dashes.
-          example: load-workers
-        config:
-          type: string
-          description: Key of the stroppy-config.json params object.
-          example: loadWorkers
-        scope:
-          type: string
-          enum:
-          - run
-          - workload
-        type:
-          type: string
-          enum:
-          - string
-          - bool
-          - int
-          - int64
-          - float64
-          - duration
-        description:
-          type: string
-        default:
-          description: Declared default; null when contextual.
-          nullable: true
-        default_description:
-          type: string
-        env:
-          type: string
-          example: LOAD_WORKERS
     Example:
       type: object
       required:
       - id
       - use
+      - pack
       - test
       properties:
         id:
           $ref: '#/components/schemas/ExampleId'
         use:
           $ref: '#/components/schemas/ExampleUse'
-        db_kind:
-          $ref: '#/components/schemas/DatabaseKind'
+        pack:
+          type: string
+          description: 'owner/name: the package the example runs a test of.'
         test:
           type: string
           description: 'owner/name@vN/key: the major line tracks the stable releases of the package.'
@@ -8231,420 +7297,6 @@ components:
           type: string
         description:
           type: string
-        templates:
-          type: array
-          items:
-            type: string
-    MetricDef:
-      type: object
-      required:
-      - key
-      - title
-      - unit
-      - higher_is_better
-      - group
-      - scope
-      properties:
-        key:
-          $ref: '#/components/schemas/MetricKey'
-        title:
-          type: string
-        description:
-          type: string
-        unit:
-          type: string
-        higher_is_better:
-          type: boolean
-        group:
-          $ref: '#/components/schemas/MetricGroup'
-        scope:
-          type: string
-          enum:
-          - result
-          - db
-          - host
-        db_kinds:
-          type: array
-          items:
-            $ref: '#/components/schemas/DatabaseKind'
-        rating_eligible:
-          type: boolean
-    Database:
-      allOf:
-      - $ref: '#/components/schemas/Entity'
-      - $ref: '#/components/schemas/DatabaseSpec'
-      - $ref: '#/components/schemas/DatabaseDerived'
-    DatabaseSpec:
-      type: object
-      required:
-      - kind
-      - version
-      - params
-      properties:
-        runtime:
-          allOf:
-          - $ref: '#/components/schemas/SchemaValue'
-          x-schema: test.runtime@1
-          description: Advanced deployment overrides, including complete config file content.
-        kind:
-          $ref: '#/components/schemas/DatabaseKind'
-        version:
-          type: string
-        image:
-          type: string
-          description: Docker image override (custom builds; registry creds via provider secret).
-        params:
-          $ref: '#/components/schemas/SchemaValue'
-          x-schema: db.<kind>.params
-        configs:
-          type: object
-          description: Per role — deviations from the config schema defaults (stored as diff).
-          additionalProperties:
-            type: object
-            additionalProperties:
-              $ref: '#/components/schemas/SchemaValue'
-            description: '`<config schema id>` → value diff.'
-        external:
-          type: object
-          description: For kind `external` only.
-          properties:
-            dsn:
-              type: string
-              writeOnly: true
-        schema:
-          $ref: '#/components/schemas/SchemaRef'
-    DatabaseDerived:
-      type: object
-      properties:
-        topology_preview:
-          $ref: '#/components/schemas/TopologyPreview'
-        requirements:
-          $ref: '#/components/schemas/Requirements'
-        effective_configs:
-          type: object
-          readOnly: true
-          description: Per role → config schema id → fully resolved value.
-          additionalProperties:
-            type: object
-            additionalProperties:
-              $ref: '#/components/schemas/SchemaValue'
-        validation:
-          $ref: '#/components/schemas/ValidationResult'
-        usages:
-          type: array
-          readOnly: true
-          items:
-            $ref: '#/components/schemas/Usage'
-    DatabaseWrite:
-      allOf:
-      - type: object
-        required:
-        - name
-        properties:
-          name:
-            type: string
-            minLength: 1
-            maxLength: 128
-          description:
-            type: string
-          tags:
-            type: object
-            additionalProperties:
-              type: string
-      - $ref: '#/components/schemas/DatabaseSpec'
-    TopologyPreview:
-      type: object
-      required:
-      - nodes
-      properties:
-        mode:
-          $ref: '#/components/schemas/TopologyMode'
-        node_count:
-          type: integer
-        nodes:
-          type: array
-          items:
-            type: object
-            required:
-            - role
-            - count
-            properties:
-              role:
-                $ref: '#/components/schemas/TopologyRole'
-              engine:
-                type: string
-              count:
-                type: integer
-              colocated_with:
-                type: string
-        flows:
-          type: array
-          items:
-            type: object
-            required:
-            - from
-            - to
-            - protocol
-            properties:
-              from:
-                type: string
-              to:
-                type: string
-              protocol:
-                type: string
-              port:
-                type: integer
-    Workload:
-      allOf:
-      - $ref: '#/components/schemas/Entity'
-      - $ref: '#/components/schemas/WorkloadSpec'
-      - type: object
-        properties:
-          requirements:
-            $ref: '#/components/schemas/Requirements'
-          validation:
-            $ref: '#/components/schemas/ValidationResult'
-          usages:
-            type: array
-            readOnly: true
-            items:
-              $ref: '#/components/schemas/Usage'
-    WorkloadSpec:
-      type: object
-      required:
-      - stroppy_version
-      - protocol
-      - segments
-      properties:
-        stroppy_version:
-          type: string
-        protocol:
-          $ref: '#/components/schemas/Protocol'
-        segments:
-          type: array
-          minItems: 1
-          maxItems: 32
-          items:
-            $ref: '#/components/schemas/SchemaValue'
-            x-schema: workload.segment
-        options:
-          $ref: '#/components/schemas/SchemaValue'
-          x-schema: workload.stroppy
-          description: The rest of `workload.stroppy` — `driver`, `connection`, `baseline`; defaults apply
-            when absent.
-        schema:
-          $ref: '#/components/schemas/SchemaRef'
-    WorkloadWrite:
-      allOf:
-      - type: object
-        required:
-        - name
-        properties:
-          name:
-            type: string
-            minLength: 1
-            maxLength: 128
-          description:
-            type: string
-          tags:
-            type: object
-            additionalProperties:
-              type: string
-      - $ref: '#/components/schemas/WorkloadSpec'
-    TestStatus:
-      type: string
-      enum:
-      - draft
-      - ready
-      - needs_attention
-    TestStatusDescription:
-      type: string
-      description: '`draft` — incomplete; `ready` — validated; `needs_attention` — a referenced record
-        changed or the schema moved; re-validate.'
-    LibraryRef:
-      type: object
-      description: Reference to a library record or an inline definition.
-      oneOf:
-      - type: object
-        required:
-        - ref
-        properties:
-          ref:
-            $ref: '#/components/schemas/Ref'
-      - type: object
-        required:
-        - inline
-        properties:
-          inline:
-            type: object
-            additionalProperties: true
-    TestSpec:
-      type: object
-      properties:
-        execution:
-          allOf:
-          - $ref: '#/components/schemas/SchemaValue'
-          x-schema: test.runtime@1
-          description: Final deployment overrides applied after database defaults.
-        database:
-          oneOf:
-          - type: object
-            required:
-            - ref
-            properties:
-              ref:
-                $ref: '#/components/schemas/Ref'
-          - type: object
-            required:
-            - inline
-            properties:
-              inline:
-                $ref: '#/components/schemas/DatabaseSpec'
-        workload:
-          oneOf:
-          - type: object
-            required:
-            - ref
-            properties:
-              ref:
-                $ref: '#/components/schemas/Ref'
-          - type: object
-            required:
-            - inline
-            properties:
-              inline:
-                $ref: '#/components/schemas/WorkloadSpec'
-        sizes:
-          $ref: '#/components/schemas/RoleSizes'
-        provider_profile_id:
-          type:
-          - string
-          - 'null'
-          format: uuid
-          description: Default profile; chosen explicitly at launch when null.
-        keep:
-          type: string
-          description: Go duration; default from tenant settings.
-        rating:
-          $ref: '#/components/schemas/RatingFlags'
-    Test:
-      allOf:
-      - $ref: '#/components/schemas/Entity'
-      - $ref: '#/components/schemas/TestSpec'
-      - type: object
-        required:
-        - status
-        properties:
-          status:
-            $ref: '#/components/schemas/TestStatus'
-          resolved:
-            type: object
-            readOnly: true
-            properties:
-              database:
-                $ref: '#/components/schemas/Database'
-              workload:
-                $ref: '#/components/schemas/Workload'
-          validation:
-            $ref: '#/components/schemas/Fit'
-          requirements:
-            $ref: '#/components/schemas/Requirements'
-          summary:
-            type: object
-            readOnly: true
-            properties:
-              db_kind:
-                $ref: '#/components/schemas/DatabaseKind'
-              db_version:
-                type: string
-              topology:
-                $ref: '#/components/schemas/TopologyShape'
-              node_count:
-                type: integer
-              protocol:
-                $ref: '#/components/schemas/Protocol'
-              stroppy_version:
-                type: string
-              last_run:
-                $ref: '#/components/schemas/RunRef'
-              run_count:
-                type: integer
-          usages:
-            type: array
-            readOnly: true
-            items:
-              $ref: '#/components/schemas/Usage'
-    TestWrite:
-      allOf:
-      - type: object
-        required:
-        - name
-        properties:
-          name:
-            type: string
-            minLength: 1
-            maxLength: 128
-          description:
-            type: string
-          tags:
-            type: object
-            additionalProperties:
-              type: string
-      - $ref: '#/components/schemas/TestSpec'
-    TestPatch:
-      allOf:
-      - $ref: '#/components/schemas/EntityPatch'
-      - $ref: '#/components/schemas/TestSpec'
-      - type: object
-        properties:
-          finalize:
-            type: boolean
-            description: Require the test to be `ready` after this patch; otherwise 400 `validation_failed`
-              with the fit issues and nothing is saved.
-          revalidate:
-            type: boolean
-            description: Re-run validation against the current library records (clears `needs_attention`).
-              Every patch revalidates; this flag allows an otherwise empty patch.
-    TestValidation:
-      type: object
-      required:
-      - validation
-      - status
-      properties:
-        status:
-          $ref: '#/components/schemas/TestStatus'
-        validation:
-          $ref: '#/components/schemas/Fit'
-        requirements:
-          $ref: '#/components/schemas/Requirements'
-        resolved:
-          type: object
-          properties:
-            database:
-              $ref: '#/components/schemas/Database'
-            workload:
-              $ref: '#/components/schemas/Workload'
-        estimated:
-          type: object
-          description: Machines that would be created.
-          properties:
-            machines:
-              type: array
-              items:
-                type: object
-                properties:
-                  role:
-                    $ref: '#/components/schemas/TopologyRole'
-                  count:
-                    type: integer
-                  size:
-                    $ref: '#/components/schemas/Size'
-                  cpu:
-                    type: integer
-                  memory_gb:
-                    type: integer
-                  disk_gb:
-                    type: integer
     PackRunInput:
       type: object
       required:
@@ -8878,99 +7530,14 @@ components:
       - matrix
       - api
       - schedule
-    ProgressSource:
-      type: object
-      description: One activity stroppy is working on inside a step.
-      required:
-      - step
-      - unit
-      - current
-      - active
-      properties:
-        step:
-          type: string
-          description: stroppy step id, e.g. `load_data`, `full/run_1/power_queries`.
-        activity:
-          type: string
-          description: 'Named activity inside the step: a table being loaded, a query being run.'
-        unit:
-          type: string
-          description: 'Unit of work: rows, tables, queries, iterations, refresh_pairs.'
-        worker:
-          type: integer
-        current:
-          type: number
-          description: Work done so far.
-        total:
-          type: number
-          description: Total work
-          absent when unknown.: null
-        active:
-          type: boolean
-        elapsed_seconds:
-          type: number
-    NativeProgress:
-      type: object
-      description: stroppy's own workload progress (6.5.0), sampled from the metric store while the run
-        is live. `ratio` is a heuristic 0..1 estimate over the whole workload — not a success rate or
-        a runtime prediction. Absent until the store has it (older stroppy, or before the workload).
-      required:
-      - ratio
-      - at
-      properties:
-        ratio:
-          type: number
-          minimum: 0
-          maximum: 1
-        at:
-          type: string
-          format: date-time
-          description: When the sample was read.
-        sources:
-          type: array
-          items:
-            $ref: '#/components/schemas/ProgressSource'
-    RunRef:
-      type: object
-      required:
-      - id
-      properties:
-        id:
-          type: string
-          format: uuid
-        name:
-          type: string
-        status:
-          $ref: '#/components/schemas/RunStatus'
-        started_at:
-          type:
-          - string
-          - 'null'
-          format: date-time
     RunSummary:
       type: object
       description: Denormalized fields for lists, sorting and rating.
       properties:
-        db_kind:
-          $ref: '#/components/schemas/DatabaseKind'
-        db_version:
-          type: string
-        workload_name:
-          type: string
-        protocol:
-          $ref: '#/components/schemas/Protocol'
-        stroppy_version:
-          type: string
-        topology:
-          $ref: '#/components/schemas/TopologyShape'
-        node_count:
-          type: integer
         provider_kind:
           $ref: '#/components/schemas/ProviderKind'
         provider_profile:
           $ref: '#/components/schemas/Ref'
-        sizes:
-          $ref: '#/components/schemas/RoleSizes'
         progress_pct:
           type: number
           minimum: 0
@@ -8981,9 +7548,6 @@ components:
           maximum: 100
           description: 'How far the current phase is (read-time): the workload by elapsed planned time,
             other phases by finished steps.'
-        segment:
-          type: string
-          description: Current workload segment while running.
         pack_alert_count:
           type: integer
           minimum: 0
@@ -9011,75 +7575,6 @@ components:
             activities:
               type: number
               minimum: 0
-        native_progress:
-          $ref: '#/components/schemas/NativeProgress'
-        workload_from:
-          type: string
-          format: date-time
-          description: 'Where the workload''s planned time starts (read-time): the workload phase''s start
-            shifted past the running segment''s data preparation. With `expected_finish_at` it gives the
-            workload''s progress at any instant: (now − workload_from) / (expected_finish_at − workload_from).'
-        stage:
-          type: object
-          description: 'Where the running segment''s stroppy is (read-time, from its log): the step it
-            prepares, or under load the last step it finished, and since when. While preparing, `expected_finish_at`
-            is absent; under load the plan counts from the load''s start.'
-          required:
-          - kind
-          - step
-          - since
-          properties:
-            kind:
-              $ref: '#/components/schemas/RunStageKind'
-            step:
-              type: string
-              description: stroppy step id, e.g. `load_data`, `validate_population`.
-            since:
-              type: string
-              format: date-time
-        headline:
-          type: object
-          description: 'Key result metrics once available: `tps`, `latency_p50_ms`, `latency_p95_ms`,
-            `latency_p99_ms`, `qps` (queries per second of the whole workload — the segments'' `queries_per_second`
-            weighted by their `measurement_seconds`, else their plain mean), `errors` (terminal errors
-            over all segments; absent = none), and every segment metric as `<segment>.<metric>`.'
-          additionalProperties:
-            type: number
-          example:
-            tps: 12345.6
-            qps: 48210.3
-            latency_p50_ms: 3.1
-            latency_p99_ms: 12.4
-            errors: 0
-        qps_series:
-          type: array
-          description: Queries per second over the workload (its segments, else the workload phase), about
-            30 points in time order, summed across runners — for an inline sparkline. Stored when the
-            run finishes; absent while running or not yet sampled, empty when the metric store had no
-            throughput for the run.
-          items:
-            type: object
-            required:
-            - t
-            - v
-            properties:
-              t:
-                type: integer
-                format: int64
-                description: Sample time
-                unix milliseconds.: null
-              v:
-                type: number
-                description: Queries per second.
-        expected_finish_at:
-          type:
-          - string
-          - 'null'
-          format: date-time
-          description: When the workload is planned to end — the workload phase start plus every segment's
-            warmup + duration, re-anchored on the segments already started or finished. Workload time
-            only (collecting and teardown are not predicted). Absent before the workload starts, for finished
-            runs and for workloads with a segment of unbounded length.
     Run:
       type: object
       required:
@@ -9088,7 +7583,6 @@ components:
       - status
       - phase
       - trigger
-      - test_ref
       - snapshot
       - author
       - created_at
@@ -9131,10 +7625,6 @@ components:
               type: string
               format: uuid
               description: Set for rerun/resume/clone lineage.
-        test_ref:
-          allOf:
-          - $ref: '#/components/schemas/Ref'
-          description: Source test (may be deleted later; snapshot remains).
         snapshot:
           $ref: '#/components/schemas/RunSnapshot'
         pack:
@@ -9143,12 +7633,6 @@ components:
           $ref: '#/components/schemas/PackRunSpec'
         stand_op:
           $ref: '#/components/schemas/RunStandOp'
-        run_spec:
-          allOf:
-          - $ref: '#/components/schemas/BakedValue'
-          x-schema: spec.run
-          readOnly: true
-          description: The exact RunSpec handed to the pipeline (secrets are names only).
         rating:
           $ref: '#/components/schemas/RatingFlags'
         notes:
@@ -9182,8 +7666,6 @@ components:
           description: Go duration; ticks client-side while running.
         summary:
           $ref: '#/components/schemas/RunSummary'
-        result:
-          $ref: '#/components/schemas/RunResult'
         graphene:
           type: object
           readOnly: true
@@ -9256,320 +7738,12 @@ components:
       type: object
       description: Definition frozen at launch.
       required:
-      - sizes
       - provider_profile
       properties:
-        execution:
-          allOf:
-          - $ref: '#/components/schemas/SchemaValue'
-          x-schema: test.runtime@1
-          description: Frozen final deployment overrides used for replay.
-        database:
-          $ref: '#/components/schemas/DatabaseSpec'
-        database_name:
-          type: string
-        workload:
-          $ref: '#/components/schemas/WorkloadSpec'
-        workload_name:
-          type: string
-        sizes:
-          $ref: '#/components/schemas/RoleSizes'
         provider_profile:
           $ref: '#/components/schemas/Ref'
         keep:
           type: string
-        effective_configs:
-          type: object
-          description: Per role → config schema id → Baked value that was rendered.
-          additionalProperties:
-            type: object
-            additionalProperties:
-              $ref: '#/components/schemas/BakedValue'
-        machines:
-          type: array
-          items:
-            $ref: '#/components/schemas/RunMachine'
-        tuning:
-          $ref: '#/components/schemas/RunTuning'
-    RunMachine:
-      type: object
-      required:
-      - name
-      - role
-      - size
-      properties:
-        name:
-          type: string
-        role:
-          $ref: '#/components/schemas/TopologyRole'
-        size:
-          $ref: '#/components/schemas/Size'
-        cpu:
-          type: integer
-        memory_gb:
-          type: integer
-        disk_gb:
-          type: integer
-        disk_type:
-          type: string
-        instance_type:
-          type: string
-        location:
-          type: string
-        cache_mb:
-          type: integer
-          description: The database engine's own cache on this machine, MB (buffer pool, shared buffers,
-            block cache, memtx arena).
-        disk_read_iops:
-          type: integer
-          description: Provider read IOPS limit of the data disk.
-        disk_write_iops:
-          type: integer
-          description: Provider write IOPS limit of the data disk.
-        disk_read_mbps:
-          type: integer
-          description: Provider read bandwidth limit of the data disk
-          MB/s.: null
-        disk_write_mbps:
-          type: integer
-          description: Provider write bandwidth limit of the data disk
-          MB/s.: null
-    RunTuning:
-      type: object
-      description: How the database and the load client were set up; absent for runs from before it.
-      properties:
-        mode:
-          $ref: '#/components/schemas/TuningMode'
-        durability:
-          $ref: '#/components/schemas/CommitDurability'
-        auto:
-          type: object
-          description: Every value auto tuning set — role → config schema id → key → value. Empty under
-            stock tuning and for runs from before it.
-          additionalProperties:
-            type: object
-            additionalProperties:
-              type: object
-              additionalProperties: {}
-        client:
-          type: object
-          description: The stroppy driver the workload ran with.
-          properties:
-            driver_type:
-              type: string
-            settings:
-              type: object
-              description: Driver options of stroppy's config (pool, bulkSize…), the connection URL left
-                out.
-              additionalProperties: {}
-            auto:
-              type: array
-              description: Settings auto tuning chose, as dotted paths (pool.maxConns).
-              items:
-                type: string
-    RunResult:
-      type: object
-      description: Typed result from the pipeline (`RunResult`).
-      properties:
-        metrics:
-          type: object
-          additionalProperties:
-            $ref: '#/components/schemas/MetricValue'
-        segments:
-          type: array
-          items:
-            type: object
-            required:
-            - name
-            - status
-            properties:
-              name:
-                type: string
-              status:
-                type: string
-                enum:
-                - completed
-                - failed
-                - skipped
-                - cancelled
-              started_at:
-                type: string
-                format: date-time
-              finished_at:
-                type: string
-                format: date-time
-              exit_code:
-                type: integer
-                description: Native Stroppy process exit code
-                including zero.: null
-              error:
-                type: string
-                description: Segment failure diagnostic.
-              errors:
-                $ref: '#/components/schemas/RunSegmentErrors'
-              compliance:
-                description: Native workload compliance report
-                preserved without interpreting its fields.: null
-              report:
-                description: Native versioned Stroppy run JSON
-                including unknown fields and workload payloads. Use lossless JSON decoding for large integers.: null
-              report_artifact:
-                type: string
-                description: 'Published original JSON report: artifact/<id>; retained 30 days.'
-              report_omitted:
-                type: string
-                description: Reason the complete report is available only as an artifact (inline size
-                  limit).
-              metrics:
-                type: object
-                additionalProperties:
-                  $ref: '#/components/schemas/MetricValue'
-              error_log:
-                type: array
-                description: What Stroppy logged as errors and warnings, grouped by level, message, error
-                  and class; the most frequent first, at most 20.
-                items:
-                  $ref: '#/components/schemas/RunErrorLogEntry'
-              steps:
-                type: array
-                description: Bench steps the Stroppy report timed, in run order.
-                items:
-                  type: object
-                  required:
-                  - name
-                  - status
-                  - seconds
-                  properties:
-                    name:
-                      type: string
-                      example: load_data
-                    status:
-                      type: string
-                      example: completed
-                    seconds:
-                      type: number
-                      format: double
-                      description: Wall time of the step.
-              workers:
-                type: integer
-                description: Workers that ran the measured step.
-        artifacts:
-          type: array
-          items:
-            type: string
-            description: artifact/<id>
-        baseline:
-          $ref: '#/components/schemas/RunBaselineResult'
-        summary:
-          $ref: '#/components/schemas/PipelineSummary'
-    RunErrorLogEntry:
-      type: object
-      required:
-      - level
-      - count
-      properties:
-        level:
-          type: string
-          description: 'Log level: error, warn, dpanic, panic or fatal.'
-        message:
-          type: string
-        error:
-          type: string
-        class:
-          type: string
-          description: Stroppy's error class (serialization
-          deadlock: null
-          unknown…).: null
-        count:
-          type: integer
-          format: int64
-        first_at:
-          type: string
-          format: date-time
-        last_at:
-          type: string
-          format: date-time
-        sql:
-          type: string
-          description: One statement that failed this way.
-    RunSegmentErrors:
-      type: object
-      required:
-      - terminal_errors
-      - failed_iterations
-      - failed_queries
-      - retry_attempts
-      properties:
-        terminal_errors:
-          type: integer
-          format: int64
-        failed_iterations:
-          type: integer
-          format: int64
-        failed_queries:
-          type: integer
-          format: int64
-        retry_attempts:
-          type: integer
-          format: int64
-    RunBaselineResult:
-      type: object
-      required:
-      - ok
-      properties:
-        ok:
-          type: boolean
-        verdicts:
-          type: array
-          items:
-            type: object
-            required:
-            - check
-            - status
-            properties:
-              check:
-                type: string
-              status:
-                type: string
-              detail:
-                type: string
-        report:
-          description: Complete native machine baseline report.
-        error:
-          type: string
-    PipelineSummary:
-      type: object
-      description: Native pipeline headline; absent throughput is not zero throughput. Other workload
-        metrics remain in metrics.
-      properties:
-        tps:
-          type: number
-        latency_p50_ms:
-          type: number
-        latency_p95_ms:
-          type: number
-        latency_p99_ms:
-          type: number
-        errors:
-          type: integer
-          format: int64
-        duration:
-          type: string
-    MetricValue:
-      type: object
-      required:
-      - value
-      properties:
-        value:
-          type: number
-        unit:
-          type: string
-        min:
-          type: number
-        max:
-          type: number
-        avg:
-          type: number
     RunPatch:
       type: object
       properties:
@@ -9770,46 +7944,11 @@ components:
               public_ip:
                 type: string
               size:
-                $ref: '#/components/schemas/Size'
+                type: string
+                description: The machine's class.
               provider_resource_id:
                 type: string
               last_heartbeat_at:
-                type:
-                - string
-                - 'null'
-                format: date-time
-        flows:
-          type: array
-          items:
-            type: object
-            properties:
-              from:
-                type: string
-              to:
-                type: string
-              protocol:
-                type: string
-              port:
-                type: integer
-        workload_segments:
-          type: array
-          description: Segment windows for the metrics/Grafana window selector.
-          items:
-            type: object
-            required:
-            - name
-            - status
-            properties:
-              name:
-                type: string
-              status:
-                type: string
-              started_at:
-                type:
-                - string
-                - 'null'
-                format: date-time
-              finished_at:
                 type:
                 - string
                 - 'null'
@@ -10215,76 +8354,6 @@ components:
                     type: number
                   p95:
                     type: number
-    RunMetrics:
-      type: object
-      required:
-      - window
-      - series
-      properties:
-        window:
-          type: object
-          required:
-          - start
-          - end
-          properties:
-            start:
-              type: string
-              format: date-time
-            end:
-              type: string
-              format: date-time
-            segment:
-              type: string
-        series:
-          type: array
-          items:
-            type: object
-            required:
-            - key
-            - points
-            properties:
-              key:
-                type: string
-              title:
-                type: string
-              unit:
-                type: string
-              role:
-                type: string
-              machine:
-                type: string
-              points:
-                type: array
-                items:
-                  type: array
-                  description: '[unix_ms, value]'
-                  items:
-                    type: number
-                  minItems: 2
-                  maxItems: 2
-              aggregates:
-                type: object
-                properties:
-                  avg:
-                    type: number
-                  min:
-                    type: number
-                  max:
-                    type: number
-                  last:
-                    type: number
-                  p95:
-                    type: number
-        errors:
-          type: array
-          description: Per-key backend errors; other series are still returned.
-          items:
-            type: object
-            properties:
-              key:
-                type: string
-              error:
-                type: string
     GrafanaSession:
       type: object
       required:
@@ -10920,6 +8989,18 @@ components:
         ok:
           type: boolean
           description: Absent when CEL could not determine the outcome.
+    PublicRatedPack:
+      type: object
+      required:
+      - name
+      - runs
+      properties:
+        name:
+          type: string
+          description: The line under `stroppy/`.
+        runs:
+          type: integer
+          description: Runs published to the global rating in the period.
     PackRatingEntry:
       type: object
       required:
@@ -11823,160 +9904,6 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/PackQueryGroup'
-    RatingEntry:
-      type: object
-      required:
-      - rank
-      - value
-      - median
-      - runs
-      - unit
-      - metric
-      - db_kind
-      - scenario
-      - hardware
-      - run_at
-      - last_run_at
-      properties:
-        rank:
-          type: integer
-        value:
-          type: number
-          description: Best of the configuration's runs in the period (the highest, or the lowest for
-            a lower-is-better metric); run_id and share_token point at that run.
-        median:
-          type: number
-          description: Median of those runs.
-        runs:
-          type: integer
-          minimum: 1
-          description: How many runs the configuration has in the period.
-        metric:
-          $ref: '#/components/schemas/MetricKey'
-          description: The metric the value is of; its definition is in the page's `metrics`.
-        unit:
-          type: string
-        db_kind:
-          $ref: '#/components/schemas/DatabaseKind'
-        db_version:
-          type: string
-        topology:
-          $ref: '#/components/schemas/TopologyShape'
-        node_count:
-          type: integer
-        sizes:
-          $ref: '#/components/schemas/RoleSizes'
-        workload_name:
-          type: string
-        scale_factor:
-          type: number
-          description: 'The workload''s scale factor: the one value every segment that sets one agrees
-            on. Absent when no segment sets it or they differ.'
-        scenario:
-          type: string
-          description: 'Workload scenario: the script (`tpcc/tx` and `tpcc/procs` are different scenarios);
-            several joined by `+`.'
-        hardware:
-          $ref: '#/components/schemas/HardwareClass'
-        stroppy_version:
-          type: string
-        provider_kind:
-          $ref: '#/components/schemas/ProviderKind'
-        run_at:
-          type: string
-          format: date-time
-          description: When the best run finished.
-        last_run_at:
-          type: string
-          format: date-time
-          description: When the configuration's latest run in the period finished.
-        run_id:
-          type: string
-          format: uuid
-          description: Tenant rating only.
-        author:
-          $ref: '#/components/schemas/UserRef'
-          description: Tenant rating only.
-        tenant_name:
-          type: string
-          description: Global rating; only when the tenant set `public_name`.
-        share_token:
-          type: string
-          description: Global rating; public snapshot link.
-    RatingPage:
-      type: object
-      required:
-      - metrics
-      - scenarios
-      - hardware
-      - data
-      - meta
-      properties:
-        metric:
-          $ref: '#/components/schemas/MetricDef'
-          description: The one metric asked for; absent when each scenario ranks by its own.
-        metrics:
-          type: array
-          description: Definitions of the metrics the entries carry.
-          items:
-            $ref: '#/components/schemas/MetricDef'
-        scenarios:
-          type: array
-          description: Scenarios that have rated runs, to filter by.
-          items:
-            type: string
-        hardware:
-          type: array
-          description: Hardware classes that have rated runs, to filter by.
-          items:
-            $ref: '#/components/schemas/HardwareClass'
-        data:
-          type: array
-          description: One entry per configuration (tenant, database, topology, workload, scenario, hardware,
-            provider) over the runs the filters keep — the best of them, linking that run, with their
-            median beside it.
-          items:
-            $ref: '#/components/schemas/RatingEntry'
-        meta:
-          $ref: '#/components/schemas/PageMeta'
-    HardwareClass:
-      type: object
-      description: The stand a run measured, without its runner — machines grouped by shape, biggest first.
-      required:
-      - key
-      - machines
-      properties:
-        key:
-          type: string
-          description: Stable key to filter by, e.g. `2x4c16g:standard-v3:network-ssd+1x2c4g:standard-v3:`.
-        machines:
-          type: array
-          items:
-            type: object
-            required:
-            - count
-            - cpu
-            - memory_gb
-            - platform
-            - disk_type
-            properties:
-              count:
-                type: integer
-                minimum: 1
-              cpu:
-                type: integer
-                minimum: 1
-              memory_gb:
-                type: integer
-                minimum: 1
-              platform:
-                type: string
-                description: Provider platform or instance type (`standard-v3`, `highfreq-v3`); empty
-                  for a run recorded without it.
-              disk_type:
-                type: string
-                description: Data disk type (`network-ssd-nonreplicated`); empty for a machine without
-                  a data disk.
     ShareTargetKind:
       type: string
       enum:
@@ -12155,64 +10082,10 @@ components:
           type: string
         summary:
           $ref: '#/components/schemas/RunSummary'
-        result:
-          $ref: '#/components/schemas/RunResult'
         timeline:
           type: array
           items:
             $ref: '#/components/schemas/RunEvent'
-        topology:
-          $ref: '#/components/schemas/TopologyPreview'
-        database:
-          type: object
-          properties:
-            kind:
-              $ref: '#/components/schemas/DatabaseKind'
-            version:
-              type: string
-            image:
-              type: string
-            params:
-              $ref: '#/components/schemas/SchemaValue'
-        workload:
-          type: object
-          properties:
-            stroppy_version:
-              type: string
-            protocol:
-              $ref: '#/components/schemas/Protocol'
-            segments:
-              type: array
-              items:
-                $ref: '#/components/schemas/SchemaValue'
-        machines:
-          type: array
-          items:
-            $ref: '#/components/schemas/RunMachine'
-        tuning:
-          $ref: '#/components/schemas/RunTuning'
-        configs:
-          type: object
-          description: Scope `configs` — rendered files per role (secret fields masked).
-          additionalProperties:
-            type: object
-            additionalProperties:
-              type: string
-        metrics:
-          $ref: '#/components/schemas/RunMetrics'
-        workload_segments:
-          type: array
-          items:
-            type: object
-            properties:
-              name:
-                type: string
-              started_at:
-                type: string
-                format: date-time
-              finished_at:
-                type: string
-                format: date-time
         pack:
           type: object
           description: 'A package run''s publication: the test it pinned and what its launch was given

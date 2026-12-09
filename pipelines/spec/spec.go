@@ -1,12 +1,11 @@
 // Package spec is the Go form of what the pipelines receive and return: the
-// RunSpec (spec.run@1), the RunResult (spec.result.run@1), the SuiteSpec
-// (spec.suite@1) and the service-pipeline params. The server compiles a
-// library Test into a Run; the pipeline executes it and never resolves
-// anything itself. Secrets are NAMES of Graphene secrets, never values.
+// package run (PackRun, PackResult), the stand and machines it binds (Run,
+// Machine, Network) and the service-pipeline params (provider verify, quotas,
+// provider config). Secrets are NAMES of Graphene secrets, never values.
 //
-// The JSON shape is fixed by the schemapb schemas in schemas/spec — the test
-// bakes sample values of these types through them, so a drift between the
-// two fails at test time, not on a run.
+// The service pipelines' JSON shape is fixed by the schemapb schemas in
+// schemas/spec; the tests bake sample values of these types through them, so
+// a drift between the two fails at test time, not on a run.
 package spec
 
 import (
@@ -23,8 +22,8 @@ const (
 	ProviderAWS    ProviderKind = "aws"
 )
 
-// Run is the RunSpec: a fully resolved, self-contained description of one
-// benchmark run.
+// Run is the stand a package run binds: provider, network, machines and
+// what runs on them, resolved and self-contained.
 type Run struct {
 	RunID    string   `json:"run_id"`
 	Tenant   string   `json:"tenant"`
@@ -39,17 +38,12 @@ type Run struct {
 	Containers []Container `json:"containers,omitempty"`
 	// HostPrep are rare pre-deploy steps run on the machine itself.
 	HostPrep []HostPrep `json:"host_prep,omitempty"`
-	// Scrapes are agent-side Prometheus scrapes of exporters.
-	Scrapes []Scrape `json:"scrapes,omitempty"`
 	// Flows describe role relationships in the topology view; ingress openings
 	// are controlled by Network.Ingress.
 	Flows         []Flow        `json:"flows,omitempty"`
-	Workload      Workload      `json:"workload"`
 	Observability Observability `json:"observability,omitempty,omitzero"`
 	// Keep keeps the stand alive after the run; 0 tears everything down.
 	Keep Duration `json:"keep,omitempty"`
-	// ResultExpectations are metric keys the run must report.
-	ResultExpectations []string `json:"result_expectations,omitempty"`
 	// Resume runs the workload again on the stand an earlier run kept:
 	// nothing is created or deployed, that run's agents are attached and
 	// its addresses reused. The stand stays where it is (its keep timer
@@ -254,13 +248,6 @@ type HostPrep struct {
 	Content string       `json:"content"`
 }
 
-// Scrape is an agent-side Prometheus scrape.
-type Scrape struct {
-	Role string `json:"role"`
-	URL  string `json:"url"`
-	Job  string `json:"job"`
-}
-
 // Flow is one allowed traffic edge.
 type Flow struct {
 	FromRole string `json:"from_role"`
@@ -269,42 +256,6 @@ type Flow struct {
 	Protocol string `json:"protocol"`
 	Port     int    `json:"port"`
 	Label    string `json:"label,omitempty"`
-}
-
-// Workload is what stroppy runs and where — the compiled form of
-// workload.stroppy@1. The server resolves the version to an image and
-// renders the connection URL and the stroppy driver options; the pipeline
-// writes them into stroppy-config.json.
-type Workload struct {
-	RunnerRole   string `json:"runner_role"`
-	StroppyImage string `json:"stroppy_image"`
-	// DriverType is stroppy's driverType (postgres, crdb, mysql, picodata, ydb, noop).
-	DriverType string `json:"driver_type"`
-	// URL is drivers.0.url; may carry ${ip:...} placeholders.
-	URL string `json:"url"`
-	// Driver holds the remaining drivers.0 keys in stroppy's lowerCamel form
-	// (bulkSize, pool, insertProgress, authToken, …).
-	Driver map[string]any `json:"driver,omitempty"`
-	// Segments are baked workload.segment@1 values in order.
-	Segments []json.RawMessage `json:"segments"`
-	// Baseline is the baked workload.stroppy@1 baseline object.
-	Baseline *Baseline `json:"baseline,omitempty"`
-	// CACert is a PEM the pipeline writes next to the config (caCertFile).
-	CACert string `json:"ca_cert,omitempty"`
-	// YDBIAMCredentialsSecret names provider.yandex.credentials; resolved only on the runner.
-	YDBIAMCredentialsSecret string `json:"ydb_iam_credentials_secret,omitempty"`
-}
-
-// Baseline asks for `stroppy baseline` on the runner before the segments.
-//
-// doc: `stroppy baseline --help`.
-type Baseline struct {
-	Enabled  bool     `json:"enabled"`
-	Tiers    []string `json:"tiers,omitempty"`
-	Quick    bool     `json:"quick,omitempty"`
-	VUs      int64    `json:"vus,omitempty"`
-	Rows     int64    `json:"rows,omitempty"`
-	Duration Duration `json:"duration,omitempty"`
 }
 
 // Observability is where run telemetry goes.
@@ -351,26 +302,6 @@ func (r Run) MachineByName() map[string]Machine {
 	out := make(map[string]Machine, len(r.Machines))
 	for _, m := range r.Machines {
 		out[m.Name] = m
-	}
-	return out
-}
-
-// MachinesByRole groups machines by role, keeping the spec order.
-func (r Run) MachinesByRole() map[string][]Machine {
-	out := map[string][]Machine{}
-	for _, m := range r.Machines {
-		out[m.Role] = append(out[m.Role], m)
-	}
-	return out
-}
-
-// ContainersOn lists the containers placed on one machine, in spec order.
-func (r Run) ContainersOn(machine string) []Container {
-	var out []Container
-	for _, c := range r.Containers {
-		if c.Machine == machine {
-			out = append(out, c)
-		}
 	}
 	return out
 }

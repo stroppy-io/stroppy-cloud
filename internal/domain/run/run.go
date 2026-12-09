@@ -16,9 +16,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/auth"
-	"github.com/stroppy-io/stroppy-cloud/internal/domain/library"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/provider"
-	"github.com/stroppy-io/stroppy-cloud/internal/domain/topology"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/workflows"
 )
 
@@ -82,110 +80,16 @@ const (
 // Snapshot is what the run was launched from — self-contained, so a
 // deleted library entry or profile does not change history.
 type Snapshot struct {
-	Pack            *PackSnapshot               `json:"pack,omitempty"`
-	Execution       json.RawMessage             `json:"execution,omitempty"`
-	Database        library.DatabaseSpec        `json:"database"`
-	DatabaseName    string                      `json:"database_name,omitempty"`
-	Workload        library.WorkloadSpec        `json:"workload"`
-	WorkloadName    string                      `json:"workload_name,omitempty"`
-	Sizes           map[string]library.RoleSize `json:"sizes"`
-	ProviderProfile Ref                         `json:"provider_profile"`
-	ProviderKind    string                      `json:"provider_kind"`
-	Keep            string                      `json:"keep,omitempty"`
-	// EffectiveConfigs: role → config schema id → resolved value.
-	EffectiveConfigs map[string]map[string]json.RawMessage `json:"effective_configs,omitempty"`
-	Machines         []MachineSnapshot                     `json:"machines"`
-	// Topology is the plan's shape (empty for runs from before shapes until
-	// the backfill fills it).
-	Topology topology.Shape `json:"topology,omitzero"`
-	// Tuning is how the database was set up (empty for runs from before it).
-	Tuning Tuning `json:"tuning,omitzero"`
+	Pack            *PackSnapshot `json:"pack,omitempty"`
+	ProviderProfile Ref           `json:"provider_profile"`
+	ProviderKind    string        `json:"provider_kind"`
+	Keep            string        `json:"keep,omitempty"`
 }
-
-// Tuning is the setup of the run's database the report shows next to its
-// numbers: whether the settings were sized for the machines and whether a
-// commit waits for the disk. The per-machine sizes are on MachineSnapshot.
-type Tuning struct {
-	Mode       TuningMode       `json:"mode,omitempty"`
-	Durability CommitDurability `json:"durability,omitempty"`
-	// Auto is every value auto tuning put on top of the database's configs:
-	// role → config schema id → key → value (empty for stock and for runs
-	// from before it).
-	Auto map[string]map[string]map[string]any `json:"auto,omitempty"`
-	// Client is the stroppy driver the workload ran with.
-	Client *ClientSetup `json:"client,omitempty"`
-}
-
-// ClientSetup is the stroppy driver of a run as the runner got it.
-type ClientSetup struct {
-	DriverType string `json:"driver_type,omitempty"`
-	// Settings are the driver options of stroppy's config (pool, bulkSize…),
-	// the connection URL left out.
-	Settings map[string]any `json:"settings,omitempty"`
-	// Auto are the settings auto tuning chose, as dotted paths (pool.maxConns).
-	Auto []string `json:"auto,omitempty"`
-}
-
-// IsZero reports a run without a tuning record.
-func (t Tuning) IsZero() bool {
-	return t.Mode == "" && t.Durability == "" && len(t.Auto) == 0 && t.Client == nil
-}
-
-// TuningMode is the database's tuning parameter.
-type TuningMode string
-
-// Tuning modes.
-const (
-	// TuningAuto: settings sized from the machine, role, topology, workload.
-	TuningAuto TuningMode = "auto"
-	// TuningStock: the engine's own defaults.
-	TuningStock TuningMode = "stock"
-)
-
-// TuningModes is the vocabulary of TuningMode (the contract's enum).
-var TuningModes = []string{string(TuningAuto), string(TuningStock)}
-
-// CommitDurability is what an acknowledged commit survives.
-type CommitDurability string
-
-// Commit durabilities.
-const (
-	// DurabilityFsync: a commit returns after its log reached the disk
-	// (fsync, or a quorum of replicas that each did).
-	DurabilityFsync CommitDurability = "fsync_each_commit"
-	// DurabilityRelaxed: a commit returns before its log is on disk; a
-	// machine crash can lose the last acknowledged commits.
-	DurabilityRelaxed CommitDurability = "relaxed"
-)
-
-// CommitDurabilities is the vocabulary of CommitDurability.
-var CommitDurabilities = []string{string(DurabilityFsync), string(DurabilityRelaxed)}
 
 // Ref is an id with a name.
 type Ref struct {
 	ID   uuid.UUID `json:"id"`
 	Name string    `json:"name,omitempty"`
-}
-
-// MachineSnapshot is one planned machine.
-type MachineSnapshot struct {
-	Name         string `json:"name"`
-	Role         string `json:"role"`
-	Size         string `json:"size"`
-	CPU          int    `json:"cpu"`
-	MemoryGB     int    `json:"memory_gb"`
-	DiskGB       int    `json:"disk_gb"`
-	DiskType     string `json:"disk_type,omitempty"`
-	InstanceType string `json:"instance_type,omitempty"`
-	Location     string `json:"location,omitempty"`
-	// CacheMB is the database engine's own cache on this machine (buffer
-	// pool, shared buffers, block cache, memtx arena); 0 = none or unknown.
-	CacheMB int `json:"cache_mb,omitempty"`
-	// The data disk's provider limits (0 = unknown).
-	DiskReadIOPS  int `json:"disk_read_iops,omitempty"`
-	DiskWriteIOPS int `json:"disk_write_iops,omitempty"`
-	DiskReadMBps  int `json:"disk_read_mbps,omitempty"`
-	DiskWriteMBps int `json:"disk_write_mbps,omitempty"`
 }
 
 // PackMeasureResult is the latest unlabeled value and its pinned definition.
@@ -197,29 +101,10 @@ type PackMeasureResult struct {
 
 // Summary is the denormalized header for lists and sorting.
 type Summary struct {
-	DBKind          string            `json:"db_kind,omitempty"`
-	DBVersion       string            `json:"db_version,omitempty"`
-	WorkloadName    string            `json:"workload_name,omitempty"`
-	Protocol        string            `json:"protocol,omitempty"`
-	StroppyVersion  string            `json:"stroppy_version,omitempty"`
-	Topology        topology.Shape    `json:"topology,omitzero"`
-	NodeCount       int               `json:"node_count,omitempty"`
-	ProviderKind    string            `json:"provider_kind,omitempty"`
-	ProviderProfile *Ref              `json:"provider_profile,omitempty"`
-	Sizes           map[string]string `json:"sizes,omitempty"`
-	ProgressPct     float64           `json:"progress_pct"`
-	// NativeProgress is stroppy's own workload progress sampled from the
-	// metric store while the run is live; nil until the store has it.
-	NativeProgress  *NativeProgress              `json:"native_progress,omitempty"`
-	Segment         string                       `json:"segment,omitempty"`
-	Headline        map[string]float64           `json:"headline,omitempty"`
+	ProviderKind    string                       `json:"provider_kind,omitempty"`
+	ProviderProfile *Ref                         `json:"provider_profile,omitempty"`
+	ProgressPct     float64                      `json:"progress_pct"`
 	PackageMeasures map[string]PackMeasureResult `json:"package_measures,omitempty"`
-	// HeadlineRev is the derivation revision the headline was computed with.
-	HeadlineRev int `json:"headline_rev,omitempty"`
-	// QPSSeries is the workload throughput sampled for the list sparkline,
-	// stored when the run finishes. Empty (not nil) means the metric store
-	// was asked and had nothing: the backfill does not ask again.
-	QPSSeries []Point `json:"qps_series,omitzero"`
 }
 
 // Run is the record.
@@ -235,8 +120,6 @@ type Run struct {
 	CellID            string
 	ScheduleID        *uuid.UUID
 	ParentRunID       *uuid.UUID
-	TestID            *uuid.UUID
-	TestName          string
 	AuthorID          *uuid.UUID
 	Snapshot          Snapshot
 	RunSpec           json.RawMessage
@@ -267,33 +150,7 @@ type Run struct {
 	AdmittedAt *time.Time
 	// Queue is what a queued run waits for.
 	Queue Queue
-	// Stage is where the running segment's stroppy is, read from its log at
-	// request time (never stored); zero when unknown.
-	Stage Stage
 }
-
-// StageKind is what a running segment does: stroppy prepares the data
-// (schema, load, indexes, checks) before the planned load starts.
-type StageKind string
-
-const (
-	StagePreparing StageKind = "preparing"
-	StageLoad      StageKind = "load"
-)
-
-// StageKinds is every stage the server sends.
-var StageKinds = []string{string(StagePreparing), string(StageLoad)}
-
-// Stage is the running segment's stage: the stroppy step it is in (the last
-// one it finished, under load) and since when.
-type Stage struct {
-	Kind  StageKind
-	Step  string
-	Since time.Time
-}
-
-// IsZero reports an unknown stage.
-func (s Stage) IsZero() bool { return s.Kind == "" }
 
 // Queued reports a run the queue has not let start yet.
 func (r Run) Queued() bool { return r.Status == StatusPending && r.AdmittedAt == nil }
@@ -488,8 +345,6 @@ type Repository interface {
 	SetStatus(ctx context.Context, id uuid.UUID, status Status, phase Phase, reason string, startedAt, finishedAt *time.Time) error
 	SetProjection(ctx context.Context, id uuid.UUID, state State, lastEventID int64) error
 	SetResult(ctx context.Context, id uuid.UUID, result json.RawMessage, summary Summary, tps *float64) error
-	// SetNativeProgress stores stroppy's own workload progress sampled live.
-	SetNativeProgress(ctx context.Context, id uuid.UUID, np *NativeProgress) error
 	SetKeep(ctx context.Context, id uuid.UUID, kept bool, until *time.Time) error
 	SoftDelete(ctx context.Context, id uuid.UUID) error
 
@@ -519,8 +374,6 @@ type Repository interface {
 
 	ByIDs(ctx context.Context, ids []uuid.UUID) ([]Run, error)
 	Counts(ctx context.Context, tenantID uuid.UUID) (Counts, error)
-	Rating(ctx context.Context, q RatingQuery) ([]RatingRow, error)
-	RatingFacets(ctx context.Context, tenantID string) ([]RatingFacet, error)
 	SetFavorite(ctx context.Context, userID, tenantID uuid.UUID, kind string, targetID uuid.UUID, on bool) error
 	FavoritesOf(ctx context.Context, userID, tenantID uuid.UUID, kind string) (map[uuid.UUID]bool, error)
 }
@@ -614,38 +467,6 @@ type Publisher interface {
 	Publish(ctx context.Context, tenantID uuid.UUID, event string, payload any) error
 }
 
-// CompileRequest is what the compiler needs to turn a resolved test into a
-// RunSpec.
-type CompileRequest struct {
-	Execution json.RawMessage
-	RunID     uuid.UUID
-	Tenant    string
-	Namespace string
-	Database  library.DatabaseSpec
-	Derived   library.DatabaseDerived
-	Workload  library.WorkloadSpec
-	Sizes     map[string]library.RoleSize
-	Profile   provider.Profile
-	Keep      time.Duration
-	Labels    map[string]string
-}
-
-// Compiled is the baked RunSpec with what the snapshot keeps of it.
-type Compiled struct {
-	Spec     json.RawMessage
-	Machines []MachineSnapshot
-	// EffectiveConfigs is the database's resolved configs with the values
-	// auto tuning computed for this run's machines (nil = unchanged).
-	EffectiveConfigs map[string]map[string]json.RawMessage
-	// Tuning is the database's setup summary for the snapshot.
-	Tuning Tuning
-}
-
-// Compiler builds and bakes the RunSpec.
-type Compiler interface {
-	Compile(ctx context.Context, req CompileRequest) (Compiled, error)
-}
-
 // Profiles resolves provider profiles and their quotas.
 type Profiles interface {
 	ByID(ctx context.Context, tenantID, id uuid.UUID) (provider.Profile, error)
@@ -655,56 +476,4 @@ type Profiles interface {
 // Counts is the status breakdown of a tenant's runs.
 type Counts struct {
 	Total, Pending, Running, Completed, Failed, Cancelled, KeptStands int
-}
-
-// RatingQuery selects opted-in completed runs ranked by a headline
-// metric; TenantID empty = the global (public) rating.
-type RatingQuery struct {
-	// Metrics is the metric each scenario ranks by; a scenario not listed
-	// is not rated.
-	Metrics         []ScenarioMetric
-	TenantID        string
-	Kinds           []string
-	Versions        []string
-	Providers       []string
-	StroppyVersions []string
-	Hardware        []string
-	Since           time.Time
-	Limit           int
-	Offset          int
-}
-
-// ScenarioMetric is the headline metric one scenario ranks by.
-type ScenarioMetric struct {
-	Scenario       string
-	Metric         string
-	HigherIsBetter bool
-}
-
-// RatingRow is one ranked run with what makes its number comparable: the
-// scenario (the workload's script family, "tpcc") and the hardware key of
-// the stand without its runner (see Hardware).
-type RatingRow struct {
-	Run              Run
-	TenantName       string
-	TenantPublicName string
-	Scenario         string
-	// ScaleFactor is the one scale the workload's segments agree on; 0 when
-	// none sets one or they differ.
-	ScaleFactor float64
-	Hardware    string
-	Metric      string
-	// Value is the best of the configuration's runs in the window, and Run
-	// is that run; Median and Runs say how typical it is.
-	Value  float64
-	Median float64
-	Runs   int
-	// LastRunAt is when the configuration's latest run in the window finished.
-	LastRunAt time.Time
-}
-
-// RatingFacet is one scenario × hardware pair that has rated runs.
-type RatingFacet struct {
-	Scenario string
-	Hardware string
 }

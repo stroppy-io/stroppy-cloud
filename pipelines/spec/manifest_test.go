@@ -35,17 +35,12 @@ func liveFixturePath(t *testing.T, name string) string {
 // The Graphene door validates the reflected manifest, not our product schema.
 // JSON values emitted by the server must pass both, including omitted zeros.
 func TestOmittedFieldsFitGrapheneManifest(t *testing.T) {
-	run := sampleRun()
-	run.Observability = Observability{}
 	for _, tc := range []struct {
 		name  string
 		value any
 	}{
-		{"run", run},
-		{"result", Result{}},
 		{"quotas-unavailable", QuotasResult{ObservedAt: time.Now().UTC(), UnavailableReason: "permission_denied", Scope: "cloud:b1g", Quotas: []Quota{}}},
 		{"quotas-available", QuotasResult{ObservedAt: time.Now().UTC(), Quotas: []Quota{}}},
-		{"segment-result", SegmentResult{Name: "failed", Status: SegmentFailed, ExitCode: 1}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			s, err := manifest.SchemaOf(reflect.TypeOf(tc.value), schemapb.ID("test", schemapb.SchemaName(tc.name), schemapb.Ver(1, 0, 0)))
@@ -85,51 +80,6 @@ func TestLiveFixturesFitProductSchemas(t *testing.T) {
 		{"quotas-yandex.json", "spec.quotas@1"},
 		{"provider-yandex-zone-a.json", "spec.quotas@1"},
 		{"quotas-yandex-unavailable.result.json", "spec.result.quotas@1"},
-		{"run-yandex-noop.json", "spec.run@1"},
-		{"run-yandex-postgres.json", "spec.run@1"},
-		{"run-yandex-postgres.result.json", "spec.result.run@1"},
-		{"postgres-disk-zone-a.json", "spec.run@1"},
-		{"postgres-disk-zone-a.result.json", "spec.result.run@1"},
-		{"postgres-host-metrics.json", "spec.run@1"},
-		{"postgres-host-metrics.result.json", "spec.result.run@1"},
-		{"mariadb-galera-118.result.json", "spec.result.run@1"},
-		{"mariadb-galera-114.result.json", "spec.result.run@1"},
-		{"mariadb-galera-1011.result.json", "spec.result.run@1"},
-		{"mariadb-single-118.result.json", "spec.result.run@1"},
-		{"mariadb-single-114.result.json", "spec.result.run@1"},
-		{"mariadb-single-1011.result.json", "spec.result.run@1"},
-		{"mysql-gr-84.result.json", "spec.result.run@1"},
-		{"mysql-gr-80.result.json", "spec.result.run@1"},
-		{"mysql84-single.result.json", "spec.result.run@1"},
-		{"mysql84-semi-sync.result.json", "spec.result.run@1"},
-		{"mysql80-semi-sync.result.json", "spec.result.run@1"},
-		{"mysql80-single.result.json", "spec.result.run@1"},
-		{"mariadb118-single.result.json", "spec.result.run@1"},
-		{"mariadb114-single.result.json", "spec.result.run@1"},
-		{"mariadb1011-single.result.json", "spec.result.run@1"},
-		{"maria114-single.result.json", "spec.result.run@1"},
-		{"native-tpcb.result.json", "spec.result.run@1"},
-		{"native-tpcc.result.json", "spec.result.run@1"},
-		{"native-tpcc-contention.result.json", "spec.result.run@1"},
-		{"pg15-patroni-ha.result.json", "spec.result.run@1"},
-		{"pg16-patroni-ha.result.json", "spec.result.run@1"},
-		{"pg17-patroni-ha.result.json", "spec.result.run@1"},
-		{"pg18-patroni-ha.result.json", "spec.result.run@1"},
-		{"pg15-single.result.json", "spec.result.run@1"},
-		{"pg15-primary-replica.result.json", "spec.result.run@1"},
-		{"pg15-pgbouncer.result.json", "spec.result.run@1"},
-		{"pg16-single.result.json", "spec.result.run@1"},
-		{"pg16-primary-replica.result.json", "spec.result.run@1"},
-		{"pg16-pgbouncer.result.json", "spec.result.run@1"},
-		{"pg17-single.result.json", "spec.result.run@1"},
-		{"pg17-primary-replica.result.json", "spec.result.run@1"},
-		{"pg17-pgbouncer.result.json", "spec.result.run@1"},
-		{"pg18-single.result.json", "spec.result.run@1"},
-		{"pg18-primary-replica.result.json", "spec.result.run@1"},
-		{"pg18-pgbouncer.result.json", "spec.result.run@1"},
-		{"run-yandex-keep.json", "spec.run@1"},
-		{"run-yandex-keep.result.json", "spec.result.run@1"},
-		{"run-yandex-missing-credentials.json", "spec.run@1"},
 	} {
 		t.Run(tc.file, func(t *testing.T) {
 			raw, err := os.ReadFile(liveFixturePath(t, tc.file))
@@ -141,31 +91,6 @@ func TestLiveFixturesFitProductSchemas(t *testing.T) {
 				t.Fatal(err)
 			}
 			bake(t, tc.schema, value)
-		})
-	}
-}
-
-// TestStructuredLiveInputsFitProductSchema checks extracted public run inputs
-// and unlaunched drafts after moving them alongside their test cases.
-func TestStructuredLiveInputsFitProductSchema(t *testing.T) {
-	files, err := filepath.Glob("../live/tests/*/*/*/*/*/input.json")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(files) == 0 {
-		t.Fatal("no structured live inputs found")
-	}
-	for _, file := range files {
-		t.Run(file, func(t *testing.T) {
-			raw, err := os.ReadFile(file)
-			if err != nil {
-				t.Fatal(err)
-			}
-			var value map[string]any
-			if err := json.Unmarshal(raw, &value); err != nil {
-				t.Fatal(err)
-			}
-			bake(t, "spec.run@1", value)
 		})
 	}
 }

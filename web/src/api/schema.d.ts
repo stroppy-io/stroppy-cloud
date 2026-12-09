@@ -21,40 +21,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/public/catalog": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Supported databases, versions, topologies and providers. */
-        get: operations["getPublicCatalog"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/public/rating": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Global rating (opt-in runs only). */
-        get: operations["getPublicRating"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/public/share/{token}": {
         parameters: {
             query?: never;
@@ -64,23 +30,6 @@ export interface paths {
         };
         /** Shared snapshot (run, suite run or comparison). */
         get: operations["getPublicShare"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/public/share/{token}/metrics": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Metrics for a shared run over a window (scope +metrics). */
-        get: operations["getPublicShareMetrics"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1115,23 +1064,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/catalog/schemas/{schemaId}:render": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Render a config value to its file form (e.g. postgresql.conf) via the schema template. */
-        post: operations["renderSchemaValue"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/t/{slug}/runs": {
         parameters: {
             query?: never;
@@ -1657,6 +1589,23 @@ export interface paths {
         };
         /** Global rating of a system package line (`stroppy/<name>`) by the rank declarations of its pinned tests over the completed runs every tenant published with `rating.global`. */
         get: operations["listPublicPackRating"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/packs/rated": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The system package lines (`stroppy/<name>`) with runs published to the global rating in the period — what the public rating can show. */
+        get: operations["listPublicRatedPacks"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2271,23 +2220,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/t/{slug}/rating": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Tenant rating (runs opted into `rating.tenant`). */
-        get: operations["getTenantRating"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/t/{slug}/dashboard": {
         parameters: {
             query?: never;
@@ -2619,21 +2551,6 @@ export interface components {
         SchemaValue: {
             [key: string]: unknown;
         };
-        /** @description schemapb `Baked` (schema embedded + canonical values), protoJSON. */
-        BakedValue: {
-            schema: {
-                [key: string]: unknown;
-            };
-            values: {
-                [key: string]: unknown;
-            };
-        };
-        SchemaRef: {
-            /** @example db.postgres.params */
-            id: string;
-            /** @example 1.0.0 */
-            version: string;
-        };
         PageMeta: {
             next_cursor?: string | null;
             has_more?: boolean;
@@ -2646,31 +2563,6 @@ export interface components {
                 count: number;
             }[];
         };
-        /** @description Common header of tenant records. */
-        Entity: {
-            /** Format: uuid */
-            id: string;
-            name: string;
-            description?: string;
-            tags?: {
-                [key: string]: string;
-            };
-            author: components["schemas"]["UserRef"];
-            /** Format: date-time */
-            created_at: string;
-            /** Format: date-time */
-            updated_at: string;
-            /** Format: date-time */
-            deleted_at?: string | null;
-            is_favorite?: boolean;
-        };
-        EntityPatch: {
-            name?: string;
-            description?: string;
-            tags?: {
-                [key: string]: string;
-            };
-        };
         UserRef: {
             /** @description IAM `sub`. */
             id: string;
@@ -2679,60 +2571,6 @@ export interface components {
             /** @description Filled for authenticated callers only. */
             email?: string;
             avatar?: string;
-        };
-        Usage: {
-            /** @enum {string} */
-            kind: "database" | "workload" | "test" | "suite" | "schedule" | "run";
-            /** Format: uuid */
-            id: string;
-            name: string;
-        };
-        /** @description Minimal hardware per role, computed by the server. */
-        Requirements: {
-            [key: string]: components["schemas"]["RoleRequirement"];
-        };
-        RoleRequirement: {
-            cpu?: number;
-            memory_gb?: number;
-            disk_gb?: number;
-            reason?: components["schemas"]["RequirementReason"];
-            /** @description The numbers of the reason (engine, memtx_gb, pdisks, vus, load_workers, shared_buffers_gb). */
-            reason_params?: {
-                [key: string]: string;
-            };
-        };
-        /** @enum {string} */
-        Size: "XS" | "S" | "M" | "L" | "XL";
-        /** @description Size per role (`db`, `proxy`, `runner`, ...). */
-        RoleSizes: {
-            [key: string]: {
-                size: components["schemas"]["Size"];
-                /** @description Explicit VM settings over the selected preset. */
-                machine?: components["schemas"]["SchemaValue"];
-                disk?: {
-                    /** @description Provider disk type id from the catalog. */
-                    type?: string;
-                    gb?: number;
-                };
-            };
-        };
-        Fit: {
-            fits: boolean;
-            issues?: {
-                scope?: components["schemas"]["ValidationScope"];
-                path: string;
-                code: string;
-                /** @enum {string} */
-                severity: "ERROR" | "WARNING";
-                message?: string;
-                /** @description Suggested value (e.g. a size). */
-                suggested?: unknown;
-            }[];
-            /** @description Referenced library records changed since last validation. */
-            stale?: {
-                database?: boolean;
-                workload?: boolean;
-            };
         };
         Ref: {
             /** Format: uuid */
@@ -2766,30 +2604,10 @@ export interface components {
             }[];
         };
         /**
-         * @description A database kind. Adding a kind is a code change: the server list (internal/domain/dbkind) and this enum are kept equal by a test.
-         * @enum {string}
-         */
-        DatabaseKind: "postgres" | "orioledb" | "mysql" | "mariadb" | "picodata" | "ydb" | "ydb_managed" | "cockroach" | "greenplum" | "greengage" | "warehousepg" | "opengpdb" | "cloudberry" | "pg_noop" | "noop" | "external" | "custom";
-        /**
-         * @description The database's tuning: auto sizes the engine's settings from the machine, role, topology and workload; stock keeps the engine's defaults.
-         * @enum {string}
-         */
-        TuningMode: "auto" | "stock";
-        /**
-         * @description What an acknowledged commit waits for: its log on disk (fsync, or a quorum of replicas that each synced), or nothing (relaxed — a machine crash can lose the last commits).
-         * @enum {string}
-         */
-        CommitDurability: "fsync_each_commit" | "relaxed";
-        /**
-         * @description The role of a machine or container in a database topology.
-         * @enum {string}
-         */
-        TopologyRole: "db" | "db-replica" | "db-compute" | "etcd" | "proxy" | "runner" | "coordinator" | "patroni" | "patroni-replica" | "pgbouncer";
-        /**
          * @description A run timeline event: Graphene's run lifecycle (run-*), a failed step (activity-*), or a pipeline milestone.
          * @enum {string}
          */
-        RunEventKind: "run-started" | "run-completed" | "run-failed" | "run-timed-out" | "run-terminated" | "run-cancelled" | "activity-started" | "activity-failed" | "activity-timed-out" | "phase.started" | "phase.finished" | "phase.failed" | "machine.ready" | "container.ready" | "segment.started" | "segment.finished" | "segment.failed" | "baseline.started" | "baseline.finished" | "stand.kept" | "result.published" | "network.checked";
+        RunEventKind: "run-started" | "run-completed" | "run-failed" | "run-timed-out" | "run-terminated" | "run-cancelled" | "activity-started" | "activity-failed" | "activity-timed-out" | "phase.started" | "phase.finished" | "phase.failed" | "machine.ready" | "container.ready" | "stand.kept" | "result.published" | "network.checked";
         /**
          * @description What an audit entry records.
          * @enum {string}
@@ -2800,16 +2618,6 @@ export interface components {
          * @enum {string}
          */
         AuditTargetKind: "database" | "invite" | "namespace" | "provider" | "run" | "schedule" | "share" | "stand" | "suite" | "suite_run" | "system_settings" | "tenant" | "test" | "token" | "user" | "webhook" | "workload" | "package";
-        /**
-         * @description A metric of the catalog.
-         * @enum {string}
-         */
-        MetricKey: "tps" | "qps" | "latency_p50_ms" | "latency_p95_ms" | "latency_p99_ms" | "errors" | "iterations_total" | "iterations_per_second" | "queries_per_second" | "failed_iterations_total" | "failed_queries_total" | "iteration_duration_avg" | "iteration_duration_p90" | "iteration_duration_p99" | "load_duration_seconds" | "tpmc" | "qphds" | "qphh" | "query_geomean_ms" | "query_total_seconds" | "node_cpu_usage" | "node_memory_used_bytes" | "node_disk_io_bytes" | "node_network_bytes" | "pg_stat_database_xact_commit" | "pg_stat_database_xact_rollback" | "pg_stat_database_blks_hit_ratio" | "pg_stat_activity_count" | "pg_locks_count" | "pg_replication_lag_seconds" | "mysql_global_status_queries" | "mysql_global_status_threads_connected" | "mysql_global_status_innodb_buffer_pool_hit_ratio" | "mysql_slave_status_seconds_behind_master" | "cockroach_sql_txn_commit_count" | "cockroach_sql_service_latency_p99" | "cockroach_live_nodes" | "picodata_instances_online";
-        /**
-         * @description The group a metric is shown under; a database group reads as the product name.
-         * @enum {string}
-         */
-        MetricGroup: "Headline" | "Workload" | "Bootstrap" | "Host" | "PostgreSQL" | "MySQL" | "CockroachDB" | "Picodata";
         /**
          * @description A provider quota the quotas pipeline reports (Yandex Cloud Quota Manager ids, AWS Service Quotas names).
          * @enum {string}
@@ -2831,25 +2639,10 @@ export interface components {
          */
         ConnectivityOutcome: "ok" | "refused" | "timeout" | "other";
         /**
-         * @description What a running workload segment does: `preparing` — stroppy prepares the data (schema, load, indexes, checks), which has no planned length; `load` — the planned load runs.
-         * @enum {string}
-         */
-        RunStageKind: "preparing" | "load";
-        /**
          * @description Why exactly a request failed (Problem.reason); its text and the params it reads are the client's.
          * @enum {string}
          */
-        ErrorReason: "a_database_with_this_name_exists" | "a_pending_invite_for_this_email_exists" | "a_profile_with_this_name_exists" | "a_test_with_this_name_exists" | "a_workload_with_this_name_exists" | "account_already_owns_a_tenant" | "after_is_not_an_event_id" | "already_the_owner" | "artifact_not_downloadable" | "artifact_not_found" | "artifact_unavailable" | "at_least_one_event" | "at_least_one_segment" | "at_most_20_notification_emails" | "authentication_required" | "cancel_run_before_delete" | "cancel_unavailable" | "catalog_no_qps_series" | "closure_not_found" | "closure_unavailable" | "comparison_request_is_required" | "config_version_mismatch" | "cron_invalid" | "cron_never_fires" | "cursor_invalid" | "cursor_is_not_an_event_id" | "database_not_found" | "database_ref_and_inline_are_exclusive" | "db_kind_not_launchable" | "db_kind_unknown" | "db_version_no_image" | "db_version_unknown" | "default_keep_is_not_a_duration" | "default_keep_range" | "delete_resources_unavailable" | "delivery_id_is_not_a_uuid" | "delivery_not_found" | "disk_size_out_of_range" | "display_name_longer_than_64" | "document_api_version" | "document_invalid" | "document_kind" | "duration_is_not_a_positive_duration" | "duration_max_is_not_a_duration" | "duration_min_is_not_a_duration" | "email_is_not_valid" | "end_must_be_after_start" | "example_not_found" | "examples_not_found" | "expires_at_is_in_the_past" | "export_format_unavailable" | "favorites_belong_to_users_not_tokens" | "grafana_is_not_connected" | "graphene_dropped_log_records" | "graphene_dropped_metric_records" | "graphene_telemetry_run_not_found" | "invalid_log_cursor_for_this_selection" | "invalid_log_direction" | "invalid_metric_step" | "invite_is_not_pending" | "invite_not_found" | "is_platform_admin_is_required" | "keep_is_not_a_duration" | "keep_must_not_be_negative" | "kind_must_be_yandex_or_aws" | "log_cursor_ambiguous" | "logs_store_is_not_connected" | "managed_ydb_autoscaling_unsupported" | "managed_ydb_deletion_protection" | "managed_ydb_requires_named_credentials" | "managed_ydb_requires_yandex_cloud" | "managed_ydb_type_unknown" | "maxscale_mariadb_only" | "member_not_found" | "metadata_name_is_required" | "metric_agg_unknown" | "metric_fn_unknown" | "metric_label_unknown" | "metric_name_required" | "metric_not_found" | "metric_not_rating_eligible" | "metrics_snapshot_invalid" | "metrics_store_is_not_connected" | "metrics_unavailable" | "metrics_unknown" | "mpp_dialect_unavailable" | "name_is_required" | "name_must_be_1_128_characters" | "name_must_be_1_64_characters" | "notification_email_invalid" | "options_is_not_a_json_object" | "owner_cannot_be_removed" | "owner_role_by_transfer_only" | "pack_abi_unsupported" | "pack_already_published" | "pack_not_found" | "pack_not_resolvable" | "idempotency_key_required" | "pack_inputs_invalid" | "pack_binding_invalid" | "pack_start_refused" | "pack_external_secret_forbidden" | "query_aggregate_invalid" | "query_already_exists" | "query_dimension_invalid" | "query_limit" | "query_look_invalid" | "query_measure_required" | "query_name_invalid" | "query_not_found" | "query_test_invalid" | "query_value_invalid" | "query_window_invalid" | "spec_mismatch" | "pinned_closure_mismatch" | "run_file_not_found" | "matrix_axis_value_invalid" | "invalid_pack_surface" | "matrix_axis_invalid" | "preset_inputs_invalid" | "pack_run_not_found" | "matrix_too_many_cells" | "matrix_presets_invalid" | "matrix_run_not_found" | "pinned_test_not_found" | "invalid_pack_locale" | "pack_page_limit" | "pack_pages_not_connected" | "preset_release_not_found" | "pack_run_invalid" | "pack_scope_forbidden" | "pack_version_invalid" | "pack_yanked" | "patroni_image_required" | "patroni_requires_haproxy" | "pdf_export_is_not_available_yet" | "picodata_data_exceeds_memtx" | "picodata_scale_exceeds_memory" | "platform_admin_required" | "profile_is_not_verified" | "profile_not_found" | "profile_not_ready" | "profile_required" | "provider_busy" | "provider_cleanup_failed" | "provider_cleanup_pending" | "provider_is_being_deleted" | "provider_is_not_ready" | "provider_is_unavailable" | "provider_kind_unknown" | "provider_profile_unavailable" | "provider_profile_not_found" | "provider_quota_check_unavailable" | "provider_quota_exceeded" | "provider_secret_unavailable" | "pty_streams_are_not_connected_yet" | "public_rating_not_found" | "query_is_required" | "release_yanked" | "requires_role" | "requires_role_admin" | "requires_role_member" | "retention_days_range" | "role_must_be_admin_member_or_viewer" | "role_must_be_member_or_viewer" | "run_already_finished" | "run_id_is_not_a_uuid" | "run_id_is_required" | "run_idempotency_conflict" | "run_ids_2_to_16_runs" | "run_not_found" | "run_submit_unavailable" | "schedule_fire_failed" | "schedule_not_found" | "schema_has_no_templates" | "schema_not_found" | "scope_must_be_overview_metrics_or_configs" | "script_protocol_unsupported" | "segment_not_found" | "share_already_revoked" | "share_metrics_single_run_only" | "share_not_found" | "shell_input_failed" | "shell_input_invalid" | "shell_machine_unknown" | "shell_not_found" | "shell_open_failed" | "shell_session_ended" | "shell_size_invalid" | "shell_stand_gone" | "size_not_chosen" | "size_unavailable" | "size_unknown" | "slug_format" | "slug_is_taken" | "spec_is_required" | "stand_graphene_refused" | "stand_leased" | "stand_lost_run" | "stand_name_invalid" | "stand_name_taken" | "stand_not_found" | "stand_op_invalid" | "stand_data_dir_invalid" | "stand_rename_refused" | "stand_unavailable" | "step_is_not_a_duration" | "stroppy_protocol_unsupported" | "stroppy_script_unknown" | "stroppy_version_unknown" | "sub_id_and_topic_are_required" | "subscription_exists_or_too_many" | "schedule_target_invalid" | "telemetry_requires_a_run_scope" | "telemetry_unavailable" | "tenant_creation_admin_only" | "tenant_creation_value" | "tenant_has_active_work" | "tenant_has_live_runs" | "tenant_is_being_deleted" | "tenant_is_suspended" | "tenant_namespace_unavailable" | "tenant_not_found" | "tenant_slug_taken" | "test_address" | "test_not_found" | "the_new_owner_already_owns_a_tenant" | "the_stand_is_not_kept" | "theme_unknown" | "this_share_does_not_include_metrics" | "timezone_unknown" | "token_expired" | "token_not_found" | "token_not_recognized" | "token_rejected" | "token_role_cannot_exceed_your_role" | "tokens_cannot_accept_invites" | "tokens_cannot_create_tenants" | "tokens_cannot_mint_tokens" | "topic_must_be_kind_id" | "ttl_is_not_a_positive_duration" | "unknown_share_kind" | "unsupported_document_body" | "url_not_absolute_http" | "user_already_owns_a_tenant" | "user_id_is_not_a_uuid" | "user_not_found" | "value_is_not_a_json_object" | "viewers_cannot_change_schedules" | "viewers_cannot_change_stands" | "viewers_cannot_launch_or_change_runs" | "viewers_cannot_save_queries" | "viewers_cannot_share" | "webhook_event_unknown" | "webhook_not_found" | "window_does_not_overlap_the_shared_run" | "workload_not_found" | "workload_ref_and_inline_are_exclusive" | "ydb_disk_too_small" | "ydb_mirror3dc_yandex_only" | "ydb_needs_three_zones" | "ydb_storage_nodes_required" | "ydb_zone_invalid" | "ydb_zones_not_strings";
-        /**
-         * @description The flavor of a topology its nodes do not show (the parameter value it comes from); absent for a plain one.
-         * @enum {string}
-         */
-        TopologyMode: "semi_sync" | "group" | "galera" | "patroni" | "block-4-2" | "mirror-3-dc" | "dedicated" | "serverless";
-        /**
-         * @description What drove a role's minimum hardware; its numbers are in reason_params.
-         * @enum {string}
-         */
-        RequirementReason: "engine_baseline" | "wal_archive" | "shared_buffers" | "proxy" | "etcd" | "image_baseline" | "cpu_bound" | "memtx" | "pdisks" | "runner_load";
+        ErrorReason: "a_pending_invite_for_this_email_exists" | "a_profile_with_this_name_exists" | "account_already_owns_a_tenant" | "after_is_not_an_event_id" | "already_the_owner" | "artifact_not_downloadable" | "artifact_not_found" | "artifact_unavailable" | "at_least_one_event" | "at_most_20_notification_emails" | "authentication_required" | "cancel_run_before_delete" | "cancel_unavailable" | "closure_not_found" | "closure_unavailable" | "comparison_request_is_required" | "cron_invalid" | "cron_never_fires" | "cursor_invalid" | "cursor_is_not_an_event_id" | "database_not_found" | "default_keep_is_not_a_duration" | "default_keep_range" | "delete_resources_unavailable" | "delivery_id_is_not_a_uuid" | "delivery_not_found" | "display_name_longer_than_64" | "document_api_version" | "document_invalid" | "document_kind" | "duration_is_not_a_positive_duration" | "duration_max_is_not_a_duration" | "duration_min_is_not_a_duration" | "email_is_not_valid" | "end_must_be_after_start" | "example_not_found" | "examples_not_found" | "expires_at_is_in_the_past" | "export_format_unavailable" | "favorites_belong_to_users_not_tokens" | "grafana_is_not_connected" | "graphene_dropped_log_records" | "graphene_dropped_metric_records" | "graphene_telemetry_run_not_found" | "invalid_log_cursor_for_this_selection" | "invalid_log_direction" | "invalid_metric_step" | "invite_is_not_pending" | "invite_not_found" | "is_platform_admin_is_required" | "keep_is_not_a_duration" | "keep_must_not_be_negative" | "kind_must_be_yandex_or_aws" | "log_cursor_ambiguous" | "logs_store_is_not_connected" | "member_not_found" | "metadata_name_is_required" | "metric_agg_unknown" | "metric_fn_unknown" | "metric_label_unknown" | "metric_name_required" | "metric_not_found" | "metrics_snapshot_invalid" | "metrics_store_is_not_connected" | "metrics_unavailable" | "name_is_required" | "name_must_be_1_64_characters" | "notification_email_invalid" | "owner_cannot_be_removed" | "owner_role_by_transfer_only" | "pack_abi_unsupported" | "pack_already_published" | "pack_not_found" | "pack_not_resolvable" | "idempotency_key_required" | "pack_inputs_invalid" | "pack_binding_invalid" | "pack_start_refused" | "pack_external_secret_forbidden" | "query_aggregate_invalid" | "query_already_exists" | "query_dimension_invalid" | "query_limit" | "query_look_invalid" | "query_measure_required" | "query_name_invalid" | "query_not_found" | "query_test_invalid" | "query_value_invalid" | "query_window_invalid" | "spec_mismatch" | "pinned_closure_mismatch" | "run_file_not_found" | "matrix_axis_value_invalid" | "invalid_pack_surface" | "matrix_axis_invalid" | "preset_inputs_invalid" | "pack_run_not_found" | "matrix_too_many_cells" | "matrix_presets_invalid" | "matrix_run_not_found" | "pinned_test_not_found" | "invalid_pack_locale" | "pack_page_limit" | "pack_pages_not_connected" | "preset_release_not_found" | "pack_run_invalid" | "pack_scope_forbidden" | "pack_version_invalid" | "pack_yanked" | "pdf_export_is_not_available_yet" | "platform_admin_required" | "profile_is_not_verified" | "profile_not_found" | "profile_not_ready" | "profile_required" | "provider_busy" | "provider_cleanup_failed" | "provider_cleanup_pending" | "provider_is_being_deleted" | "provider_is_not_ready" | "provider_is_unavailable" | "provider_profile_unavailable" | "provider_profile_not_found" | "provider_quota_check_unavailable" | "provider_quota_exceeded" | "provider_secret_unavailable" | "pty_streams_are_not_connected_yet" | "public_rating_not_found" | "query_is_required" | "release_yanked" | "requires_role" | "requires_role_admin" | "retention_days_range" | "role_must_be_admin_member_or_viewer" | "role_must_be_member_or_viewer" | "run_already_finished" | "run_id_is_not_a_uuid" | "run_id_is_required" | "run_idempotency_conflict" | "run_ids_2_to_16_runs" | "run_not_found" | "run_submit_unavailable" | "schedule_fire_failed" | "schedule_not_found" | "schema_not_found" | "scope_must_be_overview_metrics_or_configs" | "segment_not_found" | "share_already_revoked" | "share_metrics_single_run_only" | "share_not_found" | "shell_input_failed" | "shell_input_invalid" | "shell_machine_unknown" | "shell_not_found" | "shell_open_failed" | "shell_session_ended" | "shell_size_invalid" | "shell_stand_gone" | "slug_format" | "slug_is_taken" | "spec_is_required" | "stand_graphene_refused" | "stand_leased" | "stand_lost_run" | "stand_name_invalid" | "stand_name_taken" | "stand_not_found" | "stand_op_invalid" | "stand_data_dir_invalid" | "stand_rename_refused" | "stand_unavailable" | "step_is_not_a_duration" | "sub_id_and_topic_are_required" | "subscription_exists_or_too_many" | "schedule_target_invalid" | "telemetry_requires_a_run_scope" | "telemetry_unavailable" | "tenant_creation_admin_only" | "tenant_creation_value" | "tenant_has_active_work" | "tenant_has_live_runs" | "tenant_is_being_deleted" | "tenant_is_suspended" | "tenant_namespace_unavailable" | "tenant_not_found" | "tenant_slug_taken" | "test_address" | "test_not_found" | "the_new_owner_already_owns_a_tenant" | "the_stand_is_not_kept" | "theme_unknown" | "this_share_does_not_include_metrics" | "timezone_unknown" | "token_expired" | "token_not_found" | "token_not_recognized" | "token_rejected" | "token_role_cannot_exceed_your_role" | "tokens_cannot_accept_invites" | "tokens_cannot_create_tenants" | "tokens_cannot_mint_tokens" | "topic_must_be_kind_id" | "ttl_is_not_a_positive_duration" | "unknown_share_kind" | "unsupported_document_body" | "url_not_absolute_http" | "user_already_owns_a_tenant" | "user_id_is_not_a_uuid" | "user_not_found" | "value_is_not_a_json_object" | "viewers_cannot_change_schedules" | "viewers_cannot_change_stands" | "viewers_cannot_launch_or_change_runs" | "viewers_cannot_save_queries" | "viewers_cannot_share" | "webhook_event_unknown" | "webhook_not_found" | "window_does_not_overlap_the_shared_run" | "workload_not_found";
         /**
          * @description An example of the gallery; the client names it in its language.
          * @enum {string}
@@ -2860,17 +2653,6 @@ export interface components {
          * @enum {string}
          */
         ExampleUse: "smoke" | "benchmark" | "analytics";
-        /** @description A topology as lists show it; the client names it in its language. */
-        TopologyShape: {
-            mode?: components["schemas"]["TopologyMode"];
-            nodes: {
-                role: components["schemas"]["TopologyRole"];
-                /** @example haproxy */
-                engine?: string;
-                /** @description 0 for a role sharing another role's machines. */
-                count: number;
-            }[];
-        };
         PublicConfig: {
             /** @description A public report (`/s/<token>`) of a real run that first-run screens offer as "what a result looks like"; absent when the installation has none. */
             demo_report_url?: string;
@@ -2891,15 +2673,6 @@ export interface components {
             embed_origins?: string[];
             version: string;
             commit?: string;
-        };
-        PublicCatalog: {
-            databases: {
-                kind: components["schemas"]["DatabaseKind"];
-                title?: string;
-                versions: string[];
-                topologies: string[];
-            }[];
-            providers: components["schemas"]["ProviderKind"][];
         };
         Health: {
             /** @enum {string} */
@@ -3669,41 +3442,6 @@ export interface components {
             /** Format: uuid */
             run_id: string;
         };
-        /** @enum {string} */
-        Protocol: "pg" | "mysql" | "picodata" | "ydb_grpc" | "ydb_grpcs" | "cockroach" | "noop";
-        CatalogDatabase: {
-            kind: components["schemas"]["DatabaseKind"];
-            title: string;
-            description?: string;
-            versions: {
-                version: string;
-                /** @description Default docker image reference. */
-                image?: string;
-                default?: boolean;
-                deprecated?: boolean;
-            }[];
-            roles: {
-                role: components["schemas"]["TopologyRole"];
-                title: string;
-                /** @example postgres */
-                engine?: string;
-                /** @description Software configs rendered for this role. */
-                config_schemas?: string[];
-            }[];
-            /** @description Named starting points for the params form. */
-            topologies: {
-                /** @example ha */
-                id: string;
-                title: string;
-                description?: string;
-                params: components["schemas"]["SchemaValue"];
-            }[];
-            /** @example db.postgres.params@1 */
-            params_schema: string;
-            protocols: components["schemas"]["Protocol"][];
-            /** @description false for external/noop kinds. */
-            deployable: boolean;
-        };
         CatalogProvider: {
             kind: components["schemas"]["ProviderKind"];
             title: string;
@@ -3716,100 +3454,12 @@ export interface components {
                 id: string;
                 title?: string;
             }[];
-            platforms?: {
-                id: string;
-                title?: string;
-            }[];
-            disk_types: {
-                /** @example network-ssd */
-                id: string;
-                title?: string;
-                min_gb?: number;
-                step_gb?: number;
-            }[];
-            /** @description Size table per role family. */
-            sizes: {
-                [key: string]: components["schemas"]["SizeSpec"][];
-            };
-            images?: {
-                id: string;
-                os: string;
-            }[];
-        };
-        SizeSpec: {
-            size: components["schemas"]["Size"];
-            cpu: number;
-            memory_gb: number;
-            /** @description Provider platform/instance type. */
-            instance_type: string;
-            default_disk_gb?: number;
-        };
-        StroppyCatalog: {
-            /** @enum {string} */
-            source?: "static" | "release" | "probe";
-            versions: {
-                /**
-                 * @description Stroppy build (6.0.0 or nightly-<sha>); 6.0.0 is the minimum, the Go-native engine.
-                 * @example 6.0.0
-                 */
-                version: string;
-                /** @example ghcr.io/stroppy-io/stroppy:v6.0.0.62 */
-                image: string;
-                default?: boolean;
-                deprecated?: boolean;
-                /** @description The build ships `stroppy baseline` (runner self-check). */
-                baseline?: boolean;
-                protocols: components["schemas"]["Protocol"][];
-                scripts: components["schemas"]["StroppyScript"][];
-            }[];
-        };
-        StroppyScript: {
-            /** @example tpcc/tx */
-            id: string;
-            title: string;
-            description?: string;
-            protocols?: components["schemas"]["Protocol"][];
-            steps: {
-                /** @example load_data */
-                id: string;
-                title?: string;
-                description?: string;
-                /** @enum {string} */
-                phase?: "bootstrap" | "workload" | "teardown";
-                /** @description Values of the script's mode parameter (`terminal_model` for TPC-C, `mode` for TPC-H and TPC-DS) the step runs in; absent when it runs in every mode. The values are the workload schema's own choices. */
-                modes?: string[];
-            }[];
-            /** @description Typed parameters the script declares, as probed from the build (`stroppy probe -o json`). */
-            params?: components["schemas"]["StroppyParam"][];
-            /** @description The metric the script's runs rank by (its benchmark's own headline); absent for scripts that are not benchmarks. */
-            rating_metric?: components["schemas"]["MetricKey"];
-        };
-        StroppyParam: {
-            /**
-             * @description Flag name without dashes.
-             * @example load-workers
-             */
-            name: string;
-            /**
-             * @description Key of the stroppy-config.json params object.
-             * @example loadWorkers
-             */
-            config: string;
-            /** @enum {string} */
-            scope?: "run" | "workload";
-            /** @enum {string} */
-            type: "string" | "bool" | "int" | "int64" | "float64" | "duration";
-            description?: string;
-            /** @description Declared default; null when contextual. */
-            default?: unknown;
-            default_description?: string;
-            /** @example LOAD_WORKERS */
-            env?: string;
         };
         Example: {
             id: components["schemas"]["ExampleId"];
             use: components["schemas"]["ExampleUse"];
-            db_kind?: components["schemas"]["DatabaseKind"];
+            /** @description owner/name: the package the example runs a test of. */
+            pack: string;
             /** @description owner/name@vN/key: the major line tracks the stable releases of the package. */
             test: string;
             /** @description What the example launches the test with; an input left out takes its default. */
@@ -3837,183 +3487,6 @@ export interface components {
             name: string;
             title?: string;
             description?: string;
-            templates?: string[];
-        };
-        MetricDef: {
-            key: components["schemas"]["MetricKey"];
-            title: string;
-            description?: string;
-            unit: string;
-            higher_is_better: boolean;
-            group: components["schemas"]["MetricGroup"];
-            /** @enum {string} */
-            scope: "result" | "db" | "host";
-            db_kinds?: components["schemas"]["DatabaseKind"][];
-            rating_eligible?: boolean;
-        };
-        Database: components["schemas"]["Entity"] & components["schemas"]["DatabaseSpec"] & components["schemas"]["DatabaseDerived"];
-        DatabaseSpec: {
-            /** @description Advanced deployment overrides, including complete config file content. */
-            runtime?: components["schemas"]["SchemaValue"];
-            kind: components["schemas"]["DatabaseKind"];
-            version: string;
-            /** @description Docker image override (custom builds; registry creds via provider secret). */
-            image?: string;
-            params: components["schemas"]["SchemaValue"];
-            /** @description Per role — deviations from the config schema defaults (stored as diff). */
-            configs?: {
-                [key: string]: {
-                    [key: string]: components["schemas"]["SchemaValue"];
-                };
-            };
-            /** @description For kind `external` only. */
-            external?: {
-                dsn?: string;
-            };
-            schema?: components["schemas"]["SchemaRef"];
-        };
-        DatabaseDerived: {
-            topology_preview?: components["schemas"]["TopologyPreview"];
-            requirements?: components["schemas"]["Requirements"];
-            /** @description Per role → config schema id → fully resolved value. */
-            readonly effective_configs?: {
-                [key: string]: {
-                    [key: string]: components["schemas"]["SchemaValue"];
-                };
-            };
-            validation?: components["schemas"]["ValidationResult"];
-            readonly usages?: components["schemas"]["Usage"][];
-        };
-        DatabaseWrite: {
-            name: string;
-            description?: string;
-            tags?: {
-                [key: string]: string;
-            };
-        } & components["schemas"]["DatabaseSpec"];
-        TopologyPreview: {
-            mode?: components["schemas"]["TopologyMode"];
-            node_count?: number;
-            nodes: {
-                role: components["schemas"]["TopologyRole"];
-                engine?: string;
-                count: number;
-                colocated_with?: string;
-            }[];
-            flows?: {
-                from: string;
-                to: string;
-                protocol: string;
-                port?: number;
-            }[];
-        };
-        Workload: components["schemas"]["Entity"] & components["schemas"]["WorkloadSpec"] & {
-            requirements?: components["schemas"]["Requirements"];
-            validation?: components["schemas"]["ValidationResult"];
-            readonly usages?: components["schemas"]["Usage"][];
-        };
-        WorkloadSpec: {
-            stroppy_version: string;
-            protocol: components["schemas"]["Protocol"];
-            segments: components["schemas"]["SchemaValue"][];
-            /** @description The rest of `workload.stroppy` — `driver`, `connection`, `baseline`; defaults apply when absent. */
-            options?: components["schemas"]["SchemaValue"];
-            schema?: components["schemas"]["SchemaRef"];
-        };
-        WorkloadWrite: {
-            name: string;
-            description?: string;
-            tags?: {
-                [key: string]: string;
-            };
-        } & components["schemas"]["WorkloadSpec"];
-        /** @enum {string} */
-        TestStatus: "draft" | "ready" | "needs_attention";
-        /** @description `draft` — incomplete; `ready` — validated; `needs_attention` — a referenced record changed or the schema moved; re-validate. */
-        TestStatusDescription: string;
-        /** @description Reference to a library record or an inline definition. */
-        LibraryRef: {
-            ref: components["schemas"]["Ref"];
-        } | {
-            inline: {
-                [key: string]: unknown;
-            };
-        };
-        TestSpec: {
-            /** @description Final deployment overrides applied after database defaults. */
-            execution?: components["schemas"]["SchemaValue"];
-            database?: {
-                ref: components["schemas"]["Ref"];
-            } | {
-                inline: components["schemas"]["DatabaseSpec"];
-            };
-            workload?: {
-                ref: components["schemas"]["Ref"];
-            } | {
-                inline: components["schemas"]["WorkloadSpec"];
-            };
-            sizes?: components["schemas"]["RoleSizes"];
-            /**
-             * Format: uuid
-             * @description Default profile; chosen explicitly at launch when null.
-             */
-            provider_profile_id?: string | null;
-            /** @description Go duration; default from tenant settings. */
-            keep?: string;
-            rating?: components["schemas"]["RatingFlags"];
-        };
-        Test: components["schemas"]["Entity"] & components["schemas"]["TestSpec"] & {
-            status: components["schemas"]["TestStatus"];
-            readonly resolved?: {
-                database?: components["schemas"]["Database"];
-                workload?: components["schemas"]["Workload"];
-            };
-            validation?: components["schemas"]["Fit"];
-            requirements?: components["schemas"]["Requirements"];
-            readonly summary?: {
-                db_kind?: components["schemas"]["DatabaseKind"];
-                db_version?: string;
-                topology?: components["schemas"]["TopologyShape"];
-                node_count?: number;
-                protocol?: components["schemas"]["Protocol"];
-                stroppy_version?: string;
-                last_run?: components["schemas"]["RunRef"];
-                run_count?: number;
-            };
-            readonly usages?: components["schemas"]["Usage"][];
-        };
-        TestWrite: {
-            name: string;
-            description?: string;
-            tags?: {
-                [key: string]: string;
-            };
-        } & components["schemas"]["TestSpec"];
-        TestPatch: components["schemas"]["EntityPatch"] & components["schemas"]["TestSpec"] & {
-            /** @description Require the test to be `ready` after this patch; otherwise 400 `validation_failed` with the fit issues and nothing is saved. */
-            finalize?: boolean;
-            /** @description Re-run validation against the current library records (clears `needs_attention`). Every patch revalidates; this flag allows an otherwise empty patch. */
-            revalidate?: boolean;
-        };
-        TestValidation: {
-            status: components["schemas"]["TestStatus"];
-            validation: components["schemas"]["Fit"];
-            requirements?: components["schemas"]["Requirements"];
-            resolved?: {
-                database?: components["schemas"]["Database"];
-                workload?: components["schemas"]["Workload"];
-            };
-            /** @description Machines that would be created. */
-            estimated?: {
-                machines?: {
-                    role?: components["schemas"]["TopologyRole"];
-                    count?: number;
-                    size?: components["schemas"]["Size"];
-                    cpu?: number;
-                    memory_gb?: number;
-                    disk_gb?: number;
-                }[];
-            };
         };
         PackRunInput: {
             /** @description owner/name@version/key or owner/name@vN/key (latest stable release in the major line). */
@@ -4111,57 +3584,13 @@ export interface components {
         RunPhase: "queued" | "provisioning" | "deploying" | "workload" | "collecting" | "teardown" | "done";
         /** @enum {string} */
         Trigger: "manual" | "suite" | "matrix" | "api" | "schedule";
-        /** @description One activity stroppy is working on inside a step. */
-        ProgressSource: {
-            /** @description stroppy step id, e.g. `load_data`, `full/run_1/power_queries`. */
-            step: string;
-            /** @description Named activity inside the step: a table being loaded, a query being run. */
-            activity?: string;
-            /** @description Unit of work: rows, tables, queries, iterations, refresh_pairs. */
-            unit: string;
-            worker?: number;
-            /** @description Work done so far. */
-            current: number;
-            /** @description Total work */
-            total?: number;
-            active: boolean;
-            elapsed_seconds?: number;
-        };
-        /** @description stroppy's own workload progress (6.5.0), sampled from the metric store while the run is live. `ratio` is a heuristic 0..1 estimate over the whole workload — not a success rate or a runtime prediction. Absent until the store has it (older stroppy, or before the workload). */
-        NativeProgress: {
-            ratio: number;
-            /**
-             * Format: date-time
-             * @description When the sample was read.
-             */
-            at: string;
-            sources?: components["schemas"]["ProgressSource"][];
-        };
-        RunRef: {
-            /** Format: uuid */
-            id: string;
-            name?: string;
-            status?: components["schemas"]["RunStatus"];
-            /** Format: date-time */
-            started_at?: string | null;
-        };
         /** @description Denormalized fields for lists, sorting and rating. */
         RunSummary: {
-            db_kind?: components["schemas"]["DatabaseKind"];
-            db_version?: string;
-            workload_name?: string;
-            protocol?: components["schemas"]["Protocol"];
-            stroppy_version?: string;
-            topology?: components["schemas"]["TopologyShape"];
-            node_count?: number;
             provider_kind?: components["schemas"]["ProviderKind"];
             provider_profile?: components["schemas"]["Ref"];
-            sizes?: components["schemas"]["RoleSizes"];
             progress_pct?: number;
             /** @description How far the current phase is (read-time): the workload by elapsed planned time, other phases by finished steps. */
             phase_progress_pct?: number;
-            /** @description Current workload segment while running. */
-            segment?: string;
             /** @description Recorded alerts from the package. */
             pack_alert_count?: number;
             /** @description The current package step, only while the run is active. */
@@ -4174,48 +3603,6 @@ export interface components {
                 ratio?: number;
                 activities?: number;
             };
-            native_progress?: components["schemas"]["NativeProgress"];
-            /**
-             * Format: date-time
-             * @description Where the workload's planned time starts (read-time): the workload phase's start shifted past the running segment's data preparation. With `expected_finish_at` it gives the workload's progress at any instant: (now − workload_from) / (expected_finish_at − workload_from).
-             */
-            workload_from?: string;
-            /** @description Where the running segment's stroppy is (read-time, from its log): the step it prepares, or under load the last step it finished, and since when. While preparing, `expected_finish_at` is absent; under load the plan counts from the load's start. */
-            stage?: {
-                kind: components["schemas"]["RunStageKind"];
-                /** @description stroppy step id, e.g. `load_data`, `validate_population`. */
-                step: string;
-                /** Format: date-time */
-                since: string;
-            };
-            /**
-             * @description Key result metrics once available: `tps`, `latency_p50_ms`, `latency_p95_ms`, `latency_p99_ms`, `qps` (queries per second of the whole workload — the segments' `queries_per_second` weighted by their `measurement_seconds`, else their plain mean), `errors` (terminal errors over all segments; absent = none), and every segment metric as `<segment>.<metric>`.
-             * @example {
-             *       "tps": 12345.6,
-             *       "qps": 48210.3,
-             *       "latency_p50_ms": 3.1,
-             *       "latency_p99_ms": 12.4,
-             *       "errors": 0
-             *     }
-             */
-            headline?: {
-                [key: string]: number;
-            };
-            /** @description Queries per second over the workload (its segments, else the workload phase), about 30 points in time order, summed across runners — for an inline sparkline. Stored when the run finishes; absent while running or not yet sampled, empty when the metric store had no throughput for the run. */
-            qps_series?: {
-                /**
-                 * Format: int64
-                 * @description Sample time
-                 */
-                t: number;
-                /** @description Queries per second. */
-                v: number;
-            }[];
-            /**
-             * Format: date-time
-             * @description When the workload is planned to end — the workload phase start plus every segment's warmup + duration, re-anchored on the segments already started or finished. Workload time only (collecting and teardown are not predicted). Absent before the workload starts, for finished runs and for workloads with a segment of unbounded length.
-             */
-            expected_finish_at?: string | null;
         };
         Run: {
             /** Format: uuid */
@@ -4241,14 +3628,10 @@ export interface components {
                  */
                 parent_run_id?: string;
             };
-            /** @description Source test (may be deleted later; snapshot remains). */
-            test_ref: components["schemas"]["Ref"];
             snapshot: components["schemas"]["RunSnapshot"];
             pack?: components["schemas"]["PackRunPin"];
             pack_spec?: components["schemas"]["PackRunSpec"];
             stand_op?: components["schemas"]["RunStandOp"];
-            /** @description The exact RunSpec handed to the pipeline (secrets are names only). */
-            readonly run_spec?: components["schemas"]["BakedValue"];
             rating: components["schemas"]["RatingFlags"];
             /** @description Markdown. */
             notes?: string;
@@ -4266,7 +3649,6 @@ export interface components {
             /** @description Go duration; ticks client-side while running. */
             duration?: string | null;
             summary?: components["schemas"]["RunSummary"];
-            result?: components["schemas"]["RunResult"];
             readonly graphene?: {
                 /** @example run/8f1c… */
                 run_ref?: string;
@@ -4303,171 +3685,8 @@ export interface components {
         RunWaitReason: "pipelines" | "quota" | "quota_unknown" | "provider" | "suspended" | "subnets" | "stand_leased";
         /** @description Definition frozen at launch. */
         RunSnapshot: {
-            /** @description Frozen final deployment overrides used for replay. */
-            execution?: components["schemas"]["SchemaValue"];
-            database?: components["schemas"]["DatabaseSpec"];
-            database_name?: string;
-            workload?: components["schemas"]["WorkloadSpec"];
-            workload_name?: string;
-            sizes: components["schemas"]["RoleSizes"];
             provider_profile: components["schemas"]["Ref"];
             keep?: string;
-            /** @description Per role → config schema id → Baked value that was rendered. */
-            effective_configs?: {
-                [key: string]: {
-                    [key: string]: components["schemas"]["BakedValue"];
-                };
-            };
-            machines?: components["schemas"]["RunMachine"][];
-            tuning?: components["schemas"]["RunTuning"];
-        };
-        RunMachine: {
-            name: string;
-            role: components["schemas"]["TopologyRole"];
-            size: components["schemas"]["Size"];
-            cpu?: number;
-            memory_gb?: number;
-            disk_gb?: number;
-            disk_type?: string;
-            instance_type?: string;
-            location?: string;
-            /** @description The database engine's own cache on this machine, MB (buffer pool, shared buffers, block cache, memtx arena). */
-            cache_mb?: number;
-            /** @description Provider read IOPS limit of the data disk. */
-            disk_read_iops?: number;
-            /** @description Provider write IOPS limit of the data disk. */
-            disk_write_iops?: number;
-            /** @description Provider read bandwidth limit of the data disk */
-            disk_read_mbps?: number;
-            /** @description Provider write bandwidth limit of the data disk */
-            disk_write_mbps?: number;
-        };
-        /** @description How the database and the load client were set up; absent for runs from before it. */
-        RunTuning: {
-            mode?: components["schemas"]["TuningMode"];
-            durability?: components["schemas"]["CommitDurability"];
-            /** @description Every value auto tuning set — role → config schema id → key → value. Empty under stock tuning and for runs from before it. */
-            auto?: {
-                [key: string]: {
-                    [key: string]: {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            /** @description The stroppy driver the workload ran with. */
-            client?: {
-                driver_type?: string;
-                /** @description Driver options of stroppy's config (pool, bulkSize…), the connection URL left out. */
-                settings?: {
-                    [key: string]: unknown;
-                };
-                /** @description Settings auto tuning chose, as dotted paths (pool.maxConns). */
-                auto?: string[];
-            };
-        };
-        /** @description Typed result from the pipeline (`RunResult`). */
-        RunResult: {
-            metrics?: {
-                [key: string]: components["schemas"]["MetricValue"];
-            };
-            segments?: {
-                name: string;
-                /** @enum {string} */
-                status: "completed" | "failed" | "skipped" | "cancelled";
-                /** Format: date-time */
-                started_at?: string;
-                /** Format: date-time */
-                finished_at?: string;
-                /** @description Native Stroppy process exit code */
-                exit_code?: number;
-                /** @description Segment failure diagnostic. */
-                error?: string;
-                errors?: components["schemas"]["RunSegmentErrors"];
-                /** @description Native workload compliance report */
-                compliance?: unknown;
-                /** @description Native versioned Stroppy run JSON */
-                report?: unknown;
-                /** @description Published original JSON report: artifact/<id>; retained 30 days. */
-                report_artifact?: string;
-                /** @description Reason the complete report is available only as an artifact (inline size limit). */
-                report_omitted?: string;
-                metrics?: {
-                    [key: string]: components["schemas"]["MetricValue"];
-                };
-                /** @description What Stroppy logged as errors and warnings, grouped by level, message, error and class; the most frequent first, at most 20. */
-                error_log?: components["schemas"]["RunErrorLogEntry"][];
-                /** @description Bench steps the Stroppy report timed, in run order. */
-                steps?: {
-                    /** @example load_data */
-                    name: string;
-                    /** @example completed */
-                    status: string;
-                    /**
-                     * Format: double
-                     * @description Wall time of the step.
-                     */
-                    seconds: number;
-                }[];
-                /** @description Workers that ran the measured step. */
-                workers?: number;
-            }[];
-            artifacts?: string[];
-            baseline?: components["schemas"]["RunBaselineResult"];
-            summary?: components["schemas"]["PipelineSummary"];
-        };
-        RunErrorLogEntry: {
-            /** @description Log level: error, warn, dpanic, panic or fatal. */
-            level: string;
-            message?: string;
-            error?: string;
-            /** @description Stroppy's error class (serialization */
-            class?: string;
-            /** Format: int64 */
-            count: number;
-            /** Format: date-time */
-            first_at?: string;
-            /** Format: date-time */
-            last_at?: string;
-            /** @description One statement that failed this way. */
-            sql?: string;
-        };
-        RunSegmentErrors: {
-            /** Format: int64 */
-            terminal_errors: number;
-            /** Format: int64 */
-            failed_iterations: number;
-            /** Format: int64 */
-            failed_queries: number;
-            /** Format: int64 */
-            retry_attempts: number;
-        };
-        RunBaselineResult: {
-            ok: boolean;
-            verdicts?: {
-                check: string;
-                status: string;
-                detail?: string;
-            }[];
-            /** @description Complete native machine baseline report. */
-            report?: unknown;
-            error?: string;
-        };
-        /** @description Native pipeline headline; absent throughput is not zero throughput. Other workload metrics remain in metrics. */
-        PipelineSummary: {
-            tps?: number;
-            latency_p50_ms?: number;
-            latency_p95_ms?: number;
-            latency_p99_ms?: number;
-            /** Format: int64 */
-            errors?: number;
-            duration?: string;
-        };
-        MetricValue: {
-            value: number;
-            unit?: string;
-            min?: number;
-            max?: number;
-            avg?: number;
         };
         RunPatch: {
             name?: string;
@@ -4543,25 +3762,11 @@ export interface components {
                 agent_id?: string;
                 address?: string;
                 public_ip?: string;
-                size?: components["schemas"]["Size"];
+                /** @description The machine's class. */
+                size?: string;
                 provider_resource_id?: string;
                 /** Format: date-time */
                 last_heartbeat_at?: string | null;
-            }[];
-            flows?: {
-                from?: string;
-                to?: string;
-                protocol?: string;
-                port?: number;
-            }[];
-            /** @description Segment windows for the metrics/Grafana window selector. */
-            workload_segments?: {
-                name: string;
-                status: string;
-                /** Format: date-time */
-                started_at?: string | null;
-                /** Format: date-time */
-                finished_at?: string | null;
             }[];
             connectivity?: components["schemas"]["RunConnectivity"];
             /** @description What the run is waiting on right now (from Graphene RunStatus). */
@@ -4745,35 +3950,6 @@ export interface components {
                     last?: number;
                     p95?: number;
                 };
-            }[];
-        };
-        RunMetrics: {
-            window: {
-                /** Format: date-time */
-                start: string;
-                /** Format: date-time */
-                end: string;
-                segment?: string;
-            };
-            series: {
-                key: string;
-                title?: string;
-                unit?: string;
-                role?: string;
-                machine?: string;
-                points: number[][];
-                aggregates?: {
-                    avg?: number;
-                    min?: number;
-                    max?: number;
-                    last?: number;
-                    p95?: number;
-                };
-            }[];
-            /** @description Per-key backend errors; other series are still returned. */
-            errors?: {
-                key?: string;
-                error?: string;
             }[];
         };
         GrafanaSession: {
@@ -5056,6 +4232,12 @@ export interface components {
             label?: string;
             /** @description Absent when CEL could not determine the outcome. */
             ok?: boolean;
+        };
+        PublicRatedPack: {
+            /** @description The line under `stroppy/`. */
+            name: string;
+            /** @description Runs published to the global rating in the period. */
+            runs: number;
         };
         PackRatingEntry: {
             /** @description Place inside the entry's table. */
@@ -5440,79 +4622,6 @@ export interface components {
             columns: string[];
             rows: components["schemas"]["PackQueryGroup"][];
         };
-        RatingEntry: {
-            rank: number;
-            /** @description Best of the configuration's runs in the period (the highest, or the lowest for a lower-is-better metric); run_id and share_token point at that run. */
-            value: number;
-            /** @description Median of those runs. */
-            median: number;
-            /** @description How many runs the configuration has in the period. */
-            runs: number;
-            /** @description The metric the value is of; its definition is in the page's `metrics`. */
-            metric: components["schemas"]["MetricKey"];
-            unit: string;
-            db_kind: components["schemas"]["DatabaseKind"];
-            db_version?: string;
-            topology?: components["schemas"]["TopologyShape"];
-            node_count?: number;
-            sizes?: components["schemas"]["RoleSizes"];
-            workload_name?: string;
-            /** @description The workload's scale factor: the one value every segment that sets one agrees on. Absent when no segment sets it or they differ. */
-            scale_factor?: number;
-            /** @description Workload scenario: the script (`tpcc/tx` and `tpcc/procs` are different scenarios); several joined by `+`. */
-            scenario: string;
-            hardware: components["schemas"]["HardwareClass"];
-            stroppy_version?: string;
-            provider_kind?: components["schemas"]["ProviderKind"];
-            /**
-             * Format: date-time
-             * @description When the best run finished.
-             */
-            run_at: string;
-            /**
-             * Format: date-time
-             * @description When the configuration's latest run in the period finished.
-             */
-            last_run_at: string;
-            /**
-             * Format: uuid
-             * @description Tenant rating only.
-             */
-            run_id?: string;
-            /** @description Tenant rating only. */
-            author?: components["schemas"]["UserRef"];
-            /** @description Global rating; only when the tenant set `public_name`. */
-            tenant_name?: string;
-            /** @description Global rating; public snapshot link. */
-            share_token?: string;
-        };
-        RatingPage: {
-            /** @description The one metric asked for; absent when each scenario ranks by its own. */
-            metric?: components["schemas"]["MetricDef"];
-            /** @description Definitions of the metrics the entries carry. */
-            metrics: components["schemas"]["MetricDef"][];
-            /** @description Scenarios that have rated runs, to filter by. */
-            scenarios: string[];
-            /** @description Hardware classes that have rated runs, to filter by. */
-            hardware: components["schemas"]["HardwareClass"][];
-            /** @description One entry per configuration (tenant, database, topology, workload, scenario, hardware, provider) over the runs the filters keep — the best of them, linking that run, with their median beside it. */
-            data: components["schemas"]["RatingEntry"][];
-            meta: components["schemas"]["PageMeta"];
-        };
-        /** @description The stand a run measured, without its runner — machines grouped by shape, biggest first. */
-        HardwareClass: {
-            /** @description Stable key to filter by, e.g. `2x4c16g:standard-v3:network-ssd+1x2c4g:standard-v3:`. */
-            key: string;
-            machines: {
-                count: number;
-                cpu: number;
-                memory_gb: number;
-                /** @description Provider platform or instance type (`standard-v3`, `highfreq-v3`); empty for a run recorded without it. */
-                platform: string;
-                /** @description Data disk type (`network-ssd-nonreplicated`); empty for a machine without a data disk. */
-                disk_type: string;
-            }[];
-        };
         /** @enum {string} */
         ShareTargetKind: "run" | "matrix_run" | "comparison";
         /**
@@ -5590,36 +4699,7 @@ export interface components {
             finished_at?: string;
             duration?: string;
             summary: components["schemas"]["RunSummary"];
-            result?: components["schemas"]["RunResult"];
             timeline: components["schemas"]["RunEvent"][];
-            topology?: components["schemas"]["TopologyPreview"];
-            database?: {
-                kind?: components["schemas"]["DatabaseKind"];
-                version?: string;
-                image?: string;
-                params?: components["schemas"]["SchemaValue"];
-            };
-            workload?: {
-                stroppy_version?: string;
-                protocol?: components["schemas"]["Protocol"];
-                segments?: components["schemas"]["SchemaValue"][];
-            };
-            machines?: components["schemas"]["RunMachine"][];
-            tuning?: components["schemas"]["RunTuning"];
-            /** @description Scope `configs` — rendered files per role (secret fields masked). */
-            configs?: {
-                [key: string]: {
-                    [key: string]: string;
-                };
-            };
-            metrics?: components["schemas"]["RunMetrics"];
-            workload_segments?: {
-                name?: string;
-                /** Format: date-time */
-                started_at?: string;
-                /** Format: date-time */
-                finished_at?: string;
-            }[];
             /** @description A package run's publication: the test it pinned and what its launch was given — the inputs without their secrets — and its steps. The report page comes with the scopes `metrics` and `configs`, with the words of every language beside it. Absent for a run of the old path. */
             pack?: {
                 test: string;
@@ -5849,8 +4929,6 @@ export interface components {
         exampleId: string;
         /** @description `<namespace>.<name>` or `<namespace>.<name>@<version>` (latest when no version). */
         schemaId: string;
-        diffA: string;
-        diffB: string;
         /** @description Owner of the package line. */
         packOwner: string;
         /** @description Name of the package line. */
@@ -5863,16 +4941,6 @@ export interface components {
         resultOrigin: "provisioned" | "brought";
         packLibrarySearch: string;
         favoriteKind: "database" | "workload" | "test" | "run" | "suite" | "suite_run" | "schedule";
-        /** @description One metric for every scenario. Absent ranks each scenario by its own benchmark's metric (the script's `rating_metric`, e.g. tpmC for TPC-C, the query geometric mean for TPC-H). */
-        ratingMetric: string;
-        ratingKind: components["schemas"]["DatabaseKind"][];
-        ratingVersion: string[];
-        ratingProvider: components["schemas"]["ProviderKind"][];
-        ratingStroppy: string[];
-        /** @description Workload scenario (the script, `tpcc/tx`, `tpcc/procs`). A number compares only within one scenario; all when omitted. */
-        ratingScenario: string[];
-        /** @description Hardware keys (`HardwareClass.key`) to keep; all when omitted. */
-        ratingHardware: string[];
         /** @description The window a configuration's runs are taken from. 30 days by default, so runs of older engine and tool versions age out. */
         ratingPeriod: "7d" | "30d" | "90d" | "1y" | "all";
     };
@@ -5914,63 +4982,6 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
-    getPublicCatalog: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Catalog. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PublicCatalog"];
-                };
-            };
-            default: components["responses"]["Problem"];
-        };
-    };
-    getPublicRating: {
-        parameters: {
-            query?: {
-                /** @description One metric for every scenario. Absent ranks each scenario by its own benchmark's metric (the script's `rating_metric`, e.g. tpmC for TPC-C, the query geometric mean for TPC-H). */
-                metric?: components["parameters"]["ratingMetric"];
-                kind?: components["parameters"]["ratingKind"];
-                version?: components["parameters"]["ratingVersion"];
-                provider?: components["parameters"]["ratingProvider"];
-                stroppy_version?: components["parameters"]["ratingStroppy"];
-                /** @description Workload scenario (the script, `tpcc/tx`, `tpcc/procs`). A number compares only within one scenario; all when omitted. */
-                scenario?: components["parameters"]["ratingScenario"];
-                /** @description Hardware keys (`HardwareClass.key`) to keep; all when omitted. */
-                hardware?: components["parameters"]["ratingHardware"];
-                /** @description The window a configuration's runs are taken from. 30 days by default, so runs of older engine and tool versions age out. */
-                period?: components["parameters"]["ratingPeriod"];
-                cursor?: components["parameters"]["cursor"];
-                limit?: components["parameters"]["limit"];
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Rating page. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RatingPage"];
-                };
-            };
-            default: components["responses"]["Problem"];
-        };
-    };
     getPublicShare: {
         parameters: {
             query?: never;
@@ -5991,32 +5002,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ShareSnapshot"];
-                };
-            };
-            default: components["responses"]["Problem"];
-        };
-    };
-    getPublicShareMetrics: {
-        parameters: {
-            query?: {
-                start?: components["parameters"]["windowStart"];
-                end?: components["parameters"]["windowEnd"];
-            };
-            header?: never;
-            path: {
-                token: components["parameters"]["shareToken"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Metrics. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RunMetrics"];
                 };
             };
             default: components["responses"]["Problem"];
@@ -7835,7 +6820,8 @@ export interface operations {
     listExamples: {
         parameters: {
             query?: {
-                db_kind?: components["schemas"]["DatabaseKind"];
+                /** @description Only the examples of this package (owner/name). */
+                pack?: string;
             };
             header?: never;
             path?: never;
@@ -7994,38 +6980,6 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
-    renderSchemaValue: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description `<namespace>.<name>` or `<namespace>.<name>@<version>` (latest when no version). */
-                schemaId: components["parameters"]["schemaId"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    value: components["schemas"]["SchemaValue"];
-                    /** @default conf */
-                    template?: string;
-                };
-            };
-        };
-        responses: {
-            /** @description Rendered text. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "text/plain": string;
-                };
-            };
-            default: components["responses"]["Problem"];
-        };
-    };
     listRuns: {
         parameters: {
             query?: {
@@ -8036,18 +6990,13 @@ export interface operations {
                 author?: components["parameters"]["author"];
                 favorites?: components["parameters"]["favorites"];
                 status?: components["schemas"]["RunStatus"][];
-                kind?: components["schemas"]["DatabaseKind"][];
                 provider_profile?: string[];
-                test_id?: string;
                 /** @description Exact pinned package test address. */
                 pack_test?: string;
                 /** @description Only runs created strictly before this time. */
                 created_before?: string;
-                suite_run_id?: string;
                 preset_id?: string;
                 matrix_run_id?: string;
-                /** @description Only runs not belonging to a suite run. */
-                standalone?: boolean;
                 trigger?: components["schemas"]["Trigger"][];
                 /** @description Comma-separated key=value run labels. */
                 labels?: string;
@@ -8059,8 +7008,8 @@ export interface operations {
                 duration_min?: string;
                 duration_max?: string;
                 stand_kept?: boolean;
-                /** @description Sort key. `default` puts the caller's favorites first, then live runs (pending, running, cancelling), then the newest; `order` is ignored for it. `qps`, `p50`, `p99` read the headline; `errors` sorts a run without errors as 0. `measure` sorts a package run by its recorded value of `measure`. Missing values sort last. */
-                sort?: "default" | "started_at" | "finished_at" | "duration" | "tps" | "qps" | "p50" | "p99" | "errors" | "status" | "name" | "db_kind" | "workload" | "topology" | "provider" | "trigger" | "author" | "created_at" | "updated_at" | "measure";
+                /** @description Sort key. `default` puts the caller's favorites first, then live runs (pending, running, cancelling), then the newest; `order` is ignored for it. `measure` sorts a package run by its recorded value of `measure`. Missing values sort last. */
+                sort?: "default" | "started_at" | "finished_at" | "duration" | "status" | "name" | "provider" | "trigger" | "author" | "created_at" | "updated_at" | "measure";
                 /** @description The measure key of a package run, when `sort` is `measure`. */
                 measure?: string;
                 order?: components["parameters"]["order"];
@@ -9070,6 +8019,32 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PackRatingPage"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listPublicRatedPacks: {
+        parameters: {
+            query?: {
+                /** @description The window a configuration's runs are taken from. 30 days by default, so runs of older engine and tool versions age out. */
+                period?: components["parameters"]["ratingPeriod"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Lines by name. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: components["schemas"]["PublicRatedPack"][];
+                    };
                 };
             };
             default: components["responses"]["Problem"];
@@ -10246,45 +9221,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Share"];
-                };
-            };
-            default: components["responses"]["Problem"];
-        };
-    };
-    getTenantRating: {
-        parameters: {
-            query?: {
-                /** @description One metric for every scenario. Absent ranks each scenario by its own benchmark's metric (the script's `rating_metric`, e.g. tpmC for TPC-C, the query geometric mean for TPC-H). */
-                metric?: components["parameters"]["ratingMetric"];
-                kind?: components["parameters"]["ratingKind"];
-                version?: components["parameters"]["ratingVersion"];
-                provider?: components["parameters"]["ratingProvider"];
-                stroppy_version?: components["parameters"]["ratingStroppy"];
-                /** @description Workload scenario (the script, `tpcc/tx`, `tpcc/procs`). A number compares only within one scenario; all when omitted. */
-                scenario?: components["parameters"]["ratingScenario"];
-                /** @description Hardware keys (`HardwareClass.key`) to keep; all when omitted. */
-                hardware?: components["parameters"]["ratingHardware"];
-                /** @description The window a configuration's runs are taken from. 30 days by default, so runs of older engine and tool versions age out. */
-                period?: components["parameters"]["ratingPeriod"];
-                cursor?: components["parameters"]["cursor"];
-                limit?: components["parameters"]["limit"];
-            };
-            header?: never;
-            path: {
-                /** @description Tenant slug. */
-                slug: components["parameters"]["slug"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Rating page. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RatingPage"];
                 };
             };
             default: components["responses"]["Problem"];

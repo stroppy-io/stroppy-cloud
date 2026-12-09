@@ -114,30 +114,6 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Share' }
         default: { $ref: '#/components/responses/Problem' }
-  /api/v1/t/{slug}/rating:
-    get:
-      operationId: getTenantRating
-      tags: [Rating]
-      parameters:
-        - $ref: '#/components/parameters/slug'
-        - $ref: '#/components/parameters/ratingMetric'
-        - $ref: '#/components/parameters/ratingKind'
-        - $ref: '#/components/parameters/ratingVersion'
-        - $ref: '#/components/parameters/ratingProvider'
-        - $ref: '#/components/parameters/ratingStroppy'
-        - $ref: '#/components/parameters/ratingScenario'
-        - $ref: '#/components/parameters/ratingHardware'
-        - $ref: '#/components/parameters/ratingPeriod'
-        - $ref: '#/components/parameters/cursor'
-        - $ref: '#/components/parameters/limit'
-      summary: Tenant rating (runs opted into `rating.tenant`).
-      responses:
-        '200':
-          description: Rating page.
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/RatingPage' }
-        default: { $ref: '#/components/responses/Problem' }
   /api/v1/t/{slug}/dashboard:
     get:
       operationId: getTenantDashboard
@@ -158,121 +134,12 @@ components:
       in: path
       required: true
       schema: { type: string, enum: [database, workload, test, run, suite, suite_run, schedule] }
-    ratingMetric:
-      name: metric
-      in: query
-      description: One metric for every scenario. Absent ranks each scenario by its own benchmark's metric (the script's `rating_metric`, e.g. tpmC for TPC-C, the query geometric mean for TPC-H).
-      schema: { type: string }
-    ratingKind:
-      name: kind
-      in: query
-      style: form
-      explode: false
-      schema: { type: array, items: { $ref: '#/components/schemas/DatabaseKind' } }
-    ratingVersion:
-      name: version
-      in: query
-      style: form
-      explode: false
-      schema: { type: array, items: { type: string } }
-    ratingProvider:
-      name: provider
-      in: query
-      style: form
-      explode: false
-      schema: { type: array, items: { $ref: '#/components/schemas/ProviderKind' } }
-    ratingStroppy:
-      name: stroppy_version
-      in: query
-      style: form
-      explode: false
-      schema: { type: array, items: { type: string } }
-    ratingScenario:
-      name: scenario
-      in: query
-      style: form
-      explode: false
-      description: Workload scenario (the script, `tpcc/tx`, `tpcc/procs`). A number compares only within one scenario; all when omitted.
-      schema: { type: array, items: { type: string } }
-    ratingHardware:
-      name: hardware
-      in: query
-      style: form
-      explode: false
-      description: Hardware keys (`HardwareClass.key`) to keep; all when omitted.
-      schema: { type: array, items: { type: string } }
     ratingPeriod:
       name: period
       in: query
       description: The window a configuration's runs are taken from. 30 days by default, so runs of older engine and tool versions age out.
       schema: { type: string, enum: [7d, 30d, 90d, 1y, all], default: 30d }
   schemas:
-    RatingEntry:
-      type: object
-      required: [rank, value, median, runs, unit, metric, db_kind, scenario, hardware, run_at, last_run_at]
-      properties:
-        rank: { type: integer }
-        value: { type: number, description: "Best of the configuration's runs in the period (the highest, or the lowest for a lower-is-better metric); run_id and share_token point at that run." }
-        median: { type: number, description: Median of those runs. }
-        runs: { type: integer, minimum: 1, description: How many runs the configuration has in the period. }
-        metric: { $ref: '#/components/schemas/MetricKey', description: The metric the value is of; its definition is in the page's `metrics`. }
-        unit: { type: string }
-        db_kind: { $ref: '#/components/schemas/DatabaseKind' }
-        db_version: { type: string }
-        topology: { $ref: '#/components/schemas/TopologyShape' }
-        node_count: { type: integer }
-        sizes: { $ref: '#/components/schemas/RoleSizes' }
-        workload_name: { type: string }
-        scale_factor: { type: number, description: "The workload's scale factor: the one value every segment that sets one agrees on. Absent when no segment sets it or they differ." }
-        scenario: { type: string, description: 'Workload scenario: the script (`tpcc/tx` and `tpcc/procs` are different scenarios); several joined by `+`.' }
-        hardware: { $ref: '#/components/schemas/HardwareClass' }
-        stroppy_version: { type: string }
-        provider_kind: { $ref: '#/components/schemas/ProviderKind' }
-        run_at: { type: string, format: date-time, description: When the best run finished. }
-        last_run_at: { type: string, format: date-time, description: When the configuration's latest run in the period finished. }
-        run_id: { type: string, format: uuid, description: Tenant rating only. }
-        author: { $ref: '#/components/schemas/UserRef', description: Tenant rating only. }
-        tenant_name: { type: string, description: Global rating; only when the tenant set `public_name`. }
-        share_token: { type: string, description: Global rating; public snapshot link. }
-    RatingPage:
-      type: object
-      required: [metrics, scenarios, hardware, data, meta]
-      properties:
-        metric: { $ref: '#/components/schemas/MetricDef', description: The one metric asked for; absent when each scenario ranks by its own. }
-        metrics:
-          type: array
-          description: Definitions of the metrics the entries carry.
-          items: { $ref: '#/components/schemas/MetricDef' }
-        scenarios:
-          type: array
-          description: Scenarios that have rated runs, to filter by.
-          items: { type: string }
-        hardware:
-          type: array
-          description: Hardware classes that have rated runs, to filter by.
-          items: { $ref: '#/components/schemas/HardwareClass' }
-        data:
-          type: array
-          description: One entry per configuration (tenant, database, topology, workload, scenario, hardware, provider) over the runs the filters keep — the best of them, linking that run, with their median beside it.
-          items: { $ref: '#/components/schemas/RatingEntry' }
-        meta: { $ref: '#/components/schemas/PageMeta' }
-    HardwareClass:
-      type: object
-      description: The stand a run measured, without its runner — machines grouped by shape, biggest first.
-      required: [key, machines]
-      properties:
-        key: { type: string, description: 'Stable key to filter by, e.g. `2x4c16g:standard-v3:network-ssd+1x2c4g:standard-v3:`.' }
-        machines:
-          type: array
-          items:
-            type: object
-            required: [count, cpu, memory_gb, platform, disk_type]
-            properties:
-              count: { type: integer, minimum: 1 }
-              cpu: { type: integer, minimum: 1 }
-              memory_gb: { type: integer, minimum: 1 }
-              platform: { type: string, description: 'Provider platform or instance type (`standard-v3`, `highfreq-v3`); empty for a run recorded without it.' }
-              disk_type: { type: string, description: 'Data disk type (`network-ssd-nonreplicated`); empty for a machine without a data disk.' }
     ShareTargetKind:
       type: string
       enum: [run, matrix_run, comparison]
@@ -358,45 +225,9 @@ components:
         finished_at: { type: string, format: date-time }
         duration: { type: string }
         summary: { $ref: '#/components/schemas/RunSummary' }
-        result: { $ref: '#/components/schemas/RunResult' }
         timeline:
           type: array
           items: { $ref: '#/components/schemas/RunEvent' }
-        topology: { $ref: '#/components/schemas/TopologyPreview' }
-        database:
-          type: object
-          properties:
-            kind: { $ref: '#/components/schemas/DatabaseKind' }
-            version: { type: string }
-            image: { type: string }
-            params: { $ref: '#/components/schemas/SchemaValue' }
-        workload:
-          type: object
-          properties:
-            stroppy_version: { type: string }
-            protocol: { $ref: '#/components/schemas/Protocol' }
-            segments:
-              type: array
-              items: { $ref: '#/components/schemas/SchemaValue' }
-        machines:
-          type: array
-          items: { $ref: '#/components/schemas/RunMachine' }
-        tuning: { $ref: '#/components/schemas/RunTuning' }
-        configs:
-          type: object
-          description: Scope `configs` — rendered files per role (secret fields masked).
-          additionalProperties:
-            type: object
-            additionalProperties: { type: string }
-        metrics: { $ref: '#/components/schemas/RunMetrics' }
-        workload_segments:
-          type: array
-          items:
-            type: object
-            properties:
-              name: { type: string }
-              started_at: { type: string, format: date-time }
-              finished_at: { type: string, format: date-time }
         pack:
           type: object
           description: >-

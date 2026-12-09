@@ -10,14 +10,11 @@ import (
 	"testing"
 
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/audit"
-	"github.com/stroppy-io/stroppy-cloud/internal/domain/catalog"
-	"github.com/stroppy-io/stroppy-cloud/internal/domain/dbkind"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/examples"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/observe"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/run"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/share"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/stands"
-	"github.com/stroppy-io/stroppy-cloud/internal/domain/topology"
 	"github.com/stroppy-io/stroppy-cloud/internal/oas"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/check"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/spec"
@@ -27,14 +24,7 @@ import (
 // domain's list: a new value is a code change in both, and the SPA (which
 // owns every text) translates each enum value (web/src/lib/vocab.test.ts).
 func TestVocabulariesMatchTheContract(t *testing.T) {
-	var kinds, groups, metricKeys, quotaNames, quotaUnits []string
-	for _, d := range dbkind.Databases() {
-		kinds = append(kinds, string(d.Kind))
-	}
-	for _, m := range catalog.Metrics() {
-		metricKeys = append(metricKeys, m.Key)
-		groups = append(groups, m.Group)
-	}
+	var quotaNames, quotaUnits []string
 	for _, q := range spec.QuotaKinds {
 		quotaNames = append(quotaNames, q.Name)
 		quotaUnits = append(quotaUnits, q.Unit)
@@ -53,24 +43,16 @@ func TestVocabulariesMatchTheContract(t *testing.T) {
 		domain   []string
 		contract []string
 	}{
-		{"DatabaseKind", kinds, values(oas.DatabaseKind("").AllValues())},
 		{"ShareTargetKind", strs(share.Kinds()), values(oas.ShareTargetKind("").AllValues())},
-		{"TopologyRole", topology.Roles, values(oas.TopologyRole("").AllValues())},
-		{"TopologyMode", topology.Modes, values(oas.TopologyMode("").AllValues())},
 		{"RunEventKind", run.EventKinds, values(oas.RunEventKind("").AllValues())},
 		{"RunWaitReason", waits, values(oas.RunWaitReason("").AllValues())},
-		{"RunStageKind", run.StageKinds, values(oas.RunStageKind("").AllValues())},
 		{"Trigger", strs([]run.Trigger{run.TriggerManual, run.TriggerSuite, run.TriggerMatrix, run.TriggerAPI, run.TriggerSchedule}), values(oas.Trigger("").AllValues())},
 		{"ConnectivityOutcome", run.ConnectivityOutcomes, values(oas.ConnectivityOutcome("").AllValues())},
 		{"AuditAction", audit.Actions, values(oas.AuditAction("").AllValues())},
 		{"AuditTargetKind", audit.TargetKinds, values(oas.AuditTargetKind("").AllValues())},
-		{"MetricKey", metricKeys, values(oas.MetricKey("").AllValues())},
-		{"MetricGroup", groups, values(oas.MetricGroup("").AllValues())},
 		{"QuotaName", quotaNames, values(oas.QuotaName("").AllValues())},
 		{"QuotaUnit", quotaUnits, values(oas.QuotaUnit("").AllValues())},
 		{"LogLevel", observe.LogLevels, values(oas.LogLevel("").AllValues())},
-		{"TuningMode", run.TuningModes, values(oas.TuningMode("").AllValues())},
-		{"CommitDurability", run.CommitDurabilities, values(oas.CommitDurability("").AllValues())},
 		{"MetricOrigin", strs(observe.MetricOrigins), values(oas.MetricOrigin("").AllValues())},
 		{"MetricKind", strs(observe.MetricKinds()), values(oas.MetricKind("").AllValues())},
 		{"ErrorReason", errorReasons(t), values(oas.ErrorReason("").AllValues())},

@@ -4,7 +4,6 @@ package application
 
 import (
 	"net/http"
-	"strings"
 	"testing"
 )
 
@@ -14,35 +13,35 @@ func TestE2ECatalog(t *testing.T) {
 	tn := e.tenant(owner, "Catalog")
 	tok := e.token(owner, tn)
 
-	t.Run("providers carry the size table", func(t *testing.T) {
+	t.Run("providers carry their forms and locations", func(t *testing.T) {
 		var got struct {
 			Data []struct {
-				Kind  string `json:"kind"`
-				Sizes map[string][]struct {
-					Size string `json:"size"`
-					CPU  int    `json:"cpu"`
-				} `json:"sizes"`
+				Kind              string `json:"kind"`
+				SettingsSchema    string `json:"settings_schema"`
+				CredentialsSchema string `json:"credentials_schema"`
+				Locations         []struct {
+					ID string `json:"id"`
+				} `json:"locations"`
 			} `json:"data"`
 		}
 		e.want(e.req(http.MethodGet, "/api/v1/catalog/providers", nil, tok), http.StatusOK, &got)
-		if len(got.Data) != 2 || len(got.Data[0].Sizes["db"]) != 5 || got.Data[0].Sizes["db"][0].Size != "XS" {
+		if len(got.Data) != 2 || got.Data[0].Kind != "yandex" || got.Data[0].SettingsSchema != "provider.yandex.settings@1" || len(got.Data[0].Locations) == 0 {
 			t.Fatalf("got %+v", got)
 		}
 	})
 
-	t.Run("schemas: list, get, validate, render", func(t *testing.T) {
+	t.Run("schemas: list, get, validate", func(t *testing.T) {
 		var list struct {
 			Data []struct {
-				ID        string   `json:"id"`
-				Templates []string `json:"templates"`
+				ID string `json:"id"`
 			} `json:"data"`
 		}
-		e.want(e.req(http.MethodGet, "/api/v1/catalog/schemas?namespace=cfg", nil, tok), http.StatusOK, &list)
+		e.want(e.req(http.MethodGet, "/api/v1/catalog/schemas?namespace=provider", nil, tok), http.StatusOK, &list)
 		if len(list.Data) == 0 {
-			t.Fatal("no cfg schemas")
+			t.Fatal("no provider schemas")
 		}
 		var schema map[string]any
-		e.want(e.req(http.MethodGet, "/api/v1/catalog/schemas/cfg.pgbouncer.ini@1", nil, tok), http.StatusOK, &schema)
+		e.want(e.req(http.MethodGet, "/api/v1/catalog/schemas/provider.yandex.settings@1", nil, tok), http.StatusOK, &schema)
 		if _, ok := schema["fields"]; !ok {
 			t.Fatalf("schema %v", schema)
 		}
@@ -55,14 +54,9 @@ func TestE2ECatalog(t *testing.T) {
 				} `json:"errors"`
 			} `json:"result"`
 		}
-		e.want(e.req(http.MethodPost, "/api/v1/catalog/schemas/db.postgres.params@1:validate", map[string]any{"value": map[string]any{"version": "99"}}, tok), http.StatusOK, &v)
-		if len(v.Result.Errors) == 0 || v.Result.Errors[0].Path != "version" {
+		e.want(e.req(http.MethodPost, "/api/v1/catalog/schemas/tenant.webhook@1:validate", map[string]any{"value": map[string]any{"url": "http://plain.example.com"}}, tok), http.StatusOK, &v)
+		if len(v.Result.Errors) == 0 {
 			t.Fatalf("validate %+v", v)
-		}
-
-		r := e.req(http.MethodPost, "/api/v1/catalog/schemas/cfg.pgbouncer.ini@1:render", map[string]any{"value": map[string]any{}}, tok)
-		if r.Status != http.StatusOK || !strings.Contains(string(r.Body), "[pgbouncer]") {
-			t.Fatalf("render: %d %s", r.Status, r.Body)
 		}
 	})
 

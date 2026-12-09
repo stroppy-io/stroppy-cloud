@@ -112,58 +112,14 @@ components:
     Trigger:
       type: string
       enum: [manual, suite, matrix, api, schedule]
-    ProgressSource:
-      type: object
-      description: One activity stroppy is working on inside a step.
-      required: [step, unit, current, active]
-      properties:
-        step: { type: string, description: 'stroppy step id, e.g. `load_data`, `full/run_1/power_queries`.' }
-        activity: { type: string, description: 'Named activity inside the step: a table being loaded, a query being run.' }
-        unit: { type: string, description: 'Unit of work: rows, tables, queries, iterations, refresh_pairs.' }
-        worker: { type: integer }
-        current: { type: number, description: Work done so far. }
-        total: { type: number, description: Total work, absent when unknown. }
-        active: { type: boolean }
-        elapsed_seconds: { type: number }
-    NativeProgress:
-      type: object
-      description: >-
-        stroppy's own workload progress (6.5.0), sampled from the metric store
-        while the run is live. `ratio` is a heuristic 0..1 estimate over the
-        whole workload — not a success rate or a runtime prediction. Absent
-        until the store has it (older stroppy, or before the workload).
-      required: [ratio, at]
-      properties:
-        ratio: { type: number, minimum: 0, maximum: 1 }
-        at: { type: string, format: date-time, description: When the sample was read. }
-        sources:
-          type: array
-          items: { $ref: '#/components/schemas/ProgressSource' }
-    RunRef:
-      type: object
-      required: [id]
-      properties:
-        id: { type: string, format: uuid }
-        name: { type: string }
-        status: { $ref: '#/components/schemas/RunStatus' }
-        started_at: { type: [string, 'null'], format: date-time }
     RunSummary:
       type: object
       description: Denormalized fields for lists, sorting and rating.
       properties:
-        db_kind: { $ref: '#/components/schemas/DatabaseKind' }
-        db_version: { type: string }
-        workload_name: { type: string }
-        protocol: { $ref: '#/components/schemas/Protocol' }
-        stroppy_version: { type: string }
-        topology: { $ref: '#/components/schemas/TopologyShape' }
-        node_count: { type: integer }
         provider_kind: { $ref: '#/components/schemas/ProviderKind' }
         provider_profile: { $ref: '#/components/schemas/Ref' }
-        sizes: { $ref: '#/components/schemas/RoleSizes' }
         progress_pct: { type: number, minimum: 0, maximum: 100 }
         phase_progress_pct: { type: number, minimum: 0, maximum: 100, description: 'How far the current phase is (read-time): the workload by elapsed planned time, other phases by finished steps.' }
-        segment: { type: string, description: Current workload segment while running. }
         pack_alert_count: { type: integer, minimum: 0, description: Recorded alerts from the package. }
         pack_step:
           type: object
@@ -176,66 +132,9 @@ components:
             ratio: { type: number, minimum: 0, maximum: 1 }
             activities: { type: number, minimum: 0 }
 
-        native_progress:
-          $ref: '#/components/schemas/NativeProgress'
-        workload_from:
-          type: string
-          format: date-time
-          description: >-
-            Where the workload's planned time starts (read-time): the workload
-            phase's start shifted past the running segment's data preparation.
-            With `expected_finish_at` it gives the workload's progress at any
-            instant: (now − workload_from) / (expected_finish_at − workload_from).
-        stage:
-          type: object
-          description: >-
-            Where the running segment's stroppy is (read-time, from its log): the
-            step it prepares, or under load the last step it finished, and since
-            when. While preparing, `expected_finish_at` is absent; under load the
-            plan counts from the load's start.
-          required: [kind, step, since]
-          properties:
-            kind: { $ref: '#/components/schemas/RunStageKind' }
-            step: { type: string, description: 'stroppy step id, e.g. `load_data`, `validate_population`.' }
-            since: { type: string, format: date-time }
-        headline:
-          type: object
-          description: >-
-            Key result metrics once available: `tps`, `latency_p50_ms`,
-            `latency_p95_ms`, `latency_p99_ms`, `qps` (queries per second of
-            the whole workload — the segments' `queries_per_second` weighted
-            by their `measurement_seconds`, else their plain mean), `errors`
-            (terminal errors over all segments; absent = none), and every
-            segment metric as `<segment>.<metric>`.
-          additionalProperties: { type: number }
-          example: { tps: 12345.6, qps: 48210.3, latency_p50_ms: 3.1, latency_p99_ms: 12.4, errors: 0 }
-        qps_series:
-          type: array
-          description: >-
-            Queries per second over the workload (its segments, else the
-            workload phase), about 30 points in time order, summed across
-            runners — for an inline sparkline. Stored when the run finishes;
-            absent while running or not yet sampled, empty when the metric
-            store had no throughput for the run.
-          items:
-            type: object
-            required: [t, v]
-            properties:
-              t: { type: integer, format: int64, description: Sample time, unix milliseconds. }
-              v: { type: number, description: Queries per second. }
-        expected_finish_at:
-          type: [string, 'null']
-          format: date-time
-          description: >-
-            When the workload is planned to end — the workload phase start
-            plus every segment's warmup + duration, re-anchored on the
-            segments already started or finished. Workload time only
-            (collecting and teardown are not predicted). Absent before the
-            workload starts, for finished runs and for workloads with a
-            segment of unbounded length.
     Run:
       type: object
-      required: [id, name, status, phase, trigger, test_ref, snapshot, author, created_at, rating, stand_kept]
+      required: [id, name, status, phase, trigger, snapshot, author, created_at, rating, stand_kept]
       properties:
         id: { type: string, format: uuid }
         name: { type: string }
@@ -252,18 +151,10 @@ components:
             suite_run_id: { type: string, format: uuid }
             cell_id: { type: string }
             parent_run_id: { type: string, format: uuid, description: Set for rerun/resume/clone lineage. }
-        test_ref:
-          allOf: [{ $ref: '#/components/schemas/Ref' }]
-          description: Source test (may be deleted later; snapshot remains).
         snapshot: { $ref: '#/components/schemas/RunSnapshot' }
         pack: { $ref: '#/components/schemas/PackRunPin' }
         pack_spec: { $ref: '#/components/schemas/PackRunSpec' }
         stand_op: { $ref: '#/components/schemas/RunStandOp' }
-        run_spec:
-          allOf: [{ $ref: '#/components/schemas/BakedValue' }]
-          x-schema: spec.run
-          readOnly: true
-          description: The exact RunSpec handed to the pipeline (secrets are names only).
         rating: { $ref: '#/components/schemas/RatingFlags' }
         notes: { type: string, description: Markdown. }
         labels: { type: object, additionalProperties: { type: string } }
@@ -274,7 +165,6 @@ components:
         finished_at: { type: [string, 'null'], format: date-time }
         duration: { type: [string, 'null'], description: Go duration; ticks client-side while running. }
         summary: { $ref: '#/components/schemas/RunSummary' }
-        result: { $ref: '#/components/schemas/RunResult' }
         graphene:
           type: object
           readOnly: true
@@ -316,176 +206,10 @@ components:
     RunSnapshot:
       type: object
       description: Definition frozen at launch.
-      required: [sizes, provider_profile]
+      required: [provider_profile]
       properties:
-        execution:
-          allOf: [{ $ref: '#/components/schemas/SchemaValue' }]
-          x-schema: test.runtime@1
-          description: Frozen final deployment overrides used for replay.
-        database: { $ref: '#/components/schemas/DatabaseSpec' }
-        database_name: { type: string }
-        workload: { $ref: '#/components/schemas/WorkloadSpec' }
-        workload_name: { type: string }
-        sizes: { $ref: '#/components/schemas/RoleSizes' }
         provider_profile: { $ref: '#/components/schemas/Ref' }
         keep: { type: string }
-        effective_configs:
-          type: object
-          description: Per role → config schema id → Baked value that was rendered.
-          additionalProperties:
-            type: object
-            additionalProperties: { $ref: '#/components/schemas/BakedValue' }
-        machines:
-          type: array
-          items: { $ref: '#/components/schemas/RunMachine' }
-        tuning: { $ref: '#/components/schemas/RunTuning' }
-    RunMachine:
-      type: object
-      required: [name, role, size]
-      properties:
-        name: { type: string }
-        role: { $ref: '#/components/schemas/TopologyRole' }
-        size: { $ref: '#/components/schemas/Size' }
-        cpu: { type: integer }
-        memory_gb: { type: integer }
-        disk_gb: { type: integer }
-        disk_type: { type: string }
-        instance_type: { type: string }
-        location: { type: string }
-        cache_mb: { type: integer, description: "The database engine's own cache on this machine, MB (buffer pool, shared buffers, block cache, memtx arena)." }
-        disk_read_iops: { type: integer, description: Provider read IOPS limit of the data disk. }
-        disk_write_iops: { type: integer, description: Provider write IOPS limit of the data disk. }
-        disk_read_mbps: { type: integer, description: Provider read bandwidth limit of the data disk, MB/s. }
-        disk_write_mbps: { type: integer, description: Provider write bandwidth limit of the data disk, MB/s. }
-    RunTuning:
-      type: object
-      description: How the database and the load client were set up; absent for runs from before it.
-      properties:
-        mode: { $ref: '#/components/schemas/TuningMode' }
-        durability: { $ref: '#/components/schemas/CommitDurability' }
-        auto:
-          type: object
-          description: Every value auto tuning set — role → config schema id → key → value. Empty under stock tuning and for runs from before it.
-          additionalProperties:
-            type: object
-            additionalProperties:
-              type: object
-              additionalProperties: {}
-        client:
-          type: object
-          description: The stroppy driver the workload ran with.
-          properties:
-            driver_type: { type: string }
-            settings:
-              type: object
-              description: Driver options of stroppy's config (pool, bulkSize…), the connection URL left out.
-              additionalProperties: {}
-            auto:
-              type: array
-              description: Settings auto tuning chose, as dotted paths (pool.maxConns).
-              items: { type: string }
-    RunResult:
-      type: object
-      description: Typed result from the pipeline (`RunResult`).
-      properties:
-        metrics:
-          type: object
-          additionalProperties: { $ref: '#/components/schemas/MetricValue' }
-        segments:
-          type: array
-          items:
-            type: object
-            required: [name, status]
-            properties:
-              name: { type: string }
-              status: { type: string, enum: [completed, failed, skipped, cancelled] }
-              started_at: { type: string, format: date-time }
-              finished_at: { type: string, format: date-time }
-              exit_code: { type: integer, description: Native Stroppy process exit code, including zero. }
-              error: { type: string, description: Segment failure diagnostic. }
-              errors: { $ref: '#/components/schemas/RunSegmentErrors' }
-              compliance: { description: Native workload compliance report, preserved without interpreting its fields. }
-              report: { description: Native versioned Stroppy run JSON, including unknown fields and workload payloads. Use lossless JSON decoding for large integers. }
-              report_artifact: { type: string, description: 'Published original JSON report: artifact/<id>; retained 30 days.' }
-              report_omitted: { type: string, description: Reason the complete report is available only as an artifact (inline size limit). }
-              metrics:
-                type: object
-                additionalProperties: { $ref: '#/components/schemas/MetricValue' }
-              error_log:
-                type: array
-                description: What Stroppy logged as errors and warnings, grouped by level, message, error and class; the most frequent first, at most 20.
-                items: { $ref: '#/components/schemas/RunErrorLogEntry' }
-              steps:
-                type: array
-                description: Bench steps the Stroppy report timed, in run order.
-                items:
-                  type: object
-                  required: [name, status, seconds]
-                  properties:
-                    name: { type: string, example: load_data }
-                    status: { type: string, example: completed }
-                    seconds: { type: number, format: double, description: Wall time of the step. }
-              workers: { type: integer, description: Workers that ran the measured step. }
-        artifacts:
-          type: array
-          items: { type: string, description: 'artifact/<id>' }
-        baseline: { $ref: '#/components/schemas/RunBaselineResult' }
-        summary: { $ref: '#/components/schemas/PipelineSummary' }
-    RunErrorLogEntry:
-      type: object
-      required: [level, count]
-      properties:
-        level: { type: string, description: 'Log level: error, warn, dpanic, panic or fatal.' }
-        message: { type: string }
-        error: { type: string }
-        class: { type: string, description: Stroppy's error class (serialization, deadlock, unknown…). }
-        count: { type: integer, format: int64 }
-        first_at: { type: string, format: date-time }
-        last_at: { type: string, format: date-time }
-        sql: { type: string, description: One statement that failed this way. }
-    RunSegmentErrors:
-      type: object
-      required: [terminal_errors, failed_iterations, failed_queries, retry_attempts]
-      properties:
-        terminal_errors: { type: integer, format: int64 }
-        failed_iterations: { type: integer, format: int64 }
-        failed_queries: { type: integer, format: int64 }
-        retry_attempts: { type: integer, format: int64 }
-    RunBaselineResult:
-      type: object
-      required: [ok]
-      properties:
-        ok: { type: boolean }
-        verdicts:
-          type: array
-          items:
-            type: object
-            required: [check, status]
-            properties:
-              check: { type: string }
-              status: { type: string }
-              detail: { type: string }
-        report: { description: Complete native machine baseline report. }
-        error: { type: string }
-    PipelineSummary:
-      type: object
-      description: Native pipeline headline; absent throughput is not zero throughput. Other workload metrics remain in metrics.
-      properties:
-        tps: { type: number }
-        latency_p50_ms: { type: number }
-        latency_p95_ms: { type: number }
-        latency_p99_ms: { type: number }
-        errors: { type: integer, format: int64 }
-        duration: { type: string }
-    MetricValue:
-      type: object
-      required: [value]
-      properties:
-        value: { type: number }
-        unit: { type: string }
-        min: { type: number }
-        max: { type: number }
-        avg: { type: number }
     RunPatch:
       type: object
       properties:
@@ -570,29 +294,9 @@ components:
               agent_id: { type: string }
               address: { type: string }
               public_ip: { type: string }
-              size: { $ref: '#/components/schemas/Size' }
+              size: { type: string, description: The machine's class. }
               provider_resource_id: { type: string }
               last_heartbeat_at: { type: [string, 'null'], format: date-time }
-        flows:
-          type: array
-          items:
-            type: object
-            properties:
-              from: { type: string }
-              to: { type: string }
-              protocol: { type: string }
-              port: { type: integer }
-        workload_segments:
-          type: array
-          description: Segment windows for the metrics/Grafana window selector.
-          items:
-            type: object
-            required: [name, status]
-            properties:
-              name: { type: string }
-              status: { type: string }
-              started_at: { type: [string, 'null'], format: date-time }
-              finished_at: { type: [string, 'null'], format: date-time }
         connectivity: { $ref: '#/components/schemas/RunConnectivity' }
         pending_activity:
           type: object
@@ -806,52 +510,6 @@ components:
                   max: { type: number }
                   last: { type: number }
                   p95: { type: number }
-    RunMetrics:
-      type: object
-      required: [window, series]
-      properties:
-        window:
-          type: object
-          required: [start, end]
-          properties:
-            start: { type: string, format: date-time }
-            end: { type: string, format: date-time }
-            segment: { type: string }
-        series:
-          type: array
-          items:
-            type: object
-            required: [key, points]
-            properties:
-              key: { type: string }
-              title: { type: string }
-              unit: { type: string }
-              role: { type: string }
-              machine: { type: string }
-              points:
-                type: array
-                items:
-                  type: array
-                  description: '[unix_ms, value]'
-                  items: { type: number }
-                  minItems: 2
-                  maxItems: 2
-              aggregates:
-                type: object
-                properties:
-                  avg: { type: number }
-                  min: { type: number }
-                  max: { type: number }
-                  last: { type: number }
-                  p95: { type: number }
-        errors:
-          type: array
-          description: Per-key backend errors; other series are still returned.
-          items:
-            type: object
-            properties:
-              key: { type: string }
-              error: { type: string }
     GrafanaSession:
       type: object
       required: [expires_at, dashboards]

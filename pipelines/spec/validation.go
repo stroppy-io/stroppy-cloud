@@ -1,8 +1,6 @@
 package spec
 
 import (
-	"errors"
-	"slices"
 	"strings"
 )
 
@@ -20,18 +18,4 @@ func (e *ValidationError) Error() string {
 		}
 	}
 	return "invalid pipeline input: " + strings.Join(messages, "; ")
-}
-
-// WithValidationPath maps an override-local path to its public input document.
-func WithValidationPath(err error, prefix string) error {
-	var v *ValidationError
-	if !errors.As(err, &v) {
-		return err
-	}
-	issues := slices.Clone(v.Issues)
-	for i := range issues {
-		issues[i].Path = strings.TrimSuffix(prefix+"."+issues[i].Path, ".")
-		issues[i].Scope = "input"
-	}
-	return &ValidationError{Issues: issues}
 }

@@ -21,18 +21,13 @@ import (
 
 // Names of the milestones a stroppy run emits.
 const (
-	PhaseStarted     = "phase.started"
-	PhaseFinished    = "phase.finished"
-	PhaseFailed      = "phase.failed"
-	MachineReady     = "machine.ready"
-	ContainerReady   = "container.ready"
-	SegmentStarted   = "segment.started"
-	SegmentFinished  = "segment.finished"
-	SegmentFailed    = "segment.failed"
-	BaselineStarted  = "baseline.started"
-	BaselineFinished = "baseline.finished"
-	StandKept        = "stand.kept"
-	ResultPublished  = "result.published"
+	PhaseStarted    = "phase.started"
+	PhaseFinished   = "phase.finished"
+	PhaseFailed     = "phase.failed"
+	MachineReady    = "machine.ready"
+	ContainerReady  = "container.ready"
+	StandKept       = "stand.kept"
+	ResultPublished = "result.published"
 	// NetworkChecked carries the connectivity check: every path, failed
 	// first, and the network snapshots of the machines on failed paths.
 	NetworkChecked = "network.checked"

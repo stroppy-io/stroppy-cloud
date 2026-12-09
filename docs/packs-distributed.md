@@ -35,8 +35,8 @@ platform data volume. The SQL settings service waits for the instance to be onli
 applying the configured instruction limit. Auto tuning, multiple instances
 per machine and multi-tier placement are not covered by this pack.
 
-`internal/domain/compile/parity_distributed_test.go` checks stock stands
-against the legacy compiler and checks unsupported modes before binding.
+The stock stands reproduced the old compiler's before it was removed in
+0.8; unsupported modes are refused before binding.
 `TestLocalPicodataStockPackageConfig` starts the cached 26.1.3 image with the
 package's configuration and verifies it reaches Online; it does not verify
 cloud disk preparation or a full benchmark.

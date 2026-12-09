@@ -12,7 +12,7 @@ func networkChecked(id int64, payload string) RawEvent {
 }
 
 func TestProjectionConnectivity(t *testing.T) {
-	st := NewState([]MachineSnapshot{{Name: "db-1", Role: "db"}, {Name: "runner-1", Role: "runner"}}, nil)
+	st := NewState()
 	o := st.Apply(StatusRunning, networkChecked(7, `{"stage":"deploy","total":2,"failed":1,"critical":1,
 		"pairs":[
 			{"from":"runner-1","to":"db-1","port":5432,"address":"10.0.0.5:5432","container":"postgres","critical":true,"outcome":"timeout","latency_ms":3000,"attempts":4,"error":"i/o timeout"},

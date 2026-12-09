@@ -27,10 +27,6 @@ type exploreStore struct {
 	answer  func(query string) string
 }
 
-func (s *exploreStore) Query(context.Context, MetricQuery) ([]Series, []error, error) {
-	return nil, nil, nil
-}
-
 func (s *exploreStore) Raw(_ context.Context, _ Scope, query string, _, _ time.Time, _ time.Duration) (json.RawMessage, error) {
 	// The kind probes: pg_stat_database_xact_commit only grows, pg_up flips once.
 	switch {
@@ -67,7 +63,7 @@ func TestMetricNamesGroupEveryStoredName(t *testing.T) {
 		)
 	}}
 	r := exploreRun(t)
-	svc := NewService(exploreRuns{r}, nil, store, nil)
+	svc := NewService(exploreRuns{r}, nil, store)
 	names, _, err := svc.MetricNames(context.Background(), auth.Actor{}, uuid.New(), r.ID, "", time.Time{}, time.Time{})
 	if err != nil {
 		t.Fatal(err)
@@ -103,7 +99,7 @@ func TestMetricSeriesJoinsPipelineDuplicates(t *testing.T) {
 		)
 	}}
 	r := exploreRun(t)
-	svc := NewService(exploreRuns{r}, nil, store, nil)
+	svc := NewService(exploreRuns{r}, nil, store)
 	res, err := svc.MetricSeries(context.Background(), auth.Actor{}, uuid.New(), r.ID, SeriesQuery{Name: "node_load1", Fn: "value"})
 	if err != nil {
 		t.Fatal(err)
@@ -121,7 +117,7 @@ func TestMetricSeriesBuildsTheQuery(t *testing.T) {
 		)
 	}}
 	r := exploreRun(t)
-	svc := NewService(exploreRuns{r}, nil, store, nil)
+	svc := NewService(exploreRuns{r}, nil, store)
 	res, err := svc.MetricSeries(context.Background(), auth.Actor{}, uuid.New(), r.ID, SeriesQuery{Name: "node_cpu_seconds_total", By: []string{"machine", "mode"}, Machines: []string{"db-1"}})
 	if err != nil {
 		t.Fatal(err)

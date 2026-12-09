@@ -14,7 +14,6 @@ import (
 	"github.com/gopherex/xlog"
 
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/errs"
-	"github.com/stroppy-io/stroppy-cloud/internal/domain/library"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/run"
 	"github.com/stroppy-io/stroppy-cloud/internal/oas"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/spec"
@@ -65,13 +64,6 @@ func (h *Handler) NewError(ctx context.Context, err error) *oas.ProblemStatusCod
 		code, detail = domain.Code, domain.Detail
 		if vr, ok := domain.Validation.(*schemapb.ValidationResult); ok && vr != nil {
 			validation = oas.NewOptValidationResult(validationOf(vr))
-		}
-		if findings, ok := domain.Validation.([]library.Issue); ok {
-			issues := make([]spec.ResourceIssue, 0, len(findings))
-			for _, i := range findings {
-				issues = append(issues, spec.ResourceIssue{Scope: i.Scope, Path: i.Path, Code: i.Code, Severity: i.Severity, Message: i.Message})
-			}
-			validation = oas.NewOptValidationResult(resourceValidationOf(issues))
 		}
 	case errors.As(err, &decode):
 		code, detail = errs.CodeInvalid, decode.Error()

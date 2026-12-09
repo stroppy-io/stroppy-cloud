@@ -42,6 +42,27 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/PackRatingPage' }
         default: { $ref: '#/components/responses/Problem' }
+  /api/v1/public/packs/rated:
+    get:
+      operationId: listPublicRatedPacks
+      tags: [Public]
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/ratingPeriod'
+      summary: The system package lines (`stroppy/<name>`) with runs published to the global rating in the period — what the public rating can show.
+      responses:
+        '200':
+          description: Lines by name.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/PublicRatedPack' }
+        default: { $ref: '#/components/responses/Problem' }
 components:
   parameters:
     packOwner:
@@ -72,6 +93,12 @@ components:
       description: Only results measured on this hardware. Brought hardware is marked by `origin` and ranked with the rest unless filtered out.
       schema: { type: string, enum: [provisioned, brought] }
   schemas:
+    PublicRatedPack:
+      type: object
+      required: [name, runs]
+      properties:
+        name: { type: string, description: 'The line under `stroppy/`.' }
+        runs: { type: integer, description: Runs published to the global rating in the period. }
     PackRatingEntry:
       type: object
       required: [rank, table_id, partition, pack, test, key, measure, aggregate, unit, better, value, median, runs, last_run_at, run_id, run_at, origin, labels, compare]

@@ -3,6 +3,8 @@ package repositories
 import (
 	"context"
 	"encoding/json"
+	"strings"
+	"time"
 
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/packrating"
 	"github.com/stroppy-io/stroppy-cloud/internal/infrastructure/postgres/gen/db"
@@ -23,6 +25,28 @@ func (r *ResultRepo) Packs(ctx context.Context, scope packrating.Scope) ([]packr
 	out := make([]packrating.Pack, 0, len(rows))
 	for _, row := range rows {
 		out = append(out, packrating.Pack{Address: row.Pack, Test: row.Test})
+	}
+
+	return out, nil
+}
+
+// Lines lists the owner's package lines with globally published results.
+func (r *ResultRepo) Lines(ctx context.Context, owner string, since time.Time) ([]packrating.Line, error) {
+	rows, err := r.q.PackRatingLines(ctx, db.PackRatingLinesParams{Owner: owner, Since: since})
+	if err != nil {
+		return nil, infraf("results: rating lines: %v", err)
+	}
+
+	out := make([]packrating.Line, 0, len(rows))
+	for _, row := range rows {
+		// split_part of a non-null address is never null; the generator
+		// cannot tell.
+		if row.Line == nil {
+			continue
+		}
+
+		_, name, _ := strings.Cut(*row.Line, "/")
+		out = append(out, packrating.Line{Name: name, Runs: int(row.Runs)})
 	}
 
 	return out, nil

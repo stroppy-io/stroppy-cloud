@@ -23,6 +23,3 @@ type Config struct {
 
 // NamespaceHeader carries the tenant namespace on every call.
 const NamespaceHeader = "x-graphene-namespace"
-
-// Namespace is the Graphene namespace of a tenant.
-func Namespace(slug string) string { return "t-" + slug }

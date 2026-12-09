@@ -5,29 +5,6 @@ import (
 	"testing"
 )
 
-func TestNormalizePreservesExplicitValues(t *testing.T) {
-	r := sampleRun()
-	r.Network.AllowPublicIPs = false
-	r.Workload.Segments = []json.RawMessage{json.RawMessage(`{"name":"seeded","seed":18446744073709551615,"workload":{"script":"simple"},"run":{"executor":"shared-iterations","iterations":1},"thresholds":{"error_rate":0}}`)}
-	out, err := NormalizeRun(r)
-	if err != nil {
-		t.Fatal(err)
-	}
-	segments, err := DecodeSegments(out.Workload.Segments)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if out.Network.AllowPublicIPs {
-		t.Fatal("explicit false lost")
-	}
-	if segments[0].Seed == nil || *segments[0].Seed != ^uint64(0) {
-		t.Fatal("seed lost precision")
-	}
-	if segments[0].Thresholds.ErrorRate == nil || *segments[0].Thresholds.ErrorRate != 0 {
-		t.Fatal("explicit zero lost")
-	}
-}
-
 func TestPipelineJSONDoesNotDiscardUnknownFields(t *testing.T) {
 	for _, raw := range []string{`{"unknown":true}`, `{"network":{"allow_public_ips":false,"ignored":true}}`} {
 		var r Run

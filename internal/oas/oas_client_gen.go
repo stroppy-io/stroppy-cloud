@@ -541,12 +541,6 @@ type Invoker interface {
 	//
 	// GET /api/v1/t/{slug}/providers/{id}/quotas
 	GetProviderQuotas(ctx context.Context, params GetProviderQuotasParams, options ...RequestOption) (*QuotaReport, error)
-	// GetPublicCatalog invokes getPublicCatalog operation.
-	//
-	// Supported databases, versions, topologies and providers.
-	//
-	// GET /api/v1/public/catalog
-	GetPublicCatalog(ctx context.Context, options ...RequestOption) (*PublicCatalog, error)
 	// GetPublicConfig invokes getPublicConfig operation.
 	//
 	// Public bootstrap config for the SPA.
@@ -559,12 +553,6 @@ type Invoker interface {
 	//
 	// GET /api/v1/public/health
 	GetPublicHealth(ctx context.Context, options ...RequestOption) (*Health, error)
-	// GetPublicRating invokes getPublicRating operation.
-	//
-	// Global rating (opt-in runs only).
-	//
-	// GET /api/v1/public/rating
-	GetPublicRating(ctx context.Context, params GetPublicRatingParams, options ...RequestOption) (*RatingPage, error)
 	// GetPublicShare invokes getPublicShare operation.
 	//
 	// Shared snapshot (run, suite run or comparison).
@@ -577,12 +565,6 @@ type Invoker interface {
 	//
 	// GET /api/v1/public/share/{token}/metrics:series
 	GetPublicShareMetricSeries(ctx context.Context, params GetPublicShareMetricSeriesParams, options ...RequestOption) (*RunMetricSeries, error)
-	// GetPublicShareMetrics invokes getPublicShareMetrics operation.
-	//
-	// Metrics for a shared run over a window (scope +metrics).
-	//
-	// GET /api/v1/public/share/{token}/metrics
-	GetPublicShareMetrics(ctx context.Context, params GetPublicShareMetricsParams, options ...RequestOption) (*RunMetrics, error)
 	// GetQuery invokes getQuery operation.
 	//
 	// GET /api/v1/t/{slug}/queries/{id}
@@ -675,12 +657,6 @@ type Invoker interface {
 	//
 	// GET /api/v1/t/{slug}/dashboard
 	GetTenantDashboard(ctx context.Context, params GetTenantDashboardParams, options ...RequestOption) (*TenantDashboard, error)
-	// GetTenantRating invokes getTenantRating operation.
-	//
-	// Tenant rating (runs opted into `rating.tenant`).
-	//
-	// GET /api/v1/t/{slug}/rating
-	GetTenantRating(ctx context.Context, params GetTenantRatingParams, options ...RequestOption) (*RatingPage, error)
 	// GetTenantSettings invokes getTenantSettings operation.
 	//
 	// Tenant defaults.
@@ -776,6 +752,13 @@ type Invoker interface {
 	//
 	// GET /api/v1/public/packs/rating
 	ListPublicPackRating(ctx context.Context, params ListPublicPackRatingParams, options ...RequestOption) (*PackRatingPage, error)
+	// ListPublicRatedPacks invokes listPublicRatedPacks operation.
+	//
+	// The system package lines (`stroppy/<name>`) with runs published to the global rating in the period
+	// — what the public rating can show.
+	//
+	// GET /api/v1/public/packs/rated
+	ListPublicRatedPacks(ctx context.Context, params ListPublicRatedPacksParams, options ...RequestOption) (*ListPublicRatedPacksOK, error)
 	// ListPublicShareMetricNames invokes listPublicShareMetricNames operation.
 	//
 	// Every metric of a shared run (scope +metrics).
@@ -1040,12 +1023,6 @@ type Invoker interface {
 	//
 	// POST /api/v1/t/{slug}/runs:render
 	RenderRunsPage(ctx context.Context, request *PackRenderSetRequest, params RenderRunsPageParams, options ...RequestOption) (*PackRenderedSet, error)
-	// RenderSchemaValue invokes renderSchemaValue operation.
-	//
-	// Render a config value to its file form (e.g. postgresql.conf) via the schema template.
-	//
-	// POST /api/v1/catalog/schemas/{schemaId}:render
-	RenderSchemaValue(ctx context.Context, request *RenderSchemaValueReq, params RenderSchemaValueParams, options ...RequestOption) (RenderSchemaValueOK, error)
 	// ReplaceMatrix invokes replaceMatrix operation.
 	//
 	// PUT /api/v1/t/{slug}/matrices/{id}
@@ -13446,98 +13423,6 @@ func (c *Client) sendGetProviderQuotas(ctx context.Context, params GetProviderQu
 	return result, nil
 }
 
-// GetPublicCatalog invokes getPublicCatalog operation.
-//
-// Supported databases, versions, topologies and providers.
-//
-// GET /api/v1/public/catalog
-func (c *Client) GetPublicCatalog(ctx context.Context, options ...RequestOption) (*PublicCatalog, error) {
-	res, err := c.sendGetPublicCatalog(ctx, options...)
-	return res, err
-}
-
-func (c *Client) sendGetPublicCatalog(ctx context.Context, requestOptions ...RequestOption) (res *PublicCatalog, err error) {
-	otelAttrs := []attribute.KeyValue{
-		otelogen.OperationID("getPublicCatalog"),
-		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.URLTemplateKey.String("/api/v1/public/catalog"),
-	}
-	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
-
-	// Run stopwatch.
-	startTime := time.Now()
-	defer func() {
-		// Use floating point division here for higher precision (instead of Millisecond method).
-		elapsedDuration := time.Since(startTime)
-		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
-	}()
-
-	// Increment request counter.
-	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-
-	// Start a span for this request.
-	ctx, span := c.cfg.Tracer.Start(ctx, GetPublicCatalogOperation,
-		trace.WithAttributes(otelAttrs...),
-		clientSpanKind,
-	)
-	// Track stage for error reporting.
-	var stage string
-	defer func() {
-		if err != nil {
-			span.RecordError(err)
-			span.SetStatus(codes.Error, stage)
-			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-		}
-		span.End()
-	}()
-
-	var reqCfg requestConfig
-	reqCfg.setDefaults(c.baseClient)
-	for _, o := range requestOptions {
-		o(&reqCfg)
-	}
-
-	stage = "BuildURL"
-	u := c.serverURL
-	if override := reqCfg.ServerURL; override != nil {
-		u = override
-	}
-	u = uri.Clone(u)
-	var pathParts [1]string
-	pathParts[0] = "/api/v1/public/catalog"
-	uri.AddPathParts(u, pathParts[:]...)
-
-	stage = "EncodeRequest"
-	r, err := ht.NewRequest(ctx, "GET", u)
-	if err != nil {
-		return res, errors.Wrap(err, "create request")
-	}
-
-	if err := reqCfg.onRequest(r); err != nil {
-		return res, errors.Wrap(err, "edit request")
-	}
-
-	stage = "SendRequest"
-	resp, err := reqCfg.Client.Do(r)
-	if err != nil {
-		return res, errors.Wrap(err, "do request")
-	}
-	body := resp.Body
-	defer body.Close()
-
-	if err := reqCfg.onResponse(resp); err != nil {
-		return res, errors.Wrap(err, "edit response")
-	}
-
-	stage = "DecodeResponse"
-	result, err := decodeGetPublicCatalogResponse(resp)
-	if err != nil {
-		return res, errors.Wrap(err, "decode response")
-	}
-
-	return result, nil
-}
-
 // GetPublicConfig invokes getPublicConfig operation.
 //
 // Public bootstrap config for the SPA.
@@ -13715,326 +13600,6 @@ func (c *Client) sendGetPublicHealth(ctx context.Context, requestOptions ...Requ
 
 	stage = "DecodeResponse"
 	result, err := decodeGetPublicHealthResponse(resp)
-	if err != nil {
-		return res, errors.Wrap(err, "decode response")
-	}
-
-	return result, nil
-}
-
-// GetPublicRating invokes getPublicRating operation.
-//
-// Global rating (opt-in runs only).
-//
-// GET /api/v1/public/rating
-func (c *Client) GetPublicRating(ctx context.Context, params GetPublicRatingParams, options ...RequestOption) (*RatingPage, error) {
-	res, err := c.sendGetPublicRating(ctx, params, options...)
-	return res, err
-}
-
-func (c *Client) sendGetPublicRating(ctx context.Context, params GetPublicRatingParams, requestOptions ...RequestOption) (res *RatingPage, err error) {
-	otelAttrs := []attribute.KeyValue{
-		otelogen.OperationID("getPublicRating"),
-		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.URLTemplateKey.String("/api/v1/public/rating"),
-	}
-	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
-
-	// Run stopwatch.
-	startTime := time.Now()
-	defer func() {
-		// Use floating point division here for higher precision (instead of Millisecond method).
-		elapsedDuration := time.Since(startTime)
-		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
-	}()
-
-	// Increment request counter.
-	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-
-	// Start a span for this request.
-	ctx, span := c.cfg.Tracer.Start(ctx, GetPublicRatingOperation,
-		trace.WithAttributes(otelAttrs...),
-		clientSpanKind,
-	)
-	// Track stage for error reporting.
-	var stage string
-	defer func() {
-		if err != nil {
-			span.RecordError(err)
-			span.SetStatus(codes.Error, stage)
-			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-		}
-		span.End()
-	}()
-
-	var reqCfg requestConfig
-	reqCfg.setDefaults(c.baseClient)
-	for _, o := range requestOptions {
-		o(&reqCfg)
-	}
-
-	stage = "BuildURL"
-	u := c.serverURL
-	if override := reqCfg.ServerURL; override != nil {
-		u = override
-	}
-	u = uri.Clone(u)
-	var pathParts [1]string
-	pathParts[0] = "/api/v1/public/rating"
-	uri.AddPathParts(u, pathParts[:]...)
-
-	stage = "EncodeQueryParams"
-	q := uri.NewQueryEncoder()
-	{
-		// Encode "metric" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "metric",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if val, ok := params.Metric.Get(); ok {
-				return e.EncodeValue(conv.StringToString(val))
-			}
-			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
-		}
-	}
-	{
-		// Encode "kind" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "kind",
-			Style:   uri.QueryStyleForm,
-			Explode: false,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if params.Kind != nil {
-				return e.EncodeArray(func(e uri.Encoder) error {
-					for i, item := range params.Kind {
-						if err := func() error {
-							return e.EncodeValue(conv.StringToString(string(item)))
-						}(); err != nil {
-							return errors.Wrapf(err, "[%d]", i)
-						}
-					}
-					return nil
-				})
-			}
-			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
-		}
-	}
-	{
-		// Encode "version" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "version",
-			Style:   uri.QueryStyleForm,
-			Explode: false,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if params.Version != nil {
-				return e.EncodeArray(func(e uri.Encoder) error {
-					for i, item := range params.Version {
-						if err := func() error {
-							return e.EncodeValue(conv.StringToString(item))
-						}(); err != nil {
-							return errors.Wrapf(err, "[%d]", i)
-						}
-					}
-					return nil
-				})
-			}
-			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
-		}
-	}
-	{
-		// Encode "provider" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "provider",
-			Style:   uri.QueryStyleForm,
-			Explode: false,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if params.Provider != nil {
-				return e.EncodeArray(func(e uri.Encoder) error {
-					for i, item := range params.Provider {
-						if err := func() error {
-							return e.EncodeValue(conv.StringToString(string(item)))
-						}(); err != nil {
-							return errors.Wrapf(err, "[%d]", i)
-						}
-					}
-					return nil
-				})
-			}
-			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
-		}
-	}
-	{
-		// Encode "stroppy_version" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "stroppy_version",
-			Style:   uri.QueryStyleForm,
-			Explode: false,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if params.StroppyVersion != nil {
-				return e.EncodeArray(func(e uri.Encoder) error {
-					for i, item := range params.StroppyVersion {
-						if err := func() error {
-							return e.EncodeValue(conv.StringToString(item))
-						}(); err != nil {
-							return errors.Wrapf(err, "[%d]", i)
-						}
-					}
-					return nil
-				})
-			}
-			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
-		}
-	}
-	{
-		// Encode "scenario" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "scenario",
-			Style:   uri.QueryStyleForm,
-			Explode: false,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if params.Scenario != nil {
-				return e.EncodeArray(func(e uri.Encoder) error {
-					for i, item := range params.Scenario {
-						if err := func() error {
-							return e.EncodeValue(conv.StringToString(item))
-						}(); err != nil {
-							return errors.Wrapf(err, "[%d]", i)
-						}
-					}
-					return nil
-				})
-			}
-			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
-		}
-	}
-	{
-		// Encode "hardware" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "hardware",
-			Style:   uri.QueryStyleForm,
-			Explode: false,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if params.Hardware != nil {
-				return e.EncodeArray(func(e uri.Encoder) error {
-					for i, item := range params.Hardware {
-						if err := func() error {
-							return e.EncodeValue(conv.StringToString(item))
-						}(); err != nil {
-							return errors.Wrapf(err, "[%d]", i)
-						}
-					}
-					return nil
-				})
-			}
-			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
-		}
-	}
-	{
-		// Encode "period" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "period",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if val, ok := params.Period.Get(); ok {
-				return e.EncodeValue(conv.StringToString(string(val)))
-			}
-			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
-		}
-	}
-	{
-		// Encode "cursor" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "cursor",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if val, ok := params.Cursor.Get(); ok {
-				return e.EncodeValue(conv.StringToString(val))
-			}
-			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
-		}
-	}
-	{
-		// Encode "limit" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "limit",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if val, ok := params.Limit.Get(); ok {
-				return e.EncodeValue(conv.IntToString(val))
-			}
-			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
-		}
-	}
-	u.RawQuery = q.Values().Encode()
-
-	stage = "EncodeRequest"
-	r, err := ht.NewRequest(ctx, "GET", u)
-	if err != nil {
-		return res, errors.Wrap(err, "create request")
-	}
-
-	if err := reqCfg.onRequest(r); err != nil {
-		return res, errors.Wrap(err, "edit request")
-	}
-
-	stage = "SendRequest"
-	resp, err := reqCfg.Client.Do(r)
-	if err != nil {
-		return res, errors.Wrap(err, "do request")
-	}
-	body := resp.Body
-	defer body.Close()
-
-	if err := reqCfg.onResponse(resp); err != nil {
-		return res, errors.Wrap(err, "edit response")
-	}
-
-	stage = "DecodeResponse"
-	result, err := decodeGetPublicRatingResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}
@@ -14446,155 +14011,6 @@ func (c *Client) sendGetPublicShareMetricSeries(ctx context.Context, params GetP
 
 	stage = "DecodeResponse"
 	result, err := decodeGetPublicShareMetricSeriesResponse(resp)
-	if err != nil {
-		return res, errors.Wrap(err, "decode response")
-	}
-
-	return result, nil
-}
-
-// GetPublicShareMetrics invokes getPublicShareMetrics operation.
-//
-// Metrics for a shared run over a window (scope +metrics).
-//
-// GET /api/v1/public/share/{token}/metrics
-func (c *Client) GetPublicShareMetrics(ctx context.Context, params GetPublicShareMetricsParams, options ...RequestOption) (*RunMetrics, error) {
-	res, err := c.sendGetPublicShareMetrics(ctx, params, options...)
-	return res, err
-}
-
-func (c *Client) sendGetPublicShareMetrics(ctx context.Context, params GetPublicShareMetricsParams, requestOptions ...RequestOption) (res *RunMetrics, err error) {
-	otelAttrs := []attribute.KeyValue{
-		otelogen.OperationID("getPublicShareMetrics"),
-		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.URLTemplateKey.String("/api/v1/public/share/{token}/metrics"),
-	}
-	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
-
-	// Run stopwatch.
-	startTime := time.Now()
-	defer func() {
-		// Use floating point division here for higher precision (instead of Millisecond method).
-		elapsedDuration := time.Since(startTime)
-		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
-	}()
-
-	// Increment request counter.
-	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-
-	// Start a span for this request.
-	ctx, span := c.cfg.Tracer.Start(ctx, GetPublicShareMetricsOperation,
-		trace.WithAttributes(otelAttrs...),
-		clientSpanKind,
-	)
-	// Track stage for error reporting.
-	var stage string
-	defer func() {
-		if err != nil {
-			span.RecordError(err)
-			span.SetStatus(codes.Error, stage)
-			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-		}
-		span.End()
-	}()
-
-	var reqCfg requestConfig
-	reqCfg.setDefaults(c.baseClient)
-	for _, o := range requestOptions {
-		o(&reqCfg)
-	}
-
-	stage = "BuildURL"
-	u := c.serverURL
-	if override := reqCfg.ServerURL; override != nil {
-		u = override
-	}
-	u = uri.Clone(u)
-	var pathParts [3]string
-	pathParts[0] = "/api/v1/public/share/"
-	{
-		// Encode "token" parameter.
-		e := uri.NewPathEncoder(uri.PathEncoderConfig{
-			Param:   "token",
-			Style:   uri.PathStyleSimple,
-			Explode: false,
-		})
-		if err := func() error {
-			return e.EncodeValue(conv.StringToString(params.Token))
-		}(); err != nil {
-			return res, errors.Wrap(err, "encode path")
-		}
-		encoded, err := e.Result()
-		if err != nil {
-			return res, errors.Wrap(err, "encode path")
-		}
-		pathParts[1] = encoded
-	}
-	pathParts[2] = "/metrics"
-	uri.AddPathParts(u, pathParts[:]...)
-
-	stage = "EncodeQueryParams"
-	q := uri.NewQueryEncoder()
-	{
-		// Encode "start" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "start",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if val, ok := params.Start.Get(); ok {
-				return e.EncodeValue(conv.DateTimeToString(val))
-			}
-			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
-		}
-	}
-	{
-		// Encode "end" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "end",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if val, ok := params.End.Get(); ok {
-				return e.EncodeValue(conv.DateTimeToString(val))
-			}
-			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
-		}
-	}
-	u.RawQuery = q.Values().Encode()
-
-	stage = "EncodeRequest"
-	r, err := ht.NewRequest(ctx, "GET", u)
-	if err != nil {
-		return res, errors.Wrap(err, "create request")
-	}
-
-	if err := reqCfg.onRequest(r); err != nil {
-		return res, errors.Wrap(err, "edit request")
-	}
-
-	stage = "SendRequest"
-	resp, err := reqCfg.Client.Do(r)
-	if err != nil {
-		return res, errors.Wrap(err, "do request")
-	}
-	body := resp.Body
-	defer body.Close()
-
-	if err := reqCfg.onResponse(resp); err != nil {
-		return res, errors.Wrap(err, "edit response")
-	}
-
-	stage = "DecodeResponse"
-	result, err := decodeGetPublicShareMetricsResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}
@@ -17224,378 +16640,6 @@ func (c *Client) sendGetTenantDashboard(ctx context.Context, params GetTenantDas
 	return result, nil
 }
 
-// GetTenantRating invokes getTenantRating operation.
-//
-// Tenant rating (runs opted into `rating.tenant`).
-//
-// GET /api/v1/t/{slug}/rating
-func (c *Client) GetTenantRating(ctx context.Context, params GetTenantRatingParams, options ...RequestOption) (*RatingPage, error) {
-	res, err := c.sendGetTenantRating(ctx, params, options...)
-	return res, err
-}
-
-func (c *Client) sendGetTenantRating(ctx context.Context, params GetTenantRatingParams, requestOptions ...RequestOption) (res *RatingPage, err error) {
-	otelAttrs := []attribute.KeyValue{
-		otelogen.OperationID("getTenantRating"),
-		semconv.HTTPRequestMethodKey.String("GET"),
-		semconv.URLTemplateKey.String("/api/v1/t/{slug}/rating"),
-	}
-	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
-
-	// Run stopwatch.
-	startTime := time.Now()
-	defer func() {
-		// Use floating point division here for higher precision (instead of Millisecond method).
-		elapsedDuration := time.Since(startTime)
-		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
-	}()
-
-	// Increment request counter.
-	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-
-	// Start a span for this request.
-	ctx, span := c.cfg.Tracer.Start(ctx, GetTenantRatingOperation,
-		trace.WithAttributes(otelAttrs...),
-		clientSpanKind,
-	)
-	// Track stage for error reporting.
-	var stage string
-	defer func() {
-		if err != nil {
-			span.RecordError(err)
-			span.SetStatus(codes.Error, stage)
-			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-		}
-		span.End()
-	}()
-
-	var reqCfg requestConfig
-	reqCfg.setDefaults(c.baseClient)
-	for _, o := range requestOptions {
-		o(&reqCfg)
-	}
-
-	stage = "BuildURL"
-	u := c.serverURL
-	if override := reqCfg.ServerURL; override != nil {
-		u = override
-	}
-	u = uri.Clone(u)
-	var pathParts [3]string
-	pathParts[0] = "/api/v1/t/"
-	{
-		// Encode "slug" parameter.
-		e := uri.NewPathEncoder(uri.PathEncoderConfig{
-			Param:   "slug",
-			Style:   uri.PathStyleSimple,
-			Explode: false,
-		})
-		if err := func() error {
-			return e.EncodeValue(conv.StringToString(params.Slug))
-		}(); err != nil {
-			return res, errors.Wrap(err, "encode path")
-		}
-		encoded, err := e.Result()
-		if err != nil {
-			return res, errors.Wrap(err, "encode path")
-		}
-		pathParts[1] = encoded
-	}
-	pathParts[2] = "/rating"
-	uri.AddPathParts(u, pathParts[:]...)
-
-	stage = "EncodeQueryParams"
-	q := uri.NewQueryEncoder()
-	{
-		// Encode "metric" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "metric",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if val, ok := params.Metric.Get(); ok {
-				return e.EncodeValue(conv.StringToString(val))
-			}
-			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
-		}
-	}
-	{
-		// Encode "kind" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "kind",
-			Style:   uri.QueryStyleForm,
-			Explode: false,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if params.Kind != nil {
-				return e.EncodeArray(func(e uri.Encoder) error {
-					for i, item := range params.Kind {
-						if err := func() error {
-							return e.EncodeValue(conv.StringToString(string(item)))
-						}(); err != nil {
-							return errors.Wrapf(err, "[%d]", i)
-						}
-					}
-					return nil
-				})
-			}
-			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
-		}
-	}
-	{
-		// Encode "version" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "version",
-			Style:   uri.QueryStyleForm,
-			Explode: false,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if params.Version != nil {
-				return e.EncodeArray(func(e uri.Encoder) error {
-					for i, item := range params.Version {
-						if err := func() error {
-							return e.EncodeValue(conv.StringToString(item))
-						}(); err != nil {
-							return errors.Wrapf(err, "[%d]", i)
-						}
-					}
-					return nil
-				})
-			}
-			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
-		}
-	}
-	{
-		// Encode "provider" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "provider",
-			Style:   uri.QueryStyleForm,
-			Explode: false,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if params.Provider != nil {
-				return e.EncodeArray(func(e uri.Encoder) error {
-					for i, item := range params.Provider {
-						if err := func() error {
-							return e.EncodeValue(conv.StringToString(string(item)))
-						}(); err != nil {
-							return errors.Wrapf(err, "[%d]", i)
-						}
-					}
-					return nil
-				})
-			}
-			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
-		}
-	}
-	{
-		// Encode "stroppy_version" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "stroppy_version",
-			Style:   uri.QueryStyleForm,
-			Explode: false,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if params.StroppyVersion != nil {
-				return e.EncodeArray(func(e uri.Encoder) error {
-					for i, item := range params.StroppyVersion {
-						if err := func() error {
-							return e.EncodeValue(conv.StringToString(item))
-						}(); err != nil {
-							return errors.Wrapf(err, "[%d]", i)
-						}
-					}
-					return nil
-				})
-			}
-			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
-		}
-	}
-	{
-		// Encode "scenario" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "scenario",
-			Style:   uri.QueryStyleForm,
-			Explode: false,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if params.Scenario != nil {
-				return e.EncodeArray(func(e uri.Encoder) error {
-					for i, item := range params.Scenario {
-						if err := func() error {
-							return e.EncodeValue(conv.StringToString(item))
-						}(); err != nil {
-							return errors.Wrapf(err, "[%d]", i)
-						}
-					}
-					return nil
-				})
-			}
-			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
-		}
-	}
-	{
-		// Encode "hardware" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "hardware",
-			Style:   uri.QueryStyleForm,
-			Explode: false,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if params.Hardware != nil {
-				return e.EncodeArray(func(e uri.Encoder) error {
-					for i, item := range params.Hardware {
-						if err := func() error {
-							return e.EncodeValue(conv.StringToString(item))
-						}(); err != nil {
-							return errors.Wrapf(err, "[%d]", i)
-						}
-					}
-					return nil
-				})
-			}
-			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
-		}
-	}
-	{
-		// Encode "period" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "period",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if val, ok := params.Period.Get(); ok {
-				return e.EncodeValue(conv.StringToString(string(val)))
-			}
-			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
-		}
-	}
-	{
-		// Encode "cursor" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "cursor",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if val, ok := params.Cursor.Get(); ok {
-				return e.EncodeValue(conv.StringToString(val))
-			}
-			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
-		}
-	}
-	{
-		// Encode "limit" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "limit",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if val, ok := params.Limit.Get(); ok {
-				return e.EncodeValue(conv.IntToString(val))
-			}
-			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
-		}
-	}
-	u.RawQuery = q.Values().Encode()
-
-	stage = "EncodeRequest"
-	r, err := ht.NewRequest(ctx, "GET", u)
-	if err != nil {
-		return res, errors.Wrap(err, "create request")
-	}
-
-	{
-		type bitset = [1]uint8
-		var satisfied bitset
-		{
-			stage = "Security:BearerAuth"
-			switch err := c.securityBearerAuth(ctx, GetTenantRatingOperation, r); {
-			case err == nil: // if NO error
-				satisfied[0] |= 1 << 0
-			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
-				// Skip this security.
-			default:
-				return res, errors.Wrap(err, "security \"BearerAuth\"")
-			}
-		}
-
-		if ok := func() bool {
-		nextRequirement:
-			for _, requirement := range []bitset{
-				{0b00000001},
-			} {
-				for i, mask := range requirement {
-					if satisfied[i]&mask != mask {
-						continue nextRequirement
-					}
-				}
-				return true
-			}
-			return false
-		}(); !ok {
-			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
-		}
-	}
-
-	if err := reqCfg.onRequest(r); err != nil {
-		return res, errors.Wrap(err, "edit request")
-	}
-
-	stage = "SendRequest"
-	resp, err := reqCfg.Client.Do(r)
-	if err != nil {
-		return res, errors.Wrap(err, "do request")
-	}
-	body := resp.Body
-	defer body.Close()
-
-	if err := reqCfg.onResponse(resp); err != nil {
-		return res, errors.Wrap(err, "edit response")
-	}
-
-	stage = "DecodeResponse"
-	result, err := decodeGetTenantRatingResponse(resp)
-	if err != nil {
-		return res, errors.Wrap(err, "decode response")
-	}
-
-	return result, nil
-}
-
 // GetTenantSettings invokes getTenantSettings operation.
 //
 // Tenant defaults.
@@ -18327,16 +17371,16 @@ func (c *Client) sendListExamples(ctx context.Context, params ListExamplesParams
 	stage = "EncodeQueryParams"
 	q := uri.NewQueryEncoder()
 	{
-		// Encode "db_kind" parameter.
+		// Encode "pack" parameter.
 		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "db_kind",
+			Name:    "pack",
 			Style:   uri.QueryStyleForm,
 			Explode: true,
 		}
 
 		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if val, ok := params.DbKind.Get(); ok {
-				return e.EncodeValue(conv.StringToString(string(val)))
+			if val, ok := params.Pack.Get(); ok {
+				return e.EncodeValue(conv.StringToString(val))
 			}
 			return nil
 		}); err != nil {
@@ -20443,6 +19487,120 @@ func (c *Client) sendListPublicPackRating(ctx context.Context, params ListPublic
 	return result, nil
 }
 
+// ListPublicRatedPacks invokes listPublicRatedPacks operation.
+//
+// The system package lines (`stroppy/<name>`) with runs published to the global rating in the period
+// — what the public rating can show.
+//
+// GET /api/v1/public/packs/rated
+func (c *Client) ListPublicRatedPacks(ctx context.Context, params ListPublicRatedPacksParams, options ...RequestOption) (*ListPublicRatedPacksOK, error) {
+	res, err := c.sendListPublicRatedPacks(ctx, params, options...)
+	return res, err
+}
+
+func (c *Client) sendListPublicRatedPacks(ctx context.Context, params ListPublicRatedPacksParams, requestOptions ...RequestOption) (res *ListPublicRatedPacksOK, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("listPublicRatedPacks"),
+		semconv.HTTPRequestMethodKey.String("GET"),
+		semconv.URLTemplateKey.String("/api/v1/public/packs/rated"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, ListPublicRatedPacksOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	var reqCfg requestConfig
+	reqCfg.setDefaults(c.baseClient)
+	for _, o := range requestOptions {
+		o(&reqCfg)
+	}
+
+	stage = "BuildURL"
+	u := c.serverURL
+	if override := reqCfg.ServerURL; override != nil {
+		u = override
+	}
+	u = uri.Clone(u)
+	var pathParts [1]string
+	pathParts[0] = "/api/v1/public/packs/rated"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeQueryParams"
+	q := uri.NewQueryEncoder()
+	{
+		// Encode "period" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "period",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.Period.Get(); ok {
+				return e.EncodeValue(conv.StringToString(string(val)))
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	u.RawQuery = q.Values().Encode()
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "GET", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	if err := reqCfg.onRequest(r); err != nil {
+		return res, errors.Wrap(err, "edit request")
+	}
+
+	stage = "SendRequest"
+	resp, err := reqCfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer body.Close()
+
+	if err := reqCfg.onResponse(resp); err != nil {
+		return res, errors.Wrap(err, "edit response")
+	}
+
+	stage = "DecodeResponse"
+	result, err := decodeListPublicRatedPacksResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
 // ListPublicShareMetricNames invokes listPublicShareMetricNames operation.
 //
 // Every metric of a shared run (scope +metrics).
@@ -21640,32 +20798,6 @@ func (c *Client) sendListRuns(ctx context.Context, params ListRunsParams, reques
 		}
 	}
 	{
-		// Encode "kind" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "kind",
-			Style:   uri.QueryStyleForm,
-			Explode: false,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if params.Kind != nil {
-				return e.EncodeArray(func(e uri.Encoder) error {
-					for i, item := range params.Kind {
-						if err := func() error {
-							return e.EncodeValue(conv.StringToString(string(item)))
-						}(); err != nil {
-							return errors.Wrapf(err, "[%d]", i)
-						}
-					}
-					return nil
-				})
-			}
-			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
-		}
-	}
-	{
 		// Encode "provider_profile" parameter.
 		cfg := uri.QueryParameterEncodingConfig{
 			Name:    "provider_profile",
@@ -21685,23 +20817,6 @@ func (c *Client) sendListRuns(ctx context.Context, params ListRunsParams, reques
 					}
 					return nil
 				})
-			}
-			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
-		}
-	}
-	{
-		// Encode "test_id" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "test_id",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if val, ok := params.TestID.Get(); ok {
-				return e.EncodeValue(conv.UUIDToString(val))
 			}
 			return nil
 		}); err != nil {
@@ -21743,23 +20858,6 @@ func (c *Client) sendListRuns(ctx context.Context, params ListRunsParams, reques
 		}
 	}
 	{
-		// Encode "suite_run_id" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "suite_run_id",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if val, ok := params.SuiteRunID.Get(); ok {
-				return e.EncodeValue(conv.UUIDToString(val))
-			}
-			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
-		}
-	}
-	{
 		// Encode "preset_id" parameter.
 		cfg := uri.QueryParameterEncodingConfig{
 			Name:    "preset_id",
@@ -21787,23 +20885,6 @@ func (c *Client) sendListRuns(ctx context.Context, params ListRunsParams, reques
 		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
 			if val, ok := params.MatrixRunID.Get(); ok {
 				return e.EncodeValue(conv.UUIDToString(val))
-			}
-			return nil
-		}); err != nil {
-			return res, errors.Wrap(err, "encode query")
-		}
-	}
-	{
-		// Encode "standalone" parameter.
-		cfg := uri.QueryParameterEncodingConfig{
-			Name:    "standalone",
-			Style:   uri.QueryStyleForm,
-			Explode: true,
-		}
-
-		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
-			if val, ok := params.Standalone.Get(); ok {
-				return e.EncodeValue(conv.BoolToString(val))
 			}
 			return nil
 		}); err != nil {
@@ -28695,153 +27776,6 @@ func (c *Client) sendRenderRunsPage(ctx context.Context, request *PackRenderSetR
 
 	stage = "DecodeResponse"
 	result, err := decodeRenderRunsPageResponse(resp)
-	if err != nil {
-		return res, errors.Wrap(err, "decode response")
-	}
-
-	return result, nil
-}
-
-// RenderSchemaValue invokes renderSchemaValue operation.
-//
-// Render a config value to its file form (e.g. postgresql.conf) via the schema template.
-//
-// POST /api/v1/catalog/schemas/{schemaId}:render
-func (c *Client) RenderSchemaValue(ctx context.Context, request *RenderSchemaValueReq, params RenderSchemaValueParams, options ...RequestOption) (RenderSchemaValueOK, error) {
-	res, err := c.sendRenderSchemaValue(ctx, request, params, options...)
-	return res, err
-}
-
-func (c *Client) sendRenderSchemaValue(ctx context.Context, request *RenderSchemaValueReq, params RenderSchemaValueParams, requestOptions ...RequestOption) (res RenderSchemaValueOK, err error) {
-	otelAttrs := []attribute.KeyValue{
-		otelogen.OperationID("renderSchemaValue"),
-		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.URLTemplateKey.String("/api/v1/catalog/schemas/{schemaId}:render"),
-	}
-	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
-
-	// Run stopwatch.
-	startTime := time.Now()
-	defer func() {
-		// Use floating point division here for higher precision (instead of Millisecond method).
-		elapsedDuration := time.Since(startTime)
-		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
-	}()
-
-	// Increment request counter.
-	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-
-	// Start a span for this request.
-	ctx, span := c.cfg.Tracer.Start(ctx, RenderSchemaValueOperation,
-		trace.WithAttributes(otelAttrs...),
-		clientSpanKind,
-	)
-	// Track stage for error reporting.
-	var stage string
-	defer func() {
-		if err != nil {
-			span.RecordError(err)
-			span.SetStatus(codes.Error, stage)
-			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-		}
-		span.End()
-	}()
-
-	var reqCfg requestConfig
-	reqCfg.setDefaults(c.baseClient)
-	for _, o := range requestOptions {
-		o(&reqCfg)
-	}
-
-	stage = "BuildURL"
-	u := c.serverURL
-	if override := reqCfg.ServerURL; override != nil {
-		u = override
-	}
-	u = uri.Clone(u)
-	var pathParts [3]string
-	pathParts[0] = "/api/v1/catalog/schemas/"
-	{
-		// Encode "schemaId" parameter.
-		e := uri.NewPathEncoder(uri.PathEncoderConfig{
-			Param:   "schemaId",
-			Style:   uri.PathStyleSimple,
-			Explode: false,
-		})
-		if err := func() error {
-			return e.EncodeValue(conv.StringToString(params.SchemaId))
-		}(); err != nil {
-			return res, errors.Wrap(err, "encode path")
-		}
-		encoded, err := e.Result()
-		if err != nil {
-			return res, errors.Wrap(err, "encode path")
-		}
-		pathParts[1] = encoded
-	}
-	pathParts[2] = ":render"
-	uri.AddPathParts(u, pathParts[:]...)
-
-	stage = "EncodeRequest"
-	r, err := ht.NewRequest(ctx, "POST", u)
-	if err != nil {
-		return res, errors.Wrap(err, "create request")
-	}
-	if err := encodeRenderSchemaValueRequest(request, r); err != nil {
-		return res, errors.Wrap(err, "encode request")
-	}
-
-	{
-		type bitset = [1]uint8
-		var satisfied bitset
-		{
-			stage = "Security:BearerAuth"
-			switch err := c.securityBearerAuth(ctx, RenderSchemaValueOperation, r); {
-			case err == nil: // if NO error
-				satisfied[0] |= 1 << 0
-			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
-				// Skip this security.
-			default:
-				return res, errors.Wrap(err, "security \"BearerAuth\"")
-			}
-		}
-
-		if ok := func() bool {
-		nextRequirement:
-			for _, requirement := range []bitset{
-				{0b00000001},
-			} {
-				for i, mask := range requirement {
-					if satisfied[i]&mask != mask {
-						continue nextRequirement
-					}
-				}
-				return true
-			}
-			return false
-		}(); !ok {
-			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
-		}
-	}
-
-	if err := reqCfg.onRequest(r); err != nil {
-		return res, errors.Wrap(err, "edit request")
-	}
-
-	stage = "SendRequest"
-	resp, err := reqCfg.Client.Do(r)
-	if err != nil {
-		return res, errors.Wrap(err, "do request")
-	}
-	body := resp.Body
-	defer body.Close()
-
-	if err := reqCfg.onResponse(resp); err != nil {
-		return res, errors.Wrap(err, "edit response")
-	}
-
-	stage = "DecodeResponse"
-	result, err := decodeRenderSchemaValueResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}

@@ -146,6 +146,16 @@ type Filter struct {
 type Repository interface {
 	Packs(ctx context.Context, scope Scope) ([]Pack, error)
 	Rows(ctx context.Context, scope Scope, f Filter) ([]Row, error)
+	// Lines are the owner's package lines with results published to the
+	// global rating since the time, by name.
+	Lines(ctx context.Context, owner string, since time.Time) ([]Line, error)
+}
+
+// Line is a package line with globally published results: its name and how
+// many runs published them.
+type Line struct {
+	Name string
+	Runs int
 }
 
 // Releases reads a release under the viewer's area rule.
@@ -183,6 +193,17 @@ func (s *Service) Public(ctx context.Context, query Query) (Page, error) {
 	}
 
 	return s.page(ctx, line, "", nil, query)
+}
+
+// PublicLines are the system package lines with results published to the
+// global rating in the period: what the public rating can show.
+func (s *Service) PublicLines(ctx context.Context, period string) ([]Line, error) {
+	since, err := sinceOf(period, s.now())
+	if err != nil {
+		return nil, err
+	}
+
+	return s.repo.Lines(ctx, SystemOwner, since)
 }
 
 func lineOf(owner, name string) (string, error) {

@@ -11,7 +11,6 @@ import (
 func TestEventKindsCoverTheMilestones(t *testing.T) {
 	for _, m := range []string{
 		workflows.PhaseStarted, workflows.PhaseFinished, workflows.PhaseFailed, workflows.MachineReady, workflows.ContainerReady,
-		workflows.SegmentStarted, workflows.SegmentFinished, workflows.SegmentFailed, workflows.BaselineStarted, workflows.BaselineFinished,
 		workflows.StandKept, workflows.ResultPublished, workflows.NetworkChecked,
 	} {
 		if !slices.Contains(EventKinds, m) {

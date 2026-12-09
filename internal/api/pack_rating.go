@@ -66,6 +66,31 @@ func (h *Handler) ListPublicPackRating(ctx context.Context, params oas.ListPubli
 	})
 }
 
+// ListPublicRatedPacks — the system lines the public rating can show.
+func (h *Handler) ListPublicRatedPacks(ctx context.Context, params oas.ListPublicRatedPacksParams) (
+	*oas.ListPublicRatedPacksOK, error,
+) {
+	if !h.publicConfig(ctx).PublicRating {
+		return nil, errs.NotFound("public rating")
+	}
+
+	if h.deps.PackRating == nil {
+		return nil, errs.New(errs.CodeUnavailable, "the package registry is off")
+	}
+
+	lines, err := h.deps.PackRating.PublicLines(ctx, string(params.Period.Or(oas.RatingPeriod30d)))
+	if err != nil {
+		return nil, err
+	}
+
+	out := &oas.ListPublicRatedPacksOK{Data: make([]oas.PublicRatedPack, 0, len(lines))}
+	for _, line := range lines {
+		out.Data = append(out.Data, oas.PublicRatedPack{Name: line.Name, Runs: line.Runs})
+	}
+
+	return out, nil
+}
+
 func (h *Handler) packRating(offset, limit int, public bool, load func() (packrating.Page, error),
 ) (*oas.PackRatingPage, error,
 ) {

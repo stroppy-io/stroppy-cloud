@@ -462,12 +462,6 @@ type Handler interface {
 	//
 	// GET /api/v1/t/{slug}/providers/{id}/quotas
 	GetProviderQuotas(ctx context.Context, params GetProviderQuotasParams) (*QuotaReport, error)
-	// GetPublicCatalog implements getPublicCatalog operation.
-	//
-	// Supported databases, versions, topologies and providers.
-	//
-	// GET /api/v1/public/catalog
-	GetPublicCatalog(ctx context.Context) (*PublicCatalog, error)
 	// GetPublicConfig implements getPublicConfig operation.
 	//
 	// Public bootstrap config for the SPA.
@@ -480,12 +474,6 @@ type Handler interface {
 	//
 	// GET /api/v1/public/health
 	GetPublicHealth(ctx context.Context) (*Health, error)
-	// GetPublicRating implements getPublicRating operation.
-	//
-	// Global rating (opt-in runs only).
-	//
-	// GET /api/v1/public/rating
-	GetPublicRating(ctx context.Context, params GetPublicRatingParams) (*RatingPage, error)
 	// GetPublicShare implements getPublicShare operation.
 	//
 	// Shared snapshot (run, suite run or comparison).
@@ -498,12 +486,6 @@ type Handler interface {
 	//
 	// GET /api/v1/public/share/{token}/metrics:series
 	GetPublicShareMetricSeries(ctx context.Context, params GetPublicShareMetricSeriesParams) (*RunMetricSeries, error)
-	// GetPublicShareMetrics implements getPublicShareMetrics operation.
-	//
-	// Metrics for a shared run over a window (scope +metrics).
-	//
-	// GET /api/v1/public/share/{token}/metrics
-	GetPublicShareMetrics(ctx context.Context, params GetPublicShareMetricsParams) (*RunMetrics, error)
 	// GetQuery implements getQuery operation.
 	//
 	// GET /api/v1/t/{slug}/queries/{id}
@@ -596,12 +578,6 @@ type Handler interface {
 	//
 	// GET /api/v1/t/{slug}/dashboard
 	GetTenantDashboard(ctx context.Context, params GetTenantDashboardParams) (*TenantDashboard, error)
-	// GetTenantRating implements getTenantRating operation.
-	//
-	// Tenant rating (runs opted into `rating.tenant`).
-	//
-	// GET /api/v1/t/{slug}/rating
-	GetTenantRating(ctx context.Context, params GetTenantRatingParams) (*RatingPage, error)
 	// GetTenantSettings implements getTenantSettings operation.
 	//
 	// Tenant defaults.
@@ -697,6 +673,13 @@ type Handler interface {
 	//
 	// GET /api/v1/public/packs/rating
 	ListPublicPackRating(ctx context.Context, params ListPublicPackRatingParams) (*PackRatingPage, error)
+	// ListPublicRatedPacks implements listPublicRatedPacks operation.
+	//
+	// The system package lines (`stroppy/<name>`) with runs published to the global rating in the period
+	// — what the public rating can show.
+	//
+	// GET /api/v1/public/packs/rated
+	ListPublicRatedPacks(ctx context.Context, params ListPublicRatedPacksParams) (*ListPublicRatedPacksOK, error)
 	// ListPublicShareMetricNames implements listPublicShareMetricNames operation.
 	//
 	// Every metric of a shared run (scope +metrics).
@@ -961,12 +944,6 @@ type Handler interface {
 	//
 	// POST /api/v1/t/{slug}/runs:render
 	RenderRunsPage(ctx context.Context, req *PackRenderSetRequest, params RenderRunsPageParams) (*PackRenderedSet, error)
-	// RenderSchemaValue implements renderSchemaValue operation.
-	//
-	// Render a config value to its file form (e.g. postgresql.conf) via the schema template.
-	//
-	// POST /api/v1/catalog/schemas/{schemaId}:render
-	RenderSchemaValue(ctx context.Context, req *RenderSchemaValueReq, params RenderSchemaValueParams) (RenderSchemaValueOK, error)
 	// ReplaceMatrix implements replaceMatrix operation.
 	//
 	// PUT /api/v1/t/{slug}/matrices/{id}

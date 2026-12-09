@@ -105,15 +105,6 @@ func NotFound(what string) *Error {
 func Conflict(detail string) *Error { return New(CodeConflict, detail) }
 func Invalid(detail string) *Error  { return New(CodeInvalid, detail) }
 
-// AsValidation reports a CodeValidation error and returns it.
-func AsValidation(err error) (*Error, bool) {
-	var e *Error
-	if errors.As(err, &e) && e.Code == CodeValidation {
-		return e, true
-	}
-	return nil, false
-}
-
 // CodeOf extracts the code of err; CodeInternal for foreign errors.
 func CodeOf(err error) Code {
 	var e *Error

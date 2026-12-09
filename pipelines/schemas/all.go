@@ -8,21 +8,15 @@ import (
 
 	schemapb "github.com/gopherex/schemapb/go/schemapb"
 
-	"github.com/stroppy-io/stroppy-cloud/pipelines/schemas/cfg"
-	"github.com/stroppy-io/stroppy-cloud/pipelines/schemas/dbparams"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/schemas/ids"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/schemas/provider"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/schemas/spec"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/schemas/system"
-	"github.com/stroppy-io/stroppy-cloud/pipelines/schemas/workload"
 )
 
 // All returns every schema, built fresh, sorted by public id.
 func All() []*schemapb.Schema {
 	var list []*schemapb.Schema
-	list = append(list, dbparams.All()...)
-	list = append(list, cfg.All()...)
-	list = append(list, workload.All()...)
 	list = append(list, provider.All()...)
 	list = append(list, spec.All()...)
 	list = append(list, system.All()...)

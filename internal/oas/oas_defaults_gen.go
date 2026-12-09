@@ -43,14 +43,6 @@ func (s *QueryRunLogsRawReq) setDefaults() {
 }
 
 // setDefaults set default value of fields.
-func (s *RenderSchemaValueReq) setDefaults() {
-	{
-		val := string("conf")
-		s.Template.SetTo(val)
-	}
-}
-
-// setDefaults set default value of fields.
 func (s *ScheduleWrite) setDefaults() {
 	{
 		val := string("UTC")

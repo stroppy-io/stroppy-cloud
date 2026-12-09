@@ -6,19 +6,15 @@
 package observe
 
 import (
-	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
-	"slices"
-	"strconv"
 	"strings"
 	"time"
 
 	"github.com/google/uuid"
 
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/auth"
-	"github.com/stroppy-io/stroppy-cloud/internal/domain/catalog"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/errs"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/run"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/spec"
@@ -77,21 +73,6 @@ type LogPage struct {
 	Truncated bool
 }
 
-// MetricQuery selects catalog metrics over a window.
-type MetricQuery struct {
-	Scope      Scope
-	Start, End time.Time
-	Step       time.Duration
-	Metrics    []catalog.Metric
-}
-
-// Series is one metric line.
-type Series struct {
-	Key, Title, Unit, Role, Machine string
-	Points                          [][2]float64
-	Avg, Min, Max, Last, P95        float64
-}
-
 // Logs is the log store port.
 type Logs interface {
 	Query(ctx context.Context, q LogQuery) (LogPage, error)
@@ -102,7 +83,6 @@ type Logs interface {
 
 // Metrics is the metric store port.
 type Metrics interface {
-	Query(ctx context.Context, q MetricQuery) ([]Series, []error, error)
 	Raw(ctx context.Context, scope Scope, query string, start, end time.Time, step time.Duration) (json.RawMessage, error)
 }
 
@@ -124,30 +104,24 @@ type Service struct {
 	logs    Logs
 	metrics Metrics
 	traces  Traces
-	catalog *catalog.Catalog
-	stages  stages
 }
 
 // NewService wires the use cases; nil stores answer unavailable.
-func NewService(runs Runs, logs Logs, metrics Metrics, cat *catalog.Catalog) *Service {
-	return &Service{runs: runs, logs: logs, metrics: metrics, catalog: cat}
+func NewService(runs Runs, logs Logs, metrics Metrics) *Service {
+	return &Service{runs: runs, logs: logs, metrics: metrics}
 }
 
-// WindowOf resolves the window: explicit bounds, else the segment, else
-// the run's own span (open runs end now).
+// WindowOf resolves the window: explicit bounds, else the package step
+// named by segment (its last run), else the run's own span (open runs end
+// now).
 func WindowOf(r run.Run, segment string, start, end time.Time) (Window, error) {
 	w := Window{Segment: segment}
 	if segment != "" {
 		found := false
-		for _, s := range r.State.Segments {
-			if s.Name == segment {
+		for _, s := range r.State.PackSteps {
+			if s.Key == segment {
 				found = true
-				if s.StartedAt != nil {
-					w.Start = *s.StartedAt
-				}
-				if s.FinishedAt != nil {
-					w.End = *s.FinishedAt
-				}
+				w.Start, w.End = s.StartedAt, s.FinishedAt
 			}
 		}
 		if !found {
@@ -269,88 +243,9 @@ func (s *Service) LogFacets(ctx context.Context, actor auth.Actor, tenantID, run
 	return identitiesOf(r).facets(raw), nil
 }
 
-// Metrics answers catalog keys over a window.
-func (s *Service) Metrics(ctx context.Context, actor auth.Actor, tenantID, runID uuid.UUID, keys []string, segment string, start, end time.Time, step time.Duration) ([]Series, []error, Window, error) {
-	if s.metrics == nil {
-		return nil, nil, Window{}, errs.New(errs.CodeUnavailable, "metrics store is not connected").Because("metrics_store_is_not_connected")
-	}
-	r, err := s.runs.Get(ctx, actor, tenantID, runID)
-	if err != nil {
-		return nil, nil, Window{}, err
-	}
-	return s.metricsForRun(ctx, r, keys, segment, start, end, step)
-}
-
 // SharedRuns validates a share token and returns only its authorized run.
 type SharedRuns interface {
 	MetricsRun(context.Context, string) (run.Run, error)
-}
-
-// SharedMetrics exposes only catalog metrics inside the published run window.
-// Public callers cannot select another run, namespace or a raw expression.
-func (s *Service) SharedMetrics(ctx context.Context, shares SharedRuns, token string, start, end time.Time) ([]Series, []error, Window, error) {
-	r, err := shares.MetricsRun(ctx, token)
-	if err != nil {
-		return nil, nil, Window{}, err
-	}
-	bounds, err := WindowOf(r, "", time.Time{}, time.Time{})
-	if err != nil {
-		return nil, nil, Window{}, err
-	}
-	if start.IsZero() || start.Before(bounds.Start) {
-		start = bounds.Start
-	}
-	if end.IsZero() || end.After(bounds.End) {
-		end = bounds.End
-	}
-	if !end.After(start) {
-		return nil, nil, Window{}, errs.Invalid("window does not overlap the shared run").Because("window_does_not_overlap_the_shared_run")
-	}
-	return s.metricsForRun(ctx, r, nil, "", start, end, 0)
-}
-
-func (s *Service) metricsForRun(ctx context.Context, r run.Run, keys []string, segment string, start, end time.Time, step time.Duration) ([]Series, []error, Window, error) {
-	if s.metrics == nil {
-		return nil, nil, Window{}, errs.New(errs.CodeUnavailable, "metrics store is not connected").Because("metrics_store_is_not_connected")
-	}
-	w, err := WindowOf(r, segment, start, end)
-	if err != nil {
-		return nil, nil, Window{}, err
-	}
-	defs := s.catalog.MetricsFor(catalog.DatabaseKind(r.Summary.DBKind))
-	if len(keys) > 0 {
-		want := map[string]bool{}
-		for _, k := range keys {
-			want[k] = true
-		}
-		filtered := defs[:0:0]
-		for _, d := range defs {
-			if want[d.Key] {
-				filtered = append(filtered, d)
-			}
-		}
-		if len(filtered) == 0 {
-			return nil, nil, w, errs.Invalid("no known metric keys among "+strings.Join(keys, ",")).Because("metrics_unknown", "keys", strings.Join(keys, ", "))
-		}
-		defs = filtered
-	}
-	// A number of the result only has no series to draw.
-	drawn := defs[:0:0]
-	for _, d := range defs {
-		if d.Expr != "" {
-			drawn = append(drawn, d)
-		}
-	}
-	defs = drawn
-	if step <= 0 {
-		step = stepFor(w.End.Sub(w.Start))
-	}
-	series, perKey, err := s.metrics.Query(ctx, MetricQuery{Scope: ScopeOf(r), Start: w.Start, End: w.End, Step: step, Metrics: defs})
-	id := identitiesOf(r)
-	for i := range series {
-		id.series(&series[i])
-	}
-	return series, perKey, w, err
 }
 
 // RawMetrics runs PromQL inside the run scope (the label matcher is
@@ -411,117 +306,4 @@ func (s Scope) Matchers() (component, native string) {
 	component = fmt.Sprintf(`%q=%q,%q=%q`, spec.AttrNamespace, s.Namespace, spec.AttrRun, s.Run)
 	native = fmt.Sprintf(`%s=%q,%s=%q`, spec.LabelNativeNamespace, s.Namespace, spec.LabelNativeRun, s.Run)
 	return component, native
-}
-
-// KeyExpr renders a catalog expression for Graphene's scoped Metrics RPC.
-// Graphene applies namespace/run constraints to every selector. Keeping a
-// second spelling-specific constraint here would hide otherwise valid OTLP.
-func KeyExpr(m catalog.Metric, _ Scope) string {
-	return strings.NewReplacer("$run,", "", ",$run", "", "$run", "", "$native,", "", ",$native", "", "$native", "").Replace(m.Expr)
-}
-
-// QPSSeries samples the run's queries per second (the catalog's
-// `queries_per_second` series, in the run's native scope) over [from, to]
-// at step, summed across the runner processes that report it, as
-// [unix_ms, value] points in time order. It implements run.Telemetry; no
-// actor check — the caller is the server itself.
-func (s *Service) QPSSeries(ctx context.Context, r run.Run, from, to time.Time, step time.Duration) ([]run.Point, error) {
-	if s.metrics == nil {
-		return nil, errs.New(errs.CodeUnavailable, "metrics store is not connected").Because("metrics_store_is_not_connected")
-	}
-	var def catalog.Metric
-	for _, m := range s.catalog.Metrics {
-		if m.Key == "queries_per_second" {
-			def = m
-		}
-	}
-	if def.Expr == "" {
-		return nil, errs.New(errs.CodeInternal, "catalog has no queries_per_second series").Because("catalog_no_qps_series")
-	}
-	series, failures, err := s.metrics.Query(ctx, MetricQuery{Scope: ScopeOf(r), Start: from, End: to, Step: step, Metrics: []catalog.Metric{def}})
-	if err != nil {
-		return nil, err
-	}
-	if len(failures) > 0 {
-		return nil, failures[0]
-	}
-	return sumSeries(series), nil
-}
-
-// Progress reads stroppy's own workload progress (6.5.0, PR #299) from the
-// metric store: the run-level ratio gauge and the per-activity sources that
-// are active right now. The second result is false when the store has no
-// progress series for the run (an older stroppy, or a phase before workload).
-func (s *Service) Progress(ctx context.Context, r run.Run) (run.NativeProgress, bool) {
-	if s.metrics == nil {
-		return run.NativeProgress{}, false
-	}
-	end := time.Now()
-	start, step := end.Add(-time.Minute), 15*time.Second
-	scope := ScopeOf(r)
-	rows := func(query string) []promRow {
-		raw, err := s.metrics.Raw(ctx, scope, query, start, end, step)
-		if err != nil {
-			return nil
-		}
-		out, err := promMatrix(raw)
-		if err != nil {
-			return nil
-		}
-		return out
-	}
-	last := func(query string) map[string]float64 {
-		out := map[string]float64{}
-		for _, row := range rows(query) {
-			_, _, _, v, _ := aggregatesOf(row.points)
-			out[sourceKey(row.labels)] = v
-		}
-		return out
-	}
-	ratioRows := rows("stroppy_progress_ratio")
-	if len(ratioRows) == 0 {
-		return run.NativeProgress{}, false
-	}
-	_, _, _, ratio, _ := aggregatesOf(ratioRows[0].points)
-	np := run.NativeProgress{Ratio: ratio, At: end}
-	current, total := last("stroppy_progress_current"), last("stroppy_progress_total")
-	for _, row := range rows("stroppy_progress_activity_active") {
-		_, _, _, active, _ := aggregatesOf(row.points)
-		if active < 1 {
-			continue
-		}
-		l := row.labels
-		src := run.ProgressSource{Step: l["step"], Activity: l["activity"], Unit: l["unit"], Active: true, Current: current[sourceKey(l)]}
-		if w, err := strconv.Atoi(l["worker"]); err == nil {
-			src.Worker = w
-		}
-		if t, ok := total[sourceKey(l)]; ok {
-			src.Total = &t
-		}
-		np.Sources = append(np.Sources, src)
-	}
-	return np, true
-}
-
-// sourceKey identifies one progress source across the current/total/active
-// gauges, which share the step/worker/unit/activity labels.
-func sourceKey(l map[string]string) string {
-	return l["step"] + "\x00" + l["worker"] + "\x00" + l["unit"] + "\x00" + l["activity"]
-}
-
-// sumSeries folds parallel series into one line: values at the same
-// timestamp add up. Timestamps are unix seconds in, unix ms out.
-func sumSeries(series []Series) []run.Point {
-	sum := map[int64]float64{}
-	for _, s := range series {
-		for _, p := range s.Points {
-			sum[int64(p[0]*1000)] += p[1]
-		}
-	}
-	out := make([]run.Point, 0, len(sum))
-	for t, v := range sum {
-		out = append(out, run.Point{T: t, V: v})
-	}
-	slices.SortFunc(out, func(a, b run.Point) int { return cmp.Compare(a.T, b.T) })
-	return out
 }

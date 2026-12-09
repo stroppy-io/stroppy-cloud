@@ -14,10 +14,10 @@ import (
 
 func exampleOf(example examples.Example) (oas.Example, error) {
 	out := oas.Example{
-		ID:     oas.ExampleId(example.ID),
-		Use:    oas.ExampleUse(example.Use),
-		DbKind: oas.NewOptDatabaseKind(oas.DatabaseKind(example.DBKind)),
-		Test:   example.Test,
+		ID:   oas.ExampleId(example.ID),
+		Use:  oas.ExampleUse(example.Use),
+		Pack: example.Pack(),
+		Test: example.Test,
 	}
 
 	if len(example.Inputs) > 0 {
@@ -54,12 +54,7 @@ func (h *Handler) ListExamples(ctx context.Context, params oas.ListExamplesParam
 		return nil, errs.NotFound("examples")
 	}
 
-	dbKind := ""
-	if v, ok := params.DbKind.Get(); ok {
-		dbKind = string(v)
-	}
-
-	list := examples.List(dbKind)
+	list := examples.List(params.Pack.Or(""))
 	out := &oas.ListExamplesOK{Data: make([]oas.Example, 0, len(list))}
 	for _, e := range list {
 		item, err := exampleOf(e)

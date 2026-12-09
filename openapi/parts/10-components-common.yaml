@@ -144,19 +144,6 @@ components:
         Integers outside the JavaScript safe range are returned as exact decimal
         strings. Send these strings back unchanged; never convert them to Number.
       additionalProperties: true
-    BakedValue:
-      type: object
-      description: schemapb `Baked` (schema embedded + canonical values), protoJSON.
-      required: [schema, values]
-      properties:
-        schema: { type: object, additionalProperties: true }
-        values: { type: object, additionalProperties: true }
-    SchemaRef:
-      type: object
-      required: [id, version]
-      properties:
-        id: { type: string, example: db.postgres.params }
-        version: { type: string, example: '1.0.0' }
     PageMeta:
       type: object
       properties:
@@ -176,31 +163,6 @@ components:
               value: { type: string }
               label: { type: string }
               count: { type: integer }
-    Entity:
-      type: object
-      description: Common header of tenant records.
-      required: [id, name, created_at, updated_at, author]
-      properties:
-        id: { type: string, format: uuid }
-        name: { type: string, minLength: 1, maxLength: 128 }
-        description: { type: string, maxLength: 4096 }
-        tags:
-          type: object
-          additionalProperties: { type: string }
-          maxProperties: 64
-        author: { $ref: '#/components/schemas/UserRef' }
-        created_at: { type: string, format: date-time }
-        updated_at: { type: string, format: date-time }
-        deleted_at: { type: [string, 'null'], format: date-time }
-        is_favorite: { type: boolean }
-    EntityPatch:
-      type: object
-      properties:
-        name: { type: string, minLength: 1, maxLength: 128 }
-        description: { type: string, maxLength: 4096 }
-        tags:
-          type: object
-          additionalProperties: { type: string }
     UserRef:
       type: object
       required: [id]
@@ -209,72 +171,6 @@ components:
         display_name: { type: string, description: 'Profile display name; falls back to the email.' }
         email: { type: string, description: Filled for authenticated callers only. }
         avatar: { type: string }
-    Usage:
-      type: object
-      required: [kind, id, name]
-      properties:
-        kind: { type: string, enum: [database, workload, test, suite, schedule, run] }
-        id: { type: string, format: uuid }
-        name: { type: string }
-    Requirements:
-      type: object
-      description: Minimal hardware per role, computed by the server.
-      additionalProperties:
-        $ref: '#/components/schemas/RoleRequirement'
-    RoleRequirement:
-      type: object
-      properties:
-        cpu: { type: integer }
-        memory_gb: { type: number }
-        disk_gb: { type: number }
-        reason: { $ref: '#/components/schemas/RequirementReason' }
-        reason_params:
-          type: object
-          additionalProperties: { type: string }
-          description: The numbers of the reason (engine, memtx_gb, pdisks, vus, load_workers, shared_buffers_gb).
-    Size:
-      type: string
-      enum: [XS, S, M, L, XL]
-    RoleSizes:
-      type: object
-      description: Size per role (`db`, `proxy`, `runner`, ...).
-      additionalProperties:
-        type: object
-        required: [size]
-        properties:
-          size: { $ref: '#/components/schemas/Size' }
-          machine:
-            allOf: [{ $ref: '#/components/schemas/SchemaValue' }]
-            x-schema: test.machine@1
-            description: Explicit VM settings over the selected preset.
-          disk:
-            type: object
-            properties:
-              type: { type: string, description: Provider disk type id from the catalog. }
-              gb: { type: integer, minimum: 10 }
-    Fit:
-      type: object
-      required: [fits]
-      properties:
-        fits: { type: boolean }
-        issues:
-          type: array
-          items:
-            type: object
-            required: [path, code, severity]
-            properties:
-              scope: { $ref: '#/components/schemas/ValidationScope' }
-              path: { type: string }
-              code: { type: string }
-              severity: { type: string, enum: [ERROR, WARNING] }
-              message: { type: string }
-              suggested: { description: Suggested value (e.g. a size). }
-        stale:
-          type: object
-          description: Referenced library records changed since last validation.
-          properties:
-            database: { type: boolean }
-            workload: { type: boolean }
     Ref:
       type: object
       required: [id]

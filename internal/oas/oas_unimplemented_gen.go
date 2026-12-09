@@ -695,15 +695,6 @@ func (UnimplementedHandler) GetProviderQuotas(ctx context.Context, params GetPro
 	return r, ht.ErrNotImplemented
 }
 
-// GetPublicCatalog implements getPublicCatalog operation.
-//
-// Supported databases, versions, topologies and providers.
-//
-// GET /api/v1/public/catalog
-func (UnimplementedHandler) GetPublicCatalog(ctx context.Context) (r *PublicCatalog, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
 // GetPublicConfig implements getPublicConfig operation.
 //
 // Public bootstrap config for the SPA.
@@ -722,15 +713,6 @@ func (UnimplementedHandler) GetPublicHealth(ctx context.Context) (r *Health, _ e
 	return r, ht.ErrNotImplemented
 }
 
-// GetPublicRating implements getPublicRating operation.
-//
-// Global rating (opt-in runs only).
-//
-// GET /api/v1/public/rating
-func (UnimplementedHandler) GetPublicRating(ctx context.Context, params GetPublicRatingParams) (r *RatingPage, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
 // GetPublicShare implements getPublicShare operation.
 //
 // Shared snapshot (run, suite run or comparison).
@@ -746,15 +728,6 @@ func (UnimplementedHandler) GetPublicShare(ctx context.Context, params GetPublic
 //
 // GET /api/v1/public/share/{token}/metrics:series
 func (UnimplementedHandler) GetPublicShareMetricSeries(ctx context.Context, params GetPublicShareMetricSeriesParams) (r *RunMetricSeries, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
-// GetPublicShareMetrics implements getPublicShareMetrics operation.
-//
-// Metrics for a shared run over a window (scope +metrics).
-//
-// GET /api/v1/public/share/{token}/metrics
-func (UnimplementedHandler) GetPublicShareMetrics(ctx context.Context, params GetPublicShareMetricsParams) (r *RunMetrics, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -892,15 +865,6 @@ func (UnimplementedHandler) GetTenant(ctx context.Context, params GetTenantParam
 //
 // GET /api/v1/t/{slug}/dashboard
 func (UnimplementedHandler) GetTenantDashboard(ctx context.Context, params GetTenantDashboardParams) (r *TenantDashboard, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
-// GetTenantRating implements getTenantRating operation.
-//
-// Tenant rating (runs opted into `rating.tenant`).
-//
-// GET /api/v1/t/{slug}/rating
-func (UnimplementedHandler) GetTenantRating(ctx context.Context, params GetTenantRatingParams) (r *RatingPage, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -1047,6 +1011,16 @@ func (UnimplementedHandler) ListProviderProfiles(ctx context.Context, params Lis
 //
 // GET /api/v1/public/packs/rating
 func (UnimplementedHandler) ListPublicPackRating(ctx context.Context, params ListPublicPackRatingParams) (r *PackRatingPage, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// ListPublicRatedPacks implements listPublicRatedPacks operation.
+//
+// The system package lines (`stroppy/<name>`) with runs published to the global rating in the period
+// — what the public rating can show.
+//
+// GET /api/v1/public/packs/rated
+func (UnimplementedHandler) ListPublicRatedPacks(ctx context.Context, params ListPublicRatedPacksParams) (r *ListPublicRatedPacksOK, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -1440,15 +1414,6 @@ func (UnimplementedHandler) RenderRunPage(ctx context.Context, req *PackRenderRe
 //
 // POST /api/v1/t/{slug}/runs:render
 func (UnimplementedHandler) RenderRunsPage(ctx context.Context, req *PackRenderSetRequest, params RenderRunsPageParams) (r *PackRenderedSet, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
-// RenderSchemaValue implements renderSchemaValue operation.
-//
-// Render a config value to its file form (e.g. postgresql.conf) via the schema template.
-//
-// POST /api/v1/catalog/schemas/{schemaId}:render
-func (UnimplementedHandler) RenderSchemaValue(ctx context.Context, req *RenderSchemaValueReq, params RenderSchemaValueParams) (r RenderSchemaValueOK, _ error) {
 	return r, ht.ErrNotImplemented
 }
 

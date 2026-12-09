@@ -557,54 +557,39 @@ executing the old catalog and checked against its compatibility rules.
 set and loads each mapped test with its defaults, without importing the old
 catalog or compiler. This proves coverage, not a successful real cloud run.
 
-While the old compiler is still present, `internal/domain/compile/parity_matrix_test.go`
-also checks the original catalog directly:
-
-- `TestEveryCatalogTestHasAPackTest` computes every cell the catalog lets
-  run — a kind runs a script when a version and a topology of it speak a
-  protocol of the script and nothing refuses the script on that version; the
-  kinds that only connect are counted per protocol — and each cell names its
-  package tests in `workloadTests`, every one of which loads. A cell the
-  catalog refused names no test. A new kind or script without a package test
-  fails here.
-- `TestFixturePacksEvaluateClean` evaluates every package under
-  `packs/stroppy` and requires no error from the publication checks; a
-  package that runs catalog scripts names no test outside the matrix
-  (`stroppy/iceberg` is new in 0.8).
-- `TestFixturePackLocalesMatch` requires the languages of a package to name
-  the same keys and no text to be empty.
+The old catalog and compiler are removed in 0.8. Before removal the
+packages were stood against them; what each package reproduces and the
+differences written down are recorded below, the coverage stays enforced by
+the frozen inventory.
 
 Each test of a package is checked against its own declarations: a package
 with several tests shares its sources, so a refusal, a failure or a stand
 field is read from the test that declares it, and the stands of the other
 tests make their own objects reachable (`PackageStands` of `check.Input`).
 
-`internal/domain/compile/parity_test.go` stands the PostgreSQL engine
-pack (`packs/stroppy/postgres@v0`) where the old compiler's RunSpec stood,
-for every catalog topology at every catalog version — single,
-primary-replica, Patroni HA with
-etcd and HAProxy, PgBouncer in front — and refuses a difference in: the
-roles and their machine counts; the data volume of every database machine
-(`library.DataDiskGB`: the workload's data times the role's share); the
+The PostgreSQL engine pack (`packs/stroppy/postgres@v0`) reproduces the old
+compiler's RunSpec for every catalog topology at every catalog version —
+single, primary-replica, Patroni HA with etcd and HAProxy, PgBouncer in
+front: the roles and their machine counts; the data volume of every
+database machine (the workload's data times the role's share); the
 containers — image, ports, mounts, files, environment keys, placement
 (first, rest, all) — as a set, the old compiler's node-exporter left out
 as the platform's own; the lines every configuration carries; the client
 entry (scheme, login, port, database, options); every setting the old auto
 tuning recorded for the primary, computed for the same machine; and the
-huge pages asked of the primary's kernel. One difference is written down
-and checked: the old ladder started every data disk at the size
+huge pages asked of the primary's kernel. One difference is written down:
+the old ladder started every data disk at the size
 preset's floor, the new lineup has none, so the old disk is never smaller
 and equal wherever the floor is below the volume. The other engine tests
 (MySQL and MariaDB, CockroachDB, YDB, Picodata, the Greenplum family,
-pg-noop) stand their engine the same way, each at every catalog version.
+pg-noop) reproduce their engine the same way, each at every catalog version.
 
 The old topologies become presets of the engine's inputs (their names are
 the old parameters' names); a role the old compiler named with a hyphen
 (`db-replica`) is `db_replica` as a pack key.
 
-`internal/domain/compile/parity_noop_test.go` stands the plain noop of the
-old catalog (`catalog.Noop`: no database, stroppy's own generator) where
-`packs/stroppy/noop@v0` runs, for every script the old catalog gave the
+`packs/stroppy/noop@v0` reproduces the plain noop of the old catalog (no
+database, stroppy's own generator) for every script the old catalog gave the
 noop protocol — tpcc/tx, tpcc/procs, tpcb/tx, tpcb/procs, tpch/tx, tpcds,
 simple, execute_sql, baseline, banking and banking/inject — and for every
 distinct noop RunSpec a live YC run accepted
@@ -622,10 +607,9 @@ pinned 6.5.0, `stroppy/std` runs 6.6.0). The old `query_timeout`,
 not pg-noop: that one is a PostgreSQL-protocol server with the io_uring
 ceiling, a different database and a different measurement.
 
-`internal/domain/compile/parity_external_test.go` stands the external
-database of the old catalog (`catalog.External`: nothing deployed, the
-runner measures through the protocol's exporter) where
-`packs/stroppy/external@v0` runs, for the five protocols of the old
+`packs/stroppy/external@v0` reproduces the external database of the old
+catalog (nothing deployed, the runner measures through the protocol's
+exporter) for the five protocols of the old
 compiler's own test, each with the scripts the old catalog gave it
 (eleven on PostgreSQL, procedures, TPC-DS, banking and its fault injection
 included; eight on Picodata and YDB; eight on CockroachDB, without TPC-DS
@@ -645,9 +629,8 @@ validate_answers,workload`), as the old catalog's rule
 `tpcds-picodata-load-only` limited it; banking is one invocation there, as
 the old run was.
 
-`internal/domain/compile/parity_custom_test.go` stands the custom image of
-the old catalog (`catalog.Custom`: the tenant's Docker image on the db
-machines) where `packs/stroppy/custom@v0` runs: the catalog's own example,
+`packs/stroppy/custom@v0` reproduces the custom image of the old catalog
+(the tenant's Docker image on the db machines): the catalog's own example,
 the official postgres image, for every protocol with the scripts the old
 catalog gave it (as for the external database), and the shape of the old
 compiler's own test (two machines,
@@ -709,20 +692,19 @@ test replays them.
   `tpcds.benchmark`.
 - `query_geomean_ms` and `query_total_seconds` are recorded for a complete,
   clean single-worker pass of a query set (22 TPC-H statements, 103
-  TPC-DS), the old headline's rule (`headline_derived.go singleStream`),
+  TPC-DS), the old headline's single-stream rule,
   computed from the report's per-query histograms in Starlark.
 - `std.benchmark` grew for these: `headline`, `query_set`, `measure_from`
   (the load is a step; the measurement opens when the workload step
   starts), `extra` (measures read from the report's workload reports),
   `can_start` and `refusals`.
 
-`internal/domain/compile/parity_workloads_test.go` stands each test where
-the old compiler's RunSpec stood (same machines, containers, files, client
-entry and auto tuning — the analytic profile for TPC-H and TPC-DS), reads
-the package's argv as the stroppy config the old pipeline wrote (an absent
+Each test reproduced the old compiler's RunSpec (same machines, containers, files, client
+entry and auto tuning — the analytic profile for TPC-H and TPC-DS); the package's argv was read
+as the stroppy config the old pipeline wrote (an absent
 flag is stroppy's documented default; what the old form baked and the
 package leaves to stroppy is written down per case: the stream count of a
-named TPC-H mode), and checks what the run records against the old result's
+named TPC-H mode), and what the run records was checked against the old result's
 headline of the same report — scores and the query pass present when the
 report has them and absent when it does not — for PostgreSQL and OrioleDB;
 the next section's harness covers the other engines. One rule
@@ -738,9 +720,8 @@ run the other old scripts on every engine the catalog gave them, one test per
 engine (`tpcc_mysql`, `tpcc_procs_mariadb`, `simple_ydb`, …), on
 `std.benchmark` with the load as a step and the measurement from the
 workload step. Their `testdata` holds real stroppy 6.6.0 reports;
-`TestRemainingWorkloadPacksMatchTheRunSpec` replays them through the old
-compiler for each engine — with the TPC packages' tests on the engines
-their own tests above do not cover.
+they were replayed through the old compiler for each engine — with the TPC
+packages' tests on the engines the section above did not cover.
 
 | Package | Engines | Inputs (the old names) | Headline | Notes |
 |---|---|---|---|---|
@@ -966,7 +947,9 @@ ranks versions of one package line over the tenant's completed runs.
 `rating.tenant` is on by default and can be turned off; `GET /api/v1/public/packs/rating?name=` ranks a
 system line (`stroppy/<name>`) over the completed runs every tenant
 published with `rating.global`, and answers 404 `public_rating_not_found`
-while the public rating is off. Both narrow by `test`, `rank`, `period`
+while the public rating is off; `GET /api/v1/public/packs/rated?period=`
+lists the system lines with such runs in the period (name and run count),
+which is what the public leaderboard offers to pick from. Both narrow by `test`, `rank`, `period`
 (30 days by default), `origin` (`provisioned` | `brought`), `cursor` and
 `limit`.
 

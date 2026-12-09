@@ -11,7 +11,7 @@ import (
 )
 
 func TestGenerate(t *testing.T) {
-	s := schemapb.NewSchema(ids.Cfg("demo.conf", 16)).
+	s := schemapb.NewSchema(ids.Tenant("demo.conf", 16)).
 		Descr("demo").
 		Strict().Coerce().
 		Def("endpoint", schemapb.Str("host").Required(), schemapb.Int64("port").Default(5432)).
@@ -32,17 +32,17 @@ func TestGenerate(t *testing.T) {
 		MustBuild()
 	out := Generate(s)
 	for _, want := range []string{
-		"export interface CfgDemoConf16 {",
+		"export interface TenantDemoConf16 {",
 		"shared_buffers: number | string;",
 		"autovacuum?: boolean;",
 		`wal_level?: "minimal" | "replica";`,
 		"checkpoint_timeout?: string;",
 		"names?: Array<string>;",
-		"logging?: CfgDemoConf16Logging;",
-		"tablespaces?: Record<string, CfgDemoConf16TablespacesValue>;",
-		"backup?: CfgDemoConf16BackupNone | CfgDemoConf16BackupS3;",
+		"logging?: TenantDemoConf16Logging;",
+		"tablespaces?: Record<string, TenantDemoConf16TablespacesValue>;",
+		"backup?: TenantDemoConf16BackupNone | TenantDemoConf16BackupS3;",
 		`type: "s3";`,
-		"primary?: CfgDemoConf16Endpoint;",
+		"primary?: TenantDemoConf16Endpoint;",
 		"readonly effective?: number | string;",
 		"secret?: string | null;",
 		"extra?: unknown;",
@@ -51,7 +51,7 @@ func TestGenerate(t *testing.T) {
 			t.Errorf("missing %q in:\n%s", want, out)
 		}
 	}
-	if TypeName(s.GetId()) != "CfgDemoConf16" {
+	if TypeName(s.GetId()) != "TenantDemoConf16" {
 		t.Errorf("TypeName = %q", TypeName(s.GetId()))
 	}
 }

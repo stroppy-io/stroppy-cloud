@@ -178,9 +178,6 @@ func (iter *objectIterator) Done() {}
 // SetPayload attaches the Go payload to an object value.
 func SetPayload(o *Object, payload any) { o.payload = payload }
 
-// PayloadOf reads an object value's payload (nil when none).
-func PayloadOf(o *Object) any { return o.payload }
-
 // AsObject casts a value to an Object of the wanted type name.
 func AsObject(value starlark.Value, typ string) (*Object, bool) {
 	if o, ok := value.(*Object); ok {

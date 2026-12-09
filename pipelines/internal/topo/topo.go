@@ -76,34 +76,6 @@ func Layers[N Node](nodes []N) ([][]N, error) {
 	return layers, nil
 }
 
-// Order flattens Layers into one dependency-respecting sequence.
-func Order[N Node](nodes []N) ([]N, error) {
-	layers, err := Layers(nodes)
-	if err != nil {
-		return nil, err
-	}
-	out := make([]N, 0, len(nodes))
-	for _, l := range layers {
-		out = append(out, l...)
-	}
-	return out, nil
-}
-
-// GroupBy buckets items by key, keeping the input order inside a bucket,
-// and returns the keys in first-seen order — deterministic iteration for
-// workflow code (a Go map alone is not).
-func GroupBy[T any](items []T, key func(T) string) (keys []string, groups map[string][]T) {
-	groups = map[string][]T{}
-	for _, it := range items {
-		k := key(it)
-		if _, seen := groups[k]; !seen {
-			keys = append(keys, k)
-		}
-		groups[k] = append(groups[k], it)
-	}
-	return keys, groups
-}
-
 // SortedKeys returns the keys of a map in sorted order.
 func SortedKeys[V any](m map[string]V) []string {
 	keys := make([]string, 0, len(m))

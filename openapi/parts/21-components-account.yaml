@@ -59,23 +59,6 @@ components:
             ignores messages from any other origin.
         version: { type: string }
         commit: { type: string }
-    PublicCatalog:
-      type: object
-      required: [databases, providers]
-      properties:
-        databases:
-          type: array
-          items:
-            type: object
-            required: [kind, versions, topologies]
-            properties:
-              kind: { $ref: '#/components/schemas/DatabaseKind' }
-              title: { type: string }
-              versions: { type: array, items: { type: string } }
-              topologies: { type: array, items: { type: string } }
-        providers:
-          type: array
-          items: { $ref: '#/components/schemas/ProviderKind' }
     Health:
       type: object
       required: [status, components]

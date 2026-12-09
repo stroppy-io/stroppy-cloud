@@ -29,11 +29,9 @@ type Invalid struct {
 
 // Cases drives Run.
 type Cases struct {
-	Valid    []map[string]any
-	Invalid  []Invalid
-	Render   string   // template name to render for every Valid value ("" = skip)
-	Contains []string // substrings every rendered text must contain
-	Formats  schemapb.FormatRegistry
+	Valid   []map[string]any
+	Invalid []Invalid
+	Formats schemapb.FormatRegistry
 }
 
 // GoldenDir is where goldens live, relative to the schemas package root.
@@ -82,26 +80,12 @@ func Run(t *testing.T, s *schemapb.Schema, c Cases) {
 		t.Fatalf("compile: %v", err)
 	}
 	for i, v := range c.Valid {
-		baked, res, err := eng.Bake(cloneMap(v))
+		_, res, err := eng.Bake(cloneMap(v))
 		if err != nil {
 			t.Fatalf("valid[%d]: bake error: %v", i, err)
 		}
 		if res.Blocking() {
 			t.Fatalf("valid[%d]: unexpected errors:\n%s", i, format(res))
-		}
-		if c.Render != "" {
-			text, err := baked.Render(schemapb.TemplateName(c.Render))
-			if err != nil {
-				t.Fatalf("valid[%d]: render %q: %v", i, c.Render, err)
-			}
-			if strings.TrimSpace(text) == "" {
-				t.Fatalf("valid[%d]: render %q is empty", i, c.Render)
-			}
-			for _, sub := range c.Contains {
-				if !strings.Contains(text, sub) {
-					t.Errorf("valid[%d]: rendered %q lacks %q:\n%s", i, c.Render, sub, text)
-				}
-			}
 		}
 	}
 	for i, inv := range c.Invalid {

@@ -10,25 +10,10 @@ import (
 	specschema "github.com/stroppy-io/stroppy-cloud/pipelines/schemas/spec"
 )
 
-// NormalizeRun applies the product contract before provisioning even when the
-// caller launches through Graphene without the StroppyCloud server.
-func NormalizeRun(in Run) (Run, error) {
-	var out Run
-	err := normalize(in, &out, runEngine)
-	if err == nil {
-		err = ResourceErrors(CheckResources(out))
-		if err == nil {
-			EnsureDiskPreparation(&out)
-		}
-	}
-	return out, err
-}
-
 // Engines are compiled once: building a schema and compiling its rules
 // costs tens of milliseconds, and the schemas are fixed for the process.
 // A compiled Engine is immutable and safe for concurrent use.
 var (
-	runEngine            = compiled(specschema.Run)
 	providerConfigEngine = compiled(specschema.ProviderConfig)
 )
 

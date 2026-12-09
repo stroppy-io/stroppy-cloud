@@ -58,11 +58,6 @@ func KwParamsParam(name string, key, value *Type, doc string) Param {
 	return Param{Name: name, Type: Dict(key, value), Doc: doc, KwArgs: true}
 }
 
-// FnParam builds a parameter whose type is a function.
-func FnParam(name string, params []*Type, result *Type, doc string) Param {
-	return Param{Name: name, Type: Fn(params, result), Doc: doc, Required: true}
-}
-
 // OptFnParam builds an optional function parameter.
 func OptFnParam(name string, params []*Type, result *Type, doc string) Param {
 	return OptParam(name, Fn(params, result), "None", doc)

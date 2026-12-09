@@ -10,7 +10,5 @@ func All() []*schemapb.Schema {
 		Quotas(),
 		ResultProviderVerify(),
 		ResultQuotas(),
-		ResultRun(),
-		Run(),
 	}
 }

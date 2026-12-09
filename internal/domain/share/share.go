@@ -92,37 +92,16 @@ type SharedRun struct {
 	ID uuid.UUID `json:"id"`
 	// Pack is the run's publication as a package run: none for a run of the
 	// old path.
-	Pack        *packpages.Report            `json:"pack,omitempty"`
-	Name        string                       `json:"name"`
-	Status      run.Status                   `json:"status"`
-	StartedAt   *time.Time                   `json:"started_at,omitempty"`
-	FinishedAt  *time.Time                   `json:"finished_at,omitempty"`
-	Duration    *float64                     `json:"duration_seconds,omitempty"`
-	Summary     run.Summary                  `json:"summary"`
-	Result      json.RawMessage              `json:"result,omitempty"`
-	Timeline    []run.Event                  `json:"timeline"`
-	Database    SharedDatabase               `json:"database"`
-	Workload    SharedWorkload               `json:"workload"`
-	Machines    []run.MachineSnapshot        `json:"machines"`
-	Tuning      run.Tuning                   `json:"tuning,omitzero"`
-	Configs     map[string]map[string]string `json:"configs,omitempty"`
-	Segments    []run.SegmentState           `json:"segments,omitempty"`
-	RunSpecView map[string]any               `json:"-"`
-}
-
-// SharedDatabase is the database part without external DSNs.
-type SharedDatabase struct {
-	Kind    string          `json:"kind"`
-	Version string          `json:"version"`
-	Image   string          `json:"image,omitempty"`
-	Params  json.RawMessage `json:"params,omitempty"`
-}
-
-// SharedWorkload is the workload part.
-type SharedWorkload struct {
-	StroppyVersion string            `json:"stroppy_version"`
-	Protocol       string            `json:"protocol"`
-	Segments       []json.RawMessage `json:"segments"`
+	Pack        *packpages.Report `json:"pack,omitempty"`
+	Name        string            `json:"name"`
+	Status      run.Status        `json:"status"`
+	StartedAt   *time.Time        `json:"started_at,omitempty"`
+	FinishedAt  *time.Time        `json:"finished_at,omitempty"`
+	Duration    *float64          `json:"duration_seconds,omitempty"`
+	Summary     run.Summary       `json:"summary"`
+	Result      json.RawMessage   `json:"result,omitempty"`
+	Timeline    []run.Event       `json:"timeline"`
+	RunSpecView map[string]any    `json:"-"`
 }
 
 // SharedComparison is the comparison projection.
@@ -175,12 +154,6 @@ type Repository interface {
 	// All lists every share with its snapshot (backfills).
 }
 
-// Masker masks secret fields of a config value.
-type Masker interface {
-	MaskSecrets(schemaID string, value json.RawMessage) json.RawMessage
-	Render(ctx context.Context, schemaID, template string, value json.RawMessage) (string, error)
-}
-
 // PackReports reads a package run's publication: what it pinned and what
 // its launch was given, its steps, and the report page when asked.
 type PackReports interface {
@@ -200,7 +173,6 @@ type Service struct {
 	matrices  MatrixReads
 	compare   *compare.Service
 	access    Access
-	masker    Masker
 	audit     *audit.Service
 	packs     PackReports
 	publicURL string
@@ -211,11 +183,11 @@ type Service struct {
 // NewService wires the use cases; publicURL is the SPA origin the links
 // point at (/s/<token>).
 func NewService(
-	repo Repository, runs run.Repository, cmp *compare.Service, access Access, masker Masker,
+	repo Repository, runs run.Repository, cmp *compare.Service, access Access,
 	packs PackReports, matrices MatrixReads, auditSvc *audit.Service, publicURL string,
 ) *Service {
 	return &Service{
-		repo: repo, runs: runs, compare: cmp, access: access, masker: masker, packs: packs,
+		repo: repo, runs: runs, compare: cmp, access: access, packs: packs,
 		matrices: matrices, audit: auditSvc, publicURL: publicURL,
 	}
 }
@@ -373,40 +345,6 @@ func (s *Service) project(ctx context.Context, actor auth.Actor, target *run.Run
 		ID: target.ID, Name: target.Name, Status: target.Status,
 		StartedAt: target.StartedAt, FinishedAt: target.FinishedAt, Duration: target.DurationSeconds,
 		Summary: target.Summary, Result: target.Result, Timeline: events,
-		Database: SharedDatabase{
-			Kind: string(target.Snapshot.Database.Kind), Version: target.Snapshot.Database.Version,
-			Image: target.Snapshot.Database.Image, Params: target.Snapshot.Database.Params,
-		},
-		Workload: SharedWorkload{
-			StroppyVersion: target.Snapshot.Workload.StroppyVersion,
-			Protocol:       string(target.Snapshot.Workload.Protocol),
-			Segments:       target.Snapshot.Workload.Segments,
-		},
-		Machines: target.Snapshot.Machines, Tuning: target.Snapshot.Tuning, Segments: target.State.Segments,
-	}
-	if out.Machines == nil {
-		out.Machines = []run.MachineSnapshot{}
-	}
-	if out.Workload.Segments == nil {
-		out.Workload.Segments = []json.RawMessage{}
-	}
-	if scope == ScopeConfigs && s.masker != nil {
-		out.Configs = map[string]map[string]string{}
-
-		for role, byID := range target.Snapshot.EffectiveConfigs {
-			for id, raw := range byID {
-				masked := s.masker.MaskSecrets(id, raw)
-				rendered, err := s.masker.Render(ctx, id, "", masked)
-				if err != nil {
-					// Masked values may not fit the schema (patterns); keep the JSON.
-					rendered = string(masked)
-				}
-				if out.Configs[role] == nil {
-					out.Configs[role] = map[string]string{}
-				}
-				out.Configs[role][id] = rendered
-			}
-		}
 	}
 
 	if target.Snapshot.Pack != nil {

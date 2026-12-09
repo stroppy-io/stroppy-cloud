@@ -8,8 +8,6 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/stroppy-io/stroppy-cloud/internal/domain/catalog"
-	"github.com/stroppy-io/stroppy-cloud/internal/domain/dbkind"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/examples"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/bind"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/host"
@@ -77,17 +75,12 @@ func TestGalleryIsWellFormed(t *testing.T) {
 
 	require.NotEmpty(t, examples.Gallery)
 
-	kinds := map[catalog.DatabaseKind]bool{}
-	for _, d := range dbkind.Databases() {
-		kinds[d.Kind] = true
-	}
-
 	ids := map[string]bool{}
 	for _, e := range examples.Gallery {
 		require.False(t, ids[e.ID], "the id %q is listed twice", e.ID)
 		ids[e.ID] = true
 
-		require.True(t, kinds[catalog.DatabaseKind(e.DBKind)], "%s: unknown engine %q", e.ID, e.DBKind)
+		require.Regexp(t, `^[a-z0-9-]+/[a-z0-9-]+$`, e.Pack(), "%s: the package of %q", e.ID, e.Test)
 		require.Contains(t, e.Test, "@v", "%s: an example tracks a major line", e.ID)
 	}
 
@@ -100,15 +93,15 @@ func TestGalleryIsWellFormed(t *testing.T) {
 	require.False(t, found)
 }
 
-func TestListNarrowsToAnEngine(t *testing.T) {
+func TestListNarrowsToAPackage(t *testing.T) {
 	t.Parallel()
 
-	var mysql []string
-	for _, e := range examples.List("mysql") {
-		mysql = append(mysql, e.ID)
+	var tpcb []string
+	for _, e := range examples.List("stroppy/postgres-tpcb") {
+		tpcb = append(tpcb, e.ID)
 	}
 
-	require.Equal(t, []string{"tpcb-mysql"}, mysql)
+	require.Equal(t, []string{"tpcb-mysql", "tpcb-cockroach"}, tpcb)
 	require.Len(t, examples.List(""), len(examples.Gallery))
-	require.Empty(t, examples.List("oracle"))
+	require.Empty(t, examples.List("acme/nothing"))
 }

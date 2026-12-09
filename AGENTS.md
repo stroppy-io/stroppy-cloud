@@ -13,10 +13,10 @@ identity — self-hosted Ory Kratos (`deployments/kratos/`). Рабочий до
 | `cmd/stroppy-cloud/` | бинарник сервера: API + встроенная SPA | — |
 | `internal/` | код сервера (домен, api, transport, oas generated) | — |
 | `openapi/parts/` | источник контракта; `make openapi` → `openapi.yaml` → ogen Go + TS-типы | `openapi/README.md` |
-| `pipelines/` | Graphene-пайплайны, отдельный Go-модуль; `pipelines/spec` — RunSpec; `pipelines/pack` — платформа пакетов на Starlark (ABI, хост, проверки, исполнитель, резолвер) | `pipelines/AGENTS.md`, `docs/packs.md` |
-| `packs/` | пакеты-фикстуры: `stroppy/std`, `stroppy/postgres`, `stroppy/postgres-tpcc`, `acme/s3-compat` | `docs/packs.md` |
+| `pipelines/` | Graphene-пайплайны, отдельный Go-модуль; `pipelines/spec` — входы и результаты пайплайнов; `pipelines/pack` — платформа пакетов на Starlark (ABI, хост, проверки, исполнитель, резолвер) | `pipelines/AGENTS.md`, `docs/packs.md` |
+| `packs/` | пакеты `stroppy/*` (движки, сценарии, `std`) и фикстура `acme/s3-compat`; оракул объёма v0.7 | `docs/packs.md` |
 | `internal/domain/packages`, `internal/infrastructure/{executor,blobs}`, `internal/cli` | registry пакетов, пул процессов-исполнителей, блобы по sha256, `stroppy-cloud pack` | `docs/packs.md` |
-| `pipelines/schemas/` | schemapb-схемы форм/конфигов (источник для UI и сервера) | `pipelines/schemas/AGENTS.md` |
+| `pipelines/schemas/` | schemapb-схемы: формы профиля провайдера, вебхука тенанта и входы служебных пайплайнов | `pipelines/schemas/AGENTS.md` |
 | `web/` | SPA: React 19 + Vite + `@grafana/ui` | `web/AGENTS.md` |
 | `deployments/` | Dockerfile, compose | `deployments/README.md` |
 | `docs/` | заметки и перенос знаний из `main-v0` | — |
@@ -28,39 +28,21 @@ identity — self-hosted Ory Kratos (`deployments/kratos/`). Рабочий до
 своей области. Правило меняется — правится там же (документ = текущее
 состояние, не лог).
 
-## Kind базы данных
+## Движки баз данных
 
-Всё, что продукт знает о kind'е, кроме развёртывания, — один файл в
-`internal/domain/dbkind/<kind>.go`: запись каталога (роли, версии,
-протоколы, шаблоны), план машин из параметров, логин клиента, протоколы
-workload, долю набора данных на машину каждой роли (`Plan.DataShare`: по
-умолчанию полная копия на `db` и `db-replica`; распределённые kind'ы делят
-по узлам с учётом копий). Диск данных = рекомендация по объёму × эта доля
-(`library.DataDiskGB`), роль без доли получает диск своего размера. URL подключения строит `dbkind.URL` из плана. Развёртывание —
-рецепт в `internal/domain/compile/recipe_<kind>.go`, регистрация в
-`compile.recipes`. Параметры — схема `pipelines/schemas/dbparams/<kind>.go`.
-
-Протоколы kind'а и скриптов — только те, что stroppy реально тянет
-(драйвер и SQL-диалект есть в `stroppy/workloads/*`, `pkg/driver/*`):
-протоколы kind'а — в `dbkind/<kind>.go`, скрипт × протокол — в
-`catalog/stroppy.go`, опции драйвера × протокол — правила
-`pipelines/schemas/workload`. Валидация теста отказывает в
-несовместимой связке до запуска.
-
-Семейство Greenplum (Greenplum, Greengage, WarehousePG, OpenGPDB, Cloudberry) —
-пять kind'ов с одной формой развёртывания: один `dbkind/mpp.go`, один рецепт
-`compile/recipe_mpp.go`, одна схема параметров на kind и общие `cfg.mpp.*`;
-аналитические движки, сценарии TPC-C/TPC-B им отказаны (`docs/tuning/mpp.md`).
-
-Новый kind = схема + файл в `dbkind` (и строка в `kinds()`) + рецепт +
-значение в enum `DatabaseKind` контракта. Свитчей по kind вне этих мест нет;
-тест `TestEveryDeployableKindHasRecipe` ловит kind без рецепта.
+Сервер не знает kind'ов БД: всё о движке — развёртывание, версии, роли,
+протоколы, тюнинг — живёт в его пакете (`packs/stroppy/<engine>@v0`),
+нагрузки — в пакетах сценариев (`postgres-tpcc`, `postgres-tpcb`, …).
+Новый движок или сценарий = новый пакет или тест в пакете
+(`docs/packs.md`), без правки `internal/`. Семейство Greenplum
+(Greenplum, Greengage, WarehousePG, OpenGPDB, Cloudberry) — общий пакет
+`stroppy/mpp` и тонкий пакет на каждый движок (`docs/tuning/mpp.md`).
 
 ## Словари
 
-Любой набор значений, который сервер отдаёт (kind'ы БД, роли топологии,
-события прогона, причины ожидания в очереди, действия и объекты аудита,
-ключи и группы метрик, квоты и их единицы, уровни логов, причины ошибок), —
+Любой набор значений, который сервер отдаёт (события прогона, причины
+ожидания в очереди, действия и объекты аудита, квоты и их единицы, уровни
+логов, причины ошибок, коды проверок пакетов, отказы платформы), —
 enum в контракте (`openapi/parts/15-vocabularies.yaml` и рядом с полем).
 Доменный список живёт в домене; `internal/api/vocab_test.go` держит его
 равным enum'у. Тексты — только в `web/src/locales`: `web/src/lib/vocab.test.ts`
@@ -72,20 +54,18 @@ enum в контракте (`openapi/parts/15-vocabularies.yaml` и рядом �
 Платформа пакетов на Starlark описана в `docs/packs.md`: язык (`@test`,
 `@stand`, `@source`, `@ui`, `@ctx`), проверки публикации, `packs/`,
 registry, CLI `stroppy-cloud pack new|test|publish`. Ядро не знает
-домена: в `internal/` нет слов `postgres`, `tpcc`, `stroppy-config` вне
-старого пути (он удаляется задачей 1.10). Примитивы объявлены один раз в
+домена: в `internal/` нет слов `postgres`, `tpcc`, `stroppy-config`.
+Прогоны v0.7 остаются в базе как история: список и страница прогона
+показывают их без данных старой модели. Примитивы объявлены один раз в
 `pipelines/pack/abi`; новое значение словаря `PackCheckCode` = правка
 `pipelines/pack/check.Codes`, enum контракта и локалей.
 
 Каждый тест, который запускал v0.7, — пакетный тест. Оракул объёма —
-старый каталог: `internal/domain/compile/parity_matrix_test.go` требует,
-чтобы каждая клетка «kind × протокол × скрипт», которую каталог пускает хотя
-бы на одной версии и топологии, была названа в `workloadTests` (220 клеток,
-247 тестов `packs/stroppy`), чтобы каждый пакет проходил проверки публикации
-без ошибок и чтобы языки пакета называли одни ключи. Новый kind или скрипт
-без пакетного теста и тест вне матрицы падают здесь. Паритет со старым
-компилятором — стенды на каждой версии каталога и каждая нагрузка на каждом
-движке (`docs/packs.md`, «Parity with the old compiler»). Тексты пакетов —
+`packs/testdata/v07-pack-coverage.json`: опись каталога v0.7.71, снятая
+независимо от его компилятора, — 220 клеток «kind × протокол × скрипт» и
+247 тестов `packs/stroppy`. `packs/parity_test.go` требует, чтобы каждая
+клетка была названа, каждый адрес встречался один раз, каждый пакет
+проходил проверки публикации без ошибок и каждый тест загружался. Тексты пакетов —
 на обоих языках обычными словами: название теста — «что на чём»
 (`TPC-B on MariaDB`, «TPC-B на MariaDB»).
 

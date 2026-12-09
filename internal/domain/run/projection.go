@@ -174,7 +174,7 @@ func (e RawEvent) timeline(title, errText string) *Event {
 
 func (st *State) applyMilestone(e RawEvent, m Milestone) Outcome {
 	p := m.Payload
-	ev := &Event{GrapheneID: e.ID, At: e.At, Kind: m.Name, Subject: str(p, "phase", "machine", "container", "segment"), Payload: p}
+	ev := &Event{GrapheneID: e.ID, At: e.At, Kind: m.Name, Subject: str(p, "phase", "machine", "container"), Payload: p}
 	switch m.Name {
 	case "phase.started":
 		ph := Phase(str(p, "phase"))
@@ -211,32 +211,6 @@ func (st *State) applyMilestone(e RawEvent, m Milestone) Outcome {
 		}
 		st.Containers[name] = ContainerState{Role: str(p, "role"), Machine: str(p, "machine"), Status: "ready", ID: str(p, "id")}
 		ev.Title = "Container " + name + " ready"
-		return Outcome{Timeline: ev}
-	case "segment.started":
-		st.segment(str(p, "segment"), func(s *SegmentState) { s.Status = "running"; s.StartedAt = ptr(e.At); s.Script = str(p, "script") })
-		ev.Title = "Segment " + str(p, "segment") + " started"
-		return Outcome{Timeline: ev}
-	case "segment.finished":
-		st.segment(str(p, "segment"), func(s *SegmentState) {
-			s.Status = "completed"
-			s.FinishedAt = ptr(e.At)
-			s.Metrics = floats(p["metrics"])
-		})
-		ev.Title = "Segment " + str(p, "segment") + " finished"
-		return Outcome{Timeline: ev}
-	case "segment.failed":
-		st.segment(str(p, "segment"), func(s *SegmentState) { s.Status = "failed"; s.FinishedAt = ptr(e.At); s.Error = str(p, "error") })
-		ev.Title = "Segment " + str(p, "segment") + " failed"
-		ev.Error = str(p, "error")
-		return Outcome{Timeline: ev}
-	case "baseline.started":
-		st.Baseline = &BaselineState{Status: "running"}
-		ev.Title = "Baseline started"
-		return Outcome{Timeline: ev}
-	case "baseline.finished":
-		ok, _ := p["ok"].(bool) //nolint:errcheck // absent = false
-		st.Baseline = &BaselineState{Status: "completed", OK: ok, Error: str(p, "error")}
-		ev.Title = "Baseline finished"
 		return Outcome{Timeline: ev}
 	case "stand.kept":
 		st.Stand = &StandState{Root: str(p, "root"), Keep: str(p, "keep")}
@@ -326,18 +300,6 @@ func (st *State) phase(id Phase, fn func(*PhaseState)) {
 	st.Phases = append(st.Phases, p)
 }
 
-func (st *State) segment(name string, fn func(*SegmentState)) {
-	for i := range st.Segments {
-		if st.Segments[i].Name == name {
-			fn(&st.Segments[i])
-			return
-		}
-	}
-	s := SegmentState{Name: name, Index: len(st.Segments), Status: "pending"}
-	fn(&s)
-	st.Segments = append(st.Segments, s)
-}
-
 // finishPhases settles what is still open when the run ends. A cancelled
 // run's pipeline reports the phase it was in as failed with the
 // cancellation as the error: that phase was cancelled, not failed.
@@ -360,14 +322,6 @@ func (st *State) finishPhases(status string) {
 			}
 		}
 	}
-	for i := range st.Segments {
-		switch st.Segments[i].Status {
-		case "running":
-			st.Segments[i].Status = status
-		case "pending":
-			st.Segments[i].Status = "skipped"
-		}
-	}
 }
 
 func shortActivity(s string) string {
@@ -384,29 +338,6 @@ func str(p map[string]any, keys ...string) string {
 		}
 	}
 	return ""
-}
-
-func floats(v any) map[string]float64 {
-	m, ok := v.(map[string]any)
-	if !ok {
-		return nil
-	}
-	out := map[string]float64{}
-	for k, x := range m {
-		switch n := x.(type) {
-		case float64:
-			out[k] = n
-		case int64:
-			out[k] = float64(n)
-		case int:
-			out[k] = float64(n)
-		case map[string]any:
-			if val, ok := n["value"].(float64); ok {
-				out[k] = val
-			}
-		}
-	}
-	return out
 }
 
 func ptr(t time.Time) *time.Time { return &t }

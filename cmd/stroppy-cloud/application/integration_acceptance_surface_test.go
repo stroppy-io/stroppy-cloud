@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/stroppy-io/stroppy-cloud/internal/domain/provider"
 )
 
 func TestE2EIdentityHTTP(t *testing.T) {
@@ -14,32 +16,23 @@ func TestE2EIdentityHTTP(t *testing.T) {
 	ownerEmail := "root@example.com"
 	guestEmail := suffix + "@example.com"
 	e := e2eServerWith(t, e2eOptions{DevUsers: []string{"owner=" + ownerEmail, "guest=" + guestEmail}})
-	var public struct {
-		Databases []struct {
-			Kind, Title          string
-			Versions, Topologies []string
+	var providers struct {
+		Data []struct {
+			Kind      string
+			Locations []struct{ ID string }
 		}
-		Providers []string
 	}
-	e.want(e.req(http.MethodGet, "/api/v1/public/catalog", nil, ""), http.StatusOK, &public)
-	if len(public.Databases) != len(e.app.services.Catalog.Databases) || len(public.Providers) != len(e.app.services.Catalog.Providers) {
-		t.Fatal("public catalog omitted entries")
+	e.want(e.req(http.MethodGet, "/api/v1/catalog/providers", nil, "owner"), http.StatusOK, &providers)
+	if len(providers.Data) != len(provider.Catalog()) {
+		t.Fatalf("provider catalog %+v", providers)
 	}
-	for i, d := range e.app.services.Catalog.Databases {
-		p := public.Databases[i]
-		if p.Kind != string(d.Kind) || p.Title != d.Title || len(p.Versions) != len(d.Versions) || len(p.Topologies) != len(d.Topologies) {
-			t.Fatalf("public catalog identity mismatch for %s", d.Kind)
+	for i, p := range provider.Catalog() {
+		if providers.Data[i].Kind != string(p.Kind) || len(providers.Data[i].Locations) != len(p.Locations) {
+			t.Fatalf("provider %s mismatch", p.Kind)
 		}
-		for j, v := range d.Versions {
-			if p.Versions[j] != v.Version {
-				t.Fatal("public version mismatch")
-			}
-		}
-		for j, v := range d.Topologies {
-			if p.Topologies[j] != v.ID {
-				t.Fatal("public topology mismatch")
-			}
-		}
+	}
+	if r := e.req(http.MethodGet, "/api/v1/public/catalog", nil, ""); r.Status != http.StatusNotFound {
+		t.Fatalf("public catalog still served: %d", r.Status)
 	}
 	e.want(e.req(http.MethodGet, "/api/v1/tenants/suggest-name", nil, "owner"), http.StatusOK, nil)
 	e.want(e.req(http.MethodGet, "/api/v1/me", nil, "guest"), http.StatusOK, nil)

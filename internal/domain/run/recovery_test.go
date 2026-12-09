@@ -23,7 +23,6 @@ type recoveryRepo struct {
 	r        Run
 	writeErr error
 	events   map[int64]Event
-	native   *NativeProgress
 }
 
 func (m *recoveryRepo) ByID(context.Context, uuid.UUID) (Run, error) { return m.r, nil }
@@ -59,12 +58,6 @@ func (m *recoveryRepo) SetResult(_ context.Context, _ uuid.UUID, raw json.RawMes
 
 func (m *recoveryRepo) SetKeep(_ context.Context, _ uuid.UUID, kept bool, until *time.Time) error {
 	m.r.StandKept, m.r.KeepUntil = kept, until
-	return nil
-}
-
-func (m *recoveryRepo) SetNativeProgress(_ context.Context, _ uuid.UUID, np *NativeProgress) error {
-	m.native = np
-	m.r.Summary.NativeProgress = np
 	return nil
 }
 
@@ -123,6 +116,9 @@ func recoveryFixture() (*recoveryRepo, *recoveryGraphene, *Projector) {
 	g := &recoveryGraphene{status: "completed", raw: json.RawMessage(`{"summary":{"tps":123},"metrics":{"count":{"value":9007199254740993}}}`), events: []RawEvent{{ID: 1, Kind: "run-started", At: now}, {ID: 2, Kind: "run-completed", At: now.Add(time.Second)}}}
 	log := xlog.NewConsole(xlog.WithWriter(io.Discard))
 	p := NewProjector(repo, g, nil, func(ctx context.Context, _ string) context.Context { return ctx }, log)
+	// Every run is a package run.
+	repo.r.Snapshot.Pack = &PackSnapshot{}
+	p.WithPackAdmission(&PackAdmission{pipeline: g, results: g})
 	return repo, g, p
 }
 
@@ -135,18 +131,10 @@ func (g *recoveryGraphene) StartPackRun(ctx context.Context, id, image string, p
 	return g.StartRun(ctx, id, image, params, labels)
 }
 
-func packRecoveryFixture() (*recoveryRepo, *recoveryGraphene, *Projector) {
-	repo, g, p := recoveryFixture()
-	repo.r.Snapshot.Pack = &PackSnapshot{}
-	p.WithPackAdmission(&PackAdmission{pipeline: g, results: g})
-
-	return repo, g, p
-}
-
 func TestRecoveryResultBeforeTerminal(t *testing.T) {
 	for _, fault := range []string{"rpc", "database"} {
 		t.Run(fault, func(t *testing.T) {
-			repo, g, p := packRecoveryFixture()
+			repo, g, p := recoveryFixture()
 			if fault == "rpc" {
 				g.closeErr = errOutage
 			} else {
@@ -170,7 +158,7 @@ func TestRecoveryResultBeforeTerminal(t *testing.T) {
 }
 
 func TestRecoverySubmissionSameIdentity(t *testing.T) {
-	repo, g, p := packRecoveryFixture()
+	repo, g, p := recoveryFixture()
 	g.startErr = errOutage
 	p.follow(context.Background(), Live{ID: repo.r.ID})
 	if repo.r.Status != StatusPending {
@@ -183,12 +171,13 @@ func TestRecoverySubmissionSameIdentity(t *testing.T) {
 	}
 }
 
+// A run of the old path left in the store is observed, never submitted:
+// only a package run has a submission.
 func TestRecoveryDoesNotSubmitAnArchivedRun(t *testing.T) {
 	t.Parallel()
 
 	repo, g, p := recoveryFixture()
-	id := uuid.New()
-	repo.r.SuiteRunID, repo.r.GrapheneRunID = &id, id.String()+"-a"
+	repo.r.Snapshot.Pack = nil
 	p.follow(context.Background(), Live{ID: repo.r.ID})
 	if g.starts != 0 || repo.r.Status != StatusCompleted {
 		t.Fatal("the projector must observe an existing execution without submitting an archived run")
@@ -196,7 +185,7 @@ func TestRecoveryDoesNotSubmitAnArchivedRun(t *testing.T) {
 }
 
 func TestRecoveryLeavesQueuedRunToTheQueue(t *testing.T) {
-	repo, g, p := packRecoveryFixture()
+	repo, g, p := recoveryFixture()
 	repo.r.AdmittedAt = nil
 	p.follow(context.Background(), Live{ID: repo.r.ID})
 	if g.starts != 0 || repo.r.Status != StatusPending {
@@ -240,7 +229,7 @@ func TestRecoveryKeepUsesRemoteDeadline(t *testing.T) {
 }
 
 func TestRecoveryOldMissingIdentityIsNotRelaunched(t *testing.T) {
-	repo, g, p := packRecoveryFixture()
+	repo, g, p := recoveryFixture()
 	long := time.Now().Add(-48 * time.Hour)
 	repo.r.CreatedAt, repo.r.AdmittedAt = long, &long
 	g.statusErr = ErrRemoteNotFound
@@ -251,7 +240,7 @@ func TestRecoveryOldMissingIdentityIsNotRelaunched(t *testing.T) {
 }
 
 func TestRecoveryLongQueuedRunStartsOnAdmission(t *testing.T) {
-	repo, g, p := packRecoveryFixture()
+	repo, g, p := recoveryFixture()
 	repo.r.CreatedAt = time.Now().Add(-48 * time.Hour)
 	g.statusErr = ErrRemoteNotFound
 	p.follow(context.Background(), Live{ID: repo.r.ID})
@@ -284,7 +273,7 @@ func TestSubmitSendsCanonicalParams(t *testing.T) {
 // (stroppy-cloud lost a completed TPC-DS run this way).
 func TestRecoverySubmissionConflictFollowsTheRun(t *testing.T) {
 	t.Parallel()
-	repo, g, p := packRecoveryFixture()
+	repo, g, p := recoveryFixture()
 	g.startErr = ErrStartConflict
 	p.follow(context.Background(), Live{ID: repo.r.ID})
 	if repo.r.Status != StatusCompleted || string(repo.r.Result) != string(g.raw) {

@@ -50,19 +50,14 @@ type (
 
 // Milestones (the `name` of an entity-note).
 const (
-	PhaseStarted     = events.PhaseStarted
-	PhaseFinished    = events.PhaseFinished
-	PhaseFailed      = events.PhaseFailed
-	MachineReady     = events.MachineReady
-	ContainerReady   = events.ContainerReady
-	SegmentStarted   = events.SegmentStarted
-	SegmentFinished  = events.SegmentFinished
-	SegmentFailed    = events.SegmentFailed
-	BaselineStarted  = events.BaselineStarted
-	BaselineFinished = events.BaselineFinished
-	StandKept        = events.StandKept
-	ResultPublished  = events.ResultPublished
-	NetworkChecked   = events.NetworkChecked
+	PhaseStarted    = events.PhaseStarted
+	PhaseFinished   = events.PhaseFinished
+	PhaseFailed     = events.PhaseFailed
+	MachineReady    = events.MachineReady
+	ContainerReady  = events.ContainerReady
+	StandKept       = events.StandKept
+	ResultPublished = events.ResultPublished
+	NetworkChecked  = events.NetworkChecked
 )
 
 // NetOutcomes is every outcome of a connectivity-check path (the

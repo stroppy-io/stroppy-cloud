@@ -28,7 +28,6 @@ type Projector struct {
 	publisher Publisher
 	scope     func(ctx context.Context, namespace string) context.Context
 	log       *xlog.Logger
-	telemetry Telemetry
 	onFinish  func()
 	window    time.Duration
 	grace     time.Duration
@@ -59,24 +58,6 @@ func NewProjector(repo Repository, g Graphene, publisher Publisher, scope func(c
 		repo: repo, graphene: g, publisher: publisher, scope: scope, log: log, window: followWindow, grace: followGrace,
 		active: map[uuid.UUID]struct{}{}, released: map[uuid.UUID]time.Time{},
 	}
-}
-
-// Telemetry reads a run's workload throughput from the metric store
-// (observe.Service); nil disables the stored series.
-type Telemetry interface {
-	// QPSSeries samples queries per second over [from, to] at step. An
-	// empty answer means the store has no such series.
-	QPSSeries(ctx context.Context, r Run, from, to time.Time, step time.Duration) ([]Point, error)
-	// Progress samples stroppy's own workload progress; false when the store
-	// has no progress series for the run.
-	Progress(ctx context.Context, r Run) (NativeProgress, bool)
-}
-
-// WithTelemetry connects the metric store the finish path samples the
-// throughput series from.
-func (p *Projector) WithTelemetry(t Telemetry) *Projector {
-	p.telemetry = t
-	return p
 }
 
 // Run ticks until ctx ends, then waits for the followers.
@@ -215,7 +196,6 @@ func (p *Projector) follow(ctx context.Context, l Live) {
 		}
 	}
 	state, status, lastID := r.State, r.Status, r.LastEventID
-	curPhase := r.Phase
 	finished := false
 	stream, stopStream := context.WithTimeout(sctx, p.window)
 	defer stopStream()
@@ -263,7 +243,6 @@ func (p *Projector) follow(ctx context.Context, l Live) {
 				return err
 			}
 			status = out.Status
-			curPhase = phase
 		}
 		if out.Finished {
 			finished = true
@@ -277,11 +256,6 @@ func (p *Projector) follow(ctx context.Context, l Live) {
 		// A suite cell the pipeline has not started yet answers not_found:
 		// the next tick retries.
 		p.log.Debug("projector: events", xlog.String("run", r.ID.String()), xlog.Error("error", err))
-	}
-	// The window ends by closing the stream (stream.Err() is its deadline),
-	// so sample progress before that return: a live workload shows real work.
-	if !finished && status == StatusRunning && curPhase == PhaseWorkload {
-		p.sampleProgress(ctx, sctx, r)
 	}
 	if finished || stream.Err() != nil {
 		return
@@ -300,23 +274,6 @@ func (p *Projector) follow(ctx context.Context, l Live) {
 		}
 		r.State = state
 		p.finish(ctx, sctx, r, final, reason, time.Now().UTC())
-	}
-}
-
-// sampleProgress stores stroppy's own workload progress for a live run so
-// the API and the live stream show real work, not an elapsed-time guess.
-func (p *Projector) sampleProgress(ctx, sctx context.Context, r Run) {
-	if p.telemetry == nil {
-		return
-	}
-	cctx, cancel := context.WithTimeout(sctx, qpsSeriesTimeout)
-	defer cancel()
-	np, ok := p.telemetry.Progress(cctx, r)
-	if !ok {
-		return
-	}
-	if err := p.repo.SetNativeProgress(ctx, r.ID, &np); err != nil {
-		p.log.Warn("projector: native progress", xlog.String("run", r.ID.String()), xlog.Error("error", err))
 	}
 }
 
@@ -380,33 +337,10 @@ func (p *Projector) finish(ctx, sctx context.Context, r Run, status Status, reas
 
 			return
 		}
-	case len(raw) == 0:
-		// Nothing was collected (the run died before its first phase).
-		p.log.Debug("projector: no result", xlog.String("run", r.ID.String()), xlog.String("failure", failure))
 	default:
-		var res spec.Result
-		if err := json.Unmarshal(raw, &res); err != nil {
-			p.log.Warn("projector: decode result", xlog.String("run", r.ID.String()), xlog.Error("error", err))
-			return
-		} else {
-			summary := r.Summary
-			if status == StatusCompleted {
-				summary.ProgressPct = 100
-			}
-			summary.Headline, summary.HeadlineRev = ResultHeadline(res), HeadlineRev
-			if series, ok := p.qpsSeries(ctx, r, at); ok {
-				summary.QPSSeries = series
-			}
-			var tps *float64
-			if status == StatusCompleted && res.Summary.TPS > 0 {
-				v := res.Summary.TPS
-				tps = &v
-			}
-			if err := p.repo.SetResult(ctx, r.ID, raw, summary, tps); err != nil {
-				p.log.Warn("projector: store result", xlog.String("run", r.ID.String()), xlog.Error("error", err))
-				return
-			}
-		}
+		// A run of the old path, or one that died before its first phase:
+		// nothing to record.
+		p.log.Debug("projector: no result", xlog.String("run", r.ID.String()), xlog.String("failure", failure))
 	}
 	// The stand is kept when the pipeline says so (stand.kept), not
 	// because keep was asked: a failed run tears everything down.
@@ -448,37 +382,9 @@ func (p *Projector) finish(ctx, sctx context.Context, r Run, status Status, reas
 	if err != nil {
 		cur = r
 	}
-	payload := map[string]any{"id": cur.ID, "name": cur.Name, "status": status, "status_reason": reason, "summary": cur.Summary, "test_id": cur.TestID, "suite_run_id": cur.SuiteRunID, "tps": cur.TPS}
+	payload := map[string]any{"id": cur.ID, "name": cur.Name, "status": status, "status_reason": reason, "summary": cur.Summary, "suite_run_id": cur.SuiteRunID, "tps": cur.TPS}
 	_ = p.publisher.Publish(ctx, r.TenantID, event, payload) //nolint:errcheck // delivery is best-effort
 }
-
-// qpsSeries samples the run's throughput for the list sparkline. A store
-// failure never fails finalization: ok is false and the startup backfill
-// retries later.
-func (p *Projector) qpsSeries(ctx context.Context, r Run, end time.Time) ([]Point, bool) {
-	if p.telemetry == nil {
-		return nil, false
-	}
-	from, to, step, ok := SeriesWindow(r, end)
-	if !ok {
-		return nil, false
-	}
-	// Bounded apart from the follower's budget: a slow store must not
-	// starve the writes that finalize the run.
-	ctx, cancel := context.WithTimeout(ctx, qpsSeriesTimeout)
-	defer cancel()
-	series, err := p.telemetry.QPSSeries(ctx, r, from, to, step)
-	if err != nil {
-		p.log.Warn("projector: qps series", xlog.String("run", r.ID.String()), xlog.Error("error", err))
-		return nil, false
-	}
-	if series == nil {
-		series = []Point{}
-	}
-	return series, true
-}
-
-const qpsSeriesTimeout = 10 * time.Second
 
 func (p *Projector) finishPack(ctx, sctx context.Context, row *Run, status Status, raw json.RawMessage) error {
 	var result spec.PackResult

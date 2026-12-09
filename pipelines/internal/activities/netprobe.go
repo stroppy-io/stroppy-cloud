@@ -176,10 +176,6 @@ func ClassifyDialText(s string) NetOutcome {
 	return NetOther
 }
 
-// EndpointAddress is the host:port of a workload URL ("" when the URL
-// names none).
-func EndpointAddress(endpoint string) string { return endpointAddress(endpoint) }
-
 // netSnapshotDir is the workspace-relative directory of snapshots.
 const netSnapshotDir = "netdiag"
 

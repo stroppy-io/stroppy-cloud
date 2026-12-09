@@ -16,7 +16,6 @@ import (
 
 	schemapb "github.com/gopherex/schemapb/go/schemapb"
 
-	"github.com/stroppy-io/stroppy-cloud/internal/domain/catalog"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/errs"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/schemas"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/spec"
@@ -38,68 +37,39 @@ var shared = sync.OnceValue(func() *Registry {
 	return &Registry{byID: schemas.ByID(), engines: map[string]*schemapb.Engine{}}
 })
 
-// IDs lists the registered ids.
-func (r *Registry) IDs() []string {
-	out := make([]string, 0, len(r.byID))
+// Info is one registered schema in the listing.
+type Info struct {
+	ID          string
+	Namespace   string
+	Name        string
+	Version     string
+	Description string
+}
+
+// List is the schema listing by id, optionally of one namespace.
+func (r *Registry) List(namespace string) []Info {
+	ids := make([]string, 0, len(r.byID))
 	for id := range r.byID {
-		out = append(out, id)
+		if namespace == "" || strings.HasPrefix(id, namespace+".") {
+			ids = append(ids, id)
+		}
+	}
+	sort.Strings(ids)
+
+	out := make([]Info, 0, len(ids))
+	for _, id := range ids {
+		out = append(out, r.info(id))
 	}
 	return out
 }
 
-// Info describes a schema for the listing.
-func (r *Registry) Info(id string) (catalog.SchemaInfo, bool) {
-	s, ok := r.byID[id]
-	if !ok {
-		return catalog.SchemaInfo{}, false
-	}
-	info := catalog.SchemaInfo{
+// info describes a registered schema.
+func (r *Registry) info(id string) Info {
+	s := r.byID[id]
+	return Info{
 		ID: id, Namespace: s.GetId().GetNamespace(), Name: s.GetId().GetName(), Version: s.GetId().GetVersion(),
-		Description: s.GetDescription(), Templates: []string{},
+		Description: s.GetDescription(),
 	}
-	for name := range s.GetTemplates() {
-		info.Templates = append(info.Templates, name)
-	}
-	sort.Strings(info.Templates)
-	return info, true
-}
-
-// Render renders a value through a named template of the schema (config
-// files). The value is baked first.
-func (r *Registry) Render(_ context.Context, id, template string, value json.RawMessage) (string, error) {
-	e, err := r.engine(id)
-	if err != nil {
-		return "", err
-	}
-	generic := map[string]any{}
-	if len(value) > 0 {
-		generic, err = spec.DecodeObject(value)
-		if err != nil || generic == nil {
-			return "", errs.Invalid("value is not a JSON object").Because("value_is_not_a_json_object")
-		}
-	}
-	baked, res, err := e.Bake(generic)
-	if err != nil {
-		return "", errs.Wrap(errs.CodeInvalid, "value cannot be baked", err)
-	}
-	if res.Blocking() {
-		return "", &errs.Error{Code: errs.CodeValidation, Detail: "value does not fit " + id, Validation: res}
-	}
-	if template == "" {
-		for name := range e.Schema().GetTemplates() {
-			if template == "" || name < template {
-				template = name
-			}
-		}
-	}
-	if template == "" {
-		return "", errs.Invalid("schema has no templates").Because("schema_has_no_templates")
-	}
-	out, err := baked.Render(schemapb.TemplateName(template))
-	if err != nil {
-		return "", errs.Wrap(errs.CodeInvalid, "render", err)
-	}
-	return out, nil
 }
 
 // Schema returns a schema by id. An unversioned id (`db.postgres.params`)
@@ -234,24 +204,6 @@ func (r *Registry) Validate(_ context.Context, id string, value json.RawMessage)
 		}
 	}
 	return e.Validate(generic), nil
-}
-
-// MaskSecrets replaces the values of the schema's secret fields (at any
-// depth) with "***"; unknown ids mask nothing.
-func (r *Registry) MaskSecrets(id string, value json.RawMessage) json.RawMessage {
-	sch, ok := r.Schema(id)
-	if !ok || len(value) == 0 {
-		return value
-	}
-	v, err := spec.DecodeObject(value)
-	if err != nil {
-		return value
-	}
-	out, err := json.Marshal(maskFields(sch.GetFields(), v))
-	if err != nil {
-		return value
-	}
-	return out
 }
 
 func maskFields(fields []*schemapb.Schema_Field, v any) any {

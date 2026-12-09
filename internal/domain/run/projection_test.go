@@ -52,7 +52,7 @@ func TestPackStepProjectionKeepsRepeatedWindows(t *testing.T) {
 func TestProjectionKeepsObservedAttemptOnCompletion(t *testing.T) {
 	t.Parallel()
 
-	st := run.NewState(nil, nil)
+	st := run.NewState()
 	st.Apply(run.StatusRunning, note(1, "phase.started", map[string]any{"phase": "workload"}))
 	st.Apply(run.StatusRunning, run.RawEvent{
 		ID: 2, At: time.Unix(2, 0), Kind: "activity-scheduled", Subject: "qa.activity.retry", ActivityID: "5",
@@ -85,7 +85,7 @@ func TestProjectionKeepsObservedAttemptOnCompletion(t *testing.T) {
 }
 
 func TestProjectionHappyPath(t *testing.T) {
-	st := run.NewState([]run.MachineSnapshot{{Name: "db-1", Role: "db"}, {Name: "runner-1", Role: "runner"}}, []string{"main"})
+	st := run.NewState()
 	status := run.StatusPending
 	apply := func(e run.RawEvent) run.Outcome {
 		o := st.Apply(status, e)
@@ -107,11 +107,9 @@ func TestProjectionHappyPath(t *testing.T) {
 	apply(note(8, "container.ready", map[string]any{"container": "postgres", "role": "db", "machine": "db-1", "id": "abc"}))
 	apply(note(9, "phase.finished", map[string]any{"phase": "deploying"}))
 	apply(note(10, "phase.started", map[string]any{"phase": "workload"}))
-	apply(note(11, "segment.started", map[string]any{"segment": "main", "index": 0, "script": "tpcc/tx"}))
-	if st.Progress(run.PhaseWorkload) != 40 || st.CurrentSegment() != "main" {
-		t.Fatalf("progress %v segment %q", st.Progress(run.PhaseWorkload), st.CurrentSegment())
+	if st.Progress(run.PhaseWorkload) != 40 {
+		t.Fatalf("progress %v", st.Progress(run.PhaseWorkload))
 	}
-	apply(note(12, "segment.finished", map[string]any{"segment": "main", "status": "completed", "metrics": map[string]any{"tps": 1234.5, "latency_p99_ms": map[string]any{"value": 12.0}}}))
 	apply(note(13, "phase.finished", map[string]any{"phase": "workload"}))
 	o := apply(note(14, "result.published", map[string]any{"segments": 1}))
 	if !o.ResultReady {
@@ -124,9 +122,6 @@ func TestProjectionHappyPath(t *testing.T) {
 	if st.Machines["db-1"].PrivateIP != "10.0.0.5" || st.Machines["db-1"].Status != "ready" || st.Containers["postgres"].Status != "ready" {
 		t.Fatalf("state %+v", st)
 	}
-	if st.Segments[0].Metrics["tps"] != 1234.5 || st.Segments[0].Metrics["latency_p99_ms"] != 12 {
-		t.Fatalf("metrics %+v", st.Segments[0].Metrics)
-	}
 	if len(st.Phases[0].Steps) != 1 || st.Phases[0].Steps[0].Status != "completed" || st.Phases[0].Steps[0].Title != "ensure-config" {
 		t.Fatalf("steps %+v", st.Phases[0].Steps)
 	}
@@ -138,15 +133,20 @@ func TestProjectionHappyPath(t *testing.T) {
 }
 
 func TestProjectionFailureSettlesPhases(t *testing.T) {
-	st := run.NewState(nil, []string{"a", "b"})
+	st := run.NewState()
 	st.Apply(run.StatusRunning, note(1, "phase.started", map[string]any{"phase": "workload"}))
-	st.Apply(run.StatusRunning, note(2, "segment.started", map[string]any{"segment": "a"}))
 	o := st.Apply(run.StatusRunning, run.RawEvent{ID: 3, At: time.Unix(3, 0), Kind: "run-failed", Error: "boom"})
 	if o.Status != run.StatusFailed || o.Reason != "boom" {
 		t.Fatalf("outcome %+v", o)
 	}
-	if st.Segments[0].Status != "failed" || st.Segments[1].Status != "skipped" {
-		t.Fatalf("segments %+v", st.Segments)
+	for _, p := range st.Phases {
+		want := "skipped"
+		if p.ID == run.PhaseWorkload {
+			want = "failed"
+		}
+		if p.Status != want {
+			t.Fatalf("phase %s is %s, want %s", p.ID, p.Status, want)
+		}
 	}
 }
 

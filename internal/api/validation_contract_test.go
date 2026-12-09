@@ -27,7 +27,7 @@ func TestStructuredValidationReachesProblem(t *testing.T) {
 		{Scope: "run_spec", Path: "workload.segments", Code: "capacity_unknown", Severity: "WARNING", Message: "custom SQL has unknown volume"},
 	}
 	h := &Handler{}
-	p := h.NewError(t.Context(), fmt.Errorf("wrapped: %w", spec.ResourceErrors(findings)))
+	p := h.NewError(t.Context(), fmt.Errorf("wrapped: %w", &spec.ValidationError{Issues: findings}))
 	if p.StatusCode != 422 || len(p.Response.Validation.Value.Errors) != 2 {
 		t.Fatalf("lost validation: %+v", p.Response)
 	}

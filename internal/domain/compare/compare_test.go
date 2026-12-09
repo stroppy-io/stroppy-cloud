@@ -84,14 +84,14 @@ func TestBuild(t *testing.T) {
 	}
 }
 
-func TestPackageComparisonIgnoresLegacyHeadline(t *testing.T) {
+// A run without the measure is a missing cell, not a zero.
+func TestPackageComparisonMarksMissingMeasure(t *testing.T) {
 	t.Parallel()
 
 	base := run.Run{ID: uuid.New(), Summary: run.Summary{
-		Headline:        map[string]float64{"legacy_only": 90},
 		PackageMeasures: map[string]run.PackMeasureResult{"score": {Value: 10, Better: "lower", Unit: "ms"}},
 	}}
-	other := run.Run{ID: uuid.New(), Summary: run.Summary{Headline: map[string]float64{"score": 5}}}
+	other := run.Run{ID: uuid.New()}
 	out := compare.Build([]run.Run{base, other}, compare.Request{})
 	require.Len(t, out.Metrics, 1)
 	require.Equal(t, "score", out.Metrics[0].Metric.Key)

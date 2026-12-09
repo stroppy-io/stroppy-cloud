@@ -17,8 +17,6 @@ var EventKinds = []string{
 	activityStarted, activityFailed, activityTimedOut,
 	"phase.started", "phase.finished", "phase.failed",
 	"machine.ready", "container.ready",
-	"segment.started", "segment.finished", "segment.failed",
-	"baseline.started", "baseline.finished",
 	"stand.kept", "result.published", "network.checked",
 }
 

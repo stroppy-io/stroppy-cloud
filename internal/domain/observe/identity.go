@@ -137,16 +137,6 @@ func (id identities) enrich(l *LogLine) {
 	}
 }
 
-// series fills a series' machine and role from its agent.
-func (id identities) series(s *Series) {
-	if m, ok := id.machineOf[s.Machine]; ok {
-		s.Machine = m
-	}
-	if s.Role == "" {
-		s.Role = id.roleOf[s.Machine]
-	}
-}
-
 // facets turns agent/entity facets into machine, role and container ones.
 func (id identities) facets(raw []run.Facet) []run.Facet {
 	out := []run.Facet{}

@@ -378,25 +378,6 @@ func (l *Logs) Facets(ctx context.Context, scope observe.Scope, start, end time.
 // none for OTLP's UNSPECIFIED or a severity that names no level.
 func logLevel(severity string) string { return observe.LogLevel(severity) }
 
-func (m *Metrics) Query(ctx context.Context, q observe.MetricQuery) ([]observe.Series, []error, error) {
-	var out []observe.Series
-	var failures []error
-	for _, def := range q.Metrics {
-		raw, err := m.Raw(ctx, q.Scope, observe.KeyExpr(def, q.Scope), q.Start, q.End, q.Step)
-		if err != nil {
-			failures = append(failures, fmt.Errorf("%s: %w", def.Key, err))
-			continue
-		}
-		series, err := seriesOf(raw, def.Key, def.Title, def.Unit)
-		if err != nil {
-			failures = append(failures, fmt.Errorf("%s: %w", def.Key, err))
-			continue
-		}
-		out = append(out, series...)
-	}
-	return out, failures, nil
-}
-
 func (m *Metrics) Raw(ctx context.Context, scope observe.Scope, query string, start, end time.Time, step time.Duration) (json.RawMessage, error) {
 	if scope.Namespace == "" || scope.Run == "" {
 		return nil, errs.Invalid("telemetry requires a run scope").Because("telemetry_requires_a_run_scope")

@@ -19,11 +19,9 @@ type State struct {
 	Phases       []PhaseState              `json:"phases"`
 	Machines     map[string]MachineState   `json:"machines,omitempty"`
 	Containers   map[string]ContainerState `json:"containers,omitempty"`
-	Segments     []SegmentState            `json:"segments,omitempty"`
 	PackSteps    []spec.StepWindow         `json:"pack_steps,omitempty"`
 	PackProgress PackStepProgress          `json:"pack_progress,omitzero"`
 	PackAlerts   []spec.AlertHit           `json:"pack_alerts,omitempty"`
-	Baseline     *BaselineState            `json:"baseline,omitempty"`
 	// Connectivity is the latest connectivity check of the machines.
 	Connectivity *ConnectivityState `json:"connectivity,omitempty"`
 	Pending      *PendingActivity   `json:"pending,omitempty"`
@@ -95,25 +93,6 @@ type ContainerState struct {
 	ID      string `json:"id,omitempty"`
 }
 
-// SegmentState is one workload segment.
-type SegmentState struct {
-	Name       string             `json:"name"`
-	Index      int                `json:"index"`
-	Script     string             `json:"script,omitempty"`
-	Status     string             `json:"status"` // pending|running|completed|failed|skipped|cancelled
-	StartedAt  *time.Time         `json:"started_at,omitempty"`
-	FinishedAt *time.Time         `json:"finished_at,omitempty"`
-	Error      string             `json:"error,omitempty"`
-	Metrics    map[string]float64 `json:"metrics,omitempty"`
-}
-
-// BaselineState is the runner baseline.
-type BaselineState struct {
-	Status string `json:"status"`
-	OK     bool   `json:"ok"`
-	Error  string `json:"error,omitempty"`
-}
-
 // PendingActivity is what the run is stuck on.
 type PendingActivity struct {
 	Activity    string    `json:"activity"`
@@ -124,7 +103,7 @@ type PendingActivity struct {
 
 // NewState seeds the phases from the spec so the UI has a skeleton before
 // the first event.
-func NewState(machines []MachineSnapshot, segments []string) State {
+func NewState() State {
 	st := State{Phases: make([]PhaseState, 0, len(PhaseOrder)), Machines: map[string]MachineState{}, ObservedAt: time.Now().UTC()}
 	for _, p := range PhaseOrder {
 		if p == PhaseQueued || p == PhaseDone {
@@ -132,39 +111,13 @@ func NewState(machines []MachineSnapshot, segments []string) State {
 		}
 		st.Phases = append(st.Phases, PhaseState{ID: p, Status: "pending"})
 	}
-	for _, m := range machines {
-		st.Machines[m.Name] = MachineState{Role: m.Role, Status: "pending", Presence: "offline"}
-	}
-	for i, s := range segments {
-		st.Segments = append(st.Segments, SegmentState{Name: s, Index: i, Status: "pending"})
-	}
 	return st
 }
 
-// Progress is the 0..100 estimate from the phase and segments.
+// Progress is the 0..100 estimate from the phase.
 func (st *State) Progress(phase Phase) float64 {
 	weights := map[Phase]float64{PhaseQueued: 0, PhaseProvisioning: 10, PhaseDeploying: 30, PhaseWorkload: 40, PhaseCollecting: 90, PhaseTeardown: 95, PhaseDone: 100}
-	base := weights[phase]
-	if phase == PhaseWorkload && len(st.Segments) > 0 {
-		done := 0
-		for _, s := range st.Segments {
-			if s.Status == "completed" || s.Status == "failed" || s.Status == "skipped" {
-				done++
-			}
-		}
-		base += 50 * float64(done) / float64(len(st.Segments))
-	}
-	return base
-}
-
-// CurrentSegment is the running segment's name.
-func (st *State) CurrentSegment() string {
-	for _, s := range st.Segments {
-		if s.Status == "running" {
-			return s.Name
-		}
-	}
-	return ""
+	return weights[phase]
 }
 
 // JSON renders the state.

@@ -42,10 +42,6 @@ func TestLayers(t *testing.T) {
 			t.Errorf("layer %d = %s, want %s", i, got, want[i])
 		}
 	}
-	order, _ := Order(nodes)
-	if got := names(order); got != "etcd,pg-2,pg-1,haproxy,exporter" {
-		t.Errorf("order = %s", got)
-	}
 }
 
 func TestLayersErrors(t *testing.T) {
@@ -60,16 +56,6 @@ func TestLayersErrors(t *testing.T) {
 	}
 	if layers, err := Layers([]n{}); err != nil || len(layers) != 0 {
 		t.Errorf("empty input: %v %v", layers, err)
-	}
-}
-
-func TestGroupBy(t *testing.T) {
-	keys, groups := GroupBy([]string{"db-1", "runner-1", "db-2"}, func(s string) string { return strings.Split(s, "-")[0] })
-	if strings.Join(keys, ",") != "db,runner" {
-		t.Errorf("keys = %v", keys)
-	}
-	if len(groups["db"]) != 2 || groups["db"][1] != "db-2" {
-		t.Errorf("groups = %v", groups)
 	}
 }
 

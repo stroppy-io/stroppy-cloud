@@ -15,7 +15,6 @@ import (
 
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/errs"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/packpages"
-	"github.com/stroppy-io/stroppy-cloud/internal/domain/run"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/share"
 	"github.com/stroppy-io/stroppy-cloud/internal/oas"
 )
@@ -262,10 +261,7 @@ func (h *Handler) RevokeShare(ctx context.Context, params oas.RevokeShareParams)
 func sharedRunOf(source *share.SharedRun) (oas.SharedRun, error) {
 	out := oas.SharedRun{
 		Name: source.Name, Status: oas.RunStatus(source.Status), Summary: summaryOf(source.Summary),
-		Result: resultOf(source.Result), Timeline: make([]oas.RunEvent, 0, len(source.Timeline)),
-		Machines: make([]oas.RunMachine, 0, len(source.Machines)), WorkloadSegments: []oas.SharedRunWorkloadSegmentsItem{},
-		Database: oas.NewOptSharedRunDatabase(sharedDatabaseOf(source.Database)),
-		Workload: oas.NewOptSharedRunWorkload(sharedWorkloadOf(source.Workload)),
+		Timeline: make([]oas.RunEvent, 0, len(source.Timeline)),
 	}
 
 	if source.StartedAt != nil {
@@ -286,20 +282,6 @@ func sharedRunOf(source *share.SharedRun) (oas.SharedRun, error) {
 		}
 	}
 
-	for i := range source.Machines {
-		out.Machines = append(out.Machines, machineOf(source.Machines[i]))
-	}
-
-	if tuning, ok := tuningOf(source.Tuning); ok {
-		out.Tuning = oas.NewOptRunTuning(tuning)
-	}
-
-	out.WorkloadSegments = sharedSegmentsOf(source.Segments)
-
-	if len(source.Configs) > 0 {
-		out.Configs = oas.NewOptSharedRunConfigs(sharedConfigsOf(source.Configs))
-	}
-
 	if source.Pack != nil {
 		pack, err := packOf(source.Pack)
 		if err != nil {
@@ -310,74 +292,6 @@ func sharedRunOf(source *share.SharedRun) (oas.SharedRun, error) {
 	}
 
 	return out, nil
-}
-
-// sharedDatabaseOf carries the database part without its external DSNs.
-func sharedDatabaseOf(database share.SharedDatabase) oas.SharedRunDatabase {
-	out := oas.SharedRunDatabase{}
-	if database.Kind != "" {
-		out.Kind = oas.NewOptDatabaseKind(oas.DatabaseKind(database.Kind))
-	}
-
-	if database.Version != "" {
-		out.Version = oas.NewOptString(database.Version)
-	}
-
-	if database.Image != "" {
-		out.Image = oas.NewOptString(database.Image)
-	}
-
-	if len(database.Params) > 0 {
-		out.Params = oas.NewOptSchemaValue(schemaValueOf(database.Params))
-	}
-
-	return out
-}
-
-// sharedWorkloadOf carries the workload part.
-func sharedWorkloadOf(workload share.SharedWorkload) oas.SharedRunWorkload {
-	out := oas.SharedRunWorkload{Segments: segmentsTo(workload.Segments)}
-	if workload.StroppyVersion != "" {
-		out.StroppyVersion = oas.NewOptString(workload.StroppyVersion)
-	}
-
-	if workload.Protocol != "" {
-		out.Protocol = oas.NewOptProtocol(oas.Protocol(workload.Protocol))
-	}
-
-	return out
-}
-
-// sharedSegmentsOf are the segments of the workload with their windows.
-func sharedSegmentsOf(segments []run.SegmentState) []oas.SharedRunWorkloadSegmentsItem {
-	out := make([]oas.SharedRunWorkloadSegmentsItem, 0, len(segments))
-
-	for i := range segments {
-		segment := &segments[i]
-
-		item := oas.SharedRunWorkloadSegmentsItem{Name: oas.NewOptString(segment.Name)}
-		if segment.StartedAt != nil {
-			item.StartedAt = oas.NewOptDateTime(*segment.StartedAt)
-		}
-
-		if segment.FinishedAt != nil {
-			item.FinishedAt = oas.NewOptDateTime(*segment.FinishedAt)
-		}
-
-		out = append(out, item)
-	}
-
-	return out
-}
-
-// sharedConfigsOf are the rendered configs by role and file.
-func sharedConfigsOf(configs map[string]map[string]string) oas.SharedRunConfigs {
-	out := oas.SharedRunConfigs{}
-	for role, byID := range configs {
-		out[role] = oas.SharedRunConfigsItem(byID)
-	}
-
-	return out
 }
 
 // packOf carries a package run's publication into the contract.
@@ -511,19 +425,6 @@ func (h *Handler) GetPublicShare(ctx context.Context, params oas.GetPublicShareP
 	return &oas.ShareSnapshotHeaders{XRobotsTag: oas.NewOptString("noindex"), Response: snapshot}, nil
 }
 
-// GetPublicShareMetrics exposes catalog series within the published run window.
-func (h *Handler) GetPublicShareMetrics(ctx context.Context, params oas.GetPublicShareMetricsParams) (*oas.RunMetrics, error) {
-	series, perKey, window, err := h.deps.Observe.SharedMetrics(ctx, h.deps.Shares, params.Token, params.Start.Or(time.Time{}), params.End.Or(time.Time{}))
-	if err != nil {
-		return nil, err
-	}
-	out := &oas.RunMetrics{Window: oas.RunMetricsWindow{Start: window.Start, End: window.End}, Series: seriesOf(series), Errors: []oas.RunMetricsErrorsItem{}}
-	for _, err := range perKey {
-		out.Errors = append(out.Errors, oas.RunMetricsErrorsItem{Error: oas.NewOptString(err.Error())})
-	}
-	return out, nil
-}
-
 // ExportPublicShare — the report as a document.
 func (h *Handler) ExportPublicShare(ctx context.Context, params oas.ExportPublicShareParams) (oas.ExportPublicShareRes, error) {
 	s, err := h.deps.Shares.Public(ctx, params.Token)
@@ -556,20 +457,18 @@ func (h *Handler) ExportPublicShare(ctx context.Context, params oas.ExportPublic
 		b.printf("# %s\n\n", s.Title)
 		if s.Snapshot.Run != nil {
 			r := s.Snapshot.Run
+			b.printf("- status: %s\n", r.Status)
 			if r.Pack != nil {
-				b.printf("- status: %s\n- test: %s\n", r.Status, r.Pack.Test)
+				b.printf("- test: %s\n", r.Pack.Test)
 
 				for _, key := range slices.Sorted(maps.Keys(r.Pack.Inputs)) {
 					b.printf("- %s: %s\n", key, r.Pack.Inputs[key])
 				}
-			} else {
-				b.printf("- status: %s\n- database: %s %s\n- workload: %s (%s)\n- topology: %s\n",
-					r.Status, r.Database.Kind, r.Database.Version, r.Summary.WorkloadName, r.Workload.Protocol, r.Summary.Topology)
 			}
-			if len(r.Summary.Headline) > 0 {
-				b.printf("\n| metric | value |\n|---|---|\n")
-				for k, v := range r.Summary.Headline {
-					b.printf("| %s | %g |\n", k, v)
+			if measures := sortedMeasures(r.Summary.PackageMeasures); len(measures) > 0 {
+				b.printf("\n| measure | value | unit |\n|---|---|---|\n")
+				for _, m := range measures {
+					b.printf("| %s | %g | %s |\n", m.key, m.Value, m.Unit)
 				}
 			}
 		}
@@ -581,10 +480,10 @@ func (h *Handler) ExportPublicShare(ctx context.Context, params oas.ExportPublic
 		return &oas.ExportPublicShareOKTextMarkdown{Data: b}, nil
 	case oas.ExportFormatCsv:
 		b := &bytesBuilder{}
-		b.printf("metric,value\n")
+		b.printf("measure,value,unit\n")
 		if s.Snapshot.Run != nil {
-			for k, v := range s.Snapshot.Run.Summary.Headline {
-				b.printf("%s,%g\n", k, v)
+			for _, m := range sortedMeasures(s.Snapshot.Run.Summary.PackageMeasures) {
+				b.printf("%s,%g,%s\n", m.key, m.Value, m.Unit)
 			}
 		}
 		return &oas.ExportPublicShareOKTextCsv{Data: b}, nil

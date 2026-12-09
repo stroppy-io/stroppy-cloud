@@ -213,6 +213,20 @@ func TestIntegrationPackRating(t *testing.T) {
 		require.Equal(t, shown, entry.RunID)
 		require.Equal(t, ten.Name, entry.TenantName)
 		require.Equal(t, "provisioned", entry.Origin)
+		// The public rating lists the line with its one published run.
+		var rated struct {
+			Data []struct {
+				Name string `json:"name"`
+				Runs int    `json:"runs"`
+			} `json:"data"`
+		}
+		e.want(e.req(http.MethodGet, "/api/v1/public/packs/rated?period=7d", nil, ""), http.StatusOK, &rated)
+		runs := map[string]int{}
+		for _, line := range rated.Data {
+			runs[line.Name] = line.Runs
+		}
+		require.Equal(t, 1, runs["x"], "%+v", rated)
+		e.problem(e.req(http.MethodGet, "/api/v1/public/packs/rated?period=2w", nil, ""), http.StatusUnprocessableEntity, "invalid")
 	})
 
 	t.Run("the public switch closes the global rating", func(t *testing.T) {
@@ -222,6 +236,7 @@ func TestIntegrationPackRating(t *testing.T) {
 		rtok := e.token(root, ten)
 		e.want(e.req(http.MethodPatch, "/api/v1/admin/settings", map[string]any{"public_rating_enabled": false}, rtok), http.StatusOK, &settings)
 		e.problem(e.req(http.MethodGet, "/api/v1/public/packs/rating?name=x", nil, ""), http.StatusNotFound, "not_found", "public_rating_not_found")
+		e.problem(e.req(http.MethodGet, "/api/v1/public/packs/rated", nil, ""), http.StatusNotFound, "not_found", "public_rating_not_found")
 		e.want(e.req(http.MethodPatch, "/api/v1/admin/settings", map[string]any{"public_rating_enabled": true}, rtok), http.StatusOK, &settings)
 		require.True(t, settings.PublicRatingEnabled)
 	})

@@ -187,7 +187,7 @@ func TestE2EAdmin(t *testing.T) {
 		if pub.TenantCreation != "admin_only" || pub.PublicRatingEnabled {
 			t.Fatalf("public config %+v", pub)
 		}
-		e.problem(e.req(http.MethodGet, "/api/v1/public/rating", nil, ""), http.StatusNotFound, "not_found")
+		e.problem(e.req(http.MethodGet, "/api/v1/public/packs/rating?name=postgres-tpcc", nil, ""), http.StatusNotFound, "not_found")
 		nobody := e.person(slug("nobody")+"@example.com", "Nobody")
 		e.member(tn, nobody, tenant.RoleMember)
 		ntok := e.token(nobody, tn)

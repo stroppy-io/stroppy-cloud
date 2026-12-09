@@ -46,6 +46,18 @@ WHERE starts_with(rr.pack, @line::text || '@')
   AND (@test::text = '' OR rr.test = @test)
 ORDER BY rr.pack, rr.test;
 
+-- name: PackRatingLines :many
+-- The owner's package lines with results of completed, not deleted runs
+-- published to the global rating since the time, with how many runs.
+SELECT split_part(rr.pack, '@', 1)::text AS line, count(DISTINCT rr.run_id)::bigint AS runs
+FROM run_results rr
+JOIN runs r ON r.id = rr.run_id
+WHERE starts_with(rr.pack, @owner::text || '/')
+  AND r.deleted_at IS NULL AND r.status = 'completed' AND r.rating_global
+  AND rr.recorded_at >= @since::timestamptz
+GROUP BY line
+ORDER BY line;
+
 -- name: PackRatingRows :many
 -- The recorded rows of one rank declaration over the same scope, with the
 -- launch inputs (compare_by) and the tenant of each run.

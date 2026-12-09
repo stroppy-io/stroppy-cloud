@@ -72,7 +72,7 @@ func (r *RunRepo) insert(ctx context.Context, x run.Run, idempotencyKey string) 
 	labels := tagsJSON(x.Labels)
 	err := r.q.InsertRun(ctx, db.InsertRunParams{
 		ID: x.ID, TenantID: x.TenantID, Name: x.Name, Status: string(x.Status), Phase: string(x.Phase), Trigger: string(x.Trigger),
-		SuiteRunID: x.SuiteRunID, CellID: x.CellID, ScheduleID: x.ScheduleID, ParentRunID: x.ParentRunID, TestID: x.TestID, TestName: x.TestName,
+		SuiteRunID: x.SuiteRunID, CellID: x.CellID, ScheduleID: x.ScheduleID, ParentRunID: x.ParentRunID,
 		AuthorID: x.AuthorID, Snapshot: snapshot, RunSpec: orEmpty(x.RunSpec), Summary: summary, RatingTenant: x.RatingTenant, RatingGlobal: x.RatingGlobal,
 		Keep: keepText(x.Keep), Notes: x.Notes, Labels: labels, GrapheneNamespace: x.GrapheneNamespace, GrapheneRunID: x.GrapheneRunID, PipelineRevision: x.PipelineRevision, IdempotencyKey: idempotencyKey,
 		CreatedAt: createdAt(x.CreatedAt),
@@ -198,65 +198,7 @@ func (r *RunRepo) Counts(ctx context.Context, tenantID uuid.UUID) (run.Counts, e
 	return run.Counts{Total: int(row.Total), Pending: int(row.Pending), Running: int(row.Running), Completed: int(row.Completed), Failed: int(row.Failed), Cancelled: int(row.Cancelled), KeptStands: int(row.KeptStands)}, nil
 }
 
-func (r *RunRepo) Rating(ctx context.Context, q run.RatingQuery) ([]run.RatingRow, error) {
-	limit := q.Limit
-	if limit <= 0 || limit > 200 {
-		limit = 50
-	}
-	keys := make([]string, 0, len(q.Metrics))
-	metrics := make([]string, 0, len(q.Metrics))
-	higher := make([]bool, 0, len(q.Metrics))
-	for _, m := range q.Metrics {
-		keys, metrics, higher = append(keys, m.Scenario), append(metrics, m.Metric), append(higher, m.HigherIsBetter)
-	}
-	rows, err := r.q.RatingRuns(ctx, db.RatingRunsParams{
-		TenantID: q.TenantID, Kinds: q.Kinds, Versions: q.Versions, Providers: q.Providers, StroppyVersions: q.StroppyVersions,
-		ScenarioKeys: keys, ScenarioMetrics: metrics, ScenarioHigher: higher,
-		Hardware: q.Hardware, Since: &q.Since, Lim: int64(limit), Off: int64(q.Offset),
-	})
-	if err != nil {
-		return nil, infraf("run: rating: %v", err)
-	}
-	out := make([]run.RatingRow, 0, len(rows))
-	for _, row := range rows {
-		x := run.Run{ID: row.ID, TenantID: row.TenantID, Name: row.Name, AuthorID: row.AuthorID, FinishedAt: row.FinishedAt, TPS: row.Tps}
-		_ = json.Unmarshal(row.Summary, &x.Summary) //nolint:errcheck // stored by us
-		item := run.RatingRow{Run: x, TenantName: row.TenantName, Scenario: row.Scenario, Hardware: row.Hardware}
-		if row.TenantPublicName != nil {
-			item.TenantPublicName = *row.TenantPublicName
-		}
-		if row.Value != nil {
-			item.Value = *row.Value
-		}
-		if row.ScaleFactor != nil {
-			item.ScaleFactor = *row.ScaleFactor
-		}
-		if row.Metric != nil {
-			item.Metric = *row.Metric
-		}
-		if row.Median != nil {
-			item.Median = *row.Median
-		}
-		item.Runs = int(row.Runs)
-		if row.LastRunAt != nil {
-			item.LastRunAt = *row.LastRunAt
-		}
-		out = append(out, item)
-	}
-	return out, nil
-}
 
-func (r *RunRepo) RatingFacets(ctx context.Context, tenantID string) ([]run.RatingFacet, error) {
-	rows, err := r.q.RatingFacets(ctx, tenantID)
-	if err != nil {
-		return nil, infraf("run: rating facets: %v", err)
-	}
-	out := make([]run.RatingFacet, 0, len(rows))
-	for _, row := range rows {
-		out = append(out, run.RatingFacet{Scenario: row.Scenario, Hardware: row.Hardware})
-	}
-	return out, nil
-}
 
 func (r *RunRepo) LiveRuns(ctx context.Context) ([]run.Live, error) {
 	rows, err := r.q.LiveRuns(ctx)
@@ -316,18 +258,6 @@ func (r *RunRepo) SetResult(ctx context.Context, id uuid.UUID, result json.RawMe
 	return nil
 }
 
-// SetNativeProgress stores stroppy's own workload progress sampled while the
-// run is live.
-func (r *RunRepo) SetNativeProgress(ctx context.Context, id uuid.UUID, np *run.NativeProgress) error {
-	raw, err := json.Marshal(np)
-	if err != nil {
-		return infraf("run: set native progress: %v", err)
-	}
-	if err := r.q.SetRunNativeProgress(ctx, db.SetRunNativeProgressParams{ID: id, Progress: raw}); err != nil {
-		return infraf("run: set native progress: %v", err)
-	}
-	return nil
-}
 
 func (r *RunRepo) SetKeep(ctx context.Context, id uuid.UUID, kept bool, until *time.Time) error {
 	if err := r.q.SetRunKeep(ctx, db.SetRunKeepParams{ID: id, StandKept: kept, KeepUntil: until}); err != nil {
@@ -501,7 +431,7 @@ func runOf(row db.RunByIDRow) run.Run {
 	x := run.Run{
 		ID: row.ID, TenantID: row.TenantID, Name: row.Name, Status: run.Status(row.Status), Phase: run.Phase(row.Phase), StatusReason: row.StatusReason,
 		Trigger: run.Trigger(row.Trigger), SuiteRunID: row.SuiteRunID, CellID: row.CellID, ScheduleID: row.ScheduleID, ParentRunID: row.ParentRunID,
-		TestID: row.TestID, TestName: row.TestName, AuthorID: row.AuthorID, RunSpec: row.RunSpec, Result: row.Result, LastEventID: row.LastEventID,
+		AuthorID: row.AuthorID, RunSpec: row.RunSpec, Result: row.Result, LastEventID: row.LastEventID,
 		RatingTenant: row.RatingTenant, RatingGlobal: row.RatingGlobal, KeepUntil: row.KeepUntil, StandKept: row.StandKept, Notes: row.Notes,
 		GrapheneNamespace: row.GrapheneNamespace, GrapheneRunID: row.GrapheneRunID, PipelineRevision: row.PipelineRevision, TPS: row.Tps, DurationSeconds: row.DurationSeconds,
 		CreatedAt: row.CreatedAt, StartedAt: row.StartedAt, FinishedAt: row.FinishedAt, UpdatedAt: row.UpdatedAt, DeletedAt: row.DeletedAt, Labels: map[string]string{},

@@ -8,32 +8,19 @@ import (
 	"math"
 	"slices"
 	"strconv"
-	"sync"
+	"strings"
 	"time"
 
 	"github.com/go-faster/jx"
 	"github.com/google/uuid"
 
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/errs"
-	"github.com/stroppy-io/stroppy-cloud/internal/domain/library"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/run"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/share"
 	"github.com/stroppy-io/stroppy-cloud/internal/oas"
 )
 
 // --- wire mapping -----------------------------------------------------------
-
-func bakedValueOf(schema, version string, raw json.RawMessage) oas.BakedValue {
-	raw = browserSchemaJSON(raw)
-	out := oas.BakedValue{Schema: oas.BakedValueSchema{"id": jx.Raw(strconv.Quote(schema)), "version": jx.Raw(strconv.Quote(version))}, Values: oas.BakedValueValues{}}
-	var m map[string]json.RawMessage
-	if err := json.Unmarshal(raw, &m); err == nil {
-		for k, v := range m {
-			out.Values[k] = jx.Raw(v)
-		}
-	}
-	return out
-}
 
 func optTime(t *time.Time) oas.OptNilDateTime {
 	if t == nil {
@@ -51,219 +38,21 @@ func optUUID(id *uuid.UUID) oas.OptUUID {
 
 func snapshotOf(s run.Snapshot) oas.RunSnapshot {
 	out := oas.RunSnapshot{
-		Sizes:           sizesTo(s.Sizes),
 		ProviderProfile: oas.Ref{ID: s.ProviderProfile.ID, Name: oas.NewOptString(s.ProviderProfile.Name)},
-		Machines:        make([]oas.RunMachine, 0, len(s.Machines)),
-	}
-	if s.Pack == nil {
-		out.Database.SetTo(specToWire(s.Database))
-		out.Workload.SetTo(workloadSpecToWire(s.Workload))
-	}
-	if len(s.Execution) > 0 {
-		out.Execution = oas.NewOptSchemaValue(schemaValueOf(s.Execution))
-	}
-	if s.DatabaseName != "" {
-		out.DatabaseName = oas.NewOptString(s.DatabaseName)
-	}
-	if s.WorkloadName != "" {
-		out.WorkloadName = oas.NewOptString(s.WorkloadName)
 	}
 	if s.Keep != "" {
 		out.Keep = oas.NewOptString(s.Keep)
 	}
-	if len(s.EffectiveConfigs) > 0 {
-		ec := oas.RunSnapshotEffectiveConfigs{}
-		for role, byID := range s.EffectiveConfigs {
-			ec[role] = oas.RunSnapshotEffectiveConfigsItem{}
-			for id, raw := range byID {
-				ec[role][id] = bakedValueOf(schemaIDOf(id), schemaVersionOf(id), raw)
-			}
-		}
-		out.EffectiveConfigs = oas.NewOptRunSnapshotEffectiveConfigs(ec)
-	}
-	for _, m := range s.Machines {
-		out.Machines = append(out.Machines, machineOf(m))
-	}
-	if t, ok := tuningOf(s.Tuning); ok {
-		out.Tuning = oas.NewOptRunTuning(t)
-	}
 	return out
-}
-
-// machineOf is a machine of the run with the engine's cache and the data
-// disk's limits.
-func machineOf(m run.MachineSnapshot) oas.RunMachine {
-	item := oas.RunMachine{Name: m.Name, Role: oas.TopologyRole(m.Role), Size: oas.Size(m.Size), CPU: oas.NewOptInt(m.CPU), MemoryGB: oas.NewOptInt(m.MemoryGB)}
-	if m.DiskGB > 0 {
-		item.DiskGB = oas.NewOptInt(m.DiskGB)
-	}
-	if m.DiskType != "" {
-		item.DiskType = oas.NewOptString(m.DiskType)
-	}
-	if m.InstanceType != "" {
-		item.InstanceType = oas.NewOptString(m.InstanceType)
-	}
-	if m.Location != "" {
-		item.Location = oas.NewOptString(m.Location)
-	}
-	for _, v := range []struct {
-		n   int
-		opt *oas.OptInt
-	}{{m.CacheMB, &item.CacheMB}, {m.DiskReadIOPS, &item.DiskReadIops}, {m.DiskWriteIOPS, &item.DiskWriteIops}, {m.DiskReadMBps, &item.DiskReadMbps}, {m.DiskWriteMBps, &item.DiskWriteMbps}} {
-		if v.n > 0 {
-			*v.opt = oas.NewOptInt(v.n)
-		}
-	}
-	return item
-}
-
-// tuningOf is how the run's database and load client were set up; false
-// for a run from before the record.
-func tuningOf(t run.Tuning) (oas.RunTuning, bool) {
-	if t.IsZero() {
-		return oas.RunTuning{}, false
-	}
-	out := oas.RunTuning{}
-	if t.Mode != "" {
-		out.Mode = oas.NewOptTuningMode(oas.TuningMode(t.Mode))
-	}
-	if t.Durability != "" {
-		out.Durability = oas.NewOptCommitDurability(oas.CommitDurability(t.Durability))
-	}
-	if len(t.Auto) > 0 {
-		auto := oas.RunTuningAuto{}
-		for role, bySchema := range t.Auto {
-			auto[role] = oas.RunTuningAutoItem{}
-			for id, values := range bySchema {
-				auto[role][id] = oas.RunTuningAutoItemItem(rawMapOf(values))
-			}
-		}
-		out.Auto = oas.NewOptRunTuningAuto(auto)
-	}
-	if c := t.Client; c != nil {
-		client := oas.RunTuningClient{Auto: c.Auto}
-		if c.DriverType != "" {
-			client.DriverType = oas.NewOptString(c.DriverType)
-		}
-		if len(c.Settings) > 0 {
-			client.Settings = oas.NewOptRunTuningClientSettings(oas.RunTuningClientSettings(rawMapOf(c.Settings)))
-		}
-		out.Client = oas.NewOptRunTuningClient(client)
-	}
-	return out, true
-}
-
-// rawMapOf encodes each value of a map for an open JSON object.
-func rawMapOf(m map[string]any) map[string]jx.Raw {
-	out := make(map[string]jx.Raw, len(m))
-	for k, v := range m {
-		b, err := json.Marshal(v)
-		if err != nil {
-			continue
-		}
-		out[k] = b
-	}
-	return out
-}
-
-// schemaIDOf / schemaVersionOf split "cfg.postgresql.conf@17".
-func schemaIDOf(id string) string {
-	for i := len(id) - 1; i >= 0; i-- {
-		if id[i] == '@' {
-			return id[:i]
-		}
-	}
-	return id
-}
-
-func schemaVersionOf(id string) string {
-	for i := len(id) - 1; i >= 0; i-- {
-		if id[i] == '@' {
-			return id[i+1:]
-		}
-	}
-	return "1"
 }
 
 func summaryOf(s run.Summary) oas.RunSummary {
 	out := oas.RunSummary{ProgressPct: oas.NewOptFloat64(s.ProgressPct)}
-	if s.DBKind != "" {
-		out.DbKind = oas.NewOptDatabaseKind(oas.DatabaseKind(s.DBKind))
-	}
-	if s.DBVersion != "" {
-		out.DbVersion = oas.NewOptString(s.DBVersion)
-	}
-	if s.WorkloadName != "" {
-		out.WorkloadName = oas.NewOptString(s.WorkloadName)
-	}
-	if s.Protocol != "" {
-		out.Protocol = oas.NewOptProtocol(oas.Protocol(s.Protocol))
-	}
-	if s.StroppyVersion != "" {
-		out.StroppyVersion = oas.NewOptString(s.StroppyVersion)
-	}
-	out.Topology = shapeOf(s.Topology)
-	if s.NodeCount > 0 {
-		out.NodeCount = oas.NewOptInt(s.NodeCount)
-	}
 	if s.ProviderKind != "" {
 		out.ProviderKind = oas.NewOptProviderKind(oas.ProviderKind(s.ProviderKind))
 	}
 	if s.ProviderProfile != nil {
 		out.ProviderProfile = oas.NewOptRef(oas.Ref{ID: s.ProviderProfile.ID, Name: oas.NewOptString(s.ProviderProfile.Name)})
-	}
-	if len(s.Sizes) > 0 {
-		sizes := oas.RoleSizes{}
-		for role, size := range s.Sizes {
-			sizes[role] = oas.RoleSizesItem{Size: oas.Size(size)}
-		}
-		out.Sizes = oas.NewOptRoleSizes(sizes)
-	}
-	if s.Segment != "" {
-		out.Segment = oas.NewOptString(s.Segment)
-	}
-	if s.NativeProgress != nil {
-		out.NativeProgress = oas.NewOptNativeProgress(nativeProgressOf(*s.NativeProgress))
-	}
-	if len(s.Headline) > 0 {
-		out.Headline = oas.NewOptRunSummaryHeadline(oas.RunSummaryHeadline(s.Headline))
-	}
-
-	if len(s.PackageMeasures) > 0 {
-		headline := make(oas.RunSummaryHeadline, len(s.PackageMeasures))
-		for key, measure := range s.PackageMeasures {
-			headline[key] = measure.Value
-		}
-
-		out.Headline = oas.NewOptRunSummaryHeadline(headline)
-	}
-	if s.QPSSeries != nil {
-		out.QPSSeries = make([]oas.RunSummaryQPSSeriesItem, 0, len(s.QPSSeries))
-		for _, p := range s.QPSSeries {
-			out.QPSSeries = append(out.QPSSeries, oas.RunSummaryQPSSeriesItem{T: p.T, V: p.V})
-		}
-	}
-	return out
-}
-
-// nativeProgressOf maps stroppy's sampled workload progress to the contract.
-func nativeProgressOf(np run.NativeProgress) oas.NativeProgress {
-	out := oas.NativeProgress{Ratio: np.Ratio, At: np.At, Sources: make([]oas.ProgressSource, 0, len(np.Sources))}
-	for _, s := range np.Sources {
-		src := oas.ProgressSource{Step: s.Step, Unit: s.Unit, Current: s.Current, Active: s.Active}
-		if s.Activity != "" {
-			src.Activity = oas.NewOptString(s.Activity)
-		}
-		if s.Worker != 0 {
-			src.Worker = oas.NewOptInt(s.Worker)
-		}
-		if s.Total != nil {
-			src.Total = oas.NewOptFloat64(*s.Total)
-		}
-		if s.ElapsedSeconds != 0 {
-			src.ElapsedSeconds = oas.NewOptFloat64(s.ElapsedSeconds)
-		}
-		out.Sources = append(out.Sources, src)
 	}
 	return out
 }
@@ -310,75 +99,7 @@ func currentPackStep(r *run.Run) oas.OptRunSummaryPackStep {
 func finishSummary(out *oas.RunSummary, source *run.Run) {
 	now := time.Now()
 	out.ProgressPct = oas.NewOptFloat64(math.Round(source.ProgressPct(now)))
-
 	out.PhaseProgressPct = oas.NewOptFloat64(math.Round(source.PhaseProgressPct(now)))
-	if at := source.ExpectedFinishAt(now); at != nil {
-		out.ExpectedFinishAt = oas.NewOptNilDateTime(*at)
-	}
-
-	if from := source.WorkloadFrom(now); from != nil {
-		out.WorkloadFrom = oas.NewOptDateTime(*from)
-	}
-
-	if !source.Stage.IsZero() {
-		out.Stage = oas.NewOptRunSummaryStage(oas.RunSummaryStage{
-			Kind: oas.RunStageKind(source.Stage.Kind), Step: source.Stage.Step, Since: source.Stage.Since,
-		})
-	}
-}
-
-// staged reads the stage of the runs under their workload (in parallel,
-// each bounded by observe): a list shows what every running row does.
-func (h *Handler) staged(ctx context.Context, list []run.Run) {
-	if h.deps.Observe == nil {
-		return
-	}
-	var wg sync.WaitGroup
-	for i := range list {
-		if list[i].Status != run.StatusRunning || list[i].Phase != run.PhaseWorkload || list[i].Snapshot.Pack != nil {
-			continue
-		}
-		wg.Go(func() { list[i].Stage = h.deps.Observe.StageOf(ctx, list[i]) })
-	}
-	wg.Wait()
-}
-
-// resultOf uses the generated result decoder so API fields retain presence,
-// zero values and opaque native reports. Only the historical status spelling
-// differs between the pipeline and public API.
-func resultOf(raw json.RawMessage) oas.OptRunResult {
-	if len(raw) == 0 {
-		return oas.OptRunResult{}
-	}
-	var envelope map[string]json.RawMessage
-	if json.Unmarshal(raw, &envelope) != nil || envelope == nil {
-		return oas.OptRunResult{}
-	}
-	if segments, ok := envelope["segments"]; ok {
-		var items []map[string]json.RawMessage
-		if json.Unmarshal(segments, &items) != nil {
-			return oas.OptRunResult{}
-		}
-		for _, item := range items {
-			var status string
-			if json.Unmarshal(item["status"], &status) == nil && status == "canceled" {
-				item["status"] = json.RawMessage(`"cancelled"`)
-			}
-		}
-		envelope["segments"], _ = json.Marshal(items) //nolint:errcheck // valid raw JSON
-	}
-	raw, _ = json.Marshal(envelope) //nolint:errcheck // valid raw JSON
-	var out oas.RunResult
-	if err := out.Decode(jx.DecodeBytes(raw)); err != nil {
-		return oas.OptRunResult{}
-	}
-	if out.Segments == nil {
-		out.Segments = []oas.RunResultSegmentsItem{}
-	}
-	if out.Artifacts == nil {
-		out.Artifacts = []string{}
-	}
-	return oas.NewOptRunResult(out)
 }
 
 func (h *Handler) runOf(r run.Run, favorite *bool) *oas.Run {
@@ -387,7 +108,7 @@ func (h *Handler) runOf(r run.Run, favorite *bool) *oas.Run {
 		Trigger: oas.Trigger(r.Trigger), Snapshot: snapshotOf(r.Snapshot),
 		Rating: oas.RatingFlags{Tenant: oas.NewOptBool(r.RatingTenant), Global: oas.NewOptBool(r.RatingGlobal)},
 		Labels: oas.NewOptRunLabels(oas.RunLabels(tagsOf(r.Labels))), CreatedAt: r.CreatedAt, StartedAt: optTime(r.StartedAt), FinishedAt: optTime(r.FinishedAt),
-		Summary: oas.NewOptRunSummary(runSummaryOf(r)), Result: resultOf(r.Result), Shares: h.sharesOf(share.KindRun, r.ID),
+		Summary: oas.NewOptRunSummary(runSummaryOf(r)), Shares: h.sharesOf(share.KindRun, r.ID),
 		Graphene: oas.NewOptRunGraphene(oas.RunGraphene{RunRef: oas.NewOptString(r.GrapheneRef()), Namespace: oas.NewOptString(r.GrapheneNamespace)}),
 	}
 	if r.StatusReason != "" && r.Snapshot.Pack == nil {
@@ -403,10 +124,6 @@ func (h *Handler) runOf(r run.Run, favorite *bool) *oas.Run {
 		}
 		out.TriggerRef = oas.NewOptRunTriggerRef(ref)
 	}
-	if r.TestID != nil {
-		out.TestRef = oas.Ref{ID: *r.TestID, Name: oas.NewOptString(r.TestName)}
-	}
-
 	if pack := r.Snapshot.Pack; pack != nil {
 		// An enrollment pins no test: it is a stand operation, not a package run.
 		if pack.Test != "" {
@@ -420,9 +137,6 @@ func (h *Handler) runOf(r run.Run, favorite *bool) *oas.Run {
 		}
 
 		out.PackSpec.SetTo(packSpecOf(pack))
-		out.Result = oas.OptRunResult{}
-	} else if len(r.RunSpec) > 0 {
-		out.RunSpec = oas.NewOptBakedValue(bakedValueOf("spec.run", "1", r.RunSpec))
 	}
 	if r.Notes != "" {
 		out.Notes = oas.NewOptString(r.Notes)
@@ -507,15 +221,12 @@ func runListQueryOf(p oas.ListRunsParams) (run.ListQuery, int, error) {
 		lim = 50
 	}
 	q := run.ListQuery{
-		Search: p.Search.Or(""), AuthorID: p.Author.Or(""), Labels: tagsFilterOf(p.Labels), Standalone: p.Standalone.Or(false), StandKeptOnly: p.StandKept.Or(false),
+		Search: p.Search.Or(""), AuthorID: p.Author.Or(""), Labels: tagsFilterOf(p.Labels), StandKeptOnly: p.StandKept.Or(false),
 		Sort: string(p.Sort.Or(oas.ListRunsSortDefault)), Desc: p.Order.Or(oas.OrderDesc) == oas.OrderDesc, Limit: lim + 1, Offset: offset,
 		Measure: p.Measure.Or(""),
 	}
 	for _, s := range p.Status {
 		q.Statuses = append(q.Statuses, string(s))
-	}
-	for _, k := range p.Kind {
-		q.Kinds = append(q.Kinds, string(k))
 	}
 	for _, id := range p.ProviderProfile {
 		q.Profiles = append(q.Profiles, id.String())
@@ -523,17 +234,9 @@ func runListQueryOf(p oas.ListRunsParams) (run.ListQuery, int, error) {
 	for _, tr := range p.Trigger {
 		q.Triggers = append(q.Triggers, string(tr))
 	}
-	if v, ok := p.TestID.Get(); ok {
-		q.TestID = v.String()
-	}
-
 	q.PackTest = p.PackTest.Or("")
 
 	q.CreatedBefore = p.CreatedBefore.Or(time.Time{})
-	if v, ok := p.SuiteRunID.Get(); ok {
-		q.SuiteRunID = v.String()
-	}
-
 	if v, ok := p.PresetID.Get(); ok {
 		q.PresetID = v.String()
 	}
@@ -589,7 +292,6 @@ func (h *Handler) ListRuns(ctx context.Context, params oas.ListRunsParams) (*oas
 		return nil, err
 	}
 	list, meta := page(list, q.Offset, limit)
-	h.staged(ctx, list)
 	favs := h.favoritesOf(ctx, a, t.ID)
 	out := &oas.ListRunsOK{Data: make([]oas.Run, 0, len(list)), Meta: meta}
 	for _, r := range list {
@@ -630,10 +332,8 @@ func (h *Handler) GetRun(ctx context.Context, params oas.GetRunParams) (*oas.Run
 	if err != nil {
 		return nil, err
 	}
-	one := []run.Run{r}
-	h.staged(ctx, one)
 	f := h.favoritesOf(ctx, a, t.ID)[r.ID]
-	return h.runOf(one[0], &f), nil
+	return h.runOf(r, &f), nil
 }
 
 // PatchRun — name, notes, labels, rating.
@@ -797,9 +497,7 @@ func (h *Handler) GetRunOverview(ctx context.Context, params oas.GetRunOverviewP
 	if err != nil {
 		return nil, err
 	}
-	one := []run.Run{r}
-	h.staged(ctx, one)
-	return overviewOf(one[0], h.live(r.ID)), nil
+	return overviewOf(r, h.live(r.ID)), nil
 }
 
 func overviewMachine(name, role string, state run.MachineState) oas.RunOverviewMachinesItem {
@@ -864,7 +562,7 @@ func overviewOf(r run.Run, live bool) *oas.RunOverview {
 	out := &oas.RunOverview{
 		RunID: r.ID, Status: oas.RunStatus(r.Status), Phase: oas.RunPhase(r.Phase), ProgressPct: oas.NewOptFloat64(math.Round(r.ProgressPct(time.Now()))),
 		Source: source, ObservedAt: st.ObservedAt, DegradedReasons: st.Degraded,
-		Phases: []oas.RunOverviewPhasesItem{}, Components: []oas.RunOverviewComponentsItem{}, Machines: []oas.RunOverviewMachinesItem{}, Flows: []oas.RunOverviewFlowsItem{}, WorkloadSegments: []oas.RunOverviewWorkloadSegmentsItem{},
+		Phases: []oas.RunOverviewPhasesItem{}, Components: []oas.RunOverviewComponentsItem{}, Machines: []oas.RunOverviewMachinesItem{},
 	}
 	if out.DegradedReasons == nil {
 		out.DegradedReasons = []string{}
@@ -893,65 +591,10 @@ func overviewOf(r run.Run, live bool) *oas.RunOverview {
 		out.Phases = append(out.Phases, item)
 	}
 
-	for i := range r.Snapshot.Machines {
-		machine := &r.Snapshot.Machines[i]
-		item := overviewMachine(machine.Name, machine.Role, st.Machines[machine.Name])
-		item.Size.SetTo(oas.Size(machine.Size))
-		out.Machines = append(out.Machines, item)
-	}
-
 	if r.Snapshot.Pack != nil {
 		addPackTopology(out, &r)
 	}
 
-	var runSpec struct {
-		Containers []struct {
-			Name    string `json:"name"`
-			Role    string `json:"role"`
-			Machine string `json:"machine"`
-			Image   string `json:"image"`
-			Scrape  string `json:"scrape"`
-			Ports   []struct {
-				Host int `json:"host"`
-			} `json:"ports"`
-		} `json:"containers"`
-		Flows []struct {
-			FromRole string `json:"from_role"`
-			ToRole   string `json:"to_role"`
-			Protocol string `json:"protocol"`
-			Port     int    `json:"port"`
-			Label    string `json:"label"`
-		} `json:"flows"`
-	}
-	if len(r.RunSpec) > 0 {
-		_ = json.Unmarshal(r.RunSpec, &runSpec) //nolint:errcheck // baked by us
-	}
-	for _, c := range runSpec.Containers {
-		cs := st.Containers[c.Name]
-
-		item := oas.RunOverviewComponentsItem{
-			ID: c.Name, Role: c.Role, Machine: c.Machine, Image: oas.NewOptString(c.Image),
-			Status:    oas.RunOverviewComponentsItemStatus(orDefault(cs.Status, "pending")),
-			Endpoints: []oas.RunOverviewComponentsItemEndpointsItem{},
-		}
-		if c.Scrape != "" {
-			item.Scrape = oas.NewOptString(c.Scrape)
-		}
-		for _, p := range c.Ports {
-			item.Endpoints = append(item.Endpoints, oas.RunOverviewComponentsItemEndpointsItem{Port: oas.NewOptInt(p.Host)})
-		}
-		out.Components = append(out.Components, item)
-	}
-	for _, f := range runSpec.Flows {
-		proto := f.Label
-		if proto == "" {
-			proto = f.Protocol
-		}
-		out.Flows = append(out.Flows, oas.RunOverviewFlowsItem{From: oas.NewOptString(f.FromRole), To: oas.NewOptString(f.ToRole), Protocol: oas.NewOptString(proto), Port: oas.NewOptInt(f.Port)})
-	}
-	for _, s := range st.Segments {
-		out.WorkloadSegments = append(out.WorkloadSegments, oas.RunOverviewWorkloadSegmentsItem{Name: s.Name, Status: s.Status, StartedAt: optTime(s.StartedAt), FinishedAt: optTime(s.FinishedAt)})
-	}
 	if st.Pending != nil {
 		pa := oas.RunOverviewPendingActivity{Activity: oas.NewOptString(st.Pending.Activity), Attempt: oas.NewOptInt(st.Pending.Attempt), Since: oas.NewOptDateTime(st.Pending.Since)}
 		if st.Pending.LastFailure != "" {
@@ -1144,12 +787,17 @@ func (h *Handler) ExportRun(ctx context.Context, params oas.ExportRunParams) (oa
 func runMarkdown(r run.Run) io.Reader {
 	b := &bytesBuilder{}
 	b.printf("# %s\n\n", r.Name)
-	b.printf("- status: %s (%s)\n- database: %s %s\n- workload: %s (%s)\n- topology: %s, %d machines\n- provider: %s\n",
-		r.Status, r.Phase, r.Summary.DBKind, r.Summary.DBVersion, r.Summary.WorkloadName, r.Summary.Protocol, r.Summary.Topology, r.Summary.NodeCount, r.Summary.ProviderKind)
-	if len(r.Summary.Headline) > 0 {
-		b.printf("\n## Headline\n\n| metric | value |\n|---|---|\n")
-		for k, v := range r.Summary.Headline {
-			b.printf("| %s | %g |\n", k, v)
+	b.printf("- status: %s (%s)\n", r.Status, r.Phase)
+	if r.Snapshot.Pack != nil && r.Snapshot.Pack.Test != "" {
+		b.printf("- test: %s\n", r.Snapshot.Pack.Test)
+	}
+	if r.Summary.ProviderKind != "" {
+		b.printf("- provider: %s\n", r.Summary.ProviderKind)
+	}
+	if measures := sortedMeasures(r.Summary.PackageMeasures); len(measures) > 0 {
+		b.printf("\n## Measures\n\n| measure | value | unit |\n|---|---|---|\n")
+		for _, m := range measures {
+			b.printf("| %s | %g | %s |\n", m.key, m.Value, m.Unit)
 		}
 	}
 	if r.Notes != "" {
@@ -1160,12 +808,27 @@ func runMarkdown(r run.Run) io.Reader {
 
 func runCSV(r run.Run) io.Reader {
 	b := &bytesBuilder{}
-	b.printf("metric,value\n")
-	b.printf("status,%s\nphase,%s\n", r.Status, r.Phase)
-	for k, v := range r.Summary.Headline {
-		b.printf("%s,%g\n", k, v)
+	b.printf("measure,value,unit\n")
+	for _, m := range sortedMeasures(r.Summary.PackageMeasures) {
+		b.printf("%s,%g,%s\n", m.key, m.Value, m.Unit)
 	}
 	return b
+}
+
+type keyedMeasure struct {
+	key string
+	run.PackMeasureResult
+}
+
+// sortedMeasures are a run's recorded measures by key: an export reads the
+// same every time.
+func sortedMeasures(measures map[string]run.PackMeasureResult) []keyedMeasure {
+	out := make([]keyedMeasure, 0, len(measures))
+	for key, m := range measures {
+		out = append(out, keyedMeasure{key: key, PackMeasureResult: m})
+	}
+	slices.SortFunc(out, func(a, b keyedMeasure) int { return strings.Compare(a.key, b.key) })
+	return out
 }
 
 // --- favorites --------------------------------------------------------------
@@ -1187,5 +850,3 @@ func (h *Handler) RemoveFavorite(ctx context.Context, params oas.RemoveFavoriteP
 	}
 	return h.deps.Runs.SetFavorite(ctx, a, t.ID, string(params.Kind), params.ID, false)
 }
-
-var _ = library.Test{}

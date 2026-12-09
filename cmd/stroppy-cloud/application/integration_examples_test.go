@@ -145,7 +145,7 @@ func TestE2EExamples(t *testing.T) {
 		Data []struct {
 			ID     string         `json:"id"`
 			Use    string         `json:"use"`
-			DBKind string         `json:"db_kind"`
+			Pack   string         `json:"pack"`
 			Test   string         `json:"test"`
 			Inputs map[string]any `json:"inputs"`
 		} `json:"data"`
@@ -158,13 +158,13 @@ func TestE2EExamples(t *testing.T) {
 		want := examples.Gallery[i]
 		require.Equal(t, want.ID, item.ID)
 		require.Equal(t, want.Use, item.Use)
-		require.Equal(t, want.DBKind, item.DBKind)
+		require.Equal(t, want.Pack(), item.Pack)
 		require.Equal(t, want.Test, item.Test)
 		require.Len(t, item.Inputs, len(want.Inputs))
 	}
 
-	e.want(e.req(http.MethodGet, "/api/v1/catalog/examples?db_kind=mysql", nil, tok), http.StatusOK, &gallery)
-	require.Len(t, gallery.Data, 1)
+	e.want(e.req(http.MethodGet, "/api/v1/catalog/examples?pack=stroppy/postgres-tpcb", nil, tok), http.StatusOK, &gallery)
+	require.Len(t, gallery.Data, 2)
 	require.Equal(t, "tpcb-mysql", gallery.Data[0].ID)
 
 	t.Run("an example becomes a preset of the tenant", func(t *testing.T) {

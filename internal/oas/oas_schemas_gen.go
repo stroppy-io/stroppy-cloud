@@ -121,15 +121,11 @@ type AdminListRunsOKDataItem struct {
 	KeepUntil    OptNilDateTime                       `json:"keep_until"`
 	Trigger      Trigger                              `json:"trigger"`
 	TriggerRef   OptAdminListRunsOKDataItemTriggerRef `json:"trigger_ref"`
-	// Source test (may be deleted later; snapshot remains).
-	TestRef  Ref            `json:"test_ref"`
-	Snapshot RunSnapshot    `json:"snapshot"`
-	Pack     OptPackRunPin  `json:"pack"`
-	PackSpec OptPackRunSpec `json:"pack_spec"`
-	StandOp  OptRunStandOp  `json:"stand_op"`
-	// The exact RunSpec handed to the pipeline (secrets are names only).
-	RunSpec OptBakedValue `json:"run_spec"`
-	Rating  RatingFlags   `json:"rating"`
+	Snapshot     RunSnapshot                          `json:"snapshot"`
+	Pack         OptPackRunPin                        `json:"pack"`
+	PackSpec     OptPackRunSpec                       `json:"pack_spec"`
+	StandOp      OptRunStandOp                        `json:"stand_op"`
+	Rating       RatingFlags                          `json:"rating"`
 	// Markdown.
 	Notes      OptString                        `json:"notes"`
 	Labels     OptAdminListRunsOKDataItemLabels `json:"labels"`
@@ -141,7 +137,6 @@ type AdminListRunsOKDataItem struct {
 	// Go duration; ticks client-side while running.
 	Duration OptNilString                       `json:"duration"`
 	Summary  OptRunSummary                      `json:"summary"`
-	Result   OptRunResult                       `json:"result"`
 	Graphene OptAdminListRunsOKDataItemGraphene `json:"graphene"`
 	Shares   []Ref                              `json:"shares"`
 	Queue    OptRunQueue                        `json:"queue"`
@@ -193,11 +188,6 @@ func (s *AdminListRunsOKDataItem) GetTriggerRef() OptAdminListRunsOKDataItemTrig
 	return s.TriggerRef
 }
 
-// GetTestRef returns the value of TestRef.
-func (s *AdminListRunsOKDataItem) GetTestRef() Ref {
-	return s.TestRef
-}
-
 // GetSnapshot returns the value of Snapshot.
 func (s *AdminListRunsOKDataItem) GetSnapshot() RunSnapshot {
 	return s.Snapshot
@@ -216,11 +206,6 @@ func (s *AdminListRunsOKDataItem) GetPackSpec() OptPackRunSpec {
 // GetStandOp returns the value of StandOp.
 func (s *AdminListRunsOKDataItem) GetStandOp() OptRunStandOp {
 	return s.StandOp
-}
-
-// GetRunSpec returns the value of RunSpec.
-func (s *AdminListRunsOKDataItem) GetRunSpec() OptBakedValue {
-	return s.RunSpec
 }
 
 // GetRating returns the value of Rating.
@@ -271,11 +256,6 @@ func (s *AdminListRunsOKDataItem) GetDuration() OptNilString {
 // GetSummary returns the value of Summary.
 func (s *AdminListRunsOKDataItem) GetSummary() OptRunSummary {
 	return s.Summary
-}
-
-// GetResult returns the value of Result.
-func (s *AdminListRunsOKDataItem) GetResult() OptRunResult {
-	return s.Result
 }
 
 // GetGraphene returns the value of Graphene.
@@ -343,11 +323,6 @@ func (s *AdminListRunsOKDataItem) SetTriggerRef(val OptAdminListRunsOKDataItemTr
 	s.TriggerRef = val
 }
 
-// SetTestRef sets the value of TestRef.
-func (s *AdminListRunsOKDataItem) SetTestRef(val Ref) {
-	s.TestRef = val
-}
-
 // SetSnapshot sets the value of Snapshot.
 func (s *AdminListRunsOKDataItem) SetSnapshot(val RunSnapshot) {
 	s.Snapshot = val
@@ -366,11 +341,6 @@ func (s *AdminListRunsOKDataItem) SetPackSpec(val OptPackRunSpec) {
 // SetStandOp sets the value of StandOp.
 func (s *AdminListRunsOKDataItem) SetStandOp(val OptRunStandOp) {
 	s.StandOp = val
-}
-
-// SetRunSpec sets the value of RunSpec.
-func (s *AdminListRunsOKDataItem) SetRunSpec(val OptBakedValue) {
-	s.RunSpec = val
 }
 
 // SetRating sets the value of Rating.
@@ -421,11 +391,6 @@ func (s *AdminListRunsOKDataItem) SetDuration(val OptNilString) {
 // SetSummary sets the value of Summary.
 func (s *AdminListRunsOKDataItem) SetSummary(val OptRunSummary) {
 	s.Summary = val
-}
-
-// SetResult sets the value of Result.
-func (s *AdminListRunsOKDataItem) SetResult(val OptRunResult) {
-	s.Result = val
 }
 
 // SetGraphene sets the value of Graphene.
@@ -3157,55 +3122,6 @@ func (s *AuditTargetKind) UnmarshalText(data []byte) error {
 	}
 }
 
-// Schemapb `Baked` (schema embedded + canonical values), protoJSON.
-// Ref: #/components/schemas/BakedValue
-type BakedValue struct {
-	Schema BakedValueSchema `json:"schema"`
-	Values BakedValueValues `json:"values"`
-}
-
-// GetSchema returns the value of Schema.
-func (s *BakedValue) GetSchema() BakedValueSchema {
-	return s.Schema
-}
-
-// GetValues returns the value of Values.
-func (s *BakedValue) GetValues() BakedValueValues {
-	return s.Values
-}
-
-// SetSchema sets the value of Schema.
-func (s *BakedValue) SetSchema(val BakedValueSchema) {
-	s.Schema = val
-}
-
-// SetValues sets the value of Values.
-func (s *BakedValue) SetValues(val BakedValueValues) {
-	s.Values = val
-}
-
-type BakedValueSchema map[string]jx.Raw
-
-func (s *BakedValueSchema) init() BakedValueSchema {
-	m := *s
-	if m == nil {
-		m = map[string]jx.Raw{}
-		*s = m
-	}
-	return m
-}
-
-type BakedValueValues map[string]jx.Raw
-
-func (s *BakedValueValues) init() BakedValueValues {
-	m := *s
-	if m == nil {
-		m = map[string]jx.Raw{}
-		*s = m
-	}
-	return m
-}
-
 type BearerAuth struct {
 	Token string
 	Roles []string
@@ -3394,11 +3310,6 @@ type CatalogProvider struct {
 	CredentialsSchema OptString    `json:"credentials_schema"`
 	// Zones (yandex) or regions (aws).
 	Locations []CatalogProviderLocationsItem `json:"locations"`
-	Platforms []CatalogProviderPlatformsItem `json:"platforms"`
-	DiskTypes []CatalogProviderDiskTypesItem `json:"disk_types"`
-	// Size table per role family.
-	Sizes  CatalogProviderSizes        `json:"sizes"`
-	Images []CatalogProviderImagesItem `json:"images"`
 }
 
 // GetKind returns the value of Kind.
@@ -3426,26 +3337,6 @@ func (s *CatalogProvider) GetLocations() []CatalogProviderLocationsItem {
 	return s.Locations
 }
 
-// GetPlatforms returns the value of Platforms.
-func (s *CatalogProvider) GetPlatforms() []CatalogProviderPlatformsItem {
-	return s.Platforms
-}
-
-// GetDiskTypes returns the value of DiskTypes.
-func (s *CatalogProvider) GetDiskTypes() []CatalogProviderDiskTypesItem {
-	return s.DiskTypes
-}
-
-// GetSizes returns the value of Sizes.
-func (s *CatalogProvider) GetSizes() CatalogProviderSizes {
-	return s.Sizes
-}
-
-// GetImages returns the value of Images.
-func (s *CatalogProvider) GetImages() []CatalogProviderImagesItem {
-	return s.Images
-}
-
 // SetKind sets the value of Kind.
 func (s *CatalogProvider) SetKind(val ProviderKind) {
 	s.Kind = val
@@ -3469,98 +3360,6 @@ func (s *CatalogProvider) SetCredentialsSchema(val OptString) {
 // SetLocations sets the value of Locations.
 func (s *CatalogProvider) SetLocations(val []CatalogProviderLocationsItem) {
 	s.Locations = val
-}
-
-// SetPlatforms sets the value of Platforms.
-func (s *CatalogProvider) SetPlatforms(val []CatalogProviderPlatformsItem) {
-	s.Platforms = val
-}
-
-// SetDiskTypes sets the value of DiskTypes.
-func (s *CatalogProvider) SetDiskTypes(val []CatalogProviderDiskTypesItem) {
-	s.DiskTypes = val
-}
-
-// SetSizes sets the value of Sizes.
-func (s *CatalogProvider) SetSizes(val CatalogProviderSizes) {
-	s.Sizes = val
-}
-
-// SetImages sets the value of Images.
-func (s *CatalogProvider) SetImages(val []CatalogProviderImagesItem) {
-	s.Images = val
-}
-
-type CatalogProviderDiskTypesItem struct {
-	ID     string    `json:"id"`
-	Title  OptString `json:"title"`
-	MinGB  OptInt    `json:"min_gb"`
-	StepGB OptInt    `json:"step_gb"`
-}
-
-// GetID returns the value of ID.
-func (s *CatalogProviderDiskTypesItem) GetID() string {
-	return s.ID
-}
-
-// GetTitle returns the value of Title.
-func (s *CatalogProviderDiskTypesItem) GetTitle() OptString {
-	return s.Title
-}
-
-// GetMinGB returns the value of MinGB.
-func (s *CatalogProviderDiskTypesItem) GetMinGB() OptInt {
-	return s.MinGB
-}
-
-// GetStepGB returns the value of StepGB.
-func (s *CatalogProviderDiskTypesItem) GetStepGB() OptInt {
-	return s.StepGB
-}
-
-// SetID sets the value of ID.
-func (s *CatalogProviderDiskTypesItem) SetID(val string) {
-	s.ID = val
-}
-
-// SetTitle sets the value of Title.
-func (s *CatalogProviderDiskTypesItem) SetTitle(val OptString) {
-	s.Title = val
-}
-
-// SetMinGB sets the value of MinGB.
-func (s *CatalogProviderDiskTypesItem) SetMinGB(val OptInt) {
-	s.MinGB = val
-}
-
-// SetStepGB sets the value of StepGB.
-func (s *CatalogProviderDiskTypesItem) SetStepGB(val OptInt) {
-	s.StepGB = val
-}
-
-type CatalogProviderImagesItem struct {
-	ID string `json:"id"`
-	Os string `json:"os"`
-}
-
-// GetID returns the value of ID.
-func (s *CatalogProviderImagesItem) GetID() string {
-	return s.ID
-}
-
-// GetOs returns the value of Os.
-func (s *CatalogProviderImagesItem) GetOs() string {
-	return s.Os
-}
-
-// SetID sets the value of ID.
-func (s *CatalogProviderImagesItem) SetID(val string) {
-	s.ID = val
-}
-
-// SetOs sets the value of Os.
-func (s *CatalogProviderImagesItem) SetOs(val string) {
-	s.Os = val
 }
 
 type CatalogProviderLocationsItem struct {
@@ -3588,43 +3387,6 @@ func (s *CatalogProviderLocationsItem) SetTitle(val OptString) {
 	s.Title = val
 }
 
-type CatalogProviderPlatformsItem struct {
-	ID    string    `json:"id"`
-	Title OptString `json:"title"`
-}
-
-// GetID returns the value of ID.
-func (s *CatalogProviderPlatformsItem) GetID() string {
-	return s.ID
-}
-
-// GetTitle returns the value of Title.
-func (s *CatalogProviderPlatformsItem) GetTitle() OptString {
-	return s.Title
-}
-
-// SetID sets the value of ID.
-func (s *CatalogProviderPlatformsItem) SetID(val string) {
-	s.ID = val
-}
-
-// SetTitle sets the value of Title.
-func (s *CatalogProviderPlatformsItem) SetTitle(val OptString) {
-	s.Title = val
-}
-
-// Size table per role family.
-type CatalogProviderSizes map[string][]SizeSpec
-
-func (s *CatalogProviderSizes) init() CatalogProviderSizes {
-	m := *s
-	if m == nil {
-		m = map[string][]SizeSpec{}
-		*s = m
-	}
-	return m
-}
-
 type ClonePresetReq struct {
 	Name string `json:"name"`
 }
@@ -3637,50 +3399,6 @@ func (s *ClonePresetReq) GetName() string {
 // SetName sets the value of Name.
 func (s *ClonePresetReq) SetName(val string) {
 	s.Name = val
-}
-
-// What an acknowledged commit waits for: its log on disk (fsync, or a quorum of replicas that each
-// synced), or nothing (relaxed — a machine crash can lose the last commits).
-// Ref: #/components/schemas/CommitDurability
-type CommitDurability string
-
-const (
-	CommitDurabilityFsyncEachCommit CommitDurability = "fsync_each_commit"
-	CommitDurabilityRelaxed         CommitDurability = "relaxed"
-)
-
-// AllValues returns all CommitDurability values.
-func (CommitDurability) AllValues() []CommitDurability {
-	return []CommitDurability{
-		CommitDurabilityFsyncEachCommit,
-		CommitDurabilityRelaxed,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s CommitDurability) MarshalText() ([]byte, error) {
-	switch s {
-	case CommitDurabilityFsyncEachCommit:
-		return []byte(s), nil
-	case CommitDurabilityRelaxed:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *CommitDurability) UnmarshalText(data []byte) error {
-	switch CommitDurability(data) {
-	case CommitDurabilityFsyncEachCommit:
-		*s = CommitDurabilityFsyncEachCommit
-		return nil
-	case CommitDurabilityRelaxed:
-		*s = CommitDurabilityRelaxed
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
 }
 
 // Ref: #/components/schemas/CompareRequest
@@ -4315,290 +4033,6 @@ func (s *CreateInviteReq) SetMessage(val OptString) {
 	s.Message = val
 }
 
-// A database kind. Adding a kind is a code change: the server list (internal/domain/dbkind) and this
-// enum are kept equal by a test.
-// Ref: #/components/schemas/DatabaseKind
-type DatabaseKind string
-
-const (
-	DatabaseKindPostgres    DatabaseKind = "postgres"
-	DatabaseKindOrioledb    DatabaseKind = "orioledb"
-	DatabaseKindMysql       DatabaseKind = "mysql"
-	DatabaseKindMariadb     DatabaseKind = "mariadb"
-	DatabaseKindPicodata    DatabaseKind = "picodata"
-	DatabaseKindYdb         DatabaseKind = "ydb"
-	DatabaseKindYdbManaged  DatabaseKind = "ydb_managed"
-	DatabaseKindCockroach   DatabaseKind = "cockroach"
-	DatabaseKindGreenplum   DatabaseKind = "greenplum"
-	DatabaseKindGreengage   DatabaseKind = "greengage"
-	DatabaseKindWarehousepg DatabaseKind = "warehousepg"
-	DatabaseKindOpengpdb    DatabaseKind = "opengpdb"
-	DatabaseKindCloudberry  DatabaseKind = "cloudberry"
-	DatabaseKindPgNoop      DatabaseKind = "pg_noop"
-	DatabaseKindNoop        DatabaseKind = "noop"
-	DatabaseKindExternal    DatabaseKind = "external"
-	DatabaseKindCustom      DatabaseKind = "custom"
-)
-
-// AllValues returns all DatabaseKind values.
-func (DatabaseKind) AllValues() []DatabaseKind {
-	return []DatabaseKind{
-		DatabaseKindPostgres,
-		DatabaseKindOrioledb,
-		DatabaseKindMysql,
-		DatabaseKindMariadb,
-		DatabaseKindPicodata,
-		DatabaseKindYdb,
-		DatabaseKindYdbManaged,
-		DatabaseKindCockroach,
-		DatabaseKindGreenplum,
-		DatabaseKindGreengage,
-		DatabaseKindWarehousepg,
-		DatabaseKindOpengpdb,
-		DatabaseKindCloudberry,
-		DatabaseKindPgNoop,
-		DatabaseKindNoop,
-		DatabaseKindExternal,
-		DatabaseKindCustom,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s DatabaseKind) MarshalText() ([]byte, error) {
-	switch s {
-	case DatabaseKindPostgres:
-		return []byte(s), nil
-	case DatabaseKindOrioledb:
-		return []byte(s), nil
-	case DatabaseKindMysql:
-		return []byte(s), nil
-	case DatabaseKindMariadb:
-		return []byte(s), nil
-	case DatabaseKindPicodata:
-		return []byte(s), nil
-	case DatabaseKindYdb:
-		return []byte(s), nil
-	case DatabaseKindYdbManaged:
-		return []byte(s), nil
-	case DatabaseKindCockroach:
-		return []byte(s), nil
-	case DatabaseKindGreenplum:
-		return []byte(s), nil
-	case DatabaseKindGreengage:
-		return []byte(s), nil
-	case DatabaseKindWarehousepg:
-		return []byte(s), nil
-	case DatabaseKindOpengpdb:
-		return []byte(s), nil
-	case DatabaseKindCloudberry:
-		return []byte(s), nil
-	case DatabaseKindPgNoop:
-		return []byte(s), nil
-	case DatabaseKindNoop:
-		return []byte(s), nil
-	case DatabaseKindExternal:
-		return []byte(s), nil
-	case DatabaseKindCustom:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *DatabaseKind) UnmarshalText(data []byte) error {
-	switch DatabaseKind(data) {
-	case DatabaseKindPostgres:
-		*s = DatabaseKindPostgres
-		return nil
-	case DatabaseKindOrioledb:
-		*s = DatabaseKindOrioledb
-		return nil
-	case DatabaseKindMysql:
-		*s = DatabaseKindMysql
-		return nil
-	case DatabaseKindMariadb:
-		*s = DatabaseKindMariadb
-		return nil
-	case DatabaseKindPicodata:
-		*s = DatabaseKindPicodata
-		return nil
-	case DatabaseKindYdb:
-		*s = DatabaseKindYdb
-		return nil
-	case DatabaseKindYdbManaged:
-		*s = DatabaseKindYdbManaged
-		return nil
-	case DatabaseKindCockroach:
-		*s = DatabaseKindCockroach
-		return nil
-	case DatabaseKindGreenplum:
-		*s = DatabaseKindGreenplum
-		return nil
-	case DatabaseKindGreengage:
-		*s = DatabaseKindGreengage
-		return nil
-	case DatabaseKindWarehousepg:
-		*s = DatabaseKindWarehousepg
-		return nil
-	case DatabaseKindOpengpdb:
-		*s = DatabaseKindOpengpdb
-		return nil
-	case DatabaseKindCloudberry:
-		*s = DatabaseKindCloudberry
-		return nil
-	case DatabaseKindPgNoop:
-		*s = DatabaseKindPgNoop
-		return nil
-	case DatabaseKindNoop:
-		*s = DatabaseKindNoop
-		return nil
-	case DatabaseKindExternal:
-		*s = DatabaseKindExternal
-		return nil
-	case DatabaseKindCustom:
-		*s = DatabaseKindCustom
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-// Ref: #/components/schemas/DatabaseSpec
-type DatabaseSpec struct {
-	// Advanced deployment overrides, including complete config file content.
-	Runtime OptSchemaValue `json:"runtime"`
-	Kind    DatabaseKind   `json:"kind"`
-	Version string         `json:"version"`
-	// Docker image override (custom builds; registry creds via provider secret).
-	Image  OptString   `json:"image"`
-	Params SchemaValue `json:"params"`
-	// Per role — deviations from the config schema defaults (stored as diff).
-	Configs OptDatabaseSpecConfigs `json:"configs"`
-	// For kind `external` only.
-	External OptDatabaseSpecExternal `json:"external"`
-	Schema   OptSchemaRef            `json:"schema"`
-}
-
-// GetRuntime returns the value of Runtime.
-func (s *DatabaseSpec) GetRuntime() OptSchemaValue {
-	return s.Runtime
-}
-
-// GetKind returns the value of Kind.
-func (s *DatabaseSpec) GetKind() DatabaseKind {
-	return s.Kind
-}
-
-// GetVersion returns the value of Version.
-func (s *DatabaseSpec) GetVersion() string {
-	return s.Version
-}
-
-// GetImage returns the value of Image.
-func (s *DatabaseSpec) GetImage() OptString {
-	return s.Image
-}
-
-// GetParams returns the value of Params.
-func (s *DatabaseSpec) GetParams() SchemaValue {
-	return s.Params
-}
-
-// GetConfigs returns the value of Configs.
-func (s *DatabaseSpec) GetConfigs() OptDatabaseSpecConfigs {
-	return s.Configs
-}
-
-// GetExternal returns the value of External.
-func (s *DatabaseSpec) GetExternal() OptDatabaseSpecExternal {
-	return s.External
-}
-
-// GetSchema returns the value of Schema.
-func (s *DatabaseSpec) GetSchema() OptSchemaRef {
-	return s.Schema
-}
-
-// SetRuntime sets the value of Runtime.
-func (s *DatabaseSpec) SetRuntime(val OptSchemaValue) {
-	s.Runtime = val
-}
-
-// SetKind sets the value of Kind.
-func (s *DatabaseSpec) SetKind(val DatabaseKind) {
-	s.Kind = val
-}
-
-// SetVersion sets the value of Version.
-func (s *DatabaseSpec) SetVersion(val string) {
-	s.Version = val
-}
-
-// SetImage sets the value of Image.
-func (s *DatabaseSpec) SetImage(val OptString) {
-	s.Image = val
-}
-
-// SetParams sets the value of Params.
-func (s *DatabaseSpec) SetParams(val SchemaValue) {
-	s.Params = val
-}
-
-// SetConfigs sets the value of Configs.
-func (s *DatabaseSpec) SetConfigs(val OptDatabaseSpecConfigs) {
-	s.Configs = val
-}
-
-// SetExternal sets the value of External.
-func (s *DatabaseSpec) SetExternal(val OptDatabaseSpecExternal) {
-	s.External = val
-}
-
-// SetSchema sets the value of Schema.
-func (s *DatabaseSpec) SetSchema(val OptSchemaRef) {
-	s.Schema = val
-}
-
-// Per role — deviations from the config schema defaults (stored as diff).
-type DatabaseSpecConfigs map[string]DatabaseSpecConfigsItem
-
-func (s *DatabaseSpecConfigs) init() DatabaseSpecConfigs {
-	m := *s
-	if m == nil {
-		m = map[string]DatabaseSpecConfigsItem{}
-		*s = m
-	}
-	return m
-}
-
-// `<config schema id>` → value diff.
-type DatabaseSpecConfigsItem map[string]SchemaValue
-
-func (s *DatabaseSpecConfigsItem) init() DatabaseSpecConfigsItem {
-	m := *s
-	if m == nil {
-		m = map[string]SchemaValue{}
-		*s = m
-	}
-	return m
-}
-
-// For kind `external` only.
-type DatabaseSpecExternal struct {
-	Dsn OptString `json:"dsn"`
-}
-
-// GetDsn returns the value of Dsn.
-func (s *DatabaseSpecExternal) GetDsn() OptString {
-	return s.Dsn
-}
-
-// SetDsn sets the value of Dsn.
-func (s *DatabaseSpecExternal) SetDsn(val OptString) {
-	s.Dsn = val
-}
-
 // Ref: #/components/schemas/Diff
 type Diff struct {
 	Changes []DiffChangesItem `json:"changes"`
@@ -4728,11 +4162,8 @@ func (s DownloadRunArtifactOK) Read(p []byte) (n int, err error) {
 type ErrorReason string
 
 const (
-	ErrorReasonADatabaseWithThisNameExists         ErrorReason = "a_database_with_this_name_exists"
 	ErrorReasonAPendingInviteForThisEmailExists    ErrorReason = "a_pending_invite_for_this_email_exists"
 	ErrorReasonAProfileWithThisNameExists          ErrorReason = "a_profile_with_this_name_exists"
-	ErrorReasonATestWithThisNameExists             ErrorReason = "a_test_with_this_name_exists"
-	ErrorReasonAWorkloadWithThisNameExists         ErrorReason = "a_workload_with_this_name_exists"
 	ErrorReasonAccountAlreadyOwnsATenant           ErrorReason = "account_already_owns_a_tenant"
 	ErrorReasonAfterIsNotAnEventID                 ErrorReason = "after_is_not_an_event_id"
 	ErrorReasonAlreadyTheOwner                     ErrorReason = "already_the_owner"
@@ -4740,32 +4171,23 @@ const (
 	ErrorReasonArtifactNotFound                    ErrorReason = "artifact_not_found"
 	ErrorReasonArtifactUnavailable                 ErrorReason = "artifact_unavailable"
 	ErrorReasonAtLeastOneEvent                     ErrorReason = "at_least_one_event"
-	ErrorReasonAtLeastOneSegment                   ErrorReason = "at_least_one_segment"
 	ErrorReasonAtMost20NotificationEmails          ErrorReason = "at_most_20_notification_emails"
 	ErrorReasonAuthenticationRequired              ErrorReason = "authentication_required"
 	ErrorReasonCancelRunBeforeDelete               ErrorReason = "cancel_run_before_delete"
 	ErrorReasonCancelUnavailable                   ErrorReason = "cancel_unavailable"
-	ErrorReasonCatalogNoQPSSeries                  ErrorReason = "catalog_no_qps_series"
 	ErrorReasonClosureNotFound                     ErrorReason = "closure_not_found"
 	ErrorReasonClosureUnavailable                  ErrorReason = "closure_unavailable"
 	ErrorReasonComparisonRequestIsRequired         ErrorReason = "comparison_request_is_required"
-	ErrorReasonConfigVersionMismatch               ErrorReason = "config_version_mismatch"
 	ErrorReasonCronInvalid                         ErrorReason = "cron_invalid"
 	ErrorReasonCronNeverFires                      ErrorReason = "cron_never_fires"
 	ErrorReasonCursorInvalid                       ErrorReason = "cursor_invalid"
 	ErrorReasonCursorIsNotAnEventID                ErrorReason = "cursor_is_not_an_event_id"
 	ErrorReasonDatabaseNotFound                    ErrorReason = "database_not_found"
-	ErrorReasonDatabaseRefAndInlineAreExclusive    ErrorReason = "database_ref_and_inline_are_exclusive"
-	ErrorReasonDbKindNotLaunchable                 ErrorReason = "db_kind_not_launchable"
-	ErrorReasonDbKindUnknown                       ErrorReason = "db_kind_unknown"
-	ErrorReasonDbVersionNoImage                    ErrorReason = "db_version_no_image"
-	ErrorReasonDbVersionUnknown                    ErrorReason = "db_version_unknown"
 	ErrorReasonDefaultKeepIsNotADuration           ErrorReason = "default_keep_is_not_a_duration"
 	ErrorReasonDefaultKeepRange                    ErrorReason = "default_keep_range"
 	ErrorReasonDeleteResourcesUnavailable          ErrorReason = "delete_resources_unavailable"
 	ErrorReasonDeliveryIDIsNotAUUID                ErrorReason = "delivery_id_is_not_a_uuid"
 	ErrorReasonDeliveryNotFound                    ErrorReason = "delivery_not_found"
-	ErrorReasonDiskSizeOutOfRange                  ErrorReason = "disk_size_out_of_range"
 	ErrorReasonDisplayNameLongerThan64             ErrorReason = "display_name_longer_than_64"
 	ErrorReasonDocumentAPIVersion                  ErrorReason = "document_api_version"
 	ErrorReasonDocumentInvalid                     ErrorReason = "document_invalid"
@@ -4795,12 +4217,6 @@ const (
 	ErrorReasonKindMustBeYandexOrAWS               ErrorReason = "kind_must_be_yandex_or_aws"
 	ErrorReasonLogCursorAmbiguous                  ErrorReason = "log_cursor_ambiguous"
 	ErrorReasonLogsStoreIsNotConnected             ErrorReason = "logs_store_is_not_connected"
-	ErrorReasonManagedYdbAutoscalingUnsupported    ErrorReason = "managed_ydb_autoscaling_unsupported"
-	ErrorReasonManagedYdbDeletionProtection        ErrorReason = "managed_ydb_deletion_protection"
-	ErrorReasonManagedYdbRequiresNamedCredentials  ErrorReason = "managed_ydb_requires_named_credentials"
-	ErrorReasonManagedYdbRequiresYandexCloud       ErrorReason = "managed_ydb_requires_yandex_cloud"
-	ErrorReasonManagedYdbTypeUnknown               ErrorReason = "managed_ydb_type_unknown"
-	ErrorReasonMaxscaleMariadbOnly                 ErrorReason = "maxscale_mariadb_only"
 	ErrorReasonMemberNotFound                      ErrorReason = "member_not_found"
 	ErrorReasonMetadataNameIsRequired              ErrorReason = "metadata_name_is_required"
 	ErrorReasonMetricAggUnknown                    ErrorReason = "metric_agg_unknown"
@@ -4808,17 +4224,12 @@ const (
 	ErrorReasonMetricLabelUnknown                  ErrorReason = "metric_label_unknown"
 	ErrorReasonMetricNameRequired                  ErrorReason = "metric_name_required"
 	ErrorReasonMetricNotFound                      ErrorReason = "metric_not_found"
-	ErrorReasonMetricNotRatingEligible             ErrorReason = "metric_not_rating_eligible"
 	ErrorReasonMetricsSnapshotInvalid              ErrorReason = "metrics_snapshot_invalid"
 	ErrorReasonMetricsStoreIsNotConnected          ErrorReason = "metrics_store_is_not_connected"
 	ErrorReasonMetricsUnavailable                  ErrorReason = "metrics_unavailable"
-	ErrorReasonMetricsUnknown                      ErrorReason = "metrics_unknown"
-	ErrorReasonMppDialectUnavailable               ErrorReason = "mpp_dialect_unavailable"
 	ErrorReasonNameIsRequired                      ErrorReason = "name_is_required"
-	ErrorReasonNameMustBe1128Characters            ErrorReason = "name_must_be_1_128_characters"
 	ErrorReasonNameMustBe164Characters             ErrorReason = "name_must_be_1_64_characters"
 	ErrorReasonNotificationEmailInvalid            ErrorReason = "notification_email_invalid"
-	ErrorReasonOptionsIsNotAJSONObject             ErrorReason = "options_is_not_a_json_object"
 	ErrorReasonOwnerCannotBeRemoved                ErrorReason = "owner_cannot_be_removed"
 	ErrorReasonOwnerRoleByTransferOnly             ErrorReason = "owner_role_by_transfer_only"
 	ErrorReasonPackAbiUnsupported                  ErrorReason = "pack_abi_unsupported"
@@ -4861,11 +4272,7 @@ const (
 	ErrorReasonPackScopeForbidden                  ErrorReason = "pack_scope_forbidden"
 	ErrorReasonPackVersionInvalid                  ErrorReason = "pack_version_invalid"
 	ErrorReasonPackYanked                          ErrorReason = "pack_yanked"
-	ErrorReasonPatroniImageRequired                ErrorReason = "patroni_image_required"
-	ErrorReasonPatroniRequiresHaproxy              ErrorReason = "patroni_requires_haproxy"
 	ErrorReasonPdfExportIsNotAvailableYet          ErrorReason = "pdf_export_is_not_available_yet"
-	ErrorReasonPicodataDataExceedsMemtx            ErrorReason = "picodata_data_exceeds_memtx"
-	ErrorReasonPicodataScaleExceedsMemory          ErrorReason = "picodata_scale_exceeds_memory"
 	ErrorReasonPlatformAdminRequired               ErrorReason = "platform_admin_required"
 	ErrorReasonProfileIsNotVerified                ErrorReason = "profile_is_not_verified"
 	ErrorReasonProfileNotFound                     ErrorReason = "profile_not_found"
@@ -4877,7 +4284,6 @@ const (
 	ErrorReasonProviderIsBeingDeleted              ErrorReason = "provider_is_being_deleted"
 	ErrorReasonProviderIsNotReady                  ErrorReason = "provider_is_not_ready"
 	ErrorReasonProviderIsUnavailable               ErrorReason = "provider_is_unavailable"
-	ErrorReasonProviderKindUnknown                 ErrorReason = "provider_kind_unknown"
 	ErrorReasonProviderProfileUnavailable          ErrorReason = "provider_profile_unavailable"
 	ErrorReasonProviderProfileNotFound             ErrorReason = "provider_profile_not_found"
 	ErrorReasonProviderQuotaCheckUnavailable       ErrorReason = "provider_quota_check_unavailable"
@@ -4889,7 +4295,6 @@ const (
 	ErrorReasonReleaseYanked                       ErrorReason = "release_yanked"
 	ErrorReasonRequiresRole                        ErrorReason = "requires_role"
 	ErrorReasonRequiresRoleAdmin                   ErrorReason = "requires_role_admin"
-	ErrorReasonRequiresRoleMember                  ErrorReason = "requires_role_member"
 	ErrorReasonRetentionDaysRange                  ErrorReason = "retention_days_range"
 	ErrorReasonRoleMustBeAdminMemberOrViewer       ErrorReason = "role_must_be_admin_member_or_viewer"
 	ErrorReasonRoleMustBeMemberOrViewer            ErrorReason = "role_must_be_member_or_viewer"
@@ -4902,10 +4307,8 @@ const (
 	ErrorReasonRunSubmitUnavailable                ErrorReason = "run_submit_unavailable"
 	ErrorReasonScheduleFireFailed                  ErrorReason = "schedule_fire_failed"
 	ErrorReasonScheduleNotFound                    ErrorReason = "schedule_not_found"
-	ErrorReasonSchemaHasNoTemplates                ErrorReason = "schema_has_no_templates"
 	ErrorReasonSchemaNotFound                      ErrorReason = "schema_not_found"
 	ErrorReasonScopeMustBeOverviewMetricsOrConfigs ErrorReason = "scope_must_be_overview_metrics_or_configs"
-	ErrorReasonScriptProtocolUnsupported           ErrorReason = "script_protocol_unsupported"
 	ErrorReasonSegmentNotFound                     ErrorReason = "segment_not_found"
 	ErrorReasonShareAlreadyRevoked                 ErrorReason = "share_already_revoked"
 	ErrorReasonShareMetricsSingleRunOnly           ErrorReason = "share_metrics_single_run_only"
@@ -4918,9 +4321,6 @@ const (
 	ErrorReasonShellSessionEnded                   ErrorReason = "shell_session_ended"
 	ErrorReasonShellSizeInvalid                    ErrorReason = "shell_size_invalid"
 	ErrorReasonShellStandGone                      ErrorReason = "shell_stand_gone"
-	ErrorReasonSizeNotChosen                       ErrorReason = "size_not_chosen"
-	ErrorReasonSizeUnavailable                     ErrorReason = "size_unavailable"
-	ErrorReasonSizeUnknown                         ErrorReason = "size_unknown"
 	ErrorReasonSlugFormat                          ErrorReason = "slug_format"
 	ErrorReasonSlugIsTaken                         ErrorReason = "slug_is_taken"
 	ErrorReasonSpecIsRequired                      ErrorReason = "spec_is_required"
@@ -4935,9 +4335,6 @@ const (
 	ErrorReasonStandRenameRefused                  ErrorReason = "stand_rename_refused"
 	ErrorReasonStandUnavailable                    ErrorReason = "stand_unavailable"
 	ErrorReasonStepIsNotADuration                  ErrorReason = "step_is_not_a_duration"
-	ErrorReasonStroppyProtocolUnsupported          ErrorReason = "stroppy_protocol_unsupported"
-	ErrorReasonStroppyScriptUnknown                ErrorReason = "stroppy_script_unknown"
-	ErrorReasonStroppyVersionUnknown               ErrorReason = "stroppy_version_unknown"
 	ErrorReasonSubIDAndTopicAreRequired            ErrorReason = "sub_id_and_topic_are_required"
 	ErrorReasonSubscriptionExistsOrTooMany         ErrorReason = "subscription_exists_or_too_many"
 	ErrorReasonScheduleTargetInvalid               ErrorReason = "schedule_target_invalid"
@@ -4985,23 +4382,13 @@ const (
 	ErrorReasonWebhookNotFound                     ErrorReason = "webhook_not_found"
 	ErrorReasonWindowDoesNotOverlapTheSharedRun    ErrorReason = "window_does_not_overlap_the_shared_run"
 	ErrorReasonWorkloadNotFound                    ErrorReason = "workload_not_found"
-	ErrorReasonWorkloadRefAndInlineAreExclusive    ErrorReason = "workload_ref_and_inline_are_exclusive"
-	ErrorReasonYdbDiskTooSmall                     ErrorReason = "ydb_disk_too_small"
-	ErrorReasonYdbMirror3dcYandexOnly              ErrorReason = "ydb_mirror3dc_yandex_only"
-	ErrorReasonYdbNeedsThreeZones                  ErrorReason = "ydb_needs_three_zones"
-	ErrorReasonYdbStorageNodesRequired             ErrorReason = "ydb_storage_nodes_required"
-	ErrorReasonYdbZoneInvalid                      ErrorReason = "ydb_zone_invalid"
-	ErrorReasonYdbZonesNotStrings                  ErrorReason = "ydb_zones_not_strings"
 )
 
 // AllValues returns all ErrorReason values.
 func (ErrorReason) AllValues() []ErrorReason {
 	return []ErrorReason{
-		ErrorReasonADatabaseWithThisNameExists,
 		ErrorReasonAPendingInviteForThisEmailExists,
 		ErrorReasonAProfileWithThisNameExists,
-		ErrorReasonATestWithThisNameExists,
-		ErrorReasonAWorkloadWithThisNameExists,
 		ErrorReasonAccountAlreadyOwnsATenant,
 		ErrorReasonAfterIsNotAnEventID,
 		ErrorReasonAlreadyTheOwner,
@@ -5009,32 +4396,23 @@ func (ErrorReason) AllValues() []ErrorReason {
 		ErrorReasonArtifactNotFound,
 		ErrorReasonArtifactUnavailable,
 		ErrorReasonAtLeastOneEvent,
-		ErrorReasonAtLeastOneSegment,
 		ErrorReasonAtMost20NotificationEmails,
 		ErrorReasonAuthenticationRequired,
 		ErrorReasonCancelRunBeforeDelete,
 		ErrorReasonCancelUnavailable,
-		ErrorReasonCatalogNoQPSSeries,
 		ErrorReasonClosureNotFound,
 		ErrorReasonClosureUnavailable,
 		ErrorReasonComparisonRequestIsRequired,
-		ErrorReasonConfigVersionMismatch,
 		ErrorReasonCronInvalid,
 		ErrorReasonCronNeverFires,
 		ErrorReasonCursorInvalid,
 		ErrorReasonCursorIsNotAnEventID,
 		ErrorReasonDatabaseNotFound,
-		ErrorReasonDatabaseRefAndInlineAreExclusive,
-		ErrorReasonDbKindNotLaunchable,
-		ErrorReasonDbKindUnknown,
-		ErrorReasonDbVersionNoImage,
-		ErrorReasonDbVersionUnknown,
 		ErrorReasonDefaultKeepIsNotADuration,
 		ErrorReasonDefaultKeepRange,
 		ErrorReasonDeleteResourcesUnavailable,
 		ErrorReasonDeliveryIDIsNotAUUID,
 		ErrorReasonDeliveryNotFound,
-		ErrorReasonDiskSizeOutOfRange,
 		ErrorReasonDisplayNameLongerThan64,
 		ErrorReasonDocumentAPIVersion,
 		ErrorReasonDocumentInvalid,
@@ -5064,12 +4442,6 @@ func (ErrorReason) AllValues() []ErrorReason {
 		ErrorReasonKindMustBeYandexOrAWS,
 		ErrorReasonLogCursorAmbiguous,
 		ErrorReasonLogsStoreIsNotConnected,
-		ErrorReasonManagedYdbAutoscalingUnsupported,
-		ErrorReasonManagedYdbDeletionProtection,
-		ErrorReasonManagedYdbRequiresNamedCredentials,
-		ErrorReasonManagedYdbRequiresYandexCloud,
-		ErrorReasonManagedYdbTypeUnknown,
-		ErrorReasonMaxscaleMariadbOnly,
 		ErrorReasonMemberNotFound,
 		ErrorReasonMetadataNameIsRequired,
 		ErrorReasonMetricAggUnknown,
@@ -5077,17 +4449,12 @@ func (ErrorReason) AllValues() []ErrorReason {
 		ErrorReasonMetricLabelUnknown,
 		ErrorReasonMetricNameRequired,
 		ErrorReasonMetricNotFound,
-		ErrorReasonMetricNotRatingEligible,
 		ErrorReasonMetricsSnapshotInvalid,
 		ErrorReasonMetricsStoreIsNotConnected,
 		ErrorReasonMetricsUnavailable,
-		ErrorReasonMetricsUnknown,
-		ErrorReasonMppDialectUnavailable,
 		ErrorReasonNameIsRequired,
-		ErrorReasonNameMustBe1128Characters,
 		ErrorReasonNameMustBe164Characters,
 		ErrorReasonNotificationEmailInvalid,
-		ErrorReasonOptionsIsNotAJSONObject,
 		ErrorReasonOwnerCannotBeRemoved,
 		ErrorReasonOwnerRoleByTransferOnly,
 		ErrorReasonPackAbiUnsupported,
@@ -5130,11 +4497,7 @@ func (ErrorReason) AllValues() []ErrorReason {
 		ErrorReasonPackScopeForbidden,
 		ErrorReasonPackVersionInvalid,
 		ErrorReasonPackYanked,
-		ErrorReasonPatroniImageRequired,
-		ErrorReasonPatroniRequiresHaproxy,
 		ErrorReasonPdfExportIsNotAvailableYet,
-		ErrorReasonPicodataDataExceedsMemtx,
-		ErrorReasonPicodataScaleExceedsMemory,
 		ErrorReasonPlatformAdminRequired,
 		ErrorReasonProfileIsNotVerified,
 		ErrorReasonProfileNotFound,
@@ -5146,7 +4509,6 @@ func (ErrorReason) AllValues() []ErrorReason {
 		ErrorReasonProviderIsBeingDeleted,
 		ErrorReasonProviderIsNotReady,
 		ErrorReasonProviderIsUnavailable,
-		ErrorReasonProviderKindUnknown,
 		ErrorReasonProviderProfileUnavailable,
 		ErrorReasonProviderProfileNotFound,
 		ErrorReasonProviderQuotaCheckUnavailable,
@@ -5158,7 +4520,6 @@ func (ErrorReason) AllValues() []ErrorReason {
 		ErrorReasonReleaseYanked,
 		ErrorReasonRequiresRole,
 		ErrorReasonRequiresRoleAdmin,
-		ErrorReasonRequiresRoleMember,
 		ErrorReasonRetentionDaysRange,
 		ErrorReasonRoleMustBeAdminMemberOrViewer,
 		ErrorReasonRoleMustBeMemberOrViewer,
@@ -5171,10 +4532,8 @@ func (ErrorReason) AllValues() []ErrorReason {
 		ErrorReasonRunSubmitUnavailable,
 		ErrorReasonScheduleFireFailed,
 		ErrorReasonScheduleNotFound,
-		ErrorReasonSchemaHasNoTemplates,
 		ErrorReasonSchemaNotFound,
 		ErrorReasonScopeMustBeOverviewMetricsOrConfigs,
-		ErrorReasonScriptProtocolUnsupported,
 		ErrorReasonSegmentNotFound,
 		ErrorReasonShareAlreadyRevoked,
 		ErrorReasonShareMetricsSingleRunOnly,
@@ -5187,9 +4546,6 @@ func (ErrorReason) AllValues() []ErrorReason {
 		ErrorReasonShellSessionEnded,
 		ErrorReasonShellSizeInvalid,
 		ErrorReasonShellStandGone,
-		ErrorReasonSizeNotChosen,
-		ErrorReasonSizeUnavailable,
-		ErrorReasonSizeUnknown,
 		ErrorReasonSlugFormat,
 		ErrorReasonSlugIsTaken,
 		ErrorReasonSpecIsRequired,
@@ -5204,9 +4560,6 @@ func (ErrorReason) AllValues() []ErrorReason {
 		ErrorReasonStandRenameRefused,
 		ErrorReasonStandUnavailable,
 		ErrorReasonStepIsNotADuration,
-		ErrorReasonStroppyProtocolUnsupported,
-		ErrorReasonStroppyScriptUnknown,
-		ErrorReasonStroppyVersionUnknown,
 		ErrorReasonSubIDAndTopicAreRequired,
 		ErrorReasonSubscriptionExistsOrTooMany,
 		ErrorReasonScheduleTargetInvalid,
@@ -5254,28 +4607,15 @@ func (ErrorReason) AllValues() []ErrorReason {
 		ErrorReasonWebhookNotFound,
 		ErrorReasonWindowDoesNotOverlapTheSharedRun,
 		ErrorReasonWorkloadNotFound,
-		ErrorReasonWorkloadRefAndInlineAreExclusive,
-		ErrorReasonYdbDiskTooSmall,
-		ErrorReasonYdbMirror3dcYandexOnly,
-		ErrorReasonYdbNeedsThreeZones,
-		ErrorReasonYdbStorageNodesRequired,
-		ErrorReasonYdbZoneInvalid,
-		ErrorReasonYdbZonesNotStrings,
 	}
 }
 
 // MarshalText implements encoding.TextMarshaler.
 func (s ErrorReason) MarshalText() ([]byte, error) {
 	switch s {
-	case ErrorReasonADatabaseWithThisNameExists:
-		return []byte(s), nil
 	case ErrorReasonAPendingInviteForThisEmailExists:
 		return []byte(s), nil
 	case ErrorReasonAProfileWithThisNameExists:
-		return []byte(s), nil
-	case ErrorReasonATestWithThisNameExists:
-		return []byte(s), nil
-	case ErrorReasonAWorkloadWithThisNameExists:
 		return []byte(s), nil
 	case ErrorReasonAccountAlreadyOwnsATenant:
 		return []byte(s), nil
@@ -5291,8 +4631,6 @@ func (s ErrorReason) MarshalText() ([]byte, error) {
 		return []byte(s), nil
 	case ErrorReasonAtLeastOneEvent:
 		return []byte(s), nil
-	case ErrorReasonAtLeastOneSegment:
-		return []byte(s), nil
 	case ErrorReasonAtMost20NotificationEmails:
 		return []byte(s), nil
 	case ErrorReasonAuthenticationRequired:
@@ -5301,15 +4639,11 @@ func (s ErrorReason) MarshalText() ([]byte, error) {
 		return []byte(s), nil
 	case ErrorReasonCancelUnavailable:
 		return []byte(s), nil
-	case ErrorReasonCatalogNoQPSSeries:
-		return []byte(s), nil
 	case ErrorReasonClosureNotFound:
 		return []byte(s), nil
 	case ErrorReasonClosureUnavailable:
 		return []byte(s), nil
 	case ErrorReasonComparisonRequestIsRequired:
-		return []byte(s), nil
-	case ErrorReasonConfigVersionMismatch:
 		return []byte(s), nil
 	case ErrorReasonCronInvalid:
 		return []byte(s), nil
@@ -5321,16 +4655,6 @@ func (s ErrorReason) MarshalText() ([]byte, error) {
 		return []byte(s), nil
 	case ErrorReasonDatabaseNotFound:
 		return []byte(s), nil
-	case ErrorReasonDatabaseRefAndInlineAreExclusive:
-		return []byte(s), nil
-	case ErrorReasonDbKindNotLaunchable:
-		return []byte(s), nil
-	case ErrorReasonDbKindUnknown:
-		return []byte(s), nil
-	case ErrorReasonDbVersionNoImage:
-		return []byte(s), nil
-	case ErrorReasonDbVersionUnknown:
-		return []byte(s), nil
 	case ErrorReasonDefaultKeepIsNotADuration:
 		return []byte(s), nil
 	case ErrorReasonDefaultKeepRange:
@@ -5340,8 +4664,6 @@ func (s ErrorReason) MarshalText() ([]byte, error) {
 	case ErrorReasonDeliveryIDIsNotAUUID:
 		return []byte(s), nil
 	case ErrorReasonDeliveryNotFound:
-		return []byte(s), nil
-	case ErrorReasonDiskSizeOutOfRange:
 		return []byte(s), nil
 	case ErrorReasonDisplayNameLongerThan64:
 		return []byte(s), nil
@@ -5401,18 +4723,6 @@ func (s ErrorReason) MarshalText() ([]byte, error) {
 		return []byte(s), nil
 	case ErrorReasonLogsStoreIsNotConnected:
 		return []byte(s), nil
-	case ErrorReasonManagedYdbAutoscalingUnsupported:
-		return []byte(s), nil
-	case ErrorReasonManagedYdbDeletionProtection:
-		return []byte(s), nil
-	case ErrorReasonManagedYdbRequiresNamedCredentials:
-		return []byte(s), nil
-	case ErrorReasonManagedYdbRequiresYandexCloud:
-		return []byte(s), nil
-	case ErrorReasonManagedYdbTypeUnknown:
-		return []byte(s), nil
-	case ErrorReasonMaxscaleMariadbOnly:
-		return []byte(s), nil
 	case ErrorReasonMemberNotFound:
 		return []byte(s), nil
 	case ErrorReasonMetadataNameIsRequired:
@@ -5427,27 +4737,17 @@ func (s ErrorReason) MarshalText() ([]byte, error) {
 		return []byte(s), nil
 	case ErrorReasonMetricNotFound:
 		return []byte(s), nil
-	case ErrorReasonMetricNotRatingEligible:
-		return []byte(s), nil
 	case ErrorReasonMetricsSnapshotInvalid:
 		return []byte(s), nil
 	case ErrorReasonMetricsStoreIsNotConnected:
 		return []byte(s), nil
 	case ErrorReasonMetricsUnavailable:
 		return []byte(s), nil
-	case ErrorReasonMetricsUnknown:
-		return []byte(s), nil
-	case ErrorReasonMppDialectUnavailable:
-		return []byte(s), nil
 	case ErrorReasonNameIsRequired:
-		return []byte(s), nil
-	case ErrorReasonNameMustBe1128Characters:
 		return []byte(s), nil
 	case ErrorReasonNameMustBe164Characters:
 		return []byte(s), nil
 	case ErrorReasonNotificationEmailInvalid:
-		return []byte(s), nil
-	case ErrorReasonOptionsIsNotAJSONObject:
 		return []byte(s), nil
 	case ErrorReasonOwnerCannotBeRemoved:
 		return []byte(s), nil
@@ -5533,15 +4833,7 @@ func (s ErrorReason) MarshalText() ([]byte, error) {
 		return []byte(s), nil
 	case ErrorReasonPackYanked:
 		return []byte(s), nil
-	case ErrorReasonPatroniImageRequired:
-		return []byte(s), nil
-	case ErrorReasonPatroniRequiresHaproxy:
-		return []byte(s), nil
 	case ErrorReasonPdfExportIsNotAvailableYet:
-		return []byte(s), nil
-	case ErrorReasonPicodataDataExceedsMemtx:
-		return []byte(s), nil
-	case ErrorReasonPicodataScaleExceedsMemory:
 		return []byte(s), nil
 	case ErrorReasonPlatformAdminRequired:
 		return []byte(s), nil
@@ -5565,8 +4857,6 @@ func (s ErrorReason) MarshalText() ([]byte, error) {
 		return []byte(s), nil
 	case ErrorReasonProviderIsUnavailable:
 		return []byte(s), nil
-	case ErrorReasonProviderKindUnknown:
-		return []byte(s), nil
 	case ErrorReasonProviderProfileUnavailable:
 		return []byte(s), nil
 	case ErrorReasonProviderProfileNotFound:
@@ -5588,8 +4878,6 @@ func (s ErrorReason) MarshalText() ([]byte, error) {
 	case ErrorReasonRequiresRole:
 		return []byte(s), nil
 	case ErrorReasonRequiresRoleAdmin:
-		return []byte(s), nil
-	case ErrorReasonRequiresRoleMember:
 		return []byte(s), nil
 	case ErrorReasonRetentionDaysRange:
 		return []byte(s), nil
@@ -5615,13 +4903,9 @@ func (s ErrorReason) MarshalText() ([]byte, error) {
 		return []byte(s), nil
 	case ErrorReasonScheduleNotFound:
 		return []byte(s), nil
-	case ErrorReasonSchemaHasNoTemplates:
-		return []byte(s), nil
 	case ErrorReasonSchemaNotFound:
 		return []byte(s), nil
 	case ErrorReasonScopeMustBeOverviewMetricsOrConfigs:
-		return []byte(s), nil
-	case ErrorReasonScriptProtocolUnsupported:
 		return []byte(s), nil
 	case ErrorReasonSegmentNotFound:
 		return []byte(s), nil
@@ -5646,12 +4930,6 @@ func (s ErrorReason) MarshalText() ([]byte, error) {
 	case ErrorReasonShellSizeInvalid:
 		return []byte(s), nil
 	case ErrorReasonShellStandGone:
-		return []byte(s), nil
-	case ErrorReasonSizeNotChosen:
-		return []byte(s), nil
-	case ErrorReasonSizeUnavailable:
-		return []byte(s), nil
-	case ErrorReasonSizeUnknown:
 		return []byte(s), nil
 	case ErrorReasonSlugFormat:
 		return []byte(s), nil
@@ -5680,12 +4958,6 @@ func (s ErrorReason) MarshalText() ([]byte, error) {
 	case ErrorReasonStandUnavailable:
 		return []byte(s), nil
 	case ErrorReasonStepIsNotADuration:
-		return []byte(s), nil
-	case ErrorReasonStroppyProtocolUnsupported:
-		return []byte(s), nil
-	case ErrorReasonStroppyScriptUnknown:
-		return []byte(s), nil
-	case ErrorReasonStroppyVersionUnknown:
 		return []byte(s), nil
 	case ErrorReasonSubIDAndTopicAreRequired:
 		return []byte(s), nil
@@ -5781,20 +5053,6 @@ func (s ErrorReason) MarshalText() ([]byte, error) {
 		return []byte(s), nil
 	case ErrorReasonWorkloadNotFound:
 		return []byte(s), nil
-	case ErrorReasonWorkloadRefAndInlineAreExclusive:
-		return []byte(s), nil
-	case ErrorReasonYdbDiskTooSmall:
-		return []byte(s), nil
-	case ErrorReasonYdbMirror3dcYandexOnly:
-		return []byte(s), nil
-	case ErrorReasonYdbNeedsThreeZones:
-		return []byte(s), nil
-	case ErrorReasonYdbStorageNodesRequired:
-		return []byte(s), nil
-	case ErrorReasonYdbZoneInvalid:
-		return []byte(s), nil
-	case ErrorReasonYdbZonesNotStrings:
-		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
 	}
@@ -5803,20 +5061,11 @@ func (s ErrorReason) MarshalText() ([]byte, error) {
 // UnmarshalText implements encoding.TextUnmarshaler.
 func (s *ErrorReason) UnmarshalText(data []byte) error {
 	switch ErrorReason(data) {
-	case ErrorReasonADatabaseWithThisNameExists:
-		*s = ErrorReasonADatabaseWithThisNameExists
-		return nil
 	case ErrorReasonAPendingInviteForThisEmailExists:
 		*s = ErrorReasonAPendingInviteForThisEmailExists
 		return nil
 	case ErrorReasonAProfileWithThisNameExists:
 		*s = ErrorReasonAProfileWithThisNameExists
-		return nil
-	case ErrorReasonATestWithThisNameExists:
-		*s = ErrorReasonATestWithThisNameExists
-		return nil
-	case ErrorReasonAWorkloadWithThisNameExists:
-		*s = ErrorReasonAWorkloadWithThisNameExists
 		return nil
 	case ErrorReasonAccountAlreadyOwnsATenant:
 		*s = ErrorReasonAccountAlreadyOwnsATenant
@@ -5839,9 +5088,6 @@ func (s *ErrorReason) UnmarshalText(data []byte) error {
 	case ErrorReasonAtLeastOneEvent:
 		*s = ErrorReasonAtLeastOneEvent
 		return nil
-	case ErrorReasonAtLeastOneSegment:
-		*s = ErrorReasonAtLeastOneSegment
-		return nil
 	case ErrorReasonAtMost20NotificationEmails:
 		*s = ErrorReasonAtMost20NotificationEmails
 		return nil
@@ -5854,9 +5100,6 @@ func (s *ErrorReason) UnmarshalText(data []byte) error {
 	case ErrorReasonCancelUnavailable:
 		*s = ErrorReasonCancelUnavailable
 		return nil
-	case ErrorReasonCatalogNoQPSSeries:
-		*s = ErrorReasonCatalogNoQPSSeries
-		return nil
 	case ErrorReasonClosureNotFound:
 		*s = ErrorReasonClosureNotFound
 		return nil
@@ -5865,9 +5108,6 @@ func (s *ErrorReason) UnmarshalText(data []byte) error {
 		return nil
 	case ErrorReasonComparisonRequestIsRequired:
 		*s = ErrorReasonComparisonRequestIsRequired
-		return nil
-	case ErrorReasonConfigVersionMismatch:
-		*s = ErrorReasonConfigVersionMismatch
 		return nil
 	case ErrorReasonCronInvalid:
 		*s = ErrorReasonCronInvalid
@@ -5884,21 +5124,6 @@ func (s *ErrorReason) UnmarshalText(data []byte) error {
 	case ErrorReasonDatabaseNotFound:
 		*s = ErrorReasonDatabaseNotFound
 		return nil
-	case ErrorReasonDatabaseRefAndInlineAreExclusive:
-		*s = ErrorReasonDatabaseRefAndInlineAreExclusive
-		return nil
-	case ErrorReasonDbKindNotLaunchable:
-		*s = ErrorReasonDbKindNotLaunchable
-		return nil
-	case ErrorReasonDbKindUnknown:
-		*s = ErrorReasonDbKindUnknown
-		return nil
-	case ErrorReasonDbVersionNoImage:
-		*s = ErrorReasonDbVersionNoImage
-		return nil
-	case ErrorReasonDbVersionUnknown:
-		*s = ErrorReasonDbVersionUnknown
-		return nil
 	case ErrorReasonDefaultKeepIsNotADuration:
 		*s = ErrorReasonDefaultKeepIsNotADuration
 		return nil
@@ -5913,9 +5138,6 @@ func (s *ErrorReason) UnmarshalText(data []byte) error {
 		return nil
 	case ErrorReasonDeliveryNotFound:
 		*s = ErrorReasonDeliveryNotFound
-		return nil
-	case ErrorReasonDiskSizeOutOfRange:
-		*s = ErrorReasonDiskSizeOutOfRange
 		return nil
 	case ErrorReasonDisplayNameLongerThan64:
 		*s = ErrorReasonDisplayNameLongerThan64
@@ -6004,24 +5226,6 @@ func (s *ErrorReason) UnmarshalText(data []byte) error {
 	case ErrorReasonLogsStoreIsNotConnected:
 		*s = ErrorReasonLogsStoreIsNotConnected
 		return nil
-	case ErrorReasonManagedYdbAutoscalingUnsupported:
-		*s = ErrorReasonManagedYdbAutoscalingUnsupported
-		return nil
-	case ErrorReasonManagedYdbDeletionProtection:
-		*s = ErrorReasonManagedYdbDeletionProtection
-		return nil
-	case ErrorReasonManagedYdbRequiresNamedCredentials:
-		*s = ErrorReasonManagedYdbRequiresNamedCredentials
-		return nil
-	case ErrorReasonManagedYdbRequiresYandexCloud:
-		*s = ErrorReasonManagedYdbRequiresYandexCloud
-		return nil
-	case ErrorReasonManagedYdbTypeUnknown:
-		*s = ErrorReasonManagedYdbTypeUnknown
-		return nil
-	case ErrorReasonMaxscaleMariadbOnly:
-		*s = ErrorReasonMaxscaleMariadbOnly
-		return nil
 	case ErrorReasonMemberNotFound:
 		*s = ErrorReasonMemberNotFound
 		return nil
@@ -6043,9 +5247,6 @@ func (s *ErrorReason) UnmarshalText(data []byte) error {
 	case ErrorReasonMetricNotFound:
 		*s = ErrorReasonMetricNotFound
 		return nil
-	case ErrorReasonMetricNotRatingEligible:
-		*s = ErrorReasonMetricNotRatingEligible
-		return nil
 	case ErrorReasonMetricsSnapshotInvalid:
 		*s = ErrorReasonMetricsSnapshotInvalid
 		return nil
@@ -6055,26 +5256,14 @@ func (s *ErrorReason) UnmarshalText(data []byte) error {
 	case ErrorReasonMetricsUnavailable:
 		*s = ErrorReasonMetricsUnavailable
 		return nil
-	case ErrorReasonMetricsUnknown:
-		*s = ErrorReasonMetricsUnknown
-		return nil
-	case ErrorReasonMppDialectUnavailable:
-		*s = ErrorReasonMppDialectUnavailable
-		return nil
 	case ErrorReasonNameIsRequired:
 		*s = ErrorReasonNameIsRequired
-		return nil
-	case ErrorReasonNameMustBe1128Characters:
-		*s = ErrorReasonNameMustBe1128Characters
 		return nil
 	case ErrorReasonNameMustBe164Characters:
 		*s = ErrorReasonNameMustBe164Characters
 		return nil
 	case ErrorReasonNotificationEmailInvalid:
 		*s = ErrorReasonNotificationEmailInvalid
-		return nil
-	case ErrorReasonOptionsIsNotAJSONObject:
-		*s = ErrorReasonOptionsIsNotAJSONObject
 		return nil
 	case ErrorReasonOwnerCannotBeRemoved:
 		*s = ErrorReasonOwnerCannotBeRemoved
@@ -6202,20 +5391,8 @@ func (s *ErrorReason) UnmarshalText(data []byte) error {
 	case ErrorReasonPackYanked:
 		*s = ErrorReasonPackYanked
 		return nil
-	case ErrorReasonPatroniImageRequired:
-		*s = ErrorReasonPatroniImageRequired
-		return nil
-	case ErrorReasonPatroniRequiresHaproxy:
-		*s = ErrorReasonPatroniRequiresHaproxy
-		return nil
 	case ErrorReasonPdfExportIsNotAvailableYet:
 		*s = ErrorReasonPdfExportIsNotAvailableYet
-		return nil
-	case ErrorReasonPicodataDataExceedsMemtx:
-		*s = ErrorReasonPicodataDataExceedsMemtx
-		return nil
-	case ErrorReasonPicodataScaleExceedsMemory:
-		*s = ErrorReasonPicodataScaleExceedsMemory
 		return nil
 	case ErrorReasonPlatformAdminRequired:
 		*s = ErrorReasonPlatformAdminRequired
@@ -6250,9 +5427,6 @@ func (s *ErrorReason) UnmarshalText(data []byte) error {
 	case ErrorReasonProviderIsUnavailable:
 		*s = ErrorReasonProviderIsUnavailable
 		return nil
-	case ErrorReasonProviderKindUnknown:
-		*s = ErrorReasonProviderKindUnknown
-		return nil
 	case ErrorReasonProviderProfileUnavailable:
 		*s = ErrorReasonProviderProfileUnavailable
 		return nil
@@ -6285,9 +5459,6 @@ func (s *ErrorReason) UnmarshalText(data []byte) error {
 		return nil
 	case ErrorReasonRequiresRoleAdmin:
 		*s = ErrorReasonRequiresRoleAdmin
-		return nil
-	case ErrorReasonRequiresRoleMember:
-		*s = ErrorReasonRequiresRoleMember
 		return nil
 	case ErrorReasonRetentionDaysRange:
 		*s = ErrorReasonRetentionDaysRange
@@ -6325,17 +5496,11 @@ func (s *ErrorReason) UnmarshalText(data []byte) error {
 	case ErrorReasonScheduleNotFound:
 		*s = ErrorReasonScheduleNotFound
 		return nil
-	case ErrorReasonSchemaHasNoTemplates:
-		*s = ErrorReasonSchemaHasNoTemplates
-		return nil
 	case ErrorReasonSchemaNotFound:
 		*s = ErrorReasonSchemaNotFound
 		return nil
 	case ErrorReasonScopeMustBeOverviewMetricsOrConfigs:
 		*s = ErrorReasonScopeMustBeOverviewMetricsOrConfigs
-		return nil
-	case ErrorReasonScriptProtocolUnsupported:
-		*s = ErrorReasonScriptProtocolUnsupported
 		return nil
 	case ErrorReasonSegmentNotFound:
 		*s = ErrorReasonSegmentNotFound
@@ -6372,15 +5537,6 @@ func (s *ErrorReason) UnmarshalText(data []byte) error {
 		return nil
 	case ErrorReasonShellStandGone:
 		*s = ErrorReasonShellStandGone
-		return nil
-	case ErrorReasonSizeNotChosen:
-		*s = ErrorReasonSizeNotChosen
-		return nil
-	case ErrorReasonSizeUnavailable:
-		*s = ErrorReasonSizeUnavailable
-		return nil
-	case ErrorReasonSizeUnknown:
-		*s = ErrorReasonSizeUnknown
 		return nil
 	case ErrorReasonSlugFormat:
 		*s = ErrorReasonSlugFormat
@@ -6423,15 +5579,6 @@ func (s *ErrorReason) UnmarshalText(data []byte) error {
 		return nil
 	case ErrorReasonStepIsNotADuration:
 		*s = ErrorReasonStepIsNotADuration
-		return nil
-	case ErrorReasonStroppyProtocolUnsupported:
-		*s = ErrorReasonStroppyProtocolUnsupported
-		return nil
-	case ErrorReasonStroppyScriptUnknown:
-		*s = ErrorReasonStroppyScriptUnknown
-		return nil
-	case ErrorReasonStroppyVersionUnknown:
-		*s = ErrorReasonStroppyVersionUnknown
 		return nil
 	case ErrorReasonSubIDAndTopicAreRequired:
 		*s = ErrorReasonSubIDAndTopicAreRequired
@@ -6574,27 +5721,6 @@ func (s *ErrorReason) UnmarshalText(data []byte) error {
 	case ErrorReasonWorkloadNotFound:
 		*s = ErrorReasonWorkloadNotFound
 		return nil
-	case ErrorReasonWorkloadRefAndInlineAreExclusive:
-		*s = ErrorReasonWorkloadRefAndInlineAreExclusive
-		return nil
-	case ErrorReasonYdbDiskTooSmall:
-		*s = ErrorReasonYdbDiskTooSmall
-		return nil
-	case ErrorReasonYdbMirror3dcYandexOnly:
-		*s = ErrorReasonYdbMirror3dcYandexOnly
-		return nil
-	case ErrorReasonYdbNeedsThreeZones:
-		*s = ErrorReasonYdbNeedsThreeZones
-		return nil
-	case ErrorReasonYdbStorageNodesRequired:
-		*s = ErrorReasonYdbStorageNodesRequired
-		return nil
-	case ErrorReasonYdbZoneInvalid:
-		*s = ErrorReasonYdbZoneInvalid
-		return nil
-	case ErrorReasonYdbZonesNotStrings:
-		*s = ErrorReasonYdbZonesNotStrings
-		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
 	}
@@ -6602,9 +5728,10 @@ func (s *ErrorReason) UnmarshalText(data []byte) error {
 
 // Ref: #/components/schemas/Example
 type Example struct {
-	ID     ExampleId       `json:"id"`
-	Use    ExampleUse      `json:"use"`
-	DbKind OptDatabaseKind `json:"db_kind"`
+	ID  ExampleId  `json:"id"`
+	Use ExampleUse `json:"use"`
+	// Owner/name: the package the example runs a test of.
+	Pack string `json:"pack"`
 	// Owner/name@vN/key: the major line tracks the stable releases of the package.
 	Test string `json:"test"`
 	// What the example launches the test with; an input left out takes its default.
@@ -6621,9 +5748,9 @@ func (s *Example) GetUse() ExampleUse {
 	return s.Use
 }
 
-// GetDbKind returns the value of DbKind.
-func (s *Example) GetDbKind() OptDatabaseKind {
-	return s.DbKind
+// GetPack returns the value of Pack.
+func (s *Example) GetPack() string {
+	return s.Pack
 }
 
 // GetTest returns the value of Test.
@@ -6646,9 +5773,9 @@ func (s *Example) SetUse(val ExampleUse) {
 	s.Use = val
 }
 
-// SetDbKind sets the value of DbKind.
-func (s *Example) SetDbKind(val OptDatabaseKind) {
-	s.DbKind = val
+// SetPack sets the value of Pack.
+func (s *Example) SetPack(val string) {
+	s.Pack = val
 }
 
 // SetTest sets the value of Test.
@@ -7450,95 +6577,6 @@ func (s *GrafanaSessionDashboardsItem) SetPerMachine(val OptBool) {
 	s.PerMachine = val
 }
 
-// The stand a run measured, without its runner — machines grouped by shape, biggest first.
-// Ref: #/components/schemas/HardwareClass
-type HardwareClass struct {
-	// Stable key to filter by, e.g. `2x4c16g:standard-v3:network-ssd+1x2c4g:standard-v3:`.
-	Key      string                      `json:"key"`
-	Machines []HardwareClassMachinesItem `json:"machines"`
-}
-
-// GetKey returns the value of Key.
-func (s *HardwareClass) GetKey() string {
-	return s.Key
-}
-
-// GetMachines returns the value of Machines.
-func (s *HardwareClass) GetMachines() []HardwareClassMachinesItem {
-	return s.Machines
-}
-
-// SetKey sets the value of Key.
-func (s *HardwareClass) SetKey(val string) {
-	s.Key = val
-}
-
-// SetMachines sets the value of Machines.
-func (s *HardwareClass) SetMachines(val []HardwareClassMachinesItem) {
-	s.Machines = val
-}
-
-type HardwareClassMachinesItem struct {
-	Count    int `json:"count"`
-	CPU      int `json:"cpu"`
-	MemoryGB int `json:"memory_gb"`
-	// Provider platform or instance type (`standard-v3`, `highfreq-v3`); empty for a run recorded
-	// without it.
-	Platform string `json:"platform"`
-	// Data disk type (`network-ssd-nonreplicated`); empty for a machine without a data disk.
-	DiskType string `json:"disk_type"`
-}
-
-// GetCount returns the value of Count.
-func (s *HardwareClassMachinesItem) GetCount() int {
-	return s.Count
-}
-
-// GetCPU returns the value of CPU.
-func (s *HardwareClassMachinesItem) GetCPU() int {
-	return s.CPU
-}
-
-// GetMemoryGB returns the value of MemoryGB.
-func (s *HardwareClassMachinesItem) GetMemoryGB() int {
-	return s.MemoryGB
-}
-
-// GetPlatform returns the value of Platform.
-func (s *HardwareClassMachinesItem) GetPlatform() string {
-	return s.Platform
-}
-
-// GetDiskType returns the value of DiskType.
-func (s *HardwareClassMachinesItem) GetDiskType() string {
-	return s.DiskType
-}
-
-// SetCount sets the value of Count.
-func (s *HardwareClassMachinesItem) SetCount(val int) {
-	s.Count = val
-}
-
-// SetCPU sets the value of CPU.
-func (s *HardwareClassMachinesItem) SetCPU(val int) {
-	s.CPU = val
-}
-
-// SetMemoryGB sets the value of MemoryGB.
-func (s *HardwareClassMachinesItem) SetMemoryGB(val int) {
-	s.MemoryGB = val
-}
-
-// SetPlatform sets the value of Platform.
-func (s *HardwareClassMachinesItem) SetPlatform(val string) {
-	s.Platform = val
-}
-
-// SetDiskType sets the value of DiskType.
-func (s *HardwareClassMachinesItem) SetDiskType(val string) {
-	s.DiskType = val
-}
-
 // Ref: #/components/schemas/Health
 type Health struct {
 	Status     HealthStatus     `json:"status"`
@@ -8001,6 +7039,20 @@ func (s *ListProviderProfilesOK) SetData(val []ProviderProfile) {
 	s.Data = val
 }
 
+type ListPublicRatedPacksOK struct {
+	Data []PublicRatedPack `json:"data"`
+}
+
+// GetData returns the value of Data.
+func (s *ListPublicRatedPacksOK) GetData() []PublicRatedPack {
+	return s.Data
+}
+
+// SetData sets the value of Data.
+func (s *ListPublicRatedPacksOK) SetData(val []PublicRatedPack) {
+	s.Data = val
+}
+
 type ListQueryMeasuresOK struct {
 	Data []PackQueryMeasure `json:"data"`
 }
@@ -8086,16 +7138,8 @@ const (
 	ListRunsSortStartedAt  ListRunsSort = "started_at"
 	ListRunsSortFinishedAt ListRunsSort = "finished_at"
 	ListRunsSortDuration   ListRunsSort = "duration"
-	ListRunsSortTps        ListRunsSort = "tps"
-	ListRunsSortQPS        ListRunsSort = "qps"
-	ListRunsSortP50        ListRunsSort = "p50"
-	ListRunsSortP99        ListRunsSort = "p99"
-	ListRunsSortErrors     ListRunsSort = "errors"
 	ListRunsSortStatus     ListRunsSort = "status"
 	ListRunsSortName       ListRunsSort = "name"
-	ListRunsSortDbKind     ListRunsSort = "db_kind"
-	ListRunsSortWorkload   ListRunsSort = "workload"
-	ListRunsSortTopology   ListRunsSort = "topology"
 	ListRunsSortProvider   ListRunsSort = "provider"
 	ListRunsSortTrigger    ListRunsSort = "trigger"
 	ListRunsSortAuthor     ListRunsSort = "author"
@@ -8111,16 +7155,8 @@ func (ListRunsSort) AllValues() []ListRunsSort {
 		ListRunsSortStartedAt,
 		ListRunsSortFinishedAt,
 		ListRunsSortDuration,
-		ListRunsSortTps,
-		ListRunsSortQPS,
-		ListRunsSortP50,
-		ListRunsSortP99,
-		ListRunsSortErrors,
 		ListRunsSortStatus,
 		ListRunsSortName,
-		ListRunsSortDbKind,
-		ListRunsSortWorkload,
-		ListRunsSortTopology,
 		ListRunsSortProvider,
 		ListRunsSortTrigger,
 		ListRunsSortAuthor,
@@ -8141,25 +7177,9 @@ func (s ListRunsSort) MarshalText() ([]byte, error) {
 		return []byte(s), nil
 	case ListRunsSortDuration:
 		return []byte(s), nil
-	case ListRunsSortTps:
-		return []byte(s), nil
-	case ListRunsSortQPS:
-		return []byte(s), nil
-	case ListRunsSortP50:
-		return []byte(s), nil
-	case ListRunsSortP99:
-		return []byte(s), nil
-	case ListRunsSortErrors:
-		return []byte(s), nil
 	case ListRunsSortStatus:
 		return []byte(s), nil
 	case ListRunsSortName:
-		return []byte(s), nil
-	case ListRunsSortDbKind:
-		return []byte(s), nil
-	case ListRunsSortWorkload:
-		return []byte(s), nil
-	case ListRunsSortTopology:
 		return []byte(s), nil
 	case ListRunsSortProvider:
 		return []byte(s), nil
@@ -8193,35 +7213,11 @@ func (s *ListRunsSort) UnmarshalText(data []byte) error {
 	case ListRunsSortDuration:
 		*s = ListRunsSortDuration
 		return nil
-	case ListRunsSortTps:
-		*s = ListRunsSortTps
-		return nil
-	case ListRunsSortQPS:
-		*s = ListRunsSortQPS
-		return nil
-	case ListRunsSortP50:
-		*s = ListRunsSortP50
-		return nil
-	case ListRunsSortP99:
-		*s = ListRunsSortP99
-		return nil
-	case ListRunsSortErrors:
-		*s = ListRunsSortErrors
-		return nil
 	case ListRunsSortStatus:
 		*s = ListRunsSortStatus
 		return nil
 	case ListRunsSortName:
 		*s = ListRunsSortName
-		return nil
-	case ListRunsSortDbKind:
-		*s = ListRunsSortDbKind
-		return nil
-	case ListRunsSortWorkload:
-		*s = ListRunsSortWorkload
-		return nil
-	case ListRunsSortTopology:
-		*s = ListRunsSortTopology
 		return nil
 	case ListRunsSortProvider:
 		*s = ListRunsSortProvider
@@ -9277,537 +8273,6 @@ func (s *MemberUser) SetAvatar(val OptString) {
 	s.Avatar = val
 }
 
-// Ref: #/components/schemas/MetricDef
-type MetricDef struct {
-	Key            MetricKey      `json:"key"`
-	Title          string         `json:"title"`
-	Description    OptString      `json:"description"`
-	Unit           string         `json:"unit"`
-	HigherIsBetter bool           `json:"higher_is_better"`
-	Group          MetricGroup    `json:"group"`
-	Scope          MetricDefScope `json:"scope"`
-	DbKinds        []DatabaseKind `json:"db_kinds"`
-	RatingEligible OptBool        `json:"rating_eligible"`
-}
-
-// GetKey returns the value of Key.
-func (s *MetricDef) GetKey() MetricKey {
-	return s.Key
-}
-
-// GetTitle returns the value of Title.
-func (s *MetricDef) GetTitle() string {
-	return s.Title
-}
-
-// GetDescription returns the value of Description.
-func (s *MetricDef) GetDescription() OptString {
-	return s.Description
-}
-
-// GetUnit returns the value of Unit.
-func (s *MetricDef) GetUnit() string {
-	return s.Unit
-}
-
-// GetHigherIsBetter returns the value of HigherIsBetter.
-func (s *MetricDef) GetHigherIsBetter() bool {
-	return s.HigherIsBetter
-}
-
-// GetGroup returns the value of Group.
-func (s *MetricDef) GetGroup() MetricGroup {
-	return s.Group
-}
-
-// GetScope returns the value of Scope.
-func (s *MetricDef) GetScope() MetricDefScope {
-	return s.Scope
-}
-
-// GetDbKinds returns the value of DbKinds.
-func (s *MetricDef) GetDbKinds() []DatabaseKind {
-	return s.DbKinds
-}
-
-// GetRatingEligible returns the value of RatingEligible.
-func (s *MetricDef) GetRatingEligible() OptBool {
-	return s.RatingEligible
-}
-
-// SetKey sets the value of Key.
-func (s *MetricDef) SetKey(val MetricKey) {
-	s.Key = val
-}
-
-// SetTitle sets the value of Title.
-func (s *MetricDef) SetTitle(val string) {
-	s.Title = val
-}
-
-// SetDescription sets the value of Description.
-func (s *MetricDef) SetDescription(val OptString) {
-	s.Description = val
-}
-
-// SetUnit sets the value of Unit.
-func (s *MetricDef) SetUnit(val string) {
-	s.Unit = val
-}
-
-// SetHigherIsBetter sets the value of HigherIsBetter.
-func (s *MetricDef) SetHigherIsBetter(val bool) {
-	s.HigherIsBetter = val
-}
-
-// SetGroup sets the value of Group.
-func (s *MetricDef) SetGroup(val MetricGroup) {
-	s.Group = val
-}
-
-// SetScope sets the value of Scope.
-func (s *MetricDef) SetScope(val MetricDefScope) {
-	s.Scope = val
-}
-
-// SetDbKinds sets the value of DbKinds.
-func (s *MetricDef) SetDbKinds(val []DatabaseKind) {
-	s.DbKinds = val
-}
-
-// SetRatingEligible sets the value of RatingEligible.
-func (s *MetricDef) SetRatingEligible(val OptBool) {
-	s.RatingEligible = val
-}
-
-type MetricDefScope string
-
-const (
-	MetricDefScopeResult MetricDefScope = "result"
-	MetricDefScopeDb     MetricDefScope = "db"
-	MetricDefScopeHost   MetricDefScope = "host"
-)
-
-// AllValues returns all MetricDefScope values.
-func (MetricDefScope) AllValues() []MetricDefScope {
-	return []MetricDefScope{
-		MetricDefScopeResult,
-		MetricDefScopeDb,
-		MetricDefScopeHost,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s MetricDefScope) MarshalText() ([]byte, error) {
-	switch s {
-	case MetricDefScopeResult:
-		return []byte(s), nil
-	case MetricDefScopeDb:
-		return []byte(s), nil
-	case MetricDefScopeHost:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *MetricDefScope) UnmarshalText(data []byte) error {
-	switch MetricDefScope(data) {
-	case MetricDefScopeResult:
-		*s = MetricDefScopeResult
-		return nil
-	case MetricDefScopeDb:
-		*s = MetricDefScopeDb
-		return nil
-	case MetricDefScopeHost:
-		*s = MetricDefScopeHost
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-// The group a metric is shown under; a database group reads as the product name.
-// Ref: #/components/schemas/MetricGroup
-type MetricGroup string
-
-const (
-	MetricGroupHeadline    MetricGroup = "Headline"
-	MetricGroupWorkload    MetricGroup = "Workload"
-	MetricGroupBootstrap   MetricGroup = "Bootstrap"
-	MetricGroupHost        MetricGroup = "Host"
-	MetricGroupPostgreSQL  MetricGroup = "PostgreSQL"
-	MetricGroupMySQL       MetricGroup = "MySQL"
-	MetricGroupCockroachDB MetricGroup = "CockroachDB"
-	MetricGroupPicodata    MetricGroup = "Picodata"
-)
-
-// AllValues returns all MetricGroup values.
-func (MetricGroup) AllValues() []MetricGroup {
-	return []MetricGroup{
-		MetricGroupHeadline,
-		MetricGroupWorkload,
-		MetricGroupBootstrap,
-		MetricGroupHost,
-		MetricGroupPostgreSQL,
-		MetricGroupMySQL,
-		MetricGroupCockroachDB,
-		MetricGroupPicodata,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s MetricGroup) MarshalText() ([]byte, error) {
-	switch s {
-	case MetricGroupHeadline:
-		return []byte(s), nil
-	case MetricGroupWorkload:
-		return []byte(s), nil
-	case MetricGroupBootstrap:
-		return []byte(s), nil
-	case MetricGroupHost:
-		return []byte(s), nil
-	case MetricGroupPostgreSQL:
-		return []byte(s), nil
-	case MetricGroupMySQL:
-		return []byte(s), nil
-	case MetricGroupCockroachDB:
-		return []byte(s), nil
-	case MetricGroupPicodata:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *MetricGroup) UnmarshalText(data []byte) error {
-	switch MetricGroup(data) {
-	case MetricGroupHeadline:
-		*s = MetricGroupHeadline
-		return nil
-	case MetricGroupWorkload:
-		*s = MetricGroupWorkload
-		return nil
-	case MetricGroupBootstrap:
-		*s = MetricGroupBootstrap
-		return nil
-	case MetricGroupHost:
-		*s = MetricGroupHost
-		return nil
-	case MetricGroupPostgreSQL:
-		*s = MetricGroupPostgreSQL
-		return nil
-	case MetricGroupMySQL:
-		*s = MetricGroupMySQL
-		return nil
-	case MetricGroupCockroachDB:
-		*s = MetricGroupCockroachDB
-		return nil
-	case MetricGroupPicodata:
-		*s = MetricGroupPicodata
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-// A metric of the catalog.
-// Ref: #/components/schemas/MetricKey
-type MetricKey string
-
-const (
-	MetricKeyTps                                       MetricKey = "tps"
-	MetricKeyQPS                                       MetricKey = "qps"
-	MetricKeyLatencyP50Ms                              MetricKey = "latency_p50_ms"
-	MetricKeyLatencyP95Ms                              MetricKey = "latency_p95_ms"
-	MetricKeyLatencyP99Ms                              MetricKey = "latency_p99_ms"
-	MetricKeyErrors                                    MetricKey = "errors"
-	MetricKeyIterationsTotal                           MetricKey = "iterations_total"
-	MetricKeyIterationsPerSecond                       MetricKey = "iterations_per_second"
-	MetricKeyQueriesPerSecond                          MetricKey = "queries_per_second"
-	MetricKeyFailedIterationsTotal                     MetricKey = "failed_iterations_total"
-	MetricKeyFailedQueriesTotal                        MetricKey = "failed_queries_total"
-	MetricKeyIterationDurationAvg                      MetricKey = "iteration_duration_avg"
-	MetricKeyIterationDurationP90                      MetricKey = "iteration_duration_p90"
-	MetricKeyIterationDurationP99                      MetricKey = "iteration_duration_p99"
-	MetricKeyLoadDurationSeconds                       MetricKey = "load_duration_seconds"
-	MetricKeyTpmc                                      MetricKey = "tpmc"
-	MetricKeyQphds                                     MetricKey = "qphds"
-	MetricKeyQphh                                      MetricKey = "qphh"
-	MetricKeyQueryGeomeanMs                            MetricKey = "query_geomean_ms"
-	MetricKeyQueryTotalSeconds                         MetricKey = "query_total_seconds"
-	MetricKeyNodeCPUUsage                              MetricKey = "node_cpu_usage"
-	MetricKeyNodeMemoryUsedBytes                       MetricKey = "node_memory_used_bytes"
-	MetricKeyNodeDiskIoBytes                           MetricKey = "node_disk_io_bytes"
-	MetricKeyNodeNetworkBytes                          MetricKey = "node_network_bytes"
-	MetricKeyPgStatDatabaseXactCommit                  MetricKey = "pg_stat_database_xact_commit"
-	MetricKeyPgStatDatabaseXactRollback                MetricKey = "pg_stat_database_xact_rollback"
-	MetricKeyPgStatDatabaseBlksHitRatio                MetricKey = "pg_stat_database_blks_hit_ratio"
-	MetricKeyPgStatActivityCount                       MetricKey = "pg_stat_activity_count"
-	MetricKeyPgLocksCount                              MetricKey = "pg_locks_count"
-	MetricKeyPgReplicationLagSeconds                   MetricKey = "pg_replication_lag_seconds"
-	MetricKeyMysqlGlobalStatusQueries                  MetricKey = "mysql_global_status_queries"
-	MetricKeyMysqlGlobalStatusThreadsConnected         MetricKey = "mysql_global_status_threads_connected"
-	MetricKeyMysqlGlobalStatusInnodbBufferPoolHitRatio MetricKey = "mysql_global_status_innodb_buffer_pool_hit_ratio"
-	MetricKeyMysqlSlaveStatusSecondsBehindMaster       MetricKey = "mysql_slave_status_seconds_behind_master"
-	MetricKeyCockroachSQLTxnCommitCount                MetricKey = "cockroach_sql_txn_commit_count"
-	MetricKeyCockroachSQLServiceLatencyP99             MetricKey = "cockroach_sql_service_latency_p99"
-	MetricKeyCockroachLiveNodes                        MetricKey = "cockroach_live_nodes"
-	MetricKeyPicodataInstancesOnline                   MetricKey = "picodata_instances_online"
-)
-
-// AllValues returns all MetricKey values.
-func (MetricKey) AllValues() []MetricKey {
-	return []MetricKey{
-		MetricKeyTps,
-		MetricKeyQPS,
-		MetricKeyLatencyP50Ms,
-		MetricKeyLatencyP95Ms,
-		MetricKeyLatencyP99Ms,
-		MetricKeyErrors,
-		MetricKeyIterationsTotal,
-		MetricKeyIterationsPerSecond,
-		MetricKeyQueriesPerSecond,
-		MetricKeyFailedIterationsTotal,
-		MetricKeyFailedQueriesTotal,
-		MetricKeyIterationDurationAvg,
-		MetricKeyIterationDurationP90,
-		MetricKeyIterationDurationP99,
-		MetricKeyLoadDurationSeconds,
-		MetricKeyTpmc,
-		MetricKeyQphds,
-		MetricKeyQphh,
-		MetricKeyQueryGeomeanMs,
-		MetricKeyQueryTotalSeconds,
-		MetricKeyNodeCPUUsage,
-		MetricKeyNodeMemoryUsedBytes,
-		MetricKeyNodeDiskIoBytes,
-		MetricKeyNodeNetworkBytes,
-		MetricKeyPgStatDatabaseXactCommit,
-		MetricKeyPgStatDatabaseXactRollback,
-		MetricKeyPgStatDatabaseBlksHitRatio,
-		MetricKeyPgStatActivityCount,
-		MetricKeyPgLocksCount,
-		MetricKeyPgReplicationLagSeconds,
-		MetricKeyMysqlGlobalStatusQueries,
-		MetricKeyMysqlGlobalStatusThreadsConnected,
-		MetricKeyMysqlGlobalStatusInnodbBufferPoolHitRatio,
-		MetricKeyMysqlSlaveStatusSecondsBehindMaster,
-		MetricKeyCockroachSQLTxnCommitCount,
-		MetricKeyCockroachSQLServiceLatencyP99,
-		MetricKeyCockroachLiveNodes,
-		MetricKeyPicodataInstancesOnline,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s MetricKey) MarshalText() ([]byte, error) {
-	switch s {
-	case MetricKeyTps:
-		return []byte(s), nil
-	case MetricKeyQPS:
-		return []byte(s), nil
-	case MetricKeyLatencyP50Ms:
-		return []byte(s), nil
-	case MetricKeyLatencyP95Ms:
-		return []byte(s), nil
-	case MetricKeyLatencyP99Ms:
-		return []byte(s), nil
-	case MetricKeyErrors:
-		return []byte(s), nil
-	case MetricKeyIterationsTotal:
-		return []byte(s), nil
-	case MetricKeyIterationsPerSecond:
-		return []byte(s), nil
-	case MetricKeyQueriesPerSecond:
-		return []byte(s), nil
-	case MetricKeyFailedIterationsTotal:
-		return []byte(s), nil
-	case MetricKeyFailedQueriesTotal:
-		return []byte(s), nil
-	case MetricKeyIterationDurationAvg:
-		return []byte(s), nil
-	case MetricKeyIterationDurationP90:
-		return []byte(s), nil
-	case MetricKeyIterationDurationP99:
-		return []byte(s), nil
-	case MetricKeyLoadDurationSeconds:
-		return []byte(s), nil
-	case MetricKeyTpmc:
-		return []byte(s), nil
-	case MetricKeyQphds:
-		return []byte(s), nil
-	case MetricKeyQphh:
-		return []byte(s), nil
-	case MetricKeyQueryGeomeanMs:
-		return []byte(s), nil
-	case MetricKeyQueryTotalSeconds:
-		return []byte(s), nil
-	case MetricKeyNodeCPUUsage:
-		return []byte(s), nil
-	case MetricKeyNodeMemoryUsedBytes:
-		return []byte(s), nil
-	case MetricKeyNodeDiskIoBytes:
-		return []byte(s), nil
-	case MetricKeyNodeNetworkBytes:
-		return []byte(s), nil
-	case MetricKeyPgStatDatabaseXactCommit:
-		return []byte(s), nil
-	case MetricKeyPgStatDatabaseXactRollback:
-		return []byte(s), nil
-	case MetricKeyPgStatDatabaseBlksHitRatio:
-		return []byte(s), nil
-	case MetricKeyPgStatActivityCount:
-		return []byte(s), nil
-	case MetricKeyPgLocksCount:
-		return []byte(s), nil
-	case MetricKeyPgReplicationLagSeconds:
-		return []byte(s), nil
-	case MetricKeyMysqlGlobalStatusQueries:
-		return []byte(s), nil
-	case MetricKeyMysqlGlobalStatusThreadsConnected:
-		return []byte(s), nil
-	case MetricKeyMysqlGlobalStatusInnodbBufferPoolHitRatio:
-		return []byte(s), nil
-	case MetricKeyMysqlSlaveStatusSecondsBehindMaster:
-		return []byte(s), nil
-	case MetricKeyCockroachSQLTxnCommitCount:
-		return []byte(s), nil
-	case MetricKeyCockroachSQLServiceLatencyP99:
-		return []byte(s), nil
-	case MetricKeyCockroachLiveNodes:
-		return []byte(s), nil
-	case MetricKeyPicodataInstancesOnline:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *MetricKey) UnmarshalText(data []byte) error {
-	switch MetricKey(data) {
-	case MetricKeyTps:
-		*s = MetricKeyTps
-		return nil
-	case MetricKeyQPS:
-		*s = MetricKeyQPS
-		return nil
-	case MetricKeyLatencyP50Ms:
-		*s = MetricKeyLatencyP50Ms
-		return nil
-	case MetricKeyLatencyP95Ms:
-		*s = MetricKeyLatencyP95Ms
-		return nil
-	case MetricKeyLatencyP99Ms:
-		*s = MetricKeyLatencyP99Ms
-		return nil
-	case MetricKeyErrors:
-		*s = MetricKeyErrors
-		return nil
-	case MetricKeyIterationsTotal:
-		*s = MetricKeyIterationsTotal
-		return nil
-	case MetricKeyIterationsPerSecond:
-		*s = MetricKeyIterationsPerSecond
-		return nil
-	case MetricKeyQueriesPerSecond:
-		*s = MetricKeyQueriesPerSecond
-		return nil
-	case MetricKeyFailedIterationsTotal:
-		*s = MetricKeyFailedIterationsTotal
-		return nil
-	case MetricKeyFailedQueriesTotal:
-		*s = MetricKeyFailedQueriesTotal
-		return nil
-	case MetricKeyIterationDurationAvg:
-		*s = MetricKeyIterationDurationAvg
-		return nil
-	case MetricKeyIterationDurationP90:
-		*s = MetricKeyIterationDurationP90
-		return nil
-	case MetricKeyIterationDurationP99:
-		*s = MetricKeyIterationDurationP99
-		return nil
-	case MetricKeyLoadDurationSeconds:
-		*s = MetricKeyLoadDurationSeconds
-		return nil
-	case MetricKeyTpmc:
-		*s = MetricKeyTpmc
-		return nil
-	case MetricKeyQphds:
-		*s = MetricKeyQphds
-		return nil
-	case MetricKeyQphh:
-		*s = MetricKeyQphh
-		return nil
-	case MetricKeyQueryGeomeanMs:
-		*s = MetricKeyQueryGeomeanMs
-		return nil
-	case MetricKeyQueryTotalSeconds:
-		*s = MetricKeyQueryTotalSeconds
-		return nil
-	case MetricKeyNodeCPUUsage:
-		*s = MetricKeyNodeCPUUsage
-		return nil
-	case MetricKeyNodeMemoryUsedBytes:
-		*s = MetricKeyNodeMemoryUsedBytes
-		return nil
-	case MetricKeyNodeDiskIoBytes:
-		*s = MetricKeyNodeDiskIoBytes
-		return nil
-	case MetricKeyNodeNetworkBytes:
-		*s = MetricKeyNodeNetworkBytes
-		return nil
-	case MetricKeyPgStatDatabaseXactCommit:
-		*s = MetricKeyPgStatDatabaseXactCommit
-		return nil
-	case MetricKeyPgStatDatabaseXactRollback:
-		*s = MetricKeyPgStatDatabaseXactRollback
-		return nil
-	case MetricKeyPgStatDatabaseBlksHitRatio:
-		*s = MetricKeyPgStatDatabaseBlksHitRatio
-		return nil
-	case MetricKeyPgStatActivityCount:
-		*s = MetricKeyPgStatActivityCount
-		return nil
-	case MetricKeyPgLocksCount:
-		*s = MetricKeyPgLocksCount
-		return nil
-	case MetricKeyPgReplicationLagSeconds:
-		*s = MetricKeyPgReplicationLagSeconds
-		return nil
-	case MetricKeyMysqlGlobalStatusQueries:
-		*s = MetricKeyMysqlGlobalStatusQueries
-		return nil
-	case MetricKeyMysqlGlobalStatusThreadsConnected:
-		*s = MetricKeyMysqlGlobalStatusThreadsConnected
-		return nil
-	case MetricKeyMysqlGlobalStatusInnodbBufferPoolHitRatio:
-		*s = MetricKeyMysqlGlobalStatusInnodbBufferPoolHitRatio
-		return nil
-	case MetricKeyMysqlSlaveStatusSecondsBehindMaster:
-		*s = MetricKeyMysqlSlaveStatusSecondsBehindMaster
-		return nil
-	case MetricKeyCockroachSQLTxnCommitCount:
-		*s = MetricKeyCockroachSQLTxnCommitCount
-		return nil
-	case MetricKeyCockroachSQLServiceLatencyP99:
-		*s = MetricKeyCockroachSQLServiceLatencyP99
-		return nil
-	case MetricKeyCockroachLiveNodes:
-		*s = MetricKeyCockroachLiveNodes
-		return nil
-	case MetricKeyPicodataInstancesOnline:
-		*s = MetricKeyPicodataInstancesOnline
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
 // Counter — a cumulative value; gauge — a level; unknown — the store does not report the type.
 // Ref: #/components/schemas/MetricKind
 type MetricKind string
@@ -10014,106 +8479,6 @@ func (s *MetricSeriesFn) UnmarshalText(data []byte) error {
 	default:
 		return errors.Errorf("invalid value: %q", data)
 	}
-}
-
-// Ref: #/components/schemas/MetricValue
-type MetricValue struct {
-	Value float64    `json:"value"`
-	Unit  OptString  `json:"unit"`
-	Min   OptFloat64 `json:"min"`
-	Max   OptFloat64 `json:"max"`
-	Avg   OptFloat64 `json:"avg"`
-}
-
-// GetValue returns the value of Value.
-func (s *MetricValue) GetValue() float64 {
-	return s.Value
-}
-
-// GetUnit returns the value of Unit.
-func (s *MetricValue) GetUnit() OptString {
-	return s.Unit
-}
-
-// GetMin returns the value of Min.
-func (s *MetricValue) GetMin() OptFloat64 {
-	return s.Min
-}
-
-// GetMax returns the value of Max.
-func (s *MetricValue) GetMax() OptFloat64 {
-	return s.Max
-}
-
-// GetAvg returns the value of Avg.
-func (s *MetricValue) GetAvg() OptFloat64 {
-	return s.Avg
-}
-
-// SetValue sets the value of Value.
-func (s *MetricValue) SetValue(val float64) {
-	s.Value = val
-}
-
-// SetUnit sets the value of Unit.
-func (s *MetricValue) SetUnit(val OptString) {
-	s.Unit = val
-}
-
-// SetMin sets the value of Min.
-func (s *MetricValue) SetMin(val OptFloat64) {
-	s.Min = val
-}
-
-// SetMax sets the value of Max.
-func (s *MetricValue) SetMax(val OptFloat64) {
-	s.Max = val
-}
-
-// SetAvg sets the value of Avg.
-func (s *MetricValue) SetAvg(val OptFloat64) {
-	s.Avg = val
-}
-
-// Stroppy's own workload progress (6.5.0), sampled from the metric store while the run is live.
-// `ratio` is a heuristic 0..1 estimate over the whole workload — not a success rate or a runtime
-// prediction. Absent until the store has it (older stroppy, or before the workload).
-// Ref: #/components/schemas/NativeProgress
-type NativeProgress struct {
-	Ratio float64 `json:"ratio"`
-	// When the sample was read.
-	At      time.Time        `json:"at"`
-	Sources []ProgressSource `json:"sources"`
-}
-
-// GetRatio returns the value of Ratio.
-func (s *NativeProgress) GetRatio() float64 {
-	return s.Ratio
-}
-
-// GetAt returns the value of At.
-func (s *NativeProgress) GetAt() time.Time {
-	return s.At
-}
-
-// GetSources returns the value of Sources.
-func (s *NativeProgress) GetSources() []ProgressSource {
-	return s.Sources
-}
-
-// SetRatio sets the value of Ratio.
-func (s *NativeProgress) SetRatio(val float64) {
-	s.Ratio = val
-}
-
-// SetAt sets the value of At.
-func (s *NativeProgress) SetAt(val time.Time) {
-	s.At = val
-}
-
-// SetSources sets the value of Sources.
-func (s *NativeProgress) SetSources(val []ProgressSource) {
-	s.Sources = val
 }
 
 // NewNilDateTime returns new NilDateTime with value set to v.
@@ -10875,52 +9240,6 @@ func (o OptAuditTargetKind) Or(d AuditTargetKind) AuditTargetKind {
 	return d
 }
 
-// NewOptBakedValue returns new OptBakedValue with value set to v.
-func NewOptBakedValue(v BakedValue) OptBakedValue {
-	return OptBakedValue{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptBakedValue is optional BakedValue.
-type OptBakedValue struct {
-	Value BakedValue
-	Set   bool
-}
-
-// IsSet returns true if OptBakedValue was set.
-func (o OptBakedValue) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptBakedValue) Reset() {
-	var v BakedValue
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptBakedValue) SetTo(v BakedValue) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptBakedValue) Get() (v BakedValue, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptBakedValue) Or(d BakedValue) BakedValue {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
 // NewOptBool returns new OptBool with value set to v.
 func NewOptBool(v bool) OptBool {
 	return OptBool{
@@ -10961,52 +9280,6 @@ func (o OptBool) Get() (v bool, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptBool) Or(d bool) bool {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptCommitDurability returns new OptCommitDurability with value set to v.
-func NewOptCommitDurability(v CommitDurability) OptCommitDurability {
-	return OptCommitDurability{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptCommitDurability is optional CommitDurability.
-type OptCommitDurability struct {
-	Value CommitDurability
-	Set   bool
-}
-
-// IsSet returns true if OptCommitDurability was set.
-func (o OptCommitDurability) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptCommitDurability) Reset() {
-	var v CommitDurability
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptCommitDurability) SetTo(v CommitDurability) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptCommitDurability) Get() (v CommitDurability, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptCommitDurability) Or(d CommitDurability) CommitDurability {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -11145,190 +9418,6 @@ func (o OptComparisonMetricsItemCellsItemVerdict) Get() (v ComparisonMetricsItem
 
 // Or returns value if set, or given parameter if does not.
 func (o OptComparisonMetricsItemCellsItemVerdict) Or(d ComparisonMetricsItemCellsItemVerdict) ComparisonMetricsItemCellsItemVerdict {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptDatabaseKind returns new OptDatabaseKind with value set to v.
-func NewOptDatabaseKind(v DatabaseKind) OptDatabaseKind {
-	return OptDatabaseKind{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptDatabaseKind is optional DatabaseKind.
-type OptDatabaseKind struct {
-	Value DatabaseKind
-	Set   bool
-}
-
-// IsSet returns true if OptDatabaseKind was set.
-func (o OptDatabaseKind) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptDatabaseKind) Reset() {
-	var v DatabaseKind
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptDatabaseKind) SetTo(v DatabaseKind) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptDatabaseKind) Get() (v DatabaseKind, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptDatabaseKind) Or(d DatabaseKind) DatabaseKind {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptDatabaseSpec returns new OptDatabaseSpec with value set to v.
-func NewOptDatabaseSpec(v DatabaseSpec) OptDatabaseSpec {
-	return OptDatabaseSpec{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptDatabaseSpec is optional DatabaseSpec.
-type OptDatabaseSpec struct {
-	Value DatabaseSpec
-	Set   bool
-}
-
-// IsSet returns true if OptDatabaseSpec was set.
-func (o OptDatabaseSpec) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptDatabaseSpec) Reset() {
-	var v DatabaseSpec
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptDatabaseSpec) SetTo(v DatabaseSpec) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptDatabaseSpec) Get() (v DatabaseSpec, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptDatabaseSpec) Or(d DatabaseSpec) DatabaseSpec {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptDatabaseSpecConfigs returns new OptDatabaseSpecConfigs with value set to v.
-func NewOptDatabaseSpecConfigs(v DatabaseSpecConfigs) OptDatabaseSpecConfigs {
-	return OptDatabaseSpecConfigs{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptDatabaseSpecConfigs is optional DatabaseSpecConfigs.
-type OptDatabaseSpecConfigs struct {
-	Value DatabaseSpecConfigs
-	Set   bool
-}
-
-// IsSet returns true if OptDatabaseSpecConfigs was set.
-func (o OptDatabaseSpecConfigs) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptDatabaseSpecConfigs) Reset() {
-	var v DatabaseSpecConfigs
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptDatabaseSpecConfigs) SetTo(v DatabaseSpecConfigs) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptDatabaseSpecConfigs) Get() (v DatabaseSpecConfigs, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptDatabaseSpecConfigs) Or(d DatabaseSpecConfigs) DatabaseSpecConfigs {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptDatabaseSpecExternal returns new OptDatabaseSpecExternal with value set to v.
-func NewOptDatabaseSpecExternal(v DatabaseSpecExternal) OptDatabaseSpecExternal {
-	return OptDatabaseSpecExternal{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptDatabaseSpecExternal is optional DatabaseSpecExternal.
-type OptDatabaseSpecExternal struct {
-	Value DatabaseSpecExternal
-	Set   bool
-}
-
-// IsSet returns true if OptDatabaseSpecExternal was set.
-func (o OptDatabaseSpecExternal) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptDatabaseSpecExternal) Reset() {
-	var v DatabaseSpecExternal
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptDatabaseSpecExternal) SetTo(v DatabaseSpecExternal) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptDatabaseSpecExternal) Get() (v DatabaseSpecExternal, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptDatabaseSpecExternal) Or(d DatabaseSpecExternal) DatabaseSpecExternal {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -11979,52 +10068,6 @@ func (o OptLogLineFields) Or(d LogLineFields) LogLineFields {
 	return d
 }
 
-// NewOptMetricDef returns new OptMetricDef with value set to v.
-func NewOptMetricDef(v MetricDef) OptMetricDef {
-	return OptMetricDef{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptMetricDef is optional MetricDef.
-type OptMetricDef struct {
-	Value MetricDef
-	Set   bool
-}
-
-// IsSet returns true if OptMetricDef was set.
-func (o OptMetricDef) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptMetricDef) Reset() {
-	var v MetricDef
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptMetricDef) SetTo(v MetricDef) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptMetricDef) Get() (v MetricDef, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptMetricDef) Or(d MetricDef) MetricDef {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
 // NewOptMetricSeriesAgg returns new OptMetricSeriesAgg with value set to v.
 func NewOptMetricSeriesAgg(v MetricSeriesAgg) OptMetricSeriesAgg {
 	return OptMetricSeriesAgg{
@@ -12111,52 +10154,6 @@ func (o OptMetricSeriesFn) Get() (v MetricSeriesFn, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptMetricSeriesFn) Or(d MetricSeriesFn) MetricSeriesFn {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptNativeProgress returns new OptNativeProgress with value set to v.
-func NewOptNativeProgress(v NativeProgress) OptNativeProgress {
-	return OptNativeProgress{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptNativeProgress is optional NativeProgress.
-type OptNativeProgress struct {
-	Value NativeProgress
-	Set   bool
-}
-
-// IsSet returns true if OptNativeProgress was set.
-func (o OptNativeProgress) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptNativeProgress) Reset() {
-	var v NativeProgress
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptNativeProgress) SetTo(v NativeProgress) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptNativeProgress) Get() (v NativeProgress, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptNativeProgress) Or(d NativeProgress) NativeProgress {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -14255,52 +12252,6 @@ func (o OptPackWidget) Or(d PackWidget) PackWidget {
 	return d
 }
 
-// NewOptPipelineSummary returns new OptPipelineSummary with value set to v.
-func NewOptPipelineSummary(v PipelineSummary) OptPipelineSummary {
-	return OptPipelineSummary{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptPipelineSummary is optional PipelineSummary.
-type OptPipelineSummary struct {
-	Value PipelineSummary
-	Set   bool
-}
-
-// IsSet returns true if OptPipelineSummary was set.
-func (o OptPipelineSummary) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptPipelineSummary) Reset() {
-	var v PipelineSummary
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptPipelineSummary) SetTo(v PipelineSummary) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptPipelineSummary) Get() (v PipelineSummary, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptPipelineSummary) Or(d PipelineSummary) PipelineSummary {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
 // NewOptPreferences returns new OptPreferences with value set to v.
 func NewOptPreferences(v Preferences) OptPreferences {
 	return OptPreferences{
@@ -14571,52 +12522,6 @@ func (o OptProblemRefusalsItemParams) Get() (v ProblemRefusalsItemParams, ok boo
 
 // Or returns value if set, or given parameter if does not.
 func (o OptProblemRefusalsItemParams) Or(d ProblemRefusalsItemParams) ProblemRefusalsItemParams {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptProtocol returns new OptProtocol with value set to v.
-func NewOptProtocol(v Protocol) OptProtocol {
-	return OptProtocol{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptProtocol is optional Protocol.
-type OptProtocol struct {
-	Value Protocol
-	Set   bool
-}
-
-// IsSet returns true if OptProtocol was set.
-func (o OptProtocol) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptProtocol) Reset() {
-	var v Protocol
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptProtocol) SetTo(v Protocol) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptProtocol) Get() (v Protocol, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptProtocol) Or(d Protocol) Protocol {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -15083,144 +12988,6 @@ func (o OptResyncPipelinesReq) Or(d ResyncPipelinesReq) ResyncPipelinesReq {
 	return d
 }
 
-// NewOptRoleSizes returns new OptRoleSizes with value set to v.
-func NewOptRoleSizes(v RoleSizes) OptRoleSizes {
-	return OptRoleSizes{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptRoleSizes is optional RoleSizes.
-type OptRoleSizes struct {
-	Value RoleSizes
-	Set   bool
-}
-
-// IsSet returns true if OptRoleSizes was set.
-func (o OptRoleSizes) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptRoleSizes) Reset() {
-	var v RoleSizes
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptRoleSizes) SetTo(v RoleSizes) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptRoleSizes) Get() (v RoleSizes, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptRoleSizes) Or(d RoleSizes) RoleSizes {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptRoleSizesItemDisk returns new OptRoleSizesItemDisk with value set to v.
-func NewOptRoleSizesItemDisk(v RoleSizesItemDisk) OptRoleSizesItemDisk {
-	return OptRoleSizesItemDisk{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptRoleSizesItemDisk is optional RoleSizesItemDisk.
-type OptRoleSizesItemDisk struct {
-	Value RoleSizesItemDisk
-	Set   bool
-}
-
-// IsSet returns true if OptRoleSizesItemDisk was set.
-func (o OptRoleSizesItemDisk) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptRoleSizesItemDisk) Reset() {
-	var v RoleSizesItemDisk
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptRoleSizesItemDisk) SetTo(v RoleSizesItemDisk) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptRoleSizesItemDisk) Get() (v RoleSizesItemDisk, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptRoleSizesItemDisk) Or(d RoleSizesItemDisk) RoleSizesItemDisk {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptRunBaselineResult returns new OptRunBaselineResult with value set to v.
-func NewOptRunBaselineResult(v RunBaselineResult) OptRunBaselineResult {
-	return OptRunBaselineResult{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptRunBaselineResult is optional RunBaselineResult.
-type OptRunBaselineResult struct {
-	Value RunBaselineResult
-	Set   bool
-}
-
-// IsSet returns true if OptRunBaselineResult was set.
-func (o OptRunBaselineResult) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptRunBaselineResult) Reset() {
-	var v RunBaselineResult
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptRunBaselineResult) SetTo(v RunBaselineResult) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptRunBaselineResult) Get() (v RunBaselineResult, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptRunBaselineResult) Or(d RunBaselineResult) RunBaselineResult {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
 // NewOptRunConnectivity returns new OptRunConnectivity with value set to v.
 func NewOptRunConnectivity(v RunConnectivity) OptRunConnectivity {
 	return OptRunConnectivity{
@@ -15543,98 +13310,6 @@ func (o OptRunMetricSeriesSeriesItemAggregates) Or(d RunMetricSeriesSeriesItemAg
 	return d
 }
 
-// NewOptRunMetrics returns new OptRunMetrics with value set to v.
-func NewOptRunMetrics(v RunMetrics) OptRunMetrics {
-	return OptRunMetrics{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptRunMetrics is optional RunMetrics.
-type OptRunMetrics struct {
-	Value RunMetrics
-	Set   bool
-}
-
-// IsSet returns true if OptRunMetrics was set.
-func (o OptRunMetrics) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptRunMetrics) Reset() {
-	var v RunMetrics
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptRunMetrics) SetTo(v RunMetrics) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptRunMetrics) Get() (v RunMetrics, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptRunMetrics) Or(d RunMetrics) RunMetrics {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptRunMetricsSeriesItemAggregates returns new OptRunMetricsSeriesItemAggregates with value set to v.
-func NewOptRunMetricsSeriesItemAggregates(v RunMetricsSeriesItemAggregates) OptRunMetricsSeriesItemAggregates {
-	return OptRunMetricsSeriesItemAggregates{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptRunMetricsSeriesItemAggregates is optional RunMetricsSeriesItemAggregates.
-type OptRunMetricsSeriesItemAggregates struct {
-	Value RunMetricsSeriesItemAggregates
-	Set   bool
-}
-
-// IsSet returns true if OptRunMetricsSeriesItemAggregates was set.
-func (o OptRunMetricsSeriesItemAggregates) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptRunMetricsSeriesItemAggregates) Reset() {
-	var v RunMetricsSeriesItemAggregates
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptRunMetricsSeriesItemAggregates) SetTo(v RunMetricsSeriesItemAggregates) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptRunMetricsSeriesItemAggregates) Get() (v RunMetricsSeriesItemAggregates, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptRunMetricsSeriesItemAggregates) Or(d RunMetricsSeriesItemAggregates) RunMetricsSeriesItemAggregates {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
 // NewOptRunOverviewPendingActivity returns new OptRunOverviewPendingActivity with value set to v.
 func NewOptRunOverviewPendingActivity(v RunOverviewPendingActivity) OptRunOverviewPendingActivity {
 	return OptRunOverviewPendingActivity{
@@ -15767,236 +13442,6 @@ func (o OptRunQueue) Get() (v RunQueue, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptRunQueue) Or(d RunQueue) RunQueue {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptRunResult returns new OptRunResult with value set to v.
-func NewOptRunResult(v RunResult) OptRunResult {
-	return OptRunResult{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptRunResult is optional RunResult.
-type OptRunResult struct {
-	Value RunResult
-	Set   bool
-}
-
-// IsSet returns true if OptRunResult was set.
-func (o OptRunResult) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptRunResult) Reset() {
-	var v RunResult
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptRunResult) SetTo(v RunResult) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptRunResult) Get() (v RunResult, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptRunResult) Or(d RunResult) RunResult {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptRunResultMetrics returns new OptRunResultMetrics with value set to v.
-func NewOptRunResultMetrics(v RunResultMetrics) OptRunResultMetrics {
-	return OptRunResultMetrics{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptRunResultMetrics is optional RunResultMetrics.
-type OptRunResultMetrics struct {
-	Value RunResultMetrics
-	Set   bool
-}
-
-// IsSet returns true if OptRunResultMetrics was set.
-func (o OptRunResultMetrics) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptRunResultMetrics) Reset() {
-	var v RunResultMetrics
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptRunResultMetrics) SetTo(v RunResultMetrics) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptRunResultMetrics) Get() (v RunResultMetrics, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptRunResultMetrics) Or(d RunResultMetrics) RunResultMetrics {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptRunResultSegmentsItemMetrics returns new OptRunResultSegmentsItemMetrics with value set to v.
-func NewOptRunResultSegmentsItemMetrics(v RunResultSegmentsItemMetrics) OptRunResultSegmentsItemMetrics {
-	return OptRunResultSegmentsItemMetrics{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptRunResultSegmentsItemMetrics is optional RunResultSegmentsItemMetrics.
-type OptRunResultSegmentsItemMetrics struct {
-	Value RunResultSegmentsItemMetrics
-	Set   bool
-}
-
-// IsSet returns true if OptRunResultSegmentsItemMetrics was set.
-func (o OptRunResultSegmentsItemMetrics) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptRunResultSegmentsItemMetrics) Reset() {
-	var v RunResultSegmentsItemMetrics
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptRunResultSegmentsItemMetrics) SetTo(v RunResultSegmentsItemMetrics) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptRunResultSegmentsItemMetrics) Get() (v RunResultSegmentsItemMetrics, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptRunResultSegmentsItemMetrics) Or(d RunResultSegmentsItemMetrics) RunResultSegmentsItemMetrics {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptRunSegmentErrors returns new OptRunSegmentErrors with value set to v.
-func NewOptRunSegmentErrors(v RunSegmentErrors) OptRunSegmentErrors {
-	return OptRunSegmentErrors{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptRunSegmentErrors is optional RunSegmentErrors.
-type OptRunSegmentErrors struct {
-	Value RunSegmentErrors
-	Set   bool
-}
-
-// IsSet returns true if OptRunSegmentErrors was set.
-func (o OptRunSegmentErrors) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptRunSegmentErrors) Reset() {
-	var v RunSegmentErrors
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptRunSegmentErrors) SetTo(v RunSegmentErrors) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptRunSegmentErrors) Get() (v RunSegmentErrors, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptRunSegmentErrors) Or(d RunSegmentErrors) RunSegmentErrors {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptRunSnapshotEffectiveConfigs returns new OptRunSnapshotEffectiveConfigs with value set to v.
-func NewOptRunSnapshotEffectiveConfigs(v RunSnapshotEffectiveConfigs) OptRunSnapshotEffectiveConfigs {
-	return OptRunSnapshotEffectiveConfigs{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptRunSnapshotEffectiveConfigs is optional RunSnapshotEffectiveConfigs.
-type OptRunSnapshotEffectiveConfigs struct {
-	Value RunSnapshotEffectiveConfigs
-	Set   bool
-}
-
-// IsSet returns true if OptRunSnapshotEffectiveConfigs was set.
-func (o OptRunSnapshotEffectiveConfigs) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptRunSnapshotEffectiveConfigs) Reset() {
-	var v RunSnapshotEffectiveConfigs
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptRunSnapshotEffectiveConfigs) SetTo(v RunSnapshotEffectiveConfigs) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptRunSnapshotEffectiveConfigs) Get() (v RunSnapshotEffectiveConfigs, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptRunSnapshotEffectiveConfigs) Or(d RunSnapshotEffectiveConfigs) RunSnapshotEffectiveConfigs {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -16141,52 +13586,6 @@ func (o OptRunSummary) Or(d RunSummary) RunSummary {
 	return d
 }
 
-// NewOptRunSummaryHeadline returns new OptRunSummaryHeadline with value set to v.
-func NewOptRunSummaryHeadline(v RunSummaryHeadline) OptRunSummaryHeadline {
-	return OptRunSummaryHeadline{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptRunSummaryHeadline is optional RunSummaryHeadline.
-type OptRunSummaryHeadline struct {
-	Value RunSummaryHeadline
-	Set   bool
-}
-
-// IsSet returns true if OptRunSummaryHeadline was set.
-func (o OptRunSummaryHeadline) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptRunSummaryHeadline) Reset() {
-	var v RunSummaryHeadline
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptRunSummaryHeadline) SetTo(v RunSummaryHeadline) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptRunSummaryHeadline) Get() (v RunSummaryHeadline, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptRunSummaryHeadline) Or(d RunSummaryHeadline) RunSummaryHeadline {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
 // NewOptRunSummaryPackStep returns new OptRunSummaryPackStep with value set to v.
 func NewOptRunSummaryPackStep(v RunSummaryPackStep) OptRunSummaryPackStep {
 	return OptRunSummaryPackStep{
@@ -16233,52 +13632,6 @@ func (o OptRunSummaryPackStep) Or(d RunSummaryPackStep) RunSummaryPackStep {
 	return d
 }
 
-// NewOptRunSummaryStage returns new OptRunSummaryStage with value set to v.
-func NewOptRunSummaryStage(v RunSummaryStage) OptRunSummaryStage {
-	return OptRunSummaryStage{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptRunSummaryStage is optional RunSummaryStage.
-type OptRunSummaryStage struct {
-	Value RunSummaryStage
-	Set   bool
-}
-
-// IsSet returns true if OptRunSummaryStage was set.
-func (o OptRunSummaryStage) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptRunSummaryStage) Reset() {
-	var v RunSummaryStage
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptRunSummaryStage) SetTo(v RunSummaryStage) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptRunSummaryStage) Get() (v RunSummaryStage, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptRunSummaryStage) Or(d RunSummaryStage) RunSummaryStage {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
 // NewOptRunTriggerRef returns new OptRunTriggerRef with value set to v.
 func NewOptRunTriggerRef(v RunTriggerRef) OptRunTriggerRef {
 	return OptRunTriggerRef{
@@ -16319,190 +13672,6 @@ func (o OptRunTriggerRef) Get() (v RunTriggerRef, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptRunTriggerRef) Or(d RunTriggerRef) RunTriggerRef {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptRunTuning returns new OptRunTuning with value set to v.
-func NewOptRunTuning(v RunTuning) OptRunTuning {
-	return OptRunTuning{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptRunTuning is optional RunTuning.
-type OptRunTuning struct {
-	Value RunTuning
-	Set   bool
-}
-
-// IsSet returns true if OptRunTuning was set.
-func (o OptRunTuning) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptRunTuning) Reset() {
-	var v RunTuning
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptRunTuning) SetTo(v RunTuning) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptRunTuning) Get() (v RunTuning, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptRunTuning) Or(d RunTuning) RunTuning {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptRunTuningAuto returns new OptRunTuningAuto with value set to v.
-func NewOptRunTuningAuto(v RunTuningAuto) OptRunTuningAuto {
-	return OptRunTuningAuto{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptRunTuningAuto is optional RunTuningAuto.
-type OptRunTuningAuto struct {
-	Value RunTuningAuto
-	Set   bool
-}
-
-// IsSet returns true if OptRunTuningAuto was set.
-func (o OptRunTuningAuto) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptRunTuningAuto) Reset() {
-	var v RunTuningAuto
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptRunTuningAuto) SetTo(v RunTuningAuto) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptRunTuningAuto) Get() (v RunTuningAuto, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptRunTuningAuto) Or(d RunTuningAuto) RunTuningAuto {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptRunTuningClient returns new OptRunTuningClient with value set to v.
-func NewOptRunTuningClient(v RunTuningClient) OptRunTuningClient {
-	return OptRunTuningClient{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptRunTuningClient is optional RunTuningClient.
-type OptRunTuningClient struct {
-	Value RunTuningClient
-	Set   bool
-}
-
-// IsSet returns true if OptRunTuningClient was set.
-func (o OptRunTuningClient) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptRunTuningClient) Reset() {
-	var v RunTuningClient
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptRunTuningClient) SetTo(v RunTuningClient) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptRunTuningClient) Get() (v RunTuningClient, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptRunTuningClient) Or(d RunTuningClient) RunTuningClient {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptRunTuningClientSettings returns new OptRunTuningClientSettings with value set to v.
-func NewOptRunTuningClientSettings(v RunTuningClientSettings) OptRunTuningClientSettings {
-	return OptRunTuningClientSettings{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptRunTuningClientSettings is optional RunTuningClientSettings.
-type OptRunTuningClientSettings struct {
-	Value RunTuningClientSettings
-	Set   bool
-}
-
-// IsSet returns true if OptRunTuningClientSettings was set.
-func (o OptRunTuningClientSettings) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptRunTuningClientSettings) Reset() {
-	var v RunTuningClientSettings
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptRunTuningClientSettings) SetTo(v RunTuningClientSettings) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptRunTuningClientSettings) Get() (v RunTuningClientSettings, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptRunTuningClientSettings) Or(d RunTuningClientSettings) RunTuningClientSettings {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -16687,52 +13856,6 @@ func (o OptScheduleTargetKind) Get() (v ScheduleTargetKind, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptScheduleTargetKind) Or(d ScheduleTargetKind) ScheduleTargetKind {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptSchemaRef returns new OptSchemaRef with value set to v.
-func NewOptSchemaRef(v SchemaRef) OptSchemaRef {
-	return OptSchemaRef{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptSchemaRef is optional SchemaRef.
-type OptSchemaRef struct {
-	Value SchemaRef
-	Set   bool
-}
-
-// IsSet returns true if OptSchemaRef was set.
-func (o OptSchemaRef) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptSchemaRef) Reset() {
-	var v SchemaRef
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptSchemaRef) SetTo(v SchemaRef) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptSchemaRef) Get() (v SchemaRef, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptSchemaRef) Or(d SchemaRef) SchemaRef {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -16969,98 +14092,6 @@ func (o OptSharedRun) Or(d SharedRun) SharedRun {
 	return d
 }
 
-// NewOptSharedRunConfigs returns new OptSharedRunConfigs with value set to v.
-func NewOptSharedRunConfigs(v SharedRunConfigs) OptSharedRunConfigs {
-	return OptSharedRunConfigs{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptSharedRunConfigs is optional SharedRunConfigs.
-type OptSharedRunConfigs struct {
-	Value SharedRunConfigs
-	Set   bool
-}
-
-// IsSet returns true if OptSharedRunConfigs was set.
-func (o OptSharedRunConfigs) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptSharedRunConfigs) Reset() {
-	var v SharedRunConfigs
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptSharedRunConfigs) SetTo(v SharedRunConfigs) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptSharedRunConfigs) Get() (v SharedRunConfigs, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptSharedRunConfigs) Or(d SharedRunConfigs) SharedRunConfigs {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptSharedRunDatabase returns new OptSharedRunDatabase with value set to v.
-func NewOptSharedRunDatabase(v SharedRunDatabase) OptSharedRunDatabase {
-	return OptSharedRunDatabase{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptSharedRunDatabase is optional SharedRunDatabase.
-type OptSharedRunDatabase struct {
-	Value SharedRunDatabase
-	Set   bool
-}
-
-// IsSet returns true if OptSharedRunDatabase was set.
-func (o OptSharedRunDatabase) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptSharedRunDatabase) Reset() {
-	var v SharedRunDatabase
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptSharedRunDatabase) SetTo(v SharedRunDatabase) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptSharedRunDatabase) Get() (v SharedRunDatabase, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptSharedRunDatabase) Or(d SharedRunDatabase) SharedRunDatabase {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
 // NewOptSharedRunPack returns new OptSharedRunPack with value set to v.
 func NewOptSharedRunPack(v SharedRunPack) OptSharedRunPack {
 	return OptSharedRunPack{
@@ -17193,98 +14224,6 @@ func (o OptSharedRunPackTexts) Get() (v SharedRunPackTexts, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptSharedRunPackTexts) Or(d SharedRunPackTexts) SharedRunPackTexts {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptSharedRunWorkload returns new OptSharedRunWorkload with value set to v.
-func NewOptSharedRunWorkload(v SharedRunWorkload) OptSharedRunWorkload {
-	return OptSharedRunWorkload{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptSharedRunWorkload is optional SharedRunWorkload.
-type OptSharedRunWorkload struct {
-	Value SharedRunWorkload
-	Set   bool
-}
-
-// IsSet returns true if OptSharedRunWorkload was set.
-func (o OptSharedRunWorkload) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptSharedRunWorkload) Reset() {
-	var v SharedRunWorkload
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptSharedRunWorkload) SetTo(v SharedRunWorkload) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptSharedRunWorkload) Get() (v SharedRunWorkload, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptSharedRunWorkload) Or(d SharedRunWorkload) SharedRunWorkload {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptSize returns new OptSize with value set to v.
-func NewOptSize(v Size) OptSize {
-	return OptSize{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptSize is optional Size.
-type OptSize struct {
-	Value Size
-	Set   bool
-}
-
-// IsSet returns true if OptSize was set.
-func (o OptSize) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptSize) Reset() {
-	var v Size
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptSize) SetTo(v Size) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptSize) Get() (v Size, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptSize) Or(d Size) Size {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -17659,144 +14598,6 @@ func (o OptTenantRole) Or(d TenantRole) TenantRole {
 	return d
 }
 
-// NewOptTopologyMode returns new OptTopologyMode with value set to v.
-func NewOptTopologyMode(v TopologyMode) OptTopologyMode {
-	return OptTopologyMode{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptTopologyMode is optional TopologyMode.
-type OptTopologyMode struct {
-	Value TopologyMode
-	Set   bool
-}
-
-// IsSet returns true if OptTopologyMode was set.
-func (o OptTopologyMode) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptTopologyMode) Reset() {
-	var v TopologyMode
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptTopologyMode) SetTo(v TopologyMode) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptTopologyMode) Get() (v TopologyMode, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptTopologyMode) Or(d TopologyMode) TopologyMode {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptTopologyPreview returns new OptTopologyPreview with value set to v.
-func NewOptTopologyPreview(v TopologyPreview) OptTopologyPreview {
-	return OptTopologyPreview{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptTopologyPreview is optional TopologyPreview.
-type OptTopologyPreview struct {
-	Value TopologyPreview
-	Set   bool
-}
-
-// IsSet returns true if OptTopologyPreview was set.
-func (o OptTopologyPreview) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptTopologyPreview) Reset() {
-	var v TopologyPreview
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptTopologyPreview) SetTo(v TopologyPreview) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptTopologyPreview) Get() (v TopologyPreview, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptTopologyPreview) Or(d TopologyPreview) TopologyPreview {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptTopologyShape returns new OptTopologyShape with value set to v.
-func NewOptTopologyShape(v TopologyShape) OptTopologyShape {
-	return OptTopologyShape{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptTopologyShape is optional TopologyShape.
-type OptTopologyShape struct {
-	Value TopologyShape
-	Set   bool
-}
-
-// IsSet returns true if OptTopologyShape was set.
-func (o OptTopologyShape) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptTopologyShape) Reset() {
-	var v TopologyShape
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptTopologyShape) SetTo(v TopologyShape) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptTopologyShape) Get() (v TopologyShape, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptTopologyShape) Or(d TopologyShape) TopologyShape {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
 // NewOptTraceSourcePosition returns new OptTraceSourcePosition with value set to v.
 func NewOptTraceSourcePosition(v TraceSourcePosition) OptTraceSourcePosition {
 	return OptTraceSourcePosition{
@@ -17837,52 +14638,6 @@ func (o OptTraceSourcePosition) Get() (v TraceSourcePosition, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptTraceSourcePosition) Or(d TraceSourcePosition) TraceSourcePosition {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptTuningMode returns new OptTuningMode with value set to v.
-func NewOptTuningMode(v TuningMode) OptTuningMode {
-	return OptTuningMode{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptTuningMode is optional TuningMode.
-type OptTuningMode struct {
-	Value TuningMode
-	Set   bool
-}
-
-// IsSet returns true if OptTuningMode was set.
-func (o OptTuningMode) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptTuningMode) Reset() {
-	var v TuningMode
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptTuningMode) SetTo(v TuningMode) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptTuningMode) Get() (v TuningMode, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptTuningMode) Or(d TuningMode) TuningMode {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -18389,52 +15144,6 @@ func (o OptWebhookLastDeliveryStatus) Get() (v WebhookLastDeliveryStatus, ok boo
 
 // Or returns value if set, or given parameter if does not.
 func (o OptWebhookLastDeliveryStatus) Or(d WebhookLastDeliveryStatus) WebhookLastDeliveryStatus {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptWorkloadSpec returns new OptWorkloadSpec with value set to v.
-func NewOptWorkloadSpec(v WorkloadSpec) OptWorkloadSpec {
-	return OptWorkloadSpec{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptWorkloadSpec is optional WorkloadSpec.
-type OptWorkloadSpec struct {
-	Value WorkloadSpec
-	Set   bool
-}
-
-// IsSet returns true if OptWorkloadSpec was set.
-func (o OptWorkloadSpec) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptWorkloadSpec) Reset() {
-	var v WorkloadSpec
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptWorkloadSpec) SetTo(v WorkloadSpec) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptWorkloadSpec) Get() (v WorkloadSpec, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptWorkloadSpec) Or(d WorkloadSpec) WorkloadSpec {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -25332,78 +22041,6 @@ func (s *PatchShareReq) SetTitle(val OptString) {
 	s.Title = val
 }
 
-// Native pipeline headline; absent throughput is not zero throughput. Other workload metrics remain
-// in metrics.
-// Ref: #/components/schemas/PipelineSummary
-type PipelineSummary struct {
-	Tps          OptFloat64 `json:"tps"`
-	LatencyP50Ms OptFloat64 `json:"latency_p50_ms"`
-	LatencyP95Ms OptFloat64 `json:"latency_p95_ms"`
-	LatencyP99Ms OptFloat64 `json:"latency_p99_ms"`
-	Errors       OptInt64   `json:"errors"`
-	Duration     OptString  `json:"duration"`
-}
-
-// GetTps returns the value of Tps.
-func (s *PipelineSummary) GetTps() OptFloat64 {
-	return s.Tps
-}
-
-// GetLatencyP50Ms returns the value of LatencyP50Ms.
-func (s *PipelineSummary) GetLatencyP50Ms() OptFloat64 {
-	return s.LatencyP50Ms
-}
-
-// GetLatencyP95Ms returns the value of LatencyP95Ms.
-func (s *PipelineSummary) GetLatencyP95Ms() OptFloat64 {
-	return s.LatencyP95Ms
-}
-
-// GetLatencyP99Ms returns the value of LatencyP99Ms.
-func (s *PipelineSummary) GetLatencyP99Ms() OptFloat64 {
-	return s.LatencyP99Ms
-}
-
-// GetErrors returns the value of Errors.
-func (s *PipelineSummary) GetErrors() OptInt64 {
-	return s.Errors
-}
-
-// GetDuration returns the value of Duration.
-func (s *PipelineSummary) GetDuration() OptString {
-	return s.Duration
-}
-
-// SetTps sets the value of Tps.
-func (s *PipelineSummary) SetTps(val OptFloat64) {
-	s.Tps = val
-}
-
-// SetLatencyP50Ms sets the value of LatencyP50Ms.
-func (s *PipelineSummary) SetLatencyP50Ms(val OptFloat64) {
-	s.LatencyP50Ms = val
-}
-
-// SetLatencyP95Ms sets the value of LatencyP95Ms.
-func (s *PipelineSummary) SetLatencyP95Ms(val OptFloat64) {
-	s.LatencyP95Ms = val
-}
-
-// SetLatencyP99Ms sets the value of LatencyP99Ms.
-func (s *PipelineSummary) SetLatencyP99Ms(val OptFloat64) {
-	s.LatencyP99Ms = val
-}
-
-// SetErrors sets the value of Errors.
-func (s *PipelineSummary) SetErrors(val OptInt64) {
-	s.Errors = val
-}
-
-// SetDuration sets the value of Duration.
-func (s *PipelineSummary) SetDuration(val OptString) {
-	s.Duration = val
-}
-
 // Ref: #/components/schemas/Preferences
 type Preferences struct {
 	Theme    OptPreferencesTheme `json:"theme"`
@@ -25944,181 +22581,6 @@ func (s *ProblemStatusCode) SetResponse(val Problem) {
 	s.Response = val
 }
 
-// One activity stroppy is working on inside a step.
-// Ref: #/components/schemas/ProgressSource
-type ProgressSource struct {
-	// Stroppy step id, e.g. `load_data`, `full/run_1/power_queries`.
-	Step string `json:"step"`
-	// Named activity inside the step: a table being loaded, a query being run.
-	Activity OptString `json:"activity"`
-	// Unit of work: rows, tables, queries, iterations, refresh_pairs.
-	Unit   string `json:"unit"`
-	Worker OptInt `json:"worker"`
-	// Work done so far.
-	Current float64 `json:"current"`
-	// Total work.
-	Total          OptFloat64 `json:"total"`
-	Active         bool       `json:"active"`
-	ElapsedSeconds OptFloat64 `json:"elapsed_seconds"`
-}
-
-// GetStep returns the value of Step.
-func (s *ProgressSource) GetStep() string {
-	return s.Step
-}
-
-// GetActivity returns the value of Activity.
-func (s *ProgressSource) GetActivity() OptString {
-	return s.Activity
-}
-
-// GetUnit returns the value of Unit.
-func (s *ProgressSource) GetUnit() string {
-	return s.Unit
-}
-
-// GetWorker returns the value of Worker.
-func (s *ProgressSource) GetWorker() OptInt {
-	return s.Worker
-}
-
-// GetCurrent returns the value of Current.
-func (s *ProgressSource) GetCurrent() float64 {
-	return s.Current
-}
-
-// GetTotal returns the value of Total.
-func (s *ProgressSource) GetTotal() OptFloat64 {
-	return s.Total
-}
-
-// GetActive returns the value of Active.
-func (s *ProgressSource) GetActive() bool {
-	return s.Active
-}
-
-// GetElapsedSeconds returns the value of ElapsedSeconds.
-func (s *ProgressSource) GetElapsedSeconds() OptFloat64 {
-	return s.ElapsedSeconds
-}
-
-// SetStep sets the value of Step.
-func (s *ProgressSource) SetStep(val string) {
-	s.Step = val
-}
-
-// SetActivity sets the value of Activity.
-func (s *ProgressSource) SetActivity(val OptString) {
-	s.Activity = val
-}
-
-// SetUnit sets the value of Unit.
-func (s *ProgressSource) SetUnit(val string) {
-	s.Unit = val
-}
-
-// SetWorker sets the value of Worker.
-func (s *ProgressSource) SetWorker(val OptInt) {
-	s.Worker = val
-}
-
-// SetCurrent sets the value of Current.
-func (s *ProgressSource) SetCurrent(val float64) {
-	s.Current = val
-}
-
-// SetTotal sets the value of Total.
-func (s *ProgressSource) SetTotal(val OptFloat64) {
-	s.Total = val
-}
-
-// SetActive sets the value of Active.
-func (s *ProgressSource) SetActive(val bool) {
-	s.Active = val
-}
-
-// SetElapsedSeconds sets the value of ElapsedSeconds.
-func (s *ProgressSource) SetElapsedSeconds(val OptFloat64) {
-	s.ElapsedSeconds = val
-}
-
-// Ref: #/components/schemas/Protocol
-type Protocol string
-
-const (
-	ProtocolPg        Protocol = "pg"
-	ProtocolMysql     Protocol = "mysql"
-	ProtocolPicodata  Protocol = "picodata"
-	ProtocolYdbGrpc   Protocol = "ydb_grpc"
-	ProtocolYdbGrpcs  Protocol = "ydb_grpcs"
-	ProtocolCockroach Protocol = "cockroach"
-	ProtocolNoop      Protocol = "noop"
-)
-
-// AllValues returns all Protocol values.
-func (Protocol) AllValues() []Protocol {
-	return []Protocol{
-		ProtocolPg,
-		ProtocolMysql,
-		ProtocolPicodata,
-		ProtocolYdbGrpc,
-		ProtocolYdbGrpcs,
-		ProtocolCockroach,
-		ProtocolNoop,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s Protocol) MarshalText() ([]byte, error) {
-	switch s {
-	case ProtocolPg:
-		return []byte(s), nil
-	case ProtocolMysql:
-		return []byte(s), nil
-	case ProtocolPicodata:
-		return []byte(s), nil
-	case ProtocolYdbGrpc:
-		return []byte(s), nil
-	case ProtocolYdbGrpcs:
-		return []byte(s), nil
-	case ProtocolCockroach:
-		return []byte(s), nil
-	case ProtocolNoop:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *Protocol) UnmarshalText(data []byte) error {
-	switch Protocol(data) {
-	case ProtocolPg:
-		*s = ProtocolPg
-		return nil
-	case ProtocolMysql:
-		*s = ProtocolMysql
-		return nil
-	case ProtocolPicodata:
-		*s = ProtocolPicodata
-		return nil
-	case ProtocolYdbGrpc:
-		*s = ProtocolYdbGrpc
-		return nil
-	case ProtocolYdbGrpcs:
-		*s = ProtocolYdbGrpcs
-		return nil
-	case ProtocolCockroach:
-		*s = ProtocolCockroach
-		return nil
-	case ProtocolNoop:
-		*s = ProtocolNoop
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
 // Ref: #/components/schemas/ProviderKind
 type ProviderKind string
 
@@ -26436,79 +22898,6 @@ func (s *ProviderProfileStatus) UnmarshalText(data []byte) error {
 	}
 }
 
-// Ref: #/components/schemas/PublicCatalog
-type PublicCatalog struct {
-	Databases []PublicCatalogDatabasesItem `json:"databases"`
-	Providers []ProviderKind               `json:"providers"`
-}
-
-// GetDatabases returns the value of Databases.
-func (s *PublicCatalog) GetDatabases() []PublicCatalogDatabasesItem {
-	return s.Databases
-}
-
-// GetProviders returns the value of Providers.
-func (s *PublicCatalog) GetProviders() []ProviderKind {
-	return s.Providers
-}
-
-// SetDatabases sets the value of Databases.
-func (s *PublicCatalog) SetDatabases(val []PublicCatalogDatabasesItem) {
-	s.Databases = val
-}
-
-// SetProviders sets the value of Providers.
-func (s *PublicCatalog) SetProviders(val []ProviderKind) {
-	s.Providers = val
-}
-
-type PublicCatalogDatabasesItem struct {
-	Kind       DatabaseKind `json:"kind"`
-	Title      OptString    `json:"title"`
-	Versions   []string     `json:"versions"`
-	Topologies []string     `json:"topologies"`
-}
-
-// GetKind returns the value of Kind.
-func (s *PublicCatalogDatabasesItem) GetKind() DatabaseKind {
-	return s.Kind
-}
-
-// GetTitle returns the value of Title.
-func (s *PublicCatalogDatabasesItem) GetTitle() OptString {
-	return s.Title
-}
-
-// GetVersions returns the value of Versions.
-func (s *PublicCatalogDatabasesItem) GetVersions() []string {
-	return s.Versions
-}
-
-// GetTopologies returns the value of Topologies.
-func (s *PublicCatalogDatabasesItem) GetTopologies() []string {
-	return s.Topologies
-}
-
-// SetKind sets the value of Kind.
-func (s *PublicCatalogDatabasesItem) SetKind(val DatabaseKind) {
-	s.Kind = val
-}
-
-// SetTitle sets the value of Title.
-func (s *PublicCatalogDatabasesItem) SetTitle(val OptString) {
-	s.Title = val
-}
-
-// SetVersions sets the value of Versions.
-func (s *PublicCatalogDatabasesItem) SetVersions(val []string) {
-	s.Versions = val
-}
-
-// SetTopologies sets the value of Topologies.
-func (s *PublicCatalogDatabasesItem) SetTopologies(val []string) {
-	s.Topologies = val
-}
-
 // Ref: #/components/schemas/PublicConfig
 type PublicConfig struct {
 	// A public report (`/s/<token>`) of a real run that first-run screens offer as "what a result looks
@@ -26730,6 +23119,34 @@ func (s *PublicConfigTenantCreation) UnmarshalText(data []byte) error {
 	default:
 		return errors.Errorf("invalid value: %q", data)
 	}
+}
+
+// Ref: #/components/schemas/PublicRatedPack
+type PublicRatedPack struct {
+	// The line under `stroppy/`.
+	Name string `json:"name"`
+	// Runs published to the global rating in the period.
+	Runs int `json:"runs"`
+}
+
+// GetName returns the value of Name.
+func (s *PublicRatedPack) GetName() string {
+	return s.Name
+}
+
+// GetRuns returns the value of Runs.
+func (s *PublicRatedPack) GetRuns() int {
+	return s.Runs
+}
+
+// SetName sets the value of Name.
+func (s *PublicRatedPack) SetName(val string) {
+	s.Name = val
+}
+
+// SetRuns sets the value of Runs.
+func (s *PublicRatedPack) SetRuns(val int) {
+	s.Runs = val
 }
 
 type QueryRunLogsDirection string
@@ -27323,278 +23740,6 @@ func (s *QuotaUnit) UnmarshalText(data []byte) error {
 	}
 }
 
-// Ref: #/components/schemas/RatingEntry
-type RatingEntry struct {
-	Rank int `json:"rank"`
-	// Best of the configuration's runs in the period (the highest, or the lowest for a lower-is-better
-	// metric); run_id and share_token point at that run.
-	Value float64 `json:"value"`
-	// Median of those runs.
-	Median float64 `json:"median"`
-	// How many runs the configuration has in the period.
-	Runs int `json:"runs"`
-	// The metric the value is of; its definition is in the page's `metrics`.
-	Metric       MetricKey        `json:"metric"`
-	Unit         string           `json:"unit"`
-	DbKind       DatabaseKind     `json:"db_kind"`
-	DbVersion    OptString        `json:"db_version"`
-	Topology     OptTopologyShape `json:"topology"`
-	NodeCount    OptInt           `json:"node_count"`
-	Sizes        OptRoleSizes     `json:"sizes"`
-	WorkloadName OptString        `json:"workload_name"`
-	// The workload's scale factor: the one value every segment that sets one agrees on. Absent when no
-	// segment sets it or they differ.
-	ScaleFactor OptFloat64 `json:"scale_factor"`
-	// Workload scenario: the script (`tpcc/tx` and `tpcc/procs` are different scenarios); several joined
-	// by `+`.
-	Scenario       string          `json:"scenario"`
-	Hardware       HardwareClass   `json:"hardware"`
-	StroppyVersion OptString       `json:"stroppy_version"`
-	ProviderKind   OptProviderKind `json:"provider_kind"`
-	// When the best run finished.
-	RunAt time.Time `json:"run_at"`
-	// When the configuration's latest run in the period finished.
-	LastRunAt time.Time `json:"last_run_at"`
-	// Tenant rating only.
-	RunID OptUUID `json:"run_id"`
-	// Tenant rating only.
-	Author OptUserRef `json:"author"`
-	// Global rating; only when the tenant set `public_name`.
-	TenantName OptString `json:"tenant_name"`
-	// Global rating; public snapshot link.
-	ShareToken OptString `json:"share_token"`
-}
-
-// GetRank returns the value of Rank.
-func (s *RatingEntry) GetRank() int {
-	return s.Rank
-}
-
-// GetValue returns the value of Value.
-func (s *RatingEntry) GetValue() float64 {
-	return s.Value
-}
-
-// GetMedian returns the value of Median.
-func (s *RatingEntry) GetMedian() float64 {
-	return s.Median
-}
-
-// GetRuns returns the value of Runs.
-func (s *RatingEntry) GetRuns() int {
-	return s.Runs
-}
-
-// GetMetric returns the value of Metric.
-func (s *RatingEntry) GetMetric() MetricKey {
-	return s.Metric
-}
-
-// GetUnit returns the value of Unit.
-func (s *RatingEntry) GetUnit() string {
-	return s.Unit
-}
-
-// GetDbKind returns the value of DbKind.
-func (s *RatingEntry) GetDbKind() DatabaseKind {
-	return s.DbKind
-}
-
-// GetDbVersion returns the value of DbVersion.
-func (s *RatingEntry) GetDbVersion() OptString {
-	return s.DbVersion
-}
-
-// GetTopology returns the value of Topology.
-func (s *RatingEntry) GetTopology() OptTopologyShape {
-	return s.Topology
-}
-
-// GetNodeCount returns the value of NodeCount.
-func (s *RatingEntry) GetNodeCount() OptInt {
-	return s.NodeCount
-}
-
-// GetSizes returns the value of Sizes.
-func (s *RatingEntry) GetSizes() OptRoleSizes {
-	return s.Sizes
-}
-
-// GetWorkloadName returns the value of WorkloadName.
-func (s *RatingEntry) GetWorkloadName() OptString {
-	return s.WorkloadName
-}
-
-// GetScaleFactor returns the value of ScaleFactor.
-func (s *RatingEntry) GetScaleFactor() OptFloat64 {
-	return s.ScaleFactor
-}
-
-// GetScenario returns the value of Scenario.
-func (s *RatingEntry) GetScenario() string {
-	return s.Scenario
-}
-
-// GetHardware returns the value of Hardware.
-func (s *RatingEntry) GetHardware() HardwareClass {
-	return s.Hardware
-}
-
-// GetStroppyVersion returns the value of StroppyVersion.
-func (s *RatingEntry) GetStroppyVersion() OptString {
-	return s.StroppyVersion
-}
-
-// GetProviderKind returns the value of ProviderKind.
-func (s *RatingEntry) GetProviderKind() OptProviderKind {
-	return s.ProviderKind
-}
-
-// GetRunAt returns the value of RunAt.
-func (s *RatingEntry) GetRunAt() time.Time {
-	return s.RunAt
-}
-
-// GetLastRunAt returns the value of LastRunAt.
-func (s *RatingEntry) GetLastRunAt() time.Time {
-	return s.LastRunAt
-}
-
-// GetRunID returns the value of RunID.
-func (s *RatingEntry) GetRunID() OptUUID {
-	return s.RunID
-}
-
-// GetAuthor returns the value of Author.
-func (s *RatingEntry) GetAuthor() OptUserRef {
-	return s.Author
-}
-
-// GetTenantName returns the value of TenantName.
-func (s *RatingEntry) GetTenantName() OptString {
-	return s.TenantName
-}
-
-// GetShareToken returns the value of ShareToken.
-func (s *RatingEntry) GetShareToken() OptString {
-	return s.ShareToken
-}
-
-// SetRank sets the value of Rank.
-func (s *RatingEntry) SetRank(val int) {
-	s.Rank = val
-}
-
-// SetValue sets the value of Value.
-func (s *RatingEntry) SetValue(val float64) {
-	s.Value = val
-}
-
-// SetMedian sets the value of Median.
-func (s *RatingEntry) SetMedian(val float64) {
-	s.Median = val
-}
-
-// SetRuns sets the value of Runs.
-func (s *RatingEntry) SetRuns(val int) {
-	s.Runs = val
-}
-
-// SetMetric sets the value of Metric.
-func (s *RatingEntry) SetMetric(val MetricKey) {
-	s.Metric = val
-}
-
-// SetUnit sets the value of Unit.
-func (s *RatingEntry) SetUnit(val string) {
-	s.Unit = val
-}
-
-// SetDbKind sets the value of DbKind.
-func (s *RatingEntry) SetDbKind(val DatabaseKind) {
-	s.DbKind = val
-}
-
-// SetDbVersion sets the value of DbVersion.
-func (s *RatingEntry) SetDbVersion(val OptString) {
-	s.DbVersion = val
-}
-
-// SetTopology sets the value of Topology.
-func (s *RatingEntry) SetTopology(val OptTopologyShape) {
-	s.Topology = val
-}
-
-// SetNodeCount sets the value of NodeCount.
-func (s *RatingEntry) SetNodeCount(val OptInt) {
-	s.NodeCount = val
-}
-
-// SetSizes sets the value of Sizes.
-func (s *RatingEntry) SetSizes(val OptRoleSizes) {
-	s.Sizes = val
-}
-
-// SetWorkloadName sets the value of WorkloadName.
-func (s *RatingEntry) SetWorkloadName(val OptString) {
-	s.WorkloadName = val
-}
-
-// SetScaleFactor sets the value of ScaleFactor.
-func (s *RatingEntry) SetScaleFactor(val OptFloat64) {
-	s.ScaleFactor = val
-}
-
-// SetScenario sets the value of Scenario.
-func (s *RatingEntry) SetScenario(val string) {
-	s.Scenario = val
-}
-
-// SetHardware sets the value of Hardware.
-func (s *RatingEntry) SetHardware(val HardwareClass) {
-	s.Hardware = val
-}
-
-// SetStroppyVersion sets the value of StroppyVersion.
-func (s *RatingEntry) SetStroppyVersion(val OptString) {
-	s.StroppyVersion = val
-}
-
-// SetProviderKind sets the value of ProviderKind.
-func (s *RatingEntry) SetProviderKind(val OptProviderKind) {
-	s.ProviderKind = val
-}
-
-// SetRunAt sets the value of RunAt.
-func (s *RatingEntry) SetRunAt(val time.Time) {
-	s.RunAt = val
-}
-
-// SetLastRunAt sets the value of LastRunAt.
-func (s *RatingEntry) SetLastRunAt(val time.Time) {
-	s.LastRunAt = val
-}
-
-// SetRunID sets the value of RunID.
-func (s *RatingEntry) SetRunID(val OptUUID) {
-	s.RunID = val
-}
-
-// SetAuthor sets the value of Author.
-func (s *RatingEntry) SetAuthor(val OptUserRef) {
-	s.Author = val
-}
-
-// SetTenantName sets the value of TenantName.
-func (s *RatingEntry) SetTenantName(val OptString) {
-	s.TenantName = val
-}
-
-// SetShareToken sets the value of ShareToken.
-func (s *RatingEntry) SetShareToken(val OptString) {
-	s.ShareToken = val
-}
-
 // Ref: #/components/schemas/RatingFlags
 type RatingFlags struct {
 	Tenant OptBool `json:"tenant"`
@@ -27619,82 +23764,6 @@ func (s *RatingFlags) SetTenant(val OptBool) {
 // SetGlobal sets the value of Global.
 func (s *RatingFlags) SetGlobal(val OptBool) {
 	s.Global = val
-}
-
-// Ref: #/components/schemas/RatingPage
-type RatingPage struct {
-	// The one metric asked for; absent when each scenario ranks by its own.
-	Metric OptMetricDef `json:"metric"`
-	// Definitions of the metrics the entries carry.
-	Metrics []MetricDef `json:"metrics"`
-	// Scenarios that have rated runs, to filter by.
-	Scenarios []string `json:"scenarios"`
-	// Hardware classes that have rated runs, to filter by.
-	Hardware []HardwareClass `json:"hardware"`
-	// One entry per configuration (tenant, database, topology, workload, scenario, hardware, provider)
-	// over the runs the filters keep — the best of them, linking that run, with their median beside it.
-	Data []RatingEntry `json:"data"`
-	Meta PageMeta      `json:"meta"`
-}
-
-// GetMetric returns the value of Metric.
-func (s *RatingPage) GetMetric() OptMetricDef {
-	return s.Metric
-}
-
-// GetMetrics returns the value of Metrics.
-func (s *RatingPage) GetMetrics() []MetricDef {
-	return s.Metrics
-}
-
-// GetScenarios returns the value of Scenarios.
-func (s *RatingPage) GetScenarios() []string {
-	return s.Scenarios
-}
-
-// GetHardware returns the value of Hardware.
-func (s *RatingPage) GetHardware() []HardwareClass {
-	return s.Hardware
-}
-
-// GetData returns the value of Data.
-func (s *RatingPage) GetData() []RatingEntry {
-	return s.Data
-}
-
-// GetMeta returns the value of Meta.
-func (s *RatingPage) GetMeta() PageMeta {
-	return s.Meta
-}
-
-// SetMetric sets the value of Metric.
-func (s *RatingPage) SetMetric(val OptMetricDef) {
-	s.Metric = val
-}
-
-// SetMetrics sets the value of Metrics.
-func (s *RatingPage) SetMetrics(val []MetricDef) {
-	s.Metrics = val
-}
-
-// SetScenarios sets the value of Scenarios.
-func (s *RatingPage) SetScenarios(val []string) {
-	s.Scenarios = val
-}
-
-// SetHardware sets the value of Hardware.
-func (s *RatingPage) SetHardware(val []HardwareClass) {
-	s.Hardware = val
-}
-
-// SetData sets the value of Data.
-func (s *RatingPage) SetData(val []RatingEntry) {
-	s.Data = val
-}
-
-// SetMeta sets the value of Meta.
-func (s *RatingPage) SetMeta(val PageMeta) {
-	s.Meta = val
 }
 
 type RatingPeriod string
@@ -27866,45 +23935,6 @@ func (s *RenderRunPageSurface) UnmarshalText(data []byte) error {
 	default:
 		return errors.Errorf("invalid value: %q", data)
 	}
-}
-
-type RenderSchemaValueOK struct {
-	Data io.Reader
-}
-
-// Read reads data from the Data reader.
-//
-// Kept to satisfy the io.Reader interface.
-func (s RenderSchemaValueOK) Read(p []byte) (n int, err error) {
-	if s.Data == nil {
-		return 0, io.EOF
-	}
-	return s.Data.Read(p)
-}
-
-type RenderSchemaValueReq struct {
-	Value    SchemaValue `json:"value"`
-	Template OptString   `json:"template"`
-}
-
-// GetValue returns the value of Value.
-func (s *RenderSchemaValueReq) GetValue() SchemaValue {
-	return s.Value
-}
-
-// GetTemplate returns the value of Template.
-func (s *RenderSchemaValueReq) GetTemplate() OptString {
-	return s.Template
-}
-
-// SetValue sets the value of Value.
-func (s *RenderSchemaValueReq) SetValue(val SchemaValue) {
-	s.Value = val
-}
-
-// SetTemplate sets the value of Template.
-func (s *RenderSchemaValueReq) SetTemplate(val OptString) {
-	s.Template = val
 }
 
 type RerunRunReq struct {
@@ -28164,82 +24194,6 @@ func (s *ResyncPipelinesReq) SetTenantSlug(val OptString) {
 	s.TenantSlug = val
 }
 
-// Size per role (`db`, `proxy`, `runner`, ...).
-// Ref: #/components/schemas/RoleSizes
-type RoleSizes map[string]RoleSizesItem
-
-func (s *RoleSizes) init() RoleSizes {
-	m := *s
-	if m == nil {
-		m = map[string]RoleSizesItem{}
-		*s = m
-	}
-	return m
-}
-
-type RoleSizesItem struct {
-	Size Size `json:"size"`
-	// Explicit VM settings over the selected preset.
-	Machine OptSchemaValue       `json:"machine"`
-	Disk    OptRoleSizesItemDisk `json:"disk"`
-}
-
-// GetSize returns the value of Size.
-func (s *RoleSizesItem) GetSize() Size {
-	return s.Size
-}
-
-// GetMachine returns the value of Machine.
-func (s *RoleSizesItem) GetMachine() OptSchemaValue {
-	return s.Machine
-}
-
-// GetDisk returns the value of Disk.
-func (s *RoleSizesItem) GetDisk() OptRoleSizesItemDisk {
-	return s.Disk
-}
-
-// SetSize sets the value of Size.
-func (s *RoleSizesItem) SetSize(val Size) {
-	s.Size = val
-}
-
-// SetMachine sets the value of Machine.
-func (s *RoleSizesItem) SetMachine(val OptSchemaValue) {
-	s.Machine = val
-}
-
-// SetDisk sets the value of Disk.
-func (s *RoleSizesItem) SetDisk(val OptRoleSizesItemDisk) {
-	s.Disk = val
-}
-
-type RoleSizesItemDisk struct {
-	// Provider disk type id from the catalog.
-	Type OptString `json:"type"`
-	GB   OptInt    `json:"gb"`
-}
-
-// GetType returns the value of Type.
-func (s *RoleSizesItemDisk) GetType() OptString {
-	return s.Type
-}
-
-// GetGB returns the value of GB.
-func (s *RoleSizesItemDisk) GetGB() OptInt {
-	return s.GB
-}
-
-// SetType sets the value of Type.
-func (s *RoleSizesItemDisk) SetType(val OptString) {
-	s.Type = val
-}
-
-// SetGB sets the value of GB.
-func (s *RoleSizesItemDisk) SetGB(val OptInt) {
-	s.GB = val
-}
-
 // Ref: #/components/schemas/Run
 type Run struct {
 	ID     uuid.UUID `json:"id"`
@@ -28252,15 +24206,11 @@ type Run struct {
 	KeepUntil    OptNilDateTime   `json:"keep_until"`
 	Trigger      Trigger          `json:"trigger"`
 	TriggerRef   OptRunTriggerRef `json:"trigger_ref"`
-	// Source test (may be deleted later; snapshot remains).
-	TestRef  Ref            `json:"test_ref"`
-	Snapshot RunSnapshot    `json:"snapshot"`
-	Pack     OptPackRunPin  `json:"pack"`
-	PackSpec OptPackRunSpec `json:"pack_spec"`
-	StandOp  OptRunStandOp  `json:"stand_op"`
-	// The exact RunSpec handed to the pipeline (secrets are names only).
-	RunSpec OptBakedValue `json:"run_spec"`
-	Rating  RatingFlags   `json:"rating"`
+	Snapshot     RunSnapshot      `json:"snapshot"`
+	Pack         OptPackRunPin    `json:"pack"`
+	PackSpec     OptPackRunSpec   `json:"pack_spec"`
+	StandOp      OptRunStandOp    `json:"stand_op"`
+	Rating       RatingFlags      `json:"rating"`
 	// Markdown.
 	Notes      OptString      `json:"notes"`
 	Labels     OptRunLabels   `json:"labels"`
@@ -28272,7 +24222,6 @@ type Run struct {
 	// Go duration; ticks client-side while running.
 	Duration OptNilString   `json:"duration"`
 	Summary  OptRunSummary  `json:"summary"`
-	Result   OptRunResult   `json:"result"`
 	Graphene OptRunGraphene `json:"graphene"`
 	Shares   []Ref          `json:"shares"`
 	Queue    OptRunQueue    `json:"queue"`
@@ -28323,11 +24272,6 @@ func (s *Run) GetTriggerRef() OptRunTriggerRef {
 	return s.TriggerRef
 }
 
-// GetTestRef returns the value of TestRef.
-func (s *Run) GetTestRef() Ref {
-	return s.TestRef
-}
-
 // GetSnapshot returns the value of Snapshot.
 func (s *Run) GetSnapshot() RunSnapshot {
 	return s.Snapshot
@@ -28346,11 +24290,6 @@ func (s *Run) GetPackSpec() OptPackRunSpec {
 // GetStandOp returns the value of StandOp.
 func (s *Run) GetStandOp() OptRunStandOp {
 	return s.StandOp
-}
-
-// GetRunSpec returns the value of RunSpec.
-func (s *Run) GetRunSpec() OptBakedValue {
-	return s.RunSpec
 }
 
 // GetRating returns the value of Rating.
@@ -28401,11 +24340,6 @@ func (s *Run) GetDuration() OptNilString {
 // GetSummary returns the value of Summary.
 func (s *Run) GetSummary() OptRunSummary {
 	return s.Summary
-}
-
-// GetResult returns the value of Result.
-func (s *Run) GetResult() OptRunResult {
-	return s.Result
 }
 
 // GetGraphene returns the value of Graphene.
@@ -28468,11 +24402,6 @@ func (s *Run) SetTriggerRef(val OptRunTriggerRef) {
 	s.TriggerRef = val
 }
 
-// SetTestRef sets the value of TestRef.
-func (s *Run) SetTestRef(val Ref) {
-	s.TestRef = val
-}
-
 // SetSnapshot sets the value of Snapshot.
 func (s *Run) SetSnapshot(val RunSnapshot) {
 	s.Snapshot = val
@@ -28491,11 +24420,6 @@ func (s *Run) SetPackSpec(val OptPackRunSpec) {
 // SetStandOp sets the value of StandOp.
 func (s *Run) SetStandOp(val OptRunStandOp) {
 	s.StandOp = val
-}
-
-// SetRunSpec sets the value of RunSpec.
-func (s *Run) SetRunSpec(val OptBakedValue) {
-	s.RunSpec = val
 }
 
 // SetRating sets the value of Rating.
@@ -28548,11 +24472,6 @@ func (s *Run) SetSummary(val OptRunSummary) {
 	s.Summary = val
 }
 
-// SetResult sets the value of Result.
-func (s *Run) SetResult(val OptRunResult) {
-	s.Result = val
-}
-
 // SetGraphene sets the value of Graphene.
 func (s *Run) SetGraphene(val OptRunGraphene) {
 	s.Graphene = val
@@ -28566,91 +24485,6 @@ func (s *Run) SetShares(val []Ref) {
 // SetQueue sets the value of Queue.
 func (s *Run) SetQueue(val OptRunQueue) {
 	s.Queue = val
-}
-
-// Ref: #/components/schemas/RunBaselineResult
-type RunBaselineResult struct {
-	Ok       bool                            `json:"ok"`
-	Verdicts []RunBaselineResultVerdictsItem `json:"verdicts"`
-	// Complete native machine baseline report.
-	Report jx.Raw    `json:"report"`
-	Error  OptString `json:"error"`
-}
-
-// GetOk returns the value of Ok.
-func (s *RunBaselineResult) GetOk() bool {
-	return s.Ok
-}
-
-// GetVerdicts returns the value of Verdicts.
-func (s *RunBaselineResult) GetVerdicts() []RunBaselineResultVerdictsItem {
-	return s.Verdicts
-}
-
-// GetReport returns the value of Report.
-func (s *RunBaselineResult) GetReport() jx.Raw {
-	return s.Report
-}
-
-// GetError returns the value of Error.
-func (s *RunBaselineResult) GetError() OptString {
-	return s.Error
-}
-
-// SetOk sets the value of Ok.
-func (s *RunBaselineResult) SetOk(val bool) {
-	s.Ok = val
-}
-
-// SetVerdicts sets the value of Verdicts.
-func (s *RunBaselineResult) SetVerdicts(val []RunBaselineResultVerdictsItem) {
-	s.Verdicts = val
-}
-
-// SetReport sets the value of Report.
-func (s *RunBaselineResult) SetReport(val jx.Raw) {
-	s.Report = val
-}
-
-// SetError sets the value of Error.
-func (s *RunBaselineResult) SetError(val OptString) {
-	s.Error = val
-}
-
-type RunBaselineResultVerdictsItem struct {
-	Check  string    `json:"check"`
-	Status string    `json:"status"`
-	Detail OptString `json:"detail"`
-}
-
-// GetCheck returns the value of Check.
-func (s *RunBaselineResultVerdictsItem) GetCheck() string {
-	return s.Check
-}
-
-// GetStatus returns the value of Status.
-func (s *RunBaselineResultVerdictsItem) GetStatus() string {
-	return s.Status
-}
-
-// GetDetail returns the value of Detail.
-func (s *RunBaselineResultVerdictsItem) GetDetail() OptString {
-	return s.Detail
-}
-
-// SetCheck sets the value of Check.
-func (s *RunBaselineResultVerdictsItem) SetCheck(val string) {
-	s.Check = val
-}
-
-// SetStatus sets the value of Status.
-func (s *RunBaselineResultVerdictsItem) SetStatus(val string) {
-	s.Status = val
-}
-
-// SetDetail sets the value of Detail.
-func (s *RunBaselineResultVerdictsItem) SetDetail(val OptString) {
-	s.Detail = val
 }
 
 // The connectivity check after deploy: every machine dialed every other machine's published ports,
@@ -28757,101 +24591,6 @@ func (s *RunConnectivitySnapshotsItem) SetMachine(val string) {
 // SetArtifactID sets the value of ArtifactID.
 func (s *RunConnectivitySnapshotsItem) SetArtifactID(val string) {
 	s.ArtifactID = val
-}
-
-// Ref: #/components/schemas/RunErrorLogEntry
-type RunErrorLogEntry struct {
-	// Log level: error, warn, dpanic, panic or fatal.
-	Level   string    `json:"level"`
-	Message OptString `json:"message"`
-	Error   OptString `json:"error"`
-	// Stroppy's error class (serialization.
-	Class   OptString   `json:"class"`
-	Count   int64       `json:"count"`
-	FirstAt OptDateTime `json:"first_at"`
-	LastAt  OptDateTime `json:"last_at"`
-	// One statement that failed this way.
-	SQL OptString `json:"sql"`
-}
-
-// GetLevel returns the value of Level.
-func (s *RunErrorLogEntry) GetLevel() string {
-	return s.Level
-}
-
-// GetMessage returns the value of Message.
-func (s *RunErrorLogEntry) GetMessage() OptString {
-	return s.Message
-}
-
-// GetError returns the value of Error.
-func (s *RunErrorLogEntry) GetError() OptString {
-	return s.Error
-}
-
-// GetClass returns the value of Class.
-func (s *RunErrorLogEntry) GetClass() OptString {
-	return s.Class
-}
-
-// GetCount returns the value of Count.
-func (s *RunErrorLogEntry) GetCount() int64 {
-	return s.Count
-}
-
-// GetFirstAt returns the value of FirstAt.
-func (s *RunErrorLogEntry) GetFirstAt() OptDateTime {
-	return s.FirstAt
-}
-
-// GetLastAt returns the value of LastAt.
-func (s *RunErrorLogEntry) GetLastAt() OptDateTime {
-	return s.LastAt
-}
-
-// GetSQL returns the value of SQL.
-func (s *RunErrorLogEntry) GetSQL() OptString {
-	return s.SQL
-}
-
-// SetLevel sets the value of Level.
-func (s *RunErrorLogEntry) SetLevel(val string) {
-	s.Level = val
-}
-
-// SetMessage sets the value of Message.
-func (s *RunErrorLogEntry) SetMessage(val OptString) {
-	s.Message = val
-}
-
-// SetError sets the value of Error.
-func (s *RunErrorLogEntry) SetError(val OptString) {
-	s.Error = val
-}
-
-// SetClass sets the value of Class.
-func (s *RunErrorLogEntry) SetClass(val OptString) {
-	s.Class = val
-}
-
-// SetCount sets the value of Count.
-func (s *RunErrorLogEntry) SetCount(val int64) {
-	s.Count = val
-}
-
-// SetFirstAt sets the value of FirstAt.
-func (s *RunErrorLogEntry) SetFirstAt(val OptDateTime) {
-	s.FirstAt = val
-}
-
-// SetLastAt sets the value of LastAt.
-func (s *RunErrorLogEntry) SetLastAt(val OptDateTime) {
-	s.LastAt = val
-}
-
-// SetSQL sets the value of SQL.
-func (s *RunErrorLogEntry) SetSQL(val OptString) {
-	s.SQL = val
 }
 
 // Ref: #/components/schemas/RunEvent
@@ -28990,11 +24729,6 @@ const (
 	RunEventKindPhaseFailed      RunEventKind = "phase.failed"
 	RunEventKindMachineReady     RunEventKind = "machine.ready"
 	RunEventKindContainerReady   RunEventKind = "container.ready"
-	RunEventKindSegmentStarted   RunEventKind = "segment.started"
-	RunEventKindSegmentFinished  RunEventKind = "segment.finished"
-	RunEventKindSegmentFailed    RunEventKind = "segment.failed"
-	RunEventKindBaselineStarted  RunEventKind = "baseline.started"
-	RunEventKindBaselineFinished RunEventKind = "baseline.finished"
 	RunEventKindStandKept        RunEventKind = "stand.kept"
 	RunEventKindResultPublished  RunEventKind = "result.published"
 	RunEventKindNetworkChecked   RunEventKind = "network.checked"
@@ -29017,11 +24751,6 @@ func (RunEventKind) AllValues() []RunEventKind {
 		RunEventKindPhaseFailed,
 		RunEventKindMachineReady,
 		RunEventKindContainerReady,
-		RunEventKindSegmentStarted,
-		RunEventKindSegmentFinished,
-		RunEventKindSegmentFailed,
-		RunEventKindBaselineStarted,
-		RunEventKindBaselineFinished,
 		RunEventKindStandKept,
 		RunEventKindResultPublished,
 		RunEventKindNetworkChecked,
@@ -29058,16 +24787,6 @@ func (s RunEventKind) MarshalText() ([]byte, error) {
 	case RunEventKindMachineReady:
 		return []byte(s), nil
 	case RunEventKindContainerReady:
-		return []byte(s), nil
-	case RunEventKindSegmentStarted:
-		return []byte(s), nil
-	case RunEventKindSegmentFinished:
-		return []byte(s), nil
-	case RunEventKindSegmentFailed:
-		return []byte(s), nil
-	case RunEventKindBaselineStarted:
-		return []byte(s), nil
-	case RunEventKindBaselineFinished:
 		return []byte(s), nil
 	case RunEventKindStandKept:
 		return []byte(s), nil
@@ -29124,21 +24843,6 @@ func (s *RunEventKind) UnmarshalText(data []byte) error {
 		return nil
 	case RunEventKindContainerReady:
 		*s = RunEventKindContainerReady
-		return nil
-	case RunEventKindSegmentStarted:
-		*s = RunEventKindSegmentStarted
-		return nil
-	case RunEventKindSegmentFinished:
-		*s = RunEventKindSegmentFinished
-		return nil
-	case RunEventKindSegmentFailed:
-		*s = RunEventKindSegmentFailed
-		return nil
-	case RunEventKindBaselineStarted:
-		*s = RunEventKindBaselineStarted
-		return nil
-	case RunEventKindBaselineFinished:
-		*s = RunEventKindBaselineFinished
 		return nil
 	case RunEventKindStandKept:
 		*s = RunEventKindStandKept
@@ -29247,170 +24951,6 @@ func (s *RunLabels) init() RunLabels {
 		*s = m
 	}
 	return m
-}
-
-// Ref: #/components/schemas/RunMachine
-type RunMachine struct {
-	Name         string       `json:"name"`
-	Role         TopologyRole `json:"role"`
-	Size         Size         `json:"size"`
-	CPU          OptInt       `json:"cpu"`
-	MemoryGB     OptInt       `json:"memory_gb"`
-	DiskGB       OptInt       `json:"disk_gb"`
-	DiskType     OptString    `json:"disk_type"`
-	InstanceType OptString    `json:"instance_type"`
-	Location     OptString    `json:"location"`
-	// The database engine's own cache on this machine, MB (buffer pool, shared buffers, block cache,
-	// memtx arena).
-	CacheMB OptInt `json:"cache_mb"`
-	// Provider read IOPS limit of the data disk.
-	DiskReadIops OptInt `json:"disk_read_iops"`
-	// Provider write IOPS limit of the data disk.
-	DiskWriteIops OptInt `json:"disk_write_iops"`
-	// Provider read bandwidth limit of the data disk.
-	DiskReadMbps OptInt `json:"disk_read_mbps"`
-	// Provider write bandwidth limit of the data disk.
-	DiskWriteMbps OptInt `json:"disk_write_mbps"`
-}
-
-// GetName returns the value of Name.
-func (s *RunMachine) GetName() string {
-	return s.Name
-}
-
-// GetRole returns the value of Role.
-func (s *RunMachine) GetRole() TopologyRole {
-	return s.Role
-}
-
-// GetSize returns the value of Size.
-func (s *RunMachine) GetSize() Size {
-	return s.Size
-}
-
-// GetCPU returns the value of CPU.
-func (s *RunMachine) GetCPU() OptInt {
-	return s.CPU
-}
-
-// GetMemoryGB returns the value of MemoryGB.
-func (s *RunMachine) GetMemoryGB() OptInt {
-	return s.MemoryGB
-}
-
-// GetDiskGB returns the value of DiskGB.
-func (s *RunMachine) GetDiskGB() OptInt {
-	return s.DiskGB
-}
-
-// GetDiskType returns the value of DiskType.
-func (s *RunMachine) GetDiskType() OptString {
-	return s.DiskType
-}
-
-// GetInstanceType returns the value of InstanceType.
-func (s *RunMachine) GetInstanceType() OptString {
-	return s.InstanceType
-}
-
-// GetLocation returns the value of Location.
-func (s *RunMachine) GetLocation() OptString {
-	return s.Location
-}
-
-// GetCacheMB returns the value of CacheMB.
-func (s *RunMachine) GetCacheMB() OptInt {
-	return s.CacheMB
-}
-
-// GetDiskReadIops returns the value of DiskReadIops.
-func (s *RunMachine) GetDiskReadIops() OptInt {
-	return s.DiskReadIops
-}
-
-// GetDiskWriteIops returns the value of DiskWriteIops.
-func (s *RunMachine) GetDiskWriteIops() OptInt {
-	return s.DiskWriteIops
-}
-
-// GetDiskReadMbps returns the value of DiskReadMbps.
-func (s *RunMachine) GetDiskReadMbps() OptInt {
-	return s.DiskReadMbps
-}
-
-// GetDiskWriteMbps returns the value of DiskWriteMbps.
-func (s *RunMachine) GetDiskWriteMbps() OptInt {
-	return s.DiskWriteMbps
-}
-
-// SetName sets the value of Name.
-func (s *RunMachine) SetName(val string) {
-	s.Name = val
-}
-
-// SetRole sets the value of Role.
-func (s *RunMachine) SetRole(val TopologyRole) {
-	s.Role = val
-}
-
-// SetSize sets the value of Size.
-func (s *RunMachine) SetSize(val Size) {
-	s.Size = val
-}
-
-// SetCPU sets the value of CPU.
-func (s *RunMachine) SetCPU(val OptInt) {
-	s.CPU = val
-}
-
-// SetMemoryGB sets the value of MemoryGB.
-func (s *RunMachine) SetMemoryGB(val OptInt) {
-	s.MemoryGB = val
-}
-
-// SetDiskGB sets the value of DiskGB.
-func (s *RunMachine) SetDiskGB(val OptInt) {
-	s.DiskGB = val
-}
-
-// SetDiskType sets the value of DiskType.
-func (s *RunMachine) SetDiskType(val OptString) {
-	s.DiskType = val
-}
-
-// SetInstanceType sets the value of InstanceType.
-func (s *RunMachine) SetInstanceType(val OptString) {
-	s.InstanceType = val
-}
-
-// SetLocation sets the value of Location.
-func (s *RunMachine) SetLocation(val OptString) {
-	s.Location = val
-}
-
-// SetCacheMB sets the value of CacheMB.
-func (s *RunMachine) SetCacheMB(val OptInt) {
-	s.CacheMB = val
-}
-
-// SetDiskReadIops sets the value of DiskReadIops.
-func (s *RunMachine) SetDiskReadIops(val OptInt) {
-	s.DiskReadIops = val
-}
-
-// SetDiskWriteIops sets the value of DiskWriteIops.
-func (s *RunMachine) SetDiskWriteIops(val OptInt) {
-	s.DiskWriteIops = val
-}
-
-// SetDiskReadMbps sets the value of DiskReadMbps.
-func (s *RunMachine) SetDiskReadMbps(val OptInt) {
-	s.DiskReadMbps = val
-}
-
-// SetDiskWriteMbps sets the value of DiskWriteMbps.
-func (s *RunMachine) SetDiskWriteMbps(val OptInt) {
-	s.DiskWriteMbps = val
 }
 
 // Ref: #/components/schemas/RunMetricNames
@@ -29815,243 +25355,6 @@ func (s *RunMetricSeriesWindow) SetSegment(val OptString) {
 	s.Segment = val
 }
 
-// Ref: #/components/schemas/RunMetrics
-type RunMetrics struct {
-	Window RunMetricsWindow       `json:"window"`
-	Series []RunMetricsSeriesItem `json:"series"`
-	// Per-key backend errors; other series are still returned.
-	Errors []RunMetricsErrorsItem `json:"errors"`
-}
-
-// GetWindow returns the value of Window.
-func (s *RunMetrics) GetWindow() RunMetricsWindow {
-	return s.Window
-}
-
-// GetSeries returns the value of Series.
-func (s *RunMetrics) GetSeries() []RunMetricsSeriesItem {
-	return s.Series
-}
-
-// GetErrors returns the value of Errors.
-func (s *RunMetrics) GetErrors() []RunMetricsErrorsItem {
-	return s.Errors
-}
-
-// SetWindow sets the value of Window.
-func (s *RunMetrics) SetWindow(val RunMetricsWindow) {
-	s.Window = val
-}
-
-// SetSeries sets the value of Series.
-func (s *RunMetrics) SetSeries(val []RunMetricsSeriesItem) {
-	s.Series = val
-}
-
-// SetErrors sets the value of Errors.
-func (s *RunMetrics) SetErrors(val []RunMetricsErrorsItem) {
-	s.Errors = val
-}
-
-type RunMetricsErrorsItem struct {
-	Key   OptString `json:"key"`
-	Error OptString `json:"error"`
-}
-
-// GetKey returns the value of Key.
-func (s *RunMetricsErrorsItem) GetKey() OptString {
-	return s.Key
-}
-
-// GetError returns the value of Error.
-func (s *RunMetricsErrorsItem) GetError() OptString {
-	return s.Error
-}
-
-// SetKey sets the value of Key.
-func (s *RunMetricsErrorsItem) SetKey(val OptString) {
-	s.Key = val
-}
-
-// SetError sets the value of Error.
-func (s *RunMetricsErrorsItem) SetError(val OptString) {
-	s.Error = val
-}
-
-type RunMetricsSeriesItem struct {
-	Key        string                            `json:"key"`
-	Title      OptString                         `json:"title"`
-	Unit       OptString                         `json:"unit"`
-	Role       OptString                         `json:"role"`
-	Machine    OptString                         `json:"machine"`
-	Points     [][]float64                       `json:"points"`
-	Aggregates OptRunMetricsSeriesItemAggregates `json:"aggregates"`
-}
-
-// GetKey returns the value of Key.
-func (s *RunMetricsSeriesItem) GetKey() string {
-	return s.Key
-}
-
-// GetTitle returns the value of Title.
-func (s *RunMetricsSeriesItem) GetTitle() OptString {
-	return s.Title
-}
-
-// GetUnit returns the value of Unit.
-func (s *RunMetricsSeriesItem) GetUnit() OptString {
-	return s.Unit
-}
-
-// GetRole returns the value of Role.
-func (s *RunMetricsSeriesItem) GetRole() OptString {
-	return s.Role
-}
-
-// GetMachine returns the value of Machine.
-func (s *RunMetricsSeriesItem) GetMachine() OptString {
-	return s.Machine
-}
-
-// GetPoints returns the value of Points.
-func (s *RunMetricsSeriesItem) GetPoints() [][]float64 {
-	return s.Points
-}
-
-// GetAggregates returns the value of Aggregates.
-func (s *RunMetricsSeriesItem) GetAggregates() OptRunMetricsSeriesItemAggregates {
-	return s.Aggregates
-}
-
-// SetKey sets the value of Key.
-func (s *RunMetricsSeriesItem) SetKey(val string) {
-	s.Key = val
-}
-
-// SetTitle sets the value of Title.
-func (s *RunMetricsSeriesItem) SetTitle(val OptString) {
-	s.Title = val
-}
-
-// SetUnit sets the value of Unit.
-func (s *RunMetricsSeriesItem) SetUnit(val OptString) {
-	s.Unit = val
-}
-
-// SetRole sets the value of Role.
-func (s *RunMetricsSeriesItem) SetRole(val OptString) {
-	s.Role = val
-}
-
-// SetMachine sets the value of Machine.
-func (s *RunMetricsSeriesItem) SetMachine(val OptString) {
-	s.Machine = val
-}
-
-// SetPoints sets the value of Points.
-func (s *RunMetricsSeriesItem) SetPoints(val [][]float64) {
-	s.Points = val
-}
-
-// SetAggregates sets the value of Aggregates.
-func (s *RunMetricsSeriesItem) SetAggregates(val OptRunMetricsSeriesItemAggregates) {
-	s.Aggregates = val
-}
-
-type RunMetricsSeriesItemAggregates struct {
-	Avg  OptFloat64 `json:"avg"`
-	Min  OptFloat64 `json:"min"`
-	Max  OptFloat64 `json:"max"`
-	Last OptFloat64 `json:"last"`
-	P95  OptFloat64 `json:"p95"`
-}
-
-// GetAvg returns the value of Avg.
-func (s *RunMetricsSeriesItemAggregates) GetAvg() OptFloat64 {
-	return s.Avg
-}
-
-// GetMin returns the value of Min.
-func (s *RunMetricsSeriesItemAggregates) GetMin() OptFloat64 {
-	return s.Min
-}
-
-// GetMax returns the value of Max.
-func (s *RunMetricsSeriesItemAggregates) GetMax() OptFloat64 {
-	return s.Max
-}
-
-// GetLast returns the value of Last.
-func (s *RunMetricsSeriesItemAggregates) GetLast() OptFloat64 {
-	return s.Last
-}
-
-// GetP95 returns the value of P95.
-func (s *RunMetricsSeriesItemAggregates) GetP95() OptFloat64 {
-	return s.P95
-}
-
-// SetAvg sets the value of Avg.
-func (s *RunMetricsSeriesItemAggregates) SetAvg(val OptFloat64) {
-	s.Avg = val
-}
-
-// SetMin sets the value of Min.
-func (s *RunMetricsSeriesItemAggregates) SetMin(val OptFloat64) {
-	s.Min = val
-}
-
-// SetMax sets the value of Max.
-func (s *RunMetricsSeriesItemAggregates) SetMax(val OptFloat64) {
-	s.Max = val
-}
-
-// SetLast sets the value of Last.
-func (s *RunMetricsSeriesItemAggregates) SetLast(val OptFloat64) {
-	s.Last = val
-}
-
-// SetP95 sets the value of P95.
-func (s *RunMetricsSeriesItemAggregates) SetP95(val OptFloat64) {
-	s.P95 = val
-}
-
-type RunMetricsWindow struct {
-	Start   time.Time `json:"start"`
-	End     time.Time `json:"end"`
-	Segment OptString `json:"segment"`
-}
-
-// GetStart returns the value of Start.
-func (s *RunMetricsWindow) GetStart() time.Time {
-	return s.Start
-}
-
-// GetEnd returns the value of End.
-func (s *RunMetricsWindow) GetEnd() time.Time {
-	return s.End
-}
-
-// GetSegment returns the value of Segment.
-func (s *RunMetricsWindow) GetSegment() OptString {
-	return s.Segment
-}
-
-// SetStart sets the value of Start.
-func (s *RunMetricsWindow) SetStart(val time.Time) {
-	s.Start = val
-}
-
-// SetEnd sets the value of End.
-func (s *RunMetricsWindow) SetEnd(val time.Time) {
-	s.End = val
-}
-
-// SetSegment sets the value of Segment.
-func (s *RunMetricsWindow) SetSegment(val OptString) {
-	s.Segment = val
-}
-
 // Ref: #/components/schemas/RunOverview
 type RunOverview struct {
 	RunID       uuid.UUID  `json:"run_id"`
@@ -30065,12 +25368,9 @@ type RunOverview struct {
 	DegradedReasons []string                `json:"degraded_reasons"`
 	Phases          []RunOverviewPhasesItem `json:"phases"`
 	// Deployed software (containers) by role.
-	Components []RunOverviewComponentsItem `json:"components"`
-	Machines   []RunOverviewMachinesItem   `json:"machines"`
-	Flows      []RunOverviewFlowsItem      `json:"flows"`
-	// Segment windows for the metrics/Grafana window selector.
-	WorkloadSegments []RunOverviewWorkloadSegmentsItem `json:"workload_segments"`
-	Connectivity     OptRunConnectivity                `json:"connectivity"`
+	Components   []RunOverviewComponentsItem `json:"components"`
+	Machines     []RunOverviewMachinesItem   `json:"machines"`
+	Connectivity OptRunConnectivity          `json:"connectivity"`
 	// What the run is waiting on right now (from Graphene RunStatus).
 	PendingActivity OptRunOverviewPendingActivity `json:"pending_activity"`
 }
@@ -30123,16 +25423,6 @@ func (s *RunOverview) GetComponents() []RunOverviewComponentsItem {
 // GetMachines returns the value of Machines.
 func (s *RunOverview) GetMachines() []RunOverviewMachinesItem {
 	return s.Machines
-}
-
-// GetFlows returns the value of Flows.
-func (s *RunOverview) GetFlows() []RunOverviewFlowsItem {
-	return s.Flows
-}
-
-// GetWorkloadSegments returns the value of WorkloadSegments.
-func (s *RunOverview) GetWorkloadSegments() []RunOverviewWorkloadSegmentsItem {
-	return s.WorkloadSegments
 }
 
 // GetConnectivity returns the value of Connectivity.
@@ -30193,16 +25483,6 @@ func (s *RunOverview) SetComponents(val []RunOverviewComponentsItem) {
 // SetMachines sets the value of Machines.
 func (s *RunOverview) SetMachines(val []RunOverviewMachinesItem) {
 	s.Machines = val
-}
-
-// SetFlows sets the value of Flows.
-func (s *RunOverview) SetFlows(val []RunOverviewFlowsItem) {
-	s.Flows = val
-}
-
-// SetWorkloadSegments sets the value of WorkloadSegments.
-func (s *RunOverview) SetWorkloadSegments(val []RunOverviewWorkloadSegmentsItem) {
-	s.WorkloadSegments = val
 }
 
 // SetConnectivity sets the value of Connectivity.
@@ -30412,65 +25692,19 @@ func (s *RunOverviewComponentsItemStatus) UnmarshalText(data []byte) error {
 	}
 }
 
-type RunOverviewFlowsItem struct {
-	From     OptString `json:"from"`
-	To       OptString `json:"to"`
-	Protocol OptString `json:"protocol"`
-	Port     OptInt    `json:"port"`
-}
-
-// GetFrom returns the value of From.
-func (s *RunOverviewFlowsItem) GetFrom() OptString {
-	return s.From
-}
-
-// GetTo returns the value of To.
-func (s *RunOverviewFlowsItem) GetTo() OptString {
-	return s.To
-}
-
-// GetProtocol returns the value of Protocol.
-func (s *RunOverviewFlowsItem) GetProtocol() OptString {
-	return s.Protocol
-}
-
-// GetPort returns the value of Port.
-func (s *RunOverviewFlowsItem) GetPort() OptInt {
-	return s.Port
-}
-
-// SetFrom sets the value of From.
-func (s *RunOverviewFlowsItem) SetFrom(val OptString) {
-	s.From = val
-}
-
-// SetTo sets the value of To.
-func (s *RunOverviewFlowsItem) SetTo(val OptString) {
-	s.To = val
-}
-
-// SetProtocol sets the value of Protocol.
-func (s *RunOverviewFlowsItem) SetProtocol(val OptString) {
-	s.Protocol = val
-}
-
-// SetPort sets the value of Port.
-func (s *RunOverviewFlowsItem) SetPort(val OptInt) {
-	s.Port = val
-}
-
 type RunOverviewMachinesItem struct {
 	Name string `json:"name"`
 	// The role declared by the test.
-	Role               string                          `json:"role"`
-	Status             RunOverviewMachinesItemStatus   `json:"status"`
-	Presence           RunOverviewMachinesItemPresence `json:"presence"`
-	AgentID            OptString                       `json:"agent_id"`
-	Address            OptString                       `json:"address"`
-	PublicIP           OptString                       `json:"public_ip"`
-	Size               OptSize                         `json:"size"`
-	ProviderResourceID OptString                       `json:"provider_resource_id"`
-	LastHeartbeatAt    OptNilDateTime                  `json:"last_heartbeat_at"`
+	Role     string                          `json:"role"`
+	Status   RunOverviewMachinesItemStatus   `json:"status"`
+	Presence RunOverviewMachinesItemPresence `json:"presence"`
+	AgentID  OptString                       `json:"agent_id"`
+	Address  OptString                       `json:"address"`
+	PublicIP OptString                       `json:"public_ip"`
+	// The machine's class.
+	Size               OptString      `json:"size"`
+	ProviderResourceID OptString      `json:"provider_resource_id"`
+	LastHeartbeatAt    OptNilDateTime `json:"last_heartbeat_at"`
 }
 
 // GetName returns the value of Name.
@@ -30509,7 +25743,7 @@ func (s *RunOverviewMachinesItem) GetPublicIP() OptString {
 }
 
 // GetSize returns the value of Size.
-func (s *RunOverviewMachinesItem) GetSize() OptSize {
+func (s *RunOverviewMachinesItem) GetSize() OptString {
 	return s.Size
 }
 
@@ -30559,7 +25793,7 @@ func (s *RunOverviewMachinesItem) SetPublicIP(val OptString) {
 }
 
 // SetSize sets the value of Size.
-func (s *RunOverviewMachinesItem) SetSize(val OptSize) {
+func (s *RunOverviewMachinesItem) SetSize(val OptString) {
 	s.Size = val
 }
 
@@ -31036,53 +26270,6 @@ func (s *RunOverviewSource) UnmarshalText(data []byte) error {
 	}
 }
 
-type RunOverviewWorkloadSegmentsItem struct {
-	Name       string         `json:"name"`
-	Status     string         `json:"status"`
-	StartedAt  OptNilDateTime `json:"started_at"`
-	FinishedAt OptNilDateTime `json:"finished_at"`
-}
-
-// GetName returns the value of Name.
-func (s *RunOverviewWorkloadSegmentsItem) GetName() string {
-	return s.Name
-}
-
-// GetStatus returns the value of Status.
-func (s *RunOverviewWorkloadSegmentsItem) GetStatus() string {
-	return s.Status
-}
-
-// GetStartedAt returns the value of StartedAt.
-func (s *RunOverviewWorkloadSegmentsItem) GetStartedAt() OptNilDateTime {
-	return s.StartedAt
-}
-
-// GetFinishedAt returns the value of FinishedAt.
-func (s *RunOverviewWorkloadSegmentsItem) GetFinishedAt() OptNilDateTime {
-	return s.FinishedAt
-}
-
-// SetName sets the value of Name.
-func (s *RunOverviewWorkloadSegmentsItem) SetName(val string) {
-	s.Name = val
-}
-
-// SetStatus sets the value of Status.
-func (s *RunOverviewWorkloadSegmentsItem) SetStatus(val string) {
-	s.Status = val
-}
-
-// SetStartedAt sets the value of StartedAt.
-func (s *RunOverviewWorkloadSegmentsItem) SetStartedAt(val OptNilDateTime) {
-	s.StartedAt = val
-}
-
-// SetFinishedAt sets the value of FinishedAt.
-func (s *RunOverviewWorkloadSegmentsItem) SetFinishedAt(val OptNilDateTime) {
-	s.FinishedAt = val
-}
-
 // Ref: #/components/schemas/RunPatch
 type RunPatch struct {
 	Name   OptString         `json:"name"`
@@ -31319,452 +26506,11 @@ func (s *RunQueue) SetDetail(val OptString) {
 	s.Detail = val
 }
 
-// Typed result from the pipeline (`RunResult`).
-// Ref: #/components/schemas/RunResult
-type RunResult struct {
-	Metrics   OptRunResultMetrics     `json:"metrics"`
-	Segments  []RunResultSegmentsItem `json:"segments"`
-	Artifacts []string                `json:"artifacts"`
-	Baseline  OptRunBaselineResult    `json:"baseline"`
-	Summary   OptPipelineSummary      `json:"summary"`
-}
-
-// GetMetrics returns the value of Metrics.
-func (s *RunResult) GetMetrics() OptRunResultMetrics {
-	return s.Metrics
-}
-
-// GetSegments returns the value of Segments.
-func (s *RunResult) GetSegments() []RunResultSegmentsItem {
-	return s.Segments
-}
-
-// GetArtifacts returns the value of Artifacts.
-func (s *RunResult) GetArtifacts() []string {
-	return s.Artifacts
-}
-
-// GetBaseline returns the value of Baseline.
-func (s *RunResult) GetBaseline() OptRunBaselineResult {
-	return s.Baseline
-}
-
-// GetSummary returns the value of Summary.
-func (s *RunResult) GetSummary() OptPipelineSummary {
-	return s.Summary
-}
-
-// SetMetrics sets the value of Metrics.
-func (s *RunResult) SetMetrics(val OptRunResultMetrics) {
-	s.Metrics = val
-}
-
-// SetSegments sets the value of Segments.
-func (s *RunResult) SetSegments(val []RunResultSegmentsItem) {
-	s.Segments = val
-}
-
-// SetArtifacts sets the value of Artifacts.
-func (s *RunResult) SetArtifacts(val []string) {
-	s.Artifacts = val
-}
-
-// SetBaseline sets the value of Baseline.
-func (s *RunResult) SetBaseline(val OptRunBaselineResult) {
-	s.Baseline = val
-}
-
-// SetSummary sets the value of Summary.
-func (s *RunResult) SetSummary(val OptPipelineSummary) {
-	s.Summary = val
-}
-
-type RunResultMetrics map[string]MetricValue
-
-func (s *RunResultMetrics) init() RunResultMetrics {
-	m := *s
-	if m == nil {
-		m = map[string]MetricValue{}
-		*s = m
-	}
-	return m
-}
-
-type RunResultSegmentsItem struct {
-	Name       string                      `json:"name"`
-	Status     RunResultSegmentsItemStatus `json:"status"`
-	StartedAt  OptDateTime                 `json:"started_at"`
-	FinishedAt OptDateTime                 `json:"finished_at"`
-	// Native Stroppy process exit code.
-	ExitCode OptInt `json:"exit_code"`
-	// Segment failure diagnostic.
-	Error  OptString           `json:"error"`
-	Errors OptRunSegmentErrors `json:"errors"`
-	// Native workload compliance report.
-	Compliance jx.Raw `json:"compliance"`
-	// Native versioned Stroppy run JSON.
-	Report jx.Raw `json:"report"`
-	// Published original JSON report: artifact/<id>; retained 30 days.
-	ReportArtifact OptString `json:"report_artifact"`
-	// Reason the complete report is available only as an artifact (inline size limit).
-	ReportOmitted OptString                       `json:"report_omitted"`
-	Metrics       OptRunResultSegmentsItemMetrics `json:"metrics"`
-	// What Stroppy logged as errors and warnings, grouped by level, message, error and class; the most
-	// frequent first, at most 20.
-	ErrorLog []RunErrorLogEntry `json:"error_log"`
-	// Bench steps the Stroppy report timed, in run order.
-	Steps []RunResultSegmentsItemStepsItem `json:"steps"`
-	// Workers that ran the measured step.
-	Workers OptInt `json:"workers"`
-}
-
-// GetName returns the value of Name.
-func (s *RunResultSegmentsItem) GetName() string {
-	return s.Name
-}
-
-// GetStatus returns the value of Status.
-func (s *RunResultSegmentsItem) GetStatus() RunResultSegmentsItemStatus {
-	return s.Status
-}
-
-// GetStartedAt returns the value of StartedAt.
-func (s *RunResultSegmentsItem) GetStartedAt() OptDateTime {
-	return s.StartedAt
-}
-
-// GetFinishedAt returns the value of FinishedAt.
-func (s *RunResultSegmentsItem) GetFinishedAt() OptDateTime {
-	return s.FinishedAt
-}
-
-// GetExitCode returns the value of ExitCode.
-func (s *RunResultSegmentsItem) GetExitCode() OptInt {
-	return s.ExitCode
-}
-
-// GetError returns the value of Error.
-func (s *RunResultSegmentsItem) GetError() OptString {
-	return s.Error
-}
-
-// GetErrors returns the value of Errors.
-func (s *RunResultSegmentsItem) GetErrors() OptRunSegmentErrors {
-	return s.Errors
-}
-
-// GetCompliance returns the value of Compliance.
-func (s *RunResultSegmentsItem) GetCompliance() jx.Raw {
-	return s.Compliance
-}
-
-// GetReport returns the value of Report.
-func (s *RunResultSegmentsItem) GetReport() jx.Raw {
-	return s.Report
-}
-
-// GetReportArtifact returns the value of ReportArtifact.
-func (s *RunResultSegmentsItem) GetReportArtifact() OptString {
-	return s.ReportArtifact
-}
-
-// GetReportOmitted returns the value of ReportOmitted.
-func (s *RunResultSegmentsItem) GetReportOmitted() OptString {
-	return s.ReportOmitted
-}
-
-// GetMetrics returns the value of Metrics.
-func (s *RunResultSegmentsItem) GetMetrics() OptRunResultSegmentsItemMetrics {
-	return s.Metrics
-}
-
-// GetErrorLog returns the value of ErrorLog.
-func (s *RunResultSegmentsItem) GetErrorLog() []RunErrorLogEntry {
-	return s.ErrorLog
-}
-
-// GetSteps returns the value of Steps.
-func (s *RunResultSegmentsItem) GetSteps() []RunResultSegmentsItemStepsItem {
-	return s.Steps
-}
-
-// GetWorkers returns the value of Workers.
-func (s *RunResultSegmentsItem) GetWorkers() OptInt {
-	return s.Workers
-}
-
-// SetName sets the value of Name.
-func (s *RunResultSegmentsItem) SetName(val string) {
-	s.Name = val
-}
-
-// SetStatus sets the value of Status.
-func (s *RunResultSegmentsItem) SetStatus(val RunResultSegmentsItemStatus) {
-	s.Status = val
-}
-
-// SetStartedAt sets the value of StartedAt.
-func (s *RunResultSegmentsItem) SetStartedAt(val OptDateTime) {
-	s.StartedAt = val
-}
-
-// SetFinishedAt sets the value of FinishedAt.
-func (s *RunResultSegmentsItem) SetFinishedAt(val OptDateTime) {
-	s.FinishedAt = val
-}
-
-// SetExitCode sets the value of ExitCode.
-func (s *RunResultSegmentsItem) SetExitCode(val OptInt) {
-	s.ExitCode = val
-}
-
-// SetError sets the value of Error.
-func (s *RunResultSegmentsItem) SetError(val OptString) {
-	s.Error = val
-}
-
-// SetErrors sets the value of Errors.
-func (s *RunResultSegmentsItem) SetErrors(val OptRunSegmentErrors) {
-	s.Errors = val
-}
-
-// SetCompliance sets the value of Compliance.
-func (s *RunResultSegmentsItem) SetCompliance(val jx.Raw) {
-	s.Compliance = val
-}
-
-// SetReport sets the value of Report.
-func (s *RunResultSegmentsItem) SetReport(val jx.Raw) {
-	s.Report = val
-}
-
-// SetReportArtifact sets the value of ReportArtifact.
-func (s *RunResultSegmentsItem) SetReportArtifact(val OptString) {
-	s.ReportArtifact = val
-}
-
-// SetReportOmitted sets the value of ReportOmitted.
-func (s *RunResultSegmentsItem) SetReportOmitted(val OptString) {
-	s.ReportOmitted = val
-}
-
-// SetMetrics sets the value of Metrics.
-func (s *RunResultSegmentsItem) SetMetrics(val OptRunResultSegmentsItemMetrics) {
-	s.Metrics = val
-}
-
-// SetErrorLog sets the value of ErrorLog.
-func (s *RunResultSegmentsItem) SetErrorLog(val []RunErrorLogEntry) {
-	s.ErrorLog = val
-}
-
-// SetSteps sets the value of Steps.
-func (s *RunResultSegmentsItem) SetSteps(val []RunResultSegmentsItemStepsItem) {
-	s.Steps = val
-}
-
-// SetWorkers sets the value of Workers.
-func (s *RunResultSegmentsItem) SetWorkers(val OptInt) {
-	s.Workers = val
-}
-
-type RunResultSegmentsItemMetrics map[string]MetricValue
-
-func (s *RunResultSegmentsItemMetrics) init() RunResultSegmentsItemMetrics {
-	m := *s
-	if m == nil {
-		m = map[string]MetricValue{}
-		*s = m
-	}
-	return m
-}
-
-type RunResultSegmentsItemStatus string
-
-const (
-	RunResultSegmentsItemStatusCompleted RunResultSegmentsItemStatus = "completed"
-	RunResultSegmentsItemStatusFailed    RunResultSegmentsItemStatus = "failed"
-	RunResultSegmentsItemStatusSkipped   RunResultSegmentsItemStatus = "skipped"
-	RunResultSegmentsItemStatusCancelled RunResultSegmentsItemStatus = "cancelled"
-)
-
-// AllValues returns all RunResultSegmentsItemStatus values.
-func (RunResultSegmentsItemStatus) AllValues() []RunResultSegmentsItemStatus {
-	return []RunResultSegmentsItemStatus{
-		RunResultSegmentsItemStatusCompleted,
-		RunResultSegmentsItemStatusFailed,
-		RunResultSegmentsItemStatusSkipped,
-		RunResultSegmentsItemStatusCancelled,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s RunResultSegmentsItemStatus) MarshalText() ([]byte, error) {
-	switch s {
-	case RunResultSegmentsItemStatusCompleted:
-		return []byte(s), nil
-	case RunResultSegmentsItemStatusFailed:
-		return []byte(s), nil
-	case RunResultSegmentsItemStatusSkipped:
-		return []byte(s), nil
-	case RunResultSegmentsItemStatusCancelled:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *RunResultSegmentsItemStatus) UnmarshalText(data []byte) error {
-	switch RunResultSegmentsItemStatus(data) {
-	case RunResultSegmentsItemStatusCompleted:
-		*s = RunResultSegmentsItemStatusCompleted
-		return nil
-	case RunResultSegmentsItemStatusFailed:
-		*s = RunResultSegmentsItemStatusFailed
-		return nil
-	case RunResultSegmentsItemStatusSkipped:
-		*s = RunResultSegmentsItemStatusSkipped
-		return nil
-	case RunResultSegmentsItemStatusCancelled:
-		*s = RunResultSegmentsItemStatusCancelled
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-type RunResultSegmentsItemStepsItem struct {
-	Name   string `json:"name"`
-	Status string `json:"status"`
-	// Wall time of the step.
-	Seconds float64 `json:"seconds"`
-}
-
-// GetName returns the value of Name.
-func (s *RunResultSegmentsItemStepsItem) GetName() string {
-	return s.Name
-}
-
-// GetStatus returns the value of Status.
-func (s *RunResultSegmentsItemStepsItem) GetStatus() string {
-	return s.Status
-}
-
-// GetSeconds returns the value of Seconds.
-func (s *RunResultSegmentsItemStepsItem) GetSeconds() float64 {
-	return s.Seconds
-}
-
-// SetName sets the value of Name.
-func (s *RunResultSegmentsItemStepsItem) SetName(val string) {
-	s.Name = val
-}
-
-// SetStatus sets the value of Status.
-func (s *RunResultSegmentsItemStepsItem) SetStatus(val string) {
-	s.Status = val
-}
-
-// SetSeconds sets the value of Seconds.
-func (s *RunResultSegmentsItemStepsItem) SetSeconds(val float64) {
-	s.Seconds = val
-}
-
-// Ref: #/components/schemas/RunSegmentErrors
-type RunSegmentErrors struct {
-	TerminalErrors   int64 `json:"terminal_errors"`
-	FailedIterations int64 `json:"failed_iterations"`
-	FailedQueries    int64 `json:"failed_queries"`
-	RetryAttempts    int64 `json:"retry_attempts"`
-}
-
-// GetTerminalErrors returns the value of TerminalErrors.
-func (s *RunSegmentErrors) GetTerminalErrors() int64 {
-	return s.TerminalErrors
-}
-
-// GetFailedIterations returns the value of FailedIterations.
-func (s *RunSegmentErrors) GetFailedIterations() int64 {
-	return s.FailedIterations
-}
-
-// GetFailedQueries returns the value of FailedQueries.
-func (s *RunSegmentErrors) GetFailedQueries() int64 {
-	return s.FailedQueries
-}
-
-// GetRetryAttempts returns the value of RetryAttempts.
-func (s *RunSegmentErrors) GetRetryAttempts() int64 {
-	return s.RetryAttempts
-}
-
-// SetTerminalErrors sets the value of TerminalErrors.
-func (s *RunSegmentErrors) SetTerminalErrors(val int64) {
-	s.TerminalErrors = val
-}
-
-// SetFailedIterations sets the value of FailedIterations.
-func (s *RunSegmentErrors) SetFailedIterations(val int64) {
-	s.FailedIterations = val
-}
-
-// SetFailedQueries sets the value of FailedQueries.
-func (s *RunSegmentErrors) SetFailedQueries(val int64) {
-	s.FailedQueries = val
-}
-
-// SetRetryAttempts sets the value of RetryAttempts.
-func (s *RunSegmentErrors) SetRetryAttempts(val int64) {
-	s.RetryAttempts = val
-}
-
 // Definition frozen at launch.
 // Ref: #/components/schemas/RunSnapshot
 type RunSnapshot struct {
-	// Frozen final deployment overrides used for replay.
-	Execution       OptSchemaValue  `json:"execution"`
-	Database        OptDatabaseSpec `json:"database"`
-	DatabaseName    OptString       `json:"database_name"`
-	Workload        OptWorkloadSpec `json:"workload"`
-	WorkloadName    OptString       `json:"workload_name"`
-	Sizes           RoleSizes       `json:"sizes"`
-	ProviderProfile Ref             `json:"provider_profile"`
-	Keep            OptString       `json:"keep"`
-	// Per role → config schema id → Baked value that was rendered.
-	EffectiveConfigs OptRunSnapshotEffectiveConfigs `json:"effective_configs"`
-	Machines         []RunMachine                   `json:"machines"`
-	Tuning           OptRunTuning                   `json:"tuning"`
-}
-
-// GetExecution returns the value of Execution.
-func (s *RunSnapshot) GetExecution() OptSchemaValue {
-	return s.Execution
-}
-
-// GetDatabase returns the value of Database.
-func (s *RunSnapshot) GetDatabase() OptDatabaseSpec {
-	return s.Database
-}
-
-// GetDatabaseName returns the value of DatabaseName.
-func (s *RunSnapshot) GetDatabaseName() OptString {
-	return s.DatabaseName
-}
-
-// GetWorkload returns the value of Workload.
-func (s *RunSnapshot) GetWorkload() OptWorkloadSpec {
-	return s.Workload
-}
-
-// GetWorkloadName returns the value of WorkloadName.
-func (s *RunSnapshot) GetWorkloadName() OptString {
-	return s.WorkloadName
-}
-
-// GetSizes returns the value of Sizes.
-func (s *RunSnapshot) GetSizes() RoleSizes {
-	return s.Sizes
+	ProviderProfile Ref       `json:"provider_profile"`
+	Keep            OptString `json:"keep"`
 }
 
 // GetProviderProfile returns the value of ProviderProfile.
@@ -31777,51 +26523,6 @@ func (s *RunSnapshot) GetKeep() OptString {
 	return s.Keep
 }
 
-// GetEffectiveConfigs returns the value of EffectiveConfigs.
-func (s *RunSnapshot) GetEffectiveConfigs() OptRunSnapshotEffectiveConfigs {
-	return s.EffectiveConfigs
-}
-
-// GetMachines returns the value of Machines.
-func (s *RunSnapshot) GetMachines() []RunMachine {
-	return s.Machines
-}
-
-// GetTuning returns the value of Tuning.
-func (s *RunSnapshot) GetTuning() OptRunTuning {
-	return s.Tuning
-}
-
-// SetExecution sets the value of Execution.
-func (s *RunSnapshot) SetExecution(val OptSchemaValue) {
-	s.Execution = val
-}
-
-// SetDatabase sets the value of Database.
-func (s *RunSnapshot) SetDatabase(val OptDatabaseSpec) {
-	s.Database = val
-}
-
-// SetDatabaseName sets the value of DatabaseName.
-func (s *RunSnapshot) SetDatabaseName(val OptString) {
-	s.DatabaseName = val
-}
-
-// SetWorkload sets the value of Workload.
-func (s *RunSnapshot) SetWorkload(val OptWorkloadSpec) {
-	s.Workload = val
-}
-
-// SetWorkloadName sets the value of WorkloadName.
-func (s *RunSnapshot) SetWorkloadName(val OptString) {
-	s.WorkloadName = val
-}
-
-// SetSizes sets the value of Sizes.
-func (s *RunSnapshot) SetSizes(val RoleSizes) {
-	s.Sizes = val
-}
-
 // SetProviderProfile sets the value of ProviderProfile.
 func (s *RunSnapshot) SetProviderProfile(val Ref) {
 	s.ProviderProfile = val
@@ -31830,88 +26531,6 @@ func (s *RunSnapshot) SetProviderProfile(val Ref) {
 // SetKeep sets the value of Keep.
 func (s *RunSnapshot) SetKeep(val OptString) {
 	s.Keep = val
-}
-
-// SetEffectiveConfigs sets the value of EffectiveConfigs.
-func (s *RunSnapshot) SetEffectiveConfigs(val OptRunSnapshotEffectiveConfigs) {
-	s.EffectiveConfigs = val
-}
-
-// SetMachines sets the value of Machines.
-func (s *RunSnapshot) SetMachines(val []RunMachine) {
-	s.Machines = val
-}
-
-// SetTuning sets the value of Tuning.
-func (s *RunSnapshot) SetTuning(val OptRunTuning) {
-	s.Tuning = val
-}
-
-// Per role → config schema id → Baked value that was rendered.
-type RunSnapshotEffectiveConfigs map[string]RunSnapshotEffectiveConfigsItem
-
-func (s *RunSnapshotEffectiveConfigs) init() RunSnapshotEffectiveConfigs {
-	m := *s
-	if m == nil {
-		m = map[string]RunSnapshotEffectiveConfigsItem{}
-		*s = m
-	}
-	return m
-}
-
-type RunSnapshotEffectiveConfigsItem map[string]BakedValue
-
-func (s *RunSnapshotEffectiveConfigsItem) init() RunSnapshotEffectiveConfigsItem {
-	m := *s
-	if m == nil {
-		m = map[string]BakedValue{}
-		*s = m
-	}
-	return m
-}
-
-// What a running workload segment does: `preparing` — stroppy prepares the data (schema, load,
-// indexes, checks), which has no planned length; `load` — the planned load runs.
-// Ref: #/components/schemas/RunStageKind
-type RunStageKind string
-
-const (
-	RunStageKindPreparing RunStageKind = "preparing"
-	RunStageKindLoad      RunStageKind = "load"
-)
-
-// AllValues returns all RunStageKind values.
-func (RunStageKind) AllValues() []RunStageKind {
-	return []RunStageKind{
-		RunStageKindPreparing,
-		RunStageKindLoad,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s RunStageKind) MarshalText() ([]byte, error) {
-	switch s {
-	case RunStageKindPreparing:
-		return []byte(s), nil
-	case RunStageKindLoad:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *RunStageKind) UnmarshalText(data []byte) error {
-	switch RunStageKind(data) {
-	case RunStageKindPreparing:
-		*s = RunStageKindPreparing
-		return nil
-	case RunStageKindLoad:
-		*s = RunStageKindLoad
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
 }
 
 // The stand operation a run performs instead of running a test; a deployment also carries its test
@@ -32028,84 +26647,16 @@ func (s *RunStatus) UnmarshalText(data []byte) error {
 // Denormalized fields for lists, sorting and rating.
 // Ref: #/components/schemas/RunSummary
 type RunSummary struct {
-	DbKind          OptDatabaseKind  `json:"db_kind"`
-	DbVersion       OptString        `json:"db_version"`
-	WorkloadName    OptString        `json:"workload_name"`
-	Protocol        OptProtocol      `json:"protocol"`
-	StroppyVersion  OptString        `json:"stroppy_version"`
-	Topology        OptTopologyShape `json:"topology"`
-	NodeCount       OptInt           `json:"node_count"`
-	ProviderKind    OptProviderKind  `json:"provider_kind"`
-	ProviderProfile OptRef           `json:"provider_profile"`
-	Sizes           OptRoleSizes     `json:"sizes"`
-	ProgressPct     OptFloat64       `json:"progress_pct"`
+	ProviderKind    OptProviderKind `json:"provider_kind"`
+	ProviderProfile OptRef          `json:"provider_profile"`
+	ProgressPct     OptFloat64      `json:"progress_pct"`
 	// How far the current phase is (read-time): the workload by elapsed planned time, other phases by
 	// finished steps.
 	PhaseProgressPct OptFloat64 `json:"phase_progress_pct"`
-	// Current workload segment while running.
-	Segment OptString `json:"segment"`
 	// Recorded alerts from the package.
 	PackAlertCount OptInt `json:"pack_alert_count"`
 	// The current package step, only while the run is active.
-	PackStep       OptRunSummaryPackStep `json:"pack_step"`
-	NativeProgress OptNativeProgress     `json:"native_progress"`
-	// Where the workload's planned time starts (read-time): the workload phase's start shifted past the
-	// running segment's data preparation. With `expected_finish_at` it gives the workload's progress at
-	// any instant: (now − workload_from) / (expected_finish_at − workload_from).
-	WorkloadFrom OptDateTime `json:"workload_from"`
-	// Where the running segment's stroppy is (read-time, from its log): the step it prepares, or under
-	// load the last step it finished, and since when. While preparing, `expected_finish_at` is absent;
-	// under load the plan counts from the load's start.
-	Stage OptRunSummaryStage `json:"stage"`
-	// Key result metrics once available: `tps`, `latency_p50_ms`, `latency_p95_ms`, `latency_p99_ms`,
-	// `qps` (queries per second of the whole workload — the segments' `queries_per_second` weighted by
-	// their `measurement_seconds`, else their plain mean), `errors` (terminal errors over all segments;
-	// absent = none), and every segment metric as `<segment>.<metric>`.
-	Headline OptRunSummaryHeadline `json:"headline"`
-	// Queries per second over the workload (its segments, else the workload phase), about 30 points in
-	// time order, summed across runners — for an inline sparkline. Stored when the run finishes;
-	// absent while running or not yet sampled, empty when the metric store had no throughput for the run.
-	QPSSeries []RunSummaryQPSSeriesItem `json:"qps_series"`
-	// When the workload is planned to end — the workload phase start plus every segment's warmup +
-	// duration, re-anchored on the segments already started or finished. Workload time only (collecting
-	// and teardown are not predicted). Absent before the workload starts, for finished runs and for
-	// workloads with a segment of unbounded length.
-	ExpectedFinishAt OptNilDateTime `json:"expected_finish_at"`
-}
-
-// GetDbKind returns the value of DbKind.
-func (s *RunSummary) GetDbKind() OptDatabaseKind {
-	return s.DbKind
-}
-
-// GetDbVersion returns the value of DbVersion.
-func (s *RunSummary) GetDbVersion() OptString {
-	return s.DbVersion
-}
-
-// GetWorkloadName returns the value of WorkloadName.
-func (s *RunSummary) GetWorkloadName() OptString {
-	return s.WorkloadName
-}
-
-// GetProtocol returns the value of Protocol.
-func (s *RunSummary) GetProtocol() OptProtocol {
-	return s.Protocol
-}
-
-// GetStroppyVersion returns the value of StroppyVersion.
-func (s *RunSummary) GetStroppyVersion() OptString {
-	return s.StroppyVersion
-}
-
-// GetTopology returns the value of Topology.
-func (s *RunSummary) GetTopology() OptTopologyShape {
-	return s.Topology
-}
-
-// GetNodeCount returns the value of NodeCount.
-func (s *RunSummary) GetNodeCount() OptInt {
-	return s.NodeCount
+	PackStep OptRunSummaryPackStep `json:"pack_step"`
 }
 
 // GetProviderKind returns the value of ProviderKind.
@@ -32118,11 +26669,6 @@ func (s *RunSummary) GetProviderProfile() OptRef {
 	return s.ProviderProfile
 }
 
-// GetSizes returns the value of Sizes.
-func (s *RunSummary) GetSizes() OptRoleSizes {
-	return s.Sizes
-}
-
 // GetProgressPct returns the value of ProgressPct.
 func (s *RunSummary) GetProgressPct() OptFloat64 {
 	return s.ProgressPct
@@ -32131,11 +26677,6 @@ func (s *RunSummary) GetProgressPct() OptFloat64 {
 // GetPhaseProgressPct returns the value of PhaseProgressPct.
 func (s *RunSummary) GetPhaseProgressPct() OptFloat64 {
 	return s.PhaseProgressPct
-}
-
-// GetSegment returns the value of Segment.
-func (s *RunSummary) GetSegment() OptString {
-	return s.Segment
 }
 
 // GetPackAlertCount returns the value of PackAlertCount.
@@ -32148,71 +26689,6 @@ func (s *RunSummary) GetPackStep() OptRunSummaryPackStep {
 	return s.PackStep
 }
 
-// GetNativeProgress returns the value of NativeProgress.
-func (s *RunSummary) GetNativeProgress() OptNativeProgress {
-	return s.NativeProgress
-}
-
-// GetWorkloadFrom returns the value of WorkloadFrom.
-func (s *RunSummary) GetWorkloadFrom() OptDateTime {
-	return s.WorkloadFrom
-}
-
-// GetStage returns the value of Stage.
-func (s *RunSummary) GetStage() OptRunSummaryStage {
-	return s.Stage
-}
-
-// GetHeadline returns the value of Headline.
-func (s *RunSummary) GetHeadline() OptRunSummaryHeadline {
-	return s.Headline
-}
-
-// GetQPSSeries returns the value of QPSSeries.
-func (s *RunSummary) GetQPSSeries() []RunSummaryQPSSeriesItem {
-	return s.QPSSeries
-}
-
-// GetExpectedFinishAt returns the value of ExpectedFinishAt.
-func (s *RunSummary) GetExpectedFinishAt() OptNilDateTime {
-	return s.ExpectedFinishAt
-}
-
-// SetDbKind sets the value of DbKind.
-func (s *RunSummary) SetDbKind(val OptDatabaseKind) {
-	s.DbKind = val
-}
-
-// SetDbVersion sets the value of DbVersion.
-func (s *RunSummary) SetDbVersion(val OptString) {
-	s.DbVersion = val
-}
-
-// SetWorkloadName sets the value of WorkloadName.
-func (s *RunSummary) SetWorkloadName(val OptString) {
-	s.WorkloadName = val
-}
-
-// SetProtocol sets the value of Protocol.
-func (s *RunSummary) SetProtocol(val OptProtocol) {
-	s.Protocol = val
-}
-
-// SetStroppyVersion sets the value of StroppyVersion.
-func (s *RunSummary) SetStroppyVersion(val OptString) {
-	s.StroppyVersion = val
-}
-
-// SetTopology sets the value of Topology.
-func (s *RunSummary) SetTopology(val OptTopologyShape) {
-	s.Topology = val
-}
-
-// SetNodeCount sets the value of NodeCount.
-func (s *RunSummary) SetNodeCount(val OptInt) {
-	s.NodeCount = val
-}
-
 // SetProviderKind sets the value of ProviderKind.
 func (s *RunSummary) SetProviderKind(val OptProviderKind) {
 	s.ProviderKind = val
@@ -32221,11 +26697,6 @@ func (s *RunSummary) SetProviderKind(val OptProviderKind) {
 // SetProviderProfile sets the value of ProviderProfile.
 func (s *RunSummary) SetProviderProfile(val OptRef) {
 	s.ProviderProfile = val
-}
-
-// SetSizes sets the value of Sizes.
-func (s *RunSummary) SetSizes(val OptRoleSizes) {
-	s.Sizes = val
 }
 
 // SetProgressPct sets the value of ProgressPct.
@@ -32238,11 +26709,6 @@ func (s *RunSummary) SetPhaseProgressPct(val OptFloat64) {
 	s.PhaseProgressPct = val
 }
 
-// SetSegment sets the value of Segment.
-func (s *RunSummary) SetSegment(val OptString) {
-	s.Segment = val
-}
-
 // SetPackAlertCount sets the value of PackAlertCount.
 func (s *RunSummary) SetPackAlertCount(val OptInt) {
 	s.PackAlertCount = val
@@ -32251,51 +26717,6 @@ func (s *RunSummary) SetPackAlertCount(val OptInt) {
 // SetPackStep sets the value of PackStep.
 func (s *RunSummary) SetPackStep(val OptRunSummaryPackStep) {
 	s.PackStep = val
-}
-
-// SetNativeProgress sets the value of NativeProgress.
-func (s *RunSummary) SetNativeProgress(val OptNativeProgress) {
-	s.NativeProgress = val
-}
-
-// SetWorkloadFrom sets the value of WorkloadFrom.
-func (s *RunSummary) SetWorkloadFrom(val OptDateTime) {
-	s.WorkloadFrom = val
-}
-
-// SetStage sets the value of Stage.
-func (s *RunSummary) SetStage(val OptRunSummaryStage) {
-	s.Stage = val
-}
-
-// SetHeadline sets the value of Headline.
-func (s *RunSummary) SetHeadline(val OptRunSummaryHeadline) {
-	s.Headline = val
-}
-
-// SetQPSSeries sets the value of QPSSeries.
-func (s *RunSummary) SetQPSSeries(val []RunSummaryQPSSeriesItem) {
-	s.QPSSeries = val
-}
-
-// SetExpectedFinishAt sets the value of ExpectedFinishAt.
-func (s *RunSummary) SetExpectedFinishAt(val OptNilDateTime) {
-	s.ExpectedFinishAt = val
-}
-
-// Key result metrics once available: `tps`, `latency_p50_ms`, `latency_p95_ms`, `latency_p99_ms`,
-// `qps` (queries per second of the whole workload — the segments' `queries_per_second` weighted by
-// their `measurement_seconds`, else their plain mean), `errors` (terminal errors over all segments;
-// absent = none), and every segment metric as `<segment>.<metric>`.
-type RunSummaryHeadline map[string]float64
-
-func (s *RunSummaryHeadline) init() RunSummaryHeadline {
-	m := *s
-	if m == nil {
-		m = map[string]float64{}
-		*s = m
-	}
-	return m
 }
 
 // The current package step, only while the run is active.
@@ -32355,73 +26776,6 @@ func (s *RunSummaryPackStep) SetRatio(val OptFloat64) {
 // SetActivities sets the value of Activities.
 func (s *RunSummaryPackStep) SetActivities(val OptFloat64) {
 	s.Activities = val
-}
-
-type RunSummaryQPSSeriesItem struct {
-	// Sample time.
-	T int64 `json:"t"`
-	// Queries per second.
-	V float64 `json:"v"`
-}
-
-// GetT returns the value of T.
-func (s *RunSummaryQPSSeriesItem) GetT() int64 {
-	return s.T
-}
-
-// GetV returns the value of V.
-func (s *RunSummaryQPSSeriesItem) GetV() float64 {
-	return s.V
-}
-
-// SetT sets the value of T.
-func (s *RunSummaryQPSSeriesItem) SetT(val int64) {
-	s.T = val
-}
-
-// SetV sets the value of V.
-func (s *RunSummaryQPSSeriesItem) SetV(val float64) {
-	s.V = val
-}
-
-// Where the running segment's stroppy is (read-time, from its log): the step it prepares, or under
-// load the last step it finished, and since when. While preparing, `expected_finish_at` is absent;
-// under load the plan counts from the load's start.
-type RunSummaryStage struct {
-	Kind RunStageKind `json:"kind"`
-	// Stroppy step id, e.g. `load_data`, `validate_population`.
-	Step  string    `json:"step"`
-	Since time.Time `json:"since"`
-}
-
-// GetKind returns the value of Kind.
-func (s *RunSummaryStage) GetKind() RunStageKind {
-	return s.Kind
-}
-
-// GetStep returns the value of Step.
-func (s *RunSummaryStage) GetStep() string {
-	return s.Step
-}
-
-// GetSince returns the value of Since.
-func (s *RunSummaryStage) GetSince() time.Time {
-	return s.Since
-}
-
-// SetKind sets the value of Kind.
-func (s *RunSummaryStage) SetKind(val RunStageKind) {
-	s.Kind = val
-}
-
-// SetStep sets the value of Step.
-func (s *RunSummaryStage) SetStep(val string) {
-	s.Step = val
-}
-
-// SetSince sets the value of Since.
-func (s *RunSummaryStage) SetSince(val time.Time) {
-	s.Since = val
 }
 
 // Ref: #/components/schemas/RunTrace
@@ -32603,144 +26957,6 @@ func (s *RunTriggerRef) SetCellID(val OptString) {
 // SetParentRunID sets the value of ParentRunID.
 func (s *RunTriggerRef) SetParentRunID(val OptUUID) {
 	s.ParentRunID = val
-}
-
-// How the database and the load client were set up; absent for runs from before it.
-// Ref: #/components/schemas/RunTuning
-type RunTuning struct {
-	Mode       OptTuningMode       `json:"mode"`
-	Durability OptCommitDurability `json:"durability"`
-	// Every value auto tuning set — role → config schema id → key → value. Empty under stock
-	// tuning and for runs from before it.
-	Auto OptRunTuningAuto `json:"auto"`
-	// The stroppy driver the workload ran with.
-	Client OptRunTuningClient `json:"client"`
-}
-
-// GetMode returns the value of Mode.
-func (s *RunTuning) GetMode() OptTuningMode {
-	return s.Mode
-}
-
-// GetDurability returns the value of Durability.
-func (s *RunTuning) GetDurability() OptCommitDurability {
-	return s.Durability
-}
-
-// GetAuto returns the value of Auto.
-func (s *RunTuning) GetAuto() OptRunTuningAuto {
-	return s.Auto
-}
-
-// GetClient returns the value of Client.
-func (s *RunTuning) GetClient() OptRunTuningClient {
-	return s.Client
-}
-
-// SetMode sets the value of Mode.
-func (s *RunTuning) SetMode(val OptTuningMode) {
-	s.Mode = val
-}
-
-// SetDurability sets the value of Durability.
-func (s *RunTuning) SetDurability(val OptCommitDurability) {
-	s.Durability = val
-}
-
-// SetAuto sets the value of Auto.
-func (s *RunTuning) SetAuto(val OptRunTuningAuto) {
-	s.Auto = val
-}
-
-// SetClient sets the value of Client.
-func (s *RunTuning) SetClient(val OptRunTuningClient) {
-	s.Client = val
-}
-
-// Every value auto tuning set — role → config schema id → key → value. Empty under stock
-// tuning and for runs from before it.
-type RunTuningAuto map[string]RunTuningAutoItem
-
-func (s *RunTuningAuto) init() RunTuningAuto {
-	m := *s
-	if m == nil {
-		m = map[string]RunTuningAutoItem{}
-		*s = m
-	}
-	return m
-}
-
-type RunTuningAutoItem map[string]RunTuningAutoItemItem
-
-func (s *RunTuningAutoItem) init() RunTuningAutoItem {
-	m := *s
-	if m == nil {
-		m = map[string]RunTuningAutoItemItem{}
-		*s = m
-	}
-	return m
-}
-
-type RunTuningAutoItemItem map[string]jx.Raw
-
-func (s *RunTuningAutoItemItem) init() RunTuningAutoItemItem {
-	m := *s
-	if m == nil {
-		m = map[string]jx.Raw{}
-		*s = m
-	}
-	return m
-}
-
-// The stroppy driver the workload ran with.
-type RunTuningClient struct {
-	DriverType OptString `json:"driver_type"`
-	// Driver options of stroppy's config (pool, bulkSize…), the connection URL left out.
-	Settings OptRunTuningClientSettings `json:"settings"`
-	// Settings auto tuning chose, as dotted paths (pool.maxConns).
-	Auto []string `json:"auto"`
-}
-
-// GetDriverType returns the value of DriverType.
-func (s *RunTuningClient) GetDriverType() OptString {
-	return s.DriverType
-}
-
-// GetSettings returns the value of Settings.
-func (s *RunTuningClient) GetSettings() OptRunTuningClientSettings {
-	return s.Settings
-}
-
-// GetAuto returns the value of Auto.
-func (s *RunTuningClient) GetAuto() []string {
-	return s.Auto
-}
-
-// SetDriverType sets the value of DriverType.
-func (s *RunTuningClient) SetDriverType(val OptString) {
-	s.DriverType = val
-}
-
-// SetSettings sets the value of Settings.
-func (s *RunTuningClient) SetSettings(val OptRunTuningClientSettings) {
-	s.Settings = val
-}
-
-// SetAuto sets the value of Auto.
-func (s *RunTuningClient) SetAuto(val []string) {
-	s.Auto = val
-}
-
-// Driver options of stroppy's config (pool, bulkSize…), the connection URL left out.
-type RunTuningClientSettings map[string]jx.Raw
-
-func (s *RunTuningClientSettings) init() RunTuningClientSettings {
-	m := *s
-	if m == nil {
-		m = map[string]jx.Raw{}
-		*s = m
-	}
-	return m
 }
 
 // Pipelines — the tenant's pipelines are not pushed at this server's revision yet; quota — a
@@ -33337,7 +27553,6 @@ type SchemaInfo struct {
 	Name        string    `json:"name"`
 	Title       OptString `json:"title"`
 	Description OptString `json:"description"`
-	Templates   []string  `json:"templates"`
 }
 
 // GetID returns the value of ID.
@@ -33370,11 +27585,6 @@ func (s *SchemaInfo) GetDescription() OptString {
 	return s.Description
 }
 
-// GetTemplates returns the value of Templates.
-func (s *SchemaInfo) GetTemplates() []string {
-	return s.Templates
-}
-
 // SetID sets the value of ID.
 func (s *SchemaInfo) SetID(val string) {
 	s.ID = val
@@ -33403,37 +27613,6 @@ func (s *SchemaInfo) SetTitle(val OptString) {
 // SetDescription sets the value of Description.
 func (s *SchemaInfo) SetDescription(val OptString) {
 	s.Description = val
-}
-
-// SetTemplates sets the value of Templates.
-func (s *SchemaInfo) SetTemplates(val []string) {
-	s.Templates = val
-}
-
-// Ref: #/components/schemas/SchemaRef
-type SchemaRef struct {
-	ID      string `json:"id"`
-	Version string `json:"version"`
-}
-
-// GetID returns the value of ID.
-func (s *SchemaRef) GetID() string {
-	return s.ID
-}
-
-// GetVersion returns the value of Version.
-func (s *SchemaRef) GetVersion() string {
-	return s.Version
-}
-
-// SetID sets the value of ID.
-func (s *SchemaRef) SetID(val string) {
-	s.ID = val
-}
-
-// SetVersion sets the value of Version.
-func (s *SchemaRef) SetVersion(val string) {
-	s.Version = val
 }
 
 // A schemapb value (plain JSON object). The concrete schema is named by
@@ -34199,23 +28378,13 @@ func (s *SharedMatrixRunCellsItemMeasuresItem) SetUnit(val OptString) {
 // Allowlisted projection of a run — never carries secrets.
 // Ref: #/components/schemas/SharedRun
 type SharedRun struct {
-	Name       string               `json:"name"`
-	Status     RunStatus            `json:"status"`
-	StartedAt  OptDateTime          `json:"started_at"`
-	FinishedAt OptDateTime          `json:"finished_at"`
-	Duration   OptString            `json:"duration"`
-	Summary    RunSummary           `json:"summary"`
-	Result     OptRunResult         `json:"result"`
-	Timeline   []RunEvent           `json:"timeline"`
-	Topology   OptTopologyPreview   `json:"topology"`
-	Database   OptSharedRunDatabase `json:"database"`
-	Workload   OptSharedRunWorkload `json:"workload"`
-	Machines   []RunMachine         `json:"machines"`
-	Tuning     OptRunTuning         `json:"tuning"`
-	// Scope `configs` — rendered files per role (secret fields masked).
-	Configs          OptSharedRunConfigs             `json:"configs"`
-	Metrics          OptRunMetrics                   `json:"metrics"`
-	WorkloadSegments []SharedRunWorkloadSegmentsItem `json:"workload_segments"`
+	Name       string      `json:"name"`
+	Status     RunStatus   `json:"status"`
+	StartedAt  OptDateTime `json:"started_at"`
+	FinishedAt OptDateTime `json:"finished_at"`
+	Duration   OptString   `json:"duration"`
+	Summary    RunSummary  `json:"summary"`
+	Timeline   []RunEvent  `json:"timeline"`
 	// A package run's publication: the test it pinned and what its launch was given — the inputs
 	// without their secrets — and its steps. The report page comes with the scopes `metrics` and
 	// `configs`, with the words of every language beside it. Absent for a run of the old path.
@@ -34252,54 +28421,9 @@ func (s *SharedRun) GetSummary() RunSummary {
 	return s.Summary
 }
 
-// GetResult returns the value of Result.
-func (s *SharedRun) GetResult() OptRunResult {
-	return s.Result
-}
-
 // GetTimeline returns the value of Timeline.
 func (s *SharedRun) GetTimeline() []RunEvent {
 	return s.Timeline
-}
-
-// GetTopology returns the value of Topology.
-func (s *SharedRun) GetTopology() OptTopologyPreview {
-	return s.Topology
-}
-
-// GetDatabase returns the value of Database.
-func (s *SharedRun) GetDatabase() OptSharedRunDatabase {
-	return s.Database
-}
-
-// GetWorkload returns the value of Workload.
-func (s *SharedRun) GetWorkload() OptSharedRunWorkload {
-	return s.Workload
-}
-
-// GetMachines returns the value of Machines.
-func (s *SharedRun) GetMachines() []RunMachine {
-	return s.Machines
-}
-
-// GetTuning returns the value of Tuning.
-func (s *SharedRun) GetTuning() OptRunTuning {
-	return s.Tuning
-}
-
-// GetConfigs returns the value of Configs.
-func (s *SharedRun) GetConfigs() OptSharedRunConfigs {
-	return s.Configs
-}
-
-// GetMetrics returns the value of Metrics.
-func (s *SharedRun) GetMetrics() OptRunMetrics {
-	return s.Metrics
-}
-
-// GetWorkloadSegments returns the value of WorkloadSegments.
-func (s *SharedRun) GetWorkloadSegments() []SharedRunWorkloadSegmentsItem {
-	return s.WorkloadSegments
 }
 
 // GetPack returns the value of Pack.
@@ -34337,129 +28461,14 @@ func (s *SharedRun) SetSummary(val RunSummary) {
 	s.Summary = val
 }
 
-// SetResult sets the value of Result.
-func (s *SharedRun) SetResult(val OptRunResult) {
-	s.Result = val
-}
-
 // SetTimeline sets the value of Timeline.
 func (s *SharedRun) SetTimeline(val []RunEvent) {
 	s.Timeline = val
 }
 
-// SetTopology sets the value of Topology.
-func (s *SharedRun) SetTopology(val OptTopologyPreview) {
-	s.Topology = val
-}
-
-// SetDatabase sets the value of Database.
-func (s *SharedRun) SetDatabase(val OptSharedRunDatabase) {
-	s.Database = val
-}
-
-// SetWorkload sets the value of Workload.
-func (s *SharedRun) SetWorkload(val OptSharedRunWorkload) {
-	s.Workload = val
-}
-
-// SetMachines sets the value of Machines.
-func (s *SharedRun) SetMachines(val []RunMachine) {
-	s.Machines = val
-}
-
-// SetTuning sets the value of Tuning.
-func (s *SharedRun) SetTuning(val OptRunTuning) {
-	s.Tuning = val
-}
-
-// SetConfigs sets the value of Configs.
-func (s *SharedRun) SetConfigs(val OptSharedRunConfigs) {
-	s.Configs = val
-}
-
-// SetMetrics sets the value of Metrics.
-func (s *SharedRun) SetMetrics(val OptRunMetrics) {
-	s.Metrics = val
-}
-
-// SetWorkloadSegments sets the value of WorkloadSegments.
-func (s *SharedRun) SetWorkloadSegments(val []SharedRunWorkloadSegmentsItem) {
-	s.WorkloadSegments = val
-}
-
 // SetPack sets the value of Pack.
 func (s *SharedRun) SetPack(val OptSharedRunPack) {
 	s.Pack = val
-}
-
-// Scope `configs` — rendered files per role (secret fields masked).
-type SharedRunConfigs map[string]SharedRunConfigsItem
-
-func (s *SharedRunConfigs) init() SharedRunConfigs {
-	m := *s
-	if m == nil {
-		m = map[string]SharedRunConfigsItem{}
-		*s = m
-	}
-	return m
-}
-
-type SharedRunConfigsItem map[string]string
-
-func (s *SharedRunConfigsItem) init() SharedRunConfigsItem {
-	m := *s
-	if m == nil {
-		m = map[string]string{}
-		*s = m
-	}
-	return m
-}
-
-type SharedRunDatabase struct {
-	Kind    OptDatabaseKind `json:"kind"`
-	Version OptString       `json:"version"`
-	Image   OptString       `json:"image"`
-	Params  OptSchemaValue  `json:"params"`
-}
-
-// GetKind returns the value of Kind.
-func (s *SharedRunDatabase) GetKind() OptDatabaseKind {
-	return s.Kind
-}
-
-// GetVersion returns the value of Version.
-func (s *SharedRunDatabase) GetVersion() OptString {
-	return s.Version
-}
-
-// GetImage returns the value of Image.
-func (s *SharedRunDatabase) GetImage() OptString {
-	return s.Image
-}
-
-// GetParams returns the value of Params.
-func (s *SharedRunDatabase) GetParams() OptSchemaValue {
-	return s.Params
-}
-
-// SetKind sets the value of Kind.
-func (s *SharedRunDatabase) SetKind(val OptDatabaseKind) {
-	s.Kind = val
-}
-
-// SetVersion sets the value of Version.
-func (s *SharedRunDatabase) SetVersion(val OptString) {
-	s.Version = val
-}
-
-// SetImage sets the value of Image.
-func (s *SharedRunDatabase) SetImage(val OptString) {
-	s.Image = val
-}
-
-// SetParams sets the value of Params.
-func (s *SharedRunDatabase) SetParams(val OptSchemaValue) {
-	s.Params = val
 }
 
 // A package run's publication: the test it pinned and what its launch was given — the inputs
@@ -34727,201 +28736,6 @@ func (s *SharedRunPackTextsItem) init() SharedRunPackTextsItem {
 		*s = m
 	}
 	return m
-}
-
-type SharedRunWorkload struct {
-	StroppyVersion OptString     `json:"stroppy_version"`
-	Protocol       OptProtocol   `json:"protocol"`
-	Segments       []SchemaValue `json:"segments"`
-}
-
-// GetStroppyVersion returns the value of StroppyVersion.
-func (s *SharedRunWorkload) GetStroppyVersion() OptString {
-	return s.StroppyVersion
-}
-
-// GetProtocol returns the value of Protocol.
-func (s *SharedRunWorkload) GetProtocol() OptProtocol {
-	return s.Protocol
-}
-
-// GetSegments returns the value of Segments.
-func (s *SharedRunWorkload) GetSegments() []SchemaValue {
-	return s.Segments
-}
-
-// SetStroppyVersion sets the value of StroppyVersion.
-func (s *SharedRunWorkload) SetStroppyVersion(val OptString) {
-	s.StroppyVersion = val
-}
-
-// SetProtocol sets the value of Protocol.
-func (s *SharedRunWorkload) SetProtocol(val OptProtocol) {
-	s.Protocol = val
-}
-
-// SetSegments sets the value of Segments.
-func (s *SharedRunWorkload) SetSegments(val []SchemaValue) {
-	s.Segments = val
-}
-
-type SharedRunWorkloadSegmentsItem struct {
-	Name       OptString   `json:"name"`
-	StartedAt  OptDateTime `json:"started_at"`
-	FinishedAt OptDateTime `json:"finished_at"`
-}
-
-// GetName returns the value of Name.
-func (s *SharedRunWorkloadSegmentsItem) GetName() OptString {
-	return s.Name
-}
-
-// GetStartedAt returns the value of StartedAt.
-func (s *SharedRunWorkloadSegmentsItem) GetStartedAt() OptDateTime {
-	return s.StartedAt
-}
-
-// GetFinishedAt returns the value of FinishedAt.
-func (s *SharedRunWorkloadSegmentsItem) GetFinishedAt() OptDateTime {
-	return s.FinishedAt
-}
-
-// SetName sets the value of Name.
-func (s *SharedRunWorkloadSegmentsItem) SetName(val OptString) {
-	s.Name = val
-}
-
-// SetStartedAt sets the value of StartedAt.
-func (s *SharedRunWorkloadSegmentsItem) SetStartedAt(val OptDateTime) {
-	s.StartedAt = val
-}
-
-// SetFinishedAt sets the value of FinishedAt.
-func (s *SharedRunWorkloadSegmentsItem) SetFinishedAt(val OptDateTime) {
-	s.FinishedAt = val
-}
-
-// Ref: #/components/schemas/Size
-type Size string
-
-const (
-	SizeXS Size = "XS"
-	SizeS  Size = "S"
-	SizeM  Size = "M"
-	SizeL  Size = "L"
-	SizeXL Size = "XL"
-)
-
-// AllValues returns all Size values.
-func (Size) AllValues() []Size {
-	return []Size{
-		SizeXS,
-		SizeS,
-		SizeM,
-		SizeL,
-		SizeXL,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s Size) MarshalText() ([]byte, error) {
-	switch s {
-	case SizeXS:
-		return []byte(s), nil
-	case SizeS:
-		return []byte(s), nil
-	case SizeM:
-		return []byte(s), nil
-	case SizeL:
-		return []byte(s), nil
-	case SizeXL:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *Size) UnmarshalText(data []byte) error {
-	switch Size(data) {
-	case SizeXS:
-		*s = SizeXS
-		return nil
-	case SizeS:
-		*s = SizeS
-		return nil
-	case SizeM:
-		*s = SizeM
-		return nil
-	case SizeL:
-		*s = SizeL
-		return nil
-	case SizeXL:
-		*s = SizeXL
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-// Ref: #/components/schemas/SizeSpec
-type SizeSpec struct {
-	Size     Size `json:"size"`
-	CPU      int  `json:"cpu"`
-	MemoryGB int  `json:"memory_gb"`
-	// Provider platform/instance type.
-	InstanceType  string `json:"instance_type"`
-	DefaultDiskGB OptInt `json:"default_disk_gb"`
-}
-
-// GetSize returns the value of Size.
-func (s *SizeSpec) GetSize() Size {
-	return s.Size
-}
-
-// GetCPU returns the value of CPU.
-func (s *SizeSpec) GetCPU() int {
-	return s.CPU
-}
-
-// GetMemoryGB returns the value of MemoryGB.
-func (s *SizeSpec) GetMemoryGB() int {
-	return s.MemoryGB
-}
-
-// GetInstanceType returns the value of InstanceType.
-func (s *SizeSpec) GetInstanceType() string {
-	return s.InstanceType
-}
-
-// GetDefaultDiskGB returns the value of DefaultDiskGB.
-func (s *SizeSpec) GetDefaultDiskGB() OptInt {
-	return s.DefaultDiskGB
-}
-
-// SetSize sets the value of Size.
-func (s *SizeSpec) SetSize(val Size) {
-	s.Size = val
-}
-
-// SetCPU sets the value of CPU.
-func (s *SizeSpec) SetCPU(val int) {
-	s.CPU = val
-}
-
-// SetMemoryGB sets the value of MemoryGB.
-func (s *SizeSpec) SetMemoryGB(val int) {
-	s.MemoryGB = val
-}
-
-// SetInstanceType sets the value of InstanceType.
-func (s *SizeSpec) SetInstanceType(val string) {
-	s.InstanceType = val
-}
-
-// SetDefaultDiskGB sets the value of DefaultDiskGB.
-func (s *SizeSpec) SetDefaultDiskGB(val OptInt) {
-	s.DefaultDiskGB = val
 }
 
 // Ref: #/components/schemas/Stand
@@ -36510,397 +30324,6 @@ func (s *TenantStatus) UnmarshalText(data []byte) error {
 	}
 }
 
-// The flavor of a topology its nodes do not show (the parameter value it comes from); absent for a
-// plain one.
-// Ref: #/components/schemas/TopologyMode
-type TopologyMode string
-
-const (
-	TopologyModeSemiSync   TopologyMode = "semi_sync"
-	TopologyModeGroup      TopologyMode = "group"
-	TopologyModeGalera     TopologyMode = "galera"
-	TopologyModePatroni    TopologyMode = "patroni"
-	TopologyModeBlock42    TopologyMode = "block-4-2"
-	TopologyModeMirror3DC  TopologyMode = "mirror-3-dc"
-	TopologyModeDedicated  TopologyMode = "dedicated"
-	TopologyModeServerless TopologyMode = "serverless"
-)
-
-// AllValues returns all TopologyMode values.
-func (TopologyMode) AllValues() []TopologyMode {
-	return []TopologyMode{
-		TopologyModeSemiSync,
-		TopologyModeGroup,
-		TopologyModeGalera,
-		TopologyModePatroni,
-		TopologyModeBlock42,
-		TopologyModeMirror3DC,
-		TopologyModeDedicated,
-		TopologyModeServerless,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s TopologyMode) MarshalText() ([]byte, error) {
-	switch s {
-	case TopologyModeSemiSync:
-		return []byte(s), nil
-	case TopologyModeGroup:
-		return []byte(s), nil
-	case TopologyModeGalera:
-		return []byte(s), nil
-	case TopologyModePatroni:
-		return []byte(s), nil
-	case TopologyModeBlock42:
-		return []byte(s), nil
-	case TopologyModeMirror3DC:
-		return []byte(s), nil
-	case TopologyModeDedicated:
-		return []byte(s), nil
-	case TopologyModeServerless:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *TopologyMode) UnmarshalText(data []byte) error {
-	switch TopologyMode(data) {
-	case TopologyModeSemiSync:
-		*s = TopologyModeSemiSync
-		return nil
-	case TopologyModeGroup:
-		*s = TopologyModeGroup
-		return nil
-	case TopologyModeGalera:
-		*s = TopologyModeGalera
-		return nil
-	case TopologyModePatroni:
-		*s = TopologyModePatroni
-		return nil
-	case TopologyModeBlock42:
-		*s = TopologyModeBlock42
-		return nil
-	case TopologyModeMirror3DC:
-		*s = TopologyModeMirror3DC
-		return nil
-	case TopologyModeDedicated:
-		*s = TopologyModeDedicated
-		return nil
-	case TopologyModeServerless:
-		*s = TopologyModeServerless
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-// Ref: #/components/schemas/TopologyPreview
-type TopologyPreview struct {
-	Mode      OptTopologyMode            `json:"mode"`
-	NodeCount OptInt                     `json:"node_count"`
-	Nodes     []TopologyPreviewNodesItem `json:"nodes"`
-	Flows     []TopologyPreviewFlowsItem `json:"flows"`
-}
-
-// GetMode returns the value of Mode.
-func (s *TopologyPreview) GetMode() OptTopologyMode {
-	return s.Mode
-}
-
-// GetNodeCount returns the value of NodeCount.
-func (s *TopologyPreview) GetNodeCount() OptInt {
-	return s.NodeCount
-}
-
-// GetNodes returns the value of Nodes.
-func (s *TopologyPreview) GetNodes() []TopologyPreviewNodesItem {
-	return s.Nodes
-}
-
-// GetFlows returns the value of Flows.
-func (s *TopologyPreview) GetFlows() []TopologyPreviewFlowsItem {
-	return s.Flows
-}
-
-// SetMode sets the value of Mode.
-func (s *TopologyPreview) SetMode(val OptTopologyMode) {
-	s.Mode = val
-}
-
-// SetNodeCount sets the value of NodeCount.
-func (s *TopologyPreview) SetNodeCount(val OptInt) {
-	s.NodeCount = val
-}
-
-// SetNodes sets the value of Nodes.
-func (s *TopologyPreview) SetNodes(val []TopologyPreviewNodesItem) {
-	s.Nodes = val
-}
-
-// SetFlows sets the value of Flows.
-func (s *TopologyPreview) SetFlows(val []TopologyPreviewFlowsItem) {
-	s.Flows = val
-}
-
-type TopologyPreviewFlowsItem struct {
-	From     string `json:"from"`
-	To       string `json:"to"`
-	Protocol string `json:"protocol"`
-	Port     OptInt `json:"port"`
-}
-
-// GetFrom returns the value of From.
-func (s *TopologyPreviewFlowsItem) GetFrom() string {
-	return s.From
-}
-
-// GetTo returns the value of To.
-func (s *TopologyPreviewFlowsItem) GetTo() string {
-	return s.To
-}
-
-// GetProtocol returns the value of Protocol.
-func (s *TopologyPreviewFlowsItem) GetProtocol() string {
-	return s.Protocol
-}
-
-// GetPort returns the value of Port.
-func (s *TopologyPreviewFlowsItem) GetPort() OptInt {
-	return s.Port
-}
-
-// SetFrom sets the value of From.
-func (s *TopologyPreviewFlowsItem) SetFrom(val string) {
-	s.From = val
-}
-
-// SetTo sets the value of To.
-func (s *TopologyPreviewFlowsItem) SetTo(val string) {
-	s.To = val
-}
-
-// SetProtocol sets the value of Protocol.
-func (s *TopologyPreviewFlowsItem) SetProtocol(val string) {
-	s.Protocol = val
-}
-
-// SetPort sets the value of Port.
-func (s *TopologyPreviewFlowsItem) SetPort(val OptInt) {
-	s.Port = val
-}
-
-type TopologyPreviewNodesItem struct {
-	Role          TopologyRole `json:"role"`
-	Engine        OptString    `json:"engine"`
-	Count         int          `json:"count"`
-	ColocatedWith OptString    `json:"colocated_with"`
-}
-
-// GetRole returns the value of Role.
-func (s *TopologyPreviewNodesItem) GetRole() TopologyRole {
-	return s.Role
-}
-
-// GetEngine returns the value of Engine.
-func (s *TopologyPreviewNodesItem) GetEngine() OptString {
-	return s.Engine
-}
-
-// GetCount returns the value of Count.
-func (s *TopologyPreviewNodesItem) GetCount() int {
-	return s.Count
-}
-
-// GetColocatedWith returns the value of ColocatedWith.
-func (s *TopologyPreviewNodesItem) GetColocatedWith() OptString {
-	return s.ColocatedWith
-}
-
-// SetRole sets the value of Role.
-func (s *TopologyPreviewNodesItem) SetRole(val TopologyRole) {
-	s.Role = val
-}
-
-// SetEngine sets the value of Engine.
-func (s *TopologyPreviewNodesItem) SetEngine(val OptString) {
-	s.Engine = val
-}
-
-// SetCount sets the value of Count.
-func (s *TopologyPreviewNodesItem) SetCount(val int) {
-	s.Count = val
-}
-
-// SetColocatedWith sets the value of ColocatedWith.
-func (s *TopologyPreviewNodesItem) SetColocatedWith(val OptString) {
-	s.ColocatedWith = val
-}
-
-// The role of a machine or container in a database topology.
-// Ref: #/components/schemas/TopologyRole
-type TopologyRole string
-
-const (
-	TopologyRoleDb             TopologyRole = "db"
-	TopologyRoleDbReplica      TopologyRole = "db-replica"
-	TopologyRoleDbCompute      TopologyRole = "db-compute"
-	TopologyRoleEtcd           TopologyRole = "etcd"
-	TopologyRoleProxy          TopologyRole = "proxy"
-	TopologyRoleRunner         TopologyRole = "runner"
-	TopologyRoleCoordinator    TopologyRole = "coordinator"
-	TopologyRolePatroni        TopologyRole = "patroni"
-	TopologyRolePatroniReplica TopologyRole = "patroni-replica"
-	TopologyRolePgbouncer      TopologyRole = "pgbouncer"
-)
-
-// AllValues returns all TopologyRole values.
-func (TopologyRole) AllValues() []TopologyRole {
-	return []TopologyRole{
-		TopologyRoleDb,
-		TopologyRoleDbReplica,
-		TopologyRoleDbCompute,
-		TopologyRoleEtcd,
-		TopologyRoleProxy,
-		TopologyRoleRunner,
-		TopologyRoleCoordinator,
-		TopologyRolePatroni,
-		TopologyRolePatroniReplica,
-		TopologyRolePgbouncer,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s TopologyRole) MarshalText() ([]byte, error) {
-	switch s {
-	case TopologyRoleDb:
-		return []byte(s), nil
-	case TopologyRoleDbReplica:
-		return []byte(s), nil
-	case TopologyRoleDbCompute:
-		return []byte(s), nil
-	case TopologyRoleEtcd:
-		return []byte(s), nil
-	case TopologyRoleProxy:
-		return []byte(s), nil
-	case TopologyRoleRunner:
-		return []byte(s), nil
-	case TopologyRoleCoordinator:
-		return []byte(s), nil
-	case TopologyRolePatroni:
-		return []byte(s), nil
-	case TopologyRolePatroniReplica:
-		return []byte(s), nil
-	case TopologyRolePgbouncer:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *TopologyRole) UnmarshalText(data []byte) error {
-	switch TopologyRole(data) {
-	case TopologyRoleDb:
-		*s = TopologyRoleDb
-		return nil
-	case TopologyRoleDbReplica:
-		*s = TopologyRoleDbReplica
-		return nil
-	case TopologyRoleDbCompute:
-		*s = TopologyRoleDbCompute
-		return nil
-	case TopologyRoleEtcd:
-		*s = TopologyRoleEtcd
-		return nil
-	case TopologyRoleProxy:
-		*s = TopologyRoleProxy
-		return nil
-	case TopologyRoleRunner:
-		*s = TopologyRoleRunner
-		return nil
-	case TopologyRoleCoordinator:
-		*s = TopologyRoleCoordinator
-		return nil
-	case TopologyRolePatroni:
-		*s = TopologyRolePatroni
-		return nil
-	case TopologyRolePatroniReplica:
-		*s = TopologyRolePatroniReplica
-		return nil
-	case TopologyRolePgbouncer:
-		*s = TopologyRolePgbouncer
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-// A topology as lists show it; the client names it in its language.
-// Ref: #/components/schemas/TopologyShape
-type TopologyShape struct {
-	Mode  OptTopologyMode          `json:"mode"`
-	Nodes []TopologyShapeNodesItem `json:"nodes"`
-}
-
-// GetMode returns the value of Mode.
-func (s *TopologyShape) GetMode() OptTopologyMode {
-	return s.Mode
-}
-
-// GetNodes returns the value of Nodes.
-func (s *TopologyShape) GetNodes() []TopologyShapeNodesItem {
-	return s.Nodes
-}
-
-// SetMode sets the value of Mode.
-func (s *TopologyShape) SetMode(val OptTopologyMode) {
-	s.Mode = val
-}
-
-// SetNodes sets the value of Nodes.
-func (s *TopologyShape) SetNodes(val []TopologyShapeNodesItem) {
-	s.Nodes = val
-}
-
-type TopologyShapeNodesItem struct {
-	Role   TopologyRole `json:"role"`
-	Engine OptString    `json:"engine"`
-	// 0 for a role sharing another role's machines.
-	Count int `json:"count"`
-}
-
-// GetRole returns the value of Role.
-func (s *TopologyShapeNodesItem) GetRole() TopologyRole {
-	return s.Role
-}
-
-// GetEngine returns the value of Engine.
-func (s *TopologyShapeNodesItem) GetEngine() OptString {
-	return s.Engine
-}
-
-// GetCount returns the value of Count.
-func (s *TopologyShapeNodesItem) GetCount() int {
-	return s.Count
-}
-
-// SetRole sets the value of Role.
-func (s *TopologyShapeNodesItem) SetRole(val TopologyRole) {
-	s.Role = val
-}
-
-// SetEngine sets the value of Engine.
-func (s *TopologyShapeNodesItem) SetEngine(val OptString) {
-	s.Engine = val
-}
-
-// SetCount sets the value of Count.
-func (s *TopologyShapeNodesItem) SetCount(val int) {
-	s.Count = val
-}
-
 // Ref: #/components/schemas/TraceEvent
 type TraceEvent struct {
 	At time.Time `json:"at"`
@@ -37212,50 +30635,6 @@ func (s *Trigger) UnmarshalText(data []byte) error {
 		return nil
 	case TriggerSchedule:
 		*s = TriggerSchedule
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-// The database's tuning: auto sizes the engine's settings from the machine, role, topology and
-// workload; stock keeps the engine's defaults.
-// Ref: #/components/schemas/TuningMode
-type TuningMode string
-
-const (
-	TuningModeAuto  TuningMode = "auto"
-	TuningModeStock TuningMode = "stock"
-)
-
-// AllValues returns all TuningMode values.
-func (TuningMode) AllValues() []TuningMode {
-	return []TuningMode{
-		TuningModeAuto,
-		TuningModeStock,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s TuningMode) MarshalText() ([]byte, error) {
-	switch s {
-	case TuningModeAuto:
-		return []byte(s), nil
-	case TuningModeStock:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *TuningMode) UnmarshalText(data []byte) error {
-	switch TuningMode(data) {
-	case TuningModeAuto:
-		*s = TuningModeAuto
-		return nil
-	case TuningModeStock:
-		*s = TuningModeStock
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -38197,64 +31576,4 @@ func (s *WebhookPatch) SetEnabled(val OptBool) {
 // SetDescription sets the value of Description.
 func (s *WebhookPatch) SetDescription(val OptString) {
 	s.Description = val
-}
-
-// Ref: #/components/schemas/WorkloadSpec
-type WorkloadSpec struct {
-	StroppyVersion string        `json:"stroppy_version"`
-	Protocol       Protocol      `json:"protocol"`
-	Segments       []SchemaValue `json:"segments"`
-	// The rest of `workload.stroppy` — `driver`, `connection`, `baseline`; defaults apply when absent.
-	Options OptSchemaValue `json:"options"`
-	Schema  OptSchemaRef   `json:"schema"`
-}
-
-// GetStroppyVersion returns the value of StroppyVersion.
-func (s *WorkloadSpec) GetStroppyVersion() string {
-	return s.StroppyVersion
-}
-
-// GetProtocol returns the value of Protocol.
-func (s *WorkloadSpec) GetProtocol() Protocol {
-	return s.Protocol
-}
-
-// GetSegments returns the value of Segments.
-func (s *WorkloadSpec) GetSegments() []SchemaValue {
-	return s.Segments
-}
-
-// GetOptions returns the value of Options.
-func (s *WorkloadSpec) GetOptions() OptSchemaValue {
-	return s.Options
-}
-
-// GetSchema returns the value of Schema.
-func (s *WorkloadSpec) GetSchema() OptSchemaRef {
-	return s.Schema
-}
-
-// SetStroppyVersion sets the value of StroppyVersion.
-func (s *WorkloadSpec) SetStroppyVersion(val string) {
-	s.StroppyVersion = val
-}
-
-// SetProtocol sets the value of Protocol.
-func (s *WorkloadSpec) SetProtocol(val Protocol) {
-	s.Protocol = val
-}
-
-// SetSegments sets the value of Segments.
-func (s *WorkloadSpec) SetSegments(val []SchemaValue) {
-	s.Segments = val
-}
-
-// SetOptions sets the value of Options.
-func (s *WorkloadSpec) SetOptions(val OptSchemaValue) {
-	s.Options = val
-}
-
-// SetSchema sets the value of Schema.
-func (s *WorkloadSpec) SetSchema(val OptSchemaRef) {
-	s.Schema = val
 }

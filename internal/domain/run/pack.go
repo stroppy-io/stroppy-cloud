@@ -492,7 +492,7 @@ func packRow(actor auth.Actor, tenantID uuid.UUID, input *packrun.Input, validat
 		ID: input.ID, TenantID: tenantID, GrapheneNamespace: input.Namespace, Name: name,
 		Status: StatusPending, Phase: PhaseQueued, Trigger: trigger, AuthorID: authorOf(actor), RatingTenant: ratingTenant,
 		ScheduleID: opts.ScheduleID, ParentRunID: opts.ParentRunID, SuiteRunID: opts.SuiteRunID, CellID: opts.CellID,
-		Keep: keep, RunSpec: raw, CreatedAt: now, UpdatedAt: now, State: NewState(nil, nil),
+		Keep: keep, RunSpec: raw, CreatedAt: now, UpdatedAt: now, State: NewState(),
 		Labels: map[string]string{},
 		Snapshot: Snapshot{
 			ProviderProfile: profile, ProviderKind: string(input.Profile.Kind), Keep: keep.String(),

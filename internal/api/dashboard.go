@@ -40,7 +40,6 @@ func (h *Handler) GetTenantDashboard(ctx context.Context, params oas.GetTenantDa
 	if err != nil {
 		return nil, err
 	}
-	h.staged(ctx, recent)
 	favs := h.favoritesOf(ctx, a, t.ID)
 	for _, r := range recent {
 		f := favs[r.ID]

@@ -13,7 +13,6 @@ import (
 
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/admin"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/audit"
-	"github.com/stroppy-io/stroppy-cloud/internal/domain/catalog"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/compare"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/observe"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/packages"
@@ -23,7 +22,6 @@ import (
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/profile"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/provider"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/queries"
-	"github.com/stroppy-io/stroppy-cloud/internal/domain/rating"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/run"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/schedule"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/settings"
@@ -47,12 +45,10 @@ type Deps struct {
 	Settings  *settings.Service
 	Providers *provider.Service
 	Webhooks  *webhook.Service
-	Catalog   *catalog.Catalog
 	Runs      *run.Service
 	Schedules *schedule.Service
 	Shares    *share.Service
 	Compare   *compare.Service
-	Rating    *rating.Service
 	Admin     *admin.Service
 	Observe   *observe.Service
 	Shell     *shell.Service

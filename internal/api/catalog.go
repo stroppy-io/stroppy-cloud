@@ -3,43 +3,23 @@ package api
 import (
 	"context"
 	"encoding/json"
-	"io"
-	"strings"
 
 	"github.com/go-faster/jx"
 	"google.golang.org/protobuf/encoding/protojson"
 
-	"github.com/stroppy-io/stroppy-cloud/internal/domain/catalog"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/errs"
+	"github.com/stroppy-io/stroppy-cloud/internal/domain/provider"
 	"github.com/stroppy-io/stroppy-cloud/internal/oas"
 )
 
-// GetPublicCatalog exposes the same catalog identities as the authenticated API.
-func (h *Handler) GetPublicCatalog(_ context.Context) (*oas.PublicCatalog, error) {
-	out := &oas.PublicCatalog{Databases: []oas.PublicCatalogDatabasesItem{}, Providers: []oas.ProviderKind{}}
-	for _, d := range h.deps.Catalog.Databases {
-		item := oas.PublicCatalogDatabasesItem{Kind: oas.DatabaseKind(d.Kind), Title: oas.NewOptString(d.Title), Versions: []string{}, Topologies: []string{}}
-		for _, v := range d.Versions {
-			item.Versions = append(item.Versions, v.Version)
-		}
-		for _, topology := range d.Topologies {
-			item.Topologies = append(item.Topologies, topology.ID)
-		}
-		out.Databases = append(out.Databases, item)
-	}
-	for _, p := range h.deps.Catalog.Providers {
-		out.Providers = append(out.Providers, oas.ProviderKind(p.Kind))
-	}
-	return out, nil
-}
-
-// GetCatalogProviders — locations, platforms, disks, sizes.
+// GetCatalogProviders — every cloud a profile may name: its forms and locations.
 func (h *Handler) GetCatalogProviders(ctx context.Context) (*oas.GetCatalogProvidersOK, error) {
 	if _, err := actor(ctx); err != nil {
 		return nil, err
 	}
-	out := &oas.GetCatalogProvidersOK{Data: make([]oas.CatalogProvider, 0, len(h.deps.Catalog.Providers))}
-	for _, p := range h.deps.Catalog.Providers {
+	entries := provider.Catalog()
+	out := &oas.GetCatalogProvidersOK{Data: make([]oas.CatalogProvider, 0, len(entries))}
+	for _, p := range entries {
 		out.Data = append(out.Data, providerOf(p))
 	}
 	return out, nil
@@ -50,10 +30,10 @@ func (h *Handler) ListSchemas(ctx context.Context, params oas.ListSchemasParams)
 	if _, err := actor(ctx); err != nil {
 		return nil, err
 	}
-	infos := h.deps.Catalog.SchemaList(params.Namespace.Or(""))
+	infos := h.deps.Schemas.List(params.Namespace.Or(""))
 	out := &oas.ListSchemasOK{Data: make([]oas.SchemaInfo, 0, len(infos))}
 	for _, s := range infos {
-		item := oas.SchemaInfo{ID: s.ID, Version: s.Version, Namespace: s.Namespace, Name: s.Name, Templates: s.Templates}
+		item := oas.SchemaInfo{ID: s.ID, Version: s.Version, Namespace: s.Namespace, Name: s.Name}
 		if s.Description != "" {
 			item.Description = oas.NewOptString(s.Description)
 		}
@@ -105,63 +85,14 @@ func (h *Handler) ValidateSchemaValue(ctx context.Context, req *oas.ValidateSche
 	return out, nil
 }
 
-// RenderSchemaValue — the file a config value renders to.
-func (h *Handler) RenderSchemaValue(ctx context.Context, req *oas.RenderSchemaValueReq, params oas.RenderSchemaValueParams) (oas.RenderSchemaValueOK, error) {
-	if _, err := actor(ctx); err != nil {
-		return oas.RenderSchemaValueOK{}, err
-	}
-	text, err := h.deps.Schemas.Render(ctx, params.SchemaId, req.Template.Or(""), rawOf(req.Value))
-	if err != nil {
-		return oas.RenderSchemaValueOK{}, err
-	}
-	return oas.RenderSchemaValueOK{Data: strings.NewReader(text)}, nil
-}
-
-var _ io.Reader = (*strings.Reader)(nil)
-
-func providerOf(p catalog.Provider) oas.CatalogProvider {
+func providerOf(p provider.CatalogEntry) oas.CatalogProvider {
 	out := oas.CatalogProvider{
 		Kind: oas.ProviderKind(p.Kind), Title: p.Title,
 		SettingsSchema: oas.NewOptString(p.SettingsSchema), CredentialsSchema: oas.NewOptString(p.CredentialsSchema),
-		Locations: make([]oas.CatalogProviderLocationsItem, 0, len(p.Locations)), Platforms: make([]oas.CatalogProviderPlatformsItem, 0, len(p.Platforms)),
-		DiskTypes: make([]oas.CatalogProviderDiskTypesItem, 0, len(p.DiskTypes)), Sizes: oas.CatalogProviderSizes{}, Images: make([]oas.CatalogProviderImagesItem, 0, len(p.Images)),
+		Locations: make([]oas.CatalogProviderLocationsItem, 0, len(p.Locations)),
 	}
 	for _, l := range p.Locations {
 		out.Locations = append(out.Locations, oas.CatalogProviderLocationsItem{ID: l.ID, Title: oas.NewOptString(l.Title)})
-	}
-	for _, l := range p.Platforms {
-		out.Platforms = append(out.Platforms, oas.CatalogProviderPlatformsItem{ID: l.ID, Title: oas.NewOptString(l.Title)})
-	}
-	for _, d := range p.DiskTypes {
-		out.DiskTypes = append(out.DiskTypes, oas.CatalogProviderDiskTypesItem{ID: d.ID, Title: oas.NewOptString(d.Title), MinGB: oas.NewOptInt(d.MinGB), StepGB: oas.NewOptInt(d.StepGB)})
-	}
-	for family, table := range p.Sizes {
-		rows := make([]oas.SizeSpec, 0, len(catalog.Sizes))
-		for _, size := range catalog.Sizes {
-			spec, ok := table[size]
-			if !ok {
-				continue
-			}
-			rows = append(rows, oas.SizeSpec{Size: oas.Size(size), CPU: spec.CPU, MemoryGB: spec.MemoryGB, InstanceType: spec.InstanceType, DefaultDiskGB: oas.NewOptInt(spec.DefaultDiskGB)})
-		}
-		out.Sizes[family] = rows
-	}
-	for _, i := range p.Images {
-		out.Images = append(out.Images, oas.CatalogProviderImagesItem{ID: i.ID, Os: i.OS})
-	}
-	return out
-}
-
-func metricOf(m catalog.Metric) oas.MetricDef {
-	out := oas.MetricDef{
-		Key: oas.MetricKey(m.Key), Title: m.Title, Unit: m.Unit, HigherIsBetter: m.HigherIsBetter, Group: oas.MetricGroup(m.Group),
-		Scope: oas.MetricDefScope(m.Scope), DbKinds: make([]oas.DatabaseKind, 0, len(m.DBKinds)), RatingEligible: oas.NewOptBool(m.RatingEligible),
-	}
-	if m.Description != "" {
-		out.Description = oas.NewOptString(m.Description)
-	}
-	for _, k := range m.DBKinds {
-		out.DbKinds = append(out.DbKinds, oas.DatabaseKind(k))
 	}
 	return out
 }

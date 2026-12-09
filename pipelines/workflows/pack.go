@@ -9,7 +9,7 @@ import (
 )
 
 // PackRunPipelineID is the pipeline id of stroppy-pack-run, the 0.8
-// interpreter (the server's end-to-end tests simulate it beside the old run).
+// interpreter (the server's end-to-end tests simulate it).
 const PackRunPipelineID = packrun.PipelineID
 
 // PackRun is the body of stroppy-pack-run.
@@ -18,7 +18,7 @@ func PackRun(ctx pipeline.Context, in *spec.PackRun) (spec.PackResult, error) {
 }
 
 // Wire names of the pack run's run-queue activities (the agent-side ones
-// are the old run's: files, pull, health, net probe, net snapshot).
+// are the shared ones: files, pull, health, net probe, net snapshot).
 const (
 	ActivityClosureFetch = activities.NameClosureFetch
 	ActivityHostCommand  = activities.NameHostCommand

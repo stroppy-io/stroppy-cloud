@@ -25,7 +25,7 @@ paths:
         The gallery shipped with the server: tests of the stroppy packages
         under inputs that start as they are. The client names them in its language.
       parameters:
-        - { name: db_kind, in: query, schema: { $ref: '#/components/schemas/DatabaseKind' } }
+        - { name: pack, in: query, schema: { type: string, pattern: '^[a-z0-9-]+/[a-z0-9-]+$' }, description: 'Only the examples of this package (owner/name).' }
       responses:
         '200':
           description: Examples.
@@ -136,28 +136,6 @@ paths:
                   result: { $ref: '#/components/schemas/ValidationResult' }
                   resolved: { $ref: '#/components/schemas/SchemaValue' }
         default: { $ref: '#/components/responses/Problem' }
-  /api/v1/catalog/schemas/{schemaId}:render:
-    post:
-      operationId: renderSchemaValue
-      tags: [Catalog]
-      parameters: [{ $ref: '#/components/parameters/schemaId' }]
-      summary: Render a config value to its file form (e.g. postgresql.conf) via the schema template.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [value]
-              properties:
-                value: { $ref: '#/components/schemas/SchemaValue' }
-                template: { type: string, default: conf }
-      responses:
-        '200':
-          description: Rendered text.
-          content:
-            text/plain: { schema: { type: string } }
-        default: { $ref: '#/components/responses/Problem' }
 components:
   parameters:
     exampleId:
@@ -172,58 +150,9 @@ components:
       description: '`<namespace>.<name>` or `<namespace>.<name>@<version>` (latest when no version).'
       schema: { type: string, example: 'cfg.postgresql.conf@16' }
   schemas:
-    Protocol:
-      type: string
-      enum: [pg, mysql, picodata, ydb_grpc, ydb_grpcs, cockroach, noop]
-    CatalogDatabase:
-      type: object
-      required: [kind, title, versions, roles, topologies, params_schema, protocols, deployable]
-      properties:
-        kind: { $ref: '#/components/schemas/DatabaseKind' }
-        title: { type: string }
-        description: { type: string }
-        versions:
-          type: array
-          items:
-            type: object
-            required: [version]
-            properties:
-              version: { type: string }
-              image: { type: string, description: Default docker image reference. }
-              default: { type: boolean }
-              deprecated: { type: boolean }
-        roles:
-          type: array
-          items:
-            type: object
-            required: [role, title]
-            properties:
-              role: { $ref: '#/components/schemas/TopologyRole' }
-              title: { type: string }
-              engine: { type: string, example: postgres }
-              config_schemas:
-                type: array
-                items: { type: string, example: 'cfg.postgresql.conf@16' }
-                description: Software configs rendered for this role.
-        topologies:
-          type: array
-          description: Named starting points for the params form.
-          items:
-            type: object
-            required: [id, title, params]
-            properties:
-              id: { type: string, example: ha }
-              title: { type: string }
-              description: { type: string }
-              params: { $ref: '#/components/schemas/SchemaValue' }
-        params_schema: { type: string, example: 'db.postgres.params@1' }
-        protocols:
-          type: array
-          items: { $ref: '#/components/schemas/Protocol' }
-        deployable: { type: boolean, description: false for external/noop kinds. }
     CatalogProvider:
       type: object
-      required: [kind, title, locations, sizes, disk_types]
+      required: [kind, title, locations]
       properties:
         kind: { $ref: '#/components/schemas/ProviderKind' }
         title: { type: string }
@@ -238,122 +167,13 @@ components:
             properties:
               id: { type: string }
               title: { type: string }
-        platforms:
-          type: array
-          items:
-            type: object
-            required: [id]
-            properties:
-              id: { type: string }
-              title: { type: string }
-        disk_types:
-          type: array
-          items:
-            type: object
-            required: [id]
-            properties:
-              id: { type: string, example: network-ssd }
-              title: { type: string }
-              min_gb: { type: integer }
-              step_gb: { type: integer }
-        sizes:
-          type: object
-          description: Size table per role family.
-          additionalProperties:
-            type: array
-            items: { $ref: '#/components/schemas/SizeSpec' }
-        images:
-          type: array
-          items:
-            type: object
-            required: [id, os]
-            properties:
-              id: { type: string }
-              os: { type: string }
-    SizeSpec:
-      type: object
-      required: [size, cpu, memory_gb, instance_type]
-      properties:
-        size: { $ref: '#/components/schemas/Size' }
-        cpu: { type: integer }
-        memory_gb: { type: integer }
-        instance_type: { type: string, description: Provider platform/instance type. }
-        default_disk_gb: { type: integer }
-    StroppyCatalog:
-      type: object
-      required: [versions]
-      properties:
-        source: { type: string, enum: [static, release, probe] }
-        versions:
-          type: array
-          items:
-            type: object
-            required: [version, image, protocols, scripts]
-            properties:
-              version:
-                type: string
-                description: Stroppy build (6.0.0 or nightly-<sha>); 6.0.0 is the minimum, the Go-native engine.
-                example: 6.0.0
-              image: { type: string, example: ghcr.io/stroppy-io/stroppy:v6.0.0.62 }
-              default: { type: boolean }
-              deprecated: { type: boolean }
-              baseline: { type: boolean, description: The build ships `stroppy baseline` (runner self-check). }
-              protocols:
-                type: array
-                items: { $ref: '#/components/schemas/Protocol' }
-              scripts:
-                type: array
-                items: { $ref: '#/components/schemas/StroppyScript' }
-    StroppyScript:
-      type: object
-      required: [id, title, steps]
-      properties:
-        id: { type: string, example: tpcc/tx }
-        title: { type: string }
-        description: { type: string }
-        protocols:
-          type: array
-          items: { $ref: '#/components/schemas/Protocol' }
-        steps:
-          type: array
-          items:
-            type: object
-            required: [id]
-            properties:
-              id: { type: string, example: load_data }
-              title: { type: string }
-              description: { type: string }
-              phase: { type: string, enum: [bootstrap, workload, teardown] }
-              modes:
-                type: array
-                description: Values of the script's mode parameter (`terminal_model` for TPC-C, `mode` for TPC-H and TPC-DS) the step runs in; absent when it runs in every mode. The values are the workload schema's own choices.
-                items: { type: string }
-        params:
-          type: array
-          description: Typed parameters the script declares, as probed from the build (`stroppy probe -o json`).
-          items: { $ref: '#/components/schemas/StroppyParam' }
-        rating_metric:
-          $ref: '#/components/schemas/MetricKey'
-          description: The metric the script's runs rank by (its benchmark's own headline); absent for scripts that are not benchmarks.
-    StroppyParam:
-      type: object
-      required: [name, config, type]
-      properties:
-        name: { type: string, description: Flag name without dashes., example: load-workers }
-        config: { type: string, description: Key of the stroppy-config.json params object., example: loadWorkers }
-        scope: { type: string, enum: [run, workload] }
-        type: { type: string, enum: [string, bool, int, int64, float64, duration] }
-        description: { type: string }
-        default: { description: Declared default; null when contextual., nullable: true }
-        default_description: { type: string }
-        env: { type: string, example: LOAD_WORKERS }
     Example:
       type: object
-      required: [id, use, test]
+      required: [id, use, pack, test]
       properties:
         id: { $ref: '#/components/schemas/ExampleId' }
         use: { $ref: '#/components/schemas/ExampleUse' }
-        db_kind: { $ref: '#/components/schemas/DatabaseKind' }
+        pack: { type: string, description: 'owner/name: the package the example runs a test of.' }
         test: { type: string, description: 'owner/name@vN/key: the major line tracks the stable releases of the package.' }
         inputs: { type: object, additionalProperties: true, description: What the example launches the test with; an input left out takes its default. }
     ExampleClone:
@@ -384,19 +204,3 @@ components:
         name: { type: string }
         title: { type: string }
         description: { type: string }
-        templates: { type: array, items: { type: string } }
-    MetricDef:
-      type: object
-      required: [key, title, unit, higher_is_better, group, scope]
-      properties:
-        key: { $ref: '#/components/schemas/MetricKey' }
-        title: { type: string }
-        description: { type: string }
-        unit: { type: string }
-        higher_is_better: { type: boolean }
-        group: { $ref: '#/components/schemas/MetricGroup' }
-        scope: { type: string, enum: [result, db, host] }
-        db_kinds:
-          type: array
-          items: { $ref: '#/components/schemas/DatabaseKind' }
-        rating_eligible: { type: boolean }

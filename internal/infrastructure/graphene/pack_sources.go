@@ -58,7 +58,7 @@ func (p *PackSources) metric(ctx context.Context, r *packpages.SourceRequest) ([
 		return nil, err
 	}
 
-	series, err := seriesOf(raw, "value", "", "")
+	series, err := matrixOf(raw)
 	if err != nil {
 		return nil, fmt.Errorf("decode pack metric: %w", err)
 	}

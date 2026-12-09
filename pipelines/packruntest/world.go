@@ -386,18 +386,6 @@ func (w *World) serveClosure(writer http.ResponseWriter, req *http.Request) {
 	}
 }
 
-// Seed puts a file on a machine before the run reads it.
-func (w *World) Seed(agent id.AgentId, path, content string) {
-	w.mu.Lock()
-	defer w.mu.Unlock()
-
-	if w.files[string(agent)] == nil {
-		w.files[string(agent)] = map[string]string{}
-	}
-
-	w.files[string(agent)][path] = content
-}
-
 // File is a machine's file by path.
 func (w *World) File(agent id.AgentId, path string) (string, bool) {
 	w.mu.Lock()
@@ -446,14 +434,6 @@ func (w *World) Healths() []string {
 	defer w.mu.Unlock()
 
 	return append([]string(nil), w.healths...)
-}
-
-// Probes is how many connectivity probes ran.
-func (w *World) Probes() int {
-	w.mu.Lock()
-	defer w.mu.Unlock()
-
-	return w.probes
 }
 
 // The measurement's stock answers: a vCPU of the reference platform scores
