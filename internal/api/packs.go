@@ -219,6 +219,22 @@ func (h *Handler) GetPackFiles(ctx context.Context, params oas.GetPackFilesParam
 	return &oas.PackFiles{Files: out}, nil
 }
 
+// GetPackTexts — a version's words in a language, over its closure's.
+func (h *Handler) GetPackTexts(ctx context.Context, params oas.GetPackTextsParams) (*oas.PackTexts, error) {
+	_, tenant, err := h.tenantOf(ctx, params.Slug)
+	if err != nil {
+		return nil, err
+	}
+
+	texts, err := h.deps.PackPages.ReleaseTexts(ctx, tenant.ID,
+		params.Owner, params.Name, params.Version, string(params.Lang))
+	if err != nil {
+		return nil, err
+	}
+
+	return &oas.PackTexts{Texts: texts}, nil
+}
+
 // ResolvePack — the pinned closure for a run.
 func (h *Handler) ResolvePack(
 	ctx context.Context, req *oas.PackResolveRequest, params oas.ResolvePackParams,

@@ -958,6 +958,21 @@ func (s *Service) ReleaseOf(ctx context.Context, tenantID *uuid.UUID, owner, nam
 	return release, nil
 }
 
+// Pinned is a release a closure pins: visible to whoever reads the
+// release that pins it, which was authorized when it was published.
+func (s *Service) Pinned(ctx context.Context, owner, name, ver string) (Release, error) {
+	release, ok, err := s.repo.Release(ctx, owner, name, ver)
+	if err != nil {
+		return Release{}, err
+	}
+
+	if !ok {
+		return Release{}, errs.NotFound(owner + "/" + name + "@" + ver).Because("pack_not_found")
+	}
+
+	return release, nil
+}
+
 // Yank withdraws a version from resolution with a reason; pinned runs
 // keep working. Role admin+ (the shared area: the platform admin).
 func (s *Service) Yank(

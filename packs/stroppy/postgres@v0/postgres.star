@@ -4,6 +4,7 @@
 # the runner. Plain Starlark over @test and @stand.
 load("@test", "input")
 load("@stand", "role", "disk", "service", "host", "link")
+load("stroppy/std@v0/machines.star", "machines")
 
 versions = ["15", "16", "17", "18"]
 exporter_image = "quay.io/prometheuscommunity/postgres-exporter:v0.18.1"
@@ -11,7 +12,6 @@ pgbouncer_image = "edoburu/pgbouncer:v1.24.1-p1"
 pgbouncer_exporter_image = "quay.io/prometheuscommunity/pgbouncer-exporter:v0.12.1"
 haproxy_image = "haproxy:3.0"
 etcd_image = "quay.io/coreos/etcd:v3.5.33"
-log_format = "json"
 
 # The superuser and the database every stand is created with, and the
 # replication role the replicas connect with. A stand is throwaway: nothing
@@ -63,8 +63,63 @@ locale = input.string("locale", default = "C.UTF-8")
 init_sql = input.string("init_sql", default = "")
 tuning = input.choice("tuning", ["auto", "stock"], default = "auto")
 
+# The extensions a launch may create on the benchmark database: bundled
+# contrib, or one PGDG package postgresql-<major>-<name> installed when the
+# server starts. pg_cron only works preloaded.
+# doc: postgresql.org/docs/current/contrib.html; wiki.postgresql.org/wiki/Apt
+_extension_packages = {
+    "pg_stat_statements": None, "pg_buffercache": None, "pg_prewarm": None, "pg_trgm": None,
+    "vector": "pgvector", "pg_partman": "partman", "postgis": "postgis-3", "hypopg": "hypopg", "pg_cron": "cron",
+}
+_preload_only = ["pg_cron"]
+extensions = input.list("extensions", item = input.choice("extension", _extension_packages.keys()),
+                        max_items = 9, unique = True, optional = True)
+# Every finished WAL segment copied to an archive on the data disk: the
+# overhead of continuous archiving, measured.
+# doc: postgresql.org/docs/current/continuous-archiving.html
+wal_archive = input.bool("wal_archive", default = False)
+wal_archive_dir = "/wal_archive"
+
+def chosen_extensions(i):
+    return getattr(i, "extensions", None) or []
+
+# install_script prepares the container before the server starts: the
+# chosen extensions' PGDG packages and the WAL archive owned by postgres;
+# empty when there is nothing to prepare.
+def install_script(i):
+    out = ""
+    packages = ["postgresql-$PG_MAJOR-" + _extension_packages[e] for e in chosen_extensions(i) if _extension_packages[e] != None]
+    if packages:
+        out += ("apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends %s\n" %
+                " ".join(packages))
+    if getattr(i, "wal_archive", False):
+        out += "mkdir -p %s && chown postgres:postgres %s\n" % (wal_archive_dir, wal_archive_dir)
+    return out
+
+def archive_settings(i):
+    if not getattr(i, "wal_archive", False):
+        return {}
+    return {"archive_mode": "on", "archive_command": "'test ! -f %s/%%f && cp %%p %s/%%f'" % (wal_archive_dir, wal_archive_dir)}
+
+def data_mounts(i, data):
+    mounts = {pg_data: data}
+    if getattr(i, "wal_archive", False):
+        mounts[wal_archive_dir] = "data/wal_archive"
+    return mounts
+
+# preload is shared_preload_libraries: pg_stat_statements for the metrics,
+# the engine's own library, the chosen extensions that need preloading.
+def preload(i, libraries = []):
+    libs = ["pg_stat_statements"] + [l for l in libraries if l != "pg_stat_statements"]
+    libs += [e for e in chosen_extensions(i) if e in _preload_only and e not in libs]
+    return "'" + ",".join(libs) + "'"
+
+def extension_sql(i):
+    names = ["pg_stat_statements"] + [e for e in chosen_extensions(i) if e != "pg_stat_statements"]
+    return "".join(["CREATE EXTENSION IF NOT EXISTS %s;\n" % e for e in names])
+
 inputs = [version, replicas, sync_replicas, ha, etcd_nodes, haproxy, pgbouncer,
-          locale, init_sql, tuning]
+          locale, init_sql, tuning, extensions, wal_archive] + machines.inputs(["db", "db_replica", "etcd", "proxy"], disks = ["db", "db_replica", "etcd"])
 
 # -- Arithmetic of the auto profile (docs/tuning/postgres.md) --
 # share is a fraction of a total, rounded down to a step.
@@ -99,14 +154,21 @@ def ssd(disk_type):
 # its machine, the cluster's counters from the largest database machine and
 # the workload, the analytic profile when the workload is a query set.
 # doc: postgresql.org/docs/18/runtime-config-resource.html
-def server_settings(m, i, workload, disk_type, extra = {}, major = None):
+def server_settings(m, i, workload, disk_type, extra = {}, major = None, libraries = []):
     out = {
         "listen_addresses": "'*'",
         "port": pg_port,
         "timezone": "'UTC'",
         "lc_messages": "'C'",
+        "shared_preload_libraries": preload(i, libraries),
     }
+    if "pg_cron" in chosen_extensions(i):
+        out["cron.database_name"] = "'%s'" % login.database
+    out.update(archive_settings(i))
     if i.tuning != "auto":
+        # Stock tuning still carries the engine's own block.
+        for key in sorted(extra):
+            out[key] = extra[key]
         return out
 
     if major == None:
@@ -223,7 +285,7 @@ def hba_conf():
 
 def init_sql_text(i):
     return ("CREATE ROLE %s WITH REPLICATION LOGIN PASSWORD '%s';\n" % (replication.user, replication.password)
-            + "CREATE EXTENSION IF NOT EXISTS pg_stat_statements;\n"
+            + extension_sql(i)
             + (i.init_sql.strip() + "\n" if i.init_sql else ""))
 
 def server_args():
@@ -246,9 +308,9 @@ def server_env(i, locale = None):
 
 # replica_bootstrap clones the primary once, then runs the image's
 # entrypoint; -R writes primary_conninfo and standby.signal.
-def replica_bootstrap(primary_ip, name, args):
+def replica_bootstrap(primary_ip, name, args, install = ""):
     return """set -e
-if [ ! -s "$PGDATA/PG_VERSION" ]; then
+""" + install + """if [ ! -s "$PGDATA/PG_VERSION" ]; then
   mkdir -p "$PGDATA" && chmod 700 "$PGDATA"
   n=0; until PGPASSWORD='%s' pg_basebackup -d 'application_name=%s' -h %s -p %d -U %s -D "$PGDATA" -R -X stream -P; do
     n=$((n+1)); [ $n -ge 60 ] && exit 1; sleep 3; rm -rf "$PGDATA"/*; done
@@ -416,6 +478,9 @@ def patroni_conf_text(m, i, workload, disk_type, etcd_service, etcd_role, settin
             + "etcd3:\n"
             + "    hosts: " + hosts + "\n"
             + "bootstrap:\n"
+            # The init script runs once on the new cluster's primary with its
+            # connection string; the file is not executable, sh runs it.
+            + "    post_init: sh " + patroni_init + "\n"
             + "    dcs:\n"
             + "        ttl: 30\n"
             + "        loop_wait: 10\n"
@@ -443,6 +508,11 @@ def patroni_conf_text(m, i, workload, disk_type, etcd_service, etcd_role, settin
              + "    connect_address: %s:%d\n" % (m.ip, pg_port)
              + "    data_dir: " + pg_data + "/pgdata\n"
              + "    bin_dir: /usr/lib/postgresql/" + i.version + "/bin\n"
+             # The package's postgresql.conf is the base Patroni writes its
+             # own parameters over; the package's pg_hba.conf stays in charge.
+             + "    custom_conf: " + pg_conf + "\n"
+             + "    parameters:\n"
+             + "        hba_file: " + pg_hba + "\n"
              + "    authentication:\n"
              + "        superuser:\n"
              + "            username: " + login.user + "\n"
@@ -468,7 +538,7 @@ def patroni_init_sh(i):
     return ("#!/bin/sh\n"
             + "set -eu\n"
             + "psql \"$1\" -v ON_ERROR_STOP=1 <<'STROPPY_SQL'\n"
-            + "CREATE EXTENSION IF NOT EXISTS pg_stat_statements;\n"
+            + extension_sql(i)
             + (i.init_sql.strip() + "\n" if i.init_sql else "")
             + "STROPPY_SQL\n")
 
@@ -476,6 +546,9 @@ def patroni_services(i, workload, disk_type, db, db_replica, etcd_service, etcd_
     image = "docker.stroppy.io/stroppy-io/patroni:pg" + i.version + "-4.1.5"
     ready = ["CMD-SHELL", "curl --fail --silent http://127.0.0.1:%d/health >/dev/null && psql -h 127.0.0.1 -U %s -d %s -c 'SELECT 1'" % (
         patroni_port, login.user, login.database)]
+
+    install = install_script(i)
+    start = {"entrypoint": ["bash", "-c", install + 'exec patroni-entrypoint "$@"', "--"], "cmd": [patroni_conf]} if install else {}
 
     def files(m, is_primary):
         settings = server_settings(m, i, workload, disk_type)
@@ -489,16 +562,16 @@ def patroni_services(i, workload, disk_type, db, db_replica, etcd_service, etcd_
 
     primary = service(
         "postgres", on = db.first(), image = image, ports = [pg_port, patroni_port],
-        env = {"PGDATA": pg_data + "/pgdata"}, mounts = {pg_data: "data/pg"},
-        files = lambda m: files(m, True), ready = ready, restart = "always", after = [etcd_service],
+        env = {"PGDATA": pg_data + "/pgdata"}, mounts = data_mounts(i, "data/pg"),
+        files = lambda m: files(m, True), ready = ready, restart = "always", after = [etcd_service], **start
     )
     out = [primary]
     replica = None
     if i.replicas > 0:
         replica = service(
             "replica", on = db_replica, image = image, ports = [pg_port, patroni_port],
-            env = {"PGDATA": pg_data + "/pgdata"}, mounts = {pg_data: "data/pg"},
-            files = lambda m: files(m, False), ready = ready, restart = "always", after = [etcd_service],
+            env = {"PGDATA": pg_data + "/pgdata"}, mounts = data_mounts(i, "data/pg"),
+            files = lambda m: files(m, False), ready = ready, restart = "always", after = [etcd_service], **start
         )
         out.append(replica)
     out.append(service(
@@ -526,27 +599,31 @@ def postgres_engine(i):
         exporter_cmd = exporter_cmd(),
         exporter_files = lambda m: {},
         settings = lambda m: {},
+        libraries = [],
         segment_mb = lambda m: 0,
         text_version = i.version,
         major = major(i),
     )
 
 def plain_services(i, workload, disk_type, db, db_replica, engine):
-    conf = lambda m: conf_text(engine.text_version, server_settings(m, i, workload, disk_type, engine.settings(m), engine.major), synchronous_standbys(i))
+    conf = lambda m: conf_text(engine.text_version, server_settings(m, i, workload, disk_type, engine.settings(m), engine.major, engine.libraries), synchronous_standbys(i))
+    install = install_script(i)
+    # Extensions outside the image are installed before the image's entrypoint runs.
+    start = {"entrypoint": ["bash", "-c", install + 'exec docker-entrypoint.sh "$@"', "--"]} if install else {}
     primary = service(
         "postgres", on = db.first(), image = engine.image, ports = [pg_port], env = engine.env,
-        mounts = {pg_data: "data/pg"},
+        mounts = data_mounts(i, "data/pg"),
         files = lambda m: {pg_conf: conf(m), pg_hba: hba_conf(), pg_init: engine.init(m)},
-        cmd = server_args(), ready = ready(), restart = "always", ulimits = {"nofile": nofile},
+        cmd = server_args(), ready = ready(), restart = "always", ulimits = {"nofile": nofile}, **start
     )
     out = [primary]
     replica = None
     if i.replicas > 0:
         replica = service(
             "replica", on = db_replica, image = engine.image, ports = [pg_port], env = engine.env,
-            mounts = {pg_data: "data/pg"},
+            mounts = data_mounts(i, "data/pg"),
             files = lambda m: {pg_conf: conf(m), pg_hba: hba_conf()},
-            cmd = lambda m: ["bash", "-c", replica_bootstrap(primary.on(db.first()).ip, m.name, server_args())],
+            cmd = lambda m: ["bash", "-c", replica_bootstrap(primary.on(db.first()).ip, m.name, server_args(), install)],
             ready = ready(), restart = "always", after = [primary], ulimits = {"nofile": nofile},
         )
         out.append(replica)
@@ -570,12 +647,15 @@ def stand(i, env, workload):
     disk_type = env.disk_classes["ssd"] if "ssd" in env.disk_classes else "network-ssd"
     longest = workload.longest_step_s
     engine = postgres_engine(i)
-    db = role("db", count = 1, size = "m", mem = "standard", disks = [disk("data", gb = workload.data_gb, cls = "ssd", mount = "/data")])
-    db_replica = role("db_replica", count = i.replicas, size = "m", mem = "standard", disks = [disk("data", gb = workload.data_gb, cls = "ssd", mount = "/data")])
+    db = role("db", count = 1, size = machines.size(i, "db", "m"), mem = "standard",
+              disks = [disk("data", gb = machines.disk_gb(i, "db", workload.data_gb), cls = "ssd", mount = "/data")])
+    db_replica = role("db_replica", count = i.replicas, size = machines.size(i, "db_replica", "m"), mem = "standard",
+                      disks = [disk("data", gb = machines.disk_gb(i, "db_replica", workload.data_gb), cls = "ssd", mount = "/data")])
     out = [db, db_replica]
 
     if i.ha == "patroni":
-        etcd_role = role("etcd", count = int(i.etcd_nodes), size = "m", mem = "standard", disks = [disk("data", gb = 10, cls = "ssd", mount = "/data")])
+        etcd_role = role("etcd", count = int(i.etcd_nodes), size = machines.size(i, "etcd", "m"), mem = "standard",
+                         disks = [disk("data", gb = machines.disk_gb(i, "etcd", 10), cls = "ssd", mount = "/data")])
         etcd_service = service(
             "etcd", on = etcd_role, image = etcd_image, ports = [etcd_client_port, etcd_peer_port],
             cmd = ["/usr/local/bin/etcd", "--config-file=" + etcd_conf],
@@ -593,7 +673,7 @@ def stand(i, env, workload):
             out += pgbouncer_services(i, workload, db, "127.0.0.1", pg_port, [primary])
 
     if i.haproxy > 0:
-        proxy = role("proxy", count = i.haproxy, size = "m", mem = "standard")
+        proxy = role("proxy", count = i.haproxy, size = machines.size(i, "proxy", "m"), mem = "standard")
         out.append(proxy)
         out += proxy_services(i, workload, primary, replica, db, db_replica, proxy, longest, i.ha == "patroni", i.pgbouncer)
 
@@ -625,26 +705,9 @@ def url(st, i):
     port = {"pgbouncer": pgbouncer_port, "haproxy": proxy_rw, "postgres": pg_port}[key]
     return "postgresql://%s:%s@%s:%d/%s?sslmode=disable" % (login.user, login.password, host_addr, port, login.database)
 
-# data_gb is the data volume of a TPC-C scale: half a GB per warehouse.
-# Superseded by the workload's own data_gb; kept for the packages on 0.6.
-def data_gb(env, warehouses):
-    return warehouses * 0.5
-
-def conf(version, hardware):
-    """postgresql.conf for one machine of a 0.6 package: a quarter of RAM as shared buffers."""
-    return "\n".join([
-        "shared_buffers = %dGB" % int(hardware.ram_gb * 0.25),
-        "max_connections = 500",
-        "work_mem = 32MB",
-        "synchronous_commit = on",
-    ])
-
 postgres = struct(
     versions = versions,
     exporter_image = exporter_image,
-    log_format = log_format,
-    data_gb = data_gb,
-    conf = conf,
     scripts = scripts,
     # The run table's name of the stand: a CEL expression over the run's inputs.
     subject = ("'PostgreSQL ' + inputs.version + (inputs.replicas > 0 ? ' · 1+' + string(inputs.replicas) : '')" +

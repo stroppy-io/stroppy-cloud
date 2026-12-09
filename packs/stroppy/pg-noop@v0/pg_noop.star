@@ -5,6 +5,7 @@
 load("@stand", "role", "service")
 load("@test", "input", "measure", "refusal", "refuse")
 load("stroppy/std@v0/workload.star", "benchmark", "qps", "tps", "validation_steps", "sql_sections", "inject_inputs", "inject_parameters")
+load("stroppy/std@v0/machines.star", "machines")
 
 images = {"0.2.0": "docker.stroppy.io/stroppy-io/pg-noop@sha256:ac8e348c2f95d9d11aef56cb010717474b92a1fefe4010c5e3e78f23ab5a6598", "0.1.2": "docker.stroppy.io/stroppy-io/pg-noop@sha256:c35aea48379fcefadb8f06cab4e6023257f28c23f3f27855680f97e468df4f3d"}
 # The scripts the old catalog gave the pg protocol; a workload refuses the others.
@@ -19,7 +20,7 @@ version = input.choice("version", images, default = "0.2.0")
 workers = input.int("workers", min = 0, max = 1024, default = 0)     # 0: one per CPU of the machine, the server's own sizing
 port    = input.int("port", min = 1024, max = 65535, default = 5432)
 
-inputs = [version, workers, port]
+inputs = [version, workers, port] + machines.inputs(["db"])
 
 # 0.1.2 answers a binary int8 with one byte and mismatches the bulk INSERT
 # parameters: TPC-C reads ids back, simple bulk-inserts.
@@ -30,7 +31,7 @@ def stand(i, env, workload):
     settings = {"PGNOOP_HOST": "0.0.0.0", "PGNOOP_PORT": "%d" % i.port}
     if i.workers > 0:
         settings["PGNOOP_WORKERS"] = "%d" % i.workers
-    db = role("db", count = 1, size = "s", mem = "standard")   # no disk: nothing is stored
+    db = role("db", count = 1, size = machines.size(i, "db", "s"), mem = "standard")   # no disk: nothing is stored
     server = service("pg_noop", on = db, image = images[i.version], ports = [i.port], env = settings,
                      ready = ["nc", "-z", "127.0.0.1", "%d" % i.port], restart = "always",
                      security_opt = ["seccomp=unconfined"], ulimits = {"memlock": -1, "nofile": 1048576})

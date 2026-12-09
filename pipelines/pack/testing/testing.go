@@ -8,8 +8,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -60,6 +62,7 @@ func Impls() builtins.Impls {
 		abi.ModTesting + ".t.refused":  refusedBuiltin,
 		abi.ModTesting + ".t.failed":   failedBuiltin,
 		abi.ModTesting + ".t.run":      runBuiltin,
+		abi.ModTesting + ".t.calls":    callsBuiltin,
 		abi.ModTesting + ".t.golden":   goldenBuiltin,
 		abi.ModTesting + ".t.eq":       eqBuiltin,
 		abi.ModTesting + ".t.fake_ctx": fakeCtxBuiltin,
@@ -386,6 +389,36 @@ func runOn(thread *starlark.Thread, name string, args map[string]starlark.Value)
 	thread.Uncancel()
 
 	return test, fake, err
+}
+
+// callsBuiltin is the calls of a kind a run made on the fake ctx: what the
+// package asked the platform for, argument by argument.
+func callsBuiltin(_ *starlark.Thread, args map[string]starlark.Value) (starlark.Value, error) {
+	ctxObj, found := builtins.AsObject(args["ctx"], abi.TCtx)
+	if !found {
+		return nil, fmt.Errorf("t.calls: ctx: got %s, %w", args["ctx"].Type(), errWantFakeCtx)
+	}
+
+	fake, err := builtins.PayloadAs[*ctx.Fake](ctxObj)
+	if err != nil {
+		return nil, fmt.Errorf("t.calls: ctx: %w", err)
+	}
+
+	kind, _ := starlark.AsString(args["kind"])
+	calls := fake.Of(kind)
+	out := make([]starlark.Value, 0, len(calls))
+
+	for _, call := range calls {
+		dict := starlark.NewDict(len(call.Args))
+
+		for _, key := range slices.Sorted(maps.Keys(call.Args)) {
+			_ = dict.SetKey(starlark.String(key), call.Args[key])
+		}
+
+		out = append(out, dict)
+	}
+
+	return starlark.NewList(out), nil
 }
 
 // runBuiltin runs run(ctx, i, st) to the end and returns its windows; a

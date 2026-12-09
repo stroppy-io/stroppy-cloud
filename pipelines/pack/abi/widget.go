@@ -73,6 +73,10 @@ type InputM struct {
 	Kind    string `json:"kind"`
 	When    string `json:"when,omitempty"`
 	Default any    `json:"default,omitempty"`
+	// Owner is the package that declared the input, Paths its text paths:
+	// its own words are read from that package's locale.
+	Owner string   `json:"owner,omitempty"`
+	Paths []string `json:"paths,omitempty"`
 }
 
 // StepM is a step of the manifest.

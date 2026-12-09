@@ -70,7 +70,21 @@ Rules the checker enforces at publish (`pipelines/pack/check`):
   `tests.<key>`, `inputs.<path>`, `groups.<group>`, `steps.<key>`,
   `measures.<key>`, `alerts.<key>`, `files.<key>`, `failures.<key>`,
   `refusals.<key>`, `ranks.<key>`, `columns.<key>`, `sections.<key>`,
-  `texts.<key>`, `rules.<key>` (form-wide and field rules alike);
+  `texts.<key>`, `rules.<key>` (form-wide and field rules alike). A
+  package's words are its own locales over its closure's: a word it lacks
+  comes from the first dependency, by address, that has it — except the
+  words of an input. An input (`inputs.<path>`, `hints.<path>`) is named by
+  the package that declared it, in every language, whatever test of
+  whichever package the input is part of: a check of publication asks the
+  words of the owner and refuses the package otherwise. Two tests of one
+  package may take an input of one key from two engines (`version` of
+  PostgreSQL and of CockroachDB) and each test reads its own engine's
+  words. The server serves the words at
+  `GET .../packs/{owner}/{name}/{version}/texts?lang=`: the merged words of
+  the release (without a dependency's word for an input that has an owner)
+  and, under `<test>/`, each test's own words of its inputs; the console
+  reads a test's words for its card and its launch form, and a rendered
+  page and a report carry the words of their test;
 - MetricsQL and CEL parse (CEL is parsed, not resolved: the runtime
   declares the variables). LogsQL has no parser but VictoriaLogs' own: the
   server sends every logs query to the installation's VictoriaLogs
@@ -153,6 +167,13 @@ window opens when the action starts and closes when it ends — for
 so a window never stays open by mistake and never swallows what came
 before or after it.
 
+An action's window may carry its own plan: `expected = d` is the first
+window's planned duration over the step's (`at(signal, s, expected = d)`
+for a window a signal opens), since one run of a step may be longer than
+another; `timeout = d` is the action's hard limit — past it the open
+window times out and the run ends with a timeout, as past a step's own
+limit (the step's plan times `step_timeout_factor` plus the slack).
+
 A step runs any number of times: each action is its own window, and
 `name` tells the runs apart (`ctx.container(..., step = s_measure, name =
 "vus%d" % vus)` in a loop). Windows may overlap: a background job's window
@@ -170,7 +191,10 @@ window of `s`: a step that ran three times has three results, each with
 the window's name as its run. `ctx.record(values)` belongs to the window
 opened last (open, else the last one), and takes that window's name;
 `ctx.record(values, run = "...")` names the run itself. A failure is
-placed the same way. On a page a value's run is the label `run`: a
+placed the same way, and so is a saved file: `ctx.save` in a run of a
+step keeps that run's file (artifact `file-<key>-<run>`); a `file`
+source reads the last run's, or the one `labels = {"run": "..."}` names.
+On a page a value's run is the label `run`: a
 `measure_value` widget shows a frame per run and filters one with
 `labels = {"run": "vus16"}`. The run's result the rating compares is the
 last run of each measure.
@@ -215,6 +239,46 @@ default is its fields' defaults.
 The record `i` has a field per input. An unset field, top-level or nested,
 is `None`; objects, oneofs and maps are dictionaries, lists are lists.
 
+## Stroppy runs and script parameters
+
+`stroppy/std@v0` declares what a benchmark of a stroppy script asks for, so
+a scenario package names only its scale and its own measures:
+
+- `runs.star`: the `runs` list. Every item is one `stroppy run` (executor,
+  VUs, duration or iterations, warm-up wait, query and drain timeouts,
+  seed, step filters, extra flags, thresholds) and gets its own windows
+  named after it. `steps` and `no_steps` offer the steps of the script and
+  of the test's mode only.
+- `scripts.star`: the script's parameters. They come from the stroppy
+  release: `std@v0/stroppy_params.star` is generated from
+  `stroppy probe -o json` of the image std pins
+  (`packs/testdata/stroppy-probe.json`), with every parameter's type,
+  default and limits. `scripts.star` decides only where a parameter applies
+  (the driver that reads it, the named mode that allows it) and adds the
+  rules stroppy states in prose. A field keeps stroppy's default and passes
+  a flag only when the launch changes it; a test that declares a field
+  itself (its scale under its own name) keeps its own.
+- `machines.star`: a class and a data disk per role, empty for the
+  engine's choice.
+
+An engine struct may carry what the shared benchmark asks of it beyond its
+stand: `rules` (launch rules over `root`), `client_tls(i)` (the stroppy
+container's membership in the stand's TLS group), `client_options(i)` (driver
+options such as `caCertFile`), `probe_sql(i)` (a statement run once through
+the workload's driver before the runs; the run fails with `probe_failed`
+unless stroppy reports `completed`) and `kept_steps(i)` (steps no run may
+take, such as a brought database's `drop_schema`).
+
+A new stroppy release:
+
+```bash
+docker run --rm ghcr.io/stroppy-io/stroppy:<tag> probe -o json | python3 -m json.tool --indent 1 > packs/testdata/stroppy-probe.json
+STROPPY_PARAMS_UPDATE=1 go test ./packs -run TestStroppyParamsGenerated
+```
+
+then the tag goes into `_builds` of `std@v0/stroppy.star`, and a new
+parameter's words into `std@v0/locales`.
+
 ## Stand inputs and placement
 
 `input.json` preserves JSON objects and arrays as Starlark dictionaries and
@@ -242,6 +306,27 @@ The MPP packages use this group for the coordinator and segments. The
 coordinator config looks up the runner's bound IP with `role.instances()` in
 a deployment callback. Its readiness allows 100 probes at 20-second intervals;
 segments use 60 probes at the default five-second interval.
+
+## TLS between benchmark services
+
+`tls(group, dir, user = None)` makes a service, a job or a `ctx.container`
+a member of the run's TLS group. The group's authority is made on the first
+machine, by name, of its nodes (members without `user`), and its key never
+leaves that machine. Every member makes its own key on its own machine; the
+authority signs the public half and the workflow moves only certificates.
+The platform mounts read-only into `dir`:
+
+| Member | Files |
+|---|---|
+| node (`user` unset) | `ca.crt`, `node.crt`, `node.key` |
+| client (`user = "root"`) | `ca.crt`, `client.root.crt`, `client.root.key` |
+
+A node certificate serves and dials (server and client use) and names every
+machine of the stand, the loopback and `localhost`, so a client that reaches a
+node through a proxy verifies it too. A client certificate's subject is the
+user. The names follow CockroachDB's `--certs-dir`; other engines point
+their configuration at the same paths. `st.<service>.tls` reads the
+membership back.
 
 ## PostgreSQL TPC-C report
 
@@ -624,8 +709,10 @@ measured again — the stand's cache is 1.6's; the interpreter honours it.
 
 The v0.7.71 launch inventory is frozen in
 [`packs/testdata/v07-pack-coverage.json`](../packs/testdata/v07-pack-coverage.json):
-220 catalog combinations mapped to 247 distinct package tests, exported from
-executing the old catalog and checked against its compatibility rules.
+220 catalog combinations mapped to 262 distinct package tests, exported from
+executing the old catalog and checked against its compatibility rules. A
+combination the old catalog ran in several modes (TPC-H power, throughput,
+full, their query-only variants, qualification) maps to a test per mode.
 `go test -race ./packs` evaluates every mapped package, checks the exact test
 set and loads each mapped test with its defaults, without importing the old
 catalog or compiler. This proves coverage, not a successful real cloud run.

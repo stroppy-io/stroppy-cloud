@@ -6408,6 +6408,47 @@ func (s *GetCatalogProvidersOK) SetData(val []CatalogProvider) {
 	s.Data = val
 }
 
+type GetPackTextsLang string
+
+const (
+	GetPackTextsLangEn GetPackTextsLang = "en"
+	GetPackTextsLangRu GetPackTextsLang = "ru"
+)
+
+// AllValues returns all GetPackTextsLang values.
+func (GetPackTextsLang) AllValues() []GetPackTextsLang {
+	return []GetPackTextsLang{
+		GetPackTextsLangEn,
+		GetPackTextsLangRu,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s GetPackTextsLang) MarshalText() ([]byte, error) {
+	switch s {
+	case GetPackTextsLangEn:
+		return []byte(s), nil
+	case GetPackTextsLangRu:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *GetPackTextsLang) UnmarshalText(data []byte) error {
+	switch GetPackTextsLang(data) {
+	case GetPackTextsLangEn:
+		*s = GetPackTextsLangEn
+		return nil
+	case GetPackTextsLangRu:
+		*s = GetPackTextsLangRu
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 type GetPublicPackTextsOK struct {
 	Texts GetPublicPackTextsOKTexts `json:"texts"`
 }
@@ -21836,6 +21877,32 @@ func (s *PackTestManifestPages) init() PackTestManifestPages {
 	m := *s
 	if m == nil {
 		m = map[string]PackWidget{}
+		*s = m
+	}
+	return m
+}
+
+// Ref: #/components/schemas/PackTexts
+type PackTexts struct {
+	Texts PackTextsTexts `json:"texts"`
+}
+
+// GetTexts returns the value of Texts.
+func (s *PackTexts) GetTexts() PackTextsTexts {
+	return s.Texts
+}
+
+// SetTexts sets the value of Texts.
+func (s *PackTexts) SetTexts(val PackTextsTexts) {
+	s.Texts = val
+}
+
+type PackTextsTexts map[string]string
+
+func (s *PackTextsTexts) init() PackTextsTexts {
+	m := *s
+	if m == nil {
+		m = map[string]string{}
 		*s = m
 	}
 	return m

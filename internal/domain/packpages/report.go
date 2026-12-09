@@ -98,7 +98,7 @@ func (s *Service) Report(ctx context.Context, actor auth.Actor, tenantID, runID 
 			return Report{}, err
 		}
 
-		out.Texts[lang] = texts
+		out.Texts[lang] = wordsOf(texts, snap.test.Key)
 	}
 
 	if !withData {
@@ -123,7 +123,8 @@ func (s *Service) Report(ctx context.Context, actor auth.Actor, tenantID, runID 
 }
 
 // SystemTexts are the words of a release of the shared area in every
-// language, read without a tenant: the public rating shows them.
+// language, read without a tenant: the public rating shows them. They are
+// the words every test shares: a test's own inputs are named per run.
 func (s *Service) SystemTexts(ctx context.Context, name, version string) (map[string]map[string]string, error) {
 	release, err := s.registry.ReleaseOf(ctx, nil, packages.SharedOwner, name, version)
 	if err != nil {
@@ -137,7 +138,7 @@ func (s *Service) SystemTexts(ctx context.Context, name, version string) (map[st
 			return nil, err
 		}
 
-		out[lang] = texts
+		out[lang] = sharedWords(texts)
 	}
 
 	return out, nil

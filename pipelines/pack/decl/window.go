@@ -17,25 +17,32 @@ var (
 	errWindowEmpty = errors.New("step: at least one step")
 )
 
-// Phase is one window of an action: the step, and the signal that opens
-// it (nil for the first, which opens with the action).
+// Phase is one window of an action: the step, the signal that opens it
+// (nil for the first, which opens with the action) and its planned
+// duration over the step's (None: the step's).
 type Phase struct {
-	Step *builtins.Object
-	When starlark.Value
+	Step     *builtins.Object
+	When     starlark.Value
+	Expected starlark.Value
 }
 
 // Key is the phase's step key.
 func (p Phase) Key() string { return p.Step.Key() }
 
 // PhasesOf reads an action's step = argument: none for None, one phase for
-// a step, the listed phases for [step, at(...), ...].
-func PhasesOf(value starlark.Value) ([]Phase, error) {
+// a step, the listed phases for [step, at(...), ...]. expected is the
+// action's own: the first window's planned duration.
+func PhasesOf(value, expected starlark.Value) ([]Phase, error) {
 	if builtins.IsNone(value) {
 		return nil, nil
 	}
 
+	if expected == nil {
+		expected = starlark.None
+	}
+
 	if step, isStep := builtins.AsObject(value, abi.TStep); isStep {
-		return []Phase{{Step: step}}, nil
+		return []Phase{{Step: step, Expected: expected}}, nil
 	}
 
 	items, isList := builtins.AsList(value)
@@ -62,12 +69,14 @@ func PhasesOf(value starlark.Value) ([]Phase, error) {
 		out = append(out, phase)
 	}
 
+	out[0].Expected = expected
+
 	return out, nil
 }
 
 func phaseOf(value starlark.Value) (Phase, error) {
 	if step, isStep := builtins.AsObject(value, abi.TStep); isStep {
-		return Phase{Step: step}, nil
+		return Phase{Step: step, Expected: starlark.None}, nil
 	}
 
 	signal, isAt := builtins.AsObject(value, abi.TAt)
@@ -80,7 +89,7 @@ func phaseOf(value starlark.Value) (Phase, error) {
 		return Phase{}, errWindowItem
 	}
 
-	return Phase{Step: step, When: signal.Field("when")}, nil
+	return Phase{Step: step, When: signal.Field("when"), Expected: signal.Field("expected")}, nil
 }
 
 func atBuiltin(thread *starlark.Thread, args map[string]starlark.Value) (starlark.Value, error) {

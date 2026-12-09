@@ -1,6 +1,9 @@
 
-# Arbitrary SQL as the workload: the body's `--= name` sections are the queries stroppy runs; a body without a named section is refused here, as stroppy refuses it at define time. Every engine of the catalog runs it.
-load("@test", "input", "measure", "refusal", "refuse")
+# Arbitrary SQL as the workload: the body's `--= name` sections are the
+# queries stroppy runs, and a body without one runs as a single inline
+# section; a SQL file of stroppy's replaces the body. Every engine of the
+# catalog runs it.
+load("@test", "input")
 load("stroppy/cloudberry@v0/cloudberry.star", "cloudberry")
 load("stroppy/cockroach@v0/cockroach.star", "cockroach")
 load("stroppy/greengage@v0/greengage.star", "greengage")
@@ -11,27 +14,21 @@ load("stroppy/opengpdb@v0/opengpdb.star", "opengpdb")
 load("stroppy/orioledb@v0/orioledb.star", "orioledb")
 load("stroppy/picodata@v0/picodata.star", "picodata")
 load("stroppy/postgres@v0/postgres.star", "postgres")
-load("stroppy/std@v0/workload.star", "benchmark", "qps", "tps")
+load("stroppy/std@v0/workload.star", "benchmark", "qps", "sql_sections")
 load("stroppy/warehousepg@v0/warehousepg.star", "warehousepg")
 load("stroppy/ydb@v0/ydb.star", "ydb")
 
 body = input.text("sql_body", default = "--= probe\nSELECT 1;")
-no_section = refusal("no_named_section", field = body)
 
 # The old planning budget of the script's population.
 def data(i):
     return 0
 
 def parameters(i):
-    return {"sql-body": i.sql_body}
-
-# stroppy refuses a body without a named section at define time; refused here, before anything is bound.
-def check(i, st):
-    if not "--= " in i.sql_body:
-        refuse(no_section)
+    return {"sql-body": sql_sections(i.sql_body)}
 
 def execute_sql_test(key, engine):
-    return benchmark(key, engine, "execute_sql", [body], data, parameters, headline = qps, measure_from = "workload", can_start = check, refusals = [no_section])
+    return benchmark(key, engine, "execute_sql", [body], data, parameters, headline = qps, measure_from = "workload")
 
 execute_sql_postgres = execute_sql_test("execute_sql_postgres", postgres)
 execute_sql_orioledb = execute_sql_test("execute_sql_orioledb", orioledb)

@@ -138,6 +138,10 @@ type Input struct {
 	// LogsQL validates LogsQL expressions (nil: none is configured, every
 	// logs query is reported as unchecked).
 	LogsQL LogsQL
+	// OwnerWords are the words of the package at a place (owner/name@version)
+	// by language. An input's words are its owner's; nil, and every word is
+	// read from the merged Locales.
+	OwnerWords func(place string) map[string]map[string]string
 }
 
 // LogsQL is the validator of LogsQL expressions: VictoriaLogs itself (the
@@ -515,8 +519,21 @@ func (ch *checker) texts() {
 	}
 
 	for _, input := range ch.in.Test.Inputs {
-		for _, path := range input.Paths() {
-			ch.requireText("inputs."+path, input.Pos)
+		if owner := ch.in.wordsOfOwner(input); owner != nil {
+			// The package that declared the input names each of its paths.
+			for _, lang := range slices.Sorted(maps.Keys(owner)) {
+				for _, path := range input.Paths() {
+					if _, ok := owner[lang]["inputs."+path]; !ok {
+						ch.add(SevError, CodeTextMissing, input.Pos.File, spos(input.Pos),
+							fmt.Sprintf("no %s text for %q in %s, which declares the input", lang, "inputs."+path, input.Owner),
+							"lang", lang, "key", "inputs."+path, "owner", input.Owner)
+					}
+				}
+			}
+		} else {
+			for _, path := range input.Paths() {
+				ch.requireText("inputs."+path, input.Pos)
+			}
 		}
 
 		for _, group := range input.Groups() {
@@ -525,6 +542,21 @@ func (ch *checker) texts() {
 	}
 
 	ch.textsOfWidgets()
+}
+
+// wordsOfOwner are the words of the package that declared the input; nil
+// when the input names no owner the checks know.
+func (in Input) wordsOfOwner(input *abi.Input) map[string]map[string]string {
+	if in.OwnerWords == nil || input.Owner == "" {
+		return nil
+	}
+
+	words := in.OwnerWords(input.Owner)
+	if len(words) == 0 {
+		return nil
+	}
+
+	return words
 }
 
 // textsOfWidgets requires the texts of the sections and text widgets.

@@ -3,7 +3,7 @@
 # workload connects with. The DSN is a secret input: masked in forms and logs.
 load("@stand", "service")
 load("@test", "input")
-load("stroppy/std@v0/workload.star", "benchmark", "load_duration", "tps", "inject_inputs", "inject_parameters")
+load("stroppy/std@v0/workload.star", "benchmark", "load_duration", "tps", "inject_inputs", "inject_parameters", "sql_sections")
 
 # A DSN speaks one protocol, so the driver is fixed with the test: one test
 # per protocol. Each protocol takes the scripts the old catalog gave it; a
@@ -47,18 +47,15 @@ def mysql_dsn_parts(dsn):
     user, colon, password = login.partition(":")
     return struct(user = user, password = password, address = tail.partition(")")[0])
 
-# Stroppy reads SQL by its `--= section` markers; a body without one runs as
-# a single inline section.
-def sql_text(body):
-    for line in body.splitlines():
-        if line.strip().startswith("--="):
-            return body
-    return "--= inline\n" + body
-
 # -- Inputs --
 dsn = input.string("dsn", min_len = 3, max_len = 4096, secret = True,
                    default = "postgres://stroppy@db.example.internal:5432/stroppy")
 sql_body = input.text("sql_body", default = "SELECT 1")
+# The statement run once before any run, through the workload's driver: the
+# DSN works and the database answers.
+probe_query = input.string("probe_query", min_len = 1, max_len = 1024, default = "SELECT 1")
+# The database is not ours: the workload drops its tables only when asked.
+truncate_before_run = input.bool("truncate_before_run", default = False)
 
 def stand(i, env, workload):
     """The runner is the workload's; PostgreSQL and MySQL get their exporter on it."""
@@ -85,14 +82,16 @@ def url(st, i):
 
 def engine(proto):
     protocol = input.choice("protocol", [proto], default = proto)
-    return struct(inputs = [protocol, dsn], scripts = scripts[proto], driver = drivers[proto],
+    return struct(inputs = [protocol, dsn, probe_query, truncate_before_run], scripts = scripts[proto], driver = drivers[proto],
                   stand = stand, client = client, url = url,
+                  probe_sql = lambda i: i.probe_query,
+                  kept_steps = lambda i: [] if i.truncate_before_run else ["drop_schema"],
                   # The run table's name of the stand: a CEL expression over the run's inputs.
                   subject = "'external · ' + inputs.protocol")
 
 def sql_params(script, extra):
     if script == "execute_sql":
-        return lambda i: {"sql-body": sql_text(i.sql_body)}
+        return lambda i: {"sql-body": sql_sections(i.sql_body)}
     return lambda i: extra
 
 pg = engine("pg")

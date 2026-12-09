@@ -31,6 +31,9 @@ type windows struct {
 	phase   int
 	stop    func()
 	watch   func()
+	// limit stops the action's own timeout; limitKey is its deadline's key.
+	limit    func()
+	limitKey int
 }
 
 // openWindows opens the first window of an action's step = argument; an
@@ -38,7 +41,7 @@ type windows struct {
 func (r *run) openWindows(
 	thread *starlark.Thread, frame *threadFrame, args map[string]starlark.Value,
 ) (*windows, error) {
-	phases, err := decl.PhasesOf(args["step"])
+	phases, err := decl.PhasesOf(args["step"], args["expected"])
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrActivity, err)
 	}
@@ -47,6 +50,12 @@ func (r *run) openWindows(
 	set := &windows{run: r, phases: phases, name: name, current: -1, expected: make([]time.Duration, len(phases))}
 
 	for i, phase := range phases {
+		if own, isDuration := builtins.AsDuration(phase.Expected); isDuration {
+			set.expected[i] = own
+
+			continue
+		}
+
 		if set.expected[i], err = r.expectedOf(thread, phase.Step); err != nil {
 			return nil, fmt.Errorf("%w: %w", ErrActivity, err)
 		}
@@ -57,6 +66,10 @@ func (r *run) openWindows(
 	}
 
 	set.enter(thread, frame.ctx, 0)
+
+	if timeout, isDuration := builtins.AsDuration(args["timeout"]); isDuration && timeout > 0 {
+		set.armTimeout(thread, frame.ctx, timeout)
+	}
 
 	if len(phases) > 1 {
 		set.watchSignals(thread, frame.ctx)
@@ -98,14 +111,44 @@ func (w *windows) leave(ctx pipeline.Context) {
 	w.current = -1
 }
 
-// close ends the action's windows: the watcher stops, the open one closes.
+// close ends the action's windows: the watcher and the action's limit
+// stop, the open one closes.
 func (w *windows) close(ctx pipeline.Context) {
 	if w.watch != nil {
 		w.watch()
 		w.watch = nil
 	}
 
+	if w.limit != nil {
+		w.limit()
+		w.limit = nil
+		w.run.clearDeadline(w.limitKey)
+	}
+
 	w.leave(ctx)
+}
+
+// armTimeout bounds the whole action: past the timeout the open window
+// times out and the run's thread is canceled, as a step's own limit does.
+func (w *windows) armTimeout(thread *starlark.Thread, ctx pipeline.Context, timeout time.Duration) {
+	lctx, cancel := workflow.WithCancel(ctx.Context)
+	w.limit = cancel
+	// The action's limit sits among the windows' under a key no window has.
+	w.limitKey = -1 - w.current
+	w.run.deadlines[w.limitKey] = workflow.Now(lctx).Add(timeout)
+
+	workflow.Go(lctx, func(gctx workflow.Context) {
+		if workflow.Sleep(gctx, timeout) != nil {
+			return
+		}
+
+		w.run.timedOut = w.phases[w.phase].Key()
+		if closed, ok := w.run.st.timedOut(w.current); ok {
+			events.Emit(pipeline.Context{Context: gctx}, StepFinished, stepPayload(closed))
+		}
+
+		thread.Cancel("action timeout")
+	})
 }
 
 // watchSignals opens every next phase when its source turns positive.

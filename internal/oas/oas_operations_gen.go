@@ -79,6 +79,7 @@ const (
 	GetPackReleaseOperation                  OperationName = "GetPackRelease"
 	GetPackRunResultsOperation               OperationName = "GetPackRunResults"
 	GetPackRunTimelineOperation              OperationName = "GetPackRunTimeline"
+	GetPackTextsOperation                    OperationName = "GetPackTexts"
 	GetPresetOperation                       OperationName = "GetPreset"
 	GetProviderProfileOperation              OperationName = "GetProviderProfile"
 	GetProviderQuotasOperation               OperationName = "GetProviderQuotas"

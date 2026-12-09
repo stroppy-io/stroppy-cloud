@@ -8,5 +8,9 @@
   "inputs.pgbouncer": "PgBouncer",
   "inputs.locale": "Локаль initdb",
   "inputs.init_sql": "Начальный SQL",
-  "inputs.tuning": "Тюнинг"
+  "inputs.tuning": "Тюнинг",
+  "inputs.extensions": "Расширения",
+  "hints.extensions": "Создаются в базе бенчмарка. Пакеты, которых нет в образе, ставятся из apt-репозитория PostgreSQL при старте сервера; pg_cron загружается заранее.",
+  "inputs.wal_archive": "Архивация WAL",
+  "hints.wal_archive": "Каждый завершённый сегмент WAL копируется в архив на диске данных; показывает цену непрерывной архивации."
 }

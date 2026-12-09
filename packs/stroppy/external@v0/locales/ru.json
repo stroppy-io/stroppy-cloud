@@ -83,5 +83,9 @@
   "texts.stand": "{subject}",
   "texts.workload": "{workload}",
   "columns.subject": "Объект",
-  "columns.workload": "Нагрузка"
+  "columns.workload": "Нагрузка",
+  "inputs.probe_query": "Проверочный запрос",
+  "hints.probe_query": "Выполняется один раз до нагрузки через её драйвер: DSN рабочий и база отвечает.",
+  "inputs.truncate_before_run": "Разрешить нагрузке удалять свои таблицы",
+  "hints.truncate_before_run": "Выключено: база чужая, нагрузка пропускает drop_schema."
 }

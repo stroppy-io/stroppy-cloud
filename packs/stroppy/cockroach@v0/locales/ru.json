@@ -8,5 +8,10 @@
   "roles.proxy": "Узлы прокси",
   "services.cockroach": "CockroachDB",
   "services.haproxy": "HAProxy",
-  "jobs.cockroach_init": "Инициализация CockroachDB"
+  "jobs.cockroach_init": "Инициализация CockroachDB",
+  "inputs.secure": "Защищённый кластер",
+  "hints.secure": "TLS между узлами и для всех клиентов; root входит по сертификату.",
+  "inputs.locality": "Locality узлов",
+  "hints.locality": "По записи на узел, от общего уровня к частному: region=eu,zone=a.",
+  "rules.locality_per_node": "Задайте locality каждому узлу или ни одному"
 }

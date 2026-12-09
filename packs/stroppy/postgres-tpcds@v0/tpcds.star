@@ -75,7 +75,7 @@ def queries(key, engine):
     return benchmark(key, engine, "tpcds", [scale_factor, query_streams], data,
                       lambda i: {"mode": "queries", "scale-factor": i.scale_factor, "streams": i.streams},
                       scale = scale_factor, analytics = True, headline = query_geomean, query_set = True,
-                      measure_from = "workload")
+                      measure_from = "workload", mode = "queries")
 
 def benchmark_sequence(key, engine):
     """The benchmark sequence: one invocation, stroppy owns the schedule."""
@@ -84,7 +84,7 @@ def benchmark_sequence(key, engine):
                       lambda i: {"mode": "benchmark", "scale-factor": i.scale_factor, "streams": i.streams},
                       scale = scale_factor, analytics = True, scheduled = True, score = score,
                       workers = lambda i: i.streams, headline = qphds, query_set = True, extra = tests,
-                      can_start = can_benchmark, refusals = [benchmark_streams_shape])
+                      can_start = can_benchmark, refusals = [benchmark_streams_shape], mode = "benchmark")
 
 tpcds = legacy("tpcds", postgres)
 tpcds_queries = queries("tpcds_queries", postgres)

@@ -1,0 +1,9 @@
+{
+  "hints.segment_hosts": "Машины с первичными сегментами.",
+  "hints.segments_per_host": "0 — сегмент на ядро.",
+  "inputs.optimizer": "Оптимизатор запросов",
+  "inputs.segment_hosts": "Хосты сегментов",
+  "inputs.segments_per_host": "Сегментов на хост",
+  "inputs.tuning": "Настройка производительности",
+  "inputs.version": "Версия"
+}

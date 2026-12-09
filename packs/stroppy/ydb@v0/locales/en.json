@@ -8,5 +8,9 @@
   "inputs.disk_type": "PDisk device type",
   "inputs.storage_groups": "Storage groups",
   "inputs.auto_size_pdisks": "Size PDisks from the data volume",
-  "inputs.database_path": "Database path"
+  "inputs.database_path": "Database path",
+  "inputs.grpcs": "TLS for clients (grpcs)",
+  "hints.grpcs": "The stand issues its own CA and node certificates; stroppy verifies the nodes with that CA.",
+  "inputs.haproxy": "HAProxy nodes",
+  "hints.haproxy": "The database nodes announce the proxies in discovery, so clients go through them."
 }

@@ -72,11 +72,12 @@ var Gallery = []Example{
 const tpcbBranches = 10
 
 // tpcc is what the TPC-C examples give the test: PostgreSQL 17, with the
-// replicas, the machine class, the warehouses, the warm-up and the
-// measurement of each.
+// replicas, the database machine's class, the warehouses, and one run with
+// its warm-up and measurement.
 func tpcc(replicas int, size string, warehouses int, warmup, measure string) map[string]any {
 	return map[string]any{
-		"version": "17", "replicas": replicas, "size": size, "warehouses": warehouses, "warmup": warmup, "duration": measure,
+		"version": "17", "replicas": replicas, "db_size": size, "db_replica_size": size, "warehouses": warehouses,
+		"runs": []any{map[string]any{"name": "main", "executor": "constant-vus", "warmup": warmup, "duration": measure}},
 	}
 }
 

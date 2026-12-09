@@ -1,0 +1,23 @@
+{
+  "hints.haproxy": "Прокси распределяет клиентов по всем экземплярам; без него все попадают на первый.",
+  "hints.memtx_memory_mb": "0 — по машине при тюнинге auto.",
+  "hints.sql_motion_row_max": "0 — значение тюнинга; при auto для TPC-H это строки самой большой таблицы.",
+  "hints.sql_runtime_concurrency_max": "0 — значение тюнинга. Picodata 26.1 и новее.",
+  "hints.sql_vdbe_opcode_max": "0 — значение самого сервера.",
+  "hints.tiers": "Пусто — один тир на все машины.",
+  "inputs.default_bucket_count": "Число бакетов по умолчанию",
+  "inputs.haproxy": "Узлы HAProxy",
+  "inputs.instances_per_machine": "Экземпляров на машину",
+  "inputs.memtx_memory_mb": "Размер движка в памяти",
+  "inputs.nodes": "Машины",
+  "inputs.replication_factor": "Фактор репликации",
+  "inputs.sql_motion_row_max": "Лимит строк перемещения на запрос",
+  "inputs.sql_runtime_concurrency_max": "Одновременных SQL-запросов на экземпляр",
+  "inputs.sql_storage_cache_count_max": "Записей в кэше планов",
+  "inputs.sql_storage_cache_size_max_mb": "Размер кэша планов",
+  "inputs.sql_vdbe_opcode_max": "Лимит инструкций SQL",
+  "inputs.tiers": "Тиры",
+  "inputs.tuning": "Настройка производительности",
+  "inputs.version": "Версия Picodata",
+  "rules.picodata_concurrency_since_26_1": "В Picodata 25.3 нет лимита одновременных запросов"
+}

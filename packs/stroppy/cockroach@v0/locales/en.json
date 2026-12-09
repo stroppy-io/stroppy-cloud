@@ -8,5 +8,10 @@
   "roles.proxy": "Proxy nodes",
   "services.cockroach": "CockroachDB",
   "services.haproxy": "HAProxy",
-  "jobs.cockroach_init": "Initialize CockroachDB"
+  "jobs.cockroach_init": "Initialize CockroachDB",
+  "inputs.secure": "Secure cluster",
+  "hints.secure": "TLS between the nodes and for every client; root signs in with a certificate.",
+  "inputs.locality": "Locality per node",
+  "hints.locality": "One entry per node, most inclusive tier first: region=eu,zone=a.",
+  "rules.locality_per_node": "Give a locality to every node or to none"
 }

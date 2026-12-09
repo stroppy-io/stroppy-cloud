@@ -6,5 +6,7 @@
   "inputs.initdb_locale": "initdb locale",
   "inputs.default_table_access_method": "OrioleDB as the default table access method",
   "inputs.init_sql": "Init SQL",
-  "inputs.tuning": "Tuning"
+  "inputs.tuning": "Tuning",
+  "inputs.ubuntu_base": "Ubuntu image",
+  "hints.ubuntu_base": "The -ubuntu flavour of the tag, with glibc locales, instead of Alpine."
 }

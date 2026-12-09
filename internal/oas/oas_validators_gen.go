@@ -2525,6 +2525,17 @@ func (s *GetCatalogProvidersOK) Validate() error {
 	return nil
 }
 
+func (s GetPackTextsLang) Validate() error {
+	switch s {
+	case "en":
+		return nil
+	case "ru":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
 func (s *GetRunFacetsOK) Validate() error {
 	if s == nil {
 		return validate.ErrNilPointer

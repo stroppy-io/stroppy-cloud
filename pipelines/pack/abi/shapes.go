@@ -83,6 +83,10 @@ type Input struct {
 	HasDef bool
 	Def    starlark.Value
 	Pos    Position
+	// Owner is the place of the package that declared the input
+	// (owner/name@version): the input's words are that package's, whatever
+	// test of whichever package the input is part of.
+	Owner string
 }
 
 // Paths are the input's text paths: its key, then every nested field
@@ -159,9 +163,23 @@ func childFields(field *schemapb.Schema_Field) []*schemapb.Schema_Field {
 	return nil
 }
 
-// walkFields visits field and every field nested in it.
+// walkFields visits field and every field nested in it, a list's item and
+// a map's value field included: their own rules and groups are theirs.
 func walkFields(field *schemapb.Schema_Field, visit func(*schemapb.Schema_Field)) {
 	visit(field)
+
+	switch {
+	case field.GetList() != nil:
+		if items := field.GetList().GetItems(); len(items) > 0 {
+			walkFields(items[0], visit)
+		}
+
+		return
+	case field.GetMap() != nil:
+		walkFields(field.GetMap().GetValueField(), visit)
+
+		return
+	}
 
 	for _, child := range childFields(field) {
 		walkFields(child, visit)
@@ -423,6 +441,18 @@ type Role struct {
 	Pos        Position
 }
 
+// TLS is membership in a run's TLS group: the platform mounts the group's
+// CA and the member's certificate and key into Dir. A node certificate
+// (User empty) names every machine of the stand; a client one names User.
+type TLS struct {
+	Group string
+	Dir   string
+	User  string
+}
+
+// IsZero reports no membership.
+func (t TLS) IsZero() bool { return t.Group == "" }
+
 // DiskDecl is a disk of a role.
 type DiskDecl struct {
 	Key   string
@@ -456,6 +486,7 @@ type Service struct {
 	Logs          string
 	Scrape        string
 	After         []Named
+	TLS           TLS
 	SSHGroup      string
 	SSHDir        string
 	// Restart is the restart policy: always or on-failure ("" = never).
@@ -475,6 +506,7 @@ type Service struct {
 type Job struct {
 	Key        string
 	On         *Selector
+	TLS        TLS
 	Image      string
 	Cmd        starlark.Value
 	Entrypoint []string

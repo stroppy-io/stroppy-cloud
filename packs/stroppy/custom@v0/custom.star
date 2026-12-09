@@ -5,7 +5,8 @@
 # inputs.
 load("@stand", "disk", "role", "service")
 load("@test", "input")
-load("stroppy/std@v0/workload.star", "benchmark", "load_duration", "tps", "inject_inputs", "inject_parameters")
+load("stroppy/std@v0/workload.star", "benchmark", "load_duration", "tps", "inject_inputs", "inject_parameters", "sql_sections")
+load("stroppy/std@v0/machines.star", "machines")
 
 # An image speaks one protocol to stroppy, so the driver is fixed with the
 # test: one test per protocol. Each protocol takes the scripts the old
@@ -41,14 +42,6 @@ def mysqld_exporter_cmd(address, user):
     return ["--mysqld.address=" + address, "--mysqld.username=" + user,
             "--web.listen-address=:%d" % mysqld_exporter_port] + ["--collect." + c for c in mysqld_collectors]
 
-# Stroppy reads SQL by its `--= section` markers; a body without one runs as
-# a single inline section.
-def sql_text(body):
-    for line in body.splitlines():
-        if line.strip().startswith("--="):
-            return body
-    return "--= inline\n" + body
-
 # -- Inputs: the old form's names --
 image        = input.string("image", min_len = 1, max_len = 512, default = "postgres:17")
 port         = input.int("port", min = 1, max = 65535, default = 5432)
@@ -67,8 +60,8 @@ sql_body     = input.text("sql_body", default = "SELECT 1")
 
 # -- The stand: the image on every db machine, its exporter next to it --
 def stand(i, env, workload):
-    db = role("db", count = i.nodes, size = "m", mem = "standard",
-              disks = [disk("data", gb = workload.data_gb, cls = "ssd", mount = "/data")])
+    db = role("db", count = i.nodes, size = machines.size(i, "db", "m"), mem = "standard",
+              disks = [disk("data", gb = machines.disk_gb(i, "db", workload.data_gb), cls = "ssd", mount = "/data")])
     custom = service("custom", on = db, image = i.image, ports = [i.port],
                      env = json.decode(i.env), cmd = json.decode(i.cmd),
                      ready = i.healthcheck.split() if i.healthcheck else None,
@@ -115,14 +108,15 @@ def url(st, i):
 def engine(proto):
     protocol = input.choice("protocol", [proto], default = proto)
     return struct(inputs = [protocol, image, port, user, password, database, url_override, nodes,
-                            env_text, cmd_text, data_dir, healthcheck, metrics_port, metrics_path],
+                            env_text, cmd_text, data_dir, healthcheck, metrics_port, metrics_path] +
+                           machines.inputs(["db"], disks = ["db"]),
                   scripts = scripts[proto], driver = drivers[proto], stand = stand, client = client, url = url,
                   # The run table's name of the stand: a CEL expression over the run's inputs.
                   subject = "inputs.image")
 
 def sql_params(script):
     if script == "execute_sql":
-        return lambda i: {"sql-body": sql_text(i.sql_body)}
+        return lambda i: {"sql-body": sql_sections(i.sql_body)}
     return lambda i: {}
 
 pg = engine("pg")

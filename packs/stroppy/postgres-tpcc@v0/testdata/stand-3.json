@@ -1,36 +1,50 @@
 {
-  "hosts": [],
-  "jobs": [
+  "hosts": [
     {
-      "after": [
-        "postgres"
-      ],
-      "args": null,
-      "cmd": "fn",
-      "env": {},
-      "files": {},
-      "image": "postgres:17",
-      "key": "seed",
-      "on": "db.rest()"
+      "enable": false,
+      "fstype": "",
+      "kind": "sysctl",
+      "mode": "",
+      "name": "",
+      "on": "db",
+      "opts": null,
+      "owner": "",
+      "path": "",
+      "source": "",
+      "value": "",
+      "values": null,
+      "values_fn": "fn"
+    },
+    {
+      "enable": false,
+      "fstype": "",
+      "kind": "sysctl",
+      "mode": "",
+      "name": "",
+      "on": "db_replica",
+      "opts": null,
+      "owner": "",
+      "path": "",
+      "source": "",
+      "value": "",
+      "values": null,
+      "values_fn": "fn"
     }
   ],
+  "jobs": [],
   "links": [
     {
       "from": "runner",
-      "to": "postgres"
-    },
-    {
-      "from": "db",
       "to": "postgres"
     }
   ],
   "roles": [
     {
-      "count": 3,
+      "count": 1,
       "disks": [
         {
-          "cls": "",
-          "gb": 500,
+          "cls": "ssd",
+          "gb": 3,
           "key": "data",
           "mount": "/data"
         }
@@ -42,18 +56,36 @@
         {
           "ip": "10.0.0.1",
           "name": "db-1"
-        },
-        {
-          "ip": "10.0.0.2",
-          "name": "db-2"
-        },
-        {
-          "ip": "10.0.0.3",
-          "name": "db-3"
         }
       ],
       "mem": "standard",
-      "size": "xl"
+      "size": "m"
+    },
+    {
+      "count": 2,
+      "disks": [
+        {
+          "cls": "ssd",
+          "gb": 3,
+          "key": "data",
+          "mount": "/data"
+        }
+      ],
+      "generator": false,
+      "key": "db_replica",
+      "labels": {},
+      "machines": [
+        {
+          "ip": "10.0.0.2",
+          "name": "db_replica-1"
+        },
+        {
+          "ip": "10.0.0.3",
+          "name": "db_replica-2"
+        }
+      ],
+      "mem": "standard",
+      "size": "m"
     },
     {
       "count": 1,
@@ -68,64 +100,146 @@
         }
       ],
       "mem": "highcpu",
-      "size": "xl"
+      "size": "m"
     }
   ],
   "services": [
     {
       "after": [],
       "args": null,
-      "cmd": [],
-      "env": {},
+      "cmd": [
+        "postgres",
+        "-c",
+        "config_file=/etc/stroppy/postgresql.conf",
+        "-c",
+        "hba_file=/etc/stroppy/pg_hba.conf"
+      ],
+      "env": {
+        "PGDATA": "/var/lib/postgresql/data",
+        "POSTGRES_DB": "postgres",
+        "POSTGRES_HOST_AUTH_METHOD": "scram-sha-256",
+        "POSTGRES_INITDB_ARGS": "--data-checksums --locale=C.UTF-8",
+        "POSTGRES_PASSWORD": "stroppy_postgres",
+        "POSTGRES_USER": "postgres"
+      },
       "files": "fn",
       "image": "postgres:17",
       "key": "postgres",
-      "logs": "json",
+      "logs": "",
+      "mounts": {
+        "/var/lib/postgresql/data": "data/pg"
+      },
       "on": "db.first()",
       "ports": [
         5432
       ],
       "ready": [
-        "pg_isready",
-        "-U",
-        "bench"
+        "CMD-SHELL",
+        "pg_isready -h 127.0.0.1 -p 5432 -U postgres"
       ],
-      "scrape": ""
+      "restart": "always",
+      "scrape": "",
+      "ulimits": {
+        "nofile": 1048576
+      }
     },
     {
       "after": [
-        "seed"
+        "postgres"
       ],
       "args": null,
-      "cmd": [],
-      "env": {},
+      "cmd": "fn",
+      "env": {
+        "PGDATA": "/var/lib/postgresql/data",
+        "POSTGRES_DB": "postgres",
+        "POSTGRES_HOST_AUTH_METHOD": "scram-sha-256",
+        "POSTGRES_INITDB_ARGS": "--data-checksums --locale=C.UTF-8",
+        "POSTGRES_PASSWORD": "stroppy_postgres",
+        "POSTGRES_USER": "postgres"
+      },
       "files": "fn",
       "image": "postgres:17",
       "key": "replica",
-      "logs": "json",
-      "on": "db.rest()",
+      "logs": "",
+      "mounts": {
+        "/var/lib/postgresql/data": "data/pg"
+      },
+      "on": "db_replica",
       "ports": [
         5432
       ],
       "ready": [
-        "pg_isready",
-        "-U",
-        "bench"
+        "CMD-SHELL",
+        "pg_isready -h 127.0.0.1 -p 5432 -U postgres"
       ],
-      "scrape": ""
+      "restart": "always",
+      "scrape": "",
+      "ulimits": {
+        "nofile": 1048576
+      }
     },
     {
-      "after": [],
+      "after": [
+        "postgres"
+      ],
       "args": null,
-      "cmd": [],
-      "env": "fn",
-      "files": {},
+      "cmd": [
+        "--web.listen-address=:9187",
+        "--collector.database_wraparound",
+        "--collector.long_running_transactions",
+        "--collector.postmaster",
+        "--collector.process_idle",
+        "--collector.stat_activity_autovacuum",
+        "--collector.stat_checkpointer",
+        "--collector.stat_statements",
+        "--collector.stat_wal_receiver",
+        "--collector.statio_user_indexes"
+      ],
+      "env": {
+        "DATA_SOURCE_NAME": "postgresql://postgres:stroppy_postgres@127.0.0.1:5432/postgres?sslmode=disable"
+      },
+      "files": "fn",
       "image": "quay.io/prometheuscommunity/postgres-exporter:v0.18.1",
       "key": "exporter",
       "logs": "",
       "on": "db",
-      "ports": [],
+      "ports": [
+        9187
+      ],
       "ready": null,
+      "restart": "always",
+      "scrape": ":9187/metrics"
+    },
+    {
+      "after": [
+        "replica"
+      ],
+      "args": null,
+      "cmd": [
+        "--web.listen-address=:9187",
+        "--collector.database_wraparound",
+        "--collector.long_running_transactions",
+        "--collector.postmaster",
+        "--collector.process_idle",
+        "--collector.stat_activity_autovacuum",
+        "--collector.stat_checkpointer",
+        "--collector.stat_statements",
+        "--collector.stat_wal_receiver",
+        "--collector.statio_user_indexes"
+      ],
+      "env": {
+        "DATA_SOURCE_NAME": "postgresql://postgres:stroppy_postgres@127.0.0.1:5432/postgres?sslmode=disable"
+      },
+      "files": "fn",
+      "image": "quay.io/prometheuscommunity/postgres-exporter:v0.18.1",
+      "key": "replica-exporter",
+      "logs": "",
+      "on": "db_replica",
+      "ports": [
+        9187
+      ],
+      "ready": null,
+      "restart": "always",
       "scrape": ":9187/metrics"
     }
   ]

@@ -177,6 +177,8 @@ func (s *Service) renderer(
 			return nil, err
 		}
 
+		texts = wordsOf(texts, snap.test.Key)
+
 		cache[snap.input.Test] = texts
 	}
 
@@ -375,7 +377,11 @@ func (r *renderer) frames(ctx context.Context, source abi.Source) ([]Frame, erro
 func (r *renderer) external(ctx context.Context, source abi.Source) ([]Frame, error) {
 	request := SourceRequest{Source: source, Scope: observe.ScopeOf(r.snap.run)}
 	if source.Kind == abi.SrcFile {
-		index := slices.IndexFunc(r.snap.output.Files, func(file spec.FileRef) bool { return file.Key == source.File })
+		// The file of the run the source names (labels = {"run": ...}), else
+		// of the last run that saved it.
+		index := lastIndex(r.snap.output.Files, func(file spec.FileRef) bool {
+			return file.Key == source.File && (source.Labels["run"] == "" || file.Run == source.Labels["run"])
+		})
 		if index < 0 {
 			return nil, nil
 		}
@@ -394,4 +400,15 @@ func (r *renderer) external(ctx context.Context, source abi.Source) ([]Frame, er
 	}
 
 	return r.service.sources.Read(ctx, &request)
+}
+
+// lastIndex is the index of the last item that matches, -1 when none.
+func lastIndex[T any](items []T, match func(T) bool) int {
+	for i, item := range slices.Backward(items) {
+		if match(item) {
+			return i
+		}
+	}
+
+	return -1
 }

@@ -670,6 +670,16 @@ func (UnimplementedHandler) GetPackRunTimeline(ctx context.Context, params GetPa
 	return r, ht.ErrNotImplemented
 }
 
+// GetPackTexts implements getPackTexts operation.
+//
+// A version's words in a language: its own locale over its closure's — a word the package lacks
+// comes from the first dependency, by address, that has it.
+//
+// GET /api/v1/t/{slug}/packs/{owner}/{name}/{version}/texts
+func (UnimplementedHandler) GetPackTexts(ctx context.Context, params GetPackTextsParams) (r *PackTexts, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // GetPreset implements getPreset operation.
 //
 // GET /api/v1/t/{slug}/presets/{id}

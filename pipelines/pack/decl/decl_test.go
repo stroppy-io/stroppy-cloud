@@ -128,6 +128,7 @@ func TestModuleEvaluates(t *testing.T) {
 	require.InDelta(t, 5.0, *tpcc.Alerts[0].Above, floatEpsilon)
 	require.Equal(t, time.Minute, tpcc.Alerts[0].Hold)
 	require.Equal(t, "warehouses", tpcc.Refusals[0].Field.Key)
+	require.Equal(t, 15, tpcc.Failures[len(tpcc.Failures)-1].Pos.Line, "a failure knows where it is declared")
 	require.Equal(t, "tpmc", tpcc.Ranks[0].Measure.Key)
 	require.NotNil(t, tpcc.Stand)
 	require.NotNil(t, tpcc.CanStart)
@@ -388,6 +389,23 @@ svc = service("svc", on=db, image="db", ssh_group="cluster", ssh_dir="/etc/clust
 	require.Equal(t, "/etc/cluster/ssh", svc.SSHDir)
 }
 
+func TestTLSMembership(t *testing.T) {
+	t.Parallel()
+	globals := exec(t, `db = role("db")
+svc = service("svc", on=db, image="db", tls=tls("cluster", "/certs"))
+init = job("init", on=db, image="db", cmd=["true"], tls=tls("cluster", "/certs", user="root"))`)
+	svcObj, ok := builtins.AsObject(globals["svc"], abi.TService)
+	require.True(t, ok)
+	svc, err := builtins.PayloadAs[*abi.Service](svcObj)
+	require.NoError(t, err)
+	require.Equal(t, abi.TLS{Group: "cluster", Dir: "/certs"}, svc.TLS)
+	jobObj, ok := builtins.AsObject(globals["init"], abi.TJob)
+	require.True(t, ok)
+	job, err := builtins.PayloadAs[*abi.Job](jobObj)
+	require.NoError(t, err)
+	require.Equal(t, abi.TLS{Group: "cluster", Dir: "/certs", User: "root"}, job.TLS)
+}
+
 func TestLazy(t *testing.T) {
 	t.Parallel()
 	lz := &Lazy{ref: &Ref{Service: "x"}, attr: "ip"}
@@ -423,6 +441,10 @@ func TestErrors(t *testing.T) {
 		{"tabs shape", `tabs(column("k"))`, "want (str, widget)"},
 		{"minutes string", `minutes("5")`, "want number"},
 		{"link end", `link("a", "b")`, "want role | service"},
+		{"tls group", `tls("Bad-Group", "/certs")`, "a TLS group and user are keys"},
+		{"tls dir", `tls("g", "certs")`, "container path is absolute"},
+		{"tls user", `tls("g", "/certs", user = "Root")`, "a TLS group and user are keys"},
+		{"tls value", "db = role(\"db\")\nservice(\"s\", on = db, image = \"x\", tls = \"g\")", "want tls"},
 		{"fmt params", `fmt("k", x = column("c"))`, "want an input, measure"},
 		{"kv fields", `kv({"a": "b"})`, "got string, want source"},
 		{"test steps", `test("t", inputs = [], stand = role, run = role, steps = [role("db")])`, "steps"},

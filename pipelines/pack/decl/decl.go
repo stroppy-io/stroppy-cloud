@@ -99,9 +99,7 @@ func addTest(add adder) {
 	add(abi.ModTest, "measure", measureBuiltin)
 	add(abi.ModTest, "alert", alertBuiltin)
 	add(abi.ModTest, "file", fileBuiltin)
-	add(abi.ModTest, "failure", keyedBuiltin(abi.TFailure, func(key string, args map[string]starlark.Value) any {
-		return &abi.Failure{Key: key, Params: strList(args["params"])}
-	}))
+	add(abi.ModTest, "failure", failureBuiltin)
 	add(abi.ModTest, "refusal", refusalBuiltin)
 	add(abi.ModTest, "rank", rankBuiltin)
 	add(abi.ModTest, "rule", ruleBuiltin)
@@ -141,6 +139,7 @@ func addStand(add adder) {
 	add(abi.ModStand, "host.unit", hostBuiltin("unit"))
 	add(abi.ModStand, "host.mount", hostBuiltin("mount"))
 	add(abi.ModStand, "link", linkBuiltin)
+	add(abi.ModStand, "tls", tlsBuiltin)
 }
 
 func addSource(add adder) {
@@ -585,12 +584,12 @@ func fileAt(decl *abi.File) starlark.Value {
 	})
 }
 
-func keyedBuiltin(
-	typ string, payload func(key string, args map[string]starlark.Value) any,
-) func(thread *starlark.Thread, args map[string]starlark.Value) (starlark.Value, error) {
-	return func(thread *starlark.Thread, args map[string]starlark.Value) (starlark.Value, error) {
-		return obj(typ, key(args), args, payload(key(args), args), thread), nil
-	}
+// failureBuiltin declares a failure where it stands: the checks match a
+// failure a test got through another package's function by its position.
+func failureBuiltin(thread *starlark.Thread, args map[string]starlark.Value) (starlark.Value, error) {
+	failure := &abi.Failure{Key: key(args), Params: strList(args["params"]), Pos: pos(thread)}
+
+	return obj(abi.TFailure, failure.Key, args, failure, thread), nil
 }
 
 func refusalBuiltin(thread *starlark.Thread, args map[string]starlark.Value) (starlark.Value, error) {

@@ -446,6 +446,13 @@ type Handler interface {
 	//
 	// GET /api/v1/t/{slug}/runs/{id}/timeline
 	GetPackRunTimeline(ctx context.Context, params GetPackRunTimelineParams) (*PackRunTimeline, error)
+	// GetPackTexts implements getPackTexts operation.
+	//
+	// A version's words in a language: its own locale over its closure's — a word the package lacks
+	// comes from the first dependency, by address, that has it.
+	//
+	// GET /api/v1/t/{slug}/packs/{owner}/{name}/{version}/texts
+	GetPackTexts(ctx context.Context, params GetPackTextsParams) (*PackTexts, error)
 	// GetPreset implements getPreset operation.
 	//
 	// GET /api/v1/t/{slug}/presets/{id}

@@ -1,5 +1,7 @@
-load("@stand", "disk", "host", "job", "link", "role", "service")
+load("@stand", "disk", "host", "job", "link", "role", "service", "tls")
 load("@test", "input")
+load("stroppy/std@v0/haproxy.star", "tcp_config")
+load("stroppy/std@v0/machines.star", "machines")
 
 _images = {
     "26.3": "ydbplatform/local-ydb:26.3.1.14",
@@ -14,10 +16,13 @@ _storage_port = 2135
 _compute_port = 2136
 _interconnect = 19001
 _monitor = 8765
+_secure_port = 2137
+_certs = "/certs"
+_proxy_config = "/usr/local/etc/haproxy/haproxy.cfg"
 
 _inputs = [
     input.choice("version", _images.keys() + ["managed"], default = "26.2"),
-    input.choice("tuning", ["stock", "auto"], default = "stock"),
+    input.choice("tuning", ["auto", "stock"], default = "auto"),
     input.choice("fault_tolerance", ["none", "block-4-2", "mirror-3-dc"], default = "none"),
     input.int("storage_nodes", min = 1, max = 64, default = 1),
     input.int("database_nodes", min = 1, max = 64, default = 1),
@@ -26,7 +31,13 @@ _inputs = [
     input.int("storage_groups", min = 0, max = 1024, default = 0),
     input.bool("auto_size_pdisks", default = True),
     input.string("database_path", max_len = 255, pattern = "^/Root/[A-Za-z0-9_][A-Za-z0-9_-]*(/[A-Za-z0-9_][A-Za-z0-9_-]*)*$", default = "/Root/stroppy"),
-]
+    # Clients over grpcs with the run's own CA; the plain port stays for the
+    # stand's own checks.
+    input.bool("grpcs", default = False),
+    # HAProxy in front of the database nodes: every node announces a proxy in
+    # discovery, so the SDK's traffic goes through it.
+    input.int("haproxy", min = 0, max = 2, default = 0),
+] + machines.inputs(["db", "db_compute", "proxy"], disks = ["db"])
 
 
 def _min(a, b):
@@ -102,7 +113,7 @@ actor_system_config:
   cpu_count: %d
 grpc_config:
   port: %d
-interconnect_config:
+%sinterconnect_config:
   start_tcp: true
 monitoring_config:
   monitoring_port: %d
@@ -125,12 +136,33 @@ memory_controller_config:
 %s""" % (
         erasure, drives, hosts, kind, erasure, kind, category,
         ", ".join([str(n + 1) for n in range(len(storage))]),
-        choose, group, channels, node_type, cpu, _compute_port, _monitor, _data, query, memory, target, cache_min, cache_max, broker,
+        choose, group, channels, node_type, cpu, _compute_port, _grpc_tls(i, node_type), _monitor, _data, query, memory, target, cache_min, cache_max, broker,
     )
 
 
 def _grpc(address, port):
     return "grpc://%s:%d" % (address, port)
+
+# The database nodes' certificates of a grpcs stand.
+def _grpc_tls(i, node_type):
+    if not i.grpcs or node_type != "COMPUTE":
+        return ""
+    return "  ca: %s/ca.crt\n  cert: %s/node.crt\n  key: %s/node.key\n" % (_certs, _certs, _certs)
+
+def _client_port(i):
+    return _secure_port if i.grpcs else _compute_port
+
+# What a database node announces in discovery: a proxy when the stand has
+# them (nodes spread over the proxies), else its own address, which its
+# certificate names.
+def _public(i, m, nodes, proxies):
+    args = ["--grpcs-port", str(_secure_port), "--grpcs-public-port", str(_secure_port)] if i.grpcs else []
+    if proxies:
+        index = [n.ip for n in nodes].index(m.ip)
+        args += ["--grpc-public-host", proxies[index % len(proxies)].ip]
+    elif i.grpcs:
+        args += ["--grpc-public-host", m.ip]
+    return args
 
 
 def _server_args(port):
@@ -184,10 +216,12 @@ def _stand(i, env, workload):
     recommended = -(-(workload.data_gb * share) // i.storage_nodes)
     floor = 80 * i.pdisks_per_node + 20
     storage_gb = recommended if recommended > floor else floor
-    db = role("db", count = i.storage_nodes, size = "s", mem = "highcpu", zone_spread = 3 if mirrored else 1, disks = [disk("data", gb = storage_gb, cls = "ssd", mount = "/data")])
-    compute = role("db_compute", count = i.database_nodes, size = "s", mem = "highcpu", zone_spread = 3 if mirrored else 1, disks = [disk("data", gb = 20, cls = "ssd", mount = "/data")])
+    db = role("db", count = i.storage_nodes, size = machines.size(i, "db", "s"), mem = "highcpu", zone_spread = 3 if mirrored else 1,
+              disks = [disk("data", gb = machines.disk_gb(i, "db", storage_gb), cls = "ssd", mount = "/data")])
+    compute = role("db_compute", count = i.database_nodes, size = machines.size(i, "db_compute", "s"), mem = "highcpu", zone_spread = 3 if mirrored else 1, disks = [disk("data", gb = 20, cls = "ssd", mount = "/data")])
     image = _images[i.version]
     limits = {"memlock": -1, "nofile": 1048576} if i.tuning == "auto" else {}
+    proxy = role("proxy", count = i.haproxy, size = machines.size(i, "proxy", "xs"), mem = "highcpu") if i.haproxy else None
     storage = service(
         "storage", on = db, image = image, entrypoint = ["/bin/sh"],
         ports = [_storage_port, _interconnect, _monitor], mounts = {_data: "data/ydb"},
@@ -203,16 +237,26 @@ def _stand(i, env, workload):
     )
     server = service(
         "ydb", on = compute, image = image, entrypoint = ["/bin/sh"], after = [init],
-        ports = [_compute_port, _interconnect, _monitor], mounts = {_data: "data/ydb"},
+        ports = [_compute_port, _interconnect, _monitor] + ([_secure_port] if i.grpcs else []), mounts = {_data: "data/ydb"},
         cmd = lambda m: ["-ec", 'mkdir -p /ydb_data/spilling\nexec /ydbd "$@"', "--"] + _server_args(_compute_port) + [
             "--tenant", i.database_path, "--node-broker", _grpc(storage.on(db.first()).ip, _storage_port),
             "--data-center", m.zone or env.region, "--rack", m.name.replace("_", "-"),
-        ],
+        ] + _public(i, m, compute.instances(), proxy.instances() if proxy else []),
+        tls = tls("ydb", _certs) if i.grpcs else None,
         files = lambda m: {_conf: _config(i, env, storage.on(db.all()).instances(), m, workload, "COMPUTE")},
         ready = ["CMD", "/ydb", "-e", _grpc("127.0.0.1", _compute_port), "-d", i.database_path, "scheme", "ls", i.database_path],
         restart = "always", ulimits = limits, scrape = ":%d/counters/prometheus" % _monitor,
     )
     items = [db, compute, storage, init, server, link(server, storage), link(storage, storage)]
+    if proxy:
+        port = _client_port(i)
+        haproxy = service(
+            "haproxy", on = proxy, image = "haproxy:3.0", ports = [port], after = [server],
+            files = lambda m: {_proxy_config: tcp_config(port, port, server.on(compute).instances())},
+            ready = ["CMD", "bash", "-ec", "haproxy -c -f %s; exec 3<>/dev/tcp/127.0.0.1/%d" % (_proxy_config, port)],
+            scrape = ":8405/metrics", restart = "always",
+        )
+        items += [proxy, haproxy, link(proxy, server)]
     if i.tuning == "auto":
         for target in [db, compute]:
             items += [host.sysctl({"vm.overcommit_memory": 1}, on = target),
@@ -220,12 +264,14 @@ def _stand(i, env, workload):
     return items
 
 
-def _client(items, _):
-    return [item for item in items if type(item) == "service" and item.key == "ydb"][0]
+def _client(items, i):
+    key = "haproxy" if i.haproxy else "ydb"
+    return [item for item in items if type(item) == "service" and item.key == key][0]
 
 
 def _url(st, i):
-    return _grpc(st.db_compute.first().ip, _compute_port) + i.database_path
+    host = st.proxy.first().ip if i.haproxy else st.db_compute.first().ip
+    return "%s://%s:%d%s" % ("grpcs" if i.grpcs else "grpc", host, _client_port(i), i.database_path)
 
 
 ydb = struct(
@@ -238,4 +284,7 @@ ydb = struct(
     client = _client,
     url = _url,
     driver = "ydb",
+    # The stroppy container of a grpcs stand verifies the nodes with the run's CA.
+    client_tls = lambda i: tls("ydb", _certs, user = "stroppy") if i.grpcs else None,
+    client_options = lambda i: {"caCertFile": _certs + "/ca.crt"} if i.grpcs else {},
 )

@@ -7,7 +7,8 @@
 # uid/gid 1000 on the platform's data mount; a brought machine owns no such
 # mount, and the platform refuses it there.
 load("@stand", "disk", "host", "link", "role", "service")
-load("@test", "input", "seconds")
+load("@test", "input", "rule", "seconds")
+load("stroppy/std@v0/machines.star", "machines")
 
 _images = {
     "26.2": "docker.binary.picodata.io/picodata:26.2.1",
@@ -25,7 +26,7 @@ _262_only = {"replication_mode": "async", "wal_mode": "write"}
 _tier_keys = ["name", "instances", "replication_factor", "can_vote", "bucket_count", "replication_mode", "wal_mode"]
 
 version    = input.choice("version", _images.keys(), default = "26.1")
-tuning     = input.choice("tuning", ["stock", "auto"], default = "stock")
+tuning     = input.choice("tuning", ["auto", "stock"], default = "auto")
 nodes      = input.int("nodes", min = 1, max = 64, default = 1)
 replication_factor = input.int("replication_factor", min = 1, max = 32, default = 1)
 haproxy    = input.int("haproxy", min = 0, max = 2, default = 0)
@@ -34,11 +35,25 @@ memtx_memory_mb = input.int("memtx_memory_mb", min = 32, max = 1048576, default 
 sql_vdbe_opcode_max = input.int("sql_vdbe_opcode_max", min = 0, max = 1000000000, default = 0)
 default_bucket_count = input.int("default_bucket_count", min = 1, max = 1000000, default = 3000)
 tiers      = input.json("tiers", default = [])   # []: one tier "default" over the machines
+# The SQL limits of the cluster: 0 keeps the auto tuning's value, or under
+# stock tuning the server's own. Picodata 25.3 has no concurrency limit.
+# doc: https://docs.picodata.io/picodata/26.2/reference/db_config/
+_sql_limits = [
+    struct(input = input.int("sql_runtime_concurrency_max", min = 0, max = 1000000, default = 0, group = "sql"),
+           setting = "sql_runtime_concurrency_max", scale = 1),
+    struct(input = input.int("sql_storage_cache_count_max", min = 0, max = 1000000, default = 0, group = "sql"),
+           setting = "sql_storage_cache_count_max", scale = 1),
+    struct(input = input.int("sql_storage_cache_size_max_mb", min = 0, max = 1048576, default = 0, unit = "MB", group = "sql"),
+           setting = "sql_storage_cache_size_max", scale = 1 << 20),
+    struct(input = input.int("sql_motion_row_max", min = 0, max = 1000000000, default = 0, group = "sql"),
+           setting = "sql_motion_row_max", scale = 1),
+]
+_rules = [rule("root.version != '25.3' || root.sql_runtime_concurrency_max == 0", "picodata_concurrency_since_26_1")]
 
 _inputs = [
     version, tuning, nodes, replication_factor, haproxy, instances_per_machine, memtx_memory_mb,
     sql_vdbe_opcode_max, default_bucket_count, tiers,
-]
+] + [limit.input for limit in _sql_limits] + machines.inputs(["db", "proxy"], disks = ["db"])
 
 # -- The tiers of the launch, checked before anything is bound --
 def _max(a, b):
@@ -148,17 +163,21 @@ def _memtx(i, m, per_machine):
 # -- The SQL settings the init sidecar applies: the launch's opcode limit, and
 # under auto tuning the limits the old form derived — concurrency from the
 # load over the endpoints, the plan caches, and the motion rows per shard.
-def _statements(i, instances, motion):
+def _statements(i, instances, motion, vus):
     stmts = ["sql_vdbe_opcode_max = %d" % i.sql_vdbe_opcode_max]
-    if i.tuning == "auto":
-        endpoints = instances if i.haproxy > 0 else 1
-        concurrency = _max(50, int(0.5 + 1.5 * i.vus / _max(1, endpoints)))
-        stmts += [
-            "sql_runtime_concurrency_max = %d" % concurrency,
-            "sql_storage_cache_count_max = 200",
-            "sql_storage_cache_size_max = %d" % (32 << 20),
-            "sql_motion_row_max = %d" % motion,
-        ]
+    endpoints = instances if i.haproxy > 0 else 1
+    auto = {
+        "sql_runtime_concurrency_max": _max(50, int(0.5 + 1.5 * vus / _max(1, endpoints))),
+        "sql_storage_cache_count_max": 200,
+        "sql_storage_cache_size_max": 32,
+        "sql_motion_row_max": motion,
+    }
+    for limit in _sql_limits:
+        value = getattr(i, limit.input.key)
+        if value == 0 and i.tuning == "auto" and (limit.setting != "sql_runtime_concurrency_max" or i.version != "25.3"):
+            value = auto[limit.setting]
+        if value > 0:
+            stmts.append("%s = %d" % (limit.setting, value * limit.scale))
     return stmts
 
 # sql_motion_row_max under auto tuning: the per-instance rule of the OLTP
@@ -187,8 +206,8 @@ def _motion_rows(i, env, per_machine, machines, instances, workload):
         fail("TPC-H scale factor %s needs %d motion rows per query, the machine holds %d" % (str(scale), need, int(_max(0, budget))))
     return need
 
-def _init(i, instances, motion):
-    lua = "; ".join(['assert(pico.sql([[ALTER SYSTEM SET %s]]))' % s for s in _statements(i, instances, motion)]) + '; return "STROPPY_SQL_CONFIGURED"'
+def _init(i, instances, motion, vus):
+    lua = "; ".join(['assert(pico.sql([[ALTER SYSTEM SET %s]]))' % s for s in _statements(i, instances, motion, vus)]) + '; return "STROPPY_SQL_CONFIGURED"'
     return "set -e\\nprintf '%%s\\\\n' '\\\\lua' '%s' | picodata admin %s | grep -qx -- '- STROPPY_SQL_CONFIGURED'\\n" % (lua, _socket) + "touch /tmp/stroppy-init-done\\nwhile true; do sleep 3600; done"
 
 _ready = ["CMD-SHELL", "printf '%s\\n' '\\lua' 'return pico.instance_info().current_state.variant' | picodata admin " + _socket + " | grep -qx -- '- Online'"]
@@ -203,13 +222,14 @@ def _stand(i, env, workload):
     for t in launch:
         if t["tier"]["replication_factor"] > machines_n:
             fail("Picodata tier %s: replication_factor %d needs as many machines; %d instances per machine give %d" % (t["name"], t["tier"]["replication_factor"], per_machine, machines_n))
-    motion = _motion_rows(i, env, per_machine, machines_n, total, workload)
+    motion = _motion_rows(i, env, per_machine, machines_n, total, workload) if i.sql_motion_row_max == 0 and i.tuning == "auto" else 0
     if i.memtx_memory_mb > 0 and workload.raw_data_gb > 0:
         # The old form refused a workload the default tier's arenas cannot hold.
         capacity = i.memtx_memory_mb * total / _max(1, launch[[t["name"] for t in launch].index("default")]["tier"]["replication_factor"]) / 1024
         if workload.raw_data_gb * 1.2 > capacity:
             fail("Picodata: the workload's %d GB of data (with tuple overhead) do not fit the %d GB of memtx of tier default" % (int(workload.raw_data_gb * 1.2), int(capacity)))
-    db = role("db", count = machines_n, size = "s", disks = [disk("data", gb = workload.data_gb, cls = "ssd", mount = "/data")])
+    db = role("db", count = machines_n, size = machines.size(i, "db", "s"),
+              disks = [disk("data", gb = machines.disk_gb(i, "db", workload.data_gb), cls = "ssd", mount = "/data")])
     image = _images[i.version]
     # The instances, dealt out over the machines as the old compiler did:
     # instance n on machine n mod machines, in slot n div machines.
@@ -228,7 +248,7 @@ def _stand(i, env, workload):
                        mounts = {_data: "data/picodata" if per_machine == 1 else "data/picodata/%d" % (slot + 1)},
                        scrape = ":%d/metrics" % (8081 + slot), ready = _ready, restart = "always")
         servers.append(pico)
-    init = service("picodata_init", on = db.first(), image = image, entrypoint = ["/bin/sh"], cmd = ["-c", _init(i, total, motion)],
+    init = service("picodata_init", on = db.first(), image = image, entrypoint = ["/bin/sh"], cmd = ["-c", _init(i, total, motion, workload.vus)],
                    mounts = {_data: "data/picodata" if per_machine == 1 else "data/picodata/1"},
                    after = servers, ready = ["CMD-SHELL", "test -f /tmp/stroppy-init-done"],
                    ready_interval = seconds(10), ready_attempts = 100)
@@ -240,7 +260,7 @@ def _stand(i, env, workload):
         for pico in servers:
             items.append(link(db, pico))
     if i.haproxy:
-        proxy = role("proxy", size = "xs", mem = "highcpu", count = i.haproxy)
+        proxy = role("proxy", size = machines.size(i, "proxy", "xs"), mem = "highcpu", count = i.haproxy)
         haproxy = service("haproxy", on = proxy, image = "haproxy:3.0", ports = [5000],
                          files = lambda m: {_proxy_config: _haproxy(m, i, db, per_machine, total)},
                          ready = ["CMD", "bash", "-ec", "haproxy -c -f " + _proxy_config + "; exec 3<>/dev/tcp/127.0.0.1/5000"],
@@ -302,7 +322,7 @@ def _url(st, i):
 
 # The scripts the old catalog gave the picodata protocol; a workload refuses the others.
 picodata = struct(inputs = _inputs, scripts = ["tpcc/tx", "tpcb/tx", "tpch/tx", "tpcds", "simple", "execute_sql", "baseline", "banking"],
-                  driver = "picodata", stand = _stand, url = _url,
+                  driver = "picodata", stand = _stand, url = _url, rules = _rules,
                   # The run table's name of the stand: a CEL expression over the run's inputs.
                   subject = "'Picodata ' + inputs.version + ' · ×' + string(inputs.nodes) + (inputs.haproxy > 0 ? ' · HAProxy' : '')",
                   client = lambda items, i: [item for item in items if getattr(item, "key", "") == ("haproxy" if i.haproxy else "picodata")][0])

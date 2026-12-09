@@ -1310,6 +1310,48 @@ paths:
                 $ref: '#/components/schemas/PackFiles'
         default:
           $ref: '#/components/responses/Problem'
+  /api/v1/t/{slug}/packs/{owner}/{name}/{version}/texts:
+    get:
+      operationId: getPackTexts
+      tags:
+      - Packages
+      summary: 'A version''s words in a language: its own locale over its closure''s — a word the package
+        lacks comes from the first dependency, by address, that has it.'
+      parameters:
+      - $ref: '#/components/parameters/slug'
+      - name: owner
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: name
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: version
+        in: path
+        required: true
+        schema:
+          type: string
+          description: X.Y.Z or X.Y.Z-rc.N
+      - name: lang
+        in: query
+        required: true
+        schema:
+          type: string
+          enum:
+          - en
+          - ru
+      responses:
+        '200':
+          description: The words by key.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PackTexts'
+        default:
+          $ref: '#/components/responses/Problem'
   /api/v1/t/{slug}/packs/closures/{sha256}:
     get:
       operationId: getPackClosure
@@ -6898,6 +6940,15 @@ components:
           description: Every file of the version by path with its bytes.
           additionalProperties:
             $ref: '#/components/schemas/PackPublishFile'
+    PackTexts:
+      type: object
+      required:
+      - texts
+      properties:
+        texts:
+          type: object
+          additionalProperties:
+            type: string
     PackCheckRequest:
       type: object
       required:

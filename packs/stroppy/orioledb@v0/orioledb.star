@@ -4,6 +4,7 @@
 # exporter's queries and the initdb locale are this engine's.
 load("@test", "input")
 load("@stand", "role", "disk", "service", "host")
+load("stroppy/std@v0/machines.star", "machines")
 load("stroppy/postgres@v0/postgres.star",
      "plain_services", "proxy_services", "server_settings", "share", "clamp", "ceil_to",
      "huge_pages", "server_env", "ready", "server_args", "exporter_cmd", "replica_bootstrap",
@@ -56,11 +57,14 @@ replicas = input.int("replicas", min = 0, max = 8, default = 0)
 haproxy = input.int("haproxy", min = 0, max = 2, default = 0)
 main_buffers_mb = input.int("main_buffers_mb", min = 0, max = 4194304, default = 0)
 initdb_locale = input.string("initdb_locale", default = "C.UTF-8")
+# The -ubuntu flavour of a tag (glibc locales) instead of the Alpine one.
+ubuntu_base = input.bool("ubuntu_base", default = False)
 oriole_by_default = input.bool("default_table_access_method", default = True)
 init_sql = input.string("init_sql", default = "")
 tuning = input.choice("tuning", ["auto", "stock"], default = "auto")
 
-inputs = [image_tag, replicas, haproxy, main_buffers_mb, initdb_locale, oriole_by_default, init_sql, tuning]
+inputs = [image_tag, ubuntu_base, replicas, haproxy, main_buffers_mb, initdb_locale, oriole_by_default, init_sql, tuning] + \
+    machines.inputs(["db", "db_replica", "proxy"], disks = ["db", "db_replica"])
 
 def _max(a, b):
     return a if a > b else b
@@ -164,12 +168,13 @@ def oriole_settings(m, i, workload):
 def orioledb_engine(i, workload):
     settings = lambda m: oriole_settings(m, i, workload)
     return struct(
-        image = "orioledb/orioledb:" + i.image_tag,
+        image = "orioledb/orioledb:" + i.image_tag + ("-ubuntu" if i.ubuntu_base else ""),
         env = engine_env(i),
         init = lambda m: init_sql_text(i),
         exporter_cmd = exporter_cmd_of_engine(),
         exporter_files = lambda m: {queries_path: queries},
         settings = settings,
+        libraries = ["orioledb"],
         segment_mb = lambda m: int(settings(m)["orioledb.main_buffers"][:-2]) + int(settings(m)["orioledb.undo_buffers"][:-2]),
         text_version = str(pg_major(i.image_tag)),
         major = pg_major(i.image_tag),
@@ -181,12 +186,14 @@ def stand(i, env, workload):
     disk_type = env.disk_classes["ssd"] if "ssd" in env.disk_classes else "network-ssd"
     longest = workload.longest_step_s
     engine = orioledb_engine(i, workload)
-    db = role("db", count = 1, size = "m", mem = "standard", disks = [disk("data", gb = workload.data_gb, cls = "ssd", mount = "/data")])
-    db_replica = role("db_replica", count = i.replicas, size = "m", mem = "standard", disks = [disk("data", gb = workload.data_gb, cls = "ssd", mount = "/data")])
+    db = role("db", count = 1, size = machines.size(i, "db", "m"), mem = "standard",
+              disks = [disk("data", gb = machines.disk_gb(i, "db", workload.data_gb), cls = "ssd", mount = "/data")])
+    db_replica = role("db_replica", count = i.replicas, size = machines.size(i, "db_replica", "m"), mem = "standard",
+                      disks = [disk("data", gb = machines.disk_gb(i, "db_replica", workload.data_gb), cls = "ssd", mount = "/data")])
     services, primary, replica = plain_services(i, workload, disk_type, db, db_replica, engine)
     out = [db, db_replica] + services
     if i.haproxy > 0:
-        proxy = role("proxy", count = i.haproxy, size = "m", mem = "standard")
+        proxy = role("proxy", count = i.haproxy, size = machines.size(i, "proxy", "m"), mem = "standard")
         out += [proxy] + proxy_services(i, workload, primary, replica, db, db_replica, proxy, longest, False, False)
     out.append(host.sysctl(lambda m: {"vm.nr_hugepages": huge_pages(m, i, workload, engine.settings(m), engine.segment_mb(m), engine.major)}, on = db))
     if i.replicas > 0:

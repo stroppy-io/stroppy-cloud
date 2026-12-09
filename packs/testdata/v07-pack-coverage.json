@@ -36,7 +36,10 @@
     "stroppy/postgres-tpch@v0/tpch_cockroach",
     "stroppy/postgres-tpch@v0/tpch_full_cockroach",
     "stroppy/postgres-tpch@v0/tpch_power_cockroach",
-    "stroppy/postgres-tpch@v0/tpch_throughput_cockroach"
+    "stroppy/postgres-tpch@v0/tpch_throughput_cockroach",
+    "stroppy/postgres-tpch@v0/tpch_power_queries_cockroach",
+    "stroppy/postgres-tpch@v0/tpch_throughput_queries_cockroach",
+    "stroppy/postgres-tpch@v0/tpch_qualification_cockroach"
   ],
   "custom/cockroach/baseline": [
     "stroppy/custom@v0/baseline_cockroach"
@@ -413,7 +416,10 @@
     "stroppy/postgres-tpch@v0/tpch_full_mariadb",
     "stroppy/postgres-tpch@v0/tpch_mariadb",
     "stroppy/postgres-tpch@v0/tpch_power_mariadb",
-    "stroppy/postgres-tpch@v0/tpch_throughput_mariadb"
+    "stroppy/postgres-tpch@v0/tpch_throughput_mariadb",
+    "stroppy/postgres-tpch@v0/tpch_power_queries_mariadb",
+    "stroppy/postgres-tpch@v0/tpch_throughput_queries_mariadb",
+    "stroppy/postgres-tpch@v0/tpch_qualification_mariadb"
   ],
   "mysql/mysql/banking": [
     "stroppy/banking@v0/banking_mysql"
@@ -448,7 +454,10 @@
     "stroppy/postgres-tpch@v0/tpch_full_mysql",
     "stroppy/postgres-tpch@v0/tpch_mysql",
     "stroppy/postgres-tpch@v0/tpch_power_mysql",
-    "stroppy/postgres-tpch@v0/tpch_throughput_mysql"
+    "stroppy/postgres-tpch@v0/tpch_throughput_mysql",
+    "stroppy/postgres-tpch@v0/tpch_power_queries_mysql",
+    "stroppy/postgres-tpch@v0/tpch_throughput_queries_mysql",
+    "stroppy/postgres-tpch@v0/tpch_qualification_mysql"
   ],
   "noop/noop/banking": [
     "stroppy/noop@v0/banking"
@@ -528,7 +537,10 @@
     "stroppy/postgres-tpch@v0/tpch_full_orioledb",
     "stroppy/postgres-tpch@v0/tpch_orioledb",
     "stroppy/postgres-tpch@v0/tpch_power_orioledb",
-    "stroppy/postgres-tpch@v0/tpch_throughput_orioledb"
+    "stroppy/postgres-tpch@v0/tpch_throughput_orioledb",
+    "stroppy/postgres-tpch@v0/tpch_power_queries_orioledb",
+    "stroppy/postgres-tpch@v0/tpch_throughput_queries_orioledb",
+    "stroppy/postgres-tpch@v0/tpch_qualification_orioledb"
   ],
   "pg_noop/pg/banking": [
     "stroppy/pg-noop@v0/banking"
@@ -620,7 +632,10 @@
     "stroppy/postgres-tpch@v0/tpch",
     "stroppy/postgres-tpch@v0/tpch_full",
     "stroppy/postgres-tpch@v0/tpch_power",
-    "stroppy/postgres-tpch@v0/tpch_throughput"
+    "stroppy/postgres-tpch@v0/tpch_throughput",
+    "stroppy/postgres-tpch@v0/tpch_power_queries",
+    "stroppy/postgres-tpch@v0/tpch_throughput_queries",
+    "stroppy/postgres-tpch@v0/tpch_qualification"
   ],
   "warehousepg/pg/execute_sql": [
     "stroppy/execute-sql@v0/execute_sql_warehousepg"

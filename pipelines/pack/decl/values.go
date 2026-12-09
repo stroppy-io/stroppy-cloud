@@ -3,6 +3,8 @@ package decl
 import (
 	"errors"
 	"fmt"
+	"maps"
+	"slices"
 
 	"go.starlark.net/starlark"
 
@@ -40,6 +42,11 @@ const (
 	pickerRest  = "rest"
 	fieldName   = "name"
 	fieldMount  = "mount"
+	fieldCmd    = "cmd"
+	fieldArgs   = "args"
+	fieldDir    = "dir"
+	fieldImage  = "image"
+	fieldEnv    = "env"
 )
 
 // Errors of the stand values.
@@ -142,14 +149,9 @@ func InputsRecord(test *abi.Test, overrides map[string]starlark.Value) (starlark
 	}
 
 	for key, value := range overrides {
-		plain, err := builtins.Go(value)
+		plain, err := builtins.GoValue(value)
 		if err != nil {
-			dict, isDuration := builtins.AsDuration(value)
-			if !isDuration {
-				return nil, fmt.Errorf("input %q: %w", key, err)
-			}
-
-			plain = dict
+			return nil, fmt.Errorf("input %q: %w", key, err)
 		}
 
 		def[key] = plain
@@ -210,15 +212,15 @@ func StandFields(
 	fields := starlark.StringDict{}
 
 	for _, role := range stand.Roles {
-		fields[role.Key] = GroupValue(abi.TRole, role.Key, byRole[role.Key])
+		fields[role.Key] = roleValue(role, byRole[role.Key])
 	}
 
 	for _, s := range stand.Services {
-		fields[s.Key] = GroupValue(abi.TService, s.Key, SelectMachines(byRole, s.On))
+		fields[s.Key] = groupValue(abi.TService, s.Key, SelectMachines(byRole, s.On), serviceFields(s))
 	}
 
 	for _, j := range stand.Jobs {
-		fields[j.Key] = GroupValue(abi.TJob, j.Key, SelectMachines(byRole, j.On))
+		fields[j.Key] = groupValue(abi.TJob, j.Key, SelectMachines(byRole, j.On), jobFields(j))
 	}
 
 	for _, resource := range stand.Resources {
@@ -304,6 +306,95 @@ func indexedPicker(pick func(*starlark.Thread, int) (starlark.Value, error)) sta
 // GroupValue is a bound role, service or job: all(), first(), rest(),
 // count, and instances with ip, machine and port(n).
 func GroupValue(typ, key string, machines []starlark.Value) starlark.Value {
+	return groupValue(typ, key, machines, nil)
+}
+
+// roleValue is a role's group with what the role declared: its class, its
+// memory profile and whether it generates the load.
+func roleValue(role *abi.Role, machines []starlark.Value) starlark.Value {
+	return groupValue(abi.TRole, role.Key, machines, starlark.StringDict{
+		"size": starlark.String(role.Size), "mem": starlark.String(role.Mem), "generator": starlark.Bool(role.Load),
+	})
+}
+
+// serviceFields are what a service declared, readable on the bound stand.
+func serviceFields(svc *abi.Service) starlark.StringDict {
+	return starlark.StringDict{
+		fieldImage: starlark.String(svc.Image), "ports": intsValue(svc.Ports), fieldCmd: orNone(svc.Cmd),
+		"entrypoint": strsValue(svc.Entrypoint), fieldArgs: strsValue(svc.Args), fieldEnv: orNone(svc.Env),
+		"files": orNone(svc.Files), "ready": orNone(svc.Ready), "logs": starlark.String(svc.Logs),
+		"scrape": starlark.String(svc.Scrape), "restart": starlark.String(svc.Restart), "mounts": strDictValue(svc.Mounts),
+		"ulimits": intDictValue(svc.Ulimits), "shm_size_mb": starlark.MakeInt64(svc.ShmSizeMB),
+		"security_opt": strsValue(svc.SecurityOpt), "tls": tlsValue(svc.TLS),
+	}
+}
+
+// jobFields are what a job declared, readable on the bound stand.
+func jobFields(j *abi.Job) starlark.StringDict {
+	return starlark.StringDict{
+		fieldImage: starlark.String(j.Image), fieldCmd: orNone(j.Cmd), "entrypoint": strsValue(j.Entrypoint),
+		fieldArgs: strsValue(j.Args), fieldEnv: orNone(j.Env), "files": orNone(j.Files), "mounts": strDictValue(j.Mounts),
+		"ulimits":     intDictValue(j.Ulimits),
+		"shm_size_mb": starlark.MakeInt64(j.ShmSizeMB), "tls": tlsValue(j.TLS),
+	}
+}
+
+// tlsValue is a TLS membership as the code reads it, or None.
+func tlsValue(member abi.TLS) starlark.Value {
+	if member.IsZero() {
+		return starlark.None
+	}
+
+	return builtins.NewObject(abi.TTLS, "", starlark.StringDict{
+		"group": starlark.String(member.Group), fieldDir: starlark.String(member.Dir), "user": starlark.String(member.User),
+	}, nil, &member, abi.Position{})
+}
+
+func orNone(v starlark.Value) starlark.Value {
+	if v == nil {
+		return starlark.None
+	}
+
+	return v
+}
+
+func strsValue(items []string) starlark.Value {
+	out := make([]starlark.Value, len(items))
+	for i, item := range items {
+		out[i] = starlark.String(item)
+	}
+
+	return starlark.NewList(out)
+}
+
+func intsValue(items []int) starlark.Value {
+	out := make([]starlark.Value, len(items))
+	for i, item := range items {
+		out[i] = starlark.MakeInt(item)
+	}
+
+	return starlark.NewList(out)
+}
+
+func strDictValue(items map[string]string) starlark.Value {
+	out := starlark.NewDict(len(items))
+	for _, k := range slices.Sorted(maps.Keys(items)) {
+		_ = out.SetKey(starlark.String(k), starlark.String(items[k]))
+	}
+
+	return out
+}
+
+func intDictValue(items map[string]int64) starlark.Value {
+	out := starlark.NewDict(len(items))
+	for _, k := range slices.Sorted(maps.Keys(items)) {
+		_ = out.SetKey(starlark.String(k), starlark.MakeInt64(items[k]))
+	}
+
+	return out
+}
+
+func groupValue(typ, key string, machines []starlark.Value, declared starlark.StringDict) starlark.Value {
 	isRole := typ == abi.TRole
 
 	instances := make([]starlark.Value, 0, len(machines))
@@ -317,8 +408,9 @@ func GroupValue(typ, key string, machines []starlark.Value) starlark.Value {
 		instances = append(instances, instanceValue(machine))
 	}
 
-	self := builtins.NewObject(typ, key,
-		starlark.StringDict{"key": starlark.String(key), "count": starlark.MakeInt(len(instances))}, nil, nil, abi.Position{})
+	fields := starlark.StringDict{"key": starlark.String(key), "count": starlark.MakeInt(len(instances))}
+	maps.Copy(fields, declared)
+	self := builtins.NewObject(typ, key, fields, nil, nil, abi.Position{})
 	all := func(vs []starlark.Value) []starlark.Value { return vs }
 	head := func(vs []starlark.Value) []starlark.Value { return vs[:min(1, len(vs))] }
 	tail := func(vs []starlark.Value) []starlark.Value { return vs[min(1, len(vs)):] }

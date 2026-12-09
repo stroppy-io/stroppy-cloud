@@ -6,6 +6,7 @@
 load("@stand", "disk", "host", "link", "role", "service")
 load("@test", "input")
 load("cluster_scripts.star", "mariadb_galera_start", "mysql_group_start")
+load("stroppy/std@v0/machines.star", "machines")
 
 # doc: hub.docker.com/_/mysql, hub.docker.com/_/mariadb — env, conf.d,
 # docker-entrypoint-initdb.d
@@ -81,7 +82,7 @@ inputs = [
     proxysql,
     init_sql,
     tuning,
-]
+] + machines.inputs(["db", "db_replica", "proxy"], disks = ["db", "db_replica"])
 
 # -- Arithmetic of the auto profile (docs/tuning/mysql.md) --
 def _max(a, b):
@@ -754,8 +755,10 @@ def host_settings(where):
     ]
 
 def family_stand(i, env, workload, primary_count, maria, image, conf_text, init, maxscale_service = None):
-    db = role("db", count = primary_count, disks = [disk("data", gb = workload.data_gb, cls = "ssd", mount = "/data")])
-    db_replica = role("db_replica", count = i.replicas, disks = [disk("data", gb = workload.data_gb, cls = "ssd", mount = "/data")])
+    db = role("db", count = primary_count, size = machines.size(i, "db", "m"),
+              disks = [disk("data", gb = machines.disk_gb(i, "db", workload.data_gb), cls = "ssd", mount = "/data")])
+    db_replica = role("db_replica", count = i.replicas, size = machines.size(i, "db_replica", "m"),
+                      disks = [disk("data", gb = machines.disk_gb(i, "db_replica", workload.data_gb), cls = "ssd", mount = "/data")])
     if i.replication in ["group", "galera"]:
         out, members, selectors = cluster_services(i, env, workload, db, db_replica, primary_count, maria, image, conf_text, init)
     else:
@@ -766,7 +769,7 @@ def family_stand(i, env, workload, primary_count, maria, image, conf_text, init,
         if i.replicas > 0:
             out += host_settings(db_replica)
     if i.proxysql > 0 or maxscale_service != None:
-        proxy = role("proxy", count = i.proxysql if i.proxysql > 0 else 1)
+        proxy = role("proxy", count = i.proxysql if i.proxysql > 0 else 1, size = machines.size(i, "proxy", "m"))
         router = (maxscale_service(i, members, selectors, proxy) if maxscale_service != None else proxy_service(i, workload, members, selectors, selectors[:primary_count], proxy, maria))
         out += [proxy, router] + [link(router, member) for member in members]
     return out

@@ -83,5 +83,9 @@
   "texts.stand": "{subject}",
   "texts.workload": "{workload}",
   "columns.subject": "Subject",
-  "columns.workload": "Load"
+  "columns.workload": "Load",
+  "inputs.probe_query": "Probe query",
+  "hints.probe_query": "Runs once before the workload through its driver: the DSN works and the database answers.",
+  "inputs.truncate_before_run": "Let the workload drop its tables",
+  "hints.truncate_before_run": "Off: the database is not ours, the workload skips drop_schema."
 }

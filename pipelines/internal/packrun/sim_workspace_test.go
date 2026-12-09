@@ -253,3 +253,64 @@ def stand(i, env):
 	require.NoError(t, err)
 	require.Equal(t, os.FileMode(0o600), info.Mode().Perm())
 }
+
+// A TLS group: the node's service gets ca.crt, node.crt and node.key, the
+// client job ca.crt and client.root.*; the private keys stay in the
+// machine's workspace and only their paths reach the container spec.
+func TestSimulatedTLSMounts(t *testing.T) {
+	t.Setenv(machine.EnvWorkspace, t.TempDir())
+	stand := `
+def stand(i, env):
+    db = role("db", size = "s")
+    svc = service("svc", on=db, image="ghcr.io/stroppy-io/svc:1", tls=tls("cluster", "/certs"))
+    init = job("init", on=db, image="ghcr.io/stroppy-io/svc:1", cmd=["true"], after=[svc], tls=tls("cluster", "/certs", user="root"))
+    return [db, svc, init]
+`
+	s, in := workspaceSim(t, mountClosure("0.1.0", mountModule(stand)))
+	pipelinetest.Handle1(s.w, activities.NameTLSAuthority,
+		func(_ workflow.Context, group string) (activities.TLSAuthority, error) {
+			return activities.TLSEnsureAuthority(t.Context(), group)
+		})
+	pipelinetest.Handle1(s.w, activities.NameTLSKey,
+		func(_ workflow.Context, req activities.TLSKeyRequest) (activities.TLSKey, error) {
+			return activities.TLSEnsureKey(t.Context(), req)
+		})
+	pipelinetest.Handle1(s.w, activities.NameTLSSign,
+		func(_ workflow.Context, req activities.TLSSignRequest) (activities.TLSCertificate, error) {
+			return activities.TLSSign(t.Context(), req)
+		})
+
+	declared := map[string]string{}
+	s.w.OnDeclare(func(resource pipelinetest.Resource) {
+		if strings.HasSuffix(string(resource.Ref), "-db-1-svc") {
+			declared["-db-1-svc"] = string(resource.Spec)
+		}
+	})
+	pipelinetest.Handle1(s.w, "docker.job", func(_ workflow.Context, job dockerlib.JobSpec) (dockerlib.JobReport, error) {
+		if strings.HasSuffix(job.Name, "-db-1-init") {
+			spec, err := json.Marshal(job)
+			declared["-db-1-init"] = string(spec)
+
+			return dockerlib.JobReport{}, err
+		}
+
+		return dockerlib.JobReport{}, nil
+	})
+
+	result, err := s.execute(t, in, nil)
+	require.NoError(t, err)
+	require.Nil(t, result.Failure, "%+v", result.Failure)
+	for _, file := range []string{"/certs/ca.crt", "/certs/node.crt", "/certs/node.key"} {
+		require.Contains(t, declared["-db-1-svc"], file)
+	}
+	for _, file := range []string{"/certs/ca.crt", "/certs/client.root.crt", "/certs/client.root.key"} {
+		require.Contains(t, declared["-db-1-init"], file)
+	}
+	for _, spec := range declared {
+		require.NotContains(t, spec, "PRIVATE KEY")
+	}
+	key := filepath.Join(machine.Workspace(), "tls", "cluster", "node.key")
+	info, err := os.Stat(key)
+	require.NoError(t, err)
+	require.Equal(t, os.FileMode(0o600), info.Mode().Perm())
+}

@@ -3,7 +3,7 @@
 # pg-noop, the PostgreSQL-protocol server that measures the driver side
 # against io_uring: a different database and a different measurement.
 load("@test", "input")
-load("stroppy/std@v0/workload.star", "benchmark", "tps", "validation_steps", "inject_inputs", "inject_parameters")
+load("stroppy/std@v0/workload.star", "benchmark", "tps", "validation_steps", "inject_inputs", "inject_parameters", "sql_sections")
 
 # The scripts the old catalog gave the noop protocol; a workload refuses the others.
 scripts = ["tpcc/tx", "tpcc/procs", "tpcb/tx", "tpcb/procs", "tpch/tx", "tpcds", "simple", "execute_sql", "baseline", "banking", "banking/inject"]
@@ -22,14 +22,6 @@ noop = struct(inputs = [], scripts = scripts, driver = "noop", stand = stand, cl
 
 # The noop driver writes nothing it could read back: the steps that validate
 # what the load wrote are skipped, as the old compiler did.
-
-# Stroppy reads SQL by its `--= section` markers; a body without one runs as
-# a single inline section.
-def sql_text(body):
-    for line in body.splitlines():
-        if line.strip().startswith("--="):
-            return body
-    return "--= inline\n" + body
 
 # -- Inputs beyond the shared schedule --
 warehouses  = input.int("warehouses", min = 1, max = 10000, default = 1)     # TPC-C
@@ -59,7 +51,7 @@ simple     = benchmark("simple", noop, "simple", [], lambda i: 0, lambda i: {})
 baseline   = benchmark("baseline", noop, "baseline", [rows, b_workers], lambda i: 0,
                        lambda i: {"rows": i.rows, "load-workers": i.load_workers})
 execute_sql = benchmark("execute_sql", noop, "execute_sql", [sql_body], lambda i: 0,
-                        lambda i: {"sql-body": sql_text(i.sql_body)})
+                        lambda i: {"sql-body": sql_sections(i.sql_body)})
 # One invocation, as the old noop run: there is nothing to load before the transfers.
 banking    = benchmark("banking", noop, "banking", [accounts], lambda i: 0,
                        params("banking", lambda i: {"accounts": i.accounts}), headline = tps)

@@ -43,7 +43,7 @@ func TestV07PackCoverage(t *testing.T) {
 		}
 	}
 
-	require.Len(t, addresses, 247)
+	require.Len(t, addresses, 262)
 
 	for _, path := range slices.Sorted(maps.Keys(expected)) {
 		t.Run(path, func(t *testing.T) {
@@ -60,9 +60,13 @@ func TestV07PackCoverage(t *testing.T) {
 			report, err := h.Evaluate(t.Context(), resolved.Closure, pkg)
 			require.NoError(t, err)
 
+			var errors []string
 			for _, diagnostic := range report.Diagnostics {
-				require.NotEqual(t, check.SevError, diagnostic.Severity, "%+v", diagnostic)
+				if diagnostic.Severity == check.SevError {
+					errors = append(errors, diagnostic.String())
+				}
 			}
+			require.Empty(t, errors, "the package publishes without errors")
 
 			actual := make([]string, 0, len(report.Tests))
 			for _, test := range report.Tests {

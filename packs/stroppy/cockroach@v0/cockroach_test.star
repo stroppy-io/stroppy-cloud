@@ -21,7 +21,7 @@ def test_single_node_client():
     t.eq(len(st.db.all()), 1)
     db = st.db.first()
     t.eq(db.disk("data").gb, 1000.0)
-    t.eq(cockroach.url(st, struct(haproxy = 0)), "postgresql://root@%s:26257/defaultdb?sslmode=disable" % db.ip)
+    t.eq(cockroach.url(st, struct(haproxy = 0, secure = False)), "postgresql://root@%s:26257/defaultdb?sslmode=disable" % db.ip)
 
 def test_five_nodes_share_replicated_data_and_use_proxy():
     st = t.stand(_fixture, inputs = {"nodes": 5, "haproxy": 2})
@@ -29,4 +29,4 @@ def test_five_nodes_share_replicated_data_and_use_proxy():
     t.eq(len(st.proxy.all()), 2)
     for db in st.db.all():
         t.eq(db.disk("data").gb, 600.0)
-    t.eq(cockroach.url(st, struct(haproxy = 2)), "postgresql://root@%s:26257/defaultdb?sslmode=disable" % st.proxy.first().ip)
+    t.eq(cockroach.url(st, struct(haproxy = 2, secure = False)), "postgresql://root@%s:26257/defaultdb?sslmode=disable" % st.proxy.first().ip)

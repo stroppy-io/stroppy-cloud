@@ -73,6 +73,7 @@ func inputBuiltin(kind string, build fieldOf) body {
 		}
 
 		input.Pos = pos(thread)
+		input.Owner = builtins.Owner(thread)
 
 		return obj(abi.TInput, name, args, input, thread), nil
 	}
@@ -175,7 +176,7 @@ func schemaValues(value starlark.Value) ([]*schemapb.Value, error) {
 }
 
 func schemaValue(value starlark.Value) (*schemapb.Value, error) {
-	plain, err := builtins.Go(value)
+	plain, err := builtins.GoValue(value)
 	if err != nil {
 		return nil, err
 	}
@@ -649,14 +650,9 @@ func Defaults(test *abi.Test) (map[string]any, error) {
 			continue
 		}
 
-		value, err := builtins.Go(input.Def)
+		value, err := builtins.GoValue(input.Def)
 		if err != nil {
-			d, isDuration := builtins.AsDuration(input.Def)
-			if !isDuration {
-				return nil, fmt.Errorf("input %q: default: %w", input.Key, err)
-			}
-
-			value = d
+			return nil, fmt.Errorf("input %q: default: %w", input.Key, err)
 		}
 
 		out[input.Key] = value

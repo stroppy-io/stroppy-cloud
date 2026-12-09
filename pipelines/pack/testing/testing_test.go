@@ -237,6 +237,23 @@ func TestRunWindows(t *testing.T) {
 	windows, err := call(t, thread, "run", starlark.String("test"), g["ok"], starlark.String("ctx"), fake)
 	require.NoError(t, err)
 	require.JSONEq(t, `[{"step": "measure", "name": "vus8"}, {"step": "measure", "name": "vus16"}]`, windows.String())
+	calls, err := call(t, thread, "calls", starlark.String("ctx"), fake, starlark.String("kind"), starlark.String("container"))
+	require.NoError(t, err)
+	list, isList := builtins.AsList(calls)
+	require.True(t, isList)
+	require.Equal(t, 2, list.Len(), "a call per run")
+	var names []starlark.Value
+	for i := range list.Len() {
+		switch item := list.Index(i).(type) {
+		case *starlark.Dict:
+			name, _, err := item.Get(starlark.String("name"))
+			require.NoError(t, err)
+			names = append(names, name)
+		default:
+			t.Fatalf("a call is a dict, got %s", item.Type())
+		}
+	}
+	require.Equal(t, []starlark.Value{starlark.String("vus8"), starlark.String("vus16")}, names, "the calls' own arguments")
 	fake, err = call(t, thread, "fake_ctx")
 	require.NoError(t, err)
 	_, err = call(t, thread, "run", starlark.String("test"), g["bad"], starlark.String("ctx"), fake)

@@ -447,7 +447,17 @@ func StringDictOf(value starlark.Value) (map[string]string, error) {
 
 // Go converts a plain Starlark value (dict, list, str, int, float, bool,
 // None) to its Go form for JSON; objects and durations are not plain.
-func Go(value starlark.Value) (any, error) {
+func Go(value starlark.Value) (any, error) { return toGo(value, false) }
+
+// GoValue is Go for an input's value: a duration, at any depth, is a
+// time.Duration, the form the launch form's schema takes.
+func GoValue(value starlark.Value) (any, error) { return toGo(value, true) }
+
+func toGo(value starlark.Value, durations bool) (any, error) {
+	if d, isDuration := value.(*Duration); isDuration && durations {
+		return d.D, nil
+	}
+
 	switch val := value.(type) {
 	case nil, starlark.NoneType:
 		return goNone, nil
@@ -460,11 +470,11 @@ func Go(value starlark.Value) (any, error) {
 	case starlark.String:
 		return string(val), nil
 	case *starlark.List:
-		return goSequence(val.Len(), val.Index)
+		return goSequence(val.Len(), val.Index, durations)
 	case starlark.Tuple:
-		return goSequence(val.Len(), val.Index)
+		return goSequence(val.Len(), val.Index, durations)
 	case *starlark.Dict:
-		return goDict(val)
+		return goDict(val, durations)
 	}
 
 	return nil, fmt.Errorf("got %s, %w", value.Type(), errWantPlain)
@@ -480,11 +490,11 @@ func goInt(val starlark.Int) any {
 }
 
 // goSequence converts every element of a list or a tuple.
-func goSequence(length int, at func(int) starlark.Value) ([]any, error) {
+func goSequence(length int, at func(int) starlark.Value, durations bool) ([]any, error) {
 	out := []any{}
 
 	for i := range length {
-		e, err := Go(at(i))
+		e, err := toGo(at(i), durations)
 		if err != nil {
 			return nil, err
 		}
@@ -496,7 +506,7 @@ func goSequence(length int, at func(int) starlark.Value) ([]any, error) {
 }
 
 // goDict converts a dict with string keys.
-func goDict(val *starlark.Dict) (map[string]any, error) {
+func goDict(val *starlark.Dict, durations bool) (map[string]any, error) {
 	out := map[string]any{}
 
 	for _, item := range val.Items() {
@@ -505,7 +515,7 @@ func goDict(val *starlark.Dict) (map[string]any, error) {
 			return nil, fmt.Errorf("dict key: got %s, %w", item[0].Type(), errWantStr)
 		}
 
-		e, err := Go(item[1])
+		e, err := toGo(item[1], durations)
 		if err != nil {
 			return nil, err
 		}

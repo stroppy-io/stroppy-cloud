@@ -5,8 +5,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
@@ -78,6 +80,8 @@ func (h *Host) Evaluate(ctx context.Context, closure Closure, pkg version.Module
 
 	locales, diags := readLocales(manifest, mod.Files)
 	res.Diagnostics = append(res.Diagnostics, diags...)
+	locales = h.closureTexts(ctx, closure, pkg, locales)
+	h.manifest = manifest
 
 	sources := starlarkSources(mod.Files)
 
@@ -92,6 +96,8 @@ func (h *Host) Evaluate(ctx context.Context, closure Closure, pkg version.Module
 		test  *abi.Test
 		stand *abi.Stand
 	}
+
+	words := h.places(ctx, closure, pkg, manifest)
 
 	all := make([]prepared, 0, len(tests))
 	for _, test := range tests {
@@ -113,7 +119,7 @@ func (h *Host) Evaluate(ctx context.Context, closure Closure, pkg version.Module
 
 		res.Diagnostics = append(res.Diagnostics, check.Run(ctx, check.Input{
 			Test: own.test, PackageTests: tests, PackageStands: others, Sources: sources, Locales: locales,
-			Stand: own.stand, PreRelease: own.test.Pack.PreRelease(), LogsQL: h.LogsQL,
+			Stand: own.stand, PreRelease: own.test.Pack.PreRelease(), LogsQL: h.LogsQL, OwnerWords: words,
 		})...)
 	}
 
@@ -191,6 +197,80 @@ func (h *Host) evalPack(
 	h.manifest = manifest
 
 	return manifest, true
+}
+
+// places gives the words of every package of the closure by its place
+// (owner/name@version): the package's own as it wrote them, and each
+// dependency's.
+func (h *Host) places(
+	ctx context.Context, closure Closure, pkg version.Module, manifest *abi.Manifest,
+) func(string) map[string]map[string]string {
+	cache := map[string]map[string]map[string]string{}
+	if mod := closure[pkg.String()]; mod != nil {
+		cache[placeOf(pkg, mod.Version.String())], _ = readLocales(manifest, mod.Files)
+	}
+
+	return func(at string) map[string]map[string]string {
+		if words, known := cache[at]; known {
+			return words
+		}
+
+		cache[at] = nil
+
+		for _, addr := range slices.Sorted(maps.Keys(closure)) {
+			dep, err := version.ParseModule(addr)
+			if err != nil || placeOf(dep, closure[addr].Version.String()) != at {
+				continue
+			}
+
+			if theirs, ok := h.evalPack(ctx, closure, dep, &EvalResult{}); ok {
+				cache[at], _ = readLocales(theirs, closure[addr].Files)
+			}
+
+			break
+		}
+
+		return cache[at]
+	}
+}
+
+// placeOf is where a package's version lives: owner/name@version.
+func placeOf(pkg version.Module, ver string) string {
+	return pkg.Path() + "@" + ver
+}
+
+// closureTexts are the package's texts over its dependencies': a text the
+// package lacks comes from the first dependency, by address, that has it.
+// A dependency's own locales were checked when it was published.
+func (h *Host) closureTexts(
+	ctx context.Context, closure Closure, pkg version.Module, own map[string]map[string]string,
+) map[string]map[string]string {
+	for _, addr := range slices.Sorted(maps.Keys(closure)) {
+		dep, err := version.ParseModule(addr)
+		if err != nil || dep == pkg {
+			continue
+		}
+
+		manifest, ok := h.evalPack(ctx, closure, dep, &EvalResult{})
+		if !ok {
+			continue
+		}
+
+		texts, _ := readLocales(manifest, closure[addr].Files)
+		for lang, theirs := range texts {
+			if own[lang] == nil {
+				continue
+			}
+
+			for key, text := range theirs {
+				if _, has := own[lang][key]; !has {
+					own[lang][key] = text
+				}
+			}
+		}
+	}
+
+	return own
 }
 
 // checkManifest requires the manifest to be valid and to name the package.

@@ -6,5 +6,7 @@
   "inputs.initdb_locale": "Локаль initdb",
   "inputs.default_table_access_method": "OrioleDB как метод доступа к таблицам по умолчанию",
   "inputs.init_sql": "Начальный SQL",
-  "inputs.tuning": "Тюнинг"
+  "inputs.tuning": "Тюнинг",
+  "inputs.ubuntu_base": "Образ на Ubuntu",
+  "hints.ubuntu_base": "Вариант тега -ubuntu с локалями glibc вместо Alpine."
 }

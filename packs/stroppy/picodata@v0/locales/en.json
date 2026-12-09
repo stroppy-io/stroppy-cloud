@@ -1,0 +1,23 @@
+{
+  "hints.haproxy": "The proxy spreads the clients over every instance; without it they all reach the first one.",
+  "hints.memtx_memory_mb": "0 sizes it from the machine under tuning auto.",
+  "hints.sql_motion_row_max": "0 keeps the tuned value; under auto tuning TPC-H takes the rows of its largest table.",
+  "hints.sql_runtime_concurrency_max": "0 keeps the tuned value. Picodata 26.1 and later.",
+  "hints.sql_vdbe_opcode_max": "0 keeps the server's own.",
+  "hints.tiers": "Empty: one tier over all the machines.",
+  "inputs.default_bucket_count": "Default bucket count",
+  "inputs.haproxy": "HAProxy nodes",
+  "inputs.instances_per_machine": "Instances per machine",
+  "inputs.memtx_memory_mb": "In-memory engine size",
+  "inputs.nodes": "Machines",
+  "inputs.replication_factor": "Replication factor",
+  "inputs.sql_motion_row_max": "Motion row limit per query",
+  "inputs.sql_runtime_concurrency_max": "SQL queries at once per instance",
+  "inputs.sql_storage_cache_count_max": "Plan cache entries",
+  "inputs.sql_storage_cache_size_max_mb": "Plan cache size",
+  "inputs.sql_vdbe_opcode_max": "SQL instruction limit",
+  "inputs.tiers": "Tiers",
+  "inputs.tuning": "Tuning",
+  "inputs.version": "Picodata version",
+  "rules.picodata_concurrency_since_26_1": "Picodata 25.3 has no concurrency limit"
+}

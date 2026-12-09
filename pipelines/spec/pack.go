@@ -316,7 +316,10 @@ type Row struct {
 
 // FileRef is a saved run file in the artifacts.
 type FileRef struct {
-	Key    string `json:"key"`
+	Key string `json:"key"`
+	// Run is the name of the window the file was saved in: a step that
+	// runs several times saves a file per run.
+	Run    string `json:"run,omitempty"`
 	Name   string `json:"name"`
 	SHA256 string `json:"sha256"`
 	Size   int64  `json:"size"`

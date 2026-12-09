@@ -1,23 +1,26 @@
 # Shared declaration for a Stroppy invocation on an engine's stand. Dataset
 # size and script-specific flags belong to the workload, not the engine.
-load("@test", "test", "input", "step", "measure", "file", "failure", "rank", "hw_class", "minutes", "seconds", "at")
+load("@test", "test", "input", "step", "measure", "file", "failure", "rank", "hw_class", "minutes", "seconds", "at", "rule")
 load("@stand", "role", "link")
 load("@source", "cel", "metric")
 load("@ui", "pages", "section", "grid", "stat", "sparkline", "chart")
 load("pages.star", "cols")
 load("stroppy.star", "stroppy", "OUT", "REPORT")
+load("runs.star", "runs")
+load("scripts.star", "scripts")
 
 STROPPY = stroppy.release("6.6.0")
 
 runner_size = input.size("runner_size", default = "m")
-warmup = input.duration("warmup", min = seconds(0), default = seconds(0))
-duration = input.duration("duration", min = seconds(1), default = minutes(1))
-vus = input.int("vus", min = 1, max = 4096, default = 8)
 load_workers = input.int("load_workers", min = 0, max = 1024, default = 1)
-step_warmup = step("warmup", expected = lambda i: i.warmup)
-step_measure = step("measure", expected = lambda i: i.duration, progress = STROPPY.progress)
-step_schedule = step("measure", progress = STROPPY.progress)
+# The windows of a run: its warm-up wait, its load and its measurement;
+# each run of `runs` has its own, named after it.
+step_warmup = step("warmup")
+step_measure = step("measure", progress = STROPPY.progress)
 step_load = step("load", progress = STROPPY.progress)
+step_baseline = step("baseline")
+# A brought database answers its probe query before any run.
+step_probe = step("probe")
 
 # banking/inject: a Macavity fault armed inside the transfers. The server
 # needs the Macavity extension; a workload names the fault with these inputs.
@@ -99,7 +102,10 @@ def latency(key, quantile):
 
 latencies = [(latency("latency_p50_ms", 0.5), "p50", 0.5), (latency("latency_p95_ms", 0.95), "p95", 0.95), (latency("latency_p99_ms", 0.99), "p99", 0.99)]
 report = file("report", kind = "json", schema = STROPPY.report_schema)
+# The deferred deliveries a strict TPC-C run records, one JSON line each.
+delivery = file("delivery", kind = "text")
 runner_failed = failure("stroppy_failed")
+probe_failed = failure("probe_failed")       # cause = the probe's container result
 report_missing = failure("report_missing", params = ["error"])
 report_invalid = failure("report_invalid")
 
@@ -211,6 +217,8 @@ def validation_steps(script):
 # sql_sections: stroppy reads SQL by its `--= section` markers; a body
 # without one runs as a single inline section, as the old config writer did.
 def sql_sections(body):
+    if body.strip() == "":
+        return None     # the SQL comes from a file of stroppy's instead
     for line in body.splitlines():
         if line.strip().startswith("--="):
             return body
@@ -222,32 +230,96 @@ def _score(data, kind, key):
             return payload["data"].get(key, 0)
     return 0
 
-def _run(ctx, i, st, engine, script, parameters, score, scheduled, options):
-    if i.warmup.seconds > 0:
-        ctx.sleep(i.warmup, step = step_warmup)
-    params = dict(parameters(i))
+def _dialect(i, engine, script, params):
     # An engine whose server needs a dialect of a script carries the rule:
     # `dialects` is a dict script -> dialect, or a function of the inputs that
     # returns one. A dialect the workload names itself wins.
     dialects = getattr(engine, "dialects", {})
     if not hasattr(dialects, "keys"):
         dialects = dialects(i)
-    if script in dialects and "sql-dialect" not in params:
+    if script in dialects and "sql-dialect" not in params and "sql-file" not in params:
         params["sql-dialect"] = dialects[script]
-    args = STROPPY.args(script, engine.driver, engine.url(st, i), params,
-                        duration = None if scheduled else i.duration, vus = None if scheduled else i.vus)
+
+def _baseline(ctx, i, st):
+    """`stroppy baseline` on the runner: the stroppy ceiling a database run
+    can never exceed; its JSON report is a file of the run."""
+    result = ctx.container(st.runner.first(), STROPPY.image, args = runs.baseline_args(i.machine_baseline), step = step_baseline)
+    data = json.decode(result.stdout, default = None) if result.ok else None
+    if type(data) != "dict":
+        ctx.fail(runs.baseline_failed, cause = result)
+    ctx.save(runs.baseline_report, data)
+
+def _run(ctx, i, st, engine, script, parameters, score, scheduled, options):
+    if i.machine_baseline["enabled"]:
+        _baseline(ctx, i, st)
+    params = dict(parameters(i))
+    params.update(options.fields.params(i))
+    _dialect(i, engine, script, params)
+    delivery_path = None
+    if "delivery-results" in params:
+        delivery_path = OUT + "/" + params["delivery-results"]
+        params["delivery-results"] = delivery_path
+    connection = getattr(i, "connection", None)
+    url = runs.url_with(engine.url(st, i), connection)
     runner = st.runner.first()
     # An engine bound to a managed YDB database names its resource; stroppy
     # then runs with the provider's IAM credentials for it.
     managed = getattr(engine, "managed_ydb", None)
     run_args = {"managed_ydb": managed} if managed != None else {}
-    if options.measure_from != None:
-        # One invocation loads and measures: the measure window opens when
-        # stroppy announces its workload step.
-        windows = [step_load, at(STROPPY.step_started(options.measure_from), step_measure)]
-    else:
-        windows = step_schedule if scheduled else step_measure
-    result = ctx.container(runner, STROPPY.image, args = args, out = OUT, step = windows, **run_args)
+    # An engine whose clients authenticate with a certificate of the run's
+    # TLS group names the client's membership.
+    client_tls = getattr(engine, "client_tls", None)
+    if client_tls != None and client_tls(i) != None:
+        run_args["tls"] = client_tls(i)
+    peak = max_number(runs.peak_vus(i), i.load_workers if hasattr(i, "load_workers") else 0)
+    driver = runs.driver_args(i, engine, st, peak, getattr(i, "tuning", "stock") == "auto")
+    owns = options.owns_schedule(i) if options.owns_schedule != None else False
+    # The steps an engine keeps from every run, of those the script has.
+    kept = [s for s in getattr(engine, "kept_steps", lambda i: [])(i) if s in scripts.steps(script)]
+    probe = getattr(engine, "probe_sql", None)
+    if probe != None:
+        _probe(ctx, i, runner, engine, url, driver, probe(i), run_args)
+    for run in i.runs:
+        if run["warmup"].seconds > 0:
+            ctx.sleep(run["warmup"], step = step_warmup, name = run["name"])
+        args = STROPPY.args(script, engine.driver, url, params) + driver + runs.scenario_args(run, owns, kept)
+        files = {}
+        config = runs.config_file(run, connection)
+        if config != None:
+            args += ["-f", runs.CONFIG_FILE]
+            files[runs.CONFIG_FILE] = json.encode(config)
+        if connection != None and connection.get("ca_cert") != None:
+            files[runs.CA_FILE] = connection["ca_cert"]
+        planned = run["duration"]
+        if options.measure_from != None:
+            # One invocation loads and measures: the measure window opens when
+            # stroppy announces its workload step.
+            windows = [step_load, at(STROPPY.step_started(options.measure_from), step_measure, expected = planned)]
+            planned = None
+        else:
+            windows = step_measure
+        result = ctx.container(runner, STROPPY.image, args = args, out = OUT, files = files, step = windows,
+                               name = run["name"], expected = planned,
+                               timeout = runs.run_bound(run, options.data(i)), **run_args)
+        _collect(ctx, result, runner, script, score, options, run)
+        if delivery_path != None:
+            deliveries = ctx.file.read(runner, delivery_path)
+            if deliveries.ok:
+                ctx.save(delivery, deliveries.text)
+
+def _probe(ctx, i, runner, engine, url, driver, sql, run_args):
+    """One execution of the probe query through the engine's driver."""
+    args = STROPPY.args("execute_sql", engine.driver, url, {"sql-body": sql_sections(sql)}) + driver + [
+        "--executor", runs.SHARED_ITERATIONS, "--vus", "1", "--iterations", "1"]
+    result = ctx.container(runner, STROPPY.image, args = args, out = OUT, step = step_probe, **run_args)
+    # stroppy exits 0 on a failed query; its report tells: completed, or
+    # completed_with_errors.
+    read = ctx.file.read(runner, result.out + REPORT) if result.ok and result.out else None
+    data = json.decode(read.text, default = None) if read != None and read.ok else None
+    if type(data) != "dict" or data.get("status") != "completed":
+        ctx.fail(probe_failed, cause = result)
+
+def _collect(ctx, result, runner, script, score, options, run):
     read = ctx.file.read(runner, result.out + REPORT) if result.out else None
     if read == None or not read.ok:
         if not result.ok:
@@ -269,8 +341,14 @@ def _run(ctx, i, st, engine, script, parameters, score, scheduled, options):
     ctx.record(values)
     if not result.ok:
         ctx.fail(runner_failed, cause = result)
+    if options.after_run != None:
+        options.after_run(ctx, data)
+    metrics, e = data["metrics"], data["errors"]
+    runs.check_thresholds(ctx, run, values.get(latencies[2][0]),
+                          metrics.get("iterations_total", {}).get("total", 0), e.get("failed_iterations", 0))
 
-# benchmark is a test of one Stroppy invocation on an engine's stand.
+# benchmark is a test of stroppy runs of one script on an engine's stand:
+# the runs of `runs`, one after another, each a window named after it.
 #   headline: the measure the row and the rank lead with (the score's, else qps).
 #   query_set: the run times a query set per statement; a complete single-stream
 #     pass is recorded as query_geomean_ms and query_total_seconds.
@@ -280,27 +358,54 @@ def _run(ctx, i, st, engine, script, parameters, score, scheduled, options):
 #     workload reports.
 #   can_start(st, i): the package's own refusal before anything is bound;
 #     refusals names what it may refuse with.
-#   vus_input: the engine's own count of virtual users, when the shared
-#     default does not fit it.
+#   vus_default, vus_max: the virtual users of a run, when the shared
+#     default and bound do not fit the engine.
+#   owns_schedule(i): the workload's mode fixes its workers and iterations
+#     (a named TPC-H mode): its runs pass no VUs or iterations.
 #   load_cell: the run table's load cell of this script (a widget); by
 #     default the script's name.
+#   more_measures, alerts, more_failures: the test's own beyond the shared.
+#   page: pages(...) arguments over the shared row and results.
+#   after_run(ctx, data): the test's own checks of a run's report.
+#   mode: the script's named mode the test runs, which fixes the script
+#     fields it takes (scripts.star).
 def benchmark(key, engine, script, inputs, data, parameters, scale = None,
               analytics = False, scheduled = False, score = None, workers = None, rules = [],
               headline = None, query_set = False, measure_from = None, extra = None,
-              can_start = None, refusals = None, vus_input = None, load_cell = None):
+              can_start = None, refusals = None, vus_default = 8, vus_max = 4096, load_cell = None,
+              owns_schedule = None, more_measures = [], alerts = [], more_failures = [], page = None,
+              after_run = None, mode = None):
     if script not in engine.scripts:
         fail("engine does not support " + script)
-    if not scheduled:
-        inputs = inputs + [duration]
-    if not scheduled or workers == None:
-        inputs = inputs + [vus if vus_input == None else vus_input]
-    options = struct(query_set = query_set, extra = extra, measure_from = measure_from, data = data)
+    client_inputs = [runs.runs_input(vus_default, vus_max, scheduled, scripts.steps(script, mode)),
+                     runs.driver, runs.machine_baseline]
+    if getattr(engine, "managed_ydb", None) != None:
+        # The platform hands stroppy the managed database's own config file
+        # with the provider's credentials: no seed file beside it, no
+        # connection options of its own.
+        rules = rules + [rule("root.runs.all(r, !('seed' in r) || r.seed == null)", "managed_ydb_seed")]
+    else:
+        connection = runs.connection_input(engine.driver)
+        if connection != None:
+            client_inputs.append(connection)
+    # The script's own fields the test leaves to the shared declaration.
+    fields = scripts.fields(script, engine.driver, mode, taken = [x.key for x in engine.inputs + inputs])
+    inputs = inputs + fields.inputs
+    rules = rules + fields.rules + getattr(engine, "rules", [])
+    options = struct(query_set = query_set, extra = extra, measure_from = measure_from, data = data,
+                     owns_schedule = owns_schedule, after_run = after_run, fields = fields)
 
     def stand(i, env):
         runner = role("runner", size = i.runner_size, mem = "highcpu", generator = True)
         raw = data(i)
         disk = -int(-(raw * 3 + 2) // 1) if raw > 0 else 1
-        concurrent = workers(i) if workers != None else i.vus
+        concurrent = workers(i) if workers != None else runs.peak_vus(i)
+        longest = 0
+        bound = 0
+        for r in i.runs:
+            if r["duration"] != None:
+                longest = max_number(longest, int(r["duration"].seconds))
+            bound = max_number(bound, int(runs.run_bound(r, raw).seconds))
         items = engine.stand(i, env, struct(
             script = script,
             data_gb = disk,
@@ -308,8 +413,8 @@ def benchmark(key, engine, script, inputs, data, parameters, scale = None,
             vus = concurrent,
             load_workers = i.load_workers if hasattr(i, "load_workers") and i.load_workers > 0 else concurrent,
             analytics = analytics,
-            longest_step_s = 0 if scheduled else int(i.duration.seconds),
-            segment_bound_s = 86400 if scheduled else int(1800 + i.warmup.seconds + 1.5 * i.duration.seconds + 180 * raw),
+            longest_step_s = longest,
+            segment_bound_s = bound,
             runner = runner,
         ))
         client = engine.client(items, i)
@@ -326,10 +431,11 @@ def benchmark(key, engine, script, inputs, data, parameters, scale = None,
         measures += [query_geomean, query_total]
     if extra != None:
         measures += extra.measures
-    if measure_from != None:
-        steps = [step_load, step_measure]
-    else:
-        steps = [step_warmup, step_schedule if scheduled else step_measure]
+    measures += more_measures
+    steps = [step_baseline, step_warmup, step_measure] + ([step_load] if measure_from != None else [])
+    probed = hasattr(engine, "probe_sql")
+    if probed:
+        steps.append(step_probe)
     own = {}
     if can_start != None:
         own["can_start"] = can_start
@@ -342,15 +448,21 @@ def benchmark(key, engine, script, inputs, data, parameters, scale = None,
         row[cols.subject] = fmt("stand", **{"subject": cel(engine.subject)})
     row[cols.workload] = load_cell if load_cell != None else fmt("workload", workload = script)
     row[cols.result] = grid(stat(lead.value()), sparkline(qps.series()))
+    shown = {
+        "row": row,
+        "results": section("results", grid(stat(lead.value()), stat(errors.value()), stat(load_duration.value())), chart(qps.series())),
+    }
+    if page != None:
+        shown.update(page)
     return test(key,
-        inputs = engine.inputs + [runner_size, warmup] + inputs,
+        inputs = engine.inputs + [runner_size] + inputs + client_inputs,
         stand = stand, run = run, rules = rules,
         steps = steps,
-        measures = measures, files = [report], failures = [runner_failed, report_missing, report_invalid],
-        pages = pages(
-            row = row,
-            results = section("results", grid(stat(lead.value()), stat(errors.value()), stat(load_duration.value())), chart(qps.series())),
-        ),
+        measures = measures, files = [report, runs.baseline_report] + ([delivery] if script.startswith("tpcc/") else []),
+        failures = [runner_failed, report_missing, report_invalid, runs.baseline_failed, runs.threshold_exceeded] + more_failures +
+                   ([probe_failed] if probed else []),
+        alerts = alerts,
+        pages = pages(**shown),
         ranks = [rank("best", lead, aggregate = "best", compare_by = [scale] if scale != None else [], partition = [hw_class()])],
         **own,
     )

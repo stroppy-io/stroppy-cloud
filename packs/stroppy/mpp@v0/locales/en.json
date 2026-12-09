@@ -1,0 +1,9 @@
+{
+  "hints.segment_hosts": "Machines with primary segments.",
+  "hints.segments_per_host": "0: a segment per core.",
+  "inputs.optimizer": "Query optimizer",
+  "inputs.segment_hosts": "Segment hosts",
+  "inputs.segments_per_host": "Segments per host",
+  "inputs.tuning": "Tuning",
+  "inputs.version": "Version"
+}

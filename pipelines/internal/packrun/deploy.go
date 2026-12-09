@@ -333,9 +333,30 @@ func (r *run) containerSpec(
 		}
 	}
 
+	if member := tlsOfDeclared(declared); !member.IsZero() {
+		mounts, err := r.tlsMounts(ctx, name, machine.Name, member)
+		if err != nil {
+			return nil, nil, err
+		}
+
+		host.Mounts = append(host.Mounts, mounts...)
+	}
+
 	r.addServiceTelemetry(cfg, machine, declared)
 
 	return cfg, host, nil
+}
+
+// tlsOfDeclared is a service's or job's TLS membership.
+func tlsOfDeclared(declared any) abi.TLS {
+	switch d := declared.(type) {
+	case *abi.Service:
+		return d.TLS
+	case *abi.Job:
+		return d.TLS
+	default:
+		return abi.TLS{}
+	}
 }
 
 func (r *run) addServiceTelemetry(cfg *container.Config, machine *bind.Machine, declared any) {

@@ -56,7 +56,7 @@ func TestReport(t *testing.T) {
 	// One plain input and one secret, as the launch form declares them.
 	release.Tests[0].Schema = []byte(`{"fields":[{"name":"warehouses"},{"name":"token","secret":true}]}`)
 	release.Tests[0].Inputs = []abi.InputM{{Key: "warehouses", Default: float64(1)}, {Key: "token"}}
-	s, err := New(fixtureRuns{r}, fixtureRegistry{release}, mapBlobs{
+	s, err := New(fixtureRuns{r}, fixtureRegistry{Release: release}, mapBlobs{
 		files["en.json"].SHA256: words["en.json"], files["ru.json"].SHA256: words["ru.json"],
 	}, NoSources{}, time.Now)
 	require.NoError(t, err)
@@ -83,6 +83,10 @@ func TestReport(t *testing.T) {
 }
 
 type systemRegistry struct{ packages.Release }
+
+func (systemRegistry) Pinned(context.Context, string, string, string) (packages.Release, error) {
+	return packages.Release{}, errs.NotFound("package")
+}
 
 func (r systemRegistry) ReleaseOf(_ context.Context, tenant *uuid.UUID, owner, name, version string) (packages.Release, error) {
 	if tenant != nil || owner != "stroppy" || name != "check" || version != "1.2.3" {

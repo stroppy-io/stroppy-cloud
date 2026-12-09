@@ -58,15 +58,15 @@ disk_too_small     = refusal("disk_too_small", field = warehouses, params = ["ne
 # -- The stand: what the test needs; the preset decides the hardware --
 def stand(i, env):
     db = role("db", count = 1 + i.replicas, size = i.size, mem = "standard",
-              disks = [disk("data", gb = postgres.data_gb(env, i.warehouses), mount = "/data")])
+              disks = [disk("data", gb = i.warehouses // 2 + 1, mount = "/data")])
     runner = role("runner", size = i.size, mem = "highcpu", generator = True)  # left out of the fingerprint
-    conf = lambda m: {"/etc/postgresql/postgresql.conf": postgres.conf(i, m.hardware)}
+    conf = lambda m: {"/etc/postgresql/postgresql.conf": "shared_buffers = %dGB\n" % int(m.hardware.ram_gb * 0.25)}
     primary = service("postgres", on = db.first(), image = "postgres:" + i.version, ports = [5432],
-                      files = conf, ready = ["pg_isready", "-U", "bench"], logs = postgres.log_format)
+                      files = conf, ready = ["pg_isready", "-U", "bench"], logs = "json")
     seed = job("seed", on = db.rest(), image = primary.image, after = [primary],     # a copy of the primary's data
                cmd = lambda m: ["pg_basebackup", "-h", primary.on(db.first()).ip, "-D", "/data", "-R"])
     replica = service("replica", on = db.rest(), image = primary.image, ports = [5432], after = [seed],
-                      files = conf, ready = ["pg_isready", "-U", "bench"], logs = postgres.log_format)
+                      files = conf, ready = ["pg_isready", "-U", "bench"], logs = "json")
     exporter = service("exporter", on = db, image = postgres.exporter_image, scrape = ":9187/metrics",
                        env = lambda m: {"DATA_SOURCE_URI": m.ip + ":5432/bench"})
     return [db, runner, primary, seed, replica, exporter,
@@ -75,7 +75,7 @@ def stand(i, env):
 
 # -- When the launch is impossible: st is the bound stand --
 def can_start(i, st):
-    need = postgres.data_gb(st.env, i.warehouses)
+    need = i.warehouses // 2 + 1
     for m in st.db.all():
         have = m.disk("data").gb
         if have < need:

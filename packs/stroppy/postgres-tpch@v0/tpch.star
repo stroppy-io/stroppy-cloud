@@ -4,7 +4,9 @@
 # generated query streams, the family no refresh functions. The legacy pass
 # runs the workload step for a duration; a named mode owns its schedule
 # and takes no duration or VUs: power runs the single-stream test once,
-# throughput the multi-stream test once, full both twice. Stroppy reports
+# throughput the multi-stream test once, full both twice; their query-only
+# variants skip the refresh functions, and qualification compares the
+# answers at scale factor 1. Stroppy reports
 # QphH@SF (tpch.benchmark) only for an eligible full run at a standard scale
 # factor; the other modes and an incomplete run record no score.
 load("@test", "input", "measure", "refusal", "refuse", "hw_class")
@@ -48,7 +50,7 @@ def min_streams(sf):
 # The sessions a named mode opens, as the old tuning sized the pool: the
 # streams of the throughput test and its refresh session, one worker for power.
 def sessions(i, mode):
-    if mode == "throughput" or mode == "full":
+    if mode.startswith("throughput") or mode == "full":
         return min_streams(i.scale_factor) + 1 if i.streams == 0 else i.streams + 1
     return 1
 
@@ -88,45 +90,59 @@ def legacy(key, engine):
 def named(key, engine, mode):
     """A named mode: one invocation loads and runs the mode's schedule."""
     score = struct(kind = "tpch.benchmark", field = "qphh_at_size", measure = qphh)
-    lead = qphh if mode == "full" else (query_geomean if mode == "power" else throughput_seconds)
+    lead = qphh if mode == "full" else (throughput_seconds if mode.startswith("throughput") else query_geomean)
     return benchmark(key, engine, "tpch/tx", [scale_factor, streams_in], data,
                       lambda i: {"mode": mode, "scale-factor": i.scale_factor} | ({} if i.streams == 0 else {"streams": i.streams}),
                       scale = scale_factor, analytics = True, scheduled = True, score = score,
                       workers = lambda i: sessions(i, mode), headline = lead, query_set = True, extra = phases,
-                      can_start = can_start_named, refusals = [streams_too_few])
+                      can_start = can_start_named, refusals = [streams_too_few], mode = mode)
 
 # Picodata at SF 0.1 and one query at a time: under auto tuning its motion
 # rows are the rows of lineitem, and the small machine holds that many for
 # one query, as the old form's own refusal says.
 picodata_scale = input.float("scale_factor", min = 0.001, default = 0.1)
-picodata_vus = input.int("vus", min = 1, max = 4, default = 1)
 
 def on_picodata(engine):
     """The legacy pass on Picodata, on the scale and load its small machines hold."""
     return benchmark("tpch_picodata", engine, "tpch/tx", [picodata_scale], data,
                      lambda i: {"scale-factor": i.scale_factor}, scale = picodata_scale, analytics = True,
-                     headline = query_geomean, query_set = True, measure_from = "workload", vus_input = picodata_vus)
+                     headline = query_geomean, query_set = True, measure_from = "workload", vus_default = 1, vus_max = 4)
 
 tpch = legacy("tpch", postgres)
 tpch_power = named("tpch_power", postgres, "power")
 tpch_throughput = named("tpch_throughput", postgres, "throughput")
 tpch_full = named("tpch_full", postgres, "full")
+tpch_power_queries = named("tpch_power_queries", postgres, "power-query-only")
+tpch_throughput_queries = named("tpch_throughput_queries", postgres, "throughput-query-only")
+tpch_qualification = named("tpch_qualification", postgres, "qualification")
 tpch_orioledb = legacy("tpch_orioledb", orioledb)
 tpch_power_orioledb = named("tpch_power_orioledb", orioledb, "power")
 tpch_throughput_orioledb = named("tpch_throughput_orioledb", orioledb, "throughput")
 tpch_full_orioledb = named("tpch_full_orioledb", orioledb, "full")
+tpch_power_queries_orioledb = named("tpch_power_queries_orioledb", orioledb, "power-query-only")
+tpch_throughput_queries_orioledb = named("tpch_throughput_queries_orioledb", orioledb, "throughput-query-only")
+tpch_qualification_orioledb = named("tpch_qualification_orioledb", orioledb, "qualification")
 tpch_mysql = legacy("tpch_mysql", mysql)
 tpch_power_mysql = named("tpch_power_mysql", mysql, "power")
 tpch_throughput_mysql = named("tpch_throughput_mysql", mysql, "throughput")
 tpch_full_mysql = named("tpch_full_mysql", mysql, "full")
+tpch_power_queries_mysql = named("tpch_power_queries_mysql", mysql, "power-query-only")
+tpch_throughput_queries_mysql = named("tpch_throughput_queries_mysql", mysql, "throughput-query-only")
+tpch_qualification_mysql = named("tpch_qualification_mysql", mysql, "qualification")
 tpch_mariadb = legacy("tpch_mariadb", mariadb)
 tpch_power_mariadb = named("tpch_power_mariadb", mariadb, "power")
 tpch_throughput_mariadb = named("tpch_throughput_mariadb", mariadb, "throughput")
 tpch_full_mariadb = named("tpch_full_mariadb", mariadb, "full")
+tpch_power_queries_mariadb = named("tpch_power_queries_mariadb", mariadb, "power-query-only")
+tpch_throughput_queries_mariadb = named("tpch_throughput_queries_mariadb", mariadb, "throughput-query-only")
+tpch_qualification_mariadb = named("tpch_qualification_mariadb", mariadb, "qualification")
 tpch_cockroach = legacy("tpch_cockroach", cockroach)
 tpch_power_cockroach = named("tpch_power_cockroach", cockroach, "power")
 tpch_throughput_cockroach = named("tpch_throughput_cockroach", cockroach, "throughput")
 tpch_full_cockroach = named("tpch_full_cockroach", cockroach, "full")
+tpch_power_queries_cockroach = named("tpch_power_queries_cockroach", cockroach, "power-query-only")
+tpch_throughput_queries_cockroach = named("tpch_throughput_queries_cockroach", cockroach, "throughput-query-only")
+tpch_qualification_cockroach = named("tpch_qualification_cockroach", cockroach, "qualification")
 tpch_ydb = legacy("tpch_ydb", ydb)
 tpch_picodata = on_picodata(picodata)
 tpch_greenplum = legacy("tpch_greenplum", greenplum)

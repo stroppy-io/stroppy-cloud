@@ -3,6 +3,7 @@ package packrun
 import (
 	"strings"
 	"testing"
+	"time"
 
 	dockerlib "github.com/graphene-ci/library/docker"
 	"github.com/graphene-ci/pipeline/pkg/pipelinetest"
@@ -33,6 +34,7 @@ def run(ctx, i, st):
     for vus in [8, 16]:
         ctx.container(st.db.first(), "ghcr.io/stroppy-io/tool:1", args = [str(vus)], step = s_run, name = "vus%d" % vus)
         ctx.record({tps: vus * 10.0})
+        ctx.save(report, {"vus": vus})
     job = ctx.start(st.db.first(), "ghcr.io/stroppy-io/tool:1", args = ["phases"],
                     step = [s_load, at(metric("phase_workload"), s_measure)], name = "phased")
     ctx.wait.done(job)
@@ -95,8 +97,60 @@ func TestSimulatedWindows(t *testing.T) {
 
 	require.Equal(t, []string{"vus8", "vus16"}, runs)
 
+	// A file saved in a window is the run's own: one per run, apart.
+	type saved struct{ key, run, name string }
+	var files []saved
+	for _, f := range result.Files {
+		files = append(files, saved{f.Key, f.Run, f.Name})
+	}
+
+	require.Equal(t, []saved{{"report", "vus8", "file-report-vus8"}, {"report", "vus16", "file-report-vus16"}}, files)
+
 	// A failure after the last window is placed at it.
 	require.NotNil(t, result.Failure)
 	require.Equal(t, "measure", result.Failure.Step)
 	require.Equal(t, spec.FailureTest, result.Failure.Type)
+}
+
+// timedSrc runs one step twice: the first run's plan is the action's own,
+// the second is bounded by its timeout and outlives it.
+const timedSrc = `
+warehouses = input.int("warehouses", min = 1, default = 10)
+s_run = step("run", expected = seconds(10))
+def stand(i, env):
+    return [role("db", count = 1, size = "m")]
+def run(ctx, i, st):
+    ctx.container(st.db.first(), "ghcr.io/stroppy-io/tool:1", args = ["short"], step = s_run, name = "a",
+                  expected = minutes(5))
+    ctx.container(st.db.first(), "ghcr.io/stroppy-io/tool:1", args = ["long"], step = s_run, name = "b",
+                  timeout = seconds(30))
+x = test("x", inputs = [warehouses], stand = stand, steps = [s_run], run = run)
+`
+
+func TestSimulatedActionPlanAndTimeout(t *testing.T) {
+	t.Parallel()
+
+	closure := mountClosure("0.1.0", timedSrc)
+	digest, err := closure.Digest()
+	require.NoError(t, err)
+
+	s := newSim(t, closure, packruntest.Options{})
+	pipelinetest.Handle1(s.w, "docker.job", func(ctx workflow.Context, job dockerlib.JobSpec) (dockerlib.JobReport, error) {
+		if len(job.Config.Cmd) > 0 && job.Config.Cmd[0] == "long" {
+			_ = workflow.Sleep(ctx, time.Hour)
+		}
+
+		return dockerlib.JobReport{}, nil
+	})
+
+	result, _ := s.execute(t, simInput(digest, "0.1.0"), nil)
+
+	require.Len(t, result.Steps, 2)
+	require.Equal(t, int64(5*60*1000), result.Steps[0].ExpectedMS, "the action's plan wins over the step's")
+	require.Equal(t, int64(10*1000), result.Steps[1].ExpectedMS, "without one the step's plan holds")
+	require.True(t, result.Steps[1].TimedOut, "the action outlived its timeout")
+	require.Equal(t, 30*time.Second, result.Steps[1].FinishedAt.Sub(result.Steps[1].StartedAt))
+	require.NotNil(t, result.Failure)
+	require.Equal(t, spec.FailureTimeout, result.Failure.Type)
+	require.Equal(t, "run", result.Failure.Step)
 }

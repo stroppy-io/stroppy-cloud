@@ -148,10 +148,14 @@ func TestIntegrationSharePackRun(t *testing.T) {
 			if tc.page {
 				require.NotNil(t, pack.Page, "a publication that shows data carries the report page")
 				require.NotEmpty(t, pack.Page.Frames)
-				require.Equal(t, map[string]string{
+				// The package's own words, over the words of its closure.
+				for key, word := range map[string]string{
 					"tests.x": "x", "inputs.warehouses": "w", "steps.run": "r",
-					"measures.tps": "t", "texts.stand": "{subject}", "files.report": "Run report",
-				}, pack.Texts["en"])
+					"measures.tps": "t", "texts.stand": "{subject}",
+				} {
+					require.Equal(t, word, pack.Texts["en"][key], key)
+				}
+				require.Equal(t, "Runs", pack.Texts["en"]["inputs.runs"], "a dependency's words come too")
 				require.Equal(t, "Измерение", pack.Texts["ru"]["measures.tps"])
 			} else {
 				require.Nil(t, pack.Page, "an overview carries no data")

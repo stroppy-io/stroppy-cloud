@@ -5,6 +5,7 @@ package application
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"maps"
 	"net/http"
@@ -184,13 +185,14 @@ func TestE2EExamples(t *testing.T) {
 			require.Equal(t, want.Test, preset.Test)
 
 			// What the example gives is what the preset holds, beside the
-			// inputs it leaves to their defaults.
+			// inputs and the nested fields it leaves to their defaults.
 			for key, value := range want.Inputs {
 				given, givenErr := json.Marshal(value)
-				held, heldErr := json.Marshal(preset.Inputs[key])
 				require.NoError(t, givenErr)
-				require.NoError(t, heldErr)
-				require.JSONEq(t, string(given), string(held), "%s: input %s", want.ID, key)
+
+				var expected any
+				require.NoError(t, json.Unmarshal(given, &expected))
+				requireHolds(t, expected, preset.Inputs[key], want.ID+": input "+key)
 			}
 
 			// The preset names a test that is really published: the line's
@@ -292,4 +294,36 @@ func TestE2EExamples(t *testing.T) {
 			http.StatusForbidden, "forbidden",
 		)
 	})
+}
+
+// requireHolds checks that held carries everything given: equal scalars,
+// and for objects and lists every given field and item, beside the
+// defaults the server fills in.
+func requireHolds(t *testing.T, given, held any, where string) {
+	t.Helper()
+
+	switch want := given.(type) {
+	case map[string]any:
+		switch got := held.(type) {
+		case map[string]any:
+			for key, value := range want {
+				requireHolds(t, value, got[key], where+"."+key)
+			}
+		default:
+			require.Failf(t, "not an object", "%s: got %v", where, held)
+		}
+	case []any:
+		switch got := held.(type) {
+		case []any:
+			require.Len(t, got, len(want), where)
+
+			for i, value := range want {
+				requireHolds(t, value, got[i], fmt.Sprintf("%s[%d]", where, i))
+			}
+		default:
+			require.Failf(t, "not a list", "%s: got %v", where, held)
+		}
+	default:
+		require.Equal(t, given, held, where)
+	}
 }

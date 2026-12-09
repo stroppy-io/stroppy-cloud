@@ -9,6 +9,7 @@ const (
 	wordMachine = "machine"
 	wordStep    = "step"
 	wordRole    = "role"
+	wordRun     = "run"
 	kindService = "service"
 	kindJob     = "job"
 )

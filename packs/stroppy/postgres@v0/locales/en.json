@@ -8,5 +8,9 @@
   "inputs.pgbouncer": "PgBouncer",
   "inputs.locale": "initdb locale",
   "inputs.init_sql": "Init SQL",
-  "inputs.tuning": "Tuning"
+  "inputs.tuning": "Tuning",
+  "inputs.extensions": "Extensions",
+  "hints.extensions": "Created on the benchmark database. Packages outside the image come from the PostgreSQL apt repository when the server starts; pg_cron is preloaded.",
+  "inputs.wal_archive": "WAL archiving",
+  "hints.wal_archive": "Every finished WAL segment is copied to an archive on the data disk; measures the cost of continuous archiving."
 }

@@ -102,7 +102,8 @@ pack/             платформа пакетов на Starlark (docs/packs.md
 `min`/`max` (это агрегаты `@test`): арифметика пакета — целочисленная
 (`-(-v // step) * step`), свои `_min`/`_max`. Ключи ролей — `[a-z][a-z0-9_]*`
 (старые `db-replica` → `db_replica`). Оракул объёма 0.7 — `packs/testdata/v07-pack-coverage.json` и
-`packs/parity_test.go` (220 клеток каталога v0.7.71, 247 тестов; каждый
+`packs/parity_test.go` (220 клеток каталога v0.7.71, 262 теста — по тесту на режим
+там, где v0.7 запускал клетку в нескольких режимах; каждый
 пакет проходит проверки публикации и каждый тест грузится). Старый
 компилятор удалён в 0.8; что пакеты воспроизводят и какие различия
 записаны — `docs/packs.md`, «Parity with the old compiler». Движки —
@@ -111,7 +112,21 @@ engine)`, `postgres_engine(i)`) и `packs/stroppy/orioledb@v0` 0.1.0
 (`orioledb_engine(i)` поверх кусочков семейства). Проверяются обе роли БД
 (тюнинг и huge pages реплики — отдельно). Проверки публикации читают тест
 пакета по его собственным объявлениям и стендам соседних тестов
-(`check.Input.PackageStands`): пакет с несколькими тестами делит исходники. Для латентности std задаёт ранги
+(`check.Input.PackageStands`): пакет с несколькими тестами делит исходники.
+`st.<role>` несёт `size`/`mem`/`generator`, `st.<service>` и `st.<job>` —
+что объявили (`image`, `cmd`, `entrypoint`, `files`, `tls`, …). `failure(...)`
+хранит позицию: проверка reachable матчит отказ, переданный тесту через
+функцию чужого пакета, по месту объявления. TLS-группа прогона — `tls(group,
+dir, user)` у service/job и `tls=` у `ctx.container`/`ctx.start`:
+activities `stroppy.tls.authority`/`stroppy.tls.key`/`stroppy.tls.sign`
+(`internal/activities/tls.go`), монтаж — `internal/packrun/tls.go`; CA на
+первой по имени машине узлов группы, ключ узла не покидает свою машину,
+между машинами едут только сертификаты. Узловой сертификат именует все
+машины стенда, loopback и localhost. Симуляция — `TestSimulatedTLSMounts`.
+Параметры скриптов stroppy — `packs/testdata/stroppy-probe.json` (`stroppy
+probe -o json`) → генерация `std@v0/stroppy_params.star`
+(`packs/stroppy_params_test.go`); при новом релизе stroppy сохранить probe и
+перегенерировать (`STROPPY_PARAMS_UPDATE=1`). Для латентности std задаёт ранги
 `latency_quantiles` через MetricsQL `label_set` (проверка на реальной
 Victoria: `TestIntegrationLatencySeries`; у тестового экземпляра
 `-search.latencyOffset=1s`, иначе свежие семплы не видны запросам).

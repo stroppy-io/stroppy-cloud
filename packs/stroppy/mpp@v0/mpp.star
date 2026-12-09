@@ -2,6 +2,7 @@
 load("@stand", "disk", "host", "role", "service")
 load("@test", "input", "seconds")
 load("bootstrap.star", "cluster_script", "init_script")
+load("stroppy/std@v0/machines.star", "machines")
 
 _registry = "docker.stroppy.io/stroppy-io/"
 _data = "/data/mpp"
@@ -159,11 +160,11 @@ def _exporter_cmd(legacy):
 
 def _stand(i, workload, release):
     budget = workload.data_gb
-    coordinator = role("coordinator", size = "m", disks = [
-        disk("data", gb = _max(1, (budget + 49) // 50), cls = "ssd", mount = "/data"),
+    coordinator = role("coordinator", size = machines.size(i, "coordinator", "m"), disks = [
+        disk("data", gb = machines.disk_gb(i, "coordinator", _max(1, (budget + 49) // 50)), cls = "ssd", mount = "/data"),
     ])
-    db = role("db", count = i.segment_hosts, size = _size(i), disks = [
-        disk("data", gb = _max(1, (budget + i.segment_hosts - 1) // i.segment_hosts), cls = "ssd", mount = "/data"),
+    db = role("db", count = i.segment_hosts, size = machines.size(i, "db", _size(i)), disks = [
+        disk("data", gb = machines.disk_gb(i, "db", _max(1, (budget + i.segment_hosts - 1) // i.segment_hosts)), cls = "ssd", mount = "/data"),
     ])
     image = _registry + release.tag
     limits = {"nofile": 1048576} if i.tuning == "auto" else {}
@@ -212,7 +213,8 @@ def _stand(i, workload, release):
 def mpp_engine(name, releases, default):
     version = input.choice("version", list(releases), default = default)
     return struct(
-        inputs = [version, segment_hosts, segments_per_host, optimizer, tuning],
+        inputs = [version, segment_hosts, segments_per_host, optimizer, tuning] +
+                 machines.inputs(["coordinator", "db"], disks = ["coordinator", "db"]),
         scripts = _scripts,
         driver = "pg",
         # The run table's name of the cluster: a CEL expression over the run's inputs.

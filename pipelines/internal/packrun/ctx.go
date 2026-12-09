@@ -184,7 +184,7 @@ func (r *run) container() builtins.Impl {
 			return nil, platform(spec.FailDeploy, err, r.st.currentStep(), map[string]string{wordMachine: machine.Name})
 		}
 
-		return resultValue(report.ExitCode == 0, report.ExitCode, report.Tail, out), nil
+		return resultValue(report.ExitCode == 0, report.ExitCode, report.Tail, report.Stdout, out), nil
 	}
 }
 
@@ -213,6 +213,20 @@ func (r *run) jobSpec(
 	}
 
 	host.Mounts = mounts
+
+	member, err := decl.TLSOf(args["tls"])
+	if err != nil {
+		return dockerlib.JobSpec{}, "", err
+	}
+
+	if !member.IsZero() {
+		certs, err := r.tlsMounts(frameOf(thread).ctx, name, machine.Name, member)
+		if err != nil {
+			return dockerlib.JobSpec{}, "", err
+		}
+
+		host.Mounts = append(host.Mounts, certs...)
+	}
 
 	return dockerlib.JobSpec{Name: name, Config: cfg, Host: host}, out, nil
 }
@@ -396,7 +410,7 @@ func (r *run) waitDone() builtins.Impl {
 			return nil, platform(spec.FailDeploy, job.err, r.st.currentStep(), nil)
 		}
 
-		return resultValue(job.report.ExitCode == 0, job.report.ExitCode, job.report.Tail, job.out), nil
+		return resultValue(job.report.ExitCode == 0, job.report.ExitCode, job.report.Tail, job.report.Stdout, job.out), nil
 	}
 }
 
@@ -432,7 +446,7 @@ func (r *run) command() builtins.Impl {
 			return nil, platform(spec.FailDeploy, err, r.st.currentStep(), map[string]string{wordMachine: machine.Name})
 		}
 
-		return resultValue(result.ExitCode == 0, result.ExitCode, result.Tail, ""), nil
+		return resultValue(result.ExitCode == 0, result.ExitCode, result.Tail, "", ""), nil
 	}
 }
 
@@ -540,12 +554,12 @@ func (r *run) waitTCP() builtins.Impl {
 				return nil, fmt.Errorf("%w: %w", ErrActivity, err)
 			}
 
-			return resultValue(false, 0, err.Error(), ""), nil
+			return resultValue(false, 0, err.Error(), "", ""), nil
 		}
 
 		ok := len(result.Pairs) > 0 && result.Pairs[0].Outcome == activities.NetOK
 
-		return resultValue(ok, 0, "", ""), nil
+		return resultValue(ok, 0, "", "", ""), nil
 	}
 }
 
@@ -558,7 +572,7 @@ func (r *run) waitReady() builtins.Impl {
 			return nil, fmt.Errorf("%w: %q", ErrUnknownService, service)
 		}
 
-		return resultValue(true, 0, "", ""), nil
+		return resultValue(true, 0, "", "", ""), nil
 	}
 }
 
@@ -578,11 +592,11 @@ func (r *run) waitUntil() builtins.Impl {
 		deadline := workflow.Now(frame.ctx.Context).Add(timeout)
 		for {
 			if value, ok := r.metric(frame.ctx, query); ok && value > 0 {
-				return resultValue(true, 0, "", ""), nil
+				return resultValue(true, 0, "", "", ""), nil
 			}
 
 			if !workflow.Now(frame.ctx.Context).Before(deadline) {
-				return resultValue(false, 0, "timeout", ""), nil
+				return resultValue(false, 0, "timeout", "", ""), nil
 			}
 
 			if err := workflow.Sleep(frame.ctx.Context, untilInterval); err != nil {
@@ -732,7 +746,7 @@ func (r *run) record() builtins.Impl {
 		events.Emit(
 			frameOf(thread).ctx,
 			MeasureRecorded,
-			events.Payload{wordStep: step, "run": runName, "values": values, "labels": labels},
+			events.Payload{wordStep: step, wordRun: runName, "values": values, "labels": labels},
 		)
 
 		return starlark.None, nil
@@ -756,11 +770,19 @@ func (r *run) save() builtins.Impl {
 			return nil, fmt.Errorf("ctx.save %s: %w", key, err)
 		}
 
+		// A file belongs to the latest window, as a record does: a step
+		// that runs several times keeps a file per run.
+		window, _ := r.st.latest()
+
 		name := "file-" + key
+		if window.Name != "" {
+			name += "-" + window.Name
+		}
+
 		handle := pipeline.NewArtifact(frame.ctx, name, artifact.FromBytes([]byte(content)))
-		ref := spec.FileRef{Key: key, Name: name, SHA256: fileDigest(content), Size: int64(len(content))}
+		ref := spec.FileRef{Key: key, Run: window.Name, Name: name, SHA256: fileDigest(content), Size: int64(len(content))}
 		r.st.save(ref, handle)
-		events.Emit(frame.ctx, FileSaved, events.Payload{wordKey: key, "size": ref.Size})
+		events.Emit(frame.ctx, FileSaved, events.Payload{wordKey: key, wordRun: window.Name, "size": ref.Size})
 
 		return starlark.None, nil
 	}
@@ -932,12 +954,11 @@ func agentOptions() []activity.Option {
 	return []activity.Option{activity.WithTimeout(containerTimeout), activity.WithHeartbeat(time.Minute)}
 }
 
-// resultValue is a container or command result.
-func resultValue(ok bool, code int, tail, out string) *builtins.Object {
+// resultValue is a container or command result: a command has no stdout.
+func resultValue(ok bool, code int, tail, stdout, out string) *builtins.Object {
 	return builtins.NewObject(abi.TResult, "", starlark.StringDict{
-		"ok": starlark.Bool(
-			ok,
-		), "exit_code": starlark.MakeInt(code), "stderr_tail": starlark.String(tail), "out": starlark.String(out),
+		"ok": starlark.Bool(ok), "exit_code": starlark.MakeInt(code), "stderr_tail": starlark.String(tail),
+		"stdout": starlark.String(stdout), "out": starlark.String(out),
 	}, nil, nil, abi.Position{})
 }
 

@@ -402,6 +402,23 @@ func Pos(thread *starlark.Thread) abi.Position {
 	return abi.Position{File: file, Line: int(out.Line), Col: int(out.Col)}
 }
 
+// Owner is the address of the package whose file called a builtin: a file
+// executes under its place in the closure (owner/name@version/path), and
+// everything before the last slash is that package.
+func Owner(thread *starlark.Thread) string {
+	if thread.CallStackDepth() < callerFrame {
+		return ""
+	}
+
+	file := thread.CallFrame(1).Pos.Filename()
+	at := strings.LastIndexByte(file, '/')
+	if at < 0 || !strings.Contains(file[:at], "@") {
+		return ""
+	}
+
+	return file[:at]
+}
+
 // Predeclared returns the values every file sees besides the standard
 // builtins: struct and the standard json module.
 func Predeclared() starlark.StringDict {

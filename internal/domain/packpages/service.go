@@ -33,6 +33,7 @@ type Runs interface {
 // Registry reads an exact release under the tenant's visibility rules.
 type Registry interface {
 	ReleaseOf(ctx context.Context, tenantID *uuid.UUID, owner, name, version string) (packages.Release, error)
+	Pinned(ctx context.Context, owner, name, version string) (packages.Release, error)
 }
 
 // Blobs opens immutable release assets, selected from the authorized manifest.
@@ -55,6 +56,7 @@ type Service struct {
 	sources  Sources
 	clock    func() time.Time
 	cel      *cel.Env
+	words    *wordCache
 }
 
 // New creates the read service with its explicit data dependencies.
@@ -67,7 +69,10 @@ func New(runs Runs, registry Registry, blobs Blobs, sources Sources, clock func(
 		return nil, fmt.Errorf("pack page CEL environment: %w", err)
 	}
 
-	return &Service{runs: runs, registry: registry, blobs: blobs, sources: sources, clock: clock, cel: env}, nil
+	return &Service{
+		runs: runs, registry: registry, blobs: blobs, sources: sources, clock: clock, cel: env,
+		words: newWordCache(),
+	}, nil
 }
 
 type snapshot struct {

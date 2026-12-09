@@ -87,7 +87,7 @@ func (f *Fake) Windows() []Window {
 			continue
 		}
 
-		phases, _ := decl.PhasesOf(action.Args["step"])
+		phases, _ := decl.PhasesOf(action.Args["step"], action.Args["expected"])
 		name, _ := starlark.AsString(action.Args["name"])
 
 		for _, phase := range phases {
@@ -243,7 +243,7 @@ func (f *Fake) Value() (starlark.Value, error) {
 func result(ok bool, code int, out string) starlark.Value {
 	fields := starlark.StringDict{
 		"ok": starlark.Bool(ok), "exit_code": starlark.MakeInt(code),
-		"stderr_tail": starlark.String(""), "out": starlark.String(out),
+		"stderr_tail": starlark.String(""), "stdout": starlark.String(""), "out": starlark.String(out),
 	}
 
 	return builtins.NewObject(abi.TResult, "", fields, nil, nil, abi.Position{})
@@ -257,7 +257,7 @@ func (f *Fake) recordAction(thread *starlark.Thread, kind string, a map[string]s
 // act records an action that carries a window; the window must be well
 // formed, as the run requires.
 func (f *Fake) act(thread *starlark.Thread, kind string, a map[string]starlark.Value) error {
-	if _, err := decl.PhasesOf(a["step"]); err != nil {
+	if _, err := decl.PhasesOf(a["step"], a["expected"]); err != nil {
 		return fmt.Errorf("%s: %w", kind, err)
 	}
 

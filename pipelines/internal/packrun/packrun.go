@@ -78,9 +78,13 @@ type run struct {
 	// or brought; brought are the stand's machines the run attached to; dirty
 	// the arbitrary commands run on them.
 	sshGroups map[string]map[string]sshPeer
-	agents    map[string]pipeline.Agent
-	brought   map[string]pipeline.AttachedAgent
-	dirty     []spec.Dirty
+	// tlsCAs are the TLS groups' authorities by group; tlsCerts the issued
+	// material by group, machine and name.
+	tlsCAs   map[string]string
+	tlsCerts map[string]tlsIssued
+	agents   map[string]pipeline.Agent
+	brought  map[string]pipeline.AttachedAgent
+	dirty    []spec.Dirty
 }
 
 func newRun(ctx pipeline.Context, input *spec.PackRun) *run {
@@ -92,6 +96,8 @@ func newRun(ctx pipeline.Context, input *spec.PackRun) *run {
 		metrics:   input.MetricsURL,
 		steals:    map[string][]float64{},
 		agents:    map[string]pipeline.Agent{},
+		tlsCAs:    map[string]string{},
+		tlsCerts:  map[string]tlsIssued{},
 		brought:   map[string]pipeline.AttachedAgent{},
 	}
 }

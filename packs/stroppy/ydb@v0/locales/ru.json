@@ -8,5 +8,9 @@
   "inputs.disk_type": "Тип диска",
   "inputs.storage_groups": "Группы хранения",
   "inputs.auto_size_pdisks": "Подбирать размер дисков по объёму данных",
-  "inputs.database_path": "Путь к базе данных"
+  "inputs.database_path": "Путь к базе данных",
+  "inputs.grpcs": "TLS для клиентов (grpcs)",
+  "hints.grpcs": "Стенд выпускает свой CA и сертификаты узлов; stroppy проверяет узлы этим CA.",
+  "inputs.haproxy": "Узлы HAProxy",
+  "hints.haproxy": "Узлы базы объявляют прокси в discovery, и клиенты ходят через них."
 }

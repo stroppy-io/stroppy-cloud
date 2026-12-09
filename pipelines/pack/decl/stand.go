@@ -59,6 +59,7 @@ var (
 	)
 	errMountTarget   = errors.New("a mount's container path is absolute and clean, not the root, no colons or commas")
 	errMountDisk     = errors.New("a mount starts with the key of one of the role's disks")
+	errTLSMember     = errors.New("a TLS group and user are keys: lowercase letters, digits and underscores")
 	errSecurityOpt   = errors.New("only no-new-privileges or seccomp=unconfined")
 	errUlimitName    = errors.New("an ulimit is nofile, nproc or memlock")
 	errUlimitValue   = errors.New("an ulimit is from 0 to 1048576, or -1 for memlock")
@@ -277,6 +278,13 @@ func deploymentOf(svc *abi.Service, args map[string]starlark.Value) error {
 		svc.ReadyAttempts = attempts
 	}
 
+	member, err := TLSOf(args["tls"])
+	if err != nil {
+		return fmt.Errorf("service %q: %w", svc.Key, err)
+	}
+
+	svc.TLS = member
+
 	svc.SSHGroup, svc.SSHDir = strv(args["ssh_group"]), strv(args["ssh_dir"])
 	if svc.SSHGroup != "" || svc.SSHDir != "" {
 		if !mountKeyRe.MatchString(svc.SSHGroup) {
@@ -343,6 +351,10 @@ func jobBuiltin(thread *starlark.Thread, args map[string]starlark.Value) (starla
 	job.ShmSizeMB, job.SecurityOpt = settings.ShmSizeMB, settings.SecurityOpt
 
 	if job.After, err = afterOf(args["after"]); err != nil {
+		return nil, fmt.Errorf("job %q: %w", job.Key, err)
+	}
+
+	if job.TLS, err = TLSOf(args["tls"]); err != nil {
 		return nil, fmt.Errorf("job %q: %w", job.Key, err)
 	}
 
@@ -597,7 +609,7 @@ func hostBuiltin(kind string) body {
 			setting.Values = values
 		case "sysfs":
 			setting.Path, setting.Value = strv(args["path"]), strv(args["value"])
-		case "dir":
+		case fieldDir:
 			setting.Path, setting.Mode, setting.Owner = strv(args["path"]), strv(args["mode"]), strv(args["owner"])
 		case wordUnit:
 			setting.Name, setting.Content = strv(args[fieldName]), strv(args["content"])
@@ -635,6 +647,38 @@ func linkBuiltin(thread *starlark.Thread, args map[string]starlark.Value) (starl
 	link := &abi.Link{From: from, To: to}
 
 	return obj(abi.TLink, "", args, link, thread), nil
+}
+
+// tlsBuiltin declares membership in a run's TLS group.
+func tlsBuiltin(thread *starlark.Thread, args map[string]starlark.Value) (starlark.Value, error) {
+	member := &abi.TLS{Group: str(args, "group"), Dir: str(args, fieldDir), User: strv(args["user"])}
+	if !mountKeyRe.MatchString(member.Group) {
+		return nil, fmt.Errorf("tls: group %q: %w", member.Group, errTLSMember)
+	}
+
+	if err := validMount(member.Dir, member.Group); err != nil {
+		return nil, fmt.Errorf("tls: dir: %w", err)
+	}
+
+	if member.User != "" && !mountKeyRe.MatchString(member.User) {
+		return nil, fmt.Errorf("tls: user %q: %w", member.User, errTLSMember)
+	}
+
+	return obj(abi.TTLS, "", args, member, thread), nil
+}
+
+// TLSOf reads a container's tls option: None, or a tls(...) value.
+func TLSOf(value starlark.Value) (abi.TLS, error) {
+	if value == nil || builtins.IsNone(value) {
+		return abi.TLS{}, nil
+	}
+
+	member, err := of[*abi.TLS](value)
+	if err != nil {
+		return abi.TLS{}, fmt.Errorf("tls: %w", err)
+	}
+
+	return *member, nil
 }
 
 // namedOf names the role, service, job, selector or reference a link end is.

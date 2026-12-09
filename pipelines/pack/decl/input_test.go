@@ -21,13 +21,14 @@ segment = input.object("segment", fields = [
     input.int("vus", min = 1, default = 8),
     input.choice("executor", ["constant_vus", "iterations"], default = "constant_vus"),
     input.int("iterations", min = 1, optional = True, when = "true"),
-])
+], rules = [rule("this.vus > 0", "segment_vus")])
 segments = input.list("segments", item = segment, min_items = 1, max_items = 8, default = [{"vus": 16}], group = "load")
 mode = input.oneof("mode", discriminator = "kind", default = {"kind": "power"}, variants = {
     "power": [input.int("streams", min = 1, default = 1)],
     "throughput": [],
 })
-labels = input.map("labels", value = input.string("label", max_len = 8), default = {})
+labels = input.map("labels", value = input.string("label", max_len = 8, rules = [rule("size(this) > 0", "label_set")]),
+                   default = {})
 def stand(i, env):
     return []
 def run(ctx, i, st):
@@ -62,6 +63,8 @@ func TestFormFieldOptions(t *testing.T) {
 	require.Equal(t, []string{"segments", "segments.executor", "segments.iterations", "segments.vus"}, segments.Paths())
 	require.Equal(t, []string{"mode", "mode.power", "mode.streams", "mode.throughput"}, test.Input("mode").Paths())
 	require.Equal(t, []string{"labels"}, test.Input("labels").Paths())
+	require.Equal(t, []string{"segment_vus"}, segments.RuleKeys(), "a list item's own rules need texts")
+	require.Equal(t, []string{"label_set"}, test.Input("labels").RuleKeys(), "a map value's own rules need texts")
 }
 
 func TestFormRecord(t *testing.T) {

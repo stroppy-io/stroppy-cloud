@@ -106,6 +106,7 @@ var operationRolesBearerAuth = map[string][]string{
 	GetPackReleaseOperation:          []string{},
 	GetPackRunResultsOperation:       []string{},
 	GetPackRunTimelineOperation:      []string{},
+	GetPackTextsOperation:            []string{},
 	GetPresetOperation:               []string{},
 	GetProviderProfileOperation:      []string{},
 	GetProviderQuotasOperation:       []string{},

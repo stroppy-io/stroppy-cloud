@@ -2,6 +2,7 @@ package decl
 
 import (
 	"fmt"
+	"time"
 
 	"go.starlark.net/starlark"
 
@@ -275,24 +276,47 @@ func manifestInputs(test *abi.Test) ([]abi.InputM, error) {
 
 	for _, input := range test.Inputs {
 		entry := abi.InputM{Key: input.Key, Kind: input.Kind, When: input.When}
+		if input.Owner != "" {
+			entry.Owner, entry.Paths = input.Owner, input.Paths()
+		}
 		if input.HasDef {
-			plain, err := builtins.Go(input.Def)
+			plain, err := builtins.GoValue(input.Def)
 			if err != nil {
-				d, isDuration := builtins.AsDuration(input.Def)
-				if !isDuration {
-					return nil, fmt.Errorf("input %q: %w", input.Key, err)
-				}
-
-				entry.Default = d.String()
-			} else {
-				entry.Default = plain
+				return nil, fmt.Errorf("input %q: %w", input.Key, err)
 			}
+
+			entry.Default = jsonDurations(plain)
 		}
 
 		out = append(out, entry)
 	}
 
 	return out, nil
+}
+
+// jsonDurations writes the durations of a value, at any depth, as their
+// text (1m30s): the form the launch form reads.
+func jsonDurations(value any) any {
+	switch typed := value.(type) {
+	case time.Duration:
+		return typed.String()
+	case []any:
+		out := make([]any, len(typed))
+		for i, item := range typed {
+			out[i] = jsonDurations(item)
+		}
+
+		return out
+	case map[string]any:
+		out := make(map[string]any, len(typed))
+		for key, item := range typed {
+			out[key] = jsonDurations(item)
+		}
+
+		return out
+	}
+
+	return value
 }
 
 // manifestSteps is every step with its expected duration or "fn".

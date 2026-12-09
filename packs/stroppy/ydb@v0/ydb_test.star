@@ -32,7 +32,7 @@ def test_storage_floor_and_compute_endpoint():
     t.eq(st.db.first().disk("data").gb, 100.0)
     compute = st.db_compute.first()
     t.eq(compute.disk("data").gb, 20.0)
-    t.eq(ydb.url(st, struct(database_path = "/Root/stroppy")), "grpc://%s:2136/Root/stroppy" % compute.ip)
+    t.eq(ydb.url(st, struct(database_path = "/Root/stroppy", haproxy = 0, grpcs = False)), "grpc://%s:2136/Root/stroppy" % compute.ip)
 
 
 def test_block_4_2_spreads_redundancy_over_storage_only():

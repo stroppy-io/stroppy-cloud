@@ -28,6 +28,7 @@ const (
 	TService    = "service"
 	TJob        = "job"
 	TLink       = "link"
+	TTLS        = "tls"
 	TSelector   = "selector"
 	TRef        = "ref"
 	THost       = "host"
@@ -107,6 +108,18 @@ func (typ types) stepParam() Param {
 func (typ types) nameParam() Param {
 	return opt("name", typ.str, "None",
 		"The window's name: tells the runs of a step apart; the values it records carry it.")
+}
+
+// windowParams are an action's window options: the window it is, its name,
+// its planned duration and its hard limit.
+func (typ types) windowParams() []Param {
+	return []Param{
+		typ.stepParam(), typ.nameParam(),
+		opt("expected", typ.dur, "None",
+			"The first window's planned duration, over the step's: one run of a step may be longer than another."),
+		opt("timeout", typ.dur, "None",
+			"The action's hard limit: past it the open window times out and the run ends."),
+	}
 }
 
 // inputParams are the parameters of every input kind: its key, then the
@@ -303,6 +316,7 @@ func Modules() []*Module {
 					Params: []Param{
 						req("when", typ.src(), "A source the tool publishes: the window opens when it turns positive."),
 						req("step", typ.step(), "The step whose window opens."),
+						opt("expected", typ.dur, "None", "The window's planned duration, over the step's."),
 					},
 					Result: Ref(TAt), Doc: "A window of an action that opens on the tool's own signal: step = [s_load, at(...), ...].",
 				},
@@ -362,6 +376,7 @@ func Modules() []*Module {
 				), Result: typ.input(), Doc: "A string input."},
 				{Name: "input.text", Module: ModTest, Params: typ.inputParams(
 					opt("default", typ.str, "\"\"", "Default; empty when there is none."),
+					opt("secret", typ.bool, "False", "Masked in forms and logs."),
 				), Result: typ.input(), Doc: "A multi-line string input."},
 				{Name: "input.choice", Module: ModTest, Params: typ.inputParams(
 					req("options", Union(typ.strL, Dict(typ.str, typ.str)), "Allowed values, or value -> label."),
@@ -534,6 +549,7 @@ func Modules() []*Module {
 						opt("shm_size_mb", typ.int, "None", "Size of /dev/shm in MB; 0 = Docker's default."),
 						opt("security_opt", typ.strL, "[]", "Docker --security-opt values."),
 						opt("entrypoint", typ.strL, "[]", "Docker entrypoint argv; empty keeps the image entrypoint."),
+						opt("tls", Ref(TTLS), "None", "A member of a run's TLS group: certificates mounted in its directory."),
 						opt("ssh_group", typ.str, "None", "Services sharing an SSH trust group in this run."),
 						opt("ssh_dir", typ.str, "None", "Container directory for the generated identity files."),
 						opt("ready_interval", typ.dur, "None", "Interval between readiness probes, from one second to one minute."),
@@ -559,6 +575,7 @@ func Modules() []*Module {
 						opt("shm_size_mb", typ.int, "None", "Size of /dev/shm in MB; 0 = Docker's default."),
 						opt("security_opt", typ.strL, "[]", "Docker --security-opt values."),
 						opt("entrypoint", typ.strL, "[]", "Docker entrypoint argv; empty keeps the image entrypoint."),
+						opt("tls", Ref(TTLS), "None", "A member of a run's TLS group: certificates mounted in its directory."),
 					},
 					Result: Ref(TJob), Doc: "A one-shot task; order comes only from after and references.",
 				},
@@ -599,6 +616,16 @@ func Modules() []*Module {
 					},
 					Result: Ref(TLink), Doc: "`from` reaches `to`: checked by netcheck and shown in the topology.",
 				},
+				{
+					Name: "tls", Module: ModStand,
+					Params: []Param{
+						req("group", typ.str, "The run's TLS group: one authority, made on the first machine of its nodes."),
+						req("dir", typ.str, "Container directory: ca.crt, and node.crt and node.key, or client.<user>.crt and .key."),
+						opt("user", typ.str, "None", "A client certificate for this user instead of a node certificate."),
+					},
+					Result: Ref(TTLS),
+					Doc:    "Membership in a run's TLS group. A node certificate names every machine of the stand and localhost.",
+				},
 			},
 			Objects: []*ObjectType{
 				{Name: TRole, Module: ModStand, Doc: "A group of machines.", Attrs: []*Attr{
@@ -619,6 +646,7 @@ func Modules() []*Module {
 					Field("image", typ.str, "Image."),
 					Field("ports", typ.intL, "Ports."),
 					Field("cmd", Union(typ.strL, fnT([]*Type{typ.mach()}, typ.strL)), "Command, or a function of the machine."),
+					Field("entrypoint", typ.strL, "Docker entrypoint argv; empty keeps the image's."),
 					Field("args", typ.strL, "Arguments appended to the command."),
 					Field("env", Union(Dict(typ.str, typ.str), fnT([]*Type{typ.mach()}, Dict(typ.str, typ.str))), "Environment."),
 					Field("files", Union(Dict(typ.str, typ.str), fnT([]*Type{typ.mach()}, Dict(typ.str, typ.str))), "Files."),
@@ -631,6 +659,7 @@ func Modules() []*Module {
 					Field("ulimits", Dict(typ.str, typ.int), "Rlimits by name."),
 					Field("shm_size_mb", typ.int, "Size of /dev/shm in MB."),
 					Field("security_opt", typ.strL, "Docker --security-opt values."),
+					Field("tls", Union(Ref(TTLS), None()), "TLS group membership, or None."),
 					Method("on", []Param{req("sel", Ref(TSelector), "Machine selector.")}, Ref(TRef),
 						"A lazy reference to the instance on that machine (ip, port)."),
 				}},
@@ -638,6 +667,7 @@ func Modules() []*Module {
 					Field("key", typ.str, "Job key."),
 					Field("image", typ.str, "Image."),
 					Field("cmd", Union(typ.strL, fnT([]*Type{typ.mach()}, typ.strL)), "Command, or a function of the machine."),
+					Field("entrypoint", typ.strL, "Docker entrypoint argv; empty keeps the image's."),
 					Field("args", typ.strL, "Arguments."),
 					Field("env", Union(Dict(typ.str, typ.str), fnT([]*Type{typ.mach()}, Dict(typ.str, typ.str))), "Environment."),
 					Field("files", Union(Dict(typ.str, typ.str), fnT([]*Type{typ.mach()}, Dict(typ.str, typ.str))), "Files."),
@@ -646,8 +676,14 @@ func Modules() []*Module {
 					Field("ulimits", Dict(typ.str, typ.int), "Rlimits by name."),
 					Field("shm_size_mb", typ.int, "Size of /dev/shm in MB."),
 					Field("security_opt", typ.strL, "Docker --security-opt values."),
+					Field("tls", Union(Ref(TTLS), None()), "TLS group membership, or None."),
 				}},
 				{Name: TLink, Module: ModStand, Doc: "A connection."},
+				{Name: TTLS, Module: ModStand, Doc: "Membership in a run's TLS group.", Attrs: []*Attr{
+					Field("group", typ.str, "Group."),
+					Field("dir", typ.str, "Container directory."),
+					Field("user", typ.str, "Client user, empty for a node."),
+				}},
 				{Name: TSelector, Module: ModStand, Doc: "A selection of a role's machines.", Attrs: []*Attr{
 					Field("role", typ.str, "Role key."),
 					Field("all", typ.bool, "Every machine."),
@@ -933,7 +969,7 @@ func Modules() []*Module {
 				{
 					Name: "ctx.container", Module: ModCtx, Result: Ref(TResult),
 					Doc: "Runs a container to the end; exit_code is always set, so a non-zero code is data, not an exception.",
-					Params: []Param{
+					Params: append([]Param{
 						req("m", typ.mach(), "Machine."),
 						req("image", typ.str, "Image."),
 						opt("args", typ.strL, "[]", "Arguments."),
@@ -942,13 +978,13 @@ func Modules() []*Module {
 						opt("out", typ.str, "None",
 							"Container directory mounted into the run directory on the host; the result's out is the host path."),
 						opt("managed_ydb", typ.str, "None", "Key of a managed YDB used by this Stroppy container."),
-						typ.stepParam(), typ.nameParam(),
-					},
+						opt("tls", Ref(TTLS), "None", "A client of a run's TLS group: certificates mounted in its directory."),
+					}, typ.windowParams()...),
 				},
 				{
 					Name: "ctx.start", Module: ModCtx, Result: Ref(TJobHandle),
 					Doc: "Starts a container in the background; wait.done(job) collects it.",
-					Params: []Param{
+					Params: append([]Param{
 						req("m", typ.mach(), "Machine."),
 						req("image", typ.str, "Image."),
 						opt("args", typ.strL, "[]", "Arguments."),
@@ -957,17 +993,16 @@ func Modules() []*Module {
 						opt("out", typ.str, "None",
 							"Container directory mounted from the job workspace; wait.done returns its host path."),
 						opt("managed_ydb", typ.str, "None", "Key of a managed YDB used by this Stroppy container."),
-						typ.stepParam(), typ.nameParam(),
-					},
+						opt("tls", Ref(TTLS), "None", "A client of a run's TLS group: certificates mounted in its directory."),
+					}, typ.windowParams()...),
 				},
 				{
 					Name: "ctx.command", Module: ModCtx, Result: Ref(TResult),
 					Doc: "Runs a command on the host; marks the stand dirty.",
-					Params: []Param{
+					Params: append([]Param{
 						req("m", typ.mach(), "Machine."),
 						req("argv", typ.strL, "Command line."),
-						typ.stepParam(), typ.nameParam(),
-					},
+					}, typ.windowParams()...),
 				},
 				{
 					Name: "ctx.file.read", Module: ModCtx, Result: Ref(TFileResult),
@@ -1073,6 +1108,8 @@ func Modules() []*Module {
 					Field("ok", typ.bool, "Exit code 0."),
 					Field("exit_code", typ.int, "Exit code."),
 					Field("stderr_tail", typ.str, "Last lines of stderr."),
+					Field("stdout", typ.str,
+						"A container's stdout, its first 256 KiB: a machine-readable answer; empty for a command."),
 					Field("out", typ.str, "Host path of the output directory."),
 				}},
 				{Name: TFileResult, Module: ModCtx, Doc: "Result of a file operation.", Attrs: []*Attr{
@@ -1134,6 +1171,15 @@ func Modules() []*Module {
 					Params: []Param{
 						req("test", Ref(TTest), "The test."),
 						req("ctx", Ref(TCtx), "A fake ctx."),
+					},
+				},
+				{
+					Name: "t.calls", Module: ModTesting, Result: List(Dict(typ.str, Any())),
+					Doc: "The calls run made on a fake ctx, of one kind (container, start, command, sleep, save, record, " +
+						"fail...), in order: each a dict of its arguments.",
+					Params: []Param{
+						req("ctx", Ref(TCtx), "A fake ctx t.run or t.failed ran on."),
+						req("kind", typ.str, "The kind of call: the primitive's name after ctx."),
 					},
 				},
 				{
