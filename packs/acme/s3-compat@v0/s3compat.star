@@ -66,8 +66,7 @@ def s3tests_conf(ip):
 
 # -- The body --
 def run(ctx, i, st):
-    ctx.step(s_suite)
-    r = ctx.container(st.runner.first(), i.suite, out = "/out",
+    r = ctx.container(st.runner.first(), i.suite, out = "/out", step = s_suite,
                       env = {"S3TEST_CONF": "/etc/s3tests.conf"},
                       files = {"/etc/s3tests.conf": s3tests_conf(st.s3.first().ip)},
                       args = ["pytest", "s3tests/functional", "-m", i.markers,

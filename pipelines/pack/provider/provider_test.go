@@ -27,7 +27,7 @@ def stand(i, env):
     db = role("db", count = 1)
     return [db, bucket("artifacts"), ydb_serverless("warehouse"), bucket("named", name = "acme-shared")]
 def run(ctx, i, st):
-    ctx.step(step("run"))
+    ctx.sleep(seconds(0), step = step("run"))
 x = test("x", inputs = [], stand = stand, run = run)
 `
 

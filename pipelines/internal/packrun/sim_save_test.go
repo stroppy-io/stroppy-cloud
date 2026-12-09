@@ -17,7 +17,7 @@ import (
 func TestSimulatedPackRunSavesCanonicalJSON(t *testing.T) {
 	t.Parallel()
 
-	body := `    ctx.step(s_run)
+	body := `    ctx.sleep(seconds(0), step = s_run)
     ctx.save(report, {"ok": True, "none": None, "rows": [1, 2.5, "x"]})`
 	closure := packOf(t, "0.1.0", body, defaultStep)
 	digest, err := closure.Digest()
@@ -42,7 +42,7 @@ func TestSimulatedPackRunSavesCanonicalJSON(t *testing.T) {
 func TestSimulatedPackRunKeepsSavedFile(t *testing.T) {
 	t.Parallel()
 
-	body := `    ctx.step(s_run)
+	body := `    ctx.sleep(seconds(0), step = s_run)
     ctx.save(report, {"ok": True})`
 	closure := packOf(t, "0.1.0", body, defaultStep)
 	digest, err := closure.Digest()

@@ -78,11 +78,12 @@ func measureFrames(rows []ResultRow, source abi.Source) ([]Frame, error) {
 	var frames []Frame
 
 	for _, row := range rows {
-		if row.Measure != source.Measure || !hasLabels(row.Labels, source.Labels) {
+		labels := frameLabels(row)
+		if row.Measure != source.Measure || !hasLabels(labels, source.Labels) {
 			continue
 		}
 
-		key, err := json.Marshal(row.Labels)
+		key, err := json.Marshal(labels)
 		if err != nil {
 			return nil, fmt.Errorf("encode result labels: %w", err)
 		}
@@ -94,7 +95,7 @@ func measureFrames(rows []ResultRow, source abi.Source) ([]Frame, error) {
 
 			frame := Frame{Name: row.Measure, Fields: []Field{{
 				Name: row.Measure, Type: "number", Unit: row.Unit,
-				Labels: maps.Clone(row.Labels),
+				Labels: labels,
 			}}}
 			if source.Kind == abi.SrcMeasureSeries {
 				frame.Fields = append(frame.Fields, Field{Name: "time", Type: "time"})
@@ -113,6 +114,23 @@ func measureFrames(rows []ResultRow, source abi.Source) ([]Frame, error) {
 	}
 
 	return slices.Clip(frames), nil
+}
+
+// frameLabels are a row's labels and, for a step that ran several times,
+// its run under the label `run`: each run of a step is its own frame.
+func frameLabels(row ResultRow) map[string]string {
+	labels := maps.Clone(row.Labels)
+	if row.Run == "" {
+		return labels
+	}
+
+	if labels == nil {
+		labels = map[string]string{}
+	}
+
+	labels["run"] = row.Run
+
+	return labels
 }
 
 func hasLabels(labels, filter map[string]string) bool {

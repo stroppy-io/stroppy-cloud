@@ -35,8 +35,7 @@ high = alert("high", m, above = 10, hold = seconds(5), level = "fail")
 def stand(i, env):
     return [role("runner", size = "s", generator = True)]
 def run(ctx, i, st):
-    ctx.step(s_run)
-    ctx.sleep(seconds(30))
+    ctx.sleep(seconds(30), step = s_run)
 x = test("x", inputs = [warehouses], stand = stand, steps = [s_run], measures = [m], alerts = [high], run = run)
 `
 	closure := mountClosure("0.1.0", src)

@@ -13,7 +13,7 @@ def _stand(i, env):
 
 
 def _run(ctx, i, st):
-    ctx.step(_step)
+    ctx.sleep(seconds(0), step = _step)
 
 
 _fixture = test(

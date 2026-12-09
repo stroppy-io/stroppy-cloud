@@ -35,19 +35,20 @@ const (
 
 // Errors of @testing.
 var (
-	errWantTest       = errors.New("want a test")
-	errBindRoles      = errors.New("t.bind: roles: want machine fixtures")
-	errGoldenNoRoot   = errors.New("t.golden: no package root")
-	errFormNotBuilt   = errors.New("form not built")
-	errWantMachine    = errors.New("want t.machine(...)")
-	errDidNotRefuse   = errors.New("can_start did not refuse with")
-	errNoCanStart     = errors.New("declares no can_start")
-	errWantStand      = errors.New("want t.stand(...)")
-	errWantFakeCtx    = errors.New("want t.fake_ctx(...)")
-	errDidNotFail     = errors.New("run did not fail with")
-	errDiffers        = errors.New("differs from the stand")
-	errOutsidePackage = errors.New("is outside the package")
-	errNotEqual       = errors.New("!=")
+	errWantTest        = errors.New("want a test")
+	errBindRoles       = errors.New("t.bind: roles: want machine fixtures")
+	errGoldenNoRoot    = errors.New("t.golden: no package root")
+	errFormNotBuilt    = errors.New("form not built")
+	errWantMachine     = errors.New("want t.machine(...)")
+	errDidNotRefuse    = errors.New("can_start did not refuse with")
+	errNoCanStart      = errors.New("declares no can_start")
+	errWantStand       = errors.New("want t.stand(...)")
+	errWantFakeCtx     = errors.New("want t.fake_ctx(...)")
+	errWindowNotOpened = errors.New("no action opened the window of step")
+	errDidNotFail      = errors.New("run did not fail with")
+	errDiffers         = errors.New("differs from the stand")
+	errOutsidePackage  = errors.New("is outside the package")
+	errNotEqual        = errors.New("!=")
 )
 
 // Impls are the bodies of @testing.
@@ -58,6 +59,7 @@ func Impls() builtins.Impls {
 		abi.ModTesting + ".t.machine":  machineBuiltin,
 		abi.ModTesting + ".t.refused":  refusedBuiltin,
 		abi.ModTesting + ".t.failed":   failedBuiltin,
+		abi.ModTesting + ".t.run":      runBuiltin,
 		abi.ModTesting + ".t.golden":   goldenBuiltin,
 		abi.ModTesting + ".t.eq":       eqBuiltin,
 		abi.ModTesting + ".t.fake_ctx": fakeCtxBuiltin,
@@ -347,43 +349,89 @@ func testStand(
 	return test, bound.stand, record, err
 }
 
-// failedBuiltin runs run(ctx, i, st) against the fake and asserts fail.
-func failedBuiltin(thread *starlark.Thread, args map[string]starlark.Value) (starlark.Value, error) {
+// runOn runs run(ctx, i, st) of the test on the fake ctx of the arguments.
+func runOn(thread *starlark.Thread, name string, args map[string]starlark.Value) (*abi.Test, *ctx.Fake, error) {
 	test, found := decl.TestOf(args["test"])
 	if !found {
-		return nil, fmt.Errorf("t.failed: test: %w", errWantTest)
+		return nil, nil, fmt.Errorf("%s: test: %w", name, errWantTest)
 	}
 
 	ctxObj, found := builtins.AsObject(args["ctx"], abi.TCtx)
 	if !found {
-		return nil, fmt.Errorf("t.failed: ctx: got %s, %w", args["ctx"].Type(), errWantFakeCtx)
+		return nil, nil, fmt.Errorf("%s: ctx: got %s, %w", name, args["ctx"].Type(), errWantFakeCtx)
 	}
 
 	fake, err := builtins.PayloadAs[*ctx.Fake](ctxObj)
 	if err != nil {
-		return nil, fmt.Errorf("t.failed: ctx: %w", err)
+		return nil, nil, fmt.Errorf("%s: ctx: %w", name, err)
 	}
-
-	want, _ := builtins.AsObject(args["failure"], abi.TFailure)
 
 	bound, err := bind(thread, test, fake.Inputs, "yandex", nil)
 	if err != nil {
-		return nil, fmt.Errorf("t.failed: %w", err)
+		return nil, nil, fmt.Errorf("%s: %w", name, err)
 	}
 
 	inputs, err := decl.InputsRecord(test, fake.Inputs)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
 	_, err = starlark.Call(thread, test.Run, starlark.Tuple{args["ctx"], inputs, bound.stand}, nil)
-	// The fake's fail cancels the thread: an abort after the expected
-	// failure is the run ending as the interpreter would end it. The
-	// cancel is lifted so the next test of the file runs.
+	if err != nil {
+		err = fmt.Errorf("run: %w", err)
+	}
+	// The fake's fail cancels the thread: an abort after a failure is the
+	// run ending as the interpreter would end it. The cancel is lifted so
+	// the next test of the file runs.
 	thread.Uncancel()
 
+	return test, fake, err
+}
+
+// runBuiltin runs run(ctx, i, st) to the end and returns its windows; a
+// measure over a step no action opened has no result, which is an error.
+func runBuiltin(thread *starlark.Thread, args map[string]starlark.Value) (starlark.Value, error) {
+	test, fake, err := runOn(thread, "t.run", args)
+	if err != nil {
+		return nil, fmt.Errorf("t.run: %w", err)
+	}
+
+	opened := map[string]bool{}
+	windows := make([]starlark.Value, 0, len(fake.Windows()))
+
+	for _, window := range fake.Windows() {
+		opened[window.Step] = true
+
+		fields := starlark.StringDict{"step": starlark.String(window.Step), "name": starlark.String(window.Name)}
+		dict := starlark.NewDict(len(fields))
+
+		for _, key := range []string{"step", "name"} {
+			_ = dict.SetKey(starlark.String(key), fields[key])
+		}
+
+		windows = append(windows, dict)
+	}
+
+	for _, measure := range test.Measures {
+		if measure.Result != nil && measure.Result.Over != nil && !opened[measure.Result.Over.Key] {
+			return nil, fmt.Errorf("t.run: measure %q: %w %q", measure.Key, errWindowNotOpened, measure.Result.Over.Key)
+		}
+	}
+
+	return starlark.NewList(windows), nil
+}
+
+// failedBuiltin runs run(ctx, i, st) against the fake and asserts fail.
+func failedBuiltin(thread *starlark.Thread, args map[string]starlark.Value) (starlark.Value, error) {
+	want, _ := builtins.AsObject(args["failure"], abi.TFailure)
+
+	_, fake, err := runOn(thread, "t.failed", args)
+	if fake == nil {
+		return nil, err
+	}
+
 	if err != nil && !fake.FailedWith(want.Key()) {
-		return nil, fmt.Errorf("run: %w", err)
+		return nil, err
 	}
 
 	if !fake.FailedWith(want.Key()) {

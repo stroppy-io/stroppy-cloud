@@ -515,16 +515,8 @@ const (
 	AdminListRunsSortStartedAt  AdminListRunsSort = "started_at"
 	AdminListRunsSortFinishedAt AdminListRunsSort = "finished_at"
 	AdminListRunsSortDuration   AdminListRunsSort = "duration"
-	AdminListRunsSortTps        AdminListRunsSort = "tps"
-	AdminListRunsSortQPS        AdminListRunsSort = "qps"
-	AdminListRunsSortP50        AdminListRunsSort = "p50"
-	AdminListRunsSortP99        AdminListRunsSort = "p99"
-	AdminListRunsSortErrors     AdminListRunsSort = "errors"
 	AdminListRunsSortStatus     AdminListRunsSort = "status"
 	AdminListRunsSortName       AdminListRunsSort = "name"
-	AdminListRunsSortDbKind     AdminListRunsSort = "db_kind"
-	AdminListRunsSortWorkload   AdminListRunsSort = "workload"
-	AdminListRunsSortTopology   AdminListRunsSort = "topology"
 	AdminListRunsSortProvider   AdminListRunsSort = "provider"
 	AdminListRunsSortTrigger    AdminListRunsSort = "trigger"
 	AdminListRunsSortAuthor     AdminListRunsSort = "author"
@@ -540,16 +532,8 @@ func (AdminListRunsSort) AllValues() []AdminListRunsSort {
 		AdminListRunsSortStartedAt,
 		AdminListRunsSortFinishedAt,
 		AdminListRunsSortDuration,
-		AdminListRunsSortTps,
-		AdminListRunsSortQPS,
-		AdminListRunsSortP50,
-		AdminListRunsSortP99,
-		AdminListRunsSortErrors,
 		AdminListRunsSortStatus,
 		AdminListRunsSortName,
-		AdminListRunsSortDbKind,
-		AdminListRunsSortWorkload,
-		AdminListRunsSortTopology,
 		AdminListRunsSortProvider,
 		AdminListRunsSortTrigger,
 		AdminListRunsSortAuthor,
@@ -570,25 +554,9 @@ func (s AdminListRunsSort) MarshalText() ([]byte, error) {
 		return []byte(s), nil
 	case AdminListRunsSortDuration:
 		return []byte(s), nil
-	case AdminListRunsSortTps:
-		return []byte(s), nil
-	case AdminListRunsSortQPS:
-		return []byte(s), nil
-	case AdminListRunsSortP50:
-		return []byte(s), nil
-	case AdminListRunsSortP99:
-		return []byte(s), nil
-	case AdminListRunsSortErrors:
-		return []byte(s), nil
 	case AdminListRunsSortStatus:
 		return []byte(s), nil
 	case AdminListRunsSortName:
-		return []byte(s), nil
-	case AdminListRunsSortDbKind:
-		return []byte(s), nil
-	case AdminListRunsSortWorkload:
-		return []byte(s), nil
-	case AdminListRunsSortTopology:
 		return []byte(s), nil
 	case AdminListRunsSortProvider:
 		return []byte(s), nil
@@ -622,35 +590,11 @@ func (s *AdminListRunsSort) UnmarshalText(data []byte) error {
 	case AdminListRunsSortDuration:
 		*s = AdminListRunsSortDuration
 		return nil
-	case AdminListRunsSortTps:
-		*s = AdminListRunsSortTps
-		return nil
-	case AdminListRunsSortQPS:
-		*s = AdminListRunsSortQPS
-		return nil
-	case AdminListRunsSortP50:
-		*s = AdminListRunsSortP50
-		return nil
-	case AdminListRunsSortP99:
-		*s = AdminListRunsSortP99
-		return nil
-	case AdminListRunsSortErrors:
-		*s = AdminListRunsSortErrors
-		return nil
 	case AdminListRunsSortStatus:
 		*s = AdminListRunsSortStatus
 		return nil
 	case AdminListRunsSortName:
 		*s = AdminListRunsSortName
-		return nil
-	case AdminListRunsSortDbKind:
-		*s = AdminListRunsSortDbKind
-		return nil
-	case AdminListRunsSortWorkload:
-		*s = AdminListRunsSortWorkload
-		return nil
-	case AdminListRunsSortTopology:
-		*s = AdminListRunsSortTopology
 		return nil
 	case AdminListRunsSortProvider:
 		*s = AdminListRunsSortProvider
@@ -13668,6 +13612,52 @@ func (o OptRunSummaryPackStep) Or(d RunSummaryPackStep) RunSummaryPackStep {
 	return d
 }
 
+// NewOptRunSummaryPackageMeasures returns new OptRunSummaryPackageMeasures with value set to v.
+func NewOptRunSummaryPackageMeasures(v RunSummaryPackageMeasures) OptRunSummaryPackageMeasures {
+	return OptRunSummaryPackageMeasures{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptRunSummaryPackageMeasures is optional RunSummaryPackageMeasures.
+type OptRunSummaryPackageMeasures struct {
+	Value RunSummaryPackageMeasures
+	Set   bool
+}
+
+// IsSet returns true if OptRunSummaryPackageMeasures was set.
+func (o OptRunSummaryPackageMeasures) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptRunSummaryPackageMeasures) Reset() {
+	var v RunSummaryPackageMeasures
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptRunSummaryPackageMeasures) SetTo(v RunSummaryPackageMeasures) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptRunSummaryPackageMeasures) Get() (v RunSummaryPackageMeasures, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptRunSummaryPackageMeasures) Or(d RunSummaryPackageMeasures) RunSummaryPackageMeasures {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptRunTriggerRef returns new OptRunTriggerRef with value set to v.
 func NewOptRunTriggerRef(v RunTriggerRef) OptRunTriggerRef {
 	return OptRunTriggerRef{
@@ -20559,13 +20549,15 @@ func (s *PackRunReceipt) SetQueuePosition(val OptInt) {
 
 // Ref: #/components/schemas/PackRunResultRow
 type PackRunResultRow struct {
-	Measure    string                 `json:"measure"`
-	Value      float64                `json:"value"`
-	Unit       string                 `json:"unit"`
-	Better     PackRunResultRowBetter `json:"better"`
-	Labels     PackRunResultRowLabels `json:"labels"`
-	Step       OptString              `json:"step"`
-	RecordedAt time.Time              `json:"recorded_at"`
+	Measure string                 `json:"measure"`
+	Value   float64                `json:"value"`
+	Unit    string                 `json:"unit"`
+	Better  PackRunResultRowBetter `json:"better"`
+	Labels  PackRunResultRowLabels `json:"labels"`
+	Step    OptString              `json:"step"`
+	// The run of a tool the value belongs to (its window's name).
+	Run        OptString `json:"run"`
+	RecordedAt time.Time `json:"recorded_at"`
 }
 
 // GetMeasure returns the value of Measure.
@@ -20596,6 +20588,11 @@ func (s *PackRunResultRow) GetLabels() PackRunResultRowLabels {
 // GetStep returns the value of Step.
 func (s *PackRunResultRow) GetStep() OptString {
 	return s.Step
+}
+
+// GetRun returns the value of Run.
+func (s *PackRunResultRow) GetRun() OptString {
+	return s.Run
 }
 
 // GetRecordedAt returns the value of RecordedAt.
@@ -20631,6 +20628,11 @@ func (s *PackRunResultRow) SetLabels(val PackRunResultRowLabels) {
 // SetStep sets the value of Step.
 func (s *PackRunResultRow) SetStep(val OptString) {
 	s.Step = val
+}
+
+// SetRun sets the value of Run.
+func (s *PackRunResultRow) SetRun(val OptString) {
+	s.Run = val
 }
 
 // SetRecordedAt sets the value of RecordedAt.
@@ -20835,9 +20837,11 @@ func (s *PackRunSpecStandsItemSelect) init() PackRunSpecStandsItemSelect {
 	return m
 }
 
+// One window of a step; a step that runs many times has a window per run, told apart by name.
 // Ref: #/components/schemas/PackRunStepWindow
 type PackRunStepWindow struct {
 	Key        string      `json:"key"`
+	Name       OptString   `json:"name"`
 	StartedAt  time.Time   `json:"started_at"`
 	FinishedAt OptDateTime `json:"finished_at"`
 	ExpectedMs OptInt64    `json:"expected_ms"`
@@ -20847,6 +20851,11 @@ type PackRunStepWindow struct {
 // GetKey returns the value of Key.
 func (s *PackRunStepWindow) GetKey() string {
 	return s.Key
+}
+
+// GetName returns the value of Name.
+func (s *PackRunStepWindow) GetName() OptString {
+	return s.Name
 }
 
 // GetStartedAt returns the value of StartedAt.
@@ -20872,6 +20881,11 @@ func (s *PackRunStepWindow) GetTimedOut() OptBool {
 // SetKey sets the value of Key.
 func (s *PackRunStepWindow) SetKey(val string) {
 	s.Key = val
+}
+
+// SetName sets the value of Name.
+func (s *PackRunStepWindow) SetName(val OptString) {
+	s.Name = val
 }
 
 // SetStartedAt sets the value of StartedAt.
@@ -23289,8 +23303,9 @@ type QueryRunMetricsRawReq struct {
 	// Defaults to the run's start.
 	Start OptDateTime `json:"start"`
 	// Defaults to the run's observed end or the current time.
-	End  OptDateTime `json:"end"`
-	Step OptString   `json:"step"`
+	End OptDateTime `json:"end"`
+	// A package step's window: key (its last window) or key/name.
+	Step OptString `json:"step"`
 }
 
 // GetQuery returns the value of Query.
@@ -26691,7 +26706,9 @@ type RunSummary struct {
 	PhaseProgressPct OptFloat64 `json:"phase_progress_pct"`
 	// Recorded alerts from the package.
 	PackAlertCount OptInt `json:"pack_alert_count"`
-	// The current package step, only while the run is active.
+	// The run's unlabeled measures by key, each its last recorded value with the pinned definition.
+	PackageMeasures OptRunSummaryPackageMeasures `json:"package_measures"`
+	// The package window opened last among the open ones, only while the run is active.
 	PackStep OptRunSummaryPackStep `json:"pack_step"`
 }
 
@@ -26718,6 +26735,11 @@ func (s *RunSummary) GetPhaseProgressPct() OptFloat64 {
 // GetPackAlertCount returns the value of PackAlertCount.
 func (s *RunSummary) GetPackAlertCount() OptInt {
 	return s.PackAlertCount
+}
+
+// GetPackageMeasures returns the value of PackageMeasures.
+func (s *RunSummary) GetPackageMeasures() OptRunSummaryPackageMeasures {
+	return s.PackageMeasures
 }
 
 // GetPackStep returns the value of PackStep.
@@ -26750,14 +26772,20 @@ func (s *RunSummary) SetPackAlertCount(val OptInt) {
 	s.PackAlertCount = val
 }
 
+// SetPackageMeasures sets the value of PackageMeasures.
+func (s *RunSummary) SetPackageMeasures(val OptRunSummaryPackageMeasures) {
+	s.PackageMeasures = val
+}
+
 // SetPackStep sets the value of PackStep.
 func (s *RunSummary) SetPackStep(val OptRunSummaryPackStep) {
 	s.PackStep = val
 }
 
-// The current package step, only while the run is active.
+// The package window opened last among the open ones, only while the run is active.
 type RunSummaryPackStep struct {
 	Key        string     `json:"key"`
+	Name       OptString  `json:"name"`
 	StartedAt  time.Time  `json:"started_at"`
 	ExpectedMs OptInt64   `json:"expected_ms"`
 	Ratio      OptFloat64 `json:"ratio"`
@@ -26767,6 +26795,11 @@ type RunSummaryPackStep struct {
 // GetKey returns the value of Key.
 func (s *RunSummaryPackStep) GetKey() string {
 	return s.Key
+}
+
+// GetName returns the value of Name.
+func (s *RunSummaryPackStep) GetName() OptString {
+	return s.Name
 }
 
 // GetStartedAt returns the value of StartedAt.
@@ -26794,6 +26827,11 @@ func (s *RunSummaryPackStep) SetKey(val string) {
 	s.Key = val
 }
 
+// SetName sets the value of Name.
+func (s *RunSummaryPackStep) SetName(val OptString) {
+	s.Name = val
+}
+
 // SetStartedAt sets the value of StartedAt.
 func (s *RunSummaryPackStep) SetStartedAt(val time.Time) {
 	s.StartedAt = val
@@ -26812,6 +26850,95 @@ func (s *RunSummaryPackStep) SetRatio(val OptFloat64) {
 // SetActivities sets the value of Activities.
 func (s *RunSummaryPackStep) SetActivities(val OptFloat64) {
 	s.Activities = val
+}
+
+// The run's unlabeled measures by key, each its last recorded value with the pinned definition.
+type RunSummaryPackageMeasures map[string]RunSummaryPackageMeasuresItem
+
+func (s *RunSummaryPackageMeasures) init() RunSummaryPackageMeasures {
+	m := *s
+	if m == nil {
+		m = map[string]RunSummaryPackageMeasuresItem{}
+		*s = m
+	}
+	return m
+}
+
+type RunSummaryPackageMeasuresItem struct {
+	Value  float64                             `json:"value"`
+	Unit   string                              `json:"unit"`
+	Better RunSummaryPackageMeasuresItemBetter `json:"better"`
+}
+
+// GetValue returns the value of Value.
+func (s *RunSummaryPackageMeasuresItem) GetValue() float64 {
+	return s.Value
+}
+
+// GetUnit returns the value of Unit.
+func (s *RunSummaryPackageMeasuresItem) GetUnit() string {
+	return s.Unit
+}
+
+// GetBetter returns the value of Better.
+func (s *RunSummaryPackageMeasuresItem) GetBetter() RunSummaryPackageMeasuresItemBetter {
+	return s.Better
+}
+
+// SetValue sets the value of Value.
+func (s *RunSummaryPackageMeasuresItem) SetValue(val float64) {
+	s.Value = val
+}
+
+// SetUnit sets the value of Unit.
+func (s *RunSummaryPackageMeasuresItem) SetUnit(val string) {
+	s.Unit = val
+}
+
+// SetBetter sets the value of Better.
+func (s *RunSummaryPackageMeasuresItem) SetBetter(val RunSummaryPackageMeasuresItemBetter) {
+	s.Better = val
+}
+
+type RunSummaryPackageMeasuresItemBetter string
+
+const (
+	RunSummaryPackageMeasuresItemBetterHigher RunSummaryPackageMeasuresItemBetter = "higher"
+	RunSummaryPackageMeasuresItemBetterLower  RunSummaryPackageMeasuresItemBetter = "lower"
+)
+
+// AllValues returns all RunSummaryPackageMeasuresItemBetter values.
+func (RunSummaryPackageMeasuresItemBetter) AllValues() []RunSummaryPackageMeasuresItemBetter {
+	return []RunSummaryPackageMeasuresItemBetter{
+		RunSummaryPackageMeasuresItemBetterHigher,
+		RunSummaryPackageMeasuresItemBetterLower,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s RunSummaryPackageMeasuresItemBetter) MarshalText() ([]byte, error) {
+	switch s {
+	case RunSummaryPackageMeasuresItemBetterHigher:
+		return []byte(s), nil
+	case RunSummaryPackageMeasuresItemBetterLower:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *RunSummaryPackageMeasuresItemBetter) UnmarshalText(data []byte) error {
+	switch RunSummaryPackageMeasuresItemBetter(data) {
+	case RunSummaryPackageMeasuresItemBetterHigher:
+		*s = RunSummaryPackageMeasuresItemBetterHigher
+		return nil
+	case RunSummaryPackageMeasuresItemBetterLower:
+		*s = RunSummaryPackageMeasuresItemBetterLower
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
 }
 
 // Ref: #/components/schemas/RunTrace

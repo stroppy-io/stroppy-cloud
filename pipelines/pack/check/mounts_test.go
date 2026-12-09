@@ -21,7 +21,7 @@ def stand(i, env):
     seed = job("seed", on = db.rest(), image = "x", cmd = ["true"], mounts = {"/var/lib/d": "other/d"})
     return [db, ok, bad, under, seed]
 def run(ctx, i, st):
-    ctx.step(s)
+    ctx.sleep(seconds(0), step = s)
 x = test("x", inputs = [], stand = stand, steps = [s], measures = [m], run = run)
 `
 

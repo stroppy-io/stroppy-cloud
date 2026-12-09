@@ -227,7 +227,7 @@ func TestDefinitionOfPrimitive(t *testing.T) {
 		{"a loaded builtin", "failure", 53, 0, "@test.star", "def failure("},
 		{"a stand builtin", "service", 64, 0, "@stand.star", "def service("},
 		{"a record's builtin", "int", 15, 0, "@test.star", "def input.int("},
-		{"a ctx builtin through a parameter", "step", 86, 0, "@ctx.star", "def ctx.step("},
+		{"a ctx builtin through a parameter", "container", 89, 0, "@ctx.star", "def ctx.container("},
 		{"an object's field", "image", 66, 1, "@stand.star", "    image: str"},
 		{"an object's method", "first", 64, 0, "@stand.star", "    def first(self"},
 	}

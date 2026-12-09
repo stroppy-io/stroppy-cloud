@@ -2496,6 +2496,7 @@ paths:
                   description: Defaults to the run's observed end or the current time.
                 step:
                   type: string
+                  description: 'A package step''s window: key (its last window) or key/name.'
       responses:
         '200':
           description: Prometheus range result returned by Graphene.
@@ -4354,16 +4355,8 @@ paths:
           - started_at
           - finished_at
           - duration
-          - tps
-          - qps
-          - p50
-          - p99
-          - errors
           - status
           - name
-          - db_kind
-          - workload
-          - topology
           - provider
           - trigger
           - author
@@ -7582,14 +7575,37 @@ components:
           type: integer
           minimum: 0
           description: Recorded alerts from the package.
+        package_measures:
+          type: object
+          description: The run's unlabeled measures by key, each its last recorded value with the pinned
+            definition.
+          additionalProperties:
+            type: object
+            required:
+            - value
+            - unit
+            - better
+            properties:
+              value:
+                type: number
+                format: double
+              unit:
+                type: string
+              better:
+                type: string
+                enum:
+                - higher
+                - lower
         pack_step:
           type: object
-          description: The current package step, only while the run is active.
+          description: The package window opened last among the open ones, only while the run is active.
           required:
           - key
           - started_at
           properties:
             key:
+              type: string
+            name:
               type: string
             started_at:
               type: string
@@ -8685,6 +8701,9 @@ components:
             type: string
         step:
           type: string
+        run:
+          type: string
+          description: The run of a tool the value belongs to (its window's name).
         recorded_at:
           type: string
           format: date-time
@@ -8734,11 +8753,15 @@ components:
           format: date-time
     PackRunStepWindow:
       type: object
+      description: One window of a step; a step that runs many times has a window per run, told apart
+        by name.
       required:
       - key
       - started_at
       properties:
         key:
+          type: string
+        name:
           type: string
         started_at:
           type: string

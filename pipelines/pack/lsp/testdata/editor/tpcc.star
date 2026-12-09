@@ -1,5 +1,5 @@
 load("@test",   "test", "input", "step", "measure", "alert", "file", "failure", "refusal", "refuse",
-                "rank", "hw_class", "minutes", "seconds")
+                "rank", "hw_class", "minutes", "seconds", "at")
 load("@stand",  "role", "disk", "service", "job", "link")
 load("@source", "metric", "cel", "avg", "p95", "last")
 load("@ui",     "pages", "fmt", "section", "grid", "stat", "sparkline", "chart", "percentiles",
@@ -83,22 +83,18 @@ def can_start(i, st):
 
 # -- The body: actions only --
 def run(ctx, i, st):
-    ctx.step(s_load)
     url = "postgres://bench@%s:5432/bench" % st.postgres.first().ip
     runner = st.runner.first()
 
-    r = ctx.container(runner, STROPPY.image, out = "/out",
+    r = ctx.container(runner, STROPPY.image, out = "/out", step = s_load,
                       args = STROPPY.args(url, "tpcc", steps = [stroppy.LOAD_DATA], warehouses = i.warehouses))
     if not r.ok:
         ctx.fail(stroppy_failed, cause = r)
 
-    ctx.step(s_warmup)
-    bench = ctx.start(runner, STROPPY.image, out = "/out",
+    r = ctx.container(runner, STROPPY.image, out = "/out",
+                      step = [s_warmup, at(STROPPY.step_started(stroppy.RUN), s_measure)],
                       args = STROPPY.args(url, "tpcc", steps = [stroppy.WARMUP, stroppy.RUN],
                                           warehouses = i.warehouses, warmup = i.warmup, duration = i.duration))
-    ctx.wait.until(condition = STROPPY.step_started(stroppy.RUN), timeout = i.warmup + minutes(10))
-    ctx.step(s_measure)
-    r = ctx.wait.done(bench)
     if not r.ok:
         ctx.fail(stroppy_failed, cause = r)
 

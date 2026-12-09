@@ -9,6 +9,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -111,22 +112,31 @@ func NewService(runs Runs, logs Logs, metrics Metrics) *Service {
 	return &Service{runs: runs, logs: logs, metrics: metrics}
 }
 
-// WindowOf resolves the window: explicit bounds, else the package step
-// named by segment (its last run), else the run's own span (open runs end
-// now).
+// stepWindow is the package window a segment names: "key" is the step's
+// last window, "key/name" its named one.
+func stepWindow(steps []spec.StepWindow, segment string) (spec.StepWindow, bool) {
+	key, name, named := strings.Cut(segment, "/")
+	for _, step := range slices.Backward(steps) {
+		if step.Key == key && (!named || step.Name == name) {
+			return step, true
+		}
+	}
+
+	return spec.StepWindow{}, false
+}
+
+// WindowOf resolves the window: explicit bounds, else the package step's
+// window segment names — "key" for its last window, "key/name" for a
+// named one — else the run's own span (open runs end now).
 func WindowOf(r run.Run, segment string, start, end time.Time) (Window, error) {
 	w := Window{Segment: segment}
 	if segment != "" {
-		found := false
-		for _, s := range r.State.PackSteps {
-			if s.Key == segment {
-				found = true
-				w.Start, w.End = s.StartedAt, s.FinishedAt
-			}
-		}
+		step, found := stepWindow(r.State.PackSteps, segment)
 		if !found {
-			return Window{}, errs.Newf(errs.CodeNotFound, "segment %s not found", segment).Because("segment_not_found", "segment", segment)
+			return Window{}, errs.Newf(errs.CodeNotFound, "segment %s not found", segment).
+				Because("segment_not_found", "segment", segment)
 		}
+		w.Start, w.End = step.StartedAt, step.FinishedAt
 	}
 	if w.Start.IsZero() {
 		switch {

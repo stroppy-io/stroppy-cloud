@@ -20,7 +20,7 @@ func run(t *testing.T, f *Fake, src string) starlark.StringDict {
 	machine := builtins.NewObject(abi.TMachine, "", starlark.StringDict{"name": starlark.String("db-1")}, nil, nil, abi.Position{})
 	test, err := builtins.Modules(abi.Default(), decl.Impls(), abi.ModTest, abi.ModSource)
 	require.NoError(t, err)
-	pre := starlark.StringDict{"ctx": cv, "machine": machine, "struct": builtins.Predeclared()["struct"], "minutes": test["minutes"], "seconds": test["seconds"], "step": test["step"], "measure": test["measure"], "file": test["file"], "failure": test["failure"], "metric": test["metric"]}
+	pre := starlark.StringDict{"ctx": cv, "machine": machine, "struct": builtins.Predeclared()["struct"], "minutes": test["minutes"], "seconds": test["seconds"], "step": test["step"], "at": test["at"], "measure": test["measure"], "file": test["file"], "failure": test["failure"], "metric": test["metric"]}
 	g, err := starlark.ExecFileOptions(testDialect(), thread, "run.star", src, pre)
 	require.NoError(t, err)
 	return g
@@ -36,8 +36,7 @@ func TestFakeRecords(t *testing.T) {
 s = step("load")
 failed = failure("failed", params = ["check"])
 m = measure("tpmc", unit = "tpmC", better = "higher")
-ctx.step(s)
-r = ctx.container(machine, "img:1", args = ["a"], env = {"E": "1"}, files = {"/c": "x"}, out = "/out")
+r = ctx.container(machine, "img:1", args = ["a"], env = {"E": "1"}, files = {"/c": "x"}, out = "/out", step = s)
 j = ctx.start(machine, "img:1", out = "/out")
 ctx.wait.done(j)
 ctx.wait.tcp(machine, machine, 5432, timeout = minutes(1))
@@ -57,10 +56,11 @@ ctx.log.warn("w")
 ctx.log.error("e")
 ctx.log.debug("d")
 ctx.snapshot(machine)
-x = ctx.step(s)
+x = ctx.sleep(seconds(1), step = [s, at(metric("phase"), s)], name = "second")
 ctx.fail(failed, cause = r, check = "c")
 `)
-	require.Equal(t, []string{"load", "load"}, f.Steps())
+	require.Equal(t, []string{"load", "load", "load"}, f.Steps())
+	require.Equal(t, []Window{{Step: "load"}, {Step: "load", Name: "second"}, {Step: "load", Name: "second"}}, f.Windows())
 	require.Equal(t, []string{"failed"}, f.Failures())
 	require.True(t, f.FailedWith("failed"))
 	require.False(t, f.FailedWith("other"))
@@ -89,7 +89,7 @@ ctx.fail(failed, cause = r, check = "c")
 	require.Len(t, recs, 1)
 	require.Equal(t, "1.5", recs[0]["tpmc"].String())
 	require.Equal(t, starlark.None, g["x"])
-	require.Len(t, f.Actions(), 23)
+	require.Len(t, f.Actions(), 22)
 	require.ErrorContains(t, abort, "fail: failed")
 }
 
@@ -103,7 +103,7 @@ func execExpectingAbort(t *testing.T, f *Fake, src string) (starlark.StringDict,
 	test, err := builtins.Modules(abi.Default(), decl.Impls(), abi.ModTest, abi.ModSource)
 	require.NoError(t, err)
 	machine := builtins.NewObject(abi.TMachine, "", starlark.StringDict{"name": starlark.String("db-1")}, nil, nil, abi.Position{})
-	pre := starlark.StringDict{"ctx": cv, "machine": machine, "struct": builtins.Predeclared()["struct"], "minutes": test["minutes"], "seconds": test["seconds"], "step": test["step"], "measure": test["measure"], "file": test["file"], "failure": test["failure"], "metric": test["metric"]}
+	pre := starlark.StringDict{"ctx": cv, "machine": machine, "struct": builtins.Predeclared()["struct"], "minutes": test["minutes"], "seconds": test["seconds"], "step": test["step"], "at": test["at"], "measure": test["measure"], "file": test["file"], "failure": test["failure"], "metric": test["metric"]}
 	return starlark.ExecFileOptions(testDialect(), thread, "run.star", src, pre)
 }
 
@@ -118,9 +118,13 @@ ctx.record({"tpmc": 1})
 `, starlark.StringDict{"ctx": mustValue(t, f)})
 	require.ErrorContains(t, err, "values key: got string, want measure")
 	_, err = starlark.ExecFileOptions(testDialect(), &starlark.Thread{Name: "run"}, "run.star", `
-ctx.step("load")
-`, starlark.StringDict{"ctx": mustValue(t, f)})
-	require.ErrorContains(t, err, "s: got string, want step")
+ctx.sleep(seconds(1), step = "load")
+`, pre(t, f))
+	require.ErrorContains(t, err, "step: got string")
+	_, err = starlark.ExecFileOptions(testDialect(), &starlark.Thread{Name: "run"}, "run.star", `
+ctx.sleep(seconds(1), step = [at(metric("phase"), step("load"))])
+`, pre(t, f))
+	require.ErrorContains(t, err, "the first window opens with the action")
 	_, err = starlark.ExecFileOptions(testDialect(), &starlark.Thread{Name: "run"}, "run.star", `
 ctx.container(machine, "img", out = "5m")
 `, starlark.StringDict{"ctx": mustValue(t, f)})
@@ -133,6 +137,14 @@ ctx.nope()
 	g := run(t, f, `r = ctx.command(machine, ["false"])`)
 	require.Equal(t, starlark.False, g["r"].(*builtins.Object).Field("ok"))
 	require.Equal(t, "3", g["r"].(*builtins.Object).Field("exit_code").String())
+}
+
+// pre is what a run script sees: the fake ctx and the declaring builtins.
+func pre(t *testing.T, f *Fake) starlark.StringDict {
+	t.Helper()
+	test, err := builtins.Modules(abi.Default(), decl.Impls(), abi.ModTest, abi.ModSource)
+	require.NoError(t, err)
+	return starlark.StringDict{"ctx": mustValue(t, f), "seconds": test["seconds"], "step": test["step"], "at": test["at"], "metric": test["metric"]}
 }
 
 func strv(v starlark.Value) string {
@@ -159,7 +171,7 @@ func BenchmarkFakeActions(b *testing.B) {
 	f := NewFake()
 	f.actions = make([]Action, 0, 64)
 	for b.Loop() {
-		f.actions = append(f.actions, Action{Kind: "step"})
+		f.actions = append(f.actions, Action{Kind: "sleep"})
 		_ = f.Steps()
 		f.actions = f.actions[:0]
 	}

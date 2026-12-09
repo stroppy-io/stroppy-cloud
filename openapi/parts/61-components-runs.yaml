@@ -121,12 +121,23 @@ components:
         progress_pct: { type: number, minimum: 0, maximum: 100 }
         phase_progress_pct: { type: number, minimum: 0, maximum: 100, description: 'How far the current phase is (read-time): the workload by elapsed planned time, other phases by finished steps.' }
         pack_alert_count: { type: integer, minimum: 0, description: Recorded alerts from the package. }
+        package_measures:
+          type: object
+          description: The run's unlabeled measures by key, each its last recorded value with the pinned definition.
+          additionalProperties:
+            type: object
+            required: [value, unit, better]
+            properties:
+              value: { type: number, format: double }
+              unit: { type: string }
+              better: { type: string, enum: [higher, lower] }
         pack_step:
           type: object
-          description: The current package step, only while the run is active.
+          description: The package window opened last among the open ones, only while the run is active.
           required: [key, started_at]
           properties:
             key: { type: string }
+            name: { type: string }
             started_at: { type: string, format: date-time }
             expected_ms: { type: integer, format: int64, minimum: 0 }
             ratio: { type: number, minimum: 0, maximum: 1 }

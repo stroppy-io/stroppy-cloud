@@ -194,3 +194,29 @@ func TestStandKeptTitle(t *testing.T) {
 		})
 	}
 }
+
+// Windows of a run overlap: a background job's measure window stays open
+// while a host command's window opens and closes; the current step is the
+// window opened last among the open ones, and progress follows its name.
+func TestCurrentPackStepAmongOverlappingWindows(t *testing.T) {
+	t.Parallel()
+	var st run.State
+	st.Apply(run.StatusRunning, note(1, "step.started", map[string]any{"key": "measure", "name": "vus64"}))
+	st.Apply(run.StatusRunning, note(2, "step.started", map[string]any{"key": "failover", "name": "kill"}))
+	current, ok := st.CurrentPackStep()
+	if !ok || current.Key != "failover" || current.Name != "kill" {
+		t.Fatalf("current while both open: %+v", current)
+	}
+	st.Apply(run.StatusRunning, note(3, "step.finished", map[string]any{
+		"key": "failover", "name": "kill", "started_at": time.Unix(2, 0).UTC(), "finished_at": time.Unix(3, 0).UTC(),
+	}))
+	st.Apply(run.StatusRunning, note(4, "run.progress", map[string]any{"step": "measure", "name": "vus64", "ratio": 0.5}))
+	current, ok = st.CurrentPackStep()
+	if !ok || current.Key != "measure" || current.Name != "vus64" || current.Ratio == nil || *current.Ratio != 0.5 {
+		t.Fatalf("current after the command ended: %+v", current)
+	}
+	st.Apply(run.StatusRunning, note(5, "run.progress", map[string]any{"step": "measure", "name": "other", "ratio": 0.9}))
+	if current, _ = st.CurrentPackStep(); *current.Ratio != 0.5 {
+		t.Fatalf("a sample of another window moved the current one: %+v", current)
+	}
+}

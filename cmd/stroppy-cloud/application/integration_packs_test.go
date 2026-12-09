@@ -75,7 +75,7 @@ tps = measure("tps", unit = "reqps", better = "higher")
 def stand(i, env):
     return [role("db", count = 1)]
 def run(ctx, i, st):
-    ctx.step(s_run)
+    ctx.sleep(seconds(0), step = s_run)
 x = test("x", inputs = [warehouses], stand = stand, steps = [s_run], measures = [tps], run = run)
 `
 
@@ -332,7 +332,7 @@ func TestIntegrationPublishAndResolve(t *testing.T) {
 def stand(i, env):
     return [role("db", count = 1)]
 def run(ctx, i, st):
-    ctx.step(step("Bad Key"))
+    ctx.sleep(seconds(0), step = step("Bad Key"))
 x = test("x", inputs = [], stand = stand, run = run, steps = [step("Bad Key")])
 `)
 	bad["pack.star"] = []byte(`pack(name = "acropack/bad", version = "0.1.0", abi = 1, deps = {"stroppy/std@v0": "0.12.0"}, exports = ["x.star"], locales = "locales")`)

@@ -122,8 +122,7 @@ func TestSimulatedPackRunStands(t *testing.T) {
 		},
 		{
 			name: "an arbitrary command on a brought machine dirties the result",
-			body: `    ctx.step(s_run)
-    ctx.command(st.db.first(), ["uname", "-a"])`,
+			body: `    ctx.command(st.db.first(), ["uname", "-a"], step = s_run)`,
 			seed: labMachines(),
 			bind: func(in *spec.PackRun) {
 				in.Stands = map[string]spec.BroughtStand{labStand: {ID: labStand, Machines: labMachines()}}
@@ -137,8 +136,7 @@ func TestSimulatedPackRunStands(t *testing.T) {
 		},
 		{
 			name: "a command on a created machine is no dirt",
-			body: `    ctx.step(s_run)
-    ctx.command(st.db.first(), ["uname", "-a"])`,
+			body: `    ctx.command(st.db.first(), ["uname", "-a"], step = s_run)`,
 			check: func(t *testing.T, _ *sim, result spec.PackResult) {
 				t.Helper()
 

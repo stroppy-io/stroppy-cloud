@@ -252,6 +252,13 @@ type Label struct {
 	Name string
 }
 
+// At opens a step's window when a source turns positive: a phase of a
+// tool's run the tool itself announces.
+type At struct {
+	When starlark.Value // source
+	Step *Step
+}
+
 // Rule is a form-wide CEL rule.
 type Rule struct {
 	Expr string `json:"expr"`

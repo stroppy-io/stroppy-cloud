@@ -100,7 +100,7 @@ func TestSemanticTokensDecodeToTexts(t *testing.T) {
 		"warehouses = input.int(\"warehouses\", min = 1, max = 10000)",
 		"",
 		"def run(ctx):",
-		"    ctx.step(s_run)",
+		"    ctx.sleep(seconds(0), step = s_run)",
 		"    r = ctx.container(st.runner.first(), \"image\")  # изображ",
 		"    ctx.log.info(\"привет\", count = 1)",
 	}, "\n")

@@ -26,7 +26,7 @@ s_run = step("run")
 def stand(i, env):
     return [role("db", count = 1)]
 def run(ctx, i, st):
-    ctx.step(s_run)
+    ctx.sleep(seconds(0), step = s_run)
 l = test("l", inputs = [], stand = stand, steps = [s_run], measures = [errors], run = run)
 `
 

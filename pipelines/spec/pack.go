@@ -290,9 +290,11 @@ type AlertHit struct {
 	At    time.Time `json:"at"`
 }
 
-// StepWindow is one step's window.
+// StepWindow is one window of a step: an action of run() carried it. A
+// step runs any number of times; Name tells its windows apart.
 type StepWindow struct {
 	Key        string    `json:"key"`
+	Name       string    `json:"name,omitempty"`
 	StartedAt  time.Time `json:"started_at"`
 	FinishedAt time.Time `json:"finished_at"`
 	// ExpectedMS is the planned duration; zero when none.
@@ -306,7 +308,10 @@ type Row struct {
 	Value   float64           `json:"value"`
 	Labels  map[string]string `json:"labels,omitempty"`
 	Step    string            `json:"step,omitempty"`
-	At      time.Time         `json:"at"`
+	// Run names the run of a tool the value belongs to: the window's name,
+	// or ctx.record(run = ...).
+	Run string    `json:"run,omitempty"`
+	At  time.Time `json:"at"`
 }
 
 // FileRef is a saved run file in the artifacts.

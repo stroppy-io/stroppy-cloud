@@ -140,8 +140,7 @@ report = file("report", kind = "json", schema = {"type": "object"})
 def stand(i, env):
     return [role("runner", size = "s", generator = True)]
 def run(ctx, i, st):
-    ctx.step(s_run)
-    ctx.sleep(i.measurement)
+    ctx.sleep(i.measurement, step = s_run)
     ctx.record({tps: 30 + i.warehouses, latency: 20 + i.warehouses})
     ctx.save(report, {"assertions": [{"name": "rows", "ok": True}, {"name": "index", "ok": False}]})
 x = test("x", inputs = [warehouses, measurement], stand = stand, steps = [s_run], measures = [tps, latency], files = [report], run = run,

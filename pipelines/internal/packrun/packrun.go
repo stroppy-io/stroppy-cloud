@@ -64,11 +64,8 @@ type run struct {
 	metrics string
 	// nextJob distinguishes invocations, even when they share a machine and image.
 	nextJob int
-	// cancelStep and progressCancel stop the open step's clock and polling.
-	cancelStep     func()
-	progressCancel func()
-	// stepDeadline is when the open step's limit ends (zero: no limit).
-	stepDeadline time.Time
+	// deadlines are when the open windows' limits end, by window index.
+	deadlines map[int]time.Time
 	// reports are the stand's machines as the run sees them; steals are the
 	// noise poller's samples per machine; links the measured bandwidths.
 	reports map[string]*spec.MachineReport
@@ -86,15 +83,16 @@ type run struct {
 	dirty     []spec.Dirty
 }
 
-func newRun(ctx pipeline.Context, in *spec.PackRun) *run {
+func newRun(ctx pipeline.Context, input *spec.PackRun) *run {
 	return &run{
-		ctx:     ctx,
-		in:      in,
-		st:      newState(func() time.Time { return workflow.Now(ctx.Context) }, in.Limits.MaxRecords),
-		metrics: in.MetricsURL,
-		steals:  map[string][]float64{},
-		agents:  map[string]pipeline.Agent{},
-		brought: map[string]pipeline.AttachedAgent{},
+		ctx:       ctx,
+		in:        input,
+		st:        newState(func() time.Time { return workflow.Now(ctx.Context) }, input.Limits.MaxRecords),
+		deadlines: map[int]time.Time{},
+		metrics:   input.MetricsURL,
+		steals:    map[string][]float64{},
+		agents:    map[string]pipeline.Agent{},
+		brought:   map[string]pipeline.AttachedAgent{},
 	}
 }
 
@@ -190,7 +188,7 @@ func (r *run) execute() (spec.PackResult, error) {
 
 	if timedOut {
 		r.timedOut = r.st.currentStep()
-		r.st.timedOut()
+		r.st.timeOutAll()
 
 		return r.result(), &FailureError{
 			Failure: failure(spec.FailureTimeout, spec.FailRunTimeout, ErrRunTimeout, nil, r.timedOut),

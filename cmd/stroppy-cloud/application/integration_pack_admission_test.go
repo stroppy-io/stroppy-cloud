@@ -90,7 +90,7 @@ def can_start(i, st):
 def stand(i, env):
     return [role("worker_custom", count = i.count)]
 def run(ctx, i, st):
-    ctx.step(s)
+    ctx.sleep(seconds(0), step = s)
     ctx.record({rows: 1})
     if i.count == 4:
         ctx.fail(failed, detail = i.private)

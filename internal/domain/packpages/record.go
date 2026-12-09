@@ -4,6 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -62,7 +65,6 @@ func (r *ResultRecorder) Record(ctx context.Context, row *run.Run, output spec.P
 		platform.Origin = "brought"
 	}
 
-	values := make([]results.Value, 0, len(recorded))
 	scalar := map[string]run.PackMeasureResult{}
 	latest := map[string]time.Time{}
 
@@ -72,7 +74,12 @@ func (r *ResultRecorder) Record(ctx context.Context, row *run.Run, output spec.P
 			scalar[point.Measure] = run.PackMeasureResult{Value: point.Value, Unit: point.Unit, Better: point.Better}
 			latest[point.Measure] = point.RecordedAt
 		}
+	}
 
+	kept := lastOfEach(recorded)
+	values := make([]results.Value, 0, len(kept))
+
+	for _, point := range kept {
 		values = append(values, results.Value{
 			Measure: point.Measure, Unit: point.Unit, Better: point.Better, Value: point.Value,
 			Labels: point.Labels, RecordedAt: point.RecordedAt,
@@ -86,4 +93,38 @@ func (r *ResultRecorder) Record(ctx context.Context, row *run.Run, output spec.P
 	row.Summary.PackageMeasures = scalar
 
 	return nil
+}
+
+// lastOfEach keeps one value per measure and label set: the last recorded.
+// A step that ran several times recorded a value per run of it; the run's
+// result, the one the rating compares, is its last run's. Order follows
+// the first value of each.
+func lastOfEach(recorded []ResultRow) []ResultRow {
+	last := map[string]int{}
+	out := make([]ResultRow, 0, len(recorded))
+
+	for _, point := range recorded {
+		key := point.Measure + "\x00" + canonicalLabels(point.Labels)
+
+		index, seen := last[key]
+		switch {
+		case !seen:
+			last[key] = len(out)
+			out = append(out, point)
+		case !point.RecordedAt.Before(out[index].RecordedAt):
+			out[index] = point
+		}
+	}
+
+	return out
+}
+
+// canonicalLabels is a label set as text, keys sorted.
+func canonicalLabels(labels map[string]string) string {
+	var out strings.Builder
+	for _, key := range slices.Sorted(maps.Keys(labels)) {
+		out.WriteString(key + "=" + labels[key] + "\x00")
+	}
+
+	return out.String()
 }

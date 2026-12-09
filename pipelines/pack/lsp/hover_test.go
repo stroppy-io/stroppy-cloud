@@ -14,7 +14,7 @@ func TestHoverBuiltin(t *testing.T) {
 	hover, ok := ws.Hover("tpcc.star", find(t, texts, "tpcc.star", "step", 25))
 	require.True(t, ok)
 	require.Contains(t, hover.Contents, "step(key: str,")
-	require.Contains(t, hover.Contents, "A step of the test")
+	require.Contains(t, hover.Contents, "A kind of window of the run")
 }
 
 // Hover of an object: its type, its key, the constructor's signature.

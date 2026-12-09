@@ -13,6 +13,7 @@ import (
 
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/abi"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/builtins"
+	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/decl"
 )
 
 // probeLatency is the fake's answer to a network probe, in milliseconds.
@@ -66,8 +67,48 @@ func (f *Fake) keysOf(kind, arg, typ string) []string {
 	return out
 }
 
-// Steps are the keys of the steps ctx.step was called with.
-func (f *Fake) Steps() []string { return f.keysOf("step", "s", abi.TStep) }
+// Window is one window an action carried: its step and name.
+type Window struct {
+	Step string
+	Name string
+}
+
+// carriesWindow reports an action that carries a window (step = ...).
+func carriesWindow(kind string) bool {
+	return kind == "container" || kind == "start" || kind == "command" || kind == "sleep"
+}
+
+// Windows are the windows the actions carried, in the order they opened.
+func (f *Fake) Windows() []Window {
+	var out []Window
+
+	for _, action := range f.actions {
+		if !carriesWindow(action.Kind) {
+			continue
+		}
+
+		phases, _ := decl.PhasesOf(action.Args["step"])
+		name, _ := starlark.AsString(action.Args["name"])
+
+		for _, phase := range phases {
+			out = append(out, Window{Step: phase.Key(), Name: name})
+		}
+	}
+
+	return out
+}
+
+// Steps are the keys of the windows the actions carried, in order.
+func (f *Fake) Steps() []string {
+	windows := f.Windows()
+	out := make([]string, 0, len(windows))
+
+	for _, window := range windows {
+		out = append(out, window.Step)
+	}
+
+	return out
+}
 
 // Failures are the keys ctx.fail was called with.
 func (f *Fake) Failures() []string { return f.keysOf("fail", "failure", abi.TFailure) }
@@ -144,7 +185,7 @@ func (f *Fake) Impls() builtins.Impls {
 		}
 	}
 
-	plain := []string{"step", "sleep", "snapshot", "wait.tcp", "wait.ready", "wait.until", "files.write"}
+	plain := []string{"snapshot", "wait.tcp", "wait.ready", "wait.until", "files.write"}
 	for _, kind := range plain {
 		impls[abi.ModCtx+".ctx."+kind] = record(kind)
 	}
@@ -153,6 +194,7 @@ func (f *Fake) Impls() builtins.Impls {
 		impls[abi.ModCtx+".ctx.log."+lvl] = record("log." + lvl)
 	}
 
+	impls[abi.ModCtx+".ctx.sleep"] = f.sleep
 	impls[abi.ModCtx+".ctx.container"] = f.container("container")
 	impls[abi.ModCtx+".ctx.start"] = f.start
 	impls[abi.ModCtx+".ctx.wait.done"] = f.waitDone
@@ -212,11 +254,30 @@ func (f *Fake) recordAction(thread *starlark.Thread, kind string, a map[string]s
 	f.actions = append(f.actions, Action{Kind: kind, Pos: builtins.Pos(thread), Args: a})
 }
 
+// act records an action that carries a window; the window must be well
+// formed, as the run requires.
+func (f *Fake) act(thread *starlark.Thread, kind string, a map[string]starlark.Value) error {
+	if _, err := decl.PhasesOf(a["step"]); err != nil {
+		return fmt.Errorf("%s: %w", kind, err)
+	}
+
+	f.recordAction(thread, kind, a)
+
+	return nil
+}
+
+func (f *Fake) sleep(thread *starlark.Thread, a map[string]starlark.Value) (starlark.Value, error) {
+	return starlark.None, f.act(thread, "sleep", a)
+}
+
 func (f *Fake) container(kind string) func(
 	thread *starlark.Thread, a map[string]starlark.Value,
 ) (starlark.Value, error) {
 	return func(thread *starlark.Thread, a map[string]starlark.Value) (starlark.Value, error) {
-		f.recordAction(thread, kind, a)
+		if err := f.act(thread, kind, a); err != nil {
+			return nil, err
+		}
+
 		out, _ := starlark.AsString(a["out"])
 
 		return result(f.ExitCode == 0, f.ExitCode, out), nil
@@ -224,7 +285,9 @@ func (f *Fake) container(kind string) func(
 }
 
 func (f *Fake) start(thread *starlark.Thread, a map[string]starlark.Value) (starlark.Value, error) {
-	f.recordAction(thread, "start", a)
+	if err := f.act(thread, "start", a); err != nil {
+		return nil, err
+	}
 
 	return builtins.NewObject(abi.TJobHandle, "", a, nil, &Job{}, builtins.Pos(thread)), nil
 }

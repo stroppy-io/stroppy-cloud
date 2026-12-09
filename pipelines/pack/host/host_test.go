@@ -65,7 +65,7 @@ def stand(i, env):
     svc = service("svc", on = db.first(), image = STROPPY.image, ready = ["ok"])
     return [db, svc, link(db, svc)]
 def run(ctx, i, st):
-    ctx.step(s_run)
+    ctx.sleep(seconds(0), step = s_run)
     ctx.fail(broken, check = "c")
 x = test("x", inputs = [warehouses], stand = stand, steps = [s_run], measures = [tps], files = [report], failures = [broken], run = run)
 `

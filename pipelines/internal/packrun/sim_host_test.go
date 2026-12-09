@@ -29,8 +29,7 @@ def stand(i, env):
     fixed = host.sysctl({"vm.swappiness": 7}, on = db)
     return [db, svc, per_machine, fixed, link(db, svc)]
 def run(ctx, i, st):
-    ctx.step(s_run)
-    r = ctx.container(st.db.first(), "ghcr.io/stroppy-io/tool:1", args = ["--version"])
+    r = ctx.container(st.db.first(), "ghcr.io/stroppy-io/tool:1", args = ["--version"], step = s_run)
     if not r.ok:
         ctx.fail(broken, check = "exit %d" % r.exit_code)
     ctx.record(values = {tps: 42.0})

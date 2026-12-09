@@ -26,7 +26,7 @@ def stand(i, env):
     svc = service("svc", on = db.first(), image = "img:1", ready = ["ok"])
     return [db, runner, svc, link(runner, db)]
 def run(ctx, i, st):
-    ctx.step(step("run"))
+    ctx.sleep(seconds(0), step = step("run"))
 x = test("x", inputs = [warehouses], stand = stand, run = run)
 `
 

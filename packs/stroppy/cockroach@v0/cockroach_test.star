@@ -12,7 +12,7 @@ def _stand(i, env):
     return items + [runner, link(runner, cockroach.client(items, i))]
 
 def _run(ctx, i, st):
-    ctx.step(_step)
+    ctx.sleep(seconds(0), step = _step)
 
 _fixture = test("fixture", inputs = cockroach.inputs, stand = _stand, steps = [_step], measures = [_measure], run = _run)
 

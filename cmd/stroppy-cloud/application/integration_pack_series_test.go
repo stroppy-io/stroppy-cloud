@@ -59,7 +59,7 @@ m = measure("m", unit = "ms", better = "lower")
 def stand(i, env):
     return [role("db", count = 1)]
 def run(ctx, i, st):
-    ctx.step(s_run)
+    ctx.sleep(seconds(0), step = s_run)
 x = test("x", inputs = [], stand = stand, steps = [s_run], measures = [m], run = run)
 `,
 		"locales/en.json": seriesTexts, "locales/ru.json": seriesTexts,

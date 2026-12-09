@@ -84,7 +84,7 @@ func TestLoadErrors(t *testing.T) {
 	require.NotEmpty(t, loadErr.Diagnostics)
 }
 
-// The acting ctx bodies: a loaded run calls ctx.step through the host's
+// The acting ctx bodies: a loaded run calls ctx.sleep through the host's
 // Ctx, and without them the call refuses.
 func TestLoadBindsCtx(t *testing.T) {
 	t.Parallel()
@@ -93,7 +93,7 @@ func TestLoadBindsCtx(t *testing.T) {
 	steps := 0
 	h := New(nil, DefaultLimits(), nil)
 	h.Ctx = builtins.Impls{
-		abi.ModCtx + ".ctx.step": func(_ *starlark.Thread, _ map[string]starlark.Value) (starlark.Value, error) {
+		abi.ModCtx + ".ctx.sleep": func(_ *starlark.Thread, _ map[string]starlark.Value) (starlark.Value, error) {
 			steps++
 
 			return starlark.None, nil
@@ -112,12 +112,12 @@ func TestLoadBindsCtx(t *testing.T) {
 	module, err := builtins.Module(h.Reg, h.Ctx, abi.ModCtx)
 	require.NoError(t, err)
 
-	// The fixture's run steps once and then fails: the cancel is the fail.
+	// The fixture's run opens its step once and then fails: the cancel is the fail.
 	_, err = starlark.Call(loaded.Thread, loaded.Test.Run, starlark.Tuple{module["ctx"], loaded.Inputs, stOf(standOf(t, loaded))}, nil)
 	require.Error(t, err)
 	require.Equal(t, 1, steps)
 
-	// Without the bodies the same call refuses at ctx.step.
+	// Without the bodies the same call refuses at ctx.sleep.
 	plain := New(nil, DefaultLimits(), nil)
 	plain.Ctx = nil
 

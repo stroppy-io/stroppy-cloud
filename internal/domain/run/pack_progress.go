@@ -3,6 +3,7 @@ package run
 import (
 	"encoding/json"
 	"math"
+	"slices"
 
 	"github.com/stroppy-io/stroppy-cloud/pipelines/spec"
 )
@@ -11,6 +12,7 @@ import (
 // the whole run. Missing samples do not mean zero progress.
 type PackStepProgress struct {
 	Key        string   `json:"step"`
+	Name       string   `json:"name,omitempty"`
 	Ratio      *float64 `json:"ratio,omitempty"`
 	Activities *float64 `json:"activities,omitempty"`
 }
@@ -22,22 +24,26 @@ type CurrentPackStep struct {
 	Activities *float64
 }
 
+// CurrentPackStep is the window opened last among the open ones: windows
+// of a run may overlap (a background job's next to a host command).
 func (st *State) CurrentPackStep() (CurrentPackStep, bool) {
-	if len(st.PackSteps) == 0 {
-		return CurrentPackStep{}, false
+	for _, step := range slices.Backward(st.PackSteps) {
+		if step.FinishedAt.IsZero() {
+			return st.withProgress(step), true
+		}
 	}
 
-	step := st.PackSteps[len(st.PackSteps)-1]
-	if !step.FinishedAt.IsZero() {
-		return CurrentPackStep{}, false
-	}
+	return CurrentPackStep{}, false
+}
 
+// withProgress is the open window with its last live sample.
+func (st *State) withProgress(step spec.StepWindow) CurrentPackStep {
 	current := CurrentPackStep{StepWindow: step}
-	if st.PackProgress.Key == step.Key {
+	if st.PackProgress.Key == step.Key && st.PackProgress.Name == step.Name {
 		current.Ratio, current.Activities = st.PackProgress.Ratio, st.PackProgress.Activities
 	}
 
-	return current, true
+	return current
 }
 
 func (st *State) applyPackProgress(event RawEvent) {
@@ -47,7 +53,7 @@ func (st *State) applyPackProgress(event RawEvent) {
 	}
 
 	current, ok := st.CurrentPackStep()
-	if !ok || sample.Key != current.Key || event.At.Before(current.StartedAt) {
+	if !ok || sample.Key != current.Key || sample.Name != current.Name || event.At.Before(current.StartedAt) {
 		return
 	}
 

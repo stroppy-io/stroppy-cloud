@@ -57,7 +57,6 @@ func frameOf(thread *starlark.Thread) *threadFrame {
 // activity or resource, every outcome a result value.
 func (r *run) impls() builtins.Impls {
 	return builtins.Impls{
-		abi.ModCtx + ".ctx.step":        r.step(),
 		abi.ModCtx + ".ctx.container":   r.container(),
 		abi.ModCtx + ".ctx.start":       r.start(),
 		abi.ModCtx + ".ctx.command":     r.command(),
@@ -99,149 +98,6 @@ func (frame *threadFrame) agentOf(value starlark.Value) (machineAgent, *decl.Mac
 	}
 
 	return machineAgent{provisioned.Agent}, machine, nil
-}
-
-// step arms the step: the state's window, the milestone, the step's own
-// time limit and its progress.
-func (r *run) step() builtins.Impl {
-	return func(thread *starlark.Thread, args map[string]starlark.Value) (starlark.Value, error) {
-		frame := frameOf(thread)
-
-		step, ok := builtins.AsObject(args["s"], abi.TStep)
-		if !ok {
-			return nil, ErrWantStep
-		}
-
-		key := step.Key()
-
-		expected, err := r.expectedOf(thread, step)
-		if err != nil {
-			return nil, fmt.Errorf("%w: %w", ErrActivity, err)
-		}
-
-		window, fresh := r.st.step(key, expected)
-		r.stepFinished(frame.ctx)
-
-		if !fresh {
-			return starlark.None, nil
-		}
-
-		events.Emit(frame.ctx, StepStarted, events.Payload{wordKey: key, "expected_ms": window.ExpectedMS})
-
-		r.armStepLimit(frame, key, expected)
-		r.armProgress(frame, step, key)
-
-		return starlark.None, nil
-	}
-}
-
-// expectedOf is a step's planned duration: a duration, or a function of
-// the inputs evaluated on the thread.
-func (r *run) expectedOf(thread *starlark.Thread, step *builtins.Object) (time.Duration, error) {
-	declared, ok := builtins.AsPayload[*abi.Step](step)
-	if !ok || declared.Expected == nil {
-		return 0, nil
-	}
-
-	if d, isDuration := builtins.AsDuration(declared.Expected); isDuration {
-		return d, nil
-	}
-
-	value, err := starlark.Call(thread, declared.Expected, starlark.Tuple{r.loaded.test.Inputs}, nil)
-	if err != nil {
-		return 0, fmt.Errorf("step %q: expected: %w", declared.Key, err)
-	}
-
-	d, isDuration := builtins.AsDuration(value)
-	if !isDuration {
-		return 0, fmt.Errorf("step %q: expected: got %s, %w", declared.Key, value.Type(), ErrWantDuration)
-	}
-
-	return d, nil
-}
-
-// stepClockStop stops the open step's clock and progress; nil when none.
-func (r *run) stepClockStop() {
-	if r.cancelStep != nil {
-		r.cancelStep()
-		r.cancelStep = nil
-		r.stepDeadline = time.Time{}
-	}
-
-	if r.progressCancel != nil {
-		r.progressCancel()
-		r.progressCancel = nil
-	}
-}
-
-// armStepLimit starts the step's clock: past its limit the thread is
-// canceled and the run ends in a timeout failure at that step. A step
-// without an expected duration is bounded by the run alone.
-func (r *run) armStepLimit(frame *threadFrame, key string, expected time.Duration) {
-	r.stepClockStop()
-
-	limit := r.in.Limits.StepLimit(expected)
-	if limit <= 0 {
-		return
-	}
-
-	r.armLimit(frame, key, limit)
-}
-
-// armLimit starts the open step's clock for a duration: the thread is
-// canceled past it.
-func (r *run) armLimit(frame *threadFrame, key string, limit time.Duration) {
-	r.stepDeadline = workflow.Now(frame.ctx.Context).Add(limit)
-
-	tctx, cancel := workflow.WithCancel(frame.ctx.Context)
-	r.cancelStep = cancel
-
-	workflow.Go(tctx, func(gctx workflow.Context) {
-		if workflow.Sleep(gctx, limit) != nil {
-			return
-		}
-
-		r.timedOut = key
-		r.st.timedOut()
-		r.loaded.test.Thread.Cancel("step timeout")
-	})
-}
-
-// armProgress polls the step's share and activities from Victoria while
-// the step runs; a step without progress, or a run without Victoria, has none.
-func (r *run) armProgress(frame *threadFrame, step *builtins.Object, key string) {
-	declared, ok := builtins.AsPayload[*abi.Step](step)
-	if !ok || declared.Progress == nil || r.metrics == "" {
-		return
-	}
-
-	ratio, activityQuery := sourceOf(declared.Progress.Ratio), sourceOf(declared.Progress.Activities)
-	if ratio == "" && activityQuery == "" {
-		return
-	}
-
-	tctx, cancel := workflow.WithCancel(frame.ctx.Context)
-	r.progressCancel = cancel
-
-	workflow.Go(tctx, func(gctx workflow.Context) {
-		for {
-			if workflow.Sleep(gctx, r.in.Limits.ProgressInterval()) != nil {
-				return
-			}
-
-			progress := map[string]any{wordStep: key}
-
-			if value, found := r.metric(gctx, ratio); found {
-				progress["ratio"] = value
-			}
-
-			if value, found := r.metric(gctx, activityQuery); found {
-				progress["activities"] = value
-			}
-
-			events.Emit(pipeline.Context{Context: gctx}, RunProgress, events.Payload(progress))
-		}
-	})
 }
 
 // sourceOf is a source's expression ("" when none).
@@ -291,6 +147,13 @@ func (r *run) runLabels() map[string]string {
 func (r *run) container() builtins.Impl {
 	return func(thread *starlark.Thread, args map[string]starlark.Value) (starlark.Value, error) {
 		frame := frameOf(thread)
+
+		set, err := r.openWindows(thread, frame, args)
+		if err != nil {
+			return nil, err
+		}
+
+		defer set.close(frame.ctx)
 
 		agent, machine, err := frame.agentOf(args["m"])
 		if err != nil {
@@ -465,7 +328,13 @@ func (r *run) start() builtins.Impl {
 			return nil, err
 		}
 
-		job.begin(frame.ctx, r, managed, activitySource(positionOf(thread)))
+		// The job's windows open with it and close when it ends.
+		set, err := r.openWindows(thread, frame, args)
+		if err != nil {
+			return nil, err
+		}
+
+		job.begin(frame.ctx, r, set, managed, activitySource(positionOf(thread)))
 
 		return builtins.NewObject(
 			abi.TJobHandle,
@@ -488,14 +357,19 @@ type job struct {
 	err    error
 }
 
-// begin runs the job's activity in the background of the workflow.
-func (j *job) begin(ctx pipeline.Context, owner *run, managed string, source activity.SourcePosition) {
+// begin runs the job's activity in the background of the workflow; its
+// windows close when it ends.
+func (j *job) begin(ctx pipeline.Context, owner *run, set *windows, managed string, source activity.SourcePosition) {
 	jctx, cancel := workflow.WithCancel(ctx.Context)
 
 	workflow.Go(jctx, func(gctx workflow.Context) {
 		defer cancel()
 
-		report, err := owner.runContainerJob(pipeline.Context{Context: gctx}, j.agent, j.spec, managed, source)
+		inner := pipeline.Context{Context: gctx}
+
+		report, err := owner.runContainerJob(inner, j.agent, j.spec, managed, source)
+		set.close(inner)
+
 		j.report, j.err, j.done = report, err, true
 	})
 }
@@ -530,6 +404,13 @@ func (r *run) waitDone() builtins.Impl {
 func (r *run) command() builtins.Impl {
 	return func(thread *starlark.Thread, args map[string]starlark.Value) (starlark.Value, error) {
 		frame := frameOf(thread)
+
+		set, err := r.openWindows(thread, frame, args)
+		if err != nil {
+			return nil, err
+		}
+
+		defer set.close(frame.ctx)
 
 		agent, machine, err := frame.agentOf(args["m"])
 		if err != nil {
@@ -763,6 +644,14 @@ func (r *run) probe() builtins.Impl {
 func (r *run) sleep() builtins.Impl {
 	return func(thread *starlark.Thread, args map[string]starlark.Value) (starlark.Value, error) {
 		frame := frameOf(thread)
+
+		set, err := r.openWindows(thread, frame, args)
+		if err != nil {
+			return nil, err
+		}
+
+		defer set.close(frame.ctx)
+
 		d, _ := builtins.AsDuration(args["d"])
 
 		if err := workflow.Sleep(frame.ctx.Context, d); err != nil {
@@ -837,12 +726,13 @@ func (r *run) record() builtins.Impl {
 			}
 		}
 
+		runName, _ := starlark.AsString(args["run"])
 		step := r.st.currentStep()
-		r.st.record(values, labels)
+		r.st.record(values, labels, runName)
 		events.Emit(
 			frameOf(thread).ctx,
 			MeasureRecorded,
-			events.Payload{wordStep: step, "values": values, "labels": labels},
+			events.Payload{wordStep: step, "run": runName, "values": values, "labels": labels},
 		)
 
 		return starlark.None, nil
@@ -1056,13 +946,6 @@ func fileResult(ok bool, text, errMessage string) *builtins.Object {
 	return builtins.NewObject(abi.TFileResult, "", starlark.StringDict{
 		"ok": starlark.Bool(ok), "text": starlark.String(text), wordError: starlark.String(errMessage),
 	}, nil, nil, abi.Position{})
-}
-
-// stepFinished emits the milestone of the step the state just closed.
-func (r *run) stepFinished(ctx pipeline.Context) {
-	if closed := r.st.takeClosed(); closed != nil {
-		events.Emit(ctx, StepFinished, stepPayload(*closed))
-	}
 }
 
 // callerFrame is the frame below positionOf's own: the Starlark caller.

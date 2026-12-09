@@ -1,6 +1,6 @@
 # Shared declaration for a Stroppy invocation on an engine's stand. Dataset
 # size and script-specific flags belong to the workload, not the engine.
-load("@test", "test", "input", "step", "measure", "file", "failure", "rank", "hw_class", "minutes", "seconds")
+load("@test", "test", "input", "step", "measure", "file", "failure", "rank", "hw_class", "minutes", "seconds", "at")
 load("@stand", "role", "link")
 load("@source", "cel", "metric")
 load("@ui", "pages", "section", "grid", "stat", "sparkline", "chart")
@@ -224,8 +224,7 @@ def _score(data, kind, key):
 
 def _run(ctx, i, st, engine, script, parameters, score, scheduled, options):
     if i.warmup.seconds > 0:
-        ctx.step(step_warmup)
-        ctx.sleep(i.warmup)
+        ctx.sleep(i.warmup, step = step_warmup)
     params = dict(parameters(i))
     # An engine whose server needs a dialect of a script carries the rule:
     # `dialects` is a dict script -> dialect, or a function of the inputs that
@@ -243,18 +242,12 @@ def _run(ctx, i, st, engine, script, parameters, score, scheduled, options):
     managed = getattr(engine, "managed_ydb", None)
     run_args = {"managed_ydb": managed} if managed != None else {}
     if options.measure_from != None:
-        # One invocation loads and measures; the measure step opens when the
-        # workload step starts. The bound is twice the old planning rate of
-        # three minutes per gigabyte, over half an hour.
-        ctx.step(step_load)
-        job = ctx.start(runner, STROPPY.image, args = args, out = OUT, **run_args)
-        ctx.wait.until(condition = STROPPY.step_started(options.measure_from),
-                        timeout = minutes(30) + seconds(int(options.data(i) * 360)))
-        ctx.step(step_measure)
-        result = ctx.wait.done(job)
+        # One invocation loads and measures: the measure window opens when
+        # stroppy announces its workload step.
+        windows = [step_load, at(STROPPY.step_started(options.measure_from), step_measure)]
     else:
-        ctx.step(step_schedule if scheduled else step_measure)
-        result = ctx.container(runner, STROPPY.image, args = args, out = OUT, **run_args)
+        windows = step_schedule if scheduled else step_measure
+    result = ctx.container(runner, STROPPY.image, args = args, out = OUT, step = windows, **run_args)
     read = ctx.file.read(runner, result.out + REPORT) if result.out else None
     if read == None or not read.ok:
         if not result.ok:

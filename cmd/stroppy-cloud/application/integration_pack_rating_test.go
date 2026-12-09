@@ -26,7 +26,7 @@ func ratingFiles(t *testing.T, module string) map[string][]byte {
 			`warehouses = input.int("warehouses", min = 1, default = 10)` + "\n" + `boom = input.bool("boom", default = False)`,
 		},
 		{"def stand(i, env):", "broken = failure(\"broken\")\ndef stand(i, env):"},
-		{"    ctx.step(s_run)", "    ctx.step(s_run)\n    ctx.record({tps: i.warehouses * 10})\n    if i.boom:\n        ctx.fail(broken)"},
+		{"    ctx.sleep(seconds(0), step = s_run)", "    ctx.sleep(seconds(0), step = s_run)\n    ctx.record({tps: i.warehouses * 10})\n    if i.boom:\n        ctx.fail(broken)"},
 		{
 			"x = test(\"x\", inputs = [warehouses], stand = stand, steps = [s_run], measures = [tps], run = run)",
 			"x = test(\"x\", inputs = [warehouses, boom], stand = stand, steps = [s_run], measures = [tps], failures = [broken], run = run,\n" +

@@ -208,8 +208,8 @@ func TestIntegrationLSPDoor(t *testing.T) {
 		require.NoError(t, openErr)
 		history.initialize(t, ctx)
 		const document = "file:///packs/alpha/x@v1/" + ver + "/x.star"
-		// The use in ctx.step(s_run) jumps to the definition in this version.
-		location, jumpErr := history.definition(ctx, document, 9, 14)
+		// The use in ctx.sleep(seconds(0), step = s_run) jumps to the definition in this version.
+		location, jumpErr := history.definition(ctx, document, 9, 35)
 		require.NoError(t, jumpErr)
 		text, decodeErr := url.PathUnescape(location)
 		require.NoError(t, decodeErr)

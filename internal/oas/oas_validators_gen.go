@@ -285,25 +285,9 @@ func (s AdminListRunsSort) Validate() error {
 		return nil
 	case "duration":
 		return nil
-	case "tps":
-		return nil
-	case "qps":
-		return nil
-	case "p50":
-		return nil
-	case "p99":
-		return nil
-	case "errors":
-		return nil
 	case "status":
 		return nil
 	case "name":
-		return nil
-	case "db_kind":
-		return nil
-	case "workload":
-		return nil
-	case "topology":
 		return nil
 	case "provider":
 		return nil
@@ -10333,6 +10317,24 @@ func (s *RunSummary) Validate() error {
 		})
 	}
 	if err := func() error {
+		if value, ok := s.PackageMeasures.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "package_measures",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if value, ok := s.PackStep.Get(); ok {
 			if err := func() error {
 				if err := value.Validate(); err != nil {
@@ -10450,6 +10452,73 @@ func (s *RunSummaryPackStep) Validate() error {
 		return &validate.Error{Fields: failures}
 	}
 	return nil
+}
+
+func (s RunSummaryPackageMeasures) Validate() error {
+	var failures []validate.FieldError
+	for key, elem := range s {
+		if err := func() error {
+			if err := elem.Validate(); err != nil {
+				return err
+			}
+			return nil
+		}(); err != nil {
+			failures = append(failures, validate.FieldError{
+				Name:  key,
+				Error: err,
+			})
+		}
+	}
+
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s *RunSummaryPackageMeasuresItem) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if err := (validate.Float{}).Validate(float64(s.Value)); err != nil {
+			return errors.Wrap(err, "float")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "value",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if err := s.Better.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "better",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s RunSummaryPackageMeasuresItemBetter) Validate() error {
+	switch s {
+	case "higher":
+		return nil
+	case "lower":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
 }
 
 func (s *RunTrace) Validate() error {

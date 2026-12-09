@@ -22,7 +22,7 @@ def stand(i, env):
     ok = service("ok", on = db.first(), image = "x", mounts = {"/var/lib/d": "data/d"})
     return [db, ok]
 def run(ctx, i, st):
-    ctx.step(s)
+    ctx.sleep(seconds(0), step = s)
 x = test("x", inputs = [], stand = stand, steps = [s], measures = [m], run = run)
 `
 
@@ -126,7 +126,7 @@ def stand(i, env):
     part = service("part", on = db.first(), image = "x", mounts = {"/var/lib/part": "data/pg"})
     return [db, whole, part]
 def run(ctx, i, st):
-    ctx.step(s)
+    ctx.sleep(seconds(0), step = s)
 x = test("x", inputs = [], stand = stand, steps = [s], measures = [m], run = run)
 `
 
@@ -142,7 +142,7 @@ def stand(i, env):
     part = service("part", on = px.first(), image = "x", mounts = {"/var/lib/part": "data/pg"})
     return [db, px, whole, part]
 def run(ctx, i, st):
-    ctx.step(s)
+    ctx.sleep(seconds(0), step = s)
 x = test("x", inputs = [], stand = stand, steps = [s], measures = [m], run = run)
 `
 
@@ -156,7 +156,7 @@ def stand(i, env):
     two = service("two", on = db.first(), image = "x", mounts = {"/var/lib/two": "data/pg"})
     return [db, one, two]
 def run(ctx, i, st):
-    ctx.step(s)
+    ctx.sleep(seconds(0), step = s)
 x = test("x", inputs = [], stand = stand, steps = [s], measures = [m], run = run)
 `
 

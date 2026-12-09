@@ -348,7 +348,7 @@ paths:
                 query: { type: string, maxLength: 4096 }
                 start: { type: string, format: date-time, description: Defaults to the run's start. }
                 end: { type: string, format: date-time, description: Defaults to the run's observed end or the current time. }
-                step: { type: string }
+                step: { type: string, description: 'A package step''s window: key (its last window) or key/name.' }
       responses:
         '200':
           description: Prometheus range result returned by Graphene.

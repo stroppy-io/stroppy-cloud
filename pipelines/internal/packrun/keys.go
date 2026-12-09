@@ -5,6 +5,7 @@ package packrun
 const (
 	wordError   = "error"
 	wordKey     = "key"
+	wordName    = "name"
 	wordMachine = "machine"
 	wordStep    = "step"
 	wordRole    = "role"

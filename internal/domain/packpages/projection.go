@@ -23,6 +23,7 @@ type ResultRow struct {
 	Better     string            `json:"better"`
 	Labels     map[string]string `json:"labels"`
 	Step       string            `json:"step,omitempty"`
+	Run        string            `json:"run,omitempty"`
 	RecordedAt time.Time         `json:"recorded_at"`
 }
 
@@ -67,7 +68,7 @@ func (snap *snapshot) resultRows(measures map[string]abi.MeasureM) ([]ResultRow,
 		maps.Copy(labels, row.Labels)
 		rows = append(rows, ResultRow{
 			Measure: row.Measure, Value: row.Value, Unit: measure.Unit, Better: measure.Better,
-			Labels: labels, Step: row.Step, RecordedAt: row.At,
+			Labels: labels, Step: row.Step, Run: row.Run, RecordedAt: row.At,
 		})
 	}
 
@@ -77,6 +78,7 @@ func (snap *snapshot) resultRows(measures map[string]abi.MeasureM) ([]ResultRow,
 // StepWindow uses an absent end for an open step.
 type StepWindow struct {
 	Key        string    `json:"key"`
+	Name       string    `json:"name,omitempty"`
 	StartedAt  time.Time `json:"started_at"`
 	FinishedAt time.Time `json:"finished_at,omitzero"`
 	ExpectedMS int64     `json:"expected_ms,omitempty"`

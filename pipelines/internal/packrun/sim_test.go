@@ -330,8 +330,7 @@ func (s *sim) stoodResources(owner string) []string {
 	return out
 }
 
-const happyBody = `    ctx.step(s_run)
-    r = ctx.container(st.db.first(), "ghcr.io/stroppy-io/tool:1", args = ["--version"])
+const happyBody = `    r = ctx.container(st.db.first(), "ghcr.io/stroppy-io/tool:1", args = ["--version"], step = s_run)
     if not r.ok:
         ctx.fail(broken, check = "exit %d" % r.exit_code)
     ctx.record(values = {tps: 42.0})
@@ -378,13 +377,14 @@ func TestSimulatedPackRun(t *testing.T) {
 				t.Logf("pulls: %v healths: %v", s.world.Pulls(), s.world.Healths())
 
 				// Milestones in order: deploy and netcheck before the step,
-				// the measure and the file inside it, teardown last.
+				// the tool's window closed before the measure and the file
+				// it produced, teardown last.
 				require.Equal(t, events.PhaseStarted, s.events[0])
 				require.True(t, s.hasEvent(PlatformDeploy))
 				require.True(t, before(s.events, PlatformDeploy, StepStarted))
 				require.True(t, before(s.events, PlatformNetcheck, StepStarted))
-				require.True(t, before(s.events, MeasureRecorded, StepFinished))
-				require.True(t, before(s.events, FileSaved, StepFinished))
+				require.True(t, before(s.events, StepFinished, MeasureRecorded))
+				require.True(t, before(s.events, StepFinished, FileSaved))
 				require.True(t, s.hasEvent(PlatformTeardown))
 
 				// The machines are gone.
@@ -393,8 +393,7 @@ func TestSimulatedPackRun(t *testing.T) {
 		},
 		{
 			name: "non-zero exit is data", version: "0.1.0",
-			body: `    ctx.step(s_run)
-    r = ctx.command(st.db.first(), ["sync; touch /pwned"])
+			body: `    r = ctx.command(st.db.first(), ["sync; touch /pwned"], step = s_run)
     ctx.record(values = {tps: float(r.exit_code)})`,
 			opts: func() packruntest.Options {
 				return packruntest.Options{Command: func(_ id.AgentId, argv []string) (int, string) {
@@ -417,7 +416,7 @@ func TestSimulatedPackRun(t *testing.T) {
 		},
 		{
 			name: "ctx.fail is a test failure at its step", version: "0.1.0",
-			body: `    ctx.step(s_run)
+			body: `    ctx.sleep(seconds(0), step = s_run)
     ctx.fail(broken, check = "bad state")`,
 			check: func(t *testing.T, s *sim, result spec.PackResult, werr error) {
 				t.Helper()
@@ -436,8 +435,7 @@ func TestSimulatedPackRun(t *testing.T) {
 		},
 		{
 			name: "ctx.fail with a cause is a tool failure", version: "0.1.0",
-			body: `    ctx.step(s_run)
-    r = ctx.command(st.db.first(), ["check"])
+			body: `    r = ctx.command(st.db.first(), ["check"], step = s_run)
     if not r.ok:
         ctx.fail(broken, cause = r)`,
 			opts: func() packruntest.Options {
@@ -455,7 +453,7 @@ func TestSimulatedPackRun(t *testing.T) {
 		},
 		{
 			name: "a package error names its position", version: "0.1.0",
-			body: `    ctx.step(s_run)
+			body: `    ctx.sleep(seconds(0), step = s_run)
     x = 1 / 0`,
 			check: func(t *testing.T, _ *sim, result spec.PackResult, werr error) {
 				t.Helper()
@@ -503,8 +501,7 @@ func TestSimulatedPackRun(t *testing.T) {
 		{
 			name:    "cancel while sleeping is not a run timeout",
 			version: "0.1.0",
-			body: `    ctx.step(s_run)
-    ctx.sleep(seconds(600))
+			body: `    ctx.sleep(seconds(600), step = s_run)
     ctx.record(values = {tps: 7.0})`,
 			onEvent: func(env *testsuite.TestWorkflowEnvironment, name string) {
 				if name == StepStarted {
@@ -521,9 +518,8 @@ func TestSimulatedPackRun(t *testing.T) {
 		{
 			name:    "run deadline still reports a timeout",
 			version: "0.1.0",
-			body: `    ctx.step(s_run)
-    ctx.sleep(seconds(600))`,
-			input: func(in *spec.PackRun) { in.Limits.RunTimeoutMS = (2 * time.Minute).Milliseconds() },
+			body:    `    ctx.sleep(seconds(600), step = s_run)`,
+			input:   func(in *spec.PackRun) { in.Limits.RunTimeoutMS = (2 * time.Minute).Milliseconds() },
 			check: func(t *testing.T, _ *sim, result spec.PackResult, _ error) {
 				t.Helper()
 				failure := typedFailure(t, result)

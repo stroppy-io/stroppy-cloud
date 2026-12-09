@@ -95,7 +95,7 @@ def can_start(i, st):
         if m.disk("data").gb < 10 * i.warehouses:
             refuse(disk_too_small, need_gb = 10, have_gb = m.disk("data").gb)
 def run(ctx, i, st):
-    ctx.step(s_load)
+    ctx.sleep(seconds(0), step = s_load)
     ctx.record({tpmc: 1.5})
 tpcc = test("tpcc",
     inputs = [version, replicas, size, warehouses, warmup, token], stand = stand, can_start = can_start,

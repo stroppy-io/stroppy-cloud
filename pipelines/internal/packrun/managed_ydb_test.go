@@ -23,11 +23,12 @@ def stand(i, env):
     return [runner, ydb_dedicated("database", node_count = 4)]
 `
 	src := `load("@provider/yandex", "ydb_dedicated")` + "\n" + mountModule(stand)
-	src = strings.Replace(src, "ctx.step(s_run)", `ctx.step(s_run)
+	src = strings.Replace(src, "def run(ctx, i, st):\n", `def run(ctx, i, st):
     endpoint = st.database.endpoint
-    r = ctx.container(st.db.first(), "v6.6", args = ["run", "simple", "-d", "ydb", "-D", "url=" + endpoint], managed_ydb = "database")
+    r = ctx.container(st.db.first(), "v6.6", args = ["run", "simple", "-d", "ydb", "-D", "url=" + endpoint], managed_ydb = "database", step = s_run)
     if not r.ok:
-        fail("managed YDB job failed")`, 1)
+        fail("managed YDB job failed")
+`, 1)
 	closure := mountClosure("0.1.0", src)
 	digest, err := closure.Digest()
 	require.NoError(t, err)

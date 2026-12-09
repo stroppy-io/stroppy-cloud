@@ -54,6 +54,15 @@ func summaryOf(s run.Summary) oas.RunSummary {
 	if s.ProviderProfile != nil {
 		out.ProviderProfile = oas.NewOptRef(oas.Ref{ID: s.ProviderProfile.ID, Name: oas.NewOptString(s.ProviderProfile.Name)})
 	}
+	if len(s.PackageMeasures) > 0 {
+		measures := make(oas.RunSummaryPackageMeasures, len(s.PackageMeasures))
+		for key, m := range s.PackageMeasures {
+			measures[key] = oas.RunSummaryPackageMeasuresItem{
+				Value: m.Value, Unit: m.Unit, Better: oas.RunSummaryPackageMeasuresItemBetter(m.Better),
+			}
+		}
+		out.PackageMeasures = oas.NewOptRunSummaryPackageMeasures(measures)
+	}
 	return out
 }
 
@@ -79,6 +88,10 @@ func currentPackStep(r *run.Run) oas.OptRunSummaryPackStep {
 	}
 
 	current := oas.RunSummaryPackStep{Key: step.Key, StartedAt: step.StartedAt}
+	if step.Name != "" {
+		current.Name = oas.NewOptString(step.Name)
+	}
+
 	if step.ExpectedMS > 0 {
 		current.ExpectedMs = oas.NewOptInt64(step.ExpectedMS)
 	}

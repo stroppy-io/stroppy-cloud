@@ -17,6 +17,7 @@ const (
 	TRefusal    = "refusal"
 	TRank       = "rank"
 	TRule       = "rule"
+	TAt         = "at"
 	TLabel      = "label"
 	TInput      = "input"
 	TDuration   = "duration"
@@ -93,6 +94,20 @@ func (typ types) fieldParams() []Param {
 }
 
 func (typ types) withField(params ...Param) []Param { return append(params, typ.fieldParams()...) }
+
+// stepParam is the window an action carries: a step for the whole action,
+// or a list that opens the first step at the start and every at(...) on
+// its signal, each closing the one before.
+func (typ types) stepParam() Param {
+	return opt("step", Union(typ.step(), List(Union(typ.step(), Ref(TAt)))), "None",
+		"The window the action is: a step, or [step, at(signal, step), ...] split by the tool's signals.")
+}
+
+// nameParam names an action's window: one run of a step among many.
+func (typ types) nameParam() Param {
+	return opt("name", typ.str, "None",
+		"The window's name: tells the runs of a step apart; the values it records carry it.")
+}
 
 // inputParams are the parameters of every input kind: its key, then the
 // kind's own parameters, then the field options every kind shares.
@@ -190,7 +205,7 @@ func Modules() []*Module {
 						opt("progress", Ref(TProgress), "None",
 							"Share of the step and the tool's activities from metrics."),
 					},
-					Result: typ.step(), Doc: "A step of the test; ctx.step(s) starts it and ends the previous one.",
+					Result: typ.step(), Doc: "A kind of window of the run: an action carries it as step = s, once or many times.",
 				},
 				{
 					Name: "progress", Module: ModTest,
@@ -282,6 +297,14 @@ func Modules() []*Module {
 						req("key", typ.str, "Text key rules.<key> shown when false."),
 					},
 					Result: Ref(TRule), Doc: "A CEL rule: form-wide in test(rules), of one input in input.*(rules).",
+				},
+				{
+					Name: "at", Module: ModTest,
+					Params: []Param{
+						req("when", typ.src(), "A source the tool publishes: the window opens when it turns positive."),
+						req("step", typ.step(), "The step whose window opens."),
+					},
+					Result: Ref(TAt), Doc: "A window of an action that opens on the tool's own signal: step = [s_load, at(...), ...].",
 				},
 				{
 					Name: "hw_class", Module: ModTest, Result: Ref(TLabel),
@@ -429,6 +452,7 @@ func Modules() []*Module {
 				}},
 				{Name: TRank, Module: ModTest, Doc: "A rating."},
 				{Name: TRule, Module: ModTest, Doc: "A form rule."},
+				{Name: TAt, Module: ModTest, Doc: "A window that opens on a tool's signal."},
 				{Name: TLabel, Module: ModTest, Doc: "A platform label."},
 				{Name: TInput, Module: ModTest, Doc: "A field of the launch form.", Attrs: []*Attr{
 					Field("key", typ.str, "Input key."),
@@ -907,11 +931,6 @@ func Modules() []*Module {
 			Doc:  "The primitives of run(ctx, i, st): every call is one action and returns its result; there are no exceptions.",
 			Builtins: []*Builtin{
 				{
-					Name: "ctx.step", Module: ModCtx, Result: None(),
-					Doc:    "Starts a step and ends the previous one.",
-					Params: []Param{req("s", typ.step(), "The step that starts.")},
-				},
-				{
 					Name: "ctx.container", Module: ModCtx, Result: Ref(TResult),
 					Doc: "Runs a container to the end; exit_code is always set, so a non-zero code is data, not an exception.",
 					Params: []Param{
@@ -923,6 +942,7 @@ func Modules() []*Module {
 						opt("out", typ.str, "None",
 							"Container directory mounted into the run directory on the host; the result's out is the host path."),
 						opt("managed_ydb", typ.str, "None", "Key of a managed YDB used by this Stroppy container."),
+						typ.stepParam(), typ.nameParam(),
 					},
 				},
 				{
@@ -937,6 +957,7 @@ func Modules() []*Module {
 						opt("out", typ.str, "None",
 							"Container directory mounted from the job workspace; wait.done returns its host path."),
 						opt("managed_ydb", typ.str, "None", "Key of a managed YDB used by this Stroppy container."),
+						typ.stepParam(), typ.nameParam(),
 					},
 				},
 				{
@@ -945,6 +966,7 @@ func Modules() []*Module {
 					Params: []Param{
 						req("m", typ.mach(), "Machine."),
 						req("argv", typ.strL, "Command line."),
+						typ.stepParam(), typ.nameParam(),
 					},
 				},
 				{
@@ -995,7 +1017,7 @@ func Modules() []*Module {
 				},
 				{
 					Name: "ctx.sleep", Module: ModCtx, Result: None(), Doc: "A workflow timer.",
-					Params: []Param{req("d", typ.dur, "How long.")},
+					Params: []Param{req("d", typ.dur, "How long."), typ.stepParam(), typ.nameParam()},
 				},
 				{
 					Name: "ctx.parallel", Module: ModCtx, Result: List(Any()),
@@ -1006,6 +1028,7 @@ func Modules() []*Module {
 					Name: "ctx.record", Module: ModCtx, Result: None(), Doc: "Records results of measures.",
 					Params: []Param{
 						req("values", Dict(Ref(TMeasure), typ.num), "measure -> value; one call is one milestone."),
+						opt("run", typ.str, "None", "The run of a tool the values belong to: a window's name."),
 						KwParamsParam("labels", typ.str, typ.str, "Labels of the values."),
 					},
 				},
@@ -1102,6 +1125,15 @@ func Modules() []*Module {
 						req("test", Ref(TTest), "The test."),
 						req("st", Ref(TSt), "The bound stand."),
 						req("refusal", Ref(TRefusal), "The expected refusal."),
+					},
+				},
+				{
+					Name: "t.run", Module: ModTesting, Result: List(Dict(typ.str, typ.str)),
+					Doc: "Runs run(ctx, i, st) to the end and returns its windows as {step, name} in the order they opened; " +
+						"a measure whose result is over a step no action opened is an error.",
+					Params: []Param{
+						req("test", Ref(TTest), "The test."),
+						req("ctx", Ref(TCtx), "A fake ctx."),
 					},
 				},
 				{

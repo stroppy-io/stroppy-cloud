@@ -1,5 +1,5 @@
 load("@test",   "test", "input", "step", "measure", "alert", "file", "failure", "refusal", "refuse",
-                "rank", "hw_class", "minutes", "seconds")
+                "rank", "hw_class", "minutes", "seconds", "at")
 load("@stand",  "role", "disk", "service", "job", "link")
 load("@source", "metric", "cel", "avg", "p95", "last")
 load("@ui",     "pages", "fmt", "section", "grid", "stat", "sparkline", "chart", "percentiles",
@@ -95,24 +95,18 @@ def read_report(ctx, runner, result):
     return data
 
 def run(ctx, i, st):
-    ctx.step(s_load)
     runner = st.runner.first()
     url = "postgres://bench@%s:5432/bench" % st.postgres.first().ip
-    setup = ctx.container(runner, STROPPY.image, out = "/out", args = STROPPY.args(
+    setup = ctx.container(runner, STROPPY.image, out = "/out", step = s_load, args = STROPPY.args(
         "tpcc/tx", "pg", url, {"scale-factor": i.warehouses, "no-steps": "warmup,workload"}))
     if not setup.ok:
         ctx.fail(stroppy_failed, cause = setup)
     load_values = report_totals(read_report(ctx, runner, setup))
-    if i.warmup.seconds > 0:
-        ctx.step(s_warmup)
-    else:
-        ctx.step(s_measure)
-    bench = ctx.start(runner, STROPPY.image, out = "/out", args = STROPPY.args(
+    # Warm-up and measurement are one stroppy run: it announces its
+    # workload step, and the measure window opens then.
+    windows = [s_warmup, at(STROPPY.step_started(stroppy.RUN), s_measure)] if i.warmup.seconds > 0 else s_measure
+    result = ctx.container(runner, STROPPY.image, out = "/out", step = windows, args = STROPPY.args(
         "tpcc/tx", "pg", url, {"scale-factor": i.warehouses, "steps": "warmup,workload", "warmup": str(i.warmup)}, duration = i.duration))
-    if i.warmup.seconds > 0:
-        ctx.wait.until(condition = STROPPY.step_started(stroppy.RUN), timeout = i.warmup + minutes(10))
-        ctx.step(s_measure)
-    result = ctx.wait.done(bench)
     if not result.ok:
         ctx.fail(stroppy_failed, cause = result)
     data = read_report(ctx, runner, result)

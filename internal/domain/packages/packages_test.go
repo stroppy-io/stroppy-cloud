@@ -204,7 +204,7 @@ tps = measure("tps", unit = "reqps", better = "higher")
 def stand(i, env):
     return [role("db", count = feature)]
 def run(ctx, i, st):
-    ctx.step(s_run)
+    ctx.sleep(seconds(0), step = s_run)
 x = test("x", inputs = [warehouses], stand = stand, steps = [s_run], measures = [tps], run = run)
 `
 

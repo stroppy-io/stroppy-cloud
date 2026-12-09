@@ -19,7 +19,7 @@ m4 = measure("m4", unit = "ms", better = "lower")
 def stand(i, env):
     return [role("db")]
 def run(ctx, i, st):
-    ctx.step(s)
+    ctx.sleep(seconds(0), step = s)
 `
 
 // pagesOf evaluates pagesSrc with the pages the test declares.
@@ -90,7 +90,7 @@ d = measure("d", unit = "ms", better = "lower")
 def stand(i, env):
     return [role("db")]
 def run(ctx, i, st):
-    ctx.step(s)
+    ctx.sleep(seconds(0), step = s)
 x = test("x", inputs = [], stand = stand, steps = [s], measures = [a, b, c, d], run = run)
 `
 	test, ok := TestOf(exec(t, src)["x"])

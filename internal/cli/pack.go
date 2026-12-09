@@ -390,8 +390,7 @@ def stand(i, env):
     return [db, runner, svc, link(runner, svc)]
 
 def run(ctx, i, st):
-    ctx.step(s_run)
-    r = ctx.container(st.runner.first(), "image:tag", args = ["--seconds", str(i.duration.seconds)], out = "/out")
+    r = ctx.container(st.runner.first(), "image:tag", args = ["--seconds", str(i.duration.seconds)], out = "/out", step = s_run)
     if not r.ok:
         ctx.fail(broken, check = "exit %d" % r.exit_code)
     ctx.save(report, json.decode(ctx.file.read(st.runner.first(), r.out + "/report.json").text))

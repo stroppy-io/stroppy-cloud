@@ -53,9 +53,8 @@ func publishFixturePack(t *testing.T, e *e2e, tok, slug string) packRelease {
 		[]byte(`role("db", count = 3, zone_spread = 3)`), 1)
 	files["x.star"] = bytes.Replace(files["x.star"], []byte("def stand(i, env):"),
 		[]byte("report = file(\"report\", kind = \"json\", schema = {\"type\": \"object\"})\ndef stand(i, env):"), 1)
-	files["x.star"] = bytes.Replace(files["x.star"], []byte("    ctx.step(s_run)"),
-		[]byte(`    ctx.step(s_run)
-    ctx.sleep(seconds(1))
+	files["x.star"] = bytes.Replace(files["x.star"], []byte("    ctx.sleep(seconds(0), step = s_run)"),
+		[]byte(`    ctx.sleep(seconds(1), step = s_run)
     ctx.record({tps: 42})
     ctx.save(report, {"rows": 42})`), 1)
 	files["x.star"] = bytes.Replace(files["x.star"], []byte("measures = [tps], run = run"),
@@ -316,7 +315,7 @@ report = file("report", kind = "json")
 def stand(i, env):
     return [role("db", count = 1)]
 def run(ctx, i, st):
-    ctx.step(s_run)
+    ctx.sleep(seconds(0), step = s_run)
     ctx.save(report, {"name": "main", "tps": 42, "warehouses": i.warehouses})
     ctx.record({tps: 42})
 x = test("x", inputs = [warehouses], stand = stand, steps = [s_run], measures = [tps],
@@ -433,7 +432,7 @@ broken = failure("broken")
 def stand(i, env):
     return [role("db", count = 1)]
 def run(ctx, i, st):
-    ctx.step(s_run)
+    ctx.sleep(seconds(0), step = s_run)
     ctx.save(report, {"tps": 7, "warehouses": i.warehouses})
     ctx.fail(broken)
 x = test("x", inputs = [warehouses], stand = stand, steps = [s_run], measures = [tps],

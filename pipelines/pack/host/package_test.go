@@ -28,7 +28,7 @@ def stand_a(i, env):
     stand = [db, primary]
     return stand
 def run_a(ctx, i, st):
-    ctx.step(s_run)
+    ctx.sleep(seconds(0), step = s_run)
     ctx.log.info(st.primary.first().ip)
 def can_a(i, st):
     refuse(too_small, need = 1)
@@ -39,7 +39,7 @@ def stand_b(i, env):
     stand = [db, cache]
     return stand
 def run_b(ctx, i, st):
-    ctx.step(s_run)
+    ctx.sleep(seconds(0), step = s_run)
     ctx.log.info(st.cache.first().ip)
 b = test("b", inputs = [n], stand = stand_b, steps = [s_run], failures = [no_cache], run = run_b)
 `

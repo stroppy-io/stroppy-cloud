@@ -170,6 +170,7 @@ components:
         better: { type: string, enum: [higher, lower] }
         labels: { type: object, additionalProperties: { type: string } }
         step: { type: string }
+        run: { type: string, description: The run of a tool the value belongs to (its window's name). }
         recorded_at: { type: string, format: date-time }
     PackRunTimeline:
       type: object
@@ -191,9 +192,11 @@ components:
         at: { type: string, format: date-time }
     PackRunStepWindow:
       type: object
+      description: One window of a step; a step that runs many times has a window per run, told apart by name.
       required: [key, started_at]
       properties:
         key: { type: string }
+        name: { type: string }
         started_at: { type: string, format: date-time }
         finished_at: { type: string, format: date-time }
         expected_ms: { type: integer, format: int64 }

@@ -52,7 +52,7 @@ func testRuntimeWorkspace(t *testing.T, call string) {
 	}
 
 	body := fmt.Sprintf(`
-    ctx.step(s_run)
+    ctx.sleep(seconds(0), step = s_run)
     m = st.db.first()
     image = %q
     argv = ["sh", "/job.sh"]

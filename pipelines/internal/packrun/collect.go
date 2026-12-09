@@ -35,27 +35,22 @@ func aggregateQuery(aggregate, expr string, gap time.Duration) string {
 	}
 }
 
+// collectMeasures computes every measure's result over each finished
+// window of its step: a step that ran several times has a result per run.
 func (r *run) collectMeasures(ctx pipeline.Context) error {
-	windows := make(map[string]spec.StepWindow)
-
 	for _, step := range r.st.result().Steps {
-		if !step.TimedOut && step.FinishedAt.After(step.StartedAt) {
-			windows[step.Key] = step
-		}
-	}
-
-	for _, measure := range r.loaded.test.Test.Measures {
-		if measure.Result == nil || measure.Result.Over == nil {
+		if step.TimedOut || !step.FinishedAt.After(step.StartedAt) {
 			continue
 		}
 
-		step, ok := windows[measure.Result.Over.Key]
-		if !ok {
-			continue
-		}
+		for _, measure := range r.loaded.test.Test.Measures {
+			if measure.Result == nil || measure.Result.Over == nil || measure.Result.Over.Key != step.Key {
+				continue
+			}
 
-		if err := r.collectMeasure(ctx, measure, step); err != nil {
-			return err
+			if err := r.collectMeasure(ctx, measure, step); err != nil {
+				return err
+			}
 		}
 	}
 
@@ -99,7 +94,7 @@ func (r *run) collectMeasure(ctx pipeline.Context, measure *abi.Measure, step sp
 		}
 
 		r.st.rows = append(r.st.rows, spec.Row{
-			Measure: measure.Key, Value: sample.Value, Labels: labels, Step: step.Key, At: step.FinishedAt,
+			Measure: measure.Key, Value: sample.Value, Labels: labels, Step: step.Key, Run: step.Name, At: step.FinishedAt,
 		})
 		r.st.records++
 	}

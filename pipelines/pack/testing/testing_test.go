@@ -40,7 +40,7 @@ def can_start(i, st):
         if m.disk("data").gb < 10 * i.warehouses:
             refuse(small, need_gb = 10 * i.warehouses, have_gb = m.disk("data").gb)
 def run(c, i, st):
-    c.step(s_load)
+    c.container(st.runner.first(), "loader:1", out = "/out", step = s_load, name = "first")
     f = c.file.read(st.runner.first(), "/out/report.json")
     if not f.ok:
         c.fail(broken, check = f.error)
@@ -194,6 +194,53 @@ func TestBindAndRefused(t *testing.T) {
 	require.Error(t, err)
 	_, err = call(t, thread, "bind", starlark.String("test"), g["tpcc"], starlark.String("db"), starlark.MakeInt(1))
 	require.ErrorContains(t, err, "want machine")
+}
+
+// runSrc runs a measure over a window: s_measure is opened per VU count,
+// s_idle never.
+const runSrc = `
+pack(name = "acme/run", version = "0.1.0", abi = 1, exports = ["x.star"])
+s_measure = step("measure")
+s_idle = step("idle")
+tps = measure("tps", unit = "reqps", better = "higher", series = metric("rate(x[1m])"), result = avg(over = s_measure))
+idle = measure("idle", unit = "s", better = "lower", series = metric("y"), result = last(over = s_idle))
+def stand(i, env):
+    return [role("runner", size = "m")]
+def run(ctx, i, st):
+    for vus in [8, 16]:
+        ctx.container(st.runner.first(), "tool:1", args = [str(vus)], step = s_measure, name = "vus%d" % vus)
+ok = test("ok", inputs = [], stand = stand, run = run, steps = [s_measure], measures = [tps])
+bad = test("bad", inputs = [], stand = stand, run = run, steps = [s_measure, s_idle], measures = [tps, idle])
+`
+
+func TestRunWindows(t *testing.T) {
+	t.Parallel()
+	mods, err := builtins.Modules(abi.Default(), decl.Impls(), abi.ModPack, abi.ModTest, abi.ModStand, abi.ModSource, abi.ModUI)
+	require.NoError(t, err)
+	pre := builtins.Predeclared()
+	for k, v := range mods {
+		pre[k] = v
+	}
+	thread := &starlark.Thread{Name: "pack"}
+	var m *abi.Manifest
+	defer decl.WithManifest(thread, &m)()
+	g, err := starlark.ExecFileOptions(testDialect(), thread, "x.star", runSrc, pre)
+	require.NoError(t, err)
+	for _, key := range []string{"ok", "bad"} {
+		test, ok := decl.TestOf(g[key])
+		require.True(t, ok)
+		test.Pack = m
+		require.NoError(t, decl.BuildSchema(test))
+	}
+	fake, err := call(t, thread, "fake_ctx")
+	require.NoError(t, err)
+	windows, err := call(t, thread, "run", starlark.String("test"), g["ok"], starlark.String("ctx"), fake)
+	require.NoError(t, err)
+	require.JSONEq(t, `[{"step": "measure", "name": "vus8"}, {"step": "measure", "name": "vus16"}]`, windows.String())
+	fake, err = call(t, thread, "fake_ctx")
+	require.NoError(t, err)
+	_, err = call(t, thread, "run", starlark.String("test"), g["bad"], starlark.String("ctx"), fake)
+	require.ErrorContains(t, err, `measure "idle": no action opened the window of step "idle"`)
 }
 
 func TestFailedAndGolden(t *testing.T) {

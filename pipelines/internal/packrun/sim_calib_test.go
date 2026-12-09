@@ -161,5 +161,4 @@ func stockCalib(cpuMT float64) func() packruntest.Options {
 
 // slowBody keeps the step open long enough for the noise poller to read
 // the machine twice.
-const slowBody = `    ctx.step(s_run)
-    ctx.sleep(d = seconds(12))`
+const slowBody = `    ctx.sleep(d = seconds(12), step = s_run)`

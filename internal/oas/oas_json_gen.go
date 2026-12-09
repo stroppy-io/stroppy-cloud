@@ -18713,6 +18713,40 @@ func (s *OptRunSummaryPackStep) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
+// Encode encodes RunSummaryPackageMeasures as json.
+func (o OptRunSummaryPackageMeasures) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	o.Value.Encode(e)
+}
+
+// Decode decodes RunSummaryPackageMeasures from json.
+func (o *OptRunSummaryPackageMeasures) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptRunSummaryPackageMeasures to nil")
+	}
+	o.Set = true
+	o.Value = make(RunSummaryPackageMeasures)
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptRunSummaryPackageMeasures) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptRunSummaryPackageMeasures) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode encodes RunTriggerRef as json.
 func (o OptRunTriggerRef) Encode(e *jx.Encoder) {
 	if !o.Set {
@@ -33395,19 +33429,26 @@ func (s *PackRunResultRow) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.Run.Set {
+			e.FieldStart("run")
+			s.Run.Encode(e)
+		}
+	}
+	{
 		e.FieldStart("recorded_at")
 		json.EncodeDateTime(e, s.RecordedAt)
 	}
 }
 
-var jsonFieldsNameOfPackRunResultRow = [7]string{
+var jsonFieldsNameOfPackRunResultRow = [8]string{
 	0: "measure",
 	1: "value",
 	2: "unit",
 	3: "better",
 	4: "labels",
 	5: "step",
-	6: "recorded_at",
+	6: "run",
+	7: "recorded_at",
 }
 
 // Decode decodes PackRunResultRow from json.
@@ -33485,8 +33526,18 @@ func (s *PackRunResultRow) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"step\"")
 			}
+		case "run":
+			if err := func() error {
+				s.Run.Reset()
+				if err := s.Run.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"run\"")
+			}
 		case "recorded_at":
-			requiredBitSet[0] |= 1 << 6
+			requiredBitSet[0] |= 1 << 7
 			if err := func() error {
 				v, err := json.DecodeDateTime(d)
 				s.RecordedAt = v
@@ -33507,7 +33558,7 @@ func (s *PackRunResultRow) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b01011111,
+		0b10011111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -34253,6 +34304,12 @@ func (s *PackRunStepWindow) encodeFields(e *jx.Encoder) {
 		e.Str(s.Key)
 	}
 	{
+		if s.Name.Set {
+			e.FieldStart("name")
+			s.Name.Encode(e)
+		}
+	}
+	{
 		e.FieldStart("started_at")
 		json.EncodeDateTime(e, s.StartedAt)
 	}
@@ -34276,12 +34333,13 @@ func (s *PackRunStepWindow) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfPackRunStepWindow = [5]string{
+var jsonFieldsNameOfPackRunStepWindow = [6]string{
 	0: "key",
-	1: "started_at",
-	2: "finished_at",
-	3: "expected_ms",
-	4: "timed_out",
+	1: "name",
+	2: "started_at",
+	3: "finished_at",
+	4: "expected_ms",
+	5: "timed_out",
 }
 
 // Decode decodes PackRunStepWindow from json.
@@ -34305,8 +34363,18 @@ func (s *PackRunStepWindow) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"key\"")
 			}
+		case "name":
+			if err := func() error {
+				s.Name.Reset()
+				if err := s.Name.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"name\"")
+			}
 		case "started_at":
-			requiredBitSet[0] |= 1 << 1
+			requiredBitSet[0] |= 1 << 2
 			if err := func() error {
 				v, err := json.DecodeDateTime(d)
 				s.StartedAt = v
@@ -34357,7 +34425,7 @@ func (s *PackRunStepWindow) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00000011,
+		0b00000101,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -47297,6 +47365,12 @@ func (s *RunSummary) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.PackageMeasures.Set {
+			e.FieldStart("package_measures")
+			s.PackageMeasures.Encode(e)
+		}
+	}
+	{
 		if s.PackStep.Set {
 			e.FieldStart("pack_step")
 			s.PackStep.Encode(e)
@@ -47304,13 +47378,14 @@ func (s *RunSummary) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfRunSummary = [6]string{
+var jsonFieldsNameOfRunSummary = [7]string{
 	0: "provider_kind",
 	1: "provider_profile",
 	2: "progress_pct",
 	3: "phase_progress_pct",
 	4: "pack_alert_count",
-	5: "pack_step",
+	5: "package_measures",
+	6: "pack_step",
 }
 
 // Decode decodes RunSummary from json.
@@ -47371,6 +47446,16 @@ func (s *RunSummary) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"pack_alert_count\"")
 			}
+		case "package_measures":
+			if err := func() error {
+				s.PackageMeasures.Reset()
+				if err := s.PackageMeasures.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"package_measures\"")
+			}
 		case "pack_step":
 			if err := func() error {
 				s.PackStep.Reset()
@@ -47419,6 +47504,12 @@ func (s *RunSummaryPackStep) encodeFields(e *jx.Encoder) {
 		e.Str(s.Key)
 	}
 	{
+		if s.Name.Set {
+			e.FieldStart("name")
+			s.Name.Encode(e)
+		}
+	}
+	{
 		e.FieldStart("started_at")
 		json.EncodeDateTime(e, s.StartedAt)
 	}
@@ -47442,12 +47533,13 @@ func (s *RunSummaryPackStep) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfRunSummaryPackStep = [5]string{
+var jsonFieldsNameOfRunSummaryPackStep = [6]string{
 	0: "key",
-	1: "started_at",
-	2: "expected_ms",
-	3: "ratio",
-	4: "activities",
+	1: "name",
+	2: "started_at",
+	3: "expected_ms",
+	4: "ratio",
+	5: "activities",
 }
 
 // Decode decodes RunSummaryPackStep from json.
@@ -47471,8 +47563,18 @@ func (s *RunSummaryPackStep) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"key\"")
 			}
+		case "name":
+			if err := func() error {
+				s.Name.Reset()
+				if err := s.Name.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"name\"")
+			}
 		case "started_at":
-			requiredBitSet[0] |= 1 << 1
+			requiredBitSet[0] |= 1 << 2
 			if err := func() error {
 				v, err := json.DecodeDateTime(d)
 				s.StartedAt = v
@@ -47523,7 +47625,7 @@ func (s *RunSummaryPackStep) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00000011,
+		0b00000101,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -47565,6 +47667,228 @@ func (s *RunSummaryPackStep) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *RunSummaryPackStep) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s RunSummaryPackageMeasures) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields implements json.Marshaler.
+func (s RunSummaryPackageMeasures) encodeFields(e *jx.Encoder) {
+	for k, elem := range s {
+		e.FieldStart(k)
+
+		elem.Encode(e)
+	}
+}
+
+// Decode decodes RunSummaryPackageMeasures from json.
+func (s *RunSummaryPackageMeasures) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode RunSummaryPackageMeasures to nil")
+	}
+	m := s.init()
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		var elem RunSummaryPackageMeasuresItem
+		if err := func() error {
+			if err := elem.Decode(d); err != nil {
+				return err
+			}
+			return nil
+		}(); err != nil {
+			return errors.Wrapf(err, "decode field %q", k)
+		}
+		m[string(k)] = elem
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode RunSummaryPackageMeasures")
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s RunSummaryPackageMeasures) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *RunSummaryPackageMeasures) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *RunSummaryPackageMeasuresItem) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *RunSummaryPackageMeasuresItem) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("value")
+		e.Float64(s.Value)
+	}
+	{
+		e.FieldStart("unit")
+		e.Str(s.Unit)
+	}
+	{
+		e.FieldStart("better")
+		s.Better.Encode(e)
+	}
+}
+
+var jsonFieldsNameOfRunSummaryPackageMeasuresItem = [3]string{
+	0: "value",
+	1: "unit",
+	2: "better",
+}
+
+// Decode decodes RunSummaryPackageMeasuresItem from json.
+func (s *RunSummaryPackageMeasuresItem) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode RunSummaryPackageMeasuresItem to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "value":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Float64()
+				s.Value = float64(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"value\"")
+			}
+		case "unit":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Str()
+				s.Unit = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"unit\"")
+			}
+		case "better":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				if err := s.Better.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"better\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode RunSummaryPackageMeasuresItem")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000111,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfRunSummaryPackageMeasuresItem) {
+					name = jsonFieldsNameOfRunSummaryPackageMeasuresItem[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *RunSummaryPackageMeasuresItem) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *RunSummaryPackageMeasuresItem) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes RunSummaryPackageMeasuresItemBetter as json.
+func (s RunSummaryPackageMeasuresItemBetter) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes RunSummaryPackageMeasuresItemBetter from json.
+func (s *RunSummaryPackageMeasuresItemBetter) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode RunSummaryPackageMeasuresItemBetter to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch RunSummaryPackageMeasuresItemBetter(v) {
+	case RunSummaryPackageMeasuresItemBetterHigher:
+		*s = RunSummaryPackageMeasuresItemBetterHigher
+	case RunSummaryPackageMeasuresItemBetterLower:
+		*s = RunSummaryPackageMeasuresItemBetterLower
+	default:
+		*s = RunSummaryPackageMeasuresItemBetter(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s RunSummaryPackageMeasuresItemBetter) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *RunSummaryPackageMeasuresItemBetter) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }

@@ -50,8 +50,7 @@ def stand(i, env):
     return [db, runner, service("svc", on = db, image = "image:tag", ports = [8080]), link(runner, db)]
 
 def run(ctx, i, st):
-    ctx.step(s_run)
-    r = ctx.container(st.runner.first(), "image:tag", args = ["--warehouses", str(i.warehouses)])
+    r = ctx.container(st.runner.first(), "image:tag", args = ["--warehouses", str(i.warehouses)], step = s_run)
     if not r.ok:
         ctx.fail(broken, check = "exit %d" % r.exit_code)
 
@@ -142,6 +141,43 @@ Three facts of the language a stand of several machines needs:
   it fills (`placeholder` on the public `PackSource`); an input, a label, a
   step, a duration or a literal stays in the params, and nothing there is
   a query. A literal dict is never read as a descriptor.
+
+## Windows of a run
+
+`step(key, expected, progress)` declares a kind of window: its words
+(`steps.<key>`), its planned duration and where its progress comes from.
+An action carries the window it is: `ctx.container`, `ctx.start`,
+`ctx.command` and `ctx.sleep` take `step = s` and `name = "..."`. The
+window opens when the action starts and closes when it ends — for
+`ctx.start`, when the job ends. There is no other way to open a window,
+so a window never stays open by mistake and never swallows what came
+before or after it.
+
+A step runs any number of times: each action is its own window, and
+`name` tells the runs apart (`ctx.container(..., step = s_measure, name =
+"vus%d" % vus)` in a loop). Windows may overlap: a background job's window
+stays open while a host command's opens and closes.
+
+One run of a tool can be split into windows by the tool's own signals:
+`step = [s_load, at(STROPPY.step_started("warmup"), s_warmup), at(...,
+s_measure)]` opens the first window with the action and every next one
+when its source turns positive, each closing the one before. Knowing the
+signals is the tool's business: a library wraps them once (`std`), a test
+calls the wrapper.
+
+A measure's `result = avg(over = s)` is computed over every finished
+window of `s`: a step that ran three times has three results, each with
+the window's name as its run. `ctx.record(values)` belongs to the window
+opened last (open, else the last one), and takes that window's name;
+`ctx.record(values, run = "...")` names the run itself. A failure is
+placed the same way. On a page a value's run is the label `run`: a
+`measure_value` widget shows a frame per run and filters one with
+`labels = {"run": "vus16"}`. The run's result the rating compares is the
+last run of each measure.
+
+`t.run(test, ctx)` runs `run()` on the fake ctx and returns the windows
+as `{step, name}` in the order they opened; a measure whose result is
+over a step no action opened fails the test.
 
 ## The launch form
 
@@ -430,7 +466,7 @@ Clients:
   its text never becomes a package file. A foreign tenant's file is not a
   document of the session.
 - **Stubs of the core primitives** (`pipelines/pack/lsp/abistub.go`). The
-  primitives (`service`, `failure`, `input.int`, `ctx.step`) have no
+  primitives (`service`, `failure`, `input.int`, `ctx.container`) have no
   Starlark source; a jump to one opens a read-only stub of its module
   (`@stand.star`, `@provider/yandex.star`) rendered from the same ABI
   descriptors the core binds them by, the way an editor jumps to Python's

@@ -28,107 +28,130 @@ const (
 	PlatformTeardown  = "platform.teardown"
 )
 
-// noStep is the index of "no step open".
-const noStep = -1
-
 // state is what the run collects, shared by the workflow goroutines the
 // ctx primitives run in: the steps' windows, the rows, the files.
 type state struct {
-	mu      sync.Mutex
-	now     func() time.Time
-	steps   []spec.StepWindow
-	current int
-	rows    []spec.Row
-	alerts  []spec.AlertHit
-	files   []spec.FileRef
+	mu    sync.Mutex
+	now   func() time.Time
+	steps []spec.StepWindow
+	// open are the indexes of the open windows, in the order they opened;
+	// last is the window opened last, open or not (-1: none).
+	open   []int
+	last   int
+	rows   []spec.Row
+	alerts []spec.AlertHit
+	files  []spec.FileRef
 	// artifacts are the saved files' records in Graphene, to outlive the run.
 	artifacts []pipeline.Resource[pipeline.ArtifactState]
 	records   int
 	maxRows   int
-	// lastClosed is the step the last step() or close() closed, for its milestone.
-	lastClosed *spec.StepWindow
 }
 
 func newState(now func() time.Time, maxRows int) *state {
-	return &state{now: now, current: noStep, maxRows: maxRows}
+	return &state{now: now, maxRows: maxRows, last: -1}
 }
 
-// step opens a step and closes the one before it; it returns the window
-// and whether the step is new (a step named twice continues the first).
-func (s *state) step(key string, expected time.Duration) (spec.StepWindow, bool) {
+// openWindow opens a window of a step; windows of one step may follow or
+// overlap each other. It returns the window's index.
+func (s *state) openWindow(key, name string, expected time.Duration) (int, spec.StepWindow) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	now := s.now()
-	if s.current != noStep {
-		s.steps[s.current].FinishedAt = now
-		s.lastClosed = &s.steps[s.current]
-	}
-
-	for i := range s.steps {
-		if s.steps[i].Key == key {
-			s.current = i
-
-			return s.steps[i], false
-		}
-	}
-
-	window := spec.StepWindow{Key: key, StartedAt: now, ExpectedMS: expected.Milliseconds()}
+	window := spec.StepWindow{Key: key, Name: name, StartedAt: s.now(), ExpectedMS: expected.Milliseconds()}
 	s.steps = append(s.steps, window)
-	s.current = len(s.steps) - 1
+	s.open = append(s.open, len(s.steps)-1)
+	s.last = len(s.steps) - 1
 
-	return window, true
+	return len(s.steps) - 1, window
 }
 
-// close ends the open step.
-func (s *state) close() {
+// closeWindow ends an open window; ok is false when it was already closed.
+func (s *state) closeWindow(i int) (spec.StepWindow, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	if s.current != noStep {
-		s.steps[s.current].FinishedAt = s.now()
-		s.lastClosed = &s.steps[s.current]
-		s.current = noStep
+	at := slices.Index(s.open, i)
+	if at < 0 {
+		return spec.StepWindow{}, false
+	}
+
+	s.open = slices.Delete(s.open, at, at+1)
+	s.steps[i].FinishedAt = s.now()
+
+	return s.steps[i], true
+}
+
+// closeAll ends every open window, in the order they opened.
+func (s *state) closeAll() []spec.StepWindow {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	out := make([]spec.StepWindow, 0, len(s.open))
+
+	for _, i := range s.open {
+		s.steps[i].FinishedAt = s.now()
+		out = append(out, s.steps[i])
+	}
+
+	s.open = nil
+
+	return out
+}
+
+// latest is where the run is: the window opened last among the open ones,
+// else the window opened last at all (a failure after a measurement
+// belongs to it).
+func (s *state) latest() (spec.StepWindow, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	return s.latestLocked()
+}
+
+func (s *state) latestLocked() (spec.StepWindow, bool) {
+	switch {
+	case len(s.open) > 0:
+		return s.steps[s.open[len(s.open)-1]], true
+	case s.last >= 0:
+		return s.steps[s.last], true
+	default:
+		return spec.StepWindow{}, false
 	}
 }
 
-// takeClosed is the step closed by the last step() or close(), once.
-func (s *state) takeClosed() *spec.StepWindow {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	closed := s.lastClosed
-	s.lastClosed = nil
-
-	return closed
-}
-
-// currentStep is the open step's key ("" when none).
+// currentStep is the key of the latest window ("" when none): where a
+// failure or a record belongs.
 func (s *state) currentStep() string {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	window, _ := s.latest()
 
-	if s.current == noStep {
-		return ""
-	}
-
-	return s.steps[s.current].Key
+	return window.Key
 }
 
-// timedOut marks the open step as the one that ran out of time.
-func (s *state) timedOut() {
+// timeOutAll marks every open window as out of time and ends it: the run
+// ran out of time.
+func (s *state) timeOutAll() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	if s.current != noStep {
-		s.steps[s.current].TimedOut = true
-		s.steps[s.current].FinishedAt = s.now()
-		s.current = noStep
+	for _, i := range s.open {
+		s.steps[i].TimedOut = true
+		s.steps[i].FinishedAt = s.now()
 	}
+
+	s.open = nil
+}
+
+// timedOut marks a window as the one that ran out of time and ends it.
+func (s *state) timedOut(i int) (spec.StepWindow, bool) {
+	s.mu.Lock()
+	s.steps[i].TimedOut = true
+	s.mu.Unlock()
+
+	return s.closeWindow(i)
 }
 
 // record adds the rows of one ctx.record, under the open step.
-func (s *state) record(values map[string]float64, labels map[string]string) {
+func (s *state) record(values map[string]float64, labels map[string]string, run string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -136,9 +159,11 @@ func (s *state) record(values map[string]float64, labels map[string]string) {
 		return
 	}
 
-	step := ""
-	if s.current != noStep {
-		step = s.steps[s.current].Key
+	latest, _ := s.latestLocked()
+	step, window := latest.Key, latest.Name
+
+	if run == "" {
+		run = window
 	}
 
 	keys := make([]string, 0, len(values))
@@ -149,7 +174,7 @@ func (s *state) record(values map[string]float64, labels map[string]string) {
 	slices.Sort(keys)
 
 	for _, key := range keys {
-		s.rows = append(s.rows, spec.Row{Measure: key, Value: values[key], Labels: labels, Step: step, At: s.now()})
+		s.rows = append(s.rows, spec.Row{Measure: key, Value: values[key], Labels: labels, Step: step, Run: run, At: s.now()})
 		s.records++
 	}
 }
@@ -186,7 +211,7 @@ func (s *state) result() spec.PackResult {
 // stepPayload is a step milestone's payload: the step's window.
 func stepPayload(window spec.StepWindow) events.Payload {
 	return events.Payload{
-		wordKey: window.Key, "expected_ms": window.ExpectedMS, "timed_out": window.TimedOut,
+		wordKey: window.Key, wordName: window.Name, "expected_ms": window.ExpectedMS, "timed_out": window.TimedOut,
 		"started_at": window.StartedAt, "finished_at": window.FinishedAt,
 	}
 }

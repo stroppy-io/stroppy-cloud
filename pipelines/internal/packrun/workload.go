@@ -45,9 +45,7 @@ func (r *run) workload(ctx pipeline.Context) error {
 			nil,
 		)
 		r.stopNoise()
-		r.st.close()
-		r.stepFinished(ctx)
-		r.stepClockStop()
+		r.closeWindows(ctx)
 
 		return r.outcomeOf(err)
 	})

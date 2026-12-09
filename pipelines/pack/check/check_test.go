@@ -36,7 +36,7 @@ def can_start(i, st):
     if st.db.count < 1:
         refuse(small, need_gb = 1)
 def run(ctx, i, st):
-    ctx.step(s_load)
+    ctx.sleep(seconds(0), step = s_load)
     ctx.fail(broken, check = "c")
     ctx.log.info(fmt("done", warehouses = warehouses))
 x = test("x",
@@ -154,7 +154,7 @@ func TestEachCheckRejects(t *testing.T) {
 		{name: "duplicate key", old: `s_run = step("run")`, new: `s_run = step("load")`, mut: nil, pre: false, code: CodeKeyDuplicate, sev: SevError},
 		{name: "bad key", old: `s_run = step("run")`, new: `s_run = step("Run it")`, mut: nil, pre: false, code: CodeKeyInvalid, sev: SevError},
 		{name: "reserved stand key", old: `svc = service("svc", on = db, image = "x:" + env.provider)`, new: `svc = service("links", on = db, image = "x")`, mut: nil, pre: false, code: CodeKeyReserved, sev: SevError},
-		{name: "not in test", old: "def run(ctx, i, st):\n    ctx.step(s_load)\n", new: "extra = step(\"extra\")\ndef run(ctx, i, st):\n    ctx.step(s_load)\n    ctx.step(extra)\n", mut: nil, pre: false, code: CodeNotInTest, sev: SevError},
+		{name: "not in test", old: "def run(ctx, i, st):\n    ctx.sleep(seconds(0), step = s_load)\n", new: "extra = step(\"extra\")\ndef run(ctx, i, st):\n    ctx.sleep(seconds(0), step = s_load)\n    ctx.sleep(seconds(0), step = extra)\n", mut: nil, pre: false, code: CodeNotInTest, sev: SevError},
 		{name: "stand object not returned", old: "    return [db, svc, link(db, svc)]", new: "    return [db, link(db, svc)]", mut: nil, pre: false, code: CodeNotInTest, sev: SevError},
 		{name: "passed twice", old: `steps = [s_load, s_run]`, new: `steps = [s_load, s_run, s_load]`, mut: nil, pre: false, code: CodePassedTwice, sev: SevError},
 		{name: "name mismatch", old: `lag = alert("lag", tps, above = 5)`, new: `alarm = alert("lag", tps, above = 5)`, code: CodeNameKeyMismatch, sev: SevWarning, old2: `alerts = [lag]`, new2: `alerts = [alarm]`},

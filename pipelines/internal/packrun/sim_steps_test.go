@@ -1,0 +1,102 @@
+package packrun
+
+import (
+	"strings"
+	"testing"
+
+	dockerlib "github.com/graphene-ci/library/docker"
+	"github.com/graphene-ci/pipeline/pkg/pipelinetest"
+	"github.com/stretchr/testify/require"
+	"go.temporal.io/sdk/workflow"
+
+	"github.com/stroppy-io/stroppy-cloud/pipelines/internal/activities"
+	"github.com/stroppy-io/stroppy-cloud/pipelines/packruntest"
+	"github.com/stroppy-io/stroppy-cloud/pipelines/spec"
+)
+
+// windowsSrc runs one tool twice under named windows of one step, then a
+// background job whose window is split by the tool's own signal.
+const windowsSrc = `
+load("stroppy/std@v0/stroppy.star", "stroppy")
+warehouses = input.int("warehouses", min = 1, default = 10)
+s_run = step("run", expected = seconds(10))
+s_load = step("load")
+s_measure = step("measure")
+tps = measure("tps", unit = "reqps", better = "higher")
+report = file("report")
+broken = failure("broken", params = ["check"])
+def stand(i, env):
+    db = role("db", count = 1, size = "m")
+    svc = service("svc", on = db.first(), image = "ghcr.io/stroppy-io/svc:1", ready = ["ok"])
+    return [db, svc, link(db, svc)]
+def run(ctx, i, st):
+    for vus in [8, 16]:
+        ctx.container(st.db.first(), "ghcr.io/stroppy-io/tool:1", args = [str(vus)], step = s_run, name = "vus%d" % vus)
+        ctx.record({tps: vus * 10.0})
+    job = ctx.start(st.db.first(), "ghcr.io/stroppy-io/tool:1", args = ["phases"],
+                    step = [s_load, at(metric("phase_workload"), s_measure)], name = "phased")
+    ctx.wait.done(job)
+    ctx.fail(broken, check = "after")
+x = test("x", inputs = [warehouses], stand = stand, steps = [s_run, s_load, s_measure], measures = [tps], files = [report], failures = [broken], run = run)
+`
+
+func TestSimulatedWindows(t *testing.T) {
+	t.Parallel()
+
+	closure := mountClosure("0.1.0", windowsSrc)
+	digest, err := closure.Digest()
+	require.NoError(t, err)
+
+	s := newSim(t, closure, packruntest.Options{})
+
+	// The signal turns positive on its second poll; the phased job ends
+	// after the signal was seen.
+	polls := 0
+	pipelinetest.Handle1(s.w, activities.NameMetricQuery,
+		func(_ workflow.Context, req activities.MetricQueryRequest) (activities.MetricQueryResult, error) {
+			if !strings.Contains(req.Query, "phase_workload") {
+				return activities.MetricQueryResult{}, nil
+			}
+
+			polls++
+			if polls < 2 {
+				return activities.MetricQueryResult{}, nil
+			}
+
+			return activities.MetricQueryResult{Samples: []activities.Sample{{Value: 1}}}, nil
+		})
+	pipelinetest.Handle1(s.w, "docker.job", func(ctx workflow.Context, job dockerlib.JobSpec) (dockerlib.JobReport, error) {
+		if len(job.Config.Cmd) > 0 && job.Config.Cmd[0] == "phases" {
+			_ = workflow.Sleep(ctx, 3*untilInterval)
+		}
+
+		return dockerlib.JobReport{}, nil
+	})
+
+	result, _ := s.execute(t, simInput(digest, "0.1.0"), nil)
+
+	type window struct{ key, name string }
+	var got []window
+	for _, step := range result.Steps {
+		got = append(got, window{step.Key, step.Name})
+		require.False(t, step.FinishedAt.Before(step.StartedAt), step.Key)
+	}
+
+	require.Equal(t, []window{{"run", "vus8"}, {"run", "vus16"}, {"load", "phased"}, {"measure", "phased"}}, got)
+	require.Equal(t, result.Steps[2].FinishedAt, result.Steps[3].StartedAt, "the signal closes load as it opens measure")
+
+	// A record after a window belongs to it: the run's name tags the value.
+	var runs []string
+	for _, row := range result.Rows {
+		if row.Measure == "tps" {
+			runs = append(runs, row.Run)
+		}
+	}
+
+	require.Equal(t, []string{"vus8", "vus16"}, runs)
+
+	// A failure after the last window is placed at it.
+	require.NotNil(t, result.Failure)
+	require.Equal(t, "measure", result.Failure.Step)
+	require.Equal(t, spec.FailureTest, result.Failure.Type)
+}

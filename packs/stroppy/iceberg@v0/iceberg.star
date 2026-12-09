@@ -92,15 +92,15 @@ def _store_args(st):
             "--s3-endpoint", _s3(st.warehouse.first().ip)]
 
 
-def _run(ctx, i, st, args, output = None):
-    result = ctx.container(st.runner.first(), i.image, args = args, env = AWS_ENV, out = output)
+def _run(ctx, i, st, args, step, output = None):
+    result = ctx.container(st.runner.first(), i.image, args = args, env = AWS_ENV, out = output, step = step)
     if not result.ok:
         ctx.fail(workload_failed, cause = result)
     return result
 
 
-def _report(ctx, i, st, args, filename):
-    result = _run(ctx, i, st, args + ["--report-file", OUT + "/" + filename], output = OUT)
+def _report(ctx, i, st, args, filename, step):
+    result = _run(ctx, i, st, args + ["--report-file", OUT + "/" + filename], step, output = OUT)
     report = ctx.file.read(st.runner.first(), result.out + "/" + filename)
     if not report.ok:
         ctx.fail(report_missing, file = filename)
@@ -125,19 +125,17 @@ def query_data(report):
 
 
 def _run_tpcds(ctx, i, st):
-    ctx.step(load_data)
-    report = _report(ctx, i, st, ["run", "tpcds/s3", "--scale-factor", str(i.scale_factor)] + _store_args(st), "load.json")
+    report = _report(ctx, i, st, ["run", "tpcds/s3", "--scale-factor", str(i.scale_factor)] + _store_args(st), "load.json", load_data)
     data = _contribution(report, "tpcds.s3_load")
     if data == None or len(data["tables"]) != 24 or data["total_rows"] <= 0:
         ctx.fail(report_incomplete, file = "load.json")
     ctx.save(load_report, data)
     ctx.record({loaded_rows: data["total_rows"]})
 
-    ctx.step(query)
     url = "http://trino@%s:8080?catalog=iceberg&schema=tpcds" % st.trino.first().ip
     report = _report(ctx, i, st, ["run", "tpcds", "-d", "trino", "-D", "url=" + url,
                                  "--scale-factor", str(i.scale_factor), "--query-benchmark=true",
-                                 "--streams", str(i.streams), "--steps", "query_power,query_throughput"], "query.json")
+                                 "--streams", str(i.streams), "--steps", "query_power,query_throughput"], "query.json", query)
     data = query_data(report)
     if data == None:
         ctx.fail(report_incomplete, file = "query.json")
@@ -149,8 +147,7 @@ def _run_tpcds(ctx, i, st):
 
 
 def _run_simple(ctx, i, st):
-    ctx.step(load_and_verify)
-    _run(ctx, i, st, ["run", "simple-s3", "--rows", str(i.rows), "--no-save-report"] + _store_args(st))
+    _run(ctx, i, st, ["run", "simple-s3", "--rows", str(i.rows), "--no-save-report"] + _store_args(st), load_and_verify)
     ctx.record({verified_rows: i.rows})
 
 

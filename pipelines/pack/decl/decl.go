@@ -105,6 +105,7 @@ func addTest(add adder) {
 	add(abi.ModTest, "refusal", refusalBuiltin)
 	add(abi.ModTest, "rank", rankBuiltin)
 	add(abi.ModTest, "rule", ruleBuiltin)
+	add(abi.ModTest, "at", atBuiltin)
 	add(abi.ModTest, "refuse", refuseBuiltin)
 
 	for _, name := range []string{"hw_class", "hw_fingerprint", "origin", "provider"} {
