@@ -371,11 +371,7 @@ func (r Run) GrapheneRef() string { return "run/" + r.GrapheneID() }
 
 // GrapheneStandRef is the pipeline's default stand, where a run hands off kept resources.
 func (s *Snapshot) GrapheneStandRef() string {
-	if s.Pack != nil {
-		return "stand/" + workflows.PackRunPipelineID
-	}
-
-	return "stand/" + workflows.RunPipelineID
+	return "stand/" + workflows.PackRunPipelineID
 }
 
 // GrapheneID is the run id Graphene knows the run by.

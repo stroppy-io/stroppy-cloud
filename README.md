@@ -13,9 +13,10 @@ are documented in [the integration handoff](pipelines/live/tests/platform/contra
 
 - `cmd/stroppy-cloud/` — the server binary (API + embedded SPA).
 - `internal/` — server code.
-- `pipelines/` — Graphene pipelines (`stroppy-run`, `stroppy-suite`,
-  provider verify/config, quotas), a separate Go module released with the
-  server; `pipelines/spec` is the run specification shared with the server.
+- `pipelines/` — Graphene pipelines (`stroppy-pack-run`, the package
+  interpreter; provider verify/config, quotas), a separate Go module released
+  with the server; `pipelines/spec` is the run input shared with the server,
+  `pipelines/pack` the package platform.
 - `openapi/parts/` — OpenAPI sources for the Go server and TypeScript API types.
 - `web/` — SPA (React 19, Vite, `@grafana/ui`); правила — `web/AGENTS.md`.
   `web/src/kit` — the UI kit (tokens, plain-HTML styles, charts) a release

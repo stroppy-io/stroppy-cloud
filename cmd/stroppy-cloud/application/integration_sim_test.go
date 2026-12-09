@@ -128,9 +128,6 @@ type simRecord struct {
 	CancelAt time.Duration
 }
 
-// simChildScenario picks the scenario of a suite cell's child run.
-type simChildScenario func(runID string, rs spec.Run) simScenario
-
 // simRegistry is how a simulated run reaches the registry.
 type simRegistry struct {
 	URL string
@@ -168,7 +165,7 @@ const simDeadlock = 10 * time.Second
 // the operator cancelled: the history is identical up to that instant).
 func simulate(
 	runID, pipelineID string, params json.RawMessage, start time.Time, sc simScenario, cancelAt time.Duration,
-	childScenario simChildScenario, reg simRegistry,
+	reg simRegistry,
 ) (rec *simRecord, err error) {
 	st := &simT{}
 	defer func() {
@@ -194,21 +191,6 @@ func simulate(
 	var wf any
 	var input any
 	switch pipelineID {
-	case workflows.RunPipelineID:
-		var rs spec.Run
-		if err := json.Unmarshal(params, &rs); err != nil {
-			return nil, fmt.Errorf("run spec: %w", err)
-		}
-		simCloud(w, sc)
-		simAgents(w, rr, sc)
-		// A resumed run attaches the agents of the stand it continues on:
-		// they exist (and are connected) before it starts.
-		if rs.Resume != nil {
-			for _, m := range rs.Machines {
-				w.SeedAgent(id.AgentId(spec.AgentName(rs.Resume.FromRunID, m.Name)), map[string]string{"machine": m.Name, "role": m.Role}, pipeline.AgentState{AgentConnected: true})
-			}
-		}
-		wf, input = pipelinetest.Workflow(w, workflows.RunPipelineID, workflows.Run), rs
 	case workflows.PackRunPipelineID:
 		// A pack run's cloud is the same simulated one; its own activities —
 		// the registry door included, reached at the real server with the
@@ -260,20 +242,6 @@ func simulate(
 		rec.Result = partialResult(pipelineID, werr)
 		rr.edge(end, true, &managementv1.Event{Kind: "run-failed", Status: "failed", Error: rec.Error})
 	}
-	// Children were simulated from the suite's start for their durations;
-	// now that their real start offsets are known, live them again there.
-	for i, ch := range rec.Children {
-		sc := simScenario{}
-		var cell spec.Run
-		if childScenario != nil && json.Unmarshal(ch.Rec.Params, &cell) == nil {
-			sc = childScenario(ch.RunID, cell)
-		}
-		child, err := simulate(ch.RunID, workflows.RunPipelineID, ch.Rec.Params, start.Add(ch.At), sc, 0, nil, reg)
-		if err != nil {
-			return nil, err
-		}
-		rec.Children[i].Rec = child
-	}
 	rec.Resources = simResources(w, start)
 	rr.history(start)
 	for _, r := range rec.Resources {
@@ -302,8 +270,6 @@ func partialResult(pipelineID string, err error) json.RawMessage {
 	}
 	var out any
 	switch pipelineID {
-	case workflows.RunPipelineID:
-		out = &spec.Result{}
 	case workflows.PackRunPipelineID:
 		out = &spec.PackResult{}
 	default:
@@ -392,12 +358,6 @@ func (r *simRecorder) edge(at time.Time, last bool, ev *managementv1.Event) {
 		return
 	}
 	r.first = ev
-}
-
-func (r *simRecorder) segment(s simSegment) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	r.rec.Segments = append(r.rec.Segments, s)
 }
 
 // history turns the dispatches into the observe event list.
@@ -544,183 +504,5 @@ func simReadyObject(name, ip, public string) map[string]any {
 }
 
 // --- the agents --------------------------------------------------------------
-
-// simAgents answers the pipeline's own activities: worker-side ones on
-// the run queue and the machine ones on each agent.
-func simAgents(w *pipelinetest.World, rr *simRecorder, sc simScenario) {
-	pipelinetest.Handle1(w, workflows.ActivityResolveYandexImages, func(_ workflow.Context, req workflows.ResolveYandexImagesRequest) (workflows.ResolveYandexImagesResult, error) {
-		images := make(map[string]string, len(req.Images))
-		for _, family := range req.Images {
-			images[family] = "fd8sim" + fmt.Sprintf("%014x", len(family))
-		}
-		return workflows.ResolveYandexImagesResult{Images: images}, nil
-	})
-	pipelinetest.Handle1(w, workflows.ActivityEnsureProviderConfig, func(ctx workflow.Context, req workflows.EnsureProviderConfigRequest) (workflows.EnsureProviderConfigResult, error) {
-		if err := workflow.Sleep(ctx, 2*time.Second); err != nil {
-			return workflows.EnsureProviderConfigResult{}, err
-		}
-		if sc.FailProviderConfig {
-			return workflows.EnsureProviderConfigResult{}, temporal.NewNonRetryableApplicationError("provider credentials rejected: PermissionDenied: iam.serviceAccounts.use", "CredentialsRejected", nil)
-		}
-		return workflows.EnsureProviderConfigResult{SecretName: req.Name, Applied: true}, nil
-	})
-	pipelinetest.Handle1(w, workflows.ActivityHostPrep, func(ctx workflow.Context, _ workflows.HostPrepRequest) (workflows.HostPrepResult, error) {
-		return workflows.HostPrepResult{}, workflow.Sleep(ctx, 4*time.Second)
-	})
-	pipelinetest.Handle1(w, workflows.ActivityWriteFiles, func(_ workflow.Context, req workflows.WriteFilesRequest) (workflows.WriteFilesResult, error) {
-		paths := make([]string, 0, len(req.Files))
-		for _, f := range req.Files {
-			paths = append(paths, "/ws/"+req.Dir+"/"+f.Path)
-		}
-		return workflows.WriteFilesResult{Paths: paths}, nil
-	})
-	pipelinetest.Handle1(w, workflows.ActivityPullImage, func(ctx workflow.Context, req workflows.PullImageRequest) (workflows.PullImageResult, error) {
-		return workflows.PullImageResult{Image: req.Image}, workflow.Sleep(ctx, 12*time.Second)
-	})
-	pipelinetest.Handle1(w, workflows.ActivityWaitHealthy, func(ctx workflow.Context, req workflows.WaitHealthyRequest) (workflows.WaitHealthyResult, error) {
-		if sc.FailHealthcheck != "" && strings.HasSuffix(req.Container, "-"+sc.FailHealthcheck) {
-			if err := workflow.Sleep(ctx, 50*time.Second); err != nil {
-				return workflows.WaitHealthyResult{}, err
-			}
-			return workflows.WaitHealthyResult{}, temporal.NewNonRetryableApplicationError(req.Container+" is unhealthy after 10 attempts: exit status 2", "Unhealthy", nil)
-		}
-		return workflows.WaitHealthyResult{Attempts: 3}, workflow.Sleep(ctx, 10*time.Second)
-	})
-	pipelinetest.Handle1(w, workflows.ActivityWaitReachable, func(ctx workflow.Context, _ workflows.WaitReachableRequest) (workflows.WaitDatabaseResult, error) {
-		return workflows.WaitDatabaseResult{Ready: true, Attempts: 1}, workflow.Sleep(ctx, 2*time.Second)
-	})
-	pipelinetest.Handle1(w, workflows.ActivityNetProbe, func(ctx workflow.Context, req workflows.NetProbeRequest) (workflows.NetProbeResult, error) {
-		out := workflows.NetProbeResult{}
-		for _, target := range req.Targets {
-			out.Pairs = append(out.Pairs, workflows.NetPairResult{NetTarget: target, Outcome: "ok", LatencyMs: 0.4, Attempts: 1})
-		}
-		return out, workflow.Sleep(ctx, time.Second)
-	})
-	pipelinetest.Handle1(w, workflows.ActivityWaitDatabase, func(ctx workflow.Context, req workflows.WaitDatabaseRequest) (workflows.WaitDatabaseResult, error) {
-		if err := workflow.Sleep(ctx, 20*time.Second); err != nil {
-			return workflows.WaitDatabaseResult{}, err
-		}
-		agent := pipelinetest.Agent(ctx)
-		dir := "/ws/stroppy/managed-ydb-ready"
-		w.File(agent, dir+"/stroppy-config.json", []byte(`{"version":"1","driver":"ydb","segment":"managed-ydb-ready"}`))
-		w.File(agent, dir+"/stroppy.log", []byte("tcp ok\ntls ok\nSELECT 1 ok\n"))
-		return workflows.WaitDatabaseResult{
-			Address: "ydb.serverless.yandexcloud.net:2135", Attempts: 2, QueryAttempts: 1, Ready: true,
-			ConfigPath: dir + "/stroppy-config.json", LogPath: dir + "/stroppy.log",
-		}, nil
-	})
-	pipelinetest.Handle1(w, workflows.ActivityRunBaseline, func(ctx workflow.Context, req workflows.RunBaselineRequest) (workflows.RunBaselineResult, error) {
-		if err := workflow.Sleep(ctx, 25*time.Second); err != nil {
-			return workflows.RunBaselineResult{}, err
-		}
-		if sc.FailBaseline {
-			return workflows.RunBaselineResult{}, temporal.NewNonRetryableApplicationError("stroppy baseline: exit status 1: pg-noop listener failed", "Baseline", nil)
-		}
-		path := "/ws/stroppy/baseline/stroppy.log"
-		w.File(pipelinetest.Agent(ctx), path, []byte("stroppy baseline "+strings.Join(req.Baseline.Tiers, ",")+"\nnoop errors: ok\nnoop throughput: ok\n"))
-		return workflows.RunBaselineResult{
-			Result: spec.BaselineResult{OK: true, Verdicts: []spec.BaselineVerdict{
-				{Check: "noop errors", Status: "ok"}, {Check: "noop throughput", Status: "ok", Detail: "412k it/s"},
-			}, Report: json.RawMessage(`{"schema":1,"stroppy_version":"v6.0.0","tiers":["noop"]}`)},
-			LogPath: path,
-		}, nil
-	})
-	pipelinetest.Handle1(w, workflows.ActivityRunSegment, func(ctx workflow.Context, req workflows.RunSegmentRequest) (workflows.RunSegmentResult, error) {
-		agent := string(pipelinetest.Agent(ctx))
-		seg := req.Segment
-		d := simSegmentDuration(seg)
-		start := workflow.Now(ctx)
-		if sc.LoseSegment == seg.Name {
-			_ = workflow.Sleep(ctx, d/2) //nolint:errcheck // lost either way
-			return workflows.RunSegmentResult{}, temporal.NewTimeoutError(0, errors.New("activity heartbeat timeout: agent "+agent+" went away"))
-		}
-		if err := workflow.Sleep(ctx, d); err != nil {
-			return workflows.RunSegmentResult{}, err
-		}
-		end := workflow.Now(ctx)
-		res := spec.SegmentResult{Name: seg.Name, Status: spec.SegmentCompleted, StartedAt: start, FinishedAt: end, Metrics: simSegmentMetrics(seg, d, sc.TPS)}
-		res.Errors = &spec.ErrorCounts{FailedQueries: 3, RetryAttempts: 3}
-		res.Workers = int(seg.Run.VUs)
-		// Stroppy's TPC-C compliance report: New-Order is about 45% of the mix.
-		if strings.HasPrefix(seg.Workload.Script, "tpcc/") {
-			res.Compliance = json.RawMessage(fmt.Sprintf(`{"workload":%q,"tpm_c":%d}`, seg.Workload.Script, int(res.Metrics["tps"].Value*60*0.45)))
-		}
-		if sc.FailSegment == seg.Name {
-			res.Status, res.ExitCode = spec.SegmentFailed, 1
-			res.Error = "stroppy exit status 1: ERROR: relation \"warehouse\" does not exist (SQLSTATE 42P01)"
-			res.Errors.TerminalErrors, res.Errors.FailedIterations = 1, 17
-		}
-		dir := fmt.Sprintf("/ws/stroppy/%02d-%s", req.Index, seg.Name)
-		cfg, _ := json.MarshalIndent(map[string]any{"version": "1", "driver": req.Workload.DriverType, "segment": seg.Name, "script": seg.Workload.Script}, "", "  ") //nolint:errcheck // plain map
-		w.File(id.AgentId(agent), dir+"/stroppy-config.json", cfg)
-		w.File(id.AgentId(agent), dir+"/stroppy.log", []byte(simStroppyLog(seg, res)))
-		rr.segment(simSegment{Name: seg.Name, Index: req.Index, Agent: agent, Start: start.Sub(rr.rec.Start), End: end.Sub(rr.rec.Start), Status: res.Status, Metrics: res.Metrics})
-		return workflows.RunSegmentResult{Result: res, ConfigPath: dir + "/stroppy-config.json", LogPath: dir + "/stroppy.log"}, nil
-	})
-	if sc.FailArtifacts {
-		w.Handle("graphene.blob.upload-file", func(workflow.Context, []any) (any, error) {
-			return nil, errors.New("blob store: 503 Service Unavailable")
-		})
-	}
-}
-
-// simSegmentDuration is how long the segment "runs".
-func simSegmentDuration(seg spec.Segment) time.Duration {
-	switch {
-	case seg.Run.Duration > 0:
-		return seg.Run.Duration.Std() + 3*time.Second
-	case seg.Run.Iterations > 0:
-		return time.Duration(max(10, seg.Run.Iterations/500)) * time.Second
-	}
-	return 45 * time.Second
-}
-
-// simSegmentMetrics are shaped like a real postgres tpcc segment result.
-func simSegmentMetrics(seg spec.Segment, d time.Duration, want float64) map[string]spec.MetricValue {
-	secs := d.Seconds()
-	tps := 1180.0 + 40*math.Sin(float64(len(seg.Name)))
-	if want > 0 {
-		tps = want
-	}
-	iterations := math.Round(tps * secs)
-	// Latency moves against throughput (the same VUs, Little's law).
-	scale := 1180 / tps
-	ms := func(v float64) spec.MetricValue {
-		return spec.MetricValue{Value: math.Round(v*scale*1000) / 1000, Unit: "ms"}
-	}
-	n := func(v float64) spec.MetricValue { return spec.MetricValue{Value: v} }
-	return map[string]spec.MetricValue{
-		"tps":                   n(math.Round(tps*10) / 10),
-		"iterations_per_second": n(math.Round(tps*10) / 10),
-		"queries_per_second":    n(math.Round(tps*4*10) / 10),
-		"iterations_total":      n(iterations),
-		// A tpcc-tx iteration is one business transaction.
-		"successful_transactions_total": n(iterations),
-		"iteration_duration_avg":        ms(3.42), "iteration_duration_count": n(iterations),
-		"iteration_duration_p50": ms(2.5), "iteration_duration_p90": ms(5), "iteration_duration_p95": ms(7.5), "iteration_duration_p99": ms(12.5),
-		"run_query_duration_avg": ms(0.41), "run_query_duration_count": n(iterations * 4),
-		"run_query_duration_p50": ms(0.5), "run_query_duration_p95": ms(1), "run_query_duration_p99": ms(2.5),
-		"run_query_operations_total": n(iterations * 4),
-		"failed_iterations_total":    n(0), "failed_queries_total": n(3), "terminal_errors_total": n(0), "retry_attempts_total": n(3),
-	}
-}
-
-func simStroppyLog(seg spec.Segment, res spec.SegmentResult) string {
-	var b strings.Builder
-	fmt.Fprintf(&b, "stroppy v6.0.0 run %s (%s)\n", seg.Workload.Script, seg.Name)
-	keys := make([]string, 0, len(res.Metrics))
-	for k := range res.Metrics {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-	b.WriteString("=== bench summary ===\n")
-	for _, k := range keys {
-		fmt.Fprintf(&b, "%-28s %v %s\n", k, res.Metrics[k].Value, res.Metrics[k].Unit)
-	}
-	if res.Error != "" {
-		b.WriteString(res.Error + "\n")
-	}
-	return b.String()
-}
 
 // --- suites ------------------------------------------------------------------

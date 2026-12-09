@@ -22,7 +22,6 @@ import (
 
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/provider"
 	"github.com/stroppy-io/stroppy-cloud/internal/infrastructure/graphene"
-	"github.com/stroppy-io/stroppy-cloud/pipelines/spec"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/workflows"
 )
 
@@ -211,15 +210,6 @@ func (f *fakeGraphene) lookup(ns, id string) (*doorRun, bool) {
 
 // --- simulation --------------------------------------------------------------
 
-// childScenario picks a suite cell's scenario by its run spec.
-func (f *fakeGraphene) childScenario(runID string, rs spec.Run) simScenario {
-	raw, _ := json.Marshal(rs) //nolint:errcheck // spec type
-	f.mu.Lock()
-	defer f.mu.Unlock()
-
-	return f.scenarioOf(runID, raw)
-}
-
 func (f *fakeGraphene) scenarioOf(runID string, params json.RawMessage) simScenario {
 	if f.scenario == nil {
 		return f.defaultScenario
@@ -227,7 +217,7 @@ func (f *fakeGraphene) scenarioOf(runID string, params json.RawMessage) simScena
 	return f.scenario(runID, params)
 }
 
-// install registers a simulated run (and its children) at a wall start.
+// install registers a simulated run at a wall start.
 func (f *fakeGraphene) install(r *doorRun, rec *simRecord, wall0 time.Time) {
 	r.rec, r.wall0, r.hold, r.preparing = rec, wall0, -1, false
 	if r.keepUntil == nil {
@@ -242,26 +232,6 @@ func (f *fakeGraphene) install(r *doorRun, rec *simRecord, wall0 time.Time) {
 		}
 	}
 	f.runs[r.id] = r
-	// A re-lived run (cancelled) may not have started every child.
-	kept := map[string]bool{}
-	for _, ch := range rec.Children {
-		kept[ch.RunID] = true
-	}
-	for id, other := range f.runs {
-		if other.parent == r.id && !kept[id] {
-			delete(f.runs, id)
-		}
-	}
-	for _, ch := range rec.Children {
-		child := f.runs[ch.RunID]
-		if child == nil {
-			child = &doorRun{
-				id: ch.RunID, namespace: r.namespace, pipeline: workflows.RunPipelineID, params: ch.Rec.Params, parent: r.id,
-				labels: map[string]string{"stroppy.io/suite-run": r.id},
-			}
-		}
-		f.install(child, ch.Rec, wall0.Add(f.wallOf(ch.At)))
-	}
 }
 
 // wallOf converts a virtual span to wall time.
@@ -287,25 +257,24 @@ func (f *fakeGraphene) StartRun(_ context.Context, req *connect.Request[manageme
 	r := &doorRun{id: id, namespace: nsOf(req), pipeline: pipelineID, image: req.Msg.GetImage(), params: params, labels: req.Msg.GetLabels(), hold: -1}
 	// A run exists for the server before its simulation does: a duplicate
 	// submission is recognised, everything else waits for the installation.
-	r.preparing = pipelineID == workflows.RunPipelineID || pipelineID == workflows.PackRunPipelineID
+	r.preparing = pipelineID == workflows.PackRunPipelineID
 	f.runs[id] = r
 	sc := f.scenarioOf(id, params)
 	if v := req.Msg.GetLabels()["sim"]; f.labelScenarios && v != "" {
 		sc = parseSimLabel(v)
 	}
-	childScenario := f.childScenario
 	f.mu.Unlock()
 
 	switch pipelineID {
-	case workflows.RunPipelineID, workflows.PackRunPipelineID:
+	case workflows.PackRunPipelineID:
 		now := time.Now().UTC()
-		rec, err := simulate(id, pipelineID, params, now, sc, 0, childScenario, f.simRegistry(r.namespace))
+		rec, err := simulate(id, pipelineID, params, now, sc, 0, f.simRegistry(r.namespace))
 		if err == nil && f.speed <= 0 {
 			// Instant: the run has already happened — it ends now, so
 			// its telemetry lies in the past like a finished run's.
 			// (Durations do not depend on the start: live it again there.)
 			now = now.Add(-rec.Duration - time.Second)
-			rec, err = simulate(id, pipelineID, params, now, sc, 0, childScenario, f.simRegistry(r.namespace))
+			rec, err = simulate(id, pipelineID, params, now, sc, 0, f.simRegistry(r.namespace))
 		}
 		f.mu.Lock()
 		if err != nil {
@@ -359,13 +328,6 @@ func (f *fakeGraphene) hold(milestone string) {
 	f.defaultScenario.Hold = milestone
 }
 
-// withTPS makes every later run measure that throughput.
-func (f *fakeGraphene) withTPS(tps float64) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	f.defaultScenario.TPS = tps
-}
-
 // release lets a held run go on.
 func (f *fakeGraphene) release(runID string) {
 	f.mu.Lock()
@@ -381,35 +343,11 @@ func (f *fakeGraphene) release(runID string) {
 	}
 }
 
-// replaceResult swaps a completed run's result for a fixture (contract
-// tests push a complete native result through the projection).
-func (f *fakeGraphene) replaceResult(runID string, raw json.RawMessage) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	r := f.runs[runID]
-	if r == nil || r.rec == nil || r.rec.Status != "completed" {
-		panic("replaceResult needs a completed simulated run")
-	}
-	r.rec.Result = raw
-	last := r.rec.Events[len(r.rec.Events)-1].Ev
-	last.Result, _ = json.Marshal([]json.RawMessage{raw}) //nolint:errcheck // raw json
-}
-
 // advance moves every stand deadline check forward (instant mode).
 func (f *fakeGraphene) advance(d time.Duration) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.advanced += d
-}
-
-// dropBlobs forgets the bytes of every artifact of a run, as retention
-// on the Graphene side eventually does, leaving the records behind.
-func (f *fakeGraphene) dropBlobs(runID string) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	if r := f.runs[runID]; r != nil && r.rec != nil {
-		r.rec.Blobs = map[string][]byte{}
-	}
 }
 
 // cancel cancels the run at its current instant.
@@ -442,7 +380,7 @@ func (f *fakeGraphene) cancelAt(r *doorRun, t time.Time) error {
 	rec, err := func() (*simRecord, error) {
 		f.mu.Unlock()
 		defer f.mu.Lock()
-		return simulate(r.id, r.pipeline, r.params, original.Start, sc, offset, f.childScenario, f.simRegistry(r.namespace))
+		return simulate(r.id, r.pipeline, r.params, original.Start, sc, offset, f.simRegistry(r.namespace))
 	}()
 	if r.rec != original || f.finished(r) {
 		return nil
@@ -800,7 +738,7 @@ func (f *fakeGraphene) Get(_ context.Context, req *connect.Request[managementv1.
 		return connect.NewResponse(&managementv1.GetResponse{Resource: f.runNode(r)}), nil
 	}
 	switch name {
-	case "stand/" + workflows.RunPipelineID, "stand/" + workflows.PackRunPipelineID:
+	case "stand/" + workflows.PackRunPipelineID:
 		return connect.NewResponse(&managementv1.GetResponse{Resource: f.standRecord(ns, name)}), nil
 	}
 	lr, ok := f.resourcesAt(ns, true)[name]

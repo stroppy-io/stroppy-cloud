@@ -801,13 +801,6 @@ func (st *State) SortedPhases() []PhaseState {
 	return out
 }
 
-func orDefault(s, def string) string {
-	if s == "" {
-		return def
-	}
-	return s
-}
-
 func authorOf(a auth.Actor) *uuid.UUID {
 	if a.UserID == uuid.Nil {
 		return nil

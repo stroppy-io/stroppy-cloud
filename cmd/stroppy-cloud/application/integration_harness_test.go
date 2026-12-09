@@ -326,27 +326,6 @@ func (e *e2e) req(method, path string, body any, token string) resp {
 	return resp{Status: res.StatusCode, Body: raw}
 }
 
-// reqAccept is req with an Accept header (exports).
-func (e *e2e) reqAccept(method, path, accept, token string) resp {
-	e.t.Helper()
-	r, err := http.NewRequestWithContext(context.Background(), method, e.ts.URL+path, http.NoBody)
-	if err != nil {
-		e.t.Fatalf("request: %v", err)
-	}
-	r.Header.Set("Accept", accept)
-	if token != "" {
-		r.Header.Set("Authorization", "Bearer "+token)
-	}
-	res, err := http.DefaultClient.Do(r)
-	if err != nil {
-		e.t.Fatalf("%s %s: %v", method, path, err)
-	}
-	defer res.Body.Close()
-	raw, _ := io.ReadAll(res.Body)
-	e.recordAcceptanceHTTP(method, path, res.StatusCode)
-	return resp{Status: res.StatusCode, Body: raw}
-}
-
 // want asserts the status and decodes the body into dst (nil = ignore).
 func (e *e2e) want(r resp, status int, dst any) {
 	e.t.Helper()

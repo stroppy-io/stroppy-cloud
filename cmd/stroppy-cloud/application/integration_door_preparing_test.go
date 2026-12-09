@@ -25,7 +25,7 @@ func TestDoorKnowsNoRunBeingPrepared(t *testing.T) {
 	params := json.RawMessage(`{"run_id":"run-1"}`)
 	submit := func() (*connect.Response[managementv1.StartRunResponse], error) {
 		req := connect.NewRequest(&managementv1.StartRunRequest{
-			RunId: "run-1", Pipeline: workflows.RunPipelineID, Params: params,
+			RunId: "run-1", Pipeline: workflows.PackRunPipelineID, Params: params,
 		})
 		req.Header().Set(graphene.NamespaceHeader, "ns")
 
@@ -36,7 +36,7 @@ func TestDoorKnowsNoRunBeingPrepared(t *testing.T) {
 	// door's book, its simulation is not installed yet.
 	f.mu.Lock()
 	r := &doorRun{
-		id: "run-1", namespace: "ns", pipeline: workflows.RunPipelineID, params: params, hold: -1, preparing: true,
+		id: "run-1", namespace: "ns", pipeline: workflows.PackRunPipelineID, params: params, hold: -1, preparing: true,
 	}
 	f.runs[r.id] = r
 	f.mu.Unlock()
@@ -58,7 +58,7 @@ func TestDoorKnowsNoRunBeingPrepared(t *testing.T) {
 func TestDoorKeepsNoRefusedRun(t *testing.T) {
 	f := newFakeGraphene()
 	req := connect.NewRequest(&managementv1.StartRunRequest{
-		RunId: "run-1", Pipeline: workflows.RunPipelineID, Params: json.RawMessage(`{`),
+		RunId: "run-1", Pipeline: workflows.PackRunPipelineID, Params: json.RawMessage(`{`),
 	})
 	req.Header().Set(graphene.NamespaceHeader, "ns")
 

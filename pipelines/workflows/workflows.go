@@ -8,19 +8,9 @@
 package workflows
 
 import (
-	"github.com/graphene-ci/pipeline/pkg/pipeline"
-
 	"github.com/stroppy-io/stroppy-cloud/pipelines/internal/activities"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/internal/events"
-	"github.com/stroppy-io/stroppy-cloud/pipelines/internal/run"
-	"github.com/stroppy-io/stroppy-cloud/pipelines/spec"
 )
-
-// RunPipelineID is the pipeline id of stroppy-run.
-const RunPipelineID = run.PipelineID
-
-// Run is the body of stroppy-run.
-func Run(ctx pipeline.Context, r spec.Run) (spec.Result, error) { return run.Run(ctx, r) }
 
 // Wire names of the activities. Worker-side ones run on the run queue,
 // agent-side ones on the agent's run queue.
@@ -32,12 +22,8 @@ const (
 	ActivityWriteFiles           = activities.NameWriteFiles
 	ActivityPullImage            = activities.NamePullImage
 	ActivityWaitHealthy          = activities.NameWaitHealthy
-	ActivityWaitDatabase         = activities.NameWaitDatabase
-	ActivityWaitReachable        = activities.NameWaitReachable
 	ActivityNetProbe             = activities.NameNetProbe
 	ActivityNetSnapshot          = activities.NameNetSnapshot
-	ActivityRunSegment           = activities.NameRunSegment
-	ActivityRunBaseline          = activities.NameRunBaseline
 )
 
 // Activity payloads.
@@ -54,19 +40,12 @@ type (
 	PullImageResult             = activities.PullImageResult
 	WaitHealthyRequest          = activities.WaitHealthyRequest
 	WaitHealthyResult           = activities.WaitHealthyResult
-	WaitDatabaseRequest         = activities.WaitDatabaseRequest
-	WaitDatabaseResult          = activities.WaitDatabaseResult
-	WaitReachableRequest        = activities.WaitReachableRequest
 	NetProbeRequest             = activities.NetProbeRequest
 	NetProbeResult              = activities.NetProbeResult
 	NetTarget                   = activities.NetTarget
 	NetPairResult               = activities.NetPairResult
 	NetSnapshotRequest          = activities.NetSnapshotRequest
 	NetSnapshotResult           = activities.NetSnapshotResult
-	RunSegmentRequest           = activities.RunSegmentRequest
-	RunSegmentResult            = activities.RunSegmentResult
-	RunBaselineRequest          = activities.RunBaselineRequest
-	RunBaselineResult           = activities.RunBaselineResult
 )
 
 // Milestones (the `name` of an entity-note).
