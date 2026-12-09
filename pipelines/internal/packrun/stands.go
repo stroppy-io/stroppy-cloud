@@ -51,10 +51,12 @@ func (r *run) attachBrought(ctx pipeline.Context) {
 func (r *run) waitBrought(ctx pipeline.Context, machine *bind.Machine) error {
 	// Ready panics on a record that is gone; a brought machine the stand
 	// no longer holds is a platform failure of the run.
-	state := r.brought[machine.Name].Ready(ctx)
+	agent := r.brought[machine.Name]
+	state := agent.Ready(ctx)
 
 	events.Emit(ctx, events.MachineReady, events.Payload{
-		wordMachine: machine.Name, wordRole: machine.Role.Key, "private_ip": machine.Value.IP, "brought": true,
+		wordMachine: machine.Name, wordRole: machine.Role.Key, "private_ip": machine.Value.IP,
+		"brought": true, "agent_id": string(agent.AgentId()),
 	})
 
 	r.readFacts(ctx, machine.Name, state.FactsDigest)

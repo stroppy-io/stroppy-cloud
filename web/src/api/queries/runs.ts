@@ -1,16 +1,17 @@
 import { api, unwrap } from '@api/client'
 import { toApiError } from '@api/errors'
-import type { LaunchOverrides, LogPage, Paths, Schemas } from '@api/types'
+import { readPromRange } from '@api/prom-range'
+import type { LogPage, Paths, RunMetrics, Schemas } from '@api/types'
 import { sortChronological } from '@helpers/log-lines'
 import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query'
 import { keys } from './keys'
 
+export type RerunBody = NonNullable<
+  Paths['/api/v1/t/{slug}/runs/{id}:rerun']['post']['requestBody']
+>['content']['application/json']
 export type RunListQuery = NonNullable<Paths['/api/v1/t/{slug}/runs']['get']['parameters']['query']>
 export type LogQuery = NonNullable<
   Paths['/api/v1/t/{slug}/runs/{id}/logs']['get']['parameters']['query']
->
-export type MetricsQuery = NonNullable<
-  Paths['/api/v1/t/{slug}/runs/{id}/metrics']['get']['parameters']['query']
 >
 export type MetricNamesQuery = NonNullable<
   Paths['/api/v1/t/{slug}/runs/{id}/metrics:names']['get']['parameters']['query']
@@ -23,6 +24,9 @@ export type TraceQuery = NonNullable<
 
 export type ShareComparisonRequest =
   Paths['/api/v1/t/{slug}/compare:share']['post']['requestBody']['content']['application/json']
+
+export const metricExplorerKey = (slug: string, id: string) =>
+  [...keys.t(slug), 'runs', 'metricExplorer', id] as const
 
 export const runQueries = {
   list: (slug: string, q: RunListQuery = {}) =>
@@ -127,33 +131,25 @@ export const runQueries = {
           api.GET('/api/v1/t/{slug}/runs/{id}/logs:facets', { params: { path: { slug, id } } })
         ),
     }),
-  metrics: (slug: string, id: string, q: MetricsQuery = {}) =>
-    queryOptions({
-      queryKey: [...keys.t(slug), 'runs', 'metrics', id, q],
-      queryFn: () =>
-        unwrap(
-          api.GET('/api/v1/t/{slug}/runs/{id}/metrics', {
-            params: { path: { slug, id }, query: q },
-          })
-        ),
-    }),
   metricNames: (slug: string, id: string, q: MetricNamesQuery = {}) =>
     queryOptions({
-      queryKey: [...keys.t(slug), 'runs', 'metricNames', id, q],
-      queryFn: () =>
+      queryKey: [...metricExplorerKey(slug, id), 'names', q],
+      queryFn: ({ signal }) =>
         unwrap(
           api.GET('/api/v1/t/{slug}/runs/{id}/metrics:names', {
             params: { path: { slug, id }, query: q },
+            signal,
           })
         ),
     }),
   metricSeries: (slug: string, id: string, q: MetricSeriesQuery) =>
     queryOptions({
-      queryKey: [...keys.t(slug), 'runs', 'metricSeries', id, q],
-      queryFn: () =>
+      queryKey: [...metricExplorerKey(slug, id), 'series', q],
+      queryFn: ({ signal }) =>
         unwrap(
           api.GET('/api/v1/t/{slug}/runs/{id}/metrics:series', {
             params: { path: { slug, id }, query: q },
+            signal,
           })
         ),
     }),
@@ -230,20 +226,12 @@ export const runMutations = {
     ),
   keepRelease: (slug: string, id: string) =>
     unwrap(api.POST('/api/v1/t/{slug}/runs/{id}:keep-release', { params: { path: { slug, id } } })),
-  rerun: (slug: string, id: string, body: LaunchOverrides & { resume?: boolean } = {}) =>
+  rerun: (slug: string, id: string, body: RerunBody = {}) =>
     unwrap(
       api.POST('/api/v1/t/{slug}/runs/{id}:rerun', {
         params: { path: { slug, id } },
-        body: body as never,
+        body,
       })
-    ),
-  saveAsTest: (
-    slug: string,
-    id: string,
-    body: { name: string; save_database_as?: string; save_workload_as?: string }
-  ) =>
-    unwrap(
-      api.POST('/api/v1/t/{slug}/runs/{id}:save-as-test', { params: { path: { slug, id } }, body })
     ),
   share: (slug: string, id: string, body: Schemas['ShareCreate']) =>
     unwrap(api.POST('/api/v1/t/{slug}/runs/{id}:share', { params: { path: { slug, id } }, body })),
@@ -257,14 +245,17 @@ export const runMutations = {
     unwrap(
       api.POST('/api/v1/t/{slug}/runs/{id}/logs:raw', { params: { path: { slug, id } }, body })
     ),
-  metricsRaw: (
+  metricsRaw: async (
     slug: string,
     id: string,
-    body: { query: string; start: string; end: string; step?: string }
-  ) =>
-    unwrap(
+    body: Paths['/api/v1/t/{slug}/runs/{id}/metrics:raw']['post']['requestBody']['content']['application/json'],
+    displayWindow: RunMetrics['window']
+  ) => {
+    const raw = await unwrap(
       api.POST('/api/v1/t/{slug}/runs/{id}/metrics:raw', { params: { path: { slug, id } }, body })
-    ),
+    )
+    return readPromRange(raw, displayWindow, { start: body.start, end: body.end })
+  },
   // The artifact's bytes, for a browser download.
   artifactBlob: (slug: string, id: string, artifactId: string) =>
     unwrap(

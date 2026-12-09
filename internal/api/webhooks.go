@@ -164,7 +164,9 @@ func webhookOf(w webhook.Webhook, last *webhook.LastDelivery) oas.Webhook {
 	u, _ := url.Parse(w.URL) //nolint:errcheck // validated on write
 	out := oas.Webhook{ID: w.ID, URL: *u, Enabled: w.Enabled, CreatedAt: w.CreatedAt, Events: make([]oas.WebhookEvent, 0, len(w.Events))}
 	for _, e := range w.Events {
-		out.Events = append(out.Events, oas.WebhookEvent(e))
+		if webhook.Supports(e) {
+			out.Events = append(out.Events, oas.WebhookEvent(e))
+		}
 	}
 	if w.Description != "" {
 		out.Description = oas.NewOptString(w.Description)

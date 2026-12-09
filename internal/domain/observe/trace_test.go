@@ -2,6 +2,8 @@ package observe
 
 import (
 	"encoding/json"
+	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -73,6 +75,54 @@ func TestRunTraceOfDropsWhatIsNotAllowlisted(t *testing.T) {
 	require.NoError(t, err)
 	for _, secret := range []string{"secret", "token=abc", "Bearer", "db.statement", "http.target", "authorization"} {
 		require.NotContains(t, string(raw), secret)
+	}
+}
+
+func TestTraceSourcePositionIsScopedAndSafe(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		name, line, column string
+		file               any
+		valid              bool
+	}{
+		{name: "relative", file: "bench/load.star", line: "7", column: "3", valid: true},
+		{name: "not truncated", file: strings.Repeat("x", 220) + ".star", line: "1", column: "1", valid: true},
+		{name: "absolute", file: "/home/user/load.star", line: "7", column: "3"},
+		{name: "traversal", file: "bench/../load.star", line: "7", column: "3"},
+		{name: "volume", file: `C:\work\load.star`, line: "7", column: "3"},
+		{name: "control", file: "bench/\nload.star", line: "7", column: "3"},
+		{name: "over limit", file: strings.Repeat("x", 1025), line: "7", column: "3"},
+		{name: "zero line", file: "load.star", line: "0", column: "3"},
+		{name: "fractional column", file: "load.star", line: "7", column: "3.5"},
+		{name: "missing file", line: "7", column: "3"},
+		{name: "numeric file", file: 42, line: "7", column: "3"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			file, err := json.Marshal(tc.file)
+			require.NoError(t, err)
+			raw := fmt.Sprintf(`{"data":[{"traceID":"trace","spans":[
+				{"spanID":"parent","startTime":1},
+				{"spanID":"activity","operationName":"RunActivity:measure","startTime":2,"tags":[
+					{"key":"code.file.path","value":%s},
+					{"key":"code.line.number","value":%s},
+					{"key":"code.column.number","value":%s}]}]}]}`, file, tc.line, tc.column)
+			trace, err := RunTraceOf(json.RawMessage(raw))
+			require.NoError(t, err)
+			require.Len(t, trace.Traces, 1)
+			spans := trace.Traces[0].Spans
+			require.Len(t, spans, 2)
+			require.False(t, spans[0].Source.Valid())
+			require.Equal(t, tc.valid, spans[1].Source.Valid())
+			require.Empty(t, spans[1].Attributes)
+			if tc.valid {
+				require.Equal(t, tc.file, spans[1].Source.File)
+				require.Equal(t, tc.line, fmt.Sprint(spans[1].Source.Line))
+				require.Equal(t, tc.column, fmt.Sprint(spans[1].Source.Column))
+			}
+		})
 	}
 }
 

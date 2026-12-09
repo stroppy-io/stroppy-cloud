@@ -2,13 +2,15 @@ package compare_test
 
 import (
 	"encoding/json"
+	"maps"
+	"slices"
 	"testing"
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 
+	"github.com/stroppy-io/stroppy-cloud/internal/documents"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/compare"
-	"github.com/stroppy-io/stroppy-cloud/internal/domain/library"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/run"
 )
 
@@ -41,17 +43,22 @@ func TestBuild(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			base := run.Run{ID: uuid.New(), Summary: run.Summary{Headline: map[string]float64{}}}
-			candidate := run.Run{ID: uuid.New(), Summary: run.Summary{Headline: map[string]float64{}}}
+			base := run.Run{ID: uuid.New(), Summary: run.Summary{PackageMeasures: map[string]run.PackMeasureResult{}}}
+			candidate := run.Run{ID: uuid.New(), Summary: run.Summary{PackageMeasures: map[string]run.PackMeasureResult{}}}
+			better := "higher"
+			if tc.key == "latency" {
+				better = "lower"
+			}
+
 			if !tc.noBase {
-				base.Summary.Headline[tc.key] = tc.base
+				base.Summary.PackageMeasures[tc.key] = run.PackMeasureResult{Value: tc.base, Better: better}
 			}
 			if !tc.noValue {
-				candidate.Summary.Headline[tc.key] = tc.value
+				candidate.Summary.PackageMeasures[tc.key] = run.PackMeasureResult{Value: tc.value, Better: better}
 			}
 			cmp := compare.Build([]run.Run{candidate, base}, compare.Request{
 				BaselineID: &base.ID, DeadbandPct: tc.deadband,
-			}, nil)
+			})
 			require.Equal(t, base.ID, cmp.BaselineID)
 			require.Len(t, cmp.Columns, 2)
 			require.Equal(t, candidate.ID, cmp.Columns[0].Run.ID)
@@ -77,6 +84,22 @@ func TestBuild(t *testing.T) {
 	}
 }
 
+func TestPackageComparisonIgnoresLegacyHeadline(t *testing.T) {
+	t.Parallel()
+
+	base := run.Run{ID: uuid.New(), Summary: run.Summary{
+		Headline:        map[string]float64{"legacy_only": 90},
+		PackageMeasures: map[string]run.PackMeasureResult{"score": {Value: 10, Better: "lower", Unit: "ms"}},
+	}}
+	other := run.Run{ID: uuid.New(), Summary: run.Summary{Headline: map[string]float64{"score": 5}}}
+	out := compare.Build([]run.Run{base, other}, compare.Request{})
+	require.Len(t, out.Metrics, 1)
+	require.Equal(t, "score", out.Metrics[0].Metric.Key)
+	require.False(t, out.Metrics[0].Cells[1].Present)
+	require.Equal(t, "missing", out.Metrics[0].Cells[1].Verdict)
+	require.ElementsMatch(t, []string{"package", "inputs"}, slices.Collect(maps.Keys(out.SpecDiff)))
+}
+
 func TestBuildPackageMeasureUsesDirectionAndUnit(t *testing.T) {
 	t.Parallel()
 
@@ -90,7 +113,7 @@ func TestBuildPackageMeasureUsesDirectionAndUnit(t *testing.T) {
 		"score": {Value: 8, Unit: "s", Better: "lower"},
 	}}}
 
-	comparison := compare.Build([]run.Run{baseline, candidate, mismatch}, compare.Request{}, nil)
+	comparison := compare.Build([]run.Run{baseline, candidate, mismatch}, compare.Request{})
 	require.Len(t, comparison.Metrics, 1)
 	metric := comparison.Metrics[0]
 	require.Equal(t, "ms", metric.Metric.Unit)
@@ -116,12 +139,12 @@ func TestBuildShowsWhatPackageRunsPinnedAndWereGiven(t *testing.T) {
 	otherInputs := packRun("acme/x@v0/1.0.0/a", map[string]string{"warehouses": "2"})
 	otherTest := packRun("acme/x@v0/1.0.0/b", map[string]string{"warehouses": "7"})
 
-	cmp := compare.Build([]run.Run{base, otherInputs, otherTest}, compare.Request{}, nil)
+	cmp := compare.Build([]run.Run{base, otherInputs, otherTest}, compare.Request{})
 
 	require.Empty(t, cmp.SpecDiff["inputs"][base.ID], "the baseline differs from nothing")
-	require.Equal(t, []library.Change{{Path: "warehouses", Op: "replace", A: json.RawMessage(`"7"`), B: json.RawMessage(`"2"`)}},
+	require.Equal(t, []documents.Change{{Path: "warehouses", Op: "replace", A: json.RawMessage(`"7"`), B: json.RawMessage(`"2"`)}},
 		cmp.SpecDiff["inputs"][otherInputs.ID])
-	require.Equal(t, []library.Change{{Path: "test", Op: "replace", A: json.RawMessage(`"acme/x@v0/1.0.0/a"`), B: json.RawMessage(`"acme/x@v0/1.0.0/b"`)}},
+	require.Equal(t, []documents.Change{{Path: "test", Op: "replace", A: json.RawMessage(`"acme/x@v0/1.0.0/a"`), B: json.RawMessage(`"acme/x@v0/1.0.0/b"`)}},
 		cmp.SpecDiff["package"][otherTest.ID])
 	require.Empty(t, cmp.SpecDiff["package"][otherInputs.ID], "the same test and closure")
 }

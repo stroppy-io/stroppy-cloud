@@ -56,30 +56,12 @@
                   "value": {
                     "stringValue": "run.cancelled"
                   }
-                },
-                {
-                  "label": "Suite started",
-                  "value": {
-                    "stringValue": "suite.started"
-                  }
-                },
-                {
-                  "label": "Suite cell finished",
-                  "value": {
-                    "stringValue": "suite.cell_finished"
-                  }
-                },
-                {
-                  "label": "Suite finished",
-                  "value": {
-                    "stringValue": "suite.finished"
-                  }
                 }
               ]
             }
           }
         ],
-        "maxItems": "8",
+        "maxItems": "5",
         "minItems": "1",
         "unique": true
       },

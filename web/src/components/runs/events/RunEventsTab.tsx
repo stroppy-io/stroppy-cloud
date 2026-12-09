@@ -274,7 +274,7 @@ export function RunEventsTab({
   const { run, terminal } = range
   const q = useQuery({
     ...runQueries.events(slug, id),
-    refetchInterval: terminal ? false : range.refreshMs || 15_000,
+    refetchInterval: terminal || range.refresh === 'off' ? false : range.refreshMs || 15_000,
   })
   useTopic<{ data: RunEvent[] }, EventsPage>({
     topic: `run.events/${id}`,

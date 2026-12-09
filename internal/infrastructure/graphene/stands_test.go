@@ -1,0 +1,47 @@
+package graphene
+
+import (
+	"context"
+	"testing"
+
+	"connectrpc.com/connect"
+	managementv1 "github.com/graphene-ci/graphene/pkg/proto/management/v1"
+	"github.com/graphene-ci/graphene/pkg/proto/management/v1/managementv1connect"
+	"github.com/stretchr/testify/require"
+
+	"github.com/stroppy-io/stroppy-cloud/pipelines/spec"
+)
+
+type standResources struct {
+	managementv1connect.ResourcesAPIClient
+	state string
+}
+
+func (r standResources) Tree(context.Context, *connect.Request[managementv1.TreeRequest]) (
+	*connect.Response[managementv1.TreeResponse], error,
+) {
+	return connect.NewResponse(&managementv1.TreeResponse{Roots: []*managementv1.TreeNode{{
+		Resource: &managementv1.Resource{Ref: "agent/lab-1", Kind: "agent"},
+	}}}), nil
+}
+
+func (r standResources) Get(context.Context, *connect.Request[managementv1.GetRequest]) (
+	*connect.Response[managementv1.GetResponse], error,
+) {
+	return connect.NewResponse(&managementv1.GetResponse{Resource: &managementv1.Resource{State: []byte(r.state)}}), nil
+}
+
+func TestStandMachineReadsObservedFacts(t *testing.T) {
+	t.Parallel()
+
+	c := &Client{Resources: standResources{state: `{
+		"agentConnected":true,"addresses":["192.0.2.1:42"],
+		"facts":{"cpus":2,"memoryBytes":4294967296,"cpu":{"modelName":"test-cpu"}}
+	}`}}
+	machines, err := c.Machines(t.Context(), "lab")
+	require.NoError(t, err)
+	require.Len(t, machines, 1)
+	require.True(t, machines[0].Agent)
+	require.Equal(t, "192.0.2.1", machines[0].IP)
+	require.Equal(t, &spec.MachineFacts{VCPU: 2, RAMGB: 4, Model: "test-cpu"}, machines[0].Facts)
+}

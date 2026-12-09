@@ -224,15 +224,6 @@ func (UnimplementedHandler) CancelRun(ctx context.Context, params CancelRunParam
 	return r, ht.ErrNotImplemented
 }
 
-// CancelSuiteRun implements cancelSuiteRun operation.
-//
-// Cancel (cascades to child runs).
-//
-// POST /api/v1/t/{slug}/suite-runs/{id}:cancel
-func (UnimplementedHandler) CancelSuiteRun(ctx context.Context, params CancelSuiteRunParams) (r *SuiteRun, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
 // CheckPack implements checkPack operation.
 //
 // Check a package's files as the editor types — the same §7.3 checks as a publish (and the *_test.
@@ -241,15 +232,6 @@ func (UnimplementedHandler) CancelSuiteRun(ctx context.Context, params CancelSui
 //
 // POST /api/v1/t/{slug}/packs:check
 func (UnimplementedHandler) CheckPack(ctx context.Context, req *PackCheckRequest, params CheckPackParams) (r *PackPublishResult, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
-// CloneDatabase implements cloneDatabase operation.
-//
-// Clone.
-//
-// POST /api/v1/t/{slug}/databases/{id}:clone
-func (UnimplementedHandler) CloneDatabase(ctx context.Context, req OptCloneRequest, params CloneDatabaseParams) (r *Database, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -269,48 +251,12 @@ func (UnimplementedHandler) ClonePreset(ctx context.Context, req *ClonePresetReq
 	return r, ht.ErrNotImplemented
 }
 
-// CloneSuite implements cloneSuite operation.
-//
-// Clone.
-//
-// POST /api/v1/t/{slug}/suites/{id}:clone
-func (UnimplementedHandler) CloneSuite(ctx context.Context, req OptCloneRequest, params CloneSuiteParams) (r *Suite, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
-// CloneTest implements cloneTest operation.
-//
-// Clone.
-//
-// POST /api/v1/t/{slug}/tests/{id}:clone
-func (UnimplementedHandler) CloneTest(ctx context.Context, req OptCloneRequest, params CloneTestParams) (r *Test, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
-// CloneWorkload implements cloneWorkload operation.
-//
-// Clone.
-//
-// POST /api/v1/t/{slug}/workloads/{id}:clone
-func (UnimplementedHandler) CloneWorkload(ctx context.Context, req OptCloneRequest, params CloneWorkloadParams) (r *Workload, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
 // CompareRuns implements compareRuns operation.
 //
 // Compare 2..16 runs — metrics with verdicts and a spec diff against the baseline.
 //
 // POST /api/v1/t/{slug}/compare
 func (UnimplementedHandler) CompareRuns(ctx context.Context, req *CompareRequest, params CompareRunsParams) (r *Comparison, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
-// CreateDatabase implements createDatabase operation.
-//
-// Create a database definition.
-//
-// POST /api/v1/t/{slug}/databases
-func (UnimplementedHandler) CreateDatabase(ctx context.Context, req *DatabaseWrite, params CreateDatabaseParams) (r *Database, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -410,15 +356,6 @@ func (UnimplementedHandler) CreateStand(ctx context.Context, req *StandWrite, pa
 	return r, ht.ErrNotImplemented
 }
 
-// CreateSuite implements createSuite operation.
-//
-// Create a suite.
-//
-// POST /api/v1/t/{slug}/suites
-func (UnimplementedHandler) CreateSuite(ctx context.Context, req *SuiteWrite, params CreateSuiteParams) (r *Suite, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
 // CreateTenant implements createTenant operation.
 //
 // Creates the Graphene namespace `t-<slug>`, pushes the pipelines and
@@ -439,15 +376,6 @@ func (UnimplementedHandler) CreateTenantToken(ctx context.Context, req *ServiceT
 	return r, ht.ErrNotImplemented
 }
 
-// CreateTest implements createTest operation.
-//
-// Create a test (status `draft` until it validates; the wizard creates it on step one).
-//
-// POST /api/v1/t/{slug}/tests
-func (UnimplementedHandler) CreateTest(ctx context.Context, req *TestWrite, params CreateTestParams) (r *Test, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
 // CreateWebhook implements createWebhook operation.
 //
 // Create a webhook (admin).
@@ -457,30 +385,12 @@ func (UnimplementedHandler) CreateWebhook(ctx context.Context, req *WebhookCreat
 	return r, ht.ErrNotImplemented
 }
 
-// CreateWorkload implements createWorkload operation.
-//
-// Create a workload definition.
-//
-// POST /api/v1/t/{slug}/workloads
-func (UnimplementedHandler) CreateWorkload(ctx context.Context, req *WorkloadWrite, params CreateWorkloadParams) (r *Workload, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
 // DeclineInvite implements declineInvite operation.
 //
 // Decline an invite.
 //
 // POST /api/v1/me/invites/{id}:decline
 func (UnimplementedHandler) DeclineInvite(ctx context.Context, params DeclineInviteParams) error {
-	return ht.ErrNotImplemented
-}
-
-// DeleteDatabase implements deleteDatabase operation.
-//
-// Delete (fails when referenced unless `inline_usages`).
-//
-// DELETE /api/v1/t/{slug}/databases/{id}
-func (UnimplementedHandler) DeleteDatabase(ctx context.Context, params DeleteDatabaseParams) error {
 	return ht.ErrNotImplemented
 }
 
@@ -541,24 +451,6 @@ func (UnimplementedHandler) DeleteStand(ctx context.Context, params DeleteStandP
 	return ht.ErrNotImplemented
 }
 
-// DeleteSuite implements deleteSuite operation.
-//
-// Delete (schedules targeting it are disabled).
-//
-// DELETE /api/v1/t/{slug}/suites/{id}
-func (UnimplementedHandler) DeleteSuite(ctx context.Context, params DeleteSuiteParams) error {
-	return ht.ErrNotImplemented
-}
-
-// DeleteSuiteRun implements deleteSuiteRun operation.
-//
-// Soft-delete the suite run and its child runs.
-//
-// DELETE /api/v1/t/{slug}/suite-runs/{id}
-func (UnimplementedHandler) DeleteSuiteRun(ctx context.Context, params DeleteSuiteRunParams) error {
-	return ht.ErrNotImplemented
-}
-
 // DeleteTenant implements deleteTenant operation.
 //
 // Delete the tenant (owner; no live runs). Retires the Graphene namespace.
@@ -568,30 +460,12 @@ func (UnimplementedHandler) DeleteTenant(ctx context.Context, params DeleteTenan
 	return ht.ErrNotImplemented
 }
 
-// DeleteTest implements deleteTest operation.
-//
-// Delete (runs keep their snapshots).
-//
-// DELETE /api/v1/t/{slug}/tests/{id}
-func (UnimplementedHandler) DeleteTest(ctx context.Context, params DeleteTestParams) error {
-	return ht.ErrNotImplemented
-}
-
 // DeleteWebhook implements deleteWebhook operation.
 //
 // Delete a webhook.
 //
 // DELETE /api/v1/t/{slug}/webhooks/{id}
 func (UnimplementedHandler) DeleteWebhook(ctx context.Context, params DeleteWebhookParams) error {
-	return ht.ErrNotImplemented
-}
-
-// DeleteWorkload implements deleteWorkload operation.
-//
-// Delete.
-//
-// DELETE /api/v1/t/{slug}/workloads/{id}
-func (UnimplementedHandler) DeleteWorkload(ctx context.Context, params DeleteWorkloadParams) error {
 	return ht.ErrNotImplemented
 }
 
@@ -624,39 +498,12 @@ func (UnimplementedHandler) DescribeQuery(ctx context.Context, req *PackQueryLoo
 	return r, ht.ErrNotImplemented
 }
 
-// DiffDatabases implements diffDatabases operation.
-//
-// Field-by-field diff of two definitions.
-//
-// GET /api/v1/t/{slug}/databases:diff
-func (UnimplementedHandler) DiffDatabases(ctx context.Context, params DiffDatabasesParams) (r *Diff, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
 // DiffPreset implements diffPreset operation.
 //
 // What differs between two presets, field by field, as their documents read.
 //
 // GET /api/v1/t/{slug}/presets/{id}:diff
 func (UnimplementedHandler) DiffPreset(ctx context.Context, params DiffPresetParams) (r *Diff, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
-// DiffTests implements diffTests operation.
-//
-// Diff of two tests (with resolved references).
-//
-// GET /api/v1/t/{slug}/tests:diff
-func (UnimplementedHandler) DiffTests(ctx context.Context, params DiffTestsParams) (r *Diff, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
-// DiffWorkloads implements diffWorkloads operation.
-//
-// Diff of two definitions.
-//
-// GET /api/v1/t/{slug}/workloads:diff
-func (UnimplementedHandler) DiffWorkloads(ctx context.Context, params DiffWorkloadsParams) (r *Diff, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -677,15 +524,6 @@ func (UnimplementedHandler) DownloadRunArtifact(ctx context.Context, params Down
 //
 // POST /api/v1/t/{slug}/queries:execute
 func (UnimplementedHandler) ExecuteQuery(ctx context.Context, req *PackQuerySpec, params ExecuteQueryParams) (r *PackQueryResult, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
-// ExportDatabase implements exportDatabase operation.
-//
-// Portable document (YAML or JSON by `Accept`).
-//
-// GET /api/v1/t/{slug}/databases/{id}:export
-func (UnimplementedHandler) ExportDatabase(ctx context.Context, params ExportDatabaseParams) (r ExportDatabaseRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -716,33 +554,6 @@ func (UnimplementedHandler) ExportRun(ctx context.Context, params ExportRunParam
 	return r, ht.ErrNotImplemented
 }
 
-// ExportSuite implements exportSuite operation.
-//
-// Portable document.
-//
-// GET /api/v1/t/{slug}/suites/{id}:export
-func (UnimplementedHandler) ExportSuite(ctx context.Context, params ExportSuiteParams) (r ExportSuiteRes, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
-// ExportTest implements exportTest operation.
-//
-// Portable document.
-//
-// GET /api/v1/t/{slug}/tests/{id}:export
-func (UnimplementedHandler) ExportTest(ctx context.Context, params ExportTestParams) (r ExportTestRes, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
-// ExportWorkload implements exportWorkload operation.
-//
-// Portable document.
-//
-// GET /api/v1/t/{slug}/workloads/{id}:export
-func (UnimplementedHandler) ExportWorkload(ctx context.Context, params ExportWorkloadParams) (r ExportWorkloadRes, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
 // ExtendRunKeep implements extendRunKeep operation.
 //
 // Extend the stand lifetime.
@@ -761,48 +572,12 @@ func (UnimplementedHandler) GetAdminStatus(ctx context.Context) (r *AdminStatus,
 	return r, ht.ErrNotImplemented
 }
 
-// GetCatalogDatabases implements getCatalogDatabases operation.
-//
-// Database kinds — versions, roles, topology templates, params schema id, protocols.
-//
-// GET /api/v1/catalog/databases
-func (UnimplementedHandler) GetCatalogDatabases(ctx context.Context) (r *GetCatalogDatabasesOK, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
-// GetCatalogMetrics implements getCatalogMetrics operation.
-//
-// Metric catalog — result metrics and per-kind DB metrics with descriptions.
-//
-// GET /api/v1/catalog/metrics
-func (UnimplementedHandler) GetCatalogMetrics(ctx context.Context, params GetCatalogMetricsParams) (r *GetCatalogMetricsOK, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
 // GetCatalogProviders implements getCatalogProviders operation.
 //
 // Providers — zones/regions, platforms, disk types, size table per role.
 //
 // GET /api/v1/catalog/providers
 func (UnimplementedHandler) GetCatalogProviders(ctx context.Context) (r *GetCatalogProvidersOK, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
-// GetCatalogStroppy implements getCatalogStroppy operation.
-//
-// Stroppy versions and per-version script catalog (steps, params).
-//
-// GET /api/v1/catalog/stroppy
-func (UnimplementedHandler) GetCatalogStroppy(ctx context.Context, params GetCatalogStroppyParams) (r *StroppyCatalog, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
-// GetDatabase implements getDatabase operation.
-//
-// Database definition with topology preview, requirements, effective configs and usages.
-//
-// GET /api/v1/t/{slug}/databases/{id}
-func (UnimplementedHandler) GetDatabase(ctx context.Context, params GetDatabaseParams) (r *Database, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -817,6 +592,15 @@ func (UnimplementedHandler) GetMatrix(ctx context.Context, params GetMatrixParam
 //
 // GET /api/v1/t/{slug}/matrix-runs/{id}
 func (UnimplementedHandler) GetMatrixRun(ctx context.Context, params GetMatrixRunParams) (r *PackMatrixRun, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// GetMatrixRunSummary implements getMatrixRunSummary operation.
+//
+// Compare completed cells with identical frozen requests in the previous launch of the same matrix.
+//
+// GET /api/v1/t/{slug}/matrix-runs/{id}/summary
+func (UnimplementedHandler) GetMatrixRunSummary(ctx context.Context, params GetMatrixRunSummaryParams) (r *PackMatrixRunSummary, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -1016,15 +800,6 @@ func (UnimplementedHandler) GetRunMetricSeries(ctx context.Context, params GetRu
 	return r, ht.ErrNotImplemented
 }
 
-// GetRunMetrics implements getRunMetrics operation.
-//
-// Typed metrics (catalog keys) over a window — series + aggregates.
-//
-// GET /api/v1/t/{slug}/runs/{id}/metrics
-func (UnimplementedHandler) GetRunMetrics(ctx context.Context, params GetRunMetricsParams) (r *RunMetrics, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
 // GetRunOverview implements getRunOverview operation.
 //
 // Live overview — phases, components, machines/agents, resources. Same shape as the `run.overview`
@@ -1092,33 +867,6 @@ func (UnimplementedHandler) GetStand(ctx context.Context, params GetStandParams)
 	return r, ht.ErrNotImplemented
 }
 
-// GetSuite implements getSuite operation.
-//
-// Suite with computed cells.
-//
-// GET /api/v1/t/{slug}/suites/{id}
-func (UnimplementedHandler) GetSuite(ctx context.Context, params GetSuiteParams) (r *Suite, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
-// GetSuiteRun implements getSuiteRun operation.
-//
-// Suite run with cells.
-//
-// GET /api/v1/t/{slug}/suite-runs/{id}
-func (UnimplementedHandler) GetSuiteRun(ctx context.Context, params GetSuiteRunParams) (r *SuiteRun, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
-// GetSuiteRunSummary implements getSuiteRunSummary operation.
-//
-// Results table across cells with a comparison to a previous suite run.
-//
-// GET /api/v1/t/{slug}/suite-runs/{id}/summary
-func (UnimplementedHandler) GetSuiteRunSummary(ctx context.Context, params GetSuiteRunSummaryParams) (r *SuiteRunSummary, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
 // GetSystemSettings implements getSystemSettings operation.
 //
 // System settings.
@@ -1164,33 +912,6 @@ func (UnimplementedHandler) GetTenantSettings(ctx context.Context, params GetTen
 	return r, ht.ErrNotImplemented
 }
 
-// GetTest implements getTest operation.
-//
-// Test with resolved references, validation and last runs.
-//
-// GET /api/v1/t/{slug}/tests/{id}
-func (UnimplementedHandler) GetTest(ctx context.Context, params GetTestParams) (r *Test, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
-// GetWorkload implements getWorkload operation.
-//
-// Workload definition.
-//
-// GET /api/v1/t/{slug}/workloads/{id}
-func (UnimplementedHandler) GetWorkload(ctx context.Context, params GetWorkloadParams) (r *Workload, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
-// ImportDatabase implements importDatabase operation.
-//
-// Create or update (by `metadata.name`) from a document.
-//
-// POST /api/v1/t/{slug}/databases:import
-func (UnimplementedHandler) ImportDatabase(ctx context.Context, req ImportDatabaseReq, params ImportDatabaseParams) (r *Database, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
 // ImportPreset implements importPreset operation.
 //
 // Create a preset from a portable document; the provider profile is found by its name.
@@ -1200,37 +921,10 @@ func (UnimplementedHandler) ImportPreset(ctx context.Context, req ImportPresetRe
 	return r, ht.ErrNotImplemented
 }
 
-// ImportSuite implements importSuite operation.
-//
-// Create or update from a document.
-//
-// POST /api/v1/t/{slug}/suites:import
-func (UnimplementedHandler) ImportSuite(ctx context.Context, req ImportSuiteReq, params ImportSuiteParams) (r *Suite, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
-// ImportTest implements importTest operation.
-//
-// Create or update from a document.
-//
-// POST /api/v1/t/{slug}/tests:import
-func (UnimplementedHandler) ImportTest(ctx context.Context, req ImportTestReq, params ImportTestParams) (r *Test, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
-// ImportWorkload implements importWorkload operation.
-//
-// Create or update from a document.
-//
-// POST /api/v1/t/{slug}/workloads:import
-func (UnimplementedHandler) ImportWorkload(ctx context.Context, req ImportWorkloadReq, params ImportWorkloadParams) (r *Workload, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
 // LaunchMatrix implements launchMatrix operation.
 //
 // POST /api/v1/t/{slug}/matrices/{id}:run
-func (UnimplementedHandler) LaunchMatrix(ctx context.Context, params LaunchMatrixParams) (r *PackMatrixRun, _ error) {
+func (UnimplementedHandler) LaunchMatrix(ctx context.Context, req OptPackMatrixLaunch, params LaunchMatrixParams) (r *PackMatrixRun, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -1238,33 +932,6 @@ func (UnimplementedHandler) LaunchMatrix(ctx context.Context, params LaunchMatri
 //
 // POST /api/v1/t/{slug}/presets/{id}:run
 func (UnimplementedHandler) LaunchPreset(ctx context.Context, params LaunchPresetParams) (r *PackRunReceipt, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
-// LaunchSuite implements launchSuite operation.
-//
-// Start a suite run.
-//
-// POST /api/v1/t/{slug}/suites/{id}:launch
-func (UnimplementedHandler) LaunchSuite(ctx context.Context, req OptSuiteLaunch, params LaunchSuiteParams) (r *SuiteRun, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
-// LaunchTest implements launchTest operation.
-//
-// Launch a run from the test (re-validates, checks quotas, snapshots, starts in Graphene).
-//
-// POST /api/v1/t/{slug}/tests/{id}:launch
-func (UnimplementedHandler) LaunchTest(ctx context.Context, req OptLaunchOverrides, params LaunchTestParams) (r *Run, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
-// ListDatabases implements listDatabases operation.
-//
-// List database definitions.
-//
-// GET /api/v1/t/{slug}/databases
-func (UnimplementedHandler) ListDatabases(ctx context.Context, params ListDatabasesParams) (r *ListDatabasesOK, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -1491,33 +1158,6 @@ func (UnimplementedHandler) ListStands(ctx context.Context, params ListStandsPar
 	return r, ht.ErrNotImplemented
 }
 
-// ListSuiteRuns implements listSuiteRuns operation.
-//
-// List suite runs.
-//
-// GET /api/v1/t/{slug}/suite-runs
-func (UnimplementedHandler) ListSuiteRuns(ctx context.Context, params ListSuiteRunsParams) (r *ListSuiteRunsOK, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
-// ListSuiteRunsOfSuite implements listSuiteRunsOfSuite operation.
-//
-// Suite runs of this suite.
-//
-// GET /api/v1/t/{slug}/suites/{id}/runs
-func (UnimplementedHandler) ListSuiteRunsOfSuite(ctx context.Context, params ListSuiteRunsOfSuiteParams) (r *ListSuiteRunsOfSuiteOK, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
-// ListSuites implements listSuites operation.
-//
-// List suites.
-//
-// GET /api/v1/t/{slug}/suites
-func (UnimplementedHandler) ListSuites(ctx context.Context, params ListSuitesParams) (r *ListSuitesOK, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
 // ListTenantAudit implements listTenantAudit operation.
 //
 // Tenant slice of the audit log.
@@ -1536,24 +1176,6 @@ func (UnimplementedHandler) ListTenantTokens(ctx context.Context, params ListTen
 	return r, ht.ErrNotImplemented
 }
 
-// ListTestRuns implements listTestRuns operation.
-//
-// Run history of the test with a metric trend and baseline.
-//
-// GET /api/v1/t/{slug}/tests/{id}/runs
-func (UnimplementedHandler) ListTestRuns(ctx context.Context, params ListTestRunsParams) (r *TestRunHistory, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
-// ListTests implements listTests operation.
-//
-// List tests.
-//
-// GET /api/v1/t/{slug}/tests
-func (UnimplementedHandler) ListTests(ctx context.Context, params ListTestsParams) (r *ListTestsOK, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
 // ListWebhookDeliveries implements listWebhookDeliveries operation.
 //
 // Delivery log.
@@ -1569,24 +1191,6 @@ func (UnimplementedHandler) ListWebhookDeliveries(ctx context.Context, params Li
 //
 // GET /api/v1/t/{slug}/webhooks
 func (UnimplementedHandler) ListWebhooks(ctx context.Context, params ListWebhooksParams) (r *ListWebhooksOK, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
-// ListWorkloads implements listWorkloads operation.
-//
-// List workload definitions.
-//
-// GET /api/v1/t/{slug}/workloads
-func (UnimplementedHandler) ListWorkloads(ctx context.Context, params ListWorkloadsParams) (r *ListWorkloadsOK, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
-// PatchDatabase implements patchDatabase operation.
-//
-// Update a database definition.
-//
-// PATCH /api/v1/t/{slug}/databases/{id}
-func (UnimplementedHandler) PatchDatabase(ctx context.Context, req *DatabasePatch, params PatchDatabaseParams) (r *Database, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -1653,15 +1257,6 @@ func (UnimplementedHandler) PatchStand(ctx context.Context, req *StandPatch, par
 	return r, ht.ErrNotImplemented
 }
 
-// PatchSuite implements patchSuite operation.
-//
-// Update.
-//
-// PATCH /api/v1/t/{slug}/suites/{id}
-func (UnimplementedHandler) PatchSuite(ctx context.Context, req *SuitePatch, params PatchSuiteParams) (r *Suite, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
 // PatchSystemSettings implements patchSystemSettings operation.
 //
 // Update system settings.
@@ -1689,30 +1284,12 @@ func (UnimplementedHandler) PatchTenantSettings(ctx context.Context, req *Tenant
 	return r, ht.ErrNotImplemented
 }
 
-// PatchTest implements patchTest operation.
-//
-// Update (wizard steps patch incrementally; status recomputed).
-//
-// PATCH /api/v1/t/{slug}/tests/{id}
-func (UnimplementedHandler) PatchTest(ctx context.Context, req *TestPatch, params PatchTestParams) (r *Test, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
 // PatchWebhook implements patchWebhook operation.
 //
 // Update url/events/enabled.
 //
 // PATCH /api/v1/t/{slug}/webhooks/{id}
 func (UnimplementedHandler) PatchWebhook(ctx context.Context, req *WebhookPatch, params PatchWebhookParams) (r *Webhook, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
-// PatchWorkload implements patchWorkload operation.
-//
-// Update.
-//
-// PATCH /api/v1/t/{slug}/workloads/{id}
-func (UnimplementedHandler) PatchWorkload(ctx context.Context, req *WorkloadPatch, params PatchWorkloadParams) (r *Workload, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -1725,37 +1302,10 @@ func (UnimplementedHandler) PauseSchedule(ctx context.Context, params PauseSched
 	return r, ht.ErrNotImplemented
 }
 
-// PreviewDatabase implements previewDatabase operation.
-//
-// Validate an unsaved definition; returns topology preview, requirements and effective configs.
-//
-// POST /api/v1/t/{slug}/databases:preview
-func (UnimplementedHandler) PreviewDatabase(ctx context.Context, req *DatabaseWrite, params PreviewDatabaseParams) (r *DatabasePreview, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
 // PreviewMatrix implements previewMatrix operation.
 //
 // POST /api/v1/t/{slug}/matrices/{id}:preview
 func (UnimplementedHandler) PreviewMatrix(ctx context.Context, params PreviewMatrixParams) (r *PreviewMatrixOK, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
-// PreviewSuite implements previewSuite operation.
-//
-// Compute cells for an unsaved suite with totals, quota check and validation.
-//
-// POST /api/v1/t/{slug}/suites:preview
-func (UnimplementedHandler) PreviewSuite(ctx context.Context, req *SuiteWrite, params PreviewSuiteParams) (r *SuitePreview, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
-// PreviewWorkload implements previewWorkload operation.
-//
-// Validate an unsaved definition; returns requirements.
-//
-// POST /api/v1/t/{slug}/workloads:preview
-func (UnimplementedHandler) PreviewWorkload(ctx context.Context, req *WorkloadWrite, params PreviewWorkloadParams) (r *WorkloadPreview, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -1934,7 +1484,7 @@ func (UnimplementedHandler) ReplayWebhookDelivery(ctx context.Context, params Re
 
 // RerunRun implements rerunRun operation.
 //
-// New run from this run's snapshot (overrides allowed).
+// New run of the same pinned package test with the same inputs.
 //
 // POST /api/v1/t/{slug}/runs/{id}:rerun
 func (UnimplementedHandler) RerunRun(ctx context.Context, req OptRerunRunReq, params RerunRunParams) (r *Run, _ error) {
@@ -1966,15 +1516,6 @@ func (UnimplementedHandler) ResumeSchedule(ctx context.Context, params ResumeSch
 //
 // POST /api/v1/admin/pipelines:resync
 func (UnimplementedHandler) ResyncPipelines(ctx context.Context, req OptResyncPipelinesReq) (r *ResyncPipelinesAccepted, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
-// RetryFailedSuiteRun implements retryFailedSuiteRun operation.
-//
-// New suite run over the failed/cancelled cells only.
-//
-// POST /api/v1/t/{slug}/suite-runs/{id}:retry-failed
-func (UnimplementedHandler) RetryFailedSuiteRun(ctx context.Context, params RetryFailedSuiteRunParams) (r *SuiteRun, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -2042,15 +1583,6 @@ func (UnimplementedHandler) RunScheduleNow(ctx context.Context, params RunSchedu
 	return r, ht.ErrNotImplemented
 }
 
-// SaveRunAsTest implements saveRunAsTest operation.
-//
-// Create a Test (with inline database/workload) from the snapshot.
-//
-// POST /api/v1/t/{slug}/runs/{id}:save-as-test
-func (UnimplementedHandler) SaveRunAsTest(ctx context.Context, req *SaveRunAsTestReq, params SaveRunAsTestParams) (r *Test, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
 // ShareComparison implements shareComparison operation.
 //
 // Publish a comparison snapshot.
@@ -2060,21 +1592,21 @@ func (UnimplementedHandler) ShareComparison(ctx context.Context, req *ShareCompa
 	return r, ht.ErrNotImplemented
 }
 
+// ShareMatrixRun implements shareMatrixRun operation.
+//
+// Publish a snapshot of the matrix launch without its launch inputs.
+//
+// POST /api/v1/t/{slug}/matrix-runs/{id}:share
+func (UnimplementedHandler) ShareMatrixRun(ctx context.Context, req *ShareCreate, params ShareMatrixRunParams) (r *Share, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // ShareRun implements shareRun operation.
 //
 // Create a public share of the run.
 //
 // POST /api/v1/t/{slug}/runs/{id}:share
 func (UnimplementedHandler) ShareRun(ctx context.Context, req *ShareCreate, params ShareRunParams) (r *Share, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
-// ShareSuiteRun implements shareSuiteRun operation.
-//
-// Create a public share of the suite run.
-//
-// POST /api/v1/t/{slug}/suite-runs/{id}:share
-func (UnimplementedHandler) ShareSuiteRun(ctx context.Context, req *ShareCreate, params ShareSuiteRunParams) (r *Share, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -2118,15 +1650,6 @@ func (UnimplementedHandler) ValidateRun(ctx context.Context, req *PackRunInput, 
 //
 // POST /api/v1/catalog/schemas/{schemaId}:validate
 func (UnimplementedHandler) ValidateSchemaValue(ctx context.Context, req *ValidateSchemaValueReq, params ValidateSchemaValueParams) (r *ValidateSchemaValueOK, _ error) {
-	return r, ht.ErrNotImplemented
-}
-
-// ValidateTest implements validateTest operation.
-//
-// Validate an unsaved test (live form): fit, requirements, resolved refs.
-//
-// POST /api/v1/t/{slug}/tests:validate
-func (UnimplementedHandler) ValidateTest(ctx context.Context, req *TestWrite, params ValidateTestParams) (r *TestValidation, _ error) {
 	return r, ht.ErrNotImplemented
 }
 

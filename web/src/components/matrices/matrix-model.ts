@@ -1,7 +1,7 @@
 // The model of a matrix: its form, the axes as a person types them and as
 // the API takes them, and what a cell of the preview shows. Pure.
 import type { MatrixCell, MatrixWrite } from '@api/queries/presets'
-import type { RunStatus } from '@api/types'
+import type { Run, RunStatus } from '@api/types'
 import { isTerminal } from '@helpers/run-status'
 
 // An axis as the editor holds it: the input it varies and the values as typed.
@@ -100,12 +100,33 @@ export function cellCount(matrix: MatrixWrite): number {
   )
 }
 
+export function matrixStepTotal(cells: readonly MatrixCell[]): number | undefined {
+  if (cells.length === 0) return undefined
+  let total = 0
+  for (const cell of cells) {
+    if (cell.refusal || cell.expected_ms === undefined) return undefined
+    total += cell.expected_ms
+  }
+  return Number.isSafeInteger(total) ? total : undefined
+}
+
 // One cell of a preview or of a run: what it would launch and what became of it.
 export type CellOutcome = { kind: 'ready'; run?: string } | { kind: 'refused'; reason: string }
 
 export function outcomeOf(cell: MatrixCell): CellOutcome {
   if (cell.refusal) return { kind: 'refused', reason: cell.refusal }
   return { kind: 'ready', run: cell.run_id }
+}
+
+export function matrixRenderRuns<R extends Pick<Run, 'id' | 'pack'>>(
+  cells: readonly MatrixCell[],
+  observed: ReadonlyMap<string, R>
+): R[] {
+  return cells.flatMap((cell) => {
+    const outcome = outcomeOf(cell)
+    const run = outcome.kind === 'ready' && outcome.run ? observed.get(outcome.run) : undefined
+    return run?.pack ? [run] : []
+  })
 }
 
 // What a launch still offers to do: how many of its runs are going, and

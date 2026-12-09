@@ -86,8 +86,8 @@ func (s *Service) Create(ctx context.Context, actor auth.Actor, tenantID uuid.UU
 	}
 
 	if !w.TargetKind.valid() {
-		return Schedule{}, errs.Invalid("target.kind must be test, suite, preset or matrix").Because(
-			"target_kind_must_be_test_or_suite")
+		return Schedule{}, errs.Invalid("target.kind must be preset or matrix").Because(
+			"schedule_target_invalid")
 	}
 	name, err := s.launcher.TargetName(ctx, actor, tenantID, w.TargetKind, w.TargetID)
 	if err != nil {
@@ -157,8 +157,8 @@ func (s *Service) Update(ctx context.Context, actor auth.Actor, tenantID, id uui
 	targetName := x.TargetName
 	if p.TargetKind != nil || p.TargetID != nil {
 		if !kind.valid() {
-			return Schedule{}, errs.Invalid("target.kind must be test, suite, preset or matrix").Because(
-				"target_kind_must_be_test_or_suite")
+			return Schedule{}, errs.Invalid("target.kind must be preset or matrix").Because(
+				"schedule_target_invalid")
 		}
 		if targetName, err = s.launcher.TargetName(ctx, actor, tenantID, kind, target); err != nil {
 			return Schedule{}, err
@@ -236,39 +236,15 @@ func (s *Service) RunNow(ctx context.Context, actor auth.Actor, tenantID, id uui
 
 // fire launches the target and records the outcome (history + last run).
 func (s *Service) fire(ctx context.Context, actor auth.Actor, entry *Schedule, key string) RunRef {
-	o := run.Overrides{
-		Name: entry.Overrides.Name, ProviderProfileID: entry.Overrides.ProviderProfileID,
-		Sizes: entry.Overrides.Sizes, Keep: entry.Overrides.Keep,
-		RatingTenant: entry.Overrides.RatingTenant, RatingGlobal: entry.Overrides.RatingGlobal,
-		Labels: entry.Overrides.Labels, Notes: entry.Overrides.Notes,
+	opts := run.PackLaunchOptions{
+		Name: entry.Overrides.Name, ProfileID: entry.Overrides.ProviderProfileID, Keep: entry.Overrides.Keep,
 		Trigger: run.TriggerSchedule, ScheduleID: &entry.ID,
 	}
-	ref := RunRef{At: s.now()}
-	var id uuid.UUID
-	var name, status string
-	var err error
+	ref, err := s.launcher.LaunchPackTarget(ctx, actor, entry.TenantID, entry.TargetKind, entry.TargetID, opts, key)
+	ref.At = s.now()
 
-	switch entry.TargetKind { // test is the default
-	case TargetPreset, TargetMatrix:
-		var launch RunRef
-
-		launch, err = s.launcher.LaunchPackTarget(ctx, actor, entry.TenantID, entry.TargetKind, entry.TargetID, o, key)
-
-		ref.Kind, ref.At = launch.Kind, s.now()
-		if launch.ID != nil {
-			id, name, status = *launch.ID, launch.Name, launch.Status
-		}
-	case TargetSuite:
-		ref.Kind = "suite_run"
-		id, name, status, err = s.launcher.LaunchSuite(ctx, actor, entry.TenantID, entry.TargetID, o)
-	default:
-		ref.Kind = "run"
-		id, name, status, err = s.launcher.LaunchTest(ctx, actor, entry.TenantID, entry.TargetID, o)
-	}
 	if err != nil {
 		ref.Status, ref.Error = "failed", err.Error()
-	} else {
-		ref.ID, ref.Name, ref.Status = &id, name, status
 	}
 
 	if err := s.repo.AddHistory(ctx, entry.ID, ref); err != nil {

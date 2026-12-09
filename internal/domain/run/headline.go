@@ -285,11 +285,13 @@ func (r Run) ProgressPct(now time.Time) float64 {
 		return r.Summary.ProgressPct
 	}
 	if r.Phase == PhaseWorkload {
+		workloadBase := (&State{}).Progress(PhaseWorkload)
+
 		if f, ok := r.workloadNativeShare(); ok {
-			return State{}.Progress(PhaseWorkload) + 50*f
+			return workloadBase + 50*f
 		}
 		if f, ok := r.workloadShare(now); ok {
-			return State{}.Progress(PhaseWorkload) + 50*f
+			return workloadBase + 50*f
 		}
 	}
 	return r.State.Progress(r.Phase)

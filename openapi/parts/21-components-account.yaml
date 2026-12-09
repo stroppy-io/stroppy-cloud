@@ -140,7 +140,6 @@ components:
       properties:
         run_finished: { type: boolean }
         run_failed: { type: boolean }
-        suite_finished: { type: boolean }
     TenantRole:
       type: string
       enum: [owner, admin, member, viewer]

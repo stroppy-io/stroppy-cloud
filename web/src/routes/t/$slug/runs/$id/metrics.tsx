@@ -1,12 +1,10 @@
-import { catalogQueries } from '@api/queries/catalog'
 import { RunMetricsTab, runMetricsSearchSchema } from '@components/runs/metrics/RunMetricsTab'
 import { createFileRoute, stripSearchParams } from '@tanstack/react-router'
 
 export const Route = createFileRoute('/t/$slug/runs/$id/metrics')({
   staticData: { crumb: 'runs.tabs.metrics' },
   validateSearch: runMetricsSearchSchema,
-  search: { middlewares: [stripSearchParams({ layout: 'grid', view: 'catalog' })] },
-  loader: ({ context }) => context.queryClient.ensureQueryData(catalogQueries.metrics()),
+  search: { middlewares: [stripSearchParams({ layout: 'grid' })] },
   component: () => {
     const { id } = Route.useParams()
     const search = Route.useSearch()

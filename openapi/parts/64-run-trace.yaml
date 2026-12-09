@@ -27,6 +27,14 @@ components:
         at: { type: string, format: date-time }
         name: { type: string, description: The event's own name (message, name or event field). }
         attributes: { type: object, additionalProperties: { type: string } }
+    TraceSourcePosition:
+      type: object
+      description: A source location supplied by this span, relative to the source tree.
+      required: [file, line, column]
+      properties:
+        file: { type: string, maxLength: 1024 }
+        line: { type: integer, minimum: 1 }
+        column: { type: integer, minimum: 1 }
     TraceSpan:
       type: object
       required: [trace_id, span_id, service, operation, start, duration_ms, attributes, events, failed]
@@ -42,6 +50,7 @@ components:
         attributes: { type: object, additionalProperties: { type: string }, description: Allowlisted attributes only, each value capped. }
         events: { type: array, items: { $ref: '#/components/schemas/TraceEvent' } }
         failed: { type: boolean, description: The span carries error = true. }
+        source_position: { $ref: '#/components/schemas/TraceSourcePosition' }
     RunTraceItem:
       type: object
       required: [trace_id, start, duration_ms, services, spans]

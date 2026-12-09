@@ -109,7 +109,9 @@ func (r *WebhookRepo) Delete(ctx context.Context, id uuid.UUID) error {
 }
 
 func (r *WebhookRepo) LastDelivery(ctx context.Context, id uuid.UUID) (*webhook.LastDelivery, error) {
-	row, err := r.q.LastDeliveryOfWebhook(ctx, id)
+	row, err := r.q.LastDeliveryOfWebhook(ctx, db.LastDeliveryOfWebhookParams{
+		WebhookID: id, SupportedEvents: webhook.Events(),
+	})
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, nil //nolint:nilnil // no delivery yet is a legal "none"
@@ -127,7 +129,7 @@ func (r *WebhookRepo) InsertDelivery(ctx context.Context, d webhook.Delivery) er
 }
 
 func (r *WebhookRepo) DeliveryByID(ctx context.Context, id uuid.UUID) (webhook.Delivery, error) {
-	row, err := r.q.DeliveryByID(ctx, id)
+	row, err := r.q.DeliveryByID(ctx, db.DeliveryByIDParams{ID: id, SupportedEvents: webhook.Events()})
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return webhook.Delivery{}, errs.NotFound("delivery")
@@ -139,7 +141,10 @@ func (r *WebhookRepo) DeliveryByID(ctx context.Context, id uuid.UUID) (webhook.D
 
 func (r *WebhookRepo) Deliveries(ctx context.Context, webhookID uuid.UUID, before *time.Time, limit int) ([]webhook.Delivery, error) {
 	lim := int64(limit)
-	rows, err := r.q.DeliveriesOfWebhook(ctx, db.DeliveriesOfWebhookParams{WebhookID: webhookID, Before: before, Lim: lim})
+
+	rows, err := r.q.DeliveriesOfWebhook(ctx, db.DeliveriesOfWebhookParams{
+		WebhookID: webhookID, SupportedEvents: webhook.Events(), Before: before, Lim: lim,
+	})
 	if err != nil {
 		return nil, infraf("delivery: list: %v", err)
 	}
@@ -153,7 +158,7 @@ func (r *WebhookRepo) Deliveries(ctx context.Context, webhookID uuid.UUID, befor
 func (r *WebhookRepo) Due(ctx context.Context, lease time.Duration, limit int) ([]webhook.Delivery, error) {
 	lim := int64(limit)
 	rows, err := r.q.DueDeliveries(ctx, db.DueDeliveriesParams{
-		Lease: pgtype.Interval{Microseconds: lease.Microseconds(), Valid: true}, Lim: lim,
+		Lease: pgtype.Interval{Microseconds: lease.Microseconds(), Valid: true}, Lim: lim, SupportedEvents: webhook.Events(),
 	})
 	if err != nil {
 		return nil, infraf("delivery: due: %v", err)

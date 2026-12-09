@@ -56,10 +56,8 @@ tags:
     description: Runs — status, overview, logs, metrics, artifacts, actions.
   - name: Compare
     description: Ad-hoc comparison of runs.
-  - name: Suites
-    description: Suites (tests × axes → cells) and suite runs.
   - name: Schedules
-    description: Cron schedules targeting a test or a suite.
+    description: Cron schedules targeting a preset or a matrix.
   - name: Packages
     description: The package registry — stroppy/* shared, tenant/* private; publish, resolve, yank.
   - name: Favorites

@@ -33,7 +33,11 @@ export function LogsRawDrawer({
     mutationFn: (body: Parameters<typeof runMutations.logsRaw>[2]) =>
       runMutations.logsRaw(slug, runId, body),
   })
-  const current = m.variables?.query === query && m.variables.limit === limit
+  const current =
+    m.variables?.query === query &&
+    m.variables.limit === limit &&
+    m.variables.start === start &&
+    m.variables.end === end
   const page = current ? m.data : undefined
   const err = current ? m.error : undefined
   return (

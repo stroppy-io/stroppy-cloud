@@ -1,4 +1,4 @@
-// Package schedule runs tests and suites on a cron (§16.7). The server
+// Package schedule runs package presets and matrices on a cron (§16.7). The server
 // fires the schedules itself; Graphene triggers are not used.
 package schedule
 
@@ -9,7 +9,6 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/auth"
-	"github.com/stroppy-io/stroppy-cloud/internal/domain/library"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/run"
 )
 
@@ -18,36 +17,32 @@ type TargetKind string
 
 // Target kinds.
 const (
-	TargetTest   TargetKind = "test"
-	TargetSuite  TargetKind = "suite"
 	TargetPreset TargetKind = "preset"
 	TargetMatrix TargetKind = "matrix"
 )
 
 func (k TargetKind) valid() bool {
 	switch k {
-	case TargetTest, TargetSuite, TargetPreset, TargetMatrix:
+	case TargetPreset, TargetMatrix:
 		return true
 	default:
 		return false
 	}
 }
 
-// Overrides are applied to every launch (LaunchOverrides).
+// TargetKinds are the schedules the current server can execute.
+func TargetKinds() []string { return []string{string(TargetPreset), string(TargetMatrix)} }
+
+// Overrides are applied to every package launch.
 type Overrides struct {
-	Name              string                      `json:"name,omitempty"`
-	ProviderProfileID *uuid.UUID                  `json:"provider_profile_id,omitempty"`
-	Sizes             map[string]library.RoleSize `json:"sizes,omitempty"`
-	Keep              *time.Duration              `json:"keep,omitempty"`
-	RatingTenant      *bool                       `json:"rating_tenant,omitempty"`
-	RatingGlobal      *bool                       `json:"rating_global,omitempty"`
-	Labels            map[string]string           `json:"labels,omitempty"`
-	Notes             string                      `json:"notes,omitempty"`
+	Name              string         `json:"name,omitempty"`
+	ProviderProfileID *uuid.UUID     `json:"provider_profile_id,omitempty"`
+	Keep              *time.Duration `json:"keep,omitempty"`
 }
 
 // RunRef is what a firing produced.
 type RunRef struct {
-	Kind   string     `json:"kind"` // run | suite_run | matrix_run
+	Kind   string     `json:"kind"` // run | matrix_run
 	ID     *uuid.UUID `json:"id,omitempty"`
 	Name   string     `json:"name,omitempty"`
 	Status string     `json:"status"`
@@ -127,9 +122,7 @@ type Access interface {
 
 // Launcher starts the targets.
 type Launcher interface {
-	LaunchTest(ctx context.Context, actor auth.Actor, tenantID, testID uuid.UUID, o run.Overrides) (id uuid.UUID, name string, status string, err error)
-	LaunchSuite(ctx context.Context, actor auth.Actor, tenantID, suiteID uuid.UUID, o run.Overrides) (id uuid.UUID, name string, status string, err error)
 	LaunchPackTarget(ctx context.Context, actor auth.Actor, tenantID uuid.UUID, kind TargetKind, id uuid.UUID,
-		o run.Overrides, key string) (RunRef, error)
+		o run.PackLaunchOptions, key string) (RunRef, error)
 	TargetName(ctx context.Context, actor auth.Actor, tenantID uuid.UUID, kind TargetKind, id uuid.UUID) (string, error)
 }

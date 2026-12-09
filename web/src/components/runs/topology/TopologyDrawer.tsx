@@ -78,7 +78,7 @@ function MachineDetails({
   return (
     <Stack direction="column" gap={3}>
       <KeyValueList items={items} />
-      {can('run') && standUp && (
+      {can('run') && standUp && (!run.pack || machine.agent_id) && (
         <div>
           <Button icon="brackets-curly" variant="secondary" onClick={onShell}>
             {t('runs.topology.actions.shell')}

@@ -392,7 +392,7 @@ func (r *run) waitMachines(ctx pipeline.Context, infra provision.Infra) error {
 
 			events.Emit(gctx, events.MachineReady, events.Payload{
 				wordMachine: machine.Spec.Name, wordRole: machine.Spec.Role, "id": info.ID,
-				"private_ip": info.PrivateIP, "public_ip": info.PublicIP,
+				"private_ip": info.PrivateIP, "public_ip": info.PublicIP, "agent_id": string(machine.Agent.AgentId()),
 			})
 
 			return nil

@@ -19,7 +19,7 @@ export type Action =
 
 const REQUIRED: Record<Action, TenantRole> = {
   view: 'viewer',
-  share: 'viewer',
+  share: 'member',
   run: 'member',
   'edit-library': 'member',
   'cancel-any-run': 'admin',

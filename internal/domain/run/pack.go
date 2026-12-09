@@ -40,20 +40,24 @@ type PackSnapshot struct {
 	PresetID             *uuid.UUID       `json:"preset_id,omitempty"`
 	// VisibleInputs are the launch inputs without their secrets, each with
 	// its effective value: what a comparison may show.
-	VisibleInputs map[string]string `json:"visible_inputs,omitempty"`
+	VisibleInputs     map[string]string            `json:"visible_inputs,omitempty"`
+	Topology          *bind.Plan                   `json:"topology,omitempty"`
+	Stands            map[string]spec.StandBinding `json:"stands,omitempty"`
+	ExternalResources []string                     `json:"external_resources,omitempty"`
 }
 
 // PackLaunchOptions identifies a product operation launching the package test.
 type PackLaunchOptions struct {
-	Name        string         `json:"name"`
-	ProfileID   *uuid.UUID     `json:"profile_id"`
-	Keep        *time.Duration `json:"keep"`
-	Trigger     Trigger        `json:"trigger"`
-	PresetID    *uuid.UUID     `json:"preset_id"`
-	ScheduleID  *uuid.UUID     `json:"schedule_id"`
-	ParentRunID *uuid.UUID     `json:"parent_run_id,omitempty"`
-	SuiteRunID  *uuid.UUID     `json:"suite_run_id"`
-	CellID      string         `json:"cell_id"`
+	Name         string         `json:"name"`
+	ProfileID    *uuid.UUID     `json:"profile_id"`
+	Keep         *time.Duration `json:"keep"`
+	RatingTenant *bool          `json:"rating_tenant,omitempty"`
+	Trigger      Trigger        `json:"trigger"`
+	PresetID     *uuid.UUID     `json:"preset_id"`
+	ScheduleID   *uuid.UUID     `json:"schedule_id"`
+	ParentRunID  *uuid.UUID     `json:"parent_run_id,omitempty"`
+	SuiteRunID   *uuid.UUID     `json:"suite_run_id"`
+	CellID       string         `json:"cell_id"`
 }
 
 // PackValidation is the preview of exactly the path launch prepares.
@@ -161,12 +165,25 @@ func (s *Service) LaunchPackPreset(
 	return s.launchPack(ctx, actor, tenantID, packrun.Request{}, opts, key, load)
 }
 
-func (s *Service) rerunPack(ctx context.Context, actor auth.Actor, prev *Run, overrides *Overrides,
-	key string,
+// RerunPack starts a new package run with the original pin and inputs.
+func (s *Service) RerunPack(ctx context.Context, actor auth.Actor, tenantID, runID uuid.UUID,
+	name string, keep *time.Duration, key string,
 ) (Run, error) {
-	if overrides.Resume || len(overrides.Sizes) != 0 || overrides.RatingTenant != nil || overrides.RatingGlobal != nil ||
-		len(overrides.Labels) != 0 || overrides.Notes != "" {
-		return Run{}, errs.Invalid("unsupported override for a package rerun").Because("pack_run_invalid")
+	if err := s.writer(ctx, actor, tenantID); err != nil {
+		return Run{}, err
+	}
+
+	prev, err := s.owned(ctx, tenantID, runID)
+	if err != nil {
+		return Run{}, err
+	}
+
+	if prev.Snapshot.Pack == nil {
+		return Run{}, errs.Invalid("only package runs can be rerun").Because("pack_run_invalid")
+	}
+
+	if keep != nil && *keep < 0 {
+		return Run{}, errs.Invalid("keep must not be negative").Because("keep_must_not_be_negative")
 	}
 
 	var input spec.PackRun
@@ -184,7 +201,6 @@ func (s *Service) rerunPack(ctx context.Context, actor auth.Actor, prev *Run, ov
 		return Run{}, errs.New(errs.CodeInternal, "original package run has no valid pin or provider profile")
 	}
 
-	name := overrides.Name
 	if name == "" {
 		name = prev.Name
 	}
@@ -194,7 +210,7 @@ func (s *Service) rerunPack(ctx context.Context, actor auth.Actor, prev *Run, ov
 		ProfileID: &profileID, Keep: input.Keep.Std(),
 	}
 	opts := PackLaunchOptions{
-		Name: name, ProfileID: overrides.ProviderProfileID, Keep: overrides.Keep,
+		Name: name, Keep: keep,
 		ParentRunID: &prev.ID, PresetID: prev.Snapshot.Pack.PresetID,
 	}
 
@@ -444,6 +460,7 @@ func packRow(actor auth.Actor, tenantID uuid.UUID, input *packrun.Input, validat
 	}
 
 	profile := Ref{ID: input.Profile.ID, Name: input.Profile.Name}
+	keep := input.Run.Keep.Std()
 	now := time.Now().UTC()
 	visible := map[string]string{}
 
@@ -458,17 +475,27 @@ func packRow(actor auth.Actor, tenantID uuid.UUID, input *packrun.Input, validat
 		}
 	}
 
+	ratingTenant := opts.RatingTenant == nil || *opts.RatingTenant
 	row := Run{
 		ID: input.ID, TenantID: tenantID, GrapheneNamespace: input.Namespace, Name: name,
-		Status: StatusPending, Phase: PhaseQueued, Trigger: trigger, AuthorID: authorOf(actor), RatingTenant: true,
+		Status: StatusPending, Phase: PhaseQueued, Trigger: trigger, AuthorID: authorOf(actor), RatingTenant: ratingTenant,
 		ScheduleID: opts.ScheduleID, ParentRunID: opts.ParentRunID, SuiteRunID: opts.SuiteRunID, CellID: opts.CellID,
-		Keep: input.Run.Keep.Std(), RunSpec: raw, CreatedAt: now, UpdatedAt: now, State: NewState(nil, nil),
+		Keep: keep, RunSpec: raw, CreatedAt: now, UpdatedAt: now, State: NewState(nil, nil),
 		Labels: map[string]string{"stroppy.io/tenant": input.Run.Tenant},
-		Snapshot: Snapshot{ProviderProfile: profile, ProviderKind: string(input.Profile.Kind), Pack: &PackSnapshot{
-			Test: validation.Test, ClosureSHA256: validation.ClosureSHA256, RequestHash: hash,
-			Machines: validation.Plan.Machines, ManagedYDB: validation.Plan.ManagedYDB, PresetID: opts.PresetID,
-			VisibleInputs: visible,
-		}},
+		Snapshot: Snapshot{
+			ProviderProfile: profile, ProviderKind: string(input.Profile.Kind), Keep: keep.String(),
+			Pack: &PackSnapshot{
+				Test: validation.Test, ClosureSHA256: validation.ClosureSHA256, RequestHash: hash,
+				Machines: validation.Plan.Machines, ManagedYDB: validation.Plan.ManagedYDB, PresetID: opts.PresetID,
+				VisibleInputs: visible,
+				Topology: &bind.Plan{
+					Roles: validation.Plan.Roles, Services: validation.Plan.Services,
+					Resources: validation.Plan.Resources, Links: validation.Plan.Links,
+				},
+				Stands:            input.Run.Binding.Stands,
+				ExternalResources: slices.Sorted(maps.Keys(input.Run.Binding.External)),
+			},
+		},
 		Summary: Summary{ProviderProfile: &profile, ProviderKind: string(input.Profile.Kind)},
 	}
 
@@ -613,12 +640,4 @@ func (p *PackAdmission) finish(ctx, sctx context.Context, row *Run, result spec.
 	}
 
 	return p.pipeline.DeleteSecret(sctx, input.Registry.TokenSecret)
-}
-
-func submitRun(ctx context.Context, g Graphene, pack *PackAdmission, r *Run) error {
-	if r.Snapshot.Pack != nil {
-		return pack.submit(ctx, g, r)
-	}
-
-	return Submit(ctx, g, r.submittedAt(), r.GrapheneID(), "stroppy-run", r.RunSpec, runLabels(*r))
 }

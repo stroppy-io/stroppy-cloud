@@ -1,18 +1,12 @@
 import { adminMutations, adminQueries } from '@api/queries/admin'
-import { catalogQueries } from '@api/queries/catalog'
 import { toast } from '@app/Toaster'
-import { CodeEditorLazy } from '@components/code/CodeEditorLazy'
 import { RelativeTime } from '@components/RelativeTime'
 import { ServerErrorAlert } from '@components/ServerErrorAlert'
-import { type Schema, type Values, validateLocal } from '@components/schema/engine'
-import { SchemaForm } from '@components/schema/SchemaForm'
 import { css } from '@emotion/css'
 import {
-  Alert,
   Button,
   Field,
   FieldSet,
-  LoadingPlaceholder,
   RadioButtonGroup,
   Stack,
   Switch,
@@ -21,12 +15,10 @@ import {
 } from '@grafana/ui'
 import { applyServerErrors, REWARD_EARLY } from '@helpers/form'
 import { useForm } from '@tanstack/react-form'
-import { useQuery, useQueryClient, useSuspenseQuery } from '@tanstack/react-query'
-import { useMemo, useState } from 'react'
+import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query'
+import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { z } from 'zod'
-
-const CATALOG_SCHEMA = 'system.stroppy_catalog'
 
 const getStyles = () => ({
   form: css({ maxWidth: 820 }),
@@ -37,18 +29,6 @@ export function AdminSettingsPage() {
   const styles = useStyles2(getStyles)
   const qc = useQueryClient()
   const settings = useSuspenseQuery(adminQueries.settings()).data
-  const catalogSchema = useQuery({ ...catalogQueries.schema(CATALOG_SCHEMA), retry: false })
-  const schemaBody = catalogSchema.data as Schema | undefined
-  const [catalog, setCatalog] = useState<Values>((settings.stroppy_catalog ?? {}) as Values)
-  const [catalogText, setCatalogText] = useState(() =>
-    JSON.stringify(settings.stroppy_catalog ?? {}, null, 2)
-  )
-  const [catalogError, setCatalogError] = useState<string>()
-  const catalogLocalErrors = useMemo(
-    () => (schemaBody ? validateLocal(schemaBody.fields, catalog) : {}),
-    [schemaBody, catalog]
-  )
-
   const schema = useMemo(
     () =>
       z.object({
@@ -67,31 +47,16 @@ export function AdminSettingsPage() {
     ...REWARD_EARLY,
     validators: { onDynamic: schema },
     onSubmit: async ({ value, formApi }) => {
-      let nextCatalog: Values | undefined = catalog
-      if (!schemaBody) {
-        try {
-          nextCatalog = JSON.parse(catalogText) as Values
-          setCatalogError(undefined)
-        } catch (e) {
-          setCatalogError(t('admin.settings.catalogInvalid', { error: (e as Error).message }))
-          return
-        }
-      } else if (Object.keys(catalogLocalErrors).length) {
-        setCatalogError(t('common.errors.validation'))
-        return
-      }
       try {
         const next = await adminMutations.patchSettings({
           tenant_creation: value.tenant_creation,
           public_rating_enabled: value.public_rating_enabled,
           examples_enabled: value.examples_enabled,
-          stroppy_catalog: nextCatalog,
         })
         qc.setQueryData(adminQueries.settings().queryKey, next)
         await Promise.all([
           qc.invalidateQueries({ queryKey: ['admin', 'tenants'] }),
           qc.invalidateQueries({ queryKey: ['public'] }),
-          qc.invalidateQueries({ queryKey: ['catalog', 'stroppy'] }),
         ])
         formApi.reset(value)
         toast.success(t('admin.settings.saved'))
@@ -169,45 +134,6 @@ export function AdminSettingsPage() {
           </form.Field>
         </FieldSet>
 
-        <FieldSet label={t('admin.settings.catalog')}>
-          <Text color="secondary" variant="bodySmall">
-            {t('admin.settings.catalogHint')}
-          </Text>
-          {catalogSchema.isPending && <LoadingPlaceholder text={t('common.misc.loading')} />}
-          {schemaBody ? (
-            <SchemaForm
-              schema={schemaBody}
-              value={catalog}
-              errors={catalogLocalErrors}
-              onChange={(v) => {
-                setCatalog(v)
-                setCatalogError(undefined)
-              }}
-            />
-          ) : (
-            !catalogSchema.isPending && (
-              <CodeEditorLazy
-                value={catalogText}
-                language="json"
-                height={320}
-                readOnly={false}
-                onBlur={(v) => {
-                  setCatalogText(v)
-                  try {
-                    JSON.parse(v)
-                    setCatalogError(undefined)
-                  } catch (e) {
-                    setCatalogError(
-                      t('admin.settings.catalogInvalid', { error: (e as Error).message })
-                    )
-                  }
-                }}
-              />
-            )
-          )}
-          {catalogError && <Alert severity="error" title={catalogError} />}
-        </FieldSet>
-
         <form.Subscribe selector={(s) => [s.isSubmitting, s.errorMap.onServer] as const}>
           {([isSubmitting, serverError]) => (
             <Stack direction="column" gap={1}>
@@ -221,9 +147,6 @@ export function AdminSettingsPage() {
                   variant="secondary"
                   onClick={() => {
                     form.reset()
-                    setCatalog((settings.stroppy_catalog ?? {}) as Values)
-                    setCatalogText(JSON.stringify(settings.stroppy_catalog ?? {}, null, 2))
-                    setCatalogError(undefined)
                   }}
                 >
                   {t('common.actions.reset')}

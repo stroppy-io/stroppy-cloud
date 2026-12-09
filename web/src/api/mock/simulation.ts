@@ -105,41 +105,6 @@ class Simulation {
         if (!live) continue
         this.advance(slug, run, live)
       }
-      for (const sr of t.suiteRuns) {
-        if (sr.status !== 'running') continue
-        const cells = sr.cells
-        let changed = false
-        for (const c of cells) {
-          if (c.run) {
-            const r = t.runs.find((x) => x.id === c.run?.id)
-            if (r && r.status !== c.status) {
-              c.status = r.status
-              c.summary = r.summary
-              changed = true
-            }
-          }
-        }
-        const done = cells.filter((c) =>
-          ['completed', 'failed', 'cancelled'].includes(c.status)
-        ).length
-        const failed = cells.filter((c) => c.status === 'failed').length
-        const running = cells.filter((c) => c.status === 'running').length
-        sr.progress = {
-          total: cells.length,
-          done,
-          failed,
-          running,
-          pending: cells.length - done - running,
-          pct: Math.round((done / cells.length) * 100),
-        }
-        if (done === cells.length) {
-          sr.status = failed ? 'failed' : 'completed'
-          sr.finished_at = iso()
-          sr.duration = durationStr(Date.now() - new Date(sr.started_at ?? sr.created_at).getTime())
-          changed = true
-        }
-        if (changed) this.emit(`suite_run/${sr.id}`, sr)
-      }
     }
   }
 
@@ -185,7 +150,6 @@ class Simulation {
       })
     } else if (phase === 'workload') {
       this.segmentEvents(run, live, progressSegments(run, live, nowMs, budgets))
-      const seg = live.overview.workload_segments?.find((s) => s.status === 'running')
       // live metrics: append a sample every tick
       const target = run.summary?.headline?.tps ?? 2800
       const p99 = run.summary?.headline?.latency_p99_ms ?? 45
@@ -216,13 +180,6 @@ class Simulation {
       sample('node_disk_io_bytes', 10e6 + 6e6 * Math.abs(Math.sin(elapsed / 13)))
       sample('node_network_bytes', 28e6 + 12e6 * Math.abs(Math.cos(elapsed / 10)))
       sample('iterations_per_second', 58 + this.rand() * 24)
-      this.emit(`run.metrics/${run.id}`, {
-        window: { start: iso(live.phaseStartedAt), end: iso(nowMs), segment: seg?.name },
-        series: Object.entries(live.metrics).map(([key, points]) => ({
-          key,
-          points: points.slice(-1),
-        })),
-      })
     }
 
     // log lines every tick

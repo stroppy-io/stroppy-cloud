@@ -145,40 +145,6 @@ func seriesOf(list []observe.Series) []oas.RunMetricsSeriesItem {
 	return out
 }
 
-// GetRunMetrics — catalog keys over a window.
-func (h *Handler) GetRunMetrics(ctx context.Context, params oas.GetRunMetricsParams) (*oas.RunMetrics, error) {
-	a, t, err := h.tenantOf(ctx, params.Slug)
-	if err != nil {
-		return nil, err
-	}
-	var start, end time.Time
-	if v, ok := params.Start.Get(); ok {
-		start = v
-	}
-	if v, ok := params.End.Get(); ok {
-		end = v
-	}
-	var step time.Duration
-	if v, ok := params.Step.Get(); ok && v != "" {
-		if step, err = time.ParseDuration(v); err != nil {
-			return nil, errs.Invalid("step is not a duration").Because("step_is_not_a_duration")
-		}
-	}
-	series, failures, w, err := h.deps.Observe.Metrics(ctx, a, t.ID, params.ID, params.Keys, params.Segment.Or(""), start, end, step)
-	if err != nil {
-		return nil, err
-	}
-	out := &oas.RunMetrics{Window: oas.RunMetricsWindow{Start: w.Start, End: w.End}, Series: seriesOf(series), Errors: []oas.RunMetricsErrorsItem{}}
-	if w.Segment != "" {
-		out.Window.Segment = oas.NewOptString(w.Segment)
-	}
-	for _, f := range failures {
-		key, msg, _ := strings.Cut(f.Error(), ": ")
-		out.Errors = append(out.Errors, oas.RunMetricsErrorsItem{Key: oas.NewOptString(key), Error: oas.NewOptString(msg)})
-	}
-	return out, nil
-}
-
 // QueryRunMetricsRaw — PromQL inside the run scope; the store's answer is
 // returned as is.
 func (h *Handler) QueryRunMetricsRaw(ctx context.Context, req *oas.QueryRunMetricsRawReq, params oas.QueryRunMetricsRawParams) (oas.QueryRunMetricsRawOK, error) {
@@ -192,7 +158,10 @@ func (h *Handler) QueryRunMetricsRaw(ctx context.Context, req *oas.QueryRunMetri
 			return nil, errs.Invalid("step is not a duration").Because("step_is_not_a_duration")
 		}
 	}
-	raw, err := h.deps.Observe.RawMetrics(ctx, a, t.ID, params.ID, req.Query, req.Start, req.End, step)
+
+	start, end := req.Start.Or(time.Time{}), req.End.Or(time.Time{})
+
+	raw, err := h.deps.Observe.RawMetrics(ctx, a, t.ID, params.ID, req.Query, start, end, step)
 	if err != nil {
 		return nil, err
 	}

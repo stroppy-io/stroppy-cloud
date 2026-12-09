@@ -52,7 +52,8 @@ describe('phasePct', () => {
 })
 
 describe('stageText', () => {
-  const t = ((k: string, o?: Record<string, unknown>) => (o?.step ? `${k}:${o.step}` : k)) as never
+  const t: Parameters<typeof stageText>[1] = (key, values) =>
+    values?.step ? `${key}:${values.step}` : (values?.time ?? key)
   const since = '2026-10-16T13:55:32Z'
   const base = { status: 'running', phase: 'workload' } as Run
   it('says the data is being prepared, with the step and how long', () => {
@@ -64,6 +65,55 @@ describe('stageText', () => {
       'runs.stage.preparing · runs.stage.step:validate_population · 21m'
     )
   })
+  it('shows progress for a live package step but ignores a stale step on a terminal run', () => {
+    const step = { key: 'measure', started_at: since, ratio: 0.4 }
+    const packageRun = { ...base, summary: { pack_step: step } }
+    expect(stageText(packageRun, t, Date.parse(since))).toBe(
+      'runs.stage.step:measure · runs.progress'
+    )
+    expect(stageText({ ...packageRun, status: 'completed' }, t, Date.parse(since))).toBeUndefined()
+  })
+
+  it('does not estimate more than the full step duration when clocks differ', () => {
+    const step = { key: 'measure', started_at: since, expected_ms: 60_000 }
+    const packageRun = { ...base, summary: { pack_step: step } }
+    expect(stageText(packageRun, t, Date.parse(since) - 5000)).toBe('runs.stage.step:measure · 1m')
+  })
+
+  it('freezes elapsed time during pause and shows an overrun based on active time', () => {
+    const start = Date.parse(since)
+    const r = {
+      ...base,
+      summary: {
+        pack_step: {
+          key: 'measure',
+          started_at: since,
+          expected_ms: 1000,
+          active_since_ms: start + 4000,
+          paused_at_ms: start + 7000,
+        },
+      },
+    }
+    const withKeys: Parameters<typeof stageText>[1] = (key, values) =>
+      values?.time ? `${key}:${values.time}` : t(key, values)
+    expect(stageText(r, withKeys, start + 60_000)).toBe(
+      'runs.stage.step:measure · runs.pack.stepPaused · runs.list.overdue:2s'
+    )
+  })
+
+  it('uses measured package progress rather than the legacy workload clock', () => {
+    const now = Date.parse(since)
+    const r = {
+      ...base,
+      summary: {
+        pack_step: { key: 'measure', started_at: since, ratio: 0.4 },
+        workload_from: new Date(now - 300_000).toISOString(),
+        expected_finish_at: new Date(now + 300_000).toISOString(),
+      },
+    }
+    expect(phasePct(r, now)).toBe(40)
+  })
+
   it('stays silent under load or without a stage', () => {
     const r = {
       ...base,

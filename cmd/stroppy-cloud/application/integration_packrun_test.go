@@ -28,10 +28,6 @@ func publishedPackFixture(t *testing.T) (e *e2e, tok, slug string, release packR
 	t.Helper()
 
 	e = packIntegrationServer(t)
-	e.graphene.mu.Lock()
-	e.graphene.registryURL = e.ts.URL
-	e.graphene.packImage = "registry.test/interpreter:published"
-	e.graphene.mu.Unlock()
 	owner := e.person("dev@packrun.test", "Dev Packrun")
 	ten := e.tenant(owner, "Packrun")
 	tok = e.token(owner, ten)
@@ -41,13 +37,29 @@ func publishedPackFixture(t *testing.T) (e *e2e, tok, slug string, release packR
 	e.member(ten, root, "admin")
 	publishSharedStd(t, e, e.token(root, ten))
 
+	return e, tok, slug, publishFixturePack(t, e, tok, slug)
+}
+
+func publishFixturePack(t *testing.T, e *e2e, tok, slug string) packRelease {
+	t.Helper()
+
+	e.graphene.mu.Lock()
+	e.graphene.registryURL = e.ts.URL
+	e.graphene.packImage = "registry.test/interpreter:published"
+	e.graphene.mu.Unlock()
+
 	files := xFiles()
 	files["x.star"] = bytes.Replace(files["x.star"], []byte(`role("db", count = 1)`),
 		[]byte(`role("db", count = 3, zone_spread = 3)`), 1)
+	files["x.star"] = bytes.Replace(files["x.star"], []byte("def stand(i, env):"),
+		[]byte("report = file(\"report\", kind = \"json\", schema = {\"type\": \"object\"})\ndef stand(i, env):"), 1)
 	files["x.star"] = bytes.Replace(files["x.star"], []byte("    ctx.step(s_run)"),
-		[]byte("    ctx.step(s_run)\n    ctx.record({tps: 42})"), 1)
+		[]byte(`    ctx.step(s_run)
+    ctx.sleep(seconds(1))
+    ctx.record({tps: 42})
+    ctx.save(report, {"rows": 42})`), 1)
 	files["x.star"] = bytes.Replace(files["x.star"], []byte("measures = [tps], run = run"),
-		[]byte(`measures = [tps], run = run, pages = pages(results = stat(tps.value()), row = grid(
+		[]byte(`measures = [tps], files = [report], run = run, pages = pages(results = stat(tps.value()), row = grid(
             stat(tps.value()), fmt("stand", subject = cel("'warehouses ' + string(inputs.warehouses)"))))`), 1)
 	// The row of the run table: the result and the stand the engine names
 	// with a CEL expression over the run's inputs.
@@ -55,18 +67,59 @@ func publishedPackFixture(t *testing.T) (e *e2e, tok, slug string, release packR
 		[]byte("load(\"stroppy/std@v0/stroppy.star\", \"stroppy\")\nload(\"@source\", \"cel\")\nload(\"@ui\", \"fmt\", \"grid\")\n"), 1)
 	require.True(t, bytes.Contains(files["x.star"], []byte("fmt(\"stand\"")), "the row carries the stand's name")
 	files["locales/en.json"] = bytes.Replace(files["locales/en.json"], []byte(`"measures.tps":"t"`),
-		[]byte(`"measures.tps":"t","texts.stand":"{subject}"`), 1)
+		[]byte(`"measures.tps":"t","texts.stand":"{subject}","files.report":"Run report"`), 1)
 	files["locales/ru.json"] = bytes.Replace(files["locales/ru.json"], []byte(`"measures.tps":"t"`),
-		[]byte(`"measures.tps":"Измерение","texts.stand":"{subject}"`), 1)
+		[]byte(`"measures.tps":"Измерение","texts.stand":"{subject}","files.report":"Отчёт прогона"`), 1)
 
 	files["pack.star"] = bytes.ReplaceAll(files["pack.star"], []byte(`"acropack/x"`), []byte(`"`+slug+`/x"`))
-	var published packRelease
+	var published, release packRelease
 	e.want(e.req("POST", "/api/v1/t/"+slug+"/packs:publish", publishBody(t, slug+"/x", files), tok), 200, &published)
 	require.True(t, published.OK, "%+v", published)
 	e.want(e.req(http.MethodGet, "/api/v1/t/"+slug+"/packs/"+slug+"/x/0.1.0", nil, tok), 200, &release)
 	require.NotEmpty(t, release.ClosureSHA256)
 
-	return e, tok, slug, release
+	return release
+}
+
+func TestIntegrationPackRunMetadata(t *testing.T) {
+	t.Parallel()
+
+	e, base, tok, payload := packageFaultFixture(t)
+	var receipt runView
+	e.want(e.req(http.MethodPost, base+"/runs", payload, tok), http.StatusCreated, &receipt)
+	requireRecoveredPackage(t, e, base, tok, receipt.ID)
+	path := base + "/runs/" + receipt.ID
+
+	var patched struct {
+		Name   string
+		Notes  string
+		Labels map[string]string
+	}
+	e.want(e.req(http.MethodPatch, path, map[string]any{
+		"name": "renamed", "notes": "# hi", "labels": map[string]string{"ci": "1"},
+	}, tok), http.StatusOK, &patched)
+	require.Equal(t, "renamed", patched.Name)
+	require.Equal(t, "# hi", patched.Notes)
+	require.Equal(t, "1", patched.Labels["ci"])
+
+	e.want(e.req(http.MethodPut, base+"/favorites/run/"+receipt.ID, nil, tok), http.StatusNoContent, nil)
+	var list struct{ Data []runView }
+	filtered := base + "/runs?status=completed&favorites=true&labels=ci:1&sort=measure&measure=tps&order=desc"
+	e.want(e.req(http.MethodGet, filtered, nil, tok), http.StatusOK, &list)
+	require.Len(t, list.Data, 1)
+	require.Equal(t, receipt.ID, list.Data[0].ID)
+	require.True(t, list.Data[0].IsFavorite)
+
+	var facets struct{ Data []struct{ Field string } }
+	e.want(e.req(http.MethodGet, base+"/runs:facets", nil, tok), http.StatusOK, &facets)
+	require.NotEmpty(t, facets.Data)
+	out := e.req(http.MethodGet, path+"/export?format=md", nil, tok)
+	e.want(out, http.StatusOK, nil)
+	require.Contains(t, string(out.Body), "# renamed")
+
+	e.want(e.req(http.MethodDelete, base+"/favorites/run/"+receipt.ID, nil, tok), http.StatusNoContent, nil)
+	e.want(e.req(http.MethodGet, filtered, nil, tok), http.StatusOK, &list)
+	require.Empty(t, list.Data)
 }
 
 func TestIntegrationPackRun(t *testing.T) {

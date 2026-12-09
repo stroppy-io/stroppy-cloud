@@ -150,12 +150,6 @@ type Handler interface {
 	//
 	// POST /api/v1/t/{slug}/runs/{id}:cancel
 	CancelRun(ctx context.Context, params CancelRunParams) (*Run, error)
-	// CancelSuiteRun implements cancelSuiteRun operation.
-	//
-	// Cancel (cascades to child runs).
-	//
-	// POST /api/v1/t/{slug}/suite-runs/{id}:cancel
-	CancelSuiteRun(ctx context.Context, params CancelSuiteRunParams) (*SuiteRun, error)
 	// CheckPack implements checkPack operation.
 	//
 	// Check a package's files as the editor types — the same §7.3 checks as a publish (and the *_test.
@@ -164,12 +158,6 @@ type Handler interface {
 	//
 	// POST /api/v1/t/{slug}/packs:check
 	CheckPack(ctx context.Context, req *PackCheckRequest, params CheckPackParams) (*PackPublishResult, error)
-	// CloneDatabase implements cloneDatabase operation.
-	//
-	// Clone.
-	//
-	// POST /api/v1/t/{slug}/databases/{id}:clone
-	CloneDatabase(ctx context.Context, req OptCloneRequest, params CloneDatabaseParams) (*Database, error)
 	// CloneExample implements cloneExample operation.
 	//
 	// Save an example as a preset of the tenant.
@@ -180,36 +168,12 @@ type Handler interface {
 	//
 	// POST /api/v1/t/{slug}/presets/{id}:clone
 	ClonePreset(ctx context.Context, req *ClonePresetReq, params ClonePresetParams) (*Preset, error)
-	// CloneSuite implements cloneSuite operation.
-	//
-	// Clone.
-	//
-	// POST /api/v1/t/{slug}/suites/{id}:clone
-	CloneSuite(ctx context.Context, req OptCloneRequest, params CloneSuiteParams) (*Suite, error)
-	// CloneTest implements cloneTest operation.
-	//
-	// Clone.
-	//
-	// POST /api/v1/t/{slug}/tests/{id}:clone
-	CloneTest(ctx context.Context, req OptCloneRequest, params CloneTestParams) (*Test, error)
-	// CloneWorkload implements cloneWorkload operation.
-	//
-	// Clone.
-	//
-	// POST /api/v1/t/{slug}/workloads/{id}:clone
-	CloneWorkload(ctx context.Context, req OptCloneRequest, params CloneWorkloadParams) (*Workload, error)
 	// CompareRuns implements compareRuns operation.
 	//
 	// Compare 2..16 runs — metrics with verdicts and a spec diff against the baseline.
 	//
 	// POST /api/v1/t/{slug}/compare
 	CompareRuns(ctx context.Context, req *CompareRequest, params CompareRunsParams) (*Comparison, error)
-	// CreateDatabase implements createDatabase operation.
-	//
-	// Create a database definition.
-	//
-	// POST /api/v1/t/{slug}/databases
-	CreateDatabase(ctx context.Context, req *DatabaseWrite, params CreateDatabaseParams) (*Database, error)
 	// CreateInvite implements createInvite operation.
 	//
 	// Invite by email (admin). Applied on the invitee's first sign-in if unknown.
@@ -273,12 +237,6 @@ type Handler interface {
 	//
 	// POST /api/v1/t/{slug}/stands
 	CreateStand(ctx context.Context, req *StandWrite, params CreateStandParams) (*Stand, error)
-	// CreateSuite implements createSuite operation.
-	//
-	// Create a suite.
-	//
-	// POST /api/v1/t/{slug}/suites
-	CreateSuite(ctx context.Context, req *SuiteWrite, params CreateSuiteParams) (*Suite, error)
 	// CreateTenant implements createTenant operation.
 	//
 	// Creates the Graphene namespace `t-<slug>`, pushes the pipelines and
@@ -293,36 +251,18 @@ type Handler interface {
 	//
 	// POST /api/v1/tenants/{slug}/tokens
 	CreateTenantToken(ctx context.Context, req *ServiceTokenCreate, params CreateTenantTokenParams) (*ApiTokenCreated, error)
-	// CreateTest implements createTest operation.
-	//
-	// Create a test (status `draft` until it validates; the wizard creates it on step one).
-	//
-	// POST /api/v1/t/{slug}/tests
-	CreateTest(ctx context.Context, req *TestWrite, params CreateTestParams) (*Test, error)
 	// CreateWebhook implements createWebhook operation.
 	//
 	// Create a webhook (admin).
 	//
 	// POST /api/v1/t/{slug}/webhooks
 	CreateWebhook(ctx context.Context, req *WebhookCreate, params CreateWebhookParams) (*WebhookCreated, error)
-	// CreateWorkload implements createWorkload operation.
-	//
-	// Create a workload definition.
-	//
-	// POST /api/v1/t/{slug}/workloads
-	CreateWorkload(ctx context.Context, req *WorkloadWrite, params CreateWorkloadParams) (*Workload, error)
 	// DeclineInvite implements declineInvite operation.
 	//
 	// Decline an invite.
 	//
 	// POST /api/v1/me/invites/{id}:decline
 	DeclineInvite(ctx context.Context, params DeclineInviteParams) error
-	// DeleteDatabase implements deleteDatabase operation.
-	//
-	// Delete (fails when referenced unless `inline_usages`).
-	//
-	// DELETE /api/v1/t/{slug}/databases/{id}
-	DeleteDatabase(ctx context.Context, params DeleteDatabaseParams) error
 	// DeleteMatrix implements deleteMatrix operation.
 	//
 	// DELETE /api/v1/t/{slug}/matrices/{id}
@@ -359,42 +299,18 @@ type Handler interface {
 	//
 	// DELETE /api/v1/t/{slug}/stands/{id}
 	DeleteStand(ctx context.Context, params DeleteStandParams) error
-	// DeleteSuite implements deleteSuite operation.
-	//
-	// Delete (schedules targeting it are disabled).
-	//
-	// DELETE /api/v1/t/{slug}/suites/{id}
-	DeleteSuite(ctx context.Context, params DeleteSuiteParams) error
-	// DeleteSuiteRun implements deleteSuiteRun operation.
-	//
-	// Soft-delete the suite run and its child runs.
-	//
-	// DELETE /api/v1/t/{slug}/suite-runs/{id}
-	DeleteSuiteRun(ctx context.Context, params DeleteSuiteRunParams) error
 	// DeleteTenant implements deleteTenant operation.
 	//
 	// Delete the tenant (owner; no live runs). Retires the Graphene namespace.
 	//
 	// DELETE /api/v1/tenants/{slug}
 	DeleteTenant(ctx context.Context, params DeleteTenantParams) error
-	// DeleteTest implements deleteTest operation.
-	//
-	// Delete (runs keep their snapshots).
-	//
-	// DELETE /api/v1/t/{slug}/tests/{id}
-	DeleteTest(ctx context.Context, params DeleteTestParams) error
 	// DeleteWebhook implements deleteWebhook operation.
 	//
 	// Delete a webhook.
 	//
 	// DELETE /api/v1/t/{slug}/webhooks/{id}
 	DeleteWebhook(ctx context.Context, params DeleteWebhookParams) error
-	// DeleteWorkload implements deleteWorkload operation.
-	//
-	// Delete.
-	//
-	// DELETE /api/v1/t/{slug}/workloads/{id}
-	DeleteWorkload(ctx context.Context, params DeleteWorkloadParams) error
 	// DeployStand implements deployStand operation.
 	//
 	// «Развернуть стенд» — deploy a test's stand without running the test; the
@@ -415,30 +331,12 @@ type Handler interface {
 	//
 	// POST /api/v1/t/{slug}/queries:catalog
 	DescribeQuery(ctx context.Context, req *PackQueryLook, params DescribeQueryParams) (*PackQueryCatalog, error)
-	// DiffDatabases implements diffDatabases operation.
-	//
-	// Field-by-field diff of two definitions.
-	//
-	// GET /api/v1/t/{slug}/databases:diff
-	DiffDatabases(ctx context.Context, params DiffDatabasesParams) (*Diff, error)
 	// DiffPreset implements diffPreset operation.
 	//
 	// What differs between two presets, field by field, as their documents read.
 	//
 	// GET /api/v1/t/{slug}/presets/{id}:diff
 	DiffPreset(ctx context.Context, params DiffPresetParams) (*Diff, error)
-	// DiffTests implements diffTests operation.
-	//
-	// Diff of two tests (with resolved references).
-	//
-	// GET /api/v1/t/{slug}/tests:diff
-	DiffTests(ctx context.Context, params DiffTestsParams) (*Diff, error)
-	// DiffWorkloads implements diffWorkloads operation.
-	//
-	// Diff of two definitions.
-	//
-	// GET /api/v1/t/{slug}/workloads:diff
-	DiffWorkloads(ctx context.Context, params DiffWorkloadsParams) (*Diff, error)
 	// DownloadRunArtifact implements downloadRunArtifact operation.
 	//
 	// Download an artifact (streams from Graphene).
@@ -453,12 +351,6 @@ type Handler interface {
 	//
 	// POST /api/v1/t/{slug}/queries:execute
 	ExecuteQuery(ctx context.Context, req *PackQuerySpec, params ExecuteQueryParams) (*PackQueryResult, error)
-	// ExportDatabase implements exportDatabase operation.
-	//
-	// Portable document (YAML or JSON by `Accept`).
-	//
-	// GET /api/v1/t/{slug}/databases/{id}:export
-	ExportDatabase(ctx context.Context, params ExportDatabaseParams) (ExportDatabaseRes, error)
 	// ExportPreset implements exportPreset operation.
 	//
 	// Portable document (YAML or JSON by `Accept`); an input the test's form marks secret is left out.
@@ -477,24 +369,6 @@ type Handler interface {
 	//
 	// GET /api/v1/t/{slug}/runs/{id}/export
 	ExportRun(ctx context.Context, params ExportRunParams) (ExportRunRes, error)
-	// ExportSuite implements exportSuite operation.
-	//
-	// Portable document.
-	//
-	// GET /api/v1/t/{slug}/suites/{id}:export
-	ExportSuite(ctx context.Context, params ExportSuiteParams) (ExportSuiteRes, error)
-	// ExportTest implements exportTest operation.
-	//
-	// Portable document.
-	//
-	// GET /api/v1/t/{slug}/tests/{id}:export
-	ExportTest(ctx context.Context, params ExportTestParams) (ExportTestRes, error)
-	// ExportWorkload implements exportWorkload operation.
-	//
-	// Portable document.
-	//
-	// GET /api/v1/t/{slug}/workloads/{id}:export
-	ExportWorkload(ctx context.Context, params ExportWorkloadParams) (ExportWorkloadRes, error)
 	// ExtendRunKeep implements extendRunKeep operation.
 	//
 	// Extend the stand lifetime.
@@ -507,36 +381,12 @@ type Handler interface {
 	//
 	// GET /api/v1/admin/status
 	GetAdminStatus(ctx context.Context) (*AdminStatus, error)
-	// GetCatalogDatabases implements getCatalogDatabases operation.
-	//
-	// Database kinds — versions, roles, topology templates, params schema id, protocols.
-	//
-	// GET /api/v1/catalog/databases
-	GetCatalogDatabases(ctx context.Context) (*GetCatalogDatabasesOK, error)
-	// GetCatalogMetrics implements getCatalogMetrics operation.
-	//
-	// Metric catalog — result metrics and per-kind DB metrics with descriptions.
-	//
-	// GET /api/v1/catalog/metrics
-	GetCatalogMetrics(ctx context.Context, params GetCatalogMetricsParams) (*GetCatalogMetricsOK, error)
 	// GetCatalogProviders implements getCatalogProviders operation.
 	//
 	// Providers — zones/regions, platforms, disk types, size table per role.
 	//
 	// GET /api/v1/catalog/providers
 	GetCatalogProviders(ctx context.Context) (*GetCatalogProvidersOK, error)
-	// GetCatalogStroppy implements getCatalogStroppy operation.
-	//
-	// Stroppy versions and per-version script catalog (steps, params).
-	//
-	// GET /api/v1/catalog/stroppy
-	GetCatalogStroppy(ctx context.Context, params GetCatalogStroppyParams) (*StroppyCatalog, error)
-	// GetDatabase implements getDatabase operation.
-	//
-	// Database definition with topology preview, requirements, effective configs and usages.
-	//
-	// GET /api/v1/t/{slug}/databases/{id}
-	GetDatabase(ctx context.Context, params GetDatabaseParams) (*Database, error)
 	// GetMatrix implements getMatrix operation.
 	//
 	// GET /api/v1/t/{slug}/matrices/{id}
@@ -545,6 +395,12 @@ type Handler interface {
 	//
 	// GET /api/v1/t/{slug}/matrix-runs/{id}
 	GetMatrixRun(ctx context.Context, params GetMatrixRunParams) (*PackMatrixRun, error)
+	// GetMatrixRunSummary implements getMatrixRunSummary operation.
+	//
+	// Compare completed cells with identical frozen requests in the previous launch of the same matrix.
+	//
+	// GET /api/v1/t/{slug}/matrix-runs/{id}/summary
+	GetMatrixRunSummary(ctx context.Context, params GetMatrixRunSummaryParams) (*PackMatrixRunSummary, error)
 	// GetMe implements getMe operation.
 	//
 	// Current profile, tenants and preferences.
@@ -675,12 +531,6 @@ type Handler interface {
 	//
 	// GET /api/v1/t/{slug}/runs/{id}/metrics:series
 	GetRunMetricSeries(ctx context.Context, params GetRunMetricSeriesParams) (*RunMetricSeries, error)
-	// GetRunMetrics implements getRunMetrics operation.
-	//
-	// Typed metrics (catalog keys) over a window — series + aggregates.
-	//
-	// GET /api/v1/t/{slug}/runs/{id}/metrics
-	GetRunMetrics(ctx context.Context, params GetRunMetricsParams) (*RunMetrics, error)
 	// GetRunOverview implements getRunOverview operation.
 	//
 	// Live overview — phases, components, machines/agents, resources. Same shape as the `run.overview`
@@ -727,24 +577,6 @@ type Handler interface {
 	//
 	// GET /api/v1/t/{slug}/stands/{id}
 	GetStand(ctx context.Context, params GetStandParams) (*Stand, error)
-	// GetSuite implements getSuite operation.
-	//
-	// Suite with computed cells.
-	//
-	// GET /api/v1/t/{slug}/suites/{id}
-	GetSuite(ctx context.Context, params GetSuiteParams) (*Suite, error)
-	// GetSuiteRun implements getSuiteRun operation.
-	//
-	// Suite run with cells.
-	//
-	// GET /api/v1/t/{slug}/suite-runs/{id}
-	GetSuiteRun(ctx context.Context, params GetSuiteRunParams) (*SuiteRun, error)
-	// GetSuiteRunSummary implements getSuiteRunSummary operation.
-	//
-	// Results table across cells with a comparison to a previous suite run.
-	//
-	// GET /api/v1/t/{slug}/suite-runs/{id}/summary
-	GetSuiteRunSummary(ctx context.Context, params GetSuiteRunSummaryParams) (*SuiteRunSummary, error)
 	// GetSystemSettings implements getSystemSettings operation.
 	//
 	// System settings.
@@ -775,74 +607,20 @@ type Handler interface {
 	//
 	// GET /api/v1/t/{slug}/settings
 	GetTenantSettings(ctx context.Context, params GetTenantSettingsParams) (*TenantSettings, error)
-	// GetTest implements getTest operation.
-	//
-	// Test with resolved references, validation and last runs.
-	//
-	// GET /api/v1/t/{slug}/tests/{id}
-	GetTest(ctx context.Context, params GetTestParams) (*Test, error)
-	// GetWorkload implements getWorkload operation.
-	//
-	// Workload definition.
-	//
-	// GET /api/v1/t/{slug}/workloads/{id}
-	GetWorkload(ctx context.Context, params GetWorkloadParams) (*Workload, error)
-	// ImportDatabase implements importDatabase operation.
-	//
-	// Create or update (by `metadata.name`) from a document.
-	//
-	// POST /api/v1/t/{slug}/databases:import
-	ImportDatabase(ctx context.Context, req ImportDatabaseReq, params ImportDatabaseParams) (*Database, error)
 	// ImportPreset implements importPreset operation.
 	//
 	// Create a preset from a portable document; the provider profile is found by its name.
 	//
 	// POST /api/v1/t/{slug}/presets:import
 	ImportPreset(ctx context.Context, req ImportPresetReq, params ImportPresetParams) (*Preset, error)
-	// ImportSuite implements importSuite operation.
-	//
-	// Create or update from a document.
-	//
-	// POST /api/v1/t/{slug}/suites:import
-	ImportSuite(ctx context.Context, req ImportSuiteReq, params ImportSuiteParams) (*Suite, error)
-	// ImportTest implements importTest operation.
-	//
-	// Create or update from a document.
-	//
-	// POST /api/v1/t/{slug}/tests:import
-	ImportTest(ctx context.Context, req ImportTestReq, params ImportTestParams) (*Test, error)
-	// ImportWorkload implements importWorkload operation.
-	//
-	// Create or update from a document.
-	//
-	// POST /api/v1/t/{slug}/workloads:import
-	ImportWorkload(ctx context.Context, req ImportWorkloadReq, params ImportWorkloadParams) (*Workload, error)
 	// LaunchMatrix implements launchMatrix operation.
 	//
 	// POST /api/v1/t/{slug}/matrices/{id}:run
-	LaunchMatrix(ctx context.Context, params LaunchMatrixParams) (*PackMatrixRun, error)
+	LaunchMatrix(ctx context.Context, req OptPackMatrixLaunch, params LaunchMatrixParams) (*PackMatrixRun, error)
 	// LaunchPreset implements launchPreset operation.
 	//
 	// POST /api/v1/t/{slug}/presets/{id}:run
 	LaunchPreset(ctx context.Context, params LaunchPresetParams) (*PackRunReceipt, error)
-	// LaunchSuite implements launchSuite operation.
-	//
-	// Start a suite run.
-	//
-	// POST /api/v1/t/{slug}/suites/{id}:launch
-	LaunchSuite(ctx context.Context, req OptSuiteLaunch, params LaunchSuiteParams) (*SuiteRun, error)
-	// LaunchTest implements launchTest operation.
-	//
-	// Launch a run from the test (re-validates, checks quotas, snapshots, starts in Graphene).
-	//
-	// POST /api/v1/t/{slug}/tests/{id}:launch
-	LaunchTest(ctx context.Context, req OptLaunchOverrides, params LaunchTestParams) (*Run, error)
-	// ListDatabases implements listDatabases operation.
-	//
-	// List database definitions.
-	//
-	// GET /api/v1/t/{slug}/databases
-	ListDatabases(ctx context.Context, params ListDatabasesParams) (*ListDatabasesOK, error)
 	// ListExamples implements listExamples operation.
 	//
 	// The gallery shipped with the server: tests of the stroppy packages under inputs that start as they
@@ -991,24 +769,6 @@ type Handler interface {
 	//
 	// GET /api/v1/t/{slug}/stands
 	ListStands(ctx context.Context, params ListStandsParams) (*ListStandsOK, error)
-	// ListSuiteRuns implements listSuiteRuns operation.
-	//
-	// List suite runs.
-	//
-	// GET /api/v1/t/{slug}/suite-runs
-	ListSuiteRuns(ctx context.Context, params ListSuiteRunsParams) (*ListSuiteRunsOK, error)
-	// ListSuiteRunsOfSuite implements listSuiteRunsOfSuite operation.
-	//
-	// Suite runs of this suite.
-	//
-	// GET /api/v1/t/{slug}/suites/{id}/runs
-	ListSuiteRunsOfSuite(ctx context.Context, params ListSuiteRunsOfSuiteParams) (*ListSuiteRunsOfSuiteOK, error)
-	// ListSuites implements listSuites operation.
-	//
-	// List suites.
-	//
-	// GET /api/v1/t/{slug}/suites
-	ListSuites(ctx context.Context, params ListSuitesParams) (*ListSuitesOK, error)
 	// ListTenantAudit implements listTenantAudit operation.
 	//
 	// Tenant slice of the audit log.
@@ -1021,18 +781,6 @@ type Handler interface {
 	//
 	// GET /api/v1/tenants/{slug}/tokens
 	ListTenantTokens(ctx context.Context, params ListTenantTokensParams) (*ListTenantTokensOK, error)
-	// ListTestRuns implements listTestRuns operation.
-	//
-	// Run history of the test with a metric trend and baseline.
-	//
-	// GET /api/v1/t/{slug}/tests/{id}/runs
-	ListTestRuns(ctx context.Context, params ListTestRunsParams) (*TestRunHistory, error)
-	// ListTests implements listTests operation.
-	//
-	// List tests.
-	//
-	// GET /api/v1/t/{slug}/tests
-	ListTests(ctx context.Context, params ListTestsParams) (*ListTestsOK, error)
 	// ListWebhookDeliveries implements listWebhookDeliveries operation.
 	//
 	// Delivery log.
@@ -1045,18 +793,6 @@ type Handler interface {
 	//
 	// GET /api/v1/t/{slug}/webhooks
 	ListWebhooks(ctx context.Context, params ListWebhooksParams) (*ListWebhooksOK, error)
-	// ListWorkloads implements listWorkloads operation.
-	//
-	// List workload definitions.
-	//
-	// GET /api/v1/t/{slug}/workloads
-	ListWorkloads(ctx context.Context, params ListWorkloadsParams) (*ListWorkloadsOK, error)
-	// PatchDatabase implements patchDatabase operation.
-	//
-	// Update a database definition.
-	//
-	// PATCH /api/v1/t/{slug}/databases/{id}
-	PatchDatabase(ctx context.Context, req *DatabasePatch, params PatchDatabaseParams) (*Database, error)
 	// PatchMe implements patchMe operation.
 	//
 	// Update display name, avatar, preferences, notifications.
@@ -1099,12 +835,6 @@ type Handler interface {
 	//
 	// PATCH /api/v1/t/{slug}/stands/{id}
 	PatchStand(ctx context.Context, req *StandPatch, params PatchStandParams) (*Stand, error)
-	// PatchSuite implements patchSuite operation.
-	//
-	// Update.
-	//
-	// PATCH /api/v1/t/{slug}/suites/{id}
-	PatchSuite(ctx context.Context, req *SuitePatch, params PatchSuiteParams) (*Suite, error)
 	// PatchSystemSettings implements patchSystemSettings operation.
 	//
 	// Update system settings.
@@ -1123,52 +853,22 @@ type Handler interface {
 	//
 	// PATCH /api/v1/t/{slug}/settings
 	PatchTenantSettings(ctx context.Context, req *TenantSettingsPatch, params PatchTenantSettingsParams) (*TenantSettings, error)
-	// PatchTest implements patchTest operation.
-	//
-	// Update (wizard steps patch incrementally; status recomputed).
-	//
-	// PATCH /api/v1/t/{slug}/tests/{id}
-	PatchTest(ctx context.Context, req *TestPatch, params PatchTestParams) (*Test, error)
 	// PatchWebhook implements patchWebhook operation.
 	//
 	// Update url/events/enabled.
 	//
 	// PATCH /api/v1/t/{slug}/webhooks/{id}
 	PatchWebhook(ctx context.Context, req *WebhookPatch, params PatchWebhookParams) (*Webhook, error)
-	// PatchWorkload implements patchWorkload operation.
-	//
-	// Update.
-	//
-	// PATCH /api/v1/t/{slug}/workloads/{id}
-	PatchWorkload(ctx context.Context, req *WorkloadPatch, params PatchWorkloadParams) (*Workload, error)
 	// PauseSchedule implements pauseSchedule operation.
 	//
 	// Pause.
 	//
 	// POST /api/v1/t/{slug}/schedules/{id}:pause
 	PauseSchedule(ctx context.Context, params PauseScheduleParams) (*Schedule, error)
-	// PreviewDatabase implements previewDatabase operation.
-	//
-	// Validate an unsaved definition; returns topology preview, requirements and effective configs.
-	//
-	// POST /api/v1/t/{slug}/databases:preview
-	PreviewDatabase(ctx context.Context, req *DatabaseWrite, params PreviewDatabaseParams) (*DatabasePreview, error)
 	// PreviewMatrix implements previewMatrix operation.
 	//
 	// POST /api/v1/t/{slug}/matrices/{id}:preview
 	PreviewMatrix(ctx context.Context, params PreviewMatrixParams) (*PreviewMatrixOK, error)
-	// PreviewSuite implements previewSuite operation.
-	//
-	// Compute cells for an unsaved suite with totals, quota check and validation.
-	//
-	// POST /api/v1/t/{slug}/suites:preview
-	PreviewSuite(ctx context.Context, req *SuiteWrite, params PreviewSuiteParams) (*SuitePreview, error)
-	// PreviewWorkload implements previewWorkload operation.
-	//
-	// Validate an unsaved definition; returns requirements.
-	//
-	// POST /api/v1/t/{slug}/workloads:preview
-	PreviewWorkload(ctx context.Context, req *WorkloadWrite, params PreviewWorkloadParams) (*WorkloadPreview, error)
 	// PublishPack implements publishPack operation.
 	//
 	// Publish a package version (X.Y.Z or X.Y.Z-rc.N from pack.star) into the tenant's area. Resolves
@@ -1287,7 +987,7 @@ type Handler interface {
 	ReplayWebhookDelivery(ctx context.Context, params ReplayWebhookDeliveryParams) (*WebhookDelivery, error)
 	// RerunRun implements rerunRun operation.
 	//
-	// New run from this run's snapshot (overrides allowed).
+	// New run of the same pinned package test with the same inputs.
 	//
 	// POST /api/v1/t/{slug}/runs/{id}:rerun
 	RerunRun(ctx context.Context, req OptRerunRunReq, params RerunRunParams) (*Run, error)
@@ -1310,12 +1010,6 @@ type Handler interface {
 	//
 	// POST /api/v1/admin/pipelines:resync
 	ResyncPipelines(ctx context.Context, req OptResyncPipelinesReq) (*ResyncPipelinesAccepted, error)
-	// RetryFailedSuiteRun implements retryFailedSuiteRun operation.
-	//
-	// New suite run over the failed/cancelled cells only.
-	//
-	// POST /api/v1/t/{slug}/suite-runs/{id}:retry-failed
-	RetryFailedSuiteRun(ctx context.Context, params RetryFailedSuiteRunParams) (*SuiteRun, error)
 	// RetryMatrixRun implements retryMatrixRun operation.
 	//
 	// Launch again, inside the same submission, the cells that made no run or whose run failed or was
@@ -1359,30 +1053,24 @@ type Handler interface {
 	//
 	// POST /api/v1/t/{slug}/schedules/{id}:run-now
 	RunScheduleNow(ctx context.Context, params RunScheduleNowParams) (*ScheduleRunRef, error)
-	// SaveRunAsTest implements saveRunAsTest operation.
-	//
-	// Create a Test (with inline database/workload) from the snapshot.
-	//
-	// POST /api/v1/t/{slug}/runs/{id}:save-as-test
-	SaveRunAsTest(ctx context.Context, req *SaveRunAsTestReq, params SaveRunAsTestParams) (*Test, error)
 	// ShareComparison implements shareComparison operation.
 	//
 	// Publish a comparison snapshot.
 	//
 	// POST /api/v1/t/{slug}/compare:share
 	ShareComparison(ctx context.Context, req *ShareComparisonReq, params ShareComparisonParams) (*Share, error)
+	// ShareMatrixRun implements shareMatrixRun operation.
+	//
+	// Publish a snapshot of the matrix launch without its launch inputs.
+	//
+	// POST /api/v1/t/{slug}/matrix-runs/{id}:share
+	ShareMatrixRun(ctx context.Context, req *ShareCreate, params ShareMatrixRunParams) (*Share, error)
 	// ShareRun implements shareRun operation.
 	//
 	// Create a public share of the run.
 	//
 	// POST /api/v1/t/{slug}/runs/{id}:share
 	ShareRun(ctx context.Context, req *ShareCreate, params ShareRunParams) (*Share, error)
-	// ShareSuiteRun implements shareSuiteRun operation.
-	//
-	// Create a public share of the suite run.
-	//
-	// POST /api/v1/t/{slug}/suite-runs/{id}:share
-	ShareSuiteRun(ctx context.Context, req *ShareCreate, params ShareSuiteRunParams) (*Share, error)
 	// SuggestTenantName implements suggestTenantName operation.
 	//
 	// Unique name/slug suggestion — from `name` when given, else from the account.
@@ -1411,12 +1099,6 @@ type Handler interface {
 	//
 	// POST /api/v1/catalog/schemas/{schemaId}:validate
 	ValidateSchemaValue(ctx context.Context, req *ValidateSchemaValueReq, params ValidateSchemaValueParams) (*ValidateSchemaValueOK, error)
-	// ValidateTest implements validateTest operation.
-	//
-	// Validate an unsaved test (live form): fit, requirements, resolved refs.
-	//
-	// POST /api/v1/t/{slug}/tests:validate
-	ValidateTest(ctx context.Context, req *TestWrite, params ValidateTestParams) (*TestValidation, error)
 	// VerifyProviderProfile implements verifyProviderProfile operation.
 	//
 	// Re-run the verification pipeline.

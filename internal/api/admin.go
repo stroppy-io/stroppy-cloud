@@ -331,9 +331,6 @@ func systemOf(s admin.SystemSettings) *oas.SystemSettings {
 		TenantCreation: oas.SystemSettingsTenantCreation(s.TenantCreation), PublicRatingEnabled: s.PublicRatingEnabled, ExamplesEnabled: s.ExamplesEnabled,
 		UpdatedAt: oas.NewOptDateTime(s.UpdatedAt),
 	}
-	if len(s.StroppyCatalog) > 0 {
-		out.StroppyCatalog = oas.NewOptSchemaValue(schemaValueOf(s.StroppyCatalog))
-	}
 	if s.UpdatedBy != nil {
 		out.UpdatedBy = oas.NewOptUserRef(oas.UserRef{ID: s.UpdatedBy.String()})
 	}
@@ -372,9 +369,6 @@ func (h *Handler) PatchSystemSettings(ctx context.Context, req *oas.SystemSettin
 	}
 	if v, ok := req.ExamplesEnabled.Get(); ok {
 		p.ExamplesEnabled = &v
-	}
-	if v, ok := req.StroppyCatalog.Get(); ok {
-		p.StroppyCatalog, p.SetCatalog = rawOf(v), true
 	}
 	s, err := h.deps.Admin.UpdateSystem(ctx, a, p)
 	if err != nil {

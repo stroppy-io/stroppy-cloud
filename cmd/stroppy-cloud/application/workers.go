@@ -21,9 +21,6 @@ const (
 	// pipelines nudge the queue sooner.
 	queueTick    = 15 * time.Second
 	scheduleTick = 30 * time.Second
-	// qpsBackfillConcurrency bounds the metric store queries of the
-	// startup series backfill.
-	qpsBackfillConcurrency = 4
 )
 
 func (a *Application) startWorkers() {
@@ -34,50 +31,7 @@ func (a *Application) startWorkers() {
 		a.services.Projector.Run(ctx, projectorTick)
 	})
 	a.shutdown.Go(func(ctx context.Context) {
-		a.services.SuiteProj.Run(ctx, projectorTick)
-	})
-	a.shutdown.Go(func(ctx context.Context) {
 		a.services.Runs.RunQueue(ctx, queueTick)
-	})
-	// One pass at startup: finished runs without a stored throughput
-	// series (older than the series, or finished while the metric store
-	// was unreachable) get one. Idempotent: a run is asked once.
-	a.shutdown.Go(func(ctx context.Context) {
-		stored, empty, skipped := a.services.Projector.BackfillQPSSeries(ctx, qpsBackfillConcurrency)
-		if stored+empty+skipped > 0 {
-			a.log.Ctx().Info(ctx, "qps series backfill", xlog.Int("stored", stored), xlog.Int("empty", empty), xlog.Int("skipped", skipped))
-		}
-	})
-	// One pass at startup: finished runs whose headline an older
-	// derivation produced get it recomputed from their stored result.
-	a.shutdown.Go(func(ctx context.Context) {
-		n, err := a.services.Projector.BackfillHeadline(ctx)
-		if err != nil {
-			a.log.Ctx().Warn(ctx, "headline backfill", xlog.ErrorCause(err))
-		}
-		if n > 0 {
-			a.log.Ctx().Info(ctx, "headline backfill", xlog.Int("runs", n))
-		}
-	})
-	// One pass at startup: definitions, runs and share snapshots stored
-	// before the topology shape get one (runs before shares: shares copy
-	// the run's). Idempotent.
-	a.shutdown.Go(func(ctx context.Context) {
-		dbs, err := a.services.Library.BackfillTopology(ctx)
-		if err != nil {
-			a.log.Ctx().Warn(ctx, "topology backfill: databases", xlog.ErrorCause(err))
-		}
-		runs, err := a.services.Runs.BackfillTopology(ctx)
-		if err != nil {
-			a.log.Ctx().Warn(ctx, "topology backfill: runs", xlog.ErrorCause(err))
-		}
-		shares, err := a.services.Shares.BackfillTopology(ctx)
-		if err != nil {
-			a.log.Ctx().Warn(ctx, "topology backfill: shares", xlog.ErrorCause(err))
-		}
-		if dbs+runs+shares > 0 {
-			a.log.Ctx().Info(ctx, "topology backfill", xlog.Int("databases", dbs), xlog.Int("runs", runs), xlog.Int("shares", shares))
-		}
 	})
 	a.shutdown.Go(func(ctx context.Context) {
 		a.services.Schedules.Run(ctx, scheduleTick)

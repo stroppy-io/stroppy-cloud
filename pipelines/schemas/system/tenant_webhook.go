@@ -14,6 +14,8 @@ import (
 //
 // doc: STROPPY.MD §16.3 — Standard Webhooks, HMAC-SHA256 over id.ts.body.
 func TenantWebhook() *schemapb.Schema {
+	const maxEvents = 5
+
 	return schemapb.NewSchema(ids.Tenant("webhook", 1)).
 		Descr("Outgoing webhook of a tenant: endpoint, subscribed events and signing secret.").
 		Strict().Coerce().
@@ -31,13 +33,10 @@ func TenantWebhook() *schemapb.Schema {
 					Opt(schemapb.StrV("run.stage"), "Run changed phase").
 					Opt(schemapb.StrV("run.finished"), "Run finished").
 					Opt(schemapb.StrV("run.failed"), "Run failed").
-					Opt(schemapb.StrV("run.cancelled"), "Run canceled").
-					Opt(schemapb.StrV("suite.started"), "Suite started").
-					Opt(schemapb.StrV("suite.cell_finished"), "Suite cell finished").
-					Opt(schemapb.StrV("suite.finished"), "Suite finished"),
+					Opt(schemapb.StrV("run.cancelled"), "Run canceled"),
 			).Title("Events").Group("Delivery").
 				Desc("Which events are delivered; at least one.").
-				MinItems(1).MaxItems(8).Unique().Required(),
+				MinItems(1).MaxItems(maxEvents).Unique().Required(),
 
 			// doc: standardwebhooks.com — the secret signs "<id>.<timestamp>.<body>"
 			// with HMAC-SHA256; the receiver needs the same value.

@@ -421,14 +421,6 @@ func (s *Service) GetTest(ctx context.Context, actor auth.Actor, tenantID, id uu
 	return t, fit, res, nil
 }
 
-// ListTests lists tests (any member).
-func (s *Service) ListTests(ctx context.Context, actor auth.Actor, tenantID uuid.UUID, q ListQuery) ([]Test, error) {
-	if err := s.member(ctx, actor, tenantID); err != nil {
-		return nil, err
-	}
-	return s.repo.Tests(ctx, tenantID, q)
-}
-
 // UpdateTest patches a test and re-validates (member+). Wizard steps
 // patch incrementally; the status follows the fit.
 func (s *Service) UpdateTest(ctx context.Context, actor auth.Actor, tenantID, id uuid.UUID, p TestPatch) (Test, Fit, Resolved, error) {
@@ -497,49 +489,6 @@ func (s *Service) UpdateTest(ctx context.Context, actor auth.Actor, tenantID, id
 	}
 	_ = s.audit.Record(ctx, audit.Entry{TenantID: &tenantID, Action: "test.update", Target: audit.Target{Kind: "test", ID: id.String(), Name: t.Name}}) //nolint:errcheck // audit never blocks
 	return s.GetTest(ctx, actor, tenantID, id)
-}
-
-// DeleteTest removes a test (runs keep their snapshots).
-func (s *Service) DeleteTest(ctx context.Context, actor auth.Actor, tenantID, id uuid.UUID) error {
-	if err := s.writer(ctx, actor, tenantID); err != nil {
-		return err
-	}
-	t, err := s.repo.TestByID(ctx, id)
-	if err != nil {
-		return err
-	}
-	if err := s.owned(tenantID, t.Entity, "test"); err != nil {
-		return err
-	}
-	if s.testUsers != nil {
-		usages, err := s.testUsers.UsingTest(ctx, id)
-		if err != nil {
-			return err
-		}
-		if len(usages) > 0 {
-			names := make([]string, 0, len(usages))
-			for _, u := range usages {
-				names = append(names, u.Kind+" "+u.Name)
-			}
-			return errs.Conflict("test is used by "+strings.Join(names, ", ")).Because("test_used_by", "names", strings.Join(names, ", "))
-		}
-	}
-	if err := s.repo.DeleteTest(ctx, id); err != nil {
-		return err
-	}
-	return s.audit.Record(ctx, audit.Entry{TenantID: &tenantID, Action: "test.delete", Target: audit.Target{Kind: "test", ID: id.String(), Name: t.Name}})
-}
-
-// CloneTest copies a test under a new name.
-func (s *Service) CloneTest(ctx context.Context, actor auth.Actor, tenantID, id uuid.UUID, name string) (Test, Fit, Resolved, error) {
-	src, _, _, err := s.GetTest(ctx, actor, tenantID, id)
-	if err != nil {
-		return Test{}, Fit{}, Resolved{}, err
-	}
-	if name == "" {
-		name = src.Name + " (copy)"
-	}
-	return s.CreateTest(ctx, actor, tenantID, EntityWrite{Name: name, Description: src.Description, Tags: src.Tags}, src.Spec)
 }
 
 // ValidateSpec is the live-form validation (any member).

@@ -1,20 +1,7 @@
-import type { components } from '@api/schema'
+import { runWaitReasonValues } from '@api/enums'
 import { i18n } from '@lib/i18n'
 import { afterAll, describe, expect, it } from 'vitest'
 import { queueText } from './queue'
-
-type Reason = components['schemas']['RunWaitReason']
-
-// Every wait reason of the contract reads as a sentence in both languages.
-const reasons: Reason[] = [
-  'pipelines',
-  'suite_slot',
-  'quota',
-  'quota_unknown',
-  'provider',
-  'suspended',
-  'subnets',
-]
 
 describe('queueText', () => {
   const initial = i18n.language
@@ -23,12 +10,10 @@ describe('queueText', () => {
   for (const lng of ['ru', 'en']) {
     it(`names every wait reason in ${lng}`, async () => {
       await i18n.changeLanguage(lng)
-      for (const r of reasons) {
+      for (const r of runWaitReasonValues) {
         const text = queueText({
           waiting_for: r,
           position: 1,
-          live: 3,
-          limit: 3,
           quota: 'compute.ssdDisks.size',
           unit: 'bytes',
           need: 1e12,

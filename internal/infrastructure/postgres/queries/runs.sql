@@ -28,6 +28,8 @@ WHERE tenant_id = @tenant_id AND deleted_at IS NULL
   AND (COALESCE(cardinality(@profiles::text[]), 0) = 0 OR summary->'provider_profile'->>'id' = ANY(@profiles::text[]))
   AND (COALESCE(cardinality(@triggers::text[]), 0) = 0 OR trigger = ANY(@triggers::text[]))
   AND (@test_id::text = '' OR test_id::text = @test_id::text)
+  AND (@pack_test::text = '' OR snapshot->'pack'->>'test' = @pack_test::text)
+  AND (@created_before::timestamptz <= '1970-01-02'::timestamptz OR created_at < @created_before::timestamptz)
   AND (@suite_run_id::text = '' OR suite_run_id::text = @suite_run_id::text)
   AND (@preset_id::text = '' OR snapshot->'pack'->>'preset_id' = @preset_id::text)
   AND (@matrix_run_id::text = '' OR EXISTS (
@@ -155,39 +157,10 @@ UPDATE runs SET runtime_state = @runtime_state, last_event_id = GREATEST(last_ev
 -- name: SetRunResult :exec
 UPDATE runs SET result = @result, summary = @summary, tps = @tps, updated_at = now() WHERE id = @id;
 
--- name: RunsWithoutQPSSeries :many
--- Finished runs with a result whose throughput series was never stored (backfill).
-SELECT id, tenant_id, name, status, phase, status_reason, trigger, suite_run_id, cell_id, schedule_id, parent_run_id, test_id, test_name, author_id,
-       snapshot, run_spec, summary, result, runtime_state, last_event_id, rating_tenant, rating_global, keep, keep_until, stand_kept, notes, labels,
-       graphene_namespace, graphene_run_id, pipeline_revision, tps, duration_seconds, created_at, started_at, finished_at, updated_at, deleted_at, admitted_at, queue
-FROM runs
-WHERE deleted_at IS NULL AND status IN ('completed', 'failed', 'cancelled') AND result IS NOT NULL AND NOT (summary ? 'qps_series')
-ORDER BY finished_at DESC NULLS LAST
-LIMIT @lim;
-
--- name: RunsWithStaleHeadline :many
--- Finished runs with a result whose headline an older derivation produced (backfill).
-SELECT id, tenant_id, name, status, phase, status_reason, trigger, suite_run_id, cell_id, schedule_id, parent_run_id, test_id, test_name, author_id,
-       snapshot, run_spec, summary, result, runtime_state, last_event_id, rating_tenant, rating_global, keep, keep_until, stand_kept, notes, labels,
-       graphene_namespace, graphene_run_id, pipeline_revision, tps, duration_seconds, created_at, started_at, finished_at, updated_at, deleted_at, admitted_at, queue
-FROM runs
-WHERE deleted_at IS NULL AND status IN ('completed', 'failed', 'cancelled') AND result IS NOT NULL
-  AND coalesce((summary->>'headline_rev')::int, 0) < @rev::int
-ORDER BY finished_at DESC NULLS LAST
-LIMIT @lim;
-
--- name: SetRunHeadline :exec
--- A derived field: updated_at stays, the run did not change.
-UPDATE runs SET summary = jsonb_set(jsonb_set(summary, '{headline}', @headline::jsonb), '{headline_rev}', to_jsonb(@rev::int)) WHERE id = @id;
-
 -- name: SetRunNativeProgress :exec
 -- stroppy's own workload progress sampled while the run is live; a derived
 -- field, updated_at stays.
 UPDATE runs SET summary = jsonb_set(summary, '{native_progress}', @progress::jsonb) WHERE id = @id;
-
--- name: SetRunQPSSeries :exec
--- A derived field: updated_at stays, the run did not change.
-UPDATE runs SET summary = jsonb_set(summary, '{qps_series}', @series::jsonb) WHERE id = @id;
 
 -- name: SetRunKeep :exec
 UPDATE runs SET stand_kept = @stand_kept, keep_until = @keep_until, updated_at = now() WHERE id = @id;
@@ -329,21 +302,21 @@ ORDER BY test_id, created_at DESC;
 UPDATE runs SET deleted_at = now(), updated_at = now() WHERE tenant_id = @tenant_id AND deleted_at IS NULL;
 
 -- name: QueuedRuns :many
--- Every run still waiting for the queue, oldest first per tenant.
+-- Every package run waiting for the queue, oldest first per tenant.
 SELECT id, tenant_id, name, status, phase, status_reason, trigger, suite_run_id, cell_id, schedule_id, parent_run_id, test_id, test_name, author_id,
        snapshot, run_spec, summary, result, runtime_state, last_event_id, rating_tenant, rating_global, keep, keep_until, stand_kept, notes, labels,
        graphene_namespace, graphene_run_id, pipeline_revision, tps, duration_seconds, created_at, started_at, finished_at, updated_at, deleted_at, admitted_at, queue
-FROM runs WHERE deleted_at IS NULL AND status = 'pending' AND admitted_at IS NULL ORDER BY tenant_id, created_at, id;
+FROM runs WHERE deleted_at IS NULL AND suite_run_id IS NULL AND snapshot ? 'pack' AND status = 'pending' AND admitted_at IS NULL ORDER BY tenant_id, created_at, id;
 
 -- name: QueuedRunsOfTenant :many
 SELECT id, tenant_id, name, status, phase, status_reason, trigger, suite_run_id, cell_id, schedule_id, parent_run_id, test_id, test_name, author_id,
        snapshot, run_spec, summary, result, runtime_state, last_event_id, rating_tenant, rating_global, keep, keep_until, stand_kept, notes, labels,
        graphene_namespace, graphene_run_id, pipeline_revision, tps, duration_seconds, created_at, started_at, finished_at, updated_at, deleted_at, admitted_at, queue
-FROM runs WHERE tenant_id = @tenant_id AND deleted_at IS NULL AND status = 'pending' AND admitted_at IS NULL ORDER BY created_at, id;
+FROM runs WHERE tenant_id = @tenant_id AND deleted_at IS NULL AND suite_run_id IS NULL AND snapshot ? 'pack' AND status = 'pending' AND admitted_at IS NULL ORDER BY created_at, id;
 
 -- name: AdmitRun :execrows
 UPDATE runs SET admitted_at = now(), queue = '{}'::jsonb, updated_at = now()
-WHERE id = @id AND status = 'pending' AND admitted_at IS NULL AND deleted_at IS NULL;
+WHERE id = @id AND suite_run_id IS NULL AND snapshot ? 'pack' AND status = 'pending' AND admitted_at IS NULL AND deleted_at IS NULL;
 
 -- name: SetRunQueue :exec
 UPDATE runs SET queue = @queue WHERE id = @id AND admitted_at IS NULL;
@@ -384,19 +357,3 @@ ORDER BY r.admitted_at, r.id;
 -- admits, before the run is handed to Graphene.
 UPDATE runs SET run_spec = @run_spec, pipeline_revision = @pipeline_revision, updated_at = now()
 WHERE id = @id AND status = 'pending' AND deleted_at IS NULL;
-
--- name: LiveCellCounts :many
--- Admitted, unfinished cells per suite run of a tenant.
-SELECT suite_run_id::uuid AS suite_run_id, count(*)::int AS n FROM runs
-WHERE tenant_id = @tenant_id AND deleted_at IS NULL AND admitted_at IS NOT NULL AND suite_run_id IS NOT NULL
-  AND status IN ('pending', 'running', 'cancelling')
-GROUP BY suite_run_id;
-
--- name: RunsWithoutTopology :many
--- Runs stored before the topology shape (backfill).
-SELECT id, snapshot FROM runs WHERE NOT (summary ? 'topology') ORDER BY created_at LIMIT @lim;
-
--- name: SetRunTopology :exec
-UPDATE runs SET summary = jsonb_set(summary, '{topology}', @topology::jsonb),
-                snapshot = jsonb_set(snapshot, '{topology}', @topology::jsonb)
-WHERE id = @id;

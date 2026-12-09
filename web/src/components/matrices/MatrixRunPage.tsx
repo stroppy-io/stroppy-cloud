@@ -7,15 +7,19 @@ import { Page } from '@app/Page'
 import { PageHeader } from '@app/PageHeader'
 import { toast } from '@app/Toaster'
 import { KeyValueList } from '@components/KeyValueList'
+import { ShareModal } from '@components/ShareModal'
 import { Button, Stack, Text, Tooltip } from '@grafana/ui'
+import { matrixSubmissionCounts } from '@helpers/matrix-submission'
+import { isTerminal } from '@helpers/run-status'
 import { formatDateTime } from '@helpers/time'
+import { usePackRows } from '@hooks/usePackRows'
 import { useTenant } from '@hooks/useTenant'
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { type ReactElement, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { type CellRun, MatrixCells } from './MatrixCells'
-import { cellCounts, outcomeOf } from './matrix-model'
+import { cellCounts, matrixRenderRuns } from './matrix-model'
 
 // One launch of a matrix: every cell it submitted, with the run it made or
 // the reason it could not start, and how that run went. The runs themselves
@@ -25,10 +29,22 @@ export function MatrixRunPage({ slug, id }: { slug: string; id: string }) {
   const navigate = useNavigate()
   const client = useQueryClient()
   const { can } = useTenant()
+  const [sharing, setSharing] = useState(false)
   const [retryKey, setRetryKey] = useState(() => crypto.randomUUID())
   const run = useQuery(presetQueries.matrixRun(slug, id))
-  const runs = useInfiniteQuery(
-    runQueries.list(slug, { matrix_run_id: id, limit: 200, sort: 'created_at' })
+  const hasLiveCells = (pages: readonly { data: readonly CellRun[] }[]) =>
+    pages.some((page) => page.data.some((row) => !isTerminal(row.status)))
+  const runs = useInfiniteQuery({
+    ...runQueries.list(slug, { matrix_run_id: id, limit: 200, sort: 'created_at' }),
+    refetchInterval: (query) => (hasLiveCells(query.state.data?.pages ?? []) ? 5000 : false),
+  })
+  const summary = useQuery({
+    ...presetQueries.matrixRunSummary(slug, id),
+    refetchInterval: hasLiveCells(runs.data?.pages ?? []) ? 5000 : false,
+  })
+  const comparisons = useMemo(
+    () => new Map(summary.data?.cells.map((cell) => [cell.index, cell])),
+    [summary.data]
   )
   const statusOf = useMemo(() => {
     const statuses = new Map<string, CellRun>()
@@ -37,6 +53,14 @@ export function MatrixRunPage({ slug, id }: { slug: string; id: string }) {
     }
     return statuses
   }, [runs.data])
+  const cells = run.data?.cells
+  const packageRuns = useMemo(() => matrixRenderRuns(cells ?? [], statusOf), [cells, statusOf])
+  const packRows = usePackRows(
+    { slug },
+    packageRuns,
+    packageRuns.some((row) => !isTerminal(row.status)),
+    false
+  )
 
   const reread = async () => {
     await Promise.all([client.invalidateQueries({ queryKey: keys.t(slug) }), run.refetch()])
@@ -72,7 +96,7 @@ export function MatrixRunPage({ slug, id }: { slug: string; id: string }) {
   }
 
   const submission: MatrixRun = run.data
-  const launched = submission.cells.filter((cell) => outcomeOf(cell).kind === 'ready')
+  const { launched, refused } = matrixSubmissionCounts(submission.cells)
   const { live, toRetry } = cellCounts(submission.cells, (runID) => statusOf.get(runID)?.status)
   const openRuns = (
     <Button
@@ -86,7 +110,7 @@ export function MatrixRunPage({ slug, id }: { slug: string; id: string }) {
         })
       }
     >
-      {t('matrices.run.openRuns', { count: launched.length })}
+      {t('matrices.run.openRuns', { count: launched })}
     </Button>
   )
 
@@ -122,6 +146,11 @@ export function MatrixRunPage({ slug, id }: { slug: string; id: string }) {
                 </Action>
               </>
             )}
+            {can('run') && (
+              <Button variant="secondary" icon="share-alt" onClick={() => setSharing(true)}>
+                {t('common.actions.share')}
+              </Button>
+            )}
             {openRuns}
           </Stack>
         }
@@ -139,15 +168,36 @@ export function MatrixRunPage({ slug, id }: { slug: string; id: string }) {
             },
             { label: t('matrices.list.launchedAt'), value: formatDateTime(submission.created_at) },
             { label: t('matrices.list.cells'), value: String(submission.cells.length) },
-            { label: t('matrices.run.launched'), value: String(launched.length) },
-            {
-              label: t('matrices.list.refused'),
-              value: String(submission.cells.length - launched.length),
-            },
+            { label: t('matrices.run.launched'), value: String(launched) },
+            { label: t('matrices.list.refused'), value: String(refused) },
           ]}
         />
-        <MatrixCells slug={slug} cells={submission.cells} runs={statusOf} />
+        {summary.error ? (
+          <ErrorState error={summary.error} onRetry={() => void summary.refetch()} compact />
+        ) : summary.data?.previous_id ? (
+          <AppLink to="/t/$slug/matrix-runs/$id" params={{ slug, id: summary.data.previous_id }}>
+            {t('matrices.run.previous')}
+          </AppLink>
+        ) : summary.data ? (
+          <Text color="secondary">{t('matrices.run.noPrevious')}</Text>
+        ) : null}
+        <MatrixCells
+          slug={slug}
+          cells={submission.cells}
+          runs={statusOf}
+          packRows={packRows}
+          comparisons={comparisons}
+        />
       </Stack>
+      {sharing && (
+        <ShareModal
+          isOpen
+          configs={false}
+          defaultTitle={submission.name}
+          onClose={() => setSharing(false)}
+          onCreate={(body) => presetMutations.shareMatrixRun(slug, id, body)}
+        />
+      )}
     </Page>
   )
 }

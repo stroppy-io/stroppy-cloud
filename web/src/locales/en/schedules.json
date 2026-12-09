@@ -51,8 +51,7 @@
     "delete": "Delete",
     "save": "Save schedule",
     "create": "Create schedule",
-    "openTest": "Open test",
-    "openSuite": "Open suite"
+    "openTarget": "Open target"
   },
   "toasts": {
     "created": "Schedule created",
@@ -91,7 +90,7 @@
     "enabled": "Enabled",
     "enabledHint": "Pausing keeps the settings, and you can turn the schedule back on at any time.",
     "overrides": "Launch overrides",
-    "overridesHint": "Applied on top of the test or suite settings. An empty field keeps the target value.",
+    "overridesHint": "An empty field keeps the target settings.",
     "provider": "Provider profile",
     "providerPlaceholder": "Inherit from target",
     "sizesToggle": "Override sizes per role",
@@ -102,7 +101,7 @@
     "ratingGlobal": "Global rating",
     "errors": {
       "name": "Name is required (up to 120 characters)",
-      "target": "Pick a test or a suite",
+      "target": "Pick a launch target",
       "cron": "5 fields: minute hour day month weekday. E.g. 0 2 * * *",
       "timezone": "Pick a timezone from the list",
       "keep": "Use a duration like 30m or 2h"
@@ -139,7 +138,8 @@
     },
     "kind": {
       "run": "Run",
-      "suite_run": "Suite run"
+      "suite_run": "Suite run",
+      "matrix_run": "Matrix launch"
     },
     "empty": "No firings yet",
     "emptyHint": "Runs this schedule started show up here."

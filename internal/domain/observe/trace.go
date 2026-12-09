@@ -3,11 +3,13 @@ package observe
 import (
 	"context"
 	"encoding/json"
+	"io/fs"
 	"slices"
 	"sort"
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/google/uuid"
@@ -42,17 +44,32 @@ const (
 // TraceSpan is one span of the run's traces: what the span says about
 // itself, with the attributes of the allowlist and nothing else.
 type TraceSpan struct {
-	TraceID    string            `json:"trace_id"`
-	SpanID     string            `json:"span_id"`
-	ParentID   string            `json:"parent_id,omitempty"`
-	Service    string            `json:"service"`
-	Operation  string            `json:"operation"`
-	Kind       string            `json:"kind,omitempty"`
-	Start      time.Time         `json:"start"`
-	DurationMS float64           `json:"duration_ms"`
-	Attributes map[string]string `json:"attributes"`
-	Events     []TraceEvent      `json:"events"`
-	Failed     bool              `json:"failed"`
+	TraceID    string              `json:"trace_id"`
+	SpanID     string              `json:"span_id"`
+	ParentID   string              `json:"parent_id,omitempty"`
+	Service    string              `json:"service"`
+	Operation  string              `json:"operation"`
+	Kind       string              `json:"kind,omitempty"`
+	Start      time.Time           `json:"start"`
+	DurationMS float64             `json:"duration_ms"`
+	Attributes map[string]string   `json:"attributes"`
+	Events     []TraceEvent        `json:"events"`
+	Failed     bool                `json:"failed"`
+	Source     TraceSourcePosition `json:"source_position,omitzero"`
+}
+
+// TraceSourcePosition is the location supplied by this span, not a nearby event.
+type TraceSourcePosition struct {
+	File   string `json:"file"`
+	Line   int    `json:"line"`
+	Column int    `json:"column"`
+}
+
+func (p TraceSourcePosition) Valid() bool {
+	const maxSourcePathBytes = 1024
+
+	return p.Line > 0 && p.Column > 0 && len(p.File) <= maxSourcePathBytes && p.File != "." &&
+		fs.ValidPath(p.File) && !strings.ContainsAny(p.File, "\\:") && strings.IndexFunc(p.File, unicode.IsControl) < 0
 }
 
 // TraceEvent is a timed annotation of a span, with the same allowlist.
@@ -354,8 +371,44 @@ func spanOf(wire jaegerTrace, source *jaegerSpan) TraceSpan {
 
 	span.Kind, span.Failed, span.Attributes = spanAttributes(source.Tags)
 	span.Events = eventsOf(source.Logs)
+	span.Source = traceSourceOf(source.Tags)
 
 	return span
+}
+
+func traceSourceOf(tags []jaegerTag) TraceSourcePosition {
+	var source TraceSourcePosition
+
+	for _, tag := range tags {
+		switch tag.Key {
+		case "code.file.path":
+			switch file := tag.Value.(type) {
+			case string:
+				source.File = file
+			default:
+				return TraceSourcePosition{}
+			}
+		case "code.line.number":
+			source.Line = traceSourceCoordinate(tag.Value)
+		case "code.column.number":
+			source.Column = traceSourceCoordinate(tag.Value)
+		}
+	}
+
+	if !source.Valid() {
+		return TraceSourcePosition{}
+	}
+
+	return source
+}
+
+func traceSourceCoordinate(value any) int {
+	n, err := strconv.ParseInt(textOf(value), 10, 32)
+	if err != nil {
+		return 0
+	}
+
+	return int(n)
 }
 
 // spanAttributes reads a span's tags: its kind, its failure and the

@@ -8,7 +8,10 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/graphene-ci/pipeline/pkg/pipelinetest"
 	"github.com/stretchr/testify/require"
+
+	"github.com/stroppy-io/stroppy-cloud/internal/oas"
 )
 
 // standWire is a stand as the door sends it.
@@ -116,4 +119,49 @@ func TestIntegrationStands(t *testing.T) {
 	res := e.req(http.MethodDelete, "/api/v1/t/"+slug+"/stands/"+stand.ID.String(), nil, member)
 	require.Equal(t, http.StatusNoContent, res.Status, string(res.Body))
 	e.problem(e.req(http.MethodGet, "/api/v1/t/"+slug+"/stands/"+stand.ID.String(), nil, member), http.StatusNotFound, "not_found", "stand_not_found")
+}
+
+// seedMatrixWarning provides an enrolled agent record without opening an SSH connection.
+func seedMatrixWarning(t *testing.T, e *e2e, slug, token, profile, test, role string) {
+	t.Helper()
+
+	const stand = "matrix-lab"
+	base := "/api/v1/t/" + slug
+	e.want(e.req(http.MethodPost, base+"/stands", map[string]string{"name": stand}, token), http.StatusCreated, nil)
+
+	now := time.Now()
+	e.graphene.mu.Lock()
+	e.graphene.runs[slug+"/matrix-lab-fixture"] = &doorRun{
+		namespace: "t-" + slug, wall0: now, hold: -1,
+		rec: &simRecord{Start: now, Resources: []simResource{{
+			Resource: pipelinetest.Resource{
+				Ref: "agent/matrix-lab-agent", Owner: "stand/matrix-lab",
+				State: []byte(`{"agentConnected":true,"addresses":["192.0.2.1:42"],"facts":{"cpus":1}}`),
+			},
+			Origin: "stand/matrix-lab", Transferred: -1, Deleted: -1,
+		}}},
+	}
+	e.graphene.mu.Unlock()
+
+	var preset, matrix struct{ ID uuid.UUID }
+	e.want(e.req(http.MethodPost, base+"/presets", map[string]any{
+		"name": "Borrowed CPU fixture", "test": test, "provider_profile_id": profile,
+		"bind": map[string]any{"stands": map[string]any{
+			role: map[string]any{"stand": stand, "machines": []string{"matrix-lab-agent"}},
+		}},
+	}, token), http.StatusCreated, &preset)
+	e.want(e.req(http.MethodPost, base+"/matrices", map[string]any{
+		"name": "Borrowed CPU fixture", "presets": []uuid.UUID{preset.ID},
+	}, token), http.StatusCreated, &matrix)
+
+	var preview oas.PreviewMatrixOK
+	e.want(e.req(http.MethodPost, base+"/matrices/"+matrix.ID.String()+":preview", nil, token), http.StatusOK, &preview)
+	require.Len(t, preview.Cells, 1)
+	require.False(t, preview.Cells[0].Refusal.IsSet())
+	require.Len(t, preview.Cells[0].Warnings, 1)
+	warning := preview.Cells[0].Warnings[0]
+	require.Equal(t, role, warning.Role)
+	require.Equal(t, "matrix-lab-agent", warning.Machine)
+	require.Equal(t, 1, warning.ActualVcpu)
+	require.Greater(t, warning.NominalVcpu, 1)
 }

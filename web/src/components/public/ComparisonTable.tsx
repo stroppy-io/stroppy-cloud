@@ -11,9 +11,8 @@ import { css, cx } from '@emotion/css'
 import type { GrafanaTheme2 } from '@grafana/data'
 import { Badge, Text, useStyles2 } from '@grafana/ui'
 import { formatComparisonDelta } from '@helpers/comparison'
-import { dbLabel, formatDuration, formatMetric } from '@helpers/format'
+import { formatDuration, formatMetric } from '@helpers/format'
 import { formatDate } from '@helpers/time'
-import { topologyText } from '@helpers/topology'
 import { useTranslation } from 'react-i18next'
 
 const getStyles = (theme: GrafanaTheme2) => ({
@@ -25,13 +24,6 @@ const getStyles = (theme: GrafanaTheme2) => ({
     fontWeight: theme.typography.fontWeightRegular,
     whiteSpace: 'normal',
     marginTop: 2,
-  }),
-  group: css({
-    background: theme.colors.background.secondary,
-    color: theme.colors.text.secondary,
-    fontSize: theme.typography.bodySmall.fontSize,
-    textTransform: 'uppercase',
-    letterSpacing: 0.4,
   }),
   diff: css({ fontSize: theme.typography.bodySmall.fontSize, marginLeft: theme.spacing(0.5) }),
   better: css({ color: theme.colors.success.text }),
@@ -52,7 +44,6 @@ export function ComparisonTable({
   const { t } = useTranslation()
   const styles = useStyles2(getStyles)
   const rs = useReportStyles()
-  const groups = [...new Set(comparison.metrics.map((m) => m.group ?? ''))]
   const baseId = comparison.baseline_run_id ?? comparison.columns[0]?.run_id
   return (
     <ReportSection
@@ -75,14 +66,7 @@ export function ComparisonTable({
                 </div>
                 <div className={styles.colSub}>
                   {/* A package run is known by the test it pinned. */}
-                  {c.pack ? (
-                    c.pack.test
-                  ) : (
-                    <>
-                      {dbLabel(c.summary?.db_kind, c.summary?.db_version)} ·{' '}
-                      {topologyText(c.summary?.topology)}
-                    </>
-                  )}
+                  {c.pack?.test}
                   <br />
                   {formatDate(c.started_at)} · {formatDuration(c.duration)}{' '}
                   <StatusBadge status={c.status} iconOnly />
@@ -99,9 +83,7 @@ export function ComparisonTable({
           </tr>
         </thead>
         <tbody>
-          {groups.map((g) => (
-            <GroupRows key={g} group={g} comparison={comparison} baseId={baseId} />
-          ))}
+          <MeasureRows comparison={comparison} baseId={baseId} />
         </tbody>
       </SimpleTable>
 
@@ -162,28 +144,12 @@ export function ComparisonTable({
   )
 }
 
-function GroupRows({
-  group,
-  comparison,
-  baseId,
-}: {
-  group: string
-  comparison: Comparison
-  baseId?: string
-}) {
+function MeasureRows({ comparison, baseId }: { comparison: Comparison; baseId?: string }) {
   const { t } = useTranslation()
   const styles = useStyles2(getStyles)
-  const rows = comparison.metrics.filter((m) => (m.group ?? '') === group)
   return (
     <>
-      {group && (
-        <tr>
-          <td colSpan={comparison.columns.length + 1} className={styles.group}>
-            {group}
-          </td>
-        </tr>
-      )}
-      {rows.map((m) => (
+      {comparison.metrics.map((m) => (
         <tr key={m.key}>
           <td>
             {m.title ?? m.key}

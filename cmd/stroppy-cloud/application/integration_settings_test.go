@@ -174,7 +174,7 @@ func TestE2EWebhooks(t *testing.T) {
 			t.Fatal(err)
 		}
 		// An unsubscribed event creates no delivery.
-		if err := e.app.services.Webhooks.Publish(context.Background(), tn.ID, webhook.SuiteStarted, map[string]any{}); err != nil {
+		if err := e.app.services.Webhooks.Publish(context.Background(), tn.ID, webhook.RunStarted, map[string]any{}); err != nil {
 			t.Fatal(err)
 		}
 		if n := e.app.services.Dispatcher.Tick(context.Background()); n != 1 {

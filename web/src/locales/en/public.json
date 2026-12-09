@@ -5,6 +5,7 @@
   "kind": {
     "run": "Run report",
     "suite_run": "Suite run report",
+    "matrix_run": "Matrix run report",
     "comparison": "Comparison report"
   },
   "scope": {

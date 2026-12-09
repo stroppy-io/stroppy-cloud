@@ -33,18 +33,6 @@ func (h *Handler) GetPublicCatalog(_ context.Context) (*oas.PublicCatalog, error
 	return out, nil
 }
 
-// GetCatalogDatabases — kinds, versions, roles, topology templates.
-func (h *Handler) GetCatalogDatabases(ctx context.Context) (*oas.GetCatalogDatabasesOK, error) {
-	if _, err := actor(ctx); err != nil {
-		return nil, err
-	}
-	out := &oas.GetCatalogDatabasesOK{Data: make([]oas.CatalogDatabase, 0, len(h.deps.Catalog.Databases))}
-	for _, d := range h.deps.Catalog.Databases {
-		out.Data = append(out.Data, databaseOf(d))
-	}
-	return out, nil
-}
-
 // GetCatalogProviders — locations, platforms, disks, sizes.
 func (h *Handler) GetCatalogProviders(ctx context.Context) (*oas.GetCatalogProvidersOK, error) {
 	if _, err := actor(ctx); err != nil {
@@ -53,44 +41,6 @@ func (h *Handler) GetCatalogProviders(ctx context.Context) (*oas.GetCatalogProvi
 	out := &oas.GetCatalogProvidersOK{Data: make([]oas.CatalogProvider, 0, len(h.deps.Catalog.Providers))}
 	for _, p := range h.deps.Catalog.Providers {
 		out.Data = append(out.Data, providerOf(p))
-	}
-	return out, nil
-}
-
-// GetCatalogStroppy — builds and scripts (one version when asked).
-func (h *Handler) GetCatalogStroppy(ctx context.Context, params oas.GetCatalogStroppyParams) (*oas.StroppyCatalog, error) {
-	if _, err := actor(ctx); err != nil {
-		return nil, err
-	}
-	c := h.deps.Catalog.Stroppy
-	out := &oas.StroppyCatalog{Source: oas.NewOptStroppyCatalogSource(oas.StroppyCatalogSource(c.Source)), Versions: []oas.StroppyCatalogVersionsItem{}}
-	if v, ok := params.Version.Get(); ok && v != "" {
-		ver, found := h.deps.Catalog.StroppyVersion(v)
-		if !found {
-			return nil, errs.Newf(errs.CodeNotFound, "stroppy version %s not found", v).Because("stroppy_version_not_found", "version", v)
-		}
-		out.Versions = append(out.Versions, stroppyVersionOf(ver))
-		return out, nil
-	}
-	for _, ver := range c.Versions {
-		out.Versions = append(out.Versions, stroppyVersionOf(ver))
-	}
-	return out, nil
-}
-
-// GetCatalogMetrics — metric catalog, optionally per db kind.
-func (h *Handler) GetCatalogMetrics(ctx context.Context, params oas.GetCatalogMetricsParams) (*oas.GetCatalogMetricsOK, error) {
-	if _, err := actor(ctx); err != nil {
-		return nil, err
-	}
-	kind := catalog.DatabaseKind("")
-	if v, ok := params.DbKind.Get(); ok {
-		kind = catalog.DatabaseKind(v)
-	}
-	ms := h.deps.Catalog.MetricsFor(kind)
-	out := &oas.GetCatalogMetricsOK{Data: make([]oas.MetricDef, 0, len(ms))}
-	for _, m := range ms {
-		out.Data = append(out.Data, metricOf(m))
 	}
 	return out, nil
 }
@@ -169,52 +119,6 @@ func (h *Handler) RenderSchemaValue(ctx context.Context, req *oas.RenderSchemaVa
 
 var _ io.Reader = (*strings.Reader)(nil)
 
-func databaseOf(d catalog.Database) oas.CatalogDatabase {
-	out := oas.CatalogDatabase{
-		Kind: oas.DatabaseKind(d.Kind), Title: d.Title, ParamsSchema: d.ParamsSchema, Deployable: d.Deployable,
-		Versions: make([]oas.CatalogDatabaseVersionsItem, 0, len(d.Versions)), Roles: make([]oas.CatalogDatabaseRolesItem, 0, len(d.Roles)),
-		Topologies: make([]oas.CatalogDatabaseTopologiesItem, 0, len(d.Topologies)), Protocols: make([]oas.Protocol, 0, len(d.Protocols)),
-	}
-	if d.Description != "" {
-		out.Description = oas.NewOptString(d.Description)
-	}
-	for _, v := range d.Versions {
-		item := oas.CatalogDatabaseVersionsItem{Version: v.Version}
-		if v.Image != "" {
-			item.Image = oas.NewOptString(v.Image)
-		}
-		if v.Default {
-			item.Default = oas.NewOptBool(true)
-		}
-		if v.Deprecated {
-			item.Deprecated = oas.NewOptBool(true)
-		}
-		out.Versions = append(out.Versions, item)
-	}
-	for _, r := range d.Roles {
-		item := oas.CatalogDatabaseRolesItem{Role: oas.TopologyRole(r.Role), Title: r.Title, ConfigSchemas: r.ConfigSchemas}
-		if item.ConfigSchemas == nil {
-			item.ConfigSchemas = []string{}
-		}
-		if r.Engine != "" {
-			item.Engine = oas.NewOptString(r.Engine)
-		}
-		out.Roles = append(out.Roles, item)
-	}
-	for _, t := range d.Topologies {
-		raw, _ := json.Marshal(t.Params) //nolint:errcheck // map always marshals
-		item := oas.CatalogDatabaseTopologiesItem{ID: t.ID, Title: t.Title, Params: schemaValueOf(raw)}
-		if t.Description != "" {
-			item.Description = oas.NewOptString(t.Description)
-		}
-		out.Topologies = append(out.Topologies, item)
-	}
-	for _, p := range d.Protocols {
-		out.Protocols = append(out.Protocols, oas.Protocol(p))
-	}
-	return out
-}
-
 func providerOf(p catalog.Provider) oas.CatalogProvider {
 	out := oas.CatalogProvider{
 		Kind: oas.ProviderKind(p.Kind), Title: p.Title,
@@ -244,65 +148,6 @@ func providerOf(p catalog.Provider) oas.CatalogProvider {
 	}
 	for _, i := range p.Images {
 		out.Images = append(out.Images, oas.CatalogProviderImagesItem{ID: i.ID, Os: i.OS})
-	}
-	return out
-}
-
-func stroppyVersionOf(v catalog.StroppyVersion) oas.StroppyCatalogVersionsItem {
-	out := oas.StroppyCatalogVersionsItem{
-		Version: v.Version, Image: v.Image, Default: oas.NewOptBool(v.Default), Deprecated: oas.NewOptBool(v.Deprecated), Baseline: oas.NewOptBool(v.Baseline),
-		Protocols: make([]oas.Protocol, 0, len(v.Protocols)), Scripts: make([]oas.StroppyScript, 0, len(v.Scripts)),
-	}
-	for _, p := range v.Protocols {
-		out.Protocols = append(out.Protocols, oas.Protocol(p))
-	}
-	for _, s := range v.Scripts {
-		script := oas.StroppyScript{ID: s.ID, Title: s.Title, Protocols: []oas.Protocol{}, Steps: []oas.StroppyScriptStepsItem{}, Params: []oas.StroppyParam{}}
-		if s.Description != "" {
-			script.Description = oas.NewOptString(s.Description)
-		}
-		if s.RatingMetric != "" {
-			script.RatingMetric = oas.NewOptMetricKey(oas.MetricKey(s.RatingMetric))
-		}
-		for _, p := range s.Protocols {
-			script.Protocols = append(script.Protocols, oas.Protocol(p))
-		}
-		for _, st := range s.Steps {
-			item := oas.StroppyScriptStepsItem{ID: st.ID}
-			if st.Title != "" {
-				item.Title = oas.NewOptString(st.Title)
-			}
-			if st.Description != "" {
-				item.Description = oas.NewOptString(st.Description)
-			}
-			if st.Phase != "" {
-				item.Phase = oas.NewOptStroppyScriptStepsItemPhase(oas.StroppyScriptStepsItemPhase(st.Phase))
-			}
-			item.Modes = st.Modes
-			script.Steps = append(script.Steps, item)
-		}
-		for _, p := range s.Params {
-			item := oas.StroppyParam{Name: p.Name, Config: p.Config, Type: oas.StroppyParamType(p.Type)}
-			if p.Scope != "" {
-				item.Scope = oas.NewOptStroppyParamScope(oas.StroppyParamScope(p.Scope))
-			}
-			if p.Description != "" {
-				item.Description = oas.NewOptString(p.Description)
-			}
-			if p.Default != nil {
-				if raw, err := json.Marshal(p.Default); err == nil {
-					item.Default = jx.Raw(raw)
-				}
-			}
-			if p.DefaultDescription != "" {
-				item.DefaultDescription = oas.NewOptString(p.DefaultDescription)
-			}
-			if p.Env != "" {
-				item.Env = oas.NewOptString(p.Env)
-			}
-			script.Params = append(script.Params, item)
-		}
-		out.Scripts = append(out.Scripts, script)
 	}
 	return out
 }

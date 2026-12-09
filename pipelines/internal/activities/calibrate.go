@@ -15,6 +15,7 @@ import (
 	agentflow "github.com/graphene-ci/pipeline/pkg/flow/agent"
 	"github.com/graphene-ci/pipeline/pkg/workerapi"
 
+	"github.com/stroppy-io/stroppy-cloud/pipelines/agentfacts"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/spec"
 )
 
@@ -30,7 +31,6 @@ const (
 const (
 	hostNetwork    = "host"
 	bitsPerGigabit = 1e9
-	bytesPerGB     = 1 << 30
 )
 
 // calibDir is where the calibration writes when the stand gives no data
@@ -189,15 +189,5 @@ func ReadMachineFacts(ctx context.Context, open BlobReader, req FactsRequest) (s
 		return spec.MachineFacts{}, fmt.Errorf("machine facts: %w", err)
 	}
 
-	out := spec.MachineFacts{
-		VCPU: facts.Cpus, RAMGB: float64(facts.MemoryBytes) / bytesPerGB, Kernel: facts.KernelRelease,
-		SystemVendor: facts.SystemVendor, Virtualized: facts.Virtualized,
-	}
-	if facts.CPU != nil {
-		out.Model, out.Vendor = facts.CPU.ModelName, facts.CPU.VendorId
-		out.Sockets, out.CoresPerSocket = int(facts.CPU.Sockets), int(facts.CPU.CoresPerSocket)
-		out.ThreadsPerCore, out.NUMANodes = int(facts.CPU.ThreadsPerCore), int(facts.CPU.NumaNodes)
-	}
-
-	return out, nil
+	return agentfacts.FromAgent(&facts), nil
 }

@@ -1,5 +1,4 @@
 import { api, unwrap } from '@api/client'
-import type { Example } from '@api/types'
 import { queryOptions } from '@tanstack/react-query'
 import { keys } from './keys'
 
@@ -13,34 +12,10 @@ export const catalogQueries = {
       queryFn: () => unwrap(api.GET('/api/v1/public/catalog')),
       ...forever,
     }),
-  databases: () =>
-    queryOptions({
-      queryKey: [...keys.catalog(), 'databases'],
-      queryFn: () => unwrap(api.GET('/api/v1/catalog/databases')),
-      ...forever,
-    }),
   providers: () =>
     queryOptions({
       queryKey: [...keys.catalog(), 'providers'],
       queryFn: () => unwrap(api.GET('/api/v1/catalog/providers')),
-      ...forever,
-    }),
-  stroppy: () =>
-    queryOptions({
-      queryKey: [...keys.catalog(), 'stroppy'],
-      queryFn: () => unwrap(api.GET('/api/v1/catalog/stroppy')),
-      ...forever,
-    }),
-  metrics: () =>
-    queryOptions({
-      queryKey: [...keys.catalog(), 'metrics'],
-      queryFn: () => unwrap(api.GET('/api/v1/catalog/metrics')),
-      ...forever,
-    }),
-  examples: (q: { db_kind?: Example['db_kind'] } = {}) =>
-    queryOptions({
-      queryKey: [...keys.catalog(), 'examples', q],
-      queryFn: () => unwrap(api.GET('/api/v1/catalog/examples', { params: { query: q } })),
       ...forever,
     }),
   schemas: (namespace?: string) =>

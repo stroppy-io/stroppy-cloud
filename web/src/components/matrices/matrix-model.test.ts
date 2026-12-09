@@ -8,6 +8,8 @@ import {
   emptyMatrix,
   formValuesOf,
   matrixBody,
+  matrixRenderRuns,
+  matrixStepTotal,
   outcomeOf,
   parseAxisValue,
   textOfValue,
@@ -97,6 +99,41 @@ describe('a matrix body', () => {
     expect(cellCount(stored)).toBe(6)
     expect(axisSummary(stored)).toBe('warehouses: 10, 20, 30 · version: 17')
     expect(axisSummary({ name: 'x', presets: [], axes: [] })).toBe('')
+  })
+})
+
+describe('declarative matrix rows', () => {
+  it('renders only current, observed package runs in matrix cell order', () => {
+    const pack = { test: 'org/test@0.1.0/sample', closure_sha256: 'pinned' }
+    const first = { id: 'first', pack }
+    const second = { id: 'second', pack }
+    const runs = new Map([
+      ['previous-attempt', { id: 'previous-attempt', pack }],
+      [second.id, second],
+      ['refused-run', { id: 'refused-run', pack }],
+      [first.id, first],
+    ])
+    const cells: MatrixCell[] = [
+      { index: 0, preset_id: 'p', inputs: {}, run_id: first.id },
+      { index: 1, preset_id: 'p', inputs: {}, run_id: 'refused-run', refusal: 'forbidden' },
+      { index: 2, preset_id: 'p', inputs: {}, run_id: 'not-observed' },
+      { index: 3, preset_id: 'p', inputs: {}, run_id: second.id },
+    ]
+    expect(matrixRenderRuns(cells, runs)).toEqual([first, second])
+  })
+})
+
+describe('planned matrix work', () => {
+  const cell = { index: 0, preset_id: 'p', inputs: {}, expected_ms: 1000 }
+
+  it('adds step time without assuming parallelism', () => {
+    expect(matrixStepTotal([cell, { ...cell, index: 1, expected_ms: 3000 }])).toBe(4000)
+  })
+
+  it('does not report a total when a cell has no estimate or cannot start', () => {
+    expect(matrixStepTotal([])).toBeUndefined()
+    expect(matrixStepTotal([cell, { ...cell, expected_ms: undefined }])).toBeUndefined()
+    expect(matrixStepTotal([cell, { ...cell, refusal: 'pack_start_refused' }])).toBeUndefined()
   })
 })
 

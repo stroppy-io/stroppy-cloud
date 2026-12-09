@@ -64,8 +64,9 @@ func (c *wsClient) next(d time.Duration, typ, subID string) ws.Frame {
 }
 
 func TestE2EWebSocket(t *testing.T) {
-	e := e2eServer(t)
-	base, tok, testID, tn := runFixture(t, e)
+	e, tok, tenantSlug, _ := publishedPackFixture(t)
+	base := "/api/v1/t/" + tenantSlug
+	profileID := e.yandexProfile(tok, tenantSlug)
 
 	t.Run("rejects missing and bad tokens", func(t *testing.T) {
 		r := e.req(http.MethodGet, "/api/v1/ws", nil, "")
@@ -78,10 +79,12 @@ func TestE2EWebSocket(t *testing.T) {
 		}
 	})
 
-	// The pipeline pauses right after its first phase started.
-	e.graphene.hold("phase.started")
+	// The pipeline pauses at the first step of the package.
+	e.graphene.hold("step.started")
 	var launched runView
-	e.want(e.req(http.MethodPost, base+"/tests/"+testID+":launch", map[string]any{"name": "live"}, tok), http.StatusCreated, &launched)
+	e.want(e.req(http.MethodPost, base+"/runs", map[string]any{
+		"test": tenantSlug + "/x@0.1.0/x", "provider_profile_id": profileID,
+	}, tok), http.StatusCreated, &launched)
 	e.graphene.hold("")
 
 	t.Run("overview and events follow the projection", func(t *testing.T) {
@@ -108,7 +111,7 @@ func TestE2EWebSocket(t *testing.T) {
 			switch f.SubID {
 			case "ov":
 				_ = json.Unmarshal(f.Payload, &ov)
-				if ov.Status == "running" && ov.Phase == "provisioning" {
+				if ov.Status == "running" && ov.Phase == "workload" {
 					sawRunning = true
 				}
 			case "ev":
@@ -130,15 +133,6 @@ func TestE2EWebSocket(t *testing.T) {
 		c.send(ws.Frame{Type: "unsubscribe", SubID: "ev"})
 		c.send(ws.Frame{Type: "ping", SubID: "p"})
 		c.next(5*time.Second, "pong", "p")
-
-		e.graphene.release(launched.ID)
-		for {
-			f := c.next(10*time.Second, "event", "ov")
-			_ = json.Unmarshal(f.Payload, &ov)
-			if ov.Status == "completed" {
-				break
-			}
-		}
 	})
 
 	t.Run("agent.pty is a two-way terminal", func(t *testing.T) {
@@ -184,11 +178,21 @@ func TestE2EWebSocket(t *testing.T) {
 		if f := c.next(5*time.Second, "error", "sh"); !strings.Contains(string(f.Payload), "not_found") {
 			t.Fatalf("input after close %s", f.Payload)
 		}
+		c.send(ws.Frame{Type: "subscribe", SubID: "bad", Topic: "agent.pty/" + launched.ID + "/no-such-machine"})
+		errFrame := c.next(5*time.Second, "error", "bad")
+		if !strings.Contains(string(errFrame.Payload), "not_found") {
+			t.Fatalf("pty error %s", errFrame.Payload)
+		}
 	})
 
-	t.Run("tenant.runs, suite_run, access and unknown topics", func(t *testing.T) {
+	e.graphene.release(launched.ID)
+	if r := finishRun(t, e, base, tok, launched.ID); r.Status != "completed" {
+		t.Fatalf("run after releasing the live stand: %s", r.Status)
+	}
+
+	t.Run("tenant.runs, access and unknown topics", func(t *testing.T) {
 		c := dialWS(t, e, tok)
-		c.send(ws.Frame{Type: "subscribe", SubID: "tr", Topic: "tenant.runs/" + tn.Slug})
+		c.send(ws.Frame{Type: "subscribe", SubID: "tr", Topic: "tenant.runs/" + tenantSlug})
 		f := c.next(5*time.Second, "event", "tr")
 		var list struct {
 			Data []map[string]any `json:"data"`
@@ -197,13 +201,8 @@ func TestE2EWebSocket(t *testing.T) {
 		if len(list.Data) != 0 {
 			t.Fatalf("live list %+v", list)
 		}
-		c.send(ws.Frame{Type: "subscribe", SubID: "bad", Topic: "agent.pty/" + launched.ID + "/no-such-machine"})
-		errFrame := c.next(5*time.Second, "error", "bad")
-		if !strings.Contains(string(errFrame.Payload), "not_found") {
-			t.Fatalf("pty error %s", errFrame.Payload)
-		}
 		c.send(ws.Frame{Type: "subscribe", SubID: "nope", Topic: "run.overview/00000000-0000-0000-0000-000000000000"})
-		errFrame = c.next(5*time.Second, "error", "nope")
+		errFrame := c.next(5*time.Second, "error", "nope")
 		if !strings.Contains(string(errFrame.Payload), "not_found") {
 			t.Fatalf("missing run error %s", errFrame.Payload)
 		}

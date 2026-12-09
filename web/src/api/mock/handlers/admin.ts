@@ -329,7 +329,6 @@ route('PATCH', '/api/v1/admin/settings', ({ store, body }) => {
   if (b.tenant_creation !== undefined) s.tenant_creation = b.tenant_creation
   if (b.public_rating_enabled !== undefined) s.public_rating_enabled = b.public_rating_enabled
   if (b.examples_enabled !== undefined) s.examples_enabled = b.examples_enabled
-  if (b.stroppy_catalog !== undefined) s.stroppy_catalog = b.stroppy_catalog
   s.updated_at = iso()
   s.updated_by = { id: store.me.id, display_name: store.me.display_name }
   store.system = s

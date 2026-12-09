@@ -76,7 +76,7 @@ export function PublicHeader({ token, snapshot }: { token: string; snapshot?: Sh
   const exp = useMutation({
     mutationFn: (format: ExportFormat) => publicMutations.export(token, format),
     onSuccess: ({ text, mime }, format) => {
-      const base = (snapshot?.title ?? snapshot?.run?.name ?? snapshot?.suite_run?.name ?? token)
+      const base = (snapshot?.title ?? snapshot?.run?.name ?? snapshot?.matrix_run?.name ?? token)
         .replace(/[^\w\d-]+/g, '-')
         .replace(/^-+|-+$/g, '')
         .toLowerCase()

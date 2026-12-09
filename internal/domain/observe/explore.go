@@ -48,10 +48,11 @@ type MetricKind string
 const (
 	KindCounter MetricKind = "counter"
 	KindGauge   MetricKind = "gauge"
+	KindUnknown MetricKind = "unknown"
 )
 
 // MetricKinds lists every kind.
-var MetricKinds = []MetricKind{KindCounter, KindGauge}
+func MetricKinds() []MetricKind { return []MetricKind{KindCounter, KindGauge, KindUnknown} }
 
 // MetricName is one stored name and where its series are.
 type MetricName struct {
@@ -218,10 +219,14 @@ func (s *Service) sharedWindow(ctx context.Context, shares SharedRuns, token str
 	return r, Window{Start: start, End: end}, nil
 }
 
-// kindsOf tells counters by their data over the window: a series that never
-// went down and moved more than twice is counting. The store keeps no
-// metric type, and exporters name counters without _total.
+// kindsOf preserves the legacy explorer's inference for exporters that name
+// counters without _total. The store does not report metric types, and a
+// monotonically increasing package gauge is not evidence of a counter.
 func (s *Service) kindsOf(ctx context.Context, r run.Run, w Window, selector string) map[string]MetricKind {
+	if r.Snapshot.Pack != nil {
+		return nil
+	}
+
 	span := int(w.End.Sub(w.Start).Seconds())
 	if span < 60 {
 		span = 60
@@ -256,6 +261,18 @@ func (s *Service) kindsOf(ctx context.Context, r run.Run, w Window, selector str
 	return kinds
 }
 
+func observedMetricKind(name string, kinds map[string]MetricKind) MetricKind {
+	if kinds == nil {
+		return KindUnknown
+	}
+
+	if kind, known := kinds[name]; known {
+		return kind
+	}
+
+	return KindOf(name)
+}
+
 func (s *Service) namesOf(ctx context.Context, r run.Run, w Window) ([]MetricName, Window, error) {
 	// A range query at a coarse step: every name present at some point of
 	// the window shows up (an instant query sees only one moment).
@@ -283,11 +300,10 @@ func (s *Service) namesOf(ctx context.Context, r run.Run, w Window) ([]MetricNam
 		}
 		a, ok := byName[name]
 		if !ok {
-			kind, known := kinds[name]
-			if !known {
-				kind = KindOf(name)
+			a = &acc{
+				MetricName: MetricName{Name: name, Kind: observedMetricKind(name, kinds), Origin: originOf(name, g.labels)},
+				machines:   map[string]bool{}, roles: map[string]bool{}, containers: map[string]bool{},
 			}
-			a = &acc{MetricName: MetricName{Name: name, Kind: kind, Origin: originOf(name, g.labels)}, machines: map[string]bool{}, roles: map[string]bool{}, containers: map[string]bool{}}
 			byName[name] = a
 		}
 		// A name the agent shares with an exporter (go_*, process_*) reads as
@@ -410,11 +426,9 @@ func (s *Service) seriesOf(ctx context.Context, r run.Run, w Window, q SeriesQue
 	fn := q.Fn
 	if fn == "" {
 		fn = "value"
-		kind, known := s.kindsOf(ctx, r, w, fmt.Sprintf("{__name__=%q}", name))[name]
-		if !known {
-			kind = KindOf(name)
-		}
-		if kind == KindCounter {
+
+		kinds := s.kindsOf(ctx, r, w, fmt.Sprintf("{__name__=%q}", name))
+		if observedMetricKind(name, kinds) == KindCounter {
 			fn = "rate"
 		}
 	}

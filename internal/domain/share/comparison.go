@@ -5,8 +5,8 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/stroppy-io/stroppy-cloud/internal/documents"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/compare"
-	"github.com/stroppy-io/stroppy-cloud/internal/domain/library"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/run"
 )
 
@@ -19,7 +19,7 @@ func publicComparison(cmp compare.Comparison) compare.Comparison {
 		BaselineID: cmp.BaselineID,
 		Columns:    make([]compare.Column, 0, len(cmp.Columns)),
 		Metrics:    cmp.Metrics,
-		SpecDiff:   map[string]map[uuid.UUID][]library.Change{},
+		SpecDiff:   map[string]map[uuid.UUID][]documents.Change{},
 	}
 
 	for i := range cmp.Columns {
@@ -36,7 +36,7 @@ func publicComparison(cmp compare.Comparison) compare.Comparison {
 
 	for section, byRun := range cmp.SpecDiff {
 		for runID, changes := range byRun {
-			kept := make([]library.Change, 0, len(changes))
+			kept := make([]documents.Change, 0, len(changes))
 
 			for _, change := range changes {
 				if published(section, change.Path) {
@@ -49,7 +49,7 @@ func publicComparison(cmp compare.Comparison) compare.Comparison {
 			}
 
 			if out.SpecDiff[section] == nil {
-				out.SpecDiff[section] = map[uuid.UUID][]library.Change{}
+				out.SpecDiff[section] = map[uuid.UUID][]documents.Change{}
 			}
 
 			out.SpecDiff[section][runID] = kept

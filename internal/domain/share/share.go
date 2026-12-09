@@ -1,4 +1,4 @@
-// Package share publishes snapshots of runs, suite runs and comparisons
+// Package share publishes snapshots of runs, matrices and comparisons
 // under a token (§16.8). The snapshot is an allowlisted projection taken
 // at share time — secret fields masked, no credentials, no run spec —
 // and can be rebuilt on demand.
@@ -20,7 +20,6 @@ import (
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/errs"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/packpages"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/run"
-	"github.com/stroppy-io/stroppy-cloud/internal/domain/suite"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/tenant"
 )
 
@@ -30,9 +29,14 @@ type Kind string
 // Target kinds.
 const (
 	KindRun        Kind = "run"
-	KindSuiteRun   Kind = "suite_run"
+	KindMatrixRun  Kind = "matrix_run"
 	KindComparison Kind = "comparison"
 )
+
+// Kinds lists every publishable target.
+func Kinds() []Kind {
+	return []Kind{KindRun, KindMatrixRun, KindComparison}
+}
 
 // Scope is how much of the run the page shows.
 type Scope string
@@ -78,7 +82,7 @@ type Snapshot struct {
 	CapturedAt time.Time            `json:"captured_at"`
 	TenantName string               `json:"tenant_name,omitempty"`
 	Run        *SharedRun           `json:"run,omitempty"`
-	SuiteRun   *SharedSuiteRun      `json:"suite_run,omitempty"`
+	MatrixRun  *SharedMatrixRun     `json:"matrix_run,omitempty"`
 	Comparison *SharedComparison    `json:"comparison,omitempty"`
 	Runs       map[string]SharedRun `json:"runs,omitempty"`
 }
@@ -119,14 +123,6 @@ type SharedWorkload struct {
 	StroppyVersion string            `json:"stroppy_version"`
 	Protocol       string            `json:"protocol"`
 	Segments       []json.RawMessage `json:"segments"`
-}
-
-// SharedSuiteRun is the suite run projection.
-type SharedSuiteRun struct {
-	Name    string           `json:"name"`
-	Status  run.Status       `json:"status"`
-	Cells   []SharedRun      `json:"cells"`
-	Summary suite.RunSummary `json:"summary"`
 }
 
 // SharedComparison is the comparison projection.
@@ -177,7 +173,6 @@ type Repository interface {
 	Revoke(ctx context.Context, id uuid.UUID) error
 	BumpViews(ctx context.Context, id uuid.UUID) error
 	// All lists every share with its snapshot (backfills).
-	All(ctx context.Context) ([]Share, error)
 }
 
 // Masker masks secret fields of a config value.
@@ -202,7 +197,7 @@ type Access interface {
 type Service struct {
 	repo      Repository
 	runs      run.Repository
-	suites    *suite.Service
+	matrices  MatrixReads
 	compare   *compare.Service
 	access    Access
 	masker    Masker
@@ -216,12 +211,12 @@ type Service struct {
 // NewService wires the use cases; publicURL is the SPA origin the links
 // point at (/s/<token>).
 func NewService(
-	repo Repository, runs run.Repository, suites *suite.Service, cmp *compare.Service, access Access, masker Masker,
-	packs PackReports, auditSvc *audit.Service, publicURL string,
+	repo Repository, runs run.Repository, cmp *compare.Service, access Access, masker Masker,
+	packs PackReports, matrices MatrixReads, auditSvc *audit.Service, publicURL string,
 ) *Service {
 	return &Service{
-		repo: repo, runs: runs, suites: suites, compare: cmp, access: access, masker: masker, packs: packs,
-		audit: auditSvc, publicURL: publicURL,
+		repo: repo, runs: runs, compare: cmp, access: access, masker: masker, packs: packs,
+		matrices: matrices, audit: auditSvc, publicURL: publicURL,
 	}
 }
 
@@ -315,28 +310,19 @@ func (s *Service) capture(ctx context.Context, actor auth.Actor, sh Share) (Snap
 		}
 		snap.Run = &sr
 		return snap, r.Name, nil
-	case KindSuiteRun:
+	case KindMatrixRun:
 		if sh.TargetID == nil {
-			return Snapshot{}, "", errs.Invalid("suite run id is required").Because("suite_run_id_is_required")
+			return Snapshot{}, "", errs.Invalid("matrix run id is required").Because("run_id_is_required")
 		}
-		sr, err := s.suites.GetRun(ctx, actor, sh.TenantID, *sh.TargetID)
+
+		matrix, err := s.captureMatrix(ctx, actor, sh.TenantID, *sh.TargetID, sh.Scope != ScopeOverview)
 		if err != nil {
 			return Snapshot{}, "", err
 		}
-		summary, err := s.suites.Summary(ctx, actor, sh.TenantID, sr.ID, nil)
-		if err != nil {
-			return Snapshot{}, "", err
-		}
-		out := &SharedSuiteRun{Name: sr.Name, Status: sr.Status, Summary: summary, Cells: make([]SharedRun, 0, len(sr.Runs))}
-		for _, child := range sr.Runs {
-			p, err := s.project(ctx, actor, &child, sh.Scope)
-			if err != nil {
-				return Snapshot{}, "", err
-			}
-			out.Cells = append(out.Cells, p)
-		}
-		snap.SuiteRun = out
-		return snap, sr.Name, nil
+
+		snap.MatrixRun = matrix
+
+		return snap, matrix.Name, nil
 	case KindComparison:
 		if sh.Snapshot.Comparison == nil {
 			return Snapshot{}, "", errs.Invalid("comparison request is required").Because("comparison_request_is_required")
@@ -430,6 +416,7 @@ func (s *Service) project(ctx context.Context, actor auth.Actor, target *run.Run
 		}
 
 		out.Pack = &report
+		out = withoutPrivateDiagnostics(&out)
 	}
 
 	return out, nil
@@ -595,6 +582,8 @@ func (s *Service) Public(ctx context.Context, token string) (Share, error) {
 		return Share{}, errs.NotFound("share")
 	}
 	_ = s.repo.BumpViews(ctx, sh.ID) //nolint:errcheck // best-effort
+	sh.Snapshot = publicDiagnostics(sh.Snapshot)
+
 	if sh.Snapshot.Comparison != nil {
 		comparison := *sh.Snapshot.Comparison
 		comparison.Comparison = publicComparison(comparison.Comparison)

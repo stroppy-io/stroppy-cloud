@@ -1,18 +1,26 @@
-import type { RatingEntry, Run, Schedule, SuiteRun } from '@api/types'
+import type { MatrixRun } from '@api/queries/presets'
+import { ratingQueries } from '@api/queries/results'
+import type { Run, Schedule } from '@api/types'
 import { AppLink } from '@app/AppLink'
+import { ErrorState } from '@app/ErrorState'
 import { PackRunCell } from '@components/pack-pages/PackRunCell'
 import { RelativeTime } from '@components/RelativeTime'
 import { StatusBadge } from '@components/StatusBadge'
 import { css } from '@emotion/css'
 import type { GrafanaTheme2 } from '@grafana/data'
-import { Badge, Text, useStyles2 } from '@grafana/ui'
-import { dbLabel, formatDuration, formatMetric } from '@helpers/format'
-import { hardwareLabel, scenarioLabel } from '@helpers/rating'
+import { Badge, Icon, LoadingPlaceholder, Text, useStyles2 } from '@grafana/ui'
+import { formatMetric } from '@helpers/format'
+import { matrixSubmissionCounts } from '@helpers/matrix-submission'
+import { packStepPercent, stageText } from '@helpers/run-progress'
 import { isTerminal } from '@helpers/run-status'
+import { inputSummary, type TestAddress } from '@helpers/test-address'
 import { relativeTime } from '@helpers/time'
-import { topologyText } from '@helpers/topology'
+import { useNow } from '@hooks/useNow'
+import { usePackDictionaries } from '@hooks/usePackDictionaries'
 import { usePackRows } from '@hooks/usePackRows'
+import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
+import { rankLeaders } from './dashboard-ranking'
 import { Panel, PanelEmpty } from './Panel'
 
 const getStyles = (theme: GrafanaTheme2) => ({
@@ -28,6 +36,7 @@ const getStyles = (theme: GrafanaTheme2) => ({
   }),
   main: css({ minWidth: 0 }),
   name: css({
+    display: 'block',
     fontWeight: theme.typography.fontWeightMedium,
     whiteSpace: 'nowrap',
     overflow: 'hidden',
@@ -40,8 +49,6 @@ const getStyles = (theme: GrafanaTheme2) => ({
     overflow: 'hidden',
     textOverflow: 'ellipsis',
   }),
-  // A package cell sits in a line of text.
-  cell: css({ display: 'inline-flex', verticalAlign: 'middle', maxWidth: '100%' }),
   right: css({
     textAlign: 'right',
     fontSize: theme.typography.bodySmall.fontSize,
@@ -72,7 +79,7 @@ function ViewAll({
   slug,
   label,
 }: {
-  to: '/t/$slug/runs' | '/t/$slug/suites' | '/t/$slug/schedules' | '/t/$slug/rating'
+  to: '/t/$slug/runs' | '/t/$slug/matrices' | '/t/$slug/schedules' | '/t/$slug/rating'
   slug: string
   label: string
 }) {
@@ -86,7 +93,11 @@ function ViewAll({
 export function LiveNow({ runs, slug }: { runs: Run[]; slug: string }) {
   const { t } = useTranslation()
   const styles = useStyles2(getStyles)
-  const pack = usePackRows({ slug }, runs, true, false)
+  const pack = usePackRows({ slug, surface: 'tile' }, runs, true, false)
+  const now = useNow(
+    1000,
+    runs.some((run) => !!run.summary?.pack_step)
+  )
   return (
     <Panel
       title={
@@ -100,52 +111,38 @@ export function LiveNow({ runs, slug }: { runs: Run[]; slug: string }) {
       {runs.length === 0 ? (
         <PanelEmpty>{t('dashboard.live.empty')}</PanelEmpty>
       ) : (
-        runs.map((r) => (
-          <AppLink
-            key={r.id}
-            to="/t/$slug/runs/$id"
-            params={{ slug, id: r.id }}
-            plain
-            className={styles.row}
-          >
-            <StatusBadge status={r.status} iconOnly />
-            <div className={styles.main}>
-              <div className={styles.name}>{r.name}</div>
-              <div className={styles.sub}>
-                {t(`common.phase.${r.phase}`)}
-                {r.summary?.segment ? ` · ${t('runs.segment', { name: r.summary.segment })}` : ''}
-                {' · '}
-                {r.pack ? (
-                  <>
-                    <span className={styles.cell}>
-                      <PackRunCell run={r} rows={pack} column="subject" slug={slug} />
-                    </span>{' '}
-                    ·{' '}
-                    <span className={styles.cell}>
-                      <PackRunCell run={r} rows={pack} column="workload" slug={slug} />
-                    </span>
-                  </>
-                ) : (
-                  <>
-                    {dbLabel(r.summary?.db_kind, r.summary?.db_version)} ·{' '}
-                    {r.summary?.workload_name}
-                  </>
+        runs.map((r) => {
+          const step = r.summary?.pack_step ? stageText(r, t, now) : undefined
+          const pct = step ? packStepPercent(r) : r.summary?.progress_pct
+          return (
+            <div key={r.id} className={styles.row}>
+              <StatusBadge status={r.status} iconOnly />
+              <div className={styles.main}>
+                <AppLink
+                  to="/t/$slug/runs/$id"
+                  params={{ slug, id: r.id }}
+                  plain
+                  className={styles.name}
+                >
+                  {r.name}
+                </AppLink>
+                <div className={styles.sub}>{step ?? t(`common.phase.${r.phase}`)}</div>
+                {r.pack && <PackRunCell run={r} rows={pack} slug={slug} />}
+                {r.status !== 'pending' && pct !== undefined && (
+                  <div className={styles.progress}>
+                    <div style={{ width: `${pct}%` }} />
+                  </div>
                 )}
               </div>
-              {r.status !== 'pending' && (
-                <div className={styles.progress}>
-                  <div style={{ width: `${r.summary?.progress_pct ?? 0}%` }} />
+              <div className={styles.right}>
+                <div className={styles.mono}>
+                  {!step && pct !== undefined ? t('runs.progress', { pct }) : null}
                 </div>
-              )}
-            </div>
-            <div className={styles.right}>
-              <div className={styles.mono}>
-                {t('runs.progress', { pct: r.summary?.progress_pct ?? 0 })}
+                <RelativeTime value={r.started_at ?? r.created_at} />
               </div>
-              <RelativeTime value={r.started_at ?? r.created_at} />
             </div>
-          </AppLink>
-        ))
+          )
+        })
       )}
     </Panel>
   )
@@ -155,7 +152,7 @@ export function RecentRuns({ runs, slug }: { runs: Run[]; slug: string }) {
   const { t } = useTranslation()
   const styles = useStyles2(getStyles)
   const pack = usePackRows(
-    { slug },
+    { slug, surface: 'tile' },
     runs,
     runs.some((r) => !isTerminal(r.status)),
     false
@@ -169,97 +166,83 @@ export function RecentRuns({ runs, slug }: { runs: Run[]; slug: string }) {
         <PanelEmpty>{t('dashboard.recent.empty')}</PanelEmpty>
       ) : (
         runs.map((r) => (
-          <AppLink
-            key={r.id}
-            to="/t/$slug/runs/$id"
-            params={{ slug, id: r.id }}
-            plain
-            className={styles.row}
-          >
+          <div key={r.id} className={styles.row}>
             <StatusBadge status={r.status} iconOnly />
             <div className={styles.main}>
-              <div className={styles.name}>{r.name}</div>
-              <div className={styles.sub}>
-                {r.pack ? (
-                  <>
-                    <span className={styles.cell}>
-                      <PackRunCell run={r} rows={pack} column="subject" slug={slug} />
-                    </span>{' '}
-                    ·{' '}
-                    <span className={styles.cell}>
-                      <PackRunCell run={r} rows={pack} column="workload" slug={slug} />
-                    </span>
-                  </>
-                ) : (
-                  <>
-                    {dbLabel(r.summary?.db_kind, r.summary?.db_version)} ·{' '}
-                    {topologyText(r.summary?.topology)} · {r.summary?.workload_name}
-                  </>
-                )}
-                {r.status_reason ? ` · ${r.status_reason}` : ''}
-              </div>
+              <AppLink
+                to="/t/$slug/runs/$id"
+                params={{ slug, id: r.id }}
+                plain
+                className={styles.name}
+              >
+                {r.name}
+              </AppLink>
+              {r.pack && <PackRunCell run={r} rows={pack} slug={slug} />}
+              {r.status_reason && <div className={styles.sub}>{r.status_reason}</div>}
             </div>
             <div className={styles.right}>
-              <div className={styles.mono}>
-                {r.pack ? (
-                  <span className={styles.cell}>
-                    <PackRunCell run={r} rows={pack} column="result" slug={slug} />
-                  </span>
-                ) : r.summary?.headline?.tps !== undefined ? (
-                  formatMetric(r.summary.headline.tps, 'tps')
-                ) : (
-                  formatDuration(r.duration ?? undefined)
-                )}
-              </div>
               <RelativeTime value={r.finished_at ?? r.created_at} />
             </div>
-          </AppLink>
+          </div>
         ))
       )}
     </Panel>
   )
 }
 
-export function RecentSuiteRuns({ items, slug }: { items: SuiteRun[]; slug: string }) {
+export function RecentMatrixRuns({
+  items,
+  slug,
+  pending,
+  error,
+  onRetry,
+}: {
+  items: readonly MatrixRun[]
+  slug: string
+  pending: boolean
+  error: Error | null
+  onRetry: () => void
+}) {
   const { t } = useTranslation()
   const styles = useStyles2(getStyles)
   return (
     <Panel
-      title={t('dashboard.suiteRuns.title')}
-      right={<ViewAll to="/t/$slug/suites" slug={slug} label={t('dashboard.suiteRuns.viewAll')} />}
+      title={t('dashboard.matrixRuns.title')}
+      right={
+        <ViewAll to="/t/$slug/matrices" slug={slug} label={t('dashboard.matrixRuns.viewAll')} />
+      }
     >
-      {items.length === 0 ? (
-        <PanelEmpty>{t('dashboard.suiteRuns.empty')}</PanelEmpty>
+      {error ? (
+        <ErrorState error={error} onRetry={onRetry} compact />
+      ) : pending ? (
+        <LoadingPlaceholder text={t('common.misc.loading')} />
+      ) : items.length === 0 ? (
+        <PanelEmpty>{t('dashboard.matrixRuns.empty')}</PanelEmpty>
       ) : (
-        items.map((s) => (
-          <AppLink
-            key={s.id}
-            to="/t/$slug/suite-runs/$id"
-            params={{ slug, id: s.id }}
-            plain
-            className={styles.row}
-          >
-            <StatusBadge status={s.status} iconOnly />
-            <div className={styles.main}>
-              <div className={styles.name}>{s.name}</div>
-              <div className={styles.sub}>
-                {s.suite.name} ·{' '}
-                {t('dashboard.suiteRuns.cells', { done: s.progress.done, total: s.progress.total })}
-                {s.progress.failed
-                  ? ` · ${s.progress.failed} ${t('common.status.failed').toLowerCase()}`
-                  : ''}
-              </div>
-              {(s.status === 'running' || s.status === 'pending') && (
-                <div className={styles.progress}>
-                  <div style={{ width: `${s.progress.pct ?? 0}%` }} />
+        items.map((matrix) => {
+          const { launched, refused } = matrixSubmissionCounts(matrix.cells)
+          return (
+            <AppLink
+              key={matrix.id}
+              to="/t/$slug/matrix-runs/$id"
+              params={{ slug, id: matrix.id }}
+              plain
+              className={styles.row}
+            >
+              <Icon name="layer-group" />
+              <div className={styles.main}>
+                <div className={styles.name}>{matrix.name}</div>
+                <div className={styles.sub}>
+                  {t('dashboard.matrixRuns.launched', { launched, total: matrix.cells.length })}
+                  {refused > 0 && ` · ${t('dashboard.matrixRuns.refused', { count: refused })}`}
                 </div>
-              )}
-            </div>
-            <div className={styles.right}>
-              <RelativeTime value={s.finished_at ?? s.started_at ?? s.created_at} />
-            </div>
-          </AppLink>
-        ))
+              </div>
+              <div className={styles.right}>
+                <RelativeTime value={matrix.created_at} />
+              </div>
+            </AppLink>
+          )
+        })
       )}
     </Panel>
   )
@@ -304,43 +287,62 @@ export function Upcoming({ items, slug }: { items: Schedule[]; slug: string }) {
   )
 }
 
-export function TopResults({ items, slug }: { items: RatingEntry[]; slug: string }) {
+export function PackageLeaders({ slug, test }: { slug: string; test: TestAddress }) {
   const { t } = useTranslation()
   const styles = useStyles2(getStyles)
+  const address = `${test.owner}/${test.name}`
+  const ranking = useQuery(
+    ratingQueries.packagePreview(slug, {
+      owner: test.owner,
+      name: test.name,
+      test: test.key,
+    })
+  )
+  const leaders = rankLeaders(ranking.data?.data ?? [])
+  const dictionaries = usePackDictionaries(
+    slug,
+    leaders.map((entry) => entry.pack)
+  )
   return (
     <Panel
-      title={t('dashboard.top.title')}
-      right={<ViewAll to="/t/$slug/rating" slug={slug} label={t('dashboard.top.viewAll')} />}
+      title={t('dashboard.packageLeaders.title', { package: address })}
+      right={
+        <AppLink to="/t/$slug/rating" params={{ slug }} search={{ pack: address }}>
+          <Text variant="bodySmall">{t('dashboard.packageLeaders.open')}</Text>
+        </AppLink>
+      }
     >
-      {items.length === 0 ? (
-        <PanelEmpty>{t('dashboard.top.empty')}</PanelEmpty>
+      {ranking.isPending ? (
+        <LoadingPlaceholder text={t('common.misc.loading')} />
+      ) : ranking.isError ? (
+        <ErrorState error={ranking.error} onRetry={() => void ranking.refetch()} compact />
+      ) : leaders.length === 0 ? (
+        <PanelEmpty>{t('dashboard.packageLeaders.empty')}</PanelEmpty>
       ) : (
-        items.map((e, i) =>
-          e.run_id ? (
-            <AppLink
-              key={`${e.scenario}-${e.rank}-${i}`}
-              to="/t/$slug/runs/$id"
-              params={{ slug, id: e.run_id }}
-              plain
-              className={styles.row}
-            >
-              <span className={styles.rank}>{e.rank}</span>
-              <div className={styles.main}>
-                <div className={styles.name}>
-                  {dbLabel(e.db_kind, e.db_version)} · {topologyText(e.topology)}
-                </div>
-                <div className={styles.sub}>
-                  {scenarioLabel(t, e.scenario)} · {hardwareLabel(t, e.hardware)} ·{' '}
-                  {e.provider_kind}
-                </div>
+        leaders.map((entry) => (
+          <AppLink
+            key={entry.table_id}
+            to="/t/$slug/runs/$id"
+            params={{ slug, id: entry.run_id }}
+            plain
+            className={styles.row}
+          >
+            <div className={styles.rank}>{entry.rank}</div>
+            <div className={styles.main}>
+              <div className={styles.name}>
+                {dictionaries.get(entry.pack)?.get(`ranks.${entry.key}`) ?? entry.key}
               </div>
-              <div className={styles.right}>
-                <div className={styles.mono}>{formatMetric(e.value, e.unit)}</div>
-                <RelativeTime value={e.run_at} />
+              <div className={styles.sub}>
+                {entry.origin === 'brought' && `${t('results.packRating.brought')} · `}
+                {inputSummary({ ...entry.labels, ...entry.compare, ...entry.partition }, 3) ||
+                  entry.pack}
               </div>
-            </AppLink>
-          ) : null
-        )
+            </div>
+            <div className={styles.right}>
+              <span className={styles.mono}>{formatMetric(entry.value, entry.unit)}</span>
+            </div>
+          </AppLink>
+        ))
       )}
     </Panel>
   )

@@ -1,5 +1,6 @@
 import { api, unwrap } from '@api/client'
-import type { ProviderKind, Schemas, Webhook } from '@api/types'
+import { webhookEventValues } from '@api/enums'
+import type { ProviderKind, Schemas } from '@api/types'
 import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query'
 import { keys } from './keys'
 
@@ -106,15 +107,6 @@ export const settingsMutations = {
 }
 
 // All webhook events from the OpenAPI enum `WebhookEvent`.
-export const WEBHOOK_EVENTS: Webhook['events'] = [
-  'run.started',
-  'run.stage',
-  'run.finished',
-  'run.failed',
-  'run.cancelled',
-  'suite.started',
-  'suite.cell_finished',
-  'suite.finished',
-]
+export const WEBHOOK_EVENTS = webhookEventValues
 
 export const PROVIDER_KINDS: ProviderKind[] = ['yandex', 'aws']

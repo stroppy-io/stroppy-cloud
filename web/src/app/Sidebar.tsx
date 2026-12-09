@@ -35,7 +35,6 @@ const SECTIONS: Section[] = [
     id: 'scenarios',
     labelKey: 'sectionScenarios',
     items: [
-      { id: 'tests', labelKey: 'tests', icon: 'vial', to: '/t/$slug/library/tests' },
       { id: 'presets', labelKey: 'presets', icon: 'bookmark', to: '/t/$slug/presets' },
       {
         id: 'matrices',
@@ -43,7 +42,6 @@ const SECTIONS: Section[] = [
         icon: 'table',
         to: '/t/$slug/matrices',
       },
-      { id: 'suites', labelKey: 'suites', icon: 'layer-group', to: '/t/$slug/suites' },
     ],
   },
   {
@@ -58,13 +56,6 @@ const SECTIONS: Section[] = [
     id: 'library',
     labelKey: 'sectionLibrary',
     items: [
-      {
-        id: 'databases',
-        labelKey: 'databases',
-        icon: 'database',
-        to: '/t/$slug/library/databases',
-      },
-      { id: 'workloads', labelKey: 'workloads', icon: 'bolt', to: '/t/$slug/library/workloads' },
       { id: 'packs', labelKey: 'packs', icon: 'layers-alt', to: '/t/$slug/packs' },
       { id: 'stands', labelKey: 'stands', icon: 'cube', to: '/t/$slug/stands' },
     ],

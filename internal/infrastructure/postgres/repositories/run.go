@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"math"
 	"time"
 
 	"github.com/google/uuid"
@@ -14,7 +13,6 @@ import (
 
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/errs"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/run"
-	"github.com/stroppy-io/stroppy-cloud/internal/domain/topology"
 	"github.com/stroppy-io/stroppy-cloud/internal/infrastructure/postgres/gen/db"
 )
 
@@ -115,6 +113,7 @@ func (r *RunRepo) List(ctx context.Context, tenantID uuid.UUID, q run.ListQuery)
 	rows, err := r.q.RunsOfTenant(ctx, db.RunsOfTenantParams{
 		TenantID: tenantID, Search: q.Search, AuthorID: q.AuthorID, Statuses: q.Statuses, Kinds: q.Kinds, Profiles: q.Profiles, Triggers: q.Triggers,
 		TestID: q.TestID, SuiteRunID: q.SuiteRunID, PresetID: q.PresetID, MatrixRunID: &q.MatrixRunID,
+		PackTest: q.PackTest, CreatedBefore: q.CreatedBefore,
 		Standalone: q.Standalone, Labels: tagsFilter(q.Labels),
 		StartedAfter: &q.StartedAfter, StartedBefore: &q.StartedBefore, FinishedAfter: &q.FinishedAfter, FinishedBefore: &q.FinishedBefore,
 		DurationMin: durMin, DurationMax: durMax, StandKeptOnly: q.StandKeptOnly, FavoritesOf: q.FavoritesOf,
@@ -313,61 +312,6 @@ func (r *RunRepo) SetResult(ctx context.Context, id uuid.UUID, result json.RawMe
 	return nil
 }
 
-func (r *RunRepo) WithoutQPSSeries(ctx context.Context, limit int) ([]run.Run, error) {
-	rows, err := r.q.RunsWithoutQpsSeries(ctx, int64(limit))
-	if err != nil {
-		return nil, infraf("run: without qps series: %v", err)
-	}
-	out := make([]run.Run, 0, len(rows))
-	for _, row := range rows {
-		out = append(out, runOf(db.RunByIDRow(row)))
-	}
-	return out, nil
-}
-
-func (r *RunRepo) SetQPSSeries(ctx context.Context, id uuid.UUID, series []run.Point) error {
-	if series == nil {
-		series = []run.Point{}
-	}
-	raw, _ := json.Marshal(series) //nolint:errcheck // plain struct slice
-	if err := r.q.SetRunQpsSeries(ctx, db.SetRunQpsSeriesParams{ID: id, Series: raw}); err != nil {
-		return infraf("run: set qps series: %v", err)
-	}
-	return nil
-}
-
-func (r *RunRepo) StaleHeadline(ctx context.Context, rev, limit int) ([]run.Run, error) {
-	if rev < 0 || rev > math.MaxInt32 {
-		return nil, infraf("run: stale headline: revision %d out of range", rev)
-	}
-	rows, err := r.q.RunsWithStaleHeadline(ctx, db.RunsWithStaleHeadlineParams{Rev: int32(rev), Lim: int64(limit)})
-	if err != nil {
-		return nil, infraf("run: stale headline: %v", err)
-	}
-	out := make([]run.Run, 0, len(rows))
-	for _, row := range rows {
-		out = append(out, runOf(db.RunByIDRow(row)))
-	}
-	return out, nil
-}
-
-func (r *RunRepo) SetHeadline(ctx context.Context, id uuid.UUID, headline map[string]float64, rev int) error {
-	if rev < 0 || rev > math.MaxInt32 {
-		return infraf("run: set headline: revision %d out of range", rev)
-	}
-	if headline == nil {
-		headline = map[string]float64{}
-	}
-	raw, err := json.Marshal(headline)
-	if err != nil {
-		return infraf("run: set headline: %v", err)
-	}
-	if err := r.q.SetRunHeadline(ctx, db.SetRunHeadlineParams{ID: id, Headline: raw, Rev: int32(rev)}); err != nil {
-		return infraf("run: set headline: %v", err)
-	}
-	return nil
-}
-
 // SetNativeProgress stores stroppy's own workload progress sampled while the
 // run is live.
 func (r *RunRepo) SetNativeProgress(ctx context.Context, id uuid.UUID, np *run.NativeProgress) error {
@@ -384,28 +328,6 @@ func (r *RunRepo) SetNativeProgress(ctx context.Context, id uuid.UUID, np *run.N
 func (r *RunRepo) SetKeep(ctx context.Context, id uuid.UUID, kept bool, until *time.Time) error {
 	if err := r.q.SetRunKeep(ctx, db.SetRunKeepParams{ID: id, StandKept: kept, KeepUntil: until}); err != nil {
 		return infraf("run: set keep: %v", err)
-	}
-	return nil
-}
-
-func (r *RunRepo) WithoutTopology(ctx context.Context, limit int) ([]run.Run, error) {
-	rows, err := r.q.RunsWithoutTopology(ctx, int64(limit))
-	if err != nil {
-		return nil, infraf("run: without topology: %v", err)
-	}
-	out := make([]run.Run, 0, len(rows))
-	for _, row := range rows {
-		x := run.Run{ID: row.ID}
-		_ = json.Unmarshal(row.Snapshot, &x.Snapshot) //nolint:errcheck // stored by us
-		out = append(out, x)
-	}
-	return out, nil
-}
-
-func (r *RunRepo) SetTopology(ctx context.Context, id uuid.UUID, s topology.Shape) error {
-	raw, _ := json.Marshal(s) //nolint:errcheck // plain struct
-	if err := r.q.SetRunTopology(ctx, db.SetRunTopologyParams{Topology: raw, ID: id}); err != nil {
-		return infraf("run: set topology: %v", err)
 	}
 	return nil
 }
@@ -506,20 +428,6 @@ func (r *RunRepo) SetQueuedSpec(ctx context.Context, runID uuid.UUID, spec json.
 		return infraf("run: queued spec: run %s is not queued", runID)
 	}
 	return nil
-}
-
-func (r *RunRepo) LiveCells(ctx context.Context, tenantID uuid.UUID) (map[uuid.UUID]int, error) {
-	rows, err := r.q.LiveCellCounts(ctx, tenantID)
-	if err != nil {
-		return nil, infraf("run: live cells: %v", err)
-	}
-	out := make(map[uuid.UUID]int, len(rows))
-	for _, row := range rows {
-		if row.SuiteRunID != nil {
-			out[*row.SuiteRunID] = int(row.N)
-		}
-	}
-	return out, nil
 }
 
 func (r *RunRepo) SoftDelete(ctx context.Context, id uuid.UUID) error {

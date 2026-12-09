@@ -6,6 +6,7 @@ import { LoadingPlaceholder, Tab, TabsBar, Text, useStyles2 } from '@grafana/ui'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { ComparisonTable } from './ComparisonTable'
+import { MatrixReport } from './MatrixReport'
 import {
   PackReportResults,
   PackReportSetup,
@@ -19,7 +20,6 @@ import { ReportSetup } from './ReportSetup'
 import { ReportSummary } from './ReportSummary'
 import { ReportTimeline } from './ReportTimeline'
 import { ShareGone } from './ShareGone'
-import { SuiteReport } from './SuiteReport'
 
 const getStyles = (theme: GrafanaTheme2) => ({
   root: css({
@@ -60,7 +60,7 @@ export type ReportTab = (typeof reportTabs)[number]
 const packReportTabs: readonly ReportTab[] = ['results', 'setup', 'timeline']
 export type ReportSearch = ExplorerSearch & { tab?: ReportTab }
 
-// Public lab-report: no AppShell, no auth. Works for run / suite_run / comparison targets.
+// Public lab-report: no AppShell, no auth. Works for run, matrix, suite and comparison targets.
 // A run report opens on its results; the stand, the run's course and the configs are tabs a
 // reader goes to when the numbers raise a question.
 export function PublicReportPage({
@@ -162,7 +162,7 @@ export function PublicReportPage({
                 )}
               </>
             )}
-            {snap.suite_run && <SuiteReport suite={snap.suite_run} title={snap.title} />}
+            {snap.matrix_run && <MatrixReport matrix={snap.matrix_run} title={snap.title} />}
             {snap.comparison && (
               <ComparisonTable comparison={snap.comparison} index={1} title={snap.title} />
             )}

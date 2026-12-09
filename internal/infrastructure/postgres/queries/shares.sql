@@ -4,16 +4,17 @@ VALUES (@id, @tenant_id, @token, @target_kind, @target_id, @target_name, @run_id
 
 -- name: ShareByID :one
 SELECT id, tenant_id, token, target_kind, target_id, target_name, run_ids, scope, title, snapshot, captured_at, expires_at, revoked_at, view_count, created_by, created_at, updated_at
-FROM shares WHERE id = @id;
+FROM shares WHERE id = @id AND target_kind = ANY(@supported_kinds::text[]);
 
 -- name: ShareByToken :one
 SELECT id, tenant_id, token, target_kind, target_id, target_name, run_ids, scope, title, snapshot, captured_at, expires_at, revoked_at, view_count, created_by, created_at, updated_at
-FROM shares WHERE token = @token;
+FROM shares WHERE token = @token AND target_kind = ANY(@supported_kinds::text[]);
 
 -- name: SharesOfTenant :many
 SELECT id, tenant_id, token, target_kind, target_id, target_name, run_ids, scope, title, snapshot, captured_at, expires_at, revoked_at, view_count, created_by, created_at, updated_at
 FROM shares
 WHERE tenant_id = @tenant_id
+  AND target_kind = ANY(@supported_kinds::text[])
   AND (@target_kind::text = '' OR target_kind = @target_kind::text)
   AND (@target_id::text = '' OR target_id::text = @target_id::text)
   AND (NOT @only_active::boolean OR (revoked_at IS NULL AND (expires_at IS NULL OR expires_at > now())))
@@ -54,7 +55,3 @@ UPDATE shares SET view_count = view_count + 1 WHERE id = @id;
 -- name: RevokeSharesOfTenant :execrows
 -- A deleted tenant's public links stop working with it.
 UPDATE shares SET revoked_at = now(), updated_at = now() WHERE tenant_id = @tenant_id AND revoked_at IS NULL;
-
--- name: AllShareSnapshots :many
--- Every share's snapshot (backfills).
-SELECT id, snapshot, captured_at, title FROM shares ORDER BY created_at;

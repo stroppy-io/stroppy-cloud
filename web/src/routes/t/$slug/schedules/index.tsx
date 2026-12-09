@@ -1,4 +1,4 @@
-import { scheduleQueries } from '@api/queries/suites'
+import { scheduleQueries } from '@api/queries/schedules'
 import {
   SCHEDULE_LIST_DEFAULTS,
   ScheduleListPage,

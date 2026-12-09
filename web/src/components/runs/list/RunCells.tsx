@@ -4,8 +4,8 @@ import { useDensity } from '@components/DataTable/prefs'
 import { MetricSparkline } from '@components/metrics/MetricSparkline'
 import { RelativeTime } from '@components/RelativeTime'
 import { css, cx } from '@emotion/css'
-import type { GrafanaTheme2, IconName } from '@grafana/data'
-import { Icon, Tooltip, useStyles2, useTheme2 } from '@grafana/ui'
+import type { GrafanaTheme2 } from '@grafana/data'
+import { Tooltip, useStyles2, useTheme2 } from '@grafana/ui'
 import { seriesToFrame } from '@helpers/dataframe'
 import { dbLabel, durationSeconds, formatDuration } from '@helpers/format'
 import { queueText } from '@helpers/queue'
@@ -83,19 +83,6 @@ export function databaseView(r: Run, t: TFunction) {
     .filter(Boolean)
     .join(' · ')
   return { primary, secondary, title: secondary ? `${primary}\n${secondary}` : primary }
-}
-
-export function providerView(r: Run) {
-  const s = r.summary
-  const sizes = Object.entries((s?.sizes ?? {}) as Record<string, { size?: string }>)
-    .map(([role, v]) => `${role}:${v?.size ?? '?'}`)
-    .join(' · ')
-  const primary = s?.provider_profile?.name
-  return {
-    primary,
-    secondary: sizes || undefined,
-    title: [primary, sizes].filter(Boolean).join('\n') || undefined,
-  }
 }
 
 const getStyles = (theme: GrafanaTheme2) => ({
@@ -249,12 +236,3 @@ export function RunTimeCell({ run }: { run: Run }) {
 }
 
 // Trigger marker before the run name; manual runs (the common case) get none.
-export function TriggerMark({ trigger, icon }: { trigger: string; icon: IconName }) {
-  const { t } = useTranslation()
-  const label = t(`common.trigger.${trigger}`)
-  return (
-    <Tooltip content={label}>
-      <Icon name={icon} aria-label={label} />
-    </Tooltip>
-  )
-}

@@ -40,7 +40,7 @@
   "shortcutSearch": "Фокус на поиск",
   "shortcutHelp": "Показать эту справку",
   "shortcutClose": "Закрыть диалоги",
-  "shortcutNewTest": "Новый тест",
+  "shortcutNewPreset": "Новый пресет",
   "sectionLibrary": "Библиотека",
   "packs": "Пакеты",
   "stands": "Стенды",
@@ -49,11 +49,10 @@
   "sectionScenarios": "Сценарии",
   "sectionExecution": "Выполнение",
   "searchGroups": {
-    "runs": "Запуски",
-    "tests": "Тесты",
-    "databases": "Базы данных",
-    "workloads": "Нагрузки",
-    "suites": "Сьюты"
+    "runs": "Прогоны",
+    "presets": "Пресеты",
+    "matrices": "Матрицы",
+    "packs": "Пакеты"
   },
   "searchEmpty": "Ничего не найдено",
   "searchHintEnter": "Enter — открыть, ↑↓ — выбрать, Esc — закрыть",

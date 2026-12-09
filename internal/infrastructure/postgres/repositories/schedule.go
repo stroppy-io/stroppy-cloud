@@ -35,7 +35,7 @@ func (r *ScheduleRepo) Insert(ctx context.Context, s schedule.Schedule) error {
 }
 
 func (r *ScheduleRepo) ByID(ctx context.Context, id uuid.UUID) (schedule.Schedule, error) {
-	row, err := r.q.ScheduleByID(ctx, id)
+	row, err := r.q.ScheduleByID(ctx, db.ScheduleByIDParams{ID: id, SupportedKinds: schedule.TargetKinds()})
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return schedule.Schedule{}, errs.NotFound("schedule")
@@ -58,7 +58,12 @@ func (r *ScheduleRepo) List(ctx context.Context, tenantID uuid.UUID, q schedule.
 	if q.Enabled != nil {
 		onlyEnabled, onlyDisabled = *q.Enabled, !*q.Enabled
 	}
-	rows, err := r.q.SchedulesOfTenant(ctx, db.SchedulesOfTenantParams{TenantID: tenantID, TargetKind: q.TargetKind, OnlyEnabled: onlyEnabled, OnlyDisabled: onlyDisabled, SortKey: q.Sort, Desc: q.Desc, Lim: int64(limit), Off: int64(q.Offset)})
+
+	rows, err := r.q.SchedulesOfTenant(ctx, db.SchedulesOfTenantParams{
+		TenantID: tenantID, SupportedKinds: schedule.TargetKinds(), TargetKind: q.TargetKind,
+		OnlyEnabled: onlyEnabled, OnlyDisabled: onlyDisabled, SortKey: q.Sort, Desc: q.Desc,
+		Lim: int64(limit), Off: int64(q.Offset),
+	})
 	if err != nil {
 		return nil, infraf("schedule: list: %v", err)
 	}
@@ -70,7 +75,9 @@ func (r *ScheduleRepo) List(ctx context.Context, tenantID uuid.UUID, q schedule.
 }
 
 func (r *ScheduleRepo) Upcoming(ctx context.Context, tenantID uuid.UUID, limit int) ([]schedule.Schedule, error) {
-	rows, err := r.q.UpcomingSchedules(ctx, db.UpcomingSchedulesParams{TenantID: tenantID, Lim: int64(limit)})
+	rows, err := r.q.UpcomingSchedules(ctx, db.UpcomingSchedulesParams{
+		TenantID: tenantID, SupportedKinds: schedule.TargetKinds(), Lim: int64(limit),
+	})
 	if err != nil {
 		return nil, infraf("schedule: upcoming: %v", err)
 	}
@@ -82,7 +89,7 @@ func (r *ScheduleRepo) Upcoming(ctx context.Context, tenantID uuid.UUID, limit i
 }
 
 func (r *ScheduleRepo) Due(ctx context.Context, now time.Time) ([]schedule.Schedule, error) {
-	rows, err := r.q.DueSchedules(ctx, &now)
+	rows, err := r.q.DueSchedules(ctx, db.DueSchedulesParams{Now: &now, SupportedKinds: schedule.TargetKinds()})
 	if err != nil {
 		return nil, infraf("schedule: due: %v", err)
 	}

@@ -1,12 +1,12 @@
 import { keys } from '@api/queries/keys'
 import { presetQueries } from '@api/queries/presets'
-import { runMutations, runQueries } from '@api/queries/runs'
+import { type RerunBody, runMutations, runQueries } from '@api/queries/runs'
 import type { Run } from '@api/types'
-import { isLibraryRun } from '@api/types'
 import { Page } from '@app/Page'
 import { PageHeader } from '@app/PageHeader'
 import { toast } from '@app/Toaster'
-import { Dash, TagsCell } from '@components/DataTable/cells'
+import { CompareSelectionButton } from '@components/CompareSelectionButton'
+import { TagsCell } from '@components/DataTable/cells'
 import { col } from '@components/DataTable/columns'
 import { DataTable, type DataTableColumn } from '@components/DataTable/DataTable'
 import { useTablePrefs } from '@components/DataTable/prefs'
@@ -16,25 +16,21 @@ import { type ActivePill, DataTableToolbar } from '@components/DataTable/Toolbar
 import { useAutoRefresh } from '@components/DataTable/useAutoRefresh'
 import { PackRunCell } from '@components/pack-pages/PackRunCell'
 import { KeepExtendModal } from '@components/runs/detail/KeepExtendModal'
-import { type RerunBody, RerunDrawer } from '@components/runs/detail/RerunDrawer'
-import { SaveAsTestModal } from '@components/runs/detail/SaveAsTestModal'
-import {
-  databaseView,
-  providerView,
-  RunMetricsCell,
-  RunTimeCell,
-  TriggerMark,
-  workloadView,
-} from '@components/runs/list/RunCells'
+import { KeepReleaseModal } from '@components/runs/detail/KeepReleaseModal'
+import { RerunDrawer } from '@components/runs/detail/RerunDrawer'
+import { RunTimeCell } from '@components/runs/list/RunCells'
 import { type RunListSearch, toRunListQuery } from '@components/runs/run-list-search'
-import { ShareModal } from '@components/runs/ShareModal'
+import { ShareModal } from '@components/ShareModal'
+import { TriggerMark } from '@components/TriggerMark'
 import { UserLabel } from '@components/UserAvatar'
 import { css } from '@emotion/css'
-import type { GrafanaTheme2, IconName } from '@grafana/data'
+import type { GrafanaTheme2 } from '@grafana/data'
 import { Badge, Button, ConfirmModal, Icon, Stack, Tooltip, useStyles2 } from '@grafana/ui'
 import { packColumnMeasures, packMeasureTitle, packRowKeys, packRowTitle } from '@helpers/pack-rows'
 import { phasePct, stageText } from '@helpers/run-progress'
-import { isTerminal, runStageProgress } from '@helpers/run-status'
+import { providerView } from '@helpers/run-provider'
+import { isTerminal, keepActionBlocker, runStageProgress } from '@helpers/run-status'
+import { parseTestAddress } from '@helpers/test-address'
 import { useNow } from '@hooks/useNow'
 import { usePackRows } from '@hooks/usePackRows'
 import { useTenant } from '@hooks/useTenant'
@@ -82,16 +78,9 @@ const FILTER_KEYS = [
   'durMax',
 ] as const
 
-const TRIGGER_ICON: Record<Run['trigger'], IconName> = {
-  manual: 'user',
-  suite: 'layer-group',
-  api: 'brackets-curly',
-  schedule: 'clock-nine',
-}
-
 type Dialog =
   | { kind: 'none' }
-  | { kind: 'clone' | 'saveAsTest' | 'keep' | 'share' | 'delete'; run: Run }
+  | { kind: 'clone' | 'keep' | 'share' | 'delete' | 'release'; run: Run }
 
 export function RunListPage({
   search,
@@ -163,27 +152,6 @@ export function RunListPage({
     },
     onError: (e) => toast.error(e),
   })
-  const saveAsTest = useMutation({
-    mutationFn: ({
-      run,
-      body,
-    }: {
-      run: Run
-      body: { name: string; save_database_as?: string; save_workload_as?: string }
-    }) => runMutations.saveAsTest(slug, run.id, body),
-    onSuccess: (test) => {
-      toast.success(t('runs.toasts.savedAsTest', { name: test.name }), {
-        action: {
-          label: t('common.actions.open'),
-          onClick: () =>
-            void navigate({ to: '/t/$slug/library/tests/$id', params: { slug, id: test.id } }),
-        },
-      })
-      void invalidate()
-      setDialog({ kind: 'none' })
-    },
-    onError: (e) => toast.error(e),
-  })
   const keepExtend = useMutation({
     mutationFn: ({ run, duration }: { run: Run; duration: string }) =>
       runMutations.keepExtend(slug, run.id, duration),
@@ -199,6 +167,7 @@ export function RunListPage({
     onSuccess: () => {
       toast.success(t('runs.toasts.keepReleased'))
       void invalidate()
+      setDialog({ kind: 'none' })
     },
     onError: (e) => toast.error(e),
   })
@@ -219,12 +188,9 @@ export function RunListPage({
 
   const rows = useMemo(() => list.data?.pages.flatMap((p) => p.data) ?? [], [list.data])
 
-  // A package run's cells are `pages.row` of its pinned test; the columns
-  // of the old path stand only while the list has a run of it.
+  // A package run's cells are `pages.row` of its pinned test.
   const live = rows.some((r) => !isTerminal(r.status))
   const packRows = usePackRows({ slug }, rows, live, auto.refetchInterval)
-  // The columns of the old path stand only while the list has a run of it.
-  const legacy = rows.some((r) => !r.pack)
   const packColumns = useMemo<DataTableColumn<Run>[]>(
     () =>
       packRowKeys(packRows).map((column) =>
@@ -254,17 +220,20 @@ export function RunListPage({
       .then(() => toast.success(t('common.actions.copied')))
       .catch((e) => toast.error(e))
 
-  // Compare with the previous run of the same test (the newest one created before this run).
+  // Exact test identity and a server-side time bound keep the lookup correct on long histories.
   const comparePrevious = async (r: Run) => {
-    const testId = r.test_ref.id
-    if (!testId) return
+    if (!r.pack) return
     try {
       const page = await qc.fetchInfiniteQuery(
-        runQueries.list(slug, { test_id: testId, sort: 'created_at', order: 'desc', limit: 50 })
+        runQueries.list(slug, {
+          pack_test: r.pack.test,
+          created_before: r.created_at,
+          sort: 'created_at',
+          order: 'desc',
+          limit: 1,
+        })
       )
-      const prev = page.pages[0]?.data.find(
-        (x) => x.id !== r.id && new Date(x.created_at) < new Date(r.created_at)
-      )
+      const prev = page.pages[0]?.data[0]
       if (!prev) {
         toast.info(t('runs.actions.comparePrevNone'))
         return
@@ -283,7 +252,17 @@ export function RunListPage({
     const terminal = isTerminal(r.status)
     const active = r.status === 'running' || r.status === 'pending' || r.status === 'cancelling'
     const canCancel = can('cancel-any-run', r.author.id)
+    const keepBlocker = keepActionBlocker(r, canRun)
     const noPerm = t('runs.actions.noPermission')
+    const pack = r.pack && parseTestAddress(r.pack.test)
+    const openTest = () => {
+      if (pack) {
+        void navigate({
+          to: '/t/$slug/packs/$owner/$name/$version',
+          params: { slug, owner: pack.owner, name: pack.name, version: pack.line },
+        })
+      }
+    }
     const open = (tab?: 'logs' | 'metrics') =>
       void navigate({
         to: tab ? `/t/$slug/runs/$id/${tab}` : '/t/$slug/runs/$id',
@@ -308,21 +287,17 @@ export function RunListPage({
       {
         key: 'test',
         label: t('runs.actions.openTest'),
-        description: r.test_ref.name,
+        description: r.pack?.test,
         icon: 'vial',
-        disabled: !r.test_ref.id,
+        disabled: !pack,
         disabledReason: t('runs.actions.noTest'),
-        onClick: () =>
-          void navigate({
-            to: '/t/$slug/library/tests/$id',
-            params: { slug, id: r.test_ref.id as string },
-          }),
+        onClick: openTest,
       },
       {
         key: 'comparePrev',
         label: t('runs.actions.comparePrev'),
         icon: 'columns',
-        disabled: !r.test_ref.id,
+        disabled: !pack,
         disabledReason: t('runs.actions.noTest'),
         onClick: () => void comparePrevious(r),
       },
@@ -358,25 +333,19 @@ export function RunListPage({
         group: true,
         label: t('runs.actions.clone'),
         icon: 'pen',
-        disabled: !canRun,
-        disabledReason: noPerm,
+        disabled: !canRun || !r.pack,
+        disabledReason: !canRun ? noPerm : t('runs.actions.noTest'),
         onClick: () => setDialog({ kind: 'clone', run: r }),
       },
       {
         key: 'rerun',
         label: rerunLabel,
         icon: 'repeat',
-        disabled: !canRun || !terminal || rerun.isPending,
-        disabledReason: !canRun ? noPerm : t('runs.actions.rerunNotTerminal'),
+        disabled: !canRun || !r.pack || !terminal || rerun.isPending,
+        disabledReason: !canRun
+          ? noPerm
+          : t(r.pack ? 'runs.actions.rerunNotTerminal' : 'runs.actions.noTest'),
         onClick: () => rerun.mutate({ run: r, body: {} }),
-      },
-      {
-        key: 'saveAsTest',
-        label: t('runs.actions.saveAsTest'),
-        icon: 'save',
-        disabled: !canRun || !isLibraryRun(r),
-        disabledReason: !canRun ? noPerm : t('runs.saveAsTest.libraryOnly'),
-        onClick: () => setDialog({ kind: 'saveAsTest', run: r }),
       },
       {
         key: 'cancel',
@@ -391,17 +360,18 @@ export function RunListPage({
         key: 'keepExtend',
         label: t('runs.keep.extend'),
         icon: 'lock',
-        disabled: !canRun,
-        disabledReason: noPerm,
+        disabled: !!keepBlocker || keepExtend.isPending,
+        disabledReason: keepBlocker && t(keepBlocker),
         onClick: () => setDialog({ kind: 'keep', run: r }),
       },
       {
         key: 'keepRelease',
         label: t('runs.keep.release'),
         icon: 'unlock',
-        disabled: !canRun || !r.stand_kept || keepRelease.isPending,
-        disabledReason: !canRun ? noPerm : t('runs.keep.notKeptShort'),
-        onClick: () => keepRelease.mutate(r),
+        destructive: true,
+        disabled: !!keepBlocker || keepRelease.isPending,
+        disabledReason: keepBlocker && t(keepBlocker),
+        onClick: () => setDialog({ kind: 'release', run: r }),
       },
       {
         key: 'delete',
@@ -456,10 +426,7 @@ export function RunListPage({
           return {
             title: r.name,
             link: { to: '/t/$slug/runs/$id', params: { slug, id: r.id } },
-            lead:
-              r.trigger !== 'manual' ? (
-                <TriggerMark trigger={r.trigger} icon={TRIGGER_ICON[r.trigger]} />
-              ) : undefined,
+            lead: r.trigger !== 'manual' ? <TriggerMark trigger={r.trigger} /> : undefined,
             subtitle: (
               <>
                 {labels.length > 0 && (
@@ -502,51 +469,6 @@ export function RunListPage({
           }
         },
       }),
-      ...(legacy
-        ? [
-            col.stack<Run>({
-              id: 'database',
-              header: t('runs.columns.database'),
-              minWidth: 200,
-              sortOptions: [
-                { key: 'db_kind', label: t('runs.sort.engine') },
-                { key: 'topology', label: t('runs.sort.topology') },
-              ],
-              filter: {
-                kind: 'checklist',
-                options: facet('kind').map((v) => ({
-                  value: v.value,
-                  label: v.label ?? v.value,
-                  count: v.count,
-                })),
-                value: search.kind,
-                onChange: (v) => onSearchChange({ kind: v }),
-              },
-              value: (r) => r.summary?.db_kind,
-              render: (r) => databaseView(r, t),
-            }),
-            col.stack<Run>({
-              id: 'workload',
-              header: t('runs.columns.workload'),
-              minWidth: 240,
-              sortKey: 'workload',
-              value: (r) => workloadView(r, t).primary,
-              render: (r) => workloadView(r, t),
-            }),
-            col.custom<Run>({
-              id: 'metrics',
-              header: t('runs.columns.metrics'),
-              width: 290,
-              sortOptions: [
-                { key: 'qps', label: 'QPS' },
-                { key: 'p99', label: 'p99' },
-                { key: 'p50', label: 'p50' },
-                { key: 'errors', label: t('runs.sort.errors') },
-              ],
-              cell: (r) => (r.pack ? <Dash /> : <RunMetricsCell run={r} />),
-            }),
-          ]
-        : []),
       ...packColumns,
       col.custom<Run>({
         id: 'time',
@@ -606,7 +528,7 @@ export function RunListPage({
       }),
       col.actions<Run>({ title: (r) => r.name, actions: rowActions }),
     ],
-    [t, slug, styles, search, onSearchChange, facets.data, now, legacy, packColumns]
+    [t, slug, styles, search, onSearchChange, facets.data, now, packColumns]
   )
   const prefs = useTablePrefs('runs', columns)
 
@@ -720,7 +642,7 @@ export function RunListPage({
         actions={
           <Button
             icon="plus"
-            onClick={() => void navigate({ to: '/t/$slug/library/tests', params: { slug } })}
+            onClick={() => void navigate({ to: '/t/$slug/presets', params: { slug } })}
           >
             {t('runs.new')}
           </Button>
@@ -777,24 +699,7 @@ export function RunListPage({
         onOverlayChange={auto.setPaused}
         selected={selected}
         onSelectedChange={setSelected}
-        bulkActions={(ids) => (
-          <Button
-            size="sm"
-            variant="secondary"
-            icon="columns"
-            disabled={ids.length < 2 || ids.length > 16}
-            tooltip={ids.length < 2 ? t('runs.selected.compareHint') : undefined}
-            onClick={() =>
-              void navigate({
-                to: '/t/$slug/compare',
-                params: { slug },
-                search: { runs: ids } as never,
-              })
-            }
-          >
-            {t('runs.selected.compare', { count: ids.length })}
-          </Button>
-        )}
+        bulkActions={(ids) => <CompareSelectionButton slug={slug} ids={ids} />}
         rowHref={(r) => `/t/${slug}/runs/${r.id}`}
         filtered={filtered}
         onClearFilters={clearAll}
@@ -804,7 +709,7 @@ export function RunListPage({
           button: (
             <Button
               icon="vial"
-              onClick={() => void navigate({ to: '/t/$slug/library/tests', params: { slug } })}
+              onClick={() => void navigate({ to: '/t/$slug/presets', params: { slug } })}
             >
               {t('runs.empty.cta')}
             </Button>
@@ -830,17 +735,8 @@ export function RunListPage({
       {dialog.kind === 'clone' && (
         <RerunDrawer
           run={dialog.run}
-          mode="clone"
           onClose={() => setDialog({ kind: 'none' })}
           onSubmit={(body) => rerun.mutateAsync({ run: dialog.run, body })}
-        />
-      )}
-      {dialog.kind === 'saveAsTest' && isLibraryRun(dialog.run) && (
-        <SaveAsTestModal
-          run={dialog.run}
-          isOpen
-          onClose={() => setDialog({ kind: 'none' })}
-          onSubmit={(body) => saveAsTest.mutateAsync({ run: dialog.run, body })}
         />
       )}
       {dialog.kind === 'keep' && (
@@ -849,6 +745,14 @@ export function RunListPage({
           isOpen
           onClose={() => setDialog({ kind: 'none' })}
           onSubmit={(duration) => keepExtend.mutateAsync({ run: dialog.run, duration })}
+        />
+      )}
+      {dialog.kind === 'release' && (
+        <KeepReleaseModal
+          name={dialog.run.name}
+          pending={keepRelease.isPending}
+          onClose={() => setDialog({ kind: 'none' })}
+          onConfirm={() => keepRelease.mutate(dialog.run)}
         />
       )}
       {dialog.kind === 'share' && (

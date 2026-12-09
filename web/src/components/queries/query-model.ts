@@ -32,14 +32,24 @@ export const dimensionSchema = z
   )
 
 // A filter entry in the address: `dimension:value,value`.
-const filterEntry = z.string().regex(/^[a-z][a-z0-9_.]*:[^\s]+$/)
+const filterEntry = z.string().refine((entry) => {
+  const at = entry.indexOf(':')
+  return at > 0 && dimensionSchema.safeParse(entry.slice(0, at)).success
+})
 
 // A list of at most `most` entries where one the address carries wrongly is
 // dropped alone, not the rest with it. A hand-written address may give the
 // list as one text, `a,b`.
-function kept(entry: z.ZodType<string>, most: number) {
+function kept(entry: z.ZodType<string>, most: number, split = true) {
   return z.preprocess((list) => {
-    const items = typeof list === 'string' ? list.split(',') : Array.isArray(list) ? list : []
+    const items =
+      typeof list === 'string'
+        ? split
+          ? list.split(',')
+          : [list]
+        : Array.isArray(list)
+          ? list
+          : []
     return items.filter((item) => entry.safeParse(item).success).slice(0, most)
   }, z.array(entry))
 }
@@ -55,7 +65,18 @@ export const querySearchSchema = z.object({
   // The first three of the columns the address carries; a fourth is dropped.
   rows: kept(dimensionSchema, 3).default([]).catch([]),
   // One filter per entry: `dimension:value,value`.
-  filter: kept(filterEntry, 50).default([]).catch([]),
+  filter: kept(filterEntry, 50, false)
+    .transform((entries) => {
+      const seen = new Set<string>()
+      return entries.filter((entry) => {
+        const key = dimensionOf(entry)
+        if (seen.has(key)) return false
+        seen.add(key)
+        return true
+      })
+    })
+    .default([])
+    .catch([]),
 })
 export type QuerySearch = z.infer<typeof querySearchSchema>
 
@@ -66,8 +87,8 @@ export const QUERY_DEFAULTS = { aggregate: 'best', window: '30d' } as const
 export function addressOf(next: Partial<QuerySearch>): Partial<QuerySearch> {
   return {
     ...next,
-    rows: next.rows?.length ? next.rows : undefined,
-    filter: next.filter?.length ? next.filter : undefined,
+    ...(next.rows?.length === 0 ? { rows: undefined } : {}),
+    ...(next.filter?.length === 0 ? { filter: undefined } : {}),
   }
 }
 
@@ -94,14 +115,8 @@ export function specOf(search: QuerySearch): PackQuerySpec | undefined {
 
 export function whereOf(filters: readonly string[]): Record<string, string[]> {
   const where: Record<string, string[]> = {}
-  for (const filter of filters) {
-    const at = filter.indexOf(':')
-    if (at <= 0) continue
-    const values = filter
-      .slice(at + 1)
-      .split(',')
-      .filter(Boolean)
-    if (values.length > 0) where[filter.slice(0, at)] = values
+  for (const { dimension, values } of filtersOf(filters)) {
+    if (dimension && values.length > 0) where[dimension] = values
   }
   return where
 }
@@ -118,22 +133,47 @@ export function filtersOf(filters: readonly string[]): Filter[] {
       values: entry
         .slice(at + 1)
         .split(',')
-        .filter(Boolean),
+        .filter(Boolean)
+        .map(readFilterValue),
     }
   })
 }
 
 export function filterOf(dimension: string, values: readonly string[]): string {
-  return `${dimension}:${values.join(',')}`
+  return `${dimension}:${values.map(encodeURIComponent).join(',')}`
 }
 
-// The search of a changed filter: a filter without values is gone.
-export function withFilter(search: QuerySearch, filter: Filter): QuerySearch {
-  const rest = search.filter.filter((entry) => entry.split(':')[0] !== filter.dimension)
+function readFilterValue(value: string): string {
+  try {
+    return decodeURIComponent(value)
+  } catch {
+    return value
+  }
+}
+
+function dimensionOf(entry: string): string {
+  return entry.split(':', 1)[0]
+}
+
+// Keep unfilled rows in the address, not in the submitted query.
+export function withFilter(
+  search: QuerySearch,
+  filter: Filter,
+  previous = filter.dimension
+): QuerySearch {
+  const entry = filterOf(filter.dimension, filter.values)
+  const index = search.filter.findIndex((value) => dimensionOf(value) === previous)
   return {
     ...search,
-    filter: filter.values.length ? [...rest, filterOf(filter.dimension, filter.values)] : rest,
+    filter:
+      index < 0
+        ? [...search.filter, entry]
+        : search.filter.map((value, at) => (at === index ? entry : value)),
   }
+}
+
+export function withoutFilter(search: QuerySearch, dimension: string): QuerySearch {
+  return { ...search, filter: search.filter.filter((entry) => dimensionOf(entry) !== dimension) }
 }
 
 // The search that shows a saved query.

@@ -7,6 +7,7 @@ import {
   formatMs,
   phaseBands,
   spanSearch,
+  stepBands,
 } from './trace-model'
 
 function span(
@@ -64,6 +65,36 @@ describe('buildTrace', () => {
     ])
   })
 
+  it('matches role, agent and step window on the same span', () => {
+    const model = buildTrace({
+      ...item,
+      spans: [
+        span('first', undefined, 1000, 10, {
+          attributes: { 'graphene.role': 'db', 'graphene.agent': 'db-1' },
+        }),
+        span('second', undefined, 1020, 10, {
+          attributes: { 'graphene.role': 'runner', 'graphene.agent': 'runner-1' },
+        }),
+      ],
+    })
+    expect(
+      filterTraces([model], { role: 'db', agent: 'db-1', stepWindows: [{ from: 1000, to: 1020 }] })
+    ).toEqual([model])
+    expect(filterTraces([model], { role: 'db', agent: 'runner-1' })).toEqual([])
+    expect(
+      filterTraces([model], { role: 'runner', stepWindows: [{ from: 1000, to: 1020 }] })
+    ).toEqual([])
+    expect(filterTraces([model], { stepWindows: [] })).toEqual([])
+  })
+
+  it('matches status and search on the same span', () => {
+    const models = [buildTrace(item)]
+    expect(filterTraces(models, { status: 'failed', text: 'op b' })).toEqual(models)
+    expect(filterTraces(models, { status: 'failed', text: 'op a' })).toEqual([])
+    expect(filterTraces(models, { status: 'ok', text: 'op a' })).toEqual(models)
+    expect(filterTraces(models, { status: 'ok', text: 'op b' })).toEqual([])
+  })
+
   it('builds every trace and filters by service and text', () => {
     const models = buildTraces({
       window: { start: '', end: '' },
@@ -74,6 +105,32 @@ describe('buildTrace', () => {
     expect(filterTraces(models, { service: 'agent' }).map((m) => m.traceId)).toEqual(['t'])
     expect(filterTraces(models, { text: 'OP B' }).map((m) => m.traceId)).toEqual(['t', 'u'])
     expect(filterTraces(models, { text: 'zzz' })).toEqual([])
+  })
+})
+
+describe('step bands', () => {
+  const at = (ms: number) => new Date(ms).toISOString()
+
+  it('clips observed steps but never fabricates a band outside the selected window', () => {
+    const bands = stepBands(
+      [
+        { key: 'before', started_at: at(0), finished_at: at(800) },
+        { key: 'load', started_at: at(800), finished_at: at(1500) },
+        { key: 'measure', started_at: at(1500) },
+      ],
+      1000,
+      2000,
+      false,
+      'load'
+    )
+    expect(bands).toMatchObject([
+      { id: 'load', status: 'failed', from: 0, to: 0.5, fromMs: 800, toMs: 1500 },
+      { id: 'measure', status: 'running', from: 0.5, to: 1 },
+    ])
+  })
+
+  it('does not invent the finish of a closed run', () => {
+    expect(stepBands([{ key: 'load', started_at: at(1100) }], 1000, 2000, true)).toEqual([])
   })
 })
 

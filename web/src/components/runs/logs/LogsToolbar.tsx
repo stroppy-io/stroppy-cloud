@@ -16,11 +16,12 @@ import {
   Tooltip,
   useStyles2,
 } from '@grafana/ui'
+import { PHASE_ORDER } from '@helpers/run-status'
 import { selectedValues } from '@helpers/time-range'
 import type { TelemetryRange } from '@hooks/useTelemetryRange'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { RunLogsSearch } from './RunLogsTab'
+import { LOG_LIMIT_DEFAULT, LOG_LIMITS, type RunLogsSearch } from './log-search'
 
 export const LOG_FACET_FIELDS = [
   'level',
@@ -31,9 +32,6 @@ export const LOG_FACET_FIELDS = [
   'stream',
 ] as const
 export type LogFacetField = (typeof LOG_FACET_FIELDS)[number]
-// Page sizes offered to the reader; the server caps `limit` at 200.
-export const LOG_LIMITS = [50, 100, 200] as const
-export const LOG_LIMIT_DEFAULT = 200
 const FACET_WIDTH: Record<LogFacetField, number> = {
   level: 14,
   role: 14,
@@ -113,6 +111,12 @@ export function LogsToolbar({
   useEffect(() => setDraft(search.q ?? ''), [search.q])
 
   const facetOptions = (field: LogFacetField) => {
+    if (field === 'phase') {
+      return PHASE_ORDER.filter((value) => value !== 'queued' && value !== 'done').map((value) => ({
+        value,
+        label: t(`common.phase.${value}`),
+      }))
+    }
     const values = facets?.find((f) => f.field === field)?.values ?? []
     const selected = search[field] ?? []
     const opts = values.map((v) => ({

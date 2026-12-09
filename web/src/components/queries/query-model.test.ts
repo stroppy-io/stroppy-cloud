@@ -95,13 +95,45 @@ describe('filters', () => {
     expect(filterOf('provider', ['yc', 'aws'])).toBe('provider:yc,aws')
   })
 
-  it('are replaced by dimension and gone without values', () => {
+  it('persists a draft filter without restricting the request', () => {
+    const search = querySearchSchema.parse({ measure: 'tps', filter: ['class:s'] })
+    const next = querySearchSchema.parse(withFilter(search, { dimension: 'provider', values: [] }))
+    expect(next.filter).toEqual(['class:s', 'provider:'])
+    expect(specOf(next)?.where).toEqual({ class: ['s'] })
+  })
+
+  it('changes a dimension without keeping the previous filter', () => {
     const search = querySearchSchema.parse({ measure: 'tps', filter: ['provider:yc', 'class:s'] })
-    expect(withFilter(search, { dimension: 'provider', values: ['aws'] }).filter).toEqual([
+    expect(withFilter(search, { dimension: 'region', values: [] }, 'provider').filter).toEqual([
+      'region:',
       'class:s',
-      'provider:aws',
     ])
-    expect(withFilter(search, { dimension: 'provider', values: [] }).filter).toEqual(['class:s'])
+  })
+
+  it('keeps grouping and filters when changing only the aggregate', () => {
+    const search = querySearchSchema.parse({ rows: ['provider'], filter: ['provider:yc'] })
+    expect(
+      querySearchSchema.parse({ ...search, ...addressOf({ aggregate: 'median' }) })
+    ).toMatchObject({
+      rows: ['provider'],
+      filter: ['provider:yc'],
+      aggregate: 'median',
+    })
+  })
+
+  it('round-trips a label containing a comma and percent sign', () => {
+    const withLabel: PackQuerySpec = { ...spec, where: { 'label.tx': ['read, write', '90%'] } }
+    expect(specOf(querySearchSchema.parse(searchOfSpec(undefined, withLabel)))).toEqual(withLabel)
+  })
+
+  it('keeps only one row per dimension from a pasted URL', () => {
+    const search = querySearchSchema.parse({ filter: ['provider:yc', 'provider:aws', 'class:s'] })
+    expect(search.filter).toEqual(['provider:yc', 'class:s'])
+  })
+
+  it('preserves multiple values in a single filter parameter', () => {
+    const search = querySearchSchema.parse({ measure: 'tps', filter: 'provider:yc,aws' })
+    expect(specOf(search)?.where).toEqual({ provider: ['yc', 'aws'] })
   })
 })
 

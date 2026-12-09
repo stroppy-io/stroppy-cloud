@@ -4,8 +4,10 @@ package application
 
 import (
 	"bytes"
+	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/url"
 	"os"
 	"os/signal"
 	"strconv"
@@ -14,7 +16,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/stroppy-io/stroppy-cloud/internal/domain/catalog"
+	"github.com/stroppy-io/stroppy-cloud/internal/transport/ws"
 )
 
 /*
@@ -75,9 +77,7 @@ func envOr(key, def string) string {
 	return def
 }
 
-// seedStand prepares a tenant the way a person would through the UI: a
-// verified provider, a database, a workload, a test, the examples, and a
-// few runs in different states.
+// seedStand creates the demo tenant, invites its viewer and verifies its provider.
 func seedStand(t *testing.T, e *e2e) string {
 	t.Helper()
 	tok := "dev"
@@ -100,52 +100,6 @@ func seedStand(t *testing.T, e *e2e) string {
 		e.want(e.req(http.MethodGet, base+"/providers/"+prof.ID, nil, tok), http.StatusOK, &prof)
 		return prof.Status == "ready"
 	})
-	// What the old gallery cloned into the library: a database and a
-	// workload of the old path (a suite follows, of the test created below).
-	// The gallery of 0.8 is tests of the shipped packages; these stay until
-	// the old path goes.
-	e.want(e.req(http.MethodPost, base+"/databases", map[string]any{
-		"name": "Example: PostgreSQL 17 single", "kind": "postgres", "version": "17",
-		"params": map[string]any{"version": "17"},
-	}, tok), http.StatusCreated, nil)
-	e.want(e.req(http.MethodPost, base+"/workloads", map[string]any{
-		"name": "Example: TPC-C smoke", "stroppy_version": catalog.StroppyRelease, "protocol": "pg",
-		"segments": []any{map[string]any{
-			"name": "main", "workload": map[string]any{"script": "tpcc/tx", "scale_factor": 1},
-			"run": map[string]any{"vus": 8, "duration": "5m"},
-		}},
-	}, tok), http.StatusCreated, nil)
-	var db, wl, test struct {
-		ID string `json:"id"`
-	}
-	e.want(e.req(http.MethodPost, base+"/databases", map[string]any{"name": "pg-ha", "kind": "postgres", "version": "17", "params": map[string]any{"version": "17", "replicas": 1, "haproxy": 1}}, tok), http.StatusCreated, &db)
-	e.want(e.req(http.MethodPost, base+"/workloads", map[string]any{
-		"name": "tpcc 5m", "stroppy_version": catalog.StroppyRelease, "protocol": "pg",
-		"segments": []any{
-			map[string]any{"name": "warmup", "workload": map[string]any{"script": "tpcc/tx", "scale_factor": 1}, "run": map[string]any{"vus": 4, "duration": "1m"}},
-			map[string]any{"name": "main", "workload": map[string]any{"script": "tpcc/tx", "scale_factor": 1}, "run": map[string]any{"vus": 16, "duration": "5m"}},
-		},
-		"options": map[string]any{"baseline": map[string]any{"enabled": true, "tiers": []any{"noop"}, "quick": true}},
-	}, tok), http.StatusCreated, &wl)
-	e.want(e.req(http.MethodPost, base+"/tests", map[string]any{
-		"name": "pg ha tpcc", "database": map[string]any{"ref": map[string]any{"id": db.ID}}, "workload": map[string]any{"ref": map[string]any{"id": wl.ID}},
-		"provider_profile_id": prof.ID, "keep": "2h",
-		"sizes": map[string]any{"db": map[string]any{"size": "S"}, "db-replica": map[string]any{"size": "S"}, "proxy": map[string]any{"size": "XS"}, "runner": map[string]any{"size": "S"}},
-	}, tok), http.StatusCreated, &test)
-	e.want(e.req(http.MethodPost, base+"/suites", map[string]any{
-		"name":        "Example: PostgreSQL vs CockroachDB",
-		"tests":       []any{map[string]any{"ref": map[string]any{"id": test.ID}}},
-		"axes":        map[string]any{"sizes": []any{map[string]any{"db": map[string]any{"size": "S"}, "runner": map[string]any{"size": "S"}}, map[string]any{"db": map[string]any{"size": "M"}, "runner": map[string]any{"size": "S"}}}},
-		"concurrency": 1,
-	}, tok), http.StatusCreated, nil)
-	for _, launch := range []map[string]any{
-		{"name": "baseline run", "labels": map[string]any{"sim": "tps:1180"}},
-		{"name": "faster candidate", "labels": map[string]any{"sim": "tps:1320"}},
-		{"name": "broken segment", "labels": map[string]any{"sim": "fail-segment:main"}},
-		{"name": "live run (held)", "labels": map[string]any{"sim": "hold:segment.finished"}},
-	} {
-		e.want(e.req(http.MethodPost, base+"/tests/"+test.ID+":launch", launch, tok), http.StatusCreated, nil)
-	}
 	return tn.Slug
 }
 
@@ -175,19 +129,21 @@ func seedStandPack(t *testing.T, e *e2e, slug string) string {
 	files["pack.star"] = bytes.ReplaceAll(files["pack.star"], []byte("acropack/x"), []byte(slug+"/x"))
 	files["pack.star"] = bytes.ReplaceAll(files["pack.star"], []byte(`deps = {"stroppy/std@v0": "0.12.0"}, `), nil)
 	files["x.star"] = []byte(`
-load("@ui", "column")
+load("@ui", "column", "tabs")
 warehouses = input.int("warehouses", min = 1, default = 1)
-s_run = step("run", expected = seconds(1))
+measurement = input.duration("measurement", min = seconds(1), default = seconds(1))
+s_run = step("run", expected = lambda i: i.measurement)
 tps = measure("tps", unit = "reqps", better = "higher")
+latency = measure("latency", unit = "ms", better = "lower")
 report = file("report", kind = "json", schema = {"type": "object"})
 def stand(i, env):
     return [role("runner", size = "s", generator = True)]
 def run(ctx, i, st):
     ctx.step(s_run)
-    ctx.sleep(seconds(1))
-    ctx.record({tps: 30 + i.warehouses})
+    ctx.sleep(i.measurement)
+    ctx.record({tps: 30 + i.warehouses, latency: 20 + i.warehouses})
     ctx.save(report, {"assertions": [{"name": "rows", "ok": True}, {"name": "index", "ok": False}]})
-x = test("x", inputs = [warehouses], stand = stand, steps = [s_run], measures = [tps], files = [report], run = run,
+x = test("x", inputs = [warehouses, measurement], stand = stand, steps = [s_run], measures = [tps, latency], files = [report], run = run,
          ranks = [rank("tps_best", tps, aggregate = "best", compare_by = [warehouses])],
          pages = pages(
             # The row of the run table, as a package on std declares it.
@@ -195,18 +151,23 @@ x = test("x", inputs = [warehouses], stand = stand, steps = [s_run], measures = 
                 column("subject"): fmt("stand", subject = cel("'demo/x@0.1.0 · ' + string(inputs.warehouses) + ' warehouses'")),
                 column("workload"): fmt("workload", workload = "x"),
                 column("result"): grid(stat(tps.value()), sparkline(tps.series())),
+                column("measured_latency"): stat(latency.value()),
             },
             results = grid(stat(tps.value()), checks(report.at("$.assertions[*]"), ok = cel("ok"), label = "name"),
-                                      file_link(report)), overview = stat(tps.value()), sidebar = [warehouses]))
+                                      file_link(report)),
+            overview = tabs(("rate", stat(tps.value())), ("delay", stat(latency.value()))),
+            sidebar = [warehouses]))
 `)
 
-	files["locales/en.json"] = []byte(`{"tests.x":"Browser fixture","inputs.warehouses":"Warehouses","steps.run":"Measurement","measures.tps":"Measured rate","files.report":"Run report","ranks.tps_best":"Best measured rate","texts.stand":"{subject}","texts.workload":"{workload}","columns.subject":"Stand","columns.workload":"Load","columns.result":"Result"}`)
-	files["locales/ru.json"] = []byte(`{"tests.x":"Браузерная проверка","inputs.warehouses":"Склады","steps.run":"Замер","measures.tps":"Измеренная скорость","files.report":"Отчёт прогона","ranks.tps_best":"Лучшая измеренная скорость","texts.stand":"{subject}","texts.workload":"{workload}","columns.subject":"Стенд","columns.workload":"Нагрузка","columns.result":"Результат"}`)
+	files["locales/en.json"] = []byte(`{"tests.x":"Browser fixture","inputs.warehouses":"Warehouses","inputs.measurement":"Measurement duration","steps.run":"Measurement","measures.tps":"Measured rate","measures.latency":"Measured latency","columns.measured_latency":"Measured latency","files.report":"Run report","ranks.tps_best":"Best measured rate","texts.stand":"{subject}","texts.workload":"{workload}","tabs.rate":"Rate","tabs.delay":"Latency","columns.subject":"Stand","columns.workload":"Load","columns.result":"Result"}`)
+	files["locales/ru.json"] = []byte(`{"tests.x":"Браузерная проверка","inputs.warehouses":"Склады","inputs.measurement":"Длительность замера","steps.run":"Замер","measures.tps":"Измеренная скорость","measures.latency":"Измеренная задержка","columns.measured_latency":"Измеренная задержка","files.report":"Отчёт прогона","ranks.tps_best":"Лучшая измеренная скорость","texts.stand":"{subject}","texts.workload":"{workload}","tabs.rate":"Скорость","tabs.delay":"Задержка","columns.subject":"Стенд","columns.workload":"Нагрузка","columns.result":"Результат"}`)
 	var published packRelease
 	e.want(e.req(http.MethodPost, base+"/packs:publish", publishBody(t, slug+"/x", files), "dev"), http.StatusOK, &published)
 	if !published.OK {
 		t.Fatalf("publish browser fixture: %+v", published)
 	}
+
+	seedMatrixWarning(t, e, slug, "dev", profiles.Data[0].ID, slug+"/x@0.1.0/x", "runner")
 
 	// The first run is the fixture; the next two give its rating more lines.
 	var receipt struct {
@@ -239,8 +200,11 @@ func TestIntegrationStandPackageRunsKeepTheirStart(t *testing.T) {
 
 	var runs struct {
 		Data []struct {
-			ID         string     `json:"id"`
-			Pack       *struct{}  `json:"pack"`
+			ID        string    `json:"id"`
+			CreatedAt time.Time `json:"created_at"`
+			Pack      *struct {
+				Test string `json:"test"`
+			} `json:"pack"`
 			Status     string     `json:"status"`
 			StartedAt  *time.Time `json:"started_at"`
 			FinishedAt *time.Time `json:"finished_at"`
@@ -264,7 +228,141 @@ func TestIntegrationStandPackageRunsKeepTheirStart(t *testing.T) {
 			} `json:"items"`
 		}
 		e.want(e.req(http.MethodGet, "/api/v1/t/"+slug+"/runs/"+run.ID+"/results", nil, "dev"), http.StatusOK, &results)
-		require.Len(t, results.Items, 1, "run %s recorded its result", run.ID)
+		var measures []string
+		for _, result := range results.Items {
+			measures = append(measures, result.Measure)
+		}
+		require.ElementsMatch(t, []string{"tps", "latency"}, measures, "run %s recorded both measures", run.ID)
+
+		var metrics struct {
+			Data []struct {
+				Name string `json:"name"`
+				Kind string `json:"kind"`
+			} `json:"data"`
+		}
+		e.want(e.req(http.MethodGet, "/api/v1/t/"+slug+"/runs/"+run.ID+"/metrics:names", nil, "dev"), http.StatusOK, &metrics)
+		require.Len(t, metrics.Data, 1, "VictoriaMetrics holds the package fixture's platform series")
+		require.Equal(t, "stroppy_fixture_queue_depth", metrics.Data[0].Name)
+		require.Equal(t, "unknown", metrics.Data[0].Kind, "a rising gauge is not identified as a counter")
+
+		var drawn struct{ Fn string }
+		seriesPath := "/api/v1/t/" + slug + "/runs/" + run.ID + "/metrics:series?name=stroppy_fixture_queue_depth"
+		e.want(e.req(http.MethodGet, seriesPath, nil, "dev"), http.StatusOK, &drawn)
+		require.Equal(t, "value", drawn.Fn)
+		e.want(e.req(http.MethodGet, seriesPath+"&fn=rate", nil, "dev"), http.StatusOK, &drawn)
+		require.Equal(t, "rate", drawn.Fn)
+
+		var raw struct{ Status string }
+		rawPath := "/api/v1/t/" + slug + "/runs/" + run.ID + "/metrics:raw"
+		e.want(e.req(http.MethodPost, rawPath, map[string]string{"query": "stroppy_fixture_queue_depth"}, "dev"), http.StatusOK, &raw)
+		require.Equal(t, "success", raw.Status)
+
+		var journal struct {
+			Data []struct {
+				Message string
+				Role    string
+				Machine string
+				Phase   string
+			}
+		}
+		logsPath := "/api/v1/t/" + slug + "/runs/" + run.ID + "/logs?role=runner&machine=runner-1&level=info&stream=agent"
+		e.want(e.req(http.MethodGet, logsPath, nil, "dev"), http.StatusOK, &journal)
+		require.Len(t, journal.Data, 1, "the package fixture's agent log is visible with all three filters")
+		require.Equal(t, "Simulated agent ready", journal.Data[0].Message)
+		require.Equal(t, "runner", journal.Data[0].Role)
+		require.Equal(t, "runner-1", journal.Data[0].Machine)
+
+		window := url.Values{"start": {run.StartedAt.Format(time.RFC3339Nano)}, "end": {run.FinishedAt.Format(time.RFC3339Nano)}}
+		window.Set("phase", "teardown")
+		e.want(e.req(http.MethodGet, logsPath+"&"+window.Encode(), nil, "dev"), http.StatusOK, &journal)
+		require.Empty(t, journal.Data, "the provisioning log must not match teardown even with explicit bounds")
+		window.Set("phase", "provisioning,teardown")
+		e.want(e.req(http.MethodGet, logsPath+"&"+window.Encode(), nil, "dev"), http.StatusOK, &journal)
+		require.Len(t, journal.Data, 1)
+		require.Equal(t, "provisioning", journal.Data[0].Phase)
+
+		var page struct {
+			Widget struct {
+				Kind string `json:"kind"`
+				Tabs []struct {
+					Key string `json:"key"`
+				} `json:"tabs"`
+			} `json:"widget"`
+		}
+		e.want(e.req(http.MethodPost, "/api/v1/t/"+slug+"/runs/"+run.ID+"/pages/overview:render",
+			map[string]any{"tabs": map[string]string{"overview": "delay"}}, "dev"), http.StatusOK, &page)
+		require.Equal(t, "tabs", page.Widget.Kind)
+		require.Len(t, page.Widget.Tabs, 2)
+		require.Equal(t, "delay", page.Widget.Tabs[1].Key)
 	}
 	require.Equal(t, 3, checked)
+
+	path := "/api/v1/t/" + slug + "/runs"
+	values := url.Values{"pack_test": {slug + "/x@0.1.0/x"}, "sort": {"created_at"}, "order": {"desc"}}
+	pinned := runs
+	pinned.Data = nil
+	e.want(e.req(http.MethodGet, path+"?"+values.Encode(), nil, "dev"), http.StatusOK, &pinned)
+	require.Len(t, pinned.Data, 3)
+	require.NotNil(t, pinned.Data[0].Pack)
+	require.Equal(t, values.Get("pack_test"), pinned.Data[0].Pack.Test)
+
+	values.Set("created_before", pinned.Data[0].CreatedAt.Format(time.RFC3339Nano))
+	values.Set("limit", "1")
+	previous := pinned
+	previous.Data = nil
+	e.want(e.req(http.MethodGet, path+"?"+values.Encode(), nil, "dev"), http.StatusOK, &previous)
+	require.Len(t, previous.Data, 1)
+	require.Equal(t, pinned.Data[1].ID, previous.Data[0].ID)
+
+	var profiles struct {
+		Data []struct {
+			ID string `json:"id"`
+		} `json:"data"`
+	}
+	e.want(e.req(http.MethodGet, "/api/v1/t/"+slug+"/providers", nil, "dev"), http.StatusOK, &profiles)
+	require.Len(t, profiles.Data, 1)
+	launchBody := map[string]any{
+		"test": slug + "/x@0.1.0/x", "provider_profile_id": profiles.Data[0].ID,
+		"inputs": map[string]any{"warehouses": 3, "measurement": "25m"},
+	}
+	var active runView
+	e.want(e.req(http.MethodPost, path, launchBody, "dev"), http.StatusCreated, &active)
+	runPath := path + "/" + active.ID
+	eventually(t, 15*time.Second, func() bool {
+		e.want(e.req(http.MethodGet, runPath, nil, "dev"), http.StatusOK, &active)
+		return active.Status == "running"
+	})
+	e.want(e.req(http.MethodPost, runPath+":cancel", nil, "dev"), http.StatusOK, &active)
+	t.Cleanup(func() {
+		if t.Failed() {
+			t.Logf("last projected status: %s", active.Status)
+		}
+	})
+	eventually(t, 15*time.Second, func() bool {
+		e.want(e.req(http.MethodGet, runPath, nil, "dev"), http.StatusOK, &active)
+		return active.Status == "cancelled"
+	})
+
+	var shellRun runView
+	e.want(e.req(http.MethodPost, path, launchBody, "dev"), http.StatusCreated, &shellRun)
+	shellPath := path + "/" + shellRun.ID
+	eventually(t, 20*time.Second, func() bool {
+		var overview struct {
+			Machines []struct {
+				Name    string `json:"name"`
+				AgentID string `json:"agent_id"`
+			}
+		}
+		e.want(e.req(http.MethodGet, shellPath+"/overview", nil, "dev"), http.StatusOK, &overview)
+		return len(overview.Machines) == 1 && overview.Machines[0].Name == "runner-1" && overview.Machines[0].AgentID != ""
+	})
+	terminal := dialWS(t, e, "dev")
+	terminal.send(ws.Frame{Type: "subscribe", SubID: "pack-shell", Topic: "agent.pty/" + shellRun.ID + "/runner-1"})
+	terminal.next(5*time.Second, "ack", "pack-shell")
+	require.Contains(t, string(terminal.next(5*time.Second, "event", "pack-shell").Payload), `"session_id"`)
+	terminal.send(ws.Frame{Type: "input", SubID: "pack-shell", Payload: json.RawMessage(`{"close":true}`)})
+	require.Contains(t, string(terminal.next(5*time.Second, "event", "pack-shell").Payload), `"closed"`)
+	terminal.send(ws.Frame{Type: "input", SubID: "pack-shell", Payload: json.RawMessage(`{"cols":80,"rows":24}`)})
+	require.Contains(t, string(terminal.next(5*time.Second, "error", "pack-shell").Payload), `"shell_not_found"`)
+	e.want(e.req(http.MethodPost, shellPath+":cancel", nil, "dev"), http.StatusOK, nil)
 }

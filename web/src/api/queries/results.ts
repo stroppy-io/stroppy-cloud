@@ -11,6 +11,8 @@ export type ExportFormat = 'md' | 'json' | 'csv' | 'pdf'
 export type RatingQuery = NonNullable<
   Paths['/api/v1/t/{slug}/rating']['get']['parameters']['query']
 >
+export type TenantPackRatingQuery =
+  Paths['/api/v1/t/{slug}/packs/rating']['get']['parameters']['query']
 export type ShareListQuery = NonNullable<
   Paths['/api/v1/t/{slug}/shares']['get']['parameters']['query']
 >
@@ -28,7 +30,22 @@ export const dashboardQueries = {
 
 // ---------------------------------------------------------------------------------------------
 
+export function readTenantPackRating(
+  slug: string,
+  query: TenantPackRatingQuery,
+  signal: AbortSignal
+) {
+  return unwrap(
+    api.GET('/api/v1/t/{slug}/packs/rating', { params: { path: { slug }, query }, signal })
+  )
+}
+
 export const ratingQueries = {
+  packagePreview: (slug: string, query: Omit<TenantPackRatingQuery, 'limit' | 'cursor'>) =>
+    queryOptions({
+      queryKey: [...keys.t(slug), 'packs', 'rating', 'preview', query],
+      queryFn: ({ signal }) => readTenantPackRating(slug, { ...query, limit: 20 }, signal),
+    }),
   tenant: (slug: string, q: RatingQuery = {}) =>
     infiniteQueryOptions({
       queryKey: [...keys.t(slug), 'rating', q],

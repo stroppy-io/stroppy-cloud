@@ -1,16 +1,13 @@
-import { api, unwrap } from '@api/client'
+import { scheduleTargetKindValues } from '@api/enums'
 import { isApiError } from '@api/errors'
-import { testQueries } from '@api/queries/library'
+import { presetQueries } from '@api/queries/presets'
 import { providerQueries } from '@api/queries/settings'
-import { suiteQueries } from '@api/queries/suites'
 import type { Schedule, Schemas } from '@api/types'
-import { RoleSizesEditor } from '@components/RoleSizesEditor'
 import { css } from '@emotion/css'
 import type { GrafanaTheme2 } from '@grafana/data'
 import {
   Alert,
   Button,
-  Checkbox,
   Combobox,
   Field,
   FieldSet,
@@ -22,68 +19,16 @@ import {
   useStyles2,
 } from '@grafana/ui'
 import { isValidCron, isValidTimeZone } from '@helpers/cron'
-import { firstError } from '@helpers/form'
+import { firstError, REWARD_EARLY } from '@helpers/form'
 import { listTimeZones, localTimeZone, zoneOffsetLabel } from '@helpers/timezones'
 import { useTenant } from '@hooks/useTenant'
 import { useForm, useStore } from '@tanstack/react-form'
-import { useQuery } from '@tanstack/react-query'
-import { useMemo, useState } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { z } from 'zod'
 import { CronPreview } from './CronPreview'
-
-export interface ScheduleFormValues {
-  name: string
-  targetKind: Schedule['target']['kind']
-  targetId: string
-  cron: string
-  timezone: string
-  enabled: boolean
-  providerId: string
-  sizesOn: boolean
-  sizes: Schemas['RoleSizes']
-  keep: string
-  ratingOn: boolean
-  ratingTenant: boolean
-  ratingGlobal: boolean
-}
-
-export function scheduleFormDefaults(
-  s?: Schedule,
-  preset?: { kind?: Schedule['target']['kind']; target?: string }
-): ScheduleFormValues {
-  return {
-    name: s?.name ?? '',
-    targetKind: s?.target.kind ?? preset?.kind ?? 'test',
-    targetId: s?.target.id ?? preset?.target ?? '',
-    cron: s?.cron ?? '0 2 * * *',
-    timezone: s?.timezone ?? localTimeZone(),
-    enabled: s?.enabled ?? true,
-    providerId: s?.overrides?.provider_profile_id ?? '',
-    sizesOn: !!s?.overrides?.sizes,
-    sizes: s?.overrides?.sizes ?? { db: { size: 'M' }, runner: { size: 'S' } },
-    keep: s?.overrides?.keep ?? '',
-    ratingOn: !!s?.overrides?.rating,
-    ratingTenant: s?.overrides?.rating?.tenant ?? true,
-    ratingGlobal: s?.overrides?.rating?.global ?? false,
-  }
-}
-
-export function toScheduleWrite(v: ScheduleFormValues): Schemas['ScheduleWrite'] {
-  const overrides: Schemas['LaunchOverrides'] = {}
-  if (v.providerId) overrides.provider_profile_id = v.providerId
-  if (v.sizesOn) overrides.sizes = v.sizes
-  if (v.keep.trim()) overrides.keep = v.keep.trim()
-  if (v.ratingOn) overrides.rating = { tenant: v.ratingTenant, global: v.ratingGlobal }
-  return {
-    name: v.name.trim().replace(/\s+/g, ' '),
-    target: { kind: v.targetKind, id: v.targetId },
-    cron: v.cron.trim().replace(/\s+/g, ' '),
-    timezone: v.timezone,
-    enabled: v.enabled,
-    overrides: Object.keys(overrides).length ? overrides : undefined,
-  }
-}
+import { type ScheduleFormValues, toScheduleWrite } from './schedule-form'
 
 const PRESETS: { key: string; cron: string }[] = [
   { key: 'hourly', cron: '0 * * * *' },
@@ -128,8 +73,6 @@ export function ScheduleForm({
   const { t } = useTranslation()
   const styles = useStyles2(getStyles)
   const { slug } = useTenant()
-  const tests = useQuery(testQueries.options(slug))
-  const suites = useQuery(suiteQueries.all(slug))
   const providers = useQuery(providerQueries.list(slug))
   const [serverError, setServerError] = useState<string | undefined>()
   const zones = useMemo(
@@ -145,31 +88,24 @@ export function ScheduleForm({
           .trim()
           .min(1, t('schedules.form.errors.name'))
           .max(120, t('schedules.form.errors.name')), // ScheduleWrite.name
-        targetKind: z.enum(['test', 'suite', 'preset', 'matrix']), // ScheduleTarget.kind
+        targetKind: z.enum(scheduleTargetKindValues), // ScheduleTarget.kind
         targetId: z.string().min(1, t('schedules.form.errors.target')), // ScheduleTarget.id
         cron: z.string().refine((v) => isValidCron(v), t('schedules.form.errors.cron')), // ScheduleWrite.cron
         timezone: z.string().refine((v) => isValidTimeZone(v), t('schedules.form.errors.timezone')),
         enabled: z.boolean(),
         providerId: z.string(),
-        sizesOn: z.boolean(),
-        sizes: z.record(
-          z.string(),
-          z.object({ size: z.enum(['XS', 'S', 'M', 'L', 'XL']) }).passthrough()
-        ),
         keep: z
           .string()
           .trim()
           .regex(/^(\d+(h|m|s))?$/, t('schedules.form.errors.keep')),
-        ratingOn: z.boolean(),
-        ratingTenant: z.boolean(),
-        ratingGlobal: z.boolean(),
       }),
     [t]
   )
 
   const form = useForm({
     defaultValues: initial,
-    validators: { onBlur: schema, onSubmit: schema },
+    validators: { onDynamic: schema },
+    ...REWARD_EARLY,
     onSubmit: async ({ value, formApi }) => {
       setServerError(undefined)
       try {
@@ -194,30 +130,32 @@ export function ScheduleForm({
   const cron = useStore(form.store, (s) => s.values.cron)
   const timezone = useStore(form.store, (s) => s.values.timezone)
   const targetKind = useStore(form.store, (s) => s.values.targetKind)
-  const sizesOn = useStore(form.store, (s) => s.values.sizesOn)
-  const ratingOn = useStore(form.store, (s) => s.values.ratingOn)
-
-  const targetOptions = useMemo(
-    () =>
-      targetKind === 'test'
-        ? (tests.data?.data ?? []).map((x) => ({
-            label: x.name,
-            value: x.id,
-            description: [x.summary?.db_kind, x.summary?.db_version, t(`common.status.${x.status}`)]
-              .filter(Boolean)
-              .join(' · '),
-          }))
-        : (suites.data?.data ?? []).map((s) => ({
-            label: s.name,
-            value: s.id,
-            description: t('suites.cellsOf', {
-              enabled: s.summary?.enabled_cell_count ?? 0,
-              total: s.summary?.cell_count ?? 0,
-            }),
-          })),
-    [targetKind, tests.data, suites.data, t]
+  const targetId = useStore(form.store, (s) => s.values.targetId)
+  const qc = useQueryClient()
+  const currentPreset = useQuery({
+    ...presetQueries.detail(slug, targetId),
+    enabled: targetKind === 'preset' && !!targetId,
+  })
+  const currentMatrix = useQuery({
+    ...presetQueries.matrix(slug, targetId),
+    enabled: targetKind === 'matrix' && !!targetId,
+  })
+  const selectedPackageTarget =
+    targetKind === 'preset'
+      ? currentPreset.data
+      : targetKind === 'matrix'
+        ? currentMatrix.data
+        : undefined
+  const loadPackageTargets = useCallback(
+    async (query: string) => {
+      const page =
+        targetKind === 'preset'
+          ? await qc.fetchQuery(presetQueries.list(slug, query))
+          : await qc.fetchQuery(presetQueries.matrices(slug, query))
+      return page.items.map(({ id, name }) => ({ label: name, value: id }))
+    },
+    [qc, slug, targetKind]
   )
-
   return (
     <form
       onSubmit={(e) => {
@@ -254,8 +192,6 @@ export function ScheduleForm({
               <Field label={t('schedules.form.targetKind')}>
                 <RadioButtonGroup<Schedule['target']['kind']>
                   options={[
-                    { label: t('schedules.target.test'), value: 'test', icon: 'vial' },
-                    { label: t('schedules.target.suite'), value: 'suite', icon: 'layer-group' },
                     { label: t('schedules.target.preset'), value: 'preset' },
                     { label: t('schedules.target.matrix'), value: 'matrix' },
                   ]}
@@ -279,35 +215,17 @@ export function ScheduleForm({
               >
                 <Combobox
                   id={field.name}
-                  options={
-                    targetKind === 'preset' || targetKind === 'matrix'
-                      ? async (query) => {
-                          const endpoint =
-                            targetKind === 'preset'
-                              ? '/api/v1/t/{slug}/presets'
-                              : '/api/v1/t/{slug}/matrices'
-                          const page = await unwrap(
-                            api.GET(endpoint, {
-                              params: { path: { slug }, query: { q: query, limit: 100 } },
-                            })
-                          )
-                          return page.items.map(({ id, name }) => ({ label: name, value: id }))
-                        }
-                      : targetOptions
+                  options={loadPackageTargets}
+                  value={
+                    selectedPackageTarget && selectedPackageTarget.id === field.state.value
+                      ? { label: selectedPackageTarget.name, value: selectedPackageTarget.id }
+                      : field.state.value || null
                   }
-                  value={field.state.value || null}
                   isClearable
                   loading={
-                    (targetKind === 'test' && tests.isPending) ||
-                    (targetKind === 'suite' && suites.isPending)
+                    targetKind === 'preset' ? currentPreset.isFetching : currentMatrix.isFetching
                   }
-                  placeholder={
-                    targetKind === 'test'
-                      ? t('schedules.form.targetPlaceholderTest')
-                      : targetKind === 'suite'
-                        ? t('schedules.form.targetPlaceholderSuite')
-                        : t('schedules.form.target')
-                  }
+                  placeholder={t('schedules.form.target')}
                   onBlur={field.handleBlur}
                   onChange={(o) => field.handleChange(o?.value ?? '')}
                 />
@@ -429,30 +347,6 @@ export function ScheduleForm({
                 </Field>
               )}
             </form.Field>
-            <form.Field name="sizesOn">
-              {(field) => (
-                <Field htmlFor={field.name} label={t('schedules.form.sizesToggle')}>
-                  <Switch
-                    id={field.name}
-                    value={field.state.value}
-                    onChange={(e) => field.handleChange(e.currentTarget.checked)}
-                  />
-                </Field>
-              )}
-            </form.Field>
-            {sizesOn && (
-              <form.Field name="sizes">
-                {(field) => (
-                  <Field label={t('common.fields.sizes')}>
-                    <RoleSizesEditor
-                      value={field.state.value}
-                      roles={['db', 'runner']}
-                      onChange={field.handleChange}
-                    />
-                  </Field>
-                )}
-              </form.Field>
-            )}
             <form.Field name="keep">
               {(field) => (
                 <Field
@@ -472,41 +366,6 @@ export function ScheduleForm({
                 </Field>
               )}
             </form.Field>
-            <form.Field name="ratingOn">
-              {(field) => (
-                <Field htmlFor={field.name} label={t('schedules.form.rating')}>
-                  <Switch
-                    id={field.name}
-                    value={field.state.value}
-                    onChange={(e) => field.handleChange(e.currentTarget.checked)}
-                  />
-                </Field>
-              )}
-            </form.Field>
-            {ratingOn && (
-              <Stack gap={2}>
-                <form.Field name="ratingTenant">
-                  {(field) => (
-                    <Checkbox
-                      id={field.name}
-                      label={t('schedules.form.ratingTenant')}
-                      value={field.state.value}
-                      onChange={(e) => field.handleChange(e.currentTarget.checked)}
-                    />
-                  )}
-                </form.Field>
-                <form.Field name="ratingGlobal">
-                  {(field) => (
-                    <Checkbox
-                      id={field.name}
-                      label={t('schedules.form.ratingGlobal')}
-                      value={field.state.value}
-                      onChange={(e) => field.handleChange(e.currentTarget.checked)}
-                    />
-                  )}
-                </form.Field>
-              </Stack>
-            )}
           </FieldSet>
 
           {serverError && <Alert severity="error" title={serverError} />}

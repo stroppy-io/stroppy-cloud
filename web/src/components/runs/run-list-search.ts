@@ -1,3 +1,4 @@
+import { triggerValues } from '@api/enums'
 import type { RunListQuery } from '@api/queries/runs'
 import {
   authorParam,
@@ -57,10 +58,7 @@ export const runListSearchSchema = z.object({
     .catch(undefined),
   kind: csvSchema,
   provider: csvSchema,
-  trigger: z
-    .array(z.enum(['manual', 'suite', 'api', 'schedule']))
-    .optional()
-    .catch(undefined),
+  trigger: z.array(z.enum(triggerValues)).optional().catch(undefined),
   author: csvSchema,
   labels: z.string().optional().catch(undefined),
   test: z.string().optional().catch(undefined),

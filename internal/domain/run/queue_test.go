@@ -14,21 +14,12 @@ import (
 
 type queueRepo struct {
 	Repository
-	cells    map[uuid.UUID]int
 	starting []Starting
 	network  []NetworkRun
 }
 
 func (r queueRepo) NetworkRuns(context.Context, uuid.UUID, uuid.UUID, time.Time) ([]NetworkRun, error) {
 	return r.network, nil
-}
-
-func (r queueRepo) LiveCells(context.Context, uuid.UUID) (map[uuid.UUID]int, error) {
-	out := map[uuid.UUID]int{}
-	for k, v := range r.cells {
-		out[k] = v
-	}
-	return out, nil
 }
 
 func (r queueRepo) Starting(context.Context, uuid.UUID) ([]Starting, error) { return r.starting, nil }
@@ -48,12 +39,6 @@ type queueAccess struct {
 }
 
 func (a queueAccess) Suspended(context.Context, uuid.UUID) (bool, error) { return a.suspended, nil }
-
-type queueSuites map[uuid.UUID]int
-
-func (s queueSuites) SuiteConcurrency(_ context.Context, id uuid.UUID) (int, error) {
-	return s[id], nil
-}
 
 func mustJSON(v any) json.RawMessage {
 	raw, err := json.Marshal(v)
@@ -128,15 +113,14 @@ func TestQueueDecides(t *testing.T) {
 		raw, _ := json.Marshal(r)
 		return raw
 	}
-	queued := func(s json.RawMessage, suite *uuid.UUID) Run {
-		r := Run{ID: uuid.New(), Status: StatusPending, RunSpec: s, SuiteRunID: suite}
+	queued := func(s json.RawMessage) Run {
+		r := Run{ID: uuid.New(), Status: StatusPending, RunSpec: s}
 		r.Snapshot.ProviderProfile.ID = profile
 		return r
 	}
 	ssd := func(used float64) map[uuid.UUID]quotaRead {
 		return map[uuid.UUID]quotaRead{profile: {profile: provider.Profile{Status: provider.StatusReady}, quotas: []provider.Quota{{Name: "compute.ssdDisks.size", Zone: "ru-central1-d", Limit: 1600, Used: used, Unit: "GiB"}}}}
 	}
-	sr := uuid.New()
 	nightly := uuid.New()
 	scheduled := func(r Run) Run {
 		r.ScheduleID = &nightly
@@ -153,7 +137,7 @@ func TestQueueDecides(t *testing.T) {
 		{
 			name:      "a big run waits for SSD, the small one behind it goes first",
 			svc:       &Service{access: queueAccess{}, repo: queueRepo{}},
-			runs:      []Run{queued(spec(400, 400, 400), nil), queued(spec(400), nil)},
+			runs:      []Run{queued(spec(400, 400, 400)), queued(spec(400))},
 			quotas:    ssd(500),
 			admit:     []bool{false, true},
 			waitingOn: []WaitReason{WaitQuota, ""},
@@ -161,7 +145,7 @@ func TestQueueDecides(t *testing.T) {
 		{
 			name: "runs share the profile network: no network quota, a subnet each",
 			svc:  &Service{access: queueAccess{}, repo: queueRepo{}},
-			runs: []Run{queued(spec(40), nil), queued(spec(40), nil), queued(spec(40), nil)},
+			runs: []Run{queued(spec(40)), queued(spec(40)), queued(spec(40))},
 			quotas: map[uuid.UUID]quotaRead{profile: {profile: provider.Profile{Status: provider.StatusReady}, quotas: []provider.Quota{
 				{Name: "vpc.networks.count", Limit: 10, Used: 10, Unit: "networks"},
 				{Name: "vpc.subnets.count", Limit: 32, Used: 30, Unit: "subnets"},
@@ -173,7 +157,7 @@ func TestQueueDecides(t *testing.T) {
 		{
 			name:      "a Yandex profile without its network holds its runs",
 			svc:       &Service{access: queueAccess{}, repo: queueRepo{}},
-			runs:      []Run{queued(spec(40), nil)},
+			runs:      []Run{queued(spec(40))},
 			quotas:    map[uuid.UUID]quotaRead{profile: {profile: provider.Profile{Kind: provider.KindYandex, Status: provider.StatusReady}}},
 			admit:     []bool{false},
 			waitingOn: []WaitReason{WaitProvider},
@@ -183,7 +167,7 @@ func TestQueueDecides(t *testing.T) {
 			svc: &Service{access: queueAccess{}, repo: queueRepo{network: []NetworkRun{{Holds: true, Spec: mustJSON(pipelinespec.Run{Network: pipelinespec.Network{Subnets: []pipelinespec.Subnet{
 				{Zone: "ru-central1-d", CIDR: "10.0.0.0/25"}, {Zone: "ru-central1-a", CIDR: "10.0.0.128/25"},
 			}}})}}}},
-			runs:      []Run{queued(poolSpec("10.0.0.0/24"), nil)},
+			runs:      []Run{queued(poolSpec("10.0.0.0/24"))},
 			quotas:    ssd(0),
 			admit:     []bool{false},
 			waitingOn: []WaitReason{WaitSubnets},
@@ -199,7 +183,7 @@ func TestQueueDecides(t *testing.T) {
 		{
 			name:      "no cap on live runs: room in the quota is the only gate",
 			svc:       &Service{access: queueAccess{}, repo: queueRepo{}},
-			runs:      []Run{queued(spec(40), nil), queued(spec(40), nil)},
+			runs:      []Run{queued(spec(40)), queued(spec(40))},
 			quotas:    ssd(0),
 			admit:     []bool{true, true},
 			waitingOn: []WaitReason{"", ""},
@@ -207,50 +191,23 @@ func TestQueueDecides(t *testing.T) {
 		{
 			name:      "a started run not in the cloud's usage yet holds its SSD",
 			svc:       &Service{access: queueAccess{}, repo: queueRepo{starting: []Starting{{ProfileID: profile, Spec: spec(400, 400, 400)}}}},
-			runs:      []Run{queued(spec(400), nil)},
+			runs:      []Run{queued(spec(400))},
 			quotas:    ssd(0),
 			admit:     []bool{false},
 			waitingOn: []WaitReason{WaitQuota},
 		},
 		{
-			name:      "a scheduled cell waiting for its suite slot keeps its SSD from a manual run",
-			svc:       &Service{access: queueAccess{}, repo: queueRepo{cells: map[uuid.UUID]int{sr: 1}}, suites: queueSuites{sr: 1}},
-			runs:      []Run{scheduled(queued(spec(1000), &sr)), queued(spec(800), nil), queued(spec(400), nil)},
-			quotas:    ssd(0),
-			admit:     []bool{false, false, true},
-			waitingOn: []WaitReason{WaitSuiteSlot, WaitQuota, ""},
-		},
-		{
-			// The suite runs one cell at a time: only its next cell keeps room.
-			// Reserving every waiting cell held the whole nightly suite at once
-			// and starved every other run.
-			name:      "only the next cell of a scheduled suite run keeps its SSD",
-			svc:       &Service{access: queueAccess{}, repo: queueRepo{cells: map[uuid.UUID]int{sr: 1}}, suites: queueSuites{sr: 1}},
-			runs:      []Run{scheduled(queued(spec(400), &sr)), scheduled(queued(spec(400), &sr)), scheduled(queued(spec(400), &sr)), queued(spec(400), nil)},
-			quotas:    ssd(200),
-			admit:     []bool{false, false, false, true},
-			waitingOn: []WaitReason{WaitSuiteSlot, WaitSuiteSlot, WaitSuiteSlot, ""},
-		},
-		{
 			name:      "a scheduled run waiting for SSD is not overtaken by a manual one that fits",
 			svc:       &Service{access: queueAccess{}, repo: queueRepo{}},
-			runs:      []Run{scheduled(queued(spec(1000), nil)), queued(spec(400), nil)},
+			runs:      []Run{scheduled(queued(spec(1000))), queued(spec(400))},
 			quotas:    ssd(800),
 			admit:     []bool{false, false},
 			waitingOn: []WaitReason{WaitQuota, WaitQuota},
 		},
 		{
-			name:      "suite concurrency",
-			svc:       &Service{access: queueAccess{}, repo: queueRepo{cells: map[uuid.UUID]int{sr: 1}}, suites: queueSuites{sr: 2}},
-			runs:      []Run{queued(spec(40), &sr), queued(spec(40), &sr), queued(spec(40), nil)},
-			quotas:    ssd(0),
-			admit:     []bool{true, false, true},
-			waitingOn: []WaitReason{"", WaitSuiteSlot, ""},
-		},
-		{
 			name:      "a suspended tenant starts nothing",
 			svc:       &Service{access: queueAccess{suspended: true}, repo: queueRepo{}},
-			runs:      []Run{queued(spec(40), nil)},
+			runs:      []Run{queued(spec(40))},
 			quotas:    ssd(0),
 			admit:     []bool{false},
 			waitingOn: []WaitReason{WaitSuspended},
@@ -258,7 +215,7 @@ func TestQueueDecides(t *testing.T) {
 		{
 			name:      "pipelines not pushed hold everything",
 			svc:       &Service{access: queueAccess{}, repo: queueRepo{}, pipelines: queuePipelines{status: "pending"}},
-			runs:      []Run{queued(spec(40), nil), queued(spec(40), nil)},
+			runs:      []Run{queued(spec(40)), queued(spec(40))},
 			quotas:    ssd(0),
 			admit:     []bool{false, false},
 			waitingOn: []WaitReason{WaitPipelines, WaitPipelines},
@@ -308,7 +265,6 @@ func TestScheduledReservation(t *testing.T) {
 		waiting  WaitReason
 		keeps    bool
 	}{
-		{"scheduled, waiting for its suite slot", Run{ScheduleID: &schedule, RunSpec: spec}, false, WaitSuiteSlot, true},
 		{"scheduled, waiting for quota", Run{ScheduleID: &schedule, RunSpec: spec}, false, WaitQuota, true},
 		{"scheduled, waiting for subnets", Run{ScheduleID: &schedule, RunSpec: spec}, false, WaitSubnets, true},
 		{"scheduled and admitted holds through the start", Run{ScheduleID: &schedule, RunSpec: spec}, true, "", false},

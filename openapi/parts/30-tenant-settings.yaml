@@ -383,9 +383,6 @@ components:
         - run.finished
         - run.failed
         - run.cancelled
-        - suite.started
-        - suite.cell_finished
-        - suite.finished
     Webhook:
       type: object
       required: [id, url, events, enabled, created_at]

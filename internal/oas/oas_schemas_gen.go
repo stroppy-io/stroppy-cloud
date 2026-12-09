@@ -122,9 +122,10 @@ type AdminListRunsOKDataItem struct {
 	Trigger      Trigger                              `json:"trigger"`
 	TriggerRef   OptAdminListRunsOKDataItemTriggerRef `json:"trigger_ref"`
 	// Source test (may be deleted later; snapshot remains).
-	TestRef  Ref           `json:"test_ref"`
-	Snapshot RunSnapshot   `json:"snapshot"`
-	Pack     OptPackRunPin `json:"pack"`
+	TestRef  Ref            `json:"test_ref"`
+	Snapshot RunSnapshot    `json:"snapshot"`
+	Pack     OptPackRunPin  `json:"pack"`
+	PackSpec OptPackRunSpec `json:"pack_spec"`
 	// The exact RunSpec handed to the pipeline (secrets are names only).
 	RunSpec OptBakedValue `json:"run_spec"`
 	Rating  RatingFlags   `json:"rating"`
@@ -204,6 +205,11 @@ func (s *AdminListRunsOKDataItem) GetSnapshot() RunSnapshot {
 // GetPack returns the value of Pack.
 func (s *AdminListRunsOKDataItem) GetPack() OptPackRunPin {
 	return s.Pack
+}
+
+// GetPackSpec returns the value of PackSpec.
+func (s *AdminListRunsOKDataItem) GetPackSpec() OptPackRunSpec {
+	return s.PackSpec
 }
 
 // GetRunSpec returns the value of RunSpec.
@@ -344,6 +350,11 @@ func (s *AdminListRunsOKDataItem) SetSnapshot(val RunSnapshot) {
 // SetPack sets the value of Pack.
 func (s *AdminListRunsOKDataItem) SetPack(val OptPackRunPin) {
 	s.Pack = val
+}
+
+// SetPackSpec sets the value of PackSpec.
+func (s *AdminListRunsOKDataItem) SetPackSpec(val OptPackRunSpec) {
+	s.PackSpec = val
 }
 
 // SetRunSpec sets the value of RunSpec.
@@ -3364,254 +3375,6 @@ func (s *CITokenCreated) SetSecret(val string) {
 	s.Secret = val
 }
 
-// Ref: #/components/schemas/CatalogDatabase
-type CatalogDatabase struct {
-	Kind        DatabaseKind                  `json:"kind"`
-	Title       string                        `json:"title"`
-	Description OptString                     `json:"description"`
-	Versions    []CatalogDatabaseVersionsItem `json:"versions"`
-	Roles       []CatalogDatabaseRolesItem    `json:"roles"`
-	// Named starting points for the params form.
-	Topologies   []CatalogDatabaseTopologiesItem `json:"topologies"`
-	ParamsSchema string                          `json:"params_schema"`
-	Protocols    []Protocol                      `json:"protocols"`
-	// False for external/noop kinds.
-	Deployable bool `json:"deployable"`
-}
-
-// GetKind returns the value of Kind.
-func (s *CatalogDatabase) GetKind() DatabaseKind {
-	return s.Kind
-}
-
-// GetTitle returns the value of Title.
-func (s *CatalogDatabase) GetTitle() string {
-	return s.Title
-}
-
-// GetDescription returns the value of Description.
-func (s *CatalogDatabase) GetDescription() OptString {
-	return s.Description
-}
-
-// GetVersions returns the value of Versions.
-func (s *CatalogDatabase) GetVersions() []CatalogDatabaseVersionsItem {
-	return s.Versions
-}
-
-// GetRoles returns the value of Roles.
-func (s *CatalogDatabase) GetRoles() []CatalogDatabaseRolesItem {
-	return s.Roles
-}
-
-// GetTopologies returns the value of Topologies.
-func (s *CatalogDatabase) GetTopologies() []CatalogDatabaseTopologiesItem {
-	return s.Topologies
-}
-
-// GetParamsSchema returns the value of ParamsSchema.
-func (s *CatalogDatabase) GetParamsSchema() string {
-	return s.ParamsSchema
-}
-
-// GetProtocols returns the value of Protocols.
-func (s *CatalogDatabase) GetProtocols() []Protocol {
-	return s.Protocols
-}
-
-// GetDeployable returns the value of Deployable.
-func (s *CatalogDatabase) GetDeployable() bool {
-	return s.Deployable
-}
-
-// SetKind sets the value of Kind.
-func (s *CatalogDatabase) SetKind(val DatabaseKind) {
-	s.Kind = val
-}
-
-// SetTitle sets the value of Title.
-func (s *CatalogDatabase) SetTitle(val string) {
-	s.Title = val
-}
-
-// SetDescription sets the value of Description.
-func (s *CatalogDatabase) SetDescription(val OptString) {
-	s.Description = val
-}
-
-// SetVersions sets the value of Versions.
-func (s *CatalogDatabase) SetVersions(val []CatalogDatabaseVersionsItem) {
-	s.Versions = val
-}
-
-// SetRoles sets the value of Roles.
-func (s *CatalogDatabase) SetRoles(val []CatalogDatabaseRolesItem) {
-	s.Roles = val
-}
-
-// SetTopologies sets the value of Topologies.
-func (s *CatalogDatabase) SetTopologies(val []CatalogDatabaseTopologiesItem) {
-	s.Topologies = val
-}
-
-// SetParamsSchema sets the value of ParamsSchema.
-func (s *CatalogDatabase) SetParamsSchema(val string) {
-	s.ParamsSchema = val
-}
-
-// SetProtocols sets the value of Protocols.
-func (s *CatalogDatabase) SetProtocols(val []Protocol) {
-	s.Protocols = val
-}
-
-// SetDeployable sets the value of Deployable.
-func (s *CatalogDatabase) SetDeployable(val bool) {
-	s.Deployable = val
-}
-
-type CatalogDatabaseRolesItem struct {
-	Role   TopologyRole `json:"role"`
-	Title  string       `json:"title"`
-	Engine OptString    `json:"engine"`
-	// Software configs rendered for this role.
-	ConfigSchemas []string `json:"config_schemas"`
-}
-
-// GetRole returns the value of Role.
-func (s *CatalogDatabaseRolesItem) GetRole() TopologyRole {
-	return s.Role
-}
-
-// GetTitle returns the value of Title.
-func (s *CatalogDatabaseRolesItem) GetTitle() string {
-	return s.Title
-}
-
-// GetEngine returns the value of Engine.
-func (s *CatalogDatabaseRolesItem) GetEngine() OptString {
-	return s.Engine
-}
-
-// GetConfigSchemas returns the value of ConfigSchemas.
-func (s *CatalogDatabaseRolesItem) GetConfigSchemas() []string {
-	return s.ConfigSchemas
-}
-
-// SetRole sets the value of Role.
-func (s *CatalogDatabaseRolesItem) SetRole(val TopologyRole) {
-	s.Role = val
-}
-
-// SetTitle sets the value of Title.
-func (s *CatalogDatabaseRolesItem) SetTitle(val string) {
-	s.Title = val
-}
-
-// SetEngine sets the value of Engine.
-func (s *CatalogDatabaseRolesItem) SetEngine(val OptString) {
-	s.Engine = val
-}
-
-// SetConfigSchemas sets the value of ConfigSchemas.
-func (s *CatalogDatabaseRolesItem) SetConfigSchemas(val []string) {
-	s.ConfigSchemas = val
-}
-
-type CatalogDatabaseTopologiesItem struct {
-	ID          string      `json:"id"`
-	Title       string      `json:"title"`
-	Description OptString   `json:"description"`
-	Params      SchemaValue `json:"params"`
-}
-
-// GetID returns the value of ID.
-func (s *CatalogDatabaseTopologiesItem) GetID() string {
-	return s.ID
-}
-
-// GetTitle returns the value of Title.
-func (s *CatalogDatabaseTopologiesItem) GetTitle() string {
-	return s.Title
-}
-
-// GetDescription returns the value of Description.
-func (s *CatalogDatabaseTopologiesItem) GetDescription() OptString {
-	return s.Description
-}
-
-// GetParams returns the value of Params.
-func (s *CatalogDatabaseTopologiesItem) GetParams() SchemaValue {
-	return s.Params
-}
-
-// SetID sets the value of ID.
-func (s *CatalogDatabaseTopologiesItem) SetID(val string) {
-	s.ID = val
-}
-
-// SetTitle sets the value of Title.
-func (s *CatalogDatabaseTopologiesItem) SetTitle(val string) {
-	s.Title = val
-}
-
-// SetDescription sets the value of Description.
-func (s *CatalogDatabaseTopologiesItem) SetDescription(val OptString) {
-	s.Description = val
-}
-
-// SetParams sets the value of Params.
-func (s *CatalogDatabaseTopologiesItem) SetParams(val SchemaValue) {
-	s.Params = val
-}
-
-type CatalogDatabaseVersionsItem struct {
-	Version string `json:"version"`
-	// Default docker image reference.
-	Image      OptString `json:"image"`
-	Default    OptBool   `json:"default"`
-	Deprecated OptBool   `json:"deprecated"`
-}
-
-// GetVersion returns the value of Version.
-func (s *CatalogDatabaseVersionsItem) GetVersion() string {
-	return s.Version
-}
-
-// GetImage returns the value of Image.
-func (s *CatalogDatabaseVersionsItem) GetImage() OptString {
-	return s.Image
-}
-
-// GetDefault returns the value of Default.
-func (s *CatalogDatabaseVersionsItem) GetDefault() OptBool {
-	return s.Default
-}
-
-// GetDeprecated returns the value of Deprecated.
-func (s *CatalogDatabaseVersionsItem) GetDeprecated() OptBool {
-	return s.Deprecated
-}
-
-// SetVersion sets the value of Version.
-func (s *CatalogDatabaseVersionsItem) SetVersion(val string) {
-	s.Version = val
-}
-
-// SetImage sets the value of Image.
-func (s *CatalogDatabaseVersionsItem) SetImage(val OptString) {
-	s.Image = val
-}
-
-// SetDefault sets the value of Default.
-func (s *CatalogDatabaseVersionsItem) SetDefault(val OptBool) {
-	s.Default = val
-}
-
-// SetDeprecated sets the value of Deprecated.
-func (s *CatalogDatabaseVersionsItem) SetDeprecated(val OptBool) {
-	s.Deprecated = val
-}
-
 // Ref: #/components/schemas/CatalogProvider
 type CatalogProvider struct {
 	Kind              ProviderKind `json:"kind"`
@@ -3862,21 +3625,6 @@ func (s *ClonePresetReq) GetName() string {
 
 // SetName sets the value of Name.
 func (s *ClonePresetReq) SetName(val string) {
-	s.Name = val
-}
-
-// Ref: #/components/schemas/CloneRequest
-type CloneRequest struct {
-	Name OptString `json:"name"`
-}
-
-// GetName returns the value of Name.
-func (s *CloneRequest) GetName() OptString {
-	return s.Name
-}
-
-// SetName sets the value of Name.
-func (s *CloneRequest) SetName(val OptString) {
 	s.Name = val
 }
 
@@ -4164,7 +3912,6 @@ type ComparisonMetricsItem struct {
 	Key            string                           `json:"key"`
 	Title          OptString                        `json:"title"`
 	Unit           OptString                        `json:"unit"`
-	Group          OptString                        `json:"group"`
 	HigherIsBetter OptBool                          `json:"higher_is_better"`
 	Cells          []ComparisonMetricsItemCellsItem `json:"cells"`
 }
@@ -4182,11 +3929,6 @@ func (s *ComparisonMetricsItem) GetTitle() OptString {
 // GetUnit returns the value of Unit.
 func (s *ComparisonMetricsItem) GetUnit() OptString {
 	return s.Unit
-}
-
-// GetGroup returns the value of Group.
-func (s *ComparisonMetricsItem) GetGroup() OptString {
-	return s.Group
 }
 
 // GetHigherIsBetter returns the value of HigherIsBetter.
@@ -4212,11 +3954,6 @@ func (s *ComparisonMetricsItem) SetTitle(val OptString) {
 // SetUnit sets the value of Unit.
 func (s *ComparisonMetricsItem) SetUnit(val OptString) {
 	s.Unit = val
-}
-
-// SetGroup sets the value of Group.
-func (s *ComparisonMetricsItem) SetGroup(val OptString) {
-	s.Group = val
 }
 
 // SetHigherIsBetter sets the value of HigherIsBetter.
@@ -4567,320 +4304,6 @@ func (s *CreateInviteReq) SetMessage(val OptString) {
 	s.Message = val
 }
 
-// Merged schema.
-// Ref: #/components/schemas/Database
-type Database struct {
-	ID          uuid.UUID       `json:"id"`
-	Name        string          `json:"name"`
-	Description OptString       `json:"description"`
-	Tags        OptDatabaseTags `json:"tags"`
-	Author      UserRef         `json:"author"`
-	CreatedAt   time.Time       `json:"created_at"`
-	UpdatedAt   time.Time       `json:"updated_at"`
-	DeletedAt   OptNilDateTime  `json:"deleted_at"`
-	IsFavorite  OptBool         `json:"is_favorite"`
-	// Advanced deployment overrides, including complete config file content.
-	Runtime OptSchemaValue `json:"runtime"`
-	Kind    DatabaseKind   `json:"kind"`
-	Version string         `json:"version"`
-	// Docker image override (custom builds; registry creds via provider secret).
-	Image  OptString   `json:"image"`
-	Params SchemaValue `json:"params"`
-	// Per role — deviations from the config schema defaults (stored as diff).
-	Configs OptDatabaseConfigs `json:"configs"`
-	// For kind `external` only.
-	External        OptDatabaseExternal `json:"external"`
-	Schema          OptSchemaRef        `json:"schema"`
-	TopologyPreview OptTopologyPreview  `json:"topology_preview"`
-	Requirements    OptRequirements     `json:"requirements"`
-	// Per role → config schema id → fully resolved value.
-	EffectiveConfigs OptDatabaseEffectiveConfigs `json:"effective_configs"`
-	Validation       OptValidationResult         `json:"validation"`
-	Usages           []Usage                     `json:"usages"`
-}
-
-// GetID returns the value of ID.
-func (s *Database) GetID() uuid.UUID {
-	return s.ID
-}
-
-// GetName returns the value of Name.
-func (s *Database) GetName() string {
-	return s.Name
-}
-
-// GetDescription returns the value of Description.
-func (s *Database) GetDescription() OptString {
-	return s.Description
-}
-
-// GetTags returns the value of Tags.
-func (s *Database) GetTags() OptDatabaseTags {
-	return s.Tags
-}
-
-// GetAuthor returns the value of Author.
-func (s *Database) GetAuthor() UserRef {
-	return s.Author
-}
-
-// GetCreatedAt returns the value of CreatedAt.
-func (s *Database) GetCreatedAt() time.Time {
-	return s.CreatedAt
-}
-
-// GetUpdatedAt returns the value of UpdatedAt.
-func (s *Database) GetUpdatedAt() time.Time {
-	return s.UpdatedAt
-}
-
-// GetDeletedAt returns the value of DeletedAt.
-func (s *Database) GetDeletedAt() OptNilDateTime {
-	return s.DeletedAt
-}
-
-// GetIsFavorite returns the value of IsFavorite.
-func (s *Database) GetIsFavorite() OptBool {
-	return s.IsFavorite
-}
-
-// GetRuntime returns the value of Runtime.
-func (s *Database) GetRuntime() OptSchemaValue {
-	return s.Runtime
-}
-
-// GetKind returns the value of Kind.
-func (s *Database) GetKind() DatabaseKind {
-	return s.Kind
-}
-
-// GetVersion returns the value of Version.
-func (s *Database) GetVersion() string {
-	return s.Version
-}
-
-// GetImage returns the value of Image.
-func (s *Database) GetImage() OptString {
-	return s.Image
-}
-
-// GetParams returns the value of Params.
-func (s *Database) GetParams() SchemaValue {
-	return s.Params
-}
-
-// GetConfigs returns the value of Configs.
-func (s *Database) GetConfigs() OptDatabaseConfigs {
-	return s.Configs
-}
-
-// GetExternal returns the value of External.
-func (s *Database) GetExternal() OptDatabaseExternal {
-	return s.External
-}
-
-// GetSchema returns the value of Schema.
-func (s *Database) GetSchema() OptSchemaRef {
-	return s.Schema
-}
-
-// GetTopologyPreview returns the value of TopologyPreview.
-func (s *Database) GetTopologyPreview() OptTopologyPreview {
-	return s.TopologyPreview
-}
-
-// GetRequirements returns the value of Requirements.
-func (s *Database) GetRequirements() OptRequirements {
-	return s.Requirements
-}
-
-// GetEffectiveConfigs returns the value of EffectiveConfigs.
-func (s *Database) GetEffectiveConfigs() OptDatabaseEffectiveConfigs {
-	return s.EffectiveConfigs
-}
-
-// GetValidation returns the value of Validation.
-func (s *Database) GetValidation() OptValidationResult {
-	return s.Validation
-}
-
-// GetUsages returns the value of Usages.
-func (s *Database) GetUsages() []Usage {
-	return s.Usages
-}
-
-// SetID sets the value of ID.
-func (s *Database) SetID(val uuid.UUID) {
-	s.ID = val
-}
-
-// SetName sets the value of Name.
-func (s *Database) SetName(val string) {
-	s.Name = val
-}
-
-// SetDescription sets the value of Description.
-func (s *Database) SetDescription(val OptString) {
-	s.Description = val
-}
-
-// SetTags sets the value of Tags.
-func (s *Database) SetTags(val OptDatabaseTags) {
-	s.Tags = val
-}
-
-// SetAuthor sets the value of Author.
-func (s *Database) SetAuthor(val UserRef) {
-	s.Author = val
-}
-
-// SetCreatedAt sets the value of CreatedAt.
-func (s *Database) SetCreatedAt(val time.Time) {
-	s.CreatedAt = val
-}
-
-// SetUpdatedAt sets the value of UpdatedAt.
-func (s *Database) SetUpdatedAt(val time.Time) {
-	s.UpdatedAt = val
-}
-
-// SetDeletedAt sets the value of DeletedAt.
-func (s *Database) SetDeletedAt(val OptNilDateTime) {
-	s.DeletedAt = val
-}
-
-// SetIsFavorite sets the value of IsFavorite.
-func (s *Database) SetIsFavorite(val OptBool) {
-	s.IsFavorite = val
-}
-
-// SetRuntime sets the value of Runtime.
-func (s *Database) SetRuntime(val OptSchemaValue) {
-	s.Runtime = val
-}
-
-// SetKind sets the value of Kind.
-func (s *Database) SetKind(val DatabaseKind) {
-	s.Kind = val
-}
-
-// SetVersion sets the value of Version.
-func (s *Database) SetVersion(val string) {
-	s.Version = val
-}
-
-// SetImage sets the value of Image.
-func (s *Database) SetImage(val OptString) {
-	s.Image = val
-}
-
-// SetParams sets the value of Params.
-func (s *Database) SetParams(val SchemaValue) {
-	s.Params = val
-}
-
-// SetConfigs sets the value of Configs.
-func (s *Database) SetConfigs(val OptDatabaseConfigs) {
-	s.Configs = val
-}
-
-// SetExternal sets the value of External.
-func (s *Database) SetExternal(val OptDatabaseExternal) {
-	s.External = val
-}
-
-// SetSchema sets the value of Schema.
-func (s *Database) SetSchema(val OptSchemaRef) {
-	s.Schema = val
-}
-
-// SetTopologyPreview sets the value of TopologyPreview.
-func (s *Database) SetTopologyPreview(val OptTopologyPreview) {
-	s.TopologyPreview = val
-}
-
-// SetRequirements sets the value of Requirements.
-func (s *Database) SetRequirements(val OptRequirements) {
-	s.Requirements = val
-}
-
-// SetEffectiveConfigs sets the value of EffectiveConfigs.
-func (s *Database) SetEffectiveConfigs(val OptDatabaseEffectiveConfigs) {
-	s.EffectiveConfigs = val
-}
-
-// SetValidation sets the value of Validation.
-func (s *Database) SetValidation(val OptValidationResult) {
-	s.Validation = val
-}
-
-// SetUsages sets the value of Usages.
-func (s *Database) SetUsages(val []Usage) {
-	s.Usages = val
-}
-
-// Per role — deviations from the config schema defaults (stored as diff).
-type DatabaseConfigs map[string]DatabaseConfigsItem
-
-func (s *DatabaseConfigs) init() DatabaseConfigs {
-	m := *s
-	if m == nil {
-		m = map[string]DatabaseConfigsItem{}
-		*s = m
-	}
-	return m
-}
-
-// `<config schema id>` → value diff.
-type DatabaseConfigsItem map[string]SchemaValue
-
-func (s *DatabaseConfigsItem) init() DatabaseConfigsItem {
-	m := *s
-	if m == nil {
-		m = map[string]SchemaValue{}
-		*s = m
-	}
-	return m
-}
-
-// Per role → config schema id → fully resolved value.
-type DatabaseEffectiveConfigs map[string]DatabaseEffectiveConfigsItem
-
-func (s *DatabaseEffectiveConfigs) init() DatabaseEffectiveConfigs {
-	m := *s
-	if m == nil {
-		m = map[string]DatabaseEffectiveConfigsItem{}
-		*s = m
-	}
-	return m
-}
-
-type DatabaseEffectiveConfigsItem map[string]SchemaValue
-
-func (s *DatabaseEffectiveConfigsItem) init() DatabaseEffectiveConfigsItem {
-	m := *s
-	if m == nil {
-		m = map[string]SchemaValue{}
-		*s = m
-	}
-	return m
-}
-
-// For kind `external` only.
-type DatabaseExternal struct {
-	Dsn OptString `json:"dsn"`
-}
-
-// GetDsn returns the value of Dsn.
-func (s *DatabaseExternal) GetDsn() OptString {
-	return s.Dsn
-}
-
-// SetDsn sets the value of Dsn.
-func (s *DatabaseExternal) SetDsn(val OptString) {
-	s.Dsn = val
-}
-
 // A database kind. Adding a kind is a code change: the server list (internal/domain/dbkind) and this
 // enum are kept equal by a test.
 // Ref: #/components/schemas/DatabaseKind
@@ -5030,203 +4453,6 @@ func (s *DatabaseKind) UnmarshalText(data []byte) error {
 	}
 }
 
-// Merged schema.
-// Ref: #/components/schemas/DatabasePatch
-type DatabasePatch struct {
-	Name        OptString            `json:"name"`
-	Description OptString            `json:"description"`
-	Tags        OptDatabasePatchTags `json:"tags"`
-	Runtime     OptSchemaValue       `json:"runtime"`
-	Version     OptString            `json:"version"`
-	// Docker image override; an empty string drops it and goes back to the catalog image.
-	Image   OptString               `json:"image"`
-	Params  OptSchemaValue          `json:"params"`
-	Configs OptDatabasePatchConfigs `json:"configs"`
-}
-
-// GetName returns the value of Name.
-func (s *DatabasePatch) GetName() OptString {
-	return s.Name
-}
-
-// GetDescription returns the value of Description.
-func (s *DatabasePatch) GetDescription() OptString {
-	return s.Description
-}
-
-// GetTags returns the value of Tags.
-func (s *DatabasePatch) GetTags() OptDatabasePatchTags {
-	return s.Tags
-}
-
-// GetRuntime returns the value of Runtime.
-func (s *DatabasePatch) GetRuntime() OptSchemaValue {
-	return s.Runtime
-}
-
-// GetVersion returns the value of Version.
-func (s *DatabasePatch) GetVersion() OptString {
-	return s.Version
-}
-
-// GetImage returns the value of Image.
-func (s *DatabasePatch) GetImage() OptString {
-	return s.Image
-}
-
-// GetParams returns the value of Params.
-func (s *DatabasePatch) GetParams() OptSchemaValue {
-	return s.Params
-}
-
-// GetConfigs returns the value of Configs.
-func (s *DatabasePatch) GetConfigs() OptDatabasePatchConfigs {
-	return s.Configs
-}
-
-// SetName sets the value of Name.
-func (s *DatabasePatch) SetName(val OptString) {
-	s.Name = val
-}
-
-// SetDescription sets the value of Description.
-func (s *DatabasePatch) SetDescription(val OptString) {
-	s.Description = val
-}
-
-// SetTags sets the value of Tags.
-func (s *DatabasePatch) SetTags(val OptDatabasePatchTags) {
-	s.Tags = val
-}
-
-// SetRuntime sets the value of Runtime.
-func (s *DatabasePatch) SetRuntime(val OptSchemaValue) {
-	s.Runtime = val
-}
-
-// SetVersion sets the value of Version.
-func (s *DatabasePatch) SetVersion(val OptString) {
-	s.Version = val
-}
-
-// SetImage sets the value of Image.
-func (s *DatabasePatch) SetImage(val OptString) {
-	s.Image = val
-}
-
-// SetParams sets the value of Params.
-func (s *DatabasePatch) SetParams(val OptSchemaValue) {
-	s.Params = val
-}
-
-// SetConfigs sets the value of Configs.
-func (s *DatabasePatch) SetConfigs(val OptDatabasePatchConfigs) {
-	s.Configs = val
-}
-
-type DatabasePatchConfigs map[string]DatabasePatchConfigsItem
-
-func (s *DatabasePatchConfigs) init() DatabasePatchConfigs {
-	m := *s
-	if m == nil {
-		m = map[string]DatabasePatchConfigsItem{}
-		*s = m
-	}
-	return m
-}
-
-type DatabasePatchConfigsItem map[string]SchemaValue
-
-func (s *DatabasePatchConfigsItem) init() DatabasePatchConfigsItem {
-	m := *s
-	if m == nil {
-		m = map[string]SchemaValue{}
-		*s = m
-	}
-	return m
-}
-
-type DatabasePatchTags map[string]string
-
-func (s *DatabasePatchTags) init() DatabasePatchTags {
-	m := *s
-	if m == nil {
-		m = map[string]string{}
-		*s = m
-	}
-	return m
-}
-
-// Ref: #/components/schemas/DatabasePreview
-type DatabasePreview struct {
-	Validation       ValidationResult                   `json:"validation"`
-	TopologyPreview  OptTopologyPreview                 `json:"topology_preview"`
-	Requirements     OptRequirements                    `json:"requirements"`
-	EffectiveConfigs OptDatabasePreviewEffectiveConfigs `json:"effective_configs"`
-}
-
-// GetValidation returns the value of Validation.
-func (s *DatabasePreview) GetValidation() ValidationResult {
-	return s.Validation
-}
-
-// GetTopologyPreview returns the value of TopologyPreview.
-func (s *DatabasePreview) GetTopologyPreview() OptTopologyPreview {
-	return s.TopologyPreview
-}
-
-// GetRequirements returns the value of Requirements.
-func (s *DatabasePreview) GetRequirements() OptRequirements {
-	return s.Requirements
-}
-
-// GetEffectiveConfigs returns the value of EffectiveConfigs.
-func (s *DatabasePreview) GetEffectiveConfigs() OptDatabasePreviewEffectiveConfigs {
-	return s.EffectiveConfigs
-}
-
-// SetValidation sets the value of Validation.
-func (s *DatabasePreview) SetValidation(val ValidationResult) {
-	s.Validation = val
-}
-
-// SetTopologyPreview sets the value of TopologyPreview.
-func (s *DatabasePreview) SetTopologyPreview(val OptTopologyPreview) {
-	s.TopologyPreview = val
-}
-
-// SetRequirements sets the value of Requirements.
-func (s *DatabasePreview) SetRequirements(val OptRequirements) {
-	s.Requirements = val
-}
-
-// SetEffectiveConfigs sets the value of EffectiveConfigs.
-func (s *DatabasePreview) SetEffectiveConfigs(val OptDatabasePreviewEffectiveConfigs) {
-	s.EffectiveConfigs = val
-}
-
-type DatabasePreviewEffectiveConfigs map[string]DatabasePreviewEffectiveConfigsItem
-
-func (s *DatabasePreviewEffectiveConfigs) init() DatabasePreviewEffectiveConfigs {
-	m := *s
-	if m == nil {
-		m = map[string]DatabasePreviewEffectiveConfigsItem{}
-		*s = m
-	}
-	return m
-}
-
-type DatabasePreviewEffectiveConfigsItem map[string]SchemaValue
-
-func (s *DatabasePreviewEffectiveConfigsItem) init() DatabasePreviewEffectiveConfigsItem {
-	m := *s
-	if m == nil {
-		m = map[string]SchemaValue{}
-		*s = m
-	}
-	return m
-}
-
 // Ref: #/components/schemas/DatabaseSpec
 type DatabaseSpec struct {
 	// Advanced deployment overrides, including complete config file content.
@@ -5362,197 +4588,6 @@ func (s *DatabaseSpecExternal) SetDsn(val OptString) {
 	s.Dsn = val
 }
 
-type DatabaseTags map[string]string
-
-func (s *DatabaseTags) init() DatabaseTags {
-	m := *s
-	if m == nil {
-		m = map[string]string{}
-		*s = m
-	}
-	return m
-}
-
-// Merged schema.
-// Ref: #/components/schemas/DatabaseWrite
-type DatabaseWrite struct {
-	Name        string               `json:"name"`
-	Description OptString            `json:"description"`
-	Tags        OptDatabaseWriteTags `json:"tags"`
-	// Advanced deployment overrides, including complete config file content.
-	Runtime OptSchemaValue `json:"runtime"`
-	Kind    DatabaseKind   `json:"kind"`
-	Version string         `json:"version"`
-	// Docker image override (custom builds; registry creds via provider secret).
-	Image  OptString   `json:"image"`
-	Params SchemaValue `json:"params"`
-	// Per role — deviations from the config schema defaults (stored as diff).
-	Configs OptDatabaseWriteConfigs `json:"configs"`
-	// For kind `external` only.
-	External OptDatabaseWriteExternal `json:"external"`
-	Schema   OptSchemaRef             `json:"schema"`
-}
-
-// GetName returns the value of Name.
-func (s *DatabaseWrite) GetName() string {
-	return s.Name
-}
-
-// GetDescription returns the value of Description.
-func (s *DatabaseWrite) GetDescription() OptString {
-	return s.Description
-}
-
-// GetTags returns the value of Tags.
-func (s *DatabaseWrite) GetTags() OptDatabaseWriteTags {
-	return s.Tags
-}
-
-// GetRuntime returns the value of Runtime.
-func (s *DatabaseWrite) GetRuntime() OptSchemaValue {
-	return s.Runtime
-}
-
-// GetKind returns the value of Kind.
-func (s *DatabaseWrite) GetKind() DatabaseKind {
-	return s.Kind
-}
-
-// GetVersion returns the value of Version.
-func (s *DatabaseWrite) GetVersion() string {
-	return s.Version
-}
-
-// GetImage returns the value of Image.
-func (s *DatabaseWrite) GetImage() OptString {
-	return s.Image
-}
-
-// GetParams returns the value of Params.
-func (s *DatabaseWrite) GetParams() SchemaValue {
-	return s.Params
-}
-
-// GetConfigs returns the value of Configs.
-func (s *DatabaseWrite) GetConfigs() OptDatabaseWriteConfigs {
-	return s.Configs
-}
-
-// GetExternal returns the value of External.
-func (s *DatabaseWrite) GetExternal() OptDatabaseWriteExternal {
-	return s.External
-}
-
-// GetSchema returns the value of Schema.
-func (s *DatabaseWrite) GetSchema() OptSchemaRef {
-	return s.Schema
-}
-
-// SetName sets the value of Name.
-func (s *DatabaseWrite) SetName(val string) {
-	s.Name = val
-}
-
-// SetDescription sets the value of Description.
-func (s *DatabaseWrite) SetDescription(val OptString) {
-	s.Description = val
-}
-
-// SetTags sets the value of Tags.
-func (s *DatabaseWrite) SetTags(val OptDatabaseWriteTags) {
-	s.Tags = val
-}
-
-// SetRuntime sets the value of Runtime.
-func (s *DatabaseWrite) SetRuntime(val OptSchemaValue) {
-	s.Runtime = val
-}
-
-// SetKind sets the value of Kind.
-func (s *DatabaseWrite) SetKind(val DatabaseKind) {
-	s.Kind = val
-}
-
-// SetVersion sets the value of Version.
-func (s *DatabaseWrite) SetVersion(val string) {
-	s.Version = val
-}
-
-// SetImage sets the value of Image.
-func (s *DatabaseWrite) SetImage(val OptString) {
-	s.Image = val
-}
-
-// SetParams sets the value of Params.
-func (s *DatabaseWrite) SetParams(val SchemaValue) {
-	s.Params = val
-}
-
-// SetConfigs sets the value of Configs.
-func (s *DatabaseWrite) SetConfigs(val OptDatabaseWriteConfigs) {
-	s.Configs = val
-}
-
-// SetExternal sets the value of External.
-func (s *DatabaseWrite) SetExternal(val OptDatabaseWriteExternal) {
-	s.External = val
-}
-
-// SetSchema sets the value of Schema.
-func (s *DatabaseWrite) SetSchema(val OptSchemaRef) {
-	s.Schema = val
-}
-
-// Per role — deviations from the config schema defaults (stored as diff).
-type DatabaseWriteConfigs map[string]DatabaseWriteConfigsItem
-
-func (s *DatabaseWriteConfigs) init() DatabaseWriteConfigs {
-	m := *s
-	if m == nil {
-		m = map[string]DatabaseWriteConfigsItem{}
-		*s = m
-	}
-	return m
-}
-
-// `<config schema id>` → value diff.
-type DatabaseWriteConfigsItem map[string]SchemaValue
-
-func (s *DatabaseWriteConfigsItem) init() DatabaseWriteConfigsItem {
-	m := *s
-	if m == nil {
-		m = map[string]SchemaValue{}
-		*s = m
-	}
-	return m
-}
-
-// For kind `external` only.
-type DatabaseWriteExternal struct {
-	Dsn OptString `json:"dsn"`
-}
-
-// GetDsn returns the value of Dsn.
-func (s *DatabaseWriteExternal) GetDsn() OptString {
-	return s.Dsn
-}
-
-// SetDsn sets the value of Dsn.
-func (s *DatabaseWriteExternal) SetDsn(val OptString) {
-	s.Dsn = val
-}
-
-type DatabaseWriteTags map[string]string
-
-func (s *DatabaseWriteTags) init() DatabaseWriteTags {
-	m := *s
-	if m == nil {
-		m = map[string]string{}
-		*s = m
-	}
-	return m
-}
-
 // Ref: #/components/schemas/Diff
 type Diff struct {
 	Changes []DiffChangesItem `json:"changes"`
@@ -5685,7 +4720,6 @@ const (
 	ErrorReasonADatabaseWithThisNameExists         ErrorReason = "a_database_with_this_name_exists"
 	ErrorReasonAPendingInviteForThisEmailExists    ErrorReason = "a_pending_invite_for_this_email_exists"
 	ErrorReasonAProfileWithThisNameExists          ErrorReason = "a_profile_with_this_name_exists"
-	ErrorReasonASuiteWithThisNameExists            ErrorReason = "a_suite_with_this_name_exists"
 	ErrorReasonATestWithThisNameExists             ErrorReason = "a_test_with_this_name_exists"
 	ErrorReasonAWorkloadWithThisNameExists         ErrorReason = "a_workload_with_this_name_exists"
 	ErrorReasonAccountAlreadyOwnsATenant           ErrorReason = "account_already_owns_a_tenant"
@@ -5699,7 +4733,6 @@ const (
 	ErrorReasonAtMost20NotificationEmails          ErrorReason = "at_most_20_notification_emails"
 	ErrorReasonAuthenticationRequired              ErrorReason = "authentication_required"
 	ErrorReasonCancelRunBeforeDelete               ErrorReason = "cancel_run_before_delete"
-	ErrorReasonCancelSuiteRunBeforeDelete          ErrorReason = "cancel_suite_run_before_delete"
 	ErrorReasonCancelUnavailable                   ErrorReason = "cancel_unavailable"
 	ErrorReasonCatalogNoQPSSeries                  ErrorReason = "catalog_no_qps_series"
 	ErrorReasonClosureNotFound                     ErrorReason = "closure_not_found"
@@ -5726,7 +4759,6 @@ const (
 	ErrorReasonDocumentAPIVersion                  ErrorReason = "document_api_version"
 	ErrorReasonDocumentInvalid                     ErrorReason = "document_invalid"
 	ErrorReasonDocumentKind                        ErrorReason = "document_kind"
-	ErrorReasonDocumentKindMustBeSuite             ErrorReason = "document_kind_must_be_suite"
 	ErrorReasonDurationIsNotAPositiveDuration      ErrorReason = "duration_is_not_a_positive_duration"
 	ErrorReasonDurationMaxIsNotADuration           ErrorReason = "duration_max_is_not_a_duration"
 	ErrorReasonDurationMinIsNotADuration           ErrorReason = "duration_min_is_not_a_duration"
@@ -5774,8 +4806,6 @@ const (
 	ErrorReasonNameIsRequired                      ErrorReason = "name_is_required"
 	ErrorReasonNameMustBe1128Characters            ErrorReason = "name_must_be_1_128_characters"
 	ErrorReasonNameMustBe164Characters             ErrorReason = "name_must_be_1_64_characters"
-	ErrorReasonNoCellsToRun                        ErrorReason = "no_cells_to_run"
-	ErrorReasonNoFailedCells                       ErrorReason = "no_failed_cells"
 	ErrorReasonNotificationEmailInvalid            ErrorReason = "notification_email_invalid"
 	ErrorReasonOptionsIsNotAJSONObject             ErrorReason = "options_is_not_a_json_object"
 	ErrorReasonOwnerCannotBeRemoved                ErrorReason = "owner_cannot_be_removed"
@@ -5837,7 +4867,6 @@ const (
 	ErrorReasonProviderIsNotReady                  ErrorReason = "provider_is_not_ready"
 	ErrorReasonProviderIsUnavailable               ErrorReason = "provider_is_unavailable"
 	ErrorReasonProviderKindUnknown                 ErrorReason = "provider_kind_unknown"
-	ErrorReasonProviderProfileIDIsNotAUUID         ErrorReason = "provider_profile_id_is_not_a_uuid"
 	ErrorReasonProviderProfileUnavailable          ErrorReason = "provider_profile_unavailable"
 	ErrorReasonProviderProfileNotFound             ErrorReason = "provider_profile_not_found"
 	ErrorReasonProviderQuotaCheckUnavailable       ErrorReason = "provider_quota_check_unavailable"
@@ -5846,16 +4875,10 @@ const (
 	ErrorReasonPtyStreamsAreNotConnectedYet        ErrorReason = "pty_streams_are_not_connected_yet"
 	ErrorReasonPublicRatingNotFound                ErrorReason = "public_rating_not_found"
 	ErrorReasonQueryIsRequired                     ErrorReason = "query_is_required"
-	ErrorReasonRefIDNotUUID                        ErrorReason = "ref_id_not_uuid"
-	ErrorReasonRefNeedsIDOrName                    ErrorReason = "ref_needs_id_or_name"
-	ErrorReasonRefNotFound                         ErrorReason = "ref_not_found"
-	ErrorReasonReferencedByTests                   ErrorReason = "referenced_by_tests"
 	ErrorReasonReleaseYanked                       ErrorReason = "release_yanked"
 	ErrorReasonRequiresRole                        ErrorReason = "requires_role"
 	ErrorReasonRequiresRoleAdmin                   ErrorReason = "requires_role_admin"
 	ErrorReasonRequiresRoleMember                  ErrorReason = "requires_role_member"
-	ErrorReasonResumeMachineMissing                ErrorReason = "resume_machine_missing"
-	ErrorReasonResumeStandUnknown                  ErrorReason = "resume_stand_unknown"
 	ErrorReasonRetentionDaysRange                  ErrorReason = "retention_days_range"
 	ErrorReasonRoleMustBeAdminMemberOrViewer       ErrorReason = "role_must_be_admin_member_or_viewer"
 	ErrorReasonRoleMustBeMemberOrViewer            ErrorReason = "role_must_be_member_or_viewer"
@@ -5902,20 +4925,10 @@ const (
 	ErrorReasonStepIsNotADuration                  ErrorReason = "step_is_not_a_duration"
 	ErrorReasonStroppyProtocolUnsupported          ErrorReason = "stroppy_protocol_unsupported"
 	ErrorReasonStroppyScriptUnknown                ErrorReason = "stroppy_script_unknown"
-	ErrorReasonStroppyVersionNotFound              ErrorReason = "stroppy_version_not_found"
 	ErrorReasonStroppyVersionUnknown               ErrorReason = "stroppy_version_unknown"
 	ErrorReasonSubIDAndTopicAreRequired            ErrorReason = "sub_id_and_topic_are_required"
 	ErrorReasonSubscriptionExistsOrTooMany         ErrorReason = "subscription_exists_or_too_many"
-	ErrorReasonSuiteCellInvalid                    ErrorReason = "suite_cell_invalid"
-	ErrorReasonSuiteNotFound                       ErrorReason = "suite_not_found"
-	ErrorReasonSuiteRunAlreadyFinished             ErrorReason = "suite_run_already_finished"
-	ErrorReasonSuiteRunIDIsNotAUUID                ErrorReason = "suite_run_id_is_not_a_uuid"
-	ErrorReasonSuiteRunIDIsRequired                ErrorReason = "suite_run_id_is_required"
-	ErrorReasonSuiteRunIdempotencyConflict         ErrorReason = "suite_run_idempotency_conflict"
-	ErrorReasonSuiteRunNotFound                    ErrorReason = "suite_run_not_found"
-	ErrorReasonSuiteTestInvalid                    ErrorReason = "suite_test_invalid"
-	ErrorReasonSuiteTestRefOrInline                ErrorReason = "suite_test_ref_or_inline"
-	ErrorReasonTargetKindMustBeTestOrSuite         ErrorReason = "target_kind_must_be_test_or_suite"
+	ErrorReasonScheduleTargetInvalid               ErrorReason = "schedule_target_invalid"
 	ErrorReasonTelemetryRequiresARunScope          ErrorReason = "telemetry_requires_a_run_scope"
 	ErrorReasonTelemetryUnavailable                ErrorReason = "telemetry_unavailable"
 	ErrorReasonTenantCreationAdminOnly             ErrorReason = "tenant_creation_admin_only"
@@ -5928,13 +4941,9 @@ const (
 	ErrorReasonTenantNotFound                      ErrorReason = "tenant_not_found"
 	ErrorReasonTenantSlugTaken                     ErrorReason = "tenant_slug_taken"
 	ErrorReasonTestAddress                         ErrorReason = "test_address"
-	ErrorReasonTestDoesNotFit                      ErrorReason = "test_does_not_fit"
-	ErrorReasonTestIsNotFullyResolved              ErrorReason = "test_is_not_fully_resolved"
 	ErrorReasonTestNotFound                        ErrorReason = "test_not_found"
-	ErrorReasonTestUsedBy                          ErrorReason = "test_used_by"
 	ErrorReasonTheNewOwnerAlreadyOwnsATenant       ErrorReason = "the_new_owner_already_owns_a_tenant"
 	ErrorReasonTheStandIsNotKept                   ErrorReason = "the_stand_is_not_kept"
-	ErrorReasonTheSuiteOfThisRunIsGone             ErrorReason = "the_suite_of_this_run_is_gone"
 	ErrorReasonThemeUnknown                        ErrorReason = "theme_unknown"
 	ErrorReasonThisShareDoesNotIncludeMetrics      ErrorReason = "this_share_does_not_include_metrics"
 	ErrorReasonTimezoneUnknown                     ErrorReason = "timezone_unknown"
@@ -5957,7 +4966,6 @@ const (
 	ErrorReasonValueIsNotAJSONObject               ErrorReason = "value_is_not_a_json_object"
 	ErrorReasonViewersCannotChangeSchedules        ErrorReason = "viewers_cannot_change_schedules"
 	ErrorReasonViewersCannotChangeStands           ErrorReason = "viewers_cannot_change_stands"
-	ErrorReasonViewersCannotChangeSuites           ErrorReason = "viewers_cannot_change_suites"
 	ErrorReasonViewersCannotLaunchOrChangeRuns     ErrorReason = "viewers_cannot_launch_or_change_runs"
 	ErrorReasonViewersCannotSaveQueries            ErrorReason = "viewers_cannot_save_queries"
 	ErrorReasonViewersCannotShare                  ErrorReason = "viewers_cannot_share"
@@ -5980,7 +4988,6 @@ func (ErrorReason) AllValues() []ErrorReason {
 		ErrorReasonADatabaseWithThisNameExists,
 		ErrorReasonAPendingInviteForThisEmailExists,
 		ErrorReasonAProfileWithThisNameExists,
-		ErrorReasonASuiteWithThisNameExists,
 		ErrorReasonATestWithThisNameExists,
 		ErrorReasonAWorkloadWithThisNameExists,
 		ErrorReasonAccountAlreadyOwnsATenant,
@@ -5994,7 +5001,6 @@ func (ErrorReason) AllValues() []ErrorReason {
 		ErrorReasonAtMost20NotificationEmails,
 		ErrorReasonAuthenticationRequired,
 		ErrorReasonCancelRunBeforeDelete,
-		ErrorReasonCancelSuiteRunBeforeDelete,
 		ErrorReasonCancelUnavailable,
 		ErrorReasonCatalogNoQPSSeries,
 		ErrorReasonClosureNotFound,
@@ -6021,7 +5027,6 @@ func (ErrorReason) AllValues() []ErrorReason {
 		ErrorReasonDocumentAPIVersion,
 		ErrorReasonDocumentInvalid,
 		ErrorReasonDocumentKind,
-		ErrorReasonDocumentKindMustBeSuite,
 		ErrorReasonDurationIsNotAPositiveDuration,
 		ErrorReasonDurationMaxIsNotADuration,
 		ErrorReasonDurationMinIsNotADuration,
@@ -6069,8 +5074,6 @@ func (ErrorReason) AllValues() []ErrorReason {
 		ErrorReasonNameIsRequired,
 		ErrorReasonNameMustBe1128Characters,
 		ErrorReasonNameMustBe164Characters,
-		ErrorReasonNoCellsToRun,
-		ErrorReasonNoFailedCells,
 		ErrorReasonNotificationEmailInvalid,
 		ErrorReasonOptionsIsNotAJSONObject,
 		ErrorReasonOwnerCannotBeRemoved,
@@ -6132,7 +5135,6 @@ func (ErrorReason) AllValues() []ErrorReason {
 		ErrorReasonProviderIsNotReady,
 		ErrorReasonProviderIsUnavailable,
 		ErrorReasonProviderKindUnknown,
-		ErrorReasonProviderProfileIDIsNotAUUID,
 		ErrorReasonProviderProfileUnavailable,
 		ErrorReasonProviderProfileNotFound,
 		ErrorReasonProviderQuotaCheckUnavailable,
@@ -6141,16 +5143,10 @@ func (ErrorReason) AllValues() []ErrorReason {
 		ErrorReasonPtyStreamsAreNotConnectedYet,
 		ErrorReasonPublicRatingNotFound,
 		ErrorReasonQueryIsRequired,
-		ErrorReasonRefIDNotUUID,
-		ErrorReasonRefNeedsIDOrName,
-		ErrorReasonRefNotFound,
-		ErrorReasonReferencedByTests,
 		ErrorReasonReleaseYanked,
 		ErrorReasonRequiresRole,
 		ErrorReasonRequiresRoleAdmin,
 		ErrorReasonRequiresRoleMember,
-		ErrorReasonResumeMachineMissing,
-		ErrorReasonResumeStandUnknown,
 		ErrorReasonRetentionDaysRange,
 		ErrorReasonRoleMustBeAdminMemberOrViewer,
 		ErrorReasonRoleMustBeMemberOrViewer,
@@ -6197,20 +5193,10 @@ func (ErrorReason) AllValues() []ErrorReason {
 		ErrorReasonStepIsNotADuration,
 		ErrorReasonStroppyProtocolUnsupported,
 		ErrorReasonStroppyScriptUnknown,
-		ErrorReasonStroppyVersionNotFound,
 		ErrorReasonStroppyVersionUnknown,
 		ErrorReasonSubIDAndTopicAreRequired,
 		ErrorReasonSubscriptionExistsOrTooMany,
-		ErrorReasonSuiteCellInvalid,
-		ErrorReasonSuiteNotFound,
-		ErrorReasonSuiteRunAlreadyFinished,
-		ErrorReasonSuiteRunIDIsNotAUUID,
-		ErrorReasonSuiteRunIDIsRequired,
-		ErrorReasonSuiteRunIdempotencyConflict,
-		ErrorReasonSuiteRunNotFound,
-		ErrorReasonSuiteTestInvalid,
-		ErrorReasonSuiteTestRefOrInline,
-		ErrorReasonTargetKindMustBeTestOrSuite,
+		ErrorReasonScheduleTargetInvalid,
 		ErrorReasonTelemetryRequiresARunScope,
 		ErrorReasonTelemetryUnavailable,
 		ErrorReasonTenantCreationAdminOnly,
@@ -6223,13 +5209,9 @@ func (ErrorReason) AllValues() []ErrorReason {
 		ErrorReasonTenantNotFound,
 		ErrorReasonTenantSlugTaken,
 		ErrorReasonTestAddress,
-		ErrorReasonTestDoesNotFit,
-		ErrorReasonTestIsNotFullyResolved,
 		ErrorReasonTestNotFound,
-		ErrorReasonTestUsedBy,
 		ErrorReasonTheNewOwnerAlreadyOwnsATenant,
 		ErrorReasonTheStandIsNotKept,
-		ErrorReasonTheSuiteOfThisRunIsGone,
 		ErrorReasonThemeUnknown,
 		ErrorReasonThisShareDoesNotIncludeMetrics,
 		ErrorReasonTimezoneUnknown,
@@ -6252,7 +5234,6 @@ func (ErrorReason) AllValues() []ErrorReason {
 		ErrorReasonValueIsNotAJSONObject,
 		ErrorReasonViewersCannotChangeSchedules,
 		ErrorReasonViewersCannotChangeStands,
-		ErrorReasonViewersCannotChangeSuites,
 		ErrorReasonViewersCannotLaunchOrChangeRuns,
 		ErrorReasonViewersCannotSaveQueries,
 		ErrorReasonViewersCannotShare,
@@ -6279,8 +5260,6 @@ func (s ErrorReason) MarshalText() ([]byte, error) {
 		return []byte(s), nil
 	case ErrorReasonAProfileWithThisNameExists:
 		return []byte(s), nil
-	case ErrorReasonASuiteWithThisNameExists:
-		return []byte(s), nil
 	case ErrorReasonATestWithThisNameExists:
 		return []byte(s), nil
 	case ErrorReasonAWorkloadWithThisNameExists:
@@ -6306,8 +5285,6 @@ func (s ErrorReason) MarshalText() ([]byte, error) {
 	case ErrorReasonAuthenticationRequired:
 		return []byte(s), nil
 	case ErrorReasonCancelRunBeforeDelete:
-		return []byte(s), nil
-	case ErrorReasonCancelSuiteRunBeforeDelete:
 		return []byte(s), nil
 	case ErrorReasonCancelUnavailable:
 		return []byte(s), nil
@@ -6360,8 +5337,6 @@ func (s ErrorReason) MarshalText() ([]byte, error) {
 	case ErrorReasonDocumentInvalid:
 		return []byte(s), nil
 	case ErrorReasonDocumentKind:
-		return []byte(s), nil
-	case ErrorReasonDocumentKindMustBeSuite:
 		return []byte(s), nil
 	case ErrorReasonDurationIsNotAPositiveDuration:
 		return []byte(s), nil
@@ -6456,10 +5431,6 @@ func (s ErrorReason) MarshalText() ([]byte, error) {
 	case ErrorReasonNameMustBe1128Characters:
 		return []byte(s), nil
 	case ErrorReasonNameMustBe164Characters:
-		return []byte(s), nil
-	case ErrorReasonNoCellsToRun:
-		return []byte(s), nil
-	case ErrorReasonNoFailedCells:
 		return []byte(s), nil
 	case ErrorReasonNotificationEmailInvalid:
 		return []byte(s), nil
@@ -6583,8 +5554,6 @@ func (s ErrorReason) MarshalText() ([]byte, error) {
 		return []byte(s), nil
 	case ErrorReasonProviderKindUnknown:
 		return []byte(s), nil
-	case ErrorReasonProviderProfileIDIsNotAUUID:
-		return []byte(s), nil
 	case ErrorReasonProviderProfileUnavailable:
 		return []byte(s), nil
 	case ErrorReasonProviderProfileNotFound:
@@ -6601,14 +5570,6 @@ func (s ErrorReason) MarshalText() ([]byte, error) {
 		return []byte(s), nil
 	case ErrorReasonQueryIsRequired:
 		return []byte(s), nil
-	case ErrorReasonRefIDNotUUID:
-		return []byte(s), nil
-	case ErrorReasonRefNeedsIDOrName:
-		return []byte(s), nil
-	case ErrorReasonRefNotFound:
-		return []byte(s), nil
-	case ErrorReasonReferencedByTests:
-		return []byte(s), nil
 	case ErrorReasonReleaseYanked:
 		return []byte(s), nil
 	case ErrorReasonRequiresRole:
@@ -6616,10 +5577,6 @@ func (s ErrorReason) MarshalText() ([]byte, error) {
 	case ErrorReasonRequiresRoleAdmin:
 		return []byte(s), nil
 	case ErrorReasonRequiresRoleMember:
-		return []byte(s), nil
-	case ErrorReasonResumeMachineMissing:
-		return []byte(s), nil
-	case ErrorReasonResumeStandUnknown:
 		return []byte(s), nil
 	case ErrorReasonRetentionDaysRange:
 		return []byte(s), nil
@@ -6713,33 +5670,13 @@ func (s ErrorReason) MarshalText() ([]byte, error) {
 		return []byte(s), nil
 	case ErrorReasonStroppyScriptUnknown:
 		return []byte(s), nil
-	case ErrorReasonStroppyVersionNotFound:
-		return []byte(s), nil
 	case ErrorReasonStroppyVersionUnknown:
 		return []byte(s), nil
 	case ErrorReasonSubIDAndTopicAreRequired:
 		return []byte(s), nil
 	case ErrorReasonSubscriptionExistsOrTooMany:
 		return []byte(s), nil
-	case ErrorReasonSuiteCellInvalid:
-		return []byte(s), nil
-	case ErrorReasonSuiteNotFound:
-		return []byte(s), nil
-	case ErrorReasonSuiteRunAlreadyFinished:
-		return []byte(s), nil
-	case ErrorReasonSuiteRunIDIsNotAUUID:
-		return []byte(s), nil
-	case ErrorReasonSuiteRunIDIsRequired:
-		return []byte(s), nil
-	case ErrorReasonSuiteRunIdempotencyConflict:
-		return []byte(s), nil
-	case ErrorReasonSuiteRunNotFound:
-		return []byte(s), nil
-	case ErrorReasonSuiteTestInvalid:
-		return []byte(s), nil
-	case ErrorReasonSuiteTestRefOrInline:
-		return []byte(s), nil
-	case ErrorReasonTargetKindMustBeTestOrSuite:
+	case ErrorReasonScheduleTargetInvalid:
 		return []byte(s), nil
 	case ErrorReasonTelemetryRequiresARunScope:
 		return []byte(s), nil
@@ -6765,19 +5702,11 @@ func (s ErrorReason) MarshalText() ([]byte, error) {
 		return []byte(s), nil
 	case ErrorReasonTestAddress:
 		return []byte(s), nil
-	case ErrorReasonTestDoesNotFit:
-		return []byte(s), nil
-	case ErrorReasonTestIsNotFullyResolved:
-		return []byte(s), nil
 	case ErrorReasonTestNotFound:
-		return []byte(s), nil
-	case ErrorReasonTestUsedBy:
 		return []byte(s), nil
 	case ErrorReasonTheNewOwnerAlreadyOwnsATenant:
 		return []byte(s), nil
 	case ErrorReasonTheStandIsNotKept:
-		return []byte(s), nil
-	case ErrorReasonTheSuiteOfThisRunIsGone:
 		return []byte(s), nil
 	case ErrorReasonThemeUnknown:
 		return []byte(s), nil
@@ -6822,8 +5751,6 @@ func (s ErrorReason) MarshalText() ([]byte, error) {
 	case ErrorReasonViewersCannotChangeSchedules:
 		return []byte(s), nil
 	case ErrorReasonViewersCannotChangeStands:
-		return []byte(s), nil
-	case ErrorReasonViewersCannotChangeSuites:
 		return []byte(s), nil
 	case ErrorReasonViewersCannotLaunchOrChangeRuns:
 		return []byte(s), nil
@@ -6870,9 +5797,6 @@ func (s *ErrorReason) UnmarshalText(data []byte) error {
 	case ErrorReasonAProfileWithThisNameExists:
 		*s = ErrorReasonAProfileWithThisNameExists
 		return nil
-	case ErrorReasonASuiteWithThisNameExists:
-		*s = ErrorReasonASuiteWithThisNameExists
-		return nil
 	case ErrorReasonATestWithThisNameExists:
 		*s = ErrorReasonATestWithThisNameExists
 		return nil
@@ -6911,9 +5835,6 @@ func (s *ErrorReason) UnmarshalText(data []byte) error {
 		return nil
 	case ErrorReasonCancelRunBeforeDelete:
 		*s = ErrorReasonCancelRunBeforeDelete
-		return nil
-	case ErrorReasonCancelSuiteRunBeforeDelete:
-		*s = ErrorReasonCancelSuiteRunBeforeDelete
 		return nil
 	case ErrorReasonCancelUnavailable:
 		*s = ErrorReasonCancelUnavailable
@@ -6992,9 +5913,6 @@ func (s *ErrorReason) UnmarshalText(data []byte) error {
 		return nil
 	case ErrorReasonDocumentKind:
 		*s = ErrorReasonDocumentKind
-		return nil
-	case ErrorReasonDocumentKindMustBeSuite:
-		*s = ErrorReasonDocumentKindMustBeSuite
 		return nil
 	case ErrorReasonDurationIsNotAPositiveDuration:
 		*s = ErrorReasonDurationIsNotAPositiveDuration
@@ -7136,12 +6054,6 @@ func (s *ErrorReason) UnmarshalText(data []byte) error {
 		return nil
 	case ErrorReasonNameMustBe164Characters:
 		*s = ErrorReasonNameMustBe164Characters
-		return nil
-	case ErrorReasonNoCellsToRun:
-		*s = ErrorReasonNoCellsToRun
-		return nil
-	case ErrorReasonNoFailedCells:
-		*s = ErrorReasonNoFailedCells
 		return nil
 	case ErrorReasonNotificationEmailInvalid:
 		*s = ErrorReasonNotificationEmailInvalid
@@ -7326,9 +6238,6 @@ func (s *ErrorReason) UnmarshalText(data []byte) error {
 	case ErrorReasonProviderKindUnknown:
 		*s = ErrorReasonProviderKindUnknown
 		return nil
-	case ErrorReasonProviderProfileIDIsNotAUUID:
-		*s = ErrorReasonProviderProfileIDIsNotAUUID
-		return nil
 	case ErrorReasonProviderProfileUnavailable:
 		*s = ErrorReasonProviderProfileUnavailable
 		return nil
@@ -7353,18 +6262,6 @@ func (s *ErrorReason) UnmarshalText(data []byte) error {
 	case ErrorReasonQueryIsRequired:
 		*s = ErrorReasonQueryIsRequired
 		return nil
-	case ErrorReasonRefIDNotUUID:
-		*s = ErrorReasonRefIDNotUUID
-		return nil
-	case ErrorReasonRefNeedsIDOrName:
-		*s = ErrorReasonRefNeedsIDOrName
-		return nil
-	case ErrorReasonRefNotFound:
-		*s = ErrorReasonRefNotFound
-		return nil
-	case ErrorReasonReferencedByTests:
-		*s = ErrorReasonReferencedByTests
-		return nil
 	case ErrorReasonReleaseYanked:
 		*s = ErrorReasonReleaseYanked
 		return nil
@@ -7376,12 +6273,6 @@ func (s *ErrorReason) UnmarshalText(data []byte) error {
 		return nil
 	case ErrorReasonRequiresRoleMember:
 		*s = ErrorReasonRequiresRoleMember
-		return nil
-	case ErrorReasonResumeMachineMissing:
-		*s = ErrorReasonResumeMachineMissing
-		return nil
-	case ErrorReasonResumeStandUnknown:
-		*s = ErrorReasonResumeStandUnknown
 		return nil
 	case ErrorReasonRetentionDaysRange:
 		*s = ErrorReasonRetentionDaysRange
@@ -7521,9 +6412,6 @@ func (s *ErrorReason) UnmarshalText(data []byte) error {
 	case ErrorReasonStroppyScriptUnknown:
 		*s = ErrorReasonStroppyScriptUnknown
 		return nil
-	case ErrorReasonStroppyVersionNotFound:
-		*s = ErrorReasonStroppyVersionNotFound
-		return nil
 	case ErrorReasonStroppyVersionUnknown:
 		*s = ErrorReasonStroppyVersionUnknown
 		return nil
@@ -7533,35 +6421,8 @@ func (s *ErrorReason) UnmarshalText(data []byte) error {
 	case ErrorReasonSubscriptionExistsOrTooMany:
 		*s = ErrorReasonSubscriptionExistsOrTooMany
 		return nil
-	case ErrorReasonSuiteCellInvalid:
-		*s = ErrorReasonSuiteCellInvalid
-		return nil
-	case ErrorReasonSuiteNotFound:
-		*s = ErrorReasonSuiteNotFound
-		return nil
-	case ErrorReasonSuiteRunAlreadyFinished:
-		*s = ErrorReasonSuiteRunAlreadyFinished
-		return nil
-	case ErrorReasonSuiteRunIDIsNotAUUID:
-		*s = ErrorReasonSuiteRunIDIsNotAUUID
-		return nil
-	case ErrorReasonSuiteRunIDIsRequired:
-		*s = ErrorReasonSuiteRunIDIsRequired
-		return nil
-	case ErrorReasonSuiteRunIdempotencyConflict:
-		*s = ErrorReasonSuiteRunIdempotencyConflict
-		return nil
-	case ErrorReasonSuiteRunNotFound:
-		*s = ErrorReasonSuiteRunNotFound
-		return nil
-	case ErrorReasonSuiteTestInvalid:
-		*s = ErrorReasonSuiteTestInvalid
-		return nil
-	case ErrorReasonSuiteTestRefOrInline:
-		*s = ErrorReasonSuiteTestRefOrInline
-		return nil
-	case ErrorReasonTargetKindMustBeTestOrSuite:
-		*s = ErrorReasonTargetKindMustBeTestOrSuite
+	case ErrorReasonScheduleTargetInvalid:
+		*s = ErrorReasonScheduleTargetInvalid
 		return nil
 	case ErrorReasonTelemetryRequiresARunScope:
 		*s = ErrorReasonTelemetryRequiresARunScope
@@ -7599,26 +6460,14 @@ func (s *ErrorReason) UnmarshalText(data []byte) error {
 	case ErrorReasonTestAddress:
 		*s = ErrorReasonTestAddress
 		return nil
-	case ErrorReasonTestDoesNotFit:
-		*s = ErrorReasonTestDoesNotFit
-		return nil
-	case ErrorReasonTestIsNotFullyResolved:
-		*s = ErrorReasonTestIsNotFullyResolved
-		return nil
 	case ErrorReasonTestNotFound:
 		*s = ErrorReasonTestNotFound
-		return nil
-	case ErrorReasonTestUsedBy:
-		*s = ErrorReasonTestUsedBy
 		return nil
 	case ErrorReasonTheNewOwnerAlreadyOwnsATenant:
 		*s = ErrorReasonTheNewOwnerAlreadyOwnsATenant
 		return nil
 	case ErrorReasonTheStandIsNotKept:
 		*s = ErrorReasonTheStandIsNotKept
-		return nil
-	case ErrorReasonTheSuiteOfThisRunIsGone:
-		*s = ErrorReasonTheSuiteOfThisRunIsGone
 		return nil
 	case ErrorReasonThemeUnknown:
 		*s = ErrorReasonThemeUnknown
@@ -7685,9 +6534,6 @@ func (s *ErrorReason) UnmarshalText(data []byte) error {
 		return nil
 	case ErrorReasonViewersCannotChangeStands:
 		*s = ErrorReasonViewersCannotChangeStands
-		return nil
-	case ErrorReasonViewersCannotChangeSuites:
-		*s = ErrorReasonViewersCannotChangeSuites
 		return nil
 	case ErrorReasonViewersCannotLaunchOrChangeRuns:
 		*s = ErrorReasonViewersCannotLaunchOrChangeRuns
@@ -7969,22 +6815,6 @@ func (s *ExampleUse) UnmarshalText(data []byte) error {
 	}
 }
 
-type ExportDatabaseOKApplicationYaml struct {
-	Data io.Reader
-}
-
-// Read reads data from the Data reader.
-//
-// Kept to satisfy the io.Reader interface.
-func (s ExportDatabaseOKApplicationYaml) Read(p []byte) (n int, err error) {
-	if s.Data == nil {
-		return 0, io.EOF
-	}
-	return s.Data.Read(p)
-}
-
-func (*ExportDatabaseOKApplicationYaml) exportDatabaseRes() {}
-
 // Portable YAML/JSON document (`kind`, `api_version`, `spec`).
 // Ref: #/components/schemas/ExportDocument
 type ExportDocument struct {
@@ -8034,34 +6864,18 @@ func (s *ExportDocument) SetSpec(val ExportDocumentSpec) {
 	s.Spec = val
 }
 
-func (*ExportDocument) exportDatabaseRes() {}
-func (*ExportDocument) exportPresetRes()   {}
-func (*ExportDocument) exportSuiteRes()    {}
-func (*ExportDocument) exportTestRes()     {}
-func (*ExportDocument) exportWorkloadRes() {}
-func (*ExportDocument) importDatabaseReq() {}
-func (*ExportDocument) importPresetReq()   {}
-func (*ExportDocument) importSuiteReq()    {}
-func (*ExportDocument) importTestReq()     {}
-func (*ExportDocument) importWorkloadReq() {}
+func (*ExportDocument) exportPresetRes() {}
+func (*ExportDocument) importPresetReq() {}
 
 type ExportDocumentKind string
 
 const (
-	ExportDocumentKindDatabase ExportDocumentKind = "Database"
-	ExportDocumentKindWorkload ExportDocumentKind = "Workload"
-	ExportDocumentKindTest     ExportDocumentKind = "Test"
-	ExportDocumentKindSuite    ExportDocumentKind = "Suite"
-	ExportDocumentKindPreset   ExportDocumentKind = "Preset"
+	ExportDocumentKindPreset ExportDocumentKind = "Preset"
 )
 
 // AllValues returns all ExportDocumentKind values.
 func (ExportDocumentKind) AllValues() []ExportDocumentKind {
 	return []ExportDocumentKind{
-		ExportDocumentKindDatabase,
-		ExportDocumentKindWorkload,
-		ExportDocumentKindTest,
-		ExportDocumentKindSuite,
 		ExportDocumentKindPreset,
 	}
 }
@@ -8069,14 +6883,6 @@ func (ExportDocumentKind) AllValues() []ExportDocumentKind {
 // MarshalText implements encoding.TextMarshaler.
 func (s ExportDocumentKind) MarshalText() ([]byte, error) {
 	switch s {
-	case ExportDocumentKindDatabase:
-		return []byte(s), nil
-	case ExportDocumentKindWorkload:
-		return []byte(s), nil
-	case ExportDocumentKindTest:
-		return []byte(s), nil
-	case ExportDocumentKindSuite:
-		return []byte(s), nil
 	case ExportDocumentKindPreset:
 		return []byte(s), nil
 	default:
@@ -8087,18 +6893,6 @@ func (s ExportDocumentKind) MarshalText() ([]byte, error) {
 // UnmarshalText implements encoding.TextUnmarshaler.
 func (s *ExportDocumentKind) UnmarshalText(data []byte) error {
 	switch ExportDocumentKind(data) {
-	case ExportDocumentKindDatabase:
-		*s = ExportDocumentKindDatabase
-		return nil
-	case ExportDocumentKindWorkload:
-		*s = ExportDocumentKindWorkload
-		return nil
-	case ExportDocumentKindTest:
-		*s = ExportDocumentKindTest
-		return nil
-	case ExportDocumentKindSuite:
-		*s = ExportDocumentKindSuite
-		return nil
 	case ExportDocumentKindPreset:
 		*s = ExportDocumentKindPreset
 		return nil
@@ -8358,54 +7152,6 @@ func (s ExportRunOKTextMarkdown) Read(p []byte) (n int, err error) {
 
 func (*ExportRunOKTextMarkdown) exportRunRes() {}
 
-type ExportSuiteOKApplicationYaml struct {
-	Data io.Reader
-}
-
-// Read reads data from the Data reader.
-//
-// Kept to satisfy the io.Reader interface.
-func (s ExportSuiteOKApplicationYaml) Read(p []byte) (n int, err error) {
-	if s.Data == nil {
-		return 0, io.EOF
-	}
-	return s.Data.Read(p)
-}
-
-func (*ExportSuiteOKApplicationYaml) exportSuiteRes() {}
-
-type ExportTestOKApplicationYaml struct {
-	Data io.Reader
-}
-
-// Read reads data from the Data reader.
-//
-// Kept to satisfy the io.Reader interface.
-func (s ExportTestOKApplicationYaml) Read(p []byte) (n int, err error) {
-	if s.Data == nil {
-		return 0, io.EOF
-	}
-	return s.Data.Read(p)
-}
-
-func (*ExportTestOKApplicationYaml) exportTestRes() {}
-
-type ExportWorkloadOKApplicationYaml struct {
-	Data io.Reader
-}
-
-// Read reads data from the Data reader.
-//
-// Kept to satisfy the io.Reader interface.
-func (s ExportWorkloadOKApplicationYaml) Read(p []byte) (n int, err error) {
-	if s.Data == nil {
-		return 0, io.EOF
-	}
-	return s.Data.Read(p)
-}
-
-func (*ExportWorkloadOKApplicationYaml) exportWorkloadRes() {}
-
 type ExtendRunKeepReq struct {
 	// Go duration added from now.
 	Duration string `json:"duration"`
@@ -8557,209 +7303,6 @@ func (s *FavoriteKind) UnmarshalText(data []byte) error {
 	default:
 		return errors.Errorf("invalid value: %q", data)
 	}
-}
-
-// Ref: #/components/schemas/Fit
-type Fit struct {
-	Fits   bool            `json:"fits"`
-	Issues []FitIssuesItem `json:"issues"`
-	// Referenced library records changed since last validation.
-	Stale OptFitStale `json:"stale"`
-}
-
-// GetFits returns the value of Fits.
-func (s *Fit) GetFits() bool {
-	return s.Fits
-}
-
-// GetIssues returns the value of Issues.
-func (s *Fit) GetIssues() []FitIssuesItem {
-	return s.Issues
-}
-
-// GetStale returns the value of Stale.
-func (s *Fit) GetStale() OptFitStale {
-	return s.Stale
-}
-
-// SetFits sets the value of Fits.
-func (s *Fit) SetFits(val bool) {
-	s.Fits = val
-}
-
-// SetIssues sets the value of Issues.
-func (s *Fit) SetIssues(val []FitIssuesItem) {
-	s.Issues = val
-}
-
-// SetStale sets the value of Stale.
-func (s *Fit) SetStale(val OptFitStale) {
-	s.Stale = val
-}
-
-type FitIssuesItem struct {
-	Scope    OptValidationScope    `json:"scope"`
-	Path     string                `json:"path"`
-	Code     string                `json:"code"`
-	Severity FitIssuesItemSeverity `json:"severity"`
-	Message  OptString             `json:"message"`
-	// Suggested value (e.g. a size).
-	Suggested jx.Raw `json:"suggested"`
-}
-
-// GetScope returns the value of Scope.
-func (s *FitIssuesItem) GetScope() OptValidationScope {
-	return s.Scope
-}
-
-// GetPath returns the value of Path.
-func (s *FitIssuesItem) GetPath() string {
-	return s.Path
-}
-
-// GetCode returns the value of Code.
-func (s *FitIssuesItem) GetCode() string {
-	return s.Code
-}
-
-// GetSeverity returns the value of Severity.
-func (s *FitIssuesItem) GetSeverity() FitIssuesItemSeverity {
-	return s.Severity
-}
-
-// GetMessage returns the value of Message.
-func (s *FitIssuesItem) GetMessage() OptString {
-	return s.Message
-}
-
-// GetSuggested returns the value of Suggested.
-func (s *FitIssuesItem) GetSuggested() jx.Raw {
-	return s.Suggested
-}
-
-// SetScope sets the value of Scope.
-func (s *FitIssuesItem) SetScope(val OptValidationScope) {
-	s.Scope = val
-}
-
-// SetPath sets the value of Path.
-func (s *FitIssuesItem) SetPath(val string) {
-	s.Path = val
-}
-
-// SetCode sets the value of Code.
-func (s *FitIssuesItem) SetCode(val string) {
-	s.Code = val
-}
-
-// SetSeverity sets the value of Severity.
-func (s *FitIssuesItem) SetSeverity(val FitIssuesItemSeverity) {
-	s.Severity = val
-}
-
-// SetMessage sets the value of Message.
-func (s *FitIssuesItem) SetMessage(val OptString) {
-	s.Message = val
-}
-
-// SetSuggested sets the value of Suggested.
-func (s *FitIssuesItem) SetSuggested(val jx.Raw) {
-	s.Suggested = val
-}
-
-type FitIssuesItemSeverity string
-
-const (
-	FitIssuesItemSeverityERROR   FitIssuesItemSeverity = "ERROR"
-	FitIssuesItemSeverityWARNING FitIssuesItemSeverity = "WARNING"
-)
-
-// AllValues returns all FitIssuesItemSeverity values.
-func (FitIssuesItemSeverity) AllValues() []FitIssuesItemSeverity {
-	return []FitIssuesItemSeverity{
-		FitIssuesItemSeverityERROR,
-		FitIssuesItemSeverityWARNING,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s FitIssuesItemSeverity) MarshalText() ([]byte, error) {
-	switch s {
-	case FitIssuesItemSeverityERROR:
-		return []byte(s), nil
-	case FitIssuesItemSeverityWARNING:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *FitIssuesItemSeverity) UnmarshalText(data []byte) error {
-	switch FitIssuesItemSeverity(data) {
-	case FitIssuesItemSeverityERROR:
-		*s = FitIssuesItemSeverityERROR
-		return nil
-	case FitIssuesItemSeverityWARNING:
-		*s = FitIssuesItemSeverityWARNING
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-// Referenced library records changed since last validation.
-type FitStale struct {
-	Database OptBool `json:"database"`
-	Workload OptBool `json:"workload"`
-}
-
-// GetDatabase returns the value of Database.
-func (s *FitStale) GetDatabase() OptBool {
-	return s.Database
-}
-
-// GetWorkload returns the value of Workload.
-func (s *FitStale) GetWorkload() OptBool {
-	return s.Workload
-}
-
-// SetDatabase sets the value of Database.
-func (s *FitStale) SetDatabase(val OptBool) {
-	s.Database = val
-}
-
-// SetWorkload sets the value of Workload.
-func (s *FitStale) SetWorkload(val OptBool) {
-	s.Workload = val
-}
-
-type GetCatalogDatabasesOK struct {
-	Data []CatalogDatabase `json:"data"`
-}
-
-// GetData returns the value of Data.
-func (s *GetCatalogDatabasesOK) GetData() []CatalogDatabase {
-	return s.Data
-}
-
-// SetData sets the value of Data.
-func (s *GetCatalogDatabasesOK) SetData(val []CatalogDatabase) {
-	s.Data = val
-}
-
-type GetCatalogMetricsOK struct {
-	Data []MetricDef `json:"data"`
-}
-
-// GetData returns the value of Data.
-func (s *GetCatalogMetricsOK) GetData() []MetricDef {
-	return s.Data
-}
-
-// SetData sets the value of Data.
-func (s *GetCatalogMetricsOK) SetData(val []MetricDef) {
-	s.Data = val
 }
 
 type GetCatalogProvidersOK struct {
@@ -9147,22 +7690,6 @@ func (s *HealthStatus) UnmarshalText(data []byte) error {
 	}
 }
 
-type ImportDatabaseReqApplicationYaml struct {
-	Data io.Reader
-}
-
-// Read reads data from the Data reader.
-//
-// Kept to satisfy the io.Reader interface.
-func (s ImportDatabaseReqApplicationYaml) Read(p []byte) (n int, err error) {
-	if s.Data == nil {
-		return 0, io.EOF
-	}
-	return s.Data.Read(p)
-}
-
-func (*ImportDatabaseReqApplicationYaml) importDatabaseReq() {}
-
 type ImportPresetReqApplicationYaml struct {
 	Data io.Reader
 }
@@ -9178,54 +7705,6 @@ func (s ImportPresetReqApplicationYaml) Read(p []byte) (n int, err error) {
 }
 
 func (*ImportPresetReqApplicationYaml) importPresetReq() {}
-
-type ImportSuiteReqApplicationYaml struct {
-	Data io.Reader
-}
-
-// Read reads data from the Data reader.
-//
-// Kept to satisfy the io.Reader interface.
-func (s ImportSuiteReqApplicationYaml) Read(p []byte) (n int, err error) {
-	if s.Data == nil {
-		return 0, io.EOF
-	}
-	return s.Data.Read(p)
-}
-
-func (*ImportSuiteReqApplicationYaml) importSuiteReq() {}
-
-type ImportTestReqApplicationYaml struct {
-	Data io.Reader
-}
-
-// Read reads data from the Data reader.
-//
-// Kept to satisfy the io.Reader interface.
-func (s ImportTestReqApplicationYaml) Read(p []byte) (n int, err error) {
-	if s.Data == nil {
-		return 0, io.EOF
-	}
-	return s.Data.Read(p)
-}
-
-func (*ImportTestReqApplicationYaml) importTestReq() {}
-
-type ImportWorkloadReqApplicationYaml struct {
-	Data io.Reader
-}
-
-// Read reads data from the Data reader.
-//
-// Kept to satisfy the io.Reader interface.
-func (s ImportWorkloadReqApplicationYaml) Read(p []byte) (n int, err error) {
-	if s.Data == nil {
-		return 0, io.EOF
-	}
-	return s.Data.Read(p)
-}
-
-func (*ImportWorkloadReqApplicationYaml) importWorkloadReq() {}
 
 // Ref: #/components/schemas/Invite
 type Invite struct {
@@ -9386,207 +7865,6 @@ func (s *InviteStatus) UnmarshalText(data []byte) error {
 		return nil
 	case InviteStatusRevoked:
 		*s = InviteStatusRevoked
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-// Ref: #/components/schemas/LaunchOverrides
-type LaunchOverrides struct {
-	Name OptString `json:"name"`
-	// Required when the test has no default.
-	ProviderProfileID OptUUID                  `json:"provider_profile_id"`
-	Sizes             OptRoleSizes             `json:"sizes"`
-	Keep              OptString                `json:"keep"`
-	Rating            OptRatingFlags           `json:"rating"`
-	Labels            OptLaunchOverridesLabels `json:"labels"`
-	Notes             OptString                `json:"notes"`
-}
-
-// GetName returns the value of Name.
-func (s *LaunchOverrides) GetName() OptString {
-	return s.Name
-}
-
-// GetProviderProfileID returns the value of ProviderProfileID.
-func (s *LaunchOverrides) GetProviderProfileID() OptUUID {
-	return s.ProviderProfileID
-}
-
-// GetSizes returns the value of Sizes.
-func (s *LaunchOverrides) GetSizes() OptRoleSizes {
-	return s.Sizes
-}
-
-// GetKeep returns the value of Keep.
-func (s *LaunchOverrides) GetKeep() OptString {
-	return s.Keep
-}
-
-// GetRating returns the value of Rating.
-func (s *LaunchOverrides) GetRating() OptRatingFlags {
-	return s.Rating
-}
-
-// GetLabels returns the value of Labels.
-func (s *LaunchOverrides) GetLabels() OptLaunchOverridesLabels {
-	return s.Labels
-}
-
-// GetNotes returns the value of Notes.
-func (s *LaunchOverrides) GetNotes() OptString {
-	return s.Notes
-}
-
-// SetName sets the value of Name.
-func (s *LaunchOverrides) SetName(val OptString) {
-	s.Name = val
-}
-
-// SetProviderProfileID sets the value of ProviderProfileID.
-func (s *LaunchOverrides) SetProviderProfileID(val OptUUID) {
-	s.ProviderProfileID = val
-}
-
-// SetSizes sets the value of Sizes.
-func (s *LaunchOverrides) SetSizes(val OptRoleSizes) {
-	s.Sizes = val
-}
-
-// SetKeep sets the value of Keep.
-func (s *LaunchOverrides) SetKeep(val OptString) {
-	s.Keep = val
-}
-
-// SetRating sets the value of Rating.
-func (s *LaunchOverrides) SetRating(val OptRatingFlags) {
-	s.Rating = val
-}
-
-// SetLabels sets the value of Labels.
-func (s *LaunchOverrides) SetLabels(val OptLaunchOverridesLabels) {
-	s.Labels = val
-}
-
-// SetNotes sets the value of Notes.
-func (s *LaunchOverrides) SetNotes(val OptString) {
-	s.Notes = val
-}
-
-type LaunchOverridesLabels map[string]string
-
-func (s *LaunchOverridesLabels) init() LaunchOverridesLabels {
-	m := *s
-	if m == nil {
-		m = map[string]string{}
-		*s = m
-	}
-	return m
-}
-
-type ListDatabasesOK struct {
-	Data []Database `json:"data"`
-	Meta PageMeta   `json:"meta"`
-}
-
-// GetData returns the value of Data.
-func (s *ListDatabasesOK) GetData() []Database {
-	return s.Data
-}
-
-// GetMeta returns the value of Meta.
-func (s *ListDatabasesOK) GetMeta() PageMeta {
-	return s.Meta
-}
-
-// SetData sets the value of Data.
-func (s *ListDatabasesOK) SetData(val []Database) {
-	s.Data = val
-}
-
-// SetMeta sets the value of Meta.
-func (s *ListDatabasesOK) SetMeta(val PageMeta) {
-	s.Meta = val
-}
-
-type ListDatabasesSort string
-
-const (
-	ListDatabasesSortName      ListDatabasesSort = "name"
-	ListDatabasesSortCreatedAt ListDatabasesSort = "created_at"
-	ListDatabasesSortUpdatedAt ListDatabasesSort = "updated_at"
-	ListDatabasesSortKind      ListDatabasesSort = "kind"
-	ListDatabasesSortVersion   ListDatabasesSort = "version"
-	ListDatabasesSortTopology  ListDatabasesSort = "topology"
-	ListDatabasesSortUsages    ListDatabasesSort = "usages"
-	ListDatabasesSortAuthor    ListDatabasesSort = "author"
-)
-
-// AllValues returns all ListDatabasesSort values.
-func (ListDatabasesSort) AllValues() []ListDatabasesSort {
-	return []ListDatabasesSort{
-		ListDatabasesSortName,
-		ListDatabasesSortCreatedAt,
-		ListDatabasesSortUpdatedAt,
-		ListDatabasesSortKind,
-		ListDatabasesSortVersion,
-		ListDatabasesSortTopology,
-		ListDatabasesSortUsages,
-		ListDatabasesSortAuthor,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s ListDatabasesSort) MarshalText() ([]byte, error) {
-	switch s {
-	case ListDatabasesSortName:
-		return []byte(s), nil
-	case ListDatabasesSortCreatedAt:
-		return []byte(s), nil
-	case ListDatabasesSortUpdatedAt:
-		return []byte(s), nil
-	case ListDatabasesSortKind:
-		return []byte(s), nil
-	case ListDatabasesSortVersion:
-		return []byte(s), nil
-	case ListDatabasesSortTopology:
-		return []byte(s), nil
-	case ListDatabasesSortUsages:
-		return []byte(s), nil
-	case ListDatabasesSortAuthor:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *ListDatabasesSort) UnmarshalText(data []byte) error {
-	switch ListDatabasesSort(data) {
-	case ListDatabasesSortName:
-		*s = ListDatabasesSortName
-		return nil
-	case ListDatabasesSortCreatedAt:
-		*s = ListDatabasesSortCreatedAt
-		return nil
-	case ListDatabasesSortUpdatedAt:
-		*s = ListDatabasesSortUpdatedAt
-		return nil
-	case ListDatabasesSortKind:
-		*s = ListDatabasesSortKind
-		return nil
-	case ListDatabasesSortVersion:
-		*s = ListDatabasesSortVersion
-		return nil
-	case ListDatabasesSortTopology:
-		*s = ListDatabasesSortTopology
-		return nil
-	case ListDatabasesSortUsages:
-		*s = ListDatabasesSortUsages
-		return nil
-	case ListDatabasesSortAuthor:
-		*s = ListDatabasesSortAuthor
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -10090,61 +8368,6 @@ func (s *ListSchedulesSort) UnmarshalText(data []byte) error {
 	}
 }
 
-type ListSchedulesTargetKind string
-
-const (
-	ListSchedulesTargetKindTest   ListSchedulesTargetKind = "test"
-	ListSchedulesTargetKindSuite  ListSchedulesTargetKind = "suite"
-	ListSchedulesTargetKindPreset ListSchedulesTargetKind = "preset"
-	ListSchedulesTargetKindMatrix ListSchedulesTargetKind = "matrix"
-)
-
-// AllValues returns all ListSchedulesTargetKind values.
-func (ListSchedulesTargetKind) AllValues() []ListSchedulesTargetKind {
-	return []ListSchedulesTargetKind{
-		ListSchedulesTargetKindTest,
-		ListSchedulesTargetKindSuite,
-		ListSchedulesTargetKindPreset,
-		ListSchedulesTargetKindMatrix,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s ListSchedulesTargetKind) MarshalText() ([]byte, error) {
-	switch s {
-	case ListSchedulesTargetKindTest:
-		return []byte(s), nil
-	case ListSchedulesTargetKindSuite:
-		return []byte(s), nil
-	case ListSchedulesTargetKindPreset:
-		return []byte(s), nil
-	case ListSchedulesTargetKindMatrix:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *ListSchedulesTargetKind) UnmarshalText(data []byte) error {
-	switch ListSchedulesTargetKind(data) {
-	case ListSchedulesTargetKindTest:
-		*s = ListSchedulesTargetKindTest
-		return nil
-	case ListSchedulesTargetKindSuite:
-		*s = ListSchedulesTargetKindSuite
-		return nil
-	case ListSchedulesTargetKindPreset:
-		*s = ListSchedulesTargetKindPreset
-		return nil
-	case ListSchedulesTargetKindMatrix:
-		*s = ListSchedulesTargetKindMatrix
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
 type ListSchemasOK struct {
 	Data []SchemaInfo `json:"data"`
 }
@@ -10340,233 +8563,6 @@ func (s *ListStandsSort) UnmarshalText(data []byte) error {
 	}
 }
 
-type ListSuiteRunsOK struct {
-	Data []SuiteRun `json:"data"`
-	Meta PageMeta   `json:"meta"`
-}
-
-// GetData returns the value of Data.
-func (s *ListSuiteRunsOK) GetData() []SuiteRun {
-	return s.Data
-}
-
-// GetMeta returns the value of Meta.
-func (s *ListSuiteRunsOK) GetMeta() PageMeta {
-	return s.Meta
-}
-
-// SetData sets the value of Data.
-func (s *ListSuiteRunsOK) SetData(val []SuiteRun) {
-	s.Data = val
-}
-
-// SetMeta sets the value of Meta.
-func (s *ListSuiteRunsOK) SetMeta(val PageMeta) {
-	s.Meta = val
-}
-
-type ListSuiteRunsOfSuiteOK struct {
-	Data []SuiteRun `json:"data"`
-	Meta PageMeta   `json:"meta"`
-}
-
-// GetData returns the value of Data.
-func (s *ListSuiteRunsOfSuiteOK) GetData() []SuiteRun {
-	return s.Data
-}
-
-// GetMeta returns the value of Meta.
-func (s *ListSuiteRunsOfSuiteOK) GetMeta() PageMeta {
-	return s.Meta
-}
-
-// SetData sets the value of Data.
-func (s *ListSuiteRunsOfSuiteOK) SetData(val []SuiteRun) {
-	s.Data = val
-}
-
-// SetMeta sets the value of Meta.
-func (s *ListSuiteRunsOfSuiteOK) SetMeta(val PageMeta) {
-	s.Meta = val
-}
-
-type ListSuiteRunsSort string
-
-const (
-	ListSuiteRunsSortStartedAt  ListSuiteRunsSort = "started_at"
-	ListSuiteRunsSortFinishedAt ListSuiteRunsSort = "finished_at"
-	ListSuiteRunsSortDuration   ListSuiteRunsSort = "duration"
-	ListSuiteRunsSortStatus     ListSuiteRunsSort = "status"
-	ListSuiteRunsSortProgress   ListSuiteRunsSort = "progress"
-)
-
-// AllValues returns all ListSuiteRunsSort values.
-func (ListSuiteRunsSort) AllValues() []ListSuiteRunsSort {
-	return []ListSuiteRunsSort{
-		ListSuiteRunsSortStartedAt,
-		ListSuiteRunsSortFinishedAt,
-		ListSuiteRunsSortDuration,
-		ListSuiteRunsSortStatus,
-		ListSuiteRunsSortProgress,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s ListSuiteRunsSort) MarshalText() ([]byte, error) {
-	switch s {
-	case ListSuiteRunsSortStartedAt:
-		return []byte(s), nil
-	case ListSuiteRunsSortFinishedAt:
-		return []byte(s), nil
-	case ListSuiteRunsSortDuration:
-		return []byte(s), nil
-	case ListSuiteRunsSortStatus:
-		return []byte(s), nil
-	case ListSuiteRunsSortProgress:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *ListSuiteRunsSort) UnmarshalText(data []byte) error {
-	switch ListSuiteRunsSort(data) {
-	case ListSuiteRunsSortStartedAt:
-		*s = ListSuiteRunsSortStartedAt
-		return nil
-	case ListSuiteRunsSortFinishedAt:
-		*s = ListSuiteRunsSortFinishedAt
-		return nil
-	case ListSuiteRunsSortDuration:
-		*s = ListSuiteRunsSortDuration
-		return nil
-	case ListSuiteRunsSortStatus:
-		*s = ListSuiteRunsSortStatus
-		return nil
-	case ListSuiteRunsSortProgress:
-		*s = ListSuiteRunsSortProgress
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-type ListSuitesOK struct {
-	Data []Suite  `json:"data"`
-	Meta PageMeta `json:"meta"`
-}
-
-// GetData returns the value of Data.
-func (s *ListSuitesOK) GetData() []Suite {
-	return s.Data
-}
-
-// GetMeta returns the value of Meta.
-func (s *ListSuitesOK) GetMeta() PageMeta {
-	return s.Meta
-}
-
-// SetData sets the value of Data.
-func (s *ListSuitesOK) SetData(val []Suite) {
-	s.Data = val
-}
-
-// SetMeta sets the value of Meta.
-func (s *ListSuitesOK) SetMeta(val PageMeta) {
-	s.Meta = val
-}
-
-type ListSuitesSort string
-
-const (
-	ListSuitesSortName      ListSuitesSort = "name"
-	ListSuitesSortCreatedAt ListSuitesSort = "created_at"
-	ListSuitesSortUpdatedAt ListSuitesSort = "updated_at"
-	ListSuitesSortLastRunAt ListSuitesSort = "last_run_at"
-	ListSuitesSortCellCount ListSuitesSort = "cell_count"
-	ListSuitesSortTestCount ListSuitesSort = "test_count"
-	ListSuitesSortSchedules ListSuitesSort = "schedules"
-	ListSuitesSortNextRunAt ListSuitesSort = "next_run_at"
-	ListSuitesSortAuthor    ListSuitesSort = "author"
-)
-
-// AllValues returns all ListSuitesSort values.
-func (ListSuitesSort) AllValues() []ListSuitesSort {
-	return []ListSuitesSort{
-		ListSuitesSortName,
-		ListSuitesSortCreatedAt,
-		ListSuitesSortUpdatedAt,
-		ListSuitesSortLastRunAt,
-		ListSuitesSortCellCount,
-		ListSuitesSortTestCount,
-		ListSuitesSortSchedules,
-		ListSuitesSortNextRunAt,
-		ListSuitesSortAuthor,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s ListSuitesSort) MarshalText() ([]byte, error) {
-	switch s {
-	case ListSuitesSortName:
-		return []byte(s), nil
-	case ListSuitesSortCreatedAt:
-		return []byte(s), nil
-	case ListSuitesSortUpdatedAt:
-		return []byte(s), nil
-	case ListSuitesSortLastRunAt:
-		return []byte(s), nil
-	case ListSuitesSortCellCount:
-		return []byte(s), nil
-	case ListSuitesSortTestCount:
-		return []byte(s), nil
-	case ListSuitesSortSchedules:
-		return []byte(s), nil
-	case ListSuitesSortNextRunAt:
-		return []byte(s), nil
-	case ListSuitesSortAuthor:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *ListSuitesSort) UnmarshalText(data []byte) error {
-	switch ListSuitesSort(data) {
-	case ListSuitesSortName:
-		*s = ListSuitesSortName
-		return nil
-	case ListSuitesSortCreatedAt:
-		*s = ListSuitesSortCreatedAt
-		return nil
-	case ListSuitesSortUpdatedAt:
-		*s = ListSuitesSortUpdatedAt
-		return nil
-	case ListSuitesSortLastRunAt:
-		*s = ListSuitesSortLastRunAt
-		return nil
-	case ListSuitesSortCellCount:
-		*s = ListSuitesSortCellCount
-		return nil
-	case ListSuitesSortTestCount:
-		*s = ListSuitesSortTestCount
-		return nil
-	case ListSuitesSortSchedules:
-		*s = ListSuitesSortSchedules
-		return nil
-	case ListSuitesSortNextRunAt:
-		*s = ListSuitesSortNextRunAt
-		return nil
-	case ListSuitesSortAuthor:
-		*s = ListSuitesSortAuthor
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
 type ListTenantTokensOK struct {
 	Data []ApiToken `json:"data"`
 }
@@ -10579,288 +8575,6 @@ func (s *ListTenantTokensOK) GetData() []ApiToken {
 // SetData sets the value of Data.
 func (s *ListTenantTokensOK) SetData(val []ApiToken) {
 	s.Data = val
-}
-
-type ListTestRunsSort string
-
-const (
-	ListTestRunsSortDefault    ListTestRunsSort = "default"
-	ListTestRunsSortStartedAt  ListTestRunsSort = "started_at"
-	ListTestRunsSortFinishedAt ListTestRunsSort = "finished_at"
-	ListTestRunsSortDuration   ListTestRunsSort = "duration"
-	ListTestRunsSortTps        ListTestRunsSort = "tps"
-	ListTestRunsSortQPS        ListTestRunsSort = "qps"
-	ListTestRunsSortP50        ListTestRunsSort = "p50"
-	ListTestRunsSortP99        ListTestRunsSort = "p99"
-	ListTestRunsSortErrors     ListTestRunsSort = "errors"
-	ListTestRunsSortStatus     ListTestRunsSort = "status"
-	ListTestRunsSortName       ListTestRunsSort = "name"
-	ListTestRunsSortDbKind     ListTestRunsSort = "db_kind"
-	ListTestRunsSortWorkload   ListTestRunsSort = "workload"
-	ListTestRunsSortTopology   ListTestRunsSort = "topology"
-	ListTestRunsSortProvider   ListTestRunsSort = "provider"
-	ListTestRunsSortTrigger    ListTestRunsSort = "trigger"
-	ListTestRunsSortAuthor     ListTestRunsSort = "author"
-	ListTestRunsSortCreatedAt  ListTestRunsSort = "created_at"
-	ListTestRunsSortUpdatedAt  ListTestRunsSort = "updated_at"
-)
-
-// AllValues returns all ListTestRunsSort values.
-func (ListTestRunsSort) AllValues() []ListTestRunsSort {
-	return []ListTestRunsSort{
-		ListTestRunsSortDefault,
-		ListTestRunsSortStartedAt,
-		ListTestRunsSortFinishedAt,
-		ListTestRunsSortDuration,
-		ListTestRunsSortTps,
-		ListTestRunsSortQPS,
-		ListTestRunsSortP50,
-		ListTestRunsSortP99,
-		ListTestRunsSortErrors,
-		ListTestRunsSortStatus,
-		ListTestRunsSortName,
-		ListTestRunsSortDbKind,
-		ListTestRunsSortWorkload,
-		ListTestRunsSortTopology,
-		ListTestRunsSortProvider,
-		ListTestRunsSortTrigger,
-		ListTestRunsSortAuthor,
-		ListTestRunsSortCreatedAt,
-		ListTestRunsSortUpdatedAt,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s ListTestRunsSort) MarshalText() ([]byte, error) {
-	switch s {
-	case ListTestRunsSortDefault:
-		return []byte(s), nil
-	case ListTestRunsSortStartedAt:
-		return []byte(s), nil
-	case ListTestRunsSortFinishedAt:
-		return []byte(s), nil
-	case ListTestRunsSortDuration:
-		return []byte(s), nil
-	case ListTestRunsSortTps:
-		return []byte(s), nil
-	case ListTestRunsSortQPS:
-		return []byte(s), nil
-	case ListTestRunsSortP50:
-		return []byte(s), nil
-	case ListTestRunsSortP99:
-		return []byte(s), nil
-	case ListTestRunsSortErrors:
-		return []byte(s), nil
-	case ListTestRunsSortStatus:
-		return []byte(s), nil
-	case ListTestRunsSortName:
-		return []byte(s), nil
-	case ListTestRunsSortDbKind:
-		return []byte(s), nil
-	case ListTestRunsSortWorkload:
-		return []byte(s), nil
-	case ListTestRunsSortTopology:
-		return []byte(s), nil
-	case ListTestRunsSortProvider:
-		return []byte(s), nil
-	case ListTestRunsSortTrigger:
-		return []byte(s), nil
-	case ListTestRunsSortAuthor:
-		return []byte(s), nil
-	case ListTestRunsSortCreatedAt:
-		return []byte(s), nil
-	case ListTestRunsSortUpdatedAt:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *ListTestRunsSort) UnmarshalText(data []byte) error {
-	switch ListTestRunsSort(data) {
-	case ListTestRunsSortDefault:
-		*s = ListTestRunsSortDefault
-		return nil
-	case ListTestRunsSortStartedAt:
-		*s = ListTestRunsSortStartedAt
-		return nil
-	case ListTestRunsSortFinishedAt:
-		*s = ListTestRunsSortFinishedAt
-		return nil
-	case ListTestRunsSortDuration:
-		*s = ListTestRunsSortDuration
-		return nil
-	case ListTestRunsSortTps:
-		*s = ListTestRunsSortTps
-		return nil
-	case ListTestRunsSortQPS:
-		*s = ListTestRunsSortQPS
-		return nil
-	case ListTestRunsSortP50:
-		*s = ListTestRunsSortP50
-		return nil
-	case ListTestRunsSortP99:
-		*s = ListTestRunsSortP99
-		return nil
-	case ListTestRunsSortErrors:
-		*s = ListTestRunsSortErrors
-		return nil
-	case ListTestRunsSortStatus:
-		*s = ListTestRunsSortStatus
-		return nil
-	case ListTestRunsSortName:
-		*s = ListTestRunsSortName
-		return nil
-	case ListTestRunsSortDbKind:
-		*s = ListTestRunsSortDbKind
-		return nil
-	case ListTestRunsSortWorkload:
-		*s = ListTestRunsSortWorkload
-		return nil
-	case ListTestRunsSortTopology:
-		*s = ListTestRunsSortTopology
-		return nil
-	case ListTestRunsSortProvider:
-		*s = ListTestRunsSortProvider
-		return nil
-	case ListTestRunsSortTrigger:
-		*s = ListTestRunsSortTrigger
-		return nil
-	case ListTestRunsSortAuthor:
-		*s = ListTestRunsSortAuthor
-		return nil
-	case ListTestRunsSortCreatedAt:
-		*s = ListTestRunsSortCreatedAt
-		return nil
-	case ListTestRunsSortUpdatedAt:
-		*s = ListTestRunsSortUpdatedAt
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-type ListTestsOK struct {
-	Data []Test   `json:"data"`
-	Meta PageMeta `json:"meta"`
-}
-
-// GetData returns the value of Data.
-func (s *ListTestsOK) GetData() []Test {
-	return s.Data
-}
-
-// GetMeta returns the value of Meta.
-func (s *ListTestsOK) GetMeta() PageMeta {
-	return s.Meta
-}
-
-// SetData sets the value of Data.
-func (s *ListTestsOK) SetData(val []Test) {
-	s.Data = val
-}
-
-// SetMeta sets the value of Meta.
-func (s *ListTestsOK) SetMeta(val PageMeta) {
-	s.Meta = val
-}
-
-type ListTestsSort string
-
-const (
-	ListTestsSortName      ListTestsSort = "name"
-	ListTestsSortCreatedAt ListTestsSort = "created_at"
-	ListTestsSortUpdatedAt ListTestsSort = "updated_at"
-	ListTestsSortKind      ListTestsSort = "kind"
-	ListTestsSortDatabase  ListTestsSort = "database"
-	ListTestsSortWorkload  ListTestsSort = "workload"
-	ListTestsSortProvider  ListTestsSort = "provider"
-	ListTestsSortStatus    ListTestsSort = "status"
-	ListTestsSortAuthor    ListTestsSort = "author"
-	ListTestsSortLastRunAt ListTestsSort = "last_run_at"
-)
-
-// AllValues returns all ListTestsSort values.
-func (ListTestsSort) AllValues() []ListTestsSort {
-	return []ListTestsSort{
-		ListTestsSortName,
-		ListTestsSortCreatedAt,
-		ListTestsSortUpdatedAt,
-		ListTestsSortKind,
-		ListTestsSortDatabase,
-		ListTestsSortWorkload,
-		ListTestsSortProvider,
-		ListTestsSortStatus,
-		ListTestsSortAuthor,
-		ListTestsSortLastRunAt,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s ListTestsSort) MarshalText() ([]byte, error) {
-	switch s {
-	case ListTestsSortName:
-		return []byte(s), nil
-	case ListTestsSortCreatedAt:
-		return []byte(s), nil
-	case ListTestsSortUpdatedAt:
-		return []byte(s), nil
-	case ListTestsSortKind:
-		return []byte(s), nil
-	case ListTestsSortDatabase:
-		return []byte(s), nil
-	case ListTestsSortWorkload:
-		return []byte(s), nil
-	case ListTestsSortProvider:
-		return []byte(s), nil
-	case ListTestsSortStatus:
-		return []byte(s), nil
-	case ListTestsSortAuthor:
-		return []byte(s), nil
-	case ListTestsSortLastRunAt:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *ListTestsSort) UnmarshalText(data []byte) error {
-	switch ListTestsSort(data) {
-	case ListTestsSortName:
-		*s = ListTestsSortName
-		return nil
-	case ListTestsSortCreatedAt:
-		*s = ListTestsSortCreatedAt
-		return nil
-	case ListTestsSortUpdatedAt:
-		*s = ListTestsSortUpdatedAt
-		return nil
-	case ListTestsSortKind:
-		*s = ListTestsSortKind
-		return nil
-	case ListTestsSortDatabase:
-		*s = ListTestsSortDatabase
-		return nil
-	case ListTestsSortWorkload:
-		*s = ListTestsSortWorkload
-		return nil
-	case ListTestsSortProvider:
-		*s = ListTestsSortProvider
-		return nil
-	case ListTestsSortStatus:
-		*s = ListTestsSortStatus
-		return nil
-	case ListTestsSortAuthor:
-		*s = ListTestsSortAuthor
-		return nil
-	case ListTestsSortLastRunAt:
-		*s = ListTestsSortLastRunAt
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
 }
 
 type ListWebhookDeliveriesOK struct {
@@ -10900,114 +8614,6 @@ func (s *ListWebhooksOK) GetData() []Webhook {
 // SetData sets the value of Data.
 func (s *ListWebhooksOK) SetData(val []Webhook) {
 	s.Data = val
-}
-
-type ListWorkloadsOK struct {
-	Data []Workload `json:"data"`
-	Meta PageMeta   `json:"meta"`
-}
-
-// GetData returns the value of Data.
-func (s *ListWorkloadsOK) GetData() []Workload {
-	return s.Data
-}
-
-// GetMeta returns the value of Meta.
-func (s *ListWorkloadsOK) GetMeta() PageMeta {
-	return s.Meta
-}
-
-// SetData sets the value of Data.
-func (s *ListWorkloadsOK) SetData(val []Workload) {
-	s.Data = val
-}
-
-// SetMeta sets the value of Meta.
-func (s *ListWorkloadsOK) SetMeta(val PageMeta) {
-	s.Meta = val
-}
-
-type ListWorkloadsSort string
-
-const (
-	ListWorkloadsSortName           ListWorkloadsSort = "name"
-	ListWorkloadsSortCreatedAt      ListWorkloadsSort = "created_at"
-	ListWorkloadsSortUpdatedAt      ListWorkloadsSort = "updated_at"
-	ListWorkloadsSortProtocol       ListWorkloadsSort = "protocol"
-	ListWorkloadsSortStroppyVersion ListWorkloadsSort = "stroppy_version"
-	ListWorkloadsSortSegments       ListWorkloadsSort = "segments"
-	ListWorkloadsSortUsages         ListWorkloadsSort = "usages"
-	ListWorkloadsSortAuthor         ListWorkloadsSort = "author"
-)
-
-// AllValues returns all ListWorkloadsSort values.
-func (ListWorkloadsSort) AllValues() []ListWorkloadsSort {
-	return []ListWorkloadsSort{
-		ListWorkloadsSortName,
-		ListWorkloadsSortCreatedAt,
-		ListWorkloadsSortUpdatedAt,
-		ListWorkloadsSortProtocol,
-		ListWorkloadsSortStroppyVersion,
-		ListWorkloadsSortSegments,
-		ListWorkloadsSortUsages,
-		ListWorkloadsSortAuthor,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s ListWorkloadsSort) MarshalText() ([]byte, error) {
-	switch s {
-	case ListWorkloadsSortName:
-		return []byte(s), nil
-	case ListWorkloadsSortCreatedAt:
-		return []byte(s), nil
-	case ListWorkloadsSortUpdatedAt:
-		return []byte(s), nil
-	case ListWorkloadsSortProtocol:
-		return []byte(s), nil
-	case ListWorkloadsSortStroppyVersion:
-		return []byte(s), nil
-	case ListWorkloadsSortSegments:
-		return []byte(s), nil
-	case ListWorkloadsSortUsages:
-		return []byte(s), nil
-	case ListWorkloadsSortAuthor:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *ListWorkloadsSort) UnmarshalText(data []byte) error {
-	switch ListWorkloadsSort(data) {
-	case ListWorkloadsSortName:
-		*s = ListWorkloadsSortName
-		return nil
-	case ListWorkloadsSortCreatedAt:
-		*s = ListWorkloadsSortCreatedAt
-		return nil
-	case ListWorkloadsSortUpdatedAt:
-		*s = ListWorkloadsSortUpdatedAt
-		return nil
-	case ListWorkloadsSortProtocol:
-		*s = ListWorkloadsSortProtocol
-		return nil
-	case ListWorkloadsSortStroppyVersion:
-		*s = ListWorkloadsSortStroppyVersion
-		return nil
-	case ListWorkloadsSortSegments:
-		*s = ListWorkloadsSortSegments
-		return nil
-	case ListWorkloadsSortUsages:
-		*s = ListWorkloadsSortUsages
-		return nil
-	case ListWorkloadsSortAuthor:
-		*s = ListWorkloadsSortAuthor
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
 }
 
 // A log line level, normalized from the source severity.
@@ -12184,13 +9790,14 @@ func (s *MetricKey) UnmarshalText(data []byte) error {
 	}
 }
 
-// Counter — grows over the run (its rate is what to look at); gauge — a level.
+// Counter — a cumulative value; gauge — a level; unknown — the store does not report the type.
 // Ref: #/components/schemas/MetricKind
 type MetricKind string
 
 const (
 	MetricKindCounter MetricKind = "counter"
 	MetricKindGauge   MetricKind = "gauge"
+	MetricKindUnknown MetricKind = "unknown"
 )
 
 // AllValues returns all MetricKind values.
@@ -12198,6 +9805,7 @@ func (MetricKind) AllValues() []MetricKind {
 	return []MetricKind{
 		MetricKindCounter,
 		MetricKindGauge,
+		MetricKindUnknown,
 	}
 }
 
@@ -12207,6 +9815,8 @@ func (s MetricKind) MarshalText() ([]byte, error) {
 	case MetricKindCounter:
 		return []byte(s), nil
 	case MetricKindGauge:
+		return []byte(s), nil
+	case MetricKindUnknown:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -12221,6 +9831,9 @@ func (s *MetricKind) UnmarshalText(data []byte) error {
 		return nil
 	case MetricKindGauge:
 		*s = MetricKindGauge
+		return nil
+	case MetricKindUnknown:
+		*s = MetricKindUnknown
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -12580,9 +10193,8 @@ type NoContent struct{}
 
 // Ref: #/components/schemas/NotificationPrefs
 type NotificationPrefs struct {
-	RunFinished   OptBool `json:"run_finished"`
-	RunFailed     OptBool `json:"run_failed"`
-	SuiteFinished OptBool `json:"suite_finished"`
+	RunFinished OptBool `json:"run_finished"`
+	RunFailed   OptBool `json:"run_failed"`
 }
 
 // GetRunFinished returns the value of RunFinished.
@@ -12595,11 +10207,6 @@ func (s *NotificationPrefs) GetRunFailed() OptBool {
 	return s.RunFailed
 }
 
-// GetSuiteFinished returns the value of SuiteFinished.
-func (s *NotificationPrefs) GetSuiteFinished() OptBool {
-	return s.SuiteFinished
-}
-
 // SetRunFinished sets the value of RunFinished.
 func (s *NotificationPrefs) SetRunFinished(val OptBool) {
 	s.RunFinished = val
@@ -12608,11 +10215,6 @@ func (s *NotificationPrefs) SetRunFinished(val OptBool) {
 // SetRunFailed sets the value of RunFailed.
 func (s *NotificationPrefs) SetRunFailed(val OptBool) {
 	s.RunFailed = val
-}
-
-// SetSuiteFinished sets the value of SuiteFinished.
-func (s *NotificationPrefs) SetSuiteFinished(val OptBool) {
-	s.SuiteFinished = val
 }
 
 // First-run progress of the account, kept on the server so it does not come back in another browser.
@@ -13347,52 +10949,6 @@ func (o OptBool) Or(d bool) bool {
 	return d
 }
 
-// NewOptCloneRequest returns new OptCloneRequest with value set to v.
-func NewOptCloneRequest(v CloneRequest) OptCloneRequest {
-	return OptCloneRequest{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptCloneRequest is optional CloneRequest.
-type OptCloneRequest struct {
-	Value CloneRequest
-	Set   bool
-}
-
-// IsSet returns true if OptCloneRequest was set.
-func (o OptCloneRequest) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptCloneRequest) Reset() {
-	var v CloneRequest
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptCloneRequest) SetTo(v CloneRequest) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptCloneRequest) Get() (v CloneRequest, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptCloneRequest) Or(d CloneRequest) CloneRequest {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
 // NewOptCommitDurability returns new OptCommitDurability with value set to v.
 func NewOptCommitDurability(v CommitDurability) OptCommitDurability {
 	return OptCommitDurability{
@@ -13577,190 +11133,6 @@ func (o OptComparisonMetricsItemCellsItemVerdict) Or(d ComparisonMetricsItemCell
 	return d
 }
 
-// NewOptDatabase returns new OptDatabase with value set to v.
-func NewOptDatabase(v Database) OptDatabase {
-	return OptDatabase{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptDatabase is optional Database.
-type OptDatabase struct {
-	Value Database
-	Set   bool
-}
-
-// IsSet returns true if OptDatabase was set.
-func (o OptDatabase) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptDatabase) Reset() {
-	var v Database
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptDatabase) SetTo(v Database) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptDatabase) Get() (v Database, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptDatabase) Or(d Database) Database {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptDatabaseConfigs returns new OptDatabaseConfigs with value set to v.
-func NewOptDatabaseConfigs(v DatabaseConfigs) OptDatabaseConfigs {
-	return OptDatabaseConfigs{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptDatabaseConfigs is optional DatabaseConfigs.
-type OptDatabaseConfigs struct {
-	Value DatabaseConfigs
-	Set   bool
-}
-
-// IsSet returns true if OptDatabaseConfigs was set.
-func (o OptDatabaseConfigs) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptDatabaseConfigs) Reset() {
-	var v DatabaseConfigs
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptDatabaseConfigs) SetTo(v DatabaseConfigs) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptDatabaseConfigs) Get() (v DatabaseConfigs, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptDatabaseConfigs) Or(d DatabaseConfigs) DatabaseConfigs {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptDatabaseEffectiveConfigs returns new OptDatabaseEffectiveConfigs with value set to v.
-func NewOptDatabaseEffectiveConfigs(v DatabaseEffectiveConfigs) OptDatabaseEffectiveConfigs {
-	return OptDatabaseEffectiveConfigs{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptDatabaseEffectiveConfigs is optional DatabaseEffectiveConfigs.
-type OptDatabaseEffectiveConfigs struct {
-	Value DatabaseEffectiveConfigs
-	Set   bool
-}
-
-// IsSet returns true if OptDatabaseEffectiveConfigs was set.
-func (o OptDatabaseEffectiveConfigs) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptDatabaseEffectiveConfigs) Reset() {
-	var v DatabaseEffectiveConfigs
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptDatabaseEffectiveConfigs) SetTo(v DatabaseEffectiveConfigs) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptDatabaseEffectiveConfigs) Get() (v DatabaseEffectiveConfigs, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptDatabaseEffectiveConfigs) Or(d DatabaseEffectiveConfigs) DatabaseEffectiveConfigs {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptDatabaseExternal returns new OptDatabaseExternal with value set to v.
-func NewOptDatabaseExternal(v DatabaseExternal) OptDatabaseExternal {
-	return OptDatabaseExternal{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptDatabaseExternal is optional DatabaseExternal.
-type OptDatabaseExternal struct {
-	Value DatabaseExternal
-	Set   bool
-}
-
-// IsSet returns true if OptDatabaseExternal was set.
-func (o OptDatabaseExternal) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptDatabaseExternal) Reset() {
-	var v DatabaseExternal
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptDatabaseExternal) SetTo(v DatabaseExternal) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptDatabaseExternal) Get() (v DatabaseExternal, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptDatabaseExternal) Or(d DatabaseExternal) DatabaseExternal {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
 // NewOptDatabaseKind returns new OptDatabaseKind with value set to v.
 func NewOptDatabaseKind(v DatabaseKind) OptDatabaseKind {
 	return OptDatabaseKind{
@@ -13801,144 +11173,6 @@ func (o OptDatabaseKind) Get() (v DatabaseKind, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptDatabaseKind) Or(d DatabaseKind) DatabaseKind {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptDatabasePatchConfigs returns new OptDatabasePatchConfigs with value set to v.
-func NewOptDatabasePatchConfigs(v DatabasePatchConfigs) OptDatabasePatchConfigs {
-	return OptDatabasePatchConfigs{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptDatabasePatchConfigs is optional DatabasePatchConfigs.
-type OptDatabasePatchConfigs struct {
-	Value DatabasePatchConfigs
-	Set   bool
-}
-
-// IsSet returns true if OptDatabasePatchConfigs was set.
-func (o OptDatabasePatchConfigs) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptDatabasePatchConfigs) Reset() {
-	var v DatabasePatchConfigs
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptDatabasePatchConfigs) SetTo(v DatabasePatchConfigs) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptDatabasePatchConfigs) Get() (v DatabasePatchConfigs, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptDatabasePatchConfigs) Or(d DatabasePatchConfigs) DatabasePatchConfigs {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptDatabasePatchTags returns new OptDatabasePatchTags with value set to v.
-func NewOptDatabasePatchTags(v DatabasePatchTags) OptDatabasePatchTags {
-	return OptDatabasePatchTags{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptDatabasePatchTags is optional DatabasePatchTags.
-type OptDatabasePatchTags struct {
-	Value DatabasePatchTags
-	Set   bool
-}
-
-// IsSet returns true if OptDatabasePatchTags was set.
-func (o OptDatabasePatchTags) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptDatabasePatchTags) Reset() {
-	var v DatabasePatchTags
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptDatabasePatchTags) SetTo(v DatabasePatchTags) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptDatabasePatchTags) Get() (v DatabasePatchTags, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptDatabasePatchTags) Or(d DatabasePatchTags) DatabasePatchTags {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptDatabasePreviewEffectiveConfigs returns new OptDatabasePreviewEffectiveConfigs with value set to v.
-func NewOptDatabasePreviewEffectiveConfigs(v DatabasePreviewEffectiveConfigs) OptDatabasePreviewEffectiveConfigs {
-	return OptDatabasePreviewEffectiveConfigs{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptDatabasePreviewEffectiveConfigs is optional DatabasePreviewEffectiveConfigs.
-type OptDatabasePreviewEffectiveConfigs struct {
-	Value DatabasePreviewEffectiveConfigs
-	Set   bool
-}
-
-// IsSet returns true if OptDatabasePreviewEffectiveConfigs was set.
-func (o OptDatabasePreviewEffectiveConfigs) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptDatabasePreviewEffectiveConfigs) Reset() {
-	var v DatabasePreviewEffectiveConfigs
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptDatabasePreviewEffectiveConfigs) SetTo(v DatabasePreviewEffectiveConfigs) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptDatabasePreviewEffectiveConfigs) Get() (v DatabasePreviewEffectiveConfigs, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptDatabasePreviewEffectiveConfigs) Or(d DatabasePreviewEffectiveConfigs) DatabasePreviewEffectiveConfigs {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -14077,190 +11311,6 @@ func (o OptDatabaseSpecExternal) Get() (v DatabaseSpecExternal, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptDatabaseSpecExternal) Or(d DatabaseSpecExternal) DatabaseSpecExternal {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptDatabaseTags returns new OptDatabaseTags with value set to v.
-func NewOptDatabaseTags(v DatabaseTags) OptDatabaseTags {
-	return OptDatabaseTags{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptDatabaseTags is optional DatabaseTags.
-type OptDatabaseTags struct {
-	Value DatabaseTags
-	Set   bool
-}
-
-// IsSet returns true if OptDatabaseTags was set.
-func (o OptDatabaseTags) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptDatabaseTags) Reset() {
-	var v DatabaseTags
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptDatabaseTags) SetTo(v DatabaseTags) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptDatabaseTags) Get() (v DatabaseTags, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptDatabaseTags) Or(d DatabaseTags) DatabaseTags {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptDatabaseWriteConfigs returns new OptDatabaseWriteConfigs with value set to v.
-func NewOptDatabaseWriteConfigs(v DatabaseWriteConfigs) OptDatabaseWriteConfigs {
-	return OptDatabaseWriteConfigs{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptDatabaseWriteConfigs is optional DatabaseWriteConfigs.
-type OptDatabaseWriteConfigs struct {
-	Value DatabaseWriteConfigs
-	Set   bool
-}
-
-// IsSet returns true if OptDatabaseWriteConfigs was set.
-func (o OptDatabaseWriteConfigs) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptDatabaseWriteConfigs) Reset() {
-	var v DatabaseWriteConfigs
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptDatabaseWriteConfigs) SetTo(v DatabaseWriteConfigs) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptDatabaseWriteConfigs) Get() (v DatabaseWriteConfigs, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptDatabaseWriteConfigs) Or(d DatabaseWriteConfigs) DatabaseWriteConfigs {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptDatabaseWriteExternal returns new OptDatabaseWriteExternal with value set to v.
-func NewOptDatabaseWriteExternal(v DatabaseWriteExternal) OptDatabaseWriteExternal {
-	return OptDatabaseWriteExternal{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptDatabaseWriteExternal is optional DatabaseWriteExternal.
-type OptDatabaseWriteExternal struct {
-	Value DatabaseWriteExternal
-	Set   bool
-}
-
-// IsSet returns true if OptDatabaseWriteExternal was set.
-func (o OptDatabaseWriteExternal) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptDatabaseWriteExternal) Reset() {
-	var v DatabaseWriteExternal
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptDatabaseWriteExternal) SetTo(v DatabaseWriteExternal) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptDatabaseWriteExternal) Get() (v DatabaseWriteExternal, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptDatabaseWriteExternal) Or(d DatabaseWriteExternal) DatabaseWriteExternal {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptDatabaseWriteTags returns new OptDatabaseWriteTags with value set to v.
-func NewOptDatabaseWriteTags(v DatabaseWriteTags) OptDatabaseWriteTags {
-	return OptDatabaseWriteTags{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptDatabaseWriteTags is optional DatabaseWriteTags.
-type OptDatabaseWriteTags struct {
-	Value DatabaseWriteTags
-	Set   bool
-}
-
-// IsSet returns true if OptDatabaseWriteTags was set.
-func (o OptDatabaseWriteTags) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptDatabaseWriteTags) Reset() {
-	var v DatabaseWriteTags
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptDatabaseWriteTags) SetTo(v DatabaseWriteTags) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptDatabaseWriteTags) Get() (v DatabaseWriteTags, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptDatabaseWriteTags) Or(d DatabaseWriteTags) DatabaseWriteTags {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -14497,98 +11547,6 @@ func (o OptExportDocumentMetadataTags) Or(d ExportDocumentMetadataTags) ExportDo
 	return d
 }
 
-// NewOptFit returns new OptFit with value set to v.
-func NewOptFit(v Fit) OptFit {
-	return OptFit{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptFit is optional Fit.
-type OptFit struct {
-	Value Fit
-	Set   bool
-}
-
-// IsSet returns true if OptFit was set.
-func (o OptFit) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptFit) Reset() {
-	var v Fit
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptFit) SetTo(v Fit) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptFit) Get() (v Fit, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptFit) Or(d Fit) Fit {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptFitStale returns new OptFitStale with value set to v.
-func NewOptFitStale(v FitStale) OptFitStale {
-	return OptFitStale{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptFitStale is optional FitStale.
-type OptFitStale struct {
-	Value FitStale
-	Set   bool
-}
-
-// IsSet returns true if OptFitStale was set.
-func (o OptFitStale) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptFitStale) Reset() {
-	var v FitStale
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptFitStale) SetTo(v FitStale) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptFitStale) Get() (v FitStale, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptFitStale) Or(d FitStale) FitStale {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
 // NewOptFloat64 returns new OptFloat64 with value set to v.
 func NewOptFloat64(v float64) OptFloat64 {
 	return OptFloat64{
@@ -14727,144 +11685,6 @@ func (o OptInt64) Or(d int64) int64 {
 	return d
 }
 
-// NewOptLaunchOverrides returns new OptLaunchOverrides with value set to v.
-func NewOptLaunchOverrides(v LaunchOverrides) OptLaunchOverrides {
-	return OptLaunchOverrides{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptLaunchOverrides is optional LaunchOverrides.
-type OptLaunchOverrides struct {
-	Value LaunchOverrides
-	Set   bool
-}
-
-// IsSet returns true if OptLaunchOverrides was set.
-func (o OptLaunchOverrides) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptLaunchOverrides) Reset() {
-	var v LaunchOverrides
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptLaunchOverrides) SetTo(v LaunchOverrides) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptLaunchOverrides) Get() (v LaunchOverrides, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptLaunchOverrides) Or(d LaunchOverrides) LaunchOverrides {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptLaunchOverridesLabels returns new OptLaunchOverridesLabels with value set to v.
-func NewOptLaunchOverridesLabels(v LaunchOverridesLabels) OptLaunchOverridesLabels {
-	return OptLaunchOverridesLabels{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptLaunchOverridesLabels is optional LaunchOverridesLabels.
-type OptLaunchOverridesLabels struct {
-	Value LaunchOverridesLabels
-	Set   bool
-}
-
-// IsSet returns true if OptLaunchOverridesLabels was set.
-func (o OptLaunchOverridesLabels) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptLaunchOverridesLabels) Reset() {
-	var v LaunchOverridesLabels
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptLaunchOverridesLabels) SetTo(v LaunchOverridesLabels) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptLaunchOverridesLabels) Get() (v LaunchOverridesLabels, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptLaunchOverridesLabels) Or(d LaunchOverridesLabels) LaunchOverridesLabels {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptListDatabasesSort returns new OptListDatabasesSort with value set to v.
-func NewOptListDatabasesSort(v ListDatabasesSort) OptListDatabasesSort {
-	return OptListDatabasesSort{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptListDatabasesSort is optional ListDatabasesSort.
-type OptListDatabasesSort struct {
-	Value ListDatabasesSort
-	Set   bool
-}
-
-// IsSet returns true if OptListDatabasesSort was set.
-func (o OptListDatabasesSort) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptListDatabasesSort) Reset() {
-	var v ListDatabasesSort
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptListDatabasesSort) SetTo(v ListDatabasesSort) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptListDatabasesSort) Get() (v ListDatabasesSort, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptListDatabasesSort) Or(d ListDatabasesSort) ListDatabasesSort {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
 // NewOptListRunsSort returns new OptListRunsSort with value set to v.
 func NewOptListRunsSort(v ListRunsSort) OptListRunsSort {
 	return OptListRunsSort{
@@ -14957,52 +11777,6 @@ func (o OptListSchedulesSort) Or(d ListSchedulesSort) ListSchedulesSort {
 	return d
 }
 
-// NewOptListSchedulesTargetKind returns new OptListSchedulesTargetKind with value set to v.
-func NewOptListSchedulesTargetKind(v ListSchedulesTargetKind) OptListSchedulesTargetKind {
-	return OptListSchedulesTargetKind{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptListSchedulesTargetKind is optional ListSchedulesTargetKind.
-type OptListSchedulesTargetKind struct {
-	Value ListSchedulesTargetKind
-	Set   bool
-}
-
-// IsSet returns true if OptListSchedulesTargetKind was set.
-func (o OptListSchedulesTargetKind) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptListSchedulesTargetKind) Reset() {
-	var v ListSchedulesTargetKind
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptListSchedulesTargetKind) SetTo(v ListSchedulesTargetKind) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptListSchedulesTargetKind) Get() (v ListSchedulesTargetKind, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptListSchedulesTargetKind) Or(d ListSchedulesTargetKind) ListSchedulesTargetKind {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
 // NewOptListSharesSort returns new OptListSharesSort with value set to v.
 func NewOptListSharesSort(v ListSharesSort) OptListSharesSort {
 	return OptListSharesSort{
@@ -15089,236 +11863,6 @@ func (o OptListStandsSort) Get() (v ListStandsSort, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptListStandsSort) Or(d ListStandsSort) ListStandsSort {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptListSuiteRunsSort returns new OptListSuiteRunsSort with value set to v.
-func NewOptListSuiteRunsSort(v ListSuiteRunsSort) OptListSuiteRunsSort {
-	return OptListSuiteRunsSort{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptListSuiteRunsSort is optional ListSuiteRunsSort.
-type OptListSuiteRunsSort struct {
-	Value ListSuiteRunsSort
-	Set   bool
-}
-
-// IsSet returns true if OptListSuiteRunsSort was set.
-func (o OptListSuiteRunsSort) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptListSuiteRunsSort) Reset() {
-	var v ListSuiteRunsSort
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptListSuiteRunsSort) SetTo(v ListSuiteRunsSort) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptListSuiteRunsSort) Get() (v ListSuiteRunsSort, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptListSuiteRunsSort) Or(d ListSuiteRunsSort) ListSuiteRunsSort {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptListSuitesSort returns new OptListSuitesSort with value set to v.
-func NewOptListSuitesSort(v ListSuitesSort) OptListSuitesSort {
-	return OptListSuitesSort{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptListSuitesSort is optional ListSuitesSort.
-type OptListSuitesSort struct {
-	Value ListSuitesSort
-	Set   bool
-}
-
-// IsSet returns true if OptListSuitesSort was set.
-func (o OptListSuitesSort) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptListSuitesSort) Reset() {
-	var v ListSuitesSort
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptListSuitesSort) SetTo(v ListSuitesSort) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptListSuitesSort) Get() (v ListSuitesSort, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptListSuitesSort) Or(d ListSuitesSort) ListSuitesSort {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptListTestRunsSort returns new OptListTestRunsSort with value set to v.
-func NewOptListTestRunsSort(v ListTestRunsSort) OptListTestRunsSort {
-	return OptListTestRunsSort{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptListTestRunsSort is optional ListTestRunsSort.
-type OptListTestRunsSort struct {
-	Value ListTestRunsSort
-	Set   bool
-}
-
-// IsSet returns true if OptListTestRunsSort was set.
-func (o OptListTestRunsSort) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptListTestRunsSort) Reset() {
-	var v ListTestRunsSort
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptListTestRunsSort) SetTo(v ListTestRunsSort) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptListTestRunsSort) Get() (v ListTestRunsSort, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptListTestRunsSort) Or(d ListTestRunsSort) ListTestRunsSort {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptListTestsSort returns new OptListTestsSort with value set to v.
-func NewOptListTestsSort(v ListTestsSort) OptListTestsSort {
-	return OptListTestsSort{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptListTestsSort is optional ListTestsSort.
-type OptListTestsSort struct {
-	Value ListTestsSort
-	Set   bool
-}
-
-// IsSet returns true if OptListTestsSort was set.
-func (o OptListTestsSort) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptListTestsSort) Reset() {
-	var v ListTestsSort
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptListTestsSort) SetTo(v ListTestsSort) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptListTestsSort) Get() (v ListTestsSort, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptListTestsSort) Or(d ListTestsSort) ListTestsSort {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptListWorkloadsSort returns new OptListWorkloadsSort with value set to v.
-func NewOptListWorkloadsSort(v ListWorkloadsSort) OptListWorkloadsSort {
-	return OptListWorkloadsSort{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptListWorkloadsSort is optional ListWorkloadsSort.
-type OptListWorkloadsSort struct {
-	Value ListWorkloadsSort
-	Set   bool
-}
-
-// IsSet returns true if OptListWorkloadsSort was set.
-func (o OptListWorkloadsSort) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptListWorkloadsSort) Reset() {
-	var v ListWorkloadsSort
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptListWorkloadsSort) SetTo(v ListWorkloadsSort) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptListWorkloadsSort) Get() (v ListWorkloadsSort, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptListWorkloadsSort) Or(d ListWorkloadsSort) ListWorkloadsSort {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -15457,52 +12001,6 @@ func (o OptMetricDef) Get() (v MetricDef, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptMetricDef) Or(d MetricDef) MetricDef {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptMetricKey returns new OptMetricKey with value set to v.
-func NewOptMetricKey(v MetricKey) OptMetricKey {
-	return OptMetricKey{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptMetricKey is optional MetricKey.
-type OptMetricKey struct {
-	Value MetricKey
-	Set   bool
-}
-
-// IsSet returns true if OptMetricKey was set.
-func (o OptMetricKey) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptMetricKey) Reset() {
-	var v MetricKey
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptMetricKey) SetTo(v MetricKey) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptMetricKey) Get() (v MetricKey, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptMetricKey) Or(d MetricKey) MetricKey {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -16307,6 +12805,52 @@ func (o OptPackMachineFacts) Get() (v PackMachineFacts, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptPackMachineFacts) Or(d PackMachineFacts) PackMachineFacts {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptPackMatrixLaunch returns new OptPackMatrixLaunch with value set to v.
+func NewOptPackMatrixLaunch(v PackMatrixLaunch) OptPackMatrixLaunch {
+	return OptPackMatrixLaunch{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptPackMatrixLaunch is optional PackMatrixLaunch.
+type OptPackMatrixLaunch struct {
+	Value PackMatrixLaunch
+	Set   bool
+}
+
+// IsSet returns true if OptPackMatrixLaunch was set.
+func (o OptPackMatrixLaunch) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptPackMatrixLaunch) Reset() {
+	var v PackMatrixLaunch
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptPackMatrixLaunch) SetTo(v PackMatrixLaunch) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptPackMatrixLaunch) Get() (v PackMatrixLaunch, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptPackMatrixLaunch) Or(d PackMatrixLaunch) PackMatrixLaunch {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -17141,6 +13685,144 @@ func (o OptPackRunPin) Or(d PackRunPin) PackRunPin {
 	return d
 }
 
+// NewOptPackRunSpec returns new OptPackRunSpec with value set to v.
+func NewOptPackRunSpec(v PackRunSpec) OptPackRunSpec {
+	return OptPackRunSpec{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptPackRunSpec is optional PackRunSpec.
+type OptPackRunSpec struct {
+	Value PackRunSpec
+	Set   bool
+}
+
+// IsSet returns true if OptPackRunSpec was set.
+func (o OptPackRunSpec) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptPackRunSpec) Reset() {
+	var v PackRunSpec
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptPackRunSpec) SetTo(v PackRunSpec) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptPackRunSpec) Get() (v PackRunSpec, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptPackRunSpec) Or(d PackRunSpec) PackRunSpec {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptPackRunSpecStands returns new OptPackRunSpecStands with value set to v.
+func NewOptPackRunSpecStands(v PackRunSpecStands) OptPackRunSpecStands {
+	return OptPackRunSpecStands{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptPackRunSpecStands is optional PackRunSpecStands.
+type OptPackRunSpecStands struct {
+	Value PackRunSpecStands
+	Set   bool
+}
+
+// IsSet returns true if OptPackRunSpecStands was set.
+func (o OptPackRunSpecStands) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptPackRunSpecStands) Reset() {
+	var v PackRunSpecStands
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptPackRunSpecStands) SetTo(v PackRunSpecStands) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptPackRunSpecStands) Get() (v PackRunSpecStands, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptPackRunSpecStands) Or(d PackRunSpecStands) PackRunSpecStands {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptPackRunSpecStandsItemSelect returns new OptPackRunSpecStandsItemSelect with value set to v.
+func NewOptPackRunSpecStandsItemSelect(v PackRunSpecStandsItemSelect) OptPackRunSpecStandsItemSelect {
+	return OptPackRunSpecStandsItemSelect{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptPackRunSpecStandsItemSelect is optional PackRunSpecStandsItemSelect.
+type OptPackRunSpecStandsItemSelect struct {
+	Value PackRunSpecStandsItemSelect
+	Set   bool
+}
+
+// IsSet returns true if OptPackRunSpecStandsItemSelect was set.
+func (o OptPackRunSpecStandsItemSelect) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptPackRunSpecStandsItemSelect) Reset() {
+	var v PackRunSpecStandsItemSelect
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptPackRunSpecStandsItemSelect) SetTo(v PackRunSpecStandsItemSelect) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptPackRunSpecStandsItemSelect) Get() (v PackRunSpecStandsItemSelect, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptPackRunSpecStandsItemSelect) Or(d PackRunSpecStandsItemSelect) PackRunSpecStandsItemSelect {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptPackRunTimelineFailure returns new OptPackRunTimelineFailure with value set to v.
 func NewOptPackRunTimelineFailure(v PackRunTimelineFailure) OptPackRunTimelineFailure {
 	return OptPackRunTimelineFailure{
@@ -17319,6 +14001,52 @@ func (o OptPackRunTimelineRefusalParams) Get() (v PackRunTimelineRefusalParams, 
 
 // Or returns value if set, or given parameter if does not.
 func (o OptPackRunTimelineRefusalParams) Or(d PackRunTimelineRefusalParams) PackRunTimelineRefusalParams {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptPackRunTopology returns new OptPackRunTopology with value set to v.
+func NewOptPackRunTopology(v PackRunTopology) OptPackRunTopology {
+	return OptPackRunTopology{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptPackRunTopology is optional PackRunTopology.
+type OptPackRunTopology struct {
+	Value PackRunTopology
+	Set   bool
+}
+
+// IsSet returns true if OptPackRunTopology was set.
+func (o OptPackRunTopology) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptPackRunTopology) Reset() {
+	var v PackRunTopology
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptPackRunTopology) SetTo(v PackRunTopology) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptPackRunTopology) Get() (v PackRunTopology, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptPackRunTopology) Or(d PackRunTopology) PackRunTopology {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -18107,98 +14835,6 @@ func (o OptRef) Or(d Ref) Ref {
 	return d
 }
 
-// NewOptRequirementReason returns new OptRequirementReason with value set to v.
-func NewOptRequirementReason(v RequirementReason) OptRequirementReason {
-	return OptRequirementReason{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptRequirementReason is optional RequirementReason.
-type OptRequirementReason struct {
-	Value RequirementReason
-	Set   bool
-}
-
-// IsSet returns true if OptRequirementReason was set.
-func (o OptRequirementReason) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptRequirementReason) Reset() {
-	var v RequirementReason
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptRequirementReason) SetTo(v RequirementReason) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptRequirementReason) Get() (v RequirementReason, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptRequirementReason) Or(d RequirementReason) RequirementReason {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptRequirements returns new OptRequirements with value set to v.
-func NewOptRequirements(v Requirements) OptRequirements {
-	return OptRequirements{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptRequirements is optional Requirements.
-type OptRequirements struct {
-	Value Requirements
-	Set   bool
-}
-
-// IsSet returns true if OptRequirements was set.
-func (o OptRequirements) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptRequirements) Reset() {
-	var v Requirements
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptRequirements) SetTo(v Requirements) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptRequirements) Get() (v Requirements, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptRequirements) Or(d Requirements) Requirements {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
 // NewOptRerunRunReq returns new OptRerunRunReq with value set to v.
 func NewOptRerunRunReq(v RerunRunReq) OptRerunRunReq {
 	return OptRerunRunReq{
@@ -18239,52 +14875,6 @@ func (o OptRerunRunReq) Get() (v RerunRunReq, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptRerunRunReq) Or(d RerunRunReq) RerunRunReq {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptRerunRunReqLabels returns new OptRerunRunReqLabels with value set to v.
-func NewOptRerunRunReqLabels(v RerunRunReqLabels) OptRerunRunReqLabels {
-	return OptRerunRunReqLabels{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptRerunRunReqLabels is optional RerunRunReqLabels.
-type OptRerunRunReqLabels struct {
-	Value RerunRunReqLabels
-	Set   bool
-}
-
-// IsSet returns true if OptRerunRunReqLabels was set.
-func (o OptRerunRunReqLabels) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptRerunRunReqLabels) Reset() {
-	var v RerunRunReqLabels
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptRerunRunReqLabels) SetTo(v RerunRunReqLabels) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptRerunRunReqLabels) Get() (v RerunRunReqLabels, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptRerunRunReqLabels) Or(d RerunRunReqLabels) RerunRunReqLabels {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -18423,52 +15013,6 @@ func (o OptResyncPipelinesReq) Get() (v ResyncPipelinesReq, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptResyncPipelinesReq) Or(d ResyncPipelinesReq) ResyncPipelinesReq {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptRoleRequirementReasonParams returns new OptRoleRequirementReasonParams with value set to v.
-func NewOptRoleRequirementReasonParams(v RoleRequirementReasonParams) OptRoleRequirementReasonParams {
-	return OptRoleRequirementReasonParams{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptRoleRequirementReasonParams is optional RoleRequirementReasonParams.
-type OptRoleRequirementReasonParams struct {
-	Value RoleRequirementReasonParams
-	Set   bool
-}
-
-// IsSet returns true if OptRoleRequirementReasonParams was set.
-func (o OptRoleRequirementReasonParams) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptRoleRequirementReasonParams) Reset() {
-	var v RoleRequirementReasonParams
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptRoleRequirementReasonParams) SetTo(v RoleRequirementReasonParams) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptRoleRequirementReasonParams) Get() (v RoleRequirementReasonParams, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptRoleRequirementReasonParams) Or(d RoleRequirementReasonParams) RoleRequirementReasonParams {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -19165,52 +15709,6 @@ func (o OptRunQueue) Or(d RunQueue) RunQueue {
 	return d
 }
 
-// NewOptRunRef returns new OptRunRef with value set to v.
-func NewOptRunRef(v RunRef) OptRunRef {
-	return OptRunRef{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptRunRef is optional RunRef.
-type OptRunRef struct {
-	Value RunRef
-	Set   bool
-}
-
-// IsSet returns true if OptRunRef was set.
-func (o OptRunRef) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptRunRef) Reset() {
-	var v RunRef
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptRunRef) SetTo(v RunRef) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptRunRef) Get() (v RunRef, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptRunRef) Or(d RunRef) RunRef {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
 // NewOptRunResult returns new OptRunResult with value set to v.
 func NewOptRunResult(v RunResult) OptRunResult {
 	return OptRunResult{
@@ -19901,6 +16399,52 @@ func (o OptRunTuningClientSettings) Or(d RunTuningClientSettings) RunTuningClien
 	return d
 }
 
+// NewOptScheduleOverrides returns new OptScheduleOverrides with value set to v.
+func NewOptScheduleOverrides(v ScheduleOverrides) OptScheduleOverrides {
+	return OptScheduleOverrides{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptScheduleOverrides is optional ScheduleOverrides.
+type OptScheduleOverrides struct {
+	Value ScheduleOverrides
+	Set   bool
+}
+
+// IsSet returns true if OptScheduleOverrides was set.
+func (o OptScheduleOverrides) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptScheduleOverrides) Reset() {
+	var v ScheduleOverrides
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptScheduleOverrides) SetTo(v ScheduleOverrides) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptScheduleOverrides) Get() (v ScheduleOverrides, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptScheduleOverrides) Or(d ScheduleOverrides) ScheduleOverrides {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptScheduleRunRef returns new OptScheduleRunRef with value set to v.
 func NewOptScheduleRunRef(v ScheduleRunRef) OptScheduleRunRef {
 	return OptScheduleRunRef{
@@ -19987,6 +16531,52 @@ func (o OptScheduleTarget) Get() (v ScheduleTarget, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptScheduleTarget) Or(d ScheduleTarget) ScheduleTarget {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptScheduleTargetKind returns new OptScheduleTargetKind with value set to v.
+func NewOptScheduleTargetKind(v ScheduleTargetKind) OptScheduleTargetKind {
+	return OptScheduleTargetKind{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptScheduleTargetKind is optional ScheduleTargetKind.
+type OptScheduleTargetKind struct {
+	Value ScheduleTargetKind
+	Set   bool
+}
+
+// IsSet returns true if OptScheduleTargetKind was set.
+func (o OptScheduleTargetKind) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptScheduleTargetKind) Reset() {
+	var v ScheduleTargetKind
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptScheduleTargetKind) SetTo(v ScheduleTargetKind) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptScheduleTargetKind) Get() (v ScheduleTargetKind, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptScheduleTargetKind) Or(d ScheduleTargetKind) ScheduleTargetKind {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -20131,52 +16721,6 @@ func (o OptShareScope) Or(d ShareScope) ShareScope {
 	return d
 }
 
-// NewOptShareSnapshotSuiteRun returns new OptShareSnapshotSuiteRun with value set to v.
-func NewOptShareSnapshotSuiteRun(v ShareSnapshotSuiteRun) OptShareSnapshotSuiteRun {
-	return OptShareSnapshotSuiteRun{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptShareSnapshotSuiteRun is optional ShareSnapshotSuiteRun.
-type OptShareSnapshotSuiteRun struct {
-	Value ShareSnapshotSuiteRun
-	Set   bool
-}
-
-// IsSet returns true if OptShareSnapshotSuiteRun was set.
-func (o OptShareSnapshotSuiteRun) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptShareSnapshotSuiteRun) Reset() {
-	var v ShareSnapshotSuiteRun
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptShareSnapshotSuiteRun) SetTo(v ShareSnapshotSuiteRun) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptShareSnapshotSuiteRun) Get() (v ShareSnapshotSuiteRun, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptShareSnapshotSuiteRun) Or(d ShareSnapshotSuiteRun) ShareSnapshotSuiteRun {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
 // NewOptShareTargetKind returns new OptShareTargetKind with value set to v.
 func NewOptShareTargetKind(v ShareTargetKind) OptShareTargetKind {
 	return OptShareTargetKind{
@@ -20217,6 +16761,52 @@ func (o OptShareTargetKind) Get() (v ShareTargetKind, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptShareTargetKind) Or(d ShareTargetKind) ShareTargetKind {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptSharedMatrixRun returns new OptSharedMatrixRun with value set to v.
+func NewOptSharedMatrixRun(v SharedMatrixRun) OptSharedMatrixRun {
+	return OptSharedMatrixRun{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptSharedMatrixRun is optional SharedMatrixRun.
+type OptSharedMatrixRun struct {
+	Value SharedMatrixRun
+	Set   bool
+}
+
+// IsSet returns true if OptSharedMatrixRun was set.
+func (o OptSharedMatrixRun) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptSharedMatrixRun) Reset() {
+	var v SharedMatrixRun
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptSharedMatrixRun) SetTo(v SharedMatrixRun) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptSharedMatrixRun) Get() (v SharedMatrixRun, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptSharedMatrixRun) Or(d SharedMatrixRun) SharedMatrixRun {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -20867,1018 +17457,6 @@ func (o OptString) Or(d string) string {
 	return d
 }
 
-// NewOptStroppyCatalogSource returns new OptStroppyCatalogSource with value set to v.
-func NewOptStroppyCatalogSource(v StroppyCatalogSource) OptStroppyCatalogSource {
-	return OptStroppyCatalogSource{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptStroppyCatalogSource is optional StroppyCatalogSource.
-type OptStroppyCatalogSource struct {
-	Value StroppyCatalogSource
-	Set   bool
-}
-
-// IsSet returns true if OptStroppyCatalogSource was set.
-func (o OptStroppyCatalogSource) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptStroppyCatalogSource) Reset() {
-	var v StroppyCatalogSource
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptStroppyCatalogSource) SetTo(v StroppyCatalogSource) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptStroppyCatalogSource) Get() (v StroppyCatalogSource, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptStroppyCatalogSource) Or(d StroppyCatalogSource) StroppyCatalogSource {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptStroppyParamScope returns new OptStroppyParamScope with value set to v.
-func NewOptStroppyParamScope(v StroppyParamScope) OptStroppyParamScope {
-	return OptStroppyParamScope{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptStroppyParamScope is optional StroppyParamScope.
-type OptStroppyParamScope struct {
-	Value StroppyParamScope
-	Set   bool
-}
-
-// IsSet returns true if OptStroppyParamScope was set.
-func (o OptStroppyParamScope) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptStroppyParamScope) Reset() {
-	var v StroppyParamScope
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptStroppyParamScope) SetTo(v StroppyParamScope) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptStroppyParamScope) Get() (v StroppyParamScope, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptStroppyParamScope) Or(d StroppyParamScope) StroppyParamScope {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptStroppyScriptStepsItemPhase returns new OptStroppyScriptStepsItemPhase with value set to v.
-func NewOptStroppyScriptStepsItemPhase(v StroppyScriptStepsItemPhase) OptStroppyScriptStepsItemPhase {
-	return OptStroppyScriptStepsItemPhase{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptStroppyScriptStepsItemPhase is optional StroppyScriptStepsItemPhase.
-type OptStroppyScriptStepsItemPhase struct {
-	Value StroppyScriptStepsItemPhase
-	Set   bool
-}
-
-// IsSet returns true if OptStroppyScriptStepsItemPhase was set.
-func (o OptStroppyScriptStepsItemPhase) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptStroppyScriptStepsItemPhase) Reset() {
-	var v StroppyScriptStepsItemPhase
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptStroppyScriptStepsItemPhase) SetTo(v StroppyScriptStepsItemPhase) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptStroppyScriptStepsItemPhase) Get() (v StroppyScriptStepsItemPhase, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptStroppyScriptStepsItemPhase) Or(d StroppyScriptStepsItemPhase) StroppyScriptStepsItemPhase {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptSuiteAxes returns new OptSuiteAxes with value set to v.
-func NewOptSuiteAxes(v SuiteAxes) OptSuiteAxes {
-	return OptSuiteAxes{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptSuiteAxes is optional SuiteAxes.
-type OptSuiteAxes struct {
-	Value SuiteAxes
-	Set   bool
-}
-
-// IsSet returns true if OptSuiteAxes was set.
-func (o OptSuiteAxes) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptSuiteAxes) Reset() {
-	var v SuiteAxes
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptSuiteAxes) SetTo(v SuiteAxes) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptSuiteAxes) Get() (v SuiteAxes, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptSuiteAxes) Or(d SuiteAxes) SuiteAxes {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptSuiteAxesWorkloadVariantsItemParams returns new OptSuiteAxesWorkloadVariantsItemParams with value set to v.
-func NewOptSuiteAxesWorkloadVariantsItemParams(v SuiteAxesWorkloadVariantsItemParams) OptSuiteAxesWorkloadVariantsItemParams {
-	return OptSuiteAxesWorkloadVariantsItemParams{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptSuiteAxesWorkloadVariantsItemParams is optional SuiteAxesWorkloadVariantsItemParams.
-type OptSuiteAxesWorkloadVariantsItemParams struct {
-	Value SuiteAxesWorkloadVariantsItemParams
-	Set   bool
-}
-
-// IsSet returns true if OptSuiteAxesWorkloadVariantsItemParams was set.
-func (o OptSuiteAxesWorkloadVariantsItemParams) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptSuiteAxesWorkloadVariantsItemParams) Reset() {
-	var v SuiteAxesWorkloadVariantsItemParams
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptSuiteAxesWorkloadVariantsItemParams) SetTo(v SuiteAxesWorkloadVariantsItemParams) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptSuiteAxesWorkloadVariantsItemParams) Get() (v SuiteAxesWorkloadVariantsItemParams, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptSuiteAxesWorkloadVariantsItemParams) Or(d SuiteAxesWorkloadVariantsItemParams) SuiteAxesWorkloadVariantsItemParams {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptSuiteCellAxis returns new OptSuiteCellAxis with value set to v.
-func NewOptSuiteCellAxis(v SuiteCellAxis) OptSuiteCellAxis {
-	return OptSuiteCellAxis{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptSuiteCellAxis is optional SuiteCellAxis.
-type OptSuiteCellAxis struct {
-	Value SuiteCellAxis
-	Set   bool
-}
-
-// IsSet returns true if OptSuiteCellAxis was set.
-func (o OptSuiteCellAxis) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptSuiteCellAxis) Reset() {
-	var v SuiteCellAxis
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptSuiteCellAxis) SetTo(v SuiteCellAxis) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptSuiteCellAxis) Get() (v SuiteCellAxis, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptSuiteCellAxis) Or(d SuiteCellAxis) SuiteCellAxis {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptSuiteDefaults returns new OptSuiteDefaults with value set to v.
-func NewOptSuiteDefaults(v SuiteDefaults) OptSuiteDefaults {
-	return OptSuiteDefaults{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptSuiteDefaults is optional SuiteDefaults.
-type OptSuiteDefaults struct {
-	Value SuiteDefaults
-	Set   bool
-}
-
-// IsSet returns true if OptSuiteDefaults was set.
-func (o OptSuiteDefaults) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptSuiteDefaults) Reset() {
-	var v SuiteDefaults
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptSuiteDefaults) SetTo(v SuiteDefaults) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptSuiteDefaults) Get() (v SuiteDefaults, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptSuiteDefaults) Or(d SuiteDefaults) SuiteDefaults {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptSuiteLaunch returns new OptSuiteLaunch with value set to v.
-func NewOptSuiteLaunch(v SuiteLaunch) OptSuiteLaunch {
-	return OptSuiteLaunch{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptSuiteLaunch is optional SuiteLaunch.
-type OptSuiteLaunch struct {
-	Value SuiteLaunch
-	Set   bool
-}
-
-// IsSet returns true if OptSuiteLaunch was set.
-func (o OptSuiteLaunch) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptSuiteLaunch) Reset() {
-	var v SuiteLaunch
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptSuiteLaunch) SetTo(v SuiteLaunch) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptSuiteLaunch) Get() (v SuiteLaunch, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptSuiteLaunch) Or(d SuiteLaunch) SuiteLaunch {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptSuiteLaunchLabels returns new OptSuiteLaunchLabels with value set to v.
-func NewOptSuiteLaunchLabels(v SuiteLaunchLabels) OptSuiteLaunchLabels {
-	return OptSuiteLaunchLabels{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptSuiteLaunchLabels is optional SuiteLaunchLabels.
-type OptSuiteLaunchLabels struct {
-	Value SuiteLaunchLabels
-	Set   bool
-}
-
-// IsSet returns true if OptSuiteLaunchLabels was set.
-func (o OptSuiteLaunchLabels) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptSuiteLaunchLabels) Reset() {
-	var v SuiteLaunchLabels
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptSuiteLaunchLabels) SetTo(v SuiteLaunchLabels) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptSuiteLaunchLabels) Get() (v SuiteLaunchLabels, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptSuiteLaunchLabels) Or(d SuiteLaunchLabels) SuiteLaunchLabels {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptSuitePatchDefaults returns new OptSuitePatchDefaults with value set to v.
-func NewOptSuitePatchDefaults(v SuitePatchDefaults) OptSuitePatchDefaults {
-	return OptSuitePatchDefaults{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptSuitePatchDefaults is optional SuitePatchDefaults.
-type OptSuitePatchDefaults struct {
-	Value SuitePatchDefaults
-	Set   bool
-}
-
-// IsSet returns true if OptSuitePatchDefaults was set.
-func (o OptSuitePatchDefaults) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptSuitePatchDefaults) Reset() {
-	var v SuitePatchDefaults
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptSuitePatchDefaults) SetTo(v SuitePatchDefaults) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptSuitePatchDefaults) Get() (v SuitePatchDefaults, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptSuitePatchDefaults) Or(d SuitePatchDefaults) SuitePatchDefaults {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptSuitePatchTags returns new OptSuitePatchTags with value set to v.
-func NewOptSuitePatchTags(v SuitePatchTags) OptSuitePatchTags {
-	return OptSuitePatchTags{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptSuitePatchTags is optional SuitePatchTags.
-type OptSuitePatchTags struct {
-	Value SuitePatchTags
-	Set   bool
-}
-
-// IsSet returns true if OptSuitePatchTags was set.
-func (o OptSuitePatchTags) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptSuitePatchTags) Reset() {
-	var v SuitePatchTags
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptSuitePatchTags) SetTo(v SuitePatchTags) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptSuitePatchTags) Get() (v SuitePatchTags, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptSuitePatchTags) Or(d SuitePatchTags) SuitePatchTags {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptSuitePreviewTotals returns new OptSuitePreviewTotals with value set to v.
-func NewOptSuitePreviewTotals(v SuitePreviewTotals) OptSuitePreviewTotals {
-	return OptSuitePreviewTotals{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptSuitePreviewTotals is optional SuitePreviewTotals.
-type OptSuitePreviewTotals struct {
-	Value SuitePreviewTotals
-	Set   bool
-}
-
-// IsSet returns true if OptSuitePreviewTotals was set.
-func (o OptSuitePreviewTotals) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptSuitePreviewTotals) Reset() {
-	var v SuitePreviewTotals
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptSuitePreviewTotals) SetTo(v SuitePreviewTotals) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptSuitePreviewTotals) Get() (v SuitePreviewTotals, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptSuitePreviewTotals) Or(d SuitePreviewTotals) SuitePreviewTotals {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptSuiteRunGraphene returns new OptSuiteRunGraphene with value set to v.
-func NewOptSuiteRunGraphene(v SuiteRunGraphene) OptSuiteRunGraphene {
-	return OptSuiteRunGraphene{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptSuiteRunGraphene is optional SuiteRunGraphene.
-type OptSuiteRunGraphene struct {
-	Value SuiteRunGraphene
-	Set   bool
-}
-
-// IsSet returns true if OptSuiteRunGraphene was set.
-func (o OptSuiteRunGraphene) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptSuiteRunGraphene) Reset() {
-	var v SuiteRunGraphene
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptSuiteRunGraphene) SetTo(v SuiteRunGraphene) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptSuiteRunGraphene) Get() (v SuiteRunGraphene, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptSuiteRunGraphene) Or(d SuiteRunGraphene) SuiteRunGraphene {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptSuiteRunLabels returns new OptSuiteRunLabels with value set to v.
-func NewOptSuiteRunLabels(v SuiteRunLabels) OptSuiteRunLabels {
-	return OptSuiteRunLabels{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptSuiteRunLabels is optional SuiteRunLabels.
-type OptSuiteRunLabels struct {
-	Value SuiteRunLabels
-	Set   bool
-}
-
-// IsSet returns true if OptSuiteRunLabels was set.
-func (o OptSuiteRunLabels) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptSuiteRunLabels) Reset() {
-	var v SuiteRunLabels
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptSuiteRunLabels) SetTo(v SuiteRunLabels) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptSuiteRunLabels) Get() (v SuiteRunLabels, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptSuiteRunLabels) Or(d SuiteRunLabels) SuiteRunLabels {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptSuiteRunSummary returns new OptSuiteRunSummary with value set to v.
-func NewOptSuiteRunSummary(v SuiteRunSummary) OptSuiteRunSummary {
-	return OptSuiteRunSummary{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptSuiteRunSummary is optional SuiteRunSummary.
-type OptSuiteRunSummary struct {
-	Value SuiteRunSummary
-	Set   bool
-}
-
-// IsSet returns true if OptSuiteRunSummary was set.
-func (o OptSuiteRunSummary) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptSuiteRunSummary) Reset() {
-	var v SuiteRunSummary
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptSuiteRunSummary) SetTo(v SuiteRunSummary) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptSuiteRunSummary) Get() (v SuiteRunSummary, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptSuiteRunSummary) Or(d SuiteRunSummary) SuiteRunSummary {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptSuiteRunSummaryRowsItemMetrics returns new OptSuiteRunSummaryRowsItemMetrics with value set to v.
-func NewOptSuiteRunSummaryRowsItemMetrics(v SuiteRunSummaryRowsItemMetrics) OptSuiteRunSummaryRowsItemMetrics {
-	return OptSuiteRunSummaryRowsItemMetrics{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptSuiteRunSummaryRowsItemMetrics is optional SuiteRunSummaryRowsItemMetrics.
-type OptSuiteRunSummaryRowsItemMetrics struct {
-	Value SuiteRunSummaryRowsItemMetrics
-	Set   bool
-}
-
-// IsSet returns true if OptSuiteRunSummaryRowsItemMetrics was set.
-func (o OptSuiteRunSummaryRowsItemMetrics) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptSuiteRunSummaryRowsItemMetrics) Reset() {
-	var v SuiteRunSummaryRowsItemMetrics
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptSuiteRunSummaryRowsItemMetrics) SetTo(v SuiteRunSummaryRowsItemMetrics) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptSuiteRunSummaryRowsItemMetrics) Get() (v SuiteRunSummaryRowsItemMetrics, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptSuiteRunSummaryRowsItemMetrics) Or(d SuiteRunSummaryRowsItemMetrics) SuiteRunSummaryRowsItemMetrics {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptSuiteRunSummaryRowsItemMetricsItemVerdict returns new OptSuiteRunSummaryRowsItemMetricsItemVerdict with value set to v.
-func NewOptSuiteRunSummaryRowsItemMetricsItemVerdict(v SuiteRunSummaryRowsItemMetricsItemVerdict) OptSuiteRunSummaryRowsItemMetricsItemVerdict {
-	return OptSuiteRunSummaryRowsItemMetricsItemVerdict{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptSuiteRunSummaryRowsItemMetricsItemVerdict is optional SuiteRunSummaryRowsItemMetricsItemVerdict.
-type OptSuiteRunSummaryRowsItemMetricsItemVerdict struct {
-	Value SuiteRunSummaryRowsItemMetricsItemVerdict
-	Set   bool
-}
-
-// IsSet returns true if OptSuiteRunSummaryRowsItemMetricsItemVerdict was set.
-func (o OptSuiteRunSummaryRowsItemMetricsItemVerdict) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptSuiteRunSummaryRowsItemMetricsItemVerdict) Reset() {
-	var v SuiteRunSummaryRowsItemMetricsItemVerdict
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptSuiteRunSummaryRowsItemMetricsItemVerdict) SetTo(v SuiteRunSummaryRowsItemMetricsItemVerdict) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptSuiteRunSummaryRowsItemMetricsItemVerdict) Get() (v SuiteRunSummaryRowsItemMetricsItemVerdict, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptSuiteRunSummaryRowsItemMetricsItemVerdict) Or(d SuiteRunSummaryRowsItemMetricsItemVerdict) SuiteRunSummaryRowsItemMetricsItemVerdict {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptSuiteRunTriggerRef returns new OptSuiteRunTriggerRef with value set to v.
-func NewOptSuiteRunTriggerRef(v SuiteRunTriggerRef) OptSuiteRunTriggerRef {
-	return OptSuiteRunTriggerRef{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptSuiteRunTriggerRef is optional SuiteRunTriggerRef.
-type OptSuiteRunTriggerRef struct {
-	Value SuiteRunTriggerRef
-	Set   bool
-}
-
-// IsSet returns true if OptSuiteRunTriggerRef was set.
-func (o OptSuiteRunTriggerRef) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptSuiteRunTriggerRef) Reset() {
-	var v SuiteRunTriggerRef
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptSuiteRunTriggerRef) SetTo(v SuiteRunTriggerRef) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptSuiteRunTriggerRef) Get() (v SuiteRunTriggerRef, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptSuiteRunTriggerRef) Or(d SuiteRunTriggerRef) SuiteRunTriggerRef {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptSuiteSummary returns new OptSuiteSummary with value set to v.
-func NewOptSuiteSummary(v SuiteSummary) OptSuiteSummary {
-	return OptSuiteSummary{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptSuiteSummary is optional SuiteSummary.
-type OptSuiteSummary struct {
-	Value SuiteSummary
-	Set   bool
-}
-
-// IsSet returns true if OptSuiteSummary was set.
-func (o OptSuiteSummary) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptSuiteSummary) Reset() {
-	var v SuiteSummary
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptSuiteSummary) SetTo(v SuiteSummary) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptSuiteSummary) Get() (v SuiteSummary, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptSuiteSummary) Or(d SuiteSummary) SuiteSummary {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptSuiteTags returns new OptSuiteTags with value set to v.
-func NewOptSuiteTags(v SuiteTags) OptSuiteTags {
-	return OptSuiteTags{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptSuiteTags is optional SuiteTags.
-type OptSuiteTags struct {
-	Value SuiteTags
-	Set   bool
-}
-
-// IsSet returns true if OptSuiteTags was set.
-func (o OptSuiteTags) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptSuiteTags) Reset() {
-	var v SuiteTags
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptSuiteTags) SetTo(v SuiteTags) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptSuiteTags) Get() (v SuiteTags, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptSuiteTags) Or(d SuiteTags) SuiteTags {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptSuiteWriteDefaults returns new OptSuiteWriteDefaults with value set to v.
-func NewOptSuiteWriteDefaults(v SuiteWriteDefaults) OptSuiteWriteDefaults {
-	return OptSuiteWriteDefaults{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptSuiteWriteDefaults is optional SuiteWriteDefaults.
-type OptSuiteWriteDefaults struct {
-	Value SuiteWriteDefaults
-	Set   bool
-}
-
-// IsSet returns true if OptSuiteWriteDefaults was set.
-func (o OptSuiteWriteDefaults) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptSuiteWriteDefaults) Reset() {
-	var v SuiteWriteDefaults
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptSuiteWriteDefaults) SetTo(v SuiteWriteDefaults) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptSuiteWriteDefaults) Get() (v SuiteWriteDefaults, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptSuiteWriteDefaults) Or(d SuiteWriteDefaults) SuiteWriteDefaults {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptSuiteWriteTags returns new OptSuiteWriteTags with value set to v.
-func NewOptSuiteWriteTags(v SuiteWriteTags) OptSuiteWriteTags {
-	return OptSuiteWriteTags{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptSuiteWriteTags is optional SuiteWriteTags.
-type OptSuiteWriteTags struct {
-	Value SuiteWriteTags
-	Set   bool
-}
-
-// IsSet returns true if OptSuiteWriteTags was set.
-func (o OptSuiteWriteTags) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptSuiteWriteTags) Reset() {
-	var v SuiteWriteTags
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptSuiteWriteTags) SetTo(v SuiteWriteTags) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptSuiteWriteTags) Get() (v SuiteWriteTags, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptSuiteWriteTags) Or(d SuiteWriteTags) SuiteWriteTags {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
 // NewOptSystemSettingsPatchTenantCreation returns new OptSystemSettingsPatchTenantCreation with value set to v.
 func NewOptSystemSettingsPatchTenantCreation(v SystemSettingsPatchTenantCreation) OptSystemSettingsPatchTenantCreation {
 	return OptSystemSettingsPatchTenantCreation{
@@ -21965,650 +17543,6 @@ func (o OptTenantRole) Get() (v TenantRole, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptTenantRole) Or(d TenantRole) TenantRole {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptTestDatabase returns new OptTestDatabase with value set to v.
-func NewOptTestDatabase(v TestDatabase) OptTestDatabase {
-	return OptTestDatabase{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptTestDatabase is optional TestDatabase.
-type OptTestDatabase struct {
-	Value TestDatabase
-	Set   bool
-}
-
-// IsSet returns true if OptTestDatabase was set.
-func (o OptTestDatabase) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptTestDatabase) Reset() {
-	var v TestDatabase
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptTestDatabase) SetTo(v TestDatabase) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptTestDatabase) Get() (v TestDatabase, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptTestDatabase) Or(d TestDatabase) TestDatabase {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptTestPatchDatabase returns new OptTestPatchDatabase with value set to v.
-func NewOptTestPatchDatabase(v TestPatchDatabase) OptTestPatchDatabase {
-	return OptTestPatchDatabase{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptTestPatchDatabase is optional TestPatchDatabase.
-type OptTestPatchDatabase struct {
-	Value TestPatchDatabase
-	Set   bool
-}
-
-// IsSet returns true if OptTestPatchDatabase was set.
-func (o OptTestPatchDatabase) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptTestPatchDatabase) Reset() {
-	var v TestPatchDatabase
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptTestPatchDatabase) SetTo(v TestPatchDatabase) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptTestPatchDatabase) Get() (v TestPatchDatabase, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptTestPatchDatabase) Or(d TestPatchDatabase) TestPatchDatabase {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptTestPatchTags returns new OptTestPatchTags with value set to v.
-func NewOptTestPatchTags(v TestPatchTags) OptTestPatchTags {
-	return OptTestPatchTags{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptTestPatchTags is optional TestPatchTags.
-type OptTestPatchTags struct {
-	Value TestPatchTags
-	Set   bool
-}
-
-// IsSet returns true if OptTestPatchTags was set.
-func (o OptTestPatchTags) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptTestPatchTags) Reset() {
-	var v TestPatchTags
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptTestPatchTags) SetTo(v TestPatchTags) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptTestPatchTags) Get() (v TestPatchTags, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptTestPatchTags) Or(d TestPatchTags) TestPatchTags {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptTestPatchWorkload returns new OptTestPatchWorkload with value set to v.
-func NewOptTestPatchWorkload(v TestPatchWorkload) OptTestPatchWorkload {
-	return OptTestPatchWorkload{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptTestPatchWorkload is optional TestPatchWorkload.
-type OptTestPatchWorkload struct {
-	Value TestPatchWorkload
-	Set   bool
-}
-
-// IsSet returns true if OptTestPatchWorkload was set.
-func (o OptTestPatchWorkload) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptTestPatchWorkload) Reset() {
-	var v TestPatchWorkload
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptTestPatchWorkload) SetTo(v TestPatchWorkload) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptTestPatchWorkload) Get() (v TestPatchWorkload, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptTestPatchWorkload) Or(d TestPatchWorkload) TestPatchWorkload {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptTestResolved returns new OptTestResolved with value set to v.
-func NewOptTestResolved(v TestResolved) OptTestResolved {
-	return OptTestResolved{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptTestResolved is optional TestResolved.
-type OptTestResolved struct {
-	Value TestResolved
-	Set   bool
-}
-
-// IsSet returns true if OptTestResolved was set.
-func (o OptTestResolved) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptTestResolved) Reset() {
-	var v TestResolved
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptTestResolved) SetTo(v TestResolved) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptTestResolved) Get() (v TestResolved, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptTestResolved) Or(d TestResolved) TestResolved {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptTestRunHistoryTrend returns new OptTestRunHistoryTrend with value set to v.
-func NewOptTestRunHistoryTrend(v TestRunHistoryTrend) OptTestRunHistoryTrend {
-	return OptTestRunHistoryTrend{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptTestRunHistoryTrend is optional TestRunHistoryTrend.
-type OptTestRunHistoryTrend struct {
-	Value TestRunHistoryTrend
-	Set   bool
-}
-
-// IsSet returns true if OptTestRunHistoryTrend was set.
-func (o OptTestRunHistoryTrend) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptTestRunHistoryTrend) Reset() {
-	var v TestRunHistoryTrend
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptTestRunHistoryTrend) SetTo(v TestRunHistoryTrend) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptTestRunHistoryTrend) Get() (v TestRunHistoryTrend, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptTestRunHistoryTrend) Or(d TestRunHistoryTrend) TestRunHistoryTrend {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptTestSummary returns new OptTestSummary with value set to v.
-func NewOptTestSummary(v TestSummary) OptTestSummary {
-	return OptTestSummary{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptTestSummary is optional TestSummary.
-type OptTestSummary struct {
-	Value TestSummary
-	Set   bool
-}
-
-// IsSet returns true if OptTestSummary was set.
-func (o OptTestSummary) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptTestSummary) Reset() {
-	var v TestSummary
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptTestSummary) SetTo(v TestSummary) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptTestSummary) Get() (v TestSummary, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptTestSummary) Or(d TestSummary) TestSummary {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptTestTags returns new OptTestTags with value set to v.
-func NewOptTestTags(v TestTags) OptTestTags {
-	return OptTestTags{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptTestTags is optional TestTags.
-type OptTestTags struct {
-	Value TestTags
-	Set   bool
-}
-
-// IsSet returns true if OptTestTags was set.
-func (o OptTestTags) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptTestTags) Reset() {
-	var v TestTags
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptTestTags) SetTo(v TestTags) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptTestTags) Get() (v TestTags, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptTestTags) Or(d TestTags) TestTags {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptTestValidationEstimated returns new OptTestValidationEstimated with value set to v.
-func NewOptTestValidationEstimated(v TestValidationEstimated) OptTestValidationEstimated {
-	return OptTestValidationEstimated{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptTestValidationEstimated is optional TestValidationEstimated.
-type OptTestValidationEstimated struct {
-	Value TestValidationEstimated
-	Set   bool
-}
-
-// IsSet returns true if OptTestValidationEstimated was set.
-func (o OptTestValidationEstimated) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptTestValidationEstimated) Reset() {
-	var v TestValidationEstimated
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptTestValidationEstimated) SetTo(v TestValidationEstimated) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptTestValidationEstimated) Get() (v TestValidationEstimated, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptTestValidationEstimated) Or(d TestValidationEstimated) TestValidationEstimated {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptTestValidationResolved returns new OptTestValidationResolved with value set to v.
-func NewOptTestValidationResolved(v TestValidationResolved) OptTestValidationResolved {
-	return OptTestValidationResolved{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptTestValidationResolved is optional TestValidationResolved.
-type OptTestValidationResolved struct {
-	Value TestValidationResolved
-	Set   bool
-}
-
-// IsSet returns true if OptTestValidationResolved was set.
-func (o OptTestValidationResolved) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptTestValidationResolved) Reset() {
-	var v TestValidationResolved
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptTestValidationResolved) SetTo(v TestValidationResolved) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptTestValidationResolved) Get() (v TestValidationResolved, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptTestValidationResolved) Or(d TestValidationResolved) TestValidationResolved {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptTestWorkload returns new OptTestWorkload with value set to v.
-func NewOptTestWorkload(v TestWorkload) OptTestWorkload {
-	return OptTestWorkload{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptTestWorkload is optional TestWorkload.
-type OptTestWorkload struct {
-	Value TestWorkload
-	Set   bool
-}
-
-// IsSet returns true if OptTestWorkload was set.
-func (o OptTestWorkload) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptTestWorkload) Reset() {
-	var v TestWorkload
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptTestWorkload) SetTo(v TestWorkload) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptTestWorkload) Get() (v TestWorkload, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptTestWorkload) Or(d TestWorkload) TestWorkload {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptTestWriteDatabase returns new OptTestWriteDatabase with value set to v.
-func NewOptTestWriteDatabase(v TestWriteDatabase) OptTestWriteDatabase {
-	return OptTestWriteDatabase{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptTestWriteDatabase is optional TestWriteDatabase.
-type OptTestWriteDatabase struct {
-	Value TestWriteDatabase
-	Set   bool
-}
-
-// IsSet returns true if OptTestWriteDatabase was set.
-func (o OptTestWriteDatabase) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptTestWriteDatabase) Reset() {
-	var v TestWriteDatabase
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptTestWriteDatabase) SetTo(v TestWriteDatabase) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptTestWriteDatabase) Get() (v TestWriteDatabase, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptTestWriteDatabase) Or(d TestWriteDatabase) TestWriteDatabase {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptTestWriteTags returns new OptTestWriteTags with value set to v.
-func NewOptTestWriteTags(v TestWriteTags) OptTestWriteTags {
-	return OptTestWriteTags{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptTestWriteTags is optional TestWriteTags.
-type OptTestWriteTags struct {
-	Value TestWriteTags
-	Set   bool
-}
-
-// IsSet returns true if OptTestWriteTags was set.
-func (o OptTestWriteTags) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptTestWriteTags) Reset() {
-	var v TestWriteTags
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptTestWriteTags) SetTo(v TestWriteTags) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptTestWriteTags) Get() (v TestWriteTags, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptTestWriteTags) Or(d TestWriteTags) TestWriteTags {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptTestWriteWorkload returns new OptTestWriteWorkload with value set to v.
-func NewOptTestWriteWorkload(v TestWriteWorkload) OptTestWriteWorkload {
-	return OptTestWriteWorkload{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptTestWriteWorkload is optional TestWriteWorkload.
-type OptTestWriteWorkload struct {
-	Value TestWriteWorkload
-	Set   bool
-}
-
-// IsSet returns true if OptTestWriteWorkload was set.
-func (o OptTestWriteWorkload) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptTestWriteWorkload) Reset() {
-	var v TestWriteWorkload
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptTestWriteWorkload) SetTo(v TestWriteWorkload) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptTestWriteWorkload) Get() (v TestWriteWorkload, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptTestWriteWorkload) Or(d TestWriteWorkload) TestWriteWorkload {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -22707,52 +17641,6 @@ func (o OptTopologyPreview) Or(d TopologyPreview) TopologyPreview {
 	return d
 }
 
-// NewOptTopologyRole returns new OptTopologyRole with value set to v.
-func NewOptTopologyRole(v TopologyRole) OptTopologyRole {
-	return OptTopologyRole{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptTopologyRole is optional TopologyRole.
-type OptTopologyRole struct {
-	Value TopologyRole
-	Set   bool
-}
-
-// IsSet returns true if OptTopologyRole was set.
-func (o OptTopologyRole) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptTopologyRole) Reset() {
-	var v TopologyRole
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptTopologyRole) SetTo(v TopologyRole) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptTopologyRole) Get() (v TopologyRole, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptTopologyRole) Or(d TopologyRole) TopologyRole {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
 // NewOptTopologyShape returns new OptTopologyShape with value set to v.
 func NewOptTopologyShape(v TopologyShape) OptTopologyShape {
 	return OptTopologyShape{
@@ -22793,6 +17681,52 @@ func (o OptTopologyShape) Get() (v TopologyShape, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptTopologyShape) Or(d TopologyShape) TopologyShape {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptTraceSourcePosition returns new OptTraceSourcePosition with value set to v.
+func NewOptTraceSourcePosition(v TraceSourcePosition) OptTraceSourcePosition {
+	return OptTraceSourcePosition{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptTraceSourcePosition is optional TraceSourcePosition.
+type OptTraceSourcePosition struct {
+	Value TraceSourcePosition
+	Set   bool
+}
+
+// IsSet returns true if OptTraceSourcePosition was set.
+func (o OptTraceSourcePosition) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptTraceSourcePosition) Reset() {
+	var v TraceSourcePosition
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptTraceSourcePosition) SetTo(v TraceSourcePosition) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptTraceSourcePosition) Get() (v TraceSourcePosition, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptTraceSourcePosition) Or(d TraceSourcePosition) TraceSourcePosition {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -23351,98 +18285,6 @@ func (o OptWebhookLastDeliveryStatus) Or(d WebhookLastDeliveryStatus) WebhookLas
 	return d
 }
 
-// NewOptWorkload returns new OptWorkload with value set to v.
-func NewOptWorkload(v Workload) OptWorkload {
-	return OptWorkload{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptWorkload is optional Workload.
-type OptWorkload struct {
-	Value Workload
-	Set   bool
-}
-
-// IsSet returns true if OptWorkload was set.
-func (o OptWorkload) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptWorkload) Reset() {
-	var v Workload
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptWorkload) SetTo(v Workload) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptWorkload) Get() (v Workload, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptWorkload) Or(d Workload) Workload {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptWorkloadPatchTags returns new OptWorkloadPatchTags with value set to v.
-func NewOptWorkloadPatchTags(v WorkloadPatchTags) OptWorkloadPatchTags {
-	return OptWorkloadPatchTags{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptWorkloadPatchTags is optional WorkloadPatchTags.
-type OptWorkloadPatchTags struct {
-	Value WorkloadPatchTags
-	Set   bool
-}
-
-// IsSet returns true if OptWorkloadPatchTags was set.
-func (o OptWorkloadPatchTags) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptWorkloadPatchTags) Reset() {
-	var v WorkloadPatchTags
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptWorkloadPatchTags) SetTo(v WorkloadPatchTags) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptWorkloadPatchTags) Get() (v WorkloadPatchTags, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptWorkloadPatchTags) Or(d WorkloadPatchTags) WorkloadPatchTags {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
 // NewOptWorkloadSpec returns new OptWorkloadSpec with value set to v.
 func NewOptWorkloadSpec(v WorkloadSpec) OptWorkloadSpec {
 	return OptWorkloadSpec{
@@ -23483,98 +18325,6 @@ func (o OptWorkloadSpec) Get() (v WorkloadSpec, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptWorkloadSpec) Or(d WorkloadSpec) WorkloadSpec {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptWorkloadTags returns new OptWorkloadTags with value set to v.
-func NewOptWorkloadTags(v WorkloadTags) OptWorkloadTags {
-	return OptWorkloadTags{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptWorkloadTags is optional WorkloadTags.
-type OptWorkloadTags struct {
-	Value WorkloadTags
-	Set   bool
-}
-
-// IsSet returns true if OptWorkloadTags was set.
-func (o OptWorkloadTags) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptWorkloadTags) Reset() {
-	var v WorkloadTags
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptWorkloadTags) SetTo(v WorkloadTags) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptWorkloadTags) Get() (v WorkloadTags, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptWorkloadTags) Or(d WorkloadTags) WorkloadTags {
-	if v, ok := o.Get(); ok {
-		return v
-	}
-	return d
-}
-
-// NewOptWorkloadWriteTags returns new OptWorkloadWriteTags with value set to v.
-func NewOptWorkloadWriteTags(v WorkloadWriteTags) OptWorkloadWriteTags {
-	return OptWorkloadWriteTags{
-		Value: v,
-		Set:   true,
-	}
-}
-
-// OptWorkloadWriteTags is optional WorkloadWriteTags.
-type OptWorkloadWriteTags struct {
-	Value WorkloadWriteTags
-	Set   bool
-}
-
-// IsSet returns true if OptWorkloadWriteTags was set.
-func (o OptWorkloadWriteTags) IsSet() bool { return o.Set }
-
-// Reset unsets value.
-func (o *OptWorkloadWriteTags) Reset() {
-	var v WorkloadWriteTags
-	o.Value = v
-	o.Set = false
-}
-
-// SetTo sets value to v.
-func (o *OptWorkloadWriteTags) SetTo(v WorkloadWriteTags) {
-	o.Set = true
-	o.Value = v
-}
-
-// Get returns value and boolean that denotes whether value was set.
-func (o OptWorkloadWriteTags) Get() (v WorkloadWriteTags, ok bool) {
-	if !o.Set {
-		return v, false
-	}
-	return o.Value, true
-}
-
-// Or returns value if set, or given parameter if does not.
-func (o OptWorkloadWriteTags) Or(d WorkloadWriteTags) WorkloadWriteTags {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -23731,6 +18481,55 @@ func (s *PackAlertLevel) UnmarshalText(data []byte) error {
 	default:
 		return errors.Errorf("invalid value: %q", data)
 	}
+}
+
+// A borrowed machine has fewer vCPUs than the nominal class of its role.
+// Ref: #/components/schemas/PackCPUShortfall
+type PackCPUShortfall struct {
+	Role        string `json:"role"`
+	Machine     string `json:"machine"`
+	ActualVcpu  int    `json:"actual_vcpu"`
+	NominalVcpu int    `json:"nominal_vcpu"`
+}
+
+// GetRole returns the value of Role.
+func (s *PackCPUShortfall) GetRole() string {
+	return s.Role
+}
+
+// GetMachine returns the value of Machine.
+func (s *PackCPUShortfall) GetMachine() string {
+	return s.Machine
+}
+
+// GetActualVcpu returns the value of ActualVcpu.
+func (s *PackCPUShortfall) GetActualVcpu() int {
+	return s.ActualVcpu
+}
+
+// GetNominalVcpu returns the value of NominalVcpu.
+func (s *PackCPUShortfall) GetNominalVcpu() int {
+	return s.NominalVcpu
+}
+
+// SetRole sets the value of Role.
+func (s *PackCPUShortfall) SetRole(val string) {
+	s.Role = val
+}
+
+// SetMachine sets the value of Machine.
+func (s *PackCPUShortfall) SetMachine(val string) {
+	s.Machine = val
+}
+
+// SetActualVcpu sets the value of ActualVcpu.
+func (s *PackCPUShortfall) SetActualVcpu(val int) {
+	s.ActualVcpu = val
+}
+
+// SetNominalVcpu sets the value of NominalVcpu.
+func (s *PackCPUShortfall) SetNominalVcpu(val int) {
+	s.NominalVcpu = val
 }
 
 // A machine's calibration (design §10.2). The index is 100 × cpu_mt / the reference platform's
@@ -25192,7 +19991,10 @@ type PackMatrixCell struct {
 	Inputs        PackMatrixCellInputs `json:"inputs"`
 	Test          OptString            `json:"test"`
 	ClosureSHA256 OptString            `json:"closure_sha256"`
-	RunID         OptUUID              `json:"run_id"`
+	// Planned step time in a successful preview.
+	ExpectedMs OptInt64           `json:"expected_ms"`
+	Warnings   []PackCPUShortfall `json:"warnings"`
+	RunID      OptUUID            `json:"run_id"`
 	// Machine-readable reason the cell cannot start.
 	Refusal OptString `json:"refusal"`
 }
@@ -25220,6 +20022,16 @@ func (s *PackMatrixCell) GetTest() OptString {
 // GetClosureSHA256 returns the value of ClosureSHA256.
 func (s *PackMatrixCell) GetClosureSHA256() OptString {
 	return s.ClosureSHA256
+}
+
+// GetExpectedMs returns the value of ExpectedMs.
+func (s *PackMatrixCell) GetExpectedMs() OptInt64 {
+	return s.ExpectedMs
+}
+
+// GetWarnings returns the value of Warnings.
+func (s *PackMatrixCell) GetWarnings() []PackCPUShortfall {
+	return s.Warnings
 }
 
 // GetRunID returns the value of RunID.
@@ -25257,6 +20069,16 @@ func (s *PackMatrixCell) SetClosureSHA256(val OptString) {
 	s.ClosureSHA256 = val
 }
 
+// SetExpectedMs sets the value of ExpectedMs.
+func (s *PackMatrixCell) SetExpectedMs(val OptInt64) {
+	s.ExpectedMs = val
+}
+
+// SetWarnings sets the value of Warnings.
+func (s *PackMatrixCell) SetWarnings(val []PackCPUShortfall) {
+	s.Warnings = val
+}
+
 // SetRunID sets the value of RunID.
 func (s *PackMatrixCell) SetRunID(val OptUUID) {
 	s.RunID = val
@@ -25276,6 +20098,35 @@ func (s *PackMatrixCellInputs) init() PackMatrixCellInputs {
 		*s = m
 	}
 	return m
+}
+
+// Ref: #/components/schemas/PackMatrixLaunch
+type PackMatrixLaunch struct {
+	// Nonnegative duration for all cells, e.g. 2h. Omit or set to 0s to release stands.
+	Keep OptString `json:"keep"`
+	// Include cells in the tenant rating. Omit to use the tenant default. Does not publish cells
+	// globally.
+	RatingTenant OptBool `json:"rating_tenant"`
+}
+
+// GetKeep returns the value of Keep.
+func (s *PackMatrixLaunch) GetKeep() OptString {
+	return s.Keep
+}
+
+// GetRatingTenant returns the value of RatingTenant.
+func (s *PackMatrixLaunch) GetRatingTenant() OptBool {
+	return s.RatingTenant
+}
+
+// SetKeep sets the value of Keep.
+func (s *PackMatrixLaunch) SetKeep(val OptString) {
+	s.Keep = val
+}
+
+// SetRatingTenant sets the value of RatingTenant.
+func (s *PackMatrixLaunch) SetRatingTenant(val OptBool) {
+	s.RatingTenant = val
 }
 
 // Ref: #/components/schemas/PackMatrixRun
@@ -25335,6 +20186,112 @@ func (s *PackMatrixRun) SetCells(val []PackMatrixCell) {
 // SetCreatedAt sets the value of CreatedAt.
 func (s *PackMatrixRun) SetCreatedAt(val time.Time) {
 	s.CreatedAt = val
+}
+
+// Ref: #/components/schemas/PackMatrixRunSummary
+type PackMatrixRunSummary struct {
+	PreviousID OptUUID                         `json:"previous_id"`
+	Cells      []PackMatrixRunSummaryCellsItem `json:"cells"`
+}
+
+// GetPreviousID returns the value of PreviousID.
+func (s *PackMatrixRunSummary) GetPreviousID() OptUUID {
+	return s.PreviousID
+}
+
+// GetCells returns the value of Cells.
+func (s *PackMatrixRunSummary) GetCells() []PackMatrixRunSummaryCellsItem {
+	return s.Cells
+}
+
+// SetPreviousID sets the value of PreviousID.
+func (s *PackMatrixRunSummary) SetPreviousID(val OptUUID) {
+	s.PreviousID = val
+}
+
+// SetCells sets the value of Cells.
+func (s *PackMatrixRunSummary) SetCells(val []PackMatrixRunSummaryCellsItem) {
+	s.Cells = val
+}
+
+type PackMatrixRunSummaryCellsItem struct {
+	Index         int       `json:"index"`
+	RunID         uuid.UUID `json:"run_id"`
+	PreviousRunID uuid.UUID `json:"previous_run_id"`
+	Better        int       `json:"better"`
+	Worse         int       `json:"worse"`
+	Same          int       `json:"same"`
+	Missing       int       `json:"missing"`
+}
+
+// GetIndex returns the value of Index.
+func (s *PackMatrixRunSummaryCellsItem) GetIndex() int {
+	return s.Index
+}
+
+// GetRunID returns the value of RunID.
+func (s *PackMatrixRunSummaryCellsItem) GetRunID() uuid.UUID {
+	return s.RunID
+}
+
+// GetPreviousRunID returns the value of PreviousRunID.
+func (s *PackMatrixRunSummaryCellsItem) GetPreviousRunID() uuid.UUID {
+	return s.PreviousRunID
+}
+
+// GetBetter returns the value of Better.
+func (s *PackMatrixRunSummaryCellsItem) GetBetter() int {
+	return s.Better
+}
+
+// GetWorse returns the value of Worse.
+func (s *PackMatrixRunSummaryCellsItem) GetWorse() int {
+	return s.Worse
+}
+
+// GetSame returns the value of Same.
+func (s *PackMatrixRunSummaryCellsItem) GetSame() int {
+	return s.Same
+}
+
+// GetMissing returns the value of Missing.
+func (s *PackMatrixRunSummaryCellsItem) GetMissing() int {
+	return s.Missing
+}
+
+// SetIndex sets the value of Index.
+func (s *PackMatrixRunSummaryCellsItem) SetIndex(val int) {
+	s.Index = val
+}
+
+// SetRunID sets the value of RunID.
+func (s *PackMatrixRunSummaryCellsItem) SetRunID(val uuid.UUID) {
+	s.RunID = val
+}
+
+// SetPreviousRunID sets the value of PreviousRunID.
+func (s *PackMatrixRunSummaryCellsItem) SetPreviousRunID(val uuid.UUID) {
+	s.PreviousRunID = val
+}
+
+// SetBetter sets the value of Better.
+func (s *PackMatrixRunSummaryCellsItem) SetBetter(val int) {
+	s.Better = val
+}
+
+// SetWorse sets the value of Worse.
+func (s *PackMatrixRunSummaryCellsItem) SetWorse(val int) {
+	s.Worse = val
+}
+
+// SetSame sets the value of Same.
+func (s *PackMatrixRunSummaryCellsItem) SetSame(val int) {
+	s.Same = val
+}
+
+// SetMissing sets the value of Missing.
+func (s *PackMatrixRunSummaryCellsItem) SetMissing(val int) {
+	s.Missing = val
 }
 
 // Ref: #/components/schemas/PackMeasure
@@ -28770,6 +23727,136 @@ func (s *PackRunResults) SetItems(val []PackRunResultRow) {
 	s.Items = val
 }
 
+// Safe fields from the snapshot taken when the package run was queued.
+// Ref: #/components/schemas/PackRunSpec
+type PackRunSpec struct {
+	Inputs   PackRunSpecInputs    `json:"inputs"`
+	Topology OptPackRunTopology   `json:"topology"`
+	Stands   OptPackRunSpecStands `json:"stands"`
+	// Resource keys only; no endpoints or secrets.
+	ExternalResources []string `json:"external_resources"`
+}
+
+// GetInputs returns the value of Inputs.
+func (s *PackRunSpec) GetInputs() PackRunSpecInputs {
+	return s.Inputs
+}
+
+// GetTopology returns the value of Topology.
+func (s *PackRunSpec) GetTopology() OptPackRunTopology {
+	return s.Topology
+}
+
+// GetStands returns the value of Stands.
+func (s *PackRunSpec) GetStands() OptPackRunSpecStands {
+	return s.Stands
+}
+
+// GetExternalResources returns the value of ExternalResources.
+func (s *PackRunSpec) GetExternalResources() []string {
+	return s.ExternalResources
+}
+
+// SetInputs sets the value of Inputs.
+func (s *PackRunSpec) SetInputs(val PackRunSpecInputs) {
+	s.Inputs = val
+}
+
+// SetTopology sets the value of Topology.
+func (s *PackRunSpec) SetTopology(val OptPackRunTopology) {
+	s.Topology = val
+}
+
+// SetStands sets the value of Stands.
+func (s *PackRunSpec) SetStands(val OptPackRunSpecStands) {
+	s.Stands = val
+}
+
+// SetExternalResources sets the value of ExternalResources.
+func (s *PackRunSpec) SetExternalResources(val []string) {
+	s.ExternalResources = val
+}
+
+type PackRunSpecInputs map[string]string
+
+func (s *PackRunSpecInputs) init() PackRunSpecInputs {
+	m := *s
+	if m == nil {
+		m = map[string]string{}
+		*s = m
+	}
+	return m
+}
+
+type PackRunSpecStands map[string]PackRunSpecStandsItem
+
+func (s *PackRunSpecStands) init() PackRunSpecStands {
+	m := *s
+	if m == nil {
+		m = map[string]PackRunSpecStandsItem{}
+		*s = m
+	}
+	return m
+}
+
+type PackRunSpecStandsItem struct {
+	Stand    string                         `json:"stand"`
+	Machines []string                       `json:"machines"`
+	Select   OptPackRunSpecStandsItemSelect `json:"select"`
+	Reuse    OptBool                        `json:"reuse"`
+}
+
+// GetStand returns the value of Stand.
+func (s *PackRunSpecStandsItem) GetStand() string {
+	return s.Stand
+}
+
+// GetMachines returns the value of Machines.
+func (s *PackRunSpecStandsItem) GetMachines() []string {
+	return s.Machines
+}
+
+// GetSelect returns the value of Select.
+func (s *PackRunSpecStandsItem) GetSelect() OptPackRunSpecStandsItemSelect {
+	return s.Select
+}
+
+// GetReuse returns the value of Reuse.
+func (s *PackRunSpecStandsItem) GetReuse() OptBool {
+	return s.Reuse
+}
+
+// SetStand sets the value of Stand.
+func (s *PackRunSpecStandsItem) SetStand(val string) {
+	s.Stand = val
+}
+
+// SetMachines sets the value of Machines.
+func (s *PackRunSpecStandsItem) SetMachines(val []string) {
+	s.Machines = val
+}
+
+// SetSelect sets the value of Select.
+func (s *PackRunSpecStandsItem) SetSelect(val OptPackRunSpecStandsItemSelect) {
+	s.Select = val
+}
+
+// SetReuse sets the value of Reuse.
+func (s *PackRunSpecStandsItem) SetReuse(val OptBool) {
+	s.Reuse = val
+}
+
+type PackRunSpecStandsItemSelect map[string]string
+
+func (s *PackRunSpecStandsItemSelect) init() PackRunSpecStandsItemSelect {
+	m := *s
+	if m == nil {
+		m = map[string]string{}
+		*s = m
+	}
+	return m
+}
+
 // Ref: #/components/schemas/PackRunStepWindow
 type PackRunStepWindow struct {
 	Key        string      `json:"key"`
@@ -29085,7 +24172,7 @@ type PackRunTopology struct {
 	Services  []string                   `json:"services"`
 	Resources []string                   `json:"resources"`
 	Links     []PackRunTopologyLinksItem `json:"links"`
-	Warnings  []string                   `json:"warnings"`
+	Warnings  []PackCPUShortfall         `json:"warnings"`
 }
 
 // GetRoles returns the value of Roles.
@@ -29109,7 +24196,7 @@ func (s *PackRunTopology) GetLinks() []PackRunTopologyLinksItem {
 }
 
 // GetWarnings returns the value of Warnings.
-func (s *PackRunTopology) GetWarnings() []string {
+func (s *PackRunTopology) GetWarnings() []PackCPUShortfall {
 	return s.Warnings
 }
 
@@ -29134,7 +24221,7 @@ func (s *PackRunTopology) SetLinks(val []PackRunTopologyLinksItem) {
 }
 
 // SetWarnings sets the value of Warnings.
-func (s *PackRunTopology) SetWarnings(val []string) {
+func (s *PackRunTopology) SetWarnings(val []PackCPUShortfall) {
 	s.Warnings = val
 }
 
@@ -29960,7 +25047,7 @@ func (s *PatchMemberReq) SetRole(val TenantRole) {
 }
 
 type PatchShareReq struct {
-	// Go duration from now; `0s` = never expires.
+	// Duration from now.
 	TTL   OptString     `json:"ttl"`
 	Scope OptShareScope `json:"scope"`
 	// Report title shown on the public page.
@@ -31497,10 +26584,12 @@ func (s *QueryRunMetricsRawOK) init() QueryRunMetricsRawOK {
 }
 
 type QueryRunMetricsRawReq struct {
-	Query string    `json:"query"`
-	Start time.Time `json:"start"`
-	End   time.Time `json:"end"`
-	Step  OptString `json:"step"`
+	Query string `json:"query"`
+	// Defaults to the run's start.
+	Start OptDateTime `json:"start"`
+	// Defaults to the run's observed end or the current time.
+	End  OptDateTime `json:"end"`
+	Step OptString   `json:"step"`
 }
 
 // GetQuery returns the value of Query.
@@ -31509,12 +26598,12 @@ func (s *QueryRunMetricsRawReq) GetQuery() string {
 }
 
 // GetStart returns the value of Start.
-func (s *QueryRunMetricsRawReq) GetStart() time.Time {
+func (s *QueryRunMetricsRawReq) GetStart() OptDateTime {
 	return s.Start
 }
 
 // GetEnd returns the value of End.
-func (s *QueryRunMetricsRawReq) GetEnd() time.Time {
+func (s *QueryRunMetricsRawReq) GetEnd() OptDateTime {
 	return s.End
 }
 
@@ -31529,12 +26618,12 @@ func (s *QueryRunMetricsRawReq) SetQuery(val string) {
 }
 
 // SetStart sets the value of Start.
-func (s *QueryRunMetricsRawReq) SetStart(val time.Time) {
+func (s *QueryRunMetricsRawReq) SetStart(val OptDateTime) {
 	s.Start = val
 }
 
 // SetEnd sets the value of End.
-func (s *QueryRunMetricsRawReq) SetEnd(val time.Time) {
+func (s *QueryRunMetricsRawReq) SetEnd(val OptDateTime) {
 	s.End = val
 }
 
@@ -32570,131 +27659,10 @@ func (s *RenderSchemaValueReq) SetTemplate(val OptString) {
 	s.Template = val
 }
 
-// What drove a role's minimum hardware; its numbers are in reason_params.
-// Ref: #/components/schemas/RequirementReason
-type RequirementReason string
-
-const (
-	RequirementReasonEngineBaseline RequirementReason = "engine_baseline"
-	RequirementReasonWalArchive     RequirementReason = "wal_archive"
-	RequirementReasonSharedBuffers  RequirementReason = "shared_buffers"
-	RequirementReasonProxy          RequirementReason = "proxy"
-	RequirementReasonEtcd           RequirementReason = "etcd"
-	RequirementReasonImageBaseline  RequirementReason = "image_baseline"
-	RequirementReasonCPUBound       RequirementReason = "cpu_bound"
-	RequirementReasonMemtx          RequirementReason = "memtx"
-	RequirementReasonPdisks         RequirementReason = "pdisks"
-	RequirementReasonRunnerLoad     RequirementReason = "runner_load"
-)
-
-// AllValues returns all RequirementReason values.
-func (RequirementReason) AllValues() []RequirementReason {
-	return []RequirementReason{
-		RequirementReasonEngineBaseline,
-		RequirementReasonWalArchive,
-		RequirementReasonSharedBuffers,
-		RequirementReasonProxy,
-		RequirementReasonEtcd,
-		RequirementReasonImageBaseline,
-		RequirementReasonCPUBound,
-		RequirementReasonMemtx,
-		RequirementReasonPdisks,
-		RequirementReasonRunnerLoad,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s RequirementReason) MarshalText() ([]byte, error) {
-	switch s {
-	case RequirementReasonEngineBaseline:
-		return []byte(s), nil
-	case RequirementReasonWalArchive:
-		return []byte(s), nil
-	case RequirementReasonSharedBuffers:
-		return []byte(s), nil
-	case RequirementReasonProxy:
-		return []byte(s), nil
-	case RequirementReasonEtcd:
-		return []byte(s), nil
-	case RequirementReasonImageBaseline:
-		return []byte(s), nil
-	case RequirementReasonCPUBound:
-		return []byte(s), nil
-	case RequirementReasonMemtx:
-		return []byte(s), nil
-	case RequirementReasonPdisks:
-		return []byte(s), nil
-	case RequirementReasonRunnerLoad:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *RequirementReason) UnmarshalText(data []byte) error {
-	switch RequirementReason(data) {
-	case RequirementReasonEngineBaseline:
-		*s = RequirementReasonEngineBaseline
-		return nil
-	case RequirementReasonWalArchive:
-		*s = RequirementReasonWalArchive
-		return nil
-	case RequirementReasonSharedBuffers:
-		*s = RequirementReasonSharedBuffers
-		return nil
-	case RequirementReasonProxy:
-		*s = RequirementReasonProxy
-		return nil
-	case RequirementReasonEtcd:
-		*s = RequirementReasonEtcd
-		return nil
-	case RequirementReasonImageBaseline:
-		*s = RequirementReasonImageBaseline
-		return nil
-	case RequirementReasonCPUBound:
-		*s = RequirementReasonCPUBound
-		return nil
-	case RequirementReasonMemtx:
-		*s = RequirementReasonMemtx
-		return nil
-	case RequirementReasonPdisks:
-		*s = RequirementReasonPdisks
-		return nil
-	case RequirementReasonRunnerLoad:
-		*s = RequirementReasonRunnerLoad
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-// Minimal hardware per role, computed by the server.
-// Ref: #/components/schemas/Requirements
-type Requirements map[string]RoleRequirement
-
-func (s *Requirements) init() Requirements {
-	m := *s
-	if m == nil {
-		m = map[string]RoleRequirement{}
-		*s = m
-	}
-	return m
-}
-
-// Merged schema.
 type RerunRunReq struct {
 	Name OptString `json:"name"`
-	// Required when the test has no default.
-	ProviderProfileID OptUUID              `json:"provider_profile_id"`
-	Sizes             OptRoleSizes         `json:"sizes"`
-	Keep              OptString            `json:"keep"`
-	Rating            OptRatingFlags       `json:"rating"`
-	Labels            OptRerunRunReqLabels `json:"labels"`
-	Notes             OptString            `json:"notes"`
-	// Continue on the kept stand of this run from the failed segment. Degrades to a plain rerun when the
-	// stand is gone; the run's `notes` say so.
-	Resume OptBool `json:"resume"`
+	// Nonnegative stand retention. Omit for the original value; empty or 0s releases the stand.
+	Keep OptString `json:"keep"`
 }
 
 // GetName returns the value of Name.
@@ -32702,39 +27670,9 @@ func (s *RerunRunReq) GetName() OptString {
 	return s.Name
 }
 
-// GetProviderProfileID returns the value of ProviderProfileID.
-func (s *RerunRunReq) GetProviderProfileID() OptUUID {
-	return s.ProviderProfileID
-}
-
-// GetSizes returns the value of Sizes.
-func (s *RerunRunReq) GetSizes() OptRoleSizes {
-	return s.Sizes
-}
-
 // GetKeep returns the value of Keep.
 func (s *RerunRunReq) GetKeep() OptString {
 	return s.Keep
-}
-
-// GetRating returns the value of Rating.
-func (s *RerunRunReq) GetRating() OptRatingFlags {
-	return s.Rating
-}
-
-// GetLabels returns the value of Labels.
-func (s *RerunRunReq) GetLabels() OptRerunRunReqLabels {
-	return s.Labels
-}
-
-// GetNotes returns the value of Notes.
-func (s *RerunRunReq) GetNotes() OptString {
-	return s.Notes
-}
-
-// GetResume returns the value of Resume.
-func (s *RerunRunReq) GetResume() OptBool {
-	return s.Resume
 }
 
 // SetName sets the value of Name.
@@ -32742,50 +27680,9 @@ func (s *RerunRunReq) SetName(val OptString) {
 	s.Name = val
 }
 
-// SetProviderProfileID sets the value of ProviderProfileID.
-func (s *RerunRunReq) SetProviderProfileID(val OptUUID) {
-	s.ProviderProfileID = val
-}
-
-// SetSizes sets the value of Sizes.
-func (s *RerunRunReq) SetSizes(val OptRoleSizes) {
-	s.Sizes = val
-}
-
 // SetKeep sets the value of Keep.
 func (s *RerunRunReq) SetKeep(val OptString) {
 	s.Keep = val
-}
-
-// SetRating sets the value of Rating.
-func (s *RerunRunReq) SetRating(val OptRatingFlags) {
-	s.Rating = val
-}
-
-// SetLabels sets the value of Labels.
-func (s *RerunRunReq) SetLabels(val OptRerunRunReqLabels) {
-	s.Labels = val
-}
-
-// SetNotes sets the value of Notes.
-func (s *RerunRunReq) SetNotes(val OptString) {
-	s.Notes = val
-}
-
-// SetResume sets the value of Resume.
-func (s *RerunRunReq) SetResume(val OptBool) {
-	s.Resume = val
-}
-
-type RerunRunReqLabels map[string]string
-
-func (s *RerunRunReqLabels) init() RerunRunReqLabels {
-	m := *s
-	if m == nil {
-		m = map[string]string{}
-		*s = m
-	}
-	return m
 }
 
 // A record of the run with what it owns and what it talks to — the run's topology, drawn from one
@@ -33019,78 +27916,6 @@ func (s *ResyncPipelinesReq) SetTenantSlug(val OptString) {
 	s.TenantSlug = val
 }
 
-// Ref: #/components/schemas/RoleRequirement
-type RoleRequirement struct {
-	CPU      OptInt               `json:"cpu"`
-	MemoryGB OptFloat64           `json:"memory_gb"`
-	DiskGB   OptFloat64           `json:"disk_gb"`
-	Reason   OptRequirementReason `json:"reason"`
-	// The numbers of the reason (engine, memtx_gb, pdisks, vus, load_workers, shared_buffers_gb).
-	ReasonParams OptRoleRequirementReasonParams `json:"reason_params"`
-}
-
-// GetCPU returns the value of CPU.
-func (s *RoleRequirement) GetCPU() OptInt {
-	return s.CPU
-}
-
-// GetMemoryGB returns the value of MemoryGB.
-func (s *RoleRequirement) GetMemoryGB() OptFloat64 {
-	return s.MemoryGB
-}
-
-// GetDiskGB returns the value of DiskGB.
-func (s *RoleRequirement) GetDiskGB() OptFloat64 {
-	return s.DiskGB
-}
-
-// GetReason returns the value of Reason.
-func (s *RoleRequirement) GetReason() OptRequirementReason {
-	return s.Reason
-}
-
-// GetReasonParams returns the value of ReasonParams.
-func (s *RoleRequirement) GetReasonParams() OptRoleRequirementReasonParams {
-	return s.ReasonParams
-}
-
-// SetCPU sets the value of CPU.
-func (s *RoleRequirement) SetCPU(val OptInt) {
-	s.CPU = val
-}
-
-// SetMemoryGB sets the value of MemoryGB.
-func (s *RoleRequirement) SetMemoryGB(val OptFloat64) {
-	s.MemoryGB = val
-}
-
-// SetDiskGB sets the value of DiskGB.
-func (s *RoleRequirement) SetDiskGB(val OptFloat64) {
-	s.DiskGB = val
-}
-
-// SetReason sets the value of Reason.
-func (s *RoleRequirement) SetReason(val OptRequirementReason) {
-	s.Reason = val
-}
-
-// SetReasonParams sets the value of ReasonParams.
-func (s *RoleRequirement) SetReasonParams(val OptRoleRequirementReasonParams) {
-	s.ReasonParams = val
-}
-
-// The numbers of the reason (engine, memtx_gb, pdisks, vus, load_workers, shared_buffers_gb).
-type RoleRequirementReasonParams map[string]string
-
-func (s *RoleRequirementReasonParams) init() RoleRequirementReasonParams {
-	m := *s
-	if m == nil {
-		m = map[string]string{}
-		*s = m
-	}
-	return m
-}
-
 // Size per role (`db`, `proxy`, `runner`, ...).
 // Ref: #/components/schemas/RoleSizes
 type RoleSizes map[string]RoleSizesItem
@@ -33180,9 +28005,10 @@ type Run struct {
 	Trigger      Trigger          `json:"trigger"`
 	TriggerRef   OptRunTriggerRef `json:"trigger_ref"`
 	// Source test (may be deleted later; snapshot remains).
-	TestRef  Ref           `json:"test_ref"`
-	Snapshot RunSnapshot   `json:"snapshot"`
-	Pack     OptPackRunPin `json:"pack"`
+	TestRef  Ref            `json:"test_ref"`
+	Snapshot RunSnapshot    `json:"snapshot"`
+	Pack     OptPackRunPin  `json:"pack"`
+	PackSpec OptPackRunSpec `json:"pack_spec"`
 	// The exact RunSpec handed to the pipeline (secrets are names only).
 	RunSpec OptBakedValue `json:"run_spec"`
 	Rating  RatingFlags   `json:"rating"`
@@ -33261,6 +28087,11 @@ func (s *Run) GetSnapshot() RunSnapshot {
 // GetPack returns the value of Pack.
 func (s *Run) GetPack() OptPackRunPin {
 	return s.Pack
+}
+
+// GetPackSpec returns the value of PackSpec.
+func (s *Run) GetPackSpec() OptPackRunSpec {
+	return s.PackSpec
 }
 
 // GetRunSpec returns the value of RunSpec.
@@ -33396,6 +28227,11 @@ func (s *Run) SetSnapshot(val RunSnapshot) {
 // SetPack sets the value of Pack.
 func (s *Run) SetPack(val OptPackRunPin) {
 	s.Pack = val
+}
+
+// SetPackSpec sets the value of PackSpec.
+func (s *Run) SetPackSpec(val OptPackRunSpec) {
+	s.PackSpec = val
 }
 
 // SetRunSpec sets the value of RunSpec.
@@ -33887,6 +28723,7 @@ const (
 	RunEventKindRunTimedOut      RunEventKind = "run-timed-out"
 	RunEventKindRunTerminated    RunEventKind = "run-terminated"
 	RunEventKindRunCancelled     RunEventKind = "run-cancelled"
+	RunEventKindActivityStarted  RunEventKind = "activity-started"
 	RunEventKindActivityFailed   RunEventKind = "activity-failed"
 	RunEventKindActivityTimedOut RunEventKind = "activity-timed-out"
 	RunEventKindPhaseStarted     RunEventKind = "phase.started"
@@ -33913,6 +28750,7 @@ func (RunEventKind) AllValues() []RunEventKind {
 		RunEventKindRunTimedOut,
 		RunEventKindRunTerminated,
 		RunEventKindRunCancelled,
+		RunEventKindActivityStarted,
 		RunEventKindActivityFailed,
 		RunEventKindActivityTimedOut,
 		RunEventKindPhaseStarted,
@@ -33945,6 +28783,8 @@ func (s RunEventKind) MarshalText() ([]byte, error) {
 	case RunEventKindRunTerminated:
 		return []byte(s), nil
 	case RunEventKindRunCancelled:
+		return []byte(s), nil
+	case RunEventKindActivityStarted:
 		return []byte(s), nil
 	case RunEventKindActivityFailed:
 		return []byte(s), nil
@@ -34001,6 +28841,9 @@ func (s *RunEventKind) UnmarshalText(data []byte) error {
 		return nil
 	case RunEventKindRunCancelled:
 		*s = RunEventKindRunCancelled
+		return nil
+	case RunEventKindActivityStarted:
+		*s = RunEventKindActivityStarted
 		return nil
 	case RunEventKindActivityFailed:
 		*s = RunEventKindActivityFailed
@@ -35114,8 +29957,9 @@ func (s *RunOverview) SetPendingActivity(val OptRunOverviewPendingActivity) {
 }
 
 type RunOverviewComponentsItem struct {
-	ID        string                                   `json:"id"`
-	Role      TopologyRole                             `json:"role"`
+	ID string `json:"id"`
+	// The role declared by the test.
+	Role      string                                   `json:"role"`
 	Engine    OptString                                `json:"engine"`
 	Image     OptString                                `json:"image"`
 	Machine   string                                   `json:"machine"`
@@ -35130,7 +29974,7 @@ func (s *RunOverviewComponentsItem) GetID() string {
 }
 
 // GetRole returns the value of Role.
-func (s *RunOverviewComponentsItem) GetRole() TopologyRole {
+func (s *RunOverviewComponentsItem) GetRole() string {
 	return s.Role
 }
 
@@ -35170,7 +30014,7 @@ func (s *RunOverviewComponentsItem) SetID(val string) {
 }
 
 // SetRole sets the value of Role.
-func (s *RunOverviewComponentsItem) SetRole(val TopologyRole) {
+func (s *RunOverviewComponentsItem) SetRole(val string) {
 	s.Role = val
 }
 
@@ -35357,8 +30201,9 @@ func (s *RunOverviewFlowsItem) SetPort(val OptInt) {
 }
 
 type RunOverviewMachinesItem struct {
-	Name               string                          `json:"name"`
-	Role               TopologyRole                    `json:"role"`
+	Name string `json:"name"`
+	// The role declared by the test.
+	Role               string                          `json:"role"`
 	Status             RunOverviewMachinesItemStatus   `json:"status"`
 	Presence           RunOverviewMachinesItemPresence `json:"presence"`
 	AgentID            OptString                       `json:"agent_id"`
@@ -35375,7 +30220,7 @@ func (s *RunOverviewMachinesItem) GetName() string {
 }
 
 // GetRole returns the value of Role.
-func (s *RunOverviewMachinesItem) GetRole() TopologyRole {
+func (s *RunOverviewMachinesItem) GetRole() string {
 	return s.Role
 }
 
@@ -35425,7 +30270,7 @@ func (s *RunOverviewMachinesItem) SetName(val string) {
 }
 
 // SetRole sets the value of Role.
-func (s *RunOverviewMachinesItem) SetRole(val TopologyRole) {
+func (s *RunOverviewMachinesItem) SetRole(val string) {
 	s.Role = val
 }
 
@@ -36122,10 +30967,6 @@ type RunQueue struct {
 	WaitingFor RunWaitReason `json:"waiting_for"`
 	// 1-based among the tenant's queued runs.
 	Position int `json:"position"`
-	// Cells of the suite running (suite_slot).
-	Live OptInt `json:"live"`
-	// Concurrency of the suite (suite_slot).
-	Limit OptInt `json:"limit"`
 	// Provider quota without room (quota).
 	Quota OptString `json:"quota"`
 	// Zone of a zonal quota.
@@ -36147,16 +30988,6 @@ func (s *RunQueue) GetWaitingFor() RunWaitReason {
 // GetPosition returns the value of Position.
 func (s *RunQueue) GetPosition() int {
 	return s.Position
-}
-
-// GetLive returns the value of Live.
-func (s *RunQueue) GetLive() OptInt {
-	return s.Live
-}
-
-// GetLimit returns the value of Limit.
-func (s *RunQueue) GetLimit() OptInt {
-	return s.Limit
 }
 
 // GetQuota returns the value of Quota.
@@ -36199,16 +31030,6 @@ func (s *RunQueue) SetPosition(val int) {
 	s.Position = val
 }
 
-// SetLive sets the value of Live.
-func (s *RunQueue) SetLive(val OptInt) {
-	s.Live = val
-}
-
-// SetLimit sets the value of Limit.
-func (s *RunQueue) SetLimit(val OptInt) {
-	s.Limit = val
-}
-
 // SetQuota sets the value of Quota.
 func (s *RunQueue) SetQuota(val OptString) {
 	s.Quota = val
@@ -36237,54 +31058,6 @@ func (s *RunQueue) SetUnit(val OptString) {
 // SetDetail sets the value of Detail.
 func (s *RunQueue) SetDetail(val OptString) {
 	s.Detail = val
-}
-
-// Ref: #/components/schemas/RunRef
-type RunRef struct {
-	ID        uuid.UUID      `json:"id"`
-	Name      OptString      `json:"name"`
-	Status    OptRunStatus   `json:"status"`
-	StartedAt OptNilDateTime `json:"started_at"`
-}
-
-// GetID returns the value of ID.
-func (s *RunRef) GetID() uuid.UUID {
-	return s.ID
-}
-
-// GetName returns the value of Name.
-func (s *RunRef) GetName() OptString {
-	return s.Name
-}
-
-// GetStatus returns the value of Status.
-func (s *RunRef) GetStatus() OptRunStatus {
-	return s.Status
-}
-
-// GetStartedAt returns the value of StartedAt.
-func (s *RunRef) GetStartedAt() OptNilDateTime {
-	return s.StartedAt
-}
-
-// SetID sets the value of ID.
-func (s *RunRef) SetID(val uuid.UUID) {
-	s.ID = val
-}
-
-// SetName sets the value of Name.
-func (s *RunRef) SetName(val OptString) {
-	s.Name = val
-}
-
-// SetStatus sets the value of Status.
-func (s *RunRef) SetStatus(val OptRunStatus) {
-	s.Status = val
-}
-
-// SetStartedAt sets the value of StartedAt.
-func (s *RunRef) SetStartedAt(val OptNilDateTime) {
-	s.StartedAt = val
 }
 
 // Typed result from the pipeline (`RunResult`).
@@ -37227,9 +32000,13 @@ func (s *RunSummaryHeadline) init() RunSummaryHeadline {
 
 // The current package step, only while the run is active.
 type RunSummaryPackStep struct {
-	Key        string     `json:"key"`
-	StartedAt  time.Time  `json:"started_at"`
-	ExpectedMs OptInt64   `json:"expected_ms"`
+	Key        string    `json:"key"`
+	StartedAt  time.Time `json:"started_at"`
+	ExpectedMs OptInt64  `json:"expected_ms"`
+	// Unix milliseconds of the step start shifted by completed pauses.
+	ActiveSinceMs OptInt64 `json:"active_since_ms"`
+	// Unix milliseconds of the current pause.
+	PausedAtMs OptInt64   `json:"paused_at_ms"`
 	Ratio      OptFloat64 `json:"ratio"`
 	Activities OptFloat64 `json:"activities"`
 }
@@ -37247,6 +32024,16 @@ func (s *RunSummaryPackStep) GetStartedAt() time.Time {
 // GetExpectedMs returns the value of ExpectedMs.
 func (s *RunSummaryPackStep) GetExpectedMs() OptInt64 {
 	return s.ExpectedMs
+}
+
+// GetActiveSinceMs returns the value of ActiveSinceMs.
+func (s *RunSummaryPackStep) GetActiveSinceMs() OptInt64 {
+	return s.ActiveSinceMs
+}
+
+// GetPausedAtMs returns the value of PausedAtMs.
+func (s *RunSummaryPackStep) GetPausedAtMs() OptInt64 {
+	return s.PausedAtMs
 }
 
 // GetRatio returns the value of Ratio.
@@ -37272,6 +32059,16 @@ func (s *RunSummaryPackStep) SetStartedAt(val time.Time) {
 // SetExpectedMs sets the value of ExpectedMs.
 func (s *RunSummaryPackStep) SetExpectedMs(val OptInt64) {
 	s.ExpectedMs = val
+}
+
+// SetActiveSinceMs sets the value of ActiveSinceMs.
+func (s *RunSummaryPackStep) SetActiveSinceMs(val OptInt64) {
+	s.ActiveSinceMs = val
+}
+
+// SetPausedAtMs sets the value of PausedAtMs.
+func (s *RunSummaryPackStep) SetPausedAtMs(val OptInt64) {
+	s.PausedAtMs = val
 }
 
 // SetRatio sets the value of Ratio.
@@ -37670,18 +32467,16 @@ func (s *RunTuningClientSettings) init() RunTuningClientSettings {
 	return m
 }
 
-// Pipelines — the tenant's pipelines are not pushed at this server's revision yet; suite_slot —
-// the suite runs as many cells as its concurrency; quota — a provider quota has no room;
-// quota_unknown — the quotas could not be read; provider — the provider profile is not ready;
-// suspended — a platform admin suspended the tenant; subnets — the provider profile's address
-// pool has no free block for the run's subnets (detail is the pool); stand_leased — a bound stand
-// is in use.
+// Pipelines — the tenant's pipelines are not pushed at this server's revision yet; quota — a
+// provider quota has no room; quota_unknown — the quotas could not be read; provider — the
+// provider profile is not ready; suspended — a platform admin suspended the tenant; subnets —
+// the provider profile's address pool has no free block for the run's subnets (detail is the pool);
+// stand_leased — a bound stand is in use.
 // Ref: #/components/schemas/RunWaitReason
 type RunWaitReason string
 
 const (
 	RunWaitReasonPipelines    RunWaitReason = "pipelines"
-	RunWaitReasonSuiteSlot    RunWaitReason = "suite_slot"
 	RunWaitReasonQuota        RunWaitReason = "quota"
 	RunWaitReasonQuotaUnknown RunWaitReason = "quota_unknown"
 	RunWaitReasonProvider     RunWaitReason = "provider"
@@ -37694,7 +32489,6 @@ const (
 func (RunWaitReason) AllValues() []RunWaitReason {
 	return []RunWaitReason{
 		RunWaitReasonPipelines,
-		RunWaitReasonSuiteSlot,
 		RunWaitReasonQuota,
 		RunWaitReasonQuotaUnknown,
 		RunWaitReasonProvider,
@@ -37708,8 +32502,6 @@ func (RunWaitReason) AllValues() []RunWaitReason {
 func (s RunWaitReason) MarshalText() ([]byte, error) {
 	switch s {
 	case RunWaitReasonPipelines:
-		return []byte(s), nil
-	case RunWaitReasonSuiteSlot:
 		return []byte(s), nil
 	case RunWaitReasonQuota:
 		return []byte(s), nil
@@ -37734,9 +32526,6 @@ func (s *RunWaitReason) UnmarshalText(data []byte) error {
 	case RunWaitReasonPipelines:
 		*s = RunWaitReasonPipelines
 		return nil
-	case RunWaitReasonSuiteSlot:
-		*s = RunWaitReasonSuiteSlot
-		return nil
 	case RunWaitReasonQuota:
 		*s = RunWaitReasonQuota
 		return nil
@@ -37760,58 +32549,20 @@ func (s *RunWaitReason) UnmarshalText(data []byte) error {
 	}
 }
 
-type SaveRunAsTestReq struct {
-	Name string `json:"name"`
-	// Also create a library Database with this name.
-	SaveDatabaseAs OptString `json:"save_database_as"`
-	// Also create a library Workload with this name.
-	SaveWorkloadAs OptString `json:"save_workload_as"`
-}
-
-// GetName returns the value of Name.
-func (s *SaveRunAsTestReq) GetName() string {
-	return s.Name
-}
-
-// GetSaveDatabaseAs returns the value of SaveDatabaseAs.
-func (s *SaveRunAsTestReq) GetSaveDatabaseAs() OptString {
-	return s.SaveDatabaseAs
-}
-
-// GetSaveWorkloadAs returns the value of SaveWorkloadAs.
-func (s *SaveRunAsTestReq) GetSaveWorkloadAs() OptString {
-	return s.SaveWorkloadAs
-}
-
-// SetName sets the value of Name.
-func (s *SaveRunAsTestReq) SetName(val string) {
-	s.Name = val
-}
-
-// SetSaveDatabaseAs sets the value of SaveDatabaseAs.
-func (s *SaveRunAsTestReq) SetSaveDatabaseAs(val OptString) {
-	s.SaveDatabaseAs = val
-}
-
-// SetSaveWorkloadAs sets the value of SaveWorkloadAs.
-func (s *SaveRunAsTestReq) SetSaveWorkloadAs(val OptString) {
-	s.SaveWorkloadAs = val
-}
-
 // Ref: #/components/schemas/Schedule
 type Schedule struct {
-	ID        uuid.UUID          `json:"id"`
-	Name      string             `json:"name"`
-	Target    ScheduleTarget     `json:"target"`
-	Cron      string             `json:"cron"`
-	Timezone  string             `json:"timezone"`
-	Enabled   bool               `json:"enabled"`
-	Overrides OptLaunchOverrides `json:"overrides"`
-	NextRunAt OptNilDateTime     `json:"next_run_at"`
-	LastRun   OptScheduleRunRef  `json:"last_run"`
-	Author    OptUserRef         `json:"author"`
-	CreatedAt time.Time          `json:"created_at"`
-	UpdatedAt OptDateTime        `json:"updated_at"`
+	ID        uuid.UUID            `json:"id"`
+	Name      string               `json:"name"`
+	Target    ScheduleTarget       `json:"target"`
+	Cron      string               `json:"cron"`
+	Timezone  string               `json:"timezone"`
+	Enabled   bool                 `json:"enabled"`
+	Overrides OptScheduleOverrides `json:"overrides"`
+	NextRunAt OptNilDateTime       `json:"next_run_at"`
+	LastRun   OptScheduleRunRef    `json:"last_run"`
+	Author    OptUserRef           `json:"author"`
+	CreatedAt time.Time            `json:"created_at"`
+	UpdatedAt OptDateTime          `json:"updated_at"`
 }
 
 // GetID returns the value of ID.
@@ -37845,7 +32596,7 @@ func (s *Schedule) GetEnabled() bool {
 }
 
 // GetOverrides returns the value of Overrides.
-func (s *Schedule) GetOverrides() OptLaunchOverrides {
+func (s *Schedule) GetOverrides() OptScheduleOverrides {
 	return s.Overrides
 }
 
@@ -37905,7 +32656,7 @@ func (s *Schedule) SetEnabled(val bool) {
 }
 
 // SetOverrides sets the value of Overrides.
-func (s *Schedule) SetOverrides(val OptLaunchOverrides) {
+func (s *Schedule) SetOverrides(val OptScheduleOverrides) {
 	s.Overrides = val
 }
 
@@ -37934,14 +32685,51 @@ func (s *Schedule) SetUpdatedAt(val OptDateTime) {
 	s.UpdatedAt = val
 }
 
+// Ref: #/components/schemas/ScheduleOverrides
+type ScheduleOverrides struct {
+	Name              OptString `json:"name"`
+	ProviderProfileID OptUUID   `json:"provider_profile_id"`
+	Keep              OptString `json:"keep"`
+}
+
+// GetName returns the value of Name.
+func (s *ScheduleOverrides) GetName() OptString {
+	return s.Name
+}
+
+// GetProviderProfileID returns the value of ProviderProfileID.
+func (s *ScheduleOverrides) GetProviderProfileID() OptUUID {
+	return s.ProviderProfileID
+}
+
+// GetKeep returns the value of Keep.
+func (s *ScheduleOverrides) GetKeep() OptString {
+	return s.Keep
+}
+
+// SetName sets the value of Name.
+func (s *ScheduleOverrides) SetName(val OptString) {
+	s.Name = val
+}
+
+// SetProviderProfileID sets the value of ProviderProfileID.
+func (s *ScheduleOverrides) SetProviderProfileID(val OptUUID) {
+	s.ProviderProfileID = val
+}
+
+// SetKeep sets the value of Keep.
+func (s *ScheduleOverrides) SetKeep(val OptString) {
+	s.Keep = val
+}
+
 // Ref: #/components/schemas/SchedulePatch
 type SchedulePatch struct {
-	Name      OptString          `json:"name"`
-	Target    OptScheduleTarget  `json:"target"`
-	Cron      OptString          `json:"cron"`
-	Timezone  OptString          `json:"timezone"`
-	Enabled   OptBool            `json:"enabled"`
-	Overrides OptLaunchOverrides `json:"overrides"`
+	Name      OptString            `json:"name"`
+	Target    OptScheduleTarget    `json:"target"`
+	Cron      OptString            `json:"cron"`
+	Timezone  OptString            `json:"timezone"`
+	Enabled   OptBool              `json:"enabled"`
+	Overrides OptScheduleOverrides `json:"overrides"`
 }
 
 // GetName returns the value of Name.
@@ -37970,7 +32758,7 @@ func (s *SchedulePatch) GetEnabled() OptBool {
 }
 
 // GetOverrides returns the value of Overrides.
-func (s *SchedulePatch) GetOverrides() OptLaunchOverrides {
+func (s *SchedulePatch) GetOverrides() OptScheduleOverrides {
 	return s.Overrides
 }
 
@@ -38000,7 +32788,7 @@ func (s *SchedulePatch) SetEnabled(val OptBool) {
 }
 
 // SetOverrides sets the value of Overrides.
-func (s *SchedulePatch) SetOverrides(val OptLaunchOverrides) {
+func (s *SchedulePatch) SetOverrides(val OptScheduleOverrides) {
 	s.Overrides = val
 }
 
@@ -38079,7 +32867,6 @@ type ScheduleRunRefKind string
 
 const (
 	ScheduleRunRefKindRun       ScheduleRunRefKind = "run"
-	ScheduleRunRefKindSuiteRun  ScheduleRunRefKind = "suite_run"
 	ScheduleRunRefKindMatrixRun ScheduleRunRefKind = "matrix_run"
 )
 
@@ -38087,7 +32874,6 @@ const (
 func (ScheduleRunRefKind) AllValues() []ScheduleRunRefKind {
 	return []ScheduleRunRefKind{
 		ScheduleRunRefKindRun,
-		ScheduleRunRefKindSuiteRun,
 		ScheduleRunRefKindMatrixRun,
 	}
 }
@@ -38096,8 +32882,6 @@ func (ScheduleRunRefKind) AllValues() []ScheduleRunRefKind {
 func (s ScheduleRunRefKind) MarshalText() ([]byte, error) {
 	switch s {
 	case ScheduleRunRefKindRun:
-		return []byte(s), nil
-	case ScheduleRunRefKindSuiteRun:
 		return []byte(s), nil
 	case ScheduleRunRefKindMatrixRun:
 		return []byte(s), nil
@@ -38111,9 +32895,6 @@ func (s *ScheduleRunRefKind) UnmarshalText(data []byte) error {
 	switch ScheduleRunRefKind(data) {
 	case ScheduleRunRefKindRun:
 		*s = ScheduleRunRefKindRun
-		return nil
-	case ScheduleRunRefKindSuiteRun:
-		*s = ScheduleRunRefKindSuiteRun
 		return nil
 	case ScheduleRunRefKindMatrixRun:
 		*s = ScheduleRunRefKindMatrixRun
@@ -38160,11 +32941,10 @@ func (s *ScheduleTarget) SetName(val OptString) {
 	s.Name = val
 }
 
+// Ref: #/components/schemas/ScheduleTargetKind
 type ScheduleTargetKind string
 
 const (
-	ScheduleTargetKindTest   ScheduleTargetKind = "test"
-	ScheduleTargetKindSuite  ScheduleTargetKind = "suite"
 	ScheduleTargetKindPreset ScheduleTargetKind = "preset"
 	ScheduleTargetKindMatrix ScheduleTargetKind = "matrix"
 )
@@ -38172,8 +32952,6 @@ const (
 // AllValues returns all ScheduleTargetKind values.
 func (ScheduleTargetKind) AllValues() []ScheduleTargetKind {
 	return []ScheduleTargetKind{
-		ScheduleTargetKindTest,
-		ScheduleTargetKindSuite,
 		ScheduleTargetKindPreset,
 		ScheduleTargetKindMatrix,
 	}
@@ -38182,10 +32960,6 @@ func (ScheduleTargetKind) AllValues() []ScheduleTargetKind {
 // MarshalText implements encoding.TextMarshaler.
 func (s ScheduleTargetKind) MarshalText() ([]byte, error) {
 	switch s {
-	case ScheduleTargetKindTest:
-		return []byte(s), nil
-	case ScheduleTargetKindSuite:
-		return []byte(s), nil
 	case ScheduleTargetKindPreset:
 		return []byte(s), nil
 	case ScheduleTargetKindMatrix:
@@ -38198,12 +32972,6 @@ func (s ScheduleTargetKind) MarshalText() ([]byte, error) {
 // UnmarshalText implements encoding.TextUnmarshaler.
 func (s *ScheduleTargetKind) UnmarshalText(data []byte) error {
 	switch ScheduleTargetKind(data) {
-	case ScheduleTargetKindTest:
-		*s = ScheduleTargetKindTest
-		return nil
-	case ScheduleTargetKindSuite:
-		*s = ScheduleTargetKindSuite
-		return nil
 	case ScheduleTargetKindPreset:
 		*s = ScheduleTargetKindPreset
 		return nil
@@ -38217,12 +32985,12 @@ func (s *ScheduleTargetKind) UnmarshalText(data []byte) error {
 
 // Ref: #/components/schemas/ScheduleWrite
 type ScheduleWrite struct {
-	Name      string             `json:"name"`
-	Target    ScheduleTarget     `json:"target"`
-	Cron      string             `json:"cron"`
-	Timezone  OptString          `json:"timezone"`
-	Enabled   OptBool            `json:"enabled"`
-	Overrides OptLaunchOverrides `json:"overrides"`
+	Name      string               `json:"name"`
+	Target    ScheduleTarget       `json:"target"`
+	Cron      string               `json:"cron"`
+	Timezone  OptString            `json:"timezone"`
+	Enabled   OptBool              `json:"enabled"`
+	Overrides OptScheduleOverrides `json:"overrides"`
 }
 
 // GetName returns the value of Name.
@@ -38251,7 +33019,7 @@ func (s *ScheduleWrite) GetEnabled() OptBool {
 }
 
 // GetOverrides returns the value of Overrides.
-func (s *ScheduleWrite) GetOverrides() OptLaunchOverrides {
+func (s *ScheduleWrite) GetOverrides() OptScheduleOverrides {
 	return s.Overrides
 }
 
@@ -38281,7 +33049,7 @@ func (s *ScheduleWrite) SetEnabled(val OptBool) {
 }
 
 // SetOverrides sets the value of Overrides.
-func (s *ScheduleWrite) SetOverrides(val OptLaunchOverrides) {
+func (s *ScheduleWrite) SetOverrides(val OptScheduleOverrides) {
 	s.Overrides = val
 }
 
@@ -38641,7 +33409,7 @@ type ShareComparisonReq struct {
 	BaselineRunID OptUUID    `json:"baseline_run_id"`
 	MetricKeys    []string   `json:"metric_keys"`
 	DeadbandPct   OptFloat64 `json:"deadband_pct"`
-	// Go duration; default 7d; `0s` = never expires.
+	// Duration.
 	TTL   OptString     `json:"ttl"`
 	Scope OptShareScope `json:"scope"`
 	Title OptString     `json:"title"`
@@ -38719,7 +33487,7 @@ func (s *ShareComparisonReq) SetTitle(val OptString) {
 
 // Ref: #/components/schemas/ShareCreate
 type ShareCreate struct {
-	// Go duration; default 7d; `0s` = never expires.
+	// Duration.
 	TTL   OptString     `json:"ttl"`
 	Scope OptShareScope `json:"scope"`
 	Title OptString     `json:"title"`
@@ -38808,14 +33576,14 @@ func (s *ShareScope) UnmarshalText(data []byte) error {
 
 // Ref: #/components/schemas/ShareSnapshot
 type ShareSnapshot struct {
-	Kind       ShareTargetKind          `json:"kind"`
-	Scope      ShareScope               `json:"scope"`
-	Title      OptString                `json:"title"`
-	CapturedAt time.Time                `json:"captured_at"`
-	TenantName OptString                `json:"tenant_name"`
-	Run        OptSharedRun             `json:"run"`
-	SuiteRun   OptShareSnapshotSuiteRun `json:"suite_run"`
-	Comparison OptComparison            `json:"comparison"`
+	Kind       ShareTargetKind    `json:"kind"`
+	Scope      ShareScope         `json:"scope"`
+	Title      OptString          `json:"title"`
+	CapturedAt time.Time          `json:"captured_at"`
+	TenantName OptString          `json:"tenant_name"`
+	Run        OptSharedRun       `json:"run"`
+	MatrixRun  OptSharedMatrixRun `json:"matrix_run"`
+	Comparison OptComparison      `json:"comparison"`
 }
 
 // GetKind returns the value of Kind.
@@ -38848,9 +33616,9 @@ func (s *ShareSnapshot) GetRun() OptSharedRun {
 	return s.Run
 }
 
-// GetSuiteRun returns the value of SuiteRun.
-func (s *ShareSnapshot) GetSuiteRun() OptShareSnapshotSuiteRun {
-	return s.SuiteRun
+// GetMatrixRun returns the value of MatrixRun.
+func (s *ShareSnapshot) GetMatrixRun() OptSharedMatrixRun {
+	return s.MatrixRun
 }
 
 // GetComparison returns the value of Comparison.
@@ -38888,9 +33656,9 @@ func (s *ShareSnapshot) SetRun(val OptSharedRun) {
 	s.Run = val
 }
 
-// SetSuiteRun sets the value of SuiteRun.
-func (s *ShareSnapshot) SetSuiteRun(val OptShareSnapshotSuiteRun) {
-	s.SuiteRun = val
+// SetMatrixRun sets the value of MatrixRun.
+func (s *ShareSnapshot) SetMatrixRun(val OptSharedMatrixRun) {
+	s.MatrixRun = val
 }
 
 // SetComparison sets the value of Comparison.
@@ -38922,53 +33690,6 @@ func (s *ShareSnapshotHeaders) SetXRobotsTag(val OptString) {
 // SetResponse sets the value of Response.
 func (s *ShareSnapshotHeaders) SetResponse(val ShareSnapshot) {
 	s.Response = val
-}
-
-type ShareSnapshotSuiteRun struct {
-	Name    OptString          `json:"name"`
-	Status  OptRunStatus       `json:"status"`
-	Cells   []SharedRun        `json:"cells"`
-	Summary OptSuiteRunSummary `json:"summary"`
-}
-
-// GetName returns the value of Name.
-func (s *ShareSnapshotSuiteRun) GetName() OptString {
-	return s.Name
-}
-
-// GetStatus returns the value of Status.
-func (s *ShareSnapshotSuiteRun) GetStatus() OptRunStatus {
-	return s.Status
-}
-
-// GetCells returns the value of Cells.
-func (s *ShareSnapshotSuiteRun) GetCells() []SharedRun {
-	return s.Cells
-}
-
-// GetSummary returns the value of Summary.
-func (s *ShareSnapshotSuiteRun) GetSummary() OptSuiteRunSummary {
-	return s.Summary
-}
-
-// SetName sets the value of Name.
-func (s *ShareSnapshotSuiteRun) SetName(val OptString) {
-	s.Name = val
-}
-
-// SetStatus sets the value of Status.
-func (s *ShareSnapshotSuiteRun) SetStatus(val OptRunStatus) {
-	s.Status = val
-}
-
-// SetCells sets the value of Cells.
-func (s *ShareSnapshotSuiteRun) SetCells(val []SharedRun) {
-	s.Cells = val
-}
-
-// SetSummary sets the value of Summary.
-func (s *ShareSnapshotSuiteRun) SetSummary(val OptSuiteRunSummary) {
-	s.Summary = val
 }
 
 type ShareTarget struct {
@@ -39024,7 +33745,7 @@ type ShareTargetKind string
 
 const (
 	ShareTargetKindRun        ShareTargetKind = "run"
-	ShareTargetKindSuiteRun   ShareTargetKind = "suite_run"
+	ShareTargetKindMatrixRun  ShareTargetKind = "matrix_run"
 	ShareTargetKindComparison ShareTargetKind = "comparison"
 )
 
@@ -39032,7 +33753,7 @@ const (
 func (ShareTargetKind) AllValues() []ShareTargetKind {
 	return []ShareTargetKind{
 		ShareTargetKindRun,
-		ShareTargetKindSuiteRun,
+		ShareTargetKindMatrixRun,
 		ShareTargetKindComparison,
 	}
 }
@@ -39042,7 +33763,7 @@ func (s ShareTargetKind) MarshalText() ([]byte, error) {
 	switch s {
 	case ShareTargetKindRun:
 		return []byte(s), nil
-	case ShareTargetKindSuiteRun:
+	case ShareTargetKindMatrixRun:
 		return []byte(s), nil
 	case ShareTargetKindComparison:
 		return []byte(s), nil
@@ -39057,8 +33778,8 @@ func (s *ShareTargetKind) UnmarshalText(data []byte) error {
 	case ShareTargetKindRun:
 		*s = ShareTargetKindRun
 		return nil
-	case ShareTargetKindSuiteRun:
-		*s = ShareTargetKindSuiteRun
+	case ShareTargetKindMatrixRun:
+		*s = ShareTargetKindMatrixRun
 		return nil
 	case ShareTargetKindComparison:
 		*s = ShareTargetKindComparison
@@ -39066,6 +33787,137 @@ func (s *ShareTargetKind) UnmarshalText(data []byte) error {
 	default:
 		return errors.Errorf("invalid value: %q", data)
 	}
+}
+
+// Ref: #/components/schemas/SharedMatrixRun
+type SharedMatrixRun struct {
+	Name  string                     `json:"name"`
+	Cells []SharedMatrixRunCellsItem `json:"cells"`
+}
+
+// GetName returns the value of Name.
+func (s *SharedMatrixRun) GetName() string {
+	return s.Name
+}
+
+// GetCells returns the value of Cells.
+func (s *SharedMatrixRun) GetCells() []SharedMatrixRunCellsItem {
+	return s.Cells
+}
+
+// SetName sets the value of Name.
+func (s *SharedMatrixRun) SetName(val string) {
+	s.Name = val
+}
+
+// SetCells sets the value of Cells.
+func (s *SharedMatrixRun) SetCells(val []SharedMatrixRunCellsItem) {
+	s.Cells = val
+}
+
+type SharedMatrixRunCellsItem struct {
+	Index    int                                    `json:"index"`
+	Name     string                                 `json:"name"`
+	Test     string                                 `json:"test"`
+	Status   OptRunStatus                           `json:"status"`
+	Refusal  OptString                              `json:"refusal"`
+	Measures []SharedMatrixRunCellsItemMeasuresItem `json:"measures"`
+}
+
+// GetIndex returns the value of Index.
+func (s *SharedMatrixRunCellsItem) GetIndex() int {
+	return s.Index
+}
+
+// GetName returns the value of Name.
+func (s *SharedMatrixRunCellsItem) GetName() string {
+	return s.Name
+}
+
+// GetTest returns the value of Test.
+func (s *SharedMatrixRunCellsItem) GetTest() string {
+	return s.Test
+}
+
+// GetStatus returns the value of Status.
+func (s *SharedMatrixRunCellsItem) GetStatus() OptRunStatus {
+	return s.Status
+}
+
+// GetRefusal returns the value of Refusal.
+func (s *SharedMatrixRunCellsItem) GetRefusal() OptString {
+	return s.Refusal
+}
+
+// GetMeasures returns the value of Measures.
+func (s *SharedMatrixRunCellsItem) GetMeasures() []SharedMatrixRunCellsItemMeasuresItem {
+	return s.Measures
+}
+
+// SetIndex sets the value of Index.
+func (s *SharedMatrixRunCellsItem) SetIndex(val int) {
+	s.Index = val
+}
+
+// SetName sets the value of Name.
+func (s *SharedMatrixRunCellsItem) SetName(val string) {
+	s.Name = val
+}
+
+// SetTest sets the value of Test.
+func (s *SharedMatrixRunCellsItem) SetTest(val string) {
+	s.Test = val
+}
+
+// SetStatus sets the value of Status.
+func (s *SharedMatrixRunCellsItem) SetStatus(val OptRunStatus) {
+	s.Status = val
+}
+
+// SetRefusal sets the value of Refusal.
+func (s *SharedMatrixRunCellsItem) SetRefusal(val OptString) {
+	s.Refusal = val
+}
+
+// SetMeasures sets the value of Measures.
+func (s *SharedMatrixRunCellsItem) SetMeasures(val []SharedMatrixRunCellsItemMeasuresItem) {
+	s.Measures = val
+}
+
+type SharedMatrixRunCellsItemMeasuresItem struct {
+	Key   string    `json:"key"`
+	Value float64   `json:"value"`
+	Unit  OptString `json:"unit"`
+}
+
+// GetKey returns the value of Key.
+func (s *SharedMatrixRunCellsItemMeasuresItem) GetKey() string {
+	return s.Key
+}
+
+// GetValue returns the value of Value.
+func (s *SharedMatrixRunCellsItemMeasuresItem) GetValue() float64 {
+	return s.Value
+}
+
+// GetUnit returns the value of Unit.
+func (s *SharedMatrixRunCellsItemMeasuresItem) GetUnit() OptString {
+	return s.Unit
+}
+
+// SetKey sets the value of Key.
+func (s *SharedMatrixRunCellsItemMeasuresItem) SetKey(val string) {
+	s.Key = val
+}
+
+// SetValue sets the value of Value.
+func (s *SharedMatrixRunCellsItemMeasuresItem) SetValue(val float64) {
+	s.Value = val
+}
+
+// SetUnit sets the value of Unit.
+func (s *SharedMatrixRunCellsItemMeasuresItem) SetUnit(val OptString) {
+	s.Unit = val
 }
 
 // Allowlisted projection of a run — never carries secrets.
@@ -40422,560 +35274,6 @@ func (s *StandWriteLabels) init() StandWriteLabels {
 	return m
 }
 
-// Ref: #/components/schemas/StroppyCatalog
-type StroppyCatalog struct {
-	Source   OptStroppyCatalogSource      `json:"source"`
-	Versions []StroppyCatalogVersionsItem `json:"versions"`
-}
-
-// GetSource returns the value of Source.
-func (s *StroppyCatalog) GetSource() OptStroppyCatalogSource {
-	return s.Source
-}
-
-// GetVersions returns the value of Versions.
-func (s *StroppyCatalog) GetVersions() []StroppyCatalogVersionsItem {
-	return s.Versions
-}
-
-// SetSource sets the value of Source.
-func (s *StroppyCatalog) SetSource(val OptStroppyCatalogSource) {
-	s.Source = val
-}
-
-// SetVersions sets the value of Versions.
-func (s *StroppyCatalog) SetVersions(val []StroppyCatalogVersionsItem) {
-	s.Versions = val
-}
-
-type StroppyCatalogSource string
-
-const (
-	StroppyCatalogSourceStatic  StroppyCatalogSource = "static"
-	StroppyCatalogSourceRelease StroppyCatalogSource = "release"
-	StroppyCatalogSourceProbe   StroppyCatalogSource = "probe"
-)
-
-// AllValues returns all StroppyCatalogSource values.
-func (StroppyCatalogSource) AllValues() []StroppyCatalogSource {
-	return []StroppyCatalogSource{
-		StroppyCatalogSourceStatic,
-		StroppyCatalogSourceRelease,
-		StroppyCatalogSourceProbe,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s StroppyCatalogSource) MarshalText() ([]byte, error) {
-	switch s {
-	case StroppyCatalogSourceStatic:
-		return []byte(s), nil
-	case StroppyCatalogSourceRelease:
-		return []byte(s), nil
-	case StroppyCatalogSourceProbe:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *StroppyCatalogSource) UnmarshalText(data []byte) error {
-	switch StroppyCatalogSource(data) {
-	case StroppyCatalogSourceStatic:
-		*s = StroppyCatalogSourceStatic
-		return nil
-	case StroppyCatalogSourceRelease:
-		*s = StroppyCatalogSourceRelease
-		return nil
-	case StroppyCatalogSourceProbe:
-		*s = StroppyCatalogSourceProbe
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-type StroppyCatalogVersionsItem struct {
-	// Stroppy build (6.0.0 or nightly-<sha>); 6.0.0 is the minimum, the Go-native engine.
-	Version    string  `json:"version"`
-	Image      string  `json:"image"`
-	Default    OptBool `json:"default"`
-	Deprecated OptBool `json:"deprecated"`
-	// The build ships `stroppy baseline` (runner self-check).
-	Baseline  OptBool         `json:"baseline"`
-	Protocols []Protocol      `json:"protocols"`
-	Scripts   []StroppyScript `json:"scripts"`
-}
-
-// GetVersion returns the value of Version.
-func (s *StroppyCatalogVersionsItem) GetVersion() string {
-	return s.Version
-}
-
-// GetImage returns the value of Image.
-func (s *StroppyCatalogVersionsItem) GetImage() string {
-	return s.Image
-}
-
-// GetDefault returns the value of Default.
-func (s *StroppyCatalogVersionsItem) GetDefault() OptBool {
-	return s.Default
-}
-
-// GetDeprecated returns the value of Deprecated.
-func (s *StroppyCatalogVersionsItem) GetDeprecated() OptBool {
-	return s.Deprecated
-}
-
-// GetBaseline returns the value of Baseline.
-func (s *StroppyCatalogVersionsItem) GetBaseline() OptBool {
-	return s.Baseline
-}
-
-// GetProtocols returns the value of Protocols.
-func (s *StroppyCatalogVersionsItem) GetProtocols() []Protocol {
-	return s.Protocols
-}
-
-// GetScripts returns the value of Scripts.
-func (s *StroppyCatalogVersionsItem) GetScripts() []StroppyScript {
-	return s.Scripts
-}
-
-// SetVersion sets the value of Version.
-func (s *StroppyCatalogVersionsItem) SetVersion(val string) {
-	s.Version = val
-}
-
-// SetImage sets the value of Image.
-func (s *StroppyCatalogVersionsItem) SetImage(val string) {
-	s.Image = val
-}
-
-// SetDefault sets the value of Default.
-func (s *StroppyCatalogVersionsItem) SetDefault(val OptBool) {
-	s.Default = val
-}
-
-// SetDeprecated sets the value of Deprecated.
-func (s *StroppyCatalogVersionsItem) SetDeprecated(val OptBool) {
-	s.Deprecated = val
-}
-
-// SetBaseline sets the value of Baseline.
-func (s *StroppyCatalogVersionsItem) SetBaseline(val OptBool) {
-	s.Baseline = val
-}
-
-// SetProtocols sets the value of Protocols.
-func (s *StroppyCatalogVersionsItem) SetProtocols(val []Protocol) {
-	s.Protocols = val
-}
-
-// SetScripts sets the value of Scripts.
-func (s *StroppyCatalogVersionsItem) SetScripts(val []StroppyScript) {
-	s.Scripts = val
-}
-
-// Ref: #/components/schemas/StroppyParam
-type StroppyParam struct {
-	// Flag name without dashes.
-	Name string `json:"name"`
-	// Key of the stroppy-config.json params object.
-	Config      string               `json:"config"`
-	Scope       OptStroppyParamScope `json:"scope"`
-	Type        StroppyParamType     `json:"type"`
-	Description OptString            `json:"description"`
-	// Declared default; null when contextual.
-	Default            jx.Raw    `json:"default"`
-	DefaultDescription OptString `json:"default_description"`
-	Env                OptString `json:"env"`
-}
-
-// GetName returns the value of Name.
-func (s *StroppyParam) GetName() string {
-	return s.Name
-}
-
-// GetConfig returns the value of Config.
-func (s *StroppyParam) GetConfig() string {
-	return s.Config
-}
-
-// GetScope returns the value of Scope.
-func (s *StroppyParam) GetScope() OptStroppyParamScope {
-	return s.Scope
-}
-
-// GetType returns the value of Type.
-func (s *StroppyParam) GetType() StroppyParamType {
-	return s.Type
-}
-
-// GetDescription returns the value of Description.
-func (s *StroppyParam) GetDescription() OptString {
-	return s.Description
-}
-
-// GetDefault returns the value of Default.
-func (s *StroppyParam) GetDefault() jx.Raw {
-	return s.Default
-}
-
-// GetDefaultDescription returns the value of DefaultDescription.
-func (s *StroppyParam) GetDefaultDescription() OptString {
-	return s.DefaultDescription
-}
-
-// GetEnv returns the value of Env.
-func (s *StroppyParam) GetEnv() OptString {
-	return s.Env
-}
-
-// SetName sets the value of Name.
-func (s *StroppyParam) SetName(val string) {
-	s.Name = val
-}
-
-// SetConfig sets the value of Config.
-func (s *StroppyParam) SetConfig(val string) {
-	s.Config = val
-}
-
-// SetScope sets the value of Scope.
-func (s *StroppyParam) SetScope(val OptStroppyParamScope) {
-	s.Scope = val
-}
-
-// SetType sets the value of Type.
-func (s *StroppyParam) SetType(val StroppyParamType) {
-	s.Type = val
-}
-
-// SetDescription sets the value of Description.
-func (s *StroppyParam) SetDescription(val OptString) {
-	s.Description = val
-}
-
-// SetDefault sets the value of Default.
-func (s *StroppyParam) SetDefault(val jx.Raw) {
-	s.Default = val
-}
-
-// SetDefaultDescription sets the value of DefaultDescription.
-func (s *StroppyParam) SetDefaultDescription(val OptString) {
-	s.DefaultDescription = val
-}
-
-// SetEnv sets the value of Env.
-func (s *StroppyParam) SetEnv(val OptString) {
-	s.Env = val
-}
-
-type StroppyParamScope string
-
-const (
-	StroppyParamScopeRun      StroppyParamScope = "run"
-	StroppyParamScopeWorkload StroppyParamScope = "workload"
-)
-
-// AllValues returns all StroppyParamScope values.
-func (StroppyParamScope) AllValues() []StroppyParamScope {
-	return []StroppyParamScope{
-		StroppyParamScopeRun,
-		StroppyParamScopeWorkload,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s StroppyParamScope) MarshalText() ([]byte, error) {
-	switch s {
-	case StroppyParamScopeRun:
-		return []byte(s), nil
-	case StroppyParamScopeWorkload:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *StroppyParamScope) UnmarshalText(data []byte) error {
-	switch StroppyParamScope(data) {
-	case StroppyParamScopeRun:
-		*s = StroppyParamScopeRun
-		return nil
-	case StroppyParamScopeWorkload:
-		*s = StroppyParamScopeWorkload
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-type StroppyParamType string
-
-const (
-	StroppyParamTypeString   StroppyParamType = "string"
-	StroppyParamTypeBool     StroppyParamType = "bool"
-	StroppyParamTypeInt      StroppyParamType = "int"
-	StroppyParamTypeInt64    StroppyParamType = "int64"
-	StroppyParamTypeFloat64  StroppyParamType = "float64"
-	StroppyParamTypeDuration StroppyParamType = "duration"
-)
-
-// AllValues returns all StroppyParamType values.
-func (StroppyParamType) AllValues() []StroppyParamType {
-	return []StroppyParamType{
-		StroppyParamTypeString,
-		StroppyParamTypeBool,
-		StroppyParamTypeInt,
-		StroppyParamTypeInt64,
-		StroppyParamTypeFloat64,
-		StroppyParamTypeDuration,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s StroppyParamType) MarshalText() ([]byte, error) {
-	switch s {
-	case StroppyParamTypeString:
-		return []byte(s), nil
-	case StroppyParamTypeBool:
-		return []byte(s), nil
-	case StroppyParamTypeInt:
-		return []byte(s), nil
-	case StroppyParamTypeInt64:
-		return []byte(s), nil
-	case StroppyParamTypeFloat64:
-		return []byte(s), nil
-	case StroppyParamTypeDuration:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *StroppyParamType) UnmarshalText(data []byte) error {
-	switch StroppyParamType(data) {
-	case StroppyParamTypeString:
-		*s = StroppyParamTypeString
-		return nil
-	case StroppyParamTypeBool:
-		*s = StroppyParamTypeBool
-		return nil
-	case StroppyParamTypeInt:
-		*s = StroppyParamTypeInt
-		return nil
-	case StroppyParamTypeInt64:
-		*s = StroppyParamTypeInt64
-		return nil
-	case StroppyParamTypeFloat64:
-		*s = StroppyParamTypeFloat64
-		return nil
-	case StroppyParamTypeDuration:
-		*s = StroppyParamTypeDuration
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-// Ref: #/components/schemas/StroppyScript
-type StroppyScript struct {
-	ID          string                   `json:"id"`
-	Title       string                   `json:"title"`
-	Description OptString                `json:"description"`
-	Protocols   []Protocol               `json:"protocols"`
-	Steps       []StroppyScriptStepsItem `json:"steps"`
-	// Typed parameters the script declares, as probed from the build (`stroppy probe -o json`).
-	Params []StroppyParam `json:"params"`
-	// The metric the script's runs rank by (its benchmark's own headline); absent for scripts that are
-	// not benchmarks.
-	RatingMetric OptMetricKey `json:"rating_metric"`
-}
-
-// GetID returns the value of ID.
-func (s *StroppyScript) GetID() string {
-	return s.ID
-}
-
-// GetTitle returns the value of Title.
-func (s *StroppyScript) GetTitle() string {
-	return s.Title
-}
-
-// GetDescription returns the value of Description.
-func (s *StroppyScript) GetDescription() OptString {
-	return s.Description
-}
-
-// GetProtocols returns the value of Protocols.
-func (s *StroppyScript) GetProtocols() []Protocol {
-	return s.Protocols
-}
-
-// GetSteps returns the value of Steps.
-func (s *StroppyScript) GetSteps() []StroppyScriptStepsItem {
-	return s.Steps
-}
-
-// GetParams returns the value of Params.
-func (s *StroppyScript) GetParams() []StroppyParam {
-	return s.Params
-}
-
-// GetRatingMetric returns the value of RatingMetric.
-func (s *StroppyScript) GetRatingMetric() OptMetricKey {
-	return s.RatingMetric
-}
-
-// SetID sets the value of ID.
-func (s *StroppyScript) SetID(val string) {
-	s.ID = val
-}
-
-// SetTitle sets the value of Title.
-func (s *StroppyScript) SetTitle(val string) {
-	s.Title = val
-}
-
-// SetDescription sets the value of Description.
-func (s *StroppyScript) SetDescription(val OptString) {
-	s.Description = val
-}
-
-// SetProtocols sets the value of Protocols.
-func (s *StroppyScript) SetProtocols(val []Protocol) {
-	s.Protocols = val
-}
-
-// SetSteps sets the value of Steps.
-func (s *StroppyScript) SetSteps(val []StroppyScriptStepsItem) {
-	s.Steps = val
-}
-
-// SetParams sets the value of Params.
-func (s *StroppyScript) SetParams(val []StroppyParam) {
-	s.Params = val
-}
-
-// SetRatingMetric sets the value of RatingMetric.
-func (s *StroppyScript) SetRatingMetric(val OptMetricKey) {
-	s.RatingMetric = val
-}
-
-type StroppyScriptStepsItem struct {
-	ID          string                         `json:"id"`
-	Title       OptString                      `json:"title"`
-	Description OptString                      `json:"description"`
-	Phase       OptStroppyScriptStepsItemPhase `json:"phase"`
-	// Values of the script's mode parameter (`terminal_model` for TPC-C, `mode` for TPC-H and TPC-DS)
-	// the step runs in; absent when it runs in every mode. The values are the workload schema's own
-	// choices.
-	Modes []string `json:"modes"`
-}
-
-// GetID returns the value of ID.
-func (s *StroppyScriptStepsItem) GetID() string {
-	return s.ID
-}
-
-// GetTitle returns the value of Title.
-func (s *StroppyScriptStepsItem) GetTitle() OptString {
-	return s.Title
-}
-
-// GetDescription returns the value of Description.
-func (s *StroppyScriptStepsItem) GetDescription() OptString {
-	return s.Description
-}
-
-// GetPhase returns the value of Phase.
-func (s *StroppyScriptStepsItem) GetPhase() OptStroppyScriptStepsItemPhase {
-	return s.Phase
-}
-
-// GetModes returns the value of Modes.
-func (s *StroppyScriptStepsItem) GetModes() []string {
-	return s.Modes
-}
-
-// SetID sets the value of ID.
-func (s *StroppyScriptStepsItem) SetID(val string) {
-	s.ID = val
-}
-
-// SetTitle sets the value of Title.
-func (s *StroppyScriptStepsItem) SetTitle(val OptString) {
-	s.Title = val
-}
-
-// SetDescription sets the value of Description.
-func (s *StroppyScriptStepsItem) SetDescription(val OptString) {
-	s.Description = val
-}
-
-// SetPhase sets the value of Phase.
-func (s *StroppyScriptStepsItem) SetPhase(val OptStroppyScriptStepsItemPhase) {
-	s.Phase = val
-}
-
-// SetModes sets the value of Modes.
-func (s *StroppyScriptStepsItem) SetModes(val []string) {
-	s.Modes = val
-}
-
-type StroppyScriptStepsItemPhase string
-
-const (
-	StroppyScriptStepsItemPhaseBootstrap StroppyScriptStepsItemPhase = "bootstrap"
-	StroppyScriptStepsItemPhaseWorkload  StroppyScriptStepsItemPhase = "workload"
-	StroppyScriptStepsItemPhaseTeardown  StroppyScriptStepsItemPhase = "teardown"
-)
-
-// AllValues returns all StroppyScriptStepsItemPhase values.
-func (StroppyScriptStepsItemPhase) AllValues() []StroppyScriptStepsItemPhase {
-	return []StroppyScriptStepsItemPhase{
-		StroppyScriptStepsItemPhaseBootstrap,
-		StroppyScriptStepsItemPhaseWorkload,
-		StroppyScriptStepsItemPhaseTeardown,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s StroppyScriptStepsItemPhase) MarshalText() ([]byte, error) {
-	switch s {
-	case StroppyScriptStepsItemPhaseBootstrap:
-		return []byte(s), nil
-	case StroppyScriptStepsItemPhaseWorkload:
-		return []byte(s), nil
-	case StroppyScriptStepsItemPhaseTeardown:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *StroppyScriptStepsItemPhase) UnmarshalText(data []byte) error {
-	switch StroppyScriptStepsItemPhase(data) {
-	case StroppyScriptStepsItemPhaseBootstrap:
-		*s = StroppyScriptStepsItemPhaseBootstrap
-		return nil
-	case StroppyScriptStepsItemPhaseWorkload:
-		*s = StroppyScriptStepsItemPhaseWorkload
-		return nil
-	case StroppyScriptStepsItemPhaseTeardown:
-		*s = StroppyScriptStepsItemPhaseTeardown
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
 type SuggestTenantNameOK struct {
 	Name string `json:"name"`
 	Slug string `json:"slug"`
@@ -41001,1908 +35299,13 @@ func (s *SuggestTenantNameOK) SetSlug(val string) {
 	s.Slug = val
 }
 
-// Merged schema.
-// Ref: #/components/schemas/Suite
-type Suite struct {
-	ID          uuid.UUID        `json:"id"`
-	Name        string           `json:"name"`
-	Description OptString        `json:"description"`
-	Tags        OptSuiteTags     `json:"tags"`
-	Author      UserRef          `json:"author"`
-	CreatedAt   time.Time        `json:"created_at"`
-	UpdatedAt   time.Time        `json:"updated_at"`
-	DeletedAt   OptNilDateTime   `json:"deleted_at"`
-	IsFavorite  OptBool          `json:"is_favorite"`
-	Tests       []SuiteTestsItem `json:"tests"`
-	Axes        OptSuiteAxes     `json:"axes"`
-	// Manual edits over the generated set (disable, override, add).
-	Cells         []SuiteCell      `json:"cells"`
-	Concurrency   OptInt           `json:"concurrency"`
-	Defaults      OptSuiteDefaults `json:"defaults"`
-	ComputedCells []SuiteCell      `json:"computed_cells"`
-	Summary       OptSuiteSummary  `json:"summary"`
-}
-
-// GetID returns the value of ID.
-func (s *Suite) GetID() uuid.UUID {
-	return s.ID
-}
-
-// GetName returns the value of Name.
-func (s *Suite) GetName() string {
-	return s.Name
-}
-
-// GetDescription returns the value of Description.
-func (s *Suite) GetDescription() OptString {
-	return s.Description
-}
-
-// GetTags returns the value of Tags.
-func (s *Suite) GetTags() OptSuiteTags {
-	return s.Tags
-}
-
-// GetAuthor returns the value of Author.
-func (s *Suite) GetAuthor() UserRef {
-	return s.Author
-}
-
-// GetCreatedAt returns the value of CreatedAt.
-func (s *Suite) GetCreatedAt() time.Time {
-	return s.CreatedAt
-}
-
-// GetUpdatedAt returns the value of UpdatedAt.
-func (s *Suite) GetUpdatedAt() time.Time {
-	return s.UpdatedAt
-}
-
-// GetDeletedAt returns the value of DeletedAt.
-func (s *Suite) GetDeletedAt() OptNilDateTime {
-	return s.DeletedAt
-}
-
-// GetIsFavorite returns the value of IsFavorite.
-func (s *Suite) GetIsFavorite() OptBool {
-	return s.IsFavorite
-}
-
-// GetTests returns the value of Tests.
-func (s *Suite) GetTests() []SuiteTestsItem {
-	return s.Tests
-}
-
-// GetAxes returns the value of Axes.
-func (s *Suite) GetAxes() OptSuiteAxes {
-	return s.Axes
-}
-
-// GetCells returns the value of Cells.
-func (s *Suite) GetCells() []SuiteCell {
-	return s.Cells
-}
-
-// GetConcurrency returns the value of Concurrency.
-func (s *Suite) GetConcurrency() OptInt {
-	return s.Concurrency
-}
-
-// GetDefaults returns the value of Defaults.
-func (s *Suite) GetDefaults() OptSuiteDefaults {
-	return s.Defaults
-}
-
-// GetComputedCells returns the value of ComputedCells.
-func (s *Suite) GetComputedCells() []SuiteCell {
-	return s.ComputedCells
-}
-
-// GetSummary returns the value of Summary.
-func (s *Suite) GetSummary() OptSuiteSummary {
-	return s.Summary
-}
-
-// SetID sets the value of ID.
-func (s *Suite) SetID(val uuid.UUID) {
-	s.ID = val
-}
-
-// SetName sets the value of Name.
-func (s *Suite) SetName(val string) {
-	s.Name = val
-}
-
-// SetDescription sets the value of Description.
-func (s *Suite) SetDescription(val OptString) {
-	s.Description = val
-}
-
-// SetTags sets the value of Tags.
-func (s *Suite) SetTags(val OptSuiteTags) {
-	s.Tags = val
-}
-
-// SetAuthor sets the value of Author.
-func (s *Suite) SetAuthor(val UserRef) {
-	s.Author = val
-}
-
-// SetCreatedAt sets the value of CreatedAt.
-func (s *Suite) SetCreatedAt(val time.Time) {
-	s.CreatedAt = val
-}
-
-// SetUpdatedAt sets the value of UpdatedAt.
-func (s *Suite) SetUpdatedAt(val time.Time) {
-	s.UpdatedAt = val
-}
-
-// SetDeletedAt sets the value of DeletedAt.
-func (s *Suite) SetDeletedAt(val OptNilDateTime) {
-	s.DeletedAt = val
-}
-
-// SetIsFavorite sets the value of IsFavorite.
-func (s *Suite) SetIsFavorite(val OptBool) {
-	s.IsFavorite = val
-}
-
-// SetTests sets the value of Tests.
-func (s *Suite) SetTests(val []SuiteTestsItem) {
-	s.Tests = val
-}
-
-// SetAxes sets the value of Axes.
-func (s *Suite) SetAxes(val OptSuiteAxes) {
-	s.Axes = val
-}
-
-// SetCells sets the value of Cells.
-func (s *Suite) SetCells(val []SuiteCell) {
-	s.Cells = val
-}
-
-// SetConcurrency sets the value of Concurrency.
-func (s *Suite) SetConcurrency(val OptInt) {
-	s.Concurrency = val
-}
-
-// SetDefaults sets the value of Defaults.
-func (s *Suite) SetDefaults(val OptSuiteDefaults) {
-	s.Defaults = val
-}
-
-// SetComputedCells sets the value of ComputedCells.
-func (s *Suite) SetComputedCells(val []SuiteCell) {
-	s.ComputedCells = val
-}
-
-// SetSummary sets the value of Summary.
-func (s *Suite) SetSummary(val OptSuiteSummary) {
-	s.Summary = val
-}
-
-// Variation axes; the cell set is the product of tests × non-empty axes.
-// Ref: #/components/schemas/SuiteAxes
-type SuiteAxes struct {
-	ProviderProfiles []uuid.UUID `json:"provider_profiles"`
-	Sizes            []RoleSizes `json:"sizes"`
-	DatabaseVersions []string    `json:"database_versions"`
-	// Overrides applied to every segment.
-	WorkloadVariants []SuiteAxesWorkloadVariantsItem `json:"workload_variants"`
-}
-
-// GetProviderProfiles returns the value of ProviderProfiles.
-func (s *SuiteAxes) GetProviderProfiles() []uuid.UUID {
-	return s.ProviderProfiles
-}
-
-// GetSizes returns the value of Sizes.
-func (s *SuiteAxes) GetSizes() []RoleSizes {
-	return s.Sizes
-}
-
-// GetDatabaseVersions returns the value of DatabaseVersions.
-func (s *SuiteAxes) GetDatabaseVersions() []string {
-	return s.DatabaseVersions
-}
-
-// GetWorkloadVariants returns the value of WorkloadVariants.
-func (s *SuiteAxes) GetWorkloadVariants() []SuiteAxesWorkloadVariantsItem {
-	return s.WorkloadVariants
-}
-
-// SetProviderProfiles sets the value of ProviderProfiles.
-func (s *SuiteAxes) SetProviderProfiles(val []uuid.UUID) {
-	s.ProviderProfiles = val
-}
-
-// SetSizes sets the value of Sizes.
-func (s *SuiteAxes) SetSizes(val []RoleSizes) {
-	s.Sizes = val
-}
-
-// SetDatabaseVersions sets the value of DatabaseVersions.
-func (s *SuiteAxes) SetDatabaseVersions(val []string) {
-	s.DatabaseVersions = val
-}
-
-// SetWorkloadVariants sets the value of WorkloadVariants.
-func (s *SuiteAxes) SetWorkloadVariants(val []SuiteAxesWorkloadVariantsItem) {
-	s.WorkloadVariants = val
-}
-
-type SuiteAxesWorkloadVariantsItem struct {
-	Name        OptString                              `json:"name"`
-	Vus         OptInt                                 `json:"vus"`
-	ScaleFactor OptInt                                 `json:"scale_factor"`
-	Duration    OptString                              `json:"duration"`
-	Params      OptSuiteAxesWorkloadVariantsItemParams `json:"params"`
-}
-
-// GetName returns the value of Name.
-func (s *SuiteAxesWorkloadVariantsItem) GetName() OptString {
-	return s.Name
-}
-
-// GetVus returns the value of Vus.
-func (s *SuiteAxesWorkloadVariantsItem) GetVus() OptInt {
-	return s.Vus
-}
-
-// GetScaleFactor returns the value of ScaleFactor.
-func (s *SuiteAxesWorkloadVariantsItem) GetScaleFactor() OptInt {
-	return s.ScaleFactor
-}
-
-// GetDuration returns the value of Duration.
-func (s *SuiteAxesWorkloadVariantsItem) GetDuration() OptString {
-	return s.Duration
-}
-
-// GetParams returns the value of Params.
-func (s *SuiteAxesWorkloadVariantsItem) GetParams() OptSuiteAxesWorkloadVariantsItemParams {
-	return s.Params
-}
-
-// SetName sets the value of Name.
-func (s *SuiteAxesWorkloadVariantsItem) SetName(val OptString) {
-	s.Name = val
-}
-
-// SetVus sets the value of Vus.
-func (s *SuiteAxesWorkloadVariantsItem) SetVus(val OptInt) {
-	s.Vus = val
-}
-
-// SetScaleFactor sets the value of ScaleFactor.
-func (s *SuiteAxesWorkloadVariantsItem) SetScaleFactor(val OptInt) {
-	s.ScaleFactor = val
-}
-
-// SetDuration sets the value of Duration.
-func (s *SuiteAxesWorkloadVariantsItem) SetDuration(val OptString) {
-	s.Duration = val
-}
-
-// SetParams sets the value of Params.
-func (s *SuiteAxesWorkloadVariantsItem) SetParams(val OptSuiteAxesWorkloadVariantsItemParams) {
-	s.Params = val
-}
-
-type SuiteAxesWorkloadVariantsItemParams map[string]jx.Raw
-
-func (s *SuiteAxesWorkloadVariantsItemParams) init() SuiteAxesWorkloadVariantsItemParams {
-	m := *s
-	if m == nil {
-		m = map[string]jx.Raw{}
-		*s = m
-	}
-	return m
-}
-
-// Ref: #/components/schemas/SuiteCell
-type SuiteCell struct {
-	// Stable id derived from test + axis values.
-	ID      string    `json:"id"`
-	Name    OptString `json:"name"`
-	Test    Ref       `json:"test"`
-	Enabled bool      `json:"enabled"`
-	// Axis values this cell was generated from.
-	Axis      OptSuiteCellAxis   `json:"axis"`
-	Overrides OptLaunchOverrides `json:"overrides"`
-	// False when added manually.
-	Generated  OptBool `json:"generated"`
-	Validation OptFit  `json:"validation"`
-}
-
-// GetID returns the value of ID.
-func (s *SuiteCell) GetID() string {
-	return s.ID
-}
-
-// GetName returns the value of Name.
-func (s *SuiteCell) GetName() OptString {
-	return s.Name
-}
-
-// GetTest returns the value of Test.
-func (s *SuiteCell) GetTest() Ref {
-	return s.Test
-}
-
-// GetEnabled returns the value of Enabled.
-func (s *SuiteCell) GetEnabled() bool {
-	return s.Enabled
-}
-
-// GetAxis returns the value of Axis.
-func (s *SuiteCell) GetAxis() OptSuiteCellAxis {
-	return s.Axis
-}
-
-// GetOverrides returns the value of Overrides.
-func (s *SuiteCell) GetOverrides() OptLaunchOverrides {
-	return s.Overrides
-}
-
-// GetGenerated returns the value of Generated.
-func (s *SuiteCell) GetGenerated() OptBool {
-	return s.Generated
-}
-
-// GetValidation returns the value of Validation.
-func (s *SuiteCell) GetValidation() OptFit {
-	return s.Validation
-}
-
-// SetID sets the value of ID.
-func (s *SuiteCell) SetID(val string) {
-	s.ID = val
-}
-
-// SetName sets the value of Name.
-func (s *SuiteCell) SetName(val OptString) {
-	s.Name = val
-}
-
-// SetTest sets the value of Test.
-func (s *SuiteCell) SetTest(val Ref) {
-	s.Test = val
-}
-
-// SetEnabled sets the value of Enabled.
-func (s *SuiteCell) SetEnabled(val bool) {
-	s.Enabled = val
-}
-
-// SetAxis sets the value of Axis.
-func (s *SuiteCell) SetAxis(val OptSuiteCellAxis) {
-	s.Axis = val
-}
-
-// SetOverrides sets the value of Overrides.
-func (s *SuiteCell) SetOverrides(val OptLaunchOverrides) {
-	s.Overrides = val
-}
-
-// SetGenerated sets the value of Generated.
-func (s *SuiteCell) SetGenerated(val OptBool) {
-	s.Generated = val
-}
-
-// SetValidation sets the value of Validation.
-func (s *SuiteCell) SetValidation(val OptFit) {
-	s.Validation = val
-}
-
-// Axis values this cell was generated from.
-type SuiteCellAxis struct {
-	ProviderProfileID OptUUID      `json:"provider_profile_id"`
-	Sizes             OptRoleSizes `json:"sizes"`
-	DatabaseVersion   OptString    `json:"database_version"`
-	WorkloadVariant   OptString    `json:"workload_variant"`
-}
-
-// GetProviderProfileID returns the value of ProviderProfileID.
-func (s *SuiteCellAxis) GetProviderProfileID() OptUUID {
-	return s.ProviderProfileID
-}
-
-// GetSizes returns the value of Sizes.
-func (s *SuiteCellAxis) GetSizes() OptRoleSizes {
-	return s.Sizes
-}
-
-// GetDatabaseVersion returns the value of DatabaseVersion.
-func (s *SuiteCellAxis) GetDatabaseVersion() OptString {
-	return s.DatabaseVersion
-}
-
-// GetWorkloadVariant returns the value of WorkloadVariant.
-func (s *SuiteCellAxis) GetWorkloadVariant() OptString {
-	return s.WorkloadVariant
-}
-
-// SetProviderProfileID sets the value of ProviderProfileID.
-func (s *SuiteCellAxis) SetProviderProfileID(val OptUUID) {
-	s.ProviderProfileID = val
-}
-
-// SetSizes sets the value of Sizes.
-func (s *SuiteCellAxis) SetSizes(val OptRoleSizes) {
-	s.Sizes = val
-}
-
-// SetDatabaseVersion sets the value of DatabaseVersion.
-func (s *SuiteCellAxis) SetDatabaseVersion(val OptString) {
-	s.DatabaseVersion = val
-}
-
-// SetWorkloadVariant sets the value of WorkloadVariant.
-func (s *SuiteCellAxis) SetWorkloadVariant(val OptString) {
-	s.WorkloadVariant = val
-}
-
-type SuiteDefaults struct {
-	Rating OptRatingFlags `json:"rating"`
-	Keep   OptString      `json:"keep"`
-}
-
-// GetRating returns the value of Rating.
-func (s *SuiteDefaults) GetRating() OptRatingFlags {
-	return s.Rating
-}
-
-// GetKeep returns the value of Keep.
-func (s *SuiteDefaults) GetKeep() OptString {
-	return s.Keep
-}
-
-// SetRating sets the value of Rating.
-func (s *SuiteDefaults) SetRating(val OptRatingFlags) {
-	s.Rating = val
-}
-
-// SetKeep sets the value of Keep.
-func (s *SuiteDefaults) SetKeep(val OptString) {
-	s.Keep = val
-}
-
-// Ref: #/components/schemas/SuiteLaunch
-type SuiteLaunch struct {
-	Name        OptString `json:"name"`
-	Concurrency OptInt    `json:"concurrency"`
-	// Subset of enabled cells; all when omitted.
-	CellIds []string             `json:"cell_ids"`
-	Rating  OptRatingFlags       `json:"rating"`
-	Keep    OptString            `json:"keep"`
-	Labels  OptSuiteLaunchLabels `json:"labels"`
-}
-
-// GetName returns the value of Name.
-func (s *SuiteLaunch) GetName() OptString {
-	return s.Name
-}
-
-// GetConcurrency returns the value of Concurrency.
-func (s *SuiteLaunch) GetConcurrency() OptInt {
-	return s.Concurrency
-}
-
-// GetCellIds returns the value of CellIds.
-func (s *SuiteLaunch) GetCellIds() []string {
-	return s.CellIds
-}
-
-// GetRating returns the value of Rating.
-func (s *SuiteLaunch) GetRating() OptRatingFlags {
-	return s.Rating
-}
-
-// GetKeep returns the value of Keep.
-func (s *SuiteLaunch) GetKeep() OptString {
-	return s.Keep
-}
-
-// GetLabels returns the value of Labels.
-func (s *SuiteLaunch) GetLabels() OptSuiteLaunchLabels {
-	return s.Labels
-}
-
-// SetName sets the value of Name.
-func (s *SuiteLaunch) SetName(val OptString) {
-	s.Name = val
-}
-
-// SetConcurrency sets the value of Concurrency.
-func (s *SuiteLaunch) SetConcurrency(val OptInt) {
-	s.Concurrency = val
-}
-
-// SetCellIds sets the value of CellIds.
-func (s *SuiteLaunch) SetCellIds(val []string) {
-	s.CellIds = val
-}
-
-// SetRating sets the value of Rating.
-func (s *SuiteLaunch) SetRating(val OptRatingFlags) {
-	s.Rating = val
-}
-
-// SetKeep sets the value of Keep.
-func (s *SuiteLaunch) SetKeep(val OptString) {
-	s.Keep = val
-}
-
-// SetLabels sets the value of Labels.
-func (s *SuiteLaunch) SetLabels(val OptSuiteLaunchLabels) {
-	s.Labels = val
-}
-
-type SuiteLaunchLabels map[string]string
-
-func (s *SuiteLaunchLabels) init() SuiteLaunchLabels {
-	m := *s
-	if m == nil {
-		m = map[string]string{}
-		*s = m
-	}
-	return m
-}
-
-// Merged schema.
-// Ref: #/components/schemas/SuitePatch
-type SuitePatch struct {
-	Name        OptString             `json:"name"`
-	Description OptString             `json:"description"`
-	Tags        OptSuitePatchTags     `json:"tags"`
-	Tests       []SuitePatchTestsItem `json:"tests"`
-	Axes        OptSuiteAxes          `json:"axes"`
-	// Manual edits over the generated set (disable, override, add).
-	Cells       []SuiteCell           `json:"cells"`
-	Concurrency OptInt                `json:"concurrency"`
-	Defaults    OptSuitePatchDefaults `json:"defaults"`
-}
-
-// GetName returns the value of Name.
-func (s *SuitePatch) GetName() OptString {
-	return s.Name
-}
-
-// GetDescription returns the value of Description.
-func (s *SuitePatch) GetDescription() OptString {
-	return s.Description
-}
-
-// GetTags returns the value of Tags.
-func (s *SuitePatch) GetTags() OptSuitePatchTags {
-	return s.Tags
-}
-
-// GetTests returns the value of Tests.
-func (s *SuitePatch) GetTests() []SuitePatchTestsItem {
-	return s.Tests
-}
-
-// GetAxes returns the value of Axes.
-func (s *SuitePatch) GetAxes() OptSuiteAxes {
-	return s.Axes
-}
-
-// GetCells returns the value of Cells.
-func (s *SuitePatch) GetCells() []SuiteCell {
-	return s.Cells
-}
-
-// GetConcurrency returns the value of Concurrency.
-func (s *SuitePatch) GetConcurrency() OptInt {
-	return s.Concurrency
-}
-
-// GetDefaults returns the value of Defaults.
-func (s *SuitePatch) GetDefaults() OptSuitePatchDefaults {
-	return s.Defaults
-}
-
-// SetName sets the value of Name.
-func (s *SuitePatch) SetName(val OptString) {
-	s.Name = val
-}
-
-// SetDescription sets the value of Description.
-func (s *SuitePatch) SetDescription(val OptString) {
-	s.Description = val
-}
-
-// SetTags sets the value of Tags.
-func (s *SuitePatch) SetTags(val OptSuitePatchTags) {
-	s.Tags = val
-}
-
-// SetTests sets the value of Tests.
-func (s *SuitePatch) SetTests(val []SuitePatchTestsItem) {
-	s.Tests = val
-}
-
-// SetAxes sets the value of Axes.
-func (s *SuitePatch) SetAxes(val OptSuiteAxes) {
-	s.Axes = val
-}
-
-// SetCells sets the value of Cells.
-func (s *SuitePatch) SetCells(val []SuiteCell) {
-	s.Cells = val
-}
-
-// SetConcurrency sets the value of Concurrency.
-func (s *SuitePatch) SetConcurrency(val OptInt) {
-	s.Concurrency = val
-}
-
-// SetDefaults sets the value of Defaults.
-func (s *SuitePatch) SetDefaults(val OptSuitePatchDefaults) {
-	s.Defaults = val
-}
-
-type SuitePatchDefaults struct {
-	Rating OptRatingFlags `json:"rating"`
-	Keep   OptString      `json:"keep"`
-}
-
-// GetRating returns the value of Rating.
-func (s *SuitePatchDefaults) GetRating() OptRatingFlags {
-	return s.Rating
-}
-
-// GetKeep returns the value of Keep.
-func (s *SuitePatchDefaults) GetKeep() OptString {
-	return s.Keep
-}
-
-// SetRating sets the value of Rating.
-func (s *SuitePatchDefaults) SetRating(val OptRatingFlags) {
-	s.Rating = val
-}
-
-// SetKeep sets the value of Keep.
-func (s *SuitePatchDefaults) SetKeep(val OptString) {
-	s.Keep = val
-}
-
-type SuitePatchTags map[string]string
-
-func (s *SuitePatchTags) init() SuitePatchTags {
-	m := *s
-	if m == nil {
-		m = map[string]string{}
-		*s = m
-	}
-	return m
-}
-
-// SuitePatchTestsItem represents sum type.
-type SuitePatchTestsItem struct {
-	Type                 SuitePatchTestsItemType // switch on this field
-	SuitePatchTestsItem0 SuitePatchTestsItem0
-	SuitePatchTestsItem1 SuitePatchTestsItem1
-}
-
-// SuitePatchTestsItemType is oneOf type of SuitePatchTestsItem.
-type SuitePatchTestsItemType string
-
-// Possible values for SuitePatchTestsItemType.
-const (
-	SuitePatchTestsItem0SuitePatchTestsItem SuitePatchTestsItemType = "SuitePatchTestsItem0"
-	SuitePatchTestsItem1SuitePatchTestsItem SuitePatchTestsItemType = "SuitePatchTestsItem1"
-)
-
-// IsSuitePatchTestsItem0 reports whether SuitePatchTestsItem is SuitePatchTestsItem0.
-func (s SuitePatchTestsItem) IsSuitePatchTestsItem0() bool {
-	return s.Type == SuitePatchTestsItem0SuitePatchTestsItem
-}
-
-// IsSuitePatchTestsItem1 reports whether SuitePatchTestsItem is SuitePatchTestsItem1.
-func (s SuitePatchTestsItem) IsSuitePatchTestsItem1() bool {
-	return s.Type == SuitePatchTestsItem1SuitePatchTestsItem
-}
-
-// SetSuitePatchTestsItem0 sets SuitePatchTestsItem to SuitePatchTestsItem0.
-func (s *SuitePatchTestsItem) SetSuitePatchTestsItem0(v SuitePatchTestsItem0) {
-	s.Type = SuitePatchTestsItem0SuitePatchTestsItem
-	s.SuitePatchTestsItem0 = v
-}
-
-// GetSuitePatchTestsItem0 returns SuitePatchTestsItem0 and true boolean if SuitePatchTestsItem is SuitePatchTestsItem0.
-func (s SuitePatchTestsItem) GetSuitePatchTestsItem0() (v SuitePatchTestsItem0, ok bool) {
-	if !s.IsSuitePatchTestsItem0() {
-		return v, false
-	}
-	return s.SuitePatchTestsItem0, true
-}
-
-// NewSuitePatchTestsItem0SuitePatchTestsItem returns new SuitePatchTestsItem from SuitePatchTestsItem0.
-func NewSuitePatchTestsItem0SuitePatchTestsItem(v SuitePatchTestsItem0) SuitePatchTestsItem {
-	var s SuitePatchTestsItem
-	s.SetSuitePatchTestsItem0(v)
-	return s
-}
-
-// SetSuitePatchTestsItem1 sets SuitePatchTestsItem to SuitePatchTestsItem1.
-func (s *SuitePatchTestsItem) SetSuitePatchTestsItem1(v SuitePatchTestsItem1) {
-	s.Type = SuitePatchTestsItem1SuitePatchTestsItem
-	s.SuitePatchTestsItem1 = v
-}
-
-// GetSuitePatchTestsItem1 returns SuitePatchTestsItem1 and true boolean if SuitePatchTestsItem is SuitePatchTestsItem1.
-func (s SuitePatchTestsItem) GetSuitePatchTestsItem1() (v SuitePatchTestsItem1, ok bool) {
-	if !s.IsSuitePatchTestsItem1() {
-		return v, false
-	}
-	return s.SuitePatchTestsItem1, true
-}
-
-// NewSuitePatchTestsItem1SuitePatchTestsItem returns new SuitePatchTestsItem from SuitePatchTestsItem1.
-func NewSuitePatchTestsItem1SuitePatchTestsItem(v SuitePatchTestsItem1) SuitePatchTestsItem {
-	var s SuitePatchTestsItem
-	s.SetSuitePatchTestsItem1(v)
-	return s
-}
-
-type SuitePatchTestsItem0 struct {
-	Ref Ref `json:"ref"`
-}
-
-// GetRef returns the value of Ref.
-func (s *SuitePatchTestsItem0) GetRef() Ref {
-	return s.Ref
-}
-
-// SetRef sets the value of Ref.
-func (s *SuitePatchTestsItem0) SetRef(val Ref) {
-	s.Ref = val
-}
-
-type SuitePatchTestsItem1 struct {
-	Inline TestWrite `json:"inline"`
-}
-
-// GetInline returns the value of Inline.
-func (s *SuitePatchTestsItem1) GetInline() TestWrite {
-	return s.Inline
-}
-
-// SetInline sets the value of Inline.
-func (s *SuitePatchTestsItem1) SetInline(val TestWrite) {
-	s.Inline = val
-}
-
-// Ref: #/components/schemas/SuitePreview
-type SuitePreview struct {
-	Cells      []SuiteCell                  `json:"cells"`
-	Validation Fit                          `json:"validation"`
-	Totals     OptSuitePreviewTotals        `json:"totals"`
-	QuotaCheck []SuitePreviewQuotaCheckItem `json:"quota_check"`
-}
-
-// GetCells returns the value of Cells.
-func (s *SuitePreview) GetCells() []SuiteCell {
-	return s.Cells
-}
-
-// GetValidation returns the value of Validation.
-func (s *SuitePreview) GetValidation() Fit {
-	return s.Validation
-}
-
-// GetTotals returns the value of Totals.
-func (s *SuitePreview) GetTotals() OptSuitePreviewTotals {
-	return s.Totals
-}
-
-// GetQuotaCheck returns the value of QuotaCheck.
-func (s *SuitePreview) GetQuotaCheck() []SuitePreviewQuotaCheckItem {
-	return s.QuotaCheck
-}
-
-// SetCells sets the value of Cells.
-func (s *SuitePreview) SetCells(val []SuiteCell) {
-	s.Cells = val
-}
-
-// SetValidation sets the value of Validation.
-func (s *SuitePreview) SetValidation(val Fit) {
-	s.Validation = val
-}
-
-// SetTotals sets the value of Totals.
-func (s *SuitePreview) SetTotals(val OptSuitePreviewTotals) {
-	s.Totals = val
-}
-
-// SetQuotaCheck sets the value of QuotaCheck.
-func (s *SuitePreview) SetQuotaCheck(val []SuitePreviewQuotaCheckItem) {
-	s.QuotaCheck = val
-}
-
-type SuitePreviewQuotaCheckItem struct {
-	ProviderProfileID OptUUID  `json:"provider_profile_id"`
-	Fits              OptBool  `json:"fits"`
-	Issues            []string `json:"issues"`
-}
-
-// GetProviderProfileID returns the value of ProviderProfileID.
-func (s *SuitePreviewQuotaCheckItem) GetProviderProfileID() OptUUID {
-	return s.ProviderProfileID
-}
-
-// GetFits returns the value of Fits.
-func (s *SuitePreviewQuotaCheckItem) GetFits() OptBool {
-	return s.Fits
-}
-
-// GetIssues returns the value of Issues.
-func (s *SuitePreviewQuotaCheckItem) GetIssues() []string {
-	return s.Issues
-}
-
-// SetProviderProfileID sets the value of ProviderProfileID.
-func (s *SuitePreviewQuotaCheckItem) SetProviderProfileID(val OptUUID) {
-	s.ProviderProfileID = val
-}
-
-// SetFits sets the value of Fits.
-func (s *SuitePreviewQuotaCheckItem) SetFits(val OptBool) {
-	s.Fits = val
-}
-
-// SetIssues sets the value of Issues.
-func (s *SuitePreviewQuotaCheckItem) SetIssues(val []string) {
-	s.Issues = val
-}
-
-type SuitePreviewTotals struct {
-	Machines          OptInt    `json:"machines"`
-	CPU               OptInt    `json:"cpu"`
-	MemoryGB          OptInt    `json:"memory_gb"`
-	DiskGB            OptInt    `json:"disk_gb"`
-	EstimatedDuration OptString `json:"estimated_duration"`
-}
-
-// GetMachines returns the value of Machines.
-func (s *SuitePreviewTotals) GetMachines() OptInt {
-	return s.Machines
-}
-
-// GetCPU returns the value of CPU.
-func (s *SuitePreviewTotals) GetCPU() OptInt {
-	return s.CPU
-}
-
-// GetMemoryGB returns the value of MemoryGB.
-func (s *SuitePreviewTotals) GetMemoryGB() OptInt {
-	return s.MemoryGB
-}
-
-// GetDiskGB returns the value of DiskGB.
-func (s *SuitePreviewTotals) GetDiskGB() OptInt {
-	return s.DiskGB
-}
-
-// GetEstimatedDuration returns the value of EstimatedDuration.
-func (s *SuitePreviewTotals) GetEstimatedDuration() OptString {
-	return s.EstimatedDuration
-}
-
-// SetMachines sets the value of Machines.
-func (s *SuitePreviewTotals) SetMachines(val OptInt) {
-	s.Machines = val
-}
-
-// SetCPU sets the value of CPU.
-func (s *SuitePreviewTotals) SetCPU(val OptInt) {
-	s.CPU = val
-}
-
-// SetMemoryGB sets the value of MemoryGB.
-func (s *SuitePreviewTotals) SetMemoryGB(val OptInt) {
-	s.MemoryGB = val
-}
-
-// SetDiskGB sets the value of DiskGB.
-func (s *SuitePreviewTotals) SetDiskGB(val OptInt) {
-	s.DiskGB = val
-}
-
-// SetEstimatedDuration sets the value of EstimatedDuration.
-func (s *SuitePreviewTotals) SetEstimatedDuration(val OptString) {
-	s.EstimatedDuration = val
-}
-
-// Ref: #/components/schemas/SuiteRun
-type SuiteRun struct {
-	ID          uuid.UUID             `json:"id"`
-	Name        string                `json:"name"`
-	Suite       Ref                   `json:"suite"`
-	Status      RunStatus             `json:"status"`
-	Trigger     Trigger               `json:"trigger"`
-	TriggerRef  OptSuiteRunTriggerRef `json:"trigger_ref"`
-	Concurrency OptInt                `json:"concurrency"`
-	Progress    SuiteRunProgress      `json:"progress"`
-	Cells       []SuiteRunCellsItem   `json:"cells"`
-	Author      UserRef               `json:"author"`
-	Labels      OptSuiteRunLabels     `json:"labels"`
-	CreatedAt   time.Time             `json:"created_at"`
-	StartedAt   OptNilDateTime        `json:"started_at"`
-	FinishedAt  OptNilDateTime        `json:"finished_at"`
-	Duration    OptNilString          `json:"duration"`
-	Graphene    OptSuiteRunGraphene   `json:"graphene"`
-}
-
-// GetID returns the value of ID.
-func (s *SuiteRun) GetID() uuid.UUID {
-	return s.ID
-}
-
-// GetName returns the value of Name.
-func (s *SuiteRun) GetName() string {
-	return s.Name
-}
-
-// GetSuite returns the value of Suite.
-func (s *SuiteRun) GetSuite() Ref {
-	return s.Suite
-}
-
-// GetStatus returns the value of Status.
-func (s *SuiteRun) GetStatus() RunStatus {
-	return s.Status
-}
-
-// GetTrigger returns the value of Trigger.
-func (s *SuiteRun) GetTrigger() Trigger {
-	return s.Trigger
-}
-
-// GetTriggerRef returns the value of TriggerRef.
-func (s *SuiteRun) GetTriggerRef() OptSuiteRunTriggerRef {
-	return s.TriggerRef
-}
-
-// GetConcurrency returns the value of Concurrency.
-func (s *SuiteRun) GetConcurrency() OptInt {
-	return s.Concurrency
-}
-
-// GetProgress returns the value of Progress.
-func (s *SuiteRun) GetProgress() SuiteRunProgress {
-	return s.Progress
-}
-
-// GetCells returns the value of Cells.
-func (s *SuiteRun) GetCells() []SuiteRunCellsItem {
-	return s.Cells
-}
-
-// GetAuthor returns the value of Author.
-func (s *SuiteRun) GetAuthor() UserRef {
-	return s.Author
-}
-
-// GetLabels returns the value of Labels.
-func (s *SuiteRun) GetLabels() OptSuiteRunLabels {
-	return s.Labels
-}
-
-// GetCreatedAt returns the value of CreatedAt.
-func (s *SuiteRun) GetCreatedAt() time.Time {
-	return s.CreatedAt
-}
-
-// GetStartedAt returns the value of StartedAt.
-func (s *SuiteRun) GetStartedAt() OptNilDateTime {
-	return s.StartedAt
-}
-
-// GetFinishedAt returns the value of FinishedAt.
-func (s *SuiteRun) GetFinishedAt() OptNilDateTime {
-	return s.FinishedAt
-}
-
-// GetDuration returns the value of Duration.
-func (s *SuiteRun) GetDuration() OptNilString {
-	return s.Duration
-}
-
-// GetGraphene returns the value of Graphene.
-func (s *SuiteRun) GetGraphene() OptSuiteRunGraphene {
-	return s.Graphene
-}
-
-// SetID sets the value of ID.
-func (s *SuiteRun) SetID(val uuid.UUID) {
-	s.ID = val
-}
-
-// SetName sets the value of Name.
-func (s *SuiteRun) SetName(val string) {
-	s.Name = val
-}
-
-// SetSuite sets the value of Suite.
-func (s *SuiteRun) SetSuite(val Ref) {
-	s.Suite = val
-}
-
-// SetStatus sets the value of Status.
-func (s *SuiteRun) SetStatus(val RunStatus) {
-	s.Status = val
-}
-
-// SetTrigger sets the value of Trigger.
-func (s *SuiteRun) SetTrigger(val Trigger) {
-	s.Trigger = val
-}
-
-// SetTriggerRef sets the value of TriggerRef.
-func (s *SuiteRun) SetTriggerRef(val OptSuiteRunTriggerRef) {
-	s.TriggerRef = val
-}
-
-// SetConcurrency sets the value of Concurrency.
-func (s *SuiteRun) SetConcurrency(val OptInt) {
-	s.Concurrency = val
-}
-
-// SetProgress sets the value of Progress.
-func (s *SuiteRun) SetProgress(val SuiteRunProgress) {
-	s.Progress = val
-}
-
-// SetCells sets the value of Cells.
-func (s *SuiteRun) SetCells(val []SuiteRunCellsItem) {
-	s.Cells = val
-}
-
-// SetAuthor sets the value of Author.
-func (s *SuiteRun) SetAuthor(val UserRef) {
-	s.Author = val
-}
-
-// SetLabels sets the value of Labels.
-func (s *SuiteRun) SetLabels(val OptSuiteRunLabels) {
-	s.Labels = val
-}
-
-// SetCreatedAt sets the value of CreatedAt.
-func (s *SuiteRun) SetCreatedAt(val time.Time) {
-	s.CreatedAt = val
-}
-
-// SetStartedAt sets the value of StartedAt.
-func (s *SuiteRun) SetStartedAt(val OptNilDateTime) {
-	s.StartedAt = val
-}
-
-// SetFinishedAt sets the value of FinishedAt.
-func (s *SuiteRun) SetFinishedAt(val OptNilDateTime) {
-	s.FinishedAt = val
-}
-
-// SetDuration sets the value of Duration.
-func (s *SuiteRun) SetDuration(val OptNilString) {
-	s.Duration = val
-}
-
-// SetGraphene sets the value of Graphene.
-func (s *SuiteRun) SetGraphene(val OptSuiteRunGraphene) {
-	s.Graphene = val
-}
-
-type SuiteRunCellsItem struct {
-	CellID  string        `json:"cell_id"`
-	Name    OptString     `json:"name"`
-	Run     OptRunRef     `json:"run"`
-	Status  RunStatus     `json:"status"`
-	Summary OptRunSummary `json:"summary"`
-}
-
-// GetCellID returns the value of CellID.
-func (s *SuiteRunCellsItem) GetCellID() string {
-	return s.CellID
-}
-
-// GetName returns the value of Name.
-func (s *SuiteRunCellsItem) GetName() OptString {
-	return s.Name
-}
-
-// GetRun returns the value of Run.
-func (s *SuiteRunCellsItem) GetRun() OptRunRef {
-	return s.Run
-}
-
-// GetStatus returns the value of Status.
-func (s *SuiteRunCellsItem) GetStatus() RunStatus {
-	return s.Status
-}
-
-// GetSummary returns the value of Summary.
-func (s *SuiteRunCellsItem) GetSummary() OptRunSummary {
-	return s.Summary
-}
-
-// SetCellID sets the value of CellID.
-func (s *SuiteRunCellsItem) SetCellID(val string) {
-	s.CellID = val
-}
-
-// SetName sets the value of Name.
-func (s *SuiteRunCellsItem) SetName(val OptString) {
-	s.Name = val
-}
-
-// SetRun sets the value of Run.
-func (s *SuiteRunCellsItem) SetRun(val OptRunRef) {
-	s.Run = val
-}
-
-// SetStatus sets the value of Status.
-func (s *SuiteRunCellsItem) SetStatus(val RunStatus) {
-	s.Status = val
-}
-
-// SetSummary sets the value of Summary.
-func (s *SuiteRunCellsItem) SetSummary(val OptRunSummary) {
-	s.Summary = val
-}
-
-type SuiteRunGraphene struct {
-	RunRef OptString `json:"run_ref"`
-}
-
-// GetRunRef returns the value of RunRef.
-func (s *SuiteRunGraphene) GetRunRef() OptString {
-	return s.RunRef
-}
-
-// SetRunRef sets the value of RunRef.
-func (s *SuiteRunGraphene) SetRunRef(val OptString) {
-	s.RunRef = val
-}
-
-type SuiteRunLabels map[string]string
-
-func (s *SuiteRunLabels) init() SuiteRunLabels {
-	m := *s
-	if m == nil {
-		m = map[string]string{}
-		*s = m
-	}
-	return m
-}
-
-type SuiteRunProgress struct {
-	Total     int        `json:"total"`
-	Done      int        `json:"done"`
-	Failed    int        `json:"failed"`
-	Running   int        `json:"running"`
-	Pending   int        `json:"pending"`
-	Cancelled OptInt     `json:"cancelled"`
-	Pct       OptFloat64 `json:"pct"`
-}
-
-// GetTotal returns the value of Total.
-func (s *SuiteRunProgress) GetTotal() int {
-	return s.Total
-}
-
-// GetDone returns the value of Done.
-func (s *SuiteRunProgress) GetDone() int {
-	return s.Done
-}
-
-// GetFailed returns the value of Failed.
-func (s *SuiteRunProgress) GetFailed() int {
-	return s.Failed
-}
-
-// GetRunning returns the value of Running.
-func (s *SuiteRunProgress) GetRunning() int {
-	return s.Running
-}
-
-// GetPending returns the value of Pending.
-func (s *SuiteRunProgress) GetPending() int {
-	return s.Pending
-}
-
-// GetCancelled returns the value of Cancelled.
-func (s *SuiteRunProgress) GetCancelled() OptInt {
-	return s.Cancelled
-}
-
-// GetPct returns the value of Pct.
-func (s *SuiteRunProgress) GetPct() OptFloat64 {
-	return s.Pct
-}
-
-// SetTotal sets the value of Total.
-func (s *SuiteRunProgress) SetTotal(val int) {
-	s.Total = val
-}
-
-// SetDone sets the value of Done.
-func (s *SuiteRunProgress) SetDone(val int) {
-	s.Done = val
-}
-
-// SetFailed sets the value of Failed.
-func (s *SuiteRunProgress) SetFailed(val int) {
-	s.Failed = val
-}
-
-// SetRunning sets the value of Running.
-func (s *SuiteRunProgress) SetRunning(val int) {
-	s.Running = val
-}
-
-// SetPending sets the value of Pending.
-func (s *SuiteRunProgress) SetPending(val int) {
-	s.Pending = val
-}
-
-// SetCancelled sets the value of Cancelled.
-func (s *SuiteRunProgress) SetCancelled(val OptInt) {
-	s.Cancelled = val
-}
-
-// SetPct sets the value of Pct.
-func (s *SuiteRunProgress) SetPct(val OptFloat64) {
-	s.Pct = val
-}
-
-// Ref: #/components/schemas/SuiteRunSummary
-type SuiteRunSummary struct {
-	SuiteRunID uuid.UUID                 `json:"suite_run_id"`
-	ComparedTo OptNilUUID                `json:"compared_to"`
-	MetricKeys []string                  `json:"metric_keys"`
-	Rows       []SuiteRunSummaryRowsItem `json:"rows"`
-}
-
-// GetSuiteRunID returns the value of SuiteRunID.
-func (s *SuiteRunSummary) GetSuiteRunID() uuid.UUID {
-	return s.SuiteRunID
-}
-
-// GetComparedTo returns the value of ComparedTo.
-func (s *SuiteRunSummary) GetComparedTo() OptNilUUID {
-	return s.ComparedTo
-}
-
-// GetMetricKeys returns the value of MetricKeys.
-func (s *SuiteRunSummary) GetMetricKeys() []string {
-	return s.MetricKeys
-}
-
-// GetRows returns the value of Rows.
-func (s *SuiteRunSummary) GetRows() []SuiteRunSummaryRowsItem {
-	return s.Rows
-}
-
-// SetSuiteRunID sets the value of SuiteRunID.
-func (s *SuiteRunSummary) SetSuiteRunID(val uuid.UUID) {
-	s.SuiteRunID = val
-}
-
-// SetComparedTo sets the value of ComparedTo.
-func (s *SuiteRunSummary) SetComparedTo(val OptNilUUID) {
-	s.ComparedTo = val
-}
-
-// SetMetricKeys sets the value of MetricKeys.
-func (s *SuiteRunSummary) SetMetricKeys(val []string) {
-	s.MetricKeys = val
-}
-
-// SetRows sets the value of Rows.
-func (s *SuiteRunSummary) SetRows(val []SuiteRunSummaryRowsItem) {
-	s.Rows = val
-}
-
-type SuiteRunSummaryRowsItem struct {
-	CellID  string                            `json:"cell_id"`
-	Name    OptString                         `json:"name"`
-	Run     OptRunRef                         `json:"run"`
-	Status  OptRunStatus                      `json:"status"`
-	Metrics OptSuiteRunSummaryRowsItemMetrics `json:"metrics"`
-}
-
-// GetCellID returns the value of CellID.
-func (s *SuiteRunSummaryRowsItem) GetCellID() string {
-	return s.CellID
-}
-
-// GetName returns the value of Name.
-func (s *SuiteRunSummaryRowsItem) GetName() OptString {
-	return s.Name
-}
-
-// GetRun returns the value of Run.
-func (s *SuiteRunSummaryRowsItem) GetRun() OptRunRef {
-	return s.Run
-}
-
-// GetStatus returns the value of Status.
-func (s *SuiteRunSummaryRowsItem) GetStatus() OptRunStatus {
-	return s.Status
-}
-
-// GetMetrics returns the value of Metrics.
-func (s *SuiteRunSummaryRowsItem) GetMetrics() OptSuiteRunSummaryRowsItemMetrics {
-	return s.Metrics
-}
-
-// SetCellID sets the value of CellID.
-func (s *SuiteRunSummaryRowsItem) SetCellID(val string) {
-	s.CellID = val
-}
-
-// SetName sets the value of Name.
-func (s *SuiteRunSummaryRowsItem) SetName(val OptString) {
-	s.Name = val
-}
-
-// SetRun sets the value of Run.
-func (s *SuiteRunSummaryRowsItem) SetRun(val OptRunRef) {
-	s.Run = val
-}
-
-// SetStatus sets the value of Status.
-func (s *SuiteRunSummaryRowsItem) SetStatus(val OptRunStatus) {
-	s.Status = val
-}
-
-// SetMetrics sets the value of Metrics.
-func (s *SuiteRunSummaryRowsItem) SetMetrics(val OptSuiteRunSummaryRowsItemMetrics) {
-	s.Metrics = val
-}
-
-type SuiteRunSummaryRowsItemMetrics map[string]SuiteRunSummaryRowsItemMetricsItem
-
-func (s *SuiteRunSummaryRowsItemMetrics) init() SuiteRunSummaryRowsItemMetrics {
-	m := *s
-	if m == nil {
-		m = map[string]SuiteRunSummaryRowsItemMetricsItem{}
-		*s = m
-	}
-	return m
-}
-
-type SuiteRunSummaryRowsItemMetricsItem struct {
-	Value    OptFloat64                                   `json:"value"`
-	Previous OptFloat64                                   `json:"previous"`
-	DiffPct  OptFloat64                                   `json:"diff_pct"`
-	Verdict  OptSuiteRunSummaryRowsItemMetricsItemVerdict `json:"verdict"`
-}
-
-// GetValue returns the value of Value.
-func (s *SuiteRunSummaryRowsItemMetricsItem) GetValue() OptFloat64 {
-	return s.Value
-}
-
-// GetPrevious returns the value of Previous.
-func (s *SuiteRunSummaryRowsItemMetricsItem) GetPrevious() OptFloat64 {
-	return s.Previous
-}
-
-// GetDiffPct returns the value of DiffPct.
-func (s *SuiteRunSummaryRowsItemMetricsItem) GetDiffPct() OptFloat64 {
-	return s.DiffPct
-}
-
-// GetVerdict returns the value of Verdict.
-func (s *SuiteRunSummaryRowsItemMetricsItem) GetVerdict() OptSuiteRunSummaryRowsItemMetricsItemVerdict {
-	return s.Verdict
-}
-
-// SetValue sets the value of Value.
-func (s *SuiteRunSummaryRowsItemMetricsItem) SetValue(val OptFloat64) {
-	s.Value = val
-}
-
-// SetPrevious sets the value of Previous.
-func (s *SuiteRunSummaryRowsItemMetricsItem) SetPrevious(val OptFloat64) {
-	s.Previous = val
-}
-
-// SetDiffPct sets the value of DiffPct.
-func (s *SuiteRunSummaryRowsItemMetricsItem) SetDiffPct(val OptFloat64) {
-	s.DiffPct = val
-}
-
-// SetVerdict sets the value of Verdict.
-func (s *SuiteRunSummaryRowsItemMetricsItem) SetVerdict(val OptSuiteRunSummaryRowsItemMetricsItemVerdict) {
-	s.Verdict = val
-}
-
-type SuiteRunSummaryRowsItemMetricsItemVerdict string
-
-const (
-	SuiteRunSummaryRowsItemMetricsItemVerdictBetter  SuiteRunSummaryRowsItemMetricsItemVerdict = "better"
-	SuiteRunSummaryRowsItemMetricsItemVerdictWorse   SuiteRunSummaryRowsItemMetricsItemVerdict = "worse"
-	SuiteRunSummaryRowsItemMetricsItemVerdictSame    SuiteRunSummaryRowsItemMetricsItemVerdict = "same"
-	SuiteRunSummaryRowsItemMetricsItemVerdictMissing SuiteRunSummaryRowsItemMetricsItemVerdict = "missing"
-)
-
-// AllValues returns all SuiteRunSummaryRowsItemMetricsItemVerdict values.
-func (SuiteRunSummaryRowsItemMetricsItemVerdict) AllValues() []SuiteRunSummaryRowsItemMetricsItemVerdict {
-	return []SuiteRunSummaryRowsItemMetricsItemVerdict{
-		SuiteRunSummaryRowsItemMetricsItemVerdictBetter,
-		SuiteRunSummaryRowsItemMetricsItemVerdictWorse,
-		SuiteRunSummaryRowsItemMetricsItemVerdictSame,
-		SuiteRunSummaryRowsItemMetricsItemVerdictMissing,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s SuiteRunSummaryRowsItemMetricsItemVerdict) MarshalText() ([]byte, error) {
-	switch s {
-	case SuiteRunSummaryRowsItemMetricsItemVerdictBetter:
-		return []byte(s), nil
-	case SuiteRunSummaryRowsItemMetricsItemVerdictWorse:
-		return []byte(s), nil
-	case SuiteRunSummaryRowsItemMetricsItemVerdictSame:
-		return []byte(s), nil
-	case SuiteRunSummaryRowsItemMetricsItemVerdictMissing:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *SuiteRunSummaryRowsItemMetricsItemVerdict) UnmarshalText(data []byte) error {
-	switch SuiteRunSummaryRowsItemMetricsItemVerdict(data) {
-	case SuiteRunSummaryRowsItemMetricsItemVerdictBetter:
-		*s = SuiteRunSummaryRowsItemMetricsItemVerdictBetter
-		return nil
-	case SuiteRunSummaryRowsItemMetricsItemVerdictWorse:
-		*s = SuiteRunSummaryRowsItemMetricsItemVerdictWorse
-		return nil
-	case SuiteRunSummaryRowsItemMetricsItemVerdictSame:
-		*s = SuiteRunSummaryRowsItemMetricsItemVerdictSame
-		return nil
-	case SuiteRunSummaryRowsItemMetricsItemVerdictMissing:
-		*s = SuiteRunSummaryRowsItemMetricsItemVerdictMissing
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-type SuiteRunTriggerRef struct {
-	ScheduleID OptUUID `json:"schedule_id"`
-	RetryOf    OptUUID `json:"retry_of"`
-}
-
-// GetScheduleID returns the value of ScheduleID.
-func (s *SuiteRunTriggerRef) GetScheduleID() OptUUID {
-	return s.ScheduleID
-}
-
-// GetRetryOf returns the value of RetryOf.
-func (s *SuiteRunTriggerRef) GetRetryOf() OptUUID {
-	return s.RetryOf
-}
-
-// SetScheduleID sets the value of ScheduleID.
-func (s *SuiteRunTriggerRef) SetScheduleID(val OptUUID) {
-	s.ScheduleID = val
-}
-
-// SetRetryOf sets the value of RetryOf.
-func (s *SuiteRunTriggerRef) SetRetryOf(val OptUUID) {
-	s.RetryOf = val
-}
-
-type SuiteSummary struct {
-	CellCount        OptInt    `json:"cell_count"`
-	EnabledCellCount OptInt    `json:"enabled_cell_count"`
-	LastRun          OptRunRef `json:"last_run"`
-	RunCount         OptInt    `json:"run_count"`
-	Schedules        []Ref     `json:"schedules"`
-}
-
-// GetCellCount returns the value of CellCount.
-func (s *SuiteSummary) GetCellCount() OptInt {
-	return s.CellCount
-}
-
-// GetEnabledCellCount returns the value of EnabledCellCount.
-func (s *SuiteSummary) GetEnabledCellCount() OptInt {
-	return s.EnabledCellCount
-}
-
-// GetLastRun returns the value of LastRun.
-func (s *SuiteSummary) GetLastRun() OptRunRef {
-	return s.LastRun
-}
-
-// GetRunCount returns the value of RunCount.
-func (s *SuiteSummary) GetRunCount() OptInt {
-	return s.RunCount
-}
-
-// GetSchedules returns the value of Schedules.
-func (s *SuiteSummary) GetSchedules() []Ref {
-	return s.Schedules
-}
-
-// SetCellCount sets the value of CellCount.
-func (s *SuiteSummary) SetCellCount(val OptInt) {
-	s.CellCount = val
-}
-
-// SetEnabledCellCount sets the value of EnabledCellCount.
-func (s *SuiteSummary) SetEnabledCellCount(val OptInt) {
-	s.EnabledCellCount = val
-}
-
-// SetLastRun sets the value of LastRun.
-func (s *SuiteSummary) SetLastRun(val OptRunRef) {
-	s.LastRun = val
-}
-
-// SetRunCount sets the value of RunCount.
-func (s *SuiteSummary) SetRunCount(val OptInt) {
-	s.RunCount = val
-}
-
-// SetSchedules sets the value of Schedules.
-func (s *SuiteSummary) SetSchedules(val []Ref) {
-	s.Schedules = val
-}
-
-type SuiteTags map[string]string
-
-func (s *SuiteTags) init() SuiteTags {
-	m := *s
-	if m == nil {
-		m = map[string]string{}
-		*s = m
-	}
-	return m
-}
-
-// SuiteTestsItem represents sum type.
-type SuiteTestsItem struct {
-	Type            SuiteTestsItemType // switch on this field
-	SuiteTestsItem0 SuiteTestsItem0
-	SuiteTestsItem1 SuiteTestsItem1
-}
-
-// SuiteTestsItemType is oneOf type of SuiteTestsItem.
-type SuiteTestsItemType string
-
-// Possible values for SuiteTestsItemType.
-const (
-	SuiteTestsItem0SuiteTestsItem SuiteTestsItemType = "SuiteTestsItem0"
-	SuiteTestsItem1SuiteTestsItem SuiteTestsItemType = "SuiteTestsItem1"
-)
-
-// IsSuiteTestsItem0 reports whether SuiteTestsItem is SuiteTestsItem0.
-func (s SuiteTestsItem) IsSuiteTestsItem0() bool { return s.Type == SuiteTestsItem0SuiteTestsItem }
-
-// IsSuiteTestsItem1 reports whether SuiteTestsItem is SuiteTestsItem1.
-func (s SuiteTestsItem) IsSuiteTestsItem1() bool { return s.Type == SuiteTestsItem1SuiteTestsItem }
-
-// SetSuiteTestsItem0 sets SuiteTestsItem to SuiteTestsItem0.
-func (s *SuiteTestsItem) SetSuiteTestsItem0(v SuiteTestsItem0) {
-	s.Type = SuiteTestsItem0SuiteTestsItem
-	s.SuiteTestsItem0 = v
-}
-
-// GetSuiteTestsItem0 returns SuiteTestsItem0 and true boolean if SuiteTestsItem is SuiteTestsItem0.
-func (s SuiteTestsItem) GetSuiteTestsItem0() (v SuiteTestsItem0, ok bool) {
-	if !s.IsSuiteTestsItem0() {
-		return v, false
-	}
-	return s.SuiteTestsItem0, true
-}
-
-// NewSuiteTestsItem0SuiteTestsItem returns new SuiteTestsItem from SuiteTestsItem0.
-func NewSuiteTestsItem0SuiteTestsItem(v SuiteTestsItem0) SuiteTestsItem {
-	var s SuiteTestsItem
-	s.SetSuiteTestsItem0(v)
-	return s
-}
-
-// SetSuiteTestsItem1 sets SuiteTestsItem to SuiteTestsItem1.
-func (s *SuiteTestsItem) SetSuiteTestsItem1(v SuiteTestsItem1) {
-	s.Type = SuiteTestsItem1SuiteTestsItem
-	s.SuiteTestsItem1 = v
-}
-
-// GetSuiteTestsItem1 returns SuiteTestsItem1 and true boolean if SuiteTestsItem is SuiteTestsItem1.
-func (s SuiteTestsItem) GetSuiteTestsItem1() (v SuiteTestsItem1, ok bool) {
-	if !s.IsSuiteTestsItem1() {
-		return v, false
-	}
-	return s.SuiteTestsItem1, true
-}
-
-// NewSuiteTestsItem1SuiteTestsItem returns new SuiteTestsItem from SuiteTestsItem1.
-func NewSuiteTestsItem1SuiteTestsItem(v SuiteTestsItem1) SuiteTestsItem {
-	var s SuiteTestsItem
-	s.SetSuiteTestsItem1(v)
-	return s
-}
-
-type SuiteTestsItem0 struct {
-	Ref Ref `json:"ref"`
-}
-
-// GetRef returns the value of Ref.
-func (s *SuiteTestsItem0) GetRef() Ref {
-	return s.Ref
-}
-
-// SetRef sets the value of Ref.
-func (s *SuiteTestsItem0) SetRef(val Ref) {
-	s.Ref = val
-}
-
-type SuiteTestsItem1 struct {
-	Inline TestWrite `json:"inline"`
-}
-
-// GetInline returns the value of Inline.
-func (s *SuiteTestsItem1) GetInline() TestWrite {
-	return s.Inline
-}
-
-// SetInline sets the value of Inline.
-func (s *SuiteTestsItem1) SetInline(val TestWrite) {
-	s.Inline = val
-}
-
-// Merged schema.
-// Ref: #/components/schemas/SuiteWrite
-type SuiteWrite struct {
-	Name        string                `json:"name"`
-	Description OptString             `json:"description"`
-	Tags        OptSuiteWriteTags     `json:"tags"`
-	Tests       []SuiteWriteTestsItem `json:"tests"`
-	Axes        OptSuiteAxes          `json:"axes"`
-	// Manual edits over the generated set (disable, override, add).
-	Cells       []SuiteCell           `json:"cells"`
-	Concurrency OptInt                `json:"concurrency"`
-	Defaults    OptSuiteWriteDefaults `json:"defaults"`
-}
-
-// GetName returns the value of Name.
-func (s *SuiteWrite) GetName() string {
-	return s.Name
-}
-
-// GetDescription returns the value of Description.
-func (s *SuiteWrite) GetDescription() OptString {
-	return s.Description
-}
-
-// GetTags returns the value of Tags.
-func (s *SuiteWrite) GetTags() OptSuiteWriteTags {
-	return s.Tags
-}
-
-// GetTests returns the value of Tests.
-func (s *SuiteWrite) GetTests() []SuiteWriteTestsItem {
-	return s.Tests
-}
-
-// GetAxes returns the value of Axes.
-func (s *SuiteWrite) GetAxes() OptSuiteAxes {
-	return s.Axes
-}
-
-// GetCells returns the value of Cells.
-func (s *SuiteWrite) GetCells() []SuiteCell {
-	return s.Cells
-}
-
-// GetConcurrency returns the value of Concurrency.
-func (s *SuiteWrite) GetConcurrency() OptInt {
-	return s.Concurrency
-}
-
-// GetDefaults returns the value of Defaults.
-func (s *SuiteWrite) GetDefaults() OptSuiteWriteDefaults {
-	return s.Defaults
-}
-
-// SetName sets the value of Name.
-func (s *SuiteWrite) SetName(val string) {
-	s.Name = val
-}
-
-// SetDescription sets the value of Description.
-func (s *SuiteWrite) SetDescription(val OptString) {
-	s.Description = val
-}
-
-// SetTags sets the value of Tags.
-func (s *SuiteWrite) SetTags(val OptSuiteWriteTags) {
-	s.Tags = val
-}
-
-// SetTests sets the value of Tests.
-func (s *SuiteWrite) SetTests(val []SuiteWriteTestsItem) {
-	s.Tests = val
-}
-
-// SetAxes sets the value of Axes.
-func (s *SuiteWrite) SetAxes(val OptSuiteAxes) {
-	s.Axes = val
-}
-
-// SetCells sets the value of Cells.
-func (s *SuiteWrite) SetCells(val []SuiteCell) {
-	s.Cells = val
-}
-
-// SetConcurrency sets the value of Concurrency.
-func (s *SuiteWrite) SetConcurrency(val OptInt) {
-	s.Concurrency = val
-}
-
-// SetDefaults sets the value of Defaults.
-func (s *SuiteWrite) SetDefaults(val OptSuiteWriteDefaults) {
-	s.Defaults = val
-}
-
-type SuiteWriteDefaults struct {
-	Rating OptRatingFlags `json:"rating"`
-	Keep   OptString      `json:"keep"`
-}
-
-// GetRating returns the value of Rating.
-func (s *SuiteWriteDefaults) GetRating() OptRatingFlags {
-	return s.Rating
-}
-
-// GetKeep returns the value of Keep.
-func (s *SuiteWriteDefaults) GetKeep() OptString {
-	return s.Keep
-}
-
-// SetRating sets the value of Rating.
-func (s *SuiteWriteDefaults) SetRating(val OptRatingFlags) {
-	s.Rating = val
-}
-
-// SetKeep sets the value of Keep.
-func (s *SuiteWriteDefaults) SetKeep(val OptString) {
-	s.Keep = val
-}
-
-type SuiteWriteTags map[string]string
-
-func (s *SuiteWriteTags) init() SuiteWriteTags {
-	m := *s
-	if m == nil {
-		m = map[string]string{}
-		*s = m
-	}
-	return m
-}
-
-// SuiteWriteTestsItem represents sum type.
-type SuiteWriteTestsItem struct {
-	Type                 SuiteWriteTestsItemType // switch on this field
-	SuiteWriteTestsItem0 SuiteWriteTestsItem0
-	SuiteWriteTestsItem1 SuiteWriteTestsItem1
-}
-
-// SuiteWriteTestsItemType is oneOf type of SuiteWriteTestsItem.
-type SuiteWriteTestsItemType string
-
-// Possible values for SuiteWriteTestsItemType.
-const (
-	SuiteWriteTestsItem0SuiteWriteTestsItem SuiteWriteTestsItemType = "SuiteWriteTestsItem0"
-	SuiteWriteTestsItem1SuiteWriteTestsItem SuiteWriteTestsItemType = "SuiteWriteTestsItem1"
-)
-
-// IsSuiteWriteTestsItem0 reports whether SuiteWriteTestsItem is SuiteWriteTestsItem0.
-func (s SuiteWriteTestsItem) IsSuiteWriteTestsItem0() bool {
-	return s.Type == SuiteWriteTestsItem0SuiteWriteTestsItem
-}
-
-// IsSuiteWriteTestsItem1 reports whether SuiteWriteTestsItem is SuiteWriteTestsItem1.
-func (s SuiteWriteTestsItem) IsSuiteWriteTestsItem1() bool {
-	return s.Type == SuiteWriteTestsItem1SuiteWriteTestsItem
-}
-
-// SetSuiteWriteTestsItem0 sets SuiteWriteTestsItem to SuiteWriteTestsItem0.
-func (s *SuiteWriteTestsItem) SetSuiteWriteTestsItem0(v SuiteWriteTestsItem0) {
-	s.Type = SuiteWriteTestsItem0SuiteWriteTestsItem
-	s.SuiteWriteTestsItem0 = v
-}
-
-// GetSuiteWriteTestsItem0 returns SuiteWriteTestsItem0 and true boolean if SuiteWriteTestsItem is SuiteWriteTestsItem0.
-func (s SuiteWriteTestsItem) GetSuiteWriteTestsItem0() (v SuiteWriteTestsItem0, ok bool) {
-	if !s.IsSuiteWriteTestsItem0() {
-		return v, false
-	}
-	return s.SuiteWriteTestsItem0, true
-}
-
-// NewSuiteWriteTestsItem0SuiteWriteTestsItem returns new SuiteWriteTestsItem from SuiteWriteTestsItem0.
-func NewSuiteWriteTestsItem0SuiteWriteTestsItem(v SuiteWriteTestsItem0) SuiteWriteTestsItem {
-	var s SuiteWriteTestsItem
-	s.SetSuiteWriteTestsItem0(v)
-	return s
-}
-
-// SetSuiteWriteTestsItem1 sets SuiteWriteTestsItem to SuiteWriteTestsItem1.
-func (s *SuiteWriteTestsItem) SetSuiteWriteTestsItem1(v SuiteWriteTestsItem1) {
-	s.Type = SuiteWriteTestsItem1SuiteWriteTestsItem
-	s.SuiteWriteTestsItem1 = v
-}
-
-// GetSuiteWriteTestsItem1 returns SuiteWriteTestsItem1 and true boolean if SuiteWriteTestsItem is SuiteWriteTestsItem1.
-func (s SuiteWriteTestsItem) GetSuiteWriteTestsItem1() (v SuiteWriteTestsItem1, ok bool) {
-	if !s.IsSuiteWriteTestsItem1() {
-		return v, false
-	}
-	return s.SuiteWriteTestsItem1, true
-}
-
-// NewSuiteWriteTestsItem1SuiteWriteTestsItem returns new SuiteWriteTestsItem from SuiteWriteTestsItem1.
-func NewSuiteWriteTestsItem1SuiteWriteTestsItem(v SuiteWriteTestsItem1) SuiteWriteTestsItem {
-	var s SuiteWriteTestsItem
-	s.SetSuiteWriteTestsItem1(v)
-	return s
-}
-
-type SuiteWriteTestsItem0 struct {
-	Ref Ref `json:"ref"`
-}
-
-// GetRef returns the value of Ref.
-func (s *SuiteWriteTestsItem0) GetRef() Ref {
-	return s.Ref
-}
-
-// SetRef sets the value of Ref.
-func (s *SuiteWriteTestsItem0) SetRef(val Ref) {
-	s.Ref = val
-}
-
-type SuiteWriteTestsItem1 struct {
-	Inline TestWrite `json:"inline"`
-}
-
-// GetInline returns the value of Inline.
-func (s *SuiteWriteTestsItem1) GetInline() TestWrite {
-	return s.Inline
-}
-
-// SetInline sets the value of Inline.
-func (s *SuiteWriteTestsItem1) SetInline(val TestWrite) {
-	s.Inline = val
-}
-
 // Ref: #/components/schemas/SystemSettings
 type SystemSettings struct {
 	TenantCreation      SystemSettingsTenantCreation `json:"tenant_creation"`
 	PublicRatingEnabled bool                         `json:"public_rating_enabled"`
 	ExamplesEnabled     bool                         `json:"examples_enabled"`
-	// Static stroppy catalog (v0 source of `/catalog/stroppy`).
-	StroppyCatalog OptSchemaValue `json:"stroppy_catalog"`
-	UpdatedAt      OptDateTime    `json:"updated_at"`
-	UpdatedBy      OptUserRef     `json:"updated_by"`
+	UpdatedAt           OptDateTime                  `json:"updated_at"`
+	UpdatedBy           OptUserRef                   `json:"updated_by"`
 }
 
 // GetTenantCreation returns the value of TenantCreation.
@@ -42918,11 +35321,6 @@ func (s *SystemSettings) GetPublicRatingEnabled() bool {
 // GetExamplesEnabled returns the value of ExamplesEnabled.
 func (s *SystemSettings) GetExamplesEnabled() bool {
 	return s.ExamplesEnabled
-}
-
-// GetStroppyCatalog returns the value of StroppyCatalog.
-func (s *SystemSettings) GetStroppyCatalog() OptSchemaValue {
-	return s.StroppyCatalog
 }
 
 // GetUpdatedAt returns the value of UpdatedAt.
@@ -42950,11 +35348,6 @@ func (s *SystemSettings) SetExamplesEnabled(val bool) {
 	s.ExamplesEnabled = val
 }
 
-// SetStroppyCatalog sets the value of StroppyCatalog.
-func (s *SystemSettings) SetStroppyCatalog(val OptSchemaValue) {
-	s.StroppyCatalog = val
-}
-
 // SetUpdatedAt sets the value of UpdatedAt.
 func (s *SystemSettings) SetUpdatedAt(val OptDateTime) {
 	s.UpdatedAt = val
@@ -42970,7 +35363,6 @@ type SystemSettingsPatch struct {
 	TenantCreation      OptSystemSettingsPatchTenantCreation `json:"tenant_creation"`
 	PublicRatingEnabled OptBool                              `json:"public_rating_enabled"`
 	ExamplesEnabled     OptBool                              `json:"examples_enabled"`
-	StroppyCatalog      OptSchemaValue                       `json:"stroppy_catalog"`
 }
 
 // GetTenantCreation returns the value of TenantCreation.
@@ -42988,11 +35380,6 @@ func (s *SystemSettingsPatch) GetExamplesEnabled() OptBool {
 	return s.ExamplesEnabled
 }
 
-// GetStroppyCatalog returns the value of StroppyCatalog.
-func (s *SystemSettingsPatch) GetStroppyCatalog() OptSchemaValue {
-	return s.StroppyCatalog
-}
-
 // SetTenantCreation sets the value of TenantCreation.
 func (s *SystemSettingsPatch) SetTenantCreation(val OptSystemSettingsPatchTenantCreation) {
 	s.TenantCreation = val
@@ -43006,11 +35393,6 @@ func (s *SystemSettingsPatch) SetPublicRatingEnabled(val OptBool) {
 // SetExamplesEnabled sets the value of ExamplesEnabled.
 func (s *SystemSettingsPatch) SetExamplesEnabled(val OptBool) {
 	s.ExamplesEnabled = val
-}
-
-// SetStroppyCatalog sets the value of StroppyCatalog.
-func (s *SystemSettingsPatch) SetStroppyCatalog(val OptSchemaValue) {
-	s.StroppyCatalog = val
 }
 
 type SystemSettingsPatchTenantCreation string
@@ -43250,14 +35632,12 @@ func (s *TenantCreate) SetDescription(val OptString) {
 
 // Ref: #/components/schemas/TenantDashboard
 type TenantDashboard struct {
-	Pipelines       TenantPipelines          `json:"pipelines"`
-	RunCounts       TenantDashboardRunCounts `json:"run_counts"`
-	SuccessRate     OptFloat64               `json:"success_rate"`
-	RecentRuns      []Run                    `json:"recent_runs"`
-	RecentSuiteRuns []SuiteRun               `json:"recent_suite_runs"`
-	Upcoming        []Schedule               `json:"upcoming"`
-	TopResults      []RatingEntry            `json:"top_results"`
-	Providers       []ProviderProfile        `json:"providers"`
+	Pipelines   TenantPipelines          `json:"pipelines"`
+	RunCounts   TenantDashboardRunCounts `json:"run_counts"`
+	SuccessRate OptFloat64               `json:"success_rate"`
+	RecentRuns  []Run                    `json:"recent_runs"`
+	Upcoming    []Schedule               `json:"upcoming"`
+	Providers   []ProviderProfile        `json:"providers"`
 }
 
 // GetPipelines returns the value of Pipelines.
@@ -43280,19 +35660,9 @@ func (s *TenantDashboard) GetRecentRuns() []Run {
 	return s.RecentRuns
 }
 
-// GetRecentSuiteRuns returns the value of RecentSuiteRuns.
-func (s *TenantDashboard) GetRecentSuiteRuns() []SuiteRun {
-	return s.RecentSuiteRuns
-}
-
 // GetUpcoming returns the value of Upcoming.
 func (s *TenantDashboard) GetUpcoming() []Schedule {
 	return s.Upcoming
-}
-
-// GetTopResults returns the value of TopResults.
-func (s *TenantDashboard) GetTopResults() []RatingEntry {
-	return s.TopResults
 }
 
 // GetProviders returns the value of Providers.
@@ -43320,19 +35690,9 @@ func (s *TenantDashboard) SetRecentRuns(val []Run) {
 	s.RecentRuns = val
 }
 
-// SetRecentSuiteRuns sets the value of RecentSuiteRuns.
-func (s *TenantDashboard) SetRecentSuiteRuns(val []SuiteRun) {
-	s.RecentSuiteRuns = val
-}
-
 // SetUpcoming sets the value of Upcoming.
 func (s *TenantDashboard) SetUpcoming(val []Schedule) {
 	s.Upcoming = val
-}
-
-// SetTopResults sets the value of TopResults.
-func (s *TenantDashboard) SetTopResults(val []RatingEntry) {
-	s.TopResults = val
 }
 
 // SetProviders sets the value of Providers.
@@ -43803,1562 +36163,6 @@ func (s *TenantStatus) UnmarshalText(data []byte) error {
 	}
 }
 
-// Merged schema.
-// Ref: #/components/schemas/Test
-type Test struct {
-	ID          uuid.UUID      `json:"id"`
-	Name        string         `json:"name"`
-	Description OptString      `json:"description"`
-	Tags        OptTestTags    `json:"tags"`
-	Author      UserRef        `json:"author"`
-	CreatedAt   time.Time      `json:"created_at"`
-	UpdatedAt   time.Time      `json:"updated_at"`
-	DeletedAt   OptNilDateTime `json:"deleted_at"`
-	IsFavorite  OptBool        `json:"is_favorite"`
-	// Final deployment overrides applied after database defaults.
-	Execution OptSchemaValue  `json:"execution"`
-	Database  OptTestDatabase `json:"database"`
-	Workload  OptTestWorkload `json:"workload"`
-	Sizes     OptRoleSizes    `json:"sizes"`
-	// Default profile; chosen explicitly at launch when null.
-	ProviderProfileID OptNilUUID `json:"provider_profile_id"`
-	// Go duration; default from tenant settings.
-	Keep         OptString       `json:"keep"`
-	Rating       OptRatingFlags  `json:"rating"`
-	Status       TestStatus      `json:"status"`
-	Resolved     OptTestResolved `json:"resolved"`
-	Validation   OptFit          `json:"validation"`
-	Requirements OptRequirements `json:"requirements"`
-	Summary      OptTestSummary  `json:"summary"`
-	Usages       []Usage         `json:"usages"`
-}
-
-// GetID returns the value of ID.
-func (s *Test) GetID() uuid.UUID {
-	return s.ID
-}
-
-// GetName returns the value of Name.
-func (s *Test) GetName() string {
-	return s.Name
-}
-
-// GetDescription returns the value of Description.
-func (s *Test) GetDescription() OptString {
-	return s.Description
-}
-
-// GetTags returns the value of Tags.
-func (s *Test) GetTags() OptTestTags {
-	return s.Tags
-}
-
-// GetAuthor returns the value of Author.
-func (s *Test) GetAuthor() UserRef {
-	return s.Author
-}
-
-// GetCreatedAt returns the value of CreatedAt.
-func (s *Test) GetCreatedAt() time.Time {
-	return s.CreatedAt
-}
-
-// GetUpdatedAt returns the value of UpdatedAt.
-func (s *Test) GetUpdatedAt() time.Time {
-	return s.UpdatedAt
-}
-
-// GetDeletedAt returns the value of DeletedAt.
-func (s *Test) GetDeletedAt() OptNilDateTime {
-	return s.DeletedAt
-}
-
-// GetIsFavorite returns the value of IsFavorite.
-func (s *Test) GetIsFavorite() OptBool {
-	return s.IsFavorite
-}
-
-// GetExecution returns the value of Execution.
-func (s *Test) GetExecution() OptSchemaValue {
-	return s.Execution
-}
-
-// GetDatabase returns the value of Database.
-func (s *Test) GetDatabase() OptTestDatabase {
-	return s.Database
-}
-
-// GetWorkload returns the value of Workload.
-func (s *Test) GetWorkload() OptTestWorkload {
-	return s.Workload
-}
-
-// GetSizes returns the value of Sizes.
-func (s *Test) GetSizes() OptRoleSizes {
-	return s.Sizes
-}
-
-// GetProviderProfileID returns the value of ProviderProfileID.
-func (s *Test) GetProviderProfileID() OptNilUUID {
-	return s.ProviderProfileID
-}
-
-// GetKeep returns the value of Keep.
-func (s *Test) GetKeep() OptString {
-	return s.Keep
-}
-
-// GetRating returns the value of Rating.
-func (s *Test) GetRating() OptRatingFlags {
-	return s.Rating
-}
-
-// GetStatus returns the value of Status.
-func (s *Test) GetStatus() TestStatus {
-	return s.Status
-}
-
-// GetResolved returns the value of Resolved.
-func (s *Test) GetResolved() OptTestResolved {
-	return s.Resolved
-}
-
-// GetValidation returns the value of Validation.
-func (s *Test) GetValidation() OptFit {
-	return s.Validation
-}
-
-// GetRequirements returns the value of Requirements.
-func (s *Test) GetRequirements() OptRequirements {
-	return s.Requirements
-}
-
-// GetSummary returns the value of Summary.
-func (s *Test) GetSummary() OptTestSummary {
-	return s.Summary
-}
-
-// GetUsages returns the value of Usages.
-func (s *Test) GetUsages() []Usage {
-	return s.Usages
-}
-
-// SetID sets the value of ID.
-func (s *Test) SetID(val uuid.UUID) {
-	s.ID = val
-}
-
-// SetName sets the value of Name.
-func (s *Test) SetName(val string) {
-	s.Name = val
-}
-
-// SetDescription sets the value of Description.
-func (s *Test) SetDescription(val OptString) {
-	s.Description = val
-}
-
-// SetTags sets the value of Tags.
-func (s *Test) SetTags(val OptTestTags) {
-	s.Tags = val
-}
-
-// SetAuthor sets the value of Author.
-func (s *Test) SetAuthor(val UserRef) {
-	s.Author = val
-}
-
-// SetCreatedAt sets the value of CreatedAt.
-func (s *Test) SetCreatedAt(val time.Time) {
-	s.CreatedAt = val
-}
-
-// SetUpdatedAt sets the value of UpdatedAt.
-func (s *Test) SetUpdatedAt(val time.Time) {
-	s.UpdatedAt = val
-}
-
-// SetDeletedAt sets the value of DeletedAt.
-func (s *Test) SetDeletedAt(val OptNilDateTime) {
-	s.DeletedAt = val
-}
-
-// SetIsFavorite sets the value of IsFavorite.
-func (s *Test) SetIsFavorite(val OptBool) {
-	s.IsFavorite = val
-}
-
-// SetExecution sets the value of Execution.
-func (s *Test) SetExecution(val OptSchemaValue) {
-	s.Execution = val
-}
-
-// SetDatabase sets the value of Database.
-func (s *Test) SetDatabase(val OptTestDatabase) {
-	s.Database = val
-}
-
-// SetWorkload sets the value of Workload.
-func (s *Test) SetWorkload(val OptTestWorkload) {
-	s.Workload = val
-}
-
-// SetSizes sets the value of Sizes.
-func (s *Test) SetSizes(val OptRoleSizes) {
-	s.Sizes = val
-}
-
-// SetProviderProfileID sets the value of ProviderProfileID.
-func (s *Test) SetProviderProfileID(val OptNilUUID) {
-	s.ProviderProfileID = val
-}
-
-// SetKeep sets the value of Keep.
-func (s *Test) SetKeep(val OptString) {
-	s.Keep = val
-}
-
-// SetRating sets the value of Rating.
-func (s *Test) SetRating(val OptRatingFlags) {
-	s.Rating = val
-}
-
-// SetStatus sets the value of Status.
-func (s *Test) SetStatus(val TestStatus) {
-	s.Status = val
-}
-
-// SetResolved sets the value of Resolved.
-func (s *Test) SetResolved(val OptTestResolved) {
-	s.Resolved = val
-}
-
-// SetValidation sets the value of Validation.
-func (s *Test) SetValidation(val OptFit) {
-	s.Validation = val
-}
-
-// SetRequirements sets the value of Requirements.
-func (s *Test) SetRequirements(val OptRequirements) {
-	s.Requirements = val
-}
-
-// SetSummary sets the value of Summary.
-func (s *Test) SetSummary(val OptTestSummary) {
-	s.Summary = val
-}
-
-// SetUsages sets the value of Usages.
-func (s *Test) SetUsages(val []Usage) {
-	s.Usages = val
-}
-
-// TestDatabase represents sum type.
-type TestDatabase struct {
-	Type          TestDatabaseType // switch on this field
-	TestDatabase0 TestDatabase0
-	TestDatabase1 TestDatabase1
-}
-
-// TestDatabaseType is oneOf type of TestDatabase.
-type TestDatabaseType string
-
-// Possible values for TestDatabaseType.
-const (
-	TestDatabase0TestDatabase TestDatabaseType = "TestDatabase0"
-	TestDatabase1TestDatabase TestDatabaseType = "TestDatabase1"
-)
-
-// IsTestDatabase0 reports whether TestDatabase is TestDatabase0.
-func (s TestDatabase) IsTestDatabase0() bool { return s.Type == TestDatabase0TestDatabase }
-
-// IsTestDatabase1 reports whether TestDatabase is TestDatabase1.
-func (s TestDatabase) IsTestDatabase1() bool { return s.Type == TestDatabase1TestDatabase }
-
-// SetTestDatabase0 sets TestDatabase to TestDatabase0.
-func (s *TestDatabase) SetTestDatabase0(v TestDatabase0) {
-	s.Type = TestDatabase0TestDatabase
-	s.TestDatabase0 = v
-}
-
-// GetTestDatabase0 returns TestDatabase0 and true boolean if TestDatabase is TestDatabase0.
-func (s TestDatabase) GetTestDatabase0() (v TestDatabase0, ok bool) {
-	if !s.IsTestDatabase0() {
-		return v, false
-	}
-	return s.TestDatabase0, true
-}
-
-// NewTestDatabase0TestDatabase returns new TestDatabase from TestDatabase0.
-func NewTestDatabase0TestDatabase(v TestDatabase0) TestDatabase {
-	var s TestDatabase
-	s.SetTestDatabase0(v)
-	return s
-}
-
-// SetTestDatabase1 sets TestDatabase to TestDatabase1.
-func (s *TestDatabase) SetTestDatabase1(v TestDatabase1) {
-	s.Type = TestDatabase1TestDatabase
-	s.TestDatabase1 = v
-}
-
-// GetTestDatabase1 returns TestDatabase1 and true boolean if TestDatabase is TestDatabase1.
-func (s TestDatabase) GetTestDatabase1() (v TestDatabase1, ok bool) {
-	if !s.IsTestDatabase1() {
-		return v, false
-	}
-	return s.TestDatabase1, true
-}
-
-// NewTestDatabase1TestDatabase returns new TestDatabase from TestDatabase1.
-func NewTestDatabase1TestDatabase(v TestDatabase1) TestDatabase {
-	var s TestDatabase
-	s.SetTestDatabase1(v)
-	return s
-}
-
-type TestDatabase0 struct {
-	Ref Ref `json:"ref"`
-}
-
-// GetRef returns the value of Ref.
-func (s *TestDatabase0) GetRef() Ref {
-	return s.Ref
-}
-
-// SetRef sets the value of Ref.
-func (s *TestDatabase0) SetRef(val Ref) {
-	s.Ref = val
-}
-
-type TestDatabase1 struct {
-	Inline DatabaseSpec `json:"inline"`
-}
-
-// GetInline returns the value of Inline.
-func (s *TestDatabase1) GetInline() DatabaseSpec {
-	return s.Inline
-}
-
-// SetInline sets the value of Inline.
-func (s *TestDatabase1) SetInline(val DatabaseSpec) {
-	s.Inline = val
-}
-
-// Merged schema.
-// Ref: #/components/schemas/TestPatch
-type TestPatch struct {
-	Name        OptString        `json:"name"`
-	Description OptString        `json:"description"`
-	Tags        OptTestPatchTags `json:"tags"`
-	// Final deployment overrides applied after database defaults.
-	Execution OptSchemaValue       `json:"execution"`
-	Database  OptTestPatchDatabase `json:"database"`
-	Workload  OptTestPatchWorkload `json:"workload"`
-	Sizes     OptRoleSizes         `json:"sizes"`
-	// Default profile; chosen explicitly at launch when null.
-	ProviderProfileID OptNilUUID `json:"provider_profile_id"`
-	// Go duration; default from tenant settings.
-	Keep   OptString      `json:"keep"`
-	Rating OptRatingFlags `json:"rating"`
-	// Require the test to be `ready` after this patch; otherwise 400 `validation_failed` with the fit
-	// issues and nothing is saved.
-	Finalize OptBool `json:"finalize"`
-	// Re-run validation against the current library records (clears `needs_attention`). Every patch
-	// revalidates; this flag allows an otherwise empty patch.
-	Revalidate OptBool `json:"revalidate"`
-}
-
-// GetName returns the value of Name.
-func (s *TestPatch) GetName() OptString {
-	return s.Name
-}
-
-// GetDescription returns the value of Description.
-func (s *TestPatch) GetDescription() OptString {
-	return s.Description
-}
-
-// GetTags returns the value of Tags.
-func (s *TestPatch) GetTags() OptTestPatchTags {
-	return s.Tags
-}
-
-// GetExecution returns the value of Execution.
-func (s *TestPatch) GetExecution() OptSchemaValue {
-	return s.Execution
-}
-
-// GetDatabase returns the value of Database.
-func (s *TestPatch) GetDatabase() OptTestPatchDatabase {
-	return s.Database
-}
-
-// GetWorkload returns the value of Workload.
-func (s *TestPatch) GetWorkload() OptTestPatchWorkload {
-	return s.Workload
-}
-
-// GetSizes returns the value of Sizes.
-func (s *TestPatch) GetSizes() OptRoleSizes {
-	return s.Sizes
-}
-
-// GetProviderProfileID returns the value of ProviderProfileID.
-func (s *TestPatch) GetProviderProfileID() OptNilUUID {
-	return s.ProviderProfileID
-}
-
-// GetKeep returns the value of Keep.
-func (s *TestPatch) GetKeep() OptString {
-	return s.Keep
-}
-
-// GetRating returns the value of Rating.
-func (s *TestPatch) GetRating() OptRatingFlags {
-	return s.Rating
-}
-
-// GetFinalize returns the value of Finalize.
-func (s *TestPatch) GetFinalize() OptBool {
-	return s.Finalize
-}
-
-// GetRevalidate returns the value of Revalidate.
-func (s *TestPatch) GetRevalidate() OptBool {
-	return s.Revalidate
-}
-
-// SetName sets the value of Name.
-func (s *TestPatch) SetName(val OptString) {
-	s.Name = val
-}
-
-// SetDescription sets the value of Description.
-func (s *TestPatch) SetDescription(val OptString) {
-	s.Description = val
-}
-
-// SetTags sets the value of Tags.
-func (s *TestPatch) SetTags(val OptTestPatchTags) {
-	s.Tags = val
-}
-
-// SetExecution sets the value of Execution.
-func (s *TestPatch) SetExecution(val OptSchemaValue) {
-	s.Execution = val
-}
-
-// SetDatabase sets the value of Database.
-func (s *TestPatch) SetDatabase(val OptTestPatchDatabase) {
-	s.Database = val
-}
-
-// SetWorkload sets the value of Workload.
-func (s *TestPatch) SetWorkload(val OptTestPatchWorkload) {
-	s.Workload = val
-}
-
-// SetSizes sets the value of Sizes.
-func (s *TestPatch) SetSizes(val OptRoleSizes) {
-	s.Sizes = val
-}
-
-// SetProviderProfileID sets the value of ProviderProfileID.
-func (s *TestPatch) SetProviderProfileID(val OptNilUUID) {
-	s.ProviderProfileID = val
-}
-
-// SetKeep sets the value of Keep.
-func (s *TestPatch) SetKeep(val OptString) {
-	s.Keep = val
-}
-
-// SetRating sets the value of Rating.
-func (s *TestPatch) SetRating(val OptRatingFlags) {
-	s.Rating = val
-}
-
-// SetFinalize sets the value of Finalize.
-func (s *TestPatch) SetFinalize(val OptBool) {
-	s.Finalize = val
-}
-
-// SetRevalidate sets the value of Revalidate.
-func (s *TestPatch) SetRevalidate(val OptBool) {
-	s.Revalidate = val
-}
-
-// TestPatchDatabase represents sum type.
-type TestPatchDatabase struct {
-	Type               TestPatchDatabaseType // switch on this field
-	TestPatchDatabase0 TestPatchDatabase0
-	TestPatchDatabase1 TestPatchDatabase1
-}
-
-// TestPatchDatabaseType is oneOf type of TestPatchDatabase.
-type TestPatchDatabaseType string
-
-// Possible values for TestPatchDatabaseType.
-const (
-	TestPatchDatabase0TestPatchDatabase TestPatchDatabaseType = "TestPatchDatabase0"
-	TestPatchDatabase1TestPatchDatabase TestPatchDatabaseType = "TestPatchDatabase1"
-)
-
-// IsTestPatchDatabase0 reports whether TestPatchDatabase is TestPatchDatabase0.
-func (s TestPatchDatabase) IsTestPatchDatabase0() bool {
-	return s.Type == TestPatchDatabase0TestPatchDatabase
-}
-
-// IsTestPatchDatabase1 reports whether TestPatchDatabase is TestPatchDatabase1.
-func (s TestPatchDatabase) IsTestPatchDatabase1() bool {
-	return s.Type == TestPatchDatabase1TestPatchDatabase
-}
-
-// SetTestPatchDatabase0 sets TestPatchDatabase to TestPatchDatabase0.
-func (s *TestPatchDatabase) SetTestPatchDatabase0(v TestPatchDatabase0) {
-	s.Type = TestPatchDatabase0TestPatchDatabase
-	s.TestPatchDatabase0 = v
-}
-
-// GetTestPatchDatabase0 returns TestPatchDatabase0 and true boolean if TestPatchDatabase is TestPatchDatabase0.
-func (s TestPatchDatabase) GetTestPatchDatabase0() (v TestPatchDatabase0, ok bool) {
-	if !s.IsTestPatchDatabase0() {
-		return v, false
-	}
-	return s.TestPatchDatabase0, true
-}
-
-// NewTestPatchDatabase0TestPatchDatabase returns new TestPatchDatabase from TestPatchDatabase0.
-func NewTestPatchDatabase0TestPatchDatabase(v TestPatchDatabase0) TestPatchDatabase {
-	var s TestPatchDatabase
-	s.SetTestPatchDatabase0(v)
-	return s
-}
-
-// SetTestPatchDatabase1 sets TestPatchDatabase to TestPatchDatabase1.
-func (s *TestPatchDatabase) SetTestPatchDatabase1(v TestPatchDatabase1) {
-	s.Type = TestPatchDatabase1TestPatchDatabase
-	s.TestPatchDatabase1 = v
-}
-
-// GetTestPatchDatabase1 returns TestPatchDatabase1 and true boolean if TestPatchDatabase is TestPatchDatabase1.
-func (s TestPatchDatabase) GetTestPatchDatabase1() (v TestPatchDatabase1, ok bool) {
-	if !s.IsTestPatchDatabase1() {
-		return v, false
-	}
-	return s.TestPatchDatabase1, true
-}
-
-// NewTestPatchDatabase1TestPatchDatabase returns new TestPatchDatabase from TestPatchDatabase1.
-func NewTestPatchDatabase1TestPatchDatabase(v TestPatchDatabase1) TestPatchDatabase {
-	var s TestPatchDatabase
-	s.SetTestPatchDatabase1(v)
-	return s
-}
-
-type TestPatchDatabase0 struct {
-	Ref Ref `json:"ref"`
-}
-
-// GetRef returns the value of Ref.
-func (s *TestPatchDatabase0) GetRef() Ref {
-	return s.Ref
-}
-
-// SetRef sets the value of Ref.
-func (s *TestPatchDatabase0) SetRef(val Ref) {
-	s.Ref = val
-}
-
-type TestPatchDatabase1 struct {
-	Inline DatabaseSpec `json:"inline"`
-}
-
-// GetInline returns the value of Inline.
-func (s *TestPatchDatabase1) GetInline() DatabaseSpec {
-	return s.Inline
-}
-
-// SetInline sets the value of Inline.
-func (s *TestPatchDatabase1) SetInline(val DatabaseSpec) {
-	s.Inline = val
-}
-
-type TestPatchTags map[string]string
-
-func (s *TestPatchTags) init() TestPatchTags {
-	m := *s
-	if m == nil {
-		m = map[string]string{}
-		*s = m
-	}
-	return m
-}
-
-// TestPatchWorkload represents sum type.
-type TestPatchWorkload struct {
-	Type               TestPatchWorkloadType // switch on this field
-	TestPatchWorkload0 TestPatchWorkload0
-	TestPatchWorkload1 TestPatchWorkload1
-}
-
-// TestPatchWorkloadType is oneOf type of TestPatchWorkload.
-type TestPatchWorkloadType string
-
-// Possible values for TestPatchWorkloadType.
-const (
-	TestPatchWorkload0TestPatchWorkload TestPatchWorkloadType = "TestPatchWorkload0"
-	TestPatchWorkload1TestPatchWorkload TestPatchWorkloadType = "TestPatchWorkload1"
-)
-
-// IsTestPatchWorkload0 reports whether TestPatchWorkload is TestPatchWorkload0.
-func (s TestPatchWorkload) IsTestPatchWorkload0() bool {
-	return s.Type == TestPatchWorkload0TestPatchWorkload
-}
-
-// IsTestPatchWorkload1 reports whether TestPatchWorkload is TestPatchWorkload1.
-func (s TestPatchWorkload) IsTestPatchWorkload1() bool {
-	return s.Type == TestPatchWorkload1TestPatchWorkload
-}
-
-// SetTestPatchWorkload0 sets TestPatchWorkload to TestPatchWorkload0.
-func (s *TestPatchWorkload) SetTestPatchWorkload0(v TestPatchWorkload0) {
-	s.Type = TestPatchWorkload0TestPatchWorkload
-	s.TestPatchWorkload0 = v
-}
-
-// GetTestPatchWorkload0 returns TestPatchWorkload0 and true boolean if TestPatchWorkload is TestPatchWorkload0.
-func (s TestPatchWorkload) GetTestPatchWorkload0() (v TestPatchWorkload0, ok bool) {
-	if !s.IsTestPatchWorkload0() {
-		return v, false
-	}
-	return s.TestPatchWorkload0, true
-}
-
-// NewTestPatchWorkload0TestPatchWorkload returns new TestPatchWorkload from TestPatchWorkload0.
-func NewTestPatchWorkload0TestPatchWorkload(v TestPatchWorkload0) TestPatchWorkload {
-	var s TestPatchWorkload
-	s.SetTestPatchWorkload0(v)
-	return s
-}
-
-// SetTestPatchWorkload1 sets TestPatchWorkload to TestPatchWorkload1.
-func (s *TestPatchWorkload) SetTestPatchWorkload1(v TestPatchWorkload1) {
-	s.Type = TestPatchWorkload1TestPatchWorkload
-	s.TestPatchWorkload1 = v
-}
-
-// GetTestPatchWorkload1 returns TestPatchWorkload1 and true boolean if TestPatchWorkload is TestPatchWorkload1.
-func (s TestPatchWorkload) GetTestPatchWorkload1() (v TestPatchWorkload1, ok bool) {
-	if !s.IsTestPatchWorkload1() {
-		return v, false
-	}
-	return s.TestPatchWorkload1, true
-}
-
-// NewTestPatchWorkload1TestPatchWorkload returns new TestPatchWorkload from TestPatchWorkload1.
-func NewTestPatchWorkload1TestPatchWorkload(v TestPatchWorkload1) TestPatchWorkload {
-	var s TestPatchWorkload
-	s.SetTestPatchWorkload1(v)
-	return s
-}
-
-type TestPatchWorkload0 struct {
-	Ref Ref `json:"ref"`
-}
-
-// GetRef returns the value of Ref.
-func (s *TestPatchWorkload0) GetRef() Ref {
-	return s.Ref
-}
-
-// SetRef sets the value of Ref.
-func (s *TestPatchWorkload0) SetRef(val Ref) {
-	s.Ref = val
-}
-
-type TestPatchWorkload1 struct {
-	Inline WorkloadSpec `json:"inline"`
-}
-
-// GetInline returns the value of Inline.
-func (s *TestPatchWorkload1) GetInline() WorkloadSpec {
-	return s.Inline
-}
-
-// SetInline sets the value of Inline.
-func (s *TestPatchWorkload1) SetInline(val WorkloadSpec) {
-	s.Inline = val
-}
-
-type TestResolved struct {
-	Database OptDatabase `json:"database"`
-	Workload OptWorkload `json:"workload"`
-}
-
-// GetDatabase returns the value of Database.
-func (s *TestResolved) GetDatabase() OptDatabase {
-	return s.Database
-}
-
-// GetWorkload returns the value of Workload.
-func (s *TestResolved) GetWorkload() OptWorkload {
-	return s.Workload
-}
-
-// SetDatabase sets the value of Database.
-func (s *TestResolved) SetDatabase(val OptDatabase) {
-	s.Database = val
-}
-
-// SetWorkload sets the value of Workload.
-func (s *TestResolved) SetWorkload(val OptWorkload) {
-	s.Workload = val
-}
-
-// Ref: #/components/schemas/TestRunHistory
-type TestRunHistory struct {
-	Data  []Run                  `json:"data"`
-	Meta  PageMeta               `json:"meta"`
-	Trend OptTestRunHistoryTrend `json:"trend"`
-}
-
-// GetData returns the value of Data.
-func (s *TestRunHistory) GetData() []Run {
-	return s.Data
-}
-
-// GetMeta returns the value of Meta.
-func (s *TestRunHistory) GetMeta() PageMeta {
-	return s.Meta
-}
-
-// GetTrend returns the value of Trend.
-func (s *TestRunHistory) GetTrend() OptTestRunHistoryTrend {
-	return s.Trend
-}
-
-// SetData sets the value of Data.
-func (s *TestRunHistory) SetData(val []Run) {
-	s.Data = val
-}
-
-// SetMeta sets the value of Meta.
-func (s *TestRunHistory) SetMeta(val PageMeta) {
-	s.Meta = val
-}
-
-// SetTrend sets the value of Trend.
-func (s *TestRunHistory) SetTrend(val OptTestRunHistoryTrend) {
-	s.Trend = val
-}
-
-type TestRunHistoryTrend struct {
-	Metric        OptString                       `json:"metric"`
-	Points        []TestRunHistoryTrendPointsItem `json:"points"`
-	BaselineRunID OptNilUUID                      `json:"baseline_run_id"`
-}
-
-// GetMetric returns the value of Metric.
-func (s *TestRunHistoryTrend) GetMetric() OptString {
-	return s.Metric
-}
-
-// GetPoints returns the value of Points.
-func (s *TestRunHistoryTrend) GetPoints() []TestRunHistoryTrendPointsItem {
-	return s.Points
-}
-
-// GetBaselineRunID returns the value of BaselineRunID.
-func (s *TestRunHistoryTrend) GetBaselineRunID() OptNilUUID {
-	return s.BaselineRunID
-}
-
-// SetMetric sets the value of Metric.
-func (s *TestRunHistoryTrend) SetMetric(val OptString) {
-	s.Metric = val
-}
-
-// SetPoints sets the value of Points.
-func (s *TestRunHistoryTrend) SetPoints(val []TestRunHistoryTrendPointsItem) {
-	s.Points = val
-}
-
-// SetBaselineRunID sets the value of BaselineRunID.
-func (s *TestRunHistoryTrend) SetBaselineRunID(val OptNilUUID) {
-	s.BaselineRunID = val
-}
-
-type TestRunHistoryTrendPointsItem struct {
-	RunID uuid.UUID `json:"run_id"`
-	At    time.Time `json:"at"`
-	Value float64   `json:"value"`
-}
-
-// GetRunID returns the value of RunID.
-func (s *TestRunHistoryTrendPointsItem) GetRunID() uuid.UUID {
-	return s.RunID
-}
-
-// GetAt returns the value of At.
-func (s *TestRunHistoryTrendPointsItem) GetAt() time.Time {
-	return s.At
-}
-
-// GetValue returns the value of Value.
-func (s *TestRunHistoryTrendPointsItem) GetValue() float64 {
-	return s.Value
-}
-
-// SetRunID sets the value of RunID.
-func (s *TestRunHistoryTrendPointsItem) SetRunID(val uuid.UUID) {
-	s.RunID = val
-}
-
-// SetAt sets the value of At.
-func (s *TestRunHistoryTrendPointsItem) SetAt(val time.Time) {
-	s.At = val
-}
-
-// SetValue sets the value of Value.
-func (s *TestRunHistoryTrendPointsItem) SetValue(val float64) {
-	s.Value = val
-}
-
-// Ref: #/components/schemas/TestStatus
-type TestStatus string
-
-const (
-	TestStatusDraft          TestStatus = "draft"
-	TestStatusReady          TestStatus = "ready"
-	TestStatusNeedsAttention TestStatus = "needs_attention"
-)
-
-// AllValues returns all TestStatus values.
-func (TestStatus) AllValues() []TestStatus {
-	return []TestStatus{
-		TestStatusDraft,
-		TestStatusReady,
-		TestStatusNeedsAttention,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s TestStatus) MarshalText() ([]byte, error) {
-	switch s {
-	case TestStatusDraft:
-		return []byte(s), nil
-	case TestStatusReady:
-		return []byte(s), nil
-	case TestStatusNeedsAttention:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *TestStatus) UnmarshalText(data []byte) error {
-	switch TestStatus(data) {
-	case TestStatusDraft:
-		*s = TestStatusDraft
-		return nil
-	case TestStatusReady:
-		*s = TestStatusReady
-		return nil
-	case TestStatusNeedsAttention:
-		*s = TestStatusNeedsAttention
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-type TestSummary struct {
-	DbKind         OptDatabaseKind  `json:"db_kind"`
-	DbVersion      OptString        `json:"db_version"`
-	Topology       OptTopologyShape `json:"topology"`
-	NodeCount      OptInt           `json:"node_count"`
-	Protocol       OptProtocol      `json:"protocol"`
-	StroppyVersion OptString        `json:"stroppy_version"`
-	LastRun        OptRunRef        `json:"last_run"`
-	RunCount       OptInt           `json:"run_count"`
-}
-
-// GetDbKind returns the value of DbKind.
-func (s *TestSummary) GetDbKind() OptDatabaseKind {
-	return s.DbKind
-}
-
-// GetDbVersion returns the value of DbVersion.
-func (s *TestSummary) GetDbVersion() OptString {
-	return s.DbVersion
-}
-
-// GetTopology returns the value of Topology.
-func (s *TestSummary) GetTopology() OptTopologyShape {
-	return s.Topology
-}
-
-// GetNodeCount returns the value of NodeCount.
-func (s *TestSummary) GetNodeCount() OptInt {
-	return s.NodeCount
-}
-
-// GetProtocol returns the value of Protocol.
-func (s *TestSummary) GetProtocol() OptProtocol {
-	return s.Protocol
-}
-
-// GetStroppyVersion returns the value of StroppyVersion.
-func (s *TestSummary) GetStroppyVersion() OptString {
-	return s.StroppyVersion
-}
-
-// GetLastRun returns the value of LastRun.
-func (s *TestSummary) GetLastRun() OptRunRef {
-	return s.LastRun
-}
-
-// GetRunCount returns the value of RunCount.
-func (s *TestSummary) GetRunCount() OptInt {
-	return s.RunCount
-}
-
-// SetDbKind sets the value of DbKind.
-func (s *TestSummary) SetDbKind(val OptDatabaseKind) {
-	s.DbKind = val
-}
-
-// SetDbVersion sets the value of DbVersion.
-func (s *TestSummary) SetDbVersion(val OptString) {
-	s.DbVersion = val
-}
-
-// SetTopology sets the value of Topology.
-func (s *TestSummary) SetTopology(val OptTopologyShape) {
-	s.Topology = val
-}
-
-// SetNodeCount sets the value of NodeCount.
-func (s *TestSummary) SetNodeCount(val OptInt) {
-	s.NodeCount = val
-}
-
-// SetProtocol sets the value of Protocol.
-func (s *TestSummary) SetProtocol(val OptProtocol) {
-	s.Protocol = val
-}
-
-// SetStroppyVersion sets the value of StroppyVersion.
-func (s *TestSummary) SetStroppyVersion(val OptString) {
-	s.StroppyVersion = val
-}
-
-// SetLastRun sets the value of LastRun.
-func (s *TestSummary) SetLastRun(val OptRunRef) {
-	s.LastRun = val
-}
-
-// SetRunCount sets the value of RunCount.
-func (s *TestSummary) SetRunCount(val OptInt) {
-	s.RunCount = val
-}
-
-type TestTags map[string]string
-
-func (s *TestTags) init() TestTags {
-	m := *s
-	if m == nil {
-		m = map[string]string{}
-		*s = m
-	}
-	return m
-}
-
-// Ref: #/components/schemas/TestValidation
-type TestValidation struct {
-	Status       TestStatus                `json:"status"`
-	Validation   Fit                       `json:"validation"`
-	Requirements OptRequirements           `json:"requirements"`
-	Resolved     OptTestValidationResolved `json:"resolved"`
-	// Machines that would be created.
-	Estimated OptTestValidationEstimated `json:"estimated"`
-}
-
-// GetStatus returns the value of Status.
-func (s *TestValidation) GetStatus() TestStatus {
-	return s.Status
-}
-
-// GetValidation returns the value of Validation.
-func (s *TestValidation) GetValidation() Fit {
-	return s.Validation
-}
-
-// GetRequirements returns the value of Requirements.
-func (s *TestValidation) GetRequirements() OptRequirements {
-	return s.Requirements
-}
-
-// GetResolved returns the value of Resolved.
-func (s *TestValidation) GetResolved() OptTestValidationResolved {
-	return s.Resolved
-}
-
-// GetEstimated returns the value of Estimated.
-func (s *TestValidation) GetEstimated() OptTestValidationEstimated {
-	return s.Estimated
-}
-
-// SetStatus sets the value of Status.
-func (s *TestValidation) SetStatus(val TestStatus) {
-	s.Status = val
-}
-
-// SetValidation sets the value of Validation.
-func (s *TestValidation) SetValidation(val Fit) {
-	s.Validation = val
-}
-
-// SetRequirements sets the value of Requirements.
-func (s *TestValidation) SetRequirements(val OptRequirements) {
-	s.Requirements = val
-}
-
-// SetResolved sets the value of Resolved.
-func (s *TestValidation) SetResolved(val OptTestValidationResolved) {
-	s.Resolved = val
-}
-
-// SetEstimated sets the value of Estimated.
-func (s *TestValidation) SetEstimated(val OptTestValidationEstimated) {
-	s.Estimated = val
-}
-
-// Machines that would be created.
-type TestValidationEstimated struct {
-	Machines []TestValidationEstimatedMachinesItem `json:"machines"`
-}
-
-// GetMachines returns the value of Machines.
-func (s *TestValidationEstimated) GetMachines() []TestValidationEstimatedMachinesItem {
-	return s.Machines
-}
-
-// SetMachines sets the value of Machines.
-func (s *TestValidationEstimated) SetMachines(val []TestValidationEstimatedMachinesItem) {
-	s.Machines = val
-}
-
-type TestValidationEstimatedMachinesItem struct {
-	Role     OptTopologyRole `json:"role"`
-	Count    OptInt          `json:"count"`
-	Size     OptSize         `json:"size"`
-	CPU      OptInt          `json:"cpu"`
-	MemoryGB OptInt          `json:"memory_gb"`
-	DiskGB   OptInt          `json:"disk_gb"`
-}
-
-// GetRole returns the value of Role.
-func (s *TestValidationEstimatedMachinesItem) GetRole() OptTopologyRole {
-	return s.Role
-}
-
-// GetCount returns the value of Count.
-func (s *TestValidationEstimatedMachinesItem) GetCount() OptInt {
-	return s.Count
-}
-
-// GetSize returns the value of Size.
-func (s *TestValidationEstimatedMachinesItem) GetSize() OptSize {
-	return s.Size
-}
-
-// GetCPU returns the value of CPU.
-func (s *TestValidationEstimatedMachinesItem) GetCPU() OptInt {
-	return s.CPU
-}
-
-// GetMemoryGB returns the value of MemoryGB.
-func (s *TestValidationEstimatedMachinesItem) GetMemoryGB() OptInt {
-	return s.MemoryGB
-}
-
-// GetDiskGB returns the value of DiskGB.
-func (s *TestValidationEstimatedMachinesItem) GetDiskGB() OptInt {
-	return s.DiskGB
-}
-
-// SetRole sets the value of Role.
-func (s *TestValidationEstimatedMachinesItem) SetRole(val OptTopologyRole) {
-	s.Role = val
-}
-
-// SetCount sets the value of Count.
-func (s *TestValidationEstimatedMachinesItem) SetCount(val OptInt) {
-	s.Count = val
-}
-
-// SetSize sets the value of Size.
-func (s *TestValidationEstimatedMachinesItem) SetSize(val OptSize) {
-	s.Size = val
-}
-
-// SetCPU sets the value of CPU.
-func (s *TestValidationEstimatedMachinesItem) SetCPU(val OptInt) {
-	s.CPU = val
-}
-
-// SetMemoryGB sets the value of MemoryGB.
-func (s *TestValidationEstimatedMachinesItem) SetMemoryGB(val OptInt) {
-	s.MemoryGB = val
-}
-
-// SetDiskGB sets the value of DiskGB.
-func (s *TestValidationEstimatedMachinesItem) SetDiskGB(val OptInt) {
-	s.DiskGB = val
-}
-
-type TestValidationResolved struct {
-	Database OptDatabase `json:"database"`
-	Workload OptWorkload `json:"workload"`
-}
-
-// GetDatabase returns the value of Database.
-func (s *TestValidationResolved) GetDatabase() OptDatabase {
-	return s.Database
-}
-
-// GetWorkload returns the value of Workload.
-func (s *TestValidationResolved) GetWorkload() OptWorkload {
-	return s.Workload
-}
-
-// SetDatabase sets the value of Database.
-func (s *TestValidationResolved) SetDatabase(val OptDatabase) {
-	s.Database = val
-}
-
-// SetWorkload sets the value of Workload.
-func (s *TestValidationResolved) SetWorkload(val OptWorkload) {
-	s.Workload = val
-}
-
-// TestWorkload represents sum type.
-type TestWorkload struct {
-	Type          TestWorkloadType // switch on this field
-	TestWorkload0 TestWorkload0
-	TestWorkload1 TestWorkload1
-}
-
-// TestWorkloadType is oneOf type of TestWorkload.
-type TestWorkloadType string
-
-// Possible values for TestWorkloadType.
-const (
-	TestWorkload0TestWorkload TestWorkloadType = "TestWorkload0"
-	TestWorkload1TestWorkload TestWorkloadType = "TestWorkload1"
-)
-
-// IsTestWorkload0 reports whether TestWorkload is TestWorkload0.
-func (s TestWorkload) IsTestWorkload0() bool { return s.Type == TestWorkload0TestWorkload }
-
-// IsTestWorkload1 reports whether TestWorkload is TestWorkload1.
-func (s TestWorkload) IsTestWorkload1() bool { return s.Type == TestWorkload1TestWorkload }
-
-// SetTestWorkload0 sets TestWorkload to TestWorkload0.
-func (s *TestWorkload) SetTestWorkload0(v TestWorkload0) {
-	s.Type = TestWorkload0TestWorkload
-	s.TestWorkload0 = v
-}
-
-// GetTestWorkload0 returns TestWorkload0 and true boolean if TestWorkload is TestWorkload0.
-func (s TestWorkload) GetTestWorkload0() (v TestWorkload0, ok bool) {
-	if !s.IsTestWorkload0() {
-		return v, false
-	}
-	return s.TestWorkload0, true
-}
-
-// NewTestWorkload0TestWorkload returns new TestWorkload from TestWorkload0.
-func NewTestWorkload0TestWorkload(v TestWorkload0) TestWorkload {
-	var s TestWorkload
-	s.SetTestWorkload0(v)
-	return s
-}
-
-// SetTestWorkload1 sets TestWorkload to TestWorkload1.
-func (s *TestWorkload) SetTestWorkload1(v TestWorkload1) {
-	s.Type = TestWorkload1TestWorkload
-	s.TestWorkload1 = v
-}
-
-// GetTestWorkload1 returns TestWorkload1 and true boolean if TestWorkload is TestWorkload1.
-func (s TestWorkload) GetTestWorkload1() (v TestWorkload1, ok bool) {
-	if !s.IsTestWorkload1() {
-		return v, false
-	}
-	return s.TestWorkload1, true
-}
-
-// NewTestWorkload1TestWorkload returns new TestWorkload from TestWorkload1.
-func NewTestWorkload1TestWorkload(v TestWorkload1) TestWorkload {
-	var s TestWorkload
-	s.SetTestWorkload1(v)
-	return s
-}
-
-type TestWorkload0 struct {
-	Ref Ref `json:"ref"`
-}
-
-// GetRef returns the value of Ref.
-func (s *TestWorkload0) GetRef() Ref {
-	return s.Ref
-}
-
-// SetRef sets the value of Ref.
-func (s *TestWorkload0) SetRef(val Ref) {
-	s.Ref = val
-}
-
-type TestWorkload1 struct {
-	Inline WorkloadSpec `json:"inline"`
-}
-
-// GetInline returns the value of Inline.
-func (s *TestWorkload1) GetInline() WorkloadSpec {
-	return s.Inline
-}
-
-// SetInline sets the value of Inline.
-func (s *TestWorkload1) SetInline(val WorkloadSpec) {
-	s.Inline = val
-}
-
-// Merged schema.
-// Ref: #/components/schemas/TestWrite
-type TestWrite struct {
-	Name        string           `json:"name"`
-	Description OptString        `json:"description"`
-	Tags        OptTestWriteTags `json:"tags"`
-	// Final deployment overrides applied after database defaults.
-	Execution OptSchemaValue       `json:"execution"`
-	Database  OptTestWriteDatabase `json:"database"`
-	Workload  OptTestWriteWorkload `json:"workload"`
-	Sizes     OptRoleSizes         `json:"sizes"`
-	// Default profile; chosen explicitly at launch when null.
-	ProviderProfileID OptNilUUID `json:"provider_profile_id"`
-	// Go duration; default from tenant settings.
-	Keep   OptString      `json:"keep"`
-	Rating OptRatingFlags `json:"rating"`
-}
-
-// GetName returns the value of Name.
-func (s *TestWrite) GetName() string {
-	return s.Name
-}
-
-// GetDescription returns the value of Description.
-func (s *TestWrite) GetDescription() OptString {
-	return s.Description
-}
-
-// GetTags returns the value of Tags.
-func (s *TestWrite) GetTags() OptTestWriteTags {
-	return s.Tags
-}
-
-// GetExecution returns the value of Execution.
-func (s *TestWrite) GetExecution() OptSchemaValue {
-	return s.Execution
-}
-
-// GetDatabase returns the value of Database.
-func (s *TestWrite) GetDatabase() OptTestWriteDatabase {
-	return s.Database
-}
-
-// GetWorkload returns the value of Workload.
-func (s *TestWrite) GetWorkload() OptTestWriteWorkload {
-	return s.Workload
-}
-
-// GetSizes returns the value of Sizes.
-func (s *TestWrite) GetSizes() OptRoleSizes {
-	return s.Sizes
-}
-
-// GetProviderProfileID returns the value of ProviderProfileID.
-func (s *TestWrite) GetProviderProfileID() OptNilUUID {
-	return s.ProviderProfileID
-}
-
-// GetKeep returns the value of Keep.
-func (s *TestWrite) GetKeep() OptString {
-	return s.Keep
-}
-
-// GetRating returns the value of Rating.
-func (s *TestWrite) GetRating() OptRatingFlags {
-	return s.Rating
-}
-
-// SetName sets the value of Name.
-func (s *TestWrite) SetName(val string) {
-	s.Name = val
-}
-
-// SetDescription sets the value of Description.
-func (s *TestWrite) SetDescription(val OptString) {
-	s.Description = val
-}
-
-// SetTags sets the value of Tags.
-func (s *TestWrite) SetTags(val OptTestWriteTags) {
-	s.Tags = val
-}
-
-// SetExecution sets the value of Execution.
-func (s *TestWrite) SetExecution(val OptSchemaValue) {
-	s.Execution = val
-}
-
-// SetDatabase sets the value of Database.
-func (s *TestWrite) SetDatabase(val OptTestWriteDatabase) {
-	s.Database = val
-}
-
-// SetWorkload sets the value of Workload.
-func (s *TestWrite) SetWorkload(val OptTestWriteWorkload) {
-	s.Workload = val
-}
-
-// SetSizes sets the value of Sizes.
-func (s *TestWrite) SetSizes(val OptRoleSizes) {
-	s.Sizes = val
-}
-
-// SetProviderProfileID sets the value of ProviderProfileID.
-func (s *TestWrite) SetProviderProfileID(val OptNilUUID) {
-	s.ProviderProfileID = val
-}
-
-// SetKeep sets the value of Keep.
-func (s *TestWrite) SetKeep(val OptString) {
-	s.Keep = val
-}
-
-// SetRating sets the value of Rating.
-func (s *TestWrite) SetRating(val OptRatingFlags) {
-	s.Rating = val
-}
-
-// TestWriteDatabase represents sum type.
-type TestWriteDatabase struct {
-	Type               TestWriteDatabaseType // switch on this field
-	TestWriteDatabase0 TestWriteDatabase0
-	TestWriteDatabase1 TestWriteDatabase1
-}
-
-// TestWriteDatabaseType is oneOf type of TestWriteDatabase.
-type TestWriteDatabaseType string
-
-// Possible values for TestWriteDatabaseType.
-const (
-	TestWriteDatabase0TestWriteDatabase TestWriteDatabaseType = "TestWriteDatabase0"
-	TestWriteDatabase1TestWriteDatabase TestWriteDatabaseType = "TestWriteDatabase1"
-)
-
-// IsTestWriteDatabase0 reports whether TestWriteDatabase is TestWriteDatabase0.
-func (s TestWriteDatabase) IsTestWriteDatabase0() bool {
-	return s.Type == TestWriteDatabase0TestWriteDatabase
-}
-
-// IsTestWriteDatabase1 reports whether TestWriteDatabase is TestWriteDatabase1.
-func (s TestWriteDatabase) IsTestWriteDatabase1() bool {
-	return s.Type == TestWriteDatabase1TestWriteDatabase
-}
-
-// SetTestWriteDatabase0 sets TestWriteDatabase to TestWriteDatabase0.
-func (s *TestWriteDatabase) SetTestWriteDatabase0(v TestWriteDatabase0) {
-	s.Type = TestWriteDatabase0TestWriteDatabase
-	s.TestWriteDatabase0 = v
-}
-
-// GetTestWriteDatabase0 returns TestWriteDatabase0 and true boolean if TestWriteDatabase is TestWriteDatabase0.
-func (s TestWriteDatabase) GetTestWriteDatabase0() (v TestWriteDatabase0, ok bool) {
-	if !s.IsTestWriteDatabase0() {
-		return v, false
-	}
-	return s.TestWriteDatabase0, true
-}
-
-// NewTestWriteDatabase0TestWriteDatabase returns new TestWriteDatabase from TestWriteDatabase0.
-func NewTestWriteDatabase0TestWriteDatabase(v TestWriteDatabase0) TestWriteDatabase {
-	var s TestWriteDatabase
-	s.SetTestWriteDatabase0(v)
-	return s
-}
-
-// SetTestWriteDatabase1 sets TestWriteDatabase to TestWriteDatabase1.
-func (s *TestWriteDatabase) SetTestWriteDatabase1(v TestWriteDatabase1) {
-	s.Type = TestWriteDatabase1TestWriteDatabase
-	s.TestWriteDatabase1 = v
-}
-
-// GetTestWriteDatabase1 returns TestWriteDatabase1 and true boolean if TestWriteDatabase is TestWriteDatabase1.
-func (s TestWriteDatabase) GetTestWriteDatabase1() (v TestWriteDatabase1, ok bool) {
-	if !s.IsTestWriteDatabase1() {
-		return v, false
-	}
-	return s.TestWriteDatabase1, true
-}
-
-// NewTestWriteDatabase1TestWriteDatabase returns new TestWriteDatabase from TestWriteDatabase1.
-func NewTestWriteDatabase1TestWriteDatabase(v TestWriteDatabase1) TestWriteDatabase {
-	var s TestWriteDatabase
-	s.SetTestWriteDatabase1(v)
-	return s
-}
-
-type TestWriteDatabase0 struct {
-	Ref Ref `json:"ref"`
-}
-
-// GetRef returns the value of Ref.
-func (s *TestWriteDatabase0) GetRef() Ref {
-	return s.Ref
-}
-
-// SetRef sets the value of Ref.
-func (s *TestWriteDatabase0) SetRef(val Ref) {
-	s.Ref = val
-}
-
-type TestWriteDatabase1 struct {
-	Inline DatabaseSpec `json:"inline"`
-}
-
-// GetInline returns the value of Inline.
-func (s *TestWriteDatabase1) GetInline() DatabaseSpec {
-	return s.Inline
-}
-
-// SetInline sets the value of Inline.
-func (s *TestWriteDatabase1) SetInline(val DatabaseSpec) {
-	s.Inline = val
-}
-
-type TestWriteTags map[string]string
-
-func (s *TestWriteTags) init() TestWriteTags {
-	m := *s
-	if m == nil {
-		m = map[string]string{}
-		*s = m
-	}
-	return m
-}
-
-// TestWriteWorkload represents sum type.
-type TestWriteWorkload struct {
-	Type               TestWriteWorkloadType // switch on this field
-	TestWriteWorkload0 TestWriteWorkload0
-	TestWriteWorkload1 TestWriteWorkload1
-}
-
-// TestWriteWorkloadType is oneOf type of TestWriteWorkload.
-type TestWriteWorkloadType string
-
-// Possible values for TestWriteWorkloadType.
-const (
-	TestWriteWorkload0TestWriteWorkload TestWriteWorkloadType = "TestWriteWorkload0"
-	TestWriteWorkload1TestWriteWorkload TestWriteWorkloadType = "TestWriteWorkload1"
-)
-
-// IsTestWriteWorkload0 reports whether TestWriteWorkload is TestWriteWorkload0.
-func (s TestWriteWorkload) IsTestWriteWorkload0() bool {
-	return s.Type == TestWriteWorkload0TestWriteWorkload
-}
-
-// IsTestWriteWorkload1 reports whether TestWriteWorkload is TestWriteWorkload1.
-func (s TestWriteWorkload) IsTestWriteWorkload1() bool {
-	return s.Type == TestWriteWorkload1TestWriteWorkload
-}
-
-// SetTestWriteWorkload0 sets TestWriteWorkload to TestWriteWorkload0.
-func (s *TestWriteWorkload) SetTestWriteWorkload0(v TestWriteWorkload0) {
-	s.Type = TestWriteWorkload0TestWriteWorkload
-	s.TestWriteWorkload0 = v
-}
-
-// GetTestWriteWorkload0 returns TestWriteWorkload0 and true boolean if TestWriteWorkload is TestWriteWorkload0.
-func (s TestWriteWorkload) GetTestWriteWorkload0() (v TestWriteWorkload0, ok bool) {
-	if !s.IsTestWriteWorkload0() {
-		return v, false
-	}
-	return s.TestWriteWorkload0, true
-}
-
-// NewTestWriteWorkload0TestWriteWorkload returns new TestWriteWorkload from TestWriteWorkload0.
-func NewTestWriteWorkload0TestWriteWorkload(v TestWriteWorkload0) TestWriteWorkload {
-	var s TestWriteWorkload
-	s.SetTestWriteWorkload0(v)
-	return s
-}
-
-// SetTestWriteWorkload1 sets TestWriteWorkload to TestWriteWorkload1.
-func (s *TestWriteWorkload) SetTestWriteWorkload1(v TestWriteWorkload1) {
-	s.Type = TestWriteWorkload1TestWriteWorkload
-	s.TestWriteWorkload1 = v
-}
-
-// GetTestWriteWorkload1 returns TestWriteWorkload1 and true boolean if TestWriteWorkload is TestWriteWorkload1.
-func (s TestWriteWorkload) GetTestWriteWorkload1() (v TestWriteWorkload1, ok bool) {
-	if !s.IsTestWriteWorkload1() {
-		return v, false
-	}
-	return s.TestWriteWorkload1, true
-}
-
-// NewTestWriteWorkload1TestWriteWorkload returns new TestWriteWorkload from TestWriteWorkload1.
-func NewTestWriteWorkload1TestWriteWorkload(v TestWriteWorkload1) TestWriteWorkload {
-	var s TestWriteWorkload
-	s.SetTestWriteWorkload1(v)
-	return s
-}
-
-type TestWriteWorkload0 struct {
-	Ref Ref `json:"ref"`
-}
-
-// GetRef returns the value of Ref.
-func (s *TestWriteWorkload0) GetRef() Ref {
-	return s.Ref
-}
-
-// SetRef sets the value of Ref.
-func (s *TestWriteWorkload0) SetRef(val Ref) {
-	s.Ref = val
-}
-
-type TestWriteWorkload1 struct {
-	Inline WorkloadSpec `json:"inline"`
-}
-
-// GetInline returns the value of Inline.
-func (s *TestWriteWorkload1) GetInline() WorkloadSpec {
-	return s.Inline
-}
-
-// SetInline sets the value of Inline.
-func (s *TestWriteWorkload1) SetInline(val WorkloadSpec) {
-	s.Inline = val
-}
-
 // The flavor of a topology its nodes do not show (the parameter value it comes from); absent for a
 // plain one.
 // Ref: #/components/schemas/TopologyMode
@@ -45799,6 +36603,44 @@ func (s *TraceEventAttributes) init() TraceEventAttributes {
 	return m
 }
 
+// A source location supplied by this span, relative to the source tree.
+// Ref: #/components/schemas/TraceSourcePosition
+type TraceSourcePosition struct {
+	File   string `json:"file"`
+	Line   int    `json:"line"`
+	Column int    `json:"column"`
+}
+
+// GetFile returns the value of File.
+func (s *TraceSourcePosition) GetFile() string {
+	return s.File
+}
+
+// GetLine returns the value of Line.
+func (s *TraceSourcePosition) GetLine() int {
+	return s.Line
+}
+
+// GetColumn returns the value of Column.
+func (s *TraceSourcePosition) GetColumn() int {
+	return s.Column
+}
+
+// SetFile sets the value of File.
+func (s *TraceSourcePosition) SetFile(val string) {
+	s.File = val
+}
+
+// SetLine sets the value of Line.
+func (s *TraceSourcePosition) SetLine(val int) {
+	s.Line = val
+}
+
+// SetColumn sets the value of Column.
+func (s *TraceSourcePosition) SetColumn(val int) {
+	s.Column = val
+}
+
 // Ref: #/components/schemas/TraceSpan
 type TraceSpan struct {
 	TraceID string `json:"trace_id"`
@@ -45816,7 +36658,8 @@ type TraceSpan struct {
 	Attributes TraceSpanAttributes `json:"attributes"`
 	Events     []TraceEvent        `json:"events"`
 	// The span carries error = true.
-	Failed bool `json:"failed"`
+	Failed         bool                   `json:"failed"`
+	SourcePosition OptTraceSourcePosition `json:"source_position"`
 }
 
 // GetTraceID returns the value of TraceID.
@@ -45874,6 +36717,11 @@ func (s *TraceSpan) GetFailed() bool {
 	return s.Failed
 }
 
+// GetSourcePosition returns the value of SourcePosition.
+func (s *TraceSpan) GetSourcePosition() OptTraceSourcePosition {
+	return s.SourcePosition
+}
+
 // SetTraceID sets the value of TraceID.
 func (s *TraceSpan) SetTraceID(val string) {
 	s.TraceID = val
@@ -45929,6 +36777,11 @@ func (s *TraceSpan) SetFailed(val bool) {
 	s.Failed = val
 }
 
+// SetSourcePosition sets the value of SourcePosition.
+func (s *TraceSpan) SetSourcePosition(val OptTraceSourcePosition) {
+	s.SourcePosition = val
+}
+
 // Allowlisted attributes only.
 type TraceSpanAttributes map[string]string
 
@@ -45961,6 +36814,7 @@ type Trigger string
 const (
 	TriggerManual   Trigger = "manual"
 	TriggerSuite    Trigger = "suite"
+	TriggerMatrix   Trigger = "matrix"
 	TriggerAPI      Trigger = "api"
 	TriggerSchedule Trigger = "schedule"
 )
@@ -45970,6 +36824,7 @@ func (Trigger) AllValues() []Trigger {
 	return []Trigger{
 		TriggerManual,
 		TriggerSuite,
+		TriggerMatrix,
 		TriggerAPI,
 		TriggerSchedule,
 	}
@@ -45981,6 +36836,8 @@ func (s Trigger) MarshalText() ([]byte, error) {
 	case TriggerManual:
 		return []byte(s), nil
 	case TriggerSuite:
+		return []byte(s), nil
+	case TriggerMatrix:
 		return []byte(s), nil
 	case TriggerAPI:
 		return []byte(s), nil
@@ -45999,6 +36856,9 @@ func (s *Trigger) UnmarshalText(data []byte) error {
 		return nil
 	case TriggerSuite:
 		*s = TriggerSuite
+		return nil
+	case TriggerMatrix:
+		*s = TriggerMatrix
 		return nil
 	case TriggerAPI:
 		*s = TriggerAPI
@@ -46049,112 +36909,6 @@ func (s *TuningMode) UnmarshalText(data []byte) error {
 		return nil
 	case TuningModeStock:
 		*s = TuningModeStock
-		return nil
-	default:
-		return errors.Errorf("invalid value: %q", data)
-	}
-}
-
-// Ref: #/components/schemas/Usage
-type Usage struct {
-	Kind UsageKind `json:"kind"`
-	ID   uuid.UUID `json:"id"`
-	Name string    `json:"name"`
-}
-
-// GetKind returns the value of Kind.
-func (s *Usage) GetKind() UsageKind {
-	return s.Kind
-}
-
-// GetID returns the value of ID.
-func (s *Usage) GetID() uuid.UUID {
-	return s.ID
-}
-
-// GetName returns the value of Name.
-func (s *Usage) GetName() string {
-	return s.Name
-}
-
-// SetKind sets the value of Kind.
-func (s *Usage) SetKind(val UsageKind) {
-	s.Kind = val
-}
-
-// SetID sets the value of ID.
-func (s *Usage) SetID(val uuid.UUID) {
-	s.ID = val
-}
-
-// SetName sets the value of Name.
-func (s *Usage) SetName(val string) {
-	s.Name = val
-}
-
-type UsageKind string
-
-const (
-	UsageKindDatabase UsageKind = "database"
-	UsageKindWorkload UsageKind = "workload"
-	UsageKindTest     UsageKind = "test"
-	UsageKindSuite    UsageKind = "suite"
-	UsageKindSchedule UsageKind = "schedule"
-	UsageKindRun      UsageKind = "run"
-)
-
-// AllValues returns all UsageKind values.
-func (UsageKind) AllValues() []UsageKind {
-	return []UsageKind{
-		UsageKindDatabase,
-		UsageKindWorkload,
-		UsageKindTest,
-		UsageKindSuite,
-		UsageKindSchedule,
-		UsageKindRun,
-	}
-}
-
-// MarshalText implements encoding.TextMarshaler.
-func (s UsageKind) MarshalText() ([]byte, error) {
-	switch s {
-	case UsageKindDatabase:
-		return []byte(s), nil
-	case UsageKindWorkload:
-		return []byte(s), nil
-	case UsageKindTest:
-		return []byte(s), nil
-	case UsageKindSuite:
-		return []byte(s), nil
-	case UsageKindSchedule:
-		return []byte(s), nil
-	case UsageKindRun:
-		return []byte(s), nil
-	default:
-		return nil, errors.Errorf("invalid value: %q", s)
-	}
-}
-
-// UnmarshalText implements encoding.TextUnmarshaler.
-func (s *UsageKind) UnmarshalText(data []byte) error {
-	switch UsageKind(data) {
-	case UsageKindDatabase:
-		*s = UsageKindDatabase
-		return nil
-	case UsageKindWorkload:
-		*s = UsageKindWorkload
-		return nil
-	case UsageKindTest:
-		*s = UsageKindTest
-		return nil
-	case UsageKindSuite:
-		*s = UsageKindSuite
-		return nil
-	case UsageKindSchedule:
-		*s = UsageKindSchedule
-		return nil
-	case UsageKindRun:
-		*s = UsageKindRun
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -46918,14 +37672,11 @@ func (s *WebhookDeliveryStatus) UnmarshalText(data []byte) error {
 type WebhookEvent string
 
 const (
-	WebhookEventRunStarted        WebhookEvent = "run.started"
-	WebhookEventRunStage          WebhookEvent = "run.stage"
-	WebhookEventRunFinished       WebhookEvent = "run.finished"
-	WebhookEventRunFailed         WebhookEvent = "run.failed"
-	WebhookEventRunCancelled      WebhookEvent = "run.cancelled"
-	WebhookEventSuiteStarted      WebhookEvent = "suite.started"
-	WebhookEventSuiteCellFinished WebhookEvent = "suite.cell_finished"
-	WebhookEventSuiteFinished     WebhookEvent = "suite.finished"
+	WebhookEventRunStarted   WebhookEvent = "run.started"
+	WebhookEventRunStage     WebhookEvent = "run.stage"
+	WebhookEventRunFinished  WebhookEvent = "run.finished"
+	WebhookEventRunFailed    WebhookEvent = "run.failed"
+	WebhookEventRunCancelled WebhookEvent = "run.cancelled"
 )
 
 // AllValues returns all WebhookEvent values.
@@ -46936,9 +37687,6 @@ func (WebhookEvent) AllValues() []WebhookEvent {
 		WebhookEventRunFinished,
 		WebhookEventRunFailed,
 		WebhookEventRunCancelled,
-		WebhookEventSuiteStarted,
-		WebhookEventSuiteCellFinished,
-		WebhookEventSuiteFinished,
 	}
 }
 
@@ -46954,12 +37702,6 @@ func (s WebhookEvent) MarshalText() ([]byte, error) {
 	case WebhookEventRunFailed:
 		return []byte(s), nil
 	case WebhookEventRunCancelled:
-		return []byte(s), nil
-	case WebhookEventSuiteStarted:
-		return []byte(s), nil
-	case WebhookEventSuiteCellFinished:
-		return []byte(s), nil
-	case WebhookEventSuiteFinished:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -46983,15 +37725,6 @@ func (s *WebhookEvent) UnmarshalText(data []byte) error {
 		return nil
 	case WebhookEventRunCancelled:
 		*s = WebhookEventRunCancelled
-		return nil
-	case WebhookEventSuiteStarted:
-		*s = WebhookEventSuiteStarted
-		return nil
-	case WebhookEventSuiteCellFinished:
-		*s = WebhookEventSuiteCellFinished
-		return nil
-	case WebhookEventSuiteFinished:
-		*s = WebhookEventSuiteFinished
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -47119,387 +37852,6 @@ func (s *WebhookPatch) SetDescription(val OptString) {
 	s.Description = val
 }
 
-// Merged schema.
-// Ref: #/components/schemas/Workload
-type Workload struct {
-	ID             uuid.UUID       `json:"id"`
-	Name           string          `json:"name"`
-	Description    OptString       `json:"description"`
-	Tags           OptWorkloadTags `json:"tags"`
-	Author         UserRef         `json:"author"`
-	CreatedAt      time.Time       `json:"created_at"`
-	UpdatedAt      time.Time       `json:"updated_at"`
-	DeletedAt      OptNilDateTime  `json:"deleted_at"`
-	IsFavorite     OptBool         `json:"is_favorite"`
-	StroppyVersion string          `json:"stroppy_version"`
-	Protocol       Protocol        `json:"protocol"`
-	Segments       []SchemaValue   `json:"segments"`
-	// The rest of `workload.stroppy` — `driver`, `connection`, `baseline`; defaults apply when absent.
-	Options      OptSchemaValue      `json:"options"`
-	Schema       OptSchemaRef        `json:"schema"`
-	Requirements OptRequirements     `json:"requirements"`
-	Validation   OptValidationResult `json:"validation"`
-	Usages       []Usage             `json:"usages"`
-}
-
-// GetID returns the value of ID.
-func (s *Workload) GetID() uuid.UUID {
-	return s.ID
-}
-
-// GetName returns the value of Name.
-func (s *Workload) GetName() string {
-	return s.Name
-}
-
-// GetDescription returns the value of Description.
-func (s *Workload) GetDescription() OptString {
-	return s.Description
-}
-
-// GetTags returns the value of Tags.
-func (s *Workload) GetTags() OptWorkloadTags {
-	return s.Tags
-}
-
-// GetAuthor returns the value of Author.
-func (s *Workload) GetAuthor() UserRef {
-	return s.Author
-}
-
-// GetCreatedAt returns the value of CreatedAt.
-func (s *Workload) GetCreatedAt() time.Time {
-	return s.CreatedAt
-}
-
-// GetUpdatedAt returns the value of UpdatedAt.
-func (s *Workload) GetUpdatedAt() time.Time {
-	return s.UpdatedAt
-}
-
-// GetDeletedAt returns the value of DeletedAt.
-func (s *Workload) GetDeletedAt() OptNilDateTime {
-	return s.DeletedAt
-}
-
-// GetIsFavorite returns the value of IsFavorite.
-func (s *Workload) GetIsFavorite() OptBool {
-	return s.IsFavorite
-}
-
-// GetStroppyVersion returns the value of StroppyVersion.
-func (s *Workload) GetStroppyVersion() string {
-	return s.StroppyVersion
-}
-
-// GetProtocol returns the value of Protocol.
-func (s *Workload) GetProtocol() Protocol {
-	return s.Protocol
-}
-
-// GetSegments returns the value of Segments.
-func (s *Workload) GetSegments() []SchemaValue {
-	return s.Segments
-}
-
-// GetOptions returns the value of Options.
-func (s *Workload) GetOptions() OptSchemaValue {
-	return s.Options
-}
-
-// GetSchema returns the value of Schema.
-func (s *Workload) GetSchema() OptSchemaRef {
-	return s.Schema
-}
-
-// GetRequirements returns the value of Requirements.
-func (s *Workload) GetRequirements() OptRequirements {
-	return s.Requirements
-}
-
-// GetValidation returns the value of Validation.
-func (s *Workload) GetValidation() OptValidationResult {
-	return s.Validation
-}
-
-// GetUsages returns the value of Usages.
-func (s *Workload) GetUsages() []Usage {
-	return s.Usages
-}
-
-// SetID sets the value of ID.
-func (s *Workload) SetID(val uuid.UUID) {
-	s.ID = val
-}
-
-// SetName sets the value of Name.
-func (s *Workload) SetName(val string) {
-	s.Name = val
-}
-
-// SetDescription sets the value of Description.
-func (s *Workload) SetDescription(val OptString) {
-	s.Description = val
-}
-
-// SetTags sets the value of Tags.
-func (s *Workload) SetTags(val OptWorkloadTags) {
-	s.Tags = val
-}
-
-// SetAuthor sets the value of Author.
-func (s *Workload) SetAuthor(val UserRef) {
-	s.Author = val
-}
-
-// SetCreatedAt sets the value of CreatedAt.
-func (s *Workload) SetCreatedAt(val time.Time) {
-	s.CreatedAt = val
-}
-
-// SetUpdatedAt sets the value of UpdatedAt.
-func (s *Workload) SetUpdatedAt(val time.Time) {
-	s.UpdatedAt = val
-}
-
-// SetDeletedAt sets the value of DeletedAt.
-func (s *Workload) SetDeletedAt(val OptNilDateTime) {
-	s.DeletedAt = val
-}
-
-// SetIsFavorite sets the value of IsFavorite.
-func (s *Workload) SetIsFavorite(val OptBool) {
-	s.IsFavorite = val
-}
-
-// SetStroppyVersion sets the value of StroppyVersion.
-func (s *Workload) SetStroppyVersion(val string) {
-	s.StroppyVersion = val
-}
-
-// SetProtocol sets the value of Protocol.
-func (s *Workload) SetProtocol(val Protocol) {
-	s.Protocol = val
-}
-
-// SetSegments sets the value of Segments.
-func (s *Workload) SetSegments(val []SchemaValue) {
-	s.Segments = val
-}
-
-// SetOptions sets the value of Options.
-func (s *Workload) SetOptions(val OptSchemaValue) {
-	s.Options = val
-}
-
-// SetSchema sets the value of Schema.
-func (s *Workload) SetSchema(val OptSchemaRef) {
-	s.Schema = val
-}
-
-// SetRequirements sets the value of Requirements.
-func (s *Workload) SetRequirements(val OptRequirements) {
-	s.Requirements = val
-}
-
-// SetValidation sets the value of Validation.
-func (s *Workload) SetValidation(val OptValidationResult) {
-	s.Validation = val
-}
-
-// SetUsages sets the value of Usages.
-func (s *Workload) SetUsages(val []Usage) {
-	s.Usages = val
-}
-
-// Merged schema.
-// Ref: #/components/schemas/WorkloadPatch
-type WorkloadPatch struct {
-	Name           OptString            `json:"name"`
-	Description    OptString            `json:"description"`
-	Tags           OptWorkloadPatchTags `json:"tags"`
-	StroppyVersion OptString            `json:"stroppy_version"`
-	Protocol       OptProtocol          `json:"protocol"`
-	Segments       []SchemaValue        `json:"segments"`
-	Options        OptSchemaValue       `json:"options"`
-}
-
-// GetName returns the value of Name.
-func (s *WorkloadPatch) GetName() OptString {
-	return s.Name
-}
-
-// GetDescription returns the value of Description.
-func (s *WorkloadPatch) GetDescription() OptString {
-	return s.Description
-}
-
-// GetTags returns the value of Tags.
-func (s *WorkloadPatch) GetTags() OptWorkloadPatchTags {
-	return s.Tags
-}
-
-// GetStroppyVersion returns the value of StroppyVersion.
-func (s *WorkloadPatch) GetStroppyVersion() OptString {
-	return s.StroppyVersion
-}
-
-// GetProtocol returns the value of Protocol.
-func (s *WorkloadPatch) GetProtocol() OptProtocol {
-	return s.Protocol
-}
-
-// GetSegments returns the value of Segments.
-func (s *WorkloadPatch) GetSegments() []SchemaValue {
-	return s.Segments
-}
-
-// GetOptions returns the value of Options.
-func (s *WorkloadPatch) GetOptions() OptSchemaValue {
-	return s.Options
-}
-
-// SetName sets the value of Name.
-func (s *WorkloadPatch) SetName(val OptString) {
-	s.Name = val
-}
-
-// SetDescription sets the value of Description.
-func (s *WorkloadPatch) SetDescription(val OptString) {
-	s.Description = val
-}
-
-// SetTags sets the value of Tags.
-func (s *WorkloadPatch) SetTags(val OptWorkloadPatchTags) {
-	s.Tags = val
-}
-
-// SetStroppyVersion sets the value of StroppyVersion.
-func (s *WorkloadPatch) SetStroppyVersion(val OptString) {
-	s.StroppyVersion = val
-}
-
-// SetProtocol sets the value of Protocol.
-func (s *WorkloadPatch) SetProtocol(val OptProtocol) {
-	s.Protocol = val
-}
-
-// SetSegments sets the value of Segments.
-func (s *WorkloadPatch) SetSegments(val []SchemaValue) {
-	s.Segments = val
-}
-
-// SetOptions sets the value of Options.
-func (s *WorkloadPatch) SetOptions(val OptSchemaValue) {
-	s.Options = val
-}
-
-type WorkloadPatchTags map[string]string
-
-func (s *WorkloadPatchTags) init() WorkloadPatchTags {
-	m := *s
-	if m == nil {
-		m = map[string]string{}
-		*s = m
-	}
-	return m
-}
-
-// Ref: #/components/schemas/WorkloadPreview
-type WorkloadPreview struct {
-	Validation      ValidationResult                     `json:"validation"`
-	Requirements    OptRequirements                      `json:"requirements"`
-	SegmentsSummary []WorkloadPreviewSegmentsSummaryItem `json:"segments_summary"`
-}
-
-// GetValidation returns the value of Validation.
-func (s *WorkloadPreview) GetValidation() ValidationResult {
-	return s.Validation
-}
-
-// GetRequirements returns the value of Requirements.
-func (s *WorkloadPreview) GetRequirements() OptRequirements {
-	return s.Requirements
-}
-
-// GetSegmentsSummary returns the value of SegmentsSummary.
-func (s *WorkloadPreview) GetSegmentsSummary() []WorkloadPreviewSegmentsSummaryItem {
-	return s.SegmentsSummary
-}
-
-// SetValidation sets the value of Validation.
-func (s *WorkloadPreview) SetValidation(val ValidationResult) {
-	s.Validation = val
-}
-
-// SetRequirements sets the value of Requirements.
-func (s *WorkloadPreview) SetRequirements(val OptRequirements) {
-	s.Requirements = val
-}
-
-// SetSegmentsSummary sets the value of SegmentsSummary.
-func (s *WorkloadPreview) SetSegmentsSummary(val []WorkloadPreviewSegmentsSummaryItem) {
-	s.SegmentsSummary = val
-}
-
-type WorkloadPreviewSegmentsSummaryItem struct {
-	Name   OptString `json:"name"`
-	Script OptString `json:"script"`
-	Vus    OptInt    `json:"vus"`
-	Limit  OptString `json:"limit"`
-	Steps  []string  `json:"steps"`
-}
-
-// GetName returns the value of Name.
-func (s *WorkloadPreviewSegmentsSummaryItem) GetName() OptString {
-	return s.Name
-}
-
-// GetScript returns the value of Script.
-func (s *WorkloadPreviewSegmentsSummaryItem) GetScript() OptString {
-	return s.Script
-}
-
-// GetVus returns the value of Vus.
-func (s *WorkloadPreviewSegmentsSummaryItem) GetVus() OptInt {
-	return s.Vus
-}
-
-// GetLimit returns the value of Limit.
-func (s *WorkloadPreviewSegmentsSummaryItem) GetLimit() OptString {
-	return s.Limit
-}
-
-// GetSteps returns the value of Steps.
-func (s *WorkloadPreviewSegmentsSummaryItem) GetSteps() []string {
-	return s.Steps
-}
-
-// SetName sets the value of Name.
-func (s *WorkloadPreviewSegmentsSummaryItem) SetName(val OptString) {
-	s.Name = val
-}
-
-// SetScript sets the value of Script.
-func (s *WorkloadPreviewSegmentsSummaryItem) SetScript(val OptString) {
-	s.Script = val
-}
-
-// SetVus sets the value of Vus.
-func (s *WorkloadPreviewSegmentsSummaryItem) SetVus(val OptInt) {
-	s.Vus = val
-}
-
-// SetLimit sets the value of Limit.
-func (s *WorkloadPreviewSegmentsSummaryItem) SetLimit(val OptString) {
-	s.Limit = val
-}
-
-// SetSteps sets the value of Steps.
-func (s *WorkloadPreviewSegmentsSummaryItem) SetSteps(val []string) {
-	s.Steps = val
-}
-
 // Ref: #/components/schemas/WorkloadSpec
 type WorkloadSpec struct {
 	StroppyVersion string        `json:"stroppy_version"`
@@ -47558,120 +37910,4 @@ func (s *WorkloadSpec) SetOptions(val OptSchemaValue) {
 // SetSchema sets the value of Schema.
 func (s *WorkloadSpec) SetSchema(val OptSchemaRef) {
 	s.Schema = val
-}
-
-type WorkloadTags map[string]string
-
-func (s *WorkloadTags) init() WorkloadTags {
-	m := *s
-	if m == nil {
-		m = map[string]string{}
-		*s = m
-	}
-	return m
-}
-
-// Merged schema.
-// Ref: #/components/schemas/WorkloadWrite
-type WorkloadWrite struct {
-	Name           string               `json:"name"`
-	Description    OptString            `json:"description"`
-	Tags           OptWorkloadWriteTags `json:"tags"`
-	StroppyVersion string               `json:"stroppy_version"`
-	Protocol       Protocol             `json:"protocol"`
-	Segments       []SchemaValue        `json:"segments"`
-	// The rest of `workload.stroppy` — `driver`, `connection`, `baseline`; defaults apply when absent.
-	Options OptSchemaValue `json:"options"`
-	Schema  OptSchemaRef   `json:"schema"`
-}
-
-// GetName returns the value of Name.
-func (s *WorkloadWrite) GetName() string {
-	return s.Name
-}
-
-// GetDescription returns the value of Description.
-func (s *WorkloadWrite) GetDescription() OptString {
-	return s.Description
-}
-
-// GetTags returns the value of Tags.
-func (s *WorkloadWrite) GetTags() OptWorkloadWriteTags {
-	return s.Tags
-}
-
-// GetStroppyVersion returns the value of StroppyVersion.
-func (s *WorkloadWrite) GetStroppyVersion() string {
-	return s.StroppyVersion
-}
-
-// GetProtocol returns the value of Protocol.
-func (s *WorkloadWrite) GetProtocol() Protocol {
-	return s.Protocol
-}
-
-// GetSegments returns the value of Segments.
-func (s *WorkloadWrite) GetSegments() []SchemaValue {
-	return s.Segments
-}
-
-// GetOptions returns the value of Options.
-func (s *WorkloadWrite) GetOptions() OptSchemaValue {
-	return s.Options
-}
-
-// GetSchema returns the value of Schema.
-func (s *WorkloadWrite) GetSchema() OptSchemaRef {
-	return s.Schema
-}
-
-// SetName sets the value of Name.
-func (s *WorkloadWrite) SetName(val string) {
-	s.Name = val
-}
-
-// SetDescription sets the value of Description.
-func (s *WorkloadWrite) SetDescription(val OptString) {
-	s.Description = val
-}
-
-// SetTags sets the value of Tags.
-func (s *WorkloadWrite) SetTags(val OptWorkloadWriteTags) {
-	s.Tags = val
-}
-
-// SetStroppyVersion sets the value of StroppyVersion.
-func (s *WorkloadWrite) SetStroppyVersion(val string) {
-	s.StroppyVersion = val
-}
-
-// SetProtocol sets the value of Protocol.
-func (s *WorkloadWrite) SetProtocol(val Protocol) {
-	s.Protocol = val
-}
-
-// SetSegments sets the value of Segments.
-func (s *WorkloadWrite) SetSegments(val []SchemaValue) {
-	s.Segments = val
-}
-
-// SetOptions sets the value of Options.
-func (s *WorkloadWrite) SetOptions(val OptSchemaValue) {
-	s.Options = val
-}
-
-// SetSchema sets the value of Schema.
-func (s *WorkloadWrite) SetSchema(val OptSchemaRef) {
-	s.Schema = val
-}
-
-type WorkloadWriteTags map[string]string
-
-func (s *WorkloadWriteTags) init() WorkloadWriteTags {
-	m := *s
-	if m == nil {
-		m = map[string]string{}
-		*s = m
-	}
-	return m
 }

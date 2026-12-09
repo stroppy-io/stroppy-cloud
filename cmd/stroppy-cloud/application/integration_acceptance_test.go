@@ -135,7 +135,7 @@ func TestAcceptanceRouteInventory(t *testing.T) {
 			break
 		}
 	}
-	for _, path := range []string{"/api/v1/t/example/tests:diff", "/api/v1/t/example/tests/id:launch", "/api/v1/t/example/runs/id/logs:facets"} {
+	for _, path := range []string{"/api/v1/t/example/presets/id:diff", "/api/v1/t/example/matrices/id:run", "/api/v1/t/example/runs/id/logs:facets"} {
 		matched := 0
 		for _, r := range routes {
 			if r.Pattern.MatchString(path) {

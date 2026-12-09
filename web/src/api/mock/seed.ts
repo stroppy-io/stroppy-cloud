@@ -15,11 +15,9 @@ import type {
   RunOverview,
   RunPhase,
   RunStatus,
-  Schedule,
   Schemas,
   Share,
   StroppyCatalog,
-  SuiteRun,
   Tenant,
   UserRef,
   Webhook,
@@ -28,7 +26,7 @@ import type {
 import { expandCapacityDemo } from './capacity'
 import { capacitySizes } from './capacity-sizes'
 import { progressSegments, segmentBudgets, syncLiveSummary } from './live-summary'
-import type { Database, MockStore, RunLive, Suite, TenantData, Test, Workload } from './store'
+import type { Database, MockStore, RunLive, TenantData, Test, Workload } from './store'
 import { daysAgo, durationStr, hoursAgo, iso, minutesAgo, pick, rng, uuid } from './util'
 
 // ---------- users ----------
@@ -1704,7 +1702,7 @@ function webhooksFor(): { webhooks: Webhook[]; deliveries: Record<string, Webhoo
     {
       id: 'wh-ci',
       url: 'https://ci.example.com/hooks/stroppy',
-      events: ['run.finished', 'run.failed', 'suite.finished'],
+      events: ['run.finished', 'run.failed'],
       enabled: true,
       description: 'GitLab CI status relay',
       last_delivery: { at: minutesAgo(35), status: 'success' } as Webhook['last_delivery'],
@@ -1723,7 +1721,7 @@ function webhooksFor(): { webhooks: Webhook[]; deliveries: Record<string, Webhoo
   const deliveries: Record<string, WebhookDelivery[]> = {
     'wh-ci': Array.from({ length: 12 }, (_, i) => ({
       id: `d-ci-${i}`,
-      event: pick(['run.finished', 'run.failed', 'suite.finished'] as const, i),
+      event: pick(['run.finished', 'run.failed'] as const, i),
       status: i === 3 ? 'failed' : 'success',
       attempts: i === 3 ? 5 : 1,
       last_attempt_at: hoursAgo(i * 3),
@@ -2216,252 +2214,6 @@ function tenantMain(): TenantData {
     }
   }
 
-  const suites: Suite[] = [
-    {
-      ...entity('suite-mysql', 'MySQL sizes matrix', lena, 22, {
-        description: 'mysql 8.4 TPC-C across S/M/L.',
-        tags: { team: 'mysql' },
-      }),
-      tests: [{ ref: { id: 't-mysql', name: 'mysql 8.4 TPC-C' } }],
-      axes: {
-        sizes: [sizesFor('S', 'S'), sizesFor('M', 'S'), sizesFor('L', 'M')],
-        provider_profiles: ['prov-yc-main'],
-      },
-      cells: [
-        {
-          id: 'c-mysql-s',
-          name: 'mysql / S',
-          test: { id: 't-mysql' },
-          enabled: true,
-          generated: true,
-          axis: { sizes: sizesFor('S', 'S'), provider_profile_id: 'prov-yc-main' },
-        },
-        {
-          id: 'c-mysql-m',
-          name: 'mysql / M',
-          test: { id: 't-mysql' },
-          enabled: true,
-          generated: true,
-          axis: { sizes: sizesFor('M', 'S'), provider_profile_id: 'prov-yc-main' },
-        },
-        {
-          id: 'c-mysql-l',
-          name: 'mysql / L',
-          test: { id: 't-mysql' },
-          enabled: true,
-          generated: true,
-          axis: { sizes: sizesFor('L', 'M'), provider_profile_id: 'prov-yc-main' },
-        },
-      ],
-      concurrency: 2,
-      defaults: { rating: { tenant: true }, keep: '0s' },
-      summary: {
-        cell_count: 3,
-        enabled_cell_count: 3,
-        run_count: 1,
-        last_run: { id: 'sr-1', name: 'MySQL sizes matrix #1' },
-      },
-    },
-    {
-      ...entity('suite-nightly', 'Nightly regression', max, 40, {
-        description: 'All ready tests, every night.',
-        tags: { ci: 'nightly' },
-        is_favorite: true,
-      }),
-      tests: [
-        { ref: { id: 't-pg-ha-tpcc' } },
-        { ref: { id: 't-ydb' } },
-        { ref: { id: 't-mysql' } },
-        { ref: { id: 't-pg-smoke' } },
-      ],
-      axes: { provider_profiles: ['prov-yc-main'] },
-      cells: [
-        {
-          id: 'c-pg-ha',
-          name: 'pg-17 Patroni',
-          test: { id: 't-pg-ha-tpcc' },
-          enabled: true,
-          generated: true,
-        },
-        {
-          id: 'c-ydb-m',
-          name: 'ydb mirror-3-dc',
-          test: { id: 't-ydb' },
-          enabled: true,
-          generated: true,
-        },
-        {
-          id: 'c-mysql',
-          name: 'mysql 8.4',
-          test: { id: 't-mysql' },
-          enabled: true,
-          generated: true,
-        },
-        {
-          id: 'c-smoke',
-          name: 'pg smoke',
-          test: { id: 't-pg-smoke' },
-          enabled: false,
-          generated: true,
-        },
-      ],
-      concurrency: 3,
-      defaults: { rating: { tenant: true, global: false } },
-      summary: {
-        cell_count: 4,
-        enabled_cell_count: 3,
-        run_count: 1,
-        last_run: { id: 'sr-2', name: 'Nightly regression #12' },
-        schedules: [{ id: 'sch-nightly', name: 'nightly 02:00' }],
-      },
-    },
-    {
-      ...entity('suite-pgver', 'PostgreSQL versions', olga, 6, {
-        description: '15 → 18 on the HA topology.',
-      }),
-      tests: [{ ref: { id: 't-pg-ha-tpcc' } }],
-      axes: { database_versions: ['15', '16', '17', '18'], provider_profiles: ['prov-yc-main'] },
-      cells: ['15', '16', '17', '18'].map((v) => ({
-        id: `c-pg-${v}`,
-        name: `pg ${v}`,
-        test: { id: 't-pg-ha-tpcc' },
-        enabled: true,
-        generated: true,
-        axis: { database_version: v, provider_profile_id: 'prov-yc-main' },
-      })),
-      concurrency: 2,
-      summary: { cell_count: 4, enabled_cell_count: 4, run_count: 0 },
-    },
-  ]
-  const suiteRuns: SuiteRun[] = [
-    {
-      id: 'sr-1',
-      name: 'MySQL sizes matrix #1',
-      suite: { id: 'suite-mysql', name: 'MySQL sizes matrix' },
-      status: 'completed',
-      trigger: 'manual',
-      concurrency: 2,
-      progress: { total: 3, done: 3, failed: 0, running: 0, pending: 0, pct: 100 },
-      cells: [
-        {
-          cell_id: 'c-mysql-s',
-          name: 'mysql / S',
-          run: { id: 'run-c2', name: 'mysql 8.4 TPC-C #6' },
-          status: 'completed',
-          summary: runs.find((r) => r.id === 'run-c2')?.summary,
-        },
-        {
-          cell_id: 'c-mysql-m',
-          name: 'mysql / M',
-          run: { id: 'run-c7', name: 'mysql 8.4 TPC-C #5' },
-          status: 'completed',
-          summary: runs.find((r) => r.id === 'run-c7')?.summary,
-        },
-        {
-          cell_id: 'c-mysql-l',
-          name: 'mysql / L',
-          run: { id: 'run-c8', name: 'mysql 8.4 TPC-C L #5' },
-          status: 'completed',
-          summary: runs.find((r) => r.id === 'run-c8')?.summary,
-        },
-      ],
-      author: lena,
-      created_at: hoursAgo(71),
-      started_at: hoursAgo(71),
-      finished_at: hoursAgo(70),
-      duration: '58m12s',
-    },
-    {
-      id: 'sr-2',
-      name: 'Nightly regression #12',
-      suite: { id: 'suite-nightly', name: 'Nightly regression' },
-      status: 'running',
-      trigger: 'schedule',
-      trigger_ref: { schedule_id: 'sch-nightly' },
-      concurrency: 3,
-      progress: { total: 3, done: 1, failed: 0, running: 1, pending: 1, pct: 33 },
-      cells: [
-        {
-          cell_id: 'c-pg-ha',
-          name: 'pg-17 Patroni',
-          run: { id: 'run-kept', name: 'pg-17 Patroni TPC-C 64vu #41' },
-          status: 'completed',
-          summary: runs.find((r) => r.id === 'run-kept')?.summary,
-        },
-        {
-          cell_id: 'c-ydb-m',
-          name: 'ydb mirror-3-dc',
-          run: { id: 'run-live-3', name: 'ydb mirror-3-dc KV #3' },
-          status: 'running',
-        },
-        { cell_id: 'c-mysql', name: 'mysql 8.4', status: 'pending' },
-      ],
-      author: admin,
-      created_at: minutesAgo(100),
-      started_at: minutesAgo(100),
-      finished_at: null,
-      duration: null,
-    },
-  ]
-  const schedules: Schedule[] = [
-    {
-      id: 'sch-smoke',
-      name: 'pg smoke every 6h',
-      target: { kind: 'test', id: 't-pg-smoke', name: 'pg-17 smoke' },
-      cron: '0 */6 * * *',
-      timezone: 'Europe/Moscow',
-      enabled: true,
-      overrides: { provider_profile_id: 'prov-yc-main' },
-      next_run_at: iso(now + 3 * 3600_000),
-      last_run: {
-        kind: 'run',
-        id: 'run-c1',
-        name: 'pg-17 smoke #130',
-        status: 'completed',
-        at: hoursAgo(6),
-      } as Schedule['last_run'],
-      author: admin,
-      created_at: daysAgo(30),
-      updated_at: daysAgo(3),
-    },
-    {
-      id: 'sch-nightly',
-      name: 'nightly 02:00',
-      target: { kind: 'suite', id: 'suite-nightly', name: 'Nightly regression' },
-      cron: '0 2 * * *',
-      timezone: 'Europe/Moscow',
-      enabled: true,
-      next_run_at: iso(now + 10 * 3600_000),
-      last_run: {
-        kind: 'suite_run',
-        id: 'sr-2',
-        name: 'Nightly regression #12',
-        status: 'running',
-        at: minutesAgo(100),
-      } as Schedule['last_run'],
-      author: max,
-      created_at: daysAgo(40),
-    },
-    {
-      id: 'sch-weekly',
-      name: 'weekly full split',
-      target: { kind: 'test', id: 't-split', name: 'OLTP→OLAP split' },
-      cron: '0 3 * * 6',
-      timezone: 'UTC',
-      enabled: false,
-      overrides: { keep: '4h', provider_profile_id: 'prov-aws-eu' },
-      next_run_at: null,
-      last_run: {
-        kind: 'run',
-        id: 'run-c3',
-        name: 'OLTP→OLAP split #4',
-        status: 'completed',
-        at: hoursAgo(30),
-      } as Schedule['last_run'],
-      author: max,
-      created_at: daysAgo(20),
-    },
-  ]
   const shares: Share[] = [
     {
       id: 'share-1',
@@ -2490,19 +2242,6 @@ function tenantMain(): TenantData {
       view_count: 4,
       created_by: olga,
       created_at: daysAgo(1),
-    },
-    {
-      id: 'share-3',
-      token: 'shr_old01',
-      url: '/s/shr_old01',
-      target: { kind: 'suite_run', id: 'sr-1', name: 'MySQL sizes matrix #1' },
-      scope: 'overview',
-      active: false,
-      revoked_at: daysAgo(2),
-      captured_at: daysAgo(3),
-      view_count: 2,
-      created_by: lena,
-      created_at: daysAgo(3),
     },
   ]
   const members: Member[] = [
@@ -2624,7 +2363,6 @@ function tenantMain(): TenantData {
   for (const d of dbs) if (d.is_favorite) favorites.add(`database:${d.id}`)
   for (const w of wls) if (w.is_favorite) favorites.add(`workload:${w.id}`)
   for (const t of ts) if (t.is_favorite) favorites.add(`test:${t.id}`)
-  for (const s of suites) if (s.is_favorite) favorites.add(`suite:${s.id}`)
   return {
     tenant,
     members,
@@ -2645,9 +2383,7 @@ function tenantMain(): TenantData {
     tests: ts,
     runs,
     runLive,
-    suites,
-    suiteRuns,
-    schedules,
+    schedules: [],
     shares,
     audit,
     favorites,
@@ -2710,8 +2446,6 @@ function tenantSandbox(): TenantData {
     tests: [],
     runs: [],
     runLive: {},
-    suites: [],
-    suiteRuns: [],
     schedules: [],
     shares: [],
     audit: [],
@@ -2756,7 +2490,7 @@ export function seed(): Omit<MockStore, 'tenant' | 'roleIn' | 'audit'> {
     ],
     owned_tenant_id: main.tenant.id,
     preferences: { theme: 'system', timezone: 'Europe/Moscow', default_tenant: 'main' },
-    notifications: { run_finished: true, run_failed: true, suite_finished: false },
+    notifications: { run_finished: true, run_failed: true },
     created_at: daysAgo(120),
   }
   return {
@@ -2792,7 +2526,6 @@ export function seed(): Omit<MockStore, 'tenant' | 'roleIn' | 'audit'> {
       tenant_creation: 'anyone',
       public_rating_enabled: true,
       examples_enabled: true,
-      stroppy_catalog: {},
       updated_at: daysAgo(3),
       updated_by: admin,
     },

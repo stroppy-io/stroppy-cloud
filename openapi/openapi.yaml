@@ -46,10 +46,8 @@ tags:
   description: Runs — status, overview, logs, metrics, artifacts, actions.
 - name: Compare
   description: Ad-hoc comparison of runs.
-- name: Suites
-  description: Suites (tests × axes → cells) and suite runs.
 - name: Schedules
-  description: Cron schedules targeting a test or a suite.
+  description: Cron schedules targeting a preset or a matrix.
 - name: Packages
   description: The package registry — stroppy/* shared, tenant/* private; publish, resolve, yank.
 - name: Favorites
@@ -1781,28 +1779,6 @@ paths:
                 $ref: '#/components/schemas/StandRun'
         default:
           $ref: '#/components/responses/Problem'
-  /api/v1/catalog/databases:
-    get:
-      operationId: getCatalogDatabases
-      tags:
-      - Catalog
-      summary: Database kinds — versions, roles, topology templates, params schema id, protocols.
-      responses:
-        '200':
-          description: Database catalog.
-          content:
-            application/json:
-              schema:
-                type: object
-                required:
-                - data
-                properties:
-                  data:
-                    type: array
-                    items:
-                      $ref: '#/components/schemas/CatalogDatabase'
-        default:
-          $ref: '#/components/responses/Problem'
   /api/v1/catalog/providers:
     get:
       operationId: getCatalogProviders
@@ -1823,27 +1799,6 @@ paths:
                     type: array
                     items:
                       $ref: '#/components/schemas/CatalogProvider'
-        default:
-          $ref: '#/components/responses/Problem'
-  /api/v1/catalog/stroppy:
-    get:
-      operationId: getCatalogStroppy
-      tags:
-      - Catalog
-      summary: Stroppy versions and per-version script catalog (steps, params).
-      parameters:
-      - name: version
-        in: query
-        schema:
-          type: string
-        description: Limit to one version.
-      responses:
-        '200':
-          description: Stroppy catalog.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/StroppyCatalog'
         default:
           $ref: '#/components/responses/Problem'
   /api/v1/catalog/examples:
@@ -2031,881 +1986,6 @@ paths:
                 type: string
         default:
           $ref: '#/components/responses/Problem'
-  /api/v1/catalog/metrics:
-    get:
-      operationId: getCatalogMetrics
-      tags:
-      - Catalog
-      summary: Metric catalog — result metrics and per-kind DB metrics with descriptions.
-      parameters:
-      - name: db_kind
-        in: query
-        schema:
-          $ref: '#/components/schemas/DatabaseKind'
-      responses:
-        '200':
-          description: Metric catalog.
-          content:
-            application/json:
-              schema:
-                type: object
-                required:
-                - data
-                properties:
-                  data:
-                    type: array
-                    items:
-                      $ref: '#/components/schemas/MetricDef'
-        default:
-          $ref: '#/components/responses/Problem'
-  /api/v1/t/{slug}/databases:
-    get:
-      operationId: listDatabases
-      tags:
-      - Databases
-      parameters:
-      - $ref: '#/components/parameters/slug'
-      - $ref: '#/components/parameters/search'
-      - $ref: '#/components/parameters/tags'
-      - $ref: '#/components/parameters/author'
-      - $ref: '#/components/parameters/favorites'
-      - name: kind
-        in: query
-        style: form
-        explode: false
-        schema:
-          type: array
-          items:
-            $ref: '#/components/schemas/DatabaseKind'
-      - name: sort
-        in: query
-        description: Sort key. `topology` orders by the topology shape (mode, then nodes of `topology_preview`),
-          `usages` by the number of tests referencing the definition.
-        schema:
-          type: string
-          enum:
-          - name
-          - created_at
-          - updated_at
-          - kind
-          - version
-          - topology
-          - usages
-          - author
-          default: updated_at
-      - $ref: '#/components/parameters/order'
-      - $ref: '#/components/parameters/cursor'
-      - $ref: '#/components/parameters/limit'
-      summary: List database definitions.
-      responses:
-        '200':
-          description: Page.
-          content:
-            application/json:
-              schema:
-                type: object
-                required:
-                - data
-                - meta
-                properties:
-                  data:
-                    type: array
-                    items:
-                      $ref: '#/components/schemas/Database'
-                  meta:
-                    $ref: '#/components/schemas/PageMeta'
-        default:
-          $ref: '#/components/responses/Problem'
-    post:
-      operationId: createDatabase
-      tags:
-      - Databases
-      parameters:
-      - $ref: '#/components/parameters/slug'
-      summary: Create a database definition.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/DatabaseWrite'
-      responses:
-        '201':
-          description: Database.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Database'
-        default:
-          $ref: '#/components/responses/Problem'
-  /api/v1/t/{slug}/databases/{id}:
-    get:
-      operationId: getDatabase
-      tags:
-      - Databases
-      parameters:
-      - $ref: '#/components/parameters/slug'
-      - $ref: '#/components/parameters/id'
-      summary: Database definition with topology preview, requirements, effective configs and usages.
-      responses:
-        '200':
-          description: Database.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Database'
-        default:
-          $ref: '#/components/responses/Problem'
-    patch:
-      operationId: patchDatabase
-      tags:
-      - Databases
-      parameters:
-      - $ref: '#/components/parameters/slug'
-      - $ref: '#/components/parameters/id'
-      summary: Update a database definition.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/DatabasePatch'
-      responses:
-        '200':
-          description: Database.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Database'
-        default:
-          $ref: '#/components/responses/Problem'
-    delete:
-      operationId: deleteDatabase
-      tags:
-      - Databases
-      parameters:
-      - $ref: '#/components/parameters/slug'
-      - $ref: '#/components/parameters/id'
-      - name: inline_usages
-        in: query
-        schema:
-          type: boolean
-          default: false
-        description: Copy into dependents instead of failing with `entity_in_use`.
-      summary: Delete (fails when referenced unless `inline_usages`).
-      responses:
-        '204':
-          $ref: '#/components/responses/NoContent'
-        default:
-          $ref: '#/components/responses/Problem'
-  /api/v1/t/{slug}/databases:preview:
-    post:
-      operationId: previewDatabase
-      tags:
-      - Databases
-      parameters:
-      - $ref: '#/components/parameters/slug'
-      summary: Validate an unsaved definition; returns topology preview, requirements and effective configs.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/DatabaseWrite'
-      responses:
-        '200':
-          description: Preview.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/DatabasePreview'
-        default:
-          $ref: '#/components/responses/Problem'
-  /api/v1/t/{slug}/databases/{id}:clone:
-    post:
-      operationId: cloneDatabase
-      tags:
-      - Databases
-      parameters:
-      - $ref: '#/components/parameters/slug'
-      - $ref: '#/components/parameters/id'
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/CloneRequest'
-      summary: Clone.
-      responses:
-        '201':
-          description: Database.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Database'
-        default:
-          $ref: '#/components/responses/Problem'
-  /api/v1/t/{slug}/databases/{id}:export:
-    get:
-      operationId: exportDatabase
-      tags:
-      - Databases
-      parameters:
-      - $ref: '#/components/parameters/slug'
-      - $ref: '#/components/parameters/id'
-      summary: Portable document (YAML or JSON by `Accept`).
-      responses:
-        '200':
-          description: Document.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ExportDocument'
-            application/yaml:
-              schema:
-                type: string
-        default:
-          $ref: '#/components/responses/Problem'
-  /api/v1/t/{slug}/databases:import:
-    post:
-      operationId: importDatabase
-      tags:
-      - Databases
-      parameters:
-      - $ref: '#/components/parameters/slug'
-      summary: Create or update (by `metadata.name`) from a document.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/ExportDocument'
-          application/yaml:
-            schema:
-              type: string
-      responses:
-        '200':
-          description: Database.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Database'
-        default:
-          $ref: '#/components/responses/Problem'
-  /api/v1/t/{slug}/databases:diff:
-    get:
-      operationId: diffDatabases
-      tags:
-      - Databases
-      parameters:
-      - $ref: '#/components/parameters/slug'
-      - $ref: '#/components/parameters/diffA'
-      - $ref: '#/components/parameters/diffB'
-      summary: Field-by-field diff of two definitions.
-      responses:
-        '200':
-          description: Diff.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Diff'
-        default:
-          $ref: '#/components/responses/Problem'
-  /api/v1/t/{slug}/workloads:
-    get:
-      operationId: listWorkloads
-      tags:
-      - Workloads
-      parameters:
-      - $ref: '#/components/parameters/slug'
-      - $ref: '#/components/parameters/search'
-      - $ref: '#/components/parameters/tags'
-      - $ref: '#/components/parameters/author'
-      - $ref: '#/components/parameters/favorites'
-      - name: protocol
-        in: query
-        style: form
-        explode: false
-        schema:
-          type: array
-          items:
-            $ref: '#/components/schemas/Protocol'
-      - name: stroppy_version
-        in: query
-        style: form
-        explode: false
-        schema:
-          type: array
-          items:
-            type: string
-      - name: script
-        in: query
-        schema:
-          type: string
-      - name: sort
-        in: query
-        description: Sort key. `segments` orders by the number of spec segments, `usages` by the number
-          of tests referencing the definition.
-        schema:
-          type: string
-          enum:
-          - name
-          - created_at
-          - updated_at
-          - protocol
-          - stroppy_version
-          - segments
-          - usages
-          - author
-          default: updated_at
-      - $ref: '#/components/parameters/order'
-      - $ref: '#/components/parameters/cursor'
-      - $ref: '#/components/parameters/limit'
-      summary: List workload definitions.
-      responses:
-        '200':
-          description: Page.
-          content:
-            application/json:
-              schema:
-                type: object
-                required:
-                - data
-                - meta
-                properties:
-                  data:
-                    type: array
-                    items:
-                      $ref: '#/components/schemas/Workload'
-                  meta:
-                    $ref: '#/components/schemas/PageMeta'
-        default:
-          $ref: '#/components/responses/Problem'
-    post:
-      operationId: createWorkload
-      tags:
-      - Workloads
-      parameters:
-      - $ref: '#/components/parameters/slug'
-      summary: Create a workload definition.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/WorkloadWrite'
-      responses:
-        '201':
-          description: Workload.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Workload'
-        default:
-          $ref: '#/components/responses/Problem'
-  /api/v1/t/{slug}/workloads/{id}:
-    get:
-      operationId: getWorkload
-      tags:
-      - Workloads
-      parameters:
-      - $ref: '#/components/parameters/slug'
-      - $ref: '#/components/parameters/id'
-      summary: Workload definition.
-      responses:
-        '200':
-          description: Workload.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Workload'
-        default:
-          $ref: '#/components/responses/Problem'
-    patch:
-      operationId: patchWorkload
-      tags:
-      - Workloads
-      parameters:
-      - $ref: '#/components/parameters/slug'
-      - $ref: '#/components/parameters/id'
-      summary: Update.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/WorkloadPatch'
-      responses:
-        '200':
-          description: Workload.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Workload'
-        default:
-          $ref: '#/components/responses/Problem'
-    delete:
-      operationId: deleteWorkload
-      tags:
-      - Workloads
-      parameters:
-      - $ref: '#/components/parameters/slug'
-      - $ref: '#/components/parameters/id'
-      - name: inline_usages
-        in: query
-        schema:
-          type: boolean
-          default: false
-      summary: Delete.
-      responses:
-        '204':
-          $ref: '#/components/responses/NoContent'
-        default:
-          $ref: '#/components/responses/Problem'
-  /api/v1/t/{slug}/workloads:preview:
-    post:
-      operationId: previewWorkload
-      tags:
-      - Workloads
-      parameters:
-      - $ref: '#/components/parameters/slug'
-      summary: Validate an unsaved definition; returns requirements.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/WorkloadWrite'
-      responses:
-        '200':
-          description: Preview.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/WorkloadPreview'
-        default:
-          $ref: '#/components/responses/Problem'
-  /api/v1/t/{slug}/workloads/{id}:clone:
-    post:
-      operationId: cloneWorkload
-      tags:
-      - Workloads
-      parameters:
-      - $ref: '#/components/parameters/slug'
-      - $ref: '#/components/parameters/id'
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/CloneRequest'
-      summary: Clone.
-      responses:
-        '201':
-          description: Workload.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Workload'
-        default:
-          $ref: '#/components/responses/Problem'
-  /api/v1/t/{slug}/workloads/{id}:export:
-    get:
-      operationId: exportWorkload
-      tags:
-      - Workloads
-      parameters:
-      - $ref: '#/components/parameters/slug'
-      - $ref: '#/components/parameters/id'
-      summary: Portable document.
-      responses:
-        '200':
-          description: Document.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ExportDocument'
-            application/yaml:
-              schema:
-                type: string
-        default:
-          $ref: '#/components/responses/Problem'
-  /api/v1/t/{slug}/workloads:import:
-    post:
-      operationId: importWorkload
-      tags:
-      - Workloads
-      parameters:
-      - $ref: '#/components/parameters/slug'
-      summary: Create or update from a document.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/ExportDocument'
-          application/yaml:
-            schema:
-              type: string
-      responses:
-        '200':
-          description: Workload.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Workload'
-        default:
-          $ref: '#/components/responses/Problem'
-  /api/v1/t/{slug}/workloads:diff:
-    get:
-      operationId: diffWorkloads
-      tags:
-      - Workloads
-      parameters:
-      - $ref: '#/components/parameters/slug'
-      - $ref: '#/components/parameters/diffA'
-      - $ref: '#/components/parameters/diffB'
-      summary: Diff of two definitions.
-      responses:
-        '200':
-          description: Diff.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Diff'
-        default:
-          $ref: '#/components/responses/Problem'
-  /api/v1/t/{slug}/tests:
-    get:
-      operationId: listTests
-      tags:
-      - Tests
-      parameters:
-      - $ref: '#/components/parameters/slug'
-      - $ref: '#/components/parameters/search'
-      - $ref: '#/components/parameters/tags'
-      - $ref: '#/components/parameters/author'
-      - $ref: '#/components/parameters/favorites'
-      - name: status
-        in: query
-        style: form
-        explode: false
-        schema:
-          type: array
-          items:
-            $ref: '#/components/schemas/TestStatus'
-      - name: kind
-        in: query
-        style: form
-        explode: false
-        schema:
-          type: array
-          items:
-            $ref: '#/components/schemas/DatabaseKind'
-      - name: sort
-        in: query
-        schema:
-          type: string
-          enum:
-          - name
-          - created_at
-          - updated_at
-          - kind
-          - database
-          - workload
-          - provider
-          - status
-          - author
-          - last_run_at
-          default: updated_at
-      - $ref: '#/components/parameters/order'
-      - $ref: '#/components/parameters/cursor'
-      - $ref: '#/components/parameters/limit'
-      summary: List tests.
-      responses:
-        '200':
-          description: Page.
-          content:
-            application/json:
-              schema:
-                type: object
-                required:
-                - data
-                - meta
-                properties:
-                  data:
-                    type: array
-                    items:
-                      $ref: '#/components/schemas/Test'
-                  meta:
-                    $ref: '#/components/schemas/PageMeta'
-        default:
-          $ref: '#/components/responses/Problem'
-    post:
-      operationId: createTest
-      tags:
-      - Tests
-      parameters:
-      - $ref: '#/components/parameters/slug'
-      summary: Create a test (status `draft` until it validates; the wizard creates it on step one).
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/TestWrite'
-      responses:
-        '201':
-          description: Test.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Test'
-        default:
-          $ref: '#/components/responses/Problem'
-  /api/v1/t/{slug}/tests/{id}:
-    get:
-      operationId: getTest
-      tags:
-      - Tests
-      parameters:
-      - $ref: '#/components/parameters/slug'
-      - $ref: '#/components/parameters/id'
-      summary: Test with resolved references, validation and last runs.
-      responses:
-        '200':
-          description: Test.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Test'
-        default:
-          $ref: '#/components/responses/Problem'
-    patch:
-      operationId: patchTest
-      tags:
-      - Tests
-      parameters:
-      - $ref: '#/components/parameters/slug'
-      - $ref: '#/components/parameters/id'
-      summary: Update (wizard steps patch incrementally; status recomputed).
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/TestPatch'
-      responses:
-        '200':
-          description: Test.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Test'
-        default:
-          $ref: '#/components/responses/Problem'
-    delete:
-      operationId: deleteTest
-      tags:
-      - Tests
-      parameters:
-      - $ref: '#/components/parameters/slug'
-      - $ref: '#/components/parameters/id'
-      summary: Delete (runs keep their snapshots).
-      responses:
-        '204':
-          $ref: '#/components/responses/NoContent'
-        default:
-          $ref: '#/components/responses/Problem'
-  /api/v1/t/{slug}/tests:validate:
-    post:
-      operationId: validateTest
-      tags:
-      - Tests
-      parameters:
-      - $ref: '#/components/parameters/slug'
-      summary: 'Validate an unsaved test (live form): fit, requirements, resolved refs.'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/TestWrite'
-      responses:
-        '200':
-          description: Validation.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/TestValidation'
-        default:
-          $ref: '#/components/responses/Problem'
-  /api/v1/t/{slug}/tests/{id}:launch:
-    post:
-      operationId: launchTest
-      tags:
-      - Tests
-      parameters:
-      - $ref: '#/components/parameters/slug'
-      - $ref: '#/components/parameters/id'
-      - $ref: '#/components/parameters/idempotencyKey'
-      summary: Launch a run from the test (re-validates, checks quotas, snapshots, starts in Graphene).
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/LaunchOverrides'
-      responses:
-        '201':
-          description: Run.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Run'
-        default:
-          $ref: '#/components/responses/Problem'
-  /api/v1/t/{slug}/tests/{id}:clone:
-    post:
-      operationId: cloneTest
-      tags:
-      - Tests
-      parameters:
-      - $ref: '#/components/parameters/slug'
-      - $ref: '#/components/parameters/id'
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/CloneRequest'
-      summary: Clone.
-      responses:
-        '201':
-          description: Test.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Test'
-        default:
-          $ref: '#/components/responses/Problem'
-  /api/v1/t/{slug}/tests/{id}:export:
-    get:
-      operationId: exportTest
-      tags:
-      - Tests
-      parameters:
-      - $ref: '#/components/parameters/slug'
-      - $ref: '#/components/parameters/id'
-      - name: inline_refs
-        in: query
-        schema:
-          type: boolean
-          default: true
-        description: Embed referenced database/workload.
-      summary: Portable document.
-      responses:
-        '200':
-          description: Document.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ExportDocument'
-            application/yaml:
-              schema:
-                type: string
-        default:
-          $ref: '#/components/responses/Problem'
-  /api/v1/t/{slug}/tests:import:
-    post:
-      operationId: importTest
-      tags:
-      - Tests
-      parameters:
-      - $ref: '#/components/parameters/slug'
-      summary: Create or update from a document.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/ExportDocument'
-          application/yaml:
-            schema:
-              type: string
-      responses:
-        '200':
-          description: Test.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Test'
-        default:
-          $ref: '#/components/responses/Problem'
-  /api/v1/t/{slug}/tests:diff:
-    get:
-      operationId: diffTests
-      tags:
-      - Tests
-      parameters:
-      - $ref: '#/components/parameters/slug'
-      - $ref: '#/components/parameters/diffA'
-      - $ref: '#/components/parameters/diffB'
-      summary: Diff of two tests (with resolved references).
-      responses:
-        '200':
-          description: Diff.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Diff'
-        default:
-          $ref: '#/components/responses/Problem'
-  /api/v1/t/{slug}/tests/{id}/runs:
-    get:
-      operationId: listTestRuns
-      tags:
-      - Tests
-      parameters:
-      - $ref: '#/components/parameters/slug'
-      - $ref: '#/components/parameters/id'
-      - name: sort
-        in: query
-        description: 'Sort key, as in listRuns (`default`: the caller''s favorites, then live runs, then
-          the newest; `order` is ignored for it). Missing values sort last. The trend covers the page,
-          newest first.'
-        schema:
-          type: string
-          enum:
-          - default
-          - started_at
-          - finished_at
-          - duration
-          - tps
-          - qps
-          - p50
-          - p99
-          - errors
-          - status
-          - name
-          - db_kind
-          - workload
-          - topology
-          - provider
-          - trigger
-          - author
-          - created_at
-          - updated_at
-          default: created_at
-      - $ref: '#/components/parameters/order'
-      - $ref: '#/components/parameters/cursor'
-      - $ref: '#/components/parameters/limit'
-      summary: Run history of the test with a metric trend and baseline.
-      responses:
-        '200':
-          description: History.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/TestRunHistory'
-        default:
-          $ref: '#/components/responses/Problem'
   /api/v1/t/{slug}/runs:
     get:
       operationId: listRuns
@@ -2947,6 +2027,18 @@ paths:
         schema:
           type: string
           format: uuid
+      - name: pack_test
+        in: query
+        schema:
+          type: string
+          maxLength: 256
+        description: Exact pinned package test address.
+      - name: created_before
+        in: query
+        schema:
+          type: string
+          format: date-time
+        description: Only runs created strictly before this time.
       - name: suite_run_id
         in: query
         schema:
@@ -3429,46 +2521,6 @@ paths:
                 $ref: '#/components/schemas/LogPage'
         default:
           $ref: '#/components/responses/Problem'
-  /api/v1/t/{slug}/runs/{id}/metrics:
-    get:
-      operationId: getRunMetrics
-      tags:
-      - Runs
-      parameters:
-      - $ref: '#/components/parameters/slug'
-      - $ref: '#/components/parameters/id'
-      - name: segment
-        in: query
-        schema:
-          type: string
-        description: Window = this workload segment.
-      - $ref: '#/components/parameters/windowStart'
-      - $ref: '#/components/parameters/windowEnd'
-      - name: keys
-        in: query
-        style: form
-        explode: false
-        schema:
-          type: array
-          items:
-            type: string
-        description: Metric keys from the catalog; all when omitted.
-      - name: step
-        in: query
-        schema:
-          type: string
-        description: Series step
-        Go duration.: null
-      summary: Typed metrics (catalog keys) over a window — series + aggregates.
-      responses:
-        '200':
-          description: Metrics.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/RunMetrics'
-        default:
-          $ref: '#/components/responses/Problem'
   /api/v1/t/{slug}/runs/{id}/metrics:names:
     get:
       operationId: listRunMetricNames
@@ -3550,8 +2602,6 @@ paths:
               type: object
               required:
               - query
-              - start
-              - end
               properties:
                 query:
                   type: string
@@ -3559,9 +2609,11 @@ paths:
                 start:
                   type: string
                   format: date-time
+                  description: Defaults to the run's start.
                 end:
                   type: string
                   format: date-time
+                  description: Defaults to the run's observed end or the current time.
                 step:
                   type: string
       responses:
@@ -3746,19 +2798,22 @@ paths:
       - $ref: '#/components/parameters/slug'
       - $ref: '#/components/parameters/id'
       - $ref: '#/components/parameters/idempotencyKey'
-      summary: New run from this run's snapshot (overrides allowed).
+      summary: New run of the same pinned package test with the same inputs.
       requestBody:
         content:
           application/json:
             schema:
-              allOf:
-              - $ref: '#/components/schemas/LaunchOverrides'
-              - type: object
-                properties:
-                  resume:
-                    type: boolean
-                    description: Continue on the kept stand of this run from the failed segment. Degrades
-                      to a plain rerun when the stand is gone; the run's `notes` say so.
+              type: object
+              additionalProperties: false
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 128
+                keep:
+                  type: string
+                  description: Nonnegative stand retention. Omit for the original value; empty or 0s releases
+                    the stand.
       responses:
         '201':
           description: Run.
@@ -3766,43 +2821,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Run'
-        default:
-          $ref: '#/components/responses/Problem'
-  /api/v1/t/{slug}/runs/{id}:save-as-test:
-    post:
-      operationId: saveRunAsTest
-      tags:
-      - Runs
-      parameters:
-      - $ref: '#/components/parameters/slug'
-      - $ref: '#/components/parameters/id'
-      summary: Create a Test (with inline database/workload) from the snapshot.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required:
-              - name
-              properties:
-                name:
-                  type: string
-                  minLength: 1
-                  maxLength: 128
-                save_database_as:
-                  type: string
-                  description: Also create a library Database with this name.
-                save_workload_as:
-                  type: string
-                  description: Also create a library Workload with this name.
-      responses:
-        '201':
-          description: Test.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Test'
         default:
           $ref: '#/components/responses/Problem'
   /api/v1/t/{slug}/runs/{id}:share:
@@ -4091,468 +3109,6 @@ paths:
                 $ref: '#/components/schemas/RunTrace'
         default:
           $ref: '#/components/responses/Problem'
-  /api/v1/t/{slug}/suites:
-    get:
-      operationId: listSuites
-      tags:
-      - Suites
-      parameters:
-      - $ref: '#/components/parameters/slug'
-      - $ref: '#/components/parameters/search'
-      - $ref: '#/components/parameters/tags'
-      - $ref: '#/components/parameters/author'
-      - $ref: '#/components/parameters/favorites'
-      - name: sort
-        in: query
-        description: Sort key. `schedules` orders by the number of schedules targeting the suite, `next_run_at`
-          by the earliest next run of its enabled schedules (suites without one sort last).
-        schema:
-          type: string
-          enum:
-          - name
-          - created_at
-          - updated_at
-          - last_run_at
-          - cell_count
-          - test_count
-          - schedules
-          - next_run_at
-          - author
-          default: updated_at
-      - $ref: '#/components/parameters/order'
-      - $ref: '#/components/parameters/cursor'
-      - $ref: '#/components/parameters/limit'
-      summary: List suites.
-      responses:
-        '200':
-          description: Page.
-          content:
-            application/json:
-              schema:
-                type: object
-                required:
-                - data
-                - meta
-                properties:
-                  data:
-                    type: array
-                    items:
-                      $ref: '#/components/schemas/Suite'
-                  meta:
-                    $ref: '#/components/schemas/PageMeta'
-        default:
-          $ref: '#/components/responses/Problem'
-    post:
-      operationId: createSuite
-      tags:
-      - Suites
-      parameters:
-      - $ref: '#/components/parameters/slug'
-      summary: Create a suite.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/SuiteWrite'
-      responses:
-        '201':
-          description: Suite.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Suite'
-        default:
-          $ref: '#/components/responses/Problem'
-  /api/v1/t/{slug}/suites/{id}:
-    get:
-      operationId: getSuite
-      tags:
-      - Suites
-      parameters:
-      - $ref: '#/components/parameters/slug'
-      - $ref: '#/components/parameters/id'
-      summary: Suite with computed cells.
-      responses:
-        '200':
-          description: Suite.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Suite'
-        default:
-          $ref: '#/components/responses/Problem'
-    patch:
-      operationId: patchSuite
-      tags:
-      - Suites
-      parameters:
-      - $ref: '#/components/parameters/slug'
-      - $ref: '#/components/parameters/id'
-      summary: Update.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/SuitePatch'
-      responses:
-        '200':
-          description: Suite.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Suite'
-        default:
-          $ref: '#/components/responses/Problem'
-    delete:
-      operationId: deleteSuite
-      tags:
-      - Suites
-      parameters:
-      - $ref: '#/components/parameters/slug'
-      - $ref: '#/components/parameters/id'
-      summary: Delete (schedules targeting it are disabled).
-      responses:
-        '204':
-          $ref: '#/components/responses/NoContent'
-        default:
-          $ref: '#/components/responses/Problem'
-  /api/v1/t/{slug}/suites:preview:
-    post:
-      operationId: previewSuite
-      tags:
-      - Suites
-      parameters:
-      - $ref: '#/components/parameters/slug'
-      summary: Compute cells for an unsaved suite with totals, quota check and validation.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/SuiteWrite'
-      responses:
-        '200':
-          description: Preview.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/SuitePreview'
-        default:
-          $ref: '#/components/responses/Problem'
-  /api/v1/t/{slug}/suites/{id}:launch:
-    post:
-      operationId: launchSuite
-      tags:
-      - Suites
-      parameters:
-      - $ref: '#/components/parameters/slug'
-      - $ref: '#/components/parameters/id'
-      - $ref: '#/components/parameters/idempotencyKey'
-      summary: Start a suite run.
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/SuiteLaunch'
-      responses:
-        '201':
-          description: Suite run.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/SuiteRun'
-        default:
-          $ref: '#/components/responses/Problem'
-  /api/v1/t/{slug}/suites/{id}:clone:
-    post:
-      operationId: cloneSuite
-      tags:
-      - Suites
-      parameters:
-      - $ref: '#/components/parameters/slug'
-      - $ref: '#/components/parameters/id'
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/CloneRequest'
-      summary: Clone.
-      responses:
-        '201':
-          description: Suite.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Suite'
-        default:
-          $ref: '#/components/responses/Problem'
-  /api/v1/t/{slug}/suites/{id}:export:
-    get:
-      operationId: exportSuite
-      tags:
-      - Suites
-      parameters:
-      - $ref: '#/components/parameters/slug'
-      - $ref: '#/components/parameters/id'
-      summary: Portable document.
-      responses:
-        '200':
-          description: Document.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ExportDocument'
-            application/yaml:
-              schema:
-                type: string
-        default:
-          $ref: '#/components/responses/Problem'
-  /api/v1/t/{slug}/suites:import:
-    post:
-      operationId: importSuite
-      tags:
-      - Suites
-      parameters:
-      - $ref: '#/components/parameters/slug'
-      summary: Create or update from a document.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/ExportDocument'
-          application/yaml:
-            schema:
-              type: string
-      responses:
-        '200':
-          description: Suite.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Suite'
-        default:
-          $ref: '#/components/responses/Problem'
-  /api/v1/t/{slug}/suites/{id}/runs:
-    get:
-      operationId: listSuiteRunsOfSuite
-      tags:
-      - Suites
-      parameters:
-      - $ref: '#/components/parameters/slug'
-      - $ref: '#/components/parameters/id'
-      - $ref: '#/components/parameters/cursor'
-      - $ref: '#/components/parameters/limit'
-      summary: Suite runs of this suite.
-      responses:
-        '200':
-          description: Page.
-          content:
-            application/json:
-              schema:
-                type: object
-                required:
-                - data
-                - meta
-                properties:
-                  data:
-                    type: array
-                    items:
-                      $ref: '#/components/schemas/SuiteRun'
-                  meta:
-                    $ref: '#/components/schemas/PageMeta'
-        default:
-          $ref: '#/components/responses/Problem'
-  /api/v1/t/{slug}/suite-runs:
-    get:
-      operationId: listSuiteRuns
-      tags:
-      - Suites
-      parameters:
-      - $ref: '#/components/parameters/slug'
-      - name: status
-        in: query
-        style: form
-        explode: false
-        schema:
-          type: array
-          items:
-            $ref: '#/components/schemas/RunStatus'
-      - name: suite_id
-        in: query
-        schema:
-          type: string
-          format: uuid
-      - name: trigger
-        in: query
-        style: form
-        explode: false
-        schema:
-          type: array
-          items:
-            $ref: '#/components/schemas/Trigger'
-      - name: started_after
-        in: query
-        schema:
-          type: string
-          format: date-time
-      - name: started_before
-        in: query
-        schema:
-          type: string
-          format: date-time
-      - name: sort
-        in: query
-        schema:
-          type: string
-          enum:
-          - started_at
-          - finished_at
-          - duration
-          - status
-          - progress
-          default: started_at
-      - $ref: '#/components/parameters/order'
-      - $ref: '#/components/parameters/cursor'
-      - $ref: '#/components/parameters/limit'
-      summary: List suite runs.
-      responses:
-        '200':
-          description: Page.
-          content:
-            application/json:
-              schema:
-                type: object
-                required:
-                - data
-                - meta
-                properties:
-                  data:
-                    type: array
-                    items:
-                      $ref: '#/components/schemas/SuiteRun'
-                  meta:
-                    $ref: '#/components/schemas/PageMeta'
-        default:
-          $ref: '#/components/responses/Problem'
-  /api/v1/t/{slug}/suite-runs/{id}:
-    get:
-      operationId: getSuiteRun
-      tags:
-      - Suites
-      parameters:
-      - $ref: '#/components/parameters/slug'
-      - $ref: '#/components/parameters/id'
-      summary: Suite run with cells.
-      responses:
-        '200':
-          description: Suite run.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/SuiteRun'
-        default:
-          $ref: '#/components/responses/Problem'
-    delete:
-      operationId: deleteSuiteRun
-      tags:
-      - Suites
-      parameters:
-      - $ref: '#/components/parameters/slug'
-      - $ref: '#/components/parameters/id'
-      summary: Soft-delete the suite run and its child runs.
-      responses:
-        '204':
-          $ref: '#/components/responses/NoContent'
-        default:
-          $ref: '#/components/responses/Problem'
-  /api/v1/t/{slug}/suite-runs/{id}/summary:
-    get:
-      operationId: getSuiteRunSummary
-      tags:
-      - Suites
-      parameters:
-      - $ref: '#/components/parameters/slug'
-      - $ref: '#/components/parameters/id'
-      - name: compare_to
-        in: query
-        schema:
-          type: string
-          format: uuid
-        description: Previous suite run; defaults to the latest earlier one of the same suite.
-      summary: Results table across cells with a comparison to a previous suite run.
-      responses:
-        '200':
-          description: Summary.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/SuiteRunSummary'
-        default:
-          $ref: '#/components/responses/Problem'
-  /api/v1/t/{slug}/suite-runs/{id}:cancel:
-    post:
-      operationId: cancelSuiteRun
-      tags:
-      - Suites
-      parameters:
-      - $ref: '#/components/parameters/slug'
-      - $ref: '#/components/parameters/id'
-      summary: Cancel (cascades to child runs).
-      responses:
-        '200':
-          description: Suite run.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/SuiteRun'
-        default:
-          $ref: '#/components/responses/Problem'
-  /api/v1/t/{slug}/suite-runs/{id}:retry-failed:
-    post:
-      operationId: retryFailedSuiteRun
-      tags:
-      - Suites
-      parameters:
-      - $ref: '#/components/parameters/slug'
-      - $ref: '#/components/parameters/id'
-      - $ref: '#/components/parameters/idempotencyKey'
-      summary: New suite run over the failed/cancelled cells only.
-      responses:
-        '201':
-          description: Suite run.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/SuiteRun'
-        default:
-          $ref: '#/components/responses/Problem'
-  /api/v1/t/{slug}/suite-runs/{id}:share:
-    post:
-      operationId: shareSuiteRun
-      tags:
-      - Shares
-      parameters:
-      - $ref: '#/components/parameters/slug'
-      - $ref: '#/components/parameters/id'
-      summary: Create a public share of the suite run.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/ShareCreate'
-      responses:
-        '201':
-          description: Share.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Share'
-        default:
-          $ref: '#/components/responses/Problem'
   /api/v1/t/{slug}/schedules:
     get:
       operationId: listSchedules
@@ -4563,12 +3119,7 @@ paths:
       - name: target_kind
         in: query
         schema:
-          type: string
-          enum:
-          - test
-          - suite
-          - preset
-          - matrix
+          $ref: '#/components/schemas/ScheduleTargetKind'
       - name: enabled
         in: query
         schema:
@@ -5079,6 +3630,11 @@ paths:
       operationId: launchMatrix
       tags:
       - Matrices
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PackMatrixLaunch'
       parameters:
       - $ref: '#/components/parameters/slug'
       - $ref: '#/components/parameters/id'
@@ -5118,6 +3674,49 @@ paths:
       responses:
         '200':
           $ref: '#/components/responses/PackMatrixRun'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/t/{slug}/matrix-runs/{id}/summary:
+    get:
+      operationId: getMatrixRunSummary
+      tags:
+      - Matrices
+      parameters:
+      - $ref: '#/components/parameters/slug'
+      - $ref: '#/components/parameters/id'
+      summary: Compare completed cells with identical frozen requests in the previous launch of the same
+        matrix.
+      responses:
+        '200':
+          description: Terminal cell comparisons. No previous launch yields an empty list.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PackMatrixRunSummary'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/t/{slug}/matrix-runs/{id}:share:
+    post:
+      operationId: shareMatrixRun
+      tags:
+      - Shares
+      parameters:
+      - $ref: '#/components/parameters/slug'
+      - $ref: '#/components/parameters/id'
+      summary: Publish a snapshot of the matrix launch without its launch inputs.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ShareCreate'
+      responses:
+        '201':
+          description: Share.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Share'
         default:
           $ref: '#/components/responses/Problem'
   /api/v1/t/{slug}/matrix-runs/{id}:cancel:
@@ -5413,7 +4012,8 @@ paths:
               properties:
                 ttl:
                   type: string
-                  description: Go duration from now; `0s` = never expires.
+                  description: Duration from now
+                  e.g. `24h` or `7d`; `0s` or empty clears the deadline.: null
                 scope:
                   $ref: '#/components/schemas/ShareScope'
                 title:
@@ -6713,10 +5313,6 @@ components:
         kind:
           type: string
           enum:
-          - Database
-          - Workload
-          - Test
-          - Suite
           - Preset
         metadata:
           type: object
@@ -6816,6 +5412,7 @@ components:
       - run-timed-out
       - run-terminated
       - run-cancelled
+      - activity-started
       - activity-failed
       - activity-timed-out
       - phase.started
@@ -7052,7 +5649,6 @@ components:
       - a_database_with_this_name_exists
       - a_pending_invite_for_this_email_exists
       - a_profile_with_this_name_exists
-      - a_suite_with_this_name_exists
       - a_test_with_this_name_exists
       - a_workload_with_this_name_exists
       - account_already_owns_a_tenant
@@ -7066,7 +5662,6 @@ components:
       - at_most_20_notification_emails
       - authentication_required
       - cancel_run_before_delete
-      - cancel_suite_run_before_delete
       - cancel_unavailable
       - catalog_no_qps_series
       - closure_not_found
@@ -7093,7 +5688,6 @@ components:
       - document_api_version
       - document_invalid
       - document_kind
-      - document_kind_must_be_suite
       - duration_is_not_a_positive_duration
       - duration_max_is_not_a_duration
       - duration_min_is_not_a_duration
@@ -7141,8 +5735,6 @@ components:
       - name_is_required
       - name_must_be_1_128_characters
       - name_must_be_1_64_characters
-      - no_cells_to_run
-      - no_failed_cells
       - notification_email_invalid
       - options_is_not_a_json_object
       - owner_cannot_be_removed
@@ -7204,7 +5796,6 @@ components:
       - provider_is_not_ready
       - provider_is_unavailable
       - provider_kind_unknown
-      - provider_profile_id_is_not_a_uuid
       - provider_profile_unavailable
       - provider_profile_not_found
       - provider_quota_check_unavailable
@@ -7213,16 +5804,10 @@ components:
       - pty_streams_are_not_connected_yet
       - public_rating_not_found
       - query_is_required
-      - ref_id_not_uuid
-      - ref_needs_id_or_name
-      - ref_not_found
-      - referenced_by_tests
       - release_yanked
       - requires_role
       - requires_role_admin
       - requires_role_member
-      - resume_machine_missing
-      - resume_stand_unknown
       - retention_days_range
       - role_must_be_admin_member_or_viewer
       - role_must_be_member_or_viewer
@@ -7269,20 +5854,10 @@ components:
       - step_is_not_a_duration
       - stroppy_protocol_unsupported
       - stroppy_script_unknown
-      - stroppy_version_not_found
       - stroppy_version_unknown
       - sub_id_and_topic_are_required
       - subscription_exists_or_too_many
-      - suite_cell_invalid
-      - suite_not_found
-      - suite_run_already_finished
-      - suite_run_id_is_not_a_uuid
-      - suite_run_id_is_required
-      - suite_run_idempotency_conflict
-      - suite_run_not_found
-      - suite_test_invalid
-      - suite_test_ref_or_inline
-      - target_kind_must_be_test_or_suite
+      - schedule_target_invalid
       - telemetry_requires_a_run_scope
       - telemetry_unavailable
       - tenant_creation_admin_only
@@ -7295,13 +5870,9 @@ components:
       - tenant_not_found
       - tenant_slug_taken
       - test_address
-      - test_does_not_fit
-      - test_is_not_fully_resolved
       - test_not_found
-      - test_used_by
       - the_new_owner_already_owns_a_tenant
       - the_stand_is_not_kept
-      - the_suite_of_this_run_is_gone
       - theme_unknown
       - this_share_does_not_include_metrics
       - timezone_unknown
@@ -7324,7 +5895,6 @@ components:
       - value_is_not_a_json_object
       - viewers_cannot_change_schedules
       - viewers_cannot_change_stands
-      - viewers_cannot_change_suites
       - viewers_cannot_launch_or_change_runs
       - viewers_cannot_save_queries
       - viewers_cannot_share
@@ -7615,8 +6185,6 @@ components:
         run_finished:
           type: boolean
         run_failed:
-          type: boolean
-        suite_finished:
           type: boolean
     TenantRole:
       type: string
@@ -8114,9 +6682,6 @@ components:
       - run.finished
       - run.failed
       - run.cancelled
-      - suite.started
-      - suite.cell_finished
-      - suite.finished
     Webhook:
       type: object
       required:
@@ -9665,13 +8230,6 @@ components:
             $ref: '#/components/schemas/DatabaseKind'
         rating_eligible:
           type: boolean
-    CloneRequest:
-      type: object
-      properties:
-        name:
-          type: string
-          minLength: 1
-          maxLength: 128
     Database:
       allOf:
       - $ref: '#/components/schemas/Entity'
@@ -9755,46 +8313,6 @@ components:
             additionalProperties:
               type: string
       - $ref: '#/components/schemas/DatabaseSpec'
-    DatabasePatch:
-      allOf:
-      - $ref: '#/components/schemas/EntityPatch'
-      - type: object
-        properties:
-          runtime:
-            allOf:
-            - $ref: '#/components/schemas/SchemaValue'
-            x-schema: test.runtime@1
-          version:
-            type: string
-          image:
-            type: string
-            description: Docker image override; an empty string drops it and goes back to the catalog
-              image.
-          params:
-            $ref: '#/components/schemas/SchemaValue'
-          configs:
-            type: object
-            additionalProperties:
-              type: object
-              additionalProperties:
-                $ref: '#/components/schemas/SchemaValue'
-    DatabasePreview:
-      type: object
-      required:
-      - validation
-      properties:
-        validation:
-          $ref: '#/components/schemas/ValidationResult'
-        topology_preview:
-          $ref: '#/components/schemas/TopologyPreview'
-        requirements:
-          $ref: '#/components/schemas/Requirements'
-        effective_configs:
-          type: object
-          additionalProperties:
-            type: object
-            additionalProperties:
-              $ref: '#/components/schemas/SchemaValue'
     TopologyPreview:
       type: object
       required:
@@ -9894,47 +8412,6 @@ components:
             additionalProperties:
               type: string
       - $ref: '#/components/schemas/WorkloadSpec'
-    WorkloadPatch:
-      allOf:
-      - $ref: '#/components/schemas/EntityPatch'
-      - type: object
-        properties:
-          stroppy_version:
-            type: string
-          protocol:
-            $ref: '#/components/schemas/Protocol'
-          segments:
-            type: array
-            items:
-              $ref: '#/components/schemas/SchemaValue'
-          options:
-            $ref: '#/components/schemas/SchemaValue'
-    WorkloadPreview:
-      type: object
-      required:
-      - validation
-      properties:
-        validation:
-          $ref: '#/components/schemas/ValidationResult'
-        requirements:
-          $ref: '#/components/schemas/Requirements'
-        segments_summary:
-          type: array
-          items:
-            type: object
-            properties:
-              name:
-                type: string
-              script:
-                type: string
-              vus:
-                type: integer
-              limit:
-                type: string
-              steps:
-                type: array
-                items:
-                  type: string
     TestStatus:
       type: string
       enum:
@@ -10129,68 +8606,6 @@ components:
                     type: integer
                   disk_gb:
                     type: integer
-    LaunchOverrides:
-      type: object
-      properties:
-        name:
-          type: string
-          maxLength: 128
-        provider_profile_id:
-          type: string
-          format: uuid
-          description: Required when the test has no default.
-        sizes:
-          $ref: '#/components/schemas/RoleSizes'
-        keep:
-          type: string
-        rating:
-          $ref: '#/components/schemas/RatingFlags'
-        labels:
-          type: object
-          additionalProperties:
-            type: string
-        notes:
-          type: string
-    TestRunHistory:
-      type: object
-      required:
-      - data
-      - meta
-      properties:
-        data:
-          type: array
-          items:
-            $ref: '#/components/schemas/Run'
-        meta:
-          $ref: '#/components/schemas/PageMeta'
-        trend:
-          type: object
-          properties:
-            metric:
-              type: string
-              example: tps
-            points:
-              type: array
-              items:
-                type: object
-                required:
-                - run_id
-                - at
-                - value
-                properties:
-                  run_id:
-                    type: string
-                    format: uuid
-                  at:
-                    type: string
-                    format: date-time
-                  value:
-                    type: number
-            baseline_run_id:
-              type:
-              - string
-              - 'null'
-              format: uuid
     PackRunInput:
       type: object
       required:
@@ -10257,6 +8672,42 @@ components:
         closure_sha256:
           type: string
           description: Digest of the pinned package closure, including the sha256 prefix.
+    PackRunSpec:
+      type: object
+      description: Safe fields from the snapshot taken when the package run was queued.
+      required:
+      - inputs
+      properties:
+        inputs:
+          type: object
+          additionalProperties:
+            type: string
+        topology:
+          $ref: '#/components/schemas/PackRunTopology'
+        stands:
+          type: object
+          additionalProperties:
+            type: object
+            required:
+            - stand
+            properties:
+              stand:
+                type: string
+              machines:
+                type: array
+                items:
+                  type: string
+              select:
+                type: object
+                additionalProperties:
+                  type: string
+              reuse:
+                type: boolean
+        external_resources:
+          type: array
+          items:
+            type: string
+          description: Resource keys only; no endpoints or secrets.
     PackRunReceipt:
       type: object
       required:
@@ -10341,7 +8792,26 @@ components:
         warnings:
           type: array
           items:
-            type: string
+            $ref: '#/components/schemas/PackCPUShortfall'
+    PackCPUShortfall:
+      type: object
+      description: A borrowed machine has fewer vCPUs than the nominal class of its role.
+      required:
+      - role
+      - machine
+      - actual_vcpu
+      - nominal_vcpu
+      properties:
+        role:
+          type: string
+        machine:
+          type: string
+        actual_vcpu:
+          type: integer
+          minimum: 1
+        nominal_vcpu:
+          type: integer
+          minimum: 1
     RunStatus:
       type: string
       enum:
@@ -10366,6 +8836,7 @@ components:
       enum:
       - manual
       - suite
+      - matrix
       - api
       - schedule
     ProgressSource:
@@ -10494,6 +8965,15 @@ components:
               type: integer
               format: int64
               minimum: 0
+            active_since_ms:
+              type: integer
+              format: int64
+              description: Unix milliseconds of the step start shifted by completed pauses.
+            paused_at_ms:
+              type: integer
+              format: int64
+              description: Unix milliseconds of the current pause
+              absent while the step runs.: null
             ratio:
               type: number
               minimum: 0
@@ -10629,6 +9109,8 @@ components:
           $ref: '#/components/schemas/RunSnapshot'
         pack:
           $ref: '#/components/schemas/PackRunPin'
+        pack_spec:
+          $ref: '#/components/schemas/PackRunSpec'
         run_spec:
           allOf:
           - $ref: '#/components/schemas/BakedValue'
@@ -10703,12 +9185,6 @@ components:
           type: integer
           minimum: 1
           description: 1-based among the tenant's queued runs.
-        live:
-          type: integer
-          description: Cells of the suite running (suite_slot).
-        limit:
-          type: integer
-          description: Concurrency of the suite (suite_slot).
         quota:
           type: string
           description: Provider quota without room (quota).
@@ -10733,18 +9209,17 @@ components:
       type: string
       enum:
       - pipelines
-      - suite_slot
       - quota
       - quota_unknown
       - provider
       - suspended
       - subnets
       - stand_leased
-      description: pipelines — the tenant's pipelines are not pushed at this server's revision yet; suite_slot
-        — the suite runs as many cells as its concurrency; quota — a provider quota has no room; quota_unknown
-        — the quotas could not be read; provider — the provider profile is not ready; suspended — a platform
-        admin suspended the tenant; subnets — the provider profile's address pool has no free block for
-        the run's subnets (detail is the pool); stand_leased — a bound stand is in use.
+      description: pipelines — the tenant's pipelines are not pushed at this server's revision yet; quota
+        — a provider quota has no room; quota_unknown — the quotas could not be read; provider — the provider
+        profile is not ready; suspended — a platform admin suspended the tenant; subnets — the provider
+        profile's address pool has no free block for the run's subnets (detail is the pool); stand_leased
+        — a bound stand is in use.
     RunSnapshot:
       type: object
       description: Definition frozen at launch.
@@ -11195,7 +9670,8 @@ components:
               id:
                 type: string
               role:
-                $ref: '#/components/schemas/TopologyRole'
+                type: string
+                description: The role declared by the test.
               engine:
                 type: string
               image:
@@ -11237,7 +9713,8 @@ components:
               name:
                 type: string
               role:
-                $ref: '#/components/schemas/TopologyRole'
+                type: string
+                description: The role declared by the test.
               status:
                 type: string
                 enum:
@@ -11554,7 +10031,9 @@ components:
       enum:
       - counter
       - gauge
-      description: counter — grows over the run (its rate is what to look at); gauge — a level.
+      - unknown
+      description: counter — a cumulative value; gauge — a level; unknown — the store does not report
+        the type.
     MetricSeriesFn:
       type: string
       enum:
@@ -11910,8 +10389,6 @@ components:
               title:
                 type: string
               unit:
-                type: string
-              group:
                 type: string
               higher_is_better:
                 type: boolean
@@ -12524,6 +11001,23 @@ components:
           type: object
           additionalProperties:
             type: string
+    TraceSourcePosition:
+      type: object
+      description: A source location supplied by this span, relative to the source tree.
+      required:
+      - file
+      - line
+      - column
+      properties:
+        file:
+          type: string
+          maxLength: 1024
+        line:
+          type: integer
+          minimum: 1
+        column:
+          type: integer
+          minimum: 1
     TraceSpan:
       type: object
       required:
@@ -12571,6 +11065,8 @@ components:
         failed:
           type: boolean
           description: The span carries error = true.
+        source_position:
+          $ref: '#/components/schemas/TraceSourcePosition'
     RunTraceItem:
       type: object
       required:
@@ -12623,378 +11119,6 @@ components:
         truncated:
           type: boolean
           description: The trace limit was reached; a narrower window may hold more.
-    SuiteAxes:
-      type: object
-      description: Variation axes; the cell set is the product of tests × non-empty axes.
-      properties:
-        provider_profiles:
-          type: array
-          items:
-            type: string
-            format: uuid
-        sizes:
-          type: array
-          items:
-            $ref: '#/components/schemas/RoleSizes'
-        database_versions:
-          type: array
-          items:
-            type: string
-        workload_variants:
-          type: array
-          description: Overrides applied to every segment.
-          items:
-            type: object
-            properties:
-              name:
-                type: string
-              vus:
-                type: integer
-              scale_factor:
-                type: integer
-              duration:
-                type: string
-              params:
-                type: object
-                additionalProperties: true
-    SuiteCell:
-      type: object
-      required:
-      - id
-      - test
-      - enabled
-      properties:
-        id:
-          type: string
-          description: Stable id derived from test + axis values.
-        name:
-          type: string
-        test:
-          $ref: '#/components/schemas/Ref'
-        enabled:
-          type: boolean
-        axis:
-          type: object
-          description: Axis values this cell was generated from.
-          properties:
-            provider_profile_id:
-              type: string
-              format: uuid
-            sizes:
-              $ref: '#/components/schemas/RoleSizes'
-            database_version:
-              type: string
-            workload_variant:
-              type: string
-        overrides:
-          $ref: '#/components/schemas/LaunchOverrides'
-        generated:
-          type: boolean
-          readOnly: true
-          description: false when added manually.
-        validation:
-          $ref: '#/components/schemas/Fit'
-    SuiteSpec:
-      type: object
-      properties:
-        tests:
-          type: array
-          items:
-            oneOf:
-            - type: object
-              required:
-              - ref
-              properties:
-                ref:
-                  $ref: '#/components/schemas/Ref'
-            - type: object
-              required:
-              - inline
-              properties:
-                inline:
-                  $ref: '#/components/schemas/TestWrite'
-        axes:
-          $ref: '#/components/schemas/SuiteAxes'
-        cells:
-          type: array
-          description: Manual edits over the generated set (disable, override, add).
-          items:
-            $ref: '#/components/schemas/SuiteCell'
-        concurrency:
-          type: integer
-          minimum: 1
-          default: 1
-        defaults:
-          type: object
-          properties:
-            rating:
-              $ref: '#/components/schemas/RatingFlags'
-            keep:
-              type: string
-    Suite:
-      allOf:
-      - $ref: '#/components/schemas/Entity'
-      - $ref: '#/components/schemas/SuiteSpec'
-      - type: object
-        properties:
-          computed_cells:
-            type: array
-            readOnly: true
-            items:
-              $ref: '#/components/schemas/SuiteCell'
-          summary:
-            type: object
-            readOnly: true
-            properties:
-              cell_count:
-                type: integer
-              enabled_cell_count:
-                type: integer
-              last_run:
-                $ref: '#/components/schemas/RunRef'
-              run_count:
-                type: integer
-              schedules:
-                type: array
-                items:
-                  $ref: '#/components/schemas/Ref'
-    SuiteWrite:
-      allOf:
-      - type: object
-        required:
-        - name
-        properties:
-          name:
-            type: string
-            minLength: 1
-            maxLength: 128
-          description:
-            type: string
-          tags:
-            type: object
-            additionalProperties:
-              type: string
-      - $ref: '#/components/schemas/SuiteSpec'
-    SuitePatch:
-      allOf:
-      - $ref: '#/components/schemas/EntityPatch'
-      - $ref: '#/components/schemas/SuiteSpec'
-    SuitePreview:
-      type: object
-      required:
-      - cells
-      - validation
-      properties:
-        cells:
-          type: array
-          items:
-            $ref: '#/components/schemas/SuiteCell'
-        validation:
-          $ref: '#/components/schemas/Fit'
-        totals:
-          type: object
-          properties:
-            machines:
-              type: integer
-            cpu:
-              type: integer
-            memory_gb:
-              type: integer
-            disk_gb:
-              type: integer
-            estimated_duration:
-              type: string
-        quota_check:
-          type: array
-          items:
-            type: object
-            properties:
-              provider_profile_id:
-                type: string
-                format: uuid
-              fits:
-                type: boolean
-              issues:
-                type: array
-                items:
-                  type: string
-    SuiteLaunch:
-      type: object
-      properties:
-        name:
-          type: string
-        concurrency:
-          type: integer
-          minimum: 1
-        cell_ids:
-          type: array
-          description: Subset of enabled cells; all when omitted.
-          items:
-            type: string
-        rating:
-          $ref: '#/components/schemas/RatingFlags'
-        keep:
-          type: string
-        labels:
-          type: object
-          additionalProperties:
-            type: string
-    SuiteRun:
-      type: object
-      required:
-      - id
-      - name
-      - suite
-      - status
-      - trigger
-      - cells
-      - progress
-      - author
-      - created_at
-      properties:
-        id:
-          type: string
-          format: uuid
-        name:
-          type: string
-        suite:
-          $ref: '#/components/schemas/Ref'
-        status:
-          $ref: '#/components/schemas/RunStatus'
-        trigger:
-          $ref: '#/components/schemas/Trigger'
-        trigger_ref:
-          type: object
-          properties:
-            schedule_id:
-              type: string
-              format: uuid
-            retry_of:
-              type: string
-              format: uuid
-        concurrency:
-          type: integer
-        progress:
-          type: object
-          required:
-          - total
-          - done
-          - failed
-          - running
-          - pending
-          properties:
-            total:
-              type: integer
-            done:
-              type: integer
-            failed:
-              type: integer
-            running:
-              type: integer
-            pending:
-              type: integer
-            cancelled:
-              type: integer
-            pct:
-              type: number
-        cells:
-          type: array
-          items:
-            type: object
-            required:
-            - cell_id
-            - status
-            properties:
-              cell_id:
-                type: string
-              name:
-                type: string
-              run:
-                $ref: '#/components/schemas/RunRef'
-              status:
-                $ref: '#/components/schemas/RunStatus'
-              summary:
-                $ref: '#/components/schemas/RunSummary'
-        author:
-          $ref: '#/components/schemas/UserRef'
-        labels:
-          type: object
-          additionalProperties:
-            type: string
-        created_at:
-          type: string
-          format: date-time
-        started_at:
-          type:
-          - string
-          - 'null'
-          format: date-time
-        finished_at:
-          type:
-          - string
-          - 'null'
-          format: date-time
-        duration:
-          type:
-          - string
-          - 'null'
-        graphene:
-          type: object
-          readOnly: true
-          properties:
-            run_ref:
-              type: string
-    SuiteRunSummary:
-      type: object
-      required:
-      - suite_run_id
-      - rows
-      properties:
-        suite_run_id:
-          type: string
-          format: uuid
-        compared_to:
-          type:
-          - string
-          - 'null'
-          format: uuid
-        metric_keys:
-          type: array
-          items:
-            type: string
-        rows:
-          type: array
-          items:
-            type: object
-            required:
-            - cell_id
-            properties:
-              cell_id:
-                type: string
-              name:
-                type: string
-              run:
-                $ref: '#/components/schemas/RunRef'
-              status:
-                $ref: '#/components/schemas/RunStatus'
-              metrics:
-                type: object
-                additionalProperties:
-                  type: object
-                  properties:
-                    value:
-                      type: number
-                    previous:
-                      type: number
-                    diff_pct:
-                      type: number
-                    verdict:
-                      type: string
-                      enum:
-                      - better
-                      - worse
-                      - same
-                      - missing
     Schedule:
       type: object
       required:
@@ -13022,7 +11146,7 @@ components:
         enabled:
           type: boolean
         overrides:
-          $ref: '#/components/schemas/LaunchOverrides'
+          $ref: '#/components/schemas/ScheduleOverrides'
         next_run_at:
           type:
           - string
@@ -13038,6 +11162,22 @@ components:
         updated_at:
           type: string
           format: date-time
+    ScheduleOverrides:
+      type: object
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+        provider_profile_id:
+          type: string
+          format: uuid
+        keep:
+          type: string
+    ScheduleTargetKind:
+      type: string
+      enum:
+      - preset
+      - matrix
     ScheduleTarget:
       type: object
       required:
@@ -13045,12 +11185,7 @@ components:
       - id
       properties:
         kind:
-          type: string
-          enum:
-          - test
-          - suite
-          - preset
-          - matrix
+          $ref: '#/components/schemas/ScheduleTargetKind'
         id:
           type: string
           format: uuid
@@ -13079,7 +11214,7 @@ components:
           type: boolean
           default: true
         overrides:
-          $ref: '#/components/schemas/LaunchOverrides'
+          $ref: '#/components/schemas/ScheduleOverrides'
     SchedulePatch:
       type: object
       properties:
@@ -13094,7 +11229,7 @@ components:
         enabled:
           type: boolean
         overrides:
-          $ref: '#/components/schemas/LaunchOverrides'
+          $ref: '#/components/schemas/ScheduleOverrides'
     ScheduleRunRef:
       type: object
       required:
@@ -13107,7 +11242,6 @@ components:
           type: string
           enum:
           - run
-          - suite_run
           - matrix_run
         id:
           type: string
@@ -13218,6 +11352,16 @@ components:
           maxItems: 32
           items:
             $ref: '#/components/schemas/PackMatrixAxis'
+    PackMatrixLaunch:
+      type: object
+      properties:
+        keep:
+          type: string
+          description: Nonnegative duration for all cells, e.g. 2h. Omit or set to 0s to release stands.
+        rating_tenant:
+          type: boolean
+          description: Include cells in the tenant rating. Omit to use the tenant default. Does not publish
+            cells globally.
     PackMatrixAxis:
       type: object
       required:
@@ -13284,6 +11428,16 @@ components:
           type: string
         closure_sha256:
           type: string
+        expected_ms:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Planned step time in a successful preview
+          when the test declares it.: null
+        warnings:
+          type: array
+          items:
+            $ref: '#/components/schemas/PackCPUShortfall'
         run_id:
           type: string
           format: uuid
@@ -13314,6 +11468,43 @@ components:
         created_at:
           type: string
           format: date-time
+    PackMatrixRunSummary:
+      type: object
+      required:
+      - cells
+      properties:
+        previous_id:
+          type: string
+          format: uuid
+        cells:
+          type: array
+          items:
+            type: object
+            required:
+            - index
+            - run_id
+            - previous_run_id
+            - better
+            - worse
+            - same
+            - missing
+            properties:
+              index:
+                type: integer
+              run_id:
+                type: string
+                format: uuid
+              previous_run_id:
+                type: string
+                format: uuid
+              better:
+                type: integer
+              worse:
+                type: integer
+              same:
+                type: integer
+              missing:
+                type: integer
     MatrixRunPage:
       type: object
       required:
@@ -13735,7 +11926,7 @@ components:
       type: string
       enum:
       - run
-      - suite_run
+      - matrix_run
       - comparison
     ShareScope:
       type: string
@@ -13750,7 +11941,8 @@ components:
       properties:
         ttl:
           type: string
-          description: Go duration; default 7d; `0s` = never expires.
+          description: Duration
+          e.g. `24h` or `7d`; omitted or `0s` means no deadline.: null
         scope:
           $ref: '#/components/schemas/ShareScope'
         title:
@@ -13840,21 +12032,51 @@ components:
           type: string
         run:
           $ref: '#/components/schemas/SharedRun'
-        suite_run:
-          type: object
-          properties:
-            name:
-              type: string
-            status:
-              $ref: '#/components/schemas/RunStatus'
-            cells:
-              type: array
-              items:
-                $ref: '#/components/schemas/SharedRun'
-            summary:
-              $ref: '#/components/schemas/SuiteRunSummary'
+        matrix_run:
+          $ref: '#/components/schemas/SharedMatrixRun'
         comparison:
           $ref: '#/components/schemas/Comparison'
+    SharedMatrixRun:
+      type: object
+      required:
+      - name
+      - cells
+      properties:
+        name:
+          type: string
+        cells:
+          type: array
+          items:
+            type: object
+            required:
+            - index
+            - name
+            - test
+            properties:
+              index:
+                type: integer
+              name:
+                type: string
+              test:
+                type: string
+              status:
+                $ref: '#/components/schemas/RunStatus'
+              refusal:
+                type: string
+              measures:
+                type: array
+                items:
+                  type: object
+                  required:
+                  - key
+                  - value
+                  properties:
+                    key:
+                      type: string
+                    value:
+                      type: number
+                    unit:
+                      type: string
     SharedRun:
       type: object
       description: Allowlisted projection of a run — never carries secrets.
@@ -14005,7 +12227,6 @@ components:
       required:
       - run_counts
       - recent_runs
-      - recent_suite_runs
       - upcoming
       - pipelines
       properties:
@@ -14034,18 +12255,10 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Run'
-        recent_suite_runs:
-          type: array
-          items:
-            $ref: '#/components/schemas/SuiteRun'
         upcoming:
           type: array
           items:
             $ref: '#/components/schemas/Schedule'
-        top_results:
-          type: array
-          items:
-            $ref: '#/components/schemas/RatingEntry'
         providers:
           type: array
           items:
@@ -14239,10 +12452,6 @@ components:
           type: boolean
         examples_enabled:
           type: boolean
-        stroppy_catalog:
-          $ref: '#/components/schemas/SchemaValue'
-          x-schema: system.stroppy_catalog
-          description: Static stroppy catalog (v0 source of `/catalog/stroppy`).
         updated_at:
           type: string
           format: date-time
@@ -14250,6 +12459,7 @@ components:
           $ref: '#/components/schemas/UserRef'
     SystemSettingsPatch:
       type: object
+      additionalProperties: false
       properties:
         tenant_creation:
           type: string
@@ -14260,9 +12470,6 @@ components:
           type: boolean
         examples_enabled:
           type: boolean
-        stroppy_catalog:
-          $ref: '#/components/schemas/SchemaValue'
-          x-schema: system.stroppy_catalog
   requestBodies:
     PresetWrite:
       required: true

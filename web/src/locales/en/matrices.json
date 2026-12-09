@@ -3,6 +3,9 @@
   "saved": "Matrix saved",
   "launch": "Run",
   "run": {
+    "previous": "Previous matrix launch",
+    "noPrevious": "No earlier launch of this matrix",
+    "cellVerdict": "{{better}} better, {{worse}} worse, {{same}} unchanged, {{missing}} missing",
     "subtitle": "One launch of a matrix: every cell with the run it made or the reason it could not start.",
     "openRuns_one": "Open {{count}} run",
     "openRuns_other": "Open {{count}} runs",
@@ -53,10 +56,18 @@
     "cells_one": "{{count}} cell to launch",
     "cells_other": "{{count}} cells to launch"
   },
+  "stepTotal": "Total planned step time: {{time}}",
+  "launchOptions": {
+    "title": "Run {{name}}",
+    "keep": "Keep stands",
+    "keepHint": "Leave blank to release stands after the runs.",
+    "rating": "Include runs in the tenant rating"
+  },
   "cell": {
     "preset": "Preset",
     "inputs": "Inputs",
     "test": "Test",
+    "expected": "Planned step time",
     "result": "Result",
     "ready": "Can start",
     "launched": "Open run"

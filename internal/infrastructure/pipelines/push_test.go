@@ -18,6 +18,14 @@ import (
 	"github.com/stroppy-io/stroppy-cloud/internal/infrastructure/graphene"
 )
 
+func TestOnlyPackageAndProviderPipelinesArePublished(t *testing.T) {
+	t.Parallel()
+
+	if got := strings.Join(PipelineIDs(), ","); got != "stroppy-pack-run,stroppy-provider-verify,stroppy-quotas,stroppy-provider-config" {
+		t.Fatalf("unexpected managed pipelines: %s", got)
+	}
+}
+
 func TestReadManifestWithoutToolchain(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("fixture uses a POSIX shell")
@@ -28,7 +36,7 @@ func TestReadManifestWithoutToolchain(t *testing.T) {
 	for _, tc := range []struct {
 		name, body, wantError string
 	}{
-		{"valid", `printf '%s' '{"pipelineId":"stroppy-run","activities":[]}'`, ""},
+		{"valid", `printf '%s' '{"pipelineId":"stroppy-pack-run","activities":[]}'`, ""},
 		{"wrong pipeline", `printf '%s' '{"pipelineId":"other"}'`, "declares pipeline"},
 		{"invalid JSON", `printf '%s' 'bad json'`, "manifest JSON"},
 		{"failed binary", `printf '%s' 'cannot export' >&2; exit 7`, "cannot export"},
@@ -39,14 +47,14 @@ func TestReadManifestWithoutToolchain(t *testing.T) {
 			if err := os.WriteFile(bin, []byte(script), 0o700); err != nil {
 				t.Fatal(err)
 			}
-			raw, err := readManifest(t.Context(), bin, "stroppy-run")
+			raw, err := readManifest(t.Context(), bin, "stroppy-pack-run")
 			if tc.wantError != "" {
 				if err == nil || !strings.Contains(err.Error(), tc.wantError) {
 					t.Fatalf("wanted %q, got %v", tc.wantError, err)
 				}
 				return
 			}
-			if err != nil || string(raw) != `{"pipelineId":"stroppy-run","activities":[]}` {
+			if err != nil || string(raw) != `{"pipelineId":"stroppy-pack-run","activities":[]}` {
 				t.Fatalf("manifest = %q, error = %v", raw, err)
 			}
 		})
@@ -82,8 +90,8 @@ func TestPublishManifestScopesTenantAndPropagatesFailure(t *testing.T) {
 			go func() { _ = server.Serve(listener) }()
 			t.Cleanup(server.Stop)
 			cfg := &graphene.Config{Address: listener.Addr().String(), Token: "test-token", Insecure: true}
-			raw := []byte(`{"pipelineId":"stroppy-run","activities":[]}`)
-			err = publishManifest(t.Context(), cfg, "t-test", "registry/t-test/stroppy-run:digest", raw)
+			raw := []byte(`{"pipelineId":"stroppy-pack-run","activities":[]}`)
+			err = publishManifest(t.Context(), cfg, "t-test", "registry/t-test/stroppy-pack-run:digest", raw)
 			if denied {
 				if status.Code(err) != codes.PermissionDenied {
 					t.Fatalf("wanted PermissionDenied, got %v", err)
@@ -96,7 +104,7 @@ func TestPublishManifestScopesTenantAndPropagatesFailure(t *testing.T) {
 			if recorder.headers.Get("authorization")[0] != "Bearer test-token" || recorder.headers.Get(graphene.NamespaceHeader)[0] != "t-test" {
 				t.Fatal("missing tenant or authentication metadata")
 			}
-			if string(recorder.request.GetManifest()) != string(raw) || recorder.request.GetImage() != "registry/t-test/stroppy-run:digest" {
+			if string(recorder.request.GetManifest()) != string(raw) || recorder.request.GetImage() != "registry/t-test/stroppy-pack-run:digest" {
 				t.Fatalf("published different manifest/image: %v", recorder.request)
 			}
 		})

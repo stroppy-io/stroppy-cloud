@@ -15,6 +15,7 @@ import { useNavigate } from '@tanstack/react-router'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { z } from 'zod'
+import { MatrixLaunchDialog } from './MatrixLaunchDialog'
 import { filterMatrices } from './matrix-list-model'
 import { axisSummary, cellCount, outcomeOf } from './matrix-model'
 
@@ -44,20 +45,10 @@ export function MatrixListPage({
     () => filterMatrices(matrices.data?.items ?? [], q, axisSummary),
     [matrices.data, q]
   )
+  const [launching, setLaunching] = useState<Matrix>()
   const [doomed, setDoomed] = useState<Matrix>()
   const writable = can('run')
 
-  const launch = useMutation({
-    mutationFn: (matrix: Matrix) => presetMutations.runMatrix(slug, matrix.id, crypto.randomUUID()),
-    onSuccess: async (submission) => {
-      await client.invalidateQueries({ queryKey: keys.t(slug) })
-      void navigate({
-        to: '/t/$slug/matrix-runs/$id',
-        params: { slug, id: submission.id },
-      })
-    },
-    onError: (e) => toast.error(e),
-  })
   const remove = useMutation({
     mutationFn: (matrix: Matrix) => presetMutations.removeMatrix(slug, matrix.id),
     onSuccess: async () => {
@@ -108,8 +99,8 @@ export function MatrixListPage({
             key: 'run',
             label: t('matrices.launch'),
             icon: 'play',
-            disabled: !writable || launch.isPending,
-            onClick: () => launch.mutate(matrix),
+            disabled: !writable,
+            onClick: () => setLaunching(matrix),
           },
           {
             key: 'delete',
@@ -123,7 +114,7 @@ export function MatrixListPage({
         ],
       }),
     ],
-    [t, slug, writable, launch.mutate, launch.isPending]
+    [t, slug, writable]
   )
   const prefs = useTablePrefs('matrices', columns)
 
@@ -212,6 +203,13 @@ export function MatrixListPage({
         onRetry={() => void runs.refetch()}
         aria-label={t('matrices.list.runs')}
       />
+      {launching && (
+        <MatrixLaunchDialog
+          slug={slug}
+          matrix={launching}
+          onClose={() => setLaunching(undefined)}
+        />
+      )}
       {doomed && (
         <ConfirmModal
           isOpen

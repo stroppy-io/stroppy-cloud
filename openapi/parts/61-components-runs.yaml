@@ -35,6 +35,24 @@ components:
       properties:
         test: { type: string, description: 'The test address with its exact published version.' }
         closure_sha256: { type: string, description: 'Digest of the pinned package closure, including the sha256 prefix.' }
+    PackRunSpec:
+      type: object
+      description: Safe fields from the snapshot taken when the package run was queued.
+      required: [inputs]
+      properties:
+        inputs: { type: object, additionalProperties: { type: string } }
+        topology: { $ref: '#/components/schemas/PackRunTopology' }
+        stands:
+          type: object
+          additionalProperties:
+            type: object
+            required: [stand]
+            properties:
+              stand: { type: string }
+              machines: { type: array, items: { type: string } }
+              select: { type: object, additionalProperties: { type: string } }
+              reuse: { type: boolean }
+        external_resources: { type: array, items: { type: string }, description: Resource keys only; no endpoints or secrets. }
     PackRunReceipt:
       type: object
       required: [id, closure_sha256]
@@ -75,7 +93,16 @@ components:
             properties:
               from: { type: string }
               to: { type: string }
-        warnings: { type: array, items: { type: string } }
+        warnings: { type: array, items: { $ref: '#/components/schemas/PackCPUShortfall' } }
+    PackCPUShortfall:
+      type: object
+      description: A borrowed machine has fewer vCPUs than the nominal class of its role.
+      required: [role, machine, actual_vcpu, nominal_vcpu]
+      properties:
+        role: { type: string }
+        machine: { type: string }
+        actual_vcpu: { type: integer, minimum: 1 }
+        nominal_vcpu: { type: integer, minimum: 1 }
     RunStatus:
       type: string
       enum: [pending, running, cancelling, completed, failed, cancelled]
@@ -84,7 +111,7 @@ components:
       enum: [queued, provisioning, deploying, workload, collecting, teardown, done]
     Trigger:
       type: string
-      enum: [manual, suite, api, schedule]
+      enum: [manual, suite, matrix, api, schedule]
     ProgressSource:
       type: object
       description: One activity stroppy is working on inside a step.
@@ -146,6 +173,8 @@ components:
             key: { type: string }
             started_at: { type: string, format: date-time }
             expected_ms: { type: integer, format: int64, minimum: 0 }
+            active_since_ms: { type: integer, format: int64, description: Unix milliseconds of the step start shifted by completed pauses. }
+            paused_at_ms: { type: integer, format: int64, description: Unix milliseconds of the current pause, absent while the step runs. }
             ratio: { type: number, minimum: 0, maximum: 1 }
             activities: { type: number, minimum: 0 }
 
@@ -230,6 +259,7 @@ components:
           description: Source test (may be deleted later; snapshot remains).
         snapshot: { $ref: '#/components/schemas/RunSnapshot' }
         pack: { $ref: '#/components/schemas/PackRunPin' }
+        pack_spec: { $ref: '#/components/schemas/PackRunSpec' }
         run_spec:
           allOf: [{ $ref: '#/components/schemas/BakedValue' }]
           x-schema: spec.run
@@ -269,8 +299,6 @@ components:
       properties:
         waiting_for: { $ref: '#/components/schemas/RunWaitReason' }
         position: { type: integer, minimum: 1, description: 1-based among the tenant's queued runs. }
-        live: { type: integer, description: 'Cells of the suite running (suite_slot).' }
-        limit: { type: integer, description: 'Concurrency of the suite (suite_slot).' }
         quota: { type: string, description: 'Provider quota without room (quota).', example: compute.ssdDisks.size }
         zone: { type: string, description: Zone of a zonal quota. }
         need: { type: number, description: What the run needs of the quota, in unit. }
@@ -279,11 +307,10 @@ components:
         detail: { type: string, description: 'State behind pipelines, provider and quota_unknown; the address pool behind subnets.' }
     RunWaitReason:
       type: string
-      enum: [pipelines, suite_slot, quota, quota_unknown, provider, suspended, subnets, stand_leased]
+      enum: [pipelines, quota, quota_unknown, provider, suspended, subnets, stand_leased]
       description: >-
         pipelines — the tenant's pipelines are not pushed at this server's revision yet;
-        suite_slot — the suite runs as many cells as its
-        concurrency; quota — a provider quota has no room; quota_unknown — the quotas could
+        quota — a provider quota has no room; quota_unknown — the quotas could
         not be read; provider — the provider profile is not ready; suspended — a platform
         admin suspended the tenant; subnets — the provider profile's address pool has no
         free block for the run's subnets (detail is the pool); stand_leased — a bound stand is in use.
@@ -517,7 +544,7 @@ components:
             required: [id, role, machine, status]
             properties:
               id: { type: string }
-              role: { $ref: '#/components/schemas/TopologyRole' }
+              role: { type: string, description: The role declared by the test. }
               engine: { type: string }
               image: { type: string }
               machine: { type: string }
@@ -538,7 +565,7 @@ components:
             required: [name, role, status, presence]
             properties:
               name: { type: string }
-              role: { $ref: '#/components/schemas/TopologyRole' }
+              role: { type: string, description: The role declared by the test. }
               status: { type: string, enum: [pending, creating, ready, failed, deleting, deleted] }
               presence: { type: string, enum: [online, stale, offline, terminated] }
               agent_id: { type: string }
@@ -705,8 +732,8 @@ components:
         container statistics the agent samples; pipeline — the pipeline's own telemetry.
     MetricKind:
       type: string
-      enum: [counter, gauge]
-      description: counter — grows over the run (its rate is what to look at); gauge — a level.
+      enum: [counter, gauge, unknown]
+      description: counter — a cumulative value; gauge — a level; unknown — the store does not report the type.
     MetricSeriesFn:
       type: string
       enum: [value, rate]
@@ -901,7 +928,6 @@ components:
               key: { type: string }
               title: { type: string }
               unit: { type: string }
-              group: { type: string }
               higher_is_better: { type: boolean }
               cells:
                 type: array

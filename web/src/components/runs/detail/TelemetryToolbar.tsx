@@ -95,7 +95,7 @@ export function TelemetryToolbar({
             isOnCanvas
           />
           <RefreshPicker
-            value={range.refresh}
+            value={range.refresh === 'off' ? '' : range.refresh}
             intervals={[...REFRESH_INTERVALS]}
             noIntervalPicker={range.terminal}
             isLoading={isLoading}

@@ -8,10 +8,12 @@ import (
 
 	"connectrpc.com/connect"
 	managementv1 "github.com/graphene-ci/graphene/pkg/proto/management/v1"
+	agentflow "github.com/graphene-ci/pipeline/pkg/flow/agent"
 	"github.com/graphene-ci/pipeline/pkg/pipeline"
 
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/run"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/stands"
+	"github.com/stroppy-io/stroppy-cloud/pipelines/agentfacts"
 )
 
 // Graphene's record kinds and prefixes as the stand door reads them.
@@ -71,6 +73,12 @@ func (c *Client) Machines(ctx context.Context, name string) ([]stands.Machine, e
 
 		if state, err := c.agentState(ctx, node.Ref); err == nil {
 			machine.Agent = state.AgentConnected
+
+			if state.Facts != nil {
+				facts := agentfacts.FromAgent(state.Facts)
+				machine.Facts = &facts
+			}
+
 			if len(state.Addresses) > 0 {
 				machine.IP = host(state.Addresses[0])
 			}
@@ -82,9 +90,14 @@ func (c *Client) Machines(ctx context.Context, name string) ([]stands.Machine, e
 	return machines, nil
 }
 
+type agentRecordState struct {
+	pipeline.AgentState
+	Facts *agentflow.MachineFacts `json:"facts,omitempty"`
+}
+
 // agentState reads an agent record's state.
-func (c *Client) agentState(ctx context.Context, ref string) (pipeline.AgentState, error) {
-	var state pipeline.AgentState
+func (c *Client) agentState(ctx context.Context, ref string) (agentRecordState, error) {
+	var state agentRecordState
 
 	resp, err := c.Resources.Get(ctx, connect.NewRequest(&managementv1.GetRequest{Ref: ref}))
 	if err != nil {

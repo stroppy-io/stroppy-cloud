@@ -6,13 +6,14 @@ import type { GrafanaTheme2 } from '@grafana/data'
 import { Badge, Tooltip, useStyles2 } from '@grafana/ui'
 import { useTenant } from '@hooks/useTenant'
 import { SITE_URL } from '@lib/site'
-import { useHotkey, useHotkeySequence } from '@tanstack/react-hotkeys'
+import { useHotkey, useHotkeySequences } from '@tanstack/react-hotkeys'
 import { Outlet, useNavigate } from '@tanstack/react-router'
 import { type ReactNode, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Breadcrumbs } from './Breadcrumbs'
 import { useBreadcrumbs, useIsBare } from './crumbs'
 import { GlobalSearch, type GlobalSearchHandle } from './GlobalSearch'
+import { GOTO } from './hotkeys'
 import { ShortcutsModal } from './ShortcutsModal'
 import { Sidebar } from './Sidebar'
 import { TenantSwitcher } from './TenantSwitcher'
@@ -109,15 +110,13 @@ export function AppShell({ children }: { children?: ReactNode }) {
   const crumbCount = useBreadcrumbs().length
 
   // GitHub-style navigation shortcuts. Sequences are ignored while typing in inputs by the library.
-  const go = (to: string) => () => void navigate({ to: to as never, params: { slug } as never })
-  useHotkeySequence(['G', 'D'], go('/t/$slug'))
-  useHotkeySequence(['G', 'R'], go('/t/$slug/runs'))
-  useHotkeySequence(['G', 'T'], go('/t/$slug/library/tests'))
-  useHotkeySequence(['G', 'B'], go('/t/$slug/library/databases'))
-  useHotkeySequence(['G', 'W'], go('/t/$slug/library/workloads'))
-  useHotkeySequence(['G', 'U'], go('/t/$slug/suites'))
-  useHotkeySequence(['G', 'S'], go('/t/$slug/settings'))
-  useHotkey('N', go('/t/$slug/library/tests/new'))
+  useHotkeySequences(
+    GOTO.map(({ key, to }) => ({
+      sequence: ['G', key],
+      callback: () => void navigate({ to, params: { slug } }),
+    }))
+  )
+  useHotkey('N', () => void navigate({ to: '/t/$slug/presets/$id', params: { slug, id: 'new' } }))
   useHotkey('/', (e) => {
     e.preventDefault()
     searchRef.current?.focus()

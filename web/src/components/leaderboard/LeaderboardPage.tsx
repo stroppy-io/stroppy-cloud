@@ -86,12 +86,7 @@ function Content({
             </AppLink>
           </div>
           {enabled ? (
-            <RatingBoard
-              scope="global"
-              catalog="public"
-              search={search}
-              onSearchChange={onSearchChange}
-            />
+            <RatingBoard scope="global" search={search} onSearchChange={onSearchChange} />
           ) : (
             <Alert severity="info" title={t('results.rating.globalDisabled')} />
           )}

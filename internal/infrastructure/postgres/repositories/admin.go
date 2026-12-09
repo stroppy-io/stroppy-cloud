@@ -180,9 +180,6 @@ func (r *AdminRepo) UpdateSystem(ctx context.Context, p admin.SystemPatch, by *u
 		return admin.SystemSettings{}, infraf("admin: system settings: %v", err)
 	}
 	params := db.UpdateSystemSettingsParams{TenantCreation: p.TenantCreation, PublicRatingEnabled: p.PublicRatingEnabled, ExamplesEnabled: p.ExamplesEnabled, UpdatedBy: by}
-	if p.SetCatalog {
-		params.SetCatalog, params.StroppyCatalog = true, p.StroppyCatalog
-	}
 	row, err := r.q.UpdateSystemSettings(ctx, params)
 	if err != nil {
 		return admin.SystemSettings{}, infraf("admin: update system settings: %v", err)
@@ -192,8 +189,5 @@ func (r *AdminRepo) UpdateSystem(ctx context.Context, p admin.SystemPatch, by *u
 
 func systemOf(row db.SystemSettingsRowRow) admin.SystemSettings {
 	s := admin.SystemSettings{TenantCreation: row.TenantCreation, PublicRatingEnabled: row.PublicRatingEnabled, ExamplesEnabled: row.ExamplesEnabled, UpdatedAt: row.UpdatedAt, UpdatedBy: row.UpdatedBy}
-	if len(row.StroppyCatalog) > 0 && string(row.StroppyCatalog) != "null" {
-		s.StroppyCatalog = row.StroppyCatalog
-	}
 	return s
 }

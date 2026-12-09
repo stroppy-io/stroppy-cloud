@@ -1,4 +1,4 @@
-import { testQueries } from '@api/queries/library'
+import { presetQueries } from '@api/queries/presets'
 import type { TenantDashboard } from '@api/types'
 import { css, cx } from '@emotion/css'
 import type { GrafanaTheme2 } from '@grafana/data'
@@ -120,7 +120,7 @@ export function checklistOpen(data: TenantDashboard, hidden: boolean): boolean {
 
 /**
  * The way to the first result in a fresh tenant: tenant → cloud provider →
- * test → launch → results. Each step ticks itself off from the tenant's
+ * preset → launch → results. Each step ticks itself off from the tenant's
  * data; the checklist can be hidden for good.
  */
 export function Onboarding({
@@ -136,15 +136,15 @@ export function Onboarding({
   const styles = useStyles2(getStyles)
   const navigate = useNavigate()
   const onboarding = useOnboarding()
-  const tests = useQuery(testQueries.options(slug))
+  const presets = useQuery(presetQueries.list(slug, undefined))
   const demo = getPublicConfig()?.demo_report_url
 
   const hasProvider = (data.providers ?? []).some((p) => p.status === 'ready')
-  const hasTest = (tests.data?.data.length ?? 0) > 0
+  const hasPreset = (presets.data?.items.length ?? 0) > 0
   const runs = data.run_counts.total ?? 0
   const completed = data.run_counts.completed ?? 0
   const lastDone = data.recent_runs.find((r) => r.status === 'completed')
-  const done = [true, hasProvider, hasTest, runs > 0, completed > 0]
+  const done = [true, hasProvider, hasPreset, runs > 0, completed > 0]
   const current = done.indexOf(false)
   const state = (i: number): StepState => (done[i] ? 'done' : i === current ? 'current' : 'todo')
   const count = done.filter(Boolean).length
@@ -253,7 +253,7 @@ export function Onboarding({
                 variant="secondary"
                 icon="plus"
                 onClick={() =>
-                  void navigate({ to: '/t/$slug/library/tests/new', params: { slug } })
+                  void navigate({ to: '/t/$slug/presets/$id', params: { slug, id: 'new' } })
                 }
               >
                 {t('dashboard.onboarding.test.cta')}
@@ -271,7 +271,7 @@ export function Onboarding({
               size="sm"
               icon="play"
               variant={state(3) === 'current' ? 'primary' : 'secondary'}
-              onClick={() => void navigate({ to: '/t/$slug/library/tests', params: { slug } })}
+              onClick={() => void navigate({ to: '/t/$slug/presets', params: { slug } })}
             >
               {t('dashboard.onboarding.launch.cta')}
             </Button>

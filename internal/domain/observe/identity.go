@@ -2,7 +2,9 @@ package observe
 
 import (
 	"encoding/json"
+	"slices"
 	"sort"
+	"strings"
 
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/run"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/spec"
@@ -11,8 +13,8 @@ import (
 // Scope is where a run's telemetry is: its Graphene namespace and the id
 // Graphene knows the run by (a suite cell is "<suite run>-<cell>").
 type Scope struct {
-	Namespace string
-	Run       string
+	Namespace string `json:"namespace"`
+	Run       string `json:"run"`
 }
 
 // ScopeOf is the run's telemetry scope.
@@ -30,16 +32,20 @@ type identities struct {
 	containerOf map[string]string
 	// container → machine.
 	hostOf map[string]string
-	runID  string
 }
 
 func identitiesOf(r run.Run) identities {
 	id := identities{machineOf: map[string]string{}, roleOf: map[string]string{}, containerOf: map[string]string{}, hostOf: map[string]string{}}
+	if r.Snapshot.Pack != nil {
+		id.observePack(&r.State, r.GrapheneID()+"-")
+
+		return id
+	}
+
 	var rs spec.Run
 	if json.Unmarshal(r.RunSpec, &rs) != nil || rs.RunID == "" {
 		return id
 	}
-	id.runID = rs.RunID
 	for _, m := range rs.Machines {
 		id.machineOf[spec.AgentName(rs.RunID, m.Name)] = m.Name
 		id.roleOf[m.Name] = m.Role
@@ -51,46 +57,67 @@ func identitiesOf(r run.Run) identities {
 	return id
 }
 
-// agents are the agents of the machines named or holding the roles named.
+func (id identities) observePack(state *run.State, prefix string) {
+	for name, machine := range state.Machines {
+		if machine.AgentID != "" {
+			id.machineOf[machine.AgentID] = name
+		}
+
+		id.roleOf[name] = machine.Role
+	}
+
+	for name, container := range state.Containers {
+		if container.ID == "" {
+			continue
+		}
+
+		label := strings.TrimPrefix(name, prefix)
+		id.containerOf[container.ID] = label
+		id.hostOf[label] = container.Machine
+	}
+}
+
+// agents are the agents that satisfy every selected dimension.
 func (id identities) agents(roles, machines []string) []string {
 	if len(roles) == 0 && len(machines) == 0 {
 		return nil
 	}
-	want := map[string]bool{}
-	for _, m := range machines {
-		want[m] = true
-	}
-	for _, r := range roles {
-		for m, role := range id.roleOf {
-			if role == r {
-				want[m] = true
-			}
-		}
-	}
-	out := []string{}
+
+	var out []string
 	for agent, m := range id.machineOf {
-		if want[m] {
+		if (len(roles) == 0 || slices.Contains(roles, id.roleOf[m])) && (len(machines) == 0 || slices.Contains(machines, m)) {
 			out = append(out, agent)
 		}
 	}
-	sort.Strings(out)
-	if len(out) == 0 {
-		// Nothing matches: a filter that selects nothing, not everything.
-		out = []string{"-"}
-	}
-	return out
+
+	return selectedIdentities(out)
 }
 
-// entities are the entities of the containers named.
+// entities are the observed entities of the containers named.
 func (id identities) entities(containers []string) []string {
 	if len(containers) == 0 {
 		return nil
 	}
-	out := make([]string, 0, len(containers))
-	for _, c := range containers {
-		out = append(out, spec.ContainerEntity(id.runID, c))
+
+	var out []string
+
+	for entity, label := range id.containerOf {
+		if slices.Contains(containers, label) {
+			out = append(out, entity)
+		}
 	}
+
+	return selectedIdentities(out)
+}
+
+func selectedIdentities(out []string) []string {
+	if len(out) == 0 {
+		// A filter with no matches must not select every log.
+		return []string{"-"}
+	}
+
 	sort.Strings(out)
+
 	return out
 }
 

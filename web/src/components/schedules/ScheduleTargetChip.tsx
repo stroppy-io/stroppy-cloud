@@ -4,29 +4,23 @@ import { Badge, Stack } from '@grafana/ui'
 import { useTenant } from '@hooks/useTenant'
 import { useTranslation } from 'react-i18next'
 
-// `test | suite` kind badge + link to the target.
+import { scheduleTargetIcon, scheduleTargetLink } from './schedule-links'
+
+// The declared target's kind and link.
 export function ScheduleTargetChip({ target }: { target: Schedule['target'] }) {
   const { t } = useTranslation()
   const { slug } = useTenant()
-  const isTest = target.kind === 'test'
+  const isPreset = target.kind === 'preset'
   return (
     <Stack alignItems="center" gap={1}>
       <Badge
         text={t(`schedules.target.${target.kind}`)}
-        color={isTest ? 'purple' : 'blue'}
-        icon={isTest ? 'vial' : 'layer-group'}
+        color={isPreset ? 'purple' : 'blue'}
+        icon={scheduleTargetIcon[target.kind]}
       />
-      {isTest ? (
-        <AppLink to="/t/$slug/library/tests/$id" params={{ slug, id: target.id }} plain>
-          {target.name ?? target.id}
-        </AppLink>
-      ) : target.kind === 'suite' ? (
-        <AppLink to="/t/$slug/suites/$id" params={{ slug, id: target.id }} plain>
-          {target.name ?? target.id}
-        </AppLink>
-      ) : (
-        (target.name ?? target.id)
-      )}
+      <AppLink {...scheduleTargetLink(slug, target)} plain>
+        {target.name ?? target.id}
+      </AppLink>
     </Stack>
   )
 }

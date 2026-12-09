@@ -79,7 +79,7 @@ paths:
             schema:
               type: object
               properties:
-                ttl: { type: string, description: Go duration from now; `0s` = never expires. }
+                ttl: { type: string, description: Duration from now, e.g. `24h` or `7d`; `0s` or empty clears the deadline. }
                 scope: { $ref: '#/components/schemas/ShareScope' }
                 title: { type: string, maxLength: 256, description: Report title shown on the public page. }
       responses:
@@ -275,7 +275,7 @@ components:
               disk_type: { type: string, description: 'Data disk type (`network-ssd-nonreplicated`); empty for a machine without a data disk.' }
     ShareTargetKind:
       type: string
-      enum: [run, suite_run, comparison]
+      enum: [run, matrix_run, comparison]
     ShareScope:
       type: string
       enum: [overview, metrics, configs]
@@ -283,7 +283,7 @@ components:
     ShareCreate:
       type: object
       properties:
-        ttl: { type: string, description: Go duration; default 7d; `0s` = never expires. }
+        ttl: { type: string, description: Duration, e.g. `24h` or `7d`; omitted or `0s` means no deadline. }
         scope: { $ref: '#/components/schemas/ShareScope' }
         title: { type: string, maxLength: 256 }
     Share:
@@ -320,16 +320,33 @@ components:
         captured_at: { type: string, format: date-time }
         tenant_name: { type: string }
         run: { $ref: '#/components/schemas/SharedRun' }
-        suite_run:
-          type: object
-          properties:
-            name: { type: string }
-            status: { $ref: '#/components/schemas/RunStatus' }
-            cells:
-              type: array
-              items: { $ref: '#/components/schemas/SharedRun' }
-            summary: { $ref: '#/components/schemas/SuiteRunSummary' }
+        matrix_run: { $ref: '#/components/schemas/SharedMatrixRun' }
         comparison: { $ref: '#/components/schemas/Comparison' }
+    SharedMatrixRun:
+      type: object
+      required: [name, cells]
+      properties:
+        name: { type: string }
+        cells:
+          type: array
+          items:
+            type: object
+            required: [index, name, test]
+            properties:
+              index: { type: integer }
+              name: { type: string }
+              test: { type: string }
+              status: { $ref: '#/components/schemas/RunStatus' }
+              refusal: { type: string }
+              measures:
+                type: array
+                items:
+                  type: object
+                  required: [key, value]
+                  properties:
+                    key: { type: string }
+                    value: { type: number }
+                    unit: { type: string }
     SharedRun:
       type: object
       description: Allowlisted projection of a run — never carries secrets.
@@ -425,7 +442,7 @@ components:
                 additionalProperties: { type: string }
     TenantDashboard:
       type: object
-      required: [run_counts, recent_runs, recent_suite_runs, upcoming, pipelines]
+      required: [run_counts, recent_runs, upcoming, pipelines]
       properties:
         pipelines: { $ref: '#/components/schemas/TenantPipelines' }
         run_counts:
@@ -442,15 +459,9 @@ components:
         recent_runs:
           type: array
           items: { $ref: '#/components/schemas/Run' }
-        recent_suite_runs:
-          type: array
-          items: { $ref: '#/components/schemas/SuiteRun' }
         upcoming:
           type: array
           items: { $ref: '#/components/schemas/Schedule' }
-        top_results:
-          type: array
-          items: { $ref: '#/components/schemas/RatingEntry' }
         providers:
           type: array
           items: { $ref: '#/components/schemas/ProviderProfile' }

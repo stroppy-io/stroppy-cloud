@@ -51,12 +51,7 @@ import { Route as TSlugSchedulesRouteRouteImport } from './routes/t/$slug/schedu
 import { Route as TSlugSettingsRouteRouteImport } from './routes/t/$slug/settings/route'
 import { Route as TSlugSharesRouteImport } from './routes/t/$slug/shares'
 import { Route as TSlugStandsRouteRouteImport } from './routes/t/$slug/stands/route'
-import { Route as TSlugSuiteRunsRouteRouteImport } from './routes/t/$slug/suite-runs/route'
-import { Route as TSlugSuitesRouteRouteImport } from './routes/t/$slug/suites/route'
 import { Route as TenantsNewIndexRouteImport } from './routes/tenants/new/index'
-import { Route as TSlugLibraryDatabasesRouteRouteImport } from './routes/t/$slug/library/databases/route'
-import { Route as TSlugLibraryTestsRouteRouteImport } from './routes/t/$slug/library/tests/route'
-import { Route as TSlugLibraryWorkloadsRouteRouteImport } from './routes/t/$slug/library/workloads/route'
 import { Route as TSlugMatricesIndexRouteImport } from './routes/t/$slug/matrices/index'
 import { Route as TSlugMatricesIdRouteImport } from './routes/t/$slug/matrices/$id'
 import { Route as TSlugMatrixRunsIdRouteImport } from './routes/t/$slug/matrix-runs/$id'
@@ -79,19 +74,6 @@ import { Route as TSlugSettingsTokensRouteImport } from './routes/t/$slug/settin
 import { Route as TSlugSettingsWebhooksRouteImport } from './routes/t/$slug/settings/webhooks'
 import { Route as TSlugStandsIndexRouteImport } from './routes/t/$slug/stands/index'
 import { Route as TSlugStandsIdRouteImport } from './routes/t/$slug/stands/$id'
-import { Route as TSlugSuiteRunsIdRouteImport } from './routes/t/$slug/suite-runs/$id'
-import { Route as TSlugSuitesIndexRouteImport } from './routes/t/$slug/suites/index'
-import { Route as TSlugSuitesIdRouteImport } from './routes/t/$slug/suites/$id'
-import { Route as TSlugSuitesNewRouteImport } from './routes/t/$slug/suites/new'
-import { Route as TSlugLibraryDatabasesIndexRouteImport } from './routes/t/$slug/library/databases/index'
-import { Route as TSlugLibraryDatabasesIdRouteImport } from './routes/t/$slug/library/databases/$id'
-import { Route as TSlugLibraryDatabasesNewRouteImport } from './routes/t/$slug/library/databases/new'
-import { Route as TSlugLibraryTestsIndexRouteImport } from './routes/t/$slug/library/tests/index'
-import { Route as TSlugLibraryTestsIdRouteImport } from './routes/t/$slug/library/tests/$id'
-import { Route as TSlugLibraryTestsNewRouteImport } from './routes/t/$slug/library/tests/new'
-import { Route as TSlugLibraryWorkloadsIndexRouteImport } from './routes/t/$slug/library/workloads/index'
-import { Route as TSlugLibraryWorkloadsIdRouteImport } from './routes/t/$slug/library/workloads/$id'
-import { Route as TSlugLibraryWorkloadsNewRouteImport } from './routes/t/$slug/library/workloads/new'
 import { Route as TSlugRunsIdIndexRouteImport } from './routes/t/$slug/runs/$id/index'
 import { Route as TSlugRunsIdArtifactsRouteImport } from './routes/t/$slug/runs/$id/artifacts'
 import { Route as TSlugRunsIdEventsRouteImport } from './routes/t/$slug/runs/$id/events'
@@ -313,38 +295,11 @@ const TSlugStandsRouteRoute = TSlugStandsRouteRouteImport.update({
   path: '/stands',
   getParentRoute: () => TSlugRouteRoute,
 } as any)
-const TSlugSuiteRunsRouteRoute = TSlugSuiteRunsRouteRouteImport.update({
-  id: '/suite-runs',
-  path: '/suite-runs',
-  getParentRoute: () => TSlugRouteRoute,
-} as any)
-const TSlugSuitesRouteRoute = TSlugSuitesRouteRouteImport.update({
-  id: '/suites',
-  path: '/suites',
-  getParentRoute: () => TSlugRouteRoute,
-} as any)
 const TenantsNewIndexRoute = TenantsNewIndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => TenantsNewRouteRoute,
 } as any)
-const TSlugLibraryDatabasesRouteRoute =
-  TSlugLibraryDatabasesRouteRouteImport.update({
-    id: '/library/databases',
-    path: '/library/databases',
-    getParentRoute: () => TSlugRouteRoute,
-  } as any)
-const TSlugLibraryTestsRouteRoute = TSlugLibraryTestsRouteRouteImport.update({
-  id: '/library/tests',
-  path: '/library/tests',
-  getParentRoute: () => TSlugRouteRoute,
-} as any)
-const TSlugLibraryWorkloadsRouteRoute =
-  TSlugLibraryWorkloadsRouteRouteImport.update({
-    id: '/library/workloads',
-    path: '/library/workloads',
-    getParentRoute: () => TSlugRouteRoute,
-  } as any)
 const TSlugMatricesIndexRoute = TSlugMatricesIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -455,75 +410,6 @@ const TSlugStandsIdRoute = TSlugStandsIdRouteImport.update({
   path: '/$id',
   getParentRoute: () => TSlugStandsRouteRoute,
 } as any)
-const TSlugSuiteRunsIdRoute = TSlugSuiteRunsIdRouteImport.update({
-  id: '/$id',
-  path: '/$id',
-  getParentRoute: () => TSlugSuiteRunsRouteRoute,
-} as any)
-const TSlugSuitesIndexRoute = TSlugSuitesIndexRouteImport.update({
-  id: '/',
-  path: '/',
-  getParentRoute: () => TSlugSuitesRouteRoute,
-} as any)
-const TSlugSuitesIdRoute = TSlugSuitesIdRouteImport.update({
-  id: '/$id',
-  path: '/$id',
-  getParentRoute: () => TSlugSuitesRouteRoute,
-} as any)
-const TSlugSuitesNewRoute = TSlugSuitesNewRouteImport.update({
-  id: '/new',
-  path: '/new',
-  getParentRoute: () => TSlugSuitesRouteRoute,
-} as any)
-const TSlugLibraryDatabasesIndexRoute =
-  TSlugLibraryDatabasesIndexRouteImport.update({
-    id: '/',
-    path: '/',
-    getParentRoute: () => TSlugLibraryDatabasesRouteRoute,
-  } as any)
-const TSlugLibraryDatabasesIdRoute = TSlugLibraryDatabasesIdRouteImport.update({
-  id: '/$id',
-  path: '/$id',
-  getParentRoute: () => TSlugLibraryDatabasesRouteRoute,
-} as any)
-const TSlugLibraryDatabasesNewRoute =
-  TSlugLibraryDatabasesNewRouteImport.update({
-    id: '/new',
-    path: '/new',
-    getParentRoute: () => TSlugLibraryDatabasesRouteRoute,
-  } as any)
-const TSlugLibraryTestsIndexRoute = TSlugLibraryTestsIndexRouteImport.update({
-  id: '/',
-  path: '/',
-  getParentRoute: () => TSlugLibraryTestsRouteRoute,
-} as any)
-const TSlugLibraryTestsIdRoute = TSlugLibraryTestsIdRouteImport.update({
-  id: '/$id',
-  path: '/$id',
-  getParentRoute: () => TSlugLibraryTestsRouteRoute,
-} as any)
-const TSlugLibraryTestsNewRoute = TSlugLibraryTestsNewRouteImport.update({
-  id: '/new',
-  path: '/new',
-  getParentRoute: () => TSlugLibraryTestsRouteRoute,
-} as any)
-const TSlugLibraryWorkloadsIndexRoute =
-  TSlugLibraryWorkloadsIndexRouteImport.update({
-    id: '/',
-    path: '/',
-    getParentRoute: () => TSlugLibraryWorkloadsRouteRoute,
-  } as any)
-const TSlugLibraryWorkloadsIdRoute = TSlugLibraryWorkloadsIdRouteImport.update({
-  id: '/$id',
-  path: '/$id',
-  getParentRoute: () => TSlugLibraryWorkloadsRouteRoute,
-} as any)
-const TSlugLibraryWorkloadsNewRoute =
-  TSlugLibraryWorkloadsNewRouteImport.update({
-    id: '/new',
-    path: '/new',
-    getParentRoute: () => TSlugLibraryWorkloadsRouteRoute,
-  } as any)
 const TSlugRunsIdIndexRoute = TSlugRunsIdIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -615,16 +501,11 @@ export interface FileRoutesByFullPath {
   '/t/$slug/schedules': typeof TSlugSchedulesRouteRouteWithChildren
   '/t/$slug/settings': typeof TSlugSettingsRouteRouteWithChildren
   '/t/$slug/stands': typeof TSlugStandsRouteRouteWithChildren
-  '/t/$slug/suite-runs': typeof TSlugSuiteRunsRouteRouteWithChildren
-  '/t/$slug/suites': typeof TSlugSuitesRouteRouteWithChildren
   '/t/$slug/compare': typeof TSlugCompareRoute
   '/t/$slug/rating': typeof TSlugRatingRoute
   '/t/$slug/shares': typeof TSlugSharesRoute
   '/t/$slug/': typeof TSlugIndexRoute
   '/tenants/new/': typeof TenantsNewIndexRoute
-  '/t/$slug/library/databases': typeof TSlugLibraryDatabasesRouteRouteWithChildren
-  '/t/$slug/library/tests': typeof TSlugLibraryTestsRouteRouteWithChildren
-  '/t/$slug/library/workloads': typeof TSlugLibraryWorkloadsRouteRouteWithChildren
   '/t/$slug/matrices/$id': typeof TSlugMatricesIdRoute
   '/t/$slug/matrix-runs/$id': typeof TSlugMatrixRunsIdRoute
   '/t/$slug/packs/edit': typeof TSlugPacksEditRoute
@@ -639,9 +520,6 @@ export interface FileRoutesByFullPath {
   '/t/$slug/settings/tokens': typeof TSlugSettingsTokensRoute
   '/t/$slug/settings/webhooks': typeof TSlugSettingsWebhooksRoute
   '/t/$slug/stands/$id': typeof TSlugStandsIdRoute
-  '/t/$slug/suite-runs/$id': typeof TSlugSuiteRunsIdRoute
-  '/t/$slug/suites/$id': typeof TSlugSuitesIdRoute
-  '/t/$slug/suites/new': typeof TSlugSuitesNewRoute
   '/t/$slug/matrices/': typeof TSlugMatricesIndexRoute
   '/t/$slug/packs/': typeof TSlugPacksIndexRoute
   '/t/$slug/presets/': typeof TSlugPresetsIndexRoute
@@ -650,13 +528,6 @@ export interface FileRoutesByFullPath {
   '/t/$slug/schedules/': typeof TSlugSchedulesIndexRoute
   '/t/$slug/settings/': typeof TSlugSettingsIndexRoute
   '/t/$slug/stands/': typeof TSlugStandsIndexRoute
-  '/t/$slug/suites/': typeof TSlugSuitesIndexRoute
-  '/t/$slug/library/databases/$id': typeof TSlugLibraryDatabasesIdRoute
-  '/t/$slug/library/databases/new': typeof TSlugLibraryDatabasesNewRoute
-  '/t/$slug/library/tests/$id': typeof TSlugLibraryTestsIdRoute
-  '/t/$slug/library/tests/new': typeof TSlugLibraryTestsNewRoute
-  '/t/$slug/library/workloads/$id': typeof TSlugLibraryWorkloadsIdRoute
-  '/t/$slug/library/workloads/new': typeof TSlugLibraryWorkloadsNewRoute
   '/t/$slug/runs/$id/artifacts': typeof TSlugRunsIdArtifactsRoute
   '/t/$slug/runs/$id/events': typeof TSlugRunsIdEventsRoute
   '/t/$slug/runs/$id/logs': typeof TSlugRunsIdLogsRoute
@@ -665,9 +536,6 @@ export interface FileRoutesByFullPath {
   '/t/$slug/runs/$id/spec': typeof TSlugRunsIdSpecRoute
   '/t/$slug/runs/$id/topology': typeof TSlugRunsIdTopologyRoute
   '/t/$slug/runs/$id/trace': typeof TSlugRunsIdTraceRoute
-  '/t/$slug/library/databases/': typeof TSlugLibraryDatabasesIndexRoute
-  '/t/$slug/library/tests/': typeof TSlugLibraryTestsIndexRoute
-  '/t/$slug/library/workloads/': typeof TSlugLibraryWorkloadsIndexRoute
   '/t/$slug/runs/$id/': typeof TSlugRunsIdIndexRoute
   '/t/$slug/packs/$owner/$name/$version': typeof TSlugPacksOwnerNameVersionRoute
 }
@@ -699,7 +567,6 @@ export interface FileRoutesByTo {
   '/admin': typeof AdminIndexRoute
   '/examples': typeof ExamplesIndexRoute
   '/t/$slug/matrix-runs': typeof TSlugMatrixRunsRouteRouteWithChildren
-  '/t/$slug/suite-runs': typeof TSlugSuiteRunsRouteRouteWithChildren
   '/t/$slug/compare': typeof TSlugCompareRoute
   '/t/$slug/rating': typeof TSlugRatingRoute
   '/t/$slug/shares': typeof TSlugSharesRoute
@@ -718,9 +585,6 @@ export interface FileRoutesByTo {
   '/t/$slug/settings/tokens': typeof TSlugSettingsTokensRoute
   '/t/$slug/settings/webhooks': typeof TSlugSettingsWebhooksRoute
   '/t/$slug/stands/$id': typeof TSlugStandsIdRoute
-  '/t/$slug/suite-runs/$id': typeof TSlugSuiteRunsIdRoute
-  '/t/$slug/suites/$id': typeof TSlugSuitesIdRoute
-  '/t/$slug/suites/new': typeof TSlugSuitesNewRoute
   '/t/$slug/matrices': typeof TSlugMatricesIndexRoute
   '/t/$slug/packs': typeof TSlugPacksIndexRoute
   '/t/$slug/presets': typeof TSlugPresetsIndexRoute
@@ -729,13 +593,6 @@ export interface FileRoutesByTo {
   '/t/$slug/schedules': typeof TSlugSchedulesIndexRoute
   '/t/$slug/settings': typeof TSlugSettingsIndexRoute
   '/t/$slug/stands': typeof TSlugStandsIndexRoute
-  '/t/$slug/suites': typeof TSlugSuitesIndexRoute
-  '/t/$slug/library/databases/$id': typeof TSlugLibraryDatabasesIdRoute
-  '/t/$slug/library/databases/new': typeof TSlugLibraryDatabasesNewRoute
-  '/t/$slug/library/tests/$id': typeof TSlugLibraryTestsIdRoute
-  '/t/$slug/library/tests/new': typeof TSlugLibraryTestsNewRoute
-  '/t/$slug/library/workloads/$id': typeof TSlugLibraryWorkloadsIdRoute
-  '/t/$slug/library/workloads/new': typeof TSlugLibraryWorkloadsNewRoute
   '/t/$slug/runs/$id/artifacts': typeof TSlugRunsIdArtifactsRoute
   '/t/$slug/runs/$id/events': typeof TSlugRunsIdEventsRoute
   '/t/$slug/runs/$id/logs': typeof TSlugRunsIdLogsRoute
@@ -744,9 +601,6 @@ export interface FileRoutesByTo {
   '/t/$slug/runs/$id/spec': typeof TSlugRunsIdSpecRoute
   '/t/$slug/runs/$id/topology': typeof TSlugRunsIdTopologyRoute
   '/t/$slug/runs/$id/trace': typeof TSlugRunsIdTraceRoute
-  '/t/$slug/library/databases': typeof TSlugLibraryDatabasesIndexRoute
-  '/t/$slug/library/tests': typeof TSlugLibraryTestsIndexRoute
-  '/t/$slug/library/workloads': typeof TSlugLibraryWorkloadsIndexRoute
   '/t/$slug/runs/$id': typeof TSlugRunsIdIndexRoute
   '/t/$slug/packs/$owner/$name/$version': typeof TSlugPacksOwnerNameVersionRoute
 }
@@ -790,16 +644,11 @@ export interface FileRoutesById {
   '/t/$slug/schedules': typeof TSlugSchedulesRouteRouteWithChildren
   '/t/$slug/settings': typeof TSlugSettingsRouteRouteWithChildren
   '/t/$slug/stands': typeof TSlugStandsRouteRouteWithChildren
-  '/t/$slug/suite-runs': typeof TSlugSuiteRunsRouteRouteWithChildren
-  '/t/$slug/suites': typeof TSlugSuitesRouteRouteWithChildren
   '/t/$slug/compare': typeof TSlugCompareRoute
   '/t/$slug/rating': typeof TSlugRatingRoute
   '/t/$slug/shares': typeof TSlugSharesRoute
   '/t/$slug/': typeof TSlugIndexRoute
   '/tenants/new/': typeof TenantsNewIndexRoute
-  '/t/$slug/library/databases': typeof TSlugLibraryDatabasesRouteRouteWithChildren
-  '/t/$slug/library/tests': typeof TSlugLibraryTestsRouteRouteWithChildren
-  '/t/$slug/library/workloads': typeof TSlugLibraryWorkloadsRouteRouteWithChildren
   '/t/$slug/matrices/$id': typeof TSlugMatricesIdRoute
   '/t/$slug/matrix-runs/$id': typeof TSlugMatrixRunsIdRoute
   '/t/$slug/packs/edit': typeof TSlugPacksEditRoute
@@ -814,9 +663,6 @@ export interface FileRoutesById {
   '/t/$slug/settings/tokens': typeof TSlugSettingsTokensRoute
   '/t/$slug/settings/webhooks': typeof TSlugSettingsWebhooksRoute
   '/t/$slug/stands/$id': typeof TSlugStandsIdRoute
-  '/t/$slug/suite-runs/$id': typeof TSlugSuiteRunsIdRoute
-  '/t/$slug/suites/$id': typeof TSlugSuitesIdRoute
-  '/t/$slug/suites/new': typeof TSlugSuitesNewRoute
   '/t/$slug/matrices/': typeof TSlugMatricesIndexRoute
   '/t/$slug/packs/': typeof TSlugPacksIndexRoute
   '/t/$slug/presets/': typeof TSlugPresetsIndexRoute
@@ -825,13 +671,6 @@ export interface FileRoutesById {
   '/t/$slug/schedules/': typeof TSlugSchedulesIndexRoute
   '/t/$slug/settings/': typeof TSlugSettingsIndexRoute
   '/t/$slug/stands/': typeof TSlugStandsIndexRoute
-  '/t/$slug/suites/': typeof TSlugSuitesIndexRoute
-  '/t/$slug/library/databases/$id': typeof TSlugLibraryDatabasesIdRoute
-  '/t/$slug/library/databases/new': typeof TSlugLibraryDatabasesNewRoute
-  '/t/$slug/library/tests/$id': typeof TSlugLibraryTestsIdRoute
-  '/t/$slug/library/tests/new': typeof TSlugLibraryTestsNewRoute
-  '/t/$slug/library/workloads/$id': typeof TSlugLibraryWorkloadsIdRoute
-  '/t/$slug/library/workloads/new': typeof TSlugLibraryWorkloadsNewRoute
   '/t/$slug/runs/$id/artifacts': typeof TSlugRunsIdArtifactsRoute
   '/t/$slug/runs/$id/events': typeof TSlugRunsIdEventsRoute
   '/t/$slug/runs/$id/logs': typeof TSlugRunsIdLogsRoute
@@ -840,9 +679,6 @@ export interface FileRoutesById {
   '/t/$slug/runs/$id/spec': typeof TSlugRunsIdSpecRoute
   '/t/$slug/runs/$id/topology': typeof TSlugRunsIdTopologyRoute
   '/t/$slug/runs/$id/trace': typeof TSlugRunsIdTraceRoute
-  '/t/$slug/library/databases/': typeof TSlugLibraryDatabasesIndexRoute
-  '/t/$slug/library/tests/': typeof TSlugLibraryTestsIndexRoute
-  '/t/$slug/library/workloads/': typeof TSlugLibraryWorkloadsIndexRoute
   '/t/$slug/runs/$id/': typeof TSlugRunsIdIndexRoute
   '/t/$slug/packs/$owner/$name/$version': typeof TSlugPacksOwnerNameVersionRoute
 }
@@ -887,16 +723,11 @@ export interface FileRouteTypes {
     | '/t/$slug/schedules'
     | '/t/$slug/settings'
     | '/t/$slug/stands'
-    | '/t/$slug/suite-runs'
-    | '/t/$slug/suites'
     | '/t/$slug/compare'
     | '/t/$slug/rating'
     | '/t/$slug/shares'
     | '/t/$slug/'
     | '/tenants/new/'
-    | '/t/$slug/library/databases'
-    | '/t/$slug/library/tests'
-    | '/t/$slug/library/workloads'
     | '/t/$slug/matrices/$id'
     | '/t/$slug/matrix-runs/$id'
     | '/t/$slug/packs/edit'
@@ -911,9 +742,6 @@ export interface FileRouteTypes {
     | '/t/$slug/settings/tokens'
     | '/t/$slug/settings/webhooks'
     | '/t/$slug/stands/$id'
-    | '/t/$slug/suite-runs/$id'
-    | '/t/$slug/suites/$id'
-    | '/t/$slug/suites/new'
     | '/t/$slug/matrices/'
     | '/t/$slug/packs/'
     | '/t/$slug/presets/'
@@ -922,13 +750,6 @@ export interface FileRouteTypes {
     | '/t/$slug/schedules/'
     | '/t/$slug/settings/'
     | '/t/$slug/stands/'
-    | '/t/$slug/suites/'
-    | '/t/$slug/library/databases/$id'
-    | '/t/$slug/library/databases/new'
-    | '/t/$slug/library/tests/$id'
-    | '/t/$slug/library/tests/new'
-    | '/t/$slug/library/workloads/$id'
-    | '/t/$slug/library/workloads/new'
     | '/t/$slug/runs/$id/artifacts'
     | '/t/$slug/runs/$id/events'
     | '/t/$slug/runs/$id/logs'
@@ -937,9 +758,6 @@ export interface FileRouteTypes {
     | '/t/$slug/runs/$id/spec'
     | '/t/$slug/runs/$id/topology'
     | '/t/$slug/runs/$id/trace'
-    | '/t/$slug/library/databases/'
-    | '/t/$slug/library/tests/'
-    | '/t/$slug/library/workloads/'
     | '/t/$slug/runs/$id/'
     | '/t/$slug/packs/$owner/$name/$version'
   fileRoutesByTo: FileRoutesByTo
@@ -971,7 +789,6 @@ export interface FileRouteTypes {
     | '/admin'
     | '/examples'
     | '/t/$slug/matrix-runs'
-    | '/t/$slug/suite-runs'
     | '/t/$slug/compare'
     | '/t/$slug/rating'
     | '/t/$slug/shares'
@@ -990,9 +807,6 @@ export interface FileRouteTypes {
     | '/t/$slug/settings/tokens'
     | '/t/$slug/settings/webhooks'
     | '/t/$slug/stands/$id'
-    | '/t/$slug/suite-runs/$id'
-    | '/t/$slug/suites/$id'
-    | '/t/$slug/suites/new'
     | '/t/$slug/matrices'
     | '/t/$slug/packs'
     | '/t/$slug/presets'
@@ -1001,13 +815,6 @@ export interface FileRouteTypes {
     | '/t/$slug/schedules'
     | '/t/$slug/settings'
     | '/t/$slug/stands'
-    | '/t/$slug/suites'
-    | '/t/$slug/library/databases/$id'
-    | '/t/$slug/library/databases/new'
-    | '/t/$slug/library/tests/$id'
-    | '/t/$slug/library/tests/new'
-    | '/t/$slug/library/workloads/$id'
-    | '/t/$slug/library/workloads/new'
     | '/t/$slug/runs/$id/artifacts'
     | '/t/$slug/runs/$id/events'
     | '/t/$slug/runs/$id/logs'
@@ -1016,9 +823,6 @@ export interface FileRouteTypes {
     | '/t/$slug/runs/$id/spec'
     | '/t/$slug/runs/$id/topology'
     | '/t/$slug/runs/$id/trace'
-    | '/t/$slug/library/databases'
-    | '/t/$slug/library/tests'
-    | '/t/$slug/library/workloads'
     | '/t/$slug/runs/$id'
     | '/t/$slug/packs/$owner/$name/$version'
   id:
@@ -1061,16 +865,11 @@ export interface FileRouteTypes {
     | '/t/$slug/schedules'
     | '/t/$slug/settings'
     | '/t/$slug/stands'
-    | '/t/$slug/suite-runs'
-    | '/t/$slug/suites'
     | '/t/$slug/compare'
     | '/t/$slug/rating'
     | '/t/$slug/shares'
     | '/t/$slug/'
     | '/tenants/new/'
-    | '/t/$slug/library/databases'
-    | '/t/$slug/library/tests'
-    | '/t/$slug/library/workloads'
     | '/t/$slug/matrices/$id'
     | '/t/$slug/matrix-runs/$id'
     | '/t/$slug/packs/edit'
@@ -1085,9 +884,6 @@ export interface FileRouteTypes {
     | '/t/$slug/settings/tokens'
     | '/t/$slug/settings/webhooks'
     | '/t/$slug/stands/$id'
-    | '/t/$slug/suite-runs/$id'
-    | '/t/$slug/suites/$id'
-    | '/t/$slug/suites/new'
     | '/t/$slug/matrices/'
     | '/t/$slug/packs/'
     | '/t/$slug/presets/'
@@ -1096,13 +892,6 @@ export interface FileRouteTypes {
     | '/t/$slug/schedules/'
     | '/t/$slug/settings/'
     | '/t/$slug/stands/'
-    | '/t/$slug/suites/'
-    | '/t/$slug/library/databases/$id'
-    | '/t/$slug/library/databases/new'
-    | '/t/$slug/library/tests/$id'
-    | '/t/$slug/library/tests/new'
-    | '/t/$slug/library/workloads/$id'
-    | '/t/$slug/library/workloads/new'
     | '/t/$slug/runs/$id/artifacts'
     | '/t/$slug/runs/$id/events'
     | '/t/$slug/runs/$id/logs'
@@ -1111,9 +900,6 @@ export interface FileRouteTypes {
     | '/t/$slug/runs/$id/spec'
     | '/t/$slug/runs/$id/topology'
     | '/t/$slug/runs/$id/trace'
-    | '/t/$slug/library/databases/'
-    | '/t/$slug/library/tests/'
-    | '/t/$slug/library/workloads/'
     | '/t/$slug/runs/$id/'
     | '/t/$slug/packs/$owner/$name/$version'
   fileRoutesById: FileRoutesById
@@ -1436,47 +1222,12 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TSlugStandsRouteRouteImport
       parentRoute: typeof TSlugRouteRoute
     }
-    '/t/$slug/suite-runs': {
-      id: '/t/$slug/suite-runs'
-      path: '/suite-runs'
-      fullPath: '/t/$slug/suite-runs'
-      preLoaderRoute: typeof TSlugSuiteRunsRouteRouteImport
-      parentRoute: typeof TSlugRouteRoute
-    }
-    '/t/$slug/suites': {
-      id: '/t/$slug/suites'
-      path: '/suites'
-      fullPath: '/t/$slug/suites'
-      preLoaderRoute: typeof TSlugSuitesRouteRouteImport
-      parentRoute: typeof TSlugRouteRoute
-    }
     '/tenants/new/': {
       id: '/tenants/new/'
       path: '/'
       fullPath: '/tenants/new/'
       preLoaderRoute: typeof TenantsNewIndexRouteImport
       parentRoute: typeof TenantsNewRouteRoute
-    }
-    '/t/$slug/library/databases': {
-      id: '/t/$slug/library/databases'
-      path: '/library/databases'
-      fullPath: '/t/$slug/library/databases'
-      preLoaderRoute: typeof TSlugLibraryDatabasesRouteRouteImport
-      parentRoute: typeof TSlugRouteRoute
-    }
-    '/t/$slug/library/tests': {
-      id: '/t/$slug/library/tests'
-      path: '/library/tests'
-      fullPath: '/t/$slug/library/tests'
-      preLoaderRoute: typeof TSlugLibraryTestsRouteRouteImport
-      parentRoute: typeof TSlugRouteRoute
-    }
-    '/t/$slug/library/workloads': {
-      id: '/t/$slug/library/workloads'
-      path: '/library/workloads'
-      fullPath: '/t/$slug/library/workloads'
-      preLoaderRoute: typeof TSlugLibraryWorkloadsRouteRouteImport
-      parentRoute: typeof TSlugRouteRoute
     }
     '/t/$slug/matrices/': {
       id: '/t/$slug/matrices/'
@@ -1631,97 +1382,6 @@ declare module '@tanstack/react-router' {
       fullPath: '/t/$slug/stands/$id'
       preLoaderRoute: typeof TSlugStandsIdRouteImport
       parentRoute: typeof TSlugStandsRouteRoute
-    }
-    '/t/$slug/suite-runs/$id': {
-      id: '/t/$slug/suite-runs/$id'
-      path: '/$id'
-      fullPath: '/t/$slug/suite-runs/$id'
-      preLoaderRoute: typeof TSlugSuiteRunsIdRouteImport
-      parentRoute: typeof TSlugSuiteRunsRouteRoute
-    }
-    '/t/$slug/suites/': {
-      id: '/t/$slug/suites/'
-      path: '/'
-      fullPath: '/t/$slug/suites/'
-      preLoaderRoute: typeof TSlugSuitesIndexRouteImport
-      parentRoute: typeof TSlugSuitesRouteRoute
-    }
-    '/t/$slug/suites/$id': {
-      id: '/t/$slug/suites/$id'
-      path: '/$id'
-      fullPath: '/t/$slug/suites/$id'
-      preLoaderRoute: typeof TSlugSuitesIdRouteImport
-      parentRoute: typeof TSlugSuitesRouteRoute
-    }
-    '/t/$slug/suites/new': {
-      id: '/t/$slug/suites/new'
-      path: '/new'
-      fullPath: '/t/$slug/suites/new'
-      preLoaderRoute: typeof TSlugSuitesNewRouteImport
-      parentRoute: typeof TSlugSuitesRouteRoute
-    }
-    '/t/$slug/library/databases/': {
-      id: '/t/$slug/library/databases/'
-      path: '/'
-      fullPath: '/t/$slug/library/databases/'
-      preLoaderRoute: typeof TSlugLibraryDatabasesIndexRouteImport
-      parentRoute: typeof TSlugLibraryDatabasesRouteRoute
-    }
-    '/t/$slug/library/databases/$id': {
-      id: '/t/$slug/library/databases/$id'
-      path: '/$id'
-      fullPath: '/t/$slug/library/databases/$id'
-      preLoaderRoute: typeof TSlugLibraryDatabasesIdRouteImport
-      parentRoute: typeof TSlugLibraryDatabasesRouteRoute
-    }
-    '/t/$slug/library/databases/new': {
-      id: '/t/$slug/library/databases/new'
-      path: '/new'
-      fullPath: '/t/$slug/library/databases/new'
-      preLoaderRoute: typeof TSlugLibraryDatabasesNewRouteImport
-      parentRoute: typeof TSlugLibraryDatabasesRouteRoute
-    }
-    '/t/$slug/library/tests/': {
-      id: '/t/$slug/library/tests/'
-      path: '/'
-      fullPath: '/t/$slug/library/tests/'
-      preLoaderRoute: typeof TSlugLibraryTestsIndexRouteImport
-      parentRoute: typeof TSlugLibraryTestsRouteRoute
-    }
-    '/t/$slug/library/tests/$id': {
-      id: '/t/$slug/library/tests/$id'
-      path: '/$id'
-      fullPath: '/t/$slug/library/tests/$id'
-      preLoaderRoute: typeof TSlugLibraryTestsIdRouteImport
-      parentRoute: typeof TSlugLibraryTestsRouteRoute
-    }
-    '/t/$slug/library/tests/new': {
-      id: '/t/$slug/library/tests/new'
-      path: '/new'
-      fullPath: '/t/$slug/library/tests/new'
-      preLoaderRoute: typeof TSlugLibraryTestsNewRouteImport
-      parentRoute: typeof TSlugLibraryTestsRouteRoute
-    }
-    '/t/$slug/library/workloads/': {
-      id: '/t/$slug/library/workloads/'
-      path: '/'
-      fullPath: '/t/$slug/library/workloads/'
-      preLoaderRoute: typeof TSlugLibraryWorkloadsIndexRouteImport
-      parentRoute: typeof TSlugLibraryWorkloadsRouteRoute
-    }
-    '/t/$slug/library/workloads/$id': {
-      id: '/t/$slug/library/workloads/$id'
-      path: '/$id'
-      fullPath: '/t/$slug/library/workloads/$id'
-      preLoaderRoute: typeof TSlugLibraryWorkloadsIdRouteImport
-      parentRoute: typeof TSlugLibraryWorkloadsRouteRoute
-    }
-    '/t/$slug/library/workloads/new': {
-      id: '/t/$slug/library/workloads/new'
-      path: '/new'
-      fullPath: '/t/$slug/library/workloads/new'
-      preLoaderRoute: typeof TSlugLibraryWorkloadsNewRouteImport
-      parentRoute: typeof TSlugLibraryWorkloadsRouteRoute
     }
     '/t/$slug/runs/$id/': {
       id: '/t/$slug/runs/$id/'
@@ -1993,86 +1653,6 @@ const TSlugStandsRouteRouteChildren: TSlugStandsRouteRouteChildren = {
 const TSlugStandsRouteRouteWithChildren =
   TSlugStandsRouteRoute._addFileChildren(TSlugStandsRouteRouteChildren)
 
-interface TSlugSuiteRunsRouteRouteChildren {
-  TSlugSuiteRunsIdRoute: typeof TSlugSuiteRunsIdRoute
-}
-
-const TSlugSuiteRunsRouteRouteChildren: TSlugSuiteRunsRouteRouteChildren = {
-  TSlugSuiteRunsIdRoute: TSlugSuiteRunsIdRoute,
-}
-
-const TSlugSuiteRunsRouteRouteWithChildren =
-  TSlugSuiteRunsRouteRoute._addFileChildren(TSlugSuiteRunsRouteRouteChildren)
-
-interface TSlugSuitesRouteRouteChildren {
-  TSlugSuitesIdRoute: typeof TSlugSuitesIdRoute
-  TSlugSuitesNewRoute: typeof TSlugSuitesNewRoute
-  TSlugSuitesIndexRoute: typeof TSlugSuitesIndexRoute
-}
-
-const TSlugSuitesRouteRouteChildren: TSlugSuitesRouteRouteChildren = {
-  TSlugSuitesIdRoute: TSlugSuitesIdRoute,
-  TSlugSuitesNewRoute: TSlugSuitesNewRoute,
-  TSlugSuitesIndexRoute: TSlugSuitesIndexRoute,
-}
-
-const TSlugSuitesRouteRouteWithChildren =
-  TSlugSuitesRouteRoute._addFileChildren(TSlugSuitesRouteRouteChildren)
-
-interface TSlugLibraryDatabasesRouteRouteChildren {
-  TSlugLibraryDatabasesIdRoute: typeof TSlugLibraryDatabasesIdRoute
-  TSlugLibraryDatabasesNewRoute: typeof TSlugLibraryDatabasesNewRoute
-  TSlugLibraryDatabasesIndexRoute: typeof TSlugLibraryDatabasesIndexRoute
-}
-
-const TSlugLibraryDatabasesRouteRouteChildren: TSlugLibraryDatabasesRouteRouteChildren =
-  {
-    TSlugLibraryDatabasesIdRoute: TSlugLibraryDatabasesIdRoute,
-    TSlugLibraryDatabasesNewRoute: TSlugLibraryDatabasesNewRoute,
-    TSlugLibraryDatabasesIndexRoute: TSlugLibraryDatabasesIndexRoute,
-  }
-
-const TSlugLibraryDatabasesRouteRouteWithChildren =
-  TSlugLibraryDatabasesRouteRoute._addFileChildren(
-    TSlugLibraryDatabasesRouteRouteChildren,
-  )
-
-interface TSlugLibraryTestsRouteRouteChildren {
-  TSlugLibraryTestsIdRoute: typeof TSlugLibraryTestsIdRoute
-  TSlugLibraryTestsNewRoute: typeof TSlugLibraryTestsNewRoute
-  TSlugLibraryTestsIndexRoute: typeof TSlugLibraryTestsIndexRoute
-}
-
-const TSlugLibraryTestsRouteRouteChildren: TSlugLibraryTestsRouteRouteChildren =
-  {
-    TSlugLibraryTestsIdRoute: TSlugLibraryTestsIdRoute,
-    TSlugLibraryTestsNewRoute: TSlugLibraryTestsNewRoute,
-    TSlugLibraryTestsIndexRoute: TSlugLibraryTestsIndexRoute,
-  }
-
-const TSlugLibraryTestsRouteRouteWithChildren =
-  TSlugLibraryTestsRouteRoute._addFileChildren(
-    TSlugLibraryTestsRouteRouteChildren,
-  )
-
-interface TSlugLibraryWorkloadsRouteRouteChildren {
-  TSlugLibraryWorkloadsIdRoute: typeof TSlugLibraryWorkloadsIdRoute
-  TSlugLibraryWorkloadsNewRoute: typeof TSlugLibraryWorkloadsNewRoute
-  TSlugLibraryWorkloadsIndexRoute: typeof TSlugLibraryWorkloadsIndexRoute
-}
-
-const TSlugLibraryWorkloadsRouteRouteChildren: TSlugLibraryWorkloadsRouteRouteChildren =
-  {
-    TSlugLibraryWorkloadsIdRoute: TSlugLibraryWorkloadsIdRoute,
-    TSlugLibraryWorkloadsNewRoute: TSlugLibraryWorkloadsNewRoute,
-    TSlugLibraryWorkloadsIndexRoute: TSlugLibraryWorkloadsIndexRoute,
-  }
-
-const TSlugLibraryWorkloadsRouteRouteWithChildren =
-  TSlugLibraryWorkloadsRouteRoute._addFileChildren(
-    TSlugLibraryWorkloadsRouteRouteChildren,
-  )
-
 interface TSlugRouteRouteChildren {
   TSlugMatricesRouteRoute: typeof TSlugMatricesRouteRouteWithChildren
   TSlugMatrixRunsRouteRoute: typeof TSlugMatrixRunsRouteRouteWithChildren
@@ -2082,15 +1662,10 @@ interface TSlugRouteRouteChildren {
   TSlugSchedulesRouteRoute: typeof TSlugSchedulesRouteRouteWithChildren
   TSlugSettingsRouteRoute: typeof TSlugSettingsRouteRouteWithChildren
   TSlugStandsRouteRoute: typeof TSlugStandsRouteRouteWithChildren
-  TSlugSuiteRunsRouteRoute: typeof TSlugSuiteRunsRouteRouteWithChildren
-  TSlugSuitesRouteRoute: typeof TSlugSuitesRouteRouteWithChildren
   TSlugCompareRoute: typeof TSlugCompareRoute
   TSlugRatingRoute: typeof TSlugRatingRoute
   TSlugSharesRoute: typeof TSlugSharesRoute
   TSlugIndexRoute: typeof TSlugIndexRoute
-  TSlugLibraryDatabasesRouteRoute: typeof TSlugLibraryDatabasesRouteRouteWithChildren
-  TSlugLibraryTestsRouteRoute: typeof TSlugLibraryTestsRouteRouteWithChildren
-  TSlugLibraryWorkloadsRouteRoute: typeof TSlugLibraryWorkloadsRouteRouteWithChildren
   TSlugQueriesIndexRoute: typeof TSlugQueriesIndexRoute
 }
 
@@ -2103,15 +1678,10 @@ const TSlugRouteRouteChildren: TSlugRouteRouteChildren = {
   TSlugSchedulesRouteRoute: TSlugSchedulesRouteRouteWithChildren,
   TSlugSettingsRouteRoute: TSlugSettingsRouteRouteWithChildren,
   TSlugStandsRouteRoute: TSlugStandsRouteRouteWithChildren,
-  TSlugSuiteRunsRouteRoute: TSlugSuiteRunsRouteRouteWithChildren,
-  TSlugSuitesRouteRoute: TSlugSuitesRouteRouteWithChildren,
   TSlugCompareRoute: TSlugCompareRoute,
   TSlugRatingRoute: TSlugRatingRoute,
   TSlugSharesRoute: TSlugSharesRoute,
   TSlugIndexRoute: TSlugIndexRoute,
-  TSlugLibraryDatabasesRouteRoute: TSlugLibraryDatabasesRouteRouteWithChildren,
-  TSlugLibraryTestsRouteRoute: TSlugLibraryTestsRouteRouteWithChildren,
-  TSlugLibraryWorkloadsRouteRoute: TSlugLibraryWorkloadsRouteRouteWithChildren,
   TSlugQueriesIndexRoute: TSlugQueriesIndexRoute,
 }
 

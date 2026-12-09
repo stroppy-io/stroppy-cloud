@@ -11,6 +11,7 @@ import (
 
 	"github.com/go-faster/jx"
 	"github.com/google/uuid"
+	"github.com/prometheus/common/model"
 
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/errs"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/packpages"
@@ -59,54 +60,73 @@ func (h *Handler) shareOf(s share.Share) *oas.Share {
 	return out
 }
 
+// shareLifetime accepts both Go durations and Grafana-style durations (including days).
+func shareLifetime(raw string) (time.Duration, error) {
+	if raw == "" {
+		return 0, nil
+	}
+
+	duration, err := time.ParseDuration(raw)
+	if err != nil {
+		parsed, parseErr := model.ParseDuration(raw)
+		duration, err = time.Duration(parsed), parseErr
+	}
+
+	if err != nil || duration < 0 {
+		return 0, errs.Invalid("ttl is not a nonnegative duration").Because("ttl_is_not_a_positive_duration")
+	}
+
+	return duration, nil
+}
+
 func shareCreateFrom(req *oas.ShareCreate) (share.Create, error) {
 	in := share.Create{Title: req.Title.Or(""), Scope: share.Scope(req.Scope.Or(oas.ShareScopeOverview))}
-	if v, ok := req.TTL.Get(); ok && v != "" {
-		d, err := time.ParseDuration(v)
-		if err != nil || d <= 0 {
-			return in, errs.Invalid("ttl is not a positive duration").Because("ttl_is_not_a_positive_duration")
-		}
-		in.TTL = &d
+
+	duration, err := shareLifetime(req.TTL.Or(""))
+	if err != nil {
+		return in, err
 	}
+
+	if duration > 0 {
+		in.TTL = &duration
+	}
+
 	return in, nil
 }
 
 // ShareRun — publish a run.
 func (h *Handler) ShareRun(ctx context.Context, req *oas.ShareCreate, params oas.ShareRunParams) (*oas.Share, error) {
-	a, t, err := h.tenantOf(ctx, params.Slug)
-	if err != nil {
-		return nil, err
-	}
-	in, err := shareCreateFrom(req)
-	if err != nil {
-		return nil, err
-	}
-	id := params.ID
-	in.Kind, in.TargetID = share.KindRun, &id
-	s, err := h.deps.Shares.Create(ctx, a, t.ID, in)
-	if err != nil {
-		return nil, err
-	}
-	return h.shareOf(s), nil
+	return h.shareTarget(ctx, req, params.Slug, params.ID, share.KindRun)
 }
 
-// ShareSuiteRun — publish a suite run.
-func (h *Handler) ShareSuiteRun(ctx context.Context, req *oas.ShareCreate, params oas.ShareSuiteRunParams) (*oas.Share, error) {
-	a, t, err := h.tenantOf(ctx, params.Slug)
+// ShareMatrixRun — publish a frozen matrix launch.
+func (h *Handler) ShareMatrixRun(
+	ctx context.Context, req *oas.ShareCreate, params oas.ShareMatrixRunParams,
+) (*oas.Share, error) {
+	return h.shareTarget(ctx, req, params.Slug, params.ID, share.KindMatrixRun)
+}
+
+func (h *Handler) shareTarget(
+	ctx context.Context, req *oas.ShareCreate, slug string, targetID uuid.UUID, kind share.Kind,
+) (*oas.Share, error) {
+	actor, tenant, err := h.tenantOf(ctx, slug)
 	if err != nil {
 		return nil, err
 	}
+
 	in, err := shareCreateFrom(req)
 	if err != nil {
 		return nil, err
 	}
-	id := params.ID
-	in.Kind, in.TargetID = share.KindSuiteRun, &id
-	s, err := h.deps.Shares.Create(ctx, a, t.ID, in)
+
+	in.Kind, in.TargetID = kind, &targetID
+
+	published, err := h.deps.Shares.Create(ctx, actor, tenant.ID, in)
 	if err != nil {
 		return nil, err
 	}
-	return h.shareOf(s), nil
+
+	return h.shareOf(published), nil
 }
 
 // ShareComparison — publish a comparison.
@@ -184,15 +204,17 @@ func (h *Handler) PatchShare(ctx context.Context, req *oas.PatchShareReq, params
 		return nil, err
 	}
 	p := share.Patch{}
-	if v, ok := req.TTL.Get(); ok {
-		if v == "" {
+
+	if value, ok := req.TTL.Get(); ok {
+		duration, err := shareLifetime(value)
+		if err != nil {
+			return nil, err
+		}
+
+		if duration == 0 {
 			p.ClearTTL = true
 		} else {
-			d, err := time.ParseDuration(v)
-			if err != nil || d <= 0 {
-				return nil, errs.Invalid("ttl is not a positive duration").Because("ttl_is_not_a_positive_duration")
-			}
-			p.TTL = &d
+			p.TTL = &duration
 		}
 	}
 	if v, ok := req.Scope.Get(); ok {
@@ -457,24 +479,16 @@ func (h *Handler) snapshotOf(source *share.Share) (oas.ShareSnapshot, error) {
 
 		out.Run = oas.NewOptSharedRun(shared)
 	}
-	if snap.SuiteRun != nil {
-		suiteRun := snap.SuiteRun
 
-		suite := oas.ShareSnapshotSuiteRun{
-			Name: oas.NewOptString(suiteRun.Name), Status: oas.NewOptRunStatus(oas.RunStatus(suiteRun.Status)),
-			Cells: make([]oas.SharedRun, 0, len(suiteRun.Cells)),
-		}
-		for i := range snap.SuiteRun.Cells {
-			cell, err := sharedRunOf(&suiteRun.Cells[i])
-			if err != nil {
-				return out, err
-			}
-
-			suite.Cells = append(suite.Cells, cell)
+	if snap.MatrixRun != nil {
+		var matrix oas.SharedMatrixRun
+		if err := packPageWire(&matrix, snap.MatrixRun); err != nil {
+			return out, err
 		}
 
-		out.SuiteRun = oas.NewOptShareSnapshotSuiteRun(suite)
+		out.MatrixRun.SetTo(matrix)
 	}
+
 	if snap.Comparison != nil {
 		out.Comparison = oas.NewOptComparison(comparisonOf(snap.Comparison.Comparison))
 	}
@@ -559,6 +573,11 @@ func (h *Handler) ExportPublicShare(ctx context.Context, params oas.ExportPublic
 				}
 			}
 		}
+
+		if matrix := s.Snapshot.MatrixRun; matrix != nil {
+			matrixShareMarkdown(b, matrix)
+		}
+
 		return &oas.ExportPublicShareOKTextMarkdown{Data: b}, nil
 	case oas.ExportFormatCsv:
 		b := &bytesBuilder{}
@@ -573,5 +592,23 @@ func (h *Handler) ExportPublicShare(ctx context.Context, params oas.ExportPublic
 		return nil, errs.Invalid("pdf export is not available yet").Because("pdf_export_is_not_available_yet")
 	default:
 		return nil, errs.Invalid("format "+string(params.Format)+" is not available yet").Because("export_format_unavailable", "format", string(params.Format))
+	}
+}
+
+// matrixShareMarkdown writes only the fields that were published.
+func matrixShareMarkdown(out *bytesBuilder, matrix *share.SharedMatrixRun) {
+	for i := range matrix.Cells {
+		cell := &matrix.Cells[i]
+
+		status := string(cell.Status)
+		if cell.Refusal != "" {
+			status = cell.Refusal
+		}
+
+		out.printf("%d. %s — %s — %s\n", cell.Index+1, strings.ReplaceAll(cell.Name, "\n", " "), cell.Test, status)
+
+		for _, measure := range cell.Measures {
+			out.printf("   - %s: %g %s\n", measure.Key, measure.Value, measure.Unit)
+		}
 	}
 }

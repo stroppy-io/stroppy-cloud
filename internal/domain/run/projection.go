@@ -122,10 +122,15 @@ func (st *State) Apply(current Status, e RawEvent) Outcome {
 	case "run-canceled", "run-cancelled":
 		st.finishPhases("cancelled")
 		return Outcome{Status: StatusCancelled, Phase: PhaseDone, Finished: true, Timeline: e.timeline("Run cancelled", "")}
-	case "activity-scheduled", "activity-started", "activity-completed", "activity-failed", "activity-timed-out":
+	case "activity-scheduled", activityStarted, "activity-completed", activityFailed, activityTimedOut:
 		st.applyActivity(e)
-		if e.Kind == "activity-failed" || e.Kind == "activity-timed-out" {
+
+		if e.Kind == activityFailed || e.Kind == activityTimedOut {
 			return Outcome{Timeline: e.timeline("Step failed: "+shortActivity(e.Subject), e.Error)}
+		}
+
+		if e.Kind == activityStarted && e.Attempt > 1 {
+			return Outcome{Timeline: e.timeline("Retrying: "+shortActivity(e.Subject), e.Error)}
 		}
 		return Outcome{}
 	}
@@ -153,6 +158,7 @@ func (st *State) applyPackStep(event RawEvent) {
 	})
 	if i < 0 {
 		st.PackProgress = PackStepProgress{}
+		st.PackClock = PackStepClock{ActiveSince: step.StartedAt}
 		st.PackSteps = append(st.PackSteps, step)
 	} else if event.Subject == workflows.StepFinished {
 		st.PackSteps[i] = step
@@ -192,6 +198,7 @@ func (st *State) applyMilestone(e RawEvent, m Milestone) Outcome {
 		ms := st.Machines[name]
 		ms.Role, ms.Status, ms.Presence = str(p, "role"), "ready", "online"
 		ms.ProviderResourceID, ms.PrivateIP, ms.PublicIP = str(p, "id"), str(p, "private_ip"), str(p, "public_ip")
+		ms.AgentID = str(p, "agent_id")
 		if st.Machines == nil {
 			st.Machines = map[string]MachineState{}
 		}
@@ -251,6 +258,8 @@ func (st *State) applyMilestone(e RawEvent, m Milestone) Outcome {
 			ev.Error = c.reason()
 		}
 		return Outcome{Timeline: ev}
+	case workflows.RunPaused, workflows.RunContinued:
+		st.applyPackPause(str(p, "step"), e.At, m.Name == workflows.RunPaused)
 	}
 	ev.Title = m.Name
 	return Outcome{Timeline: ev}
@@ -278,17 +287,18 @@ func (st *State) applyActivity(e RawEvent) {
 		ph.Steps = append(ph.Steps, Step{ID: id, Title: shortActivity(e.Subject), Machine: e.Agent})
 		step = &ph.Steps[len(ph.Steps)-1]
 	}
-	step.Attempt = e.Attempt
+
+	step.Attempt = max(step.Attempt, e.Attempt)
 	switch e.Kind {
 	case "activity-scheduled":
 		step.Status = "pending"
-	case "activity-started":
+	case activityStarted:
 		step.Status = "running"
 		step.StartedAt = ptr(e.At)
 	case "activity-completed":
 		step.Status = "completed"
 		step.FinishedAt = ptr(e.At)
-	case "activity-failed", "activity-timed-out":
+	case activityFailed, activityTimedOut:
 		step.Status = "failed"
 		step.Error = e.Error
 		step.FinishedAt = ptr(e.At)

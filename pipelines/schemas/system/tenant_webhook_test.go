@@ -15,7 +15,7 @@ func TestTenantWebhook(t *testing.T) {
 	}
 	full := map[string]any{
 		"url":         "https://ci.example.com/hooks/stroppy?team=db",
-		"events":      []any{"run.started", "run.finished", "run.failed", "suite.finished"},
+		"events":      []any{"run.started", "run.finished", "run.failed"},
 		"secret":      "whsec_0123456789abcdef",
 		"enabled":     false,
 		"description": "Posts finished runs into the release dashboard.",
@@ -31,7 +31,7 @@ func TestTenantWebhook(t *testing.T) {
 				"url": "https://ci.example.com/hook", "events": []any{}, "secret": "0123456789abcdef",
 			}, Code: "MIN_ITEMS_VIOLATED", Path: "events"},
 			{Value: map[string]any{
-				"url": "https://ci.example.com/hook", "events": []any{"run.exploded"}, "secret": "0123456789abcdef",
+				"url": "https://ci.example.com/hook", "events": []any{"suite.finished"}, "secret": "0123456789abcdef",
 			}, Code: "CHOICE_NOT_ALLOWED", Path: "events[0]"},
 			{Value: map[string]any{
 				"url": "https://ci.example.com/hook", "events": []any{"run.finished"}, "secret": "short",

@@ -23,9 +23,16 @@ type Plan struct {
 	Services   []string         `json:"services"`
 	Resources  []string         `json:"resources"`
 	Links      []LinkPlan       `json:"links"`
-	Warnings   []string         `json:"warnings,omitempty"`
+	Warnings   []CPUShortfall   `json:"warnings,omitempty"`
 	ExpectedMS int64            `json:"expected_ms,omitempty"`
 	Refusals   []spec.Refusal   `json:"refusals,omitempty"`
+}
+
+type CPUShortfall struct {
+	Role        string `json:"role"`
+	Machine     string `json:"machine"`
+	ActualVCPU  int    `json:"actual_vcpu"`
+	NominalVCPU int    `json:"nominal_vcpu"`
 }
 
 type RolePlan struct {

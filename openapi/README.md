@@ -71,8 +71,7 @@ client, JSON text frames, `Authorization` via the first message.
 
 Topics: `run.overview/{id}` (full `RunOverview` per tick, closes when the run
 is terminal), `run.events/{id}`, `run.logs/{id}` (tail; `filter` = the typed
-log query params; resume by `cursor`), `run.metrics/{id}` (live samples for the
-catalog keys), `suite_run/{id}` (`SuiteRun`), `tenant.runs/{slug}` (list
+log query params; resume by `cursor`), `tenant.runs/{slug}` (list
 deltas: `{run_id, status, phase, summary}`), `agent.pty/{run_id}/{machine}`
 (half-duplex pty; `input`/`resize` from the client). Every topic is
 tenant-scoped by the token; a subscription outside the caller's tenants is

@@ -93,6 +93,7 @@
     "kind": {
       "run": "Запуск",
       "suite_run": "Матрица",
+      "matrix_run": "Запуск матрицы",
       "comparison": "Сравнение"
     },
     "scope": {

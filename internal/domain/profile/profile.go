@@ -55,9 +55,8 @@ type OnboardingPatch struct {
 
 // Notifications are the e-mail switches.
 type Notifications struct {
-	RunFinished   *bool `json:"run_finished,omitempty"`
-	RunFailed     *bool `json:"run_failed,omitempty"`
-	SuiteFinished *bool `json:"suite_finished,omitempty"`
+	RunFinished *bool `json:"run_finished,omitempty"`
+	RunFailed   *bool `json:"run_failed,omitempty"`
 }
 
 // Patch is a partial update; nil = keep.

@@ -9,80 +9,6 @@ import (
 	"time"
 )
 
-func TestE2EPortableLibrary(t *testing.T) {
-	e := e2eServer(t)
-	base, tok, testID, _ := runFixture(t, e)
-	var original struct {
-		Workload struct{ Ref struct{ ID string } }
-	}
-	e.want(e.req(http.MethodGet, base+"/tests/"+testID, nil, tok), http.StatusOK, &original)
-	var suite struct{ ID string }
-	e.want(e.req(http.MethodPost, base+"/suites", map[string]any{"name": "portable-suite", "tests": []any{map[string]any{"ref": map[string]any{"id": testID}}}, "concurrency": 1}, tok), http.StatusCreated, &suite)
-	for _, item := range []struct{ kind, id string }{{"workloads", original.Workload.Ref.ID}, {"tests", testID}, {"suites", suite.ID}} {
-		t.Run(item.kind, func(t *testing.T) {
-			path := base + "/" + item.kind
-			var clone struct{ ID, Name string }
-			e.want(e.req(http.MethodPost, path+"/"+item.id+":clone", map[string]any{"name": "portable-" + item.kind}, tok), http.StatusCreated, &clone)
-			if clone.ID == item.id || clone.Name != "portable-"+item.kind {
-				t.Fatalf("clone not independent: %+v", clone)
-			}
-			e.want(e.req(http.MethodPatch, path+"/"+clone.ID, map[string]any{"description": "roundtrip"}, tok), http.StatusOK, nil)
-			var document map[string]any
-			e.want(e.req(http.MethodGet, path+"/"+clone.ID+":export", nil, tok), http.StatusOK, &document)
-			document["metadata"].(map[string]any)["name"] = "imported-" + item.kind
-			var imported struct{ ID, Description string }
-			e.want(e.req(http.MethodPost, path+":import", document, tok), http.StatusOK, &imported)
-			if imported.ID == "" || imported.ID == clone.ID {
-				t.Fatal("import reused a distinct named object")
-			}
-			e.want(e.req(http.MethodGet, path+"/"+imported.ID, nil, tok), http.StatusOK, &imported)
-			if imported.Description != "roundtrip" {
-				t.Fatal("export/import lost metadata")
-			}
-			if item.kind != "suites" {
-				var diff struct{ Changes []any }
-				e.want(e.req(http.MethodGet, path+":diff?a="+clone.ID+"&b="+item.id, nil, tok), http.StatusOK, &diff)
-			}
-			e.want(e.req(http.MethodDelete, path+"/"+imported.ID, nil, tok), http.StatusNoContent, nil)
-			e.problem(e.req(http.MethodGet, path+"/"+imported.ID, nil, tok), http.StatusNotFound, "not_found")
-		})
-	}
-	var sr suiteRunView
-	e.want(e.req(http.MethodPost, base+"/suites/"+suite.ID+":launch", nil, tok), http.StatusCreated, &sr)
-	eventually(t, 10*time.Second, func() bool {
-		e.app.services.SuiteProj.Tick(e.ctx)
-		e.app.services.Projector.Tick(e.ctx)
-		e.want(e.req(http.MethodGet, base+"/suite-runs/"+sr.ID, nil, tok), http.StatusOK, &sr)
-		return sr.Status == "completed" && sr.Progress.Done == 1
-	})
-	var listed struct{ Data []suiteRunView }
-	e.want(e.req(http.MethodGet, base+"/suites/"+suite.ID+"/runs", nil, tok), http.StatusOK, &listed)
-	if len(listed.Data) != 1 || listed.Data[0].ID != sr.ID {
-		t.Fatal("suite history lost launched run")
-	}
-	var sh struct {
-		ID     string
-		Target struct{ Kind string }
-	}
-	e.want(e.req(http.MethodPost, base+"/suite-runs/"+sr.ID+":share", map[string]any{"scope": "overview"}, tok), http.StatusCreated, &sh)
-	e.want(e.req(http.MethodGet, base+"/shares/"+sh.ID, nil, tok), http.StatusOK, &sh)
-	if sh.Target.Kind != "suite_run" {
-		t.Fatal("wrong shared target")
-	}
-	var schedule struct {
-		ID, Name, Cron string
-		Enabled        bool
-	}
-	e.want(e.req(http.MethodPost, base+"/schedules", map[string]any{"name": "portable schedule", "target": map[string]any{"kind": "test", "id": testID}, "cron": "0 0 * * *", "enabled": false}, tok), http.StatusCreated, &schedule)
-	e.want(e.req(http.MethodPatch, base+"/schedules/"+schedule.ID, map[string]any{"name": "edited schedule", "cron": "0 1 * * *"}, tok), http.StatusOK, &schedule)
-	if schedule.Cron != "0 1 * * *" || schedule.Enabled {
-		t.Fatal("schedule patch changed enable state")
-	}
-	e.want(e.req(http.MethodPut, base+"/favorites/test/"+testID, nil, tok), http.StatusNoContent, nil)
-	e.want(e.req(http.MethodDelete, base+"/favorites/test/"+testID, nil, tok), http.StatusNoContent, nil)
-	e.want(e.req(http.MethodGet, base+"/webhooks", nil, tok), http.StatusOK, nil)
-}
-
 func TestE2EIdentityHTTP(t *testing.T) {
 	suffix := slug("identity")
 	ownerEmail := "root@example.com"
@@ -146,42 +72,50 @@ func TestE2EIdentityHTTP(t *testing.T) {
 }
 
 func TestE2ESharedMetrics(t *testing.T) {
-	e := e2eServer(t)
-	base, tok, testID, _ := runFixture(t, e)
+	e, base, tok, payload := packageFaultFixture(t)
+	const metric = "shared_fixture_value"
 	var a, b runView
-	launchWithTPS(t, e, base, testID, tok, 1111, map[string]any{}, &a)
-	launchWithTPS(t, e, base, testID, tok, 2222, map[string]any{}, &b)
-	finishRun(t, e, base, tok, a.ID)
-	finishRun(t, e, base, tok, b.ID)
+	for _, sample := range []struct {
+		receipt *runView
+		value   float64
+	}{{&a, 1111}, {&b, 2222}} {
+		e.want(e.req(http.MethodPost, base+"/runs", payload, tok), http.StatusCreated, sample.receipt)
+		requireRecoveredPackage(t, e, base, tok, sample.receipt.ID)
+		observed, ok := e.graphene.runOf(sample.receipt.ID)
+		if !ok {
+			t.Fatal("package workflow missing from Graphene")
+		}
+		loggedRun := &doorRun{id: sample.receipt.ID, namespace: observed.namespace, rec: observed.rec}
+		signals := telemetry{logsURL: victoriaLogsURL, metricsURL: victoriaMetricsURL, namespace: loggedRun.namespace, r: loggedRun}
+		signals.addPackageGauge(metric, func(time.Duration, int) float64 { return sample.value }, "service.name", "stroppy")
+		if err := signals.send(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+	}
 	var sh struct{ ID, Token string }
 	e.want(e.req(http.MethodPost, base+"/runs/"+a.ID+":share", map[string]any{"scope": "metrics"}, tok), http.StatusCreated, &sh)
-	path := "/api/v1/public/share/" + sh.Token + "/metrics"
-	var metrics struct {
-		Series []struct {
-			Key    string
-			Points [][]float64
+	path := "/api/v1/public/share/" + sh.Token + "/metrics:series?name=" + metric
+	assertSeries := func(path, token string, want float64) {
+		t.Helper()
+
+		var metrics struct {
+			Series []struct {
+				Points [][]float64
+			}
 		}
-		Errors []any
-	}
-	e.want(e.req(http.MethodGet, path, nil, ""), http.StatusOK, &metrics)
-	if len(metrics.Errors) != 0 {
-		t.Fatalf("public metrics errors: %v", metrics.Errors)
-	}
-	found := false
-	for _, s := range metrics.Series {
-		if s.Key == "tps" {
-			for _, p := range s.Points {
-				if p[1] != 1111 {
-					t.Fatal("foreign run metrics exposed")
-				}
-				found = true
+		e.want(e.req(http.MethodGet, path, nil, token), http.StatusOK, &metrics)
+		if len(metrics.Series) != 1 || len(metrics.Series[0].Points) == 0 {
+			t.Fatalf("expected a single series: %+v", metrics.Series)
+		}
+		for _, point := range metrics.Series[0].Points {
+			if len(point) != 2 || point[1] != want {
+				t.Fatalf("sample %v, want %g from this run", point, want)
 			}
 		}
 	}
-	if !found {
-		t.Fatal("public metric series missing")
-	}
-	e.problem(e.req(http.MethodGet, path+"?start=2099-01-01T00:00:00Z&end=2099-01-02T00:00:00Z", nil, ""), http.StatusUnprocessableEntity, "invalid")
+	assertSeries(base+"/runs/"+b.ID+"/metrics:series?name="+metric, tok, 2222)
+	assertSeries(path, "", 1111)
+	e.problem(e.req(http.MethodGet, path+"&start=2099-01-01T00:00:00Z&end=2099-01-02T00:00:00Z", nil, ""), http.StatusUnprocessableEntity, "invalid")
 	e.problem(e.req(http.MethodPost, "/api/v1/public/share/"+sh.Token+"/grafana-session", nil, ""), http.StatusServiceUnavailable, "unavailable")
 	e.want(e.req(http.MethodPatch, base+"/shares/"+sh.ID, map[string]any{"scope": "overview"}, tok), http.StatusOK, nil)
 	e.problem(e.req(http.MethodGet, path, nil, ""), http.StatusForbidden, "forbidden")

@@ -2,7 +2,6 @@ package api
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"strconv"
 	"strings"
@@ -16,12 +15,11 @@ import (
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/run"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/shell"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/tenant"
-	"github.com/stroppy-io/stroppy-cloud/internal/oas"
 )
 
 // Streams is the WebSocket source over the same mappers the REST
-// endpoints use: run.overview/{id}, run.events/{id}, suite_run/{id},
-// tenant.runs/{slug}, run.logs/{id}, run.metrics/{id}, and the terminal
+// endpoints use: run.overview/{id}, run.events/{id},
+// tenant.runs/{slug}, run.logs/{id}, and the terminal
 // agent.pty/{run}/{machine}.
 type Streams struct{ h *Handler }
 
@@ -150,21 +148,6 @@ func (s *Streams) snapshot(ctx context.Context, actor auth.Actor, topic string) 
 		s.h.staged(ctx, one)
 		st := one[0].Stage
 		return s.h.runOf(one[0], nil), fmt.Sprintf("%s/%s/%s/%s", r.UpdatedAt.Format("20060102150405.000"), st.Kind, st.Step, progressVersion(r)), nil
-	case "suite_run":
-		id, err := uuid.Parse(arg)
-		if err != nil {
-			return nil, "", errs.Invalid("suite run id is not a uuid").Because("suite_run_id_is_not_a_uuid")
-		}
-		sr, err := s.h.deps.Suites.Peek(ctx, id)
-		if err != nil {
-			return nil, "", err
-		}
-		if _, _, err := s.h.deps.Tenants.RoleIn(ctx, actor, sr.TenantID); err != nil {
-			return nil, "", errs.NotFound("suite run")
-		}
-		view := s.h.suiteRunOf(sr)
-		raw, _ := json.Marshal(view) //nolint:errcheck // struct
-		return view, strconv.Itoa(len(raw)) + "/" + string(sr.Status) + "/" + fmt.Sprint(view.Progress), nil
 	case "tenant.runs":
 		t, err := s.h.deps.Tenants.Get(ctx, actor, arg)
 		if err != nil {
@@ -181,20 +164,6 @@ func (s *Streams) snapshot(ctx context.Context, actor auth.Actor, topic string) 
 			version.WriteString(r.ID.String()[:8] + ":" + string(r.Status) + ":" + string(r.Phase) + ";")
 		}
 		return map[string]any{"data": out}, version.String(), nil
-	case "run.metrics":
-		r, err := s.runOf(ctx, actor, arg)
-		if err != nil {
-			return nil, "", err
-		}
-		series, failures, w, err := s.h.deps.Observe.Metrics(ctx, actor, r.TenantID, r.ID, nil, "", time.Time{}, time.Time{}, 0)
-		if err != nil {
-			return nil, "", err
-		}
-		out := &oas.RunMetrics{Window: oas.RunMetricsWindow{Start: w.Start, End: w.End}, Series: seriesOf(series), Errors: []oas.RunMetricsErrorsItem{}}
-		for _, f := range failures {
-			out.Errors = append(out.Errors, oas.RunMetricsErrorsItem{Error: oas.NewOptString(f.Error())})
-		}
-		return out, w.End.Format(time.RFC3339), nil
 	default:
 		return nil, "", errs.Invalid("unknown topic " + kind)
 	}

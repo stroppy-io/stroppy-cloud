@@ -1,4 +1,5 @@
 import { databaseKindValues, exampleUseValues } from '@api/enums'
+import type { Example } from '@api/types'
 import { z } from 'zod'
 
 export const USES = exampleUseValues
@@ -11,3 +12,12 @@ export const examplesSearchSchema = z.object({
   tenant: z.string().optional().catch(undefined),
 })
 export type ExamplesSearch = z.infer<typeof examplesSearchSchema>
+
+export function galleryRows<Row extends Pick<Example, 'db_kind' | 'use'>>(
+  rows: readonly Row[],
+  search: Pick<ExamplesSearch, 'db' | 'use'>
+): Row[] {
+  return rows.filter(
+    (row) => (!search.db || row.db_kind === search.db) && (!search.use || row.use === search.use)
+  )
+}

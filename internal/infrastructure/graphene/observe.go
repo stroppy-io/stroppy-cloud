@@ -127,13 +127,13 @@ func (c *Client) DeleteRef(ctx context.Context, ref string) error {
 // Holdings reads what the run handed to the pipeline's stand. The stand
 // records who handed each holding over, so one run's leftovers are told
 // from the next run's.
-func (c *Client) Holdings(ctx context.Context, runRef string) ([]run.Holding, error) {
-	resp, err := c.Resources.Get(ctx, connect.NewRequest(&managementv1.GetRequest{Ref: "stand/" + PipelineRun}))
+func (c *Client) Holdings(ctx context.Context, standRef, runRef string) ([]run.Holding, error) {
+	resp, err := c.Resources.Get(ctx, connect.NewRequest(&managementv1.GetRequest{Ref: standRef}))
 	if IsNotFound(err) {
 		return nil, nil
 	}
 	if err != nil {
-		return nil, fmt.Errorf("graphene: stand of %s: %w", PipelineRun, err)
+		return nil, fmt.Errorf("graphene: get %s: %w", standRef, err)
 	}
 	var state struct {
 		Holdings map[string]struct {
@@ -155,19 +155,19 @@ func (c *Client) Holdings(ctx context.Context, runRef string) ([]run.Holding, er
 	return out, nil
 }
 
-// standCommand sends a command to the stand of stroppy-run, where the
-// pipeline hands the infrastructure it keeps (standflow: extend, release).
-func (c *Client) standCommand(ctx context.Context, command string, payload map[string]any) error {
+// standCommand invokes a command on the stand that owns the holding.
+func (c *Client) standCommand(ctx context.Context, standRef, command string, payload map[string]any) error {
 	raw, _ := json.Marshal(payload) //nolint:errcheck // map
 	_, err := c.Resources.Invoke(ctx, connect.NewRequest(&managementv1.InvokeRequest{
-		Ref: "stand/" + PipelineRun, Command: command, Payload: raw,
+		Ref: standRef, Command: command, Payload: raw,
 	}))
 	return err
 }
 
 // KeepExtend moves the deadline of a holding to keep from now.
-func (c *Client) KeepExtend(ctx context.Context, held string, keep time.Duration) error {
-	if err := c.standCommand(ctx, "extend", map[string]any{"ref": held, "keep": keep.Nanoseconds()}); err != nil {
+func (c *Client) KeepExtend(ctx context.Context, standRef, held string, keep time.Duration) error {
+	payload := map[string]any{"ref": held, "keep": keep.Nanoseconds()}
+	if err := c.standCommand(ctx, standRef, "extend", payload); err != nil {
 		return fmt.Errorf("graphene: extend keep of %s: %w", held, err)
 	}
 	return nil
@@ -180,10 +180,11 @@ func (c *Client) KeepExtend(ctx context.Context, held string, keep time.Duration
 var releaseAnswer = 15 * time.Second
 
 // KeepRelease tears a holding (and its subtree) down now.
-func (c *Client) KeepRelease(ctx context.Context, held string) error {
+func (c *Client) KeepRelease(ctx context.Context, standRef, held string) error {
 	ctx, cancel := context.WithTimeout(ctx, releaseAnswer)
 	defer cancel()
-	err := c.standCommand(ctx, "release", map[string]any{"ref": held})
+
+	err := c.standCommand(ctx, standRef, "release", map[string]any{"ref": held})
 	if err == nil || IsNotFound(err) || connect.CodeOf(err) == connect.CodeDeadlineExceeded {
 		return nil
 	}

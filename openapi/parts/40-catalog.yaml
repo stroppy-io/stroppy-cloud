@@ -1,22 +1,4 @@
 paths:
-  /api/v1/catalog/databases:
-    get:
-      operationId: getCatalogDatabases
-      tags: [Catalog]
-      summary: Database kinds — versions, roles, topology templates, params schema id, protocols.
-      responses:
-        '200':
-          description: Database catalog.
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [data]
-                properties:
-                  data:
-                    type: array
-                    items: { $ref: '#/components/schemas/CatalogDatabase' }
-        default: { $ref: '#/components/responses/Problem' }
   /api/v1/catalog/providers:
     get:
       operationId: getCatalogProviders
@@ -34,20 +16,6 @@ paths:
                   data:
                     type: array
                     items: { $ref: '#/components/schemas/CatalogProvider' }
-        default: { $ref: '#/components/responses/Problem' }
-  /api/v1/catalog/stroppy:
-    get:
-      operationId: getCatalogStroppy
-      tags: [Catalog]
-      summary: Stroppy versions and per-version script catalog (steps, params).
-      parameters:
-        - { name: version, in: query, schema: { type: string }, description: Limit to one version. }
-      responses:
-        '200':
-          description: Stroppy catalog.
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/StroppyCatalog' }
         default: { $ref: '#/components/responses/Problem' }
   /api/v1/catalog/examples:
     get:
@@ -189,26 +157,6 @@ paths:
           description: Rendered text.
           content:
             text/plain: { schema: { type: string } }
-        default: { $ref: '#/components/responses/Problem' }
-  /api/v1/catalog/metrics:
-    get:
-      operationId: getCatalogMetrics
-      tags: [Catalog]
-      summary: Metric catalog — result metrics and per-kind DB metrics with descriptions.
-      parameters:
-        - { name: db_kind, in: query, schema: { $ref: '#/components/schemas/DatabaseKind' } }
-      responses:
-        '200':
-          description: Metric catalog.
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [data]
-                properties:
-                  data:
-                    type: array
-                    items: { $ref: '#/components/schemas/MetricDef' }
         default: { $ref: '#/components/responses/Problem' }
 components:
   parameters:

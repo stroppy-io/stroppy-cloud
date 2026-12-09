@@ -6,7 +6,7 @@ export interface TenantWebhook1 {
   /** Endpoint. HTTPS endpoint the event is POSTed to. */
   url: string;
   /** Events. Which events are delivered; at least one. */
-  events: Array<"run.started" | "run.stage" | "run.finished" | "run.failed" | "run.cancelled" | "suite.started" | "suite.cell_finished" | "suite.finished">;
+  events: Array<"run.started" | "run.stage" | "run.finished" | "run.failed" | "run.cancelled">;
   /** Signing secret. Shared secret for the HMAC-SHA256 signature; shown once at creation. */
   secret: string;
   /** Enabled. Deliveries are paused while this is off; the subscription is kept. */

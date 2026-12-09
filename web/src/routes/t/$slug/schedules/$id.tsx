@@ -1,4 +1,4 @@
-import { scheduleQueries } from '@api/queries/suites'
+import { scheduleQueries } from '@api/queries/schedules'
 import { SCHEDULE_TABS, ScheduleDetailPage } from '@components/schedules/ScheduleDetailPage'
 import { createFileRoute, stripSearchParams } from '@tanstack/react-router'
 import { z } from 'zod'

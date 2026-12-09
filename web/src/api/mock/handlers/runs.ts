@@ -1,4 +1,4 @@
-import type { Comparison, LaunchOverrides, LibraryRun, RunMetrics, Share } from '@api/types'
+import type { Comparison, LibraryRun, RunMetrics, Share } from '@api/types'
 import { noContent, notFound, problem, route } from '../router'
 import { launchFromTest } from '../run-factory'
 import { sortRuns } from '../run-sort'
@@ -12,6 +12,8 @@ function filterRuns(runs: LibraryRun[], q: URLSearchParams, favorites: Set<strin
   const provider = multi(q, 'provider_profile')
   const trigger = multi(q, 'trigger')
   const testId = q.get('test_id')
+  const packTest = q.get('pack_test')
+  const createdBefore = q.get('created_before')
   const suiteRunId = q.get('suite_run_id')
   const author = q.get('author')
   const labels = q.get('labels')
@@ -26,6 +28,8 @@ function filterRuns(runs: LibraryRun[], q: URLSearchParams, favorites: Set<strin
     if (provider.length && !provider.includes(r.snapshot.provider_profile.id)) return false
     if (trigger.length && !trigger.includes(r.trigger)) return false
     if (testId && r.test_ref.id !== testId) return false
+    if (packTest && r.pack?.test !== packTest) return false
+    if (createdBefore && Date.parse(r.created_at) >= Date.parse(createdBefore)) return false
     if (suiteRunId && r.trigger_ref?.suite_run_id !== suiteRunId) return false
     if (q.get('standalone') === 'true' && r.trigger_ref?.suite_run_id) return false
     if (author && r.author.id !== author && r.author.display_name !== author) return false
@@ -388,12 +392,6 @@ function metricsFor(
   }
 }
 
-route('GET', '/api/v1/t/:slug/runs/:id/metrics', ({ store, params, query }) => {
-  const { run, live } = getRun(store, params.slug, params.id)
-  if (!run || !live) return notFound('run')
-  return { json: metricsFor(live, query, store) }
-})
-
 route('POST', '/api/v1/t/:slug/runs/:id/metrics:raw', ({ store, params, body }) => {
   const { run, live } = getRun(store, params.slug, params.id)
   if (!run || !live) return notFound('run')
@@ -413,7 +411,19 @@ route('POST', '/api/v1/t/:slug/runs/:id/metrics:raw', ({ store, params, body }) 
     })
   const key = Object.keys(live.metrics).find((k) => b.query.includes(k)) ?? 'tps'
   const q = new URLSearchParams({ keys: key, start: b.start, end: b.end })
-  return { json: metricsFor(live, q, store) }
+  const { series } = metricsFor(live, q, store)
+  return {
+    json: {
+      status: 'success',
+      data: {
+        resultType: 'matrix',
+        result: series.map((row) => ({
+          metric: { __name__: row.key, ...(row.machine ? { machine: row.machine } : {}) },
+          values: row.points.map(([ms, value]) => [ms / 1000, String(value)]),
+        })),
+      },
+    },
+  }
 })
 
 route('POST', '/api/v1/t/:slug/runs/:id/grafana-session', ({ store, params }) => {
@@ -557,110 +567,6 @@ route('POST', '/api/v1/t/:slug/runs/:id:keep-release', ({ store, params }) => {
   run.stand_kept = false
   run.keep_until = null
   return { json: run }
-})
-
-route('POST', '/api/v1/t/:slug/runs/:id:rerun', ({ store, params, body }) => {
-  const { t, run } = getRun(store, params.slug, params.id)
-  if (!t || !run) return notFound('run')
-  const overrides = (body ?? {}) as LaunchOverrides & { resume?: boolean }
-  const test = t.tests.find((x) => x.id === run.test_ref.id)
-  const snapshotTest: Test = test ?? {
-    id: run.test_ref.id,
-    name: run.test_ref.name ?? run.name,
-    author: run.author,
-    created_at: run.created_at,
-    updated_at: run.created_at,
-    status: 'ready',
-    sizes: run.snapshot.sizes,
-    provider_profile_id: run.snapshot.provider_profile.id,
-    rating: run.rating,
-    database: { inline: run.snapshot.database },
-    workload: { inline: run.snapshot.workload },
-  }
-  const newRun = launchFromTest(
-    store,
-    params.slug,
-    t,
-    {
-      ...snapshotTest,
-      sizes: run.snapshot.sizes,
-      provider_profile_id: run.snapshot.provider_profile.id,
-    },
-    {
-      ...overrides,
-      name:
-        overrides.name ??
-        `${run.name.replace(/ #\d+$/, '')} #${t.runs.filter((r) => r.test_ref.id === run.test_ref.id).length + 1}`,
-    },
-    'manual',
-    { parent_run_id: run.id }
-  )
-  if (overrides.resume && !run.stand_kept)
-    newRun.notes = `Resume requested but the stand of ${run.name} is gone — degraded to a full rerun.`
-  return { status: 201, json: newRun }
-})
-
-route('POST', '/api/v1/t/:slug/runs/:id:save-as-test', ({ store, params, body }) => {
-  const { t, run } = getRun(store, params.slug, params.id)
-  if (!t || !run) return notFound('run')
-  const b = body as { name: string; save_database_as?: string; save_workload_as?: string }
-  if (!b?.name?.trim())
-    return problem(400, 'validation_failed', 'name required', {
-      validation: {
-        errors: [
-          { path: 'name', code: 'REQUIRED', severity: 'ERROR', message: 'Give the test a name' },
-        ],
-      },
-    })
-  const now = iso()
-  const author = { id: store.me.id, display_name: store.me.display_name }
-  let database: Test['database'] = { inline: run.snapshot.database }
-  let workload: Test['workload'] = { inline: run.snapshot.workload }
-  if (b.save_database_as) {
-    const d = {
-      id: uuid(),
-      name: b.save_database_as,
-      author,
-      created_at: now,
-      updated_at: now,
-      ...run.snapshot.database,
-      topology_preview: {
-        node_count: run.summary?.node_count,
-        nodes: [],
-      },
-    }
-    t.databases.unshift(d)
-    database = { ref: { id: d.id, name: d.name } }
-  }
-  if (b.save_workload_as) {
-    const w = {
-      id: uuid(),
-      name: b.save_workload_as,
-      author,
-      created_at: now,
-      updated_at: now,
-      ...run.snapshot.workload,
-    }
-    t.workloads.unshift(w)
-    workload = { ref: { id: w.id, name: w.name } }
-  }
-  const test: Test = {
-    id: uuid(),
-    name: b.name.trim(),
-    author,
-    created_at: now,
-    updated_at: now,
-    status: 'ready',
-    database,
-    workload,
-    sizes: run.snapshot.sizes,
-    provider_profile_id: run.snapshot.provider_profile.id,
-    keep: run.snapshot.keep,
-    rating: run.rating,
-    validation: { fits: true },
-  }
-  t.tests.unshift(test)
-  return { status: 201, json: test }
 })
 
 export function createShare(

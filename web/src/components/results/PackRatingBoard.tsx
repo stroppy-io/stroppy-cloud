@@ -1,8 +1,9 @@
 import { api, unwrap } from '@api/client'
 import { keys } from '@api/queries/keys'
 import { packQueries } from '@api/queries/packs'
-import type { Paths } from '@api/types'
+import { readTenantPackRating, type TenantPackRatingQuery } from '@api/queries/results'
 import { ErrorState } from '@app/ErrorState'
+import { CompareSelectionButton } from '@components/CompareSelectionButton'
 import { col } from '@components/DataTable/columns'
 import { DataTable, type DataTableColumn } from '@components/DataTable/DataTable'
 import {
@@ -17,13 +18,12 @@ import {
   Text,
 } from '@grafana/ui'
 import { formatMetric, shortId } from '@helpers/format'
-import { useInfiniteQuery, useQueries, useQuery } from '@tanstack/react-query'
-import { useMemo } from 'react'
+import { usePackDictionaries } from '@hooks/usePackDictionaries'
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
+import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { type PackRatingEntry, packRatingTables } from './pack-rating-model'
 import type { RatingSearch } from './RatingPage'
-
-type Query = Paths['/api/v1/t/{slug}/packs/rating']['get']['parameters']['query']
 
 export function PackRatingBoard({
   slug,
@@ -36,7 +36,7 @@ export function PackRatingBoard({
   onSearchChange: (next: Partial<RatingSearch>) => void
   globalEnabled: boolean
 }) {
-  const { t, i18n } = useTranslation()
+  const { t } = useTranslation()
   const global = search.packScope === 'global' && globalEnabled
   const packs = useQuery(packQueries.list(slug))
   const options = (packs.data?.data ?? [])
@@ -47,7 +47,12 @@ export function PackRatingBoard({
     })
   const selected = options.find((pack) => pack.value === search.pack)
   const [owner = '', name = ''] = selected?.value.split('/') ?? []
-  const params: Query = { owner, name, period: search.period, origin: search.packOrigin }
+  const params: TenantPackRatingQuery = {
+    owner,
+    name,
+    period: search.period,
+    origin: search.packOrigin,
+  }
   const rating = useInfiniteQuery({
     queryKey: [...keys.t(slug), 'packs', 'rating', global, params],
     enabled: !!selected,
@@ -61,12 +66,7 @@ export function PackRatingBoard({
               signal,
             })
           )
-        : unwrap(
-            api.GET('/api/v1/t/{slug}/packs/rating', {
-              params: { path: { slug }, query: { ...params, cursor } },
-              signal,
-            })
-          )
+        : readTenantPackRating(slug, { ...params, cursor }, signal)
     },
     getNextPageParam: (page) => page.meta.next_cursor ?? undefined,
   })
@@ -74,14 +74,10 @@ export function PackRatingBoard({
   const tables = packRatingTables(rows)
   // A row names its release as `owner/name@version`; the release carries
   // the titles of its tests, ranks and inputs.
-  const addresses = [...new Set(rows.map((row) => row.pack))]
-  const dictionaries = useQueries({
-    queries: addresses.map((address) => {
-      const [owner = '', name = '', version = ''] = address.split(/[/@]/)
-      return packQueries.texts(slug, owner, name, version, i18n.language)
-    }),
-    combine: (results) => new Map(results.map((result, i) => [addresses[i], result.data])),
-  })
+  const dictionaries = usePackDictionaries(
+    slug,
+    rows.map((row) => row.pack)
+  )
   const columns = useMemo<DataTableColumn<PackRatingEntry>[]>(
     () => [
       col.custom<PackRatingEntry>({
@@ -192,6 +188,7 @@ export function PackRatingBoard({
           rows={rows}
           columns={columns}
           texts={dictionaries.get(rows[0].pack)}
+          compareSlug={global ? undefined : slug}
         />
       ))}
       {rating.hasNextPage ? (
@@ -214,13 +211,16 @@ function RatingTable({
   rows,
   columns,
   texts,
+  compareSlug,
 }: {
   head: PackRatingEntry
   rows: PackRatingEntry[]
   columns: DataTableColumn<PackRatingEntry>[]
   texts: ReadonlyMap<string, string> | undefined
+  compareSlug?: string
 }) {
   const { t } = useTranslation()
+  const [selected, setSelected] = useState<Record<string, boolean>>({})
   const title = (key: string) => texts?.get(key) ?? key
   const shared = { ...head.labels, ...head.compare, ...head.partition }
   // The result column is named after the measure the rank compares.
@@ -247,7 +247,23 @@ function RatingTable({
           />
         ))}
       </Stack>
-      <DataTable columns={titled} data={rows} getRowId={(row) => `${row.pack}/${row.run_id}`} />
+      <DataTable
+        columns={titled}
+        data={rows}
+        getRowId={(row) => row.pack}
+        selected={compareSlug === undefined ? undefined : selected}
+        onSelectedChange={compareSlug === undefined ? undefined : setSelected}
+        bulkActions={
+          compareSlug === undefined
+            ? undefined
+            : (versions) => (
+                <CompareSelectionButton
+                  slug={compareSlug}
+                  ids={rows.filter((row) => versions.includes(row.pack)).map((row) => row.run_id)}
+                />
+              )
+        }
+      />
     </section>
   )
 }

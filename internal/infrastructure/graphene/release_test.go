@@ -32,11 +32,11 @@ func TestKeepReleaseUnderWayIsAccepted(t *testing.T) {
 	t.Cleanup(func() { releaseAnswer = prev })
 
 	c := &Client{Resources: slowStand{}}
-	if err := c.KeepRelease(context.Background(), "k8s.vpc/net"); err != nil {
+	if err := c.KeepRelease(context.Background(), "stand/"+PipelineRun, "k8s.vpc/net"); err != nil {
 		t.Fatalf("a release still deleting the stand is under way: %v", err)
 	}
 	c = &Client{Resources: slowStand{err: connect.NewError(connect.CodeUnavailable, errors.New("door down"))}}
-	if err := c.KeepRelease(context.Background(), "k8s.vpc/net"); err == nil {
+	if err := c.KeepRelease(context.Background(), "stand/"+PipelineRun, "k8s.vpc/net"); err == nil {
 		t.Fatal("an unreachable stand must fail the release")
 	}
 }

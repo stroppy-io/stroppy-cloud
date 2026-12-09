@@ -65,6 +65,12 @@ func runTraceOf(trace observe.RunTrace) *oas.RunTrace {
 				Attributes: source.Attributes, Events: events, Failed: source.Failed,
 				ParentID: oas.NewOptString(source.ParentID), Kind: oas.NewOptString(source.Kind),
 			}
+			if location := source.Source; location.Valid() {
+				wire.SourcePosition.SetTo(oas.TraceSourcePosition{
+					File: location.File, Line: location.Line, Column: location.Column,
+				})
+			}
+
 			row.Spans = append(row.Spans, wire)
 		}
 

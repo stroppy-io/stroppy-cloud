@@ -5,12 +5,15 @@ import {
   packCell,
   packColumnMeasures,
   packMeasureTitle,
+  packRowBatches,
   packRowCells,
   packRowColumns,
   packRowKeys,
   packRowsOf,
   packRowTitle,
+  packRunColumnKeys,
   packTestKey,
+  packTile,
 } from './pack-rows'
 
 type Widget = Schemas['PackWidget']
@@ -53,6 +56,16 @@ const s3: Widget = {
 }
 
 describe('mixed package rows', () => {
+  it('only shows the columns the selected run declares in its comparison header', () => {
+    const rows = packRowsOf({
+      pages: { postgres: { texts: {}, widget: postgres }, s3: { texts: {}, widget: s3 } },
+      runs: { a: { test: 'postgres', locals: {} }, b: { test: 's3', locals: {} } },
+    })
+    expect(packRunColumnKeys(rows, 'b')).toEqual(['server', 'result'])
+    expect(packRunColumnKeys(rows, 'a')).toEqual(['subject', 'workload', 'result'])
+    expect(packRunColumnKeys(rows, 'missing')).toEqual([])
+  })
+
   it('shares a column key without sharing its widget or data source', () => {
     const pgCells = packRowCells(postgres)
     const s3Cells = packRowCells(s3)
@@ -90,7 +103,42 @@ describe('mixed package rows', () => {
   })
 })
 
+describe('dashboard tile declarations', () => {
+  it('uses the entire tile with the tile render path, not a column from the row', () => {
+    const widget: Widget = { kind: 'grid', children: [stat('latency'), stat('errors')] }
+    expect(packTile({ widget, texts: {} })).toEqual({ widget, path: 'tile' })
+    expect(packTile({ texts: {} })).toBeUndefined()
+  })
+})
+
 describe('pack rows of the run table', () => {
+  it.each([
+    [0, []],
+    [100, [100]],
+    [101, [100, 1]],
+    [200, [100, 100]],
+  ] as const)('batches %i visible runs at the render endpoint limit', (count, sizes) => {
+    const ids = Array.from({ length: count }, (_, i) => String(i))
+    const batches = packRowBatches(ids)
+    expect(batches.map((batch) => batch.length)).toEqual(sizes)
+    expect(batches.flat()).toEqual(ids)
+  })
+
+  it('unions declared columns and run data across the decoded batches', () => {
+    const first = { test: 'a/x', locals: {} }
+    const later = { test: 'a/y', locals: {} }
+    const rows = packRowsOf(
+      { pages: { 'a/x': page(cell('result', stat())) }, runs: { first } },
+      undefined,
+      { pages: { 'a/y': page(cell('unshared', stat())) }, runs: { later } }
+    )
+    expect(packRowKeys(rows)).toEqual(['result', 'unshared'])
+    expect([...rows.runs]).toEqual([
+      ['first', first],
+      ['later', later],
+    ])
+  })
+
   it('reads nothing from no set', () => {
     const rows = packRowsOf(undefined)
     expect(packRowKeys(rows)).toEqual([])

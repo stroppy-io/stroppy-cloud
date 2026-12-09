@@ -1,0 +1,689 @@
+{
+  "cloudberry/pg/execute_sql": [
+    "stroppy/execute-sql@v0/execute_sql_cloudberry"
+  ],
+  "cloudberry/pg/simple": [
+    "stroppy/simple@v0/simple_cloudberry"
+  ],
+  "cloudberry/pg/tpcds": [
+    "stroppy/postgres-tpcds@v0/tpcds_cloudberry"
+  ],
+  "cloudberry/pg/tpch/tx": [
+    "stroppy/postgres-tpch@v0/tpch_cloudberry"
+  ],
+  "cockroach/cockroach/baseline": [
+    "stroppy/baseline@v0/baseline_cockroach"
+  ],
+  "cockroach/cockroach/execute_sql": [
+    "stroppy/execute-sql@v0/execute_sql_cockroach"
+  ],
+  "cockroach/cockroach/simple": [
+    "stroppy/simple@v0/simple_cockroach"
+  ],
+  "cockroach/cockroach/tpcb/procs": [
+    "stroppy/postgres-tpcb@v0/tpcb_procs_cockroach"
+  ],
+  "cockroach/cockroach/tpcb/tx": [
+    "stroppy/postgres-tpcb@v0/tpcb_cockroach"
+  ],
+  "cockroach/cockroach/tpcc/procs": [
+    "stroppy/tpcc-procs@v0/tpcc_procs_cockroach"
+  ],
+  "cockroach/cockroach/tpcc/tx": [
+    "stroppy/postgres-tpcc@v0/tpcc_cockroach"
+  ],
+  "cockroach/cockroach/tpch/tx": [
+    "stroppy/postgres-tpch@v0/tpch_cockroach",
+    "stroppy/postgres-tpch@v0/tpch_full_cockroach",
+    "stroppy/postgres-tpch@v0/tpch_power_cockroach",
+    "stroppy/postgres-tpch@v0/tpch_throughput_cockroach"
+  ],
+  "custom/cockroach/baseline": [
+    "stroppy/custom@v0/baseline_cockroach"
+  ],
+  "custom/cockroach/execute_sql": [
+    "stroppy/custom@v0/execute_sql_cockroach"
+  ],
+  "custom/cockroach/simple": [
+    "stroppy/custom@v0/simple_cockroach"
+  ],
+  "custom/cockroach/tpcb/procs": [
+    "stroppy/custom@v0/tpcb_procs_cockroach"
+  ],
+  "custom/cockroach/tpcb/tx": [
+    "stroppy/custom@v0/tpcb_cockroach"
+  ],
+  "custom/cockroach/tpcc/procs": [
+    "stroppy/custom@v0/tpcc_procs_cockroach"
+  ],
+  "custom/cockroach/tpcc/tx": [
+    "stroppy/custom@v0/tpcc_cockroach"
+  ],
+  "custom/cockroach/tpch/tx": [
+    "stroppy/custom@v0/tpch_cockroach"
+  ],
+  "custom/mysql/banking": [
+    "stroppy/custom@v0/banking_mysql"
+  ],
+  "custom/mysql/baseline": [
+    "stroppy/custom@v0/baseline_mysql"
+  ],
+  "custom/mysql/execute_sql": [
+    "stroppy/custom@v0/execute_sql_mysql"
+  ],
+  "custom/mysql/simple": [
+    "stroppy/custom@v0/simple_mysql"
+  ],
+  "custom/mysql/tpcb/procs": [
+    "stroppy/custom@v0/tpcb_procs_mysql"
+  ],
+  "custom/mysql/tpcb/tx": [
+    "stroppy/custom@v0/tpcb_mysql"
+  ],
+  "custom/mysql/tpcc/procs": [
+    "stroppy/custom@v0/tpcc_procs_mysql"
+  ],
+  "custom/mysql/tpcc/tx": [
+    "stroppy/custom@v0/tpcc_mysql"
+  ],
+  "custom/mysql/tpcds": [
+    "stroppy/custom@v0/tpcds_mysql"
+  ],
+  "custom/mysql/tpch/tx": [
+    "stroppy/custom@v0/tpch_mysql"
+  ],
+  "custom/pg/banking": [
+    "stroppy/custom@v0/banking_pg"
+  ],
+  "custom/pg/banking/inject": [
+    "stroppy/custom@v0/banking_inject_pg"
+  ],
+  "custom/pg/baseline": [
+    "stroppy/custom@v0/baseline_pg"
+  ],
+  "custom/pg/execute_sql": [
+    "stroppy/custom@v0/execute_sql_pg"
+  ],
+  "custom/pg/simple": [
+    "stroppy/custom@v0/simple_pg"
+  ],
+  "custom/pg/tpcb/procs": [
+    "stroppy/custom@v0/tpcb_procs_pg"
+  ],
+  "custom/pg/tpcb/tx": [
+    "stroppy/custom@v0/tpcb_pg"
+  ],
+  "custom/pg/tpcc/procs": [
+    "stroppy/custom@v0/tpcc_procs_pg"
+  ],
+  "custom/pg/tpcc/tx": [
+    "stroppy/custom@v0/tpcc_pg"
+  ],
+  "custom/pg/tpcds": [
+    "stroppy/custom@v0/tpcds_pg"
+  ],
+  "custom/pg/tpch/tx": [
+    "stroppy/custom@v0/tpch_pg"
+  ],
+  "custom/picodata/banking": [
+    "stroppy/custom@v0/banking_picodata"
+  ],
+  "custom/picodata/baseline": [
+    "stroppy/custom@v0/baseline_picodata"
+  ],
+  "custom/picodata/execute_sql": [
+    "stroppy/custom@v0/execute_sql_picodata"
+  ],
+  "custom/picodata/simple": [
+    "stroppy/custom@v0/simple_picodata"
+  ],
+  "custom/picodata/tpcb/tx": [
+    "stroppy/custom@v0/tpcb_picodata"
+  ],
+  "custom/picodata/tpcc/tx": [
+    "stroppy/custom@v0/tpcc_picodata"
+  ],
+  "custom/picodata/tpcds": [
+    "stroppy/custom@v0/tpcds_picodata"
+  ],
+  "custom/picodata/tpch/tx": [
+    "stroppy/custom@v0/tpch_picodata"
+  ],
+  "custom/ydb_grpc/banking": [
+    "stroppy/custom@v0/banking_ydb_grpc"
+  ],
+  "custom/ydb_grpc/baseline": [
+    "stroppy/custom@v0/baseline_ydb_grpc"
+  ],
+  "custom/ydb_grpc/execute_sql": [
+    "stroppy/custom@v0/execute_sql_ydb_grpc"
+  ],
+  "custom/ydb_grpc/simple": [
+    "stroppy/custom@v0/simple_ydb_grpc"
+  ],
+  "custom/ydb_grpc/tpcb/tx": [
+    "stroppy/custom@v0/tpcb_ydb_grpc"
+  ],
+  "custom/ydb_grpc/tpcc/tx": [
+    "stroppy/custom@v0/tpcc_ydb_grpc"
+  ],
+  "custom/ydb_grpc/tpcds": [
+    "stroppy/custom@v0/tpcds_ydb_grpc"
+  ],
+  "custom/ydb_grpc/tpch/tx": [
+    "stroppy/custom@v0/tpch_ydb_grpc"
+  ],
+  "custom/ydb_grpcs/banking": [
+    "stroppy/custom@v0/banking_ydb_grpcs"
+  ],
+  "custom/ydb_grpcs/baseline": [
+    "stroppy/custom@v0/baseline_ydb_grpcs"
+  ],
+  "custom/ydb_grpcs/execute_sql": [
+    "stroppy/custom@v0/execute_sql_ydb_grpcs"
+  ],
+  "custom/ydb_grpcs/simple": [
+    "stroppy/custom@v0/simple_ydb_grpcs"
+  ],
+  "custom/ydb_grpcs/tpcb/tx": [
+    "stroppy/custom@v0/tpcb_ydb_grpcs"
+  ],
+  "custom/ydb_grpcs/tpcc/tx": [
+    "stroppy/custom@v0/tpcc_ydb_grpcs"
+  ],
+  "custom/ydb_grpcs/tpcds": [
+    "stroppy/custom@v0/tpcds_ydb_grpcs"
+  ],
+  "custom/ydb_grpcs/tpch/tx": [
+    "stroppy/custom@v0/tpch_ydb_grpcs"
+  ],
+  "external/cockroach/baseline": [
+    "stroppy/external@v0/baseline_cockroach"
+  ],
+  "external/cockroach/execute_sql": [
+    "stroppy/external@v0/execute_sql_cockroach"
+  ],
+  "external/cockroach/simple": [
+    "stroppy/external@v0/simple_cockroach"
+  ],
+  "external/cockroach/tpcb/procs": [
+    "stroppy/external@v0/tpcb_procs_cockroach"
+  ],
+  "external/cockroach/tpcb/tx": [
+    "stroppy/external@v0/tpcb_cockroach"
+  ],
+  "external/cockroach/tpcc/procs": [
+    "stroppy/external@v0/tpcc_procs_cockroach"
+  ],
+  "external/cockroach/tpcc/tx": [
+    "stroppy/external@v0/tpcc_cockroach"
+  ],
+  "external/cockroach/tpch/tx": [
+    "stroppy/external@v0/tpch_cockroach"
+  ],
+  "external/mysql/banking": [
+    "stroppy/external@v0/banking_mysql"
+  ],
+  "external/mysql/baseline": [
+    "stroppy/external@v0/baseline_mysql"
+  ],
+  "external/mysql/execute_sql": [
+    "stroppy/external@v0/execute_sql_mysql"
+  ],
+  "external/mysql/simple": [
+    "stroppy/external@v0/simple_mysql"
+  ],
+  "external/mysql/tpcb/procs": [
+    "stroppy/external@v0/tpcb_procs_mysql"
+  ],
+  "external/mysql/tpcb/tx": [
+    "stroppy/external@v0/tpcb_mysql"
+  ],
+  "external/mysql/tpcc/procs": [
+    "stroppy/external@v0/tpcc_procs_mysql"
+  ],
+  "external/mysql/tpcc/tx": [
+    "stroppy/external@v0/tpcc_mysql"
+  ],
+  "external/mysql/tpcds": [
+    "stroppy/external@v0/tpcds_mysql"
+  ],
+  "external/mysql/tpch/tx": [
+    "stroppy/external@v0/tpch_mysql"
+  ],
+  "external/pg/banking": [
+    "stroppy/external@v0/banking_pg"
+  ],
+  "external/pg/banking/inject": [
+    "stroppy/external@v0/banking_inject_pg"
+  ],
+  "external/pg/baseline": [
+    "stroppy/external@v0/baseline_pg"
+  ],
+  "external/pg/execute_sql": [
+    "stroppy/external@v0/execute_sql_pg"
+  ],
+  "external/pg/simple": [
+    "stroppy/external@v0/simple_pg"
+  ],
+  "external/pg/tpcb/procs": [
+    "stroppy/external@v0/tpcb_procs_pg"
+  ],
+  "external/pg/tpcb/tx": [
+    "stroppy/external@v0/tpcb_pg"
+  ],
+  "external/pg/tpcc/procs": [
+    "stroppy/external@v0/tpcc_procs_pg"
+  ],
+  "external/pg/tpcc/tx": [
+    "stroppy/external@v0/tpcc_pg"
+  ],
+  "external/pg/tpcds": [
+    "stroppy/external@v0/tpcds_pg"
+  ],
+  "external/pg/tpch/tx": [
+    "stroppy/external@v0/tpch_pg"
+  ],
+  "external/picodata/banking": [
+    "stroppy/external@v0/banking_picodata"
+  ],
+  "external/picodata/baseline": [
+    "stroppy/external@v0/baseline_picodata"
+  ],
+  "external/picodata/execute_sql": [
+    "stroppy/external@v0/execute_sql_picodata"
+  ],
+  "external/picodata/simple": [
+    "stroppy/external@v0/simple_picodata"
+  ],
+  "external/picodata/tpcb/tx": [
+    "stroppy/external@v0/tpcb_picodata"
+  ],
+  "external/picodata/tpcc/tx": [
+    "stroppy/external@v0/tpcc_picodata"
+  ],
+  "external/picodata/tpcds": [
+    "stroppy/external@v0/tpcds_picodata"
+  ],
+  "external/picodata/tpch/tx": [
+    "stroppy/external@v0/tpch_picodata"
+  ],
+  "external/ydb_grpc/banking": [
+    "stroppy/external@v0/banking_ydb_grpc"
+  ],
+  "external/ydb_grpc/baseline": [
+    "stroppy/external@v0/baseline_ydb_grpc"
+  ],
+  "external/ydb_grpc/execute_sql": [
+    "stroppy/external@v0/execute_sql_ydb_grpc"
+  ],
+  "external/ydb_grpc/simple": [
+    "stroppy/external@v0/simple_ydb_grpc"
+  ],
+  "external/ydb_grpc/tpcb/tx": [
+    "stroppy/external@v0/tpcb_ydb_grpc"
+  ],
+  "external/ydb_grpc/tpcc/tx": [
+    "stroppy/external@v0/tpcc_ydb_grpc"
+  ],
+  "external/ydb_grpc/tpcds": [
+    "stroppy/external@v0/tpcds_ydb_grpc"
+  ],
+  "external/ydb_grpc/tpch/tx": [
+    "stroppy/external@v0/tpch_ydb_grpc"
+  ],
+  "external/ydb_grpcs/banking": [
+    "stroppy/external@v0/banking_ydb_grpcs"
+  ],
+  "external/ydb_grpcs/baseline": [
+    "stroppy/external@v0/baseline_ydb_grpcs"
+  ],
+  "external/ydb_grpcs/execute_sql": [
+    "stroppy/external@v0/execute_sql_ydb_grpcs"
+  ],
+  "external/ydb_grpcs/simple": [
+    "stroppy/external@v0/simple_ydb_grpcs"
+  ],
+  "external/ydb_grpcs/tpcb/tx": [
+    "stroppy/external@v0/tpcb_ydb_grpcs"
+  ],
+  "external/ydb_grpcs/tpcc/tx": [
+    "stroppy/external@v0/tpcc_ydb_grpcs"
+  ],
+  "external/ydb_grpcs/tpcds": [
+    "stroppy/external@v0/tpcds_ydb_grpcs"
+  ],
+  "external/ydb_grpcs/tpch/tx": [
+    "stroppy/external@v0/tpch_ydb_grpcs"
+  ],
+  "greengage/pg/execute_sql": [
+    "stroppy/execute-sql@v0/execute_sql_greengage"
+  ],
+  "greengage/pg/simple": [
+    "stroppy/simple@v0/simple_greengage"
+  ],
+  "greengage/pg/tpcds": [
+    "stroppy/postgres-tpcds@v0/tpcds_greengage"
+  ],
+  "greengage/pg/tpch/tx": [
+    "stroppy/postgres-tpch@v0/tpch_greengage"
+  ],
+  "greenplum/pg/execute_sql": [
+    "stroppy/execute-sql@v0/execute_sql_greenplum"
+  ],
+  "greenplum/pg/simple": [
+    "stroppy/simple@v0/simple_greenplum"
+  ],
+  "greenplum/pg/tpcds": [
+    "stroppy/postgres-tpcds@v0/tpcds_greenplum"
+  ],
+  "greenplum/pg/tpch/tx": [
+    "stroppy/postgres-tpch@v0/tpch_greenplum"
+  ],
+  "mariadb/mysql/banking": [
+    "stroppy/banking@v0/banking_mariadb"
+  ],
+  "mariadb/mysql/baseline": [
+    "stroppy/baseline@v0/baseline_mariadb"
+  ],
+  "mariadb/mysql/execute_sql": [
+    "stroppy/execute-sql@v0/execute_sql_mariadb"
+  ],
+  "mariadb/mysql/simple": [
+    "stroppy/simple@v0/simple_mariadb"
+  ],
+  "mariadb/mysql/tpcb/procs": [
+    "stroppy/postgres-tpcb@v0/tpcb_procs_mariadb"
+  ],
+  "mariadb/mysql/tpcb/tx": [
+    "stroppy/postgres-tpcb@v0/tpcb_mariadb"
+  ],
+  "mariadb/mysql/tpcc/procs": [
+    "stroppy/tpcc-procs@v0/tpcc_procs_mariadb"
+  ],
+  "mariadb/mysql/tpcc/tx": [
+    "stroppy/postgres-tpcc@v0/tpcc_mariadb"
+  ],
+  "mariadb/mysql/tpcds": [
+    "stroppy/postgres-tpcds@v0/tpcds_benchmark_mariadb",
+    "stroppy/postgres-tpcds@v0/tpcds_mariadb",
+    "stroppy/postgres-tpcds@v0/tpcds_queries_mariadb"
+  ],
+  "mariadb/mysql/tpch/tx": [
+    "stroppy/postgres-tpch@v0/tpch_full_mariadb",
+    "stroppy/postgres-tpch@v0/tpch_mariadb",
+    "stroppy/postgres-tpch@v0/tpch_power_mariadb",
+    "stroppy/postgres-tpch@v0/tpch_throughput_mariadb"
+  ],
+  "mysql/mysql/banking": [
+    "stroppy/banking@v0/banking_mysql"
+  ],
+  "mysql/mysql/baseline": [
+    "stroppy/baseline@v0/baseline_mysql"
+  ],
+  "mysql/mysql/execute_sql": [
+    "stroppy/execute-sql@v0/execute_sql_mysql"
+  ],
+  "mysql/mysql/simple": [
+    "stroppy/simple@v0/simple_mysql"
+  ],
+  "mysql/mysql/tpcb/procs": [
+    "stroppy/postgres-tpcb@v0/tpcb_procs_mysql"
+  ],
+  "mysql/mysql/tpcb/tx": [
+    "stroppy/postgres-tpcb@v0/tpcb_mysql"
+  ],
+  "mysql/mysql/tpcc/procs": [
+    "stroppy/tpcc-procs@v0/tpcc_procs_mysql"
+  ],
+  "mysql/mysql/tpcc/tx": [
+    "stroppy/postgres-tpcc@v0/tpcc_mysql"
+  ],
+  "mysql/mysql/tpcds": [
+    "stroppy/postgres-tpcds@v0/tpcds_benchmark_mysql",
+    "stroppy/postgres-tpcds@v0/tpcds_mysql",
+    "stroppy/postgres-tpcds@v0/tpcds_queries_mysql"
+  ],
+  "mysql/mysql/tpch/tx": [
+    "stroppy/postgres-tpch@v0/tpch_full_mysql",
+    "stroppy/postgres-tpch@v0/tpch_mysql",
+    "stroppy/postgres-tpch@v0/tpch_power_mysql",
+    "stroppy/postgres-tpch@v0/tpch_throughput_mysql"
+  ],
+  "noop/noop/banking": [
+    "stroppy/noop@v0/banking"
+  ],
+  "noop/noop/banking/inject": [
+    "stroppy/noop@v0/banking_inject"
+  ],
+  "noop/noop/baseline": [
+    "stroppy/noop@v0/baseline"
+  ],
+  "noop/noop/execute_sql": [
+    "stroppy/noop@v0/execute_sql"
+  ],
+  "noop/noop/simple": [
+    "stroppy/noop@v0/simple"
+  ],
+  "noop/noop/tpcb/procs": [
+    "stroppy/noop@v0/tpcb_procs"
+  ],
+  "noop/noop/tpcb/tx": [
+    "stroppy/noop@v0/tpcb"
+  ],
+  "noop/noop/tpcc/procs": [
+    "stroppy/noop@v0/tpcc_procs"
+  ],
+  "noop/noop/tpcc/tx": [
+    "stroppy/noop@v0/tpcc"
+  ],
+  "noop/noop/tpcds": [
+    "stroppy/noop@v0/tpcds"
+  ],
+  "noop/noop/tpch/tx": [
+    "stroppy/noop@v0/tpch"
+  ],
+  "opengpdb/pg/execute_sql": [
+    "stroppy/execute-sql@v0/execute_sql_opengpdb"
+  ],
+  "opengpdb/pg/simple": [
+    "stroppy/simple@v0/simple_opengpdb"
+  ],
+  "opengpdb/pg/tpcds": [
+    "stroppy/postgres-tpcds@v0/tpcds_opengpdb"
+  ],
+  "opengpdb/pg/tpch/tx": [
+    "stroppy/postgres-tpch@v0/tpch_opengpdb"
+  ],
+  "orioledb/pg/banking": [
+    "stroppy/banking@v0/banking_orioledb"
+  ],
+  "orioledb/pg/baseline": [
+    "stroppy/baseline@v0/baseline_orioledb"
+  ],
+  "orioledb/pg/execute_sql": [
+    "stroppy/execute-sql@v0/execute_sql_orioledb"
+  ],
+  "orioledb/pg/simple": [
+    "stroppy/simple@v0/simple_orioledb"
+  ],
+  "orioledb/pg/tpcb/procs": [
+    "stroppy/postgres-tpcb@v0/tpcb_procs_orioledb"
+  ],
+  "orioledb/pg/tpcb/tx": [
+    "stroppy/postgres-tpcb@v0/tpcb_orioledb"
+  ],
+  "orioledb/pg/tpcc/procs": [
+    "stroppy/tpcc-procs@v0/tpcc_procs_orioledb"
+  ],
+  "orioledb/pg/tpcc/tx": [
+    "stroppy/postgres-tpcc@v0/tpcc_orioledb"
+  ],
+  "orioledb/pg/tpcds": [
+    "stroppy/postgres-tpcds@v0/tpcds_benchmark_orioledb",
+    "stroppy/postgres-tpcds@v0/tpcds_orioledb",
+    "stroppy/postgres-tpcds@v0/tpcds_queries_orioledb"
+  ],
+  "orioledb/pg/tpch/tx": [
+    "stroppy/postgres-tpch@v0/tpch_full_orioledb",
+    "stroppy/postgres-tpch@v0/tpch_orioledb",
+    "stroppy/postgres-tpch@v0/tpch_power_orioledb",
+    "stroppy/postgres-tpch@v0/tpch_throughput_orioledb"
+  ],
+  "pg_noop/pg/banking": [
+    "stroppy/pg-noop@v0/banking"
+  ],
+  "pg_noop/pg/banking/inject": [
+    "stroppy/pg-noop@v0/banking_inject"
+  ],
+  "pg_noop/pg/baseline": [
+    "stroppy/pg-noop@v0/baseline"
+  ],
+  "pg_noop/pg/execute_sql": [
+    "stroppy/pg-noop@v0/execute_sql"
+  ],
+  "pg_noop/pg/simple": [
+    "stroppy/pg-noop@v0/simple"
+  ],
+  "pg_noop/pg/tpcb/procs": [
+    "stroppy/pg-noop@v0/tpcb_procs"
+  ],
+  "pg_noop/pg/tpcb/tx": [
+    "stroppy/pg-noop@v0/tpcb"
+  ],
+  "pg_noop/pg/tpcc/procs": [
+    "stroppy/pg-noop@v0/tpcc_procs"
+  ],
+  "pg_noop/pg/tpcc/tx": [
+    "stroppy/pg-noop@v0/tpcc"
+  ],
+  "pg_noop/pg/tpcds": [
+    "stroppy/pg-noop@v0/tpcds"
+  ],
+  "pg_noop/pg/tpch/tx": [
+    "stroppy/pg-noop@v0/tpch"
+  ],
+  "picodata/picodata/banking": [
+    "stroppy/banking@v0/banking_picodata"
+  ],
+  "picodata/picodata/baseline": [
+    "stroppy/baseline@v0/baseline_picodata"
+  ],
+  "picodata/picodata/execute_sql": [
+    "stroppy/execute-sql@v0/execute_sql_picodata"
+  ],
+  "picodata/picodata/simple": [
+    "stroppy/simple@v0/simple_picodata"
+  ],
+  "picodata/picodata/tpcb/tx": [
+    "stroppy/postgres-tpcb@v0/tpcb_picodata"
+  ],
+  "picodata/picodata/tpcc/tx": [
+    "stroppy/postgres-tpcc@v0/tpcc_picodata"
+  ],
+  "picodata/picodata/tpcds": [
+    "stroppy/postgres-tpcds@v0/tpcds_picodata"
+  ],
+  "picodata/picodata/tpch/tx": [
+    "stroppy/postgres-tpch@v0/tpch_picodata"
+  ],
+  "postgres/pg/banking": [
+    "stroppy/banking@v0/banking_postgres"
+  ],
+  "postgres/pg/baseline": [
+    "stroppy/baseline@v0/baseline_postgres"
+  ],
+  "postgres/pg/execute_sql": [
+    "stroppy/execute-sql@v0/execute_sql_postgres"
+  ],
+  "postgres/pg/simple": [
+    "stroppy/simple@v0/simple_postgres"
+  ],
+  "postgres/pg/tpcb/procs": [
+    "stroppy/postgres-tpcb@v0/tpcb_procs"
+  ],
+  "postgres/pg/tpcb/tx": [
+    "stroppy/postgres-tpcb@v0/tpcb"
+  ],
+  "postgres/pg/tpcc/procs": [
+    "stroppy/tpcc-procs@v0/tpcc_procs_postgres"
+  ],
+  "postgres/pg/tpcc/tx": [
+    "stroppy/postgres-tpcc@v0/tpcc"
+  ],
+  "postgres/pg/tpcds": [
+    "stroppy/postgres-tpcds@v0/tpcds",
+    "stroppy/postgres-tpcds@v0/tpcds_benchmark",
+    "stroppy/postgres-tpcds@v0/tpcds_queries"
+  ],
+  "postgres/pg/tpch/tx": [
+    "stroppy/postgres-tpch@v0/tpch",
+    "stroppy/postgres-tpch@v0/tpch_full",
+    "stroppy/postgres-tpch@v0/tpch_power",
+    "stroppy/postgres-tpch@v0/tpch_throughput"
+  ],
+  "warehousepg/pg/execute_sql": [
+    "stroppy/execute-sql@v0/execute_sql_warehousepg"
+  ],
+  "warehousepg/pg/simple": [
+    "stroppy/simple@v0/simple_warehousepg"
+  ],
+  "warehousepg/pg/tpcds": [
+    "stroppy/postgres-tpcds@v0/tpcds_warehousepg"
+  ],
+  "warehousepg/pg/tpch/tx": [
+    "stroppy/postgres-tpch@v0/tpch_warehousepg"
+  ],
+  "ydb/ydb_grpc/banking": [
+    "stroppy/banking@v0/banking_ydb"
+  ],
+  "ydb/ydb_grpc/baseline": [
+    "stroppy/baseline@v0/baseline_ydb"
+  ],
+  "ydb/ydb_grpc/execute_sql": [
+    "stroppy/execute-sql@v0/execute_sql_ydb"
+  ],
+  "ydb/ydb_grpc/simple": [
+    "stroppy/simple@v0/simple_ydb"
+  ],
+  "ydb/ydb_grpc/tpcb/tx": [
+    "stroppy/postgres-tpcb@v0/tpcb_ydb"
+  ],
+  "ydb/ydb_grpc/tpcc/tx": [
+    "stroppy/postgres-tpcc@v0/tpcc_ydb"
+  ],
+  "ydb/ydb_grpc/tpcds": [
+    "stroppy/postgres-tpcds@v0/tpcds_ydb"
+  ],
+  "ydb/ydb_grpc/tpch/tx": [
+    "stroppy/postgres-tpch@v0/tpch_ydb"
+  ],
+  "ydb_managed/ydb_grpcs/banking": [
+    "stroppy/ydb-managed@v0/banking_dedicated",
+    "stroppy/ydb-managed@v0/banking_serverless"
+  ],
+  "ydb_managed/ydb_grpcs/baseline": [
+    "stroppy/ydb-managed@v0/baseline_dedicated",
+    "stroppy/ydb-managed@v0/baseline_serverless"
+  ],
+  "ydb_managed/ydb_grpcs/execute_sql": [
+    "stroppy/ydb-managed@v0/execute_sql_dedicated",
+    "stroppy/ydb-managed@v0/execute_sql_serverless"
+  ],
+  "ydb_managed/ydb_grpcs/simple": [
+    "stroppy/ydb-managed@v0/simple_dedicated"
+  ],
+  "ydb_managed/ydb_grpcs/tpcb/tx": [
+    "stroppy/ydb-managed@v0/tpcb_dedicated",
+    "stroppy/ydb-managed@v0/tpcb_serverless"
+  ],
+  "ydb_managed/ydb_grpcs/tpcc/tx": [
+    "stroppy/ydb-managed@v0/tpcc_dedicated"
+  ],
+  "ydb_managed/ydb_grpcs/tpcds": [
+    "stroppy/ydb-managed@v0/tpcds_dedicated"
+  ],
+  "ydb_managed/ydb_grpcs/tpch/tx": [
+    "stroppy/ydb-managed@v0/tpch_dedicated"
+  ]
+}

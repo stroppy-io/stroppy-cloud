@@ -2,11 +2,10 @@
 
 Отдельный Go-модуль `github.com/stroppy-io/stroppy-cloud/pipelines`. Без
 go.work: сервер подключает `schemas`/`spec` как обычную зависимость по версии
-(тег `pipelines/vX.Y.Z`). Четыре бинарника, каждый — один `pipeline.Main`:
+(тег `pipelines/vX.Y.Z`). Четыре публикуемых бинарника, каждый — один `pipeline.Main`:
 
 | Бинарник | id | Что делает |
 |---|---|---|
-| `cmd/run` | `stroppy-run` | RunSpec → машины (Crossplane yc/aws) → агенты → контейнеры → stroppy-сегменты → Result |
 | `cmd/provider-verify` | `stroppy-provider-verify` | Проверка ключа/прав провайдера, read-only, ничего не создаёт |
 | `cmd/provider-config` | `stroppy-provider-config` | Проверка YC/AWS + постоянная конфигурация профиля; удаление с проверкой использования |
 | `cmd/quotas` | `stroppy-quotas` | Квоты и usage compute/vpc провайдера |
@@ -36,9 +35,9 @@ pack/             платформа пакетов на Starlark (docs/packs.md
                   ctx (fake), testing (@testing), host, exec, resolve, path, version
 ```
 
-Сьют пайплайна нет: ячейки сьюты — обычные `stroppy-run`, их запускает
-очередь сервера (не больше concurrency сьюты одновременно), статус сьюты
-сервер выводит из ячеек.
+Для матрицы нет отдельного пайплайна. Сервер ставит каждую допустимую
+ячейку в обычную очередь тенанта как `stroppy-pack-run`; применяются
+те же квоты, что и для отдельного пакетного прогона.
 
 ## Стенды (1.6, §9)
 
@@ -125,8 +124,11 @@ yandex: standard-v3/highcpu-v3/highmem-v3). Калибровка — `activities
 `NameHostStat` до и после (`activities.StealPct`), идёт в `prepareMachines`
 параллельно с pull; индекс = 100 × cpu_mt / `reference_st` (пока 0 — не
 считается), эффективный класс — `spec.Lineup.NearestClass`; отпечаток —
-`spec.HardwareKey` из фактов агента (`NameMachineFacts`, blob из worker plane);
-шум — `armNoise`/`pollSteal` за время теста, p95 против `steal_threshold`.
+`spec.HardwareKey` из фактов агента (`NameMachineFacts`, blob из worker plane).
+`agentfacts.FromAgent` переводит тот же инвентарь из записи Graphene для
+предпросмотра стендов: известный недостаток vCPU даёт предупреждение, а не
+отказ. Без фактов сравнение не делается.
+Шум — `armNoise`/`pollSteal` за время теста, p95 против `steal_threshold`.
 Кэш замера — `PackRun.Calibs` по имени машины (заполняет стенд, 1.6).
 
 ## Правила workflow-кода (`internal/run`, `internal/probe`)
@@ -134,7 +136,7 @@ yandex: standard-v3/highcpu-v3/highmem-v3). Калибровка — `activities
 - **Recording pass.** `record.go` объявляет ВСЕ activities, kinds (оба
   провайдера), docker/agent/artifact/stand на нулевом проходе. Новая
   activity → `activities.Register` + константа `Name*`; новый k8s kind →
-  `Provider.Record`. Проверка: `GRAPHENE_MANIFEST=1 ./stroppy-run`.
+  `Provider.Record`. Проверка публикуемого пакета: `GRAPHENE_MANIFEST=1 ./stroppy-pack-run`.
 - Детерминизм: итерация только по `infra.Order`, `topo.SortedKeys`,
   `topo.GroupBy`; никаких `map` range в workflow.
 - `parallel()` — workflow-горутины; внутри НЕ вызывать `ToStand`
@@ -389,7 +391,7 @@ go test ./... -count=1               # 113 тестов, golden: -update
 go test ./pack/... -count=1 -race    # платформа пакетов
 golangci-lint run --config ../.golangci.yaml ./...
 make -C .. build-pipelines           # bin/stroppy-*
-GRAPHENE_MANIFEST=1 ../bin/stroppy-run | jq '.activities|length'   # 27
+GRAPHENE_MANIFEST=1 ../bin/stroppy-pack-run | jq '.activities|length'
 ```
 
 ## stroppy 6 (без фолбеков на v5)

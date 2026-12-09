@@ -72,9 +72,6 @@ func (h *Handler) PatchMe(ctx context.Context, req *oas.MePatch) (*oas.Me, error
 		if b, ok := v.RunFailed.Get(); ok {
 			n.RunFailed = &b
 		}
-		if b, ok := v.SuiteFinished.Get(); ok {
-			n.SuiteFinished = &b
-		}
 		patch.Notifications = &n
 	}
 	if v, ok := req.Onboarding.Get(); ok {
@@ -132,9 +129,6 @@ func meOf(p profile.Profile) *oas.Me {
 	}
 	if p.Notifications.RunFailed != nil {
 		me.Notifications.RunFailed = oas.NewOptBool(*p.Notifications.RunFailed)
-	}
-	if p.Notifications.SuiteFinished != nil {
-		me.Notifications.SuiteFinished = oas.NewOptBool(*p.Notifications.SuiteFinished)
 	}
 	return me
 }

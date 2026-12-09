@@ -15,6 +15,8 @@ import (
 	"connectrpc.com/connect"
 	managementv1 "github.com/graphene-ci/graphene/pkg/proto/management/v1"
 	"github.com/stretchr/testify/require"
+
+	"github.com/stroppy-io/stroppy-cloud/internal/oas"
 )
 
 // Trace is the door's ObserveAPI.Trace: one Jaeger snapshot of the run, three
@@ -71,7 +73,11 @@ func (f *fakeGraphene) Trace(ctx context.Context, req *connect.Request[managemen
 					"traceID": fmt.Sprintf("trace%d", i), "spanID": "child", "operationName": "provision", "processID": "p2",
 					"startTime": at.UnixMicro(), "duration": int64(2 * time.Second / time.Microsecond),
 					"references": []map[string]any{{"refType": "CHILD_OF", "spanID": "root"}},
-					"tags":       []map[string]any{{"key": "span.kind", "value": "client"}, {"key": "graphene.agent", "value": "db-1"}},
+					"tags": []map[string]any{
+						{"key": "span.kind", "value": "client"},
+						{"key": "graphene.agent", "value": "db-1"},
+						{"key": "graphene.role", "value": "machine"},
+					},
 				},
 				{
 					"traceID": fmt.Sprintf("trace%d", i), "spanID": "grandchild", "operationName": "query", "processID": "p2",
@@ -82,6 +88,9 @@ func (f *fakeGraphene) Trace(ctx context.Context, req *connect.Request[managemen
 						{"key": "http.method", "value": "GET"},
 						{"key": "http.target", "value": "/v1/x?token=abc"},
 						{"key": "db.statement", "value": "SELECT secret"},
+						{"key": "code.file.path", "value": "bench/fixture.star"},
+						{"key": "code.line.number", "value": 7},
+						{"key": "code.column.number", "value": 3},
 					},
 				},
 			},
@@ -115,13 +124,13 @@ func microOf(value string) int64 {
 func TestIntegrationRunTrace(t *testing.T) {
 	t.Parallel()
 
-	e := e2eServer(t)
-	base, tok, testID, _ := runFixture(t, e)
+	e, tok, slug, _ := publishedPackFixture(t)
+	base := "/api/v1/t/" + slug
 	var r runView
-	e.want(e.req(http.MethodPost, base+"/tests/"+testID+":launch", map[string]any{"name": "traced"}, tok), http.StatusCreated, &r)
-	if r = finishRun(t, e, base, tok, r.ID); r.Status != "completed" {
-		t.Fatalf("run %+v", r)
-	}
+	e.want(e.req(http.MethodPost, base+"/runs", map[string]any{
+		"test": slug + "/x@0.1.0/x", "provider_profile_id": e.yandexProfile(tok, slug),
+	}, tok), http.StatusCreated, &r)
+	require.Equal(t, "completed", finishRunWithin(t, e, base, tok, r.ID, 30*time.Second).Status)
 
 	type span struct {
 		TraceID    string            `json:"trace_id"`
@@ -136,7 +145,8 @@ func TestIntegrationRunTrace(t *testing.T) {
 		Events     []struct {
 			Name string `json:"name"`
 		} `json:"events"`
-		Failed bool `json:"failed"`
+		Failed bool                     `json:"failed"`
+		Source *oas.TraceSourcePosition `json:"source_position,omitempty"`
 	}
 	type trace struct {
 		TraceID  string `json:"trace_id"`
@@ -166,8 +176,13 @@ func TestIntegrationRunTrace(t *testing.T) {
 	require.Equal(t, "child", failed.ParentID)
 	require.Equal(t, "root", child.ParentID)
 	require.Equal(t, "client", child.Kind)
-	require.Equal(t, map[string]string{"span.kind": "client", "graphene.agent": "db-1"}, child.Attributes)
+	require.Equal(t, map[string]string{
+		"span.kind": "client", "graphene.agent": "db-1", "graphene.role": "machine",
+	}, child.Attributes)
 	require.True(t, failed.Failed)
+	require.Nil(t, root.Source)
+	require.Nil(t, child.Source)
+	require.Equal(t, &oas.TraceSourcePosition{File: "bench/fixture.star", Line: 7, Column: 3}, failed.Source)
 	require.Equal(t, map[string]string{"error": "true", "http.method": "GET"}, failed.Attributes)
 	require.Empty(t, failed.Events)
 

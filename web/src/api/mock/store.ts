@@ -18,7 +18,6 @@ import type {
   Schemas,
   Share,
   StroppyCatalog,
-  SuiteRun,
   SystemSettings,
   Tenant,
   TenantRole,
@@ -31,7 +30,6 @@ import { seed } from './seed'
 export type Database = Schemas['Database']
 export type Workload = Schemas['Workload']
 export type Test = Schemas['Test']
-export type Suite = Schemas['Suite']
 
 // Live per-run data produced by the simulation.
 export interface RunLive {
@@ -62,8 +60,6 @@ export interface TenantData {
   tests: Test[]
   runs: LibraryRun[]
   runLive: Record<string, RunLive>
-  suites: Suite[]
-  suiteRuns: SuiteRun[]
   schedules: Schedule[]
   shares: Share[]
   audit: AuditEntry[]

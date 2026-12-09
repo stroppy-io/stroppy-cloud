@@ -2,7 +2,8 @@ import { presetQueries } from '@api/queries/presets'
 import { ErrorState } from '@app/ErrorState'
 import { SectionTitle } from '@app/PageHeader'
 import { KeyValueList } from '@components/KeyValueList'
-import { Alert, IconButton, LoadingPlaceholder, Stack, Text, Tooltip } from '@grafana/ui'
+import { PackCPUWarnings } from '@components/PackCPUWarnings'
+import { IconButton, LoadingPlaceholder, Stack, Text, Tooltip } from '@grafana/ui'
 import { formatDuration, formatNumber } from '@helpers/format'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
@@ -51,9 +52,7 @@ export function PresetCheck({ slug, id }: { slug: string; id: string }) {
                 }),
         }))}
       />
-      {report.topology.warnings?.map((warning) => (
-        <Alert key={warning} severity="warning" title={warning} bottomSpacing={0} />
-      ))}
+      <PackCPUWarnings warnings={report.topology.warnings} />
       {report.quotas.quotas.length > 0 && (
         <KeyValueList
           title={t('presets.check.quotas')}

@@ -17,10 +17,12 @@ import {
   runEventKindValues,
   runStageKindValues,
   runWaitReasonValues,
+  shareTargetKindValues,
   standOriginValues,
   standStateValues,
   topologyModeValues,
   topologyRoleValues,
+  triggerValues,
   tuningModeValues,
 } from '@api/enums'
 import { eventKey } from '@components/runs/events/eventTitle'
@@ -35,6 +37,10 @@ const key = (s: string) => s.replace(/[.-]/g, '_')
 const productGroups = new Set(['PostgreSQL', 'MySQL', 'CockroachDB', 'Picodata'])
 
 const vocabularies: Record<string, string[]> = {
+  ShareTargetKind: shareTargetKindValues.flatMap((kind) => [
+    `results.shares.kind.${kind}`,
+    `public.kind.${kind}`,
+  ]),
   StandState: standStateValues.map((s) => `stands.state.${s}`),
   StandOrigin: standOriginValues.map((o) => `stands.origin.${o}`),
   ExampleId: exampleIdValues.map((id) => `examples.items.${id}.title`),
@@ -45,6 +51,7 @@ const vocabularies: Record<string, string[]> = {
   RunEventKind: runEventKindValues.map((k) => `runs.events.titles.${eventKey(k)}`),
   RunWaitReason: runWaitReasonValues.map((r) => `runs.queue.${r}`),
   RunStageKind: runStageKindValues.map((k) => `runs.stage.${k}`),
+  Trigger: triggerValues.map((k) => `common.trigger.${k}`),
   AuditAction: auditActionValues.map((a) => `settings.audit.actions.${a.replaceAll('.', '_')}`),
   AuditTargetKind: auditTargetKindValues.map((k) => `settings.audit.targetKinds.${k}`),
   MetricKey: metricKeyValues.map((m) => `catalog.metrics.${m}.title`),

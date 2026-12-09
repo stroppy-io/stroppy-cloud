@@ -14,22 +14,31 @@ export function MetricsRawDrawer({
   runId,
   start,
   end,
+  displayWindow,
   onClose,
 }: {
   slug: string
   runId: string
-  start: string
-  end: string
+  start?: string
+  end?: string
+  displayWindow: RunMetrics['window']
   onClose: () => void
 }) {
   const { t } = useTranslation()
-  const [query, setQuery] = useState('rate(stroppy_transactions_total[1m])')
+  const [query, setQuery] = useState('')
   const [step, setStep] = useState('15s')
+  const expression = query.trim()
   const m = useMutation({
-    mutationFn: () => runMutations.metricsRaw(slug, runId, { query, start, end, step }),
+    mutationFn: (body: Parameters<typeof runMutations.metricsRaw>[2]) =>
+      runMutations.metricsRaw(slug, runId, body, displayWindow),
   })
-  const data = m.data as RunMetrics | undefined
-  const err = m.error
+  const current =
+    m.variables?.query === expression &&
+    m.variables.step === step &&
+    m.variables.start === start &&
+    m.variables.end === end
+  const data = current ? m.data : undefined
+  const err = current ? m.error : undefined
   return (
     <Drawer
       title={t('runs.metrics.raw.title')}
@@ -62,11 +71,17 @@ export function MetricsRawDrawer({
           </Field>
           <Field label={t('runs.metrics.window')}>
             <Text color="secondary" variant="bodySmall">
-              {start} → {end}
+              {start === undefined && end === undefined
+                ? t('runs.telemetry.ranges.wholeRun')
+                : `${displayWindow.start} → ${displayWindow.end}`}
             </Text>
           </Field>
           <div style={{ marginLeft: 'auto' }} />
-          <Button icon="play" onClick={() => m.mutate()} disabled={m.isPending}>
+          <Button
+            icon="play"
+            onClick={() => m.mutate({ query: expression, start, end, step })}
+            disabled={!expression || m.isPending}
+          >
             {t('runs.metrics.raw.run')}
           </Button>
         </Stack>

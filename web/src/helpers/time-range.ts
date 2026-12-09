@@ -102,12 +102,17 @@ export function moveRange(range: TimeRange, dir: -1 | 1): TimeRange {
   return resolveRange({ from: String(Math.round(nextFrom)), to: String(Math.round(nextTo)) })
 }
 
-// Refresh picker values live in the URL as Grafana interval strings; '' = off.
+// The URL distinguishes explicit off from the tab's default cadence.
 export const REFRESH_INTERVALS = ['5s', '10s', '30s', '1m'] as const
-export type RefreshInterval = (typeof REFRESH_INTERVALS)[number]
+export const REFRESH_VALUES = ['off', ...REFRESH_INTERVALS] as const
+export type RefreshInterval = (typeof REFRESH_VALUES)[number]
+
+export function refreshFromPicker(value: string): RefreshInterval | undefined {
+  return value === '' ? 'off' : REFRESH_VALUES.find((interval) => interval === value)
+}
 
 export function refreshToMs(value: string | undefined): number | false {
-  if (!value) return false
+  if (!value || value === 'off') return false
   try {
     const ms = rangeUtil.intervalToMs(value)
     return ms > 0 ? ms : false

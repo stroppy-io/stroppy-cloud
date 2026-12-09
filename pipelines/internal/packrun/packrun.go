@@ -189,6 +189,11 @@ func (r *run) execute() (spec.PackResult, error) {
 	selector.AddReceive(done, func(channel workflow.ReceiveChannel, _ bool) { channel.ReceiveAsync(&out) })
 	selector.Select(r.ctx.Context)
 
+	// Temporal also marks the timer ready when it is canceled.
+	if canceled := r.cancellation(out.err); canceled != nil {
+		return r.result(), canceled
+	}
+
 	if timedOut {
 		r.timedOut = r.st.currentStep()
 		r.st.timedOut()

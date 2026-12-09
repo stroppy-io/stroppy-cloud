@@ -533,6 +533,7 @@ func (r *run) startService(ctx pipeline.Context, svc *abi.Service, machine *bind
 
 	if kept, found := r.reuseOf(svc, machine.Name); found {
 		r.attachService(ctx, r.agentOfMachine(machine.Name), kept.Name)
+		emitServiceReady(ctx, svc.Key, machine, kept.Name, string(dockerlib.ContainerKind)+"/"+kept.Name)
 
 		return nil
 	}
@@ -566,13 +567,15 @@ func (r *run) startService(ctx pipeline.Context, svc *abi.Service, machine *bind
 		})
 	}
 
-	events.Emit(
-		ctx,
-		events.ContainerReady,
-		events.Payload{"container": name, kindService: svc.Key, wordMachine: machine.Name},
-	)
+	emitServiceReady(ctx, svc.Key, machine, name, string(handle.ResourceRef()))
 
 	return nil
+}
+
+func emitServiceReady(ctx pipeline.Context, key string, machine *bind.Machine, name, entity string) {
+	events.Emit(ctx, events.ContainerReady, events.Payload{
+		"container": name, "id": entity, kindService: key, wordMachine: machine.Name, wordRole: machine.Role.Key,
+	})
 }
 
 // readyOf is a service's readiness command on a machine: a list, or a

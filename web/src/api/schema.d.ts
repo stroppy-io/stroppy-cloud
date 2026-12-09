@@ -996,23 +996,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/catalog/databases": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Database kinds — versions, roles, topology templates, params schema id, protocols. */
-        get: operations["getCatalogDatabases"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/catalog/providers": {
         parameters: {
             query?: never;
@@ -1022,23 +1005,6 @@ export interface paths {
         };
         /** Providers — zones/regions, platforms, disk types, size table per role. */
         get: operations["getCatalogProviders"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/catalog/stroppy": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Stroppy versions and per-version script catalog (steps, params). */
-        get: operations["getCatalogStroppy"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1160,423 +1126,6 @@ export interface paths {
         put?: never;
         /** Render a config value to its file form (e.g. postgresql.conf) via the schema template. */
         post: operations["renderSchemaValue"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/catalog/metrics": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Metric catalog — result metrics and per-kind DB metrics with descriptions. */
-        get: operations["getCatalogMetrics"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/t/{slug}/databases": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List database definitions. */
-        get: operations["listDatabases"];
-        put?: never;
-        /** Create a database definition. */
-        post: operations["createDatabase"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/t/{slug}/databases/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Database definition with topology preview, requirements, effective configs and usages. */
-        get: operations["getDatabase"];
-        put?: never;
-        post?: never;
-        /** Delete (fails when referenced unless `inline_usages`). */
-        delete: operations["deleteDatabase"];
-        options?: never;
-        head?: never;
-        /** Update a database definition. */
-        patch: operations["patchDatabase"];
-        trace?: never;
-    };
-    "/api/v1/t/{slug}/databases:preview": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Validate an unsaved definition; returns topology preview, requirements and effective configs. */
-        post: operations["previewDatabase"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/t/{slug}/databases/{id}:clone": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Clone. */
-        post: operations["cloneDatabase"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/t/{slug}/databases/{id}:export": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Portable document (YAML or JSON by `Accept`). */
-        get: operations["exportDatabase"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/t/{slug}/databases:import": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Create or update (by `metadata.name`) from a document. */
-        post: operations["importDatabase"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/t/{slug}/databases:diff": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Field-by-field diff of two definitions. */
-        get: operations["diffDatabases"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/t/{slug}/workloads": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List workload definitions. */
-        get: operations["listWorkloads"];
-        put?: never;
-        /** Create a workload definition. */
-        post: operations["createWorkload"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/t/{slug}/workloads/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Workload definition. */
-        get: operations["getWorkload"];
-        put?: never;
-        post?: never;
-        /** Delete. */
-        delete: operations["deleteWorkload"];
-        options?: never;
-        head?: never;
-        /** Update. */
-        patch: operations["patchWorkload"];
-        trace?: never;
-    };
-    "/api/v1/t/{slug}/workloads:preview": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Validate an unsaved definition; returns requirements. */
-        post: operations["previewWorkload"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/t/{slug}/workloads/{id}:clone": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Clone. */
-        post: operations["cloneWorkload"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/t/{slug}/workloads/{id}:export": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Portable document. */
-        get: operations["exportWorkload"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/t/{slug}/workloads:import": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Create or update from a document. */
-        post: operations["importWorkload"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/t/{slug}/workloads:diff": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Diff of two definitions. */
-        get: operations["diffWorkloads"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/t/{slug}/tests": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List tests. */
-        get: operations["listTests"];
-        put?: never;
-        /** Create a test (status `draft` until it validates; the wizard creates it on step one). */
-        post: operations["createTest"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/t/{slug}/tests/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Test with resolved references, validation and last runs. */
-        get: operations["getTest"];
-        put?: never;
-        post?: never;
-        /** Delete (runs keep their snapshots). */
-        delete: operations["deleteTest"];
-        options?: never;
-        head?: never;
-        /** Update (wizard steps patch incrementally; status recomputed). */
-        patch: operations["patchTest"];
-        trace?: never;
-    };
-    "/api/v1/t/{slug}/tests:validate": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Validate an unsaved test (live form): fit, requirements, resolved refs. */
-        post: operations["validateTest"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/t/{slug}/tests/{id}:launch": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Launch a run from the test (re-validates, checks quotas, snapshots, starts in Graphene). */
-        post: operations["launchTest"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/t/{slug}/tests/{id}:clone": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Clone. */
-        post: operations["cloneTest"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/t/{slug}/tests/{id}:export": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Portable document. */
-        get: operations["exportTest"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/t/{slug}/tests:import": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Create or update from a document. */
-        post: operations["importTest"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/t/{slug}/tests:diff": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Diff of two tests (with resolved references). */
-        get: operations["diffTests"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/t/{slug}/tests/{id}/runs": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Run history of the test with a metric trend and baseline. */
-        get: operations["listTestRuns"];
-        put?: never;
-        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1750,23 +1299,6 @@ export interface paths {
         put?: never;
         /** LogsQL filter evaluated by Graphene inside the authorized run scope. */
         post: operations["queryRunLogsRaw"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/t/{slug}/runs/{id}/metrics": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Typed metrics (catalog keys) over a window — series + aggregates. */
-        get: operations["getRunMetrics"];
-        put?: never;
-        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1952,25 +1484,8 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** New run from this run's snapshot (overrides allowed). */
+        /** New run of the same pinned package test with the same inputs. */
         post: operations["rerunRun"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/t/{slug}/runs/{id}:save-as-test": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Create a Test (with inline database/workload) from the snapshot. */
-        post: operations["saveRunAsTest"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2161,248 +1676,6 @@ export interface paths {
         get: operations["getRunTrace"];
         put?: never;
         post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/t/{slug}/suites": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List suites. */
-        get: operations["listSuites"];
-        put?: never;
-        /** Create a suite. */
-        post: operations["createSuite"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/t/{slug}/suites/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Suite with computed cells. */
-        get: operations["getSuite"];
-        put?: never;
-        post?: never;
-        /** Delete (schedules targeting it are disabled). */
-        delete: operations["deleteSuite"];
-        options?: never;
-        head?: never;
-        /** Update. */
-        patch: operations["patchSuite"];
-        trace?: never;
-    };
-    "/api/v1/t/{slug}/suites:preview": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Compute cells for an unsaved suite with totals, quota check and validation. */
-        post: operations["previewSuite"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/t/{slug}/suites/{id}:launch": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Start a suite run. */
-        post: operations["launchSuite"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/t/{slug}/suites/{id}:clone": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Clone. */
-        post: operations["cloneSuite"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/t/{slug}/suites/{id}:export": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Portable document. */
-        get: operations["exportSuite"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/t/{slug}/suites:import": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Create or update from a document. */
-        post: operations["importSuite"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/t/{slug}/suites/{id}/runs": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Suite runs of this suite. */
-        get: operations["listSuiteRunsOfSuite"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/t/{slug}/suite-runs": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List suite runs. */
-        get: operations["listSuiteRuns"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/t/{slug}/suite-runs/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Suite run with cells. */
-        get: operations["getSuiteRun"];
-        put?: never;
-        post?: never;
-        /** Soft-delete the suite run and its child runs. */
-        delete: operations["deleteSuiteRun"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/t/{slug}/suite-runs/{id}/summary": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Results table across cells with a comparison to a previous suite run. */
-        get: operations["getSuiteRunSummary"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/t/{slug}/suite-runs/{id}:cancel": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Cancel (cascades to child runs). */
-        post: operations["cancelSuiteRun"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/t/{slug}/suite-runs/{id}:retry-failed": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** New suite run over the failed/cancelled cells only. */
-        post: operations["retryFailedSuiteRun"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/t/{slug}/suite-runs/{id}:share": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Create a public share of the suite run. */
-        post: operations["shareSuiteRun"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2760,6 +2033,40 @@ export interface paths {
         get: operations["getMatrixRun"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/t/{slug}/matrix-runs/{id}/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Compare completed cells with identical frozen requests in the previous launch of the same matrix. */
+        get: operations["getMatrixRunSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/t/{slug}/matrix-runs/{id}:share": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Publish a snapshot of the matrix launch without its launch inputs. */
+        post: operations["shareMatrixRun"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3437,7 +2744,7 @@ export interface components {
             /** @example stroppy.io/v1 */
             api_version: string;
             /** @enum {string} */
-            kind: "Database" | "Workload" | "Test" | "Suite" | "Preset";
+            kind: "Preset";
             metadata?: {
                 name?: string;
                 description?: string;
@@ -3482,7 +2789,7 @@ export interface components {
          * @description A run timeline event: Graphene's run lifecycle (run-*), a failed step (activity-*), or a pipeline milestone.
          * @enum {string}
          */
-        RunEventKind: "run-started" | "run-completed" | "run-failed" | "run-timed-out" | "run-terminated" | "run-cancelled" | "activity-failed" | "activity-timed-out" | "phase.started" | "phase.finished" | "phase.failed" | "machine.ready" | "container.ready" | "segment.started" | "segment.finished" | "segment.failed" | "baseline.started" | "baseline.finished" | "stand.kept" | "result.published" | "network.checked";
+        RunEventKind: "run-started" | "run-completed" | "run-failed" | "run-timed-out" | "run-terminated" | "run-cancelled" | "activity-started" | "activity-failed" | "activity-timed-out" | "phase.started" | "phase.finished" | "phase.failed" | "machine.ready" | "container.ready" | "segment.started" | "segment.finished" | "segment.failed" | "baseline.started" | "baseline.finished" | "stand.kept" | "result.published" | "network.checked";
         /**
          * @description What an audit entry records.
          * @enum {string}
@@ -3532,7 +2839,7 @@ export interface components {
          * @description Why exactly a request failed (Problem.reason); its text and the params it reads are the client's.
          * @enum {string}
          */
-        ErrorReason: "a_database_with_this_name_exists" | "a_pending_invite_for_this_email_exists" | "a_profile_with_this_name_exists" | "a_suite_with_this_name_exists" | "a_test_with_this_name_exists" | "a_workload_with_this_name_exists" | "account_already_owns_a_tenant" | "after_is_not_an_event_id" | "already_the_owner" | "artifact_not_downloadable" | "artifact_not_found" | "artifact_unavailable" | "at_least_one_event" | "at_least_one_segment" | "at_most_20_notification_emails" | "authentication_required" | "cancel_run_before_delete" | "cancel_suite_run_before_delete" | "cancel_unavailable" | "catalog_no_qps_series" | "closure_not_found" | "closure_unavailable" | "comparison_request_is_required" | "config_version_mismatch" | "cron_invalid" | "cron_never_fires" | "cursor_invalid" | "cursor_is_not_an_event_id" | "database_not_found" | "database_ref_and_inline_are_exclusive" | "db_kind_not_launchable" | "db_kind_unknown" | "db_version_no_image" | "db_version_unknown" | "default_keep_is_not_a_duration" | "default_keep_range" | "delete_resources_unavailable" | "delivery_id_is_not_a_uuid" | "delivery_not_found" | "disk_size_out_of_range" | "display_name_longer_than_64" | "document_api_version" | "document_invalid" | "document_kind" | "document_kind_must_be_suite" | "duration_is_not_a_positive_duration" | "duration_max_is_not_a_duration" | "duration_min_is_not_a_duration" | "email_is_not_valid" | "end_must_be_after_start" | "example_not_found" | "examples_not_found" | "expires_at_is_in_the_past" | "export_format_unavailable" | "favorites_belong_to_users_not_tokens" | "grafana_is_not_connected" | "graphene_dropped_log_records" | "graphene_dropped_metric_records" | "graphene_telemetry_run_not_found" | "invalid_log_cursor_for_this_selection" | "invalid_log_direction" | "invalid_metric_step" | "invite_is_not_pending" | "invite_not_found" | "is_platform_admin_is_required" | "keep_is_not_a_duration" | "keep_must_not_be_negative" | "kind_must_be_yandex_or_aws" | "log_cursor_ambiguous" | "logs_store_is_not_connected" | "managed_ydb_autoscaling_unsupported" | "managed_ydb_deletion_protection" | "managed_ydb_requires_named_credentials" | "managed_ydb_requires_yandex_cloud" | "managed_ydb_type_unknown" | "maxscale_mariadb_only" | "member_not_found" | "metadata_name_is_required" | "metric_agg_unknown" | "metric_fn_unknown" | "metric_label_unknown" | "metric_name_required" | "metric_not_found" | "metric_not_rating_eligible" | "metrics_snapshot_invalid" | "metrics_store_is_not_connected" | "metrics_unavailable" | "metrics_unknown" | "mpp_dialect_unavailable" | "name_is_required" | "name_must_be_1_128_characters" | "name_must_be_1_64_characters" | "no_cells_to_run" | "no_failed_cells" | "notification_email_invalid" | "options_is_not_a_json_object" | "owner_cannot_be_removed" | "owner_role_by_transfer_only" | "pack_abi_unsupported" | "pack_already_published" | "pack_not_found" | "pack_not_resolvable" | "idempotency_key_required" | "pack_inputs_invalid" | "pack_binding_invalid" | "pack_start_refused" | "pack_external_secret_forbidden" | "query_aggregate_invalid" | "query_already_exists" | "query_dimension_invalid" | "query_limit" | "query_look_invalid" | "query_measure_required" | "query_name_invalid" | "query_not_found" | "query_test_invalid" | "query_value_invalid" | "query_window_invalid" | "spec_mismatch" | "pinned_closure_mismatch" | "run_file_not_found" | "matrix_axis_value_invalid" | "invalid_pack_surface" | "matrix_axis_invalid" | "preset_inputs_invalid" | "pack_run_not_found" | "matrix_too_many_cells" | "matrix_presets_invalid" | "matrix_run_not_found" | "pinned_test_not_found" | "invalid_pack_locale" | "pack_page_limit" | "pack_pages_not_connected" | "preset_release_not_found" | "pack_run_invalid" | "pack_scope_forbidden" | "pack_version_invalid" | "pack_yanked" | "patroni_image_required" | "patroni_requires_haproxy" | "pdf_export_is_not_available_yet" | "picodata_data_exceeds_memtx" | "picodata_scale_exceeds_memory" | "platform_admin_required" | "profile_is_not_verified" | "profile_not_found" | "profile_not_ready" | "profile_required" | "provider_busy" | "provider_cleanup_failed" | "provider_cleanup_pending" | "provider_is_being_deleted" | "provider_is_not_ready" | "provider_is_unavailable" | "provider_kind_unknown" | "provider_profile_id_is_not_a_uuid" | "provider_profile_unavailable" | "provider_profile_not_found" | "provider_quota_check_unavailable" | "provider_quota_exceeded" | "provider_secret_unavailable" | "pty_streams_are_not_connected_yet" | "public_rating_not_found" | "query_is_required" | "ref_id_not_uuid" | "ref_needs_id_or_name" | "ref_not_found" | "referenced_by_tests" | "release_yanked" | "requires_role" | "requires_role_admin" | "requires_role_member" | "resume_machine_missing" | "resume_stand_unknown" | "retention_days_range" | "role_must_be_admin_member_or_viewer" | "role_must_be_member_or_viewer" | "run_already_finished" | "run_id_is_not_a_uuid" | "run_id_is_required" | "run_idempotency_conflict" | "run_ids_2_to_16_runs" | "run_not_found" | "run_submit_unavailable" | "schedule_fire_failed" | "schedule_not_found" | "schema_has_no_templates" | "schema_not_found" | "scope_must_be_overview_metrics_or_configs" | "script_protocol_unsupported" | "segment_not_found" | "share_already_revoked" | "share_metrics_single_run_only" | "share_not_found" | "shell_input_failed" | "shell_input_invalid" | "shell_machine_unknown" | "shell_not_found" | "shell_open_failed" | "shell_session_ended" | "shell_size_invalid" | "shell_stand_gone" | "size_not_chosen" | "size_unavailable" | "size_unknown" | "slug_format" | "slug_is_taken" | "spec_is_required" | "stand_graphene_refused" | "stand_leased" | "stand_lost_run" | "stand_name_invalid" | "stand_name_taken" | "stand_not_found" | "stand_op_invalid" | "stand_rename_refused" | "stand_unavailable" | "step_is_not_a_duration" | "stroppy_protocol_unsupported" | "stroppy_script_unknown" | "stroppy_version_not_found" | "stroppy_version_unknown" | "sub_id_and_topic_are_required" | "subscription_exists_or_too_many" | "suite_cell_invalid" | "suite_not_found" | "suite_run_already_finished" | "suite_run_id_is_not_a_uuid" | "suite_run_id_is_required" | "suite_run_idempotency_conflict" | "suite_run_not_found" | "suite_test_invalid" | "suite_test_ref_or_inline" | "target_kind_must_be_test_or_suite" | "telemetry_requires_a_run_scope" | "telemetry_unavailable" | "tenant_creation_admin_only" | "tenant_creation_value" | "tenant_has_active_work" | "tenant_has_live_runs" | "tenant_is_being_deleted" | "tenant_is_suspended" | "tenant_namespace_unavailable" | "tenant_not_found" | "tenant_slug_taken" | "test_address" | "test_does_not_fit" | "test_is_not_fully_resolved" | "test_not_found" | "test_used_by" | "the_new_owner_already_owns_a_tenant" | "the_stand_is_not_kept" | "the_suite_of_this_run_is_gone" | "theme_unknown" | "this_share_does_not_include_metrics" | "timezone_unknown" | "token_expired" | "token_not_found" | "token_not_recognized" | "token_rejected" | "token_role_cannot_exceed_your_role" | "tokens_cannot_accept_invites" | "tokens_cannot_create_tenants" | "tokens_cannot_mint_tokens" | "topic_must_be_kind_id" | "ttl_is_not_a_positive_duration" | "unknown_share_kind" | "unsupported_document_body" | "url_not_absolute_http" | "user_already_owns_a_tenant" | "user_id_is_not_a_uuid" | "user_not_found" | "value_is_not_a_json_object" | "viewers_cannot_change_schedules" | "viewers_cannot_change_stands" | "viewers_cannot_change_suites" | "viewers_cannot_launch_or_change_runs" | "viewers_cannot_save_queries" | "viewers_cannot_share" | "webhook_event_unknown" | "webhook_not_found" | "window_does_not_overlap_the_shared_run" | "workload_not_found" | "workload_ref_and_inline_are_exclusive" | "ydb_disk_too_small" | "ydb_mirror3dc_yandex_only" | "ydb_needs_three_zones" | "ydb_storage_nodes_required" | "ydb_zone_invalid" | "ydb_zones_not_strings";
+        ErrorReason: "a_database_with_this_name_exists" | "a_pending_invite_for_this_email_exists" | "a_profile_with_this_name_exists" | "a_test_with_this_name_exists" | "a_workload_with_this_name_exists" | "account_already_owns_a_tenant" | "after_is_not_an_event_id" | "already_the_owner" | "artifact_not_downloadable" | "artifact_not_found" | "artifact_unavailable" | "at_least_one_event" | "at_least_one_segment" | "at_most_20_notification_emails" | "authentication_required" | "cancel_run_before_delete" | "cancel_unavailable" | "catalog_no_qps_series" | "closure_not_found" | "closure_unavailable" | "comparison_request_is_required" | "config_version_mismatch" | "cron_invalid" | "cron_never_fires" | "cursor_invalid" | "cursor_is_not_an_event_id" | "database_not_found" | "database_ref_and_inline_are_exclusive" | "db_kind_not_launchable" | "db_kind_unknown" | "db_version_no_image" | "db_version_unknown" | "default_keep_is_not_a_duration" | "default_keep_range" | "delete_resources_unavailable" | "delivery_id_is_not_a_uuid" | "delivery_not_found" | "disk_size_out_of_range" | "display_name_longer_than_64" | "document_api_version" | "document_invalid" | "document_kind" | "duration_is_not_a_positive_duration" | "duration_max_is_not_a_duration" | "duration_min_is_not_a_duration" | "email_is_not_valid" | "end_must_be_after_start" | "example_not_found" | "examples_not_found" | "expires_at_is_in_the_past" | "export_format_unavailable" | "favorites_belong_to_users_not_tokens" | "grafana_is_not_connected" | "graphene_dropped_log_records" | "graphene_dropped_metric_records" | "graphene_telemetry_run_not_found" | "invalid_log_cursor_for_this_selection" | "invalid_log_direction" | "invalid_metric_step" | "invite_is_not_pending" | "invite_not_found" | "is_platform_admin_is_required" | "keep_is_not_a_duration" | "keep_must_not_be_negative" | "kind_must_be_yandex_or_aws" | "log_cursor_ambiguous" | "logs_store_is_not_connected" | "managed_ydb_autoscaling_unsupported" | "managed_ydb_deletion_protection" | "managed_ydb_requires_named_credentials" | "managed_ydb_requires_yandex_cloud" | "managed_ydb_type_unknown" | "maxscale_mariadb_only" | "member_not_found" | "metadata_name_is_required" | "metric_agg_unknown" | "metric_fn_unknown" | "metric_label_unknown" | "metric_name_required" | "metric_not_found" | "metric_not_rating_eligible" | "metrics_snapshot_invalid" | "metrics_store_is_not_connected" | "metrics_unavailable" | "metrics_unknown" | "mpp_dialect_unavailable" | "name_is_required" | "name_must_be_1_128_characters" | "name_must_be_1_64_characters" | "notification_email_invalid" | "options_is_not_a_json_object" | "owner_cannot_be_removed" | "owner_role_by_transfer_only" | "pack_abi_unsupported" | "pack_already_published" | "pack_not_found" | "pack_not_resolvable" | "idempotency_key_required" | "pack_inputs_invalid" | "pack_binding_invalid" | "pack_start_refused" | "pack_external_secret_forbidden" | "query_aggregate_invalid" | "query_already_exists" | "query_dimension_invalid" | "query_limit" | "query_look_invalid" | "query_measure_required" | "query_name_invalid" | "query_not_found" | "query_test_invalid" | "query_value_invalid" | "query_window_invalid" | "spec_mismatch" | "pinned_closure_mismatch" | "run_file_not_found" | "matrix_axis_value_invalid" | "invalid_pack_surface" | "matrix_axis_invalid" | "preset_inputs_invalid" | "pack_run_not_found" | "matrix_too_many_cells" | "matrix_presets_invalid" | "matrix_run_not_found" | "pinned_test_not_found" | "invalid_pack_locale" | "pack_page_limit" | "pack_pages_not_connected" | "preset_release_not_found" | "pack_run_invalid" | "pack_scope_forbidden" | "pack_version_invalid" | "pack_yanked" | "patroni_image_required" | "patroni_requires_haproxy" | "pdf_export_is_not_available_yet" | "picodata_data_exceeds_memtx" | "picodata_scale_exceeds_memory" | "platform_admin_required" | "profile_is_not_verified" | "profile_not_found" | "profile_not_ready" | "profile_required" | "provider_busy" | "provider_cleanup_failed" | "provider_cleanup_pending" | "provider_is_being_deleted" | "provider_is_not_ready" | "provider_is_unavailable" | "provider_kind_unknown" | "provider_profile_unavailable" | "provider_profile_not_found" | "provider_quota_check_unavailable" | "provider_quota_exceeded" | "provider_secret_unavailable" | "pty_streams_are_not_connected_yet" | "public_rating_not_found" | "query_is_required" | "release_yanked" | "requires_role" | "requires_role_admin" | "requires_role_member" | "retention_days_range" | "role_must_be_admin_member_or_viewer" | "role_must_be_member_or_viewer" | "run_already_finished" | "run_id_is_not_a_uuid" | "run_id_is_required" | "run_idempotency_conflict" | "run_ids_2_to_16_runs" | "run_not_found" | "run_submit_unavailable" | "schedule_fire_failed" | "schedule_not_found" | "schema_has_no_templates" | "schema_not_found" | "scope_must_be_overview_metrics_or_configs" | "script_protocol_unsupported" | "segment_not_found" | "share_already_revoked" | "share_metrics_single_run_only" | "share_not_found" | "shell_input_failed" | "shell_input_invalid" | "shell_machine_unknown" | "shell_not_found" | "shell_open_failed" | "shell_session_ended" | "shell_size_invalid" | "shell_stand_gone" | "size_not_chosen" | "size_unavailable" | "size_unknown" | "slug_format" | "slug_is_taken" | "spec_is_required" | "stand_graphene_refused" | "stand_leased" | "stand_lost_run" | "stand_name_invalid" | "stand_name_taken" | "stand_not_found" | "stand_op_invalid" | "stand_rename_refused" | "stand_unavailable" | "step_is_not_a_duration" | "stroppy_protocol_unsupported" | "stroppy_script_unknown" | "stroppy_version_unknown" | "sub_id_and_topic_are_required" | "subscription_exists_or_too_many" | "schedule_target_invalid" | "telemetry_requires_a_run_scope" | "telemetry_unavailable" | "tenant_creation_admin_only" | "tenant_creation_value" | "tenant_has_active_work" | "tenant_has_live_runs" | "tenant_is_being_deleted" | "tenant_is_suspended" | "tenant_namespace_unavailable" | "tenant_not_found" | "tenant_slug_taken" | "test_address" | "test_not_found" | "the_new_owner_already_owns_a_tenant" | "the_stand_is_not_kept" | "theme_unknown" | "this_share_does_not_include_metrics" | "timezone_unknown" | "token_expired" | "token_not_found" | "token_not_recognized" | "token_rejected" | "token_role_cannot_exceed_your_role" | "tokens_cannot_accept_invites" | "tokens_cannot_create_tenants" | "tokens_cannot_mint_tokens" | "topic_must_be_kind_id" | "ttl_is_not_a_positive_duration" | "unknown_share_kind" | "unsupported_document_body" | "url_not_absolute_http" | "user_already_owns_a_tenant" | "user_id_is_not_a_uuid" | "user_not_found" | "value_is_not_a_json_object" | "viewers_cannot_change_schedules" | "viewers_cannot_change_stands" | "viewers_cannot_launch_or_change_runs" | "viewers_cannot_save_queries" | "viewers_cannot_share" | "webhook_event_unknown" | "webhook_not_found" | "window_does_not_overlap_the_shared_run" | "workload_not_found" | "workload_ref_and_inline_are_exclusive" | "ydb_disk_too_small" | "ydb_mirror3dc_yandex_only" | "ydb_needs_three_zones" | "ydb_storage_nodes_required" | "ydb_zone_invalid" | "ydb_zones_not_strings";
         /**
          * @description The flavor of a topology its nodes do not show (the parameter value it comes from); absent for a plain one.
          * @enum {string}
@@ -3654,7 +2961,6 @@ export interface components {
         NotificationPrefs: {
             run_finished?: boolean;
             run_failed?: boolean;
-            suite_finished?: boolean;
         };
         /** @enum {string} */
         TenantRole: "owner" | "admin" | "member" | "viewer";
@@ -3855,7 +3161,7 @@ export interface components {
             }[];
         };
         /** @enum {string} */
-        WebhookEvent: "run.started" | "run.stage" | "run.finished" | "run.failed" | "run.cancelled" | "suite.started" | "suite.cell_finished" | "suite.finished";
+        WebhookEvent: "run.started" | "run.stage" | "run.finished" | "run.failed" | "run.cancelled";
         Webhook: {
             /** Format: uuid */
             id: string;
@@ -4528,9 +3834,6 @@ export interface components {
             db_kinds?: components["schemas"]["DatabaseKind"][];
             rating_eligible?: boolean;
         };
-        CloneRequest: {
-            name?: string;
-        };
         Database: components["schemas"]["Entity"] & components["schemas"]["DatabaseSpec"] & components["schemas"]["DatabaseDerived"];
         DatabaseSpec: {
             /** @description Advanced deployment overrides, including complete config file content. */
@@ -4571,28 +3874,6 @@ export interface components {
                 [key: string]: string;
             };
         } & components["schemas"]["DatabaseSpec"];
-        DatabasePatch: components["schemas"]["EntityPatch"] & {
-            runtime?: components["schemas"]["SchemaValue"];
-            version?: string;
-            /** @description Docker image override; an empty string drops it and goes back to the catalog image. */
-            image?: string;
-            params?: components["schemas"]["SchemaValue"];
-            configs?: {
-                [key: string]: {
-                    [key: string]: components["schemas"]["SchemaValue"];
-                };
-            };
-        };
-        DatabasePreview: {
-            validation: components["schemas"]["ValidationResult"];
-            topology_preview?: components["schemas"]["TopologyPreview"];
-            requirements?: components["schemas"]["Requirements"];
-            effective_configs?: {
-                [key: string]: {
-                    [key: string]: components["schemas"]["SchemaValue"];
-                };
-            };
-        };
         TopologyPreview: {
             mode?: components["schemas"]["TopologyMode"];
             node_count?: number;
@@ -4629,23 +3910,6 @@ export interface components {
                 [key: string]: string;
             };
         } & components["schemas"]["WorkloadSpec"];
-        WorkloadPatch: components["schemas"]["EntityPatch"] & {
-            stroppy_version?: string;
-            protocol?: components["schemas"]["Protocol"];
-            segments?: components["schemas"]["SchemaValue"][];
-            options?: components["schemas"]["SchemaValue"];
-        };
-        WorkloadPreview: {
-            validation: components["schemas"]["ValidationResult"];
-            requirements?: components["schemas"]["Requirements"];
-            segments_summary?: {
-                name?: string;
-                script?: string;
-                vus?: number;
-                limit?: string;
-                steps?: string[];
-            }[];
-        };
         /** @enum {string} */
         TestStatus: "draft" | "ready" | "needs_attention";
         /** @description `draft` — incomplete; `ready` — validated; `needs_attention` — a referenced record changed or the schema moved; re-validate. */
@@ -4734,38 +3998,6 @@ export interface components {
                 }[];
             };
         };
-        LaunchOverrides: {
-            name?: string;
-            /**
-             * Format: uuid
-             * @description Required when the test has no default.
-             */
-            provider_profile_id?: string;
-            sizes?: components["schemas"]["RoleSizes"];
-            keep?: string;
-            rating?: components["schemas"]["RatingFlags"];
-            labels?: {
-                [key: string]: string;
-            };
-            notes?: string;
-        };
-        TestRunHistory: {
-            data: components["schemas"]["Run"][];
-            meta: components["schemas"]["PageMeta"];
-            trend?: {
-                /** @example tps */
-                metric?: string;
-                points?: {
-                    /** Format: uuid */
-                    run_id: string;
-                    /** Format: date-time */
-                    at: string;
-                    value: number;
-                }[];
-                /** Format: uuid */
-                baseline_run_id?: string | null;
-            };
-        };
         PackRunInput: {
             /** @description owner/name@version/key or owner/name@vN/key (latest stable release in the major line). */
             test: string;
@@ -4800,6 +4032,25 @@ export interface components {
             /** @description Digest of the pinned package closure, including the sha256 prefix. */
             closure_sha256: string;
         };
+        /** @description Safe fields from the snapshot taken when the package run was queued. */
+        PackRunSpec: {
+            inputs: {
+                [key: string]: string;
+            };
+            topology?: components["schemas"]["PackRunTopology"];
+            stands?: {
+                [key: string]: {
+                    stand: string;
+                    machines?: string[];
+                    select?: {
+                        [key: string]: string;
+                    };
+                    reuse?: boolean;
+                };
+            };
+            /** @description Resource keys only; no endpoints or secrets. */
+            external_resources?: string[];
+        };
         PackRunReceipt: {
             /** Format: uuid */
             id: string;
@@ -4828,14 +4079,21 @@ export interface components {
                 from: string;
                 to: string;
             }[];
-            warnings?: string[];
+            warnings?: components["schemas"]["PackCPUShortfall"][];
+        };
+        /** @description A borrowed machine has fewer vCPUs than the nominal class of its role. */
+        PackCPUShortfall: {
+            role: string;
+            machine: string;
+            actual_vcpu: number;
+            nominal_vcpu: number;
         };
         /** @enum {string} */
         RunStatus: "pending" | "running" | "cancelling" | "completed" | "failed" | "cancelled";
         /** @enum {string} */
         RunPhase: "queued" | "provisioning" | "deploying" | "workload" | "collecting" | "teardown" | "done";
         /** @enum {string} */
-        Trigger: "manual" | "suite" | "api" | "schedule";
+        Trigger: "manual" | "suite" | "matrix" | "api" | "schedule";
         /** @description One activity stroppy is working on inside a step. */
         ProgressSource: {
             /** @description stroppy step id, e.g. `load_data`, `full/run_1/power_queries`. */
@@ -4896,6 +4154,16 @@ export interface components {
                 started_at: string;
                 /** Format: int64 */
                 expected_ms?: number;
+                /**
+                 * Format: int64
+                 * @description Unix milliseconds of the step start shifted by completed pauses.
+                 */
+                active_since_ms?: number;
+                /**
+                 * Format: int64
+                 * @description Unix milliseconds of the current pause
+                 */
+                paused_at_ms?: number;
                 ratio?: number;
                 activities?: number;
             };
@@ -4970,6 +4238,7 @@ export interface components {
             test_ref: components["schemas"]["Ref"];
             snapshot: components["schemas"]["RunSnapshot"];
             pack?: components["schemas"]["PackRunPin"];
+            pack_spec?: components["schemas"]["PackRunSpec"];
             /** @description The exact RunSpec handed to the pipeline (secrets are names only). */
             readonly run_spec?: components["schemas"]["BakedValue"];
             rating: components["schemas"]["RatingFlags"];
@@ -5004,10 +4273,6 @@ export interface components {
             waiting_for: components["schemas"]["RunWaitReason"];
             /** @description 1-based among the tenant's queued runs. */
             position: number;
-            /** @description Cells of the suite running (suite_slot). */
-            live?: number;
-            /** @description Concurrency of the suite (suite_slot). */
-            limit?: number;
             /**
              * @description Provider quota without room (quota).
              * @example compute.ssdDisks.size
@@ -5024,10 +4289,10 @@ export interface components {
             detail?: string;
         };
         /**
-         * @description pipelines — the tenant's pipelines are not pushed at this server's revision yet; suite_slot — the suite runs as many cells as its concurrency; quota — a provider quota has no room; quota_unknown — the quotas could not be read; provider — the provider profile is not ready; suspended — a platform admin suspended the tenant; subnets — the provider profile's address pool has no free block for the run's subnets (detail is the pool); stand_leased — a bound stand is in use.
+         * @description pipelines — the tenant's pipelines are not pushed at this server's revision yet; quota — a provider quota has no room; quota_unknown — the quotas could not be read; provider — the provider profile is not ready; suspended — a platform admin suspended the tenant; subnets — the provider profile's address pool has no free block for the run's subnets (detail is the pool); stand_leased — a bound stand is in use.
          * @enum {string}
          */
-        RunWaitReason: "pipelines" | "suite_slot" | "quota" | "quota_unknown" | "provider" | "suspended" | "subnets" | "stand_leased";
+        RunWaitReason: "pipelines" | "quota" | "quota_unknown" | "provider" | "suspended" | "subnets" | "stand_leased";
         /** @description Definition frozen at launch. */
         RunSnapshot: {
             /** @description Frozen final deployment overrides used for replay. */
@@ -5245,7 +4510,8 @@ export interface components {
             /** @description Deployed software (containers) by role. */
             components: {
                 id: string;
-                role: components["schemas"]["TopologyRole"];
+                /** @description The role declared by the test. */
+                role: string;
                 engine?: string;
                 image?: string;
                 machine: string;
@@ -5260,7 +4526,8 @@ export interface components {
             }[];
             machines: {
                 name: string;
-                role: components["schemas"]["TopologyRole"];
+                /** @description The role declared by the test. */
+                role: string;
                 /** @enum {string} */
                 status: "pending" | "creating" | "ready" | "failed" | "deleting" | "deleted";
                 /** @enum {string} */
@@ -5407,10 +4674,10 @@ export interface components {
          */
         MetricOrigin: "exporter" | "workload" | "container" | "pipeline";
         /**
-         * @description counter — grows over the run (its rate is what to look at); gauge — a level.
+         * @description counter — a cumulative value; gauge — a level; unknown — the store does not report the type.
          * @enum {string}
          */
-        MetricKind: "counter" | "gauge";
+        MetricKind: "counter" | "gauge" | "unknown";
         /**
          * @description value — the stored samples; rate — the per-second increase (counters).
          * @enum {string}
@@ -5558,7 +4825,6 @@ export interface components {
                 key: string;
                 title?: string;
                 unit?: string;
-                group?: string;
                 higher_is_better?: boolean;
                 cells: {
                     /** Format: uuid */
@@ -5844,6 +5110,12 @@ export interface components {
                 [key: string]: string;
             };
         };
+        /** @description A source location supplied by this span, relative to the source tree. */
+        TraceSourcePosition: {
+            file: string;
+            line: number;
+            column: number;
+        };
         TraceSpan: {
             trace_id: string;
             span_id: string;
@@ -5864,6 +5136,7 @@ export interface components {
             events: components["schemas"]["TraceEvent"][];
             /** @description The span carries error = true. */
             failed: boolean;
+            source_position?: components["schemas"]["TraceSourcePosition"];
         };
         RunTraceItem: {
             trace_id: string;
@@ -5885,170 +5158,6 @@ export interface components {
             /** @description The trace limit was reached; a narrower window may hold more. */
             truncated: boolean;
         };
-        /** @description Variation axes; the cell set is the product of tests × non-empty axes. */
-        SuiteAxes: {
-            provider_profiles?: string[];
-            sizes?: components["schemas"]["RoleSizes"][];
-            database_versions?: string[];
-            /** @description Overrides applied to every segment. */
-            workload_variants?: {
-                name?: string;
-                vus?: number;
-                scale_factor?: number;
-                duration?: string;
-                params?: {
-                    [key: string]: unknown;
-                };
-            }[];
-        };
-        SuiteCell: {
-            /** @description Stable id derived from test + axis values. */
-            id: string;
-            name?: string;
-            test: components["schemas"]["Ref"];
-            enabled: boolean;
-            /** @description Axis values this cell was generated from. */
-            axis?: {
-                /** Format: uuid */
-                provider_profile_id?: string;
-                sizes?: components["schemas"]["RoleSizes"];
-                database_version?: string;
-                workload_variant?: string;
-            };
-            overrides?: components["schemas"]["LaunchOverrides"];
-            /** @description false when added manually. */
-            readonly generated?: boolean;
-            validation?: components["schemas"]["Fit"];
-        };
-        SuiteSpec: {
-            tests?: ({
-                ref: components["schemas"]["Ref"];
-            } | {
-                inline: components["schemas"]["TestWrite"];
-            })[];
-            axes?: components["schemas"]["SuiteAxes"];
-            /** @description Manual edits over the generated set (disable, override, add). */
-            cells?: components["schemas"]["SuiteCell"][];
-            /** @default 1 */
-            concurrency: number;
-            defaults?: {
-                rating?: components["schemas"]["RatingFlags"];
-                keep?: string;
-            };
-        };
-        Suite: components["schemas"]["Entity"] & components["schemas"]["SuiteSpec"] & {
-            readonly computed_cells?: components["schemas"]["SuiteCell"][];
-            readonly summary?: {
-                cell_count?: number;
-                enabled_cell_count?: number;
-                last_run?: components["schemas"]["RunRef"];
-                run_count?: number;
-                schedules?: components["schemas"]["Ref"][];
-            };
-        };
-        SuiteWrite: {
-            name: string;
-            description?: string;
-            tags?: {
-                [key: string]: string;
-            };
-        } & components["schemas"]["SuiteSpec"];
-        SuitePatch: components["schemas"]["EntityPatch"] & components["schemas"]["SuiteSpec"];
-        SuitePreview: {
-            cells: components["schemas"]["SuiteCell"][];
-            validation: components["schemas"]["Fit"];
-            totals?: {
-                machines?: number;
-                cpu?: number;
-                memory_gb?: number;
-                disk_gb?: number;
-                estimated_duration?: string;
-            };
-            quota_check?: {
-                /** Format: uuid */
-                provider_profile_id?: string;
-                fits?: boolean;
-                issues?: string[];
-            }[];
-        };
-        SuiteLaunch: {
-            name?: string;
-            concurrency?: number;
-            /** @description Subset of enabled cells; all when omitted. */
-            cell_ids?: string[];
-            rating?: components["schemas"]["RatingFlags"];
-            keep?: string;
-            labels?: {
-                [key: string]: string;
-            };
-        };
-        SuiteRun: {
-            /** Format: uuid */
-            id: string;
-            name: string;
-            suite: components["schemas"]["Ref"];
-            status: components["schemas"]["RunStatus"];
-            trigger: components["schemas"]["Trigger"];
-            trigger_ref?: {
-                /** Format: uuid */
-                schedule_id?: string;
-                /** Format: uuid */
-                retry_of?: string;
-            };
-            concurrency?: number;
-            progress: {
-                total: number;
-                done: number;
-                failed: number;
-                running: number;
-                pending: number;
-                cancelled?: number;
-                pct?: number;
-            };
-            cells: {
-                cell_id: string;
-                name?: string;
-                run?: components["schemas"]["RunRef"];
-                status: components["schemas"]["RunStatus"];
-                summary?: components["schemas"]["RunSummary"];
-            }[];
-            author: components["schemas"]["UserRef"];
-            labels?: {
-                [key: string]: string;
-            };
-            /** Format: date-time */
-            created_at: string;
-            /** Format: date-time */
-            started_at?: string | null;
-            /** Format: date-time */
-            finished_at?: string | null;
-            duration?: string | null;
-            readonly graphene?: {
-                run_ref?: string;
-            };
-        };
-        SuiteRunSummary: {
-            /** Format: uuid */
-            suite_run_id: string;
-            /** Format: uuid */
-            compared_to?: string | null;
-            metric_keys?: string[];
-            rows: {
-                cell_id: string;
-                name?: string;
-                run?: components["schemas"]["RunRef"];
-                status?: components["schemas"]["RunStatus"];
-                metrics?: {
-                    [key: string]: {
-                        value?: number;
-                        previous?: number;
-                        diff_pct?: number;
-                        /** @enum {string} */
-                        verdict?: "better" | "worse" | "same" | "missing";
-                    };
-                };
-            }[];
-        };
         Schedule: {
             /** Format: uuid */
             id: string;
@@ -6059,7 +5168,7 @@ export interface components {
             /** @example Europe/Moscow */
             timezone: string;
             enabled: boolean;
-            overrides?: components["schemas"]["LaunchOverrides"];
+            overrides?: components["schemas"]["ScheduleOverrides"];
             /** Format: date-time */
             next_run_at?: string | null;
             last_run?: components["schemas"]["ScheduleRunRef"];
@@ -6069,9 +5178,16 @@ export interface components {
             /** Format: date-time */
             updated_at?: string;
         };
+        ScheduleOverrides: {
+            name?: string;
+            /** Format: uuid */
+            provider_profile_id?: string;
+            keep?: string;
+        };
+        /** @enum {string} */
+        ScheduleTargetKind: "preset" | "matrix";
         ScheduleTarget: {
-            /** @enum {string} */
-            kind: "test" | "suite" | "preset" | "matrix";
+            kind: components["schemas"]["ScheduleTargetKind"];
             /** Format: uuid */
             id: string;
             readonly name?: string;
@@ -6084,7 +5200,7 @@ export interface components {
             timezone: string;
             /** @default true */
             enabled: boolean;
-            overrides?: components["schemas"]["LaunchOverrides"];
+            overrides?: components["schemas"]["ScheduleOverrides"];
         };
         SchedulePatch: {
             name?: string;
@@ -6092,11 +5208,11 @@ export interface components {
             cron?: string;
             timezone?: string;
             enabled?: boolean;
-            overrides?: components["schemas"]["LaunchOverrides"];
+            overrides?: components["schemas"]["ScheduleOverrides"];
         };
         ScheduleRunRef: {
             /** @enum {string} */
-            kind: "run" | "suite_run" | "matrix_run";
+            kind: "run" | "matrix_run";
             /** Format: uuid */
             id: string;
             name?: string;
@@ -6142,6 +5258,12 @@ export interface components {
             presets: string[];
             axes?: components["schemas"]["PackMatrixAxis"][];
         };
+        PackMatrixLaunch: {
+            /** @description Nonnegative duration for all cells, e.g. 2h. Omit or set to 0s to release stands. */
+            keep?: string;
+            /** @description Include cells in the tenant rating. Omit to use the tenant default. Does not publish cells globally. */
+            rating_tenant?: boolean;
+        };
         PackMatrixAxis: {
             input: string;
             values: unknown[];
@@ -6167,6 +5289,12 @@ export interface components {
             };
             test?: string;
             closure_sha256?: string;
+            /**
+             * Format: int64
+             * @description Planned step time in a successful preview
+             */
+            expected_ms?: number;
+            warnings?: components["schemas"]["PackCPUShortfall"][];
             /** Format: uuid */
             run_id?: string;
             /** @description Machine-readable reason the cell cannot start. */
@@ -6181,6 +5309,21 @@ export interface components {
             cells: components["schemas"]["PackMatrixCell"][];
             /** Format: date-time */
             created_at: string;
+        };
+        PackMatrixRunSummary: {
+            /** Format: uuid */
+            previous_id?: string;
+            cells: {
+                index: number;
+                /** Format: uuid */
+                run_id: string;
+                /** Format: uuid */
+                previous_run_id: string;
+                better: number;
+                worse: number;
+                same: number;
+                missing: number;
+            }[];
         };
         MatrixRunPage: {
             items: components["schemas"]["PackMatrixRun"][];
@@ -6357,14 +5500,14 @@ export interface components {
             }[];
         };
         /** @enum {string} */
-        ShareTargetKind: "run" | "suite_run" | "comparison";
+        ShareTargetKind: "run" | "matrix_run" | "comparison";
         /**
          * @description overview = summary+timeline+topology; metrics adds series and Grafana; configs adds rendered software configs.
          * @enum {string}
          */
         ShareScope: "overview" | "metrics" | "configs";
         ShareCreate: {
-            /** @description Go duration; default 7d; `0s` = never expires. */
+            /** @description Duration */
             ttl?: string;
             scope?: components["schemas"]["ShareScope"];
             title?: string;
@@ -6405,13 +5548,23 @@ export interface components {
             captured_at: string;
             tenant_name?: string;
             run?: components["schemas"]["SharedRun"];
-            suite_run?: {
-                name?: string;
-                status?: components["schemas"]["RunStatus"];
-                cells?: components["schemas"]["SharedRun"][];
-                summary?: components["schemas"]["SuiteRunSummary"];
-            };
+            matrix_run?: components["schemas"]["SharedMatrixRun"];
             comparison?: components["schemas"]["Comparison"];
+        };
+        SharedMatrixRun: {
+            name: string;
+            cells: {
+                index: number;
+                name: string;
+                test: string;
+                status?: components["schemas"]["RunStatus"];
+                refusal?: string;
+                measures?: {
+                    key: string;
+                    value: number;
+                    unit?: string;
+                }[];
+            }[];
         };
         /** @description Allowlisted projection of a run — never carries secrets. */
         SharedRun: {
@@ -6499,9 +5652,7 @@ export interface components {
             };
             success_rate?: number;
             recent_runs: components["schemas"]["Run"][];
-            recent_suite_runs: components["schemas"]["SuiteRun"][];
             upcoming: components["schemas"]["Schedule"][];
-            top_results?: components["schemas"]["RatingEntry"][];
             providers?: components["schemas"]["ProviderProfile"][];
         };
         /** @description Whether the tenant's namespace carries this server's pipelines. A new tenant (and every tenant after a server upgrade) gets them pushed in a few minutes; until then launched runs wait in the queue. */
@@ -6583,8 +5734,6 @@ export interface components {
             tenant_creation: "anyone" | "admin_only";
             public_rating_enabled: boolean;
             examples_enabled: boolean;
-            /** @description Static stroppy catalog (v0 source of `/catalog/stroppy`). */
-            stroppy_catalog?: components["schemas"]["SchemaValue"];
             /** Format: date-time */
             updated_at?: string;
             updated_by?: components["schemas"]["UserRef"];
@@ -6594,7 +5743,6 @@ export interface components {
             tenant_creation?: "anyone" | "admin_only";
             public_rating_enabled?: boolean;
             examples_enabled?: boolean;
-            stroppy_catalog?: components["schemas"]["SchemaValue"];
         };
     };
     responses: {
@@ -8643,29 +7791,6 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
-    getCatalogDatabases: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Database catalog. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        data: components["schemas"]["CatalogDatabase"][];
-                    };
-                };
-            };
-            default: components["responses"]["Problem"];
-        };
-    };
     getCatalogProviders: {
         parameters: {
             query?: never;
@@ -8684,30 +7809,6 @@ export interface operations {
                     "application/json": {
                         data: components["schemas"]["CatalogProvider"][];
                     };
-                };
-            };
-            default: components["responses"]["Problem"];
-        };
-    };
-    getCatalogStroppy: {
-        parameters: {
-            query?: {
-                /** @description Limit to one version. */
-                version?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Stroppy catalog. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StroppyCatalog"];
                 };
             };
             default: components["responses"]["Problem"];
@@ -8907,937 +8008,6 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
-    getCatalogMetrics: {
-        parameters: {
-            query?: {
-                db_kind?: components["schemas"]["DatabaseKind"];
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Metric catalog. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        data: components["schemas"]["MetricDef"][];
-                    };
-                };
-            };
-            default: components["responses"]["Problem"];
-        };
-    };
-    listDatabases: {
-        parameters: {
-            query?: {
-                /** @description Free-text search over name and description. */
-                search?: components["parameters"]["search"];
-                /** @description Comma-separated `key=value` or bare `key` label filters. */
-                tags?: components["parameters"]["tags"];
-                author?: components["parameters"]["author"];
-                favorites?: components["parameters"]["favorites"];
-                kind?: components["schemas"]["DatabaseKind"][];
-                /** @description Sort key. `topology` orders by the topology shape (mode, then nodes of `topology_preview`), `usages` by the number of tests referencing the definition. */
-                sort?: "name" | "created_at" | "updated_at" | "kind" | "version" | "topology" | "usages" | "author";
-                order?: components["parameters"]["order"];
-                cursor?: components["parameters"]["cursor"];
-                limit?: components["parameters"]["limit"];
-            };
-            header?: never;
-            path: {
-                /** @description Tenant slug. */
-                slug: components["parameters"]["slug"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Page. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        data: components["schemas"]["Database"][];
-                        meta: components["schemas"]["PageMeta"];
-                    };
-                };
-            };
-            default: components["responses"]["Problem"];
-        };
-    };
-    createDatabase: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Tenant slug. */
-                slug: components["parameters"]["slug"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DatabaseWrite"];
-            };
-        };
-        responses: {
-            /** @description Database. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Database"];
-                };
-            };
-            default: components["responses"]["Problem"];
-        };
-    };
-    getDatabase: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Tenant slug. */
-                slug: components["parameters"]["slug"];
-                id: components["parameters"]["id"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Database. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Database"];
-                };
-            };
-            default: components["responses"]["Problem"];
-        };
-    };
-    deleteDatabase: {
-        parameters: {
-            query?: {
-                /** @description Copy into dependents instead of failing with `entity_in_use`. */
-                inline_usages?: boolean;
-            };
-            header?: never;
-            path: {
-                /** @description Tenant slug. */
-                slug: components["parameters"]["slug"];
-                id: components["parameters"]["id"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            204: components["responses"]["NoContent"];
-            default: components["responses"]["Problem"];
-        };
-    };
-    patchDatabase: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Tenant slug. */
-                slug: components["parameters"]["slug"];
-                id: components["parameters"]["id"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DatabasePatch"];
-            };
-        };
-        responses: {
-            /** @description Database. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Database"];
-                };
-            };
-            default: components["responses"]["Problem"];
-        };
-    };
-    previewDatabase: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Tenant slug. */
-                slug: components["parameters"]["slug"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DatabaseWrite"];
-            };
-        };
-        responses: {
-            /** @description Preview. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DatabasePreview"];
-                };
-            };
-            default: components["responses"]["Problem"];
-        };
-    };
-    cloneDatabase: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Tenant slug. */
-                slug: components["parameters"]["slug"];
-                id: components["parameters"]["id"];
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["CloneRequest"];
-            };
-        };
-        responses: {
-            /** @description Database. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Database"];
-                };
-            };
-            default: components["responses"]["Problem"];
-        };
-    };
-    exportDatabase: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Tenant slug. */
-                slug: components["parameters"]["slug"];
-                id: components["parameters"]["id"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Document. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ExportDocument"];
-                    "application/yaml": string;
-                };
-            };
-            default: components["responses"]["Problem"];
-        };
-    };
-    importDatabase: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Tenant slug. */
-                slug: components["parameters"]["slug"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ExportDocument"];
-                "application/yaml": string;
-            };
-        };
-        responses: {
-            /** @description Database. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Database"];
-                };
-            };
-            default: components["responses"]["Problem"];
-        };
-    };
-    diffDatabases: {
-        parameters: {
-            query: {
-                a: components["parameters"]["diffA"];
-                b: components["parameters"]["diffB"];
-            };
-            header?: never;
-            path: {
-                /** @description Tenant slug. */
-                slug: components["parameters"]["slug"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Diff. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Diff"];
-                };
-            };
-            default: components["responses"]["Problem"];
-        };
-    };
-    listWorkloads: {
-        parameters: {
-            query?: {
-                /** @description Free-text search over name and description. */
-                search?: components["parameters"]["search"];
-                /** @description Comma-separated `key=value` or bare `key` label filters. */
-                tags?: components["parameters"]["tags"];
-                author?: components["parameters"]["author"];
-                favorites?: components["parameters"]["favorites"];
-                protocol?: components["schemas"]["Protocol"][];
-                stroppy_version?: string[];
-                script?: string;
-                /** @description Sort key. `segments` orders by the number of spec segments, `usages` by the number of tests referencing the definition. */
-                sort?: "name" | "created_at" | "updated_at" | "protocol" | "stroppy_version" | "segments" | "usages" | "author";
-                order?: components["parameters"]["order"];
-                cursor?: components["parameters"]["cursor"];
-                limit?: components["parameters"]["limit"];
-            };
-            header?: never;
-            path: {
-                /** @description Tenant slug. */
-                slug: components["parameters"]["slug"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Page. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        data: components["schemas"]["Workload"][];
-                        meta: components["schemas"]["PageMeta"];
-                    };
-                };
-            };
-            default: components["responses"]["Problem"];
-        };
-    };
-    createWorkload: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Tenant slug. */
-                slug: components["parameters"]["slug"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["WorkloadWrite"];
-            };
-        };
-        responses: {
-            /** @description Workload. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Workload"];
-                };
-            };
-            default: components["responses"]["Problem"];
-        };
-    };
-    getWorkload: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Tenant slug. */
-                slug: components["parameters"]["slug"];
-                id: components["parameters"]["id"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Workload. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Workload"];
-                };
-            };
-            default: components["responses"]["Problem"];
-        };
-    };
-    deleteWorkload: {
-        parameters: {
-            query?: {
-                inline_usages?: boolean;
-            };
-            header?: never;
-            path: {
-                /** @description Tenant slug. */
-                slug: components["parameters"]["slug"];
-                id: components["parameters"]["id"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            204: components["responses"]["NoContent"];
-            default: components["responses"]["Problem"];
-        };
-    };
-    patchWorkload: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Tenant slug. */
-                slug: components["parameters"]["slug"];
-                id: components["parameters"]["id"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["WorkloadPatch"];
-            };
-        };
-        responses: {
-            /** @description Workload. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Workload"];
-                };
-            };
-            default: components["responses"]["Problem"];
-        };
-    };
-    previewWorkload: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Tenant slug. */
-                slug: components["parameters"]["slug"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["WorkloadWrite"];
-            };
-        };
-        responses: {
-            /** @description Preview. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["WorkloadPreview"];
-                };
-            };
-            default: components["responses"]["Problem"];
-        };
-    };
-    cloneWorkload: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Tenant slug. */
-                slug: components["parameters"]["slug"];
-                id: components["parameters"]["id"];
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["CloneRequest"];
-            };
-        };
-        responses: {
-            /** @description Workload. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Workload"];
-                };
-            };
-            default: components["responses"]["Problem"];
-        };
-    };
-    exportWorkload: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Tenant slug. */
-                slug: components["parameters"]["slug"];
-                id: components["parameters"]["id"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Document. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ExportDocument"];
-                    "application/yaml": string;
-                };
-            };
-            default: components["responses"]["Problem"];
-        };
-    };
-    importWorkload: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Tenant slug. */
-                slug: components["parameters"]["slug"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ExportDocument"];
-                "application/yaml": string;
-            };
-        };
-        responses: {
-            /** @description Workload. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Workload"];
-                };
-            };
-            default: components["responses"]["Problem"];
-        };
-    };
-    diffWorkloads: {
-        parameters: {
-            query: {
-                a: components["parameters"]["diffA"];
-                b: components["parameters"]["diffB"];
-            };
-            header?: never;
-            path: {
-                /** @description Tenant slug. */
-                slug: components["parameters"]["slug"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Diff. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Diff"];
-                };
-            };
-            default: components["responses"]["Problem"];
-        };
-    };
-    listTests: {
-        parameters: {
-            query?: {
-                /** @description Free-text search over name and description. */
-                search?: components["parameters"]["search"];
-                /** @description Comma-separated `key=value` or bare `key` label filters. */
-                tags?: components["parameters"]["tags"];
-                author?: components["parameters"]["author"];
-                favorites?: components["parameters"]["favorites"];
-                status?: components["schemas"]["TestStatus"][];
-                kind?: components["schemas"]["DatabaseKind"][];
-                sort?: "name" | "created_at" | "updated_at" | "kind" | "database" | "workload" | "provider" | "status" | "author" | "last_run_at";
-                order?: components["parameters"]["order"];
-                cursor?: components["parameters"]["cursor"];
-                limit?: components["parameters"]["limit"];
-            };
-            header?: never;
-            path: {
-                /** @description Tenant slug. */
-                slug: components["parameters"]["slug"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Page. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        data: components["schemas"]["Test"][];
-                        meta: components["schemas"]["PageMeta"];
-                    };
-                };
-            };
-            default: components["responses"]["Problem"];
-        };
-    };
-    createTest: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Tenant slug. */
-                slug: components["parameters"]["slug"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["TestWrite"];
-            };
-        };
-        responses: {
-            /** @description Test. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Test"];
-                };
-            };
-            default: components["responses"]["Problem"];
-        };
-    };
-    getTest: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Tenant slug. */
-                slug: components["parameters"]["slug"];
-                id: components["parameters"]["id"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Test. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Test"];
-                };
-            };
-            default: components["responses"]["Problem"];
-        };
-    };
-    deleteTest: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Tenant slug. */
-                slug: components["parameters"]["slug"];
-                id: components["parameters"]["id"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            204: components["responses"]["NoContent"];
-            default: components["responses"]["Problem"];
-        };
-    };
-    patchTest: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Tenant slug. */
-                slug: components["parameters"]["slug"];
-                id: components["parameters"]["id"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["TestPatch"];
-            };
-        };
-        responses: {
-            /** @description Test. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Test"];
-                };
-            };
-            default: components["responses"]["Problem"];
-        };
-    };
-    validateTest: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Tenant slug. */
-                slug: components["parameters"]["slug"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["TestWrite"];
-            };
-        };
-        responses: {
-            /** @description Validation. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TestValidation"];
-                };
-            };
-            default: components["responses"]["Problem"];
-        };
-    };
-    launchTest: {
-        parameters: {
-            query?: never;
-            header?: {
-                "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
-            };
-            path: {
-                /** @description Tenant slug. */
-                slug: components["parameters"]["slug"];
-                id: components["parameters"]["id"];
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["LaunchOverrides"];
-            };
-        };
-        responses: {
-            /** @description Run. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Run"];
-                };
-            };
-            default: components["responses"]["Problem"];
-        };
-    };
-    cloneTest: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Tenant slug. */
-                slug: components["parameters"]["slug"];
-                id: components["parameters"]["id"];
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["CloneRequest"];
-            };
-        };
-        responses: {
-            /** @description Test. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Test"];
-                };
-            };
-            default: components["responses"]["Problem"];
-        };
-    };
-    exportTest: {
-        parameters: {
-            query?: {
-                /** @description Embed referenced database/workload. */
-                inline_refs?: boolean;
-            };
-            header?: never;
-            path: {
-                /** @description Tenant slug. */
-                slug: components["parameters"]["slug"];
-                id: components["parameters"]["id"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Document. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ExportDocument"];
-                    "application/yaml": string;
-                };
-            };
-            default: components["responses"]["Problem"];
-        };
-    };
-    importTest: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Tenant slug. */
-                slug: components["parameters"]["slug"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ExportDocument"];
-                "application/yaml": string;
-            };
-        };
-        responses: {
-            /** @description Test. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Test"];
-                };
-            };
-            default: components["responses"]["Problem"];
-        };
-    };
-    diffTests: {
-        parameters: {
-            query: {
-                a: components["parameters"]["diffA"];
-                b: components["parameters"]["diffB"];
-            };
-            header?: never;
-            path: {
-                /** @description Tenant slug. */
-                slug: components["parameters"]["slug"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Diff. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Diff"];
-                };
-            };
-            default: components["responses"]["Problem"];
-        };
-    };
-    listTestRuns: {
-        parameters: {
-            query?: {
-                /** @description Sort key, as in listRuns (`default`: the caller's favorites, then live runs, then the newest; `order` is ignored for it). Missing values sort last. The trend covers the page, newest first. */
-                sort?: "default" | "started_at" | "finished_at" | "duration" | "tps" | "qps" | "p50" | "p99" | "errors" | "status" | "name" | "db_kind" | "workload" | "topology" | "provider" | "trigger" | "author" | "created_at" | "updated_at";
-                order?: components["parameters"]["order"];
-                cursor?: components["parameters"]["cursor"];
-                limit?: components["parameters"]["limit"];
-            };
-            header?: never;
-            path: {
-                /** @description Tenant slug. */
-                slug: components["parameters"]["slug"];
-                id: components["parameters"]["id"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description History. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TestRunHistory"];
-                };
-            };
-            default: components["responses"]["Problem"];
-        };
-    };
     listRuns: {
         parameters: {
             query?: {
@@ -9851,6 +8021,10 @@ export interface operations {
                 kind?: components["schemas"]["DatabaseKind"][];
                 provider_profile?: string[];
                 test_id?: string;
+                /** @description Exact pinned package test address. */
+                pack_test?: string;
+                /** @description Only runs created strictly before this time. */
+                created_before?: string;
                 suite_run_id?: string;
                 preset_id?: string;
                 matrix_run_id?: string;
@@ -10242,40 +8416,6 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
-    getRunMetrics: {
-        parameters: {
-            query?: {
-                /** @description Window = this workload segment. */
-                segment?: string;
-                start?: components["parameters"]["windowStart"];
-                end?: components["parameters"]["windowEnd"];
-                /** @description Metric keys from the catalog; all when omitted. */
-                keys?: string[];
-                /** @description Series step */
-                step?: string;
-            };
-            header?: never;
-            path: {
-                /** @description Tenant slug. */
-                slug: components["parameters"]["slug"];
-                id: components["parameters"]["id"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Metrics. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RunMetrics"];
-                };
-            };
-            default: components["responses"]["Problem"];
-        };
-    };
     listRunMetricNames: {
         parameters: {
             query?: {
@@ -10367,10 +8507,16 @@ export interface operations {
             content: {
                 "application/json": {
                     query: string;
-                    /** Format: date-time */
-                    start: string;
-                    /** Format: date-time */
-                    end: string;
+                    /**
+                     * Format: date-time
+                     * @description Defaults to the run's start.
+                     */
+                    start?: string;
+                    /**
+                     * Format: date-time
+                     * @description Defaults to the run's observed end or the current time.
+                     */
+                    end?: string;
                     step?: string;
                 };
             };
@@ -10597,9 +8743,10 @@ export interface operations {
         };
         requestBody?: {
             content: {
-                "application/json": components["schemas"]["LaunchOverrides"] & {
-                    /** @description Continue on the kept stand of this run from the failed segment. Degrades to a plain rerun when the stand is gone; the run's `notes` say so. */
-                    resume?: boolean;
+                "application/json": {
+                    name?: string;
+                    /** @description Nonnegative stand retention. Omit for the original value; empty or 0s releases the stand. */
+                    keep?: string;
                 };
             };
         };
@@ -10611,41 +8758,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Run"];
-                };
-            };
-            default: components["responses"]["Problem"];
-        };
-    };
-    saveRunAsTest: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Tenant slug. */
-                slug: components["parameters"]["slug"];
-                id: components["parameters"]["id"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    name: string;
-                    /** @description Also create a library Database with this name. */
-                    save_database_as?: string;
-                    /** @description Also create a library Workload with this name. */
-                    save_workload_as?: string;
-                };
-            };
-        };
-        responses: {
-            /** @description Test. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Test"];
                 };
             };
             default: components["responses"]["Problem"];
@@ -10977,510 +9089,10 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
-    listSuites: {
-        parameters: {
-            query?: {
-                /** @description Free-text search over name and description. */
-                search?: components["parameters"]["search"];
-                /** @description Comma-separated `key=value` or bare `key` label filters. */
-                tags?: components["parameters"]["tags"];
-                author?: components["parameters"]["author"];
-                favorites?: components["parameters"]["favorites"];
-                /** @description Sort key. `schedules` orders by the number of schedules targeting the suite, `next_run_at` by the earliest next run of its enabled schedules (suites without one sort last). */
-                sort?: "name" | "created_at" | "updated_at" | "last_run_at" | "cell_count" | "test_count" | "schedules" | "next_run_at" | "author";
-                order?: components["parameters"]["order"];
-                cursor?: components["parameters"]["cursor"];
-                limit?: components["parameters"]["limit"];
-            };
-            header?: never;
-            path: {
-                /** @description Tenant slug. */
-                slug: components["parameters"]["slug"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Page. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        data: components["schemas"]["Suite"][];
-                        meta: components["schemas"]["PageMeta"];
-                    };
-                };
-            };
-            default: components["responses"]["Problem"];
-        };
-    };
-    createSuite: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Tenant slug. */
-                slug: components["parameters"]["slug"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SuiteWrite"];
-            };
-        };
-        responses: {
-            /** @description Suite. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Suite"];
-                };
-            };
-            default: components["responses"]["Problem"];
-        };
-    };
-    getSuite: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Tenant slug. */
-                slug: components["parameters"]["slug"];
-                id: components["parameters"]["id"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Suite. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Suite"];
-                };
-            };
-            default: components["responses"]["Problem"];
-        };
-    };
-    deleteSuite: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Tenant slug. */
-                slug: components["parameters"]["slug"];
-                id: components["parameters"]["id"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            204: components["responses"]["NoContent"];
-            default: components["responses"]["Problem"];
-        };
-    };
-    patchSuite: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Tenant slug. */
-                slug: components["parameters"]["slug"];
-                id: components["parameters"]["id"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SuitePatch"];
-            };
-        };
-        responses: {
-            /** @description Suite. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Suite"];
-                };
-            };
-            default: components["responses"]["Problem"];
-        };
-    };
-    previewSuite: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Tenant slug. */
-                slug: components["parameters"]["slug"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SuiteWrite"];
-            };
-        };
-        responses: {
-            /** @description Preview. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SuitePreview"];
-                };
-            };
-            default: components["responses"]["Problem"];
-        };
-    };
-    launchSuite: {
-        parameters: {
-            query?: never;
-            header?: {
-                "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
-            };
-            path: {
-                /** @description Tenant slug. */
-                slug: components["parameters"]["slug"];
-                id: components["parameters"]["id"];
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["SuiteLaunch"];
-            };
-        };
-        responses: {
-            /** @description Suite run. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SuiteRun"];
-                };
-            };
-            default: components["responses"]["Problem"];
-        };
-    };
-    cloneSuite: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Tenant slug. */
-                slug: components["parameters"]["slug"];
-                id: components["parameters"]["id"];
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["CloneRequest"];
-            };
-        };
-        responses: {
-            /** @description Suite. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Suite"];
-                };
-            };
-            default: components["responses"]["Problem"];
-        };
-    };
-    exportSuite: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Tenant slug. */
-                slug: components["parameters"]["slug"];
-                id: components["parameters"]["id"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Document. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ExportDocument"];
-                    "application/yaml": string;
-                };
-            };
-            default: components["responses"]["Problem"];
-        };
-    };
-    importSuite: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Tenant slug. */
-                slug: components["parameters"]["slug"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ExportDocument"];
-                "application/yaml": string;
-            };
-        };
-        responses: {
-            /** @description Suite. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Suite"];
-                };
-            };
-            default: components["responses"]["Problem"];
-        };
-    };
-    listSuiteRunsOfSuite: {
-        parameters: {
-            query?: {
-                cursor?: components["parameters"]["cursor"];
-                limit?: components["parameters"]["limit"];
-            };
-            header?: never;
-            path: {
-                /** @description Tenant slug. */
-                slug: components["parameters"]["slug"];
-                id: components["parameters"]["id"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Page. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        data: components["schemas"]["SuiteRun"][];
-                        meta: components["schemas"]["PageMeta"];
-                    };
-                };
-            };
-            default: components["responses"]["Problem"];
-        };
-    };
-    listSuiteRuns: {
-        parameters: {
-            query?: {
-                status?: components["schemas"]["RunStatus"][];
-                suite_id?: string;
-                trigger?: components["schemas"]["Trigger"][];
-                started_after?: string;
-                started_before?: string;
-                sort?: "started_at" | "finished_at" | "duration" | "status" | "progress";
-                order?: components["parameters"]["order"];
-                cursor?: components["parameters"]["cursor"];
-                limit?: components["parameters"]["limit"];
-            };
-            header?: never;
-            path: {
-                /** @description Tenant slug. */
-                slug: components["parameters"]["slug"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Page. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        data: components["schemas"]["SuiteRun"][];
-                        meta: components["schemas"]["PageMeta"];
-                    };
-                };
-            };
-            default: components["responses"]["Problem"];
-        };
-    };
-    getSuiteRun: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Tenant slug. */
-                slug: components["parameters"]["slug"];
-                id: components["parameters"]["id"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Suite run. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SuiteRun"];
-                };
-            };
-            default: components["responses"]["Problem"];
-        };
-    };
-    deleteSuiteRun: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Tenant slug. */
-                slug: components["parameters"]["slug"];
-                id: components["parameters"]["id"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            204: components["responses"]["NoContent"];
-            default: components["responses"]["Problem"];
-        };
-    };
-    getSuiteRunSummary: {
-        parameters: {
-            query?: {
-                /** @description Previous suite run; defaults to the latest earlier one of the same suite. */
-                compare_to?: string;
-            };
-            header?: never;
-            path: {
-                /** @description Tenant slug. */
-                slug: components["parameters"]["slug"];
-                id: components["parameters"]["id"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Summary. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SuiteRunSummary"];
-                };
-            };
-            default: components["responses"]["Problem"];
-        };
-    };
-    cancelSuiteRun: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Tenant slug. */
-                slug: components["parameters"]["slug"];
-                id: components["parameters"]["id"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Suite run. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SuiteRun"];
-                };
-            };
-            default: components["responses"]["Problem"];
-        };
-    };
-    retryFailedSuiteRun: {
-        parameters: {
-            query?: never;
-            header?: {
-                "Idempotency-Key"?: components["parameters"]["idempotencyKey"];
-            };
-            path: {
-                /** @description Tenant slug. */
-                slug: components["parameters"]["slug"];
-                id: components["parameters"]["id"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Suite run. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SuiteRun"];
-                };
-            };
-            default: components["responses"]["Problem"];
-        };
-    };
-    shareSuiteRun: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Tenant slug. */
-                slug: components["parameters"]["slug"];
-                id: components["parameters"]["id"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ShareCreate"];
-            };
-        };
-        responses: {
-            /** @description Share. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Share"];
-                };
-            };
-            default: components["responses"]["Problem"];
-        };
-    };
     listSchedules: {
         parameters: {
             query?: {
-                target_kind?: "test" | "suite" | "preset" | "matrix";
+                target_kind?: components["schemas"]["ScheduleTargetKind"];
                 enabled?: boolean;
                 sort?: "name" | "enabled" | "target" | "cron" | "next_run_at" | "last_run_at" | "created_at" | "updated_at" | "author";
                 order?: components["parameters"]["order"];
@@ -12122,7 +9734,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PackMatrixLaunch"];
+            };
+        };
         responses: {
             202: components["responses"]["PackMatrixRun"];
             default: components["responses"]["Problem"];
@@ -12170,6 +9786,60 @@ export interface operations {
         requestBody?: never;
         responses: {
             200: components["responses"]["PackMatrixRun"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    getMatrixRunSummary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Tenant slug. */
+                slug: components["parameters"]["slug"];
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Terminal cell comparisons. No previous launch yields an empty list. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackMatrixRunSummary"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    shareMatrixRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Tenant slug. */
+                slug: components["parameters"]["slug"];
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShareCreate"];
+            };
+        };
+        responses: {
+            /** @description Share. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Share"];
+                };
+            };
             default: components["responses"]["Problem"];
         };
     };
@@ -12517,7 +10187,7 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    /** @description Go duration from now; `0s` = never expires. */
+                    /** @description Duration from now */
                     ttl?: string;
                     scope?: components["schemas"]["ShareScope"];
                     /** @description Report title shown on the public page. */

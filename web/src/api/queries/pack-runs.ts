@@ -5,6 +5,7 @@ import { keys } from './keys'
 
 type PagePath = '/api/v1/t/{slug}/runs/{id}/pages/{surface}:render'
 export type PackRunSurface = Paths[PagePath]['post']['parameters']['path']['surface']
+export type PackListSurface = Schemas['PackRenderSetRequest']['surface']
 
 export const packRunQueries = {
   page: (
@@ -31,15 +32,16 @@ export const packRunQueries = {
     slug: string,
     runs: readonly string[],
     locale: Schemas['PackRenderRequest']['locale'],
-    live: boolean
+    live: boolean,
+    surface: PackListSurface = 'row'
   ) =>
     queryOptions({
-      queryKey: [...keys.t(slug), 'runs', 'packRows', live, locale, ...runs],
+      queryKey: [...keys.t(slug), 'runs', 'packRows', surface, live, locale, ...runs],
       queryFn: ({ signal }) =>
         unwrap(
           api.POST('/api/v1/t/{slug}/runs:render', {
             params: { path: { slug } },
-            body: { runs: [...runs], surface: 'row', locale },
+            body: { runs: [...runs], surface, locale },
             signal,
           })
         ),

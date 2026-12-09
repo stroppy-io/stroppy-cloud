@@ -1,7 +1,6 @@
 package run
 
 import (
-	"context"
 	"encoding/json"
 	"math"
 	"regexp"
@@ -40,8 +39,7 @@ const (
 	HeadlineQueryTotal   = "query_total_seconds"
 )
 
-// HeadlineRev versions the headline derivation: a stored headline of an
-// older revision is recomputed from the stored result (BackfillHeadline).
+// HeadlineRev marks the derivation stored when an old execution completes.
 const HeadlineRev = 1
 
 // isLoadStep tells the bench steps that build the database.
@@ -102,29 +100,6 @@ func ResultHeadline(res pipelinespec.Result) map[string]float64 {
 	}
 	deriveHeadline(out, res.Segments)
 	return CompleteHeadline(out)
-}
-
-// BackfillHeadline recomputes the headline of finished runs whose stored
-// one an older derivation produced, from their stored result. One pass; a
-// result that does not decode is left as it is and not asked again.
-func (p *Projector) BackfillHeadline(ctx context.Context) (int, error) {
-	runs, err := p.repo.StaleHeadline(ctx, HeadlineRev, backfillLimit)
-	if err != nil {
-		return 0, err
-	}
-	n := 0
-	for _, r := range runs {
-		var res pipelinespec.Result
-		headline := r.Summary.Headline
-		if json.Unmarshal(r.Result, &res) == nil {
-			headline = ResultHeadline(res)
-		}
-		if err := p.repo.SetHeadline(ctx, r.ID, headline, HeadlineRev); err != nil {
-			return n, err
-		}
-		n++
-	}
-	return n, nil
 }
 
 func deriveHeadline(h map[string]float64, segs []pipelinespec.SegmentResult) {

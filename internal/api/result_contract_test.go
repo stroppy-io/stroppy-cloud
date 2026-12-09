@@ -88,3 +88,17 @@ func TestNativeReportStatusIsNotRenamed(t *testing.T) {
 		t.Fatalf("report was rewritten: %s", encoded)
 	}
 }
+
+func sameJSON(t *testing.T, a, b json.RawMessage) {
+	t.Helper()
+	var x, y any
+	if err := json.Unmarshal(a, &x); err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(b, &y); err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(x, y) {
+		t.Fatal("advanced config lost in API roundtrip")
+	}
+}

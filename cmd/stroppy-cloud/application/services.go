@@ -19,9 +19,7 @@ import (
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/auth"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/catalog"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/compare"
-	"github.com/stroppy-io/stroppy-cloud/internal/domain/compile"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/dbkind"
-	"github.com/stroppy-io/stroppy-cloud/internal/domain/library"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/observe"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/packages"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/packlibrary"
@@ -39,7 +37,6 @@ import (
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/share"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/shell"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/stands"
-	"github.com/stroppy-io/stroppy-cloud/internal/domain/suite"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/tenant"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/token"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/webhook"
@@ -75,11 +72,8 @@ type Services struct {
 	Webhooks  *webhook.Service
 	Schemas   *schemas.Registry
 	Catalog   *catalog.Catalog
-	Library   *library.Service
 	Runs      *run.Service
 	Projector *run.Projector
-	Suites    *suite.Service
-	SuiteProj *suite.Projector
 	Schedules *schedule.Service
 	Shares    *share.Service
 	Compare   *compare.Service
@@ -131,18 +125,11 @@ func buildServices(ctx context.Context, cfg *Config, infra *Infra, manager *xshu
 	)
 	tenants.WithProviderCleanup(providers)
 	settingsSvc := settings.NewService(repositories.NewSettingsRepo(db), tenants)
-	lib := library.NewService(repositories.NewLibraryRepo(db), registry, cat, tenants, providerRepo, auditSvc)
 	webhooks := webhook.NewService(webhookRepo, tenants, auditSvc)
-	compiler := compile.NewService(registry, cat, lib)
-	compiler.RegistryMirror = cfg.Infra.RegistryMirror
 	runRepo := repositories.NewRunRepo(db, tx)
-	runs := run.NewService(runRepo, infra.Graphene, tenants, lib, providers, compiler, webhooks, auditSvc, graphene.WithNamespace)
+	runs := run.NewService(runRepo, infra.Graphene, tenants, providers, webhooks, auditSvc, graphene.WithNamespace)
 	projector := run.NewProjector(runRepo, infra.Graphene, webhooks, graphene.WithNamespace, log)
-	suiteRepo := repositories.NewSuiteRepo(db)
-	suites := suite.NewService(suiteRepo, runs, runRepo, infra.Graphene, tenants, lib, webhooks, auditSvc, graphene.WithNamespace)
-	suiteProj := suite.NewProjector(suiteRepo, runRepo, webhooks, log)
-	lib.WithTestUsers(testUsers{suites: suites, schedules: suiteRepo})
-	cmp := compare.NewService(runRepo, tenants, cat)
+	cmp := compare.NewService(runRepo, tenants)
 	tenantRepo := repositories.NewTenantRepo(db)
 	adminSvc := admin.NewService(repositories.NewAdminRepo(db), tenantRepo, repositories.NewProfileRepo(db), runRepo, runs, namespaces{infra.Graphene}, probeComponents{infra}, auditSvc, cfg.AdminEmails, infra.Graphene, graphene.WithNamespace)
 	var runner pipelines.Runner = pipelines.ExecRunner{
@@ -156,7 +143,7 @@ func buildServices(ctx context.Context, cfg *Config, infra *Infra, manager *xshu
 	tenants.WithPipelines(pusher)
 	pusher.OnSynced(func(string) { runs.Nudge() })
 	readiness := pipelineReadiness{p: pusher, enabled: cfg.Infra.Pipelines.Dir != ""}
-	runs.WithQueue(readiness, suiteConcurrency{suiteRepo}, log)
+	runs.WithQueue(readiness, log)
 	providers.WithPipelineReadiness(func(ctx context.Context, ns string) bool {
 		ready, _ := readiness.PipelinesReady(ctx, ns)
 		return ready
@@ -187,9 +174,6 @@ func buildServices(ctx context.Context, cfg *Config, infra *Infra, manager *xshu
 	// A publication of a package run reads its report page, so the shares
 	// are assembled once the package pages are.
 	adminSvc.WithPackPages(packPages)
-	shares := share.NewService(repositories.NewShareRepo(db), runRepo, suites, cmp, tenants, registry, packPages,
-		auditSvc, cfg.HTTP.PublicURL)
-	ratings := rating.NewService(runRepo, tenants, cat, shares)
 
 	packruns := packrun.NewService(packRunConfigOf(cfg), packs, providers, infra.Graphene, tokens, graphene.WithNamespace)
 
@@ -210,10 +194,14 @@ func buildServices(ctx context.Context, cfg *Config, infra *Infra, manager *xshu
 
 	packLibrary := packlibrary.New(repositories.NewPackLibraryRepo(db), tenants, presets.NewResolver(packs), runs)
 	packLibrary.WithProfiles(repositories.NewProviderRepo(db, tx))
+
+	shares := share.NewService(repositories.NewShareRepo(db), runRepo, cmp, tenants, registry, packPages,
+		packLibrary, auditSvc, cfg.HTTP.PublicURL)
+	ratings := rating.NewService(runRepo, tenants, cat, shares)
 	tenantQueries := queries.NewService(
 		repositories.NewTenantQueryRepo(db), repositories.NewTenantQueryRepo(db), tenants, time.Now,
 	)
-	scheduleTargets := scheduleLauncher{runs: runs, suites: suites, lib: lib, packs: packLibrary}
+	scheduleTargets := scheduleLauncher{packs: packLibrary}
 	schedules := schedule.NewService(repositories.NewScheduleRepo(db), tenants, scheduleTargets, auditSvc, log)
 	return &Services{
 		Profiles:    profile.NewService(repositories.NewProfileRepo(db)),
@@ -221,13 +209,10 @@ func buildServices(ctx context.Context, cfg *Config, infra *Infra, manager *xshu
 		Tokens:      tokens,
 		Audit:       auditSvc,
 		Settings:    settingsSvc,
-		Library:     lib,
 		Providers:   providers,
 		Webhooks:    webhooks,
 		Runs:        runs,
 		Projector:   projector,
-		Suites:      suites,
-		SuiteProj:   suiteProj,
 		Schedules:   schedules,
 		Shares:      shares,
 		Compare:     cmp,
@@ -544,17 +529,6 @@ func (r pipelineReadiness) TenantPipelines(ctx context.Context, ns string) api.P
 	}
 	st := r.p.Ready(ctx, ns)
 	return api.PipelinePush{Status: st.Status, Pushed: st.Pushed, Total: st.Total, Error: st.Error}
-}
-
-// suiteConcurrency reads a suite run's cell concurrency for the run queue.
-type suiteConcurrency struct{ repo *repositories.SuiteRepo }
-
-func (s suiteConcurrency) SuiteConcurrency(ctx context.Context, id uuid.UUID) (int, error) {
-	r, err := s.repo.RunByID(ctx, id)
-	if err != nil {
-		return 0, err
-	}
-	return r.Concurrency, nil
 }
 
 // pusherStates adapts the push worker to the admin status page.

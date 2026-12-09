@@ -90,5 +90,10 @@ func (s *Service) Update(ctx context.Context, actor auth.Actor, tenantID uuid.UU
 		}
 		p.NotificationEmails = clean
 	}
+
+	if _, err := s.repo.Ensure(ctx, tenantID); err != nil {
+		return Settings{}, err
+	}
+
 	return s.repo.Update(ctx, tenantID, p)
 }

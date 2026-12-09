@@ -15,7 +15,7 @@ export function stepWindow(
   if (step.status === 'running') return terminal ? undefined : { from, to: 'now' }
   if (!step.finished_at) return
   const end = Date.parse(step.finished_at)
-  if (end >= start) return { from, to: String(end) }
+  if (end > start) return { from, to: String(end) }
 }
 
 export function stepWindows(

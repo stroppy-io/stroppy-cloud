@@ -4,9 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"io"
+	"maps"
 	"math"
 	"slices"
-	"sort"
 	"strconv"
 	"sync"
 	"time"
@@ -290,6 +290,14 @@ func currentPackStep(r *run.Run) oas.OptRunSummaryPackStep {
 	}
 
 	current := oas.RunSummaryPackStep{Key: step.Key, StartedAt: step.StartedAt}
+	if !step.ActiveSince.IsZero() {
+		current.ActiveSinceMs.SetTo(step.ActiveSince.UnixMilli())
+	}
+
+	if !step.PausedAt.IsZero() {
+		current.PausedAtMs.SetTo(step.PausedAt.UnixMilli())
+	}
+
 	if step.ExpectedMS > 0 {
 		current.ExpectedMs = oas.NewOptInt64(step.ExpectedMS)
 	}
@@ -409,6 +417,7 @@ func (h *Handler) runOf(r run.Run, favorite *bool) *oas.Run {
 
 	if pack := r.Snapshot.Pack; pack != nil {
 		out.Pack = oas.NewOptPackRunPin(oas.PackRunPin{Test: pack.Test, ClosureSHA256: pack.ClosureSHA256})
+		out.PackSpec.SetTo(packSpecOf(pack))
 		out.Result = oas.OptRunResult{}
 	} else if len(r.RunSpec) > 0 {
 		out.RunSpec = oas.NewOptBakedValue(bakedValueOf("spec.run", "1", r.RunSpec))
@@ -437,9 +446,6 @@ func (h *Handler) runOf(r run.Run, favorite *bool) *oas.Run {
 
 func queueOf(q run.Queue) oas.RunQueue {
 	out := oas.RunQueue{WaitingFor: oas.RunWaitReason(q.WaitingFor), Position: q.Position}
-	if q.Limit > 0 {
-		out.Live, out.Limit = oas.NewOptInt(q.Live), oas.NewOptInt(q.Limit)
-	}
 	if q.Quota != "" {
 		out.Quota, out.Need, out.Free = oas.NewOptString(q.Quota), oas.NewOptFloat64(q.Need), oas.NewOptFloat64(q.Free)
 	}
@@ -455,37 +461,6 @@ func queueOf(q run.Queue) oas.RunQueue {
 	return out
 }
 
-func overridesOf(req oas.OptLaunchOverrides) (run.Overrides, error) {
-	o := run.Overrides{}
-	v, ok := req.Get()
-	if !ok {
-		return o, nil
-	}
-	o.Name = v.Name.Or("")
-	if id, ok := v.ProviderProfileID.Get(); ok {
-		o.ProviderProfileID = &id
-	}
-	o.Sizes = sizesFrom(v.Sizes)
-	keep, err := keepFrom(v.Keep)
-	if err != nil {
-		return o, err
-	}
-	o.Keep = keep
-	if r, ok := v.Rating.Get(); ok {
-		if t, ok := r.Tenant.Get(); ok {
-			o.RatingTenant = &t
-		}
-		if g, ok := r.Global.Get(); ok {
-			o.RatingGlobal = &g
-		}
-	}
-	if l, ok := v.Labels.Get(); ok {
-		o.Labels = l
-	}
-	o.Notes = v.Notes.Or("")
-	return o, nil
-}
-
 // favoriteOf resolves the actor's favorite flag for one run.
 func (h *Handler) favoritesOf(ctx context.Context, a authActor, tenantID uuid.UUID) map[uuid.UUID]bool {
 	favs, err := h.deps.Runs.Favorites(ctx, a, tenantID, "run")
@@ -497,44 +472,21 @@ func (h *Handler) favoritesOf(ctx context.Context, a authActor, tenantID uuid.UU
 
 // --- launch -----------------------------------------------------------------
 
-// LaunchTest — start a run of a test.
-func (h *Handler) LaunchTest(ctx context.Context, req oas.OptLaunchOverrides, params oas.LaunchTestParams) (*oas.Run, error) {
-	a, t, err := h.tenantOf(ctx, params.Slug)
-	if err != nil {
-		return nil, err
-	}
-	o, err := overridesOf(req)
-	if err != nil {
-		return nil, err
-	}
-	r, err := h.deps.Runs.Launch(ctx, a, t.ID, params.ID, o, params.IdempotencyKey.Or(""))
-	if err != nil {
-		return nil, err
-	}
-	return h.runOf(r, nil), nil
-}
-
 // RerunRun — new run from a snapshot.
 func (h *Handler) RerunRun(ctx context.Context, req oas.OptRerunRunReq, params oas.RerunRunParams) (*oas.Run, error) {
 	a, t, err := h.tenantOf(ctx, params.Slug)
 	if err != nil {
 		return nil, err
 	}
-	var lo oas.OptLaunchOverrides
-	resume := false
-	if v, ok := req.Get(); ok {
-		lo = oas.NewOptLaunchOverrides(oas.LaunchOverrides{Name: v.Name, ProviderProfileID: v.ProviderProfileID, Sizes: v.Sizes, Keep: v.Keep, Rating: v.Rating, Notes: v.Notes})
-		if l, ok := v.Labels.Get(); ok {
-			lo.Value.Labels = oas.NewOptLaunchOverridesLabels(oas.LaunchOverridesLabels(l))
-		}
-		resume = v.Resume.Or(false)
-	}
-	o, err := overridesOf(lo)
+
+	body := req.Or(oas.RerunRunReq{})
+
+	keep, err := keepFrom(body.Keep)
 	if err != nil {
 		return nil, err
 	}
-	o.Resume = resume
-	r, err := h.deps.Runs.Rerun(ctx, a, t.ID, params.ID, o, params.IdempotencyKey.Or(""))
+
+	r, err := h.deps.Runs.RerunPack(ctx, a, t.ID, params.ID, body.Name.Or(""), keep, params.IdempotencyKey.Or(""))
 	if err != nil {
 		return nil, err
 	}
@@ -572,6 +524,10 @@ func runListQueryOf(p oas.ListRunsParams) (run.ListQuery, int, error) {
 	if v, ok := p.TestID.Get(); ok {
 		q.TestID = v.String()
 	}
+
+	q.PackTest = p.PackTest.Or("")
+
+	q.CreatedBefore = p.CreatedBefore.Or(time.Time{})
 	if v, ok := p.SuiteRunID.Get(); ok {
 		q.SuiteRunID = v.String()
 	}
@@ -659,46 +615,6 @@ func (h *Handler) GetRunFacets(ctx context.Context, params oas.GetRunFacetsParam
 		}
 		out.Data = append(out.Data, item)
 	}
-	return out, nil
-}
-
-// ListTestRuns — history of one test.
-func (h *Handler) ListTestRuns(ctx context.Context, params oas.ListTestRunsParams) (*oas.TestRunHistory, error) {
-	a, t, err := h.tenantOf(ctx, params.Slug)
-	if err != nil {
-		return nil, err
-	}
-	offset, err := cursorOffset(params.Cursor)
-	if err != nil {
-		return nil, err
-	}
-	limit := params.Limit.Or(50)
-	if limit <= 0 || limit > 200 {
-		limit = 50
-	}
-	q := run.ListQuery{
-		TestID: params.ID.String(), Sort: string(params.Sort.Or(oas.ListTestRunsSortCreatedAt)),
-		Desc: params.Order.Or(oas.OrderDesc) == oas.OrderDesc, Limit: limit + 1, Offset: offset,
-	}
-	list, err := h.deps.Runs.List(ctx, a, t.ID, q)
-	if err != nil {
-		return nil, err
-	}
-	list, meta := page(list, offset, limit)
-	h.staged(ctx, list)
-	favs := h.favoritesOf(ctx, a, t.ID)
-	out := &oas.TestRunHistory{Data: make([]oas.Run, 0, len(list)), Meta: meta}
-	trend := oas.TestRunHistoryTrend{Metric: oas.NewOptString("tps"), Points: []oas.TestRunHistoryTrendPointsItem{}}
-	for _, r := range list {
-		f := favs[r.ID]
-		out.Data = append(out.Data, *h.runOf(r, &f))
-		if r.TPS != nil && r.FinishedAt != nil {
-			trend.Points = append(trend.Points, oas.TestRunHistoryTrendPointsItem{RunID: r.ID, At: *r.FinishedAt, Value: *r.TPS})
-		}
-	}
-	// The trend reads newest first whatever the page order is.
-	sort.SliceStable(trend.Points, func(i, j int) bool { return trend.Points[i].At.After(trend.Points[j].At) })
-	out.Trend = oas.NewOptTestRunHistoryTrend(trend)
 	return out, nil
 }
 
@@ -801,19 +717,6 @@ func (h *Handler) ReleaseRunKeep(ctx context.Context, params oas.ReleaseRunKeepP
 	return h.runOf(r, nil), nil
 }
 
-// SaveRunAsTest — snapshot → test.
-func (h *Handler) SaveRunAsTest(ctx context.Context, req *oas.SaveRunAsTestReq, params oas.SaveRunAsTestParams) (*oas.Test, error) {
-	a, t, err := h.tenantOf(ctx, params.Slug)
-	if err != nil {
-		return nil, err
-	}
-	test, fit, res, err := h.deps.Runs.SaveAsTest(ctx, a, t.ID, params.ID, req.Name, req.SaveDatabaseAs.Or(""), req.SaveWorkloadAs.Or(""))
-	if err != nil {
-		return nil, err
-	}
-	return h.testOf(test, fit, res), nil
-}
-
 // ListRunEvents — the timeline after an event id.
 func (h *Handler) ListRunEvents(ctx context.Context, params oas.ListRunEventsParams) (*oas.ListRunEventsOK, error) {
 	a, t, err := h.tenantOf(ctx, params.Slug)
@@ -897,6 +800,56 @@ func (h *Handler) GetRunOverview(ctx context.Context, params oas.GetRunOverviewP
 	return overviewOf(one[0], h.live(r.ID)), nil
 }
 
+func overviewMachine(name, role string, state run.MachineState) oas.RunOverviewMachinesItem {
+	item := oas.RunOverviewMachinesItem{
+		Name: name, Role: role, Status: oas.RunOverviewMachinesItemStatus(orDefault(state.Status, "pending")),
+		Presence:        oas.RunOverviewMachinesItemPresence(orDefault(state.Presence, "offline")),
+		LastHeartbeatAt: optTime(state.LastHeartbeatAt),
+	}
+
+	if state.AgentID != "" {
+		item.AgentID.SetTo(state.AgentID)
+	}
+
+	if state.PrivateIP != "" {
+		item.Address.SetTo(state.PrivateIP)
+	}
+
+	if state.PublicIP != "" {
+		item.PublicIP.SetTo(state.PublicIP)
+	}
+
+	if state.ProviderResourceID != "" {
+		item.ProviderResourceID.SetTo(state.ProviderResourceID)
+	}
+
+	return item
+}
+
+// Package topology comes from projected machine and container events, not the legacy run spec.
+func addPackTopology(out *oas.RunOverview, source *run.Run) {
+	machines := source.State.Machines
+	for _, name := range slices.Sorted(maps.Keys(machines)) {
+		state := machines[name]
+		if source.Status.Terminal() && !source.StandKept && state.Presence == "online" {
+			// A ready event is historical once the run stops observing an unkept stand.
+			state.Presence = "stale"
+		}
+
+		out.Machines = append(out.Machines, overviewMachine(name, state.Role, state))
+	}
+
+	containers := source.State.Containers
+	for _, name := range slices.Sorted(maps.Keys(containers)) {
+		state := containers[name]
+		item := oas.RunOverviewComponentsItem{
+			ID: name, Role: state.Role, Machine: state.Machine,
+			Status: oas.RunOverviewComponentsItemStatus(orDefault(state.Status, "pending")),
+		}
+		out.Components = append(out.Components, item)
+	}
+}
+
 func overviewOf(r run.Run, live bool) *oas.RunOverview {
 	st := r.State
 	source := oas.RunOverviewSourcePersisted
@@ -937,23 +890,18 @@ func overviewOf(r run.Run, live bool) *oas.RunOverview {
 		}
 		out.Phases = append(out.Phases, item)
 	}
-	for _, m := range r.Snapshot.Machines {
-		ms := st.Machines[m.Name]
-		item := oas.RunOverviewMachinesItem{Name: m.Name, Role: oas.TopologyRole(m.Role), Status: oas.RunOverviewMachinesItemStatus(orDefault(ms.Status, "pending")), Presence: oas.RunOverviewMachinesItemPresence(orDefault(ms.Presence, "offline")), Size: oas.NewOptSize(oas.Size(m.Size)), LastHeartbeatAt: optTime(ms.LastHeartbeatAt)}
-		if ms.AgentID != "" {
-			item.AgentID = oas.NewOptString(ms.AgentID)
-		}
-		if ms.PrivateIP != "" {
-			item.Address = oas.NewOptString(ms.PrivateIP)
-		}
-		if ms.PublicIP != "" {
-			item.PublicIP = oas.NewOptString(ms.PublicIP)
-		}
-		if ms.ProviderResourceID != "" {
-			item.ProviderResourceID = oas.NewOptString(ms.ProviderResourceID)
-		}
+
+	for i := range r.Snapshot.Machines {
+		machine := &r.Snapshot.Machines[i]
+		item := overviewMachine(machine.Name, machine.Role, st.Machines[machine.Name])
+		item.Size.SetTo(oas.Size(machine.Size))
 		out.Machines = append(out.Machines, item)
 	}
+
+	if r.Snapshot.Pack != nil {
+		addPackTopology(out, &r)
+	}
+
 	var runSpec struct {
 		Containers []struct {
 			Name    string `json:"name"`
@@ -978,7 +926,12 @@ func overviewOf(r run.Run, live bool) *oas.RunOverview {
 	}
 	for _, c := range runSpec.Containers {
 		cs := st.Containers[c.Name]
-		item := oas.RunOverviewComponentsItem{ID: c.Name, Role: oas.TopologyRole(c.Role), Machine: c.Machine, Image: oas.NewOptString(c.Image), Status: oas.RunOverviewComponentsItemStatus(orDefault(cs.Status, "pending")), Endpoints: []oas.RunOverviewComponentsItemEndpointsItem{}}
+
+		item := oas.RunOverviewComponentsItem{
+			ID: c.Name, Role: c.Role, Machine: c.Machine, Image: oas.NewOptString(c.Image),
+			Status:    oas.RunOverviewComponentsItemStatus(orDefault(cs.Status, "pending")),
+			Endpoints: []oas.RunOverviewComponentsItemEndpointsItem{},
+		}
 		if c.Scrape != "" {
 			item.Scrape = oas.NewOptString(c.Scrape)
 		}

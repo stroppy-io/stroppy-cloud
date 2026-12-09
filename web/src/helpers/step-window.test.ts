@@ -17,6 +17,7 @@ describe('telemetry window of one step', () => {
     ['pending retry with old bounds', 'pending', start, finish, false, undefined],
     ['not started', 'pending', null, null, false, undefined],
     ['reversed bounds', 'completed', finish, start, true, undefined],
+    ['same instant', 'failed', start, start, true, undefined],
     ['invalid end', 'failed', start, 'invalid', false, undefined],
   ] as const)('%s', (_name, status, started_at, finished_at, terminal, expected) => {
     expect(stepWindow({ status, started_at, finished_at }, terminal)).toEqual(expected)

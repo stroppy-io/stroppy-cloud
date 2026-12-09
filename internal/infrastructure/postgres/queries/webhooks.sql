@@ -33,19 +33,21 @@ DELETE FROM webhooks WHERE id = @id;
 
 -- name: LastDeliveryOfWebhook :one
 SELECT status, COALESCE(last_attempt_at, created_at) AS at
-FROM webhook_deliveries WHERE webhook_id = @webhook_id ORDER BY created_at DESC LIMIT 1;
+FROM webhook_deliveries WHERE webhook_id = @webhook_id AND event = ANY(@supported_events::text[])
+ORDER BY created_at DESC LIMIT 1;
 
 -- name: InsertDelivery :exec
 INSERT INTO webhook_deliveries (id, webhook_id, event, payload) VALUES (@id, @webhook_id, @event, @payload);
 
 -- name: DeliveryByID :one
 SELECT id, webhook_id, event, status, attempts, next_attempt_at, last_attempt_at, response_status, error, payload, created_at
-FROM webhook_deliveries WHERE id = @id;
+FROM webhook_deliveries WHERE id = @id AND event = ANY(@supported_events::text[]);
 
 -- name: DeliveriesOfWebhook :many
 SELECT id, webhook_id, event, status, attempts, next_attempt_at, last_attempt_at, response_status, error, payload, created_at
 FROM webhook_deliveries
-WHERE webhook_id = @webhook_id AND (@before::timestamptz IS NULL OR created_at < @before::timestamptz)
+WHERE webhook_id = @webhook_id AND event = ANY(@supported_events::text[])
+  AND (@before::timestamptz IS NULL OR created_at < @before::timestamptz)
 ORDER BY created_at DESC
 LIMIT @lim;
 
@@ -56,7 +58,7 @@ UPDATE webhook_deliveries
 SET next_attempt_at = now() + @lease::interval
 WHERE id IN (
     SELECT id FROM webhook_deliveries
-    WHERE status = 'pending' AND next_attempt_at <= now()
+    WHERE status = 'pending' AND next_attempt_at <= now() AND event = ANY(@supported_events::text[])
     ORDER BY next_attempt_at
     LIMIT @lim
     FOR UPDATE SKIP LOCKED

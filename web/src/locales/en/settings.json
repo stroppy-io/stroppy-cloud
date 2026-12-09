@@ -186,10 +186,7 @@
       "run.stage": "A run changed phase",
       "run.finished": "A run completed successfully",
       "run.failed": "A run failed",
-      "run.cancelled": "A run was cancelled",
-      "suite.started": "A suite run started",
-      "suite.cell_finished": "A suite cell finished",
-      "suite.finished": "A suite run finished"
+      "run.cancelled": "A run was cancelled"
     },
     "secretNote": "The signing secret is created with the webhook and shown once.",
     "created": "Webhook created",

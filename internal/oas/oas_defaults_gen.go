@@ -71,30 +71,6 @@ func (s *ShareComparisonReq) setDefaults() {
 }
 
 // setDefaults set default value of fields.
-func (s *Suite) setDefaults() {
-	{
-		val := int(1)
-		s.Concurrency.SetTo(val)
-	}
-}
-
-// setDefaults set default value of fields.
-func (s *SuitePatch) setDefaults() {
-	{
-		val := int(1)
-		s.Concurrency.SetTo(val)
-	}
-}
-
-// setDefaults set default value of fields.
-func (s *SuiteWrite) setDefaults() {
-	{
-		val := int(1)
-		s.Concurrency.SetTo(val)
-	}
-}
-
-// setDefaults set default value of fields.
 func (s *WebhookCreate) setDefaults() {
 	{
 		val := bool(true)

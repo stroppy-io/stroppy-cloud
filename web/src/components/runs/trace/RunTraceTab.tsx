@@ -1,3 +1,4 @@
+import { packRunQueries } from '@api/queries/pack-runs'
 import { runQueries, type TraceQuery } from '@api/queries/runs'
 import type { TraceSpan } from '@api/types'
 import { AppLink } from '@app/AppLink'
@@ -20,7 +21,8 @@ import {
   useStyles2,
   useTheme2,
 } from '@grafana/ui'
-import { runStatusMeta, type StatusTone } from '@helpers/run-status'
+import { isTerminal, runStatusMeta, type StatusTone } from '@helpers/run-status'
+import { packStepWindow } from '@helpers/step-window'
 import { formatTime } from '@helpers/time'
 import { useTelemetryRange } from '@hooks/useTelemetryRange'
 import { useTenant } from '@hooks/useTenant'
@@ -37,11 +39,20 @@ import {
   phaseBands,
   type SpanRow,
   spanSearch,
+  stepBands,
+  TRACE_STATUSES,
   type TraceModel,
 } from './trace-model'
 
 const str = () => z.string().optional().catch(undefined)
-export const runTraceSearchSchema = telemetrySearchSchema.extend({ service: str(), q: str() })
+export const runTraceSearchSchema = telemetrySearchSchema.extend({
+  service: str(),
+  q: str(),
+  role: str(),
+  agent: str(),
+  step: str(),
+  status: z.enum(TRACE_STATUSES).optional().catch(undefined),
+})
 export type RunTraceSearch = z.infer<typeof runTraceSearchSchema>
 
 const TRACE_LIMIT = 100
@@ -209,10 +220,60 @@ export function RunTraceTab({
     () => [...new Set((trace.data?.traces ?? []).flatMap((tr) => tr.services))].sort(),
     [trace.data]
   )
-  const models = useMemo(
-    () => (trace.data ? filterTraces(buildTraces(trace.data), { text: search.q }) : []),
-    [trace.data, search.q]
-  )
+  const terminal = isTerminal(range.run?.status)
+  const timeline = useQuery({
+    ...packRunQueries.timeline(slug, id, terminal),
+    enabled: !!range.run?.pack,
+    refetchInterval: range.isLive ? LIVE_POLL_MS : false,
+  })
+  const steps = timeline.data?.steps
+  const traceModels = useMemo(() => (trace.data ? buildTraces(trace.data) : []), [trace.data])
+  const options = useMemo(() => {
+    const roles = new Set<string>()
+    const agents = new Set<string>()
+    for (const { rows } of traceModels) {
+      for (const { span } of rows) {
+        const role = span.attributes['graphene.role']
+        const agent = span.attributes['graphene.agent']
+        if (role) roles.add(role)
+        if (agent) agents.add(agent)
+      }
+    }
+    return { roles: [...roles].sort(), agents: [...agents].sort() }
+  }, [traceModels])
+  const models = useMemo(() => {
+    const stepWindows =
+      search.step && steps
+        ? steps.flatMap((step) => {
+            if (step.key !== search.step) return []
+            const window = packStepWindow(step, terminal)
+            return window
+              ? [
+                  {
+                    from: Number(window.from),
+                    to: window.to === 'now' ? Infinity : Number(window.to),
+                  },
+                ]
+              : []
+          })
+        : undefined
+    return filterTraces(traceModels, {
+      text: search.q,
+      status: search.status,
+      role: search.role,
+      agent: search.agent,
+      stepWindows,
+    })
+  }, [
+    traceModels,
+    search.q,
+    search.status,
+    search.role,
+    search.agent,
+    search.step,
+    steps,
+    terminal,
+  ])
   const windowMs = useMemo(
     () =>
       trace.data
@@ -223,6 +284,11 @@ export function RunTraceTab({
   const bands = useMemo(
     () => phaseBands(overview.data?.phases ?? [], windowMs[0], windowMs[1]),
     [overview.data, windowMs]
+  )
+  const failedStep = timeline.data?.failure?.step
+  const observedSteps = useMemo(
+    () => stepBands(steps ?? [], windowMs[0], windowMs[1], terminal, failedStep),
+    [steps, windowMs, terminal, failedStep]
   )
   const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set())
   const toggle = (key: string) =>
@@ -249,6 +315,41 @@ export function RunTraceTab({
         value={search.service ?? ''}
         onChange={(o) => onSearchChange({ service: o.value === '' ? undefined : o.value })}
       />
+      <Select
+        aria-label={t('runs.trace.spanStatus')}
+        width={18}
+        options={[
+          { label: t('runs.trace.allStatuses'), value: '' },
+          ...TRACE_STATUSES.map((value) => ({ label: t(`runs.trace.status.${value}`), value })),
+        ]}
+        value={search.status ?? ''}
+        onChange={(o) =>
+          onSearchChange({ status: TRACE_STATUSES.find((value) => value === o.value) })
+        }
+      />
+      <TraceFacet
+        label={t('runs.trace.role')}
+        all={t('runs.trace.allRoles')}
+        values={options.roles}
+        value={search.role}
+        onChange={(role) => onSearchChange({ role })}
+      />
+      <TraceFacet
+        label={t('runs.trace.agent')}
+        all={t('runs.trace.allAgents')}
+        values={options.agents}
+        value={search.agent}
+        onChange={(agent) => onSearchChange({ agent })}
+      />
+      {range.run?.pack && (
+        <TraceFacet
+          label={t('runs.trace.step')}
+          all={t('runs.trace.allSteps')}
+          values={[...new Set(steps?.map((step) => step.key))]}
+          value={search.step}
+          onChange={(step) => onSearchChange({ step })}
+        />
+      )}
       <Input
         aria-label={t('runs.trace.search')}
         placeholder={t('runs.trace.search')}
@@ -262,7 +363,9 @@ export function RunTraceTab({
     <TelemetryLayout toolbar={toolbar}>
       {trace.error ? (
         <ErrorState error={trace.error} onRetry={() => void trace.refetch()} />
-      ) : trace.isPending ? (
+      ) : search.step && timeline.error ? (
+        <ErrorState error={timeline.error} onRetry={() => void timeline.refetch()} />
+      ) : trace.isPending || (search.step && range.run?.pack && timeline.isPending) ? (
         <LoadingPlaceholder text={t('common.misc.loading')} />
       ) : (
         <div className={styles.list}>
@@ -270,7 +373,19 @@ export function RunTraceTab({
             <Text color="secondary">{t('runs.trace.truncated', { limit: TRACE_LIMIT })}</Text>
           )}
           {trace.data && models.length === 0 && (
-            <EmptyState variant="not-found" message={t('runs.trace.empty')} />
+            <EmptyState
+              variant="not-found"
+              message={t(
+                search.q ||
+                  search.status ||
+                  search.role ||
+                  search.agent ||
+                  search.step ||
+                  search.service
+                  ? 'runs.trace.noMatches'
+                  : 'runs.trace.empty'
+              )}
+            />
           )}
           {models.map((model) => (
             <TraceView
@@ -279,6 +394,7 @@ export function RunTraceTab({
               id={id}
               model={model}
               bands={bands}
+              steps={observedSteps}
               windowMs={windowMs}
               isOpen={(spanId) => open.has(`${model.traceId}/${spanId}`)}
               onToggle={(spanId) => toggle(`${model.traceId}/${spanId}`)}
@@ -287,6 +403,32 @@ export function RunTraceTab({
         </div>
       )}
     </TelemetryLayout>
+  )
+}
+
+function TraceFacet({
+  label,
+  all,
+  values,
+  value,
+  onChange,
+}: {
+  label: string
+  all: string
+  values: string[]
+  value?: string
+  onChange: (value?: string) => void
+}) {
+  if (values.length === 0 && !value) return null
+  const choices = value && !values.includes(value) ? [value, ...values] : values
+  return (
+    <Select
+      aria-label={label}
+      width={18}
+      options={[{ label: all, value: '' }, ...choices.map((key) => ({ label: key, value: key }))]}
+      value={value ?? ''}
+      onChange={(option) => onChange(option.value || undefined)}
+    />
   )
 }
 
@@ -325,6 +467,7 @@ function TraceView({
   id,
   model,
   bands,
+  steps,
   windowMs,
   isOpen,
   onToggle,
@@ -333,6 +476,7 @@ function TraceView({
   id: string
   model: TraceModel
   bands: PhaseBand[]
+  steps: PhaseBand[]
   windowMs: number[]
   isOpen: (spanId: string) => boolean
   onToggle: (spanId: string) => void
@@ -381,6 +525,13 @@ function TraceView({
           <PhaseStrip bands={bands} />
           <span />
         </div>
+        {steps.length > 0 && (
+          <div className={cx(styles.line, styles.phases)}>
+            <span className={cx(styles.label, styles.axisLabel)}>{t('runs.trace.steps')}</span>
+            <PhaseStrip bands={steps} />
+            <span />
+          </div>
+        )}
         <div className={styles.line}>
           <span className={styles.label} />
           <div className={styles.axis}>
@@ -420,6 +571,7 @@ function TraceView({
 
 // The run's phases over the window every trace of the list is drawn in.
 function PhaseStrip({ bands }: { bands: PhaseBand[] }) {
+  const { t } = useTranslation()
   const theme = useTheme2()
   const styles = useStyles2(getStyles)
   return (
@@ -429,10 +581,13 @@ function PhaseStrip({ bands }: { bands: PhaseBand[] }) {
         const to = band.to ?? 1
         const meta = runStatusMeta(band.status)
         const at = formatTime(new Date(band.fromMs ?? 0).toISOString())
+        const label = `${band.id} · ${t(`common.status.${band.status}`, { defaultValue: band.status })} · ${at}`
         return (
-          <Tooltip key={band.id} content={`${band.id} · ${band.status} · ${at}`}>
+          <Tooltip key={`${band.id}/${band.fromMs}`} content={label}>
             <span
               className={styles.phase}
+              role="img"
+              aria-label={label}
               style={{
                 left: `${band.from * 100}%`,
                 width: `${Math.max((to - band.from) * 100, 0.5)}%`,
@@ -517,6 +672,13 @@ function SpanDetail({ span, slug, id }: { span: TraceSpan; slug: string; id: str
     { label: t('runs.trace.details.parent'), value: span.parent_id || none },
     { label: t('runs.trace.details.started'), value: formatTime(span.start) },
   ]
+  const source = span.source_position
+  if (source) {
+    facts.push({
+      label: t('runs.trace.details.source'),
+      value: `${source.file}:${source.line}:${source.column}`,
+    })
+  }
   const attributes: KV[] = Object.entries(span.attributes).map(([key, value]) => ({
     label: key,
     value,

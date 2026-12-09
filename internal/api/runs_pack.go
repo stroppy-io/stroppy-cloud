@@ -10,6 +10,7 @@ import (
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/provider"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/run"
 	"github.com/stroppy-io/stroppy-cloud/internal/oas"
+	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/bind"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/spec"
 )
 
@@ -112,13 +113,26 @@ func packRunReceiptOf(r *run.Run) oas.PackRunReceipt {
 	return out
 }
 
-func packRunValidationOf(validation run.PackValidation) oas.PackRunValidation {
-	plan := validation.Plan
+func packCPUShortfalls(warnings []bind.CPUShortfall) []oas.PackCPUShortfall {
+	if len(warnings) == 0 {
+		return nil
+	}
 
+	out := make([]oas.PackCPUShortfall, 0, len(warnings))
+	for _, warning := range warnings {
+		out = append(out, oas.PackCPUShortfall{
+			Role: warning.Role, Machine: warning.Machine, ActualVcpu: warning.ActualVCPU, NominalVcpu: warning.NominalVCPU,
+		})
+	}
+
+	return out
+}
+
+func packTopologyOf(plan *bind.Plan) oas.PackRunTopology {
 	topology := oas.PackRunTopology{
 		Roles:    make([]oas.PackRunTopologyRolesItem, 0, len(plan.Roles)),
 		Services: plan.Services, Resources: plan.Resources, Links: make([]oas.PackRunTopologyLinksItem, 0, len(plan.Links)),
-		Warnings: plan.Warnings,
+		Warnings: packCPUShortfalls(plan.Warnings),
 	}
 	for _, role := range plan.Roles {
 		topology.Roles = append(topology.Roles, oas.PackRunTopologyRolesItem{
@@ -131,8 +145,41 @@ func packRunValidationOf(validation run.PackValidation) oas.PackRunValidation {
 		topology.Links = append(topology.Links, oas.PackRunTopologyLinksItem{From: link.From, To: link.To})
 	}
 
+	return topology
+}
+
+func packSpecOf(snapshot *run.PackSnapshot) oas.PackRunSpec {
+	out := oas.PackRunSpec{
+		Inputs: oas.PackRunSpecInputs(snapshot.VisibleInputs), ExternalResources: snapshot.ExternalResources,
+	}
+	if snapshot.Topology != nil {
+		out.Topology.SetTo(packTopologyOf(snapshot.Topology))
+	}
+
+	if len(snapshot.Stands) > 0 {
+		stands := make(oas.PackRunSpecStands, len(snapshot.Stands))
+		for role, binding := range snapshot.Stands {
+			item := oas.PackRunSpecStandsItem{
+				Stand: binding.Stand, Machines: binding.Machines, Reuse: oas.NewOptBool(binding.Reuse),
+			}
+			if len(binding.Select) > 0 {
+				item.Select.SetTo(oas.PackRunSpecStandsItemSelect(binding.Select))
+			}
+
+			stands[role] = item
+		}
+
+		out.Stands.SetTo(stands)
+	}
+
+	return out
+}
+
+func packRunValidationOf(validation run.PackValidation) oas.PackRunValidation {
+	plan := &validation.Plan
+
 	out := oas.PackRunValidation{
-		Test: validation.Test, ClosureSHA256: validation.ClosureSHA256, Topology: topology,
+		Test: validation.Test, ClosureSHA256: validation.ClosureSHA256, Topology: packTopologyOf(plan),
 		Quotas: *quotaReportOf(provider.Profile{Quotas: validation.Quotas}),
 	}
 	if plan.ExpectedMS > 0 {

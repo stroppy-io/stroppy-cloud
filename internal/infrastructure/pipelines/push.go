@@ -32,7 +32,7 @@ import (
 // Pipelines are the binaries to push, in order.
 func PipelineIDs() []string {
 	return []string{
-		"stroppy-run", "stroppy-pack-run", "stroppy-provider-verify", "stroppy-quotas", "stroppy-provider-config",
+		"stroppy-pack-run", "stroppy-provider-verify", "stroppy-quotas", "stroppy-provider-config",
 	}
 }
 

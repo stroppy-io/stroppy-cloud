@@ -1,14 +1,11 @@
 package run
 
 import (
-	"context"
 	"encoding/json"
 	"fmt"
 	"math"
 	"os"
 	"testing"
-
-	"github.com/google/uuid"
 
 	pipelinespec "github.com/stroppy-io/stroppy-cloud/pipelines/spec"
 )
@@ -135,44 +132,5 @@ func BenchmarkResultHeadline(b *testing.B) {
 	res := pipelinespec.Result{Segments: []pipelinespec.SegmentResult{tpchPass(1, 22)}}
 	for b.Loop() {
 		ResultHeadline(res)
-	}
-}
-
-type headlineRepo struct {
-	Repository
-	runs []Run
-	set  map[uuid.UUID]map[string]float64
-}
-
-func (h *headlineRepo) StaleHeadline(context.Context, int, int) ([]Run, error) { return h.runs, nil }
-
-func (h *headlineRepo) SetHeadline(_ context.Context, id uuid.UUID, headline map[string]float64, rev int) error {
-	if rev != HeadlineRev {
-		return fmt.Errorf("revision %d", rev)
-	}
-	h.set[id] = headline
-	return nil
-}
-
-func TestBackfillHeadline(t *testing.T) {
-	t.Parallel()
-	raw, err := json.Marshal(pipelinespec.Result{Segments: []pipelinespec.SegmentResult{tpchPass(1, 22)}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	stored := Run{ID: uuid.New(), Result: raw}
-	broken := Run{ID: uuid.New(), Result: json.RawMessage(`[]`), Summary: Summary{Headline: map[string]float64{"tps": 7}}}
-	repo := &headlineRepo{runs: []Run{stored, broken}, set: map[uuid.UUID]map[string]float64{}}
-	_, _, p := recoveryFixture()
-	p.repo = repo
-	n, err := p.BackfillHeadline(context.Background())
-	if err != nil || n != 2 {
-		t.Fatalf("n=%d err=%v", n, err)
-	}
-	if math.Abs(repo.set[stored.ID][HeadlineQueryGeomean]-tpchGeomean()) > 1e-9 {
-		t.Fatalf("recomputed headline: %v", repo.set[stored.ID])
-	}
-	if repo.set[broken.ID]["tps"] != 7 {
-		t.Fatal("an undecodable result keeps its headline and is marked done")
 	}
 }

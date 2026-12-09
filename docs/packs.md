@@ -544,9 +544,16 @@ measured again — the stand's cache is 1.6's; the interpreter honours it.
 
 ## Parity with the old compiler
 
-The oracle of what 0.7 could launch is the old catalog: every kind,
-version, topology and script it lists. `internal/domain/compile/parity_matrix_test.go`
-keeps three things true:
+The v0.7.71 launch inventory is frozen in
+[`packs/testdata/v07-pack-coverage.json`](../packs/testdata/v07-pack-coverage.json):
+220 catalog combinations mapped to 247 distinct package tests, exported from
+executing the old catalog and checked against its compatibility rules.
+`go test -race ./packs` evaluates every mapped package, checks the exact test
+set and loads each mapped test with its defaults, without importing the old
+catalog or compiler. This proves coverage, not a successful real cloud run.
+
+While the old compiler is still present, `internal/domain/compile/parity_matrix_test.go`
+also checks the original catalog directly:
 
 - `TestEveryCatalogTestHasAPackTest` computes every cell the catalog lets
   run — a kind runs a script when a version and a topology of it speak a
@@ -892,6 +899,15 @@ declaration — the same key, image and ports attach to the kept container
 diff. Every service container carries its image as a label
 (`stroppy-image`), so the comparison reads the tree alone.
 
+**Source positions.** Activities dispatched by Starlark commands, jobs,
+file operations and network probes carry the original call location in the
+worker span via Pipeline SDK. A retry keeps that location. Container ensure,
+provider setup and background metric reads do not inherit it. Cloud accepts
+only a relative `file:line:column`; it does not infer a location from timing.
+The integration test runs a real `ctx.command` through a local Temporal server:
+`(cd pipelines && go test -race -tags integration ./internal/packrun -run '^TestStarlarkCommandSourceOnTemporal$')`,
+with `TEMPORAL_CLI` set to an installed Temporal CLI.
+
 **Dirtiness.** `ctx.command` and a `job` with an arbitrary command on a
 brought machine make the stand dirty: the run's result lists them
 (`dirty`: machine, step, command) and the server marks the stand when the
@@ -920,6 +936,11 @@ query is evaluated, including selectors inside aggregations. An absent
 series produces no row, not zero. The server writes recorded results and
 pinned unit and direction to PostgreSQL before finalizing the run. Replays
 upsert the same `(run, measure, labels)` and do not overwrite a newer value.
+
+The Results tab renders package-declared widgets. The Metrics tab instead
+lists telemetry observed for the run (`metrics:names`) and draws selected
+series (`metrics:series`), with an advanced PromQL query scoped to the run.
+It does not use a database-specific metric catalog.
 
 ## Package ratings
 
@@ -962,13 +983,24 @@ when the preset is checked or launched. An exact version can name a
 pre-release. A launch pins the release and closure; a keyed retry returns
 the original run even if someone edited the preset.
 
-A matrix crosses its ordered preset list with its input axes. Preview
-checks each cell against admission without opening a run. Launch stores
-the resolved requests and submits the cells to the ordinary run queue.
-The same matrix launch key resumes that stored submission instead of
-expanding the current definition again. `/runs` can filter by `preset_id`
-and `matrix_run_id`. A schedule can target a preset or a matrix; its
-history points to the run or matrix submission that was created.
+A matrix crosses its ordered preset list with its input axes. Each axis
+replaces one declared test input; there are no per-cell overrides. Preview
+checks each cell against admission without opening a run. A CPU shortfall
+on a borrowed machine is a warning, not a refusal. The console sums planned
+step time only when every cell has an estimate. This is not a finish-time
+forecast: the ordinary run queue and quotas determine when cells start.
+
+A manual launch accepts one `keep` duration (default: no retention) and
+one `rating_tenant` switch (default: the tenant setting) for all cells. It
+never publishes them globally. Launch stores resolved requests and options
+and submits the cells to the ordinary run queue, without a matrix-specific
+concurrency cap. The same launch key resumes the stored submission; cell
+retries reuse its options. `/runs` can filter by `preset_id` and
+`matrix_run_id`. A schedule targets a preset or a matrix; its overrides
+are a name, a provider profile and stand retention. Its history points to
+the run or matrix submission that was created. The scheduler reads only
+these two target types; stored schedules with other target types are not
+fired or rewritten.
 
 A matrix launch can be stopped (`POST /matrix-runs/{id}:cancel`: every run
 of its cells that is still going is asked to stop) and its failures
@@ -976,7 +1008,14 @@ launched again (`POST /matrix-runs/{id}:retry-failed`): inside the same
 submission, each cell that made no run or whose run failed or was stopped
 gets a new run, and the cell names that run from then on; a cell whose run
 went well is left alone. The retry takes an `Idempotency-Key`: the same key
-replays the same retry. `GET /presets/{id}:describe` is the test a preset
+replays the same retry. `POST /matrix-runs/{id}:share` freezes the submitted
+cells as a public matrix report: preset names, test pins, statuses and refusal
+codes. With metric scope it also includes recorded scalar measures. It never
+includes launch inputs, bindings or credentials. Changing a matrix or retrying
+its cells does not change an existing publication. `GET /matrix-runs/{id}/summary`
+compares completed cells with those of the preceding launch of the same matrix.
+It matches on the preset and frozen request, not the row order; each matched
+cell carries the two run IDs and the same verdict counts as run comparison. `GET /presets/{id}:describe` is the test a preset
 names at the moment — a major line moves with the package's stable releases
 — with its closure and manifest; the console reads the kinds of the inputs
 from it to read the values of an axis as the test would.
@@ -988,6 +1027,14 @@ or partial result. Results omit values the interpreter never recorded.
 A package rerun uses the original exact test, inputs and binding. It goes
 through admission again; it cannot resume a legacy workload segment or
 create a legacy test from a package run.
+
+`Run.pack_spec` exposes the saved inputs without secrets and the stand plan
+captured at admission. It shows bindings to existing stands and the keys of
+external resources, but no external endpoint or credential. `RunOverview`
+reports observed machines and containers from run events, with each role as
+the key declared in the test. It does not report planned machines as facts.
+For a finished run without a kept stand, an earlier online observation is
+shown as stale, not as proof that the machine is still online.
 
 A file the test saves with `ctx.save` is an artifact of the run that outlives
 it: the interpreter hands every saved file to the stand for
@@ -1043,11 +1090,11 @@ enums and texts in both languages of the SPA.
 `TestE2EExamples` publishes every package of `packs/stroppy` through the
 admin door — each after what it depends on — and walks the gallery.
 
-The timeline of a run (`GET /runs/{id}/timeline`, and a publication's copy)
-carries of a failure's and a refusal's parameters only those the test's
-declaration names (`failures`, `refusals` of the manifest): the package's
-text fills its placeholders with them (`fillText` of the SPA) and nothing
-else a package passed along reaches a page.
+The private run timeline (`GET /runs/{id}/timeline`) carries only the failure
+and refusal parameters named in the pinned manifest. A declared parameter may
+still contain a secret: public package reports omit all such values and the
+raw event and result payloads, including on reads of previously saved links.
+The public timeline keeps step timing and diagnostic keys.
 
 ## The tenant's queries
 
@@ -1198,16 +1245,35 @@ parameters and field.
 
 **Simulation and the end-to-end contour.** `internal/packrun/sim_test.go`
 runs the whole workflow on `pipeline/pkg/pipelinetest` with
-`pipelines/packruntest` answering the world: thirteen scenarios — the happy
-path, a non-zero exit as data, `ctx.fail` as a test and as a tool failure,
+`pipelines/packruntest` answering the world. It covers the happy path,
+a non-zero exit as data, `ctx.fail` as a test and as a tool failure,
 a package error with its position, a service never ready, the registry
-down, a cancellation at a pause, a pause continued by the `continue`
-signal, `keep` handing the stand over, a bound stand refused, progress and
-the step clock resuming after a pause. The
+down, cancellation at a pause and during a step, a real run deadline,
+a pause continued by the `continue` signal, `keep` handing the stand over,
+a bound stand refused, progress and the step clock resuming after a pause.
+Operator cancellation closes the run as cancelled, not `run_timeout`:
+Temporal wakes a pending timer on cancellation as well as on expiry.
+For a kept package run, the server reads holdings and sends extend or release
+commands to `stand/stroppy-pack-run`. The run snapshot keeps the requested
+retention; the current deadline comes from the actual holding. The
 server's integration suite (`cmd/stroppy-cloud/application`) runs the
 same workflow through its fake Graphene door with the closure fetched
 from the real registry door with the real run token
-(`TestIntegrationPackRun`). Package admission tests use separate databases in
+(`TestIntegrationPackRun`). The simulated door replays an active run to its
+cancellation point with the same registry access, keeping the emitted
+history before cancellation (`TestIntegrationStandPackageRunsKeepTheirStart`).
+Package telemetry names machines and services using the projected agent and
+Docker resource IDs from `machine.ready` and `container.ready`, not a database
+catalogue or a legacy `RunSpec`. The selected role and machine filters both
+apply. Selected phases limit the requested log window to the union of their
+observed intervals, including the start and excluding the finish. Each line
+uses its timestamp to identify the phase, including in the live tail. With no
+explicit log bounds, the server uses the exact projected closing timestamp,
+not the timestamp rounded for presentation in the browser.
+The local simulator writes synthetic logs from readiness milestones; those
+are not workload logs.
+
+Package admission tests use separate databases in
 one PostgreSQL container so the simulated Graphene instances cannot pick up
 each other's queued or recovering runs. The test binary starts the executor
 worker without starting another set of test stores.

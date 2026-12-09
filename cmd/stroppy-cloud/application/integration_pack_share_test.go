@@ -4,12 +4,68 @@ package application
 
 import (
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 )
+
+func TestIntegrationPackShareLifecycle(t *testing.T) {
+	t.Parallel()
+
+	e, base, token, payload := packageFaultFixture(t)
+	var launched runView
+	e.want(e.req(http.MethodPost, base+"/runs", payload, token), http.StatusCreated, &launched)
+	requireRecoveredPackage(t, e, base, token, launched.ID)
+	runPath := base + "/runs/" + launched.ID
+
+	var published struct {
+		ID, Token, URL string
+		Active         bool
+		Target         struct{ Kind, ID string }
+	}
+	e.want(e.req(http.MethodPost, runPath+":share", map[string]string{
+		"ttl": "7d", "scope": "metrics", "title": "Package report",
+	}, token), http.StatusCreated, &published)
+	require.True(t, published.Active)
+	require.Equal(t, "run", published.Target.Kind)
+	require.Equal(t, launched.ID, published.Target.ID)
+	require.True(t, strings.HasSuffix(published.URL, "/s/"+published.Token))
+
+	var run struct{ Shares []struct{ ID string } }
+	e.want(e.req(http.MethodGet, runPath, nil, token), http.StatusOK, &run)
+	require.Len(t, run.Shares, 1)
+	require.Equal(t, published.ID, run.Shares[0].ID)
+
+	public := "/api/v1/public/share/" + published.Token
+	e.want(e.req(http.MethodGet, public, nil, ""), http.StatusOK, nil)
+	exported := e.req(http.MethodGet, public+"/export?format=md", nil, "")
+	e.want(exported, http.StatusOK, nil)
+	require.Contains(t, string(exported.Body), "# Package report")
+
+	sharePath := base + "/shares/" + published.ID
+	var patched struct {
+		Scope     string
+		ExpiresAt *string `json:"expires_at"`
+		ViewCount int     `json:"view_count"`
+	}
+	e.want(e.req(http.MethodPatch, sharePath, map[string]string{"scope": "overview", "ttl": "0s"}, token), http.StatusOK, &patched)
+	require.Equal(t, "overview", patched.Scope)
+	require.Nil(t, patched.ExpiresAt)
+	require.Equal(t, 2, patched.ViewCount)
+	e.want(e.req(http.MethodPost, sharePath+":rebuild", nil, token), http.StatusOK, nil)
+
+	var listed struct{ Data []struct{ ID string } }
+	e.want(e.req(http.MethodGet, base+"/shares?target_kind=run&active=true", nil, token), http.StatusOK, &listed)
+	require.Len(t, listed.Data, 1)
+	require.Equal(t, published.ID, listed.Data[0].ID)
+	e.problem(e.req(http.MethodGet, public+"/metrics:names", nil, ""), http.StatusForbidden, "forbidden")
+	e.want(e.req(http.MethodDelete, sharePath, nil, token), http.StatusNoContent, nil)
+	e.problem(e.req(http.MethodGet, public, nil, ""), http.StatusNotFound, "not_found")
+	e.problem(e.req(http.MethodDelete, sharePath, nil, token), http.StatusConflict, "conflict")
+}
 
 // A publication of a package run shows what the run pinned and what its
 // launch was given — its inputs, never their secrets — its steps and the
@@ -94,7 +150,7 @@ func TestIntegrationSharePackRun(t *testing.T) {
 				require.NotEmpty(t, pack.Page.Frames)
 				require.Equal(t, map[string]string{
 					"tests.x": "x", "inputs.warehouses": "w", "steps.run": "r",
-					"measures.tps": "t", "texts.stand": "{subject}",
+					"measures.tps": "t", "texts.stand": "{subject}", "files.report": "Run report",
 				}, pack.Texts["en"])
 				require.Equal(t, "Измерение", pack.Texts["ru"]["measures.tps"])
 			} else {

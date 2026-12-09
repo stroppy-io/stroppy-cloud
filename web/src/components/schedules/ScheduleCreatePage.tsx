@@ -1,4 +1,5 @@
-import { scheduleMutations } from '@api/queries/suites'
+import { scheduleMutations } from '@api/queries/schedules'
+import type { Schedule } from '@api/types'
 import { Page } from '@app/Page'
 import { PageHeader } from '@app/PageHeader'
 import { toast } from '@app/Toaster'
@@ -6,9 +7,16 @@ import { useTenant } from '@hooks/useTenant'
 import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
-import { ScheduleForm, scheduleFormDefaults } from './ScheduleForm'
+import { ScheduleForm } from './ScheduleForm'
+import { scheduleFormDefaults } from './schedule-form'
 
-export function ScheduleCreatePage({ kind, target }: { kind?: 'test' | 'suite'; target?: string }) {
+export function ScheduleCreatePage({
+  kind,
+  target,
+}: {
+  kind?: Schedule['target']['kind']
+  target?: string
+}) {
   const { t } = useTranslation()
   const { slug } = useTenant()
   const qc = useQueryClient()

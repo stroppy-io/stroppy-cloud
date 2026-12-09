@@ -57,7 +57,6 @@ export function ProfilePage() {
         default_tenant: z.string(),
         run_finished: z.boolean(),
         run_failed: z.boolean(),
-        suite_finished: z.boolean(),
       }),
     [t]
   )
@@ -72,7 +71,6 @@ export function ProfilePage() {
       default_tenant: me.preferences.default_tenant ?? '',
       run_finished: me.notifications.run_finished ?? true,
       run_failed: me.notifications.run_failed ?? true,
-      suite_finished: me.notifications.suite_finished ?? false,
     },
     ...REWARD_EARLY,
     validators: {
@@ -94,7 +92,6 @@ export function ProfilePage() {
           notifications: {
             run_finished: value.run_finished,
             run_failed: value.run_failed,
-            suite_finished: value.suite_finished,
           },
         })
         qc.setQueryData(meQueries.me().queryKey, next)
@@ -260,7 +257,7 @@ export function ProfilePage() {
       </FieldSet>
 
       <FieldSet label={t('me.profile.notifications')}>
-        {(['run_finished', 'run_failed', 'suite_finished'] as const).map((key) => (
+        {(['run_finished', 'run_failed'] as const).map((key) => (
           <form.Field key={key} name={key}>
             {(field) => (
               <Field

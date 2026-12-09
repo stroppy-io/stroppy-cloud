@@ -72,12 +72,7 @@
     "rerun": "Rerun",
     "rerunHint": "Run again with the settings this run had",
     "clone": "Rerun with overrides",
-    "cloneHint": "Take this run's settings and change the name, stand keep time or labels before starting",
-    "rerunResume": "Rerun on the same stand",
-    "rerunResumeHint": "The stand is still up: run the load again on the same machines without bringing them up",
-    "rerunResumeDegraded": "The stand is gone, so the run starts over from scratch",
-    "saveAsTest": "Save as test",
-    "saveAsTestHint": "Save this run's settings as a test in the library",
+    "clonePackHint": "Repeat the test with a different name or stand keep time.",
     "groupRun": "Run",
     "groupKeep": "Stand",
     "exportJson": "Export JSON",
@@ -99,10 +94,8 @@
   "toasts": {
     "cancelRequested": "Cancellation requested",
     "rerunStarted": "Started {{name}}",
-    "rerunDegraded": "The stand is unavailable, so the run starts from scratch",
-    "savedAsTest": "Saved as test “{{name}}”",
     "keepExtended": "Stand keep extended",
-    "keepReleased": "Stand released. Teardown started",
+    "keepReleased": "Stand release requested",
     "deleted": "Deleted {{name}}",
     "exported": "Export downloaded",
     "saved": "Saved"
@@ -116,34 +109,18 @@
     "extend": "Extend keep",
     "extendHint": "Keep the machines a while longer, say to log in and investigate",
     "release": "Release stand",
+    "releaseTitle": "Release the stand for {{name}}?",
+    "releaseBody": "This starts removing the machines kept for this run. The run and its results stay.",
     "releaseHint": "Tear the machines down now",
-    "duration": "Extend by",
-    "durationHint": "A Go duration such as 30m or 2h",
+    "duration": "Keep from now",
+    "durationHint": "For example, 30m or 2h. This replaces the current deadline.",
     "notKeptShort": "Stand is not kept"
   },
   "rerun": {
     "newSuffix": "new",
     "subtitle": "Based on the snapshot of {{name}}",
     "keep": "Keep stand after finish",
-    "keepHint": "A Go duration. Empty or 0s removes the stand right away.",
-    "resumeDegradedTitle": "Stand is gone",
-    "resumeDegraded": "The previous stand is gone, so there's nothing to connect to. Stroppy Cloud brings up a new one and everything runs from the start.",
-    "resumeReadyTitle": "The stand is still up",
-    "resumeReady": "The new run connects to the same machines and database, skips bringing them up and installing, and runs the load again. Other sizes or another provider need new machines — then the run goes from the start.",
-    "resumeFlag": "Resume on the kept stand",
-    "resumeFlagHint": "Turn off to provision a fresh stand instead"
-  },
-  "saveAsTest": {
-    "libraryOnly": "Only library runs can be saved as a test",
-    "copy": "copy",
-    "hint": "Creates a test with exactly the database, workload, sizes and provider this run used.",
-    "name": "Test name",
-    "saveDb": "Also save the database to the library",
-    "saveDbHint": "{{kind}} {{version}} with its params and configs becomes a Database record",
-    "dbName": "Database name",
-    "saveWl": "Also save the workload to the library",
-    "saveWlHint": "{{count}} segment(s) become a Workload record",
-    "wlName": "Workload name"
+    "keepHint": "A Go duration. Empty or 0s removes the stand right away."
   },
   "share": {
     "title": "Share",
@@ -254,6 +231,8 @@
     },
     "rating": {
       "title": "Rating",
+      "places": "Ranked places",
+      "place": "Place {{rank}}",
       "tenant": "Tenant rating",
       "tenantHint": "Visible in this tenant's leaderboard",
       "global": "Global rating",
@@ -335,6 +314,7 @@
       "result_published": "Result published",
       "run_timed_out": "Run timed out",
       "run_terminated": "Run terminated",
+      "activity_started": "Retrying: {{subject}}",
       "activity_failed": "Step failed: {{subject}}",
       "activity_timed_out": "Step timed out: {{subject}}",
       "network_checked": "Connectivity checked"
@@ -499,7 +479,7 @@
       "title": "Advanced: PromQL",
       "subtitle": "The query only sees this run: the server adds the run and tenant selectors itself.",
       "query": "Expression",
-      "queryHint": "e.g. rate(pg_stat_database_xact_commit[1m]) or stroppy_latency_p99_ms",
+      "queryHint": "Enter a metric name or a PromQL expression.",
       "step": "Step",
       "run": "Run query",
       "series": "{{count}} series, {{points}} points"
@@ -526,7 +506,8 @@
     },
     "kind": {
       "counter": "counter",
-      "gauge": "gauge"
+      "gauge": "gauge",
+      "unknown": "type not reported"
     },
     "explorer": {
       "list": "Metrics of the run",
@@ -548,7 +529,7 @@
       "reset": "Reset filters",
       "nothing": "No metric matches the filters",
       "pickTitle": "Pick metrics on the left",
-      "pickHint": "The run stored {{count}} metrics: machines, the database and its exporters, proxies, stroppy, containers. Click a name to draw it; picked charts stay in the link.",
+      "pickHint": "Click a metric name to draw it. Your selection stays in the link.",
       "remove": "Remove the chart",
       "groupBy": "Split by",
       "byMachine": "machine",
@@ -600,6 +581,12 @@
   },
   "spec": {
     "runSpec": "RunSpec",
+    "packInputs": "Launch inputs",
+    "packNoInputs": "No visible inputs.",
+    "packTopology": "Stand plan",
+    "packNoTopology": "The stand plan was not saved for this run.",
+    "packBindings": "Bindings",
+    "packNoBindings": "No saved bindings.",
     "noSpec": "RunSpec not available",
     "noSpecHint": "The final spec appears once the pipeline accepts the run.",
     "secretsNote": "Secrets appear by name only; their values never leave the server.",
@@ -660,6 +647,19 @@
     "empty": "No traces start in this window",
     "truncated": "Showing at most {{limit}} traces. Narrow the window or pick a service.",
     "service": "Service",
+    "role": "Role",
+    "allRoles": "All roles",
+    "agent": "Machine agent",
+    "allAgents": "All agents",
+    "step": "Step window",
+    "allSteps": "All steps",
+    "noMatches": "No traces match these filters.",
+    "spanStatus": "Span status",
+    "allStatuses": "All span statuses",
+    "status": {
+      "ok": "No error",
+      "failed": "Error"
+    },
     "allServices": "All services",
     "search": "Search operation, span or service",
     "attributes": "Attributes",
@@ -667,11 +667,13 @@
     "logs": "Logs of this span",
     "metrics": "Metrics of this span",
     "phases": "Run phases",
+    "steps": "Run steps",
     "details": {
       "title": "Span",
       "span": "Span ID",
       "parent": "Parent",
-      "started": "Started"
+      "started": "Started",
+      "source": "Source location"
     },
     "stats": {
       "duration": "Duration",
@@ -732,7 +734,6 @@
     "title": "Waiting in the queue",
     "position": "#{{position}} in the queue",
     "pipelines": "The tenant's pipelines are being pushed",
-    "suite_slot": "Waiting for a suite slot: {{live}} of {{limit}} cells are going",
     "quota": "Waiting for room in “{{quota}}”{{zone}}: needs {{need}}, {{free}} free",
     "quota_zone": " in {{zone}}",
     "quota_unknown": "The provider quotas could not be read; the queue retries",
@@ -761,6 +762,7 @@
   },
   "pack": {
     "stepRemaining": "Estimated time left: {{time}}",
+    "stepPaused": "Paused",
     "alertCount": "Alerts: {{count}}",
     "alertSample": "Measured value: {{value}}",
     "steps": "Steps",

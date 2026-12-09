@@ -113,3 +113,9 @@ export function runStageProgress(
     labels: stages.map((p) => t(`common.phase.${p}`)),
   }
 }
+
+// Both retention mutations require permission and an existing held stand.
+export function keepActionBlocker(run: Pick<Run, 'stand_kept'>, canRun: boolean) {
+  if (!canRun) return 'runs.actions.noPermission'
+  if (!run.stand_kept) return 'runs.keep.notKeptShort'
+}

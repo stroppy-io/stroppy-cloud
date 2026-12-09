@@ -1,3 +1,4 @@
+import { presetQueries } from '@api/queries/presets'
 import { dashboardQueries } from '@api/queries/results'
 import type { Run, TenantDashboard } from '@api/types'
 import { ErrorState } from '@app/ErrorState'
@@ -13,10 +14,11 @@ import { useQuery } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
+import { dashboardRatingTarget } from './dashboard-ranking'
 import { checklistOpen, Onboarding } from './Onboarding'
 import { PipelinesBanner } from './PipelinesBanner'
 import { ProvidersHealth } from './ProvidersHealth'
-import { LiveNow, RecentRuns, RecentSuiteRuns, TopResults, Upcoming } from './RunLists'
+import { LiveNow, PackageLeaders, RecentMatrixRuns, RecentRuns, Upcoming } from './RunLists'
 import { StatTiles } from './StatTiles'
 
 const getStyles = (theme: GrafanaTheme2) => ({
@@ -55,6 +57,8 @@ export function DashboardPage() {
   const navigate = useNavigate()
   const onboarding = useOnboarding()
   const q = useQuery(dashboardQueries.get(slug))
+  const matrixRuns = useQuery(presetQueries.matrixRuns(slug, undefined, 5))
+  const recentMatrices = matrixRuns.data?.items ?? []
   useTopic<{ data: Run[] }, TenantDashboard>({
     topic: `tenant.runs/${slug}`,
     queryKey: dashboardQueries.get(slug).queryKey,
@@ -74,6 +78,7 @@ export function DashboardPage() {
         .slice(0, 8),
     }
   }, [data])
+  const rankedTest = dashboardRatingTarget(recent)
 
   const actions = (
     <>
@@ -87,15 +92,15 @@ export function DashboardPage() {
       <Button
         variant="secondary"
         icon="import"
-        onClick={() => void navigate({ to: '/t/$slug/library/tests', params: { slug } })}
+        onClick={() => void navigate({ to: '/t/$slug/presets', params: { slug } })}
       >
-        {t('dashboard.quick.import')}
+        {t('dashboard.quick.presets')}
       </Button>
       <Button
         icon="plus"
-        onClick={() => void navigate({ to: '/t/$slug/library/tests/new', params: { slug } })}
+        onClick={() => void navigate({ to: '/t/$slug/presets/$id', params: { slug, id: 'new' } })}
       >
-        {t('dashboard.quick.newTest')}
+        {t('dashboard.quick.newPreset')}
       </Button>
     </>
   )
@@ -112,7 +117,9 @@ export function DashboardPage() {
         <ErrorState error={q.error} onRetry={() => void q.refetch()} />
       ) : !data ? (
         <LoadingPlaceholder text={t('common.misc.loading')} />
-      ) : (data.run_counts.total ?? 0) === 0 && !onboarding.checklistHidden ? (
+      ) : (data.run_counts.total ?? 0) === 0 &&
+        recentMatrices.length === 0 &&
+        !onboarding.checklistHidden ? (
         <>
           <PipelinesBanner pipelines={data.pipelines} />
           <Onboarding slug={slug} tenantName={tenant?.name ?? slug} data={data} />
@@ -128,10 +135,16 @@ export function DashboardPage() {
             <div className={styles.col}>
               <LiveNow runs={live} slug={slug} />
               <RecentRuns runs={recent} slug={slug} />
-              <RecentSuiteRuns items={data.recent_suite_runs} slug={slug} />
+              <RecentMatrixRuns
+                items={recentMatrices}
+                slug={slug}
+                pending={matrixRuns.isPending}
+                error={matrixRuns.error}
+                onRetry={() => void matrixRuns.refetch()}
+              />
             </div>
             <div className={styles.col}>
-              <TopResults items={data.top_results ?? []} slug={slug} />
+              {rankedTest && <PackageLeaders slug={slug} test={rankedTest} />}
               <Upcoming items={data.upcoming} slug={slug} />
               <ProvidersHealth providers={data.providers ?? []} slug={slug} />
             </div>

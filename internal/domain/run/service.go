@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"slices"
 	"sort"
@@ -19,65 +18,40 @@ import (
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/audit"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/auth"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/errs"
-	"github.com/stroppy-io/stroppy-cloud/internal/domain/library"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/provider"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/tenant"
 	pipelinespec "github.com/stroppy-io/stroppy-cloud/pipelines/spec"
 )
 
-// Service is the run use cases: launch (from a test, a previous run or a
-// resumed stand), the lifecycle actions, reads and favorites. The
+// Service owns package launches, run lifecycle actions, reads and favorites. The
 // projection of Graphene events into the stored state lives in Projector.
 type Service struct {
 	pack      *PackAdmission
 	repo      Repository
 	graphene  Graphene
 	access    Access
-	library   *library.Service
 	profiles  Profiles
-	compiler  Compiler
 	publisher Publisher
 	audit     *audit.Service
 	// scope binds a Graphene call to a tenant namespace.
 	scope func(ctx context.Context, namespace string) context.Context
 	// The queue (queue.go).
 	pipelines PipelineReadiness
-	suites    SuiteConcurrency
 	log       *xlog.Logger
 	nudge     chan struct{}
 }
 
 // NewService wires the use cases.
-func NewService(repo Repository, g Graphene, access Access, lib *library.Service, profiles Profiles, compiler Compiler, publisher Publisher, auditSvc *audit.Service, scope func(context.Context, string) context.Context) *Service {
-	return &Service{repo: repo, graphene: g, access: access, library: lib, profiles: profiles, compiler: compiler, publisher: publisher, audit: auditSvc, scope: scope, nudge: make(chan struct{}, 1)}
+func NewService(repo Repository, g Graphene, access Access, profiles Profiles, publisher Publisher,
+	auditSvc *audit.Service, scope func(context.Context, string) context.Context,
+) *Service {
+	return &Service{
+		repo: repo, graphene: g, access: access, profiles: profiles, publisher: publisher,
+		audit: auditSvc, scope: scope, nudge: make(chan struct{}, 1),
+	}
 }
 
-// Overrides are the launch-time deviations from a test.
-type Overrides struct {
-	Name              string
-	ProviderProfileID *uuid.UUID
-	Sizes             map[string]library.RoleSize
-	Keep              *time.Duration
-	RatingTenant      *bool
-	RatingGlobal      *bool
-	Labels            map[string]string
-	Notes             string
-	Trigger           Trigger
-	// Resume asks to continue on the previous run's kept stand: the same
-	// machines, the workload again. A stand that is gone (or a rerun that
-	// changes the machines) degrades to a full rerun and says so in the
-	// notes.
-	Resume bool
-	// DatabaseName and WorkloadName name inline definitions in the
-	// snapshot (a rerun keeps the names its source run showed).
-	DatabaseName string
-	WorkloadName string
-	// Suite / schedule provenance.
-	SuiteRunID  *uuid.UUID
-	CellID      string
-	ScheduleID  *uuid.UUID
-	ParentRunID *uuid.UUID
-}
+const auditRun = "run"
 
 // Webhook event names.
 const (
@@ -121,100 +95,6 @@ func (s *Service) owned(ctx context.Context, tenantID, id uuid.UUID) (Run, error
 
 // --- launch -----------------------------------------------------------------
 
-// Launch starts a run of a stored test.
-func (s *Service) Launch(ctx context.Context, actor auth.Actor, tenantID, testID uuid.UUID, o Overrides, idempotencyKey string) (Run, error) {
-	if err := s.writer(ctx, actor, tenantID); err != nil {
-		return Run{}, err
-	}
-	if r, ok, err := s.replay(ctx, tenantID, idempotencyKey); err != nil || ok {
-		return r, err
-	}
-	t, _, _, err := s.library.GetTest(ctx, actor, tenantID, testID)
-	if err != nil {
-		return Run{}, err
-	}
-	spec := t.Spec
-	return s.launch(ctx, actor, tenantID, spec, &Ref{ID: t.ID, Name: t.Name}, o, idempotencyKey)
-}
-
-// LaunchSpec starts a run of an unsaved test spec (examples quick-run).
-func (s *Service) LaunchSpec(ctx context.Context, actor auth.Actor, tenantID uuid.UUID, spec library.TestSpec, o Overrides, idempotencyKey string) (Run, error) {
-	if err := s.writer(ctx, actor, tenantID); err != nil {
-		return Run{}, err
-	}
-	if r, ok, err := s.replay(ctx, tenantID, idempotencyKey); err != nil || ok {
-		return r, err
-	}
-	return s.launch(ctx, actor, tenantID, spec, nil, o, idempotencyKey)
-}
-
-// Rerun starts a new run from a run's snapshot.
-func (s *Service) Rerun(ctx context.Context, actor auth.Actor, tenantID, runID uuid.UUID, o Overrides, idempotencyKey string) (Run, error) {
-	if err := s.writer(ctx, actor, tenantID); err != nil {
-		return Run{}, err
-	}
-	prev, err := s.owned(ctx, tenantID, runID)
-	if err != nil {
-		return Run{}, err
-	}
-
-	if prev.Snapshot.Pack != nil {
-		return s.rerunPack(ctx, actor, &prev, &o, idempotencyKey)
-	}
-
-	if r, ok, err := s.replay(ctx, tenantID, idempotencyKey); err != nil || ok {
-		return r, err
-	}
-
-	spec := prev.snapshotSpec()
-	if o.ParentRunID == nil {
-		o.ParentRunID = &prev.ID
-	}
-	if o.Name == "" {
-		o.Name = prev.Name
-	}
-	if o.DatabaseName == "" {
-		o.DatabaseName = prev.Snapshot.DatabaseName
-	}
-	if o.WorkloadName == "" {
-		o.WorkloadName = prev.Snapshot.WorkloadName
-	}
-	var testRef *Ref
-	if prev.TestID != nil {
-		testRef = &Ref{ID: *prev.TestID, Name: prev.TestName}
-	}
-	if o.Resume {
-		why := ""
-		switch {
-		case !prev.StandKept || prev.KeepUntil == nil || !prev.KeepUntil.After(time.Now()):
-			why = "the stand of " + prev.Name + " is gone"
-		case o.ProviderProfileID != nil || len(o.Sizes) > 0:
-			why = "a different provider or sizes need new machines"
-		}
-		if why == "" {
-			return s.launchOn(ctx, actor, tenantID, spec, testRef, o, idempotencyKey, &prev)
-		}
-		note := "Resume requested but " + why + " — degraded to a full rerun."
-		if o.Notes != "" {
-			note = o.Notes + "\n\n" + note
-		}
-		o.Notes = note
-	}
-	return s.launch(ctx, actor, tenantID, spec, testRef, o, idempotencyKey)
-}
-
-// snapshotSpec rebuilds a test spec from the snapshot (inline copies, so
-// a later library edit does not change what is rerun).
-func (r Run) snapshotSpec() library.TestSpec {
-	db, wl := r.Snapshot.Database, r.Snapshot.Workload
-	spec := library.TestSpec{DatabaseInline: &db, WorkloadInline: &wl, Sizes: r.Snapshot.Sizes, Execution: r.Snapshot.Execution, Keep: r.Keep, RatingTenant: r.RatingTenant, RatingGlobal: r.RatingGlobal}
-	if r.Snapshot.ProviderProfile.ID != uuid.Nil {
-		id := r.Snapshot.ProviderProfile.ID
-		spec.ProviderProfileID = &id
-	}
-	return spec
-}
-
 func (s *Service) replay(ctx context.Context, tenantID uuid.UUID, key string) (Run, bool, error) {
 	if key == "" {
 		return Run{}, false, nil
@@ -227,244 +107,26 @@ func (s *Service) replay(ctx context.Context, tenantID uuid.UUID, key string) (R
 	return r, err == nil, err
 }
 
-// PrepareOptions are what a launch context (suite, schedule) adds.
-type PrepareOptions struct {
-	// GrapheneRunID is the id the run has on the Graphene side when it
-	// differs from the row id (suite cells).
-	GrapheneRunID string
-	// Stand is the run whose kept stand this run continues on (resume): no
-	// machines are created, so quotas are not checked and keep is off.
-	Stand *Run
-}
+// start hands a stored run to Graphene and records the outcome.
+func (s *Service) start(ctx context.Context, row *Run) (Run, error) {
+	_ = s.audit.Record(ctx, audit.Entry{
+		TenantID: &row.TenantID, Action: "run.launch",
+		Target:  audit.Target{Kind: auditRun, ID: row.ID.String(), Name: row.Name},
+		Details: map[string]any{"test": row.TestID, "trigger": row.Trigger},
+	}) // audit never blocks
+	scoped := s.scope(ctx, row.GrapheneNamespace)
 
-// Prepared is a run ready to be stored and started.
-type Prepared struct {
-	Run      Run
-	Compiled Compiled
-}
-
-// launch is the common path: prepare, store, start.
-func (s *Service) launch(ctx context.Context, actor auth.Actor, tenantID uuid.UUID, spec library.TestSpec, testRef *Ref, o Overrides, idempotencyKey string) (Run, error) {
-	return s.launchOn(ctx, actor, tenantID, spec, testRef, o, idempotencyKey, nil)
-}
-
-// launchOn launches on a kept stand when stand is set (resume).
-func (s *Service) launchOn(ctx context.Context, actor auth.Actor, tenantID uuid.UUID, spec library.TestSpec, testRef *Ref, o Overrides, idempotencyKey string, stand *Run) (Run, error) {
-	var admitted Run
-	replayed := false
-	err := s.repo.Admit(ctx, tenantID, func(ctx context.Context) error {
-		if r, ok, err := s.replay(ctx, tenantID, idempotencyKey); err != nil || ok {
-			admitted, replayed = r, ok
-			return err
-		}
-		p, err := s.Prepare(ctx, actor, tenantID, spec, testRef, o, PrepareOptions{Stand: stand})
-		if err != nil {
-			return err
-		}
-		admitted = p.Run
-		return s.repo.Insert(ctx, p.Run, idempotencyKey)
-	})
-	if err != nil {
-		return Run{}, err
-	}
-	if replayed {
-		return admitted, nil
-	}
-	s.admitTenantNow(ctx, tenantID)
-	return s.repo.ByID(ctx, admitted.ID)
-}
-
-// Prepare resolves the test, checks fit/quotas and compiles the
-// RunSpec; nothing is stored. Suites prepare every cell before storing any.
-//
-//nolint:funlen // one linear checklist
-func (s *Service) Prepare(ctx context.Context, actor auth.Actor, tenantID uuid.UUID, spec library.TestSpec, testRef *Ref, o Overrides, opts PrepareOptions) (Prepared, error) {
-	if o.ProviderProfileID != nil {
-		spec.ProviderProfileID = o.ProviderProfileID
-	}
-	if len(o.Sizes) > 0 {
-		sizes := map[string]library.RoleSize{}
-		for role, rs := range spec.Sizes {
-			sizes[role] = rs
-		}
-		for role, rs := range o.Sizes {
-			sizes[role] = rs
-		}
-		spec.Sizes = sizes
-	}
-	if o.Keep != nil {
-		spec.Keep = *o.Keep
-	}
-	if opts.Stand != nil {
-		spec.Keep = 0
-	}
-	if o.RatingTenant != nil {
-		spec.RatingTenant = *o.RatingTenant
-	}
-	if o.RatingGlobal != nil {
-		spec.RatingGlobal = *o.RatingGlobal
-	}
-	fit, res, err := s.library.Validate(ctx, tenantID, spec)
-	if err != nil {
-		return Prepared{}, err
-	}
-	if !fit.Fits {
-		err := errs.Invalid("test does not fit").Because("test_does_not_fit")
-		err.Validation = fit.Issues
-		return Prepared{}, err
-	}
-	if res.Profile == nil || res.DatabaseDerived == nil || res.WorkloadDerived == nil {
-		return Prepared{}, errs.Invalid("test is not fully resolved").Because("test_is_not_fully_resolved")
-	}
-	// Inline definitions have no library entry: the spec is the source.
-	dbSpec, dbName := spec.DatabaseInline, ""
-	if res.Database != nil {
-		dbSpec, dbName = &res.Database.Spec, res.Database.Name
-	}
-	wlSpec, wlName := spec.WorkloadInline, ""
-	if res.Workload != nil {
-		wlSpec, wlName = &res.Workload.Spec, res.Workload.Name
-	}
-	if dbSpec == nil || wlSpec == nil {
-		return Prepared{}, errs.Invalid("test is not fully resolved").Because("test_is_not_fully_resolved")
-	}
-	// A rerun's inline copies keep the names its source run showed.
-	if o.DatabaseName != "" {
-		dbName = o.DatabaseName
-	}
-	if o.WorkloadName != "" {
-		wlName = o.WorkloadName
-	}
-	if res.Profile.Status != provider.StatusReady {
-		return Prepared{}, errs.Invalid(fmt.Sprintf("provider profile %q is %s", res.Profile.Name, res.Profile.Status)).Because("profile_not_ready", "name", res.Profile.Name, "status", string(res.Profile.Status))
-	}
-	slug, ns, err := s.tenantScope(ctx, actor, tenantID)
-	if err != nil {
-		return Prepared{}, err
-	}
-	id := uuid.New()
-	labels := map[string]string{"stroppy.io/tenant": slug, "stroppy.io/run": id.String()}
-	for k, v := range o.Labels {
-		labels[k] = v
-	}
-	compiled, err := s.compiler.Compile(ctx, CompileRequest{
-		RunID: id, Tenant: slug, Namespace: ns, Database: *dbSpec, Derived: *res.DatabaseDerived, Workload: *wlSpec,
-		Sizes: spec.Sizes, Execution: spec.Execution, Profile: *res.Profile, Keep: spec.Keep, Labels: labels,
-	})
-	if err != nil {
-		return Prepared{}, err
-	}
-	var finalSpec pipelinespec.Run
-	if err := json.Unmarshal(compiled.Spec, &finalSpec); err != nil {
-		return Prepared{}, err
-	}
-	if opts.Stand != nil {
-		if finalSpec.Resume, err = resumeOf(*opts.Stand, finalSpec); err != nil {
-			return Prepared{}, err
-		}
-		if compiled.Spec, err = json.Marshal(finalSpec); err != nil {
-			return Prepared{}, err
-		}
-	} else if err := s.checkQuotas(ctx, *res.Profile, finalSpec); err != nil {
-		return Prepared{}, err
-	}
-	name := o.Name
-	if name == "" && testRef != nil {
-		name = testRef.Name
-	}
-	if name == "" {
-		name = fmt.Sprintf("%s · %s", dbSpec.Kind, orDefault(wlName, string(wlSpec.Protocol)))
-	}
-	trigger := o.Trigger
-	if trigger == "" {
-		trigger = TriggerManual
-		if actor.IsAPIToken() {
-			trigger = TriggerAPI
-		}
-	}
-	now := time.Now().UTC()
-	r := Run{
-		ID: id, TenantID: tenantID, Name: name, Status: StatusPending, Phase: PhaseQueued, Trigger: trigger,
-		SuiteRunID: o.SuiteRunID, CellID: o.CellID, ScheduleID: o.ScheduleID, ParentRunID: o.ParentRunID,
-		AuthorID: authorOf(actor), RunSpec: compiled.Spec, RatingTenant: spec.RatingTenant, RatingGlobal: spec.RatingGlobal,
-		Keep: spec.Keep, Notes: o.Notes, Labels: o.Labels, GrapheneNamespace: ns, GrapheneRunID: opts.GrapheneRunID, CreatedAt: now, UpdatedAt: now,
-	}
-	if testRef != nil {
-		r.TestID, r.TestName = &testRef.ID, testRef.Name
-	}
-	r.Snapshot = Snapshot{
-		Database: *dbSpec, DatabaseName: dbName, Workload: *wlSpec, WorkloadName: wlName,
-		Sizes: spec.Sizes, Execution: spec.Execution, ProviderProfile: Ref{ID: res.Profile.ID, Name: res.Profile.Name}, ProviderKind: string(res.Profile.Kind),
-		EffectiveConfigs: res.DatabaseDerived.EffectiveConfigs, Machines: compiled.Machines, Topology: res.DatabaseDerived.Plan.Shape(),
-	}
-	if compiled.EffectiveConfigs != nil {
-		r.Snapshot.EffectiveConfigs = compiled.EffectiveConfigs
-	}
-	r.Snapshot.Tuning = compiled.Tuning
-	if spec.Keep > 0 {
-		r.Snapshot.Keep = spec.Keep.String()
-	}
-	sizes := map[string]string{}
-	for role, rs := range spec.Sizes {
-		sizes[role] = rs.Size
-	}
-	r.Summary = Summary{
-		DBKind: string(dbSpec.Kind), DBVersion: dbSpec.Version, WorkloadName: workloadLabel(wlName, *wlSpec),
-		Protocol: string(wlSpec.Protocol), StroppyVersion: wlSpec.StroppyVersion,
-		Topology: res.DatabaseDerived.Plan.Shape(), NodeCount: len(compiled.Machines), ProviderKind: string(res.Profile.Kind),
-		ProviderProfile: &Ref{ID: res.Profile.ID, Name: res.Profile.Name}, Sizes: sizes,
-	}
-	r.State = NewState(compiled.Machines, segmentNames(*wlSpec))
-	return Prepared{Run: r, Compiled: compiled}, nil
-}
-
-// resumeOf points a compiled run at the stand another run kept: the same
-// machines by name and role, with the addresses that run recorded.
-func resumeOf(stand Run, next pipelinespec.Run) (*pipelinespec.Resume, error) {
-	var prev pipelinespec.Run
-	if err := json.Unmarshal(stand.RunSpec, &prev); err != nil || prev.RunID == "" {
-		return nil, errs.Conflict("the kept stand has no run spec").Because("resume_stand_unknown")
-	}
-	kept := prev.MachineByName()
-	out := &pipelinespec.Resume{FromRunID: prev.RunID, Machines: map[string]pipelinespec.ResumeMachine{}}
-	for _, m := range next.Machines {
-		was, ok := kept[m.Name]
-		st := stand.State.Machines[m.Name]
-		if !ok || was.Role != m.Role || st.PrivateIP == "" {
-			return nil, errs.Conflict("the kept stand has no machine "+m.Name).Because("resume_machine_missing", "machine", m.Name)
-		}
-		out.Machines[m.Name] = pipelinespec.ResumeMachine{PrivateIP: st.PrivateIP, PublicIP: st.PublicIP}
-	}
-	return out, nil
-}
-
-// Insert stores a prepared run queued (suite cells); the queue starts it.
-func (s *Service) Insert(ctx context.Context, r Run) error {
-	return s.repo.Insert(ctx, r, "")
-}
-
-// AdmitTenant runs the queue over one tenant now (after a batch of
-// inserts, such as a suite's cells).
-func (s *Service) AdmitTenant(ctx context.Context, tenantID uuid.UUID) {
-	s.admitTenantNow(ctx, tenantID)
-}
-
-// Start hands a stored run to Graphene and records the outcome.
-func (s *Service) Start(ctx context.Context, r Run) (Run, error) {
-	_ = s.audit.Record(ctx, audit.Entry{TenantID: &r.TenantID, Action: "run.launch", Target: audit.Target{Kind: "run", ID: r.ID.String(), Name: r.Name}, Details: map[string]any{"test": r.TestID, "trigger": r.Trigger}}) //nolint:errcheck // audit never blocks
-	scoped := s.scope(ctx, r.GrapheneNamespace)
-
-	err := submitRun(scoped, s.graphene, s.pack, &r)
+	err := s.pack.submit(scoped, s.graphene, row)
 	if errors.Is(err, ErrStartRejected) {
-		if r.Snapshot.Pack != nil {
-			if cleanupErr := s.pack.finish(ctx, scoped, &r, pipelinespec.PackResult{}); cleanupErr != nil {
+		if row.Snapshot.Pack != nil {
+			if cleanupErr := s.pack.finish(ctx, scoped, row, pipelinespec.PackResult{}); cleanupErr != nil {
 				return Run{}, cleanupErr
 			}
 		}
 
 		// The rejection is returned to the caller below, even if the status write fails.
 		_ = s.repo.SetStatus(
-			ctx, r.ID, StatusFailed, PhaseDone, "start: "+err.Error(), nil, ptr(time.Now().UTC()),
+			ctx, row.ID, StatusFailed, PhaseDone, "start: "+err.Error(), nil, ptr(time.Now().UTC()),
 		)
 
 		return Run{}, errs.Wrap(errs.CodeUnavailable, "graphene rejected the run", err).Because("run_submit_unavailable")
@@ -474,11 +136,12 @@ func (s *Service) Start(ctx context.Context, r Run) (Run, error) {
 	if err != nil && !errors.Is(err, ErrStartConflict) {
 		// The durable row is the accepted command. A lost answer does not
 		// mean rejection; the projector submits it after connection recovery.
-		return r, nil
+		return *row, nil
 	}
 
-	s.publish(ctx, r.TenantID, EventRunStarted, r)
-	return s.repo.ByID(ctx, r.ID)
+	s.publish(ctx, row.TenantID, EventRunStarted, *row)
+
+	return s.repo.ByID(ctx, row.ID)
 }
 
 func (s *Service) tenantScope(ctx context.Context, actor auth.Actor, tenantID uuid.UUID) (slug, ns string, err error) {
@@ -488,63 +151,6 @@ func (s *Service) tenantScope(ctx context.Context, actor auth.Actor, tenantID uu
 	}
 	ns, err = s.access.NamespaceOf(ctx, tenantID)
 	return slug, ns, err
-}
-
-// workloadLabel is the run's workload as lists show it: the referenced
-// definition's name, else the first segment script with "+N" for the
-// other distinct scripts, else the first segment name.
-func workloadLabel(name string, w library.WorkloadSpec) string {
-	if name != "" {
-		return name
-	}
-	var scripts []string
-	first := ""
-	for _, raw := range w.Segments {
-		var seg struct {
-			Name     string `json:"name"`
-			Workload struct {
-				Script string `json:"script"`
-			} `json:"workload"`
-		}
-		_ = json.Unmarshal(raw, &seg) //nolint:errcheck // baked upstream
-		if first == "" {
-			first = seg.Name
-		}
-		if seg.Workload.Script != "" && !slices.Contains(scripts, seg.Workload.Script) {
-			scripts = append(scripts, seg.Workload.Script)
-		}
-	}
-	switch len(scripts) {
-	case 0:
-		return first
-	case 1:
-		return scripts[0]
-	default:
-		return fmt.Sprintf("%s +%d", scripts[0], len(scripts)-1)
-	}
-}
-
-func segmentNames(w library.WorkloadSpec) []string {
-	out := make([]string, 0, len(w.Segments))
-	for i, raw := range w.Segments {
-		var seg struct {
-			Name string `json:"name"`
-		}
-		_ = json.Unmarshal(raw, &seg) //nolint:errcheck // baked upstream
-		if seg.Name == "" {
-			seg.Name = fmt.Sprintf("segment-%d", i+1)
-		}
-		out = append(out, seg.Name)
-	}
-	return out
-}
-
-// checkQuotas refuses a run that can never fit: it needs more than a
-// provider quota's whole limit. A run that only waits for room is queued.
-func (s *Service) checkQuotas(ctx context.Context, p provider.Profile, res pipelinespec.Run) error {
-	_, err := s.quotaSnapshot(ctx, &p, &res)
-
-	return err
 }
 
 func (s *Service) quotaSnapshot(ctx context.Context, p *provider.Profile, res *pipelinespec.Run) (
@@ -896,7 +502,7 @@ func (s *Service) Tree(ctx context.Context, actor auth.Actor, tenantID, id uuid.
 	// here — the kept infrastructure and the artifacts alike, because
 	// the tree is what the run still has.
 	if r.StandKept {
-		held, err := s.graphene.Holdings(sctx, r.GrapheneRef())
+		held, err := s.graphene.Holdings(sctx, r.Snapshot.GrapheneStandRef(), r.GrapheneRef())
 		if err != nil {
 			return TreeNode{}, err
 		}
@@ -1010,7 +616,12 @@ func (s *Service) Patch(ctx context.Context, actor auth.Actor, tenantID, id uuid
 	if err := s.repo.UpdateMeta(ctx, id, p); err != nil {
 		return Run{}, err
 	}
-	_ = s.audit.Record(ctx, audit.Entry{TenantID: &tenantID, Action: "run.update", Target: audit.Target{Kind: "run", ID: id.String()}, Details: nil}) //nolint:errcheck // audit never blocks
+
+	_ = s.audit.Record(ctx, audit.Entry{
+		TenantID: &tenantID, Action: "run.update",
+		Target:  audit.Target{Kind: auditRun, ID: id.String()},
+		Details: nil,
+	}) // audit never blocks
 	return s.repo.ByID(ctx, id)
 }
 
@@ -1029,7 +640,12 @@ func (s *Service) Cancel(ctx context.Context, actor auth.Actor, tenantID, id uui
 	if err := s.CancelRun(ctx, r, "cancel requested"); err != nil {
 		return Run{}, err
 	}
-	_ = s.audit.Record(ctx, audit.Entry{TenantID: &tenantID, Action: "run.cancel", Target: audit.Target{Kind: "run", ID: id.String()}, Details: nil}) //nolint:errcheck // audit never blocks
+
+	_ = s.audit.Record(ctx, audit.Entry{
+		TenantID: &tenantID, Action: "run.cancel",
+		Target:  audit.Target{Kind: auditRun, ID: id.String()},
+		Details: nil,
+	}) // audit never blocks
 	return s.repo.ByID(ctx, id)
 }
 
@@ -1087,7 +703,12 @@ func (s *Service) Delete(ctx context.Context, actor auth.Actor, tenantID, id uui
 	if err := s.repo.SoftDelete(ctx, id); err != nil {
 		return err
 	}
-	_ = s.audit.Record(ctx, audit.Entry{TenantID: &tenantID, Action: "run.delete", Target: audit.Target{Kind: "run", ID: id.String()}, Details: nil}) //nolint:errcheck // audit never blocks
+
+	_ = s.audit.Record(ctx, audit.Entry{
+		TenantID: &tenantID, Action: "run.delete",
+		Target:  audit.Target{Kind: auditRun, ID: id.String()},
+		Details: nil,
+	}) // audit never blocks
 	return nil
 }
 
@@ -1104,7 +725,8 @@ func (s *Service) KeepExtend(ctx context.Context, actor auth.Actor, tenantID, id
 		return Run{}, errs.Conflict("the stand is not kept").Because("the_stand_is_not_kept")
 	}
 	sctx := s.scope(ctx, r.GrapheneNamespace)
-	held, err := s.graphene.Holdings(sctx, r.GrapheneRef())
+
+	held, err := s.graphene.Holdings(sctx, r.Snapshot.GrapheneStandRef(), r.GrapheneRef())
 	if err != nil {
 		return Run{}, errs.Wrap(errs.CodeUnavailable, "stand", err).Because("stand_unavailable")
 	}
@@ -1113,7 +735,7 @@ func (s *Service) KeepExtend(ctx context.Context, actor auth.Actor, tenantID, id
 		return Run{}, errs.Conflict("the stand holds nothing of this run any more").Because("stand_lost_run")
 	}
 	for _, h := range held {
-		if err := s.graphene.KeepExtend(sctx, h.Ref, d); err != nil {
+		if err := s.graphene.KeepExtend(sctx, r.Snapshot.GrapheneStandRef(), h.Ref, d); err != nil {
 			return Run{}, errs.Wrap(errs.CodeUnavailable, "extend", err).Because("stand_unavailable")
 		}
 	}
@@ -1121,7 +743,12 @@ func (s *Service) KeepExtend(ctx context.Context, actor auth.Actor, tenantID, id
 	if err := s.repo.SetKeep(ctx, id, true, &until); err != nil {
 		return Run{}, err
 	}
-	_ = s.audit.Record(ctx, audit.Entry{TenantID: &tenantID, Action: "run.keep.extend", Target: audit.Target{Kind: "run", ID: id.String()}, Details: map[string]any{"duration": d.String()}}) //nolint:errcheck // audit never blocks
+
+	_ = s.audit.Record(ctx, audit.Entry{
+		TenantID: &tenantID, Action: "run.keep.extend",
+		Target:  audit.Target{Kind: auditRun, ID: id.String()},
+		Details: map[string]any{"duration": d.String()},
+	}) // audit never blocks
 	return s.repo.ByID(ctx, id)
 }
 
@@ -1138,58 +765,33 @@ func (s *Service) KeepRelease(ctx context.Context, actor auth.Actor, tenantID, i
 		return Run{}, errs.Conflict("the stand is not kept").Because("the_stand_is_not_kept")
 	}
 	sctx := s.scope(ctx, r.GrapheneNamespace)
-	held, err := s.graphene.Holdings(sctx, r.GrapheneRef())
+
+	held, err := s.graphene.Holdings(sctx, r.Snapshot.GrapheneStandRef(), r.GrapheneRef())
 	if err != nil {
 		return Run{}, errs.Wrap(errs.CodeUnavailable, "stand", err).Because("stand_unavailable")
 	}
 	for _, h := range standHoldings(held) {
-		if err := s.graphene.KeepRelease(sctx, h.Ref); err != nil {
+		if err := s.graphene.KeepRelease(sctx, r.Snapshot.GrapheneStandRef(), h.Ref); err != nil {
 			return Run{}, errs.Wrap(errs.CodeUnavailable, "release", err).Because("stand_unavailable")
 		}
 	}
 	if err := s.repo.SetKeep(ctx, id, false, nil); err != nil {
 		return Run{}, err
 	}
-	_ = s.audit.Record(ctx, audit.Entry{TenantID: &tenantID, Action: "run.keep.release", Target: audit.Target{Kind: "run", ID: id.String()}, Details: nil}) //nolint:errcheck // audit never blocks
+
+	_ = s.audit.Record(ctx, audit.Entry{
+		TenantID: &tenantID, Action: "run.keep.release",
+		Target:  audit.Target{Kind: auditRun, ID: id.String()},
+		Details: nil,
+	}) // audit never blocks
+
 	return s.repo.ByID(ctx, id)
-}
-
-// SaveAsTest stores the snapshot as a test (optionally its database and
-// workload as library entries).
-func (s *Service) SaveAsTest(ctx context.Context, actor auth.Actor, tenantID, id uuid.UUID, name, dbName, wlName string) (library.Test, library.Fit, library.Resolved, error) {
-	r, err := s.Get(ctx, actor, tenantID, id)
-	if err != nil {
-		return library.Test{}, library.Fit{}, library.Resolved{}, err
-	}
-
-	if r.Snapshot.Pack != nil {
-		invalid := errs.Invalid("package runs cannot become legacy tests").Because("pack_run_invalid")
-
-		return library.Test{}, library.Fit{}, library.Resolved{}, invalid
-	}
-
-	spec := r.snapshotSpec()
-	if dbName != "" {
-		db, _, err := s.library.CreateDatabase(ctx, actor, tenantID, library.EntityWrite{Name: dbName}, r.Snapshot.Database)
-		if err != nil {
-			return library.Test{}, library.Fit{}, library.Resolved{}, err
-		}
-		spec.DatabaseRef, spec.DatabaseInline = &db.ID, nil
-	}
-	if wlName != "" {
-		wl, _, err := s.library.CreateWorkload(ctx, actor, tenantID, library.EntityWrite{Name: wlName}, r.Snapshot.Workload)
-		if err != nil {
-			return library.Test{}, library.Fit{}, library.Resolved{}, err
-		}
-		spec.WorkloadRef, spec.WorkloadInline = &wl.ID, nil
-	}
-	return s.library.CreateTest(ctx, actor, tenantID, library.EntityWrite{Name: name}, spec)
 }
 
 // --- helpers ----------------------------------------------------------------
 
 // SortedPhases returns the phases in canonical order.
-func (st State) SortedPhases() []PhaseState {
+func (st *State) SortedPhases() []PhaseState {
 	out := append([]PhaseState(nil), st.Phases...)
 	idx := map[Phase]int{}
 	for i, p := range PhaseOrder {

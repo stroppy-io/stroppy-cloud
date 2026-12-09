@@ -1,12 +1,13 @@
 import type { ConnectivityPair, RunConnectivity } from '@api/types'
 
-export type ConnectivityTone = 'ok' | 'warning' | 'error'
+export type ConnectivityTone = 'none' | 'ok' | 'warning' | 'error'
 
-// The block's verdict: a failed path the cluster or the workload needs stopped the run (error);
-// failed side ports only warn; otherwise everything answered.
+// The block's verdict: no paths is not a check, a failed required path is an error,
+// and a failure of a noncritical path is a warning.
 export function connectivityTone(
-  c: Pick<RunConnectivity, 'failed' | 'critical'>
+  c: Pick<RunConnectivity, 'total' | 'failed' | 'critical'>
 ): ConnectivityTone {
+  if (c.total === 0) return 'none'
   if (c.critical > 0) return 'error'
   if (c.failed > 0) return 'warning'
   return 'ok'

@@ -1,13 +1,12 @@
 import { keys } from '@api/queries/keys'
-import { runMutations } from '@api/queries/runs'
+import { type RerunBody, runMutations } from '@api/queries/runs'
 import type { Run } from '@api/types'
-import { isLibraryRun } from '@api/types'
 import { toast } from '@app/Toaster'
 import { ConfirmAction } from '@components/ConfirmAction'
 import { FavoriteButton } from '@components/FavoriteButton'
-import { ShareModal } from '@components/runs/ShareModal'
+import { ShareModal } from '@components/ShareModal'
 import { Button, ButtonGroup, Dropdown, Menu, Tooltip } from '@grafana/ui'
-import { isTerminal } from '@helpers/run-status'
+import { isTerminal, keepActionBlocker } from '@helpers/run-status'
 import { useTenant } from '@hooks/useTenant'
 import { downloadText } from '@lib/download'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
@@ -15,10 +14,10 @@ import { useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { KeepExtendModal } from './KeepExtendModal'
-import { type RerunBody, RerunDrawer } from './RerunDrawer'
-import { SaveAsTestModal } from './SaveAsTestModal'
+import { KeepReleaseModal } from './KeepReleaseModal'
+import { RerunDrawer } from './RerunDrawer'
 
-type Dialog = 'none' | 'clone' | 'resume' | 'saveAsTest' | 'share' | 'keep'
+type Dialog = 'none' | 'clone' | 'share' | 'keep' | 'release'
 
 // Header actions of a run, gated by role. Every mutation invalidates the tenant cache and toasts.
 export function RunActions({ run }: { run: Run }) {
@@ -31,6 +30,7 @@ export function RunActions({ run }: { run: Run }) {
   const terminal = isTerminal(run.status)
   const active = run.status === 'running' || run.status === 'pending'
   const canRun = can('run')
+  const keepBlocker = keepActionBlocker(run, canRun)
   const canCancel = can('cancel-any-run', run.author.id)
 
   const cancel = useMutation({
@@ -43,32 +43,13 @@ export function RunActions({ run }: { run: Run }) {
   })
   const rerun = useMutation({
     mutationFn: (body: RerunBody) => runMutations.rerun(slug, run.id, body),
-    onSuccess: (created, body) => {
-      toast.success(
-        body.resume && !run.stand_kept
-          ? t('runs.toasts.rerunDegraded')
-          : t('runs.toasts.rerunStarted', { name: created.name })
-      )
+    onSuccess: (created) => {
+      toast.success(t('runs.toasts.rerunStarted', { name: created.name }))
       void invalidate()
       setDialog('none')
       void navigate({ to: '/t/$slug/runs/$id', params: { slug, id: created.id } })
     },
     onError: (e) => toast.error(e),
-  })
-  const saveAsTest = useMutation({
-    mutationFn: (body: { name: string; save_database_as?: string; save_workload_as?: string }) =>
-      runMutations.saveAsTest(slug, run.id, body),
-    onSuccess: (test) => {
-      toast.success(t('runs.toasts.savedAsTest', { name: test.name }), {
-        action: {
-          label: t('common.actions.open'),
-          onClick: () =>
-            void navigate({ to: '/t/$slug/library/tests/$id', params: { slug, id: test.id } }),
-        },
-      })
-      void invalidate()
-      setDialog('none')
-    },
   })
   const keepExtend = useMutation({
     mutationFn: (duration: string) => runMutations.keepExtend(slug, run.id, duration),
@@ -83,6 +64,7 @@ export function RunActions({ run }: { run: Run }) {
     onSuccess: () => {
       toast.success(t('runs.toasts.keepReleased'))
       void invalidate()
+      setDialog('none')
     },
     onError: (e) => toast.error(e),
   })
@@ -113,18 +95,6 @@ export function RunActions({ run }: { run: Run }) {
     onError: (e) => toast.error(e),
   })
 
-  const resumeItem = (
-    <Menu.Item
-      label={t('runs.actions.rerunResume')}
-      description={
-        run.stand_kept ? t('runs.actions.rerunResumeHint') : t('runs.actions.rerunResumeDegraded')
-      }
-      icon="history"
-      disabled={!canRun || !terminal}
-      onClick={() => setDialog('resume')}
-    />
-  )
-
   return (
     <>
       {active && (
@@ -142,7 +112,7 @@ export function RunActions({ run }: { run: Run }) {
           </Button>
         </Tooltip>
       )}
-      {terminal && (
+      {terminal && run.pack && (
         <ButtonGroup>
           <Tooltip content={canRun ? t('runs.actions.rerunHint') : t('runs.actions.noPermission')}>
             <Button
@@ -158,12 +128,11 @@ export function RunActions({ run }: { run: Run }) {
               <Menu>
                 <Menu.Item
                   label={t('runs.actions.clone')}
-                  description={t('runs.actions.cloneHint')}
+                  description={t('runs.actions.clonePackHint')}
                   icon="copy"
                   disabled={!canRun}
                   onClick={() => setDialog('clone')}
                 />
-                {resumeItem}
               </Menu>
             }
           >
@@ -184,17 +153,10 @@ export function RunActions({ run }: { run: Run }) {
         overlay={
           <Menu>
             <Menu.Group label={t('runs.actions.groupRun')}>
-              <Menu.Item
-                label={t('runs.actions.saveAsTest')}
-                description={t('runs.actions.saveAsTestHint')}
-                icon="save"
-                disabled={!canRun || !isLibraryRun(run)}
-                onClick={() => setDialog('saveAsTest')}
-              />
-              {!terminal && (
+              {run.pack && !terminal && (
                 <Menu.Item
                   label={t('runs.actions.clone')}
-                  description={t('runs.actions.cloneHint')}
+                  description={t('runs.actions.clonePackHint')}
                   icon="copy"
                   disabled={!canRun}
                   onClick={() => setDialog('clone')}
@@ -204,17 +166,18 @@ export function RunActions({ run }: { run: Run }) {
             <Menu.Group label={t('runs.actions.groupKeep')}>
               <Menu.Item
                 label={t('runs.keep.extend')}
-                description={t('runs.keep.extendHint')}
+                description={t(keepBlocker ?? 'runs.keep.extendHint')}
                 icon="lock"
-                disabled={!canRun}
+                disabled={!!keepBlocker || keepExtend.isPending}
                 onClick={() => setDialog('keep')}
               />
               <Menu.Item
                 label={t('runs.keep.release')}
-                description={t('runs.keep.releaseHint')}
+                description={t(keepBlocker ?? 'runs.keep.releaseHint')}
                 icon="unlock"
-                disabled={!canRun || !run.stand_kept || keepRelease.isPending}
-                onClick={() => keepRelease.mutate()}
+                destructive
+                disabled={!!keepBlocker || keepRelease.isPending}
+                onClick={() => setDialog('release')}
               />
             </Menu.Group>
             <Menu.Group label={t('common.actions.export')}>
@@ -263,20 +226,11 @@ export function RunActions({ run }: { run: Run }) {
         <Button variant="secondary" icon="ellipsis-v" aria-label={t('common.actions.more')} />
       </Dropdown>
 
-      {(dialog === 'clone' || dialog === 'resume') && (
+      {dialog === 'clone' && (
         <RerunDrawer
           run={run}
-          mode={dialog}
           onClose={() => setDialog('none')}
           onSubmit={(body) => rerun.mutateAsync(body)}
-        />
-      )}
-      {isLibraryRun(run) && (
-        <SaveAsTestModal
-          run={run}
-          isOpen={dialog === 'saveAsTest'}
-          onClose={() => setDialog('none')}
-          onSubmit={(body) => saveAsTest.mutateAsync(body)}
         />
       )}
       <KeepExtendModal
@@ -285,6 +239,14 @@ export function RunActions({ run }: { run: Run }) {
         onClose={() => setDialog('none')}
         onSubmit={(d) => keepExtend.mutateAsync(d)}
       />
+      {dialog === 'release' && (
+        <KeepReleaseModal
+          name={run.name}
+          pending={keepRelease.isPending}
+          onClose={() => setDialog('none')}
+          onConfirm={() => keepRelease.mutate()}
+        />
+      )}
       <ShareModal
         isOpen={dialog === 'share'}
         onClose={() => setDialog('none')}

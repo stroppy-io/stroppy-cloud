@@ -287,7 +287,7 @@ components:
       required: [api_version, kind, spec]
       properties:
         api_version: { type: string, example: stroppy.io/v1 }
-        kind: { type: string, enum: [Database, Workload, Test, Suite, Preset] }
+        kind: { type: string, enum: [Preset] }
         metadata:
           type: object
           properties:

@@ -24,6 +24,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	"github.com/stroppy-io/stroppy-cloud/pipelines/spec"
+	"github.com/stroppy-io/stroppy-cloud/pipelines/workflows"
 )
 
 /*
@@ -61,15 +62,41 @@ type telemetry struct {
 
 // pushTelemetry writes a run's telemetry to the stores and flushes them.
 func pushTelemetry(ctx context.Context, logsURL, metricsURL string, r *doorRun) error {
-	if r.rec == nil || r.pipeline != "stroppy-run" {
+	if r.rec == nil {
 		return nil
 	}
+
 	t := &telemetry{logsURL: logsURL, metricsURL: metricsURL, namespace: r.namespace, r: r, segments: r.rec.Segments}
-	if err := json.Unmarshal(r.params, &t.rs); err != nil {
-		return err
+	switch r.pipeline {
+	case workflows.PackRunPipelineID:
+		t.buildPackageMetrics()
+		t.buildPackageLogs()
+	case workflows.RunPipelineID:
+		if err := json.Unmarshal(r.params, &t.rs); err != nil {
+			return err
+		}
+		t.build()
+	default:
+		return nil
 	}
-	t.build()
 	return t.send(ctx)
+}
+
+// The simulator writes a platform series independently of the values a package records.
+func (t *telemetry) buildPackageMetrics() {
+	t.addPackageGauge("stroppy_fixture_queue_depth", func(_ time.Duration, index int) float64 { return float64(index) })
+}
+
+func (t *telemetry) addPackageGauge(name string, value func(time.Duration, int) float64, labels ...string) {
+	sample := &series{t: t}
+	sample.gauge(name, nil, value, 0, t.r.rec.Duration)
+	labels = append([]string{spec.AttrNamespace, t.namespace, spec.AttrRun, t.r.id}, labels...)
+	t.metrics = append(t.metrics, &metrics.ResourceMetrics{
+		Resource: &resource.Resource{Attributes: attrs(labels...)},
+		ScopeMetrics: []*metrics.ScopeMetrics{{
+			Scope: &common.InstrumentationScope{Name: "graphene.simulation"}, Metrics: sample.metrics,
+		}},
+	})
 }
 
 func attr(k, v string) *common.KeyValue {
@@ -140,11 +167,11 @@ func (t *telemetry) resource(agent string) *resource.Resource {
 
 // --- logs ---------------------------------------------------------------------
 
-func (t *telemetry) logLine(agent, entity, activity string, at time.Duration, severity logs.SeverityNumber, text string, extra ...string) (string, *logs.LogRecord) {
+func (t *telemetry) logLine(agent, entity, activity string, at time.Duration, severity logs.SeverityNumber, text, stream string) (string, *logs.LogRecord) {
 	rec := &logs.LogRecord{
 		TimeUnixNano: t.at(at), ObservedTimeUnixNano: t.at(at), SeverityNumber: severity, SeverityText: severityText(severity),
 		Body:       &common.AnyValue{Value: &common.AnyValue_StringValue{StringValue: text}},
-		Attributes: attrs(append([]string{"graphene.activity", activity, "graphene.attempt", "1", "stream", "container"}, extra...)...),
+		Attributes: attrs("graphene.activity", activity, "graphene.attempt", "1", "stream", stream),
 	}
 	if entity != "" {
 		rec.Attributes = append(rec.Attributes, attr(spec.AttrEntity, entity))
@@ -210,15 +237,15 @@ func (t *telemetry) buildLogs() {
 	for _, c := range t.containers() {
 		boot, periodic := containerLines(c)
 		for i, line := range boot {
-			add(t.logLine(c.agent, c.entity, "docker.container.observe", c.start-time.Duration(len(boot)-i)*time.Second, logs.SeverityNumber_SEVERITY_NUMBER_INFO, line))
+			add(t.logLine(c.agent, c.entity, "docker.container.observe", c.start-time.Duration(len(boot)-i)*time.Second, logs.SeverityNumber_SEVERITY_NUMBER_INFO, line, "container"))
 		}
 		for i, at := 0, c.start+30*time.Second; at < c.end; i, at = i+1, at+30*time.Second {
 			if line, sev := periodic(i, t.load(at) > 0.5); line != "" {
-				add(t.logLine(c.agent, c.entity, "docker.container.observe", at, sev, line))
+				add(t.logLine(c.agent, c.entity, "docker.container.observe", at, sev, line, "container"))
 			}
 		}
 		if t.r.rec.Scenario.FailHealthcheck != "" && strings.HasSuffix(c.spec.Name, t.r.rec.Scenario.FailHealthcheck) {
-			add(t.logLine(c.agent, c.entity, "docker.container.observe", c.start+5*time.Second, logs.SeverityNumber_SEVERITY_NUMBER_FATAL, "FATAL:  could not open configuration file: Permission denied"))
+			add(t.logLine(c.agent, c.entity, "docker.container.observe", c.start+5*time.Second, logs.SeverityNumber_SEVERITY_NUMBER_FATAL, "FATAL:  could not open configuration file: Permission denied", "container"))
 		}
 	}
 	// The workload: Stroppy's output streamed by the segment activity.
@@ -226,10 +253,60 @@ func (t *telemetry) buildLogs() {
 		for i, at := 0, s.Start+10*time.Second; at < s.End; i, at = i+1, at+10*time.Second {
 			done := float64(at-s.Start) / float64(s.End-s.Start)
 			line := fmt.Sprintf("running %s: %3.0f%% iterations=%.0f", s.Name, done*100, s.Metrics["iterations_total"].Value*done)
-			add(t.logLine(s.Agent, "", "stroppy.segment.run", at, logs.SeverityNumber_SEVERITY_NUMBER_INFO, line, "stream", "stroppy"))
+			add(t.logLine(s.Agent, "", "stroppy.segment.run", at, logs.SeverityNumber_SEVERITY_NUMBER_INFO, line, "stroppy"))
 		}
-		add(t.logLine(s.Agent, "", "stroppy.segment.run", s.End, logs.SeverityNumber_SEVERITY_NUMBER_INFO, "=== bench summary === "+s.Name, "stream", "stroppy"))
+		add(t.logLine(s.Agent, "", "stroppy.segment.run", s.End, logs.SeverityNumber_SEVERITY_NUMBER_INFO, "=== bench summary === "+s.Name, "stroppy"))
 	}
+	t.groupLogs(byAgent)
+}
+
+// buildPackageLogs models log ingestion from observed readiness milestones.
+// It intentionally does not synthesize output from the benchmark.
+func (t *telemetry) buildPackageLogs() {
+	byAgent := map[string][]*logs.LogRecord{}
+	agents := map[string]string{}
+
+	for _, event := range t.r.rec.Events {
+		ev := event.Ev
+		if ev.GetKind() != "note" || (ev.GetSubject() != workflows.MachineReady && ev.GetSubject() != workflows.ContainerReady) {
+			continue
+		}
+
+		var resource struct {
+			Machine string `json:"machine"`
+			Agent   string `json:"agent_id"`
+			ID      string `json:"id"`
+		}
+
+		if err := json.Unmarshal(ev.GetInput(), &resource); err != nil {
+			continue
+		}
+
+		agent, entity, message, stream := resource.Agent, "", "Simulated agent ready", "agent"
+		if ev.GetSubject() == workflows.MachineReady {
+			agents[resource.Machine] = agent
+		} else {
+			agent, entity, message, stream = agents[resource.Machine], resource.ID, "Simulated container ready", "container"
+			if entity == "" {
+				continue
+			}
+		}
+
+		if agent == "" {
+			continue
+		}
+
+		// Readiness precedes its milestone, even if the simulator does not tick between them.
+		observedAt := max(event.At-time.Nanosecond, 0)
+		name, line := t.logLine(agent, entity, "graphene.simulation", observedAt,
+			logs.SeverityNumber_SEVERITY_NUMBER_INFO, message, stream)
+		byAgent[name] = append(byAgent[name], line)
+	}
+
+	t.groupLogs(byAgent)
+}
+
+func (t *telemetry) groupLogs(byAgent map[string][]*logs.LogRecord) {
 	agents := make([]string, 0, len(byAgent))
 	for a := range byAgent {
 		agents = append(agents, a)

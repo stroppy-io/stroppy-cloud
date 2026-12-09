@@ -1,4 +1,5 @@
-import { type ScheduleListQuery, scheduleMutations, scheduleQueries } from '@api/queries/suites'
+import { scheduleTargetKindValues } from '@api/enums'
+import { type ScheduleListQuery, scheduleMutations, scheduleQueries } from '@api/queries/schedules'
 import type { Schedule } from '@api/types'
 import { AppLink } from '@app/AppLink'
 import { Page } from '@app/Page'
@@ -31,10 +32,12 @@ import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { z } from 'zod'
 
+import { scheduleRunLink, scheduleTargetIcon, scheduleTargetLink } from './schedule-links'
+
 export const scheduleListSearchSchema = z.object({
   q: z.string().optional().catch(undefined),
   name: z.string().optional().catch(undefined),
-  kind: z.enum(['test', 'suite']).optional().catch(undefined),
+  kind: z.enum(scheduleTargetKindValues).optional().catch(undefined),
   target: z.string().optional().catch(undefined),
   enabled: z.boolean().optional().catch(undefined),
   sort: z
@@ -176,15 +179,12 @@ export function ScheduleListPage({
       toast.success(t('schedules.toasts.ran', { name: ref.name ?? ref.id }), {
         action: {
           label: t('schedules.toasts.ranOpen'),
-          onClick: () =>
-            ref.kind === 'run'
-              ? void navigate({ to: '/t/$slug/runs/$id', params: { slug, id: ref.id } })
-              : void navigate({ to: '/t/$slug/suite-runs/$id', params: { slug, id: ref.id } }),
+          onClick: () => void navigate(scheduleRunLink(slug, ref)),
         },
       })
       void invalidate()
       void qc.invalidateQueries({ queryKey: ['t', slug, 'runs'] })
-      void qc.invalidateQueries({ queryKey: ['t', slug, 'suite-runs'] })
+      void qc.invalidateQueries({ queryKey: ['t', slug, 'matrix-runs'] })
     },
     onError,
   })
@@ -208,11 +208,6 @@ export function ScheduleListPage({
       .writeText(text)
       .then(() => toast.success(t('common.actions.copied')))
       .catch((e) => toast.error(e))
-
-  const openTarget = (s: Schedule) =>
-    s.target.kind === 'test'
-      ? void navigate({ to: '/t/$slug/library/tests/$id', params: { slug, id: s.target.id } })
-      : void navigate({ to: '/t/$slug/suites/$id', params: { slug, id: s.target.id } })
 
   const rowActions = (s: Schedule): RowAction[] => {
     const noPerm = t('runs.actions.noPermission')
@@ -244,20 +239,13 @@ export function ScheduleListPage({
         disabledReason: noPerm,
         onClick: open,
       },
-      ...(s.target.kind === 'test' || s.target.kind === 'suite'
-        ? [
-            {
-              key: 'target',
-              label:
-                s.target.kind === 'test'
-                  ? t('schedules.actions.openTest')
-                  : t('schedules.actions.openSuite'),
-              description: s.target.name,
-              icon: s.target.kind === 'test' ? ('vial' as const) : ('layer-group' as const),
-              onClick: () => openTarget(s),
-            },
-          ]
-        : []),
+      {
+        key: 'target',
+        label: t('schedules.actions.openTarget'),
+        description: s.target.name,
+        icon: scheduleTargetIcon[s.target.kind],
+        onClick: () => void navigate(scheduleTargetLink(slug, s.target)),
+      },
       {
         key: 'copyLink',
         group: true,
@@ -329,10 +317,9 @@ export function ScheduleListPage({
         ],
         filter: {
           kind: 'checklist',
-          options: (['test', 'suite'] as const).map((k) => ({
+          options: scheduleTargetKindValues.map((k) => ({
             value: k,
-            label:
-              k === 'test' ? t('schedules.filters.kindTest') : t('schedules.filters.kindSuite'),
+            label: t(`schedules.target.${k}`),
             count: loaded.filter((r) => r.target.kind === k).length,
           })),
           value: search.kind ? [search.kind] : undefined,
@@ -343,25 +330,16 @@ export function ScheduleListPage({
             }),
         },
         render: (s) => {
-          const isTest = s.target.kind === 'test'
           const name = s.target.name ?? t('schedules.target.missing')
           return {
             title: s.name,
             link: { to: '/t/$slug/schedules/$id', params: { slug, id: s.id } },
             subtitle: (
               <span title={`${t(`schedules.target.${s.target.kind}`)}: ${name}`}>
-                <Icon name={isTest ? 'vial' : 'layer-group'} size="xs" />{' '}
-                {isTest ? (
-                  <AppLink to="/t/$slug/library/tests/$id" params={{ slug, id: s.target.id }} plain>
-                    {name}
-                  </AppLink>
-                ) : s.target.kind === 'suite' ? (
-                  <AppLink to="/t/$slug/suites/$id" params={{ slug, id: s.target.id }} plain>
-                    {name}
-                  </AppLink>
-                ) : (
-                  name
-                )}
+                <Icon name={scheduleTargetIcon[s.target.kind]} size="xs" />{' '}
+                <AppLink {...scheduleTargetLink(slug, s.target)} plain>
+                  {name}
+                </AppLink>
               </span>
             ),
           }
@@ -417,12 +395,8 @@ export function ScheduleListPage({
             ),
             secondary: lr.error ? (
               <span className={styles.err}>{lr.error}</span>
-            ) : lr.kind === 'run' ? (
-              <AppLink to="/t/$slug/runs/$id" params={{ slug, id: lr.id }} plain>
-                {name}
-              </AppLink>
             ) : (
-              <AppLink to="/t/$slug/suite-runs/$id" params={{ slug, id: lr.id }} plain>
+              <AppLink {...scheduleRunLink(slug, lr)} plain>
                 {name}
               </AppLink>
             ),
@@ -455,11 +429,9 @@ export function ScheduleListPage({
       : []),
     ...(search.kind
       ? [
-          pill(
-            'kind',
-            `${t('schedules.filters.kind')}: ${search.kind === 'test' ? t('schedules.filters.kindTest') : t('schedules.filters.kindSuite')}`,
-            { kind: undefined }
-          ),
+          pill('kind', `${t('schedules.filters.kind')}: ${t(`schedules.target.${search.kind}`)}`, {
+            kind: undefined,
+          }),
         ]
       : []),
     ...(search.target

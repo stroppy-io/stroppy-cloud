@@ -1,5 +1,4 @@
 import type { Run } from '@api/types'
-import { AppLink } from '@app/AppLink'
 import { ErrorState } from '@app/ErrorState'
 import { Page, PageFill } from '@app/Page'
 import { PageHeader, type TabDef } from '@app/PageHeader'
@@ -9,11 +8,10 @@ import { StatusBadge } from '@components/StatusBadge'
 import { css } from '@emotion/css'
 import type { GrafanaTheme2 } from '@grafana/data'
 import { Alert, Icon, LoadingPlaceholder, Stack, Text, Tooltip, useStyles2 } from '@grafana/ui'
-import { dbLabel, formatDuration } from '@helpers/format'
+import { formatDuration } from '@helpers/format'
 import { queueText } from '@helpers/queue'
 import { isTerminal } from '@helpers/run-status'
 import { formatDateTime } from '@helpers/time'
-import { topologyText } from '@helpers/topology'
 import { useRun } from '@hooks/useRun'
 import { useTenant } from '@hooks/useTenant'
 import { useSearch } from '@tanstack/react-router'
@@ -193,16 +191,6 @@ export function RunDetailLayout({ id, children }: { id: string; children: ReactN
           <>
             <div className={styles.meta}>
               <span className={styles.metaItem}>
-                <Icon name="database" size="sm" />
-                {dbLabel(run.summary?.db_kind, run.summary?.db_version)}
-                {run.summary?.topology ? ` · ${topologyText(run.summary.topology)}` : ''}
-                {run.summary?.node_count ? ` · ${run.summary.node_count}n` : ''}
-              </span>
-              <span className={styles.metaItem}>
-                <Icon name="rocket" size="sm" />
-                {run.summary?.workload_name ?? run.snapshot.workload_name}
-              </span>
-              <span className={styles.metaItem}>
                 <Icon name="cloud" size="sm" />
                 {run.summary?.provider_profile?.name ?? run.snapshot.provider_profile.name}
               </span>
@@ -226,18 +214,6 @@ export function RunDetailLayout({ id, children }: { id: string; children: ReactN
                 {' · '}
                 <LiveDuration run={run} />
               </span>
-              {run.test_ref.name && (
-                <span className={styles.metaItem}>
-                  <Icon name="vial" size="sm" />
-                  <AppLink
-                    to="/t/$slug/library/tests/$id"
-                    params={{ slug, id: run.test_ref.id }}
-                    plain
-                  >
-                    {run.test_ref.name}
-                  </AppLink>
-                </span>
-              )}
             </div>
             {run.queue && (
               <div className={styles.reason}>

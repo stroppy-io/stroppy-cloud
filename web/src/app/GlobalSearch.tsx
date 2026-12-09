@@ -1,4 +1,4 @@
-import { api } from '@api/client'
+import { type SearchHit, searchQuery } from '@api/queries/search'
 import { css } from '@emotion/css'
 import type { GrafanaTheme2, IconName } from '@grafana/data'
 import { Icon, Input, Menu, Text, useStyles2 } from '@grafana/ui'
@@ -9,86 +9,11 @@ import { useNavigate } from '@tanstack/react-router'
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
-interface Hit {
-  group: 'runs' | 'tests' | 'databases' | 'workloads' | 'suites'
-  id: string
-  title: string
-  subtitle?: string
-  status?: string
-  to: string
-  params: Record<string, string>
-}
-
-const GROUP_ICON: Record<Hit['group'], IconName> = {
+const GROUP_ICON: Record<SearchHit['group'], IconName> = {
   runs: 'play',
-  tests: 'vial',
-  databases: 'database',
-  workloads: 'bolt',
-  suites: 'layer-group',
-}
-
-async function searchAll(slug: string, q: string): Promise<Hit[]> {
-  const limit = 5
-  const [runs, tests, dbs, wls, suites] = await Promise.all([
-    api.GET('/api/v1/t/{slug}/runs', { params: { path: { slug }, query: { search: q, limit } } }),
-    api.GET('/api/v1/t/{slug}/tests', { params: { path: { slug }, query: { search: q, limit } } }),
-    api.GET('/api/v1/t/{slug}/databases', {
-      params: { path: { slug }, query: { search: q, limit } },
-    }),
-    api.GET('/api/v1/t/{slug}/workloads', {
-      params: { path: { slug }, query: { search: q, limit } },
-    }),
-    api.GET('/api/v1/t/{slug}/suites', { params: { path: { slug }, query: { search: q, limit } } }),
-  ])
-  const hits: Hit[] = []
-  for (const r of runs.data?.data ?? [])
-    hits.push({
-      group: 'runs',
-      id: r.id,
-      title: r.name,
-      subtitle: [r.summary?.db_kind, r.summary?.db_version].filter(Boolean).join(' '),
-      status: r.status,
-      to: '/t/$slug/runs/$id',
-      params: { slug, id: r.id },
-    })
-  for (const t of tests.data?.data ?? [])
-    hits.push({
-      group: 'tests',
-      id: t.id,
-      title: t.name,
-      subtitle: t.description,
-      status: t.status,
-      to: '/t/$slug/library/tests/$id',
-      params: { slug, id: t.id },
-    })
-  for (const d of dbs.data?.data ?? [])
-    hits.push({
-      group: 'databases',
-      id: d.id,
-      title: d.name,
-      subtitle: `${d.kind} ${d.version}`,
-      to: '/t/$slug/library/databases/$id',
-      params: { slug, id: d.id },
-    })
-  for (const w of wls.data?.data ?? [])
-    hits.push({
-      group: 'workloads',
-      id: w.id,
-      title: w.name,
-      subtitle: `${w.protocol} · stroppy ${w.stroppy_version}`,
-      to: '/t/$slug/library/workloads/$id',
-      params: { slug, id: w.id },
-    })
-  for (const s of suites.data?.data ?? [])
-    hits.push({
-      group: 'suites',
-      id: s.id,
-      title: s.name,
-      subtitle: s.description,
-      to: '/t/$slug/suites/$id',
-      params: { slug, id: s.id },
-    })
-  return hits
+  presets: 'bookmark',
+  matrices: 'table',
+  packs: 'layers-alt',
 }
 
 const getStyles = (theme: GrafanaTheme2) => ({
@@ -116,7 +41,7 @@ export interface GlobalSearchHandle {
   focus: () => void
 }
 
-const GROUPS = ['runs', 'tests', 'databases', 'workloads', 'suites'] as const
+const GROUPS = ['runs', 'presets', 'matrices', 'packs'] as const
 
 // Header search: debounced lookup across runs/tests/databases/workloads/suites of the current tenant,
 // grouped Menu, arrow keys + Enter, Escape closes. Enter with no selection opens the runs list filtered.
@@ -133,22 +58,17 @@ export const GlobalSearch = forwardRef<GlobalSearchHandle>(function GlobalSearch
   const [active, setActive] = useState(0)
   useImperativeHandle(ref, () => ({ focus: () => inputRef.current?.focus() }))
   const debounced = useDebouncedCallback((v: string) => setQ(v.trim()), { wait: 250 })
-  const hits = useQuery({
-    queryKey: ['t', slug, 'search', q],
-    queryFn: () => searchAll(slug, q),
-    enabled: q.length >= 2,
-    staleTime: 15_000,
-  })
+  const hits = useQuery(searchQuery(slug, q))
   const items = hits.data ?? []
   // biome-ignore lint/correctness/useExhaustiveDependencies: reset selection when the result set changes
   useEffect(() => setActive(0), [items.length])
 
-  const go = (h: Hit) => {
+  const go = (h: SearchHit) => {
     setOpen(false)
     setValue('')
     setQ('')
     inputRef.current?.blur()
-    void navigate({ to: h.to as never, params: h.params as never })
+    void navigate(h.location)
   }
   const onKey = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'ArrowDown') {

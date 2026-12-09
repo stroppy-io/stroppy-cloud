@@ -6,7 +6,6 @@ import {
 } from '@api/queries/admin'
 import { PageFill } from '@app/Page'
 import { toast } from '@app/Toaster'
-import { Dash } from '@components/DataTable/cells'
 import { col } from '@components/DataTable/columns'
 import { DataTable, type DataTableColumn } from '@components/DataTable/DataTable'
 import { orderSchema, refreshSchema } from '@components/DataTable/list-search'
@@ -16,15 +15,10 @@ import { TableSettings } from '@components/DataTable/TableSettings'
 import { type ActivePill, DataTableToolbar } from '@components/DataTable/Toolbar'
 import { useAutoRefresh } from '@components/DataTable/useAutoRefresh'
 import { PackRunCell } from '@components/pack-pages/PackRunCell'
-import {
-  databaseView,
-  RunMetricsCell,
-  RunTimeCell,
-  TriggerMark,
-  workloadView,
-} from '@components/runs/list/RunCells'
+import { RunTimeCell } from '@components/runs/list/RunCells'
+import { TriggerMark } from '@components/TriggerMark'
 import { css } from '@emotion/css'
-import type { GrafanaTheme2, IconName } from '@grafana/data'
+import type { GrafanaTheme2 } from '@grafana/data'
 import { Badge, Button, ConfirmModal, Stack, Text, useStyles2 } from '@grafana/ui'
 import { packRowKeys, packRowTitle } from '@helpers/pack-rows'
 import { isTerminal, runStageProgress } from '@helpers/run-status'
@@ -78,13 +72,6 @@ export const adminRunsSearchSchema = z.object({
 export type AdminRunsSearch = z.infer<typeof adminRunsSearchSchema>
 export const ADMIN_RUNS_DEFAULTS = { sort: 'created_at', order: 'desc', refresh: '5s' } as const
 
-const TRIGGER_ICON: Record<AdminRun['trigger'], IconName> = {
-  manual: 'user',
-  suite: 'layer-group',
-  api: 'brackets-curly',
-  schedule: 'clock-nine',
-}
-
 const getStyles = (theme: GrafanaTheme2) => ({ root: css({ gap: theme.spacing(1) }) })
 
 // The platform-wide run queue (admin). Same cells and server sort keys as the tenant runs list
@@ -130,10 +117,7 @@ export function AdminRunsPage({
   const slugOf = (r: AdminRun) =>
     r.tenant?.name ?? (r.tenant ? tenantSlugs.get(r.tenant.id) : undefined)
 
-  // A package run's cell is `pages.row` of its pinned test, read across
-  // tenants; the columns of the old path stand only while the list has a
-  // run of it.
-  const legacy = rows.some((r) => !r.pack)
+  // A package run's cell is `pages.row` of its pinned test, read across tenants.
   const packRows = usePackRows(
     'admin',
     rows,
@@ -240,10 +224,7 @@ export function AdminRunsPage({
           return {
             title: r.name,
             link: slug ? { to: '/t/$slug/runs/$id', params: { slug, id: r.id } } : undefined,
-            lead:
-              r.trigger !== 'manual' ? (
-                <TriggerMark trigger={r.trigger} icon={TRIGGER_ICON[r.trigger]} />
-              ) : undefined,
+            lead: r.trigger !== 'manual' ? <TriggerMark trigger={r.trigger} /> : undefined,
             subtitle: running
               ? [
                   t(`common.phase.${r.phase}`),
@@ -279,41 +260,6 @@ export function AdminRunsPage({
           }
         },
       }),
-      ...(legacy
-        ? [
-            col.stack<AdminRun>({
-              id: 'database',
-              header: t('runs.columns.database'),
-              minWidth: 200,
-              sortOptions: [
-                { key: 'db_kind', label: t('runs.sort.engine') },
-                { key: 'topology', label: t('runs.sort.topology') },
-              ],
-              render: (r) => databaseView(r, t),
-            }),
-            col.stack<AdminRun>({
-              id: 'workload',
-              header: t('runs.columns.workload'),
-              minWidth: 220,
-              defaultHidden: true,
-              sortKey: 'workload',
-              render: (r) => workloadView(r, t),
-            }),
-            col.custom<AdminRun>({
-              id: 'metrics',
-              header: t('runs.columns.metrics'),
-              width: 290,
-              defaultHidden: true,
-              sortOptions: [
-                { key: 'qps', label: 'QPS' },
-                { key: 'p99', label: 'p99' },
-                { key: 'p50', label: 'p50' },
-                { key: 'errors', label: t('runs.sort.errors') },
-              ],
-              cell: (r) => (r.pack ? <Dash /> : <RunMetricsCell run={r} />),
-            }),
-          ]
-        : []),
       ...packRowKeys(packRows).map((column) =>
         col.custom<AdminRun>({
           id: `pack:${column}`,
@@ -351,7 +297,6 @@ export function AdminRunsPage({
     tenantList,
     tenantSlugs,
     cancel.isPending,
-    legacy,
     packRows,
     navigate,
     copy,
@@ -440,7 +385,7 @@ export function AdminRunsPage({
         body={t('admin.runs.cancelBody', { tenant: cancelling?.tenant?.name ?? '' })}
         confirmText={t('admin.runs.cancel')}
         confirmButtonVariant="destructive"
-        dismissText={t('common.actions.cancel')}
+        dismissText={t('common.actions.back')}
         disabled={cancel.isPending}
         onConfirm={() => cancelling && cancel.mutate(cancelling.id)}
         onDismiss={() => setCancelling(undefined)}

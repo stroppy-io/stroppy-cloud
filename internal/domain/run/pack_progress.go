@@ -3,6 +3,7 @@ package run
 import (
 	"encoding/json"
 	"math"
+	"time"
 
 	"github.com/stroppy-io/stroppy-cloud/pipelines/spec"
 )
@@ -15,13 +16,21 @@ type PackStepProgress struct {
 	Activities *float64 `json:"activities,omitempty"`
 }
 
+// PackStepClock advances the step's active start by the time spent paused.
+// The step's actual wall start stays in its recorded timeline window.
+type PackStepClock struct {
+	ActiveSince time.Time `json:"active_since,omitzero"`
+	PausedAt    time.Time `json:"paused_at,omitzero"`
+}
+
 type CurrentPackStep struct {
 	spec.StepWindow
+	PackStepClock
 	Ratio      *float64
 	Activities *float64
 }
 
-func (st State) CurrentPackStep() (CurrentPackStep, bool) {
+func (st *State) CurrentPackStep() (CurrentPackStep, bool) {
 	if len(st.PackSteps) == 0 {
 		return CurrentPackStep{}, false
 	}
@@ -31,12 +40,35 @@ func (st State) CurrentPackStep() (CurrentPackStep, bool) {
 		return CurrentPackStep{}, false
 	}
 
-	current := CurrentPackStep{StepWindow: step}
+	clock := st.PackClock
+	if clock.ActiveSince.IsZero() {
+		clock.ActiveSince = step.StartedAt
+	}
+
+	current := CurrentPackStep{StepWindow: step, PackStepClock: clock}
 	if st.PackProgress.Key == step.Key {
 		current.Ratio, current.Activities = st.PackProgress.Ratio, st.PackProgress.Activities
 	}
 
 	return current, true
+}
+
+func (st *State) applyPackPause(key string, eventAt time.Time, pausing bool) {
+	step, ok := st.CurrentPackStep()
+	if !ok || step.Key != key || eventAt.Before(step.StartedAt) {
+		return
+	}
+
+	clock := step.PackStepClock
+	switch {
+	case pausing && clock.PausedAt.IsZero():
+		clock.PausedAt = eventAt
+	case !pausing && !clock.PausedAt.IsZero() && !eventAt.Before(clock.PausedAt):
+		clock.ActiveSince = clock.ActiveSince.Add(eventAt.Sub(clock.PausedAt))
+		clock.PausedAt = time.Time{}
+	}
+
+	st.PackClock = clock
 }
 
 func (st *State) applyPackProgress(event RawEvent) {

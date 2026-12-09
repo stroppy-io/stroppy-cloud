@@ -50,6 +50,7 @@ import {
   specOf,
   WINDOWS,
   withFilter,
+  withoutFilter,
 } from './query-model'
 import { SaveQueryModal } from './SaveQueryModal'
 
@@ -232,7 +233,9 @@ export function QueriesPage({
   )
   const savedPrefs = useTablePrefs('query-saved', savedColumns)
 
-  const setFilter = (next: Filter) => onSearchChange(withFilter(search, next))
+  const used = new Set(filters.map((filter) => filter.dimension))
+  const spare = dimensions.filter((dimension) => !used.has(dimension.value))
+  const nextDimension = spare.find(({ value }) => value === 'provider') ?? spare[0]
   const rows = answer.data?.rows ?? []
 
   return (
@@ -316,8 +319,11 @@ export function QueriesPage({
                 key={filter.dimension}
                 filter={filter}
                 catalog={catalog.data}
-                dimensions={dimensions}
-                onChange={setFilter}
+                dimensions={dimensions.filter(
+                  ({ value }) => value === filter.dimension || !used.has(value)
+                )}
+                onChange={(next) => onSearchChange(withFilter(search, next, filter.dimension))}
+                onRemove={() => onSearchChange(withoutFilter(search, filter.dimension))}
               />
             ))}
             <div>
@@ -325,8 +331,13 @@ export function QueriesPage({
                 size="sm"
                 variant="secondary"
                 icon="plus"
-                disabled={!search.measure || filters.length >= maxFilters}
-                onClick={() => setFilter({ dimension: 'provider', values: [] })}
+                disabled={!search.measure || !nextDimension || filters.length >= maxFilters}
+                onClick={() => {
+                  if (nextDimension)
+                    onSearchChange(
+                      withFilter(search, { dimension: nextDimension.value, values: [] })
+                    )
+                }}
               >
                 {t('queries.form.addFilter')}
               </Button>
@@ -406,11 +417,13 @@ function FilterRow({
   catalog,
   dimensions,
   onChange,
+  onRemove,
 }: {
   filter: Filter
   catalog: PackQueryCatalog | undefined
   dimensions: ReturnType<typeof dimensionOptions>
   onChange: (next: Filter) => void
+  onRemove: () => void
 }) {
   const { t } = useTranslation()
   return (
@@ -446,7 +459,7 @@ function FilterRow({
         name="times"
         tooltip={t('common.actions.remove')}
         aria-label={t('common.actions.remove')}
-        onClick={() => onChange({ dimension: filter.dimension, values: [] })}
+        onClick={onRemove}
       />
     </Stack>
   )

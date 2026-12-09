@@ -17,6 +17,7 @@ import (
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/presets"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/run"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/tenant"
+	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/bind"
 )
 
 // Entry is a tenant-scoped named definition. Runs never depend on its mutable copy.
@@ -37,6 +38,7 @@ type (
 
 // Query describes one bounded cursor page.
 type Query struct {
+	MatrixID   uuid.UUID
 	BeforeTime time.Time
 	BeforeID   uuid.UUID
 	Search     string
@@ -45,14 +47,16 @@ type Query struct {
 
 // Cell is one frozen request and its persisted submission outcome.
 type Cell struct {
-	Index         int32           `json:"index"`
-	PresetID      uuid.UUID       `json:"preset_id"`
-	Name          string          `json:"name"`
-	Request       packrun.Request `json:"request"`
-	Pin           string          `json:"pin,omitempty"`
-	ClosureSHA256 string          `json:"closure_sha256,omitempty"`
-	RunID         *uuid.UUID      `json:"run_id,omitempty"`
-	Refusal       string          `json:"refusal,omitempty"`
+	Index         int32               `json:"index"`
+	PresetID      uuid.UUID           `json:"preset_id"`
+	Name          string              `json:"name"`
+	Request       packrun.Request     `json:"request"`
+	Pin           string              `json:"pin,omitempty"`
+	ClosureSHA256 string              `json:"closure_sha256,omitempty"`
+	ExpectedMS    int64               `json:"expected_ms,omitempty"`
+	Warnings      []bind.CPUShortfall `json:"warnings,omitempty"`
+	RunID         *uuid.UUID          `json:"run_id,omitempty"`
+	Refusal       string              `json:"refusal,omitempty"`
 }
 
 // MatrixRun is a frozen matrix submission, not a second run queue.
@@ -116,6 +120,7 @@ type Runs interface {
 		ctx context.Context, actor auth.Actor, tenantID uuid.UUID, request packrun.Request,
 		options run.PackLaunchOptions, key string,
 	) (run.Run, error)
+	List(ctx context.Context, actor auth.Actor, tenantID uuid.UUID, query run.ListQuery) ([]run.Run, error)
 	// Get reads a run of the tenant; Cancel asks a live one to stop.
 	Get(ctx context.Context, actor auth.Actor, tenantID, runID uuid.UUID) (run.Run, error)
 	Cancel(ctx context.Context, actor auth.Actor, tenantID, runID uuid.UUID) (run.Run, error)
@@ -315,14 +320,20 @@ func (s *Service) PreviewMatrix(ctx context.Context, actor auth.Actor, tenantID,
 			continue
 		}
 
-		if _, err := s.runs.ValidatePack(ctx, actor, tenantID, cell.Request); err != nil {
-			refusal, fatal := cellRefusal(err)
-			if fatal != nil {
-				return nil, fatal
-			}
+		validation, err := s.runs.ValidatePack(ctx, actor, tenantID, cell.Request)
+		if err == nil {
+			cell.ExpectedMS = validation.Plan.ExpectedMS
+			cell.Warnings = validation.Plan.Warnings
 
-			cell.Refusal = refusal
+			continue
 		}
+
+		refusal, fatal := cellRefusal(err)
+		if fatal != nil {
+			return nil, fatal
+		}
+
+		cell.Refusal = refusal
 	}
 
 	return cells, nil
@@ -541,7 +552,7 @@ func (s *Service) launchCell(
 
 	opts.PresetID = &cell.PresetID
 	if opts.Trigger == "" {
-		opts.Trigger = run.TriggerSuite
+		opts.Trigger = run.TriggerMatrix
 	}
 
 	key := fmt.Sprintf("matrix:%s:%d", submission.ID, cell.Index)

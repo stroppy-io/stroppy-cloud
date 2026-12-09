@@ -169,6 +169,7 @@ export function ConnectivityPanel({ runId, check }: { runId: string; check: RunC
   const { t } = useTranslation()
   const [showAll, setShowAll] = useState(false)
   const tone = connectivityTone(check)
+  if (tone === 'none') return null
   if (tone === 'ok') {
     return (
       <div className={styles.okLine}>

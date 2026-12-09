@@ -1,3 +1,4 @@
+import { metricKindValues } from '@api/enums'
 import type { RunMetricName, RunMetricNames, RunMetricSeries } from '@api/types'
 import { ErrorState } from '@app/ErrorState'
 import { css, cx } from '@emotion/css'
@@ -61,7 +62,7 @@ export interface ExplorerSource<KN extends QueryKey = QueryKey, KS extends Query
 }
 
 const ORIGINS = ['exporter', 'workload', 'container', 'pipeline'] as const
-const KINDS = ['counter', 'gauge'] as const
+const KINDS = metricKindValues
 const SORTS: NameSort[] = ['name', '-name', 'series', '-series', 'origin']
 const ROW = 52
 
@@ -128,6 +129,12 @@ const getStyles = (theme: GrafanaTheme2) => ({
     flexDirection: 'column',
     gap: theme.spacing(2),
   }),
+  chartGrid: css({
+    display: 'grid',
+    gridTemplateColumns: `repeat(auto-fit, minmax(min(100%, ${theme.spacing(60)}), 1fr))`,
+    alignContent: 'start',
+    '& > *': { minWidth: 0 },
+  }),
   hint: css({
     display: 'grid',
     placeItems: 'center',
@@ -146,6 +153,7 @@ export function MetricExplorer<KN extends QueryKey, KS extends QueryKey>({
   onChange,
   range,
   chartHeight = 260,
+  layout = 'list',
   height,
 }: {
   source: ExplorerSource<KN, KS>
@@ -153,6 +161,7 @@ export function MetricExplorer<KN extends QueryKey, KS extends QueryKey>({
   onChange: (next: Partial<ExplorerState>) => void
   range: TimeRange
   chartHeight?: number
+  layout?: 'grid' | 'list'
   /** A fixed height where the page scrolls as a whole; otherwise it fills its parent. */
   height?: number
 }) {
@@ -353,7 +362,7 @@ export function MetricExplorer<KN extends QueryKey, KS extends QueryKey>({
           )}
         </div>
       </aside>
-      <div className={styles.charts}>
+      <div className={cx(styles.charts, layout === 'grid' && styles.chartGrid)}>
         {picks.length === 0 ? (
           <div className={styles.hint}>
             <div>
@@ -361,7 +370,7 @@ export function MetricExplorer<KN extends QueryKey, KS extends QueryKey>({
                 {t('runs.metrics.explorer.pickTitle')}
               </Text>
               <Text element="p" color="secondary">
-                {t('runs.metrics.explorer.pickHint', { count: all.length })}
+                {t('runs.metrics.explorer.pickHint')}
               </Text>
             </div>
           </div>

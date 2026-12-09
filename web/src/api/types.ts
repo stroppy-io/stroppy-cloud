@@ -52,13 +52,11 @@ export type Protocol = Schemas['Protocol']
 
 export type DatabaseSpec = Schemas['DatabaseSpec']
 export type DatabaseWrite = Schemas['DatabaseWrite']
-export type DatabasePreview = Schemas['DatabasePreview']
 export type WorkloadSpec = Schemas['WorkloadSpec']
 export type WorkloadWrite = Schemas['WorkloadWrite']
 export type TestSpec = Schemas['TestSpec']
 export type TestWrite = Schemas['TestWrite']
 export type TestValidation = Schemas['TestValidation']
-export type LaunchOverrides = Schemas['LaunchOverrides']
 
 export type Run = Schemas['Run']
 export type LibraryRun = Run & {
@@ -95,9 +93,6 @@ export type MetricSeriesAgg = Schemas['MetricSeriesAgg']
 export type Artifact = Schemas['Artifact']
 export type Comparison = Schemas['Comparison']
 
-export type SuiteSpec = Schemas['SuiteSpec']
-export type SuiteRun = Schemas['SuiteRun']
-export type SuiteRunSummary = Schemas['SuiteRunSummary']
 export type Schedule = Schemas['Schedule']
 export type RatingEntry = Schemas['RatingEntry']
 export type Share = Schemas['Share']

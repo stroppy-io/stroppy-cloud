@@ -16,6 +16,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/provider"
+	"github.com/stroppy-io/stroppy-cloud/internal/domain/run"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/stands"
 	"github.com/stroppy-io/stroppy-cloud/internal/infrastructure/graphene"
 	"github.com/stroppy-io/stroppy-cloud/internal/infrastructure/postgres"
@@ -78,30 +79,32 @@ func TestIntegrationPackRunAdmission(t *testing.T) {
 		"pack.star": []byte(`pack(name = "` + name + `", version = "0.1.0", abi = 1, exports = ["smoke.star"], locales = "locales")`),
 		"smoke.star": []byte(`
 count = input.int("count", min = 1, default = 1)
-s = step("run")
+private = input.string("private", secret = True, default = "")
+s = step("run", expected = seconds(3))
 rows = measure("rows", unit = "count", better = "higher")
 triple = refusal("triple", field = count, params = ["count"])
-failed = failure("smoke_failed")
+failed = failure("smoke_failed", params = ["detail"])
 def can_start(i, st):
     if i.count == 3:
         refuse(triple, count = i.count)
 def stand(i, env):
-    return [role("db", count = i.count)]
+    return [role("worker_custom", count = i.count)]
 def run(ctx, i, st):
     ctx.step(s)
     ctx.record({rows: 1})
     if i.count == 4:
-        ctx.fail(failed)
-smoke = test("smoke", inputs = [count], stand = stand, steps = [s], measures = [rows], refusals = [triple], failures = [failed], can_start = can_start, run = run)
+        ctx.fail(failed, detail = i.private)
+smoke = test("smoke", inputs = [count, private], stand = stand, steps = [s], measures = [rows], refusals = [triple], failures = [failed], can_start = can_start, run = run)
 `),
-		"locales/en.json": []byte(`{"tests.smoke":"smoke","inputs.count":"count","steps.run":"run","measures.rows":"rows","failures.smoke_failed":"smoke failed","refusals.triple":"three is not supported"}`),
-		"locales/ru.json": []byte(`{"tests.smoke":"smoke","inputs.count":"count","steps.run":"run","measures.rows":"rows","failures.smoke_failed":"smoke failed","refusals.triple":"three is not supported"}`),
+		"locales/en.json": []byte(`{"tests.smoke":"smoke","inputs.count":"count","inputs.private":"private","steps.run":"run","measures.rows":"rows","failures.smoke_failed":"smoke failed: {detail}","refusals.triple":"three is not supported"}`),
+		"locales/ru.json": []byte(`{"tests.smoke":"smoke","inputs.count":"count","inputs.private":"private","steps.run":"run","measures.rows":"rows","failures.smoke_failed":"smoke failed: {detail}","refusals.triple":"three is not supported"}`),
 	}
 	var published packRelease
 	e.want(e.req(http.MethodPost, base+"/packs:publish", publishBody(t, name, files), owner), 200, &published)
 	require.True(t, published.OK, "%+v", published)
 
 	test := name + "@v0/smoke"
+	seedMatrixWarning(t, e, ten.Slug, owner, profile, test, "worker_custom")
 	invalid := e.req(http.MethodPost, path+":validate", map[string]any{"test": test, "inputs": map[string]any{"count": -1}}, owner)
 	e.problem(invalid, 422, "invalid", "pack_inputs_invalid")
 	require.Contains(t, string(invalid.Body), `"path":"count"`)
@@ -109,7 +112,7 @@ smoke = test("smoke", inputs = [count], stand = stand, steps = [s], measures = [
 	e.problem(refused, 422, "invalid", "pack_start_refused")
 	require.Contains(t, string(refused.Body), `"refusals":[{"key":"triple","field":"count","params":{"count":"3"}}]`)
 
-	body := map[string]any{"test": test}
+	body := map[string]any{"test": test, "inputs": map[string]any{"private": "fixture-secret-value"}}
 	var validation struct {
 		ClosureSHA256 string `json:"closure_sha256"`
 	}
@@ -128,6 +131,25 @@ smoke = test("smoke", inputs = [count], stand = stand, steps = [s], measures = [
 	require.NotEmpty(t, first.ID)
 	require.Equal(t, 1, first.QueuePosition)
 	require.Equal(t, validation.ClosureSHA256, first.ClosureSHA256)
+	var detail struct {
+		PackSpec struct {
+			Inputs   map[string]string `json:"inputs"`
+			Topology struct {
+				Roles []struct {
+					Key   string `json:"key"`
+					Count int    `json:"count"`
+				} `json:"roles"`
+			} `json:"topology"`
+		} `json:"pack_spec"`
+	}
+	wire := e.req(http.MethodGet, path+"/"+first.ID, nil, owner)
+	e.want(wire, http.StatusOK, &detail)
+	require.NotContains(t, string(wire.Body), "fixture-secret-value")
+	require.NotContains(t, detail.PackSpec.Inputs, "private")
+	require.Equal(t, "1", detail.PackSpec.Inputs["count"])
+	require.Len(t, detail.PackSpec.Topology.Roles, 1)
+	require.Equal(t, "worker_custom", detail.PackSpec.Topology.Roles[0].Key)
+	require.Equal(t, 1, detail.PackSpec.Topology.Roles[0].Count)
 	e.problem(postPackRun(t, e, path, ci, "pack-run-1", map[string]any{"test": test, "inputs": map[string]any{"count": 2}}), 409, "conflict", "run_idempotency_conflict")
 	const pinned = "registry.test/interpreter:old-content"
 	e.graphene.mu.Lock()
@@ -154,6 +176,18 @@ smoke = test("smoke", inputs = [count], stand = stand, steps = [s], measures = [
 	e.faults.set("", 0, false)
 	r := finishRunWithin(t, e, base, owner, first.ID, 30*time.Second)
 	require.Equal(t, "completed", r.Status)
+	var overview struct {
+		Machines []struct {
+			Name     string `json:"name"`
+			Role     string `json:"role"`
+			Presence string `json:"presence"`
+		} `json:"machines"`
+	}
+	e.want(e.req(http.MethodGet, path+"/"+first.ID+"/overview", nil, owner), http.StatusOK, &overview)
+	require.Len(t, overview.Machines, 1)
+	require.NotEmpty(t, overview.Machines[0].Name)
+	require.Equal(t, "worker_custom", overview.Machines[0].Role)
+	require.Equal(t, "stale", overview.Machines[0].Presence, "a completed run stopped observing its machines")
 	stored, err = repo.ByID(e.ctx, id)
 	require.NoError(t, err)
 	var result spec.PackResult
@@ -218,13 +252,22 @@ smoke = test("smoke", inputs = [count], stand = stand, steps = [s], measures = [
 		Pack struct {
 			ClosureSHA256 string `json:"closure_sha256"`
 		}
+		Snapshot struct{ Keep string }
 	}
-	e.want(postPackRun(t, e, finished+":rerun", ci, "pack-rerun", nil), 201, &rerun)
+	e.want(postPackRun(t, e, finished+":rerun", ci, "pack-rerun", map[string]string{"keep": "2h"}), 201, &rerun)
 	require.NotEqual(t, id, rerun.ID)
 	require.Equal(t, validation.ClosureSHA256, rerun.Pack.ClosureSHA256)
-	require.Equal(t, "completed", finishRunWithin(t, e, base, owner, rerun.ID.String(), 30*time.Second).Status)
-	e.problem(e.req(http.MethodPost, finished+":rerun", map[string]bool{"resume": true}, owner), 422, "invalid", "pack_run_invalid")
-	e.problem(e.req(http.MethodPost, finished+":save-as-test", map[string]string{"name": "Not a legacy test"}, owner), 422, "invalid", "pack_run_invalid")
+	require.Equal(t, "2h0m0s", rerun.Snapshot.Keep)
+	kept := finishRunWithin(t, e, base, owner, rerun.ID.String(), 30*time.Second)
+	require.Equal(t, "completed", kept.Status)
+	require.True(t, kept.StandKept)
+	keptPath := base + "/runs/" + rerun.ID.String()
+	e.want(e.req(http.MethodPost, keptPath+":keep-extend", map[string]string{"duration": "3h"}, owner), http.StatusOK, &kept)
+	require.True(t, kept.StandKept)
+	e.want(e.req(http.MethodPost, keptPath+":keep-release", nil, owner), http.StatusOK, &kept)
+	require.False(t, kept.StandKept)
+	e.problem(e.req(http.MethodPost, finished+":rerun", map[string]string{"keep": "-1h"}, owner),
+		422, "invalid", "keep_must_not_be_negative")
 }
 
 func verifyPackLibrary(t *testing.T, e *e2e, base, owner, ci, readOnly, test string) {
@@ -233,7 +276,7 @@ func verifyPackLibrary(t *testing.T, e *e2e, base, owner, ci, readOnly, test str
 	foreign := e.tenant(other, slug("foreign-packs"))
 	foreignToken := e.token(other, foreign)
 	foreignBase := "/api/v1/t/" + foreign.Slug
-	presetBody := map[string]any{"name": "Smoke", "test": test}
+	presetBody := map[string]any{"name": "Smoke", "test": test, "inputs": map[string]string{"private": "matrix-fixture-secret"}}
 	var preset struct{ ID uuid.UUID }
 	e.problem(e.req(http.MethodPost, base+"/presets", presetBody, readOnly), 403, "forbidden")
 	e.want(e.req(http.MethodPost, base+"/presets", presetBody, owner), 201, &preset)
@@ -267,35 +310,134 @@ func verifyPackLibrary(t *testing.T, e *e2e, base, owner, ci, readOnly, test str
 	e.want(e.req(http.MethodPost, base+"/matrices", matrixBody, owner), 201, &matrix)
 	matrixPath := base + "/matrices/" + matrix.ID.String()
 	type cell struct {
-		RunID   uuid.UUID `json:"run_id"`
-		Refusal string    `json:"refusal"`
+		RunID      uuid.UUID `json:"run_id"`
+		Refusal    string    `json:"refusal"`
+		ExpectedMS int64     `json:"expected_ms"`
 	}
 	var preview struct{ Cells []cell }
 	e.want(e.req(http.MethodPost, matrixPath+":preview", nil, readOnly), 200, &preview)
 	require.Len(t, preview.Cells, 3)
+	require.Equal(t, (3 * time.Second).Milliseconds(), preview.Cells[0].ExpectedMS)
+	require.Equal(t, (3 * time.Second).Milliseconds(), preview.Cells[1].ExpectedMS)
 	require.Equal(t, "pack_start_refused", preview.Cells[2].Refusal)
+	require.Zero(t, preview.Cells[2].ExpectedMS)
 
 	type matrixRun struct {
 		ID    uuid.UUID
 		Cells []cell
 	}
 	var submission, replay matrixRun
-	e.want(postPackRun(t, e, matrixPath+":run", ci, "matrix-1", nil), 202, &submission)
+	e.problem(postPackRun(t, e, matrixPath+":run", ci, "matrix-bad", map[string]any{"keep": "later"}),
+		422, "invalid", "keep_is_not_a_duration")
+	e.problem(postPackRun(t, e, matrixPath+":run", ci, "matrix-negative", map[string]any{"keep": "-1h"}),
+		422, "invalid", "keep_must_not_be_negative")
+	e.want(e.req(http.MethodPatch, base+"/settings", map[string]any{
+		"default_rating": map[string]bool{"tenant": false, "global": true},
+	}, owner), 200, nil)
+	e.want(postPackRun(t, e, matrixPath+":run", ci, "matrix-1", map[string]any{"keep": "2h"}), 202, &submission)
 	require.Len(t, submission.Cells, 3)
 	require.NotEqual(t, uuid.Nil, submission.Cells[0].RunID)
 	require.NotEqual(t, submission.Cells[0].RunID, submission.Cells[1].RunID)
 	require.Equal(t, preview.Cells[2], submission.Cells[2])
 	e.want(e.req(http.MethodGet, base+"/matrix-runs/"+submission.ID.String(), nil, owner), 200, nil)
 	e.problem(e.req(http.MethodGet, foreignBase+"/matrix-runs/"+submission.ID.String(), nil, foreignToken), 404, "not_found")
-	var listed struct{ Data []struct{ ID uuid.UUID } }
+	var listed struct {
+		Data []struct {
+			ID      uuid.UUID
+			Trigger string
+		}
+	}
 	filter := "/runs?preset_id=" + preset.ID.String() + "&matrix_run_id=" + submission.ID.String()
 	e.want(e.req(http.MethodGet, base+filter, nil, readOnly), 200, &listed)
 	require.Len(t, listed.Data, 2)
 	require.Contains(t, []uuid.UUID{submission.Cells[0].RunID, submission.Cells[1].RunID}, listed.Data[0].ID)
+	for _, cell := range listed.Data {
+		require.Equal(t, "matrix", cell.Trigger)
+	}
 	e.want(e.req(http.MethodGet, foreignBase+filter, nil, foreignToken), 200, &listed)
 	require.Empty(t, listed.Data)
+	for _, cell := range submission.Cells[:2] {
+		var detail struct {
+			Snapshot struct{ Keep string }
+			Rating   struct{ Tenant, Global bool }
+		}
+		e.want(e.req(http.MethodGet, base+"/runs/"+cell.RunID.String(), nil, owner), 200, &detail)
+		require.Equal(t, "2h0m0s", detail.Snapshot.Keep)
+		require.False(t, detail.Rating.Tenant)
+		require.False(t, detail.Rating.Global)
+		require.Equal(t, "completed", finishRunWithin(t, e, base, owner, cell.RunID.String(), 30*time.Second).Status)
+	}
+
+	sharePath := "/matrix-runs/" + submission.ID.String() + ":share"
+	shareBody := map[string]string{"scope": "metrics", "ttl": "7d"}
+	e.problem(e.req(http.MethodPost, base+sharePath, shareBody, readOnly), http.StatusForbidden, "forbidden", "viewers_cannot_share")
+	e.problem(e.req(http.MethodPost, foreignBase+sharePath, shareBody, foreignToken), http.StatusNotFound, "not_found")
+	var publishedMatrix struct {
+		Token string `json:"token"`
+	}
+	e.want(e.req(http.MethodPost, base+sharePath, shareBody, owner), http.StatusCreated, &publishedMatrix)
+	var report struct {
+		Kind      string `json:"kind"`
+		MatrixRun struct {
+			Cells []struct {
+				Status   string `json:"status"`
+				Refusal  string `json:"refusal"`
+				Measures []struct {
+					Key   string  `json:"key"`
+					Value float64 `json:"value"`
+				} `json:"measures"`
+			} `json:"cells"`
+		} `json:"matrix_run"`
+	}
+	snapshot := e.req(http.MethodGet, "/api/v1/public/share/"+publishedMatrix.Token, nil, "")
+	e.want(snapshot, http.StatusOK, &report)
+	require.Equal(t, "matrix_run", report.Kind)
+	require.Len(t, report.MatrixRun.Cells, 3)
+	require.Equal(t, "completed", report.MatrixRun.Cells[0].Status)
+	require.Len(t, report.MatrixRun.Cells[0].Measures, 1)
+	require.Equal(t, "rows", report.MatrixRun.Cells[0].Measures[0].Key)
+	require.Equal(t, float64(1), report.MatrixRun.Cells[0].Measures[0].Value)
+	require.Equal(t, "pack_start_refused", report.MatrixRun.Cells[2].Refusal)
+	require.NotContains(t, string(snapshot.Body), "matrix-fixture-secret")
+	require.NotContains(t, string(snapshot.Body), `"inputs"`)
+
+	matrixBody["axes"] = []any{map[string]any{"input": "count", "values": []int{2, 1, 3}}}
+	e.want(e.req(http.MethodPut, matrixPath, matrixBody, owner), 200, nil)
+
+	var subsequent matrixRun
+	e.want(postPackRun(t, e, matrixPath+":run", ci, "matrix-2", map[string]bool{"rating_tenant": true}), 202, &subsequent)
+	for _, cell := range subsequent.Cells[:2] {
+		completed := finishRunWithin(t, e, base, owner, cell.RunID.String(), 30*time.Second)
+		require.Equal(t, "completed", completed.Status)
+		require.False(t, completed.StandKept)
+		var detail struct{ Rating struct{ Tenant, Global bool } }
+		e.want(e.req(http.MethodGet, base+"/runs/"+cell.RunID.String(), nil, owner), 200, &detail)
+		require.True(t, detail.Rating.Tenant)
+		require.False(t, detail.Rating.Global)
+	}
+	var matrixSummary struct {
+		PreviousID uuid.UUID `json:"previous_id"`
+		Cells      []struct {
+			Index         int       `json:"index"`
+			RunID         uuid.UUID `json:"run_id"`
+			PreviousRunID uuid.UUID `json:"previous_run_id"`
+			Same          int       `json:"same"`
+		} `json:"cells"`
+	}
+	summaryPath := "/matrix-runs/" + subsequent.ID.String() + "/summary"
+	e.want(e.req(http.MethodGet, base+summaryPath, nil, readOnly), 200, &matrixSummary)
+	require.Equal(t, submission.ID, matrixSummary.PreviousID)
+	require.Len(t, matrixSummary.Cells, 2)
+	require.Equal(t, subsequent.Cells[0].RunID, matrixSummary.Cells[0].RunID)
+	require.Equal(t, submission.Cells[1].RunID, matrixSummary.Cells[0].PreviousRunID)
+	require.Equal(t, 1, matrixSummary.Cells[0].Same)
+	e.problem(e.req(http.MethodGet, foreignBase+summaryPath, nil, foreignToken), 404, "not_found")
+
 	delete(matrixBody, "axes")
 	e.want(e.req(http.MethodPut, matrixPath, matrixBody, owner), 200, nil)
+	unchanged := e.req(http.MethodGet, "/api/v1/public/share/"+publishedMatrix.Token, nil, "")
+	e.want(unchanged, http.StatusOK, nil)
+	require.JSONEq(t, string(snapshot.Body), string(unchanged.Body))
 	e.want(postPackRun(t, e, matrixPath+":run", ci, "matrix-1", nil), 202, &replay)
 	require.Equal(t, submission, replay)
 
@@ -308,6 +450,21 @@ func verifyPackLibrary(t *testing.T, e *e2e, base, owner, ci, readOnly, test str
 	require.Len(t, failing.Cells, 1)
 	failedRun := finishRunWithin(t, e, base, owner, failing.Cells[0].RunID.String(), 30*time.Second)
 	require.Equal(t, "failed", failedRun.Status)
+	path := base + "/runs/" + failing.Cells[0].RunID.String()
+	timeline := e.req(http.MethodGet, path+"/timeline", nil, owner)
+	e.want(timeline, http.StatusOK, nil)
+	require.Contains(t, string(timeline.Body), "matrix-fixture-secret", "the private timeline carries the diagnostic")
+
+	var sharedFailure struct {
+		Token string `json:"token"`
+	}
+	shareRequest := map[string]string{"scope": "overview"}
+	e.problem(e.req(http.MethodPost, path+":share", shareRequest, readOnly), 403, "forbidden", "viewers_cannot_share")
+	e.want(e.req(http.MethodPost, path+":share", shareRequest, owner), http.StatusCreated, &sharedFailure)
+	publicFailure := e.req(http.MethodGet, "/api/v1/public/share/"+sharedFailure.Token, nil, "")
+	e.want(publicFailure, http.StatusOK, nil)
+	require.Contains(t, string(publicFailure.Body), `"key":"smoke_failed"`)
+	require.False(t, strings.Contains(string(publicFailure.Body), "matrix-fixture-secret"), "public report contains a private diagnostic")
 	launchPath := base + "/matrix-runs/" + failing.ID.String()
 	e.problem(postPackRun(t, e, launchPath+":retry-failed", readOnly, "retry-1", nil), 403, "forbidden")
 	var retried, replayed matrixRun
@@ -374,9 +531,29 @@ func verifyPackLibrary(t *testing.T, e *e2e, base, owner, ci, readOnly, test str
 		kind, result string
 		id           uuid.UUID
 	}{{"preset", "run", preset.ID}, {"matrix", "matrix_run", matrix.ID}} {
-		var plan struct{ ID uuid.UUID }
-		e.want(e.req(http.MethodPost, base+"/schedules", map[string]any{"name": "Smoke " + target.kind, "cron": "0 8 * * *", "enabled": false, "target": map[string]any{"kind": target.kind, "id": target.id}}, owner), 201, &plan)
+		var plan struct {
+			ID        uuid.UUID
+			Cron      string
+			Enabled   bool
+			NextRunAt *time.Time `json:"next_run_at"`
+		}
+		body := map[string]any{
+			"name": "Smoke " + target.kind, "cron": "99 * * * *", "enabled": false,
+			"target": map[string]any{"kind": target.kind, "id": target.id},
+		}
+		e.problem(e.req(http.MethodPost, base+"/schedules", body, owner), 422, "invalid", "cron_invalid")
+		body["cron"] = "0 8 * * *"
+		e.want(e.req(http.MethodPost, base+"/schedules", body, owner), 201, &plan)
 		path := base + "/schedules/" + plan.ID.String()
+		e.want(e.req(http.MethodPatch, path, map[string]string{"cron": "0 2 * * *"}, owner), 200, &plan)
+		require.Equal(t, "0 2 * * *", plan.Cron)
+		require.False(t, plan.Enabled)
+		e.want(e.req(http.MethodPost, path+":resume", nil, owner), 200, &plan)
+		require.True(t, plan.Enabled)
+		require.NotNil(t, plan.NextRunAt)
+		e.want(e.req(http.MethodPost, path+":pause", nil, owner), 200, &plan)
+		require.False(t, plan.Enabled)
+		require.Nil(t, plan.NextRunAt)
 		var firing struct {
 			ID   uuid.UUID
 			Kind string
@@ -455,4 +632,29 @@ func TestIntegrationPackStandLeaseAtomic(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, &second, row.LeasedTo)
 	require.Equal(t, &first, row.DirtyBy)
+}
+
+func TestLegacyRunCannotRerun(t *testing.T) {
+	t.Parallel()
+
+	e := packIntegrationServer(t)
+	actor := e.person("owner@old-run.test", "Owner")
+	tenant := e.tenant(actor, "Run archive")
+	token := e.token(actor, tenant)
+	profile, err := uuid.Parse(e.yandexProfile(token, tenant.Slug))
+	require.NoError(t, err)
+
+	now := time.Now()
+	archived := run.Run{
+		ID: uuid.New(), TenantID: tenant.ID, GrapheneNamespace: tenant.GrapheneNamespace,
+		Name: "archived run", Trigger: run.TriggerAPI, Status: run.StatusCompleted, Phase: run.PhaseDone,
+		Snapshot: run.Snapshot{ProviderProfile: run.Ref{ID: profile}}, CreatedAt: now, UpdatedAt: now,
+	}
+	db := e.app.infra.Postgres
+	repo := repositories.NewRunRepo(db.TxDB, db.Tx)
+	require.NoError(t, repo.Insert(t.Context(), archived, ""))
+
+	path := "/api/v1/t/" + tenant.Slug + "/runs/" + archived.ID.String()
+	e.problem(e.req(http.MethodPost, path+":rerun", nil, token),
+		http.StatusUnprocessableEntity, "invalid", "pack_run_invalid")
 }

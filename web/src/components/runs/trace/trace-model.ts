@@ -1,4 +1,5 @@
-import type { RunOverview, RunTrace, RunTraceItem, TraceSpan } from '@api/types'
+import type { RunOverview, RunTrace, RunTraceItem, Schemas, TraceSpan } from '@api/types'
+import { packStepWindow } from '@helpers/step-window'
 
 export interface SpanRow {
   span: TraceSpan
@@ -16,7 +17,13 @@ export interface TraceModel {
   rows: SpanRow[]
 }
 
+export const TRACE_STATUSES = ['ok', 'failed'] as const
+
 export interface TraceFilter {
+  status?: (typeof TRACE_STATUSES)[number]
+  role?: string
+  agent?: string
+  stepWindows?: readonly { from: number; to: number }[]
   service?: string
   text?: string
 }
@@ -73,13 +80,21 @@ export function filterTraces(models: TraceModel[], filter: TraceFilter): TraceMo
   const text = filter.text?.trim().toLowerCase()
   return models.filter((m) => {
     if (filter.service && !m.services.includes(filter.service)) return false
-    if (!text) return true
-    return m.rows.some(
-      (r) =>
-        r.span.operation.toLowerCase().includes(text) ||
-        r.span.span_id.startsWith(text) ||
-        r.span.service.toLowerCase().includes(text)
-    )
+    return m.rows.some(({ span }) => {
+      if (filter.status && span.failed !== (filter.status === 'failed')) return false
+      if (filter.role && span.attributes['graphene.role'] !== filter.role) return false
+      if (filter.agent && span.attributes['graphene.agent'] !== filter.agent) return false
+      if (filter.stepWindows) {
+        const start = Date.parse(span.start)
+        if (!filter.stepWindows.some(({ from, to }) => start >= from && start < to)) return false
+      }
+      return (
+        !text ||
+        span.operation.toLowerCase().includes(text) ||
+        span.span_id.toLowerCase().startsWith(text) ||
+        span.service.toLowerCase().includes(text)
+      )
+    })
   })
 }
 
@@ -113,6 +128,38 @@ export function phaseBands(
       fromMs,
       toMs,
     }
+  })
+}
+
+/** Places observed package steps on the same clock as the trace and phase bands. */
+export function stepBands(
+  steps: readonly Schemas['PackRunStepWindow'][],
+  startMs: number,
+  endMs: number,
+  terminal: boolean,
+  failedStep?: string
+): PhaseBand[] {
+  return steps.flatMap((step): PhaseBand[] => {
+    const window = packStepWindow(step, terminal)
+    if (!window) return []
+    const fromMs = Number(window.from)
+    const toMs = window.to === 'now' ? endMs : Number(window.to)
+    if (toMs < startMs || fromMs >= endMs) return []
+    return [
+      {
+        id: step.key,
+        status:
+          step.timed_out || step.key === failedStep
+            ? 'failed'
+            : window.to === 'now'
+              ? 'running'
+              : 'completed',
+        from: fraction(fromMs, startMs, endMs),
+        to: fraction(toMs, startMs, endMs),
+        fromMs,
+        toMs,
+      },
+    ]
   })
 }
 

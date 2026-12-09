@@ -21,7 +21,7 @@ export const TOPOLOGY_ROLES = Object.keys(ROLES)
 
 // Some callers hold a role as a plain string (log labels, size keys): an unknown one keeps its
 // own name and a neutral icon.
-const known = (role: string): role is TopologyRole => role in ROLES
+const known = (role: string): role is TopologyRole => Object.hasOwn(ROLES, role)
 
 export const roleIcon = (role: string): IconName => (known(role) ? ROLES[role].icon : 'cube')
 export const isPrimaryRole = (role: string): boolean => known(role) && !!ROLES[role].primary

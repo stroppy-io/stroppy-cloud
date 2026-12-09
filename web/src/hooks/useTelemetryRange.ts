@@ -6,11 +6,11 @@ import {
   isRangeLive,
   isRunWindow,
   moveRange,
-  REFRESH_INTERVALS,
   type RefreshInterval,
   rangeToApi,
   rawFromSearch,
   rawToSearch,
+  refreshFromPicker,
   refreshToMs,
   resolveRange,
   zoomOutRange,
@@ -24,12 +24,6 @@ export interface TelemetryRangeSearch {
   from?: string
   to?: string
   refresh?: RefreshInterval
-}
-
-function asRefresh(value: string): RefreshInterval | undefined {
-  return (REFRESH_INTERVALS as readonly string[]).includes(value)
-    ? (value as RefreshInterval)
-    : undefined
 }
 
 const LIVE_TICK_MS = 10_000
@@ -78,7 +72,7 @@ export function useTelemetryRange(
   const handleMoveBackward = useCallback(() => setRange(moveRange(range, -1)), [range, setRange])
   const handleMoveForward = useCallback(() => setRange(moveRange(range, 1)), [range, setRange])
   const setRefresh = useCallback(
-    (value: string) => onSearchChange({ refresh: asRefresh(value) }),
+    (value: string) => onSearchChange({ refresh: refreshFromPicker(value) }),
     [onSearchChange]
   )
 

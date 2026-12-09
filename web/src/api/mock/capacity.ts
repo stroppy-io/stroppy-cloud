@@ -311,20 +311,6 @@ export function expandCapacityDemo(
     q.used = usage[q.name] ?? q.used
     q.limit = Math.ceil((q.used ?? 0) / 0.78 / 100) * 100
   })
-  tenant.suites.unshift({
-    ...entity('suite-capacity', 'Release 6.1 · distributed capacity matrix'),
-    tests: tests.map((t) => ({ ref: { id: t.id, name: t.name } })),
-    axes: { provider_profiles: ['prov-yc-main'] },
-    cells: tests.map((t, i) => ({
-      id: `capacity-cell-${i}`,
-      name: t.name,
-      test: { id: t.id },
-      enabled: true,
-      generated: true,
-    })),
-    concurrency: 3,
-    summary: { cell_count: 3, enabled_cell_count: 3, run_count: 0 },
-  })
   // All displayed totals come from records; no detached "millions of runs" counters.
   for (const r of tenant.runs)
     if (r.finished_at && r.started_at)

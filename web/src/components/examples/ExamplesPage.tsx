@@ -1,4 +1,3 @@
-import { catalogQueries } from '@api/queries/catalog'
 import { meQueries } from '@api/queries/me'
 import { exampleQueries } from '@api/queries/results'
 import type { Example } from '@api/types'
@@ -16,13 +15,14 @@ import {
   Select,
   useStyles2,
 } from '@grafana/ui'
+import { dbLabel } from '@helpers/format'
 import { useMe } from '@hooks/useMe'
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { CloneModal } from './CloneModal'
 import { ExampleCard } from './ExampleCard'
-import { type ExamplesSearch, USES } from './example-model'
+import { type ExamplesSearch, galleryRows, USES } from './example-model'
 import { QuickRunModal } from './QuickRunModal'
 
 const getStyles = (theme: GrafanaTheme2) => ({
@@ -56,17 +56,17 @@ export function ExamplesPage({
   const me = useMe()
   const config = useQuery(meQueries.publicConfig())
   const enabled = config.data?.examples_enabled ?? true
-  const list = useQuery(exampleQueries.list({ db_kind: search.db }))
-  const databases = useQuery(catalogQueries.databases())
+  const list = useQuery(exampleQueries.list())
   const [clone, setClone] = useState<Example>()
   const [quick, setQuick] = useState<Example>()
   const defaultSlug = search.tenant ?? me.preferences.default_tenant ?? me.tenants[0]?.tenant.slug
   const rows = list.data?.data ?? []
-  // The client narrows by what an example is for; the catalog is bounded.
-  const shown = search.use ? rows.filter((e) => e.use === search.use) : rows
-  const engines = databases.data?.data ?? []
-  const engineOptions = engines.map((d) => ({ value: d.kind, label: d.title ?? d.kind }))
-  const engineTitle = (kind: string) => engines.find((d) => d.kind === kind)?.title ?? kind
+  const shown = galleryRows(rows, search)
+  const engineOptions = [...new Set(rows.map((row) => row.db_kind))].sort().map((kind) => ({
+    value: kind,
+    label: dbLabel(kind, undefined),
+  }))
+  const engineTitle = (kind: string) => dbLabel(kind, undefined)
   const filtered = !!search.use || !!search.db
 
   return (

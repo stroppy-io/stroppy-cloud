@@ -6,16 +6,23 @@ export interface HotkeyDef {
   group: 'goto' | 'global'
 }
 
+export const GOTO = [
+  { key: 'D', labelKey: 'dashboard', to: '/t/$slug' },
+  { key: 'R', labelKey: 'runs', to: '/t/$slug/runs' },
+  { key: 'T', labelKey: 'presets', to: '/t/$slug/presets' },
+  { key: 'U', labelKey: 'matrices', to: '/t/$slug/matrices' },
+  { key: 'P', labelKey: 'packs', to: '/t/$slug/packs' },
+  { key: 'S', labelKey: 'settings', to: '/t/$slug/settings' },
+] as const
+
 export const HOTKEYS: HotkeyDef[] = [
-  { keys: 'g d', labelKey: 'dashboard', group: 'goto' },
-  { keys: 'g r', labelKey: 'runs', group: 'goto' },
-  { keys: 'g t', labelKey: 'tests', group: 'goto' },
-  { keys: 'g b', labelKey: 'databases', group: 'goto' },
-  { keys: 'g w', labelKey: 'workloads', group: 'goto' },
-  { keys: 'g u', labelKey: 'suites', group: 'goto' },
-  { keys: 'g s', labelKey: 'settings', group: 'goto' },
+  ...GOTO.map(({ key, labelKey }) => ({
+    keys: `g ${key.toLowerCase()}`,
+    labelKey,
+    group: 'goto' as const,
+  })),
   { keys: '/', labelKey: 'shortcutSearch', group: 'global' },
-  { keys: 'n', labelKey: 'shortcutNewTest', group: 'global' },
+  { keys: 'n', labelKey: 'shortcutNewPreset', group: 'global' },
   { keys: '?', labelKey: 'shortcutHelp', group: 'global' },
   { keys: 'Escape', labelKey: 'shortcutClose', group: 'global' },
 ]

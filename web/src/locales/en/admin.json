@@ -102,14 +102,14 @@
     "empty": "No users yet"
   },
   "runs": {
-    "hint": "The queue across all tenants. Without a status filter only active runs show (pending, running, cancelling).",
+    "hint": "Runs across all tenants. Use the status filter to narrow the list.",
     "run": "Run",
     "phase": "Phase",
-    "empty": "No live runs right now",
-    "cancel": "Cancel",
+    "empty": "No runs found",
+    "cancel": "Cancel run",
     "cancelTitle": "Cancel run {{name}}?",
-    "cancelBody": "The run in {{tenant}} stops and its stand is removed. The author gets an email, and the action goes into the audit log.",
-    "cancelled": "Run {{name}} cancelled",
+    "cancelBody": "This stops the run in {{tenant}} and records the action in the audit log.",
+    "cancelled": "Cancellation requested for {{name}}",
     "notLive": "The run is not live. Nothing to cancel",
     "tenantUnknown": "The run's tenant was not found"
   },
@@ -123,9 +123,6 @@
     "publicRatingHint": "Turns on the public rating page and the tenants' public name field.",
     "examples": "Examples gallery",
     "examplesHint": "Shows the built-in examples people can clone or run right away.",
-    "catalog": "Stroppy catalog",
-    "catalogHint": "Static source of /catalog/stroppy: available stroppy versions, images and scripts. Validated against the system.stroppy_catalog schema when present.",
-    "catalogInvalid": "Catalog JSON is invalid: {{error}}",
     "saved": "System settings saved"
   },
   "table": {

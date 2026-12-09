@@ -15,7 +15,6 @@ import (
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/audit"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/catalog"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/compare"
-	"github.com/stroppy-io/stroppy-cloud/internal/domain/library"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/observe"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/packages"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/packlibrary"
@@ -31,7 +30,6 @@ import (
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/share"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/shell"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/stands"
-	"github.com/stroppy-io/stroppy-cloud/internal/domain/suite"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/tenant"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/token"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/webhook"
@@ -50,9 +48,7 @@ type Deps struct {
 	Providers *provider.Service
 	Webhooks  *webhook.Service
 	Catalog   *catalog.Catalog
-	Library   *library.Service
 	Runs      *run.Service
-	Suites    *suite.Service
 	Schedules *schedule.Service
 	Shares    *share.Service
 	Compare   *compare.Service

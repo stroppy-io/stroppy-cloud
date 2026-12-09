@@ -6,9 +6,7 @@ import { createFileRoute } from '@tanstack/react-router'
 export const Route = createFileRoute('/examples/')({
   staticData: { crumb: 'nav.examples' },
   validateSearch: examplesSearchSchema,
-  loaderDeps: ({ search }) => ({ db: search.db }),
-  loader: ({ context, deps }) =>
-    context.queryClient.ensureQueryData(exampleQueries.list({ db_kind: deps.db })),
+  loader: ({ context }) => context.queryClient.ensureQueryData(exampleQueries.list()),
   component: () => {
     const search = Route.useSearch()
     const navigate = Route.useNavigate()

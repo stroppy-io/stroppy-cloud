@@ -520,6 +520,37 @@ func TestSimulatedPackRun(t *testing.T) {
 			},
 		},
 		{
+			name:    "cancel while sleeping is not a run timeout",
+			version: "0.1.0",
+			body: `    ctx.step(s_run)
+    ctx.sleep(seconds(600))
+    ctx.record(values = {tps: 7.0})`,
+			onEvent: func(env *testsuite.TestWorkflowEnvironment, name string) {
+				if name == StepStarted {
+					env.RegisterDelayedCallback(env.CancelWorkflow, time.Second)
+				}
+			},
+			check: func(t *testing.T, s *sim, _ spec.PackResult, werr error) {
+				t.Helper()
+				var canceled *temporal.CanceledError
+				require.ErrorAs(t, werr, &canceled)
+				require.Empty(t, s.liveInstances())
+			},
+		},
+		{
+			name:    "run deadline still reports a timeout",
+			version: "0.1.0",
+			body: `    ctx.step(s_run)
+    ctx.sleep(seconds(600))`,
+			input: func(in *spec.PackRun) { in.Limits.RunTimeoutMS = (2 * time.Minute).Milliseconds() },
+			check: func(t *testing.T, _ *sim, result spec.PackResult, _ error) {
+				t.Helper()
+				failure := typedFailure(t, result)
+				require.Equal(t, spec.FailureTimeout, failure.Type)
+				require.Equal(t, FailRunTimeout, failure.Key)
+			},
+		},
+		{
 			name: "pause waits for the continue signal", version: "0.1.0-rc.1",
 			body: `    ctx.step(s_run)
     ctx.pause(reason = "operator look")

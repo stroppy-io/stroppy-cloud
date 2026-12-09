@@ -23,13 +23,11 @@
     "notifications": "E-mail notifications",
     "notify": {
       "run_finished": "Run finished",
-      "run_failed": "Run failed",
-      "suite_finished": "Suite run finished"
+      "run_failed": "Run failed"
     },
     "notifyHint": {
       "run_finished": "An email for every finished run you started.",
-      "run_failed": "When one of your runs fails, including when an admin cancels it.",
-      "suite_finished": "Summary when a whole suite run finishes."
+      "run_failed": "When one of your runs fails, including when an admin cancels it."
     },
     "saved": "Profile saved"
   },

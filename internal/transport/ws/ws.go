@@ -286,29 +286,29 @@ func (s *session) openShell(ctx, sctx context.Context, shells Shells, sub *subsc
 	_ = s.sendPayload(ctx, sub, "", shellEvent{SessionID: first.SessionID})
 	go s.watchShell(ctx, sctx, shells, sub)
 	go func() {
-		defer s.unsubscribe(sub.id)
+		defer s.detach(sub)
 		defer sess.Close()
 
 		for {
 			c, err := sess.Recv()
 			if err != nil {
-				if sctx.Err() == nil {
+				if sctx.Err() == nil && s.detach(sub) {
 					_ = s.sendPayload(ctx, sub, "", shellEvent{Closed: &shellClosed{ExitCode: -1, Message: err.Error()}})
 				}
 
 				return
 			}
 
-			ev := shellEvent{Data: c.Data}
 			if c.Closed != nil {
-				ev = shellEvent{Closed: &shellClosed{ExitCode: c.Closed.ExitCode, Message: c.Closed.Message}}
-			}
+				if s.detach(sub) {
+					ev := shellEvent{Closed: &shellClosed{ExitCode: c.Closed.ExitCode, Message: c.Closed.Message}}
+					_ = s.sendPayload(ctx, sub, "", ev)
+				}
 
-			_ = s.sendPayload(ctx, sub, "", ev)
-
-			if c.Closed != nil {
 				return
 			}
+
+			_ = s.sendPayload(ctx, sub, "", shellEvent{Data: c.Data})
 		}
 	}()
 }
@@ -345,10 +345,11 @@ func (s *session) watchShell(ctx, sctx context.Context, shells Shells, sub *subs
 	}
 }
 
-// drop ends a subscription that failed to start.
+// drop ends a subscription and reports why, without affecting a replacement.
 func (s *session) drop(ctx context.Context, sub *subscription, err error) {
-	s.unsubscribe(sub.id)
-	s.fail(ctx, sub.id, err)
+	if s.detach(sub) {
+		s.fail(ctx, sub.id, err)
+	}
 }
 
 // input lands keystrokes, a resize or the close on a terminal.
@@ -382,6 +383,22 @@ func (s *session) input(ctx context.Context, f Frame) {
 	if err := sess.Input(ctx, sessionID, chunk); err != nil {
 		s.fail(ctx, f.SubID, errs.Wrap(errs.CodeUnavailable, "shell input", err).Because("shell_input_failed"))
 	}
+}
+
+// detach removes only the subscription owned by the caller before it reports closure.
+func (s *session) detach(sub *subscription) bool {
+	s.mu.Lock()
+	if s.subs[sub.id] != sub {
+		s.mu.Unlock()
+
+		return false
+	}
+
+	delete(s.subs, sub.id)
+	s.mu.Unlock()
+	sub.cancel()
+
+	return true
 }
 
 func (s *session) unsubscribe(id string) {

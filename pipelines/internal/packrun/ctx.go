@@ -319,7 +319,7 @@ func (r *run) container() builtins.Impl {
 
 		managed, _ := starlark.AsString(args["managed_ydb"])
 
-		report, err = r.runContainerJob(frame.ctx, agent, jobspec, managed)
+		report, err = r.runContainerJob(frame.ctx, agent, jobspec, managed, activitySource(positionOf(thread)))
 		if err != nil {
 			if r.timedOut != "" {
 				return nil, fmt.Errorf("%w: %w", ErrActivity, err)
@@ -472,7 +472,7 @@ func (r *run) start() builtins.Impl {
 			return nil, err
 		}
 
-		job.begin(frame.ctx, r, managed)
+		job.begin(frame.ctx, r, managed, activitySource(positionOf(thread)))
 
 		return builtins.NewObject(
 			abi.TJobHandle,
@@ -496,13 +496,13 @@ type job struct {
 }
 
 // begin runs the job's activity in the background of the workflow.
-func (j *job) begin(ctx pipeline.Context, owner *run, managed string) {
+func (j *job) begin(ctx pipeline.Context, owner *run, managed string, source activity.SourcePosition) {
 	jctx, cancel := workflow.WithCancel(ctx.Context)
 
 	workflow.Go(jctx, func(gctx workflow.Context) {
 		defer cancel()
 
-		report, err := owner.runContainerJob(pipeline.Context{Context: gctx}, j.agent, j.spec, managed)
+		report, err := owner.runContainerJob(pipeline.Context{Context: gctx}, j.agent, j.spec, managed, source)
 		j.report, j.err, j.done = report, err, true
 	})
 }
@@ -548,7 +548,8 @@ func (r *run) command() builtins.Impl {
 		var result activities.HostCommandResult
 
 		result, err = activity.Activity(frame.ctx, agent, activity.Fn(activities.NameHostCommand, activities.HostCommand,
-			activities.HostCommandRequest{Argv: strListOr(args["argv"])}), agentOptions()...)
+			activities.HostCommandRequest{Argv: strListOr(args["argv"])}),
+			atSource(activitySource(positionOf(thread)), agentOptions()...)...)
 		if err != nil {
 			if r.timedOut != "" {
 				return nil, fmt.Errorf("%w: %w", ErrActivity, err)
@@ -576,7 +577,8 @@ func (r *run) fileRead() builtins.Impl {
 		var result activities.FileReadResult
 
 		result, err = activity.Activity(frame.ctx, agent, activity.Fn(activities.NameFileRead, activities.HostFS{}.ReadFile,
-			activities.FileReadRequest{Path: path, MissingOK: true}), agentOptions()...)
+			activities.FileReadRequest{Path: path, MissingOK: true}),
+			atSource(activitySource(positionOf(thread)), agentOptions()...)...)
 		if err != nil {
 			if r.timedOut != "" {
 				return nil, fmt.Errorf("%w: %w", ErrActivity, err)
@@ -613,7 +615,8 @@ func (r *run) filesWrite() builtins.Impl {
 		}
 
 		_, err = activity.Activity(frame.ctx, agent, activity.Fn(activities.NameFileWrite, activities.HostFS{}.WriteFiles,
-			activities.HostWriteRequest{Files: files}), agentOptions()...)
+			activities.HostWriteRequest{Files: files}),
+			atSource(activitySource(positionOf(thread)), agentOptions()...)...)
 		if err != nil {
 			if r.timedOut != "" {
 				return nil, fmt.Errorf("%w: %w", ErrActivity, err)
@@ -653,8 +656,10 @@ func (r *run) waitTCP() builtins.Impl {
 				Targets:     []activities.NetTarget{{Machine: target.Name, Address: target.IP, Port: port, Critical: true}},
 				DialTimeout: netProbeDial, Window: min(timeout, netProbeWindow),
 			}),
-			activity.WithGuarantee(activity.AtMostOnce),
-			activity.WithTimeout(timeout+probeTimeout),
+			atSource(activitySource(positionOf(thread)),
+				activity.WithGuarantee(activity.AtMostOnce),
+				activity.WithTimeout(timeout+probeTimeout),
+			)...,
 		)
 		if err != nil {
 			if r.timedOut != "" {
@@ -738,8 +743,10 @@ func (r *run) probe() builtins.Impl {
 					{Machine: target.Name, Address: target.IP, Port: probePort},
 				}, DialTimeout: netProbeDial, Window: netProbeWindow,
 			}),
-			activity.WithGuarantee(activity.AtMostOnce),
-			activity.WithTimeout(netProbeTimeout),
+			atSource(activitySource(positionOf(thread)),
+				activity.WithGuarantee(activity.AtMostOnce),
+				activity.WithTimeout(netProbeTimeout),
+			)...,
 		)
 		if err != nil {
 			if r.timedOut != "" {
@@ -1014,7 +1021,7 @@ func (r *run) snapshot() builtins.Impl {
 			activity.Fn(activities.NameNetSnapshot, activities.NetSnapshot, activities.NetSnapshotRequest{
 				Label: "snapshot-" + machine.Name, Machine: machine.Name,
 			}),
-			activity.WithTimeout(snapshotTimeout),
+			atSource(activitySource(positionOf(thread)), activity.WithTimeout(snapshotTimeout))...,
 		)
 		if err != nil {
 			frame.ctx.Logger().Warn("snapshot did not run", wordMachine, machine.Name, wordError, err)
@@ -1061,6 +1068,18 @@ func (r *run) pause() builtins.Impl {
 
 		return starlark.None, nil
 	}
+}
+
+func activitySource(pos abi.Position) activity.SourcePosition {
+	return activity.SourcePosition{File: pos.File, Line: pos.Line, Column: pos.Col}
+}
+
+func atSource(source activity.SourcePosition, opts ...activity.Option) []activity.Option {
+	if !source.Valid() {
+		return opts
+	}
+
+	return append(opts, activity.WithSourcePosition(source))
 }
 
 // agentOptions are the options of a container, command or file activity on

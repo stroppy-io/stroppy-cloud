@@ -89,6 +89,7 @@
     "kind": {
       "run": "Run",
       "suite_run": "Suite run",
+      "matrix_run": "Matrix run",
       "comparison": "Comparison"
     },
     "scope": {

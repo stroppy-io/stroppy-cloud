@@ -185,7 +185,6 @@ function Board({
     <>
       <RatingBoard
         scope="global"
-        catalog="public"
         search={filters}
         onSearchChange={onSearchChange}
         embedded

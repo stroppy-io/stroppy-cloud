@@ -234,7 +234,7 @@ func (r *PackLibraryRepo) MatrixRuns(ctx context.Context, tenantID uuid.UUID, q 
 	[]packlibrary.MatrixRun, error,
 ) {
 	rows, err := r.q.ListPackMatrixRuns(ctx, db.ListPackMatrixRunsParams{
-		TenantID: tenantID, Search: q.Search,
+		TenantID: tenantID, Search: q.Search, MatrixID: q.MatrixID,
 		BeforeTime: q.BeforeTime, BeforeID: q.BeforeID, PageSize: int64(q.Limit),
 	})
 	if err != nil {

@@ -11,9 +11,9 @@
   },
   "quick": {
     "title": "Quick actions",
-    "newTest": "New test",
+    "newPreset": "New preset",
     "example": "Launch example",
-    "import": "Import",
+    "presets": "Presets",
     "compare": "Compare runs"
   },
   "live": {
@@ -25,6 +25,18 @@
     "title": "Recent runs",
     "empty": "No completed runs yet.",
     "viewAll": "All runs"
+  },
+  "packageLeaders": {
+    "title": "Leaders by group: {{package}}",
+    "open": "Package rating",
+    "empty": "No ranked results for this test yet."
+  },
+  "matrixRuns": {
+    "title": "Recent matrix runs",
+    "empty": "No matrix runs yet.",
+    "viewAll": "All matrices",
+    "launched": "Runs created: {{launched}} of {{total}}",
+    "refused": "Refused: {{count}}"
   },
   "suiteRuns": {
     "title": "Recent suite runs",
@@ -76,15 +88,15 @@
       "aws3": "In Settings → Providers add AWS, paste the key and press Verify."
     },
     "test": {
-      "title": "Get a test",
-      "hint": "The easiest way is to clone an example: its database, workload and sizes are already set.",
-      "cta": "New test",
+      "title": "Create a preset",
+      "hint": "Pick a test from a package and save its inputs, or save an example as a preset.",
+      "cta": "New preset",
       "example": "Pick an example"
     },
     "launch": {
-      "title": "Launch it",
-      "hint": "Open the test and press Launch. You can watch the stand come up right in the console.",
-      "cta": "To tests"
+      "title": "Run the test",
+      "hint": "Open the preset and click Run. You can watch the stand come up in the console.",
+      "cta": "Open presets"
     },
     "results": {
       "title": "See the results",

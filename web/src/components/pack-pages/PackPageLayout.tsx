@@ -50,6 +50,7 @@ export function PackPageLayout(props: Props) {
   ))
   if (!children.length) return null
   if (widget.kind === 'tabs') {
+    if (compact) return <div className={styles.stack}>{children}</div>
     const tabs = widget.tabs ?? []
     const first = tabs[0]
     const selected = activeTab(tabs, selection?.[path])

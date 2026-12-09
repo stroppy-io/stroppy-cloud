@@ -1,6 +1,6 @@
 import type { Run } from '@api/types'
 import { Dash } from '@components/DataTable/cells'
-import { type PackRows, packCell } from '@helpers/pack-rows'
+import { type PackRows, packCell, packTile } from '@helpers/pack-rows'
 import { RenderedPackPage } from './RenderedPackPage'
 import type { PackRunLinks } from './run-links'
 
@@ -8,10 +8,7 @@ const noSelect = () => undefined
 const selection = {}
 const noFiles: ReadonlyMap<string, string> = new Map()
 
-// One column of a run's row in a list: what the run's pinned test puts in
-// that column of `pages.row`, drawn with the run's own data. A run without
-// the cell — no package run, a page that could not be read, a column its
-// test does not declare — shows a dash.
+// The pinned test's row column, or its whole dashboard tile when no column is named.
 export function PackRunCell({
   run,
   rows,
@@ -20,13 +17,13 @@ export function PackRunCell({
 }: {
   run: Pick<Run, 'id' | 'pack'>
   rows: PackRows
-  column: string
+  column?: string
   slug: string
 }) {
   const rendered = run.pack ? rows.runs.get(run.id) : undefined
   const page = rendered?.test ? rows.pages.get(rendered.test) : undefined
-  const cell = packCell(page, column)
-  if (!rendered || rendered.unavailable || !cell) return <Dash />
+  const cell = column === undefined ? packTile(page) : packCell(page, column)
+  if (!rendered || rendered.unavailable || !cell) return column === undefined ? null : <Dash />
   return (
     <RenderedPackPage
       page={{
@@ -41,7 +38,7 @@ export function PackRunCell({
       selection={selection}
       onSelect={noSelect}
       run={linksOf(slug, run.id)}
-      height={24}
+      height={column === undefined ? 64 : 24}
       compact
     />
   )

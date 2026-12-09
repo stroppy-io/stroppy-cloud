@@ -1,4 +1,4 @@
-import { scheduleMutations, scheduleQueries } from '@api/queries/suites'
+import { scheduleMutations, scheduleQueries } from '@api/queries/schedules'
 import type { Schedule } from '@api/types'
 import { AppLink } from '@app/AppLink'
 import { ErrorState } from '@app/ErrorState'
@@ -18,9 +18,11 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
 import { CronHuman } from './CronPreview'
-import { ScheduleForm, scheduleFormDefaults } from './ScheduleForm'
+import { ScheduleForm } from './ScheduleForm'
 import { ScheduleHistoryTab } from './ScheduleHistoryTab'
 import { ScheduleTargetChip } from './ScheduleTargetChip'
+import { scheduleFormDefaults } from './schedule-form'
+import { scheduleRunLink } from './schedule-links'
 
 export type ScheduleTab = 'settings' | 'history'
 export const SCHEDULE_TABS: ScheduleTab[] = ['settings', 'history']
@@ -70,10 +72,7 @@ export function ScheduleDetailPage({
       toast.success(t('schedules.toasts.ran', { name: ref.name ?? ref.id }), {
         action: {
           label: t('schedules.toasts.ranOpen'),
-          onClick: () =>
-            ref.kind === 'run'
-              ? void navigate({ to: '/t/$slug/runs/$id', params: { slug, id: ref.id } })
-              : void navigate({ to: '/t/$slug/suite-runs/$id', params: { slug, id: ref.id } }),
+          onClick: () => void navigate(scheduleRunLink(slug, ref)),
         },
       })
       void invalidate()
@@ -217,18 +216,9 @@ export function ScheduleDetailPage({
                     value: s.last_run ? (
                       <Stack alignItems="center" gap={1}>
                         <StatusBadge status={s.last_run.status} iconOnly />
-                        {s.last_run.kind === 'run' ? (
-                          <AppLink to="/t/$slug/runs/$id" params={{ slug, id: s.last_run.id }}>
-                            {s.last_run.name ?? s.last_run.id}
-                          </AppLink>
-                        ) : (
-                          <AppLink
-                            to="/t/$slug/suite-runs/$id"
-                            params={{ slug, id: s.last_run.id }}
-                          >
-                            {s.last_run.name ?? s.last_run.id}
-                          </AppLink>
-                        )}
+                        <AppLink {...scheduleRunLink(slug, s.last_run)}>
+                          {s.last_run.name ?? s.last_run.id}
+                        </AppLink>
                       </Stack>
                     ) : (
                       t('schedules.neverRan')

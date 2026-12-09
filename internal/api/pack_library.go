@@ -16,6 +16,7 @@ import (
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/packrun"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/run"
 	"github.com/stroppy-io/stroppy-cloud/internal/oas"
+	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/bind"
 )
 
 const packPageSize = 25
@@ -427,13 +428,15 @@ func (h *Handler) LaunchPreset(ctx context.Context, params oas.LaunchPresetParam
 }
 
 type matrixCellPayload struct {
-	Index         int32          `json:"index"`
-	PresetID      uuid.UUID      `json:"preset_id"`
-	Inputs        map[string]any `json:"inputs"`
-	Test          string         `json:"test,omitempty"`
-	ClosureSHA256 string         `json:"closure_sha256,omitempty"`
-	RunID         *uuid.UUID     `json:"run_id,omitempty"`
-	Refusal       string         `json:"refusal,omitempty"`
+	Index         int32               `json:"index"`
+	PresetID      uuid.UUID           `json:"preset_id"`
+	Inputs        map[string]any      `json:"inputs"`
+	Test          string              `json:"test,omitempty"`
+	ClosureSHA256 string              `json:"closure_sha256,omitempty"`
+	ExpectedMS    int64               `json:"expected_ms,omitempty"`
+	Warnings      []bind.CPUShortfall `json:"warnings,omitempty"`
+	RunID         *uuid.UUID          `json:"run_id,omitempty"`
+	Refusal       string              `json:"refusal,omitempty"`
 }
 
 func cellsOf(cells []packlibrary.Cell) []matrixCellPayload {
@@ -448,7 +451,8 @@ func cellsOf(cells []packlibrary.Cell) []matrixCellPayload {
 
 		out = append(out, matrixCellPayload{
 			Index: cell.Index, PresetID: cell.PresetID, Inputs: inputs, Test: cell.Pin,
-			ClosureSHA256: cell.ClosureSHA256, RunID: cell.RunID, Refusal: cell.Refusal,
+			ClosureSHA256: cell.ClosureSHA256, ExpectedMS: cell.ExpectedMS, Warnings: cell.Warnings,
+			RunID: cell.RunID, Refusal: cell.Refusal,
 		})
 	}
 
@@ -488,14 +492,40 @@ func matrixRunOf(r packlibrary.MatrixRun) matrixRunPayload {
 	}
 }
 
-func (h *Handler) LaunchMatrix(ctx context.Context, params oas.LaunchMatrixParams) (*oas.PackMatrixRun, error) {
+func (h *Handler) LaunchMatrix(
+	ctx context.Context, req oas.OptPackMatrixLaunch, params oas.LaunchMatrixParams,
+) (*oas.PackMatrixRun, error) {
 	actor, tenant, err := h.tenantOf(ctx, params.Slug)
 	if err != nil {
 		return nil, err
 	}
 
-	submission, err := h.deps.PackLibrary.LaunchMatrix(ctx, actor, tenant.ID, params.ID, run.PackLaunchOptions{},
-		params.IdempotencyKey.Or(""))
+	body := req.Or(oas.PackMatrixLaunch{})
+
+	keep, err := keepFrom(body.Keep)
+	if err != nil {
+		return nil, err
+	}
+
+	if keep != nil && *keep < 0 {
+		return nil, errs.Invalid("keep must not be negative").Because("keep_must_not_be_negative")
+	}
+
+	rating, explicit := body.RatingTenant.Get()
+	if !explicit {
+		defaults, err := h.deps.Settings.Get(ctx, actor, tenant.ID)
+		if err != nil {
+			return nil, err
+		}
+
+		rating = defaults.RatingTenant
+	}
+
+	opts := run.PackLaunchOptions{Keep: keep, RatingTenant: &rating}
+
+	submission, err := h.deps.PackLibrary.LaunchMatrix(
+		ctx, actor, tenant.ID, params.ID, opts, params.IdempotencyKey.Or(""),
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -565,4 +595,23 @@ func (h *Handler) ListMatrixRuns(ctx context.Context, params oas.ListMatrixRunsP
 		})
 
 	return out, err
+}
+
+// GetMatrixRunSummary compares completed cells with the previous matrix launch.
+func (h *Handler) GetMatrixRunSummary(ctx context.Context, params oas.GetMatrixRunSummaryParams) (
+	*oas.PackMatrixRunSummary, error,
+) {
+	actor, tenant, err := h.tenantOf(ctx, params.Slug)
+	if err != nil {
+		return nil, err
+	}
+
+	summary, err := h.deps.PackLibrary.MatrixRunSummary(ctx, actor, tenant.ID, params.ID)
+	if err != nil {
+		return nil, err
+	}
+
+	out := new(oas.PackMatrixRunSummary)
+
+	return out, packPageWire(out, summary)
 }

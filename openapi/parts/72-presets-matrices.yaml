@@ -209,6 +209,10 @@ paths:
     post:
       operationId: launchMatrix
       tags: [Matrices]
+      requestBody:
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PackMatrixLaunch' }
       parameters:
         - $ref: '#/components/parameters/slug'
         - $ref: '#/components/parameters/id'
@@ -239,6 +243,39 @@ paths:
       parameters: [{ $ref: '#/components/parameters/slug' }, { $ref: '#/components/parameters/id' }]
       responses:
         '200': { $ref: '#/components/responses/PackMatrixRun' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/t/{slug}/matrix-runs/{id}/summary:
+    get:
+      operationId: getMatrixRunSummary
+      tags: [Matrices]
+      parameters: [{ $ref: '#/components/parameters/slug' }, { $ref: '#/components/parameters/id' }]
+      summary: Compare completed cells with identical frozen requests in the previous launch of the same matrix.
+      responses:
+        '200':
+          description: Terminal cell comparisons. No previous launch yields an empty list.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PackMatrixRunSummary' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/t/{slug}/matrix-runs/{id}:share:
+    post:
+      operationId: shareMatrixRun
+      tags: [Shares]
+      parameters:
+        - $ref: '#/components/parameters/slug'
+        - $ref: '#/components/parameters/id'
+      summary: Publish a snapshot of the matrix launch without its launch inputs.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ShareCreate' }
+      responses:
+        '201':
+          description: Share.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Share' }
         default: { $ref: '#/components/responses/Problem' }
   /api/v1/t/{slug}/matrix-runs/{id}:cancel:
     post:
@@ -340,6 +377,11 @@ components:
           type: array
           maxItems: 32
           items: { $ref: '#/components/schemas/PackMatrixAxis' }
+    PackMatrixLaunch:
+      type: object
+      properties:
+        keep: { type: string, description: 'Nonnegative duration for all cells, e.g. 2h. Omit or set to 0s to release stands.' }
+        rating_tenant: { type: boolean, description: 'Include cells in the tenant rating. Omit to use the tenant default. Does not publish cells globally.' }
     PackMatrixAxis:
       type: object
       required: [input, values]
@@ -370,6 +412,8 @@ components:
         inputs: { type: object, additionalProperties: true }
         test: { type: string }
         closure_sha256: { type: string }
+        expected_ms: { type: integer, format: int64, minimum: 1, description: Planned step time in a successful preview, when the test declares it. }
+        warnings: { type: array, items: { $ref: '#/components/schemas/PackCPUShortfall' } }
         run_id: { type: string, format: uuid }
         refusal: { type: string, description: Machine-readable reason the cell cannot start. }
     PackMatrixRun:
@@ -381,6 +425,24 @@ components:
         name: { type: string }
         cells: { type: array, items: { $ref: '#/components/schemas/PackMatrixCell' } }
         created_at: { type: string, format: date-time }
+    PackMatrixRunSummary:
+      type: object
+      required: [cells]
+      properties:
+        previous_id: { type: string, format: uuid }
+        cells:
+          type: array
+          items:
+            type: object
+            required: [index, run_id, previous_run_id, better, worse, same, missing]
+            properties:
+              index: { type: integer }
+              run_id: { type: string, format: uuid }
+              previous_run_id: { type: string, format: uuid }
+              better: { type: integer }
+              worse: { type: integer }
+              same: { type: integer }
+              missing: { type: integer }
     MatrixRunPage:
       type: object
       required: [items, next_cursor]

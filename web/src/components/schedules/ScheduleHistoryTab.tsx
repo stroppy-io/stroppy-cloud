@@ -1,4 +1,4 @@
-import { scheduleQueries } from '@api/queries/suites'
+import { scheduleQueries } from '@api/queries/schedules'
 import type { Schemas } from '@api/types'
 import { toast } from '@app/Toaster'
 import { col } from '@components/DataTable/columns'
@@ -7,18 +7,20 @@ import type { RowAction } from '@components/DataTable/RowActionsMenu'
 import { Box } from '@grafana/ui'
 import { useTenant } from '@hooks/useTenant'
 import { useQuery } from '@tanstack/react-query'
-import { useNavigate } from '@tanstack/react-router'
+import { useNavigate, useRouter } from '@tanstack/react-router'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
+import { scheduleRunLink } from './schedule-links'
 
 type Ref = Schemas['ScheduleRunRef']
 
-// Firings of a schedule: status · what it started (run or suite run; the firing error as the
+// Firings of a schedule: status · what it started (run, matrix or suite launch; the firing error as the
 // second line) · when. The history endpoint has no sort params; newest first from the server.
 export function ScheduleHistoryTab({ scheduleId }: { scheduleId: string }) {
   const { t } = useTranslation()
   const { slug } = useTenant()
   const navigate = useNavigate()
+  const router = useRouter()
   const history = useQuery({
     ...scheduleQueries.history(slug, scheduleId),
     refetchInterval: (q) =>
@@ -26,9 +28,6 @@ export function ScheduleHistoryTab({ scheduleId }: { scheduleId: string }) {
         ? 5000
         : false,
   })
-
-  const href = (r: Ref) =>
-    r.kind === 'run' ? `/t/${slug}/runs/${r.id}` : `/t/${slug}/suite-runs/${r.id}`
 
   const copy = (text: string) =>
     void navigator.clipboard
@@ -41,14 +40,15 @@ export function ScheduleHistoryTab({ scheduleId }: { scheduleId: string }) {
       key: 'open',
       label: t('common.actions.open'),
       icon: 'eye',
-      onClick: () => void navigate({ to: href(r) as never }),
+      onClick: () => void navigate(scheduleRunLink(slug, r)),
     },
     {
       key: 'copyLink',
       group: true,
       label: t('runs.actions.copyLink'),
       icon: 'link',
-      onClick: () => copy(`${window.location.origin}${href(r)}`),
+      onClick: () =>
+        copy(`${window.location.origin}${router.buildLocation(scheduleRunLink(slug, r)).href}`),
     },
     {
       key: 'copyId',
@@ -72,10 +72,7 @@ export function ScheduleHistoryTab({ scheduleId }: { scheduleId: string }) {
         render: (r) => ({
           title: r.name ?? r.id,
           icon: r.kind === 'run' ? 'play' : 'layer-group',
-          link:
-            r.kind === 'run'
-              ? { to: '/t/$slug/runs/$id', params: { slug, id: r.id } }
-              : { to: '/t/$slug/suite-runs/$id', params: { slug, id: r.id } },
+          link: scheduleRunLink(slug, r),
           subtitle: r.error ?? t(`schedules.history.kind.${r.kind}`),
         }),
       }),
@@ -98,7 +95,7 @@ export function ScheduleHistoryTab({ scheduleId }: { scheduleId: string }) {
         loading={history.isPending}
         error={history.isError ? history.error : undefined}
         onRetry={() => void history.refetch()}
-        rowHref={href}
+        rowHref={(row) => router.buildLocation(scheduleRunLink(slug, row)).href}
         empty={{ message: t('schedules.history.empty') }}
       />
     </Box>

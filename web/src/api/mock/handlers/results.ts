@@ -7,7 +7,6 @@ import type {
   Schemas,
   Share,
   SharedRun,
-  SuiteRun,
   TenantDashboard,
   TopologyRole,
 } from '@api/types'
@@ -245,7 +244,6 @@ route('GET', '/api/v1/t/:slug/dashboard', ({ store, params }) => {
     .filter((r) => r.status === 'completed' || r.status === 'failed' || r.status === 'cancelled')
     .sort((a, b) => (b.finished_at ?? '').localeCompare(a.finished_at ?? ''))
     .slice(0, 8)
-  const top = ratingEntries(store, new URLSearchParams({ metric: 'tps' }), 'tenant', params.slug)
   const dashboard: TenantDashboard = {
     pipelines: { status: 'synced', pushed: 4, total: 4 },
     run_counts: {
@@ -262,14 +260,10 @@ route('GET', '/api/v1/t/:slug/dashboard', ({ store, params }) => {
         ? Math.round((completed7 / (completed7 + failed7)) * 1000) / 10
         : undefined,
     recent_runs: [...active, ...recent],
-    recent_suite_runs: [...t.suiteRuns]
-      .sort((a, b) => b.created_at.localeCompare(a.created_at))
-      .slice(0, 5),
     upcoming: t.schedules
       .filter((s) => s.enabled && s.next_run_at)
       .sort((a, b) => (a.next_run_at ?? '').localeCompare(b.next_run_at ?? ''))
       .slice(0, 5),
-    top_results: top?.entries.slice(0, 5) ?? [],
     providers: t.providers,
   }
   return { json: dashboard }
@@ -580,29 +574,6 @@ function snapshotOf(store: MockStore, t: TenantData, share: Share): SnapshotResu
     if (!run) return { err: notFound('shared run') }
     return { snap: { ...base, run: sharedRun(store, t, run, share.scope) } }
   }
-  if (share.target.kind === 'suite_run') {
-    const sr: SuiteRun | undefined = t.suiteRuns.find((s) => s.id === share.target.id)
-    if (!sr) return { err: notFound('shared suite run') }
-    const cells = sr.cells
-      .map((c) => t.runs.find((r) => r.id === c.run?.id))
-      .filter((r): r is LibraryRun => !!r)
-      .map((r) => sharedRun(store, t, r, 'overview'))
-    const keys = ['tps', 'latency_p99_ms', 'errors']
-    const summary: Schemas['SuiteRunSummary'] = {
-      suite_run_id: sr.id,
-      metric_keys: keys,
-      rows: sr.cells.map((c) => {
-        const r = t.runs.find((x) => x.id === c.run?.id)
-        const metrics: NonNullable<Schemas['SuiteRunSummary']['rows'][number]['metrics']> = {}
-        for (const k of keys) {
-          const v = r?.result?.metrics?.[k]?.value
-          if (v !== undefined) metrics[k] = { value: v }
-        }
-        return { cell_id: c.cell_id, name: c.name, run: c.run, status: c.status, metrics }
-      }),
-    }
-    return { snap: { ...base, suite_run: { name: sr.name, status: sr.status, cells, summary } } }
-  }
   const cmp: Comparison | undefined = buildComparison(
     t,
     store,
@@ -801,8 +772,7 @@ route('GET', '/api/v1/public/share/:token/export', ({ store, params, query }) =>
   if ('err' in res) return res.err
   const snap = res.snap
   const format = query.get('format') ?? 'json'
-  const title =
-    snap.title ?? snap.run?.name ?? snap.suite_run?.name ?? `Comparison ${hit.share.token}`
+  const title = snap.title ?? snap.run?.name ?? `Comparison ${hit.share.token}`
   if (format === 'json') return { json: snap }
   let md = ''
   let csv = ''
@@ -812,26 +782,6 @@ route('GET', '/api/v1/public/share/:token/export', ({ store, params, query }) =>
   } else if (snap.comparison) {
     md = comparisonMarkdown(snap.comparison, title)
     csv = comparisonCsv(snap.comparison)
-  } else if (snap.suite_run) {
-    const rows = snap.suite_run.summary?.rows ?? []
-    md = [
-      `# ${title}`,
-      '',
-      '| Cell | Status | TPS | p99, ms | Errors |',
-      '|---|---|---|---|---|',
-      ...rows.map(
-        (r) =>
-          `| ${r.name ?? r.cell_id} | ${r.status ?? ''} | ${fmt(r.metrics?.tps?.value)} | ${fmt(r.metrics?.latency_p99_ms?.value)} | ${fmt(r.metrics?.errors?.value)} |`
-      ),
-      '',
-    ].join('\n')
-    csv = [
-      'cell,status,tps,latency_p99_ms,errors',
-      ...rows.map(
-        (r) =>
-          `"${r.name ?? r.cell_id}","${r.status ?? ''}",${r.metrics?.tps?.value ?? ''},${r.metrics?.latency_p99_ms?.value ?? ''},${r.metrics?.errors?.value ?? ''}`
-      ),
-    ].join('\n')
   }
   if (format === 'csv') return { text: csv, contentType: 'text/csv' }
   if (format === 'pdf')

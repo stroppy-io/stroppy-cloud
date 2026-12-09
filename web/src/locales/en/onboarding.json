@@ -255,7 +255,7 @@
   },
   "empty": {
     "runs": "Runs show up here once you launch a test or a suite. Each one brings up a stand in your cloud, drives the load and leaves a report.",
-    "tests": "A test says which database to check, under which load and on which machines. The easiest start is an example: it's already set up and launches right away.",
+    "tests": "A preset saves a package test and its inputs. Pick an example to start with values already filled in.",
     "databases": "This is where you keep the databases you test: engine, version, topology and configs. You can also define a database right inside a test, but keeping it here lets several tests share it.",
     "workloads": "A workload says what to do to the database, for example load the TPC-C data and run queries for 10 minutes. The same workload runs on different databases.",
     "suites": "A suite runs several variants of a test at once, say three PostgreSQL versions on two machine sizes, and puts the results in one table.",

@@ -61,11 +61,6 @@ const LATIN_BY_DESIGN = new Set([
   'runs.list.vus',
   'schedules.columns.cron',
   'settings.general.emailsPlaceholder',
-  'suites.form.tagsPlaceholder',
-  'suites.cells.quotaFail',
-  'suites.import.placeholder',
-  'suites.suiteRuns.summary.columns.tps',
-  'suites.suiteRuns.cells.columns.tps',
 ])
 // The architecture diagram names technologies, the onboarding fact lists and
 // the CPU platforms and disk types name products — none is UI wording.

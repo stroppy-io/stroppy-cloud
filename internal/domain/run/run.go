@@ -19,6 +19,7 @@ import (
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/library"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/provider"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/topology"
+	"github.com/stroppy-io/stroppy-cloud/pipelines/workflows"
 )
 
 // Remote errors retain their meaning across the infrastructure boundary.
@@ -73,6 +74,7 @@ type Trigger string
 const (
 	TriggerManual   Trigger = "manual"
 	TriggerSuite    Trigger = "suite"
+	TriggerMatrix   Trigger = "matrix"
 	TriggerAPI      Trigger = "api"
 	TriggerSchedule Trigger = "schedule"
 )
@@ -304,8 +306,6 @@ const (
 	// WaitPipelines: the tenant's pipelines are not pushed at this server's
 	// revision yet.
 	WaitPipelines WaitReason = "pipelines"
-	// WaitSuiteSlot: the suite runs as many cells as its concurrency.
-	WaitSuiteSlot WaitReason = "suite_slot"
 	// WaitQuota: a provider quota has no room for the run's machines.
 	WaitQuota WaitReason = "quota"
 	// WaitQuotaUnknown: the provider quotas could not be read.
@@ -323,7 +323,7 @@ const (
 // WaitReasons lists every reason (the contract's enum mirrors it).
 func WaitReasons() []WaitReason {
 	return []WaitReason{
-		WaitPipelines, WaitSuiteSlot, WaitQuota, WaitQuotaUnknown, WaitProvider, WaitSuspended, WaitSubnets, WaitStandLeased,
+		WaitPipelines, WaitQuota, WaitQuotaUnknown, WaitProvider, WaitSuspended, WaitSubnets, WaitStandLeased,
 	}
 }
 
@@ -332,9 +332,6 @@ type Queue struct {
 	WaitingFor WaitReason `json:"waiting_for,omitempty"`
 	// Position is 1-based among the tenant's queued runs.
 	Position int `json:"position,omitempty"`
-	// Live and Limit are the occupied and allowed slots (slot, suite_slot).
-	Live  int `json:"live,omitempty"`
-	Limit int `json:"limit,omitempty"`
 	// Quota names the quota without room (quota): what the run needs and
 	// what is free, in Unit; Zone for a zonal quota.
 	Quota string  `json:"quota,omitempty"`
@@ -369,13 +366,17 @@ type PipelineReadiness interface {
 	PipelinesReady(ctx context.Context, namespace string) (ready bool, status string)
 }
 
-// SuiteConcurrency is the cell concurrency of a suite run.
-type SuiteConcurrency interface {
-	SuiteConcurrency(ctx context.Context, suiteRunID uuid.UUID) (int, error)
-}
-
 // GrapheneRef is the run's ref in Graphene.
 func (r Run) GrapheneRef() string { return "run/" + r.GrapheneID() }
+
+// GrapheneStandRef is the pipeline's default stand, where a run hands off kept resources.
+func (s *Snapshot) GrapheneStandRef() string {
+	if s.Pack != nil {
+		return "stand/" + workflows.PackRunPipelineID
+	}
+
+	return "stand/" + workflows.RunPipelineID
+}
 
 // GrapheneID is the run id Graphene knows the run by.
 func (r Run) GrapheneID() string {
@@ -409,6 +410,8 @@ type ListQuery struct {
 	Profiles       []string
 	Triggers       []string
 	TestID         string
+	PackTest       string
+	CreatedBefore  time.Time
 	SuiteRunID     string
 	PresetID       string
 	MatrixRunID    string
@@ -489,24 +492,11 @@ type Repository interface {
 	SetStatus(ctx context.Context, id uuid.UUID, status Status, phase Phase, reason string, startedAt, finishedAt *time.Time) error
 	SetProjection(ctx context.Context, id uuid.UUID, state State, lastEventID int64) error
 	SetResult(ctx context.Context, id uuid.UUID, result json.RawMessage, summary Summary, tps *float64) error
-	// WithoutQPSSeries lists finished runs with a result but no stored
-	// throughput series (backfill).
-	WithoutQPSSeries(ctx context.Context, limit int) ([]Run, error)
-	SetQPSSeries(ctx context.Context, id uuid.UUID, series []Point) error
-	// StaleHeadline lists finished runs with a result whose headline was
-	// derived by a revision older than rev (backfill).
-	StaleHeadline(ctx context.Context, rev, limit int) ([]Run, error)
-	// SetHeadline replaces the headline and its revision; the run's
-	// updated_at stays, the run did not change.
-	SetHeadline(ctx context.Context, id uuid.UUID, headline map[string]float64, rev int) error
 	// SetNativeProgress stores stroppy's own workload progress sampled live.
 	SetNativeProgress(ctx context.Context, id uuid.UUID, np *NativeProgress) error
 	SetKeep(ctx context.Context, id uuid.UUID, kept bool, until *time.Time) error
 	SoftDelete(ctx context.Context, id uuid.UUID) error
 
-	// WithoutTopology lists runs stored before the topology shape.
-	WithoutTopology(ctx context.Context, limit int) ([]Run, error)
-	SetTopology(ctx context.Context, id uuid.UUID, s topology.Shape) error
 	// Queued lists every queued run, oldest first per tenant.
 	Queued(ctx context.Context) ([]Run, error)
 	// QueuedOf lists the tenant's queued runs, oldest first.
@@ -520,8 +510,6 @@ type Repository interface {
 	CancelQueued(ctx context.Context, id uuid.UUID, reason string) (bool, error)
 	// Starting lists the tenant's admitted runs still before their machines.
 	Starting(ctx context.Context, tenantID uuid.UUID) ([]Starting, error)
-	// LiveCells counts admitted unfinished cells per suite run of a tenant.
-	LiveCells(ctx context.Context, tenantID uuid.UUID) (map[uuid.UUID]int, error)
 	// NetworkRuns lists, in admission order, the profile's admitted runs
 	// whose subnets may still exist (finished after since, kept, live) and
 	// the latest admitted run with subnets.
@@ -547,10 +535,10 @@ type Graphene interface {
 	CancelRun(ctx context.Context, runID string) error
 	DeleteRef(ctx context.Context, ref string) error
 	// Holdings are what the run handed to the pipeline's stand (keep).
-	Holdings(ctx context.Context, runRef string) ([]Holding, error)
+	Holdings(ctx context.Context, standRef, runRef string) ([]Holding, error)
 	// KeepExtend/KeepRelease address one holding of the stand.
-	KeepExtend(ctx context.Context, held string, keep time.Duration) error
-	KeepRelease(ctx context.Context, held string) error
+	KeepExtend(ctx context.Context, standRef, held string, keep time.Duration) error
+	KeepRelease(ctx context.Context, standRef, held string) error
 	// RunClose is the run's own account of its end: the result (partial
 	// when it failed) and the failure message.
 	RunClose(ctx context.Context, runID string) (json.RawMessage, string, error)

@@ -77,6 +77,23 @@ func (s shellSource) MayShell(context.Context, auth.Actor, string) error {
 	return nil
 }
 
+func TestClosingAnOldShellKeepsItsReplacement(t *testing.T) {
+	t.Parallel()
+
+	currentCtx, cancel := context.WithCancel(t.Context())
+	t.Cleanup(cancel)
+	current := &subscription{id: "sh", cancel: cancel}
+	previous := &subscription{id: current.id, cancel: func() {}}
+	s := &session{subs: map[string]*subscription{current.id: current}}
+
+	if s.detach(previous) || s.subs[current.id] != current || currentCtx.Err() != nil {
+		t.Fatal("old shell detached its replacement")
+	}
+	if !s.detach(current) || len(s.subs) != 0 || !errors.Is(currentCtx.Err(), context.Canceled) {
+		t.Fatal("closing the current shell did not remove and cancel it")
+	}
+}
+
 func TestShellClosesWhenAccessIsLost(t *testing.T) {
 	for _, tc := range []struct {
 		name   string

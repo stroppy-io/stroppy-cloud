@@ -5,15 +5,7 @@ import { PageFill } from '@app/Page'
 import { DataTableToolbar } from '@components/DataTable/Toolbar'
 import { css } from '@emotion/css'
 import type { GrafanaTheme2 } from '@grafana/data'
-import {
-  Button,
-  Combobox,
-  InlineField,
-  RadioButtonGroup,
-  Stack,
-  Text,
-  useStyles2,
-} from '@grafana/ui'
+import { Button, RadioButtonGroup, Stack, Text, useStyles2 } from '@grafana/ui'
 import { metricTitle } from '@helpers/metrics'
 import {
   defaultHardwareByScenario,
@@ -71,7 +63,6 @@ export type RatingFilters = z.infer<typeof ratingFiltersSchema>
 export const RATING_FILTER_DEFAULTS = { period: '30d' } as const
 
 /** The metric control's value for "each scenario by its own metric". */
-const OWN_METRIC = ''
 
 /**
  * The rows the default hardware class is counted on: everything rated for
@@ -165,10 +156,6 @@ const PERIODS = ['7d', '30d', '90d', '1y', 'all'] as const
 
 /**
  * `scope` picks the data (a tenant's opted-in runs or the public rating);
- * `catalog` what the viewer may read to fill the filters: the signed-in
- * catalog (every rating metric) or the public one (databases only — the metric
- * stays the one the rating reports).
- *
  * Filters, in this order: hardware (one class, all, or by default each
  * scenario's own — numbers from different stands do not rank), database,
  * scenario, cloud, database version; then metric and period. Each control
@@ -177,7 +164,6 @@ const PERIODS = ['7d', '30d', '90d', '1y', 'all'] as const
 export function RatingBoard({
   scope,
   slug = '',
-  catalog,
   search,
   onSearchChange,
   embedded,
@@ -185,7 +171,6 @@ export function RatingBoard({
 }: {
   scope: 'tenant' | 'global'
   slug?: string
-  catalog: 'signed-in' | 'public'
   search: RatingFilters
   onSearchChange: (next: Partial<RatingFilters>) => void
   /**
@@ -221,10 +206,7 @@ export function RatingBoard({
     if (settled) onReady?.()
   }, [settled, onReady])
 
-  const signedIn = catalog === 'signed-in'
-  const metrics = useQuery({ ...catalogQueries.metrics(), enabled: signedIn })
-  const databases = useQuery({ ...catalogQueries.databases(), enabled: signedIn })
-  const publicCatalog = useQuery({ ...catalogQueries.public(), enabled: !signedIn })
+  const publicCatalog = useQuery(catalogQueries.public())
 
   const entries = useMemo(() => list.data?.pages.flatMap((p) => p.data) ?? [], [list.data])
   const metricDefs = list.data?.pages[0]?.metrics ?? []
@@ -234,12 +216,10 @@ export function RatingBoard({
   const counts = useMemo(() => hardwareCounts(censusRows ?? []), [censusRows])
   const distinct = (pick: (e: RatingEntry) => string | undefined) =>
     [...new Set((censusRows ?? entries).map(pick).filter((v): v is string => !!v))].sort()
-  const kindOptions = signedIn
-    ? (databases.data?.data ?? []).map((d) => ({ label: d.title ?? d.kind, value: d.kind }))
-    : (publicCatalog.data?.databases ?? []).map((d) => ({
-        label: d.title ?? d.kind,
-        value: d.kind,
-      }))
+  const kindOptions = (publicCatalog.data?.databases ?? []).map((d) => ({
+    label: d.title ?? d.kind,
+    value: d.kind,
+  }))
   const versionOptions = distinct((e) => e.db_version).map((v) => ({ label: v, value: v }))
   const providerOptions = distinct((e) => e.provider_kind).map((v) => ({ label: v, value: v }))
   const all = t('results.rating.filters.all')
@@ -338,32 +318,6 @@ export function RatingBoard({
               values={search.version}
               onChange={(version) => onSearchChange({ version })}
             />
-            {signedIn && (
-              <InlineField label={t('results.rating.filters.metric')} className={styles.field}>
-                <Combobox
-                  id="rating-metric"
-                  width="auto"
-                  minWidth={16}
-                  maxWidth={32}
-                  options={[
-                    {
-                      label: t('results.rating.filters.ownMetric'),
-                      value: OWN_METRIC,
-                      description: t('results.rating.filters.ownMetricHint'),
-                    },
-                    ...(metrics.data?.data ?? [])
-                      .filter((m) => m.rating_eligible !== false)
-                      .map((m) => ({
-                        label: metricTitle(m.key, m.title),
-                        value: m.key,
-                        description: m.unit,
-                      })),
-                  ]}
-                  value={search.metric ?? OWN_METRIC}
-                  onChange={(o) => onSearchChange({ metric: o.value || undefined })}
-                />
-              </InlineField>
-            )}
             {narrowed && (
               <Button size="sm" variant="secondary" fill="text" onClick={reset}>
                 {t('results.rating.filters.reset')}
@@ -393,7 +347,7 @@ export function RatingBoard({
             onClearFilters={reset}
             empty={{ message: t('results.rating.empty.title') }}
             newTab={embedded}
-            publicPage={catalog === 'public'}
+            publicPage
           />
         ) : (
           <div className={styles.sections}>
@@ -440,7 +394,7 @@ export function RatingBoard({
                           scope={scope}
                           slug={slug}
                           newTab={embedded}
-                          publicPage={catalog === 'public'}
+                          publicPage
                           hardware={!sharedHardware(rows)}
                         />
                       </div>

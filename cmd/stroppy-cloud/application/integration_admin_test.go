@@ -11,12 +11,19 @@ import (
 )
 
 func TestE2EAdmin(t *testing.T) {
-	e := e2eServer(t)
-	base, tok, testID, tn := runFixture(t, e)
+	e := packIntegrationServer(t)
+	owner := e.person("owner@admin.test", "Owner")
+	tn := e.tenant(owner, slug("runs"))
+	tok := e.token(owner, tn)
+	base := "/api/v1/t/" + tn.Slug
 	// root is a config-listed admin; boss becomes one through the UI.
 	root := e.person("root@example.com", "Root")
 	rootTenant := e.tenant(root, slug("ops"))
 	rtok := e.token(root, rootTenant)
+	publishSharedStd(t, e, rtok)
+	publishFixturePack(t, e, tok, tn.Slug)
+	profileID := e.yandexProfile(tok, tn.Slug)
+	launch := map[string]any{"test": tn.Slug + "/x@0.1.0/x", "provider_profile_id": profileID}
 	boss := e.person(slug("boss")+"@example.com", "Boss")
 	bossTenant := e.tenant(boss, slug("boss"))
 	btok := e.token(boss, bossTenant)
@@ -75,7 +82,7 @@ func TestE2EAdmin(t *testing.T) {
 		// One run starts; with no room left in the cloud's quota the next
 		// one waits in the queue.
 		var r runView
-		e.want(e.req(http.MethodPost, base+"/tests/"+testID+":launch", map[string]any{}, tok), http.StatusCreated, &r)
+		e.want(e.req(http.MethodPost, base+"/runs", launch, tok), http.StatusCreated, &r)
 		var provs struct {
 			Data []struct {
 				ID string `json:"id"`
@@ -87,7 +94,8 @@ func TestE2EAdmin(t *testing.T) {
 		e.graphene.mu.Unlock()
 		e.want(e.req(http.MethodPost, base+"/providers/"+provs.Data[0].ID+"/quotas:refresh", nil, tok), http.StatusOK, nil)
 		var queued runView
-		e.want(e.req(http.MethodPost, base+"/tests/"+testID+":launch", map[string]any{}, tok), http.StatusCreated, &queued)
+		e.want(e.req(http.MethodPost, base+"/runs", launch, tok), http.StatusCreated, &queued)
+		e.want(e.req(http.MethodGet, base+"/runs/"+queued.ID, nil, tok), http.StatusOK, &queued)
 		if queued.Queue.WaitingFor != "quota" {
 			t.Fatalf("no room in the quota holds the second run in the queue: %+v", queued)
 		}
@@ -165,6 +173,8 @@ func TestE2EAdmin(t *testing.T) {
 		if sys.TenantCreation != "anyone" || !sys.PublicRatingEnabled {
 			t.Fatalf("settings %+v", sys)
 		}
+		e.want(e.req(http.MethodPatch, "/api/v1/admin/settings", map[string]any{"stroppy_catalog": map[string]any{}}, rtok),
+			http.StatusUnprocessableEntity, nil)
 		e.want(e.req(http.MethodPatch, "/api/v1/admin/settings", map[string]any{"tenant_creation": "admin_only", "public_rating_enabled": false}, rtok), http.StatusOK, &sys)
 		if sys.TenantCreation != "admin_only" || sys.PublicRatingEnabled {
 			t.Fatalf("patched %+v", sys)

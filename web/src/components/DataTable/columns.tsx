@@ -22,7 +22,7 @@ import {
   TextCell,
 } from './cells'
 import type { DataTableColumn } from './DataTable'
-import { type RowAction, RowActionsMenu } from './RowActionsMenu'
+import type { RowAction } from './RowActionsMenu'
 import type { ColumnFilter } from './types'
 
 // Column factories (web/docs/tables-guide.md §2–§3). Each one fixes the column's type: width,
@@ -388,9 +388,7 @@ export const col = {
       align: 'center',
       sticky: 'right',
       hideable: false,
-      cell: ({ row }) => (
-        <RowActionsMenu title={b.title(row.original)} actions={b.actions(row.original)} />
-      ),
+      rowMenu: (row) => ({ title: b.title(row), actions: b.actions(row) }),
     } as DataTableColumn<T>
   },
 }

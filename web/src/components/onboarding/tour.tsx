@@ -14,7 +14,7 @@ import { useTranslation } from 'react-i18next'
 
 // In the order of the sidebar, then the header left to right.
 const STEPS: Array<{ id: string; anchor: string; side: 'right' | 'bottom' }> = [
-  { id: 'tests', anchor: 'nav-tests', side: 'right' },
+  { id: 'tests', anchor: 'nav-presets', side: 'right' },
   { id: 'suites', anchor: 'nav-suites', side: 'right' },
   { id: 'runs', anchor: 'nav-runs', side: 'right' },
   { id: 'databases', anchor: 'nav-databases', side: 'right' },

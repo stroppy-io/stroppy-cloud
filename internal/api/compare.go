@@ -37,9 +37,6 @@ func comparisonOf(c compare.Comparison) oas.Comparison {
 		if row.Metric.Unit != "" {
 			item.Unit = oas.NewOptString(row.Metric.Unit)
 		}
-		if row.Metric.Group != "" {
-			item.Group = oas.NewOptString(row.Metric.Group)
-		}
 		for _, cell := range row.Cells {
 			result := oas.ComparisonMetricsItemCellsItem{RunID: cell.RunID, Present: cell.Present}
 			if cell.Verdict != "missing" {

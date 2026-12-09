@@ -2,21 +2,51 @@ package api
 
 import (
 	"context"
-	"strconv"
 
+	"github.com/stroppy-io/stroppy-cloud/internal/domain/errs"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/schedule"
-	"github.com/stroppy-io/stroppy-cloud/internal/domain/suite"
 	"github.com/stroppy-io/stroppy-cloud/internal/oas"
 )
 
-func fmtInt(i int) string { return strconv.Itoa(i) }
+func scheduleOverridesFrom(o oas.OptScheduleOverrides) (schedule.Overrides, error) {
+	body := o.Or(oas.ScheduleOverrides{})
 
-func scheduleOverridesFrom(o oas.OptLaunchOverrides) (schedule.Overrides, error) {
-	s, err := suiteOverridesFrom(o)
+	keep, err := keepFrom(body.Keep)
 	if err != nil {
 		return schedule.Overrides{}, err
 	}
-	return schedule.Overrides{Name: s.Name, ProviderProfileID: s.ProviderProfileID, Sizes: s.Sizes, Keep: s.Keep, RatingTenant: s.RatingTenant, RatingGlobal: s.RatingGlobal, Labels: s.Labels, Notes: s.Notes}, nil
+
+	if keep != nil && *keep < 0 {
+		return schedule.Overrides{}, errs.Invalid("keep must not be negative").Because("keep_must_not_be_negative")
+	}
+
+	out := schedule.Overrides{Name: body.Name.Or(""), Keep: keep}
+	if id, ok := body.ProviderProfileID.Get(); ok {
+		out.ProviderProfileID = &id
+	}
+
+	return out, nil
+}
+
+func scheduleOverridesTo(overrides schedule.Overrides) oas.OptScheduleOverrides {
+	if overrides.Name == "" && overrides.ProviderProfileID == nil && overrides.Keep == nil {
+		return oas.OptScheduleOverrides{}
+	}
+
+	var out oas.ScheduleOverrides
+	if overrides.Name != "" {
+		out.Name.SetTo(overrides.Name)
+	}
+
+	if overrides.ProviderProfileID != nil {
+		out.ProviderProfileID.SetTo(*overrides.ProviderProfileID)
+	}
+
+	if overrides.Keep != nil {
+		out.Keep.SetTo(overrides.Keep.String())
+	}
+
+	return oas.NewOptScheduleOverrides(out)
 }
 
 func runRefOf(r schedule.RunRef) oas.ScheduleRunRef {
@@ -38,8 +68,8 @@ func scheduleOf(s schedule.Schedule) *oas.Schedule {
 		ID: s.ID, Name: s.Name, Target: oas.ScheduleTarget{Kind: oas.ScheduleTargetKind(s.TargetKind), ID: s.TargetID, Name: oas.NewOptString(s.TargetName)},
 		Cron: s.Cron, Timezone: s.Timezone, Enabled: s.Enabled, NextRunAt: optTime(s.NextRunAt), CreatedAt: s.CreatedAt, UpdatedAt: oas.NewOptDateTime(s.UpdatedAt),
 	}
-	so := s.Overrides
-	out.Overrides = suiteOverridesTo(suite.Overrides{Name: so.Name, ProviderProfileID: so.ProviderProfileID, Sizes: so.Sizes, Keep: so.Keep, RatingTenant: so.RatingTenant, RatingGlobal: so.RatingGlobal, Labels: so.Labels, Notes: so.Notes})
+	out.Overrides = scheduleOverridesTo(s.Overrides)
+
 	if s.LastRun != nil {
 		out.LastRun = oas.NewOptScheduleRunRef(runRefOf(*s.LastRun))
 	}

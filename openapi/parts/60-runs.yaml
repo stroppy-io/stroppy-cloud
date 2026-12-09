@@ -13,6 +13,8 @@ paths:
         - { name: kind, in: query, style: form, explode: false, schema: { type: array, items: { $ref: '#/components/schemas/DatabaseKind' } } }
         - { name: provider_profile, in: query, style: form, explode: false, schema: { type: array, items: { type: string, format: uuid } } }
         - { name: test_id, in: query, schema: { type: string, format: uuid } }
+        - { name: pack_test, in: query, schema: { type: string, maxLength: 256 }, description: Exact pinned package test address. }
+        - { name: created_before, in: query, schema: { type: string, format: date-time }, description: Only runs created strictly before this time. }
         - { name: suite_run_id, in: query, schema: { type: string, format: uuid } }
         - { name: preset_id, in: query, schema: { type: string, format: uuid } }
         - { name: matrix_run_id, in: query, schema: { type: string, format: uuid } }
@@ -288,26 +290,6 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/LogPage' }
         default: { $ref: '#/components/responses/Problem' }
-  /api/v1/t/{slug}/runs/{id}/metrics:
-    get:
-      operationId: getRunMetrics
-      tags: [Runs]
-      parameters:
-        - $ref: '#/components/parameters/slug'
-        - $ref: '#/components/parameters/id'
-        - { name: segment, in: query, schema: { type: string }, description: Window = this workload segment. }
-        - $ref: '#/components/parameters/windowStart'
-        - $ref: '#/components/parameters/windowEnd'
-        - { name: keys, in: query, style: form, explode: false, schema: { type: array, items: { type: string } }, description: Metric keys from the catalog; all when omitted. }
-        - { name: step, in: query, schema: { type: string }, description: Series step, Go duration. }
-      summary: Typed metrics (catalog keys) over a window — series + aggregates.
-      responses:
-        '200':
-          description: Metrics.
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/RunMetrics' }
-        default: { $ref: '#/components/responses/Problem' }
   /api/v1/t/{slug}/runs/{id}/metrics:names:
     get:
       operationId: listRunMetricNames
@@ -366,11 +348,11 @@ paths:
           application/json:
             schema:
               type: object
-              required: [query, start, end]
+              required: [query]
               properties:
                 query: { type: string, maxLength: 4096 }
-                start: { type: string, format: date-time }
-                end: { type: string, format: date-time }
+                start: { type: string, format: date-time, description: Defaults to the run's start. }
+                end: { type: string, format: date-time, description: Defaults to the run's observed end or the current time. }
                 step: { type: string }
       responses:
         '200':
@@ -510,50 +492,22 @@ paths:
         - $ref: '#/components/parameters/slug'
         - $ref: '#/components/parameters/id'
         - $ref: '#/components/parameters/idempotencyKey'
-      summary: New run from this run's snapshot (overrides allowed).
+      summary: New run of the same pinned package test with the same inputs.
       requestBody:
         content:
           application/json:
             schema:
-              allOf:
-                - $ref: '#/components/schemas/LaunchOverrides'
-                - type: object
-                  properties:
-                    resume:
-                      type: boolean
-                      description: Continue on the kept stand of this run from the failed segment. Degrades to a plain rerun when the stand is gone; the run's `notes` say so.
+              type: object
+              additionalProperties: false
+              properties:
+                name: { type: string, minLength: 1, maxLength: 128 }
+                keep: { type: string, description: Nonnegative stand retention. Omit for the original value; empty or 0s releases the stand. }
       responses:
         '201':
           description: Run.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Run' }
-        default: { $ref: '#/components/responses/Problem' }
-  /api/v1/t/{slug}/runs/{id}:save-as-test:
-    post:
-      operationId: saveRunAsTest
-      tags: [Runs]
-      parameters:
-        - $ref: '#/components/parameters/slug'
-        - $ref: '#/components/parameters/id'
-      summary: Create a Test (with inline database/workload) from the snapshot.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [name]
-              properties:
-                name: { type: string, minLength: 1, maxLength: 128 }
-                save_database_as: { type: string, description: Also create a library Database with this name. }
-                save_workload_as: { type: string, description: Also create a library Workload with this name. }
-      responses:
-        '201':
-          description: Test.
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/Test' }
         default: { $ref: '#/components/responses/Problem' }
   /api/v1/t/{slug}/runs/{id}:share:
     post:

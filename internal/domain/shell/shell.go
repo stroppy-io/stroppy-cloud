@@ -7,7 +7,6 @@ package shell
 import (
 	"context"
 	"encoding/json"
-	"slices"
 
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/errs"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/run"
@@ -65,17 +64,23 @@ func (s Session) Input(ctx context.Context, sessionID string, in Input) error {
 	return s.pty.Input(ctx, s.namespace, sessionID, in)
 }
 
-// Machines lists the machines of a run a shell can open on.
-func Machines(r run.Run) []string {
+func agentForMachine(record *run.Run, name string) string {
+	if record.Snapshot.Pack != nil {
+		return record.State.Machines[name].AgentID
+	}
+
 	var rs spec.Run
-	if json.Unmarshal(r.RunSpec, &rs) != nil {
-		return nil
+	if json.Unmarshal(record.RunSpec, &rs) != nil || rs.RunID == "" {
+		return ""
 	}
-	out := make([]string, 0, len(rs.Machines))
-	for _, m := range rs.Machines {
-		out = append(out, m.Name)
+
+	for i := range rs.Machines {
+		if rs.Machines[i].Name == name {
+			return spec.AgentName(rs.RunID, name)
+		}
 	}
-	return out
+
+	return ""
 }
 
 // Open starts a shell on a machine of the run. The caller has checked the
@@ -87,15 +92,16 @@ func (s *Service) Open(ctx context.Context, r run.Run, machine string, cols, row
 	if r.Status.Terminal() && !r.StandKept {
 		return Session{}, errs.Conflict("the run's machines are gone").Because("shell_stand_gone")
 	}
-	if !slices.Contains(Machines(r), machine) {
+
+	agent := agentForMachine(&r, machine)
+	if agent == "" {
 		return Session{}, errs.Newf(errs.CodeNotFound, "machine %s is not in the run", machine).Because("shell_machine_unknown", "machine", machine)
 	}
 	if cols == 0 || rows == 0 {
 		cols, rows = 120, 32
 	}
-	var rs spec.Run
-	_ = json.Unmarshal(r.RunSpec, &rs) //nolint:errcheck // parsed above by Machines
-	st, err := s.pty.Open(ctx, r.GrapheneNamespace, spec.AgentName(rs.RunID, machine), cols, rows)
+
+	st, err := s.pty.Open(ctx, r.GrapheneNamespace, agent, cols, rows)
 	if err != nil {
 		return Session{}, errs.Wrap(errs.CodeUnavailable, "open shell", err).Because("shell_open_failed", "machine", machine)
 	}

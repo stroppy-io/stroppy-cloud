@@ -1,6 +1,6 @@
 import type { Run } from '@api/types'
 
-// Run list ordering as the server's `sort` enum (listRuns / listTestRuns / adminListRuns).
+// Run list ordering as the server's `sort` enum (listRuns / adminListRuns).
 // `default`: favorites first (when the caller's favorites are given), then live runs, then the
 // newest — `order` is ignored for it. Missing values sort last in either direction; `errors`
 // counts a run without errors as 0.

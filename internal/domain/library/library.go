@@ -63,17 +63,6 @@ type DatabaseSpec struct {
 	Topology topology.Shape `json:"-"`
 }
 
-// DatabaseSpecPatch changes part of a stored spec. Nil and empty fields keep
-// what is stored; Image is a pointer because "" is a value here: it drops the
-// custom image and goes back to the catalog one.
-type DatabaseSpecPatch struct {
-	Version string
-	Image   *string
-	Params  json.RawMessage
-	Configs map[string]map[string]json.RawMessage
-	Runtime json.RawMessage
-}
-
 // Database is a stored definition.
 type Database struct {
 	Entity
@@ -202,56 +191,18 @@ type Machine struct {
 	DiskGB   int
 }
 
-// Usage is who references a definition.
-type Usage struct {
-	Kind string
-	ID   uuid.UUID
-	Name string
-}
-
-// ListQuery is the common listing filter.
-type ListQuery struct {
-	Search    string
-	Tags      map[string]string
-	AuthorID  string
-	Kinds     []string
-	Statuses  []string
-	Protocols []string
-	Versions  []string
-	Script    string
-	Sort      string
-	Desc      bool
-	Limit     int
-	Offset    int
-}
-
 // Repository is the storage port.
 type Repository interface {
 	InsertDatabase(ctx context.Context, d Database) error
-	// DatabasesWithoutTopology lists definitions stored before the shape.
-	DatabasesWithoutTopology(ctx context.Context, limit int) ([]uuid.UUID, error)
-	SetDatabaseTopology(ctx context.Context, id uuid.UUID, s topology.Shape) error
 	DatabaseByID(ctx context.Context, id uuid.UUID) (Database, error)
-	Databases(ctx context.Context, tenantID uuid.UUID, q ListQuery) ([]Database, error)
-	UpdateDatabase(ctx context.Context, id uuid.UUID, p EntityPatch, spec *DatabaseSpec) error
-	DeleteDatabase(ctx context.Context, id uuid.UUID) error
-	TestsUsingDatabase(ctx context.Context, id uuid.UUID) ([]Usage, error)
-	InlineDatabase(ctx context.Context, id uuid.UUID, spec DatabaseSpec) error
 
 	InsertWorkload(ctx context.Context, w Workload) error
 	WorkloadByID(ctx context.Context, id uuid.UUID) (Workload, error)
-	Workloads(ctx context.Context, tenantID uuid.UUID, q ListQuery) ([]Workload, error)
-	UpdateWorkload(ctx context.Context, id uuid.UUID, p EntityPatch, spec *WorkloadSpec, baked json.RawMessage) error
-	DeleteWorkload(ctx context.Context, id uuid.UUID) error
-	TestsUsingWorkload(ctx context.Context, id uuid.UUID) ([]Usage, error)
-	InlineWorkload(ctx context.Context, id uuid.UUID, spec WorkloadSpec) error
 
 	InsertTest(ctx context.Context, t Test) error
 	TestByID(ctx context.Context, id uuid.UUID) (Test, error)
-	Tests(ctx context.Context, tenantID uuid.UUID, q ListQuery) ([]Test, error)
 	UpdateTest(ctx context.Context, t Test, p TestPatch) error
 	SetTestStatus(ctx context.Context, id uuid.UUID, status TestStatus, validatedAt *time.Time) error
-	DeleteTest(ctx context.Context, id uuid.UUID) error
 }
 
 // TestPatch is a partial update of a test; nil = keep. Database/Workload

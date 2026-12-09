@@ -272,7 +272,8 @@ export function RunOverviewTab({
           </section>
         )}
         {o.connectivity && <ConnectivityPanel runId={run.id} check={o.connectivity} />}
-        {!run.pack && (
+        {(!run.pack ||
+          o.phases.some((phase) => phase.steps?.some((step) => (step.attempt ?? 0) > 1))) && (
           <section className={styles.panel}>
             <Stack direction="column" gap={2}>
               <SectionTitle

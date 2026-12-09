@@ -88,8 +88,6 @@ route('POST', '/api/v1/tenants', ({ store, body }) => {
     tests: [],
     runs: [],
     runLive: {},
-    suites: [],
-    suiteRuns: [],
     schedules: [],
     shares: [],
     audit: [],

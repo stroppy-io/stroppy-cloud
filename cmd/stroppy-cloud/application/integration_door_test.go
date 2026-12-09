@@ -206,6 +206,9 @@ func (f *fakeGraphene) lookup(ns, id string) (*doorRun, bool) {
 // childScenario picks a suite cell's scenario by its run spec.
 func (f *fakeGraphene) childScenario(runID string, rs spec.Run) simScenario {
 	raw, _ := json.Marshal(rs) //nolint:errcheck // spec type
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
 	return f.scenarioOf(runID, raw)
 }
 
@@ -419,19 +422,28 @@ func (f *fakeGraphene) cancel(r *doorRun) error {
 // t are cancelled with it — Graphene cascades a run's cleanup to the runs
 // it owns.
 func (f *fakeGraphene) cancelAt(r *doorRun, t time.Time) error {
-	offset := t.Sub(r.rec.Start)
-	if offset >= r.rec.Duration {
+	original := r.rec
+	offset := t.Sub(original.Start)
+	if offset >= original.Duration {
 		return nil
 	}
 	offset = max(offset, time.Millisecond)
-	sc := r.rec.Scenario
+	sc := original.Scenario
 	sc.Hold = ""
-	rec, err := simulate(r.id, r.pipeline, r.params, r.rec.Start, sc, offset, f.childScenario, simRegistry{})
+	// The package workflow fetches its closure from the server during replay.
+	rec, err := func() (*simRecord, error) {
+		f.mu.Unlock()
+		defer f.mu.Lock()
+		return simulate(r.id, r.pipeline, r.params, original.Start, sc, offset, f.childScenario, f.simRegistry(r.namespace))
+	}()
+	if r.rec != original || f.finished(r) {
+		return nil
+	}
 	if err != nil {
 		return err
 	}
-	for i := 0; i < len(r.rec.Events) && i < len(rec.Events) && r.rec.Events[i].At < offset; i++ {
-		rec.Events[i] = r.rec.Events[i]
+	for i := 0; i < len(original.Events) && i < len(rec.Events) && original.Events[i].At < offset; i++ {
+		rec.Events[i] = original.Events[i]
 	}
 	f.install(r, rec, r.wall0)
 	for _, ch := range rec.Children {
@@ -779,8 +791,9 @@ func (f *fakeGraphene) Get(_ context.Context, req *connect.Request[managementv1.
 		}
 		return connect.NewResponse(&managementv1.GetResponse{Resource: f.runNode(r)}), nil
 	}
-	if name == "stand/"+graphene.PipelineRun {
-		return connect.NewResponse(&managementv1.GetResponse{Resource: f.standRecord(ns)}), nil
+	switch name {
+	case "stand/" + workflows.RunPipelineID, "stand/" + workflows.PackRunPipelineID:
+		return connect.NewResponse(&managementv1.GetResponse{Resource: f.standRecord(ns, name)}), nil
 	}
 	lr, ok := f.resourcesAt(ns, true)[name]
 	if !ok {
@@ -815,12 +828,11 @@ func (f *fakeGraphene) GetMany(_ context.Context, req *connect.Request[managemen
 	return connect.NewResponse(out), nil
 }
 
-// standRecord is the stand of stroppy-run: what it holds, for whom, until
-// when (standflow.State).
-func (f *fakeGraphene) standRecord(ns string) *managementv1.Resource {
+// standRecord describes the pipeline stand and only the resources it holds.
+func (f *fakeGraphene) standRecord(ns, standRef string) *managementv1.Resource {
 	holdings := map[string]any{}
 	for name, lr := range f.resourcesAt(ns, false) {
-		if !strings.HasPrefix(lr.owner, "stand/") {
+		if lr.owner != standRef {
 			continue
 		}
 		// The stand records who handed the holding over (ToStand's From).
@@ -839,7 +851,7 @@ func (f *fakeGraphene) standRecord(ns string) *managementv1.Resource {
 		holdings[name] = h
 	}
 	state, _ := json.Marshal(map[string]any{"holdings": holdings}) //nolint:errcheck // plain map
-	return &managementv1.Resource{Ref: "stand/" + graphene.PipelineRun, Kind: "stand", Phase: "ready", Owner: "pipeline/" + graphene.PipelineRun, State: state}
+	return &managementv1.Resource{Ref: standRef, Kind: "stand", Phase: "ready", Owner: "pipeline/" + strings.TrimPrefix(standRef, "stand/"), State: state}
 }
 
 func (f *fakeGraphene) Download(_ context.Context, req *connect.Request[managementv1.DownloadRequest], stream *connect.ServerStream[managementv1.DownloadChunk]) error {

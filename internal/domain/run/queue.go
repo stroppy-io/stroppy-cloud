@@ -29,8 +29,8 @@ import (
 // quota's whole limit) is refused at launch.
 
 // WithQueue gives the queue what it checks besides quotas.
-func (s *Service) WithQueue(pipelines PipelineReadiness, suites SuiteConcurrency, log *xlog.Logger) {
-	s.pipelines, s.suites, s.log = pipelines, suites, log
+func (s *Service) WithQueue(pipelines PipelineReadiness, log *xlog.Logger) {
+	s.pipelines, s.log = pipelines, log
 }
 
 // Nudge asks the queue loop for a pass now (a run finished, a tenant got
@@ -173,7 +173,7 @@ func (s *Service) admitTenant(ctx context.Context, tenantID uuid.UUID, queued []
 	for _, r := range admitted {
 		now := time.Now().UTC()
 		r.AdmittedAt = &now
-		if _, err := s.Start(ctx, r); err != nil {
+		if _, err := s.start(ctx, &r); err != nil {
 			s.warn("queue: start", err)
 		}
 	}
@@ -239,10 +239,6 @@ func (s *Service) decideWithImage(
 		return decisionOut, nil
 	}
 
-	cells, err := s.repo.LiveCells(ctx, tenantID)
-	if err != nil {
-		return decisionOut, err
-	}
 	starting, err := s.repo.Starting(ctx, tenantID)
 	if err != nil {
 		return decisionOut, err
@@ -260,12 +256,9 @@ func (s *Service) decideWithImage(
 	}
 
 	room := queueRoom{
-		cells: cells, concurrency: map[uuid.UUID]int{}, pools: map[uuid.UUID]*subnetPool{},
-		held: held, quotas: quotas,
+		pools: map[uuid.UUID]*subnetPool{},
+		held:  held, quotas: quotas,
 	}
-
-	// The suite runs whose next waiting cell already keeps its room.
-	reservedSuites := map[uuid.UUID]bool{}
 
 	for i := range queued {
 		row := &queued[i]
@@ -284,11 +277,8 @@ func (s *Service) decideWithImage(
 		}
 		// A scheduled run that waits keeps its machines reserved in its
 		// profile: the runs behind it start only in the room left after it,
-		// so a long manual run cannot take the quota while the scheduled
-		// one waits for its suite slot. A suite run keeps room for its next
-		// cell only: the cells after it start one by one, each in the room
-		// the one before frees.
-		room.reserveSchedule(row, decisionOut.admit[i], decisionOut.waits[i].WaitingFor, reservedSuites)
+		// so a long manual run cannot take the quota while the scheduled one waits.
+		room.reserveSchedule(row, decisionOut.admit[i], decisionOut.waits[i].WaitingFor)
 	}
 
 	return decisionOut, nil
@@ -315,25 +305,15 @@ func (s *Service) queueWait(ctx context.Context, tenantID uuid.UUID, namespace s
 }
 
 type queueRoom struct {
-	cells       map[uuid.UUID]int
-	concurrency map[uuid.UUID]int
-	pools       map[uuid.UUID]*subnetPool
-	held        map[uuid.UUID][]pipelinespec.Run
-	quotas      map[uuid.UUID]quotaRead
+	pools  map[uuid.UUID]*subnetPool
+	held   map[uuid.UUID][]pipelinespec.Run
+	quotas map[uuid.UUID]quotaRead
 }
 
-func (room *queueRoom) reserveSchedule(row *Run, admitted bool, waiting WaitReason, reservedSuites map[uuid.UUID]bool) {
+func (room *queueRoom) reserveSchedule(row *Run, admitted bool, waiting WaitReason) {
 	reserved, ok := scheduledReservation(*row, admitted, waiting)
 	if !ok {
 		return
-	}
-
-	if row.SuiteRunID != nil {
-		if reservedSuites[*row.SuiteRunID] {
-			return
-		}
-
-		reservedSuites[*row.SuiteRunID] = true
 	}
 
 	profileID := row.Snapshot.ProviderProfile.ID
@@ -343,11 +323,6 @@ func (room *queueRoom) reserveSchedule(row *Run, admitted bool, waiting WaitReas
 func (s *Service) decideOne(
 	ctx context.Context, tenantID uuid.UUID, row *Run, room *queueRoom, packReady bool,
 ) (Queue, json.RawMessage, error) {
-	wait, err := s.suiteSlot(ctx, row.SuiteRunID, room)
-	if err != nil || wait.WaitingFor != "" {
-		return wait, nil, err
-	}
-
 	isPack := row.Snapshot.Pack != nil
 	if isPack && !packReady {
 		return Queue{WaitingFor: WaitPipelines}, nil, nil
@@ -387,35 +362,7 @@ func (s *Service) decideOne(
 		room.held[profileID] = append(room.held[profileID], demand)
 	}
 
-	if row.SuiteRunID != nil {
-		room.cells[*row.SuiteRunID]++
-	}
-
 	return Queue{}, rewritten, nil
-}
-
-func (s *Service) suiteSlot(ctx context.Context, suiteID *uuid.UUID, room *queueRoom) (Queue, error) {
-	if suiteID == nil || s.suites == nil {
-		return Queue{}, nil
-	}
-
-	limit, found := room.concurrency[*suiteID]
-	if !found {
-		var err error
-
-		limit, err = s.suites.SuiteConcurrency(ctx, *suiteID)
-		if err != nil {
-			return Queue{}, err
-		}
-
-		room.concurrency[*suiteID] = limit
-	}
-
-	if live := room.cells[*suiteID]; limit > 0 && live >= limit {
-		return Queue{WaitingFor: WaitSuiteSlot, Live: live, Limit: limit}, nil
-	}
-
-	return Queue{}, nil
 }
 
 func (room *queueRoom) quotaWait(profileID uuid.UUID, demand *pipelinespec.Run) Queue {
@@ -494,15 +441,15 @@ func profileWait(qr quotaRead) (reason WaitReason, detail string, waits bool) {
 }
 
 // scheduledReservation is the spec a run keeps reserved while it waits: a
-// scheduled run (one a schedule launched, a suite cell included) that did
-// not start for its suite slot, a quota or the subnets. A resumed run holds
+// scheduled run that did
+// not start for a quota or the subnets. A resumed run holds
 // nothing new.
 func scheduledReservation(r Run, admitted bool, waiting WaitReason) (pipelinespec.Run, bool) {
 	if r.ScheduleID == nil || admitted {
 		return pipelinespec.Run{}, false
 	}
 	switch waiting {
-	case WaitSuiteSlot, WaitQuota, WaitSubnets:
+	case WaitQuota, WaitSubnets:
 	case WaitPipelines, WaitQuotaUnknown, WaitProvider, WaitSuspended, WaitStandLeased:
 		// Nothing of the tenant starts on these, so there is nothing to keep.
 		return pipelinespec.Run{}, false

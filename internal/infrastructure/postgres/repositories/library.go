@@ -55,14 +55,6 @@ func entityOf(id, tenantID uuid.UUID, name, description string, tags json.RawMes
 	return e
 }
 
-func listWindow(q library.ListQuery) (limit, offset int64) {
-	l := q.Limit
-	if l <= 0 || l > 200 {
-		l = 50
-	}
-	return int64(l), int64(q.Offset)
-}
-
 // --- databases --------------------------------------------------------------
 
 // shapeJSON stores a topology shape; it always marshals.
@@ -88,25 +80,6 @@ func (r *LibraryRepo) InsertDatabase(ctx context.Context, d library.Database) er
 	return nil
 }
 
-func (r *LibraryRepo) DatabasesWithoutTopology(ctx context.Context, limit int) ([]uuid.UUID, error) {
-	rows, err := r.q.DatabasesWithoutTopology(ctx, int64(limit))
-	if err != nil {
-		return nil, infraf("database: without topology: %v", err)
-	}
-	out := make([]uuid.UUID, 0, len(rows))
-	for _, row := range rows {
-		out = append(out, row.ID)
-	}
-	return out, nil
-}
-
-func (r *LibraryRepo) SetDatabaseTopology(ctx context.Context, id uuid.UUID, s topology.Shape) error {
-	if err := r.q.SetDatabaseTopology(ctx, db.SetDatabaseTopologyParams{Topology: shapeJSON(s), ID: id}); err != nil {
-		return infraf("database: set topology: %v", err)
-	}
-	return nil
-}
-
 func (r *LibraryRepo) DatabaseByID(ctx context.Context, id uuid.UUID) (library.Database, error) {
 	row, err := r.q.DatabaseByID(ctx, id)
 	if err != nil {
@@ -116,79 +89,6 @@ func (r *LibraryRepo) DatabaseByID(ctx context.Context, id uuid.UUID) (library.D
 		return library.Database{}, infraf("database: by id: %v", err)
 	}
 	return databaseOf(row), nil
-}
-
-func (r *LibraryRepo) Databases(ctx context.Context, tenantID uuid.UUID, q library.ListQuery) ([]library.Database, error) {
-	lim, off := listWindow(q)
-	rows, err := r.q.DatabasesOfTenant(ctx, db.DatabasesOfTenantParams{
-		TenantID: tenantID, Search: q.Search, AuthorID: q.AuthorID, Kinds: q.Kinds, Tags: tagsFilter(q.Tags),
-		SortKey: q.Sort, Desc: q.Desc, Lim: lim, Off: off,
-	})
-	if err != nil {
-		return nil, infraf("database: list: %v", err)
-	}
-	out := make([]library.Database, 0, len(rows))
-	for _, row := range rows {
-		out = append(out, databaseOf(db.DatabaseByIDRow(row)))
-	}
-	return out, nil
-}
-
-func (r *LibraryRepo) UpdateDatabase(ctx context.Context, id uuid.UUID, p library.EntityPatch, spec *library.DatabaseSpec) error {
-	params := db.UpdateDatabaseParams{ID: id, Name: p.Name, Description: p.Description, Tags: tagsFilter(p.Tags)}
-	if p.Tags != nil {
-		params.Tags = tagsJSON(p.Tags)
-	}
-	if spec != nil {
-		params.Version, params.Image = &spec.Version, &spec.Image
-		params.Params = orEmpty(spec.Params)
-		params.Runtime = orEmpty(spec.Runtime)
-		configs, _ := json.Marshal(spec.Configs) //nolint:errcheck // map always marshals
-		params.Configs = orEmpty(configs)
-		params.Topology = shapeJSON(spec.Topology)
-	}
-	n, err := r.q.UpdateDatabase(ctx, params)
-	if err != nil {
-		if isUnique(err) {
-			return errs.Conflict("a database with this name exists").Because("a_database_with_this_name_exists")
-		}
-		return infraf("database: update: %v", err)
-	}
-	if n == 0 {
-		return errs.NotFound("database")
-	}
-	return nil
-}
-
-func (r *LibraryRepo) DeleteDatabase(ctx context.Context, id uuid.UUID) error {
-	n, err := r.q.SoftDeleteDatabase(ctx, id)
-	if err != nil {
-		return infraf("database: delete: %v", err)
-	}
-	if n == 0 {
-		return errs.NotFound("database")
-	}
-	return nil
-}
-
-func (r *LibraryRepo) TestsUsingDatabase(ctx context.Context, id uuid.UUID) ([]library.Usage, error) {
-	rows, err := r.q.TestsUsingDatabase(ctx, &id)
-	if err != nil {
-		return nil, infraf("database: usages: %v", err)
-	}
-	out := make([]library.Usage, 0, len(rows))
-	for _, row := range rows {
-		out = append(out, library.Usage{Kind: "test", ID: row.ID, Name: row.Name})
-	}
-	return out, nil
-}
-
-func (r *LibraryRepo) InlineDatabase(ctx context.Context, id uuid.UUID, spec library.DatabaseSpec) error {
-	raw, _ := json.Marshal(spec) //nolint:errcheck // struct
-	if _, err := r.q.InlineDatabaseIntoTests(ctx, db.InlineDatabaseIntoTestsParams{DatabaseID: &id, Spec: raw}); err != nil {
-		return infraf("database: inline: %v", err)
-	}
-	return nil
 }
 
 func databaseOf(row db.DatabaseByIDRow) library.Database {
@@ -230,75 +130,6 @@ func (r *LibraryRepo) WorkloadByID(ctx context.Context, id uuid.UUID) (library.W
 		return library.Workload{}, infraf("workload: by id: %v", err)
 	}
 	return workloadOf(row), nil
-}
-
-func (r *LibraryRepo) Workloads(ctx context.Context, tenantID uuid.UUID, q library.ListQuery) ([]library.Workload, error) {
-	lim, off := listWindow(q)
-	rows, err := r.q.WorkloadsOfTenant(ctx, db.WorkloadsOfTenantParams{
-		TenantID: tenantID, Search: q.Search, AuthorID: q.AuthorID, Protocols: q.Protocols, Versions: q.Versions, Script: q.Script,
-		Tags: tagsFilter(q.Tags), SortKey: q.Sort, Desc: q.Desc, Lim: lim, Off: off,
-	})
-	if err != nil {
-		return nil, infraf("workload: list: %v", err)
-	}
-	out := make([]library.Workload, 0, len(rows))
-	for _, row := range rows {
-		out = append(out, workloadOf(db.WorkloadByIDRow(row)))
-	}
-	return out, nil
-}
-
-func (r *LibraryRepo) UpdateWorkload(ctx context.Context, id uuid.UUID, p library.EntityPatch, spec *library.WorkloadSpec, baked json.RawMessage) error {
-	params := db.UpdateWorkloadParams{ID: id, Name: p.Name, Description: p.Description}
-	if p.Tags != nil {
-		params.Tags = tagsJSON(p.Tags)
-	}
-	if spec != nil {
-		proto := string(spec.Protocol)
-		params.StroppyVersion, params.Protocol, params.Spec = &spec.StroppyVersion, &proto, orEmpty(baked)
-	}
-	n, err := r.q.UpdateWorkload(ctx, params)
-	if err != nil {
-		if isUnique(err) {
-			return errs.Conflict("a workload with this name exists").Because("a_workload_with_this_name_exists")
-		}
-		return infraf("workload: update: %v", err)
-	}
-	if n == 0 {
-		return errs.NotFound("workload")
-	}
-	return nil
-}
-
-func (r *LibraryRepo) DeleteWorkload(ctx context.Context, id uuid.UUID) error {
-	n, err := r.q.SoftDeleteWorkload(ctx, id)
-	if err != nil {
-		return infraf("workload: delete: %v", err)
-	}
-	if n == 0 {
-		return errs.NotFound("workload")
-	}
-	return nil
-}
-
-func (r *LibraryRepo) TestsUsingWorkload(ctx context.Context, id uuid.UUID) ([]library.Usage, error) {
-	rows, err := r.q.TestsUsingWorkload(ctx, &id)
-	if err != nil {
-		return nil, infraf("workload: usages: %v", err)
-	}
-	out := make([]library.Usage, 0, len(rows))
-	for _, row := range rows {
-		out = append(out, library.Usage{Kind: "test", ID: row.ID, Name: row.Name})
-	}
-	return out, nil
-}
-
-func (r *LibraryRepo) InlineWorkload(ctx context.Context, id uuid.UUID, spec library.WorkloadSpec) error {
-	raw, _ := json.Marshal(spec) //nolint:errcheck // struct
-	if _, err := r.q.InlineWorkloadIntoTests(ctx, db.InlineWorkloadIntoTestsParams{WorkloadID: &id, Spec: raw}); err != nil {
-		return infraf("workload: inline: %v", err)
-	}
-	return nil
 }
 
 // workloadOf rebuilds the split spec from the stored baked value.
@@ -376,22 +207,6 @@ func (r *LibraryRepo) TestByID(ctx context.Context, id uuid.UUID) (library.Test,
 	return testOf(row), nil
 }
 
-func (r *LibraryRepo) Tests(ctx context.Context, tenantID uuid.UUID, q library.ListQuery) ([]library.Test, error) {
-	lim, off := listWindow(q)
-	rows, err := r.q.TestsOfTenant(ctx, db.TestsOfTenantParams{
-		TenantID: tenantID, Search: q.Search, AuthorID: q.AuthorID, Statuses: q.Statuses, Tags: tagsFilter(q.Tags),
-		SortKey: q.Sort, Desc: q.Desc, Lim: lim, Off: off,
-	})
-	if err != nil {
-		return nil, infraf("test: list: %v", err)
-	}
-	out := make([]library.Test, 0, len(rows))
-	for _, row := range rows {
-		out = append(out, testOf(db.TestByIDRow(row)))
-	}
-	return out, nil
-}
-
 func (r *LibraryRepo) UpdateTest(ctx context.Context, t library.Test, p library.TestPatch) error {
 	params := db.UpdateTestParams{
 		ID: t.ID, Name: p.Name, Description: p.Description, Status: string(t.Status), ValidatedAt: t.ValidatedAt,
@@ -426,17 +241,6 @@ func (r *LibraryRepo) UpdateTest(ctx context.Context, t library.Test, p library.
 func (r *LibraryRepo) SetTestStatus(ctx context.Context, id uuid.UUID, status library.TestStatus, validatedAt *time.Time) error {
 	if err := r.q.SetTestStatus(ctx, db.SetTestStatusParams{ID: id, Status: string(status), ValidatedAt: validatedAt}); err != nil {
 		return infraf("test: set status: %v", err)
-	}
-	return nil
-}
-
-func (r *LibraryRepo) DeleteTest(ctx context.Context, id uuid.UUID) error {
-	n, err := r.q.SoftDeleteTest(ctx, id)
-	if err != nil {
-		return infraf("test: delete: %v", err)
-	}
-	if n == 0 {
-		return errs.NotFound("test")
 	}
 	return nil
 }

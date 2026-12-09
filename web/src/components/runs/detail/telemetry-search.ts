@@ -1,4 +1,4 @@
-import { REFRESH_INTERVALS } from '@helpers/time-range'
+import { REFRESH_VALUES } from '@helpers/time-range'
 import { z } from 'zod'
 
 // URL keys shared by the Logs / Metrics / Events tabs: the time window (raw Grafana form) and the
@@ -8,7 +8,7 @@ export const TELEMETRY_SEARCH_KEYS = ['from', 'to', 'refresh'] as const
 export const telemetrySearchSchema = z.object({
   from: z.string().optional().catch(undefined),
   to: z.string().optional().catch(undefined),
-  refresh: z.enum(REFRESH_INTERVALS).optional().catch(undefined),
+  refresh: z.enum(REFRESH_VALUES).optional().catch(undefined),
 })
 export type TelemetrySearch = z.infer<typeof telemetrySearchSchema>
 

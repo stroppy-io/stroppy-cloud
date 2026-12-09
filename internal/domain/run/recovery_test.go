@@ -12,6 +12,8 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/gopherex/xlog"
+
+	"github.com/stroppy-io/stroppy-cloud/pipelines/spec"
 )
 
 var errOutage = errors.New("injected outage")
@@ -110,7 +112,9 @@ func (g *recoveryGraphene) RunClose(context.Context, string) (json.RawMessage, s
 
 func (g *recoveryGraphene) CancelRun(context.Context, string) error { g.cancels++; return g.cancelErr }
 
-func (g *recoveryGraphene) Holdings(context.Context, string) ([]Holding, error) { return g.held, nil }
+func (g *recoveryGraphene) Holdings(context.Context, string, string) ([]Holding, error) {
+	return g.held, nil
+}
 
 func recoveryFixture() (*recoveryRepo, *recoveryGraphene, *Projector) {
 	now := time.Now().UTC()
@@ -122,10 +126,27 @@ func recoveryFixture() (*recoveryRepo, *recoveryGraphene, *Projector) {
 	return repo, g, p
 }
 
+func (g *recoveryGraphene) PackPipelineImage(context.Context) (string, error)   { return "fixture", nil }
+func (g *recoveryGraphene) HasRunSecret(context.Context, string) (bool, error)  { return true, nil }
+func (g *recoveryGraphene) DeleteSecret(context.Context, string) error          { return nil }
+func (g *recoveryGraphene) Record(context.Context, *Run, spec.PackResult) error { return nil }
+
+func (g *recoveryGraphene) StartPackRun(ctx context.Context, id, image string, params any, labels map[string]string) error {
+	return g.StartRun(ctx, id, image, params, labels)
+}
+
+func packRecoveryFixture() (*recoveryRepo, *recoveryGraphene, *Projector) {
+	repo, g, p := recoveryFixture()
+	repo.r.Snapshot.Pack = &PackSnapshot{}
+	p.WithPackAdmission(&PackAdmission{pipeline: g, results: g})
+
+	return repo, g, p
+}
+
 func TestRecoveryResultBeforeTerminal(t *testing.T) {
 	for _, fault := range []string{"rpc", "database"} {
 		t.Run(fault, func(t *testing.T) {
-			repo, g, p := recoveryFixture()
+			repo, g, p := packRecoveryFixture()
 			if fault == "rpc" {
 				g.closeErr = errOutage
 			} else {
@@ -149,7 +170,7 @@ func TestRecoveryResultBeforeTerminal(t *testing.T) {
 }
 
 func TestRecoverySubmissionSameIdentity(t *testing.T) {
-	repo, g, p := recoveryFixture()
+	repo, g, p := packRecoveryFixture()
 	g.startErr = errOutage
 	p.follow(context.Background(), Live{ID: repo.r.ID})
 	if repo.r.Status != StatusPending {
@@ -162,18 +183,20 @@ func TestRecoverySubmissionSameIdentity(t *testing.T) {
 	}
 }
 
-func TestRecoverySubmitsAdmittedSuiteCell(t *testing.T) {
+func TestRecoveryDoesNotSubmitAnArchivedRun(t *testing.T) {
+	t.Parallel()
+
 	repo, g, p := recoveryFixture()
 	id := uuid.New()
 	repo.r.SuiteRunID, repo.r.GrapheneRunID = &id, id.String()+"-a"
 	p.follow(context.Background(), Live{ID: repo.r.ID})
-	if g.starts != 1 || g.ids[0] != id.String()+"-a" || repo.r.Status != StatusCompleted {
-		t.Fatal("an admitted suite cell is a run like any other: the projector submits it under its Graphene id")
+	if g.starts != 0 || repo.r.Status != StatusCompleted {
+		t.Fatal("the projector must observe an existing execution without submitting an archived run")
 	}
 }
 
 func TestRecoveryLeavesQueuedRunToTheQueue(t *testing.T) {
-	repo, g, p := recoveryFixture()
+	repo, g, p := packRecoveryFixture()
 	repo.r.AdmittedAt = nil
 	p.follow(context.Background(), Live{ID: repo.r.ID})
 	if g.starts != 0 || repo.r.Status != StatusPending {
@@ -217,7 +240,7 @@ func TestRecoveryKeepUsesRemoteDeadline(t *testing.T) {
 }
 
 func TestRecoveryOldMissingIdentityIsNotRelaunched(t *testing.T) {
-	repo, g, p := recoveryFixture()
+	repo, g, p := packRecoveryFixture()
 	long := time.Now().Add(-48 * time.Hour)
 	repo.r.CreatedAt, repo.r.AdmittedAt = long, &long
 	g.statusErr = ErrRemoteNotFound
@@ -228,7 +251,7 @@ func TestRecoveryOldMissingIdentityIsNotRelaunched(t *testing.T) {
 }
 
 func TestRecoveryLongQueuedRunStartsOnAdmission(t *testing.T) {
-	repo, g, p := recoveryFixture()
+	repo, g, p := packRecoveryFixture()
 	repo.r.CreatedAt = time.Now().Add(-48 * time.Hour)
 	g.statusErr = ErrRemoteNotFound
 	p.follow(context.Background(), Live{ID: repo.r.ID})
@@ -244,7 +267,7 @@ func TestSubmitSendsCanonicalParams(t *testing.T) {
 	t.Parallel()
 	g := &recoveryGraphene{}
 	for _, spec := range []string{`{"b":18446744073709551615,"a":{"y":100,"x":"<x>"}}`, `{ "a": {"x": "\u003cx>", "y": 100}, "b": 18446744073709551615 }`} {
-		if err := Submit(context.Background(), g, time.Time{}, "r", "stroppy-run", json.RawMessage(spec), nil); err != nil {
+		if err := Submit(context.Background(), g, time.Time{}, "r", "fixture", json.RawMessage(spec), nil); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -261,7 +284,7 @@ func TestSubmitSendsCanonicalParams(t *testing.T) {
 // (stroppy-cloud lost a completed TPC-DS run this way).
 func TestRecoverySubmissionConflictFollowsTheRun(t *testing.T) {
 	t.Parallel()
-	repo, g, p := recoveryFixture()
+	repo, g, p := packRecoveryFixture()
 	g.startErr = ErrStartConflict
 	p.follow(context.Background(), Live{ID: repo.r.ID})
 	if repo.r.Status != StatusCompleted || string(repo.r.Result) != string(g.raw) {

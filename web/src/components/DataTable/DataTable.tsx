@@ -16,11 +16,20 @@ import {
   useTable,
 } from '@tanstack/react-table'
 import { useVirtualizer } from '@tanstack/react-virtual'
-import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  type ComponentProps,
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import { useTranslation } from 'react-i18next'
 import { ColumnHeader, type SortDir, type SortOption } from './ColumnHeader'
 import { OverlayContext, type OverlayRegistry } from './overlay'
 import { DENSITY_PAD, DENSITY_ROW, type Density, DensityContext } from './prefs'
+import { RowActionsMenu } from './RowActionsMenu'
 import type { ColumnFilter } from './types'
 
 // List table (web/docs/tables-guide.md; conventions in web/AGENTS.md §17). Columns are built
@@ -55,6 +64,8 @@ export type DataTableColumn<T extends RowData> = ColumnDef<typeof features, T, u
   hideable?: boolean
   // Icon-only column (status, trigger, favorite, actions): minimal horizontal padding.
   tight?: boolean
+  // Menu props, not a cell component: the trigger must outlive column recalculation.
+  rowMenu?: (row: T) => ComponentProps<typeof RowActionsMenu>
   // Off until the viewer turns it on in the column settings.
   defaultHidden?: boolean
 }
@@ -522,7 +533,11 @@ export function DataTable<T extends RowData>(props: DataTableProps<T>) {
                     style={pinStyle(ci)}
                     data-sticky={pinned.offsets.get(ci)?.side}
                   >
-                    {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                    {def.rowMenu ? (
+                      <RowActionsMenu {...def.rowMenu(row.original)} />
+                    ) : (
+                      flexRender(cell.column.columnDef.cell, cell.getContext())
+                    )}
                   </td>
                 )
               })}

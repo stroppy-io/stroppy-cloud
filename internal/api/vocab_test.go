@@ -15,6 +15,7 @@ import (
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/examples"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/observe"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/run"
+	"github.com/stroppy-io/stroppy-cloud/internal/domain/share"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/stands"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/topology"
 	"github.com/stroppy-io/stroppy-cloud/internal/oas"
@@ -53,12 +54,13 @@ func TestVocabulariesMatchTheContract(t *testing.T) {
 		contract []string
 	}{
 		{"DatabaseKind", kinds, values(oas.DatabaseKind("").AllValues())},
+		{"ShareTargetKind", strs(share.Kinds()), values(oas.ShareTargetKind("").AllValues())},
 		{"TopologyRole", topology.Roles, values(oas.TopologyRole("").AllValues())},
 		{"TopologyMode", topology.Modes, values(oas.TopologyMode("").AllValues())},
-		{"RequirementReason", topology.RequirementReasons, values(oas.RequirementReason("").AllValues())},
 		{"RunEventKind", run.EventKinds, values(oas.RunEventKind("").AllValues())},
 		{"RunWaitReason", waits, values(oas.RunWaitReason("").AllValues())},
 		{"RunStageKind", run.StageKinds, values(oas.RunStageKind("").AllValues())},
+		{"Trigger", strs([]run.Trigger{run.TriggerManual, run.TriggerSuite, run.TriggerMatrix, run.TriggerAPI, run.TriggerSchedule}), values(oas.Trigger("").AllValues())},
 		{"ConnectivityOutcome", run.ConnectivityOutcomes, values(oas.ConnectivityOutcome("").AllValues())},
 		{"AuditAction", audit.Actions, values(oas.AuditAction("").AllValues())},
 		{"AuditTargetKind", audit.TargetKinds, values(oas.AuditTargetKind("").AllValues())},
@@ -70,7 +72,7 @@ func TestVocabulariesMatchTheContract(t *testing.T) {
 		{"TuningMode", run.TuningModes, values(oas.TuningMode("").AllValues())},
 		{"CommitDurability", run.CommitDurabilities, values(oas.CommitDurability("").AllValues())},
 		{"MetricOrigin", strs(observe.MetricOrigins), values(oas.MetricOrigin("").AllValues())},
-		{"MetricKind", strs(observe.MetricKinds), values(oas.MetricKind("").AllValues())},
+		{"MetricKind", strs(observe.MetricKinds()), values(oas.MetricKind("").AllValues())},
 		{"ErrorReason", errorReasons(t), values(oas.ErrorReason("").AllValues())},
 		{"PackCheckCode", check.Codes(), values(oas.PackCheckCode("").AllValues())},
 		{"StandOrigin", strs(stands.Origins()), values(oas.StandOrigin("").AllValues())},

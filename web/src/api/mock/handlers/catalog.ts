@@ -48,14 +48,9 @@ export function findSchema(ref: string): (typeof schemas)[number] | undefined {
   return candidates.sort((a, b) => Number.parseFloat(b.version) - Number.parseFloat(a.version))[0]
 }
 
-route('GET', '/api/v1/catalog/databases', ({ store }) => ({
-  json: { data: store.catalog.databases },
-}))
 route('GET', '/api/v1/catalog/providers', ({ store }) => ({
   json: { data: store.catalog.providers },
 }))
-route('GET', '/api/v1/catalog/stroppy', ({ store }) => ({ json: store.catalog.stroppy }))
-route('GET', '/api/v1/catalog/metrics', ({ store }) => ({ json: { data: store.catalog.metrics } }))
 
 route('GET', '/api/v1/catalog/examples', ({ store, query }) => {
   const db = query.get('db_kind')

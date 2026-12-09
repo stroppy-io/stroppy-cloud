@@ -49,6 +49,41 @@ func TestPackStepProjectionKeepsRepeatedWindows(t *testing.T) {
 	}
 }
 
+func TestProjectionKeepsObservedAttemptOnCompletion(t *testing.T) {
+	t.Parallel()
+
+	st := run.NewState(nil, nil)
+	st.Apply(run.StatusRunning, note(1, "phase.started", map[string]any{"phase": "workload"}))
+	st.Apply(run.StatusRunning, run.RawEvent{
+		ID: 2, At: time.Unix(2, 0), Kind: "activity-scheduled", Subject: "qa.activity.retry", ActivityID: "5",
+	})
+	started := st.Apply(run.StatusRunning, run.RawEvent{
+		ID: 3, At: time.Unix(3, 0), Kind: "activity-started", Subject: "qa.activity.retry", ActivityID: "5",
+		Attempt: 2, Error: "intentional first-attempt failure",
+	})
+	if started.Timeline == nil || started.Timeline.Attempt != 2 || started.Timeline.Error != "intentional first-attempt failure" {
+		t.Fatalf("retry event: %+v", started.Timeline)
+	}
+
+	st.Apply(run.StatusRunning, run.RawEvent{
+		ID: 4, At: time.Unix(4, 0), Kind: "activity-completed", Subject: "qa.activity.retry", ActivityID: "5",
+	})
+
+	for _, phase := range st.Phases {
+		if phase.ID != run.PhaseWorkload {
+			continue
+		}
+
+		if len(phase.Steps) != 1 || phase.Steps[0].Attempt != 2 || phase.Steps[0].Status != "completed" {
+			t.Fatalf("workload activities: %+v", phase.Steps)
+		}
+
+		return
+	}
+
+	t.Fatal("no workload phase")
+}
+
 func TestProjectionHappyPath(t *testing.T) {
 	st := run.NewState([]run.MachineSnapshot{{Name: "db-1", Role: "db"}, {Name: "runner-1", Role: "runner"}}, []string{"main"})
 	status := run.StatusPending
@@ -112,6 +147,33 @@ func TestProjectionFailureSettlesPhases(t *testing.T) {
 	}
 	if st.Segments[0].Status != "failed" || st.Segments[1].Status != "skipped" {
 		t.Fatalf("segments %+v", st.Segments)
+	}
+}
+
+func TestPackStepClockExcludesPausedTime(t *testing.T) {
+	t.Parallel()
+
+	var st run.State
+	st.Apply(run.StatusRunning, note(1, "step.started", map[string]any{"key": "measure"}))
+	st.Apply(run.StatusRunning, note(3, "run.paused", map[string]any{"step": "measure"}))
+	st.Apply(run.StatusRunning, note(4, "run.paused", map[string]any{"step": "measure"}))
+	paused, ok := st.CurrentPackStep()
+	if !ok || !paused.ActiveSince.Equal(time.Unix(1, 0)) || !paused.PausedAt.Equal(time.Unix(3, 0)) {
+		t.Fatalf("paused clock: %+v", paused)
+	}
+
+	st.Apply(run.StatusRunning, note(9, "run.continued", map[string]any{"step": "measure"}))
+	st.Apply(run.StatusRunning, note(10, "run.progress", map[string]any{"step": "measure", "ratio": 0.5}))
+	resumed, ok := st.CurrentPackStep()
+	if !ok || !resumed.ActiveSince.Equal(time.Unix(7, 0)) || !resumed.PausedAt.IsZero() {
+		t.Fatalf("resumed clock: %+v", resumed)
+	}
+
+	st.Apply(run.StatusRunning, note(11, "step.started", map[string]any{"key": "next"}))
+	st.Apply(run.StatusRunning, note(12, "run.paused", map[string]any{"step": "measure"}))
+	next, ok := st.CurrentPackStep()
+	if !ok || !next.ActiveSince.Equal(time.Unix(11, 0)) || !next.PausedAt.IsZero() {
+		t.Fatalf("new step clock: %+v", next)
 	}
 }
 

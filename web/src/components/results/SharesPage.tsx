@@ -1,3 +1,4 @@
+import { shareTargetKindValues } from '@api/enums'
 import { keys } from '@api/queries/keys'
 import { type ShareListQuery, shareMutations, shareQueries } from '@api/queries/results'
 import type { Share } from '@api/types'
@@ -30,11 +31,9 @@ import { useTranslation } from 'react-i18next'
 import { z } from 'zod'
 import { ShareEditDrawer } from './ShareEditDrawer'
 
-const SHARE_KINDS = ['run', 'suite_run', 'comparison'] as const
-
 export const sharesSearchSchema = z.object({
   q: z.string().optional().catch(undefined),
-  kind: z.enum(SHARE_KINDS).optional().catch(undefined),
+  kind: z.enum(shareTargetKindValues).optional().catch(undefined),
   active: z.enum(['true', 'false']).optional().catch(undefined),
   sort: z
     .enum(['title', 'target', 'scope', 'expires_at', 'views', 'created_at'])
@@ -266,7 +265,7 @@ export function SharesPage({
         ],
         filter: {
           kind: 'checklist',
-          options: SHARE_KINDS.map((k) => ({
+          options: shareTargetKindValues.map((k) => ({
             value: k,
             label: t(`results.shares.kind.${k}`),
             count: loaded.filter((r) => r.target.kind === k).length,
@@ -290,11 +289,11 @@ export function SharesPage({
               <AppLink to="/t/$slug/runs/$id" params={{ slug, id: tg.id }} plain>
                 {name}
               </AppLink>
-            ) : tg.kind === 'suite_run' ? (
-              <AppLink to="/t/$slug/suite-runs/$id" params={{ slug, id: tg.id }} plain>
+            ) : tg.kind === 'matrix_run' ? (
+              <AppLink to="/t/$slug/matrix-runs/$id" params={{ slug, id: tg.id }} plain>
                 {name}
               </AppLink>
-            ) : (
+            ) : tg.kind === 'comparison' ? (
               <AppLink
                 to="/t/$slug/compare"
                 params={{ slug }}
@@ -303,6 +302,8 @@ export function SharesPage({
               >
                 {name}
               </AppLink>
+            ) : (
+              name
             )
           return {
             title: s.title ?? t('results.shares.untitled'),

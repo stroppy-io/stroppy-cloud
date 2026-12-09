@@ -13,19 +13,28 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/provider"
+	"github.com/stroppy-io/stroppy-cloud/internal/domain/tenant"
 )
 
+func providerPackFixture(t *testing.T) (*e2e, tenant.Tenant, string, string) {
+	t.Helper()
+
+	e := packIntegrationServer(t)
+	owner := e.person("owner@provider.test", "Owner")
+	tn := e.tenant(owner, slug("provider"))
+	tok := e.token(owner, tn)
+	root := e.person("root@example.com", "Root")
+	e.member(tn, root, tenant.RoleAdmin)
+	publishSharedStd(t, e, e.token(root, tn))
+	publishFixturePack(t, e, tok, tn.Slug)
+
+	return e, tn, tok, e.yandexProfile(tok, tn.Slug)
+}
+
 func TestE2EProviderLifecycle(t *testing.T) {
-	e := e2eServer(t)
-	base, tok, testID, tn := runFixture(t, e)
-	var list struct {
-		Data []struct {
-			ID string `json:"id"`
-		} `json:"data"`
-	}
-	e.want(e.req(http.MethodGet, base+"/providers", nil, tok), http.StatusOK, &list)
-	require.Len(t, list.Data, 1)
-	id := list.Data[0].ID
+	e, tn, tok, id := providerPackFixture(t)
+	base := "/api/v1/t/" + tn.Slug
+	payload := map[string]any{"test": tn.Slug + "/x@0.1.0/x", "provider_profile_id": id}
 	path := base + "/providers/" + id
 	read := func() provider.Profile {
 		p, err := e.app.services.Providers.ByID(e.ctx, tn.ID, mustUUID(t, id))
@@ -64,9 +73,12 @@ func TestE2EProviderLifecycle(t *testing.T) {
 		require.Contains(t, current.SecretNames, provider.ActiveCredentials(old))
 	})
 	t.Run("active runs and kept stands protect the profile", func(t *testing.T) {
-		e.graphene.hold("segment.started")
-		var launched runView
-		e.want(e.req(http.MethodPost, base+"/tests/"+testID+":launch", nil, tok), http.StatusCreated, &launched)
+		var original, launched runView
+		e.want(e.req(http.MethodPost, base+"/runs", payload, tok), http.StatusCreated, &original)
+		requireRecoveredPackage(t, e, base, tok, original.ID)
+		e.graphene.hold("step.started")
+		e.want(e.req(http.MethodPost, base+"/runs/"+original.ID+":rerun",
+			map[string]string{"keep": "1h"}, tok), http.StatusCreated, &launched)
 		e.problem(e.req(http.MethodDelete, path, nil, tok), http.StatusConflict, "conflict")
 		e.problem(e.req(http.MethodPost, path+":verify", nil, tok), http.StatusConflict, "conflict")
 		e.problem(e.req(http.MethodPatch, path, map[string]any{"settings": map[string]any{"folder_id": "b1gfolder00000000000", "cloud_id": "b1gcloud000000000000", "zone": "ru-central1-a", "network": map[string]any{"kind": "create"}}}, tok), http.StatusConflict, "conflict")
@@ -88,7 +100,7 @@ func TestE2EProviderLifecycle(t *testing.T) {
 		require.Equal(t, provider.StatusDeleteFailed, read().Status)
 		_, exists := e.graphene.secret(tn.GrapheneNamespace, provider.CredentialsSecret(mustUUID(t, id)))
 		require.True(t, exists)
-		response := e.req(http.MethodPost, base+"/tests/"+testID+":launch", nil, tok)
+		response := e.req(http.MethodPost, base+"/runs", payload, tok)
 		require.NotEqual(t, http.StatusCreated, response.Status)
 		e.graphene.mu.Lock()
 		e.graphene.configDeleteFailure = ""
@@ -100,16 +112,10 @@ func TestE2EProviderLifecycle(t *testing.T) {
 }
 
 func TestE2ETenantProviderCleanup(t *testing.T) {
-	e := e2eServer(t)
-	base, tok, testID, tn := runFixture(t, e)
-	var profiles struct {
-		Data []struct {
-			ID string `json:"id"`
-		} `json:"data"`
-	}
-	e.want(e.req(http.MethodGet, base+"/providers", nil, tok), http.StatusOK, &profiles)
-	require.Len(t, profiles.Data, 1)
-	p, err := e.app.services.Providers.ByID(e.ctx, tn.ID, mustUUID(t, profiles.Data[0].ID))
+	e, tn, tok, id := providerPackFixture(t)
+	base := "/api/v1/t/" + tn.Slug
+	payload := map[string]any{"test": tn.Slug + "/x@0.1.0/x", "provider_profile_id": id}
+	p, err := e.app.services.Providers.ByID(e.ctx, tn.ID, mustUUID(t, id))
 	require.NoError(t, err)
 	tenantPath := "/api/v1/tenants/" + tn.Slug
 
@@ -120,7 +126,7 @@ func TestE2ETenantProviderCleanup(t *testing.T) {
 	require.True(t, e.graphene.hasNamespace(tn.GrapheneNamespace))
 	_, exists := e.graphene.secret(tn.GrapheneNamespace, provider.ActiveCredentials(p))
 	require.True(t, exists)
-	response := e.req(http.MethodPost, base+"/tests/"+testID+":launch", nil, tok)
+	response := e.req(http.MethodPost, base+"/runs", payload, tok)
 	require.NotEqual(t, http.StatusCreated, response.Status)
 
 	// Admission remains sealed even if an unrelated profile could be ready.

@@ -41,9 +41,10 @@ type LogQuery struct {
 	Limit      int
 	// Resolved by the service from the run: where its telemetry is and
 	// which agents/entities the role, machine and container filters mean.
-	Scope    Scope
-	Agents   []string
-	Entities []string
+	Scope        Scope
+	Agents       []string
+	Entities     []string
+	PhaseWindows []Window
 	// Origin is the instant the run's seqs count from; the store sets the
 	// seq of every line it answers (AssignSeqs).
 	Origin time.Time
@@ -163,6 +164,8 @@ func WindowOf(r run.Run, segment string, start, end time.Time) (Window, error) {
 	}
 	if w.End.IsZero() {
 		switch {
+		case r.State.Close != nil && !r.State.Close.At.IsZero():
+			w.End = r.State.Close.At
 		case r.FinishedAt != nil:
 			w.End = *r.FinishedAt
 		default:
@@ -190,15 +193,20 @@ func (s *Service) Logs(ctx context.Context, actor auth.Actor, tenantID uuid.UUID
 	if err != nil {
 		return LogPage{}, Window{}, err
 	}
-	start, end := q.Start, q.End
-	if len(q.Phases) > 0 && start.IsZero() && end.IsZero() {
-		start, end = phaseSpan(r, q.Phases)
-	}
-	w, err := WindowOf(r, q.Segment, start, end)
+
+	window, err := WindowOf(r, q.Segment, q.Start, q.End)
 	if err != nil {
 		return LogPage{}, Window{}, err
 	}
-	q.Start, q.End = w.Start, w.End
+
+	if len(q.Phases) > 0 {
+		q.PhaseWindows = logPhaseWindows(r.State.Phases, q.Phases)
+		if len(q.PhaseWindows) == 0 {
+			return LogPage{}, window, nil
+		}
+	}
+
+	q.Start, q.End = window.Start, window.End
 	if q.Limit <= 0 || q.Limit > 1000 {
 		q.Limit = 200
 	}
@@ -209,29 +217,9 @@ func (s *Service) Logs(ctx context.Context, actor auth.Actor, tenantID uuid.UUID
 		q.Anchor, q.Cursor = a, ""
 	}
 	page, err := s.logs.Query(ctx, q)
-	for i := range page.Lines {
-		id.enrich(&page.Lines[i])
-	}
-	return page, w, err
-}
+	enrichLogs(page.Lines, id, r.State.Phases)
 
-// phaseSpan is the time the phases named took (telemetry carries no
-// phase: a phase is a window).
-func phaseSpan(r run.Run, phases []string) (start, end time.Time) {
-	for _, p := range r.State.Phases {
-		for _, want := range phases {
-			if string(p.ID) != want || p.StartedAt == nil {
-				continue
-			}
-			if start.IsZero() || p.StartedAt.Before(start) {
-				start = *p.StartedAt
-			}
-			if p.FinishedAt != nil && p.FinishedAt.After(end) {
-				end = *p.FinishedAt
-			}
-		}
-	}
-	return start, end
+	return page, window, err
 }
 
 // RawLogs runs a LogsQL fragment inside the run scope.
@@ -256,10 +244,8 @@ func (s *Service) RawLogs(ctx context.Context, actor auth.Actor, tenantID, runID
 	page, err := s.logs.Raw(ctx, ScopeOf(r), query, w.Start, w.End, limit)
 	// A raw answer is one page, newest first, with no cursor to continue.
 	AssignSeqs(SeqOrigin(r), page.Lines, false, nil)
-	id := identitiesOf(r)
-	for i := range page.Lines {
-		id.enrich(&page.Lines[i])
-	}
+	enrichLogs(page.Lines, identitiesOf(r), r.State.Phases)
+
 	return page, err
 }
 
@@ -380,6 +366,22 @@ func (s *Service) RawMetrics(ctx context.Context, actor auth.Actor, tenantID, ru
 	if err != nil {
 		return nil, err
 	}
+
+	if start.IsZero() || end.IsZero() {
+		bounds, boundsErr := WindowOf(r, "", time.Time{}, time.Time{})
+		if boundsErr != nil {
+			return nil, boundsErr
+		}
+
+		if start.IsZero() {
+			start = bounds.Start
+		}
+
+		if end.IsZero() {
+			end = bounds.End
+		}
+	}
+
 	if !end.After(start) {
 		return nil, errs.Invalid("end must be after start").Because("end_must_be_after_start")
 	}

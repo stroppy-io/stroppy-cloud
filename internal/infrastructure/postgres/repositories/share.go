@@ -40,7 +40,7 @@ func (r *ShareRepo) Insert(ctx context.Context, s share.Share) error {
 }
 
 func (r *ShareRepo) ByID(ctx context.Context, id uuid.UUID) (share.Share, error) {
-	row, err := r.q.ShareByID(ctx, id)
+	row, err := r.q.ShareByID(ctx, db.ShareByIDParams{ID: id, SupportedKinds: shareKindStrings()})
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return share.Share{}, errs.NotFound("share")
@@ -51,7 +51,7 @@ func (r *ShareRepo) ByID(ctx context.Context, id uuid.UUID) (share.Share, error)
 }
 
 func (r *ShareRepo) ByToken(ctx context.Context, token string) (share.Share, error) {
-	row, err := r.q.ShareByToken(ctx, token)
+	row, err := r.q.ShareByToken(ctx, db.ShareByTokenParams{Token: token, SupportedKinds: shareKindStrings()})
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return share.Share{}, errs.NotFound("share")
@@ -70,7 +70,12 @@ func (r *ShareRepo) List(ctx context.Context, tenantID uuid.UUID, q share.ListQu
 	if q.Active != nil {
 		onlyActive, onlyInactive = *q.Active, !*q.Active
 	}
-	rows, err := r.q.SharesOfTenant(ctx, db.SharesOfTenantParams{TenantID: tenantID, TargetKind: q.Kind, TargetID: q.TargetID, OnlyActive: onlyActive, OnlyInactive: onlyInactive, SortKey: q.Sort, Desc: q.Desc, Lim: int64(limit), Off: int64(q.Offset)})
+
+	rows, err := r.q.SharesOfTenant(ctx, db.SharesOfTenantParams{
+		TenantID: tenantID, SupportedKinds: shareKindStrings(), TargetKind: q.Kind, TargetID: q.TargetID,
+		OnlyActive: onlyActive, OnlyInactive: onlyInactive, SortKey: q.Sort, Desc: q.Desc,
+		Lim: int64(limit), Off: int64(q.Offset),
+	})
 	if err != nil {
 		return nil, infraf("share: list: %v", err)
 	}
@@ -111,20 +116,6 @@ func (r *ShareRepo) Update(ctx context.Context, id uuid.UUID, p share.Patch, exp
 	return nil
 }
 
-func (r *ShareRepo) All(ctx context.Context) ([]share.Share, error) {
-	rows, err := r.q.AllShareSnapshots(ctx)
-	if err != nil {
-		return nil, infraf("share: all: %v", err)
-	}
-	out := make([]share.Share, 0, len(rows))
-	for _, row := range rows {
-		x := share.Share{ID: row.ID, CapturedAt: row.CapturedAt, Title: row.Title}
-		_ = json.Unmarshal(row.Snapshot, &x.Snapshot) //nolint:errcheck // stored by us
-		out = append(out, x)
-	}
-	return out, nil
-}
-
 func (r *ShareRepo) SetSnapshot(ctx context.Context, id uuid.UUID, snap share.Snapshot, capturedAt time.Time, title string) error {
 	raw, _ := json.Marshal(snap) //nolint:errcheck // struct
 	if err := r.q.SetShareSnapshot(ctx, db.SetShareSnapshotParams{ID: id, Snapshot: raw, CapturedAt: capturedAt, Title: title}); err != nil {
@@ -157,4 +148,15 @@ func shareOf(row db.ShareByIDRow) share.Share {
 	_ = json.Unmarshal(row.RunIds, &s.RunIDs)     //nolint:errcheck // stored by us
 	_ = json.Unmarshal(row.Snapshot, &s.Snapshot) //nolint:errcheck // stored by us
 	return s
+}
+
+func shareKindStrings() []string {
+	kinds := share.Kinds()
+
+	out := make([]string, 0, len(kinds))
+	for _, kind := range kinds {
+		out = append(out, string(kind))
+	}
+
+	return out
 }

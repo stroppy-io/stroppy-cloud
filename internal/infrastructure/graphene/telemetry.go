@@ -71,6 +71,24 @@ func typedLogFilter(q observe.LogQuery) string {
 	return strings.Join(parts, " AND ")
 }
 
+func logPhaseFilter(windows []observe.Window) string {
+	if len(windows) == 0 {
+		return ""
+	}
+
+	parts := make([]string, 0, len(windows))
+	for _, w := range windows {
+		part := "_time:>" + w.Start.Add(-time.Nanosecond).UTC().Format(time.RFC3339Nano)
+		if !w.End.IsZero() {
+			part += " AND _time:<" + w.End.UTC().Format(time.RFC3339Nano)
+		}
+
+		parts = append(parts, "("+part+")")
+	}
+
+	return "(" + strings.Join(parts, " OR ") + ")"
+}
+
 func (l *Logs) Query(ctx context.Context, q observe.LogQuery) (observe.LogPage, error) {
 	direction := q.Direction
 	if direction == "" {
@@ -79,18 +97,30 @@ func (l *Logs) Query(ctx context.Context, q observe.LogQuery) (observe.LogPage, 
 	if direction != "older" && direction != "newer" {
 		return observe.LogPage{}, errs.Invalid("invalid log direction").Because("invalid_log_direction")
 	}
+
+	filter := typedLogFilter(q)
+	predicates := slices.DeleteFunc([]string{filter, logPhaseFilter(q.PhaseWindows)}, func(s string) bool {
+		return s == ""
+	})
 	req := &managementv1.LogsRequest{
-		Ref: "run/" + q.Scope.Run, Query: typedLogFilter(q), Text: q.Text, Severities: q.Levels,
+		Ref: "run/" + q.Scope.Run, Query: strings.Join(predicates, " AND "), Text: q.Text, Severities: q.Levels,
 		SinceUnixNano: q.Start.UnixNano(), UntilUnixNano: q.End.UnixNano(), Order: "desc",
 	}
 	if direction == "newer" {
 		req.Order = "asc"
 	}
-	identity, _ := json.Marshal([]any{req.Query, req.Text, req.Severities}) //nolint:errcheck // strings only
-	cursor := logCursor{Start: req.SinceUnixNano, End: req.UntilUnixNano, Direction: direction, Scope: q.Scope, Filter: string(identity)}
+
+	phases := slices.Sorted(slices.Values(q.Phases))
+	identity := fmt.Sprintf("%q:%q:%q:%q", filter, req.GetText(), req.GetSeverities(), phases)
+
+	cursor := logCursor{
+		Start: req.GetSinceUnixNano(), End: req.GetUntilUnixNano(),
+		Direction: direction, Scope: q.Scope, Filter: identity,
+	}
 	if q.Cursor != "" {
 		b, err := base64.RawURLEncoding.DecodeString(q.Cursor)
-		if err != nil || json.Unmarshal(b, &cursor) != nil || cursor.Direction != direction || cursor.Scope != q.Scope || cursor.Filter != string(identity) || cursor.Skip < 0 || cursor.Skip > 10000 {
+		if err != nil || json.Unmarshal(b, &cursor) != nil || cursor.Direction != direction ||
+			cursor.Scope != q.Scope || cursor.Filter != identity || cursor.Skip < 0 || cursor.Skip > 10000 {
 			return observe.LogPage{}, errs.Invalid("invalid log cursor for this selection").Because("invalid_log_cursor_for_this_selection")
 		}
 		req.PageToken, req.SinceUnixNano = cursor.Token, cursor.Start

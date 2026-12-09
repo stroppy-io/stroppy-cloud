@@ -1,11 +1,5 @@
 import { keys } from '@api/queries/keys'
-import {
-  type Matrix,
-  type MatrixCell,
-  type MatrixWrite,
-  presetMutations,
-  presetQueries,
-} from '@api/queries/presets'
+import { type Matrix, type MatrixWrite, presetMutations, presetQueries } from '@api/queries/presets'
 import { ErrorState } from '@app/ErrorState'
 import { Page } from '@app/Page'
 import { PageHeader } from '@app/PageHeader'
@@ -33,6 +27,7 @@ import {
   useStyles2,
 } from '@grafana/ui'
 import { applyServerErrors, firstError, REWARD_EARLY } from '@helpers/form'
+import { formatDuration } from '@helpers/format'
 import { useTenant } from '@hooks/useTenant'
 import { useForm, useStore } from '@tanstack/react-form'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -41,7 +36,8 @@ import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { z } from 'zod'
 import { MatrixCells } from './MatrixCells'
-import { cellCount, formValuesOf, matrixBody } from './matrix-model'
+import { MatrixLaunchDialog } from './MatrixLaunchDialog'
+import { cellCount, formValuesOf, matrixBody, matrixStepTotal } from './matrix-model'
 import { useInputKinds } from './useInputKinds'
 
 const getStyles = (theme: GrafanaTheme2) => ({
@@ -157,7 +153,7 @@ export function MatrixEditor({ slug, matrix }: { slug: string; matrix: Matrix | 
   const client = useQueryClient()
   const navigate = useNavigate()
   const writable = can('run')
-  const [launchKey, setLaunchKey] = useState(() => crypto.randomUUID())
+  const [showLaunch, setShowLaunch] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const presets = useQuery(presetQueries.list(slug, undefined))
   const presetList = presets.data?.items ?? []
@@ -189,20 +185,7 @@ export function MatrixEditor({ slug, matrix }: { slug: string; matrix: Matrix | 
     ...presetQueries.preview(slug, matrix?.id ?? ''),
     enabled: false,
   })
-  const launch = useMutation({
-    mutationFn: () => presetMutations.runMatrix(slug, matrix?.id ?? '', launchKey),
-    onSuccess: async (submission) => {
-      await client.invalidateQueries({ queryKey: keys.t(slug) })
-      void navigate({
-        to: '/t/$slug/matrix-runs/$id',
-        params: { slug, id: submission.id },
-      })
-    },
-    onError: (e) => {
-      setLaunchKey(crypto.randomUUID())
-      toast.error(e)
-    },
-  })
+  const expected = matrixStepTotal(preview.data?.cells ?? [])
   const remove = useMutation({
     mutationFn: () => presetMutations.removeMatrix(slug, matrix?.id ?? ''),
     onSuccess: async () => {
@@ -245,8 +228,8 @@ export function MatrixEditor({ slug, matrix }: { slug: string; matrix: Matrix | 
                     const run = (
                       <Button
                         icon="play"
-                        disabled={!matrix || dirty || launch.isPending}
-                        onClick={() => launch.mutate()}
+                        disabled={!matrix || dirty}
+                        onClick={() => setShowLaunch(true)}
                       >
                         {t('matrices.launch')}
                       </Button>
@@ -432,7 +415,6 @@ export function MatrixEditor({ slug, matrix }: { slug: string; matrix: Matrix | 
                 <Button
                   variant="secondary"
                   icon="check-circle"
-                  disabled={launch.isPending}
                   onClick={() => void preview.refetch()}
                 >
                   {t('matrices.checkCells')}
@@ -443,7 +425,14 @@ export function MatrixEditor({ slug, matrix }: { slug: string; matrix: Matrix | 
                 <ErrorState error={preview.error} onRetry={() => void preview.refetch()} compact />
               )}
               {preview.data && (
-                <MatrixCells slug={slug} cells={preview.data.cells as MatrixCell[]} />
+                <>
+                  {expected !== undefined && (
+                    <Text color="secondary">
+                      {t('matrices.stepTotal', { time: formatDuration(expected / 1000) })}
+                    </Text>
+                  )}
+                  <MatrixCells slug={slug} cells={preview.data.cells} />
+                </>
               )}
             </>
           ) : (
@@ -451,6 +440,9 @@ export function MatrixEditor({ slug, matrix }: { slug: string; matrix: Matrix | 
           )}
         </aside>
       </div>
+      {showLaunch && matrix && (
+        <MatrixLaunchDialog slug={slug} matrix={matrix} onClose={() => setShowLaunch(false)} />
+      )}
       {confirmDelete && matrix && (
         <ConfirmModal
           isOpen

@@ -22,6 +22,7 @@ type State struct {
 	Segments     []SegmentState            `json:"segments,omitempty"`
 	PackSteps    []spec.StepWindow         `json:"pack_steps,omitempty"`
 	PackProgress PackStepProgress          `json:"pack_progress,omitzero"`
+	PackClock    PackStepClock             `json:"pack_clock,omitzero"`
 	PackAlerts   []spec.AlertHit           `json:"pack_alerts,omitempty"`
 	Baseline     *BaselineState            `json:"baseline,omitempty"`
 	// Connectivity is the latest connectivity check of the machines.
@@ -142,7 +143,7 @@ func NewState(machines []MachineSnapshot, segments []string) State {
 }
 
 // Progress is the 0..100 estimate from the phase and segments.
-func (st State) Progress(phase Phase) float64 {
+func (st *State) Progress(phase Phase) float64 {
 	weights := map[Phase]float64{PhaseQueued: 0, PhaseProvisioning: 10, PhaseDeploying: 30, PhaseWorkload: 40, PhaseCollecting: 90, PhaseTeardown: 95, PhaseDone: 100}
 	base := weights[phase]
 	if phase == PhaseWorkload && len(st.Segments) > 0 {
@@ -158,7 +159,7 @@ func (st State) Progress(phase Phase) float64 {
 }
 
 // CurrentSegment is the running segment's name.
-func (st State) CurrentSegment() string {
+func (st *State) CurrentSegment() string {
 	for _, s := range st.Segments {
 		if s.Status == "running" {
 			return s.Name
@@ -168,7 +169,7 @@ func (st State) CurrentSegment() string {
 }
 
 // JSON renders the state.
-func (st State) JSON() json.RawMessage {
+func (st *State) JSON() json.RawMessage {
 	raw, _ := json.Marshal(st) //nolint:errcheck // plain struct
 	return raw
 }

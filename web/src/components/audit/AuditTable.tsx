@@ -71,11 +71,7 @@ function targetLink(
   slug: string | undefined
 ):
   | {
-      to:
-        | '/t/$slug/runs/$id'
-        | '/t/$slug/library/tests/$id'
-        | '/t/$slug/library/databases/$id'
-        | '/t/$slug/library/workloads/$id'
+      to: '/t/$slug/runs/$id'
       params: { slug: string; id: string }
     }
   | undefined {
@@ -84,12 +80,6 @@ function targetLink(
   switch (e.target.kind) {
     case 'run':
       return { to: '/t/$slug/runs/$id', params }
-    case 'test':
-      return { to: '/t/$slug/library/tests/$id', params }
-    case 'database':
-      return { to: '/t/$slug/library/databases/$id', params }
-    case 'workload':
-      return { to: '/t/$slug/library/workloads/$id', params }
     default:
       return undefined
   }

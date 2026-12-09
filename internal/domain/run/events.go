@@ -2,13 +2,19 @@ package run
 
 import "slices"
 
+const (
+	activityStarted  = "activity-started"
+	activityFailed   = "activity-failed"
+	activityTimedOut = "activity-timed-out"
+)
+
 // EventKinds is every kind a run's timeline carries: Graphene's run
-// lifecycle (one spelling of cancelled), a failed step, and the pipeline's
+// lifecycle (one spelling for cancellation), a retried or failed step, and the pipeline's
 // milestones (pipelines/workflows). The contract's RunEventKind is the same
 // list; a kind outside it is not stored.
 var EventKinds = []string{
 	"run-started", "run-completed", "run-failed", "run-timed-out", "run-terminated", "run-cancelled",
-	"activity-failed", "activity-timed-out",
+	activityStarted, activityFailed, activityTimedOut,
 	"phase.started", "phase.finished", "phase.failed",
 	"machine.ready", "container.ready",
 	"segment.started", "segment.finished", "segment.failed",

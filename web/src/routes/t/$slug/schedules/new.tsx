@@ -1,10 +1,11 @@
+import { scheduleTargetKindValues } from '@api/enums'
 import { ScheduleCreatePage } from '@components/schedules/ScheduleCreatePage'
 import { createFileRoute } from '@tanstack/react-router'
 import { z } from 'zod'
 
 // Pre-fills the target when opened from a test or suite page.
 const searchSchema = z.object({
-  kind: z.enum(['test', 'suite']).optional().catch(undefined),
+  kind: z.enum(scheduleTargetKindValues).optional().catch(undefined),
   target: z.string().optional().catch(undefined),
 })
 

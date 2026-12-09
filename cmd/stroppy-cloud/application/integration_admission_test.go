@@ -3,10 +3,10 @@
 package application
 
 import (
+	"bytes"
 	"encoding/json"
 	"io"
 	"net/http"
-	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -21,11 +21,18 @@ func TestE2EConcurrentLaunch(t *testing.T) {
 			name = "same idempotency key"
 		}
 		t.Run(name, func(t *testing.T) {
-			e := e2eServer(t)
+			e, tok, tenantSlug, _ := publishedPackFixture(t)
 			// Room for every run: the quota is the only gate.
+			e.graphene.mu.Lock()
 			e.graphene.quotas = []provider.Quota{{Name: "compute.instanceCores.count", Limit: 4096, Used: 4, Unit: "cores"}}
-			base, tok, testID, _ := runFixtureWith(t, e, nil, "0s")
-			e.graphene.hold("segment.started")
+			e.graphene.mu.Unlock()
+			base := "/api/v1/t/" + tenantSlug
+			profileID := e.yandexProfile(tok, tenantSlug)
+			payload, err := json.Marshal(map[string]string{"test": tenantSlug + "/x@0.1.0/x", "provider_profile_id": profileID})
+			if err != nil {
+				t.Fatal(err)
+			}
+			e.graphene.hold("step.started")
 			const n = 6
 			responses := make(chan resp, n)
 			start := make(chan struct{})
@@ -33,7 +40,7 @@ func TestE2EConcurrentLaunch(t *testing.T) {
 			for range n {
 				wg.Go(func() {
 					<-start
-					req, err := http.NewRequestWithContext(e.ctx, http.MethodPost, e.ts.URL+base+"/tests/"+testID+":launch", strings.NewReader(`{}`))
+					req, err := http.NewRequestWithContext(e.ctx, http.MethodPost, e.ts.URL+base+"/runs", bytes.NewReader(payload))
 					if err != nil {
 						t.Error(err)
 						return
@@ -41,7 +48,7 @@ func TestE2EConcurrentLaunch(t *testing.T) {
 					req.Header.Set("Authorization", "Bearer "+tok)
 					req.Header.Set("Content-Type", "application/json")
 					if sameKey {
-						req.Header.Set("Idempotency-Key", "concurrent-"+testID)
+						req.Header.Set("Idempotency-Key", "concurrent")
 					}
 					response, err := http.DefaultClient.Do(req)
 					if err != nil {
@@ -54,7 +61,7 @@ func TestE2EConcurrentLaunch(t *testing.T) {
 						t.Error(err)
 						return
 					}
-					e.recordAcceptanceHTTP(http.MethodPost, base+"/tests/"+testID+":launch", response.StatusCode)
+					e.recordAcceptanceHTTP(http.MethodPost, base+"/runs", response.StatusCode)
 					responses <- resp{Status: response.StatusCode, Body: body}
 				})
 			}

@@ -130,9 +130,10 @@ func TestBindStandBelowNominal(t *testing.T) {
 	}, 100)
 	require.NoError(t, err)
 	require.Len(t, bound.Warnings, 3)
-	require.Contains(t, bound.Warnings[0], "runner")
-	require.Contains(t, bound.Warnings[0], "px-1")
-	require.Contains(t, bound.Warnings[0], "4 vCPU")
+	require.Equal(t, "runner", bound.Warnings[0].Role)
+	require.Equal(t, "px-1", bound.Warnings[0].Machine)
+	require.Equal(t, 4, bound.Warnings[0].ActualVCPU)
+	require.Greater(t, bound.Warnings[0].NominalVCPU, 4)
 }
 
 // With reuse, a service the stand keeps is compared with the declaration:

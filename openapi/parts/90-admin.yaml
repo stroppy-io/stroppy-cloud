@@ -393,18 +393,12 @@ components:
         tenant_creation: { type: string, enum: [anyone, admin_only] }
         public_rating_enabled: { type: boolean }
         examples_enabled: { type: boolean }
-        stroppy_catalog:
-          $ref: '#/components/schemas/SchemaValue'
-          x-schema: system.stroppy_catalog
-          description: Static stroppy catalog (v0 source of `/catalog/stroppy`).
         updated_at: { type: string, format: date-time }
         updated_by: { $ref: '#/components/schemas/UserRef' }
     SystemSettingsPatch:
       type: object
+      additionalProperties: false
       properties:
         tenant_creation: { type: string, enum: [anyone, admin_only] }
         public_rating_enabled: { type: boolean }
         examples_enabled: { type: boolean }
-        stroppy_catalog:
-          $ref: '#/components/schemas/SchemaValue'
-          x-schema: system.stroppy_catalog

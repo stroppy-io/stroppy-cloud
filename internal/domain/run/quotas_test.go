@@ -55,7 +55,7 @@ func TestQuotasUseFinalMachineResources(t *testing.T) {
 				t.Fatalf("shortfall %v never %v, want %v %v", sf, never, tc.short, tc.never)
 			}
 			svc := &Service{profiles: quotaProfiles{quota: tc.quota}}
-			if err := svc.checkQuotas(t.Context(), provider.Profile{}, input); (err == nil) != tc.launchOK {
+			if _, err := svc.quotaSnapshot(t.Context(), &provider.Profile{}, &input); (err == nil) != tc.launchOK {
 				t.Fatalf("checkQuotas error = %v, want launch ok %v", err, tc.launchOK)
 			}
 		})

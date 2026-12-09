@@ -6,54 +6,6 @@ VALUES (@id, @tenant_id, @name, @description, @tags, @author_id, @kind, @version
 SELECT id, tenant_id, name, description, tags, author_id, kind, version, image, params, configs, runtime, external, created_at, updated_at
 FROM databases WHERE id = @id AND deleted_at IS NULL;
 
--- name: DatabasesOfTenant :many
--- Filters are optional; sort is decided by the caller through sort_key/desc.
--- `topology` sorts by the plan label written with the params.
--- `usages` counts the live tests referencing the definition.
-SELECT id, tenant_id, name, description, tags, author_id, kind, version, image, params, configs, runtime, external, created_at, updated_at
-FROM databases
-WHERE tenant_id = @tenant_id AND deleted_at IS NULL
-  AND (@search::text = '' OR name ILIKE '%' || @search::text || '%' OR description ILIKE '%' || @search::text || '%')
-  AND (@author_id::text = '' OR author_id::text = @author_id::text)
-  AND (COALESCE(cardinality(@kinds::text[]), 0) = 0 OR kind = ANY(@kinds::text[]))
-  AND (@tags::jsonb IS NULL OR tags @> @tags::jsonb)
-ORDER BY
-  CASE WHEN @sort_key::text = 'name' AND NOT @desc::boolean THEN name END ASC,
-  CASE WHEN @sort_key::text = 'name' AND @desc::boolean THEN name END DESC,
-  CASE WHEN @sort_key::text = 'kind' AND NOT @desc::boolean THEN kind END ASC,
-  CASE WHEN @sort_key::text = 'kind' AND @desc::boolean THEN kind END DESC,
-  CASE WHEN @sort_key::text = 'version' AND NOT @desc::boolean THEN version END ASC,
-  CASE WHEN @sort_key::text = 'version' AND @desc::boolean THEN version END DESC,
-  CASE WHEN @sort_key::text = 'topology' AND NOT @desc::boolean THEN topology END ASC NULLS LAST,
-  CASE WHEN @sort_key::text = 'topology' AND @desc::boolean THEN topology END DESC NULLS LAST,
-  CASE WHEN @sort_key::text = 'usages' AND NOT @desc::boolean THEN (SELECT count(*) FROM tests t WHERE t.database_id = databases.id AND t.deleted_at IS NULL) END ASC,
-  CASE WHEN @sort_key::text = 'usages' AND @desc::boolean THEN (SELECT count(*) FROM tests t WHERE t.database_id = databases.id AND t.deleted_at IS NULL) END DESC,
-  CASE WHEN @sort_key::text = 'author' AND NOT @desc::boolean THEN author_id::text END ASC NULLS LAST,
-  CASE WHEN @sort_key::text = 'author' AND @desc::boolean THEN author_id::text END DESC NULLS LAST,
-  CASE WHEN @sort_key::text = 'created_at' AND NOT @desc::boolean THEN created_at END ASC,
-  CASE WHEN @sort_key::text = 'created_at' AND @desc::boolean THEN created_at END DESC,
-  CASE WHEN @sort_key::text = 'updated_at' AND NOT @desc::boolean THEN updated_at END ASC,
-  CASE WHEN @sort_key::text = 'updated_at' AND @desc::boolean THEN updated_at END DESC,
-  updated_at DESC, id
-LIMIT @lim OFFSET @off;
-
--- name: UpdateDatabase :execrows
-UPDATE databases
-SET name        = COALESCE(@name::text, name),
-    description = COALESCE(@description::text, description),
-    tags        = COALESCE(@tags::jsonb, tags),
-    version     = COALESCE(@version::text, version),
-    image       = COALESCE(@image::text, image),
-    params      = COALESCE(@params::jsonb, params),
-    configs     = COALESCE(@configs::jsonb, configs),
-    runtime     = COALESCE(@runtime::jsonb, runtime),
-    topology = COALESCE(@topology::jsonb, topology),
-    updated_at  = now()
-WHERE id = @id AND deleted_at IS NULL;
-
--- name: SoftDeleteDatabase :execrows
-UPDATE databases SET deleted_at = now(), updated_at = now() WHERE id = @id AND deleted_at IS NULL;
-
 -- name: InsertWorkload :exec
 INSERT INTO workloads (id, tenant_id, name, description, tags, author_id, stroppy_version, protocol, spec)
 VALUES (@id, @tenant_id, @name, @description, @tags, @author_id, @stroppy_version, @protocol, @spec);
@@ -61,50 +13,6 @@ VALUES (@id, @tenant_id, @name, @description, @tags, @author_id, @stroppy_versio
 -- name: WorkloadByID :one
 SELECT id, tenant_id, name, description, tags, author_id, stroppy_version, protocol, spec, created_at, updated_at
 FROM workloads WHERE id = @id AND deleted_at IS NULL;
-
--- name: WorkloadsOfTenant :many
-SELECT id, tenant_id, name, description, tags, author_id, stroppy_version, protocol, spec, created_at, updated_at
-FROM workloads
-WHERE tenant_id = @tenant_id AND deleted_at IS NULL
-  AND (@search::text = '' OR name ILIKE '%' || @search::text || '%' OR description ILIKE '%' || @search::text || '%')
-  AND (@author_id::text = '' OR author_id::text = @author_id::text)
-  AND (COALESCE(cardinality(@protocols::text[]), 0) = 0 OR protocol = ANY(@protocols::text[]))
-  AND (COALESCE(cardinality(@versions::text[]), 0) = 0 OR stroppy_version = ANY(@versions::text[]))
-  AND (@script::text = '' OR spec->'segments' @> jsonb_build_array(jsonb_build_object('workload', jsonb_build_object('script', @script::text))))
-  AND (@tags::jsonb IS NULL OR tags @> @tags::jsonb)
-ORDER BY
-  CASE WHEN @sort_key::text = 'name' AND NOT @desc::boolean THEN name END ASC,
-  CASE WHEN @sort_key::text = 'name' AND @desc::boolean THEN name END DESC,
-  CASE WHEN @sort_key::text = 'protocol' AND NOT @desc::boolean THEN protocol END ASC,
-  CASE WHEN @sort_key::text = 'protocol' AND @desc::boolean THEN protocol END DESC,
-  CASE WHEN @sort_key::text = 'stroppy_version' AND NOT @desc::boolean THEN stroppy_version END ASC,
-  CASE WHEN @sort_key::text = 'stroppy_version' AND @desc::boolean THEN stroppy_version END DESC,
-  CASE WHEN @sort_key::text = 'segments' AND NOT @desc::boolean THEN jsonb_array_length(COALESCE(spec->'segments', '[]'::jsonb)) END ASC,
-  CASE WHEN @sort_key::text = 'segments' AND @desc::boolean THEN jsonb_array_length(COALESCE(spec->'segments', '[]'::jsonb)) END DESC,
-  CASE WHEN @sort_key::text = 'usages' AND NOT @desc::boolean THEN (SELECT count(*) FROM tests t WHERE t.workload_id = workloads.id AND t.deleted_at IS NULL) END ASC,
-  CASE WHEN @sort_key::text = 'usages' AND @desc::boolean THEN (SELECT count(*) FROM tests t WHERE t.workload_id = workloads.id AND t.deleted_at IS NULL) END DESC,
-  CASE WHEN @sort_key::text = 'author' AND NOT @desc::boolean THEN author_id::text END ASC NULLS LAST,
-  CASE WHEN @sort_key::text = 'author' AND @desc::boolean THEN author_id::text END DESC NULLS LAST,
-  CASE WHEN @sort_key::text = 'created_at' AND NOT @desc::boolean THEN created_at END ASC,
-  CASE WHEN @sort_key::text = 'created_at' AND @desc::boolean THEN created_at END DESC,
-  CASE WHEN @sort_key::text = 'updated_at' AND NOT @desc::boolean THEN updated_at END ASC,
-  CASE WHEN @sort_key::text = 'updated_at' AND @desc::boolean THEN updated_at END DESC,
-  updated_at DESC, id
-LIMIT @lim OFFSET @off;
-
--- name: UpdateWorkload :execrows
-UPDATE workloads
-SET name            = COALESCE(@name::text, name),
-    description     = COALESCE(@description::text, description),
-    tags            = COALESCE(@tags::jsonb, tags),
-    stroppy_version = COALESCE(@stroppy_version::text, stroppy_version),
-    protocol        = COALESCE(@protocol::text, protocol),
-    spec            = COALESCE(@spec::jsonb, spec),
-    updated_at      = now()
-WHERE id = @id AND deleted_at IS NULL;
-
--- name: SoftDeleteWorkload :execrows
-UPDATE workloads SET deleted_at = now(), updated_at = now() WHERE id = @id AND deleted_at IS NULL;
 
 -- name: InsertTest :exec
 INSERT INTO tests (id, tenant_id, name, description, tags, author_id, database_id, database_inline, workload_id, workload_inline,
@@ -116,39 +24,6 @@ VALUES (@id, @tenant_id, @name, @description, @tags, @author_id, @database_id, @
 SELECT id, tenant_id, name, description, tags, author_id, database_id, database_inline, workload_id, workload_inline,
        sizes, execution, provider_profile_id, keep, rating_tenant, rating_global, status, validated_at, created_at, updated_at
 FROM tests WHERE id = @id AND deleted_at IS NULL;
-
--- name: TestsOfTenant :many
-SELECT id, tenant_id, name, description, tags, author_id, database_id, database_inline, workload_id, workload_inline,
-       sizes, execution, provider_profile_id, keep, rating_tenant, rating_global, status, validated_at, created_at, updated_at
-FROM tests
-WHERE tenant_id = @tenant_id AND deleted_at IS NULL
-  AND (@search::text = '' OR name ILIKE '%' || @search::text || '%' OR description ILIKE '%' || @search::text || '%')
-  AND (@author_id::text = '' OR author_id::text = @author_id::text)
-  AND (COALESCE(cardinality(@statuses::text[]), 0) = 0 OR status = ANY(@statuses::text[]))
-  AND (@tags::jsonb IS NULL OR tags @> @tags::jsonb)
-ORDER BY
-  CASE WHEN @sort_key::text = 'name' AND NOT @desc::boolean THEN name END ASC,
-  CASE WHEN @sort_key::text = 'name' AND @desc::boolean THEN name END DESC,
-  CASE WHEN @sort_key::text = 'status' AND NOT @desc::boolean THEN status END ASC,
-  CASE WHEN @sort_key::text = 'status' AND @desc::boolean THEN status END DESC,
-  CASE WHEN @sort_key::text = 'kind' AND NOT @desc::boolean THEN COALESCE((SELECT d.kind FROM databases d WHERE d.id = tests.database_id), database_inline->>'kind') END ASC NULLS LAST,
-  CASE WHEN @sort_key::text = 'kind' AND @desc::boolean THEN COALESCE((SELECT d.kind FROM databases d WHERE d.id = tests.database_id), database_inline->>'kind') END DESC NULLS LAST,
-  CASE WHEN @sort_key::text = 'database' AND NOT @desc::boolean THEN COALESCE((SELECT d.name FROM databases d WHERE d.id = tests.database_id), database_inline->>'name') END ASC NULLS LAST,
-  CASE WHEN @sort_key::text = 'database' AND @desc::boolean THEN COALESCE((SELECT d.name FROM databases d WHERE d.id = tests.database_id), database_inline->>'name') END DESC NULLS LAST,
-  CASE WHEN @sort_key::text = 'workload' AND NOT @desc::boolean THEN COALESCE((SELECT w.name FROM workloads w WHERE w.id = tests.workload_id), workload_inline->>'name') END ASC NULLS LAST,
-  CASE WHEN @sort_key::text = 'workload' AND @desc::boolean THEN COALESCE((SELECT w.name FROM workloads w WHERE w.id = tests.workload_id), workload_inline->>'name') END DESC NULLS LAST,
-  CASE WHEN @sort_key::text = 'provider' AND NOT @desc::boolean THEN (SELECT pp.name FROM provider_profiles pp WHERE pp.id = tests.provider_profile_id) END ASC NULLS LAST,
-  CASE WHEN @sort_key::text = 'provider' AND @desc::boolean THEN (SELECT pp.name FROM provider_profiles pp WHERE pp.id = tests.provider_profile_id) END DESC NULLS LAST,
-  CASE WHEN @sort_key::text = 'author' AND NOT @desc::boolean THEN author_id::text END ASC NULLS LAST,
-  CASE WHEN @sort_key::text = 'author' AND @desc::boolean THEN author_id::text END DESC NULLS LAST,
-  CASE WHEN @sort_key::text = 'last_run_at' AND NOT @desc::boolean THEN (SELECT max(r.created_at) FROM runs r WHERE r.test_id = tests.id AND r.deleted_at IS NULL) END ASC NULLS LAST,
-  CASE WHEN @sort_key::text = 'last_run_at' AND @desc::boolean THEN (SELECT max(r.created_at) FROM runs r WHERE r.test_id = tests.id AND r.deleted_at IS NULL) END DESC NULLS LAST,
-  CASE WHEN @sort_key::text = 'created_at' AND NOT @desc::boolean THEN created_at END ASC,
-  CASE WHEN @sort_key::text = 'created_at' AND @desc::boolean THEN created_at END DESC,
-  CASE WHEN @sort_key::text = 'updated_at' AND NOT @desc::boolean THEN updated_at END ASC,
-  CASE WHEN @sort_key::text = 'updated_at' AND @desc::boolean THEN updated_at END DESC,
-  updated_at DESC, id
-LIMIT @lim OFFSET @off;
 
 -- name: UpdateTest :execrows
 -- Reference vs inline of a pair switches together: clearing one sets the other.
@@ -173,28 +48,3 @@ WHERE id = @id AND deleted_at IS NULL;
 
 -- name: SetTestStatus :exec
 UPDATE tests SET status = @status, validated_at = @validated_at WHERE id = @id AND deleted_at IS NULL;
-
--- name: SoftDeleteTest :execrows
-UPDATE tests SET deleted_at = now(), updated_at = now() WHERE id = @id AND deleted_at IS NULL;
-
--- name: TestsUsingDatabase :many
-SELECT id, name FROM tests WHERE database_id = @database_id AND deleted_at IS NULL ORDER BY name;
-
--- name: TestsUsingWorkload :many
-SELECT id, name FROM tests WHERE workload_id = @workload_id AND deleted_at IS NULL ORDER BY name;
-
--- name: InlineDatabaseIntoTests :execrows
--- Delete with inline_usages: every referencing test takes a copy.
-UPDATE tests SET database_id = NULL, database_inline = @spec, updated_at = now()
-WHERE database_id = @database_id AND deleted_at IS NULL;
-
--- name: InlineWorkloadIntoTests :execrows
-UPDATE tests SET workload_id = NULL, workload_inline = @spec, updated_at = now()
-WHERE workload_id = @workload_id AND deleted_at IS NULL;
-
--- name: DatabasesWithoutTopology :many
--- Definitions stored before the topology shape (backfill).
-SELECT id FROM databases WHERE deleted_at IS NULL AND topology = '{}'::jsonb ORDER BY created_at LIMIT @lim;
-
--- name: SetDatabaseTopology :exec
-UPDATE databases SET topology = @topology WHERE id = @id;

@@ -40,7 +40,7 @@
   "shortcutSearch": "Focus search",
   "shortcutHelp": "Show this help",
   "shortcutClose": "Close dialogs",
-  "shortcutNewTest": "New test",
+  "shortcutNewPreset": "New preset",
   "sectionLibrary": "Library",
   "packs": "Packages",
   "stands": "Stands",
@@ -50,10 +50,9 @@
   "sectionExecution": "Execution",
   "searchGroups": {
     "runs": "Runs",
-    "tests": "Tests",
-    "databases": "Databases",
-    "workloads": "Workloads",
-    "suites": "Suites"
+    "presets": "Presets",
+    "matrices": "Matrices",
+    "packs": "Packages"
   },
   "searchEmpty": "Nothing found",
   "searchHintEnter": "Enter — open, ↑↓ — choose, Esc — close",

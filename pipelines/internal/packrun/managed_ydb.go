@@ -40,10 +40,10 @@ func (r *run) managedEndpoint(key string) string {
 }
 
 func (r *run) runContainerJob(
-	ctx pipeline.Context, agent pipeline.Agent, job dockerlib.JobSpec, managed string,
+	ctx pipeline.Context, agent pipeline.Agent, job dockerlib.JobSpec, managed string, source activity.SourcePosition,
 ) (dockerlib.JobReport, error) {
 	if managed == "" {
-		return executeDockerJob(ctx, agent, job, agentOptions()...)
+		return executeDockerJob(ctx, agent, job, atSource(source, agentOptions()...)...)
 	}
 
 	endpoint := r.managedEndpoint(managed)
@@ -85,7 +85,9 @@ func (r *run) runContainerJob(
 		Type: dockermount.TypeBind, Source: credentialPath, Target: ydbRuntimeConfig, ReadOnly: true,
 	})
 
-	return executeDockerJob(ctx, agent, job, activity.WithTimeout(limit), activity.WithHeartbeat(time.Minute))
+	return executeDockerJob(ctx, agent, job, atSource(source,
+		activity.WithTimeout(limit), activity.WithHeartbeat(time.Minute),
+	)...)
 }
 
 func (r *run) removeYDBConfig(ctx pipeline.Context, agent pipeline.Agent, job string) {

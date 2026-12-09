@@ -1,6 +1,6 @@
 import type { Schemas } from '@api/types'
 import { Logo } from '@components/Logo'
-import { Panel } from '@components/library/shared/Panel'
+import { Panel } from '@components/Panel'
 import { PackDataWidget } from '@components/pack-pages/PackDataWidget'
 import { PackPageLayout } from '@components/pack-pages/PackPageLayout'
 import { pageSources, sourceKey } from '@components/pack-pages/sources'

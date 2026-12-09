@@ -72,7 +72,7 @@ type Bound struct {
 	External map[string]spec.ExternalBinding
 	// Warnings are what the binding noted: a brought machine below its
 	// role's class. Reuse the services the run attaches to instead of starting.
-	Warnings []string
+	Warnings []CPUShortfall
 	Reuse    []Reuse
 }
 
@@ -239,16 +239,15 @@ func labelsMatch(labels, wanted map[string]string) bool {
 
 // belowNominal warns of a brought machine with fewer vCPU than its role's
 // class: the run goes on (design §8).
-func belowNominal(role *abi.Role, machine *Machine) []string {
+func belowNominal(role *abi.Role, machine *Machine) []CPUShortfall {
 	if machine.Brought == nil || machine.Brought.Facts == nil ||
 		machine.Brought.Facts.VCPU <= 0 || machine.Brought.Facts.VCPU >= machine.CPU {
 		return nil
 	}
 
-	warning := fmt.Sprintf("role %q on %s: %d vCPU, %d nominal",
-		role.Key, machine.Name, machine.Brought.Facts.VCPU, machine.CPU)
-
-	return []string{warning}
+	return []CPUShortfall{{
+		Role: role.Key, Machine: machine.Name, ActualVCPU: machine.Brought.Facts.VCPU, NominalVCPU: machine.CPU,
+	}}
 }
 
 // reuse compares the services declared on brought machines of roles with

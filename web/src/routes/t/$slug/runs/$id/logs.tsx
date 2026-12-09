@@ -1,4 +1,5 @@
-import { RunLogsTab, runLogsSearchSchema } from '@components/runs/logs/RunLogsTab'
+import { runLogsSearchSchema } from '@components/runs/logs/log-search'
+import { RunLogsTab } from '@components/runs/logs/RunLogsTab'
 import { createFileRoute } from '@tanstack/react-router'
 
 export const Route = createFileRoute('/t/$slug/runs/$id/logs')({

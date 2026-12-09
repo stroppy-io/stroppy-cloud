@@ -7,8 +7,10 @@ export type Preset = Schemas['Preset']
 export type PresetWrite = Schemas['PresetWrite']
 export type Matrix = Schemas['PackMatrix']
 export type MatrixWrite = Schemas['MatrixWrite']
+export type MatrixLaunch = Schemas['PackMatrixLaunch']
 export type MatrixCell = Schemas['PackMatrixCell']
 export type MatrixRun = Schemas['PackMatrixRun']
+export type MatrixCellComparison = Schemas['PackMatrixRunSummary']['cells'][number]
 export type ResolvedTest = Schemas['PackResolvedTest']
 
 const path = (slug: string) => ({ path: { slug } })
@@ -125,17 +127,28 @@ export const presetQueries = {
       staleTime: 0,
       gcTime: 0,
     }),
-  matrixRuns: (slug: string, q: string | undefined) =>
+  matrixRuns: (slug: string, q: string | undefined, limit = 100) =>
     queryOptions({
-      queryKey: [...keys.t(slug), 'matrix-runs', q ?? ''],
+      queryKey: [...keys.t(slug), 'matrix-runs', 'list', q ?? '', limit],
       queryFn: ({ signal }) =>
         unwrap(
           api.GET('/api/v1/t/{slug}/matrix-runs', {
-            params: { ...path(slug), query: { q, limit: 100 } },
+            params: { ...path(slug), query: { q, limit } },
             signal,
           })
         ),
       staleTime: 10_000,
+    }),
+  matrixRunSummary: (slug: string, id: string) =>
+    queryOptions({
+      queryKey: [...keys.t(slug), 'matrix-runs', id, 'summary'],
+      queryFn: ({ signal }) =>
+        unwrap(
+          api.GET('/api/v1/t/{slug}/matrix-runs/{id}/summary', {
+            params: { path: { slug, id } },
+            signal,
+          })
+        ),
     }),
   matrixRun: (slug: string, id: string) =>
     queryOptions({
@@ -190,6 +203,10 @@ export const presetMutations = {
         params: { path: { slug, id } },
       })
     ),
+  shareMatrixRun: (slug: string, id: string, body: Schemas['ShareCreate']) =>
+    unwrap(
+      api.POST('/api/v1/t/{slug}/matrix-runs/{id}:share', { params: { path: { slug, id } }, body })
+    ),
   stopMatrixRun: (slug: string, id: string) =>
     unwrap(
       api.POST('/api/v1/t/{slug}/matrix-runs/{id}:cancel', {
@@ -203,9 +220,10 @@ export const presetMutations = {
         params: { path: { slug, id }, header: { 'Idempotency-Key': key } },
       })
     ),
-  runMatrix: (slug: string, id: string, key: string) =>
+  runMatrix: (slug: string, id: string, key: string, body: MatrixLaunch) =>
     unwrap(
       api.POST('/api/v1/t/{slug}/matrices/{id}:run', {
+        body,
         params: { path: { slug, id } },
         header: { 'Idempotency-Key': key },
       })

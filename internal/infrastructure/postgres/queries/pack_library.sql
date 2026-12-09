@@ -61,6 +61,7 @@ SELECT * FROM matrix_runs WHERE tenant_id = @tenant_id AND id = @id;
 -- name: ListPackMatrixRuns :many
 SELECT m.* FROM matrix_runs m
 WHERE m.tenant_id = @tenant_id AND strpos(lower(m.name), lower(@search::text)) > 0
+  AND (@matrix_id::uuid = '00000000-0000-0000-0000-000000000000'::uuid OR m.matrix_id = @matrix_id::uuid)
   AND (m.created_at, m.id) < (@before_time::timestamptz, @before_id::uuid)
 ORDER BY m.created_at DESC, m.id DESC
 LIMIT @page_size;

@@ -1,0 +1,223 @@
+paths:
+  /api/v1/t/{slug}/schedules:
+    get:
+      operationId: listSchedules
+      tags: [Schedules]
+      parameters:
+        - $ref: '#/components/parameters/slug'
+        - { name: target_kind, in: query, schema: { $ref: '#/components/schemas/ScheduleTargetKind' } }
+        - { name: enabled, in: query, schema: { type: boolean } }
+        - { name: sort, in: query, schema: { type: string, enum: [name, enabled, target, cron, next_run_at, last_run_at, created_at, updated_at, author], default: created_at } }
+        - $ref: '#/components/parameters/order'
+        - $ref: '#/components/parameters/cursor'
+        - $ref: '#/components/parameters/limit'
+      summary: Schedules.
+      responses:
+        '200':
+          description: Page.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Schedule' }
+                  meta: { $ref: '#/components/schemas/PageMeta' }
+        default: { $ref: '#/components/responses/Problem' }
+    post:
+      operationId: createSchedule
+      tags: [Schedules]
+      parameters: [{ $ref: '#/components/parameters/slug' }]
+      summary: Create a schedule.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ScheduleWrite' }
+      responses:
+        '201':
+          description: Schedule.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Schedule' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/t/{slug}/schedules/{id}:
+    get:
+      operationId: getSchedule
+      tags: [Schedules]
+      parameters:
+        - $ref: '#/components/parameters/slug'
+        - $ref: '#/components/parameters/id'
+      summary: Schedule.
+      responses:
+        '200':
+          description: Schedule.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Schedule' }
+        default: { $ref: '#/components/responses/Problem' }
+    patch:
+      operationId: patchSchedule
+      tags: [Schedules]
+      parameters:
+        - $ref: '#/components/parameters/slug'
+        - $ref: '#/components/parameters/id'
+      summary: Update.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SchedulePatch' }
+      responses:
+        '200':
+          description: Schedule.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Schedule' }
+        default: { $ref: '#/components/responses/Problem' }
+    delete:
+      operationId: deleteSchedule
+      tags: [Schedules]
+      parameters:
+        - $ref: '#/components/parameters/slug'
+        - $ref: '#/components/parameters/id'
+      summary: Delete.
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/t/{slug}/schedules/{id}:pause:
+    post:
+      operationId: pauseSchedule
+      tags: [Schedules]
+      parameters:
+        - $ref: '#/components/parameters/slug'
+        - $ref: '#/components/parameters/id'
+      summary: Pause.
+      responses:
+        '200':
+          description: Schedule.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Schedule' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/t/{slug}/schedules/{id}:resume:
+    post:
+      operationId: resumeSchedule
+      tags: [Schedules]
+      parameters:
+        - $ref: '#/components/parameters/slug'
+        - $ref: '#/components/parameters/id'
+      summary: Resume.
+      responses:
+        '200':
+          description: Schedule.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Schedule' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/t/{slug}/schedules/{id}:run-now:
+    post:
+      operationId: runScheduleNow
+      tags: [Schedules]
+      parameters:
+        - $ref: '#/components/parameters/slug'
+        - $ref: '#/components/parameters/id'
+        - $ref: '#/components/parameters/idempotencyKey'
+      summary: Trigger immediately (trigger = schedule).
+      responses:
+        '201':
+          description: Started run or suite run.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ScheduleRunRef' }
+        default: { $ref: '#/components/responses/Problem' }
+  /api/v1/t/{slug}/schedules/{id}/history:
+    get:
+      operationId: listScheduleHistory
+      tags: [Schedules]
+      parameters:
+        - $ref: '#/components/parameters/slug'
+        - $ref: '#/components/parameters/id'
+        - $ref: '#/components/parameters/cursor'
+        - $ref: '#/components/parameters/limit'
+      summary: Past firings.
+      responses:
+        '200':
+          description: History.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/ScheduleRunRef' }
+                  meta: { $ref: '#/components/schemas/PageMeta' }
+        default: { $ref: '#/components/responses/Problem' }
+components:
+  schemas:
+    Schedule:
+      type: object
+      required: [id, name, target, cron, timezone, enabled, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        target: { $ref: '#/components/schemas/ScheduleTarget' }
+        cron: { type: string, example: '0 3 * * *' }
+        timezone: { type: string, example: Europe/Moscow }
+        enabled: { type: boolean }
+        overrides: { $ref: '#/components/schemas/ScheduleOverrides' }
+        next_run_at: { type: [string, 'null'], format: date-time }
+        last_run: { $ref: '#/components/schemas/ScheduleRunRef' }
+        author: { $ref: '#/components/schemas/UserRef' }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    ScheduleOverrides:
+      type: object
+      additionalProperties: false
+      properties:
+        name: { type: string }
+        provider_profile_id: { type: string, format: uuid }
+        keep: { type: string }
+    ScheduleTargetKind:
+      type: string
+      enum: [preset, matrix]
+    ScheduleTarget:
+      type: object
+      required: [kind, id]
+      properties:
+        kind: { $ref: '#/components/schemas/ScheduleTargetKind' }
+        id: { type: string, format: uuid }
+        name: { type: string, readOnly: true }
+    ScheduleWrite:
+      type: object
+      required: [name, target, cron]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 128 }
+        target: { $ref: '#/components/schemas/ScheduleTarget' }
+        cron: { type: string }
+        timezone: { type: string, default: UTC }
+        enabled: { type: boolean, default: true }
+        overrides: { $ref: '#/components/schemas/ScheduleOverrides' }
+    SchedulePatch:
+      type: object
+      properties:
+        name: { type: string }
+        target: { $ref: '#/components/schemas/ScheduleTarget' }
+        cron: { type: string }
+        timezone: { type: string }
+        enabled: { type: boolean }
+        overrides: { $ref: '#/components/schemas/ScheduleOverrides' }
+    ScheduleRunRef:
+      type: object
+      required: [kind, id, status, at]
+      properties:
+        kind: { type: string, enum: [run, matrix_run] }
+        id: { type: string, format: uuid }
+        name: { type: string }
+        status: { $ref: '#/components/schemas/RunStatus' }
+        at: { type: string, format: date-time }
+        error: { type: string, description: Set when the firing itself failed (e.g. the test does not fit). }

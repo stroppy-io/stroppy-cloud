@@ -39,16 +39,31 @@ export interface PackRows {
 
 export const noPackRows: PackRows = { pages: new Map(), runs: new Map() }
 
-export function packRowsOf(set: Schemas['PackRenderedSet'] | undefined): PackRows {
+// PackRenderSetRequest.runs accepts at most 100 ids per request.
+const renderBatchSize = 100
+
+export function packRowBatches(ids: readonly string[]): string[][] {
+  return Array.from({ length: Math.ceil(ids.length / renderBatchSize) }, (_, i) =>
+    ids.slice(i * renderBatchSize, (i + 1) * renderBatchSize)
+  )
+}
+
+export function packRowsOf(...sets: readonly (Schemas['PackRenderedSet'] | undefined)[]): PackRows {
   return {
-    pages: new Map(Object.entries(set?.pages ?? {})),
-    runs: new Map(Object.entries(set?.runs ?? {})),
+    pages: new Map(sets.flatMap((set) => Object.entries(set?.pages ?? {}))),
+    runs: new Map(sets.flatMap((set) => Object.entries(set?.runs ?? {}))),
   }
 }
 
 // The columns of the list, in the order the packages declare them.
 export function packRowKeys(rows: PackRows): string[] {
   return packRowColumns([...rows.pages.values()].map((page) => packRowCells(page.widget)))
+}
+
+export function packRunColumnKeys(rows: PackRows, runId: string): string[] {
+  const rendered = rows.runs.get(runId)
+  const page = rendered?.test ? rows.pages.get(rendered.test) : undefined
+  return [...packRowCells(page?.widget).keys()]
 }
 
 // The column's title: the first package's text for it.
@@ -67,6 +82,10 @@ const SURFACE = 'row'
 export interface PackCell {
   widget: Widget
   path: string
+}
+
+export function packTile(page: Page | undefined): PackCell | undefined {
+  return page?.widget && { widget: page.widget, path: 'tile' }
 }
 
 // A text of a package as one of its runs shows it: the title of a measure,

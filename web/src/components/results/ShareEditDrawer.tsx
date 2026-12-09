@@ -31,7 +31,7 @@ export function ShareEditDrawer({
       shareMutations.patch(slug, share.id, {
         title: title.trim() || null,
         scope,
-        ...(ttl ? { ttl: ttl === 'never' ? null : ttl } : {}),
+        ...(ttl ? { ttl: ttl === 'never' ? '0s' : ttl } : {}),
       }),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: [...keys.t(slug), 'shares'] })

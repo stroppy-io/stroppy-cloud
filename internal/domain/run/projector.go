@@ -13,7 +13,6 @@ import (
 
 	"github.com/gopherex/xlog"
 
-	"github.com/stroppy-io/stroppy-cloud/internal/domain/errs"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/spec"
 )
 
@@ -188,20 +187,19 @@ func (p *Projector) follow(ctx context.Context, l Live) {
 	if r.Queued() {
 		return // the queue starts it
 	}
-	if r.Status == StatusPending || (r.Status == StatusCancelling && r.StartedAt == nil) {
-		err := submitRun(sctx, p.graphene, p.pack, &r)
+
+	if r.Snapshot.Pack != nil && (r.Status == StatusPending || (r.Status == StatusCancelling && r.StartedAt == nil)) {
+		err := p.pack.submit(sctx, p.graphene, &r)
 		switch {
 		case errors.Is(err, ErrStartConflict):
 			// The execution under the run's id is the run: follow it.
 			p.log.Error("projector: submission conflict", xlog.String("run", r.ID.String()), xlog.Error("error", err))
 		case err != nil:
 			if errors.Is(err, ErrStartRejected) {
-				if r.Snapshot.Pack != nil {
-					if cleanupErr := p.pack.finish(ctx, sctx, &r, spec.PackResult{}); cleanupErr != nil {
-						p.log.Warn("projector: pack submission cleanup", xlog.Error("error", cleanupErr))
+				if cleanupErr := p.pack.finish(ctx, sctx, &r, spec.PackResult{}); cleanupErr != nil {
+					p.log.Warn("projector: pack submission cleanup", xlog.Error("error", cleanupErr))
 
-						return
-					}
+					return
 				}
 				_ = p.repo.SetStatus(ctx, r.ID, StatusFailed, PhaseDone, "start: "+err.Error(), nil, ptr(time.Now().UTC())) //nolint:errcheck // retried on the next tick
 			}
@@ -330,7 +328,8 @@ func (p *Projector) reconcileKeep(ctx context.Context, r Run) {
 		return
 	}
 	sctx := p.scope(ctx, r.GrapheneNamespace)
-	held, err := p.graphene.Holdings(sctx, r.GrapheneRef())
+
+	held, err := p.graphene.Holdings(sctx, r.Snapshot.GrapheneStandRef(), r.GrapheneRef())
 	if err != nil {
 		p.log.Warn("projector: kept holdings", xlog.String("run", r.ID.String()), xlog.Error("error", err))
 		return
@@ -416,7 +415,7 @@ func (p *Projector) finish(ctx, sctx context.Context, r Run, status Status, reas
 		return
 	}
 	if cur.State.Stand != nil && r.Keep > 0 {
-		held, err := p.graphene.Holdings(sctx, r.GrapheneRef())
+		held, err := p.graphene.Holdings(sctx, r.Snapshot.GrapheneStandRef(), r.GrapheneRef())
 		if err != nil {
 			return
 		}
@@ -480,81 +479,6 @@ func (p *Projector) qpsSeries(ctx context.Context, r Run, end time.Time) ([]Poin
 }
 
 const qpsSeriesTimeout = 10 * time.Second
-
-// BackfillQPSSeries stores the throughput series of finished runs that
-// have none — runs older than the series, or whose finish could not reach
-// the metric store. One pass, at most `concurrency` store queries at a
-// time. A run the store does not know (telemetry expired) or that never
-// measured anything gets an empty series and is not asked again; a store
-// outage leaves the run for the next pass.
-func (p *Projector) BackfillQPSSeries(ctx context.Context, concurrency int) (stored, empty, skipped int) {
-	if p.telemetry == nil {
-		return 0, 0, 0
-	}
-	runs, err := p.repo.WithoutQPSSeries(ctx, backfillLimit)
-	if err != nil {
-		p.log.Warn("qps backfill: list", xlog.Error("error", err))
-		return 0, 0, 0
-	}
-	if concurrency < 1 {
-		concurrency = 1
-	}
-	var mu sync.Mutex
-	var wg sync.WaitGroup
-	sem := make(chan struct{}, concurrency)
-	for _, r := range runs {
-		if ctx.Err() != nil {
-			break
-		}
-		sem <- struct{}{}
-		wg.Add(1)
-		go func(r Run) {
-			defer wg.Done()
-			defer func() { <-sem }()
-			series, ok := p.backfillOne(ctx, r)
-			mu.Lock()
-			defer mu.Unlock()
-			switch {
-			case !ok:
-				skipped++
-			case len(series) == 0:
-				empty++
-			default:
-				stored++
-			}
-		}(r)
-	}
-	wg.Wait()
-	return stored, empty, skipped
-}
-
-const backfillLimit = 10000
-
-func (p *Projector) backfillOne(ctx context.Context, r Run) ([]Point, bool) {
-	end := time.Now().UTC()
-	if r.FinishedAt != nil {
-		end = *r.FinishedAt
-	}
-	series := []Point{}
-	if from, to, step, ok := SeriesWindow(r, end); ok {
-		qctx, cancel := context.WithTimeout(ctx, qpsSeriesTimeout)
-		got, err := p.telemetry.QPSSeries(qctx, r, from, to, step)
-		cancel()
-		switch {
-		case errs.CodeOf(err) == errs.CodeNotFound:
-		case err != nil:
-			p.log.Debug("qps backfill: query", xlog.String("run", r.ID.String()), xlog.Error("error", err))
-			return nil, false
-		case got != nil:
-			series = got
-		}
-	}
-	if err := p.repo.SetQPSSeries(ctx, r.ID, series); err != nil {
-		p.log.Warn("qps backfill: store", xlog.String("run", r.ID.String()), xlog.Error("error", err))
-		return nil, false
-	}
-	return series, true
-}
 
 func (p *Projector) finishPack(ctx, sctx context.Context, row *Run, status Status, raw json.RawMessage) error {
 	var result spec.PackResult

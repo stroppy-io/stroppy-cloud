@@ -6,7 +6,6 @@ package admin
 
 import (
 	"context"
-	"encoding/json"
 	"strings"
 	"time"
 
@@ -57,7 +56,6 @@ type SystemSettings struct {
 	TenantCreation      string
 	PublicRatingEnabled bool
 	ExamplesEnabled     bool
-	StroppyCatalog      json.RawMessage
 	UpdatedAt           time.Time
 	UpdatedBy           *uuid.UUID
 }
@@ -67,8 +65,6 @@ type SystemPatch struct {
 	TenantCreation      *string
 	PublicRatingEnabled *bool
 	ExamplesEnabled     *bool
-	StroppyCatalog      json.RawMessage
-	SetCatalog          bool
 }
 
 // TenantQuery filters tenants.

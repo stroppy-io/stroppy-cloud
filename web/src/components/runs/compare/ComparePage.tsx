@@ -7,7 +7,7 @@ import { PageHeader, SectionTitle } from '@app/PageHeader'
 import { SpecChangesTable } from '@components/diff/SpecChangesTable'
 import { PackRunCell } from '@components/pack-pages/PackRunCell'
 import { RelativeTime } from '@components/RelativeTime'
-import { ShareModal } from '@components/runs/ShareModal'
+import { ShareModal } from '@components/ShareModal'
 import { StatusBadge } from '@components/StatusBadge'
 import { css, cx } from '@emotion/css'
 import type { GrafanaTheme2 } from '@grafana/data'
@@ -31,13 +31,12 @@ import {
   DEFAULT_COMPARISON_DEADBAND,
   formatComparisonDelta,
 } from '@helpers/comparison'
-import { dbLabel, formatDuration, formatMetric } from '@helpers/format'
-import { metricTitle } from '@helpers/metrics'
-import { packText } from '@helpers/pack-rows'
+import { formatDuration, formatMetric } from '@helpers/format'
+import { packRunColumnKeys, packText } from '@helpers/pack-rows'
 import { usePackRows } from '@hooks/usePackRows'
 import { useTenant } from '@hooks/useTenant'
 import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query'
-import { Fragment, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ComparePackPages } from './ComparePackPages'
 import type { CompareSearch } from './compare-search'
@@ -101,7 +100,6 @@ const getStyles = (theme: GrafanaTheme2) => ({
     },
     'th:first-child': { zIndex: 3 },
   }),
-  cell: css({ display: 'inline-flex', verticalAlign: 'middle', maxWidth: '100%' }),
   colHead: css({
     display: 'flex',
     flexDirection: 'column',
@@ -110,13 +108,6 @@ const getStyles = (theme: GrafanaTheme2) => ({
     minWidth: 180,
     textAlign: 'right',
     whiteSpace: 'normal',
-  }),
-  group: css({
-    background: theme.colors.background.canvas,
-    color: theme.colors.text.secondary,
-    fontSize: theme.typography.bodySmall.fontSize,
-    textTransform: 'uppercase',
-    letterSpacing: 0.4,
   }),
   metric: css({ fontWeight: theme.typography.fontWeightMedium }),
   unit: css({ color: theme.colors.text.secondary, fontSize: theme.typography.bodySmall.fontSize }),
@@ -163,13 +154,11 @@ function RunPicker({
     placeholderData: keepPreviousData,
   })
   const options = (list.data?.pages[0]?.data ?? [])
-    .filter((r: Run) => !exclude.includes(r.id))
+    .filter((r: Run) => !!r.pack && !exclude.includes(r.id))
     .map((r: Run) => ({
       label: r.name,
       value: r.id,
-      description: r.pack
-        ? r.name
-        : `${dbLabel(r.summary?.db_kind, r.summary?.db_version)} · ${r.summary?.workload_name ?? ''} · ${formatMetric(r.summary?.headline?.tps, 'tps')}`,
+      description: r.pack?.test,
     }))
   return (
     <Combobox
@@ -245,18 +234,7 @@ export function ComparePage({
   // package words it.
   const baseTest = baseline && pack.runs.get(baseline)?.test
   const titleOf = (row: Comparison['metrics'][number]) =>
-    row.title === row.key
-      ? (packText(pack, baseTest, `measures.${row.key}`) ?? row.key)
-      : metricTitle(row.key, row.title)
-  // Measures without a group stand without a heading: a package names its
-  // measures itself and sorts them as it sees fit.
-  const groups = useMemo(() => {
-    const m = new Map<string | undefined, Comparison['metrics']>()
-    for (const row of data?.metrics ?? []) {
-      m.set(row.group, [...(m.get(row.group) ?? []), row])
-    }
-    return [...m.entries()]
-  }, [data])
+    packText(pack, baseTest, `measures.${row.key}`) ?? row.title ?? row.key
   const remove = (id: string) =>
     onSearchChange({
       runs: ids.filter((x) => x !== id),
@@ -382,34 +360,19 @@ export function ComparePage({
                             </AppLink>
                             {isBase && <Badge text={t('runs.compare.baseline')} color="blue" />}
                           </Stack>
-                          <Text color="secondary" variant="bodySmall">
-                            {c.pack ? (
-                              <>
-                                <span className={styles.cell}>
-                                  <PackRunCell
-                                    run={runOf(c)}
-                                    rows={pack}
-                                    column="subject"
-                                    slug={slug}
-                                  />
-                                </span>{' '}
-                                ·{' '}
-                                <span className={styles.cell}>
-                                  <PackRunCell
-                                    run={runOf(c)}
-                                    rows={pack}
-                                    column="workload"
-                                    slug={slug}
-                                  />
-                                </span>
-                              </>
-                            ) : (
-                              <>
-                                {dbLabel(c.summary?.db_kind, c.summary?.db_version)} ·{' '}
-                                {c.summary?.workload_name}
-                              </>
-                            )}
-                          </Text>
+                          {c.pack && (
+                            <Stack direction="column" gap={0.5}>
+                              {packRunColumnKeys(pack, c.run_id).map((column) => (
+                                <PackRunCell
+                                  key={column}
+                                  run={runOf(c)}
+                                  rows={pack}
+                                  column={column}
+                                  slug={slug}
+                                />
+                              ))}
+                            </Stack>
+                          )}
                           <Text color="secondary" variant="bodySmall">
                             {c.summary?.provider_profile?.name ?? '—'}
                           </Text>
@@ -437,69 +400,56 @@ export function ComparePage({
                 </tr>
               </thead>
               <tbody>
-                {groups.map(([group, rows], index) => (
-                  <Fragment key={group ?? index}>
-                    {group && (
-                      <tr>
-                        <td className={styles.group} colSpan={data.columns.length + 1}>
-                          {group}
-                        </td>
-                      </tr>
-                    )}
-                    {rows.map((row) => (
-                      <tr key={row.key}>
-                        <td>
-                          <span className={styles.metric}>{titleOf(row)}</span>{' '}
-                          <span className={styles.unit}>
-                            {row.unit}
-                            {row.higher_is_better !== undefined && (
-                              <Tooltip
-                                content={
-                                  row.higher_is_better
-                                    ? t('runs.compare.higherBetter')
-                                    : t('runs.compare.lowerBetter')
-                                }
-                              >
-                                <Icon
-                                  name={row.higher_is_better ? 'arrow-up' : 'arrow-down'}
-                                  size="xs"
-                                />
-                              </Tooltip>
-                            )}
-                          </span>
-                        </td>
-                        {data.columns.map((c) => {
-                          const cell = row.cells.find((x) => x.run_id === c.run_id)
-                          if (!cell?.present)
-                            return (
-                              <td key={c.run_id} className={styles.missing}>
-                                —
-                              </td>
-                            )
-                          const v = cell.verdict
-                          return (
-                            <td key={c.run_id}>
-                              <span className={styles.value}>
-                                {formatMetric(cell.value, row.unit)}
-                              </span>
-                              {v && v !== 'baseline' && cell.diff_pct !== undefined && (
-                                <span
-                                  className={cx(
-                                    styles.diff,
-                                    v === 'better' && styles.better,
-                                    v === 'worse' && styles.worse,
-                                    v === 'same' && styles.same
-                                  )}
-                                >
-                                  {formatComparisonDelta(cell.diff_pct)}
-                                </span>
+                {data.metrics.map((row) => (
+                  <tr key={row.key}>
+                    <td>
+                      <span className={styles.metric}>{titleOf(row)}</span>{' '}
+                      <span className={styles.unit}>
+                        {row.unit}
+                        {row.higher_is_better !== undefined && (
+                          <Tooltip
+                            content={
+                              row.higher_is_better
+                                ? t('runs.compare.higherBetter')
+                                : t('runs.compare.lowerBetter')
+                            }
+                          >
+                            <Icon
+                              name={row.higher_is_better ? 'arrow-up' : 'arrow-down'}
+                              size="xs"
+                            />
+                          </Tooltip>
+                        )}
+                      </span>
+                    </td>
+                    {data.columns.map((c) => {
+                      const cell = row.cells.find((x) => x.run_id === c.run_id)
+                      if (!cell?.present)
+                        return (
+                          <td key={c.run_id} className={styles.missing}>
+                            —
+                          </td>
+                        )
+                      const v = cell.verdict
+                      return (
+                        <td key={c.run_id}>
+                          <span className={styles.value}>{formatMetric(cell.value, row.unit)}</span>
+                          {v && v !== 'baseline' && cell.diff_pct !== undefined && (
+                            <span
+                              className={cx(
+                                styles.diff,
+                                v === 'better' && styles.better,
+                                v === 'worse' && styles.worse,
+                                v === 'same' && styles.same
                               )}
-                            </td>
-                          )
-                        })}
-                      </tr>
-                    ))}
-                  </Fragment>
+                            >
+                              {formatComparisonDelta(cell.diff_pct)}
+                            </span>
+                          )}
+                        </td>
+                      )
+                    })}
+                  </tr>
                 ))}
                 {data.metrics.length === 0 && (
                   <tr>

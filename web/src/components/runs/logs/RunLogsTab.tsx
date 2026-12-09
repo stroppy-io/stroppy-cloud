@@ -3,15 +3,8 @@ import type { LogLine, LogPage } from '@api/types'
 import { ErrorState } from '@app/ErrorState'
 import { toast } from '@app/Toaster'
 import { TelemetryLayout } from '@components/runs/detail/TelemetryLayout'
-import { telemetrySearchSchema } from '@components/runs/detail/telemetry-search'
 import { useTheme2 } from '@grafana/ui'
-import {
-  formatLogLine,
-  type LogLineFilter,
-  logLineMatches,
-  mergeLogLines,
-  sortChronological,
-} from '@helpers/log-lines'
+import { formatLogLine, logLineMatches, mergeLogLines, sortChronological } from '@helpers/log-lines'
 import { useTelemetryRange } from '@hooks/useTelemetryRange'
 import { useTenant } from '@hooks/useTenant'
 import { useTopic } from '@hooks/useTopic'
@@ -19,34 +12,10 @@ import { downloadText } from '@lib/download'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { z } from 'zod'
 import { LogsRawDrawer } from './LogsRawDrawer'
-import { LOG_LIMIT_DEFAULT, LOG_LIMITS, LogsToolbar } from './LogsToolbar'
+import { LogsToolbar } from './LogsToolbar'
 import { LogView, type LogViewHandle } from './LogView'
-
-const arr = () => z.array(z.string()).optional().catch(undefined)
-const str = () => z.string().optional().catch(undefined)
-// URL = source of truth: every filter, the search phrase, the page size, the deep-linked line
-// (`line` = server `seq`) and the shared telemetry window (`from`/`to`/`refresh`).
-export const runLogsSearchSchema = telemetrySearchSchema.extend({
-  role: arr(),
-  machine: arr(),
-  container: arr(),
-  stream: arr(),
-  phase: arr(),
-  level: arr(),
-  segment: str(),
-  q: str(),
-  logsQL: str(),
-  // Line `seq` (< 2^53, exact as a JS number). Kept numeric so the URL stays `?line=<seq>`:
-  // a digit-only string would be re-serialized by the router as `?line="<seq>"`.
-  line: z.coerce.number().int().nonnegative().optional().catch(undefined),
-  limit: z
-    .union([z.literal(LOG_LIMITS[0]), z.literal(LOG_LIMITS[1]), z.literal(LOG_LIMITS[2])])
-    .optional()
-    .catch(undefined),
-})
-export type RunLogsSearch = z.infer<typeof runLogsSearchSchema>
+import { LOG_LIMIT_DEFAULT, logFilter, type RunLogsSearch } from './log-search'
 
 const MAX_LINES = 5000
 const NEWER_RETRY_MS = 3000
@@ -65,21 +34,6 @@ const MACHINE_PALETTE = [
   'light-blue',
   'light-green',
 ]
-
-function toFilter(s: RunLogsSearch, start: string, end: string | undefined): LogLineFilter {
-  return {
-    role: s.role,
-    machine: s.machine,
-    container: s.container,
-    stream: s.stream,
-    phase: s.phase,
-    level: s.level,
-    segment: s.segment,
-    q: s.q,
-    start,
-    end,
-  }
-}
 
 // The stream delivers one line per event on the server and `{ data: [...] }` in the mock.
 function linesOf(payload: unknown): LogLine[] {
@@ -106,9 +60,10 @@ export function RunLogsTab({
   const range = useTelemetryRange(slug, id, search, onSearchChange)
   const { run, terminal } = range
   const limit = search.limit ?? LOG_LIMIT_DEFAULT
+  const { isDefault, start, end: windowEnd } = range
   const filter = useMemo(
-    () => toFilter(search, range.start, range.end),
-    [search, range.start, range.end]
+    () => logFilter(search, { isDefault, start, end: windowEnd }),
+    [search, isDefault, start, windowEnd]
   )
   const query = useMemo(() => ({ ...filter, limit }) as LogQuery, [filter, limit])
   const anchor = search.line !== undefined ? String(search.line) : undefined
@@ -117,13 +72,13 @@ export function RunLogsTab({
   const logs = useQuery(bufferOpts)
   const facets = useQuery({
     ...runQueries.logFacets(slug, id),
-    refetchInterval: terminal ? false : range.refreshMs || 30_000,
+    refetchInterval: terminal || range.refresh === 'off' ? false : range.refreshMs || 30_000,
   })
   // Live tail needs a window that ends at "now" and no anchored line.
   const liveAllowed = !!run && !terminal && range.isLive && !search.line
-  const [live, setLive] = useState(true)
+  const live = search.tail !== false
   const [follow, setFollow] = useState(true)
-  const [wrap, setWrap] = useState(false)
+  const wrap = search.wrap === true
   const isLive = live && liveAllowed
   const viewRef = useRef<LogViewHandle>(null)
   const lines = logs.data?.data ?? []
@@ -222,7 +177,7 @@ export function RunLogsTab({
   }, [lines])
   const home = useMutation({
     mutationFn: async () => {
-      setLive(false)
+      onSearchChange({ tail: false })
       const page = await fetchPage({ direction: 'newer' })
       jump.current = 'top'
       qc.setQueryData<LogPage>(key, {
@@ -238,15 +193,14 @@ export function RunLogsTab({
     mutationFn: async () => {
       if (search.line) {
         // Leaving the anchored view: the tail key loads and follows on its own.
-        setLive(true)
         setFollow(true)
-        onSearchChange({ line: undefined })
+        onSearchChange({ line: undefined, tail: undefined })
         return
       }
       const page = await fetchPage({ direction: 'older' })
       jump.current = 'bottom'
       qc.setQueryData<LogPage>(key, { ...page, data: sortChronological(page.data) })
-      setLive(true)
+      onSearchChange({ tail: undefined })
       setFollow(true)
     },
     onError: (e) => toast.error(e),
@@ -309,14 +263,14 @@ export function RunLogsTab({
           live={live}
           liveAllowed={liveAllowed}
           onLiveChange={(v) => {
-            setLive(v)
+            onSearchChange({ tail: v ? undefined : false })
             if (v) {
               setFollow(true)
               viewRef.current?.scrollToBottom()
             }
           }}
           wrap={wrap}
-          onWrapChange={setWrap}
+          onWrapChange={(v) => onSearchChange({ wrap: v ? true : undefined })}
           canOlder={!!logs.data?.older && !older.isPending}
           canNewer={!!logs.data?.newer && !newer.isPending && !isLive}
           onOlder={() => older.mutate()}
@@ -354,8 +308,8 @@ export function RunLogsTab({
           key={JSON.stringify([slug, id, search.from, search.to])}
           slug={slug}
           runId={id}
-          start={range.start}
-          end={range.end}
+          start={filter.start}
+          end={filter.end}
           query={search.logsQL}
           onQueryChange={(logsQL) => onSearchChange({ logsQL })}
           onClose={() => onSearchChange({ logsQL: undefined })}

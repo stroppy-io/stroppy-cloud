@@ -9,6 +9,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
@@ -21,20 +22,20 @@ import (
 
 // Event names.
 const (
-	RunStarted        = "run.started"
-	RunStage          = "run.stage"
-	RunFinished       = "run.finished"
-	RunFailed         = "run.failed"
-	RunCancelled      = "run.cancelled"
-	SuiteStarted      = "suite.started"
-	SuiteCellFinished = "suite.cell_finished"
-	SuiteFinished     = "suite.finished"
+	RunStarted   = "run.started"
+	RunStage     = "run.stage"
+	RunFinished  = "run.finished"
+	RunFailed    = "run.failed"
+	RunCancelled = "run.cancelled"
 )
 
-var knownEvents = map[string]bool{
-	RunStarted: true, RunStage: true, RunFinished: true, RunFailed: true, RunCancelled: true,
-	SuiteStarted: true, SuiteCellFinished: true, SuiteFinished: true,
+// Events is the set the dispatcher can deliver.
+func Events() []string {
+	return []string{RunStarted, RunStage, RunFinished, RunFailed, RunCancelled}
 }
+
+// Supports reports whether a webhook event is part of the current contract.
+func Supports(event string) bool { return slices.Contains(Events(), event) }
 
 // RotationOverlap is how long the previous secret keeps verifying.
 const RotationOverlap = 24 * time.Hour
@@ -335,7 +336,7 @@ func validateEvents(events []string) ([]string, error) {
 	seen := map[string]bool{}
 	out := make([]string, 0, len(events))
 	for _, e := range events {
-		if !knownEvents[e] {
+		if !Supports(e) {
 			return nil, errs.Invalid("unknown event "+e).Because("webhook_event_unknown", "event", e)
 		}
 		if !seen[e] {

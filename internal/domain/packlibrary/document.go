@@ -9,9 +9,9 @@ import (
 
 	"github.com/gopherex/schemapb/go/schemapb"
 
+	"github.com/stroppy-io/stroppy-cloud/internal/documents"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/auth"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/errs"
-	"github.com/stroppy-io/stroppy-cloud/internal/domain/library"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/packrun"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/provider"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/abi"
@@ -46,20 +46,20 @@ func (s *Service) WithProfiles(p Profiles) *Service {
 // marks secret is left out: a document is carried and read, a secret is not.
 func (s *Service) ExportPreset(
 	ctx context.Context, actor auth.Actor, tenantID, presetID uuid.UUID,
-) (library.Document, error) {
+) (documents.Document, error) {
 	preset, err := s.Preset(ctx, actor, tenantID, presetID)
 	if err != nil {
-		return library.Document{}, err
+		return documents.Document{}, err
 	}
 
 	resolved, err := s.resolver.Resolve(ctx, tenantID, preset.Definition.Test, preset.Definition.Inputs)
 	if err != nil {
-		return library.Document{}, err
+		return documents.Document{}, err
 	}
 
 	secrets, err := secretInputs(resolved.Manifest)
 	if err != nil {
-		return library.Document{}, err
+		return documents.Document{}, err
 	}
 
 	inputs := make(map[string]any, len(preset.Definition.Inputs))
@@ -71,19 +71,19 @@ func (s *Service) ExportPreset(
 
 	profile, err := s.profileName(ctx, tenantID, preset.Definition.ProfileID)
 	if err != nil {
-		return library.Document{}, err
+		return documents.Document{}, err
 	}
 
 	raw, err := json.Marshal(presetSpec{
 		Test: preset.Definition.Test, Inputs: inputs, Bind: preset.Definition.Binding, ProviderProfile: profile,
 	})
 	if err != nil {
-		return library.Document{}, errs.Wrap(errs.CodeInternal, "encode preset document", err)
+		return documents.Document{}, errs.Wrap(errs.CodeInternal, "encode preset document", err)
 	}
 
-	return library.Document{
-		APIVersion: library.APIVersion, Kind: KindPreset,
-		Metadata: library.Metadata{Name: preset.Name, Description: preset.Description},
+	return documents.Document{
+		APIVersion: documents.APIVersion, Kind: KindPreset,
+		Metadata: documents.Metadata{Name: preset.Name, Description: preset.Description},
 		Spec:     raw,
 	}, nil
 }
@@ -92,7 +92,7 @@ func (s *Service) ExportPreset(
 // found in the tenant by the name the document gives; the test and the
 // inputs are checked as any saved preset's are.
 func (s *Service) ImportPreset(
-	ctx context.Context, actor auth.Actor, tenantID uuid.UUID, doc library.Document,
+	ctx context.Context, actor auth.Actor, tenantID uuid.UUID, doc documents.Document,
 ) (Preset, error) {
 	if err := doc.Validate(KindPreset); err != nil {
 		return Preset{}, err
@@ -123,7 +123,7 @@ func (s *Service) ImportPreset(
 // documents read: a secret input differs in neither.
 func (s *Service) DiffPresets(
 	ctx context.Context, actor auth.Actor, tenantID, id, other uuid.UUID,
-) ([]library.Change, error) {
+) ([]documents.Change, error) {
 	left, err := s.ExportPreset(ctx, actor, tenantID, id)
 	if err != nil {
 		return nil, err
@@ -134,7 +134,7 @@ func (s *Service) DiffPresets(
 		return nil, err
 	}
 
-	return library.Diff(left.Spec, right.Spec)
+	return documents.Diff(left.Spec, right.Spec)
 }
 
 // secretInputs are the inputs the test's form marks secret.
