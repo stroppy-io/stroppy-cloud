@@ -6464,6 +6464,42 @@ func (s *GetCatalogProvidersOK) SetData(val []CatalogProvider) {
 	s.Data = val
 }
 
+type GetPublicPackTextsOK struct {
+	Texts GetPublicPackTextsOKTexts `json:"texts"`
+}
+
+// GetTexts returns the value of Texts.
+func (s *GetPublicPackTextsOK) GetTexts() GetPublicPackTextsOKTexts {
+	return s.Texts
+}
+
+// SetTexts sets the value of Texts.
+func (s *GetPublicPackTextsOK) SetTexts(val GetPublicPackTextsOKTexts) {
+	s.Texts = val
+}
+
+type GetPublicPackTextsOKTexts map[string]GetPublicPackTextsOKTextsItem
+
+func (s *GetPublicPackTextsOKTexts) init() GetPublicPackTextsOKTexts {
+	m := *s
+	if m == nil {
+		m = map[string]GetPublicPackTextsOKTextsItem{}
+		*s = m
+	}
+	return m
+}
+
+type GetPublicPackTextsOKTextsItem map[string]string
+
+func (s *GetPublicPackTextsOKTextsItem) init() GetPublicPackTextsOKTextsItem {
+	m := *s
+	if m == nil {
+		m = map[string]string{}
+		*s = m
+	}
+	return m
+}
+
 type GetRunFacetsOK struct {
 	Data []Facet `json:"data"`
 }

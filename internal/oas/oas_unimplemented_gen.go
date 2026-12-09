@@ -713,6 +713,16 @@ func (UnimplementedHandler) GetPublicHealth(ctx context.Context) (r *Health, _ e
 	return r, ht.ErrNotImplemented
 }
 
+// GetPublicPackTexts implements getPublicPackTexts operation.
+//
+// The words of a system package release (`stroppy/<name>@<version>`) by language — the titles the
+// public rating shows.
+//
+// GET /api/v1/public/packs/texts
+func (UnimplementedHandler) GetPublicPackTexts(ctx context.Context, params GetPublicPackTextsParams) (r *GetPublicPackTextsOK, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // GetPublicShare implements getPublicShare operation.
 //
 // Shared snapshot (run, suite run or comparison).

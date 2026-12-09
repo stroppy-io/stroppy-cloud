@@ -474,6 +474,13 @@ type Handler interface {
 	//
 	// GET /api/v1/public/health
 	GetPublicHealth(ctx context.Context) (*Health, error)
+	// GetPublicPackTexts implements getPublicPackTexts operation.
+	//
+	// The words of a system package release (`stroppy/<name>@<version>`) by language — the titles the
+	// public rating shows.
+	//
+	// GET /api/v1/public/packs/texts
+	GetPublicPackTexts(ctx context.Context, params GetPublicPackTextsParams) (*GetPublicPackTextsOK, error)
 	// GetPublicShare implements getPublicShare operation.
 	//
 	// Shared snapshot (run, suite run or comparison).

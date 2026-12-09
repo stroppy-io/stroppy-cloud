@@ -91,6 +91,31 @@ func (h *Handler) ListPublicRatedPacks(ctx context.Context, params oas.ListPubli
 	return out, nil
 }
 
+// GetPublicPackTexts — the words of a system release the public rating shows.
+func (h *Handler) GetPublicPackTexts(ctx context.Context, params oas.GetPublicPackTextsParams) (
+	*oas.GetPublicPackTextsOK, error,
+) {
+	if !h.publicConfig(ctx).PublicRating {
+		return nil, errs.NotFound("public rating")
+	}
+
+	if h.deps.PackPages == nil {
+		return nil, errs.New(errs.CodeUnavailable, "the package registry is off")
+	}
+
+	texts, err := h.deps.PackPages.SystemTexts(ctx, params.Name, params.Version)
+	if err != nil {
+		return nil, err
+	}
+
+	out := &oas.GetPublicPackTextsOK{Texts: oas.GetPublicPackTextsOKTexts{}}
+	for lang, words := range texts {
+		out.Texts[lang] = words
+	}
+
+	return out, nil
+}
+
 func (h *Handler) packRating(offset, limit int, public bool, load func() (packrating.Page, error),
 ) (*oas.PackRatingPage, error,
 ) {

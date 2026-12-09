@@ -84,6 +84,7 @@ const (
 	GetProviderQuotasOperation               OperationName = "GetProviderQuotas"
 	GetPublicConfigOperation                 OperationName = "GetPublicConfig"
 	GetPublicHealthOperation                 OperationName = "GetPublicHealth"
+	GetPublicPackTextsOperation              OperationName = "GetPublicPackTexts"
 	GetPublicShareOperation                  OperationName = "GetPublicShare"
 	GetPublicShareMetricSeriesOperation      OperationName = "GetPublicShareMetricSeries"
 	GetQueryOperation                        OperationName = "GetQuery"

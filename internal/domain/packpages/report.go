@@ -6,6 +6,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/auth"
+	"github.com/stroppy-io/stroppy-cloud/internal/domain/packages"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/packrun"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/abi"
 )
@@ -117,6 +118,27 @@ func (s *Service) Report(ctx context.Context, actor auth.Actor, tenantID, runID 
 	// The words travel by language; the page carries none of its own.
 	state.page.Texts = map[string]string{}
 	out.Page = &state.page
+
+	return out, nil
+}
+
+// SystemTexts are the words of a release of the shared area in every
+// language, read without a tenant: the public rating shows them.
+func (s *Service) SystemTexts(ctx context.Context, name, version string) (map[string]map[string]string, error) {
+	release, err := s.registry.ReleaseOf(ctx, nil, packages.SharedOwner, name, version)
+	if err != nil {
+		return nil, err
+	}
+
+	out := make(map[string]map[string]string, len(Languages()))
+	for _, lang := range Languages() {
+		texts, err := s.texts(ctx, &release, lang)
+		if err != nil {
+			return nil, err
+		}
+
+		out[lang] = texts
+	}
 
 	return out, nil
 }

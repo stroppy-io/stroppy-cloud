@@ -27,8 +27,9 @@ import (
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/version"
 )
 
-// SystemOwner is the owner whose packages the global rating covers.
-const SystemOwner = "stroppy"
+// SystemOwner is the owner whose packages the global rating covers: the
+// shared area.
+const SystemOwner = packages.SharedOwner
 
 // Origins of a recorded result: provisioned machines or brought hardware.
 const (

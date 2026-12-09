@@ -227,6 +227,15 @@ func TestIntegrationPackRating(t *testing.T) {
 		}
 		require.Equal(t, 1, runs["x"], "%+v", rated)
 		e.problem(e.req(http.MethodGet, "/api/v1/public/packs/rated?period=2w", nil, ""), http.StatusUnprocessableEntity, "invalid")
+
+		// The words of the ranked release read without a tenant.
+		var words struct {
+			Texts map[string]map[string]string `json:"texts"`
+		}
+		e.want(e.req(http.MethodGet, "/api/v1/public/packs/texts?name=x&version=0.1.0", nil, ""), http.StatusOK, &words)
+		require.Equal(t, "лучший", words.Texts["ru"]["ranks.tps_best"])
+		require.Equal(t, "best", words.Texts["en"]["ranks.tps_best"])
+		e.problem(e.req(http.MethodGet, "/api/v1/public/packs/texts?name=x&version=9.9.9", nil, ""), http.StatusNotFound, "not_found")
 	})
 
 	t.Run("the public switch closes the global rating", func(t *testing.T) {
@@ -237,6 +246,7 @@ func TestIntegrationPackRating(t *testing.T) {
 		e.want(e.req(http.MethodPatch, "/api/v1/admin/settings", map[string]any{"public_rating_enabled": false}, rtok), http.StatusOK, &settings)
 		e.problem(e.req(http.MethodGet, "/api/v1/public/packs/rating?name=x", nil, ""), http.StatusNotFound, "not_found", "public_rating_not_found")
 		e.problem(e.req(http.MethodGet, "/api/v1/public/packs/rated", nil, ""), http.StatusNotFound, "not_found", "public_rating_not_found")
+		e.problem(e.req(http.MethodGet, "/api/v1/public/packs/texts?name=x&version=0.1.0", nil, ""), http.StatusNotFound, "not_found", "public_rating_not_found")
 		e.want(e.req(http.MethodPatch, "/api/v1/admin/settings", map[string]any{"public_rating_enabled": true}, rtok), http.StatusOK, &settings)
 		require.True(t, settings.PublicRatingEnabled)
 	})

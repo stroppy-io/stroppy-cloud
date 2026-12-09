@@ -63,6 +63,34 @@ paths:
                     type: array
                     items: { $ref: '#/components/schemas/PublicRatedPack' }
         default: { $ref: '#/components/responses/Problem' }
+  /api/v1/public/packs/texts:
+    get:
+      operationId: getPublicPackTexts
+      tags: [Public]
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/packName'
+        - name: version
+          in: query
+          required: true
+          description: The release, as a public rating entry names it after `@`.
+          schema: { type: string, maxLength: 64 }
+      summary: The words of a system package release (`stroppy/<name>@<version>`) by language — the titles the public rating shows.
+      responses:
+        '200':
+          description: Words by language.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [texts]
+                properties:
+                  texts:
+                    type: object
+                    additionalProperties:
+                      type: object
+                      additionalProperties: { type: string }
+        default: { $ref: '#/components/responses/Problem' }
 components:
   parameters:
     packOwner:

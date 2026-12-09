@@ -949,7 +949,9 @@ system line (`stroppy/<name>`) over the completed runs every tenant
 published with `rating.global`, and answers 404 `public_rating_not_found`
 while the public rating is off; `GET /api/v1/public/packs/rated?period=`
 lists the system lines with such runs in the period (name and run count),
-which is what the public leaderboard offers to pick from. Both narrow by `test`, `rank`, `period`
+which is what the public leaderboard offers to pick from, and
+`GET /api/v1/public/packs/texts?name=&version=` gives the words of a ranked
+system release by language. Both narrow by `test`, `rank`, `period`
 (30 days by default), `origin` (`provisioned` | `brought`), `cursor` and
 `limit`.
 

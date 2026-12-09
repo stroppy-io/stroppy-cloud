@@ -7,9 +7,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/auth"
+	"github.com/stroppy-io/stroppy-cloud/internal/domain/errs"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/packages"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/run"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/abi"
@@ -78,4 +80,48 @@ func TestReport(t *testing.T) {
 	require.Len(t, full.Page.Frames, 2)
 	require.Equal(t, map[string]string{"tests.smoke": "Smoke", "measures.rate": "Rate"}, full.Texts["en"])
 	require.Equal(t, map[string]string{"tests.smoke": "Дым", "measures.rate": "Скорость"}, full.Texts["ru"])
+}
+
+type systemRegistry struct{ packages.Release }
+
+func (r systemRegistry) ReleaseOf(_ context.Context, tenant *uuid.UUID, owner, name, version string) (packages.Release, error) {
+	if tenant != nil || owner != "stroppy" || name != "check" || version != "1.2.3" {
+		return packages.Release{}, errs.NotFound("package")
+	}
+
+	return r.Release, nil
+}
+
+// A system release's words read without a tenant, every language; a release
+// outside the system area is not found.
+func TestSystemTexts(t *testing.T) {
+	t.Parallel()
+
+	words := map[string][]byte{
+		"en.json": []byte(`{"tests.smoke":"Smoke"}`),
+		"ru.json": []byte(`{"tests.smoke":"Дым"}`),
+	}
+	files := map[string]packages.FileInfo{}
+	blobs := mapBlobs{}
+	for name, data := range words {
+		sum := sha256.Sum256(data)
+		files[name] = packages.FileInfo{SHA256: hex.EncodeToString(sum[:]), Size: int64(len(data))}
+		blobs[files[name].SHA256] = data
+	}
+
+	_, release := fixture(t)
+	release.Files = files
+	release.Manifest = &packages.Manifest{Locales: "."}
+	s, err := New(fixtureRuns{}, systemRegistry{release}, blobs, NoSources{}, time.Now)
+	require.NoError(t, err)
+
+	texts, err := s.SystemTexts(t.Context(), "check", "1.2.3")
+	require.NoError(t, err)
+	require.Equal(t, map[string]map[string]string{
+		"en": {"tests.smoke": "Smoke"},
+		"ru": {"tests.smoke": "Дым"},
+	}, texts)
+
+	_, err = s.SystemTexts(t.Context(), "other", "1.2.3")
+	require.Equal(t, errs.CodeNotFound, errs.CodeOf(err), "%v", err)
 }
