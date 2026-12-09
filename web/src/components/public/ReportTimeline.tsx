@@ -190,7 +190,6 @@ export function ReportTimeline({
       : start
   const total = Math.max(1, end - start)
   const phases = useMemo(() => phaseSpans(events, end), [events, end])
-  const segments = (run.workload_segments ?? []).filter((s) => s.started_at)
   const shown = all ? events : events.slice(0, PREVIEW)
 
   const renderBar = (spans: Span[]) => (
@@ -235,21 +234,6 @@ export function ReportTimeline({
               </span>
             ))}
           </div>
-        </>
-      )}
-      {segments.length > 0 && (
-        <>
-          <SubTitle>{t('public.timeline.segments')}</SubTitle>
-          {renderBar(
-            segments.map((s) => ({
-              key: s.name ?? '',
-              label: s.name ?? '',
-              start: new Date(s.started_at ?? start).getTime(),
-              end: new Date(s.finished_at ?? end).getTime(),
-              tone: 'success' as const,
-              icon: 'rocket' as const,
-            }))
-          )}
         </>
       )}
       <SubTitle>{t('common.fields.events')}</SubTitle>

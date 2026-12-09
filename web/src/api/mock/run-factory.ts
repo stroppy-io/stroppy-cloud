@@ -1,51 +1,49 @@
-import type { Run } from '@api/types'
-import { buildLive, buildRun } from './seed'
+import type { Run, Schemas } from '@api/types'
+import { buildLive, buildRun, type RunSpec, testOf } from './seed'
 import { getSimulation } from './simulation'
-import type { MockStore, TenantData, Test } from './store'
+import type { MockStore, RunLive, TenantData } from './store'
 import { uuid } from './util'
 
-// Creates a pending run from a test (or a run snapshot), registers live state and starts the simulation.
-export function launchFromTest(store: MockStore, slug: string, t: TenantData, test: Test): Run {
-  const dbId = test.database && 'ref' in test.database ? test.database.ref.id : undefined
-  const wlId = test.workload && 'ref' in test.workload ? test.workload.ref.id : undefined
-  const db =
-    t.databases.find((d) => d.id === dbId) ?? t.databases[0] ?? store.tenants.main.databases[0]
-  const wl =
-    t.workloads.find((w) => w.id === wlId) ?? t.workloads[0] ?? store.tenants.main.workloads[0]
-  const providerId = test.provider_profile_id ?? t.providers.find((p) => p.status === 'ready')?.id
-  const provider = t.providers.find((p) => p.id === providerId) ?? store.tenants.main.providers[0]
-  const count = t.runs.filter((r) => r.test_ref.id === test.id).length + 1
-  const run = buildRun({
+// Admits a package run to the queue of a tenant: from a pinned test address
+// and its inputs (an example launched as it is).
+export function launchPackRun(
+  store: MockStore,
+  slug: string,
+  t: TenantData,
+  testAddress: string,
+  inputs: Record<string, unknown> = {}
+): Schemas['PackRunReceipt'] {
+  const { pack, test } = testOf(testAddress)
+  const spec: RunSpec = {
     id: uuid(),
-    name: `${test.name} #${count}`,
-    test,
-    db,
-    wl,
+    name: `${test.key} #${t.runs.length + 1}`,
+    test: testAddress,
+    packName: pack.name,
+    inputs,
     status: 'pending',
     phase: 'queued',
     startedMinAgo: 0,
     durationMin: 0,
     author: { id: store.me.id, display_name: store.me.display_name },
-    provider,
-    trigger: 'manual',
-    keep: false,
-  })
+    providerId: t.providers.find((p) => p.status === 'ready')?.id ?? t.providers[0]?.id ?? '',
+  }
+  const run: Run = buildRun(spec)
   run.started_at = null
-  run.rating = test.rating ?? { tenant: true, global: false }
   run.summary = { ...run.summary, progress_pct: 0 }
-  t.runs.unshift(run)
-  t.runLive[run.id] = buildLive(run, Date.now() % 10_000)
-  t.runLive[run.id].overview.source = 'live'
-  t.runLive[run.id].events = []
-  t.runLive[run.id].logs = []
-  t.runLive[run.id].metrics = {}
-  for (const m of t.runLive[run.id].overview.machines) {
+  const live: RunLive = buildLive(run, spec, Date.now() % 10_000)
+  live.overview.source = 'live'
+  live.events = []
+  live.logs = []
+  live.metrics = {}
+  for (const m of live.overview.machines) {
     m.status = 'pending'
     m.presence = 'offline'
   }
-  for (const c of t.runLive[run.id].overview.components) c.status = 'pending'
+  for (const c of live.overview.components) c.status = 'pending'
+  t.runs.unshift(run)
+  t.runLive[run.id] = live
   store.audit(slug, 'run.launch', { kind: 'run', id: run.id, name: run.name })
   // pending → running after a short queue delay
   window.setTimeout(() => getSimulation(store).startRun(slug, run), 2500)
-  return run
+  return { id: run.id, closure_sha256: run.pack?.closure_sha256 ?? 'sha256:mock' }
 }

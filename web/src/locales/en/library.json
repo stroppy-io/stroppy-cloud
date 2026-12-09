@@ -82,30 +82,6 @@
     "machines_other": "{{count}} machines for role {{role}}",
     "colocated": "{{role}} runs on the {{host}} machines"
   },
-  "requirements": {
-    "title": "Hardware requirements",
-    "derived": "How much CPU, memory and disk each role needs with these parameters and this workload.",
-    "empty": "No hardware requirements: the target is external or a no-op.",
-    "role": "Role",
-    "cpu": "CPU",
-    "memory": "Memory",
-    "disk": "Disk",
-    "chosen": "Chosen size",
-    "reason": "Driven by",
-    "notSet": "not set",
-    "reasons": {
-      "engine_baseline": "{{engine}} minimum",
-      "wal_archive": "{{engine}} minimum and room for the WAL archive",
-      "shared_buffers": "twice the database cache ({{shared_buffers_gb}} GB)",
-      "proxy": "{{engine}}",
-      "etcd": "etcd for Patroni",
-      "image_baseline": "a database image: the stand's minimum",
-      "cpu_bound": "{{engine}} is CPU-bound",
-      "memtx": "1.5 × memtx memory ({{memtx_gb}} GB) + 1 GB",
-      "pdisks": "{{pdisks}} pdisk(s) × at least 80 GB + 20 GB filesystem",
-      "runner_load": "{{vus}} virtual users, {{load_workers}} load workers"
-    }
-  },
   "usages": {
     "title": "Where it is used",
     "hint": "Tests and suites that point at this {{kind}}. You can’t delete it while they do.",

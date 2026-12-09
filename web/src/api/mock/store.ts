@@ -1,15 +1,12 @@
 import type {
   ApiToken,
   AuditEntry,
-  CatalogDatabase,
   CatalogProvider,
   Example,
   Invite,
-  LibraryRun,
   LogLine,
   Me,
   Member,
-  MetricDef,
   ProviderProfile,
   QuotaReport,
   RunEvent,
@@ -17,7 +14,6 @@ import type {
   Schedule,
   Schemas,
   Share,
-  StroppyCatalog,
   SystemSettings,
   Tenant,
   TenantRole,
@@ -27,21 +23,17 @@ import type {
 } from '@api/types'
 import { seed } from './seed'
 
-export type Database = Schemas['Database']
-export type Workload = Schemas['Workload']
-export type Test = Schemas['Test']
-
 // Live per-run data produced by the simulation.
 export interface RunLive {
   overview: RunOverview
   events: RunEvent[]
   logs: LogLine[]
-  // key → [ts, value][]
+  // Stored metric name → [ts, value][]
   metrics: Record<string, number[][]>
   // simulation bookkeeping
   phaseIndex: number
   phaseStartedAt: number
-  segmentIndex: number
+  stepIndex: number
   seq: number
 }
 
@@ -55,10 +47,7 @@ export interface TenantData {
   quotas: Record<string, QuotaReport>
   webhooks: Webhook[]
   deliveries: Record<string, WebhookDelivery[]>
-  databases: Database[]
-  workloads: Workload[]
-  tests: Test[]
-  runs: LibraryRun[]
+  runs: Schemas['Run'][]
   runLive: Record<string, RunLive>
   schedules: Schedule[]
   shares: Share[]
@@ -72,11 +61,8 @@ export interface MockStore {
   users: Schemas['AdminUser'][]
   tenants: Record<string, TenantData>
   catalog: {
-    databases: CatalogDatabase[]
     providers: CatalogProvider[]
-    stroppy: StroppyCatalog
     examples: Example[]
-    metrics: MetricDef[]
   }
   system: SystemSettings
   adminAudit: AuditEntry[]

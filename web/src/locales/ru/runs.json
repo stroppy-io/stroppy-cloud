@@ -48,7 +48,6 @@
     "compareHint": "Выберите от 2 до 16 запусков"
   },
   "keptUntil": "Стенд живёт до {{time}}",
-  "segment": "сегмент {{name}}",
   "progress": "{{pct}}%",
   "tabs": {
     "overview": "Обзор",
@@ -182,18 +181,12 @@
       "resource": "Ресурс провайдера",
       "empty": "Машины ещё не созданы"
     },
-    "segments": {
-      "title": "Сегменты нагрузки",
-      "name": "Сегмент",
-      "empty": "Сегментов нет"
-    },
     "snapshot": {
       "title": "Снапшот",
       "database": "База",
       "topology": "Топология",
       "workload": "Нагрузка",
       "segments": "Сегменты",
-      "segmentsCount": "{{count}}",
       "stroppy": "Stroppy",
       "protocol": "Протокол",
       "keep": "Держать стенд"
@@ -202,22 +195,6 @@
       "title": "Провайдер и размеры",
       "machines": "Машины",
       "presetDisk": "Диск из пресета"
-    },
-    "tuning": {
-      "title": "Настройки базы",
-      "mode": "Тюнинг",
-      "durability": "Коммит",
-      "cache": "Кэш",
-      "disk": "Диск",
-      "diskValue": "{{iops}} IOPS · {{mbps}} МБ/с запись",
-      "modes": {
-        "auto": "по машине",
-        "stock": "по умолчанию движка"
-      },
-      "durabilities": {
-        "fsync_each_commit": "ждёт записи на диск",
-        "relaxed": "не ждёт диска — сбой машины теряет последние коммиты"
-      }
     },
     "trigger": {
       "title": "Триггер",
@@ -461,13 +438,6 @@
   },
   "metrics": {
     "allGroups": "Все группы",
-    "groups": {
-      "headline": "Главное",
-      "workload": "Нагрузка",
-      "bootstrap": "Загрузка данных",
-      "host": "Машины",
-      "other": "Прочее"
-    },
     "points": "{{count}} точек",
     "last": "посл.",
     "avg": "среднее",
@@ -692,7 +662,6 @@
     "ranges": {
       "wholeRun": "Весь запуск",
       "workload": "Фаза workload",
-      "segment": "Сегмент {{name}}",
       "step": "Шаг: {{name}}",
       "last5m": "Последние 5 минут",
       "last15m": "Последние 15 минут",
@@ -756,7 +725,6 @@
     "subnets": "В диапазоне адресов сети провайдера {{detail}} нет свободного места: ждём, пока закончатся другие запуски"
   },
   "stage": {
-    "preparing": "Подготовка данных",
     "load": "Нагрузка",
     "step": "шаг {{step}}"
   },

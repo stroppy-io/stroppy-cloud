@@ -1,4 +1,4 @@
-import type { Run, RunOverview, Schemas } from '@api/types'
+import type { RunOverview, Schemas } from '@api/types'
 import type { Edge, Node } from '@xyflow/react'
 import { MarkerType } from '@xyflow/react'
 
@@ -8,12 +8,10 @@ import { MarkerType } from '@xyflow/react'
 // server), when the resource tree shows agents, sits centered underneath.
 
 export type RoleClass = 'runner' | 'proxy' | 'db' | 'replica' | 'coordinator' | 'monitor' | 'other'
-export type EdgeKind = 'flow' | 'replication' | 'proxy' | 'coordination' | 'control'
+export type EdgeKind = 'replication' | 'proxy' | 'coordination' | 'control'
 
 type Machine = RunOverview['machines'][number]
 type Component = RunOverview['components'][number]
-type Flow = NonNullable<RunOverview['flows']>[number]
-type SnapshotMachine = NonNullable<Run['snapshot']['machines']>[number]
 type Tree = Schemas['ResourceTree']
 
 export type MachineNodeData = {
@@ -65,9 +63,7 @@ export interface TopoColors {
 
 export interface TopoInput {
   overview: RunOverview
-  snapshot?: Run['snapshot']
   tree?: Tree
-  running: boolean
 }
 
 export interface TopoGraph {
@@ -128,7 +124,6 @@ export function roleClassOf(role: string | undefined, engine?: string): RoleClas
 
 const machineId = (name: string) => `m:${name}`
 const cardId = (id: string) => `c:${id}`
-const externalId = (key: string) => `x:${key}`
 const SERVER_ID = 'server'
 
 function groupHeight(n: number): number {
@@ -140,17 +135,6 @@ function pickHandles(srcX: number, tgtX: number): { sourceHandle: string; target
   if (tgtX > srcX + 1) return { sourceHandle: 'sr', targetHandle: 'tl' }
   if (tgtX < srcX - 1) return { sourceHandle: 'sl', targetHandle: 'tr' }
   return { sourceHandle: 'sr', targetHandle: 'tr' }
-}
-
-function readParams(snapshot?: Run['snapshot']) {
-  const p = (snapshot?.database?.params ?? {}) as Record<string, unknown>
-  const num = (k: string) => (typeof p[k] === 'number' ? (p[k] as number) : undefined)
-  return {
-    replicas: num('replicas') ?? 0,
-    ha: typeof p.ha === 'string' ? (p.ha as string) : undefined,
-    galera: p.galera === true,
-    kind: snapshot?.database?.kind,
-  }
 }
 
 // Agents in the resource tree = machines that talk to this server (control-plane edges).
@@ -165,10 +149,9 @@ function agentMachines(tree: Tree | undefined): Set<string> {
 }
 
 export function buildTopologyGraph(input: TopoInput, colors: TopoColors): TopoGraph {
-  const { overview, snapshot, tree, running } = input
+  const { overview, tree } = input
   const machines = overview.machines
   const components = overview.components
-  const flows = overview.flows ?? []
   const nodes: TopoNode[] = []
   const edges: Edge[] = []
   if (!machines.length) return { nodes, edges, roleClasses: [], edgeKinds: [], statuses: [] }
@@ -209,29 +192,7 @@ export function buildTopologyGraph(input: TopoInput, colors: TopoColors): TopoGr
     col.reduce((h, m) => h + groupHeight((compsOf.get(m.name) ?? []).length), 0) +
     Math.max(col.length - 1, 0) * MACHINE_GAP
 
-  // External endpoints (flows to nothing we know) form the last column.
-  const known = new Set<string>()
-  for (const m of machines) known.add(m.name)
-  for (const c of components) known.add(c.role)
-  for (const m of machines) known.add(m.role)
-  const externals = new Map<string, { title: string; subtitle?: string }>()
-  const externalKey = (f: Flow) => {
-    const target = f.to && !known.has(f.to) ? f.to : undefined
-    const key = target ?? `${f.protocol ?? 'tcp'}:${f.port ?? ''}`
-    if (!externals.has(key))
-      externals.set(key, {
-        title: target ?? snapshot?.database?.kind ?? 'external',
-        subtitle: [f.protocol, f.port].filter(Boolean).join(':') || undefined,
-      })
-    return key
-  }
-  for (const f of flows) if (!f.to || !known.has(f.to)) externalKey(f)
-
-  const maxH = Math.max(
-    ...columns.map(colHeight),
-    externals.size ? externals.size * (PLAIN_H + CARD_GAP) : 0,
-    1
-  )
+  const maxH = Math.max(...columns.map(colHeight), 1)
 
   // ── place machines ──
   const absX = new Map<string, number>() // node id → absolute x (for handle sides)
@@ -332,28 +293,6 @@ export function buildTopologyGraph(input: TopoInput, colors: TopoColors): TopoGr
     }
     x += CARD_W + COL_GAP
   }
-  if (externals.size) {
-    let y = (maxH - externals.size * (PLAIN_H + CARD_GAP)) / 2
-    for (const [key, ext] of externals) {
-      const id = externalId(key)
-      nodes.push({
-        id,
-        type: 'plain',
-        position: { x, y },
-        draggable: false,
-        style: { width: PLAIN_W, height: PLAIN_H },
-        data: {
-          kind: 'external',
-          title: ext.title,
-          subtitle: ext.subtitle,
-          accent: colors.role('db'),
-        },
-      })
-      absX.set(id, x)
-      y += PLAIN_H + CARD_GAP
-    }
-    x += PLAIN_W
-  }
   const totalW = Math.max(x - COL_GAP, GROUP_W)
 
   // ── control plane from the resource tree ──
@@ -383,17 +322,6 @@ export function buildTopologyGraph(input: TopoInput, colors: TopoColors): TopoGr
       return k !== 'monitor' && k !== 'other'
     })
     return main ? cardId(main.id) : undefined
-  }
-  // A flow endpoint is a machine name or a role; prefer the container that plays the role.
-  const resolve = (name: string | undefined): string[] => {
-    if (!name) return []
-    if (compsOf.has(name)) return [primaryCardOf(name) ?? machineId(name)]
-    const byCompRole = components.filter((c) => c.role === name && compsOf.has(c.machine))
-    if (byCompRole.length) return byCompRole.map((c) => cardId(c.id))
-    const byMachineRole = machines.filter((m) => m.role === name)
-    if (byMachineRole.length)
-      return byMachineRole.map((m) => primaryCardOf(m.name) ?? machineId(m.name))
-    return []
   }
   const seen = new Set<string>()
   const edgeKinds = new Set<EdgeKind>()
@@ -445,40 +373,21 @@ export function buildTopologyGraph(input: TopoInput, colors: TopoColors): TopoGr
     } as Edge)
   }
 
-  for (const f of flows) {
-    const sources = resolve(f.from)
-    const targets = f.to && known.has(f.to) ? resolve(f.to) : [externalId(externalKey(f))]
-    const label = [f.protocol, f.port].filter(Boolean).join(' · ') || undefined
-    for (const s of sources)
-      for (const t of targets) addEdge(s, t, 'flow', label, { animated: running })
-  }
-
-  // Replication / proxy / coordination edges the database params imply (postgres, mysql).
-  const params = readParams(snapshot)
-  if (params.kind === 'postgres' || params.kind === 'mysql') {
-    const byClass = (cls: RoleClass) =>
-      sortedMachines
-        .filter((m) => machineClass.get(m.name) === cls)
-        .map((m) => primaryCardOf(m.name) ?? machineId(m.name))
-    const masters = byClass('db')
-    const replicas = byClass('replica')
-    const proxies = byClass('proxy')
-    const coordinators = byClass('coordinator')
-    if (params.galera) {
-      const all = [...masters, ...replicas]
-      for (let i = 0; i < all.length; i++)
-        for (let j = i + 1; j < all.length; j++)
-          addEdge(all[i], all[j], 'replication', 'galera', { animated: running })
-    } else if (params.replicas > 0 || replicas.length) {
-      for (const m of masters)
-        for (const r of replicas) addEdge(m, r, 'replication', 'replication', { animated: running })
-    }
-    for (const p of proxies)
-      for (const d of [...masters, ...replicas]) addEdge(p, d, 'proxy', 'proxy')
-    if (params.ha === 'patroni' || coordinators.length)
-      for (const d of [...masters, ...replicas])
-        for (const c of coordinators) addEdge(d, c, 'coordination', 'etcd', { quiet: true })
-  }
+  // Replication, proxy and coordination edges the roles of the machines
+  // imply; a live run draws them moving.
+  const byClass = (cls: RoleClass) =>
+    sortedMachines
+      .filter((m) => machineClass.get(m.name) === cls)
+      .map((m) => primaryCardOf(m.name) ?? machineId(m.name))
+  const masters = byClass('db')
+  const replicas = byClass('replica')
+  const proxies = byClass('proxy')
+  const coordinators = byClass('coordinator')
+  for (const m of masters) for (const r of replicas) addEdge(m, r, 'replication', 'replication')
+  for (const p of proxies)
+    for (const d of [...masters, ...replicas]) addEdge(p, d, 'proxy', 'proxy')
+  for (const d of [...masters, ...replicas])
+    for (const c of coordinators) addEdge(d, c, 'coordination', 'etcd', { quiet: true })
   for (const m of agentMachineIds)
     addEdge(machineId(m), SERVER_ID, 'control', 'agent', { quiet: true })
 
@@ -489,12 +398,4 @@ export function buildTopologyGraph(input: TopoInput, colors: TopoColors): TopoGr
     edgeKinds: [...edgeKinds],
     statuses: [...statuses],
   }
-}
-
-// Machine plan from the snapshot (cpu / memory / disk / instance / location) by name.
-export function snapshotMachine(
-  snapshot: Run['snapshot'] | undefined,
-  name: string
-): SnapshotMachine | undefined {
-  return snapshot?.machines?.find((m) => m.name === name)
 }

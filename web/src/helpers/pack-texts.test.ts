@@ -1,26 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import ru from '../../../packs/stroppy/postgres-tpcc@v0/locales/ru.json'
-import { encodeBase64 } from './base64'
-import { fillText, packFailureText, releaseTexts } from './pack-texts'
-
-const file = (text: string) => ({ sha256: 'hash', content: encodeBase64(text) })
-describe('release dictionary', () => {
-  it('reads the selected language from the manifest directory and keeps flat keys', () => {
-    const texts = releaseTexts(
-      { 'lang/ru.json': file(JSON.stringify(ru)), 'lang/en.json': file('wrong locale') },
-      'lang',
-      'ru-RU'
-    )
-    expect(texts?.get('inputs.replicas')).toBe(ru['inputs.replicas'])
-  })
-  const invalidFiles: Record<string, ReturnType<typeof file>>[] = [
-    {},
-    { 'lang/en.json': file('not JSON') },
-    { 'lang/en.json': file('{"oops":3}') },
-  ]
-  it.each(invalidFiles)('refuses a missing or invalid dictionary', (files) =>
-    expect(releaseTexts(files, 'lang', 'en')).toBeUndefined())
-})
+import { fillText, packFailureText } from './pack-texts'
 
 describe('a package text with placeholders', () => {
   it('fills each placeholder with its parameter', () => {

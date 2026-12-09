@@ -99,17 +99,16 @@ export function phaseIcon(phase: RunPhase | string): IconName {
 
 // Staged progress line of a running run for table rows: one segment per
 // phase between queued and done, the current one filled to the phase's own
-// progress at `now` (phasePct).
+// progress (phasePct).
 export function runStageProgress(
   run: Run,
-  t: TFunction,
-  now: number = Date.now()
+  t: TFunction
 ): { stages: number; current: number; pct: number; labels: string[] } {
   const stages: RunPhase[] = PHASE_ORDER.filter((p) => p !== 'queued' && p !== 'done')
   return {
     stages: stages.length,
     current: Math.max(0, stages.indexOf(run.phase)),
-    pct: phasePct(run, now),
+    pct: phasePct(run),
     labels: stages.map((p) => t(`common.phase.${p}`)),
   }
 }

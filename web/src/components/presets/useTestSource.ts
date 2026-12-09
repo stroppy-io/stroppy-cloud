@@ -1,4 +1,5 @@
 import { packQueries } from '@api/queries/packs'
+import { testTexts } from '@components/packs/pack-launch'
 import { formRelease, type TestAddress } from '@helpers/test-address'
 import { useQuery } from '@tanstack/react-query'
 import { useMemo } from 'react'
@@ -29,9 +30,14 @@ export function useTestSource(slug: string, at: TestAddress | undefined) {
   })
 
   const tests = release.data?.tests ?? []
-  const texts = useMemo(() => words.data ?? new Map<string, string>(), [words.data])
-
   const chosen = at && (tests.find((candidate) => candidate.key === at.key) ?? tests[0])
+  const chosenKey = chosen?.key
+  // The words of the chosen test: its inputs as the packages that declared
+  // them name them.
+  const texts = useMemo(
+    () => (words.data && chosenKey ? testTexts(words.data, chosenKey) : new Map<string, string>()),
+    [words.data, chosenKey]
+  )
 
   return {
     packs: packs.data?.data ?? [],

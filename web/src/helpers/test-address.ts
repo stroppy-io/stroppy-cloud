@@ -31,23 +31,27 @@ export function formRelease(at: TestAddress, pkg: PackPackage | undefined): stri
   return onMajorLine(at) ? pkg?.latest || undefined : at.line
 }
 
-// The inputs as `key` and text pairs, by key: a stored object has no order
-// of its own, and what a list shows stays the same from one read to the next.
+// The scalar inputs as `key` and text pairs, by key: a stored object has no
+// order of its own, and what a list shows stays the same from one read to
+// the next. A structured value — the list of a test's runs, an object — is
+// left out: printed, it would be a JSON line in a chip or a table cell.
 export function inputEntries(inputs: Record<string, unknown> | undefined): [string, string][] {
   return Object.entries(inputs ?? {})
-    .map(([key, value]) => [key, textOf(value)] as [string, string])
+    .flatMap(([key, value]): [string, string][] =>
+      structured(value) ? [] : [[key, String(value)]]
+    )
     .sort(([left], [right]) => left.localeCompare(right))
 }
 
 // What a list shows of inputs: the first few as `key: value`, then how many
-// more there are.
+// more there are, structured ones included.
 export function inputSummary(inputs: Record<string, unknown> | undefined, shown = 3): string {
   const entries = inputEntries(inputs).map(([key, value]) => `${key}: ${value}`)
-  const rest = entries.length - shown
+  const rest = Object.values(inputs ?? {}).length - Math.min(shown, entries.length)
+
   return [...entries.slice(0, shown), ...(rest > 0 ? [`+${rest}`] : [])].join(', ')
 }
 
-function textOf(value: unknown): string {
-  if (typeof value === 'object' && value !== null) return JSON.stringify(value)
-  return String(value)
+function structured(value: unknown): boolean {
+  return typeof value === 'object' && value !== null
 }

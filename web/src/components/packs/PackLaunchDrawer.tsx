@@ -12,7 +12,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { packLaunchSchema, packLaunchValues, packRunInput } from './pack-launch'
+import { packLaunchSchema, packLaunchValues, packRunInput, testTexts } from './pack-launch'
 
 export function PackLaunchDrawer({
   address,
@@ -35,7 +35,10 @@ export function PackLaunchDrawer({
   const profile = profileId ?? ready[0]?.id ?? ''
   const [values, setValues] = useState<Values>(() => packLaunchValues(test.inputs))
   const [key, setKey] = useState(() => crypto.randomUUID())
-  const schema = useMemo(() => packLaunchSchema(test.schema, texts), [test.schema, texts])
+  const schema = useMemo(
+    () => packLaunchSchema(test.schema, testTexts(texts, test.key)),
+    [test.schema, test.key, texts]
+  )
   const body = packRunInput(address, test.key, profile, values)
   const validate = useMutation({ mutationFn: () => packRunMutations.validate(slug, body) })
   const launch = useMutation({

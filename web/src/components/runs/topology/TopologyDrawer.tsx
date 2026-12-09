@@ -10,7 +10,6 @@ import { useTenant } from '@hooks/useTenant'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ShellDrawer } from '../shell/ShellDrawer'
-import { snapshotMachine } from './build-graph'
 
 export type TopologySelection =
   | { kind: 'machine'; name: string }
@@ -30,7 +29,6 @@ function MachineDetails({
   const { t } = useTranslation()
   const { can } = useTenant()
   const standUp = !['completed', 'failed', 'cancelled'].includes(run.status) || run.stand_kept
-  const plan = snapshotMachine(run.snapshot, machine.name)
   const f = (k: string) => t(`runs.topology.fields.${k}`)
   const items: KV[] = [
     { label: f('name'), value: <CopyText value={machine.name} /> },
@@ -47,24 +45,8 @@ function MachineDetails({
     },
     {
       label: f('size'),
-      value:
-        (machine.size ?? plan?.size) ? (
-          <Badge text={machine.size ?? plan?.size ?? ''} color="darkgrey" />
-        ) : (
-          '—'
-        ),
+      value: machine.size ? <Badge text={machine.size} color="darkgrey" /> : '—',
     },
-    { label: f('cpu'), value: plan?.cpu !== undefined ? String(plan.cpu) : '—' },
-    { label: f('memory'), value: plan?.memory_gb !== undefined ? `${plan.memory_gb} GB` : '—' },
-    {
-      label: f('disk'),
-      value:
-        plan?.disk_gb !== undefined
-          ? `${plan.disk_gb} GB${plan.disk_type ? ` · ${plan.disk_type}` : ''}`
-          : '—',
-    },
-    { label: f('instance'), value: plan?.instance_type ?? '—' },
-    { label: f('location'), value: plan?.location ?? '—' },
     { label: f('address'), value: machine.address ? <CopyText value={machine.address} /> : '—' },
     {
       label: f('publicIp'),

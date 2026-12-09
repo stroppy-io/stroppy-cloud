@@ -6,20 +6,14 @@ import { ErrorState } from '@app/ErrorState'
 import { SectionTitle } from '@app/PageHeader'
 import { KeyValueList } from '@components/KeyValueList'
 import { RelativeTime } from '@components/RelativeTime'
-import { ErrorsPanel, LatencyPanel } from '@components/report/RunResultPanels'
-import { RunSetup } from '@components/report/RunSetup'
-import { headlineLatency, type ResultSegment } from '@components/report/segment-metrics'
 import { PackRunPage } from '@components/runs/detail/PackRunPage'
 import { PackRunTimeline } from '@components/runs/detail/PackRunTimeline'
 import type { PackResultsSearch } from '@components/runs/detail/pack-run-view'
 import { TopologyMini } from '@components/runs/topology/TopologyView'
-import { StatusBadge } from '@components/StatusBadge'
 import { css } from '@emotion/css'
 import type { GrafanaTheme2 } from '@grafana/data'
 import { Alert, Badge, LoadingPlaceholder, Stack, Text, useStyles2 } from '@grafana/ui'
-import { formatMetric } from '@helpers/format'
 import { isTerminal } from '@helpers/run-status'
-import { topologyText } from '@helpers/topology'
 import { useRun } from '@hooks/useRun'
 import { useTelemetryRange } from '@hooks/useTelemetryRange'
 import { useTenant } from '@hooks/useTenant'
@@ -28,9 +22,8 @@ import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { ConnectivityPanel } from './ConnectivityPanel'
 import { PhaseTimeline } from './PhaseTimeline'
-import { RunActivity } from './RunActivity'
 import { RunSidebar } from './RunSidebar'
-import { ComponentsTable, MachinesTable, SegmentsTable } from './StandTables'
+import { ComponentsTable, MachinesTable } from './StandTables'
 
 const getStyles = (theme: GrafanaTheme2) => ({
   grid: css({
@@ -53,37 +46,6 @@ const getStyles = (theme: GrafanaTheme2) => ({
     background: theme.colors.background.primary,
     padding: theme.spacing(2),
   }),
-  stats: css({
-    display: 'grid',
-    gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))',
-    gridAutoRows: theme.spacing(10),
-    gap: theme.spacing(1.5),
-  }),
-  stat: css({
-    border: `1px solid ${theme.colors.border.weak}`,
-    borderRadius: theme.shape.radius.default,
-    background: theme.colors.background.primary,
-    padding: theme.spacing(1.5, 2),
-    minWidth: 0,
-    overflow: 'hidden',
-    display: 'flex',
-    flexDirection: 'column',
-    justifyContent: 'space-between',
-  }),
-  statLabel: css({
-    color: theme.colors.text.secondary,
-    fontSize: theme.typography.bodySmall.fontSize,
-    textTransform: 'uppercase',
-    letterSpacing: 0.4,
-  }),
-  statValue: css({
-    fontSize: theme.typography.h3.fontSize,
-    fontWeight: theme.typography.fontWeightMedium,
-    fontVariantNumeric: 'tabular-nums',
-    whiteSpace: 'nowrap',
-    overflow: 'hidden',
-    textOverflow: 'ellipsis',
-  }),
   reasons: css({ margin: theme.spacing(0.5, 0, 0), paddingLeft: theme.spacing(2) }),
   sourceRow: css({
     display: 'flex',
@@ -93,56 +55,6 @@ const getStyles = (theme: GrafanaTheme2) => ({
     fontSize: theme.typography.bodySmall.fontSize,
   }),
 })
-
-function ResultStats({ run }: { run: Run }) {
-  const styles = useStyles2(getStyles)
-  const { t } = useTranslation()
-  const m = run.result?.metrics
-  const h = run.summary?.headline
-  // Run-level qps (the segments weighted by their measured time); old results only carry tps.
-  const qps = h?.qps
-  const tps = m?.tps?.value ?? h?.tps
-  const throughput =
-    qps !== undefined
-      ? { label: 'QPS', value: formatMetric(qps, 'count') }
-      : { label: 'TPS', value: formatMetric(tps, 'tps') }
-  // The client iteration of the last measuring segment, from its histogram
-  // buckets when the report carries them; the headline otherwise.
-  const lat = headlineLatency(run.result?.segments as ResultSegment[] | undefined)
-  const p99 = lat?.p99 ?? m?.latency_p99_ms?.value ?? h?.latency_p99_ms
-  const p95 = lat?.p95 ?? m?.latency_p95_ms?.value ?? h?.latency_p95_ms
-  const p50 = lat?.p50 ?? m?.latency_p50_ms?.value ?? h?.latency_p50_ms
-  const errors = m?.errors?.value ?? h?.errors
-  if (qps === undefined && tps === undefined && p99 === undefined) return null
-  const cells: { label: string; value: string }[] = [
-    throughput,
-    { label: 'p99', value: formatMetric(p99, 'ms') },
-    ...(p95 !== undefined ? [{ label: 'p95', value: formatMetric(p95, 'ms') }] : []),
-    ...(p50 !== undefined ? [{ label: 'p50', value: formatMetric(p50, 'ms') }] : []),
-    { label: t('runs.overview.result.errors'), value: formatMetric(errors, 'count') },
-  ]
-  return (
-    <div className={styles.stats}>
-      {cells.map((c) => (
-        <div key={c.label} className={styles.stat}>
-          <div className={styles.statLabel}>{c.label}</div>
-          <div className={styles.statValue}>{c.value}</div>
-        </div>
-      ))}
-      {run.result?.baseline && (
-        <div className={styles.stat}>
-          <div className={styles.statLabel}>{t('runs.overview.result.baseline')}</div>
-          <div className={styles.statValue}>
-            <StatusBadge
-              status={run.result.baseline.ok ? 'ok' : 'failed'}
-              label={run.result.baseline.ok ? t('common.status.ok') : t('common.status.failed')}
-            />
-          </div>
-        </div>
-      )}
-    </div>
-  )
-}
 
 export function RunOverviewTab({
   id,
@@ -176,9 +88,6 @@ export function RunOverviewTab({
   if (ov.isPending) return <LoadingPlaceholder text={t('common.misc.loading')} />
   if (ov.isError) return <ErrorState error={ov.error} onRetry={() => void ov.refetch()} compact />
   const o = ov.data
-  // A legacy run carries the old workload report; a package run and a stand
-  // operation carry none.
-  const legacy = !run.pack && !run.stand_op
 
   return (
     <div className={styles.grid}>
@@ -244,42 +153,8 @@ export function RunOverviewTab({
         )}
         {run.stand_op && <StandOpSummary run={run} op={run.stand_op} slug={slug} />}
         {run.stand_op && !run.pack && <StandOpTimeline slug={slug} id={id} terminal={terminal} />}
-        {legacy && <ResultStats run={run} />}
-        {legacy && <RunActivity run={run} />}
-        {legacy && (
-          <section className={styles.panel}>
-            <LatencyPanel segments={run.result?.segments as ResultSegment[] | undefined} />
-            <ErrorsPanel
-              segments={run.result?.segments as ResultSegment[] | undefined}
-              logsLink={() => (
-                <AppLink
-                  to="/t/$slug/runs/$id/logs"
-                  params={{ slug, id: run.id }}
-                  // Errors of the client and the database alike: database lines
-                  // carry no segment, so the level alone narrows them.
-                  search={{ level: ['error', 'warn'] }}
-                >
-                  {t('report.errors.openLogs')}
-                </AppLink>
-              )}
-            />
-            {run.snapshot.database && run.snapshot.workload && (
-              <RunSetup
-                kind={run.snapshot.database.kind}
-                version={run.snapshot.database.version}
-                params={run.snapshot.database.params as Record<string, unknown> | undefined}
-                topology={topologyText(run.summary?.topology)}
-                provider={run.snapshot.provider_profile.name}
-                machines={run.snapshot.machines}
-                tuning={run.snapshot.tuning}
-                segments={run.snapshot.workload.segments}
-              />
-            )}
-          </section>
-        )}
         {o.connectivity && <ConnectivityPanel runId={run.id} check={o.connectivity} />}
-        {(legacy ||
-          o.phases.some((phase) => phase.steps?.some((step) => (step.attempt ?? 0) > 1))) && (
+        {o.phases.some((phase) => phase.steps?.some((step) => (step.attempt ?? 0) > 1)) && (
           <section className={styles.panel}>
             <Stack direction="column" gap={2}>
               <SectionTitle
@@ -325,25 +200,7 @@ export function RunOverviewTab({
             </Stack>
           </section>
         )}
-        {(o.workload_segments?.length ?? 0) > 0 && (
-          <Stack direction="column" gap={1}>
-            <SectionTitle
-              right={
-                <Text color="secondary" variant="bodySmall">
-                  {t('runs.overview.snapshot.segmentsCount', {
-                    count: o.workload_segments?.length ?? 0,
-                  })}
-                </Text>
-              }
-            >
-              {t('runs.overview.segments.title')}
-            </SectionTitle>
-            <div className={styles.section}>
-              <SegmentsTable segments={o.workload_segments ?? []} />
-            </div>
-          </Stack>
-        )}
-        {(legacy || o.components.length > 0) && (
+        {o.components.length > 0 && (
           <Stack direction="column" gap={1}>
             <SectionTitle
               right={

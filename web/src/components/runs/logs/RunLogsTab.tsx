@@ -251,11 +251,6 @@ export function RunLogsTab({
           onSearchChange={onSearchChange}
           range={range}
           facets={facets.data?.data}
-          segments={
-            run?.snapshot.workload?.segments
-              .map((s) => s.name)
-              .filter((n): n is string => typeof n === 'string' && n.length > 0) ?? []
-          }
           lineCount={lines.length}
           truncated={!!logs.data?.truncated || !!logs.data?.older}
           isLoading={logs.isFetching || newer.isPending || older.isPending}

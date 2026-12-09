@@ -76,8 +76,9 @@ export function useTelemetryRange(
     [onSearchChange]
   )
 
-  // Quick ranges: the run itself, its workload phase and each segment, then the relative set
-  // (live runs only — "last 15 min" of a finished run is empty).
+  // Quick ranges: the run itself, its workload phase and each package step,
+  // then the relative set (live runs only — "last 15 min" of a finished run
+  // is empty).
   const quickRanges = useMemo<TimeOption[]>(() => {
     const ms = (iso: string | null | undefined) =>
       iso ? String(new Date(iso).getTime()) : undefined
@@ -95,13 +96,6 @@ export function useTelemetryRange(
         to: ms(wl.finished_at) ?? 'now',
         display: t('runs.telemetry.ranges.workload'),
       })
-    for (const s of overview.data?.workload_segments ?? [])
-      if (s.started_at)
-        opts.push({
-          from: ms(s.started_at) ?? 'now-1h',
-          to: ms(s.finished_at) ?? 'now',
-          display: t('runs.telemetry.ranges.segment', { name: s.name }),
-        })
     const steps = overview.data?.phases.flatMap((phase) => phase.steps ?? []) ?? []
     for (const { title, from, to } of stepWindows(steps, terminal))
       opts.push({ from, to, display: t('runs.telemetry.ranges.step', { name: title }) })

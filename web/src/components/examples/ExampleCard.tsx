@@ -44,13 +44,13 @@ const getStyles = (theme: GrafanaTheme2) => ({
 // inputs — so the choice is made on the card, not after saving it.
 export function ExampleCard({
   example,
-  engine,
+  pack,
   enabled,
   onSave,
   onRun,
 }: {
   example: Example
-  engine: string
+  pack: string
   enabled: boolean
   onSave: () => void
   onRun: () => void
@@ -63,7 +63,7 @@ export function ExampleCard({
     <article className={styles.card} aria-label={t(`examples.items.${example.id}.title`)}>
       <Stack gap={1} wrap="wrap">
         <Badge text={t(`examples.uses.${example.use}`)} color={USE_COLOR[example.use]} />
-        {example.db_kind && <Badge text={engine} color="darkgrey" />}
+        <Badge text={pack} color="darkgrey" />
       </Stack>
       <Stack direction="column" gap={0.5}>
         <Text element="h3" weight="medium">

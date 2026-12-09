@@ -1,229 +1,177 @@
 import type {
   Comparison,
-  LibraryRun,
-  RatingEntry,
-  RunEvent,
-  RunMetrics,
+  PackRatingEntry,
+  PublicRatedPack,
   Schemas,
   Share,
   SharedRun,
   TenantDashboard,
-  TopologyRole,
 } from '@api/types'
-import { topologyText } from '@helpers/topology'
 import { type HandlerResult, listRoutes, noContent, notFound, problem, route } from '../router'
+import { measuresOf, PACKS, testOf, timelineOf } from '../seed'
 import type { MockStore, TenantData } from '../store'
 import { iso, multi, paginate, parseListQuery } from '../util'
 import { buildComparison } from './runs'
 
 type ShareSnapshot = Schemas['ShareSnapshot']
-type TopologyPreview = Schemas['TopologyPreview']
 
 const DAY = 86_400_000
-const SECRET_RE = /pass|secret|token|key|credential|dsn/i
-
-// ---------------------------------------------------------------------------------------------
-// Rating
-// ---------------------------------------------------------------------------------------------
-
 const PERIOD_DAYS: Record<string, number> = { '7d': 7, '30d': 30, '90d': 90, '1y': 365 }
 
-// Same keys as the server's rating query: the workload's scripts, and the
-// stand without its runner grouped by vCPU and memory.
-function scenarioOf(r: LibraryRun): string {
-  const scripts = new Set<string>()
-  for (const seg of r.snapshot.workload.segments) {
-    const script = (seg as { workload?: { script?: string } }).workload?.script
-    if (script) scripts.add(script)
-  }
-  return [...scripts].sort().join('+')
+// ---------------------------------------------------------------------------------------------
+// Package rating (tenant and public doors share one fixture source)
+// ---------------------------------------------------------------------------------------------
+
+interface RatingRun {
+  run: Schemas['Run']
+  tenant: TenantData
 }
 
-function hardwareOf(r: LibraryRun): Schemas['HardwareClass'] {
-  const groups = new Map<string, Schemas['HardwareClass']['machines'][number]>()
-  for (const m of r.snapshot.machines ?? []) {
-    if (m.role === 'runner' || !m.cpu || !m.memory_gb) continue
-    const platform = m.instance_type ?? ''
-    const disk = m.disk_type ?? ''
-    const k = `${m.cpu}c${m.memory_gb}g:${platform}:${disk}`
-    const g = groups.get(k) ?? {
-      count: 0,
-      cpu: m.cpu,
-      memory_gb: m.memory_gb,
-      platform,
-      disk_type: disk,
+function completedRated(tenants: TenantData[], since: number, globalOnly: boolean): RatingRun[] {
+  const out: RatingRun[] = []
+  for (const t of tenants)
+    for (const r of t.runs) {
+      if (r.status !== 'completed' || !r.pack) continue
+      if (globalOnly ? !r.rating?.global : !r.rating?.tenant) continue
+      const at = new Date(r.finished_at ?? r.created_at).getTime()
+      if (at < since) continue
+      out.push({ run: r, tenant: t })
     }
-    g.count++
-    groups.set(k, g)
-  }
-  // Same order as the server's rating query.
-  const machines = [...groups.values()].sort(
-    (a, b) =>
-      b.cpu - a.cpu ||
-      b.memory_gb - a.memory_gb ||
-      b.count - a.count ||
-      a.platform.localeCompare(b.platform) ||
-      a.disk_type.localeCompare(b.disk_type)
-  )
+  return out
+}
+
+function entryOf(
+  rr: RatingRun,
+  test: ReturnType<typeof testOf>['test'],
+  rank: (typeof test)['ranks'][number],
+  scope: 'tenant' | 'public',
+  slug: string | undefined
+): PackRatingEntry {
+  const measures = measuresOf(rr.run)
+  const value = measures[rank.measure] ?? 0
+  const measure = test.measures.find((m) => m.key === rank.measure)
+  const inputs = rr.run.pack_spec?.inputs ?? {}
+  const compare: Record<string, string> = {}
+  for (const key of rank.compareBy) compare[key] = String(inputs[key] ?? '')
   return {
-    key: machines
-      .map((m) => `${m.count}x${m.cpu}c${m.memory_gb}g:${m.platform}:${m.disk_type}`)
-      .join('+'),
-    machines,
+    rank: 0,
+    table_id: `${rr.run.pack?.test ?? ''}|${rank.key}`,
+    partition: {},
+    pack: rr.run.pack?.test ?? '',
+    test: rr.run.pack?.test ?? '',
+    key: rank.key,
+    measure: rank.measure,
+    aggregate: 'best',
+    unit: measure?.unit ?? '',
+    better: measure?.better ?? 'higher',
+    value,
+    median: value,
+    runs: 1,
+    last_run_at: rr.run.finished_at ?? rr.run.created_at,
+    run_id: rr.run.id,
+    run_at: rr.run.finished_at ?? rr.run.created_at,
+    class: 'standard-v3',
+    origin: 'provisioned',
+    provider: rr.tenant.providers.find((p) => p.id === rr.run.snapshot.provider_profile.id)?.name,
+    labels: {},
+    compare,
+    tenant_name:
+      scope === 'public'
+        ? (rr.tenant.tenant.public_name ?? rr.tenant.tenant.name)
+        : rr.tenant.tenant.slug === slug
+          ? (rr.tenant.tenant.public_name ?? rr.tenant.tenant.name)
+          : undefined,
   }
 }
+
+function ratingPage(
+  store: MockStore,
+  query: URLSearchParams,
+  scope: 'tenant' | 'public',
+  slug: string | undefined
+): HandlerResult {
+  const owner = query.get('owner') ?? 'stroppy'
+  const name = query.get('name') ?? ''
+  const pack = PACKS.find((p) => p.owner === owner && p.name === name)
+  if (!pack) return notFound('pack')
+  const period = query.get('period') ?? '30d'
+  const since = PERIOD_DAYS[period] ? Date.now() - PERIOD_DAYS[period] * DAY : 0
+  const origins = multi(query, 'origin')
+  const testKey = query.get('test')
+  const rankKey = query.get('rank')
+  const tenants =
+    scope === 'tenant' ? [store.tenant(slug ?? '')].filter((t) => !!t) : tenantsOf(store)
+  const runs = completedRated(tenants as TenantData[], since, scope === 'public').filter((rr) => {
+    const [line = '', key = ''] = (rr.run.pack?.test ?? '').split('/').slice(-2)
+    void key
+    const packOf = rr.run.pack?.test?.split('/')[1]?.split('@')[0]
+    return packOf === pack.name && (!testKey || line === testKey)
+  })
+  const tables = new Map<string, PackRatingEntry[]>()
+  for (const rr of runs) {
+    const { test } = testOf(rr.run.pack?.test ?? '')
+    const requested = origins.length === 0 || origins.every((o) => o === 'provisioned')
+    if (!requested) continue
+    for (const rank of test.ranks) {
+      if (rankKey && rank.key !== rankKey) continue
+      const entry = entryOf(rr, test, rank, scope, slug)
+      const list = tables.get(entry.table_id)
+      if (list) list.push(entry)
+      else tables.set(entry.table_id, [entry])
+    }
+  }
+  const data: PackRatingEntry[] = []
+  for (const list of tables.values()) {
+    const better = list[0]?.better === 'higher' ? -1 : 1
+    list.sort((a, b) => (a.value - b.value) * better)
+    list.forEach((e, i) => {
+      e.rank = i + 1
+    })
+    data.push(...list)
+  }
+  const page = paginate(data, parseListQuery(query))
+  return { json: page }
+}
+
+route('GET', '/api/v1/t/:slug/packs/rating', ({ store, params, query }) => {
+  if (!store.tenant(params.slug)) return notFound('tenant')
+  return ratingPage(store, query, 'tenant', params.slug)
+})
+
+route('GET', '/api/v1/public/packs/rating', ({ store, query }) => {
+  if (!store.system.public_rating_enabled)
+    return problem(404, 'public_rating_not_found', 'public rating is switched off')
+  return ratingPage(store, query, 'public', undefined)
+})
+
+route('GET', '/api/v1/public/packs/rated', ({ store, query }) => {
+  if (!store.system.public_rating_enabled)
+    return problem(404, 'public_rating_not_found', 'public rating is switched off')
+  const period = query.get('period') ?? '30d'
+  const since = PERIOD_DAYS[period] ? Date.now() - PERIOD_DAYS[period] * DAY : 0
+  const counts = new Map<string, number>()
+  for (const rr of completedRated(tenantsOf(store), since, true)) {
+    const name = rr.run.pack?.test.split('/')[1]?.split('@')[0] ?? ''
+    if (name) counts.set(name, (counts.get(name) ?? 0) + 1)
+  }
+  const data: PublicRatedPack[] = [...counts]
+    .map(([name, runs]) => ({ name, runs }))
+    .sort((a, b) => b.runs - a.runs || a.name.localeCompare(b.name))
+  return { json: { data } }
+})
+
+route('GET', '/api/v1/public/packs/texts', ({ store, query }) => {
+  if (!store.system.public_rating_enabled)
+    return problem(404, 'public_rating_not_found', 'public rating is switched off')
+  const name = query.get('name') ?? ''
+  const pack = PACKS.find((p) => p.name === name)
+  if (!pack) return notFound('pack')
+  return { json: { texts: pack.texts } }
+})
 
 function tenantsOf(store: MockStore): TenantData[] {
   return Object.values(store.tenants)
 }
-
-function ratingEntries(
-  store: MockStore,
-  query: URLSearchParams,
-  scope: 'tenant' | 'global',
-  slug?: string
-):
-  | {
-      metric?: Schemas['MetricDef']
-      metrics: Schemas['MetricDef'][]
-      scenarios: string[]
-      hardware: Schemas['HardwareClass'][]
-      entries: RatingEntry[]
-    }
-  | undefined {
-  // As the server: one asked metric for every scenario, else each
-  // scenario by its scripts' rating_metric (they must agree).
-  const asked = query.get('metric')
-  const metric = asked ? store.catalog.metrics.find((m) => m.key === asked) : undefined
-  if (asked && !metric) return undefined
-  const scripts = store.catalog.stroppy.versions.find((v) => v.default)?.scripts ?? []
-  const metricOf = (scenario: string): Schemas['MetricDef'] | undefined => {
-    if (metric) return metric
-    const keys = new Set(
-      scenario.split('+').map((id) => scripts.find((s) => s.id === id)?.rating_metric)
-    )
-    const [key] = [...keys]
-    return keys.size === 1 && key ? store.catalog.metrics.find((m) => m.key === key) : undefined
-  }
-  const kinds = multi(query, 'kind')
-  const versions = multi(query, 'version')
-  const providers = multi(query, 'provider')
-  const stroppy = multi(query, 'stroppy_version')
-  const scenarios = multi(query, 'scenario')
-  const hardwareKeys = multi(query, 'hardware')
-  const period = query.get('period') ?? 'all'
-  const since = PERIOD_DAYS[period] ? Date.now() - PERIOD_DAYS[period] * DAY : 0
-
-  const tenants = scope === 'tenant' ? [store.tenant(slug ?? '')].filter(Boolean) : tenantsOf(store)
-  const raw: RatingEntry[] = []
-  const facets: { scenario: string; hardware: Schemas['HardwareClass'] }[] = []
-  for (const t of tenants as TenantData[]) {
-    for (const r of t.runs) {
-      if (r.status !== 'completed') continue
-      if (scope === 'tenant' ? !r.rating?.tenant : !r.rating?.global) continue
-      if (r.summary?.db_kind === 'external') continue
-      const scenario = scenarioOf(r)
-      const def = metricOf(scenario)
-      const mv = def && r.result?.metrics?.[def.key]?.value
-      if (!def || mv === undefined) continue
-      const at = r.finished_at ?? r.started_at ?? r.created_at
-      if (since && new Date(at).getTime() < since) continue
-      const s = r.summary ?? {}
-      if (kinds.length && !kinds.includes(s.db_kind ?? '')) continue
-      if (versions.length && !versions.includes(s.db_version ?? '')) continue
-      if (providers.length && !providers.includes(s.provider_kind ?? '')) continue
-      if (stroppy.length && !stroppy.includes(s.stroppy_version ?? '')) continue
-      const hardware = hardwareOf(r)
-      facets.push({ scenario, hardware })
-      if (scenarios.length && !scenarios.includes(scenario)) continue
-      if (hardwareKeys.length && !hardwareKeys.includes(hardware.key)) continue
-      const share = t.shares.find(
-        (sh) => sh.active && sh.target.kind === 'run' && sh.target.id === r.id
-      )
-      raw.push({
-        rank: 0,
-        // The mock keeps one row per run, so the best and the median are the run.
-        value: mv,
-        median: mv,
-        runs: 1,
-        metric: def.key,
-        unit: def.unit,
-        db_kind: s.db_kind ?? 'postgres',
-        db_version: s.db_version,
-        topology: s.topology,
-        node_count: s.node_count,
-        sizes: s.sizes,
-        scenario,
-        hardware,
-        workload_name: s.workload_name,
-        stroppy_version: s.stroppy_version,
-        provider_kind: s.provider_kind,
-        run_at: at,
-        last_run_at: at,
-        run_id: scope === 'tenant' || t.tenant.slug === slug ? r.id : undefined,
-        author: scope === 'tenant' ? r.author : undefined,
-        tenant_name: scope === 'global' ? (t.tenant.public_name ?? t.tenant.name) : undefined,
-        share_token: share?.token,
-      })
-    }
-  }
-  const higher = (key: string) =>
-    store.catalog.metrics.find((m) => m.key === key)?.higher_is_better ?? false
-  raw.sort(
-    (a, b) =>
-      a.scenario.localeCompare(b.scenario) || (a.value - b.value) * (higher(a.metric) ? -1 : 1)
-  )
-  raw.forEach((e, i) => {
-    e.rank = i + 1
-  })
-  const used = new Set(raw.map((e) => e.metric))
-  const scenarioList = [...new Set(facets.map((f) => f.scenario).filter(Boolean))].sort()
-  const hardwareList = [
-    ...new Map(
-      facets.filter((f) => f.hardware.key).map((f) => [f.hardware.key, f.hardware])
-    ).values(),
-  ].sort((a, b) => a.key.localeCompare(b.key))
-  return {
-    metric,
-    metrics: store.catalog.metrics.filter((m) => used.has(m.key)),
-    scenarios: scenarioList,
-    hardware: hardwareList,
-    entries: raw,
-  }
-}
-
-function ratingResponse(
-  store: MockStore,
-  query: URLSearchParams,
-  scope: 'tenant' | 'global',
-  slug?: string
-) {
-  const r = ratingEntries(store, query, scope, slug)
-  if (!r)
-    return problem(400, 'unknown_metric', `metric ${query.get('metric')} is not in the catalog`)
-  const page = paginate(r.entries, parseListQuery(query))
-  return {
-    json: {
-      metric: r.metric,
-      metrics: r.metrics,
-      scenarios: r.scenarios,
-      hardware: r.hardware,
-      data: page.data,
-      meta: page.meta,
-    },
-  }
-}
-
-route('GET', '/api/v1/t/:slug/rating', ({ store, params, query }) => {
-  if (!store.tenant(params.slug)) return notFound('tenant')
-  return ratingResponse(store, query, 'tenant', params.slug)
-})
-
-route('GET', '/api/v1/public/rating', ({ store, query }) => {
-  if (!store.system.public_rating_enabled)
-    return problem(404, 'rating_disabled', 'public rating is disabled on this installation')
-  return ratingResponse(store, query, 'global')
-})
 
 // ---------------------------------------------------------------------------------------------
 // Dashboard
@@ -233,7 +181,7 @@ route('GET', '/api/v1/t/:slug/dashboard', ({ store, params }) => {
   const t = store.tenant(params.slug)
   if (!t) return notFound('tenant')
   const week = Date.now() - 7 * DAY
-  const inWeek = (r: LibraryRun) => new Date(r.finished_at ?? r.created_at).getTime() >= week
+  const inWeek = (r: Schemas['Run']) => new Date(r.finished_at ?? r.created_at).getTime() >= week
   const runs = t.runs
   const completed7 = runs.filter((r) => r.status === 'completed' && inWeek(r)).length
   const failed7 = runs.filter((r) => r.status === 'failed' && inWeek(r)).length
@@ -399,164 +347,64 @@ function shareGone(): ReturnType<typeof problem> {
   return problem(404, 'share_gone', 'this shared report was revoked or has expired')
 }
 
-function maskSecrets(v: Record<string, unknown> | undefined): Record<string, unknown> {
-  const out: Record<string, unknown> = {}
-  for (const [k, val] of Object.entries(v ?? {})) {
-    if (SECRET_RE.test(k) && typeof val === 'string') out[k] = '••••••'
-    else if (val && typeof val === 'object' && !Array.isArray(val))
-      out[k] = maskSecrets(val as Record<string, unknown>)
-    else out[k] = val
-  }
-  return out
-}
-
-function renderConfig(values: Record<string, unknown>): string {
-  return Object.entries(maskSecrets(values))
-    .map(([k, v]) => `${k} = ${typeof v === 'string' ? v : JSON.stringify(v)}`)
-    .join('\n')
-}
-
-function configsOf(run: LibraryRun): SharedRun['configs'] {
-  const out: NonNullable<SharedRun['configs']> = {}
-  const eff = run.snapshot.effective_configs
-  if (eff) {
-    for (const [role, files] of Object.entries(eff)) {
-      out[role] = {}
-      for (const [file, baked] of Object.entries(files))
-        out[role][file] = renderConfig(baked.values)
-    }
-  }
-  const cfg = run.snapshot.database.configs
-  if (cfg) {
-    for (const [role, files] of Object.entries(cfg)) {
-      out[role] ??= {}
-      for (const [file, values] of Object.entries(files))
-        out[role][file] ??= renderConfig(values as Record<string, unknown>)
-    }
-  }
-  return Object.keys(out).length ? out : undefined
-}
-
-function seriesFromLive(
-  store: MockStore,
-  live: TenantData['runLive'][string] | undefined,
-  start?: string | null,
-  end?: string | null
-): RunMetrics | undefined {
-  if (!live) return undefined
-  const startMs = start ? new Date(start).getTime() : undefined
-  const endMs = end ? new Date(end).getTime() : undefined
-  const series = Object.entries(live.metrics).map(([key, pts]) => {
-    const points = pts.filter(
-      ([ts]) => (startMs === undefined || ts >= startMs) && (endMs === undefined || ts <= endMs)
-    )
-    const vals = points.map(([, v]) => v)
-    const def = store.catalog.metrics.find((m) => m.key === key)
-    const sorted = [...vals].sort((a, b) => a - b)
-    return {
-      key,
-      title: def?.title,
-      unit: def?.unit,
-      role: key.startsWith('db_') ? 'db' : key.startsWith('runner_') ? 'runner' : undefined,
-      points,
-      aggregates: vals.length
-        ? {
-            avg: vals.reduce((a, b) => a + b, 0) / vals.length,
-            min: sorted[0],
-            max: sorted[sorted.length - 1],
-            last: vals[vals.length - 1],
-            p95: sorted[Math.floor(sorted.length * 0.95)],
-          }
-        : undefined,
-    }
-  })
-  const all = series.flatMap((s) => s.points.map(([ts]) => ts))
-  return {
-    window: {
-      start: iso(all.length ? Math.min(...all) : Date.now() - 60_000),
-      end: iso(all.length ? Math.max(...all) : Date.now()),
-      segment: live.overview.workload_segments?.[0]?.name,
-    },
-    series,
-  }
-}
-
-function topologyOf(t: TenantData, run: LibraryRun): TopologyPreview | undefined {
-  const db = t.databases.find((d) => d.name === run.snapshot.database_name)
-  const preview = (db as { topology_preview?: TopologyPreview } | undefined)?.topology_preview
-  if (preview) return preview
-  const machines = run.snapshot.machines ?? []
-  if (!machines.length) return undefined
-  const byRole = new Map<TopologyRole, number>()
-  for (const m of machines) byRole.set(m.role, (byRole.get(m.role) ?? 0) + 1)
-  return {
-    node_count: machines.length,
-    nodes: [...byRole].map(([role, count]) => ({ role, count })),
-  }
-}
-
-function timelineOf(live: TenantData['runLive'][string] | undefined, run: LibraryRun): RunEvent[] {
-  if (live?.events.length) return live.events
-  const out: RunEvent[] = []
-  if (run.started_at)
-    out.push({ id: `${run.id}-s`, at: run.started_at, kind: 'run-started', title: 'Run started' })
-  if (run.finished_at)
-    out.push({
-      id: `${run.id}-f`,
-      at: run.finished_at,
-      kind:
-        run.status === 'completed'
-          ? 'run-completed'
-          : run.status === 'cancelled'
-            ? 'run-cancelled'
-            : 'run-failed',
-      title: `Run ${run.status}`,
-      status: run.status,
-    })
-  return out
-}
-
-function sharedRun(
-  store: MockStore,
-  t: TenantData,
-  run: LibraryRun,
-  scope: Share['scope']
-): SharedRun {
+// The publication of one run: what the package's report shows about it.
+function sharedRun(t: TenantData, run: Schemas['Run']): SharedRun {
   const live = t.runLive[run.id]
-  const withMetrics = scope === 'metrics' || scope === 'configs'
-  const withConfigs = scope === 'configs'
-  return {
+  const test = run.pack ? testOf(run.pack.test) : undefined
+  const base: SharedRun = {
     name: run.name,
     status: run.status,
     started_at: run.started_at ?? undefined,
     finished_at: run.finished_at ?? undefined,
     duration: run.duration ?? undefined,
     summary: run.summary ?? {},
-    result: run.result,
-    timeline: timelineOf(live, run),
-    topology: topologyOf(t, run),
-    database: {
-      kind: run.snapshot.database.kind,
-      version: run.snapshot.database.version,
-      image: run.snapshot.database.image,
-      params: maskSecrets(run.snapshot.database.params),
-    },
-    workload: {
-      stroppy_version: run.snapshot.workload.stroppy_version,
-      protocol: run.snapshot.workload.protocol,
-      segments: run.snapshot.workload.segments,
-    },
-    machines: run.snapshot.machines,
-    configs: withConfigs ? configsOf(run) : undefined,
-    metrics: withMetrics ? seriesFromLive(store, live) : undefined,
-    workload_segments: (live?.overview.workload_segments ?? run.result?.segments ?? []).map(
-      (s) => ({
-        name: s.name,
-        started_at: s.started_at ?? undefined,
-        finished_at: s.finished_at ?? undefined,
-      })
-    ),
+    timeline: live?.events.length ? live.events : [],
   }
+  if (!run.pack || !test) return base
+  return {
+    ...base,
+    pack: {
+      test: run.pack.test,
+      closure_sha256: run.pack.closure_sha256,
+      inputs: Object.fromEntries(
+        Object.entries(run.pack_spec?.inputs ?? {}).map(([k, v]) => [k, String(v)])
+      ),
+      timeline: timelineOf(run, specOf(run)),
+      measures: Object.fromEntries(
+        test.test.measures.map((m) => [m.key, { unit: m.unit, better: m.better }])
+      ),
+      machines: (run.pack_spec?.topology?.roles ?? [])
+        .filter((role) => role.created > 0)
+        .flatMap((role) =>
+          Array.from({ length: role.created }, (_, i) => ({
+            name: `${role.key}-${i + 1}`,
+            role: role.key,
+            size: role.size.toUpperCase(),
+          }))
+        ),
+      texts: PACKS.find((p) => p.name === packNameOf(run))?.texts,
+    },
+  }
+}
+
+function specOf(run: Schemas['Run']): Parameters<typeof timelineOf>[1] {
+  return {
+    id: run.id,
+    name: run.name,
+    test: run.pack?.test ?? '',
+    packName: packNameOf(run),
+    inputs: run.pack_spec?.inputs ?? {},
+    status: run.status,
+    phase: run.phase,
+    startedMinAgo: 0,
+    durationMin: 0,
+    author: run.author,
+    providerId: run.snapshot.provider_profile.id,
+  }
+}
+
+function packNameOf(run: Schemas['Run']): string {
+  return run.pack?.test.split('/')[1]?.split('@')[0] ?? ''
 }
 
 type SnapshotResult = { snap: ShareSnapshot } | { err: HandlerResult }
@@ -572,7 +420,7 @@ function snapshotOf(store: MockStore, t: TenantData, share: Share): SnapshotResu
   if (share.target.kind === 'run') {
     const run = t.runs.find((r) => r.id === share.target.id)
     if (!run) return { err: notFound('shared run') }
-    return { snap: { ...base, run: sharedRun(store, t, run, share.scope) } }
+    return { snap: { ...base, run: sharedRun(t, run) } }
   }
   const cmp: Comparison | undefined = buildComparison(
     t,
@@ -600,18 +448,6 @@ route('GET', '/api/v1/public/share/:token', ({ store, params }) => {
   return { json: res.snap, headers: { 'x-robots-tag': 'noindex' } }
 })
 
-route('GET', '/api/v1/public/share/:token/metrics', ({ store, params, query }) => {
-  const hit = resolvePublic(store, params.token)
-  if ('gone' in hit) return hit.gone
-  if (hit.share.scope === 'overview')
-    return problem(403, 'scope_denied', 'this share does not include metrics')
-  if (hit.share.target.kind !== 'run')
-    return problem(400, 'not_a_run', 'metrics are only available for run shares')
-  const live = hit.t.runLive[hit.share.target.id]
-  const m = seriesFromLive(store, live, query.get('start'), query.get('end'))
-  return m ? { json: m } : notFound('metrics')
-})
-
 route('POST', '/api/v1/public/share/:token/grafana-session', ({ store, params }) => {
   const hit = resolvePublic(store, params.token)
   if ('gone' in hit) return hit.gone
@@ -629,11 +465,6 @@ route('POST', '/api/v1/public/share/:token/grafana-session', ({ store, params })
       expires_at: iso(Date.now() + 3_600_000),
       dashboards: [
         { id: 'stroppy-run', title: 'Run overview', url: `/grafana/d/stroppy-run/run${qs}` },
-        {
-          id: 'db',
-          title: `${run?.summary?.db_kind ?? 'db'} internals`,
-          url: `/grafana/d/stroppy-${run?.summary?.db_kind ?? 'db'}/db${qs}`,
-        },
         {
           id: 'node',
           title: 'Node exporter',
@@ -655,7 +486,6 @@ function fmt(v: number | undefined, unit?: string): string {
 }
 
 function runMarkdown(r: SharedRun, title: string, captured: string, tenant?: string): string {
-  const h = r.result?.summary ?? {}
   const lines = [
     `# ${title}`,
     '',
@@ -668,71 +498,21 @@ function runMarkdown(r: SharedRun, title: string, captured: string, tenant?: str
     `| Status | ${r.status} |`,
     `| Started | ${r.started_at ?? '—'} |`,
     `| Duration | ${r.duration ?? '—'} |`,
-    `| TPS | ${fmt(h.tps)} |`,
-    `| Latency p50 / p95 / p99 | ${fmt(h.latency_p50_ms, 'ms')} / ${fmt(h.latency_p95_ms, 'ms')} / ${fmt(h.latency_p99_ms, 'ms')} |`,
-    `| Errors | ${fmt(h.errors)} |`,
-    '',
-    '## Setup',
-    '',
-    `- Database: ${r.database?.kind} ${r.database?.version ?? ''}`,
-    `- Topology: ${topologyText(r.summary.topology ?? r.topology) || '—'} (${r.topology?.node_count ?? r.summary.node_count ?? '?'} nodes)`,
-    `- Workload: ${r.summary.workload_name ?? '—'} · stroppy ${r.workload?.stroppy_version ?? ''} · ${r.workload?.protocol ?? ''}`,
-    `- Provider: ${r.summary.provider_kind ?? '—'}`,
-    '',
-    '### Database parameters',
-    '',
-    '```json',
-    JSON.stringify(r.database?.params ?? {}, null, 2),
-    '```',
-    '',
-    '### Machines',
-    '',
-    '| Name | Role | Size | vCPU | RAM, GB | Disk, GB |',
-    '|---|---|---|---|---|---|',
-    ...(r.machines ?? []).map(
-      (m) =>
-        `| ${m.name ?? ''} | ${m.role ?? ''} | ${m.size ?? ''} | ${m.cpu ?? ''} | ${m.memory_gb ?? ''} | ${m.disk_gb ?? ''} |`
-    ),
-    '',
-    '## Results',
-    '',
-    '| Segment | Status | TPS | Errors |',
-    '|---|---|---|---|',
-    ...(r.result?.segments ?? []).map(
-      (s) =>
-        `| ${s.name} | ${s.status} | ${fmt(s.metrics?.tps?.value)} | ${s.errors?.failed_queries ?? 0} |`
-    ),
+    ...(r.pack
+      ? [
+          `| Test | ${r.pack.test} |`,
+          `| Inputs | ${Object.entries(r.pack.inputs)
+            .map(([k, v]) => `${k}=${v}`)
+            .join(', ')} |`,
+        ]
+      : []),
     '',
     '## Timeline',
     '',
     ...r.timeline.map((e) => `- ${e.at} — ${e.title}${e.subject ? ` (${e.subject})` : ''}`),
     '',
   ]
-  if (r.configs) {
-    lines.push('## Configs', '')
-    for (const [role, files] of Object.entries(r.configs))
-      for (const [file, text] of Object.entries(files))
-        lines.push(`### ${role} · ${file}`, '', '```', text, '```', '')
-  }
   return lines.join('\n')
-}
-
-function runCsv(r: SharedRun): string {
-  const h = r.result?.summary ?? {}
-  const rows = [
-    ['metric', 'value', 'unit'],
-    ['status', r.status, ''],
-    ['duration', r.duration ?? '', ''],
-    ['tps', String(h.tps ?? ''), 'tps'],
-    ['latency_p50_ms', String(h.latency_p50_ms ?? ''), 'ms'],
-    ['latency_p95_ms', String(h.latency_p95_ms ?? ''), 'ms'],
-    ['latency_p99_ms', String(h.latency_p99_ms ?? ''), 'ms'],
-    ['errors', String(h.errors ?? ''), 'count'],
-    ...Object.entries(r.result?.metrics ?? {}).map(([k, v]) => [k, String(v.value), v.unit ?? '']),
-  ]
-  return rows
-    .map((row) => row.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(','))
-    .join('\n')
 }
 
 function comparisonMarkdown(c: Comparison, title: string): string {
@@ -778,7 +558,7 @@ route('GET', '/api/v1/public/share/:token/export', ({ store, params, query }) =>
   let csv = ''
   if (snap.run) {
     md = runMarkdown(snap.run, title, snap.captured_at, snap.tenant_name)
-    csv = runCsv(snap.run)
+    csv = ['metric,value', `"status","${snap.run.status}"`].join('\n')
   } else if (snap.comparison) {
     md = comparisonMarkdown(snap.comparison, title)
     csv = comparisonCsv(snap.comparison)

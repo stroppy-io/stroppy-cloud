@@ -13,19 +13,11 @@ import { z } from 'zod'
 
 export const RUN_SORT_KEYS = [
   'default',
-  'qps',
-  'p50',
-  'errors',
   'started_at',
   'finished_at',
   'duration',
-  'tps',
-  'p99',
   'status',
   'name',
-  'db_kind',
-  'workload',
-  'topology',
   'provider',
   'trigger',
   'author',
@@ -56,13 +48,10 @@ export const runListSearchSchema = z.object({
     .array(z.enum(['pending', 'running', 'cancelling', 'completed', 'failed', 'cancelled']))
     .optional()
     .catch(undefined),
-  kind: csvSchema,
   provider: csvSchema,
   trigger: z.array(z.enum(triggerValues)).optional().catch(undefined),
   author: csvSchema,
   labels: z.string().optional().catch(undefined),
-  test: z.string().optional().catch(undefined),
-  suiteRun: z.string().optional().catch(undefined),
   // A preset's runs, or the cells one matrix submission launched.
   preset: z.string().uuid().optional().catch(undefined),
   matrixRun: z.string().uuid().optional().catch(undefined),
@@ -91,13 +80,10 @@ export function toRunListQuery(s: RunListSearch): RunListQuery {
   return {
     search: joinSearch(s.q, s.name),
     status: s.status,
-    kind: s.kind as RunListQuery['kind'],
     provider_profile: s.provider,
     trigger: s.trigger,
     author: authorParam(s.author),
     labels: s.labels,
-    test_id: s.test,
-    suite_run_id: s.suiteRun,
     preset_id: s.preset,
     matrix_run_id: s.matrixRun,
     favorites: s.favorites,

@@ -6,7 +6,9 @@
     "all": "All",
     "use": "What for",
     "db": "Database",
-    "anyDb": "Any database"
+    "anyDb": "Any database",
+    "pack": "Package",
+    "anyPack": "Any package"
   },
   "uses": {
     "smoke": "Quick check",

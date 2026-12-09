@@ -48,7 +48,6 @@
     "compareHint": "Select 2 to 16 runs"
   },
   "keptUntil": "Stand kept until {{time}}",
-  "segment": "segment {{name}}",
   "progress": "{{pct}}%",
   "tabs": {
     "overview": "Overview",
@@ -182,18 +181,12 @@
       "resource": "Provider resource",
       "empty": "No machines provisioned yet"
     },
-    "segments": {
-      "title": "Workload segments",
-      "name": "Segment",
-      "empty": "No segments"
-    },
     "snapshot": {
       "title": "Snapshot",
       "database": "Database",
       "topology": "Topology",
       "workload": "Workload",
       "segments": "Segments",
-      "segmentsCount": "{{count}}",
       "stroppy": "Stroppy",
       "protocol": "Protocol",
       "keep": "Keep"
@@ -202,22 +195,6 @@
       "title": "Provider & sizes",
       "machines": "Machines",
       "presetDisk": "Preset disk"
-    },
-    "tuning": {
-      "title": "Database setup",
-      "mode": "Tuning",
-      "durability": "Commit",
-      "cache": "Cache",
-      "disk": "Disk",
-      "diskValue": "{{iops}} IOPS · {{mbps}} MB/s write",
-      "modes": {
-        "auto": "sized for the machine",
-        "stock": "engine defaults"
-      },
-      "durabilities": {
-        "fsync_each_commit": "waits for the disk",
-        "relaxed": "does not wait for the disk — a machine crash loses the last commits"
-      }
     },
     "trigger": {
       "title": "Trigger",
@@ -459,13 +436,6 @@
   },
   "metrics": {
     "allGroups": "All groups",
-    "groups": {
-      "headline": "Key numbers",
-      "workload": "Workload",
-      "bootstrap": "Data load",
-      "host": "Machines",
-      "other": "Other"
-    },
     "points": "{{count}} points",
     "last": "last",
     "avg": "avg",
@@ -686,7 +656,6 @@
     "ranges": {
       "wholeRun": "Whole run",
       "workload": "Workload phase",
-      "segment": "Segment {{name}}",
       "step": "Step: {{name}}",
       "last5m": "Last 5 minutes",
       "last15m": "Last 15 minutes",
@@ -744,7 +713,6 @@
     "subnets": "No free addresses in the provider network range {{detail}}: waiting for other runs to end"
   },
   "stage": {
-    "preparing": "Preparing data",
     "load": "Load",
     "step": "step {{step}}"
   },

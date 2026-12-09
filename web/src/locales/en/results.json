@@ -22,20 +22,7 @@
       "tenant": "Tenant",
       "global": "Global"
     },
-    "globalDisabled": "The public rating is turned off on this installation.",
     "filters": {
-      "metric": "Metric",
-      "ownMetric": "Each benchmark's own",
-      "ownMetricHint": "tpmC for TPC-C, query time for TPC-H and TPC-DS, tps for TPC-B",
-      "kind": "Database",
-      "version": "Version",
-      "provider": "Cloud",
-      "period": "Period",
-      "scenario": "Scenario",
-      "hardware": "Hardware",
-      "all": "All",
-      "allHardware": "All stands in one table",
-      "byScenario": "Each stand separately",
       "reset": "Reset filters"
     },
     "period": {
@@ -43,39 +30,16 @@
       "30d": "30d",
       "90d": "90d",
       "1y": "1y",
-      "all": "All time"
+      "all": "All time",
+      "title": "Period"
     },
-    "cardSpread_one": "best of {{count}} run, median {{median}}",
-    "cardSpread_other": "best of {{count}} runs, median {{median}}",
-    "entries_one": "{{count}} result",
-    "entries_other": "{{count}} results",
     "columns": {
       "rank": "#",
-      "value": "Value",
-      "best": "{{metric}}, best",
-      "median": "Median",
       "runs": "Runs",
-      "database": "Database",
-      "topology": "Topology",
-      "workload": "Workload",
-      "stroppy": "Stroppy",
-      "provider": "Provider",
-      "date": "Last run",
-      "author": "Author",
-      "tenant": "Tenant",
-      "link": "Link",
       "run": "Run",
       "hardware": "Hardware"
     },
-    "openRun": "Open run",
-    "openShare": "Public report",
-    "empty": {
-      "title": "No rated runs",
-      "hint": "A run lands in the rating when it finishes with the rating turned on."
-    },
-    "anonymous": "Tenant hidden",
-    "scenarioHint": "Numbers compare only within one scenario on one stand: the machines without the runner, their CPU platform and data disk",
-    "hardwareHint": "The stand without its runner: how many machines, the vCPU and memory of each, their CPU platform and data disk"
+    "anonymous": "Tenant hidden"
   },
   "shares": {
     "title": "Shares",

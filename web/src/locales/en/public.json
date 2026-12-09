@@ -58,7 +58,6 @@
     "title": "Timeline",
     "hint": "How the run went: phases, machines and load segments over time.",
     "phases": "Phases",
-    "segments": "Workload segments",
     "empty": "No events were captured.",
     "showAll": "Show all {{count}} events",
     "showLess": "Show fewer",
@@ -81,14 +80,6 @@
     "title": "Results",
     "hint": "What the load showed: segments, checks and the key charts.",
     "segments": "Segments",
-    "segment": {
-      "name": "Segment",
-      "status": "Status",
-      "tps": "TPS",
-      "errors": "Failed queries",
-      "exit": "Exit code",
-      "error": "Error"
-    },
     "baseline": "Baseline checks",
     "baselineOk": "All baseline checks passed",
     "baselineFailed": "Baseline checks failed",

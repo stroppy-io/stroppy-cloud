@@ -6,12 +6,12 @@ import { useCopy } from '@hooks/useCopy'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
-// Stand tables of the run overview: deployed components, machines, workload segments. Bounded
-// lists inside the overview tab — they grow with their rows and sort on the client.
+// Stand tables of the run overview: deployed components and machines.
+// Bounded lists inside the overview tab — they grow with their rows and sort
+// on the client.
 
 type Component = RunOverview['components'][number]
 type Machine = RunOverview['machines'][number]
-type Segment = NonNullable<RunOverview['workload_segments']>[number]
 type Endpoint = NonNullable<Component['endpoints']>[number]
 
 function endpointAddr(e: Endpoint): string {
@@ -209,49 +209,6 @@ export function MachinesTable({ machines }: { machines: Machine[] }) {
       getRowId={(m) => m.name}
       clientSort
       empty={{ message: t('runs.overview.machines.empty') }}
-    />
-  )
-}
-
-export function SegmentsTable({ segments }: { segments: Segment[] }) {
-  const { t } = useTranslation()
-  const columns = useMemo<DataTableColumn<Segment>[]>(
-    () => [
-      col.status<Segment>({
-        id: 'status',
-        title: t('common.fields.status'),
-        status: (s) => s.status,
-      }),
-      col.identity<Segment>({
-        id: 'name',
-        header: t('runs.overview.segments.name'),
-        render: (s) => ({ title: s.name }),
-      }),
-      col.time<Segment>({
-        id: 'started',
-        header: t('common.fields.started'),
-        width: 150,
-        value: (s) => s.started_at,
-      }),
-      col.duration<Segment>({
-        id: 'duration',
-        header: t('common.fields.duration'),
-        value: (s) => {
-          if (!s.started_at) return undefined
-          const end = s.finished_at ? new Date(s.finished_at).getTime() : Date.now()
-          return (end - new Date(s.started_at).getTime()) / 1000
-        },
-      }),
-    ],
-    [t]
-  )
-  return (
-    <DataTable<Segment>
-      columns={columns}
-      data={segments}
-      getRowId={(s) => s.name}
-      clientSort
-      empty={{ message: t('runs.overview.segments.empty') }}
     />
   )
 }

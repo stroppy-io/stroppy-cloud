@@ -737,6 +737,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/t/{slug}/packs/{owner}/{name}/{version}/texts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A version's words in a language: its own locale over its closure's — a word the package lacks comes from the first dependency, by address, that has it. */
+        get: operations["getPackTexts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/t/{slug}/packs/closures/{sha256}": {
         parameters: {
             query?: never;
@@ -3294,6 +3311,11 @@ export interface components {
                 [key: string]: components["schemas"]["PackPublishFile"];
             };
         };
+        PackTexts: {
+            texts: {
+                [key: string]: string;
+            };
+        };
         PackCheckRequest: {
             /** @description Every file of the package by path, pack.star included, as the editor holds them. */
             files: {
@@ -3610,9 +3632,20 @@ export interface components {
             phase_progress_pct?: number;
             /** @description Recorded alerts from the package. */
             pack_alert_count?: number;
-            /** @description The current package step, only while the run is active. */
+            /** @description The run's unlabeled measures by key, each its last recorded value with the pinned definition. */
+            package_measures?: {
+                [key: string]: {
+                    /** Format: double */
+                    value: number;
+                    unit: string;
+                    /** @enum {string} */
+                    better: "higher" | "lower";
+                };
+            };
+            /** @description The package window opened last among the open ones, only while the run is active. */
             pack_step?: {
                 key: string;
+                name?: string;
                 /** Format: date-time */
                 started_at: string;
                 /** Format: int64 */
@@ -4101,6 +4134,8 @@ export interface components {
                 [key: string]: string;
             };
             step?: string;
+            /** @description The run of a tool the value belongs to (its window's name). */
+            run?: string;
             /** Format: date-time */
             recorded_at: string;
         };
@@ -4120,8 +4155,10 @@ export interface components {
             /** Format: date-time */
             at: string;
         };
+        /** @description One window of a step; a step that runs many times has a window per run, told apart by name. */
         PackRunStepWindow: {
             key: string;
+            name?: string;
             /** Format: date-time */
             started_at: string;
             /** Format: date-time */
@@ -6382,6 +6419,35 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
+    getPackTexts: {
+        parameters: {
+            query: {
+                lang: "en" | "ru";
+            };
+            header?: never;
+            path: {
+                /** @description Tenant slug. */
+                slug: components["parameters"]["slug"];
+                owner: string;
+                name: string;
+                version: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The words by key. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackTexts"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
     getPackClosure: {
         parameters: {
             query?: never;
@@ -7501,6 +7567,7 @@ export interface operations {
                      * @description Defaults to the run's observed end or the current time.
                      */
                     end?: string;
+                    /** @description A package step's window: key (its last window) or key/name. */
                     step?: string;
                 };
             };
@@ -9621,7 +9688,7 @@ export interface operations {
                 status?: components["schemas"]["RunStatus"][];
                 tenant?: string;
                 /** @description Sort key, as in listRuns plus `tenant` (the slug). `default` puts live runs (pending, running, cancelling) first, then the newest; `order` is ignored for it. Missing values sort last. */
-                sort?: "default" | "started_at" | "finished_at" | "duration" | "tps" | "qps" | "p50" | "p99" | "errors" | "status" | "name" | "db_kind" | "workload" | "topology" | "provider" | "trigger" | "author" | "tenant" | "created_at" | "updated_at";
+                sort?: "default" | "started_at" | "finished_at" | "duration" | "status" | "name" | "provider" | "trigger" | "author" | "tenant" | "created_at" | "updated_at";
                 order?: components["parameters"]["order"];
                 cursor?: components["parameters"]["cursor"];
                 limit?: components["parameters"]["limit"];

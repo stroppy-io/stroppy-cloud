@@ -1,7 +1,7 @@
 import type { Run } from '@api/types'
 
 type ProviderRun = Pick<Run, 'pack' | 'pack_spec' | 'summary'> & {
-  snapshot: Pick<Run['snapshot'], 'provider_profile' | 'sizes'>
+  snapshot: Pick<Run['snapshot'], 'provider_profile'>
 }
 
 export function providerView(run: ProviderRun) {
@@ -12,7 +12,8 @@ export function providerView(run: ProviderRun) {
   ]
     .filter(Boolean)
     .join(' · ')
-  // Borrowed machines are part of the topology, not this provider's demand.
+  // A package run names the machines its plan creates: role, size, count.
+  // A run of the old path carries no sizes any more.
   const sizes = run.pack
     ? (run.pack_spec?.topology?.roles ?? []).flatMap((role) =>
         role.created > 0
@@ -21,7 +22,7 @@ export function providerView(run: ProviderRun) {
             ]
           : []
       )
-    : Object.entries(run.snapshot.sizes).map(([role, size]) => `${role}:${size.size}`)
+    : []
   const secondary = sizes.join(' · ') || undefined
   return { primary, secondary, title: [primary, secondary].filter(Boolean).join('\n') }
 }

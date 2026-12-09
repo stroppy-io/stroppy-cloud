@@ -111,6 +111,21 @@ export function packLaunchSchema(
   return { fields: parsed.data.fields.map((f) => localized(f, f.name, texts)) }
 }
 
+// A test's words: its inputs are named by the package that declared each
+// of them, under "<test>/"; everything else is the package's own word.
+export function testTexts(
+  texts: ReadonlyMap<string, string>,
+  test: string
+): ReadonlyMap<string, string> {
+  const prefix = `${test}/`
+  // The package's words first: a test's own word wins whatever order they came in.
+  const own = new Map([...texts].filter(([word]) => !word.includes('/')))
+  for (const [word, text] of texts) {
+    if (word.startsWith(prefix)) own.set(word.slice(prefix.length), text)
+  }
+  return own
+}
+
 // A list, a map and a oneof keep their default on the input, not in the
 // schema: the form starts from them.
 const compound = new Set(['list', 'map', 'oneof'])

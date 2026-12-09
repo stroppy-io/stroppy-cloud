@@ -45,16 +45,8 @@ const ADMIN_RUN_SORT_KEYS = [
   'started_at',
   'finished_at',
   'duration',
-  'tps',
-  'qps',
-  'p50',
-  'p99',
-  'errors',
   'status',
   'name',
-  'db_kind',
-  'workload',
-  'topology',
   'provider',
   'trigger',
   'author',
@@ -229,7 +221,6 @@ export function AdminRunsPage({
             subtitle: running
               ? [
                   t(`common.phase.${r.phase}`),
-                  r.summary?.segment ? t('runs.segment', { name: r.summary.segment }) : undefined,
                   t('runs.progress', { pct: r.summary?.phase_progress_pct ?? 0 }),
                 ]
                   .filter(Boolean)

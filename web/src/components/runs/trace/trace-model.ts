@@ -1,5 +1,5 @@
 import type { RunOverview, RunTrace, RunTraceItem, Schemas, TraceSpan } from '@api/types'
-import { packStepWindow } from '@helpers/step-window'
+import { failedWindowIndex, packStepWindow, packWindowLabel } from '@helpers/step-window'
 
 export interface SpanRow {
   span: TraceSpan
@@ -139,7 +139,8 @@ export function stepBands(
   terminal: boolean,
   failedStep?: string
 ): PhaseBand[] {
-  return steps.flatMap((step): PhaseBand[] => {
+  const failedIndex = failedWindowIndex(steps, failedStep)
+  return steps.flatMap((step, index): PhaseBand[] => {
     const window = packStepWindow(step, terminal)
     if (!window) return []
     const fromMs = Number(window.from)
@@ -147,9 +148,9 @@ export function stepBands(
     if (toMs < startMs || fromMs >= endMs) return []
     return [
       {
-        id: step.key,
+        id: packWindowLabel(step),
         status:
-          step.timed_out || step.key === failedStep
+          step.timed_out || index === failedIndex
             ? 'failed'
             : window.to === 'now'
               ? 'running'

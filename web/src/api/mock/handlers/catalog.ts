@@ -53,9 +53,9 @@ route('GET', '/api/v1/catalog/providers', ({ store }) => ({
 }))
 
 route('GET', '/api/v1/catalog/examples', ({ store, query }) => {
-  const db = query.get('db_kind')
+  const pack = query.get('pack')
   let items = store.catalog.examples
-  if (db) items = items.filter((e) => e.db_kind === db)
+  if (pack) items = items.filter((e) => e.pack === pack)
   return { json: { data: items } }
 })
 
@@ -145,19 +145,6 @@ route('POST', '/api/v1/catalog/schemas/:schemaId:validate', ({ params, body }) =
     }
   }
   return { json: { result: { errors }, resolved: value } }
-})
-
-route('POST', '/api/v1/catalog/schemas/:schemaId:render', ({ params, body }) => {
-  const s = findSchema(params.schemaId)
-  if (!s) return notFound('schema')
-  const value = ((body as { value?: Record<string, unknown> })?.value ?? {}) as Record<
-    string,
-    unknown
-  >
-  const lines = Object.entries(value).map(
-    ([k, v]) => `${k} = ${typeof v === 'string' ? `'${v}'` : JSON.stringify(v)}`
-  )
-  return { text: `# rendered from ${s.id}\n${lines.join('\n')}\n` }
 })
 
 route('POST', '/api/v1/t/:slug/examples/:exampleId:clone', ({ store, params, body }) => {

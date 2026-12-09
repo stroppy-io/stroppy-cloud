@@ -90,30 +90,6 @@
     "machines_other": "{{count}} машин для роли {{role}}",
     "colocated": "{{role}} работает на машинах {{host}}"
   },
-  "requirements": {
-    "title": "Требования к железу",
-    "derived": "Сколько CPU, памяти и диска нужно каждой роли при этих параметрах и этой нагрузке.",
-    "empty": "Требований к железу нет: цель внешняя или пустая.",
-    "role": "Роль",
-    "cpu": "CPU",
-    "memory": "Память",
-    "disk": "Диск",
-    "chosen": "Выбранный размер",
-    "reason": "Причина",
-    "notSet": "не задан",
-    "reasons": {
-      "engine_baseline": "минимум {{engine}}",
-      "wal_archive": "минимум {{engine}} и место под архив WAL",
-      "shared_buffers": "вдвое больше кэша базы ({{shared_buffers_gb}} ГБ)",
-      "proxy": "{{engine}}",
-      "etcd": "etcd для Patroni",
-      "image_baseline": "образ базы: минимум стенда",
-      "cpu_bound": "{{engine}} упирается в CPU",
-      "memtx": "1,5 × память memtx ({{memtx_gb}} ГБ) + 1 ГБ",
-      "pdisks": "{{pdisks}} pdisk × не меньше 80 ГБ + 20 ГБ под файловую систему",
-      "runner_load": "{{vus}} виртуальных пользователей, {{load_workers}} потоков загрузки"
-    }
-  },
   "usages": {
     "title": "Где используется",
     "hint": "Тесты и сьюты, которые ссылаются на {{kind}}. Пока ссылки есть, удалить нельзя.",

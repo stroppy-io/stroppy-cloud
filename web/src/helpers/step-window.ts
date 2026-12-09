@@ -37,3 +37,18 @@ export function packStepWindow(
     terminal
   )
 }
+
+/** A package window's label: the step's words, then the run of it a name tells apart. */
+export function packWindowLabel(step: { key: string; name?: string }, text?: string): string {
+  const title = text ?? step.key
+  return step.name ? `${title} · ${step.name}` : title
+}
+
+/** The window a failure at a step belongs to: the step's last window. */
+export function failedWindowIndex(
+  steps: readonly Pick<Schemas['PackRunStepWindow'], 'key'>[],
+  failedStep: string | undefined
+): number {
+  for (let i = steps.length - 1; i >= 0; i--) if (steps[i]?.key === failedStep) return i
+  return -1
+}

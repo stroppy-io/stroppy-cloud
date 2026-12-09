@@ -1,12 +1,10 @@
 import type { SharedRun } from '@api/types'
-import { headlineLatency, type ResultSegment } from '@components/report/segment-metrics'
 import { StatusBadge } from '@components/StatusBadge'
-import { css, cx } from '@emotion/css'
+import { css } from '@emotion/css'
 import type { GrafanaTheme2 } from '@grafana/data'
 import { Icon, useStyles2 } from '@grafana/ui'
-import { dbLabel, formatDuration, formatMetric, formatNumber } from '@helpers/format'
+import { formatDuration } from '@helpers/format'
 import { formatDateTime } from '@helpers/time'
-import { topologyText } from '@helpers/topology'
 import { Fragment, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -83,42 +81,10 @@ const getStyles = (theme: GrafanaTheme2) => ({
     marginTop: theme.spacing(0.5),
   }),
   mSub: css({ fontSize: theme.typography.bodySmall.fontSize, color: theme.colors.text.secondary }),
-  good: css({ color: theme.colors.success.text }),
-  bad: css({ color: theme.colors.error.text }),
-  hint: css({ color: theme.colors.text.secondary }),
 })
 
-interface SegmentShape {
-  workload?: { script?: string; scale_factor?: number }
-  run?: { vus?: number; duration?: string; iterations?: number }
-}
-
-// What the run measured, read first: the database with its shape, then the load (script, scale,
-// virtual users, planned length of the first segment).
-function useLead(run: SharedRun): { db: string; load: string } {
-  const { t } = useTranslation()
-  const s = run.summary
-  const seg = (run.workload?.segments?.[0] ?? {}) as SegmentShape
-  const join = (parts: (string | undefined)[]) => parts.filter(Boolean).join(' · ')
-  return {
-    db: join([
-      dbLabel(s.db_kind, s.db_version),
-      topologyText(s.topology ?? run.topology),
-      s.node_count ? t('public.summary.machines', { count: s.node_count }) : '',
-    ]),
-    load: join([
-      seg.workload?.script ?? s.workload_name,
-      seg.workload?.scale_factor !== undefined
-        ? t('public.summary.scale', { value: seg.workload.scale_factor })
-        : '',
-      seg.run?.vus ? t('public.summary.vus', { count: seg.run.vus }) : '',
-      seg.run?.duration ? formatDuration(seg.run.duration) : '',
-    ]),
-  }
-}
-
-// The head of a report: what the run is, how it went, and what was measured.
-// `lead` is what was tested, read first; `children` are the numbers.
+// The head of a report: what the run is, how it went, and, for a package
+// run, its measures as tiles. `lead` is what was tested, read first.
 export function ReportHero({
   run,
   name,
@@ -132,7 +98,6 @@ export function ReportHero({
 }) {
   const { t } = useTranslation()
   const styles = useStyles2(getStyles)
-  const h = run.result?.summary
   return (
     <header className={styles.hero} id="summary">
       <div className={styles.eyebrow}>
@@ -157,7 +122,7 @@ export function ReportHero({
         </span>
         <span className={styles.fact}>
           <Icon name="clock-nine" size="sm" />
-          {t('public.summary.tookTotal', { duration: formatDuration(run.duration ?? h?.duration) })}
+          {t('public.summary.tookTotal', { duration: formatDuration(run.duration) })}
         </span>
         {run.summary.provider_kind && (
           <span className={styles.fact}>
@@ -169,60 +134,6 @@ export function ReportHero({
       </div>
       {children}
     </header>
-  )
-}
-
-export function ReportSummary({ run, title }: { run: SharedRun; title?: string }) {
-  const { t } = useTranslation()
-  const styles = useStyles2(getStyles)
-  const h = run.result?.summary
-  const lat = headlineLatency(run.result?.segments as ResultSegment[] | undefined)
-  const what = useLead(run)
-  const name = title ?? run.name
-  const lead: [string, string][] = []
-  if (what.db) lead.push([t('public.summary.database'), what.db])
-  if (what.load) lead.push([t('public.summary.load'), what.load])
-  return (
-    <ReportHero run={run} name={name} lead={lead}>
-      {h ? (
-        <HeadlineTiles
-          tiles={[
-            {
-              label: t('public.summary.tps'),
-              value: formatNumber(h.tps, 0),
-              sub: t('public.summary.tpsHint'),
-            },
-            {
-              label: t('public.summary.p99'),
-              value: formatMetric(lat?.p99 ?? h.latency_p99_ms, 'ms'),
-              sub: `p50 ${formatMetric(lat?.p50 ?? h.latency_p50_ms, 'ms')} · p95 ${formatMetric(lat?.p95 ?? h.latency_p95_ms, 'ms')}`,
-            },
-            {
-              label: t('public.summary.errors'),
-              value: (
-                <span className={cx(styles.mValue, (h.errors ?? 0) > 0 ? styles.bad : styles.good)}>
-                  {formatNumber(h.errors ?? 0)}
-                </span>
-              ),
-              sub: run.result?.metrics?.error_rate
-                ? t('public.summary.errorRate', {
-                    rate: formatMetric(run.result.metrics.error_rate.value, 'percent'),
-                  })
-                : t('public.summary.errorsHint'),
-            },
-            {
-              label: t('public.summary.loadDuration'),
-              value: formatDuration(h.duration ?? run.duration),
-              sub: t('public.summary.segments', {
-                count: run.workload_segments?.length ?? run.result?.segments?.length ?? 0,
-              }),
-            },
-          ]}
-        />
-      ) : (
-        <div className={styles.hint}>{t('public.summary.noHeadline')}</div>
-      )}
-    </ReportHero>
   )
 }
 
@@ -245,4 +156,15 @@ export function HeadlineTiles({
       ))}
     </div>
   )
+}
+
+// A run of the old path shows what still holds: when it ran, on what
+// provider, and how it went. Its measures live in the package pages, which
+// this publication predates.
+export function ReportSummary({ run, title }: { run: SharedRun; title?: string }) {
+  const { t } = useTranslation()
+  const lead: [string, string][] = []
+  if (run.summary.provider_profile?.name)
+    lead.push([t('common.fields.provider'), run.summary.provider_profile.name])
+  return <ReportHero run={run} name={title ?? run.name} lead={lead} />
 }

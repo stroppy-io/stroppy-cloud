@@ -1,7 +1,7 @@
 import { api, unwrap } from '@api/client'
 import { toApiError } from '@api/errors'
 import { readPromRange } from '@api/prom-range'
-import type { LogPage, Paths, RunMetrics, Schemas } from '@api/types'
+import type { LogPage, Paths, Schemas } from '@api/types'
 import { sortChronological } from '@helpers/log-lines'
 import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query'
 import { keys } from './keys'
@@ -249,7 +249,7 @@ export const runMutations = {
     slug: string,
     id: string,
     body: Paths['/api/v1/t/{slug}/runs/{id}/metrics:raw']['post']['requestBody']['content']['application/json'],
-    displayWindow: RunMetrics['window']
+    displayWindow: { start: string; end: string }
   ) => {
     const raw = await unwrap(
       api.POST('/api/v1/t/{slug}/runs/{id}/metrics:raw', { params: { path: { slug, id } }, body })

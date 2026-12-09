@@ -1,20 +1,21 @@
-import type { Comparison, LibraryRun, RunMetrics, Share } from '@api/types'
+import type { Comparison, Run, Share } from '@api/types'
 import { noContent, notFound, problem, route } from '../router'
-import { launchFromTest } from '../run-factory'
+import { launchPackRun } from '../run-factory'
 import { sortRuns } from '../run-sort'
+import { measuresOf, testOf } from '../seed'
 import { getSimulation } from '../simulation'
-import type { Test } from '../store'
 import { facet, iso, matchesSearch, multi, paginate, parseListQuery, uuid } from '../util'
+
+type LibraryRun = Run
 
 function filterRuns(runs: LibraryRun[], q: URLSearchParams, favorites: Set<string>): LibraryRun[] {
   const status = multi(q, 'status')
-  const kind = multi(q, 'kind')
   const provider = multi(q, 'provider_profile')
   const trigger = multi(q, 'trigger')
-  const testId = q.get('test_id')
   const packTest = q.get('pack_test')
   const createdBefore = q.get('created_before')
-  const suiteRunId = q.get('suite_run_id')
+  const presetId = q.get('preset_id')
+  const matrixRunId = q.get('matrix_run_id')
   const author = q.get('author')
   const labels = q.get('labels')
   const search = q.get('search')
@@ -24,14 +25,12 @@ function filterRuns(runs: LibraryRun[], q: URLSearchParams, favorites: Set<strin
   const startedBefore = q.get('started_before')
   return runs.filter((r) => {
     if (status.length && !status.includes(r.status)) return false
-    if (kind.length && !kind.includes(r.summary?.db_kind ?? '')) return false
     if (provider.length && !provider.includes(r.snapshot.provider_profile.id)) return false
     if (trigger.length && !trigger.includes(r.trigger)) return false
-    if (testId && r.test_ref.id !== testId) return false
     if (packTest && r.pack?.test !== packTest) return false
     if (createdBefore && Date.parse(r.created_at) >= Date.parse(createdBefore)) return false
-    if (suiteRunId && r.trigger_ref?.suite_run_id !== suiteRunId) return false
-    if (q.get('standalone') === 'true' && r.trigger_ref?.suite_run_id) return false
+    if (presetId && r.trigger_ref?.schedule_id !== presetId) return false
+    if (matrixRunId && r.trigger_ref?.parent_run_id !== matrixRunId) return false
     if (author && r.author.id !== author && r.author.display_name !== author) return false
     if (favOnly && !favorites.has(`run:${r.id}`)) return false
     if (kept === 'true' && !r.stand_kept) return false
@@ -45,7 +44,7 @@ function filterRuns(runs: LibraryRun[], q: URLSearchParams, favorites: Set<strin
     }
     if (
       !matchesSearch(
-        `${r.name} ${r.summary?.db_kind ?? ''} ${r.summary?.workload_name ?? ''} ${r.test_ref.name ?? ''} ${r.author.display_name ?? ''}`,
+        `${r.name} ${r.pack?.test ?? ''} ${r.author.display_name ?? ''}`,
         search ?? undefined
       )
     )
@@ -77,10 +76,6 @@ route('GET', '/api/v1/t/:slug/runs:facets', ({ store, params, query }) => {
         facet(
           'status',
           runs.map((r) => r.status)
-        ),
-        facet(
-          'kind',
-          runs.map((r) => r.summary?.db_kind)
         ),
         facet(
           'provider_profile',
@@ -207,7 +202,7 @@ route('GET', '/api/v1/t/:slug/runs/:id/tree', ({ store, params }) => {
         {
           ref: 'artifacts',
           kind: 'ArtifactStore',
-          children: (run.result?.artifacts ?? []).map((a) => ({
+          children: ['art-logs', 'art-report'].map((a) => ({
             ref: `artifact/${a}`,
             kind: 'Artifact',
           })),
@@ -345,11 +340,15 @@ route('POST', '/api/v1/t/:slug/runs/:id/logs:raw', ({ store, params, body }) => 
   return { json: { data, older: null, newer: null, truncated: false } }
 })
 
+interface RawSeries {
+  key: string
+  points: number[][]
+}
+
 function metricsFor(
   live: NonNullable<ReturnType<typeof getRun>['live']>,
-  query: URLSearchParams,
-  store: Parameters<Parameters<typeof route>[2]>[0]['store']
-): RunMetrics {
+  query: URLSearchParams
+): { window: { start: string; end: string }; series: RawSeries[] } {
   const keys = multi(query, 'keys')
   const start = query.get('start')
   const end = query.get('end')
@@ -362,13 +361,9 @@ function metricsFor(
         ([t]) => (startMs === undefined || t >= startMs) && (endMs === undefined || t <= endMs)
       )
       const vals = points.map(([, v]) => v)
-      const def = store.catalog.metrics.find((m) => m.key === key)
       const sorted = [...vals].sort((a, b) => a - b)
       return {
         key,
-        title: def?.title,
-        unit: def?.unit,
-        role: key.startsWith('db_') ? 'db' : key.startsWith('runner_') ? 'runner' : undefined,
         points,
         aggregates: vals.length
           ? {
@@ -386,7 +381,6 @@ function metricsFor(
     window: {
       start: iso(all.length ? Math.min(...all) : Date.now() - 60_000),
       end: iso(all.length ? Math.max(...all) : Date.now()),
-      segment: query.get('segment') ?? live.overview.workload_segments?.[0]?.name,
     },
     series,
   }
@@ -404,21 +398,21 @@ route('POST', '/api/v1/t/:slug/runs/:id/metrics:raw', ({ store, params, body }) 
             path: 'query',
             code: 'REQUIRED',
             severity: 'ERROR',
-            message: 'Enter a PromQL expression, e.g. `rate(pg_stat_database_xact_commit[1m])`',
+            message: 'Enter a PromQL expression, e.g. `rate(node_cpu_seconds_total[1m])`',
           },
         ],
       },
     })
-  const key = Object.keys(live.metrics).find((k) => b.query.includes(k)) ?? 'tps'
+  const key = Object.keys(live.metrics).find((k) => b.query.includes(k)) ?? 'node_cpu_usage'
   const q = new URLSearchParams({ keys: key, start: b.start, end: b.end })
-  const { series } = metricsFor(live, q, store)
+  const { series } = metricsFor(live, q)
   return {
     json: {
       status: 'success',
       data: {
         resultType: 'matrix',
         result: series.map((row) => ({
-          metric: { __name__: row.key, ...(row.machine ? { machine: row.machine } : {}) },
+          metric: { __name__: row.key },
           values: row.points.map(([ms, value]) => [ms / 1000, String(value)]),
         })),
       },
@@ -438,11 +432,6 @@ route('POST', '/api/v1/t/:slug/runs/:id/grafana-session', ({ store, params }) =>
       dashboards: [
         { id: 'stroppy-run', title: 'Run overview', url: `/grafana/d/stroppy-run/run${qs}` },
         {
-          id: 'db',
-          title: `${run.summary?.db_kind ?? 'db'} internals`,
-          url: `/grafana/d/stroppy-${run.summary?.db_kind}/db${qs}`,
-        },
-        {
           id: 'node',
           title: 'Node exporter',
           url: `/grafana/d/stroppy-node/node${qs}`,
@@ -456,47 +445,25 @@ route('POST', '/api/v1/t/:slug/runs/:id/grafana-session', ({ store, params }) =>
 route('GET', '/api/v1/t/:slug/runs/:id/artifacts', ({ store, params }) => {
   const { run } = getRun(store, params.slug, params.id)
   if (!run) return notFound('run')
-  const items = (run.result?.artifacts ?? []).map((id) =>
-    id === 'art-raw'
+  const items = ['art-report', 'art-logs'].map((id) =>
+    id === 'art-report'
       ? {
           id,
-          name: 'stroppy-raw.jsonl.gz',
-          kind: 'stroppy_raw',
-          content_type: 'application/gzip',
-          size_bytes: 18_422_133,
-          digest: 'sha256:9f2c…',
+          name: 'report.html',
+          kind: 'report',
+          content_type: 'text/html',
+          size_bytes: 412_991,
           created_at: run.finished_at ?? undefined,
         }
-      : id === 'art-report'
-        ? {
-            id,
-            name: 'report.html',
-            kind: 'report',
-            content_type: 'text/html',
-            size_bytes: 412_991,
-            created_at: run.finished_at ?? undefined,
-          }
-        : { id, name: id, kind: 'other', size_bytes: 0 }
+      : {
+          id,
+          name: 'logs-bundle.tar.gz',
+          kind: 'log_bundle',
+          content_type: 'application/gzip',
+          size_bytes: 5_120_000,
+          created_at: run.finished_at ?? undefined,
+        }
   )
-  if (items.length)
-    items.push(
-      {
-        id: 'art-cfg',
-        name: 'effective-configs.tar',
-        kind: 'config',
-        content_type: 'application/x-tar',
-        size_bytes: 32_768,
-        created_at: run.finished_at ?? undefined,
-      },
-      {
-        id: 'art-logs',
-        name: 'logs-bundle.tar.gz',
-        kind: 'log_bundle',
-        content_type: 'application/gzip',
-        size_bytes: 5_120_000,
-        created_at: run.finished_at ?? undefined,
-      }
-    )
   return { json: { data: items } }
 })
 
@@ -517,7 +484,7 @@ route('GET', '/api/v1/t/:slug/runs/:id/export', ({ store, params, query }) => {
   if (!run) return notFound('run')
   const format = query.get('format') ?? 'json'
   if (format === 'json') return { json: run }
-  const md = `# ${run.name}\n\n- status: ${run.status}\n- database: ${run.summary?.db_kind} ${run.summary?.db_version}\n- workload: ${run.summary?.workload_name}\n- tps: ${run.summary?.headline?.tps ?? '—'}\n- p99: ${run.summary?.headline?.latency_p99_ms ?? '—'} ms\n`
+  const md = `# ${run.name}\n\n- status: ${run.status}\n- test: ${run.pack?.test ?? '—'}\n- started: ${run.started_at ?? '—'}\n- duration: ${run.duration ?? '—'}\n`
   return { json: { format, content: md } }
 })
 
@@ -622,28 +589,30 @@ export function buildComparison(
   baseline?: string,
   deadband = 2
 ): Comparison | undefined {
+  void store
   const runs = runIds
     .map((id) => t.runs.find((r) => r.id === id))
-    .filter((r): r is LibraryRun => !!r)
+    .filter((r): r is LibraryRun => !!r && !!r.pack)
   if (runs.length < 2) return undefined
   const base = runs.find((r) => r.id === baseline) ?? runs[0]
-  const keys = store.catalog.metrics.filter((m) => runs.some((r) => r.result?.metrics?.[m.key]))
-  const metrics = keys.map((def) => {
-    const bv = base.result?.metrics?.[def.key]?.value
+  // The measures the pinned tests declare; the runs of one test compare by them.
+  const { test } = testOf(base.pack?.test ?? '')
+  const comparable = runs.filter((r) => r.pack?.test === base.pack?.test)
+  const metrics = test.measures.map((def) => {
+    const bv = measuresOf(base)[def.key]
     return {
       key: def.key,
-      title: def.title,
+      title: def.key,
       unit: def.unit,
-      group: def.group,
-      higher_is_better: def.higher_is_better,
-      cells: runs.map((r) => {
-        const v = r.result?.metrics?.[def.key]?.value
+      higher_is_better: def.better === 'higher',
+      cells: comparable.map((r) => {
+        const v = measuresOf(r)[def.key]
         if (v === undefined) return { run_id: r.id, present: false }
         if (r.id === base.id)
           return { run_id: r.id, present: true, value: v, verdict: 'baseline' as const }
         const diff = bv ? ((v - bv) / bv) * 100 : 0
-        const better = def.higher_is_better ? diff > deadband : diff < -deadband
-        const worse = def.higher_is_better ? diff < -deadband : diff > deadband
+        const better = def.better === 'higher' ? diff > deadband : diff < -deadband
+        const worse = def.better === 'higher' ? diff < -deadband : diff > deadband
         return {
           run_id: r.id,
           present: true,
@@ -659,6 +628,7 @@ export function buildComparison(
     name: r.name,
     status: r.status,
     summary: r.summary,
+    pack: r.pack,
     started_at: r.started_at ?? undefined,
     duration: r.duration ?? undefined,
     verdict: {
@@ -676,48 +646,18 @@ export function buildComparison(
     if (r.id === base.id) continue
     const changes: { path: string; op: 'add' | 'remove' | 'replace'; a?: unknown; b?: unknown }[] =
       []
-    const bp = base.snapshot.database.params
-    const rp = r.snapshot.database.params
+    const bp = base.pack_spec?.inputs ?? {}
+    const rp = r.pack_spec?.inputs ?? {}
     for (const k of new Set([...Object.keys(bp), ...Object.keys(rp)]))
       if (JSON.stringify(bp[k]) !== JSON.stringify(rp[k]))
         changes.push({
-          path: `database.params.${k}`,
+          path: `inputs.${k}`,
           op: bp[k] === undefined ? 'add' : rp[k] === undefined ? 'remove' : 'replace',
           a: bp[k],
           b: rp[k],
         })
-    if (base.snapshot.database.kind !== r.snapshot.database.kind)
-      changes.push({
-        path: 'database.kind',
-        op: 'replace',
-        a: base.snapshot.database.kind,
-        b: r.snapshot.database.kind,
-      })
-    if (base.snapshot.database.version !== r.snapshot.database.version)
-      changes.push({
-        path: 'database.version',
-        op: 'replace',
-        a: base.snapshot.database.version,
-        b: r.snapshot.database.version,
-      })
-    for (const role of new Set([
-      ...Object.keys(base.snapshot.sizes),
-      ...Object.keys(r.snapshot.sizes),
-    ]))
-      if (base.snapshot.sizes[role]?.size !== r.snapshot.sizes[role]?.size)
-        changes.push({
-          path: `sizes.${role}.size`,
-          op: 'replace',
-          a: base.snapshot.sizes[role]?.size,
-          b: r.snapshot.sizes[role]?.size,
-        })
-    if (base.snapshot.workload_name !== r.snapshot.workload_name)
-      changes.push({
-        path: 'workload',
-        op: 'replace',
-        a: base.snapshot.workload_name,
-        b: r.snapshot.workload_name,
-      })
+    if (base.pack?.test !== r.pack?.test)
+      changes.push({ path: 'package.test', op: 'replace', a: base.pack?.test, b: r.pack?.test })
     spec_diff[r.id] = { changes }
   }
   return { baseline_run_id: base.id, columns, metrics, spec_diff }
@@ -777,7 +717,6 @@ route('POST', '/api/v1/t/:slug/examples/:exampleId:quick-run', ({ store, params 
   if (!t) return notFound('tenant')
   const ex = store.catalog.examples.find((e) => e.id === params.exampleId)
   if (!ex) return notFound('example')
-  const template = store.tenants.main.tests.find((x) => x.status === 'ready') as Test
-  const run = launchFromTest(store, params.slug, t, { ...template, id: `example:${ex.id}` })
-  return { status: 202, json: { id: run.id, closure_sha256: 'sha256:mock' } }
+  const receipt = launchPackRun(store, params.slug, t, ex.test, ex.inputs)
+  return { status: 202, json: receipt }
 })

@@ -27,6 +27,7 @@ import { useNavigate } from '@tanstack/react-router'
 import { type ComponentProps, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { PackLaunchDrawer } from './PackLaunchDrawer'
+import { testTexts } from './pack-launch'
 
 const noRun: PageFrames = new Map()
 const noTexts: ReadonlyMap<string, string> = new Map()
@@ -65,7 +66,7 @@ export function PackReleasePage({
         <TestCard
           key={test.key}
           test={test}
-          texts={texts}
+          texts={testTexts(texts, test.key)}
           selection={selection}
           onSelect={onSelect}
           onLaunch={can('run') && !pkg.yanked ? () => setLaunch(test) : undefined}

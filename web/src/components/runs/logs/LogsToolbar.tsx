@@ -62,7 +62,6 @@ export interface LogsToolbarProps {
   onSearchChange: (next: Partial<RunLogsSearch>) => void
   range: TelemetryRange
   facets: Facet[] | undefined
-  segments: string[]
   lineCount: number
   truncated: boolean
   isLoading: boolean
@@ -88,7 +87,6 @@ export function LogsToolbar({
   onSearchChange,
   range,
   facets,
-  segments,
   lineCount,
   truncated,
   isLoading,
@@ -142,15 +140,6 @@ export function LogsToolbar({
         },
       }))
     ),
-    ...(search.segment
-      ? [
-          {
-            key: 'segment',
-            label: `${t('runs.logs.filters.segment')}: ${search.segment}`,
-            onRemove: () => onSearchChange({ segment: undefined }),
-          },
-        ]
-      : []),
     ...(search.q
       ? [
           {
@@ -169,7 +158,6 @@ export function LogsToolbar({
       container: undefined,
       phase: undefined,
       stream: undefined,
-      segment: undefined,
       q: undefined,
     })
 
@@ -279,17 +267,6 @@ export function LogsToolbar({
           />
         )
       })}
-      {segments.length > 1 && (
-        <Select
-          aria-label={t('runs.logs.filters.segment')}
-          placeholder={t('runs.logs.filters.segment')}
-          width={16}
-          isClearable
-          options={segments.map((s) => ({ label: s, value: s }))}
-          value={search.segment ?? null}
-          onChange={(o) => onSearchChange({ segment: o?.value ?? undefined })}
-        />
-      )}
       <form
         onSubmit={(e) => {
           e.preventDefault()

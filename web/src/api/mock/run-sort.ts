@@ -2,8 +2,7 @@ import type { Run } from '@api/types'
 
 // Run list ordering as the server's `sort` enum (listRuns / adminListRuns).
 // `default`: favorites first (when the caller's favorites are given), then live runs, then the
-// newest — `order` is ignored for it. Missing values sort last in either direction; `errors`
-// counts a run without errors as 0.
+// newest — `order` is ignored for it. Missing values sort last in either direction.
 
 const LIVE = new Set(['pending', 'running', 'cancelling'])
 
@@ -19,16 +18,8 @@ const KEYS: Record<string, (r: Run & { tenant?: { slug?: string } }) => Key> = {
   started_at: (r) => r.started_at,
   finished_at: (r) => r.finished_at,
   duration: durationSec,
-  tps: (r) => r.summary?.headline?.tps,
-  qps: (r) => r.summary?.headline?.qps,
-  p50: (r) => r.summary?.headline?.latency_p50_ms,
-  p99: (r) => r.summary?.headline?.latency_p99_ms,
-  errors: (r) => r.summary?.headline?.errors ?? 0,
   status: (r) => r.status,
   name: (r) => r.name.toLowerCase(),
-  db_kind: (r) => r.summary?.db_kind,
-  workload: (r) => r.summary?.workload_name?.toLowerCase(),
-  topology: (r) => JSON.stringify(r.summary?.topology ?? null),
   provider: (r) => r.summary?.provider_profile?.name ?? r.snapshot.provider_profile.name,
   trigger: (r) => r.trigger,
   author: (r) => r.author.display_name?.toLowerCase(),

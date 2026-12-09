@@ -14,18 +14,6 @@ route('GET', '/api/v1/public/config', ({ store }) => ({
   },
 }))
 
-route('GET', '/api/v1/public/catalog', ({ store }) => ({
-  json: {
-    databases: store.catalog.databases.map((d) => ({
-      kind: d.kind,
-      title: d.title,
-      versions: d.versions.map((v) => v.version),
-      topologies: d.topologies.map((t) => t.id),
-    })),
-    providers: store.catalog.providers.map((p) => p.kind),
-  },
-}))
-
 route('GET', '/api/v1/public/health', ({ store }) => ({
   json: {
     status: 'ok',

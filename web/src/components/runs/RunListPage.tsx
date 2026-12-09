@@ -60,13 +60,10 @@ const FILTER_KEYS = [
   'q',
   'name',
   'status',
-  'kind',
   'provider',
   'trigger',
   'author',
   'labels',
-  'test',
-  'suiteRun',
   'preset',
   'matrixRun',
   'favorites',
@@ -443,17 +440,14 @@ export function RunListPage({
                     ? (stageText(r, t, now) ??
                       [
                         t(`common.phase.${r.phase}`),
-                        r.summary?.segment
-                          ? t('runs.segment', { name: r.summary.segment })
-                          : undefined,
-                        t('runs.progress', { pct: Math.round(phasePct(r, now)) }),
+                        t('runs.progress', { pct: Math.round(phasePct(r)) }),
                       ]
                         .filter(Boolean)
                         .join(' · '))
                     : runCaption(r, t)}
               </>
             ),
-            progress: running && !r.stand_op ? runStageProgress(r, t, now) : undefined,
+            progress: running && !r.stand_op ? runStageProgress(r, t) : undefined,
             badges: (
               <>
                 {r.is_favorite && (
@@ -551,11 +545,6 @@ export function RunListPage({
         status: search.status?.filter((x) => x !== v),
       })
     ),
-    ...(search.kind ?? []).map((v) =>
-      pill(`kind:${v}`, `${t('runs.filters.kind')}: ${v}`, {
-        kind: search.kind?.filter((x) => x !== v),
-      })
-    ),
     ...(search.provider ?? []).map((v) =>
       pill(
         `prov:${v}`,
@@ -576,7 +565,6 @@ export function RunListPage({
     ...(search.labels
       ? [pill('labels', `${t('runs.filters.labels')}: ${search.labels}`, { labels: undefined })]
       : []),
-    ...(search.test ? [pill('test', `test: ${search.test}`, { test: undefined })] : []),
     ...(search.preset
       ? [
           pill('preset', `${t('runs.filters.preset')}: ${preset.data?.name ?? search.preset}`, {
@@ -591,13 +579,6 @@ export function RunListPage({
             `${t('runs.filters.matrixRun')}: ${matrixRun.data?.name ?? search.matrixRun}`,
             { matrixRun: undefined }
           ),
-        ]
-      : []),
-    ...(search.suiteRun
-      ? [
-          pill('sr', `${t('runs.overview.trigger.suiteRun')}: ${search.suiteRun}`, {
-            suiteRun: undefined,
-          }),
         ]
       : []),
     ...(search.startedFrom || search.startedTo

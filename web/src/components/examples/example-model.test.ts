@@ -2,10 +2,12 @@ import { describe, expect, it } from 'vitest'
 import { examplesSearchSchema, galleryRows, USES } from './example-model'
 
 describe('the address of the gallery', () => {
-  it('carries a use, an engine and a tenant', () => {
-    expect(examplesSearchSchema.parse({ use: 'smoke', db: 'postgres', tenant: 'demo' })).toEqual({
+  it('carries a use, a package and a tenant', () => {
+    expect(
+      examplesSearchSchema.parse({ use: 'smoke', pack: 'stroppy/postgres', tenant: 'demo' })
+    ).toEqual({
       use: 'smoke',
-      db: 'postgres',
+      pack: 'stroppy/postgres',
       tenant: 'demo',
     })
   })
@@ -20,12 +22,12 @@ describe('the address of the gallery', () => {
   })
 })
 
-it('filters the package examples that exist, rather than catalog aliases', () => {
+it('filters the examples of one package', () => {
   const samples = [
-    { db_kind: 'postgres', use: 'smoke' },
-    { db_kind: 'postgres', use: 'benchmark' },
-    { db_kind: 'mysql', use: 'smoke' },
+    { pack: 'stroppy/postgres', use: 'smoke' },
+    { pack: 'stroppy/postgres', use: 'benchmark' },
+    { pack: 'stroppy/mysql', use: 'smoke' },
   ] as const
-  expect(galleryRows(samples, { db: 'postgres', use: 'smoke' })).toEqual([samples[0]])
-  expect(galleryRows(samples, { db: 'ydb' })).toEqual([])
+  expect(galleryRows(samples, { pack: 'stroppy/postgres', use: 'smoke' })).toEqual([samples[0]])
+  expect(galleryRows(samples, { pack: 'stroppy/ydb' })).toEqual([])
 })

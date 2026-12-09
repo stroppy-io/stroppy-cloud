@@ -45,20 +45,22 @@ export function PackReportSummary({
     .join(', ')
   if (given) lead.push([t('public.summary.inputs'), given])
 
-  // The headline holds a number per measure; a measure without one is not shown.
-  const headline = run.summary.headline ?? {}
-  const tiles = Object.entries(pack.measures)
-    .filter(([key]) => headline[key] !== undefined)
-    .map(([key, measure]) => ({
-      label: words[`measures.${key}`] ?? key,
-      value: formatMetric(headline[key], measure.unit),
-      sub:
-        measure.better === 'higher'
-          ? t('runs.compare.higherBetter')
-          : measure.better === 'lower'
-            ? t('runs.compare.lowerBetter')
-            : undefined,
-    }))
+  // A tile per measure the run recorded a value of, in the test's order.
+  const recorded = run.summary.package_measures ?? {}
+  const tiles = Object.entries(pack.measures).flatMap(([key, measure]) => {
+    const value = recorded[key]
+    if (!value) return []
+    return [
+      {
+        label: words[`measures.${key}`] ?? key,
+        value: formatMetric(value.value, measure.unit ?? value.unit),
+        sub:
+          value.better === 'higher'
+            ? t('runs.compare.higherBetter')
+            : t('runs.compare.lowerBetter'),
+      },
+    ]
+  })
 
   return (
     <ReportHero run={run} name={title ?? run.name} lead={lead}>

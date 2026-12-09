@@ -2,7 +2,6 @@ import type { Run, RunPhase } from '@api/types'
 import { css, cx } from '@emotion/css'
 import type { GrafanaTheme2 } from '@grafana/data'
 import { Icon, Text, Tooltip, useStyles2 } from '@grafana/ui'
-import { formatDuration } from '@helpers/format'
 import { barPct, phasePct, stageText } from '@helpers/run-progress'
 import { PHASE_ORDER, phaseIcon } from '@helpers/run-status'
 import { useNow } from '@hooks/useNow'
@@ -60,9 +59,7 @@ export function RunProgress({ run, compact }: { run: Run; compact?: boolean }) {
   const current = (phases as RunPhase[]).indexOf(run.phase)
   const live = run.status === 'running' || run.status === 'cancelling'
   const now = useNow(1000, live && run.phase === 'workload')
-  const pct = Math.round(barPct(run, phases, now))
-  const eta = run.summary?.expected_finish_at
-  const late = live && run.phase === 'workload' && eta ? (now - new Date(eta).getTime()) / 1000 : 0
+  const pct = Math.round(barPct(run, phases))
   const preparing = live ? stageText(run, t, now) : undefined
   const fillClass =
     run.status === 'completed'
@@ -90,17 +87,11 @@ export function RunProgress({ run, compact }: { run: Run; compact?: boolean }) {
           <>
             <Text color="secondary" variant="bodySmall">
               {t(`common.phase.${run.phase}`)}
-              {run.summary?.segment ? ` · ${t('runs.segment', { name: run.summary.segment })}` : ''}
             </Text>
             <Text color="secondary" variant="bodySmall" tabular>
-              {t('runs.progress', { pct: Math.round(phasePct(run, now)) })}
+              {t('runs.progress', { pct: Math.round(phasePct(run)) })}
             </Text>
           </>
-        )}
-        {late > 60 && (
-          <Text variant="bodySmall" color="warning">
-            {t('runs.list.overdue', { time: formatDuration(late) })}
-          </Text>
         )}
       </div>
       <div

@@ -15,10 +15,9 @@ import {
   Select,
   useStyles2,
 } from '@grafana/ui'
-import { dbLabel } from '@helpers/format'
 import { useMe } from '@hooks/useMe'
 import { useQuery } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { CloneModal } from './CloneModal'
 import { ExampleCard } from './ExampleCard'
@@ -62,12 +61,15 @@ export function ExamplesPage({
   const defaultSlug = search.tenant ?? me.preferences.default_tenant ?? me.tenants[0]?.tenant.slug
   const rows = list.data?.data ?? []
   const shown = galleryRows(rows, search)
-  const engineOptions = [...new Set(rows.map((row) => row.db_kind))].sort().map((kind) => ({
-    value: kind,
-    label: dbLabel(kind, undefined),
-  }))
-  const engineTitle = (kind: string) => dbLabel(kind, undefined)
-  const filtered = !!search.use || !!search.db
+  // One option per package the gallery ships examples of.
+  const packOptions = useMemo(
+    () =>
+      [...new Set(rows.map((row) => row.pack))]
+        .sort()
+        .map((pack) => ({ value: pack, label: pack })),
+    [rows]
+  )
+  const filtered = !!search.use || !!search.pack
 
   return (
     <Page width="wide" fill>
@@ -83,14 +85,14 @@ export function ExamplesPage({
           ]}
           aria-label={t('examples.filters.use')}
         />
-        <Select<Example['db_kind']>
+        <Select
           width={28}
           isClearable
-          placeholder={t('examples.filters.anyDb')}
-          options={engineOptions}
-          value={search.db ?? null}
-          onChange={(o) => onSearchChange({ db: o?.value })}
-          aria-label={t('examples.filters.db')}
+          placeholder={t('examples.filters.anyPack')}
+          options={packOptions}
+          value={search.pack ?? null}
+          onChange={(o) => onSearchChange({ pack: o?.value })}
+          aria-label={t('examples.filters.pack')}
         />
       </div>
       <PageFill scroll>
@@ -106,7 +108,7 @@ export function ExamplesPage({
                 <Button
                   variant="secondary"
                   icon="times"
-                  onClick={() => onSearchChange({ use: undefined, db: undefined })}
+                  onClick={() => onSearchChange({ use: undefined, pack: undefined })}
                 >
                   {t('common.empty.clearFilters')}
                 </Button>
@@ -119,7 +121,7 @@ export function ExamplesPage({
               <ExampleCard
                 key={e.id}
                 example={e}
-                engine={engineTitle(e.db_kind ?? '')}
+                pack={e.pack}
                 enabled={enabled}
                 onSave={() => setClone(e)}
                 onRun={() => setQuick(e)}

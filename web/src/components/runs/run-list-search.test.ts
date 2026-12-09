@@ -7,15 +7,17 @@ describe('the sort of the run list', () => {
     expect(toRunListQuery(search)).toMatchObject({ sort: 'measure', measure: 'tpmc', order: 'asc' })
   })
 
-  it('keeps the keys of the old path as they are', () => {
-    const search = runListSearchSchema.parse({ sort: 'qps' })
-    expect(toRunListQuery(search)).toMatchObject({ sort: 'qps', measure: undefined })
+  it('keeps the keys of the contract as they are', () => {
+    const search = runListSearchSchema.parse({ sort: 'duration' })
+    expect(toRunListQuery(search)).toMatchObject({ sort: 'duration', measure: undefined })
   })
 
   it.each([
     'measure:',
     'measure:TpmC',
     'measure:a-b',
+    // A key the contract dropped falls back to the default.
+    'qps',
     'nope',
     '',
   ])('falls back to the default sort for %j', (sort) => {

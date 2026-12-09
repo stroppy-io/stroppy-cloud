@@ -165,8 +165,6 @@ function useTopoColors(): TopoColors {
       },
       edge: (k) => {
         switch (k) {
-          case 'flow':
-            return theme.colors.info.main
           case 'replication':
             return byName('purple')
           case 'proxy':
@@ -366,13 +364,8 @@ export function TopologyView({ id }: { id: string }) {
   const [selection, setSelection] = useState<TopologySelection | null>(null)
   const graph = useMemo(
     () =>
-      overview.data
-        ? buildTopologyGraph(
-            { overview: overview.data, snapshot: run?.snapshot, tree, running: !terminal },
-            colors
-          )
-        : undefined,
-    [overview.data, run?.snapshot, tree, terminal, colors]
+      overview.data ? buildTopologyGraph({ overview: overview.data, tree }, colors) : undefined,
+    [overview.data, tree, colors]
   )
   const selectedId =
     selection?.kind === 'machine'
@@ -421,16 +414,11 @@ export function TopologyView({ id }: { id: string }) {
 export function TopologyMini({ id, height = 260 }: { id: string; height?: number }) {
   const styles = useStyles2(getStyles)
   const colors = useTopoColors()
-  const { run, terminal, overview, tree } = useTopologyData(id)
+  const { terminal, overview, tree } = useTopologyData(id)
   const graph = useMemo(
     () =>
-      overview.data
-        ? buildTopologyGraph(
-            { overview: overview.data, snapshot: run?.snapshot, tree, running: !terminal },
-            colors
-          )
-        : undefined,
-    [overview.data, run?.snapshot, tree, terminal, colors]
+      overview.data ? buildTopologyGraph({ overview: overview.data, tree }, colors) : undefined,
+    [overview.data, tree, colors]
   )
   return (
     <div className={cx(styles.frame, styles.mini)} style={{ height }}>

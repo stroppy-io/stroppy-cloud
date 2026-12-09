@@ -5,13 +5,6 @@ import { keys } from './keys'
 const forever = { staleTime: Number.POSITIVE_INFINITY, gcTime: 24 * 3600_000 }
 
 export const catalogQueries = {
-  /** What a guest may read: databases and providers, for public filters. */
-  public: () =>
-    queryOptions({
-      queryKey: [...keys.public(), 'catalog'],
-      queryFn: () => unwrap(api.GET('/api/v1/public/catalog')),
-      ...forever,
-    }),
   providers: () =>
     queryOptions({
       queryKey: [...keys.catalog(), 'providers'],
@@ -42,13 +35,6 @@ export const catalogMutations = {
       api.POST('/api/v1/catalog/schemas/{schemaId}:validate', {
         params: { path: { schemaId } },
         body: { value },
-      })
-    ),
-  render: (schemaId: string, value: Record<string, unknown>, template?: string) =>
-    unwrap(
-      api.POST('/api/v1/catalog/schemas/{schemaId}:render', {
-        params: { path: { schemaId } },
-        body: { value, template },
       })
     ),
 }

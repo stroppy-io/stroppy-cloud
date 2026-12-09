@@ -116,14 +116,18 @@
   "rating": {
     "title": "Public rating",
     "sub": "Runs their authors made public. Numbers are compared only within one load scenario, and each row says what hardware produced it.",
-    "all": "Full rating",
     "join": "Get into the rating",
     "metric": "Throughput",
-    "error": "Could not load the rating",
-    "emptyTitle": "Nothing here yet",
-    "emptyBody": "Nothing here yet. Publish a run and it'll be the first.",
     "embedFooter": "Full rating on Stroppy Cloud",
-    "openSpot": "Open spot"
+    "off": "The rating is switched off on this installation",
+    "noPackages": "No rated packages yet",
+    "noEntries": "No published runs of this package in the period",
+    "unavailable": "The rating is unavailable",
+    "package": "Package",
+    "ratedRuns": {
+      "one": "{{count}} published run",
+      "other": "{{count}} published runs"
+    }
   },
   "cue": {
     "how": "How it works",

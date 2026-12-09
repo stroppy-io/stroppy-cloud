@@ -144,7 +144,6 @@ export function RunDetailLayout({ id, children }: { id: string; children: ReactN
       icon: 'download-alt',
       to: '/t/$slug/runs/$id/artifacts',
       params,
-      counter: run.result?.artifacts?.length || undefined,
     },
     {
       id: 'spec',

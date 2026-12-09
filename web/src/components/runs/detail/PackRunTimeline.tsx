@@ -7,7 +7,7 @@ import { StatusBadge } from '@components/StatusBadge'
 import { Alert, Button, Stack, Text } from '@grafana/ui'
 import { formatDuration } from '@helpers/format'
 import { fillText, packFailureText } from '@helpers/pack-texts'
-import { packStepWindow } from '@helpers/step-window'
+import { failedWindowIndex, packStepWindow, packWindowLabel } from '@helpers/step-window'
 import { formatDateTime } from '@helpers/time'
 import { useQuery } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
@@ -107,6 +107,7 @@ export function PackSteps({
 }) {
   const { t } = useTranslation()
   const { steps, failure, refusal } = timeline
+  const failedIndex = failedWindowIndex(steps, failure?.step)
   return (
     <Stack direction="column" gap={2}>
       {showSteps && <SectionTitle>{t('runs.pack.steps')}</SectionTitle>}
@@ -127,10 +128,10 @@ export function PackSteps({
         </Alert>
       ))}
       {showSteps && steps.length === 0 && <Text color="secondary">{t('runs.pack.noSteps')}</Text>}
-      {steps.map((step) => {
+      {steps.map((step, index) => {
         const window = packStepWindow(step, terminal)
         const status =
-          step.timed_out || failure?.step === step.key
+          step.timed_out || index === failedIndex
             ? 'failed'
             : step.finished_at
               ? 'completed'
@@ -138,8 +139,13 @@ export function PackSteps({
                 ? 'cancelled'
                 : 'running'
         return (
-          <Stack key={`${step.key}/${step.started_at}`} alignItems="center" gap={1} wrap="wrap">
-            <Text weight="medium">{texts?.[`steps.${step.key}`] ?? step.key}</Text>
+          <Stack
+            key={`${step.key}/${step.name ?? ''}/${step.started_at}`}
+            alignItems="center"
+            gap={1}
+            wrap="wrap"
+          >
+            <Text weight="medium">{packWindowLabel(step, texts?.[`steps.${step.key}`])}</Text>
             <StatusBadge
               status={status}
               label={step.timed_out ? t('runs.pack.stepTimeout') : undefined}

@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { packStepWindow, stepWindow, stepWindows } from './step-window'
+import {
+  failedWindowIndex,
+  packStepWindow,
+  packWindowLabel,
+  stepWindow,
+  stepWindows,
+} from './step-window'
 
 const start = '2026-12-01T12:00:00.000Z'
 const finish = '2026-12-01T12:00:02.000Z'
@@ -45,5 +51,32 @@ describe('telemetry window of one step', () => {
       { title: 'Load', from, to },
       { title: 'Warm up', from: to, to: 'now' },
     ])
+  })
+})
+
+describe('package windows', () => {
+  it.each([
+    { name: 'a step that runs once', step: { key: 'load' }, text: 'Load', want: 'Load' },
+    {
+      name: 'a named run of a step',
+      step: { key: 'measure', name: 'vus64' },
+      text: 'Measure',
+      want: 'Measure · vus64',
+    },
+    {
+      name: 'a step without words',
+      step: { key: 'measure', name: 'vus64' },
+      text: undefined,
+      want: 'measure · vus64',
+    },
+  ])('labels $name', ({ step, text, want }) => {
+    expect(packWindowLabel(step, text)).toBe(want)
+  })
+
+  it('places a failure at the last window of its step', () => {
+    const steps = [{ key: 'measure' }, { key: 'verify' }, { key: 'measure' }]
+    expect(failedWindowIndex(steps, 'measure')).toBe(2)
+    expect(failedWindowIndex(steps, 'load')).toBe(-1)
+    expect(failedWindowIndex(steps, undefined)).toBe(-1)
   })
 })

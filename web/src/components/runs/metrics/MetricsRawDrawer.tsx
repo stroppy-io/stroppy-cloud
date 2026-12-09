@@ -1,6 +1,5 @@
 import { isApiError } from '@api/errors'
 import { runMutations } from '@api/queries/runs'
-import type { RunMetrics } from '@api/types'
 import { CodeEditorLazy } from '@components/code/CodeEditorLazy'
 import { Alert, Button, Drawer, Field, Input, Stack, Text } from '@grafana/ui'
 import { useMutation } from '@tanstack/react-query'
@@ -21,7 +20,7 @@ export function MetricsRawDrawer({
   runId: string
   start?: string
   end?: string
-  displayWindow: RunMetrics['window']
+  displayWindow: { start: string; end: string }
   onClose: () => void
 }) {
   const { t } = useTranslation()
@@ -92,8 +91,8 @@ export function MetricsRawDrawer({
         )}
         <MetricPanel
           title={query}
-          metrics={data}
-          keys={data?.series.map((s) => s.key) ?? []}
+          series={data?.series ?? []}
+          window={data?.window ?? displayWindow}
           height={320}
           loading={m.isPending}
         />

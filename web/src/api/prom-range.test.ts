@@ -28,15 +28,15 @@ describe('PromQL range response', () => {
     expect(data.window).toEqual(window)
     expect(data.series).toMatchObject([
       {
-        title: 'queue_depth{worker="a"}',
+        name: 'queue_depth{worker="a"}',
         points: [
           [10500, 0],
           [12000, 4.5],
         ],
       },
-      { title: 'queue_depth{worker="b"}', points: [[10500, -2]] },
+      { name: 'queue_depth{worker="b"}', points: [[10500, -2]] },
     ])
-    expect(data.series[0].key).not.toBe(data.series[1].key)
+    expect(data.series[0].name).not.toBe(data.series[1].name)
   })
 
   it('does not clip observed points outside the display rounding of a default window', () => {

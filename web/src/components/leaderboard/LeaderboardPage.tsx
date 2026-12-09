@@ -1,8 +1,8 @@
 import { meQueries } from '@api/queries/me'
 import { AppLink } from '@app/AppLink'
 import { Page } from '@app/Page'
+import { PackLeaderboard, type PackRatingSearch } from '@components/leaderboard/PackLeaderboard'
 import { SiteBar } from '@components/public/SiteBar'
-import { RatingBoard, type RatingFilters } from '@components/results/RatingBoard'
 import { css } from '@emotion/css'
 import type { GrafanaTheme2 } from '@grafana/data'
 import { Alert, useStyles2 } from '@grafana/ui'
@@ -10,9 +10,9 @@ import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { brandOf } from '@/styles/brand'
 
-// The public rating: the whole list with every filter (in the URL), for
-// guests. Dark like the landing it comes from, whatever theme the viewer
-// set inside the app.
+// The public rating: the rated system packages with every filter (in the
+// URL), for guests. Dark like the landing it comes from, whatever theme the
+// viewer set inside the app.
 
 const getStyles = (theme: GrafanaTheme2) => {
   const brand = brandOf(theme)
@@ -64,8 +64,8 @@ function Content({
   search,
   onSearchChange,
 }: {
-  search: RatingFilters
-  onSearchChange: (next: Partial<RatingFilters>) => void
+  search: PackRatingSearch
+  onSearchChange: (next: Partial<PackRatingSearch>) => void
 }) {
   const { t } = useTranslation()
   const styles = useStyles2(getStyles)
@@ -86,9 +86,9 @@ function Content({
             </AppLink>
           </div>
           {enabled ? (
-            <RatingBoard scope="global" search={search} onSearchChange={onSearchChange} />
+            <PackLeaderboard search={search} onSearchChange={onSearchChange} />
           ) : (
-            <Alert severity="info" title={t('results.rating.globalDisabled')} />
+            <Alert severity="info" title={t('landing.rating.off')} />
           )}
         </Page>
       </main>
@@ -97,8 +97,8 @@ function Content({
 }
 
 export function LeaderboardPage(props: {
-  search: RatingFilters
-  onSearchChange: (next: Partial<RatingFilters>) => void
+  search: PackRatingSearch
+  onSearchChange: (next: Partial<PackRatingSearch>) => void
 }) {
   return <Content {...props} />
 }

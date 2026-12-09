@@ -1,4 +1,3 @@
-import type { RunMetrics } from '@api/types'
 import { css } from '@emotion/css'
 import {
   type DataFrame,
@@ -16,8 +15,7 @@ import {
   useStyles2,
   useTheme2,
 } from '@grafana/ui'
-import { metricsToFrames } from '@helpers/dataframe'
-import { formatMetric } from '@helpers/format'
+import { type SeriesInput, seriesToFrames } from '@helpers/dataframe'
 import { useMeasure } from '@hooks/useMeasure'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -44,19 +42,18 @@ const getStyles = (theme: GrafanaTheme2) => ({
 export interface MetricPanelProps {
   title: string
   description?: string
-  metrics: RunMetrics | undefined
-  keys: string[]
+  /** The series to draw; empty shows the empty state. */
+  series: SeriesInput[]
+  window: { start: string; end: string }
   height?: number
   loading?: boolean
   streaming?: boolean
   range?: TimeRange
 }
 
-export function rangeOf(metrics: RunMetrics | undefined): TimeRange {
-  const start = metrics?.window.start
-    ? new Date(metrics.window.start)
-    : new Date(Date.now() - 600_000)
-  const end = metrics?.window.end ? new Date(metrics.window.end) : new Date()
+export function rangeOf(window: { start: string; end: string }): TimeRange {
+  const start = window.start ? new Date(window.start) : new Date(Date.now() - 600_000)
+  const end = window.end ? new Date(window.end) : new Date()
   return {
     from: dateTime(start),
     to: dateTime(end),
@@ -64,12 +61,12 @@ export function rangeOf(metrics: RunMetrics | undefined): TimeRange {
   }
 }
 
-// One PanelChrome + TimeSeries for a group of series keys; width/height are measured.
+// One PanelChrome + TimeSeries for a set of series; width/height are measured.
 export function MetricPanel({
   title,
   description,
-  metrics,
-  keys,
+  series,
+  window,
   height = 260,
   loading,
   streaming,
@@ -80,13 +77,11 @@ export function MetricPanel({
   const { t } = useTranslation()
   const [ref, size] = useMeasure<HTMLDivElement>()
   const frames: DataFrame[] = useMemo(
-    () => metricsToFrames(metrics, theme, keys).filter((f) => f.length > 0),
-    [metrics, theme, keys]
+    () => seriesToFrames(series, theme).filter((f) => f.length > 0),
+    [series, theme]
   )
-  const timeRange = useMemo(() => range ?? rangeOf(metrics), [range, metrics])
+  const timeRange = useMemo(() => range ?? rangeOf(window), [range, window])
   const structureRev = frames.map((f) => f.refId).join('|').length
-  const series = (metrics?.series ?? []).filter((s) => keys.includes(s.key) && s.aggregates)
-  const errors = (metrics?.errors ?? []).filter((e) => e.key && keys.includes(e.key))
   return (
     <div className={styles.root}>
       <PanelChrome
@@ -94,24 +89,6 @@ export function MetricPanel({
         description={description}
         loadingState={
           loading ? LoadingState.Loading : streaming ? LoadingState.Streaming : undefined
-        }
-        statusMessage={
-          errors.length ? errors.map((e) => `${e.key}: ${e.error}`).join('; ') : undefined
-        }
-        actions={
-          series.length === 1 && series[0].aggregates ? (
-            <div className={styles.aggs}>
-              <span>
-                {t('runs.metrics.avg')} {formatMetric(series[0].aggregates.avg, series[0].unit)}
-              </span>
-              <span>
-                {t('runs.metrics.max')} {formatMetric(series[0].aggregates.max, series[0].unit)}
-              </span>
-              <span>
-                {t('runs.metrics.last')} {formatMetric(series[0].aggregates.last, series[0].unit)}
-              </span>
-            </div>
-          ) : undefined
         }
       >
         <div ref={ref} className={styles.body} style={{ height }}>

@@ -1,12 +1,12 @@
 import { expect, it } from 'vitest'
 import { providerView } from './run-provider'
 
-it('shows the provider and sizes requested for new machines, not borrowed ones', () => {
+it('shows the provider and the sizes requested for new machines, not borrowed ones', () => {
   expect(
     providerView({
       pack: { test: 'demo/x@0.1.0/x', closure_sha256: 'fixture' },
       summary: { provider_kind: 'yandex' },
-      snapshot: { provider_profile: { id: 'profile', name: 'yc' }, sizes: {} },
+      snapshot: { provider_profile: { id: 'profile', name: 'yc' } },
       pack_spec: {
         inputs: {},
         topology: {
@@ -27,13 +27,10 @@ it('shows the provider and sizes requested for new machines, not borrowed ones',
   })
 })
 
-it('keeps the legacy sizes from its frozen snapshot', () => {
+it('a run of the old path carries no sizes any more', () => {
   expect(
     providerView({
-      snapshot: {
-        provider_profile: { id: 'profile', name: 'yc' },
-        sizes: { runner: { size: 'S' } },
-      },
+      snapshot: { provider_profile: { id: 'profile', name: 'yc' } },
     })
-  ).toEqual({ primary: 'yc', secondary: 'runner:S', title: 'yc\nrunner:S' })
+  ).toEqual({ primary: 'yc', secondary: undefined, title: 'yc' })
 })

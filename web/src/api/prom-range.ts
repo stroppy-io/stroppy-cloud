@@ -1,4 +1,4 @@
-import type { RunMetrics } from '@api/types'
+import type { SeriesInput } from '@helpers/dataframe'
 import { z } from 'zod'
 
 const matrix = z.object({
@@ -14,18 +14,26 @@ const matrix = z.object({
   }),
 })
 
+// The visible window a PromQL answer is drawn in.
+export interface RawWindow {
+  start: string
+  end: string
+}
+
 // Victoria preserves Prometheus's seconds and string-valued samples on the raw door.
+// Returns the series to draw and the window they actually cover (the bounds grow to the
+// observed points when the caller asked for the run's whole life).
 export function readPromRange(
   raw: unknown,
-  window: RunMetrics['window'],
-  requested: Partial<RunMetrics['window']> = window
-): RunMetrics {
+  window: RawWindow,
+  requested: Partial<RawWindow> = window
+): { window: RawWindow; series: SeriesInput[] } {
   const parsed = matrix.safeParse(raw)
   if (!parsed.success) throw new Error('Invalid PromQL range response')
 
   let start = Date.parse(window.start)
   let end = Date.parse(window.end)
-  const series = parsed.data.data.result.map(({ metric, values }) => {
+  const series = parsed.data.data.result.map(({ metric, values }): SeriesInput => {
     const labels = Object.entries(metric).sort(([a], [b]) => a.localeCompare(b))
     const visible = labels
       .filter(
@@ -42,14 +50,12 @@ export function readPromRange(
       return [[timestamp, value]]
     })
     return {
-      key: JSON.stringify(labels),
-      title: `${metric.__name__ ?? ''}${visible ? `{${visible}}` : ''}` || undefined,
+      name: `${metric.__name__ ?? ''}${visible ? `{${visible}}` : ''}` || 'series',
       points,
     }
   })
   return {
     window: {
-      ...window,
       start: start < Date.parse(window.start) ? new Date(start).toISOString() : window.start,
       end: end > Date.parse(window.end) ? new Date(end).toISOString() : window.end,
     },

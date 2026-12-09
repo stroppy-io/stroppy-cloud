@@ -64,12 +64,14 @@ describe('the release whose form the inputs follow', () => {
 describe('what a list shows of inputs', () => {
   it('names the first few and counts the rest', () => {
     expect(inputSummary({ a: 1, b: 'x', c: true, d: 4, e: 5 })).toBe('a: 1, b: x, c: true, +2')
-    expect(inputSummary({ nested: { n: 1 } })).toBe('nested: {"n":1}')
+    // A structured value (the list of runs, an object) is counted, never
+    // printed as a JSON line in a cell.
+    expect(inputSummary({ nested: { n: 1 } })).toBe('+1')
+    expect(inputSummary({ a: 1, runs: [{ name: 'main' }, { name: 'second' }] })).toBe('a: 1, +1')
     expect(inputSummary(undefined)).toBe('')
-    // Every input, as a chip shows it.
-    expect(inputEntries({ on: true, a: 1, nested: { n: 1 } })).toEqual([
+    // Every scalar input, as a chip shows it.
+    expect(inputEntries({ on: true, a: 1, nested: { n: 1 }, runs: [{ name: 'main' }] })).toEqual([
       ['a', '1'],
-      ['nested', '{"n":1}'],
       ['on', 'true'],
     ])
     // Whatever order the object came in.

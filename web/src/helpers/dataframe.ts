@@ -1,4 +1,3 @@
-import type { RunMetrics } from '@api/types'
 import {
   applyFieldOverrides,
   createDataFrame,
@@ -10,7 +9,6 @@ import {
   type GrafanaTheme2,
 } from '@grafana/data'
 import { grafanaUnit } from '@helpers/format'
-import { metricTitle } from '@helpers/metrics'
 import { tokens } from '@/kit/tokens'
 
 // Points are `[unix_ms, value]`; tolerate seconds from older servers.
@@ -35,46 +33,6 @@ const SERIES_CONFIG = {
   },
 }
 
-// RunMetrics → one DataFrame per series with display processors applied (units, decimals),
-// ready for <TimeSeries>/<Sparkline>. Grafana panels show `undefined` axes without this.
-export function metricsToFrames(
-  metrics: RunMetrics | undefined,
-  theme: GrafanaTheme2 = createTheme(),
-  keys?: string[]
-): DataFrame[] {
-  if (!metrics) return []
-  const frames = metrics.series
-    .filter((s) => !keys || keys.includes(s.key))
-    .map((s, i) =>
-      createDataFrame({
-        name: metricTitle(s.key, s.title),
-        refId: s.key,
-        fields: [
-          { name: 'time', type: FieldType.time, values: s.points.map((p) => toMs(p[0])) },
-          {
-            name: metricTitle(s.key, s.title),
-            type: FieldType.number,
-            values: s.points.map((p) => p[1]),
-            config: {
-              ...SERIES_CONFIG,
-              color: seriesColor(theme, i),
-              unit: grafanaUnit(s.unit),
-              displayName: s.machine
-                ? `${metricTitle(s.key, s.title)} · ${s.machine}`
-                : metricTitle(s.key, s.title),
-            },
-          },
-        ],
-      })
-    )
-  return applyFieldOverrides({
-    data: frames,
-    fieldConfig: FIELD_CONFIG,
-    replaceVariables: (v) => v,
-    theme,
-  })
-}
-
 export interface SeriesInput {
   name: string
   points: number[][]
@@ -82,8 +40,11 @@ export interface SeriesInput {
 }
 
 // Several series as one set of frames: overrides applied together, so each series gets its
-// own palette colour and its own name in the legend.
-export function seriesToFrames(series: SeriesInput[], theme: GrafanaTheme2): DataFrame[] {
+// own palette colour and its own name in the legend. Ready for <TimeSeries>/<Sparkline>.
+export function seriesToFrames(
+  series: readonly SeriesInput[],
+  theme: GrafanaTheme2 = createTheme()
+): DataFrame[] {
   const frames = series
     .filter((s) => s.points.length > 0)
     .map((s, i) =>

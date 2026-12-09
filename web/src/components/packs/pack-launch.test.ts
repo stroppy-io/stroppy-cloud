@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { packLaunchSchema, packLaunchValues, packRunInput } from './pack-launch'
+import { packLaunchSchema, packLaunchValues, packRunInput, testTexts } from './pack-launch'
 
 const address = { owner: 'stroppy', name: 'postgres-tpcc', version: '1.2.3-rc.1' }
 
@@ -75,5 +75,24 @@ describe('package launch', () => {
         { key: 'labels', kind: 'map' },
       ])
     ).toEqual({ segments: [{ vus: 16 }], mode: { kind: 'power' } })
+  })
+
+  it("names a test's inputs by the package that declared them", () => {
+    const texts = new Map([
+      ['inputs.version', 'PostgreSQL version'],
+      ['tests.tpcc_mysql', 'TPC-C on MySQL'],
+      ['tpcc_mysql/inputs.version', 'Server version'],
+      ['tpcc_mysql/hints.version', '8.0 to 8.4'],
+      ['tpcc/inputs.version', 'PostgreSQL version'],
+    ])
+    expect(testTexts(texts, 'tpcc_mysql').get('inputs.version')).toBe('Server version')
+    // Whichever order the words arrive in, the test's own win.
+    const reversed = new Map([...texts].reverse())
+    expect(testTexts(reversed, 'tpcc_mysql').get('inputs.version')).toBe('Server version')
+    expect(testTexts(reversed, 'tpcc').get('inputs.version')).toBe('PostgreSQL version')
+    expect(testTexts(texts, 'tpcc_mysql').get('hints.version')).toBe('8.0 to 8.4')
+    expect(testTexts(texts, 'tpcc_mysql').get('tests.tpcc_mysql')).toBe('TPC-C on MySQL')
+    expect(testTexts(texts, 'tpcc_mysql').has('tpcc/inputs.version')).toBe(false)
+    expect(testTexts(texts, 'tpcc').get('inputs.version')).toBe('PostgreSQL version')
   })
 })
