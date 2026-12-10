@@ -4639,6 +4639,8 @@ func (s PackCheckCode) Validate() error {
 		return nil
 	case "locale_key_unused":
 		return nil
+	case "tls_group_without_node":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}

@@ -219,14 +219,12 @@ func (r *run) jobSpec(
 		return dockerlib.JobSpec{}, "", err
 	}
 
-	if !member.IsZero() {
-		certs, err := r.tlsMounts(frameOf(thread).ctx, name, machine.Name, member)
-		if err != nil {
-			return dockerlib.JobSpec{}, "", err
-		}
-
-		host.Mounts = append(host.Mounts, certs...)
+	certs, err := r.stageTLS(frameOf(thread).ctx, name, machine.Name, r.boundMachine(machine.Name), member, host.Mounts)
+	if err != nil {
+		return dockerlib.JobSpec{}, "", err
 	}
+
+	host.Mounts = append(host.Mounts, certs...)
 
 	return dockerlib.JobSpec{Name: name, Config: cfg, Host: host}, out, nil
 }

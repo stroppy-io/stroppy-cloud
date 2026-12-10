@@ -2,6 +2,7 @@ package packrun
 
 import (
 	"fmt"
+	"os"
 	"path"
 	"slices"
 
@@ -11,6 +12,7 @@ import (
 
 	"github.com/stroppy-io/stroppy-cloud/pipelines/internal/activities"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/abi"
+	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/bind"
 )
 
 // A run's TLS group: its authority lives on the first machine (by name) of
@@ -27,6 +29,38 @@ const (
 type tlsIssued struct {
 	keyPath string
 	cert    string
+}
+
+// stageTLS repeats at the container what binding refused earlier — the
+// machine's containers are this run's — and keeps the certificates off the
+// targets of the container's declared files, then stages the certificates.
+func (r *run) stageTLS(
+	ctx pipeline.Context, container, name string, machine *bind.Machine, member abi.TLS, files []dockermount.Mount,
+) ([]dockermount.Mount, error) {
+	if member.IsZero() {
+		return nil, nil
+	}
+
+	if machine == nil || machine.Brought != nil || machine.Reuse {
+		return nil, fmt.Errorf("%s on %s: %w", container, name, bind.ErrTLSContainer)
+	}
+
+	leaf := tlsNodeName
+	if member.User != "" {
+		leaf = "client." + member.User
+	}
+
+	for _, file := range []string{tlsCAFile, leaf + ".crt", leaf + ".key"} {
+		target := path.Join(member.Dir, file)
+
+		for _, declared := range files {
+			if declared.Target == target {
+				return nil, fmt.Errorf("TLS file target %q overlaps a declared file: %w", target, os.ErrInvalid)
+			}
+		}
+	}
+
+	return r.tlsMounts(ctx, container, name, member)
 }
 
 // tlsMounts stages a member's certificates for a container and mounts
@@ -169,4 +203,15 @@ func (r *run) tlsAddresses() []string {
 	}
 
 	return out
+}
+
+// boundMachine is the bound machine of a name, as the placement knows it.
+func (r *run) boundMachine(name string) *bind.Machine {
+	for _, machine := range r.bound.All {
+		if machine.Name == name {
+			return machine
+		}
+	}
+
+	return nil
 }

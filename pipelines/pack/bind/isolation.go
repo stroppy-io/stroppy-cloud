@@ -8,28 +8,33 @@ import (
 	"github.com/stroppy-io/stroppy-cloud/pipelines/spec"
 )
 
-var ErrDedicatedContainer = errors.New("container privileges and clock sync require a new disposable machine")
+var (
+	ErrDedicatedContainer = errors.New("container privileges and clock sync require a new disposable machine")
+	ErrTLSContainer       = errors.New("a member of a run's TLS group needs a container this run creates")
+)
 
-// CheckDedicatedContainers checks the exact placement before the admission
+// CheckContainerRequirements checks the exact placement before the admission
 // queue or interpreter creates any resources.
-func CheckDedicatedContainers(input *spec.PackRun, bound *Bound) error {
+func CheckContainerRequirements(input *spec.PackRun, bound *Bound) error {
 	disposable := input.Keep.Std() == 0 && input.KeepStand == "" && input.Stand == nil
-	check := func(key string, selector *abi.Selector, ulimits map[string]int64, options []string) error {
-		if !abi.RequiresDedicatedMachine(ulimits, options) {
-			return nil
+	check := func(key string, selector *abi.Selector, ulimits map[string]int64, options []string, member abi.TLS) error {
+		if abi.RequiresDedicatedMachine(ulimits, options) {
+			if err := requireDisposable(bound, disposable, key, selector); err != nil {
+				return err
+			}
 		}
 
-		return requireDisposable(bound, disposable, key, selector)
+		return requireCreated(bound, key, selector, member)
 	}
 
 	for _, svc := range bound.Stand.Services {
-		if err := check(svc.Key, svc.On, svc.Ulimits, svc.SecurityOpt); err != nil {
+		if err := check(svc.Key, svc.On, svc.Ulimits, svc.SecurityOpt, svc.TLS); err != nil {
 			return err
 		}
 	}
 
 	for _, job := range bound.Stand.Jobs {
-		if err := check(job.Key, job.On, job.Ulimits, job.SecurityOpt); err != nil {
+		if err := check(job.Key, job.On, job.Ulimits, job.SecurityOpt, job.TLS); err != nil {
 			return err
 		}
 	}
@@ -53,6 +58,23 @@ func requireDisposable(bound *Bound, disposable bool, key string, selector *abi.
 	for _, machine := range resolve(selector, bound) {
 		if machine.Brought != nil || machine.Reuse {
 			return fmt.Errorf("%s on %s: %w", key, machine.Name, ErrDedicatedContainer)
+		}
+	}
+
+	return nil
+}
+
+// requireCreated refuses a TLS member on a machine whose containers this
+// run does not create: the certificates are made and mounted for this run,
+// and a reused service keeps an earlier run's.
+func requireCreated(bound *Bound, key string, selector *abi.Selector, member abi.TLS) error {
+	if member.IsZero() {
+		return nil
+	}
+
+	for _, machine := range resolve(selector, bound) {
+		if machine.Brought != nil || machine.Reuse {
+			return fmt.Errorf("%s on %s: %w", key, machine.Name, ErrTLSContainer)
 		}
 	}
 

@@ -55,6 +55,7 @@ export function checkText(
     case 'name_key_mismatch':
     case 'no_test':
     case 'locale_key_unused':
+    case 'tls_group_without_node':
       return t(`packs.checks.${code}`, p)
     case 'not_in_test':
       return p.param ? t('packs.checks.not_in_test', p) : t('packs.checks.not_in_test_stand', p)

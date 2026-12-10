@@ -313,6 +313,7 @@
     "unchecked": {
       "victorialogs_unreachable": "VictoriaLogs is unreachable",
       "no_victorialogs": "no VictoriaLogs is configured"
-    }
+    },
+    "tls_group_without_node": "The {{kind}} {{name}} gets certificates of the TLS group {{group}}, which has no node to hold its authority"
   }
 }

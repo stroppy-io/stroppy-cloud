@@ -56,6 +56,8 @@ const (
 	// CodeLocaleKeyUnused is a text of a locale file that no object declares
 	// (the editor reports it; a publish does not refuse on it).
 	CodeLocaleKeyUnused = "locale_key_unused"
+	// CodeTLSGroup: a TLS group of a stand has clients and no node.
+	CodeTLSGroup = "tls_group_without_node"
 )
 
 // Widget kinds the checks name.
@@ -73,7 +75,7 @@ func Codes() []string {
 	return []string{
 		CodeKeyInvalid, CodeKeyDuplicate, CodeKeyReserved, CodeNotInTest, CodePassedTwice, CodeNameKeyMismatch,
 		CodeTextMissing, CodeQueryInvalid, CodeParamsMismatch, CodeFieldUnknown,
-		CodeEvalFailed, CodeTestFailed, CodeNoTest, CodeLocaleInvalid, CodeLocaleKeyUnused,
+		CodeEvalFailed, CodeTestFailed, CodeNoTest, CodeLocaleInvalid, CodeLocaleKeyUnused, CodeTLSGroup,
 	}
 }
 
@@ -249,6 +251,7 @@ func Run(ctx context.Context, in Input) []Diagnostic {
 	checks.texts()
 	checks.queries(ctx)
 	checks.mounts()
+	checks.tlsGroups()
 	checks.ast()
 	checks.fields()
 
@@ -1548,6 +1551,48 @@ func (ch *checker) mounts() {
 	}
 
 	ch.mountOverlap()
+}
+
+// tlsGroups requires a node in every TLS group of the stands: the group's
+// authority is made on a node's machine, so a group of clients alone would
+// fail at deploy, after the machines exist.
+func (ch *checker) tlsGroups() {
+	for _, stand := range append([]*abi.Stand{ch.in.Stand}, ch.in.PackageStands...) {
+		if stand == nil {
+			continue
+		}
+
+		nodes := map[string]bool{}
+		for _, svc := range stand.Services {
+			if !svc.TLS.IsZero() && svc.TLS.User == "" {
+				nodes[svc.TLS.Group] = true
+			}
+		}
+
+		for _, job := range stand.Jobs {
+			if !job.TLS.IsZero() && job.TLS.User == "" {
+				nodes[job.TLS.Group] = true
+			}
+		}
+
+		name := func(what, key string, pos abi.Position, member abi.TLS) {
+			if member.IsZero() || member.User == "" || nodes[member.Group] {
+				return
+			}
+
+			ch.add(SevError, CodeTLSGroup, pos.File, spos(pos),
+				fmt.Sprintf("%s %q is a client of TLS group %q that has no node", what, key, member.Group),
+				"kind", what, "name", key, "group", member.Group)
+		}
+
+		for _, svc := range stand.Services {
+			name("service", svc.Key, svc.Pos, svc.TLS)
+		}
+
+		for _, job := range stand.Jobs {
+			name("job", job.Key, job.Pos, job.TLS)
+		}
+	}
 }
 
 // mountOverlap names mounts of one role that nest: a mount is a leaf.

@@ -24,11 +24,38 @@ func TestContainerAccessRequiresDisposableMachines(t *testing.T) {
 		Roles: map[string][]*Machine{"db": {machine}},
 	}
 	in := &spec.PackRun{}
-	require.NoError(t, CheckDedicatedContainers(in, bound))
+	require.NoError(t, CheckContainerRequirements(in, bound))
 
 	in.Keep = spec.Duration(time.Minute)
-	require.ErrorIs(t, CheckDedicatedContainers(in, bound), ErrDedicatedContainer)
+	require.ErrorIs(t, CheckContainerRequirements(in, bound), ErrDedicatedContainer)
 	in.Keep = 0
 	machine.Brought = &spec.BroughtMachine{Name: "external-db"}
-	require.ErrorIs(t, CheckDedicatedContainers(in, bound), ErrDedicatedContainer)
+	require.ErrorIs(t, CheckContainerRequirements(in, bound), ErrDedicatedContainer)
+}
+
+// A member of a run's TLS group gets certificates made for this run and
+// mounted into a container this run creates: a service the run reuses keeps
+// the certificates of an earlier run, and nothing is mounted into a
+// container of a brought machine. Keeping the stand is fine: the first run
+// creates the containers.
+func TestTLSMembersNeedContainersThisRunCreates(t *testing.T) {
+	t.Parallel()
+
+	role := &abi.Role{Key: "db"}
+	machine := &Machine{Name: "db-1", Role: role}
+	bound := &Bound{
+		Stand: &abi.Stand{Services: []*abi.Service{{
+			Key: "server", On: &abi.Selector{Role: role, Index: -1}, TLS: abi.TLS{Group: "crdb", Dir: "/certs"},
+		}}},
+		All:   []*Machine{machine},
+		Roles: map[string][]*Machine{"db": {machine}},
+	}
+	in := &spec.PackRun{Keep: spec.Duration(time.Minute)}
+	require.NoError(t, CheckContainerRequirements(in, bound))
+
+	machine.Reuse = true
+	require.ErrorIs(t, CheckContainerRequirements(in, bound), ErrTLSContainer)
+	machine.Reuse = false
+	machine.Brought = &spec.BroughtMachine{Name: "external-db"}
+	require.ErrorIs(t, CheckContainerRequirements(in, bound), ErrTLSContainer)
 }

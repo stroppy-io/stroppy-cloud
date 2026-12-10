@@ -16,6 +16,9 @@ import (
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/decl"
 )
 
+// hostWorkspace is the run's directory on the machine in the fake.
+const hostWorkspace = "/ws"
+
 // probeLatency is the fake's answer to a network probe, in milliseconds.
 const probeLatency = 0.2
 
@@ -280,7 +283,7 @@ func (f *Fake) container(kind string) func(
 
 		out, _ := starlark.AsString(a["out"])
 
-		return result(f.ExitCode == 0, f.ExitCode, out), nil
+		return result(f.ExitCode == 0, f.ExitCode, hostOut(out)), nil
 	}
 }
 
@@ -305,7 +308,18 @@ func (f *Fake) waitDone(thread *starlark.Thread, a map[string]starlark.Value) (s
 
 	out, _ := starlark.AsString(job.Field("out"))
 
-	return result(f.ExitCode == 0, f.ExitCode, out), nil
+	return result(f.ExitCode == 0, f.ExitCode, hostOut(out)), nil
+}
+
+// hostOut is where the machine holds a container's output directory: its
+// own path under the run's workspace, as in a run — result.out is that
+// path, never the one the container sees. A test names its files by it.
+func hostOut(out string) string {
+	if out == "" {
+		return ""
+	}
+
+	return hostWorkspace + out
 }
 
 func (f *Fake) fileRead(thread *starlark.Thread, a map[string]starlark.Value) (starlark.Value, error) {

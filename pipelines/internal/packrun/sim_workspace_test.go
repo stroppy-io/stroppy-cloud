@@ -267,18 +267,7 @@ def stand(i, env):
     return [db, svc, init]
 `
 	s, in := workspaceSim(t, mountClosure("0.1.0", mountModule(stand)))
-	pipelinetest.Handle1(s.w, activities.NameTLSAuthority,
-		func(_ workflow.Context, group string) (activities.TLSAuthority, error) {
-			return activities.TLSEnsureAuthority(t.Context(), group)
-		})
-	pipelinetest.Handle1(s.w, activities.NameTLSKey,
-		func(_ workflow.Context, req activities.TLSKeyRequest) (activities.TLSKey, error) {
-			return activities.TLSEnsureKey(t.Context(), req)
-		})
-	pipelinetest.Handle1(s.w, activities.NameTLSSign,
-		func(_ workflow.Context, req activities.TLSSignRequest) (activities.TLSCertificate, error) {
-			return activities.TLSSign(t.Context(), req)
-		})
+	installTLS(t, s)
 
 	declared := map[string]string{}
 	s.w.OnDeclare(func(resource pipelinetest.Resource) {
@@ -313,4 +302,40 @@ def stand(i, env):
 	info, err := os.Stat(key)
 	require.NoError(t, err)
 	require.Equal(t, os.FileMode(0o600), info.Mode().Perm())
+}
+
+// installTLS runs the TLS activities of the simulation on the test's own
+// workspace: a group gets a real authority and real certificates.
+func installTLS(t *testing.T, s *sim) {
+	t.Helper()
+
+	pipelinetest.Handle1(s.w, activities.NameTLSAuthority,
+		func(_ workflow.Context, group string) (activities.TLSAuthority, error) {
+			return activities.TLSEnsureAuthority(t.Context(), group)
+		})
+	pipelinetest.Handle1(s.w, activities.NameTLSKey,
+		func(_ workflow.Context, req activities.TLSKeyRequest) (activities.TLSKey, error) {
+			return activities.TLSEnsureKey(t.Context(), req)
+		})
+	pipelinetest.Handle1(s.w, activities.NameTLSSign,
+		func(_ workflow.Context, req activities.TLSSignRequest) (activities.TLSCertificate, error) {
+			return activities.TLSSign(t.Context(), req)
+		})
+}
+
+// A declared file under a TLS member's directory is refused before the
+// container is created: the platform mounts its own certificates there.
+func TestSimulatedTLSFileOverlapRefused(t *testing.T) {
+	t.Setenv(machine.EnvWorkspace, t.TempDir())
+	stand := `
+def stand(i, env):
+    db = role("db", size = "s")
+    svc = service("svc", on=db, image="ghcr.io/stroppy-io/svc:1", files={"/certs/node.key": "own"}, tls=tls("cluster", "/certs"))
+    return [db, svc]
+`
+	s, in := workspaceSim(t, mountClosure("0.1.0", mountModule(stand)))
+	installTLS(t, s)
+
+	_, err := s.execute(t, in, nil)
+	require.ErrorContains(t, err, `TLS file target "/certs/node.key" overlaps a declared file`)
 }

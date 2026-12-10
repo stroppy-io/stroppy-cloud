@@ -324,7 +324,18 @@ The platform mounts read-only into `dir`:
 
 A node certificate serves and dials (server and client use) and names every
 machine of the stand, the loopback and `localhost`, so a client that reaches a
-node through a proxy verifies it too. A client certificate's subject is the
+node through a proxy verifies it too.
+Three rules guard a group. It needs a node: the publication check
+`tls_group_without_node` names a client of a group that has none, whose
+authority would have no machine to be made on. A member runs only on
+machines whose containers this run creates: binding refuses a member on a
+reused service (it keeps an earlier run's certificates) or on a brought
+machine (nothing is mounted into its containers) with
+`a member of a run's TLS group needs a container this run creates`, so a
+kept secure stand is not reused by a later run. And the platform's files
+are the only ones under the member's directory: a declared file at
+`<dir>/ca.crt`, `node.*` or `client.<user>.*` is refused before the
+container is created. A client certificate's subject is the
 user. The names follow CockroachDB's `--certs-dir`; other engines point
 their configuration at the same paths. `st.<service>.tls` reads the
 membership back.

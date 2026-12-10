@@ -15552,21 +15552,22 @@ func (s *PackCalib) SetMeasuredAt(val time.Time) {
 type PackCheckCode string
 
 const (
-	PackCheckCodeKeyInvalid       PackCheckCode = "key_invalid"
-	PackCheckCodeKeyDuplicate     PackCheckCode = "key_duplicate"
-	PackCheckCodeKeyReserved      PackCheckCode = "key_reserved"
-	PackCheckCodeNotInTest        PackCheckCode = "not_in_test"
-	PackCheckCodePassedTwice      PackCheckCode = "passed_twice"
-	PackCheckCodeNameKeyMismatch  PackCheckCode = "name_key_mismatch"
-	PackCheckCodeTextMissing      PackCheckCode = "text_missing"
-	PackCheckCodeQueryInvalid     PackCheckCode = "query_invalid"
-	PackCheckCodeParamsMismatch   PackCheckCode = "params_mismatch"
-	PackCheckCodeFieldUnknown     PackCheckCode = "field_unknown"
-	PackCheckCodeEvaluationFailed PackCheckCode = "evaluation_failed"
-	PackCheckCodeTestFailed       PackCheckCode = "test_failed"
-	PackCheckCodeNoTest           PackCheckCode = "no_test"
-	PackCheckCodeLocaleInvalid    PackCheckCode = "locale_invalid"
-	PackCheckCodeLocaleKeyUnused  PackCheckCode = "locale_key_unused"
+	PackCheckCodeKeyInvalid          PackCheckCode = "key_invalid"
+	PackCheckCodeKeyDuplicate        PackCheckCode = "key_duplicate"
+	PackCheckCodeKeyReserved         PackCheckCode = "key_reserved"
+	PackCheckCodeNotInTest           PackCheckCode = "not_in_test"
+	PackCheckCodePassedTwice         PackCheckCode = "passed_twice"
+	PackCheckCodeNameKeyMismatch     PackCheckCode = "name_key_mismatch"
+	PackCheckCodeTextMissing         PackCheckCode = "text_missing"
+	PackCheckCodeQueryInvalid        PackCheckCode = "query_invalid"
+	PackCheckCodeParamsMismatch      PackCheckCode = "params_mismatch"
+	PackCheckCodeFieldUnknown        PackCheckCode = "field_unknown"
+	PackCheckCodeEvaluationFailed    PackCheckCode = "evaluation_failed"
+	PackCheckCodeTestFailed          PackCheckCode = "test_failed"
+	PackCheckCodeNoTest              PackCheckCode = "no_test"
+	PackCheckCodeLocaleInvalid       PackCheckCode = "locale_invalid"
+	PackCheckCodeLocaleKeyUnused     PackCheckCode = "locale_key_unused"
+	PackCheckCodeTLSGroupWithoutNode PackCheckCode = "tls_group_without_node"
 )
 
 // AllValues returns all PackCheckCode values.
@@ -15587,6 +15588,7 @@ func (PackCheckCode) AllValues() []PackCheckCode {
 		PackCheckCodeNoTest,
 		PackCheckCodeLocaleInvalid,
 		PackCheckCodeLocaleKeyUnused,
+		PackCheckCodeTLSGroupWithoutNode,
 	}
 }
 
@@ -15622,6 +15624,8 @@ func (s PackCheckCode) MarshalText() ([]byte, error) {
 	case PackCheckCodeLocaleInvalid:
 		return []byte(s), nil
 	case PackCheckCodeLocaleKeyUnused:
+		return []byte(s), nil
+	case PackCheckCodeTLSGroupWithoutNode:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -15675,6 +15679,9 @@ func (s *PackCheckCode) UnmarshalText(data []byte) error {
 		return nil
 	case PackCheckCodeLocaleKeyUnused:
 		*s = PackCheckCodeLocaleKeyUnused
+		return nil
+	case PackCheckCodeTLSGroupWithoutNode:
+		*s = PackCheckCodeTLSGroupWithoutNode
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)

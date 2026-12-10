@@ -74,7 +74,7 @@ func Preview(thread *starlark.Thread, test *abi.Test, inputs starlark.Value, inp
 		return Plan{}, err
 	}
 
-	if err := CheckDedicatedContainers(input, bound); err != nil {
+	if err := CheckContainerRequirements(input, bound); err != nil {
 		return Plan{}, err
 	}
 

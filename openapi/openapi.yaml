@@ -6267,6 +6267,7 @@ components:
       - no_test
       - locale_invalid
       - locale_key_unused
+      - tls_group_without_node
     PackVersionSummary:
       type: object
       required:

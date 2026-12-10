@@ -333,6 +333,7 @@
     "unchecked": {
       "victorialogs_unreachable": "VictoriaLogs недоступен",
       "no_victorialogs": "VictoriaLogs не настроен"
-    }
+    },
+    "tls_group_without_node": "{{kind}} {{name}} получает сертификаты TLS-группы {{group}}, в которой нет узла с её центром сертификации"
   }
 }

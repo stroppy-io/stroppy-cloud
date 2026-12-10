@@ -333,14 +333,12 @@ func (r *run) containerSpec(
 		}
 	}
 
-	if member := tlsOfDeclared(declared); !member.IsZero() {
-		mounts, err := r.tlsMounts(ctx, name, machine.Name, member)
-		if err != nil {
-			return nil, nil, err
-		}
-
-		host.Mounts = append(host.Mounts, mounts...)
+	mounts, err := r.stageTLS(ctx, name, machine.Name, machine, tlsOfDeclared(declared), host.Mounts)
+	if err != nil {
+		return nil, nil, err
 	}
+
+	host.Mounts = append(host.Mounts, mounts...)
 
 	r.addServiceTelemetry(cfg, machine, declared)
 

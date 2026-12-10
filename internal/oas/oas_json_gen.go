@@ -20494,6 +20494,8 @@ func (s *PackCheckCode) Decode(d *jx.Decoder) error {
 		*s = PackCheckCodeLocaleInvalid
 	case PackCheckCodeLocaleKeyUnused:
 		*s = PackCheckCodeLocaleKeyUnused
+	case PackCheckCodeTLSGroupWithoutNode:
+		*s = PackCheckCodeTLSGroupWithoutNode
 	default:
 		*s = PackCheckCode(v)
 	}

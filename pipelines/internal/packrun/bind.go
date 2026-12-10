@@ -123,7 +123,7 @@ func (r *run) bindStand(ctx pipeline.Context, loaded *loadedPack) (*bound, error
 		return nil, packageFailure(err)
 	}
 
-	if err := bind.CheckDedicatedContainers(r.in, binding); err != nil {
+	if err := bind.CheckContainerRequirements(r.in, binding); err != nil {
 		return nil, packageFailure(err)
 	}
 
