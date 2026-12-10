@@ -20,6 +20,5 @@
   "hints.haproxy": "The database nodes announce the proxies in discovery, so clients go through them.",
   "rules.block_needs_eight": "block-4-2 needs at least eight storage nodes",
   "rules.mirror_needs_nine": "mirror-3-dc spreads over three data centers: give at least nine storage nodes, a multiple of three",
-  "rules.one_node_without_redundancy": "Without redundancy the storage is one node",
   "refusals.mirror_needs_yandex": "mirror-3-dc works in Yandex Cloud only: the storage spreads over three physical zones of one region"
 }

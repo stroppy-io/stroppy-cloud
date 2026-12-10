@@ -58,6 +58,15 @@ def _auto_config(m, workload, node_type):
     query = "  query_limits:\n    phase_limits:\n      compute_node_memory_limit_bytes: %d\n" % (limit // 4) if workload.analytics and limit >= 1073741824 else ""
     return count, limit, 60, 25, 60, broker, query
 
+# How many storage nodes keep the state storage: an erasure its quorum,
+# and without one three nodes from the third on, one before.
+def state_replicas(erasure, nodes):
+    if erasure == "mirror-3-dc":
+        return 9
+    if erasure == "block-4-2":
+        return 5
+    return 3 if nodes >= 3 else 1
+
 def _config(i, env, storage, m, workload, node_type):
     kind, category, category_number = _media[i.disk_type]
     erasure = i.fault_tolerance
@@ -69,7 +78,7 @@ def _config(i, env, storage, m, workload, node_type):
     domains = [{"vdisk_locations": [{"node_id": n + 1, "path": _data + "/pdisk-1.data", "pdisk_category": category}]} for n in range(len(storage))]
     rings = [{"fail_domains": domains[dc::3]} for dc in range(3)] if erasure == "mirror-3-dc" else [{"fail_domains": domains}]
     group = json.encode({"groups": [{"erasure_species": erasure, "rings": rings}]})
-    choose = 9 if erasure == "mirror-3-dc" else (5 if erasure == "block-4-2" else 1)
+    choose = state_replicas(erasure, len(storage))
     cpu, hard, target, cache_min, cache_max, broker, query = _auto_config(m, workload, node_type) if i.tuning == "auto" else (4, 0, 50, 20, 50, "", "")
     memory = "  hard_limit_bytes: %d\n" % hard if hard >= 1073741824 else ""
     channels = "\n".join(["    - erasure_species: %s\n      pdisk_category: %d\n      storage_pool_kind: %s" % (erasure, category_number, kind) for _ in range(3)])
@@ -206,12 +215,11 @@ def _init_cmd(i, seed, compute):
 
 
 # The storage shapes the stand has no configuration for, said by the form:
-# mirror-3-dc spreads over three data centers, block-4-2 erasure-codes over
-# eight, and no redundancy keeps the single node it has.
+# mirror-3-dc spreads over three data centers and block-4-2 erasure-codes
+# over eight; without erasure any number of nodes is a stand.
 _rules = [
     rule("root.fault_tolerance != 'mirror-3-dc' || (root.storage_nodes >= 9 && root.storage_nodes % 3 == 0)", "mirror_needs_nine"),
     rule("root.fault_tolerance != 'block-4-2' || root.storage_nodes >= 8", "block_needs_eight"),
-    rule("root.fault_tolerance != 'none' || root.storage_nodes == 1", "one_node_without_redundancy"),
 ]
 
 # mirror-3-dc spreads the storage over three physical zones of one region:
@@ -300,6 +308,7 @@ ydb = struct(
     driver = "ydb",
     rules = _rules,
     ready = _ready,
+    state_replicas = state_replicas,
     can_start = _can_start,
     refusals = [mirror_needs_yandex],
     # The stroppy container of a grpcs stand verifies the nodes with the run's CA.

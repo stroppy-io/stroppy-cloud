@@ -48,6 +48,13 @@ def test_machine_sizes_from_the_launch():
     t.eq(st.db_replica.size, "l")
     t.eq(t.stand(tpcb, inputs = {"branches": 1, "replicas": 0}).db.size, "m")
 
+# A MariaDB stand takes the launch's machine sizes and disk, as MySQL's does.
+def test_mariadb_sizes_come_from_the_launch():
+    st = t.stand(tpcb_mariadb, inputs = {"branches": 1, "db_size": "xl", "db_disk_gb": 500, "replicas": 1, "db_replica_size": "l"})
+    t.eq(st.db.size, "xl")
+    t.eq(st.db.first().disk("data").gb, 500.0)
+    t.eq(st.db_replica.size, "l")
+
 # A SQL limit of the launch wins over the tuned one; stock tuning sets only
 # what the launch names.
 def test_picodata_sql_limits():

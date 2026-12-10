@@ -153,11 +153,13 @@ func TestLaunchFormOfScriptParameters(t *testing.T) {
 		{"stroppy/postgres-tpcb@v0/tpcb_cockroach", "nodes", map[string]any{"nodes": 3}, false},
 		{"stroppy/postgres-tpcb@v0/tpcb_cockroach", "nodes", map[string]any{"nodes": 4}, true},
 		{"stroppy/postgres-tpcb@v0/tpcb_ydb", "storage_nodes", map[string]any{"storage_nodes": 1}, false},
-		{"stroppy/postgres-tpcb@v0/tpcb_ydb", "storage_nodes", map[string]any{"storage_nodes": 2}, true},
+		// Storage without erasure is any number of nodes, as the v0.7 stands did.
+		{"stroppy/postgres-tpcb@v0/tpcb_ydb", "storage_nodes", map[string]any{"storage_nodes": 2}, false},
 		{"stroppy/postgres-tpcb@v0/tpcb_ydb", "storage_nodes", map[string]any{"fault_tolerance": "block-4-2", "storage_nodes": 7}, true},
 		{"stroppy/postgres-tpcb@v0/tpcb_ydb", "storage_nodes", map[string]any{"fault_tolerance": "block-4-2", "storage_nodes": 8}, false},
 		{"stroppy/postgres-tpcb@v0/tpcb_ydb", "storage_nodes", map[string]any{"fault_tolerance": "mirror-3-dc", "storage_nodes": 8}, true},
 		{"stroppy/postgres-tpcb@v0/tpcb_ydb", "storage_nodes", map[string]any{"fault_tolerance": "mirror-3-dc", "storage_nodes": 9}, false},
+		{"stroppy/postgres-tpcb@v0/tpcb_ydb", "storage_nodes", map[string]any{"storage_nodes": 3}, false},
 		{"stroppy/postgres-tpcb@v0/tpcb_ydb", "storage_nodes", map[string]any{"fault_tolerance": "mirror-3-dc", "storage_nodes": 10}, true},
 		{"stroppy/postgres-tpcb@v0/tpcb_ydb", "storage_nodes", map[string]any{"fault_tolerance": "mirror-3-dc", "storage_nodes": 12}, false},
 		// A Picodata tier is whole replica sets, and the modes of 26.2 are its own.

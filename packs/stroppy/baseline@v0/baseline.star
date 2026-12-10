@@ -11,7 +11,7 @@ load("stroppy/std@v0/workload.star", "benchmark", "qps", "tps")
 load("stroppy/ydb@v0/ydb.star", "ydb")
 
 rows = input.int("rows", min = 1, default = 250000)
-load_workers_in = input.int("load_workers", min = 1, max = 1024, default = 20)
+load_workers = input.int("load_workers", min = 1, max = 1024, default = 20)
 
 # The old planning budget of the script's population.
 def data(i):
@@ -21,7 +21,7 @@ def parameters(i):
     return {"rows": i.rows, "load-workers": i.load_workers}
 
 def baseline_test(key, engine):
-    return benchmark(key, engine, "baseline", [rows, load_workers_in], data, parameters, headline = tps, measure_from = "workload")
+    return benchmark(key, engine, "baseline", [rows, load_workers], data, parameters, headline = tps, measure_from = "workload")
 
 baseline_postgres = baseline_test("baseline_postgres", postgres)
 baseline_orioledb = baseline_test("baseline_orioledb", orioledb)

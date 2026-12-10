@@ -1,5 +1,6 @@
 load("@stand", "service")
 load("@test", "input", "rule")
+load("stroppy/std@v0/machines.star", "machines")
 load(
     "mysql.star",
     "buffer_pool",
@@ -27,7 +28,8 @@ version = input.choice("version", versions, default = "11.4")
 replication = input.choice("replication", ["async", "semi_sync", "galera"], default = "async")
 galera_nodes = input.int("galera_nodes", min = 3, max = 7, default = 3)
 maxscale = input.bool("maxscale", default = False)
-inputs = [version, replicas, replication, galera_nodes, buffer_pool, buffer_pool_mb, proxysql, maxscale, init_sql, tuning]
+inputs = [version, replicas, replication, galera_nodes, buffer_pool, buffer_pool_mb, proxysql, maxscale, init_sql, tuning] + \
+    machines.inputs(["db", "db_replica", "proxy"], disks = ["db", "db_replica"])
 
 maxscale_port = 4006
 maxscale_path = "/etc/maxscale.cnf"

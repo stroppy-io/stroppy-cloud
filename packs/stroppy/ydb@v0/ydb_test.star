@@ -72,3 +72,11 @@ def test_a_database_node_is_ready_without_its_proxies():
     t.eq(st.haproxy.count, 2)
     t.eq(ydb.ready("/Root/stroppy"),
          ["CMD-SHELL", 'test -n "$(/ydb -e grpc://127.0.0.1:2136 -d /Root/stroppy discovery list)"'])
+
+
+# Without erasure the storage spreads over as many nodes as the launch
+# gives, as the v0.7 stands did, and the state storage is kept on three of
+# them from the third on; an erasure keeps its own quorum.
+def test_the_state_storage_is_kept_on_three_nodes_without_erasure():
+    for erasure, nodes, want in (("none", 1, 1), ("none", 2, 1), ("none", 3, 3), ("none", 8, 3), ("block-4-2", 8, 5), ("mirror-3-dc", 9, 9)):
+        t.eq(ydb.state_replicas(erasure, nodes), want)
