@@ -149,7 +149,7 @@ Victoria: `TestIntegrationLatencySeries`; у тестового экземпля
 профиля памяти), ключи — словарь языка (`pack/abi.Sizes/Mems`), сервер не
 стартует с иной. `pack/bind.Bind(..., lineup, ...)` читает её из входа прогона;
 провайдер даёт семейство по профилю памяти (`host.Provider.Platform`,
-yandex: standard-v3/highcpu-v3/highmem-v3). Калибровка — `activities.CalibJob`
+yandex: все три профиля — standard-v3: семей highcpu-v3/highmem-v3 в облаке нет, память профиля задаётся на vCPU). Калибровка — `activities.CalibJob`
 (контейнер `deployments/calib`, `make calib-image`) + `activities.ParseCalib`,
 `NameHostStat` до и после (`activities.StealPct`), идёт в `prepareMachines`
 параллельно с pull; индекс = 100 × cpu_mt / `reference_st` (пока 0 — не

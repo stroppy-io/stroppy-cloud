@@ -77,20 +77,19 @@ func Impls() builtins.Impls {
 }
 
 // Provider is the host's binding of the provider.
-// ErrPlatform is a memory profile Yandex has no family for.
+// ErrPlatform is a memory profile the ladder does not have.
 var ErrPlatform = errors.New("yandex: no platform for the memory profile")
 
-// Platform is the family a role of this memory profile is ordered as: a
-// vCPU of standard-v3 is the ladder's reference, highcpu halves its RAM,
-// highmem doubles it.
+// Platform is the family a role of this memory profile is ordered as. The
+// cloud has one general-purpose family for the whole ladder, standard-v3
+// (the ladder's reference vCPU): a profile's memory is given per vCPU on
+// it, and highcpu-v3 or highmem-v3 are no ids of the cloud — it refuses
+// them with "Platform not found".
+// doc: https://yandex.cloud/en/docs/compute/concepts/vm-platforms
 func Platform(mem string) (string, error) {
 	switch mem {
-	case "standard":
+	case "standard", "highcpu", "highmem":
 		return "standard-v3", nil
-	case "highcpu":
-		return "highcpu-v3", nil
-	case "highmem":
-		return "highmem-v3", nil
 	}
 
 	return "", fmt.Errorf("%w %q", ErrPlatform, mem)

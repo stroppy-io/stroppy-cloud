@@ -691,9 +691,11 @@ language's vocabulary (`pipelines/pack/abi`); the server refuses to start
 on a lineup that names anything else or leaves one out. With nothing
 configured the ladder is the design's: a class doubles at every step (2
 to 128 vCPU), its index is 100 per vCPU; the profiles are 2, 4 and 8 GB
-per vCPU. The provider maps the profile to its machine family — Yandex:
-`standard-v3`, `highcpu-v3`, `highmem-v3` (`pipelines/pack/provider/yandex`)
-— and the run orders the class's cores and RAM on it. The binding
+per vCPU. The provider maps the profiles to a machine family — Yandex has one
+general-purpose family for all of them, `standard-v3`
+(`pipelines/pack/provider/yandex`): the cloud has no `highcpu-v3` or
+`highmem-v3` id and refuses them — and the run orders the class's cores and
+the profile's RAM on it. The binding
 (`pipelines/pack/bind`) turns a role into machines with the run's
 `lineup`; the run input carries it, so the editor's topology and the
 interpreter agree.
