@@ -163,10 +163,20 @@ yandex: standard-v3/highcpu-v3/highmem-v3). Калибровка — `activities
 
 ## Правила workflow-кода (`internal/packrun`, `internal/probe`)
 
-- **Recording pass.** `record.go` объявляет ВСЕ activities, kinds (оба
-  провайдера), docker/agent/artifact/stand на нулевом проходе. Новая
-  activity → `activities.Register` + константа `Name*`; новый k8s kind →
-  `Provider.Record`. Проверка публикуемого пакета: `GRAPHENE_MANIFEST=1 ./stroppy-pack-run`.
+- **Recording pass.** `recordWalk` (`packrun.go`) объявляет ВСЕ activities,
+  kinds (оба провайдера), docker/agent/artifact/stand на нулевом проходе.
+  Новая activity → `activities.Register` + константа `Name*`; новый k8s kind →
+  `Provider.Record`. `TestRecordingDeclaresEveryActivity` (`internal/packrun`)
+  прогоняет проход через `pipeline.Prepare` и требует каждую константу `Name*`
+  пакета `activities` среди обнаруженных: на настоящем Graphene необъявленная
+  activity падает как `undiscovered-activity` при первом вызове, а симуляция
+  (`packruntest`) отвечает активности сама и пропуска не замечает. Число для
+  сверки: `GRAPHENE_MANIFEST=1 ./stroppy-pack-run | jq '.activities|length'`.
+- Идентичность машины (`stroppy.agent.facts`) — состояние записи агента
+  (entity `agent`, describe-запрос через клиент воркера, `activities.IdentityOf`):
+  инвентарь из hello лежит на записи, отдельного блоба нет. Activity идёт в
+  очередь run-воркера; неудачное чтение лишает отчёт идентичности (отпечаток
+  тогда по классу), а не прогон.
 - Детерминизм: итерация только по отсортированным ключам
   (`slices.Sorted(maps.Keys(...))`, `topo.SortedKeys`); никаких `map` range
   в workflow.

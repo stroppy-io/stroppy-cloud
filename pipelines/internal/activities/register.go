@@ -2,7 +2,7 @@ package activities
 
 import "github.com/graphene-ci/pipeline/pkg/pipeline"
 
-// Register makes every body discoverable in the recording pass. The
+// Register makes every body discoverable in the registration pass. The
 // pipeline's recording walk calls it once; outside the pass it is a no-op.
 func Register(ctx pipeline.Context) {
 	ctx.RecordActivity(NameEnsureProviderConfig, EnsureProviderConfig)
@@ -24,4 +24,6 @@ func Register(ctx pipeline.Context) {
 	ctx.RecordActivity(NameFileRead, HostFS{}.ReadFile)
 	ctx.RecordActivity(NameFileWrite, HostFS{}.WriteFiles)
 	ctx.RecordActivity(NameMetricQuery, MetricQuery)
+	ctx.RecordActivity(NameHostStat, HostStat)
+	ctx.RecordActivity(NameMachineFacts, MachineFacts)
 }

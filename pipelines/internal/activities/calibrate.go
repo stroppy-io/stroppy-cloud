@@ -6,13 +6,16 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"strconv"
 	"strings"
 
 	"github.com/docker/docker/api/types/container"
 	dockerlib "github.com/graphene-ci/library/docker"
 	agentflow "github.com/graphene-ci/pipeline/pkg/flow/agent"
+	"github.com/graphene-ci/pipeline/pkg/pipeline"
+	"github.com/graphene-ci/temporal-entity/pkg/entclient"
+	"github.com/graphene-ci/temporal-entity/pkg/entity"
+	"go.temporal.io/sdk/activity"
 
 	"github.com/stroppy-io/stroppy-cloud/pipelines/agentfacts"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/spec"
@@ -158,29 +161,48 @@ func ParseGbps(stdout string) (float64, error) {
 	return answer.End.Sum.BitsPerSecond / bitsPerGigabit, nil
 }
 
-// FactsRequest names an agent's facts blob.
+// FactsRequest names the agent whose machine's identity is read.
 type FactsRequest struct {
-	Location string `json:"location"`
+	Agent string `json:"agent"`
 }
 
-// BlobReader opens a blob of the worker plane by its location: the port
-// MachineFacts reads an agent's facts through.
-type BlobReader func(ctx context.Context, location string) (io.ReadCloser, error)
+// AgentRecord reads an agent's record: what the entity answers to a
+// describe.
+type AgentRecord func(ctx context.Context, agent string) (agentflow.State, error)
 
-// ReadMachineFacts decodes an agent's facts blob into the identity the
-// stand's fingerprint is built of.
-func ReadMachineFacts(ctx context.Context, open BlobReader, req FactsRequest) (spec.MachineFacts, error) {
-	reader, err := open(ctx, req.Location)
+// ErrFacts is a machine's identity the activity could not read.
+var ErrFacts = errors.New("machine facts")
+
+// MachineFacts reads a machine's identity from its agent's record on
+// Temporal: the inventory the agent reported at hello is on the record, so
+// the read asks Temporal and not the machine. It runs on the run's worker.
+func MachineFacts(ctx context.Context, req FactsRequest) (spec.MachineFacts, error) {
+	return IdentityOf(ctx, req, agentOnTemporal)
+}
+
+// agentOnTemporal is the agent's record as Temporal serves it: the entity's
+// describe query through the worker's client.
+func agentOnTemporal(ctx context.Context, agent string) (agentflow.State, error) {
+	records := entclient.Bind(agentflow.Definition(agentflow.Options{}), activity.GetClient(ctx), "")
+
+	state, err := pipeline.AwaitRecord(ctx, records, string(agentflow.Kind), entity.ResourceID(agent))
 	if err != nil {
-		return spec.MachineFacts{}, fmt.Errorf("machine facts: %w", err)
+		return agentflow.State{}, fmt.Errorf("agent record: %w", err)
 	}
 
-	defer reader.Close()
+	return state, nil
+}
 
-	var facts agentflow.MachineFacts
-	if err := json.NewDecoder(reader).Decode(&facts); err != nil {
-		return spec.MachineFacts{}, fmt.Errorf("machine facts: %w", err)
+// IdentityOf is the machine's identity as its agent's record states it.
+func IdentityOf(ctx context.Context, req FactsRequest, record AgentRecord) (spec.MachineFacts, error) {
+	state, err := record(ctx, req.Agent)
+	if err != nil {
+		return spec.MachineFacts{}, fmt.Errorf("%w: agent %s: %w", ErrFacts, req.Agent, err)
 	}
 
-	return agentfacts.FromAgent(&facts), nil
+	if state.Facts == nil {
+		return spec.MachineFacts{}, fmt.Errorf("%w: agent %s reported no inventory", ErrFacts, req.Agent)
+	}
+
+	return agentfacts.FromAgent(state.Facts), nil
 }

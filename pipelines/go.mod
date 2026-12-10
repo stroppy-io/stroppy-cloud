@@ -24,6 +24,7 @@ require (
 	github.com/graphene-ci/library/docker v0.3.11
 	github.com/graphene-ci/library/k8s v0.4.2
 	github.com/graphene-ci/pipeline v0.2.30
+	github.com/graphene-ci/temporal-entity v0.1.1
 	github.com/quasilyte/go-ruleguard/dsl v0.3.23
 	github.com/stretchr/testify v1.12.1
 	github.com/upbound/provider-aws/v2 v2.6.0
@@ -124,7 +125,6 @@ require (
 	github.com/google/gnostic-models v0.7.1 // indirect
 	github.com/google/go-cmp v0.7.0 // indirect
 	github.com/google/go-containerregistry v0.21.9 // indirect
-	github.com/graphene-ci/temporal-entity v0.1.1 // indirect
 	github.com/grpc-ecosystem/go-grpc-middleware/v2 v2.3.3 // indirect
 	github.com/grpc-ecosystem/grpc-gateway/v2 v2.30.0 // indirect
 	github.com/hashicorp/errwrap v1.1.0 // indirect

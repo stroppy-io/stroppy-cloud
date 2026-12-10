@@ -16,6 +16,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"regexp"
 	"sort"
 	"strings"
 	"sync"
@@ -61,7 +62,8 @@ type Options struct {
 	// Stat answers /proc/stat on a machine, call by call; nil: idle jiffies
 	// only, so the steal is zero.
 	Stat func(machine string) activities.CPUStat
-	// Facts answers an agent's facts blob; nil: a generic VM.
+	// Facts answers a machine's identity, by the name of its agent's
+	// machine; nil: a generic VM.
 	Facts func(machine string) spec.MachineFacts
 	// Bandwidth is what the iperf3 probe measures, in Gbit per second;
 	// nil: 10.
@@ -452,6 +454,19 @@ const (
 	stockDiskMBps = 500
 )
 
+// runPrefix is the start of an agent's name: a run names the agents of its
+// machines <run>-<machine>.
+var runPrefix = regexp.MustCompile(`^[0-9a-f]{8}$`)
+
+// machineOf is the machine an agent serves.
+func machineOf(agent string) string {
+	if len(agent) > 9 && agent[8] == '-' && runPrefix.MatchString(agent[:8]) {
+		return agent[9:]
+	}
+
+	return agent
+}
+
 // installMeasurement answers the calibration: the tools' container by its
 // job name, the iperf3 probes, /proc/stat and the agents' facts.
 func installMeasurement(sim *pipelinetest.World, world *World) {
@@ -474,7 +489,7 @@ func installMeasurement(sim *pipelinetest.World, world *World) {
 		sim, activities.NameMachineFacts,
 		func(_ workflow.Context, req activities.FactsRequest) (spec.MachineFacts, error) {
 			if world.opts.Facts != nil {
-				return world.opts.Facts(strings.TrimPrefix(req.Location, "facts/")), nil
+				return world.opts.Facts(machineOf(req.Agent)), nil
 			}
 
 			return spec.MachineFacts{

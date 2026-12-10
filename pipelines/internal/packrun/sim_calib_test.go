@@ -26,9 +26,23 @@ func TestSimulatedPackRunCalibration(t *testing.T) {
 		{
 			name: "a machine is measured, placed on the ladder and fingerprinted",
 			opts: func() packruntest.Options {
-				return packruntest.Options{Calib: func(string) (activities.Calib, bool) {
-					return activities.Calib{CPUST: referenceST, CPUMT: referenceST * 8, MemGBps: 20, DiskIOPS: 10000, DiskMBps: 500}, true
-				}}
+				return packruntest.Options{
+					Calib: func(string) (activities.Calib, bool) {
+						return activities.Calib{CPUST: referenceST, CPUMT: referenceST * 8, MemGBps: 20, DiskIOPS: 10000, DiskMBps: 500}, true
+					},
+					// The identity the run's agent answers for its machine, and
+					// for that machine only.
+					Facts: func(machine string) spec.MachineFacts {
+						if machine != "db-1" {
+							return spec.MachineFacts{}
+						}
+
+						return spec.MachineFacts{
+							Model: "AMD EPYC 7371", Vendor: "AuthenticAMD", Sockets: 1, CoresPerSocket: 8, ThreadsPerCore: 1, NUMANodes: 1,
+							VCPU: 8, RAMGB: 32, Kernel: "6.8.0", SystemVendor: "Yandex Cloud", Virtualized: true,
+						}
+					},
+				}
 			},
 			check: func(t *testing.T, s *sim, result spec.PackResult) {
 				t.Helper()
@@ -47,10 +61,13 @@ func TestSimulatedPackRunCalibration(t *testing.T) {
 				require.Equal(t, 800, machine.Calib.Index)
 				require.Equal(t, "m", machine.Calib.EffectiveClass)
 				require.Equal(t, "m", result.Class)
-				// A simulated agent carries no facts digest, so the machine
-				// groups by its class; the facts' fingerprint is spec's own test.
-				require.Nil(t, machine.Facts)
-				require.Equal(t, "1xm|8c32g|:standard-v3", result.Hardware)
+				// The identity is the agent's record, read through the run's
+				// worker, and the fingerprint is built of it.
+				require.Equal(t, &spec.MachineFacts{
+					Model: "AMD EPYC 7371", Vendor: "AuthenticAMD", Sockets: 1, CoresPerSocket: 8, ThreadsPerCore: 1, NUMANodes: 1,
+					VCPU: 8, RAMGB: 32, Kernel: "6.8.0", SystemVendor: "Yandex Cloud", Virtualized: true,
+				}, machine.Facts)
+				require.Equal(t, "1xAMD EPYC 7371|AuthenticAMD|1/8/1|1|8c32g|:standard-v3", result.Hardware)
 				require.True(t, s.hasEvent(MachineMeasured))
 				require.True(t, s.hasEvent(PlatformCalibrate))
 			},

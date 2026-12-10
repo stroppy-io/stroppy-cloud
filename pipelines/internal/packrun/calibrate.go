@@ -196,16 +196,13 @@ func (r *run) firstOf(named abi.Named) *bind.Machine {
 	return machines[0]
 }
 
-// readFacts reads a machine's identity from its agent's facts.
-func (r *run) readFacts(ctx pipeline.Context, name, location string) {
-	if location == "" {
-		return
-	}
-
+// readFacts reads a machine's identity from its agent's record: a read
+// that fails costs the report its identity, never the run.
+func (r *run) readFacts(ctx pipeline.Context, name string, agent pipeline.Agent) {
 	var facts spec.MachineFacts
 
 	err := workflow.ExecuteActivity(workflow.WithActivityOptions(ctx.Context, runQueue(ctx, factsTimeout)),
-		activities.NameMachineFacts, activities.FactsRequest{Location: location}).Get(ctx.Context, &facts)
+		activities.NameMachineFacts, activities.FactsRequest{Agent: string(agent.AgentId())}).Get(ctx.Context, &facts)
 	if err != nil {
 		r.ctx.Logger().Warn("facts", wordMachine, name, wordError, err.Error())
 
@@ -227,7 +224,7 @@ func (r *run) hostStat(ctx pipeline.Context, agent pipeline.Agent) (activities.C
 	return reading, nil
 }
 
-// factsTimeout bounds the read of an agent's facts blob.
+// factsTimeout bounds the read of an agent's record.
 const factsTimeout = time.Minute
 
 // armNoise polls every machine's steal while the test runs; stopNoise ends it.

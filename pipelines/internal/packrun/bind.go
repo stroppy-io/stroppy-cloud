@@ -383,12 +383,11 @@ func (r *run) waitMachines(ctx pipeline.Context, infra provision.Infra) error {
 				return fmt.Errorf("%s: vm: %w", name, err)
 			}
 
-			state, err := waitAgent(gctx, machine.Agent)
-			if err != nil {
+			if _, err := waitAgent(gctx, machine.Agent); err != nil {
 				return fmt.Errorf("%s: agent: %w", name, err)
 			}
 
-			r.readFacts(pipeline.Context{Context: gctx}, machine.Spec.Name, state.FactsDigest)
+			r.readFacts(pipeline.Context{Context: gctx}, machine.Spec.Name, machine.Agent)
 
 			events.Emit(gctx, events.MachineReady, events.Payload{
 				wordMachine: machine.Spec.Name, wordRole: machine.Spec.Role, "id": info.ID,

@@ -52,14 +52,14 @@ func (r *run) waitBrought(ctx pipeline.Context, machine *bind.Machine) error {
 	// Ready panics on a record that is gone; a brought machine the stand
 	// no longer holds is a platform failure of the run.
 	agent := r.brought[machine.Name]
-	state := agent.Ready(ctx)
+	agent.Ready(ctx)
 
 	events.Emit(ctx, events.MachineReady, events.Payload{
 		wordMachine: machine.Name, wordRole: machine.Role.Key, "private_ip": machine.Value.IP,
 		"brought": true, "agent_id": string(agent.AgentId()),
 	})
 
-	r.readFacts(ctx, machine.Name, state.FactsDigest)
+	r.readFacts(ctx, machine.Name, agent)
 
 	return nil
 }

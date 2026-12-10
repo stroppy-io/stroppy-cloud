@@ -3,7 +3,7 @@
   "hash": "sha256 (JSON canonicalized)",
   "files": {
     "openapi/openapi.yaml": "aa3afded747f4c122a5fb51b9484eaed728b4734b441c886cc36c2c39a5fc073",
-    "pipelines/go.mod": "59402b98d021167678248ceb96bdd78ff84438f781625c6f4b7693bcdf57716a",
+    "pipelines/go.mod": "57116b45202076c5d6a9c682e21597c12a796cad57cbc7f31ce1e15367d88a39",
     "pipelines/live/tests/platform/contracts/test-patch.json": "89fd06898e933f3d542628e9923fbad950bafd4fb1bb893655a67167801415e0",
     "pipelines/schemas/testdata/provider.aws.credentials@1.json": "d1d0664b8badcacebabe02de47320de1fce6e62c1f7448d74ba4cb5435320604",
     "pipelines/schemas/testdata/provider.aws.settings@1.json": "fa4898bb478fc310a830cad135a8f8972935d63c414e66b1f22571ebe3107f68",
