@@ -52,8 +52,12 @@ def _group(name):
         return "queries"
     return "transactions"
 
-def _applies(script, driver, mode, name):
+def _applies(script, driver, mode, name, mpp = False):
     if name in _fixed:
+        return False
+    # The Greenplum family has no refresh functions (stroppy#301) and no
+    # unlogged tables.
+    if mpp and name in ["refresh-functions", "refresh-set", "pg-unlogged"]:
         return False
     if name in _driver_only and driver not in _driver_only[name]:
         return False
@@ -131,11 +135,11 @@ def _rules(script, keys):
         out.append(rule("(root.sql_body != '') != !" + _unset("sql_file"), "execute_sql_source"))
     return out
 
-def fields(script, driver, mode = None, taken = []):
+def fields(script, driver, mode = None, taken = [], mpp = False):
     """The script's own fields the test does not declare itself: inputs,
     rules and params(i), the stroppy flags of the fields the launch sets
     away from stroppy's defaults."""
-    declared = [(p, _input(script, p)) for p in WORKLOADS[script]["params"] if _applies(script, driver, mode, p["name"])]
+    declared = [(p, _input(script, p)) for p in WORKLOADS[script]["params"] if _applies(script, driver, mode, p["name"], mpp)]
     own = [(p, f) for p, f in declared if f.key not in taken]
     keys = [f.key for _, f in declared]
 

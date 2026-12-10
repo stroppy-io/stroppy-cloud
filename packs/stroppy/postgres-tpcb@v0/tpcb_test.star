@@ -88,3 +88,4 @@ def test_ydb_grpcs_behind_haproxy():
     t.eq(url.startswith("url=grpcs://") and ":2137/Root/stroppy" in url, True)
     t.eq("caCertFile=/certs/ca.crt" in args, True)
     t.eq(run["tls"].group, "ydb")
+

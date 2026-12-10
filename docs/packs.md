@@ -254,8 +254,9 @@ a scenario package names only its scale and its own measures:
   `stroppy probe -o json` of the image std pins
   (`packs/testdata/stroppy-probe.json`), with every parameter's type,
   default and limits. `scripts.star` decides only where a parameter applies
-  (the driver that reads it, the named mode that allows it) and adds the
-  rules stroppy states in prose. A field keeps stroppy's default and passes
+  (the driver that reads it, the named mode that allows it; an engine on
+  the `gp` dialect — the Greenplum family — gets no TPC-H refresh functions
+  and no unlogged tables) and adds the rules stroppy states in prose. A field keeps stroppy's default and passes
   a flag only when the launch changes it; a test that declares a field
   itself (its scale under its own name) keeps its own.
 - `machines.star`: a class and a data disk per role, empty for the

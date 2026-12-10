@@ -389,7 +389,11 @@ def benchmark(key, engine, script, inputs, data, parameters, scale = None,
         if connection != None:
             client_inputs.append(connection)
     # The script's own fields the test leaves to the shared declaration.
-    fields = scripts.fields(script, engine.driver, mode, taken = [x.key for x in engine.inputs + inputs])
+    # An engine on the gp dialect is of the Greenplum family: no TPC-H
+    # refresh functions, no unlogged tables.
+    dialects = getattr(engine, "dialects", None)
+    mpp = type(dialects) == "dict" and dialects.get("tpch/tx") == "gp"
+    fields = scripts.fields(script, engine.driver, mode, taken = [x.key for x in engine.inputs + inputs], mpp = mpp)
     inputs = inputs + fields.inputs
     rules = rules + fields.rules + getattr(engine, "rules", [])
     options = struct(query_set = query_set, extra = extra, measure_from = measure_from, data = data,
