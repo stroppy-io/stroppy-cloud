@@ -152,6 +152,12 @@ def _grpc_tls(i, node_type):
 def _client_port(i):
     return _secure_port if i.grpcs else _compute_port
 
+# A database node is ready when it knows its database's endpoints. With
+# proxies every node announces one of them, and those start only once the
+# nodes are ready: a query through them would wait for its own start.
+def _ready(database):
+    return ["CMD-SHELL", 'test -n "$(/ydb -e %s -d %s discovery list)"' % (_grpc("127.0.0.1", _compute_port), database)]
+
 # What a database node announces in discovery: a proxy when the stand has
 # them (nodes spread over the proxies), else its own address, which its
 # certificate names.
@@ -251,7 +257,7 @@ def _stand(i, env, workload):
         ] + _public(i, m, compute.instances(), proxy.instances() if proxy else []),
         tls = tls("ydb", _certs) if i.grpcs else None,
         files = lambda m: {_conf: _config(i, env, storage.on(db.all()).instances(), m, workload, "COMPUTE")},
-        ready = ["CMD", "/ydb", "-e", _grpc("127.0.0.1", _compute_port), "-d", i.database_path, "scheme", "ls", i.database_path],
+        ready = _ready(i.database_path),
         restart = "always", ulimits = limits, scrape = ":%d/counters/prometheus" % _monitor,
     )
     items = [db, compute, storage, init, server, link(server, storage), link(storage, storage)]
@@ -293,6 +299,7 @@ ydb = struct(
     url = _url,
     driver = "ydb",
     rules = _rules,
+    ready = _ready,
     can_start = _can_start,
     refusals = [mirror_needs_yandex],
     # The stroppy container of a grpcs stand verifies the nodes with the run's CA.

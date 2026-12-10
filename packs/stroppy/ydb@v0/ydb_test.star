@@ -63,3 +63,12 @@ def test_mirror_3_dc_needs_yandex_cloud():
     t.refused(_fixture, t.bind(_fixture, inputs = mirrored, provider = "aws"), mirror_needs_yandex)
     st = t.bind(_fixture, inputs = mirrored, provider = "yandex")
     t.eq(st.db.count, 9)
+
+
+# A database node is ready without its proxies: the proxies start after the
+# nodes, so the node's readiness asks it alone for the database's endpoints.
+def test_a_database_node_is_ready_without_its_proxies():
+    st = t.stand(_fixture, inputs = {"database_nodes": 2, "grpcs": True, "haproxy": 2})
+    t.eq(st.haproxy.count, 2)
+    t.eq(ydb.ready("/Root/stroppy"),
+         ["CMD-SHELL", 'test -n "$(/ydb -e grpc://127.0.0.1:2136 -d /Root/stroppy discovery list)"'])
