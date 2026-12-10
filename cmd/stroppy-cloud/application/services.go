@@ -119,7 +119,8 @@ func buildServices(ctx context.Context, cfg *Config, infra *Infra, manager *xshu
 	webhooks := webhook.NewService(webhookRepo, tenants, auditSvc)
 	runRepo := repositories.NewRunRepo(db, tx)
 	runs := run.NewService(runRepo, infra.Graphene, tenants, providers, webhooks, auditSvc, graphene.WithNamespace)
-	projector := run.NewProjector(runRepo, infra.Graphene, webhooks, graphene.WithNamespace, log)
+	projector := run.NewProjector(runRepo, infra.Graphene, webhooks, graphene.WithNamespace, log,
+		cfg.Infra.Graphene.CancelTimeout)
 	cmp := compare.NewService(runRepo, tenants)
 	tenantRepo := repositories.NewTenantRepo(db)
 	adminSvc := admin.NewService(repositories.NewAdminRepo(db), tenantRepo, repositories.NewProfileRepo(db), runRepo, runs, namespaces{infra.Graphene}, probeComponents{infra}, auditSvc, cfg.AdminEmails, infra.Graphene, graphene.WithNamespace)

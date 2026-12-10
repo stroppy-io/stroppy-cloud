@@ -31,6 +31,9 @@ type Projector struct {
 	onFinish  func()
 	window    time.Duration
 	grace     time.Duration
+	// cancelTimeout is how long a run may stay canceling with nothing new
+	// from Graphene before the server ends it itself.
+	cancelTimeout time.Duration
 
 	mu       sync.Mutex
 	active   map[uuid.UUID]struct{}
@@ -52,11 +55,16 @@ const (
 	followGrace = 15 * time.Second
 )
 
-// NewProjector wires the worker.
-func NewProjector(repo Repository, g Graphene, publisher Publisher, scope func(context.Context, string) context.Context, log *xlog.Logger) *Projector {
+// NewProjector wires the worker; cancelTimeout bounds how long a cancel
+// nobody answers keeps a run open.
+func NewProjector(
+	repo Repository, g Graphene, publisher Publisher,
+	scope func(context.Context, string) context.Context, log *xlog.Logger, cancelTimeout time.Duration,
+) *Projector {
 	return &Projector{
 		repo: repo, graphene: g, publisher: publisher, scope: scope, log: log, window: followWindow, grace: followGrace,
-		active: map[uuid.UUID]struct{}{}, released: map[uuid.UUID]time.Time{},
+		cancelTimeout: cancelTimeout,
+		active:        map[uuid.UUID]struct{}{}, released: map[uuid.UUID]time.Time{},
 	}
 }
 
@@ -193,6 +201,15 @@ func (p *Projector) follow(ctx context.Context, l Live) {
 			// The workflow may already have closed while cancellation was
 			// in flight. Still observe its outcome; retry the command next tick.
 			p.log.Debug("projector: cancel delivery", xlog.String("run", r.ID.String()), xlog.Error("error", err))
+		}
+
+		// Nothing came of the cancel for the whole time: its answer is not
+		// coming (a release removed the run's pipeline, and with it the
+		// worker that tears stands down).
+		if !r.UpdatedAt.IsZero() && time.Since(r.UpdatedAt) > p.cancelTimeout {
+			p.abandonCancel(ctx, sctx, &r)
+
+			return
 		}
 	}
 	state, status, lastID := r.State, r.Status, r.LastEventID
@@ -368,22 +385,70 @@ func (p *Projector) finish(ctx, sctx context.Context, r Run, status Status, reas
 		return
 	}
 
+	p.publishFinished(ctx, &r, status, reason)
+}
+
+// publishFinished tells the webhooks a run ended; its slot and quota are
+// free for the queue.
+func (p *Projector) publishFinished(ctx context.Context, row *Run, status Status, reason string) {
 	if p.publisher == nil {
 		return
 	}
+
 	event := EventRunFinished
+
 	switch status { //nolint:exhaustive // finish sees terminal statuses only
 	case StatusFailed:
 		event = EventRunFailed
 	case StatusCancelled:
 		event = EventRunCancelled
 	}
-	cur, err = p.repo.ByID(ctx, r.ID)
-	if err != nil {
-		cur = r
+
+	cur := row
+
+	if stored, err := p.repo.ByID(ctx, row.ID); err == nil {
+		cur = &stored
 	}
-	payload := map[string]any{"id": cur.ID, "name": cur.Name, "status": status, "status_reason": reason, "summary": cur.Summary, "suite_run_id": cur.SuiteRunID, "tps": cur.TPS}
-	_ = p.publisher.Publish(ctx, r.TenantID, event, payload) //nolint:errcheck // delivery is best-effort
+
+	payload := map[string]any{
+		"id": cur.ID, "name": cur.Name, "status": status, "status_reason": reason,
+		"summary": cur.Summary, "suite_run_id": cur.SuiteRunID, "tps": cur.TPS,
+	}
+	_ = p.publisher.Publish(ctx, row.TenantID, event, payload) // delivery is best-effort
+}
+
+// abandonCancel ends a run whose cancel Graphene did not acknowledge for
+// the configured time: nobody is left to tear its stand down, so the
+// server asks for the run's resources itself, drops the run's registry
+// token and closes the run, its reason saying what became of the resources.
+func (p *Projector) abandonCancel(ctx, sctx context.Context, row *Run) {
+	reason := fmt.Sprintf("canceled by the server: the cancel was not acknowledged within %s", p.cancelTimeout)
+
+	if err := p.graphene.DeleteRef(sctx, row.GrapheneRef()); err != nil {
+		reason += "; its resources were not released: " + err.Error()
+		p.log.Warn("projector: cancel nobody answered, resources",
+			xlog.String("run", row.ID.String()), xlog.Error("error", err))
+	} else {
+		reason += "; its resources were released"
+	}
+
+	if row.Snapshot.Pack != nil {
+		if err := p.pack.finish(ctx, sctx, row, spec.PackResult{}); err != nil {
+			p.log.Warn("projector: cancel nobody answered, pack finish",
+				xlog.String("run", row.ID.String()), xlog.Error("error", err))
+		}
+	}
+
+	now := time.Now().UTC()
+
+	if err := p.repo.SetStatus(ctx, row.ID, StatusCancelled, PhaseDone, reason, nil, &now); err != nil {
+		p.log.Warn("projector: cancel nobody answered, close",
+			xlog.String("run", row.ID.String()), xlog.Error("error", err))
+
+		return
+	}
+
+	p.publishFinished(ctx, row, StatusCancelled, reason)
 }
 
 func (p *Projector) finishPack(ctx, sctx context.Context, row *Run, status Status, raw json.RawMessage) error {

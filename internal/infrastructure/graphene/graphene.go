@@ -19,6 +19,11 @@ type Config struct {
 	// the caller set no earlier deadline; streams are not bounded. A user
 	// waits for these calls, so a hung Graphene fails them fast.
 	CallTimeout time.Duration `json:"call_timeout" schemapb:"default=10s"`
+	// CancelTimeout is how long a run may stay canceling with nothing new
+	// from Graphene before the server ends it and releases its resources
+	// itself: a release can remove the run's pipeline, and with it the
+	// worker that would answer the cancel and tear the stand down.
+	CancelTimeout time.Duration `json:"cancel_timeout" schemapb:"default=30m;gte=1m"`
 }
 
 // NamespaceHeader carries the tenant namespace on every call.

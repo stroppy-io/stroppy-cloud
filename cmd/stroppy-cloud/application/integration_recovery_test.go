@@ -125,7 +125,7 @@ func TestE2EKeptStandRecovery(t *testing.T) {
 					}
 				}
 			}
-			observer := run.NewProjector(repo, e.app.infra.Graphene, e.app.services.Webhooks, graphene.WithNamespace, testLog)
+			observer := run.NewProjector(repo, e.app.infra.Graphene, e.app.services.Webhooks, graphene.WithNamespace, testLog, time.Hour)
 			eventually(t, 10*time.Second, func() bool {
 				observer.Tick(e.ctx)
 				var view runView

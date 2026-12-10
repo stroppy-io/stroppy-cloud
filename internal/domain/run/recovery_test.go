@@ -18,6 +18,9 @@ import (
 
 var errOutage = errors.New("injected outage")
 
+// cancelUnanswered is the fixture's bound on a cancel nobody answers.
+const cancelUnanswered = 30 * time.Minute
+
 type recoveryRepo struct {
 	Repository
 	r        Run
@@ -63,14 +66,15 @@ func (m *recoveryRepo) SetKeep(_ context.Context, _ uuid.UUID, kept bool, until 
 
 type recoveryGraphene struct {
 	Graphene
-	startErr, closeErr, cancelErr, statusErr error
-	starts, cancels                          int
-	ids                                      []string
-	params                                   []string
-	events                                   []RawEvent
-	status                                   string
-	raw                                      json.RawMessage
-	held                                     []Holding
+	startErr, closeErr, cancelErr, statusErr, deleteErr error
+	starts, cancels, secrets                            int
+	deleted                                             []string
+	ids                                                 []string
+	params                                              []string
+	events                                              []RawEvent
+	status                                              string
+	raw                                                 json.RawMessage
+	held                                                []Holding
 }
 
 func (g *recoveryGraphene) StartRun(_ context.Context, id, _ string, params any, _ map[string]string) error {
@@ -105,6 +109,11 @@ func (g *recoveryGraphene) RunClose(context.Context, string) (json.RawMessage, s
 
 func (g *recoveryGraphene) CancelRun(context.Context, string) error { g.cancels++; return g.cancelErr }
 
+func (g *recoveryGraphene) DeleteRef(_ context.Context, ref string) error {
+	g.deleted = append(g.deleted, ref)
+	return g.deleteErr
+}
+
 func (g *recoveryGraphene) Holdings(context.Context, string, string) ([]Holding, error) {
 	return g.held, nil
 }
@@ -115,7 +124,7 @@ func recoveryFixture() (*recoveryRepo, *recoveryGraphene, *Projector) {
 	repo := &recoveryRepo{r: Run{ID: uuid.New(), Status: StatusPending, CreatedAt: now, AdmittedAt: &now, RunSpec: json.RawMessage(`{}`)}, events: map[int64]Event{}}
 	g := &recoveryGraphene{status: "completed", raw: json.RawMessage(`{"summary":{"tps":123},"metrics":{"count":{"value":9007199254740993}}}`), events: []RawEvent{{ID: 1, Kind: "run-started", At: now}, {ID: 2, Kind: "run-completed", At: now.Add(time.Second)}}}
 	log := xlog.NewConsole(xlog.WithWriter(io.Discard))
-	p := NewProjector(repo, g, nil, func(ctx context.Context, _ string) context.Context { return ctx }, log)
+	p := NewProjector(repo, g, nil, func(ctx context.Context, _ string) context.Context { return ctx }, log, cancelUnanswered)
 	// Every run is a package run.
 	repo.r.Snapshot.Pack = &PackSnapshot{}
 	p.WithPackAdmission(&PackAdmission{pipeline: g, results: g})
@@ -124,7 +133,7 @@ func recoveryFixture() (*recoveryRepo, *recoveryGraphene, *Projector) {
 
 func (g *recoveryGraphene) PackPipelineImage(context.Context) (string, error)   { return "fixture", nil }
 func (g *recoveryGraphene) HasRunSecret(context.Context, string) (bool, error)  { return true, nil }
-func (g *recoveryGraphene) DeleteSecret(context.Context, string) error          { return nil }
+func (g *recoveryGraphene) DeleteSecret(context.Context, string) error          { g.secrets++; return nil }
 func (g *recoveryGraphene) Record(context.Context, *Run, spec.PackResult) error { return nil }
 
 func (g *recoveryGraphene) StartPackRun(ctx context.Context, id, image string, params any, labels map[string]string) error {
@@ -209,6 +218,58 @@ func TestRecoveryCancellationDelivery(t *testing.T) {
 	p.follow(context.Background(), Live{ID: repo.r.ID})
 	if repo.r.Status != StatusCancelled || g.cancels != 2 || g.starts != 0 {
 		t.Fatal("cancel recovery relaunched or failed to cancel")
+	}
+}
+
+// A cancel Graphene does not acknowledge ends by the server: past
+// cancelUnanswered the run is canceled, its resources are asked to go, the
+// run's registry token is dropped and the reason says what happened.
+func TestRecoveryCancelNobodyAnswersEndsTheRun(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		name      string
+		deleteErr error
+		want      string
+	}{
+		{name: "released", want: "its resources were released"},
+		{name: "release refused", deleteErr: errOutage, want: "its resources were not released"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			repo, g, p := recoveryFixture()
+			now := time.Now().UTC()
+			repo.r.Status, repo.r.StartedAt, repo.r.UpdatedAt = StatusCancelling, ptr(now), now.Add(-cancelUnanswered-time.Minute)
+			g.events, g.status, g.deleteErr = nil, "running", tc.deleteErr
+			p.follow(context.Background(), Live{ID: repo.r.ID})
+			if repo.r.Status != StatusCancelled || repo.r.Phase != PhaseDone || repo.r.FinishedAt == nil {
+				t.Fatalf("the run did not end: %+v", repo.r)
+			}
+			if len(g.deleted) != 1 || g.deleted[0] != repo.r.GrapheneRef() {
+				t.Fatalf("the run's resources were not asked to go: %v", g.deleted)
+			}
+			if !strings.Contains(repo.r.StatusReason, "not acknowledged") || !strings.Contains(repo.r.StatusReason, tc.want) {
+				t.Fatalf("the reason does not say what happened: %q", repo.r.StatusReason)
+			}
+			if g.cancels != 1 || g.secrets != 1 {
+				t.Fatalf("one more cancel delivery and one dropped registry token: %d %d", g.cancels, g.secrets)
+			}
+		})
+	}
+}
+
+// A young cancel is Graphene's to finish: the server keeps delivering it.
+func TestRecoveryYoungCancelIsLeftToGraphene(t *testing.T) {
+	t.Parallel()
+
+	repo, g, p := recoveryFixture()
+	now := time.Now().UTC()
+	repo.r.Status, repo.r.StartedAt, repo.r.UpdatedAt = StatusCancelling, ptr(now), now.Add(-cancelUnanswered+time.Minute)
+	g.events, g.status = nil, "running"
+	p.follow(context.Background(), Live{ID: repo.r.ID})
+	if repo.r.Status != StatusCancelling || len(g.deleted) != 0 || g.cancels != 1 {
+		t.Fatalf("a young cancel was not left to Graphene: %+v %v %d", repo.r, g.deleted, g.cancels)
 	}
 }
 
