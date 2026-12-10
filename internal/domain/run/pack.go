@@ -22,6 +22,7 @@ import (
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/packrun"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/provider"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/stands"
+	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/abi"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/bind"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/host"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/version"
@@ -369,7 +370,7 @@ func (s *Service) preparePack(ctx context.Context, actor auth.Actor, tenantID uu
 
 	plan, err := s.pack.executor.Preview(ctx, files, input.Module, &input.Run)
 	if err != nil {
-		return packrun.Input{}, PackValidation{}, err
+		return packrun.Input{}, PackValidation{}, packrun.ScrubRefusal(err, manifestOf(&input), input.Run.Inputs)
 	}
 
 	if len(plan.Refusals) > 0 {
@@ -392,6 +393,18 @@ func (s *Service) preparePack(ctx context.Context, actor auth.Actor, tenantID uu
 		Test: input.PinnedTest, ClosureSHA256: input.Run.Closure.SHA256, Plan: plan,
 		Quotas: quotas,
 	}, nil
+}
+
+// manifestOf is the test the launch pinned, as its release describes it;
+// nil when the release does not carry it.
+func manifestOf(input *packrun.Input) *abi.TestManifest {
+	for _, test := range input.Release.Tests {
+		if test != nil && test.Key == pinnedKey(input.PinnedTest) {
+			return test
+		}
+	}
+
+	return nil
 }
 
 func packRefused(refusals []spec.Refusal) error {
@@ -471,15 +484,13 @@ func packRow(actor auth.Actor, tenantID uuid.UUID, input *packrun.Input, validat
 	now := time.Now().UTC()
 	visible := map[string]string{}
 
-	for _, test := range input.Release.Tests {
-		if test != nil && test.Key == pinnedKey(input.PinnedTest) {
-			inputs, err := packrun.VisibleInputs(test, input.Run.Inputs)
-			if err != nil {
-				return Run{}, err
-			}
-
-			visible = packrun.InputTexts(inputs)
+	if test := manifestOf(input); test != nil {
+		inputs, err := packrun.VisibleInputs(test, input.Run.Inputs)
+		if err != nil {
+			return Run{}, err
 		}
+
+		visible = packrun.InputTexts(inputs)
 	}
 
 	ratingTenant := opts.RatingTenant == nil || *opts.RatingTenant

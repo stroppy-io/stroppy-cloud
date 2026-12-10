@@ -95,11 +95,14 @@ func TestLoadRefusedByTheStand(t *testing.T) {
 	h := New(nil, DefaultLimits(), nil)
 
 	refusing := closure(t)
-	source := strings.Replace(xSrc, "def stand(i, env):\n", `def stand(i, env):
+	// The bug sits one call deep, where the diagnostic carries a call stack.
+	source := strings.Replace(xSrc, "def stand(i, env):\n", `def buggy(i):
+    return [role("db", count = i.nope)]
+def stand(i, env):
     if i.warehouses == 5:
         fail("five warehouses build no stand")
     if i.warehouses == 6:
-        return [role("db", count = i.nope)]
+        return buggy(i)
 `, 1)
 	require.NotEqual(t, xSrc, source)
 	file, err := NewFile("x.star", []byte(source))
@@ -116,6 +119,16 @@ func TestLoadRefusedByTheStand(t *testing.T) {
 	_, err = h.Load(ctx, refusing, pkg(), "x", map[string]any{"warehouses": 6})
 	require.ErrorIs(t, err, ErrLoadFailed)
 	require.NotErrorAs(t, err, &refused)
+
+	// A bug is told to a launch at its position; the call stack stays with
+	// the package author's diagnostic.
+	var failed *LoadError
+	require.ErrorAs(t, err, &failed)
+	require.Contains(t, err.Error(), "Traceback")
+	require.Contains(t, failed.Summary(), "x.star:")
+	require.Contains(t, failed.Summary(), "evaluation_failed")
+	require.Contains(t, failed.Summary(), "nope")
+	require.NotContains(t, failed.Summary(), "Traceback")
 }
 
 // The acting ctx bodies: a loaded run calls ctx.sleep through the host's

@@ -209,6 +209,13 @@ func preview(ctx context.Context, evaluator *host.Host, req Request) Response {
 			return Response{Refusal: "pack_launch_refused", Error: refused.Cause}
 		}
 
+		// A stand that fails by a bug refuses the launch the same way: told
+		// at its position, without the call stack.
+		var failed *host.LoadError
+		if errors.As(err, &failed) {
+			return Response{Refusal: "pack_launch_refused", Error: failed.Summary()}
+		}
+
 		return Response{Refusal: "pack_inputs_invalid", Error: err.Error()}
 	}
 	defer loaded.Stop()

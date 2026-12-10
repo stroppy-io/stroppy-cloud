@@ -63,6 +63,22 @@ func (e *LoadError) Error() string {
 // Unwrap is the sentinel the load failed with.
 func (e *LoadError) Unwrap() error { return ErrLoadFailed }
 
+// traceback opens the call stack an evaluation error's diagnostic ends with.
+const traceback = " (Traceback (most recent call last)"
+
+// Summary is the failure as a launch is told of it: every diagnostic at its
+// position, without the call stacks a package author reads in the editor.
+func (e *LoadError) Summary() string {
+	msgs := make([]string, 0, len(e.Diagnostics))
+
+	for _, diag := range e.Diagnostics {
+		message, _, _ := strings.Cut(diag.Message, traceback)
+		msgs = append(msgs, fmt.Sprintf("%s:%d:%d: %s: %s", diag.File, diag.Line, diag.Col, diag.Code, message))
+	}
+
+	return "the package did not evaluate: " + strings.Join(msgs, "; ")
+}
+
 // Load evaluates the package of a closure and returns the test named by
 // key, with the inputs record built from plain values (the launch form's
 // JSON). The stand is evaluated once on the reference profile — what does

@@ -2,7 +2,9 @@ package packrun
 
 import (
 	"encoding/json"
+	"errors"
 	"reflect"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -20,18 +22,10 @@ import (
 // an input the test does not declare is not an input.
 func VisibleInputs(test *abi.TestManifest, given map[string]any) (map[string]any, error) {
 	out := map[string]any{}
-	if test == nil || len(test.Schema) == 0 {
-		return out, nil
-	}
 
-	var schema schemapb.Schema
-	if err := (protojson.UnmarshalOptions{DiscardUnknown: true}).Unmarshal(test.Schema, &schema); err != nil {
-		return nil, errs.Wrap(errs.CodeInternal, "decode pinned input schema", err)
-	}
-
-	defaults := make(map[string]any, len(test.Inputs))
-	for _, input := range test.Inputs {
-		defaults[input.Key] = input.Default
+	schema, defaults, err := formOf(test)
+	if err != nil {
+		return out, err
 	}
 
 	for _, field := range schema.GetFields() {
@@ -55,6 +49,145 @@ func VisibleInputs(test *abi.TestManifest, given map[string]any) (map[string]any
 	}
 
 	return out, nil
+}
+
+// formOf is the launch form of a test as its release stores it, with the
+// declared default of every input: a form without fields when the test
+// declares none.
+func formOf(test *abi.TestManifest) (*schemapb.Schema, map[string]any, error) {
+	schema, defaults := &schemapb.Schema{}, map[string]any{}
+	if test == nil {
+		return schema, defaults, nil
+	}
+
+	for _, input := range test.Inputs {
+		defaults[input.Key] = input.Default
+	}
+
+	if len(test.Schema) == 0 {
+		return schema, defaults, nil
+	}
+
+	var declared schemapb.Schema
+	if err := (protojson.UnmarshalOptions{DiscardUnknown: true}).Unmarshal(test.Schema, &declared); err != nil {
+		return nil, nil, errs.Wrap(errs.CodeInternal, "decode pinned input schema", err)
+	}
+
+	return &declared, defaults, nil
+}
+
+// maxCauseRunes bounds the message a refusal tells a launch.
+const maxCauseRunes = 512
+
+// ScrubRefusal takes the launch's secret input values out of the message of
+// a refusal and bounds the message: a package may word its refusal with
+// what it was given, and the message reaches the console, logs and audit.
+// The error is fixed in place, so that no copy keeps the secret. An error
+// without a message, or not the domain's, is returned as it is.
+func ScrubRefusal(err error, test *abi.TestManifest, given map[string]any) error {
+	var coded *errs.Error
+	if !errors.As(err, &coded) {
+		return err
+	}
+
+	message, said := coded.Params["message"]
+	if !said || message == "" {
+		return err
+	}
+
+	secrets, serr := secretTexts(test, given)
+	if serr != nil {
+		return serr
+	}
+
+	// The longest first: one secret inside another is covered whole.
+	slices.SortFunc(secrets, func(a, b string) int { return len(b) - len(a) })
+
+	for _, secret := range secrets {
+		message = strings.ReplaceAll(message, secret, "***")
+	}
+
+	if cause := []rune(message); len(cause) > maxCauseRunes {
+		message = string(cause[:maxCauseRunes]) + "…"
+	}
+
+	coded.Detail = message
+	coded.Params["message"] = message
+
+	return coded
+}
+
+// secretTexts are the strings of a launch's secret inputs — the values the
+// launch gave or their declared defaults — wherever the form marks them:
+// a field, an item of a list, a member of an object, a value of a map.
+func secretTexts(test *abi.TestManifest, given map[string]any) ([]string, error) {
+	schema, defaults, err := formOf(test)
+	if err != nil {
+		return nil, err
+	}
+
+	var out []string
+
+	for _, field := range schema.GetFields() {
+		value, ok := given[field.GetName()]
+		if !ok {
+			value = defaults[field.GetName()]
+		}
+
+		secretLeaves(field, value, &out)
+	}
+
+	return out, nil
+}
+
+func secretLeaves(field *schemapb.Schema_Field, value any, out *[]string) {
+	member := func(fields []*schemapb.Schema_Field, record map[string]any) {
+		for _, sub := range fields {
+			if part, present := record[sub.GetName()]; present {
+				secretLeaves(sub, part, out)
+			}
+		}
+	}
+
+	switch {
+	case field.GetSecret():
+		stringsOf(value, out)
+	case field.GetObject() != nil:
+		if record, ok := value.(map[string]any); ok {
+			member(field.GetObject().GetSchema().GetFields(), record)
+		}
+	case field.GetList() != nil && len(field.GetList().GetItems()) > 0:
+		if items, ok := value.([]any); ok {
+			for _, item := range items {
+				secretLeaves(field.GetList().GetItems()[0], item, out)
+			}
+		}
+	case field.GetMap() != nil && field.GetMap().GetValueField() != nil:
+		if record, ok := value.(map[string]any); ok {
+			for _, part := range record {
+				secretLeaves(field.GetMap().GetValueField(), part, out)
+			}
+		}
+	}
+}
+
+// stringsOf is every string under a secret value: itself, the items of a
+// list, the values of an object. An empty string is nothing to take out.
+func stringsOf(value any, out *[]string) {
+	switch typed := value.(type) {
+	case string:
+		if typed != "" {
+			*out = append(*out, typed)
+		}
+	case []any:
+		for _, item := range typed {
+			stringsOf(item, out)
+		}
+	case map[string]any:
+		for _, part := range typed {
+			stringsOf(part, out)
+		}
+	}
 }
 
 // secretItems reports a list whose items are secrets: shown joined, they

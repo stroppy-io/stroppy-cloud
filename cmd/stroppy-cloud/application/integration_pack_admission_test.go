@@ -87,9 +87,15 @@ failed = failure("smoke_failed", params = ["detail"])
 def can_start(i, st):
     if i.count == 3:
         refuse(triple, count = i.count)
+def buggy(i):
+    return [role("worker_custom", count = 10 // (i.count - 6))]
 def stand(i, env):
     if i.count == 5:
         fail("count five builds no stand")
+    if i.count == 6:
+        return buggy(i)
+    if i.count == 7:
+        fail("private is " + i.private)
     return [role("worker_custom", count = i.count)]
 def run(ctx, i, st):
     ctx.sleep(seconds(0), step = s)
@@ -123,6 +129,22 @@ smoke = test("smoke", inputs = [count, private], stand = stand, steps = [s], mea
 	// diagnostic.
 	require.NotContains(t, string(unsafe.Body), "Traceback")
 	require.NotContains(t, string(unsafe.Body), "did not load")
+
+	// A stand that fails by a bug is told at its position, without the call
+	// stack; a refusal worded with a secret input loses the secret.
+	broken := e.req(http.MethodPost, path+":validate", map[string]any{"test": test, "inputs": map[string]any{"count": 6}}, owner)
+	e.problem(broken, 422, "invalid", "package_launch_refused")
+	require.Contains(t, string(broken.Body), "smoke.star:")
+	require.Contains(t, string(broken.Body), "evaluation_failed")
+	require.Contains(t, string(broken.Body), "division by zero")
+	require.NotContains(t, string(broken.Body), "Traceback")
+
+	leaky := e.req(http.MethodPost, path+":validate", map[string]any{
+		"test": test, "inputs": map[string]any{"count": 7, "private": "fixture-secret-value"},
+	}, owner)
+	e.problem(leaky, 422, "invalid", "package_launch_refused")
+	require.Contains(t, string(leaky.Body), "private is ***")
+	require.NotContains(t, string(leaky.Body), "fixture-secret-value")
 
 	body := map[string]any{"test": test, "inputs": map[string]any{"private": "fixture-secret-value"}}
 	var validation struct {

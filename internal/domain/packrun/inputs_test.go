@@ -2,10 +2,13 @@ package packrun
 
 import (
 	"encoding/json"
+	"errors"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/stroppy-io/stroppy-cloud/internal/domain/errs"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/abi"
 )
 
@@ -62,6 +65,99 @@ func TestVisibleInputs(t *testing.T) {
 	visible, err := VisibleInputs(none, map[string]any{"warehouses": 1})
 	require.NoError(t, err)
 	require.Empty(t, visible, "no schema: nothing to show")
+}
+
+// A refusal's message reaches the launch as the package worded it, with the
+// launch's secret inputs taken out and its length bounded.
+func TestScrubRefusal(t *testing.T) {
+	t.Parallel()
+
+	nested := `{"fields":[{"name":"user"},{"name":"password","secret":true},` +
+		`{"name":"connection","object":{"schema":{"fields":[{"name":"host"},{"name":"auth_token","secret":true}]}}},` +
+		`{"name":"tokens","list":{"items":[{"name":"token","secret":true}]}},` +
+		`{"name":"args","map":{"valueField":{"name":"value","secret":true}}}]}`
+
+	refused := func(message string) error {
+		return errs.Invalid(message).Because("package_launch_refused", "message", message)
+	}
+	said := func(t *testing.T, err error) (string, map[string]string) {
+		t.Helper()
+
+		var coded *errs.Error
+		require.ErrorAs(t, err, &coded)
+
+		return coded.Detail, coded.Params
+	}
+
+	cases := []struct {
+		name    string
+		test    *abi.TestManifest
+		given   map[string]any
+		message string
+		want    string
+	}{
+		{
+			name:    "a secret the launch gave",
+			test:    &abi.TestManifest{Schema: json.RawMessage(nested)},
+			given:   map[string]any{"password": "s3cr3t"},
+			message: "password s3cr3t is refused",
+			want:    "password *** is refused",
+		},
+		{
+			name: "a secret inside an object, a list and a map",
+			test: &abi.TestManifest{Schema: json.RawMessage(nested)},
+			given: map[string]any{
+				"connection": map[string]any{"host": "db", "auth_token": "tok-1"},
+				"tokens":     []any{"sekrit-1"}, "args": map[string]any{"k": "map-secret"},
+			},
+			message: "token sekrit-1 at host db with key map-secret (tok-1)",
+			want:    "token *** at host db with key *** (***)",
+		},
+		{
+			name:    "a declared default is a secret too",
+			test:    &abi.TestManifest{Schema: json.RawMessage(nested), Inputs: []abi.InputM{{Key: "password", Default: "default-pass"}}},
+			given:   map[string]any{},
+			message: "default-pass is refused",
+			want:    "*** is refused",
+		},
+		{
+			name:    "an empty secret changes nothing",
+			test:    &abi.TestManifest{Schema: json.RawMessage(nested)},
+			given:   map[string]any{"password": ""},
+			message: "nothing to take out",
+			want:    "nothing to take out",
+		},
+		{
+			name:    "a long message is cut",
+			test:    &abi.TestManifest{Schema: json.RawMessage(nested)},
+			message: strings.Repeat("a", maxCauseRunes+40),
+			want:    strings.Repeat("a", maxCauseRunes) + "…",
+		},
+		{
+			name:    "no schema: only the bound holds",
+			given:   map[string]any{"password": "s3cr3t"},
+			message: "password s3cr3t",
+			want:    "password s3cr3t",
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			detail, params := said(t, ScrubRefusal(refused(tc.message), tc.test, tc.given))
+			require.Equal(t, tc.want, detail)
+			require.Equal(t, map[string]string{"message": tc.want}, params)
+		})
+	}
+
+	foreign := errors.New("boom")
+	require.Same(t, foreign, ScrubRefusal(foreign, nil, nil), "not the domain's error")
+
+	// A refusal the package declared carries its key and numbers, not a
+	// message: it is returned as it is.
+	declared := errs.Invalid("test refused the bound stand").Because("pack_start_refused")
+	require.Same(t, declared, ScrubRefusal(declared, nil, nil))
 }
 
 func TestInputTexts(t *testing.T) {

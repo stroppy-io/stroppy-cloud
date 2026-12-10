@@ -1453,7 +1453,12 @@ the package are returned as the run's refusal with the declared key,
 parameters and field. A `fail()` of the stand function is answered as
 `package_launch_refused` with its text as the `message` parameter — the
 console shows it in words — and a stand that binds to nothing as
-`pack_binding_invalid` with the cause.
+`pack_binding_invalid` with the cause. The message is cut at 512
+characters and carries none of the launch's secret input values
+(`packrun.ScrubRefusal`): a package may word its refusal with what it was
+given. A stand that fails by a bug is refused the same way, told at its
+position without the call stack (`host.LoadError.Summary`); the stack
+stays in the diagnostic the editor and `stroppy-cloud pack test` show.
 
 **Simulation and the end-to-end contour.** `internal/packrun/sim_test.go`
 runs the whole workflow on `pipeline/pkg/pipelinetest` with
