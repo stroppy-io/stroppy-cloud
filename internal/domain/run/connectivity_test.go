@@ -5,6 +5,10 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/stretchr/testify/require"
+
+	"github.com/stroppy-io/stroppy-cloud/pipelines/workflows"
 )
 
 func networkChecked(id int64, payload string) RawEvent {
@@ -74,4 +78,28 @@ func TestArtifactRefsIncludePackageFiles(t *testing.T) {
 	if got := artifactRefs(&r); strings.Join(got, ",") != "artifact/a-log,artifact/file-report" {
 		t.Fatalf("refs %v", got)
 	}
+}
+
+// The pipeline's connectivity milestone is read through its public door: a
+// path it reports names the machine that dialed and the machine dialed,
+// and the timeline words it so.
+func TestConnectivityReadsThePipelinesPath(t *testing.T) {
+	t.Parallel()
+
+	raw, err := json.Marshal(map[string]any{
+		"stage": "deploy", "total": 1, "failed": 1, "critical": 1,
+		"pairs": []workflows.NetPath{{
+			From: "runner-1", To: "db-1", Port: 5432, Address: "10.0.0.5", Critical: true,
+			Outcome: "refused", LatencyMs: 0.2, Attempts: 60, Error: "dial tcp: connection refused",
+		}},
+	})
+	require.NoError(t, err)
+
+	var payload map[string]any
+	require.NoError(t, json.Unmarshal(raw, &payload))
+
+	state, err := connectivityOf(payload, time.Unix(7, 0))
+	require.NoError(t, err)
+	require.Equal(t, "db-1:5432 from runner-1 (refused)", state.reason())
+	require.Equal(t, "dial tcp: connection refused", state.Pairs[0].Error)
 }

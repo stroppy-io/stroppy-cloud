@@ -130,30 +130,42 @@ func TestCappedKeepsTheHead(t *testing.T) {
 }
 
 // A failing path is dialed again until the window closes — longer than an
-// activity may stay silent — so the probe heartbeats while it waits.
-func TestNetProbeHeartbeatsWhileAPathStaysClosed(t *testing.T) {
-	// The hooks are the package's; the other tests that read them are
-	// sequential and have finished when a parallel test resumes.
+// activity may stay silent — and every attempt is a heartbeat. The test
+// counts the beats itself: Temporal delivers the worker's in batches.
+func TestNetProbeHeartbeatsOnEveryAttempt(t *testing.T) {
 	t.Parallel()
-
-	every, on, beat := heartbeatEvery, heartbeatsOn, heartbeat
-	t.Cleanup(func() { heartbeatEvery, heartbeatsOn, heartbeat = every, on, beat })
-	heartbeatEvery = 5 * time.Millisecond
-	heartbeatsOn = func(context.Context) bool { return true }
-
-	var beats atomic.Int32
-
-	heartbeat = func(context.Context, ...any) { beats.Add(1) }
 
 	closed, err := net.Listen("tcp", "127.0.0.1:0")
 	require.NoError(t, err)
 	address := closed.Addr().String()
 	require.NoError(t, closed.Close())
 
-	result, err := NetProbe(t.Context(), NetProbeRequest{
+	var beats atomic.Int32
+
+	ctx := context.WithValue(t.Context(), probeBeatKey{}, func(string) { beats.Add(1) })
+
+	result, err := NetProbe(ctx, NetProbeRequest{
 		Targets: []NetTarget{{Machine: "db-1", Address: address}}, DialTimeout: 100 * time.Millisecond, Window: 1500 * time.Millisecond,
 	})
 	require.NoError(t, err)
 	require.Equal(t, NetRefused, result.Pairs[0].Outcome)
-	require.GreaterOrEqual(t, beats.Load(), int32(2), "a beat at the start, then beats while the window is open")
+	require.GreaterOrEqual(t, beats.Load(), int32(2), "a beat at the first dial, then one at every re-dial")
+}
+
+// A target of the stand is a machine's address and a port: the probe dials
+// the port on the address.
+func TestNetProbeDialsTheTargetsPort(t *testing.T) {
+	t.Parallel()
+
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = listener.Close() })
+
+	port := listener.Addr().(*net.TCPAddr).Port
+
+	result, err := NetProbe(t.Context(), NetProbeRequest{
+		Targets: []NetTarget{{Machine: "db-1", Address: "127.0.0.1", Port: port}}, DialTimeout: time.Second, Window: time.Second,
+	})
+	require.NoError(t, err)
+	require.Equal(t, NetOK, result.Pairs[0].Outcome, result.Pairs[0].Error)
 }

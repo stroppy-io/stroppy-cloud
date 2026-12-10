@@ -20,6 +20,7 @@ import (
 	"go.temporal.io/sdk/worker"
 	"go.temporal.io/sdk/workflow"
 
+	"github.com/stroppy-io/stroppy-cloud/pipelines/internal/activities"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/internal/events"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/packruntest"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/spec"
@@ -153,6 +154,8 @@ type sim struct {
 	events  []string
 	// onEvent is told every milestone as it is emitted.
 	onEvent func(env *testsuite.TestWorkflowEnvironment, name string)
+	// payloads are the milestones' payloads, in the order they were emitted.
+	payloads []emitted
 	// attached are the containers the run attached to by name.
 	attached []string
 }
@@ -171,13 +174,15 @@ func newSim(t *testing.T, closure *spec.Closure, opts packruntest.Options) *sim 
 
 	w.Handle(events.ActivityName, func(_ workflow.Context, args []any) (any, error) {
 		var req struct {
-			Name string `json:"name"`
+			Name    string          `json:"name"`
+			Payload json.RawMessage `json:"payload"`
 		}
 		if err := pipelinetest.Decode(args, 0, &req); err != nil {
 			return nil, err
 		}
 
 		s.events = append(s.events, req.Name)
+		s.payloads = append(s.payloads, emitted{Name: req.Name, Payload: req.Payload})
 		if s.onEvent != nil {
 			s.onEvent(s.w.Env, req.Name)
 		}
@@ -304,6 +309,32 @@ func (s *sim) hasEvent(name string) bool {
 	}
 
 	return false
+}
+
+// emitted is a milestone with the JSON of its payload.
+type emitted struct {
+	Name    string
+	Payload json.RawMessage
+}
+
+// payloadOf is the payload of the first milestone of that name, decoded.
+func (s *sim) payloadOf(t *testing.T, name string) map[string]any {
+	t.Helper()
+
+	for _, event := range s.payloads {
+		if event.Name != name {
+			continue
+		}
+
+		var out map[string]any
+		require.NoError(t, json.Unmarshal(event.Payload, &out))
+
+		return out
+	}
+
+	require.FailNow(t, "the milestone was not emitted", name)
+
+	return nil
 }
 
 // liveInstances are the VMs still there.
@@ -463,6 +494,43 @@ func TestSimulatedPackRun(t *testing.T) {
 				require.Positive(t, failure.Position.Line)
 				require.Contains(t, failure.Error, "division by zero")
 				require.Equal(t, failure, result.Failure)
+			},
+		},
+		{
+			// A path that does not pass ends the deploy, and the milestone
+			// names the path as the server reads it: the machine that
+			// dialed, the machine it dialed, the port and the outcome. The
+			// test's container on the database machine is the source.
+			name: "a link that does not pass ends the deploy", version: "0.1.0", body: happyBody,
+			opts: func() packruntest.Options {
+				return packruntest.Options{Probe: func(agent id.AgentId, target activities.NetTarget) activities.NetPairResult {
+					// The test's container on the database machine dials the tool's
+					// service there; its agent is named after the run.
+					if !strings.HasSuffix(string(agent), "-db-1") {
+						return activities.NetPairResult{NetTarget: target, Outcome: activities.NetOK, LatencyMs: 1, Attempts: 1}
+					}
+
+					return activities.NetPairResult{NetTarget: target, Outcome: activities.NetRefused, Error: "dial tcp: connection refused"}
+				}}
+			},
+			check: func(t *testing.T, s *sim, result spec.PackResult, werr error) {
+				t.Helper()
+
+				failure := typedFailure(t, result)
+				require.Equal(t, spec.FailurePlatform, failure.Type)
+				require.Equal(t, spec.FailLink, failure.Key)
+
+				checked := s.payloadOf(t, events.NetworkChecked)
+				require.EqualValues(t, 1, checked["failed"])
+				pairs, ok := checked["pairs"].([]any)
+				require.True(t, ok, "the failed paths: %v", checked["pairs"])
+				require.Len(t, pairs, 1)
+				pair, ok := pairs[0].(map[string]any)
+				require.True(t, ok)
+				require.Equal(t, "db-1", pair["from"])
+				require.Equal(t, "db-1", pair["to"])
+				require.EqualValues(t, 22, pair["port"], "a role's machines are dialed on ssh")
+				require.Equal(t, "refused", pair["outcome"])
 			},
 		},
 		{

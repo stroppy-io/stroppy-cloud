@@ -44,6 +44,7 @@ type (
 	NetProbeResult              = activities.NetProbeResult
 	NetTarget                   = activities.NetTarget
 	NetPairResult               = activities.NetPairResult
+	NetPath                     = activities.NetPath
 	NetSnapshotRequest          = activities.NetSnapshotRequest
 	NetSnapshotResult           = activities.NetSnapshotResult
 )

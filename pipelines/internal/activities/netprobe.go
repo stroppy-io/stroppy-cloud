@@ -8,6 +8,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"syscall"
@@ -15,6 +16,7 @@ import (
 
 	"github.com/graphene-ci/pipeline/pkg/machine"
 	"github.com/graphene-ci/pipeline/pkg/obs"
+	"go.temporal.io/sdk/activity"
 )
 
 // Wire names of the connectivity check.
@@ -77,6 +79,32 @@ type NetPairResult struct {
 	Error     string     `json:"error,omitempty"`
 }
 
+// NetPath is one dial's result as the network.checked milestone carries it:
+// the shape the server reads, where the machine that dialed is named with
+// the one it dialed.
+type NetPath struct {
+	From      string     `json:"from"`
+	To        string     `json:"to"`
+	Port      int        `json:"port"`
+	Address   string     `json:"address,omitempty"`
+	Container string     `json:"container,omitempty"`
+	Critical  bool       `json:"critical"`
+	Outcome   NetOutcome `json:"outcome"`
+	LatencyMs float64    `json:"latency_ms"`
+	Attempts  int        `json:"attempts,omitempty"`
+	Error     string     `json:"error,omitempty"`
+}
+
+// PathOf is a probe's result as the milestone's path; from is the machine
+// that dialed.
+func PathOf(from string, result NetPairResult) NetPath {
+	return NetPath{
+		From: from, To: result.Machine, Port: result.Port, Address: result.Address, Container: result.Container,
+		Critical: result.Critical, Outcome: result.Outcome, LatencyMs: result.LatencyMs,
+		Attempts: result.Attempts, Error: result.Error,
+	}
+}
+
 // NetProbeResult lists the targets in request order.
 type NetProbeResult struct {
 	Pairs []NetPairResult `json:"pairs"`
@@ -84,9 +112,10 @@ type NetProbeResult struct {
 
 // NetProbe dials every target from this machine, all at once. A failing
 // target is dialed again until the window closes (a path that opens a
-// second late is not a broken network); the last attempt decides. The wait
-// outlasts the silence an activity may keep, so the probe heartbeats. The
-// verdict is in the result: the activity fails only on a bad request.
+// second late is not a broken network); the last attempt decides. Every
+// attempt is a heartbeat: a window of re-dials outlasts the silence an
+// activity may keep. The verdict is in the result: the activity fails only
+// on a bad request.
 func NetProbe(ctx context.Context, req NetProbeRequest) (NetProbeResult, error) {
 	if len(req.Targets) > probeMaxTargets {
 		return NetProbeResult{}, fmt.Errorf("net probe: %d targets, at most %d", len(req.Targets), probeMaxTargets)
@@ -99,10 +128,6 @@ func NetProbe(ctx context.Context, req NetProbeRequest) (NetProbeResult, error) 
 		window = defaultProbeWindow
 	}
 	deadline := time.Now().Add(window)
-	stopHeartbeat := operationHeartbeat(ctx, "probing paths")
-
-	defer stopHeartbeat()
-
 	out := NetProbeResult{Pairs: make([]NetPairResult, len(req.Targets))}
 	var wg sync.WaitGroup
 	for i, target := range req.Targets {
@@ -123,13 +148,48 @@ func NetProbe(ctx context.Context, req NetProbeRequest) (NetProbeResult, error) 
 	return out, nil
 }
 
+// probeBeatKey carries how a test counts the probe's heartbeats: the
+// worker's go to Temporal from inside the activity, which batches them.
+type probeBeatKey struct{}
+
+// probeBeat is one heartbeat of the probe.
+func probeBeat(ctx context.Context, note string) {
+	if count, ok := ctx.Value(probeBeatKey{}).(func(string)); ok {
+		count(note)
+
+		return
+	}
+
+	if activity.IsActivity(ctx) {
+		recordHeartbeat(ctx, note)
+	}
+}
+
+// dialAddress is what the probe dials: the target's port on its address,
+// unless the address names a port of its own or the target has none.
+func dialAddress(target NetTarget) string {
+	if target.Port == 0 {
+		return target.Address
+	}
+
+	if _, _, err := net.SplitHostPort(target.Address); err == nil {
+		return target.Address
+	}
+
+	return net.JoinHostPort(target.Address, strconv.Itoa(target.Port))
+}
+
 func probeTarget(ctx context.Context, target NetTarget, dial time.Duration, deadline time.Time) NetPairResult {
 	res := NetPairResult{NetTarget: target}
 	dialer := net.Dialer{Timeout: dial}
+	address := dialAddress(target)
 	for {
 		res.Attempts++
+
+		probeBeat(ctx, "probing "+address)
+
 		start := time.Now()
-		conn, err := dialer.DialContext(ctx, "tcp", target.Address)
+		conn, err := dialer.DialContext(ctx, "tcp", address)
 		res.LatencyMs = float64(time.Since(start).Microseconds()) / 1000
 		res.Outcome = ClassifyDial(err)
 		if err == nil {

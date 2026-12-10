@@ -177,8 +177,10 @@ yandex: все три профиля — standard-v3: семей highcpu-v3/high
   вызов, а не ресурс, проход видит его только через
   `activity.Activity(ctx, agent, dockerlib.Job(...))` в `recordWalk`.
 - Activity, молчащая дольше своего heartbeat (по умолчанию 30 с), убивается
-  Graphene («Heartbeat timeout»). Долгие тела бьют сердце сами через
-  `operationHeartbeat` (pull, job, проба сети с её окном повторных dial).
+  Graphene («Heartbeat timeout»). Долгие тела бьют сердце сами: pull и job —
+  через `operationHeartbeat`, проба сети — на каждую попытку dial (`probeBeat`).
+  Тест считает удары через контекст (`probeBeatKey`): Temporal доставляет удары
+  воркера пачками.
 - Сбой ctx-примитива внутри `run()` (контейнер, файл, команда хоста) —
   типизированный сбой платформы (`platform(spec.FailDeploy, …)`); Starlark лишь
   выносит ошибку из `run()`, и `outcomeOf` сохраняет её тип и ключ: это
@@ -203,6 +205,11 @@ yandex: все три профиля — standard-v3: семей highcpu-v3/high
   2 мин, `AtMostOnce`). Неудачный путь снимает оба конца
   `stroppy.net.snapshot` и валит deploy; milestone `network.checked` несёт
   пути и артефакты снимков. `ctx.snapshot(machine)` даёт тот же снимок пакету.
+  Путь в milestone — `activities.NetPath` (`from` — машина, которая набирала,
+  `to` — машина, которую набирали; порт, адрес, исход): его читает сервер
+  (`internal/domain/run/connectivity.go`), и `TestConnectivityReadsThePipelinesPath`
+  держит обе стороны на одном типе. Проба набирает порт на адресе
+  (`dialAddress`), а не голый адрес.
 - Уже скачанный образ с `@sha256:` используется локально без обращения
   в registry; mutable tag всегда обновляется. Сетевые ошибки pull
   повторяются с растущей паузой в пределах activity deadline; auth/manifest

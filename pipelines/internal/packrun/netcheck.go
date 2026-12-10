@@ -68,12 +68,14 @@ func (r *run) netcheck(ctx pipeline.Context) error {
 
 	_ = parallel(ctx, names, fns) // every path records its outcome
 
-	var failed []activities.NetPairResult
+	// The failed paths as the server reads them: each with the machine
+	// that dialed it.
+	var failed []activities.NetPath
 
-	for _, pairs := range results {
+	for i, pairs := range results {
 		for _, pair := range pairs {
 			if pair.Outcome != activities.NetOK {
-				failed = append(failed, pair)
+				failed = append(failed, activities.PathOf(names[i], pair))
 			}
 		}
 	}
@@ -89,7 +91,7 @@ func (r *run) netcheck(ctx pipeline.Context) error {
 	r.snapshotPairs(ctx, failed)
 
 	return platform(spec.FailLink, fmt.Errorf("%w: %s", ErrLinkUnreachable, describe(failed)), "",
-		map[string]string{"from": failed[0].Machine, "to": failed[0].Address})
+		map[string]string{"from": failed[0].From, "to": failed[0].To})
 }
 
 // machinesOfNamed are the bound machines a link's end names: a role's, a
@@ -145,27 +147,23 @@ func countPairs(results [][]activities.NetPairResult) int {
 }
 
 // describe names the failed paths for the failure.
-func describe(failed []activities.NetPairResult) string {
+func describe(failed []activities.NetPath) string {
 	parts := make([]string, 0, len(failed))
-	for _, pair := range failed {
-		parts = append(parts, fmt.Sprintf("%s -> %s:%d (%s)", pair.Machine, pair.Address, pair.Port, pair.Outcome))
+	for i := range failed {
+		path := &failed[i]
+		parts = append(parts, fmt.Sprintf("%s -> %s:%d (%s)", path.From, path.To, path.Port, path.Outcome))
 	}
 
 	return strings.Join(parts, "; ")
 }
 
 // snapshotPairs takes the network state of both ends of the failed paths.
-func (r *run) snapshotPairs(ctx pipeline.Context, failed []activities.NetPairResult) {
+func (r *run) snapshotPairs(ctx pipeline.Context, failed []activities.NetPath) {
 	ends := map[string]bool{}
 
-	for _, pair := range failed {
-		ends[pair.Machine] = true
-
-		for _, machine := range r.bound.All {
-			if machine.Value.IP == pair.Address {
-				ends[machine.Name] = true
-			}
-		}
+	for i := range failed {
+		ends[failed[i].From] = true
+		ends[failed[i].To] = true
 	}
 
 	names := slices.Sorted(maps.Keys(ends))
