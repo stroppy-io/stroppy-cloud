@@ -13,7 +13,7 @@ identity — self-hosted Ory Kratos (`deployments/kratos/`). Рабочий до
 | `cmd/stroppy-cloud/` | бинарник сервера: API + встроенная SPA | — |
 | `internal/` | код сервера (домен, api, transport, oas generated) | — |
 | `openapi/parts/` | источник контракта; `make openapi` → `openapi.yaml` → ogen Go + TS-типы | `openapi/README.md` |
-| `pipelines/` | Graphene-пайплайны, отдельный Go-модуль; `pipelines/spec` — входы и результаты пайплайнов; `pipelines/pack` — платформа пакетов на Starlark (ABI, хост, проверки, исполнитель, резолвер) | `pipelines/AGENTS.md`, `docs/packs.md` |
+| `pipelines/` | Graphene-пайплайны, отдельный Go-модуль того же репозитория (два модуля — один Go workspace, `go.work` в корне; `replace` в `go.mod` запрещён); `pipelines/spec` — входы и результаты пайплайнов; `pipelines/pack` — платформа пакетов на Starlark (ABI, хост, проверки, исполнитель, резолвер) | `pipelines/AGENTS.md`, `docs/packs.md` |
 | `packs/` | пакеты `stroppy/*` (движки, сценарии, `std`) и фикстура `acme/s3-compat`; оракул объёма v0.7 | `docs/packs.md` |
 | `internal/domain/packages`, `internal/infrastructure/{executor,blobs}`, `internal/cli` | registry пакетов, пул процессов-исполнителей, блобы по sha256, `stroppy-cloud pack` | `docs/packs.md` |
 | `pipelines/schemas/` | schemapb-схемы: формы профиля провайдера, вебхука тенанта и входы служебных пайплайнов | `pipelines/schemas/AGENTS.md` |

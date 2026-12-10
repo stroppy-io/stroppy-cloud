@@ -25,10 +25,11 @@ ARG COMMIT=unknown
 ARG BUILD_TIME=
 WORKDIR /src
 RUN apk add --no-cache git ca-certificates
-COPY go.mod go.sum ./
+# The workspace binds the pipelines module of this repository to the root's.
+COPY go.work go.mod go.sum ./
 COPY pipelines/go.mod pipelines/go.sum ./pipelines/
 RUN --mount=type=cache,target=/go/pkg/mod \
-    go mod download && cd pipelines && go mod download
+    go mod download
 COPY . .
 COPY --from=web /src/web/dist ./web/dist
 ENV CGO_ENABLED=0 GOOS=linux GOARCH=amd64
