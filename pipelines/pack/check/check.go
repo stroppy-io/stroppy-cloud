@@ -1563,6 +1563,7 @@ func (ch *checker) tlsGroups() {
 		}
 
 		nodes := map[string]bool{}
+
 		for _, svc := range stand.Services {
 			if !svc.TLS.IsZero() && svc.TLS.User == "" {
 				nodes[svc.TLS.Group] = true

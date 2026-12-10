@@ -411,13 +411,13 @@ func Owner(thread *starlark.Thread) string {
 	}
 
 	file := thread.CallFrame(1).Pos.Filename()
-	at := strings.LastIndexByte(file, '/')
+	place := strings.LastIndexByte(file, '/')
 
-	if at < 0 || !strings.Contains(file[:at], "@") {
+	if place < 0 || !strings.Contains(file[:place], "@") {
 		return ""
 	}
 
-	return file[:at]
+	return file[:place]
 }
 
 // Predeclared returns the values every file sees besides the standard
