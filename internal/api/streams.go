@@ -215,4 +215,3 @@ func (s *Streams) Events(ctx context.Context, actor auth.Actor, topic, cursor st
 	}
 	return out, next, nil
 }
-

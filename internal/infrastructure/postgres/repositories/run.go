@@ -198,8 +198,6 @@ func (r *RunRepo) Counts(ctx context.Context, tenantID uuid.UUID) (run.Counts, e
 	return run.Counts{Total: int(row.Total), Pending: int(row.Pending), Running: int(row.Running), Completed: int(row.Completed), Failed: int(row.Failed), Cancelled: int(row.Cancelled), KeptStands: int(row.KeptStands)}, nil
 }
 
-
-
 func (r *RunRepo) LiveRuns(ctx context.Context) ([]run.Live, error) {
 	rows, err := r.q.LiveRuns(ctx)
 	if err != nil {
@@ -257,7 +255,6 @@ func (r *RunRepo) SetResult(ctx context.Context, id uuid.UUID, result json.RawMe
 	}
 	return nil
 }
-
 
 func (r *RunRepo) SetKeep(ctx context.Context, id uuid.UUID, kept bool, until *time.Time) error {
 	if err := r.q.SetRunKeep(ctx, db.SetRunKeepParams{ID: id, StandKept: kept, KeepUntil: until}); err != nil {

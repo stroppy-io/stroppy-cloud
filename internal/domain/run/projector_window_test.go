@@ -68,4 +68,3 @@ func TestFollowWindowEndsReadingNotWriting(t *testing.T) {
 		t.Fatalf("a window that ended normally asked the run status %d times", graphene.statusCalls)
 	}
 }
-

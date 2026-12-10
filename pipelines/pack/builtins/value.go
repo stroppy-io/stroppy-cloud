@@ -412,6 +412,7 @@ func Owner(thread *starlark.Thread) string {
 
 	file := thread.CallFrame(1).Pos.Filename()
 	at := strings.LastIndexByte(file, '/')
+
 	if at < 0 || !strings.Contains(file[:at], "@") {
 		return ""
 	}

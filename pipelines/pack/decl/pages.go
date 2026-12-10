@@ -279,6 +279,7 @@ func manifestInputs(test *abi.Test) ([]abi.InputM, error) {
 		if input.Owner != "" {
 			entry.Owner, entry.Paths = input.Owner, input.Paths()
 		}
+
 		if input.HasDef {
 			plain, err := builtins.GoValue(input.Def)
 			if err != nil {

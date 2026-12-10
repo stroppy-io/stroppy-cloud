@@ -152,27 +152,12 @@ func sharedWords(texts map[string]string) map[string]string {
 func ownersWords(
 	texts map[string]string, tests []*abi.TestManifest, places map[string]map[string]string, place string,
 ) {
-	own := places[place]
-
 	// An input that has an owner is not named by the merged words: a
 	// dependency's word for its path would name it in every test of the
 	// package. What the package itself says of it stays.
-	declared := map[string]bool{}
-	for _, test := range tests {
-		for _, input := range test.Inputs {
-			if _, known := places[input.Owner]; !known {
-				continue
-			}
-
-			for _, path := range input.Paths {
-				declared[path] = true
-			}
-		}
-	}
-
-	for path := range declared {
-		for _, word := range []string{"inputs." + path, "hints." + path} {
-			if _, said := own[word]; !said {
+	for path := range ownedPaths(tests, places) {
+		for _, word := range wordsOfInput(path) {
+			if _, said := places[place][word]; !said {
 				delete(texts, word)
 			}
 		}
@@ -180,20 +165,40 @@ func ownersWords(
 
 	for _, test := range tests {
 		for _, input := range test.Inputs {
-			words, known := places[input.Owner]
-			if !known {
-				continue
-			}
-
 			for _, path := range input.Paths {
-				for _, word := range []string{"inputs." + path, "hints." + path} {
-					if text, has := words[word]; has {
+				for _, word := range wordsOfInput(path) {
+					if text, has := places[input.Owner][word]; has {
 						texts[test.Key+"/"+word] = text
 					}
 				}
 			}
 		}
 	}
+}
+
+// ownedPaths are the paths of the tests' inputs whose owner the release
+// knows the words of.
+func ownedPaths(tests []*abi.TestManifest, places map[string]map[string]string) map[string]bool {
+	paths := map[string]bool{}
+
+	for _, test := range tests {
+		for _, input := range test.Inputs {
+			if _, known := places[input.Owner]; !known {
+				continue
+			}
+
+			for _, path := range input.Paths {
+				paths[path] = true
+			}
+		}
+	}
+
+	return paths
+}
+
+// wordsOfInput are the words of an input's path: its name and its hint.
+func wordsOfInput(path string) []string {
+	return []string{"inputs." + path, "hints." + path}
 }
 
 // ReleaseTexts are the words of a release the tenant sees, in a language.

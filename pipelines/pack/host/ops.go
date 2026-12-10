@@ -210,27 +210,27 @@ func (h *Host) places(
 		cache[placeOf(pkg, mod.Version.String())], _ = readLocales(manifest, mod.Files)
 	}
 
-	return func(at string) map[string]map[string]string {
-		if words, known := cache[at]; known {
+	return func(asked string) map[string]map[string]string {
+		if words, known := cache[asked]; known {
 			return words
 		}
 
-		cache[at] = nil
+		cache[asked] = nil
 
 		for _, addr := range slices.Sorted(maps.Keys(closure)) {
 			dep, err := version.ParseModule(addr)
-			if err != nil || placeOf(dep, closure[addr].Version.String()) != at {
+			if err != nil || placeOf(dep, closure[addr].Version.String()) != asked {
 				continue
 			}
 
 			if theirs, ok := h.evalPack(ctx, closure, dep, &EvalResult{}); ok {
-				cache[at], _ = readLocales(theirs, closure[addr].Files)
+				cache[asked], _ = readLocales(theirs, closure[addr].Files)
 			}
 
 			break
 		}
 
-		return cache[at]
+		return cache[asked]
 	}
 }
 
