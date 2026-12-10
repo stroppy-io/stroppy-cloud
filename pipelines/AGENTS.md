@@ -81,14 +81,19 @@ pack/             платформа пакетов на Starlark (docs/packs.md
 ФС в точке диска, `test -d`, `test ! -L`, `readlink -f` — путь разрешается
 в себя); иначе отказ `mount_refused`. Точка монтирования диска — вне
 системных каталогов, пути — только `[A-Za-z0-9._/-]` (`validMountPoint` в
-`pack/decl`). `ulimits` — только `nofile` и `nproc`, конечные, до 1048576
-(`abi.UlimitAllowed`). Из `security_opt` допустим только
-`no-new-privileges`; `/dev/shm` не больше 8192 МБ. Проверки стоят в четырёх
-местах: конструктор (`pack/decl`), публикация (`check.mounts`,
-`check.mountOverlap`), связывание (`bind.checkMounts`, `checkMountOverlap`)
-и перед созданием контейнера (`prepareMounts`, `applyContainerSettings`).
-Вид, которому нужно больше (pg-noop — `seccomp=unconfined`, `memlock -1`),
-просит платформу, а не пакет.
+`pack/decl`). `ulimits` — только `nofile`, `nproc` и `memlock`: конечные до
+1048576, `memlock` допускает `-1` (`abi.UlimitAllowed`, `abi.ValidUlimit`).
+Из `security_opt` допустимы `no-new-privileges` и `seccomp=unconfined`
+(`abi.SecurityOptionAllowed`). `memlock` и `seccomp=unconfined` (MariaDB —
+io_uring, YDB — TCMalloc) платформа разрешает только новым одноразовым
+машинам (`abi.RequiresDedicatedMachine`; то же — `host.clock_sync`):
+`bind.CheckDedicatedContainers` отказывает до очереди, когда прогон
+сохраняет стенд, привязывает существующий или ставит контейнер на
+принесённую либо переиспользуемую машину (`pack/bind/isolation.go`). `/dev/shm` не больше 8192 МБ. Проверки стоят в
+пяти местах: конструктор (`pack/decl`), публикация (`check.mounts`,
+`check.mountOverlap`), связывание (`bind.checkMounts`, `checkMountOverlap`,
+изоляция) и перед созданием контейнера (`prepareMounts`,
+`applyContainerSettings`).
 
 Примитивы 1.7: `ref.instances()` (`decl.instancesBuiltin`, резолвер
 `Instances(service, sel)` в `internal/packrun/bind.go`) — инстансы сервиса на
