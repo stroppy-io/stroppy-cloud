@@ -12,5 +12,8 @@
   "inputs.grpcs": "TLS для клиентов (grpcs)",
   "hints.grpcs": "Стенд выпускает свой CA и сертификаты узлов; stroppy проверяет узлы этим CA.",
   "inputs.haproxy": "Узлы HAProxy",
-  "hints.haproxy": "Узлы базы объявляют прокси в discovery, и клиенты ходят через них."
+  "hints.haproxy": "Узлы базы объявляют прокси в discovery, и клиенты ходят через них.",
+  "rules.block_needs_eight": "block-4-2 требует не меньше восьми узлов хранения",
+  "rules.mirror_needs_nine": "mirror-3-dc раскладывается на три дата-центра: нужно не меньше девяти узлов хранения, число кратно трём",
+  "rules.one_node_without_redundancy": "Без резервирования хранилище — один узел"
 }

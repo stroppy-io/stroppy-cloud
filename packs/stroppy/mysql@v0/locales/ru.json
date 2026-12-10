@@ -10,5 +10,10 @@
   "inputs.maxscale": "MaxScale вместо ProxySQL",
   "inputs.galera_nodes": "Число узлов Galera",
   "inputs.init_sql": "SQL при инициализации",
-  "inputs.tuning": "Настройка производительности"
+  "inputs.tuning": "Настройка производительности",
+  "rules.acks_exceed_replicas": "Semi-sync не может ждать больше подтверждений, чем есть реплик",
+  "rules.galera_shape": "Galera требует нечётное число узлов и не принимает реплики стримингом",
+  "rules.group_needs_three_members": "Group Replication требует три участника: основной сервер и две реплики",
+  "rules.one_router": "Возьмите MaxScale или ProxySQL, но не оба",
+  "rules.replication_needs_replica": "Этот режим репликации требует хотя бы одну реплику"
 }

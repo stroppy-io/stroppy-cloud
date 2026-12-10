@@ -6,7 +6,7 @@ load("@source", "cel", "metric")
 load("@ui", "pages", "section", "grid", "stat", "sparkline", "chart")
 load("pages.star", "cols")
 load("stroppy.star", "stroppy", "OUT", "REPORT")
-load("runs.star", "runs")
+load("runs.star", "runs", "has")
 load("scripts.star", "scripts")
 
 STROPPY = stroppy.release("6.6.0")
@@ -385,7 +385,7 @@ def benchmark(key, engine, script, inputs, data, parameters, scale = None,
         # The platform hands stroppy the managed database's own config file
         # with the provider's credentials: no seed file beside it, no
         # connection options of its own.
-        rules = rules + [rule("(!('runs' in root) || root.runs.all(r, !('seed' in r) || r.seed == null))", "managed_ydb_seed")]
+        rules = rules + [rule("(!('runs' in root) || root.runs.all(r, !" + has("r", "seed") + " || r.seed == null))", "managed_ydb_seed")]
     else:
         connection = runs.connection_input(engine.driver)
         if connection != None:
@@ -404,6 +404,12 @@ def benchmark(key, engine, script, inputs, data, parameters, scale = None,
                      scheduled = scheduled, after_run = after_run, fields = fields,
                      concurrent = lambda i: workers(i) if workers != None else runs.peak_vus(i))
 
+    # What an engine is told of the workload: its script, the data it loads
+    # and the sessions it holds. The engine's refusal check and its stand
+    # read the same facts.
+    def facts(i):
+        return {"script": script, "raw_data_gb": data(i), "vus": options.concurrent(i)}
+
     def stand(i, env):
         runner = role("runner", size = i.runner_size, mem = "highcpu", generator = True)
         raw = data(i)
@@ -416,15 +422,13 @@ def benchmark(key, engine, script, inputs, data, parameters, scale = None,
                 longest = max_number(longest, int(r["duration"].seconds))
             bound = max_number(bound, int(runs.run_bound(r, raw).seconds))
         items = engine.stand(i, env, struct(
-            script = script,
             data_gb = disk,
-            raw_data_gb = raw,
-            vus = concurrent,
             load_workers = i.load_workers if hasattr(i, "load_workers") and i.load_workers > 0 else concurrent,
             analytics = analytics,
             longest_step_s = longest,
             segment_bound_s = bound,
             runner = runner,
+            **facts(i),
         ))
         client = engine.client(items, i)
         return items + [runner] + ([link(runner, client)] if client != None else [])
@@ -446,15 +450,15 @@ def benchmark(key, engine, script, inputs, data, parameters, scale = None,
     if probed:
         steps.append(step_probe)
     own = {}
-    # An engine may refuse a launch on the bound stand; it gets the data the
-    # workload loads beside it, and its refusals travel with every test of it.
+    # An engine may refuse a launch on the bound stand; it gets the
+    # workload's facts beside it, and its refusals travel with every test of it.
     engine_can_start = getattr(engine, "can_start", None)
 
     def start_or_refuse(i, st):
         if can_start != None:
             can_start(i, st)
         if engine_can_start != None:
-            engine_can_start(i, st, data(i))
+            engine_can_start(i, st, struct(**facts(i)))
 
     own["can_start"] = start_or_refuse
     refusals = (refusals or []) + getattr(engine, "refusals", [])

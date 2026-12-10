@@ -171,7 +171,7 @@ def _rules(script, keys, mode, driver):
         out.append(rule(
             "root.terminal_model != 'strict' || (" +
             # A launch that names no run has the default one, on constant VUs.
-            "(!('runs' in root) || root.runs.all(r, r.executor == 'constant-vus')) && " +
+            "(!('runs' in root) || root.runs.all(r, r != null && r.executor == 'constant-vus')) && " +
             "(" + _unset("tx_isolation") + " || (root.tx_isolation != 'none' && root.tx_isolation != 'conn')) && " +
             "root.spread_warehouses != true)",
             "tpcc_strict_shape"))
@@ -185,10 +185,22 @@ def _rules(script, keys, mode, driver):
         # A rule reads the launch as it came, without the defaults: a launch
         # that names streams and no runs has the default one, a measurement
         # for a duration, which breaks the rule.
-        out.append(rule("!" + chosen + " || (('runs' in root) && root.runs.all(r, r.executor == 'shared-iterations' && r.vus == " + count +
+        out.append(rule("!" + chosen + " || (('runs' in root) && root.runs.all(r, r != null && r.executor == 'shared-iterations' && r.vus == " + count +
                         " && ('iterations' in r) && r.iterations == " + count + "))", "tpch_streams_shape"))
         out.append(rule("!" + _set("query_stream") + " || !" + _set("streams") + " || root.streams == 1",
                         "tpch_one_generated_stream"))
+        # stroppy: the refresh functions run in the power order of stream 0,
+        # and leave room for their sets after the streams; a stream's seed is
+        # the base seed and its id, under stroppy's modulus. A single stream
+        # without the refresh functions has the id 1; one with them, 0.
+        refresh = "('refresh_functions' in root) && root.refresh_functions == true"
+        last = ("(" + _set("query_stream") + " ? root.query_stream : ((" + refresh + " && " + count + " == 1) ? 0 : " +
+                count + "))")
+        out.append(rule("!(" + refresh + ") || !" + _set("query_stream") + " || root.query_stream == 0",
+                        "tpch_refresh_power_order"))
+        out.append(rule("!(" + refresh + ") || !" + _set("refresh_set") + " || root.refresh_set <= 1000 - " + count,
+                        "tpch_refresh_set_range"))
+        out.append(rule("!" + _set("query_seed") + " || " + last + " < 2147483647 - root.query_seed", "tpch_seed_range"))
     if script == "execute_sql" and "sql_file" in keys:
         out.append(rule("(root.sql_body != '') != !" + _unset("sql_file"), "execute_sql_source"))
     return out

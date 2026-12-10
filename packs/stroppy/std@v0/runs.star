@@ -99,6 +99,19 @@ _run_rules = [
     rule("!" + _filled("steps") + " || !" + _filled("no_steps"), "steps_exclusive"),
 ]
 
+# A row the user has just added to a list has none of its fields yet. A field
+# without a default reads as missing there: a rule that walks the list tests
+# such a field for presence first. A field with a default reads as its default.
+def has(row, key):
+    return "(" + row + " != null && '" + key + "' in " + row + ")"
+
+# A rule for a list of rows with a name: two rows never share one. A row that
+# names nothing yet takes no part.
+def names_unique():
+    named = lambda row: has(row, "name") + " && " + row + ".name != null"
+    return ("this.filter(r, " + named("r") + ").map(r, r.name)" +
+            ".all(n, this.filter(x, " + named("x") + " && x.name == n).size() == 1)")
+
 def runs_input(vus_default = 8, vus_max = 100000, scheduled = False, steps = None):
     """The runs of a test: one run by default, any series by adding items."""
     first = {"name": "main"}
@@ -109,7 +122,7 @@ def runs_input(vus_default = 8, vus_max = 100000, scheduled = False, steps = Non
         item = input.object("run", fields = run_fields(vus_default, vus_max, scheduled, steps),
                             rules = [] if scheduled else _run_rules),
         min_items = 1, max_items = 64, default = [first], group = "runs",
-        rules = [rule("this.map(r, r.name).all(n, this.filter(x, x.name == n).size() == 1)", "run_names_unique")],
+        rules = [rule(names_unique(), "run_names_unique")],
     )
 
 # -- The driver: stroppy's protocol-neutral options (`stroppy help drivers`). --
@@ -296,10 +309,22 @@ def _snake(key):
 
 _url_options = ["sslmode", "application_name", "tls", "charset"]
 
+# The characters a URL option's value keeps; every other byte is written as
+# %XX in UTF-8, which the driver reads back.
+_url_plain = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-._~"
+_hex = "0123456789ABCDEF"
+
+def _url_value(value):
+    out = []
+    for byte in bytes(value).elems():
+        out.append(chr(byte) if chr(byte) in _url_plain else "%" + _hex[byte >> 4] + _hex[byte & 15])
+    return "".join(out)
+
 def url_with(url, connection):
     """The URL with the connection's URL options — sslmode and application
     name on the postgres wire, tls and charset in a MySQL DSN — in place of
-    the ones the URL carries: a driver takes the first value of a key."""
+    the ones the URL carries: a driver takes the first value of a key. A
+    value is percent-encoded, so a name may hold any character."""
     if connection == None:
         return url
     given = [key for key in _url_options if connection.get(key) != None]
@@ -312,7 +337,7 @@ def url_with(url, connection):
             if option != "" and option.partition("=")[0] not in given:
                 kept.append(option)
     for key in given:
-        kept.append("%s=%s" % (key, connection[key]))
+        kept.append("%s=%s" % (key, _url_value(connection[key])))
     return base + ("?" + "&".join(kept) if kept else "")
 
 def config_file(run, connection):

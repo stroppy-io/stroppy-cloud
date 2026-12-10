@@ -1,5 +1,5 @@
 load("@stand", "service")
-load("@test", "input")
+load("@test", "input", "rule")
 load(
     "mysql.star",
     "buffer_pool",
@@ -152,13 +152,16 @@ def maxscale_service(i, members, selectors, proxy):
         ready = ["CMD", "bash", proxy_health_path],
     )
 
+# The topologies the stand has no shape for, said by the form: semi-sync
+# needs its replica, Galera an odd cluster and no replica beside it, and a
+# stand takes one router.
+_rules = [
+    rule("root.replication != 'semi_sync' || root.replicas >= 1", "replication_needs_replica"),
+    rule("root.replication != 'galera' || (root.replicas == 0 && root.galera_nodes % 2 == 1)", "galera_shape"),
+    rule("!root.maxscale || root.proxysql == 0", "one_router"),
+]
+
 def stand(i, env, workload):
-    if i.replication == "galera" and (i.replicas != 0 or i.galera_nodes % 2 != 1):
-        fail("Galera needs an odd number of nodes and no streaming replicas")
-    if i.replication == "semi_sync" and i.replicas == 0:
-        fail("semi-sync needs at least one replica")
-    if i.maxscale and i.proxysql > 0:
-        fail("pick MaxScale or ProxySQL, not both")
     init = init_sql_text(i, True)
     if i.maxscale:
         init += maxscale_users_sql()
@@ -177,6 +180,7 @@ def url(st, i):
 # The mysql queries of TPC-DS roll up together with ORDER BY, which MariaDB
 # refuses: its own dialect of the script, as the old compiler wrote it.
 mariadb = struct(versions = versions, inputs = inputs, scripts = scripts, stand = stand, client = client, url = url, driver = "mysql",
+                 rules = _rules,
                  dialects = {"tpcds": "mariadb"},
                  # `subject` is the run table's name of the stand: a CEL expression over the run's inputs.
                  subject = ("'MariaDB ' + inputs.version + ' · ' + (inputs.replication == 'galera' ? 'galera ×' + string(inputs.galera_nodes) : 'async')" +

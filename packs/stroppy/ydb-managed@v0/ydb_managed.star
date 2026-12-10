@@ -2,21 +2,21 @@ load("@provider/yandex", "ydb_dedicated", "ydb_serverless")
 load("@test", "input", "measure")
 load("stroppy/std@v0/workload.star", "benchmark", "qps", "tps", "query_geomean")
 
-location_id = input.string("location_id", default = "ru-central1")
+location_id = input.string("location_id", min_len = 1, max_len = 64, pattern = "^[a-z]{2}-[a-z0-9-]+$", default = "ru-central1")
 placement = input.choice("placement", ["two-zones", "three-zones"], default = "two-zones")
-resource_preset_id = input.string("resource_preset_id", default = "medium")
+resource_preset_id = input.string("resource_preset_id", min_len = 1, max_len = 64, pattern = "^[a-z0-9][a-z0-9-]*$", default = "medium")
 node_count = input.int("node_count", default = 3, min = 1, max = 64)
 storage_groups = input.int("storage_groups", default = 2, min = 1, max = 1024)
-storage_type = input.string("storage_type", default = "ssd")
+storage_type = input.string("storage_type", min_len = 1, max_len = 32, pattern = "^[a-z][a-z0-9-]*$", default = "ssd")
 assign_public_ips = input.bool("assign_public_ips", default = False)
 throttling_rcu_limit = input.int("throttling_rcu_limit", default = 0, min = 0, max = 1000000)
 provisioned_rcu_limit = input.int("provisioned_rcu_limit", default = 0, min = 0, max = 1000000)
 storage_size_limit_gb = input.int("storage_size_limit_gb", default = 50, min = 1, max = 10000)
 
 # -- Inputs of the scripts, the old form's names --
-warehouses = input.int("warehouses", min = 1, max = 10000, default = 1)     # TPC-C
+warehouses = input.int("warehouses", min = 1, max = 100000, default = 1)    # TPC-C
 branches = input.int("branches", default = 1, min = 1, max = 100000)        # TPC-B
-scale_factor = input.float("scale_factor", min = 0.001, default = 1.0)      # TPC-H, TPC-DS
+scale_factor = input.float("scale_factor", min = 0.001, max = 10000, default = 1.0)   # TPC-H, TPC-DS
 rows = input.int("rows", min = 1, default = 250000)                          # baseline
 load_workers = input.int("load_workers", min = 1, max = 1024, default = 20) # baseline
 sql_body = input.text("sql_body", default = "--= probe\nSELECT 1;")

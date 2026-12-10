@@ -1,5 +1,6 @@
 load("@testing", "t")
-load("tpch.star", "tpch", "tpch_greenplum", "tpch_full", "tpch_power", "tpch_throughput", "min_streams", "streams_too_few", "ineligible_scale")
+load("stroppy/picodata@v0/picodata.star", "motion_rows_too_many")
+load("tpch.star", "tpch", "tpch_picodata", "tpch_greenplum", "tpch_full", "tpch_power", "tpch_throughput", "min_streams", "streams_too_few", "ineligible_scale")
 
 def test_the_tpc_h_minimum_streams():
     t.eq(min_streams(1.0), 2)
@@ -59,3 +60,9 @@ def test_full_needs_a_standard_scale_factor():
 def test_no_named_mode_asks_for_a_refresh_set():
     for test in [tpch_power, tpch_full, tpch_throughput]:
         t.eq("refresh_set" in [f.key for f in test.inputs], False)
+
+# TPC-H moves the rows of its largest relation through memory: a scale the
+# machine cannot hold is refused before anything is bound, in words.
+def test_picodata_refuses_a_scale_its_memory_cannot_move():
+    t.refused(tpch_picodata, t.bind(tpch_picodata, inputs = {"scale_factor": 10.0}), motion_rows_too_many)
+    t.eq(t.stand(tpch_picodata, inputs = {"scale_factor": 0.001}).db.count, 1)

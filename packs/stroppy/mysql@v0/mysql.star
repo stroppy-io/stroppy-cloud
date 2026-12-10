@@ -4,7 +4,7 @@
 # and @stand.
 
 load("@stand", "disk", "host", "link", "role", "service")
-load("@test", "input")
+load("@test", "input", "rule")
 load("cluster_scripts.star", "mariadb_galera_start", "mysql_group_start")
 load("stroppy/std@v0/machines.star", "machines")
 
@@ -503,8 +503,6 @@ def plain_services(i, env, workload, db, db_replica, maria, image, conf_text, in
             source_ip = sources[0].ip if sources else m.ip
             return {conf_path: conf(m, index, source.hardware.cpu), init_path: replica_sql_text(i, source_ip, maria)}
 
-
-
         return service(
             "replica_%d" % index,
             on = where,
@@ -817,13 +815,16 @@ def family_stand(i, env, workload, primary_count, maria, image, conf_text, init,
         out += [proxy, router] + [link(router, member) for member in members]
     return out
 
+# The topologies the stand has no shape for, said by the form: a replication
+# other than asynchronous needs its replica, Group Replication its three
+# members, and semi-sync waits for no more acknowledgements than replicas.
+_rules = [
+    rule("root.replication == 'async' || root.replicas >= 1", "replication_needs_replica"),
+    rule("root.replication != 'group' || root.replicas >= 2", "group_needs_three_members"),
+    rule("root.replication != 'semi_sync' || root.semi_sync_wait_for_slave_count <= root.replicas", "acks_exceed_replicas"),
+]
+
 def stand(i, env, workload):
-    if i.replication != "async" and i.replicas < 1:
-        fail("replication needs at least one replica")
-    if i.replication == "group" and i.replicas < 2:
-        fail("Group Replication needs at least three members")
-    if i.replication == "semi_sync" and i.semi_sync_wait_for_slave_count > i.replicas:
-        fail("semi-sync acks cannot exceed replicas")
     return family_stand(i, env, workload, 1, False, images[i.version], my_conf_text, init_sql_text(i, False))
 
 def client_service(items, key):
@@ -840,5 +841,6 @@ def url(st, i):
 
 # `subject` is the run table's name of the stand: a CEL expression over the run's inputs.
 mysql = struct(versions = versions, inputs = inputs, scripts = scripts, stand = stand, client = client, url = url, driver = "mysql",
+               rules = _rules,
                subject = ("'MySQL ' + inputs.version + ' · ' + (inputs.replication == 'group' ? 'group' : inputs.replication == 'semi_sync' ? 'semi-sync' : 'async')" +
                           " + (inputs.replicas > 0 ? ' · 1+' + string(inputs.replicas) : '') + (inputs.proxysql > 0 ? ' · ProxySQL' : '')"))

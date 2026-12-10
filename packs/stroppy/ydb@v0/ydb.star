@@ -1,5 +1,5 @@
 load("@stand", "disk", "host", "job", "link", "role", "service", "tls")
-load("@test", "input")
+load("@test", "input", "rule")
 load("stroppy/std@v0/haproxy.star", "tcp_config", "proxy_timeout")
 load("stroppy/std@v0/machines.star", "machines")
 
@@ -21,7 +21,7 @@ _certs = "/certs"
 _proxy_config = "/usr/local/etc/haproxy/haproxy.cfg"
 
 _inputs = [
-    input.choice("version", _images.keys() + ["managed"], default = "26.2"),
+    input.choice("version", _images.keys(), default = "26.2"),
     input.choice("tuning", ["auto", "stock"], default = "auto"),
     input.choice("fault_tolerance", ["none", "block-4-2", "mirror-3-dc"], default = "none"),
     input.int("storage_nodes", min = 1, max = 64, default = 1),
@@ -199,18 +199,19 @@ def _init_cmd(i, seed, compute):
     )]
 
 
+# The storage shapes the stand has no configuration for, said by the form:
+# mirror-3-dc spreads over three data centers, block-4-2 erasure-codes over
+# eight, and no redundancy keeps the single node it has.
+_rules = [
+    rule("root.fault_tolerance != 'mirror-3-dc' || (root.storage_nodes >= 9 && root.storage_nodes % 3 == 0)", "mirror_needs_nine"),
+    rule("root.fault_tolerance != 'block-4-2' || root.storage_nodes >= 8", "block_needs_eight"),
+    rule("root.fault_tolerance != 'none' || root.storage_nodes == 1", "one_node_without_redundancy"),
+]
+
 def _stand(i, env, workload):
-    if i.version == "managed":
-        fail("Managed YDB requires provider provisioning and IAM, which the YDB pack does not provide")
     mirrored = i.fault_tolerance == "mirror-3-dc"
     if mirrored and env.provider != "yandex":
         fail("YDB mirror-3-dc requires three physical provider zones in Yandex Cloud")
-    if mirrored and (i.storage_nodes < 9 or i.storage_nodes % 3 != 0):
-        fail("YDB mirror-3-dc needs at least nine storage nodes, divisible by three")
-    if i.fault_tolerance == "block-4-2" and i.storage_nodes < 8:
-        fail("YDB block-4-2 needs at least eight storage nodes")
-    if i.fault_tolerance == "none" and i.storage_nodes != 1:
-        fail("YDB without data redundancy supports one storage node")
     # Every file needs at least 80 GiB plus filesystem headroom on its disk.
     share = 3 if mirrored else (1.5 if i.fault_tolerance == "block-4-2" else 1)
     recommended = -(-(workload.data_gb * share) // i.storage_nodes)
@@ -285,6 +286,7 @@ ydb = struct(
     client = _client,
     url = _url,
     driver = "ydb",
+    rules = _rules,
     # The stroppy container of a grpcs stand verifies the nodes with the run's CA.
     client_tls = lambda i: tls("ydb", _certs, user = "stroppy") if i.grpcs else None,
     client_options = lambda i: {"caCertFile": _certs + "/ca.crt"} if i.grpcs else {},

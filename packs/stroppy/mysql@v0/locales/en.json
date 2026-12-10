@@ -10,5 +10,10 @@
   "inputs.maxscale": "MaxScale instead of ProxySQL",
   "inputs.galera_nodes": "Galera nodes",
   "inputs.init_sql": "Initialization SQL",
-  "inputs.tuning": "Tuning"
+  "inputs.tuning": "Tuning",
+  "rules.acks_exceed_replicas": "Semi-sync cannot wait for more acknowledgements than there are replicas",
+  "rules.galera_shape": "Galera needs an odd number of nodes and no streaming replicas",
+  "rules.group_needs_three_members": "Group Replication needs three members: the primary and two replicas",
+  "rules.one_router": "Take MaxScale or ProxySQL, not both",
+  "rules.replication_needs_replica": "This replication mode needs at least one replica"
 }

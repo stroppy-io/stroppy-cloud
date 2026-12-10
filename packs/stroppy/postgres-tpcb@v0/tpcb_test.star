@@ -106,7 +106,7 @@ def _server_timeout(st):
 
 def test_proxy_timeouts_outlast_the_load():
     inputs = {"branches": 1, "haproxy": 1}
-    for test in [tpcb, tpcb_ydb, tpcb_cockroach]:
+    for test in [tpcb, tpcb_procs_orioledb, tpcb_ydb, tpcb_cockroach]:
         t.eq(_server_timeout(t.stand(test, inputs = inputs)) >= 1800, True)
 
 # A streaming replica is ready when its two threads run and the primary's
@@ -163,6 +163,14 @@ def test_connection_options_replace_the_url_s():
          "postgresql://root@10.0.0.1:26257/defaultdb?sslmode=require&application_name=stroppy")
     t.eq(url_with("u:p@tcp(10.0.0.1:3306)/bench", {"charset": "utf8mb4"}),
          "u:p@tcp(10.0.0.1:3306)/bench?charset=utf8mb4")
+    # A value is percent-encoded, as the driver decodes it: a space, an `&`,
+    # a `#` or a `%` in a name would otherwise end the option or the query.
+    t.eq(url_with(url, {"application_name": "contract test"}),
+         "postgresql://root@10.0.0.1:26257/defaultdb?sslmode=disable&application_name=contract%20test")
+    t.eq(url_with(url, {"application_name": "a&b#c=d%e"}),
+         "postgresql://root@10.0.0.1:26257/defaultdb?sslmode=disable&application_name=a%26b%23c%3Dd%25e")
+    t.eq(url_with(url, {"application_name": "тест"}),
+         "postgresql://root@10.0.0.1:26257/defaultdb?sslmode=disable&application_name=%D1%82%D0%B5%D1%81%D1%82")
 
 # PgBouncer without HAProxy sits next to the primary under Patroni too, as
 # under the plain topology: the workload then reaches that node, as it would

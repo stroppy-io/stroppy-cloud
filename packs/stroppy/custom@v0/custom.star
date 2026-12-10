@@ -52,7 +52,7 @@ url_override = input.string("url", default = "")
 nodes        = input.int("nodes", min = 1, max = 8, default = 1)
 env_text     = input.text("env", default = '{"POSTGRES_USER": "stroppy", "POSTGRES_PASSWORD": "stroppy", "POSTGRES_DB": "stroppy"}')
 cmd_text     = input.text("cmd", default = "[]")
-data_dir     = input.string("data_dir", default = "/var/lib/postgresql/data")
+data_dir     = input.string("data_dir", max_len = 256, pattern = "^(/[A-Za-z0-9._-]+)*$", default = "/var/lib/postgresql/data")   # empty: no data disk
 healthcheck  = input.string("healthcheck", default = "pg_isready -U stroppy -d stroppy")
 metrics_port = input.int("metrics_port", min = 0, max = 65535, default = 0)   # 0: the image has no endpoint
 metrics_path = input.string("metrics_path", default = "/metrics")

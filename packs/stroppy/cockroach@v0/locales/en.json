@@ -13,5 +13,6 @@
   "hints.secure": "TLS between the nodes and for every client; root signs in with a certificate.",
   "inputs.locality": "Locality per node",
   "hints.locality": "One entry per node, most inclusive tier first: region=eu,zone=a.",
-  "rules.locality_per_node": "Give a locality to every node or to none"
+  "rules.locality_per_node": "Give a locality to every node or to none",
+  "rules.odd_nodes": "CockroachDB keeps a majority: give an odd number of nodes"
 }

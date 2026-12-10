@@ -37,7 +37,9 @@ _inputs = [
 ] + machines.inputs(["db", "proxy"], disks = ["db"])
 
 _rules = [rule("!('locality' in root) || root.locality == null || size(root.locality) == 0 || size(root.locality) == root.nodes",
-               "locality_per_node")]
+               "locality_per_node"),
+          # A cluster keeps a majority: an odd number of nodes.
+          rule("root.nodes % 2 == 1", "odd_nodes")]
 
 def _security(i):
     return ["--certs-dir=" + _certs] if i.secure else ["--insecure"]
@@ -120,8 +122,6 @@ def _settings(i, workload):
 
 def _stand(i, env, workload):
     auto = i.tuning == "auto"
-    if i.nodes % 2 == 0:
-        fail("CockroachDB requires an odd number of nodes")
     image = _images[i.version]
     replicas = i.nodes if i.nodes < 3 else 3
     # Round up after spreading the replicated copies across all nodes.

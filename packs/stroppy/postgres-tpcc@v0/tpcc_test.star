@@ -1,7 +1,7 @@
 load("@testing", "t")
 load("tpcc.star", "tpcc", "tpcc_picodata", "disk_too_small", "consistency_failed")
 load("stroppy/std@v0/workload.star", "delivery", report_file = "report")
-load("stroppy/picodata@v0/picodata.star", "memtx_too_small")
+load("stroppy/picodata@v0/picodata.star", "memtx_too_small", "tier_needs_machines")
 
 def test_stand_three_nodes():
     st = t.stand(tpcc, inputs = {"replicas": 2})
@@ -62,3 +62,12 @@ def test_picodata_data_fits_tier_default():
     t.refused(tpcc_picodata, t.bind(tpcc_picodata, inputs = {"warehouses": 1000, "tiers": beside}), memtx_too_small)
     st = t.stand(tpcc_picodata, inputs = {"warehouses": 1000, "tiers": [{"name": "default", "instances": 20}]})
     t.eq(getattr(st, "picodata_20").count, 1)   # twenty instances stand
+
+# A tier's replica sets need as many machines as the replication factor:
+# refused before anything is bound, in words.
+def test_picodata_tier_needs_its_machines():
+    tiers = [{"name": "default", "instances": 2, "replication_factor": 2}]
+    t.refused(tpcc_picodata, t.bind(tpcc_picodata, inputs = {"warehouses": 1, "instances_per_machine": 2, "tiers": tiers}),
+              tier_needs_machines)
+    st = t.stand(tpcc_picodata, inputs = {"warehouses": 1, "instances_per_machine": 1, "tiers": tiers})
+    t.eq(st.db.count, 2)

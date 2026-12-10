@@ -10,6 +10,7 @@ load("@stand", "disk", "host", "link", "role", "service")
 load("@test", "input", "refusal", "refuse", "rule", "seconds")
 load("stroppy/std@v0/machines.star", "machines")
 load("stroppy/std@v0/haproxy.star", "proxy_timeout")
+load("stroppy/std@v0/runs.star", "has", "names_unique")
 
 _images = {
     "26.2": "docker.binary.picodata.io/picodata:26.2.1",
@@ -22,9 +23,6 @@ _password = "T0psecret"
 _socket = _data + "/admin.sock"
 _proxy_config = "/usr/local/etc/haproxy/haproxy.cfg"
 _host_dir = "/data/stroppy/picodata"
-_262_only = {"replication_mode": "async", "wal_mode": "write"}
-# A tier as the old schema named it; nothing else is accepted.
-_tier_keys = ["name", "instances", "replication_factor", "can_vote", "bucket_count", "replication_mode", "wal_mode"]
 
 version    = input.choice("version", _images.keys(), default = "26.1")
 tuning     = input.choice("tuning", ["auto", "stock"], default = "auto")
@@ -48,9 +46,19 @@ tiers = input.list("tiers", item = input.object("tier", group = "tiers", fields 
     # 26.2 only: empty is fsync under tuning auto, Picodata's own write under stock.
     input.choice("wal_mode", ["write", "fsync"], optional = True),
 ]), max_items = 8, default = [], group = "tiers", rules = [
-    rule("size(this) == 0 || this.filter(t, t.name == 'default').size() == 1", "tier_default_named"),
-    rule("this.map(t, t.name).all(n, this.filter(x, x.name == n).size() == 1)", "tiers_unique_names"),
-    rule("size(this) == 0 || !this.all(t, t.can_vote == false)", "tier_voter"),
+    # A row the user has just added names nothing yet: it takes no part.
+    rule("size(this) == 0 || this.filter(t, " + has("t", "name") + " && t.name == 'default').size() == 1",
+         "tier_default_named"),
+    rule(names_unique(), "tiers_unique_names"),
+    rule("size(this) == 0 || !this.all(t, t != null && t.can_vote == false)", "tier_voter"),
+    # A tier is whole replica sets. The modes of replication and of the
+    # write-ahead log are 26.2's own: an earlier build takes its own value
+    # whatever the launch says.
+    rule("this.all(t, t != null && t.instances % t.replication_factor == 0)", "tier_whole_replica_sets"),
+    rule("root.version == '26.2' || this.all(t, !" + has("t", "replication_mode") + " || t.replication_mode == null || " +
+         "t.replication_mode == 'async')", "tier_replication_mode_since_26_2"),
+    rule("root.version == '26.2' || this.all(t, !" + has("t", "wal_mode") + " || t.wal_mode == null || " +
+         "t.wal_mode == 'write')", "tier_wal_mode_since_26_2"),
 ])
 # The SQL limits of the cluster: 0 keeps the auto tuning's value, or under
 # stock tuning the server's own. Picodata 25.3 has no concurrency limit.
@@ -81,40 +89,23 @@ def _launch_tiers(i, per_machine):
     if given == None or len(given) == 0:
         # One tier over the machines, an instance per machine slot.
         given = [{"name": "default", "instances": i.nodes * per_machine, "replication_factor": i.replication_factor}]
-    names = []
     out = []
-    voters = 0
     for t in given:
-        for key in t.keys():
-            if key not in _tier_keys:
-                fail("Picodata tier %s: unknown field %s" % (t.get("name", "?"), key))
         name = t.get("name", "default")
-        if name in names:
-            fail("Picodata tier names must be unique: %s" % name)
-        names.append(name)
-        instances = t.get("instances", 1)
-        rf = t.get("replication_factor", 1)
-        if instances < 1 or instances % rf != 0:
-            fail("Picodata tier %s: %d instances do not divide into replica sets of %d" % (name, instances, rf))
-        voters += 1 if t.get("can_vote", True) else 0
         # The tier's value as the configuration carries it under its name.
-        tier = {"replication_factor": rf, "can_vote": t.get("can_vote", True), "bucket_count": t.get("bucket_count", i.default_bucket_count)}
+        tier = {"replication_factor": t.get("replication_factor", 1), "can_vote": t.get("can_vote", True),
+                "bucket_count": t.get("bucket_count", i.default_bucket_count)}
         # Picodata 26.2 takes the tier's replication and WAL modes; its
         # configuration names both, the launch's or the defaults. An earlier
-        # build takes the defaults only.
-        for key, only in _262_only.items():
-            if i.version == "26.2":
-                # Under tuning auto a commit waits for its fsync, as the other
-                # engines' commits do.
-                unset = "fsync" if key == "wal_mode" and i.tuning == "auto" else only
-                tier[key] = t[key] if t.get(key) != None else unset
-            elif t.get(key) != None and t[key] != only:
-                fail("Picodata %s does not support %s=%s; it takes %s" % (i.version, key, t[key], only))
-        out.append({"name": name, "instances": instances, "tier": tier})
-    if "default" not in names:
-        fail("one Picodata tier must be named default")
-    if voters == 0:
-        fail("at least one Picodata tier must be able to vote, otherwise the cluster raft never elects a leader")
+        # build takes the defaults only: the form refuses there what it
+        # would have to ignore.
+        if i.version == "26.2":
+            # Under tuning auto a commit waits for its fsync, as the other
+            # engines' commits do.
+            unset = {"replication_mode": "async", "wal_mode": "fsync" if i.tuning == "auto" else "write"}
+            for key, default in unset.items():
+                tier[key] = t[key] if t.get(key) != None else default
+        out.append({"name": name, "instances": t.get("instances", 1), "tier": tier})
     return out
 
 def _per_machine(i, env, size):
@@ -215,19 +206,21 @@ _STORAGE_ROW_BYTES = 800
 _DATA_BYTES_PER_SF = 2 << 30
 _INSTANCE_BASE_MB = 62
 
-def _motion_rows(i, env, size, per_machine, machines, instances, workload):
-    oltp = 50000 * _max(1, instances)
-    if getattr(workload, "script", None) != "tpch/tx":
-        return oltp
-    scale = workload.raw_data_gb if workload.raw_data_gb > 0 else 1
+def _motion_fit(env, size, per_machine, machines, scale, vus):
+    """TPC-H's rows on the move at a scale factor, and what a machine's
+    memory holds for them under the concurrent queries."""
     need = int(0.5 + _MOTION_HEADROOM * _TPCH_LINEITEM_ROWS * scale)
     memory = int(env.ram_gb(size, "standard") * 1024)
     fixed = (memory - _max(2048, memory * 8 // 100) - per_machine * _INSTANCE_BASE_MB) * (1 << 20)
     data = scale * _DATA_BYTES_PER_SF / _max(1, machines)
-    budget = (fixed - data) / _max(1, workload.vus) / (_ROUTER_ROW_BYTES + per_machine * _STORAGE_ROW_BYTES)
-    if need > budget:
-        fail("TPC-H scale factor %s needs %d motion rows per query, the machine holds %d" % (str(scale), need, int(_max(0, budget))))
-    return need
+    budget = (fixed - data) / _max(1, vus) / (_ROUTER_ROW_BYTES + per_machine * _STORAGE_ROW_BYTES)
+    return need, budget
+
+def _motion_rows(i, env, size, per_machine, machines, instances, workload):
+    oltp = 50000 * _max(1, instances)
+    if getattr(workload, "script", None) != "tpch/tx":
+        return oltp
+    return _motion_fit(env, size, per_machine, machines, workload.raw_data_gb if workload.raw_data_gb > 0 else 1, workload.vus)[0]
 
 def _init(i, instances, motion, vus):
     lua = "; ".join(['assert(pico.sql([[ALTER SYSTEM SET %s]]))' % s for s in _statements(i, instances, motion, vus)]) + '; return "STROPPY_SQL_CONFIGURED"'
@@ -237,35 +230,53 @@ _ready = ["CMD-SHELL", "printf '%s\\n' '\\lua' 'return pico.instance_info().curr
 
 # The workload's data does not fit the memory engine of tier default.
 memtx_too_small = refusal("memtx_too_small", params = ["need_gb", "have_gb"])
+# A tier's replica sets need as many machines as its replication factor.
+tier_needs_machines = refusal("tier_needs_machines", params = ["replication_factor", "per_machine", "machines"])
+# TPC-H's largest relation on the move does not fit the machine's memory.
+motion_rows_too_many = refusal("motion_rows_too_many", params = ["need", "have"])
 
-# The workload lives in the arenas of tier default, each a share of its
-# machine's memory: refuse the launch when they cannot hold its data with
-# the tuple overhead. raw_gb is the data the workload loads.
-def _can_start(i, st, raw_gb):
-    if raw_gb <= 0:
-        return
-    size = machines.size(i, "db", "s")
-    per_machine = _per_machine(i, st.env, size)
-    launch = _launch_tiers(i, per_machine)
-    default = launch[[t["name"] for t in launch].index("default")]
-    arena = _arena_mb(i, int(st.env.ram_gb(size, "standard") * 1024), per_machine)
-    need_gb = raw_gb * 1.2
-    have_gb = arena * default["instances"] / _max(1, default["tier"]["replication_factor"]) / 1024
-    if need_gb > have_gb:
-        refuse(memtx_too_small, need_gb = int(need_gb), have_gb = int(have_gb))
-
-def _stand(i, env, workload):
-    # The machines of the database: the launch's class over the engine's.
+# _layout is how the launch's tiers fall on the machines: the machines of
+# the database, the launch's class over the engine's, and the instances
+# each of them takes.
+def _layout(i, env):
     size = machines.size(i, "db", "s")
     per_machine = _per_machine(i, env, size)
     launch = _launch_tiers(i, per_machine)
     total = 0
     for t in launch:
         total += t["instances"]
-    machines_n = (total + per_machine - 1) // per_machine
-    for t in launch:
-        if t["tier"]["replication_factor"] > machines_n:
-            fail("Picodata tier %s: replication_factor %d needs as many machines; %d instances per machine give %d" % (t["name"], t["tier"]["replication_factor"], per_machine, machines_n))
+    return struct(size = size, per_machine = per_machine, tiers = launch, total = total,
+                  machines = (total + per_machine - 1) // per_machine)
+
+# The workload lives in the arenas of tier default, each a share of its
+# machine's memory: refuse the launch when they cannot hold its data with
+# the tuple overhead. A tier's replica sets need their machines, and under
+# tuning auto TPC-H's rows on the move need what a machine's memory holds.
+# facts carries the workload's script, its data and its sessions.
+def _can_start(i, st, facts):
+    lay = _layout(i, st.env)
+    for t in lay.tiers:
+        if t["tier"]["replication_factor"] > lay.machines:
+            refuse(tier_needs_machines, replication_factor = t["tier"]["replication_factor"],
+                   per_machine = lay.per_machine, machines = lay.machines)
+
+    if facts.raw_data_gb > 0:
+        default = lay.tiers[[t["name"] for t in lay.tiers].index("default")]
+        arena = _arena_mb(i, int(st.env.ram_gb(lay.size, "standard") * 1024), lay.per_machine)
+        need_gb = facts.raw_data_gb * 1.2
+        have_gb = arena * default["instances"] / _max(1, default["tier"]["replication_factor"]) / 1024
+        if need_gb > have_gb:
+            refuse(memtx_too_small, need_gb = int(need_gb), have_gb = int(have_gb))
+
+    if facts.script == "tpch/tx" and i.sql_motion_row_max == 0 and i.tuning == "auto":
+        scale = facts.raw_data_gb if facts.raw_data_gb > 0 else 1
+        need, budget = _motion_fit(st.env, lay.size, lay.per_machine, lay.machines, scale, facts.vus)
+        if need > budget:
+            refuse(motion_rows_too_many, need = need, have = int(_max(0, budget)))
+
+def _stand(i, env, workload):
+    lay = _layout(i, env)
+    size, per_machine, launch, total, machines_n = lay.size, lay.per_machine, lay.tiers, lay.total, lay.machines
     motion = _motion_rows(i, env, size, per_machine, machines_n, total, workload) if i.sql_motion_row_max == 0 and i.tuning == "auto" else 0
 
     db = role("db", count = machines_n, size = size,
@@ -361,7 +372,7 @@ def _url(st, i):
     return "postgres://admin:%s@%s?sslmode=disable" % (_password, endpoint)
 
 # The scripts the old catalog gave the picodata protocol; a workload refuses the others.
-picodata = struct(refusals = [memtx_too_small], can_start = _can_start, inputs = _inputs, scripts = ["tpcc/tx", "tpcb/tx", "tpch/tx", "tpcds", "simple", "execute_sql", "baseline", "banking"],
+picodata = struct(refusals = [memtx_too_small, tier_needs_machines, motion_rows_too_many], can_start = _can_start, inputs = _inputs, scripts = ["tpcc/tx", "tpcb/tx", "tpch/tx", "tpcds", "simple", "execute_sql", "baseline", "banking"],
                   driver = "picodata", stand = _stand, url = _url, rules = _rules,
                   # The run table's name of the stand: a CEL expression over the run's inputs.
                   subject = "'Picodata ' + inputs.version + ' · ×' + string(inputs.nodes) + (inputs.haproxy > 0 ? ' · HAProxy' : '')",

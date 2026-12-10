@@ -35,5 +35,10 @@
   "rules.picodata_concurrency_since_26_1": "Picodata 25.3 has no concurrency limit",
   "rules.tier_default_named": "One tier must be named default, the tier an instance lands in when it names none",
   "rules.tier_voter": "At least one tier must take part in the cluster vote, otherwise it never elects a leader",
-  "rules.tiers_unique_names": "Every tier needs its own name"
+  "rules.tiers_unique_names": "Every tier needs its own name",
+  "rules.tier_replication_mode_since_26_2": "The replication mode of a tier is set by Picodata 26.2 only; an earlier build takes async",
+  "rules.tier_wal_mode_since_26_2": "The write-ahead log mode of a tier is set by Picodata 26.2 only; an earlier build takes write",
+  "rules.tier_whole_replica_sets": "The instances of a tier form whole replica sets: the count divides by the replication factor",
+  "refusals.motion_rows_too_many": "TPC-H at this scale moves {need} rows per query through memory, and a machine holds {have}: take a larger machine class, more machines or a smaller scale",
+  "refusals.tier_needs_machines": "A tier keeps each replica set on {replication_factor} machines, and the launch has {machines}: take more instances, or fewer per machine ({per_machine} now)"
 }
