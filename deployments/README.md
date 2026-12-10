@@ -112,10 +112,14 @@ To change the published port, update both `STROPPY_LOCAL_PORT` and
   within this time with a reason the UI explains, instead of hanging.
 - `STROPPY_INFRA_GRAPHENE_CANCEL_TIMEOUT` (default `30m`) is how long a
   cancelled run may stay `cancelling` with nothing new from Graphene. Past
-  it the server ends the run as cancelled and asks Graphene to release its
-  resources itself, and the run's reason says whether they were released.
-  A cancel is normally answered at once; it goes unanswered when a release
-  removed the run's pipeline, and with it the worker that tears stands down.
+  it the server ends the run as cancelled and asks Graphene to delete the
+  run's resources itself; the run's reason says whether that succeeded and
+  nothing more. Graphene has no call that stops a run's workflow: a workflow
+  still alive there — Graphene brings a run's worker back after its own
+  restart — can declare its resources again, and such a run is ended in
+  Graphene, not from here. A cancel is normally answered at once; it goes
+  unanswered when the run's worker cannot reach Temporal (a worker polling
+  with a token Temporal rejects).
 - Server mail (tenant invites) uses `STROPPY_MAIL_*`; the dev compose sends it
   to Mailpit (`http://localhost:8025`) like Kratos's mail. Empty
   `STROPPY_MAIL_HOST` disables server mail; invites still apply on sign-in.

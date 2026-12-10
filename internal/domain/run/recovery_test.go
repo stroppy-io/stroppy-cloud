@@ -227,13 +227,15 @@ func TestRecoveryCancellationDelivery(t *testing.T) {
 func TestRecoveryCancelNobodyAnswersEndsTheRun(t *testing.T) {
 	t.Parallel()
 
+	// The reason says what the server did, never more: a workflow that is
+	// still alive in Graphene can declare its resources again afterwards.
 	for _, tc := range []struct {
 		name      string
 		deleteErr error
 		want      string
 	}{
-		{name: "released", want: "its resources were released"},
-		{name: "release refused", deleteErr: errOutage, want: "its resources were not released"},
+		{name: "deleted", want: "the server deleted its resources in Graphene"},
+		{name: "delete refused", deleteErr: errOutage, want: "the server could not delete its resources in Graphene"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()

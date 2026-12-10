@@ -420,16 +420,17 @@ func (p *Projector) publishFinished(ctx context.Context, row *Run, status Status
 // abandonCancel ends a run whose cancel Graphene did not acknowledge for
 // the configured time: nobody is left to tear its stand down, so the
 // server asks for the run's resources itself, drops the run's registry
-// token and closes the run, its reason saying what became of the resources.
+// token and closes the run. The reason says only what the server did: a
+// workflow still alive in Graphene can declare the resources again.
 func (p *Projector) abandonCancel(ctx, sctx context.Context, row *Run) {
 	reason := fmt.Sprintf("canceled by the server: the cancel was not acknowledged within %s", p.cancelTimeout)
 
 	if err := p.graphene.DeleteRef(sctx, row.GrapheneRef()); err != nil {
-		reason += "; its resources were not released: " + err.Error()
+		reason += "; the server could not delete its resources in Graphene: " + err.Error()
 		p.log.Warn("projector: cancel nobody answered, resources",
 			xlog.String("run", row.ID.String()), xlog.Error("error", err))
 	} else {
-		reason += "; its resources were released"
+		reason += "; the server deleted its resources in Graphene"
 	}
 
 	if row.Snapshot.Pack != nil {
