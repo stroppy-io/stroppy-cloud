@@ -131,21 +131,18 @@ func TestCappedKeepsTheHead(t *testing.T) {
 
 // A failing path is dialed again until the window closes — longer than an
 // activity may stay silent — and every attempt is a heartbeat. The test
-// counts the beats itself: Temporal delivers the worker's in batches.
+// counts the beats itself: Temporal delivers the worker's in batches. The
+// refused target is port 0: the kernel refuses it without a listener, so no
+// parallel test can take the port between a close and a dial.
 func TestNetProbeHeartbeatsOnEveryAttempt(t *testing.T) {
 	t.Parallel()
-
-	closed, err := net.Listen("tcp", "127.0.0.1:0")
-	require.NoError(t, err)
-	address := closed.Addr().String()
-	require.NoError(t, closed.Close())
 
 	var beats atomic.Int32
 
 	ctx := context.WithValue(t.Context(), probeBeatKey{}, func(string) { beats.Add(1) })
 
 	result, err := NetProbe(ctx, NetProbeRequest{
-		Targets: []NetTarget{{Machine: "db-1", Address: address}}, DialTimeout: 100 * time.Millisecond, Window: 1500 * time.Millisecond,
+		Targets: []NetTarget{{Machine: "db-1", Address: "127.0.0.1:0"}}, DialTimeout: 100 * time.Millisecond, Window: 1500 * time.Millisecond,
 	})
 	require.NoError(t, err)
 	require.Equal(t, NetRefused, result.Pairs[0].Outcome)
