@@ -937,14 +937,16 @@ func mountPlan(mounts map[string]string, machine *bind.Machine) ([]mountCheck, e
 		source := path.Join(root, sub)
 		plan = append(plan,
 			mountCheck{argv: []string{mkdir, "-p", "-m", "0755", source}},
-			mountCheck{argv: []string{"test", "-d", source}},
-			mountCheck{argv: []string{"test", "!", "-L", source}},
+			mountCheck{argv: []string{testCommand, "-d", source}},
+			mountCheck{argv: []string{testCommand, "!", "-L", source}},
 			mountCheck{argv: []string{"readlink", "-f", source}, want: source},
 		)
 	}
 
 	return plan, nil
 }
+
+const testCommand = "test"
 
 // rootChecks prove the platform's root of a disk: on a created machine it
 // is made and lies on the filesystem mounted at the disk's mount point; on
@@ -961,7 +963,7 @@ func rootChecks(root string, disk *abi.DiskDecl, machine *bind.Machine) []mountC
 	dir := machine.Brought.DataDir
 
 	return []mountCheck{
-		{argv: []string{"test", "-d", dir}},
+		{argv: []string{testCommand, "-d", dir}},
 		{argv: []string{"readlink", "-f", dir}, want: dir},
 	}
 }

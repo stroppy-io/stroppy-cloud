@@ -194,29 +194,7 @@ func preview(ctx context.Context, evaluator *host.Host, req Request) Response {
 
 	loaded, err := evaluator.Load(ctx, req.Closure, req.Package, address.Key, req.Run.Inputs)
 	if err != nil {
-		var form *decl.InputValidationError
-		if errors.As(err, &form) {
-			raw, encodeErr := protojson.Marshal(form.Report)
-			if encodeErr != nil {
-				return Response{Error: "encode input validation"}
-			}
-
-			return Response{Refusal: "pack_inputs_invalid", Validation: raw}
-		}
-
-		var refused *host.StandRefusalError
-		if errors.As(err, &refused) {
-			return Response{Refusal: "pack_launch_refused", Error: refused.Cause}
-		}
-
-		// A stand that fails by a bug refuses the launch the same way: told
-		// at its position, without the call stack.
-		var failed *host.LoadError
-		if errors.As(err, &failed) {
-			return Response{Refusal: "pack_launch_refused", Error: failed.Summary()}
-		}
-
-		return Response{Refusal: "pack_inputs_invalid", Error: err.Error()}
+		return previewLoadFailure(err)
 	}
 	defer loaded.Stop()
 
@@ -237,4 +215,30 @@ func preview(ctx context.Context, evaluator *host.Host, req Request) Response {
 	}
 
 	return Response{OK: len(plan.Refusals) == 0, Plan: &plan}
+}
+
+func previewLoadFailure(err error) Response {
+	var form *decl.InputValidationError
+	if errors.As(err, &form) {
+		raw, encodeErr := protojson.Marshal(form.Report)
+		if encodeErr != nil {
+			return Response{Error: "encode input validation"}
+		}
+
+		return Response{Refusal: "pack_inputs_invalid", Validation: raw}
+	}
+
+	var refused *host.StandRefusalError
+	if errors.As(err, &refused) {
+		return Response{Refusal: "pack_launch_refused", Error: refused.Cause}
+	}
+
+	// A stand that fails by a bug refuses the launch the same way: told
+	// at its position, without the call stack.
+	var failed *host.LoadError
+	if errors.As(err, &failed) {
+		return Response{Refusal: "pack_launch_refused", Error: failed.Summary()}
+	}
+
+	return Response{Refusal: "pack_inputs_invalid", Error: err.Error()}
 }

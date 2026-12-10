@@ -101,28 +101,28 @@ func (s *state) closeAll() []spec.StepWindow {
 // latest is where the run is: the window opened last among the open ones,
 // else the window opened last at all (a failure after a measurement
 // belongs to it).
-func (s *state) latest() (spec.StepWindow, bool) {
+func (s *state) latest() spec.StepWindow {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
 	return s.latestLocked()
 }
 
-func (s *state) latestLocked() (spec.StepWindow, bool) {
+func (s *state) latestLocked() spec.StepWindow {
 	switch {
 	case len(s.open) > 0:
-		return s.steps[s.open[len(s.open)-1]], true
+		return s.steps[s.open[len(s.open)-1]]
 	case s.last >= 0:
-		return s.steps[s.last], true
+		return s.steps[s.last]
 	default:
-		return spec.StepWindow{}, false
+		return spec.StepWindow{}
 	}
 }
 
 // currentStep is the key of the latest window ("" when none): where a
 // failure or a record belongs.
 func (s *state) currentStep() string {
-	window, _ := s.latest()
+	window := s.latest()
 
 	return window.Key
 }
@@ -159,7 +159,7 @@ func (s *state) record(values map[string]float64, labels map[string]string, run 
 		return
 	}
 
-	latest, _ := s.latestLocked()
+	latest := s.latestLocked()
 	step, window := latest.Key, latest.Name
 
 	if run == "" {

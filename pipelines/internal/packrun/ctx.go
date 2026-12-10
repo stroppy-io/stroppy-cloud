@@ -770,7 +770,7 @@ func (r *run) save() builtins.Impl {
 
 		// A file belongs to the latest window, as a record does: a step
 		// that runs several times keeps a file per run.
-		window, _ := r.st.latest()
+		window := r.st.latest()
 
 		name := "file-" + key
 		if window.Name != "" {
