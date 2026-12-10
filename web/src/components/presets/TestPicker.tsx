@@ -1,3 +1,4 @@
+import { ErrorState } from '@app/ErrorState'
 import { Alert, Combobox, Field, Stack } from '@grafana/ui'
 import { onMajorLine, type TestAddress } from '@helpers/test-address'
 import { useTranslation } from 'react-i18next'
@@ -109,7 +110,7 @@ export function TestPicker({
       {at && !onMajorLine(at) && source.release?.yanked && (
         <Alert severity="warning" title={t('presets.test.yankedRelease')} />
       )}
-      {at && source.error && <Alert severity="error" title={t('common.errors.generic')} />}
+      {at && source.error && <ErrorState error={source.error} compact />}
     </Stack>
   )
 }

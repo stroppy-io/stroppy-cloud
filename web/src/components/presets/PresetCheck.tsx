@@ -10,14 +10,24 @@ import { useTranslation } from 'react-i18next'
 
 // What a launch of the saved preset would take, read from admission now:
 // the stand it creates, the quotas it is checked against, how long it is
-// expected to run. A refusal is the server's own words.
-export function PresetCheck({ slug, id }: { slug: string; id: string }) {
+// expected to run. A refusal is said in the package's words (`texts`).
+export function PresetCheck({
+  slug,
+  id,
+  texts,
+}: {
+  slug: string
+  id: string
+  texts: ReadonlyMap<string, string>
+}) {
   const { t } = useTranslation()
   const check = useQuery(presetQueries.validation(slug, id))
 
   if (check.isPending) return <LoadingPlaceholder text={t('common.misc.loading')} />
   if (check.isError || !check.data) {
-    return <ErrorState error={check.error} onRetry={() => void check.refetch()} compact />
+    return (
+      <ErrorState error={check.error} texts={texts} onRetry={() => void check.refetch()} compact />
+    )
   }
 
   const report = check.data

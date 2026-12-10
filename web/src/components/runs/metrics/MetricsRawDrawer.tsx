@@ -1,7 +1,8 @@
 import { isApiError } from '@api/errors'
 import { runMutations } from '@api/queries/runs'
+import { ErrorState } from '@app/ErrorState'
 import { CodeEditorLazy } from '@components/code/CodeEditorLazy'
-import { Alert, Button, Drawer, Field, Input, Stack, Text } from '@grafana/ui'
+import { Button, Drawer, Field, Input, Stack, Text } from '@grafana/ui'
 import { useMutation } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -84,11 +85,7 @@ export function MetricsRawDrawer({
             {t('runs.metrics.raw.run')}
           </Button>
         </Stack>
-        {err && !(isApiError(err) && err.validation) && (
-          <Alert severity="error" title={isApiError(err) ? err.title : t('common.errors.generic')}>
-            {isApiError(err) ? err.detail : String(err)}
-          </Alert>
-        )}
+        {err && !(isApiError(err) && err.validation) && <ErrorState error={err} compact />}
         <MetricPanel
           title={query}
           series={data?.series ?? []}

@@ -1,6 +1,7 @@
 import { isApiError } from '@api/errors'
 import { keys } from '@api/queries/keys'
 import { type Preset, presetMutations, presetQueries } from '@api/queries/presets'
+import { ErrorState } from '@app/ErrorState'
 import { toast } from '@app/Toaster'
 import { SpecChangesTable } from '@components/diff/SpecChangesTable'
 import {
@@ -168,11 +169,7 @@ export function PresetDiffModal({
             onChange={(option) => setAgainst(option?.value)}
           />
         </Field>
-        {diff.isError && (
-          <Alert severity="error" title={t('common.errors.generic')}>
-            {isApiError(diff.error) ? diff.error.detail : String(diff.error)}
-          </Alert>
-        )}
+        {diff.isError && <ErrorState error={diff.error} compact />}
         {diff.data && (
           <SpecChangesTable
             changes={diff.data.changes}

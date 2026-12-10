@@ -14,6 +14,33 @@ describe('package launch', () => {
     })
   })
 
+  it('names a choice value in the package words when it wrote one, and keeps the value otherwise', () => {
+    const schema = packLaunchSchema(
+      {
+        fields: [
+          {
+            name: 'replication',
+            choice: {
+              options: [
+                { value: { stringValue: 'async' } },
+                { value: { stringValue: 'semi_sync' } },
+                { value: { boolValue: true } },
+              ],
+            },
+          },
+        ],
+      },
+      new Map([
+        ['inputs.replication.semi_sync', 'Полусинхронная'],
+        ['inputs.replication.true', 'Включено'],
+      ])
+    )
+    const options = schema?.fields[0].choice?.options ?? []
+
+    expect(options.map((option) => option.label)).toEqual([undefined, 'Полусинхронная', 'Включено'])
+    expect(options[1].value).toEqual({ stringValue: 'semi_sync' })
+  })
+
   it('puts the package words on every field, nested ones and sections included', () => {
     const texts = new Map([
       ['inputs.tiers', 'Тиры'],

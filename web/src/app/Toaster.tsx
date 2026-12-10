@@ -15,6 +15,9 @@ type Severity = 'success' | 'error' | 'warning' | 'info'
 
 interface ToastOptions {
   description?: ReactNode
+  // The package's words when the failed action launched one known test: a refusal the
+  // package declared is said in them.
+  texts?: ReadonlyMap<string, string>
   // Short action in the card («Открыть», «Повторить»).
   action?: { label: string; onClick: () => void }
   duration?: number
@@ -206,7 +209,7 @@ export const toast = {
   // `input` is the caught error (preferred) or a plain title. `o.title` names the failed action
   // («Не удалось отозвать ссылку»); the described error then goes under it.
   error: (input: unknown, o: ToastOptions & { title?: string } = {}) => {
-    const d = describeError(input)
+    const d = describeError(input, o.texts)
     const detail = [d.title !== o.title ? (o.title ? d.title : undefined) : undefined, d.detail]
       .filter(Boolean)
       .join(' — ')

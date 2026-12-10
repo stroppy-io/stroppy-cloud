@@ -1,8 +1,11 @@
 import { keys } from '@api/queries/keys'
 import { exampleMutations, providerQueries } from '@api/queries/results'
 import type { Example, TenantMembership } from '@api/types'
+import { ErrorState } from '@app/ErrorState'
 import { toast } from '@app/Toaster'
+import { useTestSource } from '@components/presets/useTestSource'
 import { Alert, Button, Field, Modal, Select, Stack, Text } from '@grafana/ui'
+import { parseTestAddress } from '@helpers/test-address'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
@@ -52,6 +55,10 @@ export function QuickRunModal({
     },
   })
 
+  // The test's words are asked for when the launch failed: a refusal the
+  // package declared is said in them.
+  const source = useTestSource(slug ?? '', parseTestAddress(example.test), launch.isError)
+
   return (
     <Modal title={t('examples.quickRun.title', { name: title })} isOpen onDismiss={onClose}>
       <Stack direction="column" gap={2}>
@@ -93,7 +100,7 @@ export function QuickRunModal({
                 onChange={(o) => setProvider(o?.value)}
               />
             </Field>
-            {launch.isError && <Alert severity="error" title={t('common.errors.generic')} />}
+            {launch.isError && <ErrorState error={launch.error} texts={source.texts} compact />}
           </>
         )}
       </Stack>

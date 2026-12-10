@@ -1,6 +1,6 @@
 import { codeText, isApiError, normalizePath, reasonText, validationIssues } from '@api/errors'
 import { type AnyFieldApi, revalidateLogic } from '@tanstack/react-form'
-import { fillText } from './pack-texts'
+import { refusalWord } from './pack-texts'
 
 // TanStack Form collects errors as `unknown[]` (zod issues `{message}` or plain strings from
 // `setErrorMap`). Return the first human message for a grafana `Field`.
@@ -69,7 +69,7 @@ export function serverErrors(
   const reason = reasonText(e) ?? (e.detail ? `${codeText(e)}: ${e.detail}` : codeText(e))
 
   for (const refusal of e.problem?.refusals ?? []) {
-    const text = fillText(texts?.get(`refusals.${refusal.key}`) ?? reason, refusal.params)
+    const text = refusalWord(refusal, texts) ?? reason
     if (refusal.field) {
       const path = normalizePath(refusal.field)
       if (!fields[path]) fields[path] = text

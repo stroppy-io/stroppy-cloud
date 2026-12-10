@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest'
-import { fillText, packFailureText } from './pack-texts'
+import { i18n } from '@lib/i18n'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { fillText, packFailureText, refusalWord, refusalWords } from './pack-texts'
 
 describe('a package text with placeholders', () => {
   it('fills each placeholder with its parameter', () => {
@@ -62,5 +63,55 @@ describe('packFailureText', () => {
     expect(packFailureText(failure, { 'failures.report_missing': 'No report {file}' }, t)).toEqual(
       want
     )
+  })
+})
+
+describe('the words of declared refusals', () => {
+  const initial = i18n.language
+  beforeAll(() => i18n.changeLanguage('en'))
+  afterAll(() => i18n.changeLanguage(initial))
+
+  it('words the platform own refusal in the console words, without any package texts', () => {
+    expect(
+      refusalWord({
+        key: 'disk_below_need',
+        platform: 'disk_below_need',
+        params: { need_gb: '30', have_gb: '20' },
+      })
+    ).toBe(
+      'The workload takes 30 GB on this disk, the launch gives 20 GB: leave the size empty or give more'
+    )
+  })
+
+  const texts = new Map([
+    [
+      'refusals.memtx_too_small',
+      'The workload needs {need_gb} GB, the memory engine holds {have_gb} GB',
+    ],
+    ['refusals.ineligible_scale', 'This mode takes a standard scale factor'],
+  ])
+
+  it('fills a refusal with its parameters and leaves one without a word out', () => {
+    expect(
+      refusalWords(
+        [
+          { key: 'memtx_too_small', params: { need_gb: '100', have_gb: '8' } },
+          { key: 'nobody_wrote_me' },
+          { key: 'ineligible_scale', field: 'scale_factor' },
+        ],
+        texts
+      )
+    ).toEqual([
+      'The workload needs 100 GB, the memory engine holds 8 GB',
+      'This mode takes a standard scale factor',
+    ])
+  })
+
+  it('says nothing without the texts', () => {
+    expect(refusalWords([{ key: 'memtx_too_small' }])).toEqual([])
+    expect(refusalWords(undefined, texts)).toEqual([])
+    expect(
+      refusalWord({ key: 'memtx_too_small', params: { need_gb: '1', have_gb: '0' } }, undefined)
+    ).toBeUndefined()
   })
 })

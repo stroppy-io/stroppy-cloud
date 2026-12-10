@@ -1,5 +1,5 @@
 import type { Schemas } from '@api/types'
-import type { Schema, SchemaField, Values } from '@components/schema/engine'
+import { choiceRaw, type Schema, type SchemaField, type Values } from '@components/schema/engine'
 import { z } from 'zod'
 
 const str = z.string().optional()
@@ -83,6 +83,21 @@ function localized(f: SchemaField, path: string, texts: ReadonlyMap<string, stri
         }
       : {}),
     ...(f.map && value ? { map: { ...f.map, valueField: localized(value, path, texts) } } : {}),
+    // A value the package wrote a word for is shown with it
+    // (inputs.<path>.<value>); a technical name it did not is shown as it is.
+    ...(f.choice
+      ? {
+          choice: {
+            ...f.choice,
+            options: f.choice.options.map((option) => {
+              const label =
+                texts.get(`inputs.${path}.${String(choiceRaw(option.value))}`) ?? option.label
+
+              return label === undefined ? option : { ...option, label }
+            }),
+          },
+        }
+      : {}),
     ...(f.oneOf
       ? {
           oneOf: {

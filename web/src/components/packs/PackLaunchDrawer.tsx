@@ -7,7 +7,7 @@ import { ErrorState } from '@app/ErrorState'
 import { KeyValueList } from '@components/KeyValueList'
 import type { Values } from '@components/schema/engine'
 import { SchemaForm } from '@components/schema/SchemaForm'
-import { Alert, Button, Combobox, Drawer, Field, Stack, Text } from '@grafana/ui'
+import { Alert, Button, Combobox, Drawer, Field, Stack } from '@grafana/ui'
 import { formSays, serverErrors } from '@helpers/form'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
@@ -58,20 +58,8 @@ export function PackLaunchDrawer({
   const error = launch.error ?? validate.error
   // What the server says of the launch: a rule of the form in the package's
   // own words, a field's fault on that field.
-  const said = error
-    ? serverErrors(
-        error,
-        t('common.errors.generic'),
-        isApiError(error) ? testTexts(texts, test.key) : undefined
-      )
-    : undefined
-  const requestId = isApiError(error) ? error.problem?.request_id : undefined
-  const request = requestId ? (
-    <Text color="secondary" variant="bodySmall">
-      {' '}
-      · {t('common.errors.requestId', { id: requestId })}
-    </Text>
-  ) : null
+  const words = isApiError(error) ? testTexts(texts, test.key) : undefined
+  const said = error ? serverErrors(error, t('common.errors.generic'), words) : undefined
 
   return (
     <Drawer
@@ -114,13 +102,7 @@ export function PackLaunchDrawer({
         ) : (
           <Alert severity="error" title={t('packs.launch.badSchema')} />
         )}
-        {error && !formSays(said) ? (
-          // The reason in the console's own words, as the form of a preset says it; the
-          // server's English title says less.
-          <Alert severity="error" title={said?.form || t('common.errors.generic')}>
-            {request}
-          </Alert>
-        ) : null}
+        {error && !formSays(said) ? <ErrorState error={error} texts={words} compact /> : null}
         {validate.data ? (
           <KeyValueList
             title={t('packs.launch.topology')}

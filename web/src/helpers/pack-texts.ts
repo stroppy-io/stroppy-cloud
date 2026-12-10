@@ -1,4 +1,5 @@
 import type { Schemas } from '@api/types'
+import { i18n } from '@lib/i18n'
 
 // A package's text with its placeholders filled: `{name}` takes the value of
 // the parameter `name`. A parameter without a value leaves nothing — the
@@ -17,6 +18,38 @@ export function fillText(
     .replace(/\s{2,}/g, ' ')
     .replace(/[\s:;,]+$/, '')
     .trim()
+}
+
+type DeclaredRefusal = NonNullable<Schemas['Problem']['refusals']>[number]
+
+/** The word of one declared refusal, its placeholders filled with the refusal's parameters: the
+ * platform's own in the console's words, a package's in its texts. Undefined when the package
+ * has no word for it. */
+export function refusalWord(
+  refusal: DeclaredRefusal,
+  texts?: ReadonlyMap<string, string>
+): string | undefined {
+  if (refusal.platform) {
+    const key = `common.errors.refusals.${refusal.platform}`
+
+    return i18n.exists(key) ? i18n.t(key, refusal.params ?? {}) : undefined
+  }
+
+  const template = texts?.get(`refusals.${refusal.key}`)
+
+  return template === undefined ? undefined : fillText(template, refusal.params)
+}
+
+/** The words of a problem's declared refusals, in order; a refusal the package has no word
+ * for is left out. */
+export function refusalWords(
+  refusals: Schemas['Problem']['refusals'],
+  texts?: ReadonlyMap<string, string>
+): string[] {
+  return (refusals ?? []).flatMap((refusal) => {
+    const word = refusalWord(refusal, texts)
+    return word === undefined ? [] : [word]
+  })
 }
 
 type PackFailure = Pick<Schemas['PackRunTimelineFailure'], 'key' | 'platform' | 'params'>

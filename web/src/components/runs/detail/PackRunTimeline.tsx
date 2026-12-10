@@ -6,11 +6,12 @@ import { SectionTitle } from '@app/PageHeader'
 import { StatusBadge } from '@components/StatusBadge'
 import { Alert, Button, Stack, Text } from '@grafana/ui'
 import { formatDuration } from '@helpers/format'
-import { fillText, packFailureText } from '@helpers/pack-texts'
+import { packFailureText, refusalWord } from '@helpers/pack-texts'
 import { failedWindowIndex, packStepWindow, packWindowLabel } from '@helpers/step-window'
 import { formatDateTime } from '@helpers/time'
 import { useQuery } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
+import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
 const liveRefresh = 10_000
@@ -106,6 +107,8 @@ export function PackSteps({
   windowActions?: (window: PackStepWindowSearch) => ReactNode
 }) {
   const { t } = useTranslation()
+  // The refusal is worded from the same lookup the forms and toasts read.
+  const words = useMemo(() => new Map(Object.entries(texts ?? {})), [texts])
   const { steps, failure, refusal } = timeline
   const failedIndex = failedWindowIndex(steps, failure?.step)
   return (
@@ -114,7 +117,7 @@ export function PackSteps({
       {failure && <FailureAlert failure={failure} texts={texts} />}
       {refusal && (
         <Alert severity="warning" title={t('runs.pack.refusal')} bottomSpacing={0}>
-          {fillText(texts?.[`refusals.${refusal.key}`] ?? refusal.key, refusal.params)}
+          {refusalWord(refusal, words) ?? refusal.key}
         </Alert>
       )}
       {timeline.alerts?.map((alert) => (

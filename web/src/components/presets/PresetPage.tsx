@@ -124,9 +124,10 @@ function PresetEditor({
       void navigate({ to: '/t/$slug/runs/$id', params: { slug, id: run } })
     },
     onError: (e) => {
-      // A refused launch is over; the next try is a new launch.
+      // A refused launch is over; the next try is a new launch. The test's words
+      // say a refusal the package declared.
       setLaunchKey(crypto.randomUUID())
-      toast.error(e)
+      toast.error(e, { texts: source.texts })
     },
   })
   const remove = useMutation({
@@ -242,7 +243,7 @@ function PresetEditor({
           </form.Subscribe>
         </form>
         <aside className={styles.aside}>
-          {preset && <PresetCheck slug={slug} id={preset.id} />}
+          {preset && <PresetCheck slug={slug} id={preset.id} texts={source.texts} />}
           {preset && (
             <Stack direction="column" gap={1}>
               <Text weight="medium">{t('presets.runs')}</Text>
