@@ -9,8 +9,10 @@ import (
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/abi"
 )
 
-// A test's schema as the release stores it: plain inputs and a secret.
-const schema = `{"fields":[{"name":"warehouses"},{"name":"dsn","secret":true},{"name":"tiers"},{"name":"extensions"}]}`
+// A test's schema as the release stores it: plain inputs, a secret and a
+// list of secrets.
+const schema = `{"fields":[{"name":"warehouses"},{"name":"dsn","secret":true},{"name":"tiers"},{"name":"extensions"},` +
+	`{"name":"tokens","list":{"items":[{"name":"token","secret":true}]}}]}`
 
 func launch(t *testing.T, given map[string]any, defaults map[string]any) map[string]any {
 	t.Helper()
@@ -48,6 +50,11 @@ func TestVisibleInputs(t *testing.T) {
 		launch(t,
 			map[string]any{"extensions": []any{"vector", "pg_cron"}, "tiers": []any{map[string]any{"name": "default"}}},
 			map[string]any{"extensions": []any{}, "tiers": []any{}}))
+
+	// A list of secrets is a secret: its items are never joined into text
+	// that reaches a run spec, a comparison or a public report.
+	require.Empty(t, launch(t,
+		map[string]any{"tokens": []any{"sekrit-1", "sekrit-2"}}, map[string]any{"tokens": []any{}}))
 
 	require.Empty(t, launch(t, nil, nil), "nothing declared, nothing visible")
 

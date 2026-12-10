@@ -4182,6 +4182,7 @@ const (
 	ErrorReasonPackNotResolvable                   ErrorReason = "pack_not_resolvable"
 	ErrorReasonIdempotencyKeyRequired              ErrorReason = "idempotency_key_required"
 	ErrorReasonPackInputsInvalid                   ErrorReason = "pack_inputs_invalid"
+	ErrorReasonPackageLaunchRefused                ErrorReason = "package_launch_refused"
 	ErrorReasonPackBindingInvalid                  ErrorReason = "pack_binding_invalid"
 	ErrorReasonPackStartRefused                    ErrorReason = "pack_start_refused"
 	ErrorReasonPackExternalSecretForbidden         ErrorReason = "pack_external_secret_forbidden"
@@ -4407,6 +4408,7 @@ func (ErrorReason) AllValues() []ErrorReason {
 		ErrorReasonPackNotResolvable,
 		ErrorReasonIdempotencyKeyRequired,
 		ErrorReasonPackInputsInvalid,
+		ErrorReasonPackageLaunchRefused,
 		ErrorReasonPackBindingInvalid,
 		ErrorReasonPackStartRefused,
 		ErrorReasonPackExternalSecretForbidden,
@@ -4708,6 +4710,8 @@ func (s ErrorReason) MarshalText() ([]byte, error) {
 	case ErrorReasonIdempotencyKeyRequired:
 		return []byte(s), nil
 	case ErrorReasonPackInputsInvalid:
+		return []byte(s), nil
+	case ErrorReasonPackageLaunchRefused:
 		return []byte(s), nil
 	case ErrorReasonPackBindingInvalid:
 		return []byte(s), nil
@@ -5232,6 +5236,9 @@ func (s *ErrorReason) UnmarshalText(data []byte) error {
 		return nil
 	case ErrorReasonPackInputsInvalid:
 		*s = ErrorReasonPackInputsInvalid
+		return nil
+	case ErrorReasonPackageLaunchRefused:
+		*s = ErrorReasonPackageLaunchRefused
 		return nil
 	case ErrorReasonPackBindingInvalid:
 		*s = ErrorReasonPackBindingInvalid

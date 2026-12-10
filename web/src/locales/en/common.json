@@ -391,7 +391,7 @@
       "pack_version_invalid": "The version is not X.Y.Z or X.Y.Z-rc.N",
       "idempotency_key_required": "A request key is required to start a run",
       "pack_inputs_invalid": "Some test inputs are invalid",
-      "pack_binding_invalid": "The stand does not match the requested roles",
+      "pack_binding_invalid": "The stand cannot be bound: {{message}}",
       "pack_start_refused": "The test cannot start with these settings",
       "pack_external_secret_forbidden": "External credentials cannot be passed this way",
       "spec_mismatch": "The stand configuration does not match the test",
@@ -424,7 +424,8 @@
       "query_test_invalid": "The test is named by its key.",
       "query_value_invalid": "A filter names between one and fifty short values.",
       "query_window_invalid": "The window is 7d, 30d, 90d, 1y or all.",
-      "viewers_cannot_save_queries": "Viewers cannot save queries"
+      "viewers_cannot_save_queries": "Viewers cannot save queries",
+      "package_launch_refused": "The package refuses this launch: {{message}}"
     },
     "checks": {
       "choice_not_allowed": "This option is not available here",

@@ -8039,6 +8039,8 @@ func (s *ErrorReason) Decode(d *jx.Decoder) error {
 		*s = ErrorReasonIdempotencyKeyRequired
 	case ErrorReasonPackInputsInvalid:
 		*s = ErrorReasonPackInputsInvalid
+	case ErrorReasonPackageLaunchRefused:
+		*s = ErrorReasonPackageLaunchRefused
 	case ErrorReasonPackBindingInvalid:
 		*s = ErrorReasonPackBindingInvalid
 	case ErrorReasonPackStartRefused:

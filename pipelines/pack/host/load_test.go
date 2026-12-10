@@ -2,6 +2,7 @@ package host
 
 import (
 	"context"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -82,6 +83,39 @@ func TestLoadErrors(t *testing.T) {
 	var loadErr *LoadError
 	require.ErrorAs(t, err, &loadErr)
 	require.NotEmpty(t, loadErr.Diagnostics)
+}
+
+// A stand's `fail` is the package refusing the launch in its own words: a
+// run's load answers the words alone, without the diagnostic a package
+// author reads. Any other failure of the stand stays a load error.
+func TestLoadRefusedByTheStand(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	h := New(nil, DefaultLimits(), nil)
+
+	refusing := closure(t)
+	source := strings.Replace(xSrc, "def stand(i, env):\n", `def stand(i, env):
+    if i.warehouses == 5:
+        fail("five warehouses build no stand")
+    if i.warehouses == 6:
+        return [role("db", count = i.nope)]
+`, 1)
+	require.NotEqual(t, xSrc, source)
+	file, err := NewFile("x.star", []byte(source))
+	require.NoError(t, err)
+	refusing[pkg().String()].Files["x.star"] = file
+
+	_, err = h.Load(ctx, refusing, pkg(), "x", map[string]any{"warehouses": 5})
+
+	var refused *StandRefusalError
+	require.ErrorAs(t, err, &refused)
+	require.Equal(t, "five warehouses build no stand", refused.Cause)
+	require.NotErrorIs(t, err, ErrLoadFailed)
+
+	_, err = h.Load(ctx, refusing, pkg(), "x", map[string]any{"warehouses": 6})
+	require.ErrorIs(t, err, ErrLoadFailed)
+	require.NotErrorAs(t, err, &refused)
 }
 
 // The acting ctx bodies: a loaded run calls ctx.sleep through the host's

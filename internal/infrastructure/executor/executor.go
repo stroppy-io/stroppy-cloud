@@ -119,11 +119,28 @@ func (e *Executor) Preview(
 		return bind.Plan{}, fmt.Errorf("preview worker: %w", err)
 	}
 
+	return previewAnswer(resp)
+}
+
+// previewAnswer is the plan of a worker's answer to a launch preview, or
+// the problem the launch is refused with.
+func previewAnswer(resp *exec.Response) (bind.Plan, error) {
 	switch resp.Refusal {
 	case "":
 	case "test_address":
 		return bind.Plan{}, errs.Invalid("invalid test address").Because("test_address")
+	case "pack_launch_refused":
+		// The stand refuses the launch in so many words: nothing was
+		// provisioned, and the cause is the package's own.
+		return bind.Plan{}, errs.Invalid(resp.Error).Because("package_launch_refused", "message", resp.Error)
 	case "pack_inputs_invalid":
+		// A stand that failed in any other way is answered with what is
+		// known of it, under the reason of a refusal: the launch was refused
+		// before anything was provisioned.
+		if resp.Error != "" {
+			return bind.Plan{}, errs.Invalid(resp.Error).Because("package_launch_refused", "message", resp.Error)
+		}
+
 		problem := errs.Invalid("package inputs are invalid").Because("pack_inputs_invalid")
 
 		if len(resp.Validation) > 0 {
@@ -139,7 +156,12 @@ func (e *Executor) Preview(
 	case "spec_mismatch":
 		return bind.Plan{}, errs.Conflict("the stand's kept services do not match the test").Because("spec_mismatch")
 	case "pack_binding_invalid":
-		return bind.Plan{}, errs.Invalid("stand binding is invalid").Because("pack_binding_invalid")
+		cause := resp.Error
+		if cause == "" {
+			cause = "stand binding is invalid"
+		}
+
+		return bind.Plan{}, errs.Invalid(cause).Because("pack_binding_invalid", "message", cause)
 	default:
 		return bind.Plan{}, fmt.Errorf("%w: unknown preview refusal", errEmptyAnswer)
 	}

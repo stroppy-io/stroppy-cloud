@@ -40,6 +40,12 @@ type Loaded struct {
 // Stop ends the run thread's limits and context watch.
 func (l *Loaded) Stop() { l.stop() }
 
+// StandRefusalError is a stand function's `fail`: the package refuses the launch
+// itself, and Cause is what it says, in its own words.
+type StandRefusalError struct{ Cause string }
+
+func (e *StandRefusalError) Error() string { return "the stand refuses the launch: " + e.Cause }
+
 // LoadError is a package that did not load, with its diagnostics.
 type LoadError struct {
 	Diagnostics []check.Diagnostic
@@ -108,6 +114,10 @@ func (h *Host) Load(
 	}
 
 	h.standOf(thread, test, inputs, res)
+
+	if res.refused != "" {
+		return nil, &StandRefusalError{Cause: res.refused}
+	}
 
 	if hasErrors(res.Diagnostics) {
 		return nil, &LoadError{Diagnostics: res.Diagnostics}

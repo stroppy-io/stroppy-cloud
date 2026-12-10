@@ -38,7 +38,7 @@ func VisibleInputs(test *abi.TestManifest, given map[string]any) (map[string]any
 		key := field.GetName()
 
 		def, declared := defaults[key]
-		if field.GetSecret() || !declared {
+		if field.GetSecret() || secretItems(field) || !declared {
 			continue
 		}
 
@@ -55,6 +55,18 @@ func VisibleInputs(test *abi.TestManifest, given map[string]any) (map[string]any
 	}
 
 	return out, nil
+}
+
+// secretItems reports a list whose items are secrets: shown joined, they
+// would leave as one string of them.
+func secretItems(field *schemapb.Schema_Field) bool {
+	for _, item := range field.GetList().GetItems() {
+		if item.GetSecret() {
+			return true
+		}
+	}
+
+	return false
 }
 
 // listText is a non-empty list of scalars as text, its items joined by

@@ -391,7 +391,7 @@
       "pack_version_invalid": "Версия не X.Y.Z и не X.Y.Z-rc.N",
       "idempotency_key_required": "Для запуска нужен ключ запроса",
       "pack_inputs_invalid": "Проверьте значения параметров теста",
-      "pack_binding_invalid": "Стенд не подходит для выбранных ролей",
+      "pack_binding_invalid": "Стенд не подходит для запуска: {{message}}",
       "pack_start_refused": "С такими настройками тест не запустится",
       "pack_external_secret_forbidden": "Передавать внешние учётные данные таким способом нельзя",
       "spec_mismatch": "Конфигурация стенда не соответствует тесту",
@@ -424,7 +424,8 @@
       "query_test_invalid": "Тест называется своим ключом.",
       "query_value_invalid": "Фильтр называет от одного до пятидесяти коротких значений.",
       "query_window_invalid": "Окно — 7d, 30d, 90d, 1y или all.",
-      "viewers_cannot_save_queries": "Наблюдатели не сохраняют запросы"
+      "viewers_cannot_save_queries": "Наблюдатели не сохраняют запросы",
+      "package_launch_refused": "Пакет отказывает этому запуску: {{message}}"
     },
     "checks": {
       "choice_not_allowed": "Этот вариант здесь недоступен",

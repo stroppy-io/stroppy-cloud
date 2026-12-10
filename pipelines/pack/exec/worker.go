@@ -204,6 +204,11 @@ func preview(ctx context.Context, evaluator *host.Host, req Request) Response {
 			return Response{Refusal: "pack_inputs_invalid", Validation: raw}
 		}
 
+		var refused *host.StandRefusalError
+		if errors.As(err, &refused) {
+			return Response{Refusal: "pack_launch_refused", Error: refused.Cause}
+		}
+
 		return Response{Refusal: "pack_inputs_invalid", Error: err.Error()}
 	}
 	defer loaded.Stop()

@@ -261,6 +261,7 @@ components:
         - "pack_not_resolvable"
         - "idempotency_key_required"
         - "pack_inputs_invalid"
+        - "package_launch_refused"
         - "pack_binding_invalid"
         - "pack_start_refused"
         - "pack_external_secret_forbidden"

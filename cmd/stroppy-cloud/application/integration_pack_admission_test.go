@@ -88,6 +88,8 @@ def can_start(i, st):
     if i.count == 3:
         refuse(triple, count = i.count)
 def stand(i, env):
+    if i.count == 5:
+        fail("count five builds no stand")
     return [role("worker_custom", count = i.count)]
 def run(ctx, i, st):
     ctx.sleep(seconds(0), step = s)
@@ -111,6 +113,16 @@ smoke = test("smoke", inputs = [count, private], stand = stand, steps = [s], mea
 	refused := e.req(http.MethodPost, path+":validate", map[string]any{"test": test, "inputs": map[string]any{"count": 3}}, owner)
 	e.problem(refused, 422, "invalid", "pack_start_refused")
 	require.Contains(t, string(refused.Body), `"refusals":[{"key":"triple","field":"count","params":{"count":"3"}}]`)
+
+	// A stand that fails in so many words is answered with its words: the
+	// launch is refused before anything is provisioned, and the cause shows.
+	unsafe := e.req(http.MethodPost, path+":validate", map[string]any{"test": test, "inputs": map[string]any{"count": 5}}, owner)
+	e.problem(unsafe, 422, "invalid", "package_launch_refused")
+	require.Contains(t, string(unsafe.Body), "count five builds no stand")
+	// The words alone: the launch reads the cause, not the package author's
+	// diagnostic.
+	require.NotContains(t, string(unsafe.Body), "Traceback")
+	require.NotContains(t, string(unsafe.Body), "did not load")
 
 	body := map[string]any{"test": test, "inputs": map[string]any{"private": "fixture-secret-value"}}
 	var validation struct {

@@ -44,6 +44,9 @@ type EvalResult struct {
 	Tests       []*abi.TestManifest       `json:"tests,omitempty"`
 	Stands      map[string]map[string]any `json:"stands,omitempty"`
 	Diagnostics []check.Diagnostic        `json:"diagnostics,omitempty"`
+	// refused is the stand function's `fail` in its own words, the package
+	// refusing the launch; a run's load answers it alone.
+	refused string
 }
 
 // fail is a diagnostic of an evaluation error at its position.
@@ -450,6 +453,7 @@ func (h *Host) standOf(thread *starlark.Thread, test *abi.Test, inputs starlark.
 	decls, err := starlark.Call(thread, test.Stand, starlark.Tuple{inputs, env}, nil)
 	if err != nil {
 		res.fail(err)
+		res.refused = refusalOf(err)
 
 		return nil
 	}
@@ -464,6 +468,19 @@ func (h *Host) standOf(thread *starlark.Thread, test *abi.Test, inputs starlark.
 	res.Stands[test.Key] = decl.StandPlain(stand, nil)
 
 	return stand
+}
+
+// failPrefix is how Starlark's fail words its error.
+const failPrefix = "fail: "
+
+// refusalOf is what a `fail` says, "" for any other evaluation error.
+func refusalOf(err error) string {
+	var evalErr *starlark.EvalError
+	if errors.As(err, &evalErr) && strings.HasPrefix(evalErr.Msg, failPrefix) {
+		return strings.TrimPrefix(evalErr.Msg, failPrefix)
+	}
+
+	return ""
 }
 
 // checkExpected evaluates every step's expected duration function; false

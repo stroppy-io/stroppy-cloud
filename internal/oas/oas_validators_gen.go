@@ -1998,6 +1998,8 @@ func (s ErrorReason) Validate() error {
 		return nil
 	case "pack_inputs_invalid":
 		return nil
+	case "package_launch_refused":
+		return nil
 	case "pack_binding_invalid":
 		return nil
 	case "pack_start_refused":
