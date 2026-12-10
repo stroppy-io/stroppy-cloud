@@ -25,7 +25,7 @@ load("stroppy/warehousepg@v0/warehousepg.star", "warehousepg")
 load("stroppy/ydb@v0/ydb.star", "ydb")
 
 # -- Inputs: the old form's names --
-scale_factor = input.float("scale_factor", min = 0.001, default = 1.0)
+scale_factor = input.float("scale_factor", min = 0.001, max = 10000, default = 1.0)
 streams_in = input.int("streams", min = 0, max = 256, default = 0)   # 0: the TPC-H minimum for the scale factor
 
 # -- Measures beyond the run's own --
@@ -35,24 +35,28 @@ throughput_seconds = measure("throughput_seconds", unit = "s", better = "lower")
 # No placeholders: the publication check reads each test's refusals against every
 # refuse() of the package, and the legacy test declares none.
 streams_too_few = refusal("streams_too_few", field = streams_in)
+ineligible_scale = refusal("ineligible_scale", field = scale_factor)
 
 # TPC-H 5.3.4: the fewest throughput streams a standard scale factor takes —
-# the old form's table; stroppy itself refuses fewer.
+# stroppy's own table, and 0 for any other scale factor, which sets no
+# minimum and reports no QphH@SF.
 _min_streams = [[1, 2], [10, 3], [30, 4], [100, 5], [300, 6], [1000, 7], [3000, 8], [10000, 9], [30000, 10], [100000, 11]]
 
 def min_streams(sf):
-    n = 2
     for row in _min_streams:
-        if sf >= row[0]:
-            n = row[1]
-    return n
+        if sf == row[0]:
+            return row[1]
+    return 0
 
 # The sessions a named mode opens, as the old tuning sized the pool: the
 # streams of the throughput test and its refresh session, one worker for power.
 def sessions(i, mode):
     if mode.startswith("throughput") or mode == "full":
-        return min_streams(i.scale_factor) + 1 if i.streams == 0 else i.streams + 1
+        return i.streams + 1 if i.streams > 0 else _max(1, min_streams(i.scale_factor)) + 1
     return 1
+
+def _max(a, b):
+    return a if a >= b else b
 
 # A gigabyte per scale factor: the old planning budget.
 def data(i):
@@ -76,8 +80,13 @@ def phase_seconds(data):
 
 phases = struct(measures = [power_seconds, throughput_seconds], values = phase_seconds)
 
-def can_start_named(i, st):
-    if i.streams > 0 and i.streams < min_streams(i.scale_factor):
+# The full benchmark reports QphH@SF at a standard scale factor only; the
+# streams of a named mode are at least the scale factor's minimum.
+def can_start_named(i, st, mode):
+    least = min_streams(i.scale_factor)
+    if mode == "full" and least == 0:
+        refuse(ineligible_scale)
+    if least > 0 and i.streams > 0 and i.streams < least:
         refuse(streams_too_few)
 
 # -- The tests --
@@ -95,7 +104,8 @@ def named(key, engine, mode):
                       lambda i: {"mode": mode, "scale-factor": i.scale_factor} | ({} if i.streams == 0 else {"streams": i.streams}),
                       scale = scale_factor, analytics = True, scheduled = True, score = score,
                       workers = lambda i: sessions(i, mode), headline = lead, query_set = True, extra = phases,
-                      can_start = can_start_named, refusals = [streams_too_few], mode = mode)
+                      can_start = lambda i, st: can_start_named(i, st, mode),
+                      refusals = [streams_too_few, ineligible_scale], mode = mode)
 
 # Picodata at SF 0.1 and one query at a time: under auto tuning its motion
 # rows are the rows of lineitem, and the small machine holds that many for

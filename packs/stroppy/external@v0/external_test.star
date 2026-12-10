@@ -1,5 +1,5 @@
 load("@testing", "t")
-load("external.star", "url", "simple_pg", "simple_ydb_grpc", "mysql_dsn_parts", "tpcc_pg")
+load("external.star", "url", "simple_pg", "simple_ydb_grpc", "mysql_dsn_parts", "tpcc_pg", "tpch_pg")
 load("stroppy/std@v0/workload.star", "probe_failed")
 
 # Invented logins of a host that does not exist: the old compiler's own examples.
@@ -30,7 +30,7 @@ def test_mysql_dsn_parts():
 def test_the_scale_of_a_brought_database():
     report = json.encode({"schema": 4, "kind": "run", "id": "x", "workload": "tpcc/tx", "status": "completed",
                           "measurement_seconds": 30, "metrics": {}, "errors": {}})
-    ctx = t.fake_ctx(files = {"/out/report.json": report}, inputs = {"dsn": PG_DSN, "warehouses": 5, "load_workers": 4})
+    ctx = t.fake_ctx(files = {"/ws/out/report.json": report}, inputs = {"dsn": PG_DSN, "warehouses": 5, "load_workers": 4})
     t.run(tpcc_pg, ctx)
     args = t.calls(ctx, "container")[1]["args"]   # after the probe
     t.eq("--scale-factor=5" in args, True)
@@ -42,13 +42,13 @@ def test_the_scale_of_a_brought_database():
 def test_probe_and_kept_tables():
     report = json.encode({"schema": 4, "kind": "run", "id": "x", "workload": "tpcc/tx", "status": "completed",
                           "measurement_seconds": 30, "metrics": {}, "errors": {}})
-    ctx = t.fake_ctx(files = {"/out/report.json": report}, inputs = {"dsn": PG_DSN, "probe_query": "SELECT 42"})
+    ctx = t.fake_ctx(files = {"/ws/out/report.json": report}, inputs = {"dsn": PG_DSN, "probe_query": "SELECT 42"})
     t.run(tpcc_pg, ctx)
     probe, run = t.calls(ctx, "container")
     t.eq(probe["args"][1], "execute_sql")
     t.eq("--sql-body=--= inline\nSELECT 42" in probe["args"], True)
     t.eq(run["args"][run["args"].index("--no-steps") + 1], "drop_schema")
-    ctx = t.fake_ctx(files = {"/out/report.json": report}, inputs = {"dsn": PG_DSN, "truncate_before_run": True})
+    ctx = t.fake_ctx(files = {"/ws/out/report.json": report}, inputs = {"dsn": PG_DSN, "truncate_before_run": True})
     t.run(tpcc_pg, ctx)
     t.eq("--no-steps" in t.calls(ctx, "container")[1]["args"], False)
 
@@ -56,5 +56,21 @@ def test_probe_and_kept_tables():
 def test_a_failed_probe_fails_the_run():
     report = json.encode({"schema": 4, "kind": "run", "id": "x", "workload": "execute_sql", "status": "completed_with_errors",
                           "metrics": {}, "errors": {"failed_queries": 1}})
-    ctx = t.fake_ctx(files = {"/out/report.json": report}, inputs = {"dsn": PG_DSN})
+    ctx = t.fake_ctx(files = {"/ws/out/report.json": report}, inputs = {"dsn": PG_DSN})
     t.failed(tpcc_pg, ctx, probe_failed)
+
+# A selector of the generated query streams is passed whenever it is set,
+# even when it equals stroppy's own default: stroppy cannot tell "set to 1"
+# from "unset", and the two run different queries. Anything else equal to
+# stroppy's default passes no flag.
+def test_a_stream_selector_is_passed_whenever_it_is_set():
+    report = json.encode({"schema": 4, "kind": "run", "id": "x", "workload": "tpch/tx", "status": "completed",
+                          "measurement_seconds": 30, "metrics": {}, "errors": {}})
+    inputs = {"dsn": PG_DSN, "streams": 1, "query_stream": 0, "query_seed": 19620718, "load_workers": 0,
+              "runs": [{"name": "main", "executor": "shared-iterations", "vus": 1, "iterations": 1}]}
+    ctx = t.fake_ctx(files = {"/ws/out/report.json": report}, inputs = inputs)
+    t.run(tpch_pg, ctx)
+    args = t.calls(ctx, "container")[1]["args"]
+    for flag in ["--streams=1", "--query-stream=0", "--query-seed=19620718"]:
+        t.eq(flag in args, True)
+    t.eq([a for a in args if a.startswith("--load-workers")], [])

@@ -43,14 +43,12 @@ def _step(steps):
     return input.string("step", pattern = _step_pattern, min_len = 1, max_len = 64)
 
 def run_fields(vus_default = 8, vus_max = 4096, scheduled = False, steps = None):
-    """The fields of one run: the scenario, its filters and its bounds."""
-    return [
-        input.string("name", pattern = "^[a-z][a-z0-9_-]*$", min_len = 1, max_len = 64, default = "main"),
-        input.choice("executor", [CONSTANT_VUS, SHARED_ITERATIONS],
-                     default = SHARED_ITERATIONS if scheduled else CONSTANT_VUS, group = "scenario"),
-        input.int("vus", min = 1, max = vus_max, default = vus_default, group = "scenario"),
-        input.duration("duration", gt = seconds(0), max = _day, optional = True, group = "scenario"),
-        input.int("iterations", min = 1, optional = True, group = "scenario"),
+    """The fields of one run: the scenario, its filters and its bounds. A
+    run of a workload that owns its schedule (a named TPC-H mode, the
+    TPC-DS benchmark) has no scenario and no filters: stroppy fixes its
+    workers, its iterations and its steps, and refuses a run with its own."""
+    name = input.string("name", pattern = "^[a-z][a-z0-9_-]*$", min_len = 1, max_len = 64, default = "main")
+    bounds = [
         input.duration("warmup", min = seconds(0), max = minutes(60), default = seconds(0), group = "scenario"),
         input.duration("query_timeout", min = seconds(0), max = _day, default = seconds(0), group = "scenario"),
         input.string("drain_timeout", pattern = "^(none|" + _go_duration + ")$", max_len = 32, optional = True,
@@ -58,8 +56,8 @@ def run_fields(vus_default = 8, vus_max = 4096, scheduled = False, steps = None)
         input.int("seed", min = 0, optional = True, group = "scenario"),
         input.duration("timeout", gt = seconds(0), max = minutes(7 * 24 * 60), optional = True, group = "scenario"),
         input.choice("log_level", ["debug", "info", "warn", "error"], default = "info", group = "run"),
-        input.list("steps", item = _step(steps), max_items = 32, unique = True, optional = True, group = "steps"),
-        input.list("no_steps", item = _step(steps), max_items = 32, unique = True, optional = True, group = "steps"),
+    ]
+    rest = [
         input.map("extra_params", value = input.string("value", max_len = 4096), max_entries = 64, optional = True,
                   group = "run",
                   rules = [rule("this.all(k, k.matches('" + _flag_pattern + "'))", "extra_param_key")]),
@@ -68,6 +66,17 @@ def run_fields(vus_default = 8, vus_max = 4096, scheduled = False, steps = None)
             input.float("error_rate", min = 0, max = 1, optional = True),
         ]),
     ]
+    if scheduled:
+        return [name] + bounds + rest
+    return [name] + [
+        input.choice("executor", [CONSTANT_VUS, SHARED_ITERATIONS], default = CONSTANT_VUS, group = "scenario"),
+        input.int("vus", min = 1, max = vus_max, default = vus_default, group = "scenario"),
+        input.duration("duration", gt = seconds(0), max = _day, optional = True, group = "scenario"),
+        input.int("iterations", min = 1, optional = True, group = "scenario"),
+    ] + bounds + [
+        input.list("steps", item = _step(steps), max_items = 32, unique = True, optional = True, group = "steps"),
+        input.list("no_steps", item = _step(steps), max_items = 32, unique = True, optional = True, group = "steps"),
+    ] + rest
 
 # A field the launch leaves unset is absent from `this`, as in the v0.7 form.
 def _set_in(key):
@@ -86,14 +95,13 @@ _run_rules = [
 
 def runs_input(vus_default = 8, vus_max = 4096, scheduled = False, steps = None):
     """The runs of a test: one run by default, any series by adding items."""
-    first = {"name": "main", "vus": vus_default}
-    if scheduled:
-        first.update(executor = SHARED_ITERATIONS, iterations = 1)
-    else:
-        first.update(executor = CONSTANT_VUS, duration = minutes(1))
+    first = {"name": "main"}
+    if not scheduled:
+        first.update(vus = vus_default, executor = CONSTANT_VUS, duration = minutes(1))
     return input.list(
         "runs",
-        item = input.object("run", fields = run_fields(vus_default, vus_max, scheduled, steps), rules = _run_rules),
+        item = input.object("run", fields = run_fields(vus_default, vus_max, scheduled, steps),
+                            rules = [] if scheduled else _run_rules),
         min_items = 1, max_items = 64, default = [first], group = "runs",
         rules = [rule("this.map(r, r.name).all(n, this.filter(x, x.name == n).size() == 1)", "run_names_unique")],
     )
@@ -280,18 +288,26 @@ def _snake(key):
         out += "_" + c.lower() if c.isupper() else c
     return out
 
+_url_options = ["sslmode", "application_name", "tls", "charset"]
+
 def url_with(url, connection):
-    """The URL with the connection's URL options: sslmode and application
-    name on the postgres wire, tls and charset in a MySQL DSN."""
+    """The URL with the connection's URL options — sslmode and application
+    name on the postgres wire, tls and charset in a MySQL DSN — in place of
+    the ones the URL carries: a driver takes the first value of a key."""
     if connection == None:
         return url
-    params = []
-    for key in ["sslmode", "application_name", "tls", "charset"]:
-        if connection.get(key) != None:
-            params.append("%s=%s" % (key, connection[key]))
-    if not params:
+    given = [key for key in _url_options if connection.get(key) != None]
+    if not given:
         return url
-    return url + ("&" if "?" in url else "?") + "&".join(params)
+    base, asked, query = url.partition("?")
+    kept = []
+    if asked:
+        for option in query.split("&"):
+            if option != "" and option.partition("=")[0] not in given:
+                kept.append(option)
+    for key in given:
+        kept.append("%s=%s" % (key, connection[key]))
+    return base + ("?" + "&".join(kept) if kept else "")
 
 def config_file(run, connection):
     """The parts of a run only a config file carries: the seed and the
@@ -314,27 +330,27 @@ def config_file(run, connection):
 CONFIG_FILE = "/stroppy/config.json"
 CA_FILE = "/stroppy/ca.pem"
 
-def scenario_args(run, owns_schedule = False, kept = []):
+def scenario_args(run, scheduled = False, kept = []):
     """The run's scenario and filters as stroppy flags. A workload that owns
-    its schedule (a named TPC-H mode) takes no VUs or iterations; `kept`
-    are steps no run may take (a brought database's drop_schema)."""
-    out = ["--log-level", run["log_level"], "--executor", run["executor"]]
-    if not owns_schedule:
-        out += ["--vus", str(run["vus"])]
+    its schedule takes none of them; `kept` are steps no run may take (a
+    brought database's drop_schema)."""
+    out = ["--log-level", run["log_level"]]
+    if not scheduled:
+        out += ["--executor", run["executor"], "--vus", str(run["vus"])]
         if run["iterations"] != None:
             out += ["--iterations", str(run["iterations"])]
-    if run["duration"] != None:
-        out += ["--duration", str(run["duration"])]
+        if run["duration"] != None:
+            out += ["--duration", str(run["duration"])]
+        if run["steps"]:
+            out += ["--steps", ",".join([s for s in run["steps"] if s not in kept])]
+        else:
+            skipped = (run["no_steps"] or []) + [s for s in kept if s not in (run["no_steps"] or [])]
+            if skipped:
+                out += ["--no-steps", ",".join(skipped)]
     if run["query_timeout"].seconds > 0:
         out += ["--query-timeout", str(run["query_timeout"])]
     if run["drain_timeout"] != None:
         out += ["--drain-timeout", run["drain_timeout"]]
-    if run["steps"]:
-        out += ["--steps", ",".join([s for s in run["steps"] if s not in kept])]
-    else:
-        skipped = (run["no_steps"] or []) + [s for s in kept if s not in (run["no_steps"] or [])]
-        if skipped:
-            out += ["--no-steps", ",".join(skipped)]
     extra = run["extra_params"] or {}
     for key in sorted(extra.keys()):
         out.append("--%s=%s" % (key, extra[key]))
@@ -345,7 +361,8 @@ def run_bound(run, data_gb):
     headroom and the load of its data, or a day for iterations."""
     if run["timeout"] != None:
         return run["timeout"]
-    if run["executor"] == SHARED_ITERATIONS:
+    # A run whose workload owns its schedule runs for as long as its mode does.
+    if "executor" not in run or run["executor"] == SHARED_ITERATIONS:
         return _iterations_ceiling + run["warmup"]
     d = run["duration"]
     loads = (not run["steps"] or "load_data" in run["steps"]) and "load_data" not in (run["no_steps"] or [])
@@ -355,7 +372,7 @@ def peak_vus(i):
     """The most virtual users one run holds at once."""
     peak = 1
     for run in i.runs:
-        peak = _max(peak, run["vus"])
+        peak = _max(peak, run.get("vus", 0))
     return peak
 
 def check_thresholds(ctx, run, p99_ms, iterations, failed):

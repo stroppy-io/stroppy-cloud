@@ -22,7 +22,7 @@ load("stroppy/warehousepg@v0/warehousepg.star", "warehousepg")
 load("stroppy/ydb@v0/ydb.star", "ydb")
 
 # -- Inputs: the old form's names --
-scale_factor = input.float("scale_factor", min = 0.001, default = 1.0)
+scale_factor = input.float("scale_factor", min = 0.001, max = 10000, default = 1.0)
 query_streams = input.int("streams", min = 1, max = 256, default = 1)           # the queries mode
 benchmark_streams = input.int("streams", min = 2, max = 256, default = 4)     # the benchmark: even, at least 4
 

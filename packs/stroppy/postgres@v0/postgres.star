@@ -2,9 +2,10 @@
 # client entry, and a server's settings from its machine and the workload.
 # The workload sizes the data disk, tunes for its connections and brings
 # the runner. Plain Starlark over @test and @stand.
-load("@test", "input")
+load("@test", "input", "rule")
 load("@stand", "role", "disk", "service", "host", "link")
 load("stroppy/std@v0/machines.star", "machines")
+load("stroppy/std@v0/haproxy.star", "proxy_timeout")
 
 versions = ["15", "16", "17", "18"]
 exporter_image = "quay.io/prometheuscommunity/postgres-exporter:v0.18.1"
@@ -79,6 +80,13 @@ extensions = input.list("extensions", item = input.choice("extension", _extensio
 # doc: postgresql.org/docs/current/continuous-archiving.html
 wal_archive = input.bool("wal_archive", default = False)
 wal_archive_dir = "/wal_archive"
+
+# The topology rules: synchronous standbys are drawn from the replicas, and
+# Patroni needs a replica to fail over to.
+_rules = [
+    rule("root.sync_replicas <= root.replicas", "sync_le_replicas"),
+    rule("root.ha != 'patroni' || root.replicas >= 1", "patroni_needs_replica"),
+]
 
 def chosen_extensions(i):
     return getattr(i, "extensions", None) or []
@@ -645,7 +653,8 @@ def plain_services(i, workload, disk_type, db, db_replica, engine):
 # is a query set (analytics), and the longest step in seconds (longest_step_s).
 def stand(i, env, workload):
     disk_type = env.disk_classes["ssd"] if "ssd" in env.disk_classes else "network-ssd"
-    longest = workload.longest_step_s
+    # The proxies' timeouts follow the bound of a run with its load.
+    longest = proxy_timeout(workload)
     engine = postgres_engine(i)
     db = role("db", count = 1, size = machines.size(i, "db", "m"), mem = "standard",
               disks = [disk("data", gb = machines.disk_gb(i, "db", workload.data_gb), cls = "ssd", mount = "/data")])
@@ -666,6 +675,10 @@ def stand(i, env, workload):
         )
         services, primary, replica = patroni_services(i, workload, disk_type, db, db_replica, etcd_service, etcd_role, longest)
         out += [etcd_role, etcd_service] + services
+        # Without a proxy the pooler sits next to the primary here too: the
+        # workload reaches that node, as it would without a pooler.
+        if i.pgbouncer and i.haproxy == 0:
+            out += pgbouncer_services(i, workload, db, "127.0.0.1", pg_port, [primary])
     else:
         services, primary, replica = plain_services(i, workload, disk_type, db, db_replica, postgres_engine(i))
         out += services
@@ -717,6 +730,7 @@ postgres = struct(
     client = client,
     driver = "pg",
     url = url,
+    rules = _rules,
     server_settings = server_settings,
     conf_text = conf_text,
     hba_conf = hba_conf,

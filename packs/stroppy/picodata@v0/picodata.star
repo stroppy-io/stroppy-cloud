@@ -9,6 +9,7 @@
 load("@stand", "disk", "host", "link", "role", "service")
 load("@test", "input", "rule", "seconds")
 load("stroppy/std@v0/machines.star", "machines")
+load("stroppy/std@v0/haproxy.star", "proxy_timeout")
 
 _images = {
     "26.2": "docker.binary.picodata.io/picodata:26.2.1",
@@ -268,7 +269,7 @@ def _stand(i, env, workload):
     if i.haproxy:
         proxy = role("proxy", size = machines.size(i, "proxy", "xs"), mem = "highcpu", count = i.haproxy)
         haproxy = service("haproxy", on = proxy, image = "haproxy:3.0", ports = [5000],
-                         files = lambda m: {_proxy_config: _haproxy(m, i, db, per_machine, total)},
+                         files = lambda m: {_proxy_config: _haproxy(m, i, db, per_machine, total, proxy_timeout(workload))},
                          ready = ["CMD", "bash", "-ec", "haproxy -c -f " + _proxy_config + "; exec 3<>/dev/tcp/127.0.0.1/5000"],
                          restart = "always", scrape = ":8405/metrics", after = servers)
         items += [proxy, haproxy, link(proxy, servers[0])]
@@ -279,7 +280,7 @@ def _stand(i, env, workload):
 # from the role's machines (a service declaration has no instances until
 # the engine binds it). The deal is machine-major: instance k + slot x
 # machines exists while it is below the total.
-def _haproxy(m, i, db, per_machine, total):
+def _haproxy(m, i, db, per_machine, total, timeout):
     machines = db.instances()
     lines = []
     for n in range(total):
@@ -295,8 +296,8 @@ defaults
     mode tcp
     retries 2
     timeout connect 4s
-    timeout client 1800s
-    timeout server 1800s
+    timeout client %ds
+    timeout server %ds
     timeout check 5s
     log global
     option tcplog
@@ -307,7 +308,7 @@ listen sql
     balance leastconn
     option tcp-check
     default-server inter 3s fall 3 rise 2 on-marked-down shutdown-sessions
-""" + "\n".join(lines) + """
+""" % (timeout, timeout) + "\n".join(lines) + """
 
 listen stats
     bind *:8404

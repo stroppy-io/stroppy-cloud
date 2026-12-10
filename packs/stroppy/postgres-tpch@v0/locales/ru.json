@@ -73,5 +73,6 @@
   "tests.tpch_power_queries_cockroach": "TPC-H, только запросы теста производительности (power), CockroachDB",
   "tests.tpch_throughput_queries_cockroach": "TPC-H, только запросы теста пропускной способности (throughput), CockroachDB",
   "tests.tpch_qualification_cockroach": "TPC-H, квалификация ответов, CockroachDB",
-  "hints.streams": "Пусто — квалификационные запросы по порядку."
+  "hints.streams": "Пусто — квалификационные запросы по порядку.",
+  "refusals.ineligible_scale": "Полный бенчмарк TPC-H идёт только на стандартном масштабе: 1, 10, 30, 100, 300, 1000, 3000, 10000, 30000 или 100000"
 }

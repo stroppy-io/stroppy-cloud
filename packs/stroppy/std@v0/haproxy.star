@@ -1,3 +1,12 @@
+# A proxy's timeouts are inactivity timers: a load or a long query is
+# silent for minutes, so they follow the bound of a run with its load, and
+# never drop below half an hour.
+def proxy_timeout(workload):
+    bound = getattr(workload, "segment_bound_s", 1800)
+    if bound < 1800:
+        return 1800
+    return 86400 if bound > 86400 else bound
+
 # A TCP listener using the standard HAProxy readiness and metrics endpoints.
 def tcp_config(bind_port, sql_port, peers, check_path = None, check_port = None, timeout = 1800):
     health_port = check_port if check_port != None else sql_port

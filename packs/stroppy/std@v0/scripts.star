@@ -4,8 +4,9 @@
 # type, default and limits. This file only decides where a parameter
 # applies — which driver reads it, which named mode allows it — and adds
 # the rules stroppy states in prose. A field keeps stroppy's default and
-# passes a flag only when the launch changes it. The fields hold for every
-# run of a test; a run changes one with its extra_params.
+# passes a flag only when the launch changes it — a selector of the query
+# streams whenever it is set. The fields hold for every run of a test; a
+# run changes one with its extra_params.
 load("@test", "input", "rule")
 load("stroppy_params.star", "WORKLOADS")
 
@@ -19,6 +20,30 @@ _fixed = ["mode", "benchmark", "dataset-id", "s3-metrics-url"]
 
 # Drivers that generate TPC-H and TPC-DS query streams.
 _stream_drivers = ["pg", "mysql", "crdb", "noop"]
+
+# The bounds the launch form keeps: the v0.7 form's, where stroppy states
+# fewer of its own (a script may add its own in the probe).
+_bounds = {
+    "warehouse-start": (1, 100000), "load-workers": (0, 1024), "retry-attempts": (1, 100),
+    "streams": (1, 64), "refresh-set": (1, 999), "query-stream": (0, None),
+    ("tpch/tx", "query-seed"): (1, 2147483646),
+    ("tpcc/tx", "scale-factor"): (1, 100000), ("tpcc/procs", "scale-factor"): (1, 100000),
+    ("tpcb/tx", "scale-factor"): (1, 100000), ("tpcb/procs", "scale-factor"): (1, 100000),
+    ("tpch/tx", "scale-factor"): (0.001, 10000), ("tpcds", "scale-factor"): (0.001, 10000),
+    "pico-motion-row-max": (1, None), "pico-vdbe-opcode-max": (1, None),
+}
+
+# Setting one of these selects the generated query streams instead of the
+# baked query set: stroppy tells "unset" from "equal to its default", and so
+# must the form — the field stays empty until the launch sets it.
+_selects_streams = ["streams", "query-stream", "query-seed"]
+
+# stroppy's zero here means "the server's own value", which is no number of
+# the parameter's range: the field is empty until the launch sets it.
+_unset_at_zero = ["pico-motion-row-max", "pico-vdbe-opcode-max"]
+
+def _optional(name):
+    return name in _selects_streams or name in _unset_at_zero
 
 # The parameters only one driver reads.
 _driver_only = {"pg-unlogged": ["pg", "noop"], "ydb-store-mode": ["ydb", "noop"],
@@ -77,17 +102,24 @@ def _applies(script, driver, mode, name, mpp = False):
             return False
         if name == "query-seed" and mode == "full":
             return False
-    if script == "tpch/tx" and mode == None and name == "refresh-set" and not streams:
+    # A named mode, like the legacy pass without generated streams, has no
+    # refresh functions to continue; and a fresh load — every benchmark of
+    # the platform loads — starts at refresh set 1, which stroppy insists on.
+    if script == "tpch/tx" and name == "refresh-set" and (mode != None or not streams):
         return False
     if script == "tpcds":
-        if mode == "benchmark" and name in ["query-stream", "pg-unlogged", "schema-file", "sql-file", "query-benchmark", "query-repetitions", "query-warmup"]:
-            return False
-        if mode != "benchmark" and name == "refresh-set":
+        if mode == "benchmark" and name in ["query-stream", "pg-unlogged", "schema-file", "sql-file", "query-benchmark", "query-repetitions", "query-warmup", "refresh-set"]:
             return False
         # YDB runs the baked query set only.
         if driver == "ydb" and name in ["streams", "query-stream", "query-seed"]:
             return False
     return True
+
+def _int_bounds(script, name, kind, param):
+    low, high = _bounds.get((script, name), _bounds.get(name, (None, None)))
+    if low == None:
+        low = param.get("min", 0 if kind == "uint64" else None)
+    return low, high if high != None else param.get("max")
 
 def _input(script, param):
     name, kind, default = param["name"], param["type"], param["default"]
@@ -96,13 +128,18 @@ def _input(script, param):
     if kind == "bool":
         return input.bool(key, default = default, optional = default == None, group = group)
     if kind in ["int", "int64", "uint64"]:
-        low = param.get("min", 0 if kind == "uint64" else None)
-        return input.int(key, min = low, max = param.get("max"), default = default, group = group)
+        low, high = _int_bounds(script, name, kind, param)
+        if _optional(name):
+            return input.int(key, min = low, max = high, optional = True, group = group)
+        return input.int(key, min = low, max = high, default = default, group = group)
     if kind == "float64":
-        return input.float(key, min = param.get("min", 0.001), max = param.get("max"), default = float(default), group = group)
+        low, high = _bounds.get((script, name), (param.get("min", 0.001), param.get("max")))
+        return input.float(key, min = low, max = high, default = float(default), group = group)
     if kind == "duration":
         return input.string(key, pattern = _go_duration, max_len = 32, default = default, group = group)
     choices = [c for c in param.get("choices", _choices.get(name, [])) if c != ""]
+    if name == "ydb-store-mode":
+        choices = ["column", "row"]
     if choices:
         if default == "":
             return input.choice(key, choices, optional = True, group = group)
@@ -118,7 +155,13 @@ def _input(script, param):
 def _unset(key):
     return "(!('" + key + "' in root) || root." + key + " == null)"
 
-def _rules(script, keys):
+# Drivers whose load may take the columnar insert method.
+_columnar_drivers = ["pg", "crdb", "ydb", "noop"]
+
+def _set(key):
+    return "('" + key + "' in root && root." + key + " != null)"
+
+def _rules(script, keys, mode, driver):
     out = []
     if "sql_dialect" in keys and "sql_file" in keys:
         out.append(rule(_unset("sql_dialect") + " || " + _unset("sql_file"), "sql_source_exclusive"))
@@ -127,10 +170,25 @@ def _rules(script, keys):
     if "terminal_model" in keys:
         out.append(rule(
             "root.terminal_model != 'strict' || (" +
-            "root.runs.all(r, r.executor == 'constant-vus') && " +
+            # A launch that names no run has the default one, on constant VUs.
+            "(!('runs' in root) || root.runs.all(r, r.executor == 'constant-vus')) && " +
             "(" + _unset("tx_isolation") + " || (root.tx_isolation != 'none' && root.tx_isolation != 'conn')) && " +
             "root.spread_warehouses != true)",
             "tpcc_strict_shape"))
+    if script == "tpch/tx" and mode == None and "streams" in keys:
+        # stroppy: the generated streams take one pass each on a session of
+        # their own, so every run is shared-iterations with a worker and an
+        # iteration per stream; one generated stream selects one, not many.
+        chosen = ("(" + _set("streams") + " || " + _set("query_stream") + " || " + _set("query_seed") +
+                  " || (('refresh_functions' in root) && root.refresh_functions == true))")
+        count = "((" + _set("streams") + ") ? root.streams : 1)"
+        # A rule reads the launch as it came, without the defaults: a launch
+        # that names streams and no runs has the default one, a measurement
+        # for a duration, which breaks the rule.
+        out.append(rule("!" + chosen + " || (('runs' in root) && root.runs.all(r, r.executor == 'shared-iterations' && r.vus == " + count +
+                        " && ('iterations' in r) && r.iterations == " + count + "))", "tpch_streams_shape"))
+        out.append(rule("!" + _set("query_stream") + " || !" + _set("streams") + " || root.streams == 1",
+                        "tpch_one_generated_stream"))
     if script == "execute_sql" and "sql_file" in keys:
         out.append(rule("(root.sql_body != '') != !" + _unset("sql_file"), "execute_sql_source"))
     return out
@@ -153,12 +211,24 @@ def fields(script, driver, mode = None, taken = [], mpp = False):
                 if getattr(i, "terminal_model", "stress") == "strict":
                     out[p["name"]] = value
                 continue
-            if value == None or value == p["default"] or (p["type"] == "float64" and value == float(p["default"])):
+            if value == None:
+                continue
+            # A selector of the generated streams, and a limit stroppy's zero
+            # leaves to the server, is passed whenever it is set; any other
+            # parameter only when it leaves stroppy's default.
+            if not _optional(p["name"]) and (
+                    value == p["default"] or (p["type"] == "float64" and value == float(p["default"]))):
                 continue
             out[p["name"]] = ("true" if value else "false") if type(value) == "bool" else value
         return out
 
-    return struct(inputs = [f for _, f in own], rules = _rules(script, keys), params = params)
+    rules = _rules(script, keys, mode, driver)
+    if driver not in _columnar_drivers:
+        # stroppy: only the PostgreSQL, CockroachDB, YDB and noop loads insert
+        # in columns.
+        rules.append(rule("('default_insert_method' in root.driver) ? root.driver.default_insert_method != 'columnar' : true",
+                          "columnar_driver"))
+    return struct(inputs = [f for _, f in own], rules = rules, params = params)
 
 def steps(script, mode = None):
     """The steps a run of the script may name: of its mode, else the default graph's."""

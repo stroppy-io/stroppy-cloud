@@ -16,7 +16,7 @@ STROPPY = stroppy.release("6.6.0")                 # image and argument schema o
 # -- Inputs: the launch form; in code i.<key>. The engine brings its own
 # (version, replicas, HA, pooling, tuning, machines), the shared benchmark
 # the runs and the client. --
-warehouses = input.int("warehouses", min = 1, max = 10000, default = 1)
+warehouses = input.int("warehouses", min = 1, max = 100000, default = 1)
 
 # The old planning budget: 0.1 GB a warehouse.
 def data(i):

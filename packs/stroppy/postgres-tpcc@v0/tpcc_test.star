@@ -13,7 +13,7 @@ def test_refuses_small_disk():
     t.refused(tpcc, st, disk_too_small)
 
 def test_fails_on_consistency():
-    ctx = t.fake_ctx(files = {"/out/report.json": "testdata/report-inconsistent.json"})
+    ctx = t.fake_ctx(files = {"/ws/out/report.json": "testdata/report-inconsistent.json"})
     t.failed(tpcc, ctx, consistency_failed)
 
 # The script's own fields reach stroppy as its flags; a strict run records
@@ -21,7 +21,7 @@ def test_fails_on_consistency():
 def test_strict_terminal_model():
     report = json.encode({"schema": 4, "kind": "run", "id": "x", "workload": "tpcc/tx", "status": "completed",
                           "measurement_seconds": 30, "metrics": {}, "errors": {}})
-    ctx = t.fake_ctx(files = {"/out/report.json": report, "/out/tpcc-delivery.jsonl": "{}\n"}, inputs = {
+    ctx = t.fake_ctx(files = {"/ws/out/report.json": report, "/ws/out/tpcc-delivery.jsonl": "{}\n"}, inputs = {
         "warehouses": 2, "replicas": 0, "terminal_model": "strict", "tx_isolation": "serializable",
         "warehouse_start": 3, "pacing": True,
         "runs": [{"name": "main", "vus": 8, "executor": "constant-vus", "duration": seconds(30)}],
@@ -37,7 +37,7 @@ def test_strict_terminal_model():
 def test_stress_passes_no_delivery_file():
     report = json.encode({"schema": 4, "kind": "run", "id": "x", "workload": "tpcc/tx", "status": "completed",
                           "measurement_seconds": 30, "metrics": {}, "errors": {}})
-    ctx = t.fake_ctx(files = {"/out/report.json": report}, inputs = {"warehouses": 1, "replicas": 0})
+    ctx = t.fake_ctx(files = {"/ws/out/report.json": report}, inputs = {"warehouses": 1, "replicas": 0})
     t.run(tpcc, ctx)
     args = t.calls(ctx, "container")[0]["args"]
     t.eq([a for a in args if a.startswith("--delivery-results")], [])

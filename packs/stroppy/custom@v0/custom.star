@@ -12,7 +12,7 @@ load("stroppy/std@v0/machines.star", "machines")
 # test: one test per protocol. Each protocol takes the scripts the old
 # catalog gave it.
 protocols = ["pg", "mysql", "picodata", "ydb_grpc", "ydb_grpcs", "cockroach"]
-drivers = {"pg": "postgres", "mysql": "mysql", "picodata": "picodata",
+drivers = {"pg": "pg", "mysql": "mysql", "picodata": "picodata",
            "ydb_grpc": "ydb", "ydb_grpcs": "ydb", "cockroach": "crdb"}
 # The catalog's matrix of protocol and script: procedures only where the
 # server has them, TPC-DS everywhere but CockroachDB (no ROLLUP), banking

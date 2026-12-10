@@ -73,5 +73,6 @@
   "tests.tpch_power_queries_cockroach": "TPC-H power queries only on CockroachDB",
   "tests.tpch_throughput_queries_cockroach": "TPC-H throughput queries only on CockroachDB",
   "tests.tpch_qualification_cockroach": "TPC-H qualification on CockroachDB",
-  "hints.streams": "Empty runs the qualification queries in order."
+  "hints.streams": "Empty runs the qualification queries in order.",
+  "refusals.ineligible_scale": "The full TPC-H benchmark runs at a standard scale factor only: 1, 10, 30, 100, 300, 1000, 3000, 10000, 30000 or 100000"
 }

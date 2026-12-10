@@ -1,6 +1,6 @@
 load("@stand", "disk", "host", "job", "link", "role", "service", "tls")
 load("@test", "input", "rule")
-load("stroppy/std@v0/haproxy.star", "tcp_config")
+load("stroppy/std@v0/haproxy.star", "tcp_config", "proxy_timeout")
 load("stroppy/std@v0/machines.star", "machines")
 
 _images = {
@@ -164,7 +164,7 @@ def _stand(i, env, workload):
             image = "haproxy:3.0",
             ports = [_sql_port],
             # A secure node's HTTP is on its loopback: the proxy checks the SQL port.
-            files = lambda m: {_proxy_config: tcp_config(_sql_port, _sql_port, nodes.on(db).instances(), "/health?ready=1" if auto and not i.secure else None, _http_port if auto and not i.secure else None, _clamp(getattr(workload,"segment_bound_s",1800),1800,86400) if auto else 1800)},
+            files = lambda m: {_proxy_config: tcp_config(_sql_port, _sql_port, nodes.on(db).instances(), "/health?ready=1" if auto and not i.secure else None, _http_port if auto and not i.secure else None, proxy_timeout(workload) if auto else 1800)},
             ready = ["CMD", "bash", "-ec", "haproxy -c -f %s; exec 3<>/dev/tcp/127.0.0.1/%d" % (_proxy_config, _sql_port)],
             scrape = ":8405/metrics",
             restart = "always",

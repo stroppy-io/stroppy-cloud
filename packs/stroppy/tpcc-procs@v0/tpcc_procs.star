@@ -12,7 +12,7 @@ load("stroppy/orioledb@v0/orioledb.star", "orioledb")
 load("stroppy/postgres@v0/postgres.star", "postgres")
 load("stroppy/std@v0/workload.star", "benchmark")
 
-warehouses = input.int("warehouses", min = 1, max = 10000, default = 1)   # the scale factor
+warehouses = input.int("warehouses", min = 1, max = 100000, default = 1)   # the scale factor
 tpmc = measure("tpmc", unit = "tpmC", better = "higher")                 # no series: only stroppy's report has it
 score = struct(kind = "tpcc.compliance", field = "tpm_c", measure = tpmc)
 

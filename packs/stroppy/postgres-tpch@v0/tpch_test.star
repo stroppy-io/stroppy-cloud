@@ -1,10 +1,10 @@
 load("@testing", "t")
-load("tpch.star", "tpch", "tpch_greenplum", "tpch_full", "tpch_power", "min_streams", "streams_too_few")
+load("tpch.star", "tpch", "tpch_greenplum", "tpch_full", "tpch_power", "tpch_throughput", "min_streams", "streams_too_few", "ineligible_scale")
 
 def test_the_tpc_h_minimum_streams():
     t.eq(min_streams(1.0), 2)
     t.eq(min_streams(100.0), 5)
-    t.eq(min_streams(0.01), 2)
+    t.eq(min_streams(0.01), 0)   # no minimum outside the standard factors
 
 def test_power_needs_one_worker_and_full_the_stream_sessions():
     t.eq(len(t.stand(tpch_power, inputs = {"scale_factor": 1.0}).runner.all()), 1)
@@ -22,3 +22,40 @@ def test_the_family_without_refresh_functions_asks_for_none():
     for key in ["refresh_functions", "pg_unlogged"]:
         t.eq(key in postgres, True)
     t.eq([k for k in greenplum if k.startswith("refresh") or k == "pg_unlogged"], [])
+
+REPORT = json.encode({"schema": 4, "kind": "run", "id": "x", "workload": "tpch/tx", "status": "completed",
+                      "measurement_seconds": 30, "metrics": {}, "errors": {}})
+
+# A named mode owns its schedule: stroppy fixes the workers and the
+# iterations, and refuses a run that brings its own, so the run passes no
+# executor, VUs, iterations, duration or step filter. The legacy pass keeps
+# its scenario.
+def test_a_named_mode_passes_no_schedule_of_its_own():
+    ctx = t.fake_ctx(files = {"/ws/out/report.json": REPORT}, inputs = {"scale_factor": 1.0})
+    t.run(tpch_power, ctx)
+    args = t.calls(ctx, "container")[0]["args"]
+    t.eq([a for a in args if a in ["--executor", "--vus", "--iterations", "--duration", "--steps", "--no-steps"]], [])
+    t.eq("--mode=power" in args, True)
+    ctx = t.fake_ctx(files = {"/ws/out/report.json": REPORT}, inputs = {"scale_factor": 1.0})
+    t.run(tpch, ctx)
+    args = t.calls(ctx, "container")[0]["args"]
+    t.eq(args[args.index("--executor") + 1], "constant-vus")
+    t.eq(args[args.index("--vus") + 1], "8")
+
+# The full benchmark reports QphH@SF at a standard scale factor only: stroppy
+# refuses another one, and so does the test before anything is bound. The
+# minimum streams follow stroppy's table: none below a standard factor.
+def test_full_needs_a_standard_scale_factor():
+    for factor in [1.0, 10.0, 30.0, 100.0, 300.0, 1000.0, 3000.0, 10000.0]:
+        t.eq(t.stand(tpch_full, inputs = {"scale_factor": factor}).db.count, 1)
+    t.refused(tpch_full, t.bind(tpch_full, inputs = {"scale_factor": 0.5}), ineligible_scale)
+    t.eq(min_streams(0.5), 0)
+    t.eq(min_streams(10.0), 3)
+    t.refused(tpch_full, t.bind(tpch_full, inputs = {"scale_factor": 10.0, "streams": 2}), streams_too_few)
+    t.eq(t.stand(tpch_power, inputs = {"scale_factor": 10.0, "streams": 1}).db.count, 1)
+
+# A named mode always loads: stroppy insists on refresh set 1, so no mode
+# asks for another.
+def test_no_named_mode_asks_for_a_refresh_set():
+    for test in [tpch_power, tpch_full, tpch_throughput]:
+        t.eq("refresh_set" in [f.key for f in test.inputs], False)

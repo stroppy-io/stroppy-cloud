@@ -255,10 +255,12 @@ def _run(ctx, i, st, engine, script, parameters, score, scheduled, options):
     params = dict(parameters(i))
     params.update(options.fields.params(i))
     _dialect(i, engine, script, params)
-    delivery_path = None
-    if "delivery-results" in params:
-        delivery_path = OUT + "/" + params["delivery-results"]
-        params["delivery-results"] = delivery_path
+    # A strict TPC-C run writes its deferred deliveries to a file of the
+    # output directory: stroppy gets the container's path, the run reads the
+    # machine's.
+    delivery_name = params.get("delivery-results")
+    if delivery_name != None:
+        params["delivery-results"] = OUT + "/" + delivery_name
     connection = getattr(i, "connection", None)
     url = runs.url_with(engine.url(st, i), connection)
     runner = st.runner.first()
@@ -271,9 +273,8 @@ def _run(ctx, i, st, engine, script, parameters, score, scheduled, options):
     client_tls = getattr(engine, "client_tls", None)
     if client_tls != None and client_tls(i) != None:
         run_args["tls"] = client_tls(i)
-    peak = max_number(runs.peak_vus(i), i.load_workers if hasattr(i, "load_workers") else 0)
+    peak = max_number(options.concurrent(i), i.load_workers if hasattr(i, "load_workers") else 0)
     driver = runs.driver_args(i, engine, st, peak, getattr(i, "tuning", "stock") == "auto")
-    owns = options.owns_schedule(i) if options.owns_schedule != None else False
     # The steps an engine keeps from every run, of those the script has.
     kept = [s for s in getattr(engine, "kept_steps", lambda i: [])(i) if s in scripts.steps(script)]
     probe = getattr(engine, "probe_sql", None)
@@ -282,7 +283,7 @@ def _run(ctx, i, st, engine, script, parameters, score, scheduled, options):
     for run in i.runs:
         if run["warmup"].seconds > 0:
             ctx.sleep(run["warmup"], step = step_warmup, name = run["name"])
-        args = STROPPY.args(script, engine.driver, url, params) + driver + runs.scenario_args(run, owns, kept)
+        args = STROPPY.args(script, engine.driver, url, params) + driver + runs.scenario_args(run, scheduled, kept)
         files = {}
         config = runs.config_file(run, connection)
         if config != None:
@@ -290,7 +291,7 @@ def _run(ctx, i, st, engine, script, parameters, score, scheduled, options):
             files[runs.CONFIG_FILE] = json.encode(config)
         if connection != None and connection.get("ca_cert") != None:
             files[runs.CA_FILE] = connection["ca_cert"]
-        planned = run["duration"]
+        planned = run.get("duration")
         if options.measure_from != None:
             # One invocation loads and measures: the measure window opens when
             # stroppy announces its workload step.
@@ -302,8 +303,8 @@ def _run(ctx, i, st, engine, script, parameters, score, scheduled, options):
                                name = run["name"], expected = planned,
                                timeout = runs.run_bound(run, options.data(i)), **run_args)
         _collect(ctx, result, runner, script, score, options, run)
-        if delivery_path != None:
-            deliveries = ctx.file.read(runner, delivery_path)
+        if delivery_name != None and result.out:
+            deliveries = ctx.file.read(runner, result.out + "/" + delivery_name)
             if deliveries.ok:
                 ctx.save(delivery, deliveries.text)
 
@@ -360,8 +361,9 @@ def _collect(ctx, result, runner, script, score, options, run):
 #     refusals names what it may refuse with.
 #   vus_default, vus_max: the virtual users of a run, when the shared
 #     default and bound do not fit the engine.
-#   owns_schedule(i): the workload's mode fixes its workers and iterations
-#     (a named TPC-H mode): its runs pass no VUs or iterations.
+#   scheduled: the workload's mode owns its schedule (a named TPC-H mode,
+#     the TPC-DS benchmark): its runs take no executor, VUs, iterations,
+#     duration or step filters, and stroppy's own stand.
 #   load_cell: the run table's load cell of this script (a widget); by
 #     default the script's name.
 #   more_measures, alerts, more_failures: the test's own beyond the shared.
@@ -373,7 +375,7 @@ def benchmark(key, engine, script, inputs, data, parameters, scale = None,
               analytics = False, scheduled = False, score = None, workers = None, rules = [],
               headline = None, query_set = False, measure_from = None, extra = None,
               can_start = None, refusals = None, vus_default = 8, vus_max = 4096, load_cell = None,
-              owns_schedule = None, more_measures = [], alerts = [], more_failures = [], page = None,
+              more_measures = [], alerts = [], more_failures = [], page = None,
               after_run = None, mode = None):
     if script not in engine.scripts:
         fail("engine does not support " + script)
@@ -383,7 +385,7 @@ def benchmark(key, engine, script, inputs, data, parameters, scale = None,
         # The platform hands stroppy the managed database's own config file
         # with the provider's credentials: no seed file beside it, no
         # connection options of its own.
-        rules = rules + [rule("root.runs.all(r, !('seed' in r) || r.seed == null)", "managed_ydb_seed")]
+        rules = rules + [rule("(!('runs' in root) || root.runs.all(r, !('seed' in r) || r.seed == null))", "managed_ydb_seed")]
     else:
         connection = runs.connection_input(engine.driver)
         if connection != None:
@@ -396,18 +398,21 @@ def benchmark(key, engine, script, inputs, data, parameters, scale = None,
     fields = scripts.fields(script, engine.driver, mode, taken = [x.key for x in engine.inputs + inputs], mpp = mpp)
     inputs = inputs + fields.inputs
     rules = rules + fields.rules + getattr(engine, "rules", [])
+    # The sessions the stand and the client's pool are sized for: the
+    # workload's own number, else the most virtual users one run holds.
     options = struct(query_set = query_set, extra = extra, measure_from = measure_from, data = data,
-                     owns_schedule = owns_schedule, after_run = after_run, fields = fields)
+                     scheduled = scheduled, after_run = after_run, fields = fields,
+                     concurrent = lambda i: workers(i) if workers != None else runs.peak_vus(i))
 
     def stand(i, env):
         runner = role("runner", size = i.runner_size, mem = "highcpu", generator = True)
         raw = data(i)
         disk = -int(-(raw * 3 + 2) // 1) if raw > 0 else 1
-        concurrent = workers(i) if workers != None else runs.peak_vus(i)
+        concurrent = options.concurrent(i)
         longest = 0
         bound = 0
         for r in i.runs:
-            if r["duration"] != None:
+            if r.get("duration") != None:
                 longest = max_number(longest, int(r["duration"].seconds))
             bound = max_number(bound, int(runs.run_bound(r, raw).seconds))
         items = engine.stand(i, env, struct(

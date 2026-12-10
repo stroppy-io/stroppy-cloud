@@ -26,7 +26,7 @@ def test_missing_load_report_is_a_typed_failure():
 
 
 def test_missing_load_contribution_is_a_typed_failure():
-    ctx = t.fake_ctx(inputs = {"image": IMAGE}, files = {"/out/load.json": "{}"})
+    ctx = t.fake_ctx(inputs = {"image": IMAGE}, files = {"/ws/out/load.json": "{}"})
     t.failed(tpcds, ctx, report_incomplete)
 
 

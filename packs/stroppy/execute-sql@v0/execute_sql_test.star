@@ -5,7 +5,7 @@ REPORT = json.encode({"schema": 4, "kind": "run", "id": "x", "workload": "execut
                       "measurement_seconds": 30, "metrics": {}, "errors": {}})
 
 def _args(inputs):
-    ctx = t.fake_ctx(files = {"/out/report.json": REPORT}, inputs = inputs)
+    ctx = t.fake_ctx(files = {"/ws/out/report.json": REPORT}, inputs = inputs)
     t.run(execute_sql_postgres, ctx)
     return t.calls(ctx, "container")[0]["args"]
 

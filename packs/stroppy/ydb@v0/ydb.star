@@ -1,6 +1,6 @@
 load("@stand", "disk", "host", "job", "link", "role", "service", "tls")
 load("@test", "input")
-load("stroppy/std@v0/haproxy.star", "tcp_config")
+load("stroppy/std@v0/haproxy.star", "tcp_config", "proxy_timeout")
 load("stroppy/std@v0/machines.star", "machines")
 
 _images = {
@@ -252,7 +252,8 @@ def _stand(i, env, workload):
         port = _client_port(i)
         haproxy = service(
             "haproxy", on = proxy, image = "haproxy:3.0", ports = [port], after = [server],
-            files = lambda m: {_proxy_config: tcp_config(port, port, server.on(compute).instances())},
+            files = lambda m: {_proxy_config: tcp_config(port, port, server.on(compute).instances(),
+                                                         timeout = proxy_timeout(workload))},
             ready = ["CMD", "bash", "-ec", "haproxy -c -f %s; exec 3<>/dev/tcp/127.0.0.1/%d" % (_proxy_config, port)],
             scrape = ":8405/metrics", restart = "always",
         )

@@ -1,5 +1,7 @@
 load("@testing", "t")
 load("tpcb.star", "tpcb", "tpcb_procs_orioledb", "tpcb_picodata", "tpcb_cockroach", "tpcb_ydb")
+load("stroppy/std@v0/haproxy.star", "proxy_timeout")
+load("stroppy/std@v0/runs.star", "url_with")
 
 def test_one_branch_on_a_single_primary():
     st = t.stand(tpcb, inputs = {"branches": 1, "replicas": 0})
@@ -16,7 +18,7 @@ def test_procedures_on_orioledb():
 def test_a_series_of_runs():
     report = json.encode({"schema": 4, "kind": "run", "id": "x", "workload": "tpcb/tx", "status": "completed",
                           "measurement_seconds": 30, "metrics": {}, "errors": {}})
-    ctx = t.fake_ctx(files = {"/out/report.json": report}, inputs = {"branches": 1, "replicas": 0, "runs": [
+    ctx = t.fake_ctx(files = {"/ws/out/report.json": report}, inputs = {"branches": 1, "replicas": 0, "runs": [
         {"name": "vus8", "vus": 8, "executor": "constant-vus", "duration": seconds(30)},
         {"name": "vus16", "vus": 16, "executor": "constant-vus", "duration": seconds(60), "seed": 7,
          "no_steps": ["drop_schema"], "extra_params": {"retry-attempts": "5"}},
@@ -64,7 +66,7 @@ def test_secure_cockroach():
     t.eq(st.cockroach_init.tls.user, "root")
     report = json.encode({"schema": 4, "kind": "run", "id": "x", "workload": "tpcb/tx", "status": "completed",
                           "measurement_seconds": 30, "metrics": {}, "errors": {}})
-    ctx = t.fake_ctx(files = {"/out/report.json": report}, inputs = inputs)
+    ctx = t.fake_ctx(files = {"/ws/out/report.json": report}, inputs = inputs)
     t.run(tpcb_cockroach, ctx)
     run = t.calls(ctx, "container")[0]
     t.eq(run["tls"].user, "root")
@@ -80,7 +82,7 @@ def test_ydb_grpcs_behind_haproxy():
     t.eq(getattr(st, "proxy").count, 1)   # declared only behind HAProxy: read by name
     report = json.encode({"schema": 4, "kind": "run", "id": "x", "workload": "tpcb/tx", "status": "completed",
                           "measurement_seconds": 30, "metrics": {}, "errors": {}})
-    ctx = t.fake_ctx(files = {"/out/report.json": report}, inputs = inputs)
+    ctx = t.fake_ctx(files = {"/ws/out/report.json": report}, inputs = inputs)
     t.run(tpcb_ydb, ctx)
     run = t.calls(ctx, "container")[0]
     args = run["args"]
@@ -89,3 +91,44 @@ def test_ydb_grpcs_behind_haproxy():
     t.eq("caCertFile=/certs/ca.crt" in args, True)
     t.eq(run["tls"].group, "ydb")
 
+
+# A proxy's timeouts are inactivity timers: a load or a long query is
+# silent for minutes, so they follow the bound of a run with its load, not
+# the duration of its measurement (a minute by default).
+def _server_timeout(st):
+    # The proxy is declared only behind `haproxy`: read by name.
+    proxy = getattr(st, "haproxy")
+    config = proxy.files(proxy.all()[0])
+    text = [v for v in config.values() if "timeout server" in v][0]
+    return int(text.split("timeout server ")[1].split("s")[0])
+
+def test_proxy_timeouts_outlast_the_load():
+    inputs = {"branches": 1, "haproxy": 1}
+    for test in [tpcb, tpcb_ydb, tpcb_cockroach]:
+        t.eq(_server_timeout(t.stand(test, inputs = inputs)) >= 1800, True)
+
+# The bound of a run with its load, never below half an hour or above a day.
+def test_proxy_timeout_of_a_bound():
+    t.eq(proxy_timeout(struct()), 1800)
+    t.eq(proxy_timeout(struct(segment_bound_s = 1890)), 1890)
+    t.eq(proxy_timeout(struct(segment_bound_s = 60)), 1800)
+    t.eq(proxy_timeout(struct(segment_bound_s = 200000)), 86400)
+
+# A driver takes the first value of a URL option: the connection's option
+# replaces the one the engine's URL carries, it is not appended to it.
+def test_connection_options_replace_the_url_s():
+    url = "postgresql://root@10.0.0.1:26257/defaultdb?sslmode=disable"
+    t.eq(url_with(url, None), url)
+    t.eq(url_with(url, {"sslmode": "require", "application_name": "stroppy"}),
+         "postgresql://root@10.0.0.1:26257/defaultdb?sslmode=require&application_name=stroppy")
+    t.eq(url_with("u:p@tcp(10.0.0.1:3306)/bench", {"charset": "utf8mb4"}),
+         "u:p@tcp(10.0.0.1:3306)/bench?charset=utf8mb4")
+
+# PgBouncer without HAProxy sits next to the primary under Patroni too, as
+# under the plain topology: the workload then reaches that node, as it would
+# without a pooler.
+def test_pgbouncer_next_to_the_patroni_primary():
+    st = t.stand(tpcb, inputs = {"branches": 1, "ha": "patroni", "replicas": 1, "pgbouncer": True, "haproxy": 0})
+    # The pooler is declared only with PgBouncer on: read by name.
+    t.eq(getattr(st, "pgbouncer").count, 1)
+    t.eq(st.postgres.count, 1)
