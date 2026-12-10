@@ -87,7 +87,7 @@ pack/             платформа пакетов на Starlark (docs/packs.md
 (`abi.SecurityOptionAllowed`). `memlock` и `seccomp=unconfined` (MariaDB —
 io_uring, YDB — TCMalloc) платформа разрешает только новым одноразовым
 машинам (`abi.RequiresDedicatedMachine`; то же — `host.clock_sync`):
-`bind.CheckDedicatedContainers` отказывает до очереди, когда прогон
+`bind.CheckContainerRequirements` отказывает до очереди, когда прогон
 сохраняет стенд, привязывает существующий или ставит контейнер на
 принесённую либо переиспользуемую машину (`pack/bind/isolation.go`). `/dev/shm` не больше 8192 МБ. Проверки стоят в
 пяти местах: конструктор (`pack/decl`), публикация (`check.mounts`,

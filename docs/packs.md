@@ -327,18 +327,16 @@ machine of the stand, the loopback and `localhost`, so a client that reaches a
 node through a proxy verifies it too.
 Three rules guard a group. It needs a node: the publication check
 `tls_group_without_node` names a client of a group that has none, whose
-authority would have no machine to be made on. A member runs only on
-machines whose containers this run creates: binding refuses a member on a
-reused service (it keeps an earlier run's certificates) or on a brought
-machine (nothing is mounted into its containers) with
-`a member of a run's TLS group needs a container this run creates`, so a
-kept secure stand is not reused by a later run. And the platform's files
-are the only ones under the member's directory: a declared file at
-`<dir>/ca.crt`, `node.*` or `client.<user>.*` is refused before the
-container is created. A client certificate's subject is the
-user. The names follow CockroachDB's `--certs-dir`; other engines point
-their configuration at the same paths. `st.<service>.tls` reads the
-membership back.
+authority would have no machine to be made on. A member's containers are this
+run's: binding refuses a member of a reused role with `a member of a run's TLS
+group needs a container this run creates`, because its services keep an
+earlier run's certificates, so a kept secure stand is not reused by a later
+run. A brought machine takes the certificates as a created one does. The
+platform's files are the only ones under the member's directory: a declared
+file at `<dir>/ca.crt`, `node.*` or `client.<user>.*` is refused before the
+container is created. A client certificate's subject is the user. The names
+follow CockroachDB's `--certs-dir`; other engines point their configuration at
+the same paths. `st.<service>.tls` reads the membership back.
 
 ## PostgreSQL TPC-C report
 
@@ -936,8 +934,38 @@ storage disks follow its pdisk rule (`sameYDBDisks`).
 
 `std.benchmark` hands an engine the workload as a struct — `script`,
 `data_gb`, `raw_data_gb`, `vus`, `load_workers`, `analytics`,
-`longest_step_s`, `segment_bound_s`, `runner` — and takes `vus_input` when
-an engine needs its own default count of virtual users.
+`longest_step_s`, `segment_bound_s`, `runner`. Its `scheduled = True`
+declares a workload that owns its schedule (a named TPC-H mode, the TPC-DS
+benchmark): its runs have no executor, virtual users, duration or step
+filters, stroppy fixes them, and `workers(i)` sizes the stand where the
+number does not follow the runs. `vus_default` and `vus_max` bound a run's
+virtual users where an engine needs its own.
+
+An engine declares what the form and the refusal check read beside its
+stand:
+
+- `rules`: form rules over the launch (`rule(expr, id)`, merged into every
+  test of the engine); their words are `rules.<id>` in the engine's
+  locales. This is how PostgreSQL's topology (`sync_le_replicas`,
+  `patroni_needs_replica`), MySQL's and MariaDB's replication shapes,
+  CockroachDB's odd node count and localities, YDB's storage shapes and
+  Picodata's tiers are refused while the form is still open. A rule reads
+  the launch as it came: a field without a default is absent until it is
+  set (`'key' in root` first), and so is a field of a freshly added row.
+- `can_start(i, st, facts)` with `refusals`: the engine's refusal on the
+  bound stand, run before anything is created; `facts` carries the
+  workload's `script`, `raw_data_gb` and `vus`. `refuse(refusal, …)` names a
+  declared refusal with its parameters, and its words are
+  `refusals.<key>` in the locales. The parameters a launch sees are numbers
+  and booleans: a string is left out of the answer, so a word names a tier
+  by its replication factor, not by its name.
+- `client_tls`, `client_options`, `probe_sql`, `kept_steps`, `dialects` and
+  `managed_ydb`, as the sections below describe them.
+
+`std/haproxy.star`'s `proxy_timeout(workload)` is the inactivity timeout a
+proxy in front of the database takes: the bound of a run with its load,
+never below half an hour and never above a day. Every engine's proxy uses it.
+
 
 `std.benchmark` passes an engine's `managed_ydb` — the key of a managed YDB
 database the engine binds — into the stroppy container call
@@ -991,32 +1019,34 @@ there — the package does not bypass that.
   `tiers` rule still holds — a tier's instances divide into replica sets of
   its `replication_factor`, which needs as many machines as instances per
   machine give.
-- **Tiers**: `input.json("tiers", default = [])` — a list of tier objects
-  (`name`, `instances`, `replication_factor`, `can_vote`, `bucket_count`,
-  `replication_mode`, `wal_mode`); empty means one tier `default` over
-  `nodes` machines with `replication_factor`. Checked in `stand` before
-  anything is bound, with an explicit `fail` for a wrong shape: an unknown
-  field, a duplicate or missing `default` name, instances that do not
-  divide into replica sets, no voting tier, `sync`/`fsync` on a build before
-  26.2. On 26.2 the configuration names `replication_mode` and `wal_mode`
-  (the launch's or the defaults `async`/`write`), as the old configuration
-  did.
+- **Tiers**: a typed list (`input.list("tiers", item = input.object(…))`) of
+  tier rows (`name`, `instances`, `replication_factor`, `can_vote`,
+  `bucket_count`, `replication_mode`, `wal_mode`); empty means one tier
+  `default` over `nodes` machines with `replication_factor`. The form
+  refuses a wrong shape while it is open: a duplicate or missing `default`
+  name (`tier_default_named`, `tiers_unique_names`), instances that do not
+  divide into replica sets (`tier_whole_replica_sets`), no voting tier
+  (`tier_voter`), and `sync`/`fsync` on a build before 26.2
+  (`tier_replication_mode_since_26_2`, `tier_wal_mode_since_26_2`). On 26.2
+  the configuration names `replication_mode` and `wal_mode` (the launch's
+  or the defaults `async`/`write`), as the old configuration did.
 - **Auto tuning** (`tuning = "auto"`): memtx per machine — RAM less the OS
   reserve, split over the instances, less 256 MB of system arena and a
   15 % headroom, in 256 MB steps — and the init sidecar's statements:
   `sql_runtime_concurrency_max` from the load over the endpoints,
   `sql_storage_cache_count_max = 200`, `sql_storage_cache_size_max = 32 MiB`,
   `sql_motion_row_max`: 50000 × instances for the OLTP workloads. TPC-H
-  takes the rows of lineitem at its scale factor (`workload.script`,
-  `workload.raw_data_gb`) with a 10 % headroom, and is refused before
-  anything is bound when a machine's memory (`env.ram_gb("s")`) cannot hold
-  them for the concurrent queries — the old compiler's
-  `picodata_scale_exceeds_memory`.
-- The launch's `memtx_memory_mb` stands as given; the fit refusal of the
-  old form (`picodata_data_exceeds_memtx`) is an engine-level `fail` when
-  the workload's data with tuple overhead exceeds the arenas of the default
-  tier — only with a named memtx, since under auto tuning the arena is
-  known per machine only after binding.
+  takes the rows of lineitem at its scale factor (`facts.raw_data_gb`) with
+  a 10 % headroom.
+- The engine's `can_start` refuses the launch before anything is bound, in
+  words: `motion_rows_too_many` when a machine's memory
+  (`env.ram_gb("s")`) cannot hold TPC-H's rows on the move for the
+  concurrent queries (the old compiler's `picodata_scale_exceeds_memory`),
+  `tier_needs_machines` when a tier's replication factor exceeds the
+  machines its instances fill, and `memtx_too_small` when the workload's
+  data with tuple overhead exceeds the arenas of the default tier (the old
+  form's `picodata_data_exceeds_memtx`). The launch's `memtx_memory_mb`
+  stands as given; under auto tuning the arena is the bound machine's.
 
 `parity_picodata_test.go` stands the package where the old compiler's
 RunSpec stood for 26.1 and 26.2, stock and auto, four instances on one
@@ -1420,7 +1450,10 @@ canceled, not failed.
 **Refusals.** `bind.stand` is parsed and validated now and refused with
 `stand_not_bound` until stands are leased (1.6). `can_start` refusals of
 the package are returned as the run's refusal with the declared key,
-parameters and field.
+parameters and field. A `fail()` of the stand function is answered as
+`package_launch_refused` with its text as the `message` parameter — the
+console shows it in words — and a stand that binds to nothing as
+`pack_binding_invalid` with the cause.
 
 **Simulation and the end-to-end contour.** `internal/packrun/sim_test.go`
 runs the whole workflow on `pipeline/pkg/pipelinetest` with
