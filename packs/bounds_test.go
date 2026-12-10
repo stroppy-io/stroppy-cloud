@@ -78,6 +78,14 @@ func TestLaunchFormOfScriptParameters(t *testing.T) {
 		{"stroppy/postgres-tpcb@v0/tpcb", "sync_replicas", map[string]any{"sync_replicas": 1, "replicas": 1}, false},
 		{"stroppy/postgres-tpcb@v0/tpcb", "ha", map[string]any{"ha": "patroni", "replicas": 0}, true},
 		{"stroppy/postgres-tpcb@v0/tpcb", "ha", map[string]any{"ha": "patroni", "replicas": 1}, false},
+		{"stroppy/postgres-tpcb@v0/tpcb_picodata", "tiers", map[string]any{"tiers": []any{
+			map[string]any{"name": "default"}, map[string]any{"name": "default"},
+		}}, true},
+		{"stroppy/postgres-tpcb@v0/tpcb_picodata", "tiers", map[string]any{"tiers": []any{map[string]any{"name": "other"}}}, true},
+		{"stroppy/postgres-tpcb@v0/tpcb_picodata", "tiers", map[string]any{"tiers": []any{map[string]any{"name": "default", "instances": 65}}}, true},
+		{"stroppy/postgres-tpcb@v0/tpcb_picodata", "tiers", map[string]any{"tiers": []any{
+			map[string]any{"name": "default"}, map[string]any{"name": "cold", "can_vote": false},
+		}}, false},
 		// What stroppy refuses at define time.
 		{"stroppy/postgres-tpch@v0/tpch", "streams", 64, true}, // the run brings constant VUs
 		{"stroppy/external@v0/tpcc_mysql", "driver", map[string]any{"driver": map[string]any{"default_insert_method": "columnar"}}, true},

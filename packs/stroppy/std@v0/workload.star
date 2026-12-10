@@ -446,9 +446,19 @@ def benchmark(key, engine, script, inputs, data, parameters, scale = None,
     if probed:
         steps.append(step_probe)
     own = {}
-    if can_start != None:
-        own["can_start"] = can_start
-    if refusals != None:
+    # An engine may refuse a launch on the bound stand; it gets the data the
+    # workload loads beside it, and its refusals travel with every test of it.
+    engine_can_start = getattr(engine, "can_start", None)
+
+    def start_or_refuse(i, st):
+        if can_start != None:
+            can_start(i, st)
+        if engine_can_start != None:
+            engine_can_start(i, st, data(i))
+
+    own["can_start"] = start_or_refuse
+    refusals = (refusals or []) + getattr(engine, "refusals", [])
+    if refusals:
         own["refusals"] = refusals
     # The row of the run table: the stand the engine names — `subject` is a
     # CEL expression over the run's inputs —, then the load and the result.

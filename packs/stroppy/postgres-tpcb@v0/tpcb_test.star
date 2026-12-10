@@ -132,3 +132,29 @@ def test_pgbouncer_next_to_the_patroni_primary():
     # The pooler is declared only with PgBouncer on: read by name.
     t.eq(getattr(st, "pgbouncer").count, 1)
     t.eq(st.postgres.count, 1)
+
+# A larger disk is the launch's to give; one below the engine's size for the
+# workload fails the stand (`machines.disk_gb`), before anything is bound.
+def test_a_larger_disk_is_the_launch_s_to_give():
+    st = t.stand(tpcb, inputs = {"branches": 1, "db_disk_gb": 2000})
+    t.eq(st.db.first().disk("data").gb, 2000.0)
+
+# The tiers of the launch reach the cluster configuration as the old form
+# typed them, and under tuning auto on 26.2 a commit waits for the WAL's
+# fsync, as the other engines' commits do.
+def _tier_config(version, tuning, tiers):
+    st = t.stand(tpcb_picodata, inputs = {"branches": 1, "version": version, "tuning": tuning, "tiers": tiers})
+    files = st.picodata.files(st.picodata.all()[0].machine)
+    return json.decode([v for k, v in files.items() if k.endswith(".yaml")][0])["cluster"]["tier"]
+
+def test_picodata_tiers_reach_the_cluster():
+    tiers = [{"name": "default", "instances": 2},
+             {"name": "cold", "instances": 4, "replication_factor": 2, "can_vote": False, "bucket_count": 777,
+              "replication_mode": "sync"}]
+    one = [{"name": "default", "instances": 2}]
+    tier = _tier_config("26.2", "auto", tiers)
+    t.eq([tier["default"]["wal_mode"], tier["default"]["replication_mode"]], ["fsync", "async"])
+    t.eq([tier["cold"]["wal_mode"], tier["cold"]["replication_mode"], tier["cold"]["bucket_count"], tier["cold"]["can_vote"], tier["cold"]["replication_factor"]],
+         ["fsync", "sync", 777, False, 2])
+    t.eq(_tier_config("25.3", "auto", one)["default"].get("wal_mode"), None)   # no such key before 26.2
+    t.eq(_tier_config("26.2", "stock", one)["default"]["wal_mode"], "write")

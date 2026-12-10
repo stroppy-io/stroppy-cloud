@@ -1,6 +1,7 @@
 load("@testing", "t")
 load("tpcc.star", "tpcc", "tpcc_picodata", "disk_too_small", "consistency_failed")
 load("stroppy/std@v0/workload.star", "delivery", report_file = "report")
+load("stroppy/picodata@v0/picodata.star", "memtx_too_small")
 
 def test_stand_three_nodes():
     st = t.stand(tpcc, inputs = {"replicas": 2})
@@ -52,3 +53,12 @@ def test_picodata_data_fits_the_memory_engine():
     # With no number given, an instance per vCPU of the machine, each a
     # service of its own.
     t.eq(getattr(st, "picodata_2").count, 1)
+
+# Picodata keeps a workload's data in the arenas of tier default only: a
+# thousand warehouses of TPC-C (100 GB) fit twenty arenas and not one,
+# whatever other tiers the launch adds beside it.
+def test_picodata_data_fits_tier_default():
+    beside = [{"name": "default", "instances": 1}, {"name": "other", "instances": 30}]
+    t.refused(tpcc_picodata, t.bind(tpcc_picodata, inputs = {"warehouses": 1000, "tiers": beside}), memtx_too_small)
+    st = t.stand(tpcc_picodata, inputs = {"warehouses": 1000, "tiers": [{"name": "default", "instances": 20}]})
+    t.eq(getattr(st, "picodata_20").count, 1)   # twenty instances stand

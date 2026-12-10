@@ -7,7 +7,7 @@
 # uid/gid 1000 on the platform's data mount; a brought machine owns no such
 # mount, and the platform refuses it there.
 load("@stand", "disk", "host", "link", "role", "service")
-load("@test", "input", "rule", "seconds")
+load("@test", "input", "refusal", "refuse", "rule", "seconds")
 load("stroppy/std@v0/machines.star", "machines")
 load("stroppy/std@v0/haproxy.star", "proxy_timeout")
 
@@ -35,7 +35,23 @@ instances_per_machine = input.int("instances_per_machine", min = 0, max = 128, d
 memtx_memory_mb = input.int("memtx_memory_mb", min = 32, max = 1048576, default = 2048)
 sql_vdbe_opcode_max = input.int("sql_vdbe_opcode_max", min = 0, max = 1000000000, default = 0)
 default_bucket_count = input.int("default_bucket_count", min = 1, max = 1000000, default = 3000)
-tiers      = input.json("tiers", default = [])   # []: one tier "default" over the machines
+# The tiers of the cluster, as the old form typed them; []: one tier
+# "default" over the machines. One of them must be named default, the tier
+# an instance lands in when it names none, and one must be able to vote.
+tiers = input.list("tiers", item = input.object("tier", group = "tiers", fields = [
+    input.string("name", pattern = "^[a-z][a-z0-9_]{0,31}$", min_len = 1, max_len = 32),
+    input.int("instances", min = 1, max = 64, default = 1),
+    input.int("replication_factor", min = 1, max = 9, default = 1),
+    input.bool("can_vote", default = True),
+    input.int("bucket_count", min = 1, max = 1000000, optional = True),
+    input.choice("replication_mode", ["async", "sync"], default = "async"),
+    # 26.2 only: empty is fsync under tuning auto, Picodata's own write under stock.
+    input.choice("wal_mode", ["write", "fsync"], optional = True),
+]), max_items = 8, default = [], group = "tiers", rules = [
+    rule("size(this) == 0 || this.filter(t, t.name == 'default').size() == 1", "tier_default_named"),
+    rule("this.map(t, t.name).all(n, this.filter(x, x.name == n).size() == 1)", "tiers_unique_names"),
+    rule("size(this) == 0 || !this.all(t, t.can_vote == false)", "tier_voter"),
+])
 # The SQL limits of the cluster: 0 keeps the auto tuning's value, or under
 # stock tuning the server's own. Picodata 25.3 has no concurrency limit.
 # doc: https://docs.picodata.io/picodata/26.2/reference/db_config/
@@ -87,11 +103,13 @@ def _launch_tiers(i, per_machine):
         # configuration names both, the launch's or the defaults. An earlier
         # build takes the defaults only.
         for key, only in _262_only.items():
-            value = t.get(key, only)
-            if i.version != "26.2" and value != only:
-                fail("Picodata %s does not support %s=%s; it takes %s" % (i.version, key, value, only))
             if i.version == "26.2":
-                tier[key] = value
+                # Under tuning auto a commit waits for its fsync, as the other
+                # engines' commits do.
+                unset = "fsync" if key == "wal_mode" and i.tuning == "auto" else only
+                tier[key] = t[key] if t.get(key) != None else unset
+            elif t.get(key) != None and t[key] != only:
+                fail("Picodata %s does not support %s=%s; it takes %s" % (i.version, key, t[key], only))
         out.append({"name": name, "instances": instances, "tier": tier})
     if "default" not in names:
         fail("one Picodata tier must be named default")
@@ -217,6 +235,25 @@ def _init(i, instances, motion, vus):
 
 _ready = ["CMD-SHELL", "printf '%s\\n' '\\lua' 'return pico.instance_info().current_state.variant' | picodata admin " + _socket + " | grep -qx -- '- Online'"]
 
+# The workload's data does not fit the memory engine of tier default.
+memtx_too_small = refusal("memtx_too_small", params = ["need_gb", "have_gb"])
+
+# The workload lives in the arenas of tier default, each a share of its
+# machine's memory: refuse the launch when they cannot hold its data with
+# the tuple overhead. raw_gb is the data the workload loads.
+def _can_start(i, st, raw_gb):
+    if raw_gb <= 0:
+        return
+    size = machines.size(i, "db", "s")
+    per_machine = _per_machine(i, st.env, size)
+    launch = _launch_tiers(i, per_machine)
+    default = launch[[t["name"] for t in launch].index("default")]
+    arena = _arena_mb(i, int(st.env.ram_gb(size, "standard") * 1024), per_machine)
+    need_gb = raw_gb * 1.2
+    have_gb = arena * default["instances"] / _max(1, default["tier"]["replication_factor"]) / 1024
+    if need_gb > have_gb:
+        refuse(memtx_too_small, need_gb = int(need_gb), have_gb = int(have_gb))
+
 def _stand(i, env, workload):
     # The machines of the database: the launch's class over the engine's.
     size = machines.size(i, "db", "s")
@@ -230,11 +267,7 @@ def _stand(i, env, workload):
         if t["tier"]["replication_factor"] > machines_n:
             fail("Picodata tier %s: replication_factor %d needs as many machines; %d instances per machine give %d" % (t["name"], t["tier"]["replication_factor"], per_machine, machines_n))
     motion = _motion_rows(i, env, size, per_machine, machines_n, total, workload) if i.sql_motion_row_max == 0 and i.tuning == "auto" else 0
-    if i.memtx_memory_mb > 0 and workload.raw_data_gb > 0:
-        # The old form refused a workload the default tier's arenas cannot hold.
-        capacity = _arena_mb(i, int(env.ram_gb(size, "standard") * 1024), per_machine) * total / _max(1, launch[[t["name"] for t in launch].index("default")]["tier"]["replication_factor"]) / 1024
-        if workload.raw_data_gb * 1.2 > capacity:
-            fail("Picodata: the workload's %d GB of data (with tuple overhead) do not fit the %d GB of memtx of tier default" % (int(workload.raw_data_gb * 1.2), int(capacity)))
+
     db = role("db", count = machines_n, size = size,
               disks = [disk("data", gb = machines.disk_gb(i, "db", workload.data_gb), cls = "ssd", mount = "/data")])
     image = _images[i.version]
@@ -328,7 +361,7 @@ def _url(st, i):
     return "postgres://admin:%s@%s?sslmode=disable" % (_password, endpoint)
 
 # The scripts the old catalog gave the picodata protocol; a workload refuses the others.
-picodata = struct(inputs = _inputs, scripts = ["tpcc/tx", "tpcb/tx", "tpch/tx", "tpcds", "simple", "execute_sql", "baseline", "banking"],
+picodata = struct(refusals = [memtx_too_small], can_start = _can_start, inputs = _inputs, scripts = ["tpcc/tx", "tpcb/tx", "tpch/tx", "tpcds", "simple", "execute_sql", "baseline", "banking"],
                   driver = "picodata", stand = _stand, url = _url, rules = _rules,
                   # The run table's name of the stand: a CEL expression over the run's inputs.
                   subject = "'Picodata ' + inputs.version + ' · ×' + string(inputs.nodes) + (inputs.haproxy > 0 ? ' · HAProxy' : '')",

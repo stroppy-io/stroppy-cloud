@@ -3,10 +3,12 @@
 Пакет `packs/stroppy/picodata@v0/picodata.star` поднимает кластер в слотах
 машин: инстанс `n` — на машине `n mod machines`, в слоте `n div machines`;
 слот `k` слушает 3301, 4327 (PostgreSQL-протокол) и 8081 плюс `k`, каталог —
-`/data/stroppy/picodata/<k>`. Тиры (`tiers`, список JSON; пусто — один тир
-`default` на все машины с `replication_factor` запуска) задают
-`replication_factor`, `can_vote`, `bucket_count`, а на 26.2 —
-`replication_mode` и `wal_mode`. Профиль: `_arena_mb` (память движка),
+`/data/stroppy/picodata/<k>`. Тиры (`tiers`, типизированный список; пусто — один тир
+`default` на все машины с `replication_factor` запуска) задают имя, число
+инстансов, `replication_factor` (до 9), `can_vote`, `bucket_count`,
+`replication_mode` (`async` или `sync`), а на 26.2 — `wal_mode`. Один тир
+должен называться `default`, имена уникальны, хотя бы один тир голосует —
+правила формы. Профиль: `_arena_mb` (память движка),
 `_statements` (SQL-пределы, их применяет init-контейнер через `pico.sql`),
 `_per_machine` (инстансы). Общий механизм (`tuning: auto | stock`) — в
 `README.md`.
@@ -53,8 +55,11 @@ HAProxy (`haproxy ≥ 1`): без него весь SQL идёт через пе
 
 ## WAL и надёжность
 
-- `wal_mode` тира (26.2.1+): `write` (дефолт — волокно ждёт записи в WAL без
-  fsync [оф Tarantool]) или `fsync`. 25.3 и 26.1 этого ключа не имеют.
+- `wal_mode` тира (26.2.1+): под `auto` — `fsync` (коммит ждёт fsync
+  журнала, как у остальных движков), под `stock` — `write` (дефолт
+  Picodata: волокно ждёт записи в WAL без fsync [оф Tarantool]); поле
+  формы задаёт его явно. 25.3 и 26.1 этого ключа не имеют и всегда пишут
+  без fsync.
 - `replication_mode` (26.2.1+): `async` (дефолт) или `sync` — запись ждёт
   реплик реплика-сета.
 - Durable-коммит PostgreSQL и MySQL (`synchronous_commit = on`,
