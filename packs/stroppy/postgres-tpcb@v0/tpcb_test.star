@@ -58,6 +58,18 @@ def test_picodata_sql_limits():
     t.eq("sql_storage_cache_size_max = %d" % (64 << 20) in tuned[1], True)
     t.eq("sql_runtime_concurrency_max = 50" in tuned[1], True)
 
+# The init job's script is lines: a shell reads its statements one by one,
+# and every limit the launch names is on a line of its own.
+def test_picodata_init_script_is_lines():
+    script = t.stand(tpcb_picodata, inputs = {"branches": 1}).picodata_init.cmd[1]
+    lines = [line for line in script.split("\n") if line]
+    t.eq(lines[0], "set -e")
+    t.eq(lines[-1], "while true; do sleep 3600; done")
+    t.eq(lines[-2], "touch /tmp/stroppy-init-done")
+    t.eq("sql_runtime_concurrency_max = 50" in lines[1], True)
+    # The console reads a command ended by a newline: printf's format has one.
+    t.eq(lines[1].startswith("printf '%s\\n' '\\lua' 'assert(pico.sql("), True)
+
 # A secure CockroachDB: the nodes and the init job are members of the run's
 # TLS group, stroppy connects with root's client certificate and verifies
 # the node; a locality per node reaches its start command.

@@ -224,7 +224,8 @@ def _motion_rows(i, env, size, per_machine, machines, instances, workload):
 
 def _init(i, instances, motion, vus):
     lua = "; ".join(['assert(pico.sql([[ALTER SYSTEM SET %s]]))' % s for s in _statements(i, instances, motion, vus)]) + '; return "STROPPY_SQL_CONFIGURED"'
-    return "set -e\\nprintf '%%s\\\\n' '\\\\lua' '%s' | picodata admin %s | grep -qx -- '- STROPPY_SQL_CONFIGURED'\\n" % (lua, _socket) + "touch /tmp/stroppy-init-done\\nwhile true; do sleep 3600; done"
+    return ("set -e\nprintf '%%s\\n' '\\lua' '%s' | picodata admin %s | grep -qx -- '- STROPPY_SQL_CONFIGURED'\n" % (lua, _socket) +
+            "touch /tmp/stroppy-init-done\nwhile true; do sleep 3600; done\n")
 
 _ready = ["CMD-SHELL", "printf '%s\\n' '\\lua' 'return pico.instance_info().current_state.variant' | picodata admin " + _socket + " | grep -qx -- '- Online'"]
 
