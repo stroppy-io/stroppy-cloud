@@ -1,5 +1,5 @@
 load("@testing", "t")
-load("tpcc.star", "tpcc", "disk_too_small", "consistency_failed")
+load("tpcc.star", "tpcc", "tpcc_picodata", "disk_too_small", "consistency_failed")
 load("stroppy/std@v0/workload.star", "delivery", report_file = "report")
 
 def test_stand_three_nodes():
@@ -41,3 +41,14 @@ def test_stress_passes_no_delivery_file():
     t.run(tpcc, ctx)
     args = t.calls(ctx, "container")[0]["args"]
     t.eq([a for a in args if a.startswith("--delivery-results")], [])
+
+# A workload's data must fit the memory engine of tier default. Under auto
+# tuning the engine is the arena a machine's RAM holds, not the size the
+# form shows: a hundred warehouses stand on a machine whose RAM holds
+# them, and the instances and the arena follow the machine's class.
+def test_picodata_data_fits_the_memory_engine():
+    st = t.stand(tpcc_picodata, inputs = {"warehouses": 100, "db_size": "l", "instances_per_machine": 0})
+    t.eq(st.db.size, "l")
+    # With no number given, an instance per vCPU of the machine, each a
+    # service of its own.
+    t.eq(getattr(st, "picodata_2").count, 1)

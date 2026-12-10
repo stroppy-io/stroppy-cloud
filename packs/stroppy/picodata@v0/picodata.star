@@ -106,14 +106,18 @@ def _per_machine(i, env, size):
     return 1
 
 def _memtx_mb(i, m, per_machine):
-    # memtx: the launch's number, or under auto tuning the machine's memory
-    # less the OS reserve, split over the instances of the machine, less the
-    # engine's own 256 MB system arena and a 15 % headroom, in 256 MB steps.
+    return _arena_mb(i, int(m.hardware.ram_gb * 1024), per_machine)
+
+# _arena_mb is the memory engine of one instance on a machine of ram_mb:
+# under auto tuning the machine's RAM less the OS reserve, split over the
+# instances of the machine, less the engine's own 256 MB system arena and
+# 256 MB for vinyl, less a 15 % headroom, in 256 MB steps; under stock or
+# with a size given, the size the form shows.
+def _arena_mb(i, ram_mb, per_machine):
     if i.memtx_memory_mb > 0 and i.tuning != "auto":
         return i.memtx_memory_mb
-    ram = int(m.hardware.ram_gb * 1024)
-    reserve = ram * 8 // 100 if ram * 8 // 100 > 2048 else 2048
-    per_instance = (ram - reserve) // _max(1, per_machine)
+    reserve = ram_mb * 8 // 100 if ram_mb * 8 // 100 > 2048 else 2048
+    per_instance = (ram_mb - reserve) // _max(1, per_machine)
     arena = int(float(per_instance - 256 - 256) / 1.15)
     arena -= arena % 256
     return arena if arena > 32 else 32
@@ -192,13 +196,13 @@ _STORAGE_ROW_BYTES = 800
 _DATA_BYTES_PER_SF = 2 << 30
 _INSTANCE_BASE_MB = 62
 
-def _motion_rows(i, env, per_machine, machines, instances, workload):
+def _motion_rows(i, env, size, per_machine, machines, instances, workload):
     oltp = 50000 * _max(1, instances)
     if getattr(workload, "script", None) != "tpch/tx":
         return oltp
     scale = workload.raw_data_gb if workload.raw_data_gb > 0 else 1
     need = int(0.5 + _MOTION_HEADROOM * _TPCH_LINEITEM_ROWS * scale)
-    memory = int(env.ram_gb("s", "standard") * 1024)
+    memory = int(env.ram_gb(size, "standard") * 1024)
     fixed = (memory - _max(2048, memory * 8 // 100) - per_machine * _INSTANCE_BASE_MB) * (1 << 20)
     data = scale * _DATA_BYTES_PER_SF / _max(1, machines)
     budget = (fixed - data) / _max(1, workload.vus) / (_ROUTER_ROW_BYTES + per_machine * _STORAGE_ROW_BYTES)
@@ -213,7 +217,9 @@ def _init(i, instances, motion, vus):
 _ready = ["CMD-SHELL", "printf '%s\\n' '\\lua' 'return pico.instance_info().current_state.variant' | picodata admin " + _socket + " | grep -qx -- '- Online'"]
 
 def _stand(i, env, workload):
-    per_machine = _per_machine(i, env, "s")
+    # The machines of the database: the launch's class over the engine's.
+    size = machines.size(i, "db", "s")
+    per_machine = _per_machine(i, env, size)
     launch = _launch_tiers(i, per_machine)
     total = 0
     for t in launch:
@@ -222,13 +228,13 @@ def _stand(i, env, workload):
     for t in launch:
         if t["tier"]["replication_factor"] > machines_n:
             fail("Picodata tier %s: replication_factor %d needs as many machines; %d instances per machine give %d" % (t["name"], t["tier"]["replication_factor"], per_machine, machines_n))
-    motion = _motion_rows(i, env, per_machine, machines_n, total, workload) if i.sql_motion_row_max == 0 and i.tuning == "auto" else 0
+    motion = _motion_rows(i, env, size, per_machine, machines_n, total, workload) if i.sql_motion_row_max == 0 and i.tuning == "auto" else 0
     if i.memtx_memory_mb > 0 and workload.raw_data_gb > 0:
         # The old form refused a workload the default tier's arenas cannot hold.
-        capacity = i.memtx_memory_mb * total / _max(1, launch[[t["name"] for t in launch].index("default")]["tier"]["replication_factor"]) / 1024
+        capacity = _arena_mb(i, int(env.ram_gb(size, "standard") * 1024), per_machine) * total / _max(1, launch[[t["name"] for t in launch].index("default")]["tier"]["replication_factor"]) / 1024
         if workload.raw_data_gb * 1.2 > capacity:
             fail("Picodata: the workload's %d GB of data (with tuple overhead) do not fit the %d GB of memtx of tier default" % (int(workload.raw_data_gb * 1.2), int(capacity)))
-    db = role("db", count = machines_n, size = machines.size(i, "db", "s"),
+    db = role("db", count = machines_n, size = size,
               disks = [disk("data", gb = machines.disk_gb(i, "db", workload.data_gb), cls = "ssd", mount = "/data")])
     image = _images[i.version]
     # The instances, dealt out over the machines as the old compiler did:
