@@ -53,16 +53,14 @@ def _vmem(m, instances):
     reserve = 3072 if ram > 32 * 1024 else 2048
     return int(0.9 * _max(0, ram - reserve) / instances)
 
-def _gucs(i, vus, connections, m, instances, legacy):
+def _gucs(i, statement, connections, m, instances, legacy):
     values = {}
     if i.tuning == "auto":
         ram = int(m.hardware.ram_gb * 1024)
         vmem = _vmem(m, instances)
-        max_statement = int(0.9 * vmem)
-        statement = _min(max_statement - 1, _max(125, int(0.75 * vmem / _max(1, vus))))
         values.update({
             "gp_vmem_protect_limit": vmem,
-            "max_statement_mem": "%dMB" % max_statement,
+            "max_statement_mem": "%dMB" % int(0.9 * vmem),
             "statement_mem": "%dMB" % statement,
             "work_mem": "%dMB" % _min(1024, _max(32, int(0.1 * ram / instances))),
             "effective_cache_size": "%dMB" % int(0.5 * ram / instances),
@@ -136,11 +134,14 @@ def cluster_files(i, workload, coordinator, segments, runner_ip, legacy):
     workers = getattr(workload, "load_workers", 0)
     pool = _min(capacity, _max(workload.vus, workers))
     connections = _max(250, ((pool + 50 + 49) // 50) * 50)
+    # The coordinator sends its session's statement_mem to every segment.
+    vmem = _min(_vmem(coordinator, 1), _vmem(smallest, instances))
+    statement = _min(int(0.9 * vmem) - 1, _max(125, int(0.75 * vmem / _max(1, workload.vus))))
     self_ip = coordinator.ip
     return {
         _conf + "gpinitsystem_config": _gpinitsystem(self_ip, instances, legacy),
-        _conf + "mpp-gucs-coordinator.conf": _gucs(i, workload.vus, connections, coordinator, 1, legacy),
-        _conf + "mpp-gucs-segments.conf": _gucs(i, workload.vus, connections * 3, smallest, instances, legacy),
+        _conf + "mpp-gucs-coordinator.conf": _gucs(i, statement, connections, coordinator, 1, legacy),
+        _conf + "mpp-gucs-segments.conf": _gucs(i, statement, connections * 3, smallest, instances, legacy),
         _conf + "mpp-init.sh": init_script(self_ip, segment_ips),
         _conf + "mpp-cluster.sh": cluster_script(self_ip, segment_ips, runner_ip, legacy),
     }

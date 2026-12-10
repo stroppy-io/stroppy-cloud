@@ -28,7 +28,7 @@ bootstrap); тонкий пакет на движок задаёт образы 
 |---|---|---|
 | `gp_vmem_protect_limit` | 0.9 · (RAM − резерв) / P МБ; резерв 2 ГБ до 32 ГБ RAM, выше — 3 ГБ | при строгом overcommit ядро отказывает всем процессам хоста, как только суммарный commit доходит до лимита: сегментам — 90% хоста (SynxDB: 15000 × 8 = 91%) [отчёт SYNX] |
 | `max_statement_mem` | 0.9 · `gp_vmem_protect_limit` | [отчёт SYNX] 14000 из 15000; пишется раньше `statement_mem`, который обязан быть строго меньше [код] |
-| `statement_mem` | max(125 МБ, 0.75 · `gp_vmem_protect_limit` / Q), меньше `max_statement_mem` | [отчёт SYNX] 12000 из 15000; деление на `Q` — чтобы параллельные запросы не обещали одну память дважды |
+| `statement_mem` | одно значение на кластер: max(125 МБ, 0.75 · наименьший `gp_vmem_protect_limit` / Q), строго меньше наименьшего `max_statement_mem` | координатор передаёт значение сессии сегментам; деление на `Q` не даёт параллельным запросам обещать одну память дважды |
 | `work_mem` | clamp(0.1 · RAM / P, 32 МБ, 1 ГБ) | [KIT avamingli] min(1 ГБ, 10% RAM на сегмент); влияние на исполнитель в исходниках не проверено |
 | `effective_cache_size` | 0.5 · RAM / P | оценка кэша ОС на сегмент для планировщика PostgreSQL; GPORCA её не читает |
 | `runaway_detector_activation_percent` | 100 | [KIT cloudberry-contrib/TPC-H-Toolkit]; дефолт 90, а предел уже 90% хоста |
@@ -48,8 +48,9 @@ bootstrap); тонкий пакет на движок задаёт образы 
 `gpinitsystem` доносит его только до координатора [проверено]),
 `gp_workfile_compression`, `gp_resqueue_memory_policy`.
 
-Пример: сегмент-хост 32 vCPU / 128 ГБ, P = 16, Q = 1 — `gp_vmem_protect_limit`
-7200, `max_statement_mem` 6480 МБ, `statement_mem` 5400 МБ, `work_mem`
+Пример: сегмент-хост 32 vCPU / 128 ГБ, P = 16, Q = 1, у координатора
+не меньший лимит — `gp_vmem_protect_limit` 7200, `max_statement_mem`
+6480 МБ, `statement_mem` 5400 МБ, `work_mem`
 819 МБ, `effective_cache_size` 4096 МБ, `max_connections` 750.
 
 ## Диски
@@ -105,6 +106,9 @@ stroppy#301).
 параметром, stroppy входит по паролю с другого хоста. На `greengage:7.5.1`
 stroppy с диалектом `gp` отработал `tpch/tx` (22 запроса), `tpcds` и
 `simple`, перезапуск контейнера координатора возвращает работающий кластер.
+На `greenplum:7.1.0` сценарий `simple` проходит со стандартной раскладкой:
+четыре хоста по четыре сегмента, единый `statement_mem` и разные лимиты
+памяти координатора и сегментов.
 
 Не проверено: ядро хоста на настоящих ВМ, `--network host`, MTU в Yandex
 Cloud, зеркала и standby (не предлагаются), IPv6, влияние `work_mem` на
