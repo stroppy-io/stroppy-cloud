@@ -41,7 +41,7 @@ func (r *run) stageTLS(
 		return nil, nil
 	}
 
-	if machine == nil || machine.Brought != nil || machine.Reuse {
+	if machine == nil || machine.Reuse {
 		return nil, fmt.Errorf("%s on %s: %w", container, name, bind.ErrTLSContainer)
 	}
 

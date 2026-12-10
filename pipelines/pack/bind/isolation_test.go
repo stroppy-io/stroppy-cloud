@@ -34,10 +34,10 @@ func TestContainerAccessRequiresDisposableMachines(t *testing.T) {
 }
 
 // A member of a run's TLS group gets certificates made for this run and
-// mounted into a container this run creates: a service the run reuses keeps
-// the certificates of an earlier run, and nothing is mounted into a
-// container of a brought machine. Keeping the stand is fine: the first run
-// creates the containers.
+// mounted into a container this run creates: a service of a reused role
+// keeps the certificates of an earlier run. A brought machine takes them as
+// a created one does: its agent writes the files, and the run creates the
+// containers they are mounted into.
 func TestTLSMembersNeedContainersThisRunCreates(t *testing.T) {
 	t.Parallel()
 
@@ -55,7 +55,7 @@ func TestTLSMembersNeedContainersThisRunCreates(t *testing.T) {
 
 	machine.Reuse = true
 	require.ErrorIs(t, CheckContainerRequirements(in, bound), ErrTLSContainer)
-	machine.Reuse = false
 	machine.Brought = &spec.BroughtMachine{Name: "external-db"}
-	require.ErrorIs(t, CheckContainerRequirements(in, bound), ErrTLSContainer)
+	machine.Reuse = false
+	require.NoError(t, CheckContainerRequirements(in, bound))
 }

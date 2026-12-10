@@ -64,16 +64,18 @@ func requireDisposable(bound *Bound, disposable bool, key string, selector *abi.
 	return nil
 }
 
-// requireCreated refuses a TLS member on a machine whose containers this
-// run does not create: the certificates are made and mounted for this run,
-// and a reused service keeps an earlier run's.
+// requireCreated refuses a TLS member on a reused machine: its services
+// keep the certificates of an earlier run, and nothing is mounted into a
+// container that is already up. A brought machine takes the certificates as
+// a created one does: its agent writes them, and this run creates the
+// containers they are mounted into.
 func requireCreated(bound *Bound, key string, selector *abi.Selector, member abi.TLS) error {
 	if member.IsZero() {
 		return nil
 	}
 
 	for _, machine := range resolve(selector, bound) {
-		if machine.Brought != nil || machine.Reuse {
+		if machine.Reuse {
 			return fmt.Errorf("%s on %s: %w", key, machine.Name, ErrTLSContainer)
 		}
 	}
