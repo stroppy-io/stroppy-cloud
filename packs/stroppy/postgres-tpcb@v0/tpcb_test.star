@@ -2,6 +2,8 @@ load("@testing", "t")
 load("tpcb.star", "tpcb", "tpcb_procs_orioledb", "tpcb_picodata", "tpcb_cockroach", "tpcb_ydb")
 load("stroppy/std@v0/haproxy.star", "proxy_timeout")
 load("stroppy/std@v0/runs.star", "url_with")
+load("stroppy/mysql@v0/mysql.star", "conf_path", "replica_ready", "server_ready")
+load("tpcb.star", "tpcb_mariadb", "tpcb_mysql")
 
 def test_one_branch_on_a_single_primary():
     st = t.stand(tpcb, inputs = {"branches": 1, "replicas": 0})
@@ -106,6 +108,44 @@ def test_proxy_timeouts_outlast_the_load():
     inputs = {"branches": 1, "haproxy": 1}
     for test in [tpcb, tpcb_ydb, tpcb_cockroach]:
         t.eq(_server_timeout(t.stand(test, inputs = inputs)) >= 1800, True)
+
+# A streaming replica is ready when its two threads run and the primary's
+# database has arrived. MariaDB runs without the performance schema: its
+# threads are read from SHOW SLAVE STATUS.
+def test_a_replica_is_ready_when_its_threads_run():
+    plain = struct(replication = "async")
+    maria = replica_ready(plain, True)
+    t.eq(maria[0], "CMD-SHELL")
+    t.eq([word in maria[1] for word in ["SHOW SLAVE STATUS", "Slave_IO_Running: Yes", "Slave_SQL_Running: Yes", "SCHEMA_NAME='stroppy'"]],
+         [True, True, True, True])
+    t.eq("performance_schema" in maria[1], False)
+    mysql = replica_ready(plain, False)[1]
+    t.eq([word in mysql for word in ["performance_schema.replication_connection_status", "performance_schema.replication_applier_status", "SCHEMA_NAME='stroppy'"]],
+         [True, True, True])
+    t.eq("SHOW SLAVE STATUS" in mysql, False)
+    # Under semi-sync the replica sends the ack, and the primary waits for it.
+    semi = replica_ready(struct(replication = "semi_sync"), True)[1]
+    t.eq("RPL_SEMI_SYNC_SLAVE_STATUS" in semi and "information_schema.GLOBAL_STATUS" in semi, True)
+    t.eq("information_schema.GLOBAL_STATUS" in maria[1], False)
+    t.eq("Rpl_semi_sync_replica_status" in replica_ready(struct(replication = "semi_sync"), False)[1], True)
+    t.eq("rpl_semi_sync_master_enabled" in server_ready(struct(replication = "semi_sync"), True)[1], True)
+    t.eq("rpl_semi_sync_source_enabled" in server_ready(struct(replication = "semi_sync"), False)[1], True)
+
+# MariaDB's semi-synchronous replication is built into the server (10.3.3+):
+# the configuration itself turns it on, on each side of its own role, and
+# off under the other replications. Checked on a real 11.4 and 10.11 pair:
+# a commit waits for the replica's acknowledgement up to the timeout.
+def test_mariadb_semi_sync_is_switched_on_by_the_configuration():
+    def conf(st, name):
+        service = getattr(st, name)
+        return service.files(service.all()[0].machine)[conf_path]
+
+    st = t.stand(tpcb_mariadb, inputs = {"branches": 1, "replicas": 1, "replication": "semi_sync"})
+    t.eq("rpl_semi_sync_master_enabled = ON\n" in conf(st, "server"), True)
+    t.eq("rpl_semi_sync_slave_enabled = ON\n" in conf(st, "replica_2"), True)
+    st = t.stand(tpcb_mariadb, inputs = {"branches": 1, "replicas": 1, "replication": "async"})
+    t.eq("rpl_semi_sync_master_enabled = OFF\n" in conf(st, "server"), True)
+    t.eq("rpl_semi_sync_slave_enabled = OFF\n" in conf(st, "replica_2"), True)
 
 # The bound of a run with its load, never below half an hour or above a day.
 def test_proxy_timeout_of_a_bound():

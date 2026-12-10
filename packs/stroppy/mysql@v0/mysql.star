@@ -333,25 +333,61 @@ def replica_sql_text(i, primary_ip, maria):
             "SOURCE_AUTO_POSITION=1, GET_SOURCE_PUBLIC_KEY=1;\nSTART REPLICA;\nSET GLOBAL read_only = ON;\n") % (primary_ip, port, login.user, login.password)
     return text + ("SET PERSIST super_read_only = ON;\n" if auto_tuning(i) else "")
 
-# server_ready is the primary's readiness; under semi-sync the plugin must
-# be loaded.
+# server_ready is the primary's readiness; under semi-sync its plugin must
+# be on. MySQL and MariaDB name the plugin's variables differently.
 def server_ready(i, maria):
-    check = "%s -h127.0.0.1 -uroot -p%s -e 'SELECT 1'" % ("mariadb" if maria else "mysql", login.password)
-    if not maria and i.replication == "semi_sync":
-        check = "test \"$(mysql -h127.0.0.1 -uroot -p%s -Nse 'SELECT @@GLOBAL.rpl_semi_sync_source_enabled')\" = 1" % login.password
+    check = "%s %s -e 'SELECT 1'" % (_client(maria), _login())
+    if i.replication == "semi_sync":
+        enabled = "rpl_semi_sync_master_enabled" if maria else "rpl_semi_sync_source_enabled"
+        check = 'test "$(%s %s -Nse \'SELECT @@GLOBAL.%s\')" = 1' % (_client(maria), _login(), enabled)
     return ["CMD-SHELL", check]
 
+# _client and _login are how a container's check reaches its own server as
+# root.
+def _client(maria):
+    return "mariadb" if maria else "mysql"
+
+def _login():
+    return "-h127.0.0.1 -uroot -p%s" % login.password
+
+# _schema_arrived tells that the primary's database was replayed.
+def _schema_arrived():
+    return "EXISTS(SELECT 1 FROM information_schema.SCHEMATA WHERE SCHEMA_NAME='%s')" % login.database
+
+# _semi_sync_ack tells that the replica has sent an acknowledgement to its
+# primary. MariaDB has the plugin built in (10.3.3+), keeps no performance
+# schema here and spells the status variable its own way.
+def _semi_sync_ack():
+    return ("EXISTS(SELECT 1 FROM information_schema.GLOBAL_STATUS WHERE VARIABLE_NAME='RPL_SEMI_SYNC_SLAVE_STATUS' AND " +
+            "VARIABLE_VALUE='ON')")
+
 # replica_ready waits for both the receiver and the applier and for the
-# primary's database to arrive; under semi-sync for the ack too.
-def replica_ready(i):
+# primary's database to arrive; under semi-sync for the ack too. MariaDB
+# runs without the performance schema: its threads are read from SHOW SLAVE
+# STATUS.
+def replica_ready(i, maria):
+    semi_sync = i.replication == "semi_sync"
+    client, login_ = _client(maria), _login()
+    if maria:
+        status = 'status="$(%s %s -e \'SHOW SLAVE STATUS\\G\')"' % (client, login_)
+        check = (status + " && echo \"$status\" | grep -q 'Slave_IO_Running: Yes'" +
+                 " && echo \"$status\" | grep -q 'Slave_SQL_Running: Yes'")
+        check += ' && [ "$(%s %s -Nse "SELECT %s")" = 1 ]' % (client, login_, _schema_arrived())
+        if semi_sync:
+            # MariaDB has the plugin built in (10.3.3+) and reports the ack
+            # as a status variable, not a system one.
+            check += ' && [ "$(%s %s -Nse "SELECT %s")" = 1 ]' % (client, login_, _semi_sync_ack())
+
+        return ["CMD-SHELL", check]
+
     query = ("SELECT @@GLOBAL.read_only = 1 AND " +
              "EXISTS(SELECT 1 FROM performance_schema.replication_connection_status WHERE CHANNEL_NAME='' AND SERVICE_STATE='ON') AND " +
              "EXISTS(SELECT 1 FROM performance_schema.replication_applier_status WHERE CHANNEL_NAME='' AND SERVICE_STATE='ON') AND " +
-             "EXISTS(SELECT 1 FROM information_schema.SCHEMATA WHERE SCHEMA_NAME='%s')") % login.database
-    if i.replication == "semi_sync":
+             _schema_arrived())
+    if semi_sync:
         query += (" AND @@GLOBAL.rpl_semi_sync_replica_enabled = 1 AND " +
                   "EXISTS(SELECT 1 FROM performance_schema.global_status WHERE VARIABLE_NAME='Rpl_semi_sync_replica_status' AND VARIABLE_VALUE='ON')")
-    return ["CMD-SHELL", 'test "$(mysql -h127.0.0.1 -uroot -p%s -Nse "%s")" = 1' % (login.password, query)]
+    return ["CMD-SHELL", 'test "$(%s %s -Nse "%s")" = 1' % (client, login_, query)]
 
 def server_env(primary):
     env = {
@@ -459,8 +495,15 @@ def plain_services(i, env, workload, db, db_replica, maria, image, conf_text, in
 
     def stream(where, index):
         def files(m):
-            source = primary.on(seed).instances()[0]
-            return {conf_path: conf(m, index, source.machine.hardware.cpu), init_path: replica_sql_text(i, source.ip, maria)}
+            # A preview before the machines are bound has no primary yet: the
+            # replica then takes its own machine for the source's size and
+            # address.
+            sources = primary.on(seed).instances()
+            source = sources[0].machine if sources else m
+            source_ip = sources[0].ip if sources else m.ip
+            return {conf_path: conf(m, index, source.hardware.cpu), init_path: replica_sql_text(i, source_ip, maria)}
+
+
 
         return service(
             "replica_%d" % index,
@@ -474,7 +517,7 @@ def plain_services(i, env, workload, db, db_replica, maria, image, conf_text, in
             ulimits = limits(i, maria),
             security_opt = ["seccomp=unconfined"] if uses_io_uring(i, maria) else [],
             files = files,
-            ready = server_ready(i, True) if maria else replica_ready(i),
+            ready = replica_ready(i, maria),
         )
 
     members, selectors = [primary], [seed]
