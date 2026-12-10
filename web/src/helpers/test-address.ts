@@ -31,27 +31,38 @@ export function formRelease(at: TestAddress, pkg: PackPackage | undefined): stri
   return onMajorLine(at) ? pkg?.latest || undefined : at.line
 }
 
-// The scalar inputs as `key` and text pairs, by key: a stored object has no
-// order of its own, and what a list shows stays the same from one read to
-// the next. A structured value — the list of a test's runs, an object — is
-// left out: printed, it would be a JSON line in a chip or a table cell.
+// What a list shows of an input as text: a scalar, or a list of scalars as
+// its items joined. Nothing for a structured value — the list of a test's
+// runs, an object, a list holding one — which would be a JSON line in a
+// chip or a table cell, and for an empty list.
+function listText(value: unknown): string | undefined {
+  if (typeof value !== 'object' || value === null) return String(value)
+  if (!Array.isArray(value) || value.length === 0) return undefined
+  if (value.some((item) => typeof item === 'object' && item !== null)) return undefined
+  return value.join(', ')
+}
+
+// The inputs a list shows, as `key` and text pairs, by key: a stored object
+// has no order of its own, and what a list shows stays the same from one
+// read to the next.
 export function inputEntries(inputs: Record<string, unknown> | undefined): [string, string][] {
-  return Object.entries(inputs ?? {})
-    .flatMap(([key, value]): [string, string][] =>
-      structured(value) ? [] : [[key, String(value)]]
-    )
-    .sort(([left], [right]) => left.localeCompare(right))
+  const pairs: [string, string][] = []
+  for (const [key, value] of Object.entries(inputs ?? {})) {
+    const text = listText(value)
+    if (text !== undefined) pairs.push([key, text])
+  }
+  return pairs.sort(([left], [right]) => left.localeCompare(right))
 }
 
 // What a list shows of inputs: the first few as `key: value`, then how many
-// more there are, structured ones included.
+// structured ones stay unsaid. An empty list says nothing and counts for
+// nothing: nothing was chosen.
 export function inputSummary(inputs: Record<string, unknown> | undefined, shown = 3): string {
   const entries = inputEntries(inputs).map(([key, value]) => `${key}: ${value}`)
-  const rest = Object.values(inputs ?? {}).length - Math.min(shown, entries.length)
+  const unsaid = Object.values(inputs ?? {}).filter(
+    (value) => listText(value) === undefined && !(Array.isArray(value) && value.length === 0)
+  ).length
+  const rest = entries.length - Math.min(shown, entries.length) + unsaid
 
   return [...entries.slice(0, shown), ...(rest > 0 ? [`+${rest}`] : [])].join(', ')
-}
-
-function structured(value: unknown): boolean {
-  return typeof value === 'object' && value !== null
 }

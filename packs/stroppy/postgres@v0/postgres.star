@@ -102,7 +102,9 @@ def install_script(i):
                 " ".join(packages))
     if getattr(i, "wal_archive", False):
         out += "mkdir -p %s && chown postgres:postgres %s\n" % (wal_archive_dir, wal_archive_dir)
-    return out
+    # set -e: a step that fails stops the container here, before the server
+    # starts without an extension the workload asks for.
+    return "set -e\n" + out if out else ""
 
 def archive_settings(i):
     if not getattr(i, "wal_archive", False):

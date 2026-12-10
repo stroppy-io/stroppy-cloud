@@ -36,13 +36,17 @@ _margin = minutes(30)
 _load_per_gb_s = 180
 _iterations_ceiling = _day
 
+# A list of steps names no step until one is chosen: a new row of the form
+# must not come with the first step already in it.
+_step_rules = [rule("this.all(s, s != null)", "step_chosen")]
+
 def _step(steps):
     """A step a run names: one of the script's, when the test knows them."""
     if steps:
-        return input.choice("step", steps)
-    return input.string("step", pattern = _step_pattern, min_len = 1, max_len = 64)
+        return input.choice("step", steps, optional = True)
+    return input.string("step", pattern = _step_pattern, min_len = 1, max_len = 64, optional = True)
 
-def run_fields(vus_default = 8, vus_max = 4096, scheduled = False, steps = None):
+def run_fields(vus_default = 8, vus_max = 100000, scheduled = False, steps = None):
     """The fields of one run: the scenario, its filters and its bounds. A
     run of a workload that owns its schedule (a named TPC-H mode, the
     TPC-DS benchmark) has no scenario and no filters: stroppy fixes its
@@ -74,8 +78,10 @@ def run_fields(vus_default = 8, vus_max = 4096, scheduled = False, steps = None)
         input.duration("duration", gt = seconds(0), max = _day, optional = True, group = "scenario"),
         input.int("iterations", min = 1, optional = True, group = "scenario"),
     ] + bounds + [
-        input.list("steps", item = _step(steps), max_items = 32, unique = True, optional = True, group = "steps"),
-        input.list("no_steps", item = _step(steps), max_items = 32, unique = True, optional = True, group = "steps"),
+        input.list("steps", item = _step(steps), max_items = 32, unique = True, optional = True, group = "steps",
+                   rules = _step_rules),
+        input.list("no_steps", item = _step(steps), max_items = 32, unique = True, optional = True, group = "steps",
+                   rules = _step_rules),
     ] + rest
 
 # A field the launch leaves unset is absent from `this`, as in the v0.7 form.
@@ -93,7 +99,7 @@ _run_rules = [
     rule("!" + _filled("steps") + " || !" + _filled("no_steps"), "steps_exclusive"),
 ]
 
-def runs_input(vus_default = 8, vus_max = 4096, scheduled = False, steps = None):
+def runs_input(vus_default = 8, vus_max = 100000, scheduled = False, steps = None):
     """The runs of a test: one run by default, any series by adding items."""
     first = {"name": "main"}
     if not scheduled:

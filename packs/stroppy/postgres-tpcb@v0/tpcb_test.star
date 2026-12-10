@@ -158,3 +158,12 @@ def test_picodata_tiers_reach_the_cluster():
          ["fsync", "sync", 777, False, 2])
     t.eq(_tier_config("25.3", "auto", one)["default"].get("wal_mode"), None)   # no such key before 26.2
     t.eq(_tier_config("26.2", "stock", one)["default"]["wal_mode"], "write")
+
+# The preparation of a server with an extension stops at its first failing
+# step: the server must not start without the extension the workload asks
+# for.
+def test_the_install_script_stops_at_a_failure():
+    st = t.stand(tpcb, inputs = {"branches": 1, "extensions": ["vector", "pg_cron"]})
+    script = st.postgres.entrypoint[2]
+    t.eq(script.startswith("set -e\napt-get update"), True)
+    t.eq("postgresql-$PG_MAJOR-pgvector" in script and "postgresql-$PG_MAJOR-cron" in script, True)

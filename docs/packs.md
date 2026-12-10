@@ -342,14 +342,17 @@ membership back.
 
 ## PostgreSQL TPC-C report
 
-`stroppy/postgres-tpcc` calls `stroppy run tpcc/tx` with the `pg` driver.
-Setup excludes `warmup,workload`; the measurement selects those steps and
-reads its own `report.json`. Load time comes from completed setup steps,
-not the duration of either container. The package records `tpmc` only from
-`tpm_c` in a successful `tpcc.compliance` payload of schema 1 inside the
-v4 run report. A missing payload leaves the score absent; the package does
-not infer efficiency from throughput. For runs where compliance applies,
-a false mix or response-time verdict fails the check.
+`stroppy/postgres-tpcc`'s `tpcc` is the shared benchmark of `tpcc/tx` on
+the `postgres` engine: every run of `runs` is one `stroppy run tpcc/tx`
+with the `pg` driver that loads the warehouses, warms the base up (the
+run's `warmup`, stroppy's own unmeasured traffic) and measures; the load
+step is a window of its own before the measure window, and the run reads
+its `report.json`. The package records `tpmc` only from `tpm_c` in a
+successful `tpcc.compliance` payload of schema 1 inside the v4 run report.
+A missing payload leaves the score absent; the package does not infer
+efficiency from throughput. For runs where compliance applies, a false
+mix or response-time verdict fails the check. The same test on every other
+engine of the catalog goes through the benchmark alike.
 
 ## Commands
 
@@ -774,8 +777,9 @@ validate_population, validate_answers, verify), and every workload parameter the
 package names. Two differences are written down, not asserted equal: the
 package leaves the schema defaults the old compiler baked to stroppy's
 own, and a stroppy release is the package's decision (the old catalog
-pinned 6.5.0, `stroppy/std` runs 6.6.0). The old `query_timeout`,
-`log_level` and `seed` have no input in the package. The noop package is
+pinned 6.5.0, `stroppy/std` runs 6.6.0). The old run
+fields — `query_timeout`, `log_level`, `seed`, the step filters — are
+fields of a run (`runs.star`). The noop package is
 not pg-noop: that one is a PostgreSQL-protocol server with the io_uring
 ceiling, a different database and a different measurement.
 
@@ -961,8 +965,7 @@ them on 0.2.0 — they never reached the server.
 
 The package requests `seccomp=unconfined` and `memlock=-1` as the old
 compiler did for io_uring. It runs only on a disposable machine; the
-kernel still determines whether io_uring can start. A recorded
-`query_timeout` remains a difference from the old input. The parity replays the recorded pg-noop RunSpecs
+kernel still determines whether io_uring can start. The parity replays the recorded pg-noop RunSpecs
 of the live matrix (build 0.1.2, execute_sql) and the real 6.6.0 reports of
 each script; the package's own tests cover the stand, the login and the
 0.1.2 refusal.

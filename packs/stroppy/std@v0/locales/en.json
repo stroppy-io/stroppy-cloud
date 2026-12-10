@@ -222,6 +222,7 @@
   "rules.run_names_unique": "Every run needs its own name",
   "rules.shared_iterations_needs_count": "A shared-iterations run needs a number of iterations",
   "rules.sql_source_exclusive": "Set either the SQL dialect or the SQL file, not both",
+  "rules.step_chosen": "Choose a step for every row, or remove the row",
   "rules.steps_exclusive": "stroppy takes either the steps to run or the steps to skip, not both",
   "rules.tpcc_strict_shape": "The strict model needs constant VUs in every run, a transactional isolation and fixed warehouses",
   "rules.tpch_one_generated_stream": "One generated stream is chosen from a single stream: leave the stream count empty or at 1",

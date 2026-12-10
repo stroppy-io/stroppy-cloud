@@ -222,6 +222,7 @@
   "rules.run_names_unique": "У каждого запуска своё имя",
   "rules.shared_iterations_needs_count": "Для shared-iterations нужно число итераций",
   "rules.sql_source_exclusive": "Задайте диалект SQL или файл SQL, но не оба",
+  "rules.step_chosen": "Выберите шаг в каждой строке или удалите строку",
   "rules.steps_exclusive": "stroppy принимает либо шаги для запуска, либо шаги для пропуска, но не оба списка",
   "rules.tpcc_strict_shape": "Строгой модели нужны постоянные VU в каждом запуске, транзакционная изоляция и закреплённые склады",
   "rules.tpch_one_generated_stream": "Один сгенерированный поток выбирают из одного: оставьте число потоков пустым или равным 1",

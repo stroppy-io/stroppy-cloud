@@ -374,7 +374,7 @@ def _collect(ctx, result, runner, script, score, options, run):
 def benchmark(key, engine, script, inputs, data, parameters, scale = None,
               analytics = False, scheduled = False, score = None, workers = None, rules = [],
               headline = None, query_set = False, measure_from = None, extra = None,
-              can_start = None, refusals = None, vus_default = 8, vus_max = 4096, load_cell = None,
+              can_start = None, refusals = None, vus_default = 8, vus_max = 100000, load_cell = None,
               more_measures = [], alerts = [], more_failures = [], page = None,
               after_run = None, mode = None):
     if script not in engine.scripts:

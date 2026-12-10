@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"reflect"
 	"strconv"
+	"strings"
 
 	"google.golang.org/protobuf/encoding/protojson"
 
@@ -48,10 +49,42 @@ func VisibleInputs(test *abi.TestManifest, given map[string]any) (map[string]any
 
 		if _, displayable := ScalarText(value); displayable {
 			out[key] = value
+		} else if text, listed := listText(value); listed {
+			out[key] = text
 		}
 	}
 
 	return out, nil
+}
+
+// listText is a non-empty list of scalars as text, its items joined by
+// commas: the chosen extensions of a launch, a node's locality tiers. False
+// for an empty list, a list holding anything else, or anything but a list.
+func listText(value any) (string, bool) {
+	var items []any
+
+	switch list := value.(type) {
+	case []any:
+		items = list
+	default:
+		return "", false
+	}
+
+	if len(items) == 0 {
+		return "", false // nothing chosen
+	}
+
+	texts := make([]string, len(items))
+	for index, item := range items {
+		text, scalar := ScalarText(item)
+		if !scalar {
+			return "", false
+		}
+
+		texts[index] = text
+	}
+
+	return strings.Join(texts, ", "), true
 }
 
 // ScalarText is a scalar input value as text; false for anything else.

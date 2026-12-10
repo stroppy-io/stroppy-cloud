@@ -5,9 +5,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gopherex/schemapb/go/schemapb"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/protobuf/encoding/protojson"
+
+	"github.com/gopherex/schemapb/go/schemapb"
 
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/host"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/provider"
@@ -86,6 +87,13 @@ func TestLaunchFormOfScriptParameters(t *testing.T) {
 		{"stroppy/postgres-tpcb@v0/tpcb_picodata", "tiers", map[string]any{"tiers": []any{
 			map[string]any{"name": "default"}, map[string]any{"name": "cold", "can_vote": false},
 		}}, false},
+		// A new row of a list of steps names no step until one is chosen.
+		{"stroppy/postgres-tpcb@v0/tpcb", "runs", map[string]any{
+			"runs": []any{map[string]any{"executor": "constant-vus", "vus": 8, "duration": "1m", "steps": []any{nil}}},
+		}, true},
+		{"stroppy/postgres-tpcb@v0/tpcb", "runs", map[string]any{
+			"runs": []any{map[string]any{"executor": "constant-vus", "vus": 8, "duration": "1m", "steps": []any{"workload"}}},
+		}, false},
 		// What stroppy refuses at define time.
 		{"stroppy/postgres-tpch@v0/tpch", "streams", 64, true}, // the run brings constant VUs
 		{"stroppy/external@v0/tpcc_mysql", "driver", map[string]any{"driver": map[string]any{"default_insert_method": "columnar"}}, true},
@@ -136,7 +144,7 @@ func TestLaunchFormOfScriptParameters(t *testing.T) {
 
 			require.True(t, found, "the test %s: %v", key, report.Diagnostics)
 
-			require.NotNil(t, schema.Fields, "the test's form")
+			require.NotNil(t, schema.GetFields(), "the test's form")
 
 			_, validation, err := schema.Bake(inputs)
 			require.NoError(t, err)

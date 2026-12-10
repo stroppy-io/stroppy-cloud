@@ -74,6 +74,11 @@ describe('what a list shows of inputs', () => {
       ['a', '1'],
       ['on', 'true'],
     ])
+    // A list of scalars shows as its items joined; an empty list shows nothing.
+    expect(
+      inputEntries({ extensions: ['vector', 'pg_cron'], locality: [], mixed: ['a', { b: 1 }] })
+    ).toEqual([['extensions', 'vector, pg_cron']])
+    expect(inputSummary({ extensions: ['vector', 'pg_cron'] })).toBe('extensions: vector, pg_cron')
     // Whatever order the object came in.
     expect(
       inputEntries({ warehouses: 10, replicas: 0, duration: '5m' }).map(([key]) => key)

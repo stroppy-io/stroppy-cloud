@@ -155,8 +155,8 @@ func ownersWords(
 	// An input that has an owner is not named by the merged words: a
 	// dependency's word for its path would name it in every test of the
 	// package. What the package itself says of it stays.
-	for path := range ownedPaths(tests, places) {
-		for _, word := range wordsOfInput(path) {
+	for field := range ownedPaths(tests, places) {
+		for _, word := range wordsOfInput(field) {
 			if _, said := places[place][word]; !said {
 				delete(texts, word)
 			}
@@ -165,8 +165,8 @@ func ownersWords(
 
 	for _, test := range tests {
 		for _, input := range test.Inputs {
-			for _, path := range input.Paths {
-				for _, word := range wordsOfInput(path) {
+			for _, field := range input.Paths {
+				for _, word := range wordsOfInput(field) {
 					if text, has := places[input.Owner][word]; has {
 						texts[test.Key+"/"+word] = text
 					}
@@ -197,8 +197,8 @@ func ownedPaths(tests []*abi.TestManifest, places map[string]map[string]string) 
 }
 
 // wordsOfInput are the words of an input's path: its name and its hint.
-func wordsOfInput(path string) []string {
-	return []string{"inputs." + path, "hints." + path}
+func wordsOfInput(field string) []string {
+	return []string{"inputs." + field, "hints." + field}
 }
 
 // ReleaseTexts are the words of a release the tenant sees, in a language.
