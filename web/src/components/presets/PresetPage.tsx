@@ -113,7 +113,7 @@ function PresetEditor({
   })
   // The form is told about a failed save by its own submit, which shows the
   // error at the fields; the mutation is what it calls.
-  const { form, source } = usePresetForm(slug, preset, async (body) => {
+  const { form, source, inputs, clearInputs } = usePresetForm(slug, preset, async (body) => {
     await save.mutateAsync(body)
   })
 
@@ -230,7 +230,13 @@ function PresetEditor({
           }}
         >
           {!writable && <Text color="secondary">{t('presets.readOnly')}</Text>}
-          <PresetFormFields slug={slug} form={form} readOnly={!writable} />
+          <PresetFormFields
+            slug={slug}
+            form={form}
+            inputs={inputs}
+            onInputsChange={clearInputs}
+            readOnly={!writable}
+          />
           <form.Subscribe selector={(s) => s.errorMap.onServer}>
             {(serverError) => <ServerErrorAlert error={serverError} />}
           </form.Subscribe>

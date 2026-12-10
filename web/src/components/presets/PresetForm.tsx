@@ -5,11 +5,11 @@ import { packLaunchSchema, packLaunchValues } from '@components/packs/pack-launc
 import type { Values } from '@components/schema/engine'
 import { SchemaForm } from '@components/schema/SchemaForm'
 import { Alert, Combobox, Field, Input, TextArea } from '@grafana/ui'
-import { applyServerErrors, firstError, REWARD_EARLY } from '@helpers/form'
+import { applyServerErrors, firstError, REWARD_EARLY, type ServerErrors } from '@helpers/form'
 import { parseTestAddress, type TestAddress, testAddress } from '@helpers/test-address'
 import { useForm, useStore } from '@tanstack/react-form'
 import { useQuery } from '@tanstack/react-query'
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { z } from 'zod'
 import { BindingEditor } from './BindingEditor'
@@ -71,6 +71,10 @@ export function usePresetForm(
   onSave: (body: PresetWrite) => Promise<void>
 ) {
   const { t } = useTranslation()
+  // What the server said of the test's inputs at the last save that failed,
+  // and the test it said it of: a rule of a field in the package's own words,
+  // by the field's path. Another test has other inputs.
+  const [inputs, setInputs] = useState<{ test: TestAddress | undefined; errors: ServerErrors }>()
   const schema = useMemo(
     () =>
       z.object({
@@ -115,7 +119,11 @@ export function usePresetForm(
       try {
         await onSave(body)
       } catch (e) {
-        applyServerErrors(formApi, e, t('common.errors.generic'))
+        // `source` is read when the submit runs, after this render bound it.
+        setInputs({
+          test: source.address,
+          errors: applyServerErrors(formApi, e, t('common.errors.generic'), source.texts),
+        })
       }
     },
   })
@@ -124,7 +132,7 @@ export function usePresetForm(
   const address = useStore(form.baseStore, (state) => state.values.address)
   const source = useTestSource(slug, address)
 
-  return { form, source }
+  return { form, source, inputs, clearInputs: () => setInputs(undefined) }
 }
 
 export type PresetForm = ReturnType<typeof usePresetForm>['form']
@@ -134,10 +142,17 @@ export type PresetForm = ReturnType<typeof usePresetForm>['form']
 export function PresetFormFields({
   slug,
   form,
+  inputs,
+  onInputsChange,
   readOnly,
 }: {
   slug: string
   form: PresetForm
+  // The server's faults of the test's inputs at the last failed save, and
+  // the test they were said of.
+  inputs: { test: TestAddress | undefined; errors: ServerErrors } | undefined
+  // Called when they no longer apply: an input or the test changed.
+  onInputsChange: () => void
   readOnly: boolean
 }) {
   const { t } = useTranslation()
@@ -146,6 +161,8 @@ export function PresetFormFields({
   const address = useStore(form.baseStore, (state) => state.values.address)
   const source = useTestSource(slug, address)
   const schema = source.test ? packLaunchSchema(source.test.schema, source.texts) : undefined
+  // What the server said of another test's inputs says nothing of these.
+  const said = inputs && inputs.test === address ? inputs.errors : undefined
 
   return (
     <>
@@ -223,8 +240,12 @@ export function PresetFormFields({
                 <SchemaForm
                   schema={schema}
                   value={{ ...packLaunchValues(source.test?.inputs ?? []), ...field.state.value }}
+                  errors={said?.fields}
                   readOnly={readOnly}
-                  onChange={(next) => field.handleChange(next)}
+                  onChange={(next) => {
+                    field.handleChange(next)
+                    onInputsChange()
+                  }}
                 />
               ) : (
                 <Alert severity="error" title={t('packs.launch.badSchema')} />

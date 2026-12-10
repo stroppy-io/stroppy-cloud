@@ -137,16 +137,54 @@ export function issueText(v: FieldIssue): string {
   return v.message ?? `${v.code}${v.constraint ? ` (${v.constraint})` : ''}`
 }
 
+// The word of a rule the package wrote for its form, when the release has
+// one in the reader's language; undefined for anything but a rule.
+function ruleWord(e: FieldIssue, texts?: ReadonlyMap<string, string>): string | undefined {
+  if (e.code !== 'ERROR_CODE_RULE_VIOLATED' || !e.rule_id) return undefined
+  return texts?.get(`rules.${e.rule_id}`)
+}
+
+// A rule of the whole form, not of a field: schemapb reports a rule under
+// the path it was declared for, and a rule of the form is declared for its
+// own id — no field carries that path.
+function isFormRule(e: FieldIssue): boolean {
+  return e.code === 'ERROR_CODE_RULE_VIOLATED' && !!e.rule_id && e.path === e.rule_id
+}
+
+export interface ValidationIssues {
+  // Fields by normalized path with what is wrong with each.
+  fields: Record<string, string>
+  // What is wrong with the whole launch, one sentence per rule.
+  rules: string[]
+}
+
+/**
+ * Split validation errors into what belongs to a field and what belongs to the
+ * whole form. A rule's word comes from the package's texts (`rules.<id>`) when given;
+ * without one the generic text of a check stands.
+ */
+export function validationIssues(
+  v?: ValidationResult | null,
+  texts?: ReadonlyMap<string, string>
+): ValidationIssues {
+  const issues: ValidationIssues = { fields: {}, rules: [] }
+  for (const e of v?.errors ?? []) {
+    if (e.severity === 'WARNING') continue
+    const text = ruleWord(e, texts) ?? issueText(e)
+    if (isFormRule(e)) {
+      if (!issues.rules.includes(text)) issues.rules.push(text)
+      continue
+    }
+    const path = normalizePath(e.path)
+    if (!issues.fields[path]) issues.fields[path] = text
+  }
+  return issues
+}
+
 // Map validation errors to a flat `{ 'a.b[0].c': message }` map for forms.
 // Server paths are dotted (`params.replicas`); slashes and bracket indexes are normalised.
 export function fieldErrorsFrom(v?: ValidationResult | null): Record<string, string> {
-  const out: Record<string, string> = {}
-  for (const e of v?.errors ?? []) {
-    if (e.severity === 'WARNING') continue
-    const path = normalizePath(e.path)
-    if (!out[path]) out[path] = issueText(e)
-  }
-  return out
+  return validationIssues(v).fields
 }
 
 export function normalizePath(p: string): string {

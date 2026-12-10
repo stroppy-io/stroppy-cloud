@@ -1,4 +1,4 @@
-import { fieldErrorsFrom, isApiError } from '@api/errors'
+import { isApiError } from '@api/errors'
 import { keys } from '@api/queries/keys'
 import { packRunMutations } from '@api/queries/pack-runs'
 import { providerQueries } from '@api/queries/settings'
@@ -7,7 +7,8 @@ import { ErrorState } from '@app/ErrorState'
 import { KeyValueList } from '@components/KeyValueList'
 import type { Values } from '@components/schema/engine'
 import { SchemaForm } from '@components/schema/SchemaForm'
-import { Alert, Button, Combobox, Drawer, Field, Stack } from '@grafana/ui'
+import { Alert, Button, Combobox, Drawer, Field, Stack, Text } from '@grafana/ui'
+import { formSays, serverErrors } from '@helpers/form'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { useMemo, useState } from 'react'
@@ -55,7 +56,22 @@ export function PackLaunchDrawer({
   }
   const busy = launch.isPending || validate.isPending
   const error = launch.error ?? validate.error
-  const fieldErrors = isApiError(error) ? fieldErrorsFrom(error.validation) : undefined
+  // What the server says of the launch: a rule of the form in the package's
+  // own words, a field's fault on that field.
+  const said = error
+    ? serverErrors(
+        error,
+        t('common.errors.generic'),
+        isApiError(error) ? testTexts(texts, test.key) : undefined
+      )
+    : undefined
+  const requestId = isApiError(error) ? error.problem?.request_id : undefined
+  const request = requestId ? (
+    <Text color="secondary" variant="bodySmall">
+      {' '}
+      · {t('common.errors.requestId', { id: requestId })}
+    </Text>
+  ) : null
 
   return (
     <Drawer
@@ -83,11 +99,12 @@ export function PackLaunchDrawer({
         {providers.isSuccess && !ready.length ? (
           <Alert severity="warning" title={t('packs.launch.noProfile')} />
         ) : null}
+        {said?.rules.length ? <Alert severity="error" title={said.rules.join('. ')} /> : null}
         {schema ? (
           <SchemaForm
             schema={schema}
             value={values}
-            errors={fieldErrors}
+            errors={said?.fields}
             readOnly={busy}
             onChange={(next) => {
               setValues(next)
@@ -97,7 +114,13 @@ export function PackLaunchDrawer({
         ) : (
           <Alert severity="error" title={t('packs.launch.badSchema')} />
         )}
-        {error ? <ErrorState error={error} compact /> : null}
+        {error && !formSays(said) ? (
+          // The reason in the console's own words, as the form of a preset says it; the
+          // server's English title says less.
+          <Alert severity="error" title={said?.form || t('common.errors.generic')}>
+            {request}
+          </Alert>
+        ) : null}
         {validate.data ? (
           <KeyValueList
             title={t('packs.launch.topology')}

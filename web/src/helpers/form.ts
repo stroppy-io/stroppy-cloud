@@ -1,5 +1,6 @@
-import { codeText, fieldErrorsFrom, isApiError, reasonText } from '@api/errors'
+import { codeText, isApiError, normalizePath, reasonText, validationIssues } from '@api/errors'
 import { type AnyFieldApi, revalidateLogic } from '@tanstack/react-form'
+import { fillText } from './pack-texts'
 
 // TanStack Form collects errors as `unknown[]` (zod issues `{message}` or plain strings from
 // `setErrorMap`). Return the first human message for a grafana `Field`.
@@ -43,30 +44,62 @@ function firstMessage(errors: ReadonlyArray<unknown> | undefined): string | unde
 }
 
 export interface ServerErrors {
+  // What is wrong with the whole form: its sentences, else the failure's reason.
   form?: string
+  // Fields by path with what is wrong with each.
   fields: Record<string, string>
+  // What is wrong with the whole launch, one sentence each: a rule of the form, a
+  // refusal the package declared.
+  rules: string[]
 }
 
-// Map an `ApiError` onto form fields: `validation.errors[].path` → field, the rest → form-level.
-export function serverErrors(e: unknown, fallback: string): ServerErrors {
-  if (!isApiError(e)) return { form: e instanceof Error ? e.message : fallback, fields: {} }
-  const fields = fieldErrorsFrom(e.validation)
-  const form = Object.keys(fields).length
-    ? undefined
-    : // Never the HTTP title ("Service Unavailable"): the reason, else the kind of failure.
-      (reasonText(e) ?? (e.detail ? `${codeText(e)}: ${e.detail}` : codeText(e)))
-  return { form, fields }
+// Map an `ApiError` onto form fields: `validation.errors[].path` → field, a rule of the
+// whole form and the rest → form-level. A rule's word comes from the package's texts, and
+// so does the word of a refusal the package declared: one of a single input goes on that
+// input, the others are said of the whole launch.
+export function serverErrors(
+  e: unknown,
+  fallback: string,
+  texts?: ReadonlyMap<string, string>
+): ServerErrors {
+  if (!isApiError(e))
+    return { form: e instanceof Error ? e.message : fallback, fields: {}, rules: [] }
+  const { fields, rules } = validationIssues(e.validation, texts)
+  // Never the HTTP title ("Service Unavailable"): the reason, else the kind of failure.
+  const reason = reasonText(e) ?? (e.detail ? `${codeText(e)}: ${e.detail}` : codeText(e))
+
+  for (const refusal of e.problem?.refusals ?? []) {
+    const text = fillText(texts?.get(`refusals.${refusal.key}`) ?? reason, refusal.params)
+    if (refusal.field) {
+      const path = normalizePath(refusal.field)
+      if (!fields[path]) fields[path] = text
+    } else if (!rules.includes(text)) {
+      rules.push(text)
+    }
+  }
+
+  const form = rules.length ? rules.join('. ') : Object.keys(fields).length ? undefined : reason
+  return { form, fields, rules }
+}
+
+// Whether the form itself shows the failure — a rule's word, a field's fault — so that
+// the failure's general text is not said twice beside it.
+export function formSays(said: ServerErrors | undefined): boolean {
+  if (!said) return false
+  return said.rules.length > 0 || Object.keys(said.fields).length > 0
 }
 
 // Push an `ApiError` into a TanStack form: `validation.errors[].path` land on the fields,
-// the remainder on `errorMap.onServer` (rendered next to the submit button).
-// `setErrorMap`'s `onServer` slot is typed by the (absent) server validator, hence the cast.
+// the rules of the whole form and the remainder on `errorMap.onServer` (rendered next to
+// the submit button). `setErrorMap`'s `onServer` slot is typed by the (absent) server
+// validator, hence the cast.
 export function applyServerErrors(
   form: { setErrorMap: (m: never) => void },
   e: unknown,
-  fallback: string
+  fallback: string,
+  texts?: ReadonlyMap<string, string>
 ): ServerErrors {
-  const s = serverErrors(e, fallback)
+  const s = serverErrors(e, fallback, texts)
   form.setErrorMap({ onServer: { form: s.form, fields: s.fields } } as never)
   return s
 }
