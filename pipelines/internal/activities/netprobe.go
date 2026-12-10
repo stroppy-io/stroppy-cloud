@@ -84,7 +84,8 @@ type NetProbeResult struct {
 
 // NetProbe dials every target from this machine, all at once. A failing
 // target is dialed again until the window closes (a path that opens a
-// second late is not a broken network); the last attempt decides. The
+// second late is not a broken network); the last attempt decides. The wait
+// outlasts the silence an activity may keep, so the probe heartbeats. The
 // verdict is in the result: the activity fails only on a bad request.
 func NetProbe(ctx context.Context, req NetProbeRequest) (NetProbeResult, error) {
 	if len(req.Targets) > probeMaxTargets {
@@ -98,6 +99,10 @@ func NetProbe(ctx context.Context, req NetProbeRequest) (NetProbeResult, error) 
 		window = defaultProbeWindow
 	}
 	deadline := time.Now().Add(window)
+	stopHeartbeat := operationHeartbeat(ctx, "probing paths")
+
+	defer stopHeartbeat()
+
 	out := NetProbeResult{Pairs: make([]NetPairResult, len(req.Targets))}
 	var wg sync.WaitGroup
 	for i, target := range req.Targets {

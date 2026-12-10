@@ -387,7 +387,11 @@ func recordWalk(ctx pipeline.Context) {
 	}
 
 	dockerlib.Container(ctx, agent, dockerlib.Spec{Name: "record-container"})
-	dockerlib.Job(dockerlib.JobSpec{Name: "record-job"})
+
+	// A job is a call, not a resource: the pass sees it only through the
+	// call the run makes.
+	_, _ = activity.Activity(ctx, agent, dockerlib.Job(dockerlib.JobSpec{Name: "record-job"}))
+
 	pipeline.NewArtifact(ctx, "record-artifact", artifact.FromBytes([]byte("record")))
 	pipeline.ToStand(ctx, agent)
 	pipeline.AttachAgent(ctx, "record-kept-agent")

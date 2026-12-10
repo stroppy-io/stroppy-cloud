@@ -73,6 +73,13 @@ func (r *run) outcomeOf(err error) error {
 		return &FailureError{Failure: failure(spec.FailureTimeout, spec.FailStepTimeout, err, nil, r.timedOut)}
 	}
 
+	// A ctx primitive that ended on a platform failure keeps its type and
+	// key: Starlark only carries the error out of run().
+	var typed *FailureError
+	if errors.As(err, &typed) {
+		return typed
+	}
+
 	return packageFailure(err)
 }
 

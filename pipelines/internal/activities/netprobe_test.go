@@ -1,11 +1,15 @@
 package activities
 
 import (
+	"context"
 	"net"
 	"os"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/stretchr/testify/require"
 )
 
 func TestNetProbeClassifiesOutcomes(t *testing.T) {
@@ -123,4 +127,33 @@ func TestCappedKeepsTheHead(t *testing.T) {
 	if got := c.String(); !strings.HasPrefix(got, "abcd") || !strings.Contains(got, "truncated: 4 more bytes") {
 		t.Fatalf("%q", got)
 	}
+}
+
+// A failing path is dialed again until the window closes — longer than an
+// activity may stay silent — so the probe heartbeats while it waits.
+func TestNetProbeHeartbeatsWhileAPathStaysClosed(t *testing.T) {
+	// The hooks are the package's; the other tests that read them are
+	// sequential and have finished when a parallel test resumes.
+	t.Parallel()
+
+	every, on, beat := heartbeatEvery, heartbeatsOn, heartbeat
+	t.Cleanup(func() { heartbeatEvery, heartbeatsOn, heartbeat = every, on, beat })
+	heartbeatEvery = 5 * time.Millisecond
+	heartbeatsOn = func(context.Context) bool { return true }
+
+	var beats atomic.Int32
+
+	heartbeat = func(context.Context, ...any) { beats.Add(1) }
+
+	closed, err := net.Listen("tcp", "127.0.0.1:0")
+	require.NoError(t, err)
+	address := closed.Addr().String()
+	require.NoError(t, closed.Close())
+
+	result, err := NetProbe(t.Context(), NetProbeRequest{
+		Targets: []NetTarget{{Machine: "db-1", Address: address}}, DialTimeout: 100 * time.Millisecond, Window: 1500 * time.Millisecond,
+	})
+	require.NoError(t, err)
+	require.Equal(t, NetRefused, result.Pairs[0].Outcome)
+	require.GreaterOrEqual(t, beats.Load(), int32(2), "a beat at the start, then beats while the window is open")
 }

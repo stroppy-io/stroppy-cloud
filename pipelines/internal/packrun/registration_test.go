@@ -16,12 +16,16 @@ import (
 // activityName is a wire name constant of the activities package.
 var activityName = regexp.MustCompile(`\bName[A-Z][A-Za-z0-9]*\s*=\s*"([a-z0-9.:\-]+)"`)
 
+// libraryActivities are the Docker library's activities the run schedules,
+// by wire name: the library keeps its names to itself.
+var libraryActivities = []string{"docker.install", "docker.container.run", "docker.container.remove", "docker.job"}
+
 // The worker registers what the registration pass discovered. An activity
 // the run schedules that the pass did not see fails on Graphene as
 // "undiscovered" the moment the run reaches it — and the simulation, which
 // answers the activities itself, cannot notice. Every wire name the
 // activities package declares is therefore read from its source and looked
-// up in what the pass discovered.
+// up in what the pass discovered, the Docker library's names with them.
 func TestRecordingDeclaresEveryActivity(t *testing.T) {
 	t.Parallel()
 
@@ -30,6 +34,10 @@ func TestRecordingDeclaresEveryActivity(t *testing.T) {
 
 	declared := definition.Activities()
 	require.Contains(t, declared, events.ActivityName)
+
+	for _, name := range libraryActivities {
+		require.Contains(t, declared, name, "the registration pass must discover %s", name)
+	}
 
 	sources, err := filepath.Glob(filepath.Join("..", "activities", "*.go"))
 	require.NoError(t, err)

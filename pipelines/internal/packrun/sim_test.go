@@ -466,6 +466,26 @@ func TestSimulatedPackRun(t *testing.T) {
 			},
 		},
 		{
+			// The daemon's refusal of the test's own container is the
+			// platform's failure under its own key, not a fault of the
+			// package's code.
+			name: "a job the daemon refuses is a platform failure", version: "0.1.0", body: happyBody,
+			opts: func() packruntest.Options {
+				return packruntest.Options{JobFail: func(string) error {
+					return errors.New("create local container: Conflict. The container name is already in use")
+				}}
+			},
+			check: func(t *testing.T, _ *sim, result spec.PackResult, werr error) {
+				t.Helper()
+
+				failure := typedFailure(t, result)
+				require.Equal(t, spec.FailurePlatform, failure.Type)
+				require.Equal(t, spec.FailDeploy, failure.Key)
+				require.Equal(t, "run", failure.Step)
+				require.Contains(t, failure.Error, "already in use")
+			},
+		},
+		{
 			name: "service never ready", version: "0.1.0", body: happyBody,
 			opts: func() packruntest.Options {
 				return packruntest.Options{Health: func(container string) error {

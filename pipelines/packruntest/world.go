@@ -56,6 +56,9 @@ type Options struct {
 	Probe func(agent id.AgentId, target activities.NetTarget) activities.NetPairResult
 	// PullsFail makes every image pull fail.
 	PullsFail error
+	// JobFail is the Docker daemon's refusal of a job by name; nil: every
+	// job runs.
+	JobFail func(name string) error
 	// Calib answers the tools for a machine: the numbers, or false when the
 	// tools fail to answer; nil: a fixed measurement, 1500 events per thread.
 	Calib func(machine string) (activities.Calib, bool)
@@ -501,6 +504,12 @@ func installMeasurement(sim *pipelinetest.World, world *World) {
 		var job dockerlib.JobSpec
 		if err := pipelinetest.Decode(args, 0, &job); err != nil {
 			return nil, fmt.Errorf("docker.job: %w", err)
+		}
+
+		if world.opts.JobFail != nil {
+			if err := world.opts.JobFail(job.Name); err != nil {
+				return nil, err
+			}
 		}
 
 		switch job.Name {

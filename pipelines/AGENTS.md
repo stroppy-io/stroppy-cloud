@@ -172,6 +172,18 @@ yandex: все три профиля — standard-v3: семей highcpu-v3/high
   activity падает как `undiscovered-activity` при первом вызове, а симуляция
   (`packruntest`) отвечает активности сама и пропуска не замечает. Число для
   сверки: `GRAPHENE_MANIFEST=1 ./stroppy-pack-run | jq '.activities|length'`.
+  Библиотека Docker держит имена при себе: тест требует и их (`docker.install`,
+  `docker.container.run`, `docker.container.remove`, `docker.job`); `docker.job` —
+  вызов, а не ресурс, проход видит его только через
+  `activity.Activity(ctx, agent, dockerlib.Job(...))` в `recordWalk`.
+- Activity, молчащая дольше своего heartbeat (по умолчанию 30 с), убивается
+  Graphene («Heartbeat timeout»). Долгие тела бьют сердце сами через
+  `operationHeartbeat` (pull, job, проба сети с её окном повторных dial).
+- Сбой ctx-примитива внутри `run()` (контейнер, файл, команда хоста) —
+  типизированный сбой платформы (`platform(spec.FailDeploy, …)`); Starlark лишь
+  выносит ошибку из `run()`, и `outcomeOf` сохраняет её тип и ключ: это
+  ключ платформы (`deploy_failed`) с шагом пакета, а не
+  `package`/`evaluation_failed`.
 - Идентичность машины (`stroppy.agent.facts`) — состояние записи агента
   (entity `agent`, describe-запрос через клиент воркера, `activities.IdentityOf`):
   инвентарь из hello лежит на записи, отдельного блоба нет. Activity идёт в
