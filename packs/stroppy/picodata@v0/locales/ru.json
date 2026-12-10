@@ -30,6 +30,8 @@
   "inputs.tiers.replication_mode": "Репликация",
   "inputs.tiers.wal_mode": "Режим WAL",
   "inputs.tuning": "Настройка производительности",
+  "inputs.tuning.auto": "Автоматически (профиль движка)",
+  "inputs.tuning.stock": "Стандартно (настройки сервера)",
   "inputs.version": "Версия Picodata",
   "refusals.memtx_too_small": "{need_gb} ГБ данных нагрузки не влезают в {have_gb} ГБ движка в памяти Picodata тира default: возьмите класс машины больше или больше инстансов",
   "rules.picodata_concurrency_since_26_1": "В Picodata 25.3 нет лимита одновременных запросов",

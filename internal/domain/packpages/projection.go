@@ -124,6 +124,9 @@ type Refusal struct {
 	Key    string            `json:"key"`
 	Field  string            `json:"field,omitempty"`
 	Params map[string]string `json:"params,omitempty"`
+	// Platform names the platform's own refusal: the SPA words it, and it
+	// declares no parameters of a package's text — its own are kept.
+	Platform string `json:"platform,omitempty"`
 }
 
 // TimelinePage is the persisted run timeline.
@@ -193,9 +196,17 @@ func timelineOf(result *spec.PackResult, test *abi.TestManifest, phases []run.Ph
 	return page
 }
 
-// refusalOf projects a refusal with the parameters its declaration names.
+// refusalOf projects a refusal with the parameters its declaration names;
+// the platform's own keeps its parameters as it raised them.
 func refusalOf(test *abi.TestManifest, refusal *spec.Refusal) *Refusal {
 	out := &Refusal{Key: refusal.Key, Field: refusal.Field}
+
+	if refusal.Platform != "" {
+		out.Platform = refusal.Platform
+		out.Params = errs.DisplayParams(refusal.Params)
+
+		return out
+	}
 
 	declared := []abi.KeyedM{}
 

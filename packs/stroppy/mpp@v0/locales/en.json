@@ -5,5 +5,7 @@
   "inputs.segment_hosts": "Segment hosts",
   "inputs.segments_per_host": "Segments per host",
   "inputs.tuning": "Tuning",
+  "inputs.tuning.auto": "Automatic (the engine’s profile)",
+  "inputs.tuning.stock": "Stock (the server’s defaults)",
   "inputs.version": "Version"
 }

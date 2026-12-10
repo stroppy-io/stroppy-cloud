@@ -119,6 +119,10 @@ func (h *Handler) NewError(ctx context.Context, err error) *oas.ProblemStatusCod
 				item.Field.SetTo(refusal.Field)
 			}
 
+			if refusal.Platform != "" {
+				item.Platform.SetTo(oas.PackPlatformRefusal(refusal.Platform))
+			}
+
 			if len(refusal.Params) > 0 {
 				item.Params.SetTo(oas.ProblemRefusalsItemParams(refusal.Params))
 			}

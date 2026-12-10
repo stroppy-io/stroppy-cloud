@@ -1,14 +1,12 @@
 package bind
 
 import (
-	"context"
 	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
 
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/host"
-	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/version"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/spec"
 )
 
@@ -30,25 +28,7 @@ x = test("x", inputs = [], stand = stand, steps = [s], measures = [m], run = run
 func loadedSrc(t *testing.T, src string) (*host.Loaded, *host.Host) {
 	t.Helper()
 
-	file, err := host.NewFile("x.star", []byte(src))
-	require.NoError(t, err)
-	manifest, err := host.NewFile("pack.star", []byte(packSrc))
-	require.NoError(t, err)
-
-	mod, err := version.ParseModule("acme/x@v0")
-	require.NoError(t, err)
-	ver, err := version.Parse("0.1.0")
-	require.NoError(t, err)
-
-	closure := host.Closure{}
-	closure.Put(mod, ver, map[string]host.File{"pack.star": manifest, "x.star": file})
-
-	h := host.New(nil, host.DefaultLimits(), nil)
-	l, err := h.Load(context.Background(), closure, mod, "x", map[string]any{})
-	require.NoError(t, err)
-	t.Cleanup(l.Stop)
-
-	return l, h
+	return loadedWith(t, src, nil)
 }
 
 // A mount of a disk the role has binds on created machines.

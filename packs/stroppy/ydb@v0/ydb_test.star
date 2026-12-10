@@ -1,6 +1,6 @@
 load("@stand", "link", "role")
 load("@testing", "t")
-load("ydb.star", "ydb")
+load("ydb.star", "ydb", "mirror_needs_yandex")
 
 _step = step("run", expected = seconds(1))
 _measure = measure("m", unit = "ms", better = "lower")
@@ -23,6 +23,10 @@ _fixture = test(
     steps = [_step],
     measures = [_measure],
     run = _run,
+    # The shared benchmark calls the engine's refusal check with the
+    # workload's facts; the fixture has none to give.
+    can_start = lambda i, st: ydb.can_start(i, st, None),
+    refusals = ydb.refusals,
 )
 
 
@@ -49,3 +53,13 @@ def test_block_4_2_spreads_redundancy_over_storage_only():
     t.eq(len(st.db_compute.all()), 2)
     for m in st.db_compute.all():
         t.eq(m.disk("data").gb, 20.0)
+
+
+# mirror-3-dc spreads the storage over three physical zones of one Yandex
+# Cloud region: anywhere else the launch is refused before anything is
+# created, in words.
+def test_mirror_3_dc_needs_yandex_cloud():
+    mirrored = {"fault_tolerance": "mirror-3-dc", "storage_nodes": 9}
+    t.refused(_fixture, t.bind(_fixture, inputs = mirrored, provider = "aws"), mirror_needs_yandex)
+    st = t.bind(_fixture, inputs = mirrored, provider = "yandex")
+    t.eq(st.db.count, 9)

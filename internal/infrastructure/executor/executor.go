@@ -161,6 +161,10 @@ func previewAnswer(resp *exec.Response) (bind.Plan, error) {
 			cause = "stand binding is invalid"
 		}
 
+		if resp.BindReason != "" {
+			return bind.Plan{}, bindingProblem(resp.BindReason, resp.BindParams, cause)
+		}
+
 		return bind.Plan{}, errs.Invalid(cause).Because("pack_binding_invalid", "message", cause)
 	default:
 		return bind.Plan{}, fmt.Errorf("%w: unknown preview refusal", errEmptyAnswer)
@@ -171,6 +175,46 @@ func previewAnswer(resp *exec.Response) (bind.Plan, error) {
 	}
 
 	return *resp.Plan, nil
+}
+
+// bindingProblem is the problem of a stand the launch's own options cannot
+// bind: its reason, with what the reason names. Every reason of
+// spec.BindingRefusalReasons is named here.
+func bindingProblem(reason string, params map[string]string, detail string) error {
+	// named are the reason's parameters, in the order its text reads them;
+	// one the worker did not send is left out.
+	named := func(keys ...string) []string {
+		var out []string
+
+		for _, key := range keys {
+			if value, sent := params[key]; sent {
+				out = append(out, key, value)
+			}
+		}
+
+		return out
+	}
+
+	switch reason {
+	case spec.BindContainersDisposable:
+		return errs.Invalid(detail).Because("pack_needs_disposable_machines", named("key", "machine")...)
+	case spec.BindTLSContainer:
+		return errs.Invalid(detail).Because("pack_tls_needs_created_container", named("key", "machine")...)
+	case spec.BindTooManyMachines:
+		return errs.Invalid(detail).Because("pack_too_many_machines", named("count", "max")...)
+	case spec.BindStandNotBrought:
+		return errs.Invalid(detail).Because("pack_stand_not_brought", named("stand")...)
+	case spec.BindStandUnnamed:
+		return errs.Invalid(detail).Because("pack_stand_binding_unnamed", named("stand")...)
+	case spec.BindStandCount:
+		return errs.Invalid(detail).Because("pack_stand_binding_count", named("stand", "named", "count")...)
+	case spec.BindStandMachine:
+		return errs.Invalid(detail).Because("pack_stand_binding_machine", named("stand", "machine")...)
+	case spec.BindStandLabels:
+		return errs.Invalid(detail).Because("pack_stand_binding_labels", named("stand", "found", "count")...)
+	default:
+		return fmt.Errorf("%w: unknown binding refusal %q", errEmptyAnswer, reason)
+	}
 }
 
 // do performs a request; a worker's own error becomes a diagnostic of

@@ -13,6 +13,12 @@ def test_refuses_small_disk():
     st = t.bind(tpcc, inputs = {"warehouses": 10000}, db = t.machine(disk_gb = {"data": 100}))
     t.refused(tpcc, st, disk_too_small)
 
+# A disk the launch sizes below what the workload takes is the platform's
+# own refusal, on the input that sized it — before anything is created.
+def test_refuses_a_disk_below_what_the_load_takes():
+    st = t.stand(tpcc, inputs = {"warehouses": 1000, "db_disk_gb": 10})
+    t.refused(tpcc, st, "disk_below_need")
+
 def test_fails_on_consistency():
     ctx = t.fake_ctx(files = {"/ws/out/report.json": "testdata/report-inconsistent.json"})
     t.failed(tpcc, ctx, consistency_failed)

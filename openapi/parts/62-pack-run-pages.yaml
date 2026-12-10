@@ -268,6 +268,9 @@ components:
           type: object
           additionalProperties: { type: string }
           description: What the refusal's declaration names; the package's text fills its placeholders with them.
+        platform:
+          $ref: '#/components/schemas/PackPlatformRefusal'
+          description: Set when the platform itself refused; the UI shows its own text.
     PackRenderRequest:
       type: object
       additionalProperties: false

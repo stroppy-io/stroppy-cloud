@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"strconv"
 )
 
 // Code is the stable machine-readable problem code.
@@ -41,11 +42,31 @@ type Error struct {
 	cause      error
 }
 
+// DisplayParams keeps of a refusal's parameters the values a launch may be
+// shown — integers and booleans — so that no secret or prose passes in them.
+func DisplayParams(values map[string]string) map[string]string {
+	var out map[string]string
+
+	for key, value := range values {
+		if _, err := strconv.ParseInt(value, 10, 64); err == nil || value == "true" || value == "false" {
+			if out == nil {
+				out = map[string]string{}
+			}
+
+			out[key] = value
+		}
+	}
+
+	return out
+}
+
 // Refusal is a package-declared refusal for a field, with safe display parameters.
 type Refusal struct {
 	Key    string
 	Field  string
 	Params map[string]string
+	// Platform names the platform's own refusal; the UI owns its text.
+	Platform string
 }
 
 func (e *Error) Error() string {

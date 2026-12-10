@@ -51,6 +51,7 @@ var (
 	errSysctlValue      = errors.New("want int or str")
 	errWantNamed        = errors.New("want role, service, job, selector or reference")
 	errStandWantList    = errors.New("stand: want a list of declarations")
+	errDiskSize         = errors.New("give gb or need")
 	errStandWantDecl    = errors.New("stand: want a declaration")
 	errStandWantKind    = errors.New("want role, disk, service, job, host.* or link")
 	errPortsRange       = errors.New("ports: want 1..65535")
@@ -151,7 +152,17 @@ func roleBuiltin(thread *starlark.Thread, args map[string]starlark.Value) (starl
 }
 
 func diskBuiltin(thread *starlark.Thread, args map[string]starlark.Value) (starlark.Value, error) {
-	disk := &abi.DiskDecl{Key: key(args), GB: args["gb"]}
+	if builtins.IsNone(args["gb"]) && builtins.IsNone(args["need"]) {
+		return nil, fmt.Errorf("disk %q: %w", key(args), errDiskSize)
+	}
+
+	// A disk the launch did not size takes what the workload needs.
+	gb := args["gb"]
+	if builtins.IsNone(gb) {
+		gb = args["need"]
+	}
+
+	disk := &abi.DiskDecl{Key: key(args), GB: gb, Need: args["need"]}
 	if s, ok := starlark.AsString(args["cls"]); ok && !builtins.IsNone(args["cls"]) {
 		disk.Cls = s
 	}

@@ -4,6 +4,8 @@
   "inputs.haproxy": "HAProxy nodes",
   "inputs.init_sql": "Initialization SQL",
   "inputs.tuning": "Tuning",
+  "inputs.tuning.auto": "Automatic (the engine’s profile)",
+  "inputs.tuning.stock": "Stock (the server’s defaults)",
   "roles.db": "CockroachDB nodes",
   "roles.proxy": "Proxy nodes",
   "services.cockroach": "CockroachDB",

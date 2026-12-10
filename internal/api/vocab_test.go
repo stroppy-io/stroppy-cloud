@@ -58,6 +58,7 @@ func TestVocabulariesMatchTheContract(t *testing.T) {
 		{"ErrorReason", errorReasons(t), values(oas.ErrorReason("").AllValues())},
 		{"PackCheckCode", check.Codes(), values(oas.PackCheckCode("").AllValues())},
 		{"PackPlatformFailure", spec.PlatformFailures(), values(oas.PackPlatformFailure("").AllValues())},
+		{"PackPlatformRefusal", spec.PlatformRefusals(), values(oas.PackPlatformRefusal("").AllValues())},
 		{"StandOrigin", strs(stands.Origins()), values(oas.StandOrigin("").AllValues())},
 		{"StandOpKind", strs(run.StandOpKinds()), values(oas.StandOpKind("").AllValues())},
 		{"StandState", strs(stands.States()), values(oas.StandState("").AllValues())},
@@ -78,6 +79,20 @@ func TestVocabulariesMatchTheContract(t *testing.T) {
 			}
 		})
 	}
+
+	// A stand the worker cannot bind comes with a reason of its own: the
+	// server names each, so that the contract lists it and the SPA words it.
+	t.Run("PackBindingRefusal", func(t *testing.T) {
+		t.Parallel()
+
+		named := set(errorReasons(t))
+
+		for _, reason := range spec.BindingRefusalReasons() {
+			if !named[reason] {
+				t.Errorf("the worker can refuse a binding with %q, which the server never names", reason)
+			}
+		}
+	})
 }
 
 func values[T ~string](in []T) []string {

@@ -35,6 +35,8 @@
   "tests.banking_serverless": "Банковские переводы на бессерверной YDB",
   "inputs.location_id": "Регион",
   "inputs.placement": "Размещение",
+  "inputs.placement.two-zones": "Две зоны",
+  "inputs.placement.three-zones": "Три зоны",
   "inputs.resource_preset_id": "Размер узла",
   "inputs.node_count": "Узлы",
   "inputs.storage_groups": "Группы хранения",

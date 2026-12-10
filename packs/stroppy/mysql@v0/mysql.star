@@ -797,9 +797,9 @@ def host_settings(where):
 
 def family_stand(i, env, workload, primary_count, maria, image, conf_text, init, maxscale_service = None):
     db = role("db", count = primary_count, size = machines.size(i, "db", "m"),
-              disks = [disk("data", gb = machines.disk_gb(i, "db", workload.data_gb), cls = "ssd", mount = "/data")])
+              disks = [disk("data", gb = machines.disk_gb(i, "db"), need = workload.data_gb, cls = "ssd", mount = "/data")])
     db_replica = role("db_replica", count = i.replicas, size = machines.size(i, "db_replica", "m"),
-                      disks = [disk("data", gb = machines.disk_gb(i, "db_replica", workload.data_gb), cls = "ssd", mount = "/data")])
+                      disks = [disk("data", gb = machines.disk_gb(i, "db_replica"), need = workload.data_gb, cls = "ssd", mount = "/data")])
     if i.replication in ["group", "galera"]:
         out, members, selectors = cluster_services(i, env, workload, db, db_replica, primary_count, maria, image, conf_text, init)
     else:

@@ -7,6 +7,8 @@
   "inputs.default_table_access_method": "OrioleDB as the default table access method",
   "inputs.init_sql": "Init SQL",
   "inputs.tuning": "Tuning",
+  "inputs.tuning.auto": "Automatic (the engine’s profile)",
+  "inputs.tuning.stock": "Stock (the server’s defaults)",
   "inputs.ubuntu_base": "Ubuntu image",
   "hints.ubuntu_base": "The -ubuntu flavour of the tag, with glibc locales, instead of Alpine."
 }

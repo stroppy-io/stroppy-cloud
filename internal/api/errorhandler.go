@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5/middleware"
-
 	"github.com/go-faster/jx"
 
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/provider"

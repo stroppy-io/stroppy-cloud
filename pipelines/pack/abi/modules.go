@@ -517,7 +517,11 @@ func Modules() []*Module {
 					Name: "disk", Module: ModStand,
 					Params: []Param{
 						req("key", typ.str, "Disk key; on a machine m.disk(key)."),
-						req("gb", Union(typ.num, fnT([]*Type{typ.i}, typ.num)), "Size in GB, or a function of the inputs."),
+						opt("gb", Union(typ.num, fnT([]*Type{typ.i}, typ.num)), "None",
+							"Size in GB, or a function of the inputs; None takes `need`."),
+						opt("need", Union(typ.num, fnT([]*Type{typ.i}, typ.num)), "None",
+							"What the workload takes: the size when `gb` is None, and the least size the disk may have — "+
+								"a smaller one refuses the launch on its input."),
 						opt("cls", typ.str, "None", "Provider disk class; the profile's default when None."),
 						opt("mount", typ.str, "None", "Mount point on the machine."),
 					},
@@ -1143,6 +1147,7 @@ func Modules() []*Module {
 					Params: []Param{
 						req("test", Ref(TTest), "The test."),
 						opt("inputs", Dict(typ.str, Any()), "{}", "Input overrides."),
+						opt("provider", typ.str, "\"yandex\"", "The cloud provider the stand's env names."),
 						KwParamsParam("roles", typ.str, typ.mach(), "Role key -> machine fixture."),
 					},
 				},
@@ -1161,7 +1166,8 @@ func Modules() []*Module {
 					Params: []Param{
 						req("test", Ref(TTest), "The test."),
 						req("st", Ref(TSt), "The bound stand."),
-						req("refusal", Ref(TRefusal), "The expected refusal."),
+						req("refusal", Union(Ref(TRefusal), typ.str),
+							"The expected refusal, or the key of the platform's own (a disk below its need)."),
 					},
 				},
 				{

@@ -127,7 +127,7 @@ def _stand(i, env, workload):
     # Round up after spreading the replicated copies across all nodes.
     data_gb = -(-(workload.data_gb * replicas) // i.nodes)
     db = role("db", count = i.nodes, size = machines.size(i, "db", "s"), mem = "highcpu",
-              disks = [disk("data", gb = machines.disk_gb(i, "db", data_gb), cls = "ssd", mount = "/data")])
+              disks = [disk("data", gb = machines.disk_gb(i, "db"), need = data_gb, cls = "ssd", mount = "/data")])
     nodes = service(
         "cockroach",
         on = db,

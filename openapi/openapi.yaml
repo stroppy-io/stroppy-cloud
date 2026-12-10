@@ -4858,6 +4858,9 @@ components:
                 type: object
                 additionalProperties:
                   type: string
+              platform:
+                $ref: '#/components/schemas/PackPlatformRefusal'
+                description: Set when the platform itself refused; `key` is then the same value.
         request_id:
           type: string
         validation:
@@ -5286,6 +5289,14 @@ components:
       - idempotency_key_required
       - pack_inputs_invalid
       - package_launch_refused
+      - pack_needs_disposable_machines
+      - pack_tls_needs_created_container
+      - pack_too_many_machines
+      - pack_stand_not_brought
+      - pack_stand_binding_unnamed
+      - pack_stand_binding_count
+      - pack_stand_binding_machine
+      - pack_stand_binding_labels
       - pack_binding_invalid
       - pack_start_refused
       - pack_external_secret_forbidden
@@ -6269,6 +6280,13 @@ components:
       - locale_invalid
       - locale_key_unused
       - tls_group_without_node
+    PackPlatformRefusal:
+      type: string
+      description: The key of a refusal the platform itself raises when it binds a stand (pipelines/spec.PlatformRefusals
+        equals this enum); a refusal of another key is the package's own, worded by its texts. The UI
+        shows its own text.
+      enum:
+      - disk_below_need
     PackVersionSummary:
       type: object
       required:
@@ -8941,6 +8959,9 @@ components:
             type: string
           description: What the refusal's declaration names; the package's text fills its placeholders
             with them.
+        platform:
+          $ref: '#/components/schemas/PackPlatformRefusal'
+          description: Set when the platform itself refused; the UI shows its own text.
     PackRenderRequest:
       type: object
       additionalProperties: false
@@ -9686,6 +9707,25 @@ components:
         refusal:
           type: string
           description: Machine-readable reason the cell cannot start.
+        refusals:
+          type: array
+          description: The refusals the package declared, with what they name; the console words them
+            from the test's own texts.
+          items:
+            type: object
+            required:
+            - key
+            properties:
+              key:
+                type: string
+              field:
+                type: string
+              params:
+                type: object
+                additionalProperties:
+                  type: string
+              platform:
+                $ref: '#/components/schemas/PackPlatformRefusal'
     PackMatrixRun:
       type: object
       required:

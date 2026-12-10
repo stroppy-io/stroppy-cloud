@@ -659,14 +659,14 @@ def stand(i, env, workload):
     longest = proxy_timeout(workload)
     engine = postgres_engine(i)
     db = role("db", count = 1, size = machines.size(i, "db", "m"), mem = "standard",
-              disks = [disk("data", gb = machines.disk_gb(i, "db", workload.data_gb), cls = "ssd", mount = "/data")])
+              disks = [disk("data", gb = machines.disk_gb(i, "db"), need = workload.data_gb, cls = "ssd", mount = "/data")])
     db_replica = role("db_replica", count = i.replicas, size = machines.size(i, "db_replica", "m"), mem = "standard",
-                      disks = [disk("data", gb = machines.disk_gb(i, "db_replica", workload.data_gb), cls = "ssd", mount = "/data")])
+                      disks = [disk("data", gb = machines.disk_gb(i, "db_replica"), need = workload.data_gb, cls = "ssd", mount = "/data")])
     out = [db, db_replica]
 
     if i.ha == "patroni":
         etcd_role = role("etcd", count = int(i.etcd_nodes), size = machines.size(i, "etcd", "m"), mem = "standard",
-                         disks = [disk("data", gb = machines.disk_gb(i, "etcd", 10), cls = "ssd", mount = "/data")])
+                         disks = [disk("data", gb = machines.disk_gb(i, "etcd"), need = 10, cls = "ssd", mount = "/data")])
         etcd_service = service(
             "etcd", on = etcd_role, image = etcd_image, ports = [etcd_client_port, etcd_peer_port],
             cmd = ["/usr/local/bin/etcd", "--config-file=" + etcd_conf],

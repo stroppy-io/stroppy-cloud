@@ -293,6 +293,18 @@ bound. Reference evaluation uses the default lineup.
 profile zones in machine order. Admission counts the same placement when
 allocating subnets; deployment callbacks read the allocated `machine.zone`.
 
+A role's disk is sized by the launch or by what the workload takes:
+`disk("data", gb = machines.disk_gb(i, "db"), need = workload.data_gb)` —
+`gb` is the launch's `<role>_disk_gb` or None, `need` a number or a function
+of the inputs. The need is the size when the launch gives none, and the
+least size the disk may have: a smaller one refuses the launch when the
+stand is bound, by the platform's own refusal `disk_below_need`
+(`need_gb`, `have_gb`), on the launch's `<role>_disk_gb`. The console
+words it in both languages; a package asserts it with
+`t.refused(test, st, "disk_below_need")`. A refusal the platform raised
+carries `platform` (the contract's `PackPlatformRefusal`); a package's own
+carries none and is worded by its texts.
+
 ## SSH between benchmark services
 
 Services with the same `ssh_group` use separate, randomly generated agent-local
@@ -1459,6 +1471,14 @@ characters and carries none of the launch's secret input values
 given. A stand that fails by a bug is refused the same way, told at its
 position without the call stack (`host.LoadError.Summary`); the stack
 stays in the diagnostic the editor and `stroppy-cloud pack test` show.
+
+A stand the launch's own options cannot bind — a kept, brought or reused
+stand where a service needs a disposable machine, a reused role for a
+member of the TLS group, more machines than the limit, a binding to an
+existing stand that does not fit the role — is refused by a reason of its
+own with what it names (`spec.BindingRefusalReasons`, mirrored by the
+contract's `ErrorReason` and worded by the SPA): the worker answers the
+reason beside the sentence, and the executor names each one.
 
 **Simulation and the end-to-end contour.** `internal/packrun/sim_test.go`
 runs the whole workflow on `pipeline/pkg/pipelinetest` with

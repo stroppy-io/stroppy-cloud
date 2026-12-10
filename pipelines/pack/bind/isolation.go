@@ -52,12 +52,14 @@ func CheckContainerRequirements(input *spec.PackRun, bound *Bound) error {
 
 func requireDisposable(bound *Bound, disposable bool, key string, selector *abi.Selector) error {
 	if !disposable {
-		return fmt.Errorf("%s: %w", key, ErrDedicatedContainer)
+		return refused(spec.BindContainersDisposable, map[string]string{paramKey: key},
+			fmt.Errorf("%s: %w", key, ErrDedicatedContainer))
 	}
 
 	for _, machine := range resolve(selector, bound) {
 		if machine.Brought != nil || machine.Reuse {
-			return fmt.Errorf("%s on %s: %w", key, machine.Name, ErrDedicatedContainer)
+			return refused(spec.BindContainersDisposable, map[string]string{paramKey: key, paramMachine: machine.Name},
+				fmt.Errorf("%s on %s: %w", key, machine.Name, ErrDedicatedContainer))
 		}
 	}
 
@@ -76,7 +78,8 @@ func requireCreated(bound *Bound, key string, selector *abi.Selector, member abi
 
 	for _, machine := range resolve(selector, bound) {
 		if machine.Reuse {
-			return fmt.Errorf("%s on %s: %w", key, machine.Name, ErrTLSContainer)
+			return refused(spec.BindTLSContainer, map[string]string{paramKey: key, paramMachine: machine.Name},
+				fmt.Errorf("%s on %s: %w", key, machine.Name, ErrTLSContainer))
 		}
 	}
 

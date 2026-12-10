@@ -4183,6 +4183,14 @@ const (
 	ErrorReasonIdempotencyKeyRequired              ErrorReason = "idempotency_key_required"
 	ErrorReasonPackInputsInvalid                   ErrorReason = "pack_inputs_invalid"
 	ErrorReasonPackageLaunchRefused                ErrorReason = "package_launch_refused"
+	ErrorReasonPackNeedsDisposableMachines         ErrorReason = "pack_needs_disposable_machines"
+	ErrorReasonPackTLSNeedsCreatedContainer        ErrorReason = "pack_tls_needs_created_container"
+	ErrorReasonPackTooManyMachines                 ErrorReason = "pack_too_many_machines"
+	ErrorReasonPackStandNotBrought                 ErrorReason = "pack_stand_not_brought"
+	ErrorReasonPackStandBindingUnnamed             ErrorReason = "pack_stand_binding_unnamed"
+	ErrorReasonPackStandBindingCount               ErrorReason = "pack_stand_binding_count"
+	ErrorReasonPackStandBindingMachine             ErrorReason = "pack_stand_binding_machine"
+	ErrorReasonPackStandBindingLabels              ErrorReason = "pack_stand_binding_labels"
 	ErrorReasonPackBindingInvalid                  ErrorReason = "pack_binding_invalid"
 	ErrorReasonPackStartRefused                    ErrorReason = "pack_start_refused"
 	ErrorReasonPackExternalSecretForbidden         ErrorReason = "pack_external_secret_forbidden"
@@ -4409,6 +4417,14 @@ func (ErrorReason) AllValues() []ErrorReason {
 		ErrorReasonIdempotencyKeyRequired,
 		ErrorReasonPackInputsInvalid,
 		ErrorReasonPackageLaunchRefused,
+		ErrorReasonPackNeedsDisposableMachines,
+		ErrorReasonPackTLSNeedsCreatedContainer,
+		ErrorReasonPackTooManyMachines,
+		ErrorReasonPackStandNotBrought,
+		ErrorReasonPackStandBindingUnnamed,
+		ErrorReasonPackStandBindingCount,
+		ErrorReasonPackStandBindingMachine,
+		ErrorReasonPackStandBindingLabels,
 		ErrorReasonPackBindingInvalid,
 		ErrorReasonPackStartRefused,
 		ErrorReasonPackExternalSecretForbidden,
@@ -4712,6 +4728,22 @@ func (s ErrorReason) MarshalText() ([]byte, error) {
 	case ErrorReasonPackInputsInvalid:
 		return []byte(s), nil
 	case ErrorReasonPackageLaunchRefused:
+		return []byte(s), nil
+	case ErrorReasonPackNeedsDisposableMachines:
+		return []byte(s), nil
+	case ErrorReasonPackTLSNeedsCreatedContainer:
+		return []byte(s), nil
+	case ErrorReasonPackTooManyMachines:
+		return []byte(s), nil
+	case ErrorReasonPackStandNotBrought:
+		return []byte(s), nil
+	case ErrorReasonPackStandBindingUnnamed:
+		return []byte(s), nil
+	case ErrorReasonPackStandBindingCount:
+		return []byte(s), nil
+	case ErrorReasonPackStandBindingMachine:
+		return []byte(s), nil
+	case ErrorReasonPackStandBindingLabels:
 		return []byte(s), nil
 	case ErrorReasonPackBindingInvalid:
 		return []byte(s), nil
@@ -5239,6 +5271,30 @@ func (s *ErrorReason) UnmarshalText(data []byte) error {
 		return nil
 	case ErrorReasonPackageLaunchRefused:
 		*s = ErrorReasonPackageLaunchRefused
+		return nil
+	case ErrorReasonPackNeedsDisposableMachines:
+		*s = ErrorReasonPackNeedsDisposableMachines
+		return nil
+	case ErrorReasonPackTLSNeedsCreatedContainer:
+		*s = ErrorReasonPackTLSNeedsCreatedContainer
+		return nil
+	case ErrorReasonPackTooManyMachines:
+		*s = ErrorReasonPackTooManyMachines
+		return nil
+	case ErrorReasonPackStandNotBrought:
+		*s = ErrorReasonPackStandNotBrought
+		return nil
+	case ErrorReasonPackStandBindingUnnamed:
+		*s = ErrorReasonPackStandBindingUnnamed
+		return nil
+	case ErrorReasonPackStandBindingCount:
+		*s = ErrorReasonPackStandBindingCount
+		return nil
+	case ErrorReasonPackStandBindingMachine:
+		*s = ErrorReasonPackStandBindingMachine
+		return nil
+	case ErrorReasonPackStandBindingLabels:
+		*s = ErrorReasonPackStandBindingLabels
 		return nil
 	case ErrorReasonPackBindingInvalid:
 		*s = ErrorReasonPackBindingInvalid
@@ -10854,6 +10910,52 @@ func (o OptPackMachineFacts) Or(d PackMachineFacts) PackMachineFacts {
 	return d
 }
 
+// NewOptPackMatrixCellRefusalsItemParams returns new OptPackMatrixCellRefusalsItemParams with value set to v.
+func NewOptPackMatrixCellRefusalsItemParams(v PackMatrixCellRefusalsItemParams) OptPackMatrixCellRefusalsItemParams {
+	return OptPackMatrixCellRefusalsItemParams{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptPackMatrixCellRefusalsItemParams is optional PackMatrixCellRefusalsItemParams.
+type OptPackMatrixCellRefusalsItemParams struct {
+	Value PackMatrixCellRefusalsItemParams
+	Set   bool
+}
+
+// IsSet returns true if OptPackMatrixCellRefusalsItemParams was set.
+func (o OptPackMatrixCellRefusalsItemParams) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptPackMatrixCellRefusalsItemParams) Reset() {
+	var v PackMatrixCellRefusalsItemParams
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptPackMatrixCellRefusalsItemParams) SetTo(v PackMatrixCellRefusalsItemParams) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptPackMatrixCellRefusalsItemParams) Get() (v PackMatrixCellRefusalsItemParams, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptPackMatrixCellRefusalsItemParams) Or(d PackMatrixCellRefusalsItemParams) PackMatrixCellRefusalsItemParams {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptPackMatrixLaunch returns new OptPackMatrixLaunch with value set to v.
 func NewOptPackMatrixLaunch(v PackMatrixLaunch) OptPackMatrixLaunch {
 	return OptPackMatrixLaunch{
@@ -11078,6 +11180,52 @@ func (o OptPackPlatformFailure) Get() (v PackPlatformFailure, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptPackPlatformFailure) Or(d PackPlatformFailure) PackPlatformFailure {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptPackPlatformRefusal returns new OptPackPlatformRefusal with value set to v.
+func NewOptPackPlatformRefusal(v PackPlatformRefusal) OptPackPlatformRefusal {
+	return OptPackPlatformRefusal{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptPackPlatformRefusal is optional PackPlatformRefusal.
+type OptPackPlatformRefusal struct {
+	Value PackPlatformRefusal
+	Set   bool
+}
+
+// IsSet returns true if OptPackPlatformRefusal was set.
+func (o OptPackPlatformRefusal) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptPackPlatformRefusal) Reset() {
+	var v PackPlatformRefusal
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptPackPlatformRefusal) SetTo(v PackPlatformRefusal) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptPackPlatformRefusal) Get() (v PackPlatformRefusal, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptPackPlatformRefusal) Or(d PackPlatformRefusal) PackPlatformRefusal {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -16890,6 +17038,9 @@ type PackMatrixCell struct {
 	RunID      OptUUID            `json:"run_id"`
 	// Machine-readable reason the cell cannot start.
 	Refusal OptString `json:"refusal"`
+	// The refusals the package declared, with what they name; the console words them from the test's own
+	// texts.
+	Refusals []PackMatrixCellRefusalsItem `json:"refusals"`
 }
 
 // GetIndex returns the value of Index.
@@ -16937,6 +17088,11 @@ func (s *PackMatrixCell) GetRefusal() OptString {
 	return s.Refusal
 }
 
+// GetRefusals returns the value of Refusals.
+func (s *PackMatrixCell) GetRefusals() []PackMatrixCellRefusalsItem {
+	return s.Refusals
+}
+
 // SetIndex sets the value of Index.
 func (s *PackMatrixCell) SetIndex(val int) {
 	s.Index = val
@@ -16982,12 +17138,75 @@ func (s *PackMatrixCell) SetRefusal(val OptString) {
 	s.Refusal = val
 }
 
+// SetRefusals sets the value of Refusals.
+func (s *PackMatrixCell) SetRefusals(val []PackMatrixCellRefusalsItem) {
+	s.Refusals = val
+}
+
 type PackMatrixCellInputs map[string]jx.Raw
 
 func (s *PackMatrixCellInputs) init() PackMatrixCellInputs {
 	m := *s
 	if m == nil {
 		m = map[string]jx.Raw{}
+		*s = m
+	}
+	return m
+}
+
+type PackMatrixCellRefusalsItem struct {
+	Key      string                              `json:"key"`
+	Field    OptString                           `json:"field"`
+	Params   OptPackMatrixCellRefusalsItemParams `json:"params"`
+	Platform OptPackPlatformRefusal              `json:"platform"`
+}
+
+// GetKey returns the value of Key.
+func (s *PackMatrixCellRefusalsItem) GetKey() string {
+	return s.Key
+}
+
+// GetField returns the value of Field.
+func (s *PackMatrixCellRefusalsItem) GetField() OptString {
+	return s.Field
+}
+
+// GetParams returns the value of Params.
+func (s *PackMatrixCellRefusalsItem) GetParams() OptPackMatrixCellRefusalsItemParams {
+	return s.Params
+}
+
+// GetPlatform returns the value of Platform.
+func (s *PackMatrixCellRefusalsItem) GetPlatform() OptPackPlatformRefusal {
+	return s.Platform
+}
+
+// SetKey sets the value of Key.
+func (s *PackMatrixCellRefusalsItem) SetKey(val string) {
+	s.Key = val
+}
+
+// SetField sets the value of Field.
+func (s *PackMatrixCellRefusalsItem) SetField(val OptString) {
+	s.Field = val
+}
+
+// SetParams sets the value of Params.
+func (s *PackMatrixCellRefusalsItem) SetParams(val OptPackMatrixCellRefusalsItemParams) {
+	s.Params = val
+}
+
+// SetPlatform sets the value of Platform.
+func (s *PackMatrixCellRefusalsItem) SetPlatform(val OptPackPlatformRefusal) {
+	s.Platform = val
+}
+
+type PackMatrixCellRefusalsItemParams map[string]string
+
+func (s *PackMatrixCellRefusalsItemParams) init() PackMatrixCellRefusalsItemParams {
+	m := *s
+	if m == nil {
+		m = map[string]string{}
 		*s = m
 	}
 	return m
@@ -17615,6 +17834,44 @@ func (s *PackPlatformFailure) UnmarshalText(data []byte) error {
 		return nil
 	case PackPlatformFailureRefused:
 		*s = PackPlatformFailureRefused
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The key of a refusal the platform itself raises when it binds a stand (pipelines/spec.
+// PlatformRefusals equals this enum); a refusal of another key is the package's own, worded by its
+// texts. The UI shows its own text.
+// Ref: #/components/schemas/PackPlatformRefusal
+type PackPlatformRefusal string
+
+const (
+	PackPlatformRefusalDiskBelowNeed PackPlatformRefusal = "disk_below_need"
+)
+
+// AllValues returns all PackPlatformRefusal values.
+func (PackPlatformRefusal) AllValues() []PackPlatformRefusal {
+	return []PackPlatformRefusal{
+		PackPlatformRefusalDiskBelowNeed,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s PackPlatformRefusal) MarshalText() ([]byte, error) {
+	switch s {
+	case PackPlatformRefusalDiskBelowNeed:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *PackPlatformRefusal) UnmarshalText(data []byte) error {
+	switch PackPlatformRefusal(data) {
+	case PackPlatformRefusalDiskBelowNeed:
+		*s = PackPlatformRefusalDiskBelowNeed
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -21184,6 +21441,8 @@ type PackRunTimelineRefusal struct {
 	Field OptString `json:"field"`
 	// What the refusal's declaration names; the package's text fills its placeholders with them.
 	Params OptPackRunTimelineRefusalParams `json:"params"`
+	// Set when the platform itself refused; the UI shows its own text.
+	Platform OptPackPlatformRefusal `json:"platform"`
 }
 
 // GetKey returns the value of Key.
@@ -21201,6 +21460,11 @@ func (s *PackRunTimelineRefusal) GetParams() OptPackRunTimelineRefusalParams {
 	return s.Params
 }
 
+// GetPlatform returns the value of Platform.
+func (s *PackRunTimelineRefusal) GetPlatform() OptPackPlatformRefusal {
+	return s.Platform
+}
+
 // SetKey sets the value of Key.
 func (s *PackRunTimelineRefusal) SetKey(val string) {
 	s.Key = val
@@ -21214,6 +21478,11 @@ func (s *PackRunTimelineRefusal) SetField(val OptString) {
 // SetParams sets the value of Params.
 func (s *PackRunTimelineRefusal) SetParams(val OptPackRunTimelineRefusalParams) {
 	s.Params = val
+}
+
+// SetPlatform sets the value of Platform.
+func (s *PackRunTimelineRefusal) SetPlatform(val OptPackPlatformRefusal) {
+	s.Platform = val
 }
 
 // What the refusal's declaration names; the package's text fills its placeholders with them.
@@ -22643,6 +22912,8 @@ type ProblemRefusalsItem struct {
 	Key    string                       `json:"key"`
 	Field  OptString                    `json:"field"`
 	Params OptProblemRefusalsItemParams `json:"params"`
+	// Set when the platform itself refused; `key` is then the same value.
+	Platform OptPackPlatformRefusal `json:"platform"`
 }
 
 // GetKey returns the value of Key.
@@ -22660,6 +22931,11 @@ func (s *ProblemRefusalsItem) GetParams() OptProblemRefusalsItemParams {
 	return s.Params
 }
 
+// GetPlatform returns the value of Platform.
+func (s *ProblemRefusalsItem) GetPlatform() OptPackPlatformRefusal {
+	return s.Platform
+}
+
 // SetKey sets the value of Key.
 func (s *ProblemRefusalsItem) SetKey(val string) {
 	s.Key = val
@@ -22673,6 +22949,11 @@ func (s *ProblemRefusalsItem) SetField(val OptString) {
 // SetParams sets the value of Params.
 func (s *ProblemRefusalsItem) SetParams(val OptProblemRefusalsItemParams) {
 	s.Params = val
+}
+
+// SetPlatform sets the value of Platform.
+func (s *ProblemRefusalsItem) SetPlatform(val OptPackPlatformRefusal) {
+	s.Platform = val
 }
 
 type ProblemRefusalsItemParams map[string]string

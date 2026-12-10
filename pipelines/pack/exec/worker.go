@@ -227,6 +227,12 @@ func preview(ctx context.Context, evaluator *host.Host, req Request) Response {
 			reason = "spec_mismatch"
 		}
 
+		// A stand the launch's own options cannot bind is told by its reason.
+		var refused *bind.BindingError
+		if errors.As(err, &refused) {
+			return Response{Refusal: reason, Error: err.Error(), BindReason: refused.Reason, BindParams: refused.Params}
+		}
+
 		return Response{Refusal: reason, Error: err.Error()}
 	}
 

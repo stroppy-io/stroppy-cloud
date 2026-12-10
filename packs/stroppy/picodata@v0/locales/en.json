@@ -30,6 +30,8 @@
   "inputs.tiers.replication_mode": "Replication",
   "inputs.tiers.wal_mode": "WAL mode",
   "inputs.tuning": "Tuning",
+  "inputs.tuning.auto": "Automatic (the engine’s profile)",
+  "inputs.tuning.stock": "Stock (the server’s defaults)",
   "inputs.version": "Picodata version",
   "refusals.memtx_too_small": "The workload's {need_gb} GB of data do not fit the {have_gb} GB of Picodata's memory engine of tier default: take a larger machine class or more instances",
   "rules.picodata_concurrency_since_26_1": "Picodata 25.3 has no concurrency limit",

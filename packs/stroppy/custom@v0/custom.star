@@ -61,7 +61,7 @@ sql_body     = input.text("sql_body", default = "SELECT 1")
 # -- The stand: the image on every db machine, its exporter next to it --
 def stand(i, env, workload):
     db = role("db", count = i.nodes, size = machines.size(i, "db", "m"), mem = "standard",
-              disks = [disk("data", gb = machines.disk_gb(i, "db", workload.data_gb), cls = "ssd", mount = "/data")])
+              disks = [disk("data", gb = machines.disk_gb(i, "db"), need = workload.data_gb, cls = "ssd", mount = "/data")])
     custom = service("custom", on = db, image = i.image, ports = [i.port],
                      env = json.decode(i.env), cmd = json.decode(i.cmd),
                      ready = i.healthcheck.split() if i.healthcheck else None,

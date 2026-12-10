@@ -10,7 +10,6 @@ import (
 	"fmt"
 	"maps"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 
@@ -411,15 +410,9 @@ func packRefused(refusals []spec.Refusal) error {
 	out := errs.Invalid("test refused the bound stand").Because("pack_start_refused")
 
 	for _, refusal := range refusals {
-		params := make(map[string]string)
-
-		for key, value := range refusal.Params {
-			if _, err := strconv.ParseInt(value, 10, 64); err == nil || value == "true" || value == "false" {
-				params[key] = value
-			}
-		}
-
-		out.Refusals = append(out.Refusals, errs.Refusal{Key: refusal.Key, Field: refusal.Field, Params: params})
+		out.Refusals = append(out.Refusals, errs.Refusal{
+			Key: refusal.Key, Field: refusal.Field, Params: errs.DisplayParams(refusal.Params), Platform: refusal.Platform,
+		})
 	}
 
 	return out

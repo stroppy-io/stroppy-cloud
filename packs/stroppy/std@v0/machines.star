@@ -16,15 +16,11 @@ def size(i, role, default):
     value = getattr(i, role + "_size", None)
     return default if value == None else value
 
-def disk_gb(i, role, default):
-    """The role's data disk: the launch's size in GB, else the engine's. A
-    size below the engine's — the one it derives from the data the workload
-    loads — fails the stand: the disk would fill up on the run."""
-    value = getattr(i, role + "_disk_gb", None)
-    if value == None:
-        return default
-    if value < default:
-        fail("Disk of role %s: the workload takes %d GB, the launch gives %d" % (role, default, value))
-    return value
+def disk_gb(i, role):
+    """The size the launch gives the role's data disk, in GB; None when it
+    gives none. The disk names what the workload takes as its `need`: the
+    size then, and the least one it may have — a smaller size the launch
+    gave refuses it on that input, in words."""
+    return getattr(i, role + "_disk_gb", None)
 
 machines = struct(inputs = inputs, size = size, disk_gb = disk_gb)

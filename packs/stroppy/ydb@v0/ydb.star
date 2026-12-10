@@ -1,5 +1,5 @@
 load("@stand", "disk", "host", "job", "link", "role", "service", "tls")
-load("@test", "input", "rule")
+load("@test", "input", "refusal", "refuse", "rule")
 load("stroppy/std@v0/haproxy.star", "tcp_config", "proxy_timeout")
 load("stroppy/std@v0/machines.star", "machines")
 
@@ -208,17 +208,23 @@ _rules = [
     rule("root.fault_tolerance != 'none' || root.storage_nodes == 1", "one_node_without_redundancy"),
 ]
 
+# mirror-3-dc spreads the storage over three physical zones of one region:
+# only Yandex Cloud has them.
+mirror_needs_yandex = refusal("mirror_needs_yandex")
+
+def _can_start(i, st, facts):
+    if i.fault_tolerance == "mirror-3-dc" and st.env.provider != "yandex":
+        refuse(mirror_needs_yandex)
+
 def _stand(i, env, workload):
     mirrored = i.fault_tolerance == "mirror-3-dc"
-    if mirrored and env.provider != "yandex":
-        fail("YDB mirror-3-dc requires three physical provider zones in Yandex Cloud")
     # Every file needs at least 80 GiB plus filesystem headroom on its disk.
     share = 3 if mirrored else (1.5 if i.fault_tolerance == "block-4-2" else 1)
     recommended = -(-(workload.data_gb * share) // i.storage_nodes)
     floor = 80 * i.pdisks_per_node + 20
     storage_gb = recommended if recommended > floor else floor
     db = role("db", count = i.storage_nodes, size = machines.size(i, "db", "s"), mem = "highcpu", zone_spread = 3 if mirrored else 1,
-              disks = [disk("data", gb = machines.disk_gb(i, "db", storage_gb), cls = "ssd", mount = "/data")])
+              disks = [disk("data", gb = machines.disk_gb(i, "db"), need = storage_gb, cls = "ssd", mount = "/data")])
     compute = role("db_compute", count = i.database_nodes, size = machines.size(i, "db_compute", "s"), mem = "highcpu", zone_spread = 3 if mirrored else 1, disks = [disk("data", gb = 20, cls = "ssd", mount = "/data")])
     image = _images[i.version]
     limits = {"memlock": -1, "nofile": 1048576} if i.tuning == "auto" else {}
@@ -287,6 +293,8 @@ ydb = struct(
     url = _url,
     driver = "ydb",
     rules = _rules,
+    can_start = _can_start,
+    refusals = [mirror_needs_yandex],
     # The stroppy container of a grpcs stand verifies the nodes with the run's CA.
     client_tls = lambda i: tls("ydb", _certs, user = "stroppy") if i.grpcs else None,
     client_options = lambda i: {"caCertFile": _certs + "/ca.crt"} if i.grpcs else {},

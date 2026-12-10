@@ -416,6 +416,17 @@ components:
         warnings: { type: array, items: { $ref: '#/components/schemas/PackCPUShortfall' } }
         run_id: { type: string, format: uuid }
         refusal: { type: string, description: Machine-readable reason the cell cannot start. }
+        refusals:
+          type: array
+          description: The refusals the package declared, with what they name; the console words them from the test's own texts.
+          items:
+            type: object
+            required: [key]
+            properties:
+              key: { type: string }
+              field: { type: string }
+              params: { type: object, additionalProperties: { type: string } }
+              platform: { $ref: '#/components/schemas/PackPlatformRefusal' }
     PackMatrixRun:
       type: object
       required: [id, matrix_id, name, cells, created_at]

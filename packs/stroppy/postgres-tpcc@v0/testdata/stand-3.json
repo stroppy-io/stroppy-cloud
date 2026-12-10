@@ -46,7 +46,8 @@
           "cls": "ssd",
           "gb": 3,
           "key": "data",
-          "mount": "/data"
+          "mount": "/data",
+          "need": 3
         }
       ],
       "generator": false,
@@ -68,7 +69,8 @@
           "cls": "ssd",
           "gb": 3,
           "key": "data",
-          "mount": "/data"
+          "mount": "/data",
+          "need": 3
         }
       ],
       "generator": false,

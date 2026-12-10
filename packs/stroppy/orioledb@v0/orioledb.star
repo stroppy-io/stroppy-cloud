@@ -189,9 +189,9 @@ def stand(i, env, workload):
     longest = proxy_timeout(workload)
     engine = orioledb_engine(i, workload)
     db = role("db", count = 1, size = machines.size(i, "db", "m"), mem = "standard",
-              disks = [disk("data", gb = machines.disk_gb(i, "db", workload.data_gb), cls = "ssd", mount = "/data")])
+              disks = [disk("data", gb = machines.disk_gb(i, "db"), need = workload.data_gb, cls = "ssd", mount = "/data")])
     db_replica = role("db_replica", count = i.replicas, size = machines.size(i, "db_replica", "m"), mem = "standard",
-                      disks = [disk("data", gb = machines.disk_gb(i, "db_replica", workload.data_gb), cls = "ssd", mount = "/data")])
+                      disks = [disk("data", gb = machines.disk_gb(i, "db_replica"), need = workload.data_gb, cls = "ssd", mount = "/data")])
     services, primary, replica = plain_services(i, workload, disk_type, db, db_replica, engine)
     out = [db, db_replica] + services
     if i.haproxy > 0:

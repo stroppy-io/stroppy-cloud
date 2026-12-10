@@ -382,6 +382,9 @@ type Refusal struct {
 	Key    string            `json:"key"`
 	Field  string            `json:"field,omitempty"`
 	Params map[string]string `json:"params,omitempty"`
+	// Platform names the platform's own refusal (PlatformRefusals): then Key
+	// is the same value and the SPA owns the text.
+	Platform string `json:"platform,omitempty"`
 }
 
 // Closure is a pinned closure with its content: what the registry stores by

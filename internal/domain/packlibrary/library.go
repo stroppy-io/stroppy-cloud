@@ -3,6 +3,7 @@ package packlibrary
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"maps"
 	"strings"
@@ -18,6 +19,7 @@ import (
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/run"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/tenant"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/bind"
+	"github.com/stroppy-io/stroppy-cloud/pipelines/spec"
 )
 
 // Entry is a tenant-scoped named definition. Runs never depend on its mutable copy.
@@ -57,6 +59,9 @@ type Cell struct {
 	Warnings      []bind.CPUShortfall `json:"warnings,omitempty"`
 	RunID         *uuid.UUID          `json:"run_id,omitempty"`
 	Refusal       string              `json:"refusal,omitempty"`
+	// Refusals are those the package declared, with what they name: the
+	// console words them from the test's own texts.
+	Refusals []spec.Refusal `json:"refusals,omitempty"`
 }
 
 // MatrixRun is a frozen matrix submission, not a second run queue.
@@ -328,12 +333,9 @@ func (s *Service) PreviewMatrix(ctx context.Context, actor auth.Actor, tenantID,
 			continue
 		}
 
-		refusal, fatal := cellRefusal(err)
-		if fatal != nil {
+		if fatal := refuseCell(cell, err); fatal != nil {
 			return nil, fatal
 		}
-
-		cell.Refusal = refusal
 	}
 
 	return cells, nil
@@ -366,8 +368,7 @@ func (s *Service) plan(ctx context.Context, matrix Matrix) ([]Cell, error) {
 
 		resolved, err := s.resolver.Resolve(ctx, matrix.TenantID, req.Test, req.Inputs)
 		if err != nil {
-			row.Refusal, err = cellRefusal(err)
-			if err != nil {
+			if err := refuseCell(&row, err); err != nil {
 				return nil, err
 			}
 		} else {
@@ -562,8 +563,7 @@ func (s *Service) launchCell(
 
 	launched, err := s.runs.LaunchPackWith(ctx, actor, submission.TenantID, cell.Request, opts, key)
 	if err != nil {
-		cell.Refusal, err = cellRefusal(err)
-		if err != nil {
+		if err := refuseCell(&cell, err); err != nil {
 			return Cell{}, err
 		}
 
@@ -575,15 +575,28 @@ func (s *Service) launchCell(
 	return cell, nil
 }
 
-func cellRefusal(err error) (string, error) {
+// refuseCell records on a cell why its launch is refused: the reason, and
+// the refusals the package declared with what they name. A failure the
+// launch cannot be blamed for — the platform's own — comes back instead.
+func refuseCell(cell *Cell, err error) error {
 	switch errs.CodeOf(err) {
 	case errs.CodeInvalid, errs.CodeValidation, errs.CodeConflict, errs.CodeNotFound, errs.CodeLimit:
-		if reason, _ := errs.ReasonOf(err); reason != "" {
-			return reason, nil
-		}
-
-		return string(errs.CodeOf(err)), nil
 	default:
-		return "", err
+		return err
 	}
+
+	if reason, _ := errs.ReasonOf(err); reason != "" {
+		cell.Refusal = reason
+	} else {
+		cell.Refusal = string(errs.CodeOf(err))
+	}
+
+	var coded *errs.Error
+	if errors.As(err, &coded) {
+		for _, refusal := range coded.Refusals {
+			cell.Refusals = append(cell.Refusals, spec.Refusal{Key: refusal.Key, Field: refusal.Field, Params: refusal.Params})
+		}
+	}
+
+	return nil
 }

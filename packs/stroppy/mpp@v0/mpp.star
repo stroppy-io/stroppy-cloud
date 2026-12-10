@@ -161,10 +161,10 @@ def _exporter_cmd(legacy):
 def _stand(i, workload, release):
     budget = workload.data_gb
     coordinator = role("coordinator", size = machines.size(i, "coordinator", "m"), disks = [
-        disk("data", gb = machines.disk_gb(i, "coordinator", _max(1, (budget + 49) // 50)), cls = "ssd", mount = "/data"),
+        disk("data", gb = machines.disk_gb(i, "coordinator"), need = _max(1, (budget + 49) // 50), cls = "ssd", mount = "/data"),
     ])
     db = role("db", count = i.segment_hosts, size = machines.size(i, "db", _size(i)), disks = [
-        disk("data", gb = machines.disk_gb(i, "db", _max(1, (budget + i.segment_hosts - 1) // i.segment_hosts)), cls = "ssd", mount = "/data"),
+        disk("data", gb = machines.disk_gb(i, "db"), need = _max(1, (budget + i.segment_hosts - 1) // i.segment_hosts), cls = "ssd", mount = "/data"),
     ])
     image = _registry + release.tag
     limits = {"nofile": 1048576} if i.tuning == "auto" else {}

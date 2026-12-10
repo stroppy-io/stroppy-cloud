@@ -65,13 +65,17 @@ type Request struct {
 
 // Response is the operation's answer.
 type Response struct {
-	OK         bool             `json:"ok"`
-	Error      string           `json:"error,omitempty"`
-	Eval       *host.EvalResult `json:"eval,omitempty"`
-	Test       *host.TestResult `json:"test,omitempty"`
-	Plan       *bind.Plan       `json:"plan,omitempty"`
-	Refusal    string           `json:"refusal,omitempty"`
-	Validation json.RawMessage  `json:"validation,omitempty"`
+	OK      bool             `json:"ok"`
+	Error   string           `json:"error,omitempty"`
+	Eval    *host.EvalResult `json:"eval,omitempty"`
+	Test    *host.TestResult `json:"test,omitempty"`
+	Plan    *bind.Plan       `json:"plan,omitempty"`
+	Refusal string           `json:"refusal,omitempty"`
+	// BindReason names why the launch's own options could not bind the
+	// stand (spec.BindingRefusalReasons); BindParams are what it names.
+	BindReason string            `json:"bind_reason,omitempty"`
+	BindParams map[string]string `json:"bind_params,omitempty"`
+	Validation json.RawMessage   `json:"validation,omitempty"`
 }
 
 // PoolConfig shapes the pool.

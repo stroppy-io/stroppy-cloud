@@ -196,6 +196,8 @@
   "inputs.sql_file": "Файл SQL",
   "inputs.streams": "Потоки запросов",
   "inputs.terminal_model": "Модель терминалов",
+  "inputs.terminal_model.stress": "Стресс",
+  "inputs.terminal_model.strict": "Строгая",
   "inputs.tx_isolation": "Уровень изоляции",
   "inputs.validate_force": "Проверять ответы на любом масштабе",
   "inputs.warehouse_start": "Первый склад",

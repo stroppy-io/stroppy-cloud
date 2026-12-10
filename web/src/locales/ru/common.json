@@ -425,7 +425,18 @@
       "query_value_invalid": "Фильтр называет от одного до пятидесяти коротких значений.",
       "query_window_invalid": "Окно — 7d, 30d, 90d, 1y или all.",
       "viewers_cannot_save_queries": "Наблюдатели не сохраняют запросы",
-      "package_launch_refused": "Пакет отказывает этому запуску: {{message}}"
+      "package_launch_refused": "Пакет отказывает этому запуску: {{message}}",
+      "pack_needs_disposable_machines": "Сервису {{key}} на {{machine}} нужна новая одноразовая машина: привилегии контейнера и синхронизация часов не работают на сохранённом, принесённом или переиспользуемом стенде",
+      "pack_tls_needs_created_container": "Сервис {{key}} на {{machine}} входит в TLS-группу запуска: ему нужен контейнер, который создаёт этот запуск, а не контейнер переиспользуемой роли",
+      "pack_too_many_machines": "Стенду нужно {{count}} машин, предел — {{max}}",
+      "pack_stand_not_brought": "Стенд {{stand}} не входит в число стендов, которые приносит запуск",
+      "pack_stand_binding_unnamed": "Стенд {{stand}} привязан по имени: назовите его машины или их метки",
+      "pack_stand_binding_count": "Для стенда {{stand}} названо {{named}} машин, а роль насчитывает {{count}}",
+      "pack_stand_binding_machine": "Машины {{machine}} нет на стенде {{stand}}",
+      "pack_stand_binding_labels": "На стенде {{stand}} {{found}} машин с такими метками, а роль насчитывает {{count}}"
+    },
+    "refusals": {
+      "disk_below_need": "Нагрузке нужно {{need_gb}} ГБ на этом диске, а запуск даёт {{have_gb}} ГБ: оставьте размер пустым или укажите больше"
     },
     "checks": {
       "choice_not_allowed": "Этот вариант здесь недоступен",

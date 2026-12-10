@@ -21,6 +21,7 @@ import (
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/builtins"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/ctx"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/decl"
+	"github.com/stroppy-io/stroppy-cloud/pipelines/spec"
 )
 
 // UpdateEnv rewrites golden files when set to a non-empty value.
@@ -42,6 +43,7 @@ var (
 	errGoldenNoRoot    = errors.New("t.golden: no package root")
 	errFormNotBuilt    = errors.New("form not built")
 	errWantMachine     = errors.New("want t.machine(...)")
+	errWantRefusal     = errors.New("want a refusal")
 	errDidNotRefuse    = errors.New("can_start did not refuse with")
 	errNoCanStart      = errors.New("declares no can_start")
 	errWantStand       = errors.New("want t.stand(...)")
@@ -115,11 +117,14 @@ func str(value starlark.Value) string {
 }
 
 // Bound is the payload of an st built by t.stand/t.bind: the stand, the
-// inputs it was built with and its plain form.
+// inputs it was built with, its plain form and the platform's refusals of
+// the launch, found where the interpreter finds them.
 type Bound struct {
 	Stand  *abi.Stand
 	Inputs map[string]starlark.Value
 	plain  map[string]any
+	// platform holds refusals the platform itself raised while binding.
+	platform []spec.Refusal
 }
 
 // Plain is the stand's golden form.
@@ -165,7 +170,13 @@ func bind(
 		return nil, err
 	}
 
-	bound := &Bound{Stand: stand, Inputs: inputs, plain: standJSON(stand, byRole)}
+	var platform []spec.Refusal
+
+	for _, role := range stand.Roles {
+		platform = append(platform, decl.DiskRefusals(thread, role, record)...)
+	}
+
+	bound := &Bound{Stand: stand, Inputs: inputs, plain: standJSON(stand, byRole), platform: platform}
 	value := builtins.NewObject(abi.TSt, "", decl.StandFields(stand, byRole, machines, env), nil, bound, abi.Position{})
 
 	return &boundResult{stand: value, bound: bound}, nil
@@ -261,7 +272,12 @@ func bindBuiltin(thread *starlark.Thread, args map[string]starlark.Value) (starl
 		roles[key] = machine
 	}
 
-	bound, err := bind(thread, test, dictOf(args["inputs"]), "yandex", roles)
+	provider := str(args["provider"])
+	if provider == "" {
+		provider = "yandex"
+	}
+
+	bound, err := bind(thread, test, dictOf(args["inputs"]), provider, roles)
 	if err != nil {
 		return nil, fmt.Errorf("t.bind: %w", err)
 	}
@@ -282,8 +298,14 @@ func dictOf(value starlark.Value) map[string]starlark.Value {
 	return out
 }
 
-// refusedBuiltin asserts can_start(i, st) refuses with the reason.
+// refusedBuiltin asserts a launch is refused: by can_start(i, st) with the
+// declared reason, or — a key for the reason — by the platform itself
+// while the stand was bound (a disk below its need).
 func refusedBuiltin(thread *starlark.Thread, args map[string]starlark.Value) (starlark.Value, error) {
+	if declared, _ := builtins.AsObject(args["refusal"], abi.TRefusal); declared == nil {
+		return refusedByPlatform(args)
+	}
+
 	test, stand, inputs, err := testStand(thread, args)
 	if err != nil {
 		return nil, err
@@ -313,6 +335,31 @@ func refusedBuiltin(thread *starlark.Thread, args map[string]starlark.Value) (st
 	}
 
 	return nil, fmt.Errorf("%w %q (refusals: %v)", errDidNotRefuse, want.Key(), got)
+}
+
+// refusedByPlatform asserts the platform refused the bound stand with the
+// key given for the reason.
+func refusedByPlatform(args map[string]starlark.Value) (starlark.Value, error) {
+	want := str(args["refusal"])
+	if want == "" {
+		return nil, fmt.Errorf("refusal: %w", errWantRefusal)
+	}
+
+	bound, err := builtins.PayloadAs[*Bound](args["st"])
+	if err != nil {
+		return nil, fmt.Errorf("st: got %s, %w", args["st"].Type(), errWantStand)
+	}
+
+	got := make([]string, 0, len(bound.platform))
+	for _, refusal := range bound.platform {
+		if refusal.Key == want {
+			return starlark.None, nil
+		}
+
+		got = append(got, refusal.Key)
+	}
+
+	return nil, fmt.Errorf("%w %q (the platform refused: %v)", errDidNotRefuse, want, got)
 }
 
 // testStand resolves the test and st arguments of t.refused into the

@@ -30,7 +30,14 @@ func TestContainerAccessRequiresDisposableMachines(t *testing.T) {
 	require.ErrorIs(t, CheckContainerRequirements(in, bound), ErrDedicatedContainer)
 	in.Keep = 0
 	machine.Brought = &spec.BroughtMachine{Name: "external-db"}
-	require.ErrorIs(t, CheckContainerRequirements(in, bound), ErrDedicatedContainer)
+	err := CheckContainerRequirements(in, bound)
+	require.ErrorIs(t, err, ErrDedicatedContainer)
+
+	// The launch is answered with the reason and what it names.
+	var refused *BindingError
+	require.ErrorAs(t, err, &refused)
+	require.Equal(t, spec.BindContainersDisposable, refused.Reason)
+	require.Equal(t, map[string]string{"key": "server", "machine": "db-1"}, refused.Params)
 }
 
 // A member of a run's TLS group gets certificates made for this run and
@@ -54,7 +61,13 @@ func TestTLSMembersNeedContainersThisRunCreates(t *testing.T) {
 	require.NoError(t, CheckContainerRequirements(in, bound))
 
 	machine.Reuse = true
-	require.ErrorIs(t, CheckContainerRequirements(in, bound), ErrTLSContainer)
+	err := CheckContainerRequirements(in, bound)
+	require.ErrorIs(t, err, ErrTLSContainer)
+
+	var refused *BindingError
+	require.ErrorAs(t, err, &refused)
+	require.Equal(t, spec.BindTLSContainer, refused.Reason)
+	require.Equal(t, map[string]string{"key": "server", "machine": "db-1"}, refused.Params)
 	machine.Brought = &spec.BroughtMachine{Name: "external-db"}
 	machine.Reuse = false
 	require.NoError(t, CheckContainerRequirements(in, bound))

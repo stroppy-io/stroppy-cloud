@@ -12,6 +12,7 @@ import (
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/check"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/host"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/version"
+	"github.com/stroppy-io/stroppy-cloud/pipelines/spec"
 )
 
 // The worker is this test binary re-executed (the standard helper-process
@@ -214,4 +215,51 @@ for i in range(200):
 	resp, err := p.Do(context.Background(), Request{Op: OpEvaluate, Closure: goodPackage(t), Package: pkg()})
 	require.NoError(t, err)
 	require.True(t, resp.OK, "%+v", resp)
+}
+
+// privilegedPackage declares a service that needs a disposable machine.
+func privilegedPackage(tb testing.TB) host.Closure {
+	tb.Helper()
+
+	c := host.Closure{}
+	v, _ := version.Parse("0.1.0")
+	m := pkg()
+	c.Put(m, v, map[string]host.File{
+		"pack.star": f(tb, "pack.star", packSrc),
+		"x.star": f(tb, "x.star", `
+warehouses = input.int("warehouses", min = 1, default = 10)
+s_run = step("run")
+tps = measure("tps", unit = "reqps", better = "higher")
+def stand(i, env):
+    db = role("db", count = 1)
+    svc = service("loader", on = db.first(), image = "img:1", ready = ["ok"], ulimits = {"memlock": -1})
+    return [db, svc]
+def run(ctx, i, st):
+    ctx.sleep(seconds(0), step = s_run)
+x = test("x", inputs = [warehouses], stand = stand, steps = [s_run], measures = [tps], run = run)
+`),
+		"locales/en.json": f(tb, "locales/en.json", `{"tests.x": "x", "inputs.warehouses": "w", "steps.run": "r", "measures.tps": "t"}`),
+		"locales/ru.json": f(tb, "locales/ru.json", `{"tests.x": "x", "inputs.warehouses": "w", "steps.run": "r", "measures.tps": "t"}`),
+	})
+
+	return c
+}
+
+// A stand the launch's own options cannot bind is answered with the reason
+// and what it names, beside the sentence: the server words the reason.
+func TestPreviewTellsWhyTheStandCannotBind(t *testing.T) {
+	t.Parallel()
+
+	run := &spec.PackRun{
+		Provider: spec.Provider{Kind: spec.ProviderYandex},
+		Test:     "stroppy/x@v0/0.1.0/x", Inputs: map[string]any{"warehouses": 10},
+		Lineup: spec.DefaultLineup(), Limits: spec.PackLimits{MaxMachines: 4},
+		Keep: spec.Duration(time.Minute),
+	}
+	resp := preview(context.Background(), host.New(nil, host.DefaultLimits(), nil),
+		Request{Closure: privilegedPackage(t), Package: pkg(), Run: run, Limits: host.DefaultLimits()})
+	require.Equal(t, "pack_binding_invalid", resp.Refusal)
+	require.Equal(t, spec.BindContainersDisposable, resp.BindReason)
+	require.Equal(t, map[string]string{"key": "loader"}, resp.BindParams)
+	require.Contains(t, resp.Error, "disposable machine")
 }

@@ -425,7 +425,18 @@
       "query_value_invalid": "A filter names between one and fifty short values.",
       "query_window_invalid": "The window is 7d, 30d, 90d, 1y or all.",
       "viewers_cannot_save_queries": "Viewers cannot save queries",
-      "package_launch_refused": "The package refuses this launch: {{message}}"
+      "package_launch_refused": "The package refuses this launch: {{message}}",
+      "pack_needs_disposable_machines": "The service {{key}} on {{machine}} needs a new disposable machine: container privileges and clock sync do not work on a kept, brought or reused stand",
+      "pack_tls_needs_created_container": "The service {{key}} on {{machine}} is in the run's TLS group: it needs a container this run creates, not one of a reused role",
+      "pack_too_many_machines": "The stand needs {{count}} machines, the limit is {{max}}",
+      "pack_stand_not_brought": "Stand {{stand}} is not among the stands the run brings",
+      "pack_stand_binding_unnamed": "Stand {{stand}} is bound by name: name its machines or their labels",
+      "pack_stand_binding_count": "Stand {{stand}} names {{named}} machines for the role, which counts {{count}}",
+      "pack_stand_binding_machine": "Machine {{machine}} is not on stand {{stand}}",
+      "pack_stand_binding_labels": "Stand {{stand}} has {{found}} machines with these labels, the role counts {{count}}"
+    },
+    "refusals": {
+      "disk_below_need": "The workload takes {{need_gb}} GB on this disk, the launch gives {{have_gb}} GB: leave the size empty or give more"
     },
     "checks": {
       "choice_not_allowed": "This option is not available here",

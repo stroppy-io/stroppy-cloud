@@ -4,6 +4,8 @@
   "inputs.haproxy": "Число узлов HAProxy",
   "inputs.init_sql": "SQL для инициализации",
   "inputs.tuning": "Настройки производительности",
+  "inputs.tuning.auto": "Автоматически (профиль движка)",
+  "inputs.tuning.stock": "Стандартно (настройки сервера)",
   "roles.db": "Узлы CockroachDB",
   "roles.proxy": "Узлы прокси",
   "services.cockroach": "CockroachDB",

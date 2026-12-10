@@ -140,8 +140,10 @@ func planOf(bound *Bound, created []spec.Machine, refusals []spec.Refusal, ms in
 }
 
 func Refusals(thread *starlark.Thread, test *abi.Test, bound *Bound) ([]spec.Refusal, error) {
+	// The platform's come first: they were found before any was declared.
+	out := append([]spec.Refusal{}, bound.Refusals...)
 	if test.CanStart == nil {
-		return nil, nil
+		return out, nil
 	}
 
 	var refusals []decl.Refusal
@@ -153,7 +155,6 @@ func Refusals(thread *starlark.Thread, test *abi.Test, bound *Bound) ([]spec.Ref
 		return nil, fmt.Errorf("can_start: %w", err)
 	}
 
-	out := make([]spec.Refusal, 0, len(refusals))
 	for _, refusal := range refusals {
 		row := spec.Refusal{Key: refusal.Decl.Key, Params: refusal.Params}
 		if refusal.Decl.Field != nil {

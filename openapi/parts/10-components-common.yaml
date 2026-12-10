@@ -108,6 +108,9 @@ components:
               key: { type: string }
               field: { type: string }
               params: { type: object, additionalProperties: { type: string } }
+              platform:
+                $ref: '#/components/schemas/PackPlatformRefusal'
+                description: Set when the platform itself refused; `key` is then the same value.
         request_id: { type: string }
         validation:
           $ref: '#/components/schemas/ValidationResult'

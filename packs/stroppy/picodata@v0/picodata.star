@@ -280,7 +280,7 @@ def _stand(i, env, workload):
     motion = _motion_rows(i, env, size, per_machine, machines_n, total, workload) if i.sql_motion_row_max == 0 and i.tuning == "auto" else 0
 
     db = role("db", count = machines_n, size = size,
-              disks = [disk("data", gb = machines.disk_gb(i, "db", workload.data_gb), cls = "ssd", mount = "/data")])
+              disks = [disk("data", gb = machines.disk_gb(i, "db"), need = workload.data_gb, cls = "ssd", mount = "/data")])
     image = _images[i.version]
     # The instances, dealt out over the machines as the old compiler did:
     # instance n on machine n mod machines, in slot n div machines.

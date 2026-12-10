@@ -17,6 +17,7 @@ import (
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/run"
 	"github.com/stroppy-io/stroppy-cloud/internal/oas"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/bind"
+	"github.com/stroppy-io/stroppy-cloud/pipelines/spec"
 )
 
 const packPageSize = 25
@@ -437,6 +438,7 @@ type matrixCellPayload struct {
 	Warnings      []bind.CPUShortfall `json:"warnings,omitempty"`
 	RunID         *uuid.UUID          `json:"run_id,omitempty"`
 	Refusal       string              `json:"refusal,omitempty"`
+	Refusals      []spec.Refusal      `json:"refusals,omitempty"`
 }
 
 func cellsOf(cells []packlibrary.Cell) []matrixCellPayload {
@@ -452,7 +454,7 @@ func cellsOf(cells []packlibrary.Cell) []matrixCellPayload {
 		out = append(out, matrixCellPayload{
 			Index: cell.Index, PresetID: cell.PresetID, Inputs: inputs, Test: cell.Pin,
 			ClosureSHA256: cell.ClosureSHA256, ExpectedMS: cell.ExpectedMS, Warnings: cell.Warnings,
-			RunID: cell.RunID, Refusal: cell.Refusal,
+			RunID: cell.RunID, Refusal: cell.Refusal, Refusals: cell.Refusals,
 		})
 	}
 

@@ -270,6 +270,14 @@ components:
         - locale_invalid
         - locale_key_unused
         - tls_group_without_node
+    PackPlatformRefusal:
+      type: string
+      description: >-
+        The key of a refusal the platform itself raises when it binds a stand (pipelines/spec.PlatformRefusals
+        equals this enum); a refusal of another key is the package's own, worded by its texts. The UI shows its
+        own text.
+      enum:
+        - disk_below_need
     PackVersionSummary:
       type: object
       required: [version, prerelease, yanked, created_at]

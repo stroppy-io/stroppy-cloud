@@ -11,6 +11,7 @@ import (
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/errs"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/bind"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/exec"
+	"github.com/stroppy-io/stroppy-cloud/pipelines/spec"
 )
 
 // A worker's answer to a launch preview is a plan or a refusal, and each
@@ -48,6 +49,30 @@ func TestPreviewRefusalIsTheProblem(t *testing.T) {
 			reason: "pack_inputs_invalid", detail: "package inputs are invalid", validation: true,
 		},
 		{name: "the address names no test", answer: &exec.Response{Refusal: "test_address"}, reason: "test_address", detail: "invalid test address"},
+		{
+			name: "the launch keeps a stand the service cannot run on",
+			answer: &exec.Response{
+				Refusal: "pack_binding_invalid", Error: "server on db-1: container privileges and clock sync require a new disposable machine",
+				BindReason: spec.BindContainersDisposable, BindParams: map[string]string{"key": "server", "machine": "db-1"},
+			},
+			reason: spec.BindContainersDisposable,
+			detail: "server on db-1: container privileges and clock sync require a new disposable machine",
+			params: map[string]string{"key": "server", "machine": "db-1"},
+		},
+		{
+			name: "the launch binds a stand it does not bring",
+			answer: &exec.Response{
+				Refusal: "pack_binding_invalid", Error: "an existing stand: stand \"lab\" is not one the run brings",
+				BindReason: spec.BindStandNotBrought, BindParams: map[string]string{"stand": "lab"},
+			},
+			reason: spec.BindStandNotBrought,
+			detail: `an existing stand: stand "lab" is not one the run brings`,
+			params: map[string]string{"stand": "lab"},
+		},
+		{
+			name: "a binding reason the server does not know", broken: true,
+			answer: &exec.Response{Refusal: "pack_binding_invalid", BindReason: "later", BindParams: map[string]string{}},
+		},
 		{
 			name: "the stand binds to nothing", answer: &exec.Response{Refusal: "pack_binding_invalid", Error: "no machine of role db"},
 			reason: "pack_binding_invalid", detail: "no machine of role db", params: map[string]string{"message": "no machine of role db"},

@@ -35,6 +35,8 @@
   "tests.banking_serverless": "Banking transfers on serverless YDB",
   "inputs.location_id": "Region",
   "inputs.placement": "Placement",
+  "inputs.placement.two-zones": "Two zones",
+  "inputs.placement.three-zones": "Three zones",
   "inputs.resource_preset_id": "Node size",
   "inputs.node_count": "Nodes",
   "inputs.storage_groups": "Storage groups",

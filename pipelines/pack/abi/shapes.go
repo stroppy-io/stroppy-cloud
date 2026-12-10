@@ -455,8 +455,12 @@ func (t TLS) IsZero() bool { return t.Group == "" }
 
 // DiskDecl is a disk of a role.
 type DiskDecl struct {
-	Key   string
-	GB    starlark.Value // number or function of i
+	Key string
+	GB  starlark.Value // number or function of i: the size; takes Need when the launch gives none
+	// Need is what the workload takes, number or function of i: the least
+	// size the disk may have — a smaller GB refuses the launch — and its
+	// size when GB is None. None: no least size.
+	Need  starlark.Value
 	Cls   string
 	Mount string
 }

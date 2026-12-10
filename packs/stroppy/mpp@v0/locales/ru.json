@@ -5,5 +5,7 @@
   "inputs.segment_hosts": "Хосты сегментов",
   "inputs.segments_per_host": "Сегментов на хост",
   "inputs.tuning": "Настройка производительности",
+  "inputs.tuning.auto": "Автоматически (профиль движка)",
+  "inputs.tuning.stock": "Стандартно (настройки сервера)",
   "inputs.version": "Версия"
 }

@@ -46,6 +46,20 @@ func TestTimelineKeepsDeclaredParamsOnly(t *testing.T) {
 		require.Nil(t, page.Failure)
 	})
 
+	t.Run("the platform's own refusal", func(t *testing.T) {
+		t.Parallel()
+
+		page := timelineOf(&spec.PackResult{Refusal: &spec.Refusal{
+			Key: spec.RefusalDiskBelowNeed, Platform: spec.RefusalDiskBelowNeed, Field: "db_disk_gb",
+			Params: map[string]string{"need_gb": "30", "have_gb": "20"},
+		}}, test, nil)
+
+		require.Equal(t, &Refusal{
+			Key: spec.RefusalDiskBelowNeed, Platform: spec.RefusalDiskBelowNeed, Field: "db_disk_gb",
+			Params: map[string]string{"need_gb": "30", "have_gb": "20"},
+		}, page.Refusal)
+	})
+
 	t.Run("a refusal inside a failure", func(t *testing.T) {
 		t.Parallel()
 

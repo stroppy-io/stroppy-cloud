@@ -8041,6 +8041,22 @@ func (s *ErrorReason) Decode(d *jx.Decoder) error {
 		*s = ErrorReasonPackInputsInvalid
 	case ErrorReasonPackageLaunchRefused:
 		*s = ErrorReasonPackageLaunchRefused
+	case ErrorReasonPackNeedsDisposableMachines:
+		*s = ErrorReasonPackNeedsDisposableMachines
+	case ErrorReasonPackTLSNeedsCreatedContainer:
+		*s = ErrorReasonPackTLSNeedsCreatedContainer
+	case ErrorReasonPackTooManyMachines:
+		*s = ErrorReasonPackTooManyMachines
+	case ErrorReasonPackStandNotBrought:
+		*s = ErrorReasonPackStandNotBrought
+	case ErrorReasonPackStandBindingUnnamed:
+		*s = ErrorReasonPackStandBindingUnnamed
+	case ErrorReasonPackStandBindingCount:
+		*s = ErrorReasonPackStandBindingCount
+	case ErrorReasonPackStandBindingMachine:
+		*s = ErrorReasonPackStandBindingMachine
+	case ErrorReasonPackStandBindingLabels:
+		*s = ErrorReasonPackStandBindingLabels
 	case ErrorReasonPackBindingInvalid:
 		*s = ErrorReasonPackBindingInvalid
 	case ErrorReasonPackStartRefused:
@@ -16777,6 +16793,40 @@ func (s *OptPackMachineFacts) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
+// Encode encodes PackMatrixCellRefusalsItemParams as json.
+func (o OptPackMatrixCellRefusalsItemParams) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	o.Value.Encode(e)
+}
+
+// Decode decodes PackMatrixCellRefusalsItemParams from json.
+func (o *OptPackMatrixCellRefusalsItemParams) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptPackMatrixCellRefusalsItemParams to nil")
+	}
+	o.Set = true
+	o.Value = make(PackMatrixCellRefusalsItemParams)
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptPackMatrixCellRefusalsItemParams) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptPackMatrixCellRefusalsItemParams) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode encodes PackMatrixLaunch as json.
 func (o OptPackMatrixLaunch) Encode(e *jx.Encoder) {
 	if !o.Set {
@@ -16941,6 +16991,39 @@ func (s OptPackPlatformFailure) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *OptPackPlatformFailure) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes PackPlatformRefusal as json.
+func (o OptPackPlatformRefusal) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	e.Str(string(o.Value))
+}
+
+// Decode decodes PackPlatformRefusal from json.
+func (o *OptPackPlatformRefusal) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptPackPlatformRefusal to nil")
+	}
+	o.Set = true
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptPackPlatformRefusal) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptPackPlatformRefusal) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -24047,9 +24130,19 @@ func (s *PackMatrixCell) encodeFields(e *jx.Encoder) {
 			s.Refusal.Encode(e)
 		}
 	}
+	{
+		if s.Refusals != nil {
+			e.FieldStart("refusals")
+			e.ArrStart()
+			for _, elem := range s.Refusals {
+				elem.Encode(e)
+			}
+			e.ArrEnd()
+		}
+	}
 }
 
-var jsonFieldsNameOfPackMatrixCell = [9]string{
+var jsonFieldsNameOfPackMatrixCell = [10]string{
 	0: "index",
 	1: "preset_id",
 	2: "inputs",
@@ -24059,6 +24152,7 @@ var jsonFieldsNameOfPackMatrixCell = [9]string{
 	6: "warnings",
 	7: "run_id",
 	8: "refusal",
+	9: "refusals",
 }
 
 // Decode decodes PackMatrixCell from json.
@@ -24171,6 +24265,23 @@ func (s *PackMatrixCell) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"refusal\"")
 			}
+		case "refusals":
+			if err := func() error {
+				s.Refusals = make([]PackMatrixCellRefusalsItem, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem PackMatrixCellRefusalsItem
+					if err := elem.Decode(d); err != nil {
+						return err
+					}
+					s.Refusals = append(s.Refusals, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"refusals\"")
+			}
 		default:
 			return d.Skip()
 		}
@@ -24282,6 +24393,209 @@ func (s PackMatrixCellInputs) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *PackMatrixCellInputs) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *PackMatrixCellRefusalsItem) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *PackMatrixCellRefusalsItem) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("key")
+		e.Str(s.Key)
+	}
+	{
+		if s.Field.Set {
+			e.FieldStart("field")
+			s.Field.Encode(e)
+		}
+	}
+	{
+		if s.Params.Set {
+			e.FieldStart("params")
+			s.Params.Encode(e)
+		}
+	}
+	{
+		if s.Platform.Set {
+			e.FieldStart("platform")
+			s.Platform.Encode(e)
+		}
+	}
+}
+
+var jsonFieldsNameOfPackMatrixCellRefusalsItem = [4]string{
+	0: "key",
+	1: "field",
+	2: "params",
+	3: "platform",
+}
+
+// Decode decodes PackMatrixCellRefusalsItem from json.
+func (s *PackMatrixCellRefusalsItem) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode PackMatrixCellRefusalsItem to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "key":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Str()
+				s.Key = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"key\"")
+			}
+		case "field":
+			if err := func() error {
+				s.Field.Reset()
+				if err := s.Field.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"field\"")
+			}
+		case "params":
+			if err := func() error {
+				s.Params.Reset()
+				if err := s.Params.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"params\"")
+			}
+		case "platform":
+			if err := func() error {
+				s.Platform.Reset()
+				if err := s.Platform.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"platform\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode PackMatrixCellRefusalsItem")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000001,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfPackMatrixCellRefusalsItem) {
+					name = jsonFieldsNameOfPackMatrixCellRefusalsItem[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *PackMatrixCellRefusalsItem) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *PackMatrixCellRefusalsItem) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s PackMatrixCellRefusalsItemParams) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields implements json.Marshaler.
+func (s PackMatrixCellRefusalsItemParams) encodeFields(e *jx.Encoder) {
+	for k, elem := range s {
+		e.FieldStart(k)
+
+		e.Str(elem)
+	}
+}
+
+// Decode decodes PackMatrixCellRefusalsItemParams from json.
+func (s *PackMatrixCellRefusalsItemParams) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode PackMatrixCellRefusalsItemParams to nil")
+	}
+	m := s.init()
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		var elem string
+		if err := func() error {
+			v, err := d.Str()
+			elem = string(v)
+			if err != nil {
+				return err
+			}
+			return nil
+		}(); err != nil {
+			return errors.Wrapf(err, "decode field %q", k)
+		}
+		m[string(k)] = elem
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode PackMatrixCellRefusalsItemParams")
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s PackMatrixCellRefusalsItemParams) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *PackMatrixCellRefusalsItemParams) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -25789,6 +26103,44 @@ func (s PackPlatformFailure) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *PackPlatformFailure) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes PackPlatformRefusal as json.
+func (s PackPlatformRefusal) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes PackPlatformRefusal from json.
+func (s *PackPlatformRefusal) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode PackPlatformRefusal to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch PackPlatformRefusal(v) {
+	case PackPlatformRefusalDiskBelowNeed:
+		*s = PackPlatformRefusalDiskBelowNeed
+	default:
+		*s = PackPlatformRefusal(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s PackPlatformRefusal) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *PackPlatformRefusal) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -34978,12 +35330,19 @@ func (s *PackRunTimelineRefusal) encodeFields(e *jx.Encoder) {
 			s.Params.Encode(e)
 		}
 	}
+	{
+		if s.Platform.Set {
+			e.FieldStart("platform")
+			s.Platform.Encode(e)
+		}
+	}
 }
 
-var jsonFieldsNameOfPackRunTimelineRefusal = [3]string{
+var jsonFieldsNameOfPackRunTimelineRefusal = [4]string{
 	0: "key",
 	1: "field",
 	2: "params",
+	3: "platform",
 }
 
 // Decode decodes PackRunTimelineRefusal from json.
@@ -35026,6 +35385,16 @@ func (s *PackRunTimelineRefusal) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"params\"")
+			}
+		case "platform":
+			if err := func() error {
+				s.Platform.Reset()
+				if err := s.Platform.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"platform\"")
 			}
 		default:
 			return d.Skip()
@@ -39289,12 +39658,19 @@ func (s *ProblemRefusalsItem) encodeFields(e *jx.Encoder) {
 			s.Params.Encode(e)
 		}
 	}
+	{
+		if s.Platform.Set {
+			e.FieldStart("platform")
+			s.Platform.Encode(e)
+		}
+	}
 }
 
-var jsonFieldsNameOfProblemRefusalsItem = [3]string{
+var jsonFieldsNameOfProblemRefusalsItem = [4]string{
 	0: "key",
 	1: "field",
 	2: "params",
+	3: "platform",
 }
 
 // Decode decodes ProblemRefusalsItem from json.
@@ -39337,6 +39713,16 @@ func (s *ProblemRefusalsItem) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"params\"")
+			}
+		case "platform":
+			if err := func() error {
+				s.Platform.Reset()
+				if err := s.Platform.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"platform\"")
 			}
 		default:
 			return d.Skip()

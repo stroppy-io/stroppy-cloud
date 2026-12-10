@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strconv"
 	"strings"
 
 	"go.starlark.net/starlark"
@@ -74,6 +75,9 @@ type Bound struct {
 	// role's class. Reuse the services the run attaches to instead of starting.
 	Warnings []CPUShortfall
 	Reuse    []Reuse
+	// Refusals are the platform's, found while binding: a disk the launch
+	// sized below what the workload takes.
+	Refusals []spec.Refusal
 }
 
 // ErrSpecMismatch is a reuse whose service differs from what the stand
@@ -129,11 +133,12 @@ func Bind(
 			return nil, fmt.Errorf("stand: role %q: %w", role.Key, err)
 		}
 
-		machines, err := bindRole(thread, role, inputs, lineup, brought, bindingOf.Reuse)
+		machines, refusals, err := bindRole(thread, role, inputs, lineup, brought, bindingOf.Reuse)
 		if err != nil {
 			return nil, fmt.Errorf("stand: %w", err)
 		}
 
+		bound.Refusals = append(bound.Refusals, refusals...)
 		bound.Roles[role.Key] = machines
 		bound.All = append(bound.All, machines...)
 
@@ -147,7 +152,9 @@ func Bind(
 	}
 
 	if len(bound.All) > maxMachines {
-		return nil, fmt.Errorf("%w: %d over %d", ErrTooManyMachines, len(bound.All), maxMachines)
+		return nil, refused(spec.BindTooManyMachines,
+			map[string]string{paramCount: strconv.Itoa(len(bound.All)), paramMax: strconv.Itoa(maxMachines)},
+			fmt.Errorf("%w: %d over %d", ErrTooManyMachines, len(bound.All), maxMachines))
 	}
 
 	if err := checkStandMounts(stand, bound); err != nil {
@@ -177,11 +184,13 @@ func bring(
 
 	stand, found := stands[binding.Stand]
 	if !found {
-		return nil, fmt.Errorf("%w: stand %q is not one the run brings", ErrStandNotBound, binding.Stand)
+		return nil, refused(spec.BindStandNotBrought, map[string]string{paramStand: binding.Stand},
+			fmt.Errorf("%w: stand %q is not one the run brings", ErrStandNotBound, binding.Stand))
 	}
 
 	if len(binding.Machines) == 0 && len(binding.Select) == 0 {
-		return nil, fmt.Errorf("%w: stand %q: name machines or labels", ErrStandNotBound, binding.Stand)
+		return nil, refused(spec.BindStandUnnamed, map[string]string{paramStand: binding.Stand},
+			fmt.Errorf("%w: stand %q: name machines or labels", ErrStandNotBound, binding.Stand))
 	}
 
 	count, err := decl.RoleCount(thread, role, inputs)
@@ -191,8 +200,12 @@ func bring(
 
 	if len(binding.Machines) > 0 {
 		if len(binding.Machines) != count {
-			return nil, fmt.Errorf("%w: stand %q: %d machines named, the role counts %d",
-				ErrStandNotBound, binding.Stand, len(binding.Machines), count)
+			return nil, refused(spec.BindStandCount,
+				map[string]string{
+					paramStand: binding.Stand, paramNamed: strconv.Itoa(len(binding.Machines)), paramCount: strconv.Itoa(count),
+				},
+				fmt.Errorf("%w: stand %q: %d machines named, the role counts %d",
+					ErrStandNotBound, binding.Stand, len(binding.Machines), count))
 		}
 
 		machines := make([]spec.BroughtMachine, 0, count)
@@ -200,7 +213,9 @@ func bring(
 		for _, name := range binding.Machines {
 			machine, onStand := stand.Machine(name)
 			if !onStand {
-				return nil, fmt.Errorf("%w: machine %q is not on stand %q", ErrStandNotBound, name, binding.Stand)
+				return nil, refused(spec.BindStandMachine,
+					map[string]string{paramStand: binding.Stand, paramMachine: name},
+					fmt.Errorf("%w: machine %q is not on stand %q", ErrStandNotBound, name, binding.Stand))
 			}
 
 			machines = append(machines, machine)
@@ -219,8 +234,12 @@ func bring(
 	slices.SortFunc(matching, func(a, b spec.BroughtMachine) int { return strings.Compare(a.Name, b.Name) })
 
 	if len(matching) < count {
-		return nil, fmt.Errorf("%w: stand %q has %d machines matching %v, the role counts %d",
-			ErrStandNotBound, binding.Stand, len(matching), binding.Select, count)
+		return nil, refused(spec.BindStandLabels,
+			map[string]string{
+				paramStand: binding.Stand, paramFound: strconv.Itoa(len(matching)), paramCount: strconv.Itoa(count),
+			},
+			fmt.Errorf("%w: stand %q has %d machines matching %v, the role counts %d",
+				ErrStandNotBound, binding.Stand, len(matching), binding.Select, count))
 	}
 
 	return matching[:count], nil
@@ -327,22 +346,25 @@ func (bound *Bound) RefreshStand() {
 
 // bindRole is a role's machines — as many as it counts on the inputs, each
 // with its class's shape and its disks' sizes — and their st values. A
-// bound role runs on the stand's machines instead.
+// bound role runs on the stand's machines instead. A disk sized below what
+// the workload takes is the platform's refusal, on the launch's own input.
 func bindRole(
 	thread *starlark.Thread, role *abi.Role, inputs starlark.Value, lineup spec.Lineup,
 	brought []spec.BroughtMachine, reuse bool,
-) ([]*Machine, error) {
+) ([]*Machine, []spec.Refusal, error) {
 	cpu, ramGB, err := Shape(role, lineup)
 	if err != nil {
-		return nil, fmt.Errorf("role %q: %w", role.Key, err)
+		return nil, nil, fmt.Errorf("role %q: %w", role.Key, err)
 	}
 
 	count := len(brought)
 	if count == 0 {
 		if count, err = decl.RoleCount(thread, role, inputs); err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 	}
+
+	var refusals []spec.Refusal
 
 	machines := make([]*Machine, 0, count)
 
@@ -357,10 +379,16 @@ func bindRole(
 			DiskGB: map[string]float64{},
 		}
 
+		// A disk's sizes are the same on every machine of the role: its need
+		// is refused once.
+		if index == 1 {
+			refusals = append(refusals, decl.DiskRefusals(thread, role, inputs)...)
+		}
+
 		for _, disk := range role.Disks {
 			sizeGB, err := decl.DiskGB(thread, disk.GB, inputs)
 			if err != nil {
-				return nil, fmt.Errorf("role %q: disk %q: %w", role.Key, disk.Key, err)
+				return nil, nil, fmt.Errorf("role %q: disk %q: %w", role.Key, disk.Key, err)
 			}
 
 			machine.DiskGB[disk.Key] = sizeGB
@@ -378,7 +406,7 @@ func bindRole(
 		machines = append(machines, bound)
 	}
 
-	return machines, nil
+	return machines, refusals, nil
 }
 
 // Shape is a role's machine: vCPU and RAM for its nominal class and memory
