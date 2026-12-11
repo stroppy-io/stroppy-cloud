@@ -1517,10 +1517,13 @@ the file is read, and a file that is not one JSON value fails the activity.
 Read this way a file may be up to 64 MiB on the machine; what is left of it
 still has to fit the limit, or the answer is `too_large`.
 
-A report of a full query set is over the limit whole: its histogram of every
-stream is more than two mebibytes and no measure needs it. So `std` reads a
-run's report without `metrics.*.series`, and saves stroppy's own file from
-the machine, whole.
+A full benchmark's report is over the limit whole: the histogram of every
+stream and the rows every query returned are nearly all of it (the TPC-H
+full report is 24 MB, 71 KB without them), and no measure needs either. So
+`std` reads a run's report without `metrics.*.series` and
+`workload_reports.*.data.runs.*.*.streams.*.queries.*.rows`, and saves
+stroppy's own file from the machine, whole. A report still over the limit
+without them ends the run with `report_missing` and `error: too_large`.
 
 **Telemetry.** Every container of the run gets `OTEL_RESOURCE_ATTRIBUTES`
 (`stroppy_run_id`, `stroppy_tenant`, `stroppy_machine`, `stroppy_step`): the

@@ -1,10 +1,10 @@
 # stroppy/noop: the plain noop of the old catalog as a launchable package.
 pack(
     name = "stroppy/noop",
-    version = "0.1.2",
+    version = "0.1.3",
     abi = 1,
     description = "No database at all: stroppy's own generator on the noop driver, the framework ceiling. Not pg-noop, the PostgreSQL-protocol server of the io_uring ceiling.",
-    deps = {"stroppy/std@v0": "0.12.2"},
+    deps = {"stroppy/std@v0": "0.12.3"},
     exports = ["noop.star"],
     locales = "locales",
 )

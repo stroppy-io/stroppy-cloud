@@ -51,7 +51,7 @@ func stdLatency(t *testing.T, ctx context.Context) string {
 
 	module := map[string]host.File{}
 	for name, content := range map[string]string{
-		"pack.star": `pack(name = "acme/series", version = "0.1.0", abi = 1, deps = {"stroppy/std@v0": "0.12.2"}, exports = ["x.star"], locales = "locales")`,
+		"pack.star": `pack(name = "acme/series", version = "0.1.0", abi = 1, deps = {"stroppy/std@v0": "0.12.3"}, exports = ["x.star"], locales = "locales")`,
 		"x.star": `
 load("stroppy/std@v0/stroppy.star", "stroppy")
 s_run = step("run", expected = seconds(1))

@@ -1,6 +1,6 @@
 load("@testing", "t")
 load("stroppy/picodata@v0/picodata.star", "motion_rows_too_many")
-load("tpch.star", "tpch", "tpch_picodata", "tpch_greenplum", "tpch_full", "tpch_power", "tpch_throughput", "min_streams", "streams_too_few", "ineligible_scale")
+load("tpch.star", "tpch", "tpch_picodata", "tpch_greenplum", "tpch_full", "tpch_power", "tpch_throughput", "power_seconds", "throughput_seconds", "qphh", "min_streams", "streams_too_few", "ineligible_scale")
 
 def test_the_tpc_h_minimum_streams():
     t.eq(min_streams(1.0), 2)
@@ -66,3 +66,28 @@ def test_no_named_mode_asks_for_a_refresh_set():
 def test_picodata_refuses_a_scale_its_memory_cannot_move():
     t.refused(tpch_picodata, t.bind(tpch_picodata, inputs = {"scale_factor": 10.0}), motion_rows_too_many)
     t.eq(t.stand(tpch_picodata, inputs = {"scale_factor": 0.001}).db.count, 1)
+
+# A full benchmark's report carries the rows every query returned: the bulk
+# of its 24 MB. The run reads the report without them and still finds the
+# seconds of the selected run's tests and its QphH@SF.
+def test_the_full_benchmark_reads_its_tests_seconds_without_the_query_rows():
+    rows = [["16.3490673189313752", "Supplier#000008390"]] * 20
+    test = {"complete": True, "measurement_seconds": 60, "streams": [{"id": 0, "queries": [{"name": "q1", "seconds": 0.2, "failed": False, "rows": rows}]}]}
+    report = json.encode({
+        "schema": 4, "kind": "run", "id": "x", "workload": "tpch/tx", "status": "completed",
+        "measurement_seconds": 30, "metrics": {}, "errors": {},
+        "workload_reports": [{"kind": "tpch.benchmark", "schema": 1, "status": "ok", "data": {
+            "selected_run": 1, "qphh_at_size": 12.5, "runs": [{"number": 1, "power": test, "throughput": test}]}}]})
+    ctx = t.fake_ctx(files = {"/ws/out/report.json": report}, inputs = {"scale_factor": 1.0})
+
+    t.run(tpch_full, ctx)
+
+    t.eq(t.calls(ctx, "file.read")[-1]["omit"], [
+        "metrics.*.series",
+        "workload_reports.*.data.runs.*.*.streams.*.queries.*.rows",
+    ])
+    values = t.calls(ctx, "record")[-1]["values"]
+    t.eq(values.get(power_seconds), 60)
+    t.eq(values.get(throughput_seconds), 60)
+    t.eq(values.get(qphh), 12.5)
+

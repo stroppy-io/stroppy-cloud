@@ -37,9 +37,10 @@ def test_the_server_shares_memory_enough_for_parallel_queries():
     ha = t.stand(tpcds_benchmark, inputs = {"scale_factor": 1.0, "ha": "patroni", "replicas": 1, "etcd_nodes": "1"})
     t.eq(ha.postgres.shm_size_mb >= 1024, True)
 
-# A run reads the report without the histogram of every stream and saves
-# stroppy's own file whole: a full query set's report is larger than an
-# activity may answer, and no measure needs the series.
+# A run reads the report without what no measure needs — the histogram of
+# every stream and the rows every query returned — and saves stroppy's own
+# file whole: a full benchmark's report is larger than an activity may answer
+# (the TPC-H full one is 24 MB, 71 KB without them).
 def test_the_report_is_read_without_its_series_and_saved_whole():
     report = json.encode({"schema": 4, "kind": "run", "id": "x", "workload": "tpcds", "status": "completed",
                           "measurement_seconds": 30,
@@ -47,6 +48,9 @@ def test_the_report_is_read_without_its_series_and_saved_whole():
                           "errors": {}})
     ctx = t.fake_ctx(files = {"/ws/out/report.json": report}, inputs = {"scale_factor": 1.0})
     t.run(tpcds_benchmark, ctx)
-    t.eq(t.calls(ctx, "file.read")[-1]["omit"], ["metrics.*.series"])
+    t.eq(t.calls(ctx, "file.read")[-1]["omit"], [
+        "metrics.*.series",
+        "workload_reports.*.data.runs.*.*.streams.*.queries.*.rows",
+    ])
     saves = t.calls(ctx, "save")
     t.eq([(c["path"], c.get("content")) for c in saves], [("/ws/out/report.json", None)])

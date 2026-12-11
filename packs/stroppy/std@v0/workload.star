@@ -326,10 +326,14 @@ def _probe(ctx, i, runner, engine, url, driver, sql, run_args):
         ctx.fail(probe_failed, cause = result)
 
 # What a run leaves out of the report it reads: the histogram of every
-# stream. A full query set's report is larger than an activity may answer,
-# and no measure needs the series. The file the run saves is stroppy's own,
-# whole: it leaves the machine as it is.
-_REPORT_OMIT = ["metrics.*.series"]
+# stream and the rows every query returned. A full benchmark's report is
+# larger than an activity may answer (the TPC-H full one is 24 MB, 71 KB
+# without them), and no measure needs either. The file the run saves is
+# stroppy's own, whole: it leaves the machine as it is.
+_REPORT_OMIT = [
+    "metrics.*.series",
+    "workload_reports.*.data.runs.*.*.streams.*.queries.*.rows",
+]
 
 def _collect(ctx, result, runner, script, score, options, run):
     read = ctx.file.read(runner, result.out + REPORT, omit = _REPORT_OMIT) if result.out else None
