@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/errs"
+	"github.com/stroppy-io/stroppy-cloud/internal/domain/paging"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/schedule"
 	"github.com/stroppy-io/stroppy-cloud/internal/oas"
 )
@@ -89,10 +90,8 @@ func (h *Handler) ListSchedules(ctx context.Context, params oas.ListSchedulesPar
 	if err != nil {
 		return nil, err
 	}
-	limit := params.Limit.Or(50)
-	if limit <= 0 || limit > 200 {
-		limit = 50
-	}
+
+	limit := paging.Of(params.Limit.Or(paging.Default), paging.Default)
 	q := schedule.ListQuery{Sort: string(params.Sort.Or(oas.ListSchedulesSortCreatedAt)), Desc: params.Order.Or(oas.OrderDesc) == oas.OrderDesc, Limit: limit + 1, Offset: offset}
 	if v, ok := params.TargetKind.Get(); ok {
 		q.TargetKind = string(v)
@@ -243,10 +242,8 @@ func (h *Handler) ListScheduleHistory(ctx context.Context, params oas.ListSchedu
 	if err != nil {
 		return nil, err
 	}
-	limit := params.Limit.Or(50)
-	if limit <= 0 || limit > 200 {
-		limit = 50
-	}
+
+	limit := paging.Of(params.Limit.Or(paging.Default), paging.Default)
 	list, err := h.deps.Schedules.History(ctx, a, t.ID, params.ID, limit+1, offset)
 	if err != nil {
 		return nil, err

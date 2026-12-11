@@ -12,6 +12,7 @@ import (
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/admin"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/audit"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/errs"
+	"github.com/stroppy-io/stroppy-cloud/internal/domain/paging"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/run"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/tenant"
 	"github.com/stroppy-io/stroppy-cloud/internal/infrastructure/postgres/gen/db"
@@ -24,10 +25,7 @@ type AdminRepo struct{ q *db.Queries }
 func NewAdminRepo(database tx.DB) *AdminRepo { return &AdminRepo{q: db.New(database)} }
 
 func window(limit, offset int) (lim, off int64) {
-	if limit <= 0 || limit > 200 {
-		limit = 50
-	}
-	return int64(limit), int64(offset)
+	return int64(paging.Probe(limit, paging.Default)), int64(offset)
 }
 
 func (r *AdminRepo) Tenants(ctx context.Context, q admin.TenantQuery) ([]tenant.Tenant, error) {
@@ -115,10 +113,7 @@ func (r *AdminRepo) SetPlatformAdmin(ctx context.Context, userID uuid.UUID, on b
 }
 
 func (r *AdminRepo) Runs(ctx context.Context, q admin.RunQuery) ([]admin.RunView, error) {
-	limit := q.Limit
-	if limit <= 0 || limit > 200 {
-		limit = 50
-	}
+	limit := paging.Probe(q.Limit, paging.Default)
 	rows, err := r.q.AdminRuns(ctx, db.AdminRunsParams{Statuses: q.Statuses, Tenant: q.Tenant, SortKey: q.Sort, Desc: q.Desc, Lim: int64(limit), Off: int64(q.Offset)})
 	if err != nil {
 		return nil, infraf("admin: runs: %v", err)
@@ -147,10 +142,7 @@ func (r *AdminRepo) RunCounts(ctx context.Context) (admin.RunCounts, error) {
 }
 
 func (r *AdminRepo) Audit(ctx context.Context, q admin.AuditQuery) ([]audit.Entry, error) {
-	limit := int64(q.Limit)
-	if limit <= 0 || limit > 201 {
-		limit = 51
-	}
+	limit := int64(paging.Probe(q.Limit, paging.Default+1))
 	rows, err := r.q.AuditAll(ctx, db.AuditAllParams{BeforeID: q.BeforeID, Tenant: q.Tenant, Action: q.Action, ActorID: q.ActorID, Since: q.Since, Lim: limit})
 	if err != nil {
 		return nil, infraf("admin: audit: %v", err)

@@ -12,6 +12,7 @@ import (
 	"github.com/gopherex/pgtx/pkg/tx"
 
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/errs"
+	"github.com/stroppy-io/stroppy-cloud/internal/domain/paging"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/run"
 	"github.com/stroppy-io/stroppy-cloud/internal/infrastructure/postgres/gen/db"
 )
@@ -109,10 +110,7 @@ func (r *RunRepo) ByIdempotencyKey(ctx context.Context, tenantID uuid.UUID, key 
 }
 
 func (r *RunRepo) List(ctx context.Context, tenantID uuid.UUID, q run.ListQuery) ([]run.Run, error) {
-	limit := q.Limit
-	if limit <= 0 || limit > 200 {
-		limit = 50
-	}
+	limit := paging.Probe(q.Limit, paging.Default)
 	durMin, durMax := q.DurationMin.Seconds(), q.DurationMax.Seconds()
 	rows, err := r.q.RunsOfTenant(ctx, db.RunsOfTenantParams{
 		TenantID: tenantID, Search: q.Search, AuthorID: q.AuthorID, Statuses: q.Statuses, Kinds: q.Kinds, Profiles: q.Profiles, Triggers: q.Triggers,

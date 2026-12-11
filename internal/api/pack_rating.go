@@ -5,6 +5,7 @@ import (
 
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/errs"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/packrating"
+	"github.com/stroppy-io/stroppy-cloud/internal/domain/paging"
 	"github.com/stroppy-io/stroppy-cloud/internal/oas"
 )
 
@@ -18,10 +19,7 @@ func packRatingQueryOf(owner, name string, test, rank oas.OptString, origin oas.
 		return packrating.Query{}, 0, err
 	}
 
-	lim := limit.Or(packrating.DefaultLimit)
-	if lim <= 0 || lim > 200 {
-		lim = packrating.DefaultLimit
-	}
+	lim := paging.Of(limit.Or(packrating.DefaultLimit), packrating.DefaultLimit)
 
 	return packrating.Query{
 		Owner: owner, Name: name, Test: test.Or(""), Rank: rank.Or(""), Origin: string(origin.Or("")),

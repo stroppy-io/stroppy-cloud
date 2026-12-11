@@ -12,6 +12,7 @@ import (
 	"github.com/gopherex/pgtx/pkg/tx"
 
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/errs"
+	"github.com/stroppy-io/stroppy-cloud/internal/domain/paging"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/schedule"
 	"github.com/stroppy-io/stroppy-cloud/internal/infrastructure/postgres/gen/db"
 )
@@ -50,10 +51,7 @@ func (r *ScheduleRepo) ByID(ctx context.Context, id uuid.UUID) (schedule.Schedul
 }
 
 func (r *ScheduleRepo) List(ctx context.Context, tenantID uuid.UUID, q schedule.ListQuery) ([]schedule.Schedule, error) {
-	limit := q.Limit
-	if limit <= 0 || limit > 200 {
-		limit = 50
-	}
+	limit := paging.Probe(q.Limit, paging.Default)
 	onlyEnabled, onlyDisabled := false, false
 	if q.Enabled != nil {
 		onlyEnabled, onlyDisabled = *q.Enabled, !*q.Enabled

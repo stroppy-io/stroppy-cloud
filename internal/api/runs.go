@@ -15,6 +15,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/errs"
+	"github.com/stroppy-io/stroppy-cloud/internal/domain/paging"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/run"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/share"
 	"github.com/stroppy-io/stroppy-cloud/internal/oas"
@@ -229,10 +230,8 @@ func runListQueryOf(p oas.ListRunsParams) (run.ListQuery, int, error) {
 	if err != nil {
 		return run.ListQuery{}, 0, err
 	}
-	lim := p.Limit.Or(50)
-	if lim <= 0 || lim > 200 {
-		lim = 50
-	}
+
+	lim := paging.Of(p.Limit.Or(paging.Default), paging.Default)
 	q := run.ListQuery{
 		Search: p.Search.Or(""), AuthorID: p.Author.Or(""), Labels: tagsFilterOf(p.Labels), StandKeptOnly: p.StandKept.Or(false),
 		Sort: string(p.Sort.Or(oas.ListRunsSortDefault)), Desc: p.Order.Or(oas.OrderDesc) == oas.OrderDesc, Limit: lim + 1, Offset: offset,

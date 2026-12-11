@@ -12,6 +12,7 @@ import (
 	"github.com/gopherex/pgtx/pkg/tx"
 
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/errs"
+	"github.com/stroppy-io/stroppy-cloud/internal/domain/paging"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/run"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/share"
 	"github.com/stroppy-io/stroppy-cloud/internal/infrastructure/postgres/gen/db"
@@ -62,10 +63,7 @@ func (r *ShareRepo) ByToken(ctx context.Context, token string) (share.Share, err
 }
 
 func (r *ShareRepo) List(ctx context.Context, tenantID uuid.UUID, q share.ListQuery) ([]share.Share, error) {
-	limit := q.Limit
-	if limit <= 0 || limit > 200 {
-		limit = 50
-	}
+	limit := paging.Probe(q.Limit, paging.Default)
 	onlyActive, onlyInactive := false, false
 	if q.Active != nil {
 		onlyActive, onlyInactive = *q.Active, !*q.Active

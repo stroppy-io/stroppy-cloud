@@ -15,6 +15,7 @@ import (
 
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/errs"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/packpages"
+	"github.com/stroppy-io/stroppy-cloud/internal/domain/paging"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/share"
 	"github.com/stroppy-io/stroppy-cloud/internal/oas"
 )
@@ -157,10 +158,8 @@ func (h *Handler) ListShares(ctx context.Context, params oas.ListSharesParams) (
 	if err != nil {
 		return nil, err
 	}
-	limit := params.Limit.Or(50)
-	if limit <= 0 || limit > 200 {
-		limit = 50
-	}
+
+	limit := paging.Of(params.Limit.Or(paging.Default), paging.Default)
 	q := share.ListQuery{Sort: string(params.Sort.Or(oas.ListSharesSortCreatedAt)), Desc: params.Order.Or(oas.OrderDesc) == oas.OrderDesc, Limit: limit + 1, Offset: offset}
 	if v, ok := params.TargetKind.Get(); ok {
 		q.Kind = string(v)

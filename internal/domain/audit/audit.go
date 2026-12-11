@@ -9,6 +9,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/auth"
+	"github.com/stroppy-io/stroppy-cloud/internal/domain/paging"
 )
 
 // ActorKind of an entry.
@@ -94,8 +95,6 @@ func (s *Service) Record(ctx context.Context, e Entry) error {
 
 // OfTenant reads a page (limit+1 rows: has_more is the caller's to derive).
 func (s *Service) OfTenant(ctx context.Context, q Query) ([]Entry, error) {
-	if q.Limit <= 0 || q.Limit > 200 {
-		q.Limit = 50
-	}
+	q.Limit = paging.Probe(q.Limit, paging.Default)
 	return s.repo.OfTenant(ctx, q)
 }

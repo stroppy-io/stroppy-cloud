@@ -6,6 +6,7 @@ import (
 	"sort"
 	"time"
 
+	"github.com/stroppy-io/stroppy-cloud/internal/domain/paging"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/stands"
 	"github.com/stroppy-io/stroppy-cloud/internal/oas"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/spec"
@@ -26,10 +27,7 @@ func (h *Handler) ListStands(ctx context.Context, params oas.ListStandsParams) (
 		return nil, err
 	}
 
-	limit := params.Limit.Or(standPageLimit)
-	if limit <= 0 || limit > 200 {
-		limit = 50
-	}
+	limit := paging.Of(params.Limit.Or(standPageLimit), paging.Default)
 
 	list, err := h.deps.Stands.List(ctx, actor, tenant.ID)
 	if err != nil {

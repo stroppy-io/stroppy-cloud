@@ -12,6 +12,7 @@ import (
 	"github.com/stroppy-io/stroppy-cloud/internal/build"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/admin"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/errs"
+	"github.com/stroppy-io/stroppy-cloud/internal/domain/paging"
 	"github.com/stroppy-io/stroppy-cloud/internal/oas"
 )
 
@@ -65,10 +66,8 @@ func (h *Handler) AdminListTenants(ctx context.Context, params oas.AdminListTena
 	if err != nil {
 		return nil, err
 	}
-	limit := params.Limit.Or(50)
-	if limit <= 0 || limit > 200 {
-		limit = 50
-	}
+
+	limit := paging.Of(params.Limit.Or(paging.Default), paging.Default)
 	q := admin.TenantQuery{
 		Search: params.Search.Or(""), Sort: string(params.Sort.Or(oas.AdminListTenantsSortCreatedAt)),
 		Desc: params.Order.Or(oas.OrderDesc) == oas.OrderDesc, Limit: limit + 1, Offset: offset,
@@ -167,10 +166,8 @@ func (h *Handler) AdminListUsers(ctx context.Context, params oas.AdminListUsersP
 	if err != nil {
 		return nil, err
 	}
-	limit := params.Limit.Or(50)
-	if limit <= 0 || limit > 200 {
-		limit = 50
-	}
+
+	limit := paging.Of(params.Limit.Or(paging.Default), paging.Default)
 	list, err := h.deps.Admin.Users(ctx, a, admin.UserQuery{
 		Search: params.Search.Or(""), OnlyAdmins: params.PlatformAdmin.Or(false), Sort: string(params.Sort.Or(oas.AdminListUsersSortCreatedAt)),
 		Desc: params.Order.Or(oas.OrderDesc) == oas.OrderDesc, Limit: limit + 1, Offset: offset,
@@ -239,10 +236,8 @@ func (h *Handler) AdminListRuns(ctx context.Context, params oas.AdminListRunsPar
 	if err != nil {
 		return nil, err
 	}
-	limit := params.Limit.Or(50)
-	if limit <= 0 || limit > 200 {
-		limit = 50
-	}
+
+	limit := paging.Of(params.Limit.Or(paging.Default), paging.Default)
 	q := admin.RunQuery{
 		Tenant: params.Tenant.Or(""), Sort: string(params.Sort.Or(oas.AdminListRunsSortCreatedAt)),
 		Desc: params.Order.Or(oas.OrderDesc) == oas.OrderDesc, Limit: limit + 1, Offset: offset,
@@ -290,10 +285,8 @@ func (h *Handler) AdminListAudit(ctx context.Context, params oas.AdminListAuditP
 	if err != nil {
 		return nil, err
 	}
-	limit := params.Limit.Or(50)
-	if limit <= 0 || limit > 200 {
-		limit = 50
-	}
+
+	limit := paging.Of(params.Limit.Or(paging.Default), paging.Default)
 	q := admin.AuditQuery{Tenant: params.Tenant.Or(""), Action: params.Action.Or(""), ActorID: params.Actor.Or(""), Limit: limit + 1}
 	if c, ok := params.Cursor.Get(); ok && c != "" {
 		id, err := strconv.ParseInt(c, 10, 64)
