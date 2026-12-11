@@ -23,7 +23,7 @@ require (
 	github.com/gopherex/xlog v1.2.1
 	github.com/graphene-ci/library/docker v0.3.11
 	github.com/graphene-ci/library/k8s v0.4.2
-	github.com/graphene-ci/pipeline v0.2.30
+	github.com/graphene-ci/pipeline v0.2.31
 	github.com/graphene-ci/temporal-entity v0.1.1
 	github.com/quasilyte/go-ruleguard/dsl v0.3.23
 	github.com/stretchr/testify v1.12.1

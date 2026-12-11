@@ -439,10 +439,10 @@ verify/quotas. Правило: любой новый шаг workflow — сна�
 Четвёртая: детектор дедлока Temporal меряет стеночное время одной задачи
 workflow — на проде 1 с; в виртуальном времени под загруженным `-race`
 один ход занимает дольше, и `[TMPRL1101] Potential deadlock detected` —
-ложный сигнал. Каждая симуляция ставит `pipelinetest.Install(...,
-worker.Options{DeadlockDetectionTimeout: simDeadlock})` (`simDeadlock` =
-стеночный таймаут среды, 10 с): настоящий блокирующий вызов всё равно
-падает — по таймауту среды.
+ложный сигнал. С pipeline v0.2.31 `pipelinetest.Install` сам ставит
+детектору дедлока и таймаут среды 10 секунд (`testTimeout`): явные
+`worker.Options{DeadlockDetectionTimeout: ...}` не нужны, а настоящий
+блокирующий вызов всё равно падает — по таймауту среды.
 
 ## Проверка
 

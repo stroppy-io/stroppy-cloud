@@ -25,7 +25,6 @@ import (
 	tlog "go.temporal.io/sdk/log"
 	"go.temporal.io/sdk/temporal"
 	"go.temporal.io/sdk/testsuite"
-	"go.temporal.io/sdk/worker"
 	"go.temporal.io/sdk/workflow"
 
 	"github.com/stroppy-io/stroppy-cloud/pipelines/packruntest"
@@ -153,13 +152,6 @@ func (s *simT) Errorf(f string, a ...any) {
 }
 func (s *simT) Fatalf(f string, a ...any) { s.Errorf(f, a...); panic(simAbort{}) }
 
-// simDeadlock is the wall time a workflow task of a simulation may take
-// before Temporal's deadlock detector fires. The production default is one
-// second; a virtual-time run under a loaded race runner takes longer per
-// turn, and a real blocking call still fails, at the environment's own test
-// timeout.
-const simDeadlock = 10 * time.Second
-
 // simulate runs one pipeline to its end in virtual time starting at start.
 // cancelAt > 0 cancels the run at that offset (a re-simulation of a run
 // the operator cancelled: the history is identical up to that instant).
@@ -181,7 +173,7 @@ func simulate(
 	var ts testsuite.WorkflowTestSuite
 	ts.SetLogger(tlog.NewStructuredLogger(slog.New(slog.DiscardHandler)))
 	env := ts.NewTestWorkflowEnvironment()
-	w := pipelinetest.Install(st, env, worker.Options{DeadlockDetectionTimeout: simDeadlock})
+	w := pipelinetest.Install(st, env)
 	rr.w = w
 	env.SetTestTimeout(2 * time.Minute)
 	env.SetStartTime(start)

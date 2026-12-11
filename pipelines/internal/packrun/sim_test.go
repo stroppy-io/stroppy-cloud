@@ -20,7 +20,6 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.temporal.io/sdk/temporal"
 	"go.temporal.io/sdk/testsuite"
-	"go.temporal.io/sdk/worker"
 	"go.temporal.io/sdk/workflow"
 
 	"github.com/stroppy-io/stroppy-cloud/pipelines/internal/activities"
@@ -167,7 +166,7 @@ func newSim(t *testing.T, closure *spec.Closure, opts packruntest.Options) *sim 
 	t.Helper()
 
 	var suite testsuite.WorkflowTestSuite
-	w := pipelinetest.Install(t, suite.NewTestWorkflowEnvironment(), worker.Options{DeadlockDetectionTimeout: simDeadlock})
+	w := pipelinetest.Install(t, suite.NewTestWorkflowEnvironment())
 	s := &sim{w: w, objects: k8stest.Install(w)}
 	dockertest.Install(w, "28.5.2")
 
