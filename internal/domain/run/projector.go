@@ -204,8 +204,7 @@ func (p *Projector) follow(ctx context.Context, l Live) {
 		}
 
 		// Nothing came of the cancel for the whole time: its answer is not
-		// coming (a release removed the run's pipeline, and with it the
-		// worker that tears stands down).
+		// coming (the run's worker cannot reach Temporal).
 		if !r.UpdatedAt.IsZero() && time.Since(r.UpdatedAt) > p.cancelTimeout {
 			p.abandonCancel(ctx, sctx, &r)
 
