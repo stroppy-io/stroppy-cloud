@@ -1,7 +1,7 @@
 import { type PackListSurface, packRunQueries } from '@api/queries/pack-runs'
 import type { Run, Schemas } from '@api/types'
 import { type PackRows, packRowBatches, packRowsOf } from '@helpers/pack-rows'
-import { useQueries } from '@tanstack/react-query'
+import { keepPreviousData, useQueries } from '@tanstack/react-query'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -15,9 +15,28 @@ function combineRows(queries: readonly { data?: Schemas['PackRenderedSet'] }[]):
   return packRowsOf(...queries.map(({ data }) => data))
 }
 
-// Package cells of a list of runs: each pinned test names its `pages.row`.
-// Queries use the render endpoint's batch limit and keep earlier batches cached.
+// The queries of a list's cells: one per batch of package runs, by the
+// render endpoint's limit. The key names every run, so another list of runs
+// is another query: until it answers, a batch keeps the cells it had, and
+// the list does not lose its package columns between two of its refreshes.
 // `refresh` is the list's own interval once nothing is live.
+export function packRowQueries(
+  scope: PackRowsScope,
+  runs: readonly string[],
+  locale: Schemas['PackRenderRequest']['locale'],
+  live: boolean,
+  refresh: false | number
+) {
+  return packRowBatches(runs).map((ids) => ({
+    ...(scope === 'admin'
+      ? packRunQueries.adminSet(ids, locale, live)
+      : packRunQueries.set(scope.slug, ids, locale, live, scope.surface)),
+    refetchInterval: live ? liveRefresh : refresh,
+    placeholderData: keepPreviousData,
+  }))
+}
+
+// Package cells of a list of runs: each pinned test names its `pages.row`.
 export function usePackRows(
   scope: PackRowsScope,
   runs: readonly Pick<Run, 'id' | 'pack'>[],
@@ -25,15 +44,10 @@ export function usePackRows(
   refresh: false | number
 ): PackRows {
   const { i18n } = useTranslation()
-  const batches = useMemo(() => packRowBatches(runs.filter((r) => r.pack).map((r) => r.id)), [runs])
+  const ids = useMemo(() => runs.filter((r) => r.pack).map((r) => r.id), [runs])
   const locale = i18n.language.split('-')[0] === 'ru' ? 'ru' : 'en'
   return useQueries({
-    queries: batches.map((ids) => ({
-      ...(scope === 'admin'
-        ? packRunQueries.adminSet(ids, locale, live)
-        : packRunQueries.set(scope.slug, ids, locale, live, scope.surface)),
-      refetchInterval: live ? liveRefresh : refresh,
-    })),
+    queries: packRowQueries(scope, ids, locale, live, refresh),
     combine: combineRows,
   })
 }
