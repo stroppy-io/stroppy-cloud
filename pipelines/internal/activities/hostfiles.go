@@ -25,8 +25,9 @@ const (
 	NameFileDigest = "stroppy.file.digest"
 )
 
-// omitReadMax bounds a file read without members: the whole document is
-// held to take them out.
+// omitReadMax bounds a file read without members. The document is filtered
+// as bytes (pack/jsonomit): it is held, never turned into objects, so the
+// agent's memory grows by a few copies of the file and by nothing else.
 const omitReadMax = 64 << 20
 
 // The modes of a written file and its directories.

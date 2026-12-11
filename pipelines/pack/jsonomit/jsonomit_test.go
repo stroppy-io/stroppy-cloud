@@ -68,9 +68,9 @@ func TestOmit(t *testing.T) {
 				return
 			}
 			require.JSONEq(t, tc.want, string(got))
-			// What stays is byte for byte what it was: a big integer stays
-			// exact and a text keeps its characters.
-			for _, kept := range []string{`"total":9007199254740993`, `"<x&y>"`} {
+			// What stays is as it was written: a big integer stays exact and
+			// a text keeps its characters.
+			for _, kept := range []string{`"total": 9007199254740993`, `"<x&y>"`} {
 				if strings.Contains(tc.want, kept) {
 					require.Contains(t, string(got), kept)
 				}
@@ -122,3 +122,64 @@ func BenchmarkValid(b *testing.B) {
 }
 
 var benchValid bool
+
+// What stays is as it was written: the order of members, the form of
+// numbers, the text of a string, and a whole value that no path leads into.
+// The separators of a container a path leads into are written again, compact.
+func TestOmitKeepsWhatStaysAsWritten(t *testing.T) {
+	t.Parallel()
+
+	source := `{"b": 1.50, "a": [ { "z": 1, "y": 2 } ], "c": " x ", "d": {"e": 3}, "e": { "f": [1,  2] }}`
+	got, err := jsonomit.Omit([]byte(source), []string{"a.*.y", "d.e"})
+	require.NoError(t, err)
+
+	text := string(got)
+	for _, written := range []string{`"b":1.50`, `"a":[{"z":1}]`, `"c":" x "`, `"d":{}`, `"e":{ "f": [1,  2] }`} {
+		require.Contains(t, text, written)
+	}
+
+	order := []string{`"b"`, `"a"`, `"c"`, `"d"`, `"e"`}
+	for i := 1; i < len(order); i++ {
+		require.Less(t, strings.Index(text, order[i-1]), strings.Index(text, order[i]), "the order of members")
+	}
+
+	require.NotContains(t, text, "3")
+}
+
+// A document that is not one JSON value is refused, whatever is wrong
+// with it: trailing text, a member that is not JSON where nothing is
+// omitted, a document that is cut.
+func TestOmitRefusesWhatIsNotOneJSONValue(t *testing.T) {
+	t.Parallel()
+
+	for name, source := range map[string]string{
+		"trailing text": `{"a": {"b": 1}} and more`,
+		"broken member": `{"a": {"b": 1}, "c": oops}`,
+		"cut document":  `{"a": {"b": 1`,
+		"empty":         ``,
+		"two documents": `{"a": {"b": 1}} {"a": {"b": 2}}`,
+	} {
+		_, err := jsonomit.Omit([]byte(source), []string{"a.b"})
+		require.ErrorContains(t, err, "not JSON", name)
+	}
+}
+
+// A document that is not an object or an array has no member to take out.
+func TestOmitOfAScalar(t *testing.T) {
+	t.Parallel()
+
+	for _, source := range []string{` 42 `, ` "text" `, ` true `, ` null `} {
+		got, err := jsonomit.Omit([]byte(source), []string{"a.b"})
+		require.NoError(t, err)
+		require.JSONEq(t, source, string(got))
+	}
+}
+
+// A null member is a member: it is copied like any other.
+func TestOmitKeepsNull(t *testing.T) {
+	t.Parallel()
+
+	got, err := jsonomit.Omit([]byte(`{"a": null, "b": [null, {"c": null, "d": 1}], "e": null}`), []string{"b.*.c"})
+	require.NoError(t, err)
+	require.JSONEq(t, `{"a": null, "b": [null, {"d": 1}], "e": null}`, string(got))
+}

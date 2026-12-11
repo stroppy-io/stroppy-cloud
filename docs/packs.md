@@ -1480,8 +1480,10 @@ A JSON file can be read without the members that make it large:
 machine takes them out before answering. `metrics.*.series` is `series`
 under every member of `metrics`; `*` is every member of an object and every
 element of an array; the last segment is a member's name. The file itself
-keeps everything. A path of another form fails the run as a package error
-before the file is read, and a file that is not JSON fails the activity.
+keeps everything, and so does the answer for what stays: the machine copies
+it as it was written and parses only where a path leads, whatever the size
+of the file. A path of another form fails the run as a package error before
+the file is read, and a file that is not one JSON value fails the activity.
 Read this way a file may be up to 64 MiB on the machine; what is left of it
 still has to fit the limit, or the answer is `too_large`.
 
