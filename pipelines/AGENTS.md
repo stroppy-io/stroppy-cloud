@@ -258,7 +258,11 @@ yandex: все три профиля — standard-v3: семей highcpu-v3/high
 `agentfacts.FromAgent` переводит тот же инвентарь из записи Graphene для
 предпросмотра стендов: известный недостаток vCPU даёт предупреждение, а не
 отказ. Без фактов сравнение не делается.
-Шум — `armNoise`/`pollSteal` за время теста, p95 против `steal_threshold`.
+Шум — `armNoise`/`pollSteal` за время теста, p95 против `steal_threshold`: stealing
+семплируется отрезками (`stroppy.noise.sample`, одна activity на отрезок: первый
+отрезок — два интервала, каждый следующий вдвое длиннее, до `noiseSpan` = 5 минут);
+открытый отрезок в конце теста теряется, поэтому короткий тест читается часто, а
+длинный платит историей по отрезку, а не по чтению.
 Кэш замера — `PackRun.Calibs` по имени машины (заполняет стенд, 1.6).
 
 ## Правила workflow-кода (`internal/packrun`, `internal/probe`)
@@ -323,7 +327,11 @@ yandex: все три профиля — standard-v3: семей highcpu-v3/high
   читает из Victoria сам (`run.Progress` в сервере: окно при открытии несёт
   выражения `spec.StepWindow.Ratio`/`Activities`, событие `run.progress`
   удалено). `watchSignals`, `waitUntil` и `armAlerts` ходят через
-  `awaitMetric` (`ctx.go`); `armProgress` и `r.metric` удалены. Каждый
+  `awaitMetric` (`ctx.go`); `armProgress` и `r.metric` удалены. Замер шума —
+  отрезками `stroppy.noise.sample` (`pollSteal` в `calibrate.go`): до этого
+  каждые 30 секунд на машину писались таймер, activity и задача workflow
+  (54 события в минуту на две машины — единственный периодический источник
+  после выноса опросов). Каждый
   вызов activity — 3 события истории, каждая задача workflow — 3, каждый
   `events.Emit` — ещё и сигнал `entity-note` в историю рана (≈8 событий на
   веху): в историю пишутся только вехи, меняющие решения. Мерить:

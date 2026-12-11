@@ -132,6 +132,7 @@ func Install(sim *pipelinetest.World, opts Options) *World {
 	installHealth(sim, world)
 	installStand(sim, world)
 	installMeasurement(sim, world)
+	installNoise(sim, world)
 
 	return world
 }
@@ -601,24 +602,61 @@ func machineOf(agent string) string {
 	return agent
 }
 
+// installNoise answers a stretch of steal in the test's time, as the
+// activity reads it on a machine.
+func installNoise(sim *pipelinetest.World, world *World) {
+	pipelinetest.Handle1(
+		sim, activities.NameNoiseSample,
+		func(ctx workflow.Context, req activities.NoiseSampleRequest) (activities.NoiseSampleResult, error) {
+			machine := string(pipelinetest.Agent(ctx))
+			out := activities.NoiseSampleResult{Steals: []float64{}}
+			previous := world.statOf(machine)
+
+			for passed := time.Duration(0); passed < req.Span; {
+				wait := min(req.Span-passed, req.Interval)
+				if workflow.Sleep(ctx, wait) != nil {
+					return activities.NoiseSampleResult{}, ctx.Err()
+				}
+
+				passed += wait
+
+				current := world.statOf(machine)
+
+				if steal, err := activities.StealPct(previous, current); err == nil {
+					out.Steals = append(out.Steals, steal)
+				}
+
+				previous = current
+			}
+
+			return out, nil
+		})
+}
+
+// statOf is a machine's /proc/stat: the test's own answer, or a hundred
+// idle jiffies and no steal per reading.
+func (w *World) statOf(machine string) activities.CPUStat {
+	if w.opts.Stat != nil {
+		return w.opts.Stat(machine)
+	}
+
+	w.mu.Lock()
+	w.statCalls[machine]++
+	calls := w.statCalls[machine]
+	w.mu.Unlock()
+
+	return activities.CPUStat{Idle: calls * idleJiffies}
+}
+
 // installMeasurement answers the calibration: the tools' container by its
 // job name, the iperf3 probes, /proc/stat and the agents' facts.
 func installMeasurement(sim *pipelinetest.World, world *World) {
 	pipelinetest.Handle1(
 		sim, activities.NameHostStat,
 		func(ctx workflow.Context, _ activities.StatRequest) (activities.CPUStat, error) {
-			machine := string(pipelinetest.Agent(ctx))
-			if world.opts.Stat != nil {
-				return world.opts.Stat(machine), nil
-			}
-
-			world.mu.Lock()
-			world.statCalls[machine]++
-			calls := world.statCalls[machine]
-			world.mu.Unlock()
-
-			return activities.CPUStat{Idle: calls * idleJiffies}, nil
+			return world.statOf(string(pipelinetest.Agent(ctx))), nil
 		})
+
 	pipelinetest.Handle1(
 		sim, activities.NameMachineFacts,
 		func(_ workflow.Context, req activities.FactsRequest) (spec.MachineFacts, error) {

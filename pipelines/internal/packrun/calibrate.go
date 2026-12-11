@@ -212,6 +212,20 @@ func (r *run) readFacts(ctx pipeline.Context, name string, agent pipeline.Agent)
 	r.reports[name].Facts = &facts
 }
 
+// noiseSpan is the longest stretch of steal one activity samples; the first
+// stretch is two intervals and every next one doubles up to it. A short
+// test is read often, a long one costs its run's history a stretch, not a
+// reading; when the test ends, the open stretch is lost, so it is never
+// longer than the test's own length could make it matter.
+const noiseSpan = 5 * time.Minute
+
+// noiseGrace is how long a stretch may take past its span.
+const noiseGrace = time.Minute
+
+// noiseGrowth is how the stretches grow: the first is this many intervals,
+// and every next one is this many times the one before.
+const noiseGrowth = 2
+
 // hostStat reads /proc/stat on a machine.
 func (r *run) hostStat(ctx pipeline.Context, agent pipeline.Agent) (activities.CPUStat, error) {
 	stat := activity.Fn(activities.NameHostStat, activities.HostStat, activities.StatRequest{})
@@ -251,35 +265,29 @@ func (r *run) stopNoise() {
 	}
 }
 
-// pollSteal reads /proc/stat on a machine every interval and keeps the
-// steal between the readings.
+// pollSteal samples a machine's steal in stretches: each is one activity
+// that reads /proc/stat on the machine every interval for the stretch and
+// answers the steal between its readings. The run's workflow learns a
+// stretch, so a long test writes little to the run's history.
 func (r *run) pollSteal(ctx pipeline.Context, machine *bind.Machine, interval time.Duration) {
 	agent := r.agentOfMachine(machine.Name)
 
-	previous, err := r.hostStat(ctx, agent)
-	if err != nil {
-		return
-	}
+	first := noiseGrowth * interval
 
-	for {
-		if err := workflow.Sleep(ctx.Context, interval); err != nil {
-			return
+	for span := first; span <= noiseSpan && ctx.Err() == nil; span = min(noiseGrowth*span, noiseSpan) {
+		request := activity.Fn(activities.NameNoiseSample, activities.NoiseSample,
+			activities.NoiseSampleRequest{Interval: interval, Span: span})
+		options := []activity.Option{
+			activity.WithTimeout(span + noiseGrace), activity.WithHeartbeat(max(first, time.Minute)),
 		}
 
-		current, err := r.hostStat(ctx, agent)
+		sample, err := activity.Activity(ctx, agent, request, options...)
 		if err != nil {
 			return
-		}
-
-		steal, err := activities.StealPct(previous, current)
-		previous = current
-
-		if err != nil {
-			continue
 		}
 
 		r.stealMu.Lock()
-		r.steals[machine.Name] = append(r.steals[machine.Name], steal)
+		r.steals[machine.Name] = append(r.steals[machine.Name], sample.Steals...)
 		r.stealMu.Unlock()
 	}
 }

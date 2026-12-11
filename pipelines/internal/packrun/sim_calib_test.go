@@ -107,6 +107,9 @@ func TestSimulatedPackRunCalibration(t *testing.T) {
 		{
 			// Ten percent of the jiffies between the readings are steal:
 			// past the five percent threshold, the run is a noisy neighbor.
+			// The steal is sampled in stretches of one activity each: the
+			// test's twelve seconds ask for two, where a reading a time
+			// would have asked for three.
 			name: "a noisy machine marks the run noisy",
 			body: slowBody,
 			opts: func() packruntest.Options {
@@ -116,12 +119,20 @@ func TestSimulatedPackRunCalibration(t *testing.T) {
 					return activities.CPUStat{Idle: uint64(90 * calls[machine]), Steal: uint64(10 * calls[machine])}
 				}}
 			},
-			check: func(t *testing.T, _ *sim, result spec.PackResult) {
+			check: func(t *testing.T, s *sim, result spec.PackResult) {
 				t.Helper()
 
 				require.True(t, result.Noise.Noisy)
 				require.InDelta(t, 10, result.Noise.StealP95, 0.2)
 				require.InDelta(t, 10, result.Machines[0].StealP95, 0.2)
+
+				stretches := 0
+				for _, call := range s.w.Calls() {
+					if call.Name == activities.NameNoiseSample {
+						stretches++
+					}
+				}
+				require.Equal(t, 2, stretches, "the run's history learns a stretch, not a reading")
 			},
 		},
 		{
