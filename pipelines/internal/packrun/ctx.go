@@ -77,6 +77,7 @@ func (r *run) impls() builtins.Impls {
 		abi.ModCtx + ".ctx.log.warn":    r.log("warn"),
 		abi.ModCtx + ".ctx.log.error":   r.log(wordError),
 		abi.ModCtx + ".ctx.snapshot":    r.snapshot(),
+		abi.ModCtx + ".ctx.collector":   r.collector(),
 	}
 }
 
@@ -205,6 +206,18 @@ func (r *run) jobSpec(
 		return dockerlib.JobSpec{}, "", err
 	}
 
+	// A container of this primitive runs on the host network: unless the run
+	// names a collector of its own, its telemetry goes to the executor's
+	// intake by the loopback.
+	if r.in.Observability.OTLPEndpoint == "" {
+		telemetry, err := r.collectorOf(frameOf(thread).ctx, agent)
+		if err != nil {
+			return dockerlib.JobSpec{}, "", err
+		}
+
+		cfg.Env = append(cfg.Env, telemetry.env()...)
+	}
+
 	output, _ := starlark.AsString(args["out"])
 
 	mounts, out, err := containerFiles(frameOf(thread).ctx, agent, name, args["files"], output)
@@ -283,7 +296,7 @@ func valueForMachine(thread *starlark.Thread, value, machine starlark.Value) (an
 
 // identityEnv is the environment every container of the run gets: the
 // OTEL_RESOURCE_ATTRIBUTES the platform's series are labeled by (§14.1)
-// and the collector's address when the profile has one.
+// and the collector's address when the run names one.
 func (r *run) identityEnv(step, machine string) []string {
 	attrs := []string{
 		"stroppy.run_id=" + r.in.RunID, "stroppy.tenant=" + r.in.Tenant,
@@ -292,12 +305,90 @@ func (r *run) identityEnv(step, machine string) []string {
 
 	lines := []string{"OTEL_RESOURCE_ATTRIBUTES=" + joinAttrs(attrs)}
 
-	if r.in.Observability.OTLPEndpoint != "" {
-		lines = append(lines, "OTEL_EXPORTER_OTLP_ENDPOINT="+r.in.Observability.OTLPEndpoint)
+	named := collector{endpoint: r.in.Observability.OTLPEndpoint, headers: r.in.Observability.OTLPHeaders}
+
+	return append(lines, named.env()...)
+}
+
+// collector is where a container of the run sends its telemetry over OTLP:
+// an HTTP URL, and the headers every export carries.
+type collector struct {
+	endpoint, headers string
+}
+
+// env is the collector as a container that reads the standard OpenTelemetry
+// environment gets it; nothing without an endpoint.
+func (c collector) env() []string {
+	if c.endpoint == "" {
+		return nil
+	}
+
+	lines := []string{"OTEL_EXPORTER_OTLP_ENDPOINT=" + c.endpoint}
+	if c.headers != "" {
+		lines = append(lines, "OTEL_EXPORTER_OTLP_HEADERS="+c.headers)
 	}
 
 	return lines
 }
+
+// collectorOf is the collector a container on the agent's machine reaches.
+// The run's input names one: it is that. Else the executor's local intake,
+// asked of the executor once in the run: a container never learns the door
+// or a token, the intake stamps the run and forwards under the executor's
+// own credential.
+func (r *run) collectorOf(ctx pipeline.Context, agent pipeline.Agent) (collector, error) {
+	if endpoint := r.in.Observability.OTLPEndpoint; endpoint != "" {
+		return collector{endpoint: endpoint, headers: r.in.Observability.OTLPHeaders}, nil
+	}
+
+	if found, ok := r.collectors[agent.AgentId()]; ok {
+		return found, nil
+	}
+
+	intake := activity.Fn(activities.NameCollector, activities.Collector, activities.CollectorRequest{})
+
+	found, err := activity.Activity(ctx, agent, intake, agentOptions()...)
+	if err != nil {
+		return collector{}, fmt.Errorf("%w: %w", ErrActivity, err)
+	}
+
+	got := collector{}
+	if found.Loopback != "" {
+		got.endpoint = "http://" + found.Loopback
+	}
+
+	r.collectors[agent.AgentId()] = got
+
+	return got, nil
+}
+
+// collector is the primitive: a package reads the collector of a machine to
+// give it to a tool that takes it from a config file (stroppy does).
+func (r *run) collector() builtins.Impl {
+	return func(thread *starlark.Thread, args map[string]starlark.Value) (starlark.Value, error) {
+		frame := frameOf(thread)
+
+		agent, _, err := frame.agentOf(args["m"])
+		if err != nil {
+			return nil, fmt.Errorf("%w: %w", ErrActivity, err)
+		}
+
+		found, err := r.collectorOf(frame.ctx, agent)
+		if err != nil {
+			return nil, platform(spec.FailDeploy, err, r.st.currentStep(), nil)
+		}
+
+		return builtins.NewObject(abi.TCollector, "", starlark.StringDict{
+			wordEndpoint: starlark.String(found.endpoint), wordHeaders: starlark.String(found.headers),
+		}, nil, nil, abi.Position{}), nil
+	}
+}
+
+// The attributes of the collector object.
+const (
+	wordEndpoint = "endpoint"
+	wordHeaders  = "headers"
+)
 
 // joinAttrs is a resource attribute list on one line.
 func joinAttrs(attrs []string) string { return strings.Join(attrs, ",") }

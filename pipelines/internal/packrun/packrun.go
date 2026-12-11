@@ -10,6 +10,7 @@ import (
 	k8slib "github.com/graphene-ci/library/k8s"
 	"github.com/graphene-ci/pipeline/pkg/activity"
 	"github.com/graphene-ci/pipeline/pkg/artifact"
+	"github.com/graphene-ci/pipeline/pkg/id"
 	"github.com/graphene-ci/pipeline/pkg/pipeline"
 	"github.com/graphene-ci/pipeline/pkg/wire"
 	"go.temporal.io/sdk/temporal"
@@ -65,6 +66,9 @@ type run struct {
 	hostValues map[*abi.HostSetting]map[string]map[string]string
 	// metrics is the Victoria the run queries ("" = none).
 	metrics string
+	// collectors are each machine's OTLP collector as its executor answered
+	// once in this run.
+	collectors map[id.AgentId]collector
 	// nextJob distinguishes invocations, even when they share a machine and image.
 	nextJob int
 	// deadlines are when the open windows' limits end, by window index.
@@ -92,16 +96,17 @@ type run struct {
 
 func newRun(ctx pipeline.Context, input *spec.PackRun) *run {
 	return &run{
-		ctx:       ctx,
-		in:        input,
-		st:        newState(func() time.Time { return workflow.Now(ctx.Context) }, input.Limits.MaxRecords),
-		deadlines: map[int]time.Time{},
-		metrics:   input.MetricsURL,
-		steals:    map[string][]float64{},
-		agents:    map[string]pipeline.Agent{},
-		tlsCAs:    map[string]string{},
-		tlsCerts:  map[string]tlsIssued{},
-		brought:   map[string]pipeline.AttachedAgent{},
+		ctx:        ctx,
+		in:         input,
+		st:         newState(func() time.Time { return workflow.Now(ctx.Context) }, input.Limits.MaxRecords),
+		deadlines:  map[int]time.Time{},
+		metrics:    input.MetricsURL,
+		collectors: map[id.AgentId]collector{},
+		steals:     map[string][]float64{},
+		agents:     map[string]pipeline.Agent{},
+		tlsCAs:     map[string]string{},
+		tlsCerts:   map[string]tlsIssued{},
+		brought:    map[string]pipeline.AttachedAgent{},
 	}
 }
 

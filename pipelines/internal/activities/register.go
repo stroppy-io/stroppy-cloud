@@ -26,4 +26,5 @@ func Register(ctx pipeline.Context) {
 	ctx.RecordActivity(NameMetricQuery, MetricQuery)
 	ctx.RecordActivity(NameHostStat, HostStat)
 	ctx.RecordActivity(NameMachineFacts, MachineFacts)
+	ctx.RecordActivity(NameCollector, Collector)
 }

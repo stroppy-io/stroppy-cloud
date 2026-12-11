@@ -45,6 +45,7 @@ const (
 	TVar        = "var"
 	TResult     = "result"
 	TFileResult = "file_result"
+	TCollector  = "collector"
 	TProbe      = "probe_result"
 	TJobHandle  = "job_handle"
 	TCtx        = "ctx"
@@ -1106,6 +1107,11 @@ func Modules() []*Module {
 					Name: "ctx.snapshot", Module: ModCtx, Result: None(), Doc: "Takes machine snapshots.",
 					Params: []Param{req("m", typ.mach(), "Machine.")},
 				},
+				{
+					Name: "ctx.collector", Module: ModCtx, Result: Ref(TCollector),
+					Doc:    "Where a container on the machine sends its telemetry; for a tool that takes its collector from a file.",
+					Params: []Param{req("m", typ.mach(), "Machine.")},
+				},
 			},
 			Objects: []*ObjectType{
 				{Name: TResult, Module: ModCtx, Doc: "Result of a container or command.", Attrs: []*Attr{
@@ -1115,6 +1121,10 @@ func Modules() []*Module {
 					Field("stdout", typ.str,
 						"A container's stdout, its first 256 KiB: a machine-readable answer; empty for a command."),
 					Field("out", typ.str, "Host path of the output directory."),
+				}},
+				{Name: TCollector, Module: ModCtx, Doc: "The collector of a machine.", Attrs: []*Attr{
+					Field("endpoint", typ.str, "OTLP over HTTP, a URL; empty when nothing collects the run's telemetry."),
+					Field("headers", typ.str, "The headers every export carries, a comma-separated key=value list; empty when none."),
 				}},
 				{Name: TFileResult, Module: ModCtx, Doc: "Result of a file operation.", Attrs: []*Attr{
 					Field("ok", typ.bool, "Succeeded."),
@@ -1215,6 +1225,8 @@ func Modules() []*Module {
 					Params: []Param{
 						opt("files", Dict(typ.str, typ.str), "{}", "path -> content read by ctx.file.read."),
 						opt("inputs", Dict(typ.str, Any()), "{}", "Input overrides of the i the run gets."),
+						opt("collector", typ.str, `""`, "What ctx.collector answers as the endpoint of every machine."),
+						opt("collector_headers", typ.str, `""`, "What ctx.collector answers as the headers."),
 					},
 				},
 			},

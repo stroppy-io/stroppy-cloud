@@ -137,6 +137,34 @@ engine)`, `postgres_engine(i)`) и `packs/stroppy/orioledb@v0` 0.1.0
 (`TMPRL1103`, payload exceeded the error limit), а симуляция (`packruntest`
 отвечает activity из памяти) этого не видит. Новый код проверки =
 `check.Codes` + enum контракта + локали.
+Телеметрия прогона: контейнеры получают `OTEL_RESOURCE_ATTRIBUTES`
+(`stroppy.run_id`, `stroppy.tenant`, `stroppy.machine`, `stroppy.step`) —
+это метки их серий (`stroppy_run_id`, `stroppy_tenant`: по ним `runLabels()`
+области запрашивает `MetricQuery`). Исполнитель на каждой машине открывает
+локальный приёмник OTLP (SDK `pkg/obs.StartReceiver`, роль `machine`:
+loopback и docker0, один случайный порт; адреса — в env исполнителя
+`GRAPHENE_OTLP_ENDPOINT` и `…_BRIDGE`), ставит на ресурс метки
+`graphene.run/agent/namespace/role` и пересылает в дверь под своей учётной
+записью — токен и адрес двери контейнер не знает. Activity
+`stroppy.agent.collector` (`activities.Collector`, очередь агента, один раз
+на машину) возвращает оба адреса; `r.collectorOf(ctx, agent)` (`ctx.go`) даёт
+коллектор машины: адрес из входа прогона (`Observability.OTLPEndpoint` /
+`OTLPHeaders`), иначе loopback приёмника как `http://host:port`. Контейнер
+`ctx.container`/`ctx.start` идёт в сети хоста и получает его в
+`OTEL_EXPORTER_OTLP_ENDPOINT`; сервисы с `scrape` читает исполнитель
+(`dockerlib.Spec.Scrape`, серия `scope.name="graphene.obs"`), им адрес не
+нужен. Примитив `ctx.collector(m)` отдаёт пакету объект `collector{endpoint,
+headers}`: `std` пишет экспортер в конфиг stroppy (`runs.otlp_export`; stroppy
+6.6 не читает OTEL-env, но ресурс берёт из `OTEL_RESOURCE_ATTRIBUTES` через
+`resource.Default()`). Без `metrics_url` окно, которое открывает метрика
+(`at(...)`), падает `metrics_unavailable` при открытии шага (`openWindows`), а
+не опрашивает пустой адрес до лимита шага. На проде
+`STROPPY_INFRA_PACKS_RUN_METRICS_URL=http://vmsingle-vm.observability.svc.cluster.local:8428`
+(воркер прогона в кластере). Важно: публичный `otel.stroppy.io` с bearer-токеном
+для прогонов не нужен и неверен — тот коллектор пишет в Victoria через
+`prometheusremotewrite` (атрибуты ресурса уходят в `target_info`), а Graphene
+пишет в родной OTLP-приёмник Victoria, где атрибуты ресурса становятся
+метками (на сериях 0.7: `graphene_run`, `service_name`).
 `st.<role>` несёт `size`/`mem`/`generator`, `st.<service>` и `st.<job>` —
 что объявили (`image`, `cmd`, `entrypoint`, `files`, `tls`, …). `failure(...)`
 хранит позицию: проверка reachable матчит отказ, переданный тесту через

@@ -65,6 +65,12 @@ func (r *run) openWindows(
 		return set, nil
 	}
 
+	// A window a metric opens is a metric condition: without Victoria it
+	// would poll a query nobody answers until the step's limit.
+	if len(phases) > 1 && r.metrics == "" {
+		return nil, platform(spec.FailMetrics, ErrNoVictoria, phases[0].Step.Key(), nil)
+	}
+
 	set.enter(thread, frame.ctx, 0)
 
 	if timeout, isDuration := builtins.AsDuration(args["timeout"]); isDuration && timeout > 0 {

@@ -554,6 +554,63 @@ func TestSimulatedPackRun(t *testing.T) {
 			},
 		},
 		{
+			// A container of the run is told where its telemetry goes by the
+			// standard environment: the executor's local OTLP intake.
+			name: "a container gets the executor's intake", version: "0.1.0", body: happyBody,
+			opts: func() packruntest.Options { return packruntest.Options{Collector: "127.0.0.1:43127"} },
+			check: func(t *testing.T, s *sim, result spec.PackResult, werr error) {
+				t.Helper()
+				require.NoError(t, werr)
+				require.Equal(t, packruntest.Job{Image: "ghcr.io/stroppy-io/tool:1", Env: []string{
+					"OTEL_RESOURCE_ATTRIBUTES=stroppy.run_id=" + simRunID + ",stroppy.tenant=" + simTenant + ",stroppy.machine=db-1,stroppy.step=",
+					"OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:43127",
+				}}, s.world.Jobs()[len(s.world.Jobs())-1])
+			},
+		},
+		{
+			// An executor without a door has no intake: nothing is exported.
+			name: "no intake exports nothing", version: "0.1.0", body: happyBody,
+			check: func(t *testing.T, s *sim, result spec.PackResult, werr error) {
+				t.Helper()
+				require.NoError(t, werr)
+				for _, job := range s.world.Jobs() {
+					require.NotContains(t, job.Env, "OTEL_EXPORTER_OTLP_ENDPOINT=")
+				}
+			},
+		},
+		{
+			// A run whose input names a collector exports there, with its
+			// headers: the intake is for runs that name none.
+			name: "the run's own collector wins over the intake", version: "0.1.0", body: happyBody,
+			opts: func() packruntest.Options { return packruntest.Options{Collector: "127.0.0.1:43127"} },
+			input: func(in *spec.PackRun) {
+				in.Observability.OTLPEndpoint = "https://otel.example"
+				in.Observability.OTLPHeaders = "authorization=Bearer t"
+			},
+			check: func(t *testing.T, s *sim, result spec.PackResult, werr error) {
+				t.Helper()
+				require.NoError(t, werr)
+				require.Equal(t, packruntest.Job{Image: "ghcr.io/stroppy-io/tool:1", Env: []string{
+					"OTEL_RESOURCE_ATTRIBUTES=stroppy.run_id=" + simRunID + ",stroppy.tenant=" + simTenant + ",stroppy.machine=db-1,stroppy.step=",
+					"OTEL_EXPORTER_OTLP_ENDPOINT=https://otel.example", "OTEL_EXPORTER_OTLP_HEADERS=authorization=Bearer t",
+				}}, s.world.Jobs()[len(s.world.Jobs())-1])
+			},
+		},
+		{
+			// A tool that takes its exporter from a config file (stroppy) reads
+			// the collector through ctx.
+			name: "the collector is the package's to read", version: "0.1.0",
+			body: `    c = ctx.collector(st.db.first())
+    ctx.save(report, content = c.endpoint + "|" + c.headers)`,
+			opts: func() packruntest.Options { return packruntest.Options{Collector: "127.0.0.1:43127"} },
+			check: func(t *testing.T, _ *sim, result spec.PackResult, werr error) {
+				t.Helper()
+				require.NoError(t, werr)
+				require.Len(t, result.Files, 1)
+				require.Equal(t, int64(len("http://127.0.0.1:43127|")), result.Files[0].Size)
+			},
+		},
+		{
 			name: "service never ready", version: "0.1.0", body: happyBody,
 			opts: func() packruntest.Options {
 				return packruntest.Options{Health: func(container string) error {

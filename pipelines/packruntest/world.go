@@ -13,6 +13,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -71,6 +72,9 @@ type Options struct {
 	// Bandwidth is what the iperf3 probe measures, in Gbit per second;
 	// nil: 10.
 	Bandwidth func(from, to string) float64
+	// Collector is the executor's local OTLP intake as its agent answers
+	// it, host:port; empty: the executor has no door and nothing exports.
+	Collector string
 }
 
 // Command is a program the stand ran on a machine, as it was given: no
@@ -78,6 +82,12 @@ type Options struct {
 type Command struct {
 	Agent string
 	Argv  []string
+}
+
+// Job is a container the run started, as it was given to the daemon.
+type Job struct {
+	Image string
+	Env   []string
 }
 
 // World is the simulated world of one run.
@@ -92,6 +102,8 @@ type World struct {
 	registry *httptest.Server
 	// statCalls counts /proc/stat readings per machine for the stock answer.
 	statCalls map[string]uint64
+	// jobs are the containers the run started, with their environment.
+	jobs []Job
 }
 
 // Install registers the activities of stroppy-pack-run: the run queue's
@@ -500,11 +512,26 @@ func installMeasurement(sim *pipelinetest.World, world *World) {
 				VCPU: stockVCPU, RAMGB: stockRAMGB, Kernel: "6.8.0", SystemVendor: "Yandex Cloud", Virtualized: true,
 			}, nil
 		})
+	pipelinetest.Handle1(
+		sim, activities.NameCollector,
+		func(_ workflow.Context, _ activities.CollectorRequest) (activities.CollectorResult, error) {
+			if world.opts.Collector == "" {
+				return activities.CollectorResult{}, nil
+			}
+
+			_, port, _ := net.SplitHostPort(world.opts.Collector)
+
+			return activities.CollectorResult{Loopback: world.opts.Collector, Bridge: net.JoinHostPort(intakeBridge, port)}, nil
+		})
 	sim.Handle("docker.job", func(ctx workflow.Context, args []any) (any, error) {
 		var job dockerlib.JobSpec
 		if err := pipelinetest.Decode(args, 0, &job); err != nil {
 			return nil, fmt.Errorf("docker.job: %w", err)
 		}
+
+		world.mu.Lock()
+		world.jobs = append(world.jobs, Job{Image: job.Config.Image, Env: job.Config.Env})
+		world.mu.Unlock()
 
 		if world.opts.JobFail != nil {
 			if err := world.opts.JobFail(job.Name); err != nil {
@@ -524,6 +551,18 @@ func installMeasurement(sim *pipelinetest.World, world *World) {
 		}
 	})
 }
+
+// Jobs are the containers the run started so far, in order.
+func (w *World) Jobs() []Job {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+
+	return append([]Job{}, w.jobs...)
+}
+
+// intakeBridge is the docker bridge address of a simulated intake: the
+// same port on docker's default gateway.
+const intakeBridge = "172.17.0.1"
 
 // calibLines is the tools' output for a machine: the stock measurement, or
 // the world's own.

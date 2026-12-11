@@ -34,7 +34,7 @@ func TestDependencyDocuments(t *testing.T) {
 
 	s, ws := sessionOf(t, "stroppy/postgres-tpcc")
 	file := "stroppy/std@v0/stroppy.star"
-	document := uri.File("/d/stroppy/std@v0/0.12.0/stroppy.star")
+	document := uri.File("/d/stroppy/std@v0/0.12.1/stroppy.star")
 
 	require.Equal(t, document, s.docURI(file))
 	require.Equal(t, file, s.path(document))
@@ -97,7 +97,7 @@ func TestDocumentLinksOfLoads(t *testing.T) {
 		targets = append(targets, link.Target.FsPath())
 	}
 
-	require.Contains(t, targets, "/d/stroppy/std@v0/0.12.0/stroppy.star")
+	require.Contains(t, targets, "/d/stroppy/std@v0/0.12.1/stroppy.star")
 
 	idx, _ := ws.Index("tpcc.star")
 	loads := 0
@@ -592,7 +592,7 @@ func TestOpenedDependencyStaysReadOnly(t *testing.T) {
 	t.Parallel()
 
 	for _, document := range []uri.URI{
-		uri.File("/d/stroppy/std@v0/0.12.0/stroppy.star"),
+		uri.File("/d/stroppy/std@v0/0.12.1/stroppy.star"),
 		uri.File("/abi/@stand.star"),
 	} {
 		t.Run(string(document), func(t *testing.T) {

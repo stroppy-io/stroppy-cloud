@@ -42,6 +42,29 @@ def run(ctx, i, st):
 x = test("x", inputs = [warehouses], stand = stand, steps = [s_run, s_load, s_measure], measures = [tps], files = [report], failures = [broken], run = run)
 `
 
+// A window a metric opens is a metric condition: with no Victoria the run
+// fails as the step opens, not at the limit of a step whose next window
+// polls a query nobody can answer.
+func TestSimulatedPhasedStepWithoutVictoria(t *testing.T) {
+	t.Parallel()
+
+	closure := mountClosure("0.1.0", windowsSrc)
+	digest, err := closure.Digest()
+	require.NoError(t, err)
+
+	s := newSim(t, closure, packruntest.Options{})
+
+	input := simInput(digest, "0.1.0")
+	input.MetricsURL = ""
+
+	result, _ := s.execute(t, input, nil)
+
+	failure := typedFailure(t, result)
+	require.Equal(t, spec.FailurePlatform, failure.Type)
+	require.Equal(t, spec.FailMetrics, failure.Key)
+	require.Equal(t, "load", failure.Step)
+}
+
 func TestSimulatedWindows(t *testing.T) {
 	t.Parallel()
 
