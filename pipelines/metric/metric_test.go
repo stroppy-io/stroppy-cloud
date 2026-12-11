@@ -1,4 +1,4 @@
-package activities
+package metric
 
 import (
 	"context"
@@ -42,13 +42,13 @@ func TestMetricQuery(t *testing.T) {
 
 	server := victoria(t, http.StatusOK, instantAnswer)
 
-	got, err := MetricQuery(context.Background(), MetricQueryRequest{
+	got, err := Query(context.Background(), Request{
 		URL: server.URL + "/", Query: `up{job="x"}`, Labels: map[string]string{"stroppy_run_id": "r1"},
 	})
 	require.NoError(t, err)
 	require.Equal(t, []Sample{{Metric: map[string]string{"__name__": "up", "job": "x", "stroppy_run_id": "r1"}, Value: 1}}, got.Samples)
 
-	everything, err := MetricQuery(context.Background(), MetricQueryRequest{URL: server.URL, Query: `up{job="x"}`})
+	everything, err := Query(context.Background(), Request{URL: server.URL, Query: `up{job="x"}`})
 	require.NoError(t, err)
 	require.Len(t, everything.Samples, 2)
 	require.InDelta(t, 0, everything.Samples[1].Value, 0)
@@ -73,12 +73,12 @@ func TestMetricQueryRefusals(t *testing.T) {
 
 			server := victoria(t, c.status, c.body)
 
-			_, err := MetricQuery(context.Background(), MetricQueryRequest{URL: server.URL, Query: `up{job="x"}`})
+			_, err := Query(context.Background(), Request{URL: server.URL, Query: `up{job="x"}`})
 			require.ErrorContains(t, err, c.want)
 		})
 	}
 
-	_, err := MetricQuery(context.Background(), MetricQueryRequest{URL: "http://127.0.0.1:1", Query: "up"})
+	_, err := Query(context.Background(), Request{URL: "http://127.0.0.1:1", Query: "up"})
 	require.ErrorContains(t, err, "victoria")
 }
 
@@ -106,7 +106,7 @@ func TestMetricQueryScopesBeforeAggregation(t *testing.T) {
 	}))
 	t.Cleanup(server.Close)
 
-	got, err := MetricQuery(t.Context(), MetricQueryRequest{
+	got, err := Query(t.Context(), Request{
 		URL: server.URL, Query: "sum(m)", At: time.Unix(1_700_000_000, 125000000),
 		Labels: map[string]string{"stroppy_run_id": "r1"},
 	})
