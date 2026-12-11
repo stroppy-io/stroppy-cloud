@@ -658,9 +658,17 @@ slack, a step without an expected duration is bounded by the run alone;
 `progress_interval` (5s) is how often a running step's progress is read;
 `max_records` (100000) caps the
 measurement rows; `max_machines` (8) caps a stand; `metrics_url` (empty)
-is the VictoriaMetrics or Prometheus HTTP API the metric conditions of
-`wait.until` ask — with none a metric condition fails the run with the
-`metrics_unavailable` cause; `token_grace` (1h) is how long the run's
+is the VictoriaMetrics or Prometheus HTTP API the run's worker asks: the
+metric conditions of `wait.until`, every window a metric opens (`at`) and
+the step's progress read it. With none a metric condition fails the run
+with the `metrics_unavailable` cause; a window a metric opens fails the
+same way as its step opens, instead of asking an empty address until the
+step's limit. The address is the store as the worker reaches it: on a
+cluster the service's name. `otlp_endpoint` (empty) names a collector the
+run's containers export to by themselves, with `otlp_headers` (a
+comma-separated `key=value` list) on every export; a run that names none
+sends its telemetry to the executor's local intake (below), which needs no
+address and no token. `token_grace` (1h) is how long the run's
 registry token lives past the run's bound; `machines.*` are the defaults
 every stand machine is ordered with (`image` ubuntu-2404-lts,
 `instance_type` standard-v3, `disk_type` network-ssd, `zone`
@@ -1440,6 +1448,22 @@ invocation in the agent's run workspace. The result of `ctx.container` or
 string when no output was requested. `ctx.file.read` on that machine
 returns `ok=False`, empty `text` and `error="not_found"` for a missing file;
 other read errors fail the activity.
+
+**Telemetry.** Every container of the run gets `OTEL_RESOURCE_ATTRIBUTES`
+(`stroppy.run_id`, `stroppy.tenant`, `stroppy.machine`, `stroppy.step`): the
+labels of its series. A service with a `scrape` path is read by the
+executor, which ships the readings under its own credential. The
+workload's own telemetry goes the same way: the executor on every machine
+opens a local OTLP intake (loopback and the docker bridge, one plaintext
+port), stamps the run on every resource and forwards to the door under the
+executor's credential, so a container never learns the door or a token.
+`ctx.collector(m)` is where a container on machine `m` sends it: `endpoint`
+(an OTLP over HTTP URL) and `headers`. A container of `ctx.container` runs
+on the host network and gets the endpoint in `OTEL_EXPORTER_OTLP_ENDPOINT`
+by itself; a tool that takes its collector from a config file, as stroppy
+does, reads it through the primitive (`std` writes the exporter into the
+stroppy config). `endpoint` is empty where nothing collects the run's
+telemetry. A run that names `otlp_endpoint` sends everything there instead.
 
 **Timeouts.** The run timeout bounds the whole run (`run_timeout`
 failure at the open step). A step with an expected duration is bounded by

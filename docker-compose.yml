@@ -150,6 +150,10 @@ services:
       # are MinIO's local defaults, for the local stand only.
       STROPPY_INFRA_PACKS_EXECUTOR_POOL: "1"
       STROPPY_INFRA_PACKS_VICTORIA_LOGS_URL: http://victoria-logs:9428
+      # A run's worker reads the run's metrics where it runs, on Graphene's
+      # cluster; the containers' telemetry needs no address here (the
+      # executor's local intake forwards it).
+      STROPPY_INFRA_PACKS_RUN_METRICS_URL: ${STROPPY_INFRA_PACKS_RUN_METRICS_URL:-http://vmsingle-vm.observability.svc.cluster.local:8428}
       STROPPY_INFRA_PACKS_S3_ENDPOINT: http://rustfs:9000
       STROPPY_INFRA_PACKS_S3_BUCKET: stroppy-packs
       STROPPY_INFRA_PACKS_S3_ACCESS_KEY: minioadmin

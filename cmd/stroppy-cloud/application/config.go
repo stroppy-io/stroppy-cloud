@@ -163,9 +163,15 @@ type PackRunConfig struct {
 	MaxRecords  int `json:"max_records"  schemapb:"default=100000;gte=1"`
 	MaxMachines int `json:"max_machines" schemapb:"default=8;gte=1"`
 	// MetricsURL is the VictoriaMetrics (or Prometheus) HTTP API that the
-	// metric conditions of wait.until ask. Empty: a metric condition fails
-	// the run with that cause.
+	// metric conditions of wait.until and the windows a metric opens ask.
+	// Empty: a metric condition fails the run with that cause.
 	MetricsURL string `json:"metrics_url,omitempty" validate:"omitempty,url"`
+	// OTLPEndpoint is a collector the containers of a run export their
+	// telemetry to over OTLP/HTTP, with OTLPHeaders (a comma-separated
+	// key=value list) on every export. Empty: the run's telemetry goes to
+	// the executor's local intake, which needs neither.
+	OTLPEndpoint string `json:"otlp_endpoint,omitempty" validate:"omitempty,url"`
+	OTLPHeaders  string `json:"otlp_headers,omitempty"`
 	// TokenGrace is how long a run's registry token lives past the run's
 	// own bound.
 	TokenGrace time.Duration `json:"token_grace" schemapb:"default=1h;gte=1m"`

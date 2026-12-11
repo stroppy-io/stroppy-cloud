@@ -127,7 +127,7 @@ func seedStandPack(t *testing.T, e *e2e, slug string) string {
 
 	files := xFiles()
 	files["pack.star"] = bytes.ReplaceAll(files["pack.star"], []byte("acropack/x"), []byte(slug+"/x"))
-	files["pack.star"] = bytes.ReplaceAll(files["pack.star"], []byte(`deps = {"stroppy/std@v0": "0.12.0"}, `), nil)
+	files["pack.star"] = bytes.ReplaceAll(files["pack.star"], []byte(`deps = {"stroppy/std@v0": "0.12.1"}, `), nil)
 	files["x.star"] = []byte(`
 load("@ui", "column", "tabs")
 warehouses = input.int("warehouses", min = 1, default = 1)

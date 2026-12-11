@@ -56,6 +56,12 @@ type Config struct {
 	// MetricsURL is the metrics API the run's metric conditions ask; empty
 	// refuses a metric condition with that cause.
 	MetricsURL string
+	// OTLPEndpoint is where the run's containers export their telemetry over
+	// OTLP/HTTP (the workload and the exporters) when the installation names
+	// a collector; empty: the executor's local intake. OTLPHeaders ride on
+	// every export.
+	OTLPEndpoint string
+	OTLPHeaders  string
 	// TokenGrace is how long the run's registry token lives past the run's
 	// own bound.
 	TokenGrace time.Duration
@@ -200,8 +206,11 @@ func (s *Service) PrepareInput(ctx context.Context, actor auth.Actor, scope Scop
 			CredentialsSecret: provider.ActiveCredentials(profile), ProviderConfigName: spec.ProviderConfigName(
 				scope.Namespace, profile.ID.String()),
 		},
-		Network:       provider.NetworkOf(profile.Settings),
-		Observability: spec.Observability{Labels: map[string]string{labelRun: runID.String(), labelTenant: scope.Slug}},
+		Network: provider.NetworkOf(profile.Settings),
+		Observability: spec.Observability{
+			OTLPEndpoint: s.cfg.OTLPEndpoint, OTLPHeaders: s.cfg.OTLPHeaders,
+			Labels: map[string]string{labelRun: runID.String(), labelTenant: scope.Slug},
+		},
 	}
 
 	var region struct {
