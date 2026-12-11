@@ -63,14 +63,21 @@ func (r *run) outcomeOf(err error) error {
 		return nil
 	}
 
-	// A cancellation of the run is the run's end, not a failure of the test's
-	// code: it goes back as it came, and Temporal closes the run canceled.
-	if canceled := r.cancellation(err); canceled != nil {
-		return canceled
+	// The run's own cancellation is the run's end, not a failure of the
+	// test's code: it goes back as it came, and Temporal closes the run
+	// canceled.
+	if r.ctx.Err() != nil {
+		return r.cancellation(err)
 	}
 
+	// A step past its limit canceled its own action, and that ends with a
+	// canceled error: it is the step's timeout, a failure, not the run's.
 	if r.timedOut != "" {
 		return &FailureError{Failure: failure(spec.FailureTimeout, spec.FailStepTimeout, err, nil, r.timedOut)}
+	}
+
+	if canceled := r.cancellation(err); canceled != nil {
+		return canceled
 	}
 
 	// A ctx primitive that ended on a platform failure keeps its type and

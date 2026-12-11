@@ -179,7 +179,9 @@ func (r *run) container() builtins.Impl {
 
 		r.markDirty(machine.Name, command(jobspec.Config.Cmd))
 
-		if err := r.pull(frame.ctx, agent, jobspec.Config.Image, machine.Name); err != nil {
+		// The container runs in the action's own context: a limit that runs
+		// out cancels it, and the agent removes the container.
+		if err := r.pull(set.action, agent, jobspec.Config.Image, machine.Name); err != nil {
 			return nil, err
 		}
 
@@ -187,7 +189,7 @@ func (r *run) container() builtins.Impl {
 
 		managed, _ := starlark.AsString(args["managed_ydb"])
 
-		report, err = r.runContainerJob(frame.ctx, agent, jobspec, managed, activitySource(positionOf(thread)))
+		report, err = r.runContainerJob(set.action, agent, jobspec, managed, activitySource(positionOf(thread)))
 		if err != nil {
 			if r.timedOut != "" {
 				return nil, fmt.Errorf("%w: %w", ErrActivity, err)
@@ -440,7 +442,9 @@ func (r *run) start() builtins.Impl {
 			return nil, err
 		}
 
-		job.begin(frame.ctx, r, set, managed, activitySource(positionOf(thread)))
+		// The job runs in the action's own context: a limit that runs out
+		// cancels it, and the agent removes the container.
+		job.begin(set.action, r, set, managed, activitySource(positionOf(thread)))
 
 		return builtins.NewObject(
 			abi.TJobHandle,
@@ -527,7 +531,7 @@ func (r *run) command() builtins.Impl {
 
 		var result activities.HostCommandResult
 
-		result, err = activity.Activity(frame.ctx, agent, activity.Fn(activities.NameHostCommand, activities.HostCommand,
+		result, err = activity.Activity(set.action, agent, activity.Fn(activities.NameHostCommand, activities.HostCommand,
 			activities.HostCommandRequest{Argv: strListOr(args["argv"])}),
 			atSource(activitySource(positionOf(thread)), agentOptions()...)...)
 		if err != nil {
@@ -769,8 +773,9 @@ func (r *run) sleep() builtins.Impl {
 
 		d, _ := builtins.AsDuration(args["d"])
 
-		if err := workflow.Sleep(frame.ctx.Context, d); err != nil {
-			return starlark.None, fmt.Errorf("%w: %w", ErrActivity, err)
+		// The timer is the action's own: a limit that runs out ends it.
+		if err := workflow.Sleep(set.action.Context, d); err != nil {
+			return nil, fmt.Errorf("%w: %w", ErrActivity, err)
 		}
 
 		return starlark.None, nil

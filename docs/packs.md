@@ -1493,8 +1493,12 @@ telemetry.
 
 **Timeouts.** The run timeout bounds the whole run (`run_timeout`
 failure at the open step). A step with an expected duration is bounded by
-expected × factor + slack (`step_timeout` at that step). `wait.*` use
-their own `timeout` argument.
+expected × factor + slack (`step_timeout` at that step). Past the limit the
+step's action stops at once: the container of `ctx.container`, `ctx.start`
+and `ctx.command` is cancelled and the agent removes it, a `ctx.sleep` ends;
+the run fails there and does not wait for the action to end in its own time
+(the agent's limit on a container is a day). `wait.*` use their own
+`timeout` argument.
 
 **Failures** are typed. `platform` names its key: `closure_unavailable`,
 `provision_failed`, `machine_unavailable`, `quota_exhausted`, `too_large`,

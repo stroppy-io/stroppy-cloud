@@ -57,6 +57,9 @@ type Options struct {
 	Probe func(agent id.AgentId, target activities.NetTarget) activities.NetPairResult
 	// PullsFail makes every image pull fail.
 	PullsFail error
+	// JobHang makes the jobs it names run until the run cancels their
+	// activity; nil: every job ends at once.
+	JobHang func(name string) bool
 	// JobFail is the Docker daemon's refusal of a job by name; nil: every
 	// job runs.
 	JobFail func(name string) error
@@ -104,6 +107,8 @@ type World struct {
 	statCalls map[string]uint64
 	// jobs are the containers the run started, with their environment.
 	jobs []Job
+	// stopped are the hanging jobs the run canceled, in order.
+	stopped []string
 }
 
 // Install registers the activities of stroppy-pack-run: the run queue's
@@ -555,6 +560,18 @@ func installMeasurement(sim *pipelinetest.World, world *World) {
 			}
 		}
 
+		if world.opts.JobHang != nil && world.opts.JobHang(job.Name) {
+			// As the agent's job does: it ends when its activity is
+			// canceled, not by itself.
+			_ = workflow.Await(ctx, func() bool { return ctx.Err() != nil })
+
+			world.mu.Lock()
+			world.stopped = append(world.stopped, job.Name)
+			world.mu.Unlock()
+
+			return dockerlib.JobReport{}, ctx.Err()
+		}
+
 		switch job.Name {
 		case "stroppy-calib":
 			return dockerlib.JobReport{Stdout: world.calibLines(string(pipelinetest.Agent(ctx)))}, nil
@@ -566,6 +583,15 @@ func installMeasurement(sim *pipelinetest.World, world *World) {
 			return dockerlib.JobReport{}, nil
 		}
 	})
+}
+
+// StoppedJobs are the hanging containers the run stopped by canceling
+// their activity, in order.
+func (w *World) StoppedJobs() []string {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+
+	return append([]string(nil), w.stopped...)
 }
 
 // Jobs are the containers the run started so far, in order.

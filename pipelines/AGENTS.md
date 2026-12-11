@@ -286,6 +286,19 @@ yandex: все три профиля — standard-v3: семей highcpu-v3/high
   (`internal/domain/run/connectivity.go`), и `TestConnectivityReadsThePipelinesPath`
   держит обе стороны на одном типе. Проба набирает порт на адресе
   (`dialAddress`), а не голый адрес.
+- Предел шага останавливает и само действие: `windows.action` — контекст
+  действия (`ctx.container`, `ctx.start`, `ctx.command`, `ctx.sleep`), его
+  отменяет лимит окна (`armLimit`), таймаут действия (`armTimeout`) и
+  `close`. До 0.8.16 лимит отменял только поток Starlark, а job контейнера
+  (StartToClose сутки) шёл до своего конца: TPC-DS на MySQL на проде простоял
+  17 минут после `step_timeout`. Activity `docker.job` библиотеки при отмене
+  снимает контейнер. `outcomeOf`: отмена самого прогона — первой, затем
+  `r.timedOut` (ошибка отменённого действия — это `step_timeout`, а не
+  отмена прогона), затем прочие `CanceledError`. Симуляция: `JobHang` в
+  `packruntest.Options` держит job до отмены activity (`World.StoppedJobs`);
+  подвешивать только job'ы `-ctx-`, иначе зависает калибровочный
+  `stroppy-calib` этапа развёртывания. `println` и логгер workflow в
+  симуляции не видны — отлаживать через состояние мира.
 - Уже скачанный образ с `@sha256:` используется локально без обращения
   в registry; mutable tag всегда обновляется. Сетевые ошибки pull
   повторяются с растущей паузой в пределах activity deadline; auth/manifest

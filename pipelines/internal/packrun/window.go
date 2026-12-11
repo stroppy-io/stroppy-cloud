@@ -34,6 +34,11 @@ type windows struct {
 	// limit stops the action's own timeout; limitKey is its deadline's key.
 	limit    func()
 	limitKey int
+	// action is the context the action's own work runs in (a container's
+	// pull and job); stopAction cancels it when a limit runs out, so the
+	// work stops at once instead of ending in its own time.
+	action     pipeline.Context
+	stopAction func()
 }
 
 // openWindows opens the first window of an action's step = argument; an
@@ -61,14 +66,17 @@ func (r *run) openWindows(
 		}
 	}
 
-	if len(phases) == 0 {
-		return set, nil
-	}
-
 	// A window a metric opens is a metric condition: without Victoria it
 	// would poll a query nobody answers until the step's limit.
 	if len(phases) > 1 && r.metrics == "" {
 		return nil, platform(spec.FailMetrics, ErrNoVictoria, phases[0].Step.Key(), nil)
+	}
+
+	actx, stopAction := workflow.WithCancel(frame.ctx.Context)
+	set.action, set.stopAction = pipeline.Context{Context: actx}, stopAction
+
+	if len(phases) == 0 {
+		return set, nil
 	}
 
 	set.enter(thread, frame.ctx, 0)
@@ -97,7 +105,7 @@ func (w *windows) enter(thread *starlark.Thread, ctx pipeline.Context, phase int
 	tctx, cancel := workflow.WithCancel(ctx.Context)
 	w.stop = cancel
 
-	w.run.armLimit(tctx, thread, index, step.Key(), expected)
+	w.run.armLimit(tctx, thread, index, step.Key(), expected, w.stopAction)
 	w.run.armProgress(tctx, step, window)
 }
 
@@ -132,10 +140,16 @@ func (w *windows) close(ctx pipeline.Context) {
 	}
 
 	w.leave(ctx)
+
+	if w.stopAction != nil {
+		w.stopAction()
+		w.stopAction = nil
+	}
 }
 
 // armTimeout bounds the whole action: past the timeout the open window
-// times out and the run's thread is canceled, as a step's own limit does.
+// times out, the action is canceled and the run's thread is canceled, as a
+// step's own limit does.
 func (w *windows) armTimeout(thread *starlark.Thread, ctx pipeline.Context, timeout time.Duration) {
 	lctx, cancel := workflow.WithCancel(ctx.Context)
 	w.limit = cancel
@@ -153,6 +167,7 @@ func (w *windows) armTimeout(thread *starlark.Thread, ctx pipeline.Context, time
 			events.Emit(pipeline.Context{Context: gctx}, StepFinished, stepPayload(closed))
 		}
 
+		w.stopAction()
 		thread.Cancel("action timeout")
 	})
 }
@@ -206,10 +221,12 @@ func (r *run) expectedOf(thread *starlark.Thread, step *builtins.Object) (time.D
 	return d, nil
 }
 
-// armLimit starts a window's clock: past its limit the run's thread is
-// canceled and the run ends in a timeout failure at that step. A step
-// without an expected duration is bounded by the run alone.
-func (r *run) armLimit(ctx workflow.Context, thread *starlark.Thread, index int, key string, expected time.Duration) {
+// armLimit starts a window's clock: past its limit the action is canceled,
+// the run's thread is canceled and the run ends in a timeout failure at that
+// step. A step without an expected duration is bounded by the run alone.
+func (r *run) armLimit(
+	ctx workflow.Context, thread *starlark.Thread, index int, key string, expected time.Duration, stopAction func(),
+) {
 	limit := r.in.Limits.StepLimit(expected)
 	if limit <= 0 {
 		return
@@ -227,6 +244,7 @@ func (r *run) armLimit(ctx workflow.Context, thread *starlark.Thread, index int,
 			events.Emit(pipeline.Context{Context: gctx}, StepFinished, stepPayload(closed))
 		}
 
+		stopAction()
 		thread.Cancel("step timeout")
 	})
 }
