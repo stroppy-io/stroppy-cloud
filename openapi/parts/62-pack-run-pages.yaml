@@ -249,6 +249,7 @@ components:
         - provision_failed
         - machine_unavailable
         - quota_exhausted
+        - too_large
         - agent_lost
         - docker_unavailable
         - image_pull_failed

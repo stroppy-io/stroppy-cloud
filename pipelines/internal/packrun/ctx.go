@@ -567,8 +567,11 @@ func (r *run) fileRead() builtins.Impl {
 			return nil, platform(spec.FailDeploy, err, r.st.currentStep(), map[string]string{"path": path})
 		}
 
-		if result.Missing {
-			return fileResult(false, "", "not_found"), nil
+		switch {
+		case result.Missing:
+			return fileResult(false, "", fileNotFound), nil
+		case result.TooLarge:
+			return fileResult(false, "", fileTooLarge), nil
 		}
 
 		return fileResult(true, result.Content, ""), nil
@@ -594,8 +597,14 @@ func (r *run) filesWrite() builtins.Impl {
 			}
 		}
 
-		_, err = activity.Activity(frame.ctx, agent, activity.Fn(activities.NameFileWrite, activities.HostFS{}.WriteFiles,
-			activities.HostWriteRequest{Files: files}),
+		write := activities.HostWriteRequest{Files: files}
+		if size := activities.PayloadSize(write); size > spec.MaxPayloadBytes {
+			return nil, tooLarge(wordFiles, size, r.st.currentStep())
+		}
+
+		writeFiles := activity.Fn(activities.NameFileWrite, activities.HostFS{}.WriteFiles, write)
+
+		_, err = activity.Activity(frame.ctx, agent, writeFiles,
 			atSource(activitySource(positionOf(thread)), agentOptions()...)...)
 		if err != nil {
 			if r.timedOut != "" {
@@ -869,6 +878,12 @@ func (r *run) save() builtins.Impl {
 		name := "file-" + key
 		if window.Name != "" {
 			name += "-" + window.Name
+		}
+
+		// The bytes are an activity's argument: what the engine cannot carry
+		// is refused here, or the upload would be retried without end.
+		if size := activities.PayloadSize([]byte(content)); size > spec.MaxPayloadBytes {
+			return nil, tooLarge(wordSavedFile, size, window.Key)
 		}
 
 		handle := pipeline.NewArtifact(frame.ctx, name, artifact.FromBytes([]byte(content)))

@@ -244,6 +244,10 @@ func (r *run) applySteps(
 	for _, step := range steps {
 		switch {
 		case step.file != nil:
+			if size := activities.PayloadSize(*step.file); size > spec.MaxPayloadBytes {
+				return saved, tooLarge(wordHostFile, size, "")
+			}
+
 			write := activity.Fn(activities.NameFileWrite, activities.HostFS{}.WriteFiles, *step.file)
 			if _, err := activity.Activity(ctx, agent, write, activity.WithTimeout(filesTimeout)); err != nil {
 				return saved, fmt.Errorf("%w: %w", ErrActivity, err)
@@ -298,7 +302,7 @@ func readSysfsRestore(ctx pipeline.Context, agent pipeline.Agent, name string) (
 
 func sysfsRestoreValue(name string, prior activities.FileReadResult) (string, error) {
 	text := strings.TrimSpace(prior.Content)
-	if prior.Missing || prior.Truncated || text == "" || strings.ContainsRune(text, 0) {
+	if prior.Missing || prior.TooLarge || text == "" || strings.ContainsRune(text, 0) {
 		return "", errSysfsRestore
 	}
 

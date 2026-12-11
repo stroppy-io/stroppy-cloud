@@ -4210,7 +4210,7 @@ export interface components {
          * @description The key of a failure the platform itself raises (pipelines/spec.PlatformFailures equals this enum); a failure of another key is the package's or the test's own. The UI shows its own text.
          * @enum {string}
          */
-        PackPlatformFailure: "closure_unavailable" | "evaluation_failed" | "provision_failed" | "machine_unavailable" | "quota_exhausted" | "agent_lost" | "docker_unavailable" | "image_pull_failed" | "deploy_failed" | "service_not_ready" | "link_unreachable" | "metrics_unavailable" | "run_timeout" | "step_timeout" | "refused";
+        PackPlatformFailure: "closure_unavailable" | "evaluation_failed" | "provision_failed" | "machine_unavailable" | "quota_exhausted" | "too_large" | "agent_lost" | "docker_unavailable" | "image_pull_failed" | "deploy_failed" | "service_not_ready" | "link_unreachable" | "metrics_unavailable" | "run_timeout" | "step_timeout" | "refused";
         PackRunTimelineRefusal: {
             key: string;
             field?: string;

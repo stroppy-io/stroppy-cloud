@@ -43,7 +43,7 @@ def stand(i, env):
 		{name: "unreadable", readErr: os.ErrPermission, fails: true},
 		{name: "ambiguous", defrag: activities.FileReadResult{Content: "always [defer] [madvise] never\n"}, fails: true},
 		{name: "no selection", defrag: activities.FileReadResult{Content: "always defer madvise never\n"}, fails: true},
-		{name: "truncated", defrag: activities.FileReadResult{Content: "[madvise]", Truncated: true}, fails: true},
+		{name: "truncated", defrag: activities.FileReadResult{Content: "[madvise]", TooLarge: true}, fails: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()

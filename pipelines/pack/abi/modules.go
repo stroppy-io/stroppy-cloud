@@ -1011,14 +1011,16 @@ func Modules() []*Module {
 				},
 				{
 					Name: "ctx.file.read", Module: ModCtx, Result: Ref(TFileResult),
-					Doc: "Reads a file. A missing file returns ok=False, empty text and error=not_found.",
+					Doc: "Reads a file. A missing file returns ok=False, empty text and error=not_found; " +
+						"one past two MiB as it travels, error=too_large.",
 					Params: []Param{
 						req("m", typ.mach(), "Machine."),
 						req("path", typ.str, "Path."),
 					},
 				},
 				{
-					Name: "ctx.files.write", Module: ModCtx, Result: Ref(TFileResult), Doc: "Writes files: ok, error.",
+					Name: "ctx.files.write", Module: ModCtx, Result: Ref(TFileResult),
+					Doc: "Writes files: ok, error. Past two MiB together the run fails with too_large.",
 					Params: []Param{
 						req("m", typ.mach(), "Machine."),
 						req("files", Dict(typ.str, typ.str), "path -> content."),
@@ -1073,7 +1075,8 @@ func Modules() []*Module {
 					},
 				},
 				{
-					Name: "ctx.save", Module: ModCtx, Result: None(), Doc: "Stores a run file.",
+					Name: "ctx.save", Module: ModCtx, Result: None(),
+					Doc: "Stores a run file. Past two MiB as it travels the run fails with too_large.",
 					Params: []Param{
 						req("file", Ref(TFile), "The declared file."),
 						req("content", Any(), "A Starlark value for json, a string for text."),

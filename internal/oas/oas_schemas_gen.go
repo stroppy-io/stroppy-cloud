@@ -17730,6 +17730,7 @@ const (
 	PackPlatformFailureProvisionFailed    PackPlatformFailure = "provision_failed"
 	PackPlatformFailureMachineUnavailable PackPlatformFailure = "machine_unavailable"
 	PackPlatformFailureQuotaExhausted     PackPlatformFailure = "quota_exhausted"
+	PackPlatformFailureTooLarge           PackPlatformFailure = "too_large"
 	PackPlatformFailureAgentLost          PackPlatformFailure = "agent_lost"
 	PackPlatformFailureDockerUnavailable  PackPlatformFailure = "docker_unavailable"
 	PackPlatformFailureImagePullFailed    PackPlatformFailure = "image_pull_failed"
@@ -17750,6 +17751,7 @@ func (PackPlatformFailure) AllValues() []PackPlatformFailure {
 		PackPlatformFailureProvisionFailed,
 		PackPlatformFailureMachineUnavailable,
 		PackPlatformFailureQuotaExhausted,
+		PackPlatformFailureTooLarge,
 		PackPlatformFailureAgentLost,
 		PackPlatformFailureDockerUnavailable,
 		PackPlatformFailureImagePullFailed,
@@ -17775,6 +17777,8 @@ func (s PackPlatformFailure) MarshalText() ([]byte, error) {
 	case PackPlatformFailureMachineUnavailable:
 		return []byte(s), nil
 	case PackPlatformFailureQuotaExhausted:
+		return []byte(s), nil
+	case PackPlatformFailureTooLarge:
 		return []byte(s), nil
 	case PackPlatformFailureAgentLost:
 		return []byte(s), nil
@@ -17818,6 +17822,9 @@ func (s *PackPlatformFailure) UnmarshalText(data []byte) error {
 		return nil
 	case PackPlatformFailureQuotaExhausted:
 		*s = PackPlatformFailureQuotaExhausted
+		return nil
+	case PackPlatformFailureTooLarge:
+		*s = PackPlatformFailureTooLarge
 		return nil
 	case PackPlatformFailureAgentLost:
 		*s = PackPlatformFailureAgentLost

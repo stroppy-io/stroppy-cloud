@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"strconv"
 
 	"github.com/stroppy-io/stroppy-cloud/pipelines/internal/provision"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/abi"
@@ -74,8 +75,33 @@ func failureOf(err error, key string) *FailureError {
 	return platform(key, err, "", nil)
 }
 
+// What a too_large failure names in its parameters, and the two answers of a
+// file that is not there to be read.
+const (
+	wordFiles          = "files"
+	wordSavedFile      = "saved file"
+	wordContainerFiles = "container files"
+	wordHostFile       = "host file"
+	fileNotFound       = "not_found"
+	fileTooLarge       = "too_large"
+)
+
 // wordQuota names the quota the cloud refused in a failure's parameters.
 const wordQuota = "quota"
+
+// ErrTooLarge marks what the engine cannot carry between a workflow and an
+// activity.
+var ErrTooLarge = errors.New("too large for the engine")
+
+// tooLarge fails the run on a value that was about to cross between the
+// workflow and an activity past what the engine carries: sent, it would be
+// refused as a payload and the call retried without end. Size is the value
+// as the engine carries it.
+func tooLarge(what string, size int, step string) *FailureError {
+	return platform(spec.FailTooLarge,
+		fmt.Errorf("%w: %d bytes, the engine carries %d", ErrTooLarge, size, spec.MaxPayloadBytes), step,
+		map[string]string{"what": what, "size": strconv.Itoa(size), "limit": strconv.Itoa(spec.MaxPayloadBytes)})
+}
 
 // position is a Starlark place on the wire.
 func position(pos abi.Position) spec.Position {

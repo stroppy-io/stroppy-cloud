@@ -233,11 +233,14 @@ func installFiles(sim *pipelinetest.World, world *World) {
 				return activities.FileReadResult{}, fmt.Errorf("%s: %w", req.Path, ErrNoSuchFile)
 			}
 
-			if req.MaxBytes > 0 && len(content) > req.MaxBytes {
-				return activities.FileReadResult{Content: content[:req.MaxBytes], Truncated: true}, nil
+			// As the agent's own activity does: a file the engine cannot
+			// carry is named, not sent.
+			result := activities.FileReadResult{Content: content}
+			if !activities.PayloadFits(result) {
+				return activities.FileReadResult{TooLarge: true, Size: int64(len(content))}, nil
 			}
 
-			return activities.FileReadResult{Content: content}, nil
+			return result, nil
 		},
 	)
 
@@ -411,6 +414,19 @@ func (w *World) File(agent id.AgentId, path string) (string, bool) {
 	content, found := w.files[string(agent)][path]
 
 	return content, found
+}
+
+// SetFile puts a file on a machine before anything reads it: what a tool
+// of the workload left there.
+func (w *World) SetFile(agent id.AgentId, path, content string) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+
+	if w.files[string(agent)] == nil {
+		w.files[string(agent)] = map[string]string{}
+	}
+
+	w.files[string(agent)][path] = content
 }
 
 // Files are the files the stand wrote on its machines: agent -> path -> content.

@@ -1273,7 +1273,9 @@ A file the test saves with `ctx.save` is an artifact of the run that outlives
 it: the interpreter hands every saved file to the stand for
 `spec.ArtifactRetention` (30 days, the legacy pipeline's log retention — one
 constant for both), after the upload is verified; a failed upload is a
-warning, not a failed run, and a canceled run keeps nothing. The run's
+warning, not a failed run, and a canceled run keeps nothing. The content
+travels as one payload: past two mebibytes as it travels (bytes as base64)
+`ctx.save` fails the run with `too_large` before sending. The run's
 `files` in its result name each artifact, so `GET /runs/{id}/artifacts`
 lists them and `GET …/artifacts/{id}` downloads the bytes, on a successful
 and on a failed run alike. The file sources (`f.at`) and `file_link` read
@@ -1454,6 +1456,18 @@ string when no output was requested. `ctx.file.read` on that machine
 returns `ok=False`, empty `text` and `error="not_found"` for a missing file;
 other read errors fail the activity.
 
+**What travels.** A file crosses between the run and a machine as one
+payload, and the engine refuses a payload past two mebibytes
+(`spec.MaxPayloadBytes`): sent as it is, the call could not even report its
+failure and would be retried without end. So it is refused by name before it
+travels. `ctx.file.read` answers `ok=False` and `error="too_large"` for such
+a file; `ctx.files.write`, the `files` of `service`, `job` and
+`ctx.container`, and `ctx.save` fail the run with `too_large`, whose
+parameters name what it was (`what`), its size as it travels (`size`; bytes
+as base64) and the limit (`limit`). The size is asked before anything is
+sent, so nothing reaches the machine. A report of a full query set is over
+the limit: such a run ends with this cause where it reads its report whole.
+
 **Telemetry.** Every container of the run gets `OTEL_RESOURCE_ATTRIBUTES`
 (`stroppy_run_id`, `stroppy_tenant`, `stroppy_machine`, `stroppy_step`): the
 labels of its series. A service with a `scrape` path is read by the
@@ -1478,7 +1492,8 @@ expected × factor + slack (`step_timeout` at that step). `wait.*` use
 their own `timeout` argument.
 
 **Failures** are typed. `platform` names its key: `closure_unavailable`,
-`provision_failed`, `machine_unavailable`, `quota_exhausted`, `agent_lost`,
+`provision_failed`, `machine_unavailable`, `quota_exhausted`, `too_large`,
+`agent_lost`,
 `docker_unavailable`, `image_pull_failed`, `deploy_failed`,
 `service_not_ready`, `link_unreachable`, `metrics_unavailable`,
 `run_timeout`, `step_timeout`, `refused`
@@ -1491,7 +1506,8 @@ resource, measure, path or link it failed on; the SPA owns its text.
 because a quota has no room (its parameter `quota` names the quota when
 the cloud does): the run returns to the queue instead of ending, as
 described under launching. A missing right is no quota: the run fails
-with the key it would have had.
+with the key it would have had. `too_large` is a file the engine cannot
+carry between the run and a machine (under Container files).
 (`runs.pack.platformFailure.<key>`). A `test` or `tool` failure keeps
 only the parameters its declaration names. A `package`
 failure carries the position in Starlark as

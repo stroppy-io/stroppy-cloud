@@ -469,6 +469,12 @@ func (c *Closure) Addresses() []string {
 // of that leaves the result's envelope its room.
 const MaxClosureBytes = 1 << 20
 
+// MaxPayloadBytes is the largest payload the engine carries between a
+// workflow and an activity. Past it Temporal refuses the payload itself: the
+// call cannot even report its failure and is retried without end. What may
+// grow with a run's data is asked before it travels (activities.PayloadFits).
+const MaxPayloadBytes = 2 << 20
+
 // Size is the closure document as it travels to a run, its content counted.
 func (c *Closure) Size() (int, error) {
 	raw, err := json.Marshal(c)

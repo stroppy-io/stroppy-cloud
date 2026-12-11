@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -382,7 +383,76 @@ func TestSimulatedPackRun(t *testing.T) {
 		before  func(env *testsuite.TestWorkflowEnvironment)
 		onEvent func(env *testsuite.TestWorkflowEnvironment, name string)
 		check   func(t *testing.T, s *sim, result spec.PackResult, werr error)
+		// seed puts on a machine what no primitive of the run wrote.
+		seed func(s *sim)
 	}{
+		{
+			// A file the engine cannot carry as an answer is refused by name:
+			// sent as it is, Temporal refuses the payload itself, the call
+			// cannot report its failure, and the activity is retried without
+			// end (the report of a full TPC-H on the cloud).
+			name: "a file the engine cannot carry is refused by name", version: "0.1.0",
+			body: `    read = ctx.file.read(st.db.first(), "/ws/out/big.json")
+    ctx.save(report, content = "refused: " + read.error if not read.ok else read.text)`,
+			seed: func(s *sim) {
+				s.world.SetFile(id.AgentId("db-1"), "/ws/out/big.json", strings.Repeat("a", spec.MaxPayloadBytes+1))
+			},
+			check: func(t *testing.T, s *sim, result spec.PackResult, werr error) {
+				t.Helper()
+				require.NoError(t, werr)
+				require.Nil(t, result.Failure)
+				require.Len(t, result.Files, 1)
+				require.Equal(t, int64(len("refused: too_large")), result.Files[0].Size)
+			},
+		},
+		{
+			// The bytes of a saved file are an activity's argument.
+			name: "a saved file the engine cannot carry fails the run by name", version: "0.1.0",
+			body: `    ctx.save(report, content = "x" * 2000000)`,
+			check: func(t *testing.T, s *sim, result spec.PackResult, werr error) {
+				t.Helper()
+				failure := typedFailure(t, result)
+				require.Equal(t, spec.FailurePlatform, failure.Type)
+				require.Equal(t, spec.FailTooLarge, failure.Key)
+				require.Equal(t, map[string]string{
+					"what": "saved file", "limit": "2097152",
+					"size": strconv.Itoa(activities.PayloadSize([]byte(strings.Repeat("x", 2000000)))),
+				}, failure.Params)
+				require.Empty(t, result.Files)
+			},
+		},
+		{
+			name: "files the engine cannot carry never travel to a machine", version: "0.1.0",
+			body: `    ctx.files.write(st.db.first(), {"/tmp/big.txt": "x" * 2200000})`,
+			check: func(t *testing.T, s *sim, result spec.PackResult, werr error) {
+				t.Helper()
+				failure := typedFailure(t, result)
+				require.Equal(t, spec.FailTooLarge, failure.Key)
+				require.Equal(t, map[string]string{
+					"what": "files", "limit": "2097152",
+					"size": strconv.Itoa(activities.PayloadSize(activities.HostWriteRequest{
+						Files: map[string]string{"/tmp/big.txt": strings.Repeat("x", 2200000)},
+					})),
+				}, failure.Params)
+				for _, files := range s.world.Files() {
+					require.NotContains(t, files, "/tmp/big.txt")
+				}
+			},
+		},
+		{
+			name: "a file of a container the engine cannot carry never travels", version: "0.1.0",
+			body: `    ctx.container(st.db.first(), "ghcr.io/stroppy-io/tool:1", args = ["--version"], files = {"/etc/big.txt": "x" * 2200000}, step = s_run)`,
+			check: func(t *testing.T, s *sim, result spec.PackResult, werr error) {
+				t.Helper()
+				failure := typedFailure(t, result)
+				require.Equal(t, spec.FailTooLarge, failure.Key)
+				require.Equal(t, "container files", failure.Params["what"])
+				require.Equal(t, "2097152", failure.Params["limit"])
+				for _, job := range s.world.Jobs() {
+					require.NotEqual(t, "ghcr.io/stroppy-io/tool:1", job.Image, "the container ran without its file")
+				}
+			},
+		},
 		{
 			name: "happy path", version: "0.1.0", body: happyBody,
 			check: func(t *testing.T, s *sim, result spec.PackResult, werr error) {
@@ -714,6 +784,9 @@ func TestSimulatedPackRun(t *testing.T) {
 
 			s := newSim(t, closure, opts)
 			s.onEvent = c.onEvent
+			if c.seed != nil {
+				c.seed(s)
+			}
 			in := simInput(digest, c.version)
 			if c.input != nil {
 				c.input(&in)

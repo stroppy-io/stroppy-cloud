@@ -173,6 +173,28 @@ loopback и docker0, один случайный порт; адреса — в e
 `prometheusremotewrite` (атрибуты ресурса уходят в `target_info`), а Graphene
 пишет в родной OTLP-приёмник Victoria, где атрибуты ресурса становятся
 метками (на сериях 0.7: `graphene_run`, `service_name`).
+**Лимит полезной нагрузки.** Всё, что пересекает границу workflow ↔ activity
+(аргумент или результат), — одна полезная нагрузка, и движок отказывает в ней
+свыше 2 МиБ (`spec.MaxPayloadBytes`, `PayloadSizeLimit` Graphene):
+отправленное как есть, вызов не может даже сообщить о сбое и повторяется без
+конца (`[TMPRL1103] Attempted to upload payloads with size that exceeded the
+error limit`; на проде 2026-12-11 пять прогонов «TPC-H full SF1» висели так в
+`stroppy.file.read`, попытки 39–57). Поэтому всё, что растёт с данными
+прогона, спрашивается до отправки: `activities.PayloadSize`/`PayloadFits`
+(JSON, байты как base64). `ctx.file.read` отвечает `ok=False,
+error="too_large"` (`FileReadResult.TooLarge`); `ctx.files.write`, файлы
+`service`/`job`/`ctx.container` (`containerFiles`), файл шага хоста и
+`ctx.save` (байты — аргумент `graphene.blob.upload-bytes`) валят прогон
+типизированным `too_large` (`tooLarge` в `failure.go`; ключ в контракте и
+локализациях). Симуляция (`packruntest`) предела движка не видит: обработчик
+`stroppy.file.read` в мире применяет то же правило сам; тесты —
+`TestHostFSReadFileRefusesWhatTheEngineCannotCarry`, `TestPayloadFits` и
+случаи `TestSimulatedPackRun` про too_large (`seed` кладёт файл на машину
+через `World.SetFile`). Отчёт полного набора запросов больше предела: такой
+прогон теперь падает с этой причиной там, где `std` читает отчёт целиком.
+Файл на машину или с машины без предела — только файлом агента (SDK
+`artifact.FromAgentFile`), в примитивах этого пока нет.
+
 `st.<role>` несёт `size`/`mem`/`generator`, `st.<service>` и `st.<job>` —
 что объявили (`image`, `cmd`, `entrypoint`, `files`, `tls`, …). `failure(...)`
 хранит позицию: проверка reachable матчит отказ, переданный тесту через

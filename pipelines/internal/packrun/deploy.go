@@ -457,6 +457,9 @@ func containerFiles(
 	}
 
 	req := activities.WriteFilesRequest{Dir: filesDir, Files: files}
+	if size := activities.PayloadSize(req); size > spec.MaxPayloadBytes {
+		return nil, "", tooLarge(wordContainerFiles, size, "")
+	}
 
 	if output != "" {
 		if !containerPath(output) {

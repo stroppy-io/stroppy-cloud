@@ -744,6 +744,7 @@
       "provision_failed": "The machines could not be created",
       "machine_unavailable": "A machine is unreachable",
       "quota_exhausted": "A quota of the cloud is used up",
+      "too_large": "A file is too large to send",
       "agent_lost": "The agent on a machine stopped answering",
       "docker_unavailable": "Docker is not available on a machine",
       "image_pull_failed": "An image could not be pulled",

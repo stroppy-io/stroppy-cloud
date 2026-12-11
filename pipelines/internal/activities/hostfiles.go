@@ -4,13 +4,14 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"maps"
 	"os"
 	"path/filepath"
 	"slices"
 
 	"github.com/graphene-ci/pipeline/pkg/machine"
+
+	"github.com/stroppy-io/stroppy-cloud/pipelines/spec"
 )
 
 // Wire names of the host file activities.
@@ -18,9 +19,6 @@ const (
 	NameFileRead  = "stroppy.file.read"
 	NameFileWrite = "stroppy.file.write"
 )
-
-// fileReadMax caps one read (ctx.file.read returns the whole text).
-const fileReadMax = 8 << 20
 
 // The modes of a written file and its directories.
 const (
@@ -48,30 +46,28 @@ func (fs HostFS) path(machinePath string) string {
 // FileReadRequest is one file of the machine to read.
 type FileReadRequest struct {
 	Path string `json:"path"`
-	// MaxBytes caps the content (0 = fileReadMax); past it the text is
-	// cut and Truncated set.
-	MaxBytes int `json:"max_bytes,omitempty"`
 	// MissingOK reports a missing file as data instead of an activity error.
 	MissingOK bool `json:"missing_ok,omitempty"`
 }
 
-// FileReadResult is the file's text or an expected absence.
+// FileReadResult is the file's text, an expected absence, or a file the
+// engine cannot carry as an answer.
 type FileReadResult struct {
-	Content   string `json:"content"`
-	Truncated bool   `json:"truncated,omitempty"`
-	Missing   bool   `json:"missing,omitempty"`
+	Content string `json:"content"`
+	Missing bool   `json:"missing,omitempty"`
+	// TooLarge names a file past what an activity's answer may be; Size is
+	// the file's.
+	TooLarge bool  `json:"too_large,omitempty"`
+	Size     int64 `json:"size,omitempty"`
 }
 
-// ReadFile reads a file of the machine: ctx.file.read's body.
+// ReadFile reads a file of the machine: ctx.file.read's body. A file the
+// engine cannot carry is named with its size, not read: sent as it is, the
+// answer would be refused as a payload and the activity retried without end.
 func (fs HostFS) ReadFile(_ context.Context, req FileReadRequest) (FileReadResult, error) {
-	limit := req.MaxBytes
-	if limit <= 0 || limit > fileReadMax {
-		limit = fileReadMax
-	}
-
 	full := fs.path(req.Path)
 
-	file, err := os.Open(full)
+	info, err := os.Stat(full)
 	if req.MissingOK && errors.Is(err, os.ErrNotExist) {
 		return FileReadResult{Missing: true}, nil
 	}
@@ -80,14 +76,21 @@ func (fs HostFS) ReadFile(_ context.Context, req FileReadRequest) (FileReadResul
 		return FileReadResult{}, fmt.Errorf("read %s: %w", req.Path, err)
 	}
 
-	defer file.Close()
+	if info.Size() > spec.MaxPayloadBytes {
+		return FileReadResult{TooLarge: true, Size: info.Size()}, nil
+	}
 
-	content, err := io.ReadAll(io.LimitReader(file, int64(limit)+1))
+	content, err := os.ReadFile(full)
 	if err != nil {
 		return FileReadResult{}, fmt.Errorf("read %s: %w", req.Path, err)
 	}
 
-	return FileReadResult{Content: string(content[:min(len(content), limit)]), Truncated: len(content) > limit}, nil
+	result := FileReadResult{Content: string(content)}
+	if !PayloadFits(result) {
+		return FileReadResult{TooLarge: true, Size: info.Size()}, nil
+	}
+
+	return result, nil
 }
 
 // HostWriteRequest is files to write on the machine: path -> content.
