@@ -22,6 +22,7 @@ import (
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/abi"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/builtins"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/decl"
+	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/jsonomit"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/spec"
 )
 
@@ -316,9 +317,11 @@ func (r *run) identityEnv(step, machine string) []string {
 		labelMachine + "=" + machine, labelStep + "=" + step,
 	}
 
-	lines := []string{"OTEL_RESOURCE_ATTRIBUTES=" + joinAttrs(attrs)}
+	telemetry := collector{endpoint: r.in.Observability.OTLPEndpoint}.env()
+	lines := make([]string, 0, 1+len(telemetry))
+	lines = append(lines, "OTEL_RESOURCE_ATTRIBUTES="+joinAttrs(attrs))
 
-	return append(lines, collector{endpoint: r.in.Observability.OTLPEndpoint}.env()...)
+	return append(lines, telemetry...)
 }
 
 // collector is where a container of the run sends its telemetry over OTLP:
@@ -558,10 +561,17 @@ func (r *run) fileRead() builtins.Impl {
 
 		path, _ := starlark.AsString(args["path"])
 
+		// The members the run omits go on the machine: a path that is not
+		// one of the package's is a package error, never a silent read.
+		omit := strListOr(args["omit"])
+		if err := jsonomit.Check(omit); err != nil {
+			return nil, fmt.Errorf("ctx.file.read %s: %w", path, err)
+		}
+
 		var result activities.FileReadResult
 
 		result, err = activity.Activity(frame.ctx, agent, activity.Fn(activities.NameFileRead, activities.HostFS{}.ReadFile,
-			activities.FileReadRequest{Path: path, MissingOK: true}),
+			activities.FileReadRequest{Path: path, Omit: omit, MissingOK: true}),
 			atSource(activitySource(positionOf(thread)), agentOptions()...)...)
 		if err != nil {
 			if r.timedOut != "" {
@@ -871,11 +881,6 @@ func (r *run) save() builtins.Impl {
 
 		key := file.Key()
 
-		content, err := savedText(thread, args["content"])
-		if err != nil {
-			return nil, fmt.Errorf("ctx.save %s: %w", key, err)
-		}
-
 		// A file belongs to the latest window, as a record does: a step
 		// that runs several times keeps a file per run.
 		window := r.st.latest()
@@ -887,23 +892,93 @@ func (r *run) save() builtins.Impl {
 
 		name := spec.ArtifactName(r.in.RunID, part)
 
-		// The bytes are an activity's argument: what the engine cannot carry
-		// is refused here, or the upload would be retried without end.
-		if size := activities.PayloadSize([]byte(content)); size > spec.MaxPayloadBytes {
-			return nil, tooLarge(wordSavedFile, size, window.Key)
+		stored, err := r.storedFile(thread, frame, args, name)
+		if err != nil {
+			return nil, fmt.Errorf("ctx.save %s: %w", key, err)
 		}
 
-		// The record is the run's, not the step's: its upload and declare
-		// go on under the run's own context. Under the step's they were
-		// canceled the moment run() returned, usually before the upload
-		// ended, and the file never reached the stand.
-		handle := pipeline.NewArtifact(r.ctx, name, artifact.FromBytes([]byte(content)))
-		ref := spec.FileRef{Key: key, Run: window.Name, Name: name, SHA256: fileDigest(content), Size: int64(len(content))}
-		r.st.save(ref, handle)
+		ref := spec.FileRef{
+			Key: key, Run: window.Name, Name: name, SHA256: stored.digest.SHA256, Size: stored.digest.Size,
+		}
+		r.st.save(ref, stored.handle)
 		events.Emit(frame.ctx, FileSaved, events.Payload{wordKey: key, wordRun: window.Name, "size": ref.Size})
 
 		return starlark.None, nil
 	}
+}
+
+// errSaveSource is a ctx.save that named neither content nor a machine's file.
+var errSaveSource = errors.New("content, or a machine and a path")
+
+// wordPath names the path of a file on a machine in arguments and failures.
+const wordPath = "path"
+
+// stored is a saved file's artifact record and what the result names of it.
+type stored struct {
+	handle pipeline.Resource[pipeline.ArtifactState]
+	digest activities.FileDigestResult
+}
+
+// storedFile is a saved file: the content the run gives, or a file of a
+// machine, which leaves the machine as it is, whatever its size — the run
+// only learns its digest. The record is the run's, not the step's: its
+// upload and declare go on under the run's own context. Under the step's
+// they were canceled the moment run() returned, usually before the upload
+// ended, and the file never reached the stand.
+func (r *run) storedFile(
+	thread *starlark.Thread, frame *threadFrame, args map[string]starlark.Value, name string,
+) (stored, error) {
+	if content := args["content"]; content != nil && !builtins.IsNone(content) {
+		return r.storedContent(thread, content, name)
+	}
+
+	return r.storedMachineFile(thread, frame, args, name)
+}
+
+// storedContent is the record of content the run gives.
+func (r *run) storedContent(thread *starlark.Thread, content starlark.Value, name string) (stored, error) {
+	text, err := savedText(thread, content)
+	if err != nil {
+		return stored{}, err
+	}
+
+	// The bytes are an activity's argument: what the engine cannot carry
+	// is refused here, or the upload would be retried without end.
+	if size := activities.PayloadSize([]byte(text)); size > spec.MaxPayloadBytes {
+		return stored{}, tooLarge(wordSavedFile, size, r.st.currentStep())
+	}
+
+	return stored{
+		handle: pipeline.NewArtifact(r.ctx, name, artifact.FromBytes([]byte(text))),
+		digest: activities.FileDigestResult{SHA256: fileDigest(text), Size: int64(len(text))},
+	}, nil
+}
+
+// storedMachineFile is the record of a machine's file: the machine measures
+// it, then uploads it itself.
+func (r *run) storedMachineFile(
+	thread *starlark.Thread, frame *threadFrame, args map[string]starlark.Value, name string,
+) (stored, error) {
+	path, _ := starlark.AsString(args[wordPath])
+	if builtins.IsNone(args["m"]) || path == "" {
+		return stored{}, errSaveSource
+	}
+
+	agent, _, err := frame.agentOf(args["m"])
+	if err != nil {
+		return stored{}, err
+	}
+
+	digest, err := activity.Activity(
+		frame.ctx, agent,
+		activity.Fn(activities.NameFileDigest, activities.HostFS{}.Digest, activities.FileDigestRequest{Path: path}),
+		atSource(activitySource(positionOf(thread)))...,
+	)
+	if err != nil {
+		return stored{}, platform(spec.FailDeploy, err, r.st.currentStep(), map[string]string{wordPath: path})
+	}
+
+	return stored{handle: pipeline.NewArtifact(r.ctx, name, artifact.FromAgentFile(agent, path)), digest: digest}, nil
 }
 
 // errSavedText is a value the language's json.encode could not encode.

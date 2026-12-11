@@ -401,6 +401,7 @@ func recordWalk(ctx pipeline.Context) {
 	_, _ = activity.Activity(ctx, agent, dockerlib.Job(dockerlib.JobSpec{Name: "record-job"}))
 
 	pipeline.NewArtifact(ctx, "record-artifact", artifact.FromBytes([]byte("record")))
+	pipeline.NewArtifact(ctx, "record-machines-artifact", artifact.FromAgentFile(agent, "record-path"))
 	pipeline.ToStand(ctx, agent)
 	pipeline.AttachAgent(ctx, "record-kept-agent")
 }

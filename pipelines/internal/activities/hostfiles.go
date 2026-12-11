@@ -2,8 +2,11 @@ package activities
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
+	"io"
 	"maps"
 	"os"
 	"path/filepath"
@@ -11,14 +14,20 @@ import (
 
 	"github.com/graphene-ci/pipeline/pkg/machine"
 
+	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/jsonomit"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/spec"
 )
 
 // Wire names of the host file activities.
 const (
-	NameFileRead  = "stroppy.file.read"
-	NameFileWrite = "stroppy.file.write"
+	NameFileRead   = "stroppy.file.read"
+	NameFileWrite  = "stroppy.file.write"
+	NameFileDigest = "stroppy.file.digest"
 )
+
+// omitReadMax bounds a file read without members: the whole document is
+// held to take them out.
+const omitReadMax = 64 << 20
 
 // The modes of a written file and its directories.
 const (
@@ -46,8 +55,22 @@ func (fs HostFS) path(machinePath string) string {
 // FileReadRequest is one file of the machine to read.
 type FileReadRequest struct {
 	Path string `json:"path"`
+	// Omit removes members of the JSON file by path before it is answered
+	// (pack/jsonomit): what no measure needs of a large report.
+	Omit []string `json:"omit,omitempty"`
 	// MissingOK reports a missing file as data instead of an activity error.
 	MissingOK bool `json:"missing_ok,omitempty"`
+}
+
+// FileDigestRequest is one file of the machine to weigh.
+type FileDigestRequest struct {
+	Path string `json:"path"`
+}
+
+// FileDigestResult is a file's sha256 and size.
+type FileDigestResult struct {
+	SHA256 string `json:"sha256"`
+	Size   int64  `json:"size"`
 }
 
 // FileReadResult is the file's text, an expected absence, or a file the
@@ -65,6 +88,10 @@ type FileReadResult struct {
 // engine cannot carry is named with its size, not read: sent as it is, the
 // answer would be refused as a payload and the activity retried without end.
 func (fs HostFS) ReadFile(_ context.Context, req FileReadRequest) (FileReadResult, error) {
+	if err := jsonomit.Check(req.Omit); err != nil {
+		return FileReadResult{}, err
+	}
+
 	full := fs.path(req.Path)
 
 	info, err := os.Stat(full)
@@ -76,7 +103,14 @@ func (fs HostFS) ReadFile(_ context.Context, req FileReadRequest) (FileReadResul
 		return FileReadResult{}, fmt.Errorf("read %s: %w", req.Path, err)
 	}
 
-	if info.Size() > spec.MaxPayloadBytes {
+	// A file read without members may be larger than an answer: what is
+	// left of it has to fit.
+	largest := int64(spec.MaxPayloadBytes)
+	if len(req.Omit) > 0 {
+		largest = omitReadMax
+	}
+
+	if info.Size() > largest {
 		return FileReadResult{TooLarge: true, Size: info.Size()}, nil
 	}
 
@@ -85,12 +119,38 @@ func (fs HostFS) ReadFile(_ context.Context, req FileReadRequest) (FileReadResul
 		return FileReadResult{}, fmt.Errorf("read %s: %w", req.Path, err)
 	}
 
+	if len(req.Omit) > 0 {
+		if content, err = jsonomit.Omit(content, req.Omit); err != nil {
+			return FileReadResult{}, fmt.Errorf("read %s: %w", req.Path, err)
+		}
+	}
+
 	result := FileReadResult{Content: string(content)}
 	if !PayloadFits(result) {
 		return FileReadResult{TooLarge: true, Size: info.Size()}, nil
 	}
 
 	return result, nil
+}
+
+// Digest is a machine file's sha256 and size: what the run's result names
+// for a file it saved from a machine, without carrying its bytes.
+func (fs HostFS) Digest(_ context.Context, req FileDigestRequest) (FileDigestResult, error) {
+	file, err := os.Open(fs.path(req.Path))
+	if err != nil {
+		return FileDigestResult{}, fmt.Errorf("digest %s: %w", req.Path, err)
+	}
+
+	defer file.Close()
+
+	hash := sha256.New()
+
+	size, err := io.Copy(hash, file)
+	if err != nil {
+		return FileDigestResult{}, fmt.Errorf("digest %s: %w", req.Path, err)
+	}
+
+	return FileDigestResult{SHA256: hex.EncodeToString(hash.Sum(nil)), Size: size}, nil
 }
 
 // HostWriteRequest is files to write on the machine: path -> content.

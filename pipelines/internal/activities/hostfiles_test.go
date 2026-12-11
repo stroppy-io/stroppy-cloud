@@ -2,6 +2,8 @@ package activities
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"os"
 	"path/filepath"
 	"strings"
@@ -9,6 +11,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/jsonomit"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/spec"
 )
 
@@ -112,4 +115,63 @@ func TestHostFSWithoutRoot(t *testing.T) {
 	got, err := HostFS{}.ReadFile(context.Background(), FileReadRequest{Path: file})
 	require.NoError(t, err)
 	require.Equal(t, "plain", got.Content)
+}
+
+// A report is read without what no measure needs: the histogram of every
+// stream. The machine takes them out before the text travels, so a report
+// that was too large to answer fits.
+func TestHostFSReadFileOmitsMembers(t *testing.T) {
+	t.Parallel()
+
+	root := t.TempDir()
+	fs := HostFS{Root: root}
+	report := `{"schema":4,"metrics":{"q1":{"average":12.5,"bounds":[1,2],"series":[{"a":1}]},"q2":{"series":[]}},"runs":[{"name":"main"}]}`
+	require.NoError(t, os.MkdirAll(filepath.Join(root, "data"), directoryMode))
+	require.NoError(t, os.WriteFile(filepath.Join(root, "data", "report.json"), []byte(report), fileMode))
+
+	got, err := fs.ReadFile(t.Context(), FileReadRequest{Path: "/data/report.json", Omit: []string{"metrics.*.series"}})
+	require.NoError(t, err)
+	require.JSONEq(t, `{"schema":4,"metrics":{"q1":{"average":12.5,"bounds":[1,2]},"q2":{}},"runs":[{"name":"main"}]}`, got.Content)
+	require.False(t, got.TooLarge)
+
+	// A path that is not one of the package's is refused before the file is
+	// touched: nothing is dropped by a typo.
+	_, err = fs.ReadFile(t.Context(), FileReadRequest{Path: "/data/report.json", Omit: []string{"metrics.*"}})
+	require.ErrorIs(t, err, jsonomit.ErrPattern)
+
+	// What is not JSON cannot lose members.
+	require.NoError(t, os.WriteFile(filepath.Join(root, "data", "plain.txt"), []byte("text"), fileMode))
+	_, err = fs.ReadFile(t.Context(), FileReadRequest{Path: "/data/plain.txt", Omit: []string{"a.b"}})
+	require.ErrorContains(t, err, "not JSON")
+
+	// Too large as it is, an answer without its heavy member.
+	huge := `{"kept":"x","heavy":"` + strings.Repeat("a", spec.MaxPayloadBytes) + `"}`
+	require.NoError(t, os.WriteFile(filepath.Join(root, "data", "huge.json"), []byte(huge), fileMode))
+	asIs, err := fs.ReadFile(t.Context(), FileReadRequest{Path: "/data/huge.json"})
+	require.NoError(t, err)
+	require.True(t, asIs.TooLarge)
+
+	light, err := fs.ReadFile(t.Context(), FileReadRequest{Path: "/data/huge.json", Omit: []string{"heavy"}})
+	require.NoError(t, err)
+	require.JSONEq(t, `{"kept":"x"}`, light.Content)
+}
+
+// Digest is a machine file's sha256 and size: what the run's result names
+// for a file it saved from a machine without carrying its bytes.
+func TestHostFSDigest(t *testing.T) {
+	t.Parallel()
+
+	root := t.TempDir()
+	fs := HostFS{Root: root}
+	content := "the report, as stroppy wrote it\n"
+	require.NoError(t, os.MkdirAll(filepath.Join(root, "out"), directoryMode))
+	require.NoError(t, os.WriteFile(filepath.Join(root, "out", "report.json"), []byte(content), fileMode))
+
+	got, err := fs.Digest(t.Context(), FileDigestRequest{Path: "/out/report.json"})
+	require.NoError(t, err)
+	sum := sha256.Sum256([]byte(content))
+	require.Equal(t, FileDigestResult{SHA256: hex.EncodeToString(sum[:]), Size: int64(len(content))}, got)
+
+	_, err = fs.Digest(t.Context(), FileDigestRequest{Path: "/out/absent.json"})
+	require.ErrorContains(t, err, "digest /out/absent.json")
 }

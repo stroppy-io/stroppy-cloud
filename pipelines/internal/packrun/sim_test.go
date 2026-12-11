@@ -14,7 +14,9 @@ import (
 	"github.com/graphene-ci/library/docker/dockertest"
 	"github.com/graphene-ci/library/k8s/k8stest"
 	"github.com/graphene-ci/pipeline/pkg/id"
+	"github.com/graphene-ci/pipeline/pkg/pipeline"
 	"github.com/graphene-ci/pipeline/pkg/pipelinetest"
+	"github.com/graphene-ci/pipeline/pkg/ref"
 	"github.com/stretchr/testify/require"
 	"go.temporal.io/sdk/temporal"
 	"go.temporal.io/sdk/testsuite"
@@ -362,6 +364,29 @@ func (s *sim) stoodResources(owner string) []string {
 	return out
 }
 
+// omitReport is stroppy's report on a machine: a histogram per stream under
+// every metric; machineReport is a file a run saves from its machine.
+const (
+	omitReport    = `{"schema":4,"metrics":{"q1":{"average":12.5,"series":[{"a":1}]},"q2":{"series":[]}},"runs":[{"name":"main","secret":"s"}]}`
+	machineReport = "the report, as stroppy wrote it"
+)
+
+// blobText is the text of the blob a saved file's record points to.
+func blobText(t *testing.T, s *sim, file spec.FileRef) string {
+	t.Helper()
+
+	res, ok := s.w.Resource(ref.OwnerRef("artifact/" + file.Name))
+	require.True(t, ok, "the saved file is a record of Graphene")
+
+	var state pipeline.ArtifactState
+	require.NoError(t, json.Unmarshal(res.State, &state))
+
+	data, ok := s.w.Blob(state.Blob)
+	require.True(t, ok, "the bytes are in the blob store")
+
+	return string(data)
+}
+
 const happyBody = `    r = ctx.container(st.db.first(), "ghcr.io/stroppy-io/tool:1", args = ["--version"], step = s_run)
     if not r.ok:
         ctx.fail(broken, check = "exit %d" % r.exit_code)
@@ -386,6 +411,64 @@ func TestSimulatedPackRun(t *testing.T) {
 		// seed puts on a machine what no primitive of the run wrote.
 		seed func(s *sim)
 	}{
+		{
+			// A file is read without what no measure needs: its machine takes
+			// the members out before the text travels; the file itself keeps
+			// everything.
+			name: "a file is read without the members the run omits", version: "0.1.0",
+			body: `    ctx.files.write(st.db.first(), {"/ws/out/report.json": '{"schema":4,"metrics":{"q1":{"average":12.5,"series":[{"a":1}]},"q2":{"series":[]}},"runs":[{"name":"main","secret":"s"}]}'})
+    read = ctx.file.read(st.db.first(), "/ws/out/report.json", omit = ["metrics.*.series", "runs.*.secret"])
+    whole = ctx.file.read(st.db.first(), "/ws/out/report.json")
+    ctx.save(report, content = {"answer": json.decode(read.text), "whole": json.decode(whole.text)})`,
+			check: func(t *testing.T, s *sim, result spec.PackResult, werr error) {
+				t.Helper()
+				require.NoError(t, werr)
+				require.Len(t, result.Files, 1)
+
+				var saved struct {
+					Answer json.RawMessage `json:"answer"`
+					Whole  json.RawMessage `json:"whole"`
+				}
+				require.NoError(t, json.Unmarshal([]byte(blobText(t, s, result.Files[0])), &saved))
+				require.JSONEq(t, `{"schema":4,"metrics":{"q1":{"average":12.5},"q2":{}},"runs":[{"name":"main"}]}`, string(saved.Answer))
+				require.JSONEq(t, omitReport, string(saved.Whole), "only the answer lost members")
+			},
+		},
+		{
+			// A saved file is a machine's own: it leaves the machine as it
+			// is, with the digest and size its machine measured; the run's
+			// content never carries it.
+			name: "a saved file is a machine's file", version: "0.1.0",
+			body: `    ctx.files.write(st.db.first(), {"/ws/out/report.json": "the report, as stroppy wrote it"})
+    ctx.save(report, m = st.db.first(), path = "/ws/out/report.json")`,
+			check: func(t *testing.T, s *sim, result spec.PackResult, werr error) {
+				t.Helper()
+				require.NoError(t, werr)
+				require.Len(t, result.Files, 1)
+				file := result.Files[0]
+				require.Equal(t, "report", file.Key)
+				require.Equal(t, int64(len(machineReport)), file.Size)
+				require.Equal(t, fileDigest(machineReport), file.SHA256)
+
+				res, ok := s.w.Resource(ref.OwnerRef("artifact/" + file.Name))
+				require.True(t, ok, "the machine's file is a record of Graphene")
+				require.Equal(t, ref.OwnerRef("stand/"+PipelineID), res.Owner, "handed to the stand")
+				require.Equal(t, machineReport, blobText(t, s, file))
+			},
+		},
+		{
+			// A file to store is content, or a machine and a path together.
+			name: "a save without content names a machine and a path", version: "0.1.0",
+			body: `    ctx.save(report, m = st.db.first())`,
+			check: func(t *testing.T, s *sim, result spec.PackResult, werr error) {
+				t.Helper()
+				failure := typedFailure(t, result)
+				require.Equal(t, spec.FailurePackage, failure.Type)
+				require.Equal(t, spec.FailEval, failure.Key)
+				require.ErrorContains(t, errors.New(failure.Error), "machine and a path")
+				require.Empty(t, result.Files)
+			},
+		},
 		{
 			// A step past its limit stops its container at once: the job's
 			// activity is canceled and the agent removes the container.

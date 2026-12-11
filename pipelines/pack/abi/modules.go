@@ -264,7 +264,7 @@ func Modules() []*Module {
 							"json: a Starlark value; text: a string; archive: binary."),
 						opt("schema", Any(), "None", "Expected structure (a JSON schema) checked at save."),
 					},
-					Result: Ref(TFile), Doc: "A file of the run; ctx.save(f, content) stores it.",
+					Result: Ref(TFile), Doc: "A file of the run: ctx.save stores given content, or a machine's file, under it.",
 				},
 				{
 					Name: "failure", Module: ModTest,
@@ -1012,10 +1012,13 @@ func Modules() []*Module {
 				{
 					Name: "ctx.file.read", Module: ModCtx, Result: Ref(TFileResult),
 					Doc: "Reads a file. A missing file returns ok=False, empty text and error=not_found; " +
-						"one past two MiB as it travels, error=too_large.",
+						"one past two MiB as it travels, error=too_large. omit leaves members out of a JSON file " +
+						"on its machine, by dotted path where * is every member: a large report without what no " +
+						"measure needs.",
 					Params: []Param{
 						req("m", typ.mach(), "Machine."),
 						req("path", typ.str, "Path."),
+						opt("omit", typ.strL, "[]", "Members of the JSON file to leave out, by path."),
 					},
 				},
 				{
@@ -1076,10 +1079,14 @@ func Modules() []*Module {
 				},
 				{
 					Name: "ctx.save", Module: ModCtx, Result: None(),
-					Doc: "Stores a run file. Past two MiB as it travels the run fails with too_large.",
+					Doc: "Stores a run file: the content given here, or a file of a machine (m and path), which " +
+						"leaves the machine as it is, whatever its size. Content past two MiB as it travels fails " +
+						"the run with too_large.",
 					Params: []Param{
 						req("file", Ref(TFile), "The declared file."),
-						req("content", Any(), "A Starlark value for json, a string for text."),
+						opt("content", Any(), "None", "A Starlark value for json, a string for text."),
+						opt("m", typ.mach(), "None", "Machine of the file to store."),
+						opt("path", typ.str, "\"\"", "Path of the file on the machine."),
 					},
 				},
 				{

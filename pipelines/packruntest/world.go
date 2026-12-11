@@ -10,6 +10,8 @@ package packruntest
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -25,10 +27,12 @@ import (
 	dockerlib "github.com/graphene-ci/library/docker"
 	"github.com/graphene-ci/pipeline/pkg/id"
 	"github.com/graphene-ci/pipeline/pkg/pipelinetest"
+	"github.com/graphene-ci/pipeline/pkg/ref"
 	"go.temporal.io/sdk/temporal"
 	"go.temporal.io/sdk/workflow"
 
 	"github.com/stroppy-io/stroppy-cloud/pipelines/internal/activities"
+	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/jsonomit"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/spec"
 )
 
@@ -123,6 +127,7 @@ func Install(sim *pipelinetest.World, opts Options) *World {
 	installRegistry(sim, world)
 	installMachines(sim, world)
 	installFiles(sim, world)
+	installMachineFiles(sim, world)
 	installHealth(sim, world)
 	installStand(sim, world)
 	installMeasurement(sim, world)
@@ -224,6 +229,39 @@ func installMachines(sim *pipelinetest.World, world *World) {
 	)
 }
 
+// installMachineFiles answers what a machine's own file is to the run: a
+// file a run saved from a machine is uploaded from this world's files, not
+// from pipelinetest's fixtures, and measured here too.
+func installMachineFiles(sim *pipelinetest.World, world *World) {
+	// The files a run wrote are this world's: an artifact saved from a
+	// machine's file is uploaded from here, not from pipelinetest's fixtures.
+	pipelinetest.Handle1(
+		sim, "graphene.blob.upload-file",
+		func(ctx workflow.Context, path string) (ref.BlobRef, error) {
+			content, found := world.File(pipelinetest.Agent(ctx), path)
+			if !found {
+				return ref.BlobRef{}, fmt.Errorf("%s: %w", path, ErrNoSuchFile)
+			}
+
+			return sim.PutBlob([]byte(content)), nil
+		},
+	)
+
+	pipelinetest.Handle1(
+		sim, activities.NameFileDigest,
+		func(ctx workflow.Context, req activities.FileDigestRequest) (activities.FileDigestResult, error) {
+			content, found := world.File(pipelinetest.Agent(ctx), req.Path)
+			if !found {
+				return activities.FileDigestResult{}, fmt.Errorf("%s: %w", req.Path, ErrNoSuchFile)
+			}
+
+			sum := sha256.Sum256([]byte(content))
+
+			return activities.FileDigestResult{SHA256: hex.EncodeToString(sum[:]), Size: int64(len(content))}, nil
+		},
+	)
+}
+
 // installFiles answers the file operations of a machine.
 func installFiles(sim *pipelinetest.World, world *World) {
 	pipelinetest.Handle1(
@@ -238,8 +276,17 @@ func installFiles(sim *pipelinetest.World, world *World) {
 				return activities.FileReadResult{}, fmt.Errorf("%s: %w", req.Path, ErrNoSuchFile)
 			}
 
-			// As the agent's own activity does: a file the engine cannot
-			// carry is named, not sent.
+			// As the agent's own activity does: the members the run omits go
+			// on the machine, and a file the engine cannot carry is named.
+			if len(req.Omit) > 0 {
+				reduced, err := jsonomit.Omit([]byte(content), req.Omit)
+				if err != nil {
+					return activities.FileReadResult{}, err
+				}
+
+				content = string(reduced)
+			}
+
 			result := activities.FileReadResult{Content: content}
 			if !activities.PayloadFits(result) {
 				return activities.FileReadResult{TooLarge: true, Size: int64(len(content))}, nil

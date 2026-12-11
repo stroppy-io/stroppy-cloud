@@ -182,3 +182,51 @@ func BenchmarkFakeActions(b *testing.B) {
 func testDialect() *syntax.FileOptions {
 	return &syntax.FileOptions{Set: true, While: true, TopLevelControl: true}
 }
+
+// execErr runs a script that must fail before any abort and returns its error.
+func execErr(t *testing.T, f *Fake, src string) error {
+	t.Helper()
+	thread := &starlark.Thread{Name: "run"}
+	machine := builtins.NewObject(abi.TMachine, "", starlark.StringDict{"name": starlark.String("db-1")}, nil, nil, abi.Position{})
+	test, err := builtins.Modules(abi.Default(), decl.Impls(), abi.ModTest, abi.ModSource)
+	require.NoError(t, err)
+	pre := starlark.StringDict{"ctx": mustValue(t, f), "machine": machine, "file": test["file"]}
+
+	_, err = starlark.ExecFileOptions(testDialect(), thread, "run.star", src, pre)
+
+	return err
+}
+
+// A file is read without the members the run omits, as the agent does; a
+// saved file is the content given, or a machine's file, stored as the
+// machine holds it.
+func TestFakeFilesOfMachines(t *testing.T) {
+	t.Parallel()
+
+	const report = `{"schema":4,"metrics":{"q1":{"average":12.5,"series":[{"a":1}]},"q2":{"series":[]}}}`
+	f := NewFake()
+	f.Files["/out/report.json"] = report
+
+	g := run(t, f, `
+omitted = ctx.file.read(machine, "/out/report.json", omit = ["metrics.*.series"])
+ctx.save(file("report"), m = machine, path = "/out/report.json")
+ctx.save(file("digest"), omitted.text)
+`)
+	text, ok := starlark.AsString(g["omitted"].(*builtins.Object).Field("text"))
+	require.True(t, ok)
+	require.JSONEq(t, `{"schema":4,"metrics":{"q1":{"average":12.5},"q2":{}}}`, text)
+
+	saved := f.Saved()
+	require.JSONEq(t, report, strv(saved["report"]), "a machine's file is stored as the machine holds it")
+	require.JSONEq(t, `{"schema":4,"metrics":{"q1":{"average":12.5},"q2":{}}}`, strv(saved["digest"]))
+
+	for src, want := range map[string]string{
+		`ctx.save(file("report"))`:                                         "content, or a machine and a path",
+		`ctx.save(file("report"), m = machine)`:                            "content, or a machine and a path",
+		`ctx.save(file("report"), path = "/out/report.json")`:              "content, or a machine and a path",
+		`ctx.save(file("report"), m = machine, path = "/nope.json")`:       "no such file",
+		`ctx.file.read(machine, "/out/report.json", omit = ["metrics.*"])`: "not a path",
+	} {
+		require.ErrorContains(t, execErr(t, f, src), want, src)
+	}
+}

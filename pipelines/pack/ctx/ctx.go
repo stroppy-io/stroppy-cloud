@@ -14,10 +14,18 @@ import (
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/abi"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/builtins"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/decl"
+	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/jsonomit"
 )
 
 // hostWorkspace is the run's directory on the machine in the fake.
 const hostWorkspace = "/ws"
+
+// errNoSuchFile is a file the fake's machine does not hold; errSaveSource is
+// a ctx.save that named neither content nor a machine's file.
+var (
+	errNoSuchFile = errors.New("no such file")
+	errSaveSource = errors.New("content, or a machine and a path")
+)
 
 // probeLatency is the fake's answer to a network probe, in milliseconds.
 const probeLatency = 0.2
@@ -143,13 +151,21 @@ func (f *Fake) Of(kind string) []Action {
 	return out
 }
 
-// Saved are the files ctx.save stored: file key -> content.
+// Saved are the files ctx.save stored: file key -> content. A file saved
+// from a machine is its text as the fake's machine holds it.
 func (f *Fake) Saved() map[string]starlark.Value {
 	out := map[string]starlark.Value{}
 
 	for _, action := range f.Of("save") {
 		file, _ := builtins.AsObject(action.Args["file"], abi.TFile)
-		out[file.Key()] = action.Args["content"]
+
+		content := action.Args["content"]
+		if content == nil || builtins.IsNone(content) {
+			path, _ := starlark.AsString(action.Args["path"])
+			content = starlark.String(f.Files[path])
+		}
+
+		out[file.Key()] = content
 	}
 
 	return out
@@ -217,7 +233,7 @@ func (f *Fake) Impls() builtins.Impls {
 	impls[abi.ModCtx+".ctx.net.probe"] = f.probe
 	impls[abi.ModCtx+".ctx.parallel"] = f.parallel
 	impls[abi.ModCtx+".ctx.record"] = f.record
-	impls[abi.ModCtx+".ctx.save"] = record("save")
+	impls[abi.ModCtx+".ctx.save"] = f.save
 	impls[abi.ModCtx+".ctx.fail"] = f.fail
 	impls[abi.ModCtx+".ctx.collector"] = f.collectorOf
 
@@ -334,17 +350,72 @@ func hostOut(out string) string {
 	return hostWorkspace + out
 }
 
-func (f *Fake) fileRead(thread *starlark.Thread, a map[string]starlark.Value) (starlark.Value, error) {
-	f.recordAction(thread, "file.read", a)
-	path, _ := starlark.AsString(a["path"])
-	text, ok := f.Files[path]
+func (f *Fake) fileRead(thread *starlark.Thread, args map[string]starlark.Value) (starlark.Value, error) {
+	// The members the run omits go before the answer, as the agent does.
+	omit := omitOf(args)
+	if err := jsonomit.Check(omit); err != nil {
+		return nil, err
+	}
 
-	fields := starlark.StringDict{"ok": starlark.Bool(ok), "text": starlark.String(text), "error": starlark.String("")}
-	if !ok {
-		fields["error"] = starlark.String("no such file: " + path)
+	f.recordAction(thread, "file.read", args)
+	path, _ := starlark.AsString(args["path"])
+	text, found := f.Files[path]
+
+	if found && len(omit) > 0 {
+		reduced, err := jsonomit.Omit([]byte(text), omit)
+		if err != nil {
+			return nil, fmt.Errorf("ctx.file.read %s: %w", path, err)
+		}
+
+		text = string(reduced)
+	}
+
+	fields := starlark.StringDict{"ok": starlark.Bool(found), "text": starlark.String(text), "error": starlark.String("")}
+	if !found {
+		fields["error"] = starlark.String(fmt.Errorf("%w: %s", errNoSuchFile, path).Error())
 	}
 
 	return builtins.NewObject(abi.TFileResult, "", fields, nil, nil, builtins.Pos(thread)), nil
+}
+
+// omitOf is the omit argument of a file read: a list of paths.
+func omitOf(args map[string]starlark.Value) []string {
+	list, isList := args["omit"].(*starlark.List)
+	if !isList {
+		return nil
+	}
+
+	out := make([]string, 0, list.Len())
+	for i := range list.Len() {
+		path, _ := starlark.AsString(list.Index(i))
+		out = append(out, path)
+	}
+
+	return out
+}
+
+// save records a saved file: its content, or the machine and the path of
+// the file it is stored from — as the run asks for a machine's file, and
+// refuses a save that names neither.
+func (f *Fake) save(thread *starlark.Thread, args map[string]starlark.Value) (starlark.Value, error) {
+	if content := args["content"]; content != nil && !builtins.IsNone(content) {
+		f.recordAction(thread, "save", args)
+
+		return starlark.None, nil
+	}
+
+	path, _ := starlark.AsString(args["path"])
+	if builtins.IsNone(args["m"]) || path == "" {
+		return nil, errSaveSource
+	}
+
+	if _, found := f.Files[path]; !found {
+		return nil, fmt.Errorf("%w: %s", errNoSuchFile, path)
+	}
+
+	f.recordAction(thread, "save", args)
+
+	return starlark.None, nil
 }
 
 func (f *Fake) probe(thread *starlark.Thread, a map[string]starlark.Value) (starlark.Value, error) {
