@@ -47,35 +47,42 @@ func snapshotOf(s run.Snapshot) oas.RunSnapshot {
 	return out
 }
 
-func summaryOf(s run.Summary) oas.RunSummary {
-	out := oas.RunSummary{ProgressPct: oas.NewOptFloat64(s.ProgressPct)}
-	if s.ProviderKind != "" {
-		out.ProviderKind = oas.NewOptProviderKind(oas.ProviderKind(s.ProviderKind))
+func summaryOf(summary run.Summary) oas.RunSummary {
+	out := oas.RunSummary{ProgressPct: oas.NewOptFloat64(summary.ProgressPct)}
+
+	if summary.ProviderKind != "" {
+		out.ProviderKind = oas.NewOptProviderKind(oas.ProviderKind(summary.ProviderKind))
 	}
-	if s.ProviderProfile != nil {
-		out.ProviderProfile = oas.NewOptRef(oas.Ref{ID: s.ProviderProfile.ID, Name: oas.NewOptString(s.ProviderProfile.Name)})
+
+	if summary.ProviderProfile != nil {
+		profile := oas.Ref{ID: summary.ProviderProfile.ID, Name: oas.NewOptString(summary.ProviderProfile.Name)}
+		out.ProviderProfile = oas.NewOptRef(profile)
 	}
-	if len(s.PackageMeasures) > 0 {
-		measures := make(oas.RunSummaryPackageMeasures, len(s.PackageMeasures))
-		for key, m := range s.PackageMeasures {
+
+	if len(summary.PackageMeasures) > 0 {
+		measures := make(oas.RunSummaryPackageMeasures, len(summary.PackageMeasures))
+
+		for key, m := range summary.PackageMeasures {
 			measures[key] = oas.RunSummaryPackageMeasuresItem{
 				Value: m.Value, Unit: m.Unit, Better: oas.RunSummaryPackageMeasuresItemBetter(m.Better),
 			}
 		}
+
 		out.PackageMeasures = oas.NewOptRunSummaryPackageMeasures(measures)
 	}
+
 	return out
 }
 
 // runSummaryOf adds what is derived from the live run to its stored summary.
-func runSummaryOf(r run.Run) oas.RunSummary {
-	out := summaryOf(r.Summary)
-	if r.Snapshot.Pack != nil {
-		out.PackAlertCount = oas.NewOptInt(len(r.State.PackAlerts))
-		out.PackStep = currentPackStep(&r)
+func runSummaryOf(live *run.Run) oas.RunSummary {
+	out := summaryOf(live.Summary)
+	if live.Snapshot.Pack != nil {
+		out.PackAlertCount = oas.NewOptInt(len(live.State.PackAlerts))
+		out.PackStep = currentPackStep(live)
 	}
 
-	finishSummary(&out, &r)
+	finishSummary(&out, live)
 
 	return out
 }
@@ -116,28 +123,28 @@ func finishSummary(out *oas.RunSummary, source *run.Run) {
 	out.PhaseProgressPct = oas.NewOptFloat64(math.Round(source.PhaseProgressPct(now)))
 }
 
-func (h *Handler) runOf(r run.Run, favorite *bool) *oas.Run {
+func (h *Handler) runOf(ctx context.Context, source *run.Run, favorite *bool) *oas.Run {
 	out := &oas.Run{
-		ID: r.ID, Name: r.Name, Status: oas.RunStatus(r.Status), Phase: oas.RunPhase(r.Phase), StandKept: r.StandKept, KeepUntil: optTime(r.KeepUntil),
-		Trigger: oas.Trigger(r.Trigger), Snapshot: snapshotOf(r.Snapshot),
-		Rating: oas.RatingFlags{Tenant: oas.NewOptBool(r.RatingTenant), Global: oas.NewOptBool(r.RatingGlobal)},
-		Labels: oas.NewOptRunLabels(oas.RunLabels(tagsOf(r.Labels))), CreatedAt: r.CreatedAt, StartedAt: optTime(r.StartedAt), FinishedAt: optTime(r.FinishedAt),
-		Summary: oas.NewOptRunSummary(runSummaryOf(r)), Shares: h.sharesOf(share.KindRun, r.ID),
-		Graphene: oas.NewOptRunGraphene(oas.RunGraphene{RunRef: oas.NewOptString(r.GrapheneRef()), Namespace: oas.NewOptString(r.GrapheneNamespace)}),
+		ID: source.ID, Name: source.Name, Status: oas.RunStatus(source.Status), Phase: oas.RunPhase(source.Phase),
+		StandKept: source.StandKept, KeepUntil: optTime(source.KeepUntil), Trigger: oas.Trigger(source.Trigger),
+		Snapshot: snapshotOf(source.Snapshot),
+		Rating:   oas.RatingFlags{Tenant: oas.NewOptBool(source.RatingTenant), Global: oas.NewOptBool(source.RatingGlobal)},
+		Labels:   oas.NewOptRunLabels(oas.RunLabels(tagsOf(source.Labels))), CreatedAt: source.CreatedAt,
+		StartedAt: optTime(source.StartedAt), FinishedAt: optTime(source.FinishedAt),
+		Summary: oas.NewOptRunSummary(runSummaryOf(source)), Shares: h.sharesOf(ctx, share.KindRun, source.ID),
+		Graphene: oas.NewOptRunGraphene(oas.RunGraphene{
+			RunRef: oas.NewOptString(source.GrapheneRef()), Namespace: oas.NewOptString(source.GrapheneNamespace),
+		}),
 	}
-	if r.StatusReason != "" && r.Snapshot.Pack == nil {
-		out.StatusReason = oas.NewOptString(r.StatusReason)
-	}
-	if r.Queued() && r.Queue.WaitingFor != "" {
-		out.Queue = oas.NewOptRunQueue(queueOf(r.Queue))
-	}
-	if r.SuiteRunID != nil || r.ScheduleID != nil || r.ParentRunID != nil {
-		ref := oas.RunTriggerRef{ScheduleID: optUUID(r.ScheduleID), SuiteRunID: optUUID(r.SuiteRunID), ParentRunID: optUUID(r.ParentRunID)}
-		if r.CellID != "" {
-			ref.CellID = oas.NewOptString(r.CellID)
-		}
-		out.TriggerRef = oas.NewOptRunTriggerRef(ref)
-	}
+
+	attachPack(out, source)
+	attachRest(out, source, favorite)
+
+	return out
+}
+
+// attachPack sets what a package run or a stand operation adds to a run.
+func attachPack(out *oas.Run, r *run.Run) {
 	if pack := r.Snapshot.Pack; pack != nil {
 		// An enrollment pins no test: it is a stand operation, not a package run.
 		if pack.Test != "" {
@@ -152,26 +159,57 @@ func (h *Handler) runOf(r run.Run, favorite *bool) *oas.Run {
 
 		out.PackSpec.SetTo(packSpecOf(pack))
 	}
-	if r.Notes != "" {
-		out.Notes = oas.NewOptString(r.Notes)
+}
+
+// attachRest sets the optional members of a run: its reason, queue, trigger,
+// notes, author, favorite mark, duration and pipeline revision.
+func attachRest(out *oas.Run, source *run.Run, favorite *bool) {
+	if source.StatusReason != "" && source.Snapshot.Pack == nil {
+		out.StatusReason = oas.NewOptString(source.StatusReason)
 	}
-	if r.AuthorID != nil {
-		out.Author.ID = r.AuthorID.String()
+
+	if source.Queued() && source.Queue.WaitingFor != "" {
+		out.Queue = oas.NewOptRunQueue(queueOf(source.Queue))
 	}
+
+	if source.SuiteRunID != nil || source.ScheduleID != nil || source.ParentRunID != nil {
+		ref := oas.RunTriggerRef{
+			ScheduleID:  optUUID(source.ScheduleID),
+			SuiteRunID:  optUUID(source.SuiteRunID),
+			ParentRunID: optUUID(source.ParentRunID),
+		}
+
+		if source.CellID != "" {
+			ref.CellID = oas.NewOptString(source.CellID)
+		}
+
+		out.TriggerRef = oas.NewOptRunTriggerRef(ref)
+	}
+
+	if source.Notes != "" {
+		out.Notes = oas.NewOptString(source.Notes)
+	}
+
+	if source.AuthorID != nil {
+		out.Author.ID = source.AuthorID.String()
+	}
+
 	if favorite != nil {
 		out.IsFavorite = oas.NewOptBool(*favorite)
 	}
-	if r.DurationSeconds != nil {
-		out.Duration = oas.NewOptNilString(time.Duration(*r.DurationSeconds * float64(time.Second)).Round(time.Second).String())
+
+	if source.DurationSeconds != nil {
+		seconds := time.Duration(*source.DurationSeconds * float64(time.Second)).Round(time.Second)
+		out.Duration = oas.NewOptNilString(seconds.String())
 	} else {
 		out.Duration = oas.OptNilString{Null: true, Set: true}
 	}
-	if r.PipelineRevision != "" {
+
+	if source.PipelineRevision != "" {
 		g := out.Graphene.Value
-		g.PipelineRevision = oas.NewOptString(r.PipelineRevision)
+		g.PipelineRevision = oas.NewOptString(source.PipelineRevision)
 		out.Graphene = oas.NewOptRunGraphene(g)
 	}
-	return out
 }
 
 func queueOf(q run.Queue) oas.RunQueue {
@@ -220,7 +258,8 @@ func (h *Handler) RerunRun(ctx context.Context, req oas.OptRerunRunReq, params o
 	if err != nil {
 		return nil, err
 	}
-	return h.runOf(r, nil), nil
+
+	return h.runOf(ctx, &r, nil), nil
 }
 
 // --- reads ------------------------------------------------------------------
@@ -233,9 +272,15 @@ func runListQueryOf(p oas.ListRunsParams) (run.ListQuery, int, error) {
 
 	lim := paging.Of(p.Limit.Or(paging.Default), paging.Default)
 	q := run.ListQuery{
-		Search: p.Search.Or(""), AuthorID: p.Author.Or(""), Labels: tagsFilterOf(p.Labels), StandKeptOnly: p.StandKept.Or(false),
-		Sort: string(p.Sort.Or(oas.ListRunsSortDefault)), Desc: p.Order.Or(oas.OrderDesc) == oas.OrderDesc, Limit: lim + 1, Offset: offset,
-		Measure: p.Measure.Or(""),
+		Search:        p.Search.Or(""),
+		AuthorID:      p.Author.Or(""),
+		Labels:        tagsFilterOf(p.Labels),
+		StandKeptOnly: p.StandKept.Or(false),
+		Sort:          string(p.Sort.Or(oas.ListRunsSortDefault)),
+		Desc:          p.Order.Or(oas.OrderDesc) == oas.OrderDesc,
+		Limit:         lim + 1,
+		Offset:        offset,
+		Measure:       p.Measure.Or(""),
 	}
 	for _, s := range p.Status {
 		q.Statuses = append(q.Statuses, string(s))
@@ -246,6 +291,7 @@ func runListQueryOf(p oas.ListRunsParams) (run.ListQuery, int, error) {
 	for _, tr := range p.Trigger {
 		q.Triggers = append(q.Triggers, string(tr))
 	}
+
 	q.PackTest = p.PackTest.Or("")
 
 	q.CreatedBefore = p.CreatedBefore.Or(time.Time{})
@@ -308,7 +354,7 @@ func (h *Handler) ListRuns(ctx context.Context, params oas.ListRunsParams) (*oas
 	out := &oas.ListRunsOK{Data: make([]oas.Run, 0, len(list)), Meta: meta}
 	for _, r := range list {
 		f := favs[r.ID]
-		out.Data = append(out.Data, *h.runOf(r, &f))
+		out.Data = append(out.Data, *h.runOf(ctx, &r, &f))
 	}
 	return out, nil
 }
@@ -345,7 +391,8 @@ func (h *Handler) GetRun(ctx context.Context, params oas.GetRunParams) (*oas.Run
 		return nil, err
 	}
 	f := h.favoritesOf(ctx, a, t.ID)[r.ID]
-	return h.runOf(r, &f), nil
+
+	return h.runOf(ctx, &r, &f), nil
 }
 
 // PatchRun — name, notes, labels, rating.
@@ -376,7 +423,8 @@ func (h *Handler) PatchRun(ctx context.Context, req *oas.RunPatch, params oas.Pa
 	if err != nil {
 		return nil, err
 	}
-	return h.runOf(r, nil), nil
+
+	return h.runOf(ctx, &r, nil), nil
 }
 
 // CancelRun — ask Graphene to stop.
@@ -389,7 +437,8 @@ func (h *Handler) CancelRun(ctx context.Context, params oas.CancelRunParams) (*o
 	if err != nil {
 		return nil, err
 	}
-	return h.runOf(r, nil), nil
+
+	return h.runOf(ctx, &r, nil), nil
 }
 
 // DeleteRun — soft delete + Graphene cascade.
@@ -415,7 +464,8 @@ func (h *Handler) ExtendRunKeep(ctx context.Context, req *oas.ExtendRunKeepReq, 
 	if err != nil {
 		return nil, err
 	}
-	return h.runOf(r, nil), nil
+
+	return h.runOf(ctx, &r, nil), nil
 }
 
 // ReleaseRunKeep — tear the stand down now.
@@ -428,7 +478,8 @@ func (h *Handler) ReleaseRunKeep(ctx context.Context, params oas.ReleaseRunKeepP
 	if err != nil {
 		return nil, err
 	}
-	return h.runOf(r, nil), nil
+
+	return h.runOf(ctx, &r, nil), nil
 }
 
 // ListRunEvents — the timeline after an event id.
@@ -509,6 +560,7 @@ func (h *Handler) GetRunOverview(ctx context.Context, params oas.GetRunOverviewP
 	if err != nil {
 		return nil, err
 	}
+
 	return overviewOf(r, h.live(r.ID)), nil
 }
 
@@ -572,9 +624,16 @@ func overviewOf(r run.Run, live bool) *oas.RunOverview {
 		source = oas.RunOverviewSourceLive
 	}
 	out := &oas.RunOverview{
-		RunID: r.ID, Status: oas.RunStatus(r.Status), Phase: oas.RunPhase(r.Phase), ProgressPct: oas.NewOptFloat64(math.Round(r.ProgressPct(time.Now()))),
-		Source: source, ObservedAt: st.ObservedAt, DegradedReasons: st.Degraded,
-		Phases: []oas.RunOverviewPhasesItem{}, Components: []oas.RunOverviewComponentsItem{}, Machines: []oas.RunOverviewMachinesItem{},
+		RunID:           r.ID,
+		Status:          oas.RunStatus(r.Status),
+		Phase:           oas.RunPhase(r.Phase),
+		ProgressPct:     oas.NewOptFloat64(math.Round(r.ProgressPct(time.Now()))),
+		Source:          source,
+		ObservedAt:      st.ObservedAt,
+		DegradedReasons: st.Degraded,
+		Phases:          []oas.RunOverviewPhasesItem{},
+		Components:      []oas.RunOverviewComponentsItem{},
+		Machines:        []oas.RunOverviewMachinesItem{},
 	}
 	if out.DegradedReasons == nil {
 		out.DegradedReasons = []string{}
@@ -772,7 +831,7 @@ func (h *Handler) ExportRun(ctx context.Context, params oas.ExportRunParams) (oa
 	}
 	switch params.Format {
 	case oas.ExportFormatJSON:
-		raw, err := json.Marshal(h.runOf(r, nil))
+		raw, err := json.Marshal(h.runOf(ctx, &r, nil))
 		if err != nil {
 			return nil, err
 		}
@@ -800,14 +859,18 @@ func runMarkdown(r run.Run) io.Reader {
 	b := &bytesBuilder{}
 	b.printf("# %s\n\n", r.Name)
 	b.printf("- status: %s (%s)\n", r.Status, r.Phase)
+
 	if r.Snapshot.Pack != nil && r.Snapshot.Pack.Test != "" {
 		b.printf("- test: %s\n", r.Snapshot.Pack.Test)
 	}
+
 	if r.Summary.ProviderKind != "" {
 		b.printf("- provider: %s\n", r.Summary.ProviderKind)
 	}
+
 	if measures := sortedMeasures(r.Summary.PackageMeasures); len(measures) > 0 {
 		b.printf("\n## Measures\n\n| measure | value | unit |\n|---|---|---|\n")
+
 		for _, m := range measures {
 			b.printf("| %s | %g | %s |\n", m.key, m.Value, m.Unit)
 		}
@@ -821,6 +884,7 @@ func runMarkdown(r run.Run) io.Reader {
 func runCSV(r run.Run) io.Reader {
 	b := &bytesBuilder{}
 	b.printf("measure,value,unit\n")
+
 	for _, m := range sortedMeasures(r.Summary.PackageMeasures) {
 		b.printf("%s,%g,%s\n", m.key, m.Value, m.Unit)
 	}
@@ -839,7 +903,9 @@ func sortedMeasures(measures map[string]run.PackMeasureResult) []keyedMeasure {
 	for key, m := range measures {
 		out = append(out, keyedMeasure{key: key, PackMeasureResult: m})
 	}
+
 	slices.SortFunc(out, func(a, b keyedMeasure) int { return strings.Compare(a.key, b.key) })
+
 	return out
 }
 

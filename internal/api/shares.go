@@ -21,12 +21,13 @@ import (
 )
 
 // sharesOf lists the active shares of a target (run.shares).
-func (h *Handler) sharesOf(kind share.Kind, id uuid.UUID) []oas.Ref {
+func (h *Handler) sharesOf(ctx context.Context, kind share.Kind, targetID uuid.UUID) []oas.Ref {
 	out := []oas.Ref{}
 	if h.deps.Shares == nil {
 		return out
 	}
-	for _, r := range h.deps.Shares.OfTarget(context.Background(), kind, id) {
+
+	for _, r := range h.deps.Shares.OfTarget(ctx, kind, targetID) {
 		out = append(out, oas.Ref{ID: r.ID, Name: oas.NewOptString(r.Name)})
 	}
 	return out
@@ -457,6 +458,7 @@ func (h *Handler) ExportPublicShare(ctx context.Context, params oas.ExportPublic
 		if s.Snapshot.Run != nil {
 			r := s.Snapshot.Run
 			b.printf("- status: %s\n", r.Status)
+
 			if r.Pack != nil {
 				b.printf("- test: %s\n", r.Pack.Test)
 
@@ -464,8 +466,10 @@ func (h *Handler) ExportPublicShare(ctx context.Context, params oas.ExportPublic
 					b.printf("- %s: %s\n", key, r.Pack.Inputs[key])
 				}
 			}
+
 			if measures := sortedMeasures(r.Summary.PackageMeasures); len(measures) > 0 {
 				b.printf("\n| measure | value | unit |\n|---|---|---|\n")
+
 				for _, m := range measures {
 					b.printf("| %s | %g | %s |\n", m.key, m.Value, m.Unit)
 				}

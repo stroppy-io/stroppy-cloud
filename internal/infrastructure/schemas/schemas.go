@@ -54,18 +54,21 @@ func (r *Registry) List(namespace string) []Info {
 			ids = append(ids, id)
 		}
 	}
+
 	sort.Strings(ids)
 
 	out := make([]Info, 0, len(ids))
 	for _, id := range ids {
 		out = append(out, r.info(id))
 	}
+
 	return out
 }
 
 // info describes a registered schema.
 func (r *Registry) info(id string) Info {
 	s := r.byID[id]
+
 	return Info{
 		ID: id, Namespace: s.GetId().GetNamespace(), Name: s.GetId().GetName(), Version: s.GetId().GetVersion(),
 		Description: s.GetDescription(),

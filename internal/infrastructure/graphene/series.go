@@ -34,6 +34,7 @@ func matrixOf(raw json.RawMessage) ([]matrixLine, error) {
 	if body.Status != "success" {
 		return nil, fmt.Errorf("%s", body.Error)
 	}
+
 	out := make([]matrixLine, 0, len(body.Data.Result))
 	for _, r := range body.Data.Result {
 		line := matrixLine{Machine: firstOf(r.Metric, spec.AttrAgent, "graphene_agent", "instance")}
@@ -47,8 +48,10 @@ func matrixOf(raw json.RawMessage) ([]matrixLine, error) {
 			if err != nil || math.IsNaN(f) || math.IsInf(f, 0) {
 				continue
 			}
+
 			line.Points = append(line.Points, [2]float64{ts, f})
 		}
+
 		out = append(out, line)
 	}
 	return out, nil

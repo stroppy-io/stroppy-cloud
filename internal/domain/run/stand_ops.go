@@ -34,13 +34,13 @@ type StandOpSnapshot struct {
 }
 
 // standOpOf is the snapshot of a stand operation.
-func standOpOf(op *spec.StandOp) *StandOpSnapshot {
-	snap := &StandOpSnapshot{Stand: op.ID, Kind: StandOpEnroll}
-	if op.Deploy {
+func standOpOf(operation *spec.StandOp) *StandOpSnapshot {
+	snap := &StandOpSnapshot{Stand: operation.ID, Kind: StandOpEnroll}
+	if operation.Deploy {
 		snap.Kind = StandOpDeploy
 	}
 
-	for _, machine := range op.Machines {
+	for _, machine := range operation.Machines {
 		snap.Machines = append(snap.Machines, machine.Name)
 	}
 
@@ -58,12 +58,12 @@ func (s *Service) LaunchStandEnroll(
 		return Run{}, err
 	}
 
-	op := &spec.StandOp{ID: stand, Machines: machines}
-	if err := op.Validate(); err != nil {
+	operation := &spec.StandOp{ID: stand, Machines: machines}
+	if err := operation.Validate(); err != nil {
 		return Run{}, errs.Wrap(errs.CodeInvalid, err.Error(), err).Because("stand_op_invalid")
 	}
 
-	hash, err := packRequestHash(packrun.Request{}, PackLaunchOptions{Stand: op})
+	hash, err := packRequestHash(packrun.Request{}, PackLaunchOptions{Stand: operation})
 	if err != nil {
 		return Run{}, err
 	}
@@ -77,17 +77,17 @@ func (s *Service) LaunchStandEnroll(
 		return Run{}, err
 	}
 
-	id := uuid.New()
+	runID := uuid.New()
 	input := s.pack.prepare.Enrollment(slug)
-	input.RunID, input.Stand = id.String(), op
+	input.RunID, input.Stand = runID.String(), operation
 	input.Registry.TokenSecret = packrun.RegistrySecret(input.RunID)
 
 	if err := input.Validate(); err != nil {
 		return Run{}, err
 	}
 
-	row, err := packRow(actor, tenantID, &packrun.Input{ID: id, Namespace: namespace, Run: input},
-		PackValidation{}, PackLaunchOptions{Name: stand, Stand: op}, hash)
+	row, err := packRow(actor, tenantID, &packrun.Input{ID: runID, Namespace: namespace, Run: input},
+		PackValidation{}, PackLaunchOptions{Name: stand, Stand: operation}, hash)
 	if err != nil {
 		return Run{}, err
 	}

@@ -385,7 +385,11 @@ func (s *Service) publish(ctx context.Context, tenantID uuid.UUID, event string,
 	if s.publisher == nil {
 		return
 	}
-	payload := map[string]any{"id": r.ID, "name": r.Name, "status": r.Status, "phase": r.Phase, "status_reason": r.StatusReason, "summary": r.Summary, "suite_run_id": r.SuiteRunID}
+
+	payload := map[string]any{
+		"id": r.ID, "name": r.Name, "status": r.Status, "phase": r.Phase,
+		"status_reason": r.StatusReason, "summary": r.Summary, "suite_run_id": r.SuiteRunID,
+	}
 	_ = s.publisher.Publish(ctx, tenantID, event, payload) //nolint:errcheck // delivery is best-effort
 }
 

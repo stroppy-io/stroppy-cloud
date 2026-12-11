@@ -59,6 +59,7 @@ func (r *RunRepo) Insert(ctx context.Context, x run.Run, idempotencyKey string) 
 			if err != nil {
 				return errs.Conflict("provider is unavailable").Because("provider_is_unavailable")
 			}
+
 			if profile.Status != "ready" {
 				return errs.Conflict("provider is not ready").Because("provider_is_not_ready")
 			}

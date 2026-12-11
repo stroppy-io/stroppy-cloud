@@ -110,10 +110,10 @@ func (st *State) Apply(current Status, e RawEvent) Outcome {
 	case "run-started":
 		return Outcome{Status: StatusRunning, Phase: PhaseProvisioning, Timeline: e.timeline("Run started", "")}
 	case "run-completed":
-		st.finishPhases("completed")
+		st.finishPhases(stateDone)
 		return Outcome{Status: StatusCompleted, Phase: PhaseDone, Finished: true, Timeline: e.timeline("Run completed", "")}
 	case "run-failed", "run-timed-out", "run-terminated":
-		st.finishPhases("failed")
+		st.finishPhases(stateFailed)
 		reason := e.Error
 		if reason == "" {
 			reason = strings.TrimPrefix(e.Kind, "run-")
@@ -174,24 +174,28 @@ func (e RawEvent) timeline(title, errText string) *Event {
 
 func (st *State) applyMilestone(e RawEvent, m Milestone) Outcome {
 	p := m.Payload
-	ev := &Event{GrapheneID: e.ID, At: e.At, Kind: m.Name, Subject: str(p, "phase", "machine", "container"), Payload: p}
+
+	event := &Event{GrapheneID: e.ID, At: e.At, Kind: m.Name, Subject: str(p, "phase", "machine", "container"), Payload: p}
 	switch m.Name {
 	case "phase.started":
 		ph := Phase(str(p, "phase"))
-		st.phase(ph, func(x *PhaseState) { x.Status = "running"; x.StartedAt = ptr(e.At) })
-		ev.Title = "Phase " + string(ph) + " started"
-		return Outcome{Status: StatusRunning, Phase: ph, Timeline: ev}
+		st.phase(ph, func(x *PhaseState) { x.Status = stateRunning; x.StartedAt = ptr(e.At) })
+		event.Title = "Phase " + string(ph) + " started"
+
+		return Outcome{Status: StatusRunning, Phase: ph, Timeline: event}
 	case "phase.finished":
 		ph := Phase(str(p, "phase"))
-		st.phase(ph, func(x *PhaseState) { x.Status = "completed"; x.FinishedAt = ptr(e.At) })
-		ev.Title = "Phase " + string(ph) + " finished"
-		return Outcome{Timeline: ev}
+		st.phase(ph, func(x *PhaseState) { x.Status = stateDone; x.FinishedAt = ptr(e.At) })
+		event.Title = "Phase " + string(ph) + " finished"
+
+		return Outcome{Timeline: event}
 	case "phase.failed":
 		ph := Phase(str(p, "phase"))
-		st.phase(ph, func(x *PhaseState) { x.Status = "failed"; x.FinishedAt = ptr(e.At); x.Error = str(p, "error") })
-		ev.Title = "Phase " + string(ph) + " failed"
-		ev.Error = str(p, "error")
-		return Outcome{Timeline: ev}
+		st.phase(ph, func(x *PhaseState) { x.Status = stateFailed; x.FinishedAt = ptr(e.At); x.Error = str(p, "error") })
+		event.Title = "Phase " + string(ph) + " failed"
+		event.Error = str(p, "error")
+
+		return Outcome{Timeline: event}
 	case "machine.ready":
 		name := str(p, "machine")
 		ms := st.Machines[name]
@@ -202,41 +206,49 @@ func (st *State) applyMilestone(e RawEvent, m Milestone) Outcome {
 			st.Machines = map[string]MachineState{}
 		}
 		st.Machines[name] = ms
-		ev.Title = "Machine " + name + " ready"
-		return Outcome{Timeline: ev}
+		event.Title = "Machine " + name + " ready"
+
+		return Outcome{Timeline: event}
 	case "container.ready":
 		name := str(p, "container")
 		if st.Containers == nil {
 			st.Containers = map[string]ContainerState{}
 		}
 		st.Containers[name] = ContainerState{Role: str(p, "role"), Machine: str(p, "machine"), Status: "ready", ID: str(p, "id")}
-		ev.Title = "Container " + name + " ready"
-		return Outcome{Timeline: ev}
+		event.Title = "Container " + name + " ready"
+
+		return Outcome{Timeline: event}
 	case "stand.kept":
 		st.Stand = &StandState{Root: str(p, "root"), Keep: str(p, "keep")}
-		ev.Title = "Stand kept"
+
+		event.Title = "Stand kept"
 		if keep := str(p, "keep"); keep != "" {
-			ev.Title += " for " + keep
+			event.Title += " for " + keep
 		}
-		return Outcome{Timeline: ev}
+
+		return Outcome{Timeline: event}
 	case "result.published":
-		ev.Title = "Result published"
-		return Outcome{Timeline: ev, ResultReady: true}
+		event.Title = "Result published"
+
+		return Outcome{Timeline: event, ResultReady: true}
 	case "network.checked":
-		ev.Title = "Connectivity checked"
-		ev.Payload = failedOnly(p)
+		event.Title = "Connectivity checked"
+		event.Payload = failedOnly(p)
 		c, err := connectivityOf(p, e.At)
 		if err != nil {
-			return Outcome{Timeline: ev}
+			return Outcome{Timeline: event}
 		}
 		st.Connectivity = &c
 		if c.Failed > 0 {
-			ev.Error = c.reason()
+			event.Error = c.reason()
 		}
-		return Outcome{Timeline: ev}
+
+		return Outcome{Timeline: event}
 	}
-	ev.Title = m.Name
-	return Outcome{Timeline: ev}
+
+	event.Title = m.Name
+
+	return Outcome{Timeline: event}
 }
 
 // applyActivity keeps steps per phase: the phase is the currently running
@@ -265,15 +277,15 @@ func (st *State) applyActivity(e RawEvent) {
 	step.Attempt = max(step.Attempt, e.Attempt)
 	switch e.Kind {
 	case "activity-scheduled":
-		step.Status = "pending"
+		step.Status = statePending
 	case activityStarted:
-		step.Status = "running"
+		step.Status = stateRunning
 		step.StartedAt = ptr(e.At)
 	case "activity-completed":
-		step.Status = "completed"
+		step.Status = stateDone
 		step.FinishedAt = ptr(e.At)
 	case activityFailed, activityTimedOut:
-		step.Status = "failed"
+		step.Status = stateFailed
 		step.Error = e.Error
 		step.FinishedAt = ptr(e.At)
 	}
@@ -281,7 +293,7 @@ func (st *State) applyActivity(e RawEvent) {
 
 func (st *State) runningPhase() *PhaseState {
 	for i := range st.Phases {
-		if st.Phases[i].Status == "running" {
+		if st.Phases[i].Status == stateRunning {
 			return &st.Phases[i]
 		}
 	}
@@ -295,7 +307,8 @@ func (st *State) phase(id Phase, fn func(*PhaseState)) {
 			return
 		}
 	}
-	p := PhaseState{ID: id, Status: "pending"}
+
+	p := PhaseState{ID: id, Status: statePending}
 	fn(&p)
 	st.Phases = append(st.Phases, p)
 }
@@ -307,17 +320,17 @@ func (st *State) finishPhases(status string) {
 	for i := range st.Phases {
 		p := &st.Phases[i]
 		switch p.Status {
-		case "running":
+		case stateRunning:
 			p.Status = status
-		case "pending":
-			p.Status = "skipped"
-		case "failed":
+		case statePending:
+			p.Status = stateSkipped
+		case stateFailed:
 			if status == "cancelled" && strings.Contains(strings.ToLower(p.Error), "cancel") {
 				p.Status = status
 			}
 		}
 		for j := range p.Steps {
-			if p.Steps[j].Status == "running" || p.Steps[j].Status == "pending" {
+			if p.Steps[j].Status == stateRunning || p.Steps[j].Status == statePending {
 				p.Steps[j].Status = status
 			}
 		}

@@ -4,7 +4,7 @@ import "time"
 
 // ProgressPct is the run's progress at now by its phase weight
 // (State.Progress). A finished run keeps its stored value.
-func (r Run) ProgressPct(_ time.Time) float64 {
+func (r *Run) ProgressPct(_ time.Time) float64 {
 	if r.Status.Terminal() {
 		return r.Summary.ProgressPct
 	}
@@ -14,9 +14,9 @@ func (r Run) ProgressPct(_ time.Time) float64 {
 
 // PhaseProgressPct is how far the current phase is by its finished steps:
 // zero for a phase with nothing to count yet, 100 once the run completed.
-func (r Run) PhaseProgressPct(_ time.Time) float64 {
+func (r *Run) PhaseProgressPct(_ time.Time) float64 {
 	if r.Status == StatusCompleted {
-		return 100
+		return wholePercent
 	}
 
 	if r.Status.Terminal() {
@@ -29,13 +29,14 @@ func (r Run) PhaseProgressPct(_ time.Time) float64 {
 		}
 
 		done := 0
+
 		for _, st := range p.Steps {
-			if st.Status == "completed" || st.Status == "failed" || st.Status == "skipped" {
+			if st.Status != statePending && st.Status != stateRunning {
 				done++
 			}
 		}
 
-		return 100 * float64(done) / float64(len(p.Steps))
+		return wholePercent * float64(done) / float64(len(p.Steps))
 	}
 
 	return 0

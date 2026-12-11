@@ -136,6 +136,7 @@ func WindowOf(r run.Run, segment string, start, end time.Time) (Window, error) {
 			return Window{}, errs.Newf(errs.CodeNotFound, "segment %s not found", segment).
 				Because("segment_not_found", "segment", segment)
 		}
+
 		w.Start, w.End = step.StartedAt, step.FinishedAt
 	}
 	if w.Start.IsZero() {

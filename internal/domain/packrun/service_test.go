@@ -97,7 +97,17 @@ func namespaceOf(ctx context.Context) string {
 
 const digest = "sha256:0000000000000000000000000000000000000000000000000000000000000001"
 
-func fixture(t *testing.T) (*Service, *fakeSecrets, *fakeTokens, Scope, Request) {
+// bundle is what a test of the service starts from.
+type bundle struct {
+	svc     *Service
+	secrets *fakeSecrets
+	tokens  *fakeTokens
+	scope   Scope
+	req     Request
+}
+
+// newFixture builds the service on fakes of its ports.
+func newFixture(t *testing.T) bundle {
 	t.Helper()
 
 	profile := provider.Profile{
@@ -126,7 +136,16 @@ func fixture(t *testing.T) (*Service, *fakeSecrets, *fakeTokens, Scope, Request)
 	scope := Scope{ID: uuid.New(), Slug: "acme", Namespace: "ns-acme"}
 	req := Request{Test: "acme/x@v0/0.1.0/x", Inputs: map[string]any{"warehouses": 10}, Keep: 30 * time.Minute}
 
-	return svc, secrets, tokens, scope, req
+	return bundle{svc: svc, secrets: secrets, tokens: tokens, scope: scope, req: req}
+}
+
+// fixture is newFixture for a test that uses every part of it.
+func fixture(t *testing.T) (*Service, *fakeSecrets, *fakeTokens, Scope, Request) {
+	t.Helper()
+
+	f := newFixture(t)
+
+	return f.svc, f.secrets, f.tokens, f.scope, f.req
 }
 
 func TestPrepare(t *testing.T) {
@@ -281,7 +300,7 @@ func TestPrepareRevokesWhenTheSecretFails(t *testing.T) {
 func TestEnrollment(t *testing.T) {
 	t.Parallel()
 
-	svc, _, _, _, _ := fixture(t)
+	svc := newFixture(t).svc
 
 	run := svc.Enrollment("acme")
 	run.RunID = uuid.NewString()

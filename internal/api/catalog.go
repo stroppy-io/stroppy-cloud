@@ -17,7 +17,9 @@ func (h *Handler) GetCatalogProviders(ctx context.Context) (*oas.GetCatalogProvi
 	if _, err := actor(ctx); err != nil {
 		return nil, err
 	}
+
 	entries := provider.Catalog()
+
 	out := &oas.GetCatalogProvidersOK{Data: make([]oas.CatalogProvider, 0, len(entries))}
 	for _, p := range entries {
 		out.Data = append(out.Data, providerOf(p))
@@ -30,6 +32,7 @@ func (h *Handler) ListSchemas(ctx context.Context, params oas.ListSchemasParams)
 	if _, err := actor(ctx); err != nil {
 		return nil, err
 	}
+
 	infos := h.deps.Schemas.List(params.Namespace.Or(""))
 	out := &oas.ListSchemasOK{Data: make([]oas.SchemaInfo, 0, len(infos))}
 	for _, s := range infos {
@@ -85,13 +88,13 @@ func (h *Handler) ValidateSchemaValue(ctx context.Context, req *oas.ValidateSche
 	return out, nil
 }
 
-func providerOf(p provider.CatalogEntry) oas.CatalogProvider {
+func providerOf(entry provider.CatalogEntry) oas.CatalogProvider {
 	out := oas.CatalogProvider{
-		Kind: oas.ProviderKind(p.Kind), Title: p.Title,
-		SettingsSchema: oas.NewOptString(p.SettingsSchema), CredentialsSchema: oas.NewOptString(p.CredentialsSchema),
-		Locations: make([]oas.CatalogProviderLocationsItem, 0, len(p.Locations)),
+		Kind: oas.ProviderKind(entry.Kind), Title: entry.Title,
+		SettingsSchema: oas.NewOptString(entry.SettingsSchema), CredentialsSchema: oas.NewOptString(entry.CredentialsSchema),
+		Locations: make([]oas.CatalogProviderLocationsItem, 0, len(entry.Locations)),
 	}
-	for _, l := range p.Locations {
+	for _, l := range entry.Locations {
 		out.Locations = append(out.Locations, oas.CatalogProviderLocationsItem{ID: l.ID, Title: oas.NewOptString(l.Title)})
 	}
 	return out

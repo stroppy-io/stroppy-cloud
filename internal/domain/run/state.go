@@ -101,6 +101,18 @@ type PendingActivity struct {
 	LastFailure string    `json:"last_failure,omitempty"`
 }
 
+// The status of a phase and of its steps, as the run's state stores them.
+const (
+	statePending = "pending"
+	stateRunning = "running"
+	stateDone    = "completed"
+	stateFailed  = "failed"
+	stateSkipped = "skipped"
+)
+
+// wholePercent is a phase whose every step is finished.
+const wholePercent = 100
+
 // NewState seeds the phases from the spec so the UI has a skeleton before
 // the first event.
 func NewState() State {
@@ -109,7 +121,8 @@ func NewState() State {
 		if p == PhaseQueued || p == PhaseDone {
 			continue
 		}
-		st.Phases = append(st.Phases, PhaseState{ID: p, Status: "pending"})
+
+		st.Phases = append(st.Phases, PhaseState{ID: p, Status: statePending})
 	}
 	return st
 }
@@ -117,6 +130,7 @@ func NewState() State {
 // Progress is the 0..100 estimate from the phase.
 func (st *State) Progress(phase Phase) float64 {
 	weights := map[Phase]float64{PhaseQueued: 0, PhaseProvisioning: 10, PhaseDeploying: 30, PhaseWorkload: 40, PhaseCollecting: 90, PhaseTeardown: 95, PhaseDone: 100}
+
 	return weights[phase]
 }
 

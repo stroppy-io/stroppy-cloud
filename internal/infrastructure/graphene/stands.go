@@ -6,8 +6,6 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/stroppy-io/stroppy-cloud/pipelines/spec"
-
 	"connectrpc.com/connect"
 	managementv1 "github.com/graphene-ci/graphene/pkg/proto/management/v1"
 	agentflow "github.com/graphene-ci/pipeline/pkg/flow/agent"
@@ -16,6 +14,7 @@ import (
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/run"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/stands"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/agentfacts"
+	"github.com/stroppy-io/stroppy-cloud/pipelines/spec"
 )
 
 // Graphene's record kinds and prefixes as the stand door reads them.

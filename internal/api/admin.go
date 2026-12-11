@@ -252,7 +252,7 @@ func (h *Handler) AdminListRuns(ctx context.Context, params oas.AdminListRunsPar
 	list, meta := page(list, offset, limit)
 	out := &oas.AdminListRunsOK{Data: make([]oas.AdminListRunsOKDataItem, 0, len(list)), Meta: meta}
 	for _, v := range list {
-		raw, err := json.Marshal(h.runOf(v.Run, nil))
+		raw, err := json.Marshal(h.runOf(ctx, &v.Run, nil))
 		if err != nil {
 			return nil, err
 		}
@@ -276,7 +276,8 @@ func (h *Handler) AdminCancelRun(ctx context.Context, params oas.AdminCancelRunP
 	if err != nil {
 		return nil, err
 	}
-	return h.runOf(r, nil), nil
+
+	return h.runOf(ctx, &r, nil), nil
 }
 
 // AdminListAudit — the whole log.

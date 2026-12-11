@@ -43,7 +43,7 @@ func (h *Handler) GetTenantDashboard(ctx context.Context, params oas.GetTenantDa
 	favs := h.favoritesOf(ctx, a, t.ID)
 	for _, r := range recent {
 		f := favs[r.ID]
-		out.RecentRuns = append(out.RecentRuns, *h.runOf(r, &f))
+		out.RecentRuns = append(out.RecentRuns, *h.runOf(ctx, &r, &f))
 	}
 	upcoming, err := h.deps.Schedules.Upcoming(ctx, a, t.ID, 5)
 	if err != nil {

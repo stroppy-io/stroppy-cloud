@@ -133,13 +133,16 @@ func (s *Streams) snapshot(ctx context.Context, actor auth.Actor, topic string) 
 			return nil, "", err
 		}
 		live := s.h.live(r.ID)
-		return overviewOf(r, live), fmt.Sprintf("%d/%s/%s/%t", r.LastEventID, r.Status, r.UpdatedAt.Format("20060102150405.000"), live), nil
+		stamp := fmt.Sprintf("%d/%s/%s/%t", r.LastEventID, r.Status, r.UpdatedAt.Format("20060102150405.000"), live)
+
+		return overviewOf(r, live), stamp, nil
 	case "run":
 		r, err := s.runOf(ctx, actor, arg)
 		if err != nil {
 			return nil, "", err
 		}
-		return s.h.runOf(r, nil), r.UpdatedAt.Format("20060102150405.000"), nil
+
+		return s.h.runOf(ctx, &r, nil), r.UpdatedAt.Format("20060102150405.000"), nil
 	case "tenant.runs":
 		t, err := s.h.deps.Tenants.Get(ctx, actor, arg)
 		if err != nil {
@@ -152,7 +155,7 @@ func (s *Streams) snapshot(ctx context.Context, actor auth.Actor, topic string) 
 		out := make([]any, 0, len(list))
 		version := strings.Builder{}
 		for _, r := range list {
-			out = append(out, s.h.runOf(r, nil))
+			out = append(out, s.h.runOf(ctx, &r, nil))
 			version.WriteString(r.ID.String()[:8] + ":" + string(r.Status) + ":" + string(r.Phase) + ";")
 		}
 		return map[string]any{"data": out}, version.String(), nil
