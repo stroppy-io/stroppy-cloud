@@ -25,9 +25,12 @@ import (
 // PipelineID is the Graphene pipeline id of the pack run.
 const PipelineID = "stroppy-pack-run"
 
-// Timeouts of the run-queue activities (bounded, retried by the SDK).
+// Timeouts of the run-queue activities (bounded, retried by the SDK). The
+// closure comes from the registry, which is the server itself: a run
+// launched into the server's restart (a release, an evicted pod) keeps
+// asking for the whole retry policy.
 const (
-	fetchTimeout     = 2 * time.Minute
+	fetchTimeout     = 4 * time.Minute
 	providerTimeout  = 5 * time.Minute
 	imagesTimeout    = 3 * time.Minute
 	agentConnectWait = 15 * time.Minute
@@ -444,12 +447,13 @@ func parallel(ctx pipeline.Context, names []string, fns []func(pipeline.Context)
 }
 
 // The run-queue activities' retry policy: transient failures only, a
-// bounded attempt count.
+// bounded attempt count. Eight attempts wait two minutes between them: a
+// server restart takes one.
 const (
 	retryInitial     = 2 * time.Second
 	retryBackoff     = 2
 	retryMaxInterval = 30 * time.Second
-	retryAttempts    = 5
+	retryAttempts    = 8
 )
 
 // runQueue is the run queue's activity options for a run-queue call.
@@ -457,9 +461,27 @@ func runQueue(ctx pipeline.Context, timeout time.Duration) workflow.ActivityOpti
 	return workflow.ActivityOptions{
 		TaskQueue:           wire.RunQueue(ctx.RunId()),
 		StartToCloseTimeout: timeout,
-		RetryPolicy: &temporal.RetryPolicy{
-			InitialInterval: retryInitial, BackoffCoefficient: retryBackoff,
-			MaximumInterval: retryMaxInterval, MaximumAttempts: retryAttempts,
-		},
+		RetryPolicy:         retryPolicy(),
 	}
+}
+
+// retryPolicy is the policy of every run-queue activity.
+func retryPolicy() *temporal.RetryPolicy {
+	return &temporal.RetryPolicy{
+		InitialInterval: retryInitial, BackoffCoefficient: retryBackoff,
+		MaximumInterval: retryMaxInterval, MaximumAttempts: retryAttempts,
+	}
+}
+
+// retryWaits is how long the policy waits between its attempts: a failure
+// the policy outlives is one shorter than its attempts.
+func retryWaits() time.Duration {
+	wait, interval := time.Duration(0), retryInitial
+
+	for range retryAttempts - 1 {
+		wait += min(interval, retryMaxInterval)
+		interval = time.Duration(float64(interval) * retryBackoff)
+	}
+
+	return wait
 }
