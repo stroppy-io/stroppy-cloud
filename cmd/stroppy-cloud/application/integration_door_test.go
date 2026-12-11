@@ -22,6 +22,7 @@ import (
 
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/provider"
 	"github.com/stroppy-io/stroppy-cloud/internal/infrastructure/graphene"
+	"github.com/stroppy-io/stroppy-cloud/pipelines/spec"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/workflows"
 )
 
@@ -84,6 +85,9 @@ type fakeGraphene struct {
 	quotaError             error
 	configResultError      error
 	configDeleteFailure    string
+	// refusedQuota names a quota: an execution that fails then closes as
+	// one the cloud refused for that quota. Empty: it closes as it failed.
+	refusedQuota string
 }
 
 // doorRun is one run the door knows, with its replay state.
@@ -457,7 +461,7 @@ func (f *fakeGraphene) RunResult(ctx context.Context, req *connect.Request[manag
 			return resp, err
 		}
 		if f.finished(r) {
-			rec := r.rec
+			rec, refused := r.rec, f.refusedQuota
 			f.mu.Unlock()
 			// A run that did not complete answers with what it collected
 			// and why it ended — the close state, not an error.
@@ -467,6 +471,14 @@ func (f *fakeGraphene) RunResult(ctx context.Context, req *connect.Request[manag
 				out.Error = "run canceled"
 			case "failed":
 				out.Error = rec.Error
+				if refused != "" {
+					refused, err := refusedResult(rec.Result, refused)
+					if err != nil {
+						return nil, connect.NewError(connect.CodeInternal, err)
+					}
+
+					out.Result = refused
+				}
 			}
 			return connect.NewResponse(out), nil
 		}
@@ -477,6 +489,24 @@ func (f *fakeGraphene) RunResult(ctx context.Context, req *connect.Request[manag
 		case <-time.After(20 * time.Millisecond):
 		}
 	}
+}
+
+// refusedResult is the closing result of a failed execution the cloud
+// refused before: the platform's typed failure for an exhausted quota on
+// what the execution collected.
+func refusedResult(raw json.RawMessage, quota string) (json.RawMessage, error) {
+	var result spec.PackResult
+	if err := json.Unmarshal(raw, &result); err != nil {
+		return nil, err
+	}
+
+	result.Failure = &spec.Failure{
+		Type: spec.FailurePlatform, Key: spec.FailQuota,
+		Params: map[string]string{"quota": quota, "machine": "db-1"},
+		Error:  "db-1: vm: Instance/x: failed: Quota limit " + quota + " exceeded",
+	}
+
+	return json.Marshal(result)
 }
 
 func (f *fakeGraphene) probeResult(r *doorRun) (*connect.Response[managementv1.RunResultResponse], error) {

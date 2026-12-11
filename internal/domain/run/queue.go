@@ -323,6 +323,13 @@ func (room *queueRoom) reserveSchedule(row *Run, admitted bool, waiting WaitReas
 func (s *Service) decideOne(
 	ctx context.Context, tenantID uuid.UUID, row *Run, room *queueRoom, packReady bool,
 ) (Queue, json.RawMessage, error) {
+	// A run the cloud refused is not looked at before its pause ends.
+	if after := row.Queue.NotBefore; after.After(time.Now()) {
+		return Queue{
+			WaitingFor: WaitQuota, Quota: row.Queue.Quota, Zone: row.Queue.Zone, Detail: row.Queue.Detail, NotBefore: after,
+		}, nil, nil
+	}
+
 	isPack := row.Snapshot.Pack != nil
 	if isPack && !packReady {
 		return Queue{WaitingFor: WaitPipelines}, nil, nil

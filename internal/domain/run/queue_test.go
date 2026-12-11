@@ -121,6 +121,12 @@ func TestQueueDecides(t *testing.T) {
 	ssd := func(used float64) map[uuid.UUID]quotaRead {
 		return map[uuid.UUID]quotaRead{profile: {profile: provider.Profile{Status: provider.StatusReady}, quotas: []provider.Quota{{Name: "compute.ssdDisks.size", Zone: "ru-central1-d", Limit: 1600, Used: used, Unit: "GiB"}}}}
 	}
+	// refused is a run the cloud sent back for an exhausted quota: it waits
+	// for that quota again and is not admitted before its pause ends.
+	refused := func(r Run, notBefore time.Time) Run {
+		r.Queue = Queue{WaitingFor: WaitQuota, Quota: "compute.ssdDisks.size", NotBefore: notBefore}
+		return r
+	}
 	nightly := uuid.New()
 	scheduled := func(r Run) Run {
 		r.ScheduleID = &nightly
@@ -211,6 +217,22 @@ func TestQueueDecides(t *testing.T) {
 			quotas:    ssd(0),
 			admit:     []bool{false},
 			waitingOn: []WaitReason{WaitSuspended},
+		},
+		{
+			name:      "a run the cloud refused waits out its pause, room or no room",
+			svc:       &Service{access: queueAccess{}, repo: queueRepo{}},
+			runs:      []Run{refused(queued(spec(40)), time.Now().Add(time.Minute))},
+			quotas:    ssd(0),
+			admit:     []bool{false},
+			waitingOn: []WaitReason{WaitQuota},
+		},
+		{
+			name:      "the pause of a refused run past, room admits it again",
+			svc:       &Service{access: queueAccess{}, repo: queueRepo{}},
+			runs:      []Run{refused(queued(spec(40)), time.Now().Add(-time.Second))},
+			quotas:    ssd(0),
+			admit:     []bool{true},
+			waitingOn: []WaitReason{""},
 		},
 		{
 			name:      "pipelines not pushed hold everything",

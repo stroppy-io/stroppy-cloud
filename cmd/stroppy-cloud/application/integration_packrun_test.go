@@ -397,18 +397,20 @@ x = test("x", inputs = [warehouses], stand = stand, steps = [s_run], measures = 
 
 // A run that fails after it saved the file keeps it as a downloadable
 // artifact of the run, and its page still reads it: a partial result.
-func TestIntegrationPackRunSavesFileBeforeFailure(t *testing.T) {
-	t.Parallel()
+// failingPackFixture is a tenant with a published package whose test saves
+// a report and then fails: what a failed package run leaves behind.
+func failingPackFixture(t *testing.T) (e *e2e, base, tok, slug, profileID string) {
+	t.Helper()
 
-	e := packIntegrationServer(t)
+	e = packIntegrationServer(t)
 	e.graphene.mu.Lock()
 	e.graphene.registryURL = e.ts.URL
 	e.graphene.packImage = "registry.test/interpreter:published"
 	e.graphene.mu.Unlock()
 	owner := e.person("dev@packfail.test", "Dev Packfail")
 	ten := e.tenant(owner, "Packfail")
-	tok := e.token(owner, ten)
-	slug := ten.Slug
+	tok = e.token(owner, ten)
+	slug = ten.Slug
 	root := e.person("root@example.com", "Root")
 	e.member(ten, root, "admin")
 	std := treeFiles(t, "../../../packs/stroppy/std@v0")
@@ -446,8 +448,16 @@ x = test("x", inputs = [warehouses], stand = stand, steps = [s_run], measures = 
 	e.want(e.req("POST", "/api/v1/t/"+slug+"/packs:publish", publishBody(t, slug+"/x", files), tok), 200, &res)
 	require.True(t, res.OK, "%+v", res)
 
-	profileID := e.yandexProfile(tok, slug)
-	base := "/api/v1/t/" + slug
+	profileID = e.yandexProfile(tok, slug)
+	base = "/api/v1/t/" + slug
+
+	return e, base, tok, slug, profileID
+}
+
+func TestIntegrationPackRunSavesFileBeforeFailure(t *testing.T) {
+	t.Parallel()
+
+	e, base, tok, slug, profileID := failingPackFixture(t)
 	var receipt struct {
 		ID uuid.UUID `json:"id"`
 	}

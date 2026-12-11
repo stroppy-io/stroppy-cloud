@@ -243,6 +243,7 @@ type Runs struct {
 	IdempotencyKey    string
 	AdmittedAt        *time.Time
 	Queue             json.RawMessage
+	QuotaRefusals     int32
 	CreatedAt         time.Time
 	StartedAt         *time.Time
 	FinishedAt        *time.Time

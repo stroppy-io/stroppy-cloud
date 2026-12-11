@@ -1414,7 +1414,14 @@ interpreter image with the same transaction that marks the run admitted.
 Submission and recovery use that stored image, the exact persisted
 `spec.PackRun`, and the same Graphene run ID. A scoped registry token is
 minted only at submission; it expires and its Graphene secret is removed
-at finalization. The projection stores `spec.PackResult` unchanged, even
+at finalization. A run the cloud refuses after admission because a quota
+has no room (`quota_exhausted`) does not end there: the projector queues
+it again under a new Graphene run ID, waiting for that quota, and its
+next start is another execution. It is not looked at for two minutes
+(`QuotaFreshness` and one more), so the quotas are read anew; it goes
+back at most twice (`run.MaxQuotaRequeues`), a third refusal ends it with
+that cause. A run that is being cancelled and a suite cell are never taken
+back. The projection stores `spec.PackResult` unchanged, even
 when it is partial after a failure. `GET /runs/{id}` and the run list
 identify package runs by `pack.test` and `pack.closure_sha256`.
 
@@ -1471,7 +1478,7 @@ expected × factor + slack (`step_timeout` at that step). `wait.*` use
 their own `timeout` argument.
 
 **Failures** are typed. `platform` names its key: `closure_unavailable`,
-`provision_failed`, `machine_unavailable`, `agent_lost`,
+`provision_failed`, `machine_unavailable`, `quota_exhausted`, `agent_lost`,
 `docker_unavailable`, `image_pull_failed`, `deploy_failed`,
 `service_not_ready`, `link_unreachable`, `metrics_unavailable`,
 `run_timeout`, `step_timeout`, `refused`
@@ -1479,7 +1486,12 @@ their own `timeout` argument.
 `package` failure of bad code is `evaluation_failed`). The timeline marks
 a failure the platform raised (`platform` on `PackRunTimelineFailure`)
 and keeps the platform's own parameters — the machine, image, service,
-resource, measure, path or link it failed on; the SPA owns its text
+resource, measure, path or link it failed on; the SPA owns its text.
+`quota_exhausted` is a machine or a provider resource the cloud refused
+because a quota has no room (its parameter `quota` names the quota when
+the cloud does): the run returns to the queue instead of ending, as
+described under launching. A missing right is no quota: the run fails
+with the key it would have had.
 (`runs.pack.platformFailure.<key>`). A `test` or `tool` failure keeps
 only the parameters its declaration names. A `package`
 failure carries the position in Starlark as

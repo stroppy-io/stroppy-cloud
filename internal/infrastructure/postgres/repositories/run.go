@@ -312,6 +312,24 @@ func (r *RunRepo) SetQueue(ctx context.Context, id uuid.UUID, q run.Queue) error
 	return nil
 }
 
+func (r *RunRepo) Requeue(
+	ctx context.Context, runID uuid.UUID, grapheneRunID, reason string, q run.Queue,
+) (bool, error) {
+	raw, err := json.Marshal(q)
+	if err != nil {
+		return false, infraf("run: requeue: queue: %v", err)
+	}
+
+	taken, err := r.q.RequeueRun(ctx, db.RequeueRunParams{
+		ID: runID, StatusReason: reason, Queue: raw, GrapheneRunID: grapheneRunID,
+	})
+	if err != nil {
+		return false, infraf("run: requeue: %v", err)
+	}
+
+	return taken > 0, nil
+}
+
 func (r *RunRepo) CancelQueued(ctx context.Context, id uuid.UUID, reason string) (bool, error) {
 	n, err := r.q.CancelQueuedRun(ctx, db.CancelQueuedRunParams{StatusReason: reason, ID: id})
 	if err != nil {
@@ -430,7 +448,7 @@ func runOf(row db.RunByIDRow) run.Run {
 		RatingTenant: row.RatingTenant, RatingGlobal: row.RatingGlobal, KeepUntil: row.KeepUntil, StandKept: row.StandKept, Notes: row.Notes,
 		GrapheneNamespace: row.GrapheneNamespace, GrapheneRunID: row.GrapheneRunID, PipelineRevision: row.PipelineRevision, TPS: row.Tps, DurationSeconds: row.DurationSeconds,
 		CreatedAt: row.CreatedAt, StartedAt: row.StartedAt, FinishedAt: row.FinishedAt, UpdatedAt: row.UpdatedAt, DeletedAt: row.DeletedAt, Labels: map[string]string{},
-		AdmittedAt: row.AdmittedAt,
+		AdmittedAt: row.AdmittedAt, QuotaRefusals: int(row.QuotaRefusals),
 	}
 	_ = json.Unmarshal(row.Queue, &x.Queue)        //nolint:errcheck // stored by us
 	_ = json.Unmarshal(row.Snapshot, &x.Snapshot)  //nolint:errcheck // stored by us

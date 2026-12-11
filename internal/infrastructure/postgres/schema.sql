@@ -308,6 +308,9 @@ CREATE TABLE runs (
     -- (pending, never handed to Graphene). queue says what it waits for.
     admitted_at         timestamptz,
     queue               jsonb       NOT NULL DEFAULT '{}'::jsonb,
+    -- quota_refusals is how many times the cloud refused the run's machines
+    -- for a quota without room and the queue took the run back.
+    quota_refusals      integer     NOT NULL DEFAULT 0,
     created_at          timestamptz NOT NULL DEFAULT now(),
     started_at          timestamptz,
     finished_at         timestamptz,

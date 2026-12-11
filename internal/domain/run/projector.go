@@ -34,6 +34,9 @@ type Projector struct {
 	// cancelTimeout is how long a run may stay canceling with nothing new
 	// from Graphene before the server ends it itself.
 	cancelTimeout time.Duration
+	// quotaPause is how long the queue leaves a run alone after the cloud
+	// refused it for a quota.
+	quotaPause time.Duration
 
 	mu       sync.Mutex
 	active   map[uuid.UUID]struct{}
@@ -56,15 +59,16 @@ const (
 )
 
 // NewProjector wires the worker; cancelTimeout bounds how long a cancel
-// nobody answers keeps a run open.
+// nobody answers keeps a run open; quotaPause is how long the queue leaves
+// a run alone after the cloud refused it for a quota.
 func NewProjector(
 	repo Repository, g Graphene, publisher Publisher,
-	scope func(context.Context, string) context.Context, log *xlog.Logger, cancelTimeout time.Duration,
+	scope func(context.Context, string) context.Context, log *xlog.Logger, cancelTimeout, quotaPause time.Duration,
 ) *Projector {
 	return &Projector{
 		repo: repo, graphene: g, publisher: publisher, scope: scope, log: log, window: followWindow, grace: followGrace,
-		cancelTimeout: cancelTimeout,
-		active:        map[uuid.UUID]struct{}{}, released: map[uuid.UUID]time.Time{},
+		cancelTimeout: cancelTimeout, quotaPause: quotaPause,
+		active: map[uuid.UUID]struct{}{}, released: map[uuid.UUID]time.Time{},
 	}
 }
 
@@ -348,6 +352,10 @@ func (p *Projector) finish(ctx, sctx context.Context, r Run, status Status, reas
 		p.log.Warn("projector: result", xlog.String("run", r.ID.String()), xlog.Error("error", err))
 		return
 	case r.Snapshot.Pack != nil:
+		if p.requeue(ctx, sctx, &r, status, raw) {
+			return
+		}
+
 		if err := p.finishPack(ctx, sctx, &r, status, raw); err != nil {
 			p.log.Warn("projector: pack result", xlog.String("run", r.ID.String()), xlog.Error("error", err))
 
@@ -385,6 +393,83 @@ func (p *Projector) finish(ctx, sctx context.Context, r Run, status Status, reas
 	}
 
 	p.publishFinished(ctx, &r, status, reason)
+}
+
+// requeue sends a run the cloud refused for an exhausted quota back to the
+// queue in place of a failure, and says whether it did: the caller then
+// leaves the run alone. The run keeps its row and its place in the queue;
+// its next start is another execution on the Graphene side, not before
+// the pause ends. What did not go through is retried by the next pass,
+// which finds the same closing state: true then too.
+func (p *Projector) requeue(ctx, sctx context.Context, refused *Run, status Status, raw json.RawMessage) bool {
+	if status != StatusFailed || refused.Status == StatusCancelling || refused.SuiteRunID != nil {
+		return false
+	}
+
+	if refused.QuotaRefusals >= MaxQuotaRequeues {
+		return false
+	}
+
+	var result spec.PackResult
+	if len(raw) == 0 || json.Unmarshal(raw, &result) != nil || result.Failure == nil {
+		return false
+	}
+
+	failure := result.Failure
+	if failure.Type != spec.FailurePlatform || failure.Key != spec.FailQuota {
+		return false
+	}
+
+	// The execution is over for the platform whatever comes next.
+	if err := p.pack.finish(ctx, sctx, refused, result); err != nil {
+		p.log.Warn("projector: quota refusal cleanup", xlog.String("run", refused.ID.String()), xlog.Error("error", err))
+
+		return true
+	}
+
+	// The run takes its place among the tenant's queued runs at once: the
+	// queue pass writes the place again, but the run is on a page before.
+	queued, err := p.repo.QueuedOf(ctx, refused.TenantID)
+	if err != nil {
+		p.log.Warn("projector: quota refusal queue", xlog.String("run", refused.ID.String()), xlog.Error("error", err))
+
+		return true
+	}
+
+	now := time.Now().UTC()
+	queue := Queue{
+		WaitingFor: WaitQuota, Position: queuePosition(queued, refused),
+		Quota: failure.Params["quota"], Detail: failure.Error, NotBefore: now.Add(p.quotaPause),
+	}
+
+	ok, err := p.repo.Requeue(ctx, refused.ID, uuid.NewString(), failure.Error, queue)
+	if err != nil || !ok {
+		p.log.Warn("projector: quota refusal requeue", xlog.String("run", refused.ID.String()), xlog.Error("error", err))
+
+		return true
+	}
+
+	p.log.Info("projector: the cloud refused the run's machines for a quota, back to the queue",
+		xlog.String("run", refused.ID.String()), xlog.String("quota", failure.Params["quota"]),
+		xlog.Int("refusals", refused.QuotaRefusals+1))
+
+	return true
+}
+
+// queuePosition is the place a run takes among the tenant's queued runs,
+// which the queue orders by creation.
+func queuePosition(queued []Run, refused *Run) int {
+	position := 1
+
+	for i := range queued {
+		created := queued[i].CreatedAt
+		if created.Before(refused.CreatedAt) ||
+			(created.Equal(refused.CreatedAt) && queued[i].ID.String() < refused.ID.String()) {
+			position++
+		}
+	}
+
+	return position
 }
 
 // publishFinished tells the webhooks a run ended; its slot and quota are

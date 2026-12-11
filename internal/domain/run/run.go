@@ -150,7 +150,23 @@ type Run struct {
 	AdmittedAt *time.Time
 	// Queue is what a queued run waits for.
 	Queue Queue
+	// QuotaRefusals is how many times the cloud refused the run's machines
+	// for a quota without room and the queue took the run back.
+	QuotaRefusals int
 }
+
+// A run the cloud refused for an exhausted quota goes back to the queue:
+// the room comes back. It waits QuotaRequeuePause before the queue looks
+// at it again, and this happens at most MaxQuotaRequeues times: a run the
+// cloud refuses once more fails with that cause, because what the cloud
+// counts and what the queue read then disagree for good.
+const (
+	QuotaRequeuePause = provider.QuotaFreshness + time.Minute
+
+	// MaxQuotaRequeues is how many times a run may return to the queue
+	// after the cloud refused its machines for a quota.
+	MaxQuotaRequeues = 2
+)
 
 // Queued reports a run the queue has not let start yet.
 func (r Run) Queued() bool { return r.Status == StatusPending && r.AdmittedAt == nil }
@@ -199,6 +215,10 @@ type Queue struct {
 	// Detail is the state behind pipelines / provider / quota_unknown, the
 	// pool of subnets.
 	Detail string `json:"detail,omitempty"`
+	// NotBefore is when the queue may admit the run again. A run it took
+	// back after the cloud refused it waits at least that long: the cloud's
+	// count of the quota settles, and the cached quotas are read anew.
+	NotBefore time.Time `json:"not_before,omitzero"`
 }
 
 // Starting is an admitted run whose machines may not exist yet.
@@ -356,6 +376,10 @@ type Repository interface {
 	// any more (cancelled, admitted by another server).
 	AdmitQueued(ctx context.Context, id uuid.UUID) (bool, error)
 	SetQueue(ctx context.Context, id uuid.UUID, q Queue) error
+	// Requeue takes a run the cloud refused back as one that never
+	// started: queued, under the Graphene id of its next attempt, its
+	// events gone. False when the run is not live any more.
+	Requeue(ctx context.Context, id uuid.UUID, grapheneRunID, reason string, q Queue) (bool, error)
 	// CancelQueued finishes a queued run as cancelled; false when it is not
 	// queued any more.
 	CancelQueued(ctx context.Context, id uuid.UUID, reason string) (bool, error)

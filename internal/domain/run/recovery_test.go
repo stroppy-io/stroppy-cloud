@@ -26,6 +26,10 @@ type recoveryRepo struct {
 	r        Run
 	writeErr error
 	events   map[int64]Event
+	// requeued counts the times the repository took the run back.
+	requeued int
+	// queued are the tenant's runs waiting in the queue.
+	queued []Run
 }
 
 func (m *recoveryRepo) ByID(context.Context, uuid.UUID) (Run, error) { return m.r, nil }
@@ -59,6 +63,23 @@ func (m *recoveryRepo) SetResult(_ context.Context, _ uuid.UUID, raw json.RawMes
 	return nil
 }
 
+func (m *recoveryRepo) QueuedOf(context.Context, uuid.UUID) ([]Run, error) { return m.queued, nil }
+
+func (m *recoveryRepo) Requeue(_ context.Context, _ uuid.UUID, grapheneRunID, reason string, q Queue) (bool, error) {
+	if m.r.Status.Terminal() {
+		return false, nil
+	}
+
+	m.r.Status, m.r.Phase, m.r.StatusReason = StatusPending, PhaseQueued, reason
+	m.requeued++
+	m.r.AdmittedAt, m.r.StartedAt, m.r.FinishedAt = nil, nil, nil
+	m.r.Queue, m.r.QuotaRefusals = q, m.r.QuotaRefusals+1
+	m.r.State, m.r.LastEventID = State{}, 0
+	m.r.GrapheneRunID = grapheneRunID
+
+	return true, nil
+}
+
 func (m *recoveryRepo) SetKeep(_ context.Context, _ uuid.UUID, kept bool, until *time.Time) error {
 	m.r.StandKept, m.r.KeepUntil = kept, until
 	return nil
@@ -75,6 +96,7 @@ type recoveryGraphene struct {
 	status                                              string
 	raw                                                 json.RawMessage
 	held                                                []Holding
+	secretErr                                           error
 }
 
 func (g *recoveryGraphene) StartRun(_ context.Context, id, _ string, params any, _ map[string]string) error {
@@ -124,16 +146,19 @@ func recoveryFixture() (*recoveryRepo, *recoveryGraphene, *Projector) {
 	repo := &recoveryRepo{r: Run{ID: uuid.New(), Status: StatusPending, CreatedAt: now, AdmittedAt: &now, RunSpec: json.RawMessage(`{}`)}, events: map[int64]Event{}}
 	g := &recoveryGraphene{status: "completed", raw: json.RawMessage(`{"summary":{"tps":123},"metrics":{"count":{"value":9007199254740993}}}`), events: []RawEvent{{ID: 1, Kind: "run-started", At: now}, {ID: 2, Kind: "run-completed", At: now.Add(time.Second)}}}
 	log := xlog.NewConsole(xlog.WithWriter(io.Discard))
-	p := NewProjector(repo, g, nil, func(ctx context.Context, _ string) context.Context { return ctx }, log, cancelUnanswered)
+	p := NewProjector(repo, g, nil, func(ctx context.Context, _ string) context.Context { return ctx }, log, cancelUnanswered, QuotaRequeuePause)
 	// Every run is a package run.
 	repo.r.Snapshot.Pack = &PackSnapshot{}
 	p.WithPackAdmission(&PackAdmission{pipeline: g, results: g})
 	return repo, g, p
 }
 
-func (g *recoveryGraphene) PackPipelineImage(context.Context) (string, error)   { return "fixture", nil }
-func (g *recoveryGraphene) HasRunSecret(context.Context, string) (bool, error)  { return true, nil }
-func (g *recoveryGraphene) DeleteSecret(context.Context, string) error          { g.secrets++; return nil }
+func (g *recoveryGraphene) PackPipelineImage(context.Context) (string, error)  { return "fixture", nil }
+func (g *recoveryGraphene) HasRunSecret(context.Context, string) (bool, error) { return true, nil }
+func (g *recoveryGraphene) DeleteSecret(context.Context, string) error {
+	g.secrets++
+	return g.secretErr
+}
 func (g *recoveryGraphene) Record(context.Context, *Run, spec.PackResult) error { return nil }
 
 func (g *recoveryGraphene) StartPackRun(ctx context.Context, id, image string, params any, labels map[string]string) error {
