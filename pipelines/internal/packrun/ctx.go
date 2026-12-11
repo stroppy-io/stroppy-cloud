@@ -895,7 +895,7 @@ func (r *run) save() builtins.Impl {
 
 		// The record is the run's, not the step's: its upload and declare
 		// go on under the run's own context. Under the step's they were
-		// cancelled the moment run() returned, usually before the upload
+		// canceled the moment run() returned, usually before the upload
 		// ended, and the file never reached the stand.
 		handle := pipeline.NewArtifact(r.ctx, name, artifact.FromBytes([]byte(content)))
 		ref := spec.FileRef{Key: key, Run: window.Name, Name: name, SHA256: fileDigest(content), Size: int64(len(content))}
