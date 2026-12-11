@@ -51,6 +51,11 @@ func TestLocalStand(t *testing.T) {
 	slug := seedStand(t, e)
 	packRun := seedStandPack(t, e, slug)
 
+	// A hold keeps a run where its first milestone of that name opens: a
+	// live step to look at in the browser. It starts after the seeding, whose
+	// own run has to end (STROPPY_LOCAL_STAND_HOLD).
+	e.graphene.hold(envOr("STROPPY_LOCAL_STAND_HOLD", ""))
+
 	fmt.Printf(`
   stroppy-cloud local stand is up
 
@@ -62,6 +67,7 @@ func TestLocalStand(t *testing.T) {
     stores   VictoriaLogs %s · VictoriaMetrics %s
 
   pick a failure with a run label, e.g.  sim=fail-segment:main  sim=hold:segment.started  sim=tps:900
+  STROPPY_LOCAL_STAND_HOLD=<milestone> holds every run right after it, e.g. step.started
   Ctrl+C stops the stand.
 
 `, addr, slug, addr, slug, packRun, speed, victoriaLogsURL, victoriaMetricsURL)
@@ -96,7 +102,9 @@ func seedStand(t *testing.T, e *e2e) string {
 		"settings":    map[string]any{"cloud_id": "b1gcloud000000000000", "folder_id": "b1gfolder00000000000", "zone": "ru-central1-a", "network": map[string]any{"kind": "create"}},
 		"credentials": map[string]any{"sa_key_json": `{"id":"ajekey00000000000000","service_account_id":"ajesa000000000000000","created_at":"2026-01-01T00:00:00Z","key_algorithm":"RSA_2048","public_key":"-----BEGIN PUBLIC KEY-----\nMIIB\n-----END PUBLIC KEY-----\n","private_key":"-----BEGIN PRIVATE KEY-----\nMIIE\n-----END PRIVATE KEY-----\n"}`},
 	}, tok), http.StatusCreated, &prof)
-	eventually(t, 10*time.Second, func() bool {
+	// The verification is a replayed pipeline: at the stand's speed it takes
+	// seconds, more on a loaded machine.
+	eventually(t, 60*time.Second, func() bool {
 		e.want(e.req(http.MethodGet, base+"/providers/"+prof.ID, nil, tok), http.StatusOK, &prof)
 		return prof.Status == "ready"
 	})
@@ -130,9 +138,13 @@ func seedStandPack(t *testing.T, e *e2e, slug string) string {
 	files["pack.star"] = bytes.ReplaceAll(files["pack.star"], []byte(`deps = {"stroppy/std@v0": "0.12.2"}, `), nil)
 	files["x.star"] = []byte(`
 load("@ui", "column", "tabs")
+load("@source", "metric")
 warehouses = input.int("warehouses", min = 1, default = 1)
 measurement = input.duration("measurement", min = seconds(1), default = seconds(1))
-s_run = step("run", expected = lambda i: i.measurement)
+# Progress as stroppy reports it: a live step shows its share of work.
+s_run = step("run", expected = lambda i: i.measurement,
+             progress = progress(ratio = metric("max(stroppy_progress_ratio)"),
+                                 activities = metric("stroppy_progress_current and stroppy_progress_activity_active > 0")))
 # The live series of the rate is the platform's, as stroppy/std reads it.
 tps = measure("tps", unit = "reqps", better = "higher", series = metric("sum(stroppy_tps)"))
 latency = measure("latency", unit = "ms", better = "lower")
