@@ -58,6 +58,9 @@ const (
 	CodeLocaleKeyUnused = "locale_key_unused"
 	// CodeTLSGroup: a TLS group of a stand has clients and no node.
 	CodeTLSGroup = "tls_group_without_node"
+	// CodeClosureTooLarge: a package's closure is larger than a run can
+	// receive (it travels as one result of an activity).
+	CodeClosureTooLarge = "closure_too_large"
 )
 
 // Widget kinds the checks name.
@@ -76,6 +79,7 @@ func Codes() []string {
 		CodeKeyInvalid, CodeKeyDuplicate, CodeKeyReserved, CodeNotInTest, CodePassedTwice, CodeNameKeyMismatch,
 		CodeTextMissing, CodeQueryInvalid, CodeParamsMismatch, CodeFieldUnknown,
 		CodeEvalFailed, CodeTestFailed, CodeNoTest, CodeLocaleInvalid, CodeLocaleKeyUnused, CodeTLSGroup,
+		CodeClosureTooLarge,
 	}
 }
 

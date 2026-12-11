@@ -602,7 +602,15 @@ Clients:
   closure from the registry, evaluates the package, runs the checks and
   the `*_test.star` in the executor, and stores blobs (by sha256) and the
   release row only when everything passes. The answer carries
-  diagnostics and test cases.
+  diagnostics and test cases. A release stores the module, never the
+  fixtures of its tests: a `testdata` tree at any depth is left out of the
+  closure (`host.ModuleFiles`), while `pack test` reads it from the package
+  directory. A closure document travels to a run as one result of an
+  activity, and the engine refuses a payload past two MiB: the publication
+  check `closure_too_large` refuses a closure over 1 MiB
+  (`spec.MaxClosureBytes`) and names its size, and `pack test` names it
+  too. The golden reports of `postgres-tpch`'s tests once made its closure
+  33 MB, and no run of it started.
 - `GET /api/v1/t/{slug}/packs`, `.../packs/{owner}/{name}`,
   `.../packs/{owner}/{name}/{version}` — what the tenant sees: the
   shared area and its own.

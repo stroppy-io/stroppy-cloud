@@ -3,6 +3,7 @@ package exec
 import (
 	"context"
 	"os"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -127,6 +128,20 @@ x = test("x", inputs = [], stand = stand, run = stand, steps = [step("Bad Key")]
 	require.NoError(t, err)
 	require.False(t, resp.OK)
 	require.Contains(t, resp.Error, "unknown op")
+}
+
+// A package's own test run names a closure no run could receive: the one
+// who wrote the package sees it here, before a publish carries it.
+func TestPoolTestNamesAClosureTooLarge(t *testing.T) {
+	t.Parallel()
+	p := pool(t, 1, DefaultMemoryMB, time.Minute)
+	c := goodPackage(t)
+	c["stroppy/x@v0"].Files["data/big.bin"] = f(t, "data/big.bin", strings.Repeat("x", spec.MaxClosureBytes))
+
+	resp, err := p.Do(context.Background(), Request{Op: OpTest, Closure: c, Package: pkg()})
+	require.NoError(t, err)
+	require.False(t, resp.OK)
+	require.Contains(t, codes(resp.Test.Diagnostics), check.CodeClosureTooLarge)
 }
 
 func codes(diags []check.Diagnostic) []string {

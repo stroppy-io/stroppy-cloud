@@ -20581,6 +20581,8 @@ func (s *PackCheckCode) Decode(d *jx.Decoder) error {
 		*s = PackCheckCodeLocaleKeyUnused
 	case PackCheckCodeTLSGroupWithoutNode:
 		*s = PackCheckCodeTLSGroupWithoutNode
+	case PackCheckCodeClosureTooLarge:
+		*s = PackCheckCodeClosureTooLarge
 	default:
 		*s = PackCheckCode(v)
 	}

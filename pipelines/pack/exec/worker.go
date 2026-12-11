@@ -160,6 +160,10 @@ func perform(ctx context.Context, req Request) Response {
 			return Response{Error: err.Error()}
 		}
 
+		// The package's own test run is where its writer learns that no run
+		// could receive it.
+		res.Diagnostics = append(res.Diagnostics, host.ClosureSize(req.Closure)...)
+
 		return Response{OK: testsPassed(res), Test: res}
 	}
 

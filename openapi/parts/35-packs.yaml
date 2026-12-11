@@ -270,6 +270,7 @@ components:
         - locale_invalid
         - locale_key_unused
         - tls_group_without_node
+        - closure_too_large
     PackPlatformRefusal:
       type: string
       description: >-

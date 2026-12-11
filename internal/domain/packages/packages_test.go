@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -18,6 +19,7 @@ import (
 	packexec "github.com/stroppy-io/stroppy-cloud/pipelines/pack/exec"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/host"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/version"
+	"github.com/stroppy-io/stroppy-cloud/pipelines/spec"
 )
 
 // memory doubles of the ports.
@@ -220,6 +222,18 @@ var xLocales = map[string]string{
 	"ru": `{"tests.x":"x","inputs.warehouses":"w","steps.run":"r","measures.tps":"t"}`,
 }
 
+// fixtureTestSrc is a test that reads a fixture of the package's tests.
+const fixtureTestSrc = `
+load("@testing", "t")
+load("x.star", "x")
+def test_reads_a_fixture():
+    st = t.stand(x)
+    ctx = t.fake_ctx(files = {"/ws/out/report.json": "testdata/report.json"})
+    read = ctx.file.read(st.db.first(), "/ws/out/report.json")
+    t.eq(read.ok, True)
+    t.eq(read.text, "{}")
+`
+
 func hf(tb testing.TB, name, content string) host.File {
 	tb.Helper()
 
@@ -312,6 +326,59 @@ func TestPublishTenantPackage(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, out.OK)
 	require.True(t, repo.releases["acme/x@0.1.1-rc.1"].Prerelease)
+}
+
+// A release stores the module, never the fixtures of its tests: a closure
+// travels to a run as one result of an activity, and the golden reports a
+// package's tests read made one of 33 MB where the engine takes two. A
+// closure no run could receive is refused here, and nothing is stored.
+func TestPublishStoresTheModuleWithoutFixtures(t *testing.T) {
+	t.Parallel()
+	h := setup(t, xTestSrc)
+	ctx := context.Background()
+	actor := auth.Actor{UserID: uuid.New(), Email: "a@acme"}
+
+	// The package's test reads the fixture: it is among the files the tests
+	// run over, and none of it is the release's.
+	files := xFiles(t, fixtureTestSrc)
+	files["testdata/report.json"] = hf(t, "testdata/report.json", "{}")
+
+	out, err := h.svc.Publish(ctx, actor, &acme, files)
+	require.NoError(t, err)
+	require.True(t, out.OK, "%+v", out)
+	require.Len(t, out.Tests, 1)
+	require.True(t, out.Tests[0].OK, "%+v", out.Tests[0])
+
+	release, ok, err := h.repo.Release(ctx, "acme", "x", "0.1.0")
+	require.NoError(t, err)
+	require.True(t, ok)
+	require.NotContains(t, release.Files, "testdata/report.json")
+	require.Len(t, release.Files, 5)
+
+	// The next version's module is too large to travel: the publish says
+	// so with its size, and stores none of it.
+	big := xFiles(t, xTestSrc)
+	big["pack.star"] = hf(t, "pack.star", strings.Replace(
+		`pack(name = "acme/x", version = "0.1.0", abi = 1, deps = {"stroppy/std@v0": "0.12.0"}, exports = ["x.star"], locales = "locales")`,
+		"0.1.0", "0.2.0", 1))
+	big["data/big.bin"] = hf(t, "data/big.bin", strings.Repeat("x", spec.MaxClosureBytes))
+
+	before := len(h.blobs.blobs)
+
+	out, err = h.svc.Publish(ctx, actor, &acme, big)
+	require.NoError(t, err)
+	require.False(t, out.OK, "%+v", out)
+
+	found := false
+	for _, diag := range out.Diagnostics {
+		found = found || diag.Code == check.CodeClosureTooLarge && diag.Params["limit"] == strconv.Itoa(spec.MaxClosureBytes)
+	}
+	require.True(t, found, "%+v", out.Diagnostics)
+
+	_, stored, err := h.repo.Release(ctx, "acme", "x", "0.2.0")
+	require.NoError(t, err)
+	require.False(t, stored)
+	require.Len(t, h.blobs.blobs, before)
 }
 
 func TestPublishRejects(t *testing.T) {

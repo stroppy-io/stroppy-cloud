@@ -339,7 +339,7 @@ func TestDiagnosticString(t *testing.T) {
 	t.Parallel()
 	d := Diagnostic{Severity: SevError, Code: CodeQueryInvalid, File: "f.star", Line: 3, Col: 2, Message: "m"}
 	require.Equal(t, "f.star:3:2: query_invalid: m", d.String())
-	require.Len(t, Codes(), 16)
+	require.Len(t, Codes(), 17)
 }
 
 func BenchmarkRun(b *testing.B) {

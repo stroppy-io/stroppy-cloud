@@ -15723,6 +15723,7 @@ const (
 	PackCheckCodeLocaleInvalid       PackCheckCode = "locale_invalid"
 	PackCheckCodeLocaleKeyUnused     PackCheckCode = "locale_key_unused"
 	PackCheckCodeTLSGroupWithoutNode PackCheckCode = "tls_group_without_node"
+	PackCheckCodeClosureTooLarge     PackCheckCode = "closure_too_large"
 )
 
 // AllValues returns all PackCheckCode values.
@@ -15744,6 +15745,7 @@ func (PackCheckCode) AllValues() []PackCheckCode {
 		PackCheckCodeLocaleInvalid,
 		PackCheckCodeLocaleKeyUnused,
 		PackCheckCodeTLSGroupWithoutNode,
+		PackCheckCodeClosureTooLarge,
 	}
 }
 
@@ -15781,6 +15783,8 @@ func (s PackCheckCode) MarshalText() ([]byte, error) {
 	case PackCheckCodeLocaleKeyUnused:
 		return []byte(s), nil
 	case PackCheckCodeTLSGroupWithoutNode:
+		return []byte(s), nil
+	case PackCheckCodeClosureTooLarge:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -15837,6 +15841,9 @@ func (s *PackCheckCode) UnmarshalText(data []byte) error {
 		return nil
 	case PackCheckCodeTLSGroupWithoutNode:
 		*s = PackCheckCodeTLSGroupWithoutNode
+		return nil
+	case PackCheckCodeClosureTooLarge:
+		*s = PackCheckCodeClosureTooLarge
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)

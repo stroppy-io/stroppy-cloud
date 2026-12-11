@@ -26,7 +26,7 @@ export const metricSeriesAggValues = ["sum", "avg", "max", "min"] as const satis
 
 export const metricSeriesFnValues = ["value", "rate"] as const satisfies readonly Schemas['MetricSeriesFn'][]
 
-export const packCheckCodeValues = ["key_invalid", "key_duplicate", "key_reserved", "not_in_test", "passed_twice", "name_key_mismatch", "text_missing", "query_invalid", "params_mismatch", "field_unknown", "evaluation_failed", "test_failed", "no_test", "locale_invalid", "locale_key_unused", "tls_group_without_node"] as const satisfies readonly Schemas['PackCheckCode'][]
+export const packCheckCodeValues = ["key_invalid", "key_duplicate", "key_reserved", "not_in_test", "passed_twice", "name_key_mismatch", "text_missing", "query_invalid", "params_mismatch", "field_unknown", "evaluation_failed", "test_failed", "no_test", "locale_invalid", "locale_key_unused", "tls_group_without_node", "closure_too_large"] as const satisfies readonly Schemas['PackCheckCode'][]
 
 export const packPlatformFailureValues = ["closure_unavailable", "evaluation_failed", "provision_failed", "machine_unavailable", "agent_lost", "docker_unavailable", "image_pull_failed", "deploy_failed", "service_not_ready", "link_unreachable", "metrics_unavailable", "run_timeout", "step_timeout", "refused"] as const satisfies readonly Schemas['PackPlatformFailure'][]
 

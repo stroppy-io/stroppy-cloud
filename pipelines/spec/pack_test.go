@@ -67,6 +67,29 @@ func TestClosureVerify(t *testing.T) {
 	require.ErrorContains(t, sized.Verify(), "size 4 does not match 5 bytes")
 }
 
+// The closure document travels to a run as one result of an activity: its
+// size is the document with its content, and the limit is a fraction of the
+// two mebibytes the engine takes, the envelope's room included.
+func TestClosureSizeCountsContent(t *testing.T) {
+	t.Parallel()
+
+	size, err := closure().Size()
+	require.NoError(t, err)
+	require.Greater(t, size, len("pack(...)")+len("std")+len("x = 1"))
+	require.Less(t, size, MaxClosureBytes)
+
+	content := make([]byte, MaxClosureBytes)
+	big := &Closure{Modules: map[string]ClosureModule{
+		"acme/x@v0": {Version: "0.1.0", Files: map[string]ClosureFile{
+			"data.bin": {SHA256: digestOf(content), Size: int64(len(content)), Content: content},
+		}},
+	}}
+	size, err = big.Size()
+	require.NoError(t, err)
+	require.Greater(t, size, MaxClosureBytes)
+	require.Less(t, MaxClosureBytes, 2<<20, "the engine refuses a payload past two mebibytes")
+}
+
 func TestStepLimit(t *testing.T) {
 	t.Parallel()
 

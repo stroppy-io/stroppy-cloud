@@ -125,7 +125,13 @@ func TestDirSource(t *testing.T) {
 			require.NoError(t, os.WriteFile(f, []byte(c), 0o644))
 		}
 	}
-	write("stroppy/std@v0", map[string]string{"pack.star": pack("stroppy/std", "0.12.0", nodeps), "stroppy.star": "x = 1", ".hidden/x": "y", "sub/.skip": "z", "sub/a.star": "z = 1"})
+	write("stroppy/std@v0", map[string]string{
+		"pack.star": pack("stroppy/std", "0.12.0", nodeps), "stroppy.star": "x = 1", ".hidden/x": "y", "sub/.skip": "z", "sub/a.star": "z = 1",
+		// The fixtures of a package's tests are not its module: a closure
+		// travels as one result of the run's activity, and golden reports
+		// made one of 33 MB where the engine takes two.
+		"testdata/golden.json": "{}", "sub/testdata/nested.json": "{}",
+	})
 	write("acme/tpcc@v0", map[string]string{"pack.star": pack("acme/tpcc", "0.4.0-rc.1", `{"stroppy/std@v0": "0.12.0"}`), "tpcc.star": "y = 2"})
 	src := DirSource{Root: root}
 	ctx := context.Background()
@@ -147,6 +153,37 @@ func TestDirSource(t *testing.T) {
 	require.Equal(t, "0.4.0-rc.1", r.Closure["acme/tpcc@v0"].Version.String())
 	require.Equal(t, "0.12.0", r.Closure["stroppy/std@v0"].Version.String())
 	require.Len(t, r.Closure["stroppy/std@v0"].Files, 3)
+}
+
+// ReadDir is the reader of a package's tests: it keeps the fixtures they
+// read (t.golden, t.fake_ctx), where the module's reader leaves them out.
+func TestReadDirKeepsFixtures(t *testing.T) {
+	t.Parallel()
+	root := t.TempDir()
+	require.NoError(t, os.MkdirAll(filepath.Join(root, "testdata"), 0o755))
+	require.NoError(t, os.MkdirAll(filepath.Join(root, "sub", "testdata"), 0o755))
+	require.NoError(t, os.MkdirAll(filepath.Join(root, "testdatax"), 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(root, "testdata", "golden.json"), []byte("{}"), 0o644))
+	require.NoError(t, os.WriteFile(filepath.Join(root, "sub", "testdata", "drop.json"), []byte("{}"), 0o644))
+	require.NoError(t, os.WriteFile(filepath.Join(root, "sub", "keep.json"), []byte("{}"), 0o644))
+	require.NoError(t, os.WriteFile(filepath.Join(root, "testdatax", "keep.json"), []byte("{}"), 0o644))
+	require.NoError(t, os.WriteFile(filepath.Join(root, "pack.star"), []byte("pack()"), 0o644))
+	require.NoError(t, os.WriteFile(filepath.Join(root, ".hidden"), []byte("x"), 0o644))
+
+	files, err := ReadDir(root)
+	require.NoError(t, err)
+	require.Equal(t, map[string]bool{
+		"pack.star": true, "testdata/golden.json": true, "sub/testdata/drop.json": true, "sub/keep.json": true, "testdatax/keep.json": true,
+	}, keys(files))
+
+	// The module leaves out a testdata tree at any depth, and only that name.
+	stored := map[string]bool{"pack.star": true, "sub/keep.json": true, "testdatax/keep.json": true}
+	module, err := ReadModule(root)
+	require.NoError(t, err)
+	require.Equal(t, stored, keys(module))
+
+	// ModuleFiles is the same rule over files a client already holds.
+	require.Equal(t, stored, keys(host.ModuleFiles(files)))
 }
 
 func mustFile(tb testing.TB, path string, content []byte) host.File {

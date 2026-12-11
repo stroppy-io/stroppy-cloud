@@ -314,6 +314,7 @@
       "victorialogs_unreachable": "VictoriaLogs is unreachable",
       "no_victorialogs": "no VictoriaLogs is configured"
     },
-    "tls_group_without_node": "The {{kind}} {{name}} gets certificates of the TLS group {{group}}, which has no node to hold its authority"
+    "tls_group_without_node": "The {{kind}} {{name}} gets certificates of the TLS group {{group}}, which has no node to hold its authority",
+    "closure_too_large": "The package with its dependencies is {{bytes}} bytes; a run receives at most {{limit}} bytes. Move large files out of the package"
   }
 }

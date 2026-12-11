@@ -9,6 +9,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"strings"
 	"time"
 
@@ -336,12 +337,14 @@ func (s *Service) Publish(
 		return nil, err
 	}
 
-	closure, err := resolve.Resolve(ctx, s.Source(tenantID), pkg, files, nil)
+	closure, err := s.module(ctx, tenantID, pkg, files)
 	if err != nil {
 		return nil, resolveErr(err)
 	}
 
-	out, manifests, err := s.evaluate(ctx, closure.Closure, pkg, true, nil)
+	// The checks size the module; the tests read the fixtures among the
+	// files as they came.
+	out, manifests, err := s.evaluate(ctx, closure.Closure, withFixtures(closure.Closure, pkg, files), pkg, true, nil)
 	if err != nil || out.Error != "" {
 		return out, err
 	}
@@ -386,6 +389,25 @@ func (s *Service) refusePublished(ctx context.Context, owner, name, ver string) 
 	conflict := errs.Conflict(fmt.Sprintf("%s@%s is already published; a version is immutable", name, ver))
 
 	return conflict.Because("pack_already_published")
+}
+
+// module resolves a package's files as a release stores them: the module
+// without the fixtures of its tests. A closure travels to a run as one
+// result of an activity, and the publication checks size that document.
+func (s *Service) module(
+	ctx context.Context, tenantID *uuid.UUID, pkg version.Module, files map[string]host.File,
+) (*resolve.Result, error) {
+	return resolve.Resolve(ctx, s.Source(tenantID), pkg, host.ModuleFiles(files), nil)
+}
+
+// withFixtures is a module's closure with the package's files as they came:
+// the fixtures its tests read (t.golden, t.fake_ctx) are among them.
+func withFixtures(module host.Closure, pkg version.Module, files map[string]host.File) host.Closure {
+	out := maps.Clone(module)
+	root := out[pkg.String()]
+	out[pkg.String()] = &host.Module{Version: root.Version, Files: files}
+
+	return out
 }
 
 // normalize checks every file name and gives each file its path.
@@ -451,12 +473,12 @@ func (s *Service) Check(
 	ver, _ := version.Parse(manifest.Version)
 	pkg := version.Module{Owner: owner, Name: name, Major: ver.Major}
 
-	closure, err := resolve.Resolve(ctx, s.Source(tenantID), pkg, files, nil)
+	closure, err := s.module(ctx, tenantID, pkg, files)
 	if err != nil {
 		return nil, resolveErr(err)
 	}
 
-	out, _, err := s.evaluate(ctx, closure.Closure, pkg, runTests, selection)
+	out, _, err := s.evaluate(ctx, closure.Closure, withFixtures(closure.Closure, pkg, files), pkg, runTests, selection)
 	if err != nil {
 		return nil, err
 	}
@@ -494,12 +516,14 @@ func unchecked(diags []check.Diagnostic) string {
 // evaluate runs the publish-time pass and, when asked, the selected tests
 // of the package (all of them for an empty selection); the outcome is not
 // OK when a check or a test failed.
+// evaluate runs the publication checks over the module a release stores
+// and the package's tests over the closure that carries their fixtures.
 func (s *Service) evaluate(
-	ctx context.Context, closure host.Closure, pkg version.Module, runTests bool, selection host.Selection,
+	ctx context.Context, module, tests host.Closure, pkg version.Module, runTests bool, selection host.Selection,
 ) (*PublishOutcome, []*abi.TestManifest, error) {
 	out := &PublishOutcome{}
 
-	eval, err := s.exec.Evaluate(ctx, closure, pkg)
+	eval, err := s.exec.Evaluate(ctx, module, pkg)
 	if errors.Is(err, packexec.ErrWorkerDied) {
 		return outOfMemory(), nil, nil
 	}
@@ -527,7 +551,7 @@ func (s *Service) evaluate(
 		return out, nil, nil
 	}
 
-	tests, err := s.exec.Test(ctx, closure, pkg, selection)
+	results, err := s.exec.Test(ctx, tests, pkg, selection)
 	if errors.Is(err, packexec.ErrWorkerDied) {
 		return outOfMemory(), nil, nil
 	}
@@ -536,10 +560,10 @@ func (s *Service) evaluate(
 		return nil, nil, errs.Wrap(errs.CodeUnavailable, "executor", err)
 	}
 
-	out.Tests = tests.Tests
-	out.Diagnostics = append(out.Diagnostics, tests.Diagnostics...)
+	out.Tests = results.Tests
+	out.Diagnostics = append(out.Diagnostics, results.Diagnostics...)
 
-	if failed := failedTests(tests); failed != nil {
+	if failed := failedTests(results); failed != nil {
 		out.Diagnostics = append(out.Diagnostics, failed...)
 		out.Error = "the package's tests failed"
 
@@ -874,7 +898,7 @@ func (s *Service) ClosureDocument(ctx context.Context, tenantID *uuid.UUID, sha 
 		return nil, errs.Wrap(errs.CodeInternal, "closure files", err)
 	}
 
-	document := documentOf(files)
+	document := host.DocumentOf(files)
 
 	digest, err := document.Digest()
 	if err != nil || digest != sha {

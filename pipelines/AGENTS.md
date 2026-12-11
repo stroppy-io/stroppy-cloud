@@ -125,6 +125,18 @@ engine)`, `postgres_engine(i)`) и `packs/stroppy/orioledb@v0` 0.1.0
 (тюнинг и huge pages реплики — отдельно). Проверки публикации читают тест
 пакета по его собственным объявлениям и стендам соседних тестов
 (`check.Input.PackageStands`): пакет с несколькими тестами делит исходники.
+Замыкание релиза — модуль без `testdata` (`host.ModuleFiles` для присланных
+файлов, `resolve.ReadModule` для каталога): фикстуры тестов пакета читает
+только `pack test` из каталога пакета. Документ замыкания едет в прогон
+одним результатом activity (`stroppy.pack.closure`), движок принимает
+полезную нагрузку до 2 МиБ: проверка `closure_too_large` (`host.ClosureSize`,
+лимит `spec.MaxClosureBytes` = 1 МиБ) отказывает на публикации, и её
+называет локальный `pack test`. Эталонные отчёты тестов `postgres-tpch`
+(`testdata/report-full.json`, 32 МБ) делали замыкание в 33 МБ — на
+настоящем Graphene каждый его прогон падал с `closure_unavailable`
+(`TMPRL1103`, payload exceeded the error limit), а симуляция (`packruntest`
+отвечает activity из памяти) этого не видит. Новый код проверки =
+`check.Codes` + enum контракта + локали.
 `st.<role>` несёт `size`/`mem`/`generator`, `st.<service>` и `st.<job>` —
 что объявили (`image`, `cmd`, `entrypoint`, `files`, `tls`, …). `failure(...)`
 хранит позицию: проверка reachable матчит отказ, переданный тесту через

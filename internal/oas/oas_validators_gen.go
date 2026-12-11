@@ -4659,6 +4659,8 @@ func (s PackCheckCode) Validate() error {
 		return nil
 	case "tls_group_without_node":
 		return nil
+	case "closure_too_large":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}

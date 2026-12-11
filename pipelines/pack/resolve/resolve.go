@@ -252,13 +252,24 @@ func (d DirSource) Files(_ context.Context, mod version.Module, _ version.Versio
 		return nil, fmt.Errorf("%s: %w", mod, ErrNotFound)
 	}
 
-	return ReadDir(d.dir(mod))
+	return ReadModule(d.dir(mod))
 }
 
 // ReadDir reads every file under dir (recursively) keyed by slash path,
-// skipping hidden files and directories. The tree is read through an
-// os.Root, so a symlink cannot lead outside it.
+// skipping hidden files and directories. It is the reader of a package's
+// tests, which read their fixtures under testdata. The tree is read through
+// an os.Root, so a symlink cannot lead outside it.
 func ReadDir(dir string) (map[string]host.File, error) {
+	return readDir(dir, false)
+}
+
+// ReadModule reads the files a module is made of: ReadDir without a
+// fixtures tree.
+func ReadModule(dir string) (map[string]host.File, error) {
+	return readDir(dir, true)
+}
+
+func readDir(dir string, module bool) (map[string]host.File, error) {
 	root, err := os.OpenRoot(dir)
 	if err != nil {
 		return nil, fmt.Errorf("open package tree %s: %w", dir, err)
@@ -273,7 +284,7 @@ func ReadDir(dir string) (map[string]host.File, error) {
 		}
 
 		if entry.IsDir() {
-			if strings.HasPrefix(entry.Name(), ".") && name != "." {
+			if name != "." && (strings.HasPrefix(entry.Name(), ".") || module && entry.Name() == host.FixturesDir) {
 				return fs.SkipDir
 			}
 

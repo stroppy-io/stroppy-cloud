@@ -3032,7 +3032,7 @@ export interface components {
          * @description A publication check (§7.3) or evaluation failure; the server's list (pipelines/pack/check) equals this enum. The UI shows its own text.
          * @enum {string}
          */
-        PackCheckCode: "key_invalid" | "key_duplicate" | "key_reserved" | "not_in_test" | "passed_twice" | "name_key_mismatch" | "text_missing" | "query_invalid" | "params_mismatch" | "field_unknown" | "evaluation_failed" | "test_failed" | "no_test" | "locale_invalid" | "locale_key_unused" | "tls_group_without_node";
+        PackCheckCode: "key_invalid" | "key_duplicate" | "key_reserved" | "not_in_test" | "passed_twice" | "name_key_mismatch" | "text_missing" | "query_invalid" | "params_mismatch" | "field_unknown" | "evaluation_failed" | "test_failed" | "no_test" | "locale_invalid" | "locale_key_unused" | "tls_group_without_node" | "closure_too_large";
         /**
          * @description The key of a refusal the platform itself raises when it binds a stand (pipelines/spec.PlatformRefusals equals this enum); a refusal of another key is the package's own, worded by its texts. The UI shows its own text.
          * @enum {string}

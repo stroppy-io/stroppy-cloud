@@ -62,7 +62,7 @@ func (h *Host) Evaluate(ctx context.Context, closure Closure, pkg version.Module
 		return nil, err
 	}
 
-	res := &EvalResult{Stands: map[string]map[string]any{}}
+	res := &EvalResult{Stands: map[string]map[string]any{}, Diagnostics: ClosureSize(closure)}
 
 	manifest, ok := h.evalPack(ctx, closure, pkg, res)
 	if !ok {

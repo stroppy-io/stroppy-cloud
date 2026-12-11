@@ -462,3 +462,19 @@ func (c *Closure) Addresses() []string {
 
 	return out
 }
+
+// MaxClosureBytes is the largest closure document a run receives. The
+// registry is the server: a run fetches the document as one result of an
+// activity, and the engine refuses a payload past two mebibytes. A fraction
+// of that leaves the result's envelope its room.
+const MaxClosureBytes = 1 << 20
+
+// Size is the closure document as it travels to a run, its content counted.
+func (c *Closure) Size() (int, error) {
+	raw, err := json.Marshal(c)
+	if err != nil {
+		return 0, fmt.Errorf("closure size: %w", err)
+	}
+
+	return len(raw), nil
+}

@@ -6280,6 +6280,7 @@ components:
       - locale_invalid
       - locale_key_unused
       - tls_group_without_node
+      - closure_too_large
     PackPlatformRefusal:
       type: string
       description: The key of a refusal the platform itself raises when it binds a stand (pipelines/spec.PlatformRefusals
