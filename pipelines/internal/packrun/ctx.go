@@ -893,7 +893,11 @@ func (r *run) save() builtins.Impl {
 			return nil, tooLarge(wordSavedFile, size, window.Key)
 		}
 
-		handle := pipeline.NewArtifact(frame.ctx, name, artifact.FromBytes([]byte(content)))
+		// The record is the run's, not the step's: its upload and declare
+		// go on under the run's own context. Under the step's they were
+		// cancelled the moment run() returned, usually before the upload
+		// ended, and the file never reached the stand.
+		handle := pipeline.NewArtifact(r.ctx, name, artifact.FromBytes([]byte(content)))
 		ref := spec.FileRef{Key: key, Run: window.Name, Name: name, SHA256: fileDigest(content), Size: int64(len(content))}
 		r.st.save(ref, handle)
 		events.Emit(frame.ctx, FileSaved, events.Payload{wordKey: key, wordRun: window.Name, "size": ref.Size})
