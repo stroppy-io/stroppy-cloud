@@ -101,7 +101,7 @@ func TestSimulatedPackRunKeepsSavedFile(t *testing.T) {
 }
 
 // A saved file is the run's, not the step's: its upload is still going when
-// run() returns. Under the workload's own context the upload was cancelled the
+// run() returns. Under the workload's own context the upload was canceled the
 // moment the step ended, and the report never reached the stand: on the cloud
 // every run's log said "saved file upload failed: canceled" and no run had an
 // artifact. The upload here takes longer than the step.
