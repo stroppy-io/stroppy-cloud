@@ -31,8 +31,8 @@ require (
 	github.com/gopherex/xtrace/contrib/sdk v1.1.3
 	github.com/graphene-ci/graphene v0.2.30
 	github.com/graphene-ci/library/docker v0.3.11
-	github.com/graphene-ci/library/k8s v0.4.2
-	github.com/graphene-ci/pipeline v0.2.31
+	github.com/graphene-ci/library/k8s v0.4.5
+	github.com/graphene-ci/pipeline v0.2.33
 	github.com/jackc/pgx/v5 v5.11.0
 	github.com/lestrrat-go/jwx/v3 v3.1.1
 	github.com/ogen-go/ogen v1.20.3
@@ -54,6 +54,7 @@ require (
 	go.opentelemetry.io/proto/otlp v1.11.0
 	go.starlark.net v0.0.0-20261130202016-9e0f10d6a215
 	go.temporal.io/sdk v1.48.0
+	golang.org/x/sync v0.22.0
 	google.golang.org/grpc v1.83.1
 	google.golang.org/protobuf v1.36.12
 	gopkg.in/yaml.v3 v3.0.1
@@ -281,7 +282,6 @@ require (
 	golang.org/x/mod v0.38.0 // indirect
 	golang.org/x/net v0.58.0 // indirect
 	golang.org/x/oauth2 v0.36.0 // indirect
-	golang.org/x/sync v0.22.0 // indirect
 	golang.org/x/sys v0.50.0 // indirect
 	golang.org/x/term v0.45.0 // indirect
 	golang.org/x/text v0.41.0 // indirect
