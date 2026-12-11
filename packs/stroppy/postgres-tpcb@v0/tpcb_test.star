@@ -1,7 +1,7 @@
 load("@testing", "t")
 load("tpcb.star", "tpcb", "tpcb_procs_orioledb", "tpcb_picodata", "tpcb_cockroach", "tpcb_ydb")
 load("stroppy/std@v0/haproxy.star", "proxy_timeout")
-load("stroppy/std@v0/runs.star", "url_with")
+load("stroppy/std@v0/runs.star", "url_with", "runs")
 load("stroppy/mysql@v0/mysql.star", "conf_path", "replica_ready", "server_ready")
 load("tpcb.star", "tpcb_mariadb", "tpcb_mysql")
 
@@ -40,6 +40,33 @@ def test_a_series_of_runs():
     t.eq("-f" in first, False)
     t.eq(second[second.index("-f") + 1], "/stroppy/config.json")
     t.eq(json.decode(runs[1]["files"]["/stroppy/config.json"]), {"version": "1", "global": {"seed": 7}})
+
+# Stroppy exports over HTTP behind a URL (plain when the URL is) and over
+# gRPC behind a host:port; the headers ride as its comma-separated list.
+def test_the_exporter_s_form():
+    t.eq(runs.otlp_export("http://otel.observability:4320", ""),
+         {"otlpHttpEndpoint": "otel.observability:4320", "otlpEndpointInsecure": True})
+    t.eq(runs.otlp_export("https://otel.example", "authorization=Bearer t"),
+         {"otlpHttpEndpoint": "otel.example", "otlpHeaders": "authorization=Bearer t"})
+    t.eq(runs.otlp_export("otel:4317", ""), {"otlpGrpcEndpoint": "otel:4317"})
+
+# The machine's collector is in the config of every run: the progress and
+# latency series that open the measure window and feed the live charts ride
+# its exporter. With no collector a run carries no config of its own.
+def test_the_config_carries_the_collector():
+    report = json.encode({"schema": 4, "kind": "run", "id": "x", "workload": "tpcb/tx", "status": "completed",
+                          "measurement_seconds": 30, "metrics": {}, "errors": {}})
+    files = {"/ws/out/report.json": report}
+    inputs = {"branches": 1, "replicas": 0}
+    ctx = t.fake_ctx(files = files, inputs = inputs, collector = "http://127.0.0.1:43127")
+    t.run(tpcb, ctx)
+    exported = t.calls(ctx, "container")[0]
+    t.eq(exported["args"][exported["args"].index("-f") + 1], "/stroppy/config.json")
+    t.eq(json.decode(exported["files"]["/stroppy/config.json"]),
+         {"version": "1", "global": {"exporter": {"name": "otlp", "otlpExport": {"otlpHttpEndpoint": "127.0.0.1:43127", "otlpEndpointInsecure": True}}}})
+    bare = t.fake_ctx(files = files, inputs = inputs)
+    t.run(tpcb, bare)
+    t.eq("-f" in t.calls(bare, "container")[0]["args"], False)
 
 # The launch sets a role's machine class and data disk over the engine's.
 def test_machine_sizes_from_the_launch():

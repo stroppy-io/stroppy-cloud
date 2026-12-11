@@ -1,10 +1,10 @@
 # Arbitrary SQL as the workload: the body's `--= name` sections are the queries stroppy runs, a body without one runs as a single inline section, and a SQL file of stroppy's replaces the body. Every engine of the catalog runs it.
 pack(
     name = "stroppy/execute-sql",
-    version = "0.1.1",
+    version = "0.1.2",
     abi = 1,
     description = "Arbitrary SQL as the workload: the body's `--= name` sections are the queries stroppy runs, a body without one runs as a single inline section, and a SQL file of stroppy's replaces the body. Every engine of the catalog runs it.",
-    deps = {"stroppy/cloudberry@v0": "0.1.0", "stroppy/cockroach@v0": "0.1.0", "stroppy/greengage@v0": "0.1.0", "stroppy/greenplum@v0": "0.1.0", "stroppy/mysql@v0": "0.1.1", "stroppy/opengpdb@v0": "0.1.0", "stroppy/orioledb@v0": "0.1.0", "stroppy/picodata@v0": "0.1.0", "stroppy/postgres@v0": "0.7.0", "stroppy/std@v0": "0.12.0", "stroppy/warehousepg@v0": "0.1.0", "stroppy/ydb@v0": "0.1.1"},
+    deps = {"stroppy/cloudberry@v0": "0.1.1", "stroppy/cockroach@v0": "0.1.1", "stroppy/greengage@v0": "0.1.1", "stroppy/greenplum@v0": "0.1.1", "stroppy/mysql@v0": "0.1.2", "stroppy/opengpdb@v0": "0.1.1", "stroppy/orioledb@v0": "0.1.1", "stroppy/picodata@v0": "0.1.1", "stroppy/postgres@v0": "0.7.1", "stroppy/std@v0": "0.12.1", "stroppy/warehousepg@v0": "0.1.1", "stroppy/ydb@v0": "0.1.2"},
     exports = ["execute_sql.star"],
     locales = "locales",
 )

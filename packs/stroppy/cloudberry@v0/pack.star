@@ -1,8 +1,8 @@
 pack(
     name = "stroppy/cloudberry",
-    version = "0.1.0",
+    version = "0.1.1",
     abi = 1,
     description = "Apache Cloudberry 2.1 (incubating): one coordinator and primary segments, without mirrors.",
-    deps = {"stroppy/mpp@v0": "0.1.0"},
+    deps = {"stroppy/mpp@v0": "0.1.1"},
     exports = ["cloudberry.star"],
 )

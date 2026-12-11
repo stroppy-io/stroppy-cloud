@@ -340,12 +340,31 @@ def url_with(url, connection):
         kept.append("%s=%s" % (key, _url_value(connection[key])))
     return base + ("?" + "&".join(kept) if kept else "")
 
-def config_file(run, connection):
-    """The parts of a run only a config file carries: the seed and the
-    connection's secrets. None when the run needs no file."""
+def otlp_export(endpoint, headers):
+    """Stroppy's OTLP exporter for a collector: HTTP behind a URL (plain when
+    the URL is), gRPC behind a host:port. The headers are the comma-separated
+    key=value list every export carries."""
+    if endpoint.startswith("http://"):
+        out = {"otlpHttpEndpoint": endpoint[len("http://"):], "otlpEndpointInsecure": True}
+    elif endpoint.startswith("https://"):
+        out = {"otlpHttpEndpoint": endpoint[len("https://"):]}
+    else:
+        out = {"otlpGrpcEndpoint": endpoint}
+    if headers != "":
+        out["otlpHeaders"] = headers
+    return out
+
+def config_file(run, connection, exporter = None):
+    """The parts of a run only a config file carries: the seed, the
+    collector's exporter and the connection's secrets. None when the run
+    needs no file."""
     out = {"version": "1"}
-    if run["seed"] != None:
-        out["global"] = {"seed": run["seed"]}
+    if run["seed"] != None or exporter != None:
+        out["global"] = {}
+        if run["seed"] != None:
+            out["global"]["seed"] = run["seed"]
+        if exporter != None:
+            out["global"]["exporter"] = {"name": "otlp", "otlpExport": exporter}
     secrets = {}
     if connection != None:
         if connection.get("auth_token") != None:
@@ -430,6 +449,7 @@ runs = struct(
     threshold_exceeded = threshold_exceeded,
     driver_args = driver_args,
     url_with = url_with,
+    otlp_export = otlp_export,
     config_file = config_file,
     scenario_args = scenario_args,
     run_bound = run_bound,

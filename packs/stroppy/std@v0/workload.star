@@ -280,12 +280,17 @@ def _run(ctx, i, st, engine, script, parameters, score, scheduled, options):
     probe = getattr(engine, "probe_sql", None)
     if probe != None:
         _probe(ctx, i, runner, engine, url, driver, probe(i), run_args)
+    # Stroppy reads its exporter from a config file: the collector of the
+    # machine it runs on, so the progress and the latencies reach the
+    # platform's store.
+    collector = ctx.collector(runner)
+    exporter = runs.otlp_export(collector.endpoint, collector.headers) if collector.endpoint != "" else None
     for run in i.runs:
         if run["warmup"].seconds > 0:
             ctx.sleep(run["warmup"], step = step_warmup, name = run["name"])
         args = STROPPY.args(script, engine.driver, url, params) + driver + runs.scenario_args(run, scheduled, kept)
         files = {}
-        config = runs.config_file(run, connection)
+        config = runs.config_file(run, connection, exporter)
         if config != None:
             args += ["-f", runs.CONFIG_FILE]
             files[runs.CONFIG_FILE] = json.encode(config)

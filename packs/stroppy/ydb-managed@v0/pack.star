@@ -1,8 +1,8 @@
 pack(
     name = "stroppy/ydb-managed",
-    version = "0.1.0",
+    version = "0.1.1",
     abi = 1,
-    deps = {"stroppy/std@v0": "0.12.0"},
+    deps = {"stroppy/std@v0": "0.12.1"},
     exports = ["ydb_managed.star"],
     locales = "locales",
     description = "Dedicated and serverless YDB allocated by the selected Yandex Cloud profile.",
