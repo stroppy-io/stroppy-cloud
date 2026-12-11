@@ -44,11 +44,9 @@ def test_a_series_of_runs():
 # Stroppy exports over HTTP behind a URL (plain when the URL is) and over
 # gRPC behind a host:port; the headers ride as its comma-separated list.
 def test_the_exporter_s_form():
-    t.eq(runs.otlp_export("http://otel.observability:4320", ""),
-         {"otlpHttpEndpoint": "otel.observability:4320", "otlpEndpointInsecure": True})
-    t.eq(runs.otlp_export("https://otel.example", "authorization=Bearer t"),
-         {"otlpHttpEndpoint": "otel.example", "otlpHeaders": "authorization=Bearer t"})
-    t.eq(runs.otlp_export("otel:4317", ""), {"otlpGrpcEndpoint": "otel:4317"})
+    t.eq(runs.otlp_export("http://127.0.0.1:43127"), {"otlpHttpEndpoint": "127.0.0.1:43127", "otlpEndpointInsecure": True})
+    t.eq(runs.otlp_export("https://otel.example"), {"otlpHttpEndpoint": "otel.example"})
+    t.eq(runs.otlp_export("otel:4317"), {"otlpGrpcEndpoint": "otel:4317"})
 
 # The machine's collector is in the config of every run: the progress and
 # latency series that open the measure window and feed the live charts ride

@@ -628,7 +628,7 @@ func fakeCtxBuiltin(thread *starlark.Thread, args map[string]starlark.Value) (st
 		fake.Inputs[key] = value
 	}
 
-	fake.Collector, fake.CollectorHeaders = str(args["collector"]), str(args["collector_headers"])
+	fake.Collector = str(args["collector"])
 
 	return fake.Value()
 }

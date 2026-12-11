@@ -69,10 +69,8 @@ none the live charts stay empty, a metric condition fails the run with the
 `metrics_unavailable` cause, and so does a step whose window a metric opens.
 The run's containers need no address: their telemetry goes to the local
 intake of the executor on each machine, which forwards it under the
-executor's credential. `STROPPY_INFRA_PACKS_RUN_OTLP_ENDPOINT` (default
-empty) and `STROPPY_INFRA_PACKS_RUN_OTLP_HEADERS` name a collector the
-containers export to by themselves instead, the headers a comma-separated
-`key=value` list on every export.
+executor's credential. A run carries no credential of its own: no setting
+hands one to the containers or the packages of a tenant.
 
 Set Graphene's address and TLS mode alongside the token if using a different
 cluster. The token must authorize the server's tenant namespace management,

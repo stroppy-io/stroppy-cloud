@@ -1124,7 +1124,6 @@ func Modules() []*Module {
 				}},
 				{Name: TCollector, Module: ModCtx, Doc: "The collector of a machine.", Attrs: []*Attr{
 					Field("endpoint", typ.str, "OTLP over HTTP, a URL; empty when nothing collects the run's telemetry."),
-					Field("headers", typ.str, "The headers every export carries, a comma-separated key=value list; empty when none."),
 				}},
 				{Name: TFileResult, Module: ModCtx, Doc: "Result of a file operation.", Attrs: []*Attr{
 					Field("ok", typ.bool, "Succeeded."),
@@ -1226,7 +1225,6 @@ func Modules() []*Module {
 						opt("files", Dict(typ.str, typ.str), "{}", "path -> content read by ctx.file.read."),
 						opt("inputs", Dict(typ.str, Any()), "{}", "Input overrides of the i the run gets."),
 						opt("collector", typ.str, `""`, "What ctx.collector answers as the endpoint of every machine."),
-						opt("collector_headers", typ.str, `""`, "What ctx.collector answers as the headers."),
 					},
 				},
 			},

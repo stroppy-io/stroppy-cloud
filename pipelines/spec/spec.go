@@ -260,9 +260,13 @@ type Flow struct {
 
 // Observability is where run telemetry goes.
 type Observability struct {
+	// OTLPEndpoint names a collector the run's containers export to over
+	// OTLP/HTTP; empty: the executor's local intake.
 	OTLPEndpoint string `json:"otlp_endpoint,omitempty"`
-	// OTLPHeaders is the comma-separated key=value list stroppy sends with
-	// every export (tenant auth of the collector).
+	// OTLPHeaders is the comma-separated key=value list stroppy sent with
+	// every export (tenant auth of the collector) in a 0.7 run. The package
+	// run leaves it unread: a credential of the installation never reaches
+	// the containers or the packages of a tenant.
 	OTLPHeaders string            `json:"otlp_headers,omitempty"`
 	Labels      map[string]string `json:"labels,omitempty"`
 }

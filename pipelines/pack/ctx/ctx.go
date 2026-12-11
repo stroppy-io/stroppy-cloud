@@ -48,10 +48,9 @@ type Fake struct {
 	Inputs map[string]starlark.Value
 	// ExitCode is what every container and command returns.
 	ExitCode int
-	// Collector and CollectorHeaders are what ctx.collector answers: the
-	// collector of every machine, empty when nothing collects.
-	Collector        string
-	CollectorHeaders string
+	// Collector is what ctx.collector answers: the collector of every
+	// machine, empty when nothing collects.
+	Collector string
 }
 
 // NewFake builds a recording ctx.
@@ -184,7 +183,7 @@ func (f *Fake) Records() []map[string]starlark.Value {
 // is the one the test gave, so a package's config is checked against it.
 func (f *Fake) collectorOf(thread *starlark.Thread, _ map[string]starlark.Value) (starlark.Value, error) {
 	return builtins.NewObject(abi.TCollector, "", starlark.StringDict{
-		"endpoint": starlark.String(f.Collector), "headers": starlark.String(f.CollectorHeaders),
+		"endpoint": starlark.String(f.Collector),
 	}, nil, nil, builtins.Pos(thread)), nil
 }
 

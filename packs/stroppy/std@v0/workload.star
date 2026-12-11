@@ -283,8 +283,8 @@ def _run(ctx, i, st, engine, script, parameters, score, scheduled, options):
     # Stroppy reads its exporter from a config file: the collector of the
     # machine it runs on, so the progress and the latencies reach the
     # platform's store.
-    collector = ctx.collector(runner)
-    exporter = runs.otlp_export(collector.endpoint, collector.headers) if collector.endpoint != "" else None
+    endpoint = ctx.collector(runner).endpoint
+    exporter = runs.otlp_export(endpoint) if endpoint != "" else None
     for run in i.runs:
         if run["warmup"].seconds > 0:
             ctx.sleep(run["warmup"], step = step_warmup, name = run["name"])

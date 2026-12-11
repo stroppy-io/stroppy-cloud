@@ -305,15 +305,15 @@ func (r *run) identityEnv(step, machine string) []string {
 
 	lines := []string{"OTEL_RESOURCE_ATTRIBUTES=" + joinAttrs(attrs)}
 
-	named := collector{endpoint: r.in.Observability.OTLPEndpoint, headers: r.in.Observability.OTLPHeaders}
-
-	return append(lines, named.env()...)
+	return append(lines, collector{endpoint: r.in.Observability.OTLPEndpoint}.env()...)
 }
 
 // collector is where a container of the run sends its telemetry over OTLP:
-// an HTTP URL, and the headers every export carries.
+// an HTTP URL. It is an address and never a credential: a run's containers
+// and packages belong to the tenant, so what they get is the executor's
+// intake, which keeps the credential of the door on its own side.
 type collector struct {
-	endpoint, headers string
+	endpoint string
 }
 
 // env is the collector as a container that reads the standard OpenTelemetry
@@ -323,12 +323,7 @@ func (c collector) env() []string {
 		return nil
 	}
 
-	lines := []string{"OTEL_EXPORTER_OTLP_ENDPOINT=" + c.endpoint}
-	if c.headers != "" {
-		lines = append(lines, "OTEL_EXPORTER_OTLP_HEADERS="+c.headers)
-	}
-
-	return lines
+	return []string{"OTEL_EXPORTER_OTLP_ENDPOINT=" + c.endpoint}
 }
 
 // collectorOf is the collector a container on the agent's machine reaches.
@@ -338,7 +333,7 @@ func (c collector) env() []string {
 // own credential.
 func (r *run) collectorOf(ctx pipeline.Context, agent pipeline.Agent) (collector, error) {
 	if endpoint := r.in.Observability.OTLPEndpoint; endpoint != "" {
-		return collector{endpoint: endpoint, headers: r.in.Observability.OTLPHeaders}, nil
+		return collector{endpoint: endpoint}, nil
 	}
 
 	if found, ok := r.collectors[agent.AgentId()]; ok {
@@ -379,16 +374,13 @@ func (r *run) collector() builtins.Impl {
 		}
 
 		return builtins.NewObject(abi.TCollector, "", starlark.StringDict{
-			wordEndpoint: starlark.String(found.endpoint), wordHeaders: starlark.String(found.headers),
+			wordEndpoint: starlark.String(found.endpoint),
 		}, nil, nil, abi.Position{}), nil
 	}
 }
 
-// The attributes of the collector object.
-const (
-	wordEndpoint = "endpoint"
-	wordHeaders  = "headers"
-)
+// wordEndpoint is the attribute of the collector object.
+const wordEndpoint = "endpoint"
 
 // joinAttrs is a resource attribute list on one line.
 func joinAttrs(attrs []string) string { return strings.Join(attrs, ",") }

@@ -148,13 +148,17 @@ loopback и docker0, один случайный порт; адреса — в e
 записью — токен и адрес двери контейнер не знает. Activity
 `stroppy.agent.collector` (`activities.Collector`, очередь агента, один раз
 на машину) возвращает оба адреса; `r.collectorOf(ctx, agent)` (`ctx.go`) даёт
-коллектор машины: адрес из входа прогона (`Observability.OTLPEndpoint` /
-`OTLPHeaders`), иначе loopback приёмника как `http://host:port`. Контейнер
+коллектор машины: адрес из входа прогона (`Observability.OTLPEndpoint`,
+осталось от 0.7, сервер 0.8 его не заполняет), иначе loopback приёмника как
+`http://host:port`. `Observability.OTLPHeaders` пайплайн не читает, и у
+сервера нет настройки, которая его заполнила бы: заголовки коллектора —
+учётные данные инсталляции, а контейнеры и пакеты прогона принадлежат
+тенанту. Контейнер
 `ctx.container`/`ctx.start` идёт в сети хоста и получает его в
 `OTEL_EXPORTER_OTLP_ENDPOINT`; сервисы с `scrape` читает исполнитель
 (`dockerlib.Spec.Scrape`, серия `scope.name="graphene.obs"`), им адрес не
-нужен. Примитив `ctx.collector(m)` отдаёт пакету объект `collector{endpoint,
-headers}`: `std` пишет экспортер в конфиг stroppy (`runs.otlp_export`; stroppy
+нужен. Примитив `ctx.collector(m)` отдаёт пакету объект `collector{endpoint}`:
+`std` пишет экспортер в конфиг stroppy (`runs.otlp_export`; stroppy
 6.6 не читает OTEL-env, но ресурс берёт из `OTEL_RESOURCE_ATTRIBUTES` через
 `resource.Default()`). Без `metrics_url` окно, которое открывает метрика
 (`at(...)`), падает `metrics_unavailable` при открытии шага (`openWindows`), а

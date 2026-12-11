@@ -664,11 +664,9 @@ the step's progress read it. With none a metric condition fails the run
 with the `metrics_unavailable` cause; a window a metric opens fails the
 same way as its step opens, instead of asking an empty address until the
 step's limit. The address is the store as the worker reaches it: on a
-cluster the service's name. `otlp_endpoint` (empty) names a collector the
-run's containers export to by themselves, with `otlp_headers` (a
-comma-separated `key=value` list) on every export; a run that names none
-sends its telemetry to the executor's local intake (below), which needs no
-address and no token. `token_grace` (1h) is how long the run's
+cluster the service's name. The run's own telemetry needs no setting: it
+goes to the executor's local intake (below), which needs no address and no
+token of its own. `token_grace` (1h) is how long the run's
 registry token lives past the run's bound; `machines.*` are the defaults
 every stand machine is ordered with (`image` ubuntu-2404-lts,
 `instance_type` standard-v3, `disk_type` network-ssd, `zone`
@@ -1457,13 +1455,15 @@ workload's own telemetry goes the same way: the executor on every machine
 opens a local OTLP intake (loopback and the docker bridge, one plaintext
 port), stamps the run on every resource and forwards to the door under the
 executor's credential, so a container never learns the door or a token.
-`ctx.collector(m)` is where a container on machine `m` sends it: `endpoint`
-(an OTLP over HTTP URL) and `headers`. A container of `ctx.container` runs
+`ctx.collector(m)` is where a container on machine `m` sends it: `endpoint`,
+an OTLP over HTTP URL and nothing else. The containers and the packages of a
+run belong to the tenant, so what they learn is never a credential. A
+container of `ctx.container` runs
 on the host network and gets the endpoint in `OTEL_EXPORTER_OTLP_ENDPOINT`
 by itself; a tool that takes its collector from a config file, as stroppy
 does, reads it through the primitive (`std` writes the exporter into the
 stroppy config). `endpoint` is empty where nothing collects the run's
-telemetry. A run that names `otlp_endpoint` sends everything there instead.
+telemetry.
 
 **Timeouts.** The run timeout bounds the whole run (`run_timeout`
 failure at the open step). A step with an expected duration is bounded by

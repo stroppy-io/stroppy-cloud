@@ -114,7 +114,6 @@ func fixture(t *testing.T) (*Service, *fakeSecrets, *fakeTokens, Scope, Request)
 
 	cfg := Config{
 		PublicURL: "https://cloud.example", MetricsURL: "https://vm.example", TokenGrace: time.Hour,
-		OTLPEndpoint: "http://otel.observability:4320", OTLPHeaders: "authorization=Bearer t",
 		Limits: spec.PackLimits{
 			RunTimeoutMS: 3_600_000, StepTimeoutFactor: 1.5, StepTimeoutSlackMS: 60_000, ProgressIntervalMS: 5_000,
 			MaxSteps: 1000, MaxRecords: 10, MaxMachines: 4,
@@ -155,9 +154,9 @@ func TestPrepare(t *testing.T) {
 	require.Equal(t, spec.Network{CIDR: "10.130.0.0/24", AllowPublicIPs: false}, in.Network)
 	require.Equal(t, map[string]string{"stroppy_run_id": in.RunID, "stroppy_tenant": "acme"}, in.Observability.Labels)
 	require.Equal(t, "https://vm.example", in.MetricsURL)
-	// The run's containers export to the installation's collector.
-	require.Equal(t, "http://otel.observability:4320", in.Observability.OTLPEndpoint)
-	require.Equal(t, "authorization=Bearer t", in.Observability.OTLPHeaders)
+	// A run names no collector and carries no credential: its containers
+	// send their telemetry to the executor's local intake.
+	require.Equal(t, spec.Observability{Labels: map[string]string{"stroppy_run_id": in.RunID, "stroppy_tenant": "acme"}}, in.Observability)
 	require.Equal(t, svc.cfg.Limits, in.Limits)
 	require.Equal(t, svc.cfg.Machines, in.Machines)
 	require.Equal(t, spec.DefaultLineup(), in.Lineup)

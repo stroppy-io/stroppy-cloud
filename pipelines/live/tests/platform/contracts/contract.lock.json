@@ -19,7 +19,7 @@
     "pipelines/spec/contract_version.go": "fa3018f3074dbc46efba90c034168ef138e874b5ad9786dcf600ad31b8f4a92e",
     "pipelines/spec/pack.go": "99cbfc0b28b9f82f75698da9e3596aab487671f3a588f5ec141c88631c055694",
     "pipelines/spec/provider_config.go": "83b2c0b23696c1ea2e87c919450b14ea28b78e35bfb01c390e7e60c66f205258",
-    "pipelines/spec/spec.go": "9646a9f8bfbfa7073c1520a3f7750268fbf46bc560141e7df361c388393f1554",
+    "pipelines/spec/spec.go": "2b02760f0b19ae77a1a21a14a6aa43875b9a9659d7557f22ed1cfa75cf5f2665",
     "web/src/api/enums.ts": "d6626ac81c05602d263bd792c56a485b61d2e6dee11d2814c58af3d08ed90e6c",
     "web/src/api/json.ts": "fa18ed250071e855612c04227f3f6f20c79875811bbe1d2a95a2d42f1c84d341",
     "web/src/api/schema.d.ts": "f7cacedbc271cb979aa44c3af8535ac9be3a7a2fb75037c40af3b896f042b109",

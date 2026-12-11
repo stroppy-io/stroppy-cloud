@@ -340,19 +340,14 @@ def url_with(url, connection):
         kept.append("%s=%s" % (key, _url_value(connection[key])))
     return base + ("?" + "&".join(kept) if kept else "")
 
-def otlp_export(endpoint, headers):
+def otlp_export(endpoint):
     """Stroppy's OTLP exporter for a collector: HTTP behind a URL (plain when
-    the URL is), gRPC behind a host:port. The headers are the comma-separated
-    key=value list every export carries."""
+    the URL is), gRPC behind a host:port."""
     if endpoint.startswith("http://"):
-        out = {"otlpHttpEndpoint": endpoint[len("http://"):], "otlpEndpointInsecure": True}
-    elif endpoint.startswith("https://"):
-        out = {"otlpHttpEndpoint": endpoint[len("https://"):]}
-    else:
-        out = {"otlpGrpcEndpoint": endpoint}
-    if headers != "":
-        out["otlpHeaders"] = headers
-    return out
+        return {"otlpHttpEndpoint": endpoint[len("http://"):], "otlpEndpointInsecure": True}
+    if endpoint.startswith("https://"):
+        return {"otlpHttpEndpoint": endpoint[len("https://"):]}
+    return {"otlpGrpcEndpoint": endpoint}
 
 def config_file(run, connection, exporter = None):
     """The parts of a run only a config file carries: the seed, the

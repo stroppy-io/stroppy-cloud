@@ -251,7 +251,6 @@ func packRunConfigOf(cfg *Config) *packrun.Config {
 
 	return &packrun.Config{
 		PublicURL: cfg.HTTP.PublicURL, MetricsURL: runSettings.MetricsURL, TokenGrace: runSettings.TokenGrace,
-		OTLPEndpoint: runSettings.OTLPEndpoint, OTLPHeaders: runSettings.OTLPHeaders,
 		Limits: spec.PackLimits{
 			RunTimeoutMS: runSettings.RunTimeout.Milliseconds(), StepTimeoutFactor: runSettings.StepTimeoutFactor,
 			StepTimeoutSlackMS: runSettings.StepTimeoutSlack.Milliseconds(),
