@@ -2,7 +2,7 @@ import { type PackListSurface, packRunQueries } from '@api/queries/pack-runs'
 import type { Run, Schemas } from '@api/types'
 import { noPackRows, type PackRows, packRowBatches, packRowsOf } from '@helpers/pack-rows'
 import { useQueries } from '@tanstack/react-query'
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 // How often the cells of a live package run are read again.
@@ -56,13 +56,15 @@ export function usePackRows(
     combine: combineRows,
   })
 
-  // Another tenant's list starts with none of this one.
-  const had = useMemo(() => ({ rows: noPackRows }), [scope === 'admin' ? 'admin' : scope.slug])
-  const shown = packRowsShown(loaded, had.rows)
+  // What the list had before its runs changed, kept with the tenant it
+  // belongs to: another tenant's list starts with none of this one.
+  const where = scope === 'admin' ? 'admin' : scope.slug
+  const [last, setLast] = useState({ where, rows: noPackRows })
+  const shown = packRowsShown(loaded, last.where === where ? last.rows : noPackRows)
 
   useEffect(() => {
-    had.rows = shown
-  }, [had, shown])
+    if (loaded.pages.size > 0) setLast({ where, rows: loaded })
+  }, [loaded, where])
 
   return shown
 }
