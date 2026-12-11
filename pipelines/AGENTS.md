@@ -310,6 +310,21 @@ yandex: все три профиля — standard-v3: семей highcpu-v3/high
   (`internal/domain/run/connectivity.go`), и `TestConnectivityReadsThePipelinesPath`
   держит обе стороны на одном типе. Проба набирает порт на адресе
   (`dialAddress`), а не голый адрес.
+- **Бюджет истории рана конечен.** Ран — один workflow без continue-as-new (в SDK его
+  нет: рана — живое состояние Go, нить Starlark и корутины), а Temporal завершает
+  выполнение на `limit.historyCount.error` (51 200 событий) и `limit.historySize.error`
+  (50 МБ): identity `history-service`, reason `Workflow history count exceeds limit.`,
+  без уборки — машины рана остаются. Workflow рана тратит ≈17 тыс. событий в час:
+  каждый вызов activity — 3 события, каждая задача workflow — 3, каждый
+  `events.Emit` — ещё и сигнал `entity-note` в историю рана (≈8 событий на веху).
+  Постоянные источники — опросы по таймеру: прогресс шага (два запроса метрик и
+  `RunProgress` каждые `ProgressIntervalMS`), `watchSignals` (запрос метрики каждые
+  `untilInterval`), алерты. Пока опросы идут из workflow, прогон живёт около трёх
+  часов; история должна расти от изменений, а не от времени (ожидание метрики —
+  длинная activity с сердцебиением, прогресс — телеметрия, которую сервер читает из
+  Victoria). Мерить: `temporal workflow describe run/<uuid> --output json` →
+  `workflowExecutionInfo.historyLength` (контрольный прогон TPC-C, 15 минут: 4334
+  события). Завершение по лимиту выглядит в консоли как `failed` с пустой причиной.
 - Предел шага останавливает и само действие: `windows.action` — контекст
   действия (`ctx.container`, `ctx.start`, `ctx.command`, `ctx.sleep`), его
   отменяет лимит окна (`armLimit`), таймаут действия (`armTimeout`) и
