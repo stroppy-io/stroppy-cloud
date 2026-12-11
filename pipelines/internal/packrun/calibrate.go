@@ -272,16 +272,12 @@ func (r *run) stopNoise() {
 func (r *run) pollSteal(ctx pipeline.Context, machine *bind.Machine, interval time.Duration) {
 	agent := r.agentOfMachine(machine.Name)
 
-	first := noiseGrowth * interval
-
-	for span := first; span <= noiseSpan && ctx.Err() == nil; span = min(noiseGrowth*span, noiseSpan) {
+	for span := noiseGrowth * interval; span <= noiseSpan && ctx.Err() == nil; span = min(noiseGrowth*span, noiseSpan) {
 		request := activity.Fn(activities.NameNoiseSample, activities.NoiseSample,
 			activities.NoiseSampleRequest{Interval: interval, Span: span})
-		options := []activity.Option{
-			activity.WithTimeout(span + noiseGrace), activity.WithHeartbeat(max(first, time.Minute)),
-		}
 
-		sample, err := activity.Activity(ctx, agent, request, options...)
+		sample, err := activity.Activity(ctx, agent, request,
+			activity.WithTimeout(span+noiseGrace), activity.WithHeartbeat(longSilence))
 		if err != nil {
 			return
 		}

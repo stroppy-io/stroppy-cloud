@@ -282,6 +282,13 @@ yandex: все три профиля — standard-v3: семей highcpu-v3/high
   `docker.container.run`, `docker.container.remove`, `docker.job`); `docker.job` —
   вызов, а не ресурс, проход видит его только через
   `activity.Activity(ctx, agent, dockerlib.Job(...))` в `recordWalk`.
+- Долгая activity молчит не дольше `longSilence` (5 минут): контейнер шага, ожидание
+  метрики, отрезок шума (`agentOptions`, `awaitMetric`, `pollSteal`). Агент
+  переподключается к двери около ста секунд при рестарте Graphene; сердцебиение
+  в минуту движок приняло за мёртвого исполнителя и перезапустило загрузку TPC-DS
+  на MySQL с нуля (прогон `0ac5ffb9`, 2026-12-11: `docker.job` и
+  `stroppy.metric.await`, попытка 2, `activity Heartbeat timeout`). Короткие
+  activity держат минуту: их повтор дёшев и приходит скорее.
 - Activity, молчащая дольше своего heartbeat (по умолчанию 30 с), убивается
   Graphene («Heartbeat timeout»). Долгие тела бьют сердце сами: pull и job —
   через `operationHeartbeat`, проба сети — на каждую попытку dial (`probeBeat`).

@@ -113,12 +113,17 @@ func sourceOf(value starlark.Value) string {
 }
 
 // awaitCeiling bounds a metric wait from above (a day: the longest a step's
-// job runs); awaitHeartbeat is how long a wait may fall silent before the
-// engine gives it up.
-const (
-	awaitCeiling   = 24 * time.Hour
-	awaitHeartbeat = time.Minute
-)
+// job runs).
+const awaitCeiling = 24 * time.Hour
+
+// longSilence is how long an activity that runs for as long as its work does
+// — a step's container, a wait on a metric, a stretch of steal — may fall
+// silent before the engine gives it up. An agent reconnects to the door for
+// about a hundred seconds when Graphene restarts; with a minute the engine
+// took the reconnection for a dead worker and retried a load of sixteen
+// minutes from its start. A short activity keeps its minute: its retry costs
+// little and comes sooner.
+const longSilence = 5 * time.Minute
 
 // threshold is the value a metric wait's condition is measured against.
 func threshold(value float64) *float64 { return &value }
@@ -136,7 +141,7 @@ func (r *run) awaitMetric(
 	}
 
 	options := runQueue(pipeline.Context{Context: ctx}, awaitCeiling)
-	options.HeartbeatTimeout = awaitHeartbeat
+	options.HeartbeatTimeout = longSilence
 
 	var result activities.MetricAwaitResult
 
@@ -1164,10 +1169,11 @@ func atSource(source activity.SourcePosition, opts ...activity.Option) []activit
 	return append(opts, activity.WithSourcePosition(source))
 }
 
-// agentOptions are the options of a container, command or file activity on
-// a machine's agent.
+// agentOptions are the options of a container or command activity on a
+// machine's agent: as long as the container's own limit, silent no longer
+// than an agent's reconnection.
 func agentOptions() []activity.Option {
-	return []activity.Option{activity.WithTimeout(containerTimeout), activity.WithHeartbeat(time.Minute)}
+	return []activity.Option{activity.WithTimeout(containerTimeout), activity.WithHeartbeat(longSilence)}
 }
 
 // resultValue is a container or command result: a command has no stdout.
