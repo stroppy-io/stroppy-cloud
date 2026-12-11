@@ -32,7 +32,6 @@ const (
 	commandTimeout   = 30 * time.Minute
 	filesTimeout     = 5 * time.Minute
 	probeTimeout     = 2 * time.Minute
-	untilInterval    = 5 * time.Second
 )
 
 // frameKey is the thread local holding the frame a primitive runs in.
@@ -113,24 +112,47 @@ func sourceOf(value starlark.Value) string {
 	return ""
 }
 
-// metric asks Victoria for a source's current value (false when absent).
-func (r *run) metric(ctx workflow.Context, query string) (float64, bool) {
+// awaitCeiling bounds a metric wait from above (a day: the longest a step's
+// job runs); awaitHeartbeat is how long a wait may fall silent before the
+// engine gives it up.
+const (
+	awaitCeiling   = 24 * time.Hour
+	awaitHeartbeat = time.Minute
+)
+
+// threshold is the value a metric wait's condition is measured against.
+func threshold(value float64) *float64 { return &value }
+
+// awaitMetric waits, in one activity, until a metric's value breaks its
+// bound (above Above, below Below) and has done so for Hold, or for Limit to
+// pass (zero: until the wait is canceled). The waiting writes nothing to the
+// run's history: the activity asks Victoria itself. False is a wait that was
+// canceled or failed.
+func (r *run) awaitMetric(
+	ctx workflow.Context, query string, above, below *float64, hold, limit time.Duration,
+) (activities.MetricAwaitResult, bool) {
 	if query == "" {
-		return 0, false
+		return activities.MetricAwaitResult{}, false
 	}
 
-	actx := workflow.WithActivityOptions(ctx, runQueue(pipeline.Context{Context: ctx}, probeTimeout))
+	options := runQueue(pipeline.Context{Context: ctx}, awaitCeiling)
+	options.HeartbeatTimeout = awaitHeartbeat
 
-	var result activities.MetricQueryResult
+	var result activities.MetricAwaitResult
 
-	err := workflow.ExecuteActivity(actx, activities.NameMetricQuery, activities.MetricQueryRequest{
-		URL: r.metrics, Query: query, Labels: r.runLabels(),
-	}).Get(ctx, &result)
-	if err != nil || len(result.Samples) == 0 {
-		return 0, false
+	request := activities.MetricAwaitRequest{
+		URL: r.metrics, Query: query, Labels: r.runLabels(), Above: above, Below: below,
+		Hold: hold, Interval: r.in.Limits.ProgressInterval(), Limit: limit,
 	}
 
-	return result.Samples[0].Value, true
+	err := workflow.ExecuteActivity(
+		workflow.WithActivityOptions(ctx, options), activities.NameMetricAwait, request,
+	).Get(ctx, &result)
+	if err != nil {
+		return activities.MetricAwaitResult{}, false
+	}
+
+	return result, true
 }
 
 // runLabels scope a query to this run: the labels every series of the run carries.
@@ -139,8 +161,8 @@ func (r *run) metric(ctx workflow.Context, query string) (float64, bool) {
 // Victoria keeps an attribute's name as it is, so they are the query's
 // own and not the dotted form.
 const (
-	labelRunID   = "stroppy_run_id"
-	labelTenant  = "stroppy_tenant"
+	labelRunID   = spec.LabelRunID
+	labelTenant  = spec.LabelTenant
 	labelMachine = "stroppy_machine"
 	labelStep    = "stroppy_step"
 )
@@ -691,8 +713,9 @@ func (r *run) waitReady() builtins.Impl {
 	}
 }
 
-// waitUntil waits until a metric's condition is true (a sample above
-// zero), polling Victoria; without Victoria the wait is refused.
+// waitUntil waits until a metric's condition is true (a sample above zero)
+// or the timeout passes; without Victoria the wait is refused. The wait is
+// one activity that asks Victoria itself.
 func (r *run) waitUntil() builtins.Impl {
 	return func(thread *starlark.Thread, args map[string]starlark.Value) (starlark.Value, error) {
 		frame := frameOf(thread)
@@ -701,23 +724,23 @@ func (r *run) waitUntil() builtins.Impl {
 			return nil, platform(spec.FailMetrics, ErrNoVictoria, r.st.currentStep(), nil)
 		}
 
-		query := sourceOf(args["condition"])
 		timeout, _ := builtins.AsDuration(args["timeout"])
+		source := sourceOf(args["condition"])
+		result, waited := r.awaitMetric(frame.ctx.Context, source, threshold(0), nil, 0, timeout)
 
-		deadline := workflow.Now(frame.ctx.Context).Add(timeout)
-		for {
-			if value, ok := r.metric(frame.ctx, query); ok && value > 0 {
-				return resultValue(true, 0, "", "", ""), nil
-			}
-
-			if !workflow.Now(frame.ctx.Context).Before(deadline) {
-				return resultValue(false, 0, "timeout", "", ""), nil
-			}
-
-			if err := workflow.Sleep(frame.ctx.Context, untilInterval); err != nil {
+		if !waited {
+			if err := frame.ctx.Err(); err != nil {
 				return nil, fmt.Errorf("%w: %w", ErrActivity, err)
 			}
+
+			return nil, fmt.Errorf("%w: metric wait failed", ErrActivity)
 		}
+
+		if !result.Held {
+			return resultValue(false, 0, "timeout", "", ""), nil
+		}
+
+		return resultValue(true, 0, "", "", ""), nil
 	}
 }
 

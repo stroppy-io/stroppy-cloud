@@ -74,25 +74,29 @@ func TestSimulatedWindows(t *testing.T) {
 
 	s := newSim(t, closure, packruntest.Options{})
 
-	// The signal turns positive on its second poll; the phased job ends
-	// after the signal was seen.
+	// The signal turns positive one ask after the wait for it starts; the
+	// phased job ends after the signal was seen.
+	pipelinetest.Handle1(s.w, activities.NameMetricAwait,
+		func(ctx workflow.Context, _ activities.MetricAwaitRequest) (activities.MetricAwaitResult, error) {
+			_ = workflow.Sleep(ctx, time.Second)
+
+			return activities.MetricAwaitResult{Value: 1, Held: true}, nil
+		})
+
+	// The wait asks Victoria from inside its activity: the run's own code
+	// never polls the signal, so its history holds no poll.
 	polls := 0
 	pipelinetest.Handle1(s.w, activities.NameMetricQuery,
 		func(_ workflow.Context, req activities.MetricQueryRequest) (activities.MetricQueryResult, error) {
-			if !strings.Contains(req.Query, "phase_workload") {
-				return activities.MetricQueryResult{}, nil
+			if strings.Contains(req.Query, "phase_workload") {
+				polls++
 			}
 
-			polls++
-			if polls < 2 {
-				return activities.MetricQueryResult{}, nil
-			}
-
-			return activities.MetricQueryResult{Samples: []activities.Sample{{Value: 1}}}, nil
+			return activities.MetricQueryResult{}, nil
 		})
 	pipelinetest.Handle1(s.w, "docker.job", func(ctx workflow.Context, job dockerlib.JobSpec) (dockerlib.JobReport, error) {
 		if len(job.Config.Cmd) > 0 && job.Config.Cmd[0] == "phases" {
-			_ = workflow.Sleep(ctx, 3*untilInterval)
+			_ = workflow.Sleep(ctx, 3*time.Second)
 		}
 
 		return dockerlib.JobReport{}, nil
@@ -108,6 +112,7 @@ func TestSimulatedWindows(t *testing.T) {
 	}
 
 	require.Equal(t, []window{{"run", "vus8"}, {"run", "vus16"}, {"load", "phased"}, {"measure", "phased"}}, got)
+	require.Zero(t, polls, "a signal is waited for in one activity, not polled from the workflow")
 	require.Equal(t, result.Steps[2].FinishedAt, result.Steps[3].StartedAt, "the signal closes load as it opens measure")
 
 	// A record after a window belongs to it: the run's name tags the value.

@@ -150,23 +150,26 @@ func TestProjectionFailureSettlesPhases(t *testing.T) {
 	}
 }
 
-func TestPackStepProgressIgnoresPreviousStep(t *testing.T) {
+// A step's start names the expressions its progress is read by while it is
+// open; a step that names none shows none, and a note carrying a sample
+// (how runs once reported progress) is not the timeline's and moves nothing.
+func TestPackStepNamesItsProgress(t *testing.T) {
 	t.Parallel()
 
 	var st run.State
-	st.Apply(run.StatusRunning, note(1, "step.started", map[string]any{"key": "load", "expected_ms": 2000}))
-	st.Apply(run.StatusRunning, note(2, "run.progress", map[string]any{"step": "load", "ratio": 0.5, "activities": 2}))
+	st.Apply(run.StatusRunning, note(1, "step.started", map[string]any{
+		"key": "load", "expected_ms": 2000, "ratio": "max(share)", "activities": "count(acts)",
+	}))
 	load, ok := st.CurrentPackStep()
-	if !ok || load.Key != "load" || load.Ratio == nil || *load.Ratio != 0.5 || load.Activities == nil || *load.Activities != 2 {
-		t.Fatalf("load progress = %+v", load)
+	if !ok || load.Key != "load" || load.Ratio != "max(share)" || load.Activities != "count(acts)" {
+		t.Fatalf("load = %+v", load)
 	}
 
+	st.Apply(run.StatusRunning, note(2, "run.progress", map[string]any{"step": "load", "ratio": 0.5}))
 	st.Apply(run.StatusRunning, note(3, "step.started", map[string]any{"key": "measure"}))
-	st.Apply(run.StatusRunning, note(4, "run.progress", map[string]any{"step": "load", "ratio": 1}))
-	st.Apply(run.StatusRunning, note(5, "run.progress", map[string]any{"step": "measure", "ratio": 1.2}))
 	measure, ok := st.CurrentPackStep()
-	if !ok || measure.Key != "measure" || measure.Ratio != nil || measure.Activities != nil {
-		t.Fatalf("new step inherited a stale or invalid sample: %+v", measure)
+	if !ok || measure.Key != "measure" || measure.Ratio != "" || measure.Activities != "" {
+		t.Fatalf("the new step inherited another's sources: %+v", measure)
 	}
 }
 
@@ -197,26 +200,23 @@ func TestStandKeptTitle(t *testing.T) {
 
 // Windows of a run overlap: a background job's measure window stays open
 // while a host command's window opens and closes; the current step is the
-// window opened last among the open ones, and progress follows its name.
+// window opened last among the open ones, and keeps the sources it opened with.
 func TestCurrentPackStepAmongOverlappingWindows(t *testing.T) {
 	t.Parallel()
+
 	var st run.State
-	st.Apply(run.StatusRunning, note(1, "step.started", map[string]any{"key": "measure", "name": "vus64"}))
+	st.Apply(run.StatusRunning, note(1, "step.started", map[string]any{"key": "measure", "name": "vus64", "ratio": "share"}))
 	st.Apply(run.StatusRunning, note(2, "step.started", map[string]any{"key": "failover", "name": "kill"}))
 	current, ok := st.CurrentPackStep()
-	if !ok || current.Key != "failover" || current.Name != "kill" {
+	if !ok || current.Key != "failover" || current.Name != "kill" || current.Ratio != "" {
 		t.Fatalf("current while both open: %+v", current)
 	}
+
 	st.Apply(run.StatusRunning, note(3, "step.finished", map[string]any{
 		"key": "failover", "name": "kill", "started_at": time.Unix(2, 0).UTC(), "finished_at": time.Unix(3, 0).UTC(),
 	}))
-	st.Apply(run.StatusRunning, note(4, "run.progress", map[string]any{"step": "measure", "name": "vus64", "ratio": 0.5}))
 	current, ok = st.CurrentPackStep()
-	if !ok || current.Key != "measure" || current.Name != "vus64" || current.Ratio == nil || *current.Ratio != 0.5 {
+	if !ok || current.Key != "measure" || current.Name != "vus64" || current.Ratio != "share" {
 		t.Fatalf("current after the command ended: %+v", current)
-	}
-	st.Apply(run.StatusRunning, note(5, "run.progress", map[string]any{"step": "measure", "name": "other", "ratio": 0.9}))
-	if current, _ = st.CurrentPackStep(); *current.Ratio != 0.5 {
-		t.Fatalf("a sample of another window moved the current one: %+v", current)
 	}
 }

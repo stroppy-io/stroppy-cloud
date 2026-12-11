@@ -9,7 +9,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"slices"
 	"strings"
 	"time"
 
@@ -116,9 +115,9 @@ func NewService(runs Runs, logs Logs, metrics Metrics) *Service {
 // last window, "key/name" its named one.
 func stepWindow(steps []spec.StepWindow, segment string) (spec.StepWindow, bool) {
 	key, name, named := strings.Cut(segment, "/")
-	for _, step := range slices.Backward(steps) {
-		if step.Key == key && (!named || step.Name == name) {
-			return step, true
+	for i := len(steps) - 1; i >= 0; i-- {
+		if steps[i].Key == key && (!named || steps[i].Name == name) {
+			return steps[i], true
 		}
 	}
 

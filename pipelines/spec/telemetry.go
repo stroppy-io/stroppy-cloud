@@ -51,3 +51,11 @@ func ArtifactName(runID, file string) string {
 func ContainerEntity(runID, container string) string {
 	return "docker/" + ContainerName(runID, container)
 }
+
+// The labels every series of a run carries (OTEL_RESOURCE_ATTRIBUTES of its
+// containers): a query of the run, and of the console reading the run's
+// progress, selects by them.
+const (
+	LabelRunID  = "stroppy_run_id"
+	LabelTenant = "stroppy_tenant"
+)

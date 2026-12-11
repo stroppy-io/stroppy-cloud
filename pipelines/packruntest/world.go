@@ -23,6 +23,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"time"
 
 	dockerlib "github.com/graphene-ci/library/docker"
 	"github.com/graphene-ci/pipeline/pkg/id"
@@ -163,6 +164,56 @@ func installRegistry(sim *pipelinetest.World, world *World) {
 			return activities.MetricQueryResult{}, nil
 		},
 	)
+
+	// A wait on a metric asks the same Victoria in the test's time until the
+	// condition holds, as the activity does on a worker.
+	pipelinetest.Handle1(
+		sim, activities.NameMetricAwait,
+		func(ctx workflow.Context, req activities.MetricAwaitRequest) (activities.MetricAwaitResult, error) {
+			for {
+				value, found := metricOf(world, req.Query)
+
+				if found && req.Holds(value) {
+					if req.Hold > 0 && workflow.Sleep(ctx, req.Hold) != nil {
+						return activities.MetricAwaitResult{}, ctx.Err()
+					}
+
+					// The hold is the condition's all the way through.
+					if value, found = metricOf(world, req.Query); found && req.Holds(value) {
+						return activities.MetricAwaitResult{Value: value, Held: true}, nil
+					}
+				}
+
+				// No limit is set: the wait ends when its condition holds or
+				// its context does.
+				if req.Limit <= 0 {
+					if workflow.Sleep(ctx, awaitTick) != nil {
+						return activities.MetricAwaitResult{}, ctx.Err()
+					}
+
+					continue
+				}
+
+				if workflow.Sleep(ctx, req.Limit) != nil {
+					return activities.MetricAwaitResult{}, ctx.Err()
+				}
+
+				return activities.MetricAwaitResult{Value: value}, nil
+			}
+		},
+	)
+}
+
+// awaitTick is how often a simulated wait with no limit asks its Victoria.
+const awaitTick = time.Second
+
+// metricOf is what the world's Victoria answers a query now.
+func metricOf(world *World, query string) (float64, bool) {
+	if world.opts.Metric == nil {
+		return 0, false
+	}
+
+	return world.opts.Metric(query)
 }
 
 // installMachines answers what runs on a machine: programs, files, the

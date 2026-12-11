@@ -25,6 +25,7 @@ func Register(ctx pipeline.Context) {
 	ctx.RecordActivity(NameFileDigest, HostFS{}.Digest)
 	ctx.RecordActivity(NameFileWrite, HostFS{}.WriteFiles)
 	ctx.RecordActivity(NameMetricQuery, MetricQuery)
+	ctx.RecordActivity(NameMetricAwait, MetricAwait)
 	ctx.RecordActivity(NameHostStat, HostStat)
 	ctx.RecordActivity(NameMachineFacts, MachineFacts)
 	ctx.RecordActivity(NameCollector, Collector)

@@ -225,6 +225,7 @@ func (a *Application) httpHandler(verifier api.Verifier) (http.Handler, error) {
 		StandRuns: a.services.StandRuns,
 		LogsQL:    a.services.LogsQL,
 		Live:      a.services.Projector,
+		Progress:  a.services.Progress,
 		Schemas:   a.services.Schemas,
 		Public: api.PublicConfig{
 			AuthMode: mode.Mode, KratosPublicURL: mode.publicKratosURL(a.cfg.Auth.KratosPublicURL),

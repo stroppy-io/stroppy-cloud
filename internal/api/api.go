@@ -66,8 +66,11 @@ type Deps struct {
 	StandRuns *stands.Operations
 	// LogsQL validates LogsQL expressions for the editor's live checks;
 	// nil leaves every logs query unchecked (reported, never silent).
-	LogsQL    check.LogsQL
-	Live      LiveProjection
+	LogsQL check.LogsQL
+	Live   LiveProjection
+	// Progress is the live progress of a run's open package step, read from
+	// the metrics store; nil shows none.
+	Progress  StepProgress
 	Grafana   GrafanaConfig
 	Schemas   *schemas.Registry
 	Public    PublicConfig
@@ -93,6 +96,11 @@ type PipelinePush struct {
 // right now (run.Projector); nil reports every run as persisted.
 type LiveProjection interface {
 	Live(id uuid.UUID) bool
+}
+
+// StepProgress is the live progress of a run's open package step.
+type StepProgress interface {
+	Of(ctx context.Context, r *run.Run) run.StepLive
 }
 
 // Handler is the ogen Handler.

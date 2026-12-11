@@ -97,12 +97,6 @@ func (st *State) Apply(current Status, e RawEvent) Outcome {
 		return Outcome{}
 	}
 
-	if e.Kind == "note" && e.Subject == workflows.RunProgress {
-		st.applyPackProgress(e)
-
-		return Outcome{}
-	}
-
 	if m, ok := e.milestone(); ok {
 		return st.applyMilestone(e, m)
 	}
@@ -157,7 +151,6 @@ func (st *State) applyPackStep(event RawEvent) {
 		return s.Key == step.Key && s.StartedAt.Equal(step.StartedAt)
 	})
 	if i < 0 {
-		st.PackProgress = PackStepProgress{}
 		st.PackSteps = append(st.PackSteps, step)
 	} else if event.Subject == workflows.StepFinished {
 		st.PackSteps[i] = step

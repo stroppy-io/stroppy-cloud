@@ -2,26 +2,12 @@ package packrun
 
 import (
 	"testing"
-	"time"
 
 	"github.com/stretchr/testify/require"
 
 	"github.com/stroppy-io/stroppy-cloud/pipelines/packruntest"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/spec"
 )
-
-func TestAlertHoldNeedsAContinuousViolation(t *testing.T) {
-	t.Parallel()
-
-	start := time.Unix(100, 0)
-	var hold alertHold
-	require.False(t, hold.observe(start, true, 3*time.Second))
-	require.False(t, hold.observe(start.Add(2*time.Second), true, 3*time.Second))
-	require.False(t, hold.observe(start.Add(3*time.Second), false, 3*time.Second))
-	require.False(t, hold.observe(start.Add(4*time.Second), true, 3*time.Second))
-	require.True(t, hold.observe(start.Add(7*time.Second), true, 3*time.Second))
-	require.False(t, hold.observe(start.Add(8*time.Second), true, 3*time.Second))
-}
 
 func TestSimulatedPackageAlertFailsTheWorkload(t *testing.T) {
 	t.Parallel()

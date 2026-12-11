@@ -75,6 +75,15 @@ func (snap *snapshot) resultRows(measures map[string]abi.MeasureM) ([]ResultRow,
 	return rows, nil
 }
 
+// windowOf is a result's step window on the timeline: what happened and
+// when, without the expressions the console reads a live step's progress by.
+func windowOf(step spec.StepWindow) StepWindow {
+	return StepWindow{
+		Key: step.Key, Name: step.Name, StartedAt: step.StartedAt, FinishedAt: step.FinishedAt,
+		ExpectedMS: step.ExpectedMS, TimedOut: step.TimedOut,
+	}
+}
+
 // StepWindow uses an absent end for an open step.
 type StepWindow struct {
 	Key        string    `json:"key"`
@@ -170,8 +179,8 @@ func timelineOf(result *spec.PackResult, test *abi.TestManifest, phases []run.Ph
 	page := TimelinePage{
 		Steps: make([]StepWindow, 0, len(result.Steps)), Phases: phaseWindows(phases), Alerts: result.Alerts,
 	}
-	for _, step := range result.Steps {
-		page.Steps = append(page.Steps, StepWindow(step))
+	for i := range result.Steps {
+		page.Steps = append(page.Steps, windowOf(result.Steps[i]))
 	}
 
 	if failure := result.Failure; failure != nil {

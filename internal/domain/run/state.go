@@ -16,12 +16,11 @@ the WebSocket pushes it on every change.
 
 // State is the runtime projection.
 type State struct {
-	Phases       []PhaseState              `json:"phases"`
-	Machines     map[string]MachineState   `json:"machines,omitempty"`
-	Containers   map[string]ContainerState `json:"containers,omitempty"`
-	PackSteps    []spec.StepWindow         `json:"pack_steps,omitempty"`
-	PackProgress PackStepProgress          `json:"pack_progress,omitzero"`
-	PackAlerts   []spec.AlertHit           `json:"pack_alerts,omitempty"`
+	Phases     []PhaseState              `json:"phases"`
+	Machines   map[string]MachineState   `json:"machines,omitempty"`
+	Containers map[string]ContainerState `json:"containers,omitempty"`
+	PackSteps  []spec.StepWindow         `json:"pack_steps,omitempty"`
+	PackAlerts []spec.AlertHit           `json:"pack_alerts,omitempty"`
 	// Connectivity is the latest connectivity check of the machines.
 	Connectivity *ConnectivityState `json:"connectivity,omitempty"`
 	Pending      *PendingActivity   `json:"pending,omitempty"`

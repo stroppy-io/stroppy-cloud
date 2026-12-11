@@ -97,7 +97,8 @@ func (w *windows) enter(thread *starlark.Thread, ctx pipeline.Context, phase int
 	w.leave(ctx)
 
 	step, expected := w.phases[phase].Step, w.expected[phase]
-	index, window := w.run.st.openWindow(step.Key(), w.name, expected)
+	ratio, activities := w.run.progressOf(step)
+	index, window := w.run.st.openWindow(step.Key(), w.name, expected, ratio, activities)
 	w.current, w.phase = index, phase
 
 	events.Emit(ctx, StepStarted, stepPayload(window))
@@ -106,7 +107,6 @@ func (w *windows) enter(thread *starlark.Thread, ctx pipeline.Context, phase int
 	w.stop = cancel
 
 	w.run.armLimit(tctx, thread, index, step.Key(), expected, w.stopAction)
-	w.run.armProgress(tctx, step, window)
 }
 
 // leave closes the open window, if any.
@@ -172,7 +172,9 @@ func (w *windows) armTimeout(thread *starlark.Thread, ctx pipeline.Context, time
 	})
 }
 
-// watchSignals opens every next phase when its source turns positive.
+// watchSignals opens every next phase when its source turns positive. The
+// wait is one activity that asks Victoria itself: a signal that is long in
+// coming costs the run's history nothing while it waits.
 func (w *windows) watchSignals(thread *starlark.Thread, ctx pipeline.Context) {
 	wctx, cancel := workflow.WithCancel(ctx.Context)
 	w.watch = cancel
@@ -180,20 +182,32 @@ func (w *windows) watchSignals(thread *starlark.Thread, ctx pipeline.Context) {
 	workflow.Go(wctx, func(gctx workflow.Context) {
 		inner := pipeline.Context{Context: gctx}
 
-		for next := 1; next < len(w.phases); {
-			if workflow.Sleep(gctx, untilInterval) != nil {
+		for next := 1; next < len(w.phases); next++ {
+			// A signal is positive above zero.
+			if _, arrived := w.run.awaitMetric(gctx, sourceOf(w.phases[next].When), threshold(0), nil, 0, 0); !arrived {
 				return
 			}
 
-			value, found := w.run.metric(gctx, sourceOf(w.phases[next].When))
-			if !found || value <= 0 {
-				continue
-			}
-
 			w.enter(thread, inner, next)
-			next++
 		}
 	})
+}
+
+// progressOf is a step's progress as Victoria tells it: the expression whose
+// value is the step's share of work and the one counting its activities.
+// The server reads them while the step is open; a run without Victoria has
+// none to read.
+func (r *run) progressOf(step *builtins.Object) (string, string) {
+	if r.metrics == "" {
+		return "", ""
+	}
+
+	declared, ok := builtins.AsPayload[*abi.Step](step)
+	if !ok || declared.Progress == nil {
+		return "", ""
+	}
+
+	return sourceOf(declared.Progress.Ratio), sourceOf(declared.Progress.Activities)
 }
 
 // expectedOf is a step's planned duration: a duration, or a function of
@@ -265,44 +279,12 @@ func (r *run) deadline() time.Time {
 	return earliest
 }
 
-// armProgress polls a window's share and activities from Victoria while
-// it is open; a step without progress, or a run without Victoria, has none.
-func (r *run) armProgress(ctx workflow.Context, step *builtins.Object, window spec.StepWindow) {
-	declared, ok := builtins.AsPayload[*abi.Step](step)
-	if !ok || declared.Progress == nil || r.metrics == "" {
-		return
-	}
-
-	ratio, activityQuery := sourceOf(declared.Progress.Ratio), sourceOf(declared.Progress.Activities)
-	if ratio == "" && activityQuery == "" {
-		return
-	}
-
-	workflow.Go(ctx, func(gctx workflow.Context) {
-		for {
-			if workflow.Sleep(gctx, r.in.Limits.ProgressInterval()) != nil {
-				return
-			}
-
-			progress := map[string]any{wordStep: window.Key, wordName: window.Name}
-
-			if value, found := r.metric(gctx, ratio); found {
-				progress["ratio"] = value
-			}
-
-			if value, found := r.metric(gctx, activityQuery); found {
-				progress["activities"] = value
-			}
-
-			events.Emit(pipeline.Context{Context: gctx}, RunProgress, events.Payload(progress))
-		}
-	})
-}
-
 // closeWindows ends every window still open at the end of run().
 func (r *run) closeWindows(ctx pipeline.Context) {
-	for _, closed := range r.st.closeAll() {
-		events.Emit(ctx, StepFinished, stepPayload(closed))
+	closed := r.st.closeAll()
+
+	for i := range closed {
+		events.Emit(ctx, StepFinished, stepPayload(closed[i]))
 	}
 
 	r.deadlines = map[int]time.Time{}

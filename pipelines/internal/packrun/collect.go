@@ -38,17 +38,19 @@ func aggregateQuery(aggregate, expr string, gap time.Duration) string {
 // collectMeasures computes every measure's result over each finished
 // window of its step: a step that ran several times has a result per run.
 func (r *run) collectMeasures(ctx pipeline.Context) error {
-	for _, step := range r.st.result().Steps {
-		if step.TimedOut || !step.FinishedAt.After(step.StartedAt) {
+	steps := r.st.result().Steps
+
+	for i := range steps {
+		if steps[i].TimedOut || !steps[i].FinishedAt.After(steps[i].StartedAt) {
 			continue
 		}
 
 		for _, measure := range r.loaded.test.Test.Measures {
-			if measure.Result == nil || measure.Result.Over == nil || measure.Result.Over.Key != step.Key {
+			if measure.Result == nil || measure.Result.Over == nil || measure.Result.Over.Key != steps[i].Key {
 				continue
 			}
 
-			if err := r.collectMeasure(ctx, measure, step); err != nil {
+			if err := r.collectMeasure(ctx, measure, steps[i]); err != nil {
 				return err
 			}
 		}

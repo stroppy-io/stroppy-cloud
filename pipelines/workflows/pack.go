@@ -31,7 +31,6 @@ const (
 const (
 	StepStarted       = packrun.StepStarted
 	StepFinished      = packrun.StepFinished
-	RunProgress       = packrun.RunProgress
 	MeasureRecorded   = packrun.MeasureRecorded
 	FileSaved         = packrun.FileSaved
 	RunFailed         = packrun.RunFailed

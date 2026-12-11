@@ -203,6 +203,14 @@ last run of each measure.
 as `{step, name}` in the order they opened; a measure whose result is
 over a step no action opened fails the test.
 
+A step's `progress` names two expressions: the one whose value is the
+step's share of work (from 0 to 1) and the one counting its finished
+activities. The window's start carries them, and the console reads them
+from the metrics store while the step is open, at most once in every
+`progress_interval`. The run's own workflow reports no progress: a step
+that runs for hours adds nothing to the run's history while it runs
+(below, under The interpreter).
+
 ## The launch form
 
 `input.*` builds the launch form as a schemapb schema; the web console
@@ -655,12 +663,14 @@ Settings of a pack run (`STROPPY_INFRA_PACKS_RUN_*`): `run_timeout` (24h)
 bounds a whole run; `step_timeout_factor` (1.5) and `step_timeout_slack`
 (10m) bound a step from its expected duration — limit = expected × factor +
 slack, a step without an expected duration is bounded by the run alone;
-`progress_interval` (5s) is how often a running step's progress is read;
+`progress_interval` (5s) is how often the console reads a live step's
+progress and how often a wait on a metric asks the store;
 `max_records` (100000) caps the
 measurement rows; `max_machines` (8) caps a stand; `metrics_url` (empty)
-is the VictoriaMetrics or Prometheus HTTP API the run's worker asks: the
-metric conditions of `wait.until`, every window a metric opens (`at`) and
-the step's progress read it. With none a metric condition fails the run
+is the VictoriaMetrics or Prometheus HTTP API that answers the run's
+metric conditions: `wait.until` and every window a metric opens (`at`)
+ask it, and the console reads a live step's progress from it. With none
+a metric condition fails the run
 with the `metrics_unavailable` cause; a window a metric opens fails the
 same way as its step opens, instead of asking an empty address until the
 step's limit. The address is the store as the worker reaches it: on a
@@ -1157,7 +1167,8 @@ name — the door refuses with `stand_rename_refused`; labels change freely.
 
 `ctx.record` supplies explicit values. On success, collect additionally
 queries declared measure aggregates over the closed step's time window.
-`alert` polls the worst reported value. A threshold must remain violated
+An `alert` waits for the worst reported value to break its threshold, in
+one activity that asks the store itself. A threshold must remain violated
 for its `hold` window; missing samples reset the window. A warning appears
 in the timeline, and `level="fail"` stops the workload with the alert key.
 Every MetricsQL selector is restricted to the current run before the
@@ -1434,6 +1445,17 @@ that cause. A run that is being cancelled and a suite cell are never taken
 back. The projection stores `spec.PackResult` unchanged, even
 when it is partial after a failure. `GET /runs/{id}` and the run list
 identify package runs by `pack.test` and `pack.closure_sha256`.
+
+**The run's history.** A run is one workflow of the engine, and the engine
+closes a workflow at 51,200 events or 50 MB of history, without the run's
+cleanup: the machines of such a run stay until the run is deleted. So
+nothing in the run's workflow repeats with time. A window a metric opens,
+`ctx.wait.until` and every `alert` wait in one activity
+(`stroppy.metric.await`) that asks the metrics store itself and answers
+when its condition holds; the console reads a step's progress from the
+store. What the history holds is what changed: a step opened or closed, a
+measure recorded, a file saved, a call made on a machine. A step that runs
+for a day costs the history nothing while it runs.
 
 **Phases.** Provisioning fetches the closure (`stroppy.pack.closure`: the
 registry door with the run's token; the digest and every file's hash are

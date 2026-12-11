@@ -300,6 +300,13 @@ type StepWindow struct {
 	// ExpectedMS is the planned duration; zero when none.
 	ExpectedMS int64 `json:"expected_ms,omitempty"`
 	TimedOut   bool  `json:"timed_out,omitempty"`
+	// Ratio and Activities are the Victoria expressions whose value is the
+	// step's share of work (0 to 1) and its count of finished activities
+	// while it is open; empty when the step shows no progress. The server
+	// reads them for a live step: the run's workflow does not report progress
+	// itself, so a long step costs its run's history nothing.
+	Ratio      string `json:"ratio,omitempty"`
+	Activities string `json:"activities,omitempty"`
 }
 
 // Row is one recorded value of a measure.

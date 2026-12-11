@@ -74,12 +74,13 @@ func summaryOf(summary run.Summary) oas.RunSummary {
 	return out
 }
 
-// runSummaryOf adds what is derived from the live run to its stored summary.
-func runSummaryOf(live *run.Run) oas.RunSummary {
+// runSummaryOf adds what is derived from the live run to its stored summary;
+// sample is the live sample of its open step, read from the metrics store.
+func runSummaryOf(live *run.Run, sample run.StepLive) oas.RunSummary {
 	out := summaryOf(live.Summary)
 	if live.Snapshot.Pack != nil {
 		out.PackAlertCount = oas.NewOptInt(len(live.State.PackAlerts))
-		out.PackStep = currentPackStep(live)
+		out.PackStep = currentPackStep(live, sample)
 	}
 
 	finishSummary(&out, live)
@@ -88,8 +89,9 @@ func runSummaryOf(live *run.Run) oas.RunSummary {
 }
 
 // currentPackStep is the step a live package run is in, with how long it
-// has run, how far it is and how busy; none once the run is over.
-func currentPackStep(r *run.Run) oas.OptRunSummaryPackStep {
+// has run, how far it is and how busy (the last sample read from the metrics
+// store); none once the run is over.
+func currentPackStep(r *run.Run, sample run.StepLive) oas.OptRunSummaryPackStep {
 	step, ok := r.State.CurrentPackStep()
 	if !ok || r.Status.Terminal() {
 		return oas.OptRunSummaryPackStep{}
@@ -104,12 +106,12 @@ func currentPackStep(r *run.Run) oas.OptRunSummaryPackStep {
 		current.ExpectedMs = oas.NewOptInt64(step.ExpectedMS)
 	}
 
-	if step.Ratio != nil {
-		current.Ratio = oas.NewOptFloat64(*step.Ratio)
+	if sample.Ratio != nil {
+		current.Ratio = oas.NewOptFloat64(*sample.Ratio)
 	}
 
-	if step.Activities != nil {
-		current.Activities = oas.NewOptFloat64(*step.Activities)
+	if sample.Activities != nil {
+		current.Activities = oas.NewOptFloat64(*sample.Activities)
 	}
 
 	return oas.NewOptRunSummaryPackStep(current)
@@ -131,7 +133,8 @@ func (h *Handler) runOf(ctx context.Context, source *run.Run, favorite *bool) *o
 		Rating:   oas.RatingFlags{Tenant: oas.NewOptBool(source.RatingTenant), Global: oas.NewOptBool(source.RatingGlobal)},
 		Labels:   oas.NewOptRunLabels(oas.RunLabels(tagsOf(source.Labels))), CreatedAt: source.CreatedAt,
 		StartedAt: optTime(source.StartedAt), FinishedAt: optTime(source.FinishedAt),
-		Summary: oas.NewOptRunSummary(runSummaryOf(source)), Shares: h.sharesOf(ctx, share.KindRun, source.ID),
+		Summary: oas.NewOptRunSummary(runSummaryOf(source, h.stepProgress(ctx, source))),
+		Shares:  h.sharesOf(ctx, share.KindRun, source.ID),
 		Graphene: oas.NewOptRunGraphene(oas.RunGraphene{
 			RunRef: oas.NewOptString(source.GrapheneRef()), Namespace: oas.NewOptString(source.GrapheneNamespace),
 		}),
@@ -141,6 +144,16 @@ func (h *Handler) runOf(ctx context.Context, source *run.Run, favorite *bool) *o
 	attachRest(out, source, favorite)
 
 	return out
+}
+
+// stepProgress is the open step's last sample; a console without a metrics
+// store has none.
+func (h *Handler) stepProgress(ctx context.Context, r *run.Run) run.StepLive {
+	if h.deps.Progress == nil {
+		return run.StepLive{}
+	}
+
+	return h.deps.Progress.Of(ctx, r)
 }
 
 // attachPack sets what a package run or a stand operation adds to a run.

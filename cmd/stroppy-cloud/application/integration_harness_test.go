@@ -166,6 +166,7 @@ func e2eServerOn(t *testing.T, opts e2eOptions, database *postgres.Client) *e2e 
 		// A pack run's limits and machine defaults: the settings' own defaults,
 		// spelled out because the harness builds its config without the loader.
 		Run: PackRunConfig{
+			MetricsURL: victoriaMetricsURL,
 			RunTimeout: 24 * time.Hour, StepTimeoutFactor: 1.5, StepTimeoutSlack: 10 * time.Minute,
 			ProgressInterval: 5 * time.Second, MaxRecords: 100000, MaxMachines: 8,
 			TokenGrace: time.Hour,

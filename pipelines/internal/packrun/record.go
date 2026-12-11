@@ -15,7 +15,6 @@ import (
 const (
 	StepStarted       = "step.started"
 	StepFinished      = "step.finished"
-	RunProgress       = "run.progress"
 	MeasureRecorded   = "measure.recorded"
 	FileSaved         = "file.saved"
 	RunFailed         = "run.failed"
@@ -52,12 +51,18 @@ func newState(now func() time.Time, maxRows int) *state {
 }
 
 // openWindow opens a window of a step; windows of one step may follow or
-// overlap each other. It returns the window's index.
-func (s *state) openWindow(key, name string, expected time.Duration) (int, spec.StepWindow) {
+// overlap each other. ratio and activities are the expressions the server
+// reads the open step's progress by. It returns the window's index.
+func (s *state) openWindow(
+	key, name string, expected time.Duration, ratio, activities string,
+) (int, spec.StepWindow) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	window := spec.StepWindow{Key: key, Name: name, StartedAt: s.now(), ExpectedMS: expected.Milliseconds()}
+	window := spec.StepWindow{
+		Key: key, Name: name, StartedAt: s.now(), ExpectedMS: expected.Milliseconds(),
+		Ratio: ratio, Activities: activities,
+	}
 	s.steps = append(s.steps, window)
 	s.open = append(s.open, len(s.steps)-1)
 	s.last = len(s.steps) - 1
@@ -208,10 +213,12 @@ func (s *state) result() spec.PackResult {
 	return spec.PackResult{Steps: steps, Rows: rows, Files: files, Alerts: append([]spec.AlertHit(nil), s.alerts...)}
 }
 
-// stepPayload is a step milestone's payload: the step's window.
+// stepPayload is a step milestone's payload: the step's window, with the
+// expressions the server reads its progress by while it is open.
 func stepPayload(window spec.StepWindow) events.Payload {
 	return events.Payload{
 		wordKey: window.Key, wordName: window.Name, "expected_ms": window.ExpectedMS, "timed_out": window.TimedOut,
 		"started_at": window.StartedAt, "finished_at": window.FinishedAt,
+		"ratio": window.Ratio, "activities": window.Activities,
 	}
 }

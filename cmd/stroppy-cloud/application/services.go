@@ -41,6 +41,7 @@ import (
 	"github.com/stroppy-io/stroppy-cloud/internal/infrastructure/executor"
 	"github.com/stroppy-io/stroppy-cloud/internal/infrastructure/graphene"
 	"github.com/stroppy-io/stroppy-cloud/internal/infrastructure/mail"
+	runmetrics "github.com/stroppy-io/stroppy-cloud/internal/infrastructure/metrics"
 	"github.com/stroppy-io/stroppy-cloud/internal/infrastructure/pipelines"
 	"github.com/stroppy-io/stroppy-cloud/internal/infrastructure/postgres"
 	"github.com/stroppy-io/stroppy-cloud/internal/infrastructure/postgres/repositories"
@@ -70,6 +71,8 @@ type Services struct {
 	Schemas   *schemas.Registry
 	Runs      *run.Service
 	Projector *run.Projector
+	// Progress reads a live package step's progress from the metrics store.
+	Progress  *run.Progress
 	Schedules *schedule.Service
 	Shares    *share.Service
 	Compare   *compare.Service
@@ -190,15 +193,18 @@ func buildServices(ctx context.Context, cfg *Config, infra *Infra, manager *xshu
 	scheduleTargets := scheduleLauncher{packs: packLibrary}
 	schedules := schedule.NewService(repositories.NewScheduleRepo(db), tenants, scheduleTargets, auditSvc, log)
 	return &Services{
-		Profiles:    profile.NewService(repositories.NewProfileRepo(db)),
-		Tenants:     tenants,
-		Tokens:      tokens,
-		Audit:       auditSvc,
-		Settings:    settingsSvc,
-		Providers:   providers,
-		Webhooks:    webhooks,
-		Runs:        runs,
-		Projector:   projector,
+		Profiles:  profile.NewService(repositories.NewProfileRepo(db)),
+		Tenants:   tenants,
+		Tokens:    tokens,
+		Audit:     auditSvc,
+		Settings:  settingsSvc,
+		Providers: providers,
+		Webhooks:  webhooks,
+		Runs:      runs,
+		Projector: projector,
+		Progress: run.NewProgress(
+			runmetrics.NewVictoria(), cfg.Infra.Packs.Run.MetricsURL, cfg.Infra.Packs.Run.ProgressInterval, time.Now,
+		),
 		Schedules:   schedules,
 		Shares:      shares,
 		Compare:     cmp,

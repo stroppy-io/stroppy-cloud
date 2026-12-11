@@ -37,8 +37,8 @@ func RegistrySecret(runID string) string { return registryPrefix + runID }
 
 // The identity labels on every series of a run.
 const (
-	labelRun    = "stroppy_run_id"
-	labelTenant = "stroppy_tenant"
+	labelRun    = spec.LabelRunID
+	labelTenant = spec.LabelTenant
 )
 
 // Config is what every pack run is prepared with.
