@@ -1,8 +1,8 @@
 {
-  "version": "0.8.0",
+  "version": "0.9.0",
   "hash": "sha256 (JSON canonicalized)",
   "files": {
-    "openapi/openapi.yaml": "4b3db1d35399238eb8efb19bc5fa6e283d83cf9cffb5d79153dc36d7e30078a0",
+    "openapi/openapi.yaml": "2c32eb179b528a9df45e657025269f061e338dc9eab6cbfb266134ee16a793a1",
     "pipelines/go.mod": "21ff7e2c9ad2135003bfa26bd6844dff3b3663408c8eca542c4d2a1b7ac6a4ff",
     "pipelines/live/tests/platform/contracts/test-patch.json": "89fd06898e933f3d542628e9923fbad950bafd4fb1bb893655a67167801415e0",
     "pipelines/schemas/testdata/provider.aws.credentials@1.json": "d1d0664b8badcacebabe02de47320de1fce6e62c1f7448d74ba4cb5435320604",
@@ -16,7 +16,7 @@
     "pipelines/schemas/testdata/spec.result.provider_verify@1.json": "b863664cea12e210294d1dd28c0032a49e23e343957fdb58df9dba0832e5853e",
     "pipelines/schemas/testdata/spec.result.quotas@1.json": "bb11c02cddd86c933d996a949f4b092fd73b586476edfef594679e151a0fb761",
     "pipelines/schemas/testdata/tenant.webhook@1.json": "b913980a590f2009c8470f769805fb36cf91a45893e0fd57024e87d50ce65d52",
-    "pipelines/spec/contract_version.go": "fa3018f3074dbc46efba90c034168ef138e874b5ad9786dcf600ad31b8f4a92e",
+    "pipelines/spec/contract_version.go": "1fa58137c767bb1405b8c70a1ea2e5714b6229bc3f5b53cd3a4c2128b2f7abed",
     "pipelines/spec/pack.go": "7dcedd62207b83a7c97a05abfe37903f31cec41430459d862fa61454c3c2d7ff",
     "pipelines/spec/provider_config.go": "83b2c0b23696c1ea2e87c919450b14ea28b78e35bfb01c390e7e60c66f205258",
     "pipelines/spec/spec.go": "2b02760f0b19ae77a1a21a14a6aa43875b9a9659d7557f22ed1cfa75cf5f2665",
