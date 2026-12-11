@@ -77,6 +77,15 @@ describe('the window of every run', () => {
     ).toEqual({ start: '2026-12-07T00:00:00Z', end: '2026-12-07T00:02:00Z' })
     expect(mergedWindow([undefined])).toBeUndefined()
   })
+
+  it('orders the ends as the instants they name, not as texts', () => {
+    expect(
+      mergedWindow([
+        { start: '2026-12-07T00:00:00Z', end: '2026-12-07T00:02:00Z' },
+        { start: '2026-12-07T01:00:00+03:00', end: '2026-12-07T05:30:00+03:00' },
+      ])
+    ).toEqual({ start: '2026-12-07T01:00:00+03:00', end: '2026-12-07T05:30:00+03:00' })
+  })
 })
 
 describe('a difference from the baseline', () => {

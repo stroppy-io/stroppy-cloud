@@ -83,17 +83,20 @@ export interface Window {
   end: string
 }
 
-// The window that covers every run; nothing when none has one.
+// The window that covers every run; nothing when none has one. The ends are
+// RFC 3339 texts and are compared as the instants they name: two runs may
+// write one instant with different offsets.
 export function mergedWindow(windows: readonly (Window | undefined)[]): Window | undefined {
   const [first, ...rest] = windows.filter((window): window is Window => window !== undefined)
   if (!first) return undefined
 
   const start = rest.reduce(
-    (earliest, window) => (window.start < earliest ? window.start : earliest),
+    (earliest, window) =>
+      Date.parse(window.start) < Date.parse(earliest) ? window.start : earliest,
     first.start
   )
   const end = rest.reduce(
-    (latest, window) => (window.end > latest ? window.end : latest),
+    (latest, window) => (Date.parse(window.end) > Date.parse(latest) ? window.end : latest),
     first.end
   )
 
