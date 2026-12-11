@@ -1,9 +1,11 @@
 {
-  "$schema": "https://biomejs.dev/schemas/2.4.16/schema.json",
+  "$schema": "https://biomejs.dev/schemas/2.6.10/schema.json",
   "files": {
     "includes": [
       "src/**",
       "vite.config.ts",
+      // JetBrains New UI artwork copied as it ships (ide/icons/NOTICE.md) and loaded as image URLs: not source.
+      "!src/components/packs/ide/icons",
       "!src/routeTree.gen.ts",
       "!src/api/schema.d.ts",
       "!src/api/enums.ts",
@@ -27,7 +29,7 @@
   "linter": {
     "enabled": true,
     "rules": {
-      "recommended": true,
+      "preset": "recommended",
       "suspicious": {
         "noExplicitAny": "error",
         "noArrayIndexKey": "off"

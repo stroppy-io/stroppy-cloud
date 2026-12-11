@@ -22,12 +22,11 @@ it('leaves implicit bounds to the server and keeps bounds the viewer selected', 
   })
 })
 
-it.each([
-  {},
-  { wrap: false, tail: true },
-  { wrap: 'not a flag', tail: 'not a flag' },
-])('uses the default view when there is no supported override: %j', (url) => {
-  const parsed = runLogsSearchSchema.parse(url)
-  expect(parsed.wrap).toBeUndefined()
-  expect(parsed.tail).toBeUndefined()
-})
+it.each([{}, { wrap: false, tail: true }, { wrap: 'not a flag', tail: 'not a flag' }])(
+  'uses the default view when there is no supported override: %j',
+  (url) => {
+    const parsed = runLogsSearchSchema.parse(url)
+    expect(parsed.wrap).toBeUndefined()
+    expect(parsed.tail).toBeUndefined()
+  }
+)

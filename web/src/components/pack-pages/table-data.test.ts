@@ -29,16 +29,14 @@ describe('pack table', () => {
     expect(data.fields.map((f) => f.name)).toEqual(['absent'])
     expect(data.fields[0].values).toEqual([null, null])
   })
-  it.each([
-    undefined,
-    {},
-    { columns: [] },
-    { sort: 'absent' },
-  ])('preserves all source fields without a projection: %j', (params) => {
-    expect(tableData(frame, params, theme).fields.map((f) => f.values)).toEqual(
-      frame.fields.map((f) => f.values)
-    )
-  })
+  it.each([undefined, {}, { columns: [] }, { sort: 'absent' }])(
+    'preserves all source fields without a projection: %j',
+    (params) => {
+      expect(tableData(frame, params, theme).fields.map((f) => f.values)).toEqual(
+        frame.fields.map((f) => f.values)
+      )
+    }
+  )
   it('supplies a display processor for raw and absent fields without modifying the source', () => {
     const data = tableData(frame, { columns: ['absent', 'outcome'] }, theme)
     expect(data.fields[0].display?.(null).text).toBe('—')

@@ -49,9 +49,12 @@ describe('sources for one page batch', () => {
     [undefined, [latency, throughput]],
     [{ 'results/1': 'details' }, [latency, throughput, checks]],
     [{ 'results/1': 'removed' }, [latency, throughput]],
-  ] as const)('collects only visible tabs, all kv entries and no duplicate labels: %j', (tabs, expected) => {
-    expect(pageSources(page, 'results', tabs)).toEqual(expected)
-  })
+  ] as const)(
+    'collects only visible tabs, all kv entries and no duplicate labels: %j',
+    (tabs, expected) => {
+      expect(pageSources(page, 'results', tabs)).toEqual(expected)
+    }
+  )
 
   it('keeps series, scalar values, filters, grouping and file paths distinct', () => {
     const sources = [

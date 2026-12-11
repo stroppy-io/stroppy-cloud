@@ -94,13 +94,12 @@ describe('mixed package rows', () => {
     expect([...packRowCells(grid)]).toEqual([['result', grid]])
   })
 
-  it.each([
-    undefined,
-    { kind: 'row' },
-    { kind: 'grid', children: [] },
-  ])('does not invent a column for an empty row: %j', (widget) => {
-    expect(packRowColumns([packRowCells(widget)])).toEqual([])
-  })
+  it.each([undefined, { kind: 'row' }, { kind: 'grid', children: [] }])(
+    'does not invent a column for an empty row: %j',
+    (widget) => {
+      expect(packRowColumns([packRowCells(widget)])).toEqual([])
+    }
+  )
 })
 
 describe('dashboard tile declarations', () => {

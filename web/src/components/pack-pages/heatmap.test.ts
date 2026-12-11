@@ -86,7 +86,8 @@ describe('time bucket heatmap', () => {
     [[0, 10, 0, Infinity, 1]],
     [[0, 10, 0, 1, -1]],
   ] satisfies Row[][])('rejects invalid or ambiguous cell geometry: %j', (...rows) =>
-    expect(heatmaps([frame(rows)], 0, 20)).toBeUndefined())
+    expect(heatmaps([frame(rows)], 0, 20)).toBeUndefined()
+  )
   it('does not infer bounds or convert cumulative samples into cell counts', () => {
     const f = frame([[0, 10, 0, 1, 1]])
     expect(heatmaps([{ ...f, fields: f.fields.slice(1) }], 0, 20)).toBeUndefined()

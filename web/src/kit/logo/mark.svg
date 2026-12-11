@@ -2,6 +2,7 @@
      (secondary text, so the orange carries the mark and a name beside it reads
      brighter); without the kit variables it falls back to the text colour. -->
 <svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <title>Stroppy</title>
   <g fill="var(--st-mark, #f16a39)">
     <path d="M32 24.5 42 29.5 36 29 30.5 26.5Z"/>
     <path d="M44 18 48.5 18.5 50 27 46.8 23Z"/>

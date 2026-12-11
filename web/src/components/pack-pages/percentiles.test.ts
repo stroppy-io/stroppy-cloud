@@ -57,16 +57,12 @@ describe('percentile bands', () => {
     expect(f.fields[2].values).toEqual([4, null, null])
     expect(f.fields[2].config.custom.spanNulls).toBe(false)
   })
-  it.each([
-    '',
-    ' ',
-    '-0.1',
-    '50',
-    'p95',
-    '0.95suffix',
-  ])('refuses an unlabelled or invalid rank: %j', (rank) => {
-    expect(percentileBands([sample(rank)])).toBeUndefined()
-  })
+  it.each(['', ' ', '-0.1', '50', 'p95', '0.95suffix'])(
+    'refuses an unlabelled or invalid rank: %j',
+    (rank) => {
+      expect(percentileBands([sample(rank)])).toBeUndefined()
+    }
+  )
   it('refuses two answers for the same rank and group', () =>
     expect(percentileBands([sample('0.5'), sample('0.50')])).toBeUndefined())
   it.each([

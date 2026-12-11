@@ -111,5 +111,5 @@ export function useStepDeck(
 
 function fromHash(hashes?: readonly string[]) {
   const i = hashes?.indexOf(window.location.hash.replace(/^#/, '')) ?? -1
-  return i < 0 ? 0 : i
+  return Math.max(i, 0)
 }

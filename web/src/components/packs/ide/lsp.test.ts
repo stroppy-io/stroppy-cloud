@@ -25,7 +25,7 @@ class FakeSocket {
 // instance; the test fires its events through the getter.
 function stubSocket(): () => FakeSocket {
   let last: FakeSocket | undefined
-  vi.stubGlobal('WebSocket', function Socket(url: string, protocols: string[]) {
+  vi.stubGlobal('WebSocket', function socket(url: string, protocols: string[]) {
     last = new FakeSocket(url, protocols)
     return last
   })

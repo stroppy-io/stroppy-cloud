@@ -64,7 +64,9 @@
   color: var(--st-primary-text);
   text-decoration: none;
 }
-.st-doc a:hover {
+/* :where keeps the hover at the specificity of the link itself: a later
+   link of a nav or a button still sets its own look. */
+.st-doc a:where(:hover) {
   text-decoration: underline;
 }
 
@@ -284,7 +286,9 @@
 .st-doc :is(aside, .st-callout)[data-tone="muted"] {
   --st-tone: var(--st-muted);
 }
-.st-doc :is(aside, .st-callout) > strong:first-child {
+/* :where on the container: the title is styled like any later, more
+   specific element of the document (a stat's number), not above it. */
+.st-doc :where(aside, .st-callout) > strong:first-child {
   display: block;
   margin-bottom: calc(var(--st-space) / 2);
   color: var(--st-tone);

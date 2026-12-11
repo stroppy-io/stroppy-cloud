@@ -49,6 +49,41 @@
         color: var(--st-text);
         text-decoration: none;
       }
+      /* The theme switch is buttons: they act, they do not navigate. */
+      .theme {
+        display: flex;
+        gap: calc(var(--st-space) / 2);
+        min-width: 0;
+        margin: 0;
+        padding: 0;
+        border: 0;
+      }
+      /* Read by assistive technology, not drawn. */
+      .hidden {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+      }
+      .theme button {
+        padding: calc(var(--st-space) / 2) calc(var(--st-space) * 1.25);
+        border: 1px solid var(--st-line);
+        border-radius: var(--st-radius-pill);
+        background: none;
+        color: var(--st-muted);
+        font: inherit;
+        font-size: var(--st-font-size-sm);
+        cursor: pointer;
+      }
+      .theme button:hover {
+        color: var(--st-text);
+      }
+      .theme button[aria-pressed] {
+        border-color: var(--st-primary);
+        color: var(--st-primary-text);
+      }
       .bar {
         position: sticky;
         top: 0;
@@ -133,15 +168,16 @@
       <strong>Stroppy UI kit</strong>
       <small id="version"></small>
       <span class="grow"></span>
-      <nav aria-label="Theme" id="theme">
-        <a href="#" data-theme-pick="dark">Dark</a>
-        <a href="#" data-theme-pick="light">Light</a>
-        <a href="#" data-theme-pick="system" aria-current="true">System</a>
-      </nav>
+      <fieldset class="theme">
+        <legend class="hidden">Theme</legend>
+        <button type="button" data-theme-pick="dark">Dark</button>
+        <button type="button" data-theme-pick="light">Light</button>
+        <button type="button" data-theme-pick="system" aria-pressed="true">System</button>
+      </fieldset>
     </div>
 
     <div class="page">
-      <div class="toc" role="navigation" aria-label="Contents">
+      <nav class="toc" aria-label="Contents">
         <a href="#setup">Setup</a>
         <a href="#palette">Palette</a>
         <a href="#themes">Themes</a>
@@ -162,7 +198,7 @@
         <a href="#charts">Charts</a>
         <a href="#progressive">Charts over static</a>
         <a href="#logo">Logo</a>
-      </div>
+      </nav>
 
       <main>
         <h1>Everything in the kit</h1>
@@ -219,7 +255,7 @@
               <div class="st-panel themed" data-theme="dark">
                 <header>data-theme="dark"</header>
                 <div class="themed-body">
-                  <p>Text, <a href="#themes">a link</a>, <code>code</code>, <mark>a mark</mark>.</p>
+                  <p>Text, <a href="#themes">themes</a>, <code>code</code>, <mark>a mark</mark>.</p>
                   <p><span class="st-tag" data-tone="success">passed</span> <span class="st-tag" data-tone="warning">slow</span> <span class="st-tag" data-tone="error">failed</span></p>
                   <p><a class="st-button" data-variant="primary" href="#themes">Primary</a> <a class="st-button" href="#themes">Action</a></p>
                   <ul class="st-legend"><li data-series="1"><svg class="st-swatch" data-series="1" viewBox="0 0 24 10" aria-hidden="true"><line x1="0" y1="5" x2="24" y2="5"/></svg>main</li><li data-series="2"><svg class="st-swatch" data-series="2" viewBox="0 0 24 10" aria-hidden="true"><line x1="0" y1="5" x2="24" y2="5"/></svg>replica</li></ul>
@@ -228,7 +264,7 @@
               <div class="st-panel themed" data-theme="light">
                 <header>data-theme="light"</header>
                 <div class="themed-body">
-                  <p>Text, <a href="#themes">a link</a>, <code>code</code>, <mark>a mark</mark>.</p>
+                  <p>Text, <a href="#themes">themes</a>, <code>code</code>, <mark>a mark</mark>.</p>
                   <p><span class="st-tag" data-tone="success">passed</span> <span class="st-tag" data-tone="warning">slow</span> <span class="st-tag" data-tone="error">failed</span></p>
                   <p><a class="st-button" data-variant="primary" href="#themes">Primary</a> <a class="st-button" href="#themes">Action</a></p>
                   <ul class="st-legend"><li data-series="1"><svg class="st-swatch" data-series="1" viewBox="0 0 24 10" aria-hidden="true"><line x1="0" y1="5" x2="24" y2="5"/></svg>main</li><li data-series="2"><svg class="st-swatch" data-series="2" viewBox="0 0 24 10" aria-hidden="true"><line x1="0" y1="5" x2="24" y2="5"/></svg>replica</li></ul>
@@ -237,7 +273,7 @@
               <div class="st-panel themed" data-theme="system">
                 <header>data-theme="system"</header>
                 <div class="themed-body">
-                  <p>Text, <a href="#themes">a link</a>, <code>code</code>, <mark>a mark</mark>.</p>
+                  <p>Text, <a href="#themes">themes</a>, <code>code</code>, <mark>a mark</mark>.</p>
                   <p><span class="st-tag" data-tone="success">passed</span> <span class="st-tag" data-tone="warning">slow</span> <span class="st-tag" data-tone="error">failed</span></p>
                   <p><a class="st-button" data-variant="primary" href="#themes">Primary</a> <a class="st-button" href="#themes">Action</a></p>
                   <ul class="st-legend"><li data-series="1"><svg class="st-swatch" data-series="1" viewBox="0 0 24 10" aria-hidden="true"><line x1="0" y1="5" x2="24" y2="5"/></svg>main</li><li data-series="2"><svg class="st-swatch" data-series="2" viewBox="0 0 24 10" aria-hidden="true"><line x1="0" y1="5" x2="24" y2="5"/></svg>replica</li></ul>
@@ -256,7 +292,7 @@
             <h3>Heading 3 — a block</h3>
             <h4>Heading 4 — a caption</h4>
             <p>
-              Body text with a <a href="#type">link</a>, <strong>strong</strong>, <em>emphasis</em>,
+              Body text with a <a href="#nav">section link</a>, <strong>strong</strong>, <em>emphasis</em>,
               <mark>a highlighted phrase</mark>, an <abbr title="transactions per second">abbr</abbr>
               with a hint, inline <code>code</code> and keys <kbd>Ctrl</kbd>+<kbd>C</kbd>.
             </p>
@@ -698,11 +734,10 @@ StroppyChart.enhance(figure, [])   // returns null</pre>
       const body = document.body
       // The page's theme: dark, light or the reader's scheme. Only the attribute matters.
       for (const a of document.querySelectorAll('[data-theme-pick]')) {
-        a.addEventListener('click', (e) => {
-          e.preventDefault()
+        a.addEventListener('click', () => {
           body.dataset.theme = a.dataset.themePick
           for (const b of document.querySelectorAll('[data-theme-pick]'))
-            b.toggleAttribute('aria-current', b === a)
+            b.toggleAttribute('aria-pressed', b === a)
           drawSwatches()
         })
       }

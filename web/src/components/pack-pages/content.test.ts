@@ -10,13 +10,12 @@ const rate: Schemas['PackSource'] = { kind: 'measure_value', measure: 'throughpu
 const theme = createTheme()
 
 describe('code content', () => {
-  it.each([
-    '',
-    'a\n  b\n',
-    '<strong>literal</strong>',
-  ])('returns literal code unchanged: %j', (content) => {
-    expect(codeContent({ kind: 'code', params: { content } }, [])).toBe(content)
-  })
+  it.each(['', 'a\n  b\n', '<strong>literal</strong>'])(
+    'returns literal code unchanged: %j',
+    (content) => {
+      expect(codeContent({ kind: 'code', params: { content } }, [])).toBe(content)
+    }
+  )
   it('prints a JSON file value without frame metadata', () => {
     const f = createDataFrame({
       fields: [{ name: 'summary', type: FieldType.other, values: [report.summary] }],

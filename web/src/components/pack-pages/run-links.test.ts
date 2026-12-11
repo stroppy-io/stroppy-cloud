@@ -40,7 +40,8 @@ describe('package navigation widgets', () => {
     { kind: 'file_link' },
     { kind: 'chart' },
   ])('does not invent a destination: %j', (widget) =>
-    expect(packRunLink(widget, run, range)).toBeUndefined())
+    expect(packRunLink(widget, run, range)).toBeUndefined()
+  )
   it('never creates a private link without the run context', () =>
     expect(packRunLink({ kind: 'logs' }, undefined, range)).toBeUndefined())
 })

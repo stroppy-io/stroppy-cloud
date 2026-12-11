@@ -41,17 +41,14 @@ describe('stat value', () => {
     expect(result.color).toBe(theme.visualization.getColorByName('green'))
   })
 
-  it.each([
-    [],
-    [null],
-    [7, null],
-    [Number.NaN],
-    [Number.POSITIVE_INFINITY],
-  ])('does not report an absent or invalid last value as a measurement (%j)', (...values) => {
-    const result = statValue({ ...field, values }, theme)
-    expect(result.text).toBe('—')
-    expect(result.color).toBeUndefined()
-  })
+  it.each([[], [null], [7, null], [Number.NaN], [Number.POSITIVE_INFINITY]])(
+    'does not report an absent or invalid last value as a measurement (%j)',
+    (...values) => {
+      const result = statValue({ ...field, values }, theme)
+      expect(result.text).toBe('—')
+      expect(result.color).toBeUndefined()
+    }
+  )
 
   it('honours the display processor already installed on the field', () => {
     const result = statValue({ ...field, display: () => ({ numeric: 25, text: 'mapped' }) }, theme)
