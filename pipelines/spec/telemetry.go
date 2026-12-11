@@ -37,6 +37,16 @@ func ContainerName(runID, container string) string {
 	return runID + "-" + container
 }
 
+// ArtifactName is the record of a file a run saves (ctx.save): `file` is the
+// declared key and, when the step ran several times, the name of that run
+// after it. Artifact records share a Graphene namespace across all runs, as
+// container records do, and the door knows a record by its name alone: a
+// name without the run made every run of a pipeline declare one record, the
+// next one attaching to the one before it and losing its own report.
+func ArtifactName(runID, file string) string {
+	return runID + "-file-" + file
+}
+
 // ContainerEntity is the telemetry entity of a container.
 func ContainerEntity(runID, container string) string {
 	return "docker/" + ContainerName(runID, container)

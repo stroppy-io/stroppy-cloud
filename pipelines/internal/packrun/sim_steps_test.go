@@ -127,7 +127,10 @@ func TestSimulatedWindows(t *testing.T) {
 		files = append(files, saved{f.Key, f.Run, f.Name})
 	}
 
-	require.Equal(t, []saved{{"report", "vus8", "file-report-vus8"}, {"report", "vus16", "file-report-vus16"}}, files)
+	require.Equal(t, []saved{
+		{"report", "vus8", spec.ArtifactName(simRunID, "report-vus8")},
+		{"report", "vus16", spec.ArtifactName(simRunID, "report-vus16")},
+	}, files)
 
 	// A failure after the last window is placed at it.
 	require.NotNil(t, result.Failure)

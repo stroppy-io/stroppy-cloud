@@ -875,10 +875,12 @@ func (r *run) save() builtins.Impl {
 		// that runs several times keeps a file per run.
 		window := r.st.latest()
 
-		name := "file-" + key
+		part := key
 		if window.Name != "" {
-			name += "-" + window.Name
+			part += "-" + window.Name
 		}
+
+		name := spec.ArtifactName(r.in.RunID, part)
 
 		// The bytes are an activity's argument: what the engine cannot carry
 		// is refused here, or the upload would be retried without end.

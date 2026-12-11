@@ -76,7 +76,7 @@ export function PackRunPage({
     refetchInterval: terminal ? false : artifactRefresh,
   })
   const links = useMemo<PackRunLinks>(
-    () => ({ slug, id, files: packRunFiles(artifacts.data?.data ?? noArtifacts) }),
+    () => ({ slug, id, files: packRunFiles(id, artifacts.data?.data ?? noArtifacts) }),
     [slug, id, artifacts.data]
   )
   if (page.isPending) return <LoadingPlaceholder text={t('common.misc.loading')} />

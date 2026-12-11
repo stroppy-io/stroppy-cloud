@@ -36,17 +36,21 @@ export function packRunLink(
   }
 }
 
-const filePrefix = 'file-'
-
-// The interpreter saves a declared file as an artifact named `file-<key>`
-// (ctx.save in pipelines/internal/packrun/ctx.go). The value is that artifact's
-// id; nothing is derived from a name the package chose.
+// The interpreter saves a declared file as an artifact named
+// `<run id>-file-<key>`, with `-<the run's name>` after the key when the step
+// ran several times (ctx.save, spec.ArtifactName in the pipelines module).
+// The value is that artifact's id; nothing is derived from a name the package
+// chose. A file of a step that ran several times is the one of its last run.
 export function packRunFiles(
+  runId: string,
   artifacts: readonly Pick<Artifact, 'id' | 'name'>[]
 ): PackRunLinks['files'] {
   const files = new Map<string, string>()
+  const prefix = `${runId}-file-`
   for (const { id, name } of artifacts) {
-    const key = name.startsWith(filePrefix) ? name.slice(filePrefix.length) : ''
+    if (!name.startsWith(prefix)) continue
+    const rest = name.slice(prefix.length)
+    const key = rest.includes('-') ? rest.slice(0, rest.indexOf('-')) : rest
     if (key) files.set(key, id)
   }
   return files

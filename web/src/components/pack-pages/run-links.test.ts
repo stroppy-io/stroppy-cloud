@@ -46,13 +46,14 @@ describe('package navigation widgets', () => {
 })
 
 describe('saved files of a package run', () => {
-  it('binds declared file keys to artifact ids by the name the interpreter gives them', () => {
+  it('binds declared file keys to the artifacts the interpreter names after the run', () => {
+    const id = '9f3c1a7e-5b2d-4e6f-8a0b-1c2d3e4f5a6b'
     expect(
-      packRunFiles([
-        { id: 'artifact/1', name: 'file-report' },
+      packRunFiles(id, [
+        { id: 'artifact/1', name: `${id}-file-report` },
         { id: 'artifact/2', name: 'console.log' },
-        { id: 'artifact/3', name: 'file-' },
-        { id: 'artifact/4', name: 'file-config.json' },
+        { id: 'artifact/3', name: `${id}-file-` },
+        { id: 'artifact/4', name: `${id}-file-config.json` },
       ])
     ).toEqual(
       new Map([
@@ -60,6 +61,24 @@ describe('saved files of a package run', () => {
         ['config.json', 'artifact/4'],
       ])
     )
-    expect(packRunFiles([])).toEqual(new Map())
+    expect(packRunFiles(id, [])).toEqual(new Map())
+  })
+  // Graphene knows a record by its name alone: a record of another run is
+  // never taken for this one's.
+  it("ignores a file whose record is another run's", () => {
+    expect(
+      packRunFiles('run-1', [
+        { id: 'artifact/1', name: 'run-2-file-report' },
+        { id: 'artifact/2', name: 'file-report' },
+      ])
+    ).toEqual(new Map())
+  })
+  it('takes the last run of a step for a file the step saved several times', () => {
+    expect(
+      packRunFiles('run-1', [
+        { id: 'artifact/1', name: 'run-1-file-report-vus8' },
+        { id: 'artifact/2', name: 'run-1-file-report-vus16' },
+      ])
+    ).toEqual(new Map([['report', 'artifact/2']]))
   })
 })

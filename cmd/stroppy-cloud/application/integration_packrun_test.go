@@ -347,7 +347,7 @@ x = test("x", inputs = [warehouses], stand = stand, steps = [s_run], measures = 
 	require.Len(t, result.Files, 1, "the saved file is in the run's result")
 	file := result.Files[0]
 	require.Equal(t, "report", file.Key)
-	require.Equal(t, "file-report", file.Name)
+	require.Equal(t, receipt.ID.String()+"-file-report", file.Name)
 	want := `{"name":"main","tps":42,"warehouses":2}`
 
 	path := base + "/runs/" + receipt.ID.String()
@@ -482,7 +482,7 @@ func TestIntegrationPackRunSavesFileBeforeFailure(t *testing.T) {
 	e.want(e.req(http.MethodGet, path+"/artifacts", nil, tok), http.StatusOK, &list)
 	require.Len(t, list.Data, 1, "the saved file outlives the failed run: %+v", list.Data)
 	var got json.RawMessage
-	e.want(e.req(http.MethodGet, path+"/artifacts/file-report", nil, tok), http.StatusOK, &got)
+	e.want(e.req(http.MethodGet, path+"/artifacts/"+receipt.ID.String()+"-file-report", nil, tok), http.StatusOK, &got)
 	require.JSONEq(t, want, string(got))
 	var page struct {
 		Frames []struct {

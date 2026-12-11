@@ -1278,7 +1278,12 @@ travels as one payload: past two mebibytes as it travels (bytes as base64)
 `ctx.save` fails the run with `too_large` before sending. The run's
 `files` in its result name each artifact, so `GET /runs/{id}/artifacts`
 lists them and `GET …/artifacts/{id}` downloads the bytes, on a successful
-and on a failed run alike. The file sources (`f.at`) and `file_link` read
+and on a failed run alike. The record is the run's own: `<run id>-file-<key>`
+(`spec.ArtifactName`), with `-<the run's name>` after the key when the step
+ran several times. Graphene knows a record by its name alone in the
+namespace, and a name without the run made every run of a pipeline declare
+one record: the next attached to the one before it and lost its report. The
+file sources (`f.at`) and `file_link` read
 the same record: `PackSources` accepts a record the run owns or one whose
 spec names the run as the one that saved it — the stand holds it afterwards,
 the origin stays the run's. The simulated door collects the artifact records
