@@ -47,6 +47,13 @@ haproxy_metrics_port = 8405
 # The open files of a database container: connections, tables, WAL
 # segments and sockets of a cluster.
 nofile = 1048576
+# -- /dev/shm of a server container, in MB. A parallel query shares its hash
+# tables and tuple queues through it; Docker's 64 MB ended the power test of
+# four streams with "could not resize shared memory segment ... No space left
+# on device" (SQLSTATE 53100). A cap, not a reservation: tmpfs holds only what
+# the queries share, and what they share is bounded by work_mem.
+# --
+shm_size = 4096
 
 # The scripts the engine runs; a workload refuses the others.
 scripts = ["tpcc/tx", "tpcc/procs", "tpcb/tx", "tpcb/procs", "tpch/tx", "tpcds",
@@ -573,7 +580,8 @@ def patroni_services(i, workload, disk_type, db, db_replica, etcd_service, etcd_
     primary = service(
         "postgres", on = db.first(), image = image, ports = [pg_port, patroni_port],
         env = {"PGDATA": pg_data + "/pgdata"}, mounts = data_mounts(i, "data/pg"),
-        files = lambda m: files(m, True), ready = ready, restart = "always", after = [etcd_service], **start
+        files = lambda m: files(m, True), ready = ready, restart = "always", after = [etcd_service],
+        shm_size_mb = shm_size, **start
     )
     out = [primary]
     replica = None
@@ -581,7 +589,8 @@ def patroni_services(i, workload, disk_type, db, db_replica, etcd_service, etcd_
         replica = service(
             "replica", on = db_replica, image = image, ports = [pg_port, patroni_port],
             env = {"PGDATA": pg_data + "/pgdata"}, mounts = data_mounts(i, "data/pg"),
-            files = lambda m: files(m, False), ready = ready, restart = "always", after = [etcd_service], **start
+            files = lambda m: files(m, False), ready = ready, restart = "always", after = [etcd_service],
+            shm_size_mb = shm_size, **start
         )
         out.append(replica)
     out.append(service(
@@ -624,7 +633,8 @@ def plain_services(i, workload, disk_type, db, db_replica, engine):
         "postgres", on = db.first(), image = engine.image, ports = [pg_port], env = engine.env,
         mounts = data_mounts(i, "data/pg"),
         files = lambda m: {pg_conf: conf(m), pg_hba: hba_conf(), pg_init: engine.init(m)},
-        cmd = server_args(), ready = ready(), restart = "always", ulimits = {"nofile": nofile}, **start
+        cmd = server_args(), ready = ready(), restart = "always", ulimits = {"nofile": nofile},
+        shm_size_mb = shm_size, **start
     )
     out = [primary]
     replica = None
@@ -635,6 +645,7 @@ def plain_services(i, workload, disk_type, db, db_replica, engine):
             files = lambda m: {pg_conf: conf(m), pg_hba: hba_conf()},
             cmd = lambda m: ["bash", "-c", replica_bootstrap(primary.on(db.first()).ip, m.name, server_args(), install)],
             ready = ready(), restart = "always", after = [primary], ulimits = {"nofile": nofile},
+            shm_size_mb = shm_size,
         )
         out.append(replica)
     out.append(service(

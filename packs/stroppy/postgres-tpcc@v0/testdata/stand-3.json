@@ -141,6 +141,7 @@
       ],
       "restart": "always",
       "scrape": "",
+      "shm_size_mb": 4096,
       "ulimits": {
         "nofile": 1048576
       }
@@ -176,6 +177,7 @@
       ],
       "restart": "always",
       "scrape": "",
+      "shm_size_mb": 4096,
       "ulimits": {
         "nofile": 1048576
       }

@@ -26,3 +26,13 @@ def test_the_benchmark_passes_no_schedule_of_its_own():
 def test_the_benchmark_asks_for_no_refresh_set():
     t.eq("refresh_set" in [f.key for f in tpcds_benchmark.inputs], False)
     t.eq("refresh_set" in [f.key for f in tpcds.inputs], True)
+
+# A parallel query shares its hash tables through /dev/shm: Docker's 64 MB
+# ended the benchmark's power test on the cloud ("could not resize shared
+# memory segment ... No space left on device", SQLSTATE 53100). The server's
+# cap holds four streams' work_mem, in both topologies.
+def test_the_server_shares_memory_enough_for_parallel_queries():
+    plain = t.stand(tpcds_benchmark, inputs = {"scale_factor": 1.0})
+    t.eq(plain.postgres.shm_size_mb >= 1024, True)
+    ha = t.stand(tpcds_benchmark, inputs = {"scale_factor": 1.0, "ha": "patroni", "replicas": 1, "etcd_nodes": "1"})
+    t.eq(ha.postgres.shm_size_mb >= 1024, True)
