@@ -1,8 +1,8 @@
 import { type PackListSurface, packRunQueries } from '@api/queries/pack-runs'
 import type { Run, Schemas } from '@api/types'
-import { type PackRows, packRowBatches, packRowsOf } from '@helpers/pack-rows'
-import { keepPreviousData, useQueries } from '@tanstack/react-query'
-import { useMemo } from 'react'
+import { noPackRows, type PackRows, packRowBatches, packRowsOf } from '@helpers/pack-rows'
+import { useQueries } from '@tanstack/react-query'
+import { useEffect, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
 // How often the cells of a live package run are read again.
@@ -17,9 +17,7 @@ function combineRows(queries: readonly { data?: Schemas['PackRenderedSet'] }[]):
 
 // The queries of a list's cells: one per batch of package runs, by the
 // render endpoint's limit. The key names every run, so another list of runs
-// is another query: until it answers, a batch keeps the cells it had, and
-// the list does not lose its package columns between two of its refreshes.
-// `refresh` is the list's own interval once nothing is live.
+// is another query. `refresh` is the list's own interval once nothing is live.
 export function packRowQueries(
   scope: PackRowsScope,
   runs: readonly string[],
@@ -32,8 +30,15 @@ export function packRowQueries(
       ? packRunQueries.adminSet(ids, locale, live)
       : packRunQueries.set(scope.slug, ids, locale, live, scope.surface)),
     refetchInterval: live ? liveRefresh : refresh,
-    placeholderData: keepPreviousData,
   }))
+}
+
+// The cells a list shows: what the render answered for the runs on it and,
+// while nothing did, what it answered before. A list that changes its runs
+// (another page, a filter, a run more) reads itself again and only then its
+// cells: from one answer to the next it keeps the columns it had.
+export function packRowsShown(loaded: PackRows, had: PackRows): PackRows {
+  return loaded.pages.size > 0 ? loaded : had
 }
 
 // Package cells of a list of runs: each pinned test names its `pages.row`.
@@ -46,8 +51,18 @@ export function usePackRows(
   const { i18n } = useTranslation()
   const ids = useMemo(() => runs.filter((r) => r.pack).map((r) => r.id), [runs])
   const locale = i18n.language.split('-')[0] === 'ru' ? 'ru' : 'en'
-  return useQueries({
+  const loaded = useQueries({
     queries: packRowQueries(scope, ids, locale, live, refresh),
     combine: combineRows,
   })
+
+  // Another tenant's list starts with none of this one.
+  const had = useMemo(() => ({ rows: noPackRows }), [scope === 'admin' ? 'admin' : scope.slug])
+  const shown = packRowsShown(loaded, had.rows)
+
+  useEffect(() => {
+    had.rows = shown
+  }, [had, shown])
+
+  return shown
 }
