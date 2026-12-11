@@ -208,7 +208,6 @@ components:
         - "database_not_found"
         - "default_keep_is_not_a_duration"
         - "default_keep_range"
-        - "delete_resources_unavailable"
         - "delivery_id_is_not_a_uuid"
         - "delivery_not_found"
         - "display_name_longer_than_64"

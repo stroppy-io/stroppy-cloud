@@ -1892,8 +1892,6 @@ func (s ErrorReason) Validate() error {
 		return nil
 	case "default_keep_range":
 		return nil
-	case "delete_resources_unavailable":
-		return nil
 	case "delivery_id_is_not_a_uuid":
 		return nil
 	case "delivery_not_found":

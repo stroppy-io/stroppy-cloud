@@ -7933,8 +7933,6 @@ func (s *ErrorReason) Decode(d *jx.Decoder) error {
 		*s = ErrorReasonDefaultKeepIsNotADuration
 	case ErrorReasonDefaultKeepRange:
 		*s = ErrorReasonDefaultKeepRange
-	case ErrorReasonDeleteResourcesUnavailable:
-		*s = ErrorReasonDeleteResourcesUnavailable
 	case ErrorReasonDeliveryIDIsNotAUUID:
 		*s = ErrorReasonDeliveryIDIsNotAUUID
 	case ErrorReasonDeliveryNotFound:

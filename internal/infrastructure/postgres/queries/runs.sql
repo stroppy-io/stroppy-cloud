@@ -161,7 +161,20 @@ UPDATE runs SET result = @result, summary = @summary, tps = @tps, updated_at = n
 UPDATE runs SET stand_kept = @stand_kept, keep_until = @keep_until, updated_at = now() WHERE id = @id;
 
 -- name: SoftDeleteRun :execrows
-UPDATE runs SET deleted_at = now(), updated_at = now() WHERE id = @id AND deleted_at IS NULL;
+-- A deleted run leaves the console at once; its cloud resources are
+-- Graphene's to take down until it confirms (CleanupPending).
+UPDATE runs SET deleted_at = now(), cleanup_pending = true, updated_at = now()
+WHERE id = @id AND deleted_at IS NULL;
+
+-- name: CleanupPending :many
+-- Deleted runs whose cloud resources Graphene has not confirmed gone,
+-- oldest first.
+SELECT id, graphene_namespace, graphene_run_id
+FROM runs WHERE deleted_at IS NOT NULL AND cleanup_pending
+ORDER BY deleted_at;
+
+-- name: CleanupDone :exec
+UPDATE runs SET cleanup_pending = false WHERE id = @id;
 
 -- name: InsertRunEvent :execrows
 INSERT INTO run_events (run_id, graphene_id, at, kind, title, subject, status, error, attempt, payload)

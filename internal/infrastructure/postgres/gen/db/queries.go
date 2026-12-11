@@ -2949,11 +2949,53 @@ func (q *Queries) SetRunKeep(ctx context.Context, arg SetRunKeepParams) error {
 	return err
 }
 
-const softDeleteRunSQL = `UPDATE runs SET deleted_at = now(), updated_at = now() WHERE id = $1 AND deleted_at IS NULL;`
+const softDeleteRunSQL = `-- A deleted run leaves the console at once; its cloud resources are
+-- Graphene's to take down until it confirms (CleanupPending).
+UPDATE runs SET deleted_at = now(), cleanup_pending = true, updated_at = now()
+WHERE id = $1 AND deleted_at IS NULL;`
 
 func (q *Queries) SoftDeleteRun(ctx context.Context, id uuid.UUID) (int64, error) {
 	tag, err := q.db.Exec(ctx, softDeleteRunSQL, id)
 	return tag.RowsAffected(), err
+}
+
+const cleanupPendingSQL = `-- Deleted runs whose cloud resources Graphene has not confirmed gone,
+-- oldest first.
+SELECT id, graphene_namespace, graphene_run_id
+FROM runs WHERE deleted_at IS NOT NULL AND cleanup_pending
+ORDER BY deleted_at;`
+
+type CleanupPendingRow struct {
+	ID                uuid.UUID
+	GrapheneNamespace string
+	GrapheneRunID     string
+}
+
+func (q *Queries) CleanupPending(ctx context.Context) ([]CleanupPendingRow, error) {
+	rows, err := q.db.Query(ctx, cleanupPendingSQL)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []CleanupPendingRow
+	for rows.Next() {
+		var i CleanupPendingRow
+		if err := rows.Scan(&i.ID, &i.GrapheneNamespace, &i.GrapheneRunID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const cleanupDoneSQL = `UPDATE runs SET cleanup_pending = false WHERE id = $1;`
+
+func (q *Queries) CleanupDone(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.Exec(ctx, cleanupDoneSQL, id)
+	return err
 }
 
 const insertRunEventSQL = `INSERT INTO run_events (run_id, graphene_id, at, kind, title, subject, status, error, attempt, payload)

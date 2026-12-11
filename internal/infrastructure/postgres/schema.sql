@@ -311,6 +311,9 @@ CREATE TABLE runs (
     -- quota_refusals is how many times the cloud refused the run's machines
     -- for a quota without room and the queue took the run back.
     quota_refusals      integer     NOT NULL DEFAULT 0,
+    -- cleanup_pending is a deleted run whose cloud resources Graphene has
+    -- not confirmed gone: the server asks until it does.
+    cleanup_pending     boolean     NOT NULL DEFAULT false,
     created_at          timestamptz NOT NULL DEFAULT now(),
     started_at          timestamptz,
     finished_at         timestamptz,

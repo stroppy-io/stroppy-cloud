@@ -701,9 +701,9 @@ func (s *Service) Delete(ctx context.Context, actor auth.Actor, tenantID, id uui
 	if !r.Status.Terminal() {
 		return errs.Conflict("cancel the run before deleting it").Because("cancel_run_before_delete")
 	}
-	if err := s.graphene.DeleteRef(s.scope(ctx, r.GrapheneNamespace), r.GrapheneRef()); err != nil {
-		return errs.Wrap(errs.CodeUnavailable, "delete graphene resources", err).Because("delete_resources_unavailable")
-	}
+	// The run leaves the console now; Graphene takes its cloud resources down
+	// in the sweeper's time (the cascade is minutes, and is asked again until
+	// Graphene confirms it).
 	if err := s.repo.SoftDelete(ctx, id); err != nil {
 		return err
 	}

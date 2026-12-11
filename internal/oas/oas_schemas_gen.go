@@ -4129,7 +4129,6 @@ const (
 	ErrorReasonDatabaseNotFound                    ErrorReason = "database_not_found"
 	ErrorReasonDefaultKeepIsNotADuration           ErrorReason = "default_keep_is_not_a_duration"
 	ErrorReasonDefaultKeepRange                    ErrorReason = "default_keep_range"
-	ErrorReasonDeleteResourcesUnavailable          ErrorReason = "delete_resources_unavailable"
 	ErrorReasonDeliveryIDIsNotAUUID                ErrorReason = "delivery_id_is_not_a_uuid"
 	ErrorReasonDeliveryNotFound                    ErrorReason = "delivery_not_found"
 	ErrorReasonDisplayNameLongerThan64             ErrorReason = "display_name_longer_than_64"
@@ -4363,7 +4362,6 @@ func (ErrorReason) AllValues() []ErrorReason {
 		ErrorReasonDatabaseNotFound,
 		ErrorReasonDefaultKeepIsNotADuration,
 		ErrorReasonDefaultKeepRange,
-		ErrorReasonDeleteResourcesUnavailable,
 		ErrorReasonDeliveryIDIsNotAUUID,
 		ErrorReasonDeliveryNotFound,
 		ErrorReasonDisplayNameLongerThan64,
@@ -4620,8 +4618,6 @@ func (s ErrorReason) MarshalText() ([]byte, error) {
 	case ErrorReasonDefaultKeepIsNotADuration:
 		return []byte(s), nil
 	case ErrorReasonDefaultKeepRange:
-		return []byte(s), nil
-	case ErrorReasonDeleteResourcesUnavailable:
 		return []byte(s), nil
 	case ErrorReasonDeliveryIDIsNotAUUID:
 		return []byte(s), nil
@@ -5109,9 +5105,6 @@ func (s *ErrorReason) UnmarshalText(data []byte) error {
 		return nil
 	case ErrorReasonDefaultKeepRange:
 		*s = ErrorReasonDefaultKeepRange
-		return nil
-	case ErrorReasonDeleteResourcesUnavailable:
-		*s = ErrorReasonDeleteResourcesUnavailable
 		return nil
 	case ErrorReasonDeliveryIDIsNotAUUID:
 		*s = ErrorReasonDeliveryIDIsNotAUUID

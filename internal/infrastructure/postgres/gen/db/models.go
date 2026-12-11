@@ -244,6 +244,7 @@ type Runs struct {
 	AdmittedAt        *time.Time
 	Queue             json.RawMessage
 	QuotaRefusals     int32
+	CleanupPending    bool
 	CreatedAt         time.Time
 	StartedAt         *time.Time
 	FinishedAt        *time.Time

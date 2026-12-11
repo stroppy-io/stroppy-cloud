@@ -1446,6 +1446,14 @@ back. The projection stores `spec.PackResult` unchanged, even
 when it is partial after a failure. `GET /runs/{id}` and the run list
 identify package runs by `pack.test` and `pack.closure_sha256`.
 
+**Deleting a run.** `DELETE /api/v1/t/{slug}/runs/{id}` takes a run that
+is over; one still going is refused, it has to be canceled first. The run
+leaves the console at once. Its cloud resources are taken down by Graphene
+in the server's own time (a cascade of a run that held machines takes
+minutes, and the request does not wait for it) and are asked for again
+until Graphene answers that nothing is left. The server reads no outcome
+into a lost answer: a repeated ask is the confirmation.
+
 **The run's history.** A run is one workflow of the engine, and the engine
 closes a workflow at 51,200 events or 50 MB of history, without the run's
 cleanup: the machines of such a run stay until the run is deleted. So

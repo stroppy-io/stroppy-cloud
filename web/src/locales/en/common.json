@@ -193,7 +193,6 @@
       "db_version_unknown": "{{kind}} has no version {{version}}. Pick one from the list",
       "default_keep_is_not_a_duration": "Stand keep time is a duration, e.g. 30m or 2h",
       "default_keep_range": "Default stand keep time cannot be negative",
-      "delete_resources_unavailable": "Cloud resources could not be deleted. Retry later",
       "delivery_id_is_not_a_uuid": "Invalid delivery id",
       "delivery_not_found": "Webhook delivery not found",
       "disk_size_out_of_range": "Disk size for role {{role}} is out of range",

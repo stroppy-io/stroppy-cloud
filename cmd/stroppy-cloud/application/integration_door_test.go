@@ -931,6 +931,18 @@ func (f *fakeGraphene) Delete(_ context.Context, req *connect.Request[management
 		if !ok {
 			return nil, connect.NewError(connect.CodeNotFound, fmt.Errorf("no record %s", name))
 		}
+		if r.rec == nil || f.finished(r) {
+			// A closed run has nothing to cancel: Graphene takes down what
+			// it left behind, and answers when that is over.
+			for ref, left := range f.resourcesAt(ns, false) {
+				if left.run == r {
+					r.released[ref] = f.vnow(r)
+				}
+			}
+
+			break
+		}
+
 		if err := f.cancel(r); err != nil {
 			return nil, connect.NewError(connect.CodeFailedPrecondition, err)
 		}

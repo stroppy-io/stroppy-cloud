@@ -389,6 +389,34 @@ func (r *RunRepo) SoftDelete(ctx context.Context, id uuid.UUID) error {
 	return nil
 }
 
+// CleanupPending are the deleted runs whose cloud resources Graphene has
+// not confirmed gone, with the Graphene record of each.
+func (r *RunRepo) CleanupPending(ctx context.Context) ([]run.Cleanup, error) {
+	rows, err := r.q.CleanupPending(ctx)
+	if err != nil {
+		return nil, infraf("run: pending cleanups: %v", err)
+	}
+
+	out := make([]run.Cleanup, 0, len(rows))
+
+	for _, row := range rows {
+		out = append(out, run.Cleanup{Run: run.Run{
+			ID: row.ID, GrapheneNamespace: row.GrapheneNamespace, GrapheneRunID: row.GrapheneRunID,
+		}})
+	}
+
+	return out, nil
+}
+
+// CleanupDone marks a deleted run's cloud resources confirmed gone.
+func (r *RunRepo) CleanupDone(ctx context.Context, id uuid.UUID) error {
+	if err := r.q.CleanupDone(ctx, id); err != nil {
+		return infraf("run: cleanup done: %v", err)
+	}
+
+	return nil
+}
+
 func (r *RunRepo) InsertEvent(ctx context.Context, e run.Event) (bool, error) {
 	payload, _ := json.Marshal(e.Payload) //nolint:errcheck // map
 	n, err := r.q.InsertRunEvent(ctx, db.InsertRunEventParams{

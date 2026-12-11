@@ -366,7 +366,13 @@ type Repository interface {
 	SetProjection(ctx context.Context, id uuid.UUID, state State, lastEventID int64) error
 	SetResult(ctx context.Context, id uuid.UUID, result json.RawMessage, summary Summary, tps *float64) error
 	SetKeep(ctx context.Context, id uuid.UUID, kept bool, until *time.Time) error
+	// SoftDelete hides a run from the console at once; its cloud resources
+	// are Graphene's to take down until it confirms (CleanupPending).
 	SoftDelete(ctx context.Context, id uuid.UUID) error
+	// CleanupPending lists deleted runs whose cloud resources Graphene has
+	// not confirmed gone; CleanupDone marks one confirmed.
+	CleanupPending(ctx context.Context) ([]Cleanup, error)
+	CleanupDone(ctx context.Context, id uuid.UUID) error
 
 	// Queued lists every queued run, oldest first per tenant.
 	Queued(ctx context.Context) ([]Run, error)
@@ -400,6 +406,12 @@ type Repository interface {
 	Counts(ctx context.Context, tenantID uuid.UUID) (Counts, error)
 	SetFavorite(ctx context.Context, userID, tenantID uuid.UUID, kind string, targetID uuid.UUID, on bool) error
 	FavoritesOf(ctx context.Context, userID, tenantID uuid.UUID, kind string) (map[uuid.UUID]bool, error)
+}
+
+// Cleanup is a deleted run whose cloud resources Graphene has not confirmed
+// gone: its id and the Graphene record of its own.
+type Cleanup struct {
+	Run
 }
 
 // Graphene is the control-plane port of a run (namespace-scoped ctx).

@@ -37,12 +37,27 @@ type Projector struct {
 	// quotaPause is how long the queue leaves a run alone after the cloud
 	// refused it for a quota.
 	quotaPause time.Duration
+	// now is the clock of the sweep's pause.
+	now func() time.Time
 
-	mu       sync.Mutex
+	mu sync.Mutex
+	// active are the runs a goroutine holds; released is when a follower
+	// last let go (Live reads it); swept is when a cleanup last let go (the
+	// sweep's pause reads it).
 	active   map[uuid.UUID]struct{}
 	released map[uuid.UUID]time.Time
+	swept    map[uuid.UUID]time.Time
 	wg       sync.WaitGroup
 }
+
+const (
+	// cleanupRetry is how long the sweeper leaves a deleted run alone after
+	// Graphene refused or failed to take its resources down.
+	cleanupRetry = time.Minute
+	// cleanupTimeout bounds one ask: Graphene answers when the cascade is
+	// over, which takes minutes for a run that held machines.
+	cleanupTimeout = 20 * time.Minute
+)
 
 // liveGrace bridges the gap between one follower's window closing and the
 // next tick starting another, so a followed run does not flicker to stale.
@@ -67,8 +82,8 @@ func NewProjector(
 ) *Projector {
 	return &Projector{
 		repo: repo, graphene: g, publisher: publisher, scope: scope, log: log, window: followWindow, grace: followGrace,
-		cancelTimeout: cancelTimeout, quotaPause: quotaPause,
-		active: map[uuid.UUID]struct{}{}, released: map[uuid.UUID]time.Time{},
+		cancelTimeout: cancelTimeout, quotaPause: quotaPause, now: time.Now,
+		active: map[uuid.UUID]struct{}{}, released: map[uuid.UUID]time.Time{}, swept: map[uuid.UUID]time.Time{},
 	}
 }
 
@@ -96,18 +111,102 @@ func (p *Projector) Tick(ctx context.Context) int {
 		return 0
 	}
 	started := 0
-	for _, l := range live {
-		if p.claim(l.ID) {
+
+	for i := range live {
+		if p.claim(live[i].ID) {
 			started++
 			p.wg.Add(1)
+
 			go func(l Live) {
 				defer p.wg.Done()
 				defer p.release(l.ID)
 				p.follow(ctx, l)
-			}(l)
+			}(live[i])
 		}
 	}
+
+	p.sweep(ctx)
+
 	return started
+}
+
+// sweep asks Graphene to take down what deleted runs still hold in the
+// cloud. One ask each: the call answers when the cascade is over, and until
+// it answers success the run stays pending and is asked again. A timeout or
+// a lost answer says nothing, so a repeated ask is the confirmation.
+func (p *Projector) sweep(ctx context.Context) {
+	pending, err := p.repo.CleanupPending(ctx)
+	if err != nil {
+		p.log.Warn("projector: pending cleanups", xlog.Error("error", err))
+
+		return
+	}
+
+	for i := range pending {
+		cleanup := &pending[i]
+
+		// An ask that did not confirm waits for its pause before it is made again.
+		if at, asked := p.lastSweep(cleanup.ID); asked && p.now().Sub(at) < cleanupRetry {
+			continue
+		}
+
+		if p.claim(cleanup.ID) {
+			p.wg.Add(1)
+
+			go func(cleanup *Cleanup) {
+				defer p.wg.Done()
+				defer p.release(cleanup.ID)
+				defer p.noteSwept(cleanup.ID)
+
+				p.takeDown(ctx, cleanup)
+			}(cleanup)
+		}
+	}
+}
+
+// lastSweep is when a cleanup last let go of the run (zero: never).
+func (p *Projector) lastSweep(runID uuid.UUID) (time.Time, bool) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+
+	at, ok := p.swept[runID]
+
+	return at, ok
+}
+
+// noteSwept notes that a cleanup let go of the run, and forgets those whose
+// pause is long over.
+func (p *Projector) noteSwept(runID uuid.UUID) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+
+	now := p.now()
+
+	for other, at := range p.swept {
+		if now.Sub(at) >= cleanupRetry {
+			delete(p.swept, other)
+		}
+	}
+
+	p.swept[runID] = now
+}
+
+// takeDown asks Graphene once for a deleted run's resources; success is
+// the confirmation, anything else leaves the run pending.
+func (p *Projector) takeDown(ctx context.Context, cleanup *Cleanup) {
+	ctx, cancel := context.WithTimeout(ctx, cleanupTimeout)
+	defer cancel()
+
+	sctx := p.scope(ctx, cleanup.GrapheneNamespace)
+	if err := p.graphene.DeleteRef(sctx, cleanup.GrapheneRef()); err != nil {
+		p.log.Warn("projector: delete graphene resources", xlog.String("run", cleanup.ID.String()), xlog.Error("error", err))
+
+		return
+	}
+
+	if err := p.repo.CleanupDone(ctx, cleanup.ID); err != nil {
+		p.log.Warn("projector: cleanup done", xlog.String("run", cleanup.ID.String()), xlog.Error("error", err))
+	}
 }
 
 func (p *Projector) claim(id uuid.UUID) bool {
