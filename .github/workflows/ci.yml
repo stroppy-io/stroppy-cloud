@@ -22,9 +22,11 @@ jobs:
   lint:
     runs-on: ubuntu-latest
     steps:
-      # The linters read the code that changed since main: the history holds it.
+      # The linters read the code that changed since main: the whole history,
+      # and main itself as a branch (the checkout brings the pushed ref alone).
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
+      - run: git fetch origin +refs/heads/main:refs/heads/main
       - uses: actions/setup-go@v5
         with: { go-version-file: go.mod }
       - uses: actions/setup-node@v4
