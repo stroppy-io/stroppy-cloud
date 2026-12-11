@@ -22,7 +22,9 @@ jobs:
   lint:
     runs-on: ubuntu-latest
     steps:
+      # The linters read the code that changed since main: the history holds it.
       - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
       - uses: actions/setup-go@v5
         with: { go-version-file: go.mod }
       - uses: actions/setup-node@v4
@@ -30,8 +32,8 @@ jobs:
       - run: corepack enable
       - run: yarn --cwd web install --frozen-lockfile
       - run: yarn --cwd web build
-      - uses: golangci/golangci-lint-action@v9
-        with: { version: v2.12.2 }
+      - run: make lint lint-pipelines
+      - run: yarn --cwd web lint
 
   contract:
     runs-on: ubuntu-latest
