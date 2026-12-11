@@ -325,8 +325,14 @@ def _probe(ctx, i, runner, engine, url, driver, sql, run_args):
     if type(data) != "dict" or data.get("status") != "completed":
         ctx.fail(probe_failed, cause = result)
 
+# What a run leaves out of the report it reads: the histogram of every
+# stream. A full query set's report is larger than an activity may answer,
+# and no measure needs the series. The file the run saves is stroppy's own,
+# whole: it leaves the machine as it is.
+_REPORT_OMIT = ["metrics.*.series"]
+
 def _collect(ctx, result, runner, script, score, options, run):
-    read = ctx.file.read(runner, result.out + REPORT) if result.out else None
+    read = ctx.file.read(runner, result.out + REPORT, omit = _REPORT_OMIT) if result.out else None
     if read == None or not read.ok:
         if not result.ok:
             ctx.fail(runner_failed, cause = result)
@@ -334,7 +340,7 @@ def _collect(ctx, result, runner, script, score, options, run):
     data = json.decode(read.text, default = None)
     if type(data) != "dict" or data.get("schema") != 4 or data.get("kind") != "run" or data.get("workload") != script or "metrics" not in data or "errors" not in data:
         ctx.fail(report_invalid)
-    ctx.save(report, data)
+    ctx.save(report, m = runner, path = result.out + REPORT)
     values = report_totals(data)
     if score != None:
         value = _score(data, score.kind, score.field)

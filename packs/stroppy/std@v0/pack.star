@@ -3,7 +3,7 @@
 # using it is optional.
 pack(
     name = "stroppy/std",
-    version = "0.12.1",
+    version = "0.12.2",
     abi = 1,
     description = "Helpers of the benchmark domain over the core primitives: stroppy images, arguments, progress and the common run table columns.",
     exports = ["stroppy.star", "pages.star", "workload.star", "haproxy.star", "runs.star", "machines.star", "scripts.star"],

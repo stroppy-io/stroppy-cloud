@@ -1273,9 +1273,12 @@ A file the test saves with `ctx.save` is an artifact of the run that outlives
 it: the interpreter hands every saved file to the stand for
 `spec.ArtifactRetention` (30 days, the legacy pipeline's log retention — one
 constant for both), after the upload is verified; a failed upload is a
-warning, not a failed run, and a canceled run keeps nothing. The content
-travels as one payload: past two mebibytes as it travels (bytes as base64)
-`ctx.save` fails the run with `too_large` before sending. The run's
+warning, not a failed run, and a canceled run keeps nothing. Content given to
+`ctx.save` travels as one payload: past two mebibytes as it travels (bytes
+as base64) `ctx.save` fails the run with `too_large` before sending. A file
+of a machine does not travel through the run at all: `ctx.save(f, m =
+machine, path = ...)` makes the machine upload it as it is, whatever its
+size, and the run learns only its sha256 and size. The run's
 `files` in its result name each artifact, so `GET /runs/{id}/artifacts`
 lists them and `GET …/artifacts/{id}` downloads the bytes, on a successful
 and on a failed run alike. The record is the run's own: `<run id>-file-<key>`
@@ -1470,8 +1473,22 @@ a file; `ctx.files.write`, the `files` of `service`, `job` and
 `ctx.container`, and `ctx.save` fail the run with `too_large`, whose
 parameters name what it was (`what`), its size as it travels (`size`; bytes
 as base64) and the limit (`limit`). The size is asked before anything is
-sent, so nothing reaches the machine. A report of a full query set is over
-the limit: such a run ends with this cause where it reads its report whole.
+sent, so nothing reaches the machine.
+
+A JSON file can be read without the members that make it large:
+`ctx.file.read(m, path, omit = [...])` names them by dotted path, and the
+machine takes them out before answering. `metrics.*.series` is `series`
+under every member of `metrics`; `*` is every member of an object and every
+element of an array; the last segment is a member's name. The file itself
+keeps everything. A path of another form fails the run as a package error
+before the file is read, and a file that is not JSON fails the activity.
+Read this way a file may be up to 64 MiB on the machine; what is left of it
+still has to fit the limit, or the answer is `too_large`.
+
+A report of a full query set is over the limit whole: its histogram of every
+stream is more than two mebibytes and no measure needs it. So `std` reads a
+run's report without `metrics.*.series`, and saves stroppy's own file from
+the machine, whole.
 
 **Telemetry.** Every container of the run gets `OTEL_RESOURCE_ATTRIBUTES`
 (`stroppy_run_id`, `stroppy_tenant`, `stroppy_machine`, `stroppy_step`): the

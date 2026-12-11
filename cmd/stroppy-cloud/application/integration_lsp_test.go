@@ -218,7 +218,7 @@ func TestIntegrationLSPDoor(t *testing.T) {
 		require.NoError(t, jumpErr)
 		text, decodeErr = url.PathUnescape(location)
 		require.NoError(t, decodeErr)
-		require.Contains(t, text, "/packs/stroppy/std@v0/0.12.1/stroppy.star")
+		require.Contains(t, text, "/packs/stroppy/std@v0/0.12.2/stroppy.star")
 	})
 
 	// Revoked mid-session: the next request fails and the session ends.

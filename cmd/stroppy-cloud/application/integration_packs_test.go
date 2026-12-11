@@ -64,7 +64,7 @@ func brokenFiles() map[string][]byte {
 	return files
 }
 
-const xPack = `pack(name = "acropack/x", version = "0.1.0", abi = 1, deps = {"stroppy/std@v0": "0.12.1"}, exports = ["x.star"], locales = "locales")`
+const xPack = `pack(name = "acropack/x", version = "0.1.0", abi = 1, deps = {"stroppy/std@v0": "0.12.2"}, exports = ["x.star"], locales = "locales")`
 
 const xSrc = `
 load("stroppy/std@v0/stroppy.star", "stroppy")
@@ -191,7 +191,7 @@ func TestIntegrationPublishAndResolve(t *testing.T) {
 	if first.Status == 200 {
 		e.want(first, 200, &shared)
 		require.True(t, shared.OK, "%+v", shared)
-		require.Equal(t, "stroppy/std@0.12.1", shared.Address)
+		require.Equal(t, "stroppy/std@0.12.2", shared.Address)
 	} else {
 		e.problem(first, 409, "conflict", "pack_already_published")
 	}
@@ -221,7 +221,7 @@ func TestIntegrationPublishAndResolve(t *testing.T) {
 	require.True(t, names["stroppy/std"] && names["acropack/x"], "%v", names)
 	var rel packRelease
 	e.want(e.req("GET", "/api/v1/t/"+slug+"/packs/acropack/x/0.1.0", nil, tok), 200, &rel)
-	require.Equal(t, "0.12.1", rel.Manifest.Deps["stroppy/std@v0"])
+	require.Equal(t, "0.12.2", rel.Manifest.Deps["stroppy/std@v0"])
 	require.Len(t, rel.Tests, 1)
 	require.Equal(t, "acropack/x@0.1.0/x.star", rel.Tests[0].Module)
 	require.True(t, rel.Tests[0].Steps[0].Progress)
@@ -240,7 +240,7 @@ func TestIntegrationPublishAndResolve(t *testing.T) {
 	}
 	e.want(e.req("POST", "/api/v1/t/"+slug+"/packs:resolve", map[string]any{"package": "acropack/x@v0"}, tok), 200, &closure)
 	require.Equal(t, "0.1.0", closure.Closure["acropack/x@v0"].Version)
-	require.Equal(t, "0.12.1", closure.Closure["stroppy/std@v0"].Version)
+	require.Equal(t, "0.12.2", closure.Closure["stroppy/std@v0"].Version)
 	// The closure carries every file of the module it pins.
 	require.Len(t, closure.Closure["stroppy/std@v0"].Files, len(std))
 	for name, f := range closure.Closure["stroppy/std@v0"].Files {
@@ -297,13 +297,13 @@ func TestIntegrationPublishAndResolve(t *testing.T) {
 	// tenant door with a stroppy/* name; neither can it yank there.
 	e.problem(e.req("POST", "/api/v1/admin/packs:publish", publishBody(t, "stroppy/std", std), tok), 403, "forbidden")
 	e.problem(e.req("POST", "/api/v1/t/"+slug+"/packs:publish", publishBody(t, "stroppy/std", std), tok), 403, "forbidden")
-	e.problem(e.req("POST", "/api/v1/t/"+slug+"/packs/stroppy/std/0.12.1:yank", map[string]any{"reason": "nope"}, tok), 403, "forbidden")
-	e.problem(e.req("POST", "/api/v1/t/"+slug+"/packs/stroppy/std/0.12.1:yank", map[string]any{"reason": "nope"}, adminTok), 403, "forbidden")
+	e.problem(e.req("POST", "/api/v1/t/"+slug+"/packs/stroppy/std/0.12.2:yank", map[string]any{"reason": "nope"}, tok), 403, "forbidden")
+	e.problem(e.req("POST", "/api/v1/t/"+slug+"/packs/stroppy/std/0.12.2:yank", map[string]any{"reason": "nope"}, adminTok), 403, "forbidden")
 
 	// An rc publishes beside the release; @v0 resolves the release; the
 	// named rc resolves when the preset names it.
 	rc := xFiles()
-	rc["pack.star"] = []byte(`pack(name = "acropack/x", version = "0.2.0-rc.1", abi = 1, deps = {"stroppy/std@v0": "0.12.1"}, exports = ["x.star"], locales = "locales")`)
+	rc["pack.star"] = []byte(`pack(name = "acropack/x", version = "0.2.0-rc.1", abi = 1, deps = {"stroppy/std@v0": "0.12.2"}, exports = ["x.star"], locales = "locales")`)
 	e.want(e.req("POST", "/api/v1/t/"+slug+"/packs:publish", publishBody(t, "acropack/x", rc), tok), 200, &res)
 	require.True(t, res.OK, "%+v", res)
 	e.want(e.req("POST", "/api/v1/t/"+slug+"/packs:resolve", map[string]any{"package": "acropack/x@v0"}, tok), 200, &closure)
@@ -335,7 +335,7 @@ def run(ctx, i, st):
     ctx.sleep(seconds(0), step = step("Bad Key"))
 x = test("x", inputs = [], stand = stand, run = run, steps = [step("Bad Key")])
 `)
-	bad["pack.star"] = []byte(`pack(name = "acropack/bad", version = "0.1.0", abi = 1, deps = {"stroppy/std@v0": "0.12.1"}, exports = ["x.star"], locales = "locales")`)
+	bad["pack.star"] = []byte(`pack(name = "acropack/bad", version = "0.1.0", abi = 1, deps = {"stroppy/std@v0": "0.12.2"}, exports = ["x.star"], locales = "locales")`)
 	e.want(e.req("POST", "/api/v1/t/"+slug+"/packs:publish", publishBody(t, "acropack/bad", bad), tok), 200, &res)
 	require.False(t, res.OK)
 	found := false
