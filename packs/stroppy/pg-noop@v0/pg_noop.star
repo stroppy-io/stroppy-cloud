@@ -65,6 +65,17 @@ def parameters(script):
         return out
     return of
 
+# The 0.1.2 build answers a boolean as one byte where the driver reads two, so
+# the family probe of stroppy (gp_segment_configuration) comes out true and the
+# workload stops on the pg dialect as on a Greenplum-family server. With that
+# build the analytical workloads take the gp dialect: it is what the server
+# says it is, and nothing is stored either way. TPC-B, baseline and banking
+# have no gp dialect and stop on that build with stroppy's own message.
+def dialects(i):
+    if i.version == "0.1.2":
+        return {"tpch/tx": "gp", "tpcds": "gp"}
+    return {}
+
 def can_run(script):
     def check(i, st):
         if i.version == "0.1.2" and script in _cannot_run_0_1_2:
@@ -93,7 +104,7 @@ sql_body = input.text("sql_body", default = "SELECT 1")
 
 # `subject` is the run table's name of the stand: a CEL expression over the run's inputs.
 pg_noop = struct(inputs = inputs, scripts = scripts, driver = "pg", stand = stand, client = client, url = url,
-                 subject = "'pg-noop ' + inputs.version")
+                 subject = "'pg-noop ' + inputs.version", dialects = dialects)
 
 tpcc = pg_noop_test("tpcc", "tpcc/tx", [])
 tpcc_procs = pg_noop_test("tpcc_procs", "tpcc/procs", [])
