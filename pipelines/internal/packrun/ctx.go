@@ -133,13 +133,24 @@ func (r *run) metric(ctx workflow.Context, query string) (float64, bool) {
 }
 
 // runLabels scope a query to this run: the labels every series of the run carries.
+// The labels every series of a run carries, by the resource attributes of
+// its containers: the names the run's metric queries select by (§14.1).
+// Victoria keeps an attribute's name as it is, so they are the query's
+// own and not the dotted form.
+const (
+	labelRunID   = "stroppy_run_id"
+	labelTenant  = "stroppy_tenant"
+	labelMachine = "stroppy_machine"
+	labelStep    = "stroppy_step"
+)
+
 func (r *run) runLabels() map[string]string {
 	labels := make(map[string]string, len(r.in.Observability.Labels)+1)
 	for key, value := range r.in.Observability.Labels {
 		labels[key] = value
 	}
 
-	labels["stroppy_run_id"] = r.in.RunID
+	labels[labelRunID] = r.in.RunID
 
 	return labels
 }
@@ -299,8 +310,8 @@ func valueForMachine(thread *starlark.Thread, value, machine starlark.Value) (an
 // and the collector's address when the run names one.
 func (r *run) identityEnv(step, machine string) []string {
 	attrs := []string{
-		"stroppy.run_id=" + r.in.RunID, "stroppy.tenant=" + r.in.Tenant,
-		"stroppy.machine=" + machine, "stroppy.step=" + step,
+		labelRunID + "=" + r.in.RunID, labelTenant + "=" + r.in.Tenant,
+		labelMachine + "=" + machine, labelStep + "=" + step,
 	}
 
 	lines := []string{"OTEL_RESOURCE_ATTRIBUTES=" + joinAttrs(attrs)}

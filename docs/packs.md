@@ -1448,7 +1448,7 @@ returns `ok=False`, empty `text` and `error="not_found"` for a missing file;
 other read errors fail the activity.
 
 **Telemetry.** Every container of the run gets `OTEL_RESOURCE_ATTRIBUTES`
-(`stroppy.run_id`, `stroppy.tenant`, `stroppy.machine`, `stroppy.step`): the
+(`stroppy_run_id`, `stroppy_tenant`, `stroppy_machine`, `stroppy_step`): the
 labels of its series. A service with a `scrape` path is read by the
 executor, which ships the readings under its own credential. The
 workload's own telemetry goes the same way: the executor on every machine
