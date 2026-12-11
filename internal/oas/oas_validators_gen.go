@@ -5529,6 +5529,8 @@ func (s PackPlatformFailure) Validate() error {
 		return nil
 	case "machine_unavailable":
 		return nil
+	case "quota_exhausted":
+		return nil
 	case "agent_lost":
 		return nil
 	case "docker_unavailable":

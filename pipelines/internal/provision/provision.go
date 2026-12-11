@@ -246,8 +246,25 @@ func failedOn[T any, PT interface {
 // retries the call on its own, so it is not a refusal. Capacity shortages
 // (InsufficientInstanceCapacity) match neither and do recover.
 const (
-	permanentRefusal = `ResourceExhausted|Quota limit|[Qq]uota exceeded|PermissionDenied|[Pp]ermission denied|UnauthorizedOperation|AccessDenied|LimitExceeded`
+	permanentRefusal = quotaRefusal + `|` + rightsRefusal
 	throttledRequest = `Request quota exceeded|RequestLimitExceeded|Throttling|[Rr]ate exceeded`
+)
+
+// permanentPattern is every refusal that does not change while a run waits.
+var permanentPattern = regexp.MustCompile(permanentRefusal)
+
+const (
+	quotaRefusal  = `ResourceExhausted|Quota limit|[Qq]uota exceeded|LimitExceeded`
+	rightsRefusal = `PermissionDenied|[Pp]ermission denied|UnauthorizedOperation|AccessDenied`
+)
+
+var (
+	quotaPattern  = regexp.MustCompile(quotaRefusal)
+	rightsPattern = regexp.MustCompile(rightsRefusal)
+	throttled     = regexp.MustCompile(throttledRequest)
+	// An exhausted quota is named by Yandex Cloud and is the code of the
+	// error on AWS.
+	namedQuota = regexp.MustCompile(`Quota limit ([A-Za-z0-9._-]+) exceeded|api error ([A-Za-z]+)`)
 )
 
 // cloudRefusal is the controller's sync failure when the cloud refused the
@@ -256,10 +273,32 @@ func cloudRefusal(synced xpv1.Condition) error {
 	if synced.Status != corev1.ConditionFalse || synced.Reason != xpv1.ReasonReconcileError {
 		return nil
 	}
-	if regexp.MustCompile(throttledRequest).MatchString(synced.Message) || !regexp.MustCompile(permanentRefusal).MatchString(synced.Message) {
+
+	if throttled.MatchString(synced.Message) || !permanentPattern.MatchString(synced.Message) {
 		return nil
 	}
 	return errors.New(synced.Message)
+}
+
+// QuotaRefused says whether a readiness error is the cloud refusing a
+// resource because a quota has no room, and names that quota when the cloud
+// does. The room comes back, so such a run waits for the quota instead of
+// failing; a missing right fails it as before.
+func QuotaRefused(err error) (string, bool) {
+	if err == nil {
+		return "", false
+	}
+
+	message := err.Error()
+	if throttled.MatchString(message) || !quotaPattern.MatchString(message) || rightsPattern.MatchString(message) {
+		return "", false
+	}
+
+	if named := namedQuota.FindStringSubmatch(message); named != nil {
+		return named[1] + named[2], true
+	}
+
+	return "", true
 }
 
 // providerRef points a managed resource at the tenant's ProviderConfig.

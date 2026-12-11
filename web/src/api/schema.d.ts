@@ -4201,7 +4201,7 @@ export interface components {
             platform?: components["schemas"]["PackPlatformFailure"];
             step?: string;
             attempt?: number;
-            /** @description What the failure's declaration names, the package's text fills its placeholders with them; a platform failure (its key in PackPlatformFailure) carries the platform's own: the machine, image, service, resource, measure, path or link it failed on. */
+            /** @description What the failure's declaration names, the package's text fills its placeholders with them; a platform failure (its key in PackPlatformFailure) carries the platform's own: the machine, image, service, resource, measure, path or link it failed on, or the quota that has no room. */
             params?: {
                 [key: string]: string;
             };
@@ -4210,7 +4210,7 @@ export interface components {
          * @description The key of a failure the platform itself raises (pipelines/spec.PlatformFailures equals this enum); a failure of another key is the package's or the test's own. The UI shows its own text.
          * @enum {string}
          */
-        PackPlatformFailure: "closure_unavailable" | "evaluation_failed" | "provision_failed" | "machine_unavailable" | "agent_lost" | "docker_unavailable" | "image_pull_failed" | "deploy_failed" | "service_not_ready" | "link_unreachable" | "metrics_unavailable" | "run_timeout" | "step_timeout" | "refused";
+        PackPlatformFailure: "closure_unavailable" | "evaluation_failed" | "provision_failed" | "machine_unavailable" | "quota_exhausted" | "agent_lost" | "docker_unavailable" | "image_pull_failed" | "deploy_failed" | "service_not_ready" | "link_unreachable" | "metrics_unavailable" | "run_timeout" | "step_timeout" | "refused";
         PackRunTimelineRefusal: {
             key: string;
             field?: string;

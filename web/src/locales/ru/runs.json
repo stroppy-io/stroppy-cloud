@@ -755,6 +755,7 @@
       "evaluation_failed": "Ошибка в коде пакета",
       "provision_failed": "Не удалось создать машины",
       "machine_unavailable": "Машина недоступна",
+      "quota_exhausted": "Квота облака исчерпана",
       "agent_lost": "Агент на машине перестал отвечать",
       "docker_unavailable": "На машине нет доступного Docker",
       "image_pull_failed": "Не удалось скачать образ",

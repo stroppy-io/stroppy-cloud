@@ -17729,6 +17729,7 @@ const (
 	PackPlatformFailureEvaluationFailed   PackPlatformFailure = "evaluation_failed"
 	PackPlatformFailureProvisionFailed    PackPlatformFailure = "provision_failed"
 	PackPlatformFailureMachineUnavailable PackPlatformFailure = "machine_unavailable"
+	PackPlatformFailureQuotaExhausted     PackPlatformFailure = "quota_exhausted"
 	PackPlatformFailureAgentLost          PackPlatformFailure = "agent_lost"
 	PackPlatformFailureDockerUnavailable  PackPlatformFailure = "docker_unavailable"
 	PackPlatformFailureImagePullFailed    PackPlatformFailure = "image_pull_failed"
@@ -17748,6 +17749,7 @@ func (PackPlatformFailure) AllValues() []PackPlatformFailure {
 		PackPlatformFailureEvaluationFailed,
 		PackPlatformFailureProvisionFailed,
 		PackPlatformFailureMachineUnavailable,
+		PackPlatformFailureQuotaExhausted,
 		PackPlatformFailureAgentLost,
 		PackPlatformFailureDockerUnavailable,
 		PackPlatformFailureImagePullFailed,
@@ -17771,6 +17773,8 @@ func (s PackPlatformFailure) MarshalText() ([]byte, error) {
 	case PackPlatformFailureProvisionFailed:
 		return []byte(s), nil
 	case PackPlatformFailureMachineUnavailable:
+		return []byte(s), nil
+	case PackPlatformFailureQuotaExhausted:
 		return []byte(s), nil
 	case PackPlatformFailureAgentLost:
 		return []byte(s), nil
@@ -17811,6 +17815,9 @@ func (s *PackPlatformFailure) UnmarshalText(data []byte) error {
 		return nil
 	case PackPlatformFailureMachineUnavailable:
 		*s = PackPlatformFailureMachineUnavailable
+		return nil
+	case PackPlatformFailureQuotaExhausted:
+		*s = PackPlatformFailureQuotaExhausted
 		return nil
 	case PackPlatformFailureAgentLost:
 		*s = PackPlatformFailureAgentLost
@@ -21295,7 +21302,7 @@ type PackRunTimelineFailure struct {
 	Attempt  OptInt                     `json:"attempt"`
 	// What the failure's declaration names, the package's text fills its placeholders with them; a
 	// platform failure (its key in PackPlatformFailure) carries the platform's own: the machine, image,
-	// service, resource, measure, path or link it failed on.
+	// service, resource, measure, path or link it failed on, or the quota that has no room.
 	Params OptPackRunTimelineFailureParams `json:"params"`
 }
 
@@ -21361,7 +21368,7 @@ func (s *PackRunTimelineFailure) SetParams(val OptPackRunTimelineFailureParams) 
 
 // What the failure's declaration names, the package's text fills its placeholders with them; a
 // platform failure (its key in PackPlatformFailure) carries the platform's own: the machine, image,
-// service, resource, measure, path or link it failed on.
+// service, resource, measure, path or link it failed on, or the quota that has no room.
 type PackRunTimelineFailureParams map[string]string
 
 func (s *PackRunTimelineFailureParams) init() PackRunTimelineFailureParams {

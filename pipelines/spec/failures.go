@@ -9,6 +9,7 @@ const (
 	FailEval            = "evaluation_failed"
 	FailProvision       = "provision_failed"
 	FailMachine         = "machine_unavailable"
+	FailQuota           = "quota_exhausted"
 	FailAgent           = "agent_lost"
 	FailDocker          = "docker_unavailable"
 	FailPull            = "image_pull_failed"
@@ -24,7 +25,7 @@ const (
 // PlatformFailures lists every platform failure key.
 func PlatformFailures() []string {
 	return []string{
-		FailClosure, FailEval, FailProvision, FailMachine, FailAgent, FailDocker, FailPull, FailDeploy,
+		FailClosure, FailEval, FailProvision, FailMachine, FailQuota, FailAgent, FailDocker, FailPull, FailDeploy,
 		FailServiceNotReady, FailLink, FailMetrics, FailRunTimeout, FailStepTimeout, FailRefused,
 	}
 }

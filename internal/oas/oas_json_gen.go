@@ -26069,6 +26069,8 @@ func (s *PackPlatformFailure) Decode(d *jx.Decoder) error {
 		*s = PackPlatformFailureProvisionFailed
 	case PackPlatformFailureMachineUnavailable:
 		*s = PackPlatformFailureMachineUnavailable
+	case PackPlatformFailureQuotaExhausted:
+		*s = PackPlatformFailureQuotaExhausted
 	case PackPlatformFailureAgentLost:
 		*s = PackPlatformFailureAgentLost
 	case PackPlatformFailureDockerUnavailable:

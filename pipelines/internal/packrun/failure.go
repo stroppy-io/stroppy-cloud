@@ -7,7 +7,9 @@ package packrun
 import (
 	"errors"
 	"fmt"
+	"maps"
 
+	"github.com/stroppy-io/stroppy-cloud/pipelines/internal/provision"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/abi"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/spec"
 )
@@ -36,8 +38,23 @@ func failure(typ, key string, err error, params map[string]string, step string) 
 // attempt is the run's attempt: one for a fresh run (reruns are new runs).
 const attempt = 1
 
-// platform ends the run where the platform failed.
+// platform ends the run where the platform failed. A machine or a provider
+// resource the cloud refused because a quota has no room is its own
+// failure: the server returns such a run to the queue, and the quota it
+// names is what the run waits for.
 func platform(key string, err error, step string, params map[string]string) *FailureError {
+	if key == spec.FailMachine || key == spec.FailProvision {
+		if quota, refused := provision.QuotaRefused(err); refused {
+			params = maps.Clone(params)
+			if params == nil {
+				params = map[string]string{}
+			}
+
+			params[wordQuota] = quota
+			key = spec.FailQuota
+		}
+	}
+
 	return &FailureError{Failure: failure(spec.FailurePlatform, key, err, params, step)}
 }
 
@@ -56,6 +73,9 @@ func failureOf(err error, key string) *FailureError {
 
 	return platform(key, err, "", nil)
 }
+
+// wordQuota names the quota the cloud refused in a failure's parameters.
+const wordQuota = "quota"
 
 // position is a Starlark place on the wire.
 func position(pos abi.Position) spec.Position {

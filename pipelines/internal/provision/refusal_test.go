@@ -1,6 +1,8 @@
 package provision
 
 import (
+	"errors"
+	"fmt"
 	"testing"
 
 	xpv1 "github.com/crossplane/crossplane-runtime/v2/apis/common/v1"
@@ -30,5 +32,64 @@ func TestCloudRefusalOnlyForGood(t *testing.T) {
 		if got := cloudRefusal(tc.c) != nil; got != tc.fail {
 			t.Errorf("%s: refusal %v, want %v", tc.name, got, tc.fail)
 		}
+	}
+}
+
+func TestQuotaRefused(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		name    string
+		err     error
+		quota   string
+		refused bool
+	}{
+		{
+			name: "yandex addresses", refused: true, quota: "vpc.externalAddresses.count",
+			err: errors.New("k8s.compute.yandex-cloud.jet.crossplane.io.v1alpha1.Instance/stroppy-stroppy-io-6330738e-db-1: " +
+				"failed: create failed: apply failed: Error while waiting operation to create instance: operation (id=fv4t) failed: " +
+				"rpc error: code = ResourceExhausted desc = RESOURCE_EXHAUSTED: Quota limit vpc.externalAddresses.count exceeded: ; " +
+				"last observed: Ready=False (Creating); Synced=False (ReconcileError: create failed: apply failed)"),
+		},
+		{
+			name: "yandex disks through the machine's words", refused: true, quota: "compute.ssdDisks.size",
+			err: fmt.Errorf("db-1: vm: %w", errors.New("Disk/x: failed: create failed: rpc error: code = ResourceExhausted desc = Quota limit compute.ssdDisks.size exceeded")),
+		},
+		{
+			name: "aws vcpu", refused: true, quota: "VcpuLimitExceeded",
+			err: errors.New("Instance/x: failed: api error VcpuLimitExceeded: You have requested more vCPU capacity than is available"),
+		},
+		{
+			name: "a quota the cloud does not name", refused: true,
+			err: errors.New("Disk/x: failed: rpc error: code = ResourceExhausted desc = quota exceeded"),
+		},
+		{
+			name: "yandex rights", refused: false,
+			err: errors.New("Instance/x: failed: rpc error: code = PermissionDenied desc = Permission denied"),
+		},
+		{
+			name: "yandex request rate", refused: false,
+			err: errors.New("Instance/x: failed: rpc error: code = ResourceExhausted desc = Request quota exceeded"),
+		},
+		{
+			name: "aws capacity", refused: false,
+			err: errors.New("Instance/x: failed: api error InsufficientInstanceCapacity"),
+		},
+		{
+			name: "another failure", refused: false,
+			err: errors.New("agent lost"),
+		},
+		{
+			name: "no error", refused: false,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			quota, refused := QuotaRefused(tc.err)
+			if refused != tc.refused || quota != tc.quota {
+				t.Errorf("QuotaRefused = (%q, %v), want (%q, %v)", quota, refused, tc.quota, tc.refused)
+			}
+		})
 	}
 }
