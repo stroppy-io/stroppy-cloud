@@ -2,12 +2,63 @@ load("@testing", "t")
 load("tpcc.star", "tpcc", "tpcc_picodata", "disk_too_small", "consistency_failed")
 load("stroppy/std@v0/workload.star", "delivery", report_file = "report")
 load("stroppy/picodata@v0/picodata.star", "memtx_too_small", "tier_needs_machines")
+load("stroppy/postgres@v0/postgres.star", "postgres")
 
 def test_stand_three_nodes():
     st = t.stand(tpcc, inputs = {"replicas": 2})
     t.eq(st.db.count, 1)
     t.eq(st.db_replica.count, 2)
     t.golden(st, "testdata/stand-3.json")
+
+# A listen block of the proxy's configuration, by name.
+def listen_block(conf, name):
+    start = conf.index("listen %s\n" % name)
+    end = conf.find("\nlisten ", start + 1)
+    return conf[start:end if end >= 0 else len(conf)]
+
+# Only the primary carries the section that starts a new cluster. On both
+# nodes the one that comes up first becomes the leader, and the proxy's
+# write path then has no server: checked on a real Patroni 4.1.5 pair.
+def test_only_the_primary_starts_the_patroni_cluster():
+    st = t.stand(tpcc, inputs = {"replicas": 1, "ha": "patroni", "haproxy": 1})
+    t.eq("bootstrap:\n" in st.postgres.files(st.db.first())[postgres.patroni_conf], True)
+    t.eq("bootstrap:\n" in getattr(st, "replica").files(st.db_replica.first())[postgres.patroni_conf], False)
+
+# Behind Patroni the REST API says who holds which role, so a listener
+# names every member and keeps the ones answering for its role: the write
+# path follows the primary, whoever it is. Without it the roles are the machines'.
+def test_patroni_listeners_name_every_member():
+    writers, readers = postgres.proxy_members("primary", "replica", "db", "db_replica", True)
+    t.eq([role for _, role in writers], ["db", "db_replica"])
+    t.eq([role for _, role in readers], ["db", "db_replica"])
+    writers, readers = postgres.proxy_members("primary", "replica", "db", "db_replica", False)
+    t.eq([role for _, role in writers], ["db"])
+    t.eq([role for _, role in readers], ["db_replica"])
+
+# A listener's servers are the machines of its members, each checked on the
+# port the listener names.
+def test_listener_names_the_machines_of_its_members():
+    def member(name, ip):
+        inst = struct(ip = ip, machine = struct(name = name))
+        return struct(on = lambda role: struct(instances = lambda: [inst]))
+    members = [(member("db-1", "10.0.0.1"), "db"), (member("db_replica-1", "10.0.0.2"), "db_replica")]
+    conf = postgres.haproxy_conf([("rw", 5000, members, 8008)], 1800, True)
+    block = listen_block(conf, "rw")
+    t.eq("    server db-1 10.0.0.1:5432 check port 8008 weight 100\n" in block, True)
+    t.eq("    server db_replica-1 10.0.0.2:5432 check port 8008 weight 100\n" in block, True)
+
+# The proxy is ready when every listener has a server that passed its
+# check, read from HAProxy's stats socket on loopback; a process that
+# listens alone says nothing about a path the workload can take. The
+# command was tried on the real haproxy:3.0 image.
+def test_proxy_is_ready_when_its_servers_are():
+    t.eq(postgres.proxy_ready(), [
+        "CMD", "bash", "-ec",
+        "haproxy -c -f " + postgres.haproxy_path
+        + " && exec 3<>/dev/tcp/127.0.0.1/8406 && printf 'show stat\\n' >&3 && "
+        + "cat <&3 | awk -F, '$2==\"BACKEND\" && $18!=\"UP\"{bad=1} END{exit bad}' "
+        + "&& exec 4<>/dev/tcp/127.0.0.1/8405",
+    ])
 
 def test_refuses_small_disk():
     st = t.bind(tpcc, inputs = {"warehouses": 10000}, db = t.machine(disk_gb = {"data": 100}))

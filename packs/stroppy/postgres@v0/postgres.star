@@ -43,6 +43,7 @@ pgbouncer_port = 6432
 exporter_port = 9187
 pgbouncer_exporter_port = 9127
 haproxy_metrics_port = 8405
+haproxy_stats_port = 8406
 
 # The open files of a database container: connections, tables, WAL
 # segments and sockets of a cluster.
@@ -402,6 +403,7 @@ def haproxy_conf(listeners, longest_step_s, patroni_mode):
             + "    maxconn 20000\n"
             + "    log /dev/log local0 info\n"
             + "    stats socket /tmp/haproxy.sock mode 660 level admin\n"
+            + "    stats socket 127.0.0.1:%d level admin\n" % haproxy_stats_port
             + "defaults\n"
             + "    mode tcp\n"
             + "    retries 2\n"
@@ -411,7 +413,7 @@ def haproxy_conf(listeners, longest_step_s, patroni_mode):
             + "    timeout check 5s\n"
             + "    log global\n"
             + "    option tcplog\n")
-    for name, port, service_ref, role, check_port in listeners:
+    for name, port, members, check_port in listeners:
         text += "\nlisten %s\n" % name
         text += "    bind *:%d\n" % port
         text += "    mode tcp\n"
@@ -423,8 +425,9 @@ def haproxy_conf(listeners, longest_step_s, patroni_mode):
         else:
             text += "    option tcp-check\n"
         text += "    default-server inter 3s fall 3 rise 2 on-marked-down shutdown-sessions\n"
-        for inst in service_ref.on(role).instances():
-            text += "    server %s %s:%d check port %d weight 100\n" % (inst.machine.name, inst.ip, pg_port, check_port)
+        for service_ref, role in members:
+            for inst in service_ref.on(role).instances():
+                text += "    server %s %s:%d check port %d weight 100\n" % (inst.machine.name, inst.ip, pg_port, check_port)
     text += ("\nlisten stats\n"
              + "    bind *:8404\n"
              + "    mode http\n"
@@ -437,17 +440,41 @@ def haproxy_conf(listeners, longest_step_s, patroni_mode):
              + "    http-request use-service prometheus-exporter if { path /metrics }\n")
     return text
 
+# proxy_members is whose machines a listener's servers are, as (service,
+# role) pairs: behind Patroni the REST API says who holds which role, so
+# both listeners name every member and keep the ones answering for their
+# role — the write path follows the primary, whoever it is. Without Patroni
+# the roles are the machines'.
+# proxy_ready is the proxy's readiness: its configuration valid, every
+# listener with a server that passed its check (read from HAProxy's stats
+# socket on loopback), and its own metrics answering. A process that
+# listens alone says nothing about a path the workload can take: HAProxy
+# takes its servers for up only after their checks pass.
+def proxy_ready():
+    backends_up = ("exec 3<>/dev/tcp/127.0.0.1/%d && printf 'show stat\\n' >&3 && " % haproxy_stats_port
+                   + "cat <&3 | awk -F, '$2==\"BACKEND\" && $18!=\"UP\"{bad=1} END{exit bad}'")
+    return ["CMD", "bash", "-ec",
+            "haproxy -c -f " + haproxy_path + " && " + backends_up + " && exec 4<>/dev/tcp/127.0.0.1/%d" % haproxy_metrics_port]
+
+def proxy_members(primary, replica, role_of_primary, role_of_replica, patroni_mode):
+    writers = [(primary, role_of_primary)]
+    readers = [(replica, role_of_replica)]
+    if patroni_mode:
+        return writers + readers, writers + readers
+    return writers, readers
+
 def proxy_services(i, workload, primary, replica, role_of_primary, role_of_replica, proxy, longest_step_s, patroni_mode, pooler):
-    listeners = [("rw", proxy_rw, primary, role_of_primary, patroni_port if patroni_mode else pg_port)]
+    writers, readers = proxy_members(primary, replica, role_of_primary, role_of_replica, patroni_mode)
+    listeners = [("rw", proxy_rw, writers, patroni_port if patroni_mode else pg_port)]
     if i.replicas > 0:
-        listeners.append(("ro", proxy_ro, replica, role_of_replica, patroni_port if patroni_mode else pg_port))
-    ports = sorted([port for _, port, _, _, _ in listeners])
+        listeners.append(("ro", proxy_ro, readers, patroni_port if patroni_mode else pg_port))
+    ports = sorted([port for _, port, _, _ in listeners])
     after = [primary] + ([replica] if i.replicas > 0 else [])
     out = [service(
         "haproxy", on = proxy, image = haproxy_image, ports = ports,
         files = lambda m: {haproxy_path: haproxy_conf(listeners, longest_step_s, patroni_mode)},
         scrape = ":%d/metrics" % haproxy_metrics_port, restart = "always", after = after,
-        ready = ["CMD", "bash", "-ec", "haproxy -c -f " + haproxy_path + " && exec 3<>/dev/tcp/127.0.0.1/%d" % haproxy_metrics_port],
+        ready = proxy_ready(),
     )]
     if pooler:
         if pooler:
@@ -480,11 +507,44 @@ def etcd_conf_text(m, i, etcd_service, etcd_role):
             + "enable-v2: false\n")
 
 # patroni_conf is a node's file: the DCS by host, the REST API and
-# PostgreSQL by the node's address, the roles, and the counters a standby
-# must hold at least at the primary's value, which Patroni takes from the DCS.
-def patroni_conf_text(m, i, workload, disk_type, etcd_service, etcd_role, settings):
+# PostgreSQL by the node's address, and the counters a standby must hold at
+# least at the primary's value, which Patroni takes from the DCS. The
+# bootstrap section is the primary's alone: a node carrying it starts a new
+# cluster when it finds none, so on both nodes the one that comes up first
+# becomes the leader, away from the listener that writes and from the
+# settings the primary's file carries. Without it a node waits for the
+# leader and joins it.
+def patroni_conf_text(m, i, workload, disk_type, etcd_service, etcd_role, settings, bootstraps):
     hosts = ",".join(["%s:%d" % (inst.ip, etcd_client_port) for inst in etcd_service.on(etcd_role).instances()])
     sync = i.sync_replicas > 0
+    bootstrap = ""
+    if bootstraps:
+        bootstrap = ("bootstrap:\n"
+                     # The init script runs once on the new cluster's primary with its
+                     # connection string; the file is not executable, sh runs it.
+                     + "    post_init: sh " + patroni_init + "\n"
+                     + "    dcs:\n"
+                     + "        ttl: 30\n"
+                     + "        loop_wait: 10\n"
+                     + "        retry_timeout: 10\n"
+                     + "        maximum_lag_on_failover: 1048576\n"
+                     + "        synchronous_mode: %s\n" % ("on" if sync else "off")
+                     + "        synchronous_mode_strict: %s\n" % ("true" if sync else "false")
+                     + "        synchronous_node_count: %d\n" % i.sync_replicas
+                     + "        failsafe_mode: false\n"
+                     + "        postgresql:\n"
+                     + "            use_pg_rewind: false\n"
+                     + "            use_slots: true\n")
+        if settings:
+            bootstrap += "            parameters:\n"
+            for key in ["max_connections", "max_worker_processes", "max_locks_per_transaction",
+                        "max_wal_senders", "max_replication_slots"] + (["wal_keep_size"] if i.replicas > 0 else []):
+                if key in settings:
+                    bootstrap += '                %s: "%s"\n' % (key, settings[key])
+                elif key == "wal_keep_size":
+                    bootstrap += '                wal_keep_size: "2048MB"\n'
+                else:
+                    bootstrap += '                %s: "%d"\n' % (key, {"max_locks_per_transaction": 64, "max_wal_senders": 10, "max_replication_slots": 10}[key])
     text = ("# patroni.yml - the package's node.\n"
             + "scope: stroppy\n"
             + "namespace: /service\n"
@@ -494,32 +554,7 @@ def patroni_conf_text(m, i, workload, disk_type, etcd_service, etcd_role, settin
             + "    connect_address: %s:%d\n" % (m.ip, patroni_port)
             + "etcd3:\n"
             + "    hosts: " + hosts + "\n"
-            + "bootstrap:\n"
-            # The init script runs once on the new cluster's primary with its
-            # connection string; the file is not executable, sh runs it.
-            + "    post_init: sh " + patroni_init + "\n"
-            + "    dcs:\n"
-            + "        ttl: 30\n"
-            + "        loop_wait: 10\n"
-            + "        retry_timeout: 10\n"
-            + "        maximum_lag_on_failover: 1048576\n"
-            + "        synchronous_mode: %s\n" % ("on" if sync else "off")
-            + "        synchronous_mode_strict: %s\n" % ("true" if sync else "false")
-            + "        synchronous_node_count: %d\n" % i.sync_replicas
-            + "        failsafe_mode: false\n"
-            + "        postgresql:\n"
-            + "            use_pg_rewind: false\n"
-            + "            use_slots: true\n")
-    if settings:
-        text += "            parameters:\n"
-        for key in ["max_connections", "max_worker_processes", "max_locks_per_transaction",
-                    "max_wal_senders", "max_replication_slots"] + (["wal_keep_size"] if i.replicas > 0 else []):
-            if key in settings:
-                text += '                %s: "%s"\n' % (key, settings[key])
-            elif key == "wal_keep_size":
-                text += '                wal_keep_size: "2048MB"\n'
-            else:
-                text += '                %s: "%d"\n' % (key, {"max_locks_per_transaction": 64, "max_wal_senders": 10, "max_replication_slots": 10}[key])
+            + bootstrap)
     text += ("postgresql:\n"
              + "    listen: 0.0.0.0:%d\n" % pg_port
              + "    connect_address: %s:%d\n" % (m.ip, pg_port)
@@ -573,7 +608,7 @@ def patroni_services(i, workload, disk_type, db, db_replica, etcd_service, etcd_
         return {
             pg_conf: conf_text(i.version, settings, extra),
             pg_hba: hba_conf(),
-            patroni_conf: patroni_conf_text(m, i, workload, disk_type, etcd_service, etcd_role, settings),
+            patroni_conf: patroni_conf_text(m, i, workload, disk_type, etcd_service, etcd_role, settings, is_primary),
             patroni_init: patroni_init_sh(i),
         }
 
@@ -747,10 +782,15 @@ postgres = struct(
     server_settings = server_settings,
     conf_text = conf_text,
     hba_conf = hba_conf,
+    haproxy_path = haproxy_path,
+    patroni_conf = patroni_conf,
     postgres_engine = postgres_engine,
     plain_services = plain_services,
     huge_pages = huge_pages,
     share = share,
     nofile = nofile,
     proxy_services = proxy_services,
+    proxy_members = proxy_members,
+    haproxy_conf = haproxy_conf,
+    proxy_ready = proxy_ready,
 )
