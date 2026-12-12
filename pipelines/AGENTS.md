@@ -168,7 +168,12 @@ loopback и docker0, один случайный порт; адреса — в e
 `ctx.container`/`ctx.start` идёт в сети хоста и получает его в
 `OTEL_EXPORTER_OTLP_ENDPOINT`; сервисы с `scrape` читает исполнитель
 (`dockerlib.Spec.Scrape`, серия `scope.name="graphene.obs"`), им адрес не
-нужен. Примитив `ctx.collector(m)` отдаёт пакету объект `collector{endpoint}`:
+нужен. `scrape` сервиса — `:9187/metrics` (порт с путём) или путь на первом
+порту (`/metrics`); адрес на loopback машины собирает одна функция,
+`abi.Service.ScrapeURL`, иная форма — отказ на объявлении сервиса. Адрес
+строился из первого порта сервиса при любом значении, и с `:9187/metrics`
+получался `127.0.0.1:9187:9187`: до 0.8.20 метрики PostgreSQL, OrioleDB, MPP,
+CockroachDB, Picodata и YDB не собирались. Примитив `ctx.collector(m)` отдаёт пакету объект `collector{endpoint}`:
 `std` пишет экспортер в конфиг stroppy (`runs.otlp_export`; stroppy
 6.6 не читает OTEL-env, но ресурс берёт из `OTEL_RESOURCE_ATTRIBUTES` через
 `resource.Default()`). Без `metrics_url` окно, которое открывает метрика

@@ -19,9 +19,6 @@ import (
 // The stand declarations: role, disk, service, job, host.*, link; selectors
 // of a role's machines; lazy references resolved at deploy.
 
-// maxPort is the largest port a service may publish.
-const maxPort = 65535
-
 // Named kinds of a link's ends and the attributes of a reference.
 const (
 	kindRole     = "role"
@@ -238,11 +235,15 @@ func serviceBuiltin(thread *starlark.Thread, args map[string]starlark.Value) (st
 	ports, _ := builtins.AsList(args["ports"])
 	for i := range ports.Len() {
 		n, ok := builtins.Int(ports.Index(i))
-		if !ok || n < 1 || n > maxPort {
+		if !ok || n < 1 || n > abi.MaxPort {
 			return nil, fmt.Errorf("service %q: %w", svc.Key, errPortsRange)
 		}
 
 		svc.Ports = append(svc.Ports, n)
+	}
+
+	if _, err := svc.ScrapeURL(); err != nil {
+		return nil, fmt.Errorf("service %q: %w", svc.Key, err)
 	}
 
 	settings, err := containerSettingsOf("service", svc.Key, args)

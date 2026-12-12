@@ -8,6 +8,41 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func TestScrapeURL(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name   string
+		scrape string
+		ports  []int
+		want   string
+		refuse string
+	}{
+		{"a port of its own", ":9187/metrics", []int{5432, 9187}, "http://127.0.0.1:9187/metrics", ""},
+		{"a port named, not declared", ":8765/counters/prometheus", []int{2135}, "http://127.0.0.1:8765/counters/prometheus", ""},
+		{"the first port", "/metrics", []int{9104}, "http://127.0.0.1:9104/metrics", ""},
+		{"the first of two", "/_status/vars", []int{8080, 26257}, "http://127.0.0.1:8080/_status/vars", ""},
+		{"none", "", []int{5432}, "", ""},
+		{"no path", ":9187", []int{5432}, "", "want :port/path or /path"},
+		{"no port", "9187/metrics", []int{5432}, "", "want :port/path or /path"},
+		{"a word", "metrics", []int{5432}, "", "want :port/path or /path"},
+		{"zero port", ":0/metrics", []int{5432}, "", "want 1..65535"},
+		{"a port above the range", ":70000/metrics", []int{5432}, "", "want 1..65535"},
+		{"a path without ports", "/metrics", nil, "", "the service has no port"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			got, err := (&Service{Scrape: tc.scrape, Ports: tc.ports}).ScrapeURL()
+			if tc.refuse != "" {
+				require.ErrorContains(t, err, tc.refuse)
+				return
+			}
+			require.NoError(t, err)
+			require.Equal(t, tc.want, got)
+		})
+	}
+}
+
 func TestTypeString(t *testing.T) {
 	t.Parallel()
 	cases := []struct {

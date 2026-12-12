@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -18,6 +19,12 @@ import (
 // The Go shapes a test declaration resolves to. Code (stand, run, lambdas,
 // widget trees) stays a Starlark value: the pipeline interpreter executes it;
 // everything the core reads without executing is plain data.
+
+// MaxPort is the largest port a service may publish or scrape on.
+const MaxPort = 65535
+
+// errScrape is a scrape that names no port and path the service can be read on.
+var errScrape = errors.New("not a scrape endpoint")
 
 // Errors of the manifest's own checks.
 var (
@@ -488,11 +495,13 @@ type Service struct {
 	ReadyInterval time.Duration
 	ReadyAttempts int
 	Logs          string
-	Scrape        string
-	After         []Named
-	TLS           TLS
-	SSHGroup      string
-	SSHDir        string
+	// Scrape is the service's metrics endpoint: a port with a path
+	// (":9187/metrics"), else a path on the first port.
+	Scrape   string
+	After    []Named
+	TLS      TLS
+	SSHGroup string
+	SSHDir   string
 	// Restart is the restart policy: always or on-failure ("" = never).
 	Restart string
 	// Mounts are bind mounts: container path -> host path.
@@ -504,6 +513,42 @@ type Service struct {
 	// SecurityOpt are docker --security-opt values.
 	SecurityOpt []string
 	Pos         Position
+}
+
+// ScrapeURL is where the service's metrics are read on its machine: the
+// port the scrape names before its path (":9187/metrics"), else the
+// service's first port. No scrape is no URL; a scrape that is neither
+// form, or a path on a service without ports, is refused.
+func (s *Service) ScrapeURL() (string, error) {
+	scrape := s.Scrape
+	if scrape == "" {
+		return "", nil
+	}
+
+	if !strings.HasPrefix(scrape, ":") {
+		if !strings.HasPrefix(scrape, "/") {
+			return "", fmt.Errorf("scrape %q: want :port/path or /path: %w", scrape, errScrape)
+		}
+
+		if len(s.Ports) == 0 {
+			return "", fmt.Errorf("scrape %q: the service has no port: %w", scrape, errScrape)
+		}
+
+		scrape = fmt.Sprintf(":%d%s", s.Ports[0], scrape)
+	}
+
+	port, path, found := strings.Cut(scrape[1:], "/")
+
+	number, err := strconv.Atoi(port)
+	if !found || path == "" || err != nil {
+		return "", fmt.Errorf("scrape %q: want :port/path or /path: %w", s.Scrape, errScrape)
+	}
+
+	if number < 1 || number > MaxPort {
+		return "", fmt.Errorf("scrape %q: want 1..%d: %w", s.Scrape, MaxPort, errScrape)
+	}
+
+	return "http://127.0.0.1" + scrape, nil
 }
 
 // Job is a one-shot container.

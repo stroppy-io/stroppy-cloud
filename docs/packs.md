@@ -1527,8 +1527,10 @@ without them ends the run with `report_missing` and `error: too_large`.
 
 **Telemetry.** Every container of the run gets `OTEL_RESOURCE_ATTRIBUTES`
 (`stroppy_run_id`, `stroppy_tenant`, `stroppy_machine`, `stroppy_step`): the
-labels of its series. A service with a `scrape` path is read by the
-executor, which ships the readings under its own credential. The
+labels of its series. A service with a `scrape` is read by the executor
+on its machine's loopback: the port the scrape names with its path
+(`:9187/metrics`), else its first port (`/metrics`). The executor ships
+the readings under its own credential. The
 workload's own telemetry goes the same way: the executor on every machine
 opens a local OTLP intake (loopback and the docker bridge, one plaintext
 port), stamps the run on every resource and forwards to the door under the

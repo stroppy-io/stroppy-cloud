@@ -551,7 +551,12 @@ func (r *run) startService(ctx pipeline.Context, svc *abi.Service, machine *bind
 
 	cfg.Healthcheck = healthcheck
 
-	dockerSpec := dockerlib.Spec{Name: name, Config: cfg, Host: host, Scrape: r.scrapeOf(svc), ScrapeEvery: scrapeEvery}
+	scrape, err := svc.ScrapeURL()
+	if err != nil {
+		return platform(spec.FailDeploy, err, "", map[string]string{kindService: svc.Key})
+	}
+
+	dockerSpec := dockerlib.Spec{Name: name, Config: cfg, Host: host, Scrape: scrape, ScrapeEvery: scrapeEvery}
 
 	if kept, found := r.reuseOf(svc, machine.Name); found {
 		r.attachService(ctx, r.agentOfMachine(machine.Name), kept.Name)
@@ -652,24 +657,6 @@ func (r *run) readyOf(thread *starlark.Thread, svc *abi.Service, machine *bind.M
 	}
 
 	return strListOr(value), nil
-}
-
-// scrapeOf is the service's scrape endpoint on its first port.
-func (r *run) scrapeOf(svc *abi.Service) string {
-	if svc.Scrape == "" {
-		return ""
-	}
-
-	port := 0
-	if len(svc.Ports) > 0 {
-		port = svc.Ports[0]
-	}
-
-	if port == 0 {
-		return ""
-	}
-
-	return fmt.Sprintf("http://127.0.0.1:%d%s", port, svc.Scrape)
 }
 
 // Health gaps of a service's readiness check: the probe interval, its

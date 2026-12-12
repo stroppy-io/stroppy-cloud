@@ -280,6 +280,9 @@ func TestStand(t *testing.T) {
 	require.Equal(t, "db", st.Hosts[0].On.Role.Key)
 	require.Equal(t, []string{"db", "runner", "postgres", "exporter", "seed"}, st.Keys())
 	require.Equal(t, "db", st.Service("exporter").On.Role.Key)
+	url, err := st.Service("exporter").ScrapeURL()
+	require.NoError(t, err)
+	require.Equal(t, "http://127.0.0.1:9187/metrics", url)
 	require.Nil(t, st.Role("nope"))
 	require.Nil(t, st.Service("nope"))
 	_, err = StandOf(listOf(intValue()))
@@ -436,6 +439,8 @@ func TestErrors(t *testing.T) {
 		{"service on type", `service("s", on = "db", image = "x")`, "want role | selector"},
 		{"service port", "db = role(\"db\")\nservice(\"s\", on = db, image = \"x\", ports = [70000])", "want 1..65535"},
 		{"service after", "db = role(\"db\")\nservice(\"s\", on = db, image = \"x\", after = [db])", "want service | job"},
+		{"service scrape", "db = role(\"db\")\nservice(\"s\", on = db, image = \"x\", scrape = \"metrics\")", "scrape \"metrics\": want :port/path or /path"},
+		{"service scrape portless", "db = role(\"db\")\nservice(\"s\", on = db, image = \"x\", scrape = \"/metrics\")", "scrape \"/metrics\": the service has no port"},
 		{"choice empty", `input.choice("c", [])`, "at least one"},
 		{"choice type", `input.choice("c", 5)`, "got int, want list[str]"},
 		{"tabs shape", `tabs(column("k"))`, "want (str, widget)"},
