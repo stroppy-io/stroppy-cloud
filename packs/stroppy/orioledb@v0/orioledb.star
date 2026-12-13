@@ -13,6 +13,16 @@ load("stroppy/postgres@v0/postgres.star",
      "login", "replication", "scripts", "client", "url")
 
 # doc: hub.docker.com/r/orioledb/orioledb — the release and main images by tag
+# disk_need is what the engine takes on its data disk for a data volume:
+# its page files and undo logs, which it cleans up behind the workload
+# rather than ahead of it. Measured on the TPC-DS benchmark at SF1: the
+# volume the other engines take (5 GB, an 8 GB disk) filled the disk at
+# 85 % of the run, the same run finished on a 32 GB disk.
+orioledb_disk_factor = 4
+
+def disk_need(data_gb):
+    return data_gb * orioledb_disk_factor
+
 image_tags = ["latest-pg18", "latest-pg17", "latest-pg16",
               "beta19-pg18", "beta19-pg17", "beta19-pg16",
               "beta18-pg18", "beta18-pg17", "beta18-pg16",
@@ -189,9 +199,9 @@ def stand(i, env, workload):
     longest = proxy_timeout(workload)
     engine = orioledb_engine(i, workload)
     db = role("db", count = 1, size = machines.size(i, "db", "m"), mem = "standard",
-              disks = [disk("data", gb = machines.disk_gb(i, "db"), need = workload.data_gb, cls = "ssd", mount = "/data")])
+              disks = [disk("data", gb = machines.disk_gb(i, "db"), need = disk_need(workload.data_gb), cls = "ssd", mount = "/data")])
     db_replica = role("db_replica", count = i.replicas, size = machines.size(i, "db_replica", "m"), mem = "standard",
-                      disks = [disk("data", gb = machines.disk_gb(i, "db_replica"), need = workload.data_gb, cls = "ssd", mount = "/data")])
+                      disks = [disk("data", gb = machines.disk_gb(i, "db_replica"), need = disk_need(workload.data_gb), cls = "ssd", mount = "/data")])
     services, primary, replica = plain_services(i, workload, disk_type, db, db_replica, engine)
     out = [db, db_replica] + services
     if i.haproxy > 0:
