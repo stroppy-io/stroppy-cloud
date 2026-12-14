@@ -1,3 +1,4 @@
+import { keys } from '@api/queries/keys'
 import { metricExplorerKey, runQueries } from '@api/queries/runs'
 import {
   explorerSearchOf,
@@ -9,10 +10,12 @@ import {
   type ExplorerState,
   MetricExplorer,
 } from '@components/metrics/MetricExplorer'
+import { PackRunPage, usePackRunPage } from '@components/runs/detail/PackRunPage'
 import { TelemetryLayout } from '@components/runs/detail/TelemetryLayout'
 import { TelemetryToolbar } from '@components/runs/detail/TelemetryToolbar'
 import { telemetrySearchSchema } from '@components/runs/detail/telemetry-search'
 import { RadioButtonGroup, ToolbarButton } from '@grafana/ui'
+import { useRun } from '@hooks/useRun'
 import { useTelemetryRange } from '@hooks/useTelemetryRange'
 import { useTenant } from '@hooks/useTenant'
 import { useIsFetching, useQueryClient } from '@tanstack/react-query'
@@ -21,15 +24,18 @@ import { useTranslation } from 'react-i18next'
 import { z } from 'zod'
 import { MetricsRawDrawer } from './MetricsRawDrawer'
 import { liveMetricRefresh, metricReadPolicy } from './metric-read'
+import { type MetricsView, metricsViewOf, metricsViewSearch } from './metrics-view'
 
-// The telemetry window and explorer controls live in the URL.
+// The telemetry window, the explorer controls, the view and the page tabs live in the URL.
 export const runMetricsSearchSchema = telemetrySearchSchema.extend({
   layout: z.enum(['grid', 'list']).default('grid').catch('grid'),
   ...explorerSearchSchema.shape,
+  ...metricsViewSearch.shape,
 })
 export type RunMetricsSearch = z.infer<typeof runMetricsSearchSchema>
 
 const PANEL_HEIGHT = { grid: 240, list: 320 } as const
+const KEY_SURFACE = 'metrics'
 
 export function RunMetricsTab({
   id,
@@ -49,6 +55,11 @@ export function RunMetricsTab({
   } = metricReadPolicy(range)
   const window = useMemo(() => ({ start, end }), [start, end])
   const [raw, setRaw] = useState(false)
+  const isPackRun = !!useRun(slug, id).data?.pack
+  // The test's own page of the metrics that matter; a package that declares none has no widget here.
+  const page = usePackRunPage(slug, id, KEY_SURFACE, search.pageTabs, range, isPackRun)
+  const hasPage = !!page.data?.widget
+  const view = metricsViewOf(search.view, hasPage)
   const explorerState = explorerStateOf(search)
   const onExplorerChange = (next: Partial<ExplorerState>) => onSearchChange(explorerSearchOf(next))
   const explorerSource = useMemo(
@@ -63,25 +74,42 @@ export function RunMetricsTab({
   )
   const client = useQueryClient()
   const explorerKey = metricExplorerKey(slug, id)
-  const explorerFetching = useIsFetching({ queryKey: explorerKey }) > 0
-  const refresh = () => void client.refetchQueries({ queryKey: explorerKey, type: 'active' })
+  const pageKey = [...keys.t(slug), 'runs', 'packPage', id, KEY_SURFACE]
+  const fetching = useIsFetching({ queryKey: explorerKey }) + useIsFetching({ queryKey: pageKey })
+  const refresh = () => {
+    void client.refetchQueries({ queryKey: explorerKey, type: 'active' })
+    if (isPackRun) void client.refetchQueries({ queryKey: pageKey, type: 'active' })
+  }
 
   const toolbar = (
     <TelemetryToolbar
       range={{ ...range, refresh: range.refresh || (range.isLive ? liveMetricRefresh : '') }}
-      isLoading={explorerFetching}
+      isLoading={fetching > 0}
       onRefresh={refresh}
       actions={
         <>
-          <RadioButtonGroup<RunMetricsSearch['layout']>
-            size="md"
-            value={search.layout}
-            options={[
-              { value: 'grid', icon: 'apps', ariaLabel: t('runs.metrics.layout.grid') },
-              { value: 'list', icon: 'list-ul', ariaLabel: t('runs.metrics.layout.list') },
-            ]}
-            onChange={(v) => onSearchChange({ layout: v })}
-          />
+          {hasPage && (
+            <RadioButtonGroup<MetricsView>
+              size="md"
+              value={view}
+              options={[
+                { value: 'key', label: t('runs.metrics.view.key') },
+                { value: 'all', label: t('runs.metrics.view.all') },
+              ]}
+              onChange={(v) => onSearchChange({ view: v })}
+            />
+          )}
+          {view === 'all' && (
+            <RadioButtonGroup<RunMetricsSearch['layout']>
+              size="md"
+              value={search.layout}
+              options={[
+                { value: 'grid', icon: 'apps', ariaLabel: t('runs.metrics.layout.grid') },
+                { value: 'list', icon: 'list-ul', ariaLabel: t('runs.metrics.layout.list') },
+              ]}
+              onChange={(v) => onSearchChange({ layout: v })}
+            />
+          )}
           <ToolbarButton
             icon="brackets-curly"
             onClick={() => setRaw(true)}
@@ -96,14 +124,26 @@ export function RunMetricsTab({
 
   return (
     <TelemetryLayout toolbar={toolbar}>
-      <MetricExplorer
-        source={explorerSource}
-        state={explorerState}
-        onChange={onExplorerChange}
-        range={range.range}
-        chartHeight={PANEL_HEIGHT[search.layout]}
-        layout={search.layout}
-      />
+      {view === 'key' && isPackRun ? (
+        <PackRunPage
+          slug={slug}
+          id={id}
+          surface={KEY_SURFACE}
+          selection={search.pageTabs}
+          onSelect={(next) => onSearchChange({ pageTabs: next })}
+          range={range}
+          height={PANEL_HEIGHT.grid}
+        />
+      ) : (
+        <MetricExplorer
+          source={explorerSource}
+          state={explorerState}
+          onChange={onExplorerChange}
+          range={range.range}
+          chartHeight={PANEL_HEIGHT[search.layout]}
+          layout={search.layout}
+        />
+      )}
       {raw && (
         <MetricsRawDrawer
           slug={slug}
