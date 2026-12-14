@@ -85,6 +85,31 @@ func TestLoadErrors(t *testing.T) {
 	require.NotEmpty(t, loadErr.Diagnostics)
 }
 
+// An exported file that does not evaluate leaves no test to find: a launch
+// is told why the file failed, not that its test is missing. The second
+// answer sent a reader looking for a lost test where a package did not load.
+func TestLoadTellsWhyAnExportDidNotEvaluate(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	h := New(nil, DefaultLimits(), nil)
+
+	broken := closure(t)
+	file, err := NewFile("x.star", []byte("nope()\n"))
+	require.NoError(t, err)
+	broken[pkg().String()].Files["x.star"] = file
+
+	_, err = h.Load(ctx, broken, pkg(), "x", nil)
+
+	require.ErrorIs(t, err, ErrLoadFailed)
+	require.NotErrorIs(t, err, ErrNoSuchTest)
+
+	var failed *LoadError
+	require.ErrorAs(t, err, &failed)
+	require.Contains(t, failed.Summary(), "x.star:")
+	require.Contains(t, failed.Summary(), "nope")
+}
+
 // A stand's `fail` is the package refusing the launch in its own words: a
 // run's load answers the words alone, without the diagnostic a package
 // author reads. Any other failure of the stand stays a load error.

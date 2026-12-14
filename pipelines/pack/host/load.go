@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"go.starlark.net/starlark"
@@ -66,6 +67,9 @@ func (e *LoadError) Unwrap() error { return ErrLoadFailed }
 // traceback opens the call stack an evaluation error's diagnostic ends with.
 const traceback = " (Traceback (most recent call last)"
 
+// failedToEvaluate is the diagnostic of a file the host could not evaluate.
+func failedToEvaluate(diag check.Diagnostic) bool { return diag.Code == check.CodeEvalFailed }
+
 // Summary is the failure as a launch is told of it: every diagnostic at its
 // position, without the call stacks a package author reads in the editor.
 func (e *LoadError) Summary() string {
@@ -121,6 +125,12 @@ func (h *Host) Load(
 	}
 
 	if test == nil {
+		// An export that did not evaluate leaves no test to find: a launch
+		// is told why the file failed, as any other load failure is.
+		if slices.ContainsFunc(res.Diagnostics, failedToEvaluate) {
+			return nil, &LoadError{Diagnostics: res.Diagnostics}
+		}
+
 		return nil, fmt.Errorf("%w %q in %s", ErrNoSuchTest, key, pkg)
 	}
 

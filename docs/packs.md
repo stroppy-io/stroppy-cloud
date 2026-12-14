@@ -1625,6 +1625,9 @@ characters and carries none of the launch's secret input values
 given. A stand that fails by a bug is refused the same way, told at its
 position without the call stack (`host.LoadError.Summary`); the stack
 stays in the diagnostic the editor and `stroppy-cloud pack test` show.
+An exported file that does not evaluate leaves the launch no test to
+find, and is refused the same way, with the file's own diagnostic —
+never as a missing test.
 
 A stand the launch's own options cannot bind — a kept, brought or reused
 stand where a service needs a disposable machine, a reused role for a
