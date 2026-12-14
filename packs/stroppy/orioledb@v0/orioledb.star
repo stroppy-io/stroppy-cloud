@@ -10,7 +10,7 @@ load("stroppy/postgres@v0/postgres.star",
      "plain_services", "proxy_services", "server_settings", "share", "clamp", "ceil_to",
      "huge_pages", "server_env", "ready", "server_args", "exporter_cmd", "replica_bootstrap",
      "pg_conf", "pg_hba", "pg_init", "pg_data", "pg_port", "proxy_rw", "exporter_port", "exporter_image",
-     "login", "replication", "scripts", "client", "url")
+     "login", "replication", "scripts", "client", "url", "pg_metrics")
 
 # doc: hub.docker.com/r/orioledb/orioledb — the release and main images by tag
 # disk_need is what the engine takes on its data disk for a data volume:
@@ -213,6 +213,7 @@ def stand(i, env, workload):
     return out
 
 orioledb = struct(
+    metrics = pg_metrics,
     image_tags = image_tags,
     exporter_image = exporter_image,
     queries_path = queries_path,

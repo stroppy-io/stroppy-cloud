@@ -373,7 +373,15 @@ def _url(st, i):
     return "postgres://admin:%s@%s?sslmode=disable" % (_password, endpoint)
 
 # The scripts the old catalog gave the picodata protocol; a workload refuses the others.
-picodata = struct(refusals = [memtx_too_small, tier_needs_machines, motion_rows_too_many], can_start = _can_start, inputs = _inputs, scripts = ["tpcc/tx", "tpcb/tx", "tpch/tx", "tpcds", "simple", "execute_sql", "baseline", "banking"],
+# What the Metrics tab watches on a Picodata cluster: queries per second,
+# their 95th percentile of latency, transaction conflicts per second.
+picodata_metrics = [
+    section("metrics_pico_queries", chart(metric("sum(rate(pico_sql_query_duration_count[1m]))"))),
+    section("metrics_pico_latency", chart(metric("histogram_quantile(0.95, sum by (le) (rate(pico_sql_query_duration_bucket[1m])))"))),
+    section("metrics_pico_conflicts", chart(metric("sum(rate(tnt_memtx_mvcc_conflicts[1m]))"))),
+]
+
+picodata = struct(metrics = picodata_metrics, refusals = [memtx_too_small, tier_needs_machines, motion_rows_too_many], can_start = _can_start, inputs = _inputs, scripts = ["tpcc/tx", "tpcb/tx", "tpch/tx", "tpcds", "simple", "execute_sql", "baseline", "banking"],
                   driver = "picodata", stand = _stand, url = _url, rules = _rules,
                   # The run table's name of the stand: a CEL expression over the run's inputs.
                   subject = "'Picodata ' + inputs.version + ' · ×' + string(inputs.nodes) + (inputs.haproxy > 0 ? ' · HAProxy' : '')",

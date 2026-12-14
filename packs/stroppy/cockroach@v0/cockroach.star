@@ -187,7 +187,24 @@ def _url(st, i):
         return "postgresql://root@%s/defaultdb?sslmode=verify-full&%s" % (_sql(host), files)
     return "postgresql://root@%s/defaultdb?sslmode=disable" % _sql(host)
 
+# What the Metrics tab watches on a CockroachDB cluster: transactions by
+# outcome and statements by kind per node, the 95th percentile of statement
+# latency, each node's processor load.
+cockroach_metrics = [
+    section("metrics_crdb_transactions", chart(
+        metric('label_replace(rate(sql_txn_commit_count[1m]), "outcome", "commit", "", "")'),
+        metric('label_replace(rate(sql_txn_abort_count[1m]), "outcome", "abort", "", "")'))),
+    section("metrics_crdb_statements", chart(
+        metric('label_replace(rate(sql_select_count[1m]), "kind", "select", "", "")'),
+        metric('label_replace(rate(sql_insert_count[1m]), "kind", "insert", "", "")'),
+        metric('label_replace(rate(sql_update_count[1m]), "kind", "update", "", "")'),
+        metric('label_replace(rate(sql_delete_count[1m]), "kind", "delete", "", "")'))),
+    section("metrics_crdb_latency", chart(metric("histogram_quantile(0.95, sum by (le) (rate(exec_latency_bucket[1m])))"))),
+    section("metrics_crdb_cpu", chart(metric("sys_cpu_combined_percent_normalized"))),
+]
+
 cockroach = struct(
+    metrics = cockroach_metrics,
     versions = _images.keys(),
     scripts = ["tpcc/tx", "tpcc/procs", "tpcb/tx", "tpcb/procs", "tpch/tx", "simple", "execute_sql", "baseline"],
     inputs = _inputs,

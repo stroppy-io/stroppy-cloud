@@ -3,6 +3,7 @@ load("@stand", "disk", "host", "role", "service")
 load("@test", "input", "seconds")
 load("bootstrap.star", "cluster_script", "init_script")
 load("stroppy/std@v0/machines.star", "machines")
+load("stroppy/postgres@v0/postgres.star", "pg_metrics")
 
 _registry = "docker.stroppy.io/stroppy-io/"
 _data = "/data/mpp"
@@ -214,6 +215,7 @@ def _stand(i, workload, release):
 def mpp_engine(name, releases, default):
     version = input.choice("version", list(releases), default = default)
     return struct(
+        metrics = pg_metrics,
         inputs = [version, segment_hosts, segments_per_host, optimizer, tuning] +
                  machines.inputs(["coordinator", "db"], disks = ["coordinator", "db"]),
         scripts = _scripts,

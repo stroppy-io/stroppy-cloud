@@ -2,10 +2,10 @@
 # package: every script the catalog gave each protocol.
 pack(
     name = "stroppy/custom",
-    version = "0.1.3",
+    version = "0.1.4",
     abi = 1,
     description = "Your own database image on the stand's machines: its environment and command, its data directory, its ready check, and how stroppy connects.",
-    deps = {"stroppy/std@v0": "0.12.3"},
+    deps = {"stroppy/std@v0": "0.12.4"},
     exports = ["custom.star"],
     locales = "locales",
 )

@@ -20,5 +20,9 @@
   "inputs.version": "Версия PostgreSQL",
   "inputs.wal_archive": "Архивация WAL",
   "rules.patroni_needs_replica": "Patroni нужна хотя бы одна реплика для переключения",
-  "rules.sync_le_replicas": "Синхронных реплик не может быть больше, чем реплик"
+  "rules.sync_le_replicas": "Синхронных реплик не может быть больше, чем реплик",
+  "sections.metrics_pg_cache": "Доля попаданий в кэш",
+  "sections.metrics_pg_lag": "Отставание реплики, секунды",
+  "sections.metrics_pg_rows": "Строк в секунду",
+  "sections.metrics_pg_sessions": "Сессии по состояниям"
 }

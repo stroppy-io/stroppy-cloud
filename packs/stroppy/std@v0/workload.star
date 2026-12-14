@@ -92,6 +92,11 @@ def _exp(x):
     return total
 
 qps = measure("qps", unit = "reqps", better = "higher", series = metric("sum(stroppy_queries_per_second{})"))
+
+# _kind is an expression as one named line of a chart: lines of one chart
+# are told apart by their labels.
+def _kind(expr, kind):
+    return metric('label_replace(%s, "kind", "%s", "", "")' % (expr, kind))
 tps = measure("tps", unit = "reqps", better = "higher", series = metric("sum(stroppy_tps)"))
 errors = measure("errors", unit = "short", better = "lower", series = metric("sum(stroppy_terminal_errors_total)"))
 load_duration = measure("load_duration_seconds", unit = "s", better = "lower")
@@ -479,6 +484,20 @@ def benchmark(key, engine, script, inputs, data, parameters, scale = None,
     refusals = (refusals or []) + getattr(engine, "refusals", [])
     if refusals:
         own["refusals"] = refusals
+    # The Metrics tab opens on this page: what the workload does, what the
+    # machines bear and what the engine watches. The workload's rates are its
+    # measures' series, named as the results name them.
+    blocks = [
+        section("metrics_throughput", chart(tps.series(), qps.series())),
+        section("metrics_transactions", chart(metric('sum by (tx_name) (rate(stroppy_transactions_total{tx_action="commit"}[1m]))'))),
+        section("metrics_latency", chart(*[m.series() for m, _, _ in latencies])),
+        section("metrics_errors", chart(
+            _kind("sum(rate(stroppy_terminal_errors_total[1m]))", "terminal"),
+            _kind("sum(rate(stroppy_failed_queries_total[1m]))", "query"))),
+        section("metrics_cpu", chart(metric("docker.container.cpu.percent"))),
+        section("metrics_memory", chart(metric("docker.container.memory.bytes / 107373741824"))),
+    ] + list(getattr(engine, "metrics", []))
+    shown = {"metrics": grid(*blocks, **{"cols": 2})}
     # The row of the run table: the stand the engine names — `subject` is a
     # CEL expression over the run's inputs —, then the load and the result.
     row = {}
@@ -486,10 +505,8 @@ def benchmark(key, engine, script, inputs, data, parameters, scale = None,
         row[cols.subject] = fmt("stand", **{"subject": cel(engine.subject)})
     row[cols.workload] = load_cell if load_cell != None else fmt("workload", workload = script)
     row[cols.result] = grid(stat(lead.value()), sparkline(qps.series()))
-    shown = {
-        "row": row,
-        "results": section("results", grid(stat(lead.value()), stat(errors.value()), stat(load_duration.value())), chart(qps.series())),
-    }
+    shown["row"] = row
+    shown["results"] = section("results", grid(stat(lead.value()), stat(errors.value()), stat(load_duration.value())), chart(qps.series()))
     if page != None:
         shown.update(page)
     return test(key,

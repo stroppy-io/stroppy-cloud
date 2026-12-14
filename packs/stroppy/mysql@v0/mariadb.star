@@ -13,6 +13,7 @@ load(
     "init_sql_text",
     "login",
     "maxscale_image",
+    "mysql_metrics",
     "on_off",
     "port",
     "proxy_health_path",
@@ -181,7 +182,7 @@ def url(st, i):
 
 # The mysql queries of TPC-DS roll up together with ORDER BY, which MariaDB
 # refuses: its own dialect of the script, as the old compiler wrote it.
-mariadb = struct(versions = versions, inputs = inputs, scripts = scripts, stand = stand, client = client, url = url, driver = "mysql",
+mariadb = struct(metrics = mysql_metrics, versions = versions, inputs = inputs, scripts = scripts, stand = stand, client = client, url = url, driver = "mysql",
                  rules = _rules,
                  dialects = {"tpcds": "mariadb"},
                  # `subject` is the run table's name of the stand: a CEL expression over the run's inputs.

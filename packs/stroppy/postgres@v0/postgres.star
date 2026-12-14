@@ -766,7 +766,23 @@ def url(st, i):
     port = {"pgbouncer": pgbouncer_port, "haproxy": proxy_rw, "postgres": pg_port}[key]
     return "postgresql://%s:%s@%s:%d/%s?sslmode=disable" % (login.user, login.password, host_addr, port, login.database)
 
+# What the Metrics tab watches on a PostgreSQL server: sessions by state,
+# the cache hit ratio, rows read and written per second, replication lag.
+pg_metrics = [
+    section("metrics_pg_sessions", chart(metric('sum by (state) (pg_stat_activity_count{state!=""})'))),
+    section("metrics_pg_cache", chart(metric(
+        "sum(rate(pg_stat_database_blks_hit[1m])) / "
+        + "(sum(rate(pg_stat_database_blks_hit[1m])) + sum(rate(pg_stat_database_blks_read[1m])))"))),
+    section("metrics_pg_rows", chart(
+        metric('label_replace(sum(rate(pg_stat_database_tup_returned[1m])), "kind", "returned", "", "")'),
+        metric('label_replace(sum(rate(pg_stat_database_tup_fetched[1m])), "kind", "fetched", "", "")'),
+        metric('label_replace(sum(rate(pg_stat_database_tup_inserted[1m])) + sum(rate(pg_stat_database_tup_updated[1m]))'
+               + ' + sum(rate(pg_stat_database_tup_deleted[1m])), "kind", "written", "", "")'))),
+    section("metrics_pg_lag", chart(metric("max(pg_replication_lag_seconds)"))),
+]
+
 postgres = struct(
+    metrics = pg_metrics,
     versions = versions,
     exporter_image = exporter_image,
     scripts = scripts,

@@ -113,6 +113,26 @@ published with the bare `compare_auto` placeholder renders its results as
 the comparison too); `overview` is empty; `sidebar` lists every input;
 `tile` is the first measure.
 
+**The metrics page.** `metrics` is the Metrics tab's own page, and it has
+no default: a test without one opens the tab as before, on the explorer of
+every recorded metric. A test with one opens on its page over the tab's
+time range, with the explorer one switch away (`view=all` in the link). The
+charts are read like those of any other page, and the legend tells the
+lines of one chart apart by their labels: a measure's series by the
+measure, a metric expression by the labels the store returns, and by
+`machine` and `container` where a series is one machine's or one
+container's. `std` gives every workload test six blocks — transactions and
+queries per second, transactions by type, latency, errors per second, the
+processor load and the memory of the machines — and an engine adds its own
+as the list `metrics` of its struct: the PostgreSQL family (sessions by
+state, the cache hit ratio, rows per second, replication lag), MySQL and
+MariaDB (threads by kind, the InnoDB buffer pool hit ratio, slow queries),
+CockroachDB (transactions by outcome, statements by kind, statement latency
+p95, processor load), Picodata (queries per second, query latency p95,
+transaction conflicts) and YDB (node load). Several lines of one chart
+that the expression itself does not tell apart get a label with
+`label_replace(expr, "kind", "...", "", "")`, as `std`'s errors chart does.
+
 A service or a job also says how its container runs. `mounts` names, for
 each container path, a disk of its role and a clean path under it
 (`{"/var/lib/postgresql/data": "data/pg"}`): the platform owns the host

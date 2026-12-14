@@ -135,7 +135,7 @@ func seedStandPack(t *testing.T, e *e2e, slug string) string {
 
 	files := xFiles()
 	files["pack.star"] = bytes.ReplaceAll(files["pack.star"], []byte("acropack/x"), []byte(slug+"/x"))
-	files["pack.star"] = bytes.ReplaceAll(files["pack.star"], []byte(`deps = {"stroppy/std@v0": "0.12.3"}, `), nil)
+	files["pack.star"] = bytes.ReplaceAll(files["pack.star"], []byte(`deps = {"stroppy/std@v0": "0.12.4"}, `), nil)
 	files["x.star"] = []byte(`
 load("@ui", "column", "tabs")
 load("@source", "metric")
@@ -168,11 +168,17 @@ x = test("x", inputs = [warehouses, measurement], stand = stand, steps = [s_run]
             results = grid(stat(tps.value()), checks(report.at("$.assertions[*]"), ok = cel("ok"), label = "name"),
                                       file_link(report)),
             overview = tabs(("rate", stat(tps.value())), ("delay", stat(latency.value()))),
-            sidebar = [warehouses]))
+            sidebar = [warehouses],
+            # The Metrics tab's page, as a package on std declares it.
+            metrics = grid(
+                section("metrics_rate", chart(tps.series())),
+                section("metrics_cpu", chart(metric("docker.container.cpu.percent"))),
+                section("metrics_memory", chart(metric("docker.container.memory.bytes / 107373741824"))),
+                **{"cols": 2})))
 `)
 
-	files["locales/en.json"] = []byte(`{"tests.x":"Browser fixture","inputs.warehouses":"Warehouses","inputs.measurement":"Measurement duration","steps.run":"Measurement","measures.tps":"Measured rate","measures.latency":"Measured latency","columns.measured_latency":"Measured latency","files.report":"Run report","ranks.tps_best":"Best measured rate","texts.stand":"{subject}","texts.workload":"{workload}","tabs.rate":"Rate","tabs.delay":"Latency","columns.subject":"Stand","columns.workload":"Load","columns.result":"Result"}`)
-	files["locales/ru.json"] = []byte(`{"tests.x":"Браузерная проверка","inputs.warehouses":"Склады","inputs.measurement":"Длительность замера","steps.run":"Замер","measures.tps":"Измеренная скорость","measures.latency":"Измеренная задержка","columns.measured_latency":"Измеренная задержка","files.report":"Отчёт прогона","ranks.tps_best":"Лучшая измеренная скорость","texts.stand":"{subject}","texts.workload":"{workload}","tabs.rate":"Скорость","tabs.delay":"Задержка","columns.subject":"Стенд","columns.workload":"Нагрузка","columns.result":"Результат"}`)
+	files["locales/en.json"] = []byte(`{"tests.x":"Browser fixture","inputs.warehouses":"Warehouses","inputs.measurement":"Measurement duration","steps.run":"Measurement","measures.tps":"Measured rate","measures.latency":"Measured latency","columns.measured_latency":"Measured latency","files.report":"Run report","ranks.tps_best":"Best measured rate","texts.stand":"{subject}","texts.workload":"{workload}","tabs.rate":"Rate","tabs.delay":"Latency","sections.metrics_rate":"Transactions and queries per second","sections.metrics_cpu":"Processor load, %","sections.metrics_memory":"Memory, GiB","columns.subject":"Stand","columns.workload":"Load","columns.result":"Result"}`)
+	files["locales/ru.json"] = []byte(`{"tests.x":"Браузерная проверка","inputs.warehouses":"Склады","inputs.measurement":"Длительность замера","steps.run":"Замер","measures.tps":"Измеренная скорость","measures.latency":"Измеренная задержка","columns.measured_latency":"Измеренная задержка","files.report":"Отчёт прогона","ranks.tps_best":"Лучшая измеренная скорость","texts.stand":"{subject}","texts.workload":"{workload}","tabs.rate":"Скорость","tabs.delay":"Задержка","sections.metrics_rate":"Транзакций и запросов в секунду","sections.metrics_cpu":"Загрузка процессора, %","sections.metrics_memory":"Память, ГиБ","columns.subject":"Стенд","columns.workload":"Нагрузка","columns.result":"Результат"}`)
 	var published packRelease
 	e.want(e.req(http.MethodPost, base+"/packs:publish", publishBody(t, slug+"/x", files), "dev"), http.StatusOK, &published)
 	if !published.OK {

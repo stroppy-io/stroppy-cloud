@@ -296,7 +296,14 @@ def _url(st, i):
     return "%s://%s:%d%s" % ("grpcs" if i.grpcs else "grpc", host, _client_port(i), i.database_path)
 
 
+# What the Metrics tab watches on a YDB node: its load as the node itself
+# reports it to the workload manager.
+ydb_metrics = [
+    section("metrics_ydb_load", chart(metric("AverageLoadPercentage"))),
+]
+
 ydb = struct(
+    metrics = ydb_metrics,
     versions = _images.keys(),
     scripts = ["tpcc/tx", "tpcb/tx", "tpch/tx", "tpcds", "simple", "execute_sql", "baseline", "banking"],
     # The run table's name of the stand: a CEL expression over the run's inputs.
