@@ -12,12 +12,16 @@ const fieldTypes: Record<Schemas['PackDataField']['type'], FieldType> = {
 }
 
 export function renderedPageData(page: Schemas['PackRenderedPage']) {
+  // Every frame has a reference id: the chart's field overrides key their
+  // series by it.
+  let refId = 0
   const frames = new Map(
     page.frames.map(({ source, frames }) => [
       sourceKey(source),
       frames.map(({ name, fields }) =>
         createDataFrame({
           name,
+          refId: String(refId++),
           fields: fields.map(({ name, type, labels, unit, values }) => ({
             name,
             type: fieldTypes[type],
