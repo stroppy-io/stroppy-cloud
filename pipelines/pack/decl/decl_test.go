@@ -103,8 +103,9 @@ tpcc = test("tpcc",
     failures = [consistency_failed], refusals = [disk_too_small], run = run,
     pages = pages(row = {column("subject"): fmt("subject", version = version)},
                   results = section("results", grid(stat(tpmc.value()), sparkline(tps.series())), chart(tps.series()), table(report.at("$.checks[?(@.ok)]"), columns = ["name"])),
-                  sidebar = [version, replicas],
-                  metrics = section("metrics", grid(chart(tps.series())), stat(tpmc.value()))),
+                  sidebar = [version, replicas]),
+    metrics = [pick("rate", name = "stroppy_tps", fn = "rate", by = ["tx_name"], agg = "max"),
+               pick("p95", expr = "histogram_quantile(0.95, sum by (le) (rate(stroppy_iteration_duration_bucket[1m])))")],
     ranks = [rank("tpmc_best", tpmc, aggregate = "best", compare_by = [warehouses, hw_class()], partition = [hw_class()])],
     rules = [rule("int(root.replicas) <= int(root.warehouses)", "replicas")])
 `
@@ -247,12 +248,12 @@ func TestManifest(t *testing.T) {
 	require.Equal(t, m.Pages["results"], m.Pages["compare"])
 	require.Equal(t, m.Pages["results"], m.Pages["report"])
 	require.Equal(t, "card", m.Pages["card"].Kind)
-	// `metrics` is the page of the Metrics tab; it has no default of its own.
-	require.Equal(t, "metrics", m.Pages["metrics"].Key)
-	require.Equal(t, "grid", m.Pages["metrics"].Children[0].Kind)
-	require.Equal(t, "chart", m.Pages["metrics"].Children[0].Children[0].Kind)
-	require.Equal(t, "stat", m.Pages["metrics"].Children[1].Kind)
-	require.Equal(t, "tpmc", m.Pages["metrics"].Children[1].Sources[0].Measure)
+	// `metrics` are the picks the Metrics tab of a run opens with: a recorded
+	// name with its reading, or a whole expression.
+	require.Equal(t, []abi.PickM{
+		{Key: "rate", Name: "stroppy_tps", Fn: "rate", By: []string{"tx_name"}, Agg: "max"},
+		{Key: "p95", Expr: "histogram_quantile(0.95, sum by (le) (rate(stroppy_iteration_duration_bucket[1m])))"},
+	}, m.Metrics)
 	require.Equal(t, []string{"warehouses", "hw_class"}, m.Ranks[0].CompareBy)
 	require.Equal(t, "warehouses", m.Refusals[0].Field)
 	raw, err := json.Marshal(m)
@@ -299,17 +300,6 @@ func TestStand(t *testing.T) {
 }
 
 func intValue() starlark.Value { return starlark.MakeInt(1) }
-
-func TestPagesWithoutAMetricsPageHaveNone(t *testing.T) {
-	t.Parallel()
-	g := exec(t, `m = measure("m", unit = "x", better = "higher")
-t = test("t", inputs = [], stand = role, run = role, steps = [step("s", expected = seconds(1))], measures = [m], pages = pages())`)
-	test, _ := TestOf(g["t"])
-	pages, err := Effective(test)
-	require.NoError(t, err)
-	require.Nil(t, pages["metrics"])
-	require.Equal(t, "results", pages["results"].Key)
-}
 
 func TestRefs(t *testing.T) {
 	t.Parallel()
@@ -457,6 +447,11 @@ func TestErrors(t *testing.T) {
 		{"service on type", `service("s", on = "db", image = "x")`, "want role | selector"},
 		{"service port", "db = role(\"db\")\nservice(\"s\", on = db, image = \"x\", ports = [70000])", "want 1..65535"},
 		{"service after", "db = role(\"db\")\nservice(\"s\", on = db, image = \"x\", after = [db])", "want service | job"},
+		{"pick without a source", `pick("a")`, "exactly one of name or expr"},
+		{"pick with both sources", `pick("a", name = "x", expr = "y")`, "exactly one of name or expr"},
+		{"pick split by with an expression", `pick("a", expr = "y", by = ["tx"])`, "by takes a name"},
+		{"pick read as rate with an expression", `pick("a", expr = "y", fn = "rate")`, "fn takes a name"},
+		{"pick aggregated with an expression", `pick("a", expr = "y", agg = "max")`, "agg takes a name"},
 		{"service scrape", "db = role(\"db\")\nservice(\"s\", on = db, image = \"x\", scrape = \"metrics\")", "scrape \"metrics\": want :port/path or /path"},
 		{"service scrape portless", "db = role(\"db\")\nservice(\"s\", on = db, image = \"x\", scrape = \"/metrics\")", "scrape \"/metrics\": the service has no port"},
 		{"choice empty", `input.choice("c", [])`, "at least one"},

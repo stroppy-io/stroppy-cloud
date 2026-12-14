@@ -17487,7 +17487,7 @@ func (s *Server) handleGetRunLogFacetsRequest(args [2]string, argsEscaped bool, 
 
 // handleGetRunMetricSeriesRequest handles getRunMetricSeries operation.
 //
-// The series of one stored metric, by its labels.
+// The series of one stored metric by its labels, or of a declared expression.
 //
 // GET /api/v1/t/{slug}/runs/{id}/metrics:series
 func (s *Server) handleGetRunMetricSeriesRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -17625,7 +17625,7 @@ func (s *Server) handleGetRunMetricSeriesRequest(args [2]string, argsEscaped boo
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    GetRunMetricSeriesOperation,
-			OperationSummary: "The series of one stored metric, by its labels.",
+			OperationSummary: "The series of one stored metric by its labels, or of a declared expression.",
 			OperationID:      "getRunMetricSeries",
 			Body:             nil,
 			RawBody:          rawBody,
@@ -17654,6 +17654,10 @@ func (s *Server) handleGetRunMetricSeriesRequest(args [2]string, argsEscaped boo
 					Name: "agg",
 					In:   "query",
 				}: params.Agg,
+				{
+					Name: "expr",
+					In:   "query",
+				}: params.Expr,
 				{
 					Name: "role",
 					In:   "query",
@@ -24338,7 +24342,7 @@ func (s *Server) handleListRunEventsRequest(args [2]string, argsEscaped bool, w 
 // handleListRunMetricNamesRequest handles listRunMetricNames operation.
 //
 // Every metric the run has stored over the window — the exporters', the workload's, the
-// containers' and the pipeline's.
+// containers' and the pipeline's — and the picks its test declared for the tab.
 //
 // GET /api/v1/t/{slug}/runs/{id}/metrics:names
 func (s *Server) handleListRunMetricNamesRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -24476,7 +24480,7 @@ func (s *Server) handleListRunMetricNamesRequest(args [2]string, argsEscaped boo
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    ListRunMetricNamesOperation,
-			OperationSummary: "Every metric the run has stored over the window — the exporters', the workload's, the containers' and the pipeline's.",
+			OperationSummary: "Every metric the run has stored over the window — the exporters', the workload's, the containers' and the pipeline's — and the picks its test declared for the tab.",
 			OperationID:      "listRunMetricNames",
 			Body:             nil,
 			RawBody:          rawBody,
@@ -24493,6 +24497,10 @@ func (s *Server) handleListRunMetricNamesRequest(args [2]string, argsEscaped boo
 					Name: "segment",
 					In:   "query",
 				}: params.Segment,
+				{
+					Name: "locale",
+					In:   "query",
+				}: params.Locale,
 				{
 					Name: "start",
 					In:   "query",

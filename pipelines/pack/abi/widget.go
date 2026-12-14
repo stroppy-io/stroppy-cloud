@@ -61,10 +61,21 @@ type TestManifest struct {
 	Failures    []KeyedM           `json:"failures"`
 	Refusals    []RefusalM         `json:"refusals"`
 	Ranks       []RankM            `json:"ranks"`
+	Metrics     []PickM            `json:"metrics"`
 	Rules       []Rule             `json:"rules"`
 	Pages       map[string]*Widget `json:"pages"`
 	HasRun      bool               `json:"has_run"`
 	HasRefusals bool               `json:"-"`
+}
+
+// PickM is a metric the Metrics tab of a run opens with.
+type PickM struct {
+	Key  string   `json:"key"`
+	Name string   `json:"name,omitempty"`
+	Expr string   `json:"expr,omitempty"`
+	Fn   string   `json:"fn,omitempty"`
+	By   []string `json:"by,omitempty"`
+	Agg  string   `json:"agg,omitempty"`
 }
 
 // InputM is an input of the manifest.

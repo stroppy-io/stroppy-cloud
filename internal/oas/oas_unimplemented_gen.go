@@ -787,7 +787,7 @@ func (UnimplementedHandler) GetRunLogFacets(ctx context.Context, params GetRunLo
 
 // GetRunMetricSeries implements getRunMetricSeries operation.
 //
-// The series of one stored metric, by its labels.
+// The series of one stored metric by its labels, or of a declared expression.
 //
 // GET /api/v1/t/{slug}/runs/{id}/metrics:series
 func (UnimplementedHandler) GetRunMetricSeries(ctx context.Context, params GetRunMetricSeriesParams) (r *RunMetricSeries, _ error) {
@@ -1092,7 +1092,7 @@ func (UnimplementedHandler) ListRunEvents(ctx context.Context, params ListRunEve
 // ListRunMetricNames implements listRunMetricNames operation.
 //
 // Every metric the run has stored over the window — the exporters', the workload's, the
-// containers' and the pipeline's.
+// containers' and the pipeline's — and the picks its test declared for the tab.
 //
 // GET /api/v1/t/{slug}/runs/{id}/metrics:names
 func (UnimplementedHandler) ListRunMetricNames(ctx context.Context, params ListRunMetricNamesParams) (r *RunMetricNames, _ error) {

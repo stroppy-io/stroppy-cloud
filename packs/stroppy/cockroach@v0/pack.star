@@ -1,9 +1,9 @@
 pack(
     name = "stroppy/cockroach",
-    version = "0.1.4",
+    version = "0.1.5",
     abi = 1,
     description = "CockroachDB clusters: secure (TLS and certificate sign-in) or insecure, with a locality per node and optional HAProxy.",
-    deps = {"stroppy/std@v0": "0.12.4"},
+    deps = {"stroppy/std@v0": "0.12.5"},
     exports = ["cockroach.star"],
     locales = "locales",
 )

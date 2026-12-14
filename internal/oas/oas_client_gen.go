@@ -603,7 +603,7 @@ type Invoker interface {
 	GetRunLogFacets(ctx context.Context, params GetRunLogFacetsParams, options ...RequestOption) (*GetRunLogFacetsOK, error)
 	// GetRunMetricSeries invokes getRunMetricSeries operation.
 	//
-	// The series of one stored metric, by its labels.
+	// The series of one stored metric by its labels, or of a declared expression.
 	//
 	// GET /api/v1/t/{slug}/runs/{id}/metrics:series
 	GetRunMetricSeries(ctx context.Context, params GetRunMetricSeriesParams, options ...RequestOption) (*RunMetricSeries, error)
@@ -806,7 +806,7 @@ type Invoker interface {
 	// ListRunMetricNames invokes listRunMetricNames operation.
 	//
 	// Every metric the run has stored over the window — the exporters', the workload's, the
-	// containers' and the pipeline's.
+	// containers' and the pipeline's — and the picks its test declared for the tab.
 	//
 	// GET /api/v1/t/{slug}/runs/{id}/metrics:names
 	ListRunMetricNames(ctx context.Context, params ListRunMetricNamesParams, options ...RequestOption) (*RunMetricNames, error)
@@ -15008,7 +15008,7 @@ func (c *Client) sendGetRunLogFacets(ctx context.Context, params GetRunLogFacets
 
 // GetRunMetricSeries invokes getRunMetricSeries operation.
 //
-// The series of one stored metric, by its labels.
+// The series of one stored metric by its labels, or of a declared expression.
 //
 // GET /api/v1/t/{slug}/runs/{id}/metrics:series
 func (c *Client) GetRunMetricSeries(ctx context.Context, params GetRunMetricSeriesParams, options ...RequestOption) (*RunMetricSeries, error) {
@@ -15175,6 +15175,23 @@ func (c *Client) sendGetRunMetricSeries(ctx context.Context, params GetRunMetric
 		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
 			if val, ok := params.Agg.Get(); ok {
 				return e.EncodeValue(conv.StringToString(string(val)))
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	{
+		// Encode "expr" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "expr",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.Expr.Get(); ok {
+				return e.EncodeValue(conv.StringToString(val))
 			}
 			return nil
 		}); err != nil {
@@ -20764,7 +20781,7 @@ func (c *Client) sendListRunEvents(ctx context.Context, params ListRunEventsPara
 // ListRunMetricNames invokes listRunMetricNames operation.
 //
 // Every metric the run has stored over the window — the exporters', the workload's, the
-// containers' and the pipeline's.
+// containers' and the pipeline's — and the picks its test declared for the tab.
 //
 // GET /api/v1/t/{slug}/runs/{id}/metrics:names
 func (c *Client) ListRunMetricNames(ctx context.Context, params ListRunMetricNamesParams, options ...RequestOption) (*RunMetricNames, error) {
@@ -20874,6 +20891,23 @@ func (c *Client) sendListRunMetricNames(ctx context.Context, params ListRunMetri
 		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
 			if val, ok := params.Segment.Get(); ok {
 				return e.EncodeValue(conv.StringToString(val))
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
+	{
+		// Encode "locale" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "locale",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.Locale.Get(); ok {
+				return e.EncodeValue(conv.StringToString(string(val)))
 			}
 			return nil
 		}); err != nil {

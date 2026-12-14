@@ -15,13 +15,15 @@ import {
   useStyles2,
 } from '@grafana/ui'
 import {
-  decodePick,
+  declaredPick,
   encodePick,
   facetOf,
   filterNames,
   type NameFilter,
   type NameSort,
+  NO_PICKS,
   type Pick,
+  picksOf,
   sortNames,
 } from '@helpers/metric-explorer'
 import { selectedValues } from '@helpers/time-range'
@@ -47,6 +49,8 @@ export interface ExplorerState extends NameFilter {
 /** The series query of one picked chart, as the endpoints take it. */
 export interface ExplorerSeriesQuery {
   name: string
+  /** A declared expression, read in place of the name. */
+  expr?: string
   fn?: Pick['fn']
   by?: string[]
   agg?: Pick['agg']
@@ -169,18 +173,19 @@ export function MetricExplorer<KN extends QueryKey, KS extends QueryKey>({
   const { t } = useTranslation()
   const names = useQuery(source.names)
   const all = names.data?.data ?? []
+  // What the test declared for the tab is what it opens with; the link's
+  // own picks, when it names any, replace them.
+  const declared = names.data?.picks ?? []
   const sort = state.sort ?? 'name'
   const shown = useMemo(() => sortNames(filterNames(all, state), sort), [all, state, sort])
-  const picks = useMemo(
-    () => (state.pick ?? []).map(decodePick).filter((p): p is Pick => !!p),
-    [state.pick]
-  )
+  const picks = useMemo(() => picksOf(state.pick, declared), [state.pick, declared])
   const pickedNames = new Set(picks.map((p) => p.name))
   const scope = { role: state.role, machine: state.machine, container: state.container }
   const series = useQueries({
     queries: picks.map((p) => ({
       ...source.series({
         name: p.name,
+        expr: p.expr,
         fn: p.fn,
         by: p.by.length ? p.by : undefined,
         agg: p.agg,
@@ -199,12 +204,21 @@ export function MetricExplorer<KN extends QueryKey, KS extends QueryKey>({
     overscan: 12,
   })
 
+  // An empty list is written as one "nothing" mark: left out, the link would
+  // open on the test's picks again.
   const setPicks = (next: Pick[]) =>
-    onChange({ pick: next.length ? next.map(encodePick) : undefined })
-  const toggle = (m: RunMetricName) =>
-    pickedNames.has(m.name)
-      ? setPicks(picks.filter((p) => p.name !== m.name))
-      : setPicks([{ name: m.name, by: [] }, ...picks])
+    onChange({
+      pick: next.length ? next.map((p) => encodePick(p, declared)) : [NO_PICKS],
+    })
+  // A stored name the test picked joins as it declared it, settings and title.
+  const toggle = (m: RunMetricName) => {
+    if (pickedNames.has(m.name)) {
+      setPicks(picks.filter((p) => p.name !== m.name))
+      return
+    }
+    const own = declared.filter((d) => d.source.name === m.name).map(declaredPick)[0]
+    setPicks([own ?? { name: m.name, by: [] }, ...picks])
+  }
   const facet = (pick: (m: RunMetricName) => string[]) =>
     facetOf(all, pick).map((v) => ({ label: `${v.value} (${v.count})`, value: v.value }))
   const multi = (
@@ -377,15 +391,15 @@ export function MetricExplorer<KN extends QueryKey, KS extends QueryKey>({
         ) : (
           picks.map((p, i) => (
             <ExplorerChart
-              key={p.name}
+              key={p.key ?? p.name}
               pick={p}
               data={series[i]?.data}
               loading={!!series[i]?.isFetching}
               error={series[i]?.isError ? String(series[i].error) : undefined}
               range={range}
               height={chartHeight}
-              onChange={(next) => setPicks(picks.map((x) => (x.name === p.name ? next : x)))}
-              onRemove={() => setPicks(picks.filter((x) => x.name !== p.name))}
+              onChange={(next) => setPicks(picks.map((x, j) => (j === i ? next : x)))}
+              onRemove={() => setPicks(picks.filter((_, j) => j !== i))}
             />
           ))
         )}

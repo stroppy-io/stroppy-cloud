@@ -1,5 +1,5 @@
 load("@stand", "disk", "host", "job", "link", "role", "service", "tls")
-load("@test", "input", "refusal", "refuse", "rule")
+load("@test", "input", "refusal", "refuse", "rule", "pick")
 load("stroppy/std@v0/haproxy.star", "tcp_config", "proxy_timeout")
 load("stroppy/std@v0/machines.star", "machines")
 
@@ -296,10 +296,10 @@ def _url(st, i):
     return "%s://%s:%d%s" % ("grpcs" if i.grpcs else "grpc", host, _client_port(i), i.database_path)
 
 
-# What the Metrics tab watches on a YDB node: its load as the node itself
-# reports it to the workload manager.
+# What the Metrics tab of a run watches on a YDB node: its load as the node
+# itself reports it to the workload manager.
 ydb_metrics = [
-    section("metrics_ydb_load", chart(metric("AverageLoadPercentage"))),
+    pick("ydb_load", name = "AverageLoadPercentage"),
 ]
 
 ydb = struct(

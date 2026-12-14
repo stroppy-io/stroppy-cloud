@@ -4,7 +4,7 @@
 # and @stand.
 
 load("@stand", "disk", "host", "link", "role", "service")
-load("@test", "input", "rule")
+load("@test", "input", "rule", "pick")
 load("cluster_scripts.star", "mariadb_galera_start", "mysql_group_start")
 load("stroppy/std@v0/machines.star", "machines")
 
@@ -839,17 +839,16 @@ def client_url(address, target_port):
 def url(st, i):
     return client_url(st.proxy.first().ip, proxysql_port) if i.proxysql > 0 else client_url(st.db.first().ip, port)
 
-# `subject` is the run table's name of the stand: a CEL expression over the run's inputs.
-# What the Metrics tab watches on a MySQL or MariaDB server: threads by
-# kind, the InnoDB buffer pool hit ratio, slow queries per second.
+# What the Metrics tab of a run watches on a MySQL or MariaDB server:
+# threads by kind, the InnoDB buffer pool hit ratio in percent, slow queries
+# per second. Each is a pick of the tab's explorer.
 mysql_metrics = [
-    section("metrics_mysql_threads", chart(
-        metric('label_replace(mysql_global_status_threads_running, "kind", "running", "", "")'),
-        metric('label_replace(mysql_global_status_threads_connected, "kind", "connected", "", "")'))),
-    section("metrics_mysql_cache", chart(metric(
-        "rate(mysql_global_status_innodb_buffer_pool_read_requests[1m]) / "
-        + "(rate(mysql_global_status_innodb_buffer_pool_read_requests[1m]) + rate(mysql_global_status_innodb_buffer_pool_reads[1m]))"))),
-    section("metrics_mysql_slow", chart(metric("rate(mysql_global_status_slow_queries[1m])"))),
+    pick("mysql_threads", expr =
+         'label_replace(mysql_global_status_threads_running, "threads", "running", "", "")' or
+         'label_replace(mysql_global_status_threads_connected, "threads", "connected", "", "")'),
+    pick("mysql_cache", expr = "100 * rate(mysql_global_status_innodb_buffer_pool_read_requests[1m]) / "
+         + "(rate(mysql_global_status_innodb_buffer_pool_read_requests[1m]) + rate(mysql_global_status_innodb_buffer_pool_reads[1m]))"),
+    pick("mysql_slow", name = "mysql_global_status_slow_queries", fn = "rate"),
 ]
 
 mysql = struct(metrics = mysql_metrics, versions = versions, inputs = inputs, scripts = scripts, stand = stand, client = client, url = url, driver = "mysql",

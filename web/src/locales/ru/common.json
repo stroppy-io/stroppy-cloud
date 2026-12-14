@@ -236,6 +236,7 @@
       "metric_fn_unknown": "Метрику можно показать значением или скоростью, а не {{fn}}",
       "metric_label_unknown": "По метке {{label}} метрику не сгруппировать",
       "metric_name_required": "Выберите метрику",
+      "metric_expr_public": "Выражение не читается по публичной ссылке",
       "metric_not_found": "Такой метрики в этом отчёте нет.",
       "metric_not_rating_eligible": "Метрика «{{metric}}» не участвует в рейтинге",
       "metrics_snapshot_invalid": "Не удалось прочитать метрики. Повторите позже",

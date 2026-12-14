@@ -43,12 +43,14 @@ x = test("x",
     inputs = [warehouses, warmup], stand = stand, can_start = can_start, steps = [s_load, s_run],
     measures = [tps, tpmc], alerts = [lag], files = [report], failures = [broken], refusals = [small], run = run,
     pages = pages(row = {subj: fmt("subj", warehouses = warehouses)}, results = section("res", checks(report.at("$.c[?(@.ok != 'x')]"), ok = cel("ok == 'yes'")), table(log_counts("error | stats by (role) count()")))),
-    ranks = [rank("best", tpmc, compare_by = [warehouses])])
+    ranks = [rank("best", tpmc, compare_by = [warehouses])],
+    metrics = [pick("rate", name = "x", fn = "rate", by = ["tx"]), pick("p95", expr = "histogram_quantile(0.95, sum by (le) (rate(x_bucket[5m])))")])
 `
 
 var texts = []string{
 	"tests.x", "inputs.warehouses", "inputs.warmup", "steps.load", "steps.run", "measures.tps", "measures.tpmc",
-	"alerts.lag", "files.report", "failures.broken", "refusals.small", "ranks.best", "columns.subj", "sections.res", "texts.done", "texts.subj",
+	"alerts.lag", "files.report", "failures.broken", "refusals.small", "ranks.best", "metrics.rate", "metrics.p95",
+	"columns.subj", "sections.res", "texts.done", "texts.subj",
 }
 
 func locales() map[string]map[string]string {
@@ -159,6 +161,9 @@ func TestEachCheckRejects(t *testing.T) {
 		{name: "passed twice", old: `steps = [s_load, s_run]`, new: `steps = [s_load, s_run, s_load]`, mut: nil, pre: false, code: CodePassedTwice, sev: SevError},
 		{name: "name mismatch", old: `lag = alert("lag", tps, above = 5)`, new: `alarm = alert("lag", tps, above = 5)`, code: CodeNameKeyMismatch, sev: SevWarning, old2: `alerts = [lag]`, new2: `alerts = [alarm]`},
 		{name: "bad metrics", old: `metric("sum(rate(x[5m]))")`, new: `metric("sum(rate(x[5m])")`, mut: nil, pre: false, code: CodeQueryInvalid, sev: SevError},
+		{name: "bad pick expression", old: `pick("p95", expr = "histogram_quantile(0.95, sum by (le) (rate(x_bucket[5m])))")`, new: `pick("p95", expr = "histogram_quantile(0.95, sum by (le) (rate(x_bucket[5m]))")`, mut: nil, pre: false, code: CodeQueryInvalid, sev: SevError},
+		{name: "duplicate pick key", old: `pick("p95", expr = "histogram_quantile(0.95, sum by (le) (rate(x_bucket[5m])))")`, new: `pick("rate", expr = "x")`, mut: nil, pre: false, code: CodeKeyDuplicate, sev: SevError},
+		{name: "missing pick text", old: "", new: "", mut: func(in *Input) { delete(in.Locales["ru"], "metrics.p95") }, pre: false, code: CodeTextMissing, sev: SevError},
 		{name: "bad cel", old: `cel("ok == 'yes'")`, new: `cel("ok == ")`, mut: nil, pre: false, code: CodeQueryInvalid, sev: SevError},
 		{name: "cel with undeclared names parses", old: `cel("ok == 'yes'")`, new: `cel("status == 'passed' && run.x < 2")`, mut: nil, pre: false, code: "", sev: ""},
 		{name: "bad logsql", old: `log_counts("error | stats by (role) count()")`, new: `log_counts("error | nosuch count()")`, mut: func(in *Input) { in.LogsQL = refusingLogsQL{} }, pre: false, code: CodeQueryInvalid, sev: SevError},

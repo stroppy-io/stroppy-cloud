@@ -438,12 +438,7 @@ func packManifestOf(manifest *abi.Manifest) oas.PackManifest {
 
 func packTestManifestOf(manifest *abi.TestManifest) oas.PackTestManifest {
 	pages := oas.PackTestManifestPages{}
-
 	for surface, widget := range manifest.Pages {
-		if widget == nil {
-			continue
-		}
-
 		pages[surface] = packWidgetOf(widget)
 	}
 
@@ -453,7 +448,8 @@ func packTestManifestOf(manifest *abi.TestManifest) oas.PackTestManifest {
 		Measures: packMeasuresOf(manifest.Measures), Alerts: packAlertsOf(manifest.Alerts),
 		Files: packFileDeclsOf(manifest.Files), Failures: packKeyedOf(manifest.Failures),
 		Refusals: packRefusalsOf(manifest.Refusals), Ranks: packRanksOf(manifest.Ranks),
-		Rules: packRulesOf(manifest.Rules), Pages: pages, HasRun: manifest.HasRun,
+		Rules: packRulesOf(manifest.Rules), Metrics: packMetricPicksOf(manifest.Metrics), Pages: pages,
+		HasRun: manifest.HasRun,
 	}
 	if len(manifest.Schema) > 0 {
 		out.Schema = oas.NewOptSchemaValue(schemaValue(manifest.Schema))
@@ -572,6 +568,37 @@ func packRefusalsOf(refusals []abi.RefusalM) []oas.PackRefusal {
 	}
 
 	return out
+}
+
+// packMetricPicksOf is a test's picks as the contract states them.
+func packMetricPicksOf(picks []abi.PickM) []oas.PackMetricPick {
+	out := make([]oas.PackMetricPick, 0, len(picks))
+	for i := range picks {
+		out = append(out, packMetricPickOf(picks[i]))
+	}
+
+	return out
+}
+
+func packMetricPickOf(pick abi.PickM) oas.PackMetricPick {
+	item := oas.PackMetricPick{Key: pick.Key, By: pick.By}
+	if pick.Name != "" {
+		item.Name = oas.NewOptString(pick.Name)
+	}
+
+	if pick.Expr != "" {
+		item.Expr = oas.NewOptString(pick.Expr)
+	}
+
+	if pick.Fn != "" {
+		item.Fn = oas.NewOptMetricSeriesFn(oas.MetricSeriesFn(pick.Fn))
+	}
+
+	if pick.Agg != "" {
+		item.Agg = oas.NewOptMetricSeriesAgg(oas.MetricSeriesAgg(pick.Agg))
+	}
+
+	return item
 }
 
 func packRanksOf(ranks []abi.RankM) []oas.PackRank {

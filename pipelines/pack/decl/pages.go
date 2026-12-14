@@ -259,6 +259,12 @@ func ManifestOf(test *abi.Test) (*abi.TestManifest, error) {
 		return nil, err
 	}
 
+	for _, pick := range test.Metrics {
+		manifest.Metrics = append(manifest.Metrics, abi.PickM{
+			Key: pick.Key, Name: pick.Name, Expr: pick.Expr, Fn: pick.Fn, By: pick.By, Agg: pick.Agg,
+		})
+	}
+
 	for _, rule := range test.Rules {
 		manifest.Rules = append(manifest.Rules, *rule)
 	}

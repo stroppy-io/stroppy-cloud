@@ -102,6 +102,7 @@ func addTest(add adder) {
 	add(abi.ModTest, "failure", failureBuiltin)
 	add(abi.ModTest, "refusal", refusalBuiltin)
 	add(abi.ModTest, "rank", rankBuiltin)
+	add(abi.ModTest, "pick", pickBuiltin)
 	add(abi.ModTest, "rule", ruleBuiltin)
 	add(abi.ModTest, "at", atBuiltin)
 	add(abi.ModTest, "refuse", refuseBuiltin)
@@ -631,6 +632,59 @@ func rankBuiltin(thread *starlark.Thread, args map[string]starlark.Value) (starl
 	return obj(abi.TRank, rank.Key, args, rank, thread), nil
 }
 
+// What an expression pick may carry without taking a name: its fn and agg are
+// the defaults a name would read with.
+const (
+	fnValue = "value"
+	aggSum  = "sum"
+)
+
+func pickBuiltin(thread *starlark.Thread, args map[string]starlark.Value) (starlark.Value, error) {
+	pick := &abi.Pick{
+		Key: key(args), Name: strv(args["name"]), Expr: strv(args["expr"]), Fn: str(args, "fn"), Agg: str(args, "agg"),
+		Pos: pos(thread),
+	}
+
+	by, _ := builtins.AsList(args["by"])
+	for i := range by.Len() {
+		name, ok := starlark.AsString(by.Index(i))
+		if !ok {
+			return nil, fmt.Errorf("pick %q: by: got %s: %w", pick.Key, by.Index(i).Type(), errWantStr)
+		}
+
+		pick.By = append(pick.By, name)
+	}
+
+	switch {
+	case (pick.Name == "") == (pick.Expr == ""):
+		return nil, fmt.Errorf("pick %q: exactly one of name or expr: %w", pick.Key, errPickSource)
+	case pick.Expr != "":
+		var taken []string
+
+		if len(pick.By) > 0 {
+			taken = append(taken, "by")
+		}
+
+		if pick.Fn != "" && pick.Fn != fnValue {
+			taken = append(taken, "fn")
+		}
+
+		if pick.Agg != "" && pick.Agg != aggSum {
+			taken = append(taken, "agg")
+		}
+
+		if len(taken) == 1 {
+			return nil, fmt.Errorf("pick %q: %s takes a name: %w", pick.Key, taken[0], errPickExpr)
+		}
+
+		if len(taken) > 1 {
+			return nil, fmt.Errorf("pick %q: %s take a name: %w", pick.Key, strings.Join(taken, ", "), errPickExpr)
+		}
+	}
+
+	return obj(abi.TPick, pick.Key, args, pick, thread), nil
+}
+
 func ruleBuiltin(thread *starlark.Thread, args map[string]starlark.Value) (starlark.Value, error) {
 	expr, _ := starlark.AsString(args["cel"])
 
@@ -697,6 +751,10 @@ func testBuiltin(thread *starlark.Thread, args map[string]starlark.Value) (starl
 		return nil, err
 	}
 
+	if test.Metrics, err = list[*abi.Pick](args["metrics"], abi.TPick); err != nil {
+		return nil, err
+	}
+
 	if !builtins.IsNone(args["pages"]) {
 		pagesObj, _ := builtins.AsObject(args["pages"], abi.TPages)
 
@@ -711,7 +769,8 @@ func testBuiltin(thread *starlark.Thread, args map[string]starlark.Value) (starl
 	attrs := starlark.StringDict{
 		argKey: starlark.String(test.Key), "inputs": args["inputs"], "steps": args["steps"], "measures": args["measures"],
 		"failures": args["failures"], "refusals": args["refusals"], argFiles: args[argFiles], "alerts": args["alerts"],
-		"ranks": args["ranks"], "run": test.Run, "stand": test.Stand, "can_start": args["can_start"],
+		"ranks": args["ranks"], "metrics": args["metrics"], "can_start": args["can_start"],
+		"run": test.Run, "stand": test.Stand,
 	}
 
 	return builtins.NewObject(abi.TTest, test.Key, args, attrs, test, test.Pos), nil

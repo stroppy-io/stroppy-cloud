@@ -221,6 +221,8 @@ func KindOf(typ string) (Kind, bool) {
 		return Kind{Param: "refusals", Text: "refusals"}, true
 	case abi.TRank:
 		return Kind{Param: "ranks", Text: "ranks"}, true
+	case abi.TPick:
+		return Kind{Param: "metrics", Text: "metrics"}, true
 	case abi.TColumn:
 		return Kind{Param: "pages", Text: "columns"}, true
 	case abi.TVar:
@@ -352,6 +354,10 @@ func ownKeys(test *abi.Test) []entry {
 
 	for _, x := range test.Ranks {
 		add(abi.TRank, x.Key, x.Pos)
+	}
+
+	for _, x := range test.Metrics {
+		add(abi.TPick, x.Key, x.Pos)
 	}
 
 	return entries
@@ -654,9 +660,16 @@ func (ch *checker) queryExpressions() {
 }
 
 // queryWidgets parses the sources, the ok condition and the logs query
-// of every declared widget.
+// of every declared widget, and the expressions of the metrics the explorer
+// of a run opens with.
 func (ch *checker) queryWidgets(ctx context.Context) {
 	pos := ch.in.Test.Pos
+
+	for _, pick := range ch.in.Test.Metrics {
+		if pick.Expr != "" {
+			ch.query(ctx, &abi.Source{Kind: abi.SrcMetric, Expr: pick.Expr}, pick.Pos)
+		}
+	}
 
 	ch.eachDeclaredWidget(func(widget *abi.Widget) {
 		for _, src := range widget.Sources {

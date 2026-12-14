@@ -466,6 +466,13 @@ components:
             start: { type: string, format: date-time }
             end: { type: string, format: date-time }
             segment: { type: string }
+        picks:
+          type: array
+          description: >-
+            The metrics the run's test declared for this tab, in order, each
+            with its word: what the explorer opens with when the link picks
+            none. Empty for a run whose test declared none.
+          items: { $ref: '#/components/schemas/RunMetricPick' }
         data:
           type: array
           items:
@@ -479,6 +486,13 @@ components:
               machines: { type: array, items: { type: string } }
               roles: { type: array, items: { type: string } }
               containers: { type: array, items: { type: string }, description: Containers the series come from (none for the workload). }
+    RunMetricPick:
+      type: object
+      required: [key, title, source]
+      properties:
+        key: { type: string }
+        title: { type: string, description: The pick's word in the language asked; empty when the release has none. }
+        source: { $ref: '#/components/schemas/PackMetricPick' }
     RunMetricSeries:
       type: object
       required: [window, name, fn, labels, total, truncated, series]

@@ -7,7 +7,7 @@
 # uid/gid 1000 on the platform's data mount; a brought machine owns no such
 # mount, and the platform refuses it there.
 load("@stand", "disk", "host", "link", "role", "service")
-load("@test", "input", "refusal", "refuse", "rule", "seconds")
+load("@test", "input", "refusal", "refuse", "rule", "seconds", "pick")
 load("stroppy/std@v0/machines.star", "machines")
 load("stroppy/std@v0/haproxy.star", "proxy_timeout")
 load("stroppy/std@v0/runs.star", "has", "names_unique")
@@ -372,13 +372,12 @@ def _url(st, i):
     endpoint = st.haproxy.first().ip + ":5000" if i.haproxy else st.picodata.first().ip + ":4327"
     return "postgres://admin:%s@%s?sslmode=disable" % (_password, endpoint)
 
-# The scripts the old catalog gave the picodata protocol; a workload refuses the others.
-# What the Metrics tab watches on a Picodata cluster: queries per second,
-# their 95th percentile of latency, transaction conflicts per second.
+# What the Metrics tab of a run watches on a Picodata cluster: queries per
+# second, their 95th percentile of latency, transaction conflicts per second.
 picodata_metrics = [
-    section("metrics_pico_queries", chart(metric("sum(rate(pico_sql_query_duration_count[1m]))"))),
-    section("metrics_pico_latency", chart(metric("histogram_quantile(0.95, sum by (le) (rate(pico_sql_query_duration_bucket[1m])))"))),
-    section("metrics_pico_conflicts", chart(metric("sum(rate(tnt_memtx_mvcc_conflicts[1m]))"))),
+    pick("pico_queries", expr = "sum(rate(pico_sql_query_duration_count[1m]))"),
+    pick("pico_latency", expr = "histogram_quantile(0.95, sum by (le) (rate(pico_sql_query_duration_bucket[1m])))"),
+    pick("pico_conflicts", expr = "sum(rate(tnt_memtx_mvcc_conflicts[1m]))"),
 ]
 
 picodata = struct(metrics = picodata_metrics, refusals = [memtx_too_small, tier_needs_machines, motion_rows_too_many], can_start = _can_start, inputs = _inputs, scripts = ["tpcc/tx", "tpcb/tx", "tpch/tx", "tpcds", "simple", "execute_sql", "baseline", "banking"],

@@ -172,6 +172,54 @@ func TestObservedMetricKind(t *testing.T) {
 	}
 }
 
+type sharedRuns struct{ r run.Run }
+
+func (f sharedRuns) MetricsRun(context.Context, string) (run.Run, error) { return f.r, nil }
+
+// A declared expression is read as it is: no name to find, no rate to
+// pick, no grouping added, and its lines are told apart as a name's are.
+// A public share never reads an expression: nothing keeps Graphene's own
+// series out of it.
+func TestMetricSeriesReadsAnExpressionAsItIs(t *testing.T) {
+	t.Parallel()
+	store := &exploreStore{answer: func(string) string {
+		return matrix(
+			`{"metric":{"graphene.agent":"fa7f5b0c-db-1","kind":"terminal"},"values":[[1800000060,"1"]]}`,
+			`{"metric":{"graphene.agent":"fa7f5b0c-db-1","graphene.entity":"docker/fa7f5b0c-00c3-4a10-ab14-f1a1dbafc9f7-db-1-postgres-exporter","kind":"query"},"values":[[1800000060,"2"]]}`,
+		)
+	}}
+	r := exploreRun(t)
+	svc := NewService(exploreRuns{r}, nil, store)
+	expr := `label_replace(sum(rate(stroppy_terminal_errors_total[1m])), "kind", "terminal", "", "")`
+	ctx := context.Background()
+
+	res, err := svc.MetricSeries(ctx, auth.Actor{}, uuid.New(), r.ID, SeriesQuery{Name: "errors", Expr: expr})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if len(store.queries) != 1 || store.queries[0] != expr {
+		t.Fatalf("queries %v, want the expression alone", store.queries)
+	}
+
+	if res.Name != "errors" || res.Fn != "value" || res.Total != 2 {
+		t.Fatalf("series %+v", res)
+	}
+
+	// The highest average leads; a container names its machine.
+	if got := res.Series[0]; got.Labels["kind"] != "query" || got.Container != "db-1-postgres-exporter" || got.Machine != "db-1" {
+		t.Fatalf("first line %+v", got)
+	}
+
+	if got := res.Series[1]; got.Labels["kind"] != "terminal" || got.Machine != "db-1" || got.Role != "db" {
+		t.Fatalf("second line %+v", got)
+	}
+
+	if _, err := svc.SharedMetricSeries(ctx, sharedRuns{r}, "token", SeriesQuery{Name: "errors", Expr: expr}); err == nil {
+		t.Fatal("an expression was read through a public share")
+	}
+}
+
 // Only what the metric itself said stays; the run, the tenant, the pipeline
 // and the SDK's labels do not.
 func TestOwnLabels(t *testing.T) {

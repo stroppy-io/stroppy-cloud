@@ -1,8 +1,8 @@
 pack(
     name = "stroppy/greenplum",
-    version = "0.1.4",
+    version = "0.1.5",
     abi = 1,
     description = "Greenplum 6 and 7: one coordinator and primary segments, without mirrors.",
-    deps = {"stroppy/mpp@v0": "0.1.4"},
+    deps = {"stroppy/mpp@v0": "0.1.5"},
     exports = ["greenplum.star"],
 )

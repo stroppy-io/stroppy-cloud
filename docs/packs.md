@@ -113,25 +113,34 @@ published with the bare `compare_auto` placeholder renders its results as
 the comparison too); `overview` is empty; `sidebar` lists every input;
 `tile` is the first measure.
 
-**The metrics page.** `metrics` is the Metrics tab's own page, and it has
-no default: a test without one opens the tab as before, on the explorer of
-every recorded metric. A test with one opens on its page over the tab's
-time range, with the explorer one switch away (`view=all` in the link). The
-charts are read like those of any other page, and the legend tells the
-lines of one chart apart by their labels: a measure's series by the
-measure, a metric expression by the labels the store returns, and by
-`machine` and `container` where a series is one machine's or one
-container's. `std` gives every workload test six blocks — transactions and
-queries per second, transactions by type, latency, errors per second, the
-processor load and the memory of the machines — and an engine adds its own
-as the list `metrics` of its struct: the PostgreSQL family (sessions by
-state, the cache hit ratio, rows per second, replication lag), MySQL and
-MariaDB (threads by kind, the InnoDB buffer pool hit ratio, slow queries),
-CockroachDB (transactions by outcome, statements by kind, statement latency
-p95, processor load), Picodata (queries per second, query latency p95,
-transaction conflicts) and YDB (node load). Several lines of one chart
-that the expression itself does not tell apart get a label with
-`label_replace(expr, "kind", "...", "", "")`, as `std`'s errors chart does.
+**The picks of the Metrics tab.** The Metrics tab of a run is its explorer,
+and `metrics = [pick(...), ...]` of `test(...)` is what the tab opens with:
+the metrics that matter, in order, each already picked as if the reader had
+clicked it. The explorer stays as it is — the same panels, a series table
+under each, every other metric of the run one click away — and whatever the
+reader picks or unpicks goes into the link as before. A test without picks
+opens the tab with nothing picked. A pick has a key, whose word is
+`metrics.<key>`, and exactly one source: `name`, a recorded metric of the
+run read with `fn` (`value` or `rate`, a counter defaults to its rate), `by`
+(labels that split it into lines; `machine` and `container` group by origin)
+and `agg` (`sum`, the default, `avg`, `max`, `min`); or `expr`, a MetricsQL
+expression of the run that aggregates by itself and takes none of the three.
+Several lines of one expression are told apart by a label each one sets with
+`label_replace`, named for what it splits, as the explorer then reads them:
+`quantile=0.95`, `errors=terminal`, `rows=returned`, `threads=running`.
+`std` gives every workload test seven picks — transactions per second,
+queries per second, transactions by type, latency at three quantiles, errors
+per second, the processor load and the memory of the machines — and an
+engine adds its own as the list `metrics` of its struct: the PostgreSQL
+family (sessions by state, cache hit ratio, rows per second, replication
+lag), MySQL and MariaDB (threads by kind, the InnoDB buffer pool hit ratio,
+slow queries), CockroachDB (transactions by outcome, statements by kind,
+statement latency p95, processor load), Picodata (queries per second, query
+latency p95, transaction conflicts) and YDB (node load). The server answers
+the run's picks with the metric names (`picks` of `metrics:names`, their words
+in the `locale` asked) and reads an expression through `metrics:series?expr=`.
+A worker released before this parameter refuses a package that uses it:
+publish such packages only after the release that knows the parameter.
 
 A service or a job also says how its container runs. `mounts` names, for
 each container path, a disk of its role and a clean path under it

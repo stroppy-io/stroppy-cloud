@@ -6,6 +6,7 @@ import (
 
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/errs"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/observe"
+	"github.com/stroppy-io/stroppy-cloud/internal/domain/packpages"
 	"github.com/stroppy-io/stroppy-cloud/internal/oas"
 )
 
@@ -15,11 +16,41 @@ func (h *Handler) ListRunMetricNames(ctx context.Context, params oas.ListRunMetr
 	if err != nil {
 		return nil, err
 	}
-	names, w, err := h.deps.Observe.MetricNames(ctx, a, t.ID, params.ID, params.Segment.Or(""), params.Start.Or(time.Time{}), params.End.Or(time.Time{}))
+
+	names, window, err := h.deps.Observe.MetricNames(
+		ctx, a, t.ID, params.ID, params.Segment.Or(""), params.Start.Or(time.Time{}), params.End.Or(time.Time{}),
+	)
 	if err != nil {
 		return nil, err
 	}
-	return metricNamesOf(names, w), nil
+
+	out := metricNamesOf(names, window)
+
+	if h.deps.PackPages != nil {
+		locale := string(params.Locale.Or(oas.ListRunMetricNamesLocaleEn))
+
+		picks, err := h.deps.PackPages.Picks(ctx, a, t.ID, params.ID, locale)
+		if err != nil {
+			return nil, err
+		}
+
+		out.Picks = metricPicksOf(picks)
+	}
+
+	return out, nil
+}
+
+// metricPicksOf is a run's picks as the contract states them.
+func metricPicksOf(picks []packpages.Pick) []oas.RunMetricPick {
+	out := make([]oas.RunMetricPick, 0, len(picks))
+
+	for i := range picks {
+		out = append(out, oas.RunMetricPick{
+			Key: picks[i].Key, Title: picks[i].Title, Source: packMetricPickOf(picks[i].Source),
+		})
+	}
+
+	return out
 }
 
 // GetRunMetricSeries — the series of one stored metric.
@@ -30,8 +61,9 @@ func (h *Handler) GetRunMetricSeries(ctx context.Context, params oas.GetRunMetri
 	}
 	q := observe.SeriesQuery{
 		Name: params.Name, Fn: string(params.Fn.Or("")), By: params.By, Agg: string(params.Agg.Or("")),
-		Roles: params.Role, Machines: params.Machine, Containers: params.Container, Segment: params.Segment.Or(""),
-		Start: params.Start.Or(time.Time{}), End: params.End.Or(time.Time{}),
+		Expr: params.Expr.Or(""), Roles: params.Role, Machines: params.Machine, Containers: params.Container,
+		Segment: params.Segment.Or(""),
+		Start:   params.Start.Or(time.Time{}), End: params.End.Or(time.Time{}),
 	}
 	if v, ok := params.Step.Get(); ok && v != "" {
 		if q.Step, err = time.ParseDuration(v); err != nil {

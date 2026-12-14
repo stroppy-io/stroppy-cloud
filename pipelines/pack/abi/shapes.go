@@ -272,6 +272,19 @@ type Rank struct {
 	Pos       Position
 }
 
+// Pick is a metric the Metrics tab of a run opens with, the way its
+// explorer picks one: a recorded name with how it is read, or a whole
+// expression that aggregates by itself.
+type Pick struct {
+	Key  string
+	Name string
+	Expr string
+	Fn   string // value | rate; empty is value
+	By   []string
+	Agg  string // sum | avg | max | min; empty is sum
+	Pos  Position
+}
+
 // Label is a platform label object (hw_class, hw_fingerprint, origin, provider).
 type Label struct {
 	Name string
@@ -300,7 +313,6 @@ const (
 	SurfaceCard     = "card"
 	SurfaceTile     = "tile"
 	SurfaceCompare  = "compare"
-	SurfaceMetrics  = "metrics"
 )
 
 // Pages holds the surfaces; a nil field takes its default (§13.1).
@@ -313,14 +325,13 @@ type Pages struct {
 	Card     starlark.Value
 	Tile     starlark.Value
 	Compare  starlark.Value
-	Metrics  starlark.Value
 }
 
 // Surfaces are the pages fields by name.
 func Surfaces() []string {
 	return []string{
 		SurfaceRow, SurfaceResults, SurfaceOverview, SurfaceSidebar,
-		SurfaceReport, SurfaceCard, SurfaceTile, SurfaceCompare, SurfaceMetrics,
+		SurfaceReport, SurfaceCard, SurfaceTile, SurfaceCompare,
 	}
 }
 
@@ -343,8 +354,6 @@ func (p *Pages) Set(name string, value starlark.Value) {
 		p.Tile = value
 	case SurfaceCompare:
 		p.Compare = value
-	case SurfaceMetrics:
-		p.Metrics = value
 	}
 }
 
@@ -367,8 +376,6 @@ func (p Pages) Get(name string) starlark.Value {
 		return p.Tile
 	case SurfaceCompare:
 		return p.Compare
-	case SurfaceMetrics:
-		return p.Metrics
 	}
 
 	return nil
@@ -390,6 +397,7 @@ type Test struct {
 	Files    []*File
 	Failures []*Failure
 	Refusals []*Refusal
+	Metrics  []*Pick
 	Ranks    []*Rank
 	Rules    []*Rule
 	Pages    Pages

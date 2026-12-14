@@ -4166,6 +4166,7 @@ const (
 	ErrorReasonMetricFnUnknown                     ErrorReason = "metric_fn_unknown"
 	ErrorReasonMetricLabelUnknown                  ErrorReason = "metric_label_unknown"
 	ErrorReasonMetricNameRequired                  ErrorReason = "metric_name_required"
+	ErrorReasonMetricExprPublic                    ErrorReason = "metric_expr_public"
 	ErrorReasonMetricNotFound                      ErrorReason = "metric_not_found"
 	ErrorReasonMetricsSnapshotInvalid              ErrorReason = "metrics_snapshot_invalid"
 	ErrorReasonMetricsStoreIsNotConnected          ErrorReason = "metrics_store_is_not_connected"
@@ -4399,6 +4400,7 @@ func (ErrorReason) AllValues() []ErrorReason {
 		ErrorReasonMetricFnUnknown,
 		ErrorReasonMetricLabelUnknown,
 		ErrorReasonMetricNameRequired,
+		ErrorReasonMetricExprPublic,
 		ErrorReasonMetricNotFound,
 		ErrorReasonMetricsSnapshotInvalid,
 		ErrorReasonMetricsStoreIsNotConnected,
@@ -4692,6 +4694,8 @@ func (s ErrorReason) MarshalText() ([]byte, error) {
 	case ErrorReasonMetricLabelUnknown:
 		return []byte(s), nil
 	case ErrorReasonMetricNameRequired:
+		return []byte(s), nil
+	case ErrorReasonMetricExprPublic:
 		return []byte(s), nil
 	case ErrorReasonMetricNotFound:
 		return []byte(s), nil
@@ -5216,6 +5220,9 @@ func (s *ErrorReason) UnmarshalText(data []byte) error {
 		return nil
 	case ErrorReasonMetricNameRequired:
 		*s = ErrorReasonMetricNameRequired
+		return nil
+	case ErrorReasonMetricExprPublic:
+		*s = ErrorReasonMetricExprPublic
 		return nil
 	case ErrorReasonMetricNotFound:
 		*s = ErrorReasonMetricNotFound
@@ -7181,6 +7188,47 @@ func (s *ListRunEventsOK) SetData(val []RunEvent) {
 // SetMeta sets the value of Meta.
 func (s *ListRunEventsOK) SetMeta(val PageMeta) {
 	s.Meta = val
+}
+
+type ListRunMetricNamesLocale string
+
+const (
+	ListRunMetricNamesLocaleEn ListRunMetricNamesLocale = "en"
+	ListRunMetricNamesLocaleRu ListRunMetricNamesLocale = "ru"
+)
+
+// AllValues returns all ListRunMetricNamesLocale values.
+func (ListRunMetricNamesLocale) AllValues() []ListRunMetricNamesLocale {
+	return []ListRunMetricNamesLocale{
+		ListRunMetricNamesLocaleEn,
+		ListRunMetricNamesLocaleRu,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ListRunMetricNamesLocale) MarshalText() ([]byte, error) {
+	switch s {
+	case ListRunMetricNamesLocaleEn:
+		return []byte(s), nil
+	case ListRunMetricNamesLocaleRu:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ListRunMetricNamesLocale) UnmarshalText(data []byte) error {
+	switch ListRunMetricNamesLocale(data) {
+	case ListRunMetricNamesLocaleEn:
+		*s = ListRunMetricNamesLocaleEn
+		return nil
+	case ListRunMetricNamesLocaleRu:
+		*s = ListRunMetricNamesLocaleRu
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
 }
 
 type ListRunsOK struct {
@@ -9863,6 +9911,52 @@ func (o OptInt64) Get() (v int64, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptInt64) Or(d int64) int64 {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptListRunMetricNamesLocale returns new OptListRunMetricNamesLocale with value set to v.
+func NewOptListRunMetricNamesLocale(v ListRunMetricNamesLocale) OptListRunMetricNamesLocale {
+	return OptListRunMetricNamesLocale{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptListRunMetricNamesLocale is optional ListRunMetricNamesLocale.
+type OptListRunMetricNamesLocale struct {
+	Value ListRunMetricNamesLocale
+	Set   bool
+}
+
+// IsSet returns true if OptListRunMetricNamesLocale was set.
+func (o OptListRunMetricNamesLocale) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptListRunMetricNamesLocale) Reset() {
+	var v ListRunMetricNamesLocale
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptListRunMetricNamesLocale) SetTo(v ListRunMetricNamesLocale) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptListRunMetricNamesLocale) Get() (v ListRunMetricNamesLocale, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptListRunMetricNamesLocale) Or(d ListRunMetricNamesLocale) ListRunMetricNamesLocale {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -17530,6 +17624,79 @@ func (s *PackMeasureBetter) UnmarshalText(data []byte) error {
 	}
 }
 
+// A metric the Metrics tab of a run opens with, as its explorer picks one. Exactly one of name and
+// expr: a name is a recorded metric read with fn, by and agg; an expression is MetricsQL of the run
+// that aggregates by itself.
+// Ref: #/components/schemas/PackMetricPick
+type PackMetricPick struct {
+	Key  string             `json:"key"`
+	Name OptString          `json:"name"`
+	Expr OptString          `json:"expr"`
+	Fn   OptMetricSeriesFn  `json:"fn"`
+	By   []string           `json:"by"`
+	Agg  OptMetricSeriesAgg `json:"agg"`
+}
+
+// GetKey returns the value of Key.
+func (s *PackMetricPick) GetKey() string {
+	return s.Key
+}
+
+// GetName returns the value of Name.
+func (s *PackMetricPick) GetName() OptString {
+	return s.Name
+}
+
+// GetExpr returns the value of Expr.
+func (s *PackMetricPick) GetExpr() OptString {
+	return s.Expr
+}
+
+// GetFn returns the value of Fn.
+func (s *PackMetricPick) GetFn() OptMetricSeriesFn {
+	return s.Fn
+}
+
+// GetBy returns the value of By.
+func (s *PackMetricPick) GetBy() []string {
+	return s.By
+}
+
+// GetAgg returns the value of Agg.
+func (s *PackMetricPick) GetAgg() OptMetricSeriesAgg {
+	return s.Agg
+}
+
+// SetKey sets the value of Key.
+func (s *PackMetricPick) SetKey(val string) {
+	s.Key = val
+}
+
+// SetName sets the value of Name.
+func (s *PackMetricPick) SetName(val OptString) {
+	s.Name = val
+}
+
+// SetExpr sets the value of Expr.
+func (s *PackMetricPick) SetExpr(val OptString) {
+	s.Expr = val
+}
+
+// SetFn sets the value of Fn.
+func (s *PackMetricPick) SetFn(val OptMetricSeriesFn) {
+	s.Fn = val
+}
+
+// SetBy sets the value of By.
+func (s *PackMetricPick) SetBy(val []string) {
+	s.By = val
+}
+
+// SetAgg sets the value of Agg.
+func (s *PackMetricPick) SetAgg(val OptMetricSeriesAgg) {
+	s.Agg = val
+}
+
 // Ref: #/components/schemas/PackPackage
 type PackPackage struct {
 	// Stroppy or a tenant slug.
@@ -22013,6 +22180,7 @@ type PackTestManifest struct {
 	Failures []PackKeyed           `json:"failures"`
 	Refusals []PackRefusal         `json:"refusals"`
 	Ranks    []PackRank            `json:"ranks"`
+	Metrics  []PackMetricPick      `json:"metrics"`
 	Rules    []PackRule            `json:"rules"`
 	Pages    PackTestManifestPages `json:"pages"`
 	HasRun   bool                  `json:"has_run"`
@@ -22076,6 +22244,11 @@ func (s *PackTestManifest) GetRefusals() []PackRefusal {
 // GetRanks returns the value of Ranks.
 func (s *PackTestManifest) GetRanks() []PackRank {
 	return s.Ranks
+}
+
+// GetMetrics returns the value of Metrics.
+func (s *PackTestManifest) GetMetrics() []PackMetricPick {
+	return s.Metrics
 }
 
 // GetRules returns the value of Rules.
@@ -22151,6 +22324,11 @@ func (s *PackTestManifest) SetRefusals(val []PackRefusal) {
 // SetRanks sets the value of Ranks.
 func (s *PackTestManifest) SetRanks(val []PackRank) {
 	s.Ranks = val
+}
+
+// SetMetrics sets the value of Metrics.
+func (s *PackTestManifest) SetMetrics(val []PackMetricPick) {
+	s.Metrics = val
 }
 
 // SetRules sets the value of Rules.
@@ -24292,7 +24470,6 @@ const (
 	RenderRunPageSurfaceCard     RenderRunPageSurface = "card"
 	RenderRunPageSurfaceTile     RenderRunPageSurface = "tile"
 	RenderRunPageSurfaceCompare  RenderRunPageSurface = "compare"
-	RenderRunPageSurfaceMetrics  RenderRunPageSurface = "metrics"
 )
 
 // AllValues returns all RenderRunPageSurface values.
@@ -24306,7 +24483,6 @@ func (RenderRunPageSurface) AllValues() []RenderRunPageSurface {
 		RenderRunPageSurfaceCard,
 		RenderRunPageSurfaceTile,
 		RenderRunPageSurfaceCompare,
-		RenderRunPageSurfaceMetrics,
 	}
 }
 
@@ -24328,8 +24504,6 @@ func (s RenderRunPageSurface) MarshalText() ([]byte, error) {
 	case RenderRunPageSurfaceTile:
 		return []byte(s), nil
 	case RenderRunPageSurfaceCompare:
-		return []byte(s), nil
-	case RenderRunPageSurfaceMetrics:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -24362,9 +24536,6 @@ func (s *RenderRunPageSurface) UnmarshalText(data []byte) error {
 		return nil
 	case RenderRunPageSurfaceCompare:
 		*s = RenderRunPageSurfaceCompare
-		return nil
-	case RenderRunPageSurfaceMetrics:
-		*s = RenderRunPageSurfaceMetrics
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -25389,13 +25560,21 @@ func (s *RunLabels) init() RunLabels {
 
 // Ref: #/components/schemas/RunMetricNames
 type RunMetricNames struct {
-	Window RunMetricNamesWindow     `json:"window"`
-	Data   []RunMetricNamesDataItem `json:"data"`
+	Window RunMetricNamesWindow `json:"window"`
+	// The metrics the run's test declared for this tab, in order, each with its word: what the explorer
+	// opens with when the link picks none. Empty for a run whose test declared none.
+	Picks []RunMetricPick          `json:"picks"`
+	Data  []RunMetricNamesDataItem `json:"data"`
 }
 
 // GetWindow returns the value of Window.
 func (s *RunMetricNames) GetWindow() RunMetricNamesWindow {
 	return s.Window
+}
+
+// GetPicks returns the value of Picks.
+func (s *RunMetricNames) GetPicks() []RunMetricPick {
+	return s.Picks
 }
 
 // GetData returns the value of Data.
@@ -25406,6 +25585,11 @@ func (s *RunMetricNames) GetData() []RunMetricNamesDataItem {
 // SetWindow sets the value of Window.
 func (s *RunMetricNames) SetWindow(val RunMetricNamesWindow) {
 	s.Window = val
+}
+
+// SetPicks sets the value of Picks.
+func (s *RunMetricNames) SetPicks(val []RunMetricPick) {
+	s.Picks = val
 }
 
 // SetData sets the value of Data.
@@ -25529,6 +25713,44 @@ func (s *RunMetricNamesWindow) SetEnd(val time.Time) {
 // SetSegment sets the value of Segment.
 func (s *RunMetricNamesWindow) SetSegment(val OptString) {
 	s.Segment = val
+}
+
+// Ref: #/components/schemas/RunMetricPick
+type RunMetricPick struct {
+	Key string `json:"key"`
+	// The pick's word in the language asked; empty when the release has none.
+	Title  string         `json:"title"`
+	Source PackMetricPick `json:"source"`
+}
+
+// GetKey returns the value of Key.
+func (s *RunMetricPick) GetKey() string {
+	return s.Key
+}
+
+// GetTitle returns the value of Title.
+func (s *RunMetricPick) GetTitle() string {
+	return s.Title
+}
+
+// GetSource returns the value of Source.
+func (s *RunMetricPick) GetSource() PackMetricPick {
+	return s.Source
+}
+
+// SetKey sets the value of Key.
+func (s *RunMetricPick) SetKey(val string) {
+	s.Key = val
+}
+
+// SetTitle sets the value of Title.
+func (s *RunMetricPick) SetTitle(val string) {
+	s.Title = val
+}
+
+// SetSource sets the value of Source.
+func (s *RunMetricPick) SetSource(val PackMetricPick) {
+	s.Source = val
 }
 
 // Ref: #/components/schemas/RunMetricSeries

@@ -135,10 +135,11 @@ func seedStandPack(t *testing.T, e *e2e, slug string) string {
 
 	files := xFiles()
 	files["pack.star"] = bytes.ReplaceAll(files["pack.star"], []byte("acropack/x"), []byte(slug+"/x"))
-	files["pack.star"] = bytes.ReplaceAll(files["pack.star"], []byte(`deps = {"stroppy/std@v0": "0.12.4"}, `), nil)
+	files["pack.star"] = bytes.ReplaceAll(files["pack.star"], []byte(`deps = {"stroppy/std@v0": "0.12.5"}, `), nil)
 	files["x.star"] = []byte(`
 load("@ui", "column", "tabs")
 load("@source", "metric")
+load("@test", "pick")
 warehouses = input.int("warehouses", min = 1, default = 1)
 measurement = input.duration("measurement", min = seconds(1), default = seconds(1))
 # Progress as stroppy reports it: a live step shows its share of work.
@@ -168,17 +169,17 @@ x = test("x", inputs = [warehouses, measurement], stand = stand, steps = [s_run]
             results = grid(stat(tps.value()), checks(report.at("$.assertions[*]"), ok = cel("ok"), label = "name"),
                                       file_link(report)),
             overview = tabs(("rate", stat(tps.value())), ("delay", stat(latency.value()))),
-            sidebar = [warehouses],
-            # The Metrics tab's page, as a package on std declares it.
-            metrics = grid(
-                section("metrics_rate", chart(tps.series())),
-                section("metrics_cpu", chart(metric("docker.container.cpu.percent"))),
-                section("metrics_memory", chart(metric("docker.container.memory.bytes / 107373741824"))),
-                **{"cols": 2})))
+            sidebar = [warehouses]),
+         # What the Metrics tab opens with, as a package on std declares it.
+         metrics = [pick("tps", name = "stroppy_tps"),
+                    # Several lines of one expression: a label each one sets tells them apart.
+                    pick("rates", expr = 'label_replace(stroppy_tps, "rate", "transactions", "", "") or '
+                         + 'label_replace(stroppy_queries_per_second, "rate", "queries", "", "")'),
+                    pick("cpu", name = "docker.container.cpu.percent"), pick("memory", name = "docker.container.memory.bytes")])
 `)
 
-	files["locales/en.json"] = []byte(`{"tests.x":"Browser fixture","inputs.warehouses":"Warehouses","inputs.measurement":"Measurement duration","steps.run":"Measurement","measures.tps":"Measured rate","measures.latency":"Measured latency","columns.measured_latency":"Measured latency","files.report":"Run report","ranks.tps_best":"Best measured rate","texts.stand":"{subject}","texts.workload":"{workload}","tabs.rate":"Rate","tabs.delay":"Latency","sections.metrics_rate":"Transactions and queries per second","sections.metrics_cpu":"Processor load, %","sections.metrics_memory":"Memory, GiB","columns.subject":"Stand","columns.workload":"Load","columns.result":"Result"}`)
-	files["locales/ru.json"] = []byte(`{"tests.x":"Браузерная проверка","inputs.warehouses":"Склады","inputs.measurement":"Длительность замера","steps.run":"Замер","measures.tps":"Измеренная скорость","measures.latency":"Измеренная задержка","columns.measured_latency":"Измеренная задержка","files.report":"Отчёт прогона","ranks.tps_best":"Лучшая измеренная скорость","texts.stand":"{subject}","texts.workload":"{workload}","tabs.rate":"Скорость","tabs.delay":"Задержка","sections.metrics_rate":"Транзакций и запросов в секунду","sections.metrics_cpu":"Загрузка процессора, %","sections.metrics_memory":"Память, ГиБ","columns.subject":"Стенд","columns.workload":"Нагрузка","columns.result":"Результат"}`)
+	files["locales/en.json"] = []byte(`{"tests.x":"Browser fixture","inputs.warehouses":"Warehouses","inputs.measurement":"Measurement duration","steps.run":"Measurement","measures.tps":"Measured rate","measures.latency":"Measured latency","columns.measured_latency":"Measured latency","files.report":"Run report","ranks.tps_best":"Best measured rate","texts.stand":"{subject}","texts.workload":"{workload}","tabs.rate":"Rate","tabs.delay":"Latency","metrics.tps":"Transactions per second","metrics.rates":"Rates of the workload","metrics.cpu":"Processor load, %","metrics.memory":"Memory","columns.subject":"Stand","columns.workload":"Load","columns.result":"Result"}`)
+	files["locales/ru.json"] = []byte(`{"tests.x":"Браузерная проверка","inputs.warehouses":"Склады","inputs.measurement":"Длительность замера","steps.run":"Замер","measures.tps":"Измеренная скорость","measures.latency":"Измеренная задержка","columns.measured_latency":"Измеренная задержка","files.report":"Отчёт прогона","ranks.tps_best":"Лучшая измеренная скорость","texts.stand":"{subject}","texts.workload":"{workload}","tabs.rate":"Скорость","tabs.delay":"Задержка","metrics.tps":"Транзакций в секунду","metrics.rates":"Скорости нагрузки","metrics.cpu":"Загрузка процессора, %","metrics.memory":"Память","columns.subject":"Стенд","columns.workload":"Нагрузка","columns.result":"Результат"}`)
 	var published packRelease
 	e.want(e.req(http.MethodPost, base+"/packs:publish", publishBody(t, slug+"/x", files), "dev"), http.StatusOK, &published)
 	if !published.OK {

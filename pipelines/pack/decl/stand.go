@@ -63,6 +63,8 @@ var (
 	errUlimitValue   = errors.New("an ulimit is from 0 to 1048576, or -1 for memlock")
 	errShmSize       = errors.New("shm_size_mb is a size in MB from 0 to 8192")
 	errRestartPolicy = errors.New("restart is always or on-failure")
+	errPickSource    = errors.New("a pick needs a name or an expression")
+	errPickExpr      = errors.New("an expression is read as it is")
 	errChoice        = errors.New("is not one of")
 )
 

@@ -2456,10 +2456,19 @@ paths:
         schema:
           type: string
         description: Window = this workload segment.
+      - name: locale
+        in: query
+        schema:
+          type: string
+          enum:
+          - en
+          - ru
+          default: en
+        description: The language of the picks' words.
       - $ref: '#/components/parameters/windowStart'
       - $ref: '#/components/parameters/windowEnd'
       summary: Every metric the run has stored over the window — the exporters', the workload's, the containers'
-        and the pipeline's.
+        and the pipeline's — and the picks its test declared for the tab.
       responses:
         '200':
           description: Metric names.
@@ -2481,6 +2490,13 @@ paths:
       - $ref: '#/components/parameters/metricFn'
       - $ref: '#/components/parameters/metricBy'
       - $ref: '#/components/parameters/metricAgg'
+      - name: expr
+        in: query
+        schema:
+          type: string
+          maxLength: 4096
+        description: A MetricsQL expression of the run in place of the name, as the test's pick declared
+          it. fn, by and agg do not apply.
       - $ref: '#/components/parameters/metricRole'
       - $ref: '#/components/parameters/metricMachine'
       - $ref: '#/components/parameters/metricContainer'
@@ -2497,7 +2513,7 @@ paths:
           type: string
         description: Series step
         Go duration.: null
-      summary: The series of one stored metric, by its labels.
+      summary: The series of one stored metric by its labels, or of a declared expression.
       responses:
         '200':
           description: Series.
@@ -2876,7 +2892,6 @@ paths:
           - card
           - tile
           - compare
-          - metrics
       summary: Render a pinned pack page and evaluate its visible sources in one batch.
       requestBody:
         required: true
@@ -5273,6 +5288,7 @@ components:
       - metric_fn_unknown
       - metric_label_unknown
       - metric_name_required
+      - metric_expr_public
       - metric_not_found
       - metrics_snapshot_invalid
       - metrics_store_is_not_connected
@@ -6660,6 +6676,10 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/PackRank'
+        metrics:
+          type: array
+          items:
+            $ref: '#/components/schemas/PackMetricPick'
         rules:
           type: array
           items:
@@ -6670,6 +6690,28 @@ components:
             $ref: '#/components/schemas/PackWidget'
         has_run:
           type: boolean
+    PackMetricPick:
+      type: object
+      required:
+      - key
+      description: 'A metric the Metrics tab of a run opens with, as its explorer picks one. Exactly one
+        of name and expr: a name is a recorded metric read with fn, by and agg; an expression is MetricsQL
+        of the run that aggregates by itself.'
+      properties:
+        key:
+          type: string
+        name:
+          type: string
+        expr:
+          type: string
+        fn:
+          $ref: '#/components/schemas/MetricSeriesFn'
+        by:
+          type: array
+          items:
+            type: string
+        agg:
+          $ref: '#/components/schemas/MetricSeriesAgg'
     PackRelease:
       type: object
       required:
@@ -8356,6 +8398,13 @@ components:
               format: date-time
             segment:
               type: string
+        picks:
+          type: array
+          description: 'The metrics the run''s test declared for this tab, in order, each with its word:
+            what the explorer opens with when the link picks none. Empty for a run whose test declared
+            none.'
+          items:
+            $ref: '#/components/schemas/RunMetricPick'
         data:
           type: array
           items:
@@ -8392,6 +8441,20 @@ components:
                 items:
                   type: string
                 description: Containers the series come from (none for the workload).
+    RunMetricPick:
+      type: object
+      required:
+      - key
+      - title
+      - source
+      properties:
+        key:
+          type: string
+        title:
+          type: string
+          description: The pick's word in the language asked; empty when the release has none.
+        source:
+          $ref: '#/components/schemas/PackMetricPick'
     RunMetricSeries:
       type: object
       required:

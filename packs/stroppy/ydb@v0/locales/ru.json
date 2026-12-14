@@ -18,8 +18,8 @@
   "inputs.tuning.auto": "Автоматически (профиль движка)",
   "inputs.tuning.stock": "Стандартно (настройки сервера)",
   "inputs.version": "Версия YDB",
+  "metrics.ydb_load": "Загрузка узла, %",
   "refusals.mirror_needs_yandex": "mirror-3-dc работает только в Yandex Cloud: хранилище раскладывается на три физические зоны одного региона",
   "rules.block_needs_eight": "block-4-2 требует не меньше восьми узлов хранения",
-  "rules.mirror_needs_nine": "mirror-3-dc раскладывается на три дата-центра: нужно не меньше девяти узлов хранения, число кратно трём",
-  "sections.metrics_ydb_load": "Загрузка узла, %"
+  "rules.mirror_needs_nine": "mirror-3-dc раскладывается на три дата-центра: нужно не меньше девяти узлов хранения, число кратно трём"
 }

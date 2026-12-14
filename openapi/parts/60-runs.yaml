@@ -293,9 +293,10 @@ paths:
         - $ref: '#/components/parameters/slug'
         - $ref: '#/components/parameters/id'
         - { name: segment, in: query, schema: { type: string }, description: Window = this workload segment. }
+        - { name: locale, in: query, schema: { type: string, enum: [en, ru], default: en }, description: The language of the picks' words. }
         - $ref: '#/components/parameters/windowStart'
         - $ref: '#/components/parameters/windowEnd'
-      summary: Every metric the run has stored over the window — the exporters', the workload's, the containers' and the pipeline's.
+      summary: Every metric the run has stored over the window — the exporters', the workload's, the containers' and the pipeline's — and the picks its test declared for the tab.
       responses:
         '200':
           description: Metric names.
@@ -314,6 +315,13 @@ paths:
         - $ref: '#/components/parameters/metricFn'
         - $ref: '#/components/parameters/metricBy'
         - $ref: '#/components/parameters/metricAgg'
+        -
+          name: expr
+          in: query
+          schema: { type: string, maxLength: 4096 }
+          description: >-
+            A MetricsQL expression of the run in place of the name, as the
+            test's pick declared it. fn, by and agg do not apply.
         - $ref: '#/components/parameters/metricRole'
         - $ref: '#/components/parameters/metricMachine'
         - $ref: '#/components/parameters/metricContainer'
@@ -321,7 +329,7 @@ paths:
         - $ref: '#/components/parameters/windowStart'
         - $ref: '#/components/parameters/windowEnd'
         - { name: step, in: query, schema: { type: string }, description: Series step, Go duration. }
-      summary: The series of one stored metric, by its labels.
+      summary: The series of one stored metric by its labels, or of a declared expression.
       responses:
         '200':
           description: Series.

@@ -9299,7 +9299,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 												switch method {
 												case "GET":
 													r.name = ListRunMetricNamesOperation
-													r.summary = "Every metric the run has stored over the window — the exporters', the workload's, the containers' and the pipeline's."
+													r.summary = "Every metric the run has stored over the window — the exporters', the workload's, the containers' and the pipeline's — and the picks its test declared for the tab."
 													r.operationID = "listRunMetricNames"
 													r.operationGroup = ""
 													r.pathPattern = "/api/v1/t/{slug}/runs/{id}/metrics:names"
@@ -9349,7 +9349,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 												switch method {
 												case "GET":
 													r.name = GetRunMetricSeriesOperation
-													r.summary = "The series of one stored metric, by its labels."
+													r.summary = "The series of one stored metric by its labels, or of a declared expression."
 													r.operationID = "getRunMetricSeries"
 													r.operationGroup = ""
 													r.pathPattern = "/api/v1/t/{slug}/runs/{id}/metrics:series"

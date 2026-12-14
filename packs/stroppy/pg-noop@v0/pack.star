@@ -2,10 +2,10 @@
 # launchable package, the official images by digest.
 pack(
     name = "stroppy/pg-noop",
-    version = "0.1.5",
+    version = "0.1.6",
     abi = 1,
     description = "pg-noop, the PostgreSQL-protocol server that acknowledges everything: the driver-side ceiling on the noop and pg-noop drivers. The io_uring profile runs only on new disposable machines.",
-    deps = {"stroppy/std@v0": "0.12.4"},
+    deps = {"stroppy/std@v0": "0.12.5"},
     exports = ["pg_noop.star"],
     locales = "locales",
 )

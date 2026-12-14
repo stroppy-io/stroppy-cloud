@@ -2,6 +2,8 @@ package packpages
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"slices"
 	"testing"
@@ -260,29 +262,41 @@ func TestRenderRows(t *testing.T) {
 	require.Empty(t, empty.Runs)
 }
 
-// The metrics tab renders the test's `metrics` page; a test that declares
-// none gets no widget and the console shows the explorer alone.
-func TestRenderMetricsPage(t *testing.T) {
+// The picks of a run are its test's, in order, each with its word in the
+// language asked. A run that is no package run has none.
+func TestPicksOfARun(t *testing.T) {
 	t.Parallel()
 
+	blobs := mapBlobs{}
+	words := `{"tests.smoke":"Smoke","metrics.tx":"Transactions per second","smoke/metrics.p95":"Latency p95"}`
+	sum := sha256.Sum256([]byte(words))
 	r, release := fixture(t)
-	release.Tests[0].Pages[abi.SurfaceMetrics] = &abi.Widget{Kind: "section", Key: "metrics", Children: []*abi.Widget{
-		{Kind: "stat", Sources: []*abi.Source{{Kind: abi.SrcMeasureValue, Measure: "rate"}}},
-	}}
-	s, err := New(fixtureRuns{r}, fixtureRegistry{Release: release}, NoBlobs{}, NoSources{}, time.Now)
+	release.Manifest = &packages.Manifest{Locales: "."}
+	release.Files = map[string]packages.FileInfo{"en.json": {SHA256: hex.EncodeToString(sum[:]), Size: int64(len(words))}}
+	blobs[hex.EncodeToString(sum[:])] = []byte(words)
+	release.Tests[0].Metrics = []abi.PickM{
+		{Key: "tx", Name: "stroppy_transactions_total", Fn: "rate", By: []string{"tx_name"}},
+		{Key: "p95", Expr: "histogram_quantile(0.95, sum by (le) (rate(stroppy_iteration_duration_bucket[1m])))"},
+	}
+	s, err := New(fixtureRuns{r}, fixtureRegistry{Release: release}, blobs, NoSources{}, time.Now)
 	require.NoError(t, err)
 
-	page, err := s.Render(t.Context(), auth.Actor{}, r.TenantID, r.ID, abi.SurfaceMetrics, RenderRequest{})
+	picks, err := s.Picks(t.Context(), auth.Actor{}, r.TenantID, r.ID, "en")
 	require.NoError(t, err)
-	require.Equal(t, "metrics", page.Widget.Key)
-	require.Len(t, page.Frames, 1)
+	require.Equal(t, []Pick{
+		{Key: "tx", Title: "Transactions per second", Source: release.Tests[0].Metrics[0]},
+		{Key: "p95", Title: "Latency p95", Source: release.Tests[0].Metrics[1]},
+	}, picks)
 
-	delete(release.Tests[0].Pages, abi.SurfaceMetrics)
-
-	page, err = s.Render(t.Context(), auth.Actor{}, r.TenantID, r.ID, abi.SurfaceMetrics, RenderRequest{})
+	// A run that is no package run pins no test: there is nothing to pick.
+	enroll := r
+	enroll.RunSpec = encode(t, spec.PackRun{RunID: r.ID.String(), Tenant: "acme"})
+	s, err = New(fixtureRuns{enroll}, fixtureRegistry{Release: release}, blobs, NoSources{}, time.Now)
 	require.NoError(t, err)
-	require.Nil(t, page.Widget)
-	require.Empty(t, page.Frames)
+
+	picks, err = s.Picks(t.Context(), auth.Actor{}, r.TenantID, r.ID, "en")
+	require.NoError(t, err)
+	require.Empty(t, picks)
 }
 
 // A comparison renders the `compare` surface of each run's pinned test: the

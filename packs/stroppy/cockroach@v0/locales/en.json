@@ -11,14 +11,14 @@
   "inputs.tuning.stock": "Stock (the server’s defaults)",
   "inputs.version": "CockroachDB version",
   "jobs.cockroach_init": "Initialize CockroachDB",
+  "metrics.crdb_cpu": "Processor load, %",
+  "metrics.crdb_latency": "Statement latency, 95th percentile, seconds",
+  "metrics.crdb_statements": "Statements per second, by kind",
+  "metrics.crdb_transactions": "Transactions per second, by outcome",
   "roles.db": "CockroachDB nodes",
   "roles.proxy": "Proxy nodes",
   "rules.locality_per_node": "Give a locality to every node or to none",
   "rules.odd_nodes": "CockroachDB keeps a majority: give an odd number of nodes",
-  "sections.metrics_crdb_cpu": "Processor load, %",
-  "sections.metrics_crdb_latency": "Statement latency, 95th percentile, seconds",
-  "sections.metrics_crdb_statements": "Statements per second, by kind",
-  "sections.metrics_crdb_transactions": "Transactions per second, by outcome",
   "services.cockroach": "CockroachDB",
   "services.haproxy": "HAProxy"
 }

@@ -2,10 +2,10 @@
 # stroppy carries: PostgreSQL, OrioleDB, MySQL/MariaDB and CockroachDB.
 pack(
     name = "stroppy/tpcc-procs",
-    version = "0.1.8",
+    version = "0.1.9",
     abi = 1,
     description = "TPC-C through stored procedures (tpcc/procs) on PostgreSQL, OrioleDB, MySQL, MariaDB and CockroachDB: stroppy loads the warehouses, creates the procedures and measures; tpmC is recorded only from stroppy's compliance report.",
-    deps = {"stroppy/cockroach@v0": "0.1.4", "stroppy/mysql@v0": "0.1.5", "stroppy/orioledb@v0": "0.1.7", "stroppy/postgres@v0": "0.7.6", "stroppy/std@v0": "0.12.4"},
+    deps = {"stroppy/cockroach@v0": "0.1.5", "stroppy/mysql@v0": "0.1.6", "stroppy/orioledb@v0": "0.1.8", "stroppy/postgres@v0": "0.7.7", "stroppy/std@v0": "0.12.5"},
     exports = ["tpcc_procs.star"],
     locales = "locales",
 )

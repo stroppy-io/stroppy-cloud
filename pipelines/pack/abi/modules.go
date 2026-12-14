@@ -16,6 +16,7 @@ const (
 	TFailure    = "failure"
 	TRefusal    = "refusal"
 	TRank       = "rank"
+	TPick       = "pick"
 	TRule       = "rule"
 	TAt         = "at"
 	TLabel      = "label"
@@ -206,6 +207,8 @@ func Modules() []*Module {
 						opt("pages", Ref(TPages), "None",
 							"What to show; every missing surface gets its default (see pages)."),
 						opt("ranks", List(Ref(TRank)), "[]", "Ratings of the package over the results."),
+						opt("metrics", List(Ref(TPick)), "[]",
+							"What the Metrics tab of a run opens with: the metrics that matter, in order."),
 						opt("rules", List(Ref(TRule)), "[]", "Form-wide CEL rules over the inputs."),
 					},
 					Result: Ref(TTest), Doc: "The only export the core reads; the key is unique in the package.",
@@ -295,6 +298,18 @@ func Modules() []*Module {
 						opt("partition", List(Ref(TLabel)), "[]", "Labels that split the rating into tables (hw_class)."),
 					},
 					Result: Ref(TRank), Doc: "A rating of the package over the results.",
+				},
+				{
+					Name: "pick", Module: ModTest,
+					Params: []Param{
+						req("key", typ.str, "Pick key; texts metrics.<key>."),
+						opt("name", typ.str, "None", "A recorded metric of the run, read with fn, by and agg."),
+						opt("expr", typ.str, "None", "A MetricsQL expression of the run instead of a name: it aggregates by itself."),
+						opt("fn", Enum("value", "rate"), "\"value\"", "The stored values or their per-second increase."),
+						opt("by", typ.strL, "[]", "Labels that split a name into lines."),
+						opt("agg", Enum("sum", "avg", "max", "min"), "\"sum\"", "How a name's lines of one group are reduced."),
+					},
+					Result: Ref(TPick), Doc: "A metric the Metrics tab of a run opens with.",
 				},
 				{
 					Name: "refuse", Module: ModTest,
@@ -432,6 +447,7 @@ func Modules() []*Module {
 					Field("files", List(Ref(TFile)), "Files."),
 					Field("alerts", List(Ref(TAlert)), "Alerts."),
 					Field("ranks", List(Ref(TRank)), "Ranks."),
+					Field("metrics", List(Ref(TPick)), "Metrics."),
 					Field("run", typ.call, "The body."),
 					Field("stand", typ.call, "The declaration."),
 					Field("can_start", typ.call, "The refusals, or None."),
@@ -467,6 +483,7 @@ func Modules() []*Module {
 					Field("params", typ.strL, "Parameter names."),
 				}},
 				{Name: TRank, Module: ModTest, Doc: "A rating."},
+				{Name: TPick, Module: ModTest, Doc: "A picked metric."},
 				{Name: TRule, Module: ModTest, Doc: "A form rule."},
 				{Name: TAt, Module: ModTest, Doc: "A window that opens on a tool's signal."},
 				{Name: TLabel, Module: ModTest, Doc: "A platform label."},
@@ -822,7 +839,6 @@ func Modules() []*Module {
 						opt("card", typ.widget(), "None", "Library card. Default: default inputs and description."),
 						opt("tile", typ.widget(), "None", "Dashboard tile. Default: the first measure."),
 						opt("compare", typ.widget(), "None", "Special comparison. Default: auto comparison of results."),
-						opt("metrics", typ.widget(), "None", "Metrics tab, drawn first over the tab's time range. Default: none."),
 					},
 					Result: Ref(TPages), Doc: "The surfaces of the test; every missed field gets its default.",
 				},
@@ -959,7 +975,6 @@ func Modules() []*Module {
 					Field("card", typ.widget(), "Library card."),
 					Field("tile", typ.widget(), "Dashboard tile."),
 					Field("compare", typ.widget(), "Special comparison."),
-					Field("metrics", typ.widget(), "Metrics tab."),
 				}},
 				{Name: TWidget, Module: ModUI, Doc: "A widget.", Attrs: []*Attr{
 					Field("kind", typ.str, "stat, chart, ..."),
@@ -1261,6 +1276,6 @@ func logParams(typ types) []Param {
 // (`key unique in its kind`).
 func Keyed() []string {
 	return []string{
-		TTest, TStep, TMeasure, TAlert, TFile, TFailure, TRefusal, TRank, TInput, TRole, TService, TJob, TColumn, TVar,
+		TTest, TStep, TMeasure, TAlert, TFile, TFailure, TRefusal, TRank, TPick, TInput, TRole, TService, TJob, TColumn, TVar,
 	}
 }

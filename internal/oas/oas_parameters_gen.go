@@ -11345,6 +11345,9 @@ type GetRunMetricSeriesParams struct {
 	By []string `json:",omitempty"`
 	// How grouped series combine (default sum).
 	Agg OptMetricSeriesAgg `json:",omitempty,omitzero"`
+	// A MetricsQL expression of the run in place of the name, as the test's pick declared it. fn, by and
+	// agg do not apply.
+	Expr OptString `json:",omitempty,omitzero"`
 	// Only series of the machines holding these roles.
 	Role []string `json:",omitempty"`
 	// Only series of these machines.
@@ -11406,6 +11409,15 @@ func unpackGetRunMetricSeriesParams(packed middleware.Parameters) (params GetRun
 		}
 		if v, ok := packed[key]; ok {
 			params.Agg = v.(OptMetricSeriesAgg)
+		}
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "expr",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.Expr = v.(OptString)
 		}
 	}
 	{
@@ -11838,6 +11850,74 @@ func decodeGetRunMetricSeriesParams(args [2]string, argsEscaped bool, r *http.Re
 	}(); err != nil {
 		return params, &ogenerrors.DecodeParamError{
 			Name: "agg",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	// Decode query: expr.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "expr",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotExprVal string
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotExprVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.Expr.SetTo(paramsDotExprVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if value, ok := params.Expr.Get(); ok {
+					if err := func() error {
+						if err := (validate.String{
+							MinLength:     0,
+							MinLengthSet:  false,
+							MaxLength:     4096,
+							MaxLengthSet:  true,
+							Email:         false,
+							Hostname:      false,
+							Regex:         nil,
+							MinNumeric:    0,
+							MinNumericSet: false,
+							MaxNumeric:    0,
+							MaxNumericSet: false,
+						}).Validate(string(value)); err != nil {
+							return errors.Wrap(err, "string")
+						}
+						return nil
+					}(); err != nil {
+						return err
+					}
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "expr",
 			In:   "query",
 			Err:  err,
 		}
@@ -17453,9 +17533,11 @@ type ListRunMetricNamesParams struct {
 	Slug string
 	ID   uuid.UUID
 	// Window = this workload segment.
-	Segment OptString   `json:",omitempty,omitzero"`
-	Start   OptDateTime `json:",omitempty,omitzero"`
-	End     OptDateTime `json:",omitempty,omitzero"`
+	Segment OptString `json:",omitempty,omitzero"`
+	// The language of the picks' words.
+	Locale OptListRunMetricNamesLocale `json:",omitempty,omitzero"`
+	Start  OptDateTime                 `json:",omitempty,omitzero"`
+	End    OptDateTime                 `json:",omitempty,omitzero"`
 }
 
 func unpackListRunMetricNamesParams(packed middleware.Parameters) (params ListRunMetricNamesParams) {
@@ -17480,6 +17562,15 @@ func unpackListRunMetricNamesParams(packed middleware.Parameters) (params ListRu
 		}
 		if v, ok := packed[key]; ok {
 			params.Segment = v.(OptString)
+		}
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "locale",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.Locale = v.(OptListRunMetricNamesLocale)
 		}
 	}
 	{
@@ -17652,6 +17743,67 @@ func decodeListRunMetricNamesParams(args [2]string, argsEscaped bool, r *http.Re
 	}(); err != nil {
 		return params, &ogenerrors.DecodeParamError{
 			Name: "segment",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	// Set default value for query: locale.
+	{
+		val := ListRunMetricNamesLocale("en")
+		params.Locale.SetTo(val)
+	}
+	// Decode query: locale.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "locale",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotLocaleVal ListRunMetricNamesLocale
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotLocaleVal = ListRunMetricNamesLocale(c)
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.Locale.SetTo(paramsDotLocaleVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if value, ok := params.Locale.Get(); ok {
+					if err := func() error {
+						if err := value.Validate(); err != nil {
+							return err
+						}
+						return nil
+					}(); err != nil {
+						return err
+					}
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "locale",
 			In:   "query",
 			Err:  err,
 		}

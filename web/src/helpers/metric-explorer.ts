@@ -7,9 +7,17 @@ type MetricName = components['schemas']['RunMetricNames']['data'][number]
 type SeriesItem = components['schemas']['RunMetricSeries']['series'][number]
 export type ExplorerFn = components['schemas']['MetricSeriesFn']
 export type ExplorerAgg = components['schemas']['MetricSeriesAgg']
+/** A metric the run's test declared for its Metrics tab. */
+export type DeclaredPick = components['schemas']['RunMetricPick']
 
-/** One chart of the explorer: a stored name and how it is drawn. */
+/** One chart of the explorer: a stored name and how it is drawn, or an expression. */
 export interface Pick {
+  /** The key of the test's pick this chart still is as declared. */
+  key?: string
+  /** A MetricsQL expression of the run in place of a name; it aggregates by itself. */
+  expr?: string
+  /** The panel's title: the word of a declared pick. */
+  title?: string
   name: string
   fn?: ExplorerFn
   by: string[]
@@ -18,19 +26,75 @@ export interface Pick {
 
 // `~` never appears in a Prometheus or OTLP name, and survives the URL as is.
 const SEP = '~'
+const KEY = 'key:'
 
-export function encodePick(p: Pick): string {
-  return [p.name, p.fn ?? '', p.by.join(','), p.agg ?? ''].join(SEP)
+/** The link's "nothing is picked": without it the tab opens on the test's picks again. */
+export const NO_PICKS = '-'
+
+/** A declared pick as the explorer draws it: an expression is named by its key. */
+export function declaredPick(p: DeclaredPick): Pick {
+  const { name, expr, fn, by, agg } = p.source
+  return {
+    key: p.key,
+    title: p.title || undefined,
+    name: name || p.key,
+    expr: expr || undefined,
+    fn: fn || undefined,
+    by: by ?? [],
+    agg: agg || undefined,
+  }
 }
 
-export function decodePick(s: string): Pick | undefined {
-  const [name, fn, by, agg] = s.split(SEP)
+/** A declared pick keeps its key in the link; one changed on the tab is written in full. */
+export function encodePick(p: Pick, declared: readonly DeclaredPick[] = []): string {
+  const own = declared.filter((d) => d.key === p.key).map(declaredPick)[0]
+  if (own && samePick(own, p)) return KEY + p.key
+  const title = p.title ? encodeURIComponent(p.title) : ''
+  return [p.name, p.fn ?? '', p.by.join(','), p.agg ?? '', title].join(SEP)
+}
+
+export function decodePick(s: string, declared: readonly DeclaredPick[] = []): Pick | undefined {
+  if (s === NO_PICKS) return undefined
+  if (s.startsWith(KEY)) {
+    const key = s.slice(KEY.length)
+    return declared.filter((d) => d.key === key).map(declaredPick)[0]
+  }
+  const [name, fn, by, agg, title] = s.split(SEP)
   if (!name) return undefined
   return {
     name,
     fn: fn === 'value' || fn === 'rate' ? fn : undefined,
     by: by ? by.split(',').filter(Boolean) : [],
     agg: agg === 'sum' || agg === 'avg' || agg === 'max' || agg === 'min' ? agg : undefined,
+    title: title ? wordOf(title) : undefined,
+  }
+}
+
+/** The charts drawn: those the link names, else the test's own picks in their order. */
+export function picksOf(
+  named: readonly string[] | undefined,
+  declared: readonly DeclaredPick[]
+): Pick[] {
+  if (named) return named.map((s) => decodePick(s, declared)).filter((p): p is Pick => !!p)
+  return declared.map(declaredPick)
+}
+
+function samePick(a: Pick, b: Pick): boolean {
+  return (
+    a.name === b.name &&
+    a.expr === b.expr &&
+    a.fn === b.fn &&
+    a.agg === b.agg &&
+    a.title === b.title &&
+    a.by.join(',') === b.by.join(',')
+  )
+}
+
+function wordOf(encoded: string): string | undefined {
+  try {
+    return decodeURIComponent(encoded)
+  } catch {
+    return undefined
   }
 }
 

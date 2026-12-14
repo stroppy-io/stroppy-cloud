@@ -2,10 +2,10 @@
 # PostgreSQL family's package.
 pack(
     name = "stroppy/orioledb",
-    version = "0.1.7",
+    version = "0.1.8",
     abi = 1,
     description = "PostgreSQL with the OrioleDB storage engine: the family's server, replicas and proxy, the engine's own settings and exporter queries.",
-    deps = {"stroppy/std@v0": "0.12.4", "stroppy/postgres@v0": "0.7.6"},
+    deps = {"stroppy/std@v0": "0.12.5", "stroppy/postgres@v0": "0.7.7"},
     exports = ["orioledb.star"],
     locales = "locales",
 )

@@ -129,10 +129,14 @@ export function ExplorerChart({
   const fn: ExplorerFn = data?.fn ?? pick.fn ?? 'value'
   const unit = unitOf(pick.name, fn)
   const fmt = (value: number | undefined) => formatMetric(value, unit ?? 'short', 2)
+  // A declared pick is titled by its word; an expression is a whole query, so
+  // the tab offers neither its rate nor another grouping.
+  const title = pick.title ?? pick.name
+  const whole = !!pick.expr
 
   const rows = useMemo(
-    () => (data?.series ?? []).map((s) => ({ ...s, label: seriesLabel(s, pick.name) })),
-    [data, pick.name]
+    () => (data?.series ?? []).map((s) => ({ ...s, label: seriesLabel(s, title) })),
+    [data, title]
   )
   // Colours follow the series order the server ranked (highest average first).
   const colourOf = useMemo(() => {
@@ -181,7 +185,7 @@ export function ExplorerChart({
   return (
     <div className={styles.root}>
       <PanelChrome
-        title={pick.name}
+        title={title}
         loadingState={loading ? LoadingState.Loading : undefined}
         actions={
           <IconButton
@@ -193,34 +197,38 @@ export function ExplorerChart({
         }
       >
         <div className={styles.controls}>
-          <RadioButtonGroup<ExplorerFn>
-            size="sm"
-            value={fn}
-            options={[
-              { value: 'value', label: t('runs.metrics.explorer.fn.value') },
-              { value: 'rate', label: t('runs.metrics.explorer.fn.rate') },
-            ]}
-            onChange={(v) => onChange({ ...pick, fn: v })}
-          />
-          <MultiSelect
-            aria-label={t('runs.metrics.explorer.groupBy')}
-            placeholder={t('runs.metrics.explorer.groupBy')}
-            width={34}
-            options={groupOptions}
-            value={pick.by}
-            onChange={(o) => onChange({ ...pick, by: selectedValues(o) })}
-          />
-          {pick.by.length > 0 && (
-            <Select<ExplorerAgg>
-              aria-label={t('runs.metrics.explorer.agg')}
-              width={14}
-              value={pick.agg ?? 'sum'}
-              options={(['sum', 'avg', 'max', 'min'] as const).map((a) => ({
-                value: a,
-                label: t(`runs.metrics.explorer.aggs.${a}`),
-              }))}
-              onChange={(o) => onChange({ ...pick, agg: o.value })}
-            />
+          {!whole && (
+            <>
+              <RadioButtonGroup<ExplorerFn>
+                size="sm"
+                value={fn}
+                options={[
+                  { value: 'value', label: t('runs.metrics.explorer.fn.value') },
+                  { value: 'rate', label: t('runs.metrics.explorer.fn.rate') },
+                ]}
+                onChange={(v) => onChange({ ...pick, fn: v })}
+              />
+              <MultiSelect
+                aria-label={t('runs.metrics.explorer.groupBy')}
+                placeholder={t('runs.metrics.explorer.groupBy')}
+                width={34}
+                options={groupOptions}
+                value={pick.by}
+                onChange={(o) => onChange({ ...pick, by: selectedValues(o) })}
+              />
+              {pick.by.length > 0 && (
+                <Select<ExplorerAgg>
+                  aria-label={t('runs.metrics.explorer.agg')}
+                  width={14}
+                  value={pick.agg ?? 'sum'}
+                  options={(['sum', 'avg', 'max', 'min'] as const).map((a) => ({
+                    value: a,
+                    label: t(`runs.metrics.explorer.aggs.${a}`),
+                  }))}
+                  onChange={(o) => onChange({ ...pick, agg: o.value })}
+                />
+              )}
+            </>
           )}
           {data && (
             <Text color="secondary" variant="bodySmall">

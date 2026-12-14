@@ -431,9 +431,25 @@ components:
         failures: { type: array, items: { $ref: '#/components/schemas/PackKeyed' } }
         refusals: { type: array, items: { $ref: '#/components/schemas/PackRefusal' } }
         ranks: { type: array, items: { $ref: '#/components/schemas/PackRank' } }
+        metrics: { type: array, items: { $ref: '#/components/schemas/PackMetricPick' } }
         rules: { type: array, items: { $ref: '#/components/schemas/PackRule' } }
         pages: { type: object, additionalProperties: { $ref: '#/components/schemas/PackWidget' } }
         has_run: { type: boolean }
+    PackMetricPick:
+      type: object
+      required: [key]
+      description: >-
+        A metric the Metrics tab of a run opens with, as its explorer picks
+        one. Exactly one of name and expr: a name is a recorded metric read
+        with fn, by and agg; an expression is MetricsQL of the run that
+        aggregates by itself.
+      properties:
+        key: { type: string }
+        name: { type: string }
+        expr: { type: string }
+        fn: { $ref: '#/components/schemas/MetricSeriesFn' }
+        by: { type: array, items: { type: string } }
+        agg: { $ref: '#/components/schemas/MetricSeriesAgg' }
     PackRelease:
       type: object
       required: [owner, name, version, prerelease, abi, manifest, tests, files, closure, closure_sha256, created_at, yanked]

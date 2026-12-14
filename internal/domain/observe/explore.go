@@ -68,6 +68,9 @@ type SeriesQuery struct {
 	Name string
 	// Fn: "value" or "rate"; empty picks rate for counters.
 	Fn string
+	// Expr is a MetricsQL expression read in place of the name, as a test
+	// declared it: it aggregates by itself, so Fn, By and Agg do not apply.
+	Expr string
 	// By groups the series; "machine" and "container" group by origin.
 	By []string
 	// Agg combines grouped series: sum (default), avg, max, min.
@@ -189,7 +192,8 @@ func (s *Service) MetricSeries(ctx context.Context, actor auth.Actor, tenantID, 
 	if err != nil {
 		return SeriesResult{}, err
 	}
-	return s.seriesOf(ctx, r, w, q, false)
+
+	return s.seriesOf(ctx, &r, w, q, false)
 }
 
 // SharedMetricSeries draws one name of a shared run.
@@ -205,7 +209,8 @@ func (s *Service) SharedMetricSeries(ctx context.Context, shares SharedRuns, tok
 	if !slices.ContainsFunc(publicNames(names), func(n MetricName) bool { return n.Name == strings.TrimSpace(q.Name) }) {
 		return SeriesResult{}, errs.NotFound("metric")
 	}
-	return s.seriesOf(ctx, r, w, q, true)
+
+	return s.seriesOf(ctx, &r, w, q, true)
 }
 
 // sharedWindow is the share's run and the asked window clipped to it.
@@ -436,106 +441,214 @@ func originOf(name string, labels map[string]string) MetricOrigin {
 	}
 }
 
-// seriesOf draws one name. public keeps only the run's own series (exporters,
-// containers, the workload): the agent's series of a shared name never reach
-// a public share, also not inside a sum.
-func (s *Service) seriesOf(ctx context.Context, r run.Run, w Window, q SeriesQuery, public bool) (SeriesResult, error) {
-	name := strings.TrimSpace(q.Name)
-	if name == "" {
-		return SeriesResult{}, errs.Invalid("name is required").Because("metric_name_required")
-	}
-	fn := q.Fn
-	if fn == "" {
-		fn = "value"
+// How a name is read: its stored value, or the per-second rate of a counter.
+const (
+	fnValue = "value"
+	fnRate  = "rate"
+)
 
-		kinds := s.kindsOf(ctx, r, w, fmt.Sprintf("{__name__=%q}", name))
-		if observedMetricKind(name, kinds) == KindCounter {
-			fn = "rate"
+// seriesRead is one series request resolved into the query the store reads.
+type seriesRead struct {
+	query string
+	// name is the stored name read, or the key of the test's pick that declared the expression.
+	name string
+	// fn is how a stored name is read; an expression aggregates by its own query.
+	fn string
+}
+
+// seriesQuery resolves one series request: a stored name is read with fn, by
+// and agg, an expression aggregates by itself. public keeps only the run's
+// own series (exporters, containers, the workload): the agent's series of a
+// shared name never reach a public share, also not inside a sum, and an
+// expression names any series by itself, so it is read on the run's own
+// pages only.
+func (s *Service) seriesQuery(
+	ctx context.Context, held *run.Run, window Window, ids identities, asked SeriesQuery,
+	step time.Duration, public bool,
+) (seriesRead, error) {
+	name := strings.TrimSpace(asked.Name)
+	expr := strings.TrimSpace(asked.Expr)
+
+	switch {
+	case name == "" && expr == "":
+		return seriesRead{}, errs.Invalid("name is required").Because("metric_name_required")
+	case expr != "" && public:
+		return seriesRead{}, errs.Invalid("an expression is not read through a public share").Because("metric_expr_public")
+	case expr != "":
+		return seriesRead{query: expr, name: name, fn: fnValue}, nil
+	}
+
+	// The fn asked for needs no word on the name's kind.
+	kind := KindUnknown
+
+	if asked.Fn == "" {
+		kinds := s.kindsOf(ctx, *held, window, fmt.Sprintf("{__name__=%q}", name))
+		kind = observedMetricKind(name, kinds)
+	}
+
+	readAs, agg, err := readOf(asked, kind)
+	if err != nil {
+		return seriesRead{}, err
+	}
+
+	query, err := seriesExpr(name, matchersOf(name, ids, asked), readAs, step, asked.By, agg, public)
+	if err != nil {
+		return seriesRead{}, err
+	}
+
+	return seriesRead{query: query, name: name, fn: readAs}, nil
+}
+
+// readOf is how a stored name is read: the fn asked for, else the one its
+// kind calls for; the aggregation asked for, else the sum.
+func readOf(asked SeriesQuery, kind MetricKind) (string, string, error) {
+	readAs := asked.Fn
+	if readAs == "" {
+		readAs = fnValue
+
+		if kind == KindCounter {
+			readAs = fnRate
 		}
 	}
-	if fn != "value" && fn != "rate" {
-		return SeriesResult{}, errs.Invalid("fn is value or rate").Because("metric_fn_unknown", "fn", fn)
+
+	if readAs != fnValue && readAs != fnRate {
+		return "", "", errs.Invalid("fn is value or rate").Because("metric_fn_unknown", "fn", readAs)
 	}
-	agg := q.Agg
+
+	agg := asked.Agg
 	if agg == "" {
 		agg = "sum"
 	}
+
 	if !slices.Contains([]string{"sum", "avg", "max", "min"}, agg) {
-		return SeriesResult{}, errs.Invalid("agg is sum, avg, max or min").Because("metric_agg_unknown", "agg", agg)
+		return "", "", errs.Invalid("agg is sum, avg, max or min").Because("metric_agg_unknown", "agg", agg)
 	}
-	id := identitiesOf(r)
+
+	return readAs, agg, nil
+}
+
+// matchersOf is one series request as Prometheus matchers: the stored name
+// and the scope asked around it.
+func matchersOf(name string, ids identities, asked SeriesQuery) []string {
 	matchers := []string{fmt.Sprintf("__name__=%q", name)}
-	if agents := id.agents(q.Roles, q.Machines); agents != nil {
+
+	if agents := ids.agents(asked.Roles, asked.Machines); agents != nil {
 		matchers = append(matchers, fmt.Sprintf("%q=~%q", spec.AttrAgent, anyOf(agents)))
 	}
-	if entities := id.entities(q.Containers); entities != nil {
+
+	if entities := ids.entities(asked.Containers); entities != nil {
 		matchers = append(matchers, fmt.Sprintf("%q=~%q", spec.AttrEntity, anyOf(entities)))
 	}
-	step := q.Step
+
+	return matchers
+}
+
+// labeledSeriesOf draws the store's rows as the explorer's series: the labels
+// that are the metric's own, the machine and the container each belongs to,
+// and its aggregates. The second value is the set of the metric's own labels.
+func labeledSeriesOf(rows []promRow, ids identities) ([]LabeledSeries, map[string]bool) {
+	series := make([]LabeledSeries, 0, len(rows))
+	own := map[string]bool{}
+
+	for _, row := range rows {
+		one := LabeledSeries{Labels: map[string]string{}, Points: row.points}
+
+		for k, v := range row.labels {
+			if !internalLabel.MatchString(k) {
+				one.Labels[k] = v
+				own[k] = true
+			}
+		}
+
+		one.Machine = ids.machineOf[row.labels[spec.AttrAgent]]
+
+		if container, ok := ids.containerOf[row.labels[spec.AttrEntity]]; ok {
+			one.Container = container
+
+			if one.Machine == "" {
+				one.Machine = ids.hostOf[container]
+			}
+		}
+
+		one.Role = ids.roleOf[one.Machine]
+		one.Avg, one.Min, one.Max, one.Last, one.P95 = aggregatesOf(row.points)
+		series = append(series, one)
+	}
+
+	return series, own
+}
+
+// seriesOf draws one stored name, or reads the expression a test declared.
+func (s *Service) seriesOf(
+	ctx context.Context, held *run.Run, window Window, asked SeriesQuery, public bool,
+) (SeriesResult, error) {
+	step := asked.Step
 	if step <= 0 {
-		step = stepFor(w.End.Sub(w.Start))
+		step = stepFor(window.End.Sub(window.Start))
 	}
-	expr, err := seriesExpr(name, matchers, fn, step, q.By, agg, public)
+
+	ids := identitiesOf(*held)
+
+	read, err := s.seriesQuery(ctx, held, window, ids, asked, step, public)
 	if err != nil {
 		return SeriesResult{}, err
 	}
-	raw, err := s.metrics.Raw(ctx, ScopeOf(r), expr, w.Start, w.End, step)
+
+	raw, err := s.metrics.Raw(ctx, ScopeOf(*held), read.query, window.Start, window.End, step)
 	if err != nil {
 		return SeriesResult{}, err
 	}
+
 	rows, err := promMatrix(raw)
 	if err != nil {
 		return SeriesResult{}, errs.Wrap(errs.CodeUnavailable, "metric series", err).Because("metrics_snapshot_invalid")
 	}
-	rows = mergeRows(rows)
-	own := map[string]bool{}
-	out := SeriesResult{Window: w, Name: name, Fn: fn, Total: len(rows), Series: make([]LabeledSeries, 0, len(rows))}
-	for _, row := range rows {
-		ls := LabeledSeries{Labels: map[string]string{}, Points: row.points}
-		for k, v := range row.labels {
-			if !internalLabel.MatchString(k) {
-				ls.Labels[k] = v
-				own[k] = true
-			}
-		}
-		ls.Machine = id.machineOf[row.labels[spec.AttrAgent]]
-		if c, ok := id.containerOf[row.labels[spec.AttrEntity]]; ok {
-			ls.Container = c
-			if ls.Machine == "" {
-				ls.Machine = id.hostOf[c]
-			}
-		}
-		ls.Role = id.roleOf[ls.Machine]
-		ls.Avg, ls.Min, ls.Max, ls.Last, ls.P95 = aggregatesOf(row.points)
-		out.Series = append(out.Series, ls)
-	}
+
+	series, own := labeledSeriesOf(mergeRows(rows), ids)
+	out := SeriesResult{Window: window, Name: read.name, Fn: read.fn, Total: len(series), Series: series}
+
 	// The metric's own labels, from an ungrouped look when grouped.
 	out.Labels = keysOf(own)
-	if len(q.By) > 0 {
-		out.Labels = s.labelsOf(ctx, r, w, name, public)
+
+	if len(asked.By) > 0 {
+		out.Labels = s.labelsOf(ctx, held, window, read.name, public)
 	}
+
 	sort.SliceStable(out.Series, func(i, j int) bool { return out.Series[i].Avg > out.Series[j].Avg })
+
 	if len(out.Series) > maxSeries {
 		out.Series, out.Truncated = out.Series[:maxSeries], true
 	}
+
 	return out, nil
 }
 
+// labelProbes is how many times a window is read to learn a metric's own labels.
+const labelProbes = 10
+
 // labelsOf are the metric's own label names.
-func (s *Service) labelsOf(ctx context.Context, r run.Run, w Window, name string, public bool) []string {
+func (s *Service) labelsOf(ctx context.Context, held *run.Run, window Window, name string, public bool) []string {
 	query := fmt.Sprintf("{__name__=%q}", name)
+
 	if public && !strings.HasPrefix(name, "docker.container.") {
-		query = strings.Join(ownSelectors(name, []string{fmt.Sprintf("__name__=%q", name)}), " or ")
+		query = strings.Join(ownSelectors(name, []string{fmt.Sprintf("__name__=%q}", name)}), " or ")
 	}
-	raw, err := s.metrics.Raw(ctx, ScopeOf(r), query, w.Start, w.End, max(w.End.Sub(w.Start)/10, time.Minute))
+
+	span := window.End.Sub(window.Start)
+	step := max(span/labelProbes, time.Minute)
+
+	raw, err := s.metrics.Raw(ctx, ScopeOf(*held), query, window.Start, window.End, step)
 	if err != nil {
 		return []string{}
 	}
+
 	rows, err := promMatrix(raw)
 	if err != nil {
 		return []string{}
 	}
+
 	own := map[string]bool{}
+
 	for _, row := range rows {
 		for k := range row.labels {
 			if !internalLabel.MatchString(k) {
@@ -543,6 +656,7 @@ func (s *Service) labelsOf(ctx context.Context, r run.Run, w Window, name string
 			}
 		}
 	}
+
 	return keysOf(own)
 }
 

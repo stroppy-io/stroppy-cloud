@@ -40,7 +40,7 @@ export function RunMetricsTab({
   search: RunMetricsSearch
   onSearchChange: (next: Partial<RunMetricsSearch>) => void
 }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const { slug } = useTenant()
   const range = useTelemetryRange(slug, id, search, onSearchChange)
   const {
@@ -51,15 +51,20 @@ export function RunMetricsTab({
   const [raw, setRaw] = useState(false)
   const explorerState = explorerStateOf(search)
   const onExplorerChange = (next: Partial<ExplorerState>) => onSearchChange(explorerSearchOf(next))
+  // The picks the test declared come with their words in the reader's language.
+  const locale = i18n.language === 'ru' ? 'ru' : 'en'
   const explorerSource = useMemo(
     () => ({
-      names: { ...runQueries.metricNames(slug, id, window), refetchInterval: interval },
+      names: {
+        ...runQueries.metricNames(slug, id, { ...window, locale }),
+        refetchInterval: interval,
+      },
       series: (q: ExplorerSeriesQuery) => ({
         ...runQueries.metricSeries(slug, id, { ...q, ...window }),
         refetchInterval: interval,
       }),
     }),
-    [slug, id, window, interval]
+    [slug, id, window, locale, interval]
   )
   const client = useQueryClient()
   const explorerKey = metricExplorerKey(slug, id)

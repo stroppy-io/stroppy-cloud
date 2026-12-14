@@ -19,10 +19,10 @@
   "inputs.tuning.stock": "Stock (the server’s defaults)",
   "inputs.version": "PostgreSQL version",
   "inputs.wal_archive": "WAL archiving",
+  "metrics.pg_cache": "Cache hit ratio, %",
+  "metrics.pg_lag": "Replication lag, seconds",
+  "metrics.pg_rows": "Rows per second",
+  "metrics.pg_sessions": "Sessions by state",
   "rules.patroni_needs_replica": "Patroni needs at least one replica to fail over to",
-  "rules.sync_le_replicas": "Synchronous replicas cannot be more than the replicas",
-  "sections.metrics_pg_cache": "Cache hit ratio",
-  "sections.metrics_pg_lag": "Replication lag, seconds",
-  "sections.metrics_pg_rows": "Rows per second",
-  "sections.metrics_pg_sessions": "Sessions by state"
+  "rules.sync_le_replicas": "Synchronous replicas cannot be more than the replicas"
 }
