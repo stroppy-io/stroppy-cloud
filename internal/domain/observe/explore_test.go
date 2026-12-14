@@ -146,6 +146,32 @@ func TestMetricSeriesBuildsTheQuery(t *testing.T) {
 
 // A public share shows the run's own telemetry, not Graphene's internals,
 // and no series carries the tenant or run stamps.
+// A package run has no kind inference from the store, so a name's own
+// suffixes are all it has: they name a counter, and nothing else is claimed.
+func TestObservedMetricKind(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name   string
+		metric string
+		kinds  map[string]MetricKind
+		want   MetricKind
+	}{
+		{name: "a counter suffix without the store's word", metric: "pg_stat_statements_calls_total", want: KindCounter},
+		{name: "a histogram bucket without the store's word", metric: "stroppy_latency_ms_bucket", want: KindCounter},
+		{name: "a bare name without the store's word", metric: "docker.container.cpu.percent", want: KindUnknown},
+		{name: "the store's word", metric: "pg_stat_database_xact_commit", kinds: map[string]MetricKind{"pg_stat_database_xact_commit": KindCounter}, want: KindCounter},
+		{name: "a bare name under the legacy inference", metric: "docker.container.cpu.percent", kinds: map[string]MetricKind{}, want: KindGauge},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			if got := observedMetricKind(tc.metric, tc.kinds); got != tc.want {
+				t.Errorf("%s: got %q, want %q", tc.metric, got, tc.want)
+			}
+		})
+	}
+}
+
 func TestPublicNamesHidePipelineInternals(t *testing.T) {
 	names := []MetricName{
 		{Name: "graphene.activity.seconds_bucket", Origin: OriginPipeline},

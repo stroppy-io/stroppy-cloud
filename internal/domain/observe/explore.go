@@ -261,13 +261,20 @@ func (s *Service) kindsOf(ctx context.Context, r run.Run, w Window, selector str
 	return kinds
 }
 
+// observedMetricKind is the store's word on the name, else what the name
+// itself says. A package run gets no word from the store: there a counter's
+// suffix is taken from the name, and a name without one stays unknown.
 func observedMetricKind(name string, kinds map[string]MetricKind) MetricKind {
-	if kinds == nil {
-		return KindUnknown
-	}
-
 	if kind, known := kinds[name]; known {
 		return kind
+	}
+
+	if kinds == nil {
+		if KindOf(name) == KindCounter {
+			return KindCounter
+		}
+
+		return KindUnknown
 	}
 
 	return KindOf(name)
