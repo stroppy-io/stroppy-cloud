@@ -300,6 +300,7 @@ const (
 	SurfaceCard     = "card"
 	SurfaceTile     = "tile"
 	SurfaceCompare  = "compare"
+	SurfaceMetrics  = "metrics"
 )
 
 // Pages holds the surfaces; a nil field takes its default (§13.1).
@@ -312,13 +313,14 @@ type Pages struct {
 	Card     starlark.Value
 	Tile     starlark.Value
 	Compare  starlark.Value
+	Metrics  starlark.Value
 }
 
 // Surfaces are the pages fields by name.
 func Surfaces() []string {
 	return []string{
 		SurfaceRow, SurfaceResults, SurfaceOverview, SurfaceSidebar,
-		SurfaceReport, SurfaceCard, SurfaceTile, SurfaceCompare,
+		SurfaceReport, SurfaceCard, SurfaceTile, SurfaceCompare, SurfaceMetrics,
 	}
 }
 
@@ -341,6 +343,8 @@ func (p *Pages) Set(name string, value starlark.Value) {
 		p.Tile = value
 	case SurfaceCompare:
 		p.Compare = value
+	case SurfaceMetrics:
+		p.Metrics = value
 	}
 }
 
@@ -363,6 +367,8 @@ func (p Pages) Get(name string) starlark.Value {
 		return p.Tile
 	case SurfaceCompare:
 		return p.Compare
+	case SurfaceMetrics:
+		return p.Metrics
 	}
 
 	return nil

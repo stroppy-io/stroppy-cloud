@@ -822,6 +822,7 @@ func Modules() []*Module {
 						opt("card", typ.widget(), "None", "Library card. Default: default inputs and description."),
 						opt("tile", typ.widget(), "None", "Dashboard tile. Default: the first measure."),
 						opt("compare", typ.widget(), "None", "Special comparison. Default: auto comparison of results."),
+						opt("metrics", typ.widget(), "None", "Metrics tab, drawn first over the tab's time range. Default: none."),
 					},
 					Result: Ref(TPages), Doc: "The surfaces of the test; every missed field gets its default.",
 				},
@@ -958,6 +959,7 @@ func Modules() []*Module {
 					Field("card", typ.widget(), "Library card."),
 					Field("tile", typ.widget(), "Dashboard tile."),
 					Field("compare", typ.widget(), "Special comparison."),
+					Field("metrics", typ.widget(), "Metrics tab."),
 				}},
 				{Name: TWidget, Module: ModUI, Doc: "A widget.", Attrs: []*Attr{
 					Field("kind", typ.str, "stat, chart, ..."),

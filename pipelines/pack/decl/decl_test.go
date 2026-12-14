@@ -103,7 +103,8 @@ tpcc = test("tpcc",
     failures = [consistency_failed], refusals = [disk_too_small], run = run,
     pages = pages(row = {column("subject"): fmt("subject", version = version)},
                   results = section("results", grid(stat(tpmc.value()), sparkline(tps.series())), chart(tps.series()), table(report.at("$.checks[?(@.ok)]"), columns = ["name"])),
-                  sidebar = [version, replicas]),
+                  sidebar = [version, replicas],
+                  metrics = section("metrics", grid(chart(tps.series())), stat(tpmc.value()))),
     ranks = [rank("tpmc_best", tpmc, aggregate = "best", compare_by = [warehouses, hw_class()], partition = [hw_class()])],
     rules = [rule("int(root.replicas) <= int(root.warehouses)", "replicas")])
 `
@@ -246,6 +247,12 @@ func TestManifest(t *testing.T) {
 	require.Equal(t, m.Pages["results"], m.Pages["compare"])
 	require.Equal(t, m.Pages["results"], m.Pages["report"])
 	require.Equal(t, "card", m.Pages["card"].Kind)
+	// `metrics` is the page of the Metrics tab; it has no default of its own.
+	require.Equal(t, "metrics", m.Pages["metrics"].Key)
+	require.Equal(t, "grid", m.Pages["metrics"].Children[0].Kind)
+	require.Equal(t, "chart", m.Pages["metrics"].Children[0].Children[0].Kind)
+	require.Equal(t, "stat", m.Pages["metrics"].Children[1].Kind)
+	require.Equal(t, "tpmc", m.Pages["metrics"].Children[1].Sources[0].Measure)
 	require.Equal(t, []string{"warehouses", "hw_class"}, m.Ranks[0].CompareBy)
 	require.Equal(t, "warehouses", m.Refusals[0].Field)
 	raw, err := json.Marshal(m)
@@ -292,6 +299,17 @@ func TestStand(t *testing.T) {
 }
 
 func intValue() starlark.Value { return starlark.MakeInt(1) }
+
+func TestPagesWithoutAMetricsPageHaveNone(t *testing.T) {
+	t.Parallel()
+	g := exec(t, `m = measure("m", unit = "x", better = "higher")
+t = test("t", inputs = [], stand = role, run = role, steps = [step("s", expected = seconds(1))], measures = [m], pages = pages())`)
+	test, _ := TestOf(g["t"])
+	pages, err := Effective(test)
+	require.NoError(t, err)
+	require.Nil(t, pages["metrics"])
+	require.Equal(t, "results", pages["results"].Key)
+}
 
 func TestRefs(t *testing.T) {
 	t.Parallel()
