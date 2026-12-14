@@ -438,7 +438,12 @@ func packManifestOf(manifest *abi.Manifest) oas.PackManifest {
 
 func packTestManifestOf(manifest *abi.TestManifest) oas.PackTestManifest {
 	pages := oas.PackTestManifestPages{}
+
 	for surface, widget := range manifest.Pages {
+		if widget == nil {
+			continue
+		}
+
 		pages[surface] = packWidgetOf(widget)
 	}
 

@@ -172,6 +172,23 @@ func TestObservedMetricKind(t *testing.T) {
 	}
 }
 
+// Only what the metric itself said stays; the run, the tenant, the pipeline
+// and the SDK's labels do not.
+func TestOwnLabels(t *testing.T) {
+	t.Parallel()
+	got := OwnLabels(map[string]string{
+		"tx": "new_order", "__name__": "rate", "graphene_agent": "runner-1", "scope.name": "x",
+		"service.name": "graphene-pipeline", "telemetry.sdk.language": "go", "stroppy_run_id": "r1", "job": "j", "instance": "i",
+	})
+	if got["tx"] != "new_order" || len(got) != 1 {
+		t.Errorf("got %v, want the metric's own label alone", got)
+	}
+
+	if own := OwnLabels(map[string]string{"__name__": "x"}); len(own) != 0 {
+		t.Errorf("got %v, want no labels", own)
+	}
+}
+
 func TestPublicNamesHidePipelineInternals(t *testing.T) {
 	names := []MetricName{
 		{Name: "graphene.activity.seconds_bucket", Origin: OriginPipeline},

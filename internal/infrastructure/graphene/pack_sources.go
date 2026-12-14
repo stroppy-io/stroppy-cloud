@@ -16,8 +16,10 @@ import (
 	"k8s.io/client-go/util/jsonpath"
 
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/errs"
+	"github.com/stroppy-io/stroppy-cloud/internal/domain/observe"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/packpages"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/abi"
+	"github.com/stroppy-io/stroppy-cloud/pipelines/spec"
 )
 
 const (
@@ -50,14 +52,21 @@ func (p *PackSources) Read(ctx context.Context, request *packpages.SourceRequest
 	}
 }
 
-func (p *PackSources) metric(ctx context.Context, r *packpages.SourceRequest) ([]packpages.Frame, error) {
-	step := max(time.Second, r.Range.End.Sub(r.Range.Start)/packSourcePoints)
+func (p *PackSources) metric(ctx context.Context, request *packpages.SourceRequest) ([]packpages.Frame, error) {
+	step := max(time.Second, request.Range.End.Sub(request.Range.Start)/packSourcePoints)
 
-	raw, err := p.metrics.Raw(ctx, r.Scope, r.Source.Expr, r.Range.Start, r.Range.End, step)
+	raw, err := p.metrics.Raw(ctx, request.Scope, request.Source.Expr, request.Range.Start, request.Range.End, step)
 	if err != nil {
 		return nil, err
 	}
 
+	return metricFrames(raw, request.Scope.Run)
+}
+
+// metricFrames turns a range answer into one frame per series. A frame is
+// named by its machine, and its value field carries the labels a chart's
+// legend tells lines apart by: the metric's own, `machine` and `container`.
+func metricFrames(raw json.RawMessage, runID string) ([]packpages.Frame, error) {
 	series, err := matrixOf(raw)
 	if err != nil {
 		return nil, fmt.Errorf("decode pack metric: %w", err)
@@ -74,10 +83,39 @@ func (p *PackSources) metric(ctx context.Context, r *packpages.SourceRequest) ([
 			values.Values = append(values.Values, point[1])
 		}
 
+		if labels := seriesLabels(line, runID); len(labels) > 0 {
+			values.Labels = labels
+		}
+
 		frames = append(frames, packpages.Frame{Name: line.Machine, Fields: []packpages.Field{times, values}})
 	}
 
 	return frames, nil
+}
+
+// seriesLabels are what a reader tells two series of one expression apart by.
+func seriesLabels(line *matrixLine, runID string) map[string]string {
+	labels := observe.OwnLabels(line.Labels)
+	if line.Machine != "" {
+		labels["machine"] = line.Machine
+	}
+
+	if container := containerOf(firstOf(line.Labels, spec.AttrEntity, "graphene_entity"), runID); container != "" {
+		labels["container"] = container
+	}
+
+	return labels
+}
+
+// containerOf is the container a container entity of this run names: the
+// pipeline writes it as docker/<run>-<container>.
+func containerOf(entity, runID string) string {
+	container, found := strings.CutPrefix(entity, "docker/"+runID+"-")
+	if !found {
+		return ""
+	}
+
+	return container
 }
 
 func (p *PackSources) logCounts(ctx context.Context, request *packpages.SourceRequest) ([]packpages.Frame, error) {
@@ -137,11 +175,11 @@ func packFileOfRun(res *managementv1.Resource, run string) bool {
 		return true
 	}
 
-	var spec struct {
+	var owner struct {
 		Owner string `json:"owner"`
 	}
 
-	return json.Unmarshal(res.GetSpec(), &spec) == nil && spec.Owner == "run/"+run
+	return json.Unmarshal(res.GetSpec(), &owner) == nil && owner.Owner == "run/"+run
 }
 
 func (p *PackSources) file(ctx context.Context, request *packpages.SourceRequest) ([]packpages.Frame, error) {

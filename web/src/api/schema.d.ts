@@ -7975,7 +7975,7 @@ export interface operations {
                 /** @description Tenant slug. */
                 slug: components["parameters"]["slug"];
                 id: components["parameters"]["id"];
-                surface: "row" | "results" | "overview" | "sidebar" | "report" | "card" | "tile" | "compare";
+                surface: "row" | "results" | "overview" | "sidebar" | "report" | "card" | "tile" | "compare" | "metrics";
             };
             cookie?: never;
         };

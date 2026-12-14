@@ -39,7 +39,7 @@ paths:
         - name: surface
           in: path
           required: true
-          schema: { type: string, enum: [row, results, overview, sidebar, report, card, tile, compare] }
+          schema: { type: string, enum: [row, results, overview, sidebar, report, card, tile, compare, metrics] }
       summary: Render a pinned pack page and evaluate its visible sources in one batch.
       requestBody:
         required: true

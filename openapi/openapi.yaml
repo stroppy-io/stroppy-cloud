@@ -2876,6 +2876,7 @@ paths:
           - card
           - tile
           - compare
+          - metrics
       summary: Render a pinned pack page and evaluate its visible sources in one batch.
       requestBody:
         required: true

@@ -24292,6 +24292,7 @@ const (
 	RenderRunPageSurfaceCard     RenderRunPageSurface = "card"
 	RenderRunPageSurfaceTile     RenderRunPageSurface = "tile"
 	RenderRunPageSurfaceCompare  RenderRunPageSurface = "compare"
+	RenderRunPageSurfaceMetrics  RenderRunPageSurface = "metrics"
 )
 
 // AllValues returns all RenderRunPageSurface values.
@@ -24305,6 +24306,7 @@ func (RenderRunPageSurface) AllValues() []RenderRunPageSurface {
 		RenderRunPageSurfaceCard,
 		RenderRunPageSurfaceTile,
 		RenderRunPageSurfaceCompare,
+		RenderRunPageSurfaceMetrics,
 	}
 }
 
@@ -24326,6 +24328,8 @@ func (s RenderRunPageSurface) MarshalText() ([]byte, error) {
 	case RenderRunPageSurfaceTile:
 		return []byte(s), nil
 	case RenderRunPageSurfaceCompare:
+		return []byte(s), nil
+	case RenderRunPageSurfaceMetrics:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -24358,6 +24362,9 @@ func (s *RenderRunPageSurface) UnmarshalText(data []byte) error {
 		return nil
 	case RenderRunPageSurfaceCompare:
 		*s = RenderRunPageSurfaceCompare
+		return nil
+	case RenderRunPageSurfaceMetrics:
+		*s = RenderRunPageSurfaceMetrics
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)

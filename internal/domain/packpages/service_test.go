@@ -260,6 +260,31 @@ func TestRenderRows(t *testing.T) {
 	require.Empty(t, empty.Runs)
 }
 
+// The metrics tab renders the test's `metrics` page; a test that declares
+// none gets no widget and the console shows the explorer alone.
+func TestRenderMetricsPage(t *testing.T) {
+	t.Parallel()
+
+	r, release := fixture(t)
+	release.Tests[0].Pages[abi.SurfaceMetrics] = &abi.Widget{Kind: "section", Key: "metrics", Children: []*abi.Widget{
+		{Kind: "stat", Sources: []*abi.Source{{Kind: abi.SrcMeasureValue, Measure: "rate"}}},
+	}}
+	s, err := New(fixtureRuns{r}, fixtureRegistry{Release: release}, NoBlobs{}, NoSources{}, time.Now)
+	require.NoError(t, err)
+
+	page, err := s.Render(t.Context(), auth.Actor{}, r.TenantID, r.ID, abi.SurfaceMetrics, RenderRequest{})
+	require.NoError(t, err)
+	require.Equal(t, "metrics", page.Widget.Key)
+	require.Len(t, page.Frames, 1)
+
+	delete(release.Tests[0].Pages, abi.SurfaceMetrics)
+
+	page, err = s.Render(t.Context(), auth.Actor{}, r.TenantID, r.ID, abi.SurfaceMetrics, RenderRequest{})
+	require.NoError(t, err)
+	require.Nil(t, page.Widget)
+	require.Empty(t, page.Frames)
+}
+
 // A comparison renders the `compare` surface of each run's pinned test: the
 // page once, the frames per run. A release published with the bare
 // `compare_auto` placeholder shows its results page as the comparison.

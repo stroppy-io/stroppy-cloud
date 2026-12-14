@@ -105,7 +105,21 @@ const maxSeries = 100
 
 // Labels the pipeline and the OTLP SDK stamp on every series; the
 // explorer shows the metric's own labels only.
-var internalLabel = regexp.MustCompile(`^(__name__|graphene\..*|scope\..*|service\..*|telemetry\..*|stroppy\.run\.id|stroppy_run_id|stroppy\.tenant|stroppy_tenant|job|instance)$`)
+var internalLabel = regexp.MustCompile(`^(__name__|graphene\..*|graphene_.*|scope\..*|service\..*|telemetry\..*|` +
+	`stroppy\.run\.id|stroppy_run_id|stroppy\.tenant|stroppy_tenant|job|instance)$`)
+
+// OwnLabels are a series' labels as the reader named them: the metric's
+// own, without those the pipeline and the SDK stamp on every series.
+func OwnLabels(labels map[string]string) map[string]string {
+	out := make(map[string]string, len(labels))
+	for name, value := range labels {
+		if !internalLabel.MatchString(name) {
+			out[name] = value
+		}
+	}
+
+	return out
+}
 
 // A label the explorer may group by: a plain Prometheus or OTLP name.
 var labelName = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_.]{0,127}$`)

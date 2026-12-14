@@ -13,7 +13,9 @@ import (
 // reported it and its finite points as [unix seconds, value].
 type matrixLine struct {
 	Machine string
-	Points  [][2]float64
+	// Labels are the series' labels as the store returned them.
+	Labels map[string]string
+	Points [][2]float64
 }
 
 // matrixOf reads a Prometheus range answer.
@@ -37,7 +39,7 @@ func matrixOf(raw json.RawMessage) ([]matrixLine, error) {
 
 	out := make([]matrixLine, 0, len(body.Data.Result))
 	for _, r := range body.Data.Result {
-		line := matrixLine{Machine: firstOf(r.Metric, spec.AttrAgent, "graphene_agent", "instance")}
+		line := matrixLine{Machine: firstOf(r.Metric, spec.AttrAgent, "graphene_agent", "instance"), Labels: r.Metric}
 		for _, v := range r.Values {
 			ts, ok := v[0].(float64)
 			str, ok2 := v[1].(string)

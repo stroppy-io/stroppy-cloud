@@ -9210,6 +9210,8 @@ func (s RenderRunPageSurface) Validate() error {
 		return nil
 	case "compare":
 		return nil
+	case "metrics":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
