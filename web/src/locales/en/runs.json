@@ -465,7 +465,7 @@
     },
     "window": "Window",
     "view": {
-      "key": "Key metrics",
+      "catalog": "Key metrics",
       "all": "All metrics"
     },
     "origin": {

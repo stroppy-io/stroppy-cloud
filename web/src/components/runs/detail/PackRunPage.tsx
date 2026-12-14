@@ -25,35 +25,6 @@ export type PackRunTimelinePlacement = 'none' | 'widget' | 'below'
 const noSelect = () => undefined
 const noArtifacts: Artifact[] = []
 
-// One surface of a pack run's pinned pages, read by the server together
-// with its visible sources and checks. The page refreshes while the run is
-// live; its window is the one the telemetry tabs share.
-export function usePackRunPage(
-  slug: string,
-  id: string,
-  surface: PackRunSurface,
-  selection: PageTabs | undefined,
-  range: PackRenderRange | undefined,
-  enabled = true
-) {
-  const { i18n } = useTranslation()
-  const terminal = isTerminal(useRun(slug, id).data?.status)
-  return useQuery({
-    ...packRunQueries.page(
-      slug,
-      id,
-      surface,
-      {
-        ...packRenderRequest(surface, selection, i18n.language),
-        ...packRenderWindow(range),
-      },
-      terminal
-    ),
-    enabled,
-    refetchInterval: terminal ? false : liveRefresh,
-  })
-}
-
 // One surface of a pack run's pinned pages, rendered by the server together
 // with its visible sources and checks. The page refreshes while the run is
 // live; its window is the one the telemetry tabs share.
@@ -81,9 +52,21 @@ export function PackRunPage({
   timeline?: PackRunTimelinePlacement
   onStepWindow?: (window: PackStepWindowSearch) => void
 }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const terminal = isTerminal(useRun(slug, id).data?.status)
-  const page = usePackRunPage(slug, id, surface, selection, range)
+  const page = useQuery({
+    ...packRunQueries.page(
+      slug,
+      id,
+      surface,
+      {
+        ...packRenderRequest(surface, selection, i18n.language),
+        ...packRenderWindow(range),
+      },
+      terminal
+    ),
+    refetchInterval: terminal ? false : liveRefresh,
+  })
   // A declared file links to its artifact once the run has saved it.
   const artifactQuery = runQueries.artifacts(slug, id)
   const artifacts = useQuery({
