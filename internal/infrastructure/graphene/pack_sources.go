@@ -75,6 +75,7 @@ func metricFrames(raw json.RawMessage, runID string) ([]packpages.Frame, error) 
 	frames := make([]packpages.Frame, 0, len(series))
 	for i := range series {
 		line := &series[i]
+		machine := strings.TrimPrefix(line.Machine, spec.AgentName(runID, ""))
 		times := packpages.Field{Name: "time", Type: "time", Values: make([]any, 0, len(line.Points))}
 
 		values := packpages.Field{Name: "value", Type: "number", Values: make([]any, 0, len(line.Points))}
@@ -83,21 +84,21 @@ func metricFrames(raw json.RawMessage, runID string) ([]packpages.Frame, error) 
 			values.Values = append(values.Values, point[1])
 		}
 
-		if labels := seriesLabels(line, runID); len(labels) > 0 {
+		if labels := seriesLabels(line, machine, runID); len(labels) > 0 {
 			values.Labels = labels
 		}
 
-		frames = append(frames, packpages.Frame{Name: line.Machine, Fields: []packpages.Field{times, values}})
+		frames = append(frames, packpages.Frame{Name: machine, Fields: []packpages.Field{times, values}})
 	}
 
 	return frames, nil
 }
 
 // seriesLabels are what a reader tells two series of one expression apart by.
-func seriesLabels(line *matrixLine, runID string) map[string]string {
+func seriesLabels(line *matrixLine, machine, runID string) map[string]string {
 	labels := observe.OwnLabels(line.Labels)
-	if line.Machine != "" {
-		labels["machine"] = line.Machine
+	if machine != "" {
+		labels["machine"] = machine
 	}
 
 	if container := containerOf(firstOf(line.Labels, spec.AttrEntity, "graphene_entity"), runID); container != "" {

@@ -40,6 +40,19 @@ func TestMetricFramesNameNoForeignContainer(t *testing.T) {
 	require.Equal(t, map[string]string{"machine": "db-1"}, frames[0].Fields[1].Labels)
 }
 
+// The pipeline names an agent <run>-<machine>; a reader knows the machine.
+func TestMetricFramesNameTheMachineWithoutTheRun(t *testing.T) {
+	t.Parallel()
+	raw := json.RawMessage(`{"status":"success","data":{"result":[
+		{"metric":{"graphene.agent":"run-1-db-2","graphene.entity":"docker/run-1-db-2-postgres"},"values":[[1700000000,"1"]]}
+	]}}`)
+
+	frames, err := metricFrames(raw, "run-1")
+
+	require.NoError(t, err)
+	require.Equal(t, map[string]string{"machine": "db-2", "container": "db-2-postgres"}, frames[0].Fields[1].Labels)
+}
+
 func TestMetricFramesRefuseAFailedQuery(t *testing.T) {
 	t.Parallel()
 
