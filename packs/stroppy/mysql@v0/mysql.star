@@ -843,9 +843,11 @@ def url(st, i):
 # threads by kind, the InnoDB buffer pool hit ratio in percent, slow queries
 # per second. Each is a pick of the tab's explorer.
 mysql_metrics = [
-    pick("mysql_threads", expr =
-         'label_replace(mysql_global_status_threads_running, "threads", "running", "", "")' or
-         'label_replace(mysql_global_status_threads_connected, "threads", "connected", "", "")'),
+    # The lines are joined with the query's `or`: Starlark's `or` between two
+    # literals answers the first one alone.
+    pick("mysql_threads", expr = " or ".join([
+         'label_replace(mysql_global_status_threads_running, "threads", "running", "", "")',
+         'label_replace(mysql_global_status_threads_connected, "threads", "connected", "", "")'])),
     pick("mysql_cache", expr = "100 * rate(mysql_global_status_innodb_buffer_pool_read_requests[1m]) / "
          + "(rate(mysql_global_status_innodb_buffer_pool_read_requests[1m]) + rate(mysql_global_status_innodb_buffer_pool_reads[1m]))"),
     pick("mysql_slow", name = "mysql_global_status_slow_queries", fn = "rate"),

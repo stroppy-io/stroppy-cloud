@@ -770,13 +770,16 @@ def url(st, i):
 # state, the cache hit ratio in percent, rows read and written per second,
 # replication lag. Each is a pick of the tab's explorer.
 pg_metrics = [
-    pick("pg_sessions", name = "pg_stat_activity_count", by = ["state"]),
+    # The sessions are counted, not summed up over time: the name's _count is no counter.
+    pick("pg_sessions", name = "pg_stat_activity_count", fn = "value", by = ["state"]),
     pick("pg_cache", expr = "100 * sum(rate(pg_stat_database_blks_hit[1m])) / "
          + "(sum(rate(pg_stat_database_blks_hit[1m])) + sum(rate(pg_stat_database_blks_read[1m])))"),
-    pick("pg_rows", expr =
-         'label_replace(sum(rate(pg_stat_database_tup_returned[1m])), "rows", "returned", "", "")' or
-         'label_replace(sum(rate(pg_stat_database_tup_fetched[1m])), "rows", "fetched", "", "")' or
-         'label_replace(sum(rate(pg_stat_database_tup_inserted[1m])) + sum(rate(pg_stat_database_tup_updated[1m])) + sum(rate(pg_stat_database_tup_deleted[1m])), "rows", "written", "", "")'),
+    # The lines are joined with the query's `or`: Starlark's `or` between two
+    # literals answers the first one alone.
+    pick("pg_rows", expr = " or ".join([
+         'label_replace(sum(rate(pg_stat_database_tup_returned[1m])), "rows", "returned", "", "")',
+         'label_replace(sum(rate(pg_stat_database_tup_fetched[1m])), "rows", "fetched", "", "")',
+         'label_replace(sum(rate(pg_stat_database_tup_inserted[1m])) + sum(rate(pg_stat_database_tup_updated[1m])) + sum(rate(pg_stat_database_tup_deleted[1m])), "rows", "written", "", "")'])),
     pick("pg_lag", name = "pg_replication_lag_seconds", agg = "max"),
 ]
 

@@ -191,14 +191,16 @@ def _url(st, i):
 # by outcome and statements by kind per node, the 95th percentile of statement
 # latency, each node's processor load. Each is a pick of the tab's explorer.
 cockroach_metrics = [
-    pick("crdb_transactions", expr =
-         'label_replace(rate(sql_txn_commit_count[1m]), "transactions", "commit", "", "")' or
-         'label_replace(rate(sql_txn_abort_count[1m]), "transactions", "abort", "", "")'),
-    pick("crdb_statements", expr =
-         'label_replace(rate(sql_select_count[1m]), "statements", "select", "", "")' or
-         'label_replace(rate(sql_insert_count[1m]), "statements", "insert", "", "")' or
-         'label_replace(rate(sql_update_count[1m]), "statements", "update", "", "")' or
-         'label_replace(rate(sql_delete_count[1m]), "statements", "delete", "", "")'),
+    # The lines are joined with the query's `or`: Starlark's `or` between two
+    # literals answers the first one alone.
+    pick("crdb_transactions", expr = " or ".join([
+         'label_replace(rate(sql_txn_commit_count[1m]), "transactions", "commit", "", "")',
+         'label_replace(rate(sql_txn_abort_count[1m]), "transactions", "abort", "", "")'])),
+    pick("crdb_statements", expr = " or ".join([
+         'label_replace(rate(sql_select_count[1m]), "statements", "select", "", "")',
+         'label_replace(rate(sql_insert_count[1m]), "statements", "insert", "", "")',
+         'label_replace(rate(sql_update_count[1m]), "statements", "update", "", "")',
+         'label_replace(rate(sql_delete_count[1m]), "statements", "delete", "", "")'])),
     pick("crdb_latency", expr = "histogram_quantile(0.95, sum by (le) (rate(exec_latency_bucket[1m])))"),
     pick("crdb_cpu", name = "sys_cpu_combined_percent_normalized"),
 ]

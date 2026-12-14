@@ -18,6 +18,18 @@ import (
 // workloadMetrics are the picks every workload's Metrics tab opens with, in order.
 var workloadMetrics = []string{"tps", "qps", "transactions", "latency", "errors", "cpu", "memory"}
 
+// linesOf are the values of the label that tells the lines of an expression
+// apart. A Starlark `or` between two string literals answers the first one:
+// an expression meant to draw three lines drew one, and nothing said so.
+var linesOf = map[string][]string{
+	"latency":           {"0.5", "0.95", "0.99"},
+	"errors":            {"terminal", "failed query"},
+	"pg_rows":           {"returned", "fetched", "written"},
+	"mysql_threads":     {"running", "connected"},
+	"crdb_transactions": {"commit", "abort"},
+	"crdb_statements":   {"select", "insert", "update", "delete"},
+}
+
 var (
 	pgMetrics        = []string{"pg_sessions", "pg_cache", "pg_rows", "pg_lag"}
 	mysqlMetrics     = []string{"mysql_threads", "mysql_cache", "mysql_slow"}
@@ -70,6 +82,10 @@ func TestWorkloadTestsDeclareTheirPicks(t *testing.T) {
 					require.Empty(t, pick.Fn)
 					require.Empty(t, pick.By)
 					require.Empty(t, pick.Agg)
+
+					for _, value := range linesOf[pick.Key] {
+						require.Contains(t, pick.Expr, `"`+value+`"`, "%s: every line is in the expression", pick.Key)
+					}
 				}
 			}
 			require.Equal(t, append(slices.Clone(workloadMetrics), engine...), got)

@@ -121,13 +121,18 @@ under each, every other metric of the run one click away — and whatever the
 reader picks or unpicks goes into the link as before. A test without picks
 opens the tab with nothing picked. A pick has a key, whose word is
 `metrics.<key>`, and exactly one source: `name`, a recorded metric of the
-run read with `fn` (`value` or `rate`, a counter defaults to its rate), `by`
+run read with `fn` (`value` or `rate`; without it a name that ends like a
+counter is read as its rate and any other as its value), `by`
 (labels that split it into lines; `machine` and `container` group by origin)
 and `agg` (`sum`, the default, `avg`, `max`, `min`); or `expr`, a MetricsQL
 expression of the run that aggregates by itself and takes none of the three.
 Several lines of one expression are told apart by a label each one sets with
 `label_replace`, named for what it splits, as the explorer then reads them:
-`quantile=0.95`, `errors=terminal`, `rows=returned`, `threads=running`.
+`quantile=0.95`, `errors=terminal`, `rows=returned`, `threads=running`. Join
+the lines with the query's own `or` (`" or ".join([...])`): Starlark's `or`
+between two literals answers the first one alone. A name that ends like a
+counter's and is counted, not summed up (`pg_stat_activity_count`), says
+`fn = "value"`.
 `std` gives every workload test seven picks — transactions per second,
 queries per second, transactions by type, latency at three quantiles, errors
 per second, the processor load and the memory of the machines — and an
