@@ -10,9 +10,10 @@ load("@test", "input")
 load("stroppy/std@v0/haproxy.star", "tcp_config")
 
 # The stand is disposable and private to its run: these credentials open
-# only its own bucket.
-ACCESS_KEY = "stroppy"
-SECRET_KEY = "stroppy-local-only"
+# only its own bucket. Garage takes only keys of its own form (GK and 24 hex
+# digits, a 64-hex secret); the others take any.
+ACCESS_KEY = "GK5374726f707079537461ff01"
+SECRET_KEY = "5374726f707079207374616e64206f6e6c792c206e6f74206120736563726574"
 REGION = "us-east-1"
 BUCKET = "warehouse"
 WAREHOUSE = "s3://" + BUCKET + "/"
@@ -46,33 +47,41 @@ def peers(svc, storage):
     """The storage service's instances in one order on every node."""
     return sorted(svc.on(storage).instances(), key = lambda p: p.machine.name)
 
-def bucket(svc, storage):
-    """Creates the bucket through one node once the cluster answers."""
-    return job("create_bucket", on = storage.first(), after = [svc], image = "curlimages/curl:8.23.0",
+def bucket(ready, storage):
+    """Creates the bucket through one node once the cluster serves."""
+    return job("create_bucket", on = storage.first(), after = [ready], image = "curlimages/curl:8.23.0",
                cmd = ["--silent", "--show-error", "--fail", "--max-time", "30",
                       "--retry", "60", "--retry-delay", "2", "--retry-all-errors",
                       "--aws-sigv4", "aws:amz:" + REGION + ":s3", "--user", ACCESS_KEY + ":" + SECRET_KEY,
                       "-X", "PUT", "http://127.0.0.1:%d/%s" % (PORT, BUCKET)],
                security_opt = ["no-new-privileges"])
 
-def balancer(on, svc, storage, check_path, after = []):
+def balancer(on, svc, storage, check_path, check_port, after = []):
     """The balancer of a client role over every storage node."""
     return service(
         "s3_" + on.key, on = on, image = "haproxy:3.0", ports = [PORT],
-        files = lambda m: {_proxy_config: tcp_config(PORT, PORT, peers(svc, storage), check_path, PORT, _proxy_timeout)},
+        files = lambda m: {_proxy_config: tcp_config(PORT, PORT, peers(svc, storage), check_path, check_port, _proxy_timeout)},
         ready = ["CMD", "bash", "-ec", "haproxy -c -f %s; exec 3<>/dev/tcp/127.0.0.1/%d" % (_proxy_config, PORT)],
         restart = "always", after = after,
     )
 
-def storage(name, version, subject, deploy, check_path, redundancy, inputs = []):
+def storage(name, version, subject, deploy, check_path, redundancy, check_port = PORT, inputs = []):
     """An S3 storage under test.
 
-    deploy(i, storage_role) answers (service, items): the storage service on
-    the role and everything it needs; the family adds the role, the bucket
-    and the balancers. redundancy names how it survives a lost node."""
+    deploy(i, storage_role) answers deployed(...): the storage service on
+    the role, what the bucket waits for and everything it needs; the family
+    adds the role, the bucket and the balancers. A balancer checks a node by
+    an HTTP GET of check_path on check_port. redundancy names how it
+    survives a lost node."""
     return struct(name = name, version = version, subject = subject, deploy = deploy,
-                  check_path = check_path, redundancy = redundancy,
+                  check_path = check_path, check_port = check_port, redundancy = redundancy,
                   inputs = [storage_disk_gb] + inputs)
+
+def deployed(svc, items, ready = None):
+    """What a storage's deploy answers: the S3 service on every storage node,
+    all items, and the item after which the cluster serves (the service
+    itself unless a bootstrap follows it)."""
+    return struct(service = svc, items = items, ready = ready if ready != None else svc)
 
 def stand(engine, i, clients):
     """The storage on its role, with a balancer on every client role.
@@ -80,9 +89,10 @@ def stand(engine, i, clients):
     Answers struct(items, balancers): balancers by client role key, for what
     must start after the storage answers on that machine."""
     node = storage_role()
-    svc, items = engine.deploy(i, node)
-    made = bucket(svc, node)
-    balancers = {c.key: balancer(c, svc, node, engine.check_path, after = [made]) for c in clients}
-    return struct(items = [node] + items + [made] + balancers.values(), balancers = balancers)
+    d = engine.deploy(i, node)
+    made = bucket(d.ready, node)
+    balancers = {c.key: balancer(c, d.service, node, engine.check_path, engine.check_port, after = [made]) for c in clients}
+    return struct(items = [node] + d.items + [made] + balancers.values(), balancers = balancers)
 
-s3 = struct(storage = storage, stand = stand, storage_disk_gb = storage_disk_gb)
+s3 = struct(storage = storage, stand = stand, deployed = deployed, storage_disk_gb = storage_disk_gb,
+            inputs = [storage_disk_gb])

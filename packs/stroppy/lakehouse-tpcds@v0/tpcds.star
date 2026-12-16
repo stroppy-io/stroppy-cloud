@@ -14,10 +14,11 @@ load("stroppy/std@v0/workload.star", "STROPPY")
 load("stroppy/std@v0/pages.star", "cols")
 load("stroppy/s3@v0/s3.star", "AWS_ENV", "ENDPOINT", "s3")
 load("stroppy/minio@v0/minio.star", "minio")
+load("stroppy/garage@v0/garage.star", "garage")
 load("stroppy/lakehouse@v0/lakehouse.star", "lakehouse")
 
 OUT = "/out"
-_storages = {"minio": minio}
+_storages = {"garage": garage, "minio": minio}
 
 storage = input.choice("storage", sorted(_storages.keys()), default = "minio")
 scale_factor = input.float("scale_factor", min = 0.01, max = 3000, default = 10)
@@ -110,7 +111,7 @@ def _run(ctx, i, st):
 
 tpcds = test(
     "tpcds",
-    inputs = [storage, scale_factor, streams] + lakehouse.inputs + minio.inputs,
+    inputs = [storage, scale_factor, streams] + lakehouse.inputs + s3.inputs,
     stand = _stand,
     steps = [step_load, step_benchmark],
     measures = [loaded_rows, loaded_bytes, write_seconds, power_seconds, throughput_seconds, maintenance_seconds],

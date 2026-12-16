@@ -1095,6 +1095,13 @@ Four packages compare S3-compatible storages under TPC-DS on Iceberg.
 - `stroppy/minio` runs our MinIO build (`make minio-image`): every node
   lists all sixteen drives by address, one erasure set, `EC:4` (12 data,
   4 parity).
+- `stroppy/garage` runs Garage v2.6.0 with three copies of every object,
+  each node its own zone, so the copies sit on three different nodes; every
+  data disk is a data directory with its capacity. A job forms the cluster
+  through the admin API (connect, layout, the stand's key) and waits until
+  every partition has quorum; the balancers check `/health` on the admin
+  port. The stand's key has Garage's form (`GK` and 24 hex digits), which
+  every other storage accepts too.
 - `stroppy/lakehouse` is the query side on three `engine` nodes (`l`
   highmem): Lakekeeper with its Postgres on the first node and Trino 484 on
   all three, the coordinator working too. stroppy passes its warehouse both

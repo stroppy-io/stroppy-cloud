@@ -19,3 +19,9 @@ def test_the_load_measures_come_from_the_load_contribution():
 def test_the_phase_durations_are_seconds():
     values = benchmark_values({"t_pt": 0.5, "t_tt": 0.25, "t_dm": 0.01})
     t.eq(sorted([v for v in values.values()]), [36.0, 900.0, 1800.0])
+
+def test_every_storage_stands_up_under_the_scenario():
+    for name in ["garage", "minio"]:
+        st = t.stand(tpcds, inputs = {"storage": name})
+        t.eq(len(st.storage.all()), 4)
+        t.eq(st.create_bucket.count, 1)

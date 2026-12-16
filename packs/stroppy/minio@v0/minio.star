@@ -27,7 +27,7 @@ def _deploy(i, storage):
         scrape = ":%d/minio/v2/metrics/cluster" % PORT,
         restart = "always",
     )
-    return svc, [svc]
+    return s3.deployed(svc, [svc])
 
 minio = s3.storage("MinIO", VERSION, "'MinIO " + VERSION + " · EC 12+4'", _deploy,
                    check_path = "/minio/health/live", redundancy = "ec_12_4")

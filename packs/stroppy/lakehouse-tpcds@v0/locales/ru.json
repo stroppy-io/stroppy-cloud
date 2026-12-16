@@ -1,6 +1,7 @@
 {
   "tests.tpcds": "TPC-DS на LakeHouse поверх S3",
   "inputs.storage": "S3-хранилище",
+  "inputs.storage.garage": "Garage",
   "inputs.storage.minio": "MinIO",
   "inputs.scale_factor": "Масштаб TPC-DS",
   "hints.scale_factor": "Около 1 ГБ данных на единицу: 10 — около 10 ГБ, 3000 — около 3 ТБ.",
