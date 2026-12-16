@@ -8,6 +8,7 @@ pack(
         "stroppy/s3@v0": "0.1.0",
         "stroppy/minio@v0": "0.1.0",
         "stroppy/garage@v0": "0.1.0",
+        "stroppy/seaweedfs@v0": "0.1.0",
         "stroppy/lakehouse@v0": "0.1.0",
     },
     exports = ["tpcds.star"],

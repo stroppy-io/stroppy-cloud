@@ -1102,6 +1102,13 @@ Four packages compare S3-compatible storages under TPC-DS on Iceberg.
   every partition has quorum; the balancers check `/health` on the admin
   port. The stand's key has Garage's form (`GK` and 24 hex digits), which
   every other storage accepts too.
+- `stroppy/seaweedfs` runs `weed server` 4.57 on every node: masters on
+  the first three (Raft takes only an odd number), a volume server over the
+  four disks, a filer with its own LevelDB that follows the other filers,
+  and an S3 gateway. Replication `001` keeps two copies of every volume on
+  different nodes. weed runs as the container's root: the image hands
+  `/data` to its own user only when `/data` itself is foreign, and the disks
+  are mounted below it.
 - `stroppy/lakehouse` is the query side on three `engine` nodes (`l`
   highmem): Lakekeeper with its Postgres on the first node and Trino 484 on
   all three, the coordinator working too. stroppy passes its warehouse both

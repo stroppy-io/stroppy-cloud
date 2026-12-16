@@ -21,7 +21,7 @@ def test_the_phase_durations_are_seconds():
     t.eq(sorted([v for v in values.values()]), [36.0, 900.0, 1800.0])
 
 def test_every_storage_stands_up_under_the_scenario():
-    for name in ["garage", "minio"]:
+    for name in ["garage", "minio", "seaweedfs"]:
         st = t.stand(tpcds, inputs = {"storage": name})
         t.eq(len(st.storage.all()), 4)
         t.eq(st.create_bucket.count, 1)
