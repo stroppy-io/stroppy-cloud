@@ -411,6 +411,25 @@ def _collect(ctx, result, runner, script, score, options, run):
 #   after_run(ctx, data): the test's own checks of a run's report.
 #   mode: the script's named mode the test runs, which fixes the script
 #     fields it takes (scripts.star).
+# The inputs that name the engine's stand: those its `subject` reads
+# (version, topology). Runs compete only with runs of the same stand.
+def stand_inputs(engine):
+    subject = getattr(engine, "subject", "")
+    names = {}
+    rest = subject
+    for _ in range(len(subject)):
+        at = rest.find("inputs.")
+        if at < 0:
+            break
+        rest = rest[at + len("inputs."):]
+        name = ""
+        for ch in rest.elems():
+            if not (ch.isalnum() or ch == "_"):
+                break
+            name += ch
+        names[name] = True
+    return [x for x in engine.inputs if x.key in names]
+
 def benchmark(key, engine, script, inputs, data, parameters, scale = None,
               analytics = False, scheduled = False, score = None, workers = None, rules = [],
               headline = None, query_set = False, measure_from = None, extra = None,
@@ -527,6 +546,7 @@ def benchmark(key, engine, script, inputs, data, parameters, scale = None,
         alerts = alerts,
         metrics = workload_metrics + list(getattr(engine, "metrics", [])),
         pages = pages(**shown),
-        ranks = [rank("best", lead, aggregate = "best", compare_by = [scale] if scale != None else [], partition = [hw_class()])],
+        ranks = [rank("best", lead, aggregate = "best", compare_by = stand_inputs(engine) + ([scale] if scale != None else []),
+                      partition = [hw_class()])],
         **own,
     )

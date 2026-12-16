@@ -1271,6 +1271,14 @@ canceled run never rank, and neither does a run nobody opted in. A package
 launch starts with both rating flags off; `PATCH /runs/{id}` with `rating`
 opts a run in. `TestIntegrationPackRating` covers both ratings end to end.
 
+A workload of `stroppy/std` (`benchmark(...)`) declares one rank, `best`:
+the lead measure's best, partitioned by the machines' effective class, and
+compared by the inputs that name the engine's stand — every input its
+`subject` reads (`stand_inputs`: version, replicas, replication, nodes,
+proxies) — then the workload's scale. PostgreSQL 16 and 17, or one node
+against three, never share a table. `packs/ranks_test.go` holds the inputs
+of each engine.
+
 ## Saved package runs
 
 A tenant preset stores a test address, inputs and a binding. An address on a
