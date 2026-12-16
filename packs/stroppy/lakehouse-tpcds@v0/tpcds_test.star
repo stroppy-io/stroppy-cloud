@@ -1,5 +1,5 @@
 load("@testing", "t")
-load("tpcds.star", "benchmark_values", "load_values", "tpcds")
+load("tpcds.star", "benchmark_values", "load_values", "report_incomplete", "tpcds")
 
 def test_the_stand_puts_storage_engine_and_generator_apart():
     st = t.stand(tpcds, inputs = {})
@@ -29,3 +29,29 @@ def test_every_storage_stands_up_under_the_scenario():
 def test_ranger_stands_before_trino():
     st = t.stand(tpcds, inputs = {})
     t.eq(st.ranger.count, 1)
+
+_LOAD = json.encode({"schema": 4, "kind": "run", "status": "completed", "workload_reports": [
+    {"kind": "tpcds.s3_load", "status": "ok", "data": {"tables": [{"name": "t%d" % n} for n in range(24)],
+                                                      "total_rows": 2608725, "total_bytes": 37164546, "write_seconds": 1.7}}]})
+_BENCH = json.encode({"schema": 4, "kind": "run", "status": "completed", "workload_reports": [
+    {"kind": "tpcds.benchmark", "status": "ok", "data": {"t_pt": 0.01, "t_tt": 0.02, "t_dm": 0.005, "phases": [
+        {"name": n, "status": "completed", "seconds": 1} for n in ["power", "throughput_1", "maintenance_1", "throughput_2", "maintenance_2"]]}}]})
+
+def test_the_run_loads_then_benchmarks_on_trino_with_the_collector():
+    ctx = t.fake_ctx(files = {"/ws/out/load.json": _LOAD, "/ws/out/benchmark.json": _BENCH}, inputs = {"scale_factor": 10},
+                     collector = "http://127.0.0.1:4318")
+    t.run(tpcds, ctx)
+    loading, bench = t.calls(ctx, "container")
+    t.eq(loading["args"][:2], ["run", "tpcds/s3"])
+    t.eq("s3://warehouse/lakehouse" in loading["args"], True)
+    t.eq(bench["args"][:5], ["run", "tpcds", "-d", "trino", "-D"])
+    t.eq("--benchmark=true" in bench["args"], True)
+    for call in [loading, bench]:
+        t.eq("-f" in call["args"], True)
+        t.eq("otlpExport" in call["files"]["/stroppy/config.json"], True)
+
+def test_an_unfinished_phase_fails_the_run():
+    broken = _BENCH.replace('"maintenance_2","seconds":1,"status":"completed"', '"maintenance_2","seconds":1,"status":"failed"')
+    t.eq(broken != _BENCH, True)
+    ctx = t.fake_ctx(files = {"/ws/out/load.json": _LOAD, "/ws/out/benchmark.json": broken}, inputs = {})
+    t.failed(tpcds, ctx, report_incomplete)

@@ -12,6 +12,7 @@ load("@ui", "grid", "pages", "section", "stat", "table")
 load("@source", "cel")
 load("stroppy/std@v0/workload.star", "STROPPY")
 load("stroppy/std@v0/pages.star", "cols")
+load("stroppy/std@v0/runs.star", "runs")
 load("stroppy/s3@v0/s3.star", "AWS_ENV", "ENDPOINT", "s3")
 load("stroppy/minio@v0/minio.star", "minio")
 load("stroppy/ceph@v0/ceph.star", "ceph")
@@ -66,8 +67,15 @@ def _contribution(report, kind):
 
 def _stroppy(ctx, st, args, name, step):
     runner = st.runner.first()
-    result = ctx.container(runner, STROPPY.image, args = args + ["--report-file", OUT + "/" + name],
-                           env = AWS_ENV, out = OUT, step = step)
+    args = args + ["--report-file", OUT + "/" + name]
+    files = {}
+    # Stroppy reads its exporter from a config file: the collector of the
+    # generator, so its progress reaches the platform's store.
+    endpoint = ctx.collector(runner).endpoint
+    if endpoint != "":
+        args += ["-f", runs.CONFIG_FILE]
+        files[runs.CONFIG_FILE] = json.encode(runs.config_file({"seed": None}, None, runs.otlp_export(endpoint)))
+    result = ctx.container(runner, STROPPY.image, args = args, env = AWS_ENV, out = OUT, files = files, step = step)
     read = ctx.file.read(runner, result.out + "/" + name) if result.out else None
     if read == None or not read.ok:
         if not result.ok:
