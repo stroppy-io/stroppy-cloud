@@ -236,21 +236,27 @@ type Noise struct {
 func (m MachineReport) readable() HardwareGroup {
 	group := HardwareGroup{Count: 1, VCPU: m.VCPU, RAMGB: int(m.RAMGB), Platform: m.Platform, Disks: m.DiskClasses}
 	if m.Facts != nil {
-		group.Model, group.VCPU, group.RAMGB = m.Facts.Model, m.Facts.VCPU, int(math.Floor(m.Facts.RAMGB))
+		group.Model, group.VCPU, group.RAMGB = m.Facts.Model, m.Facts.VCPU, m.Facts.orderedRAMGB()
 	}
 
 	return group
 }
 
+// orderedRAMGB is the memory the machine was ordered with, in whole GB: the
+// kernel reports what it kept of it (31.34 of 32), a little less and by a
+// few kilobytes different between equal machines, so the next whole GB is
+// the machine's and the same for all of them.
+func (f *MachineFacts) orderedRAMGB() int {
+	return int(math.Ceil(f.RAMGB))
+}
+
 func (m MachineReport) key() string {
 	identity := fmt.Sprintf("%s|%dc%gg", m.Size, m.VCPU, m.RAMGB)
 	if m.Facts != nil {
-		// The memory an agent reports is what the kernel kept of the machine's,
-		// and it differs by a few kilobytes between equal machines: whole GB
-		// keep them one hardware.
-		identity = fmt.Sprintf("%s|%s|%d/%d/%d|%d|%dc%.0fg",
+		// The memory reads as ordered: equal machines are one hardware.
+		identity = fmt.Sprintf("%s|%s|%d/%d/%d|%d|%dc%dg",
 			m.Facts.Model, m.Facts.Vendor, m.Facts.Sockets, m.Facts.CoresPerSocket, m.Facts.ThreadsPerCore, m.Facts.NUMANodes,
-			m.Facts.VCPU, math.Floor(m.Facts.RAMGB))
+			m.Facts.VCPU, m.Facts.orderedRAMGB())
 	}
 
 	return fmt.Sprintf("%s|%s:%s", identity, strings.Join(m.DiskClasses, ","), m.Platform)

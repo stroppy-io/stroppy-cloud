@@ -27,17 +27,17 @@ func TestHardwareKey(t *testing.T) {
 		want     string
 	}{
 		{
-			name: "the same machines read the same, whatever the kernel kept of their memory",
+			name: "the same machines read the same, whatever the kernel kept of the memory they were ordered with",
 			machines: []MachineReport{
 				icelake("db-1", "db", 31.342578887939453),
 				icelake("db-2", "db", 31.342575073242188),
 			},
-			want: "2xIntel Xeon Processor (Icelake)|GenuineIntel|1/4/2|1|8c31g|ssd:standard-v3",
+			want: "2xIntel Xeon Processor (Icelake)|GenuineIntel|1/4/2|1|8c32g|ssd:standard-v3",
 		},
 		{
 			name:     "a role the test does not load is left out",
 			machines: []MachineReport{icelake("db-1", "db", 31.34), icelake("runner-1", "runner", 15.6)},
-			want:     "1xIntel Xeon Processor (Icelake)|GenuineIntel|1/4/2|1|8c31g|ssd:standard-v3",
+			want:     "1xIntel Xeon Processor (Icelake)|GenuineIntel|1/4/2|1|8c32g|ssd:standard-v3",
 		},
 		{
 			name:     "a machine without facts reads by its ordered size",
@@ -74,8 +74,8 @@ func TestHardwareGroups(t *testing.T) {
 		icelake("runner-1", "runner", 31.3),
 	}, func(role string) bool { return role == "db" })
 	require.Equal(t, []HardwareGroup{
-		{Count: 2, Model: "Intel Xeon Processor (Icelake)", VCPU: 8, RAMGB: 31, Platform: "standard-v3", Disks: []string{"ssd"}},
-		{Count: 1, Model: "Intel Xeon Processor (Icelake)", VCPU: 4, RAMGB: 15, Platform: "standard-v3", Disks: []string{"ssd"}},
+		{Count: 2, Model: "Intel Xeon Processor (Icelake)", VCPU: 8, RAMGB: 32, Platform: "standard-v3", Disks: []string{"ssd"}},
+		{Count: 1, Model: "Intel Xeon Processor (Icelake)", VCPU: 4, RAMGB: 16, Platform: "standard-v3", Disks: []string{"ssd"}},
 	}, got)
 }
 

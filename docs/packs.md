@@ -786,8 +786,9 @@ measurements are recorded in the run result (`machines[].calib`) and the
 index, the **effective class** (the ladder step the index reaches) and the
 run's class stay empty. The **fingerprint** (`hardware` on the result)
 groups the loaded machines (generators excluded) by processor model, vendor,
-topology, vCPU, whole GB of RAM (the kernel's share differs by kilobytes
-between equal machines), disk classes and platform, as the agents' facts
+topology, vCPU, RAM as ordered (the kernel reports a little less, 31.34 of
+32 GB, different by kilobytes between equal machines, so the next whole GB),
+disk classes and platform, as the agents' facts
 (`MachineFacts`, agent v0.2.5) report them; groups of equal size stand in
 the order of their identity, so one stand reads one way. The result also
 carries the same groups readable (`hardware_groups`: count, processor,
