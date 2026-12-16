@@ -88,6 +88,12 @@ export function formatMetric(
   return formattedValueToString(getValueFormat(grafanaUnit(unit))(value, decimals))
 }
 
+// A unit as the value formatter prints it after a number (`reqps` → `req/s`);
+// empty for a plain count.
+export function unitText(unit: string | undefined): string {
+  return (getValueFormat(grafanaUnit(unit))(1).suffix ?? '').trim()
+}
+
 export function truncateMiddle(s: string, max = 24): string {
   if (s.length <= max) return s
   const half = Math.floor((max - 1) / 2)

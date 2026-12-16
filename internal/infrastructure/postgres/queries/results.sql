@@ -90,9 +90,11 @@ LIMIT @max_rows;
 
 -- name: TenantQueryMeasures :many
 -- The measures the tenant's completed runs recorded, each with a test that
--- recorded it, the last unit and direction they were recorded with and how
--- many rows stand behind them.
-SELECT rr.measure, rr.test, max(rr.unit) AS unit, max(rr.better) AS better, count(*) AS runs
+-- recorded it, the last unit and direction they were recorded with, how
+-- many rows stand behind them and the release of the latest row (its words
+-- name the measure and the test).
+SELECT rr.measure, rr.test, max(rr.unit) AS unit, max(rr.better) AS better, count(*) AS runs,
+       (array_agg(rr.pack ORDER BY rr.recorded_at DESC, rr.run_id DESC))[1]::text AS pack
 FROM run_results rr
 JOIN runs r ON r.id = rr.run_id
 WHERE r.tenant_id = @tenant_id AND r.deleted_at IS NULL AND r.status = 'completed'

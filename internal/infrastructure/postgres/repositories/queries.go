@@ -80,7 +80,7 @@ func (r *TenantQueryRepo) Measures(ctx context.Context, tenantID uuid.UUID) ([]q
 	for i := range rows {
 		out = append(out, queries.Measure{
 			Measure: rows[i].Measure, Test: rows[i].Test, Unit: textOf(rows[i].Unit), Better: textOf(rows[i].Better),
-			Rows: int(rows[i].Runs),
+			Rows: int(rows[i].Runs), Pack: textOf(rows[i].Pack),
 		})
 	}
 

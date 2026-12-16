@@ -48,16 +48,19 @@ func TestIntegrationTenantQueries(t *testing.T) {
 				Unit    string `json:"unit"`
 				Better  string `json:"better"`
 				Rows    int    `json:"rows"`
+				Pack    string `json:"pack"`
 			} `json:"data"`
 		}
 		e.want(e.req(http.MethodGet, base+"/queries:measures", nil, tok), http.StatusOK, &measures)
+		// The release names the measure and the test in its words.
 		require.Contains(t, measures.Data, struct {
 			Measure string `json:"measure"`
 			Test    string `json:"test"`
 			Unit    string `json:"unit"`
 			Better  string `json:"better"`
 			Rows    int    `json:"rows"`
-		}{"tps", "x", "reqps", "higher", 3})
+			Pack    string `json:"pack"`
+		}{"tps", "x", "reqps", "higher", 3, slug + "/x@0.1.0"})
 
 		var catalog struct {
 			Measure struct {

@@ -11,7 +11,7 @@ import { css, cx } from '@emotion/css'
 import type { GrafanaTheme2 } from '@grafana/data'
 import { Badge, Text, useStyles2 } from '@grafana/ui'
 import { formatComparisonDelta } from '@helpers/comparison'
-import { formatDuration, formatMetric } from '@helpers/format'
+import { formatDuration, formatMetric, unitText } from '@helpers/format'
 import { formatDate } from '@helpers/time'
 import { useTranslation } from 'react-i18next'
 
@@ -153,10 +153,10 @@ function MeasureRows({ comparison, baseId }: { comparison: Comparison; baseId?: 
         <tr key={m.key}>
           <td>
             {m.title ?? m.key}
-            {m.unit && (
+            {unitText(m.unit) && (
               <Text color="secondary" variant="bodySmall">
                 {' '}
-                · {m.unit}
+                · {unitText(m.unit)}
               </Text>
             )}
           </td>

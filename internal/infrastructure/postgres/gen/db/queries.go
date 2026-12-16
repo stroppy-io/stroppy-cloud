@@ -2522,9 +2522,11 @@ func (q *Queries) TenantQueryRows(ctx context.Context, arg TenantQueryRowsParams
 }
 
 const tenantQueryMeasuresSQL = `-- The measures the tenant's completed runs recorded, each with a test that
--- recorded it, the last unit and direction they were recorded with and how
--- many rows stand behind them.
-SELECT rr.measure, rr.test, max(rr.unit) AS unit, max(rr.better) AS better, count(*) AS runs
+-- recorded it, the last unit and direction they were recorded with, how
+-- many rows stand behind them and the release of the latest row (its words
+-- name the measure and the test).
+SELECT rr.measure, rr.test, max(rr.unit) AS unit, max(rr.better) AS better, count(*) AS runs,
+       (array_agg(rr.pack ORDER BY rr.recorded_at DESC, rr.run_id DESC))[1]::text AS pack
 FROM run_results rr
 JOIN runs r ON r.id = rr.run_id
 WHERE r.tenant_id = $1 AND r.deleted_at IS NULL AND r.status = 'completed'
@@ -2543,6 +2545,7 @@ type TenantQueryMeasuresRow struct {
 	Unit    *string
 	Better  *string
 	Runs    int64
+	Pack    *string
 }
 
 func (q *Queries) TenantQueryMeasures(ctx context.Context, arg TenantQueryMeasuresParams) ([]TenantQueryMeasuresRow, error) {
@@ -2554,7 +2557,7 @@ func (q *Queries) TenantQueryMeasures(ctx context.Context, arg TenantQueryMeasur
 	var items []TenantQueryMeasuresRow
 	for rows.Next() {
 		var i TenantQueryMeasuresRow
-		if err := rows.Scan(&i.Measure, &i.Test, &i.Unit, &i.Better, &i.Runs); err != nil {
+		if err := rows.Scan(&i.Measure, &i.Test, &i.Unit, &i.Better, &i.Runs, &i.Pack); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

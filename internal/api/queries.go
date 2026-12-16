@@ -170,6 +170,7 @@ func (h *Handler) ListQueryMeasures(
 		out.Data = append(out.Data, oas.PackQueryMeasure{
 			Measure: measure.Measure, Test: measure.Test, Unit: oas.NewOptString(measure.Unit),
 			Better: oas.NewOptPackQueryMeasureBetter(oas.PackQueryMeasureBetter(measure.Better)), Rows: measure.Rows,
+			Pack: measure.Pack,
 		})
 	}
 

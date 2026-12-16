@@ -4654,6 +4654,8 @@ export interface components {
             measure: string;
             /** @description A test that recorded the measure */
             test: string;
+            /** @description owner/name@version of the release behind the latest row; its words name the measure and the test. */
+            pack: string;
             unit?: string;
             /** @enum {string} */
             better?: "higher" | "lower";

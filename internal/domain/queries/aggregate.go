@@ -277,6 +277,9 @@ type Measure struct {
 	Unit    string `json:"unit,omitempty"`
 	Better  string `json:"better,omitempty"`
 	Rows    int    `json:"rows"`
+	// Pack is the release (owner/name@version) of the latest row; its words
+	// name the measure and the test.
+	Pack string `json:"pack"`
 }
 
 // Value is one value of a dimension with the rows behind it.

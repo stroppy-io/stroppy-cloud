@@ -141,12 +141,25 @@ describe('filters', () => {
 
 describe('the choice of the builder', () => {
   it('names a measure with its test', () => {
-    const options = measureOptions([
-      { measure: 'tps', test: 'smoke', rows: 3 },
-      { measure: 'latency', test: 'load', rows: 1 },
-    ])
+    const options = measureOptions(
+      [
+        { measure: 'tps', test: 'smoke', rows: 3, pack: 'acme/x@0.1.0' },
+        { measure: 'latency', test: 'load', rows: 1, pack: 'acme/y@0.2.0' },
+      ],
+      new Map([
+        [
+          'acme/x@0.1.0',
+          new Map([
+            ['tests.smoke', 'Smoke check'],
+            ['measures.tps', 'Rate'],
+          ]),
+        ],
+      ])
+    )
     expect(options.map((option) => option.value)).toEqual(['tps@smoke', 'latency@load'])
-    expect(options[0]?.label).toContain('smoke')
+    // The release's words name the measure and the test; without them, the keys.
+    expect(options.map((option) => option.label)).toEqual(['Smoke check · Rate', 'load · latency'])
+    expect(options[0]?.words).toEqual({ measure: 'Rate', test: 'Smoke check' })
     expect(measureKey({ measure: 'tps', test: 'smoke' })).toBe('tps@smoke')
   })
 

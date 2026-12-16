@@ -18545,7 +18545,9 @@ func (s *PackQueryLookWindow) UnmarshalText(data []byte) error {
 type PackQueryMeasure struct {
 	Measure string `json:"measure"`
 	// A test that recorded the measure.
-	Test   string                    `json:"test"`
+	Test string `json:"test"`
+	// Owner/name@version of the release behind the latest row; its words name the measure and the test.
+	Pack   string                    `json:"pack"`
 	Unit   OptString                 `json:"unit"`
 	Better OptPackQueryMeasureBetter `json:"better"`
 	// The recorded rows behind the measure.
@@ -18560,6 +18562,11 @@ func (s *PackQueryMeasure) GetMeasure() string {
 // GetTest returns the value of Test.
 func (s *PackQueryMeasure) GetTest() string {
 	return s.Test
+}
+
+// GetPack returns the value of Pack.
+func (s *PackQueryMeasure) GetPack() string {
+	return s.Pack
 }
 
 // GetUnit returns the value of Unit.
@@ -18585,6 +18592,11 @@ func (s *PackQueryMeasure) SetMeasure(val string) {
 // SetTest sets the value of Test.
 func (s *PackQueryMeasure) SetTest(val string) {
 	s.Test = val
+}
+
+// SetPack sets the value of Pack.
+func (s *PackQueryMeasure) SetPack(val string) {
+	s.Pack = val
 }
 
 // SetUnit sets the value of Unit.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatMetric } from './format'
+import { formatMetric, unitText } from './format'
 
 describe('metric display', () => {
   it.each([
@@ -20,5 +20,18 @@ describe('metric display', () => {
     [Number.NaN, 'none', undefined, '—'],
   ] as const)('%s in %s (%s decimals): %s', (value, unit, decimals, expected) => {
     expect(formatMetric(value, unit, decimals)).toBe(expected)
+  })
+})
+
+describe('unit as people read it', () => {
+  it.each([
+    ['reqps', 'req/s'],
+    ['ms', 'ms'],
+    ['tpmC', 'tpmC'],
+    ['%', '%'],
+    ['count', ''],
+    [undefined, ''],
+  ])('%s reads as %j', (unit, text) => {
+    expect(unitText(unit)).toBe(text)
   })
 })

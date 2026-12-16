@@ -34,13 +34,14 @@ import {
   Text,
   useStyles2,
 } from '@grafana/ui'
-import { formatMetric } from '@helpers/format'
+import { formatMetric, unitText } from '@helpers/format'
 import { formatDateTime } from '@helpers/time'
+import { usePackDictionaries } from '@hooks/usePackDictionaries'
 import { useTenant } from '@hooks/useTenant'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import type { TFunction } from 'i18next'
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   AGGREGATES,
@@ -183,7 +184,25 @@ export function QueriesPage({
     onError: (e) => toast.error(e),
   })
 
-  const options = measureOptions(measures.data?.data ?? [])
+  const recorded = measures.data?.data ?? []
+  const releases = usePackDictionaries(
+    slug,
+    recorded.map((m) => m.pack)
+  )
+  const options = measureOptions(recorded, releases)
+  // A saved query or the address names a measure by keys; its words come from
+  // the release the measure was last recorded with.
+  const labelOf = useCallback(
+    (measure: string, test: string | undefined) =>
+      measureLabel(
+        measure,
+        test,
+        releases.get(
+          recorded.find((m) => m.measure === measure && m.test === (test ?? ''))?.pack ?? ''
+        )
+      ),
+    [recorded, releases]
+  )
   const dimensions = dimensionOptions(catalog.data)
   const unit = answer.data?.unit
   const resultColumns = useMemo<DataTableColumn<ResultRow>[]>(
@@ -251,7 +270,7 @@ export function QueriesPage({
       col.text<PackQuery>({
         id: 'measure',
         header: t('queries.form.measure'),
-        value: (query) => measureLabel(query.spec.measure, query.spec.test),
+        value: (query) => labelOf(query.spec.measure, query.spec.test),
       }),
       col.text<PackQuery>({
         id: 'shape',
@@ -279,7 +298,7 @@ export function QueriesPage({
         ],
       }),
     ],
-    [t, slug, writable]
+    [t, slug, writable, labelOf]
   )
   const savedPrefs = useTablePrefs('query-saved', savedColumns)
 
@@ -455,9 +474,9 @@ export function QueriesPage({
                             className={styles.measure}
                             onClick={() => choose(o.value)}
                           >
-                            <Text weight="medium">{o.measure.measure}</Text>
+                            <Text weight="medium">{o.words.measure}</Text>
                             <Text color="secondary" variant="bodySmall">
-                              {[o.measure.test, o.measure.unit].filter(Boolean).join(' · ')}
+                              {[o.words.test, unitText(o.measure.unit)].filter(Boolean).join(' · ')}
                             </Text>
                             <Text color="secondary" variant="bodySmall">
                               {t('queries.form.rows', { count: o.measure.rows })}
@@ -476,7 +495,7 @@ export function QueriesPage({
                 ) : single ? (
                   <section className={styles.answer}>
                     <Text color="secondary">
-                      {measureLabel(search.measure, search.test)} ·{' '}
+                      {labelOf(search.measure, search.test)} ·{' '}
                       {t(`queries.aggregates.${search.aggregate}`)}
                     </Text>
                     <span className={styles.value}>{formatMetric(single.value, unit)}</span>

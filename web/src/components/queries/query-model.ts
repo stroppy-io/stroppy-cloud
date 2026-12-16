@@ -1,4 +1,5 @@
 import type { PackQueryMeasure, PackQuerySpec } from '@api/queries/tenant-queries'
+import { unitText } from '@helpers/format'
 import { z } from 'zod'
 
 // The facts of a run a query narrows and groups by, beside the labels the
@@ -209,15 +210,36 @@ function canonical(value: unknown): unknown {
   return out
 }
 
+// The words of a release by its address (owner/name@version).
+export type ReleaseWords = ReadonlyMap<string, ReadonlyMap<string, string>>
+
 // The measures to choose from, the best known first: one entry per measure
-// and test, the rows behind it as its count.
-export function measureOptions(measures: readonly PackQueryMeasure[]) {
-  return measures.map((measure) => ({
-    value: measureKey(measure),
-    label: measureLabel(measure.measure, measure.test),
-    description: measure.unit,
-    measure,
-  }))
+// and test, the rows behind it as its count, named in the words of the
+// release behind its latest row.
+export function measureOptions(measures: readonly PackQueryMeasure[], releases: ReleaseWords) {
+  return measures.map((measure) => {
+    const dictionary = releases.get(measure.pack)
+    return {
+      value: measureKey(measure),
+      label: measureLabel(measure.measure, measure.test, dictionary),
+      words: measureWords(measure.measure, measure.test, dictionary),
+      description: unitText(measure.unit),
+      measure,
+    }
+  })
+}
+
+// A measure and its test in the release's words; a key without a word reads
+// as itself.
+export function measureWords(
+  measure: string,
+  test: string,
+  dictionary: ReadonlyMap<string, string> | undefined
+) {
+  return {
+    measure: dictionary?.get(`measures.${measure}`) ?? measure,
+    test: dictionary?.get(`tests.${test}`) ?? test,
+  }
 }
 
 // A measure and its test in one value, as the choice names them.
@@ -237,6 +259,11 @@ export function dimensionOptions(
   ]
 }
 
-export function measureLabel(measure: string, test: string | undefined) {
-  return test ? `${test} · ${measure}` : measure
+export function measureLabel(
+  measure: string,
+  test: string | undefined,
+  dictionary?: ReadonlyMap<string, string>
+) {
+  const words = measureWords(measure, test ?? '', dictionary)
+  return test ? `${words.test} · ${words.measure}` : words.measure
 }

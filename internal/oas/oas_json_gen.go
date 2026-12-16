@@ -27908,6 +27908,10 @@ func (s *PackQueryMeasure) encodeFields(e *jx.Encoder) {
 		e.Str(s.Test)
 	}
 	{
+		e.FieldStart("pack")
+		e.Str(s.Pack)
+	}
+	{
 		if s.Unit.Set {
 			e.FieldStart("unit")
 			s.Unit.Encode(e)
@@ -27925,12 +27929,13 @@ func (s *PackQueryMeasure) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfPackQueryMeasure = [5]string{
+var jsonFieldsNameOfPackQueryMeasure = [6]string{
 	0: "measure",
 	1: "test",
-	2: "unit",
-	3: "better",
-	4: "rows",
+	2: "pack",
+	3: "unit",
+	4: "better",
+	5: "rows",
 }
 
 // Decode decodes PackQueryMeasure from json.
@@ -27966,6 +27971,18 @@ func (s *PackQueryMeasure) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"test\"")
 			}
+		case "pack":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				v, err := d.Str()
+				s.Pack = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"pack\"")
+			}
 		case "unit":
 			if err := func() error {
 				s.Unit.Reset()
@@ -27987,7 +28004,7 @@ func (s *PackQueryMeasure) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"better\"")
 			}
 		case "rows":
-			requiredBitSet[0] |= 1 << 4
+			requiredBitSet[0] |= 1 << 5
 			if err := func() error {
 				v, err := d.Int()
 				s.Rows = int(v)
@@ -28008,7 +28025,7 @@ func (s *PackQueryMeasure) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00010011,
+		0b00100111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.

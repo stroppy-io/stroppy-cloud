@@ -173,10 +173,11 @@ components:
           items: { $ref: '#/components/schemas/PackQuery' }
     PackQueryMeasure:
       type: object
-      required: [measure, test, rows]
+      required: [measure, test, rows, pack]
       properties:
         measure: { type: string }
         test: { type: string, description: A test that recorded the measure, by its key. }
+        pack: { type: string, description: "owner/name@version of the release behind the latest row; its words name the measure and the test." }
         unit: { type: string }
         better: { type: string, enum: [higher, lower] }
         rows: { type: integer, description: The recorded rows behind the measure. }

@@ -9971,6 +9971,7 @@ components:
       - measure
       - test
       - rows
+      - pack
       properties:
         measure:
           type: string
@@ -9978,6 +9979,10 @@ components:
           type: string
           description: A test that recorded the measure
           by its key.: null
+        pack:
+          type: string
+          description: owner/name@version of the release behind the latest row; its words name the measure
+            and the test.
         unit:
           type: string
         better:
