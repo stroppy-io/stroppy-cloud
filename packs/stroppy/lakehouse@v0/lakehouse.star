@@ -8,6 +8,7 @@ load("stroppy/s3@v0/s3.star", "ACCESS_KEY", "BUCKET", "ENDPOINT", "REGION", "SEC
 
 ENGINE_NODES = 3
 CATALOG_PORT = 8181
+CATALOG_METRICS_PORT = 9100
 TRINO_PORT = 8080
 # stroppy passes its warehouse both as the catalog's warehouse and as the
 # data location, and takes only s3://bucket/prefix: the catalog's warehouse
@@ -24,6 +25,9 @@ _lk_env = {
     "LAKEKEEPER__PG_DATABASE_URL_WRITE": _pg_url,
     # The catalog holds only this disposable stand's storage credential.
     "LAKEKEEPER__PG_ENCRYPTION_KEY": "stroppy-disposable-stand",
+    # Containers share the machine's network, and 9000, Lakekeeper's own
+    # metrics port, is the storage balancer's.
+    "LAKEKEEPER__METRICS_PORT": str(CATALOG_METRICS_PORT),
 }
 
 # What the run table calls each choice.
@@ -58,7 +62,8 @@ def _lakekeeper(engines, after):
                  ready = ["pg_isready", "-U", "postgres", "-d", "lakekeeper"], restart = "always")
     migrate = job("catalog_migrate", on = first, after = [db], image = LAKEKEEPER_IMAGE, cmd = ["migrate"], env = _lk_env)
     server = service("catalog", on = first, after = [migrate] + after, image = LAKEKEEPER_IMAGE, ports = [CATALOG_PORT],
-                     cmd = ["serve"], env = _lk_env, ready = ["/home/nonroot/lakekeeper", "healthcheck"], restart = "always")
+                     cmd = ["serve"], env = _lk_env, ready = ["/home/nonroot/lakekeeper", "healthcheck"], restart = "always",
+                     scrape = ":%d/metrics" % CATALOG_METRICS_PORT)
     curl = ["--silent", "--show-error", "--fail", "--max-time", "60", "--retry", "30", "--retry-delay", "2",
             "--retry-all-errors", "-H", "Content-Type: application/json", "-X", "POST"]
     base = "http://127.0.0.1:%d/management/v1/" % CATALOG_PORT

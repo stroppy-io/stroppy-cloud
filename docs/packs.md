@@ -1125,7 +1125,9 @@ Four packages compare S3-compatible storages under TPC-DS on Iceberg.
   as the catalog warehouse and as the data location and accepts only
   `s3://bucket/prefix`, so the Lakekeeper warehouse is named
   `s3://warehouse/lakehouse`; its storage profile has remote signing and STS
-  off, since stroppy's Iceberg client signs its own requests.
+  off, since stroppy's Iceberg client signs its own requests. Containers
+  share the machine's network, so Lakekeeper's metrics move to 9100: its
+  default, 9000, is the storage balancer's port.
 - `stroppy/lakehouse-tpcds` loads the 24 tables with `tpcds/s3` from an `xl`
   generator, then runs `tpcds --benchmark=true` on Trino: power, two
   throughput phases with an even number of streams (at least 4) and two

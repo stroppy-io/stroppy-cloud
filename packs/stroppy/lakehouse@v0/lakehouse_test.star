@@ -1,5 +1,6 @@
 load("@testing", "t")
-load("lakehouse.star", "trino_files", "warehouse_body", "WAREHOUSE")
+load("stroppy/s3@v0/s3.star", "PORT")
+load("lakehouse.star", "CATALOG_METRICS_PORT", "CATALOG_PORT", "trino_files", "warehouse_body", "WAREHOUSE")
 
 _node = struct(name = "engine-2", ip = "10.0.0.6")
 
@@ -26,3 +27,8 @@ def test_a_worker_finds_the_coordinator_and_the_local_storage():
 def test_the_coordinator_works_too():
     files = trino_files(struct(name = "engine-1", ip = "10.0.0.5"), "10.0.0.5", "10.0.0.5", 100)
     t.eq("node-scheduler.include-coordinator=true" in files["/etc/trino/config.properties"], True)
+
+def test_the_catalog_leaves_the_balancer_port_free():
+    # Containers share the machine's network with the storage balancer.
+    t.eq(CATALOG_METRICS_PORT != PORT, True)
+    t.eq(CATALOG_PORT != PORT, True)
