@@ -67,6 +67,9 @@ type Share struct {
 	CreatedBy  *uuid.UUID
 	CreatedAt  time.Time
 	UpdatedAt  time.Time
+	// ForRating marks the link the global rating opens for the run, made by
+	// the server on the author's behalf; the author's own links never are.
+	ForRating bool
 }
 
 // Active reports whether the link works now.
@@ -147,6 +150,9 @@ type Repository interface {
 	ByToken(ctx context.Context, token string) (Share, error)
 	List(ctx context.Context, tenantID uuid.UUID, q ListQuery) ([]Share, error)
 	OfTarget(ctx context.Context, kind string, id uuid.UUID) ([]run.Ref, error)
+	// RatingShareOf is the run's rating link, revoked or expired included;
+	// found is false when the run never had one.
+	RatingShareOf(ctx context.Context, runID uuid.UUID) (link Share, found bool, err error)
 	Update(ctx context.Context, id uuid.UUID, p Patch, expiresAt *time.Time) error
 	SetSnapshot(ctx context.Context, id uuid.UUID, snap Snapshot, capturedAt time.Time, title string) error
 	Revoke(ctx context.Context, id uuid.UUID) error
@@ -385,11 +391,12 @@ func (s *Service) OfTarget(ctx context.Context, kind Kind, id uuid.UUID) []run.R
 	return refs
 }
 
-// RatingTokenOf is the public link a global-rating row opens: the run's
-// newest share when it is active, else — when the run was never shared — a
-// metrics share created now on the author's behalf (publishing to the rating
-// is consent to show the run's numbers and how it was set up, so a reader
-// can see why it ranks where it does). A share the author revoked or let
+// RatingTokenOf is the public link a global-rating row opens: the run's own
+// rating link, a metrics share the server makes on the author's behalf the
+// first time (publishing to the rating is consent to show the run's numbers
+// and how it was set up, so a reader can see why it ranks where it does).
+// The author's own links are never handed out: they were made for chosen
+// readers, perhaps with configs. A rating link the author revoked or let
 // expire is not replaced: no link then. Only a completed run the tenant
 // published to the global rating has one.
 func (s *Service) RatingTokenOf(ctx context.Context, runID uuid.UUID) (string, bool) {
@@ -419,24 +426,23 @@ func publishedToRating(rated *run.Run) bool {
 	return rated.DeletedAt == nil && rated.RatingGlobal && rated.Status == run.StatusCompleted && rated.AuthorID != nil
 }
 
-// existingToken is the run's newest share: found when it has one, ok when
-// that share is still active.
+// existingToken is the run's rating link: found when it has one, ok when
+// that link still works.
 func (s *Service) existingToken(ctx context.Context, runID uuid.UUID) (string, bool, bool) {
-	refs, err := s.repo.OfTarget(ctx, string(KindRun), runID)
+	link, found, err := s.repo.RatingShareOf(ctx, runID)
 	if err != nil {
 		return "", true, false
 	}
 
-	if len(refs) == 0 {
+	if !found {
 		return "", false, false
 	}
 
-	newest, err := s.repo.ByID(ctx, refs[0].ID)
-	if err != nil || !newest.Active() {
+	if !link.Active() {
 		return "", true, false
 	}
 
-	return newest.Token, true, true
+	return link.Token, true, true
 }
 
 // ratingShare makes the metrics share of a run published to the global
@@ -445,7 +451,7 @@ func (s *Service) ratingShare(ctx context.Context, rated *run.Run) (string, bool
 	id := rated.ID
 	created := Share{
 		ID: uuid.New(), TenantID: rated.TenantID, Token: newToken(), Kind: KindRun, TargetID: &id, Scope: ScopeMetrics,
-		CreatedBy: rated.AuthorID, CreatedAt: time.Now().UTC(),
+		CreatedBy: rated.AuthorID, CreatedAt: time.Now().UTC(), ForRating: true,
 	}
 
 	snap, name, err := s.capture(ctx, auth.Actor{UserID: *rated.AuthorID}, created)

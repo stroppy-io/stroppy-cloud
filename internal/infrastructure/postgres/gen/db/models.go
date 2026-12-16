@@ -365,6 +365,7 @@ type Shares struct {
 	CreatedBy  *uuid.UUID
 	CreatedAt  time.Time
 	UpdatedAt  time.Time
+	ForRating  bool
 }
 
 type SystemSettings struct {

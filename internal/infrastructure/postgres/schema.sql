@@ -460,9 +460,13 @@ CREATE TABLE shares (
     view_count  int         NOT NULL DEFAULT 0,
     created_by  uuid        REFERENCES profiles (id) ON DELETE SET NULL,
     created_at  timestamptz NOT NULL DEFAULT now(),
-    updated_at  timestamptz NOT NULL DEFAULT now()
+    updated_at  timestamptz NOT NULL DEFAULT now(),
+    -- The link the global rating opens for the run: made by the server on
+    -- the author's behalf, one per run; the author's own links never are.
+    for_rating  boolean     NOT NULL DEFAULT false
 );
 CREATE UNIQUE INDEX shares_token_idx ON shares (token);
+CREATE UNIQUE INDEX shares_rating_idx ON shares (target_id) WHERE for_rating;
 CREATE INDEX shares_tenant_idx ON shares (tenant_id, created_at DESC);
 CREATE INDEX shares_target_idx ON shares (target_kind, target_id);
 

@@ -210,6 +210,13 @@ func TestIntegrationPackRating(t *testing.T) {
 
 		systemTest := "stroppy/x@v0/0.1.0/x"
 		shown := launch(systemTest, map[string]any{"warehouses": 5})
+		// The author's own link for chosen readers, configs included: the
+		// rating never hands it out.
+		var private struct {
+			ID    string `json:"id"`
+			Token string `json:"token"`
+		}
+		e.want(e.req(http.MethodPost, base+"/runs/"+shown+":share", map[string]any{"scope": "configs"}, tok), http.StatusCreated, &private)
 		publish(shown, true)
 		launch(systemTest, map[string]any{"warehouses": 5})
 		publish(launch("stroppy/x@v0/0.1.0/x", map[string]any{"warehouses": 5}), false)
@@ -227,6 +234,7 @@ func TestIntegrationPackRating(t *testing.T) {
 		// A published run opens its public report: the run's numbers and
 		// how it was set up, shared on the author's behalf.
 		require.NotEmpty(t, entry.ShareToken)
+		require.NotEqual(t, private.Token, entry.ShareToken)
 		require.Equal(t, entry.ShareToken, publicRating("name=x").Data[0].ShareToken)
 		var report struct {
 			Scope string `json:"scope"`
@@ -236,6 +244,21 @@ func TestIntegrationPackRating(t *testing.T) {
 		}
 		e.want(e.req(http.MethodGet, "/api/v1/public/share/"+entry.ShareToken, nil, ""), http.StatusOK, &report)
 		require.Equal(t, "metrics", report.Scope)
+		// The author revokes the rating's link: the row keeps no link, and
+		// the rating does not make another one behind the author's back.
+		var shares struct {
+			Data []struct {
+				ID    string `json:"id"`
+				Token string `json:"token"`
+			} `json:"data"`
+		}
+		e.want(e.req(http.MethodGet, base+"/shares", nil, tok), http.StatusOK, &shares)
+		for _, sh := range shares.Data {
+			if sh.Token == entry.ShareToken {
+				e.want(e.req(http.MethodDelete, base+"/shares/"+sh.ID, nil, tok), http.StatusNoContent, nil)
+			}
+		}
+		require.Empty(t, publicRating("name=x").Data[0].ShareToken)
 		// The public rating lists the line with its one published run.
 		var rated struct {
 			Data []struct {

@@ -1244,10 +1244,12 @@ system release by language. Both narrow by `test`, `rank`, `period`
 holding the value, read from its result (`hardware_groups`), so a reader
 sees the processor, vCPU, GB and platform behind the number. A public entry
 also carries `share_token`, the run's public report (`/s/<token>`): the
-run's newest share while it is active, else a metrics share the server
-makes on the author's behalf, since publishing to the global rating is
-consent to show the numbers; a share the author revoked or let expire is
-not replaced, and the entry then has no link.
+run's own rating link (`shares.for_rating`, one per run), a metrics share
+the server makes on the author's behalf the first time, since publishing
+to the global rating is consent to show the numbers. The author's own
+links are never handed out: they were made for chosen readers, perhaps
+with configs. A rating link the author revoked or let expire is not
+replaced, and the entry then has no link.
 
 The declarations come from the pinned manifests. Every version of the line
 that recorded rows in the window is read as a release under the viewer's

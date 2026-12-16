@@ -3643,8 +3643,8 @@ func (q *Queries) UpdateSettings(ctx context.Context, arg UpdateSettingsParams) 
 	return i, err
 }
 
-const insertShareSQL = `INSERT INTO shares (id, tenant_id, token, target_kind, target_id, target_name, run_ids, scope, title, snapshot, captured_at, expires_at, created_by)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13);`
+const insertShareSQL = `INSERT INTO shares (id, tenant_id, token, target_kind, target_id, target_name, run_ids, scope, title, snapshot, captured_at, expires_at, created_by, for_rating)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14);`
 
 type InsertShareParams struct {
 	ID         uuid.UUID
@@ -3660,11 +3660,29 @@ type InsertShareParams struct {
 	CapturedAt time.Time
 	ExpiresAt  *time.Time
 	CreatedBy  *uuid.UUID
+	ForRating  bool
 }
 
 func (q *Queries) InsertShare(ctx context.Context, arg InsertShareParams) error {
-	_, err := q.db.Exec(ctx, insertShareSQL, arg.ID, arg.TenantID, arg.Token, arg.TargetKind, arg.TargetID, arg.TargetName, arg.RunIds, arg.Scope, arg.Title, arg.Snapshot, arg.CapturedAt, arg.ExpiresAt, arg.CreatedBy)
+	_, err := q.db.Exec(ctx, insertShareSQL, arg.ID, arg.TenantID, arg.Token, arg.TargetKind, arg.TargetID, arg.TargetName, arg.RunIds, arg.Scope, arg.Title, arg.Snapshot, arg.CapturedAt, arg.ExpiresAt, arg.CreatedBy, arg.ForRating)
 	return err
+}
+
+const ratingShareOfSQL = `-- The run's rating link, revoked or expired ones included: the author's
+-- revocation stands, the rating does not make another.
+SELECT token, expires_at, revoked_at FROM shares WHERE target_kind = 'run' AND target_id = $1 AND for_rating;`
+
+type RatingShareOfRow struct {
+	Token     string
+	ExpiresAt *time.Time
+	RevokedAt *time.Time
+}
+
+func (q *Queries) RatingShareOf(ctx context.Context, runID *uuid.UUID) (RatingShareOfRow, error) {
+	row := q.db.QueryRow(ctx, ratingShareOfSQL, runID)
+	var i RatingShareOfRow
+	err := row.Scan(&i.Token, &i.ExpiresAt, &i.RevokedAt)
+	return i, err
 }
 
 const sharesOfTargetSQL = `SELECT id, title FROM shares WHERE target_kind = $1 AND target_id = $2 AND revoked_at IS NULL ORDER BY created_at DESC;`

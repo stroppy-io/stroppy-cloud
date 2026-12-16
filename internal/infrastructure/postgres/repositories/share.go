@@ -33,6 +33,7 @@ func (r *ShareRepo) Insert(ctx context.Context, s share.Share) error {
 	err := r.q.InsertShare(ctx, db.InsertShareParams{
 		ID: s.ID, TenantID: s.TenantID, Token: s.Token, TargetKind: string(s.Kind), TargetID: s.TargetID, TargetName: s.TargetName, RunIds: ids,
 		Scope: string(s.Scope), Title: s.Title, Snapshot: snap, CapturedAt: s.CapturedAt, ExpiresAt: s.ExpiresAt, CreatedBy: s.CreatedBy,
+		ForRating: s.ForRating,
 	})
 	if err != nil {
 		return infraf("share: insert: %v", err)
@@ -94,6 +95,19 @@ func (r *ShareRepo) OfTarget(ctx context.Context, kind string, id uuid.UUID) ([]
 		out = append(out, run.Ref{ID: row.ID, Name: row.Title})
 	}
 	return out, nil
+}
+
+func (r *ShareRepo) RatingShareOf(ctx context.Context, runID uuid.UUID) (share.Share, bool, error) {
+	row, err := r.q.RatingShareOf(ctx, &runID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return share.Share{}, false, nil
+	}
+
+	if err != nil {
+		return share.Share{}, false, infraf("share: rating link: %v", err)
+	}
+
+	return share.Share{Token: row.Token, ExpiresAt: row.ExpiresAt, RevokedAt: row.RevokedAt, ForRating: true}, true, nil
 }
 
 func (r *ShareRepo) Update(ctx context.Context, id uuid.UUID, p share.Patch, expiresAt *time.Time) error {

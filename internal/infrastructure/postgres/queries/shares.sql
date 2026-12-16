@@ -1,6 +1,11 @@
 -- name: InsertShare :exec
-INSERT INTO shares (id, tenant_id, token, target_kind, target_id, target_name, run_ids, scope, title, snapshot, captured_at, expires_at, created_by)
-VALUES (@id, @tenant_id, @token, @target_kind, @target_id, @target_name, @run_ids, @scope, @title, @snapshot, @captured_at, @expires_at, @created_by);
+INSERT INTO shares (id, tenant_id, token, target_kind, target_id, target_name, run_ids, scope, title, snapshot, captured_at, expires_at, created_by, for_rating)
+VALUES (@id, @tenant_id, @token, @target_kind, @target_id, @target_name, @run_ids, @scope, @title, @snapshot, @captured_at, @expires_at, @created_by, @for_rating);
+
+-- name: RatingShareOf :one
+-- The run's rating link, revoked or expired ones included: the author's
+-- revocation stands, the rating does not make another.
+SELECT token, expires_at, revoked_at FROM shares WHERE target_kind = 'run' AND target_id = @run_id AND for_rating;
 
 -- name: ShareByID :one
 SELECT id, tenant_id, token, target_kind, target_id, target_name, run_ids, scope, title, snapshot, captured_at, expires_at, revoked_at, view_count, created_by, created_at, updated_at
