@@ -60,6 +60,10 @@ minio-image: ## Build MinIO from its release tag and push it to our registry (lo
 	docker build --platform linux/amd64 --build-arg RELEASE=$(MINIO_RELEASE) -t registry.stroppy.io/stroppy-io/minio:$(MINIO_RELEASE) deployments/minio
 	docker push registry.stroppy.io/stroppy-io/minio:$(MINIO_RELEASE)
 
+impala-hms-image: ## Build Impala's Hive metastore with the S3A jars and push it to our registry (login as stroppy-push first)
+	docker build --platform linux/amd64 -t registry.stroppy.io/stroppy-io/impala-hms:4.5.3 deployments/impala-hms
+	docker push registry.stroppy.io/stroppy-io/impala-hms:4.5.3
+
 build-pipelines: ## Build the graphene pipeline binaries (linux/amd64, shipped in the server image)
 	@mkdir -p bin
 	cd pipelines && GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -o ../bin/stroppy-provider-verify ./cmd/provider-verify/
