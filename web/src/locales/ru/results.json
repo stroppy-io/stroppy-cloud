@@ -16,7 +16,8 @@
       "latest": "Последний"
     },
     "guide": "Выберите пакет для сравнения прогонов с одинаковой нагрузкой. В каждой группе свой рейтинг.",
-    "noPacks": "В этой области нет доступных пакетов."
+    "noPacks": "В этой области нет доступных пакетов.",
+    "anyOrigin": "Любое железо"
   },
   "rating": {
     "title": "Рейтинг",
@@ -45,7 +46,13 @@
       "run": "Запуск",
       "hardware": "Железо"
     },
-    "anonymous": "Тенант скрыт"
+    "anonymous": "Тенант скрыт",
+    "machine_one": "{{model}}, {{vcpu}} vCPU, {{ram}} ГБ, {{platform}}",
+    "machine_few": "{{count}} × {{model}}, {{vcpu}} vCPU, {{ram}} ГБ, {{platform}}",
+    "machine_many": "{{count}} × {{model}}, {{vcpu}} vCPU, {{ram}} ГБ, {{platform}}",
+    "machine_other": "{{count}} × {{model}}, {{vcpu}} vCPU, {{ram}} ГБ, {{platform}}",
+    "unknownCpu": "процессор не сообщён",
+    "class": "Класс {{class}}"
   },
   "shares": {
     "title": "Публикации",

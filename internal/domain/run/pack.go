@@ -107,7 +107,7 @@ type PackStands interface {
 
 // PackResultRecorder persists rows before projection closes the run.
 type PackResultRecorder interface {
-	Record(ctx context.Context, row *Run, output spec.PackResult) error
+	Record(ctx context.Context, row *Run, output *spec.PackResult) error
 }
 
 // PackAdmission owns the additional operations the common run lifecycle uses
@@ -635,7 +635,7 @@ func (p *PackAdmission) submit(ctx context.Context, g Graphene, row *Run) error 
 		})
 }
 
-func (p *PackAdmission) finish(ctx, sctx context.Context, row *Run, result spec.PackResult) error {
+func (p *PackAdmission) finish(ctx, sctx context.Context, row *Run, result *spec.PackResult) error {
 	var input spec.PackRun
 	if err := json.Unmarshal(row.RunSpec, &input); err != nil {
 		return fmt.Errorf("stored pack input: %w", err)

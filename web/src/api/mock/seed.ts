@@ -283,7 +283,11 @@ export function packOf(name: string): PackFixture {
 }
 
 export function testOf(testAddress: string): { pack: PackFixture; test: TestFixture } {
-  const [line = '', key = ''] = testAddress.split('/').slice(-2)
+  // Both `owner/name@version/key` (a pinned release) and
+  // `owner/name@vN/version/key` (a line) name the package before its `@`.
+  const parts = testAddress.split('/')
+  const key = parts.at(-1) ?? ''
+  const line = (parts.find((part) => part.includes('@')) ?? parts.at(-2) ?? '').split('@')[0]
   const pack = PACKS.find((p) => p.name === line)
   const test = pack?.tests.find((t) => t.key === key)
   if (!pack || !test) throw new Error(`mock: unknown test ${testAddress}`)

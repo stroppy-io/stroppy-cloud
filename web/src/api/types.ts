@@ -68,6 +68,7 @@ export type Comparison = Schemas['Comparison']
 
 export type Schedule = Schemas['Schedule']
 export type PackRatingEntry = Schemas['PackRatingEntry']
+export type PackHardwareGroup = Schemas['PackHardwareGroup']
 export type PublicRatedPack = Schemas['PublicRatedPack']
 export type Share = Schemas['Share']
 export type SharedRun = Schemas['SharedRun']

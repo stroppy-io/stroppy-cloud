@@ -16,7 +16,8 @@
       "latest": "Latest"
     },
     "guide": "Choose a package to compare runs of the same workload. Each group has its own ranking.",
-    "noPacks": "No packages available in this scope."
+    "noPacks": "No packages available in this scope.",
+    "anyOrigin": "Any hardware"
   },
   "rating": {
     "title": "Rating",
@@ -41,7 +42,11 @@
       "run": "Run",
       "hardware": "Hardware"
     },
-    "anonymous": "Tenant hidden"
+    "anonymous": "Tenant hidden",
+    "machine_one": "{{model}}, {{vcpu}} vCPU, {{ram}} GB, {{platform}}",
+    "machine_other": "{{count}} × {{model}}, {{vcpu}} vCPU, {{ram}} GB, {{platform}}",
+    "unknownCpu": "processor not reported",
+    "class": "Class {{class}}"
   },
   "shares": {
     "title": "Shares",

@@ -57,8 +57,9 @@ function entryOf(
     rank: 0,
     table_id: `${rr.run.pack?.test ?? ''}|${rank.key}`,
     partition: {},
-    pack: rr.run.pack?.test ?? '',
-    test: rr.run.pack?.test ?? '',
+    // As the server: the pinned release and the test's key inside it.
+    pack: (rr.run.pack?.test ?? '').split('/').slice(0, -1).join('/'),
+    test: test.key,
     key: rank.key,
     measure: rank.measure,
     aggregate: 'best',
@@ -70,8 +71,26 @@ function entryOf(
     last_run_at: rr.run.finished_at ?? rr.run.created_at,
     run_id: rr.run.id,
     run_at: rr.run.finished_at ?? rr.run.created_at,
-    class: 'standard-v3',
+    class: 'm',
     origin: 'provisioned',
+    machines: [
+      {
+        count: 1,
+        model: 'Intel Xeon Processor (Icelake)',
+        vcpu: 8,
+        ram_gb: 32,
+        platform: 'standard-v3',
+      },
+      {
+        count: 1,
+        model: 'Intel Xeon Processor (Icelake)',
+        vcpu: 8,
+        ram_gb: 16,
+        platform: 'standard-v3',
+      },
+    ],
+    // The run's newest share opens as its public report, as the server does.
+    share_token: scope === 'public' ? ratingShare(rr).token : undefined,
     provider: rr.tenant.providers.find((p) => p.id === rr.run.snapshot.provider_profile.id)?.name,
     labels: {},
     compare,
@@ -82,6 +101,30 @@ function entryOf(
           ? (rr.tenant.tenant.public_name ?? rr.tenant.tenant.name)
           : undefined,
   }
+}
+
+// The public report a global row opens, as the server makes it: the run's
+// share, else a metrics share created on the author's behalf.
+function ratingShare(rr: RatingRun): Share {
+  const found = rr.tenant.shares.find(
+    (sh) => sh.target.kind === 'run' && sh.target.id === rr.run.id
+  )
+  if (found) return found
+  const now = new Date().toISOString()
+  const created: Share = {
+    id: `share-rating-${rr.run.id}`,
+    token: `shr_rating_${rr.run.id}`,
+    url: `/s/shr_rating_${rr.run.id}`,
+    target: { kind: 'run', id: rr.run.id, name: rr.run.name },
+    scope: 'metrics',
+    title: rr.run.name,
+    active: true,
+    expires_at: null,
+    captured_at: now,
+    created_at: now,
+  }
+  rr.tenant.shares.push(created)
+  return created
 }
 
 function ratingPage(

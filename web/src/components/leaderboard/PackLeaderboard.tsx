@@ -128,6 +128,7 @@ export function PackLeaderboard({
               { label: t('results.packRating.provisioned'), value: 'provisioned' },
             ]}
             value={search.origin ?? null}
+            placeholder={t('results.packRating.anyOrigin')}
             isClearable
             onChange={(option) => onSearchChange({ origin: option?.value })}
           />

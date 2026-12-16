@@ -63,6 +63,12 @@ type ratingEntry struct {
 	Labels     map[string]string `json:"labels"`
 	Compare    map[string]string `json:"compare"`
 	TenantName string            `json:"tenant_name"`
+	ShareToken string            `json:"share_token"`
+	Machines   []struct {
+		Count    int    `json:"count"`
+		VCPU     int    `json:"vcpu"`
+		Platform string `json:"platform"`
+	} `json:"machines"`
 }
 
 type ratingPage struct {
@@ -167,6 +173,11 @@ func TestIntegrationPackRating(t *testing.T) {
 		require.Equal(t, map[string]string{"warehouses": "2"}, top.Compare)
 		require.Equal(t, map[string]string{}, top.Labels)
 		require.Empty(t, top.TenantName)
+		require.Empty(t, top.ShareToken, "the tenant rating links into the tenant, not to a public report")
+		// The machines of the run holding the value, as people read them.
+		require.NotEmpty(t, top.Machines)
+		require.Positive(t, top.Machines[0].Count)
+		require.Positive(t, top.Machines[0].VCPU)
 
 		other := page.Data[1]
 		require.Equal(t, 1, other.Rank)
@@ -213,6 +224,18 @@ func TestIntegrationPackRating(t *testing.T) {
 		require.Equal(t, shown, entry.RunID)
 		require.Equal(t, ten.Name, entry.TenantName)
 		require.Equal(t, "provisioned", entry.Origin)
+		// A published run opens its public report: the run's numbers and
+		// how it was set up, shared on the author's behalf.
+		require.NotEmpty(t, entry.ShareToken)
+		require.Equal(t, entry.ShareToken, publicRating("name=x").Data[0].ShareToken)
+		var report struct {
+			Scope string `json:"scope"`
+			Run   struct {
+				ID string `json:"id"`
+			} `json:"run"`
+		}
+		e.want(e.req(http.MethodGet, "/api/v1/public/share/"+entry.ShareToken, nil, ""), http.StatusOK, &report)
+		require.Equal(t, "metrics", report.Scope)
 		// The public rating lists the line with its one published run.
 		var rated struct {
 			Data []struct {

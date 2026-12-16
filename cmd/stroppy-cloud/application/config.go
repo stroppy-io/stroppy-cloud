@@ -180,10 +180,11 @@ type CalibrationConfig struct {
 	Image string `json:"image" schemapb:"default=docker.stroppy.io/stroppy-io/calib:1"`
 	// Version names the method: a change of image or durations is a new one.
 	Version string `json:"version" schemapb:"default=1"`
-	// ReferenceST is the single-thread score of one vCPU of the reference
-	// platform (Yandex standard-v3, events per second) under this version;
-	// zero: no index is counted, the measurements are still recorded.
-	ReferenceST float64 `json:"reference_st" schemapb:"default=0;gte=0"`
+	// ReferenceVCPU is what one vCPU of the reference platform (Yandex
+	// standard-v3) scores with every thread busy (cpu_mt / vCPU, events per
+	// second) under this version; zero: no index is counted, the
+	// measurements are still recorded.
+	ReferenceVCPU float64 `json:"reference_vcpu" schemapb:"default=0;gte=0"`
 	// StealThreshold is the steal p95 (percent) past which a run is noisy.
 	StealThreshold float64 `json:"steal_threshold" schemapb:"default=5;gte=0"`
 	// IntervalMS is how often the steal is read while the test runs.

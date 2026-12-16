@@ -119,7 +119,7 @@ func (s *Service) start(ctx context.Context, row *Run) (Run, error) {
 	err := s.pack.submit(scoped, s.graphene, row)
 	if errors.Is(err, ErrStartRejected) {
 		if row.Snapshot.Pack != nil {
-			if cleanupErr := s.pack.finish(ctx, scoped, row, pipelinespec.PackResult{}); cleanupErr != nil {
+			if cleanupErr := s.pack.finish(ctx, scoped, row, &pipelinespec.PackResult{}); cleanupErr != nil {
 				return Run{}, cleanupErr
 			}
 		}

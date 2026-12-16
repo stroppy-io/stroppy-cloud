@@ -4815,6 +4815,7 @@ type PackRatingRowsRow struct {
 	FinishedAt *time.Time
 	Inputs     json.RawMessage
 	TenantName string
+	Machines   json.RawMessage
 }
 
 func (q *Queries) PackRatingRows(ctx context.Context, arg PackRatingRowsParams) ([]PackRatingRowsRow, error) {
@@ -4845,7 +4846,7 @@ func (q *Queries) PackRatingRows(ctx context.Context, arg PackRatingRowsParams) 
 		args = append(args, arg.Origin)
 		positions[6] = len(args)
 	}
-	b.WriteString(fmt.Sprintf("-- The recorded rows of one rank declaration over the same scope, with the\n-- launch inputs (compare_by) and the tenant of each run.\nSELECT rr.pack, rr.test, rr.measure, rr.unit, rr.better, rr.value, rr.labels, rr.class, rr.hardware, rr.origin, rr.provider, rr.region,\n       rr.run_id, rr.recorded_at, r.finished_at, r.run_spec->'inputs' AS inputs, t.name AS tenant_name\nFROM run_results rr\nJOIN runs r ON r.id = rr.run_id\nJOIN tenants t ON t.id = r.tenant_id\nWHERE rr.pack = ANY($%d::text[]) AND rr.test = $%d AND rr.measure = $%d\n  AND r.deleted_at IS NULL AND r.status = 'completed'\n  AND (($%d::text <> '' AND r.tenant_id::text = $%d::text AND r.rating_tenant) OR ($%d::text = '' AND r.rating_global))\n  AND rr.recorded_at >= $%d::timestamptz\n  AND ($%d::text = '' OR rr.origin = $%d)\nORDER BY rr.pack, rr.recorded_at, rr.run_id;", positions[1], positions[2], positions[3], positions[4], positions[4], positions[4], positions[5], positions[6], positions[6]))
+	b.WriteString(fmt.Sprintf("-- The recorded rows of one rank declaration over the same scope, with the\n-- launch inputs (compare_by) and the tenant of each run.\nSELECT rr.pack, rr.test, rr.measure, rr.unit, rr.better, rr.value, rr.labels, rr.class, rr.hardware, rr.origin, rr.provider, rr.region,\n       rr.run_id, rr.recorded_at, r.finished_at, r.run_spec->'inputs' AS inputs, t.name AS tenant_name,\n       r.result->'hardware_groups' AS machines\nFROM run_results rr\nJOIN runs r ON r.id = rr.run_id\nJOIN tenants t ON t.id = r.tenant_id\nWHERE rr.pack = ANY($%d::text[]) AND rr.test = $%d AND rr.measure = $%d\n  AND r.deleted_at IS NULL AND r.status = 'completed'\n  AND (($%d::text <> '' AND r.tenant_id::text = $%d::text AND r.rating_tenant) OR ($%d::text = '' AND r.rating_global))\n  AND rr.recorded_at >= $%d::timestamptz\n  AND ($%d::text = '' OR rr.origin = $%d)\nORDER BY rr.pack, rr.recorded_at, rr.run_id;", positions[1], positions[2], positions[3], positions[4], positions[4], positions[4], positions[5], positions[6], positions[6]))
 	rows, err := q.db.Query(ctx, b.String(), args...)
 	if err != nil {
 		return nil, err
@@ -4854,7 +4855,7 @@ func (q *Queries) PackRatingRows(ctx context.Context, arg PackRatingRowsParams) 
 	var items []PackRatingRowsRow
 	for rows.Next() {
 		var i PackRatingRowsRow
-		if err := rows.Scan(&i.Pack, &i.Test, &i.Measure, &i.Unit, &i.Better, &i.Value, &i.Labels, &i.Class, &i.Hardware, &i.Origin, &i.Provider, &i.Region, &i.RunID, &i.RecordedAt, &i.FinishedAt, &i.Inputs, &i.TenantName); err != nil {
+		if err := rows.Scan(&i.Pack, &i.Test, &i.Measure, &i.Unit, &i.Better, &i.Value, &i.Labels, &i.Class, &i.Hardware, &i.Origin, &i.Provider, &i.Region, &i.RunID, &i.RecordedAt, &i.FinishedAt, &i.Inputs, &i.TenantName, &i.Machines); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

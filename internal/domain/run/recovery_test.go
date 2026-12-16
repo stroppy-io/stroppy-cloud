@@ -159,7 +159,7 @@ func (g *recoveryGraphene) DeleteSecret(context.Context, string) error {
 	g.secrets++
 	return g.secretErr
 }
-func (g *recoveryGraphene) Record(context.Context, *Run, spec.PackResult) error { return nil }
+func (g *recoveryGraphene) Record(context.Context, *Run, *spec.PackResult) error { return nil }
 
 func (g *recoveryGraphene) StartPackRun(ctx context.Context, id, image string, params any, labels map[string]string) error {
 	return g.StartRun(ctx, id, image, params, labels)

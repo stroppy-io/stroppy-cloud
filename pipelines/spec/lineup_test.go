@@ -50,14 +50,31 @@ func TestDefaultLineup(t *testing.T) {
 	require.ErrorIs(t, err, ErrLineup)
 }
 
-// A machine's index places it on the ladder: the greatest step it reaches,
-// and the first step below every step.
+// A machine's index places it on the nearest ladder step on the step's own
+// scale (each step doubles): equal machines measured a few percent apart
+// stay on one step, the border between two steps is their geometric mean.
 func TestNearestClass(t *testing.T) {
 	t.Parallel()
 
 	lineup := DefaultLineup()
-	for index, want := range map[int]string{0: "xs", 199: "xs", 200: "xs", 201: "xs", 400: "s", 3199: "l", 3200: "xl", 12800: "3xl", 99999: "3xl"} {
+	for index, want := range map[int]string{
+		0: "xs", 1: "xs", 200: "xs", 282: "xs", 283: "s", 400: "s",
+		// The reference machine of 8 vCPU (m) measured at prod's p10 and p90.
+		784: "m", 800: "m", 872: "m", 1131: "m", 1132: "l",
+		3199: "xl", 12800: "3xl", 99999: "3xl",
+	} {
 		require.Equal(t, want, lineup.NearestClass(index), "index %d", index)
+	}
+}
+
+// The reference platform measured on prod (standard-v3, version 1): with
+// the busy-vCPU score as the reference, its 8-vCPU machines sit on m.
+func TestReferenceMachineIndexesItsSize(t *testing.T) {
+	t.Parallel()
+
+	for _, cpuMT := range []float64{9238.7, 9421.9, 10265.3} { // 8 vCPU at p10, median, p90
+		calib := Calib{CPUMT: cpuMT}.WithIndex(DefaultLineup(), 1178)
+		require.Equal(t, "m", calib.EffectiveClass, "cpu_mt %v, index %d", cpuMT, calib.Index)
 	}
 }
 

@@ -130,7 +130,7 @@ func newFixture(t *testing.T) bundle {
 		},
 		Machines:    spec.MachineDefaults{Image: "ubuntu-2404-lts", DiskType: "network-ssd", Zone: "ru-central1-d"},
 		Lineup:      spec.DefaultLineup(),
-		Calibration: spec.Calibration{Image: "docker.stroppy.io/stroppy-io/calib:1", Version: "1", ReferenceST: 1500, IntervalMS: 30_000},
+		Calibration: spec.Calibration{Image: "docker.stroppy.io/stroppy-io/calib:1", Version: "1", ReferenceVCPU: 1500, IntervalMS: 30_000},
 	}
 	svc := NewService(&cfg, &fakeRegistry{release: release}, &fakeProfiles{listed: []provider.Profile{profile}}, secrets, tokens, scopeCtx)
 	scope := Scope{ID: uuid.New(), Slug: "acme", Namespace: "ns-acme"}

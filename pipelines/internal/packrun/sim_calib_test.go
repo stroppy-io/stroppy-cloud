@@ -28,7 +28,7 @@ func TestSimulatedPackRunCalibration(t *testing.T) {
 			opts: func() packruntest.Options {
 				return packruntest.Options{
 					Calib: func(string) (activities.Calib, bool) {
-						return activities.Calib{CPUST: referenceST, CPUMT: referenceST * 8, MemGBps: 20, DiskIOPS: 10000, DiskMBps: 500}, true
+						return activities.Calib{CPUST: referenceVCPU, CPUMT: referenceVCPU * 8, MemGBps: 20, DiskIOPS: 10000, DiskMBps: 500}, true
 					},
 					// The identity the run's agent answers for its machine, and
 					// for that machine only.
@@ -57,7 +57,7 @@ func TestSimulatedPackRunCalibration(t *testing.T) {
 				require.NotNil(t, machine.Calib)
 				require.Equal(t, "1", machine.Calib.Version)
 				require.False(t, machine.Calib.Cached)
-				require.InDelta(t, referenceST*8, machine.Calib.CPUMT, 1e-9)
+				require.InDelta(t, referenceVCPU*8, machine.Calib.CPUMT, 1e-9)
 				require.Equal(t, 800, machine.Calib.Index)
 				require.Equal(t, "m", machine.Calib.EffectiveClass)
 				require.Equal(t, "m", result.Class)
@@ -68,6 +68,7 @@ func TestSimulatedPackRunCalibration(t *testing.T) {
 					VCPU: 8, RAMGB: 32, Kernel: "6.8.0", SystemVendor: "Yandex Cloud", Virtualized: true,
 				}, machine.Facts)
 				require.Equal(t, "1xAMD EPYC 7371|AuthenticAMD|1/8/1|1|8c32g|:standard-v3", result.Hardware)
+				require.Equal(t, []spec.HardwareGroup{{Count: 1, Model: "AMD EPYC 7371", VCPU: 8, RAMGB: 32, Platform: "standard-v3"}}, result.HardwareGroups)
 				require.True(t, s.hasEvent(MachineMeasured))
 				require.True(t, s.hasEvent(PlatformCalibrate))
 			},
@@ -76,7 +77,7 @@ func TestSimulatedPackRunCalibration(t *testing.T) {
 			name: "a machine the stand already measured is not measured again",
 			opts: stockCalib(1),
 			input: func(in *spec.PackRun) {
-				in.Calibs = map[string]spec.Calib{"db-1": {Version: "1", CPUST: referenceST, CPUMT: referenceST * 32, Index: 3200, EffectiveClass: "xl"}}
+				in.Calibs = map[string]spec.Calib{"db-1": {Version: "1", CPUST: referenceVCPU, CPUMT: referenceVCPU * 32, Index: 3200, EffectiveClass: "xl"}}
 			},
 			check: func(t *testing.T, s *sim, result spec.PackResult) {
 				t.Helper()
@@ -182,7 +183,7 @@ func TestSimulatedPackRunCalibration(t *testing.T) {
 func stockCalib(cpuMT float64) func() packruntest.Options {
 	return func() packruntest.Options {
 		return packruntest.Options{Calib: func(string) (activities.Calib, bool) {
-			return activities.Calib{CPUST: referenceST, CPUMT: cpuMT, MemGBps: 20, DiskIOPS: 10000, DiskMBps: 500}, true
+			return activities.Calib{CPUST: referenceVCPU, CPUMT: cpuMT, MemGBps: 20, DiskIOPS: 10000, DiskMBps: 500}, true
 		}}
 	}
 }

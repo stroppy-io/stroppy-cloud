@@ -118,7 +118,7 @@ func (r *run) measure(ctx pipeline.Context, machine *bind.Machine) {
 		Version: r.in.Calibration.Version, CPUST: measured.CPUST, CPUMT: measured.CPUMT, MemGBps: measured.MemGBps,
 		DiskIOPS: measured.DiskIOPS, DiskMBps: measured.DiskMBps, StealPct: steal, MeasuredAt: workflow.Now(ctx.Context),
 	}
-	calib = calib.WithIndex(r.in.Lineup, r.in.Calibration.ReferenceST)
+	calib = calib.WithIndex(r.in.Lineup, r.in.Calibration.ReferenceVCPU)
 	report.Calib = &calib
 
 	events.Emit(ctx, MachineMeasured, events.Payload{

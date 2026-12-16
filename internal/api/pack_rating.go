@@ -40,7 +40,7 @@ func (h *Handler) ListPackRating(ctx context.Context, params oas.ListPackRatingP
 		return nil, err
 	}
 
-	return h.packRating(query.Offset, limit, false, func() (packrating.Page, error) {
+	return h.packRating(ctx, query.Offset, limit, false, func() (packrating.Page, error) {
 		return h.deps.PackRating.Tenant(ctx, tenant.ID, query)
 	})
 }
@@ -59,7 +59,7 @@ func (h *Handler) ListPublicPackRating(ctx context.Context, params oas.ListPubli
 		return nil, err
 	}
 
-	return h.packRating(query.Offset, limit, true, func() (packrating.Page, error) {
+	return h.packRating(ctx, query.Offset, limit, true, func() (packrating.Page, error) {
 		return h.deps.PackRating.Public(ctx, query)
 	})
 }
@@ -114,7 +114,7 @@ func (h *Handler) GetPublicPackTexts(ctx context.Context, params oas.GetPublicPa
 	return out, nil
 }
 
-func (h *Handler) packRating(offset, limit int, public bool, load func() (packrating.Page, error),
+func (h *Handler) packRating(ctx context.Context, offset, limit int, public bool, load func() (packrating.Page, error),
 ) (*oas.PackRatingPage, error,
 ) {
 	if h.deps.PackRating == nil {
@@ -130,7 +130,15 @@ func (h *Handler) packRating(offset, limit int, public bool, load func() (packra
 
 	out := &oas.PackRatingPage{Data: make([]oas.PackRatingEntry, 0, len(entries)), Meta: meta}
 	for i := range entries {
-		out.Data = append(out.Data, packRatingEntryOf(&entries[i], public))
+		entry := packRatingEntryOf(&entries[i], public)
+		// A global row opens the run's public report.
+		if public && h.deps.Shares != nil {
+			if token, ok := h.deps.Shares.RatingTokenOf(ctx, entries[i].RunID); ok {
+				entry.ShareToken = oas.NewOptString(token)
+			}
+		}
+
+		out.Data = append(out.Data, entry)
 	}
 
 	return out, nil
@@ -162,6 +170,13 @@ func packRatingEntryOf(entry *packrating.Entry, public bool) oas.PackRatingEntry
 
 	if public {
 		out.TenantName = oas.NewOptString(entry.TenantName)
+	}
+
+	for _, group := range entry.Machines {
+		out.Machines = append(out.Machines, oas.PackHardwareGroup{
+			Count: group.Count, Model: oas.NewOptString(group.Model), Vcpu: group.VCPU, RAMGB: group.RAMGB,
+			Platform: group.Platform, Disks: group.Disks,
+		})
 	}
 
 	return out

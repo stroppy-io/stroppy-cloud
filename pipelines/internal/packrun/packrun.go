@@ -123,7 +123,7 @@ func Run(ctx pipeline.Context, input *spec.PackRun) (spec.PackResult, error) {
 	}
 
 	if err := input.Validate(); err != nil {
-		return failed(spec.PackResult{Test: input.Test}, platform(spec.FailRefused, err, "", nil))
+		return failed(&spec.PackResult{Test: input.Test}, platform(spec.FailRefused, err, "", nil))
 	}
 
 	state := newRun(ctx, input)
@@ -136,7 +136,7 @@ func Run(ctx pipeline.Context, input *spec.PackRun) (spec.PackResult, error) {
 		state.handOver()
 	}
 
-	return failed(result, err)
+	return failed(&result, err)
 }
 
 // cancellation is the run's own cancellation as an error to return, or nil
@@ -159,19 +159,19 @@ func (r *run) cancellation(err error) error {
 // failure repeated in the partial result (the SDK carries the result in the
 // failure's details, the only thing Temporal keeps of a failed workflow);
 // a cancellation is returned raw, so the run ends canceled, not failed.
-func failed(result spec.PackResult, err error) (spec.PackResult, error) {
+func failed(result *spec.PackResult, err error) (spec.PackResult, error) {
 	if err == nil {
-		return result, nil
+		return *result, nil
 	}
 
 	var typed *FailureError
 	if errors.As(err, &typed) {
 		result.Failure = typed.Failure
 
-		return result, typed
+		return *result, typed
 	}
 
-	return result, err
+	return *result, err
 }
 
 // execute runs the phases under the run's bound: past the run timeout the
@@ -319,12 +319,12 @@ func (r *run) result() spec.PackResult {
 	result.Test = r.in.Test
 	result.Refusal = r.refusal
 	result.Dirty = r.dirty
-	result.Dirty = r.dirty
 
 	if r.bound != nil {
 		machines := r.machineReports()
 		result.Machines, result.Links, result.Noise = machines, r.links, r.noise()
 		result.Hardware = spec.HardwareKey(machines, r.isLoaded)
+		result.HardwareGroups = spec.HardwareGroups(machines, r.isLoaded)
 		result.Class = spec.EffectiveClass(machines, r.isLoaded)
 	}
 

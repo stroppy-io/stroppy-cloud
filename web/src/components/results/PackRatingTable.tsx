@@ -1,5 +1,6 @@
-import type { PackRatingEntry } from '@api/types'
+import type { PackHardwareGroup, PackRatingEntry } from '@api/types'
 import { CompareSelectionButton } from '@components/CompareSelectionButton'
+import type { CellLink } from '@components/DataTable/cells'
 import { col } from '@components/DataTable/columns'
 import { DataTable, type DataTableColumn } from '@components/DataTable/DataTable'
 import { Badge, Stack, Text } from '@grafana/ui'
@@ -50,6 +51,8 @@ export function PackRatingTable({
             : {
                 title: row.tenant_name ?? t('results.rating.anonymous'),
                 subtitle: row.pack,
+                // The public report of the run holding the value, when its author keeps it shared.
+                link: reportLink(row.share_token),
               },
       }),
       col.custom<PackRatingEntry>({
@@ -64,12 +67,27 @@ export function PackRatingTable({
         id: 'origin',
         header: t('results.rating.columns.hardware'),
         value: (row) => row.origin,
-        cell: (row) =>
-          row.origin === 'brought' ? (
-            <Badge color="orange" text={t('results.packRating.brought')} />
-          ) : (
-            row.class || '—'
-          ),
+        cell: (row) => (
+          <Stack direction="column" gap={0}>
+            {row.origin === 'brought' ? (
+              <Badge color="orange" text={t('results.packRating.brought')} />
+            ) : (
+              row.class && <Text>{t('results.rating.class', { class: row.class })}</Text>
+            )}
+            {(row.machines ?? []).map((group) => (
+              <Text key={machineKey(group)} variant="bodySmall" color="secondary">
+                {t('results.rating.machine', {
+                  count: group.count,
+                  model: group.model || t('results.rating.unknownCpu'),
+                  vcpu: group.vcpu,
+                  ram: group.ram_gb,
+                  platform: group.platform,
+                })}
+              </Text>
+            ))}
+            {row.origin !== 'brought' && !row.class && !row.machines?.length && '—'}
+          </Stack>
+        ),
       }),
       col.custom<PackRatingEntry>({
         id: 'count',
@@ -115,4 +133,21 @@ export function PackRatingTable({
       />
     </section>
   )
+}
+
+// A group of equal machines is one line: its identity is its key.
+function machineKey(group: PackHardwareGroup) {
+  return [
+    group.count,
+    group.model,
+    group.vcpu,
+    group.ram_gb,
+    group.platform,
+    ...(group.disks ?? []),
+  ].join('|')
+}
+
+// The public report a global row opens; none when the run is not shared.
+function reportLink(token: string | undefined): CellLink | undefined {
+  return token ? { to: '/s/$token', params: { token } } : undefined
 }

@@ -288,7 +288,7 @@ func (p *Projector) follow(ctx context.Context, l Live) {
 			p.log.Error("projector: submission conflict", xlog.String("run", r.ID.String()), xlog.Error("error", err))
 		case err != nil:
 			if errors.Is(err, ErrStartRejected) {
-				if cleanupErr := p.pack.finish(ctx, sctx, &r, spec.PackResult{}); cleanupErr != nil {
+				if cleanupErr := p.pack.finish(ctx, sctx, &r, &spec.PackResult{}); cleanupErr != nil {
 					p.log.Warn("projector: pack submission cleanup", xlog.Error("error", cleanupErr))
 
 					return
@@ -520,7 +520,7 @@ func (p *Projector) requeue(ctx, sctx context.Context, refused *Run, status Stat
 	}
 
 	// The execution is over for the platform whatever comes next.
-	if err := p.pack.finish(ctx, sctx, refused, result); err != nil {
+	if err := p.pack.finish(ctx, sctx, refused, &result); err != nil {
 		p.log.Warn("projector: quota refusal cleanup", xlog.String("run", refused.ID.String()), xlog.Error("error", err))
 
 		return true
@@ -617,7 +617,7 @@ func (p *Projector) abandonCancel(ctx, sctx context.Context, row *Run) {
 	}
 
 	if row.Snapshot.Pack != nil {
-		if err := p.pack.finish(ctx, sctx, row, spec.PackResult{}); err != nil {
+		if err := p.pack.finish(ctx, sctx, row, &spec.PackResult{}); err != nil {
 			p.log.Warn("projector: cancel nobody answered, pack finish",
 				xlog.String("run", row.ID.String()), xlog.Error("error", err))
 		}
@@ -642,7 +642,7 @@ func (p *Projector) finishPack(ctx, sctx context.Context, row *Run, status Statu
 			return fmt.Errorf("decode pack result: %w", err)
 		}
 
-		if err := p.pack.results.Record(ctx, row, result); err != nil {
+		if err := p.pack.results.Record(ctx, row, &result); err != nil {
 			return err
 		}
 
@@ -656,5 +656,5 @@ func (p *Projector) finishPack(ctx, sctx context.Context, row *Run, status Statu
 		}
 	}
 
-	return p.pack.finish(ctx, sctx, row, result)
+	return p.pack.finish(ctx, sctx, row, &result)
 }

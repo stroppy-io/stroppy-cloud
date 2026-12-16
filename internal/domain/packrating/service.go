@@ -25,6 +25,7 @@ import (
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/packages"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/abi"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/version"
+	"github.com/stroppy-io/stroppy-cloud/pipelines/spec"
 )
 
 // SystemOwner is the owner whose packages the global rating covers: the
@@ -91,6 +92,8 @@ type Entry struct {
 	Compare    map[string]string
 	Partition  map[string]string
 	TenantName string // the tenant's public name; global rating only
+	// Machines are the loaded machines of the run holding the value.
+	Machines []spec.HardwareGroup
 }
 
 // Page is one page of entries.
@@ -133,6 +136,9 @@ type Row struct {
 	FinishedAt time.Time
 	TenantName string
 	Inputs     map[string]any // the launch inputs the run stored
+	// Machines are the run's loaded machines as people read them; none for
+	// a run that did not report them.
+	Machines []spec.HardwareGroup
 }
 
 // Filter is one rank declaration's rows.
@@ -553,7 +559,7 @@ func (d *declaration) entry(key tableKey, rows []*Row) Entry {
 		LastRunAt: agg.lastRunAt, RunID: agg.run.RunID, RunAt: agg.run.FinishedAt,
 		Class: agg.run.Class, Hardware: agg.run.Hardware, Origin: agg.run.Origin, Provider: agg.run.Provider,
 		Region: agg.run.Region, Labels: key.Labels, Compare: key.Compare, Partition: key.Partition,
-		TenantName: agg.run.TenantName,
+		TenantName: agg.run.TenantName, Machines: agg.run.Machines,
 	}
 }
 

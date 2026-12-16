@@ -274,8 +274,10 @@ type PackResult struct {
 	// Hardware is the stand's fingerprint; Class the effective class of the
 	// loaded roles.
 	Hardware string `json:"hardware,omitempty"`
-	Class    string `json:"class,omitempty"`
-	Noise    Noise  `json:"noise,omitzero"`
+	// HardwareGroups is the fingerprint as people read it.
+	HardwareGroups []HardwareGroup `json:"hardware_groups,omitempty"`
+	Class          string          `json:"class,omitempty"`
+	Noise          Noise           `json:"noise,omitzero"`
 	// Dirty are the arbitrary commands the run ran on brought machines:
 	// what makes the stand dirty.
 	Dirty []Dirty `json:"dirty,omitempty"`

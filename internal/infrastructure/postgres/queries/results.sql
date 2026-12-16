@@ -62,7 +62,8 @@ ORDER BY line;
 -- The recorded rows of one rank declaration over the same scope, with the
 -- launch inputs (compare_by) and the tenant of each run.
 SELECT rr.pack, rr.test, rr.measure, rr.unit, rr.better, rr.value, rr.labels, rr.class, rr.hardware, rr.origin, rr.provider, rr.region,
-       rr.run_id, rr.recorded_at, r.finished_at, r.run_spec->'inputs' AS inputs, t.name AS tenant_name
+       rr.run_id, rr.recorded_at, r.finished_at, r.run_spec->'inputs' AS inputs, t.name AS tenant_name,
+       r.result->'hardware_groups' AS machines
 FROM run_results rr
 JOIN runs r ON r.id = rr.run_id
 JOIN tenants t ON t.id = r.tenant_id

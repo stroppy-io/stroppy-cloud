@@ -31,7 +31,7 @@ func (s *Service) Recorder(store resultStore) *ResultRecorder {
 	return &ResultRecorder{service: s, store: store}
 }
 
-func (r *ResultRecorder) Record(ctx context.Context, row *run.Run, output spec.PackResult) error {
+func (r *ResultRecorder) Record(ctx context.Context, row *run.Run, output *spec.PackResult) error {
 	if len(output.Rows) == 0 {
 		return nil
 	}
@@ -49,7 +49,7 @@ func (r *ResultRecorder) Record(ctx context.Context, row *run.Run, output spec.P
 		return fmt.Errorf("record package results: %w", err)
 	}
 
-	snap := snapshot{output: output}
+	snap := snapshot{output: *output}
 	definitions := measuresOf(test)
 
 	recorded, err := snap.resultRows(definitions)

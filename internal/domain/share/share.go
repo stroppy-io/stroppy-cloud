@@ -390,46 +390,84 @@ func (s *Service) OfTarget(ctx context.Context, kind Kind, id uuid.UUID) []run.R
 // metrics share created now on the author's behalf (publishing to the rating
 // is consent to show the run's numbers and how it was set up, so a reader
 // can see why it ranks where it does). A share the author revoked or let
-// expire is not replaced: no link then.
-func (s *Service) RatingTokenOf(ctx context.Context, r run.Run) (string, bool) {
-	refs, err := s.repo.OfTarget(ctx, string(KindRun), r.ID)
-	if err != nil {
+// expire is not replaced: no link then. Only a completed run the tenant
+// published to the global rating has one.
+func (s *Service) RatingTokenOf(ctx context.Context, runID uuid.UUID) (string, bool) {
+	rated, err := s.runs.ByID(ctx, runID)
+	if err != nil || !publishedToRating(&rated) {
 		return "", false
 	}
-	if len(refs) > 0 {
-		sh, err := s.repo.ByID(ctx, refs[0].ID)
-		if err != nil || !sh.Active() {
-			return "", false
-		}
-		return sh.Token, true
+
+	if token, found, ok := s.existingToken(ctx, rated.ID); found {
+		return token, ok
 	}
+
 	s.ratingMu.Lock()
 	defer s.ratingMu.Unlock()
+
 	// Another request may have created it while this one waited.
-	if refs, err := s.repo.OfTarget(ctx, string(KindRun), r.ID); err == nil && len(refs) > 0 {
-		sh, err := s.repo.ByID(ctx, refs[0].ID)
-		if err != nil || !sh.Active() {
-			return "", false
-		}
-		return sh.Token, true
+	if token, found, ok := s.existingToken(ctx, rated.ID); found {
+		return token, ok
 	}
-	id := r.ID
-	sh := Share{
-		ID: uuid.New(), TenantID: r.TenantID, Token: newToken(), Kind: KindRun, TargetID: &id, Scope: ScopeMetrics,
-		CreatedBy: r.AuthorID, CreatedAt: time.Now().UTC(),
+
+	return s.ratingShare(ctx, &rated)
+}
+
+// publishedToRating is a run whose author made it public: completed, kept
+// and published to the global rating.
+func publishedToRating(rated *run.Run) bool {
+	return rated.DeletedAt == nil && rated.RatingGlobal && rated.Status == run.StatusCompleted && rated.AuthorID != nil
+}
+
+// existingToken is the run's newest share: found when it has one, ok when
+// that share is still active.
+func (s *Service) existingToken(ctx context.Context, runID uuid.UUID) (string, bool, bool) {
+	refs, err := s.repo.OfTarget(ctx, string(KindRun), runID)
+	if err != nil {
+		return "", true, false
 	}
-	snap, name, err := s.capture(ctx, auth.Actor{}, sh)
+
+	if len(refs) == 0 {
+		return "", false, false
+	}
+
+	newest, err := s.repo.ByID(ctx, refs[0].ID)
+	if err != nil || !newest.Active() {
+		return "", true, false
+	}
+
+	return newest.Token, true, true
+}
+
+// ratingShare makes the metrics share of a run published to the global
+// rating, captured as its author sees the run.
+func (s *Service) ratingShare(ctx context.Context, rated *run.Run) (string, bool) {
+	id := rated.ID
+	created := Share{
+		ID: uuid.New(), TenantID: rated.TenantID, Token: newToken(), Kind: KindRun, TargetID: &id, Scope: ScopeMetrics,
+		CreatedBy: rated.AuthorID, CreatedAt: time.Now().UTC(),
+	}
+
+	snap, name, err := s.capture(ctx, auth.Actor{UserID: *rated.AuthorID}, created)
 	if err != nil {
 		return "", false
 	}
-	sh.Snapshot, sh.TargetName, sh.CapturedAt, sh.Title = snap, name, snap.CapturedAt, name
-	sh.Snapshot.Title = name
-	if err := s.repo.Insert(ctx, sh); err != nil {
+
+	created.Snapshot, created.TargetName, created.CapturedAt, created.Title = snap, name, snap.CapturedAt, name
+	created.Snapshot.Title = name
+
+	if err := s.repo.Insert(ctx, created); err != nil {
 		return "", false
 	}
-	tenantID := r.TenantID
-	_ = s.audit.Record(ctx, audit.Entry{TenantID: &tenantID, Action: "share.create", Target: audit.Target{Kind: "share", ID: sh.ID.String(), Name: sh.Title}, Details: map[string]any{"kind": sh.Kind, "scope": sh.Scope, "reason": "global_rating"}}) //nolint:errcheck // audit never blocks
-	return sh.Token, true
+
+	tenantID := rated.TenantID
+	_ = s.audit.Record(ctx, audit.Entry{
+		TenantID: &tenantID, Action: "share.create",
+		Target:  audit.Target{Kind: "share", ID: created.ID.String(), Name: created.Title},
+		Details: map[string]any{"kind": created.Kind, "scope": created.Scope, "reason": "global_rating"},
+	}) // audit never blocks
+
+	return created.Token, true
 }
 
 // Update changes ttl / scope; a scope change re-captures the snapshot.

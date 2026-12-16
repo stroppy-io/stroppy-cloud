@@ -772,17 +772,26 @@ probed with iperf3 between the linked roles' first machines. The tools'
 durations are configuration (`seconds.*`), as is `version`: numbers of
 different versions are not compared.
 
-The **index** is 100 × the all-threads score divided by `reference_st`, the
-single-thread score of one vCPU of the reference platform (Yandex
-`standard-v3`) under this version — a vCPU of the reference is worth 100.
-`reference_st` is zero until it is measured once on the real platform
-(`STROPPY_INFRA_PACKS_RUN_CALIBRATION_REFERENCE_ST`): until then the
-measurements are recorded and the index, the **effective class** (the
-ladder step the index reaches) and the run's class stay empty. The
-**fingerprint** (`hardware` on the result) groups the loaded machines
-(generators excluded) by processor model, vendor, topology, vCPU, RAM,
-disk classes and platform, as the agents' facts (`MachineFacts`, agent
-v0.2.5) report them. **Noise**: while the test runs `/proc/stat` is read
+The **index** is 100 × the all-threads score divided by `reference_vcpu`,
+what one vCPU of the reference platform (Yandex `standard-v3`) scores with
+every thread busy (`cpu_mt` over its vCPU) under this version — a busy vCPU
+of the reference is worth 100, so a reference machine of n vCPU indexes
+about 100n and lands on the ladder step of its ordered size. The
+single-thread score is not the reference: with two threads per core it is
+about twice a busy vCPU's (on prod `standard-v3`, 471 machines of version
+1: `cpu_st` median 2333, `cpu_mt` per vCPU median 1178). `reference_vcpu`
+is zero until it is set from such measurements
+(`STROPPY_INFRA_PACKS_RUN_CALIBRATION_REFERENCE_VCPU`): until then the
+measurements are recorded in the run result (`machines[].calib`) and the
+index, the **effective class** (the ladder step the index reaches) and the
+run's class stay empty. The **fingerprint** (`hardware` on the result)
+groups the loaded machines (generators excluded) by processor model, vendor,
+topology, vCPU, whole GB of RAM (the kernel's share differs by kilobytes
+between equal machines), disk classes and platform, as the agents' facts
+(`MachineFacts`, agent v0.2.5) report them; groups of equal size stand in
+the order of their identity, so one stand reads one way. The result also
+carries the same groups readable (`hardware_groups`: count, processor,
+vCPU, GB, platform, disks), which the rating shows. **Noise**: while the test runs `/proc/stat` is read
 every `interval_ms` on every machine; a steal p95 past `steal_threshold`
 (5 %) marks the run `noisy` (`noise` on the result). A measurement that
 fails is the platform's loss, logged: the machine reports no calibration
@@ -1231,7 +1240,14 @@ which is what the public leaderboard offers to pick from, and
 `GET /api/v1/public/packs/texts?name=&version=` gives the words of a ranked
 system release by language. Both narrow by `test`, `rank`, `period`
 (30 days by default), `origin` (`provisioned` | `brought`), `cursor` and
-`limit`.
+`limit`. Every entry carries `machines`: the loaded machines of the run
+holding the value, read from its result (`hardware_groups`), so a reader
+sees the processor, vCPU, GB and platform behind the number. A public entry
+also carries `share_token`, the run's public report (`/s/<token>`): the
+run's newest share while it is active, else a metrics share the server
+makes on the author's behalf, since publishing to the global rating is
+consent to show the numbers; a share the author revoked or let expire is
+not replaced, and the entry then has no link.
 
 The declarations come from the pinned manifests. Every version of the line
 that recorded rows in the window is read as a release under the viewer's

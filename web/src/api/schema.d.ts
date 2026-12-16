@@ -4374,6 +4374,21 @@ export interface components {
             };
             /** @description Public name of the tenant that ran it; the global rating only. */
             tenant_name?: string;
+            /** @description The public report of the run holding the value (/s/<token>): the run's newest active share, else a metrics share made on the author's behalf, since publishing to the global rating is consent to show the numbers. Absent when the author revoked or let expire the run's share; the global rating only. */
+            share_token?: string;
+            /** @description The loaded machines of the run holding the value, in groups of equal machines as the agents reported them; absent for a run that did not report them. */
+            machines?: components["schemas"]["PackHardwareGroup"][];
+        };
+        PackHardwareGroup: {
+            count: number;
+            /** @description The processor model. */
+            model?: string;
+            vcpu: number;
+            /** @description Whole GB the machine's kernel reports. */
+            ram_gb: number;
+            platform: string;
+            /** @description The data disks' classes. */
+            disks?: string[];
         };
         PackRatingPage: {
             data: components["schemas"]["PackRatingEntry"][];

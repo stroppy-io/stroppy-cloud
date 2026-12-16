@@ -269,7 +269,7 @@ Victoria: `TestIntegrationLatencySeries`; у тестового экземпля
 yandex: все три профиля — standard-v3: семей highcpu-v3/highmem-v3 в облаке нет, память профиля задаётся на vCPU). Калибровка — `activities.CalibJob`
 (контейнер `deployments/calib`, `make calib-image`) + `activities.ParseCalib`,
 `NameHostStat` до и после (`activities.StealPct`), идёт в `prepareMachines`
-параллельно с pull; индекс = 100 × cpu_mt / `reference_st` (пока 0 — не
+параллельно с pull; индекс = 100 × cpu_mt / `reference_vcpu` (пока 0 — не
 считается), эффективный класс — `spec.Lineup.NearestClass`; отпечаток —
 `spec.HardwareKey` из фактов агента (`NameMachineFacts`, blob из worker plane).
 `agentfacts.FromAgent` переводит тот же инвентарь из записи Graphene для

@@ -271,7 +271,7 @@ func packRunConfigOf(cfg *Config) *packrun.Config {
 		Lineup: runSettings.Lineup,
 		Calibration: spec.Calibration{
 			Image: runSettings.Calibration.Image, Version: runSettings.Calibration.Version,
-			ReferenceST: runSettings.Calibration.ReferenceST, StealThreshold: runSettings.Calibration.StealThreshold,
+			ReferenceVCPU: runSettings.Calibration.ReferenceVCPU, StealThreshold: runSettings.Calibration.StealThreshold,
 			IntervalMS: runSettings.Calibration.IntervalMS, Seconds: runSettings.Calibration.Seconds,
 		},
 	}

@@ -2,7 +2,7 @@ package spec
 
 import (
 	"fmt"
-	"maps"
+	"math"
 	"slices"
 	"strings"
 	"time"
@@ -18,10 +18,13 @@ type Calibration struct {
 	// Version names the method: its tools, their arguments and the
 	// reference; a change is a new version.
 	Version string `json:"version"`
-	// ReferenceST is the single-thread score of one vCPU of the reference
-	// platform (events per second) under this version; the index is 100 ×
-	// cpu_mt / ReferenceST. Zero: the index is not counted.
-	ReferenceST float64 `json:"reference_st"`
+	// ReferenceVCPU is what one vCPU of the reference platform scores with
+	// every thread busy (cpu_mt over its vCPU, events per second) under this
+	// version; the index is 100 × cpu_mt / ReferenceVCPU, so a machine of
+	// the reference with n vCPU indexes about 100n. Not the single-thread
+	// score: with two threads per core that is about twice a busy vCPU's.
+	// Zero: the index is not counted.
+	ReferenceVCPU float64 `json:"reference_vcpu"`
 	// StealThreshold is the steal p95 (percent) past which a run is noisy.
 	StealThreshold float64 `json:"steal_threshold"`
 	// IntervalMS is how often the steal is read while the test runs.
@@ -58,7 +61,7 @@ type Calib struct {
 	DiskMBps float64 `json:"disk_mbps"`
 	// StealPct is the steal over the measurement.
 	StealPct float64 `json:"steal"`
-	// Index is 100 × CPUMT / ReferenceST: the vCPU of the reference
+	// Index is 100 × CPUMT / ReferenceVCPU: the busy vCPU of the reference
 	// platform the machine is worth; zero without a reference.
 	Index int `json:"index"`
 	// EffectiveClass is the ladder step the index reaches.
@@ -121,19 +124,30 @@ type LinkSpeed struct {
 	Gbps float64 `json:"gbps"`
 }
 
-// HardwareKey is the stand's fingerprint (design §10.3): the loaded
-// machines (a role under load, not a generator) in groups of equal
-// identity, biggest first, as
-// "{count}x{model}|{vendor}|{sockets}/{cores}/{threads}|{numa}|{vcpu}c{ram}g|{disks}:{platform}"
-// joined by "+". A machine whose facts are not read is a group of its
-// class alone.
-func HardwareKey(machines []MachineReport, loaded func(role string) bool) string {
-	type group struct {
-		key   string
-		count int
-	}
+// HardwareGroup is a group of equal loaded machines as people read it:
+// how many, their processor, vCPU, whole GB of memory, platform and data
+// disks.
+type HardwareGroup struct {
+	Count    int      `json:"count"`
+	Model    string   `json:"model,omitempty"`
+	VCPU     int      `json:"vcpu"`
+	RAMGB    int      `json:"ram_gb"`
+	Platform string   `json:"platform"`
+	Disks    []string `json:"disks,omitempty"`
+}
 
-	groups := map[string]*group{}
+type keyedGroup struct {
+	key   string
+	group HardwareGroup
+}
+
+// hardware groups the loaded machines (a role under load, not a generator)
+// by identity: biggest first, equal counts by identity, so one stand reads
+// one way.
+func hardware(machines []MachineReport, loaded func(role string) bool) []keyedGroup {
+	index := map[string]int{}
+
+	var groups []keyedGroup
 
 	for i := range machines {
 		machine := &machines[i]
@@ -142,21 +156,51 @@ func HardwareKey(machines []MachineReport, loaded func(role string) bool) string
 		}
 
 		key := machine.key()
-		if groups[key] == nil {
-			groups[key] = &group{key: key}
+		if at, found := index[key]; found {
+			groups[at].group.Count++
+
+			continue
 		}
 
-		groups[key].count++
+		index[key] = len(groups)
+		groups = append(groups, keyedGroup{key: key, group: machine.readable()})
 	}
 
-	keys := slices.Collect(maps.Keys(groups))
-	slices.SortFunc(keys, func(a, b string) int {
-		return groups[b].count - groups[a].count // biggest first
+	slices.SortFunc(groups, func(a, b keyedGroup) int {
+		if a.group.Count != b.group.Count {
+			return b.group.Count - a.group.Count
+		}
+
+		return strings.Compare(a.key, b.key)
 	})
 
-	parts := make([]string, 0, len(keys))
-	for _, key := range keys {
-		parts = append(parts, fmt.Sprintf("%dx%s", groups[key].count, key))
+	return groups
+}
+
+// HardwareGroups is the stand's loaded machines in readable groups, in the
+// fingerprint's order.
+func HardwareGroups(machines []MachineReport, loaded func(role string) bool) []HardwareGroup {
+	groups := hardware(machines, loaded)
+	out := make([]HardwareGroup, 0, len(groups))
+
+	for _, g := range groups {
+		out = append(out, g.group)
+	}
+
+	return out
+}
+
+// HardwareKey is the stand's fingerprint (design §10.3): the loaded
+// machines in groups of equal identity, biggest first, as
+// "{count}x{model}|{vendor}|{sockets}/{cores}/{threads}|{numa}|{vcpu}c{ram}g|{disks}:{platform}"
+// joined by "+". A machine whose facts are not read is a group of its
+// class alone.
+func HardwareKey(machines []MachineReport, loaded func(role string) bool) string {
+	groups := hardware(machines, loaded)
+	parts := make([]string, 0, len(groups))
+
+	for _, g := range groups {
+		parts = append(parts, fmt.Sprintf("%dx%s", g.group.Count, g.key))
 	}
 
 	return strings.Join(parts, "+")
@@ -188,12 +232,25 @@ type Noise struct {
 	Noisy    bool    `json:"noisy"`
 }
 
+// readable is a group of one: what the agent reported, else what was ordered.
+func (m MachineReport) readable() HardwareGroup {
+	group := HardwareGroup{Count: 1, VCPU: m.VCPU, RAMGB: int(m.RAMGB), Platform: m.Platform, Disks: m.DiskClasses}
+	if m.Facts != nil {
+		group.Model, group.VCPU, group.RAMGB = m.Facts.Model, m.Facts.VCPU, int(math.Floor(m.Facts.RAMGB))
+	}
+
+	return group
+}
+
 func (m MachineReport) key() string {
 	identity := fmt.Sprintf("%s|%dc%gg", m.Size, m.VCPU, m.RAMGB)
 	if m.Facts != nil {
-		identity = fmt.Sprintf("%s|%s|%d/%d/%d|%d|%dc%gg",
+		// The memory an agent reports is what the kernel kept of the machine's,
+		// and it differs by a few kilobytes between equal machines: whole GB
+		// keep them one hardware.
+		identity = fmt.Sprintf("%s|%s|%d/%d/%d|%d|%dc%.0fg",
 			m.Facts.Model, m.Facts.Vendor, m.Facts.Sockets, m.Facts.CoresPerSocket, m.Facts.ThreadsPerCore, m.Facts.NUMANodes,
-			m.Facts.VCPU, m.Facts.RAMGB)
+			m.Facts.VCPU, math.Floor(m.Facts.RAMGB))
 	}
 
 	return fmt.Sprintf("%s|%s:%s", identity, strings.Join(m.DiskClasses, ","), m.Platform)

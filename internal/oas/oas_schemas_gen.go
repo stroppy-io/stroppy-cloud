@@ -16713,6 +16713,79 @@ func (s *PackFrameBatchStatus) UnmarshalText(data []byte) error {
 	}
 }
 
+// Ref: #/components/schemas/PackHardwareGroup
+type PackHardwareGroup struct {
+	Count int `json:"count"`
+	// The processor model.
+	Model OptString `json:"model"`
+	Vcpu  int       `json:"vcpu"`
+	// Whole GB the machine's kernel reports.
+	RAMGB    int    `json:"ram_gb"`
+	Platform string `json:"platform"`
+	// The data disks' classes.
+	Disks []string `json:"disks"`
+}
+
+// GetCount returns the value of Count.
+func (s *PackHardwareGroup) GetCount() int {
+	return s.Count
+}
+
+// GetModel returns the value of Model.
+func (s *PackHardwareGroup) GetModel() OptString {
+	return s.Model
+}
+
+// GetVcpu returns the value of Vcpu.
+func (s *PackHardwareGroup) GetVcpu() int {
+	return s.Vcpu
+}
+
+// GetRAMGB returns the value of RAMGB.
+func (s *PackHardwareGroup) GetRAMGB() int {
+	return s.RAMGB
+}
+
+// GetPlatform returns the value of Platform.
+func (s *PackHardwareGroup) GetPlatform() string {
+	return s.Platform
+}
+
+// GetDisks returns the value of Disks.
+func (s *PackHardwareGroup) GetDisks() []string {
+	return s.Disks
+}
+
+// SetCount sets the value of Count.
+func (s *PackHardwareGroup) SetCount(val int) {
+	s.Count = val
+}
+
+// SetModel sets the value of Model.
+func (s *PackHardwareGroup) SetModel(val OptString) {
+	s.Model = val
+}
+
+// SetVcpu sets the value of Vcpu.
+func (s *PackHardwareGroup) SetVcpu(val int) {
+	s.Vcpu = val
+}
+
+// SetRAMGB sets the value of RAMGB.
+func (s *PackHardwareGroup) SetRAMGB(val int) {
+	s.RAMGB = val
+}
+
+// SetPlatform sets the value of Platform.
+func (s *PackHardwareGroup) SetPlatform(val string) {
+	s.Platform = val
+}
+
+// SetDisks sets the value of Disks.
+func (s *PackHardwareGroup) SetDisks(val []string) {
+	s.Disks = val
+}
+
 // Ref: #/components/schemas/PackInput
 type PackInput struct {
 	Key string `json:"key"`
@@ -19237,6 +19310,14 @@ type PackRatingEntry struct {
 	Compare PackRatingEntryCompare `json:"compare"`
 	// Public name of the tenant that ran it; the global rating only.
 	TenantName OptString `json:"tenant_name"`
+	// The public report of the run holding the value (/s/<token>): the run's newest active share, else a
+	// metrics share made on the author's behalf, since publishing to the global rating is consent to
+	// show the numbers. Absent when the author revoked or let expire the run's share; the global rating
+	// only.
+	ShareToken OptString `json:"share_token"`
+	// The loaded machines of the run holding the value, in groups of equal machines as the agents
+	// reported them; absent for a run that did not report them.
+	Machines []PackHardwareGroup `json:"machines"`
 }
 
 // GetRank returns the value of Rank.
@@ -19359,6 +19440,16 @@ func (s *PackRatingEntry) GetTenantName() OptString {
 	return s.TenantName
 }
 
+// GetShareToken returns the value of ShareToken.
+func (s *PackRatingEntry) GetShareToken() OptString {
+	return s.ShareToken
+}
+
+// GetMachines returns the value of Machines.
+func (s *PackRatingEntry) GetMachines() []PackHardwareGroup {
+	return s.Machines
+}
+
 // SetRank sets the value of Rank.
 func (s *PackRatingEntry) SetRank(val int) {
 	s.Rank = val
@@ -19477,6 +19568,16 @@ func (s *PackRatingEntry) SetCompare(val PackRatingEntryCompare) {
 // SetTenantName sets the value of TenantName.
 func (s *PackRatingEntry) SetTenantName(val OptString) {
 	s.TenantName = val
+}
+
+// SetShareToken sets the value of ShareToken.
+func (s *PackRatingEntry) SetShareToken(val OptString) {
+	s.ShareToken = val
+}
+
+// SetMachines sets the value of Machines.
+func (s *PackRatingEntry) SetMachines(val []PackHardwareGroup) {
+	s.Machines = val
 }
 
 type PackRatingEntryAggregate string

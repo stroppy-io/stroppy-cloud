@@ -3,6 +3,7 @@ package spec
 import (
 	"errors"
 	"fmt"
+	"math"
 	"slices"
 )
 
@@ -77,19 +78,28 @@ func (l Lineup) IndexOf(size string) (int, bool) {
 	return class.Index, found
 }
 
-// NearestClass is the ladder step a machine of this index reaches: the
-// greatest class whose index it meets; below the first step, the first.
+// NearestClass is the ladder step nearest to a machine of this index on the
+// ladder's own scale: steps double, so the distance is the ratio, and the
+// border between two steps is their geometric mean. Equal machines measured
+// a few percent apart (prod: p10 to p90 within ±7 %) stay on one step,
+// where "the greatest step reached" split them at the step's index. No
+// index (zero or below) reads as the first step.
 func (l Lineup) NearestClass(index int) string {
-	nearest := ""
+	nearest, distance := "", math.Inf(1)
 
 	for _, class := range l.Classes {
-		if class.Index <= index {
-			nearest = class.Key
+		if class.Index <= 0 {
+			continue
 		}
-	}
 
-	if nearest == "" && len(l.Classes) > 0 {
-		nearest = l.Classes[0].Key
+		gap := math.Inf(1)
+		if index > 0 {
+			gap = math.Abs(math.Log(float64(index) / float64(class.Index)))
+		}
+
+		if nearest == "" || gap < distance {
+			nearest, distance = class.Key, gap
+		}
 	}
 
 	return nearest

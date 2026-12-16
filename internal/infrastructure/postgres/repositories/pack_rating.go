@@ -8,6 +8,7 @@ import (
 
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/packrating"
 	"github.com/stroppy-io/stroppy-cloud/internal/infrastructure/postgres/gen/db"
+	"github.com/stroppy-io/stroppy-cloud/pipelines/spec"
 )
 
 var _ packrating.Repository = (*ResultRepo)(nil)
@@ -73,11 +74,23 @@ func (r *ResultRepo) Rows(ctx context.Context, scope packrating.Scope, f packrat
 			Labels: labelsOf(row.Labels),
 			Class:  row.Class, Hardware: row.Hardware, Origin: row.Origin, Provider: row.Provider, Region: row.Region,
 			RunID: row.RunID, RecordedAt: row.RecordedAt, FinishedAt: *row.FinishedAt, TenantName: row.TenantName,
-			Inputs: inputsOf(row.Inputs),
+			Inputs: inputsOf(row.Inputs), Machines: machinesOf(row.Machines),
 		})
 	}
 
 	return out, nil
+}
+
+// machinesOf decodes the readable hardware a run reported; a run without it
+// (or with what does not read) has none: the entry shows no machines rather
+// than failing the rating.
+func machinesOf(raw json.RawMessage) []spec.HardwareGroup {
+	var machines []spec.HardwareGroup
+	if len(raw) == 0 || json.Unmarshal(raw, &machines) != nil {
+		return nil
+	}
+
+	return machines
 }
 
 // inputsOf decodes the launch inputs a run stored; none is an empty map.
