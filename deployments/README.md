@@ -149,7 +149,7 @@ Two registries live on the same host (51.250.43.123) and are easy to confuse:
 | Host | What | Serves |
 |---|---|---|
 | `graphene.stroppy.io:443/v2` | Graphene's own registry (door `/v2` proxy → internal `registry:2` on S3), basic auth | pipeline images the server pushes per tenant namespace (`t-<slug>/stroppy-pack-run:…`). Not a proxy for public registries. |
-| `docker.stroppy.io` | Nexus 3 (community), anonymous pull | proxy group for Docker Hub, GHCR and Quay, plus hosted `stroppy-io/*` images (stroppy, patroni, pg-noop). |
+| `docker.stroppy.io` | Nexus 3 (community), anonymous pull | proxy group for Docker Hub, GHCR and Quay, plus hosted `stroppy-io/*` images (stroppy, patroni, pg-noop, `calib` from `deployments/calib`, `minio` from `deployments/minio`: MinIO publishes no community images since October 2025, `make minio-image` builds the release tag from source). |
 
 `STROPPY_INFRA_REGISTRY_MIRROR=docker.stroppy.io` makes the compiler route
 every public image of a run — databases, exporters, proxies, stroppy —

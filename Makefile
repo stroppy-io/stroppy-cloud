@@ -55,6 +55,11 @@ calib-image: ## Build and push the calibration container to our registry (login 
 	docker build --platform linux/amd64 -t registry.stroppy.io/stroppy-io/calib:1 deployments/calib
 	docker push registry.stroppy.io/stroppy-io/calib:1
 
+MINIO_RELEASE ?= RELEASE.2025-10-15T17-29-55Z
+minio-image: ## Build MinIO from its release tag and push it to our registry (login as stroppy-push first)
+	docker build --platform linux/amd64 --build-arg RELEASE=$(MINIO_RELEASE) -t registry.stroppy.io/stroppy-io/minio:$(MINIO_RELEASE) deployments/minio
+	docker push registry.stroppy.io/stroppy-io/minio:$(MINIO_RELEASE)
+
 build-pipelines: ## Build the graphene pipeline binaries (linux/amd64, shipped in the server image)
 	@mkdir -p bin
 	cd pipelines && GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -o ../bin/stroppy-provider-verify ./cmd/provider-verify/
