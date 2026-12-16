@@ -57,10 +57,9 @@ export function RowActionsMenu({ title, actions }: { title: string; actions: Row
             description={a.disabled ? (a.disabledReason ?? a.description) : a.description}
             disabled={a.disabled}
             destructive={a.destructive}
-            onClick={(e) => {
-              e.stopPropagation()
-              a.onClick()
-            }}
+            // The click reaches the dropdown's overlay, which closes the menu; the table
+            // ignores it because the portalled target is outside the row.
+            onClick={a.onClick}
           />
         </Fragment>
       ))}

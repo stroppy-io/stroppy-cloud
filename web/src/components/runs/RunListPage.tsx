@@ -32,6 +32,7 @@ import { phasePct, stageText } from '@helpers/run-progress'
 import { providerView } from '@helpers/run-provider'
 import { isTerminal, keepActionBlocker, runStageProgress } from '@helpers/run-status'
 import { parseTestAddress } from '@helpers/test-address'
+import { useCopy } from '@hooks/useCopy'
 import { useNow } from '@hooks/useNow'
 import { usePackRows } from '@hooks/usePackRows'
 import { useStableCallback } from '@hooks/useStableCallback'
@@ -215,11 +216,7 @@ export function RunListPage({
     rows.find((r) => r.author.id === id)?.author.display_name ??
     id
 
-  const copy = (text: string) =>
-    void navigator.clipboard
-      .writeText(text)
-      .then(() => toast.success(t('common.actions.copied')))
-      .catch((e) => toast.error(e))
+  const copy = useCopy()
 
   // Exact test identity and a server-side time bound keep the lookup correct on long histories.
   const comparePrevious = async (r: Run) => {

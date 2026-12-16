@@ -1,10 +1,10 @@
 import { scheduleQueries } from '@api/queries/schedules'
 import type { Schemas } from '@api/types'
-import { toast } from '@app/Toaster'
 import { col } from '@components/DataTable/columns'
 import { DataTable, type DataTableColumn } from '@components/DataTable/DataTable'
 import type { RowAction } from '@components/DataTable/RowActionsMenu'
 import { Box } from '@grafana/ui'
+import { useCopy } from '@hooks/useCopy'
 import { useStableCallback } from '@hooks/useStableCallback'
 import { useTenant } from '@hooks/useTenant'
 import { useQuery } from '@tanstack/react-query'
@@ -30,11 +30,7 @@ export function ScheduleHistoryTab({ scheduleId }: { scheduleId: string }) {
         : false,
   })
 
-  const copy = (text: string) =>
-    void navigator.clipboard
-      .writeText(text)
-      .then(() => toast.success(t('common.actions.copied')))
-      .catch((e) => toast.error(e))
+  const copy = useCopy()
 
   const rowActions = useStableCallback((r: Ref): RowAction[] => [
     {

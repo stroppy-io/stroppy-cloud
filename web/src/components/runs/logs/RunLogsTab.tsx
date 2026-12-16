@@ -5,6 +5,7 @@ import { toast } from '@app/Toaster'
 import { TelemetryLayout } from '@components/runs/detail/TelemetryLayout'
 import { useTheme2 } from '@grafana/ui'
 import { formatLogLine, logLineMatches, mergeLogLines, sortChronological } from '@helpers/log-lines'
+import { useCopy } from '@hooks/useCopy'
 import { useTelemetryRange } from '@hooks/useTelemetryRange'
 import { useTenant } from '@hooks/useTenant'
 import { useTopic } from '@hooks/useTopic'
@@ -219,12 +220,16 @@ export function RunLogsTab({
     return map
   }, [facets.data, lines, theme])
 
-  const handleCopyLink = useCallback((l: LogLine) => {
-    if (l.seq === undefined) return
-    const url = new URL(window.location.href)
-    url.searchParams.set('line', String(l.seq))
-    void navigator.clipboard.writeText(url.toString()).catch(() => undefined)
-  }, [])
+  const copy = useCopy()
+  const handleCopyLink = useCallback(
+    (l: LogLine) => {
+      if (l.seq === undefined) return
+      const url = new URL(window.location.href)
+      url.searchParams.set('line', String(l.seq))
+      copy(url.toString())
+    },
+    [copy]
+  )
 
   const handleDownload = () =>
     downloadText(`logs-${id}.txt`, lines.map(formatLogLine).join('\n'), 'text/plain')

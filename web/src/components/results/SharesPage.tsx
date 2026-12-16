@@ -19,6 +19,7 @@ import { StatusBadge } from '@components/StatusBadge'
 import { css } from '@emotion/css'
 import type { GrafanaTheme2 } from '@grafana/data'
 import { Button, ConfirmModal, Stack, useStyles2 } from '@grafana/ui'
+import { useCopy } from '@hooks/useCopy'
 import { useStableCallback } from '@hooks/useStableCallback'
 import { useTenant } from '@hooks/useTenant'
 import {
@@ -89,11 +90,6 @@ function publicUrl(s: Share): string {
   return new URL(s.url, window.location.origin).toString()
 }
 
-function copyLink(s: Share, message: string) {
-  void navigator.clipboard.writeText(publicUrl(s))
-  toast.success(message)
-}
-
 // Same-origin path of the public page, so a row click opens it inside the app.
 function publicPath(s: Share): string | undefined {
   const u = new URL(s.url, window.location.origin)
@@ -110,6 +106,7 @@ export function SharesPage({
   onSearchChange: (next: Partial<SharesSearch>) => void
 }) {
   const { t } = useTranslation()
+  const copy = useCopy()
   const styles = useStyles2(getStyles)
   const { slug, can } = useTenant()
   const qc = useQueryClient()
@@ -163,17 +160,13 @@ export function SharesPage({
         key: 'copy',
         label: t('results.shares.actions.copy'),
         icon: 'link',
-        onClick: () => copyLink(s, t('results.shares.actions.copied')),
+        onClick: () => copy(publicUrl(s)),
       },
       {
         key: 'copyId',
         label: t('runs.actions.copyId'),
         icon: 'copy',
-        onClick: () =>
-          void navigator.clipboard
-            .writeText(s.id)
-            .then(() => toast.success(t('common.actions.copied')))
-            .catch((e) => toast.error(e)),
+        onClick: () => copy(s.id),
       },
       {
         key: 'edit',

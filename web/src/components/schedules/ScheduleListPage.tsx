@@ -20,6 +20,7 @@ import type { GrafanaTheme2 } from '@grafana/data'
 import { Button, ConfirmModal, Icon, Stack, Tooltip, useStyles2 } from '@grafana/ui'
 import { describeCron } from '@helpers/cron'
 import { zoneOffsetLabel } from '@helpers/timezones'
+import { useCopy } from '@hooks/useCopy'
 import { useStableCallback } from '@hooks/useStableCallback'
 import { useTenant } from '@hooks/useTenant'
 import {
@@ -204,11 +205,7 @@ export function ScheduleListPage({
   const canEdit = can('edit-library')
   const canRun = can('run')
 
-  const copy = (text: string) =>
-    void navigator.clipboard
-      .writeText(text)
-      .then(() => toast.success(t('common.actions.copied')))
-      .catch((e) => toast.error(e))
+  const copy = useCopy()
 
   const rowActions = useStableCallback((s: Schedule): RowAction[] => {
     const noPerm = t('runs.actions.noPermission')

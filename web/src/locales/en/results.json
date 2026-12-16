@@ -87,7 +87,6 @@
     "untitled": "Untitled share",
     "actions": {
       "copy": "Copy link",
-      "copied": "Link copied",
       "open": "Open public page",
       "edit": "Edit",
       "rebuild": "Rebuild snapshot",

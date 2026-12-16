@@ -144,6 +144,11 @@ export default defineConfig({
         find: /^@grafana\/data$/,
         replacement: createRequire(import.meta.url).resolve('@grafana/data'),
       },
+      // The ESM build of @grafana/ui imports uPlot's css, which Node cannot load.
+      {
+        find: /^@grafana\/ui$/,
+        replacement: createRequire(import.meta.url).resolve('@grafana/ui'),
+      },
     ],
     server: {
       deps: {

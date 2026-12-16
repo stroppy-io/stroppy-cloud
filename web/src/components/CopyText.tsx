@@ -1,3 +1,4 @@
+import { toast } from '@app/Toaster'
 import { css, cx } from '@emotion/css'
 import type { GrafanaTheme2 } from '@grafana/data'
 import { IconButton, useStyles2 } from '@grafana/ui'
@@ -39,9 +40,13 @@ export function CopyText({
         size="sm"
         tooltip={done ? t('common.actions.copied') : t('common.actions.copy')}
         onClick={() => {
-          void navigator.clipboard.writeText(value)
-          setDone(true)
-          window.setTimeout(() => setDone(false), 1500)
+          void navigator.clipboard
+            .writeText(value)
+            .then(() => {
+              setDone(true)
+              window.setTimeout(() => setDone(false), 1500)
+            })
+            .catch((e) => toast.error(e))
         }}
       />
     </span>
