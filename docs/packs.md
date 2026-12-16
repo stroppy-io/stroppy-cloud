@@ -1127,7 +1127,14 @@ Four packages compare S3-compatible storages under TPC-DS on Iceberg.
   `s3://warehouse/lakehouse`; its storage profile has remote signing and STS
   off, since stroppy's Iceberg client signs its own requests. Containers
   share the machine's network, so Lakekeeper's metrics move to 9100: its
-  default, 9000, is the storage balancer's port.
+  default, 9000, is the storage balancer's port. Apache Ranger 2.9.0 runs
+  on the first engine node over the catalog's Postgres. The image's own
+  setup runs with the stand's `install.properties` (no audit store) and a
+  script that creates the service `stroppy_trino`, whose default policies
+  give the user stroppy connects as every access. Trino uses
+  `access-control.name=ranger`. Its plugin downloads the policies with basic
+  auth, because Ranger refuses unauthenticated downloads by default, and
+  does not audit. Trino starts only after Ranger has the service.
 - `stroppy/lakehouse-tpcds` loads the 24 tables with `tpcds/s3` from an `xl`
   generator, then runs `tpcds --benchmark=true` on Trino: power, two
   throughput phases with an even number of streams (at least 4) and two

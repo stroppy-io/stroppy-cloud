@@ -25,3 +25,7 @@ def test_every_storage_stands_up_under_the_scenario():
         st = t.stand(tpcds, inputs = {"storage": name})
         t.eq(len(st.storage.all()), 4)
         t.eq(st.create_bucket.count, 1)
+
+def test_ranger_stands_before_trino():
+    st = t.stand(tpcds, inputs = {})
+    t.eq(st.ranger.count, 1)

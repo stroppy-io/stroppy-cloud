@@ -1,6 +1,6 @@
 load("@testing", "t")
 load("stroppy/s3@v0/s3.star", "PORT")
-load("lakehouse.star", "CATALOG_METRICS_PORT", "CATALOG_PORT", "trino_files", "warehouse_body", "WAREHOUSE")
+load("lakehouse.star", "CATALOG_METRICS_PORT", "CATALOG_PORT", "ranger_files", "trino_files", "warehouse_body", "WAREHOUSE")
 
 _node = struct(name = "engine-2", ip = "10.0.0.6")
 
@@ -32,3 +32,10 @@ def test_the_catalog_leaves_the_balancer_port_free():
     # Containers share the machine's network with the storage balancer.
     t.eq(CATALOG_METRICS_PORT != PORT, True)
     t.eq(CATALOG_PORT != PORT, True)
+
+def test_trino_asks_ranger_on_the_first_engine_node():
+    files = ranger_files("10.0.0.5")
+    t.eq("access-control.name=ranger" in files["/etc/trino/access-control.properties"], True)
+    security = files["/etc/trino/ranger-trino-security.xml"]
+    t.eq("<value>http://10.0.0.5:6080</value>" in security, True)
+    t.eq("ranger.plugin.trino.policy.rest.client.username" in security, True)
