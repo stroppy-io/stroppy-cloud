@@ -1,9 +1,9 @@
 pack(
     name = "stroppy/s3",
-    version = "0.1.0",
+    version = "0.1.1",
     abi = 1,
     description = "What an S3-compatible storage is to the LakeHouse tests: four storage nodes with four data disks each, a bucket, and a balancer on every client machine.",
-    deps = {"stroppy/std@v0": "0.12.7"},
+    deps = {"stroppy/std@v0": "0.12.8"},
     exports = ["s3.star"],
     locales = "locales",
 )

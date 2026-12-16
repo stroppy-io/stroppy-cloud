@@ -2,6 +2,7 @@ load("@stand", "role")
 load("@test", "measure", "seconds", "step", "test")
 load("@testing", "t")
 load("stroppy/s3@v0/s3.star", "s3")
+load("stroppy/std@v0/haproxy.star", "tcp_config")
 load("minio.star", "minio", "server_cmd")
 
 _step = step("run", expected = seconds(1))
@@ -34,3 +35,9 @@ def test_the_runner_calls_its_own_balancer():
     st = t.stand(_fixture, inputs = {})
     t.eq(st.s3_runner.count, 1)
     t.eq(st.create_bucket.count, 1)
+
+def test_the_balancer_check_is_an_http_1_1_request_minio_accepts():
+    # MinIO answers 400 to HTTP/1.0 without Host: every node looked down.
+    peer = struct(machine = struct(name = "storage-1"), ip = "10.0.0.5")
+    cfg = tcp_config(9000, 9000, [peer], "/minio/health/live", 9000)
+    t.eq("http-check send meth GET uri /minio/health/live ver HTTP/1.1 hdr Host localhost" in cfg, True)

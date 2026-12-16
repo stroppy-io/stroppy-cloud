@@ -3,10 +3,10 @@
 # benchmark sequence of stroppy 6.6.0, one test each.
 pack(
     name = "stroppy/postgres-tpcds",
-    version = "0.1.13",
+    version = "0.1.14",
     abi = 1,
     description = "TPC-DS on every engine of the catalog but CockroachDB: the legacy query pass with validated answers; on PostgreSQL, OrioleDB, MySQL and MariaDB also the query streams, or the benchmark sequence (load, power, two throughput and two maintenance tests); QphDS@SF is recorded only when stroppy reports it.",
-    deps = {"stroppy/cloudberry@v0": "0.1.8", "stroppy/greengage@v0": "0.1.8", "stroppy/greenplum@v0": "0.1.8", "stroppy/mysql@v0": "0.1.9", "stroppy/opengpdb@v0": "0.1.8", "stroppy/orioledb@v0": "0.1.11", "stroppy/picodata@v0": "0.1.7", "stroppy/postgres@v0": "0.7.10", "stroppy/std@v0": "0.12.7", "stroppy/warehousepg@v0": "0.1.8", "stroppy/ydb@v0": "0.1.8"},
+    deps = {"stroppy/cloudberry@v0": "0.1.9", "stroppy/greengage@v0": "0.1.9", "stroppy/greenplum@v0": "0.1.9", "stroppy/mysql@v0": "0.1.10", "stroppy/opengpdb@v0": "0.1.9", "stroppy/orioledb@v0": "0.1.12", "stroppy/picodata@v0": "0.1.8", "stroppy/postgres@v0": "0.7.11", "stroppy/std@v0": "0.12.8", "stroppy/warehousepg@v0": "0.1.9", "stroppy/ydb@v0": "0.1.9"},
     exports = ["tpcds.star"],
     locales = "locales",
 )

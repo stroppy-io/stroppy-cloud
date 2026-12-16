@@ -1091,7 +1091,10 @@ Four packages compare S3-compatible storages under TPC-DS on Iceberg.
   `warehouse` and fixed stand credentials. Clients never call one node: the
   stand puts an HAProxy on `127.0.0.1:9000` of every client machine over all
   four nodes. A storage package gives `deploy`, a health path and how it
-  survives the loss of one node.
+  survives the loss of one node. The balancer checks a node with an
+  HTTP/1.1 GET that carries a Host header (`tcp_config` of `stroppy/std`):
+  MinIO answers 400 to an HTTP/1.0 request without one, and every node
+  looked down.
 - `stroppy/minio` runs our MinIO build (`make minio-image`): every node
   lists all sixteen drives by address, one erasure set, `EC:4` (12 data,
   4 parity).

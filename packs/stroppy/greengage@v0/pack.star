@@ -1,8 +1,8 @@
 pack(
     name = "stroppy/greengage",
-    version = "0.1.8",
+    version = "0.1.9",
     abi = 1,
     description = "Greengage 6, 7 and 8 prerelease: one coordinator and primary segments, without mirrors.",
-    deps = {"stroppy/mpp@v0": "0.1.8"},
+    deps = {"stroppy/mpp@v0": "0.1.9"},
     exports = ["greengage.star"],
 )

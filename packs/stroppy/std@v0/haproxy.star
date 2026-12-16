@@ -10,7 +10,9 @@ def proxy_timeout(workload):
 # A TCP listener using the standard HAProxy readiness and metrics endpoints.
 def tcp_config(bind_port, sql_port, peers, check_path = None, check_port = None, timeout = 1800):
     health_port = check_port if check_port != None else sql_port
-    transport = "option tcp-check" if check_path == None else "option httpchk\n    http-check send meth GET uri " + check_path + "\n    http-check expect status 200"
+    # An HTTP/1.0 request without Host is refused by some servers (MinIO
+    # answers 400), so the check speaks HTTP/1.1 with a Host header.
+    transport = "option tcp-check" if check_path == None else "option httpchk\n    http-check send meth GET uri " + check_path + " ver HTTP/1.1 hdr Host localhost\n    http-check expect status 200"
     servers = "".join([
         "    server %s %s:%d check port %d weight 100\n" % (p.machine.name, p.ip, sql_port, health_port)
         for p in peers
