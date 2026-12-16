@@ -1,0 +1,5 @@
+{
+  "inputs.storage_disk_gb": "Data disk of a storage node",
+  "hints.storage_disk_gb": "Each of the four storage nodes gets four nonreplicated disks of this size; they grow in steps of 93 GB.",
+  "roles.storage": "Storage nodes"
+}

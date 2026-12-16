@@ -1,0 +1,7 @@
+{
+  "inputs.catalog": "Iceberg catalog",
+  "inputs.catalog.lakekeeper": "Lakekeeper",
+  "inputs.engine": "SQL engine",
+  "inputs.engine.trino": "Trino",
+  "roles.engine": "Engine nodes"
+}

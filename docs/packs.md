@@ -1081,6 +1081,35 @@ of the live matrix (build 0.1.2, execute_sql) and the real 6.6.0 reports of
 each script; the package's own tests cover the stand, the login and the
 0.1.2 refusal.
 
+## LakeHouse over S3
+
+Four packages compare S3-compatible storages under TPC-DS on Iceberg.
+
+- `stroppy/s3` is the shape every storage shares: four `storage` nodes
+  (`l` standard, 16 vCPU and 64 GiB), each with four `nonreplicated` disks
+  `/data1`..`/data4` (`storage_disk_gb`, steps of 93 GB), a bucket
+  `warehouse` and fixed stand credentials. Clients never call one node: the
+  stand puts an HAProxy on `127.0.0.1:9000` of every client machine over all
+  four nodes. A storage package gives `deploy`, a health path and how it
+  survives the loss of one node.
+- `stroppy/minio` runs our MinIO build (`make minio-image`): every node
+  lists all sixteen drives by address, one erasure set, `EC:4` (12 data,
+  4 parity).
+- `stroppy/lakehouse` is the query side on three `engine` nodes (`l`
+  highmem): Lakekeeper with its Postgres on the first node and Trino 484 on
+  all three, the coordinator working too. stroppy passes its warehouse both
+  as the catalog warehouse and as the data location and accepts only
+  `s3://bucket/prefix`, so the Lakekeeper warehouse is named
+  `s3://warehouse/lakehouse`; its storage profile has remote signing and STS
+  off, since stroppy's Iceberg client signs its own requests.
+- `stroppy/lakehouse-tpcds` loads the 24 tables with `tpcds/s3` from an `xl`
+  generator, then runs `tpcds --benchmark=true` on Trino: power, two
+  throughput phases with an even number of streams (at least 4) and two
+  maintenance phases. The load is a separate run, so stroppy withholds
+  QphDS@SF; the measures are the phase durations, rows and bytes written,
+  and the rating ranks the power phase among runs of the same scale,
+  streams, catalog and engine on the same hardware class.
+
 ## Picodata: instances in slots, tiers, per-core
 
 `packs/stroppy/picodata@v0` is the Picodata engine of the old catalog
