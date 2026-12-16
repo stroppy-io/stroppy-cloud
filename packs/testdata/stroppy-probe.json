@@ -46,7 +46,9 @@
    "name": "tpcds",
    "sql": [
     "impala",
+    "maintenance.impala",
     "maintenance",
+    "maintenance.trino",
     "mariadb",
     "mysql",
     "pg",
@@ -2507,6 +2509,35 @@
      "constraints": []
     },
     {
+     "name": "load-chunk-units",
+     "flag": "--load-chunk-units",
+     "scope": "workload",
+     "type": "int",
+     "description": "Source units committed per recovery transaction.",
+     "default": 10000,
+     "env": "LOAD_CHUNK_UNITS",
+     "aliases": [],
+     "config": "loadChunkUnits",
+     "constraints": [
+      {
+       "kind": "min",
+       "value": 1
+      }
+     ]
+    },
+    {
+     "name": "load-id",
+     "flag": "--load-id",
+     "scope": "workload",
+     "type": "string",
+     "description": "Durable load identity; empty disables load recovery.",
+     "default": "",
+     "env": "LOAD_ID",
+     "aliases": [],
+     "config": "loadId",
+     "constraints": []
+    },
+    {
      "name": "load-items",
      "flag": "--load-items",
      "scope": "workload",
@@ -2518,6 +2549,23 @@
      "aliases": [],
      "config": "loadItems",
      "constraints": []
+    },
+    {
+     "name": "load-retry-attempts",
+     "flag": "--load-retry-attempts",
+     "scope": "workload",
+     "type": "int",
+     "description": "Maximum attempts per recovery transaction.",
+     "default": 3,
+     "env": "LOAD_RETRY_ATTEMPTS",
+     "aliases": [],
+     "config": "loadRetryAttempts",
+     "constraints": [
+      {
+       "kind": "min",
+       "value": 1
+      }
+     ]
     },
     {
      "name": "load-workers",
@@ -2553,6 +2601,18 @@
      "env": "PG_UNLOGGED",
      "aliases": [],
      "config": "pgUnlogged",
+     "constraints": []
+    },
+    {
+     "name": "resume-load",
+     "flag": "--resume-load",
+     "scope": "workload",
+     "type": "bool",
+     "description": "Continue the existing load-id without recreating tables.",
+     "default": false,
+     "env": "RESUME_LOAD",
+     "aliases": [],
+     "config": "resumeLoad",
      "constraints": []
     },
     {
@@ -3196,6 +3256,35 @@
      "constraints": []
     },
     {
+     "name": "load-chunk-units",
+     "flag": "--load-chunk-units",
+     "scope": "workload",
+     "type": "int",
+     "description": "Source units committed per recovery transaction.",
+     "default": 10000,
+     "env": "LOAD_CHUNK_UNITS",
+     "aliases": [],
+     "config": "loadChunkUnits",
+     "constraints": [
+      {
+       "kind": "min",
+       "value": 1
+      }
+     ]
+    },
+    {
+     "name": "load-id",
+     "flag": "--load-id",
+     "scope": "workload",
+     "type": "string",
+     "description": "Durable load identity; empty disables load recovery.",
+     "default": "",
+     "env": "LOAD_ID",
+     "aliases": [],
+     "config": "loadId",
+     "constraints": []
+    },
+    {
      "name": "load-items",
      "flag": "--load-items",
      "scope": "workload",
@@ -3207,6 +3296,23 @@
      "aliases": [],
      "config": "loadItems",
      "constraints": []
+    },
+    {
+     "name": "load-retry-attempts",
+     "flag": "--load-retry-attempts",
+     "scope": "workload",
+     "type": "int",
+     "description": "Maximum attempts per recovery transaction.",
+     "default": 3,
+     "env": "LOAD_RETRY_ATTEMPTS",
+     "aliases": [],
+     "config": "loadRetryAttempts",
+     "constraints": [
+      {
+       "kind": "min",
+       "value": 1
+      }
+     ]
     },
     {
      "name": "load-workers",
@@ -3242,6 +3348,18 @@
      "env": "PG_UNLOGGED",
      "aliases": [],
      "config": "pgUnlogged",
+     "constraints": []
+    },
+    {
+     "name": "resume-load",
+     "flag": "--resume-load",
+     "scope": "workload",
+     "type": "bool",
+     "description": "Continue the existing load-id without recreating tables.",
+     "default": false,
+     "env": "RESUME_LOAD",
+     "aliases": [],
+     "config": "resumeLoad",
      "constraints": []
     },
     {
@@ -11012,7 +11130,7 @@
        "name": "benchmark",
        "description": "Power, two throughput tests and data maintenance",
        "available": false,
-       "reason": "tpcds: benchmark needs pg/mysql, logged built-in schemas/queries, an even streams count >=4, and default single-iteration executor settings",
+       "reason": "tpcds: benchmark needs pg/mysql/trino/impala, logged built-in schemas/queries, an even streams count >=4, and default single-iteration executor settings",
        "nodes": null
       }
      ],
@@ -11420,6 +11538,52 @@
      ]
     },
     {
+     "name": "load-chunk-units",
+     "flag": "--load-chunk-units",
+     "scope": "workload",
+     "type": "int",
+     "description": "Source units committed per recovery transaction.",
+     "default": 10000,
+     "env": "LOAD_CHUNK_UNITS",
+     "aliases": [],
+     "config": "loadChunkUnits",
+     "constraints": [
+      {
+       "kind": "min",
+       "value": 1
+      }
+     ]
+    },
+    {
+     "name": "load-id",
+     "flag": "--load-id",
+     "scope": "workload",
+     "type": "string",
+     "description": "Durable load identity; empty disables load recovery.",
+     "default": "",
+     "env": "LOAD_ID",
+     "aliases": [],
+     "config": "loadId",
+     "constraints": []
+    },
+    {
+     "name": "load-retry-attempts",
+     "flag": "--load-retry-attempts",
+     "scope": "workload",
+     "type": "int",
+     "description": "Maximum attempts per recovery transaction.",
+     "default": 3,
+     "env": "LOAD_RETRY_ATTEMPTS",
+     "aliases": [],
+     "config": "loadRetryAttempts",
+     "constraints": [
+      {
+       "kind": "min",
+       "value": 1
+      }
+     ]
+    },
+    {
      "name": "load-workers",
      "flag": "--load-workers",
      "scope": "workload",
@@ -11572,6 +11736,38 @@
        "value": 999
       }
      ]
+    },
+    {
+     "name": "report-rows",
+     "flag": "--report-rows",
+     "scope": "workload",
+     "type": "string",
+     "description": "Retained query rows in performance-mode reports: sample caps evidence, full keeps every row.",
+     "default": "sample",
+     "env": "REPORT_ROWS",
+     "aliases": [],
+     "config": "reportRows",
+     "constraints": [
+      {
+       "kind": "one-of",
+       "value": [
+        "sample",
+        "full"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "resume-load",
+     "flag": "--resume-load",
+     "scope": "workload",
+     "type": "bool",
+     "description": "Continue the existing load-id without recreating tables.",
+     "default": false,
+     "env": "RESUME_LOAD",
+     "aliases": [],
+     "config": "resumeLoad",
+     "constraints": []
     },
     {
      "name": "scale-factor",

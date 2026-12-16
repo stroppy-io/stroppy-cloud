@@ -91,10 +91,14 @@ WORKLOADS = {
     "tpcc/procs": {
         "params": [
             {"name": "delivery-results", "type": "string", "default": "tpcc-delivery.jsonl"},
+            {"name": "load-chunk-units", "type": "int", "default": 10000, "min": 1},
+            {"name": "load-id", "type": "string", "default": ""},
             {"name": "load-items", "type": "bool", "default": None},
+            {"name": "load-retry-attempts", "type": "int", "default": 3, "min": 1},
             {"name": "load-workers", "type": "int", "default": 1},
             {"name": "pacing", "type": "bool", "default": False},
             {"name": "pg-unlogged", "type": "bool", "default": False},
+            {"name": "resume-load", "type": "bool", "default": False},
             {"name": "retry-attempts", "type": "int", "default": 3},
             {"name": "scale-factor", "type": "int", "default": 1},
             {"name": "spread-warehouses", "type": "bool", "default": False},
@@ -111,10 +115,14 @@ WORKLOADS = {
     "tpcc/tx": {
         "params": [
             {"name": "delivery-results", "type": "string", "default": "tpcc-delivery.jsonl"},
+            {"name": "load-chunk-units", "type": "int", "default": 10000, "min": 1},
+            {"name": "load-id", "type": "string", "default": ""},
             {"name": "load-items", "type": "bool", "default": None},
+            {"name": "load-retry-attempts", "type": "int", "default": 3, "min": 1},
             {"name": "load-workers", "type": "int", "default": 1},
             {"name": "pacing", "type": "bool", "default": False},
             {"name": "pg-unlogged", "type": "bool", "default": False},
+            {"name": "resume-load", "type": "bool", "default": False},
             {"name": "retry-attempts", "type": "int", "default": 3},
             {"name": "scale-factor", "type": "int", "default": 1},
             {"name": "spread-warehouses", "type": "bool", "default": False},
@@ -172,6 +180,9 @@ WORKLOADS = {
     },
     "tpch/tx": {
         "params": [
+            {"name": "load-chunk-units", "type": "int", "default": 10000, "min": 1},
+            {"name": "load-id", "type": "string", "default": ""},
+            {"name": "load-retry-attempts", "type": "int", "default": 3, "min": 1},
             {"name": "load-workers", "type": "int", "default": 0},
             {"name": "mode", "type": "string", "default": "legacy", "choices": ["legacy", "full", "power", "power-query-only", "throughput", "throughput-query-only", "qualification"]},
             {"name": "pg-unlogged", "type": "bool", "default": False},
@@ -181,6 +192,8 @@ WORKLOADS = {
             {"name": "query-stream", "type": "int", "default": 0, "min": 0},
             {"name": "refresh-functions", "type": "bool", "default": False},
             {"name": "refresh-set", "type": "int64", "default": 1, "min": 1, "max": 999},
+            {"name": "report-rows", "type": "string", "default": "sample", "choices": ["sample", "full"]},
+            {"name": "resume-load", "type": "bool", "default": False},
             {"name": "scale-factor", "type": "float64", "default": 1},
             {"name": "sql-dialect", "type": "string", "default": "", "choices": ["", "pg", "gp"]},
             {"name": "sql-file", "type": "string", "default": ""},

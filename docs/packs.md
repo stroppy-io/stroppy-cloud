@@ -857,7 +857,7 @@ validate_population, validate_answers, verify), and every workload parameter the
 package names. Two differences are written down, not asserted equal: the
 package leaves the schema defaults the old compiler baked to stroppy's
 own, and a stroppy release is the package's decision (the old catalog
-pinned 6.5.0, `stroppy/std` runs 6.6.0). The old run
+pinned 6.5.0, `stroppy/std` runs 6.7.0). The old run
 fields — `query_timeout`, `log_level`, `seed`, the step filters — are
 fields of a run (`runs.star`). The noop package is
 not pg-noop: that one is a PostgreSQL-protocol server with the io_uring
@@ -924,9 +924,10 @@ virtual user: under auto tuning its motion rows are the rows of lineitem at
 the scale factor, and the small machine holds them for at most four queries
 at that scale (`vus` 1–4 there). The inputs keep the old
 form's names (`branches` is TPC-B's scale factor; `scale_factor`,
-`streams`). The flags are those of the released stroppy 6.6.0 CLI, read
-from its `run --help` and `probe -o json`; the packages' `testdata` holds
-real reports of that binary against a local PostgreSQL, and the parity
+`streams`). The flags are those of the released stroppy CLI std pins
+(6.7.0), read from its `probe -o json` (`packs/testdata/stroppy-probe.json`);
+the packages' `testdata` holds real reports of stroppy 6.6.0 against a local
+PostgreSQL, and the parity
 test replays them.
 
 - **TPC-B** loads the branches and runs `tpcb/tx` or `tpcb/procs` for a
