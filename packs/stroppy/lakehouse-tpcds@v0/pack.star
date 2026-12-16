@@ -1,6 +1,6 @@
 pack(
     name = "stroppy/lakehouse-tpcds",
-    version = "0.1.4",
+    version = "0.1.5",
     abi = 1,
     description = "TPC-DS over Iceberg on an S3-compatible storage: stroppy loads the tables into the storage, then runs power, throughput and maintenance on the SQL engine.",
     deps = {

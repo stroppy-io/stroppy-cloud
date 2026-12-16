@@ -1,5 +1,6 @@
 load("@testing", "t")
-load("tpcds.star", "benchmark_values", "load_values", "report_incomplete", "tpcds")
+load("@test", "minutes")
+load("tpcds.star", "benchmark_expected", "load_expected", "benchmark_values", "load_values", "report_incomplete", "tpcds")
 
 def test_the_stand_puts_storage_engine_and_generator_apart():
     st = t.stand(tpcds, inputs = {})
@@ -55,3 +56,9 @@ def test_an_unfinished_phase_fails_the_run():
     t.eq(broken != _BENCH, True)
     ctx = t.fake_ctx(files = {"/ws/out/load.json": _LOAD, "/ws/out/benchmark.json": broken}, inputs = {})
     t.failed(tpcds, ctx, report_incomplete)
+
+def test_planned_durations_grow_with_the_scale():
+    t.eq(load_expected(10), minutes(30))
+    t.eq(load_expected(1000), minutes(3000))
+    t.eq(benchmark_expected(10, 4), minutes(150))
+    t.eq(benchmark_expected(1, 4), minutes(60))

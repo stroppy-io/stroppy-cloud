@@ -65,7 +65,18 @@ def _contribution(report, kind):
             return c.get("data")
     return None
 
-def _stroppy(ctx, st, args, name, step):
+# Planned durations grow with the scale: on 16-vCPU nodes SF 10 loaded in
+# 12 minutes and the power phase alone ran about 20.
+def load_expected(sf):
+    return minutes(_max(30, int(sf * 3)))
+
+def benchmark_expected(sf, streams):
+    return minutes(_max(60, int(sf * 3 * (1 + streams))))
+
+def _max(a, b):
+    return a if a > b else b
+
+def _stroppy(ctx, st, args, name, step, expected):
     runner = st.runner.first()
     args = args + ["--report-file", OUT + "/" + name]
     files = {}
@@ -75,7 +86,8 @@ def _stroppy(ctx, st, args, name, step):
     if endpoint != "":
         args += ["-f", runs.CONFIG_FILE]
         files[runs.CONFIG_FILE] = json.encode(runs.config_file({"seed": None}, None, runs.otlp_export(endpoint)))
-    result = ctx.container(runner, STROPPY.image, args = args, env = AWS_ENV, out = OUT, files = files, step = step)
+    result = ctx.container(runner, STROPPY.image, args = args, env = AWS_ENV, out = OUT, files = files, step = step,
+                           expected = expected)
     read = ctx.file.read(runner, result.out + "/" + name) if result.out else None
     if read == None or not read.ok:
         if not result.ok:
@@ -102,7 +114,7 @@ def _run(ctx, i, st):
     runner, result, report = _stroppy(ctx, st, [
         "run", "tpcds/s3", "--catalog-uri", lakehouse.catalog_uri(st), "--warehouse", lakehouse.warehouse,
         "--s3-endpoint", ENDPOINT, "--scale-factor", sf,
-    ], "load.json", step_load)
+    ], "load.json", step_load, load_expected(i.scale_factor))
     data = _contribution(report, "tpcds.s3_load")
     if data == None or len(data.get("tables", [])) != 24 or data.get("total_rows", 0) <= 0:
         ctx.fail(report_incomplete, file = "load.json", reason = "tables")
@@ -112,7 +124,7 @@ def _run(ctx, i, st):
     runner, result, report = _stroppy(ctx, st, [
         "run", "tpcds", "-d", "trino", "-D", "url=" + lakehouse.trino_url(st), "--scale-factor", sf,
         "--benchmark=true", "--streams", str(i.streams), "--refresh-set", "1",
-    ], "benchmark.json", step_benchmark)
+    ], "benchmark.json", step_benchmark, benchmark_expected(i.scale_factor, i.streams))
     data = _contribution(report, "tpcds.benchmark")
     if data == None or [p["status"] for p in data.get("phases", []) if p.get("status") != "completed"]:
         ctx.fail(report_incomplete, file = "benchmark.json", reason = "phases")
