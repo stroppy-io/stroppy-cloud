@@ -1,6 +1,7 @@
 {
   "tests.tpcds": "TPC-DS on a LakeHouse over S3",
   "inputs.storage": "S3 storage",
+  "inputs.storage.ceph": "Ceph RGW",
   "inputs.storage.garage": "Garage",
   "inputs.storage.minio": "MinIO",
   "inputs.storage.seaweedfs": "SeaweedFS",

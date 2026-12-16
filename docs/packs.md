@@ -1109,6 +1109,16 @@ Four packages compare S3-compatible storages under TPC-DS on Iceberg.
   different nodes. weed runs as the container's root: the image hands
   `/data` to its own user only when `/data` itself is foreign, and the disks
   are mounted below it.
+- `stroppy/ceph` runs Ceph v21.2.0 without cephadm: one container per node
+  runs a script that writes `ceph.conf` and keyrings from the stand's
+  constants and starts a monitor on the first three nodes, the manager on
+  the first, an OSD per disk on a BlueStore file (`/dataN/osd`, a twentieth
+  of the disk left to the filesystem) and a RADOS gateway. The first node
+  creates the data pool erasure-coded 2+2 with host as the failure domain
+  (`bulk`, so its placement groups exist before the load) and the stand's
+  S3 user; the other RGW pools keep three copies on different hosts. Every
+  step is skipped when its state is on disk, so a restarted container
+  rejoins the same cluster.
 - `stroppy/lakehouse` is the query side on three `engine` nodes (`l`
   highmem): Lakekeeper with its Postgres on the first node and Trino 484 on
   all three, the coordinator working too. stroppy passes its warehouse both
