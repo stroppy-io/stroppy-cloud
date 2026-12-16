@@ -168,9 +168,9 @@ export function RunLogsTab({
 
   // ── Home / End replace the buffer with the absolute oldest / newest page ──
   const jump = useRef<'top' | 'bottom' | null>(null)
-  // biome-ignore lint/correctness/useExhaustiveDependencies: runs once the replaced buffer has rendered
   useLayoutEffect(() => {
-    if (!jump.current) return
+    // The jump waits for the replaced buffer to hold a line.
+    if (!jump.current || lines.length === 0) return
     if (jump.current === 'top') viewRef.current?.scrollToTop()
     else viewRef.current?.scrollToBottom()
     jump.current = null

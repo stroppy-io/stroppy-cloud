@@ -14,7 +14,10 @@
     "yanked": "Withdrawn",
     "noTests": "This version exports no tests",
     "badLocale": "Cannot read the package translations for this language",
-    "noCard": "The test manifest has no card"
+    "noCard": "The test manifest has no card",
+    "details": "Parameters and result preview",
+    "search": "Find a test",
+    "notFound": "No tests match your search."
   },
   "pages": {
     "runData": "Data is available in a run",
@@ -50,7 +53,7 @@
   "list": {
     "title": "Packages",
     "empty": "No packages in the registry yet",
-    "edit": "Edit",
+    "edit": "Open code",
     "scope_shared": "shared",
     "scope_tenant": "tenant",
     "subtitle": "Starlark packages: the code of the tests, each in versions — the shared stroppy area and this tenant's own",

@@ -1,8 +1,11 @@
 import { keys } from '@api/queries/keys'
+import { packRunMutations } from '@api/queries/pack-runs'
 import { type Preset, type PresetWrite, presetMutations, presetQueries } from '@api/queries/presets'
+import { exampleQueries } from '@api/queries/results'
+import type { Example } from '@api/types'
 import { AppLink } from '@app/AppLink'
 import { ErrorState } from '@app/ErrorState'
-import { Page } from '@app/Page'
+import { Page, PageFill } from '@app/Page'
 import { PageHeader } from '@app/PageHeader'
 import { toast } from '@app/Toaster'
 import { ServerErrorAlert } from '@components/ServerErrorAlert'
@@ -11,24 +14,26 @@ import type { GrafanaTheme2 } from '@grafana/data'
 import {
   Button,
   ConfirmModal,
+  Dropdown,
   IconButton,
   LoadingPlaceholder,
+  Menu,
   Stack,
   Text,
   ToolbarButton,
-  Tooltip,
   useStyles2,
 } from '@grafana/ui'
 import { parseTestAddress } from '@helpers/test-address'
 import { useTenant } from '@hooks/useTenant'
+import { useStore } from '@tanstack/react-form'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ClonePresetModal } from './ClonePresetModal'
 import { PresetCheck } from './PresetCheck'
-import { bodyOf, PresetFormFields, usePresetForm } from './PresetForm'
-import { sameWrite } from './preset-model'
+import { bodyOf, formValuesOf, PresetFormFields, usePresetForm } from './PresetForm'
+import { canonical, sameWrite, validationInput } from './preset-model'
 
 const getStyles = (theme: GrafanaTheme2) => ({
   body: css({
@@ -38,8 +43,21 @@ const getStyles = (theme: GrafanaTheme2) => ({
     alignItems: 'start',
     [theme.breakpoints.down('lg')]: { gridTemplateColumns: 'minmax(0, 1fr)' },
   }),
-  form: css({ display: 'flex', flexDirection: 'column', gap: theme.spacing(2), maxWidth: 760 }),
-  aside: css({ display: 'flex', flexDirection: 'column', gap: theme.spacing(3) }),
+  form: css({ display: 'flex', flexDirection: 'column', minWidth: 0 }),
+  aside: css({
+    display: 'flex',
+    flexDirection: 'column',
+    gap: theme.spacing(2),
+    background: theme.colors.background.secondary,
+    padding: theme.spacing(2),
+    borderRadius: theme.shape.radius.default,
+    minWidth: 0,
+    position: 'sticky',
+    top: 0,
+    alignSelf: 'start',
+    '&:has(details[open])': { position: 'static' },
+    '& summary': { cursor: 'pointer' },
+  }),
 })
 
 // The stored preset as the body that would write it.
@@ -53,12 +71,26 @@ function storedWrite(preset: Preset): PresetWrite {
 
 // One preset: what it is, which test, what the test is given and where it
 // runs — and, once saved, what a launch would take and the runs it made.
-export function PresetPage({ slug, id }: { slug: string; id: string }) {
+export function PresetPage({
+  slug,
+  id,
+  example,
+}: {
+  slug: string
+  id: string
+  example?: Example['id']
+}) {
   const { t } = useTranslation()
   const isNew = id === 'new'
   const stored = useQuery({ ...presetQueries.detail(slug, id), enabled: !isNew })
 
-  if (!isNew && stored.isPending) {
+  const examples = useQuery({ ...exampleQueries.list(), enabled: isNew && !!example })
+  const seed = isNew ? examples.data?.data.find((item) => item.id === example) : undefined
+  if (isNew && example && examples.isError)
+    return <ErrorState error={examples.error} onRetry={() => void examples.refetch()} />
+  if (isNew && example && examples.isSuccess && !seed)
+    return <Text>{t('examples.empty.none')}</Text>
+  if ((isNew && example && examples.isPending) || (!isNew && stored.isPending)) {
     return (
       <Page width="wide">
         <LoadingPlaceholder text={t('common.misc.loading')} />
@@ -74,14 +106,28 @@ export function PresetPage({ slug, id }: { slug: string; id: string }) {
   }
 
   // The form is made once the stored preset is read: its values are the form's.
-  return <PresetEditor key={stored.data?.id ?? 'new'} slug={slug} id={id} preset={stored.data} />
+  return (
+    <PresetEditor
+      key={stored.data?.id ?? seed?.id ?? 'new'}
+      slug={slug}
+      id={id}
+      preset={stored.data}
+      initial={
+        seed
+          ? { name: t(`examples.items.${seed.id}.title`), test: seed.test, inputs: seed.inputs }
+          : undefined
+      }
+    />
+  )
 }
 
 function PresetEditor({
   slug,
   id,
   preset,
+  initial,
 }: {
+  initial?: PresetWrite
   slug: string
   id: string
   preset: Preset | undefined
@@ -113,10 +159,37 @@ function PresetEditor({
   })
   // The form is told about a failed save by its own submit, which shows the
   // error at the fields; the mutation is what it calls.
-  const { form, source, inputs, clearInputs } = usePresetForm(slug, preset, async (body) => {
-    await save.mutateAsync(body)
-  })
+  const { form, source, inputs, clearInputs } = usePresetForm(
+    slug,
+    preset ?? initial,
+    async (body) => {
+      await save.mutateAsync(body)
+    }
+  )
 
+  const values = useStore(form.baseStore, (state) => state.values)
+  const draft = bodyOf(values, source)
+  const saved = preset && storedWrite(preset)
+  // Until the test it names is read, a stored preset has no body to compare:
+  // it is not "changed" while its form loads.
+  const settling = !!preset && source.loading
+  const dirty = !settling && !sameWrite(draft, saved)
+  const input = validationInput(draft)
+  const revision = canonical(input)
+  const changed = !settling && revision !== canonical(validationInput(saved))
+  const attempt = useRef<{ revision: string; key: string }>(undefined)
+  const once = useMutation({
+    mutationFn: (body: NonNullable<typeof input>) => {
+      if (attempt.current?.revision !== revision)
+        attempt.current = { revision, key: crypto.randomUUID() }
+      return packRunMutations.launch(slug, body, attempt.current.key)
+    },
+    onSuccess: ({ id: run }) => {
+      void client.invalidateQueries({ queryKey: keys.t(slug) })
+      void navigate({ to: '/t/$slug/runs/$id', params: { slug, id: run } })
+    },
+    onError: (e) => toast.error(e, { texts: source.texts }),
+  })
   const launch = useMutation({
     mutationFn: () => presetMutations.run(slug, preset?.id ?? id, launchKey),
     onSuccess: async ({ id: run }) => {
@@ -139,121 +212,161 @@ function PresetEditor({
     onError: (e) => toast.error(e),
   })
 
-  const address = parseTestAddress(preset?.test ?? '')
-  const title = preset?.name ?? t('presets.new')
+  const address = parseTestAddress(draft?.test ?? '')
+  const title = preset?.name ?? initial?.name ?? t('presets.new')
+  const busy = save.isPending || launch.isPending || once.isPending
 
   return (
-    <Page width="wide">
+    <Page width="wide" fill>
       <PageHeader
         icon="bookmark"
         title={title}
         subtitle={
-          address && (
+          address &&
+          source.release && (
             <AppLink
-              to="/t/$slug/packs"
-              params={{ slug }}
-              search={{ q: `${address.owner}/${address.name}` }}
+              to="/t/$slug/packs/$owner/$name/$version"
+              params={{
+                slug,
+                owner: address.owner,
+                name: address.name,
+                version: source.release.version,
+              }}
             >
-              {preset?.test}
+              {draft?.test}
             </AppLink>
           )
         }
         actions={
           <Stack alignItems="center" gap={1}>
-            {preset && writable && (
-              <>
-                <Tooltip content={t('presets.clone')}>
-                  <IconButton
-                    name="copy"
-                    onClick={() => setDialog('clone')}
-                    aria-label={t('presets.clone')}
-                  />
-                </Tooltip>
-                <Tooltip content={t('common.actions.delete')}>
-                  <IconButton
-                    name="trash-alt"
-                    onClick={() => setDialog('delete')}
-                    aria-label={t('common.actions.delete')}
-                  />
-                </Tooltip>
-              </>
+            {preset && (
+              <AppLink to="/t/$slug/runs" params={{ slug }} search={{ preset: preset.id }}>
+                {t('presets.runs')}
+              </AppLink>
+            )}
+            {writable && preset && (
+              <Dropdown
+                overlay={
+                  <Menu>
+                    <Menu.Item
+                      icon="copy"
+                      label={t('presets.clone')}
+                      onClick={() => setDialog('clone')}
+                    />
+                    <Menu.Item
+                      icon="clock-nine"
+                      label={t('schedules.new')}
+                      disabled={dirty}
+                      onClick={() =>
+                        void navigate({
+                          to: '/t/$slug/schedules/new',
+                          params: { slug },
+                          search: { kind: 'preset', target: preset.id },
+                        })
+                      }
+                    />
+                    <Menu.Divider />
+                    <Menu.Item
+                      icon="trash-alt"
+                      destructive
+                      label={t('common.actions.delete')}
+                      onClick={() => setDialog('delete')}
+                    />
+                  </Menu>
+                }
+              >
+                <IconButton name="ellipsis-v" aria-label={t('common.actions.more')} />
+              </Dropdown>
             )}
             {writable && (
               <>
-                <form.Subscribe selector={(s) => s.canSubmit}>
-                  {(canSubmit) => (
-                    <Button
-                      variant="secondary"
-                      icon="save"
-                      disabled={!canSubmit || save.isPending}
-                      onClick={() => void form.handleSubmit()}
-                    >
-                      {t('common.actions.save')}
-                    </Button>
-                  )}
-                </form.Subscribe>
-                {preset && (
-                  <ToolbarButton variant="canvas" onClick={() => form.reset()}>
+                {dirty && preset && (
+                  <ToolbarButton
+                    variant="canvas"
+                    disabled={busy}
+                    onClick={() => {
+                      form.reset(formValuesOf(preset))
+                      clearInputs()
+                    }}
+                  >
                     {t('presets.discard')}
                   </ToolbarButton>
                 )}
-                <form.Subscribe selector={(s) => s.values}>
-                  {(values) => {
-                    // The launch runs what is stored: a change is saved first.
-                    const dirty = !sameWrite(bodyOf(values, source), preset && storedWrite(preset))
-                    const run = (
-                      <Button
-                        icon="play"
-                        disabled={!preset || dirty || launch.isPending}
-                        onClick={() => launch.mutate()}
-                      >
-                        {t('presets.run')}
-                      </Button>
-                    )
-                    return dirty && preset ? (
-                      <Tooltip content={t('presets.saveFirst')}>{run}</Tooltip>
-                    ) : (
-                      run
-                    )
-                  }}
-                </form.Subscribe>
+                {dirty && input?.provider_profile_id && (
+                  <Button
+                    icon="play"
+                    variant={initial ? 'primary' : 'secondary'}
+                    disabled={busy || !!source.error || !source.test}
+                    onClick={() => once.mutate(input)}
+                  >
+                    {t('presets.once')}
+                  </Button>
+                )}
+                {dirty ? (
+                  <Button
+                    variant={initial && input?.provider_profile_id ? 'secondary' : 'primary'}
+                    icon="save"
+                    disabled={busy}
+                    onClick={() => void form.handleSubmit()}
+                  >
+                    {t(preset ? 'common.actions.save' : 'presets.saveAs')}
+                  </Button>
+                ) : (
+                  <Button icon="play" disabled={busy} onClick={() => launch.mutate()}>
+                    {t('presets.run')}
+                  </Button>
+                )}
               </>
             )}
           </Stack>
         }
       />
-      <div className={styles.body}>
-        <form
-          className={styles.form}
-          onSubmit={(e) => {
-            e.preventDefault()
-            void form.handleSubmit()
-          }}
-        >
-          {!writable && <Text color="secondary">{t('presets.readOnly')}</Text>}
-          <PresetFormFields
-            slug={slug}
-            form={form}
-            inputs={inputs}
-            onInputsChange={clearInputs}
-            readOnly={!writable}
-          />
-          <form.Subscribe selector={(s) => s.errorMap.onServer}>
-            {(serverError) => <ServerErrorAlert error={serverError} />}
-          </form.Subscribe>
-        </form>
-        <aside className={styles.aside}>
-          {preset && <PresetCheck slug={slug} id={preset.id} texts={source.texts} />}
-          {preset && (
-            <Stack direction="column" gap={1}>
-              <Text weight="medium">{t('presets.runs')}</Text>
-              <AppLink to="/t/$slug/runs" params={{ slug }} search={{ preset: preset.id }}>
-                {t('presets.allRuns')}
-              </AppLink>
-            </Stack>
-          )}
-        </aside>
-      </div>
+      <PageFill scroll>
+        <div className={styles.body}>
+          <form
+            className={styles.form}
+            onSubmit={(e) => {
+              e.preventDefault()
+              if (writable && dirty && !busy) void form.handleSubmit()
+            }}
+          >
+            {!writable && <Text color="secondary">{t('presets.readOnly')}</Text>}
+            <PresetFormFields
+              slug={slug}
+              form={form}
+              inputs={inputs}
+              onInputsChange={clearInputs}
+              stored={!!preset}
+              readOnly={!writable || busy}
+            />
+            <form.Subscribe selector={(s) => s.errorMap.onServer}>
+              {(serverError) => <ServerErrorAlert error={serverError} />}
+            </form.Subscribe>
+          </form>
+          <aside className={styles.aside}>
+            {settling ? (
+              <LoadingPlaceholder text={t('common.misc.loading')} />
+            ) : (
+              <>
+                {changed && <Text weight="medium">{t('presets.check.draft')}</Text>}
+                {input && (!changed || input.provider_profile_id) ? (
+                  <PresetCheck
+                    key={revision}
+                    slug={slug}
+                    id={preset?.id ?? ''}
+                    draft={changed ? input : undefined}
+                    texts={source.texts}
+                  />
+                ) : (
+                  <Text color="secondary">
+                    {t(input ? 'presets.form.profileRequired' : 'presets.form.testRequired')}
+                  </Text>
+                )}
+              </>
+            )}
+          </aside>
+        </div>
+      </PageFill>
       {dialog === 'delete' && preset && (
         <ConfirmModal
           isOpen

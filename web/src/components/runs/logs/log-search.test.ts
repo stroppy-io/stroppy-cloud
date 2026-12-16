@@ -3,7 +3,7 @@ import { expect, it } from 'vitest'
 import { logFilter, runLogsSearchSchema } from './log-search'
 
 it('keeps wrapping, paused tail and the line anchor in the same log address', () => {
-  const url = { role: ['worker'], wrap: true, tail: false, line: 42, refresh: 'off' }
+  const url = { filters: true, role: ['worker'], wrap: true, tail: false, line: 42, refresh: 'off' }
   expect(refreshFromPicker('')).toBe(url.refresh)
   expect(runLogsSearchSchema.parse(url)).toMatchObject(url)
 })

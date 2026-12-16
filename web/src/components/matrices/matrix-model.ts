@@ -2,7 +2,6 @@
 // the API takes them, and what a cell of the preview shows. Pure.
 import type { MatrixCell, MatrixWrite } from '@api/queries/presets'
 import type { Run, RunStatus } from '@api/types'
-import { isTerminal } from '@helpers/run-status'
 
 // An axis as the editor holds it: the input it varies and the values as typed.
 export interface AxisRow {
@@ -46,7 +45,7 @@ export function parseAxisValue(text: string, kind: string | undefined): unknown 
     case 'size':
       return trimmed !== '' && Number.isFinite(Number(trimmed)) ? Number(trimmed) : trimmed
     case 'bool':
-      return trimmed === 'true'
+      return trimmed === 'true' || trimmed === 'false' ? trimmed === 'true' : trimmed
     default:
       break
   }
@@ -129,6 +128,60 @@ export function matrixRenderRuns<R extends Pick<Run, 'id' | 'pack'>>(
   })
 }
 
+export function sharedKinds(
+  groups: readonly (readonly { key: string; kind: string }[])[]
+): InputKinds {
+  const common = new Map((groups[0] ?? []).map(({ key, kind }) => [key, kind]))
+  for (const inputs of groups.slice(1)) {
+    const kinds = new Map(inputs.map(({ key, kind }) => [key, kind]))
+    for (const [key, kind] of common) if (kinds.get(key) !== kind) common.delete(key)
+  }
+  return common
+}
+
+// Only expand the visible prefix, even for a very large Cartesian product.
+export function composition(matrix: MatrixWrite, limit: number) {
+  const axes = matrix.axes ?? []
+  const rows: { id: string; changes: string }[] = []
+  const perPreset = cellCount(matrix) / matrix.presets.length
+  for (const id of matrix.presets) {
+    for (let index = 0; index < perPreset; index++) {
+      if (rows.length >= limit) return rows
+      let stride = perPreset
+      const changes = axes
+        .map((axis) => {
+          stride /= axis.values.length
+          return `${axis.input}: ${textOfValue(axis.values[Math.floor(index / stride) % axis.values.length])}`
+        })
+        .join(' · ')
+      rows.push({ id, changes })
+    }
+  }
+  return rows
+}
+
+export const outcomes = [
+  'completed',
+  'failed',
+  'cancelled',
+  'live',
+  'refused',
+  'missing',
+  'unread',
+] as const
+export type Outcome = (typeof outcomes)[number]
+export function cellState(
+  cell: MatrixCell,
+  statusOf: (run: string) => RunStatus | undefined
+): Outcome {
+  if (cell.refusal) return 'refused'
+  if (!cell.run_id) return 'missing'
+  const status = statusOf(cell.run_id)
+  if (!status) return 'unread'
+  if (status === 'completed' || status === 'failed' || status === 'cancelled') return status
+  return 'live'
+}
+
 // What a launch still offers to do: how many of its runs are going, and
 // how many cells could be launched again — refused at the launch, or whose
 // run failed or was stopped. `statusOf` is how the run of a cell went;
@@ -136,17 +189,56 @@ export function matrixRenderRuns<R extends Pick<Run, 'id' | 'pack'>>(
 export function cellCounts(
   cells: readonly MatrixCell[],
   statusOf: (run: string) => RunStatus | undefined
-): { live: number; toRetry: number } {
-  let live = 0
-  let toRetry = 0
-  for (const cell of cells) {
-    if (cell.refusal) {
-      toRetry++
-      continue
-    }
-    const status = cell.run_id ? statusOf(cell.run_id) : undefined
-    if (status === undefined || !isTerminal(status)) live++
-    if (status === 'failed' || status === 'cancelled') toRetry++
+) {
+  const counts = {
+    completed: 0,
+    failed: 0,
+    cancelled: 0,
+    live: 0,
+    refused: 0,
+    missing: 0,
+    unread: 0,
   }
-  return { live, toRetry }
+  for (const cell of cells) counts[cellState(cell, statusOf)]++
+  return { ...counts, toRetry: counts.failed + counts.cancelled + counts.refused + counts.missing }
+}
+
+export function isNumericKind(kind: string | undefined) {
+  return kind === 'int' || kind === 'float' || kind === 'size'
+}
+export function axisValues(text: string, kind: string | undefined) {
+  return text.split(isNumericKind(kind) ? ',' : '\n')
+}
+// What is wrong with one axis, if anything: no parameter chosen, a parameter
+// another axis already varies, no values, or a value the parameter's kind
+// does not take. `taken` names the parameters of the axes before it.
+export type AxisProblem = 'input' | 'duplicate' | 'empty' | 'value'
+export function axisProblem(
+  axis: AxisRow,
+  kind: string | undefined,
+  taken: readonly string[] = []
+): AxisProblem | undefined {
+  if (!axis.input || !kind) return 'input'
+  if (taken.includes(axis.input)) return 'duplicate'
+  if (!axis.values.length) return 'empty'
+  const bad = axis.values.some((value) => {
+    if (!value.trim()) return true
+    if (!isNumericKind(kind)) return kind === 'bool' && value !== 'true' && value !== 'false'
+    const n = Number(value)
+    return !Number.isFinite(n) || (kind !== 'float' && !Number.isSafeInteger(n))
+  })
+  return bad ? 'value' : undefined
+}
+
+// The cells of a matrix as its grid: one row per preset, in the order the
+// presets first appear, each row in the cells' own order.
+export function gridRows<Cell>(cells: readonly Cell[], presetOf: (cell: Cell) => string) {
+  const rows = new Map<string, Cell[]>()
+  for (const cell of cells) {
+    const preset = presetOf(cell)
+    const row = rows.get(preset)
+    if (row) row.push(cell)
+    else rows.set(preset, [cell])
+  }
+  return [...rows]
 }

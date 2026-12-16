@@ -6,6 +6,7 @@ import { toast } from '@app/Toaster'
 import { ConfirmAction } from '@components/ConfirmAction'
 import { RelativeTime } from '@components/RelativeTime'
 import { StatusBadge } from '@components/StatusBadge'
+import { asValues } from '@components/schema/engine'
 import { css, cx } from '@emotion/css'
 import type { GrafanaTheme2 } from '@grafana/data'
 import { Badge, Button, Icon, Stack, Text, Tooltip, useStyles2 } from '@grafana/ui'
@@ -143,7 +144,7 @@ export function ProvidersPage() {
       ) : (
         <div className={styles.grid}>
           {providers.map((p) => {
-            const settings = (p.settings ?? {}) as Record<string, unknown>
+            const settings = asValues(p.settings)
             const location = String(settings.zone ?? settings.region ?? '—')
             const scope = String(settings.folder_id ?? settings.vpc ?? settings.cloud_id ?? '')
             const stale =
@@ -152,6 +153,7 @@ export function ProvidersPage() {
             const busy = p.status === 'verifying' || p.status === 'deleting'
             return (
               <article
+                id={p.id}
                 key={p.id}
                 className={cx(styles.card, p.status === 'failed' && styles.failed)}
                 aria-label={p.name}

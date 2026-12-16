@@ -1,6 +1,13 @@
 import { i18n } from '@lib/i18n'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { fillText, packFailureText, refusalWord, refusalWords } from './pack-texts'
+import {
+  fillText,
+  inputWord,
+  packFailureText,
+  refusalWord,
+  refusalWords,
+  testTexts,
+} from './pack-texts'
 
 describe('a package text with placeholders', () => {
   it('fills each placeholder with its parameter', () => {
@@ -114,4 +121,31 @@ describe('the words of declared refusals', () => {
       refusalWord({ key: 'memtx_too_small', params: { need_gb: '1', have_gb: '0' } }, undefined)
     ).toBeUndefined()
   })
+})
+
+it("names a test's inputs by the package that declared them", () => {
+  const texts = new Map([
+    ['inputs.version', 'PostgreSQL version'],
+    ['tests.tpcc_mysql', 'TPC-C on MySQL'],
+    ['tpcc_mysql/inputs.version', 'Server version'],
+    ['tpcc_mysql/hints.version', '8.0 to 8.4'],
+    ['tpcc/inputs.version', 'PostgreSQL version'],
+  ])
+  expect(testTexts(texts, 'tpcc_mysql').get('inputs.version')).toBe('Server version')
+  // Whichever order the words arrive in, the test's own win.
+  const reversed = new Map([...texts].reverse())
+  expect(testTexts(reversed, 'tpcc_mysql').get('inputs.version')).toBe('Server version')
+  expect(testTexts(reversed, 'tpcc').get('inputs.version')).toBe('PostgreSQL version')
+  expect(testTexts(texts, 'tpcc_mysql').get('hints.version')).toBe('8.0 to 8.4')
+  expect(testTexts(texts, 'tpcc_mysql').get('tests.tpcc_mysql')).toBe('TPC-C on MySQL')
+  expect(testTexts(texts, 'tpcc_mysql').has('tpcc/inputs.version')).toBe(false)
+  expect(testTexts(texts, 'tpcc').get('inputs.version')).toBe('PostgreSQL version')
+})
+
+it.each([
+  ['the test own word', new Map([['tpcc/inputs.warehouses', 'Warehouses']]), 'Warehouses'],
+  ['the package word', new Map([['inputs.warehouses', 'Склады']]), 'Склады'],
+  ['the key without words', undefined, 'warehouses'],
+])('names an input by %s', (_, texts, word) => {
+  expect(inputWord(texts, 'tpcc', 'warehouses')).toBe(word)
 })

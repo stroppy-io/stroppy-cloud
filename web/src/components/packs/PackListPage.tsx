@@ -17,7 +17,7 @@ import type { TFunction } from 'i18next'
 import { useCallback, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { z } from 'zod'
-import { browseVersion, editLink, filterPackages, newestVersion } from './list-model'
+import { browseLink, browseVersion, editLink, filterPackages, newestVersion } from './list-model'
 
 // The list's search lives in the URL; an absent or empty q shows everything.
 export const packListSearchSchema = z.object({
@@ -43,7 +43,7 @@ function columns(
       header: t('packs.list.columns.package'),
       render: (pkg) => ({
         title: `${pkg.owner}/${pkg.name}`,
-        link: editLink(slug, pkg),
+        link: browseLink(slug, pkg),
         subtitle: pkg.description || undefined,
       }),
     }),

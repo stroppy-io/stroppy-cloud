@@ -2,7 +2,8 @@ import { keys } from '@api/queries/keys'
 import { exampleMutations } from '@api/queries/results'
 import type { Example, TenantMembership } from '@api/types'
 import { toast } from '@app/Toaster'
-import { Button, Field, Input, Modal, Stack, Text } from '@grafana/ui'
+import { FormActions } from '@components/FormActions'
+import { Field, Input, Modal, Stack, Text } from '@grafana/ui'
 import { applyServerErrors, firstError, REWARD_EARLY } from '@helpers/form'
 import { useForm } from '@tanstack/react-form'
 import { useQueryClient } from '@tanstack/react-query'
@@ -98,18 +99,17 @@ export function CloneModal({
               </form.Field>
             </>
           )}
-          <Modal.ButtonRow>
-            <Button variant="secondary" onClick={onClose}>
-              {t('common.actions.cancel')}
-            </Button>
-            <Button
-              type="submit"
-              icon={form.state.isSubmitting ? 'spinner' : 'save'}
-              disabled={!slug || form.state.isSubmitting}
-            >
-              {t('examples.actions.clone')}
-            </Button>
-          </Modal.ButtonRow>
+          <form.Subscribe selector={(s) => [s.isSubmitting, s.errorMap.onServer] as const}>
+            {([pending, error]) => (
+              <FormActions
+                end
+                label={t('examples.actions.clone')}
+                pending={pending}
+                error={error}
+                onCancel={onClose}
+              />
+            )}
+          </form.Subscribe>
         </Stack>
       </form>
     </Modal>

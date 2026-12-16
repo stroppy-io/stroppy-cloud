@@ -14,7 +14,9 @@
       "best": "Best",
       "median": "Median",
       "latest": "Latest"
-    }
+    },
+    "guide": "Choose a package to compare runs of the same workload. Each group has its own ranking.",
+    "noPacks": "No packages available in this scope."
   },
   "rating": {
     "title": "Rating",

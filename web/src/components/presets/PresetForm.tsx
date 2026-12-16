@@ -1,10 +1,11 @@
-import type { Preset, PresetWrite } from '@api/queries/presets'
+import type { PresetWrite } from '@api/queries/presets'
 import { providerQueries } from '@api/queries/settings'
 import { ErrorState } from '@app/ErrorState'
+import { FormSection } from '@components/FormSection'
 import { packLaunchSchema, packLaunchValues } from '@components/packs/pack-launch'
-import type { Values } from '@components/schema/engine'
+import { asValues, type Values } from '@components/schema/engine'
 import { SchemaForm } from '@components/schema/SchemaForm'
-import { Alert, Combobox, Field, Input, TextArea } from '@grafana/ui'
+import { Alert, Combobox, Field, Input, LoadingPlaceholder, Text, TextArea } from '@grafana/ui'
 import { applyServerErrors, firstError, REWARD_EARLY, type ServerErrors } from '@helpers/form'
 import { parseTestAddress, type TestAddress, testAddress } from '@helpers/test-address'
 import { useForm, useStore } from '@tanstack/react-form'
@@ -37,12 +38,12 @@ export const emptyFormValues: PresetFormValues = {
   bind: {},
 }
 
-export function formValuesOf(preset: Preset): PresetFormValues {
+export function formValuesOf(preset: PresetWrite): PresetFormValues {
   return {
     name: preset.name,
     description: preset.description ?? '',
     address: parseTestAddress(preset.test),
-    inputs: (preset.inputs ?? {}) as Values,
+    inputs: asValues(preset.inputs),
     profile: preset.provider_profile_id ?? '',
     bind: preset.bind ?? {},
   }
@@ -67,7 +68,7 @@ export function bodyOf(values: PresetFormValues, source: TestSource): PresetWrit
 // preset being edited, if any.
 export function usePresetForm(
   slug: string,
-  saved: Preset | undefined,
+  saved: PresetWrite | undefined,
   onSave: (body: PresetWrite) => Promise<void>
 ) {
   const { t } = useTranslation()
@@ -145,6 +146,7 @@ export function PresetFormFields({
   inputs,
   onInputsChange,
   readOnly,
+  stored,
 }: {
   slug: string
   form: PresetForm
@@ -154,6 +156,7 @@ export function PresetFormFields({
   // Called when they no longer apply: an input or the test changed.
   onInputsChange: () => void
   readOnly: boolean
+  stored: boolean
 }) {
   const { t } = useTranslation()
   const providers = useQuery(providerQueries.list(slug))
@@ -161,142 +164,156 @@ export function PresetFormFields({
   const address = useStore(form.baseStore, (state) => state.values.address)
   const source = useTestSource(slug, address)
   const schema = source.test ? packLaunchSchema(source.test.schema, source.texts) : undefined
+  const initial = useMemo(() => packLaunchValues(source.test?.inputs ?? []), [source.test])
   // What the server said of another test's inputs says nothing of these.
   const said = inputs && inputs.test === address ? inputs.errors : undefined
 
+  const profile = useStore(form.baseStore, (state) => state.values.profile)
+  const name = useStore(form.baseStore, (state) => state.values.name)
+  const bound = useStore(form.baseStore, (state) => Object.keys(state.values.bind).length)
+  const testTitle = source.address
+    ? (source.texts.get(`tests.${source.address.key}`) ?? source.address.key)
+    : address
+      ? testAddress(address)
+      : t('presets.form.testRequired')
+  const where = [
+    ready.find((provider) => provider.id === profile)?.name,
+    bound > 0 ? t('presets.form.boundStands', { count: bound }) : undefined,
+  ]
+    .filter(Boolean)
+    .join(' · ')
+
   return (
     <>
-      <form.Field name="name">
-        {(field) => (
-          <Field
-            label={t('presets.form.name')}
-            invalid={!!firstError(field.state.meta)}
-            error={firstError(field.state.meta)}
-            htmlFor={field.name}
-            required
-          >
-            <Input
-              id={field.name}
-              value={field.state.value}
-              onBlur={field.handleBlur}
-              readOnly={readOnly}
-              placeholder={t('presets.form.namePlaceholder')}
-              onChange={(e) => field.handleChange(e.currentTarget.value)}
-            />
-          </Field>
-        )}
-      </form.Field>
-      <form.Field name="description">
-        {(field) => (
-          <Field
-            label={t('presets.form.description')}
-            invalid={!!firstError(field.state.meta)}
-            error={firstError(field.state.meta)}
-            htmlFor={field.name}
-          >
-            <TextArea
-              id={field.name}
-              rows={2}
-              value={field.state.value}
-              onBlur={field.handleBlur}
-              readOnly={readOnly}
-              onChange={(e) => field.handleChange(e.currentTarget.value)}
-            />
-          </Field>
-        )}
-      </form.Field>
-      <form.Field name="address">
-        {(field) => (
-          <Field
-            label={t('presets.form.test')}
-            description={t('presets.form.testHint')}
-            invalid={!!firstError(field.state.meta)}
-            error={firstError(field.state.meta)}
-            required
-          >
-            <TestPicker
-              slug={slug}
-              value={field.state.value}
-              disabled={readOnly}
-              onChange={(next) => {
-                // Another test takes other inputs.
-                field.handleChange(next)
-                form.setFieldValue('inputs', {})
-              }}
-            />
-          </Field>
-        )}
-      </form.Field>
-      <form.Field name="inputs">
-        {(field) =>
-          source.test ? (
+      <FormSection title={t('presets.form.test')} value={testTitle} folded={stored}>
+        <form.Field name="address">
+          {(field) => (
+            <Field invalid={!!firstError(field.state.meta)} error={firstError(field.state.meta)}>
+              <TestPicker
+                slug={slug}
+                value={field.state.value}
+                disabled={readOnly}
+                onChange={(next) => {
+                  // Another test takes other inputs.
+                  field.handleChange(next)
+                  form.setFieldValue('inputs', {})
+                }}
+              />
+            </Field>
+          )}
+        </form.Field>
+      </FormSection>
+      <FormSection title={t('presets.form.inputs')}>
+        <form.Field name="inputs">
+          {(field) =>
+            source.test ? (
+              <Field invalid={!!firstError(field.state.meta)} error={firstError(field.state.meta)}>
+                {schema ? (
+                  <SchemaForm
+                    schema={schema}
+                    value={{ ...initial, ...field.state.value }}
+                    defaults={initial}
+                    errors={said?.fields}
+                    readOnly={readOnly}
+                    onChange={(next) => {
+                      field.handleChange(next)
+                      onInputsChange()
+                    }}
+                  />
+                ) : (
+                  <Alert severity="error" title={t('packs.launch.badSchema')} />
+                )}
+              </Field>
+            ) : source.loading ? (
+              <LoadingPlaceholder text={t('common.misc.loading')} />
+            ) : (
+              <Text color="secondary">{t('presets.form.pickTestFirst')}</Text>
+            )
+          }
+        </form.Field>
+      </FormSection>
+      <FormSection title={t('presets.form.where')} value={where} folded={stored}>
+        <form.Field name="profile">
+          {(field) => (
             <Field
-              label={t('presets.form.inputs')}
-              description={t('presets.form.inputsHint')}
+              label={t('presets.form.profile')}
+              description={t('presets.form.profileHint')}
               invalid={!!firstError(field.state.meta)}
               error={firstError(field.state.meta)}
+              htmlFor={field.name}
+              required
             >
-              {schema ? (
-                <SchemaForm
-                  schema={schema}
-                  value={{ ...packLaunchValues(source.test?.inputs ?? []), ...field.state.value }}
-                  errors={said?.fields}
-                  readOnly={readOnly}
-                  onChange={(next) => {
-                    field.handleChange(next)
-                    onInputsChange()
-                  }}
-                />
-              ) : (
-                <Alert severity="error" title={t('packs.launch.badSchema')} />
-              )}
+              <Combobox
+                id={field.name}
+                value={field.state.value || null}
+                options={ready.map((provider) => ({ label: provider.name, value: provider.id }))}
+                loading={providers.isPending}
+                disabled={readOnly}
+                onChange={(option) => field.handleChange(option?.value ?? '')}
+              />
             </Field>
-          ) : source.loading ? null : (
-            <Field label={t('presets.form.inputs')} disabled>
-              <Alert severity="info" title={t('presets.form.pickTestFirst')} />
+          )}
+        </form.Field>
+        {providers.isSuccess && !ready.length && (
+          <Alert severity="warning" title={t('packs.launch.noProfile')} />
+        )}
+        {providers.isError && (
+          <ErrorState error={providers.error} onRetry={() => void providers.refetch()} compact />
+        )}
+        <form.Field name="bind">
+          {(field) => (
+            <Field label={t('presets.form.binding')} description={t('presets.form.bindingHint')}>
+              <BindingEditor
+                slug={slug}
+                value={field.state.value}
+                disabled={readOnly}
+                onChange={(next) => field.handleChange(next)}
+              />
             </Field>
-          )
-        }
-      </form.Field>
-      <form.Field name="profile">
-        {(field) => (
-          <Field
-            label={t('presets.form.profile')}
-            description={t('presets.form.profileHint')}
-            invalid={!!firstError(field.state.meta)}
-            error={firstError(field.state.meta)}
-            htmlFor={field.name}
-            required
-          >
-            <Combobox
-              id={field.name}
-              value={field.state.value || null}
-              options={ready.map((provider) => ({ label: provider.name, value: provider.id }))}
-              loading={providers.isPending}
-              disabled={readOnly}
-              onChange={(option) => field.handleChange(option?.value ?? '')}
-            />
-          </Field>
-        )}
-      </form.Field>
-      {providers.isSuccess && !ready.length && (
-        <Alert severity="warning" title={t('packs.launch.noProfile')} />
-      )}
-      {providers.isError && (
-        <ErrorState error={providers.error} onRetry={() => void providers.refetch()} compact />
-      )}
-      <form.Field name="bind">
-        {(field) => (
-          <Field label={t('presets.form.binding')} description={t('presets.form.bindingHint')}>
-            <BindingEditor
-              slug={slug}
-              value={field.state.value}
-              disabled={readOnly}
-              onChange={(next) => field.handleChange(next)}
-            />
-          </Field>
-        )}
-      </form.Field>
+          )}
+        </form.Field>
+      </FormSection>
+      <FormSection title={t('presets.form.identity')} value={name} folded={stored}>
+        <form.Field name="name">
+          {(field) => (
+            <Field
+              label={t('presets.form.name')}
+              invalid={!!firstError(field.state.meta)}
+              error={firstError(field.state.meta)}
+              htmlFor={field.name}
+              required
+            >
+              <Input
+                id={field.name}
+                value={field.state.value}
+                onBlur={field.handleBlur}
+                readOnly={readOnly}
+                placeholder={t('presets.form.namePlaceholder')}
+                onChange={(e) => field.handleChange(e.currentTarget.value)}
+              />
+            </Field>
+          )}
+        </form.Field>
+        <form.Field name="description">
+          {(field) => (
+            <Field
+              label={t('presets.form.description')}
+              invalid={!!firstError(field.state.meta)}
+              error={firstError(field.state.meta)}
+              htmlFor={field.name}
+            >
+              <TextArea
+                id={field.name}
+                rows={2}
+                value={field.state.value}
+                onBlur={field.handleBlur}
+                readOnly={readOnly}
+                onChange={(e) => field.handleChange(e.currentTarget.value)}
+              />
+            </Field>
+          )}
+        </form.Field>
+      </FormSection>
     </>
   )
 }

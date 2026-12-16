@@ -13,6 +13,7 @@ import { DataTableToolbar } from '@components/DataTable/Toolbar'
 import { Button, ConfirmModal } from '@grafana/ui'
 import { inputSummary, parseTestAddress } from '@helpers/test-address'
 import { toYaml } from '@helpers/yaml'
+import { useInputWords } from '@hooks/useInputWords'
 import { useTenant } from '@hooks/useTenant'
 import { downloadText, safeFilename } from '@lib/download'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -78,6 +79,10 @@ export function PresetListPage({
     onError: (e) => toast.error(e),
   })
 
+  const inputName = useInputWords(
+    slug,
+    rows.map((preset) => preset.test)
+  )
   const columns = useMemo<DataTableColumn<Preset>[]>(
     () => [
       col.identity<Preset>({
@@ -108,7 +113,8 @@ export function PresetListPage({
         id: 'inputs',
         header: t('presets.form.inputs'),
         minWidth: 220,
-        cell: (preset) => inputSummary(preset.inputs) || '—',
+        cell: (preset) =>
+          inputSummary(preset.inputs, 3, (key) => inputName(preset.test, key)) || '—',
       }),
       col.text<Preset>({
         id: 'profile',
@@ -124,6 +130,23 @@ export function PresetListPage({
         id: 'updated',
         header: t('presets.list.updated'),
         value: (preset) => preset.updated_at,
+      }),
+      col.custom<Preset>({
+        id: 'launch',
+        width: 130,
+        header: '',
+        cell: (preset) => (
+          <Button
+            data-no-row-click
+            icon="play"
+            size="sm"
+            variant="secondary"
+            disabled={!writable || launch.isPending}
+            onClick={() => launch.mutate(preset)}
+          >
+            {t('presets.run')}
+          </Button>
+        ),
       }),
       col.actions<Preset>({
         title: (preset) => preset.name,
@@ -149,11 +172,16 @@ export function PresetListPage({
             onClick: () => setDialog({ kind: 'diff', preset }),
           },
           {
-            key: 'run',
-            label: t('presets.run'),
-            icon: 'play',
-            disabled: !writable || launch.isPending,
-            onClick: () => launch.mutate(preset),
+            key: 'schedule',
+            label: t('schedules.new'),
+            icon: 'clock-nine',
+            disabled: !writable,
+            onClick: () =>
+              void navigate({
+                to: '/t/$slug/schedules/new',
+                params: { slug },
+                search: { kind: 'preset', target: preset.id },
+              }),
           },
           {
             key: 'clone',
@@ -177,9 +205,11 @@ export function PresetListPage({
     [
       t,
       slug,
+      inputName,
       list.data?.items.length,
       providers.data,
       writable,
+      navigate,
       launch.mutate,
       launch.isPending,
       exportDoc.mutate,

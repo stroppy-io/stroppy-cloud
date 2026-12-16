@@ -1,5 +1,5 @@
 import { packQueries } from '@api/queries/packs'
-import { testTexts } from '@components/packs/pack-launch'
+import { testTexts } from '@helpers/pack-texts'
 import { formRelease, type TestAddress } from '@helpers/test-address'
 import { useQuery } from '@tanstack/react-query'
 import { useMemo } from 'react'

@@ -2,8 +2,23 @@ import { keys } from '@api/queries/keys'
 import { type Preset, presetQueries } from '@api/queries/presets'
 import { type Stand, standMutations } from '@api/queries/stands'
 import { toast } from '@app/Toaster'
+import { FormActions } from '@components/FormActions'
 import { TagsEditor } from '@components/TagsEditor'
-import { Button, Combobox, Field, Input, Modal, Stack, Switch, Text } from '@grafana/ui'
+import { css } from '@emotion/css'
+import type { GrafanaTheme2 } from '@grafana/data'
+import {
+  Box,
+  Button,
+  Checkbox,
+  Combobox,
+  Field,
+  Input,
+  Modal,
+  Stack,
+  Switch,
+  Text,
+  useStyles2,
+} from '@grafana/ui'
 import { applyServerErrors, firstError, REWARD_EARLY } from '@helpers/form'
 import { useForm } from '@tanstack/react-form'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -73,7 +88,7 @@ export function StandFormModal({
           void form.handleSubmit()
         }}
       >
-        <Stack direction="column" gap={2}>
+        <Stack direction="column" gap={0}>
           <form.Field name="name">
             {(field) => (
               <Field
@@ -107,10 +122,14 @@ export function StandFormModal({
             )}
           </form.Field>
           <Modal.ButtonRow>
-            <Button variant="secondary" onClick={onClose}>
+            <Button variant="secondary" fill="outline" onClick={onClose}>
               {t('common.actions.cancel')}
             </Button>
-            <Button type="submit" icon="save" disabled={save.isPending}>
+            <Button
+              type="submit"
+              icon={save.isPending ? 'spinner' : 'save'}
+              disabled={save.isPending}
+            >
               {t('common.actions.save')}
             </Button>
           </Modal.ButtonRow>
@@ -121,6 +140,18 @@ export function StandFormModal({
 }
 
 // A machine taken over ssh: the agent is installed on it in the background.
+const getSshStyles = (theme: GrafanaTheme2) => ({
+  gap: css({ height: theme.spacing(2) }),
+  // Where to reach the machine reads as one line: address, then who logs in.
+  pair: css({
+    display: 'grid',
+    gridTemplateColumns: '2fr 1fr',
+    gap: theme.spacing(2),
+  }),
+  // The choice belongs to the host key field above it.
+  trust: css({ marginTop: theme.spacing(-1), marginBottom: theme.spacing(2) }),
+})
+
 export function AddMachinesModal({
   slug,
   stand,
@@ -131,6 +162,7 @@ export function AddMachinesModal({
   onClose: () => void
 }) {
   const { t } = useTranslation()
+  const styles = useStyles2(getSshStyles)
   const client = useQueryClient()
   const navigate = useNavigate()
   const schema = z.object({
@@ -200,32 +232,32 @@ export function AddMachinesModal({
           void form.handleSubmit()
         }}
       >
-        <Stack direction="column" gap={2}>
-          <Text color="secondary">{t('stands.ssh.hint')}</Text>
-          <form.Field name="name">
-            {(field) => (
-              <Field
-                label={t('stands.ssh.machineName')}
-                htmlFor={field.name}
-                required
-                invalid={!!firstError(field.state.meta)}
-                error={firstError(field.state.meta)}
-              >
-                <Input
-                  id={field.name}
-                  value={field.state.value}
-                  onBlur={field.handleBlur}
-                  autoFocus
-                  onChange={(e) => field.handleChange(e.currentTarget.value)}
-                />
-              </Field>
-            )}
-          </form.Field>
+        <Text color="secondary">{t('stands.ssh.hint')}</Text>
+        <div className={styles.gap} />
+        <form.Field name="name">
+          {(field) => (
+            <Field
+              label={t('stands.ssh.machineName')}
+              htmlFor={field.name}
+              required
+              invalid={!!firstError(field.state.meta)}
+              error={firstError(field.state.meta)}
+            >
+              <Input
+                id={field.name}
+                value={field.state.value}
+                onBlur={field.handleBlur}
+                autoFocus
+                onChange={(e) => field.handleChange(e.currentTarget.value)}
+              />
+            </Field>
+          )}
+        </form.Field>
+        <div className={styles.pair}>
           <form.Field name="address">
             {(field) => (
               <Field
                 label={t('stands.ssh.address')}
-                description={t('stands.ssh.addressHint')}
                 htmlFor={field.name}
                 required
                 invalid={!!firstError(field.state.meta)}
@@ -259,84 +291,84 @@ export function AddMachinesModal({
               </Field>
             )}
           </form.Field>
-          <form.Field name="key_secret">
-            {(field) => (
-              <Field
-                label={t('stands.ssh.keySecret')}
-                description={t('stands.ssh.keySecretHint')}
-                htmlFor={field.name}
-                required
-                invalid={!!firstError(field.state.meta)}
-                error={firstError(field.state.meta)}
-              >
-                <Input
-                  id={field.name}
-                  value={field.state.value}
-                  onBlur={field.handleBlur}
-                  onChange={(e) => field.handleChange(e.currentTarget.value)}
-                />
-              </Field>
-            )}
-          </form.Field>
-          <form.Field name="host_key">
-            {(field) => (
-              <Field
-                label={t('stands.ssh.hostKey')}
-                description={t('stands.ssh.hostKeyHint')}
-                htmlFor={field.name}
-              >
-                <Input
-                  id={field.name}
-                  value={field.state.value}
-                  onBlur={field.handleBlur}
-                  onChange={(e) => field.handleChange(e.currentTarget.value)}
-                />
-              </Field>
-            )}
-          </form.Field>
-          <form.Field name="trust_first_host_key">
-            {(field) => (
-              <Field
-                label={t('stands.ssh.trustFirst')}
-                description={t('stands.ssh.trustFirstHint')}
-                htmlFor={field.name}
-              >
-                <Switch
-                  id={field.name}
-                  value={field.state.value}
-                  onChange={(e) => field.handleChange(e.currentTarget.checked)}
-                />
-              </Field>
-            )}
-          </form.Field>
-          <form.Field name="data_dir">
-            {(field) => (
-              <Field
-                label={t('stands.ssh.dataDir')}
-                description={t('stands.ssh.dataDirHint')}
-                htmlFor={field.name}
-                invalid={!!firstError(field.state.meta)}
-                error={firstError(field.state.meta)}
-              >
-                <Input
-                  id={field.name}
-                  value={field.state.value}
-                  onBlur={field.handleBlur}
-                  placeholder="/srv/stroppy"
-                  onChange={(e) => field.handleChange(e.currentTarget.value)}
-                />
-              </Field>
-            )}
-          </form.Field>
-          <Modal.ButtonRow>
-            <Button variant="secondary" onClick={onClose}>
-              {t('common.actions.cancel')}
-            </Button>
-            <Button type="submit" icon="plus" disabled={enroll.isPending}>
-              {t('stands.ssh.add')}
-            </Button>
-          </Modal.ButtonRow>
-        </Stack>
+        </div>
+        <form.Field name="key_secret">
+          {(field) => (
+            <Field
+              label={t('stands.ssh.keySecret')}
+              description={t('stands.ssh.keySecretHint')}
+              htmlFor={field.name}
+              required
+              invalid={!!firstError(field.state.meta)}
+              error={firstError(field.state.meta)}
+            >
+              <Input
+                id={field.name}
+                value={field.state.value}
+                onBlur={field.handleBlur}
+                onChange={(e) => field.handleChange(e.currentTarget.value)}
+              />
+            </Field>
+          )}
+        </form.Field>
+        <form.Field name="host_key">
+          {(field) => (
+            <Field
+              label={t('stands.ssh.hostKey')}
+              description={t('stands.ssh.hostKeyHint')}
+              htmlFor={field.name}
+            >
+              <Input
+                id={field.name}
+                value={field.state.value}
+                onBlur={field.handleBlur}
+                onChange={(e) => field.handleChange(e.currentTarget.value)}
+              />
+            </Field>
+          )}
+        </form.Field>
+        <form.Field name="trust_first_host_key">
+          {(field) => (
+            <Checkbox
+              className={styles.trust}
+              label={t('stands.ssh.trustFirst')}
+              description={t('stands.ssh.trustFirstHint')}
+              value={field.state.value}
+              onChange={(e) => field.handleChange(e.currentTarget.checked)}
+            />
+          )}
+        </form.Field>
+        <form.Field name="data_dir">
+          {(field) => (
+            <Field
+              label={t('stands.ssh.dataDir')}
+              description={t('stands.ssh.dataDirHint')}
+              htmlFor={field.name}
+              invalid={!!firstError(field.state.meta)}
+              error={firstError(field.state.meta)}
+            >
+              <Input
+                id={field.name}
+                value={field.state.value}
+                onBlur={field.handleBlur}
+                placeholder="/srv/stroppy"
+                onChange={(e) => field.handleChange(e.currentTarget.value)}
+              />
+            </Field>
+          )}
+        </form.Field>
+        <form.Subscribe selector={(s) => [s.isSubmitting, s.errorMap.onServer] as const}>
+          {([pending, error]) => (
+            <FormActions
+              label={t('stands.ssh.add')}
+              icon="plus"
+              pending={pending}
+              error={error}
+              end
+              onCancel={onClose}
+            />
+          )}
+        </form.Subscribe>
       </form>
     </Modal>
   )
@@ -379,8 +411,10 @@ export function DeployModal({
 
   return (
     <Modal title={t('stands.deploy.title')} isOpen onDismiss={onClose}>
-      <Stack direction="column" gap={2}>
-        <Text color="secondary">{t('stands.deploy.hint')}</Text>
+      <Stack direction="column" gap={0}>
+        <Box marginBottom={2}>
+          <Text color="secondary">{t('stands.deploy.hint')}</Text>
+        </Box>
         <Field label={t('stands.deploy.preset')} required>
           <Combobox
             value={presetId ?? null}
@@ -404,11 +438,11 @@ export function DeployModal({
           <Text color="warning">{t('stands.deploy.noProfile')}</Text>
         )}
         <Modal.ButtonRow>
-          <Button variant="secondary" onClick={onClose}>
+          <Button variant="secondary" fill="outline" onClick={onClose}>
             {t('common.actions.cancel')}
           </Button>
           <Button
-            icon="play"
+            icon={deploy.isPending ? 'spinner' : 'play'}
             disabled={!described.data || deploy.isPending}
             onClick={() => described.data && deploy.mutate(described.data.test)}
           >
@@ -444,8 +478,10 @@ export function ReleaseModal({
   })
   return (
     <Modal title={t('stands.release.title')} isOpen onDismiss={onClose}>
-      <Stack direction="column" gap={2}>
-        <Text>{t('stands.release.body')}</Text>
+      <Stack direction="column" gap={0}>
+        <Box marginBottom={2}>
+          <Text>{t('stands.release.body')}</Text>
+        </Box>
         <Field
           label={t('stands.release.forget')}
           description={t('stands.release.forgetHint')}
@@ -458,10 +494,14 @@ export function ReleaseModal({
           />
         </Field>
         <Modal.ButtonRow>
-          <Button variant="secondary" onClick={onClose}>
+          <Button variant="secondary" fill="outline" onClick={onClose}>
             {t('common.actions.cancel')}
           </Button>
-          <Button icon="check" disabled={release.isPending} onClick={() => release.mutate()}>
+          <Button
+            icon={release.isPending ? 'spinner' : 'check'}
+            disabled={release.isPending}
+            onClick={() => release.mutate()}
+          >
             {t('stands.release.action')}
           </Button>
         </Modal.ButtonRow>

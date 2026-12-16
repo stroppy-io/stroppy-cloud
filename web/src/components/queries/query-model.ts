@@ -57,6 +57,7 @@ function kept(entry: z.ZodType<string>, most: number, split = true) {
 // The spec of a query as the address carries it: a measure, its test, the
 // aggregate, the window, the columns and the filters.
 export const querySearchSchema = z.object({
+  saved: z.literal(true).optional().catch(undefined),
   id: z.string().uuid().optional().catch(undefined),
   measure: z.string().regex(key).optional().catch(undefined),
   test: z.string().regex(key).optional().catch(undefined),
@@ -80,7 +81,7 @@ export const querySearchSchema = z.object({
 })
 export type QuerySearch = z.infer<typeof querySearchSchema>
 
-export const QUERY_DEFAULTS = { aggregate: 'best', window: '30d' } as const
+export const QUERY_DEFAULTS = querySearchSchema.parse({})
 
 // The change of a query as the address writes it: an empty list is no
 // parameter.
@@ -213,8 +214,8 @@ function canonical(value: unknown): unknown {
 export function measureOptions(measures: readonly PackQueryMeasure[]) {
   return measures.map((measure) => ({
     value: measureKey(measure),
-    label: measure.measure,
-    description: measure.test,
+    label: measureLabel(measure.measure, measure.test),
+    description: measure.unit,
     measure,
   }))
 }
@@ -234,4 +235,8 @@ export function dimensionOptions(
     ...(catalog?.labels ?? []).map((key) => ({ value: `label.${key}`, group: 'label' as const })),
     ...(catalog?.inputs ?? []).map((key) => ({ value: `input.${key}`, group: 'input' as const })),
   ]
+}
+
+export function measureLabel(measure: string, test: string | undefined) {
+  return test ? `${test} · ${measure}` : measure
 }

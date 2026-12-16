@@ -222,6 +222,7 @@ export function GeneralSettingsPage() {
         </FieldSet>
 
         <FieldSet label={t('settings.general.runDefaults')}>
+          <Text color="secondary">{t('settings.general.applies')}</Text>
           <form.Field name="run_retention_days">
             {(field) => (
               <Field
@@ -331,8 +332,12 @@ export function GeneralSettingsPage() {
               <ServerErrorAlert error={serverError} />
               {canEdit && (
                 <Stack gap={1}>
-                  <Button type="submit" disabled={isSubmitting} icon="save">
-                    {isSubmitting ? t('common.misc.saving') : t('common.actions.save')}
+                  <Button
+                    type="submit"
+                    disabled={isSubmitting}
+                    icon={isSubmitting ? 'spinner' : 'save'}
+                  >
+                    {t('common.actions.save')}
                   </Button>
                   <Button
                     type="button"
@@ -443,7 +448,7 @@ function TransferModal({
   })
   return (
     <Modal isOpen={isOpen} title={t('settings.general.transfer')} onDismiss={onClose}>
-      <Stack direction="column" gap={2}>
+      <Stack direction="column" gap={0}>
         <Alert severity="warning" title={t('settings.general.transferWarnTitle')}>
           {t('settings.general.transferWarnBody')}
         </Alert>
@@ -465,7 +470,7 @@ function TransferModal({
           />
         </Field>
         <Modal.ButtonRow>
-          <Button variant="secondary" onClick={onClose}>
+          <Button variant="secondary" fill="outline" onClick={onClose}>
             {t('common.actions.cancel')}
           </Button>
           <Button

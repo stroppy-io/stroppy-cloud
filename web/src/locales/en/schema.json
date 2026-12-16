@@ -17,5 +17,7 @@
   "showAll": "Show all fields",
   "fromFile": "From file",
   "fileLoaded": "Loaded from {{name}}",
-  "fileUnreadable": "The file could not be read"
+  "fileUnreadable": "The file could not be read",
+  "changed_one": "{{count}} changed",
+  "changed_other": "{{count}} changed"
 }

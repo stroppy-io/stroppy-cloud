@@ -14,10 +14,10 @@ import {
 // suites and schedules launch runs too; all of it lives in a tenant.
 
 const NODES: Pick<DiagramNode, 'id' | 'icon' | 'area'>[] = [
-  { id: 'database', icon: 'database', area: 'db' },
-  { id: 'workload', icon: 'bolt', area: 'wl' },
-  { id: 'test', icon: 'vial', area: 'test' },
-  { id: 'suite', icon: 'layer-group', area: 'suite' },
+  { id: 'pack', icon: 'layers-alt', area: 'db' },
+  { id: 'test', icon: 'vial', area: 'wl' },
+  { id: 'preset', icon: 'bookmark', area: 'test' },
+  { id: 'matrix', icon: 'layer-group', area: 'suite' },
   { id: 'schedule', icon: 'clock-nine', area: 'sched' },
   { id: 'provider', icon: 'cloud', area: 'prov' },
   { id: 'run', icon: 'play', area: 'run' },
@@ -25,11 +25,11 @@ const NODES: Pick<DiagramNode, 'id' | 'icon' | 'area'>[] = [
 ]
 
 const EDGES: DiagramEdge[] = [
-  { from: 'database', to: 'test' },
-  { from: 'workload', to: 'test' },
-  { from: 'test', to: 'run' },
-  { from: 'test', to: 'suite' },
-  { from: 'suite', to: 'run' },
+  { from: 'pack', to: 'test' },
+  { from: 'test', to: 'preset' },
+  { from: 'preset', to: 'run' },
+  { from: 'preset', to: 'matrix' },
+  { from: 'matrix', to: 'run' },
   { from: 'schedule', to: 'run' },
   { from: 'provider', to: 'run' },
   { from: 'run', to: 'results' },
@@ -41,12 +41,12 @@ export const PRODUCT_STEPS = ['all', 'first', 'compare', 'regress', 'share'] as 
 const FOCUS: Record<(typeof PRODUCT_STEPS)[number], DiagramFocus | null> = {
   all: null,
   first: {
-    nodes: ['database', 'workload', 'test', 'provider', 'run', 'results'],
-    edges: ['database-test', 'workload-test', 'test-run', 'provider-run', 'run-results'],
+    nodes: ['pack', 'test', 'preset', 'run', 'provider', 'results'],
+    edges: ['pack-test', 'test-preset', 'preset-run', 'provider-run', 'run-results'],
   },
   compare: {
-    nodes: ['test', 'suite', 'run', 'results'],
-    edges: ['test-suite', 'suite-run', 'run-results'],
+    nodes: ['preset', 'matrix', 'run', 'results'],
+    edges: ['preset-matrix', 'matrix-run', 'run-results'],
   },
   regress: { nodes: ['schedule', 'run', 'results'], edges: ['schedule-run', 'run-results'] },
   share: { nodes: ['run', 'results'], edges: ['run-results'] },

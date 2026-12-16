@@ -2,16 +2,21 @@ import type { MatrixCell } from '@api/queries/presets'
 import type { RunStatus } from '@api/types'
 import { describe, expect, it } from 'vitest'
 import {
+  axisProblem,
   axisSummary,
+  axisValues,
   cellCount,
   cellCounts,
+  composition,
   emptyMatrix,
   formValuesOf,
+  gridRows,
   matrixBody,
   matrixRenderRuns,
   matrixStepTotal,
   outcomeOf,
   parseAxisValue,
+  sharedKinds,
   textOfValue,
 } from './matrix-model'
 
@@ -28,7 +33,7 @@ describe('a typed value of an axis', () => {
     ['a float', '1.5', 'float', 1.5],
     ['a string that looks like a number', '17', 'str', '17'],
     ['a true boolean', 'true', 'bool', true],
-    ['anything else for a boolean', 'yes', 'bool', false],
+    ['invalid boolean remains invalid', 'yes', 'bool', 'yes'],
     ['JSON of an unknown input', '{"a":1}', undefined, { a: 1 }],
     ['a number of an unknown input', '3', undefined, 3],
     ['text of an unknown input', 'primary', undefined, 'primary'],
@@ -176,10 +181,99 @@ describe('what a launch still offers to do', () => {
   const statusOf = (run: string) => statuses[run]
 
   it('counts the runs that go and the cells to launch again', () => {
-    expect(cellCounts(cells, statusOf)).toEqual({ live: 1, toRetry: 3 })
+    expect(cellCounts(cells, statusOf)).toMatchObject({
+      live: 1,
+      completed: 1,
+      failed: 1,
+      cancelled: 1,
+      refused: 1,
+      toRetry: 3,
+      missing: 0,
+      unread: 0,
+    })
   })
+  it('separates unsubmitted cells from a status not yet read', () => {
+    expect(
+      cellCounts([...cells, { index: 5, preset_id: 'p', inputs: {} }], () => undefined)
+    ).toMatchObject({ live: 0, unread: 4, missing: 1, toRetry: 2 })
+  })
+})
+it('previews only the requested prefix without building the product', () => {
+  const m = {
+    name: 'a',
+    presets: ['x', 'y'],
+    axes: [
+      { input: 'a', values: [1, 2] },
+      { input: 'b', values: [true, false] },
+    ],
+  }
+  expect(composition(m, 3)).toEqual([
+    { id: 'x', changes: 'a: 1 · b: true' },
+    { id: 'x', changes: 'a: 1 · b: false' },
+    { id: 'x', changes: 'a: 2 · b: true' },
+  ])
+  expect(composition({ ...m, axes: [] }, 4)).toEqual([
+    { id: 'x', changes: '' },
+    { id: 'y', changes: '' },
+  ])
+  expect(composition(emptyMatrix, 5)).toEqual([])
+})
+it('only offers compatible keys from all presets', () => {
+  expect([
+    ...sharedKinds([
+      [
+        { key: 'a', kind: 'int' },
+        { key: 'b', kind: 'str' },
+        { key: 'c', kind: 'bool' },
+      ],
+      [
+        { key: 'a', kind: 'int' },
+        { key: 'b', kind: 'int' },
+      ],
+    ]),
+  ]).toEqual([['a', 'int']])
+  expect([...sharedKinds([])]).toEqual([])
+})
 
-  it('keeps a run whose status is not read yet as going', () => {
-    expect(cellCounts(cells, () => undefined)).toEqual({ live: 4, toRetry: 1 })
+it('keeps numeric input editable while preparing each typed value', () => {
+  const row = { input: 'warehouses', values: axisValues('2, 3, 7', 'int') }
+  expect(row.values.join(',')).toBe('2, 3, 7')
+  expect(matrixBody({ ...emptyMatrix, axes: [row] }, kinds).axes).toEqual([
+    { input: 'warehouses', values: [2, 3, 7] },
+  ])
+  expect(axisProblem(row, 'int')).toBeUndefined()
+  expect(axisValues('x,y\nsecond', 'str')).toEqual(['x,y', 'second'])
+})
+it.each(['2.5, 5', '1,,2', '3,abc', '100000000000000000000', '2,'])(
+  'rejects incomplete integer list %s',
+  (text) => {
+    expect(axisProblem({ input: 'warehouses', values: axisValues(text, 'int') }, 'int')).toBe(
+      'value'
+    )
+  }
+)
+
+describe('the grid of a matrix', () => {
+  it('lays the cells out one row per preset, in the order the presets first appear', () => {
+    const cells = [
+      { preset: 'b', n: 0 },
+      { preset: 'a', n: 1 },
+      { preset: 'b', n: 2 },
+    ]
+    expect(gridRows(cells, (cell) => cell.preset)).toEqual([
+      ['b', [cells[0], cells[2]]],
+      ['a', [cells[1]]],
+    ])
+    expect(gridRows([], (cell: { preset: string }) => cell.preset)).toEqual([])
   })
+})
+
+it.each([
+  ['no parameter', { input: '', values: [] }, undefined, 'input'],
+  ['no values', { input: 'warehouses', values: [] }, 'int', 'empty'],
+  ['a bool that is not one', { input: 'ha', values: ['yes'] }, 'bool', 'value'],
+  ['a duplicate parameter', { input: 'warehouses', values: ['1'] }, 'int', 'duplicate'],
+] as const)('says what is wrong with an axis: %s', (_, axis, kind, problem) => {
+  const taken = problem === 'duplicate' ? ['warehouses'] : []
+  expect(axisProblem({ input: axis.input, values: [...axis.values] }, kind, taken)).toBe(problem)
 })

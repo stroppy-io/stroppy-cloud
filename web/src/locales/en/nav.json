@@ -1,5 +1,5 @@
 {
-  "dashboard": "Dashboard",
+  "dashboard": "Home",
   "runs": "Runs",
   "library": "Library",
   "databases": "Databases",
@@ -41,13 +41,13 @@
   "shortcutHelp": "Show this help",
   "shortcutClose": "Close dialogs",
   "shortcutNewPreset": "New preset",
-  "sectionLibrary": "Library",
+  "sectionLibrary": "Resources",
   "packs": "Packages",
   "stands": "Stands",
-  "sectionResults": "Results",
+  "sectionResults": "Analysis",
   "account": "Account",
   "sectionScenarios": "Scenarios",
-  "sectionExecution": "Execution",
+  "sectionExecution": "Launch",
   "searchGroups": {
     "runs": "Runs",
     "presets": "Presets",
@@ -64,5 +64,13 @@
   "aria": {
     "primary": "Main navigation",
     "breadcrumb": "Breadcrumb"
-  }
+  },
+  "launch": "Run a test",
+  "active": "Active",
+  "providers": "Providers",
+  "launchSource": "Choose a preset, an example or a package. You can review the settings before starting.",
+  "findSource": "Search by name or test",
+  "configure": "Configure",
+  "launchProfile": "Runs on {{name}}",
+  "pickExample": "Choose an example"
 }

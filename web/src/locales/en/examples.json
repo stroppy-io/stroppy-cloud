@@ -15,6 +15,11 @@
     "benchmark": "Benchmark",
     "analytics": "Analytics"
   },
+  "useHints": {
+    "smoke": "A few minutes on a small stand. Shows that the stand, the load and the report work.",
+    "benchmark": "A full measurement: tens of minutes, a result you can compare with other runs.",
+    "analytics": "Analytic queries over a loaded schema. The result is the query time."
+  },
   "items": {
     "tpcc-postgres-smoke": {
       "title": "TPC-C smoke on PostgreSQL 17",

@@ -52,7 +52,7 @@ export function TestPicker({
   )
 
   return (
-    <Stack direction="column" gap={1}>
+    <Stack direction="column" gap={0}>
       <Field
         label={t('presets.test.package')}
         description={t('presets.test.packageHint')}

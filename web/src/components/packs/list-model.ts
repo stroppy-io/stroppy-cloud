@@ -32,3 +32,13 @@ export function filterPackages(packs: PackPackage[], q: string | undefined): Pac
     `${pkg.owner}/${pkg.name} ${pkg.description ?? ''}`.toLowerCase().includes(needle)
   )
 }
+
+export function browseLink(slug: string, pkg: PackPackage): CellLink {
+  const version = browseVersion(pkg)
+  return version
+    ? {
+        to: '/t/$slug/packs/$owner/$name/$version',
+        params: { slug, owner: pkg.owner, name: pkg.name, version },
+      }
+    : editLink(slug, pkg)
+}

@@ -24,6 +24,7 @@ import { liveMetricRefresh, metricReadPolicy } from './metric-read'
 
 // The telemetry window and explorer controls live in the URL.
 export const runMetricsSearchSchema = telemetrySearchSchema.extend({
+  chartsOnly: z.literal(true).optional().catch(undefined),
   layout: z.enum(['grid', 'list']).default('grid').catch('grid'),
   ...explorerSearchSchema.shape,
 })
@@ -78,6 +79,14 @@ export function RunMetricsTab({
       onRefresh={refresh}
       actions={
         <>
+          <ToolbarButton
+            icon="list-ul"
+            variant={search.chartsOnly ? 'default' : 'active'}
+            aria-pressed={!search.chartsOnly}
+            onClick={() => onSearchChange({ chartsOnly: search.chartsOnly ? undefined : true })}
+          >
+            {t('runs.metrics.explorer.list')}
+          </ToolbarButton>
           <RadioButtonGroup<RunMetricsSearch['layout']>
             size="md"
             value={search.layout}
@@ -102,6 +111,7 @@ export function RunMetricsTab({
   return (
     <TelemetryLayout toolbar={toolbar}>
       <MetricExplorer
+        chartsOnly={search.chartsOnly}
         source={explorerSource}
         state={explorerState}
         onChange={onExplorerChange}

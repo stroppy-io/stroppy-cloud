@@ -5,7 +5,8 @@ import { ErrorState } from '@app/ErrorState'
 import type { PageTabs } from '@components/pack-pages/layout'
 import { RenderedPackPage } from '@components/pack-pages/RenderedPackPage'
 import { type PackRunLinks, packRunFiles } from '@components/pack-pages/run-links'
-import { LoadingPlaceholder, Stack } from '@grafana/ui'
+import { ContentSkeleton } from '@components/Skeleton'
+import { Stack } from '@grafana/ui'
 import { isTerminal } from '@helpers/run-status'
 import { useRun } from '@hooks/useRun'
 import { useQuery } from '@tanstack/react-query'
@@ -52,8 +53,10 @@ export function PackRunPage({
   timeline?: PackRunTimelinePlacement
   onStepWindow?: (window: PackStepWindowSearch) => void
 }) {
-  const { t, i18n } = useTranslation()
-  const terminal = isTerminal(useRun(slug, id).data?.status)
+  const { i18n } = useTranslation()
+  const status = useRun(slug, id).data?.status
+  const terminal = isTerminal(status)
+  const problem = status === 'failed' || status === 'cancelled'
   const page = useQuery({
     ...packRunQueries.page(
       slug,
@@ -79,11 +82,10 @@ export function PackRunPage({
     () => ({ slug, id, files: packRunFiles(id, artifacts.data?.data ?? noArtifacts) }),
     [slug, id, artifacts.data]
   )
-  if (page.isPending) return <LoadingPlaceholder text={t('common.misc.loading')} />
+  if (page.isPending) return <ContentSkeleton />
   if (page.isError)
     return <ErrorState error={page.error} onRetry={() => void page.refetch()} compact />
   const data = page.data
-  if (!data.widget) return null
   const stepTimeline = (
     <PackRunTimeline
       slug={slug}
@@ -94,8 +96,10 @@ export function PackRunPage({
       onWindow={onStepWindow}
     />
   )
+  if (!data.widget) return timeline === 'below' ? stepTimeline : null
   return (
     <Stack direction="column" gap={2}>
+      {timeline === 'below' && problem && stepTimeline}
       <RenderedPackPage
         page={data}
         path={surface}
@@ -105,7 +109,7 @@ export function PackRunPage({
         steps={timeline === 'widget' ? stepTimeline : undefined}
         height={height}
       />
-      {timeline === 'below' && stepTimeline}
+      {timeline === 'below' && !problem && stepTimeline}
     </Stack>
   )
 }

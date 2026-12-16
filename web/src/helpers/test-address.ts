@@ -57,8 +57,13 @@ export function inputEntries(inputs: Record<string, unknown> | undefined): [stri
 // What a list shows of inputs: the first few as `key: value`, then how many
 // structured ones stay unsaid. An empty list says nothing and counts for
 // nothing: nothing was chosen.
-export function inputSummary(inputs: Record<string, unknown> | undefined, shown = 3): string {
-  const entries = inputEntries(inputs).map(([key, value]) => `${key}: ${value}`)
+export function inputSummary(
+  inputs: Record<string, unknown> | undefined,
+  shown = 3,
+  // The package's word for an input; the key itself when there is none.
+  name: (key: string) => string = (key) => key
+): string {
+  const entries = inputEntries(inputs).map(([key, value]) => `${name(key)}: ${value}`)
   const unsaid = Object.values(inputs ?? {}).filter(
     (value) => listText(value) === undefined && !(Array.isArray(value) && value.length === 0)
   ).length

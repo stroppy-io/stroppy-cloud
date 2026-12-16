@@ -281,8 +281,12 @@ export function ProfilePage() {
           <Stack direction="column" gap={1}>
             <ServerErrorAlert error={serverError} />
             <Stack gap={1}>
-              <Button type="submit" disabled={isSubmitting} icon="save">
-                {isSubmitting ? t('common.misc.saving') : t('common.actions.save')}
+              <Button
+                type="submit"
+                disabled={isSubmitting}
+                icon={isSubmitting ? 'spinner' : 'save'}
+              >
+                {t('common.actions.save')}
               </Button>
               <Button
                 type="button"

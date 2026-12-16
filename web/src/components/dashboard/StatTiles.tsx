@@ -1,13 +1,15 @@
 import type { TenantDashboard } from '@api/types'
 import { AppLink } from '@app/AppLink'
+import type { RunListSearch } from '@components/runs/run-list-search'
 import { css, cx } from '@emotion/css'
 import type { GrafanaTheme2 } from '@grafana/data'
 import { Icon, useStyles2 } from '@grafana/ui'
 import { formatPercent } from '@helpers/format'
 import type { StatusTone } from '@helpers/run-status'
-import type { LinkProps } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+
+const WEEK_MS = 7 * 24 * 60 * 60 * 1000
 
 const getStyles = (theme: GrafanaTheme2) => ({
   grid: css({
@@ -54,6 +56,7 @@ const getStyles = (theme: GrafanaTheme2) => ({
   pulse: css({
     animation: 'spin 2s linear infinite',
     '@keyframes spin': { to: { transform: 'rotate(360deg)' } },
+    '@media (prefers-reduced-motion: reduce)': { animation: 'none' },
   }),
 })
 
@@ -65,8 +68,8 @@ interface Tile {
   tone: StatusTone
   icon: 'sync' | 'clock-nine' | 'check-circle' | 'exclamation-circle' | 'percentage' | 'lock'
   spin?: boolean
-  to: LinkProps['to']
-  search?: Record<string, unknown>
+  // Every tile opens the runs it counts.
+  search: Partial<RunListSearch>
 }
 
 export function StatTiles({ data, slug }: { data: TenantDashboard; slug: string }) {
@@ -74,6 +77,8 @@ export function StatTiles({ data, slug }: { data: TenantDashboard; slug: string 
   const styles = useStyles2(getStyles)
   const c = data.run_counts
   const hasWeek = (c.completed ?? 0) + (c.failed ?? 0) > 0
+  // The week the 7-day tiles count, so their list shows the same runs.
+  const week = { finishedFrom: new Date(Date.now() - WEEK_MS).toISOString() }
   const tiles: Tile[] = [
     {
       key: 'running',
@@ -82,7 +87,6 @@ export function StatTiles({ data, slug }: { data: TenantDashboard; slug: string 
       tone: (c.running ?? 0) > 0 ? 'info' : 'secondary',
       icon: 'sync',
       spin: (c.running ?? 0) > 0,
-      to: '/t/$slug/runs',
       search: { status: ['running'] },
     },
     {
@@ -91,7 +95,6 @@ export function StatTiles({ data, slug }: { data: TenantDashboard; slug: string 
       value: c.pending ?? 0,
       tone: 'secondary',
       icon: 'clock-nine',
-      to: '/t/$slug/runs',
       search: { status: ['pending'] },
     },
     {
@@ -100,8 +103,7 @@ export function StatTiles({ data, slug }: { data: TenantDashboard; slug: string 
       value: c.completed ?? 0,
       tone: 'success',
       icon: 'check-circle',
-      to: '/t/$slug/runs',
-      search: { status: ['completed'] },
+      search: { status: ['completed'], ...week },
     },
     {
       key: 'failed',
@@ -109,8 +111,7 @@ export function StatTiles({ data, slug }: { data: TenantDashboard; slug: string 
       value: c.failed ?? 0,
       tone: (c.failed ?? 0) > 0 ? 'error' : 'secondary',
       icon: 'exclamation-circle',
-      to: '/t/$slug/runs',
-      search: { status: ['failed'] },
+      search: { status: ['failed'], ...week },
     },
     {
       key: 'rate',
@@ -125,7 +126,7 @@ export function StatTiles({ data, slug }: { data: TenantDashboard; slug: string 
             ? 'warning'
             : 'error',
       icon: 'percentage',
-      to: '/t/$slug/runs',
+      search: { status: ['completed', 'failed'], ...week },
     },
     {
       key: 'kept',
@@ -133,7 +134,6 @@ export function StatTiles({ data, slug }: { data: TenantDashboard; slug: string 
       value: c.kept_stands ?? 0,
       tone: (c.kept_stands ?? 0) > 0 ? 'warning' : 'secondary',
       icon: 'lock',
-      to: '/t/$slug/runs',
       search: { kept: true },
     },
   ]
@@ -142,9 +142,9 @@ export function StatTiles({ data, slug }: { data: TenantDashboard; slug: string 
       {tiles.map((tile) => (
         <AppLink
           key={tile.key}
-          to={tile.to}
+          to="/t/$slug/runs"
           params={{ slug }}
-          search={tile.search as never}
+          search={tile.search}
           plain
           className={styles.tile}
         >

@@ -4,13 +4,12 @@ import type { Run } from '@api/types'
 import { AppLink } from '@app/AppLink'
 import { PackCPUWarnings } from '@components/PackCPUWarnings'
 import { PackRunCell } from '@components/pack-pages/PackRunCell'
-import { testTexts } from '@components/packs/pack-launch'
 import { SimpleTable } from '@components/report/ReportPrimitives'
 import { StatusBadge } from '@components/StatusBadge'
 import { Badge, Stack, Text } from '@grafana/ui'
 import { formatDuration } from '@helpers/format'
 import { noPackRows, type PackRows, packRowKeys, packRowTitle } from '@helpers/pack-rows'
-import { refusalWords } from '@helpers/pack-texts'
+import { refusalWords, testTexts } from '@helpers/pack-texts'
 import { stageText } from '@helpers/run-progress'
 import {
   inputSummary,
@@ -20,8 +19,10 @@ import {
 } from '@helpers/test-address'
 import { useNow } from '@hooks/useNow'
 import { useQueries, useQuery } from '@tanstack/react-query'
+import { useNavigate } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
-import { outcomeOf } from './matrix-model'
+import { MatrixGrid } from './MatrixGrid'
+import { cellState, gridRows, outcomeOf } from './matrix-model'
 
 // The names of the presets cells refer to, by id.
 export function usePresetNames(slug: string) {
@@ -95,6 +96,7 @@ export function MatrixCells({
         <tr>
           <th className="num">#</th>
           <th>{t('matrices.cell.preset')}</th>
+          <th>{t('common.fields.status')}</th>
           <th>{t('matrices.cell.inputs')}</th>
           <th>{t('matrices.cell.test')}</th>
           {hasEstimates && <th className="num">{t('matrices.cell.expected')}</th>}
@@ -103,7 +105,6 @@ export function MatrixCells({
               {packRowTitle(packRows, column)}
             </th>
           ))}
-          <th>{t('common.fields.status')}</th>
         </tr>
       </thead>
       <tbody>
@@ -116,7 +117,55 @@ export function MatrixCells({
             <tr key={cell.index}>
               <td className="num">{cell.index + 1}</td>
               <td>{names.get(cell.preset_id) ?? cell.preset_id}</td>
-              <td>{inputSummary(cell.inputs, 6) || '—'}</td>
+              <td>
+                {outcome.kind === 'refused' ? (
+                  <Stack direction="column" gap={0.5}>
+                    <Badge color="red" text={reasonText(outcome.reason, i18n.exists, i18n.t)} />
+                    {refusalWords(cell.refusals, cell.test ? words.get(cell.test) : undefined).map(
+                      (word) => (
+                        <Text key={word} variant="bodySmall" color="secondary">
+                          {word}
+                        </Text>
+                      )
+                    )}
+                  </Stack>
+                ) : outcome.run ? (
+                  <Stack gap={1.5} alignItems="center">
+                    {made ? (
+                      <StatusBadge status={made.status} />
+                    ) : (
+                      <Text color="secondary">{t('matrices.run.unread')}</Text>
+                    )}
+                    <AppLink to="/t/$slug/runs/$id" params={{ slug, id: outcome.run }}>
+                      {t('matrices.cell.launched')}
+                    </AppLink>
+                    {progress && <Text color="secondary">{progress}</Text>}
+                    {comparison && (
+                      <AppLink
+                        to="/t/$slug/compare"
+                        params={{ slug }}
+                        search={{ runs: [comparison.previous_run_id, comparison.run_id] }}
+                      >
+                        {t('matrices.run.cellVerdict', comparison)}
+                      </AppLink>
+                    )}
+                  </Stack>
+                ) : runs ? (
+                  <Text color="secondary">{t('matrices.run.missing')}</Text>
+                ) : (
+                  <Stack direction="column" gap={1} alignItems="flex-start">
+                    <Badge color="green" text={t('matrices.cell.ready')} />
+                    <PackCPUWarnings warnings={cell.warnings} />
+                  </Stack>
+                )}
+              </td>
+              <td>
+                {inputSummary(
+                  cell.inputs,
+                  6,
+                  (key) => words.get(cell.test ?? '')?.get(`inputs.${key}`) ?? key
+                ) || '—'}
+              </td>
               <td className="mono">{cell.test ?? '—'}</td>
               {hasEstimates && (
                 <td className="num">
@@ -132,42 +181,6 @@ export function MatrixCells({
                   )}
                 </td>
               ))}
-              <td>
-                {outcome.kind === 'refused' ? (
-                  <Stack direction="column" gap={0.5}>
-                    <Badge color="red" text={reasonText(outcome.reason, i18n.exists, i18n.t)} />
-                    {refusalWords(cell.refusals, cell.test ? words.get(cell.test) : undefined).map(
-                      (word) => (
-                        <Text key={word} variant="bodySmall" color="secondary">
-                          {word}
-                        </Text>
-                      )
-                    )}
-                  </Stack>
-                ) : outcome.run ? (
-                  <Stack gap={1.5} alignItems="center">
-                    {made && <StatusBadge status={made.status} />}
-                    <AppLink to="/t/$slug/runs/$id" params={{ slug, id: outcome.run }}>
-                      {t('matrices.cell.launched')}
-                    </AppLink>
-                    {progress && <Text color="secondary">{progress}</Text>}
-                    {comparison && (
-                      <AppLink
-                        to="/t/$slug/compare"
-                        params={{ slug }}
-                        search={{ runs: [comparison.previous_run_id, comparison.run_id] }}
-                      >
-                        {t('matrices.run.cellVerdict', comparison)}
-                      </AppLink>
-                    )}
-                  </Stack>
-                ) : (
-                  <Stack direction="column" gap={1} alignItems="flex-start">
-                    <Badge color="green" text={t('matrices.cell.ready')} />
-                    <PackCPUWarnings warnings={cell.warnings} />
-                  </Stack>
-                )}
-              </td>
             </tr>
           )
         })}
@@ -181,4 +194,51 @@ export function MatrixCells({
 function reasonText(reason: string, has: (key: string) => boolean, get: (key: string) => string) {
   const key = `common.errors.reasons.${reason}`
   return has(key) ? get(key) : reason
+}
+
+// The launch as its grid: a square per cell coloured by how its run went;
+// a square with a run opens it.
+export function MatrixCellGrid({
+  slug,
+  cells,
+  statusOf,
+}: {
+  slug: string
+  cells: readonly MatrixCell[]
+  statusOf: (run: string) => Run['status'] | undefined
+}) {
+  const { t } = useTranslation()
+  const names = usePresetNames(slug)
+  const words = useRefusalWords(slug, cells)
+  const navigate = useNavigate()
+  return (
+    <MatrixGrid
+      label={t('matrices.list.cells')}
+      rows={gridRows(cells, (cell) => cell.preset_id).map(([id, row]) => ({
+        key: id,
+        name: names.get(id) ?? id,
+        cells: row.map((cell) => {
+          const outcome = cellState(cell, statusOf)
+          const run = cell.run_id
+          return {
+            key: String(cell.index),
+            outcome,
+            title: [
+              inputSummary(
+                cell.inputs,
+                6,
+                (key) => words.get(cell.test ?? '')?.get(`inputs.${key}`) ?? key
+              ),
+              t(`matrices.run.${outcome}`),
+            ]
+              .filter(Boolean)
+              .join(' · '),
+            onClick: run
+              ? () => void navigate({ to: '/t/$slug/runs/$id', params: { slug, id: run } })
+              : undefined,
+          }
+        }),
+      }))}
+    />
+  )
 }

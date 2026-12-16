@@ -31,30 +31,35 @@
     "input": "Launch input"
   },
   "form": {
-    "title": "The question",
+    "title": "Explore",
     "measure": "Measure",
     "measureHint": "A measure with a test that recorded it.",
     "aggregate": "Result",
-    "window": "Window",
+    "window": "Period",
     "columns": "Group by",
-    "columnsHint": "One row per combination of these, at most three. Start with a launch input, like input.warehouses.",
+    "columnsHint": "Group by up to three fields",
     "filters": "Only runs where",
     "addFilter": "Add a filter",
     "filterDimension": "Dimension",
     "filterValues": "Values",
     "anyValue": "Any value",
-    "pickMeasure": "Choose a measure to ask a question",
-    "nameRequired": "Give the query a name."
+    "pickMeasure": "Find a test or measure",
+    "nameRequired": "Give the query a name.",
+    "available": "Recorded measures",
+    "noMeasures": "No completed runs have recorded measures yet.",
+    "rows_one": "{{count}} result",
+    "rows_other": "{{count}} results"
   },
   "result": {
-    "title": "The answer",
+    "title": "Results",
     "value": "Result",
     "median": "Median",
     "runs": "Runs",
     "lastRun": "Last run",
     "run": "Held by",
     "openRun": "Open run",
-    "empty": "No runs recorded this measure in the window with these filters."
+    "empty": "No runs recorded this measure in the window with these filters.",
+    "closest": "Run closest to median"
   },
   "saved": {
     "title": "Saved queries",

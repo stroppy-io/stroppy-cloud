@@ -82,6 +82,7 @@ export function AdminSettingsPage() {
           </Text>
         )}
         <FieldSet label={t('admin.settings.platform')}>
+          <Text color="secondary">{t('admin.settings.applies')}</Text>
           <form.Field name="tenant_creation">
             {(field) => (
               <Field
@@ -139,8 +140,12 @@ export function AdminSettingsPage() {
             <Stack direction="column" gap={1}>
               <ServerErrorAlert error={serverError} />
               <Stack gap={1}>
-                <Button type="submit" icon="save" disabled={isSubmitting}>
-                  {isSubmitting ? t('common.misc.saving') : t('common.actions.save')}
+                <Button
+                  type="submit"
+                  icon={isSubmitting ? 'spinner' : 'save'}
+                  disabled={isSubmitting}
+                >
+                  {t('common.actions.save')}
                 </Button>
                 <Button
                   type="button"

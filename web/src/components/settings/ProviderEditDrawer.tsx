@@ -2,20 +2,12 @@ import { catalogQueries } from '@api/queries/catalog'
 import { settingsMutations } from '@api/queries/settings'
 import type { ProviderProfile } from '@api/types'
 import { toast } from '@app/Toaster'
-import { defaults, type Schema, type Values } from '@components/schema/engine'
+import { FormActions } from '@components/FormActions'
+import { FormSection } from '@components/FormSection'
+import { ContentSkeleton } from '@components/Skeleton'
+import { asValues, defaults, parseSchema, type Values } from '@components/schema/engine'
 import { SchemaForm } from '@components/schema/SchemaForm'
-import {
-  Alert,
-  Button,
-  CollapsableSection,
-  Drawer,
-  Field,
-  Input,
-  LoadingPlaceholder,
-  Stack,
-  Switch,
-  Text,
-} from '@grafana/ui'
+import { Checkbox, Drawer, Field, Input } from '@grafana/ui'
 import { serverErrors } from '@helpers/form'
 import { useSchemaValidate } from '@hooks/useSchemaValidate'
 import { useTenant } from '@hooks/useTenant'
@@ -45,11 +37,13 @@ export function ProviderEditDrawer({
     ...catalogQueries.schema(cp?.credentials_schema ?? ''),
     enabled: !!cp?.credentials_schema,
   })
-  const sSchema = settingsSchema.data as Schema | undefined
-  const cSchema = credentialsSchema.data as Schema | undefined
+  const sSchema = useMemo(() => parseSchema(settingsSchema.data), [settingsSchema.data])
+  const cSchema = useMemo(() => parseSchema(credentialsSchema.data), [credentialsSchema.data])
+  // What the profile holds now: the form counts changes from it.
+  const saved = useMemo(() => asValues(provider.settings), [provider.settings])
   const [name, setName] = useState(provider.name)
   const [nameError, setNameError] = useState<string>()
-  const [settings, setSettings] = useState<Values>((provider.settings ?? {}) as Values)
+  const [settings, setSettings] = useState<Values>(saved)
   const [replaceCreds, setReplaceCreds] = useState(false)
   const [credentials, setCredentials] = useState<Values>()
   const [formError, setFormError] = useState<string>()
@@ -86,6 +80,11 @@ export function ProviderEditDrawer({
   })
   const blocked =
     sValidation.hasErrors || (replaceCreds && cValidation.hasErrors) || name.trim().length < 2
+  // The save is never greyed out for a mistake: it names the mistake instead.
+  const submit = () => {
+    if (name.trim().length < 2) setNameError(t('common.validation.min', { min: 2 }))
+    if (!blocked) save.mutate()
+  }
 
   return (
     <Drawer
@@ -94,69 +93,62 @@ export function ProviderEditDrawer({
       size="md"
       onClose={onClose}
     >
-      <Stack direction="column" gap={2}>
-        <Field
-          label={t('settings.providers.name')}
-          invalid={!!nameError}
-          error={nameError}
-          required
-        >
-          <Input
-            value={name}
-            onChange={(e) => {
-              setName(e.currentTarget.value)
-              setNameError(undefined)
-            }}
+      <form
+        onSubmit={(e) => {
+          e.preventDefault()
+          submit()
+        }}
+      >
+        <FormSection title={t('settings.providers.name')}>
+          <Field htmlFor="provider-name" invalid={!!nameError} error={nameError}>
+            <Input
+              id="provider-name"
+              aria-label={t('settings.providers.name')}
+              value={name}
+              onChange={(e) => {
+                setName(e.currentTarget.value)
+                setNameError(undefined)
+              }}
+            />
+          </Field>
+        </FormSection>
+        <FormSection title={t('settings.providers.step.settings')}>
+          {settingsSchema.isPending && <ContentSkeleton />}
+          {sSchema && (
+            <SchemaForm
+              schema={sSchema}
+              value={settings}
+              defaults={saved}
+              errors={sValidation.errors}
+              onChange={setSettings}
+            />
+          )}
+        </FormSection>
+        <FormSection title={t('settings.providers.replaceCredentials')}>
+          <Checkbox
+            label={t('settings.providers.replaceCredentialsSwitch')}
+            description={t('settings.providers.replaceCredentialsHint')}
+            value={replaceCreds}
+            onChange={(e) => setReplaceCreds(e.currentTarget.checked)}
           />
-        </Field>
-        <Text element="h3" variant="h5">
-          {t('settings.providers.step.settings')}
-        </Text>
-        {settingsSchema.isPending && <LoadingPlaceholder text={t('common.misc.loading')} />}
-        {sSchema && (
-          <SchemaForm
-            schema={sSchema}
-            value={settings}
-            errors={sValidation.errors}
-            onChange={setSettings}
-          />
-        )}
-        <CollapsableSection
-          label={t('settings.providers.replaceCredentials')}
-          isOpen={replaceCreds}
-          onToggle={(open) => setReplaceCreds(open)}
-        >
-          <Stack direction="column" gap={1}>
-            <Field
-              label={t('settings.providers.replaceCredentialsSwitch')}
-              description={t('settings.providers.replaceCredentialsHint')}
-            >
-              <Switch
-                value={replaceCreds}
-                onChange={(e) => setReplaceCreds(e.currentTarget.checked)}
-              />
-            </Field>
-            {replaceCreds && cSchema && credentialsValue && (
-              <SchemaForm
-                schema={cSchema}
-                value={credentialsValue}
-                errors={cValidation.errors}
-                onChange={setCredentials}
-                widgets={credentialWidgets}
-              />
-            )}
-          </Stack>
-        </CollapsableSection>
-        {formError && <Alert severity="error" title={formError} />}
-        <Stack gap={1}>
-          <Button icon="save" disabled={blocked || save.isPending} onClick={() => save.mutate()}>
-            {save.isPending ? t('common.misc.saving') : t('common.actions.save')}
-          </Button>
-          <Button variant="secondary" onClick={onClose}>
-            {t('common.actions.cancel')}
-          </Button>
-        </Stack>
-      </Stack>
+          {replaceCreds && cSchema && credentialsValue && (
+            <SchemaForm
+              schema={cSchema}
+              value={credentialsValue}
+              errors={cValidation.errors}
+              onChange={setCredentials}
+              widgets={credentialWidgets}
+            />
+          )}
+        </FormSection>
+        <FormActions
+          end
+          label={t('common.actions.save')}
+          pending={save.isPending}
+          error={formError}
+          onCancel={onClose}
+        />
+      </form>
     </Drawer>
   )
 }

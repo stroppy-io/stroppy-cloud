@@ -68,7 +68,6 @@ export function ShellDrawer({
   const [state, setState] = useState<State>({ kind: 'connecting' })
   const [attempt, setAttempt] = useState(0)
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: `attempt` is the reconnect trigger, not a value used inside
   useEffect(() => {
     if (!el) return
     const c = theme.colors
@@ -140,7 +139,7 @@ export function ShellDrawer({
       handle?.close()
       term.dispose()
     }
-  }, [el, runId, machine, theme, attempt])
+  }, [el, runId, machine, theme])
 
   return (
     <Drawer title={machine} subtitle={t('runs.shell.subtitle')} size="lg" onClose={onClose}>
@@ -169,7 +168,8 @@ export function ShellDrawer({
             </Button>
           )}
         </Stack>
-        <div ref={setEl} className={styles.term} />
+        {/* A reconnect is a new terminal: a new element reruns the session effect. */}
+        <div key={attempt} ref={setEl} className={styles.term} />
       </Stack>
     </Drawer>
   )

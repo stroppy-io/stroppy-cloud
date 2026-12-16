@@ -67,13 +67,7 @@ export function RowActionsMenu({ title, actions }: { title: string; actions: Row
     </Menu>
   )
   return (
-    // biome-ignore lint/a11y/noStaticElementInteractions: the click barrier keeps row navigation off
-    <span
-      className={styles.wrap}
-      data-no-row-click
-      onClick={(e) => e.stopPropagation()}
-      onKeyDown={(e) => e.stopPropagation()}
-    >
+    <span className={styles.wrap} data-no-row-click>
       <Dropdown
         overlay={menu}
         placement="bottom-end"

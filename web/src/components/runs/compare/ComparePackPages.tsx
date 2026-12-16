@@ -50,7 +50,7 @@ export function ComparePackPages({
   }
 
   const rows = packRowsOf(set.data)
-  const labels = compareLabels(pack)
+  const labels = compareLabels(columns)
   const higherIsBetter = (measure: string) =>
     metrics.find((metric) => metric.key === measure)?.higher_is_better
 
@@ -92,6 +92,9 @@ export function ComparePackPages({
         return (
           <Stack key={test} direction="column" gap={1}>
             <Text weight="medium">{page.texts[`tests.${key}`] ?? key}</Text>
+            <Text color="secondary" variant="bodySmall">
+              {test}
+            </Text>
             <RenderedPackPage
               page={{
                 widget: page.widget,

@@ -20,6 +20,7 @@ import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { useEffect, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { z } from 'zod'
+import { boardState } from './board-state'
 
 export const RATING_PERIODS = ['7d', '30d', '90d', '1y', 'all'] as const
 
@@ -91,7 +92,7 @@ export function PackLeaderboard({
   const rows = entries.data?.pages.flatMap((page) => page.data) ?? []
   const tables = useMemo(() => packRatingTables(rows), [rows])
   const texts = usePublicPackTexts(rows.map((row) => row.pack))
-  const settled = !off && !rated.isPending && !entries.isPending
+  const settled = boardState(rated.status, Boolean(name), entries.status) !== 'loading'
   useEffect(() => {
     if (settled) onReady?.()
   }, [settled, onReady])

@@ -1,4 +1,3 @@
-// biome-ignore-all lint/a11y/noNoninteractiveTabindex: the log body is a keyboard-scrollable region (Home/End/PgUp/PgDn)
 import type { LogLine } from '@api/types'
 import { css, cx } from '@emotion/css'
 import type { GrafanaTheme2 } from '@grafana/data'
@@ -182,8 +181,10 @@ export function LogView({
   }, [lines.length, anchorSeq, virtualizer, programmatic])
 
   // wrap toggles row heights → remeasure
-  // biome-ignore lint/correctness/useExhaustiveDependencies: `wrap` is the trigger, not a value used inside
+  const measuredWrap = useRef(wrap)
   useEffect(() => {
+    if (measuredWrap.current === wrap) return
+    measuredWrap.current = wrap
     virtualizer.measure()
   }, [wrap, virtualizer])
 
@@ -269,7 +270,9 @@ export function LogView({
       style={{ height }}
       onScroll={handleScroll}
       onKeyDown={handleKeyDown}
-      tabIndex={0}
+      // Focused by `focus()` (a click in the toolbar hands the keys over) and by
+      // the browser as a scrolling box; Home, End and the page keys then move it.
+      tabIndex={-1}
       role="log"
       aria-live={follow ? 'polite' : 'off'}
     >

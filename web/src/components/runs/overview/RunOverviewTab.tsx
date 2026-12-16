@@ -5,15 +5,17 @@ import { AppLink } from '@app/AppLink'
 import { ErrorState } from '@app/ErrorState'
 import { SectionTitle } from '@app/PageHeader'
 import { KeyValueList } from '@components/KeyValueList'
+import { PackRunCell } from '@components/pack-pages/PackRunCell'
 import { RelativeTime } from '@components/RelativeTime'
 import { PackRunPage } from '@components/runs/detail/PackRunPage'
 import { PackRunTimeline } from '@components/runs/detail/PackRunTimeline'
 import type { PackResultsSearch } from '@components/runs/detail/pack-run-view'
-import { TopologyMini } from '@components/runs/topology/TopologyView'
 import { css } from '@emotion/css'
 import type { GrafanaTheme2 } from '@grafana/data'
 import { Alert, Badge, LoadingPlaceholder, Stack, Text, useStyles2 } from '@grafana/ui'
+import { packRunColumnKeys } from '@helpers/pack-rows'
 import { isTerminal } from '@helpers/run-status'
+import { usePackRows } from '@hooks/usePackRows'
 import { useRun } from '@hooks/useRun'
 import { useTelemetryRange } from '@hooks/useTelemetryRange'
 import { useTenant } from '@hooks/useTenant'
@@ -45,6 +47,23 @@ const getStyles = (theme: GrafanaTheme2) => ({
     borderRadius: theme.shape.radius.default,
     background: theme.colors.background.primary,
     padding: theme.spacing(2),
+  }),
+  // The result of a finished run: its row's columns side by side, each a
+  // block of its own, on the surface that stands out from the page.
+  band: css({
+    display: 'flex',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    rowGap: theme.spacing(2),
+    padding: theme.spacing(2, 0),
+    background: theme.colors.background.secondary,
+    borderRadius: theme.shape.radius.default,
+    '& > *': {
+      minWidth: 0,
+      padding: theme.spacing(0, 3),
+      borderLeft: `1px solid ${theme.colors.border.weak}`,
+    },
+    '& > *:first-child': { borderLeft: 'none' },
   }),
   reasons: css({ margin: theme.spacing(0.5, 0, 0), paddingLeft: theme.spacing(2) }),
   sourceRow: css({
@@ -138,6 +157,9 @@ export function RunOverviewTab({
             )}
           </Alert>
         )}
+        {run.pack && run.status === 'completed' && (
+          <Outcome slug={slug} run={run} search={search} />
+        )}
         {run.pack && (
           <PackRunPage
             slug={slug}
@@ -184,21 +206,10 @@ export function RunOverviewTab({
             </Stack>
           </section>
         )}
-        {(!run.stand_op || o.machines.length > 0) && (
-          <section>
-            <Stack direction="column" gap={1}>
-              <SectionTitle
-                right={
-                  <AppLink to="/t/$slug/runs/$id/topology" params={{ slug, id: run.id }}>
-                    {t('runs.tabs.topology')}
-                  </AppLink>
-                }
-              >
-                {t('runs.topology.title')}
-              </SectionTitle>
-              <TopologyMini id={run.id} height={280} />
-            </Stack>
-          </section>
+        {o.machines.length > 0 && (
+          <AppLink to="/t/$slug/runs/$id/topology" params={{ slug, id }}>
+            {t('runs.tabs.topology')} · {t('runs.overview.machines.title')}: {o.machines.length}
+          </AppLink>
         )}
         {o.components.length > 0 && (
           <Stack direction="column" gap={1}>
@@ -216,22 +227,30 @@ export function RunOverviewTab({
             </div>
           </Stack>
         )}
-        {(!run.stand_op || o.machines.length > 0) && (
+        {o.machines.length > 0 && (
           <Stack direction="column" gap={1}>
             <SectionTitle
               right={
                 <Text color="secondary" variant="bodySmall">
-                  {t('runs.overview.machines.online', {
-                    online: o.machines.filter((m) => m.presence === 'online').length,
-                    total: o.machines.length,
-                  })}
+                  {terminal
+                    ? t('runs.overview.machines.count', { count: o.machines.length })
+                    : t('runs.overview.machines.online', {
+                        online: o.machines.filter((m) => m.presence === 'online').length,
+                        total: o.machines.length,
+                      })}
                 </Text>
               }
             >
               {t('runs.overview.machines.title')}
             </SectionTitle>
             <div className={styles.section}>
-              <MachinesTable machines={o.machines} />
+              <MachinesTable
+                machines={o.machines}
+                slug={slug}
+                id={id}
+                window={search}
+                live={!terminal}
+              />
             </div>
           </Stack>
         )}
@@ -302,5 +321,31 @@ function StandOpSummary({
         )}
       </Stack>
     </section>
+  )
+}
+
+function Outcome({ slug, run, search }: { slug: string; run: Run; search: PackResultsSearch }) {
+  const { t } = useTranslation()
+  const styles = useStyles2(getStyles)
+  const rows = usePackRows({ slug }, [run], false, false)
+  return (
+    <Stack direction="column" gap={1}>
+      <SectionTitle
+        right={
+          <AppLink to="/t/$slug/runs/$id/results" params={{ slug, id: run.id }} search={search}>
+            {t('runs.tabs.results')}
+          </AppLink>
+        }
+      >
+        {t('runs.overview.fullRun')}
+      </SectionTitle>
+      <div className={styles.band}>
+        {packRunColumnKeys(rows, run.id).map((column) => (
+          <div key={column}>
+            <PackRunCell run={run} rows={rows} column={column} slug={slug} />
+          </div>
+        ))}
+      </div>
+    </Stack>
   )
 }

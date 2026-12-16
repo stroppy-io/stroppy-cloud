@@ -14,12 +14,14 @@ import { useTranslation } from 'react-i18next'
 
 // In the order of the sidebar, then the header left to right.
 const STEPS: Array<{ id: string; anchor: string; side: 'right' | 'bottom' }> = [
-  { id: 'tests', anchor: 'nav-presets', side: 'right' },
-  { id: 'suites', anchor: 'nav-suites', side: 'right' },
   { id: 'runs', anchor: 'nav-runs', side: 'right' },
-  { id: 'databases', anchor: 'nav-databases', side: 'right' },
-  { id: 'workloads', anchor: 'nav-workloads', side: 'right' },
+  { id: 'presets', anchor: 'nav-presets', side: 'right' },
+  { id: 'matrices', anchor: 'nav-matrices', side: 'right' },
+  { id: 'schedules', anchor: 'nav-schedules', side: 'right' },
   { id: 'examples', anchor: 'nav-examples', side: 'right' },
+  { id: 'queries', anchor: 'nav-queries', side: 'right' },
+  { id: 'providers', anchor: 'nav-providers', side: 'right' },
+  { id: 'packs', anchor: 'nav-packs', side: 'right' },
   { id: 'settings', anchor: 'nav-settings', side: 'right' },
   { id: 'search', anchor: 'search', side: 'bottom' },
   { id: 'tenant', anchor: 'tenant', side: 'bottom' },

@@ -4,9 +4,10 @@ import type { Run, TenantDashboard } from '@api/types'
 import { ErrorState } from '@app/ErrorState'
 import { Page } from '@app/Page'
 import { PageHeader } from '@app/PageHeader'
+import { ContentSkeleton } from '@components/Skeleton'
 import { css } from '@emotion/css'
 import type { GrafanaTheme2 } from '@grafana/data'
-import { Button, LoadingPlaceholder, useStyles2 } from '@grafana/ui'
+import { Button, useStyles2 } from '@grafana/ui'
 import { useOnboarding } from '@hooks/useOnboarding'
 import { useTenant } from '@hooks/useTenant'
 import { useTopic } from '@hooks/useTopic'
@@ -81,28 +82,9 @@ export function DashboardPage() {
   const rankedTest = dashboardRatingTarget(recent)
 
   const actions = (
-    <>
-      <Button
-        variant="secondary"
-        icon="book-open"
-        onClick={() => void navigate({ to: '/examples' })}
-      >
-        {t('dashboard.quick.example')}
-      </Button>
-      <Button
-        variant="secondary"
-        icon="import"
-        onClick={() => void navigate({ to: '/t/$slug/presets', params: { slug } })}
-      >
-        {t('dashboard.quick.presets')}
-      </Button>
-      <Button
-        icon="plus"
-        onClick={() => void navigate({ to: '/t/$slug/presets/$id', params: { slug, id: 'new' } })}
-      >
-        {t('dashboard.quick.newPreset')}
-      </Button>
-    </>
+    <Button icon="play" onClick={() => void navigate({ to: '/t/$slug/launch', params: { slug } })}>
+      {t('nav.launch')}
+    </Button>
   )
 
   return (
@@ -116,7 +98,7 @@ export function DashboardPage() {
       {q.isError ? (
         <ErrorState error={q.error} onRetry={() => void q.refetch()} />
       ) : !data ? (
-        <LoadingPlaceholder text={t('common.misc.loading')} />
+        <ContentSkeleton />
       ) : (data.run_counts.total ?? 0) === 0 &&
         recentMatrices.length === 0 &&
         !onboarding.checklistHidden ? (
@@ -133,19 +115,21 @@ export function DashboardPage() {
           <StatTiles data={data} slug={slug} />
           <div className={styles.grid}>
             <div className={styles.col}>
-              <LiveNow runs={live} slug={slug} />
+              {live.length > 0 && <LiveNow runs={live} slug={slug} />}
               <RecentRuns runs={recent} slug={slug} />
-              <RecentMatrixRuns
-                items={recentMatrices}
-                slug={slug}
-                pending={matrixRuns.isPending}
-                error={matrixRuns.error}
-                onRetry={() => void matrixRuns.refetch()}
-              />
+              {(recentMatrices.length > 0 || matrixRuns.isError || matrixRuns.isPending) && (
+                <RecentMatrixRuns
+                  items={recentMatrices}
+                  slug={slug}
+                  pending={matrixRuns.isPending}
+                  error={matrixRuns.error}
+                  onRetry={() => void matrixRuns.refetch()}
+                />
+              )}
             </div>
             <div className={styles.col}>
               {rankedTest && <PackageLeaders slug={slug} test={rankedTest} />}
-              <Upcoming items={data.upcoming} slug={slug} />
+              {!!data.upcoming?.length && <Upcoming items={data.upcoming} slug={slug} />}
               <ProvidersHealth providers={data.providers ?? []} slug={slug} />
             </div>
           </div>

@@ -29,35 +29,19 @@ interface Section {
 const SECTIONS: Section[] = [
   {
     id: 'overview',
-    items: [{ id: 'dashboard', labelKey: 'dashboard', icon: 'apps', to: '/t/$slug', exact: true }],
-  },
-  {
-    id: 'scenarios',
-    labelKey: 'sectionScenarios',
     items: [
-      { id: 'presets', labelKey: 'presets', icon: 'bookmark', to: '/t/$slug/presets' },
-      {
-        id: 'matrices',
-        labelKey: 'matrices',
-        icon: 'table',
-        to: '/t/$slug/matrices',
-      },
+      { id: 'dashboard', labelKey: 'dashboard', icon: 'apps', to: '/t/$slug', exact: true },
+      { id: 'runs', labelKey: 'runs', icon: 'play', to: '/t/$slug/runs' },
     ],
   },
   {
     id: 'execution',
     labelKey: 'sectionExecution',
     items: [
-      { id: 'runs', labelKey: 'runs', icon: 'play', to: '/t/$slug/runs' },
+      { id: 'presets', labelKey: 'presets', icon: 'bookmark', to: '/t/$slug/presets' },
+      { id: 'matrices', labelKey: 'matrices', icon: 'table', to: '/t/$slug/matrices' },
       { id: 'schedules', labelKey: 'schedules', icon: 'clock-nine', to: '/t/$slug/schedules' },
-    ],
-  },
-  {
-    id: 'library',
-    labelKey: 'sectionLibrary',
-    items: [
-      { id: 'packs', labelKey: 'packs', icon: 'layers-alt', to: '/t/$slug/packs' },
-      { id: 'stands', labelKey: 'stands', icon: 'cube', to: '/t/$slug/stands' },
+      { id: 'examples', labelKey: 'examples', icon: 'book-open', to: '/examples' },
     ],
   },
   {
@@ -70,10 +54,17 @@ const SECTIONS: Section[] = [
       { id: 'shares', labelKey: 'shares', icon: 'share-alt', to: '/t/$slug/shares' },
     ],
   },
+  {
+    id: 'library',
+    labelKey: 'sectionLibrary',
+    items: [
+      { id: 'stands', labelKey: 'stands', icon: 'cube', to: '/t/$slug/stands' },
+      { id: 'providers', labelKey: 'providers', icon: 'cloud', to: '/t/$slug/settings/providers' },
+      { id: 'packs', labelKey: 'packs', icon: 'layers-alt', to: '/t/$slug/packs' },
+    ],
+  },
 ]
-
 const BOTTOM: Item[] = [
-  { id: 'examples', labelKey: 'examples', icon: 'book-open', to: '/examples' },
   { id: 'settings', labelKey: 'settings', icon: 'cog', to: '/t/$slug/settings' },
   { id: 'admin', labelKey: 'admin', icon: 'shield', to: '/admin', admin: true },
 ]
@@ -213,6 +204,7 @@ export function Sidebar() {
         key={it.id}
         to={it.to as never}
         params={{ slug } as never}
+        search={it.id === 'examples' ? { tenant: slug } : undefined}
         plain
         className={cx(styles.item, !expanded && styles.itemRail)}
         activeOptions={{ exact: it.exact, includeSearch: false }}

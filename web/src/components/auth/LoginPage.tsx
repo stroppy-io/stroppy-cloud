@@ -74,7 +74,7 @@ export function LoginPage({
           void form.handleSubmit()
         }}
       >
-        <Stack direction="column" gap={1}>
+        <Stack direction="column" gap={0}>
           <form.Field name="email">
             {(field) => (
               <Field

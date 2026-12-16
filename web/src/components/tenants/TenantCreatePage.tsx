@@ -117,7 +117,7 @@ export function TenantCreatePage() {
               void form.handleSubmit()
             }}
           >
-            <Stack direction="column" gap={1}>
+            <Stack direction="column" gap={0}>
               {me.tenants.length === 0 && (
                 <Alert severity="info" title={t('tenants.create.firstTitle')}>
                   {t('tenants.create.firstBody')}
@@ -250,8 +250,12 @@ export function TenantCreatePage() {
                   <Stack direction="column" gap={1}>
                     <ServerErrorAlert error={serverError} />
                     <Stack gap={1}>
-                      <Button type="submit" icon="building" disabled={isSubmitting}>
-                        {isSubmitting ? t('common.misc.saving') : t('tenants.create.cta')}
+                      <Button
+                        type="submit"
+                        icon={isSubmitting ? 'spinner' : 'building'}
+                        disabled={isSubmitting}
+                      >
+                        {t('tenants.create.cta')}
                       </Button>
                       {me.tenants.length > 0 && (
                         <Button

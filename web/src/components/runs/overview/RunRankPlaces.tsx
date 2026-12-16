@@ -1,6 +1,7 @@
 import { ratingQueries } from '@api/queries/results'
 import { AppLink } from '@app/AppLink'
 import { KeyValueList } from '@components/KeyValueList'
+import { inputWord } from '@helpers/pack-texts'
 import { representedRanks } from '@helpers/run-ranking'
 import { inputSummary, type TestAddress } from '@helpers/test-address'
 import { usePackDictionaries } from '@hooks/usePackDictionaries'
@@ -31,7 +32,11 @@ export function RunRankPlaces({
     <KeyValueList
       title={t('runs.overview.rating.places')}
       items={places.map((place) => {
-        const context = inputSummary({ ...place.labels, ...place.compare, ...place.partition }, 3)
+        const context = inputSummary(
+          { ...place.labels, ...place.compare, ...place.partition },
+          3,
+          (key) => inputWord(texts.get(place.pack), place.test, key)
+        )
         return {
           label: texts.get(place.pack)?.get(`ranks.${place.key}`) ?? place.key,
           value: (

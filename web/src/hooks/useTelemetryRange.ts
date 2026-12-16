@@ -1,5 +1,5 @@
 import { runQueries } from '@api/queries/runs'
-import type { TimeOption, TimeRange } from '@grafana/data'
+import type { RawTimeRange, TimeOption, TimeRange } from '@grafana/data'
 import { isTerminal } from '@helpers/run-status'
 import { stepWindows } from '@helpers/step-window'
 import {
@@ -49,16 +49,20 @@ export function useTelemetryRange(
   const raw = useMemo(() => rawFromSearch({ from, to }, window), [from, to, window])
   const refreshMs = terminal ? false : refreshToMs(search.refresh)
 
-  const [tick, setTick] = useState(0)
+  // A live window moves: each tick resolves "now" again. The result is kept
+  // with the window it belongs to, so a new window never shows an old tick.
+  const [ticked, setTicked] = useState<{ raw: RawTimeRange; range: TimeRange }>()
   const liveRaw = raw.to === 'now'
   useEffect(() => {
     if (!liveRaw || terminal) return
     const every = refreshMs || LIVE_TICK_MS
-    const h = globalThis.setInterval(() => setTick((n) => n + 1), every)
+    const h = globalThis.setInterval(() => setTicked({ raw, range: resolveRange(raw) }), every)
     return () => globalThis.clearInterval(h)
-  }, [liveRaw, terminal, refreshMs])
-  // biome-ignore lint/correctness/useExhaustiveDependencies: `tick` re-resolves "now"
-  const range: TimeRange = useMemo(() => resolveRange(raw), [raw, tick])
+  }, [raw, liveRaw, terminal, refreshMs])
+  const range: TimeRange = useMemo(
+    () => (ticked?.raw === raw ? ticked.range : resolveRange(raw)),
+    [ticked, raw]
+  )
   const api = useMemo(() => rangeToApi(range), [range])
 
   const setRange = useCallback(

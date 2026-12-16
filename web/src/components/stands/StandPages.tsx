@@ -9,7 +9,8 @@ import { DataTable, type DataTableColumn } from '@components/DataTable/DataTable
 import { useTablePrefs } from '@components/DataTable/prefs'
 import { TableSettings } from '@components/DataTable/TableSettings'
 import { DataTableToolbar } from '@components/DataTable/Toolbar'
-import { Button, ConfirmModal, Stack, Text } from '@grafana/ui'
+import { PageSkeleton } from '@components/Skeleton'
+import { Button, ConfirmModal, Dropdown, Menu, Stack } from '@grafana/ui'
 import { useTenant } from '@hooks/useTenant'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
@@ -190,7 +191,7 @@ export function StandPage({ slug, id }: { slug: string; id: string }) {
         {stand.isError ? (
           <ErrorState error={stand.error} onRetry={() => void stand.refetch()} />
         ) : (
-          <Text color="secondary">{t('common.misc.loading')}</Text>
+          <PageSkeleton />
         )}
       </Page>
     )
@@ -204,44 +205,61 @@ export function StandPage({ slug, id }: { slug: string; id: string }) {
       <PageHeader
         icon="cube"
         title={current.name}
-        subtitle={<StandOriginBadge origin={current.origin} />}
         actions={
-          <Stack alignItems="center" gap={1} wrap="wrap">
-            {writable && (
-              <>
-                <Button variant="secondary" icon="edit" onClick={() => setDialog('edit')}>
-                  {t('common.actions.edit')}
-                </Button>
-                <Button variant="secondary" icon="plus" onClick={() => setDialog('machines')}>
-                  {t('stands.ssh.title')}
-                </Button>
+          writable && (
+            <Stack alignItems="center" gap={1}>
+              {/* A stand without machines is filled first; one with machines is deployed. */}
+              <Button
+                variant={current.machines.length ? 'secondary' : 'primary'}
+                icon="plus"
+                onClick={() => setDialog('machines')}
+              >
+                {t('stands.ssh.title')}
+              </Button>
+              {current.machines.length > 0 && (
                 <Button
-                  variant="secondary"
                   icon="play"
+                  tooltip={held ? t(`stands.stateHint.${current.state}`) : undefined}
                   disabled={held}
                   onClick={() => setDialog('deploy')}
                 >
                   {t('stands.deploy.title')}
                 </Button>
-                <Button
-                  variant="secondary"
-                  icon="unlock"
-                  disabled={!held}
-                  onClick={() => setDialog('release')}
-                >
+              )}
+              {held && (
+                <Button variant="secondary" icon="unlock" onClick={() => setDialog('release')}>
                   {t('stands.release.action')}
                 </Button>
+              )}
+              <Dropdown
+                placement="bottom-end"
+                overlay={
+                  <Menu>
+                    <Menu.Item
+                      label={t('common.actions.edit')}
+                      icon="edit"
+                      onClick={() => setDialog('edit')}
+                    />
+                    <Menu.Divider />
+                    <Menu.Item
+                      label={t('common.actions.delete')}
+                      description={isLeased(current) ? t('stands.delete.leased') : undefined}
+                      icon="trash-alt"
+                      destructive
+                      disabled={isLeased(current)}
+                      onClick={() => setDialog('delete')}
+                    />
+                  </Menu>
+                }
+              >
                 <Button
                   variant="secondary"
-                  icon="trash-alt"
-                  disabled={isLeased(current)}
-                  onClick={() => setDialog('delete')}
-                >
-                  {t('common.actions.delete')}
-                </Button>
-              </>
-            )}
-          </Stack>
+                  icon="ellipsis-v"
+                  aria-label={t('common.actions.more')}
+                />
+              </Dropdown>
+            </Stack>
+          )
         }
       />
       <Stack direction="column" gap={3}>

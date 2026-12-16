@@ -3,24 +3,16 @@ import { exampleQueries } from '@api/queries/results'
 import type { Example } from '@api/types'
 import { Page, PageFill } from '@app/Page'
 import { PageHeader } from '@app/PageHeader'
+import { ContentSkeleton } from '@components/Skeleton'
 import { css } from '@emotion/css'
 import type { GrafanaTheme2 } from '@grafana/data'
-import {
-  Alert,
-  Button,
-  EmptyState,
-  Icon,
-  LoadingPlaceholder,
-  RadioButtonGroup,
-  Select,
-  useStyles2,
-} from '@grafana/ui'
+import { Alert, Button, EmptyState, Icon, RadioButtonGroup, Select, useStyles2 } from '@grafana/ui'
 import { useMe } from '@hooks/useMe'
 import { useQuery } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { CloneModal } from './CloneModal'
-import { ExampleCard } from './ExampleCard'
+import { ExampleGroups } from './ExampleGroups'
 import { type ExamplesSearch, galleryRows, USES } from './example-model'
 import { QuickRunModal } from './QuickRunModal'
 
@@ -31,13 +23,6 @@ const getStyles = (theme: GrafanaTheme2) => ({
     gap: theme.spacing(1.5),
     flexWrap: 'wrap',
     marginBottom: theme.spacing(2),
-  }),
-  grid: css({
-    display: 'grid',
-    gridTemplateColumns: 'repeat(auto-fill, minmax(440px, 1fr))',
-    gap: theme.spacing(2),
-    alignItems: 'stretch',
-    paddingBottom: theme.spacing(2),
   }),
 })
 
@@ -97,7 +82,7 @@ export function ExamplesPage({
       </div>
       <PageFill scroll>
         {list.isPending ? (
-          <LoadingPlaceholder text={t('common.misc.loading')} />
+          <ContentSkeleton />
         ) : shown.length === 0 ? (
           <EmptyState
             variant="not-found"
@@ -116,18 +101,32 @@ export function ExamplesPage({
             }
           />
         ) : (
-          <div className={styles.grid}>
-            {shown.map((e) => (
-              <ExampleCard
-                key={e.id}
-                example={e}
-                pack={e.pack}
-                enabled={enabled}
-                onSave={() => setClone(e)}
-                onRun={() => setQuick(e)}
-              />
-            ))}
-          </div>
+          <ExampleGroups
+            examples={shown}
+            actions={(e) => (
+              <>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  icon="play"
+                  disabled={!enabled}
+                  onClick={() => setQuick(e)}
+                >
+                  {t('examples.actions.quickRun')}
+                </Button>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  fill="text"
+                  icon="save"
+                  disabled={!enabled}
+                  onClick={() => setClone(e)}
+                >
+                  {t('examples.actions.clone')}
+                </Button>
+              </>
+            )}
+          />
         )}
       </PageFill>
       {clone && (

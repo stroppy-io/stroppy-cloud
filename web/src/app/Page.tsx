@@ -23,6 +23,10 @@ const getStyles = (theme: GrafanaTheme2) => ({
     flexDirection: 'column',
     paddingBottom: theme.spacing(2),
     [theme.breakpoints.down('md')]: { paddingBottom: theme.spacing(1.5) },
+    // The header and the tab bar keep their height: a squeezed tab bar turns
+    // into a scroller and cuts off the active tab's underline.
+    '& > header, & > :has(> [role="tablist"])': { flexShrink: 0 },
+    '& > :has(> [role="tablist"])': { marginBottom: theme.spacing(2) },
   }),
   area: css({
     flex: '1 1 auto',

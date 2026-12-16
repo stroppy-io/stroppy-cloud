@@ -6,9 +6,10 @@ import { toast } from '@app/Toaster'
 import { col } from '@components/DataTable/columns'
 import { DataTable, type DataTableColumn } from '@components/DataTable/DataTable'
 import type { RowAction } from '@components/DataTable/RowActionsMenu'
+import { DataTableToolbar } from '@components/DataTable/Toolbar'
+import { FormActions } from '@components/FormActions'
 import { RelativeTime } from '@components/RelativeTime'
 import { SecretRevealModal } from '@components/SecretRevealModal'
-import { ServerErrorAlert } from '@components/ServerErrorAlert'
 import { css } from '@emotion/css'
 import { dateTime, type GrafanaTheme2 } from '@grafana/data'
 import {
@@ -26,6 +27,8 @@ import {
 import { applyServerErrors, firstError, REWARD_EARLY } from '@helpers/form'
 import { formatDateTime, relativeTime } from '@helpers/time'
 import { useCopy } from '@hooks/useCopy'
+import { useNow } from '@hooks/useNow'
+import { useStableCallback } from '@hooks/useStableCallback'
 import { useTenant } from '@hooks/useTenant'
 import { useForm } from '@tanstack/react-form'
 import { useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-query'
@@ -33,20 +36,25 @@ import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { z } from 'zod'
 import { ReadOnlyNotice } from './ReadOnlyNotice'
+import { type TokenSearch, tokenExpired, tokenMatches } from './token-search'
 
 const getStyles = (theme: GrafanaTheme2) => ({ root: css({ gap: theme.spacing(1.5) }) })
 
-function tokenExpired(x: ApiToken): boolean {
-  return !!x.expires_at && new Date(x.expires_at).getTime() < Date.now()
-}
-
-export function TokensPage() {
+export function TokensPage({
+  search,
+  onChange,
+}: {
+  search: TokenSearch
+  onChange: (search: TokenSearch) => void
+}) {
   const { t } = useTranslation()
   const styles = useStyles2(getStyles)
   const { slug, can } = useTenant()
   const qc = useQueryClient()
   const copy = useCopy()
   const tokens = useSuspenseQuery(tenantQueries.tokens(slug)).data.data
+  const now = useNow(60000, true)
+  const rows = tokens.filter((token) => tokenMatches(token, search, now))
   const canManage = can('manage-tokens')
   const [createOpen, setCreateOpen] = useState(false)
   const [secret, setSecret] = useState<{ name: string; secret: string }>()
@@ -63,7 +71,7 @@ export function TokensPage() {
     onError: (e) => toast.error(e),
   })
 
-  const rowActions = (x: ApiToken): RowAction[] => [
+  const rowActions = useStableCallback((x: ApiToken): RowAction[] => [
     {
       key: 'copyPrefix',
       label: t('settings.table.copyPrefix'),
@@ -86,15 +94,14 @@ export function TokensPage() {
       disabledReason: t('settings.table.noPermission'),
       onClick: () => setRevoking(x),
     },
-  ]
+  ])
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: rowActions is a per-render closure
   const columns = useMemo<DataTableColumn<ApiToken>[]>(
     () => [
       col.status<ApiToken>({
         id: 'status',
         title: t('common.fields.status'),
-        status: (x) => (tokenExpired(x) ? 'expired' : 'active'),
+        status: (x) => (tokenExpired(x, now) ? 'expired' : 'active'),
       }),
       col.identity<ApiToken>({
         id: 'name',
@@ -120,7 +127,7 @@ export function TokensPage() {
           ),
           secondary: !x.expires_at
             ? t('settings.table.noExpiry')
-            : tokenExpired(x)
+            : tokenExpired(x, now)
               ? t('settings.table.expiredAgo', { time: relativeTime(x.expires_at) })
               : t('settings.table.expiresIn', { time: relativeTime(x.expires_at) }),
           title: [
@@ -138,7 +145,7 @@ export function TokensPage() {
       }),
       col.actions<ApiToken>({ title: (x) => x.name, actions: rowActions }),
     ],
-    [t, canManage]
+    [t, now, rowActions]
   )
 
   return (
@@ -156,20 +163,31 @@ export function TokensPage() {
         {t('settings.tokens.title')}
       </SectionTitle>
       <Text color="secondary">{t('settings.tokens.hint')}</Text>
+      {tokens.length > 0 && (
+        <DataTableToolbar
+          count={rows.length}
+          search={search.q ?? ''}
+          searchPlaceholder={t('settings.tokens.find')}
+          onSearch={(q) => onChange({ ...search, q: q || undefined })}
+          toggles={(['active', 'expired'] as const).map((state) => ({
+            key: state,
+            label: t(`common.status.${state}`),
+            value: search.state === state,
+            onChange: (checked) => onChange({ ...search, state: checked ? state : undefined }),
+          }))}
+        />
+      )}
       <DataTable<ApiToken>
+        filtered={!!search.q || !!search.state}
+        onClearFilters={() => onChange({})}
         fill
         columns={columns}
-        data={tokens}
+        data={rows}
         getRowId={(x) => x.id}
         clientSort
         aria-label={t('settings.tokens.title')}
         empty={{
           message: t('settings.tokens.emptyHint'),
-          button: canManage ? (
-            <Button icon="plus" onClick={() => setCreateOpen(true)}>
-              {t('settings.tokens.create')}
-            </Button>
-          ) : undefined,
         }}
       />
       <CreateTokenDialog
@@ -262,7 +280,7 @@ function CreateTokenDialog({
           void form.handleSubmit()
         }}
       >
-        <Stack direction="column" gap={1}>
+        <Stack direction="column" gap={0}>
           <form.Field name="name">
             {(field) => (
               <Field
@@ -332,18 +350,15 @@ function CreateTokenDialog({
             )}
           </form.Field>
           <form.Subscribe selector={(s) => [s.isSubmitting, s.errorMap.onServer] as const}>
-            {([isSubmitting, serverError]) => (
-              <>
-                <ServerErrorAlert error={serverError} />
-                <Modal.ButtonRow>
-                  <Button variant="secondary" type="button" onClick={onClose}>
-                    {t('common.actions.cancel')}
-                  </Button>
-                  <Button type="submit" disabled={isSubmitting} icon="key-skeleton-alt">
-                    {t('common.actions.create')}
-                  </Button>
-                </Modal.ButtonRow>
-              </>
+            {([pending, error]) => (
+              <FormActions
+                end
+                label={t('common.actions.create')}
+                icon="key-skeleton-alt"
+                pending={pending}
+                error={error}
+                onCancel={onClose}
+              />
             )}
           </form.Subscribe>
         </Stack>

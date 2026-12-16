@@ -97,6 +97,7 @@ export function RunDetailLayout({ id, children }: { id: string; children: ReactN
       icon: 'apps',
       to: '/t/$slug/runs/$id',
       params,
+      search: telemetry,
     },
     ...packTabs,
     {

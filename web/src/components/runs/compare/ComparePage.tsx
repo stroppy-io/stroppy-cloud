@@ -5,22 +5,24 @@ import { ErrorState } from '@app/ErrorState'
 import { Page } from '@app/Page'
 import { PageHeader, SectionTitle } from '@app/PageHeader'
 import { SpecChangesTable } from '@components/diff/SpecChangesTable'
+import { compareLabels } from '@components/pack-pages/compare-model'
 import { PackRunCell } from '@components/pack-pages/PackRunCell'
 import { RelativeTime } from '@components/RelativeTime'
 import { ShareModal } from '@components/ShareModal'
+import { ContentSkeleton } from '@components/Skeleton'
 import { StatusBadge } from '@components/StatusBadge'
 import { css, cx } from '@emotion/css'
 import type { GrafanaTheme2 } from '@grafana/data'
 import {
   Badge,
   Button,
+  Checkbox,
   CollapsableSection,
   Combobox,
   EmptyState,
   Icon,
   IconButton,
   Input,
-  LoadingPlaceholder,
   Stack,
   Text,
   Tooltip,
@@ -39,7 +41,7 @@ import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-qu
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ComparePackPages } from './ComparePackPages'
-import type { CompareSearch } from './compare-search'
+import { type CompareSearch, changedMetric } from './compare-search'
 
 const getStyles = (theme: GrafanaTheme2) => ({
   picker: css({
@@ -225,6 +227,8 @@ export function ComparePage({
   const body = comparisonRequest(ids, search.baseline, search.deadband)
   const cmp = useQuery(runQueries.compare(slug, body))
   const data = cmp.isSuccess && !cmp.isPlaceholderData ? cmp.data : undefined
+  const metrics = data?.metrics.filter((row) => !search.changes || changedMetric(row.cells)) ?? []
+  const labels = compareLabels(data?.columns ?? [])
   const baseline = data?.baseline_run_id ?? body.baseline_run_id
   // A package run's stand and load come from its pinned test's row, as in
   // the run table, and a measure is titled with its package's own words.
@@ -252,73 +256,84 @@ export function ComparePage({
         ]}
         subtitle={t('runs.compare.subtitle')}
         actions={
-          <>
-            <span className={styles.deadband}>
-              <Tooltip content={t('runs.compare.deadbandHint')}>
-                <Text color="secondary" variant="bodySmall">
-                  {t('runs.compare.deadband')}
-                </Text>
-              </Tooltip>
-              <Input
-                type="number"
-                width={8}
-                min={0}
-                max={50}
-                step="any"
-                suffix="%"
-                aria-label={t('runs.compare.deadband')}
-                value={body.deadband_pct}
-                onChange={(e) => {
-                  const n = e.currentTarget.valueAsNumber
-                  onSearchChange({
-                    deadband:
-                      !Number.isFinite(n) || n === DEFAULT_COMPARISON_DEADBAND ? undefined : n,
-                  })
-                }}
+          ids.length >= 2 && (
+            <>
+              <Checkbox
+                label={t('runs.compare.changesOnly')}
+                value={!!search.changes}
+                onChange={(e) => onSearchChange({ changes: e.currentTarget.checked || undefined })}
               />
-            </span>
-            <CompareShare
-              key={JSON.stringify([slug, body])}
-              slug={slug}
-              request={body}
-              enabled={!!data && can('share')}
-            />
-          </>
+              <span className={styles.deadband}>
+                <Tooltip content={t('runs.compare.deadbandHint')}>
+                  <Text color="secondary" variant="bodySmall">
+                    {t('runs.compare.deadband')}
+                  </Text>
+                </Tooltip>
+                <Input
+                  type="number"
+                  width={8}
+                  min={0}
+                  max={50}
+                  step="any"
+                  suffix="%"
+                  aria-label={t('runs.compare.deadband')}
+                  value={body.deadband_pct}
+                  onChange={(e) => {
+                    const n = e.currentTarget.valueAsNumber
+                    onSearchChange({
+                      deadband:
+                        !Number.isFinite(n) || n === DEFAULT_COMPARISON_DEADBAND ? undefined : n,
+                    })
+                  }}
+                />
+              </span>
+              <CompareShare
+                key={JSON.stringify([slug, body])}
+                slug={slug}
+                request={body}
+                enabled={!!data && can('share')}
+              />
+            </>
+          )
         }
       />
       <div className={styles.picker}>
-        <div className={styles.chips}>
-          {ids.map((id) => {
-            const col = data?.columns.find((c) => c.run_id === id)
-            const isBase = id === baseline
-            return (
-              <span key={id} className={cx(styles.chip, isBase && styles.chipBase)}>
-                {col?.status && <StatusBadge status={col.status} iconOnly />}
-                <AppLink to="/t/$slug/runs/$id" params={{ slug, id }} plain>
-                  <Text truncate>{col?.name ?? id}</Text>
-                </AppLink>
-                {isBase ? (
-                  <Badge text={t('runs.compare.baseline')} color="blue" />
-                ) : (
+        {ids.length > 0 && (
+          <div className={styles.chips}>
+            {ids.map((id) => {
+              const col = data?.columns.find((c) => c.run_id === id)
+              const isBase = id === baseline
+              return (
+                <span key={id} className={cx(styles.chip, isBase && styles.chipBase)}>
+                  {col?.status && <StatusBadge status={col.status} iconOnly />}
+                  <AppLink to="/t/$slug/runs/$id" params={{ slug, id }} plain>
+                    <Text truncate>{labels.get(id) ?? id}</Text>
+                  </AppLink>
+                  {isBase ? (
+                    <Badge text={t('runs.compare.baseline')} color="blue" />
+                  ) : (
+                    <IconButton
+                      name="bookmark"
+                      size="sm"
+                      tooltip={t('runs.compare.setBaseline')}
+                      onClick={() => onSearchChange({ baseline: id })}
+                    />
+                  )}
                   <IconButton
-                    name="bookmark"
+                    name="times"
                     size="sm"
-                    tooltip={t('runs.compare.setBaseline')}
-                    onClick={() => onSearchChange({ baseline: id })}
+                    tooltip={t('common.actions.remove')}
+                    onClick={() => remove(id)}
                   />
-                )}
-                <IconButton
-                  name="times"
-                  size="sm"
-                  tooltip={t('common.actions.remove')}
-                  onClick={() => remove(id)}
-                />
-              </span>
-            )
-          })}
-        </div>
+                </span>
+              )
+            })}
+          </div>
+        )}
         {ids.length < 16 && (
           <RunPicker
+            // A picked run leaves the field: a new field takes the next pick.
+            key={ids.length}
             slug={slug}
             exclude={ids}
             onPick={(id) => onSearchChange({ runs: [...ids, id] })}
@@ -338,7 +353,7 @@ export function ComparePage({
           {t('runs.compare.pickHint')}
         </EmptyState>
       ) : cmp.isPending ? (
-        <LoadingPlaceholder text={t('common.misc.loading')} />
+        <ContentSkeleton />
       ) : cmp.isError ? (
         <ErrorState error={cmp.error} onRetry={() => void cmp.refetch()} />
       ) : data ? (
@@ -356,7 +371,7 @@ export function ComparePage({
                           <Stack gap={0.5} alignItems="center">
                             {c.status && <StatusBadge status={c.status} iconOnly />}
                             <AppLink to="/t/$slug/runs/$id" params={{ slug, id: c.run_id }}>
-                              {c.name ?? c.run_id}
+                              {labels.get(c.run_id) ?? c.run_id}
                             </AppLink>
                             {isBase && <Badge text={t('runs.compare.baseline')} color="blue" />}
                           </Stack>
@@ -380,7 +395,7 @@ export function ComparePage({
                             <RelativeTime value={c.started_at} /> · {formatDuration(c.duration)}
                           </Text>
                           {!isBase && c.verdict && (
-                            <span className={styles.verdicts}>
+                            <span className={styles.verdicts} title={t('runs.compare.verdicts')}>
                               <span className={styles.better}>
                                 <Icon name="arrow-up" size="sm" /> {c.verdict.better ?? 0}
                               </span>
@@ -400,12 +415,11 @@ export function ComparePage({
                 </tr>
               </thead>
               <tbody>
-                {data.metrics.map((row) => (
+                {metrics.map((row) => (
                   <tr key={row.key}>
                     <td>
                       <span className={styles.metric}>{titleOf(row)}</span>{' '}
                       <span className={styles.unit}>
-                        {row.unit}
                         {row.higher_is_better !== undefined && (
                           <Tooltip
                             content={
@@ -451,10 +465,14 @@ export function ComparePage({
                     })}
                   </tr>
                 ))}
-                {data.metrics.length === 0 && (
+                {metrics.length === 0 && (
                   <tr>
                     <td colSpan={data.columns.length + 1} style={{ textAlign: 'center' }}>
-                      <Text color="secondary">{t('runs.compare.noMetrics')}</Text>
+                      <Text color="secondary">
+                        {t(
+                          data.metrics.length ? 'runs.compare.noChanges' : 'runs.compare.noMetrics'
+                        )}
+                      </Text>
                     </td>
                   </tr>
                 )}
@@ -462,6 +480,28 @@ export function ComparePage({
             </table>
           </div>
 
+          <Stack direction="column" gap={1}>
+            <SectionTitle>{t('runs.compare.specDiff')}</SectionTitle>
+            {Object.entries(data.spec_diff).length === 0 ? (
+              <Text color="secondary">{t('runs.compare.noSpecDiff')}</Text>
+            ) : (
+              Object.entries(data.spec_diff).map(([runId, diff]) => {
+                return (
+                  <CollapsableSection
+                    key={runId}
+                    isOpen
+                    label={`${labels.get(runId) ?? runId} — ${t('runs.compare.changes', { count: diff.changes.length })}`}
+                  >
+                    <SpecChangesTable
+                      changes={diff.changes}
+                      aLabel={labels.get(baseline ?? '') ?? t('runs.compare.baseline')}
+                      bLabel={labels.get(runId) ?? runId}
+                    />
+                  </CollapsableSection>
+                )
+              })
+            )}
+          </Stack>
           <ComparePackPages
             slug={slug}
             columns={data.columns}
@@ -469,30 +509,6 @@ export function ComparePage({
             metrics={data.metrics}
             deadbandPct={body.deadband_pct}
           />
-          <Stack direction="column" gap={1}>
-            <SectionTitle>{t('runs.compare.specDiff')}</SectionTitle>
-            {Object.entries(data.spec_diff).length === 0 ? (
-              <Text color="secondary">{t('runs.compare.noSpecDiff')}</Text>
-            ) : (
-              Object.entries(data.spec_diff).map(([runId, diff]) => {
-                const col = data.columns.find((c) => c.run_id === runId)
-                const baseCol = data.columns.find((c) => c.run_id === baseline)
-                return (
-                  <CollapsableSection
-                    key={runId}
-                    isOpen
-                    label={`${col?.name ?? runId} — ${t('runs.compare.changes', { count: diff.changes.length })}`}
-                  >
-                    <SpecChangesTable
-                      changes={diff.changes}
-                      aLabel={baseCol?.name ?? t('runs.compare.baseline')}
-                      bLabel={col?.name ?? runId}
-                    />
-                  </CollapsableSection>
-                )
-              })
-            )}
-          </Stack>
         </Stack>
       ) : null}
     </Page>

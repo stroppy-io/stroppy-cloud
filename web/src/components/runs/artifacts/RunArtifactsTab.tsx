@@ -4,11 +4,12 @@ import { toast } from '@app/Toaster'
 import { col } from '@components/DataTable/columns'
 import { DataTable, type DataTableColumn } from '@components/DataTable/DataTable'
 import type { RowAction } from '@components/DataTable/RowActionsMenu'
-import { FilterPill, Stack, Text } from '@grafana/ui'
+import { Button, FilterPill, Stack, Text } from '@grafana/ui'
 import { formatBytes } from '@helpers/format'
 import { isTerminal } from '@helpers/run-status'
 import { useCopy } from '@hooks/useCopy'
 import { useRun } from '@hooks/useRun'
+import { useStableCallback } from '@hooks/useStableCallback'
 import { useTenant } from '@hooks/useTenant'
 import { downloadBlob } from '@lib/download'
 import { useMutation, useQuery } from '@tanstack/react-query'
@@ -39,17 +40,8 @@ export function RunArtifactsTab({
     onSuccess: (blob, a) => downloadBlob(a.name, blob),
     onError: (e) => toast.error(e),
   })
-  const kindLabel = (a: Artifact) => t(`runs.artifacts.kinds.${a.kind}`, { defaultValue: a.kind })
 
-  const rowActions = (a: Artifact): RowAction[] => [
-    {
-      key: 'download',
-      label: t('common.actions.download'),
-      icon: 'download-alt',
-      disabled: download.isPending && download.variables?.id === a.id,
-      disabledReason: t('runs.artifacts.downloading'),
-      onClick: () => download.mutate(a),
-    },
+  const rowActions = useStableCallback((a: Artifact): RowAction[] => [
     {
       key: 'copyName',
       group: true,
@@ -71,21 +63,24 @@ export function RunArtifactsTab({
       icon: 'copy',
       onClick: () => copy(a.id),
     },
-  ]
+  ])
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: rowActions is a per-render closure over the download state
   const columns = useMemo<DataTableColumn<Artifact>[]>(
     () => [
       col.identity<Artifact>({
         id: 'name',
         header: t('common.fields.name'),
-        render: (a) => ({ title: a.name, icon: 'file-alt', subtitle: a.content_type }),
+        render: (a) => ({
+          title: a.name,
+          icon: 'file-alt',
+          subtitle: [a.content_type, a.digest].filter(Boolean).join(' · '),
+        }),
       }),
       col.text<Artifact>({
         id: 'kind',
         header: t('common.fields.kind'),
         width: 150,
-        value: kindLabel,
+        value: (a: Artifact) => t(`runs.artifacts.kinds.${a.kind}`, { defaultValue: a.kind }),
       }),
       col.number<Artifact>({
         id: 'size',
@@ -95,11 +90,22 @@ export function RunArtifactsTab({
         format: formatBytes,
         bar: true,
       }),
-      col.code<Artifact>({
-        id: 'digest',
-        header: t('runs.artifacts.digest'),
-        max: 22,
-        value: (a) => a.digest,
+      col.custom<Artifact>({
+        id: 'download',
+        header: '',
+        width: 155,
+        cell: (a) => (
+          <Button
+            data-no-row-click
+            size="sm"
+            variant="secondary"
+            icon="download-alt"
+            disabled={download.isPending && download.variables?.id === a.id}
+            onClick={() => download.mutate(a)}
+          >
+            {t('common.actions.download')}
+          </Button>
+        ),
       }),
       col.time<Artifact>({
         id: 'created',
@@ -108,7 +114,7 @@ export function RunArtifactsTab({
       }),
       col.actions<Artifact>({ title: (a) => a.name, actions: rowActions }),
     ],
-    [t, download.isPending, download.variables]
+    [t, download.isPending, download.variables, rowActions, download.mutate]
   )
   const all = q.data?.data ?? []
   const items = artifact ? all.filter((item) => item.id === artifact) : all

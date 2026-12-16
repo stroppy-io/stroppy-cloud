@@ -248,7 +248,16 @@ export function LogsToolbar({
         </>
       }
     >
+      <ToolbarButton
+        icon="filter"
+        aria-pressed={!!search.filters}
+        variant={search.filters ? 'active' : 'default'}
+        onClick={() => onSearchChange({ filters: search.filters ? undefined : true })}
+      >
+        {t('runs.logs.showFilters')}
+      </ToolbarButton>
       {LOG_FACET_FIELDS.map((field) => {
+        if (field !== 'level' && !search.filters && !search[field]?.length) return null
         const opts = facetOptions(field)
         if (!opts.length) return null
         return (

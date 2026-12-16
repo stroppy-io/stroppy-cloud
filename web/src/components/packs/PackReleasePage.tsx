@@ -17,17 +17,19 @@ import {
   Card,
   Combobox,
   EmptyState,
+  Input,
   LoadingPlaceholder,
   Stack,
+  Text,
 } from '@grafana/ui'
 import { packRowCells } from '@helpers/pack-rows'
+import { testTexts } from '@helpers/pack-texts'
 import { useTenant } from '@hooks/useTenant'
 import { useQuery } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { type ComponentProps, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { PackLaunchDrawer } from './PackLaunchDrawer'
-import { testTexts } from './pack-launch'
 
 const noRun: PageFrames = new Map()
 const noTexts: ReadonlyMap<string, string> = new Map()
@@ -46,6 +48,7 @@ export function PackReleasePage({
   const { t, i18n } = useTranslation()
   const navigate = useNavigate()
   const { can } = useTenant()
+  const [query, setQuery] = useState('')
   const [launch, setLaunch] = useState<Schemas['PackTestManifest']>()
   const versions = useQuery(packQueries.detail(slug, owner, name)).data?.versions
   const release = useQuery(packQueries.release(slug, owner, name, version))
@@ -60,20 +63,38 @@ export function PackReleasePage({
         <ErrorState error={release.error} onRetry={() => void release.refetch()} />
       </Page>
     )
-  const tests = (texts: ReadonlyMap<string, string>) => (
-    <Stack direction="column" gap={2}>
-      {pkg?.tests.map((test) => (
-        <TestCard
-          key={test.key}
-          test={test}
-          texts={testTexts(texts, test.key)}
-          selection={selection}
-          onSelect={onSelect}
-          onLaunch={can('run') && !pkg.yanked ? () => setLaunch(test) : undefined}
-        />
-      ))}
-    </Stack>
-  )
+  const tests = (texts: ReadonlyMap<string, string>) => {
+    if (!pkg) return null
+    const needle = query.trim().toLowerCase()
+    const visible = pkg.tests
+      .map((test) => ({ test, words: testTexts(texts, test.key) }))
+      .filter(({ test, words }) =>
+        `${test.key} ${words.get(`tests.${test.key}`) ?? ''}`.toLowerCase().includes(needle)
+      )
+    return (
+      <Stack direction="column" gap={1}>
+        {pkg && pkg.tests.length > 1 && (
+          <Input
+            aria-label={t('packs.release.search')}
+            placeholder={t('packs.release.search')}
+            value={query}
+            onChange={(e) => setQuery(e.currentTarget.value)}
+          />
+        )}
+        {!visible.length && <Text color="secondary">{t('packs.release.notFound')}</Text>}
+        {visible.map(({ test, words }) => (
+          <TestCard
+            key={test.key}
+            test={test}
+            texts={words}
+            selection={selection}
+            onSelect={onSelect}
+            onLaunch={can('run') && !pkg.yanked ? () => setLaunch(test) : undefined}
+          />
+        ))}
+      </Stack>
+    )
+  }
   return (
     <Page width="wide" fill>
       <PageHeader
@@ -174,38 +195,48 @@ function TestCard({
       <Card.Meta>{`${test.pack.name}@${test.pack.version}/${test.key}`}</Card.Meta>
       {onLaunch && (
         <Card.Actions>
-          <Button icon="play" onClick={onLaunch}>
+          <Button variant="secondary" icon="play" onClick={onLaunch}>
             {t('packs.launch.action')}
           </Button>
         </Card.Actions>
       )}
       <Card.Description>
-        {card ? (
-          <PackPageLayout {...layout} widget={card} path={`${test.key}/card`} />
-        ) : (
-          <Alert severity="error" title={t('packs.release.noCard')} />
-        )}
-        {row.size > 0 && (
-          <details onToggle={(event) => setPreview(event.currentTarget.open)}>
-            <summary>{t('packs.release.preview')}</summary>
-            {preview && (
-              <KeyValueList
-                items={Array.from(row, ([column, widget]) => ({
-                  label: texts.get(`columns.${column}`) ?? column,
-                  value: requiresRun(widget) ? (
-                    t('packs.pages.runData')
-                  ) : (
-                    <PackPageLayout
-                      {...layout}
-                      path={`${test.key}/row/${column}`}
-                      widget={widget}
-                    />
-                  ),
-                }))}
-              />
-            )}
-          </details>
-        )}
+        <details
+          open={
+            Object.keys(selection ?? {}).some((path) => path.startsWith(`${test.key}/`)) ||
+            undefined
+          }
+        >
+          <summary>
+            <Text color="link">{t('packs.release.details')}</Text>
+          </summary>
+          {card ? (
+            <PackPageLayout {...layout} widget={card} path={`${test.key}/card`} />
+          ) : (
+            <Alert severity="error" title={t('packs.release.noCard')} />
+          )}
+          {row.size > 0 && (
+            <details onToggle={(event) => setPreview(event.currentTarget.open)}>
+              <summary>{t('packs.release.preview')}</summary>
+              {preview && (
+                <KeyValueList
+                  items={Array.from(row, ([column, widget]) => ({
+                    label: texts.get(`columns.${column}`) ?? column,
+                    value: requiresRun(widget) ? (
+                      t('packs.pages.runData')
+                    ) : (
+                      <PackPageLayout
+                        {...layout}
+                        path={`${test.key}/row/${column}`}
+                        widget={widget}
+                      />
+                    ),
+                  }))}
+                />
+              )}
+            </details>
+          )}
+        </details>
       </Card.Description>
     </Card>
   )

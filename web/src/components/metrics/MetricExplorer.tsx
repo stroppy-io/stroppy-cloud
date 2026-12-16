@@ -107,8 +107,17 @@ const getStyles = (theme: GrafanaTheme2) => ({
     alignItems: 'center',
     padding: theme.spacing(0.5, 1),
     borderRadius: theme.shape.radius.default,
+    border: 'none',
+    background: 'none',
+    color: 'inherit',
+    font: 'inherit',
+    textAlign: 'left',
     cursor: 'pointer',
     '&:hover': { background: theme.colors.action.hover },
+    '&:focus-visible': {
+      outline: `${theme.spacing(0.25)} solid ${theme.colors.primary.main}`,
+      outlineOffset: `-${theme.spacing(0.25)}`,
+    },
   }),
   picked: css({ background: theme.colors.action.selected }),
   rowBody: css({ minWidth: 0, flex: 1, display: 'flex', flexDirection: 'column' }),
@@ -156,6 +165,7 @@ export function MetricExplorer<KN extends QueryKey, KS extends QueryKey>({
   state,
   onChange,
   range,
+  chartsOnly,
   chartHeight = 260,
   layout = 'list',
   height,
@@ -164,6 +174,7 @@ export function MetricExplorer<KN extends QueryKey, KS extends QueryKey>({
   state: ExplorerState
   onChange: (next: Partial<ExplorerState>) => void
   range: TimeRange
+  chartsOnly?: boolean
   chartHeight?: number
   layout?: 'grid' | 'list'
   /** A fixed height where the page scrolls as a whole; otherwise it fills its parent. */
@@ -251,131 +262,131 @@ export function MetricExplorer<KN extends QueryKey, KS extends QueryKey>({
     return <ErrorState error={names.error} onRetry={() => void names.refetch()} compact />
 
   return (
-    <div className={styles.root} style={height ? { height } : undefined}>
-      <aside className={styles.side} aria-label={t('runs.metrics.explorer.list')}>
-        <div className={styles.filters}>
-          <ExplorerSearch
-            value={state.q ?? ''}
-            placeholder={t('runs.metrics.explorer.search')}
-            onChange={(v) => onChange({ q: v || undefined })}
-          />
-          {multi(
-            'origin',
-            t('runs.metrics.explorer.origin'),
-            ORIGINS.filter((o) => all.some((m) => m.origin === o)).map((o) => ({
-              label: `${t(`runs.metrics.origin.${o}`)} (${all.filter((m) => m.origin === o).length})`,
-              value: o,
-            }))
-          )}
-          {multi(
-            'role',
-            t('runs.metrics.explorer.role'),
-            facet((m) => m.roles)
-          )}
-          {multi(
-            'machine',
-            t('runs.metrics.explorer.machine'),
-            facet((m) => m.machines)
-          )}
-          {multi(
-            'container',
-            t('runs.metrics.explorer.container'),
-            facet((m) => m.containers)
-          )}
-          {multi(
-            'kind',
-            t('runs.metrics.explorer.kind'),
-            KINDS.map((k) => ({ label: t(`runs.metrics.kind.${k}`), value: k }))
-          )}
-          <Select<NameSort>
-            aria-label={t('runs.metrics.explorer.sort')}
-            prefix={<Icon name="sort-amount-down" />}
-            value={sort}
-            options={SORTS.map((s) => ({
-              value: s,
-              label: t(`runs.metrics.explorer.sorts.${s.replace('-', 'desc_')}`),
-            }))}
-            onChange={(o) => onChange({ sort: o.value === 'name' ? undefined : o.value })}
-          />
-        </div>
-        <div className={styles.count}>
-          <span>
-            {t('runs.metrics.explorer.shown', { shown: shown.length, total: all.length })}
-          </span>
-          {filtered && (
-            <Button
-              size="sm"
-              variant="secondary"
-              fill="text"
-              onClick={() =>
-                onChange({
-                  q: undefined,
-                  origin: undefined,
-                  kind: undefined,
-                  role: undefined,
-                  machine: undefined,
-                  container: undefined,
-                })
-              }
-            >
-              {t('runs.metrics.explorer.reset')}
-            </Button>
-          )}
-        </div>
-        <div ref={listRef} className={styles.list}>
-          {names.isPending ? (
-            <LoadingPlaceholder text={t('common.misc.loading')} />
-          ) : shown.length === 0 ? (
-            <Text color="secondary">
-              {all.length ? t('runs.metrics.explorer.nothing') : t('runs.metrics.emptyTitle')}
-            </Text>
-          ) : (
-            <div style={{ height: virtual.getTotalSize(), position: 'relative' }}>
-              {virtual.getVirtualItems().map((v) => {
-                const m = shown[v.index]
-                const picked = pickedNames.has(m.name)
-                return (
-                  // biome-ignore lint/a11y/useSemanticElements: a virtualised row, not a form control
-                  <div
-                    key={m.name}
-                    role="checkbox"
-                    aria-checked={picked}
-                    tabIndex={0}
-                    className={cx(styles.row, picked && styles.picked)}
-                    style={{ top: v.start, height: ROW }}
-                    onClick={() => toggle(m)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault()
-                        toggle(m)
-                      }
-                    }}
-                    title={m.name}
-                  >
-                    <Icon name={picked ? 'check-circle' : 'circle'} />
-                    <div className={styles.rowBody}>
-                      <span className={styles.name}>{m.name}</span>
-                      <span className={styles.meta}>
-                        {[
-                          t(`runs.metrics.kind.${m.kind}`),
-                          t('runs.metrics.explorer.seriesCount', { count: m.series }),
-                          m.containers.join(', ') || m.machines.join(', '),
-                        ]
-                          .filter(Boolean)
-                          .join(' · ')}
+    <div
+      className={styles.root}
+      style={{
+        height,
+        gridTemplateColumns: chartsOnly && picks.length ? 'minmax(0,1fr)' : undefined,
+      }}
+    >
+      {(!chartsOnly || !picks.length) && (
+        <aside className={styles.side} aria-label={t('runs.metrics.explorer.list')}>
+          <div className={styles.filters}>
+            <ExplorerSearch
+              value={state.q ?? ''}
+              placeholder={t('runs.metrics.explorer.search')}
+              onChange={(v) => onChange({ q: v || undefined })}
+            />
+            {multi(
+              'origin',
+              t('runs.metrics.explorer.origin'),
+              ORIGINS.filter((o) => all.some((m) => m.origin === o)).map((o) => ({
+                label: `${t(`runs.metrics.origin.${o}`)} (${all.filter((m) => m.origin === o).length})`,
+                value: o,
+              }))
+            )}
+            {multi(
+              'role',
+              t('runs.metrics.explorer.role'),
+              facet((m) => m.roles)
+            )}
+            {multi(
+              'machine',
+              t('runs.metrics.explorer.machine'),
+              facet((m) => m.machines)
+            )}
+            {multi(
+              'container',
+              t('runs.metrics.explorer.container'),
+              facet((m) => m.containers)
+            )}
+            {multi(
+              'kind',
+              t('runs.metrics.explorer.kind'),
+              KINDS.map((k) => ({ label: t(`runs.metrics.kind.${k}`), value: k }))
+            )}
+            <Select<NameSort>
+              aria-label={t('runs.metrics.explorer.sort')}
+              prefix={<Icon name="sort-amount-down" />}
+              value={sort}
+              options={SORTS.map((s) => ({
+                value: s,
+                label: t(`runs.metrics.explorer.sorts.${s.replace('-', 'desc_')}`),
+              }))}
+              onChange={(o) => onChange({ sort: o.value === 'name' ? undefined : o.value })}
+            />
+          </div>
+          <div className={styles.count}>
+            <span>
+              {t('runs.metrics.explorer.shown', { shown: shown.length, total: all.length })}
+            </span>
+            {filtered && (
+              <Button
+                size="sm"
+                variant="secondary"
+                fill="text"
+                onClick={() =>
+                  onChange({
+                    q: undefined,
+                    origin: undefined,
+                    kind: undefined,
+                    role: undefined,
+                    machine: undefined,
+                    container: undefined,
+                  })
+                }
+              >
+                {t('runs.metrics.explorer.reset')}
+              </Button>
+            )}
+          </div>
+          <div ref={listRef} className={styles.list}>
+            {names.isPending ? (
+              <LoadingPlaceholder text={t('common.misc.loading')} />
+            ) : shown.length === 0 ? (
+              <Text color="secondary">
+                {all.length ? t('runs.metrics.explorer.nothing') : t('runs.metrics.emptyTitle')}
+              </Text>
+            ) : (
+              <div style={{ height: virtual.getTotalSize(), position: 'relative' }}>
+                {virtual.getVirtualItems().map((v) => {
+                  const m = shown[v.index]
+                  const picked = pickedNames.has(m.name)
+                  return (
+                    <button
+                      type="button"
+                      key={m.name}
+                      aria-pressed={picked}
+                      className={cx(styles.row, picked && styles.picked)}
+                      style={{ top: v.start, height: ROW }}
+                      onClick={() => toggle(m)}
+                      title={m.name}
+                    >
+                      <Icon name={picked ? 'check-circle' : 'circle'} />
+                      <span className={styles.rowBody}>
+                        <span className={styles.name}>{m.name}</span>
+                        <span className={styles.meta}>
+                          {[
+                            t(`runs.metrics.kind.${m.kind}`),
+                            t('runs.metrics.explorer.seriesCount', { count: m.series }),
+                            m.containers.join(', ') || m.machines.join(', '),
+                          ]
+                            .filter(Boolean)
+                            .join(' · ')}
+                        </span>
                       </span>
-                    </div>
-                    <Badge
-                      text={t(`runs.metrics.origin.${m.origin}`)}
-                      color={ORIGIN_COLOR[m.origin]}
-                    />
-                  </div>
-                )
-              })}
-            </div>
-          )}
-        </div>
-      </aside>
+                      <Badge
+                        text={t(`runs.metrics.origin.${m.origin}`)}
+                        color={ORIGIN_COLOR[m.origin]}
+                      />
+                    </button>
+                  )
+                })}
+              </div>
+            )}
+          </div>
+        </aside>
+      )}
       <div className={cx(styles.charts, layout === 'grid' && styles.chartGrid)}>
         {picks.length === 0 ? (
           <div className={styles.hint}>

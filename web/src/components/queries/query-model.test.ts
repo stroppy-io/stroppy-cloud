@@ -7,6 +7,7 @@ import {
   filterOf,
   measureKey,
   measureOptions,
+  QUERY_DEFAULTS,
   querySearchSchema,
   sameSpec,
   searchOfSpec,
@@ -60,6 +61,7 @@ describe('the address of a query', () => {
   it('names no spec while no measure is chosen', () => {
     const search = querySearchSchema.parse({})
     expect(search).toEqual({ aggregate: 'best', window: '30d', rows: [], filter: [] })
+    expect(QUERY_DEFAULTS).toEqual(search)
     expect(specOf(search)).toBeUndefined()
     // A bare spec carries no empty test, columns or filters.
     expect(specOf({ ...search, measure: 'tps', rows: [], filter: [] })).toEqual({
@@ -144,6 +146,7 @@ describe('the choice of the builder', () => {
       { measure: 'latency', test: 'load', rows: 1 },
     ])
     expect(options.map((option) => option.value)).toEqual(['tps@smoke', 'latency@load'])
+    expect(options[0]?.label).toContain('smoke')
     expect(measureKey({ measure: 'tps', test: 'smoke' })).toBe('tps@smoke')
   })
 

@@ -56,7 +56,8 @@
     "deleteTitle": "Delete {{name}}?",
     "deleteBody": "Everything in the tenant goes: runs and their results, the library, providers, tokens and webhooks, and none of it comes back. Cancel any running runs first or the server will refuse.",
     "deleteConfirm": "Type {{slug}} to confirm.",
-    "deleted": "Tenant {{name}} deleted"
+    "deleted": "Tenant {{name}} deleted",
+    "applies": "Defaults for new runs in this tenant."
   },
   "members": {
     "title_one": "{{count}} member",
@@ -235,7 +236,8 @@
     "revokeTitle": "Revoke token {{name}}?",
     "revokeBody": "Requests with this token start getting 401 right away.",
     "revoke": "Revoke",
-    "revoked": "Token revoked"
+    "revoked": "Token revoked",
+    "find": "Find a service token by name"
   },
   "audit": {
     "columns": {

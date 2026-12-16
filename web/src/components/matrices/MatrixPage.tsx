@@ -1,29 +1,26 @@
 import { keys } from '@api/queries/keys'
 import { type Matrix, type MatrixWrite, presetMutations, presetQueries } from '@api/queries/presets'
 import { ErrorState } from '@app/ErrorState'
-import { Page } from '@app/Page'
-import { PageHeader } from '@app/PageHeader'
+import { Page, PageFill } from '@app/Page'
+import { PageHeader, SectionTitle } from '@app/PageHeader'
 import { toast } from '@app/Toaster'
+import { FormSection } from '@components/FormSection'
 import { ServerErrorAlert } from '@components/ServerErrorAlert'
 import { css } from '@emotion/css'
 import type { GrafanaTheme2 } from '@grafana/data'
 import {
-  Alert,
   Button,
+  Checkbox,
   Combobox,
   ConfirmModal,
   Field,
   IconButton,
-  InlineField,
   Input,
   LoadingPlaceholder,
-  MultiCombobox,
   Stack,
-  TagsInput,
   Text,
   TextArea,
   ToolbarButton,
-  Tooltip,
   useStyles2,
 } from '@grafana/ui'
 import { applyServerErrors, firstError, REWARD_EARLY } from '@helpers/form'
@@ -36,11 +33,35 @@ import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { z } from 'zod'
 import { MatrixCells } from './MatrixCells'
+import { MatrixGrid } from './MatrixGrid'
 import { MatrixLaunchDialog } from './MatrixLaunchDialog'
-import { cellCount, formValuesOf, matrixBody, matrixStepTotal } from './matrix-model'
+import {
+  axisProblem,
+  axisValues,
+  cellCount,
+  composition,
+  formValuesOf,
+  gridRows,
+  isNumericKind,
+  matrixBody,
+  matrixStepTotal,
+} from './matrix-model'
 import { useInputKinds } from './useInputKinds'
 
+// Above this many runs a square per run says less than the number does.
+const GRID_LIMIT = 240
+
 const getStyles = (theme: GrafanaTheme2) => ({
+  axis: css({
+    display: 'grid',
+    gridTemplateColumns: 'minmax(0, 2fr) minmax(0, 3fr) auto',
+    columnGap: theme.spacing(1.5),
+    rowGap: theme.spacing(0.5),
+    alignItems: 'start',
+    '& label': { ...theme.typography.bodySmall, fontWeight: theme.typography.fontWeightMedium },
+    '& > button': { alignSelf: 'start' },
+  }),
+  axisError: css({ gridColumn: '1 / -1' }),
   body: css({
     display: 'grid',
     gridTemplateColumns: 'minmax(0, 3fr) minmax(280px, 2fr)',
@@ -48,8 +69,26 @@ const getStyles = (theme: GrafanaTheme2) => ({
     alignItems: 'start',
     [theme.breakpoints.down('lg')]: { gridTemplateColumns: 'minmax(0, 1fr)' },
   }),
-  form: css({ display: 'flex', flexDirection: 'column', gap: theme.spacing(2), maxWidth: 760 }),
-  aside: css({ display: 'flex', flexDirection: 'column', gap: theme.spacing(2), minWidth: 0 }),
+  form: css({ display: 'flex', flexDirection: 'column', gap: theme.spacing(1), minWidth: 0 }),
+  row: css({
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: theme.spacing(1),
+    padding: theme.spacing(1, 0),
+    borderBottom: `1px solid ${theme.colors.border.weak}`,
+    overflowWrap: 'anywhere',
+  }),
+  pick: css({ maxHeight: theme.spacing(35), overflowY: 'auto' }),
+  aside: css({
+    display: 'flex',
+    flexDirection: 'column',
+    gap: theme.spacing(1),
+    minWidth: 0,
+    background: theme.colors.background.secondary,
+    padding: theme.spacing(2),
+    borderRadius: theme.shape.radius.default,
+  }),
 })
 
 // The stored matrix as the body that would write it.
@@ -116,9 +155,9 @@ function useMatrixForm(
     },
   })
   const presets = useStore(form.baseStore, (state) => state.values.presets)
-  const kinds = useInputKinds(slug, presets)
-
-  return { form, kinds }
+  const schemaInfo = useInputKinds(slug, presets)
+  const { kinds } = schemaInfo
+  return { form, ...schemaInfo }
 }
 
 export function MatrixPage({ slug, id }: { slug: string; id: string }) {
@@ -155,8 +194,14 @@ export function MatrixEditor({ slug, matrix }: { slug: string; matrix: Matrix | 
   const writable = can('run')
   const [showLaunch, setShowLaunch] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
+  const [tried, setTried] = useState(false)
   const presets = useQuery(presetQueries.list(slug, undefined))
   const presetList = presets.data?.items ?? []
+  const [search, setSearch] = useState('')
+  const matches = presetList.filter((p) =>
+    `${p.name} ${p.test}`.toLowerCase().includes(search.trim().toLowerCase())
+  )
+  const names = new Map(presetList.map((p) => [p.id, p.name]))
 
   const save = useMutation({
     mutationFn: (body: MatrixWrite) =>
@@ -176,13 +221,43 @@ export function MatrixEditor({ slug, matrix }: { slug: string; matrix: Matrix | 
     },
     onError: (e) => toast.error(e),
   })
-  const { form, kinds } = useMatrixForm(slug, matrix, async (body) => {
+  const { form, kinds, loading, error, groups } = useMatrixForm(slug, matrix, async (body) => {
     await save.mutateAsync(body)
   })
 
+  const values = useStore(form.baseStore, (s) => s.values)
+  const body = matrixBody(values, kinds)
+  const problems = values.axes.map((axis, i) =>
+    axisProblem(
+      axis,
+      kinds.get(axis.input),
+      values.axes.slice(0, i).map((row) => row.input)
+    )
+  )
+  const invalid = problems.some(Boolean)
+  const dirty = !matrix || invalid || JSON.stringify(body) !== JSON.stringify(storedWrite(matrix))
+  const draft = composition(body, 30)
+  const total = cellCount(body)
+  const cannotSave = save.isPending || (values.axes.length > 0 && (loading || !!error))
+  // A save with a wrong axis says what is wrong at every axis and puts the
+  // cursor at the first one, instead of a button that does nothing.
+  const submit = () => {
+    const first = problems.findIndex(Boolean)
+    if (first < 0) return void form.handleSubmit()
+    setTried(true)
+    document
+      .getElementById(
+        problems[first] === 'input' || problems[first] === 'duplicate'
+          ? `axis-${first}`
+          : `values-${first}`
+      )
+      ?.focus()
+  }
   // The cells as they would launch now: read on request, admission changes.
+  const previewOptions = presetQueries.preview(slug, matrix?.id ?? '')
   const preview = useQuery({
-    ...presetQueries.preview(slug, matrix?.id ?? ''),
+    ...previewOptions,
+    queryKey: [...previewOptions.queryKey, matrix?.updated_at ?? '', String(dirty)],
     enabled: false,
   })
   const expected = matrixStepTotal(preview.data?.cells ?? [])
@@ -196,250 +271,436 @@ export function MatrixEditor({ slug, matrix }: { slug: string; matrix: Matrix | 
   })
 
   return (
-    <Page width="wide">
+    <Page fill width="wide">
       <PageHeader
         icon="layer-group"
         title={matrix?.name ?? t('matrices.new')}
-        subtitle={matrix?.description}
         actions={
-          <Stack alignItems="center" gap={1}>
-            {matrix && writable && (
-              <Tooltip content={t('common.actions.delete')}>
+          writable && (
+            <Stack gap={1} alignItems="center">
+              {matrix && (
                 <IconButton
                   name="trash-alt"
-                  onClick={() => setConfirmDelete(true)}
                   aria-label={t('common.actions.delete')}
+                  tooltip={t('common.actions.delete')}
+                  onClick={() => setConfirmDelete(true)}
                 />
-              </Tooltip>
-            )}
-            {writable && (
-              <>
-                {matrix && (
-                  <ToolbarButton variant="canvas" onClick={() => form.reset()}>
-                    {t('matrices.discard')}
-                  </ToolbarButton>
-                )}
-                <form.Subscribe selector={(s) => s.values}>
-                  {(values) => {
-                    const dirty =
-                      matrix === undefined ||
-                      JSON.stringify(matrixBody(values, kinds)) !==
-                        JSON.stringify(storedWrite(matrix))
-                    const run = (
-                      <Button
-                        icon="play"
-                        disabled={!matrix || dirty}
-                        onClick={() => setShowLaunch(true)}
-                      >
-                        {t('matrices.launch')}
-                      </Button>
-                    )
-                    return dirty && matrix ? (
-                      <Tooltip content={t('matrices.saveFirst')}>{run}</Tooltip>
-                    ) : (
-                      run
-                    )
-                  }}
-                </form.Subscribe>
-                <form.Subscribe selector={(s) => s.canSubmit}>
-                  {(canSubmit) => (
-                    <Button
-                      variant="secondary"
-                      icon="save"
-                      disabled={!canSubmit || save.isPending}
-                      onClick={() => void form.handleSubmit()}
-                    >
-                      {t('common.actions.save')}
-                    </Button>
-                  )}
-                </form.Subscribe>
-              </>
-            )}
-          </Stack>
-        }
-      />
-      <div className={styles.body}>
-        <form
-          className={styles.form}
-          onSubmit={(e) => {
-            e.preventDefault()
-            void form.handleSubmit()
-          }}
-        >
-          <form.Field name="name">
-            {(field) => (
-              <Field
-                label={t('matrices.form.name')}
-                invalid={!!firstError(field.state.meta)}
-                error={firstError(field.state.meta)}
-                htmlFor={field.name}
-                required
-              >
-                <Input
-                  id={field.name}
-                  value={field.state.value}
-                  onBlur={field.handleBlur}
-                  readOnly={!writable}
-                  placeholder={t('matrices.form.namePlaceholder')}
-                  onChange={(e) => field.handleChange(e.currentTarget.value)}
-                />
-              </Field>
-            )}
-          </form.Field>
-          <form.Field name="description">
-            {(field) => (
-              <Field
-                label={t('matrices.form.description')}
-                invalid={!!firstError(field.state.meta)}
-                error={firstError(field.state.meta)}
-                htmlFor={field.name}
-              >
-                <TextArea
-                  id={field.name}
-                  rows={2}
-                  value={field.state.value}
-                  onBlur={field.handleBlur}
-                  readOnly={!writable}
-                  onChange={(e) => field.handleChange(e.currentTarget.value)}
-                />
-              </Field>
-            )}
-          </form.Field>
-          <form.Field name="presets">
-            {(field) => (
-              <Field
-                label={t('matrices.form.presets')}
-                description={t('matrices.form.presetsHint')}
-                invalid={!!firstError(field.state.meta)}
-                error={firstError(field.state.meta)}
-                htmlFor={field.name}
-                required
-              >
-                <MultiCombobox
-                  id={field.name}
-                  value={field.state.value}
-                  options={presetList.map((preset) => ({
-                    value: preset.id,
-                    label: preset.name,
-                    description: preset.test,
-                  }))}
-                  loading={presets.isPending}
-                  disabled={!writable}
-                  placeholder={t('matrices.form.presetsPlaceholder')}
-                  onChange={(options) => field.handleChange(options.map((option) => option.value))}
-                />
-              </Field>
-            )}
-          </form.Field>
-          <form.Field name="axes">
-            {(field) => (
-              <Field label={t('matrices.form.axes')} description={t('matrices.form.axesHint')}>
-                <Stack direction="column" gap={1}>
-                  {field.state.value.map((axis, index) => (
-                    <Stack key={index} alignItems="flex-end" wrap="wrap" gap={1}>
-                      <InlineField label={t('matrices.form.axisInput')} disabled={!writable}>
-                        <Combobox
-                          value={axis.input || null}
-                          isClearable
-                          createCustomValue
-                          options={[...kinds.keys()].map((key) => ({ value: key, label: key }))}
-                          onChange={(option) =>
-                            field.handleChange(
-                              field.state.value.map((row, at) =>
-                                at === index ? { ...row, input: option?.value ?? '' } : row
-                              )
-                            )
-                          }
-                        />
-                      </InlineField>
-                      <InlineField
-                        label={t('matrices.form.axisValues')}
-                        disabled={!writable}
-                        tooltip={t('matrices.form.axisValuesHint')}
-                      >
-                        <TagsInput
-                          tags={axis.values}
-                          placeholder={t('matrices.form.valuesPlaceholder')}
-                          onChange={(tags) =>
-                            field.handleChange(
-                              field.state.value.map((row, at) =>
-                                at === index ? { ...row, values: tags } : row
-                              )
-                            )
-                          }
-                        />
-                      </InlineField>
-                      <IconButton
-                        name="trash-alt"
-                        tooltip={t('common.actions.remove')}
-                        aria-label={t('common.actions.remove')}
-                        disabled={!writable}
-                        onClick={() =>
-                          field.handleChange(field.state.value.filter((_row, at) => at !== index))
-                        }
-                      />
-                    </Stack>
-                  ))}
-                  <div>
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      icon="plus"
-                      disabled={!writable}
-                      onClick={() =>
-                        field.handleChange([...field.state.value, { input: '', values: [] }])
-                      }
-                    >
-                      {t('matrices.form.addAxis')}
-                    </Button>
-                  </div>
-                  <form.Subscribe selector={(s) => s.values}>
-                    {(values) => (
-                      <Text color="secondary" variant="bodySmall">
-                        {t('matrices.form.cells', { count: cellCount(matrixBody(values, kinds)) })}
-                      </Text>
-                    )}
-                  </form.Subscribe>
-                </Stack>
-              </Field>
-            )}
-          </form.Field>
-          <form.Subscribe selector={(s) => s.errorMap.onServer}>
-            {(serverError) => <ServerErrorAlert error={serverError} />}
-          </form.Subscribe>
-        </form>
-        <aside className={styles.aside}>
-          {matrix ? (
-            <>
-              <Stack justifyContent="flex-end">
+              )}
+              {dirty && matrix && (
+                <ToolbarButton variant="canvas" onClick={() => form.reset(formValuesOf(matrix))}>
+                  {t('matrices.discard')}
+                </ToolbarButton>
+              )}
+              {!dirty && (
                 <Button
                   variant="secondary"
                   icon="check-circle"
+                  disabled={preview.isFetching}
                   onClick={() => void preview.refetch()}
                 >
                   {t('matrices.checkCells')}
                 </Button>
-              </Stack>
-              {preview.isFetching && <LoadingPlaceholder text={t('common.misc.loading')} />}
-              {preview.isError && (
-                <ErrorState error={preview.error} onRetry={() => void preview.refetch()} compact />
               )}
-              {preview.data && (
-                <>
-                  {expected !== undefined && (
-                    <Text color="secondary">
-                      {t('matrices.stepTotal', { time: formatDuration(expected / 1000) })}
-                    </Text>
-                  )}
-                  <MatrixCells slug={slug} cells={preview.data.cells} />
-                </>
+              {dirty ? (
+                <Button icon="save" disabled={cannotSave} onClick={submit}>
+                  {t('common.actions.save')}
+                </Button>
+              ) : (
+                <Button icon="play" onClick={() => setShowLaunch(true)}>
+                  {t('matrices.launch')}
+                </Button>
               )}
-            </>
+            </Stack>
+          )
+        }
+      />
+      <PageFill scroll>
+        <div className={styles.body}>
+          <form
+            className={styles.form}
+            onSubmit={(e) => {
+              e.preventDefault()
+              if (writable && dirty && !cannotSave) submit()
+            }}
+          >
+            <FormSection
+              title={t('matrices.form.presets')}
+              value={t('matrices.form.selected', { count: values.presets.length })}
+            >
+              <form.Field name="presets">
+                {(field) => (
+                  <Field
+                    description={t('matrices.form.presetsHint')}
+                    invalid={!!firstError(field.state.meta)}
+                    error={firstError(field.state.meta)}
+                    htmlFor={field.name}
+                    required
+                  >
+                    <Stack direction="column" gap={1}>
+                      <Input
+                        id={field.name}
+                        value={search}
+                        placeholder={t('matrices.form.find')}
+                        onChange={(e) => setSearch(e.currentTarget.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') e.preventDefault()
+                        }}
+                      />
+                      {presets.isError ? (
+                        <ErrorState
+                          error={presets.error}
+                          compact
+                          onRetry={() => void presets.refetch()}
+                        />
+                      ) : presets.isPending ? (
+                        <LoadingPlaceholder text={t('common.misc.loading')} />
+                      ) : (
+                        <>
+                          <Stack alignItems="center" justifyContent="space-between">
+                            <Button
+                              type="button"
+                              variant="secondary"
+                              size="sm"
+                              disabled={!writable || !matches.length}
+                              onClick={() =>
+                                field.handleChange([
+                                  ...new Set([...field.state.value, ...matches.map((p) => p.id)]),
+                                ])
+                              }
+                            >
+                              {t('matrices.form.select', { count: matches.length })}
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="secondary"
+                              fill="text"
+                              size="sm"
+                              disabled={!writable || !field.state.value.length}
+                              onClick={() => field.handleChange([])}
+                            >
+                              {t('matrices.form.clear')}
+                            </Button>
+                          </Stack>
+                          <div className={styles.pick}>
+                            {matches.map((p) => (
+                              <div className={styles.row} key={p.id}>
+                                <Checkbox
+                                  label={p.name}
+                                  description={p.test}
+                                  disabled={!writable}
+                                  value={field.state.value.includes(p.id)}
+                                  onChange={(e) =>
+                                    field.handleChange(
+                                      e.currentTarget.checked
+                                        ? [...field.state.value, p.id]
+                                        : field.state.value.filter((id) => id !== p.id)
+                                    )
+                                  }
+                                />
+                              </div>
+                            ))}
+                          </div>
+                          {!matches.length && (
+                            <Text color="secondary">{t('matrices.form.none')}</Text>
+                          )}
+                          {presets.data?.next_cursor && <Text>{t('matrices.form.partial')}</Text>}
+                        </>
+                      )}
+                    </Stack>
+                  </Field>
+                )}
+              </form.Field>
+            </FormSection>
+            <FormSection title={t('matrices.form.axes')}>
+              <form.Field name="axes">
+                {(field) => (
+                  <Stack direction="column" gap={1.5}>
+                    {!field.state.value.length && (
+                      <Text color="secondary">{t('matrices.form.axesHint')}</Text>
+                    )}
+                    {field.state.value.map((axis, index) => {
+                      const kind = kinds.get(axis.input)
+                      const setValues = (next: string[]) =>
+                        field.handleChange(
+                          field.state.value.map((row, at) =>
+                            at === index ? { ...row, values: next } : row
+                          )
+                        )
+                      const inputId = `axis-${index}`,
+                        valuesId = `values-${index}`
+                      const disabled = !writable || !kind || loading
+                      return (
+                        <div className={styles.axis} key={index}>
+                          <label htmlFor={inputId}>{t('matrices.form.axisInput')}</label>
+                          <label htmlFor={valuesId}>{t('matrices.form.axisValues')}</label>
+                          <span />
+                          <Combobox
+                            id={inputId}
+                            aria-label={t('matrices.form.axisInput')}
+                            value={axis.input || null}
+                            disabled={!writable || loading}
+                            options={[...kinds]
+                              .filter(
+                                ([key]) =>
+                                  key === axis.input ||
+                                  !values.axes.some((row) => row.input === key)
+                              )
+                              .map(([key, kind]) => ({
+                                value: key,
+                                label: key,
+                                description: kind,
+                              }))}
+                            onChange={(option) => {
+                              if (option && option.value !== axis.input)
+                                field.handleChange(
+                                  field.state.value.map((row, at) =>
+                                    at === index ? { input: option.value, values: [] } : row
+                                  )
+                                )
+                            }}
+                          />
+                          {kind === 'bool' ? (
+                            <Stack alignItems="center" gap={2}>
+                              {['true', 'false'].map((v) => (
+                                <Checkbox
+                                  key={v}
+                                  id={v === 'true' ? valuesId : undefined}
+                                  disabled={disabled}
+                                  label={v}
+                                  value={axis.values.includes(v)}
+                                  onChange={(e) =>
+                                    setValues(
+                                      e.currentTarget.checked
+                                        ? [...axis.values, v]
+                                        : axis.values.filter((item) => item !== v)
+                                    )
+                                  }
+                                />
+                              ))}
+                            </Stack>
+                          ) : isNumericKind(kind) || !kind ? (
+                            <Input
+                              id={valuesId}
+                              disabled={disabled}
+                              placeholder={kind ? t('matrices.form.numbers') : ''}
+                              value={axis.values.join(',')}
+                              onChange={(e) => setValues(axisValues(e.currentTarget.value, kind))}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') e.preventDefault()
+                              }}
+                            />
+                          ) : (
+                            <TextArea
+                              id={valuesId}
+                              disabled={disabled}
+                              rows={2}
+                              value={axis.values.join('\n')}
+                              placeholder={t('matrices.form.lines')}
+                              onChange={(e) => setValues(axisValues(e.currentTarget.value, kind))}
+                            />
+                          )}
+                          <Button
+                            type="button"
+                            icon="trash-alt"
+                            fill="text"
+                            variant="secondary"
+                            tooltip={t('common.actions.remove')}
+                            aria-label={`${t('common.actions.remove')} ${axis.input}`}
+                            disabled={!writable}
+                            onClick={() =>
+                              field.handleChange(field.state.value.filter((_, at) => at !== index))
+                            }
+                          />
+                          {problems[index] && (tried || axis.values.length > 0) && (
+                            <div className={styles.axisError} role="alert">
+                              <Text color="error" variant="bodySmall">
+                                {t(
+                                  `matrices.form.problem.${
+                                    problems[index] === 'value'
+                                      ? isNumericKind(kind)
+                                        ? 'number'
+                                        : 'text'
+                                      : problems[index]
+                                  }`
+                                )}
+                              </Text>
+                            </div>
+                          )}
+                        </div>
+                      )
+                    })}
+                    <div>
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        icon="plus"
+                        type="button"
+                        disabled={!writable || loading || kinds.size <= values.axes.length}
+                        onClick={() =>
+                          field.handleChange([...field.state.value, { input: '', values: [] }])
+                        }
+                      >
+                        {t('matrices.form.addAxis')}
+                      </Button>
+                    </div>
+                    {error && <ErrorState error={error} compact />}
+                    {!loading && !error && values.presets.length > 0 && !kinds.size && (
+                      <Text color="secondary">{t('matrices.form.noCommon')}</Text>
+                    )}
+                    {values.axes
+                      .filter((a) => a.input && !kinds.has(a.input))
+                      .map((axis) => (
+                        <Text key={axis.input} color="warning">
+                          {axis.input}:{' '}
+                          {values.presets
+                            .filter(
+                              (_, i) =>
+                                !groups[i]?.some(
+                                  (input) =>
+                                    input.key === axis.input &&
+                                    input.kind ===
+                                      groups[0]?.find((item) => item.key === axis.input)?.kind
+                                )
+                            )
+                            .map((id) => names.get(id) ?? id)
+                            .join(', ')}
+                        </Text>
+                      ))}
+                  </Stack>
+                )}
+              </form.Field>
+            </FormSection>
+            <FormSection title={t('matrices.form.identity')} value={values.name} folded={!!matrix}>
+              <form.Field name="name">
+                {(field) => (
+                  <Field
+                    label={t('matrices.form.name')}
+                    invalid={!!firstError(field.state.meta)}
+                    error={firstError(field.state.meta)}
+                    htmlFor={field.name}
+                    required
+                  >
+                    <Input
+                      id={field.name}
+                      value={field.state.value}
+                      onBlur={field.handleBlur}
+                      readOnly={!writable}
+                      placeholder={t('matrices.form.namePlaceholder')}
+                      onChange={(e) => field.handleChange(e.currentTarget.value)}
+                    />
+                  </Field>
+                )}
+              </form.Field>
+              <form.Field name="description">
+                {(field) => (
+                  <Field
+                    label={t('matrices.form.description')}
+                    invalid={!!firstError(field.state.meta)}
+                    error={firstError(field.state.meta)}
+                    htmlFor={field.name}
+                  >
+                    <TextArea
+                      id={field.name}
+                      rows={2}
+                      value={field.state.value}
+                      onBlur={field.handleBlur}
+                      readOnly={!writable}
+                      onChange={(e) => field.handleChange(e.currentTarget.value)}
+                    />
+                  </Field>
+                )}
+              </form.Field>
+            </FormSection>
+            <form.Subscribe selector={(s) => s.errorMap.onServer}>
+              {(serverError) => <ServerErrorAlert error={serverError} />}
+            </form.Subscribe>
+          </form>
+          <aside className={styles.aside}>
+            <SectionTitle>
+              {t('matrices.form.presets')} · {values.presets.length}
+            </SectionTitle>
+            {presets.isPending ? (
+              <LoadingPlaceholder text={t('common.misc.loading')} />
+            ) : values.presets.length === 0 ? (
+              <Text color="secondary">{t('matrices.form.presetsRequired')}</Text>
+            ) : (
+              <>
+                {values.presets.map((id) => (
+                  <div className={styles.row} key={id}>
+                    {names.get(id) ?? id}
+                    {writable && (
+                      <IconButton
+                        name="times"
+                        aria-label={`${t('common.actions.remove')} ${names.get(id) ?? id}`}
+                        onClick={() =>
+                          form.setFieldValue(
+                            'presets',
+                            values.presets.filter((item) => item !== id)
+                          )
+                        }
+                      />
+                    )}
+                  </div>
+                ))}
+                {!invalid && (
+                  <>
+                    <Text weight="medium">{t('matrices.form.cells', { count: total })}</Text>
+                    {total <= GRID_LIMIT && (
+                      <MatrixGrid
+                        label={t('matrices.form.cells', { count: total })}
+                        rows={gridRows(composition(body, GRID_LIMIT), (row) => row.id).map(
+                          ([id, cells]) => ({
+                            key: id,
+                            name: names.get(id) ?? id,
+                            cells: cells.map((cell, index) => ({
+                              key: String(index),
+                              title: cell.changes || (names.get(id) ?? id),
+                            })),
+                          })
+                        )}
+                      />
+                    )}
+                  </>
+                )}
+                {!invalid && body.axes?.length ? (
+                  <>
+                    {draft.length < total && (
+                      <Text color="secondary">
+                        {t('matrices.form.preview', { shown: draft.length, total })}
+                      </Text>
+                    )}
+                    {draft.map((row, index) => (
+                      <div key={index} className={styles.row}>
+                        <Text color="secondary">{index + 1}</Text>
+                        {values.presets.length > 1 && draft[index - 1]?.id !== row.id && (
+                          <Text>{names.get(row.id) ?? row.id}</Text>
+                        )}
+                        <Text>{row.changes}</Text>
+                      </div>
+                    ))}
+                  </>
+                ) : null}
+                {dirty && <Text color="secondary">{t('matrices.saveToCheck')}</Text>}
+              </>
+            )}
+          </aside>
+        </div>
+        {!dirty &&
+          (preview.isFetching ? (
+            <LoadingPlaceholder text={t('common.misc.loading')} />
+          ) : preview.isError ? (
+            <ErrorState error={preview.error} compact onRetry={() => void preview.refetch()} />
           ) : (
-            <Alert severity="info" title={t('matrices.saveToCheck')} />
-          )}
-        </aside>
-      </div>
+            preview.data && (
+              <>
+                {expected !== undefined && (
+                  <Text>{t('matrices.stepTotal', { time: formatDuration(expected / 1000) })}</Text>
+                )}
+                <MatrixCells slug={slug} cells={preview.data.cells} />
+              </>
+            )
+          ))}
+      </PageFill>
       {showLaunch && matrix && (
         <MatrixLaunchDialog slug={slug} matrix={matrix} onClose={() => setShowLaunch(false)} />
       )}

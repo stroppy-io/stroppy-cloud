@@ -1,6 +1,7 @@
 import type { Share } from '@api/types'
 import { toast } from '@app/Toaster'
 import { CopyText } from '@components/CopyText'
+import { FormActions } from '@components/FormActions'
 import {
   Alert,
   Button,
@@ -12,6 +13,7 @@ import {
   Text,
   TextLink,
 } from '@grafana/ui'
+import { firstError } from '@helpers/form'
 import { formatDateTime } from '@helpers/time'
 import { useForm } from '@tanstack/react-form'
 import { useMutation } from '@tanstack/react-query'
@@ -127,14 +129,17 @@ export function ShareModal({
               </Field>
             )}
           </form.Field>
+          <form.Subscribe selector={(s) => s.values.scope}>
+            {(scope) => <Text color="secondary">{t(`runs.share.preview.${scope}`)}</Text>}
+          </form.Subscribe>
           <form.Field name="ttl">
             {(field) => (
               <Field
                 label={t('runs.share.ttl')}
                 description={t('runs.share.ttlHint')}
                 htmlFor={field.name}
-                invalid={field.state.meta.errors.length > 0}
-                error={field.state.meta.errors[0]?.message}
+                invalid={!!firstError(field.state.meta)}
+                error={firstError(field.state.meta)}
               >
                 <Stack gap={1}>
                   <Input
@@ -162,8 +167,8 @@ export function ShareModal({
               <Field
                 label={t('runs.share.titleField')}
                 htmlFor={field.name}
-                invalid={field.state.meta.errors.length > 0}
-                error={field.state.meta.errors[0]?.message}
+                invalid={!!firstError(field.state.meta)}
+                error={firstError(field.state.meta)}
               >
                 <Input
                   id={field.name}
@@ -174,18 +179,18 @@ export function ShareModal({
               </Field>
             )}
           </form.Field>
-          <Modal.ButtonRow>
-            <Button variant="secondary" fill="outline" onClick={close} type="button">
-              {t('common.actions.cancel')}
-            </Button>
-            <form.Subscribe selector={(s) => s.isSubmitting}>
-              {(busy) => (
-                <Button type="submit" icon="share-alt" disabled={busy}>
-                  {t('runs.share.create')}
-                </Button>
-              )}
-            </form.Subscribe>
-          </Modal.ButtonRow>
+          <form.Subscribe selector={(s) => [s.isSubmitting, s.errorMap.onServer] as const}>
+            {([pending, error]) => (
+              <FormActions
+                end
+                label={t('runs.share.create')}
+                icon="share-alt"
+                pending={pending}
+                error={error}
+                onCancel={close}
+              />
+            )}
+          </form.Subscribe>
         </form>
       )}
     </Modal>

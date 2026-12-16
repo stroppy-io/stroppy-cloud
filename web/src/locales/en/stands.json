@@ -58,7 +58,6 @@
     "hint": "The agent is installed on the machine in the background; the run that does it opens next.",
     "machineName": "Machine name",
     "address": "Address",
-    "addressHint": "host and port, like 10.0.0.5:22",
     "addressInvalid": "Write the address as host:port",
     "user": "User",
     "userRequired": "Name the user to connect as.",

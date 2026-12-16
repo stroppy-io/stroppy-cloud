@@ -11,9 +11,9 @@ import { toast } from '@app/Toaster'
 import { col, WIDTH } from '@components/DataTable/columns'
 import { DataTable, type DataTableColumn } from '@components/DataTable/DataTable'
 import type { RowAction } from '@components/DataTable/RowActionsMenu'
+import { FormActions } from '@components/FormActions'
 import { RelativeTime } from '@components/RelativeTime'
 import { SecretRevealModal } from '@components/SecretRevealModal'
-import { ServerErrorAlert } from '@components/ServerErrorAlert'
 import { StatusBadge } from '@components/StatusBadge'
 import { css } from '@emotion/css'
 import type { GrafanaTheme2 } from '@grafana/data'
@@ -34,6 +34,7 @@ import {
 import { applyServerErrors, firstError, REWARD_EARLY } from '@helpers/form'
 import { formatDateTime, relativeTime } from '@helpers/time'
 import { useCopy } from '@hooks/useCopy'
+import { useStableCallback } from '@hooks/useStableCallback'
 import { useTenant } from '@hooks/useTenant'
 import { useForm } from '@tanstack/react-form'
 import {
@@ -102,7 +103,7 @@ export function WebhooksPage() {
     onError: fail,
   })
 
-  const rowActions = (w: Webhook): RowAction[] => {
+  const rowActions = useStableCallback((w: Webhook): RowAction[] => {
     const noPerm = t('settings.table.noPermission')
     return [
       {
@@ -159,9 +160,8 @@ export function WebhooksPage() {
         onClick: () => setDialog({ kind: 'delete', webhook: w }),
       },
     ]
-  }
+  })
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: rowActions is a per-render closure over mutation state
   const columns = useMemo<DataTableColumn<Webhook>[]>(
     () => [
       // Status with a webhook-specific label («Выключен» is not a run status); the kit's
@@ -219,7 +219,7 @@ export function WebhooksPage() {
       }),
       col.actions<Webhook>({ title: (w) => w.url, actions: rowActions }),
     ],
-    [t, canManage, toggle.isPending]
+    [t, rowActions]
   )
 
   return (
@@ -247,11 +247,6 @@ export function WebhooksPage() {
         aria-label={t('settings.webhooks.title')}
         empty={{
           message: t('settings.webhooks.emptyHint'),
-          button: canManage ? (
-            <Button icon="plus" onClick={() => setEditor({ mode: 'create' })}>
-              {t('settings.webhooks.add')}
-            </Button>
-          ) : undefined,
         }}
       />
       {editor && (
@@ -381,7 +376,7 @@ function WebhookDrawer({
           void form.handleSubmit()
         }}
       >
-        <Stack direction="column" gap={1}>
+        <Stack direction="column" gap={0}>
           <form.Field name="url">
             {(field) => (
               <Field
@@ -465,18 +460,15 @@ function WebhookDrawer({
             </Text>
           )}
           <form.Subscribe selector={(s) => [s.isSubmitting, s.errorMap.onServer] as const}>
-            {([isSubmitting, serverError]) => (
-              <Stack direction="column" gap={1}>
-                <ServerErrorAlert error={serverError} />
-                <Stack gap={1}>
-                  <Button type="submit" disabled={isSubmitting} icon={webhook ? 'save' : 'plus'}>
-                    {webhook ? t('common.actions.save') : t('common.actions.create')}
-                  </Button>
-                  <Button type="button" variant="secondary" onClick={onClose}>
-                    {t('common.actions.cancel')}
-                  </Button>
-                </Stack>
-              </Stack>
+            {([pending, error]) => (
+              <FormActions
+                end
+                label={webhook ? t('common.actions.save') : t('common.actions.create')}
+                icon={webhook ? 'save' : 'plus'}
+                pending={pending}
+                error={error}
+                onCancel={onClose}
+              />
             )}
           </form.Subscribe>
         </Stack>
@@ -505,7 +497,7 @@ function DeliveriesDrawer({ webhook, onClose }: { webhook: Webhook; onClose: () 
     onError: (e) => toast.error(e),
   })
   const canReplay = can('manage-settings')
-  const deliveryActions = (d: WebhookDelivery): RowAction[] => [
+  const deliveryActions = useStableCallback((d: WebhookDelivery): RowAction[] => [
     {
       key: 'replay',
       label: t('settings.webhooks.replay'),
@@ -521,8 +513,7 @@ function DeliveriesDrawer({ webhook, onClose }: { webhook: Webhook; onClose: () 
       icon: 'copy',
       onClick: () => copy(d.id),
     },
-  ]
-  // biome-ignore lint/correctness/useExhaustiveDependencies: deliveryActions is a per-render closure over mutation state
+  ])
   const columns = useMemo<DataTableColumn<WebhookDelivery>[]>(
     () => [
       col.status<WebhookDelivery>({
@@ -557,7 +548,7 @@ function DeliveriesDrawer({ webhook, onClose }: { webhook: Webhook; onClose: () 
       }),
       col.actions<WebhookDelivery>({ title: (d) => d.event, actions: deliveryActions }),
     ],
-    [t, canReplay, replay.isPending]
+    [t, deliveryActions]
   )
   return (
     <Drawer

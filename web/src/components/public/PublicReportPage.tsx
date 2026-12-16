@@ -1,8 +1,9 @@
 import { publicQueries } from '@api/queries/results'
 import type { ExplorerSearch } from '@components/metrics/explorer-search'
+import { ContentSkeleton } from '@components/Skeleton'
 import { css } from '@emotion/css'
 import type { GrafanaTheme2 } from '@grafana/data'
-import { LoadingPlaceholder, Tab, TabsBar, Text, useStyles2 } from '@grafana/ui'
+import { Tab, TabsBar, Text, useStyles2 } from '@grafana/ui'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { ComparisonTable } from './ComparisonTable'
@@ -87,7 +88,7 @@ export function PublicReportPage({
       <PublicHeader token={token} snapshot={snap} />
       <main className={styles.main}>
         {q.isPending ? (
-          <LoadingPlaceholder text={t('common.misc.loading')} />
+          <ContentSkeleton />
         ) : q.isError || !snap ? (
           <ShareGone error={q.error} />
         ) : (
@@ -95,6 +96,7 @@ export function PublicReportPage({
             {run && pack && (
               <>
                 <PackReportSummary run={run} pack={pack} title={snap.title} />
+                {!withMetrics && <p>{t('runs.share.preview.overview')}</p>}
                 <TabsBar className={styles.tabs}>
                   {tabs.map((id) => (
                     <Tab

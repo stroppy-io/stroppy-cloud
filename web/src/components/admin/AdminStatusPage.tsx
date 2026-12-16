@@ -1,7 +1,9 @@
 import { adminMutations, adminQueries } from '@api/queries/admin'
 import type { AdminStatus } from '@api/types'
+import { AppLink } from '@app/AppLink'
 import { SectionTitle } from '@app/PageHeader'
 import { toast } from '@app/Toaster'
+import { ConfirmAction } from '@components/ConfirmAction'
 import { col } from '@components/DataTable/columns'
 import { DataTable, type DataTableColumn } from '@components/DataTable/DataTable'
 import type { RowAction } from '@components/DataTable/RowActionsMenu'
@@ -14,6 +16,7 @@ import { Badge, Button, Stack, Text, Tooltip, useStyles2 } from '@grafana/ui'
 import { formatDuration } from '@helpers/format'
 import { formatDateTime } from '@helpers/time'
 import { useCopy } from '@hooks/useCopy'
+import { useStableCallback } from '@hooks/useStableCallback'
 import { useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { useMemo } from 'react'
@@ -75,7 +78,7 @@ export function AdminStatusPage() {
     : '—'
   const behind = status.pipelines.namespaces.filter((n) => n.status !== 'synced')
 
-  const nsActions = (n: Namespace): RowAction[] => [
+  const nsActions = useStableCallback((n: Namespace): RowAction[] => [
     {
       key: 'resync',
       label: t('admin.status.resync'),
@@ -100,9 +103,8 @@ export function AdminStatusPage() {
       icon: 'copy',
       onClick: () => copy(n.namespace),
     },
-  ]
+  ])
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: nsActions is a per-render closure over resync state
   const columns = useMemo<DataTableColumn<Namespace>[]>(
     () => [
       col.status<Namespace>({
@@ -156,7 +158,7 @@ export function AdminStatusPage() {
       }),
       col.actions<Namespace>({ title: (n) => n.namespace, actions: nsActions }),
     ],
-    [t, styles, status.pipelines.expected_revision, resync.isPending]
+    [t, styles, status.pipelines.expected_revision, nsActions]
   )
 
   return (
@@ -215,7 +217,7 @@ export function AdminStatusPage() {
         </section>
         <section className={styles.panel}>
           <Text element="h3" variant="h5">
-            {t('admin.status.counters')}
+            <AppLink to="/admin/runs">{t('admin.status.counters')}</AppLink>
           </Text>
           <div className={styles.counters}>
             <Counter label={t('common.status.running')} value={status.runs.running ?? 0} />
@@ -242,15 +244,24 @@ export function AdminStatusPage() {
                   color="orange"
                 />
               )}
-              <Button
-                size="sm"
-                icon="sync"
-                variant="secondary"
-                disabled={resync.isPending}
-                onClick={() => resync.mutate(undefined)}
+              <ConfirmAction
+                destructive={false}
+                title={t('admin.status.resyncAll')}
+                body={t('admin.status.resyncHint')}
+                onConfirm={() => resync.mutateAsync(undefined)}
               >
-                {t('admin.status.resyncAll')}
-              </Button>
+                {(open) => (
+                  <Button
+                    size="sm"
+                    icon="sync"
+                    variant="secondary"
+                    disabled={resync.isPending}
+                    onClick={open}
+                  >
+                    {t('admin.status.resyncAll')}
+                  </Button>
+                )}
+              </ConfirmAction>
             </Stack>
           }
         >

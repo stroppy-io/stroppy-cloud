@@ -1,6 +1,14 @@
 import { css } from '@emotion/css'
 import { type GrafanaTheme2, renderMarkdown } from '@grafana/data'
-import { Button, IconButton, Stack, Text, TextArea, useStyles2 } from '@grafana/ui'
+import {
+  Button,
+  IconButton,
+  RenderUserContentAsHTML,
+  Stack,
+  Text,
+  TextArea,
+  useStyles2,
+} from '@grafana/ui'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -80,8 +88,11 @@ export function NotesEditor({
         )}
       </div>
       {value ? (
-        // biome-ignore lint/security/noDangerouslySetInnerHtml: renderMarkdown sanitizes output
-        <div className={styles.md} dangerouslySetInnerHTML={{ __html: renderMarkdown(value) }} />
+        <RenderUserContentAsHTML
+          component="div"
+          className={styles.md}
+          content={renderMarkdown(value)}
+        />
       ) : (
         <Text color="secondary" variant="bodySmall">
           {canEdit ? t('runs.overview.notes.emptyEditable') : t('runs.overview.notes.empty')}

@@ -136,7 +136,12 @@ export function RunActions({ run }: { run: Run }) {
               </Menu>
             }
           >
-            <Button icon="angle-down" aria-label={t('common.actions.more')} disabled={!canRun} />
+            <Button
+              icon="angle-down"
+              tooltip={t('runs.actions.rerunOptions')}
+              aria-label={t('runs.actions.rerunOptions')}
+              disabled={!canRun}
+            />
           </Dropdown>
         </ButtonGroup>
       )}

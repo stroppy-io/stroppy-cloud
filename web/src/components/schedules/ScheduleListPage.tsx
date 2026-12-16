@@ -20,6 +20,7 @@ import type { GrafanaTheme2 } from '@grafana/data'
 import { Button, ConfirmModal, Icon, Stack, Tooltip, useStyles2 } from '@grafana/ui'
 import { describeCron } from '@helpers/cron'
 import { zoneOffsetLabel } from '@helpers/timezones'
+import { useStableCallback } from '@hooks/useStableCallback'
 import { useTenant } from '@hooks/useTenant'
 import {
   keepPreviousData,
@@ -209,7 +210,7 @@ export function ScheduleListPage({
       .then(() => toast.success(t('common.actions.copied')))
       .catch((e) => toast.error(e))
 
-  const rowActions = (s: Schedule): RowAction[] => {
+  const rowActions = useStableCallback((s: Schedule): RowAction[] => {
     const noPerm = t('runs.actions.noPermission')
     const open = () => void navigate({ to: '/t/$slug/schedules/$id', params: { slug, id: s.id } })
     return [
@@ -270,9 +271,8 @@ export function ScheduleListPage({
         onClick: () => setDeleting(s),
       },
     ]
-  }
+  })
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: rowActions is a per-render closure; search/loaded drive the recompute
   const columns = useMemo<DataTableColumn<Schedule>[]>(
     () => [
       {
@@ -414,7 +414,7 @@ export function ScheduleListPage({
       }),
       col.actions<Schedule>({ title: (s) => s.name, actions: rowActions }),
     ],
-    [t, i18n.language, slug, styles, onSearchChange, search, loaded]
+    [t, i18n.language, slug, styles, onSearchChange, search, loaded, rowActions]
   )
   const prefs = useTablePrefs('schedules', columns)
 
@@ -474,24 +474,26 @@ export function ScheduleListPage({
           </Button>
         }
       />
-      <DataTableToolbar
-        search={search.q}
-        onSearch={(v) => onSearchChange({ q: v || undefined })}
-        searchPlaceholder={t('schedules.search')}
-        pills={pills}
-        onClearAll={pills.length ? clearAll : undefined}
-        count={rows.length}
-        size={search.size}
-        onSizeChange={(size) => onSearchChange({ size })}
-        refresh={{
-          interval: search.refresh,
-          onIntervalChange: (refresh) => onSearchChange({ refresh }),
-          onRefresh: () => void list.refetch(),
-          isFetching: list.isFetching,
-          paused: auto.paused,
-        }}
-        settings={<TableSettings prefs={prefs} />}
-      />
+      {(filtered || loaded.length > 0) && (
+        <DataTableToolbar
+          search={search.q}
+          onSearch={(v) => onSearchChange({ q: v || undefined })}
+          searchPlaceholder={t('schedules.search')}
+          pills={pills}
+          onClearAll={pills.length ? clearAll : undefined}
+          count={rows.length}
+          size={search.size}
+          onSizeChange={(size) => onSearchChange({ size })}
+          refresh={{
+            interval: search.refresh,
+            onIntervalChange: (refresh) => onSearchChange({ refresh }),
+            onRefresh: () => void list.refetch(),
+            isFetching: list.isFetching,
+            paused: auto.paused,
+          }}
+          settings={<TableSettings prefs={prefs} />}
+        />
+      )}
       <DataTable<Schedule>
         fill
         columns={prefs.visible}
@@ -515,15 +517,6 @@ export function ScheduleListPage({
         empty={{
           message: t('schedules.empty.title'),
           hint: t('onboarding.empty.schedules'),
-          button: (
-            <Button
-              icon="plus"
-              disabled={!canEdit}
-              onClick={() => void navigate({ to: '/t/$slug/schedules/new', params: { slug } })}
-            >
-              {t('schedules.empty.cta')}
-            </Button>
-          ),
         }}
         footer={
           list.hasNextPage ? (

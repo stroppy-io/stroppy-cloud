@@ -1,14 +1,15 @@
 import { keys } from '@api/queries/keys'
 import { type Matrix, type MatrixRun, presetMutations, presetQueries } from '@api/queries/presets'
 import { Page } from '@app/Page'
-import { PageHeader, SectionTitle } from '@app/PageHeader'
+import { PageHeader } from '@app/PageHeader'
 import { toast } from '@app/Toaster'
 import { col } from '@components/DataTable/columns'
 import { DataTable, type DataTableColumn } from '@components/DataTable/DataTable'
 import { useTablePrefs } from '@components/DataTable/prefs'
 import { TableSettings } from '@components/DataTable/TableSettings'
 import { DataTableToolbar } from '@components/DataTable/Toolbar'
-import { Button, ConfirmModal } from '@grafana/ui'
+import { Button, ConfirmModal, Tab, TabsBar } from '@grafana/ui'
+import { matrixSubmissionCounts } from '@helpers/matrix-submission'
 import { useTenant } from '@hooks/useTenant'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
@@ -17,10 +18,11 @@ import { useTranslation } from 'react-i18next'
 import { z } from 'zod'
 import { MatrixLaunchDialog } from './MatrixLaunchDialog'
 import { filterMatrices } from './matrix-list-model'
-import { axisSummary, cellCount, outcomeOf } from './matrix-model'
+import { axisSummary, cellCount } from './matrix-model'
 
 // The list's search lives in the URL; an absent or empty q shows everything.
 export const matrixListSearchSchema = z.object({
+  view: z.literal('history').optional().catch(undefined),
   q: z.string().optional().catch(undefined),
 })
 
@@ -29,9 +31,13 @@ export const matrixListSearchSchema = z.object({
 export function MatrixListPage({
   slug,
   q,
+  history,
+  onHistory,
   onSearchChange,
 }: {
   slug: string
+  history: boolean
+  onHistory: (value: boolean) => void
   q: string | undefined
   onSearchChange: (q: string | undefined) => void
 }) {
@@ -40,7 +46,7 @@ export function MatrixListPage({
   const client = useQueryClient()
   const { can } = useTenant()
   const matrices = useQuery(presetQueries.matrices(slug, undefined))
-  const runs = useQuery(presetQueries.matrixRuns(slug, undefined))
+  const runs = useQuery({ ...presetQueries.matrixRuns(slug, q), enabled: history })
   const rows = useMemo(
     () => filterMatrices(matrices.data?.items ?? [], q, axisSummary),
     [matrices.data, q]
@@ -70,16 +76,12 @@ export function MatrixListPage({
         }),
       }),
       col.text<Matrix>({
-        id: 'presets',
-        header: t('matrices.list.presets'),
-        value: (matrix) => String(matrix.presets.length),
-        width: 120,
-      }),
-      col.custom<Matrix>({
-        id: 'axes',
-        header: t('matrices.list.axes'),
-        minWidth: 280,
-        cell: (matrix) => axisSummary(matrix) || '—',
+        id: 'composition',
+        header: t('matrices.list.composition'),
+        value: (matrix) =>
+          [`${t('matrices.list.presets')}: ${matrix.presets.length}`, axisSummary(matrix)]
+            .filter(Boolean)
+            .join(' · '),
       }),
       col.number<Matrix>({
         id: 'cells',
@@ -92,15 +94,37 @@ export function MatrixListPage({
         header: t('matrices.list.updated'),
         value: (matrix) => matrix.updated_at,
       }),
+      col.custom<Matrix>({
+        id: 'launch',
+        header: '',
+        width: 130,
+        cell: (matrix) => (
+          <Button
+            data-no-row-click
+            size="sm"
+            icon="play"
+            variant="secondary"
+            disabled={!writable}
+            onClick={() => setLaunching(matrix)}
+          >
+            {t('matrices.launch')}
+          </Button>
+        ),
+      }),
       col.actions<Matrix>({
         title: (matrix) => matrix.name,
         actions: (matrix) => [
           {
-            key: 'run',
-            label: t('matrices.launch'),
-            icon: 'play',
+            key: 'schedule',
+            label: t('schedules.new'),
+            icon: 'clock-nine',
             disabled: !writable,
-            onClick: () => setLaunching(matrix),
+            onClick: () =>
+              void navigate({
+                to: '/t/$slug/schedules/new',
+                params: { slug },
+                search: { kind: 'matrix', target: matrix.id },
+              }),
           },
           {
             key: 'delete',
@@ -114,7 +138,7 @@ export function MatrixListPage({
         ],
       }),
     ],
-    [t, slug, writable]
+    [t, slug, writable, navigate]
   )
   const prefs = useTablePrefs('matrices', columns)
 
@@ -128,18 +152,20 @@ export function MatrixListPage({
           link: { to: '/t/$slug/matrix-runs/$id', params: { slug, id: run.id } },
         }),
       }),
-      col.text<MatrixRun>({
-        id: 'cells',
-        header: t('matrices.list.cells'),
-        value: (run) => String(run.cells.length),
-        width: 100,
+      col.number<MatrixRun>({
+        id: 'createdRuns',
+        header: t('matrices.run.launched'),
+        value: (run) => matrixSubmissionCounts(run.cells).launched,
       }),
-      col.custom<MatrixRun>({
+      col.number<MatrixRun>({
         id: 'refused',
         header: t('matrices.list.refused'),
-        width: 120,
-        cell: (run) =>
-          String(run.cells.filter((cell) => outcomeOf(cell).kind === 'refused').length),
+        value: (run) => matrixSubmissionCounts(run.cells).refused,
+      }),
+      col.number<MatrixRun>({
+        id: 'missing',
+        header: t('matrices.run.missing'),
+        value: (run) => run.cells.filter((cell) => !cell.run_id && !cell.refusal).length,
       }),
       col.time<MatrixRun>({
         id: 'created',
@@ -152,11 +178,10 @@ export function MatrixListPage({
   const runPrefs = useTablePrefs('matrix-runs', runColumns)
 
   return (
-    <Page width="wide">
+    <Page width="wide" fill>
       <PageHeader
         icon="layer-group"
         title={t('matrices.list.title')}
-        subtitle={t('matrices.list.subtitle')}
         actions={
           writable && (
             <Button
@@ -170,39 +195,52 @@ export function MatrixListPage({
           )
         }
       />
+      <TabsBar>
+        <Tab
+          label={t('matrices.list.title')}
+          active={!history}
+          onChangeTab={() => onHistory(false)}
+        />
+        <Tab label={t('matrices.list.runs')} active={history} onChangeTab={() => onHistory(true)} />
+      </TabsBar>
       <DataTableToolbar
         search={q ?? ''}
         onSearch={onSearchChange}
-        count={rows.length}
-        settings={<TableSettings prefs={prefs} />}
+        count={history ? (runs.data?.items.length ?? 0) : rows.length}
+        settings={history ? <TableSettings prefs={runPrefs} /> : <TableSettings prefs={prefs} />}
       />
-      <DataTable<Matrix>
-        columns={prefs.visible}
-        data={rows}
-        getRowId={(matrix) => matrix.id}
-        clientSort
-        density={prefs.density}
-        loading={matrices.isPending}
-        error={matrices.error}
-        onRetry={() => void matrices.refetch()}
-        empty={{ message: t('matrices.list.empty') }}
-        filtered={!!q && rows.length === 0}
-        onClearFilters={() => onSearchChange(undefined)}
-        aria-label={t('matrices.list.title')}
-      />
-      <SectionTitle right={<TableSettings prefs={runPrefs} />}>
-        {t('matrices.list.runs')}
-      </SectionTitle>
-      <DataTable<MatrixRun>
-        columns={runPrefs.visible}
-        data={runs.data?.items ?? []}
-        getRowId={(run) => run.id}
-        density={runPrefs.density}
-        loading={runs.isPending}
-        error={runs.error}
-        onRetry={() => void runs.refetch()}
-        aria-label={t('matrices.list.runs')}
-      />
+      {!history ? (
+        <DataTable<Matrix>
+          fill
+          columns={prefs.visible}
+          data={rows}
+          getRowId={(matrix) => matrix.id}
+          clientSort
+          density={prefs.density}
+          loading={matrices.isPending}
+          error={matrices.error}
+          onRetry={() => void matrices.refetch()}
+          empty={{ message: t('matrices.list.empty') }}
+          filtered={!!q && rows.length === 0}
+          onClearFilters={() => onSearchChange(undefined)}
+          aria-label={t('matrices.list.title')}
+        />
+      ) : (
+        <DataTable<MatrixRun>
+          fill
+          columns={runPrefs.visible}
+          data={runs.data?.items ?? []}
+          getRowId={(run) => run.id}
+          density={runPrefs.density}
+          loading={runs.isPending}
+          error={runs.error}
+          onRetry={() => void runs.refetch()}
+          empty={{ message: t('matrices.list.noHistory') }}
+          filtered={!!q}
+          onClearFilters={() => onSearchChange(undefined)}
+          aria-label={t('matrices.list.runs')}
+        />
+      )}
       {launching && (
         <MatrixLaunchDialog
           slug={slug}

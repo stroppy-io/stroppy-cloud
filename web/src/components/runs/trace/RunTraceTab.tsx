@@ -11,6 +11,7 @@ import { css, cx } from '@emotion/css'
 import type { GrafanaTheme2 } from '@grafana/data'
 import {
   Badge,
+  Button,
   EmptyState,
   Input,
   LoadingPlaceholder,
@@ -33,6 +34,7 @@ import { z } from 'zod'
 import {
   buildTraces,
   filterTraces,
+  firstFailure,
   formatMs,
   fraction,
   type PhaseBand,
@@ -488,6 +490,7 @@ function TraceView({
   const root = model.rows[0]?.span
   const narrow = useNarrow(theme.breakpoints.values.md - 1)
   const ticks = narrow ? AXIS_TICKS_NARROW : AXIS_TICKS
+  const failure = firstFailure(model.rows.map((row) => row.span))
   const errors = model.rows.filter((row) => row.span.failed).length
   const stats = (
     <div className={styles.stats}>
@@ -518,6 +521,20 @@ function TraceView({
           {formatTime(new Date(model.startMs).toISOString())}
         </Text>
         {narrow && stats}
+        {failure && (
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={() => {
+              if (!isOpen(failure.span_id)) onToggle(failure.span_id)
+              const button = document.getElementById(`span-${failure.trace_id}-${failure.span_id}`)
+              button?.focus({ preventScroll: true })
+              button?.scrollIntoView({ block: 'center' })
+            }}
+          >
+            {t('runs.trace.firstFailure')}
+          </Button>
+        )}
       </div>
       <div className={styles.columns}>
         <div className={cx(styles.line, styles.phases)}>
@@ -630,6 +647,7 @@ function SpanRowView({
     <>
       <button
         type="button"
+        id={`span-${span.trace_id}-${span.span_id}`}
         aria-expanded={open}
         className={cx(styles.line, styles.row, open && styles.rowOpen)}
         onClick={() => onToggle(span.span_id)}

@@ -1,13 +1,16 @@
 import { standQueries } from '@api/queries/stands'
+import { css } from '@emotion/css'
+import type { GrafanaTheme2 } from '@grafana/data'
 import {
   Button,
   Combobox,
-  IconButton,
-  InlineField,
+  Field,
   Input,
   MultiCombobox,
   Stack,
   Text,
+  Tooltip,
+  useStyles2,
 } from '@grafana/ui'
 import { selectedValues } from '@helpers/time-range'
 import { useQuery } from '@tanstack/react-query'
@@ -24,6 +27,18 @@ import {
 // Where a test's roles and resources run when the provider creates them
 // for the run: a role on the machines of an existing stand, a resource at an
 // endpoint the tenant owns. A role left out is created at the launch.
+const getStyles = (theme: GrafanaTheme2) => ({
+  row: css({
+    display: 'grid',
+    gridTemplateColumns: 'minmax(0,1fr) minmax(0,1fr) minmax(0,1.5fr) auto',
+    alignItems: 'start',
+    gap: theme.spacing(1.5),
+    '& > *': { minWidth: 0, marginBottom: 0 },
+    '& > div > :first-child': { minHeight: theme.spacing(3), marginBottom: 0 },
+    '& > button': { marginTop: theme.spacing(3) },
+    '&[data-external]': { gridTemplateColumns: 'minmax(0,1fr) minmax(0,2.5fr) auto' },
+  }),
+})
 export function BindingEditor({
   slug,
   value,
@@ -36,6 +51,7 @@ export function BindingEditor({
   disabled?: boolean
 }) {
   const { t } = useTranslation()
+  const styles = useStyles2(getStyles)
   const stands = useQuery(standQueries.list(slug))
   const list = stands.data?.data ?? []
   const bound = value.stands ?? {}
@@ -57,14 +73,14 @@ export function BindingEditor({
       <Text weight="medium">{t('presets.binding.stands')}</Text>
       {stands.isError && <Text color="error">{t('presets.binding.standsUnavailable')}</Text>}
       {boundEntries.map(([role, binding]) => (
-        <Stack key={role} alignItems="flex-end" wrap="wrap" gap={1}>
-          <InlineField label={t('presets.binding.role')} disabled={disabled}>
+        <div key={role} className={styles.row}>
+          <Field label={t('presets.binding.role')} disabled={disabled}>
             <Input
               value={role}
               onChange={(e) => setStands(renameEntry(boundEntries, role, e.currentTarget.value))}
             />
-          </InlineField>
-          <InlineField label={t('presets.binding.stand')} disabled={disabled || list.length === 0}>
+          </Field>
+          <Field label={t('presets.binding.stand')} disabled={disabled || list.length === 0}>
             <Combobox
               value={binding.stand || null}
               options={list.map((stand) => ({ value: stand.name, label: stand.name }))}
@@ -78,10 +94,13 @@ export function BindingEditor({
                 )
               }
             />
-          </InlineField>
-          <InlineField
-            label={t('presets.binding.machines')}
-            tooltip={t('presets.binding.machinesHint')}
+          </Field>
+          <Field
+            label={
+              <Tooltip content={t('presets.binding.machinesHint')}>
+                <span>{t('presets.binding.machines')}</span>
+              </Tooltip>
+            }
             disabled={disabled}
           >
             <MultiCombobox
@@ -97,18 +116,22 @@ export function BindingEditor({
                 )
               }
             />
-          </InlineField>
-          <IconButton
-            name="trash-alt"
+          </Field>
+          <Button
+            variant="secondary"
+            fill="text"
+            type="button"
+            icon="trash-alt"
             tooltip={t('common.actions.remove')}
             aria-label={t('common.actions.remove')}
             disabled={disabled}
             onClick={() => setStands(patchEntry(boundEntries, role, undefined))}
           />
-        </Stack>
+        </div>
       ))}
       <div>
         <Button
+          type="button"
           size="sm"
           variant="secondary"
           icon="plus"
@@ -125,16 +148,16 @@ export function BindingEditor({
 
       <Text weight="medium">{t('presets.binding.external')}</Text>
       {externalEntries.map(([name, resource]) => (
-        <Stack key={name} alignItems="flex-end" wrap="wrap" gap={1}>
-          <InlineField label={t('presets.binding.resource')} disabled={disabled}>
+        <div key={name} className={styles.row} data-external>
+          <Field label={t('presets.binding.resource')} disabled={disabled}>
             <Input
               value={name}
               onChange={(e) =>
                 setExternal(renameEntry(externalEntries, name, e.currentTarget.value))
               }
             />
-          </InlineField>
-          <InlineField label={t('presets.binding.endpoint')} disabled={disabled}>
+          </Field>
+          <Field label={t('presets.binding.endpoint')} disabled={disabled}>
             <Input
               value={resource.endpoint}
               onChange={(e) =>
@@ -146,18 +169,22 @@ export function BindingEditor({
                 )
               }
             />
-          </InlineField>
-          <IconButton
-            name="trash-alt"
+          </Field>
+          <Button
+            variant="secondary"
+            fill="text"
+            type="button"
+            icon="trash-alt"
             tooltip={t('common.actions.remove')}
             aria-label={t('common.actions.remove')}
             disabled={disabled}
             onClick={() => setExternal(patchEntry(externalEntries, name, undefined))}
           />
-        </Stack>
+        </div>
       ))}
       <div>
         <Button
+          type="button"
           size="sm"
           variant="secondary"
           icon="plus"

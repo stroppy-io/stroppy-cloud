@@ -31,12 +31,7 @@ export function RunSpecTab({ id }: { id: string }) {
     <section className={styles.panel}>
       <Stack direction="column" gap={2}>
         <SectionTitle>{t('runs.spec.runSpec')}</SectionTitle>
-        <KeyValueList
-          items={[
-            { label: t('runs.packTest'), value: run.pack.test },
-            { label: t('runs.packDigest'), value: run.pack.closure_sha256 },
-          ]}
-        />
+        <KeyValueList items={[{ label: t('runs.packTest'), value: run.pack.test }]} />
         <SectionTitle>{t('runs.spec.packInputs')}</SectionTitle>
         {spec && Object.keys(spec.inputs).length > 0 ? (
           <KeyValueList
@@ -53,6 +48,10 @@ export function RunSpecTab({ id }: { id: string }) {
         ) : (
           <Text color="secondary">{t('runs.spec.packNoTopology')}</Text>
         )}
+        <details>
+          <summary>{t('runs.packDigest')}</summary>
+          <CodeBlock>{run.pack.closure_sha256}</CodeBlock>
+        </details>
         <SectionTitle>{t('runs.spec.packBindings')}</SectionTitle>
         {spec?.stands || spec?.external_resources?.length ? (
           <CodeBlock>

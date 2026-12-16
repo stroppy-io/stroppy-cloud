@@ -69,6 +69,10 @@ describe('what a list shows of inputs', () => {
     expect(inputSummary({ nested: { n: 1 } })).toBe('+1')
     expect(inputSummary({ a: 1, runs: [{ name: 'main' }, { name: 'second' }] })).toBe('a: 1, +1')
     expect(inputSummary(undefined)).toBe('')
+    // Inputs are named by the package's words where a reader gives them.
+    expect(inputSummary({ warehouses: 10 }, 3, (key) => `${key.toUpperCase()}!`)).toBe(
+      'WAREHOUSES!: 10'
+    )
     // Every scalar input, as a chip shows it.
     expect(inputEntries({ on: true, a: 1, nested: { n: 1 }, runs: [{ name: 'main' }] })).toEqual([
       ['a', '1'],

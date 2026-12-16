@@ -20,11 +20,9 @@ const getStyles = (theme: GrafanaTheme2) => ({
   dd: css({ margin: 0, minWidth: 0, overflowWrap: 'anywhere' }),
   section: css({ display: 'flex', flexDirection: 'column', gap: theme.spacing(1) }),
   title: css({
-    fontSize: theme.typography.bodySmall.fontSize,
+    fontSize: theme.typography.body.fontSize,
     fontWeight: theme.typography.fontWeightMedium,
-    color: theme.colors.text.secondary,
-    textTransform: 'uppercase',
-    letterSpacing: 0.4,
+    color: theme.colors.text.primary,
     margin: 0,
   }),
 })

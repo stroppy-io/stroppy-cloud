@@ -2,7 +2,7 @@ import { catalogQueries } from '@api/queries/catalog'
 import { settingsMutations } from '@api/queries/settings'
 import type { CatalogProvider, ProviderKind } from '@api/types'
 import { toast } from '@app/Toaster'
-import { defaults, type Schema, type Values } from '@components/schema/engine'
+import { defaults, parseSchema, type Values } from '@components/schema/engine'
 import { SchemaForm } from '@components/schema/SchemaForm'
 import { css, cx } from '@emotion/css'
 import type { GrafanaTheme2 } from '@grafana/data'
@@ -10,6 +10,7 @@ import {
   Alert,
   Button,
   Field,
+  Icon,
   Input,
   LoadingPlaceholder,
   Modal,
@@ -40,9 +41,9 @@ const getStyles = (theme: GrafanaTheme2) => ({
   }),
   step: css({ display: 'inline-flex', alignItems: 'center', gap: theme.spacing(0.5) }),
   stepNum: css({
-    width: 20,
-    height: 20,
-    borderRadius: '50%',
+    width: theme.spacing(2.5),
+    height: theme.spacing(2.5),
+    borderRadius: theme.shape.radius.circle,
     display: 'inline-grid',
     placeItems: 'center',
     border: `1px solid ${theme.colors.border.medium}`,
@@ -57,7 +58,7 @@ const getStyles = (theme: GrafanaTheme2) => ({
   }),
   kinds: css({
     display: 'grid',
-    gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))',
+    gridTemplateColumns: `repeat(auto-fill, minmax(${theme.spacing(25)}, 1fr))`,
     gap: theme.spacing(1.5),
   }),
   kind: css({
@@ -79,8 +80,8 @@ const getStyles = (theme: GrafanaTheme2) => ({
     boxShadow: `0 0 0 1px ${theme.colors.primary.border}`,
   }),
   logo: css({
-    width: 40,
-    height: 40,
+    width: theme.spacing(5),
+    height: theme.spacing(5),
     borderRadius: theme.shape.radius.default,
     display: 'grid',
     placeItems: 'center',
@@ -88,7 +89,7 @@ const getStyles = (theme: GrafanaTheme2) => ({
     border: `1px solid ${theme.colors.border.weak}`,
     fontWeight: theme.typography.fontWeightBold,
   }),
-  body: css({ minHeight: 240 }),
+  body: css({ minHeight: theme.spacing(30) }),
 })
 
 export function ProviderCreateDialog({
@@ -120,8 +121,8 @@ export function ProviderCreateDialog({
     ...catalogQueries.schema(provider?.credentials_schema ?? ''),
     enabled: !!provider?.credentials_schema,
   })
-  const sSchema = settingsSchema.data as Schema | undefined
-  const cSchema = credentialsSchema.data as Schema | undefined
+  const sSchema = useMemo(() => parseSchema(settingsSchema.data), [settingsSchema.data])
+  const cSchema = useMemo(() => parseSchema(credentialsSchema.data), [credentialsSchema.data])
   const settingsValue = useMemo(
     () => settings ?? (sSchema ? defaults(sSchema.fields) : undefined),
     [settings, sSchema]
@@ -144,10 +145,10 @@ export function ProviderCreateDialog({
   )
 
   const create = useMutation({
-    mutationFn: () =>
+    mutationFn: (picked: ProviderKind) =>
       settingsMutations.createProvider(slug, {
         name: name.trim(),
-        kind: kind as ProviderKind,
+        kind: picked,
         settings: settingsValue ?? {},
         credentials: credentialsValue ?? {},
       }),
@@ -171,7 +172,7 @@ export function ProviderCreateDialog({
         ? !!sSchema && !sValidation.hasErrors
         : step === 'credentials'
           ? !!cSchema && !cValidation.hasErrors
-          : name.trim().length >= 2
+          : true
   const next = () => {
     if (step === 'settings') setTouched((x) => ({ ...x, settings: true }))
     if (step === 'credentials') setTouched((x) => ({ ...x, credentials: true }))
@@ -181,7 +182,7 @@ export function ProviderCreateDialog({
         setNameError(t('common.validation.min', { min: 2 }))
         return
       }
-      create.mutate()
+      if (kind) create.mutate(kind)
       return
     }
     setStep(STEPS[idx + 1])
@@ -194,7 +195,7 @@ export function ProviderCreateDialog({
           <span key={s} className={cx(styles.step, s === step && styles.stepActive)}>
             <span className={styles.stepNum}>{i + 1}</span>
             {t(`settings.providers.step.${s}`)}
-            {i < STEPS.length - 1 && <span aria-hidden> ›</span>}
+            {i < STEPS.length - 1 && <Icon name="angle-right" size="sm" aria-hidden />}
           </span>
         ))}
       </nav>
@@ -216,6 +217,8 @@ export function ProviderCreateDialog({
                       setTouched({ settings: false, credentials: false })
                     }
                     setKind(p.kind)
+                    // Picking the cloud is the whole step.
+                    setStep('settings')
                   }}
                   aria-pressed={kind === p.kind}
                 >
@@ -279,7 +282,7 @@ export function ProviderCreateDialog({
           </Stack>
         )}
         {step === 'name' && (
-          <Stack direction="column" gap={1}>
+          <Stack direction="column" gap={0}>
             <Field
               label={t('settings.providers.name')}
               description={t('settings.providers.nameHint')}
@@ -321,20 +324,18 @@ export function ProviderCreateDialog({
           ) : undefined
         }
       >
-        <Button variant="secondary" onClick={onClose}>
+        <Button variant="secondary" fill="outline" onClick={onClose}>
           {t('common.actions.cancel')}
         </Button>
-        <Button
-          onClick={next}
-          disabled={create.isPending || (step !== 'settings' && step !== 'credentials' && !canNext)}
-          icon={step === 'name' ? 'cloud' : undefined}
-        >
-          {step === 'name'
-            ? create.isPending
-              ? t('common.misc.saving')
-              : t('settings.providers.createCta')
-            : t('common.actions.next')}
-        </Button>
+        {step !== 'kind' && (
+          <Button
+            onClick={next}
+            disabled={create.isPending}
+            icon={step === 'name' ? (create.isPending ? 'spinner' : 'cloud') : undefined}
+          >
+            {step === 'name' ? t('settings.providers.createCta') : t('common.actions.next')}
+          </Button>
+        )}
       </Modal.ButtonRow>
     </Modal>
   )

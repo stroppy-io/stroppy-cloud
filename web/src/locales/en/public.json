@@ -115,7 +115,7 @@
     "same": "same",
     "missing": "n/a",
     "verdict": "{{better}} better · {{worse}} worse · {{same}} same",
-    "specDiff": "Spec differences",
+    "specDiff": "Settings that differ",
     "noDiff": "Specs are identical to the baseline.",
     "path": "Path",
     "baselineValue": "Baseline",

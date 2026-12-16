@@ -1,7 +1,7 @@
 {
   "create": {
     "title": "Create a tenant",
-    "subtitle": "A tenant holds your team's work: the library of databases and workloads, runs, members and cloud keys.",
+    "subtitle": "Your team shares presets, runs and cloud profiles in a tenant.",
     "firstTitle": "Welcome to Stroppy Cloud",
     "firstBody": "You're not in any tenant yet. Create your own (it takes a couple of seconds) or wait for a teammate's invitation.",
     "ownedTitle": "One owned tenant per account",

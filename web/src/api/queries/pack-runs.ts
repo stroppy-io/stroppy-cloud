@@ -95,8 +95,10 @@ export const packRunQueries = {
 }
 
 export const packRunMutations = {
-  validate: (slug: string, body: Schemas['PackRunInput']) =>
-    unwrap(api.POST('/api/v1/t/{slug}/runs:validate', { params: { path: { slug } }, body })),
+  validate: (slug: string, body: Schemas['PackRunInput'], signal?: AbortSignal) =>
+    unwrap(
+      api.POST('/api/v1/t/{slug}/runs:validate', { params: { path: { slug } }, body, signal })
+    ),
   launch: (slug: string, body: Schemas['PackRunInput'], key: string) =>
     unwrap(
       api.POST('/api/v1/t/{slug}/runs', {

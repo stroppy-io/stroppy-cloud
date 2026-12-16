@@ -6,11 +6,12 @@ import { Dash } from '@components/DataTable/cells'
 import { col } from '@components/DataTable/columns'
 import { DataTable, type DataTableColumn } from '@components/DataTable/DataTable'
 import type { RowAction } from '@components/DataTable/RowActionsMenu'
+import { FormActions } from '@components/FormActions'
 import { RelativeTime } from '@components/RelativeTime'
-import { ServerErrorAlert } from '@components/ServerErrorAlert'
 import { UserAvatar } from '@components/UserAvatar'
 import {
   Badge,
+  Box,
   Button,
   Combobox,
   ConfirmModal,
@@ -24,6 +25,7 @@ import {
 import { applyServerErrors, firstError, REWARD_EARLY } from '@helpers/form'
 import { formatDateTime, relativeTime } from '@helpers/time'
 import { useCopy } from '@hooks/useCopy'
+import { useStableCallback } from '@hooks/useStableCallback'
 import { useTenant } from '@hooks/useTenant'
 import { useForm } from '@tanstack/react-form'
 import { useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-query'
@@ -91,7 +93,7 @@ export function MembersPage() {
   })
 
   const noPerm = t('settings.table.noPermission')
-  const memberActions = (m: Member): RowAction[] => {
+  const memberActions = useStableCallback((m: Member): RowAction[] => {
     const isMe = m.user.id === me.id
     const owner = m.role === 'owner'
     return [
@@ -136,8 +138,8 @@ export function MembersPage() {
         onClick: () => setDialog({ kind: 'remove', member: m }),
       },
     ]
-  }
-  const inviteActions = (i: Invite): RowAction[] => [
+  })
+  const inviteActions = useStableCallback((i: Invite): RowAction[] => [
     {
       key: 'copyEmail',
       label: t('settings.table.copyEmail'),
@@ -154,9 +156,8 @@ export function MembersPage() {
       disabledReason: !canManage ? noPerm : t('settings.members.notPending'),
       onClick: () => setDialog({ kind: 'revoke', invite: i }),
     },
-  ]
+  ])
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: memberActions is a per-render closure over mutation state
   const memberColumns = useMemo<DataTableColumn<Member>[]>(
     () => [
       col.identity<Member>({
@@ -199,10 +200,9 @@ export function MembersPage() {
         actions: memberActions,
       }),
     ],
-    [t, me.id, canManage, setRole.isPending]
+    [t, me.id, memberActions]
   )
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: inviteActions is a per-render closure
   const inviteColumns = useMemo<DataTableColumn<Invite>[]>(
     () => [
       col.status<Invite>({
@@ -247,7 +247,7 @@ export function MembersPage() {
       }),
       col.actions<Invite>({ title: (i) => i.email, actions: inviteActions }),
     ],
-    [t, canManage]
+    [t, inviteActions]
   )
 
   const pending = invites.filter((i) => i.status === 'pending').length
@@ -284,21 +284,17 @@ export function MembersPage() {
             <Badge text={t('settings.members.pending', { count: pending })} color="blue" />
           )}
         </SectionTitle>
-        <DataTable<Invite>
-          columns={inviteColumns}
-          data={invites}
-          getRowId={(i) => i.id}
-          clientSort
-          aria-label={t('settings.members.invites')}
-          empty={{
-            message: t('settings.members.noInvitesHint'),
-            button: canManage ? (
-              <Button icon="plus" onClick={() => setInviteOpen(true)}>
-                {t('settings.members.invite')}
-              </Button>
-            ) : undefined,
-          }}
-        />
+        {!invites.length ? (
+          <Text color="secondary">{t('settings.members.noInvitesHint')}</Text>
+        ) : (
+          <DataTable<Invite>
+            columns={inviteColumns}
+            data={invites}
+            getRowId={(i) => i.id}
+            clientSort
+            aria-label={t('settings.members.invites')}
+          />
+        )}
       </Stack>
       <InviteDialog
         isOpen={inviteOpen}
@@ -402,8 +398,10 @@ function InviteDialog({
           void form.handleSubmit()
         }}
       >
-        <Stack direction="column" gap={1}>
-          <Text color="secondary">{t('settings.members.inviteHint')}</Text>
+        <Stack direction="column" gap={0}>
+          <Box marginBottom={2}>
+            <Text color="secondary">{t('settings.members.inviteHint')}</Text>
+          </Box>
           <form.Field name="email">
             {(field) => (
               <Field
@@ -467,18 +465,15 @@ function InviteDialog({
             )}
           </form.Field>
           <form.Subscribe selector={(s) => [s.isSubmitting, s.errorMap.onServer] as const}>
-            {([isSubmitting, serverError]) => (
-              <>
-                <ServerErrorAlert error={serverError} />
-                <Modal.ButtonRow>
-                  <Button variant="secondary" type="button" onClick={onClose}>
-                    {t('common.actions.cancel')}
-                  </Button>
-                  <Button type="submit" disabled={isSubmitting} icon="envelope">
-                    {t('settings.members.sendInvite')}
-                  </Button>
-                </Modal.ButtonRow>
-              </>
+            {([pending, error]) => (
+              <FormActions
+                end
+                label={t('settings.members.sendInvite')}
+                icon="envelope"
+                pending={pending}
+                error={error}
+                onCancel={onClose}
+              />
             )}
           </form.Subscribe>
         </Stack>

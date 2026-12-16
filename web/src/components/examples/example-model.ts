@@ -21,3 +21,14 @@ export function galleryRows<Row extends Pick<Example, 'pack' | 'use'>>(
     (row) => (!search.pack || row.pack === search.pack) && (!search.use || row.use === search.use)
   )
 }
+
+// The examples by what they are for, in the order the contract lists the
+// uses; a use without examples is left out.
+export function byUse<Row extends Pick<Example, 'use'>>(
+  rows: readonly Row[]
+): [Example['use'], Row[]][] {
+  return USES.map((use): [Example['use'], Row[]] => [
+    use,
+    rows.filter((row) => row.use === use),
+  ]).filter(([, group]) => group.length > 0)
+}

@@ -42,6 +42,8 @@ export function AdminHeader() {
             color="orange"
             icon="exclamation-triangle"
           />
+        ) : !status ? null : behind ? (
+          <Badge text={t('admin.status.behindCount', { count: behind })} color="orange" />
         ) : (
           <Badge text={t('common.status.ok')} color="green" icon="check" />
         )

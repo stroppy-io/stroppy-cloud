@@ -6,9 +6,9 @@ import { toast } from '@app/Toaster'
 import { col } from '@components/DataTable/columns'
 import { DataTable, type DataTableColumn } from '@components/DataTable/DataTable'
 import type { RowAction } from '@components/DataTable/RowActionsMenu'
+import { FormActions } from '@components/FormActions'
 import { RelativeTime } from '@components/RelativeTime'
 import { SecretRevealModal } from '@components/SecretRevealModal'
-import { ServerErrorAlert } from '@components/ServerErrorAlert'
 import { css } from '@emotion/css'
 import { dateTime, type GrafanaTheme2 } from '@grafana/data'
 import {
@@ -27,6 +27,7 @@ import { applyServerErrors, firstError, REWARD_EARLY } from '@helpers/form'
 import { formatDateTime, relativeTime } from '@helpers/time'
 import { useCopy } from '@hooks/useCopy'
 import { useMe } from '@hooks/useMe'
+import { useStableCallback } from '@hooks/useStableCallback'
 import { useForm } from '@tanstack/react-form'
 import { useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
@@ -67,7 +68,7 @@ export function MyTokensPage() {
     [me.tenants]
   )
 
-  const rowActions = (x: ApiToken): RowAction[] => [
+  const rowActions = useStableCallback((x: ApiToken): RowAction[] => [
     {
       key: 'copyPrefix',
       label: t('me.tokens.copyPrefix'),
@@ -88,9 +89,8 @@ export function MyTokensPage() {
       destructive: true,
       onClick: () => setRevoking(x),
     },
-  ]
+  ])
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: rowActions is a per-render closure
   const columns = useMemo<DataTableColumn<ApiToken>[]>(
     () => [
       col.status<ApiToken>({
@@ -153,15 +153,18 @@ export function MyTokensPage() {
       }),
       col.actions<ApiToken>({ title: (x) => x.name, actions: rowActions }),
     ],
-    [t, slugs]
+    [t, slugs, rowActions]
   )
   return (
     <PageFill className={styles.root}>
       <SectionTitle
         right={
-          <Button icon="plus" onClick={() => setCreateOpen(true)} disabled={!me.tenants.length}>
-            {t('me.tokens.create')}
-          </Button>
+          // An empty list offers the same action itself.
+          tokens.length > 0 && (
+            <Button icon="plus" onClick={() => setCreateOpen(true)} disabled={!me.tenants.length}>
+              {t('me.tokens.create')}
+            </Button>
+          )
         }
       >
         {t('me.tokens.title')}
@@ -276,7 +279,7 @@ function CreateDialog({
           void form.handleSubmit()
         }}
       >
-        <Stack direction="column" gap={1}>
+        <Stack direction="column" gap={0}>
           <form.Field name="name">
             {(field) => (
               <Field
@@ -369,18 +372,15 @@ function CreateDialog({
             )}
           </form.Field>
           <form.Subscribe selector={(s) => [s.isSubmitting, s.errorMap.onServer] as const}>
-            {([isSubmitting, serverError]) => (
-              <>
-                <ServerErrorAlert error={serverError} />
-                <Modal.ButtonRow>
-                  <Button variant="secondary" type="button" onClick={onClose}>
-                    {t('common.actions.cancel')}
-                  </Button>
-                  <Button type="submit" disabled={isSubmitting} icon="key-skeleton-alt">
-                    {t('common.actions.create')}
-                  </Button>
-                </Modal.ButtonRow>
-              </>
+            {([pending, error]) => (
+              <FormActions
+                end
+                label={t('common.actions.create')}
+                icon="key-skeleton-alt"
+                pending={pending}
+                error={error}
+                onCancel={onClose}
+              />
             )}
           </form.Subscribe>
         </Stack>

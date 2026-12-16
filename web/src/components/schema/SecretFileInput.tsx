@@ -94,7 +94,7 @@ export function secretFileWidget(accept?: string): Widget {
   return ({ path, value, onChange, readOnly }) => (
     <SecretFileInput
       id={path}
-      value={(value as string) ?? ''}
+      value={typeof value === 'string' ? value : ''}
       accept={accept}
       disabled={readOnly}
       onChange={onChange}

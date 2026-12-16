@@ -1,6 +1,8 @@
 import { isApiError } from '@api/errors'
 import type { Run } from '@api/types'
-import { Button, Field, Input, Modal, RadioButtonGroup, Stack, Text } from '@grafana/ui'
+import { FormActions } from '@components/FormActions'
+import { Field, Input, Modal, RadioButtonGroup, Stack, Text } from '@grafana/ui'
+import { firstError } from '@helpers/form'
 import { formatDateTime } from '@helpers/time'
 import { useForm } from '@tanstack/react-form'
 import { useMemo } from 'react'
@@ -66,8 +68,8 @@ export function KeepExtendModal({
               label={t('runs.keep.duration')}
               description={t('runs.keep.durationHint')}
               htmlFor={field.name}
-              invalid={field.state.meta.errors.length > 0}
-              error={field.state.meta.errors[0]?.message}
+              invalid={!!firstError(field.state.meta)}
+              error={firstError(field.state.meta)}
             >
               <Stack gap={1}>
                 <Input
@@ -88,18 +90,18 @@ export function KeepExtendModal({
             </Field>
           )}
         </form.Field>
-        <Modal.ButtonRow>
-          <Button variant="secondary" fill="outline" type="button" onClick={onClose}>
-            {t('common.actions.cancel')}
-          </Button>
-          <form.Subscribe selector={(s) => s.isSubmitting}>
-            {(busy) => (
-              <Button type="submit" icon="lock" disabled={busy}>
-                {t('runs.keep.extend')}
-              </Button>
-            )}
-          </form.Subscribe>
-        </Modal.ButtonRow>
+        <form.Subscribe selector={(s) => [s.isSubmitting, s.errorMap.onServer] as const}>
+          {([pending, error]) => (
+            <FormActions
+              end
+              label={t('runs.keep.extend')}
+              icon="lock"
+              pending={pending}
+              error={error}
+              onCancel={onClose}
+            />
+          )}
+        </form.Subscribe>
       </form>
     </Modal>
   )

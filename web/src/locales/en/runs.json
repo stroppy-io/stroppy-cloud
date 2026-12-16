@@ -88,7 +88,8 @@
     "comparePrevNone": "This test has no earlier run",
     "copyLink": "Copy link",
     "copyId": "Copy ID",
-    "cancelRun": "Cancel run"
+    "cancelRun": "Cancel run",
+    "rerunOptions": "Rerun options"
   },
   "toasts": {
     "cancelRequested": "Cancellation requested",
@@ -139,7 +140,12 @@
     "titleField": "Title",
     "expiresAt": "Expires {{time}}",
     "neverExpires": "This link does not expire",
-    "scopeHintNoConfigs": "Secrets never go into a share."
+    "scopeHintNoConfigs": "Secrets never go into a share.",
+    "preview": {
+      "overview": "The snapshot does not include measurements.",
+      "metrics": "The link includes the measurements in this snapshot. Later runs will not update it.",
+      "configs": "The link includes measurements and configuration files. Check the scope before sharing."
+    }
   },
   "overview": {
     "phases": "Phases",
@@ -179,7 +185,9 @@
       "public": "public",
       "heartbeat": "Heartbeat",
       "resource": "Provider resource",
-      "empty": "No machines provisioned yet"
+      "empty": "No machines provisioned yet",
+      "count_one": "{{count}} machine",
+      "count_other": "{{count}} machines"
     },
     "snapshot": {
       "title": "Snapshot",
@@ -257,7 +265,8 @@
         "timeout": "no answer",
         "other": "other error"
       }
-    }
+    },
+    "fullRun": "Full run"
   },
   "events": {
     "kind": "Kind",
@@ -368,7 +377,8 @@
     "older": "Older",
     "newer": "Newer",
     "olderHint": "Load older lines",
-    "newerHint": "Load newer lines"
+    "newerHint": "Load newer lines",
+    "showFilters": "Filters"
   },
   "topology": {
     "empty": "No machines in this run",
@@ -591,7 +601,7 @@
     "count": "{{count}} / 16",
     "baseline": "baseline",
     "setBaseline": "Use as baseline",
-    "deadband": "Deadband",
+    "deadband": "Tolerance",
     "deadbandHint": "Differences within ±N% count as “same”",
     "pickTitle": "Pick at least two runs",
     "pickHint": "Add runs with the field above, or tick rows in the run list and press Compare.",
@@ -599,9 +609,8 @@
     "noMetrics": "None of the selected runs has result metrics yet.",
     "higherBetter": "higher is better",
     "lowerBetter": "lower is better",
-    "specDiff": "Spec differences vs baseline",
+    "specDiff": "Settings that differ from the baseline",
     "noSpecDiff": "Specs are identical",
-    "changes": "{{count}} changes",
     "path": "Path",
     "op": "Change",
     "ops": {
@@ -611,7 +620,12 @@
     },
     "shareTitle": "Comparison of {{count}} runs",
     "pages": "The test pages over the runs",
-    "pagesHint": "The test's own comparison page: each chart overlays the runs' series; a stat and the checks show every run, with its difference from the baseline."
+    "pagesHint": "The test's own comparison page: each chart overlays the runs' series; a stat and the checks show every run, with its difference from the baseline.",
+    "verdicts": "Better, worse, unchanged, missing",
+    "changesOnly": "Differences only",
+    "noChanges": "No differences above this threshold.",
+    "changes_one": "{{count}} change",
+    "changes_other": "{{count}} changes"
   },
   "trace": {
     "empty": "No traces start in this window",
@@ -649,7 +663,8 @@
       "duration": "Duration",
       "spans": "Spans",
       "errors": "Errors"
-    }
+    },
+    "firstFailure": "First error"
   },
   "telemetry": {
     "refresh": "Auto-refresh",

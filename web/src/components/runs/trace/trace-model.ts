@@ -180,3 +180,10 @@ export function formatMs(ms: number): string {
   if (ms < 1000) return `${Math.round(ms)} ms`
   return `${(ms / 1000).toFixed(ms < 10_000 ? 2 : 1)} s`
 }
+
+export function firstFailure(spans: readonly TraceSpan[]) {
+  let first: TraceSpan | undefined
+  for (const span of spans)
+    if (span.failed && (!first || Date.parse(span.start) < Date.parse(first.start))) first = span
+  return first
+}

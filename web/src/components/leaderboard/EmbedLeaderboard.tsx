@@ -13,6 +13,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { z } from 'zod'
 import { getAppTheme } from '@/styles/theme'
+import { boardState } from './board-state'
 
 // The rating for an <iframe> elsewhere (stroppy.io): no chrome, the host
 // picks the theme, the package line and how many rows; every row and the
@@ -107,7 +108,8 @@ function Rows({ search, onReady }: { search: EmbedSearch; onReady: () => void })
     }),
     enabled: !off && !!name,
   })
-  const settled = !off && !rated.isPending && !rating.isPending
+  const state = boardState(rated.status, Boolean(name), rating.status)
+  const settled = state !== 'loading'
   useEffect(() => {
     if (settled) onReady()
   }, [settled, onReady])
@@ -119,10 +121,8 @@ function Rows({ search, onReady }: { search: EmbedSearch; onReady: () => void })
   if (search.period !== '30d') full.searchParams.set('period', search.period)
 
   if (off) return <EmptyState variant="not-found" message={t('landing.rating.off')} />
-  if (rated.isError)
-    return <EmptyState variant="not-found" message={t('landing.rating.unavailable')} />
-  if (rating.isPending) return <LoadingPlaceholder text={t('common.misc.loading')} />
-  if (rating.isError)
+  if (state === 'loading') return <LoadingPlaceholder text={t('common.misc.loading')} />
+  if (state === 'error')
     return <EmptyState variant="not-found" message={t('landing.rating.unavailable')} />
   if (rows.length === 0)
     return <EmptyState variant="not-found" message={t('landing.rating.noEntries')} />

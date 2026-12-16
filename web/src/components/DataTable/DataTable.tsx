@@ -1,4 +1,5 @@
 import { ErrorState } from '@app/ErrorState'
+import { SkeletonLine } from '@components/Skeleton'
 import { css, cx } from '@emotion/css'
 import type { GrafanaTheme2 } from '@grafana/data'
 import { Button, Checkbox, EmptyState, Icon, Text, useStyles2 } from '@grafana/ui'
@@ -209,17 +210,7 @@ const getStyles = (theme: GrafanaTheme2) => ({
   // Empty / error block under the header, centred on the visible area (not the full table width).
   state: css({ padding: theme.spacing(4, 2), whiteSpace: 'normal' }),
   stateIcon: css({ color: theme.colors.text.disabled }),
-  skeleton: css({
-    height: 10,
-    borderRadius: theme.shape.radius.default,
-    background: `linear-gradient(90deg, ${theme.colors.background.secondary} 25%, ${theme.colors.action.hover} 50%, ${theme.colors.background.secondary} 75%)`,
-    backgroundSize: '200% 100%',
-    animation: 'dt-shimmer 1.5s ease-in-out infinite',
-    '@keyframes dt-shimmer': {
-      from: { backgroundPosition: '200% 0' },
-      to: { backgroundPosition: '-200% 0' },
-    },
-  }),
+  pushRight: css({ marginLeft: 'auto' }),
   bulk: css({
     display: 'flex',
     alignItems: 'center',
@@ -428,12 +419,9 @@ export function DataTable<T extends RowData>(props: DataTableProps<T>) {
         {selectable && <td className={cx(styles.td, styles.pad[density], styles.checkCell)} />}
         {columns.map((c, i) => (
           <td key={c.id ?? i} className={cx(styles.td, styles.pad[density])}>
-            <div
-              className={styles.skeleton}
-              style={{
-                width: `${55 + ((r * 7 + i * 13) % 40)}%`,
-                marginLeft: c.align === 'right' ? 'auto' : undefined,
-              }}
+            <SkeletonLine
+              width={`${55 + ((r * 7 + i * 13) % 40)}%`}
+              className={c.align === 'right' ? styles.pushRight : undefined}
             />
           </td>
         ))}
@@ -493,8 +481,11 @@ export function DataTable<T extends RowData>(props: DataTableProps<T>) {
               style={virtual ? { height: rowHeight } : undefined}
               tabIndex={clickable ? 0 : undefined}
               onClick={(e) => {
-                if ((e.target as HTMLElement).closest('a,button,input,label,[data-no-row-click]'))
-                  return
+                const target = e.target
+                // A click in a cell's portalled menu or popover bubbles here through
+                // React, not through the row's DOM: it is not a click on the row.
+                if (!(target instanceof Element) || !e.currentTarget.contains(target)) return
+                if (target.closest('a,button,input,label,[data-no-row-click]')) return
                 if (clickable) open(row.original, e)
               }}
               onKeyDown={(e) => {

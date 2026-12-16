@@ -19,6 +19,7 @@ import { StatusBadge } from '@components/StatusBadge'
 import { css } from '@emotion/css'
 import type { GrafanaTheme2 } from '@grafana/data'
 import { Button, ConfirmModal, Stack, useStyles2 } from '@grafana/ui'
+import { useStableCallback } from '@hooks/useStableCallback'
 import { useTenant } from '@hooks/useTenant'
 import {
   keepPreviousData,
@@ -147,7 +148,7 @@ export function SharesPage({
   })
   const manage = can('share')
 
-  const rowActions = (s: Share): RowAction[] => {
+  const rowActions = useStableCallback((s: Share): RowAction[] => {
     const st = shareState(s)
     const alive = st === 'active'
     const noPerm = t('runs.actions.noPermission')
@@ -213,9 +214,8 @@ export function SharesPage({
         onClick: () => setDialog({ kind: 'delete', share: s }),
       },
     ]
-  }
+  })
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: rowActions is a per-render closure; search/rows drive the recompute
   const columns = useMemo<DataTableColumn<Share>[]>(
     () => [
       {
@@ -378,7 +378,7 @@ export function SharesPage({
         actions: rowActions,
       }),
     ],
-    [t, styles, slug, manage, rebuild, search, onSearchChange, loaded]
+    [t, styles, slug, search, onSearchChange, loaded, rowActions]
   )
   const prefs = useTablePrefs('shares', columns)
 

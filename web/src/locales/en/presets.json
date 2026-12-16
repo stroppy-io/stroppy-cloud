@@ -32,10 +32,13 @@
     "inputsHint": "What the test is given at each launch.",
     "pickTestFirst": "Choose the test first: its form follows.",
     "profile": "Provider profile",
-    "profileHint": "Where the stand is created and which cloud account pays for it.",
+    "profileHint": "The cloud account that pays for this run.",
     "profileRequired": "Choose a provider profile.",
-    "binding": "Where it runs",
-    "bindingHint": "A role left out is created by the provider for the run."
+    "binding": "Your stands",
+    "bindingHint": "A role left out is created by the provider for the run.",
+    "identity": "Name and description",
+    "where": "Where it runs",
+    "boundStands": "your stands: {{count}}"
   },
   "test": {
     "package": "Package",
@@ -66,10 +69,14 @@
   },
   "check": {
     "title": "Launch check",
-    "expected": "About {{duration}} long.",
-    "topology": "Stand",
-    "bound": "{{count}} × {{size}}, {{created}} of them created",
-    "quotas": "Quotas of the cloud account: used / limit"
+    "quotas": "Quotas of the cloud account: used / limit",
+    "draft": "Unsaved settings",
+    "general": "Cloud account",
+    "ready": "Can be started now",
+    "duration": "Expected time",
+    "created": "new machines: {{count}} · {{size}}",
+    "borrowed": "your machines: {{count}}",
+    "mixed": "new machines: {{created}} · {{size}}, yours: {{borrowed}}"
   },
   "export": {
     "yaml": "Export YAML",
@@ -86,6 +93,9 @@
     "hint": "Paste a preset document or drop its file. The provider profile is found by its name; a secret input is never in a document — give it in the form that follows.",
     "parseError": "The document does not read as a preset: {{detail}}",
     "failed": "The preset was not imported",
-    "done": "Imported as {{name}}"
-  }
+    "done": "Imported as {{name}}",
+    "empty": "Paste a document or drop a file."
+  },
+  "once": "Run without saving",
+  "saveAs": "Save as preset"
 }

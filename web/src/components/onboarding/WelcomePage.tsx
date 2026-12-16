@@ -98,23 +98,19 @@ export function WelcomePage() {
             <Stack direction="column" gap={1}>
               {me.tenants.map((m) => (
                 <Stack key={m.tenant.id} alignItems="center" gap={1}>
-                  <Text>{m.tenant.name}</Text>
+                  <Button
+                    icon="arrow-right"
+                    variant={me.tenants.length === 1 ? 'primary' : 'secondary'}
+                    onClick={() =>
+                      void done(() => navigate({ to: '/t/$slug', params: { slug: m.tenant.slug } }))
+                    }
+                  >
+                    {t('onboarding.welcome.goTenant', { tenant: m.tenant.name })}
+                  </Button>
                   <Badge text={t(`common.role.${m.role}`)} color="blue" />
                 </Stack>
               ))}
             </Stack>
-            <div>
-              <Button
-                icon="arrow-right"
-                onClick={() =>
-                  void done(() =>
-                    navigate({ to: '/t/$slug', params: { slug: tenant.tenant.slug } })
-                  )
-                }
-              >
-                {t('onboarding.welcome.goTenant', { tenant: tenant.tenant.name })}
-              </Button>
-            </div>
           </Stack>
         ) : (
           <Stack direction="column" gap={2}>

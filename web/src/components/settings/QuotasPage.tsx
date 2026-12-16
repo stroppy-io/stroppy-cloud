@@ -1,5 +1,6 @@
 import { settingsMutations, settingsQueries } from '@api/queries/settings'
 import type { ProviderProfile, QuotaReport } from '@api/types'
+import { AppLink } from '@app/AppLink'
 import { ErrorState } from '@app/ErrorState'
 import { SectionTitle } from '@app/PageHeader'
 import { toast } from '@app/Toaster'
@@ -108,6 +109,9 @@ function ProviderQuotas({
       <SectionTitle
         right={
           <Stack gap={1} alignItems="center">
+            <AppLink to="/t/$slug/settings/providers" params={{ slug }} hash={p.id}>
+              {t('settings.tabs.providers')}
+            </AppLink>
             {report?.observed_at && (
               <Text color="secondary" variant="bodySmall">
                 {t('settings.quotas.observed')} <RelativeTime value={report.observed_at} />
@@ -179,14 +183,14 @@ function ProviderQuotas({
                   </span>
                   <span className={styles.pct}>
                     <Text color={pct >= 95 ? 'error' : pct >= 80 ? 'warning' : 'secondary'}>
-                      {formatPercent(pct, 0)}
+                      {q.limit > 0 ? formatPercent(pct, 0) : '—'}
                     </Text>
                   </span>
                 </div>
                 <div
                   className={cx(styles.bar, tone)}
                   role="progressbar"
-                  aria-valuenow={Math.round(pct)}
+                  aria-valuenow={q.limit > 0 ? Math.min(100, Math.round(pct)) : undefined}
                   aria-valuemin={0}
                   aria-valuemax={100}
                   aria-label={quotaTitle(q)}

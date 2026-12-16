@@ -34,6 +34,7 @@ import { isTerminal, keepActionBlocker, runStageProgress } from '@helpers/run-st
 import { parseTestAddress } from '@helpers/test-address'
 import { useNow } from '@hooks/useNow'
 import { usePackRows } from '@hooks/usePackRows'
+import { useStableCallback } from '@hooks/useStableCallback'
 import { useTenant } from '@hooks/useTenant'
 import { useTopic } from '@hooks/useTopic'
 import {
@@ -205,7 +206,9 @@ export function RunListPage({
       ),
     [packRows, slug]
   )
-  const facet = (field: string) => facets.data?.data.find((f) => f.field === field)?.values ?? []
+  const facet = useStableCallback(
+    (field: string) => facets.data?.data.find((f) => f.field === field)?.values ?? []
+  )
   const runningCount = facet('status').find((v) => v.value === 'running')?.count ?? 0
   const authorName = (id: string) =>
     facet('author').find((v) => v.value === id)?.label ??
@@ -246,7 +249,7 @@ export function RunListPage({
     }
   }
 
-  const rowActions = (r: Run): RowAction[] => {
+  const rowActions = useStableCallback((r: Run): RowAction[] => {
     const terminal = isTerminal(r.status)
     const active = r.status === 'running' || r.status === 'pending' || r.status === 'cancelling'
     const canCancel = can('cancel-any-run', r.author.id)
@@ -382,14 +385,13 @@ export function RunListPage({
         onClick: () => setDialog({ kind: 'delete', run: r }),
       },
     ]
-  }
+  })
 
   // Running rows count their workload progress from the server's anchors: one tick for the page.
   const now = useNow(
     1000,
     rows.some((r) => r.status === 'running' || r.status === 'cancelling')
   )
-  // biome-ignore lint/correctness/useExhaustiveDependencies: facet/rowActions are per-render closures; facets.data + search + now drive the recompute
   const columns = useMemo<DataTableColumn<Run>[]>(
     () => [
       col.status<Run>({
@@ -527,7 +529,7 @@ export function RunListPage({
       }),
       col.actions<Run>({ title: (r) => r.name, actions: rowActions }),
     ],
-    [t, slug, styles, search, onSearchChange, facets.data, now, packColumns]
+    [t, slug, styles, search, onSearchChange, now, packColumns, rowActions, facet]
   )
   const prefs = useTablePrefs('runs', columns)
 
@@ -628,9 +630,9 @@ export function RunListPage({
         actions={
           <Button
             icon="plus"
-            onClick={() => void navigate({ to: '/t/$slug/presets', params: { slug } })}
+            onClick={() => void navigate({ to: '/t/$slug/launch', params: { slug } })}
           >
-            {t('runs.new')}
+            {t('nav.launch')}
           </Button>
         }
       />
@@ -639,6 +641,19 @@ export function RunListPage({
         onSearch={(v) => onSearchChange({ q: v || undefined })}
         searchPlaceholder={t('runs.search')}
         toggles={[
+          {
+            key: 'active',
+            label: t('nav.active'),
+            value: search.status?.join(',') === 'pending,running,cancelling',
+            onChange: (v) =>
+              onSearchChange({ status: v ? ['pending', 'running', 'cancelling'] : undefined }),
+          },
+          {
+            key: 'failed',
+            label: t('common.status.failed'),
+            value: search.status?.join(',') === 'failed',
+            onChange: (v) => onSearchChange({ status: v ? ['failed'] : undefined }),
+          },
           {
             key: 'fav',
             label: t('runs.filters.favorites'),
@@ -691,15 +706,8 @@ export function RunListPage({
         onClearFilters={clearAll}
         empty={{
           message: t('runs.empty.title'),
+          // «Run a test» stands in the header of the page.
           hint: t('onboarding.empty.runs'),
-          button: (
-            <Button
-              icon="vial"
-              onClick={() => void navigate({ to: '/t/$slug/presets', params: { slug } })}
-            >
-              {t('runs.empty.cta')}
-            </Button>
-          ),
         }}
         footer={
           list.hasNextPage ? (

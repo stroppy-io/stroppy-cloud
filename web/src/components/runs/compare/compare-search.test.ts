@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { compareSearchSchema } from './compare-search'
+import { changedMetric, compareSearchSchema } from './compare-search'
 
 describe('the address of a comparison', () => {
   it.each([
@@ -19,4 +19,16 @@ describe('the address of a comparison', () => {
     })
     expect(compareSearchSchema.parse({ runs: 'a', deadband: 90 }).deadband).toBeUndefined()
   })
+})
+
+it('filters unchanged rows but keeps missing measurements and real differences', () => {
+  expect(compareSearchSchema.parse({ changes: true }).changes).toBe(true)
+  expect(
+    changedMetric([
+      { present: true, verdict: 'baseline' },
+      { present: true, verdict: 'same' },
+    ])
+  ).toBe(false)
+  expect(changedMetric([{ present: false }])).toBe(true)
+  expect(changedMetric([{ present: true, verdict: 'worse' }])).toBe(true)
 })

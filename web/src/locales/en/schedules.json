@@ -25,7 +25,7 @@
   },
   "empty": {
     "title": "No schedules yet",
-    "hint": "A schedule launches a test or a suite on cron by itself, every night for example. The server keeps time, so you don't need the console open.",
+    "hint": "Choose a preset or matrix and when to run it.",
     "cta": "Create a schedule"
   },
   "paused": "Paused",
@@ -89,8 +89,8 @@
     "timezoneLocal": "Your timezone",
     "enabled": "Enabled",
     "enabledHint": "Pausing keeps the settings, and you can turn the schedule back on at any time.",
-    "overrides": "Launch overrides",
-    "overridesHint": "An empty field keeps the target settings.",
+    "overrides": "Other launch settings",
+    "overridesHint": "An empty field keeps the setting of the preset or matrix.",
     "provider": "Provider profile",
     "providerPlaceholder": "Inherit from target",
     "sizesToggle": "Override sizes per role",
@@ -105,6 +105,10 @@
       "cron": "5 fields: minute hour day month weekday. E.g. 0 2 * * *",
       "timezone": "Pick a timezone from the list",
       "keep": "Use a duration like 30m or 2h"
+    },
+    "sections": {
+      "what": "What runs",
+      "when": "When"
     }
   },
   "preview": {

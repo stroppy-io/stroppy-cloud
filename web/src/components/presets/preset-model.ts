@@ -106,3 +106,9 @@ export function renameEntry<T>(
   for (const [name, entry] of entries) out[name === from ? to : name] = entry
   return out
 }
+
+export function validationInput(preset: PresetWrite | undefined) {
+  if (!preset) return undefined
+  const { test, inputs, bind, provider_profile_id } = preset
+  return { test, inputs, bind, provider_profile_id }
+}

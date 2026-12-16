@@ -1,6 +1,7 @@
 import { css, cx } from '@emotion/css'
 import type { GrafanaTheme2 } from '@grafana/data'
 import { useStyles2 } from '@grafana/ui'
+import { useEffect, useRef } from 'react'
 
 // The six-digit code from the mail, as one large field: digits only, pasted
 // codes are cleaned, and the form is submitted by itself once all six are in.
@@ -49,12 +50,16 @@ export function CodeInput({
   autoFocus?: boolean
 }) {
   const styles = useStyles2(getStyles)
+  // The code is the only thing on its screen: the cursor waits in it.
+  const ref = useRef<HTMLInputElement>(null)
+  useEffect(() => {
+    if (autoFocus) ref.current?.focus()
+  }, [autoFocus])
   return (
     <input
+      ref={ref}
       id={id}
       className={cx(styles.input, invalid && styles.invalid)}
-      // biome-ignore lint/a11y/noAutofocus: the code is the only thing on the screen
-      autoFocus={autoFocus}
       inputMode="numeric"
       autoComplete="one-time-code"
       maxLength={CODE_LENGTH}

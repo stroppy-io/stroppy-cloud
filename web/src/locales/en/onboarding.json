@@ -16,85 +16,13 @@
     "skip": "Skip"
   },
   "concepts": {
-    "database": {
-      "title": "Database",
-      "body": "What you're testing: the DBMS, its version and how the nodes connect.",
-      "more": "The database you want to test: PostgreSQL, MySQL, YDB, CockroachDB and more, its version, topology (one node, replicas, a Patroni or Galera cluster) and settings. Describe it once and drop it into any test after that.",
-      "where": "Console → Library → Databases",
-      "sample": "PostgreSQL 17 · Patroni, 3 nodes",
-      "facts": [
-        {
-          "label": "Engines",
-          "items": [
-            "PostgreSQL 15–18",
-            "MySQL 8.0 / 8.4",
-            "MariaDB 10.11–11.8",
-            "YDB",
-            "CockroachDB",
-            "OrioleDB",
-            "Picodata",
-            "Greenplum, Greengage, WarehousePG, OpenGPDB, Cloudberry",
-            "your own database by address"
-          ]
-        },
-        {
-          "label": "Topologies",
-          "items": [
-            "single node",
-            "replicas",
-            "Patroni + etcd",
-            "semi-sync",
-            "Group Replication",
-            "Galera"
-          ]
-        },
-        {
-          "label": "Not yet",
-          "items": ["MaxScale"]
-        }
-      ]
-    },
-    "workload": {
-      "title": "Workload",
-      "body": "How you load it: the scenario, the number of users and how long.",
-      "more": "A load scenario, for example “load the TPC-C data, then run 64 virtual users for 10 minutes”. A workload isn't tied to a database, so you can run the same one on PostgreSQL and on MySQL and compare them fairly.",
-      "where": "Console → Library → Workloads",
-      "sample": "TPC-C · 64 VU · 10 min",
-      "facts": [
-        {
-          "label": "Scenarios",
-          "items": ["TPC-C", "TPC-B", "TPC-H", "TPC-DS", "YCSB", "simple"]
-        },
-        {
-          "label": "Segments",
-          "items": ["data load", "warmup", "load"]
-        },
-        {
-          "label": "Parameters",
-          "items": ["VUs", "duration", "warmup", "stroppy script"]
-        }
-      ]
-    },
     "test": {
       "title": "Test",
-      "body": "What you launch: a database, a workload and machine sizes.",
-      "more": "A test ties a database to a workload and says which machines to run them on: how much CPU and memory the database nodes and the runner get. Before you launch, Stroppy Cloud checks the machines are big enough and suggests sizes if they aren't.",
-      "where": "Console → Tests",
-      "sample": "db S ×3 · runner S",
-      "facts": [
-        {
-          "label": "Roles",
-          "items": ["db", "replica", "proxy", "runner"]
-        },
-        {
-          "label": "Sizes",
-          "items": ["XS", "S", "M", "L", "XL"]
-        },
-        {
-          "label": "Before launch",
-          "items": ["hardware checked against roles", "suggested sizes"]
-        }
-      ]
+      "body": "A workload, its machines and the results it records.",
+      "more": "Choose the test, set its parameters and check the stand. You can run it once without saving.",
+      "where": "Run a test",
+      "sample": "TPC-C · PostgreSQL 17",
+      "facts": []
     },
     "run": {
       "title": "Run",
@@ -140,93 +68,62 @@
         }
       ]
     },
-    "suite": {
-      "title": "Suite",
-      "body": "Several variants of a test at once, to compare them.",
-      "more": "A suite is for questions like “which is faster”: PostgreSQL 16 or 17, S machines or M. You list the variants, the suite runs them all and puts the results in one table.",
-      "where": "Console → Suites",
-      "sample": "3 versions × 2 sizes = 6 runs",
-      "facts": [
-        {
-          "label": "Matrix axes",
-          "items": ["tests", "sizes", "versions", "parameters"]
-        },
-        {
-          "label": "Outcome",
-          "items": ["one comparison table"]
-        }
-      ]
-    },
     "schedule": {
       "title": "Schedule",
-      "body": "Launches a test on its own, on cron.",
-      "more": "Every night at 03:00, say. That way you notice a new version or new database settings got slower before production does; each of those runs leaves an ordinary report.",
-      "where": "Console → Schedules",
-      "sample": "nightly at 03:00",
-      "facts": [
-        {
-          "label": "Launches",
-          "items": ["a test", "a suite"]
-        },
-        {
-          "label": "For",
-          "items": ["regressions", "history on a chart"]
-        }
-      ]
+      "body": "Run a preset or matrix at set times.",
+      "more": "Choose a target, a time zone and a frequency. The server runs it even when the console is closed.",
+      "where": "Launch / Schedules",
+      "sample": "Daily at 03:00",
+      "facts": []
     },
     "provider": {
       "title": "Provider",
-      "body": "Your cloud account, where the machines come up.",
-      "more": "A key to your Yandex Cloud account (AWS soon). Stroppy Cloud creates machines there for the length of a run and removes them afterwards; the cloud bills you for them directly.",
-      "where": "Console → Settings → Providers",
-      "sample": "Yandex Cloud · ru-central1",
-      "facts": [
-        {
-          "label": "Clouds",
-          "items": ["Yandex Cloud", "AWS. Soon"]
-        },
-        {
-          "label": "Access",
-          "items": ["service account key", "checked before saving"]
-        },
-        {
-          "label": "Billing",
-          "items": ["straight to your cloud"]
-        }
-      ]
+      "body": "The cloud account that supplies machines.",
+      "more": "Choose a verified profile and check the quotas before starting. The provider bills the account for resources.",
+      "where": "Resources / Providers",
+      "sample": "Yandex Cloud",
+      "facts": []
     },
     "tenant": {
       "title": "Tenant",
       "body": "Your team's space; everything else lives in it.",
-      "more": "A tenant groups people and their work: members with roles, cloud keys, the library of databases and workloads, runs and limits. Different teams work in different tenants and can't see each other.",
+      "more": "Members share presets, matrices, runs and cloud profiles within a tenant.",
       "where": "Console → Tenant settings"
     },
-    "hint": "Hover a block to read what it is for."
+    "hint": "Hover a block to read what it is for.",
+    "pack": {
+      "title": "Package",
+      "body": "Versioned files that define tests.",
+      "more": "Open a release to see its tests and settings. Open the code to inspect how the package works.",
+      "where": "Resources / Packages",
+      "sample": "Example: stroppy/postgres-tpcc",
+      "facts": []
+    },
+    "preset": {
+      "title": "Preset",
+      "body": "A test with saved inputs and placement.",
+      "more": "Choose a fixed release to reproduce the setup, or follow stable releases on a major line.",
+      "where": "Launch / Presets",
+      "sample": "10 warehouses · 8 users",
+      "facts": []
+    },
+    "matrix": {
+      "title": "Matrix",
+      "body": "Run several presets together or vary a parameter.",
+      "more": "Each combination creates a separate request. Check the combinations before starting.",
+      "where": "Launch / Matrices",
+      "sample": "2 presets × 3 sizes",
+      "facts": []
+    }
   },
   "tour": {
     "progress": "{{current}} of {{total}}",
     "next": "Next",
     "prev": "Back",
     "done": "Done",
-    "tests": {
-      "title": "Tests",
-      "body": "This is where benchmarks start: each test already knows which database, which workload and which machines to use."
-    },
     "runs": {
       "title": "Runs",
       "body": "Every run of every test. While a run is going you see its logs and metrics here, and once it's done the report is here too."
-    },
-    "databases": {
-      "title": "Databases",
-      "body": "The DBMS setups you're testing. Tests take their database from here."
-    },
-    "workloads": {
-      "title": "Workloads",
-      "body": "Load scenarios: what to do to the database and for how long."
-    },
-    "suites": {
-      "title": "Suites",
-      "body": "Sets of variants of one test, compared with one button."
     },
     "examples": {
       "title": "Examples",
@@ -238,7 +135,7 @@
     },
     "search": {
       "title": "Search",
-      "body": "Finds runs, tests and databases by name; press / to open it."
+      "body": "Press / to find runs, presets, matrices or packages."
     },
     "tenant": {
       "title": "Tenant",
@@ -247,6 +144,30 @@
     "userMenu": {
       "title": "Your menu",
       "body": "Profile, theme and language. You can replay this tour from here too."
+    },
+    "packs": {
+      "title": "Package",
+      "body": "Versioned files that define tests."
+    },
+    "presets": {
+      "title": "Preset",
+      "body": "A test with saved inputs and placement."
+    },
+    "matrices": {
+      "title": "Matrix",
+      "body": "Run several presets together or vary a parameter."
+    },
+    "schedules": {
+      "title": "Schedule",
+      "body": "Run a preset or matrix at set times."
+    },
+    "providers": {
+      "title": "Provider",
+      "body": "The cloud account that supplies machines."
+    },
+    "queries": {
+      "title": "Queries",
+      "body": "Group recorded results by test parameters or hardware."
     }
   },
   "menu": {
@@ -254,11 +175,11 @@
     "concepts": "How Stroppy works"
   },
   "empty": {
-    "runs": "Runs show up here once you launch a test or a suite. Each one brings up a stand in your cloud, drives the load and leaves a report.",
+    "runs": "Choose a test or a preset to start your first run.",
     "tests": "A preset saves a package test and its inputs. Pick an example to start with values already filled in.",
     "databases": "This is where you keep the databases you test: engine, version, topology and configs. You can also define a database right inside a test, but keeping it here lets several tests share it.",
     "workloads": "A workload says what to do to the database, for example load the TPC-C data and run queries for 10 minutes. The same workload runs on different databases.",
     "suites": "A suite runs several variants of a test at once, say three PostgreSQL versions on two machine sizes, and puts the results in one table.",
-    "schedules": "A schedule launches a test or a suite on cron by itself, every night for example, so you catch a slowdown before your users do."
+    "schedules": "Choose a target, a time zone and a frequency. The server runs it even when the console is closed."
   }
 }

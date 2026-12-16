@@ -140,9 +140,11 @@ export function PublishDialog({ controller, onClose, onPublished }: PublishDialo
       ? t('packs.ide.publish.nothing')
       : !validVersion
         ? t('packs.ide.publish.invalidVersion')
-        : checks.state === 'done' && checks.errors > 0
-          ? t('packs.ide.publish.fixFirst')
-          : undefined
+        : checks.state === 'running'
+          ? t('packs.ide.publish.checking')
+          : checks.state === 'done' && checks.errors > 0
+            ? t('packs.ide.publish.fixFirst')
+            : undefined
 
   const handlePublish = async (): Promise<void> => {
     setPublishing(true)
@@ -271,16 +273,17 @@ export function PublishDialog({ controller, onClose, onPublished }: PublishDialo
           )}
         </div>
         <span className={chrome.grow} />
-        <Button variant="secondary" onClick={onClose}>
+        <Button variant="secondary" fill="outline" onClick={onClose}>
           {t('common.actions.cancel')}
         </Button>
         <Button
           variant="primary"
           disabled={blocked}
           tooltip={reason}
+          icon={publishing ? 'spinner' : 'upload'}
           onClick={() => void handlePublish()}
         >
-          {publishing ? <Spinner size="sm" /> : t('packs.ide.publish.action')}
+          {t('packs.ide.publish.action')}
         </Button>
       </div>
     </Modal>

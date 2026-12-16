@@ -90,10 +90,10 @@ export function VerifyPage({ flowId }: { flowId?: string }) {
   // A fresh code can be asked for once a minute.
   const cooldown = useCooldown(60)
   // A code already sent (from registration) starts the wait too.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: once, when the flow says it was sent
+  const startCooldown = cooldown.start
   useEffect(() => {
-    if (sent) cooldown.start()
-  }, [sent])
+    if (sent) startCooldown()
+  }, [sent, startCooldown])
   const resend = async () => {
     if (!flow || !email) return
     setResending(true)

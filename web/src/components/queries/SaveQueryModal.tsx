@@ -4,7 +4,8 @@ import {
   tenantQueryMutations,
 } from '@api/queries/tenant-queries'
 import { toast } from '@app/Toaster'
-import { Button, Field, Input, Modal, Stack } from '@grafana/ui'
+import { FormActions } from '@components/FormActions'
+import { Field, Input, Modal, Stack } from '@grafana/ui'
 import { applyServerErrors, firstError, REWARD_EARLY } from '@helpers/form'
 import { useForm } from '@tanstack/react-form'
 import { useTranslation } from 'react-i18next'
@@ -61,7 +62,7 @@ export function SaveQueryModal({
           void form.handleSubmit()
         }}
       >
-        <Stack direction="column" gap={2}>
+        <Stack direction="column" gap={0}>
           <form.Field name="name">
             {(field) => (
               <Field
@@ -98,14 +99,17 @@ export function SaveQueryModal({
               </Field>
             )}
           </form.Field>
-          <Modal.ButtonRow>
-            <Button variant="secondary" onClick={onClose}>
-              {t('common.actions.cancel')}
-            </Button>
-            <Button type="submit" icon="save">
-              {t('common.actions.save')}
-            </Button>
-          </Modal.ButtonRow>
+          <form.Subscribe selector={(s) => [s.isSubmitting, s.errorMap.onServer] as const}>
+            {([pending, error]) => (
+              <FormActions
+                end
+                label={t('common.actions.save')}
+                pending={pending}
+                error={error}
+                onCancel={onClose}
+              />
+            )}
+          </form.Subscribe>
         </Stack>
       </form>
     </Modal>

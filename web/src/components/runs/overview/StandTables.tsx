@@ -2,7 +2,9 @@ import type { RunOverview } from '@api/types'
 import { col } from '@components/DataTable/columns'
 import { DataTable, type DataTableColumn } from '@components/DataTable/DataTable'
 import type { RowAction } from '@components/DataTable/RowActionsMenu'
+import type { TelemetrySearch } from '@components/runs/detail/telemetry-search'
 import { useCopy } from '@hooks/useCopy'
+import { useNavigate } from '@tanstack/react-router'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -114,11 +116,48 @@ export function ComponentsTable({ components }: { components: Component[] }) {
   )
 }
 
-export function MachinesTable({ machines }: { machines: Machine[] }) {
+export function MachinesTable({
+  machines,
+  slug,
+  id,
+  window,
+  live,
+}: {
+  machines: Machine[]
+  slug: string
+  id: string
+  window: TelemetrySearch
+  // Whether the run still goes: an agent's presence and heartbeat say
+  // nothing once it is over.
+  live: boolean
+}) {
+  const navigate = useNavigate()
   const { t } = useTranslation()
   const copy = useCopy()
   const columns = useMemo<DataTableColumn<Machine>[]>(() => {
     const actions = (m: Machine): RowAction[] => [
+      {
+        key: 'logs',
+        icon: 'file-alt',
+        label: t('runs.tabs.logs'),
+        onClick: () =>
+          void navigate({
+            to: '/t/$slug/runs/$id/logs',
+            params: { slug, id },
+            search: { ...window, machine: [m.name] },
+          }),
+      },
+      {
+        key: 'metrics',
+        icon: 'chart-line',
+        label: t('runs.tabs.metrics'),
+        onClick: () =>
+          void navigate({
+            to: '/t/$slug/runs/$id/metrics',
+            params: { slug, id },
+            search: { ...window, xmachine: [m.name] },
+          }),
+      },
       {
         key: 'copyAddress',
         label: t('runs.overview.stand.copyAddress'),
@@ -166,11 +205,15 @@ export function MachinesTable({ machines }: { machines: Machine[] }) {
           subtitle: [m.role, m.size].filter(Boolean).join(' · '),
         }),
       }),
-      col.statusText<Machine>({
-        id: 'presence',
-        header: t('runs.overview.machines.presence'),
-        status: (m) => m.presence,
-      }),
+      ...(live
+        ? [
+            col.statusText<Machine>({
+              id: 'presence',
+              header: t('runs.overview.machines.presence'),
+              status: (m) => m.presence,
+            }),
+          ]
+        : []),
       col.stack<Machine>({
         id: 'address',
         header: t('runs.overview.machines.address'),
@@ -187,12 +230,16 @@ export function MachinesTable({ machines }: { machines: Machine[] }) {
           }
         },
       }),
-      col.time<Machine>({
-        id: 'heartbeat',
-        header: t('runs.overview.machines.heartbeat'),
-        width: 150,
-        value: (m) => m.last_heartbeat_at,
-      }),
+      ...(live
+        ? [
+            col.time<Machine>({
+              id: 'heartbeat',
+              header: t('runs.overview.machines.heartbeat'),
+              width: 150,
+              value: (m) => m.last_heartbeat_at,
+            }),
+          ]
+        : []),
       col.text<Machine>({
         id: 'resource',
         header: t('runs.overview.machines.resource'),
@@ -201,7 +248,7 @@ export function MachinesTable({ machines }: { machines: Machine[] }) {
       }),
       col.actions<Machine>({ title: (m) => m.name, actions }),
     ]
-  }, [t, copy])
+  }, [t, copy, navigate, slug, id, window, live])
   return (
     <DataTable<Machine>
       columns={columns}

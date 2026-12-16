@@ -4,6 +4,7 @@ import {
   buildTrace,
   buildTraces,
   filterTraces,
+  firstFailure,
   formatMs,
   phaseBands,
   spanSearch,
@@ -185,4 +186,12 @@ describe('buildTrace with the wire shape', () => {
       ['b', 1],
     ])
   })
+})
+
+it('finds the first failure by time, not tree order', () => {
+  const parent = span('root', undefined, 0, 50)
+  const late = span('late', 'root', 20, 5, { failed: true })
+  const early = span('early', 'root', 10, 4, { failed: true })
+  expect(firstFailure([late, parent, early])?.span_id).toBe('early')
+  expect(firstFailure([parent])).toBeUndefined()
 })

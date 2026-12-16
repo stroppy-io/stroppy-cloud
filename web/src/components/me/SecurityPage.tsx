@@ -149,7 +149,7 @@ export function SecurityPage({ flowId }: { flowId?: string }) {
                 void form.handleSubmit()
               }}
             >
-              <Stack direction="column" gap={1}>
+              <Stack direction="column" gap={0}>
                 {flowId && flowMessages(flow)[0] && (
                   <Alert severity="info" title={t('me.security.recovered')} />
                 )}

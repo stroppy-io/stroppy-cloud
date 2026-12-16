@@ -16,7 +16,7 @@
     "avatarUrl": "Image URL",
     "avatarUrlLabel": "Image URL (https)",
     "preferences": "Preferences",
-    "themeHint": "Applies right away and saves to your profile, so other browsers match.",
+    "themeHint": "Preview the theme here. Save to apply it to your profile.",
     "timezoneHint": "Schedules and exact times are shown in this zone.",
     "defaultTenant": "Default tenant",
     "defaultTenantHint": "Which tenant the home page opens. If empty, the first one you're a member of.",

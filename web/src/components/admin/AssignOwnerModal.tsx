@@ -1,10 +1,13 @@
 import { type AdminTenant, adminMutations, adminQueries } from '@api/queries/admin'
 import { toast } from '@app/Toaster'
-import { Alert, Button, Combobox, Field, Modal, Stack, Text } from '@grafana/ui'
-import { serverErrors } from '@helpers/form'
-import { useInfiniteQuery, useMutation } from '@tanstack/react-query'
-import { useState } from 'react'
+import { FormActions } from '@components/FormActions'
+import { Alert, Box, Combobox, Field, Modal, Text } from '@grafana/ui'
+import { applyServerErrors, firstError, REWARD_EARLY } from '@helpers/form'
+import { useForm } from '@tanstack/react-form'
+import { useInfiniteQuery } from '@tanstack/react-query'
+import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
+import { z } from 'zod'
 
 export function AssignOwnerModal({
   tenant: tn,
@@ -17,17 +20,22 @@ export function AssignOwnerModal({
 }) {
   const { t } = useTranslation()
   const users = useInfiniteQuery(adminQueries.users())
-  const [userId, setUserId] = useState<string | null>(null)
-  const [error, setError] = useState<string>()
-  const assign = useMutation({
-    mutationFn: (id: string) => adminMutations.assignOwner(tn.slug, id),
-    onSuccess: async (next) => {
-      toast.success(t('admin.tenants.ownerAssigned', { name: next.owner.display_name ?? '' }))
-      await onSaved()
-    },
-    onError: (e) => {
-      const s = serverErrors(e, t('common.errors.generic'))
-      setError(s.fields.user_id ?? s.form)
+  const schema = useMemo(
+    () => z.object({ user_id: z.string().min(1, t('admin.tenants.pickUserRequired')) }),
+    [t]
+  )
+  const form = useForm({
+    defaultValues: { user_id: '' },
+    validators: { onDynamic: schema },
+    ...REWARD_EARLY,
+    onSubmit: async ({ value, formApi }) => {
+      try {
+        const next = await adminMutations.assignOwner(tn.slug, value.user_id)
+        toast.success(t('admin.tenants.ownerAssigned', { name: next.owner.display_name ?? '' }))
+        await onSaved()
+      } catch (e) {
+        applyServerErrors(formApi, e, t('common.errors.generic'))
+      }
     },
   })
   const options =
@@ -40,43 +48,60 @@ export function AssignOwnerModal({
       })) ?? []
   return (
     <Modal isOpen title={t('admin.tenants.assignOwner')} onDismiss={onClose}>
-      <Stack direction="column" gap={2}>
-        <Text color="secondary">
-          {t('admin.tenants.assignOwnerHint', {
-            name: tn.name,
-            owner: tn.owner.display_name ?? '—',
-          })}
-        </Text>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault()
+          void form.handleSubmit()
+        }}
+      >
+        <Box marginBottom={2}>
+          <Text color="secondary">
+            {t('admin.tenants.assignOwnerHint', {
+              name: tn.name,
+              owner: tn.owner.display_name ?? '—',
+            })}
+          </Text>
+        </Box>
         {tn.status === 'orphaned' && (
           <Alert severity="warning" title={t('admin.tenants.orphanedTitle')}>
             {t('admin.tenants.orphanedBody')}
           </Alert>
         )}
-        <Field label={t('admin.tenants.newOwner')} invalid={!!error} error={error}>
-          <Combobox
-            options={options}
-            value={userId}
-            isClearable
-            loading={users.isPending}
-            placeholder={t('admin.tenants.pickUser')}
-            onChange={(o) => {
-              setUserId(o?.value ?? null)
-              setError(undefined)
-            }}
-          />
-        </Field>
-        <Modal.ButtonRow>
-          <Button variant="secondary" onClick={onClose}>
-            {t('common.actions.cancel')}
-          </Button>
-          <Button
-            disabled={!userId || assign.isPending}
-            onClick={() => userId && assign.mutate(userId)}
-          >
-            {t('admin.tenants.assignOwner')}
-          </Button>
-        </Modal.ButtonRow>
-      </Stack>
+        <form.Field name="user_id">
+          {(field) => (
+            <Field
+              label={t('admin.tenants.newOwner')}
+              htmlFor={field.name}
+              required
+              invalid={!!firstError(field.state.meta)}
+              error={firstError(field.state.meta)}
+            >
+              <Combobox
+                id={field.name}
+                options={options}
+                value={field.state.value || null}
+                isClearable
+                loading={users.isPending}
+                placeholder={t('admin.tenants.pickUser')}
+                onBlur={field.handleBlur}
+                onChange={(o) => field.handleChange(o?.value ?? '')}
+              />
+            </Field>
+          )}
+        </form.Field>
+        <form.Subscribe selector={(s) => [s.isSubmitting, s.errorMap.onServer] as const}>
+          {([pending, error]) => (
+            <FormActions
+              end
+              label={t('admin.tenants.assignOwner')}
+              icon="user"
+              pending={pending}
+              error={error}
+              onCancel={onClose}
+            />
+          )}
+        </form.Subscribe>
+      </form>
     </Modal>
   )
 }

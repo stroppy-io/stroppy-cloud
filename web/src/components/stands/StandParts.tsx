@@ -103,9 +103,9 @@ export function StandMachines({ machines }: { machines: Stand['machines'] }) {
                 text={machine.agent ? t('stands.machines.connected') : t('stands.machines.offline')}
               />
             </td>
-            <td className="mono">{machine.ip || '—'}</td>
+            <td className={machine.ip ? 'mono' : undefined}>{machine.ip || '—'}</td>
             <td>{machineSummary(machine) || '—'}</td>
-            <td className="mono">{machine.data_dir || '—'}</td>
+            <td className={machine.data_dir ? 'mono' : undefined}>{machine.data_dir || '—'}</td>
             <td className="num">{calibrationText(machine)}</td>
             <td>{(machine.services ?? []).map((service) => service.key).join(', ') || '—'}</td>
           </tr>

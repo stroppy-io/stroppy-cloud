@@ -20,6 +20,7 @@ import { StatusBadge } from '@components/StatusBadge'
 import { Button, ConfirmModal, Drawer, Stack, Text } from '@grafana/ui'
 import { formatDateTime, relativeTime } from '@helpers/time'
 import { useCopy } from '@hooks/useCopy'
+import { useStableCallback } from '@hooks/useStableCallback'
 import {
   keepPreviousData,
   useInfiniteQuery,
@@ -109,7 +110,7 @@ export function AdminTenantsPage({
     onError: fail,
   })
 
-  const rowActions = (tn: AdminTenant): RowAction[] => {
+  const rowActions = useStableCallback((tn: AdminTenant): RowAction[] => {
     const suspended = tn.status === 'suspended'
     const live = (tn.counters?.runs_running ?? 0) > 0
     return [
@@ -173,9 +174,8 @@ export function AdminTenantsPage({
         onClick: () => setDialog({ kind: 'delete', tenant: tn }),
       },
     ]
-  }
+  })
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: rowActions is a per-render closure over mutation state
   const columns = useMemo<DataTableColumn<AdminTenant>[]>(
     () => [
       col.status<AdminTenant>({
@@ -258,7 +258,7 @@ export function AdminTenantsPage({
       }),
       col.actions<AdminTenant>({ title: (x) => x.name, actions: rowActions }),
     ],
-    [t, search.status, onSearchChange, resume.isPending]
+    [t, search.status, onSearchChange, rowActions]
   )
 
   const pills: ActivePill[] = [

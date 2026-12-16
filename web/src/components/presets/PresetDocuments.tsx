@@ -1,11 +1,12 @@
-import { isApiError } from '@api/errors'
 import { keys } from '@api/queries/keys'
 import { type Preset, presetMutations, presetQueries } from '@api/queries/presets'
 import { ErrorState } from '@app/ErrorState'
 import { toast } from '@app/Toaster'
 import { SpecChangesTable } from '@components/diff/SpecChangesTable'
+import { FormActions } from '@components/FormActions'
+import { ContentSkeleton } from '@components/Skeleton'
 import {
-  Alert,
+  Box,
   Button,
   Combobox,
   Field,
@@ -16,10 +17,12 @@ import {
   Text,
   TextArea,
 } from '@grafana/ui'
+import { applyServerErrors, firstError, REWARD_EARLY } from '@helpers/form'
 import { parseDocument } from '@helpers/yaml'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useForm } from '@tanstack/react-form'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { z } from 'zod'
 
@@ -48,86 +51,121 @@ export function PresetImportModal({ slug, onClose }: { slug: string; onClose: ()
   const { t } = useTranslation()
   const navigate = useNavigate()
   const client = useQueryClient()
-  const [text, setText] = useState('')
-  const [parseError, setParseError] = useState<string>()
-  const importPreset = useMutation({
-    mutationFn: (body: z.infer<typeof document>) => presetMutations.importDocument(slug, body),
-    onSuccess: async (created) => {
-      await client.invalidateQueries({ queryKey: keys.t(slug) })
-      toast.success(t('presets.import.done', { name: created.name }))
-      onClose()
-      void navigate({ to: '/t/$slug/presets/$id', params: { slug, id: created.id } })
+  const schema = useMemo(
+    () =>
+      z.object({
+        text: z
+          .string()
+          .trim()
+          .min(1, t('presets.import.empty'))
+          .superRefine((text, ctx) => {
+            const parsed = document.safeParse(parseDocument(text))
+            if (!parsed.success)
+              ctx.addIssue({
+                code: 'custom',
+                message: t('presets.import.parseError', {
+                  detail: parsed.error.issues[0]?.message ?? '',
+                }),
+              })
+          }),
+      }),
+    [t]
+  )
+  const form = useForm({
+    defaultValues: { text: '' },
+    validators: { onDynamic: schema },
+    ...REWARD_EARLY,
+    onSubmit: async ({ value, formApi }) => {
+      const parsed = document.safeParse(parseDocument(value.text))
+      if (!parsed.success) return
+      try {
+        const created = await presetMutations.importDocument(slug, parsed.data)
+        await client.invalidateQueries({ queryKey: keys.t(slug) })
+        toast.success(t('presets.import.done', { name: created.name }))
+        onClose()
+        void navigate({ to: '/t/$slug/presets/$id', params: { slug, id: created.id } })
+      } catch (e) {
+        applyServerErrors(formApi, e, t('presets.import.failed'))
+      }
     },
   })
 
-  const submit = () => {
-    setParseError(undefined)
-    const parsed = document.safeParse(parseDocument(text))
-    if (!parsed.success) {
-      setParseError(
-        t('presets.import.parseError', { detail: parsed.error.issues[0]?.message ?? '' })
-      )
-      return
-    }
-    importPreset.mutate(parsed.data)
-  }
-
   return (
     <Modal title={t('presets.import.title')} isOpen onDismiss={onClose}>
-      <Stack direction="column" gap={1}>
-        <Text color="secondary">{t('presets.import.hint')}</Text>
-        <FileDropzone
-          options={{
-            multiple: false,
-            accept: { 'application/json': ['.json'], 'application/yaml': ['.yaml', '.yml'] },
-          }}
-          readAs="readAsText"
-          onLoad={(result) => {
-            if (typeof result === 'string') setText(result)
-          }}
-          fileListRenderer={() => null}
-        >
-          <FileDropzoneDefaultChildren
-            primaryText={t('library.import.drop')}
-            secondaryText={t('library.import.dropHint')}
-          />
-        </FileDropzone>
-        <Field
-          label={t('library.import.paste')}
-          invalid={!!parseError}
-          error={parseError}
-          htmlFor="preset-import"
-        >
-          <TextArea
-            id="preset-import"
-            rows={10}
-            value={text}
-            placeholder={EXAMPLE}
-            onChange={(e) => setText(e.currentTarget.value)}
-          />
-        </Field>
-        {importPreset.isError && (
-          <Alert severity="error" title={t('presets.import.failed')}>
-            {isApiError(importPreset.error)
-              ? importPreset.error.detail
-              : String(importPreset.error)}
-          </Alert>
-        )}
-      </Stack>
-      <Modal.ButtonRow
-        leftItems={
-          <Button variant="secondary" fill="text" size="sm" onClick={() => setText(EXAMPLE)}>
-            {t('library.import.useExample')}
-          </Button>
-        }
+      <form
+        onSubmit={(e) => {
+          e.preventDefault()
+          void form.handleSubmit()
+        }}
       >
-        <Button variant="secondary" onClick={onClose}>
-          {t('common.actions.cancel')}
-        </Button>
-        <Button icon="import" onClick={submit} disabled={importPreset.isPending || !text.trim()}>
-          {t('common.actions.import')}
-        </Button>
-      </Modal.ButtonRow>
+        <Box marginBottom={2}>
+          <Text color="secondary">{t('presets.import.hint')}</Text>
+        </Box>
+        <form.Field name="text">
+          {(field) => (
+            <>
+              <Box marginBottom={2}>
+                <FileDropzone
+                  options={{
+                    multiple: false,
+                    accept: {
+                      'application/json': ['.json'],
+                      'application/yaml': ['.yaml', '.yml'],
+                    },
+                  }}
+                  readAs="readAsText"
+                  onLoad={(result) => {
+                    if (typeof result === 'string') field.handleChange(result)
+                  }}
+                  fileListRenderer={() => null}
+                >
+                  <FileDropzoneDefaultChildren
+                    primaryText={t('library.import.drop')}
+                    secondaryText={t('library.import.dropHint')}
+                  />
+                </FileDropzone>
+              </Box>
+              <Field
+                label={t('library.import.paste')}
+                description={
+                  <Button
+                    variant="secondary"
+                    fill="text"
+                    size="sm"
+                    onClick={() => field.handleChange(EXAMPLE)}
+                  >
+                    {t('library.import.useExample')}
+                  </Button>
+                }
+                htmlFor={field.name}
+                invalid={!!firstError(field.state.meta)}
+                error={firstError(field.state.meta)}
+              >
+                <TextArea
+                  id={field.name}
+                  rows={10}
+                  value={field.state.value}
+                  placeholder={EXAMPLE}
+                  onBlur={field.handleBlur}
+                  onChange={(e) => field.handleChange(e.currentTarget.value)}
+                />
+              </Field>
+            </>
+          )}
+        </form.Field>
+        <form.Subscribe selector={(s) => [s.isSubmitting, s.errorMap.onServer] as const}>
+          {([pending, error]) => (
+            <FormActions
+              end
+              label={t('common.actions.import')}
+              icon="import"
+              pending={pending}
+              error={error}
+              onCancel={onClose}
+            />
+          )}
+        </form.Subscribe>
+      </form>
     </Modal>
   )
 }
@@ -155,7 +193,7 @@ export function PresetDiffModal({
 
   return (
     <Modal title={t('presets.diff.title', { name: preset.name })} isOpen onDismiss={onClose}>
-      <Stack direction="column" gap={2}>
+      <Stack direction="column" gap={0}>
         <Field label={t('presets.diff.against')} required>
           <Combobox
             value={against ?? null}
@@ -169,6 +207,7 @@ export function PresetDiffModal({
             onChange={(option) => setAgainst(option?.value)}
           />
         </Field>
+        {diff.isFetching && !diff.data && <ContentSkeleton />}
         {diff.isError && <ErrorState error={diff.error} compact />}
         {diff.data && (
           <SpecChangesTable

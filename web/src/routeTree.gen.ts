@@ -41,6 +41,7 @@ import { Route as TSlugRouteRouteImport } from './routes/t/$slug/route'
 import { Route as TenantsNewRouteRouteImport } from './routes/tenants/new/route'
 import { Route as TSlugIndexRouteImport } from './routes/t/$slug/index'
 import { Route as TSlugCompareRouteImport } from './routes/t/$slug/compare'
+import { Route as TSlugLaunchRouteImport } from './routes/t/$slug/launch'
 import { Route as TSlugMatricesRouteRouteImport } from './routes/t/$slug/matrices/route'
 import { Route as TSlugMatrixRunsRouteRouteImport } from './routes/t/$slug/matrix-runs/route'
 import { Route as TSlugPacksRouteRouteImport } from './routes/t/$slug/packs/route'
@@ -243,6 +244,11 @@ const TSlugIndexRoute = TSlugIndexRouteImport.update({
 const TSlugCompareRoute = TSlugCompareRouteImport.update({
   id: '/compare',
   path: '/compare',
+  getParentRoute: () => TSlugRouteRoute,
+} as any)
+const TSlugLaunchRoute = TSlugLaunchRouteImport.update({
+  id: '/launch',
+  path: '/launch',
   getParentRoute: () => TSlugRouteRoute,
 } as any)
 const TSlugMatricesRouteRoute = TSlugMatricesRouteRouteImport.update({
@@ -502,6 +508,7 @@ export interface FileRoutesByFullPath {
   '/t/$slug/settings': typeof TSlugSettingsRouteRouteWithChildren
   '/t/$slug/stands': typeof TSlugStandsRouteRouteWithChildren
   '/t/$slug/compare': typeof TSlugCompareRoute
+  '/t/$slug/launch': typeof TSlugLaunchRoute
   '/t/$slug/rating': typeof TSlugRatingRoute
   '/t/$slug/shares': typeof TSlugSharesRoute
   '/t/$slug/': typeof TSlugIndexRoute
@@ -568,6 +575,7 @@ export interface FileRoutesByTo {
   '/examples': typeof ExamplesIndexRoute
   '/t/$slug/matrix-runs': typeof TSlugMatrixRunsRouteRouteWithChildren
   '/t/$slug/compare': typeof TSlugCompareRoute
+  '/t/$slug/launch': typeof TSlugLaunchRoute
   '/t/$slug/rating': typeof TSlugRatingRoute
   '/t/$slug/shares': typeof TSlugSharesRoute
   '/t/$slug': typeof TSlugIndexRoute
@@ -645,6 +653,7 @@ export interface FileRoutesById {
   '/t/$slug/settings': typeof TSlugSettingsRouteRouteWithChildren
   '/t/$slug/stands': typeof TSlugStandsRouteRouteWithChildren
   '/t/$slug/compare': typeof TSlugCompareRoute
+  '/t/$slug/launch': typeof TSlugLaunchRoute
   '/t/$slug/rating': typeof TSlugRatingRoute
   '/t/$slug/shares': typeof TSlugSharesRoute
   '/t/$slug/': typeof TSlugIndexRoute
@@ -724,6 +733,7 @@ export interface FileRouteTypes {
     | '/t/$slug/settings'
     | '/t/$slug/stands'
     | '/t/$slug/compare'
+    | '/t/$slug/launch'
     | '/t/$slug/rating'
     | '/t/$slug/shares'
     | '/t/$slug/'
@@ -790,6 +800,7 @@ export interface FileRouteTypes {
     | '/examples'
     | '/t/$slug/matrix-runs'
     | '/t/$slug/compare'
+    | '/t/$slug/launch'
     | '/t/$slug/rating'
     | '/t/$slug/shares'
     | '/t/$slug'
@@ -866,6 +877,7 @@ export interface FileRouteTypes {
     | '/t/$slug/settings'
     | '/t/$slug/stands'
     | '/t/$slug/compare'
+    | '/t/$slug/launch'
     | '/t/$slug/rating'
     | '/t/$slug/shares'
     | '/t/$slug/'
@@ -1150,6 +1162,13 @@ declare module '@tanstack/react-router' {
       path: '/compare'
       fullPath: '/t/$slug/compare'
       preLoaderRoute: typeof TSlugCompareRouteImport
+      parentRoute: typeof TSlugRouteRoute
+    }
+    '/t/$slug/launch': {
+      id: '/t/$slug/launch'
+      path: '/launch'
+      fullPath: '/t/$slug/launch'
+      preLoaderRoute: typeof TSlugLaunchRouteImport
       parentRoute: typeof TSlugRouteRoute
     }
     '/t/$slug/matrices': {
@@ -1663,6 +1682,7 @@ interface TSlugRouteRouteChildren {
   TSlugSettingsRouteRoute: typeof TSlugSettingsRouteRouteWithChildren
   TSlugStandsRouteRoute: typeof TSlugStandsRouteRouteWithChildren
   TSlugCompareRoute: typeof TSlugCompareRoute
+  TSlugLaunchRoute: typeof TSlugLaunchRoute
   TSlugRatingRoute: typeof TSlugRatingRoute
   TSlugSharesRoute: typeof TSlugSharesRoute
   TSlugIndexRoute: typeof TSlugIndexRoute
@@ -1679,6 +1699,7 @@ const TSlugRouteRouteChildren: TSlugRouteRouteChildren = {
   TSlugSettingsRouteRoute: TSlugSettingsRouteRouteWithChildren,
   TSlugStandsRouteRoute: TSlugStandsRouteRouteWithChildren,
   TSlugCompareRoute: TSlugCompareRoute,
+  TSlugLaunchRoute: TSlugLaunchRoute,
   TSlugRatingRoute: TSlugRatingRoute,
   TSlugSharesRoute: TSlugSharesRoute,
   TSlugIndexRoute: TSlugIndexRoute,

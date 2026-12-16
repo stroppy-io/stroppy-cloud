@@ -272,9 +272,9 @@ function Canvas({
   )
   // Re-fit when the set of nodes changes (machines appear while provisioning).
   const signature = graph.nodes.map((n) => n.id).join('|')
-  // biome-ignore lint/correctness/useExhaustiveDependencies: `signature` is the trigger
   useEffect(() => {
-    if (initialized) void rf.fitView(FIT)
+    // Nothing to fit until a node is there.
+    if (initialized && signature) void rf.fitView(FIT)
   }, [initialized, signature, rf])
   const handleNodeClick: NodeMouseHandler<TopoNode> = (_e, node) => onSelect?.(node)
   return (

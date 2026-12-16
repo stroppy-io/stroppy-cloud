@@ -6,6 +6,7 @@ import {
   patchEntry,
   renameEntry,
   sameWrite,
+  validationInput,
   writeOf,
 } from './preset-model'
 
@@ -63,4 +64,10 @@ describe('a binding', () => {
       external: { s3: { endpoint: 'https://s3' } },
     })
   })
+})
+
+it('checks launch fields, never the saved name or description', () => {
+  const input = { test: 'a/b@v0/t', inputs: { size: 1 }, provider_profile_id: 'p', bind: {} }
+  expect(validationInput({ ...input, name: 'a', description: 'b' })).toEqual(input)
+  expect(validationInput(undefined)).toBeUndefined()
 })

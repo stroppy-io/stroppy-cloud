@@ -14,6 +14,7 @@ import { Badge, Button, Stack } from '@grafana/ui'
 import { formatDateTime, relativeTime } from '@helpers/time'
 import { useCopy } from '@hooks/useCopy'
 import { useMe } from '@hooks/useMe'
+import { useStableCallback } from '@hooks/useStableCallback'
 import {
   keepPreviousData,
   useInfiniteQuery,
@@ -80,7 +81,7 @@ export function AdminUsersPage({
     },
     onError: (e) => toast.error(e),
   })
-  const rowActions = (u: AdminUser): RowAction[] => {
+  const rowActions = useStableCallback((u: AdminUser): RowAction[] => {
     const fromConfig = u.admin_source === 'config'
     const self = u.id === me.id
     return [
@@ -106,9 +107,8 @@ export function AdminUsersPage({
         onClick: () => copy(u.id),
       },
     ]
-  }
+  })
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: rowActions is a per-render closure over mutation state
   const columns = useMemo<DataTableColumn<AdminUser>[]>(
     () => [
       col.identity<AdminUser>({
@@ -177,7 +177,7 @@ export function AdminUsersPage({
       }),
       col.actions<AdminUser>({ title: (u) => u.display_name, actions: rowActions }),
     ],
-    [t, me.id, patch.isPending]
+    [t, me.id, rowActions]
   )
   const clearAll = () => onSearchChange({ search: undefined, admins: undefined })
   return (

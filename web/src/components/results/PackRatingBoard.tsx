@@ -6,11 +6,11 @@ import { ErrorState } from '@app/ErrorState'
 import {
   Button,
   Combobox,
-  EmptyState,
   Field,
   LoadingPlaceholder,
   RadioButtonGroup,
   Stack,
+  Text,
 } from '@grafana/ui'
 import { usePackDictionaries } from '@hooks/usePackDictionaries'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
@@ -116,13 +116,32 @@ export function PackRatingBoard({
       {packs.isError ? (
         <ErrorState error={packs.error} onRetry={() => void packs.refetch()} compact />
       ) : !selected ? (
-        <EmptyState variant="not-found" message={t('results.packRating.select')} />
+        packs.isPending ? (
+          <LoadingPlaceholder text={t('common.misc.loading')} />
+        ) : (
+          <Stack direction="column" gap={2}>
+            <Text color="secondary">
+              {t(options.length ? 'results.packRating.guide' : 'results.packRating.noPacks')}
+            </Text>
+            <Stack wrap="wrap">
+              {options.slice(0, 8).map((option) => (
+                <Button
+                  key={option.value}
+                  variant="secondary"
+                  onClick={() => onSearchChange({ pack: option.value })}
+                >
+                  {option.label}
+                </Button>
+              ))}
+            </Stack>
+          </Stack>
+        )
       ) : rating.isPending ? (
         <LoadingPlaceholder text={t('common.misc.loading')} />
       ) : rating.isError ? (
         <ErrorState error={rating.error} onRetry={() => void rating.refetch()} compact />
       ) : !tables.length ? (
-        <EmptyState variant="not-found" message={t('results.packRating.empty')} />
+        <Text color="secondary">{t('results.packRating.empty')}</Text>
       ) : null}
       {tables.map(([id, tableRows]) => (
         <PackRatingTable

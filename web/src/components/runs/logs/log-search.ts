@@ -12,6 +12,7 @@ const str = () => z.string().optional().catch(undefined)
 // URL = source of truth: every filter, the search phrase, the page size, the deep-linked line
 // (`line` = server `seq`) plus wrapping, paused tail and the shared telemetry window (`from`/`to`/`refresh`).
 export const runLogsSearchSchema = telemetrySearchSchema.extend({
+  filters: z.literal(true).optional().catch(undefined),
   role: arr(),
   machine: arr(),
   container: arr(),

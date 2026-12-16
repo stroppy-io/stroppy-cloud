@@ -24,8 +24,6 @@ const getStyles = (theme: GrafanaTheme2) => ({
     flexWrap: 'wrap',
     color: theme.colors.text.secondary,
     fontSize: theme.typography.bodySmall.fontSize,
-    textTransform: 'uppercase',
-    letterSpacing: '0.04em',
   }),
   h1: css({
     margin: theme.spacing(1, 0, 0),

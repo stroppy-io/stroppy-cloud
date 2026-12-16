@@ -11,6 +11,7 @@ import type { GrafanaTheme2 } from '@grafana/data'
 import { Button, Modal, Stack, useStyles2 } from '@grafana/ui'
 import { formatDateTime } from '@helpers/time'
 import { useCopy } from '@hooks/useCopy'
+import { useStableCallback } from '@hooks/useStableCallback'
 import { useNavigate } from '@tanstack/react-router'
 import type { TFunction } from 'i18next'
 import { useMemo, useState } from 'react'
@@ -125,7 +126,7 @@ export function AuditTable({
   const copy = useCopy()
   const [details, setDetails] = useState<AuditEntry>()
 
-  const rowActions = (e: AuditEntry): RowAction[] => {
+  const rowActions = useStableCallback((e: AuditEntry): RowAction[] => {
     const link = targetLink(e, showTenant ? undefined : tenantSlug)
     return [
       {
@@ -178,9 +179,8 @@ export function AuditTable({
         onClick: () => e.request_id && copy(e.request_id),
       },
     ]
-  }
+  })
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: rowActions is a per-render closure; search + tenant filter drive the recompute
   const columns = useMemo<DataTableColumn<AuditEntry>[]>(() => {
     const cols: DataTableColumn<AuditEntry>[] = [
       col.identity<AuditEntry>({
@@ -272,10 +272,10 @@ export function AuditTable({
     search,
     onSearchChange,
     showTenant,
-    tenantSlug,
     tenantOptions,
     tenantFilter,
     onTenantFilter,
+    rowActions,
   ])
   const prefs = useTablePrefs(showTenant ? 'admin-audit' : 'audit', columns)
 

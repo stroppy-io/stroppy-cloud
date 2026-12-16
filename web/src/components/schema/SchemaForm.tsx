@@ -1,10 +1,10 @@
+import { FormSection } from '@components/FormSection'
 import { css, cx } from '@emotion/css'
 import type { GrafanaTheme2 } from '@grafana/data'
 import {
   Alert,
   Button,
   Checkbox,
-  CollapsableSection,
   Combobox,
   Field,
   FieldSet,
@@ -12,16 +12,17 @@ import {
   Input,
   RadioButtonGroup,
   SecretInput,
-  Stack,
   Switch,
   Text,
   TextArea,
   useStyles2,
 } from '@grafana/ui'
-import { type ReactNode, useMemo } from 'react'
+import { type ReactElement, type ReactNode, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   applyDefaults,
+  asValues,
+  changedFields,
   choiceRaw,
   evalWhen,
   fieldDefault,
@@ -42,7 +43,7 @@ export type Widget = (props: {
   root: Values
   readOnly?: boolean
   error?: string
-}) => ReactNode
+}) => ReactElement<Record<string, string>>
 
 export interface SchemaFormProps {
   schema: Schema
@@ -58,15 +59,27 @@ export interface SchemaFormProps {
   dense?: boolean
   // Show only the fields whose values differ from defaults + all required (diff editing for configs).
   diffOnly?: boolean
+  // Where the form starts when that is not the schema's defaults (a list or
+  // map an input starts with, a saved profile): a value equal to it here is not
+  // a change.
+  defaults?: Values
 }
 
 const getStyles = (theme: GrafanaTheme2) => ({
   root: css({ display: 'flex', flexDirection: 'column', gap: theme.spacing(1) }),
   grid: css({
     display: 'grid',
-    gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))',
-    gap: theme.spacing(0, 2),
+    gridTemplateColumns: `repeat(auto-fill, minmax(${theme.spacing(35)}, 1fr))`,
+    gap: theme.spacing(0, 3),
   }),
+  // A set of options as aligned columns, not a ragged line.
+  options: css({
+    display: 'grid',
+    gridTemplateColumns: `repeat(auto-fill, minmax(${theme.spacing(22)}, 1fr))`,
+    gap: theme.spacing(1, 2),
+    justifyItems: 'start',
+  }),
+  fill: css({ flex: 1, minWidth: 0 }),
   full: css({ gridColumn: '1 / -1' }),
   nested: css({
     border: `1px solid ${theme.colors.border.weak}`,
@@ -96,6 +109,8 @@ const getStyles = (theme: GrafanaTheme2) => ({
   }),
   pre: css({ margin: 0, whiteSpace: 'pre-wrap', font: 'inherit' }),
 })
+
+const text = (v: unknown): string => (typeof v === 'string' ? v : '')
 
 function resolveWidget(widgets: SchemaFormProps['widgets'], path: string): Widget | undefined {
   if (!widgets) return undefined
@@ -147,11 +162,14 @@ export function SchemaForm({
   showComputed = true,
   dense,
   diffOnly,
+  defaults,
 }: SchemaFormProps) {
+  const { t } = useTranslation()
   const styles = useStyles2(getStyles)
   const values = useMemo(() => applyDefaults(schema.fields, value), [schema, value])
   const groups = useMemo(() => groupFields(schema.fields), [schema])
   const set = (name: string, v: unknown) => onChange({ ...values, [name]: v })
+  const changed = (fields: SchemaField[]) => changedFields(fields, values, defaults).length
   return (
     <div className={styles.root}>
       {groups.map((g, gi) => {
@@ -159,9 +177,7 @@ export function SchemaForm({
           (f) =>
             evalWhen(f.when, values, values) &&
             (showComputed || !f.computed) &&
-            (!diffOnly ||
-              f.required ||
-              JSON.stringify(values[f.name]) !== JSON.stringify(fieldDefault(f)))
+            (!diffOnly || f.required || changedFields([f], values, defaults).length > 0)
         )
         if (!visible.length) return null
         const body = (
@@ -185,9 +201,15 @@ export function SchemaForm({
         )
         if (!g.group || groups.length === 1) return <div key={g.group || gi}>{body}</div>
         return (
-          <CollapsableSection key={g.group} label={g.group} isOpen={gi < 3}>
+          <FormSection
+            key={g.group}
+            title={g.group}
+            value={changed(visible) > 0 && t('schema.changed', { count: changed(visible) })}
+            level="h4"
+            folded={gi >= 3}
+          >
             {body}
-          </CollapsableSection>
+          </FormSection>
         )
       })}
     </div>
@@ -231,7 +253,10 @@ function FieldRenderer({
     kind === 'json' ||
     (kind === 'string' &&
       (f.string?.multiline || (f.string?.maxLen !== undefined && Number(f.string.maxLen) > 256)))
-  const wrap = (control: ReactNode, opts: { horizontal?: boolean } = {}) => (
+  const wrap = (
+    control: ReactElement<Record<string, string>>,
+    opts: { horizontal?: boolean } = {}
+  ) => (
     <div className={cx(wide && styles.full, f.computed && styles.computed)}>
       <Field
         label={f.computed ? `${label} · ${t('common.misc.readOnly')}` : label}
@@ -243,7 +268,7 @@ function FieldRenderer({
         horizontal={opts.horizontal}
         noMargin={dense}
       >
-        {control as never}
+        {control}
       </Field>
     </div>
   )
@@ -274,15 +299,11 @@ function FieldRenderer({
     readOnly &&
     kind === 'list' &&
     Array.isArray(value) &&
-    (!listItem(f) || !['object', 'oneOf'].includes(fieldKind(listItem(f) as SchemaField)))
+    !['object', 'oneOf'].includes(fieldKind(listItem(f) ?? f))
   ) {
     return wrap(
       <div className={styles.ro}>
-        {(value as unknown[]).length ? (
-          (value as unknown[]).map(String).join(', ')
-        ) : (
-          <Text color="secondary">—</Text>
-        )}
+        {value.length ? value.map(String).join(', ') : <Text color="secondary">—</Text>}
       </div>
     )
   }
@@ -317,16 +338,23 @@ function FieldRenderer({
             onChange={(v) => onChange(raw(v))}
           />
         )
+      const picker = {
+        id,
+        options,
+        value: value === undefined || value === null ? null : String(value),
+        disabled,
+      }
+      // Only an input the package lets be empty can be cleared.
       return wrap(
-        <Combobox
-          id={id}
-          options={options}
-          value={value === undefined || value === null ? null : String(value)}
-          disabled={disabled}
-          isClearable={!!f.nullable}
-          onChange={(o: { value: string } | null) => onChange(o ? raw(o.value) : null)}
-          width={30}
-        />
+        f.nullable ? (
+          <Combobox
+            {...picker}
+            isClearable
+            onChange={(o: { value: string } | null) => onChange(o ? raw(o.value) : null)}
+          />
+        ) : (
+          <Combobox {...picker} onChange={(o: { value: string }) => onChange(raw(o.value))} />
+        )
       )
     }
     case 'int64':
@@ -344,7 +372,6 @@ function FieldRenderer({
           step={kind === 'double' ? 'any' : 1}
           suffix={f.unit ? <span className={styles.unit}>{f.unit}</span> : undefined}
           placeholder={f.nullable ? t('schema.auto') : undefined}
-          width={20}
           onChange={(e) =>
             onChange(
               e.currentTarget.value === ''
@@ -363,10 +390,9 @@ function FieldRenderer({
       return wrap(
         <Input
           id={id}
-          value={(value as string) ?? ''}
+          value={text(value)}
           disabled={disabled}
           placeholder={f.duration?.default ?? '30s'}
-          width={16}
           onChange={(e) => onChange(e.currentTarget.value)}
         />
       )
@@ -375,9 +401,8 @@ function FieldRenderer({
         <Input
           id={id}
           type="datetime-local"
-          value={value ? new Date(value as string).toISOString().slice(0, 16) : ''}
+          value={text(value) && new Date(text(value)).toISOString().slice(0, 16)}
           disabled={disabled}
-          width={24}
           onChange={(e) =>
             onChange(
               e.currentTarget.value ? new Date(e.currentTarget.value).toISOString() : undefined
@@ -412,12 +437,11 @@ function FieldRenderer({
         return wrap(
           <SecretInput
             id={id}
-            value={(value as string) ?? ''}
+            value={text(value)}
             isConfigured={false}
             disabled={disabled}
             onReset={() => onChange('')}
             onChange={(e) => onChange(e.currentTarget.value)}
-            width={30}
           />
         )
       const example = f.examples?.[0] ? String(choiceRaw(f.examples[0])) : undefined
@@ -426,7 +450,7 @@ function FieldRenderer({
           <TextArea
             id={id}
             rows={4}
-            value={(value as string) ?? ''}
+            value={text(value)}
             disabled={disabled}
             placeholder={example}
             onChange={(e) => onChange(e.currentTarget.value)}
@@ -435,7 +459,7 @@ function FieldRenderer({
       return wrap(
         <Input
           id={id}
-          value={(value as string) ?? ''}
+          value={text(value)}
           disabled={disabled}
           placeholder={example ?? (f.nullable ? t('schema.auto') : undefined)}
           onChange={(e) => onChange(e.currentTarget.value)}
@@ -444,7 +468,7 @@ function FieldRenderer({
     }
     case 'object': {
       const fields = objectFields(f)
-      const v = (value as Values) ?? {}
+      const v = asValues(value)
       return wrap(
         <div className={styles.nested}>
           <div className={styles.grid}>
@@ -472,8 +496,8 @@ function FieldRenderer({
     case 'oneOf': {
       if (!f.oneOf) return null
       const disc = f.oneOf.discriminator
-      const v = (value as Values) ?? {}
-      const current = (v[disc] as string) ?? Object.keys(f.oneOf.variants)[0]
+      const v = asValues(value)
+      const current = text(v[disc]) || (Object.keys(f.oneOf.variants)[0] ?? '')
       const variant = f.oneOf.variants[current]
       const options = Object.entries(f.oneOf.variants).map(([k, vr]) => ({
         label: vr.title ?? k,
@@ -481,8 +505,9 @@ function FieldRenderer({
       }))
       return wrap(
         <div className={styles.nested}>
-          <Field label={disc} noMargin={false}>
+          <Field>
             <RadioButtonGroup
+              aria-label={label}
               options={options}
               value={current}
               disabled={disabled}
@@ -522,7 +547,7 @@ function FieldRenderer({
     }
     case 'list': {
       const item = listItem(f)
-      const arr = Array.isArray(value) ? (value as unknown[]) : []
+      const arr: unknown[] = Array.isArray(value) ? value : []
       const itemKind = item ? fieldKind(item) : 'string'
       const max = f.list?.maxItems ? Number(f.list.maxItems) : undefined
       if (item?.choice) {
@@ -532,7 +557,7 @@ function FieldRenderer({
           raw: choiceRaw(o.value),
         }))
         return wrap(
-          <Stack direction="row" wrap="wrap" gap={2}>
+          <div className={styles.options}>
             {options.map((o) => (
               <Checkbox
                 key={String(o.raw)}
@@ -546,17 +571,17 @@ function FieldRenderer({
                 }
               />
             ))}
-          </Stack>
+          </div>
         )
       }
       return wrap(
         <div>
           {arr.map((it, i) => (
             <div key={i} className={styles.row}>
-              <div style={{ flex: 1 }}>
-                {itemKind === 'object' || itemKind === 'oneOf' ? (
+              <div className={styles.fill}>
+                {item && (itemKind === 'object' || itemKind === 'oneOf') ? (
                   <FieldRenderer
-                    field={{ ...(item as SchemaField), title: `#${i + 1}`, description: undefined }}
+                    field={{ ...item, title: `#${i + 1}`, description: undefined }}
                     path={`${path}[${i}]`}
                     value={it}
                     onChange={(nv) => onChange(arr.map((x, j) => (j === i ? nv : x)))}
@@ -614,7 +639,7 @@ function FieldRenderer({
       )
     }
     case 'map': {
-      const obj = (value as Record<string, unknown>) ?? {}
+      const obj = asValues(value)
       const entries = Object.entries(obj)
       const vf = f.map?.valueField
       const vkind = vf ? fieldKind(vf) : 'string'
@@ -633,10 +658,10 @@ function FieldRenderer({
                   onChange(next)
                 }}
               />
-              <div style={{ flex: 1 }}>
-                {vkind === 'object' ? (
+              <div className={styles.fill}>
+                {vf && vkind === 'object' ? (
                   <FieldRenderer
-                    field={{ ...(vf as SchemaField), title: k, description: undefined }}
+                    field={{ ...vf, title: k, description: undefined }}
                     path={`${path}.${k}`}
                     value={v}
                     onChange={(nv) => onChange({ ...obj, [k]: nv })}

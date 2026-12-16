@@ -105,7 +105,7 @@ export function QuickRunModal({
         )}
       </Stack>
       <Modal.ButtonRow>
-        <Button variant="secondary" onClick={onClose} disabled={launch.isPending}>
+        <Button variant="secondary" fill="outline" onClick={onClose} disabled={launch.isPending}>
           {t('common.actions.cancel')}
         </Button>
         <Button

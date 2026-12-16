@@ -1,6 +1,6 @@
 import { fieldErrorsFrom } from '@api/errors'
 import { catalogMutations } from '@api/queries/catalog'
-import { type Schema, type Values, validateLocal } from '@components/schema/engine'
+import { asValues, type Schema, type Values, validateLocal } from '@components/schema/engine'
 import { useDebouncedCallback } from '@tanstack/react-pacer'
 import { useEffect, useState } from 'react'
 
@@ -30,10 +30,11 @@ export function useSchemaValidate(
   )
   const local = schema && value ? validateLocal(schema.fields, value) : {}
   const localOk = Object.keys(local).length === 0
-  const serialized = JSON.stringify(value)
-  // biome-ignore lint/correctness/useExhaustiveDependencies: re-run on serialized value only
+  // A new object with the same content does not ask the server again: the
+  // effect reads the value back from its text.
+  const serialized = value ? JSON.stringify(value) : undefined
   useEffect(() => {
-    if (enabled && value && localOk) run(value)
+    if (enabled && serialized && localOk) run(asValues(JSON.parse(serialized)))
   }, [serialized, enabled, localOk, run])
   return {
     errors: { ...serverErrors, ...local },

@@ -1,7 +1,8 @@
-import { fieldErrorsFrom, isApiError } from '@api/errors'
 import type { RerunBody } from '@api/queries/runs'
 import type { Run } from '@api/types'
-import { Button, Drawer, Field, Input, Stack, Text } from '@grafana/ui'
+import { FormActions } from '@components/FormActions'
+import { Drawer, Field, Input, Stack } from '@grafana/ui'
+import { applyServerErrors, firstError } from '@helpers/form'
 import { useForm } from '@tanstack/react-form'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -40,14 +41,7 @@ export function RerunDrawer({
       try {
         await onSubmit(rerunBody(value))
       } catch (e) {
-        if (isApiError(e)) {
-          formApi.setErrorMap({
-            onServer: {
-              fields: fieldErrorsFrom(e.validation),
-              form: e.validation ? undefined : e.detail || e.title,
-            } as never,
-          })
-        } else throw e
+        applyServerErrors(formApi, e, t('common.errors.generic'))
       }
     },
   })
@@ -64,14 +58,14 @@ export function RerunDrawer({
           void form.handleSubmit()
         }}
       >
-        <Stack direction="column" gap={1}>
+        <Stack direction="column" gap={0}>
           <form.Field name="name">
             {(field) => (
               <Field
                 label={t('common.fields.name')}
                 htmlFor={field.name}
-                invalid={field.state.meta.errors.length > 0}
-                error={field.state.meta.errors[0]?.message}
+                invalid={!!firstError(field.state.meta)}
+                error={firstError(field.state.meta)}
               >
                 <Input
                   id={field.name}
@@ -89,8 +83,8 @@ export function RerunDrawer({
                 label={t('runs.rerun.keep')}
                 description={t('runs.rerun.keepHint')}
                 htmlFor={field.name}
-                invalid={field.state.meta.errors.length > 0}
-                error={field.state.meta.errors[0]?.message}
+                invalid={!!firstError(field.state.meta)}
+                error={firstError(field.state.meta)}
               >
                 <Input
                   id={field.name}
@@ -103,23 +97,17 @@ export function RerunDrawer({
               </Field>
             )}
           </form.Field>
-          <form.Subscribe selector={(s) => [s.isSubmitting, s.errorMap] as const}>
-            {([busy, errorMap]) => {
-              const server = (errorMap as { onServer?: { form?: string } }).onServer?.form
-              return (
-                <Stack direction="column" gap={1}>
-                  {server && <Text color="error">{server}</Text>}
-                  <Stack justifyContent="flex-end" gap={1}>
-                    <Button variant="secondary" fill="outline" type="button" onClick={onClose}>
-                      {t('common.actions.cancel')}
-                    </Button>
-                    <Button type="submit" icon="play" disabled={busy}>
-                      {t('common.actions.launch')}
-                    </Button>
-                  </Stack>
-                </Stack>
-              )
-            }}
+          <form.Subscribe selector={(s) => [s.isSubmitting, s.errorMap.onServer] as const}>
+            {([pending, error]) => (
+              <FormActions
+                end
+                label={t('common.actions.launch')}
+                icon="play"
+                pending={pending}
+                error={error}
+                onCancel={onClose}
+              />
+            )}
           </form.Subscribe>
         </Stack>
       </form>

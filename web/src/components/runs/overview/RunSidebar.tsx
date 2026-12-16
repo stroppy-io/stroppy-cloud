@@ -160,8 +160,8 @@ export function RunSidebar({
       {!run.stand_op && <Divider spacing={0} />}
       {!run.stand_op && (
         <Stack direction="column" gap={1}>
-          <Text element="h3" variant="bodySmall" weight="medium" color="secondary">
-            {t('runs.overview.rating.title').toUpperCase()}
+          <Text element="h3" weight="medium">
+            {t('runs.overview.rating.title')}
           </Text>
           <div className={styles.switchRow}>
             <span>
@@ -196,8 +196,8 @@ export function RunSidebar({
       )}
       <Divider spacing={0} />
       <Stack direction="column" gap={1}>
-        <Text element="h3" variant="bodySmall" weight="medium" color="secondary">
-          {t('common.fields.labels').toUpperCase()}
+        <Text element="h3" weight="medium">
+          {t('common.fields.labels')}
         </Text>
         <TagsEditor
           value={run.labels}
@@ -208,8 +208,8 @@ export function RunSidebar({
       </Stack>
       <Divider spacing={0} />
       <Stack direction="column" gap={0.5}>
-        <Text element="h3" variant="bodySmall" weight="medium" color="secondary">
-          {t('common.fields.notes').toUpperCase()}
+        <Text element="h3" weight="medium">
+          {t('common.fields.notes')}
         </Text>
         <NotesEditor
           value={run.notes}

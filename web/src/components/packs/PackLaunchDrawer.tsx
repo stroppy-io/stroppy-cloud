@@ -9,11 +9,12 @@ import type { Values } from '@components/schema/engine'
 import { SchemaForm } from '@components/schema/SchemaForm'
 import { Alert, Button, Combobox, Drawer, Field, Stack } from '@grafana/ui'
 import { formSays, serverErrors } from '@helpers/form'
+import { testTexts } from '@helpers/pack-texts'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { packLaunchSchema, packLaunchValues, packRunInput, testTexts } from './pack-launch'
+import { packLaunchSchema, packLaunchValues, packRunInput } from './pack-launch'
 
 export function PackLaunchDrawer({
   address,
@@ -34,7 +35,8 @@ export function PackLaunchDrawer({
   const ready = (providers.data?.data ?? []).filter((provider) => provider.status === 'ready')
   const [profileId, setProfileId] = useState<string>()
   const profile = profileId ?? ready[0]?.id ?? ''
-  const [values, setValues] = useState<Values>(() => packLaunchValues(test.inputs))
+  const initial = useMemo(() => packLaunchValues(test.inputs), [test.inputs])
+  const [values, setValues] = useState<Values>(initial)
   const [key, setKey] = useState(() => crypto.randomUUID())
   const schema = useMemo(
     () => packLaunchSchema(test.schema, testTexts(texts, test.key)),
@@ -68,7 +70,7 @@ export function PackLaunchDrawer({
       size="md"
       onClose={onClose}
     >
-      <Stack direction="column" gap={2}>
+      <Stack direction="column" gap={0}>
         <Field label={t('packs.launch.provider')} required>
           <Combobox
             value={profile || null}
@@ -92,6 +94,7 @@ export function PackLaunchDrawer({
           <SchemaForm
             schema={schema}
             value={values}
+            defaults={initial}
             errors={said?.fields}
             readOnly={busy}
             onChange={(next) => {

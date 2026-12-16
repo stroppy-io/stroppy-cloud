@@ -1,6 +1,6 @@
 import type { PackPackage } from '@api/queries/packs'
 import { describe, expect, it } from 'vitest'
-import { browseVersion, editLink, filterPackages, newestVersion } from './list-model'
+import { browseLink, browseVersion, editLink, filterPackages, newestVersion } from './list-model'
 
 const pack = (owner: string, name: string, description = ''): PackPackage => ({
   owner,
@@ -60,4 +60,15 @@ describe('the row facts', () => {
     expect(newestVersion(pack('acme', 'x'))).toBe('2026-12-01T10:00:00Z')
     expect(newestVersion({ ...pack('acme', 'x'), versions: [] })).toBeUndefined()
   })
+})
+
+it('opens the published content rather than the code editor', () => {
+  const pkg = pack('acme', 'demo')
+  expect(browseLink('team', pkg)).toMatchObject({
+    to: '/t/$slug/packs/$owner/$name/$version',
+    params: { owner: 'acme', name: 'demo', version: '1.2.0', slug: 'team' },
+  })
+  expect(browseLink('team', { ...pkg, latest: '', versions: [] })).toEqual(
+    editLink('team', { ...pkg, latest: '', versions: [] })
+  )
 })

@@ -1,6 +1,6 @@
 {
-  "dashboard": "Дашборд",
-  "runs": "Запуски",
+  "dashboard": "Главная",
+  "runs": "Прогоны",
   "library": "Библиотека",
   "databases": "Базы данных",
   "workloads": "Нагрузки",
@@ -41,13 +41,13 @@
   "shortcutHelp": "Показать эту справку",
   "shortcutClose": "Закрыть диалоги",
   "shortcutNewPreset": "Новый пресет",
-  "sectionLibrary": "Библиотека",
+  "sectionLibrary": "Ресурсы",
   "packs": "Пакеты",
   "stands": "Стенды",
-  "sectionResults": "Результаты",
+  "sectionResults": "Анализ",
   "account": "Аккаунт",
   "sectionScenarios": "Сценарии",
-  "sectionExecution": "Выполнение",
+  "sectionExecution": "Запуск",
   "searchGroups": {
     "runs": "Прогоны",
     "presets": "Пресеты",
@@ -64,5 +64,13 @@
   "aria": {
     "primary": "Основная навигация",
     "breadcrumb": "Навигационная цепочка"
-  }
+  },
+  "launch": "Запустить тест",
+  "active": "Активные",
+  "providers": "Провайдеры",
+  "launchSource": "Выберите пресет, пример или пакет. Перед запуском можно проверить настройки.",
+  "findSource": "Поиск по названию или тесту",
+  "configure": "Настроить",
+  "launchProfile": "Запускается в {{name}}",
+  "pickExample": "Выбрать пример"
 }

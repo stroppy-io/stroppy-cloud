@@ -17,5 +17,9 @@
   "showAll": "Показать все поля",
   "fromFile": "Из файла",
   "fileLoaded": "Загружено из {{name}}",
-  "fileUnreadable": "Не удалось прочитать файл"
+  "fileUnreadable": "Не удалось прочитать файл",
+  "changed_one": "{{count}} изменение",
+  "changed_few": "{{count}} изменения",
+  "changed_many": "{{count}} изменений",
+  "changed_other": "{{count}} изменения"
 }

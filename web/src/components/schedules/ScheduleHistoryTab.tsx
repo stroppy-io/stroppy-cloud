@@ -5,6 +5,7 @@ import { col } from '@components/DataTable/columns'
 import { DataTable, type DataTableColumn } from '@components/DataTable/DataTable'
 import type { RowAction } from '@components/DataTable/RowActionsMenu'
 import { Box } from '@grafana/ui'
+import { useStableCallback } from '@hooks/useStableCallback'
 import { useTenant } from '@hooks/useTenant'
 import { useQuery } from '@tanstack/react-query'
 import { useNavigate, useRouter } from '@tanstack/react-router'
@@ -35,7 +36,7 @@ export function ScheduleHistoryTab({ scheduleId }: { scheduleId: string }) {
       .then(() => toast.success(t('common.actions.copied')))
       .catch((e) => toast.error(e))
 
-  const rowActions = (r: Ref): RowAction[] => [
+  const rowActions = useStableCallback((r: Ref): RowAction[] => [
     {
       key: 'open',
       label: t('common.actions.open'),
@@ -56,9 +57,8 @@ export function ScheduleHistoryTab({ scheduleId }: { scheduleId: string }) {
       icon: 'copy',
       onClick: () => copy(r.id),
     },
-  ]
+  ])
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: rowActions is a per-render closure
   const columns = useMemo<DataTableColumn<Ref>[]>(
     () => [
       col.status<Ref>({
@@ -84,7 +84,7 @@ export function ScheduleHistoryTab({ scheduleId }: { scheduleId: string }) {
       }),
       col.actions<Ref>({ title: (r) => r.name ?? r.id, actions: rowActions }),
     ],
-    [t, slug]
+    [t, slug, rowActions]
   )
   return (
     <Box marginTop={2}>

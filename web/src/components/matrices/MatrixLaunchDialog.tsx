@@ -9,6 +9,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { useRef } from 'react'
 import { useTranslation } from 'react-i18next'
+import { cellCount } from './matrix-model'
 
 export function MatrixLaunchDialog({
   slug,
@@ -69,7 +70,7 @@ export function MatrixLaunchDialog({
           void form.handleSubmit()
         }}
       >
-        <Stack direction="column" gap={2}>
+        <Stack direction="column" gap={0}>
           <form.Field name="keep">
             {(field) => (
               <Field
@@ -107,7 +108,13 @@ export function MatrixLaunchDialog({
           {launch.isError && <ServerErrorAlert error={launch.error} />}
         </Stack>
         <Modal.ButtonRow>
-          <Button variant="secondary" type="button" disabled={launch.isPending} onClick={onClose}>
+          <Button
+            variant="secondary"
+            fill="outline"
+            type="button"
+            disabled={launch.isPending}
+            onClick={onClose}
+          >
             {t('common.actions.cancel')}
           </Button>
           <Button
@@ -115,7 +122,7 @@ export function MatrixLaunchDialog({
             type="submit"
             disabled={!defaults.data || launch.isPending}
           >
-            {t('matrices.launch')}
+            {t('matrices.launch')} · {cellCount(matrix)}
           </Button>
         </Modal.ButtonRow>
       </form>

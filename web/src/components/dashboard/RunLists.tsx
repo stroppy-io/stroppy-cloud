@@ -11,6 +11,7 @@ import type { GrafanaTheme2 } from '@grafana/data'
 import { Badge, Icon, LoadingPlaceholder, Text, useStyles2 } from '@grafana/ui'
 import { formatMetric } from '@helpers/format'
 import { matrixSubmissionCounts } from '@helpers/matrix-submission'
+import { inputWord } from '@helpers/pack-texts'
 import { runCaption } from '@helpers/run-caption'
 import { packStepPercent, stageText } from '@helpers/run-progress'
 import { isTerminal } from '@helpers/run-status'
@@ -349,8 +350,9 @@ export function PackageLeaders({ slug, test }: { slug: string; test: TestAddress
               </div>
               <div className={styles.sub}>
                 {entry.origin === 'brought' && `${t('results.packRating.brought')} · `}
-                {inputSummary({ ...entry.labels, ...entry.compare, ...entry.partition }, 3) ||
-                  entry.pack}
+                {inputSummary({ ...entry.labels, ...entry.compare, ...entry.partition }, 3, (key) =>
+                  inputWord(dictionaries.get(entry.pack), entry.test, key)
+                ) || entry.pack}
               </div>
             </div>
             <div className={styles.right}>

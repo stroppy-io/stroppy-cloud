@@ -1,12 +1,12 @@
 import { type SearchHit, searchQuery } from '@api/queries/search'
 import { css } from '@emotion/css'
 import type { GrafanaTheme2, IconName } from '@grafana/data'
-import { Icon, Input, Menu, Text, useStyles2 } from '@grafana/ui'
+import { Input, Menu, Text, useStyles2 } from '@grafana/ui'
 import { useTenant } from '@hooks/useTenant'
 import { useDebouncedCallback } from '@tanstack/react-pacer'
 import { useQuery } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
-import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react'
+import { forwardRef, useImperativeHandle, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 const GROUP_ICON: Record<SearchHit['group'], IconName> = {
@@ -55,13 +55,22 @@ export const GlobalSearch = forwardRef<GlobalSearchHandle>(function GlobalSearch
   const [value, setValue] = useState('')
   const [q, setQ] = useState('')
   const [open, setOpen] = useState(false)
-  const [active, setActive] = useState(0)
+  // The highlighted hit belongs to the list it was picked in: a new list
+  // starts at its first hit.
+  const [picked, setPicked] = useState<{ list: SearchHit[] | undefined; index: number }>({
+    list: undefined,
+    index: 0,
+  })
   useImperativeHandle(ref, () => ({ focus: () => inputRef.current?.focus() }))
   const debounced = useDebouncedCallback((v: string) => setQ(v.trim()), { wait: 250 })
   const hits = useQuery(searchQuery(slug, q))
   const items = hits.data ?? []
-  // biome-ignore lint/correctness/useExhaustiveDependencies: reset selection when the result set changes
-  useEffect(() => setActive(0), [items.length])
+  const active = picked.list === hits.data ? picked.index : 0
+  const setActive = (next: number | ((index: number) => number)) =>
+    setPicked({
+      list: hits.data,
+      index: typeof next === 'function' ? next(active) : next,
+    })
 
   const go = (h: SearchHit) => {
     setOpen(false)
@@ -105,7 +114,6 @@ export const GlobalSearch = forwardRef<GlobalSearchHandle>(function GlobalSearch
         value={value}
         placeholder={t('nav.search')}
         aria-label={t('common.actions.search')}
-        prefix={<Icon name="search" />}
         suffix={
           <Text variant="bodySmall" color="secondary">
             /

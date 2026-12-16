@@ -1,3 +1,4 @@
+import { z } from 'zod'
 // schemapb protoJSON schema model + the tiny expression engine used by `when`.
 export interface ChoiceValue {
   stringValue?: string
@@ -65,6 +66,79 @@ export interface Schema {
 
 export type Values = Record<string, unknown>
 
+const str = z.string().optional()
+const bool = z.boolean().optional()
+const num = z.number().optional()
+const choiceValue = z.object({
+  stringValue: str,
+  int64Value: str,
+  boolValue: bool,
+  doubleValue: num,
+})
+const bounds = z.object({ default: str, gte: str, lte: str, gt: str, lt: str })
+
+// A schemapb descriptor as the server sends it (a package's launch form, a
+// provider's settings): every field kind the form renders. Parsed once at the
+// boundary, so the form trusts its types.
+const field: z.ZodType<SchemaField> = z.lazy(() =>
+  z.object({
+    // A list's item is a field without a name of its own.
+    name: z.string().default(''),
+    title: str,
+    description: str,
+    group: str,
+    required: bool,
+    when: str,
+    secret: bool,
+    immutable: bool,
+    deprecated: bool,
+    nullable: bool,
+    unit: str,
+    examples: z.array(choiceValue).optional(),
+    string: z
+      .object({ default: str, pattern: str, minLen: str, maxLen: str, multiline: bool })
+      .optional(),
+    int64: bounds.optional(),
+    uint64: bounds.optional(),
+    double: z.object({ default: num, gte: num, lte: num, gt: num, lt: num }).optional(),
+    duration: bounds.optional(),
+    bool: z.object({ default: bool }).optional(),
+    json: z.object({}).optional(),
+    choice: z
+      .object({
+        default: choiceValue.optional(),
+        options: z.array(z.object({ value: choiceValue, label: str, description: str })),
+      })
+      .optional(),
+    list: z
+      .object({ items: z.array(field).optional(), minItems: str, maxItems: str, unique: bool })
+      .optional(),
+    map: z.object({ valueField: field.optional(), maxEntries: str }).optional(),
+    object: z.object({ schema: z.object({ fields: z.array(field) }) }).optional(),
+    oneOf: z
+      .object({
+        discriminator: z.string(),
+        variants: z.record(z.string(), z.object({ fields: z.array(field).default([]) })),
+      })
+      .optional(),
+    rules: z.array(z.object({ id: str, expr: z.string(), message: str })).optional(),
+  })
+)
+
+const schema = z.object({ fields: z.array(field) })
+
+export function parseSchema(raw: unknown): Schema | undefined {
+  const parsed = schema.safeParse(raw)
+  return parsed.success ? parsed.data : undefined
+}
+
+// A plain object read as form values; anything else is no values.
+export function asValues(v: unknown): Values {
+  return v !== null && typeof v === 'object' && !Array.isArray(v)
+    ? Object.fromEntries(Object.entries(v))
+    : {}
+}
+
 export function choiceRaw(v: ChoiceValue | undefined): unknown {
   if (!v) return undefined
   if (v.stringValue !== undefined) return v.stringValue
@@ -114,6 +188,21 @@ export function fieldDefault(f: SchemaField): unknown {
   }
   if (f.bool) return false
   return undefined
+}
+
+// The fields whose value is not the one the form starts with: the given
+// default (a list or map an input starts with, which the schema cannot hold),
+// else the schema's own.
+export function changedFields(
+  fields: SchemaField[],
+  values: Values,
+  given: Values = {}
+): SchemaField[] {
+  return fields.filter(
+    (f) =>
+      JSON.stringify(values[f.name]) !==
+      JSON.stringify(f.name in given ? given[f.name] : fieldDefault(f))
+  )
 }
 
 export function objectFields(f: SchemaField): SchemaField[] {
@@ -199,10 +288,20 @@ function lookup(path: string, root: Values, self: Values): unknown {
   let cur: unknown = parts[0] === 'root' ? root : parts[0] === 'this' ? self : self
   const rest = parts[0] === 'root' || parts[0] === 'this' ? parts.slice(1) : parts
   for (const p of rest) {
-    if (cur && typeof cur === 'object') cur = (cur as Values)[p]
+    if (cur && typeof cur === 'object') cur = asValues(cur)[p]
     else return undefined
   }
   return cur
+}
+
+// Equality as a coerced schema reads it: "3" equals 3, a missing value equals
+// null; values of one type compare as they are.
+function looseEqual(a: unknown, b: unknown): boolean {
+  const none = (v: unknown) => v === null || v === undefined
+  if (none(a) || none(b)) return none(a) && none(b)
+  if (typeof a === typeof b) return a === b
+  const scalar = (v: unknown) => ['number', 'string', 'boolean'].includes(typeof v)
+  return scalar(a) && scalar(b) ? Number(a) === Number(b) : false
 }
 
 export function evalWhen(expr: string | undefined, root: Values, self: Values = root): boolean {
@@ -234,11 +333,8 @@ export function evalWhen(expr: string | undefined, root: Values, self: Values = 
     while (peek()?.t === 'op' && ['==', '!=', '>', '<', '>=', '<='].includes(peek().v)) {
       const op = next().v
       const r = primary()
-      // loose equality so "3" == 3 works for coerced schemas
-      // biome-ignore lint/suspicious/noDoubleEquals: intentional loose compare
-      if (op === '==') l = l == r
-      // biome-ignore lint/suspicious/noDoubleEquals: intentional loose compare
-      else if (op === '!=') l = l != r
+      if (op === '==') l = looseEqual(l, r)
+      else if (op === '!=') l = !looseEqual(l, r)
       else if (op === '>') l = Number(l) > Number(r)
       else if (op === '<') l = Number(l) < Number(r)
       else if (op === '>=') l = Number(l) >= Number(r)
@@ -316,11 +412,11 @@ export function validateLocal(
       }
     }
     if (f.object && v && typeof v === 'object')
-      Object.assign(errors, validateLocal(objectFields(f), v as Values, root, path))
+      Object.assign(errors, validateLocal(objectFields(f), asValues(v), root, path))
     if (f.oneOf && v && typeof v === 'object') {
-      const disc = (v as Values)[f.oneOf.discriminator] as string
-      const variant = f.oneOf.variants[disc]
-      if (variant) Object.assign(errors, validateLocal(variant.fields, v as Values, root, path))
+      const disc = asValues(v)[f.oneOf.discriminator]
+      const variant = typeof disc === 'string' ? f.oneOf.variants[disc] : undefined
+      if (variant) Object.assign(errors, validateLocal(variant.fields, asValues(v), root, path))
     }
   }
   return errors
