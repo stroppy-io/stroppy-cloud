@@ -203,6 +203,16 @@ export function cellCounts(
   return { ...counts, toRetry: counts.failed + counts.cancelled + counts.refused + counts.missing }
 }
 
+// A launch is read again while one of its runs goes or the status of a run
+// was not read yet: right after the launch the run list does not hold them.
+export function stillGoing(
+  cells: readonly MatrixCell[],
+  statusOf: (run: string) => RunStatus | undefined
+) {
+  const { live, unread } = cellCounts(cells, statusOf)
+  return live + unread > 0
+}
+
 export function isNumericKind(kind: string | undefined) {
   return kind === 'int' || kind === 'float' || kind === 'size'
 }

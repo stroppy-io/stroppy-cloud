@@ -401,7 +401,10 @@ func (room *queueRoom) quotaWait(profileID uuid.UUID, demand *pipelinespec.Run) 
 func (s *Service) trialSubnet(
 	ctx context.Context, tenantID uuid.UUID, row *Run, room *queueRoom, demand *pipelinespec.Run,
 ) (json.RawMessage, *subnetPool, Queue, error) {
-	if demand.Resume != nil || demand.Provider.Kind != pipelinespec.ProviderYandex || len(demand.Machines) == 0 {
+	// A run of brought machines only still declares its security group and
+	// the profile zone's subnet: spec.YandexZones decides for both sides.
+	// Enrolling machines over ssh provisions nothing.
+	if demand.Resume != nil || demand.Provider.Kind != pipelinespec.ProviderYandex || row.enrolls() {
 		return nil, nil, Queue{}, nil
 	}
 
@@ -538,4 +541,9 @@ func (s *Service) warn(msg string, err error) {
 	if s.log != nil {
 		s.log.Warn(msg, xlog.Error("error", err))
 	}
+}
+
+// enrolls is a stand operation taking machines over ssh: it provisions nothing.
+func (r *Run) enrolls() bool {
+	return r.Snapshot.Pack != nil && r.Snapshot.Pack.StandOp != nil && r.Snapshot.Pack.StandOp.Kind == StandOpEnroll
 }

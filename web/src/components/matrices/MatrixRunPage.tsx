@@ -26,7 +26,14 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tansta
 import { type ReactElement, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { type CellRun, MatrixCellGrid, MatrixCells } from './MatrixCells'
-import { cellCounts, cellState, matrixRenderRuns, type Outcome, outcomes } from './matrix-model'
+import {
+  cellCounts,
+  cellState,
+  matrixRenderRuns,
+  type Outcome,
+  outcomes,
+  stillGoing,
+} from './matrix-model'
 
 // One launch of a matrix: every cell it submitted, with the run it made or
 // the reason it could not start, and how that run went. The runs themselves
@@ -50,15 +57,17 @@ export function MatrixRunPage({
   const [stopping, setStopping] = useState(false)
   const [retryKey, setRetryKey] = useState(() => crypto.randomUUID())
   const run = useQuery(presetQueries.matrixRun(slug, id))
-  const hasLiveCells = (pages: readonly { data: readonly CellRun[] }[]) =>
-    pages.some((page) => page.data.some((row) => !isTerminal(row.status)))
+  const goingIn = (pages: readonly { data: readonly CellRun[] }[]) => {
+    const read = new Map(pages.flatMap((page) => page.data.map((row) => [row.id, row.status])))
+    return stillGoing(run.data?.cells ?? [], (runID) => read.get(runID))
+  }
   const runs = useInfiniteQuery({
     ...runQueries.list(slug, { matrix_run_id: id, limit: 200, sort: 'created_at' }),
-    refetchInterval: (query) => (hasLiveCells(query.state.data?.pages ?? []) ? 5000 : false),
+    refetchInterval: (query) => (goingIn(query.state.data?.pages ?? []) ? 5000 : false),
   })
   const summary = useQuery({
     ...presetQueries.matrixRunSummary(slug, id),
-    refetchInterval: hasLiveCells(runs.data?.pages ?? []) ? 5000 : false,
+    refetchInterval: goingIn(runs.data?.pages ?? []) ? 5000 : false,
   })
   const comparisons = useMemo(
     () => new Map(summary.data?.cells.map((cell) => [cell.index, cell])),

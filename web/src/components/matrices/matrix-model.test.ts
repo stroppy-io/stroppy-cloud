@@ -17,6 +17,7 @@ import {
   outcomeOf,
   parseAxisValue,
   sharedKinds,
+  stillGoing,
   textOfValue,
 } from './matrix-model'
 
@@ -196,6 +197,14 @@ describe('what a launch still offers to do', () => {
     expect(
       cellCounts([...cells, { index: 5, preset_id: 'p', inputs: {} }], () => undefined)
     ).toMatchObject({ live: 0, unread: 4, missing: 1, toRetry: 2 })
+  })
+  it('keeps reading a launch while a run goes or its status was not read yet', () => {
+    // Right after the launch the list does not have the cells' runs yet.
+    expect(stillGoing(cells, () => undefined)).toBe(true)
+    expect(stillGoing(cells, statusOf)).toBe(true)
+    expect(stillGoing(cells, (run) => (run === 'running' ? 'completed' : statuses[run]))).toBe(
+      false
+    )
   })
 })
 it('previews only the requested prefix without building the product', () => {

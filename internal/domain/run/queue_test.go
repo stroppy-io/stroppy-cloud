@@ -57,6 +57,61 @@ func poolSpec(pool string) json.RawMessage {
 	})
 }
 
+// A Yandex run that creates no machine (every role on a brought one) still
+// declares its security group and the subnet of the profile's zone: the
+// pipeline reads the zones with the same spec.YandexZones, so the queue gives
+// it a block too, or provisioning fails for want of one.
+func TestQueueAllocatesASubnetToARunOfBroughtMachines(t *testing.T) {
+	t.Parallel()
+
+	profile := uuid.New()
+	var spec pipelinespec.Run
+	if err := json.Unmarshal(poolSpec("10.9.0.0/24"), &spec); err != nil {
+		t.Fatal(err)
+	}
+	spec.Machines = nil
+	r := Run{ID: uuid.New(), Status: StatusPending, RunSpec: mustJSON(spec)}
+	r.Snapshot.ProviderProfile.ID = profile
+	svc := &Service{access: queueAccess{}, repo: queueRepo{}}
+	quotas := map[uuid.UUID]quotaRead{profile: {profile: provider.Profile{Kind: provider.KindYandex, Status: provider.StatusReady, ConfigRevision: provider.ConfigRevision}}}
+	d, err := svc.decide(t.Context(), uuid.New(), []Run{r}, quotas)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !d.admit[0] {
+		t.Fatalf("the run waits: %+v", d.waits[0])
+	}
+	var got pipelinespec.Run
+	if err := json.Unmarshal(d.specs[0], &got); err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Network.Subnets) != 1 || got.Network.Subnets[0].Zone != "ru-central1-d" {
+		t.Fatalf("subnets: %+v", got.Network.Subnets)
+	}
+}
+
+// Enrolling machines over ssh provisions nothing: no subnet is held for it.
+func TestQueueAllocatesNoSubnetToAnEnroll(t *testing.T) {
+	t.Parallel()
+
+	var demand pipelinespec.Run
+	if err := json.Unmarshal(poolSpec("10.9.0.0/24"), &demand); err != nil {
+		t.Fatal(err)
+	}
+	demand.Machines = nil
+	row := Run{ID: uuid.New(), Status: StatusPending, RunSpec: mustJSON(demand)}
+	row.Snapshot.Pack = &PackSnapshot{StandOp: &StandOpSnapshot{Stand: "lab", Kind: StandOpEnroll}}
+	room := queueRoom{pools: map[uuid.UUID]*subnetPool{}, held: map[uuid.UUID][]pipelinespec.Run{}}
+	svc := &Service{access: queueAccess{}, repo: queueRepo{}}
+	rewritten, pool, wait, err := svc.trialSubnet(t.Context(), uuid.New(), &row, &room, &demand)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rewritten != nil || pool != nil || wait.WaitingFor != "" {
+		t.Fatalf("an enroll was given a subnet: %s %+v", rewritten, wait)
+	}
+}
+
 func TestQueueAllocatesSubnets(t *testing.T) {
 	profile := uuid.New()
 	queued := func(raw json.RawMessage) Run {
