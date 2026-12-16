@@ -4,6 +4,7 @@ import {
   canonical,
   emptyDraft,
   patchEntry,
+  readPresetDocument,
   renameEntry,
   sameWrite,
   validationInput,
@@ -70,4 +71,34 @@ it('checks launch fields, never the saved name or description', () => {
   const input = { test: 'a/b@v0/t', inputs: { size: 1 }, provider_profile_id: 'p', bind: {} }
   expect(validationInput({ ...input, name: 'a', description: 'b' })).toEqual(input)
   expect(validationInput(undefined)).toBeUndefined()
+})
+
+describe('a preset document', () => {
+  const example = `api_version: stroppy.io/v1
+kind: Preset
+metadata:
+  name: nightly tpc-c
+spec:
+  test: stroppy/postgres-tpcc@v0/tpcc
+  inputs: { warehouses: 100 }
+  provider_profile: yc`
+
+  it('reads a document in YAML or JSON', () => {
+    const read = readPresetDocument(example)
+    expect(read.ok && read.document.metadata?.name).toBe('nightly tpc-c')
+    expect(read.ok && read.document.spec.inputs).toEqual({ warehouses: 100 })
+    expect(
+      readPresetDocument(JSON.stringify({ kind: 'Preset', spec: { test: 'a/b@v0/c' } })).ok
+    ).toBe(true)
+  })
+
+  it.each([
+    ['empty', '  ', 'empty'],
+    ['broken JSON', '{"kind": ', 'syntax'],
+    ['another kind', 'kind: Matrix\nspec: {}', 'shape'],
+  ])('refuses %s as a value, never a throw', (_, text, reason) => {
+    const read = readPresetDocument(text)
+    expect(read.ok).toBe(false)
+    expect(!read.ok && read.reason).toBe(reason)
+  })
 })

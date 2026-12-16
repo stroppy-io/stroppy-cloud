@@ -22,7 +22,7 @@ type standWire struct {
 	Origin   string            `json:"origin"`
 	State    string            `json:"state"`
 	Labels   map[string]string `json:"labels"`
-	Machines []map[string]any  `json:"machines"`
+	Machines *[]map[string]any `json:"machines"`
 	LeasedTo *uuid.UUID        `json:"leased_to"`
 	DirtyBy  *uuid.UUID        `json:"dirty_by"`
 }
@@ -85,6 +85,14 @@ func TestIntegrationStands(t *testing.T) {
 	}
 	e.want(e.req(http.MethodGet, "/api/v1/t/"+slug+"/stands", nil, viewer), http.StatusOK, &page)
 	require.Len(t, page.Data, 1)
+	// The listing does not ask Graphene for machines, so it names none; one
+	// stand's answer does, and an empty stand is an empty list.
+	require.Nil(t, page.Data[0].Machines)
+
+	var one standWire
+	e.want(e.req(http.MethodGet, "/api/v1/t/"+slug+"/stands/"+page.Data[0].ID.String(), nil, viewer), http.StatusOK, &one)
+	require.NotNil(t, one.Machines)
+	require.Empty(t, *one.Machines)
 
 	patch := func(token string, body map[string]any) resp {
 		return e.req(http.MethodPatch, "/api/v1/t/"+slug+"/stands/"+stand.ID.String(), body, token)

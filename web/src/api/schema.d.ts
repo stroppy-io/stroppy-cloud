@@ -3414,7 +3414,8 @@ export interface components {
             labels: {
                 [key: string]: string;
             };
-            machines: components["schemas"]["StandMachine"][];
+            /** @description The stand's machines as Graphene reports them; only in the answer about one stand, the list does not ask Graphene per stand. */
+            machines?: components["schemas"]["StandMachine"][];
             /** Format: uuid */
             from_run?: string;
             /** Format: uuid */

@@ -18,22 +18,13 @@ import {
   TextArea,
 } from '@grafana/ui'
 import { applyServerErrors, firstError, REWARD_EARLY } from '@helpers/form'
-import { parseDocument } from '@helpers/yaml'
 import { useForm } from '@tanstack/react-form'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { z } from 'zod'
-
-// A pasted or dropped document is read before it is sent: the kind is the
-// preset's and the spec is there.
-const document = z.object({
-  api_version: z.string().default('stroppy.io/v1'),
-  kind: z.literal('Preset'),
-  metadata: z.object({ name: z.string(), description: z.string().optional() }).optional(),
-  spec: z.record(z.string(), z.json()),
-})
+import { readPresetDocument } from './preset-model'
 
 const EXAMPLE = `api_version: stroppy.io/v1
 kind: Preset
@@ -54,20 +45,17 @@ export function PresetImportModal({ slug, onClose }: { slug: string; onClose: ()
   const schema = useMemo(
     () =>
       z.object({
-        text: z
-          .string()
-          .trim()
-          .min(1, t('presets.import.empty'))
-          .superRefine((text, ctx) => {
-            const parsed = document.safeParse(parseDocument(text))
-            if (!parsed.success)
-              ctx.addIssue({
-                code: 'custom',
-                message: t('presets.import.parseError', {
-                  detail: parsed.error.issues[0]?.message ?? '',
-                }),
-              })
-          }),
+        text: z.string().superRefine((text, ctx) => {
+          const read = readPresetDocument(text)
+          if (!read.ok)
+            ctx.addIssue({
+              code: 'custom',
+              message:
+                read.reason === 'empty'
+                  ? t('presets.import.empty')
+                  : t('presets.import.parseError', { detail: read.detail }),
+            })
+        }),
       }),
     [t]
   )
@@ -76,10 +64,10 @@ export function PresetImportModal({ slug, onClose }: { slug: string; onClose: ()
     validators: { onDynamic: schema },
     ...REWARD_EARLY,
     onSubmit: async ({ value, formApi }) => {
-      const parsed = document.safeParse(parseDocument(value.text))
-      if (!parsed.success) return
+      const read = readPresetDocument(value.text)
+      if (!read.ok) return
       try {
-        const created = await presetMutations.importDocument(slug, parsed.data)
+        const created = await presetMutations.importDocument(slug, read.document)
         await client.invalidateQueries({ queryKey: keys.t(slug) })
         toast.success(t('presets.import.done', { name: created.name }))
         onClose()

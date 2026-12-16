@@ -179,4 +179,30 @@ export const REWARD_EARLY = {
       if (fieldApi.state.meta.errors.length) void fieldApi.validate('blur')
     },
   },
+  // A refused submit takes the person to the first field that says why.
+  // Typed by what it reads: a form type here would take part in inferring
+  // every form's values.
+  onSubmitInvalid: ({
+    formApi,
+  }: {
+    formApi: { state: { fieldMeta: Record<string, { errors: readonly unknown[] } | undefined> } }
+  }) =>
+    focusFirstInvalid(
+      Object.entries(formApi.state.fieldMeta)
+        .filter(([, meta]) => meta?.errors.length)
+        .map(([name]) => name)
+    ),
+}
+
+// Focuses the control of the invalid field that stands first on the page;
+// a control carries its field's name as its id (`id={field.name}`).
+export function focusFirstInvalid(names: readonly string[], root: Document = document) {
+  const controls = names.flatMap((name) => {
+    const control = root.getElementById(name)
+    return control ? [control] : []
+  })
+  controls.sort((a, b) =>
+    a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1
+  )
+  controls[0]?.focus()
 }

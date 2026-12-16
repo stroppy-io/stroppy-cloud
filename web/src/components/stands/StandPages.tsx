@@ -85,12 +85,6 @@ export function StandListPage({
         width: 132,
         cell: (stand) => <StandOriginBadge origin={stand.origin} />,
       }),
-      col.number<Stand>({
-        id: 'machines',
-        header: t('stands.list.machines'),
-        value: (stand) => stand.machines.length,
-        width: 120,
-      }),
       col.time<Stand>({
         id: 'created',
         header: t('stands.facts.created'),
@@ -198,6 +192,8 @@ export function StandPage({ slug, id }: { slug: string; id: string }) {
   }
 
   const current: Stand = stand.data
+  // The answer about one stand always lists its machines; the listing does not.
+  const machines = current.machines ?? []
   const held = current.state !== 'free'
 
   return (
@@ -210,13 +206,13 @@ export function StandPage({ slug, id }: { slug: string; id: string }) {
             <Stack alignItems="center" gap={1}>
               {/* A stand without machines is filled first; one with machines is deployed. */}
               <Button
-                variant={current.machines.length ? 'secondary' : 'primary'}
+                variant={machines.length ? 'secondary' : 'primary'}
                 icon="plus"
                 onClick={() => setDialog('machines')}
               >
                 {t('stands.ssh.title')}
               </Button>
-              {current.machines.length > 0 && (
+              {machines.length > 0 && (
                 <Button
                   icon="play"
                   tooltip={held ? t(`stands.stateHint.${current.state}`) : undefined}
@@ -266,7 +262,7 @@ export function StandPage({ slug, id }: { slug: string; id: string }) {
         <StandFacts slug={slug} stand={current} />
         <Stack direction="column" gap={1}>
           <SectionTitle>{t('stands.list.machines')}</SectionTitle>
-          <StandMachines machines={current.machines} />
+          <StandMachines machines={machines} />
         </Stack>
       </Stack>
       {dialog === 'edit' && (

@@ -29520,11 +29520,13 @@ func (s *SharedRunPackTextsItem) init() SharedRunPackTextsItem {
 
 // Ref: #/components/schemas/Stand
 type Stand struct {
-	ID       uuid.UUID      `json:"id"`
-	Name     string         `json:"name"`
-	Origin   StandOrigin    `json:"origin"`
-	State    StandState     `json:"state"`
-	Labels   StandLabels    `json:"labels"`
+	ID     uuid.UUID   `json:"id"`
+	Name   string      `json:"name"`
+	Origin StandOrigin `json:"origin"`
+	State  StandState  `json:"state"`
+	Labels StandLabels `json:"labels"`
+	// The stand's machines as Graphene reports them; only in the answer about one stand, the list does
+	// not ask Graphene per stand.
 	Machines []StandMachine `json:"machines"`
 	FromRun  OptUUID        `json:"from_run"`
 	LeasedTo OptUUID        `json:"leased_to"`

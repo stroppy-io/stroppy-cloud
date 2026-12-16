@@ -50,7 +50,7 @@ func (h *Handler) ListStands(ctx context.Context, params oas.ListStandsParams) (
 
 	out := &oas.ListStandsOK{Data: make([]oas.Stand, 0, len(list)), Meta: meta}
 	for i := range list {
-		out.Data = append(out.Data, standOf(list[i], nil))
+		out.Data = append(out.Data, standOf(list[i]))
 	}
 
 	return out, nil
@@ -108,7 +108,7 @@ func (h *Handler) CreateStand(
 		return nil, err
 	}
 
-	out := standOf(stand, nil)
+	out := standOf(stand)
 
 	return &out, nil
 }
@@ -125,7 +125,8 @@ func (h *Handler) GetStand(ctx context.Context, params oas.GetStandParams) (*oas
 		return nil, err
 	}
 
-	out := standOf(stand, machines)
+	out := standOf(stand)
+	out.Machines = machinesOf(machines)
 
 	return &out, nil
 }
@@ -153,7 +154,7 @@ func (h *Handler) PatchStand(
 		return nil, err
 	}
 
-	out := standOf(stand, nil)
+	out := standOf(stand)
 
 	return &out, nil
 }
@@ -187,7 +188,7 @@ func (h *Handler) ReleaseStand(
 		return nil, err
 	}
 
-	out := standOf(stand, nil)
+	out := standOf(stand)
 
 	return &out, nil
 }
@@ -271,11 +272,12 @@ func writeOf(name string, labels oas.OptStandWriteLabels) stands.Write {
 	return w
 }
 
-// standOf is the wire form of a stand; without its machines on a listing.
-func standOf(stand stands.Stand, machines []stands.Machine) oas.Stand {
+// standOf is the wire form of a stand without its machines: only the answer
+// about one stand asks Graphene for them (machinesOf).
+func standOf(stand stands.Stand) oas.Stand {
 	out := oas.Stand{
 		ID: stand.ID, Name: stand.Name, Origin: oas.StandOrigin(stand.Origin), State: oas.StandState(stand.State),
-		Labels: oas.StandLabels(stand.Labels), Machines: []oas.StandMachine{}, CreatedAt: stand.CreatedAt,
+		Labels: oas.StandLabels(stand.Labels), CreatedAt: stand.CreatedAt,
 	}
 	if len(stand.Labels) == 0 {
 		out.Labels = oas.StandLabels{}
@@ -289,6 +291,13 @@ func standOf(stand stands.Stand, machines []stands.Machine) oas.Stand {
 		out.KeepUntil = oas.NewOptDateTime(*stand.KeepUntil)
 	}
 
+	return out
+}
+
+// machinesOf is a stand's machines on the wire; an empty stand is an empty
+// list, never an absent one.
+func machinesOf(machines []stands.Machine) []oas.StandMachine {
+	out := make([]oas.StandMachine, 0, len(machines))
 	for _, kept := range machines {
 		machine := oas.StandMachine{
 			Name: kept.Name, Labels: oas.StandMachineLabels(kept.Labels), Agent: kept.Agent,
@@ -320,7 +329,7 @@ func standOf(stand stands.Stand, machines []stands.Machine) oas.Stand {
 			})
 		}
 
-		out.Machines = append(out.Machines, machine)
+		out = append(out, machine)
 	}
 
 	return out

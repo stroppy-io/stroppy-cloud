@@ -1,3 +1,4 @@
+import { Controls } from '@components/Controls'
 import { FormSection } from '@components/FormSection'
 import { css, cx } from '@emotion/css'
 import type { GrafanaTheme2 } from '@grafana/data'
@@ -302,9 +303,9 @@ function FieldRenderer({
     !['object', 'oneOf'].includes(fieldKind(listItem(f) ?? f))
   ) {
     return wrap(
-      <div className={styles.ro}>
+      <Controls className={styles.ro}>
         {value.length ? value.map(String).join(', ') : <Text color="secondary">—</Text>}
-      </div>
+      </Controls>
     )
   }
 
@@ -470,7 +471,7 @@ function FieldRenderer({
       const fields = objectFields(f)
       const v = asValues(value)
       return wrap(
-        <div className={styles.nested}>
+        <Controls className={styles.nested}>
           <div className={styles.grid}>
             {fields
               .filter((c) => evalWhen(c.when, root, v))
@@ -490,7 +491,7 @@ function FieldRenderer({
                 />
               ))}
           </div>
-        </div>
+        </Controls>
       )
     }
     case 'oneOf': {
@@ -504,7 +505,7 @@ function FieldRenderer({
         value: k,
       }))
       return wrap(
-        <div className={styles.nested}>
+        <Controls className={styles.nested}>
           <Field>
             <RadioButtonGroup
               aria-label={label}
@@ -542,7 +543,7 @@ function FieldRenderer({
                 />
               ))}
           </div>
-        </div>
+        </Controls>
       )
     }
     case 'list': {
@@ -557,7 +558,7 @@ function FieldRenderer({
           raw: choiceRaw(o.value),
         }))
         return wrap(
-          <div className={styles.options}>
+          <Controls className={styles.options}>
             {options.map((o) => (
               <Checkbox
                 key={String(o.raw)}
@@ -571,11 +572,11 @@ function FieldRenderer({
                 }
               />
             ))}
-          </div>
+          </Controls>
         )
       }
       return wrap(
-        <div>
+        <Controls>
           {arr.map((it, i) => (
             <div key={i} className={styles.row}>
               <div className={styles.fill}>
@@ -635,7 +636,7 @@ function FieldRenderer({
               {t('common.actions.add')}
             </Button>
           )}
-        </div>
+        </Controls>
       )
     }
     case 'map': {
@@ -644,7 +645,7 @@ function FieldRenderer({
       const vf = f.map?.valueField
       const vkind = vf ? fieldKind(vf) : 'string'
       return wrap(
-        <div>
+        <Controls>
           {entries.map(([k, v], i) => (
             <div key={i} className={styles.row}>
               <Input
@@ -716,7 +717,7 @@ function FieldRenderer({
               {t('common.actions.add')}
             </Button>
           )}
-        </div>
+        </Controls>
       )
     }
     case 'ref':

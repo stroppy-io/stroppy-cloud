@@ -77,7 +77,7 @@ export function StandFacts({ slug, stand }: { slug: string; stand: Stand }) {
 }
 
 // The machines of a stand as its agents describe them.
-export function StandMachines({ machines }: { machines: Stand['machines'] }) {
+export function StandMachines({ machines }: { machines: NonNullable<Stand['machines']> }) {
   const { t } = useTranslation()
   if (!machines.length) return <Text color="secondary">{t('stands.machines.empty')}</Text>
   return (

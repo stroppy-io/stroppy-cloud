@@ -3,6 +3,7 @@ import { isApiError } from '@api/errors'
 import { presetQueries } from '@api/queries/presets'
 import { providerQueries } from '@api/queries/settings'
 import type { Schedule, Schemas } from '@api/types'
+import { Controls } from '@components/Controls'
 import { FormActions } from '@components/FormActions'
 import { FormSection } from '@components/FormSection'
 import { css } from '@emotion/css'
@@ -24,7 +25,7 @@ import { listTimeZones, localTimeZone, zoneOffsetLabel } from '@helpers/timezone
 import { useTenant } from '@hooks/useTenant'
 import { useForm, useStore } from '@tanstack/react-form'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { type ReactNode, useCallback, useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { z } from 'zod'
 import { CronPreview } from './CronPreview'
@@ -385,6 +386,3 @@ export function ScheduleForm({
 
 // The controls of one field side by side. `Field` hands its `invalid` to
 // its child; this keeps it off the DOM.
-function Controls({ children }: { children: ReactNode; invalid?: boolean }) {
-  return <div>{children}</div>
-}

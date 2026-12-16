@@ -174,7 +174,7 @@ components:
       enum: [keep, ssh, deploy]
     Stand:
       type: object
-      required: [id, name, origin, state, labels, machines, created_at]
+      required: [id, name, origin, state, labels, created_at]
       properties:
         id: { type: string, format: uuid }
         name: { type: string }
@@ -183,6 +183,7 @@ components:
         labels: { type: object, additionalProperties: { type: string } }
         machines:
           type: array
+          description: The stand's machines as Graphene reports them; only in the answer about one stand, the list does not ask Graphene per stand.
           items: { $ref: '#/components/schemas/StandMachine' }
         # from_run is the run whose keep made the stand (origin keep).
         from_run: { type: string, format: uuid }

@@ -2,7 +2,7 @@
   "version": "0.9.0",
   "hash": "sha256 (JSON canonicalized)",
   "files": {
-    "openapi/openapi.yaml": "b6f8aec293dda3d76a538a47e2d1cd791314c0c3f12c9f002d00444fe9408f51",
+    "openapi/openapi.yaml": "aff8bb6853f28651aab74b7e6047c9948b786d5d3a28d9b03be4795d09de8796",
     "pipelines/go.mod": "04a3bd32848f07f8a7377906484137a0a73561ded58e38e88bc50661d9b28642",
     "pipelines/live/tests/platform/contracts/test-patch.json": "89fd06898e933f3d542628e9923fbad950bafd4fb1bb893655a67167801415e0",
     "pipelines/schemas/testdata/provider.aws.credentials@1.json": "d1d0664b8badcacebabe02de47320de1fce6e62c1f7448d74ba4cb5435320604",
@@ -22,7 +22,7 @@
     "pipelines/spec/spec.go": "2b02760f0b19ae77a1a21a14a6aa43875b9a9659d7557f22ed1cfa75cf5f2665",
     "web/src/api/enums.ts": "028a29a49a5c6e063d4ac60856f31a91d47f0b3d0a87fe1a186459a54b7adb9e",
     "web/src/api/json.ts": "fa18ed250071e855612c04227f3f6f20c79875811bbe1d2a95a2d42f1c84d341",
-    "web/src/api/schema.d.ts": "241d4179319f19223363ae7e4369ae19c55ed96a5247414b415a163acbc54197",
+    "web/src/api/schema.d.ts": "09ff2be76fe677b7c92c431d6da9deebc346bbe18b3e2615a14a1bcf71c1e39b",
     "web/src/schemas/index.ts": "9a335c82550cee8a07d6ac962ce847b968da1b9a2b7204cb3186d69d00d42611",
     "web/src/schemas/provider.aws.credentials_v1.json": "d1d0664b8badcacebabe02de47320de1fce6e62c1f7448d74ba4cb5435320604",
     "web/src/schemas/provider.aws.credentials_v1.ts": "12f407d6afa5bdd22bcbfcfe82deebd9d0e4bb33c2d36ccf5957c6bd239ccdff",

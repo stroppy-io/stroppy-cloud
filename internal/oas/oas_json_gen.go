@@ -53551,12 +53551,14 @@ func (s *Stand) encodeFields(e *jx.Encoder) {
 		s.Labels.Encode(e)
 	}
 	{
-		e.FieldStart("machines")
-		e.ArrStart()
-		for _, elem := range s.Machines {
-			elem.Encode(e)
+		if s.Machines != nil {
+			e.FieldStart("machines")
+			e.ArrStart()
+			for _, elem := range s.Machines {
+				elem.Encode(e)
+			}
+			e.ArrEnd()
 		}
-		e.ArrEnd()
 	}
 	{
 		if s.FromRun.Set {
@@ -53666,7 +53668,6 @@ func (s *Stand) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"labels\"")
 			}
 		case "machines":
-			requiredBitSet[0] |= 1 << 5
 			if err := func() error {
 				s.Machines = make([]StandMachine, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -53745,7 +53746,7 @@ func (s *Stand) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [2]uint8{
-		0b00111111,
+		0b00011111,
 		0b00000100,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {

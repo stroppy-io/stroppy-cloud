@@ -2,6 +2,8 @@
 // API takes. Pure: the pages render it.
 import type { PresetWrite } from '@api/queries/presets'
 import type { Values } from '@components/schema/engine'
+import { parseDocument } from '@helpers/yaml'
+import { z } from 'zod'
 
 export type Binding = NonNullable<PresetWrite['bind']>
 
@@ -111,4 +113,35 @@ export function validationInput(preset: PresetWrite | undefined) {
   if (!preset) return undefined
   const { test, inputs, bind, provider_profile_id } = preset
   return { test, inputs, bind, provider_profile_id }
+}
+
+// A pasted or dropped document is read before it is sent: the kind is the
+// preset's and the spec is there.
+const presetDocument = z.object({
+  api_version: z.string().default('stroppy.io/v1'),
+  kind: z.literal('Preset'),
+  metadata: z.object({ name: z.string(), description: z.string().optional() }).optional(),
+  spec: z.record(z.string(), z.json()),
+})
+
+export type PresetDocument = z.infer<typeof presetDocument>
+
+// A document's reading is a value: the document, or why it is not one
+// (nothing pasted, text that is no YAML or JSON, or not a preset's shape).
+export type PresetDocumentRead =
+  | { ok: true; document: PresetDocument }
+  | { ok: false; reason: 'empty' | 'syntax' | 'shape'; detail: string }
+
+export function readPresetDocument(text: string): PresetDocumentRead {
+  if (!text.trim()) return { ok: false, reason: 'empty', detail: '' }
+  let raw: unknown
+  try {
+    raw = parseDocument(text)
+  } catch (e) {
+    return { ok: false, reason: 'syntax', detail: e instanceof Error ? e.message : String(e) }
+  }
+  const parsed = presetDocument.safeParse(raw)
+  return parsed.success
+    ? { ok: true, document: parsed.data }
+    : { ok: false, reason: 'shape', detail: parsed.error.issues[0]?.message ?? '' }
 }

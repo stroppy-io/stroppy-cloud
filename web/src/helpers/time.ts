@@ -9,8 +9,16 @@ export function relativeTime(iso: string | null | undefined, now = Date.now()): 
   if (abs < 45) return rtf.format(sign * Math.round(abs), 'second')
   if (abs < 3600) return rtf.format(sign * Math.round(abs / 60), 'minute')
   if (abs < 86400) return rtf.format(sign * Math.round(abs / 3600), 'hour')
-  if (abs < 86400 * 30) return rtf.format(sign * Math.round(abs / 86400), 'day')
+  // Past a day, days are calendar days: `numeric: 'auto'` says «tomorrow»,
+  // which 34 hours ahead in the evening is not.
+  if (abs < 86400 * 30) return rtf.format(calendarDays(now, new Date(iso).getTime()), 'day')
   return new Date(iso).toLocaleDateString(i18n.language)
+}
+
+// Local calendar days from one instant to another; rounding absorbs a DST hour.
+function calendarDays(from: number, to: number): number {
+  const midnight = (t: number) => new Date(t).setHours(0, 0, 0, 0)
+  return Math.round((midnight(to) - midnight(from)) / 86_400_000)
 }
 
 export function formatDateTime(iso: string | null | undefined): string {
