@@ -14,8 +14,11 @@ import (
 /*
 INFRA: connections come up in order and the first failure aborts — a
 process that started without its database would answer clients with
-errors while looking alive. Graphene is dialed lazily: its probe gates
-readiness, not startup, so a Graphene redeploy does not crash-loop us.
+errors while looking alive. Graphene is dialed lazily and gates neither
+startup nor readiness: a Graphene or Temporal stall would take the only pod
+out of the balancer and answer 503 on every page, those that need no run
+too. It shows as a down component of /public/health, and the calls that
+need it answer their own error.
 */
 
 // Infra is the raised connections.
@@ -41,9 +44,9 @@ func (in *Infra) Probes() map[string]xprobe.Probe {
 	}
 }
 
-// Probe is process readiness: every dependency at once.
+// Probe is process readiness: the database, without which no page works.
 func (in *Infra) Probe() xprobe.Probe {
-	return xprobe.All(in.Postgres.Probe(), in.Graphene.Probe())
+	return in.Postgres.Probe()
 }
 
 // Close releases what holds state.
