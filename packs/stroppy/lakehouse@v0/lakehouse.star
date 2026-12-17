@@ -218,6 +218,11 @@ def trino_files(m, coordinator_ip, catalog_ip, heap_gb):
     ]
     if coordinator:
         config.append("node-scheduler.include-coordinator=true")
+        # The coordinator pulls each join's dynamic filter domains from the
+        # workers through its scheduler client: past the 16 MB default the
+        # query fails with "Buffering capacity exceeded". Workers have no
+        # scheduler client and refuse the property.
+        config.append("scheduler.http-client.max-response-content-length=256MB")
     return {
         "/etc/trino/config.properties": "\n".join(config) + "\n",
         "/etc/trino/node.properties": "node.environment=stroppy\nnode.id=%s\nnode.data-dir=/data/trino\n" % m.name,

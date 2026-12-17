@@ -28,6 +28,17 @@ def test_the_coordinator_works_too():
     files = trino_files(struct(name = "engine-1", ip = "10.0.0.5"), "10.0.0.5", "10.0.0.5", 100)
     t.eq("node-scheduler.include-coordinator=true" in files["/etc/trino/config.properties"], True)
 
+def test_the_coordinator_reads_large_dynamic_filters():
+    # The coordinator pulls a join's dynamic filter domains from the workers
+    # through its scheduler client; past the 16 MB default the query fails
+    # (Garage SF 10, throughput_2: "Buffering capacity 16777216 exceeded").
+    # The scheduler client exists on the coordinator only, and Trino refuses
+    # to start with a property nothing reads.
+    limit = "scheduler.http-client.max-response-content-length=256MB"
+    coordinator = trino_files(struct(name = "engine-1", ip = "10.0.0.5"), "10.0.0.5", "10.0.0.5", 100)
+    t.eq(limit in coordinator["/etc/trino/config.properties"], True)
+    t.eq(limit in trino_files(_node, "10.0.0.5", "10.0.0.5", 100)["/etc/trino/config.properties"], False)
+
 def test_the_catalog_leaves_the_balancer_port_free():
     # Containers share the machine's network with the storage balancer.
     t.eq(CATALOG_METRICS_PORT != PORT, True)
