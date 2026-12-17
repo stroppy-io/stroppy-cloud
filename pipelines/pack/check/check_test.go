@@ -166,6 +166,8 @@ func TestEachCheckRejects(t *testing.T) {
 		{name: "missing pick text", old: "", new: "", mut: func(in *Input) { delete(in.Locales["ru"], "metrics.p95") }, pre: false, code: CodeTextMissing, sev: SevError},
 		{name: "bad cel", old: `cel("ok == 'yes'")`, new: `cel("ok == ")`, mut: nil, pre: false, code: CodeQueryInvalid, sev: SevError},
 		{name: "cel with undeclared names parses", old: `cel("ok == 'yes'")`, new: `cel("status == 'passed' && run.x < 2")`, mut: nil, pre: false, code: "", sev: ""},
+		{name: "a page source reads inputs, run and status", old: `fmt("subj", warehouses = warehouses)`, new: `fmt("subj", warehouses = cel("string(inputs.warehouses) + run.status + status"))`, mut: nil, pre: false, code: "", sev: ""},
+		{name: "a page source naming what the page has not", old: `fmt("subj", warehouses = warehouses)`, new: `fmt("subj", warehouses = cel("root.warehouses"))`, mut: nil, pre: false, code: CodeQueryInvalid, sev: SevError},
 		{name: "bad logsql", old: `log_counts("error | stats by (role) count()")`, new: `log_counts("error | nosuch count()")`, mut: func(in *Input) { in.LogsQL = refusingLogsQL{} }, pre: false, code: CodeQueryInvalid, sev: SevError},
 		{name: "fail params", old: `ctx.fail(broken, check = "c")`, new: `ctx.fail(broken, wrong = "c")`, mut: nil, pre: false, code: CodeParamsMismatch, sev: SevError},
 		{name: "refuse params", old: `refuse(small, need_gb = 1)`, new: `refuse(small, need_gb = 1, extra = 2)`, mut: nil, pre: false, code: CodeParamsMismatch, sev: SevError},

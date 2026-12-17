@@ -52,7 +52,7 @@ def _names(by_key):
     return "{" + ", ".join(["'%s': '%s'" % (k, v) for k, v in sorted(by_key.items())]) + "}"
 
 # The stand as the run table names it: storage, catalog and engine.
-_subject = "%s[root.storage] + ' · ' + %s[root.catalog] + ' · ' + %s[root.engine]" % (
+_subject = "%s[inputs.storage] + ' · ' + %s[inputs.catalog] + ' · ' + %s[inputs.engine]" % (
     _names({k: v.name for k, v in _storages.items()}), _names(lakehouse.names), _names(lakehouse.names))
 
 def _stand(i, env):

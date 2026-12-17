@@ -713,7 +713,9 @@ func (ch *checker) query(ctx context.Context, src *abi.Source, pos abi.Position)
 			ch.add(SevError, CodeQueryInvalid, pos.File, spos(pos), fmt.Sprintf("MetricsQL: %v", err), "expr", src.Expr)
 		}
 	case abi.SrcCEL:
-		ch.cel(src.Expr, "CEL", pos)
+		if err := validSourceCEL(src.Expr); err != nil {
+			ch.add(SevError, CodeQueryInvalid, pos.File, spos(pos), fmt.Sprintf("CEL: %v", err), "expr", src.Expr)
+		}
 	case abi.SrcLogCounts:
 		ch.logs(ctx, src.Expr, pos)
 	}
