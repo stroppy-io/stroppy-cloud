@@ -121,9 +121,13 @@ const awaitCeiling = 24 * time.Hour
 // silent before the engine gives it up. An agent reconnects to the door for
 // about a hundred seconds when Graphene restarts; with a minute the engine
 // took the reconnection for a dead worker and retried a load of sixteen
-// minutes from its start. A short activity keeps its minute: its retry costs
-// little and comes sooner.
-const longSilence = 5 * time.Minute
+// minutes from its start. With five minutes an eleven-minute outage of the
+// cluster that holds Graphene (2026-12-17) did the same to every running job:
+// a retry replaces the container, so a benchmark hours in started over. A
+// dead machine is noticed this much later, a small price next to runs that
+// take hours. A short activity keeps its minute: its retry costs little and
+// comes sooner.
+const longSilence = 30 * time.Minute
 
 // threshold is the value a metric wait's condition is measured against.
 func threshold(value float64) *float64 { return &value }
