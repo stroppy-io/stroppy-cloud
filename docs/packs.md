@@ -204,9 +204,10 @@ before or after it.
 An action's window may carry its own plan: `expected = d` is the first
 window's planned duration over the step's (`at(signal, s, expected = d)`
 for a window a signal opens), since one run of a step may be longer than
-another; `timeout = d` is the action's hard limit — past it the open
-window times out and the run ends with a timeout, as past a step's own
-limit (the step's plan times `step_timeout_factor` plus the slack).
+another. A plan is an estimate for the launch form and the ETA, never a
+limit: a step runs until its action ends, since a TPC-DS load or sequence
+rightly takes days at a large scale. A run's only time bound is
+`run_timeout`.
 
 A step runs any number of times: each action is its own window, and
 `name` tells the runs apart (`ctx.container(..., step = s_measure, name =
@@ -694,9 +695,7 @@ provisioned by the user (`STROPPY_INFRA_PACKS_S3_BUCKET`,
 and for an S3-compatible store `STROPPY_INFRA_PACKS_S3_ENDPOINT`).
 
 Settings of a pack run (`STROPPY_INFRA_PACKS_RUN_*`): `run_timeout` (24h)
-bounds a whole run; `step_timeout_factor` (1.5) and `step_timeout_slack`
-(10m) bound a step from its expected duration — limit = expected × factor +
-slack, a step without an expected duration is bounded by the run alone;
+bounds a whole run and is its only time bound (a step has none);
 `progress_interval` (5s) is how often the console reads a live step's
 progress and how often a wait on a metric asks the store;
 `max_records` (100000) caps the
@@ -707,7 +706,7 @@ ask it, and the console reads a live step's progress from it. With none
 a metric condition fails the run
 with the `metrics_unavailable` cause; a window a metric opens fails the
 same way as its step opens, instead of asking an empty address until the
-step's limit. The address is the store as the worker reaches it: on a
+run's bound. The address is the store as the worker reaches it: on a
 cluster the service's name. The run's own telemetry needs no setting: it
 goes to the executor's local intake (below), which needs no address and no
 token of its own. `token_grace` (1h) is how long the run's
@@ -1016,8 +1015,7 @@ one-gigabyte floor, and only the roles and machines are compared; YDB's
 storage disks follow its pdisk rule (`sameYDBDisks`).
 
 `std.benchmark` hands an engine the workload as a struct — `script`,
-`data_gb`, `raw_data_gb`, `vus`, `load_workers`, `analytics`,
-`longest_step_s`, `segment_bound_s`, `runner`. Its `scheduled = True`
+`data_gb`, `raw_data_gb`, `vus`, `load_workers`, `analytics`, `runner`. Its `scheduled = True`
 declares a workload that owns its schedule (a named TPC-H mode, the TPC-DS
 benchmark): its runs have no executor, virtual users, duration or step
 filters, stroppy fixes them, and `workers(i)` sizes the stand where the
@@ -1045,9 +1043,11 @@ stand:
 - `client_tls`, `client_options`, `probe_sql`, `kept_steps`, `dialects` and
   `managed_ydb`, as the sections below describe them.
 
-`std/haproxy.star`'s `proxy_timeout(workload)` is the inactivity timeout a
-proxy in front of the database takes: the bound of a run with its load,
-never below half an hour and never above a day. Every engine's proxy uses it.
+`std/haproxy.star`'s `IDLE_TIMEOUT_S` is the inactivity timeout of a proxy
+in front of the database: the longest HAProxy takes (24 days, its timers are
+32-bit milliseconds), since a long analytic query is silent on its
+connection for as long as it runs and a proxy must never cut it. Every
+engine's proxy uses it.
 
 
 `std.benchmark` passes an engine's `managed_ydb` — the key of a managed YDB
@@ -1673,20 +1673,19 @@ stroppy config). `endpoint` is empty where nothing collects the run's
 telemetry.
 
 **Timeouts.** The run timeout bounds the whole run (`run_timeout`
-failure at the open step). A step with an expected duration is bounded by
-expected × factor + slack (`step_timeout` at that step). Past the limit the
-step's action stops at once: the container of `ctx.container`, `ctx.start`
-and `ctx.command` is cancelled and the agent removes it, a `ctx.sleep` ends;
-the run fails there and does not wait for the action to end in its own time
-(the agent's limit on a container is a day). `wait.*` use their own
-`timeout` argument.
+failure at the open step); a step has no limit of its own. Past the run's
+bound the open action stops at once: the container of `ctx.container`,
+`ctx.start` and `ctx.command` is cancelled and the agent removes it, a
+`ctx.sleep` ends, and the run fails there instead of waiting for Graphene to
+remove the machines. `wait.*` use their own `timeout` argument.
 
 **Failures** are typed. `platform` names its key: `closure_unavailable`,
 `provision_failed`, `machine_unavailable`, `quota_exhausted`, `too_large`,
 `agent_lost`,
 `docker_unavailable`, `image_pull_failed`, `deploy_failed`,
 `service_not_ready`, `link_unreachable`, `metrics_unavailable`,
-`run_timeout`, `step_timeout`, `refused`
+`run_timeout`, `refused`, and `step_timeout` on runs recorded while steps
+still had a limit
 (`spec.PlatformFailures`, the contract's `PackPlatformFailure`; a
 `package` failure of bad code is `evaluation_failed`). The timeline marks
 a failure the platform raised (`platform` on `PackRunTimelineFailure`)

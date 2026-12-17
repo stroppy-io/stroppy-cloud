@@ -330,8 +330,7 @@ def _run(ctx, i, st, engine, script, parameters, score, scheduled, options):
         else:
             windows = step_measure
         result = ctx.container(runner, STROPPY.image, args = args, out = OUT, files = files, step = windows,
-                               name = run["name"], expected = planned,
-                               timeout = runs.run_bound(run, options.data(i)), **run_args)
+                               name = run["name"], expected = planned, **run_args)
         _collect(ctx, result, runner, script, score, options, run)
         if delivery_name != None and result.out:
             deliveries = ctx.file.read(runner, result.out + "/" + delivery_name)
@@ -474,18 +473,10 @@ def benchmark(key, engine, script, inputs, data, parameters, scale = None,
         raw = data(i)
         disk = -int(-(raw * 3 + 2) // 1) if raw > 0 else 1
         concurrent = options.concurrent(i)
-        longest = 0
-        bound = 0
-        for r in i.runs:
-            if r.get("duration") != None:
-                longest = max_number(longest, int(r["duration"].seconds))
-            bound = max_number(bound, int(runs.run_bound(r, raw).seconds))
         items = engine.stand(i, env, struct(
             data_gb = disk,
             load_workers = i.load_workers if hasattr(i, "load_workers") and i.load_workers > 0 else concurrent,
             analytics = analytics,
-            longest_step_s = longest,
-            segment_bound_s = bound,
             runner = runner,
             **facts(i),
         ))

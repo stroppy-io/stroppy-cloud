@@ -57,8 +57,6 @@ type run struct {
 	refusal *spec.Refusal
 	kept    bool
 	failure *FailureError
-	// timeout is the step whose limit ran out, if one did.
-	timedOut string
 	// reverts are each machine's steps that undo the stand's host settings.
 	reverts []hostRevert
 	// hostValues are the sysctl values a setting's function of the machine
@@ -71,8 +69,6 @@ type run struct {
 	collectors map[id.AgentId]collector
 	// nextJob distinguishes invocations, even when they share a machine and image.
 	nextJob int
-	// deadlines are when the open windows' limits end, by window index.
-	deadlines map[int]time.Time
 	// reports are the stand's machines as the run sees them; steals are the
 	// noise poller's samples per machine; links the measured bandwidths.
 	reports map[string]*spec.MachineReport
@@ -99,7 +95,6 @@ func newRun(ctx pipeline.Context, input *spec.PackRun) *run {
 		ctx:        ctx,
 		in:         input,
 		st:         newState(func() time.Time { return workflow.Now(ctx.Context) }, input.Limits.MaxRecords),
-		deadlines:  map[int]time.Time{},
 		metrics:    input.MetricsURL,
 		collectors: map[id.AgentId]collector{},
 		steals:     map[string][]float64{},
@@ -178,11 +173,13 @@ func failed(result *spec.PackResult, err error) (spec.PackResult, error) {
 // run ends in a `timeout` failure at the open step; a cancellation is the
 // SDK's (the CanceledError it raises at the next timer or activity).
 func (r *run) execute() (spec.PackResult, error) {
-	done := workflow.NewChannel(r.ctx.Context)
+	// Buffered: the phases end their own way after the bound canceled them.
+	done := workflow.NewBufferedChannel(r.ctx.Context, 1)
+	pctx, stopPhases := workflow.WithCancel(r.ctx.Context)
 
 	var out outcome
 
-	workflow.Go(r.ctx.Context, func(gctx workflow.Context) {
+	workflow.Go(pctx, func(gctx workflow.Context) {
 		result, err := r.phases(pipeline.Context{Context: gctx})
 		done.Send(gctx, outcome{result: result, err: err})
 	})
@@ -201,13 +198,20 @@ func (r *run) execute() (spec.PackResult, error) {
 	}
 
 	if timedOut {
-		r.timedOut = r.st.currentStep()
+		step := r.st.currentStep()
 		r.st.timeOutAll()
+		// The open actions stop now, not when Graphene removes their
+		// machines: canceling the phases cancels the actions' activities,
+		// and the agent removes a canceled job's container.
+		stopPhases()
+		done.Receive(r.ctx.Context, nil)
 
 		return r.result(), &FailureError{
-			Failure: failure(spec.FailureTimeout, spec.FailRunTimeout, ErrRunTimeout, nil, r.timedOut),
+			Failure: failure(spec.FailureTimeout, spec.FailRunTimeout, ErrRunTimeout, nil, step),
 		}
 	}
+
+	stopPhases()
 
 	return out.result, out.err
 }

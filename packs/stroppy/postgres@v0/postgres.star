@@ -5,7 +5,7 @@
 load("@test", "input", "rule", "pick")
 load("@stand", "role", "disk", "service", "host", "link")
 load("stroppy/std@v0/machines.star", "machines")
-load("stroppy/std@v0/haproxy.star", "proxy_timeout")
+load("stroppy/std@v0/haproxy.star", "IDLE_TIMEOUT_S")
 
 versions = ["15", "16", "17", "18"]
 exporter_image = "quay.io/prometheuscommunity/postgres-exporter:v0.18.1"
@@ -396,9 +396,9 @@ def pgbouncer_services(i, workload, where, host, port, after):
 
 # -- The proxy --
 # haproxy_conf is the TCP balancer: a listener per access path, checked
-# against Patroni's REST API or by a bare connect, timeouts that outlast
-# the longest step, and a metrics listener of HAProxy's own.
-def haproxy_conf(listeners, longest_step_s, patroni_mode):
+# against Patroni's REST API or by a bare connect, idle timeouts as long as
+# HAProxy takes, and a metrics listener of HAProxy's own.
+def haproxy_conf(listeners, idle_timeout_s, patroni_mode):
     text = ("global\n"
             + "    maxconn 20000\n"
             + "    log /dev/log local0 info\n"
@@ -408,8 +408,8 @@ def haproxy_conf(listeners, longest_step_s, patroni_mode):
             + "    mode tcp\n"
             + "    retries 2\n"
             + "    timeout connect 4s\n"
-            + "    timeout client %ds\n" % longest_step_s
-            + "    timeout server %ds\n" % longest_step_s
+            + "    timeout client %ds\n" % idle_timeout_s
+            + "    timeout server %ds\n" % idle_timeout_s
             + "    timeout check 5s\n"
             + "    log global\n"
             + "    option tcplog\n")
@@ -463,7 +463,7 @@ def proxy_members(primary, replica, role_of_primary, role_of_replica, patroni_mo
         return writers + readers, writers + readers
     return writers, readers
 
-def proxy_services(i, workload, primary, replica, role_of_primary, role_of_replica, proxy, longest_step_s, patroni_mode, pooler):
+def proxy_services(i, workload, primary, replica, role_of_primary, role_of_replica, proxy, idle_timeout_s, patroni_mode, pooler):
     writers, readers = proxy_members(primary, replica, role_of_primary, role_of_replica, patroni_mode)
     listeners = [("rw", proxy_rw, writers, patroni_port if patroni_mode else pg_port)]
     if i.replicas > 0:
@@ -472,7 +472,7 @@ def proxy_services(i, workload, primary, replica, role_of_primary, role_of_repli
     after = [primary] + ([replica] if i.replicas > 0 else [])
     out = [service(
         "haproxy", on = proxy, image = haproxy_image, ports = ports,
-        files = lambda m: {haproxy_path: haproxy_conf(listeners, longest_step_s, patroni_mode)},
+        files = lambda m: {haproxy_path: haproxy_conf(listeners, idle_timeout_s, patroni_mode)},
         scrape = ":%d/metrics" % haproxy_metrics_port, restart = "always", after = after,
         ready = proxy_ready(),
     )]
@@ -594,7 +594,7 @@ def patroni_init_sh(i):
             + (i.init_sql.strip() + "\n" if i.init_sql else "")
             + "STROPPY_SQL\n")
 
-def patroni_services(i, workload, disk_type, db, db_replica, etcd_service, etcd_role, longest_step_s):
+def patroni_services(i, workload, disk_type, db, db_replica, etcd_service, etcd_role, idle_timeout_s):
     image = "docker.stroppy.io/stroppy-io/patroni:pg" + i.version + "-4.1.5"
     ready = ["CMD-SHELL", "curl --fail --silent http://127.0.0.1:%d/health >/dev/null && psql -h 127.0.0.1 -U %s -d %s -c 'SELECT 1'" % (
         patroni_port, login.user, login.database)]
@@ -698,11 +698,9 @@ def plain_services(i, workload, disk_type, db, db_replica, engine):
 
 # stand is what the engine declares for a topology. workload carries the
 # data volume in GB (data_gb), the virtual users (vus), whether every step
-# is a query set (analytics), and the longest step in seconds (longest_step_s).
+# is a query set (analytics).
 def stand(i, env, workload):
     disk_type = env.disk_classes["ssd"] if "ssd" in env.disk_classes else "network-ssd"
-    # The proxies' timeouts follow the bound of a run with its load.
-    longest = proxy_timeout(workload)
     engine = postgres_engine(i)
     db = role("db", count = 1, size = machines.size(i, "db", "m"), mem = "standard",
               disks = [disk("data", gb = machines.disk_gb(i, "db"), need = workload.data_gb, cls = "ssd", mount = "/data")])
@@ -721,7 +719,7 @@ def stand(i, env, workload):
             scrape = ":%d/metrics" % etcd_client_port, restart = "always",
             ready = ["CMD", "/usr/local/bin/etcdctl", "--endpoints=http://127.0.0.1:%d" % etcd_client_port, "endpoint", "health"],
         )
-        services, primary, replica = patroni_services(i, workload, disk_type, db, db_replica, etcd_service, etcd_role, longest)
+        services, primary, replica = patroni_services(i, workload, disk_type, db, db_replica, etcd_service, etcd_role, IDLE_TIMEOUT_S)
         out += [etcd_role, etcd_service] + services
         # Without a proxy the pooler sits next to the primary here too: the
         # workload reaches that node, as it would without a pooler.
@@ -736,7 +734,7 @@ def stand(i, env, workload):
     if i.haproxy > 0:
         proxy = role("proxy", count = i.haproxy, size = machines.size(i, "proxy", "m"), mem = "standard")
         out.append(proxy)
-        out += proxy_services(i, workload, primary, replica, db, db_replica, proxy, longest, i.ha == "patroni", i.pgbouncer)
+        out += proxy_services(i, workload, primary, replica, db, db_replica, proxy, IDLE_TIMEOUT_S, i.ha == "patroni", i.pgbouncer)
 
     # Huge pages for the whole shared memory segment, asked of each
     # database machine's kernel while auto tuning is on.

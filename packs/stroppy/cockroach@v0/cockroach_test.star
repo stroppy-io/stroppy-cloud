@@ -2,7 +2,7 @@ load("@stand", "link", "role")
 load("@testing", "t")
 load("cockroach.star", "cockroach")
 
-_workload = struct(data_gb = 1000, raw_data_gb = 500, longest_step_s = 1800)
+_workload = struct(data_gb = 1000, raw_data_gb = 500)
 _step = step("run", expected = seconds(1))
 _measure = measure("m", unit = "ms", better = "lower")
 

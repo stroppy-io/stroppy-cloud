@@ -149,13 +149,9 @@ type PackRunConfig struct {
 	Lineup spec.Lineup `json:"lineup,omitempty" schemapb:"default={}"`
 	// Calibration is how a run measures its machines.
 	Calibration CalibrationConfig `json:"calibration" schemapb:"default={}"`
-	// RunTimeout bounds a whole run.
+	// RunTimeout bounds a whole run: the only time bound of a run, since a
+	// step has none of its own.
 	RunTimeout time.Duration `json:"run_timeout" schemapb:"default=24h;gte=1s"`
-	// StepTimeoutFactor and StepTimeoutSlack bound a step from its expected
-	// duration: limit = expected × factor + slack. A step without an
-	// expected duration is bounded by the run alone.
-	StepTimeoutFactor float64       `json:"step_timeout_factor" schemapb:"default=1.5;gte=1"`
-	StepTimeoutSlack  time.Duration `json:"step_timeout_slack"  schemapb:"default=10m"`
 	// ProgressInterval is how often a running step's progress is read.
 	ProgressInterval time.Duration `json:"progress_interval" schemapb:"default=5s;gte=1s"`
 	// MaxRecords caps the measurement rows a run records; MaxMachines caps

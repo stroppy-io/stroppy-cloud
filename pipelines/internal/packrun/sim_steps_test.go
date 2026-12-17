@@ -143,9 +143,9 @@ func TestSimulatedWindows(t *testing.T) {
 	require.Equal(t, spec.FailureTest, result.Failure.Type)
 }
 
-// timedSrc runs one step twice: the first run's plan is the action's own,
-// the second is bounded by its timeout and outlives it.
-const timedSrc = `
+// plannedSrc runs one step twice: the first run's plan is the action's own,
+// the second outlives the step's plan many times over.
+const plannedSrc = `
 warehouses = input.int("warehouses", min = 1, default = 10)
 s_run = step("run", expected = seconds(10))
 def stand(i, env):
@@ -153,22 +153,24 @@ def stand(i, env):
 def run(ctx, i, st):
     ctx.container(st.db.first(), "ghcr.io/stroppy-io/tool:1", args = ["short"], step = s_run, name = "a",
                   expected = minutes(5))
-    ctx.container(st.db.first(), "ghcr.io/stroppy-io/tool:1", args = ["long"], step = s_run, name = "b",
-                  timeout = seconds(30))
+    ctx.container(st.db.first(), "ghcr.io/stroppy-io/tool:1", args = ["long"], step = s_run, name = "b")
 x = test("x", inputs = [warehouses], stand = stand, steps = [s_run], run = run)
 `
 
-func TestSimulatedActionPlanAndTimeout(t *testing.T) {
+// A plan is an estimate, never a limit: a step that runs far longer than
+// planned (a TPC-DS sequence takes days at a large scale) runs to its end.
+// The run's own bound is the only one.
+func TestSimulatedActionOutlivesItsPlan(t *testing.T) {
 	t.Parallel()
 
-	closure := mountClosure("0.1.0", timedSrc)
+	closure := mountClosure("0.1.0", plannedSrc)
 	digest, err := closure.Digest()
 	require.NoError(t, err)
 
 	s := newSim(t, closure, packruntest.Options{})
 	pipelinetest.Handle1(s.w, "docker.job", func(ctx workflow.Context, job dockerlib.JobSpec) (dockerlib.JobReport, error) {
 		if len(job.Config.Cmd) > 0 && job.Config.Cmd[0] == "long" {
-			_ = workflow.Sleep(ctx, time.Hour)
+			_ = workflow.Sleep(ctx, 30*time.Minute)
 		}
 
 		return dockerlib.JobReport{}, nil
@@ -179,9 +181,7 @@ func TestSimulatedActionPlanAndTimeout(t *testing.T) {
 	require.Len(t, result.Steps, 2)
 	require.Equal(t, int64(5*60*1000), result.Steps[0].ExpectedMS, "the action's plan wins over the step's")
 	require.Equal(t, int64(10*1000), result.Steps[1].ExpectedMS, "without one the step's plan holds")
-	require.True(t, result.Steps[1].TimedOut, "the action outlived its timeout")
-	require.Equal(t, 30*time.Second, result.Steps[1].FinishedAt.Sub(result.Steps[1].StartedAt))
-	require.NotNil(t, result.Failure)
-	require.Equal(t, spec.FailureTimeout, result.Failure.Type)
-	require.Equal(t, "run", result.Failure.Step)
+	require.False(t, result.Steps[1].TimedOut, "a plan is no limit")
+	require.Equal(t, 30*time.Minute, result.Steps[1].FinishedAt.Sub(result.Steps[1].StartedAt))
+	require.Nil(t, result.Failure)
 }

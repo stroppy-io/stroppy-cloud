@@ -29,13 +29,6 @@ SHARED_ITERATIONS = "shared-iterations"
 
 _day = minutes(24 * 60)
 
-# The platform's run budget: a margin for schema and data load over the
-# scenario's own bound, the load time per gigabyte, and the ceiling of an
-# iteration-bounded run whose wall time stroppy cannot know.
-_margin = minutes(30)
-_load_per_gb_s = 180
-_iterations_ceiling = _day
-
 # A list of steps names no step until one is chosen: a new row of the form
 # must not come with the first step already in it.
 _step_rules = [rule("this.all(s, s != null)", "step_chosen")]
@@ -58,7 +51,6 @@ def run_fields(vus_default = 8, vus_max = 100000, scheduled = False, steps = Non
         input.string("drain_timeout", pattern = "^(none|" + _go_duration + ")$", max_len = 32, optional = True,
                      group = "scenario"),
         input.int("seed", min = 0, optional = True, group = "scenario"),
-        input.duration("timeout", gt = seconds(0), max = minutes(7 * 24 * 60), optional = True, group = "scenario"),
         input.choice("log_level", ["debug", "info", "warn", "error"], default = "info", group = "run"),
     ]
     rest = [
@@ -401,18 +393,6 @@ def scenario_args(run, scheduled = False, kept = []):
         out.append("--%s=%s" % (key, extra[key]))
     return out
 
-def run_bound(run, data_gb):
-    """How long a run may take: its own timeout, or its scenario's bound with
-    headroom and the load of its data, or a day for iterations."""
-    if run["timeout"] != None:
-        return run["timeout"]
-    # A run whose workload owns its schedule runs for as long as its mode does.
-    if "executor" not in run or run["executor"] == SHARED_ITERATIONS:
-        return _iterations_ceiling + run["warmup"]
-    d = run["duration"]
-    loads = (not run["steps"] or "load_data" in run["steps"]) and "load_data" not in (run["no_steps"] or [])
-    return d + seconds(d.seconds // 2) + run["warmup"] + _margin + seconds(int(_load_per_gb_s * data_gb) if loads else 0)
-
 def peak_vus(i):
     """The most virtual users one run holds at once."""
     peak = 1
@@ -447,7 +427,6 @@ runs = struct(
     otlp_export = otlp_export,
     config_file = config_file,
     scenario_args = scenario_args,
-    run_bound = run_bound,
     peak_vus = peak_vus,
     pool_size = pool_size,
     check_thresholds = check_thresholds,

@@ -9,7 +9,7 @@
 load("@stand", "disk", "host", "link", "role", "service")
 load("@test", "input", "refusal", "refuse", "rule", "seconds", "pick")
 load("stroppy/std@v0/machines.star", "machines")
-load("stroppy/std@v0/haproxy.star", "proxy_timeout")
+load("stroppy/std@v0/haproxy.star", "IDLE_TIMEOUT_S")
 load("stroppy/std@v0/runs.star", "has", "names_unique")
 
 _images = {
@@ -314,7 +314,7 @@ def _stand(i, env, workload):
     if i.haproxy:
         proxy = role("proxy", size = machines.size(i, "proxy", "xs"), mem = "highcpu", count = i.haproxy)
         haproxy = service("haproxy", on = proxy, image = "haproxy:3.0", ports = [5000],
-                         files = lambda m: {_proxy_config: _haproxy(m, i, db, per_machine, total, proxy_timeout(workload))},
+                         files = lambda m: {_proxy_config: _haproxy(m, i, db, per_machine, total, IDLE_TIMEOUT_S)},
                          ready = ["CMD", "bash", "-ec", "haproxy -c -f " + _proxy_config + "; exec 3<>/dev/tcp/127.0.0.1/5000"],
                          restart = "always", scrape = ":8405/metrics", after = servers)
         items += [proxy, haproxy, link(proxy, servers[0])]

@@ -112,15 +112,14 @@ func (typ types) nameParam() Param {
 		"The window's name: tells the runs of a step apart; the values it records carry it.")
 }
 
-// windowParams are an action's window options: the window it is, its name,
-// its planned duration and its hard limit.
+// windowParams are an action's window options: the window it is, its name
+// and its planned duration. An action has no limit of its own: the run's
+// bound is the only one.
 func (typ types) windowParams() []Param {
 	return []Param{
 		typ.stepParam(), typ.nameParam(),
 		opt("expected", typ.dur, "None",
 			"The first window's planned duration, over the step's: one run of a step may be longer than another."),
-		opt("timeout", typ.dur, "None",
-			"The action's hard limit: past it the open window times out and the run ends."),
 	}
 }
 

@@ -1,6 +1,6 @@
 load("@testing", "t")
 load("tpcb.star", "tpcb", "tpcb_procs_orioledb", "tpcb_picodata", "tpcb_cockroach", "tpcb_ydb")
-load("stroppy/std@v0/haproxy.star", "proxy_timeout")
+load("stroppy/std@v0/haproxy.star", "IDLE_TIMEOUT_S")
 load("stroppy/std@v0/runs.star", "url_with", "runs")
 load("stroppy/mysql@v0/mysql.star", "conf_path", "replica_ready", "server_ready")
 load("tpcb.star", "tpcb_mariadb", "tpcb_mysql")
@@ -148,10 +148,14 @@ def _server_timeout(st):
     text = [v for v in config.values() if "timeout server" in v][0]
     return int(text.split("timeout server ")[1].split("s")[0])
 
-def test_proxy_timeouts_outlast_the_load():
+# A proxy never cuts a long silent query: every engine's HAProxy waits as
+# long as HAProxy can.
+def test_proxies_never_cut_a_long_query():
     inputs = {"branches": 1, "haproxy": 1}
     for test in [tpcb, tpcb_procs_orioledb, tpcb_ydb, tpcb_cockroach]:
-        t.eq(_server_timeout(t.stand(test, inputs = inputs)) >= 1800, True)
+        t.eq(_server_timeout(t.stand(test, inputs = inputs)), IDLE_TIMEOUT_S)
+    # HAProxy's timers are 32-bit milliseconds.
+    t.eq(IDLE_TIMEOUT_S * 1000 < 2147483647, True)
 
 # A streaming replica is ready when its two threads run and the primary's
 # database has arrived. MariaDB runs without the performance schema: its
@@ -190,13 +194,6 @@ def test_mariadb_semi_sync_is_switched_on_by_the_configuration():
     st = t.stand(tpcb_mariadb, inputs = {"branches": 1, "replicas": 1, "replication": "async"})
     t.eq("rpl_semi_sync_master_enabled = OFF\n" in conf(st, "server"), True)
     t.eq("rpl_semi_sync_slave_enabled = OFF\n" in conf(st, "replica_2"), True)
-
-# The bound of a run with its load, never below half an hour or above a day.
-def test_proxy_timeout_of_a_bound():
-    t.eq(proxy_timeout(struct()), 1800)
-    t.eq(proxy_timeout(struct(segment_bound_s = 1890)), 1890)
-    t.eq(proxy_timeout(struct(segment_bound_s = 60)), 1800)
-    t.eq(proxy_timeout(struct(segment_bound_s = 200000)), 86400)
 
 # A driver takes the first value of a URL option: the connection's option
 # replaces the one the engine's URL carries, it is not appended to it.

@@ -26,8 +26,6 @@ PORT = 9000
 ENDPOINT = "http://127.0.0.1:%d" % PORT
 
 _proxy_config = "/usr/local/etc/haproxy/haproxy.cfg"
-# A query or a load is silent on one connection for minutes.
-_proxy_timeout = 86400
 
 # Nonreplicated disks come in steps of 93 GB.
 storage_disk_gb = input.int("storage_disk_gb", min = 93, max = 262144, default = 93, unit = "GB", group = "machines")
@@ -60,7 +58,7 @@ def balancer(on, svc, storage, check_path, check_port, after = []):
     """The balancer of a client role over every storage node."""
     return service(
         "s3_" + on.key, on = on, image = "haproxy:3.0", ports = [PORT],
-        files = lambda m: {_proxy_config: tcp_config(PORT, PORT, peers(svc, storage), check_path, check_port, _proxy_timeout)},
+        files = lambda m: {_proxy_config: tcp_config(PORT, PORT, peers(svc, storage), check_path, check_port)},
         ready = ["CMD", "bash", "-ec", "haproxy -c -f %s; exec 3<>/dev/tcp/127.0.0.1/%d" % (_proxy_config, PORT)],
         restart = "always", after = after,
     )

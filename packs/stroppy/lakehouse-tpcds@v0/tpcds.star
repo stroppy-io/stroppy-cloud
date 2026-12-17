@@ -7,7 +7,7 @@
 # withholds QphDS@SF (`sequence_valid` false): the measures are the phases'
 # durations.
 load("@stand", "link", "role")
-load("@test", "failure", "file", "hw_class", "input", "measure", "minutes", "rank", "rule", "step", "test")
+load("@test", "failure", "file", "hw_class", "input", "measure", "rank", "rule", "step", "test")
 load("@ui", "grid", "pages", "section", "stat", "table")
 load("@source", "cel")
 load("stroppy/std@v0/workload.star", "STROPPY")
@@ -28,8 +28,11 @@ scale_factor = input.float("scale_factor", min = 0.01, max = 3000, default = 10)
 streams = input.int("streams", min = 4, max = 64, default = 4,
                     rules = [rule("root.streams % 2 == 0", "streams_even")])
 
-step_load = step("load", expected = minutes(30), progress = STROPPY.progress)
-step_benchmark = step("benchmark", expected = minutes(60), progress = STROPPY.progress)
+# No planned durations: a plan becomes a limit (plan × factor + slack), and a
+# TPC-DS load or sequence may run for days at a large scale. The run's own
+# bound is the only one.
+step_load = step("load", progress = STROPPY.progress)
+step_benchmark = step("benchmark", progress = STROPPY.progress)
 
 loaded_rows = measure("loaded_rows", unit = "none", better = "higher")
 write_seconds = measure("write_seconds", unit = "s", better = "lower")
@@ -65,18 +68,7 @@ def _contribution(report, kind):
             return c.get("data")
     return None
 
-# Planned durations grow with the scale: on 16-vCPU nodes SF 10 loaded in
-# 12 minutes and the power phase alone ran about 20.
-def load_expected(sf):
-    return minutes(_max(30, int(sf * 3)))
-
-def benchmark_expected(sf, streams):
-    return minutes(_max(60, int(sf * 3 * (1 + streams))))
-
-def _max(a, b):
-    return a if a > b else b
-
-def _stroppy(ctx, st, args, name, step, expected):
+def _stroppy(ctx, st, args, name, step):
     runner = st.runner.first()
     args = args + ["--report-file", OUT + "/" + name]
     files = {}
@@ -86,8 +78,7 @@ def _stroppy(ctx, st, args, name, step, expected):
     if endpoint != "":
         args += ["-f", runs.CONFIG_FILE]
         files[runs.CONFIG_FILE] = json.encode(runs.config_file({"seed": None}, None, runs.otlp_export(endpoint)))
-    result = ctx.container(runner, STROPPY.image, args = args, env = AWS_ENV, out = OUT, files = files, step = step,
-                           expected = expected)
+    result = ctx.container(runner, STROPPY.image, args = args, env = AWS_ENV, out = OUT, files = files, step = step)
     read = ctx.file.read(runner, result.out + "/" + name) if result.out else None
     if read == None or not read.ok:
         if not result.ok:
@@ -114,7 +105,7 @@ def _run(ctx, i, st):
     runner, result, report = _stroppy(ctx, st, [
         "run", "tpcds/s3", "--catalog-uri", lakehouse.catalog_uri(st), "--warehouse", lakehouse.warehouse,
         "--s3-endpoint", ENDPOINT, "--scale-factor", sf,
-    ], "load.json", step_load, load_expected(i.scale_factor))
+    ], "load.json", step_load)
     data = _contribution(report, "tpcds.s3_load")
     if data == None or len(data.get("tables", [])) != 24 or data.get("total_rows", 0) <= 0:
         ctx.fail(report_incomplete, file = "load.json", reason = "tables")
@@ -124,7 +115,7 @@ def _run(ctx, i, st):
     runner, result, report = _stroppy(ctx, st, [
         "run", "tpcds", "-d", "trino", "-D", "url=" + lakehouse.trino_url(st), "--scale-factor", sf,
         "--benchmark=true", "--streams", str(i.streams), "--refresh-set", "1",
-    ], "benchmark.json", step_benchmark, benchmark_expected(i.scale_factor, i.streams))
+    ], "benchmark.json", step_benchmark)
     data = _contribution(report, "tpcds.benchmark")
     if data == None or [p["status"] for p in data.get("phases", []) if p.get("status") != "completed"]:
         ctx.fail(report_incomplete, file = "benchmark.json", reason = "phases")

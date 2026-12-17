@@ -70,12 +70,6 @@ func (r *run) outcomeOf(err error) error {
 		return r.cancellation(err)
 	}
 
-	// A step past its limit canceled its own action, and that ends with a
-	// canceled error: it is the step's timeout, a failure, not the run's.
-	if r.timedOut != "" {
-		return &FailureError{Failure: failure(spec.FailureTimeout, spec.FailStepTimeout, err, nil, r.timedOut)}
-	}
-
 	if canceled := r.cancellation(err); canceled != nil {
 		return canceled
 	}

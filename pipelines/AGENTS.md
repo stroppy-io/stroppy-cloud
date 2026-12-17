@@ -364,19 +364,18 @@ yandex: все три профиля — standard-v3: семей highcpu-v3/high
   TPC-C, 15 минут, 4334 события, ≈17 тыс. в час — три часа жизни).
   Завершение по лимиту выглядит в консоли как `failed`; причина из Temporal
   попадает в событие `run-terminated` Graphene с его следующей версией.
-- Предел шага останавливает и само действие: `windows.action` — контекст
-  действия (`ctx.container`, `ctx.start`, `ctx.command`, `ctx.sleep`), его
-  отменяет лимит окна (`armLimit`), таймаут действия (`armTimeout`) и
-  `close`. До 0.8.16 лимит отменял только поток Starlark, а job контейнера
-  (StartToClose сутки) шёл до своего конца: TPC-DS на MySQL на проде простоял
-  17 минут после `step_timeout`. Activity `docker.job` библиотеки при отмене
-  снимает контейнер. `outcomeOf`: отмена самого прогона — первой, затем
-  `r.timedOut` (ошибка отменённого действия — это `step_timeout`, а не
-  отмена прогона), затем прочие `CanceledError`. Симуляция: `JobHang` в
-  `packruntest.Options` держит job до отмены activity (`World.StoppedJobs`);
-  подвешивать только job'ы `-ctx-`, иначе зависает калибровочный
-  `stroppy-calib` этапа развёртывания. `println` и логгер workflow в
-  симуляции не видны — отлаживать через состояние мира.
+- У шага нет предела: план (`expected`) — только оценка для формы и ETA,
+  TPC-DS на большом масштабе законно идёт сутками. Единственная граница
+  времени — `run_timeout` прогона (`execute` в `packrun.go`): по его
+  истечении отменяется контекст фаз, действие (`ctx.container`, `ctx.start`,
+  `ctx.command`, `ctx.sleep`) останавливается сразу (activity `docker.job`
+  библиотеки при отмене снимает контейнер), и прогон ждёт фазы, прежде чем
+  вернуть `run_timeout`. Симуляция: `JobHang` в
+  `packruntest.Options` держит job до отмены activity (`World.StoppedJobs`),
+  случай «the run's bound stops a hanging container»; подвешивать только
+  job'ы `-ctx-`, иначе зависает калибровочный `stroppy-calib` этапа
+  развёртывания. `println` и логгер workflow в симуляции не видны —
+  отлаживать через состояние мира.
 - Уже скачанный образ с `@sha256:` используется локально без обращения
   в registry; mutable tag всегда обновляется. Сетевые ошибки pull
   повторяются с растущей паузой в пределах activity deadline; auth/manifest

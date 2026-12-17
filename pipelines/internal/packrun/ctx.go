@@ -219,10 +219,6 @@ func (r *run) container() builtins.Impl {
 
 		report, err = r.runContainerJob(set.action, agent, jobspec, managed, activitySource(positionOf(thread)))
 		if err != nil {
-			if r.timedOut != "" {
-				return nil, fmt.Errorf("%w: %w", ErrActivity, err)
-			}
-
 			return nil, platform(spec.FailDeploy, err, r.st.currentStep(), map[string]string{wordMachine: machine.Name})
 		}
 
@@ -529,10 +525,6 @@ func (r *run) waitDone() builtins.Impl {
 		}
 
 		if job.err != nil {
-			if r.timedOut != "" {
-				return nil, job.err
-			}
-
 			return nil, platform(spec.FailDeploy, job.err, r.st.currentStep(), nil)
 		}
 
@@ -565,10 +557,6 @@ func (r *run) command() builtins.Impl {
 			activities.HostCommandRequest{Argv: strListOr(args["argv"])}),
 			atSource(activitySource(positionOf(thread)), agentOptions()...)...)
 		if err != nil {
-			if r.timedOut != "" {
-				return nil, fmt.Errorf("%w: %w", ErrActivity, err)
-			}
-
 			return nil, platform(spec.FailDeploy, err, r.st.currentStep(), map[string]string{wordMachine: machine.Name})
 		}
 
@@ -601,10 +589,6 @@ func (r *run) fileRead() builtins.Impl {
 			activities.FileReadRequest{Path: path, Omit: omit, MissingOK: true}),
 			atSource(activitySource(positionOf(thread)), agentOptions()...)...)
 		if err != nil {
-			if r.timedOut != "" {
-				return nil, fmt.Errorf("%w: %w", ErrActivity, err)
-			}
-
 			return nil, platform(spec.FailDeploy, err, r.st.currentStep(), map[string]string{"path": path})
 		}
 
@@ -648,10 +632,6 @@ func (r *run) filesWrite() builtins.Impl {
 		_, err = activity.Activity(frame.ctx, agent, writeFiles,
 			atSource(activitySource(positionOf(thread)), agentOptions()...)...)
 		if err != nil {
-			if r.timedOut != "" {
-				return nil, fmt.Errorf("%w: %w", ErrActivity, err)
-			}
-
 			return nil, platform(spec.FailDeploy, err, r.st.currentStep(), nil)
 		}
 
@@ -692,10 +672,6 @@ func (r *run) waitTCP() builtins.Impl {
 			)...,
 		)
 		if err != nil {
-			if r.timedOut != "" {
-				return nil, fmt.Errorf("%w: %w", ErrActivity, err)
-			}
-
 			return resultValue(false, 0, err.Error(), "", ""), nil
 		}
 
@@ -780,10 +756,6 @@ func (r *run) probe() builtins.Impl {
 			)...,
 		)
 		if err != nil {
-			if r.timedOut != "" {
-				return nil, fmt.Errorf("%w: %w", ErrActivity, err)
-			}
-
 			return nil, platform(spec.FailDeploy, err, r.st.currentStep(), nil)
 		}
 

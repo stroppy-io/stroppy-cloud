@@ -142,7 +142,7 @@ func simInput(digest, pkgVersion string) spec.PackRun {
 		},
 		MetricsURL: "https://vm.test",
 		Limits: spec.PackLimits{
-			RunTimeoutMS: 3_600_000, StepTimeoutFactor: 1.5, StepTimeoutSlackMS: 60_000, ProgressIntervalMS: 5_000,
+			RunTimeoutMS: 3_600_000, ProgressIntervalMS: 5_000,
 			MaxSteps: 1_000_000, MaxRecords: 1_000, MaxMachines: 4,
 		},
 	}
@@ -469,11 +469,10 @@ func TestSimulatedPackRun(t *testing.T) {
 			},
 		},
 		{
-			// A step past its limit stops its container at once: the job's
-			// activity is canceled and the agent removes the container.
-			// Left alone, the run stood in its workload until the container
-			// ended by itself (17 minutes past the limit on the cloud).
-			name: "a step past its limit stops its container", version: "0.1.0",
+			// The run's bound is the only time bound: past it the hanging
+			// container stops at once, its activity canceled, and the run ends in
+			// run_timeout at the step it was in.
+			name: "the run's bound stops a hanging container", version: "0.1.0",
 			body: `    ctx.container(st.db.first(), "ghcr.io/stroppy-io/tool:1", args = ["--version"], step = s_run)`,
 			opts: func() packruntest.Options {
 				return packruntest.Options{JobHang: func(name string) bool { return strings.Contains(name, "-ctx-") }}
@@ -482,42 +481,9 @@ func TestSimulatedPackRun(t *testing.T) {
 				t.Helper()
 				failure := typedFailure(t, result)
 				require.Equal(t, spec.FailureTimeout, failure.Type)
-				require.Equal(t, spec.FailStepTimeout, failure.Key)
+				require.Equal(t, spec.FailRunTimeout, failure.Key)
 				require.Equal(t, "run", failure.Step)
 				require.Len(t, s.world.StoppedJobs(), 1, "the container was canceled, not left running")
-				require.Len(t, result.Steps, 1)
-				require.Less(t, result.Steps[0].FinishedAt.Sub(result.Steps[0].StartedAt), 10*time.Minute, "the run ended at the step's limit")
-			},
-		},
-		{
-			// The same for a container started in the background and collected
-			// with wait.done, and for a sleep: the step's limit ends the
-			// action, not the run's own bound an hour later.
-			name: "a started container and a sleep stop at the step's limit too", version: "0.1.0",
-			body: `    j = ctx.start(st.db.first(), "ghcr.io/stroppy-io/tool:1", args = ["--version"], step = s_run)
-    ctx.sleep(seconds(600))
-    r = ctx.wait.done(j)`,
-			opts: func() packruntest.Options {
-				return packruntest.Options{JobHang: func(name string) bool { return strings.Contains(name, "-ctx-") }}
-			},
-			check: func(t *testing.T, s *sim, result spec.PackResult, werr error) {
-				t.Helper()
-				failure := typedFailure(t, result)
-				require.Equal(t, spec.FailStepTimeout, failure.Key)
-				require.Equal(t, "run", failure.Step)
-				require.Len(t, s.world.StoppedJobs(), 1, "the started container was canceled")
-			},
-		},
-		{
-			// A sleep past its step's limit ends at the limit.
-			name: "a sleep ends at the step's limit", version: "0.1.0",
-			body: `    ctx.sleep(seconds(600), step = s_run)`,
-			check: func(t *testing.T, s *sim, result spec.PackResult, werr error) {
-				t.Helper()
-				failure := typedFailure(t, result)
-				require.Equal(t, spec.FailStepTimeout, failure.Key)
-				require.Len(t, result.Steps, 1)
-				require.Less(t, result.Steps[0].FinishedAt.Sub(result.Steps[0].StartedAt), 10*time.Minute)
 			},
 		},
 		{

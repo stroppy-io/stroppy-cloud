@@ -1,6 +1,5 @@
 load("@testing", "t")
-load("@test", "minutes")
-load("tpcds.star", "benchmark_expected", "load_expected", "benchmark_values", "load_values", "report_incomplete", "tpcds")
+load("tpcds.star", "step_benchmark", "step_load", "benchmark_values", "load_values", "report_incomplete", "tpcds")
 
 def test_the_stand_puts_storage_engine_and_generator_apart():
     st = t.stand(tpcds, inputs = {})
@@ -57,8 +56,12 @@ def test_an_unfinished_phase_fails_the_run():
     ctx = t.fake_ctx(files = {"/ws/out/load.json": _LOAD, "/ws/out/benchmark.json": broken}, inputs = {})
     t.failed(tpcds, ctx, report_incomplete)
 
-def test_planned_durations_grow_with_the_scale():
-    t.eq(load_expected(10), minutes(30))
-    t.eq(load_expected(1000), minutes(3000))
-    t.eq(benchmark_expected(10, 4), minutes(150))
-    t.eq(benchmark_expected(1, 4), minutes(60))
+def test_no_step_carries_a_plan():
+    # A plan becomes a limit; TPC-DS at a large scale runs for days.
+    ctx = t.fake_ctx(files = {"/ws/out/load.json": _LOAD, "/ws/out/benchmark.json": _BENCH}, inputs = {})
+    t.run(tpcds, ctx)
+    for call in t.calls(ctx, "container"):
+        t.eq(call.get("expected"), None)
+        t.eq(call.get("timeout"), None)
+    for s in [step_load, step_benchmark]:
+        t.eq(s.expected, None)

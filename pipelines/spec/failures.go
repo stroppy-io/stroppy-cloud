@@ -19,8 +19,10 @@ const (
 	FailTooLarge        = "too_large"
 	FailMetrics         = "metrics_unavailable"
 	FailRunTimeout      = "run_timeout"
-	FailStepTimeout     = "step_timeout"
-	FailRefused         = "refused"
+	// FailStepTimeout no run reports any more: a step has no limit. Runs
+	// recorded before keep it, so the vocabulary does too.
+	FailStepTimeout = "step_timeout"
+	FailRefused     = "refused"
 )
 
 // PlatformFailures lists every platform failure key.

@@ -258,8 +258,7 @@ func packRunConfigOf(cfg *Config) *packrun.Config {
 	return &packrun.Config{
 		PublicURL: cfg.HTTP.PublicURL, MetricsURL: runSettings.MetricsURL, TokenGrace: runSettings.TokenGrace,
 		Limits: spec.PackLimits{
-			RunTimeoutMS: runSettings.RunTimeout.Milliseconds(), StepTimeoutFactor: runSettings.StepTimeoutFactor,
-			StepTimeoutSlackMS: runSettings.StepTimeoutSlack.Milliseconds(),
+			RunTimeoutMS:       runSettings.RunTimeout.Milliseconds(),
 			ProgressIntervalMS: runSettings.ProgressInterval.Milliseconds(),
 			MaxSteps:           cfg.Infra.Packs.MaxSteps,
 			MaxRecords:         runSettings.MaxRecords, MaxMachines: runSettings.MaxMachines,

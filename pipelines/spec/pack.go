@@ -106,13 +106,10 @@ type ExternalBinding struct {
 // PackLimits bound a run. They come from the server's configuration: no
 // number of the run lives in the interpreter's code.
 type PackLimits struct {
-	// RunTimeoutMS bounds the whole run.
+	// RunTimeoutMS bounds the whole run: the only time bound of a run. A
+	// step has none, since its plan is an estimate and a step may rightly
+	// run for days.
 	RunTimeoutMS int64 `json:"run_timeout_ms"`
-	// StepTimeoutFactor and StepTimeoutSlackMS bound a step with an
-	// expected duration: expected × factor + slack. A step without one is
-	// bounded by the run alone.
-	StepTimeoutFactor  float64 `json:"step_timeout_factor"`
-	StepTimeoutSlackMS int64   `json:"step_timeout_slack_ms"`
 	// ProgressIntervalMS is how often a step's progress is read.
 	ProgressIntervalMS int64 `json:"progress_interval_ms"`
 	// MaxSteps is the Starlark step budget of run().
@@ -131,27 +128,15 @@ var (
 	ErrMachineDefaults = errors.New("machines.image, machines.disk_type and machines.zone are required")
 	ErrTestAddress     = errors.New("want owner/name@vN/<version>/<key>")
 	ErrRunTimeout      = errors.New("limits.run_timeout_ms must be positive")
-	ErrStepFactor      = errors.New("limits.step_timeout_factor must be at least 1")
-	ErrLimitsShape     = errors.New("limits.step_timeout_slack_ms must not be negative, " +
-		"progress_interval_ms must be positive")
-	ErrLimitsBudget = errors.New("limits.max_steps, limits.max_records and limits.max_machines must be positive")
-	ErrHashMismatch = errors.New("content does not match its hash")
-	ErrSizeMismatch = errors.New("size does not match the bytes")
+	ErrLimitsShape     = errors.New("limits.progress_interval_ms must be positive")
+	ErrLimitsBudget    = errors.New("limits.max_steps, limits.max_records and limits.max_machines must be positive")
+	ErrHashMismatch    = errors.New("content does not match its hash")
+	ErrSizeMismatch    = errors.New("size does not match the bytes")
 )
 
 // RunTimeout is the run's bound.
 func (l PackLimits) RunTimeout() time.Duration {
 	return time.Duration(l.RunTimeoutMS) * time.Millisecond
-}
-
-// StepLimit is a step's bound from its expected duration: zero when the
-// step expects nothing (the run's bound alone applies).
-func (l PackLimits) StepLimit(expected time.Duration) time.Duration {
-	if expected <= 0 {
-		return 0
-	}
-
-	return time.Duration(float64(expected)*l.StepTimeoutFactor) + time.Duration(l.StepTimeoutSlackMS)*time.Millisecond
 }
 
 // ProgressInterval is the progress polling step.
@@ -165,11 +150,7 @@ func (l PackLimits) Validate() error {
 		return ErrRunTimeout
 	}
 
-	if l.StepTimeoutFactor < 1 {
-		return ErrStepFactor
-	}
-
-	if l.StepTimeoutSlackMS < 0 || l.ProgressIntervalMS <= 0 {
+	if l.ProgressIntervalMS <= 0 {
 		return ErrLimitsShape
 	}
 

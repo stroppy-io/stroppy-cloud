@@ -125,7 +125,7 @@ func newFixture(t *testing.T) bundle {
 	cfg := Config{
 		PublicURL: "https://cloud.example", MetricsURL: "https://vm.example", TokenGrace: time.Hour,
 		Limits: spec.PackLimits{
-			RunTimeoutMS: 3_600_000, StepTimeoutFactor: 1.5, StepTimeoutSlackMS: 60_000, ProgressIntervalMS: 5_000,
+			RunTimeoutMS: 3_600_000, ProgressIntervalMS: 5_000,
 			MaxSteps: 1000, MaxRecords: 10, MaxMachines: 4,
 		},
 		Machines:    spec.MachineDefaults{Image: "ubuntu-2404-lts", DiskType: "network-ssd", Zone: "ru-central1-d"},

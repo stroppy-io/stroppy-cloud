@@ -5,7 +5,7 @@
 load("@test", "input")
 load("@stand", "role", "disk", "service", "host")
 load("stroppy/std@v0/machines.star", "machines")
-load("stroppy/std@v0/haproxy.star", "proxy_timeout")
+load("stroppy/std@v0/haproxy.star", "IDLE_TIMEOUT_S")
 load("stroppy/postgres@v0/postgres.star",
      "plain_services", "proxy_services", "server_settings", "share", "clamp", "ceil_to",
      "huge_pages", "server_env", "ready", "server_args", "exporter_cmd", "replica_bootstrap",
@@ -195,8 +195,6 @@ def orioledb_engine(i, workload):
 # this engine, HAProxy in front of a cluster. workload is the family's.
 def stand(i, env, workload):
     disk_type = env.disk_classes["ssd"] if "ssd" in env.disk_classes else "network-ssd"
-    # The proxy's timeouts follow the bound of a run with its load.
-    longest = proxy_timeout(workload)
     engine = orioledb_engine(i, workload)
     db = role("db", count = 1, size = machines.size(i, "db", "m"), mem = "standard",
               disks = [disk("data", gb = machines.disk_gb(i, "db"), need = disk_need(workload.data_gb), cls = "ssd", mount = "/data")])
@@ -206,7 +204,7 @@ def stand(i, env, workload):
     out = [db, db_replica] + services
     if i.haproxy > 0:
         proxy = role("proxy", count = i.haproxy, size = machines.size(i, "proxy", "m"), mem = "standard")
-        out += [proxy] + proxy_services(i, workload, primary, replica, db, db_replica, proxy, longest, False, False)
+        out += [proxy] + proxy_services(i, workload, primary, replica, db, db_replica, proxy, IDLE_TIMEOUT_S, False, False)
     out.append(host.sysctl(lambda m: {"vm.nr_hugepages": huge_pages(m, i, workload, engine.settings(m), engine.segment_mb(m), engine.major)}, on = db))
     if i.replicas > 0:
         out.append(host.sysctl(lambda m: {"vm.nr_hugepages": huge_pages(m, i, workload, engine.settings(m), engine.segment_mb(m), engine.major)}, on = db_replica))

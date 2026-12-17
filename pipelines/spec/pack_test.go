@@ -90,26 +90,10 @@ func TestClosureSizeCountsContent(t *testing.T) {
 	require.Less(t, MaxClosureBytes, 2<<20, "the engine refuses a payload past two mebibytes")
 }
 
-func TestStepLimit(t *testing.T) {
+func TestLimitsDurations(t *testing.T) {
 	t.Parallel()
 
-	limits := PackLimits{RunTimeoutMS: 60_000, StepTimeoutFactor: 3, StepTimeoutSlackMS: 600_000, ProgressIntervalMS: 15_000, MaxSteps: 1000, MaxRecords: 100, MaxMachines: 100}
-
-	cases := []struct {
-		name     string
-		expected time.Duration
-		want     time.Duration
-	}{
-		{"no expectation: the run alone bounds the step", 0, 0},
-		{"expected times the factor plus the slack", 2 * time.Minute, 16 * time.Minute},
-	}
-
-	for _, c := range cases {
-		t.Run(c.name, func(t *testing.T) {
-			t.Parallel()
-			require.Equal(t, c.want, limits.StepLimit(c.expected))
-		})
-	}
+	limits := PackLimits{RunTimeoutMS: 60_000, ProgressIntervalMS: 15_000, MaxSteps: 1000, MaxRecords: 100, MaxMachines: 100}
 
 	require.Equal(t, time.Minute, limits.RunTimeout())
 	require.Equal(t, 15*time.Second, limits.ProgressInterval())
@@ -119,12 +103,10 @@ func TestStepLimit(t *testing.T) {
 func TestLimitsValidate(t *testing.T) {
 	t.Parallel()
 
-	base := PackLimits{RunTimeoutMS: 1, StepTimeoutFactor: 1, ProgressIntervalMS: 1, MaxSteps: 1, MaxRecords: 1, MaxMachines: 1}
+	base := PackLimits{RunTimeoutMS: 1, ProgressIntervalMS: 1, MaxSteps: 1, MaxRecords: 1, MaxMachines: 1}
 
 	cases := map[string]func(PackLimits) PackLimits{
 		"no run timeout":       func(l PackLimits) PackLimits { l.RunTimeoutMS = 0; return l },
-		"factor under one":     func(l PackLimits) PackLimits { l.StepTimeoutFactor = 0.5; return l },
-		"negative slack":       func(l PackLimits) PackLimits { l.StepTimeoutSlackMS = -1; return l },
 		"no progress interval": func(l PackLimits) PackLimits { l.ProgressIntervalMS = 0; return l },
 		"no steps":             func(l PackLimits) PackLimits { l.MaxSteps = 0; return l },
 		"no records":           func(l PackLimits) PackLimits { l.MaxRecords = 0; return l },
@@ -147,7 +129,7 @@ func TestPackRunValidate(t *testing.T) {
 		Closure:  ClosureRef{SHA256: "sha256:" + digestOf([]byte("closure"))},
 		Registry: Registry{URL: "https://cloud.stroppy.io", TokenSecret: "pack-run-8f1c3f2a"},
 		Machines: MachineDefaults{Image: "ubuntu-2404-lts", DiskType: "network-ssd", Zone: "ru-central1-d"}, Lineup: DefaultLineup(),
-		Limits: PackLimits{RunTimeoutMS: 1, StepTimeoutFactor: 1, ProgressIntervalMS: 1, MaxSteps: 1, MaxRecords: 1, MaxMachines: 1},
+		Limits: PackLimits{RunTimeoutMS: 1, ProgressIntervalMS: 1, MaxSteps: 1, MaxRecords: 1, MaxMachines: 1},
 	}
 	require.NoError(t, good.Validate())
 

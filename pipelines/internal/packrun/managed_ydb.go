@@ -62,9 +62,6 @@ func (r *run) runContainerJob(
 	now := workflow.Now(ctx.Context)
 
 	limit := min(containerTimeout, time.Duration(r.in.Limits.RunTimeoutMS)*time.Millisecond)
-	if deadline := r.deadline(); !deadline.IsZero() {
-		limit = min(limit, deadline.Sub(now))
-	}
 
 	if limit <= 0 {
 		return dockerlib.JobReport{}, ErrCancelled

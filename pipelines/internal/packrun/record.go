@@ -146,15 +146,6 @@ func (s *state) timeOutAll() {
 	s.open = nil
 }
 
-// timedOut marks a window as the one that ran out of time and ends it.
-func (s *state) timedOut(i int) (spec.StepWindow, bool) {
-	s.mu.Lock()
-	s.steps[i].TimedOut = true
-	s.mu.Unlock()
-
-	return s.closeWindow(i)
-}
-
 // record adds the rows of one ctx.record, under the open step.
 func (s *state) record(values map[string]float64, labels map[string]string, run string) {
 	s.mu.Lock()
