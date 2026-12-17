@@ -32,12 +32,16 @@ type identities struct {
 	containerOf map[string]string
 	// container → machine.
 	hostOf map[string]string
+	// jobPrefix starts the Docker name of every job of the run
+	// (spec.ContainerName): what follows it is the job's container label.
+	jobPrefix string
 }
 
 func identitiesOf(r run.Run) identities {
 	id := identities{machineOf: map[string]string{}, roleOf: map[string]string{}, containerOf: map[string]string{}, hostOf: map[string]string{}}
 	if r.Snapshot.Pack != nil {
-		id.observePack(&r.State, r.GrapheneID()+"-")
+		id.jobPrefix = spec.ContainerName(r.GrapheneID(), "")
+		id.observePack(&r.State, id.jobPrefix)
 
 		return id
 	}
@@ -46,6 +50,9 @@ func identitiesOf(r run.Run) identities {
 	if json.Unmarshal(r.RunSpec, &rs) != nil || rs.RunID == "" {
 		return id
 	}
+
+	id.jobPrefix = spec.ContainerName(rs.RunID, "")
+
 	for _, m := range rs.Machines {
 		id.machineOf[spec.AgentName(rs.RunID, m.Name)] = m.Name
 		id.roleOf[m.Name] = m.Role
@@ -110,6 +117,42 @@ func (id identities) entities(containers []string) []string {
 	return selectedIdentities(out)
 }
 
+// jobs are the Docker names of the asked containers that are not services:
+// jobs of the run, matched by the job attribute of their lines.
+func (id identities) jobs(containers []string) []string {
+	if id.jobPrefix == "" {
+		return nil
+	}
+
+	services := map[string]bool{}
+	for _, label := range id.containerOf {
+		services[label] = true
+	}
+
+	var out []string
+
+	for _, c := range containers {
+		if !services[c] {
+			out = append(out, id.jobPrefix+c)
+		}
+	}
+
+	sort.Strings(out)
+
+	return out
+}
+
+// jobLabel is the container label of a job of this run, from its Docker name.
+func (id identities) jobLabel(job string) (string, bool) {
+	if id.jobPrefix == "" {
+		return "", false
+	}
+
+	label, ok := strings.CutPrefix(job, id.jobPrefix)
+
+	return label, ok && label != ""
+}
+
 func selectedIdentities(out []string) []string {
 	if len(out) == 0 {
 		// A filter with no matches must not select every log.
@@ -129,6 +172,11 @@ func (id identities) enrich(l *LogLine) {
 			l.Machine = id.hostOf[c]
 		}
 	}
+
+	if c, ok := id.jobLabel(l.Fields[spec.AttrJob]); ok && l.Container == "" {
+		l.Container = c
+	}
+
 	if m, ok := id.machineOf[l.Fields[spec.AttrAgent]]; ok && l.Machine == "" {
 		l.Machine = m
 	}
@@ -140,7 +188,11 @@ func (id identities) enrich(l *LogLine) {
 // facets turns agent/entity facets into machine, role and container ones.
 func (id identities) facets(raw []run.Facet) []run.Facet {
 	out := []run.Facet{}
-	var machines, roles, containers map[string]int
+
+	var machines, roles map[string]int
+
+	containers := map[string]int{}
+
 	for _, f := range raw {
 		switch f.Field {
 		case spec.AttrAgent:
@@ -152,9 +204,14 @@ func (id identities) facets(raw []run.Facet) []run.Facet {
 				}
 			}
 		case spec.AttrEntity:
-			containers = map[string]int{}
 			for _, v := range f.Values {
 				if c, ok := id.containerOf[v.Value]; ok {
+					containers[c] += v.Count
+				}
+			}
+		case spec.AttrJob:
+			for _, v := range f.Values {
+				if c, ok := id.jobLabel(v.Value); ok {
 					containers[c] += v.Count
 				}
 			}

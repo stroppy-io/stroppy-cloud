@@ -51,24 +51,40 @@ func encodeLogCursor(c logCursor) string {
 	return base64.RawURLEncoding.EncodeToString(b)
 }
 
+// logFacetValues is how many values of each field a facet answer carries.
+const logFacetValues = 50
+
 func typedLogFilter(q observe.LogQuery) string {
 	var parts []string
-	for _, f := range []struct {
-		name   string
-		values []string
-	}{
-		{spec.AttrAgent, q.Agents}, {spec.AttrEntity, q.Entities}, {"stream", q.Streams},
-	} {
-		if len(f.values) == 0 {
-			continue
-		}
-		values := make([]string, len(f.values))
-		for i, v := range f.values {
-			values[i] = strconv.Quote(v)
-		}
-		parts = append(parts, fmt.Sprintf("%q:in(%s)", f.name, strings.Join(values, ",")))
+
+	if len(q.Agents) > 0 {
+		parts = append(parts, inFilter(spec.AttrAgent, q.Agents))
 	}
+
+	// A container is a service (its own entity) or a job (the run's entity
+	// with the job's name): either one matches.
+	switch {
+	case len(q.Jobs) > 0:
+		entities, jobs := inFilter(spec.AttrEntity, q.Entities), inFilter(spec.AttrJob, q.Jobs)
+		parts = append(parts, fmt.Sprintf("(%s OR %s)", entities, jobs))
+	case len(q.Entities) > 0:
+		parts = append(parts, inFilter(spec.AttrEntity, q.Entities))
+	}
+
+	if len(q.Streams) > 0 {
+		parts = append(parts, inFilter("stream", q.Streams))
+	}
+
 	return strings.Join(parts, " AND ")
+}
+
+func inFilter(field string, values []string) string {
+	quoted := make([]string, len(values))
+	for i, v := range values {
+		quoted[i] = strconv.Quote(v)
+	}
+
+	return fmt.Sprintf("%q:in(%s)", field, strings.Join(quoted, ","))
 }
 
 func logPhaseFilter(windows []observe.Window) string {
@@ -343,7 +359,7 @@ func (l *Logs) Facets(ctx context.Context, scope observe.Scope, start, end time.
 	defer cancel()
 	res, err := l.c.Observe.LogFacets(ctx, connect.NewRequest(&managementv1.LogFacetsRequest{
 		Selection: &managementv1.LogsRequest{Ref: "run/" + scope.Run, SinceUnixNano: start.UnixNano(), UntilUnixNano: end.UnixNano()},
-		Fields:    []string{spec.AttrAgent, spec.AttrEntity, "stream", "severity_text"}, Limit: 50,
+		Fields:    []string{spec.AttrAgent, spec.AttrEntity, spec.AttrJob, "stream", "severity_text"}, Limit: logFacetValues,
 	}))
 	if err != nil {
 		return nil, telemetryError(err)

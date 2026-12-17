@@ -143,3 +143,36 @@ func TestLogsPropagateStreamFailure(t *testing.T) {
 		t.Fatal("failed history became an empty success")
 	}
 }
+
+// A container filter that names a job matches it by the job's Docker name:
+// its lines carry the run, not a docker record, as entity.
+func TestTypedLogFilterMatchesJobsOrEntities(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name string
+		q    observe.LogQuery
+		want string
+	}{
+		{"entities only", observe.LogQuery{Entities: []string{"docker/r-db-1-pg"}}, `"graphene.entity":in("docker/r-db-1-pg")`},
+		{
+			"jobs only",
+			observe.LogQuery{Entities: []string{"-"}, Jobs: []string{"r-runner-1-ctx-2"}},
+			`("graphene.entity":in("-") OR "job":in("r-runner-1-ctx-2"))`,
+		},
+		{
+			"agents and both",
+			observe.LogQuery{Agents: []string{"r-runner-1"}, Entities: []string{"docker/r-runner-1-s3"}, Jobs: []string{"r-runner-1-ctx-2"}},
+			`"graphene.agent":in("r-runner-1") AND ("graphene.entity":in("docker/r-runner-1-s3") OR "job":in("r-runner-1-ctx-2"))`,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			if got := typedLogFilter(tt.q); got != tt.want {
+				t.Fatalf("filter\n got %s\nwant %s", got, tt.want)
+			}
+		})
+	}
+}

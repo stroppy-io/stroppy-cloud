@@ -14,6 +14,9 @@ const (
 	AttrRun       = "graphene.run"
 	AttrAgent     = "graphene.agent"
 	AttrEntity    = "graphene.entity"
+	// AttrJob is the Docker name of a one-shot job (ctx.container) on the
+	// lines it writes; their entity is the run itself, not a docker record.
+	AttrJob = "job"
 	// Native Stroppy series carry the run labels in Prometheus spelling.
 	LabelNativeNamespace = "graphene_namespace"
 	LabelNativeRun       = "graphene_run"

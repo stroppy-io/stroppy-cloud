@@ -574,7 +574,9 @@ workload, провайдеры, sizes): generic-рендерер `components/sch
 снапшот (профиль провайдера, keep), provider, rating, labels, notes), `Events` (таймлайн
 `RunEvent`), `Logs` (типизированные фильтры role/machine/container/stream/
 phase/search, `wrap=true` и `tail=false` в URL; WS tail, `:raw` LogsQL в
-advanced), `Metrics` (записанные серии прогона, `TimeSeries` на `DataFrame`;
+advanced; контейнер — сервис стенда или джоб пакета `ctx.container` с именем
+`<машина>-ctx-<n>`: строки джоба сервер узнаёт по атрибуту `job`,
+`internal/domain/observe/identity.go`), `Metrics` (записанные серии прогона, `TimeSeries` на `DataFrame`;
 дополнительный запрос PromQL), `Grafana`
 (iframe через same-origin relay `/grafana`, сессия `POST grafana-session`),
 `Artifacts`, `Spec` (RunSpec read-only, `CodeEditor` YAML/JSON + diff со
