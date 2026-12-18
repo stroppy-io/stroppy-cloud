@@ -104,7 +104,10 @@ TPC-C без остановки обновляет маленькие горяч
   `max_locks_per_transaction`, `max_wal_senders`,
   `max_replication_slots`, `wal_keep_size`. Память и I/O остаются
   per-node: `custom_conf` указывает Patroni на `postgresql.conf` пакета,
-  `hba_file` — на `pg_hba.conf` пакета. Слоты включены, `pg_rewind` нет;
+  `hba_file` — на `pg_hba.conf` пакета. Слоты и `pg_rewind` включены:
+  старый primary после failover догоняет нового без полного клона; кластер
+  Patroni инициализируется как обычный сервер (`initdb`: checksums, `locale`
+  входа, UTF8);
   `synchronous_mode_strict` и `synchronous_node_count` повторяют
   `sync_replicas`; watchdog выключен.
   Секцию `bootstrap` несёт только primary (`db-1`): узел с ней поднимает новый

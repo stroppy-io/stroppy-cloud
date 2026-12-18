@@ -523,6 +523,12 @@ def patroni_conf_text(m, i, workload, disk_type, etcd_service, etcd_role, settin
                      # The init script runs once on the new cluster's primary with its
                      # connection string; the file is not executable, sh runs it.
                      + "    post_init: sh " + patroni_init + "\n"
+                     # The cluster starts as the plain server does: data
+                     # checksums, which pg_rewind needs, and the input's locale.
+                     + "    initdb:\n"
+                     + "    - data-checksums\n"
+                     + "    - locale: " + i.locale + "\n"
+                     + "    - encoding: UTF8\n"
                      + "    dcs:\n"
                      + "        ttl: 30\n"
                      + "        loop_wait: 10\n"
@@ -533,7 +539,9 @@ def patroni_conf_text(m, i, workload, disk_type, etcd_service, etcd_role, settin
                      + "        synchronous_node_count: %d\n" % i.sync_replicas
                      + "        failsafe_mode: false\n"
                      + "        postgresql:\n"
-                     + "            use_pg_rewind: false\n"
+                     # A failed-over old primary rewinds to the new one
+                     # instead of cloning it again.
+                     + "            use_pg_rewind: true\n"
                      + "            use_slots: true\n")
         if settings:
             bootstrap += "            parameters:\n"
@@ -614,6 +622,7 @@ def patroni_services(i, workload, disk_type, db, db_replica, etcd_service, etcd_
 
     primary = service(
         "postgres", on = db.first(), image = image, ports = [pg_port, patroni_port],
+        scrape = ":%d/metrics" % patroni_port,
         env = {"PGDATA": pg_data + "/pgdata"}, mounts = data_mounts(i, "data/pg"),
         files = lambda m: files(m, True), ready = ready, restart = "always", after = [etcd_service],
         shm_size_mb = shm_size, **start
@@ -623,6 +632,7 @@ def patroni_services(i, workload, disk_type, db, db_replica, etcd_service, etcd_
     if i.replicas > 0:
         replica = service(
             "replica", on = db_replica, image = image, ports = [pg_port, patroni_port],
+        scrape = ":%d/metrics" % patroni_port,
             env = {"PGDATA": pg_data + "/pgdata"}, mounts = data_mounts(i, "data/pg"),
             files = lambda m: files(m, False), ready = ready, restart = "always", after = [etcd_service],
             shm_size_mb = shm_size, **start

@@ -18,7 +18,7 @@ import (
 func ratingFiles(t *testing.T, module string) map[string][]byte {
 	t.Helper()
 
-	files := xFiles()
+	files := xFiles(t)
 	source := []byte(xSrc)
 	for _, pair := range [][2]string{
 		{
@@ -146,12 +146,18 @@ func TestIntegrationPackRating(t *testing.T) {
 	tenantTest := slug + "/x@v0/0.1.0/x"
 	first := launch(tenantTest, map[string]any{"warehouses": 2})
 	second := launch(tenantTest, map[string]any{"warehouses": 2})
-	hidden := launch(tenantTest, map[string]any{"warehouses": 2})
+	// Its author never opts it in: the warehouses-2 median counts two runs.
+	launch(tenantTest, map[string]any{"warehouses": 2})
 	wide := launch(tenantTest, map[string]any{"warehouses": 7})
-	launch(tenantTest, map[string]any{"warehouses": 2, "boom": true})
-	e.want(e.req(http.MethodPatch, base+"/runs/"+hidden, map[string]any{"rating": map[string]bool{"tenant": false, "global": false}}, tok), http.StatusOK, nil)
+	failed := launch(tenantTest, map[string]any{"warehouses": 2, "boom": true})
 
-	t.Run("tenant rating: completed runs, excluding opt-out", func(t *testing.T) {
+	// A launch ranks nothing until its author opts it in.
+	require.Empty(t, tenantRating(tok, "owner="+slug+"&name=x").Data)
+	for _, id := range []string{first, second, wide, failed} {
+		publish(id, false)
+	}
+
+	t.Run("tenant rating: completed runs opted in", func(t *testing.T) {
 		page := tenantRating(tok, "owner="+slug+"&name=x")
 		require.Len(t, page.Data, 2)
 		require.False(t, page.Meta.HasMore)

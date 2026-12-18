@@ -133,7 +133,7 @@ func seedStandPack(t *testing.T, e *e2e, slug string) string {
 
 	publishStroppy(t, e)
 
-	files := xFiles()
+	files := xFiles(t)
 	files["pack.star"] = bytes.ReplaceAll(files["pack.star"], []byte("acropack/x"), []byte(slug+"/x"))
 	files["pack.star"] = bytes.ReplaceAll(files["pack.star"], []byte(`deps = {"stroppy/std@v0": "0.12.5"}, `), nil)
 	files["x.star"] = []byte(`

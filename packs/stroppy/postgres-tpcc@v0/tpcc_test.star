@@ -24,6 +24,18 @@ def test_only_the_primary_starts_the_patroni_cluster():
     t.eq("bootstrap:\n" in st.postgres.files(st.db.first())[postgres.patroni_conf], True)
     t.eq("bootstrap:\n" in getattr(st, "replica").files(st.db_replica.first())[postgres.patroni_conf], False)
 
+# A failed-over old primary rewinds instead of cloning the new one again,
+# and Patroni's cluster starts as the plain server does: data checksums
+# (which pg_rewind needs) and the locale the input names.
+def test_patroni_rewinds_and_inits_as_the_plain_server():
+    st = t.stand(tpcc, inputs = {"replicas": 1, "ha": "patroni", "locale": "en_US.UTF-8"})
+    conf = st.postgres.files(st.db.first())[postgres.patroni_conf]
+    t.eq("use_pg_rewind: true\n" in conf, True)
+    t.eq("    initdb:\n    - data-checksums\n    - locale: en_US.UTF-8\n    - encoding: UTF8\n" in conf, True)
+    # Patroni's REST API reports its own state: role, timeline, lag.
+    t.eq(st.postgres.scrape, ":8008/metrics")
+    t.eq(getattr(st, "replica").scrape, ":8008/metrics")
+
 # Behind Patroni the REST API says who holds which role, so a listener
 # names every member and keeps the ones answering for its role: the write
 # path follows the primary, whoever it is. Without it the roles are the machines'.

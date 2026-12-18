@@ -14,6 +14,18 @@ def test_procedures_on_orioledb():
     st = t.stand(tpcb_procs_orioledb, inputs = {"branches": 4})
     t.eq(st.db.count, 1)
 
+# stroppy's Picodata driver builds a pgx pool from the postgres block
+# (pkg/driver/picodata uses postgres/pool): auto tuning sizes it there.
+def test_picodata_pool_rides_the_postgres_block():
+    report = json.encode({"schema": 4, "kind": "run", "id": "x", "workload": "tpcb/tx", "status": "completed",
+                          "measurement_seconds": 30, "metrics": {}, "errors": {}})
+    ctx = t.fake_ctx(files = {"/ws/out/report.json": report}, inputs = {"branches": 1, "runs": [
+        {"name": "vus12", "vus": 12, "executor": "constant-vus", "duration": seconds(30)}]})
+    t.run(tpcb_picodata, ctx)
+    args = t.calls(ctx, "container")[-1]["args"]
+    t.eq("postgres.maxConns=12" in args, True)
+    t.eq(len([a for a in args if a.startswith("sql.")]), 0)
+
 # A series of runs is one stroppy invocation per run, each its own load and
 # measurement windows, named after the run; what only a config file carries
 # (the seed) rides in a file of the run that sets it.

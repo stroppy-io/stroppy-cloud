@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -57,14 +58,33 @@ func publishSharedStd(t *testing.T, e *e2e, token string) {
 }
 
 // brokenFiles is xFiles with a file that names an unknown function.
-func brokenFiles() map[string][]byte {
-	files := xFiles()
+func brokenFiles(t *testing.T) map[string][]byte {
+	t.Helper()
+
+	files := xFiles(t)
 	files["x.star"] = []byte("load(\"stroppy/std@v0/stroppy.star\", \"stroppy\")\nnope = unknown_fn(1)\n")
 
 	return files
 }
 
-const xPack = `pack(name = "acropack/x", version = "0.1.0", abi = 1, deps = {"stroppy/std@v0": "0.12.9"}, exports = ["x.star"], locales = "locales")`
+// stdVersion is the release of stroppy/std in the working tree: what the
+// fixtures depend on and what the tests publish from packs/.
+func stdVersion(t *testing.T) string {
+	t.Helper()
+
+	raw, err := os.ReadFile("../../../packs/stroppy/std@v0/pack.star")
+	require.NoError(t, err)
+	found := regexp.MustCompile(`(?m)^\s+version = "([^"]+)",`).FindSubmatch(raw)
+	require.NotNil(t, found, "no version in the std manifest")
+
+	return string(found[1])
+}
+
+func xPack(t *testing.T) string {
+	t.Helper()
+
+	return `pack(name = "acropack/x", version = "0.1.0", abi = 1, deps = {"stroppy/std@v0": "` + stdVersion(t) + `"}, exports = ["x.star"], locales = "locales")`
+}
 
 const xSrc = `
 load("stroppy/std@v0/stroppy.star", "stroppy")
@@ -91,9 +111,11 @@ var xLocales = map[string]string{
 	"ru": `{"tests.x":"x","inputs.warehouses":"w","steps.run":"r","measures.tps":"t"}`,
 }
 
-func xFiles() map[string][]byte {
+func xFiles(t *testing.T) map[string][]byte {
+	t.Helper()
+
 	return map[string][]byte{
-		"pack.star": []byte(xPack), "x.star": []byte(xSrc), "x_test.star": []byte(xTestSrc),
+		"pack.star": []byte(xPack(t)), "x.star": []byte(xSrc), "x_test.star": []byte(xTestSrc),
 		"locales/en.json": []byte(xLocales["en"]), "locales/ru.json": []byte(xLocales["ru"]),
 	}
 }
@@ -191,20 +213,20 @@ func TestIntegrationPublishAndResolve(t *testing.T) {
 	if first.Status == 200 {
 		e.want(first, 200, &shared)
 		require.True(t, shared.OK, "%+v", shared)
-		require.Equal(t, "stroppy/std@0.12.9", shared.Address)
+		require.Equal(t, "stroppy/std@"+stdVersion(t), shared.Address)
 	} else {
 		e.problem(first, 409, "conflict", "pack_already_published")
 	}
 
 	// A tenant's admin publishes the tenant package; std comes from the registry.
 	var res packRelease
-	e.want(e.req("POST", "/api/v1/t/"+slug+"/packs:publish", publishBody(t, "acropack/x", xFiles()), tok), 200, &res)
+	e.want(e.req("POST", "/api/v1/t/"+slug+"/packs:publish", publishBody(t, "acropack/x", xFiles(t)), tok), 200, &res)
 	require.True(t, res.OK, "%+v", res)
 	require.Equal(t, "acropack/x@0.1.0", res.Address)
 	require.Len(t, res.Tests, 1) // the package's test case ran and passed
 
 	// The version is immutable.
-	e.problem(e.req("POST", "/api/v1/t/"+slug+"/packs:publish", publishBody(t, "acropack/x", xFiles()), tok), 409, "conflict")
+	e.problem(e.req("POST", "/api/v1/t/"+slug+"/packs:publish", publishBody(t, "acropack/x", xFiles(t)), tok), 409, "conflict")
 
 	// The tenant sees the shared area and its own package; the release
 	// carries the manifest, the test manifest, the files by hash.
@@ -221,7 +243,7 @@ func TestIntegrationPublishAndResolve(t *testing.T) {
 	require.True(t, names["stroppy/std"] && names["acropack/x"], "%v", names)
 	var rel packRelease
 	e.want(e.req("GET", "/api/v1/t/"+slug+"/packs/acropack/x/0.1.0", nil, tok), 200, &rel)
-	require.Equal(t, "0.12.9", rel.Manifest.Deps["stroppy/std@v0"])
+	require.Equal(t, stdVersion(t), rel.Manifest.Deps["stroppy/std@v0"])
 	require.Len(t, rel.Tests, 1)
 	require.Equal(t, "acropack/x@0.1.0/x.star", rel.Tests[0].Module)
 	require.True(t, rel.Tests[0].Steps[0].Progress)
@@ -240,7 +262,7 @@ func TestIntegrationPublishAndResolve(t *testing.T) {
 	}
 	e.want(e.req("POST", "/api/v1/t/"+slug+"/packs:resolve", map[string]any{"package": "acropack/x@v0"}, tok), 200, &closure)
 	require.Equal(t, "0.1.0", closure.Closure["acropack/x@v0"].Version)
-	require.Equal(t, "0.12.9", closure.Closure["stroppy/std@v0"].Version)
+	require.Equal(t, stdVersion(t), closure.Closure["stroppy/std@v0"].Version)
 	// The closure carries every file of the module it pins.
 	require.Len(t, closure.Closure["stroppy/std@v0"].Files, len(std))
 	for name, f := range closure.Closure["stroppy/std@v0"].Files {
@@ -259,9 +281,9 @@ func TestIntegrationPublishAndResolve(t *testing.T) {
 	// The wire carries the bytes as base64 (contract: format byte).
 	packStar, err := base64.StdEncoding.DecodeString(contents.Files["pack.star"].Content)
 	require.NoError(t, err)
-	require.Equal(t, xPack, string(packStar))
+	require.Equal(t, xPack(t), string(packStar))
 
-	checked := publishBody(t, "acropack/x", xFiles())
+	checked := publishBody(t, "acropack/x", xFiles(t))
 	delete(checked, "name")
 	e.want(e.req("POST", "/api/v1/t/"+slug+"/packs:check", checked, tok), 200, &res)
 	require.True(t, res.OK, "%+v", res)
@@ -270,7 +292,7 @@ func TestIntegrationPublishAndResolve(t *testing.T) {
 	e.want(e.req("POST", "/api/v1/t/"+slug+"/packs:check", checked, tok), 200, &res)
 	require.True(t, res.OK, "%+v", res)
 	// A broken file is refused by the checks, not by the door.
-	brokenBody := publishBody(t, "acropack/x", brokenFiles())
+	brokenBody := publishBody(t, "acropack/x", brokenFiles(t))
 	delete(brokenBody, "name")
 	e.want(e.req("POST", "/api/v1/t/"+slug+"/packs:check", brokenBody, tok), 200, &res)
 	require.False(t, res.OK, "%+v", res)
@@ -289,21 +311,21 @@ func TestIntegrationPublishAndResolve(t *testing.T) {
 	// Tenant B cannot yank or republish tenant A's package, by name or
 	// through its own door with A's owner: forbidden, never found.
 	e.problem(e.req("POST", "/api/v1/t/"+otherTen.Slug+"/packs/acropack/x/0.1.0:yank", map[string]any{"reason": "nope"}, otherTok), 403, "forbidden")
-	e.problem(e.req("POST", "/api/v1/t/"+otherTen.Slug+"/packs:publish", publishBody(t, "acropack/x", xFiles()), otherTok), 403, "forbidden")
+	e.problem(e.req("POST", "/api/v1/t/"+otherTen.Slug+"/packs:publish", publishBody(t, "acropack/x", xFiles(t)), otherTok), 403, "forbidden")
 	e.problem(e.req("GET", "/api/v1/t/"+otherTen.Slug+"/packs/acropack/x/0.1.0", nil, otherTok), 404, "not_found")
 	// A tenant package published through the admin door is refused.
-	e.problem(e.req("POST", "/api/v1/admin/packs:publish", publishBody(t, "acropack/x", xFiles()), adminTok), 403, "forbidden")
+	e.problem(e.req("POST", "/api/v1/admin/packs:publish", publishBody(t, "acropack/x", xFiles(t)), adminTok), 403, "forbidden")
 	// A non-admin cannot publish into the shared area, nor through the
 	// tenant door with a stroppy/* name; neither can it yank there.
 	e.problem(e.req("POST", "/api/v1/admin/packs:publish", publishBody(t, "stroppy/std", std), tok), 403, "forbidden")
 	e.problem(e.req("POST", "/api/v1/t/"+slug+"/packs:publish", publishBody(t, "stroppy/std", std), tok), 403, "forbidden")
-	e.problem(e.req("POST", "/api/v1/t/"+slug+"/packs/stroppy/std/0.12.9:yank", map[string]any{"reason": "nope"}, tok), 403, "forbidden")
-	e.problem(e.req("POST", "/api/v1/t/"+slug+"/packs/stroppy/std/0.12.9:yank", map[string]any{"reason": "nope"}, adminTok), 403, "forbidden")
+	e.problem(e.req("POST", "/api/v1/t/"+slug+"/packs/stroppy/std/"+stdVersion(t)+":yank", map[string]any{"reason": "nope"}, tok), 403, "forbidden")
+	e.problem(e.req("POST", "/api/v1/t/"+slug+"/packs/stroppy/std/"+stdVersion(t)+":yank", map[string]any{"reason": "nope"}, adminTok), 403, "forbidden")
 
 	// An rc publishes beside the release; @v0 resolves the release; the
 	// named rc resolves when the preset names it.
-	rc := xFiles()
-	rc["pack.star"] = []byte(`pack(name = "acropack/x", version = "0.2.0-rc.1", abi = 1, deps = {"stroppy/std@v0": "0.12.9"}, exports = ["x.star"], locales = "locales")`)
+	rc := xFiles(t)
+	rc["pack.star"] = []byte(`pack(name = "acropack/x", version = "0.2.0-rc.1", abi = 1, deps = {"stroppy/std@v0": "` + stdVersion(t) + `"}, exports = ["x.star"], locales = "locales")`)
 	e.want(e.req("POST", "/api/v1/t/"+slug+"/packs:publish", publishBody(t, "acropack/x", rc), tok), 200, &res)
 	require.True(t, res.OK, "%+v", res)
 	e.want(e.req("POST", "/api/v1/t/"+slug+"/packs:resolve", map[string]any{"package": "acropack/x@v0"}, tok), 200, &closure)
@@ -327,7 +349,7 @@ func TestIntegrationPublishAndResolve(t *testing.T) {
 	e.want(e.req("POST", "/api/v1/t/"+slug+"/packs:resolve", map[string]any{"package": "acropack/x@v0"}, tok), 404, &struct{}{})
 
 	// A failing package is not stored, and the verdict names why.
-	bad := xFiles()
+	bad := xFiles(t)
 	bad["x.star"] = []byte(`load("stroppy/std@v0/stroppy.star", "stroppy")
 def stand(i, env):
     return [role("db", count = 1)]
@@ -335,7 +357,7 @@ def run(ctx, i, st):
     ctx.sleep(seconds(0), step = step("Bad Key"))
 x = test("x", inputs = [], stand = stand, run = run, steps = [step("Bad Key")])
 `)
-	bad["pack.star"] = []byte(`pack(name = "acropack/bad", version = "0.1.0", abi = 1, deps = {"stroppy/std@v0": "0.12.9"}, exports = ["x.star"], locales = "locales")`)
+	bad["pack.star"] = []byte(`pack(name = "acropack/bad", version = "0.1.0", abi = 1, deps = {"stroppy/std@v0": "` + stdVersion(t) + `"}, exports = ["x.star"], locales = "locales")`)
 	e.want(e.req("POST", "/api/v1/t/"+slug+"/packs:publish", publishBody(t, "acropack/bad", bad), tok), 200, &res)
 	require.False(t, res.OK)
 	found := false
@@ -360,7 +382,7 @@ func TestIntegrationPublishRunsTests(t *testing.T) {
 	// std is already in the shared area (the first test published it), and
 	// the shared area is every tenant's to resolve from.
 
-	files := xFiles()
+	files := xFiles(t)
 	files["pack.star"] = bytes.ReplaceAll(files["pack.star"], []byte(`"acropack/x"`), []byte(`"`+slug+`/x"`))
 	files["x_test.star"] = []byte(`
 load("@testing", "t")
@@ -407,7 +429,7 @@ func TestIntegrationPackClosureDocument(t *testing.T) {
 		e.problem(first, 409, "conflict", "pack_already_published")
 	}
 
-	files := xFiles()
+	files := xFiles(t)
 	files["pack.star"] = bytes.ReplaceAll(files["pack.star"], []byte(`"acropack/x"`), []byte(`"`+slug+`/x"`))
 
 	var res packRelease

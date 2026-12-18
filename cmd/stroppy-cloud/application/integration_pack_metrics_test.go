@@ -29,7 +29,7 @@ func TestE2EPackRunMetricPicks(t *testing.T) {
 	base := "/api/v1/t/" + slug
 
 	expression := `label_replace(sum(rate(stroppy_terminal_errors_total[1m])), "errors", "terminal", "", "")`
-	files := xFiles()
+	files := xFiles(t)
 	files["pack.star"] = bytes.ReplaceAll(files["pack.star"], []byte(`"acropack/x"`), []byte("\""+slug+"/m\""))
 	files["x.star"] = []byte(`
 load("@test", "test", "input", "step", "measure", "pick")

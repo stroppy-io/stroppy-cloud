@@ -486,7 +486,9 @@ func packRow(actor auth.Actor, tenantID uuid.UUID, input *packrun.Input, validat
 		visible = packrun.InputTexts(inputs)
 	}
 
-	ratingTenant := opts.RatingTenant == nil || *opts.RatingTenant
+	// A launch ranks nothing until its author opts it in; a matrix passes
+	// the tenant's default explicitly.
+	ratingTenant := opts.RatingTenant != nil && *opts.RatingTenant
 	if opts.Stand != nil {
 		// A stand operation measures nothing to rank.
 		ratingTenant = false

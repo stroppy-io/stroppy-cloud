@@ -69,9 +69,10 @@ WAL/redo, binlog, компакции).
   соединениях и 1280 при 64. Виртуальные пользователи сверх пула ждут
   соединение на клиенте, как приложение за пулом. Без машин базы (внешняя
   или управляемая БД) пул равен числу пользователей.
-- PostgreSQL, OrioleDB, CockroachDB и семейство Greenplum (pgx):
-  `pool.max_conns = min_conns`; MySQL, MariaDB, Picodata, YDB
-  (`database/sql`): `sql.maxOpenConns = maxIdleConns`.
+- PostgreSQL, OrioleDB, CockroachDB, семейство Greenplum и Picodata (pgx;
+  драйвер Picodata строит пул парсером пула PostgreSQL):
+  `postgres.maxConns = minConns`; MySQL, MariaDB, YDB (`database/sql`):
+  `sql.maxOpenConns = maxIdleConns`.
 - **Способ вставки**: CockroachDB под `auto` грузит `plain_bulk`: native
   COPY стримит раздел воркера одной транзакцией и падает с
   `RETRY_COMMIT_DEADLINE_EXCEEDED` (stroppy#303).

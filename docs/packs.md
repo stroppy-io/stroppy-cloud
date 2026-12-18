@@ -1321,7 +1321,7 @@ A rank declaration of a test (`rank(key, measure, aggregate, compare_by,
 partition)`) says what makes the runs of a package comparable, and the
 rating reads nothing else. `GET /api/v1/t/{slug}/packs/rating?owner=&name=`
 ranks versions of one package line over the tenant's completed runs.
-`rating.tenant` is on by default and can be turned off; `GET /api/v1/public/packs/rating?name=` ranks a
+`rating.tenant` (the tenant setting) is on by default and is what a matrix launch starts with; `GET /api/v1/public/packs/rating?name=` ranks a
 system line (`stroppy/<name>`) over the completed runs every tenant
 published with `rating.global`, and answers 404 `public_rating_not_found`
 while the public rating is off; `GET /api/v1/public/packs/rated?period=`

@@ -82,7 +82,7 @@ func TestIntegrationCIToken(t *testing.T) {
 	e.problem(e.req("GET", "/api/v1/admin/packs", nil, ciTok), 403, "forbidden")
 	e.problem(e.req("GET", "/api/v1/admin/ci-tokens", nil, ciTok), 403, "forbidden")
 	e.problem(e.req("POST", "/api/v1/admin/ci-tokens", map[string]any{"name": "x"}, ciTok), 403, "forbidden")
-	e.problem(e.req("POST", "/api/v1/t/"+ten.Slug+"/packs:publish", publishBody(t, "roots/x", xFiles()), ciTok), 404, "not_found")
+	e.problem(e.req("POST", "/api/v1/t/"+ten.Slug+"/packs:publish", publishBody(t, "roots/x", xFiles(t)), ciTok), 404, "not_found")
 	e.problem(e.req("GET", "/api/v1/t/"+ten.Slug+"/packs", nil, ciTok), 404, "not_found")
 	// /me resolves the profile behind the caller: a CI token has none.
 	e.problem(e.req("GET", "/api/v1/me", nil, ciTok), 404, "not_found")

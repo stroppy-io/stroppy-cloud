@@ -139,8 +139,8 @@ func TestIntegrationLSPDoor(t *testing.T) {
 	require.NoError(t, err)
 
 	publishSharedStd(t, e, ci.Secret)
-	e.want(e.req("POST", "/api/v1/t/"+tenA.Slug+"/packs:publish", publishBody(t, "alpha/x", alphaFiles()), tokA), 200, new(packRelease))
-	e.want(e.req("POST", "/api/v1/t/"+tenB.Slug+"/packs:publish", publishBody(t, "beta/y", betaFiles()), tokB), 200, new(packRelease))
+	e.want(e.req("POST", "/api/v1/t/"+tenA.Slug+"/packs:publish", publishBody(t, "alpha/x", alphaFiles(t)), tokA), 200, new(packRelease))
+	e.want(e.req("POST", "/api/v1/t/"+tenB.Slug+"/packs:publish", publishBody(t, "beta/y", betaFiles(t)), tokB), 200, new(packRelease))
 
 	// The token never travels in the URL: a query-string token is refused
 	// before the upgrade, whatever else the URL says.
@@ -176,7 +176,7 @@ func TestIntegrationLSPDoor(t *testing.T) {
 
 	require.NoError(t, session.client.DidOpen(ctx, &protocol.DidOpenTextDocumentParams{
 		TextDocument: protocol.TextDocumentItem{
-			URI: "file:///packs/alpha/x@v0/0.1.0/x.star", LanguageID: "starlark", Version: 1, Text: string(alphaFiles()["x.star"]),
+			URI: "file:///packs/alpha/x@v0/0.1.0/x.star", LanguageID: "starlark", Version: 1, Text: string(alphaFiles(t)["x.star"]),
 		},
 	}))
 
@@ -200,7 +200,7 @@ func TestIntegrationLSPDoor(t *testing.T) {
 	// reader opens exactly the pinned module, including a different major.
 	t.Run("withdrawn major-one release", func(t *testing.T) {
 		const ver = "1.0.0-rc.1"
-		files := alphaFiles()
+		files := alphaFiles(t)
 		files["pack.star"] = []byte(strings.Replace(string(files["pack.star"]), `version = "0.1.0"`, `version = "`+ver+`"`, 1))
 		e.want(e.req("POST", "/api/v1/t/"+tenA.Slug+"/packs:publish", publishBody(t, "alpha/x", files), tokA), 200, new(packRelease))
 		e.want(e.req("POST", "/api/v1/t/"+tenA.Slug+"/packs/alpha/x/"+ver+":yank", map[string]string{"reason": "fixture"}, tokA), 200, new(packRelease))
@@ -218,7 +218,7 @@ func TestIntegrationLSPDoor(t *testing.T) {
 		require.NoError(t, jumpErr)
 		text, decodeErr = url.PathUnescape(location)
 		require.NoError(t, decodeErr)
-		require.Contains(t, text, "/packs/stroppy/std@v0/0.12.9/stroppy.star")
+		require.Contains(t, text, "/packs/stroppy/std@v0/"+stdVersion(t)+"/stroppy.star")
 	})
 
 	// Revoked mid-session: the next request fails and the session ends.
@@ -239,13 +239,15 @@ func TestIntegrationLSPDoor(t *testing.T) {
 
 // alphaFiles and betaFiles are the tenants' packages: the fixture with the
 // package owner equal to the tenant slug.
-func alphaFiles() map[string][]byte { return ownedFiles("alpha/x") }
+func alphaFiles(t *testing.T) map[string][]byte { t.Helper(); return ownedFiles(t, "alpha/x") }
 
-func betaFiles() map[string][]byte { return ownedFiles("beta/y") }
+func betaFiles(t *testing.T) map[string][]byte { t.Helper(); return ownedFiles(t, "beta/y") }
 
-func ownedFiles(pkg string) map[string][]byte {
-	files := xFiles()
-	files["pack.star"] = []byte(strings.ReplaceAll(xPack, "acropack/x", pkg))
+func ownedFiles(t *testing.T, pkg string) map[string][]byte {
+	t.Helper()
+
+	files := xFiles(t)
+	files["pack.star"] = []byte(strings.ReplaceAll(xPack(t), "acropack/x", pkg))
 
 	return files
 }

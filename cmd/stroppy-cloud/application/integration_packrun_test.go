@@ -48,7 +48,7 @@ func publishFixturePack(t *testing.T, e *e2e, tok, slug string) packRelease {
 	e.graphene.packImage = "registry.test/interpreter:published"
 	e.graphene.mu.Unlock()
 
-	files := xFiles()
+	files := xFiles(t)
 	files["x.star"] = bytes.Replace(files["x.star"], []byte(`role("db", count = 1)`),
 		[]byte(`role("db", count = 3, zone_spread = 3)`), 1)
 	files["x.star"] = bytes.Replace(files["x.star"], []byte("def stand(i, env):"),
@@ -303,7 +303,7 @@ func TestIntegrationPackRunSavesFile(t *testing.T) {
 		e.problem(first, 409, "conflict", "pack_already_published")
 	}
 
-	files := xFiles()
+	files := xFiles(t)
 	files["x.star"] = []byte(`
 load("@test", "test", "input", "step", "measure", "file")
 load("@source", "cel")
@@ -422,7 +422,7 @@ func failingPackFixture(t *testing.T) (e *e2e, base, tok, slug, profileID string
 		e.problem(first, 409, "conflict", "pack_already_published")
 	}
 
-	files := xFiles()
+	files := xFiles(t)
 	files["x.star"] = []byte(`
 load("@test", "test", "input", "step", "measure", "file", "failure")
 load("@ui", "pages", "section", "kv")

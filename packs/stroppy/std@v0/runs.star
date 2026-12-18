@@ -236,7 +236,9 @@ def _block(out, prefix, values):
         _set(out, prefix + _camel(key), values[key])
 
 # The pool families: pgx pools on the postgres wire, database/sql on the rest.
-_pool_family = {"pg": "postgres", "crdb": "postgres", "mysql": "sql", "picodata": "sql", "ydb": "sql"}
+# stroppy's Picodata driver builds its pgx pool with the postgres pool's
+# parser (pkg/driver/picodata), so it reads the postgres block.
+_pool_family = {"pg": "postgres", "crdb": "postgres", "mysql": "sql", "picodata": "postgres", "ydb": "sql"}
 
 # connectionsPerCPU: a TPC-C transaction is ~18 statements with a round
 # trip each, so a connection idles between them; eight per database vCPU
