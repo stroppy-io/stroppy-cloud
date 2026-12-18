@@ -9,7 +9,7 @@ load("stroppy.star", "stroppy", "OUT", "REPORT")
 load("runs.star", "runs", "has")
 load("scripts.star", "scripts")
 
-STROPPY = stroppy.release("6.7.0")
+STROPPY = stroppy.release("6.7.1")
 
 runner_size = input.size("runner_size", default = "m")
 load_workers = input.int("load_workers", min = 0, max = 1024, default = 1)

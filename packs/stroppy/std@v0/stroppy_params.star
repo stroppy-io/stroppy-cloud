@@ -164,7 +164,11 @@ WORKLOADS = {
     },
     "tpcds/s3": {
         "params": [
+            {"name": "catalog-credential", "type": "string", "default": "<redacted>"},
+            {"name": "catalog-oauth2-server-uri", "type": "string", "default": ""},
+            {"name": "catalog-scope", "type": "string", "default": ""},
             {"name": "catalog-uri", "type": "string", "default": "http://localhost:8181"},
+            {"name": "catalog-warehouse", "type": "string", "default": ""},
             {"name": "file-rows", "type": "int", "default": 65536, "min": 1},
             {"name": "load-retries", "type": "int", "default": 2, "min": 0, "max": 100},
             {"name": "load-workers", "type": "int", "default": 4, "min": 1},

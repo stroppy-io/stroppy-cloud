@@ -1,8 +1,8 @@
 pack(
     name = "stroppy/ydb",
-    version = "0.1.10",
+    version = "0.1.11",
     abi = 1,
-    deps = {"stroppy/std@v0": "0.12.9"},
+    deps = {"stroppy/std@v0": "0.12.10"},
     description = "Self-hosted YDB: storage and database nodes, with or without erasure-coded redundancy, over plain gRPC or TLS, with optional HAProxy.",
     exports = ["ydb.star"],
     locales = "locales",

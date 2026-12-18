@@ -11257,6 +11257,42 @@
    "name": "tpcds/s3",
    "params": [
     {
+     "name": "catalog-credential",
+     "flag": "--catalog-credential",
+     "scope": "workload",
+     "type": "string",
+     "description": "Iceberg REST OAuth2 credential as client_id:client_secret.",
+     "default": "<redacted>",
+     "env": "CATALOG_CREDENTIAL",
+     "aliases": [],
+     "config": "catalogCredential",
+     "constraints": []
+    },
+    {
+     "name": "catalog-oauth2-server-uri",
+     "flag": "--catalog-oauth2-server-uri",
+     "scope": "workload",
+     "type": "string",
+     "description": "Iceberg REST OAuth2 token endpoint override.",
+     "default": "",
+     "env": "CATALOG_OAUTH2_SERVER_URI",
+     "aliases": [],
+     "config": "catalogOauth2ServerUri",
+     "constraints": []
+    },
+    {
+     "name": "catalog-scope",
+     "flag": "--catalog-scope",
+     "scope": "workload",
+     "type": "string",
+     "description": "Iceberg REST OAuth2 scope; empty uses the iceberg-go default.",
+     "default": "",
+     "env": "CATALOG_SCOPE",
+     "aliases": [],
+     "config": "catalogScope",
+     "constraints": []
+    },
+    {
      "name": "catalog-uri",
      "flag": "--catalog-uri",
      "scope": "workload",
@@ -11266,6 +11302,18 @@
      "env": "CATALOG_URI",
      "aliases": [],
      "config": "catalogUri",
+     "constraints": []
+    },
+    {
+     "name": "catalog-warehouse",
+     "flag": "--catalog-warehouse",
+     "scope": "workload",
+     "type": "string",
+     "description": "Iceberg REST catalog warehouse identifier; empty uses the warehouse location.",
+     "default": "",
+     "env": "CATALOG_WAREHOUSE",
+     "aliases": [],
+     "config": "catalogWarehouse",
      "constraints": []
     },
     {

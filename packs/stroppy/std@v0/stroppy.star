@@ -9,7 +9,7 @@ WARMUP = "warmup"
 RUN = "workload"
 
 # Tags pushed and verified by the release's docker-registry workflow.
-_builds = {"6.5.0": "v6.5.0.76", "6.6.0": "v6.6.0.77", "6.7.0": "v6.7.0.78"}
+_builds = {"6.5.0": "v6.5.0.76", "6.6.0": "v6.6.0.77", "6.7.0": "v6.7.0.78", "6.7.1": "v6.7.1.79"}
 OUT = "/out"
 REPORT = "/report.json"
 
