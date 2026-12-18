@@ -196,7 +196,8 @@ type PackRunMachines struct {
 	DiskType string `json:"disk_type" schemapb:"default=network-ssd"`
 	Zone     string `json:"zone"      schemapb:"default=ru-central1-d"`
 	// DiskClasses map explicit classes to provider disk types. On YC, an
-	// unmapped ssd uses network-ssd; an empty class uses DiskType.
+	// unmapped ssd is network-ssd-nonreplicated sized to its machine's write
+	// ceiling (pack/bind ceilingBlocks); an empty class uses DiskType.
 	DiskClasses []DiskClass `json:"disk_classes,omitempty"`
 }
 

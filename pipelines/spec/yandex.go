@@ -95,6 +95,15 @@ const (
 	YandexDiskUltra         = "network-ssd-io-m3"
 )
 
+// The write ceilings of YC network disks (compute/concepts/limits): a VM
+// writes at most 100 MB/s per vCPU and 1 GB/s in all, a nonreplicated disk
+// 82 MB/s per allocation block.
+const (
+	YandexVMWriteMBPerVCPU          = 100
+	YandexVMWriteMBMax              = 1000
+	YandexNonreplicatedBlockWriteMB = 82
+)
+
 // DiskAllocation is the catalog's minimum and allocation step in GiB.
 type DiskAllocation struct {
 	MinGB  int

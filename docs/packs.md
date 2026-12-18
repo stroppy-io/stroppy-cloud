@@ -748,6 +748,17 @@ per run, measure and labels; the platform labels on every row).
 
 ## Machines
 
+**Data disks.** A role's disk of class `ssd` is, on Yandex, a
+nonreplicated SSD sized to its machine's write ceiling: a VM writes at most
+100 MB/s per vCPU and 1 GB/s in all, a nonreplicated disk 82 MB/s per
+93 GB block, so a machine takes as many blocks as reach its ceiling (2 vCPU
+279 GB, 4 vCPU 465 GB, 8 vCPU 930 GB, 16 vCPU and more 1209 GB), shared by
+its nonreplicated disks, and more when the data needs more
+(`ceilingBlocks` in `pipelines/pack/bind/plan.go`). A small test's disk is
+then as fast as a large one's on the same class, and engines are compared on
+the machine rather than on how much they load. An installation maps a class
+to another disk type with `infra.packs.run.machines.disk_classes`.
+
 A stand's machines are ordered by **nominal class** and **memory profile**
 (design §10): `role(size = "xl", mem = "standard")`. The ladder is core
 configuration, `infra.packs.run.lineup`: a class's vCPU and index, a
@@ -842,8 +853,9 @@ entry (scheme, login, port, database, options); every setting the old auto
 tuning recorded for the primary, computed for the same machine; and the
 huge pages asked of the primary's kernel. One difference is written down:
 the old ladder started every data disk at the size
-preset's floor, the new lineup has none, so the old disk is never smaller
-and equal wherever the floor is below the volume. The other engine tests
+preset's floor; the new one sizes a nonreplicated disk to its machine's
+write ceiling instead ("Machines" below), and the comparison reads the
+volume the role asks for. The other engine tests
 (MySQL and MariaDB, CockroachDB, YDB, Picodata, the Greenplum family,
 pg-noop) reproduce their engine the same way, each at every catalog version.
 

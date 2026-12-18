@@ -217,14 +217,34 @@ func NewMachines(input *spec.PackRun, bound *Bound) ([]spec.Machine, error) {
 }
 
 func machineSpec(input *spec.PackRun, machine *Machine) (spec.Machine, error) {
-	disks := make([]spec.Disk, 0, len(machine.Role.Disks))
-	for _, disk := range machine.Role.Disks {
-		kind, gb, err := diskDemand(input, disk.Cls, machine.Disks[disk.Key])
+	kinds := make([]string, len(machine.Role.Disks))
+	nonreplicated := 0
+
+	for index, disk := range machine.Role.Disks {
+		kind, err := diskKind(input, disk.Cls)
 		if err != nil {
 			return spec.Machine{}, fmt.Errorf("machine %q disk %q: %w", machine.Name, disk.Key, err)
 		}
 
-		disks = append(disks, spec.Disk{Name: disk.Key, GB: gb, Type: kind, Mount: disk.Mount})
+		kinds[index] = kind
+		if kind == spec.YandexDiskNonreplicated {
+			nonreplicated++
+		}
+	}
+
+	disks := make([]spec.Disk, 0, len(machine.Role.Disks))
+	for index, disk := range machine.Role.Disks {
+		floor := 0
+		if kinds[index] == spec.YandexDiskNonreplicated {
+			floor = ceilingBlocks(machine.CPU, nonreplicated) * spec.YandexDiskAllocation(kinds[index]).StepGB
+		}
+
+		gb, err := diskSize(input, kinds[index], machine.Disks[disk.Key], floor)
+		if err != nil {
+			return spec.Machine{}, fmt.Errorf("machine %q disk %q: %w", machine.Name, disk.Key, err)
+		}
+
+		disks = append(disks, spec.Disk{Name: disk.Key, GB: gb, Type: kinds[index], Mount: disk.Mount})
 	}
 
 	zone := input.Machines.Zone
@@ -257,14 +277,17 @@ func machineSpec(input *spec.PackRun, machine *Machine) (spec.Machine, error) {
 	}, nil
 }
 
-func diskDemand(input *spec.PackRun, class string, requestedGB float64) (string, int, error) {
+// diskKind is the provider's disk type of a role's disk class. On YC a
+// database disk (class ssd) is nonreplicated unless the installation maps
+// the class otherwise: engines are measured on disks of one kind.
+func diskKind(input *spec.PackRun, class string) (string, error) {
 	kind := input.Machines.DiskType
 	if input.Provider.Kind != spec.ProviderYandex {
 		if class != "" {
 			kind = class
 		}
 
-		return kind, int(requestedGB), nil
+		return kind, nil
 	}
 
 	if class != "" {
@@ -273,27 +296,50 @@ func diskDemand(input *spec.PackRun, class string, requestedGB float64) (string,
 		case found:
 			kind = mapped
 		case class == standardDiskClass:
-			kind = spec.YandexDiskSSD
+			kind = spec.YandexDiskNonreplicated
 		default:
-			return "", 0, fmt.Errorf("%w: %q", errDiskClass, class)
+			return "", fmt.Errorf("%w: %q", errDiskClass, class)
 		}
 	}
 
-	allocation := spec.YandexDiskAllocation(kind)
-	if allocation.StepGB == 0 {
-		return "", 0, fmt.Errorf("%w: %q", errDiskType, kind)
+	if spec.YandexDiskAllocation(kind).StepGB == 0 {
+		return "", fmt.Errorf("%w: %q", errDiskType, kind)
+	}
+
+	return kind, nil
+}
+
+// diskSize is the size a disk of the kind is created with: what the role
+// asked for, at least `floorGB`, in the provider's allocation steps.
+func diskSize(input *spec.PackRun, kind string, requestedGB float64, floorGB int) (int, error) {
+	if input.Provider.Kind != spec.ProviderYandex {
+		return int(requestedGB), nil
 	}
 
 	if !(requestedGB > 0 && requestedGB <= maxDiskGB) {
-		return "", 0, fmt.Errorf("%w: %g GiB, want more than zero and at most %d GiB", errDiskSize, requestedGB, maxDiskGB)
+		return 0, fmt.Errorf("%w: %g GiB, want more than zero and at most %d GiB", errDiskSize, requestedGB, maxDiskGB)
 	}
 
-	whole := max(allocation.MinGB, int(math.Ceil(requestedGB)))
+	allocation := spec.YandexDiskAllocation(kind)
+	whole := max(allocation.MinGB, floorGB, int(math.Ceil(requestedGB)))
 
 	size := ((whole + allocation.StepGB - 1) / allocation.StepGB) * allocation.StepGB
 	if size > maxDiskGB {
-		return "", 0, fmt.Errorf("%w: %g GiB rounds to %d GiB, above %d GiB", errDiskSize, requestedGB, size, maxDiskGB)
+		return 0, fmt.Errorf("%w: %g GiB rounds to %d GiB, above %d GiB", errDiskSize, requestedGB, size, maxDiskGB)
 	}
 
-	return kind, size, nil
+	return size, nil
+}
+
+// ceilingBlocks is how many allocation blocks each of a machine's `disks`
+// nonreplicated disks takes so that together they write at the machine's
+// own ceiling: a nonreplicated disk writes per block, the VM per vCPU up to
+// its limit. A small test's disk is then no slower than a large one's on
+// the same machine class, and engines compare on the machine, not on how
+// much data their test loads.
+func ceilingBlocks(cpu, disks int) int {
+	ceilingMB := min(cpu*spec.YandexVMWriteMBPerVCPU, spec.YandexVMWriteMBMax)
+	blocks := (ceilingMB + spec.YandexNonreplicatedBlockWriteMB - 1) / spec.YandexNonreplicatedBlockWriteMB
+
+	return max(1, (blocks+max(1, disks)-1)/max(1, disks))
 }

@@ -25,14 +25,26 @@ func TestPreviewDiskDemand(t *testing.T) {
 		refused     bool
 	}{
 		{name: "default type", defaultType: "network-hdd", requested: 1, wantType: "network-hdd", wantGB: 4},
-		{name: "builtin SSD", class: "ssd", defaultType: "network-hdd", requested: 10, wantType: "network-ssd", wantGB: 12},
+		// The fixture's database machine has 8 vCPU: 800 MB/s, ten blocks.
+		{
+			name: "builtin SSD is nonreplicated at the machine's ceiling", class: "ssd", defaultType: "network-hdd", requested: 10,
+			wantType: "network-ssd-nonreplicated", wantGB: 930,
+		},
+		{
+			name: "data above the ceiling takes its own size", class: "ssd", requested: 1000,
+			wantType: "network-ssd-nonreplicated", wantGB: 1023,
+		},
+		{
+			name: "an installation maps ssd to network-ssd", class: "ssd", classes: map[string]string{"ssd": "network-ssd"},
+			requested: 10, wantType: "network-ssd", wantGB: 12,
+		},
 		{
 			name: "profile class and fractional size", class: "ssd", classes: map[string]string{"ssd": "network-ssd-io-m3"},
 			requested: 93.5, wantType: "network-ssd-io-m3", wantGB: 186,
 		},
 		{
-			name: "exact fast increment", class: "fast", classes: map[string]string{"fast": "network-ssd-nonreplicated"},
-			requested: 93, wantType: "network-ssd-nonreplicated", wantGB: 93,
+			name: "a mapped nonreplicated class reaches the ceiling too", class: "fast", classes: map[string]string{"fast": "network-ssd-nonreplicated"},
+			requested: 93, wantType: "network-ssd-nonreplicated", wantGB: 930,
 		},
 		{name: "unknown class", class: "network-ssd", defaultType: "network-ssd", requested: 100, refused: true},
 		{name: "empty mapping", class: "ssd", classes: map[string]string{"ssd": ""}, requested: 1, refused: true},
@@ -83,6 +95,35 @@ func TestPreviewDiskDemand(t *testing.T) {
 
 			require.NoError(t, err)
 			require.Equal(t, []spec.Disk{{Name: "data", GB: tc.wantGB, Type: tc.wantType, Mount: "/data"}}, plan.Machines[0].Disks)
+		})
+	}
+}
+
+// A nonreplicated disk is sized to its machine's own write ceiling, not to
+// its data: 100 MB/s per vCPU up to 1 GB/s a machine, 82 MB/s per 93 GB
+// block, the blocks shared by the machine's nonreplicated disks. Then the
+// disk is no slower on a small test than on a large one of the same class.
+func TestCeilingBlocks(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		name  string
+		cpu   int
+		disks int
+		want  int
+	}{
+		{name: "2 vCPU", cpu: 2, disks: 1, want: 3},
+		{name: "4 vCPU", cpu: 4, disks: 1, want: 5},
+		{name: "8 vCPU", cpu: 8, disks: 1, want: 10},
+		{name: "16 vCPU reach the machine's 1 GB/s", cpu: 16, disks: 1, want: 13},
+		{name: "64 vCPU stay at the machine's 1 GB/s", cpu: 64, disks: 1, want: 13},
+		{name: "four disks share the ceiling", cpu: 8, disks: 4, want: 3},
+		{name: "a disk is never under a block", cpu: 2, disks: 8, want: 1},
+		{name: "no CPU known", cpu: 0, disks: 1, want: 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			require.Equal(t, tc.want, ceilingBlocks(tc.cpu, tc.disks))
 		})
 	}
 }
