@@ -213,6 +213,8 @@ def stand(i, env, workload):
     return out
 
 orioledb = struct(
+    # Scripts stroppy cannot run on OrioleDB yet, by the issue that tracks them.
+    broken = {"banking": 312},
     metrics = pg_metrics,
     image_tags = image_tags,
     exporter_image = exporter_image,

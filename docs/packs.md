@@ -1049,6 +1049,10 @@ stand:
   `refusals.<key>` in the locales. The parameters a launch sees are numbers
   and booleans: a string is left out of the answer, so a word names a tier
   by its replication factor, not by its name.
+- `broken`: the scripts stroppy cannot run on the engine yet, each with the
+  number of the stroppy issue that tracks it (`{"banking": 311}`); a test of
+  such a script is refused before the queue with `stroppy_issue`
+  (`stroppy/std` `workload.star`), and the entry goes when stroppy fixes it.
 - `client_tls`, `client_options`, `probe_sql`, `kept_steps`, `dialects` and
   `managed_ydb`, as the sections below describe them.
 

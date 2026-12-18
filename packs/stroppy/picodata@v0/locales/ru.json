@@ -38,7 +38,7 @@
   "metrics.pico_queries": "Запросов в секунду",
   "refusals.memtx_too_small": "{need_gb} ГБ данных нагрузки не влезают в {have_gb} ГБ движка в памяти Picodata тира default: возьмите класс машины больше или больше инстансов",
   "refusals.motion_rows_too_many": "TPC-H на этом масштабе прогоняет через память {need} строк на запрос, а машина вмещает {have}: возьмите класс машины больше, больше машин или масштаб меньше",
-  "refusals.script_needs_26": "Picodata 25.3 не проходит {script} с этой версией stroppy: возьмите версию 26.1 или новее",
+  "refusals.script_needs_26": "Picodata 25.3 не проходит TPC-H, TPC-DS и banking с этой версией stroppy: возьмите версию 26.1 или новее",
   "refusals.tier_needs_machines": "Тир держит каждый реплика-сет на {replication_factor} машинах, а в запуске их {machines}: добавьте инстансов или уменьшите число на машину (сейчас {per_machine})",
   "rules.picodata_concurrency_since_26_1": "В Picodata 25.3 нет лимита одновременных запросов",
   "rules.tier_default_named": "Один тир должен называться default: в него попадает инстанс, который не назвал тир",

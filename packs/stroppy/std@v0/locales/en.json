@@ -254,5 +254,6 @@
   "steps.probe": "Probe of the database",
   "steps.warmup": "Warm-up",
   "texts.stand": "{subject}",
-  "texts.workload": "{workload}"
+  "texts.workload": "{workload}",
+  "refusals.stroppy_issue": "stroppy cannot run this test on this engine yet (stroppy#{issue}); the launch is refused until stroppy fixes it"
 }

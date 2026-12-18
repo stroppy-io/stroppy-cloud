@@ -319,6 +319,8 @@ ydb = struct(
     state_replicas = state_replicas,
     can_start = _can_start,
     refusals = [mirror_needs_yandex],
+    # Scripts stroppy cannot run on YDB yet, by the issue that tracks them.
+    broken = {"banking": 311},
     # The stroppy container of a grpcs stand verifies the nodes with the run's CA.
     client_tls = lambda i: tls("ydb", _certs, user = "stroppy") if i.grpcs else None,
     client_options = lambda i: {"caCertFile": _certs + "/ca.crt"} if i.grpcs else {},

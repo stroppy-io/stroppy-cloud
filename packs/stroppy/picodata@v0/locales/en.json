@@ -38,7 +38,7 @@
   "metrics.pico_queries": "Queries per second",
   "refusals.memtx_too_small": "The workload's {need_gb} GB of data do not fit the {have_gb} GB of Picodata's memory engine of tier default: take a larger machine class or more instances",
   "refusals.motion_rows_too_many": "TPC-H at this scale moves {need} rows per query through memory, and a machine holds {have}: take a larger machine class, more machines or a smaller scale",
-  "refusals.script_needs_26": "Picodata 25.3 cannot run {script} with this stroppy: take version 26.1 or later",
+  "refusals.script_needs_26": "Picodata 25.3 cannot run TPC-H, TPC-DS or banking with this stroppy: take version 26.1 or later",
   "refusals.tier_needs_machines": "A tier keeps each replica set on {replication_factor} machines, and the launch has {machines}: take more instances, or fewer per machine ({per_machine} now)",
   "rules.picodata_concurrency_since_26_1": "Picodata 25.3 has no concurrency limit",
   "rules.tier_default_named": "One tier must be named default, the tier an instance lands in when it names none",

@@ -254,5 +254,6 @@
   "steps.probe": "Проверка базы",
   "steps.warmup": "Прогрев",
   "texts.stand": "{subject}",
-  "texts.workload": "{workload}"
+  "texts.workload": "{workload}",
+  "refusals.stroppy_issue": "stroppy пока не проходит этот тест на этом движке (stroppy#{issue}); запуск отказан до исправления в stroppy"
 }

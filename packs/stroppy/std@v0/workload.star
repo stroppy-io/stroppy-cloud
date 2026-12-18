@@ -1,6 +1,6 @@
 # Shared declaration for a Stroppy invocation on an engine's stand. Dataset
 # size and script-specific flags belong to the workload, not the engine.
-load("@test", "test", "input", "step", "measure", "file", "failure", "rank", "hw_class", "minutes", "seconds", "at", "rule", "pick")
+load("@test", "test", "input", "step", "measure", "file", "failure", "rank", "hw_class", "minutes", "seconds", "at", "rule", "pick", "refusal", "refuse")
 load("@stand", "role", "link")
 load("@source", "cel", "metric")
 load("@ui", "pages", "section", "grid", "stat", "sparkline", "chart")
@@ -130,6 +130,10 @@ report = file("report", kind = "json", schema = STROPPY.report_schema)
 # The deferred deliveries a strict TPC-C run records, one JSON line each.
 delivery = file("delivery", kind = "text")
 runner_failed = failure("stroppy_failed")
+# A script stroppy cannot run on an engine yet: the engine names it in
+# `broken` with the stroppy issue that tracks it, and a launch is refused
+# before the queue instead of failing on its machines.
+stroppy_issue = refusal("stroppy_issue", params = ["issue"])
 probe_failed = failure("probe_failed")       # cause = the probe's container result
 report_missing = failure("report_missing", params = ["error"])
 report_invalid = failure("report_invalid")
@@ -503,15 +507,18 @@ def benchmark(key, engine, script, inputs, data, parameters, scale = None,
     # An engine may refuse a launch on the bound stand; it gets the
     # workload's facts beside it, and its refusals travel with every test of it.
     engine_can_start = getattr(engine, "can_start", None)
+    issue = getattr(engine, "broken", {}).get(script)
 
     def start_or_refuse(i, st):
+        if issue != None:
+            refuse(stroppy_issue, issue = issue)
         if can_start != None:
             can_start(i, st)
         if engine_can_start != None:
             engine_can_start(i, st, struct(**facts(i)))
 
     own["can_start"] = start_or_refuse
-    refusals = (refusals or []) + getattr(engine, "refusals", [])
+    refusals = (refusals or []) + getattr(engine, "refusals", []) + ([stroppy_issue] if issue != None else [])
     if refusals:
         own["refusals"] = refusals
     # The row of the run table: the stand the engine names — `subject` is a
