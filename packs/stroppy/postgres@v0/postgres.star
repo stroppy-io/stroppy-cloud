@@ -7,6 +7,7 @@ load("@stand", "role", "disk", "service", "host", "link")
 load("stroppy/std@v0/machines.star", "machines")
 load("stroppy/std@v0/haproxy.star", "IDLE_TIMEOUT_S")
 load("stroppy/std@v0/host.star", "NOFILE", host_baseline = "baseline")
+load("stroppy/std@v0/runs.star", "runs")
 
 versions = ["15", "16", "17", "18"]
 exporter_image = "quay.io/prometheuscommunity/postgres-exporter:v0.18.1"
@@ -230,9 +231,11 @@ def server_settings(m, i, workload, disk_type, extra = {}, major = None, librari
         out["effective_io_concurrency"] = depth
         out["maintenance_io_concurrency"] = depth
 
-    # Every virtual user holds a connection; 20 more for the exporters,
-    # Patroni and a psql, rounded up to 50 and never below the upstream 100.
-    pool = workload.vus
+    # The server holds the client's pool (stroppy/std runs.connections: a
+    # connection per virtual user or load worker, up to eight per vCPU of the
+    # database machine); 20 more for the exporters, Patroni and a psql,
+    # rounded up to 50 and never below the upstream 100.
+    pool = runs.connections(_max(workload.vus, workload.load_workers), cpu)
     max_connections = _max(100, ceil_to(pool + 20, 50))
     max_workers = _max(8, cpu)
     if workload.analytics:
@@ -814,6 +817,7 @@ postgres = struct(
     hba_conf = hba_conf,
     haproxy_path = haproxy_path,
     patroni_conf = patroni_conf,
+    pg_conf = pg_conf,
     postgres_engine = postgres_engine,
     plain_services = plain_services,
     huge_pages = huge_pages,

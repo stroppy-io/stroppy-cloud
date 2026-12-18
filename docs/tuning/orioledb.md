@@ -37,7 +37,7 @@ OrioleDB — таблицы PostgreSQL со своим хранением: кэ�
 | `orioledb.bgwriter_num_workers` | clamp(⌊vCPU/4⌋, 1, 4) | 2 | [офиц] больше одного на машинах со многими ядрами; потолок задаёт диск (около 100 МБ/с записи у `network-ssd` 200 ГБ), каждый воркер занимает слот `max_worker_processes` |
 | `max_worker_processes` | max(8, 2 · vCPU) | 16 | должно вместить bgwriter'ы, пулы recovery и параллельные воркеры, иначе OrioleDB уходит в однопроцессное recovery и `CREATE INDEX` [офиц] |
 | `max_parallel_workers` | min(max(1, vCPU), `max_worker_processes`) | 8 | |
-| `max_connections` | max(100, ceil50(workload.vus + 20)) | 150 | как у семейства; входит в `max_procs` и тем самым в пол `undo_buffers` |
+| `max_connections` | max(100, ceil50(пул + 20)), пул — `runs.connections` (VU или воркеры загрузки, не больше 8 на vCPU) | 150 | как у семейства; входит в `max_procs` и тем самым в пол `undo_buffers` |
 | `orioledb.checkpoint_completion_ratio` | 1.0 (только OrioleDB) | | [офиц] прямая рекомендация для стенда только с OrioleDB-таблицами: запись растягивается на всё окно чекпоинта |
 | `orioledb.recovery_pool_size` / `recovery_idx_pool_size` | primary: 3 / 3 (дефолты); реплика: 75% vCPU пополам, `recovery_queue_size` 32 МБ | | [офиц] суммарно 50–100% ядер; реплика применяет WAL постоянно — отставание реплики |
 | `jit` | off | | как в OLTP-профиле семейства; на beta19-pg17 длинный запрос обрывал backend внутри LLVM при свободной памяти |

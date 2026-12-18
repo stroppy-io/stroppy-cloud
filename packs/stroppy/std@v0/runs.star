@@ -247,15 +247,21 @@ _pool_family = {"pg": "postgres", "crdb": "postgres", "mysql": "sql", "picodata"
 # with 64).
 _connections_per_cpu = 8
 
+def connections(peak, cpus):
+    """The connections a pool holds: one per virtual user or load worker
+    (`peak`), up to eight per vCPU of the database machines (`cpus`);
+    without them the users decide. A server sized for the pool reads the
+    same number."""
+    return peak if cpus == 0 else _min(peak, _connections_per_cpu * cpus)
+
 def pool_size(st, peak):
-    """The client's connections: one per virtual user or load worker, up to
-    eight per vCPU of the database machines; without them the users decide."""
+    """The client's connections over the stand's database machines."""
     db = getattr(st, "db", None)
     cpus = 0
     if db != None:
         for m in db.all():
             cpus += m.hardware.cpu
-    return peak if cpus == 0 else _min(peak, _connections_per_cpu * cpus)
+    return connections(peak, cpus)
 
 def driver_args(i, engine, st, peak, auto):
     """The -D options of the run's driver: the form's, then auto tuning's
@@ -444,6 +450,7 @@ runs = struct(
     scenario_args = scenario_args,
     peak_vus = peak_vus,
     pool_size = pool_size,
+    connections = connections,
     check_thresholds = check_thresholds,
     error_rate = error_rate,
     CONFIG_FILE = CONFIG_FILE,

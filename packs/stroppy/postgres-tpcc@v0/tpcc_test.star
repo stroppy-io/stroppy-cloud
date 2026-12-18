@@ -140,3 +140,12 @@ def test_picodata_tier_needs_its_machines():
               tier_needs_machines)
     st = t.stand(tpcc_picodata, inputs = {"warehouses": 1, "instances_per_machine": 1, "tiers": tiers})
     t.eq(st.db.count, 2)
+
+# The server holds the connections of the client's pool, not one per
+# virtual user: eight per database vCPU at most (the fixture's 4 vCPU: 32),
+# twenty more for the exporters, Patroni and a psql, rounded up to 50,
+# never below 100 — as the client's pool is sized (stroppy/std runs).
+def test_the_server_holds_the_pool_not_every_virtual_user():
+    st = t.stand(tpcc, inputs = {"runs": [{"name": "big", "vus": 1000, "duration": seconds(60)}]})
+    conf = st.postgres.files(st.db.first())[postgres.pg_conf]
+    t.eq("max_connections = 100\n" in conf, True)
