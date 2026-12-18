@@ -18,8 +18,8 @@ REPORT = "/report.json"
 latency_quantiles = ["0.5", "0.9", "0.95", "0.99"]
 
 def latency_quantile(q):
-    """One latency rank per transaction over the last 30 s, under its own quantile label."""
-    return 'label_set(histogram_quantile(%s, sum by (le, tx) (rate(stroppy_latency_ms_bucket[30s]))), "quantile", "%s")' % (q, q)
+    """One latency rank per transaction over the last 30 s, in ms, under its own quantile label."""
+    return 'label_set(label_move(histogram_quantile(%s, sum by (le, tx_name) (rate(stroppy_tx_total_duration_bucket[30s]))), "tx_name", "tx"), "quantile", "%s")' % (q, q)
 
 def release(v):
     """What a stroppy release is: image, arguments, progress, report."""

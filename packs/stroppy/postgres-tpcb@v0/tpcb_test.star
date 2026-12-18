@@ -1,6 +1,7 @@
 load("@testing", "t")
 load("tpcb.star", "tpcb", "tpcb_procs_orioledb", "tpcb_picodata", "tpcb_cockroach", "tpcb_ydb")
 load("stroppy/std@v0/haproxy.star", "IDLE_TIMEOUT_S")
+load("stroppy/std@v0/workload.star", "failed_iterations", "failed_queries", "retries")
 load("stroppy/std@v0/runs.star", "url_with", "runs")
 load("stroppy/mysql@v0/mysql.star", "conf_path", "replica_ready", "server_ready")
 load("tpcb.star", "tpcb_mariadb", "tpcb_mysql")
@@ -275,3 +276,17 @@ def test_engines_share_the_host_profile():
     t.golden(t.stand(tpcb_cockroach, inputs = {"branches": 1}), "testdata/stand-cockroach.json")
     t.golden(t.stand(tpcb_picodata, inputs = {"branches": 1}), "testdata/stand-picodata.json")
     t.golden(t.stand(tpcb_ydb, inputs = {"branches": 1}), "testdata/stand-ydb.json")
+
+# The report's counters are measures of their own: failed iterations,
+# failed queries and retries are read on the results and compared across
+# runs, not only summed into errors.
+def test_the_reports_counters_are_measures():
+    report = json.encode({"schema": 4, "kind": "run", "id": "x", "workload": "tpcb/tx", "status": "completed_with_errors",
+                          "measurement_seconds": 30, "metrics": {},
+                          "errors": {"terminal_errors": 0, "failed_iterations": 4, "failed_queries": 7, "retry_attempts": 12}})
+    ctx = t.fake_ctx(files = {"/ws/out/report.json": report})
+    t.run(tpcb, ctx)
+    values = t.calls(ctx, "record")[-1]["values"]
+    t.eq(values.get(failed_iterations), 4)
+    t.eq(values.get(failed_queries), 7)
+    t.eq(values.get(retries), 12)

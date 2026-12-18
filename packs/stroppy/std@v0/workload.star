@@ -3,7 +3,7 @@
 load("@test", "test", "input", "step", "measure", "file", "failure", "rank", "hw_class", "minutes", "seconds", "at", "rule", "pick", "refusal", "refuse")
 load("@stand", "role", "link")
 load("@source", "cel", "metric")
-load("@ui", "pages", "section", "grid", "stat", "sparkline", "chart", "code")
+load("@ui", "pages", "section", "grid", "stat", "sparkline", "chart", "code", "percentiles")
 load("pages.star", "cols")
 load("stroppy.star", "stroppy", "OUT", "REPORT")
 load("runs.star", "runs", "has")
@@ -94,6 +94,14 @@ def _exp(x):
 qps = measure("qps", unit = "reqps", better = "higher", series = metric("sum(stroppy_queries_per_second{})"))
 tps = measure("tps", unit = "reqps", better = "higher", series = metric("sum(stroppy_tps)"))
 errors = measure("errors", unit = "short", better = "lower", series = metric("sum(stroppy_terminal_errors_total)"))
+# The report's own counters, each a measure: what errors sums, apart.
+failed_iterations = measure("failed_iterations", unit = "short", better = "lower", series = metric("sum(stroppy_failed_iterations_total)"))
+failed_queries = measure("failed_queries", unit = "short", better = "lower", series = metric("sum(stroppy_failed_queries_total)"))
+retries = measure("retries", unit = "short", better = "lower", series = metric("sum(stroppy_retry_attempts_total)"))
+# The latency of every transaction kind, in ms, under quantile and tx; the
+# error rate of every transaction kind.
+tx_latency = metric(STROPPY.latency_ms)
+tx_errors = metric("sum by (tx_name) (rate(stroppy_tx_errors_total[1m]))")
 
 # -- What the Metrics tab of a run opens with --
 # The tab is the run's explorer, and these are its picks: the workload's own
@@ -106,7 +114,7 @@ def _line(expr, label, value):
 def _or(*lines):
     return " or ".join(lines)
 
-_iteration = "sum by (le) (rate(stroppy_iteration_duration_bucket[1m]) or rate(stroppy_iteration_duration_milliseconds_bucket[1m]))"
+_iteration = "sum by (le) (rate(stroppy_iteration_duration_bucket[1m]))"
 
 workload_metrics = [
     pick("tps", name = "stroppy_tps"),
@@ -122,7 +130,7 @@ workload_metrics = [
 load_duration = measure("load_duration_seconds", unit = "s", better = "lower")
 
 def latency(key, quantile):
-    expr = "histogram_quantile(%s, sum by (le) (rate(stroppy_iteration_duration_bucket[1m]) or rate(stroppy_iteration_duration_milliseconds_bucket[1m])))" % quantile
+    expr = "histogram_quantile(%s, sum by (le) (rate(stroppy_iteration_duration_bucket[1m])))" % quantile
     return measure(key, unit = "ms", better = "lower", series = metric(expr))
 
 latencies = [(latency("latency_p50_ms", 0.5), "p50", 0.5), (latency("latency_p95_ms", 0.95), "p95", 0.95), (latency("latency_p99_ms", 0.99), "p99", 0.99)]
@@ -178,6 +186,8 @@ def report_totals(data):
     if rate != None:
         values[qps] = rate
     e = data["errors"]
+    for m, key in [(failed_iterations, "failed_iterations"), (failed_queries, "failed_queries"), (retries, "retry_attempts")]:
+        values[m] = e.get(key, 0)
     values[errors] = max_number(e.get("failed_iterations", 0) + e.get("failed_queries", 0),
                                 metrics.get("terminal_errors_total", {}).get("total", 0))
     if metrics.get("iterations_total", {}).get("total", 0) > 0:
@@ -523,7 +533,7 @@ def benchmark(key, engine, script, inputs, data, parameters, scale = None,
         _run(ctx, i, st, engine, script, parameters, score, scheduled, options)
 
     lead = headline if headline != None else (score.measure if score != None else qps)
-    measures = [qps, tps, errors, load_duration] + [m for m, _, _ in latencies]
+    measures = [qps, tps, errors, failed_iterations, failed_queries, retries, load_duration] + [m for m, _, _ in latencies]
     if score != None:
         measures.append(score.measure)
     if query_set:
@@ -562,7 +572,12 @@ def benchmark(key, engine, script, inputs, data, parameters, scale = None,
     row[cols.result] = grid(stat(lead.value()), sparkline(qps.series()))
     shown = {
         "row": row,
-        "results": section("results", grid(stat(lead.value()), stat(errors.value()), stat(load_duration.value())), chart(qps.series())),
+        "results": section("results",
+            grid(stat(lead.value()), stat(errors.value()), stat(load_duration.value())),
+            chart(qps.series()),
+            percentiles(tx_latency),
+            grid(stat(failed_iterations.value()), stat(failed_queries.value()), stat(retries.value())),
+            chart(tx_errors)),
     }
     # The overview shows the engine's tuning under the package's own block.
     tuned = section("tuning", code(tuning.at("$.text")))

@@ -46,4 +46,11 @@ def check_buffer(st, roles, buffer_mb):
         if not fits(ram_mb, buffer_mb):
             refuse(buffer_too_large, buffer_mb = buffer_mb, ram_mb = ram_mb)
 
-machines = struct(inputs = inputs, size = size, disk_gb = disk_gb, fits = fits, check_buffer = check_buffer)
+def host_of(role):
+    """The label matcher of the host series (node_exporter) of a role's
+    machines. A series carries no role: the platform names the exporter of a
+    created machine `<run>-<role>-<n>-node-exporter`, and the matcher reads the
+    role there. A brought machine under another name is not matched."""
+    return 'graphene.entity=~"docker/.+-%s-[0-9]+-node-exporter"' % role
+
+machines = struct(inputs = inputs, size = size, disk_gb = disk_gb, fits = fits, check_buffer = check_buffer, host_of = host_of)

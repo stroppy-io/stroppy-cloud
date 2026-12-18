@@ -1,9 +1,9 @@
 pack(
     name = "stroppy/seaweedfs",
-    version = "0.1.7",
+    version = "0.1.8",
     abi = 1,
     description = "SeaweedFS on four nodes: three masters, a volume server, a filer and an S3 gateway on every node, two copies of every volume on different nodes.",
-    deps = {"stroppy/s3@v0": "0.1.7", "stroppy/std@v0": "0.12.14"},
+    deps = {"stroppy/s3@v0": "0.1.8", "stroppy/std@v0": "0.12.15"},
     exports = ["seaweedfs.star"],
     locales = "locales",
 )

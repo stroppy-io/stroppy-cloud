@@ -7,6 +7,7 @@ load("stroppy/mysql@v0/mysql.star", "mysql")
 load("stroppy/orioledb@v0/orioledb.star", "orioledb")
 load("stroppy/picodata@v0/picodata.star", "picodata")
 load("stroppy/postgres@v0/postgres.star", "postgres")
+load("stroppy/std@v0/machines.star", "machines")
 load("stroppy/std@v0/stroppy.star", "stroppy")    # image, arguments, progress, report schema
 load("stroppy/std@v0/workload.star", "benchmark", "qps", "tps", "report", "step_measure")
 load("stroppy/ydb@v0/ydb.star", "ydb")
@@ -31,7 +32,7 @@ latency    = measure("latency", unit = "ms", better = "lower", by = ["tx", "quan
                      series = metric(STROPPY.latency_ms),
                      result = last(over = step_measure))
 db_cpu     = measure("db_cpu", unit = "percent", better = "lower",
-                     series = metric('100 - avg(rate(node_cpu_seconds_total{mode="idle",stroppy_role="db"}[1m])) * 100'),
+                     series = metric('100 - avg(rate(node_cpu_seconds_total{mode="idle",%s}[1m])) * 100' % machines.host_of("db")),
                      result = avg(over = step_measure))
 repl_lag   = measure("repl_lag", unit = "s", better = "lower",
                      series = metric("max(pg_replication_lag_seconds)"),
