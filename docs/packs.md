@@ -192,7 +192,8 @@ Three facts of the language a stand of several machines needs:
 
 Every machine of a run reports its host whatever the package declares:
 the platform starts `node_exporter` v1.12.1 on each one
-(`quay.io/prometheus/node-exporter`, port 9100 on loopback only, the host's root mounted
+(Prometheus' v1.12.1 image copied to `docker.stroppy.io/stroppy-io/node-exporter`
+and pinned by digest, port 9100 on loopback only, the host's root mounted
 read-only at `/host`, every collector that works on a stand turned on —
 `pipelines/internal/packrun/hostexporter.go`) and the machine's executor
 scrapes it like any service. On a brought machine whose stand keeps the

@@ -36,11 +36,15 @@ func AgentName(runID, machine string) string {
 // The platform's own exporter of a machine's host: CPU, memory, disks,
 // filesystems and network, on every machine of every run, whatever the
 // package declares. The key marks it among the services a stand keeps; it
-// is not a package key (those take no hyphen).
+// is not a package key (those take no hyphen). The image is
+// quay.io/prometheus/node-exporter:v1.12.1 copied into our own registry and
+// pinned by digest: YC machines hung pulling from Quay's CDN, and the
+// public mirror group cannot tell Quay's namespace from Docker Hub's.
 const (
-	NodeExporterImage = "quay.io/prometheus/node-exporter:v1.12.1"
-	NodeExporterKey   = "node-exporter"
-	NodeExporterPort  = 9100
+	NodeExporterImage = "docker.stroppy.io/stroppy-io/node-exporter:v1.12.1" +
+		"@sha256:da83fae85603c4e47e6c68369a7d746e2dda683dc35ea2e234b4f171e0d92798"
+	NodeExporterKey  = "node-exporter"
+	NodeExporterPort = 9100
 )
 
 // ContainerName is the Docker record of a container. Container records

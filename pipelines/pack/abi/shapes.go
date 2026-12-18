@@ -516,7 +516,9 @@ type Service struct {
 	TLS      TLS
 	SSHGroup string
 	SSHDir   string
-	// Restart is the restart policy: always or on-failure ("" = never).
+	// Restart is the restart policy: always or on-failure ("" = unless
+	// stopped: back after a crash or a Docker restart, not after the
+	// platform stops it).
 	Restart string
 	// Mounts are bind mounts: container path -> host path.
 	Mounts map[string]string

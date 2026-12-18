@@ -2,6 +2,9 @@ package lsp
 
 import (
 	"context"
+	"os"
+	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -16,6 +19,19 @@ import (
 
 // One test per server feature, over the packs/ corpus: the session is driven
 // as a client drives it, through the protocol types.
+
+// stdDocument is std's stroppy.star in the dependency layout, at the
+// release of the packs tree the corpus resolves.
+func stdDocument(tb testing.TB) string {
+	tb.Helper()
+
+	raw, err := os.ReadFile(filepath.Join(packsRoot, "stroppy/std@v0/pack.star"))
+	require.NoError(tb, err)
+	found := regexp.MustCompile(`(?m)^\s+version = "([^"]+)",`).FindSubmatch(raw)
+	require.NotNil(tb, found)
+
+	return "/d/stroppy/std@v0/" + string(found[1]) + "/stroppy.star"
+}
 
 // sessionOf is a session over a corpus package.
 func sessionOf(tb testing.TB, pkg string) (*Session, *Workspace) {
@@ -34,7 +50,7 @@ func TestDependencyDocuments(t *testing.T) {
 
 	s, ws := sessionOf(t, "stroppy/postgres-tpcc")
 	file := "stroppy/std@v0/stroppy.star"
-	document := uri.File("/d/stroppy/std@v0/0.12.9/stroppy.star")
+	document := uri.File(stdDocument(t))
 
 	require.Equal(t, document, s.docURI(file))
 	require.Equal(t, file, s.path(document))
@@ -97,7 +113,7 @@ func TestDocumentLinksOfLoads(t *testing.T) {
 		targets = append(targets, link.Target.FsPath())
 	}
 
-	require.Contains(t, targets, "/d/stroppy/std@v0/0.12.9/stroppy.star")
+	require.Contains(t, targets, stdDocument(t))
 
 	idx, _ := ws.Index("tpcc.star")
 	loads := 0
@@ -592,7 +608,7 @@ func TestOpenedDependencyStaysReadOnly(t *testing.T) {
 	t.Parallel()
 
 	for _, document := range []uri.URI{
-		uri.File("/d/stroppy/std@v0/0.12.9/stroppy.star"),
+		uri.File(stdDocument(t)),
 		uri.File("/abi/@stand.star"),
 	} {
 		t.Run(string(document), func(t *testing.T) {

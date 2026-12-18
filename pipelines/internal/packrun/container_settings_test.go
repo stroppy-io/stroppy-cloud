@@ -23,8 +23,8 @@ func createdMachine() *bind.Machine {
 // A declared service's settings land on the host configuration as the
 // platform resolves them: the host side of a mount is a directory under the
 // mount point of the role's disk, one rlimit soft and hard, /dev/shm in
-// bytes, only the security option that strengthens, and the restart policy
-// only for a service that asked for one.
+// bytes, only the security option that strengthens, the restart policy a service
+// asked for, and rotated logs.
 func TestApplyContainerSettings(t *testing.T) {
 	t.Parallel()
 
@@ -44,6 +44,20 @@ func TestApplyContainerSettings(t *testing.T) {
 	}, host.Ulimits)
 	require.Equal(t, int64(512)<<bitsPerMB, host.ShmSize)
 	require.Equal(t, []string{"no-new-privileges"}, host.SecurityOpt)
+	require.Equal(t, containerLogs(), host.LogConfig)
+}
+
+// A service that names no policy comes back after a crash or a Docker
+// restart, but not after the platform stops it; its logs rotate, so a
+// multi-day run cannot fill the machine's disk with them.
+func TestApplyContainerSettingsDefaults(t *testing.T) {
+	t.Parallel()
+
+	host := &container.HostConfig{NetworkMode: "host"}
+	require.NoError(t, applyContainerSettings(host, &abi.Service{Key: "postgres"}, createdMachine()))
+
+	require.Equal(t, container.RestartPolicyUnlessStopped, host.RestartPolicy.Name)
+	require.Equal(t, container.LogConfig{Type: "json-file", Config: map[string]string{"max-size": "100m", "max-file": "5"}}, host.LogConfig)
 }
 
 // A job never restarts, and its mount resolves like a service's.
@@ -55,6 +69,7 @@ func TestApplyContainerSettingsJob(t *testing.T) {
 
 	require.Equal(t, []string{"/data/stroppy/d:/d"}, host.Binds)
 	require.Empty(t, host.RestartPolicy.Name)
+	require.Equal(t, containerLogs(), host.LogConfig)
 	require.Empty(t, host.Ulimits)
 	require.Empty(t, host.SecurityOpt)
 	require.Zero(t, host.ShmSize)

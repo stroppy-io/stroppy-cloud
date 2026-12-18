@@ -95,10 +95,6 @@ type InfraConfig struct {
 	// Pipelines is where the pipeline binaries shipped with the server
 	// live (pushed into every tenant namespace, §7); empty = no push.
 	Pipelines PipelinesConfig `json:"pipelines" schemapb:"default={}"`
-	// RegistryMirror is a registry host proxying Docker Hub, GHCR and
-	// Quay (for example docker.stroppy.io); run machines pull public
-	// images through it. Empty = pull from the registries directly.
-	RegistryMirror string `json:"registry_mirror,omitempty"`
 	// Packs is the package platform: the Starlark executor pool and the
 	// blob store of the registry.
 	Packs PacksConfig `json:"packs" schemapb:"default={}"`

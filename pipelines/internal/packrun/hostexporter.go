@@ -78,6 +78,7 @@ func (r *run) startNodeExporter(ctx pipeline.Context, agent pipeline.Agent, mach
 		NetworkMode:   hostNetwork,
 		RestartPolicy: container.RestartPolicy{Name: container.RestartPolicyAlways},
 		Mounts:        []dockermount.Mount{{Type: dockermount.TypeBind, Source: "/", Target: "/host", ReadOnly: true}},
+		LogConfig:     containerLogs(),
 	}
 	labels := map[string]string{
 		runLabel: r.in.RunID, kindService: spec.NodeExporterKey, wordMachine: machine.Name,

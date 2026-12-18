@@ -736,16 +736,18 @@ func (r *run) pull(ctx pipeline.Context, agent pipeline.Agent, image, machine st
 // /dev/shm within a cap; and only the security option that strengthens.
 func applyContainerSettings(host *container.HostConfig, declared any, machine *bind.Machine) error {
 	var (
-		mounts   map[string]string
-		ulimits  map[string]int64
-		shmMB    int64
-		security []string
-		restart  string
+		mounts    map[string]string
+		ulimits   map[string]int64
+		shmMB     int64
+		security  []string
+		restart   string
+		isService bool
 	)
 
 	switch d := declared.(type) {
 	case *abi.Service:
 		mounts, ulimits, shmMB, security, restart = d.Mounts, d.Ulimits, d.ShmSizeMB, d.SecurityOpt, d.Restart
+		isService = true
 	case *abi.Job:
 		mounts, ulimits, shmMB, security = d.Mounts, d.Ulimits, d.ShmSizeMB, d.SecurityOpt
 	}
@@ -763,9 +765,16 @@ func applyContainerSettings(host *container.HostConfig, declared any, machine *b
 		host.Binds = append(host.Binds, source+":"+target)
 	}
 
-	if restart != "" {
+	switch {
+	case restart != "":
 		host.RestartPolicy = container.RestartPolicy{Name: restartPolicyOf(restart)}
+	case isService:
+		// A service comes back after a crash or a Docker restart, not after
+		// the platform stops it.
+		host.RestartPolicy = container.RestartPolicy{Name: container.RestartPolicyUnlessStopped}
 	}
+
+	host.LogConfig = containerLogs()
 
 	for _, name := range slices.Sorted(maps.Keys(ulimits)) {
 		host.Ulimits = append(host.Ulimits, &units.Ulimit{Name: name, Soft: ulimits[name], Hard: ulimits[name]})
@@ -849,6 +858,13 @@ func platformRoot(disk *abi.DiskDecl, machine *bind.Machine) (string, error) {
 
 // restartPolicyOf is docker's restart policy of a declared one; an unset
 // policy never restarts.
+// containerLogs is the log driver of every container of a run: json-file,
+// rotated at 100 MB and five files, so a run of days cannot fill the boot
+// disk with a chatty server's log.
+func containerLogs() container.LogConfig {
+	return container.LogConfig{Type: "json-file", Config: map[string]string{"max-size": "100m", "max-file": "5"}}
+}
+
 func restartPolicyOf(policy string) container.RestartPolicyMode {
 	if policy == restartAlways {
 		return container.RestartPolicyAlways

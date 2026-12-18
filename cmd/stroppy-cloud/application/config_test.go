@@ -23,7 +23,9 @@ var required = []string{
 }
 
 func TestConfigDefaults(t *testing.T) {
-	cfg := load(t, required...)
+	// A variable the configuration no longer has (an installation that
+	// still sets STROPPY_INFRA_REGISTRY_MIRROR) does not stop the server.
+	cfg := load(t, append(required, "STROPPY_INFRA_REGISTRY_MIRROR=docker.stroppy.io")...)
 	require.Equal(t, ":18347", cfg.HTTP.Addr)
 	require.Equal(t, 2*time.Second, cfg.HTTP.WSPoll)
 	require.Equal(t, []string{"https://stroppy.io"}, cfg.HTTP.PublicCORSOrigins)

@@ -151,12 +151,11 @@ Two registries live on the same host (51.250.43.123) and are easy to confuse:
 | `graphene.stroppy.io:443/v2` | Graphene's own registry (door `/v2` proxy → internal `registry:2` on S3), basic auth | pipeline images the server pushes per tenant namespace (`t-<slug>/stroppy-pack-run:…`). Not a proxy for public registries. |
 | `docker.stroppy.io` | Nexus 3 (community), anonymous pull | proxy group for Docker Hub, GHCR and Quay, plus hosted `stroppy-io/*` images (stroppy, patroni, pg-noop, `calib` from `deployments/calib`, `minio` from `deployments/minio`: MinIO publishes no community images since October 2025, `make minio-image` builds the release tag from source; `impala-hms` from `deployments/impala-hms`: Impala's quickstart Hive metastore with the S3A jars it does not ship, `make impala-hms-image`). |
 
-`STROPPY_INFRA_REGISTRY_MIRROR=docker.stroppy.io` makes the compiler route
-every public image of a run — databases, exporters, proxies, stroppy —
-through Nexus (`quay.io/prometheus/node-exporter:v1.12.1` →
-`docker.stroppy.io/prometheus/node-exporter:v1.12.1`, `postgres:17` →
-`docker.stroppy.io/library/postgres:17`); other private registries keep
-their reference (`spec.MirrorImage`). Empty pulls directly.
+A run pulls every image as its package names it: the docker group is not
+put in front of public images, because it serves Docker Hub, GHCR and Quay
+under one namespace and cannot tell `quay.io/x/y` from `docker.io/x/y`.
+An image the platform runs itself is copied into the hosted `stroppy-io`
+repository and pinned by digest (`spec.NodeExporterImage`).
 
 Why: YC machines could not reach Quay's CDN (`cdn01.quay.io … i/o timeout`),
 and the agent retried `stroppy.image.pull` for node-exporter forever — the

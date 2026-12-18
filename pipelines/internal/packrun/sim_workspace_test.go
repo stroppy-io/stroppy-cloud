@@ -193,6 +193,10 @@ func runWorkspaceTestContainer(ctx context.Context, cli *client.Client, job dock
 		}
 	}
 
+	// A run cut short by its deadline (a loaded -race run) can leave its
+	// container behind; the next run of the test takes the same name.
+	_ = cli.ContainerRemove(ctx, job.Name, container.RemoveOptions{Force: true})
+
 	created, err := cli.ContainerCreate(ctx, job.Config, &host, nil, nil, job.Name)
 	if err != nil {
 		return dockerlib.JobReport{}, fmt.Errorf("create local container: %w", err)
