@@ -4,6 +4,7 @@
   "inputs.storage.ceph": "Ceph RGW",
   "inputs.storage.garage": "Garage",
   "inputs.storage.minio": "MinIO",
+  "inputs.storage.s3r": "Picodata S3R",
   "inputs.storage.seaweedfs": "SeaweedFS",
   "inputs.scale_factor": "TPC-DS scale factor",
   "hints.scale_factor": "About 1 GB of data per unit: 10 is about 10 GB, 3000 about 3 TB.",

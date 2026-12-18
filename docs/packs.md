@@ -1083,7 +1083,7 @@ each script; the package's own tests cover the stand, the login and the
 
 ## LakeHouse over S3
 
-Four packages compare S3-compatible storages under TPC-DS on Iceberg.
+Five packages compare S3-compatible storages under TPC-DS on Iceberg.
 
 - `stroppy/s3` is the shape every storage shares: four `storage` nodes
   (`l` standard, 16 vCPU and 64 GiB), each with four `nonreplicated` disks
@@ -1122,6 +1122,20 @@ Four packages compare S3-compatible storages under TPC-DS on Iceberg.
   S3 user; the other RGW pools keep three copies on different hosts. Every
   step is skipped when its state is on disk, so a restarted container
   rejoins the same cluster.
+- `stroppy/s3r` runs Picodata S3R 2.3.0 from our copy of the vendor's image
+  (`docker.stroppy.io/stroppy-io/s3r`): the four nodes are the four
+  instances of one replicaset (`replication_factor: 4`, every instance a
+  voter and its own failure domain), each disk a failure subdomain `hba=dN`
+  under its node, objects erasure-coded 2+2 over the sixteen disks. The
+  first node runs `init.sql` through the image's entrypoint once all four
+  are online (`S3R_INIT_ENABLED`, `S3R_INIT_EXPECT_INSTANCES`); it maps the
+  stand's key to the Picodata admin. S3R preallocates a disk's capacity at
+  formatting, so a disk takes nine tenths of its filesystem. Extents are
+  1 GiB, as the vendor recommends: a disk with room for four extents never
+  formed its first group (`position_full`), one with room for sixteen did. The image runs as
+  UID 999 and needs `seccomp=unconfined` for `io_uring_setup`; the disk
+  directories are handed to it with `host.dir`. Balancers check
+  `/-/ready` on the S3 port.
 - `stroppy/lakehouse` is the query side on three `engine` nodes (`l`
   highmem): Lakekeeper with its Postgres on the first node and Trino 484 on
   all three, the coordinator working too. stroppy passes its warehouse both

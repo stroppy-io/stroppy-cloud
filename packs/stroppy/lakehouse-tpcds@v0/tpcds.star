@@ -18,10 +18,11 @@ load("stroppy/minio@v0/minio.star", "minio")
 load("stroppy/ceph@v0/ceph.star", "ceph")
 load("stroppy/garage@v0/garage.star", "garage")
 load("stroppy/seaweedfs@v0/seaweedfs.star", "seaweedfs")
+load("stroppy/s3r@v0/s3r.star", "s3r")
 load("stroppy/lakehouse@v0/lakehouse.star", "lakehouse")
 
 OUT = "/out"
-_storages = {"ceph": ceph, "garage": garage, "minio": minio, "seaweedfs": seaweedfs}
+_storages = {"ceph": ceph, "garage": garage, "minio": minio, "s3r": s3r, "seaweedfs": seaweedfs}
 
 storage = input.choice("storage", sorted(_storages.keys()), default = "minio")
 scale_factor = input.float("scale_factor", min = 0.01, max = 3000, default = 10)
