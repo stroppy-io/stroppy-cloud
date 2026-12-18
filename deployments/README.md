@@ -142,6 +142,19 @@ To change the published port, update both `STROPPY_LOCAL_PORT` and
   "what a result looks like". Publish a share of a good run, put its link
   here; empty hides the link.
 
+## Replicas and rollouts
+
+Several server replicas may run over one database, so a rolling update
+(new pod up before the old one stops) keeps the console answering. Every
+replica serves HTTP and dispatches webhooks (rows are leased); the other
+background loops — run projection, the run queue, schedules, pipeline
+pushes, provider recovery, the quota sweep — run on one replica only, the
+holder of the Postgres session advisory lock `0x7374726f707079`
+(`postgres.Leader`, `cmd/stroppy-cloud/application/workers.go`). A
+replica tries for the lock every 5 s; the old replica gives it up when it
+stops (its session closes), so the new one takes over within 5 s, and a
+replica that loses its database connection stops leading on its next check.
+
 ## Image registries
 
 Three registries live on the same host (51.250.43.123) and are easy to confuse:

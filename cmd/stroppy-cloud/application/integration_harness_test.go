@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"math/rand/v2"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -194,6 +195,9 @@ func e2eServerOn(t *testing.T, opts e2eOptions, database *postgres.Client) *e2e 
 	infra := &Infra{Postgres: database, Graphene: graphene.New(&cfg.Infra.Graphene)}
 	app := &Application{
 		cfg: cfg, log: testLog, infra: infra, shutdown: manager, ready: xprobe.NewBool(), fatal: make(chan error, 1),
+		// Each test server is an installation of its own over the shared
+		// database: its loops lead under a lock of its own.
+		leader: postgres.NewLeader(database.Pool, rand.Int64(), leaderRetry),
 	}
 	services, err := buildServices(ctx, cfg, infra, manager, testLog)
 	if err != nil {

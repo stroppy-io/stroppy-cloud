@@ -2,6 +2,7 @@ package application
 
 import (
 	"context"
+	"sync"
 	"time"
 
 	"github.com/gopherex/xlog"
@@ -9,8 +10,9 @@ import (
 
 /*
 WORKERS: the background loops of the process, all under the shutdown
-manager. Webhook dispatch and the quota sweep are idempotent and lease
-their rows, so several replicas may run them.
+manager. Webhook dispatch leases its rows, so every replica runs it; every
+other loop runs on the leader only (postgres.Leader), so a rolling update
+overlaps two replicas without admitting, projecting or scheduling twice.
 */
 
 const (
@@ -21,6 +23,11 @@ const (
 	// pipelines nudge the queue sooner.
 	queueTick    = 15 * time.Second
 	scheduleTick = 30 * time.Second
+	// leaderRetry is how often a replica tries for the leadership and the
+	// leader checks its session.
+	leaderRetry = 5 * time.Second
+	// leaderKey is the installation's advisory lock: "stroppy".
+	leaderKey int64 = 0x7374726f707079
 )
 
 func (a *Application) startWorkers() {
@@ -28,20 +35,35 @@ func (a *Application) startWorkers() {
 		a.services.Dispatcher.Run(ctx, webhookTick)
 	})
 	a.shutdown.Go(func(ctx context.Context) {
+		a.leader.Lead(ctx, a.ledWorkers)
+	})
+}
+
+// ledWorkers are the loops one replica runs at a time, until ctx ends (the
+// shutdown or a lost leadership).
+func (a *Application) ledWorkers(ctx context.Context) {
+	var loops sync.WaitGroup
+
+	loop := func(fn func(ctx context.Context)) {
+		loops.Go(func() { fn(ctx) })
+	}
+
+	loop(func(ctx context.Context) {
 		a.services.Projector.Run(ctx, projectorTick)
 	})
-	a.shutdown.Go(func(ctx context.Context) {
+	loop(func(ctx context.Context) {
 		a.services.Runs.RunQueue(ctx, queueTick)
 	})
-	a.shutdown.Go(func(ctx context.Context) {
+	loop(func(ctx context.Context) {
 		a.services.Schedules.Run(ctx, scheduleTick)
 	})
 	if a.cfg.Infra.Pipelines.Dir != "" {
-		a.shutdown.Go(func(ctx context.Context) {
+		loop(func(ctx context.Context) {
 			a.services.Pipelines.Run(ctx, a.cfg.Infra.Pipelines.Interval)
 		})
 	}
-	a.shutdown.Go(func(ctx context.Context) {
+
+	loop(func(ctx context.Context) {
 		recoverProviders := func(ctx context.Context) {
 			if err := a.services.Providers.RecoverPending(ctx); err != nil {
 				a.log.Ctx().Warn(ctx, "provider recovery failed", xlog.ErrorCause(err))
@@ -55,13 +77,15 @@ func (a *Application) startWorkers() {
 		recoverProviders(ctx)
 		every(ctx, 15*time.Second, recoverProviders)
 	})
-	a.shutdown.Go(func(ctx context.Context) {
+	loop(func(ctx context.Context) {
 		every(ctx, quotaSweep, func(ctx context.Context) {
 			if err := a.services.Providers.RefreshAllReady(ctx); err != nil {
 				a.log.Ctx().Warn(ctx, "quota sweep failed", xlog.ErrorCause(err))
 			}
 		})
 	})
+
+	loops.Wait()
 }
 
 // every runs fn on a ticker until ctx ends (first run after one interval).

@@ -20,6 +20,7 @@ import (
 	"github.com/stroppy-io/stroppy-cloud/internal/api"
 	"github.com/stroppy-io/stroppy-cloud/internal/build"
 	"github.com/stroppy-io/stroppy-cloud/internal/infrastructure/kratos/courier"
+	"github.com/stroppy-io/stroppy-cloud/internal/infrastructure/postgres"
 	"github.com/stroppy-io/stroppy-cloud/internal/oas"
 	transport "github.com/stroppy-io/stroppy-cloud/internal/transport/http"
 	lsptransport "github.com/stroppy-io/stroppy-cloud/internal/transport/lsp"
@@ -50,6 +51,8 @@ type Application struct {
 	shutdown *xshutdown.Manager
 	ready    *xprobe.Bool
 	fatal    chan error
+	// leader runs the loops one replica at a time (workers.go).
+	leader *postgres.Leader
 	// authMode is decided by handler() before the transport is built;
 	// httpHandler decides it itself when a test builds the transport
 	// directly.
@@ -101,6 +104,7 @@ func New(ctx context.Context) (*Application, error) {
 		shutdown: manager,
 		ready:    xprobe.NewBool(),
 		fatal:    make(chan error, 1),
+		leader:   postgres.NewLeader(infra.Postgres.Pool, leaderKey, leaderRetry),
 	}, nil
 }
 
