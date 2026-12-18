@@ -42,6 +42,8 @@ def test_the_coordinator_reads_large_dynamic_filters():
 def test_the_catalog_leaves_the_balancer_port_free():
     # Containers share the machine's network with the storage balancer.
     t.eq(CATALOG_METRICS_PORT != PORT, True)
+    # Nor the platform's node exporter's, on every machine.
+    t.eq(CATALOG_METRICS_PORT != 9100, True)
     t.eq(CATALOG_PORT != PORT, True)
 
 def test_trino_asks_ranger_on_the_first_engine_node():

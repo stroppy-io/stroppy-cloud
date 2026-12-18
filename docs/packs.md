@@ -198,7 +198,11 @@ read-only at `/host`, every collector that works on a stand turned on —
 `pipelines/internal/packrun/hostexporter.go`) and the machine's executor
 scrapes it like any service. On a brought machine whose stand keeps the
 exporter of the run that deployed it, the run attaches to that one; port
-9100 must be free on a brought machine otherwise.
+9100 must be free on a brought machine otherwise. Containers share the
+host's network, so binding refuses a launch whose stand claims one port of
+a machine twice — two services, a service's metrics port (`scrape`), a
+service the brought machine keeps, or 9100 (`bind.ErrPortConflict`,
+`packs/ports_test.go` binds every test of every package at its defaults).
 
 ## Windows of a run
 
@@ -1169,8 +1173,9 @@ Five packages compare S3-compatible storages under TPC-DS on Iceberg.
   `s3://bucket/prefix`, so the Lakekeeper warehouse is named
   `s3://warehouse/lakehouse`; its storage profile has remote signing and STS
   off, since stroppy's Iceberg client signs its own requests. Containers
-  share the machine's network, so Lakekeeper's metrics move to 9100: its
-  default, 9000, is the storage balancer's port. Apache Ranger 2.9.0 runs
+  share the machine's network, so Lakekeeper's metrics move to 9184: its
+  default, 9000, is the storage balancer's port, and 9100 the platform's
+  node exporter's. Apache Ranger 2.9.0 runs
   on the first engine node over the catalog's Postgres. The image's own
   setup runs with the stand's `install.properties` (no audit store) and a
   script that creates the service `stroppy_trino`, whose default policies

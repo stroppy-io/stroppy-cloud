@@ -9,7 +9,8 @@ load("stroppy/s3@v0/s3.star", "ACCESS_KEY", "BUCKET", "ENDPOINT", "REGION", "SEC
 
 ENGINE_NODES = 3
 CATALOG_PORT = 8181
-CATALOG_METRICS_PORT = 9100
+# Not 9100: the platform's node exporter listens there on every machine.
+CATALOG_METRICS_PORT = 9184
 TRINO_PORT = 8080
 # stroppy passes its warehouse both as the catalog's warehouse and as the
 # data location, and takes only s3://bucket/prefix: the catalog's warehouse

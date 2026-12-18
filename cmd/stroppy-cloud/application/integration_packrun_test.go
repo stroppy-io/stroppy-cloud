@@ -359,9 +359,11 @@ x = test("x", inputs = [warehouses], stand = stand, steps = [s_run], measures = 
 		} `json:"data"`
 	}
 	e.want(e.req(http.MethodGet, path+"/artifacts", nil, tok), http.StatusOK, &list)
-	require.Len(t, list.Data, 1, "the saved file is listed: %+v", list.Data)
+	// The saved file and the machine's final network snapshot are listed.
+	require.Len(t, list.Data, 2, "the saved file and the final snapshot: %+v", list.Data)
 	require.Equal(t, file.Name, list.Data[0].Name)
 	require.Equal(t, int64(len(want)), list.Data[0].Size)
+	require.Equal(t, spec.SnapshotArtifactName(receipt.ID.String(), "final", "db-1"), list.Data[1].Name)
 
 	// The harness decodes a JSON body; raw message keeps the bytes as sent.
 	var got json.RawMessage
@@ -480,7 +482,11 @@ func TestIntegrationPackRunSavesFileBeforeFailure(t *testing.T) {
 		} `json:"data"`
 	}
 	e.want(e.req(http.MethodGet, path+"/artifacts", nil, tok), http.StatusOK, &list)
-	require.Len(t, list.Data, 1, "the saved file outlives the failed run: %+v", list.Data)
+	// The saved file outlives the failed run, beside the snapshot the
+	// failure took of its machine.
+	require.Len(t, list.Data, 2, "the saved file and the failure snapshot: %+v", list.Data)
+	require.Equal(t, receipt.ID.String()+"-file-report", list.Data[0].Name)
+	require.Equal(t, spec.SnapshotArtifactName(receipt.ID.String(), "failure", "db-1"), list.Data[1].Name)
 	var got json.RawMessage
 	e.want(e.req(http.MethodGet, path+"/artifacts/"+receipt.ID.String()+"-file-report", nil, tok), http.StatusOK, &got)
 	require.JSONEq(t, want, string(got))

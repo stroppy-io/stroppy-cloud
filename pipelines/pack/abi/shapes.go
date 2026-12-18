@@ -536,18 +536,36 @@ type Service struct {
 // service's first port. No scrape is no URL; a scrape that is neither
 // form, or a path on a service without ports, is refused.
 func (s *Service) ScrapeURL() (string, error) {
+	port, path, err := s.scrapeAt()
+	if err != nil || port == 0 {
+		return "", err
+	}
+
+	return fmt.Sprintf("http://127.0.0.1:%d/%s", port, path), nil
+}
+
+// ScrapePort is the port the service's metrics listen on (0 = no scrape):
+// a port of the machine like those it declares.
+func (s *Service) ScrapePort() (int, error) {
+	port, _, err := s.scrapeAt()
+
+	return port, err
+}
+
+// scrapeAt is the scrape's port and path.
+func (s *Service) scrapeAt() (int, string, error) {
 	scrape := s.Scrape
 	if scrape == "" {
-		return "", nil
+		return 0, "", nil
 	}
 
 	if !strings.HasPrefix(scrape, ":") {
 		if !strings.HasPrefix(scrape, "/") {
-			return "", fmt.Errorf("scrape %q: want :port/path or /path: %w", scrape, errScrape)
+			return 0, "", fmt.Errorf("scrape %q: want :port/path or /path: %w", scrape, errScrape)
 		}
 
 		if len(s.Ports) == 0 {
-			return "", fmt.Errorf("scrape %q: the service has no port: %w", scrape, errScrape)
+			return 0, "", fmt.Errorf("scrape %q: the service has no port: %w", scrape, errScrape)
 		}
 
 		scrape = fmt.Sprintf(":%d%s", s.Ports[0], scrape)
@@ -557,14 +575,14 @@ func (s *Service) ScrapeURL() (string, error) {
 
 	number, err := strconv.Atoi(port)
 	if !found || path == "" || err != nil {
-		return "", fmt.Errorf("scrape %q: want :port/path or /path: %w", s.Scrape, errScrape)
+		return 0, "", fmt.Errorf("scrape %q: want :port/path or /path: %w", s.Scrape, errScrape)
 	}
 
 	if number < 1 || number > MaxPort {
-		return "", fmt.Errorf("scrape %q: want 1..%d: %w", s.Scrape, MaxPort, errScrape)
+		return 0, "", fmt.Errorf("scrape %q: want 1..%d: %w", s.Scrape, MaxPort, errScrape)
 	}
 
-	return "http://127.0.0.1" + scrape, nil
+	return number, path, nil
 }
 
 // Job is a one-shot container.

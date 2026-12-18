@@ -161,6 +161,10 @@ func Bind(
 		return nil, fmt.Errorf("stand: %w", err)
 	}
 
+	if err := checkPorts(bound); err != nil {
+		return nil, fmt.Errorf("stand: %w", err)
+	}
+
 	for _, job := range stand.Jobs {
 		if err := checkMounts(bound, "job", job.Key, job.On, job.Mounts); err != nil {
 			return nil, fmt.Errorf("stand: %w", err)
