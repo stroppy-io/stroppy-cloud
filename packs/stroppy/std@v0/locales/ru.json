@@ -228,6 +228,8 @@
   "metrics.qps": "Запросов в секунду",
   "metrics.tps": "Транзакций в секунду",
   "metrics.transactions": "Транзакций в секунду по типам",
+  "refusals.buffer_too_large": "Память, заданная базе ({buffer_mb} МБ), не оставляет её машине ({ram_mb} МБ RAM) нужного системе запаса: десятой части памяти, но не меньше 1 ГБ",
+  "refusals.stroppy_issue": "stroppy пока не проходит этот тест на этом движке (stroppy#{issue}); запуск отказан до исправления в stroppy",
   "rules.columnar_driver": "Эта база загружается по строкам: колоночный способ вставки — для PostgreSQL, CockroachDB и YDB",
   "rules.constant_vus_needs_duration": "Для constant-vus нужна длительность",
   "rules.duration_executor": "Длительность задаётся только для constant-vus",
@@ -254,6 +256,5 @@
   "steps.probe": "Проверка базы",
   "steps.warmup": "Прогрев",
   "texts.stand": "{subject}",
-  "texts.workload": "{workload}",
-  "refusals.stroppy_issue": "stroppy пока не проходит этот тест на этом движке (stroppy#{issue}); запуск отказан до исправления в stroppy"
+  "texts.workload": "{workload}"
 }

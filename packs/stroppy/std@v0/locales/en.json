@@ -228,6 +228,8 @@
   "metrics.qps": "Queries per second",
   "metrics.tps": "Transactions per second",
   "metrics.transactions": "Transactions per second, by type",
+  "refusals.buffer_too_large": "The memory fixed for the database ({buffer_mb} MB) leaves its machine ({ram_mb} MB of RAM) less than the system needs: a tenth of the RAM, at least 1 GB",
+  "refusals.stroppy_issue": "stroppy cannot run this test on this engine yet (stroppy#{issue}); the launch is refused until stroppy fixes it",
   "rules.columnar_driver": "This database loads row by row: the columnar insert method is for PostgreSQL, CockroachDB and YDB",
   "rules.constant_vus_needs_duration": "A constant-vus run needs a duration",
   "rules.duration_executor": "A duration applies only to constant-vus",
@@ -254,6 +256,5 @@
   "steps.probe": "Probe of the database",
   "steps.warmup": "Warm-up",
   "texts.stand": "{subject}",
-  "texts.workload": "{workload}",
-  "refusals.stroppy_issue": "stroppy cannot run this test on this engine yet (stroppy#{issue}); the launch is refused until stroppy fixes it"
+  "texts.workload": "{workload}"
 }

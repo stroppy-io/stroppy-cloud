@@ -1,5 +1,6 @@
 load("@testing", "t")
-load("tpcc.star", "tpcc", "tpcc_picodata", "disk_too_small", "consistency_failed")
+load("tpcc.star", "tpcc", "tpcc_mariadb", "tpcc_mysql", "tpcc_orioledb", "tpcc_picodata", "disk_too_small", "consistency_failed")
+load("stroppy/std@v0/machines.star", "buffer_too_large")
 load("stroppy/std@v0/workload.star", "delivery", report_file = "report")
 load("stroppy/picodata@v0/picodata.star", "memtx_too_small", "tier_needs_machines")
 load("stroppy/postgres@v0/postgres.star", "postgres")
@@ -153,3 +154,15 @@ def test_the_server_holds_the_pool_not_every_virtual_user():
 # TPC-C runs on Picodata 25.3 (stroppy 6.7.1 on 25.3.8): no refusal.
 def test_picodata_25_3_runs_tpc_c():
     t.stand(tpcc_picodata, inputs = {"version": "25.3"})
+
+# A memory the launch fixes for the engine must leave its machine a
+# reserve: a buffer over the machine's RAM refuses the launch before a
+# machine is created.
+def test_a_fixed_buffer_must_fit_the_machine():
+    for test, too_big in [
+        (tpcc_mysql, {"buffer_pool": "fixed", "buffer_pool_mb": 65536}),
+        (tpcc_mariadb, {"buffer_pool": "fixed", "buffer_pool_mb": 65536}),
+        (tpcc_orioledb, {"main_buffers_mb": 65536}),
+        (tpcc_picodata, {"tuning": "stock", "memtx_memory_mb": 65536}),
+    ]:
+        t.refused(test, t.bind(test, inputs = too_big), buffer_too_large)

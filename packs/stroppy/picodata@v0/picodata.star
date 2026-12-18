@@ -8,7 +8,7 @@
 # mount, and the platform refuses it there.
 load("@stand", "disk", "host", "link", "role", "service")
 load("@test", "input", "refusal", "refuse", "rule", "seconds", "pick")
-load("stroppy/std@v0/machines.star", "machines")
+load("stroppy/std@v0/machines.star", "buffer_too_large", "machines")
 load("stroppy/std@v0/host.star", "NOFILE", host_baseline = "baseline")
 load("stroppy/std@v0/haproxy.star", "IDLE_TIMEOUT_S")
 load("stroppy/std@v0/runs.star", "has", "names_unique")
@@ -265,6 +265,9 @@ def _can_start(i, st, facts):
     if i.version == "25.3" and facts.script in _needs_26:
         refuse(script_needs_26)
     lay = _layout(i, st.env)
+    # A fixed arena is every instance's: the machine holds them all.
+    if i.tuning != "auto" and i.memtx_memory_mb > 0:
+        machines.check_buffer(st, ["db"], i.memtx_memory_mb * lay.per_machine)
     for t in lay.tiers:
         if t["tier"]["replication_factor"] > lay.machines:
             refuse(tier_needs_machines, replication_factor = t["tier"]["replication_factor"],
@@ -392,7 +395,7 @@ picodata_metrics = [
     pick("pico_conflicts", expr = "sum(rate(tnt_memtx_mvcc_conflicts[1m]))"),
 ]
 
-picodata = struct(metrics = picodata_metrics, refusals = [memtx_too_small, tier_needs_machines, motion_rows_too_many, script_needs_26],
+picodata = struct(metrics = picodata_metrics, refusals = [memtx_too_small, tier_needs_machines, motion_rows_too_many, script_needs_26, buffer_too_large],
     # Scripts stroppy cannot run on Picodata yet, by the issue that tracks them.
     broken = {"baseline": 309},
     can_start = _can_start, inputs = _inputs, scripts = ["tpcc/tx", "tpcb/tx", "tpch/tx", "tpcds", "simple", "execute_sql", "baseline", "banking"],

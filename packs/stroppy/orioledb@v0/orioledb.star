@@ -4,7 +4,7 @@
 # exporter's queries and the initdb locale are this engine's.
 load("@test", "input")
 load("@stand", "role", "disk", "service", "host")
-load("stroppy/std@v0/machines.star", "machines")
+load("stroppy/std@v0/machines.star", "buffer_too_large", "machines")
 load("stroppy/std@v0/haproxy.star", "IDLE_TIMEOUT_S")
 load("stroppy/std@v0/host.star", host_baseline = "baseline")
 load("stroppy/postgres@v0/postgres.star",
@@ -212,7 +212,14 @@ def stand(i, env, workload):
             out += host_baseline(db_replica, sysctl = lambda m: {"vm.nr_hugepages": huge_pages(m, i, workload, engine.settings(m), engine.segment_mb(m), engine.major)})
     return out
 
+# A fixed main buffer must fit every database machine.
+def _can_start(i, st, facts):
+    if i.main_buffers_mb > 0:
+        machines.check_buffer(st, ["db", "db_replica"], i.main_buffers_mb)
+
 orioledb = struct(
+    can_start = _can_start,
+    refusals = [buffer_too_large],
     # Scripts stroppy cannot run on OrioleDB yet, by the issue that tracks them.
     broken = {"banking": 312},
     metrics = pg_metrics,

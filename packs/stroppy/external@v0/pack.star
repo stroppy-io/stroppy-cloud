@@ -2,10 +2,10 @@
 # package.
 pack(
     name = "stroppy/external",
-    version = "0.1.12",
+    version = "0.1.13",
     abi = 1,
     description = "A database the tenant already runs: nothing is deployed for it, the runner measures it through its protocol's exporter with the DSN the workload connects with.",
-    deps = {"stroppy/std@v0": "0.12.12"},
+    deps = {"stroppy/std@v0": "0.12.13"},
     exports = ["external.star"],
     locales = "locales",
 )

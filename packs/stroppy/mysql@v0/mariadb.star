@@ -1,10 +1,11 @@
 load("@stand", "service")
 load("@test", "input", "rule")
-load("stroppy/std@v0/machines.star", "machines")
+load("stroppy/std@v0/machines.star", "buffer_too_large", "machines")
 load(
     "mysql.star",
     "buffer_pool",
     "buffer_pool_mb",
+    "can_start",
     "client_service",
     "client_url",
     "cluster_lines",
@@ -183,7 +184,7 @@ def url(st, i):
 # The mysql queries of TPC-DS roll up together with ORDER BY, which MariaDB
 # refuses: its own dialect of the script, as the old compiler wrote it.
 mariadb = struct(metrics = mysql_metrics, versions = versions, inputs = inputs, scripts = scripts, stand = stand, client = client, url = url, driver = "mysql",
-                 rules = _rules,
+                 rules = _rules, can_start = can_start, refusals = [buffer_too_large],
                  dialects = {"tpcds": "mariadb"},
                  # `subject` is the run table's name of the stand: a CEL expression over the run's inputs.
                  subject = ("'MariaDB ' + inputs.version + ' · ' + (inputs.replication == 'galera' ? 'galera ×' + string(inputs.galera_nodes) : 'async')" +

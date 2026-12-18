@@ -1,7 +1,11 @@
 # The machines of an engine's roles: a size class and a data disk per role
 # the launch may set, over the engine's own choice. Unset keeps what the
 # engine picks (its fixed class, or the class it derives from the inputs).
-load("@test", "input")
+load("@test", "input", "refusal", "refuse")
+
+# A memory the launch fixes for the engine does not leave its machine the
+# reserve the system needs.
+buffer_too_large = refusal("buffer_too_large", params = ["buffer_mb", "ram_mb"])
 
 def inputs(sized, disks = []):
     """The launch's machine fields: <role>_size for every role of `sized`,
@@ -23,4 +27,23 @@ def disk_gb(i, role):
     gave refuses it on that input, in words."""
     return getattr(i, role + "_disk_gb", None)
 
-machines = struct(inputs = inputs, size = size, disk_gb = disk_gb)
+def fits(ram_mb, buffer_mb):
+    """Whether a buffer leaves its machine a reserve for the system: a
+    tenth of the RAM, at least 1 GB."""
+    reserve = ram_mb // 10 if ram_mb // 10 > 1024 else 1024
+    return buffer_mb <= ram_mb - reserve
+
+def check_buffer(st, roles, buffer_mb):
+    """Refuses the launch (buffer_too_large) when the buffer a machine of
+    any of the roles takes does not fit it, by the role's size and memory
+    profile in the launch's lineup. A role the stand lacks or leaves empty
+    takes nothing."""
+    for key in roles:
+        r = getattr(st, key, None)
+        if r == None or r.count == 0:
+            continue
+        ram_mb = int(st.env.ram_gb(r.size, r.mem) * 1024)
+        if not fits(ram_mb, buffer_mb):
+            refuse(buffer_too_large, buffer_mb = buffer_mb, ram_mb = ram_mb)
+
+machines = struct(inputs = inputs, size = size, disk_gb = disk_gb, fits = fits, check_buffer = check_buffer)

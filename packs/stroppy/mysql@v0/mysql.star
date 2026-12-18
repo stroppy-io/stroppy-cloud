@@ -6,7 +6,7 @@
 load("@stand", "disk", "host", "link", "role", "service")
 load("@test", "input", "rule", "pick")
 load("cluster_scripts.star", "mariadb_galera_start", "mysql_group_start")
-load("stroppy/std@v0/machines.star", "machines")
+load("stroppy/std@v0/machines.star", "buffer_too_large", "machines")
 load("stroppy/std@v0/host.star", "NOFILE", host_baseline = "baseline")
 
 # doc: hub.docker.com/_/mysql, hub.docker.com/_/mariadb — env, conf.d,
@@ -825,7 +825,12 @@ mysql_metrics = [
     pick("mysql_slow", name = "mysql_global_status_slow_queries", fn = "rate"),
 ]
 
+# A fixed buffer pool must fit every database machine.
+def can_start(i, st, facts):
+    if i.buffer_pool == "fixed":
+        machines.check_buffer(st, ["db", "db_replica"], i.buffer_pool_mb)
+
 mysql = struct(metrics = mysql_metrics, versions = versions, inputs = inputs, scripts = scripts, stand = stand, client = client, url = url, driver = "mysql",
-               rules = _rules,
+               rules = _rules, can_start = can_start, refusals = [buffer_too_large],
                subject = ("'MySQL ' + inputs.version + ' · ' + (inputs.replication == 'group' ? 'group' : inputs.replication == 'semi_sync' ? 'semi-sync' : 'async')" +
                           " + (inputs.replicas > 0 ? ' · 1+' + string(inputs.replicas) : '') + (inputs.proxysql > 0 ? ' · ProxySQL' : '')"))
