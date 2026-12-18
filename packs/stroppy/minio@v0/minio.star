@@ -4,7 +4,9 @@ load("stroppy/s3@v0/s3.star", "ACCESS_KEY", "PORT", "SECRET_KEY", "drives", "pee
 # MinIO publishes no community images since October 2025: ours is built
 # from the release tag (`make minio-image`, deployments/minio).
 VERSION = "RELEASE.2025-10-15T17-29-55Z"
-IMAGE = "docker.stroppy.io/stroppy-io/minio:" + VERSION
+# Pinned by digest: docker.stroppy.io resolves a name it does not host
+# through Docker Hub, GHCR and Quay proxies.
+IMAGE = "docker.stroppy.io/stroppy-io/minio:" + VERSION + "@sha256:ff70d257555023ee3932c0f3dbba9de01a1830a9d93f95082dc4c7ff116c44a5"
 
 def server_cmd(ips):
     """The server line of every node: every drive of every node in one order,

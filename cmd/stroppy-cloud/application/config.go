@@ -169,7 +169,7 @@ type PackRunConfig struct {
 // container the tools run in, the method's version, the reference the index
 // is counted in, the noise, and the durations.
 type CalibrationConfig struct {
-	Image string `json:"image" schemapb:"default=docker.stroppy.io/stroppy-io/calib:1"`
+	Image string `json:"image" schemapb:"default=docker.stroppy.io/stroppy-io/calib:1@sha256:854854a4c1fc0a865b8cc800721bc0a252cd5b643fcc17db1e73a8cfd24b2582"`
 	// Version names the method: a change of image or durations is a new one.
 	Version string `json:"version" schemapb:"default=1"`
 	// ReferenceVCPU is what one vCPU of the reference platform (Yandex
@@ -211,7 +211,7 @@ type PipelinesConfig struct {
 	// BaseImage is what a pipeline image is built on: our registry's copy
 	// of gcr.io/distroless/static:nonroot, since the cluster cannot count on
 	// reaching gcr.io. Empty = Graphene's default, straight from gcr.io.
-	BaseImage string `json:"base_image" schemapb:"default=docker.stroppy.io/stroppy-io/distroless-static:nonroot"`
+	BaseImage string `json:"base_image" schemapb:"default=docker.stroppy.io/stroppy-io/distroless-static:nonroot@sha256:d62067879de890a1def9da0e7766b7d20810a5e5555cef8506b752437d7a3e88"`
 	// PushTimeout bounds one `push` subprocess.
 	PushTimeout time.Duration `json:"push_timeout" schemapb:"default=10m"`
 	// Runner replaces the subprocess runner (tests); never configured.

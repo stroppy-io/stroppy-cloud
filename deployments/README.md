@@ -142,7 +142,7 @@ To change the published port, update both `STROPPY_LOCAL_PORT` and
   "what a result looks like". Publish a share of a good run, put its link
   here; empty hides the link.
 
-## Image registry mirror
+## Image registries
 
 Two registries live on the same host (51.250.43.123) and are easy to confuse:
 
@@ -151,28 +151,33 @@ Two registries live on the same host (51.250.43.123) and are easy to confuse:
 | `graphene.stroppy.io:443/v2` | Graphene's own registry (door `/v2` proxy → internal `registry:2` on S3), basic auth | pipeline images the server pushes per tenant namespace (`t-<slug>/stroppy-pack-run:…`). Not a proxy for public registries. |
 | `docker.stroppy.io` | Nexus 3 (community), anonymous pull | proxy group for Docker Hub, GHCR and Quay, plus hosted `stroppy-io/*` images (stroppy, patroni, pg-noop, `calib` from `deployments/calib`, `minio` from `deployments/minio`: MinIO publishes no community images since October 2025, `make minio-image` builds the release tag from source; `impala-hms` from `deployments/impala-hms`: Impala's quickstart Hive metastore with the S3A jars it does not ship, `make impala-hms-image`). |
 
-A run pulls every image as its package names it: the docker group is not
-put in front of public images, because it serves Docker Hub, GHCR and Quay
-under one namespace and cannot tell `quay.io/x/y` from `docker.io/x/y`.
-An image the platform runs itself is copied into the hosted `stroppy-io`
-repository and pinned by digest (`spec.NodeExporterImage`).
+The group lists the hosted repository first, so a hosted name and tag
+always wins; a name or tag the hosted repository lacks falls through to
+the proxies, and `quay.io/stroppy-io` is open to anyone. Every
+`docker.stroppy.io/stroppy-io/*` reference of the server and the packages
+is therefore pinned by digest (`name:tag@sha256:…`): the platform's node
+exporter (`spec.NodeExporterImage`), calibration, the pipeline base image,
+Patroni, MinIO, S3R and the MPP engines. A run pulls every public image as
+its package names it: the group is not put in front of them, because it
+serves Docker Hub, GHCR and Quay under one namespace and cannot tell
+`quay.io/x/y` from `docker.io/x/y`. After pushing a new hosted tag, read
+its digest (`crane digest docker.stroppy.io/stroppy-io/<name>:<tag>`) and
+pin it in the reference.
 
-Why: YC machines could not reach Quay's CDN (`cdn01.quay.io … i/o timeout`),
-and the agent retried `stroppy.image.pull` for node-exporter forever — the
+The node exporter is hosted rather than pulled from Quay because YC
+machines could not reach Quay's CDN (`cdn01.quay.io … i/o timeout`), and
+the agent retried `stroppy.image.pull` for node-exporter forever — the
 deploy phase never finished.
 
 The server also builds each pipeline image itself, over a base image it
 pulls from the cluster: `STROPPY_INFRA_PIPELINES_BASE_IMAGE`, by default
-`docker.stroppy.io/stroppy-io/distroless-static:nonroot` — a copy of
+`docker.stroppy.io/stroppy-io/distroless-static:nonroot` pinned by digest — a copy of
 `gcr.io/distroless/static:nonroot` in the hosted `stroppy-io` repository,
 pulled anonymously. Graphene's own default reaches gcr.io directly, which a
 YC cluster cannot count on (`dial tcp …:443: i/o timeout`, every pipeline
 push fails and runs wait in the queue). Refresh the copy with
-`crane copy gcr.io/distroless/static:nonroot docker.stroppy.io/stroppy-io/distroless-static:nonroot`.
-
-Status: interim. Graphene has no pull-through for public images; until it
-does, the Nexus mirror is the only route. Revisit when Graphene can proxy
-public registries itself (then the setting is dropped or pointed there).
+`crane copy gcr.io/distroless/static:nonroot docker.stroppy.io/stroppy-io/distroless-static:nonroot` and pin the new digest in
+`PipelinesConfig.BaseImage`.
 
 ## Run telemetry
 

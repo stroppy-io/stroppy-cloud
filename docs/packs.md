@@ -781,7 +781,7 @@ interpreter agree.
 **Calibration** (design §10.2, `infra.packs.run.calibration`): on every
 machine, after provisioning and before the services, beside the image
 pulls — the run is longer only when measuring takes more than pulling.
-A container (`image`, `docker.stroppy.io/stroppy-io/calib:1`, built and
+A container (`image`, `docker.stroppy.io/stroppy-io/calib:1` pinned by digest, built and
 pushed to `registry.stroppy.io` with `make calib-image`; the default command
 runs `deployments/calib/calib.sh`, and link probes override it with iperf3)
 runs sysbench cpu on one thread and all threads, sysbench memory, fio

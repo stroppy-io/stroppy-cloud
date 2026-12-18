@@ -3,10 +3,10 @@
 # stroppy 6.6.0, one test each.
 pack(
     name = "stroppy/postgres-tpch",
-    version = "0.1.18",
+    version = "0.1.19",
     abi = 1,
     description = "TPC-H on every engine of the catalog: the legacy query pass; on PostgreSQL, OrioleDB, MySQL, MariaDB and CockroachDB also a named mode of stroppy 6.6 — power, throughput or the full schedule; QphH@SF is recorded only when stroppy reports it for a complete valid run.",
-    deps = {"stroppy/cloudberry@v0": "0.1.13", "stroppy/cockroach@v0": "0.1.13", "stroppy/greengage@v0": "0.1.13", "stroppy/greenplum@v0": "0.1.13", "stroppy/mysql@v0": "0.1.14", "stroppy/opengpdb@v0": "0.1.13", "stroppy/orioledb@v0": "0.1.16", "stroppy/picodata@v0": "0.1.12", "stroppy/postgres@v0": "0.7.15", "stroppy/std@v0": "0.12.12", "stroppy/warehousepg@v0": "0.1.13", "stroppy/ydb@v0": "0.1.13"},
+    deps = {"stroppy/cloudberry@v0": "0.1.14", "stroppy/cockroach@v0": "0.1.13", "stroppy/greengage@v0": "0.1.14", "stroppy/greenplum@v0": "0.1.14", "stroppy/mysql@v0": "0.1.14", "stroppy/opengpdb@v0": "0.1.14", "stroppy/orioledb@v0": "0.1.17", "stroppy/picodata@v0": "0.1.12", "stroppy/postgres@v0": "0.7.16", "stroppy/std@v0": "0.12.12", "stroppy/warehousepg@v0": "0.1.14", "stroppy/ydb@v0": "0.1.13"},
     exports = ["tpch.star"],
     locales = "locales",
 )
