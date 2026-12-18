@@ -268,3 +268,10 @@ def test_the_install_script_stops_at_a_failure():
     script = st.postgres.entrypoint[2]
     t.eq(script.startswith("set -e\napt-get update"), True)
     t.eq("postgresql-$PG_MAJOR-pgvector" in script and "postgresql-$PG_MAJOR-cron" in script, True)
+
+# Under auto tuning every engine's database machines get the same host
+# profile (stroppy/std host.star); YDB's asks THP by madvise and overcommit.
+def test_engines_share_the_host_profile():
+    t.golden(t.stand(tpcb_cockroach, inputs = {"branches": 1}), "testdata/stand-cockroach.json")
+    t.golden(t.stand(tpcb_picodata, inputs = {"branches": 1}), "testdata/stand-picodata.json")
+    t.golden(t.stand(tpcb_ydb, inputs = {"branches": 1}), "testdata/stand-ydb.json")

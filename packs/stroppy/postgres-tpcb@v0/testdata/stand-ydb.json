@@ -1,0 +1,285 @@
+{
+  "hosts": [
+    {
+      "enable": false,
+      "fstype": "",
+      "kind": "sysctl",
+      "mode": "",
+      "name": "",
+      "on": "db",
+      "opts": null,
+      "owner": "",
+      "path": "",
+      "source": "",
+      "value": "",
+      "values": {
+        "fs.aio-max-nr": "1048576",
+        "fs.file-max": "2097152",
+        "kernel.sem": "250 32000 100 128",
+        "net.core.rmem_max": "16777216",
+        "net.core.somaxconn": "4096",
+        "net.core.wmem_max": "16777216",
+        "net.ipv4.tcp_keepalive_intvl": "30",
+        "net.ipv4.tcp_keepalive_probes": "5",
+        "net.ipv4.tcp_keepalive_time": "300",
+        "vm.dirty_background_ratio": "10",
+        "vm.dirty_ratio": "20",
+        "vm.max_map_count": "262144",
+        "vm.nr_hugepages": "0",
+        "vm.overcommit_memory": "1",
+        "vm.overcommit_ratio": "50",
+        "vm.swappiness": "1"
+      }
+    },
+    {
+      "enable": false,
+      "fstype": "",
+      "kind": "sysfs",
+      "mode": "",
+      "name": "",
+      "on": "db",
+      "opts": null,
+      "owner": "",
+      "path": "/sys/kernel/mm/transparent_hugepage/enabled",
+      "source": "",
+      "value": "madvise",
+      "values": null
+    },
+    {
+      "enable": false,
+      "fstype": "",
+      "kind": "sysfs",
+      "mode": "",
+      "name": "",
+      "on": "db",
+      "opts": null,
+      "owner": "",
+      "path": "/sys/kernel/mm/transparent_hugepage/defrag",
+      "source": "",
+      "value": "defer+madvise",
+      "values": null
+    },
+    {
+      "enable": false,
+      "fstype": "",
+      "kind": "sysctl",
+      "mode": "",
+      "name": "",
+      "on": "db_compute",
+      "opts": null,
+      "owner": "",
+      "path": "",
+      "source": "",
+      "value": "",
+      "values": {
+        "fs.aio-max-nr": "1048576",
+        "fs.file-max": "2097152",
+        "kernel.sem": "250 32000 100 128",
+        "net.core.rmem_max": "16777216",
+        "net.core.somaxconn": "4096",
+        "net.core.wmem_max": "16777216",
+        "net.ipv4.tcp_keepalive_intvl": "30",
+        "net.ipv4.tcp_keepalive_probes": "5",
+        "net.ipv4.tcp_keepalive_time": "300",
+        "vm.dirty_background_ratio": "10",
+        "vm.dirty_ratio": "20",
+        "vm.max_map_count": "262144",
+        "vm.nr_hugepages": "0",
+        "vm.overcommit_memory": "1",
+        "vm.overcommit_ratio": "50",
+        "vm.swappiness": "1"
+      }
+    },
+    {
+      "enable": false,
+      "fstype": "",
+      "kind": "sysfs",
+      "mode": "",
+      "name": "",
+      "on": "db_compute",
+      "opts": null,
+      "owner": "",
+      "path": "/sys/kernel/mm/transparent_hugepage/enabled",
+      "source": "",
+      "value": "madvise",
+      "values": null
+    },
+    {
+      "enable": false,
+      "fstype": "",
+      "kind": "sysfs",
+      "mode": "",
+      "name": "",
+      "on": "db_compute",
+      "opts": null,
+      "owner": "",
+      "path": "/sys/kernel/mm/transparent_hugepage/defrag",
+      "source": "",
+      "value": "defer+madvise",
+      "values": null
+    }
+  ],
+  "jobs": [
+    {
+      "after": [
+        "storage"
+      ],
+      "args": null,
+      "cmd": "fn",
+      "entrypoint": [
+        "/bin/sh"
+      ],
+      "env": {},
+      "files": "fn",
+      "image": "ydbplatform/local-ydb:26.2.1.14",
+      "key": "ydb_init",
+      "on": "db.first()"
+    }
+  ],
+  "links": [
+    {
+      "from": "ydb",
+      "to": "storage"
+    },
+    {
+      "from": "storage",
+      "to": "storage"
+    },
+    {
+      "from": "runner",
+      "to": "ydb"
+    }
+  ],
+  "roles": [
+    {
+      "count": 1,
+      "disks": [
+        {
+          "cls": "ssd",
+          "gb": 100,
+          "key": "data",
+          "mount": "/data",
+          "need": 100
+        }
+      ],
+      "generator": false,
+      "key": "db",
+      "labels": {},
+      "machines": [
+        {
+          "ip": "10.0.0.1",
+          "name": "db-1"
+        }
+      ],
+      "mem": "highcpu",
+      "size": "m"
+    },
+    {
+      "count": 1,
+      "disks": [
+        {
+          "cls": "ssd",
+          "gb": 20,
+          "key": "data",
+          "mount": "/data"
+        }
+      ],
+      "generator": false,
+      "key": "db_compute",
+      "labels": {},
+      "machines": [
+        {
+          "ip": "10.0.0.2",
+          "name": "db_compute-1"
+        }
+      ],
+      "mem": "highcpu",
+      "size": "m"
+    },
+    {
+      "count": 1,
+      "disks": [],
+      "generator": true,
+      "key": "runner",
+      "labels": {},
+      "machines": [
+        {
+          "ip": "10.0.0.3",
+          "name": "runner-1"
+        }
+      ],
+      "mem": "highcpu",
+      "size": "m"
+    }
+  ],
+  "services": [
+    {
+      "after": [],
+      "args": null,
+      "cmd": "fn",
+      "entrypoint": [
+        "/bin/sh"
+      ],
+      "env": {},
+      "files": "fn",
+      "image": "ydbplatform/local-ydb:26.2.1.14",
+      "key": "storage",
+      "logs": "",
+      "mounts": {
+        "/ydb_data": "data/ydb"
+      },
+      "on": "db",
+      "ports": [
+        2135,
+        8765,
+        19001
+      ],
+      "ready": [
+        "CMD",
+        "bash",
+        "-ec",
+        "exec 3\u003c\u003e/dev/tcp/127.0.0.1/2135"
+      ],
+      "restart": "always",
+      "scrape": ":8765/counters/prometheus",
+      "ulimits": {
+        "memlock": -1,
+        "nofile": 1048576
+      }
+    },
+    {
+      "after": [
+        "ydb_init"
+      ],
+      "args": null,
+      "cmd": "fn",
+      "entrypoint": [
+        "/bin/sh"
+      ],
+      "env": {},
+      "files": "fn",
+      "image": "ydbplatform/local-ydb:26.2.1.14",
+      "key": "ydb",
+      "logs": "",
+      "mounts": {
+        "/ydb_data": "data/ydb"
+      },
+      "on": "db_compute",
+      "ports": [
+        2136,
+        8765,
+        19001
+      ],
+      "ready": [
+        "CMD-SHELL",
+        "test -n \"$(/ydb -e grpc://127.0.0.1:2136 -d /Root/stroppy discovery list)\""
+      ],
+      "restart": "always",
+      "scrape": ":8765/counters/prometheus",
+      "ulimits": {
+        "memlock": -1,
+        "nofile": 1048576
+      }
+    }
+  ]
+}

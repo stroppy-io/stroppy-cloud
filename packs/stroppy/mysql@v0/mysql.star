@@ -7,6 +7,7 @@ load("@stand", "disk", "host", "link", "role", "service")
 load("@test", "input", "rule", "pick")
 load("cluster_scripts.star", "mariadb_galera_start", "mysql_group_start")
 load("stroppy/std@v0/machines.star", "machines")
+load("stroppy/std@v0/host.star", "NOFILE", host_baseline = "baseline")
 
 # doc: hub.docker.com/_/mysql, hub.docker.com/_/mariadb — env, conf.d,
 # docker-entrypoint-initdb.d
@@ -38,8 +39,6 @@ proxysql_restapi_port = 6070
 exporter_port = 9104
 galera_ports = [4567, 4568, 4444]
 
-# The open files of a database container: connections, tables and sockets.
-nofile = 1048576
 
 # ProxySQL's hostgroups: the writer, the backup writers, the readers, the
 # offline members.
@@ -198,7 +197,7 @@ def innodb_settings(m, i, env, workload, primary_cpu, maria):
     out["innodb_change_buffering"] = "none"
     out["innodb_use_fdatasync"] = "ON"
     out["innodb_flush_neighbors"] = 0
-    out["open_files_limit"] = _min(nofile, _max(65535, 10 + out["max_connections"] + 2 * 4000))
+    out["open_files_limit"] = _min(NOFILE, _max(65535, 10 + out["max_connections"] + 2 * 4000))
     if mode == "semi_sync":
         out["rpl_semi_sync_source_wait_point"] = "AFTER_SYNC"
     elif mode == "group":
@@ -467,7 +466,7 @@ def uses_io_uring(i, maria):
     return maria and i.tuning == "auto" and i.buffer_pool != "stock"
 
 def limits(i, maria):
-    limits = {"nofile": nofile} if i.tuning == "auto" else {}
+    limits = {"nofile": NOFILE} if i.tuning == "auto" else {}
     if uses_io_uring(i, maria):
         limits["memlock"] = -1
     return limits
@@ -768,33 +767,6 @@ def cluster_service(i, env, workload, where, key, index, members, selectors, pri
         ready = ["CMD-SHELL", cluster_sql_check(maria, "127.0.0.1", index, False)],
     )
 
-# Auto tuning keeps the host baseline the legacy compiler uses for every DB
-# machine. The platform applies it before deploying services and reverts it.
-def host_settings(where):
-    thp = "/sys/kernel/mm/transparent_hugepage/"
-    return [
-        host.sysctl({
-            "vm.swappiness": 1,
-            "vm.overcommit_memory": 0,
-            "vm.overcommit_ratio": 50,
-            "vm.dirty_ratio": 20,
-            "vm.dirty_background_ratio": 10,
-            "vm.max_map_count": 262144,
-            "vm.nr_hugepages": 0,
-            "kernel.sem": "250 32000 100 128",
-            "fs.file-max": 2097152,
-            "fs.aio-max-nr": 1048576,
-            "net.core.somaxconn": 4096,
-            "net.core.rmem_max": 16777216,
-            "net.core.wmem_max": 16777216,
-            "net.ipv4.tcp_keepalive_time": 300,
-            "net.ipv4.tcp_keepalive_intvl": 30,
-            "net.ipv4.tcp_keepalive_probes": 5,
-        }, on = where),
-        host.sysfs(thp + "enabled", "never", on = where),
-        host.sysfs(thp + "defrag", "never", on = where),
-    ]
-
 def family_stand(i, env, workload, primary_count, maria, image, conf_text, init, maxscale_service = None):
     db = role("db", count = primary_count, size = machines.size(i, "db", "m"),
               disks = [disk("data", gb = machines.disk_gb(i, "db"), need = workload.data_gb, cls = "ssd", mount = "/data")])
@@ -806,9 +778,9 @@ def family_stand(i, env, workload, primary_count, maria, image, conf_text, init,
         out, members, selectors = plain_services(i, env, workload, db, db_replica, maria, image, conf_text, init)
     out = [db, db_replica] + out
     if i.tuning == "auto":
-        out += host_settings(db)
+        out += host_baseline(db)
         if i.replicas > 0:
-            out += host_settings(db_replica)
+            out += host_baseline(db_replica)
     if i.proxysql > 0 or maxscale_service != None:
         proxy = role("proxy", count = i.proxysql if i.proxysql > 0 else 1, size = machines.size(i, "proxy", "m"))
         router = (maxscale_service(i, members, selectors, proxy) if maxscale_service != None else proxy_service(i, workload, members, selectors, selectors[:primary_count], proxy, maria))

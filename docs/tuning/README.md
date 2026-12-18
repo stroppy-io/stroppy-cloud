@@ -85,16 +85,25 @@ PgBouncer) пакеты считают от той же нагрузки.
 ### 1.4 Хост и контейнер
 
 - Контейнеры пакетов идут в сети хоста (`NetworkMode: host`).
-- Контейнеры серверов PostgreSQL, MySQL, MariaDB, CockroachDB, YDB и
-  семейства Greenplum под `auto` получают `nofile = 1048576`.
-  `seccomp = unconfined` и `memlock = -1` (MariaDB — io_uring, YDB —
+- Контейнеры серверов PostgreSQL, OrioleDB, MySQL, MariaDB, CockroachDB,
+  Picodata, YDB и семейства Greenplum под `auto` получают `nofile =
+  1048576` (`NOFILE` в `stroppy/std` `host.star`); под `stock` — лимит
+  Docker. `seccomp = unconfined` и `memlock = -1` (MariaDB — io_uring, YDB —
   TCMalloc) платформа разрешает только новым одноразовым машинам
-  (`pipelines/pack/bind/isolation.go`).
-- Настройки ядра — пакетные (`host.sysctl`, `host.sysfs`): свои у MySQL и
-  MariaDB (`host_settings`), YDB (THP `madvise`, overcommit 1), семейства
-  Greenplum (`_host`), PostgreSQL (`vm.nr_hugepages`), CockroachDB
-  (`host.clock_sync`). Лимит памяти cgroup не ставится: профиль считается от
-  RAM машины.
+  (`pipelines/pack/bind/isolation.go`). `/dev/shm` PostgreSQL — 4096 МБ и
+  под `stock`: без него параллельный запрос падает на нехватке разделяемой
+  памяти, размер не может зависеть от машины (`shm_size_mb` — число).
+- Профиль ядра под `auto` один на все движки: `baseline` из `stroppy/std`
+  `host.star` на каждую машину базы — `vm.swappiness = 1`,
+  `vm.dirty_ratio = 20`, `vm.dirty_background_ratio = 10`,
+  `vm.max_map_count = 262144`, `fs.file-max`, `fs.aio-max-nr`,
+  `net.core.somaxconn = 4096`, буферы сокетов, keepalive за минуты,
+  `kernel.sem`; THP `never` с `defrag = never`. Движок дополняет его:
+  PostgreSQL и OrioleDB — `vm.nr_hugepages` под весь сегмент разделяемой
+  памяти, YDB — THP `madvise` с `defrag = defer+madvise` и overcommit 1,
+  CockroachDB — ещё `host.clock_sync`; у семейства Greenplum свой профиль
+  (`_host`, `mpp.md`). Под `stock` машина остаётся такой, какой её загрузил
+  образ. Лимит памяти cgroup не ставится: профиль считается от RAM машины.
 
 ---
 

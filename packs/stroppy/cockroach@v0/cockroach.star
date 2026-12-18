@@ -2,6 +2,7 @@ load("@stand", "disk", "host", "job", "link", "role", "service", "tls")
 load("@test", "input", "rule", "pick")
 load("stroppy/std@v0/haproxy.star", "tcp_config")
 load("stroppy/std@v0/machines.star", "machines")
+load("stroppy/std@v0/host.star", "NOFILE", host_baseline = "baseline")
 
 _images = {
     "26.3": "cockroachdb/cockroach:v26.3.1",
@@ -139,7 +140,7 @@ def _stand(i, env, workload):
         mounts = {_data: "data/cockroach"},
         ready = ["CMD-SHELL", "curl -sf 'http://127.0.0.1:%d%s'" % (_http_port, "/health?ready=1" if auto and i.nodes == 1 else "/health")],
         scrape = ":%d/_status/vars" % _http_port,
-        ulimits = {"nofile": 1048576} if auto else {}, restart = "always",
+        ulimits = {"nofile": NOFILE} if auto else {}, restart = "always",
     )
     init = job(
         "cockroach_init",
@@ -153,6 +154,7 @@ def _stand(i, env, workload):
     )
     out = [db, nodes, init]
     if auto:
+        out += host_baseline(db)
         out.append(host.clock_sync(on = db))
     if i.nodes > 1:
         out.append(link(db, nodes))

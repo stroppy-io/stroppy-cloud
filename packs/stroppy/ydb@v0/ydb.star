@@ -2,6 +2,7 @@ load("@stand", "disk", "host", "job", "link", "role", "service", "tls")
 load("@test", "input", "refusal", "refuse", "rule", "pick")
 load("stroppy/std@v0/haproxy.star", "tcp_config")
 load("stroppy/std@v0/machines.star", "machines")
+load("stroppy/std@v0/host.star", "NOFILE", host_baseline = "baseline")
 
 _images = {
     "26.3": "ydbplatform/local-ydb:26.3.1.14",
@@ -241,7 +242,7 @@ def _stand(i, env, workload):
               disks = [disk("data", gb = machines.disk_gb(i, "db"), need = storage_gb, cls = "ssd", mount = "/data")])
     compute = role("db_compute", count = i.database_nodes, size = machines.size(i, "db_compute", "s"), mem = "highcpu", zone_spread = 3 if mirrored else 1, disks = [disk("data", gb = 20, cls = "ssd", mount = "/data")])
     image = _images[i.version]
-    limits = {"memlock": -1, "nofile": 1048576} if i.tuning == "auto" else {}
+    limits = {"memlock": -1, "nofile": NOFILE} if i.tuning == "auto" else {}
     proxy = role("proxy", count = i.haproxy, size = machines.size(i, "proxy", "xs"), mem = "highcpu") if i.haproxy else None
     storage = service(
         "storage", on = db, image = image, entrypoint = ["/bin/sh"],
@@ -280,8 +281,9 @@ def _stand(i, env, workload):
         items += [proxy, haproxy, link(proxy, server)]
     if i.tuning == "auto":
         for target in [db, compute]:
-            items += [host.sysctl({"vm.overcommit_memory": 1}, on = target),
-                      host.sysfs("/sys/kernel/mm/transparent_hugepage/enabled", "madvise", on = target)]
+            # YDB's allocator reserves address space it may not touch
+            # (overcommit) and asks for huge pages by madvise.
+            items += host_baseline(target, thp = "madvise", sysctl = {"vm.overcommit_memory": 1})
     return items
 
 

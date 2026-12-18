@@ -1,0 +1,187 @@
+{
+  "hosts": [
+    {
+      "enable": false,
+      "fstype": "",
+      "kind": "sysctl",
+      "mode": "",
+      "name": "",
+      "on": "db",
+      "opts": null,
+      "owner": "",
+      "path": "",
+      "source": "",
+      "value": "",
+      "values": {
+        "fs.aio-max-nr": "1048576",
+        "fs.file-max": "2097152",
+        "kernel.sem": "250 32000 100 128",
+        "net.core.rmem_max": "16777216",
+        "net.core.somaxconn": "4096",
+        "net.core.wmem_max": "16777216",
+        "net.ipv4.tcp_keepalive_intvl": "30",
+        "net.ipv4.tcp_keepalive_probes": "5",
+        "net.ipv4.tcp_keepalive_time": "300",
+        "vm.dirty_background_ratio": "10",
+        "vm.dirty_ratio": "20",
+        "vm.max_map_count": "262144",
+        "vm.nr_hugepages": "0",
+        "vm.overcommit_memory": "0",
+        "vm.overcommit_ratio": "50",
+        "vm.swappiness": "1"
+      }
+    },
+    {
+      "enable": false,
+      "fstype": "",
+      "kind": "sysfs",
+      "mode": "",
+      "name": "",
+      "on": "db",
+      "opts": null,
+      "owner": "",
+      "path": "/sys/kernel/mm/transparent_hugepage/enabled",
+      "source": "",
+      "value": "never",
+      "values": null
+    },
+    {
+      "enable": false,
+      "fstype": "",
+      "kind": "sysfs",
+      "mode": "",
+      "name": "",
+      "on": "db",
+      "opts": null,
+      "owner": "",
+      "path": "/sys/kernel/mm/transparent_hugepage/defrag",
+      "source": "",
+      "value": "never",
+      "values": null
+    },
+    {
+      "enable": false,
+      "fstype": "",
+      "kind": "clock_sync",
+      "mode": "",
+      "name": "",
+      "on": "db",
+      "opts": null,
+      "owner": "",
+      "path": "",
+      "source": "",
+      "value": "",
+      "values": null
+    }
+  ],
+  "jobs": [
+    {
+      "after": [
+        "cockroach"
+      ],
+      "args": null,
+      "cmd": "fn",
+      "entrypoint": [
+        "/bin/sh"
+      ],
+      "env": {},
+      "files": {
+        "/etc/stroppy/init.sql": "",
+        "/etc/stroppy/settings.sql": "-- managed by stroppy-cloud — cfg.cockroach.flags@25\nSET CLUSTER SETTING diagnostics.reporting.enabled = false;\nSET CLUSTER SETTING kv.range_merge.queue.enabled = false;\nSET CLUSTER SETTING kv.snapshot_rebalance.max_rate = '128MiB';\nSET CLUSTER SETTING sql.txn.repeatable_read_isolation.enabled = true;\nALTER RANGE default CONFIGURE ZONE USING gc.ttlseconds = 600;\n"
+      },
+      "image": "cockroachdb/cockroach:v25.4.16",
+      "key": "cockroach_init",
+      "on": "db.first()"
+    }
+  ],
+  "links": [
+    {
+      "from": "db",
+      "to": "cockroach"
+    },
+    {
+      "from": "runner",
+      "to": "cockroach"
+    }
+  ],
+  "roles": [
+    {
+      "count": 3,
+      "disks": [
+        {
+          "cls": "ssd",
+          "gb": 3,
+          "key": "data",
+          "mount": "/data",
+          "need": 3
+        }
+      ],
+      "generator": false,
+      "key": "db",
+      "labels": {},
+      "machines": [
+        {
+          "ip": "10.0.0.1",
+          "name": "db-1"
+        },
+        {
+          "ip": "10.0.0.2",
+          "name": "db-2"
+        },
+        {
+          "ip": "10.0.0.3",
+          "name": "db-3"
+        }
+      ],
+      "mem": "highcpu",
+      "size": "m"
+    },
+    {
+      "count": 1,
+      "disks": [],
+      "generator": true,
+      "key": "runner",
+      "labels": {},
+      "machines": [
+        {
+          "ip": "10.0.0.4",
+          "name": "runner-1"
+        }
+      ],
+      "mem": "highcpu",
+      "size": "m"
+    }
+  ],
+  "services": [
+    {
+      "after": [],
+      "args": null,
+      "cmd": "fn",
+      "entrypoint": [
+        "/cockroach/cockroach"
+      ],
+      "env": {},
+      "files": {},
+      "image": "cockroachdb/cockroach:v25.4.16",
+      "key": "cockroach",
+      "logs": "",
+      "mounts": {
+        "/cockroach/cockroach-data": "data/cockroach"
+      },
+      "on": "db",
+      "ports": [
+        8080,
+        26257
+      ],
+      "ready": [
+        "CMD-SHELL",
+        "curl -sf 'http://127.0.0.1:8080/health'"
+      ],
+      "restart": "always",
+      "scrape": ":8080/_status/vars",
+      "ulimits": {
+        "nofile": 1048576
+      }
+    }
+  ]
+}

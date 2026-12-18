@@ -6,6 +6,7 @@ load("@test", "input")
 load("@stand", "role", "disk", "service", "host")
 load("stroppy/std@v0/machines.star", "machines")
 load("stroppy/std@v0/haproxy.star", "IDLE_TIMEOUT_S")
+load("stroppy/std@v0/host.star", host_baseline = "baseline")
 load("stroppy/postgres@v0/postgres.star",
      "plain_services", "proxy_services", "server_settings", "share", "clamp", "ceil_to",
      "huge_pages", "server_env", "ready", "server_args", "exporter_cmd", "replica_bootstrap",
@@ -205,9 +206,10 @@ def stand(i, env, workload):
     if i.haproxy > 0:
         proxy = role("proxy", count = i.haproxy, size = machines.size(i, "proxy", "m"), mem = "standard")
         out += [proxy] + proxy_services(i, workload, primary, replica, db, db_replica, proxy, IDLE_TIMEOUT_S, False, False)
-    out.append(host.sysctl(lambda m: {"vm.nr_hugepages": huge_pages(m, i, workload, engine.settings(m), engine.segment_mb(m), engine.major)}, on = db))
-    if i.replicas > 0:
-        out.append(host.sysctl(lambda m: {"vm.nr_hugepages": huge_pages(m, i, workload, engine.settings(m), engine.segment_mb(m), engine.major)}, on = db_replica))
+    if i.tuning == "auto":
+        out += host_baseline(db, sysctl = lambda m: {"vm.nr_hugepages": huge_pages(m, i, workload, engine.settings(m), engine.segment_mb(m), engine.major)})
+        if i.replicas > 0:
+            out += host_baseline(db_replica, sysctl = lambda m: {"vm.nr_hugepages": huge_pages(m, i, workload, engine.settings(m), engine.segment_mb(m), engine.major)})
     return out
 
 orioledb = struct(

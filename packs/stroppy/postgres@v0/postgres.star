@@ -6,6 +6,7 @@ load("@test", "input", "rule", "pick")
 load("@stand", "role", "disk", "service", "host", "link")
 load("stroppy/std@v0/machines.star", "machines")
 load("stroppy/std@v0/haproxy.star", "IDLE_TIMEOUT_S")
+load("stroppy/std@v0/host.star", "NOFILE", host_baseline = "baseline")
 
 versions = ["15", "16", "17", "18"]
 exporter_image = "quay.io/prometheuscommunity/postgres-exporter:v0.18.1"
@@ -45,9 +46,6 @@ pgbouncer_exporter_port = 9127
 haproxy_metrics_port = 8405
 haproxy_stats_port = 8406
 
-# The open files of a database container: connections, tables, WAL
-# segments and sockets of a cluster.
-nofile = 1048576
 # -- /dev/shm of a server container, in MB. A parallel query shares its hash
 # tables and tuple queues through it; Docker's 64 MB ended the power test of
 # four streams with "could not resize shared memory segment ... No space left
@@ -273,6 +271,11 @@ def conf_text(text_version, settings, extra):
 
 # huge_pages is how many 2 MB pages the shared memory of a server takes,
 # a tenth over for the rest of the segment.
+# db_limits are a database container's rlimits: auto tuning opens its file
+# limit, stock leaves Docker's.
+def db_limits(i):
+    return {"nofile": NOFILE} if i.tuning == "auto" else {}
+
 def huge_pages(m, i, workload, extra = {}, segment_mb = 0, major = None):
     if i.tuning != "auto":
         return 0
@@ -383,7 +386,7 @@ def pgbouncer_services(i, workload, where, host, port, after):
             pgbouncer_users: '"%s" "%s"\n' % (login.user, login.password),
         },
         ready = ["CMD-SHELL", "pg_isready -h 127.0.0.1 -p %d" % pgbouncer_port],
-        restart = "always", after = after, ulimits = {"nofile": nofile},
+        restart = "always", after = after, ulimits = {"nofile": NOFILE},
     )
     exporter = service(
         "pgbouncer-exporter", on = where, image = pgbouncer_exporter_image, ports = [pgbouncer_exporter_port],
@@ -624,7 +627,7 @@ def patroni_services(i, workload, disk_type, db, db_replica, etcd_service, etcd_
         "postgres", on = db.first(), image = image, ports = [pg_port, patroni_port],
         scrape = ":%d/metrics" % patroni_port,
         env = {"PGDATA": pg_data + "/pgdata"}, mounts = data_mounts(i, "data/pg"),
-        files = lambda m: files(m, True), ready = ready, restart = "always", after = [etcd_service],
+        files = lambda m: files(m, True), ready = ready, restart = "always", after = [etcd_service], ulimits = db_limits(i),
         shm_size_mb = shm_size, **start
     )
     out = [primary]
@@ -634,7 +637,7 @@ def patroni_services(i, workload, disk_type, db, db_replica, etcd_service, etcd_
             "replica", on = db_replica, image = image, ports = [pg_port, patroni_port],
         scrape = ":%d/metrics" % patroni_port,
             env = {"PGDATA": pg_data + "/pgdata"}, mounts = data_mounts(i, "data/pg"),
-            files = lambda m: files(m, False), ready = ready, restart = "always", after = [etcd_service],
+            files = lambda m: files(m, False), ready = ready, restart = "always", after = [etcd_service], ulimits = db_limits(i),
             shm_size_mb = shm_size, **start
         )
         out.append(replica)
@@ -678,7 +681,7 @@ def plain_services(i, workload, disk_type, db, db_replica, engine):
         "postgres", on = db.first(), image = engine.image, ports = [pg_port], env = engine.env,
         mounts = data_mounts(i, "data/pg"),
         files = lambda m: {pg_conf: conf(m), pg_hba: hba_conf(), pg_init: engine.init(m)},
-        cmd = server_args(), ready = ready(), restart = "always", ulimits = {"nofile": nofile},
+        cmd = server_args(), ready = ready(), restart = "always", ulimits = db_limits(i),
         shm_size_mb = shm_size, **start
     )
     out = [primary]
@@ -689,7 +692,7 @@ def plain_services(i, workload, disk_type, db, db_replica, engine):
             mounts = data_mounts(i, "data/pg"),
             files = lambda m: {pg_conf: conf(m), pg_hba: hba_conf()},
             cmd = lambda m: ["bash", "-c", replica_bootstrap(primary.on(db.first()).ip, m.name, server_args(), install)],
-            ready = ready(), restart = "always", after = [primary], ulimits = {"nofile": nofile},
+            ready = ready(), restart = "always", after = [primary], ulimits = db_limits(i),
             shm_size_mb = shm_size,
         )
         out.append(replica)
@@ -746,11 +749,12 @@ def stand(i, env, workload):
         out.append(proxy)
         out += proxy_services(i, workload, primary, replica, db, db_replica, proxy, IDLE_TIMEOUT_S, i.ha == "patroni", i.pgbouncer)
 
-    # Huge pages for the whole shared memory segment, asked of each
-    # database machine's kernel while auto tuning is on.
-    out.append(host.sysctl(lambda m: {"vm.nr_hugepages": huge_pages(m, i, workload, engine.settings(m), engine.segment_mb(m), engine.major)}, on = db))
-    if i.replicas > 0:
-        out.append(host.sysctl(lambda m: {"vm.nr_hugepages": huge_pages(m, i, workload, engine.settings(m), engine.segment_mb(m), engine.major)}, on = db_replica))
+    # Under auto tuning every database machine gets the host profile and
+    # huge pages for the whole shared memory segment.
+    if i.tuning == "auto":
+        out += host_baseline(db, sysctl = lambda m: {"vm.nr_hugepages": huge_pages(m, i, workload, engine.settings(m), engine.segment_mb(m), engine.major)})
+        if i.replicas > 0:
+            out += host_baseline(db_replica, sysctl = lambda m: {"vm.nr_hugepages": huge_pages(m, i, workload, engine.settings(m), engine.segment_mb(m), engine.major)})
     return out
 
 # -- The client entry --
@@ -814,7 +818,6 @@ postgres = struct(
     plain_services = plain_services,
     huge_pages = huge_pages,
     share = share,
-    nofile = nofile,
     proxy_services = proxy_services,
     proxy_members = proxy_members,
     haproxy_conf = haproxy_conf,

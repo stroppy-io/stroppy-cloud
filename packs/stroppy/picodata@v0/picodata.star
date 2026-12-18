@@ -9,6 +9,7 @@
 load("@stand", "disk", "host", "link", "role", "service")
 load("@test", "input", "refusal", "refuse", "rule", "seconds", "pick")
 load("stroppy/std@v0/machines.star", "machines")
+load("stroppy/std@v0/host.star", "NOFILE", host_baseline = "baseline")
 load("stroppy/std@v0/haproxy.star", "IDLE_TIMEOUT_S")
 load("stroppy/std@v0/runs.star", "has", "names_unique")
 
@@ -298,7 +299,8 @@ def _stand(i, env, workload):
                        cmd = ["run", "--config", _config], files = instance_files(i, inst, db, per_machine),
                        env = {"PICODATA_ADMIN_PASSWORD": _password, "PICODATA_PG_LISTEN": "0.0.0.0:%d" % (4327 + slot)},
                        mounts = {_data: "data/picodata" if per_machine == 1 else "data/picodata/%d" % (slot + 1)},
-                       scrape = ":%d/metrics" % (8081 + slot), ready = _ready, restart = "always")
+                       scrape = ":%d/metrics" % (8081 + slot), ready = _ready, restart = "always",
+                       ulimits = {"nofile": NOFILE} if i.tuning == "auto" else {})
         servers.append(pico)
     init = service("picodata_init", on = db.first(), image = image, entrypoint = ["/bin/sh"], cmd = ["-c", _init(i, total, motion, workload.vus)],
                    mounts = {_data: "data/picodata" if per_machine == 1 else "data/picodata/1"},
@@ -308,6 +310,8 @@ def _stand(i, env, workload):
     for slot in range(per_machine):
         items.append(host.dir(_host_dir if per_machine == 1 else "%s/%d" % (_host_dir, slot + 1), mode = "0750", owner = "1000:1000", on = db))
     items += servers + [init]
+    if i.tuning == "auto":
+        items += host_baseline(db)
     if machines_n > 1:
         for pico in servers:
             items.append(link(db, pico))
