@@ -177,7 +177,7 @@ pulled anonymously. Graphene's own default reaches gcr.io directly, which a
 YC cluster cannot count on (`dial tcp …:443: i/o timeout`, every pipeline
 push fails and runs wait in the queue). Refresh the copy with
 `crane copy gcr.io/distroless/static:nonroot docker.stroppy.io/stroppy-io/distroless-static:nonroot` and pin the new digest in
-`PipelinesConfig.BaseImage`.
+`pipelineBaseImage` (cmd/stroppy-cloud/application/config.go).
 
 ## Run telemetry
 

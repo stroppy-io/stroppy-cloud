@@ -169,7 +169,8 @@ type PackRunConfig struct {
 // container the tools run in, the method's version, the reference the index
 // is counted in, the noise, and the durations.
 type CalibrationConfig struct {
-	Image string `json:"image" schemapb:"default=docker.stroppy.io/stroppy-io/calib:1@sha256:854854a4c1fc0a865b8cc800721bc0a252cd5b643fcc17db1e73a8cfd24b2582"`
+	// Image is the tools' container; empty = calibImage.
+	Image string `json:"image,omitempty"`
 	// Version names the method: a change of image or durations is a new one.
 	Version string `json:"version" schemapb:"default=1"`
 	// ReferenceVCPU is what one vCPU of the reference platform (Yandex
@@ -208,10 +209,9 @@ type PipelinesConfig struct {
 	Dir string `json:"dir" schemapb:"default=/opt/stroppy/pipelines"`
 	// Interval re-checks every namespace (failures, restarts).
 	Interval time.Duration `json:"interval" schemapb:"default=10m"`
-	// BaseImage is what a pipeline image is built on: our registry's copy
-	// of gcr.io/distroless/static:nonroot, since the cluster cannot count on
-	// reaching gcr.io. Empty = Graphene's default, straight from gcr.io.
-	BaseImage string `json:"base_image" schemapb:"default=docker.stroppy.io/stroppy-io/distroless-static:nonroot@sha256:d62067879de890a1def9da0e7766b7d20810a5e5555cef8506b752437d7a3e88"`
+	// BaseImage is what a pipeline image is built on; empty =
+	// pipelineBaseImage.
+	BaseImage string `json:"base_image,omitempty"`
 	// PushTimeout bounds one `push` subprocess.
 	PushTimeout time.Duration `json:"push_timeout" schemapb:"default=10m"`
 	// Runner replaces the subprocess runner (tests); never configured.
@@ -252,6 +252,19 @@ func envOptions() []env.Option {
 	return opts
 }
 
+// The hosted images the server names itself, pinned by digest: the
+// docker.stroppy.io group resolves a tag it does not host through the
+// public proxies (deployments/README.md, Image registries).
+const (
+	// calibImage is deployments/calib (make calib-image).
+	calibImage = "docker.stroppy.io/stroppy-io/calib:1" +
+		"@sha256:854854a4c1fc0a865b8cc800721bc0a252cd5b643fcc17db1e73a8cfd24b2582"
+	// pipelineBaseImage is our copy of gcr.io/distroless/static:nonroot:
+	// the cluster cannot count on reaching gcr.io.
+	pipelineBaseImage = "docker.stroppy.io/stroppy-io/distroless-static:nonroot" +
+		"@sha256:d62067879de890a1def9da0e7766b7d20810a5e5555cef8506b752437d7a3e88"
+)
+
 func loadConfig(environment xconf.Source) (*Config, error) {
 	schema, err := sp.ReflectType[Config](sp.ID("stroppy", "server.config", sp.Ver(1, 0, 0)))
 	if err != nil {
@@ -273,6 +286,14 @@ func loadConfig(environment xconf.Source) (*Config, error) {
 	// memory profiles exactly.
 	if len(cfg.Infra.Packs.Run.Lineup.Classes) == 0 && len(cfg.Infra.Packs.Run.Lineup.Memories) == 0 {
 		cfg.Infra.Packs.Run.Lineup = spec.DefaultLineup()
+	}
+
+	if cfg.Infra.Packs.Run.Calibration.Image == "" {
+		cfg.Infra.Packs.Run.Calibration.Image = calibImage
+	}
+
+	if cfg.Infra.Pipelines.BaseImage == "" {
+		cfg.Infra.Pipelines.BaseImage = pipelineBaseImage
 	}
 
 	if cfg.Infra.Packs.Run.Calibration.Seconds == (spec.CalibSeconds{}) {

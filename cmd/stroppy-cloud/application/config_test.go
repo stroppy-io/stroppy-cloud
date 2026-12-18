@@ -38,6 +38,7 @@ func TestConfigDefaults(t *testing.T) {
 	require.Equal(t, "starttls", cfg.Mail.TLS)
 	require.Equal(t, 10*time.Minute, cfg.Infra.Pipelines.Interval)
 	require.Equal(t, "docker.stroppy.io/stroppy-io/distroless-static:nonroot@sha256:d62067879de890a1def9da0e7766b7d20810a5e5555cef8506b752437d7a3e88", cfg.Infra.Pipelines.BaseImage)
+	require.Equal(t, calibImage, cfg.Infra.Packs.Run.Calibration.Image)
 	require.True(t, cfg.Migrate)
 	require.True(t, cfg.Trace.Enabled)
 	require.False(t, cfg.Dev.Enabled())
