@@ -28,11 +28,13 @@ func nodeCollectors() []string {
 	}
 }
 
-// nodeExporterCmd reads the host through its root mounted at /host.
+// nodeExporterCmd reads the host through its root mounted at /host and
+// answers on loopback only: the executor scrapes it there, and a machine
+// with a public address must not hand its host's details to anyone.
 func nodeExporterCmd() []string {
 	base := []string{
 		"--path.rootfs=/host", "--path.procfs=/host/proc", "--path.sysfs=/host/sys",
-		"--path.udev.data=/host/run/udev/data", fmt.Sprintf("--web.listen-address=:%d", spec.NodeExporterPort),
+		"--path.udev.data=/host/run/udev/data", fmt.Sprintf("--web.listen-address=127.0.0.1:%d", spec.NodeExporterPort),
 		"--collector.cpu.info",
 	}
 	collectors := nodeCollectors()

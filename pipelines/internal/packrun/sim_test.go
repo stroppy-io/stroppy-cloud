@@ -576,6 +576,7 @@ func TestSimulatedPackRun(t *testing.T) {
 					require.Equal(t, spec.NodeExporterImage, declared.Config.Image)
 					require.Equal(t, "http://127.0.0.1:9100/metrics", declared.Scrape)
 					require.Contains(t, declared.Config.Cmd, "--path.rootfs=/host")
+					require.Contains(t, declared.Config.Cmd, "--web.listen-address=127.0.0.1:9100", "loopback only")
 					require.Equal(t, "host", string(declared.Host.NetworkMode))
 					require.Len(t, declared.Host.Mounts, 1)
 					require.Equal(t, "/", declared.Host.Mounts[0].Source)
