@@ -138,7 +138,7 @@ func simInput(digest, pkgVersion string) spec.PackRun {
 		Machines:      spec.MachineDefaults{Image: "ubuntu-2404-lts", DiskType: "network-ssd", Zone: "ru-central1-d"},
 		Lineup:        spec.DefaultLineup(),
 		Calibration: spec.Calibration{
-			Image: "docker.stroppy.io/stroppy-io/calib:1", Version: "1", ReferenceVCPU: referenceVCPU, StealThreshold: noisySteal, IntervalMS: 5_000,
+			Image: "registry.stroppy.io/stroppy-io/calib:1", Version: "1", ReferenceVCPU: referenceVCPU, StealThreshold: noisySteal, IntervalMS: 5_000,
 			Seconds: spec.CalibSeconds{CPU: 5, Memory: 5, DiskRand: 10, DiskSeq: 5},
 		},
 		MetricsURL: "https://vm.test",

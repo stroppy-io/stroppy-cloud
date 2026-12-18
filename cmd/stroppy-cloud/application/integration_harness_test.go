@@ -174,7 +174,7 @@ func e2eServerOn(t *testing.T, opts e2eOptions, database *postgres.Client) *e2e 
 				Image: "ubuntu-2404-lts", DiskType: "network-ssd", Zone: "ru-central1-d",
 			},
 			Lineup:      spec.DefaultLineup(),
-			Calibration: CalibrationConfig{Image: "docker.stroppy.io/stroppy-io/calib:1", Version: "1", IntervalMS: 30_000, Seconds: spec.CalibSeconds{CPU: 5, Memory: 5, DiskRand: 10, DiskSeq: 5}},
+			Calibration: CalibrationConfig{Image: "registry.stroppy.io/stroppy-io/calib:1", Version: "1", IntervalMS: 30_000, Seconds: spec.CalibSeconds{CPU: 5, Memory: 5, DiskRand: 10, DiskSeq: 5}},
 		},
 		WorkerCommand: []string{os.Args[0], integrationPackWorker},
 	}

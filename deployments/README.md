@@ -144,25 +144,25 @@ To change the published port, update both `STROPPY_LOCAL_PORT` and
 
 ## Image registries
 
-Two registries live on the same host (51.250.43.123) and are easy to confuse:
+Three registries live on the same host (51.250.43.123) and are easy to confuse:
 
 | Host | What | Serves |
 |---|---|---|
 | `graphene.stroppy.io:443/v2` | Graphene's own registry (door `/v2` proxy → internal `registry:2` on S3), basic auth | pipeline images the server pushes per tenant namespace (`t-<slug>/stroppy-pack-run:…`). Not a proxy for public registries. |
-| `docker.stroppy.io` | Nexus 3 (community), anonymous pull | proxy group for Docker Hub, GHCR and Quay, plus hosted `stroppy-io/*` images (stroppy, patroni, pg-noop, `calib` from `deployments/calib`, `minio` from `deployments/minio`: MinIO publishes no community images since October 2025, `make minio-image` builds the release tag from source; `impala-hms` from `deployments/impala-hms`: Impala's quickstart Hive metastore with the S3A jars it does not ship, `make impala-hms-image`). |
+| `registry.stroppy.io` | Nexus 3 hosted repository on its own connector, anonymous pull, push as `stroppy-push` | our `stroppy-io/*` images only (stroppy, patroni, pg-noop, s3r, the MPP engines, `calib` from `deployments/calib`, `node-exporter` and `distroless-static` copies, `minio` from `deployments/minio`: MinIO publishes no community images since October 2025, `make minio-image` builds the release tag from source; `impala-hms` from `deployments/impala-hms`: Impala's quickstart Hive metastore with the S3A jars it does not ship, `make impala-hms-image`). |
+| `docker.stroppy.io` | Nexus 3 group, anonymous pull | the hosted repository first, then Docker Hub, GHCR and Quay proxies under one namespace. |
 
-The group lists the hosted repository first, so a hosted name and tag
-always wins; a name or tag the hosted repository lacks falls through to
-the proxies, and `quay.io/stroppy-io` is open to anyone. Every
-`docker.stroppy.io/stroppy-io/*` reference of the server and the packages
-is therefore pinned by digest (`name:tag@sha256:…`): the platform's node
-exporter (`spec.NodeExporterImage`), calibration, the pipeline base image,
-Patroni, MinIO, S3R and the MPP engines. A run pulls every public image as
-its package names it: the group is not put in front of them, because it
-serves Docker Hub, GHCR and Quay under one namespace and cannot tell
-`quay.io/x/y` from `docker.io/x/y`. After pushing a new hosted tag, read
-its digest (`crane digest docker.stroppy.io/stroppy-io/<name>:<tag>`) and
-pin it in the reference.
+The server and the packages name our images on `registry.stroppy.io`,
+never through the group: a name or tag the hosted repository lacks would
+fall through the group to the proxies, and `quay.io/stroppy-io` is open to
+anyone. Every reference is also pinned by digest (`name:tag@sha256:…`): the
+platform's node exporter (`spec.NodeExporterImage`), calibration, the
+pipeline base image, Patroni, pg-noop, MinIO, S3R and the MPP engines.
+After pushing a new tag, read its digest
+(`crane digest registry.stroppy.io/stroppy-io/<name>:<tag>`) and pin it in
+the reference. A run pulls every public image as its package names it: the
+group is not put in front of them, because it cannot tell `quay.io/x/y`
+from `docker.io/x/y`.
 
 The node exporter is hosted rather than pulled from Quay because YC
 machines could not reach Quay's CDN (`cdn01.quay.io … i/o timeout`), and
@@ -171,12 +171,12 @@ deploy phase never finished.
 
 The server also builds each pipeline image itself, over a base image it
 pulls from the cluster: `STROPPY_INFRA_PIPELINES_BASE_IMAGE`, by default
-`docker.stroppy.io/stroppy-io/distroless-static:nonroot` pinned by digest — a copy of
+`registry.stroppy.io/stroppy-io/distroless-static:nonroot` pinned by digest — a copy of
 `gcr.io/distroless/static:nonroot` in the hosted `stroppy-io` repository,
 pulled anonymously. Graphene's own default reaches gcr.io directly, which a
 YC cluster cannot count on (`dial tcp …:443: i/o timeout`, every pipeline
 push fails and runs wait in the queue). Refresh the copy with
-`crane copy gcr.io/distroless/static:nonroot docker.stroppy.io/stroppy-io/distroless-static:nonroot` and pin the new digest in
+`crane copy gcr.io/distroless/static:nonroot registry.stroppy.io/stroppy-io/distroless-static:nonroot` and pin the new digest in
 `pipelineBaseImage` (cmd/stroppy-cloud/application/config.go).
 
 ## Run telemetry

@@ -17,7 +17,7 @@ import (
 )
 
 func TestLocalMPPImageConsumesWorkspaceIdentity(t *testing.T) {
-	const image = "docker.stroppy.io/stroppy-io/greenplum:7.1.0"
+	const image = "registry.stroppy.io/stroppy-io/greenplum:7.1.0"
 	cli, err := client.NewClientWithOpts(client.FromEnv, client.WithAPIVersionNegotiation())
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = cli.Close() })

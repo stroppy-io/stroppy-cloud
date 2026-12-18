@@ -5,7 +5,7 @@ load("bootstrap.star", "cluster_script", "init_script")
 load("stroppy/std@v0/machines.star", "machines")
 load("stroppy/postgres@v0/postgres.star", "pg_metrics")
 
-_registry = "docker.stroppy.io/stroppy-io/"
+_registry = "registry.stroppy.io/stroppy-io/"
 _data = "/data/mpp"
 _conf = "/etc/stroppy/"
 _port_base = 6000

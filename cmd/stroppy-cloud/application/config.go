@@ -252,16 +252,15 @@ func envOptions() []env.Option {
 	return opts
 }
 
-// The hosted images the server names itself, pinned by digest: the
-// docker.stroppy.io group resolves a tag it does not host through the
-// public proxies (deployments/README.md, Image registries).
+// The hosted images the server names itself, on the hosted repository and
+// pinned by digest (deployments/README.md, Image registries).
 const (
 	// calibImage is deployments/calib (make calib-image).
-	calibImage = "docker.stroppy.io/stroppy-io/calib:1" +
+	calibImage = "registry.stroppy.io/stroppy-io/calib:1" +
 		"@sha256:854854a4c1fc0a865b8cc800721bc0a252cd5b643fcc17db1e73a8cfd24b2582"
 	// pipelineBaseImage is our copy of gcr.io/distroless/static:nonroot:
 	// the cluster cannot count on reaching gcr.io.
-	pipelineBaseImage = "docker.stroppy.io/stroppy-io/distroless-static:nonroot" +
+	pipelineBaseImage = "registry.stroppy.io/stroppy-io/distroless-static:nonroot" +
 		"@sha256:d62067879de890a1def9da0e7766b7d20810a5e5555cef8506b752437d7a3e88"
 )
 

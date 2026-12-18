@@ -1,8 +1,8 @@
 pack(
     name = "stroppy/opengpdb",
-    version = "0.1.14",
+    version = "0.1.15",
     abi = 1,
     description = "OpenGPDB 6: one coordinator and primary segments, without mirrors.",
-    deps = {"stroppy/mpp@v0": "0.1.14"},
+    deps = {"stroppy/mpp@v0": "0.1.15"},
     exports = ["opengpdb.star"],
 )

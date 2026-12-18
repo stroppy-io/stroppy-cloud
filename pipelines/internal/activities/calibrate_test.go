@@ -51,9 +51,9 @@ func TestParseGbps(t *testing.T) {
 func TestCalibJob(t *testing.T) {
 	t.Parallel()
 
-	job := CalibJob("docker.stroppy.io/stroppy-io/calib:1", "", Seconds{CPU: 5, Memory: 5, DiskRand: 10, DiskSeq: 5})
+	job := CalibJob("registry.stroppy.io/stroppy-io/calib:1", "", Seconds{CPU: 5, Memory: 5, DiskRand: 10, DiskSeq: 5})
 	require.Equal(t, "stroppy-calib", job.Name)
-	require.Equal(t, "docker.stroppy.io/stroppy-io/calib:1", job.Config.Image)
+	require.Equal(t, "registry.stroppy.io/stroppy-io/calib:1", job.Config.Image)
 	require.ElementsMatch(t, []string{
 		"CALIB_PATH=/var/tmp/stroppy-calib", "CALIB_CPU=5", "CALIB_MEMORY=5", "CALIB_DISK_RAND=10", "CALIB_DISK_SEQ=5",
 	}, job.Config.Env)

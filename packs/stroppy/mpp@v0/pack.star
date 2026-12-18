@@ -1,8 +1,8 @@
 pack(
     name = "stroppy/mpp",
-    version = "0.1.14",
+    version = "0.1.15",
     abi = 1,
-    deps = {"stroppy/std@v0": "0.12.12", "stroppy/postgres@v0": "0.7.16"},
+    deps = {"stroppy/std@v0": "0.12.12", "stroppy/postgres@v0": "0.7.17"},
     description = "Shared Greenplum-family topology, tuning and bootstrap configuration for mpp-builds images.",
     locales = "locales",
     exports = ["mpp.star"],

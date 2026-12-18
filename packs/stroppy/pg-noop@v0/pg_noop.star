@@ -7,7 +7,7 @@ load("@test", "input", "measure", "refusal", "refuse")
 load("stroppy/std@v0/workload.star", "benchmark", "qps", "tps", "validation_steps", "sql_sections", "inject_inputs", "inject_parameters")
 load("stroppy/std@v0/machines.star", "machines")
 
-images = {"0.2.0": "docker.stroppy.io/stroppy-io/pg-noop@sha256:ac8e348c2f95d9d11aef56cb010717474b92a1fefe4010c5e3e78f23ab5a6598", "0.1.2": "docker.stroppy.io/stroppy-io/pg-noop@sha256:c35aea48379fcefadb8f06cab4e6023257f28c23f3f27855680f97e468df4f3d"}
+images = {"0.2.0": "registry.stroppy.io/stroppy-io/pg-noop@sha256:ac8e348c2f95d9d11aef56cb010717474b92a1fefe4010c5e3e78f23ab5a6598", "0.1.2": "registry.stroppy.io/stroppy-io/pg-noop@sha256:c35aea48379fcefadb8f06cab4e6023257f28c23f3f27855680f97e468df4f3d"}
 # The scripts the old catalog gave the pg protocol; a workload refuses the others.
 scripts = ["tpcc/tx", "tpcc/procs", "tpcb/tx", "tpcb/procs", "tpch/tx", "tpcds", "simple", "execute_sql", "baseline", "banking", "banking/inject"]
 

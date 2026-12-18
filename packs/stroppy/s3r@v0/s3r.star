@@ -3,9 +3,8 @@ load("stroppy/s3@v0/s3.star", "ACCESS_KEY", "NODES", "PORT", "SECRET_KEY", "driv
 
 VERSION = "2.3.0"
 # A copy of docker-picodata.binary.picodata.io/s3r in our registry, pinned
-# by digest: docker.stroppy.io resolves a name it does not host through
-# Docker Hub, GHCR and Quay proxies.
-IMAGE = "docker.stroppy.io/stroppy-io/s3r:" + VERSION + "@sha256:c3b1280a14775e1355936b37763879761d1d173422d4ab120a32e539af907619"
+# by digest (deployments/README.md, Image registries).
+IMAGE = "registry.stroppy.io/stroppy-io/s3r:" + VERSION + "@sha256:c3b1280a14775e1355936b37763879761d1d173422d4ab120a32e539af907619"
 _config = "/etc/picodata/picodata.yml"
 _init = "/etc/picodata/init.sql"
 _instance = "/var/lib/picodata"

@@ -192,7 +192,7 @@ Three facts of the language a stand of several machines needs:
 
 Every machine of a run reports its host whatever the package declares:
 the platform starts `node_exporter` v1.12.1 on each one
-(Prometheus' v1.12.1 image copied to `docker.stroppy.io/stroppy-io/node-exporter`
+(Prometheus' v1.12.1 image copied to `registry.stroppy.io/stroppy-io/node-exporter`
 and pinned by digest, port 9100 on loopback only, the host's root mounted
 read-only at `/host`, every collector that works on a stand turned on —
 `pipelines/internal/packrun/hostexporter.go`) and the machine's executor
@@ -781,7 +781,7 @@ interpreter agree.
 **Calibration** (design §10.2, `infra.packs.run.calibration`): on every
 machine, after provisioning and before the services, beside the image
 pulls — the run is longer only when measuring takes more than pulling.
-A container (`image`, `docker.stroppy.io/stroppy-io/calib:1` pinned by digest, built and
+A container (`image`, `registry.stroppy.io/stroppy-io/calib:1` pinned by digest, built and
 pushed to `registry.stroppy.io` with `make calib-image`; the default command
 runs `deployments/calib/calib.sh`, and link probes override it with iperf3)
 runs sysbench cpu on one thread and all threads, sysbench memory, fio
@@ -1149,7 +1149,7 @@ Five packages compare S3-compatible storages under TPC-DS on Iceberg.
   step is skipped when its state is on disk, so a restarted container
   rejoins the same cluster.
 - `stroppy/s3r` runs Picodata S3R 2.3.0 from our copy of the vendor's image
-  (`docker.stroppy.io/stroppy-io/s3r`): the four nodes are the four
+  (`registry.stroppy.io/stroppy-io/s3r`): the four nodes are the four
   instances of one replicaset (`replication_factor: 4`, every instance a
   voter and its own failure domain), each disk a failure subdomain `hba=dN`
   under its node, objects erasure-coded 2+2 over the sixteen disks. The

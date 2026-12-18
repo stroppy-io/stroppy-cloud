@@ -608,9 +608,8 @@ def patroni_init_sh(i):
             + (i.init_sql.strip() + "\n" if i.init_sql else "")
             + "STROPPY_SQL\n")
 
-# Our Patroni 4.1.5 images by PostgreSQL major, pinned by digest:
-# docker.stroppy.io resolves a name it does not host through Docker Hub,
-# GHCR and Quay proxies.
+# Our Patroni 4.1.5 images by PostgreSQL major, pinned by digest
+# (deployments/README.md, Image registries).
 _patroni = {
     "15": "sha256:b11559fa1e03dea5ed9dba5941727ff99c939a2cc2018569efe0b972d0af0c6b",
     "16": "sha256:2d2a50ab1b2d5027f874aee5b1549f5410096546bb165b1b3d7f60e3399637ba",
@@ -619,7 +618,7 @@ _patroni = {
 }
 
 def patroni_services(i, workload, disk_type, db, db_replica, etcd_service, etcd_role, idle_timeout_s):
-    image = "docker.stroppy.io/stroppy-io/patroni:pg" + i.version + "-4.1.5@" + _patroni[i.version]
+    image = "registry.stroppy.io/stroppy-io/patroni:pg" + i.version + "-4.1.5@" + _patroni[i.version]
     ready = ["CMD-SHELL", "curl --fail --silent http://127.0.0.1:%d/health >/dev/null && psql -h 127.0.0.1 -U %s -d %s -c 'SELECT 1'" % (
         patroni_port, login.user, login.database)]
 

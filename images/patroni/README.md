@@ -13,8 +13,8 @@ docker build --build-arg PG_MAJOR=17 -t registry.stroppy.io/stroppy-io/patroni:p
 docker push registry.stroppy.io/stroppy-io/patroni:pg17-4.1.5
 ```
 
-Use existing registry credentials. The run pulls through the anonymous Nexus
-group at `docker.stroppy.io/stroppy-io/patroni:pg17-4.1.5`.
+Use existing registry credentials. The run pulls it anonymously from the hosted
+repository at `registry.stroppy.io/stroppy-io/patroni:pg17-4.1.5`.
 Published digests and runtime versions are recorded in
 [patroni-images.json](../../pipelines/live/tests/platform/images/patroni-images.json).
 Rebuilding a base major tag can select a newer PostgreSQL patch release;

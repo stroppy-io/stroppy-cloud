@@ -41,7 +41,7 @@ func AgentName(runID, machine string) string {
 // pinned by digest: YC machines hung pulling from Quay's CDN, and the
 // public mirror group cannot tell Quay's namespace from Docker Hub's.
 const (
-	NodeExporterImage = "docker.stroppy.io/stroppy-io/node-exporter:v1.12.1" +
+	NodeExporterImage = "registry.stroppy.io/stroppy-io/node-exporter:v1.12.1" +
 		"@sha256:da83fae85603c4e47e6c68369a7d746e2dda683dc35ea2e234b4f171e0d92798"
 	NodeExporterKey  = "node-exporter"
 	NodeExporterPort = 9100
