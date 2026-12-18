@@ -402,14 +402,27 @@ def peak_vus(i):
         peak = _max(peak, run.get("vus", 0))
     return peak
 
-def check_thresholds(ctx, run, p99_ms, iterations, failed):
-    """The run's pass/fail bounds over its report: p99 latency and the share
-    of failed iterations."""
+def error_rate(data):
+    """The failed share of a report's work: of the iterations, or of the
+    queries a query workload runs outside iterations (TPC-H, TPC-DS) —
+    the larger of the two that stroppy counted; None when it counted none."""
+    metrics, e = data["metrics"], data["errors"]
+    rate = None
+    for total, failed in [("iterations_total", "failed_iterations"), ("run_query_operations_total", "failed_queries")]:
+        count = metrics.get(total, {}).get("total", 0)
+        if count > 0:
+            share = e.get(failed, 0) / count
+            rate = share if rate == None else _max(rate, share)
+    return rate
+
+def check_thresholds(ctx, run, p99_ms, data):
+    """The run's pass/fail bounds over its report: p99 latency and the
+    failed share of its work."""
     limits = run["thresholds"]
     if limits["p99_ms"] != None and p99_ms != None and p99_ms > limits["p99_ms"]:
         ctx.fail(threshold_exceeded, run = run["name"], threshold = "p99_ms", value = str(p99_ms), limit = str(limits["p99_ms"]))
-    if limits["error_rate"] != None and iterations > 0:
-        rate = failed / iterations
+    rate = error_rate(data)
+    if limits["error_rate"] != None and rate != None:
         if rate > limits["error_rate"]:
             ctx.fail(threshold_exceeded, run = run["name"], threshold = "error_rate", value = str(rate),
                      limit = str(limits["error_rate"]))
@@ -432,6 +445,7 @@ runs = struct(
     peak_vus = peak_vus,
     pool_size = pool_size,
     check_thresholds = check_thresholds,
+    error_rate = error_rate,
     CONFIG_FILE = CONFIG_FILE,
     CA_FILE = CA_FILE,
     SHARED_ITERATIONS = SHARED_ITERATIONS,

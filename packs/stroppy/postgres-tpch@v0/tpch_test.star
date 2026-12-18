@@ -1,5 +1,7 @@
 load("@testing", "t")
 load("stroppy/picodata@v0/picodata.star", "motion_rows_too_many")
+load("stroppy/std@v0/runs.star", "runs")
+load("stroppy/std@v0/workload.star", "runner_failed")
 load("tpch.star", "tpch", "tpch_picodata", "tpch_greenplum", "tpch_full", "tpch_power", "tpch_throughput", "power_seconds", "throughput_seconds", "qphh", "min_streams", "streams_too_few", "ineligible_scale")
 
 def test_the_tpc_h_minimum_streams():
@@ -91,3 +93,23 @@ def test_the_full_benchmark_reads_its_tests_seconds_without_the_query_rows():
     t.eq(values.get(throughput_seconds), 60)
     t.eq(values.get(qphh), 12.5)
 
+
+# A query workload fails queries, not iterations: the error-rate bound reads
+# the failed share of whichever stroppy counted, so a TPC-H power pass with
+# a tenth of its queries failed exceeds a five-percent bound.
+def test_the_error_rate_counts_failed_queries():
+    report = json.encode({"schema": 4, "kind": "run", "id": "x", "workload": "tpch/tx", "status": "completed_with_errors",
+                          "measurement_seconds": 30,
+                          "metrics": {"run_query_operations_total": {"total": 220}},
+                          "errors": {"failed_queries": 22}})
+    ctx = t.fake_ctx(files = {"/ws/out/report.json": report}, inputs = {"scale_factor": 1.0, "runs": [
+        {"name": "power", "thresholds": {"error_rate": 0.05}}]})
+    t.failed(tpch_power, ctx, runs.threshold_exceeded)
+
+# A report stroppy wrote for a failed or canceled run is no result, even if
+# the container's exit did not say so.
+def test_a_failed_report_fails_the_run():
+    report = json.encode({"schema": 4, "kind": "run", "id": "x", "workload": "tpch/tx", "status": "failed",
+                          "measurement_seconds": 30, "metrics": {}, "errors": {}})
+    ctx = t.fake_ctx(files = {"/ws/out/report.json": report}, inputs = {"scale_factor": 1.0})
+    t.failed(tpch_power, ctx, runner_failed)

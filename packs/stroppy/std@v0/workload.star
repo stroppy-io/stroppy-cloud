@@ -379,13 +379,13 @@ def _collect(ctx, result, runner, script, score, options, run):
     if options.extra != None:
         values.update(options.extra.values(data))
     ctx.record(values)
-    if not result.ok:
+    # stroppy writes a report for a failed or canceled run too, and exits
+    # nonzero; the report's status says it when the exit does not.
+    if not result.ok or data.get("status") not in ["completed", "completed_with_errors"]:
         ctx.fail(runner_failed, cause = result)
     if options.after_run != None:
         options.after_run(ctx, data)
-    metrics, e = data["metrics"], data["errors"]
-    runs.check_thresholds(ctx, run, values.get(latencies[2][0]),
-                          metrics.get("iterations_total", {}).get("total", 0), e.get("failed_iterations", 0))
+    runs.check_thresholds(ctx, run, values.get(latencies[2][0]), data)
 
 # benchmark is a test of stroppy runs of one script on an engine's stand:
 # the runs of `runs`, one after another, each a window named after it.
