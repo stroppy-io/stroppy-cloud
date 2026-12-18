@@ -1,7 +1,7 @@
 load("@testing", "t")
-load("tpcc.star", "tpcc", "tpcc_mariadb", "tpcc_mysql", "tpcc_orioledb", "tpcc_picodata", "disk_too_small", "consistency_failed")
+load("tpcc.star", "tpcc", "tpcc_cockroach", "tpcc_mariadb", "tpcc_mysql", "tpcc_orioledb", "tpcc_picodata", "disk_too_small", "consistency_failed")
 load("stroppy/std@v0/machines.star", "buffer_too_large")
-load("stroppy/std@v0/workload.star", "delivery", report_file = "report")
+load("stroppy/std@v0/workload.star", "delivery", "tuning", report_file = "report")
 load("stroppy/picodata@v0/picodata.star", "memtx_too_small", "tier_needs_machines")
 load("stroppy/postgres@v0/postgres.star", "postgres")
 
@@ -102,7 +102,7 @@ def test_strict_terminal_model():
     for flag in ["--terminal-model=strict", "--tx-isolation=serializable", "--warehouse-start=3", "--pacing=true",
                  "--delivery-results=/out/tpcc-delivery.jsonl", "--scale-factor=2"]:
         t.eq(flag in args, True)
-    t.eq([str(c["file"]) for c in t.calls(ctx, "save")], [str(report_file), str(delivery)])
+    t.eq([str(c["file"]) for c in t.calls(ctx, "save")], [str(tuning), str(report_file), str(delivery)])
 
 # The stress model writes no deliveries: no flag, no file.
 def test_stress_passes_no_delivery_file():
@@ -166,3 +166,33 @@ def test_a_fixed_buffer_must_fit_the_machine():
         (tpcc_picodata, {"tuning": "stock", "memtx_memory_mb": 65536}),
     ]:
         t.refused(test, t.bind(test, inputs = too_big), buffer_too_large)
+
+# The run keeps its engine's tuning as the servers took it: every config
+# file of the stand's services, once, under its service and path, for the
+# overview's tuning section.
+def test_the_run_saves_the_engines_tuning():
+    report = json.encode({"schema": 4, "kind": "run", "id": "x", "workload": "tpcc/tx", "status": "completed",
+                          "measurement_seconds": 30, "metrics": {}, "errors": {}})
+    ctx = t.fake_ctx(files = {"/ws/out/report.json": report}, inputs = {"warehouses": 1, "replicas": 1})
+    t.run(tpcc, ctx)
+    saved = [c for c in t.calls(ctx, "save") if str(c["file"]) == str(tuning)]
+    t.eq(len(saved), 1)
+    text = saved[0]["content"]["text"]
+    t.eq("# postgres: /etc/stroppy/postgresql.conf\n" in text, True)
+    t.eq("shared_buffers" in text, True)
+    # The replica took the primary's very file: it is shown once.
+    t.eq(text.count("/etc/stroppy/postgresql.conf\n"), 1)
+    # An exporter's queries are no tuning.
+    t.eq("# exporter:" in text, False)
+
+# CockroachDB keeps its tuning in its start flags and its cluster settings:
+# the flags come from the engine, the settings file from its init job.
+def test_cockroachs_tuning_is_its_flags_and_settings():
+    report = json.encode({"schema": 4, "kind": "run", "id": "x", "workload": "tpcc/tx", "status": "completed",
+                          "measurement_seconds": 30, "metrics": {}, "errors": {}})
+    ctx = t.fake_ctx(files = {"/ws/out/report.json": report}, inputs = {"warehouses": 1})
+    t.run(tpcc_cockroach, ctx)
+    text = [c for c in t.calls(ctx, "save") if str(c["file"]) == str(tuning)][0]["content"]["text"]
+    t.eq("# cockroach start\n" in text, True)
+    t.eq("--cache=" in text, True)
+    t.eq("# cockroach_init: /etc/stroppy/settings.sql\n" in text, True)

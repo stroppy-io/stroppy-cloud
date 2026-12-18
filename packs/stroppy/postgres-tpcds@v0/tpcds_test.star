@@ -1,6 +1,7 @@
 load("@testing", "t")
 load("stroppy/picodata@v0/picodata.star", "script_needs_26")
 load("tpcds.star", "tpcds_picodata", "tpcds", "tpcds_benchmark", "tpcds_benchmark_orioledb", "benchmark_streams_shape")
+load("stroppy/std@v0/workload.star", report_file = "report")
 
 def test_the_benchmark_opens_one_session_per_stream():
     t.eq(len(t.stand(tpcds_benchmark, inputs = {"scale_factor": 1.0}).runner.all()), 1)
@@ -63,7 +64,7 @@ def test_the_report_is_read_without_its_series_and_saved_whole():
         "metrics.*.series",
         "workload_reports.*.data.runs.*.*.streams.*.queries.*.rows",
     ])
-    saves = t.calls(ctx, "save")
+    saves = [c for c in t.calls(ctx, "save") if str(c["file"]) == str(report_file)]
     t.eq([(c["path"], c.get("content")) for c in saves], [("/ws/out/report.json", None)])
 
 # Picodata 25.3 cannot run it with stroppy 6.7.1; 26.1 can.

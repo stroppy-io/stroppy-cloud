@@ -207,8 +207,15 @@ cockroach_metrics = [
     pick("crdb_cpu", name = "sys_cpu_combined_percent_normalized"),
 ]
 
+# The node's tuning lives in its start flags: the first node's, one per line.
+def _tuning(i, st):
+    nodes = st.db
+    flags = _command(nodes.first(), [nodes.first()] * nodes.count, i.tuning == "auto", i)
+    return {"cockroach start": "\n".join([f for f in flags if f.startswith("--") and not f.startswith("--join=")])}
+
 cockroach = struct(
     metrics = cockroach_metrics,
+    tuning = _tuning,
     versions = _images.keys(),
     scripts = ["tpcc/tx", "tpcc/procs", "tpcb/tx", "tpcb/procs", "tpch/tx", "simple", "execute_sql", "baseline"],
     inputs = _inputs,

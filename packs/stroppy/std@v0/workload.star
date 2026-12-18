@@ -3,7 +3,7 @@
 load("@test", "test", "input", "step", "measure", "file", "failure", "rank", "hw_class", "minutes", "seconds", "at", "rule", "pick", "refusal", "refuse")
 load("@stand", "role", "link")
 load("@source", "cel", "metric")
-load("@ui", "pages", "section", "grid", "stat", "sparkline", "chart")
+load("@ui", "pages", "section", "grid", "stat", "sparkline", "chart", "code")
 load("pages.star", "cols")
 load("stroppy.star", "stroppy", "OUT", "REPORT")
 load("runs.star", "runs", "has")
@@ -129,6 +129,11 @@ latencies = [(latency("latency_p50_ms", 0.5), "p50", 0.5), (latency("latency_p95
 report = file("report", kind = "json", schema = STROPPY.report_schema)
 # The deferred deliveries a strict TPC-C run records, one JSON line each.
 delivery = file("delivery", kind = "text")
+# The engine's tuning as its servers took it (_tuning).
+tuning = file("tuning", kind = "json")
+
+# What a configuration file is called: the tuning section shows these.
+_CONFIG_SUFFIXES = (".conf", ".cnf", ".cfg", ".ini", ".toml", ".yml", ".yaml", ".properties", ".sql")
 runner_failed = failure("stroppy_failed")
 # A script stroppy cannot run on an engine yet: the engine names it in
 # `broken` with the stroppy issue that tracks it, and a launch is refused
@@ -278,7 +283,34 @@ def _baseline(ctx, i, st):
         ctx.fail(runs.baseline_failed, cause = result)
     ctx.save(runs.baseline_report, data)
 
+def _tuning(ctx, i, st, engine):
+    """Saves the configuration files of the stand's services and jobs as the
+    first machine of each got them — postgresql.conf, my.cnf, patroni.yml,
+    haproxy.cfg, settings.sql… — each under `# name: path`, a file the same
+    text on two of them once; then what the engine adds that lives in no
+    file (`engine.tuning(i, st)`: name -> text, its server's flags). A
+    metrics exporter's files are no tuning."""
+    blocks, seen = [], {}
+    for key in dir(st):
+        svc = getattr(st, key)
+        if type(svc) not in ("service", "job") or svc.count == 0 or svc.files == None or "exporter" in svc.image:
+            continue
+        files = svc.files(svc.first().machine) if type(svc.files) == "function" else svc.files
+        for path in sorted(files.keys()):
+            text = files[path]
+            if type(text) != "string" or not path.endswith(_CONFIG_SUFFIXES) or seen.get(path + "\n" + text):
+                continue
+            seen[path + "\n" + text] = True
+            blocks.append("# %s: %s\n%s" % (key, path, text.rstrip("\n")))
+    own = getattr(engine, "tuning", None)
+    if own != None:
+        extra = own(i, st)
+        for name in sorted(extra.keys()):
+            blocks.append("# %s\n%s" % (name, extra[name].rstrip("\n")))
+    ctx.save(tuning, {"text": "\n\n".join(blocks)})
+
 def _run(ctx, i, st, engine, script, parameters, score, scheduled, options):
+    _tuning(ctx, i, st, engine)
     if i.machine_baseline["enabled"]:
         _baseline(ctx, i, st)
     params = dict(parameters(i))
@@ -532,13 +564,16 @@ def benchmark(key, engine, script, inputs, data, parameters, scale = None,
         "row": row,
         "results": section("results", grid(stat(lead.value()), stat(errors.value()), stat(load_duration.value())), chart(qps.series())),
     }
+    # The overview shows the engine's tuning under the package's own block.
+    tuned = section("tuning", code(tuning.at("$.text")))
     if page != None:
         shown.update(page)
+    shown["overview"] = grid(shown["overview"], tuned, cols = 1) if "overview" in shown else tuned
     return test(key,
         inputs = engine.inputs + [runner_size] + inputs + client_inputs,
         stand = stand, run = run, rules = rules,
         steps = steps,
-        measures = measures, files = [report, runs.baseline_report] + ([delivery] if script.startswith("tpcc/") else []),
+        measures = measures, files = [report, runs.baseline_report, tuning] + ([delivery] if script.startswith("tpcc/") else []),
         failures = [runner_failed, report_missing, report_invalid, runs.baseline_failed, runs.threshold_exceeded] + more_failures +
                    ([probe_failed] if probed else []),
         alerts = alerts,

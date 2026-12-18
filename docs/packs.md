@@ -324,8 +324,13 @@ stand: `rules` (launch rules over `root`), `client_tls(i)` (the stroppy
 container's membership in the stand's TLS group), `client_options(i)` (driver
 options such as `caCertFile`), `probe_sql(i)` (a statement run once through
 the workload's driver before the runs; the run fails with `probe_failed`
-unless stroppy reports `completed`) and `kept_steps(i)` (steps no run may
-take, such as a brought database's `drop_schema`).
+unless stroppy reports `completed`), `kept_steps(i)` (steps no run may
+take, such as a brought database's `drop_schema`) and `tuning(i, st)`
+(name -> text of the tuning that lives in no file, such as CockroachDB's
+start flags). Every benchmark saves the run file `tuning`: the
+configuration files of the stand's services and jobs as their first
+machine got them, then the engine's `tuning`, shown on the run's overview
+in the section "Tuning" (`docs/tuning/README.md`, rule 2).
 
 A new stroppy release:
 

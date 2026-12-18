@@ -307,7 +307,7 @@ func TestIntegrationPackRunSavesFile(t *testing.T) {
 	files["x.star"] = []byte(`
 load("@test", "test", "input", "step", "measure", "file")
 load("@source", "cel")
-load("@ui", "pages", "section", "kv", "file_link", "checks")
+load("@ui", "pages", "section", "kv", "file_link", "checks", "code")
 warehouses = input.int("warehouses", min = 1, default = 10)
 s_run = step("run", expected = seconds(1))
 tps = measure("tps", unit = "reqps", better = "higher")
@@ -321,7 +321,7 @@ def run(ctx, i, st):
 x = test("x", inputs = [warehouses], stand = stand, steps = [s_run], measures = [tps],
          files = [report], run = run,
          pages = pages(results = section("results", kv(fields = {"tps": report.at("$.tps")}), file_link(file = report),
-                                           checks(report.at("$"), ok = cel("tps == 42"), label = "name"))))
+                                           checks(report.at("$"), ok = cel("tps == 42"), label = "name"), code(report.at("$.name")))))
 `)
 	files["pack.star"] = bytes.ReplaceAll(files["pack.star"], []byte(`"acropack/x"`), []byte("\""+slug+"/x\""))
 	files["locales/en.json"] = []byte(`{"tests.x":"x","inputs.warehouses":"w","steps.run":"r","measures.tps":"t","files.report":"report","sections.results":"results"}`)
@@ -386,13 +386,15 @@ x = test("x", inputs = [warehouses], stand = stand, steps = [s_run], measures = 
 		} `json:"frames"`
 	}
 	e.want(e.req(http.MethodPost, path+"/pages/results:render", map[string]string{"locale": "en"}, tok), http.StatusOK, &page)
-	// Two widgets read the file: the kv its tps, the checks the whole document.
-	require.Len(t, page.Frames, 2, "the page read the file: %+v", page.Frames)
+	// Three widgets read the file: the kv its tps, the checks the whole
+	// document, the code block one text member (a run's tuning).
+	require.Len(t, page.Frames, 3, "the page read the file: %+v", page.Frames)
 	for _, frame := range page.Frames {
 		require.Equal(t, "report", frame.Source.File)
 	}
 	assertJSON(t, "[42]", page.Frames[0].Frames[0].Fields[0].Values)
 	assertJSON(t, `[{"name":"main","tps":42,"warehouses":2}]`, page.Frames[1].Frames[0].Fields[0].Values)
+	assertJSON(t, `["main"]`, page.Frames[2].Frames[0].Fields[0].Values)
 	require.Equal(t, []map[string]any{{"label": "main", "ok": true}}, page.Checks[0].Items,
 		"the CEL check read the file's rows: %+v", page.Checks)
 }
