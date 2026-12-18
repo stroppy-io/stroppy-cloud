@@ -570,6 +570,8 @@ def benchmark(key, engine, script, inputs, data, parameters, scale = None,
         row[cols.subject] = fmt("stand", **{"subject": cel(engine.subject)})
     row[cols.workload] = load_cell if load_cell != None else fmt("workload", workload = script)
     row[cols.result] = grid(stat(lead.value()), sparkline(qps.series()))
+    row[cols.p99] = stat(latencies[2][0].value())
+    row[cols.errors] = stat(errors.value())
     shown = {
         "row": row,
         "results": section("results",

@@ -1,4 +1,6 @@
 {
+  "columns.errors": "Ошибки",
+  "columns.p99": "Задержка p99",
   "columns.result": "Результат",
   "columns.subject": "Объект",
   "columns.workload": "Нагрузка",

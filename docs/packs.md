@@ -332,7 +332,9 @@ configuration files of the stand's services and jobs as their first
 machine got them, then the engine's `tuning`, shown on the run's overview
 in the section "Tuning" (`docs/tuning/README.md`, rule 2).
 
-The shared results page of a benchmark (a test's `page` may replace it):
+The shared run-table row of a benchmark: subject, load, result, p99
+latency and errors (`packs/rows_test.go`). The shared results page (a
+test's `page` may replace it):
 the headline, errors and load time; queries per second; the latency
 percentiles of every transaction kind (`stroppy_tx_total_duration_bucket`
 by `tx_name`, shown under `tx`); the report's counters `failed_iterations`,

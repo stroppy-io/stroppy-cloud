@@ -1,4 +1,6 @@
 {
+  "columns.errors": "Errors",
+  "columns.p99": "p99 latency",
   "columns.result": "Result",
   "columns.subject": "Subject",
   "columns.workload": "Load",
