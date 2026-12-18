@@ -36,24 +36,24 @@ def params(script, extra):
     return lambda i: validation_steps(script) | extra(i)
 
 tpcc       = benchmark("tpcc", noop, "tpcc/tx", [warehouses], lambda i: 0,
-                       params("tpcc/tx", lambda i: {"scale-factor": i.warehouses}))
+                       params("tpcc/tx", lambda i: {"scale-factor": i.warehouses}), measure_from = "workload")
 tpcc_procs = benchmark("tpcc_procs", noop, "tpcc/procs", [warehouses], lambda i: 0,
-                       params("tpcc/procs", lambda i: {"scale-factor": i.warehouses}))
+                       params("tpcc/procs", lambda i: {"scale-factor": i.warehouses}), measure_from = "workload")
 tpcb       = benchmark("tpcb", noop, "tpcb/tx", [branches], lambda i: 0,
-                       params("tpcb/tx", lambda i: {"scale-factor": i.scale_factor}))
+                       params("tpcb/tx", lambda i: {"scale-factor": i.scale_factor}), measure_from = "workload")
 tpcb_procs = benchmark("tpcb_procs", noop, "tpcb/procs", [branches], lambda i: 0,
-                       params("tpcb/procs", lambda i: {"scale-factor": i.scale_factor}))
+                       params("tpcb/procs", lambda i: {"scale-factor": i.scale_factor}), measure_from = "workload")
 tpch       = benchmark("tpch", noop, "tpch/tx", [tpch_scale], lambda i: 0,
-                       params("tpch/tx", lambda i: {"scale-factor": i.scale_factor}))
+                       params("tpch/tx", lambda i: {"scale-factor": i.scale_factor}), measure_from = "workload")
 tpcds      = benchmark("tpcds", noop, "tpcds", [tpch_scale], lambda i: 0,
-                       params("tpcds", lambda i: {"scale-factor": i.scale_factor}))
-simple     = benchmark("simple", noop, "simple", [], lambda i: 0, lambda i: {})
+                       params("tpcds", lambda i: {"scale-factor": i.scale_factor}), measure_from = "workload")
+simple     = benchmark("simple", noop, "simple", [], lambda i: 0, lambda i: {}, measure_from = "workload")
 baseline   = benchmark("baseline", noop, "baseline", [rows, b_workers], lambda i: 0,
-                       lambda i: {"rows": i.rows, "load-workers": i.load_workers})
+                       lambda i: {"rows": i.rows, "load-workers": i.load_workers}, measure_from = "workload")
 execute_sql = benchmark("execute_sql", noop, "execute_sql", [sql_body], lambda i: 0,
-                        lambda i: {"sql-body": sql_sections(i.sql_body)})
+                        lambda i: {"sql-body": sql_sections(i.sql_body)}, measure_from = "workload")
 # One invocation, as the old noop run: there is nothing to load before the transfers.
 banking    = benchmark("banking", noop, "banking", [accounts], lambda i: 0,
-                       params("banking", lambda i: {"accounts": i.accounts}), headline = tps)
+                       params("banking", lambda i: {"accounts": i.accounts}), headline = tps, measure_from = "transfer")
 banking_inject = benchmark("banking_inject", noop, "banking/inject", [accounts] + inject_inputs, lambda i: 0,
-                           params("banking/inject", lambda i: {"accounts": i.accounts} | inject_parameters(i)), headline = tps)
+                           params("banking/inject", lambda i: {"accounts": i.accounts} | inject_parameters(i)), headline = tps, measure_from = "transfer")

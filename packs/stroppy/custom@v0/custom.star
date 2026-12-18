@@ -127,102 +127,102 @@ ydb_grpcs = engine("ydb_grpcs")
 cockroach = engine("cockroach")
 
 # -- The export: one test per script and protocol --
-tpcc_pg = benchmark("tpcc_pg", pg, "tpcc/tx", [], lambda i: 0, sql_params("tpcc/tx"))
+tpcc_pg = benchmark("tpcc_pg", pg, "tpcc/tx", [], lambda i: 0, sql_params("tpcc/tx"), measure_from = "workload")
 
-tpcb_pg = benchmark("tpcb_pg", pg, "tpcb/tx", [], lambda i: 0, sql_params("tpcb/tx"))
+tpcb_pg = benchmark("tpcb_pg", pg, "tpcb/tx", [], lambda i: 0, sql_params("tpcb/tx"), measure_from = "workload")
 
-tpch_pg = benchmark("tpch_pg", pg, "tpch/tx", [], lambda i: 0, sql_params("tpch/tx"))
+tpch_pg = benchmark("tpch_pg", pg, "tpch/tx", [], lambda i: 0, sql_params("tpch/tx"), measure_from = "workload")
 
-simple_pg = benchmark("simple_pg", pg, "simple", [], lambda i: 0, sql_params("simple"))
+simple_pg = benchmark("simple_pg", pg, "simple", [], lambda i: 0, sql_params("simple"), measure_from = "workload")
 
-execute_sql_pg = benchmark("execute_sql_pg", pg, "execute_sql", [sql_body], lambda i: 0, sql_params("execute_sql"))
+execute_sql_pg = benchmark("execute_sql_pg", pg, "execute_sql", [sql_body], lambda i: 0, sql_params("execute_sql"), measure_from = "workload")
 
-baseline_pg = benchmark("baseline_pg", pg, "baseline", [], lambda i: 0, sql_params("baseline"))
+baseline_pg = benchmark("baseline_pg", pg, "baseline", [], lambda i: 0, sql_params("baseline"), measure_from = "workload")
 
-tpcc_mysql = benchmark("tpcc_mysql", mysql, "tpcc/tx", [], lambda i: 0, sql_params("tpcc/tx"))
+tpcc_mysql = benchmark("tpcc_mysql", mysql, "tpcc/tx", [], lambda i: 0, sql_params("tpcc/tx"), measure_from = "workload")
 
-tpcb_mysql = benchmark("tpcb_mysql", mysql, "tpcb/tx", [], lambda i: 0, sql_params("tpcb/tx"))
+tpcb_mysql = benchmark("tpcb_mysql", mysql, "tpcb/tx", [], lambda i: 0, sql_params("tpcb/tx"), measure_from = "workload")
 
-tpch_mysql = benchmark("tpch_mysql", mysql, "tpch/tx", [], lambda i: 0, sql_params("tpch/tx"))
+tpch_mysql = benchmark("tpch_mysql", mysql, "tpch/tx", [], lambda i: 0, sql_params("tpch/tx"), measure_from = "workload")
 
-simple_mysql = benchmark("simple_mysql", mysql, "simple", [], lambda i: 0, sql_params("simple"))
+simple_mysql = benchmark("simple_mysql", mysql, "simple", [], lambda i: 0, sql_params("simple"), measure_from = "workload")
 
-execute_sql_mysql = benchmark("execute_sql_mysql", mysql, "execute_sql", [sql_body], lambda i: 0, sql_params("execute_sql"))
+execute_sql_mysql = benchmark("execute_sql_mysql", mysql, "execute_sql", [sql_body], lambda i: 0, sql_params("execute_sql"), measure_from = "workload")
 
-baseline_mysql = benchmark("baseline_mysql", mysql, "baseline", [], lambda i: 0, sql_params("baseline"))
+baseline_mysql = benchmark("baseline_mysql", mysql, "baseline", [], lambda i: 0, sql_params("baseline"), measure_from = "workload")
 
-tpcc_picodata = benchmark("tpcc_picodata", picodata, "tpcc/tx", [], lambda i: 0, sql_params("tpcc/tx"))
+tpcc_picodata = benchmark("tpcc_picodata", picodata, "tpcc/tx", [], lambda i: 0, sql_params("tpcc/tx"), measure_from = "workload")
 
-tpcb_picodata = benchmark("tpcb_picodata", picodata, "tpcb/tx", [], lambda i: 0, sql_params("tpcb/tx"))
+tpcb_picodata = benchmark("tpcb_picodata", picodata, "tpcb/tx", [], lambda i: 0, sql_params("tpcb/tx"), measure_from = "workload")
 
-tpch_picodata = benchmark("tpch_picodata", picodata, "tpch/tx", [], lambda i: 0, sql_params("tpch/tx"))
+tpch_picodata = benchmark("tpch_picodata", picodata, "tpch/tx", [], lambda i: 0, sql_params("tpch/tx"), measure_from = "workload")
 
-simple_picodata = benchmark("simple_picodata", picodata, "simple", [], lambda i: 0, sql_params("simple"))
+simple_picodata = benchmark("simple_picodata", picodata, "simple", [], lambda i: 0, sql_params("simple"), measure_from = "workload")
 
-execute_sql_picodata = benchmark("execute_sql_picodata", picodata, "execute_sql", [sql_body], lambda i: 0, sql_params("execute_sql"))
+execute_sql_picodata = benchmark("execute_sql_picodata", picodata, "execute_sql", [sql_body], lambda i: 0, sql_params("execute_sql"), measure_from = "workload")
 
-baseline_picodata = benchmark("baseline_picodata", picodata, "baseline", [], lambda i: 0, sql_params("baseline"))
+baseline_picodata = benchmark("baseline_picodata", picodata, "baseline", [], lambda i: 0, sql_params("baseline"), measure_from = "workload")
 
-tpcc_ydb_grpc = benchmark("tpcc_ydb_grpc", ydb_grpc, "tpcc/tx", [], lambda i: 0, sql_params("tpcc/tx"))
+tpcc_ydb_grpc = benchmark("tpcc_ydb_grpc", ydb_grpc, "tpcc/tx", [], lambda i: 0, sql_params("tpcc/tx"), measure_from = "workload")
 
-tpcb_ydb_grpc = benchmark("tpcb_ydb_grpc", ydb_grpc, "tpcb/tx", [], lambda i: 0, sql_params("tpcb/tx"))
+tpcb_ydb_grpc = benchmark("tpcb_ydb_grpc", ydb_grpc, "tpcb/tx", [], lambda i: 0, sql_params("tpcb/tx"), measure_from = "workload")
 
-tpch_ydb_grpc = benchmark("tpch_ydb_grpc", ydb_grpc, "tpch/tx", [], lambda i: 0, sql_params("tpch/tx"))
+tpch_ydb_grpc = benchmark("tpch_ydb_grpc", ydb_grpc, "tpch/tx", [], lambda i: 0, sql_params("tpch/tx"), measure_from = "workload")
 
-simple_ydb_grpc = benchmark("simple_ydb_grpc", ydb_grpc, "simple", [], lambda i: 0, sql_params("simple"))
+simple_ydb_grpc = benchmark("simple_ydb_grpc", ydb_grpc, "simple", [], lambda i: 0, sql_params("simple"), measure_from = "workload")
 
-execute_sql_ydb_grpc = benchmark("execute_sql_ydb_grpc", ydb_grpc, "execute_sql", [sql_body], lambda i: 0, sql_params("execute_sql"))
+execute_sql_ydb_grpc = benchmark("execute_sql_ydb_grpc", ydb_grpc, "execute_sql", [sql_body], lambda i: 0, sql_params("execute_sql"), measure_from = "workload")
 
-baseline_ydb_grpc = benchmark("baseline_ydb_grpc", ydb_grpc, "baseline", [], lambda i: 0, sql_params("baseline"))
+baseline_ydb_grpc = benchmark("baseline_ydb_grpc", ydb_grpc, "baseline", [], lambda i: 0, sql_params("baseline"), measure_from = "workload")
 
-tpcc_ydb_grpcs = benchmark("tpcc_ydb_grpcs", ydb_grpcs, "tpcc/tx", [], lambda i: 0, sql_params("tpcc/tx"))
+tpcc_ydb_grpcs = benchmark("tpcc_ydb_grpcs", ydb_grpcs, "tpcc/tx", [], lambda i: 0, sql_params("tpcc/tx"), measure_from = "workload")
 
-tpcb_ydb_grpcs = benchmark("tpcb_ydb_grpcs", ydb_grpcs, "tpcb/tx", [], lambda i: 0, sql_params("tpcb/tx"))
+tpcb_ydb_grpcs = benchmark("tpcb_ydb_grpcs", ydb_grpcs, "tpcb/tx", [], lambda i: 0, sql_params("tpcb/tx"), measure_from = "workload")
 
-tpch_ydb_grpcs = benchmark("tpch_ydb_grpcs", ydb_grpcs, "tpch/tx", [], lambda i: 0, sql_params("tpch/tx"))
+tpch_ydb_grpcs = benchmark("tpch_ydb_grpcs", ydb_grpcs, "tpch/tx", [], lambda i: 0, sql_params("tpch/tx"), measure_from = "workload")
 
-simple_ydb_grpcs = benchmark("simple_ydb_grpcs", ydb_grpcs, "simple", [], lambda i: 0, sql_params("simple"))
+simple_ydb_grpcs = benchmark("simple_ydb_grpcs", ydb_grpcs, "simple", [], lambda i: 0, sql_params("simple"), measure_from = "workload")
 
-execute_sql_ydb_grpcs = benchmark("execute_sql_ydb_grpcs", ydb_grpcs, "execute_sql", [sql_body], lambda i: 0, sql_params("execute_sql"))
+execute_sql_ydb_grpcs = benchmark("execute_sql_ydb_grpcs", ydb_grpcs, "execute_sql", [sql_body], lambda i: 0, sql_params("execute_sql"), measure_from = "workload")
 
-baseline_ydb_grpcs = benchmark("baseline_ydb_grpcs", ydb_grpcs, "baseline", [], lambda i: 0, sql_params("baseline"))
+baseline_ydb_grpcs = benchmark("baseline_ydb_grpcs", ydb_grpcs, "baseline", [], lambda i: 0, sql_params("baseline"), measure_from = "workload")
 
-tpcc_cockroach = benchmark("tpcc_cockroach", cockroach, "tpcc/tx", [], lambda i: 0, sql_params("tpcc/tx"))
+tpcc_cockroach = benchmark("tpcc_cockroach", cockroach, "tpcc/tx", [], lambda i: 0, sql_params("tpcc/tx"), measure_from = "workload")
 
-tpcb_cockroach = benchmark("tpcb_cockroach", cockroach, "tpcb/tx", [], lambda i: 0, sql_params("tpcb/tx"))
+tpcb_cockroach = benchmark("tpcb_cockroach", cockroach, "tpcb/tx", [], lambda i: 0, sql_params("tpcb/tx"), measure_from = "workload")
 
-tpch_cockroach = benchmark("tpch_cockroach", cockroach, "tpch/tx", [], lambda i: 0, sql_params("tpch/tx"))
+tpch_cockroach = benchmark("tpch_cockroach", cockroach, "tpch/tx", [], lambda i: 0, sql_params("tpch/tx"), measure_from = "workload")
 
-simple_cockroach = benchmark("simple_cockroach", cockroach, "simple", [], lambda i: 0, sql_params("simple"))
+simple_cockroach = benchmark("simple_cockroach", cockroach, "simple", [], lambda i: 0, sql_params("simple"), measure_from = "workload")
 
-execute_sql_cockroach = benchmark("execute_sql_cockroach", cockroach, "execute_sql", [sql_body], lambda i: 0, sql_params("execute_sql"))
+execute_sql_cockroach = benchmark("execute_sql_cockroach", cockroach, "execute_sql", [sql_body], lambda i: 0, sql_params("execute_sql"), measure_from = "workload")
 
-baseline_cockroach = benchmark("baseline_cockroach", cockroach, "baseline", [], lambda i: 0, sql_params("baseline"))
+baseline_cockroach = benchmark("baseline_cockroach", cockroach, "baseline", [], lambda i: 0, sql_params("baseline"), measure_from = "workload")
 
 # -- The rest of the catalog's matrix, by protocol --
 
-tpcds_pg = benchmark("tpcds_pg", pg, "tpcds", [], lambda i: 0, sql_params("tpcds"))
+tpcds_pg = benchmark("tpcds_pg", pg, "tpcds", [], lambda i: 0, sql_params("tpcds"), measure_from = "workload")
 # One invocation, as the old run against the image: nothing is loaded apart.
-banking_pg = benchmark("banking_pg", pg, "banking", [], lambda i: 0, sql_params("banking"), headline = tps)
-banking_inject_pg = benchmark("banking_inject_pg", pg, "banking/inject", inject_inputs, lambda i: 0, lambda i: inject_parameters(i), headline = tps)
-tpcc_procs_pg = benchmark("tpcc_procs_pg", pg, "tpcc/procs", [], lambda i: 0, sql_params("tpcc/procs"))
-tpcb_procs_pg = benchmark("tpcb_procs_pg", pg, "tpcb/procs", [], lambda i: 0, sql_params("tpcb/procs"))
+banking_pg = benchmark("banking_pg", pg, "banking", [], lambda i: 0, sql_params("banking"), headline = tps, measure_from = "transfer")
+banking_inject_pg = benchmark("banking_inject_pg", pg, "banking/inject", inject_inputs, lambda i: 0, lambda i: inject_parameters(i), headline = tps, measure_from = "transfer")
+tpcc_procs_pg = benchmark("tpcc_procs_pg", pg, "tpcc/procs", [], lambda i: 0, sql_params("tpcc/procs"), measure_from = "workload")
+tpcb_procs_pg = benchmark("tpcb_procs_pg", pg, "tpcb/procs", [], lambda i: 0, sql_params("tpcb/procs"), measure_from = "workload")
 
-tpcds_mysql = benchmark("tpcds_mysql", mysql, "tpcds", [], lambda i: 0, sql_params("tpcds"))
-banking_mysql = benchmark("banking_mysql", mysql, "banking", [], lambda i: 0, sql_params("banking"), headline = tps)
-tpcc_procs_mysql = benchmark("tpcc_procs_mysql", mysql, "tpcc/procs", [], lambda i: 0, sql_params("tpcc/procs"))
-tpcb_procs_mysql = benchmark("tpcb_procs_mysql", mysql, "tpcb/procs", [], lambda i: 0, sql_params("tpcb/procs"))
+tpcds_mysql = benchmark("tpcds_mysql", mysql, "tpcds", [], lambda i: 0, sql_params("tpcds"), measure_from = "workload")
+banking_mysql = benchmark("banking_mysql", mysql, "banking", [], lambda i: 0, sql_params("banking"), headline = tps, measure_from = "transfer")
+tpcc_procs_mysql = benchmark("tpcc_procs_mysql", mysql, "tpcc/procs", [], lambda i: 0, sql_params("tpcc/procs"), measure_from = "workload")
+tpcb_procs_mysql = benchmark("tpcb_procs_mysql", mysql, "tpcb/procs", [], lambda i: 0, sql_params("tpcb/procs"), measure_from = "workload")
 
 # Picodata loads TPC-DS and runs no query, as the old catalog limited it.
 tpcds_picodata = benchmark("tpcds_picodata", picodata, "tpcds", [], lambda i: 0,
                            lambda i: {"no-steps": "validate_answers,workload"}, headline = load_duration)
-banking_picodata = benchmark("banking_picodata", picodata, "banking", [], lambda i: 0, sql_params("banking"), headline = tps)
+banking_picodata = benchmark("banking_picodata", picodata, "banking", [], lambda i: 0, sql_params("banking"), headline = tps, measure_from = "transfer")
 
-tpcds_ydb_grpc = benchmark("tpcds_ydb_grpc", ydb_grpc, "tpcds", [], lambda i: 0, sql_params("tpcds"))
-banking_ydb_grpc = benchmark("banking_ydb_grpc", ydb_grpc, "banking", [], lambda i: 0, sql_params("banking"), headline = tps)
+tpcds_ydb_grpc = benchmark("tpcds_ydb_grpc", ydb_grpc, "tpcds", [], lambda i: 0, sql_params("tpcds"), measure_from = "workload")
+banking_ydb_grpc = benchmark("banking_ydb_grpc", ydb_grpc, "banking", [], lambda i: 0, sql_params("banking"), headline = tps, measure_from = "transfer")
 
-tpcds_ydb_grpcs = benchmark("tpcds_ydb_grpcs", ydb_grpcs, "tpcds", [], lambda i: 0, sql_params("tpcds"))
-banking_ydb_grpcs = benchmark("banking_ydb_grpcs", ydb_grpcs, "banking", [], lambda i: 0, sql_params("banking"), headline = tps)
+tpcds_ydb_grpcs = benchmark("tpcds_ydb_grpcs", ydb_grpcs, "tpcds", [], lambda i: 0, sql_params("tpcds"), measure_from = "workload")
+banking_ydb_grpcs = benchmark("banking_ydb_grpcs", ydb_grpcs, "banking", [], lambda i: 0, sql_params("banking"), headline = tps, measure_from = "transfer")
 
-tpcc_procs_cockroach = benchmark("tpcc_procs_cockroach", cockroach, "tpcc/procs", [], lambda i: 0, sql_params("tpcc/procs"))
-tpcb_procs_cockroach = benchmark("tpcb_procs_cockroach", cockroach, "tpcb/procs", [], lambda i: 0, sql_params("tpcb/procs"))
+tpcc_procs_cockroach = benchmark("tpcc_procs_cockroach", cockroach, "tpcc/procs", [], lambda i: 0, sql_params("tpcc/procs"), measure_from = "workload")
+tpcb_procs_cockroach = benchmark("tpcb_procs_cockroach", cockroach, "tpcb/procs", [], lambda i: 0, sql_params("tpcb/procs"), measure_from = "workload")

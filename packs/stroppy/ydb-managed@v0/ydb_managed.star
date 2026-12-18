@@ -58,7 +58,7 @@ def _tpcc(key, engine):
 
 def _tpcb(key, engine):
     return benchmark(key, engine, "tpcb/tx", [branches], lambda i: i.branches * 0.015,
-                     lambda i: {"scale-factor": i.branches}, scale = branches, headline = tps)
+                     lambda i: {"scale-factor": i.branches}, scale = branches, headline = tps, measure_from = "workload")
 
 def _analytic(key, engine, script):
     """TPC-H and TPC-DS: a gigabyte per scale factor, the old planning budget."""
@@ -67,7 +67,7 @@ def _analytic(key, engine, script):
                      headline = query_geomean, query_set = True, measure_from = "workload")
 
 def _simple(key, engine):
-    return benchmark(key, engine, "simple", [], lambda i: 0, lambda i: {})
+    return benchmark(key, engine, "simple", [], lambda i: 0, lambda i: {}, headline = qps, measure_from = "workload")
 
 def _sql(key, engine):
     return benchmark(key, engine, "execute_sql", [sql_body], lambda i: 0, lambda i: {"sql-body": i.sql_body},

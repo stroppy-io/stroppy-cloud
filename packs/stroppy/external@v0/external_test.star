@@ -74,3 +74,11 @@ def test_a_stream_selector_is_passed_whenever_it_is_set():
     for flag in ["--streams=1", "--query-stream=0", "--query-seed=19620718"]:
         t.eq(flag in args, True)
     t.eq([a for a in args if a.startswith("--load-workers")], [])
+
+# The load before the measurement is a step of its own on an external
+# database too: the measurement opens at stroppy's workload step.
+def test_the_measurement_starts_after_the_load():
+    report = json.encode({"schema": 4, "kind": "run", "id": "x", "workload": "tpcc/tx", "status": "completed",
+                          "measurement_seconds": 30, "metrics": {}, "errors": {}})
+    ctx = t.fake_ctx(files = {"/ws/out/report.json": report}, inputs = {"dsn": PG_DSN})
+    t.eq([w["step"] for w in t.run(tpcc_pg, ctx)], ["probe", "load", "measure"])
