@@ -38,21 +38,22 @@ const (
 
 // Errors of @testing.
 var (
-	errWantTest        = errors.New("want a test")
-	errBindRoles       = errors.New("t.bind: roles: want machine fixtures")
-	errGoldenNoRoot    = errors.New("t.golden: no package root")
-	errFormNotBuilt    = errors.New("form not built")
-	errWantMachine     = errors.New("want t.machine(...)")
-	errWantRefusal     = errors.New("want a refusal")
-	errDidNotRefuse    = errors.New("can_start did not refuse with")
-	errNoCanStart      = errors.New("declares no can_start")
-	errWantStand       = errors.New("want t.stand(...)")
-	errWantFakeCtx     = errors.New("want t.fake_ctx(...)")
-	errWindowNotOpened = errors.New("no action opened the window of step")
-	errDidNotFail      = errors.New("run did not fail with")
-	errDiffers         = errors.New("differs from the stand")
-	errOutsidePackage  = errors.New("is outside the package")
-	errNotEqual        = errors.New("!=")
+	errWantTest         = errors.New("want a test")
+	errBindRoles        = errors.New("t.bind: roles: want machine fixtures")
+	errGoldenNoRoot     = errors.New("t.golden: no package root")
+	errFormNotBuilt     = errors.New("form not built")
+	errWantMachine      = errors.New("want t.machine(...)")
+	errWantRefusal      = errors.New("want a refusal")
+	errDidNotRefuse     = errors.New("can_start did not refuse with")
+	errNoCanStart       = errors.New("declares no can_start")
+	errWantStand        = errors.New("want t.stand(...)")
+	errWantMachineOrder = errors.New(`want {"vcpu": n, "ram_gb": g, "platform": p, "disks": {key: gb}}`)
+	errWantFakeCtx      = errors.New("want t.fake_ctx(...)")
+	errWindowNotOpened  = errors.New("no action opened the window of step")
+	errDidNotFail       = errors.New("run did not fail with")
+	errDiffers          = errors.New("differs from the stand")
+	errOutsidePackage   = errors.New("is outside the package")
+	errNotEqual         = errors.New("!=")
 )
 
 // Impls are the bodies of @testing.
@@ -107,6 +108,19 @@ func machineBuiltin(_ *starlark.Thread, args map[string]starlark.Value) (starlar
 		}
 	}
 
+	// The machine's own vCPU and RAM are what its role reads (st.<role>).
+	if value, given := machine.Hardware["cpu"]; given {
+		if cpu, found := builtins.Int(value); found {
+			machine.CPU = cpu
+		}
+	}
+
+	if value, given := machine.Hardware["ram_gb"]; given {
+		if ram, found := builtins.Number(value); found {
+			machine.RAMGB = ram
+		}
+	}
+
 	return decl.MachineValue(machine, nil, nil), nil
 }
 
@@ -136,10 +150,11 @@ type boundResult struct {
 	bound *Bound
 }
 
-// bind evaluates stand and binds roles to fixtures.
+// bind evaluates stand and binds roles to fixtures: a role's override, else
+// the machine the launch orders for it (launch), else a 4 vCPU / 16 GB one.
 func bind(
 	thread *starlark.Thread, test *abi.Test, inputs map[string]starlark.Value,
-	provider string, overrides map[string]*decl.Machine,
+	provider string, overrides map[string]*decl.Machine, launch map[string]spec.MachineBinding,
 ) (*boundResult, error) {
 	record, err := decl.InputsRecord(test, inputs)
 	if err != nil {
@@ -150,7 +165,22 @@ func bind(
 		return nil, fmt.Errorf("test %q: %w", test.Key, errFormNotBuilt)
 	}
 
-	env, err := decl.Env(provider, provider, "", "", nil)
+	given := map[string]decl.RoleMachine{}
+	for role, machine := range launch {
+		given[role] = decl.RoleMachine{VCPU: machine.VCPU, RAMGB: machine.RAMGB}
+	}
+
+	for role, machine := range overrides {
+		given[role] = decl.RoleMachine{VCPU: machine.CPU, RAMGB: machine.RAMGB}
+	}
+
+	env, err := decl.Env(provider, provider, "", "", nil, func(role string) decl.RoleMachine {
+		if machine, found := given[role]; found {
+			return machine
+		}
+
+		return decl.RoleMachine{VCPU: fixtureCPU, RAMGB: fixtureRAM}
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -165,15 +195,9 @@ func bind(
 		return nil, err
 	}
 
-	byRole, machines, err := bindRoles(thread, stand, record, overrides)
+	byRole, machines, platform, err := bindRoles(thread, stand, record, overrides, launch)
 	if err != nil {
 		return nil, err
-	}
-
-	var platform []spec.Refusal
-
-	for _, role := range stand.Roles {
-		platform = append(platform, decl.DiskRefusals(thread, role, record)...)
 	}
 
 	bound := &Bound{Stand: stand, Inputs: inputs, plain: standJSON(stand, byRole), platform: platform}
@@ -183,13 +207,18 @@ func bind(
 }
 
 // bindRoles binds every role to its machines: the override fixture when
-// one is given, else count generated machines. by role, and in order.
+// one is given, else count machines of the launch's order, by role and in
+// order, with the platform's refusals of their disks.
 func bindRoles(
 	thread *starlark.Thread, stand *abi.Stand, inputs starlark.Value, overrides map[string]*decl.Machine,
-) (map[string][]starlark.Value, []starlark.Value, error) {
+	launch map[string]spec.MachineBinding,
+) (map[string][]starlark.Value, []starlark.Value, []spec.Refusal, error) {
 	byRole := map[string][]starlark.Value{}
 
-	var machines []starlark.Value
+	var (
+		machines []starlark.Value
+		platform []spec.Refusal
+	)
 
 	addr := 1
 
@@ -204,25 +233,28 @@ func bindRoles(
 
 		count, err := decl.RoleCount(thread, role, inputs)
 		if err != nil {
-			return nil, nil, err
+			return nil, nil, nil, err
 		}
+
+		ordered, given := launch[role.Key]
+		if !given {
+			ordered = spec.MachineBinding{VCPU: fixtureCPU, RAMGB: fixtureRAM}
+		}
+
+		disks, refusals, err := decl.DiskSizes(thread, role, inputs, ordered.Disks)
+		if err != nil {
+			return nil, nil, nil, err
+		}
+
+		platform = append(platform, refusals...)
 
 		group := make([]starlark.Value, 0, count)
 		for n := 1; n <= count; n++ {
 			machine := &decl.Machine{
 				Name: fmt.Sprintf("%s-%d", role.Key, n), IP: "10.0.0." + strconv.Itoa(addr),
-				CPU: fixtureCPU, RAMGB: fixtureRAM, DiskGB: map[string]float64{},
+				CPU: ordered.VCPU, RAMGB: ordered.RAMGB, DiskGB: maps.Clone(disks),
 			}
 			addr++
-
-			for _, dict := range role.Disks {
-				gb, err := decl.DiskGB(thread, dict.GB, inputs)
-				if err != nil {
-					return nil, nil, err
-				}
-
-				machine.DiskGB[dict.Key] = gb
-			}
 
 			group = append(group, decl.MachineValue(machine, role, role.Disks))
 		}
@@ -231,7 +263,31 @@ func bindRoles(
 		machines = append(machines, group...)
 	}
 
-	return byRole, machines, nil
+	return byRole, machines, platform, nil
+}
+
+// launchOf reads machines = {role: {"vcpu": n, "ram_gb": g, "platform": p,
+// "disks": {key: gb}}}: the machines a launch orders for its roles, read as
+// the launch's JSON is — strictly, an unknown or mistyped field refused.
+func launchOf(value starlark.Value) (map[string]spec.MachineBinding, error) {
+	out := map[string]spec.MachineBinding{}
+	if value == nil || builtins.IsNone(value) {
+		return out, nil
+	}
+
+	raw, err := json.Marshal(decl.Plain(value))
+	if err != nil {
+		return nil, fmt.Errorf("machines: %w", err)
+	}
+
+	decoder := json.NewDecoder(bytes.NewReader(raw))
+	decoder.DisallowUnknownFields()
+
+	if err := decoder.Decode(&out); err != nil {
+		return nil, fmt.Errorf("machines: %w: %w", errWantMachineOrder, err)
+	}
+
+	return out, nil
 }
 
 func standBuiltin(thread *starlark.Thread, args map[string]starlark.Value) (starlark.Value, error) {
@@ -240,7 +296,12 @@ func standBuiltin(thread *starlark.Thread, args map[string]starlark.Value) (star
 		return nil, fmt.Errorf("t.stand: test: %w", errWantTest)
 	}
 
-	bound, err := bind(thread, test, dictOf(args["inputs"]), str(args["provider"]), nil)
+	launch, err := launchOf(args["machines"])
+	if err != nil {
+		return nil, fmt.Errorf("t.stand: %w", err)
+	}
+
+	bound, err := bind(thread, test, dictOf(args["inputs"]), str(args["provider"]), nil, launch)
 	if err != nil {
 		return nil, fmt.Errorf("t.stand: %w", err)
 	}
@@ -277,7 +338,7 @@ func bindBuiltin(thread *starlark.Thread, args map[string]starlark.Value) (starl
 		provider = "yandex"
 	}
 
-	bound, err := bind(thread, test, dictOf(args["inputs"]), provider, roles)
+	bound, err := bind(thread, test, dictOf(args["inputs"]), provider, roles, nil)
 	if err != nil {
 		return nil, fmt.Errorf("t.bind: %w", err)
 	}
@@ -389,7 +450,7 @@ func testStand(
 
 	inputs := dictOf(args["inputs"])
 
-	bound, err := bind(thread, test, inputs, "yandex", nil)
+	bound, err := bind(thread, test, inputs, "yandex", nil, nil)
 	if err != nil {
 		return nil, nil, nil, err
 	}
@@ -416,7 +477,12 @@ func runOn(thread *starlark.Thread, name string, args map[string]starlark.Value)
 		return nil, nil, fmt.Errorf("%s: ctx: %w", name, err)
 	}
 
-	bound, err := bind(thread, test, fake.Inputs, "yandex", nil)
+	launch, err := launchOf(args["machines"])
+	if err != nil {
+		return nil, nil, fmt.Errorf("%s: %w", name, err)
+	}
+
+	bound, err := bind(thread, test, fake.Inputs, "yandex", nil, launch)
 	if err != nil {
 		return nil, nil, fmt.Errorf("%s: %w", name, err)
 	}

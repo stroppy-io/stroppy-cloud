@@ -8057,6 +8057,14 @@ func (s *ErrorReason) Decode(d *jx.Decoder) error {
 		*s = ErrorReasonPackStandBindingMachine
 	case ErrorReasonPackStandBindingLabels:
 		*s = ErrorReasonPackStandBindingLabels
+	case ErrorReasonPackMachineNotGiven:
+		*s = ErrorReasonPackMachineNotGiven
+	case ErrorReasonPackMachineInvalid:
+		*s = ErrorReasonPackMachineInvalid
+	case ErrorReasonPackMachineAndStand:
+		*s = ErrorReasonPackMachineAndStand
+	case ErrorReasonPackDiskNotSized:
+		*s = ErrorReasonPackDiskNotSized
 	case ErrorReasonPackBindingInvalid:
 		*s = ErrorReasonPackBindingInvalid
 	case ErrorReasonPackStartRefused:
@@ -16903,6 +16911,73 @@ func (s *OptPackMachineFacts) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
+// Encode encodes PackMachineOrder as json.
+func (o OptPackMachineOrder) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	o.Value.Encode(e)
+}
+
+// Decode decodes PackMachineOrder from json.
+func (o *OptPackMachineOrder) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptPackMachineOrder to nil")
+	}
+	o.Set = true
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptPackMachineOrder) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptPackMachineOrder) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes PackMachineOrderDisks as json.
+func (o OptPackMachineOrderDisks) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	o.Value.Encode(e)
+}
+
+// Decode decodes PackMachineOrderDisks from json.
+func (o *OptPackMachineOrderDisks) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptPackMachineOrderDisks to nil")
+	}
+	o.Set = true
+	o.Value = make(PackMachineOrderDisks)
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptPackMachineOrderDisks) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptPackMachineOrderDisks) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode encodes PackMatrixCellRefusalsItemParams as json.
 func (o OptPackMatrixCellRefusalsItemParams) Encode(e *jx.Encoder) {
 	if !o.Set {
@@ -17505,6 +17580,40 @@ func (s *OptPackRunBindingExternal) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
+// Encode encodes PackRunBindingMachines as json.
+func (o OptPackRunBindingMachines) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	o.Value.Encode(e)
+}
+
+// Decode decodes PackRunBindingMachines from json.
+func (o *OptPackRunBindingMachines) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptPackRunBindingMachines to nil")
+	}
+	o.Set = true
+	o.Value = make(PackRunBindingMachines)
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptPackRunBindingMachines) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptPackRunBindingMachines) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode encodes PackRunBindingStands as json.
 func (o OptPackRunBindingStands) Encode(e *jx.Encoder) {
 	if !o.Set {
@@ -17669,6 +17778,40 @@ func (s OptPackRunSpec) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *OptPackRunSpec) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes PackRunSpecMachines as json.
+func (o OptPackRunSpecMachines) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	o.Value.Encode(e)
+}
+
+// Decode decodes PackRunSpecMachines from json.
+func (o *OptPackRunSpecMachines) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptPackRunSpecMachines to nil")
+	}
+	o.Set = true
+	o.Value = make(PackRunSpecMachines)
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptPackRunSpecMachines) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptPackRunSpecMachines) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -20225,153 +20368,6 @@ func (s PackAlertLevel) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *PackAlertLevel) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode implements json.Marshaler.
-func (s *PackCPUShortfall) Encode(e *jx.Encoder) {
-	e.ObjStart()
-	s.encodeFields(e)
-	e.ObjEnd()
-}
-
-// encodeFields encodes fields.
-func (s *PackCPUShortfall) encodeFields(e *jx.Encoder) {
-	{
-		e.FieldStart("role")
-		e.Str(s.Role)
-	}
-	{
-		e.FieldStart("machine")
-		e.Str(s.Machine)
-	}
-	{
-		e.FieldStart("actual_vcpu")
-		e.Int(s.ActualVcpu)
-	}
-	{
-		e.FieldStart("nominal_vcpu")
-		e.Int(s.NominalVcpu)
-	}
-}
-
-var jsonFieldsNameOfPackCPUShortfall = [4]string{
-	0: "role",
-	1: "machine",
-	2: "actual_vcpu",
-	3: "nominal_vcpu",
-}
-
-// Decode decodes PackCPUShortfall from json.
-func (s *PackCPUShortfall) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode PackCPUShortfall to nil")
-	}
-	var requiredBitSet [1]uint8
-
-	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
-		switch string(k) {
-		case "role":
-			requiredBitSet[0] |= 1 << 0
-			if err := func() error {
-				v, err := d.Str()
-				s.Role = string(v)
-				if err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"role\"")
-			}
-		case "machine":
-			requiredBitSet[0] |= 1 << 1
-			if err := func() error {
-				v, err := d.Str()
-				s.Machine = string(v)
-				if err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"machine\"")
-			}
-		case "actual_vcpu":
-			requiredBitSet[0] |= 1 << 2
-			if err := func() error {
-				v, err := d.Int()
-				s.ActualVcpu = int(v)
-				if err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"actual_vcpu\"")
-			}
-		case "nominal_vcpu":
-			requiredBitSet[0] |= 1 << 3
-			if err := func() error {
-				v, err := d.Int()
-				s.NominalVcpu = int(v)
-				if err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"nominal_vcpu\"")
-			}
-		default:
-			return d.Skip()
-		}
-		return nil
-	}); err != nil {
-		return errors.Wrap(err, "decode PackCPUShortfall")
-	}
-	// Validate required fields.
-	var failures []validate.FieldError
-	for i, mask := range [1]uint8{
-		0b00001111,
-	} {
-		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
-			// Mask only required fields and check equality to mask using XOR.
-			//
-			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
-			// Bits of fields which would be set are actually bits of missed fields.
-			missed := bits.OnesCount8(result)
-			for bitN := 0; bitN < missed; bitN++ {
-				bitIdx := bits.TrailingZeros8(result)
-				fieldIdx := i*8 + bitIdx
-				var name string
-				if fieldIdx < len(jsonFieldsNameOfPackCPUShortfall) {
-					name = jsonFieldsNameOfPackCPUShortfall[fieldIdx]
-				} else {
-					name = strconv.Itoa(fieldIdx)
-				}
-				failures = append(failures, validate.FieldError{
-					Name:  name,
-					Error: validate.ErrFieldRequired,
-				})
-				// Reset bit.
-				result &^= 1 << bitIdx
-			}
-		}
-	}
-	if len(failures) > 0 {
-		return &validate.Error{Fields: failures}
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s *PackCPUShortfall) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *PackCPUShortfall) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -23764,6 +23760,209 @@ func (s *PackMachineFacts) UnmarshalJSON(data []byte) error {
 }
 
 // Encode implements json.Marshaler.
+func (s *PackMachineOrder) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *PackMachineOrder) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("vcpu")
+		e.Int(s.Vcpu)
+	}
+	{
+		e.FieldStart("ram_gb")
+		e.Float64(s.RAMGB)
+	}
+	{
+		if s.Platform.Set {
+			e.FieldStart("platform")
+			s.Platform.Encode(e)
+		}
+	}
+	{
+		if s.Disks.Set {
+			e.FieldStart("disks")
+			s.Disks.Encode(e)
+		}
+	}
+}
+
+var jsonFieldsNameOfPackMachineOrder = [4]string{
+	0: "vcpu",
+	1: "ram_gb",
+	2: "platform",
+	3: "disks",
+}
+
+// Decode decodes PackMachineOrder from json.
+func (s *PackMachineOrder) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode PackMachineOrder to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "vcpu":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Int()
+				s.Vcpu = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"vcpu\"")
+			}
+		case "ram_gb":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Float64()
+				s.RAMGB = float64(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"ram_gb\"")
+			}
+		case "platform":
+			if err := func() error {
+				s.Platform.Reset()
+				if err := s.Platform.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"platform\"")
+			}
+		case "disks":
+			if err := func() error {
+				s.Disks.Reset()
+				if err := s.Disks.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"disks\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode PackMachineOrder")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000011,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfPackMachineOrder) {
+					name = jsonFieldsNameOfPackMachineOrder[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *PackMachineOrder) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *PackMachineOrder) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s PackMachineOrderDisks) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields implements json.Marshaler.
+func (s PackMachineOrderDisks) encodeFields(e *jx.Encoder) {
+	for k, elem := range s {
+		e.FieldStart(k)
+
+		e.Float64(elem)
+	}
+}
+
+// Decode decodes PackMachineOrderDisks from json.
+func (s *PackMachineOrderDisks) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode PackMachineOrderDisks to nil")
+	}
+	m := s.init()
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		var elem float64
+		if err := func() error {
+			v, err := d.Float64()
+			elem = float64(v)
+			if err != nil {
+				return err
+			}
+			return nil
+		}(); err != nil {
+			return errors.Wrapf(err, "decode field %q", k)
+		}
+		m[string(k)] = elem
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode PackMachineOrderDisks")
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s PackMachineOrderDisks) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *PackMachineOrderDisks) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
 func (s *PackManifest) Encode(e *jx.Encoder) {
 	e.ObjStart()
 	s.encodeFields(e)
@@ -24258,8 +24457,16 @@ func (s *PackMatrixAxis) Encode(e *jx.Encoder) {
 // encodeFields encodes fields.
 func (s *PackMatrixAxis) encodeFields(e *jx.Encoder) {
 	{
-		e.FieldStart("input")
-		e.Str(s.Input)
+		if s.Input.Set {
+			e.FieldStart("input")
+			s.Input.Encode(e)
+		}
+	}
+	{
+		if s.Machine.Set {
+			e.FieldStart("machine")
+			s.Machine.Encode(e)
+		}
 	}
 	{
 		e.FieldStart("values")
@@ -24273,9 +24480,10 @@ func (s *PackMatrixAxis) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfPackMatrixAxis = [2]string{
+var jsonFieldsNameOfPackMatrixAxis = [3]string{
 	0: "input",
-	1: "values",
+	1: "machine",
+	2: "values",
 }
 
 // Decode decodes PackMatrixAxis from json.
@@ -24288,19 +24496,27 @@ func (s *PackMatrixAxis) Decode(d *jx.Decoder) error {
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
 		case "input":
-			requiredBitSet[0] |= 1 << 0
 			if err := func() error {
-				v, err := d.Str()
-				s.Input = string(v)
-				if err != nil {
+				s.Input.Reset()
+				if err := s.Input.Decode(d); err != nil {
 					return err
 				}
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"input\"")
 			}
+		case "machine":
+			if err := func() error {
+				s.Machine.Reset()
+				if err := s.Machine.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"machine\"")
+			}
 		case "values":
-			requiredBitSet[0] |= 1 << 1
+			requiredBitSet[0] |= 1 << 2
 			if err := func() error {
 				s.Values = make([]jx.Raw, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -24329,7 +24545,7 @@ func (s *PackMatrixAxis) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00000011,
+		0b00000100,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -24397,6 +24613,12 @@ func (s *PackMatrixCell) encodeFields(e *jx.Encoder) {
 		s.Inputs.Encode(e)
 	}
 	{
+		if s.Machine.Set {
+			e.FieldStart("machine")
+			s.Machine.Encode(e)
+		}
+	}
+	{
 		if s.Test.Set {
 			e.FieldStart("test")
 			s.Test.Encode(e)
@@ -24412,16 +24634,6 @@ func (s *PackMatrixCell) encodeFields(e *jx.Encoder) {
 		if s.ExpectedMs.Set {
 			e.FieldStart("expected_ms")
 			s.ExpectedMs.Encode(e)
-		}
-	}
-	{
-		if s.Warnings != nil {
-			e.FieldStart("warnings")
-			e.ArrStart()
-			for _, elem := range s.Warnings {
-				elem.Encode(e)
-			}
-			e.ArrEnd()
 		}
 	}
 	{
@@ -24452,10 +24664,10 @@ var jsonFieldsNameOfPackMatrixCell = [10]string{
 	0: "index",
 	1: "preset_id",
 	2: "inputs",
-	3: "test",
-	4: "closure_sha256",
-	5: "expected_ms",
-	6: "warnings",
+	3: "machine",
+	4: "test",
+	5: "closure_sha256",
+	6: "expected_ms",
 	7: "run_id",
 	8: "refusal",
 	9: "refusals",
@@ -24504,6 +24716,16 @@ func (s *PackMatrixCell) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"inputs\"")
 			}
+		case "machine":
+			if err := func() error {
+				s.Machine.Reset()
+				if err := s.Machine.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"machine\"")
+			}
 		case "test":
 			if err := func() error {
 				s.Test.Reset()
@@ -24533,23 +24755,6 @@ func (s *PackMatrixCell) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"expected_ms\"")
-			}
-		case "warnings":
-			if err := func() error {
-				s.Warnings = make([]PackCPUShortfall, 0)
-				if err := d.Arr(func(d *jx.Decoder) error {
-					var elem PackCPUShortfall
-					if err := elem.Decode(d); err != nil {
-						return err
-					}
-					s.Warnings = append(s.Warnings, elem)
-					return nil
-				}); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"warnings\"")
 			}
 		case "run_id":
 			if err := func() error {
@@ -33143,6 +33348,12 @@ func (s *PackRunBinding) Encode(e *jx.Encoder) {
 // encodeFields encodes fields.
 func (s *PackRunBinding) encodeFields(e *jx.Encoder) {
 	{
+		if s.Machines.Set {
+			e.FieldStart("machines")
+			s.Machines.Encode(e)
+		}
+	}
+	{
 		if s.Stands.Set {
 			e.FieldStart("stands")
 			s.Stands.Encode(e)
@@ -33156,9 +33367,10 @@ func (s *PackRunBinding) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfPackRunBinding = [2]string{
-	0: "stands",
-	1: "external",
+var jsonFieldsNameOfPackRunBinding = [3]string{
+	0: "machines",
+	1: "stands",
+	2: "external",
 }
 
 // Decode decodes PackRunBinding from json.
@@ -33169,6 +33381,16 @@ func (s *PackRunBinding) Decode(d *jx.Decoder) error {
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
+		case "machines":
+			if err := func() error {
+				s.Machines.Reset()
+				if err := s.Machines.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"machines\"")
+			}
 		case "stands":
 			if err := func() error {
 				s.Stands.Reset()
@@ -33376,6 +33598,60 @@ func (s *PackRunBindingExternalItem) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *PackRunBindingExternalItem) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s PackRunBindingMachines) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields implements json.Marshaler.
+func (s PackRunBindingMachines) encodeFields(e *jx.Encoder) {
+	for k, elem := range s {
+		e.FieldStart(k)
+
+		elem.Encode(e)
+	}
+}
+
+// Decode decodes PackRunBindingMachines from json.
+func (s *PackRunBindingMachines) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode PackRunBindingMachines to nil")
+	}
+	m := s.init()
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		var elem PackMachineOrder
+		if err := func() error {
+			if err := elem.Decode(d); err != nil {
+				return err
+			}
+			return nil
+		}(); err != nil {
+			return errors.Wrapf(err, "decode field %q", k)
+		}
+		m[string(k)] = elem
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode PackRunBindingMachines")
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s PackRunBindingMachines) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *PackRunBindingMachines) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -34730,6 +35006,399 @@ func (s *PackRunResults) UnmarshalJSON(data []byte) error {
 }
 
 // Encode implements json.Marshaler.
+func (s *PackRunRoles) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *PackRunRoles) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("roles")
+		e.ArrStart()
+		for _, elem := range s.Roles {
+			elem.Encode(e)
+		}
+		e.ArrEnd()
+	}
+}
+
+var jsonFieldsNameOfPackRunRoles = [1]string{
+	0: "roles",
+}
+
+// Decode decodes PackRunRoles from json.
+func (s *PackRunRoles) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode PackRunRoles to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "roles":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				s.Roles = make([]PackRunRolesRolesItem, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem PackRunRolesRolesItem
+					if err := elem.Decode(d); err != nil {
+						return err
+					}
+					s.Roles = append(s.Roles, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"roles\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode PackRunRoles")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000001,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfPackRunRoles) {
+					name = jsonFieldsNameOfPackRunRoles[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *PackRunRoles) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *PackRunRoles) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *PackRunRolesRolesItem) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *PackRunRolesRolesItem) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("key")
+		e.Str(s.Key)
+	}
+	{
+		e.FieldStart("count")
+		e.Int(s.Count)
+	}
+	{
+		e.FieldStart("generator")
+		e.Bool(s.Generator)
+	}
+	{
+		e.FieldStart("disks")
+		e.ArrStart()
+		for _, elem := range s.Disks {
+			elem.Encode(e)
+		}
+		e.ArrEnd()
+	}
+}
+
+var jsonFieldsNameOfPackRunRolesRolesItem = [4]string{
+	0: "key",
+	1: "count",
+	2: "generator",
+	3: "disks",
+}
+
+// Decode decodes PackRunRolesRolesItem from json.
+func (s *PackRunRolesRolesItem) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode PackRunRolesRolesItem to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "key":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Str()
+				s.Key = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"key\"")
+			}
+		case "count":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Int()
+				s.Count = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"count\"")
+			}
+		case "generator":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				v, err := d.Bool()
+				s.Generator = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"generator\"")
+			}
+		case "disks":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				s.Disks = make([]PackRunRolesRolesItemDisksItem, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem PackRunRolesRolesItemDisksItem
+					if err := elem.Decode(d); err != nil {
+						return err
+					}
+					s.Disks = append(s.Disks, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"disks\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode PackRunRolesRolesItem")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00001111,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfPackRunRolesRolesItem) {
+					name = jsonFieldsNameOfPackRunRolesRolesItem[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *PackRunRolesRolesItem) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *PackRunRolesRolesItem) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *PackRunRolesRolesItemDisksItem) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *PackRunRolesRolesItemDisksItem) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("key")
+		e.Str(s.Key)
+	}
+	{
+		if s.NeedGB.Set {
+			e.FieldStart("need_gb")
+			s.NeedGB.Encode(e)
+		}
+	}
+	{
+		if s.Class.Set {
+			e.FieldStart("class")
+			s.Class.Encode(e)
+		}
+	}
+}
+
+var jsonFieldsNameOfPackRunRolesRolesItemDisksItem = [3]string{
+	0: "key",
+	1: "need_gb",
+	2: "class",
+}
+
+// Decode decodes PackRunRolesRolesItemDisksItem from json.
+func (s *PackRunRolesRolesItemDisksItem) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode PackRunRolesRolesItemDisksItem to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "key":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Str()
+				s.Key = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"key\"")
+			}
+		case "need_gb":
+			if err := func() error {
+				s.NeedGB.Reset()
+				if err := s.NeedGB.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"need_gb\"")
+			}
+		case "class":
+			if err := func() error {
+				s.Class.Reset()
+				if err := s.Class.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"class\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode PackRunRolesRolesItemDisksItem")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000001,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfPackRunRolesRolesItemDisksItem) {
+					name = jsonFieldsNameOfPackRunRolesRolesItemDisksItem[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *PackRunRolesRolesItemDisksItem) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *PackRunRolesRolesItemDisksItem) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
 func (s *PackRunSpec) Encode(e *jx.Encoder) {
 	e.ObjStart()
 	s.encodeFields(e)
@@ -34746,6 +35415,12 @@ func (s *PackRunSpec) encodeFields(e *jx.Encoder) {
 		if s.Topology.Set {
 			e.FieldStart("topology")
 			s.Topology.Encode(e)
+		}
+	}
+	{
+		if s.Machines.Set {
+			e.FieldStart("machines")
+			s.Machines.Encode(e)
 		}
 	}
 	{
@@ -34766,11 +35441,12 @@ func (s *PackRunSpec) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfPackRunSpec = [4]string{
+var jsonFieldsNameOfPackRunSpec = [5]string{
 	0: "inputs",
 	1: "topology",
-	2: "stands",
-	3: "external_resources",
+	2: "machines",
+	3: "stands",
+	4: "external_resources",
 }
 
 // Decode decodes PackRunSpec from json.
@@ -34801,6 +35477,16 @@ func (s *PackRunSpec) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"topology\"")
+			}
+		case "machines":
+			if err := func() error {
+				s.Machines.Reset()
+				if err := s.Machines.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"machines\"")
 			}
 		case "stands":
 			if err := func() error {
@@ -34939,6 +35625,60 @@ func (s PackRunSpecInputs) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *PackRunSpecInputs) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s PackRunSpecMachines) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields implements json.Marshaler.
+func (s PackRunSpecMachines) encodeFields(e *jx.Encoder) {
+	for k, elem := range s {
+		e.FieldStart(k)
+
+		elem.Encode(e)
+	}
+}
+
+// Decode decodes PackRunSpecMachines from json.
+func (s *PackRunSpecMachines) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode PackRunSpecMachines to nil")
+	}
+	m := s.init()
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		var elem PackMachineOrder
+		if err := func() error {
+			if err := elem.Decode(d); err != nil {
+				return err
+			}
+			return nil
+		}(); err != nil {
+			return errors.Wrapf(err, "decode field %q", k)
+		}
+		m[string(k)] = elem
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode PackRunSpecMachines")
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s PackRunSpecMachines) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *PackRunSpecMachines) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -36116,24 +36856,13 @@ func (s *PackRunTopology) encodeFields(e *jx.Encoder) {
 		}
 		e.ArrEnd()
 	}
-	{
-		if s.Warnings != nil {
-			e.FieldStart("warnings")
-			e.ArrStart()
-			for _, elem := range s.Warnings {
-				elem.Encode(e)
-			}
-			e.ArrEnd()
-		}
-	}
 }
 
-var jsonFieldsNameOfPackRunTopology = [5]string{
+var jsonFieldsNameOfPackRunTopology = [4]string{
 	0: "roles",
 	1: "services",
 	2: "resources",
 	3: "links",
-	4: "warnings",
 }
 
 // Decode decodes PackRunTopology from json.
@@ -36220,23 +36949,6 @@ func (s *PackRunTopology) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"links\"")
-			}
-		case "warnings":
-			if err := func() error {
-				s.Warnings = make([]PackCPUShortfall, 0)
-				if err := d.Arr(func(d *jx.Decoder) error {
-					var elem PackCPUShortfall
-					if err := elem.Decode(d); err != nil {
-						return err
-					}
-					s.Warnings = append(s.Warnings, elem)
-					return nil
-				}); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"warnings\"")
 			}
 		default:
 			return d.Skip()
@@ -36425,20 +37137,36 @@ func (s *PackRunTopologyRolesItem) encodeFields(e *jx.Encoder) {
 		e.Int(s.Count)
 	}
 	{
-		e.FieldStart("size")
-		e.Str(s.Size)
-	}
-	{
 		e.FieldStart("created")
 		e.Int(s.Created)
 	}
+	{
+		if s.Vcpu.Set {
+			e.FieldStart("vcpu")
+			s.Vcpu.Encode(e)
+		}
+	}
+	{
+		if s.RAMGB.Set {
+			e.FieldStart("ram_gb")
+			s.RAMGB.Encode(e)
+		}
+	}
+	{
+		if s.Platform.Set {
+			e.FieldStart("platform")
+			s.Platform.Encode(e)
+		}
+	}
 }
 
-var jsonFieldsNameOfPackRunTopologyRolesItem = [4]string{
+var jsonFieldsNameOfPackRunTopologyRolesItem = [6]string{
 	0: "key",
 	1: "count",
-	2: "size",
-	3: "created",
+	2: "created",
+	3: "vcpu",
+	4: "ram_gb",
+	5: "platform",
 }
 
 // Decode decodes PackRunTopologyRolesItem from json.
@@ -36474,20 +37202,8 @@ func (s *PackRunTopologyRolesItem) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"count\"")
 			}
-		case "size":
-			requiredBitSet[0] |= 1 << 2
-			if err := func() error {
-				v, err := d.Str()
-				s.Size = string(v)
-				if err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"size\"")
-			}
 		case "created":
-			requiredBitSet[0] |= 1 << 3
+			requiredBitSet[0] |= 1 << 2
 			if err := func() error {
 				v, err := d.Int()
 				s.Created = int(v)
@@ -36497,6 +37213,36 @@ func (s *PackRunTopologyRolesItem) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"created\"")
+			}
+		case "vcpu":
+			if err := func() error {
+				s.Vcpu.Reset()
+				if err := s.Vcpu.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"vcpu\"")
+			}
+		case "ram_gb":
+			if err := func() error {
+				s.RAMGB.Reset()
+				if err := s.RAMGB.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"ram_gb\"")
+			}
+		case "platform":
+			if err := func() error {
+				s.Platform.Reset()
+				if err := s.Platform.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"platform\"")
 			}
 		default:
 			return d.Skip()
@@ -36508,7 +37254,7 @@ func (s *PackRunTopologyRolesItem) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00001111,
+		0b00000111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -46964,9 +47710,33 @@ func (s *RunOverviewMachinesItem) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
-		if s.Size.Set {
-			e.FieldStart("size")
-			s.Size.Encode(e)
+		if s.Vcpu.Set {
+			e.FieldStart("vcpu")
+			s.Vcpu.Encode(e)
+		}
+	}
+	{
+		if s.RAMGB.Set {
+			e.FieldStart("ram_gb")
+			s.RAMGB.Encode(e)
+		}
+	}
+	{
+		if s.Platform.Set {
+			e.FieldStart("platform")
+			s.Platform.Encode(e)
+		}
+	}
+	{
+		if s.CPUModel.Set {
+			e.FieldStart("cpu_model")
+			s.CPUModel.Encode(e)
+		}
+	}
+	{
+		if s.HwClass.Set {
+			e.FieldStart("hw_class")
+			s.HwClass.Encode(e)
 		}
 	}
 	{
@@ -46983,17 +47753,21 @@ func (s *RunOverviewMachinesItem) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfRunOverviewMachinesItem = [10]string{
-	0: "name",
-	1: "role",
-	2: "status",
-	3: "presence",
-	4: "agent_id",
-	5: "address",
-	6: "public_ip",
-	7: "size",
-	8: "provider_resource_id",
-	9: "last_heartbeat_at",
+var jsonFieldsNameOfRunOverviewMachinesItem = [14]string{
+	0:  "name",
+	1:  "role",
+	2:  "status",
+	3:  "presence",
+	4:  "agent_id",
+	5:  "address",
+	6:  "public_ip",
+	7:  "vcpu",
+	8:  "ram_gb",
+	9:  "platform",
+	10: "cpu_model",
+	11: "hw_class",
+	12: "provider_resource_id",
+	13: "last_heartbeat_at",
 }
 
 // Decode decodes RunOverviewMachinesItem from json.
@@ -47079,15 +47853,55 @@ func (s *RunOverviewMachinesItem) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"public_ip\"")
 			}
-		case "size":
+		case "vcpu":
 			if err := func() error {
-				s.Size.Reset()
-				if err := s.Size.Decode(d); err != nil {
+				s.Vcpu.Reset()
+				if err := s.Vcpu.Decode(d); err != nil {
 					return err
 				}
 				return nil
 			}(); err != nil {
-				return errors.Wrap(err, "decode field \"size\"")
+				return errors.Wrap(err, "decode field \"vcpu\"")
+			}
+		case "ram_gb":
+			if err := func() error {
+				s.RAMGB.Reset()
+				if err := s.RAMGB.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"ram_gb\"")
+			}
+		case "platform":
+			if err := func() error {
+				s.Platform.Reset()
+				if err := s.Platform.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"platform\"")
+			}
+		case "cpu_model":
+			if err := func() error {
+				s.CPUModel.Reset()
+				if err := s.CPUModel.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"cpu_model\"")
+			}
+		case "hw_class":
+			if err := func() error {
+				s.HwClass.Reset()
+				if err := s.HwClass.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"hw_class\"")
 			}
 		case "provider_resource_id":
 			if err := func() error {

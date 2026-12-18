@@ -36,6 +36,7 @@ import { MatrixCells } from './MatrixCells'
 import { MatrixGrid } from './MatrixGrid'
 import { MatrixLaunchDialog } from './MatrixLaunchDialog'
 import {
+  axisKind,
   axisProblem,
   axisValues,
   cellCount,
@@ -43,6 +44,7 @@ import {
   formValuesOf,
   gridRows,
   isNumericKind,
+  MACHINE_AXIS,
   matrixBody,
   matrixStepTotal,
 } from './matrix-model'
@@ -230,7 +232,7 @@ export function MatrixEditor({ slug, matrix }: { slug: string; matrix: Matrix | 
   const problems = values.axes.map((axis, i) =>
     axisProblem(
       axis,
-      kinds.get(axis.input),
+      axisKind(axis, kinds),
       values.axes.slice(0, i).map((row) => row.input)
     )
   )
@@ -419,7 +421,7 @@ export function MatrixEditor({ slug, matrix }: { slug: string; matrix: Matrix | 
                       <Text color="secondary">{t('matrices.form.axesHint')}</Text>
                     )}
                     {field.state.value.map((axis, index) => {
-                      const kind = kinds.get(axis.input)
+                      const kind = axisKind(axis, kinds)
                       const setValues = (next: string[]) =>
                         field.handleChange(
                           field.state.value.map((row, at) =>
@@ -439,17 +441,21 @@ export function MatrixEditor({ slug, matrix }: { slug: string; matrix: Matrix | 
                             aria-label={t('matrices.form.axisInput')}
                             value={axis.input || null}
                             disabled={!writable || loading}
-                            options={[...kinds]
+                            options={[...kinds, [MACHINE_AXIS, 'machine'] as const]
                               .filter(
                                 ([key]) =>
                                   key === axis.input ||
                                   !values.axes.some((row) => row.input === key)
                               )
-                              .map(([key, kind]) => ({
-                                value: key,
-                                label: key,
-                                description: kind,
-                              }))}
+                              .map(([key, kind]) =>
+                                key === MACHINE_AXIS
+                                  ? {
+                                      value: key,
+                                      label: t('matrices.form.machineAxis'),
+                                      description: t('matrices.form.machineAxisHint'),
+                                    }
+                                  : { value: key, label: key, description: kind }
+                              )}
                             onChange={(option) => {
                               if (option && option.value !== axis.input)
                                 field.handleChange(
@@ -495,7 +501,11 @@ export function MatrixEditor({ slug, matrix }: { slug: string; matrix: Matrix | 
                               disabled={disabled}
                               rows={2}
                               value={axis.values.join('\n')}
-                              placeholder={t('matrices.form.lines')}
+                              placeholder={
+                                kind === 'machine'
+                                  ? t('matrices.form.machines')
+                                  : t('matrices.form.lines')
+                              }
                               onChange={(e) => setValues(axisValues(e.currentTarget.value, kind))}
                             />
                           )}
@@ -505,7 +515,11 @@ export function MatrixEditor({ slug, matrix }: { slug: string; matrix: Matrix | 
                             fill="text"
                             variant="secondary"
                             tooltip={t('common.actions.remove')}
-                            aria-label={`${t('common.actions.remove')} ${axis.input}`}
+                            aria-label={`${t('common.actions.remove')} ${
+                              axis.input === MACHINE_AXIS
+                                ? t('matrices.form.machineAxis')
+                                : axis.input
+                            }`}
                             disabled={!writable}
                             onClick={() =>
                               field.handleChange(field.state.value.filter((_, at) => at !== index))
@@ -517,9 +531,11 @@ export function MatrixEditor({ slug, matrix }: { slug: string; matrix: Matrix | 
                                 {t(
                                   `matrices.form.problem.${
                                     problems[index] === 'value'
-                                      ? isNumericKind(kind)
-                                        ? 'number'
-                                        : 'text'
+                                      ? kind === 'machine'
+                                        ? 'machine'
+                                        : isNumericKind(kind)
+                                          ? 'number'
+                                          : 'text'
                                       : problems[index]
                                   }`
                                 )}
@@ -535,7 +551,7 @@ export function MatrixEditor({ slug, matrix }: { slug: string; matrix: Matrix | 
                         variant="secondary"
                         icon="plus"
                         type="button"
-                        disabled={!writable || loading || kinds.size <= values.axes.length}
+                        disabled={!writable || loading || kinds.size + 1 <= values.axes.length}
                         onClick={() =>
                           field.handleChange([...field.state.value, { input: '', values: [] }])
                         }
@@ -548,7 +564,7 @@ export function MatrixEditor({ slug, matrix }: { slug: string; matrix: Matrix | 
                       <Text color="secondary">{t('matrices.form.noCommon')}</Text>
                     )}
                     {values.axes
-                      .filter((a) => a.input && !kinds.has(a.input))
+                      .filter((a) => a.input && a.input !== MACHINE_AXIS && !kinds.has(a.input))
                       .map((axis) => (
                         <Text key={axis.input} color="warning">
                           {axis.input}:{' '}

@@ -58,7 +58,7 @@ _subject = "%s[inputs.storage] + ' · ' + %s[inputs.catalog] + ' · ' + %s[input
 
 def _stand(i, env):
     engines = lakehouse.engine_role()
-    runner = role("runner", size = "xl", mem = "highcpu", generator = True)
+    runner = role("runner", generator = True)
     store = s3.stand(_storages[i.storage], i, [engines, runner])
     query = lakehouse.stand(i, engines, store.balancers["engine"])
     return [engines, runner] + store.items + query.items + [link(runner, query.query)]
@@ -125,7 +125,7 @@ def _run(ctx, i, st):
 
 tpcds = test(
     "tpcds",
-    inputs = [storage, scale_factor, streams] + lakehouse.inputs + s3.inputs,
+    inputs = [storage, scale_factor, streams] + lakehouse.inputs,
     stand = _stand,
     steps = [step_load, step_benchmark],
     measures = [loaded_rows, loaded_bytes, write_seconds, power_seconds, throughput_seconds, maintenance_seconds],

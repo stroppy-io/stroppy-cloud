@@ -28,7 +28,7 @@ func TestE2EConcurrentLaunch(t *testing.T) {
 			e.graphene.mu.Unlock()
 			base := "/api/v1/t/" + tenantSlug
 			profileID := e.yandexProfile(tok, tenantSlug)
-			payload, err := json.Marshal(map[string]string{"test": tenantSlug + "/x@0.1.0/x", "provider_profile_id": profileID})
+			payload, err := json.Marshal(map[string]any{"test": tenantSlug + "/x@0.1.0/x", "provider_profile_id": profileID, "bind": fixtureBind()})
 			if err != nil {
 				t.Fatal(err)
 			}

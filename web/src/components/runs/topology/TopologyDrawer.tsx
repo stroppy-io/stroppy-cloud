@@ -5,6 +5,7 @@ import { KeyValueList, type KV } from '@components/KeyValueList'
 import { RelativeTime } from '@components/RelativeTime'
 import { StatusBadge } from '@components/StatusBadge'
 import { Badge, Button, Drawer, Icon, Stack, Text } from '@grafana/ui'
+import { machineShape } from '@helpers/machine'
 import { roleLabel } from '@helpers/roles'
 import { useTenant } from '@hooks/useTenant'
 import { useState } from 'react'
@@ -43,9 +44,12 @@ function MachineDetails({
         '—'
       ),
     },
+    { label: f('machine'), value: machineShape(t, machine) ?? '—' },
+    { label: f('platform'), value: machine.platform ?? '—' },
+    { label: f('cpuModel'), value: machine.cpu_model ?? '—' },
     {
-      label: f('size'),
-      value: machine.size ? <Badge text={machine.size} color="darkgrey" /> : '—',
+      label: f('hwClass'),
+      value: machine.hw_class ? <Badge text={machine.hw_class} color="darkgrey" /> : '—',
     },
     { label: f('address'), value: machine.address ? <CopyText value={machine.address} /> : '—' },
     {

@@ -2,12 +2,12 @@ import { packQueries } from '@api/queries/packs'
 import { type MatrixCell, type MatrixCellComparison, presetQueries } from '@api/queries/presets'
 import type { Run } from '@api/types'
 import { AppLink } from '@app/AppLink'
-import { PackCPUWarnings } from '@components/PackCPUWarnings'
 import { PackRunCell } from '@components/pack-pages/PackRunCell'
 import { SimpleTable } from '@components/report/ReportPrimitives'
 import { StatusBadge } from '@components/StatusBadge'
 import { Badge, Stack, Text } from '@grafana/ui'
 import { formatDuration } from '@helpers/format'
+import { machineShape } from '@helpers/machine'
 import { noPackRows, type PackRows, packRowKeys, packRowTitle } from '@helpers/pack-rows'
 import { refusalWords, testTexts } from '@helpers/pack-texts'
 import { stageText } from '@helpers/run-progress'
@@ -155,16 +155,20 @@ export function MatrixCells({
                 ) : (
                   <Stack direction="column" gap={1} alignItems="flex-start">
                     <Badge color="green" text={t('matrices.cell.ready')} />
-                    <PackCPUWarnings warnings={cell.warnings} />
                   </Stack>
                 )}
               </td>
               <td>
-                {inputSummary(
-                  cell.inputs,
-                  6,
-                  (key) => words.get(cell.test ?? '')?.get(`inputs.${key}`) ?? key
-                ) || '—'}
+                {[
+                  cell.machine ? machineShape(t, cell.machine) : undefined,
+                  inputSummary(
+                    cell.inputs,
+                    6,
+                    (key) => words.get(cell.test ?? '')?.get(`inputs.${key}`) ?? key
+                  ),
+                ]
+                  .filter(Boolean)
+                  .join(' · ') || '—'}
               </td>
               <td className="mono">{cell.test ?? '—'}</td>
               {hasEstimates && (

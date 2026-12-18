@@ -8,7 +8,7 @@ import (
 
 func icelake(name, role string, ramGB float64) MachineReport {
 	return MachineReport{
-		Role: role, Name: name, Size: "l", Platform: "standard-v3", DiskClasses: []string{"ssd"},
+		Role: role, Name: name, Platform: "standard-v3", DiskClasses: []string{"ssd"},
 		Facts: &MachineFacts{
 			Model: "Intel Xeon Processor (Icelake)", Vendor: "GenuineIntel", Sockets: 1, CoresPerSocket: 4,
 			ThreadsPerCore: 2, NUMANodes: 1, VCPU: 8, RAMGB: ramGB,
@@ -40,9 +40,9 @@ func TestHardwareKey(t *testing.T) {
 			want:     "1xIntel Xeon Processor (Icelake)|GenuineIntel|1/4/2|1|8c32g|ssd:standard-v3",
 		},
 		{
-			name:     "a machine without facts reads by its ordered size",
-			machines: []MachineReport{{Role: "db", Size: "m", VCPU: 4, RAMGB: 16, Platform: "standard-v3"}},
-			want:     "1xm|4c16g|:standard-v3",
+			name:     "a machine without facts reads by what it was ordered as",
+			machines: []MachineReport{{Role: "db", VCPU: 4, RAMGB: 16, Platform: "standard-v3"}},
+			want:     "1x4c16g|:standard-v3",
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

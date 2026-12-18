@@ -57,7 +57,7 @@ pack/             платформа пакетов на Starlark (docs/packs.md
 машины через `graphene.Client.Machines` (дерево + состояние агента), создаёт
 и удаляет стенд через `Resources.Apply/Delete`. Интерпретатор: `bind.Bind`
 принимает `stands` из входа (по именам или `select` по меткам; одна машина —
-несколько ролей; ниже номинала — предупреждение; `reuse` → `spec_mismatch`
+несколько ролей; машина стенда — какой её называют её факты; `reuse` → `spec_mismatch`
 с диффом), привязанные машины `pipeline.AttachAgent` вместо объявления (ВМ для
 них нет), сервис при reuse — `dockerlib.AttachContainer`, `ctx.command`/job на
 привязанной машине → `PackResult.Dirty`, `KeepStand` → `pipeline.OnStand`,
@@ -247,7 +247,7 @@ machine, path = ...)` хранит файл машины как он есть, �
 Лог воркера прогона читается по имени пода (`kubectl -n graphene logs <pod> -c run`), не по
 Deployment, и воркер исчезает через несколько минут после закрытия прогона.
 
-`st.<role>` несёт `size`/`mem`/`generator`, `st.<service>` и `st.<job>` —
+`st.<role>` несёт `vcpu`/`ram_gb`/`generator`, `st.<service>` и `st.<job>` —
 что объявили (`image`, `cmd`, `entrypoint`, `files`, `tls`, …). `failure(...)`
 хранит позицию: проверка reachable матчит отказ, переданный тесту через
 функцию чужого пакета, по месту объявления. TLS-группа прогона — `tls(group,
@@ -267,19 +267,29 @@ Victoria: `TestIntegrationLatencySeries`; у тестового экземпля
 Правило пакета: `i` несёт только входы теста; чужое читается через аргументы.
 ## Машины (1.5, §10)
 
-Линейка — конфиг ядра (`infra.packs.run.lineup`: vCPU и индекс класса, ГБ/vCPU
-профиля памяти), ключи — словарь языка (`pack/abi.Sizes/Mems`), сервер не
-стартует с иной. `pack/bind.Bind(..., lineup, ...)` читает её из входа прогона;
-провайдер даёт семейство по профилю памяти (`host.Provider.Platform`,
-yandex: все три профиля — standard-v3: семей highcpu-v3/highmem-v3 в облаке нет, память профиля задаётся на vCPU). Калибровка — `activities.CalibJob`
+Пакет машин не выбирает. Машину каждой роли задаёт привязка запуска:
+`spec.Binding.Machines` (`{vcpu, ram_gb, platform, disks}`) или машины
+стенда; умолчания нет (`bind.machineOf`: `pack_machine_not_given`,
+`pack_machine_invalid`, `pack_machine_and_stand`; диск без `need` и без
+размера — `pack_disk_not_sized`). Пустая платформа — семейство провайдера
+по умолчанию (`host.Provider.Platform`, yandex — `standard-v3`). Стенд
+читает машину в `env.machine(role)` (`bind.RoleMachines`: заказанная или
+наименьшая из машин стенда; при проверке публикации — None), `st.<role>`
+несёт `vcpu`, `ram_gb`, `generator`. `bind.Declare` — роли, их число и
+диски с нуждой на этих входах до связывания (операция исполнителя `roles`,
+ручка `POST /runs:roles`). Тесты пакетов `t.stand`/`t.run` принимают
+`machines = {role: {...}}`, иначе машина фикстуры 4 vCPU / 16 ГБ; тесты Go
+берут `pack/bind/bindtest.Every`. Линейка (`infra.packs.run.lineup`: vCPU
+и индекс класса) машин не заказывает — по ней калибровка называет класс
+измеренной машины. Калибровка — `activities.CalibJob`
 (контейнер `deployments/calib`, `make calib-image`) + `activities.ParseCalib`,
 `NameHostStat` до и после (`activities.StealPct`), идёт в `prepareMachines`
 параллельно с pull; индекс = 100 × cpu_mt / `reference_vcpu` (пока 0 — не
 считается), эффективный класс — `spec.Lineup.NearestClass`; отпечаток —
 `spec.HardwareKey` из фактов агента (`NameMachineFacts`, blob из worker plane).
 `agentfacts.FromAgent` переводит тот же инвентарь из записи Graphene для
-предпросмотра стендов: известный недостаток vCPU даёт предупреждение, а не
-отказ. Без фактов сравнение не делается.
+предпросмотра стендов: факты машины стенда — её vCPU и RAM для
+`env.machine` и `st.<role>`.
 Шум — `armNoise`/`pollSteal` за время теста, p95 против `steal_threshold`: stealing
 семплируется отрезками (`stroppy.noise.sample`, одна activity на отрезок: первый
 отрезок — два интервала, каждый следующий вдвое длиннее, до `noiseSpan` = 5 минут);

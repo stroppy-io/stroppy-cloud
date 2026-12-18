@@ -92,6 +92,25 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/PackRunValidation' }
         default: { $ref: '#/components/responses/Problem' }
+  /api/v1/t/{slug}/runs:roles:
+    post:
+      operationId: runRoles
+      tags: [Runs]
+      summary: The roles a package test's stand asks a launch to give a machine, with their disks, on these inputs.
+      parameters:
+        - $ref: '#/components/parameters/slug'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PackRunInput' }
+      responses:
+        '200':
+          description: The roles in the stand's order; the stand reads the machines the binding gives so far.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PackRunRoles' }
+        default: { $ref: '#/components/responses/Problem' }
   /api/v1/t/{slug}/runs:facets:
     get:
       operationId: getRunFacets

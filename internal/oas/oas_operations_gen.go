@@ -178,6 +178,7 @@ const (
 	RevokeShareOperation                     OperationName = "RevokeShare"
 	RevokeTenantTokenOperation               OperationName = "RevokeTenantToken"
 	RotateWebhookSecretOperation             OperationName = "RotateWebhookSecret"
+	RunRolesOperation                        OperationName = "RunRoles"
 	RunScheduleNowOperation                  OperationName = "RunScheduleNow"
 	ShareComparisonOperation                 OperationName = "ShareComparison"
 	ShareMatrixRunOperation                  OperationName = "ShareMatrixRun"

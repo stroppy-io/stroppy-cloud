@@ -11,7 +11,6 @@ load("scripts.star", "scripts")
 
 STROPPY = stroppy.release("6.7.1")
 
-runner_size = input.size("runner_size", default = "m")
 load_workers = input.int("load_workers", min = 0, max = 1024, default = 1)
 # The windows of a run: its warm-up wait, its load and its measurement;
 # each run of `runs` has its own, named after it.
@@ -297,7 +296,7 @@ def _tuning(ctx, i, st, engine):
     """Saves the configuration files of the stand's services and jobs as the
     first machine of each got them — postgresql.conf, my.cnf, patroni.yml,
     haproxy.cfg, settings.sql… — each under `# name: path`, a file the same
-    text on two of them once; then what the engine adds that lives in no
+    text on two of them once, an empty one not at all; then what the engine adds that lives in no
     file (`engine.tuning(i, st)`: name -> text, its server's flags). A
     metrics exporter's files are no tuning."""
     blocks, seen = [], {}
@@ -308,7 +307,7 @@ def _tuning(ctx, i, st, engine):
         files = svc.files(svc.first().machine) if type(svc.files) == "function" else svc.files
         for path in sorted(files.keys()):
             text = files[path]
-            if type(text) != "string" or not path.endswith(_CONFIG_SUFFIXES) or seen.get(path + "\n" + text):
+            if type(text) != "string" or not text.strip() or not path.endswith(_CONFIG_SUFFIXES) or seen.get(path + "\n" + text):
                 continue
             seen[path + "\n" + text] = True
             blocks.append("# %s: %s\n%s" % (key, path, text.rstrip("\n")))
@@ -515,7 +514,7 @@ def benchmark(key, engine, script, inputs, data, parameters, scale = None,
         return {"script": script, "raw_data_gb": data(i), "vus": options.concurrent(i)}
 
     def stand(i, env):
-        runner = role("runner", size = i.runner_size, mem = "highcpu", generator = True)
+        runner = role("runner", generator = True)
         raw = data(i)
         disk = -int(-(raw * 3 + 2) // 1) if raw > 0 else 1
         concurrent = options.concurrent(i)
@@ -587,7 +586,7 @@ def benchmark(key, engine, script, inputs, data, parameters, scale = None,
         shown.update(page)
     shown["overview"] = grid(shown["overview"], tuned, cols = 1) if "overview" in shown else tuned
     return test(key,
-        inputs = engine.inputs + [runner_size] + inputs + client_inputs,
+        inputs = engine.inputs + inputs + client_inputs,
         stand = stand, run = run, rules = rules,
         steps = steps,
         measures = measures, files = [report, runs.baseline_report, tuning] + ([delivery] if script.startswith("tpcc/") else []),

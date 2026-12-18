@@ -5,7 +5,6 @@
   "tests.simple": "Простой ключ-значение на драйвере noop",
   "tests.baseline": "Нагрузка baseline на драйвере noop",
   "tests.execute_sql": "SQL на драйвере noop",
-  "inputs.runner_size": "Класс машины",
   "inputs.warmup": "Прогрев",
   "inputs.duration": "Замер",
   "inputs.vus": "Виртуальные пользователи",

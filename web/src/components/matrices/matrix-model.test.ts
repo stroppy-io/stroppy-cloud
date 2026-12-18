@@ -11,11 +11,13 @@ import {
   emptyMatrix,
   formValuesOf,
   gridRows,
+  MACHINE_AXIS,
   matrixBody,
   matrixRenderRuns,
   matrixStepTotal,
   outcomeOf,
   parseAxisValue,
+  parseMachine,
   sharedKinds,
   stillGoing,
   textOfValue,
@@ -285,4 +287,48 @@ it.each([
 ] as const)('says what is wrong with an axis: %s', (_, axis, kind, problem) => {
   const taken = problem === 'duplicate' ? ['warehouses'] : []
   expect(axisProblem({ input: axis.input, values: [...axis.values] }, kind, taken)).toBe(problem)
+})
+
+describe('the machine axis', () => {
+  it.each([
+    ['vCPU and RAM', '16/64', { vcpu: 16, ram_gb: 64 }],
+    ['with a platform', ' 8 / 32 / highfreq-v3 ', { vcpu: 8, ram_gb: 32, platform: 'highfreq-v3' }],
+    ['fractional RAM', '2/0.5', { vcpu: 2, ram_gb: 0.5 }],
+    ['no RAM', '16', undefined],
+    ['zero vCPU', '0/16', undefined],
+    ['words', 'large', undefined],
+  ])('reads %s', (_, text, want) => {
+    expect(parseMachine(text)).toEqual(want)
+  })
+
+  it('goes to the API as a machine axis and comes back as typed', () => {
+    const values = {
+      ...emptyMatrix,
+      name: 'by machine',
+      presets: ['p'],
+      axes: [
+        { input: MACHINE_AXIS, values: ['8/32', '16/64/highfreq-v3'] },
+        { input: 'warehouses', values: ['10'] },
+      ],
+    }
+    const body = matrixBody(values, kinds)
+    expect(body.axes).toEqual([
+      {
+        machine: true,
+        values: [
+          { vcpu: 8, ram_gb: 32 },
+          { vcpu: 16, ram_gb: 64, platform: 'highfreq-v3' },
+        ],
+      },
+      { input: 'warehouses', values: [10] },
+    ])
+    expect(formValuesOf(body).axes).toEqual(values.axes)
+    expect(axisSummary(body)).toBe('vCPU/RAM: 8/32, 16/64/highfreq-v3 · warehouses: 10')
+    expect(cellCount(body)).toBe(2)
+  })
+
+  it('names a machine it cannot read', () => {
+    expect(axisProblem({ input: MACHINE_AXIS, values: ['8/32'] }, 'machine')).toBeUndefined()
+    expect(axisProblem({ input: MACHINE_AXIS, values: ['8'] }, 'machine')).toBe('value')
+  })
 })

@@ -40,10 +40,12 @@ type PackSnapshot struct {
 	PresetID             *uuid.UUID       `json:"preset_id,omitempty"`
 	// VisibleInputs are the launch inputs without their secrets, each with
 	// its effective value: what a comparison may show.
-	VisibleInputs     map[string]string            `json:"visible_inputs,omitempty"`
-	Topology          *bind.Plan                   `json:"topology,omitempty"`
-	Stands            map[string]spec.StandBinding `json:"stands,omitempty"`
-	ExternalResources []string                     `json:"external_resources,omitempty"`
+	VisibleInputs map[string]string            `json:"visible_inputs,omitempty"`
+	Topology      *bind.Plan                   `json:"topology,omitempty"`
+	Stands        map[string]spec.StandBinding `json:"stands,omitempty"`
+	// RoleMachines are the machines the launch ordered for its roles.
+	RoleMachines      map[string]spec.MachineBinding `json:"role_machines,omitempty"`
+	ExternalResources []string                       `json:"external_resources,omitempty"`
 	// StandOp is the stand operation the run performs instead of running
 	// its test (nil: an ordinary run).
 	StandOp *StandOpSnapshot `json:"stand_op,omitempty"`
@@ -82,6 +84,7 @@ type PackValidation struct {
 // PackExecutor evaluates a pinned package in a bounded worker.
 type PackExecutor interface {
 	Preview(ctx context.Context, files host.Closure, module version.Module, run *spec.PackRun) (bind.Plan, error)
+	Roles(ctx context.Context, files host.Closure, module version.Module, run *spec.PackRun) ([]bind.RoleNeed, error)
 }
 
 // PackClosures loads files by the published closure rather than re-resolving them.
@@ -144,6 +147,28 @@ func (s *Service) ValidatePack(ctx context.Context, actor auth.Actor, tenantID u
 	_, validation, err := s.preparePack(ctx, actor, tenantID, req)
 
 	return validation, err
+}
+
+// PackRoles is what the stand of the launch's test asks of it on its inputs:
+// the roles to give a machine and their disks. It has no side effects.
+func (s *Service) PackRoles(ctx context.Context, actor auth.Actor, tenantID uuid.UUID,
+	req packrun.Request,
+) ([]bind.RoleNeed, error) {
+	if err := s.member(ctx, actor, tenantID); err != nil {
+		return nil, err
+	}
+
+	input, files, err := s.loadPack(ctx, actor, tenantID, req)
+	if err != nil {
+		return nil, err
+	}
+
+	roles, err := s.pack.executor.Roles(ctx, files, input.Module, &input.Run)
+	if err != nil {
+		return nil, packrun.ScrubRefusal(err, manifestOf(&input), input.Run.Inputs)
+	}
+
+	return roles, nil
 }
 
 func (s *Service) LaunchPack(ctx context.Context, actor auth.Actor, tenantID uuid.UUID, req packrun.Request,
@@ -336,16 +361,18 @@ func (s *Service) replayPack(ctx context.Context, tenantID uuid.UUID, key, hash 
 	return existing, true, nil
 }
 
-func (s *Service) preparePack(ctx context.Context, actor auth.Actor, tenantID uuid.UUID,
+// loadPack is the launch's run input with the stands it brings, and the
+// files of its pinned closure.
+func (s *Service) loadPack(ctx context.Context, actor auth.Actor, tenantID uuid.UUID,
 	req packrun.Request,
-) (packrun.Input, PackValidation, error) {
+) (packrun.Input, host.Closure, error) {
 	if err := packrun.CheckExternalBindings(req.Binding); err != nil {
-		return packrun.Input{}, PackValidation{}, err
+		return packrun.Input{}, nil, err
 	}
 
 	slug, namespace, err := s.tenantScope(ctx, actor, tenantID)
 	if err != nil {
-		return packrun.Input{}, PackValidation{}, err
+		return packrun.Input{}, nil, err
 	}
 
 	input, err := s.pack.prepare.PrepareInput(ctx, actor, packrun.Scope{
@@ -353,18 +380,29 @@ func (s *Service) preparePack(ctx context.Context, actor auth.Actor, tenantID uu
 		Namespace: namespace,
 	}, req)
 	if err != nil {
-		return packrun.Input{}, PackValidation{}, err
+		return packrun.Input{}, nil, err
 	}
 
 	if err := s.pack.bring(s.scope(ctx, namespace), tenantID, &input.Run); err != nil {
-		return packrun.Input{}, PackValidation{}, err
+		return packrun.Input{}, nil, err
 	}
 
 	input.Namespace = namespace
 
 	files, err := s.pack.closures.ClosureFiles(ctx, input.Release.Closure)
 	if err != nil {
-		return packrun.Input{}, PackValidation{}, fmt.Errorf("pack closure: %w", err)
+		return packrun.Input{}, nil, fmt.Errorf("pack closure: %w", err)
+	}
+
+	return input, files, nil
+}
+
+func (s *Service) preparePack(ctx context.Context, actor auth.Actor, tenantID uuid.UUID,
+	req packrun.Request,
+) (packrun.Input, PackValidation, error) {
+	input, files, err := s.loadPack(ctx, actor, tenantID, req)
+	if err != nil {
+		return packrun.Input{}, PackValidation{}, err
 	}
 
 	plan, err := s.pack.executor.Preview(ctx, files, input.Module, &input.Run)
@@ -511,6 +549,7 @@ func packRow(actor auth.Actor, tenantID uuid.UUID, input *packrun.Input, validat
 					Resources: validation.Plan.Resources, Links: validation.Plan.Links,
 				},
 				Stands:            input.Run.Binding.Stands,
+				RoleMachines:      input.Run.Binding.Machines,
 				ExternalResources: slices.Sorted(maps.Keys(input.Run.Binding.External)),
 			},
 		},

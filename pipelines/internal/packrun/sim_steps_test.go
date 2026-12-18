@@ -27,7 +27,7 @@ tps = measure("tps", unit = "reqps", better = "higher")
 report = file("report")
 broken = failure("broken", params = ["check"])
 def stand(i, env):
-    db = role("db", count = 1, size = "m")
+    db = role("db", count = 1)
     svc = service("svc", on = db.first(), image = "ghcr.io/stroppy-io/svc:1", ready = ["ok"])
     return [db, svc, link(db, svc)]
 def run(ctx, i, st):
@@ -149,7 +149,7 @@ const plannedSrc = `
 warehouses = input.int("warehouses", min = 1, default = 10)
 s_run = step("run", expected = seconds(10))
 def stand(i, env):
-    return [role("db", count = 1, size = "m")]
+    return [role("db", count = 1)]
 def run(ctx, i, st):
     ctx.container(st.db.first(), "ghcr.io/stroppy-io/tool:1", args = ["short"], step = s_run, name = "a",
                   expected = minutes(5))

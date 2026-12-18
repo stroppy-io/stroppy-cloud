@@ -21,7 +21,7 @@ func TestSimulatedPackRunSysfsRestore(t *testing.T) {
 		scalar  = "/sys/kernel/mm/transparent_hugepage/khugepaged/defrag"
 		stand   = `
 def stand(i, env):
-    db = role("db", count = 1, size = "m")
+    db = role("db", count = 1)
     settings = [
         host.sysfs("/sys/kernel/mm/transparent_hugepage/enabled", "never", on = db),
         host.sysfs("/sys/kernel/mm/transparent_hugepage/khugepaged/defrag", "0", on = db),

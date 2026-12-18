@@ -2,7 +2,6 @@
   "inputs.protocol": "Протокол",
   "inputs.dsn": "DSN",
   "inputs.sql_body": "SQL",
-  "inputs.runner_size": "Класс машины",
   "inputs.warmup": "Прогрев",
   "inputs.duration": "Замер",
   "inputs.vus": "Виртуальные пользователи",

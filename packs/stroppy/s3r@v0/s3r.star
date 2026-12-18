@@ -114,7 +114,7 @@ def _deploy(i, storage):
         "s3r", on = storage, image = IMAGE, ports = [PORT, _iproto, _http, _pgproto, _fragments],
         files = lambda m: {
             _config: config(m.ip, [p.ip for p in peers(svc, storage)]),
-            _init: init_sql(i.storage_disk_gb),
+            _init: init_sql(int(m.disk("d1").gb)),
         },
         env = lambda m: node_env(m.ip, [p.ip for p in peers(svc, storage)]),
         # The instance's own files beside the first disk's extents.

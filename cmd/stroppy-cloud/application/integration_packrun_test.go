@@ -134,7 +134,7 @@ func TestIntegrationPackRun(t *testing.T) {
 		ClosureSHA256 string `json:"closure_sha256"`
 	}
 	e.want(e.req(http.MethodPost, base+"/runs", map[string]any{
-		"test": slug + "/x@v0/0.1.0/x", "inputs": map[string]int{"warehouses": 2}, "provider_profile_id": profileID,
+		"test": slug + "/x@v0/0.1.0/x", "inputs": map[string]int{"warehouses": 2}, "provider_profile_id": profileID, "bind": fixtureBind(),
 	}, tok), 201, &receipt)
 	require.Equal(t, release.ClosureSHA256, receipt.ClosureSHA256)
 	require.Equal(t, "completed", finishRunWithin(t, e, base, tok, receipt.ID.String(), 30*time.Second).Status)
@@ -336,7 +336,7 @@ x = test("x", inputs = [warehouses], stand = stand, steps = [s_run], measures = 
 		ID uuid.UUID `json:"id"`
 	}
 	e.want(e.req(http.MethodPost, base+"/runs", map[string]any{
-		"test": slug + "/x@v0/0.1.0/x", "inputs": map[string]int{"warehouses": 2}, "provider_profile_id": profileID,
+		"test": slug + "/x@v0/0.1.0/x", "inputs": map[string]int{"warehouses": 2}, "provider_profile_id": profileID, "bind": fixtureBind(),
 	}, tok), 201, &receipt)
 	require.Equal(t, "completed", finishRunWithin(t, e, base, tok, receipt.ID.String(), 30*time.Second).Status)
 
@@ -466,7 +466,7 @@ func TestIntegrationPackRunSavesFileBeforeFailure(t *testing.T) {
 		ID uuid.UUID `json:"id"`
 	}
 	e.want(e.req(http.MethodPost, base+"/runs", map[string]any{
-		"test": slug + "/x@v0/0.1.0/x", "inputs": map[string]int{"warehouses": 3}, "provider_profile_id": profileID,
+		"test": slug + "/x@v0/0.1.0/x", "inputs": map[string]int{"warehouses": 3}, "provider_profile_id": profileID, "bind": fixtureBind(),
 	}, tok), 201, &receipt)
 	require.Equal(t, "failed", finishRunWithin(t, e, base, tok, receipt.ID.String(), 30*time.Second).Status)
 
@@ -537,7 +537,7 @@ func TestIntegrationPackRunBesideWorkers(t *testing.T) {
 			ClosureSHA256 string `json:"closure_sha256"`
 		}
 		e.want(e.req(http.MethodPost, base+"/runs", map[string]any{
-			"test": slug + "/x@v0/0.1.0/x", "inputs": map[string]int{"warehouses": warehouses}, "provider_profile_id": profileID,
+			"test": slug + "/x@v0/0.1.0/x", "inputs": map[string]int{"warehouses": warehouses}, "provider_profile_id": profileID, "bind": fixtureBind(),
 		}, tok), http.StatusCreated, &receipt)
 		require.Equal(t, release.ClosureSHA256, receipt.ClosureSHA256)
 

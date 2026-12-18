@@ -35,7 +35,7 @@
     "profileHint": "The cloud account that pays for this run.",
     "profileRequired": "Choose a provider profile.",
     "binding": "Your stands",
-    "bindingHint": "A role left out is created by the provider for the run.",
+    "bindingHint": "A role left out is created by the provider for the run, on the machine the Machines section orders.",
     "identity": "Name and description",
     "where": "Where it runs",
     "boundStands": "your stands: {{count}}"
@@ -74,9 +74,9 @@
     "general": "Cloud account",
     "ready": "Can be started now",
     "duration": "Expected time",
-    "created": "new machines: {{count}} · {{size}}",
+    "created": "new machines: {{count}} · {{machine}}",
     "borrowed": "your machines: {{count}}",
-    "mixed": "new machines: {{created}} · {{size}}, yours: {{borrowed}}"
+    "mixed": "new machines: {{created}} · {{machine}}, yours: {{borrowed}}"
   },
   "export": {
     "yaml": "Export YAML",

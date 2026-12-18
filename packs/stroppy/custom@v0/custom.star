@@ -60,8 +60,8 @@ sql_body     = input.text("sql_body", default = "SELECT 1")
 
 # -- The stand: the image on every db machine, its exporter next to it --
 def stand(i, env, workload):
-    db = role("db", count = i.nodes, size = machines.size(i, "db", "m"), mem = "standard",
-              disks = [disk("data", gb = machines.disk_gb(i, "db"), need = workload.data_gb, cls = "ssd", mount = "/data")])
+    db = role("db", count = i.nodes,
+              disks = [disk("data", need = workload.data_gb, cls = "ssd", mount = "/data")])
     custom = service("custom", on = db, image = i.image, ports = [i.port],
                      env = json.decode(i.env), cmd = json.decode(i.cmd),
                      ready = i.healthcheck.split() if i.healthcheck else None,
@@ -108,8 +108,7 @@ def url(st, i):
 def engine(proto):
     protocol = input.choice("protocol", [proto], default = proto)
     return struct(inputs = [protocol, image, port, user, password, database, url_override, nodes,
-                            env_text, cmd_text, data_dir, healthcheck, metrics_port, metrics_path] +
-                           machines.inputs(["db"], disks = ["db"]),
+                            env_text, cmd_text, data_dir, healthcheck, metrics_port, metrics_path],
                   scripts = scripts[proto], driver = drivers[proto], stand = stand, client = client, url = url,
                   # The run table's name of the stand: a CEL expression over the run's inputs.
                   subject = "inputs.image")

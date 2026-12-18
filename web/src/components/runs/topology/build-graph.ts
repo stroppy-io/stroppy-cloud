@@ -21,7 +21,7 @@ export type MachineNodeData = {
   roleClass: RoleClass
   status: string
   presence: string
-  size?: string
+  shape?: string
   address?: string
   publicIp?: string
   accent: string
@@ -221,7 +221,7 @@ export function buildTopologyGraph(input: TopoInput, colors: TopoColors): TopoGr
           roleClass: cls,
           status: m.status,
           presence: m.presence,
-          size: m.size,
+          shape: [m.vcpu && `${m.vcpu} vCPU`, m.hw_class].filter(Boolean).join(' · '),
           address: m.address,
           publicIp: m.public_ip,
           accent: colors.role(cls),

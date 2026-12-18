@@ -25,6 +25,7 @@ const LATIN_BY_DESIGN = new Set([
   'common.quota.vpc_vpcs',
   'common.quota.ec2_elastic_ips',
   'common.quotaUnit.vcpus',
+  'machines.vcpu',
   'dashboard.providers.quotaOf',
   'kit.title',
   'landing.footer.legal',

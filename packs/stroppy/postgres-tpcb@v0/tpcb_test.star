@@ -79,19 +79,21 @@ def test_the_config_carries_the_collector():
     t.run(tpcb, bare)
     t.eq("-f" in t.calls(bare, "container")[0]["args"], False)
 
-# The launch sets a role's machine class and data disk over the engine's.
-def test_machine_sizes_from_the_launch():
-    st = t.stand(tpcb, inputs = {"branches": 1, "replicas": 1, "db_size": "xl", "db_replica_size": "l"})
-    t.eq(st.db.size, "xl")
-    t.eq(st.db_replica.size, "l")
-    t.eq(t.stand(tpcb, inputs = {"branches": 1, "replicas": 0}).db.size, "m")
+# The launch gives every role its machine; the stand reads it, it names none.
+def test_machines_come_from_the_launch():
+    machines = {"db": {"vcpu": 32, "ram_gb": 128}, "db_replica": {"vcpu": 16, "ram_gb": 64}}
+    st = t.stand(tpcb, inputs = {"branches": 1, "replicas": 1}, machines = machines)
+    t.eq(st.db.vcpu, 32)
+    t.eq(st.db.ram_gb, 128.0)
+    t.eq(st.db_replica.vcpu, 16)
 
-# A MariaDB stand takes the launch's machine sizes and disk, as MySQL's does.
-def test_mariadb_sizes_come_from_the_launch():
-    st = t.stand(tpcb_mariadb, inputs = {"branches": 1, "db_size": "xl", "db_disk_gb": 500, "replicas": 1, "db_replica_size": "l"})
-    t.eq(st.db.size, "xl")
+# A MariaDB stand takes the launch's machines and disk, as MySQL's does.
+def test_mariadb_machines_come_from_the_launch():
+    machines = {"db": {"vcpu": 32, "ram_gb": 128, "disks": {"data": 500}}, "db_replica": {"vcpu": 16, "ram_gb": 64}}
+    st = t.stand(tpcb_mariadb, inputs = {"branches": 1, "replicas": 1}, machines = machines)
+    t.eq(st.db.vcpu, 32)
     t.eq(st.db.first().disk("data").gb, 500.0)
-    t.eq(st.db_replica.size, "l")
+    t.eq(st.db_replica.vcpu, 16)
 
 # A SQL limit of the launch wins over the tuned one; stock tuning sets only
 # what the launch names.
@@ -235,10 +237,10 @@ def test_pgbouncer_next_to_the_patroni_primary():
     t.eq(getattr(st, "pgbouncer").count, 1)
     t.eq(st.postgres.count, 1)
 
-# A larger disk is the launch's to give; one below the engine's size for the
-# workload fails the stand (`machines.disk_gb`), before anything is bound.
+# A larger disk is the launch's to give; one below what the workload takes
+# is the platform's refusal, before anything is bound.
 def test_a_larger_disk_is_the_launch_s_to_give():
-    st = t.stand(tpcb, inputs = {"branches": 1, "db_disk_gb": 2000})
+    st = t.stand(tpcb, inputs = {"branches": 1}, machines = {"db": {"vcpu": 8, "ram_gb": 32, "disks": {"data": 2000}}})
     t.eq(st.db.first().disk("data").gb, 2000.0)
 
 # The tiers of the launch reach the cluster configuration as the old form

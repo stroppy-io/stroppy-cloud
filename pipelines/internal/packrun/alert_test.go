@@ -19,7 +19,7 @@ s_run = step("run", expected = seconds(30))
 m = measure("m", unit = "ms", better = "lower", series = metric("latency"))
 high = alert("high", m, above = 10, hold = seconds(5), level = "fail")
 def stand(i, env):
-    return [role("runner", size = "s", generator = True)]
+    return [role("runner", generator = True)]
 def run(ctx, i, st):
     ctx.sleep(seconds(30), step = s_run)
 x = test("x", inputs = [warehouses], stand = stand, steps = [s_run], measures = [m], alerts = [high], run = run)

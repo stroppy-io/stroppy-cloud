@@ -74,13 +74,15 @@ export interface ExternalBinding {
 }
 
 // A binding with nothing in it is no binding.
-export function bindingOf(
-  stands: Record<string, StandBinding>,
-  external: Record<string, ExternalBinding>
-): Binding {
+export function bindingOf(parts: {
+  machines?: Binding['machines']
+  stands?: Record<string, StandBinding>
+  external?: Record<string, ExternalBinding>
+}): Binding {
   const bind: Binding = {}
-  if (Object.keys(stands).length > 0) bind.stands = stands
-  if (Object.keys(external).length > 0) bind.external = external
+  if (parts.machines && Object.keys(parts.machines).length > 0) bind.machines = parts.machines
+  if (parts.stands && Object.keys(parts.stands).length > 0) bind.stands = parts.stands
+  if (parts.external && Object.keys(parts.external).length > 0) bind.external = parts.external
   return bind
 }
 

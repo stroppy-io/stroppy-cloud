@@ -50,7 +50,7 @@ func TestEveryExampleStartsAsItIs(t *testing.T) {
 			bound, err := bind.Bind(loaded.Thread, loaded.Test, loaded.Inputs, bind.Profile{
 				RunID: "example-" + e.ID, Provider: "yandex", Name: "examples", Region: "ru-central1-a",
 				DiskClasses: map[string]string{"ssd": "network-ssd"},
-			}, spec.DefaultLineup(), nil, spec.Binding{}, 100)
+			}, nil, spec.Binding{Machines: e.Machines}, 100)
 			require.NoError(t, err)
 
 			// The machines are bound; the platform gives each its address

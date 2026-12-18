@@ -19,7 +19,7 @@ func TestSimulatedManagedYDBUsesProfileAuthorization(t *testing.T) {
 
 	const stand = `
 def stand(i, env):
-    runner = role("db", size = "s", generator = True)
+    runner = role("db", generator = True)
     return [runner, ydb_dedicated("database", node_count = 4)]
 `
 	src := `load("@provider/yandex", "ydb_dedicated")` + "\n" + mountModule(stand)

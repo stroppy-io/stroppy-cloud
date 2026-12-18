@@ -87,7 +87,7 @@ tps = measure("tps", unit = "reqps", better = "higher")
 report = file("report")
 broken = failure("broken", params = ["check"])
 def stand(i, env):
-    db = role("db", count = 1, size = "m")
+    db = role("db", count = 1)
     svc = service("svc", on = db.first(), image = "ghcr.io/stroppy-io/svc:1", ready = ["ok"])
     return [db, svc, link(db, svc)]
 def run(ctx, i, st):
@@ -136,7 +136,11 @@ func simInput(digest, pkgVersion string) spec.PackRun {
 		Test:     "acme/x@v0/" + pkgVersion + "/x", Inputs: map[string]any{"warehouses": 4},
 		Observability: spec.Observability{Labels: map[string]string{spec.ScopeRun: simRunID, spec.ScopeNamespace: "t-" + simTenant}},
 		Machines:      spec.MachineDefaults{Image: "ubuntu-2404-lts", DiskType: "network-ssd", Zone: "ru-central1-d"},
-		Lineup:        spec.DefaultLineup(),
+		// The launch's machine for every role the simulated packages declare.
+		Binding: spec.Binding{Machines: map[string]spec.MachineBinding{
+			"db": {VCPU: 8, RAMGB: 32}, "runner": {VCPU: 8, RAMGB: 32},
+		}},
+		Lineup: spec.DefaultLineup(),
 		Calibration: spec.Calibration{
 			Image: "registry.stroppy.io/stroppy-io/calib:1", Version: "1", ReferenceVCPU: referenceVCPU, StealThreshold: noisySteal, IntervalMS: 5_000,
 			Seconds: spec.CalibSeconds{CPU: 5, Memory: 5, DiskRand: 10, DiskSeq: 5},

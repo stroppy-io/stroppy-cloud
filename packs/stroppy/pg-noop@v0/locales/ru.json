@@ -21,7 +21,6 @@
   "ranks.best": "Лучший результат",
   "sections.results": "Результаты",
   "columns.result": "Результат",
-  "inputs.runner_size": "Класс машины",
   "inputs.warmup": "Прогрев",
   "inputs.duration": "Замер",
   "inputs.vus": "Виртуальные пользователи",

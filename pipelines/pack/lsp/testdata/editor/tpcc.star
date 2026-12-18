@@ -13,7 +13,7 @@ STROPPY = stroppy.release("6.6.0")                 # image and argument schema o
 # -- Inputs: the launch form; in code i.<key> --
 version    = input.choice("version", postgres.versions, default = "17")
 replicas   = input.int("replicas", min = 0, max = 4, default = 2)
-size       = input.size("size", default = "xl")                # step of the ladder xs..3xl
+# machines are the launch's: the stand reads env.machine(role), it names none
 warehouses = input.int("warehouses", min = 1, max = 10000, default = 1000)
 warmup     = input.duration("warmup", default = minutes(5))
 duration   = input.duration("duration", default = minutes(30))
@@ -57,9 +57,9 @@ disk_too_small     = refusal("disk_too_small", field = warehouses, params = ["ne
 
 # -- The stand: what the test needs; the preset decides the hardware --
 def stand(i, env):
-    db = role("db", count = 1 + i.replicas, size = i.size, mem = "standard",
-              disks = [disk("data", gb = i.warehouses // 2 + 1, mount = "/data")])
-    runner = role("runner", size = i.size, mem = "highcpu", generator = True)  # left out of the fingerprint
+    db = role("db", count = 1 + i.replicas,
+              disks = [disk("data", need = i.warehouses // 2 + 1, mount = "/data")])
+    runner = role("runner", generator = True)  # left out of the fingerprint
     conf = lambda m: {"/etc/postgresql/postgresql.conf": "shared_buffers = %dGB\n" % int(m.hardware.ram_gb * 0.25)}
     primary = service("postgres", on = db.first(), image = "postgres:" + i.version, ports = [5432],
                       files = conf, ready = ["pg_isready", "-U", "bench"], logs = "json")
@@ -116,7 +116,7 @@ def run(ctx, i, st):
 # -- The export: the only entry point, address stroppy/postgres-tpcc@v0/tpcc --
 qps = measure("qps", unit = "reqps", better = "higher", series = metric("sum(stroppy_queries_per_second{})"))
 tpcc = test("tpcc",
-    inputs    = [version, replicas, size, warehouses, warmup, duration],
+    inputs    = [version, replicas, warehouses, warmup, duration],
     stand     = stand,
     can_start = can_start,
     steps     = [s_load, s_warmup, s_measure],

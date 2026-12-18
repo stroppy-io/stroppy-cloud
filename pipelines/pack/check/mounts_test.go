@@ -14,7 +14,7 @@ pack(name = "acme/x", version = "0.1.0", abi = 1, exports = ["x.star"])
 s = step("run", expected = minutes(1))
 m = measure("m", unit = "ms", better = "lower")
 def stand(i, env):
-    db = role("db", disks = [disk("data", gb = 10, mount = "/data")])
+    db = role("db", disks = [disk("data", need = 10, mount = "/data")])
     ok = service("ok", on = db.first(), image = "x", mounts = {"/var/lib/d": "data/d"})
     bad = service("bad", on = db.first(), image = "x", mounts = {"/var/lib/d": "other/d"})
     under = service("under", on = db.first(), image = "x", mounts = {"/var/lib/whole": "data"})

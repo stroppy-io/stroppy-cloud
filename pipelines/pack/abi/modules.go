@@ -7,51 +7,53 @@ package abi
 
 // Object type names.
 const (
-	TTest       = "test"
-	TStep       = "step"
-	TProgress   = "progress"
-	TMeasure    = "measure"
-	TAlert      = "alert"
-	TFile       = "file"
-	TFailure    = "failure"
-	TRefusal    = "refusal"
-	TRank       = "rank"
-	TPick       = "pick"
-	TRule       = "rule"
-	TAt         = "at"
-	TLabel      = "label"
-	TInput      = "input"
-	TDuration   = "duration"
-	TInputs     = "i"
-	TEnv        = "env"
-	TRole       = "role"
-	TDisk       = "disk"
-	TService    = "service"
-	TJob        = "job"
-	TLink       = "link"
-	TTLS        = "tls"
-	TSelector   = "selector"
-	TRef        = "ref"
-	THost       = "host"
-	TMachine    = "machine"
-	TDiskView   = "disk_view"
-	THardware   = "hardware"
-	TInstance   = "instance"
-	TSt         = "st"
-	TSource     = "source"
-	TAggregate  = "aggregate"
-	TPages      = "pages"
-	TWidget     = "widget"
-	TColumn     = "column"
-	TVar        = "var"
-	TResult     = "result"
-	TFileResult = "file_result"
-	TCollector  = "collector"
-	TProbe      = "probe_result"
-	TJobHandle  = "job_handle"
-	TCtx        = "ctx"
-	TManifest   = "manifest"
-	TStruct     = "struct"
+	TTest     = "test"
+	TStep     = "step"
+	TProgress = "progress"
+	TMeasure  = "measure"
+	TAlert    = "alert"
+	TFile     = "file"
+	TFailure  = "failure"
+	TRefusal  = "refusal"
+	TRank     = "rank"
+	TPick     = "pick"
+	TRule     = "rule"
+	TAt       = "at"
+	TLabel    = "label"
+	TInput    = "input"
+	TDuration = "duration"
+	TInputs   = "i"
+	TEnv      = "env"
+	TRole     = "role"
+	TDisk     = "disk"
+	TService  = "service"
+	TJob      = "job"
+	TLink     = "link"
+	TTLS      = "tls"
+	TSelector = "selector"
+	TRef      = "ref"
+	THost     = "host"
+	TMachine  = "machine"
+	TDiskView = "disk_view"
+	THardware = "hardware"
+	// TRoleMachine is the machine the launch gives a role, read by env.machine.
+	TRoleMachine = "role_machine"
+	TInstance    = "instance"
+	TSt          = "st"
+	TSource      = "source"
+	TAggregate   = "aggregate"
+	TPages       = "pages"
+	TWidget      = "widget"
+	TColumn      = "column"
+	TVar         = "var"
+	TResult      = "result"
+	TFileResult  = "file_result"
+	TCollector   = "collector"
+	TProbe       = "probe_result"
+	TJobHandle   = "job_handle"
+	TCtx         = "ctx"
+	TManifest    = "manifest"
+	TStruct      = "struct"
 )
 
 // types are the ABI's value types as the tables spell them.
@@ -407,9 +409,6 @@ func Modules() []*Module {
 					opt("gt", typ.dur, "None", "Exclusive lower bound."),
 					opt("lt", typ.dur, "None", "Exclusive upper bound."),
 				), Result: typ.input(), Doc: "A duration input (a form field in the unit the user picks)."},
-				{Name: "input.size", Module: ModTest, Params: typ.inputParams(
-					opt("default", typ.str, "\"m\"", "Nominal class: xs, s, m, l, xl, xxl, 3xl."),
-				), Result: typ.input(), Doc: "A machine class of the ladder (§10)."},
 				{Name: "input.object", Module: ModTest, Params: typ.inputParams(
 					req("fields", List(typ.input()), "The fields; their keys are the object's keys."),
 					opt("default", Dict(typ.str, Any()), "None", "Default; the fields' own defaults when there is none."),
@@ -501,12 +500,13 @@ func Modules() []*Module {
 					Field("region", typ.str, "Region."),
 					Field("run_id", typ.str, "The run UUID; empty outside a run."),
 					Field("disk_classes", Dict(typ.str, typ.str), "Disk class -> provider disk type."),
-					Method("cpu", []Param{
-						req("size", typ.str, "Class key."), opt("mem", typ.str, `"standard"`, "Memory profile."),
-					}, typ.int, "vCPU count in the launch lineup."),
-					Method("ram_gb", []Param{
-						req("size", typ.str, "Class key."), opt("mem", typ.str, `"standard"`, "Memory profile."),
-					}, typ.num, "RAM in GB of a machine of the class and the memory profile, in the launch lineup."),
+					Method("machine", []Param{req("role", typ.str, "Role key.")}, Ref(TRoleMachine),
+						"The machine the launch gives the role: the one it orders, or the least of a stand's machines. "+
+							"A package reads it, never chooses it."),
+				}},
+				{Name: TRoleMachine, Module: ModTest, Doc: "The machine the launch gives a role.", Attrs: []*Attr{
+					Field("vcpu", Union(typ.int, None()), "vCPU; None when unknown."),
+					Field("ram_gb", Union(typ.num, None()), "RAM in GB; None when unknown."),
 				}},
 			},
 		},
@@ -519,9 +519,6 @@ func Modules() []*Module {
 					Params: []Param{
 						req("key", typ.str, "Role key; in code st.<key>; texts roles.<key>."),
 						opt("count", Union(typ.int, typ.call), "1", "Machines, or a function of the inputs."),
-						opt("size", typ.str, "\"m\"", "Nominal class: xs, s, m, l, xl, xxl, 3xl."),
-						opt("mem", Enum("highcpu", "standard", "highmem"), "\"standard\"",
-							"Memory profile: 2, 4 or 8 GB per vCPU."),
 						opt("disks", List(Ref(TDisk)), "[]", "Disks of each machine."),
 						opt("generator", typ.bool, "False",
 							"True: a load generator; left out of the fingerprint. (`load` is a Starlark keyword.)"),
@@ -534,11 +531,9 @@ func Modules() []*Module {
 					Name: "disk", Module: ModStand,
 					Params: []Param{
 						req("key", typ.str, "Disk key; on a machine m.disk(key)."),
-						opt("gb", Union(typ.num, fnT([]*Type{typ.i}, typ.num)), "None",
-							"Size in GB, or a function of the inputs; None takes `need`."),
 						opt("need", Union(typ.num, fnT([]*Type{typ.i}, typ.num)), "None",
-							"What the workload takes: the size when `gb` is None, and the least size the disk may have — "+
-								"a smaller one refuses the launch on its input."),
+							"What the workload takes, in GB, or a function of the inputs: the size when the launch gives "+
+								"none, and the least size the launch may give. None: the launch has to size it."),
 						opt("cls", typ.str, "None", "Provider disk class; the profile's default when None."),
 						opt("mount", typ.str, "None", "Mount point on the machine."),
 					},
@@ -652,9 +647,10 @@ func Modules() []*Module {
 				{Name: TRole, Module: ModStand, Doc: "A group of machines.", Attrs: []*Attr{
 					Field("key", typ.str, "Role key."),
 					Field("count", typ.int, "Machines."),
-					Field("size", typ.str, "Nominal class."),
-					Field("mem", typ.str, "Memory profile."),
 					Field("generator", typ.bool, "Load generator."),
+					Field("vcpu", Union(typ.int, None()), "The least vCPU of its machines: what the launch ordered or a "+
+						"stand's machines' facts; None when one is unknown."),
+					Field("ram_gb", Union(typ.num, None()), "The least RAM in GB of its machines; None when one is unknown."),
 					Method("first", nil, Ref(TSelector), "The first machine."),
 					Method("at", []Param{req("index", typ.int, "Zero-based machine index.")}, Ref(TSelector), "One machine by index."),
 					Method("rest", nil, Ref(TSelector), "All but the first."),
@@ -1176,6 +1172,9 @@ func Modules() []*Module {
 						req("test", Ref(TTest), "The test."),
 						opt("inputs", Dict(typ.str, Any()), "{}", "Input overrides over the defaults."),
 						opt("provider", typ.str, "\"yandex\"", "Provider of the launch profile."),
+						opt("machines", Dict(typ.str, Dict(typ.str, Any())), "{}",
+							"The launch's machine of a role: {\"vcpu\": n, \"ram_gb\": g, \"platform\": p, \"disks\": {key: gb}}; "+
+								"a role left out gets 4 vCPU and 16 GB."),
 					},
 				},
 				{
@@ -1213,6 +1212,9 @@ func Modules() []*Module {
 					Params: []Param{
 						req("test", Ref(TTest), "The test."),
 						req("ctx", Ref(TCtx), "A fake ctx."),
+						opt("machines", Dict(typ.str, Dict(typ.str, Any())), "{}",
+							"The launch's machine of a role: {\"vcpu\": n, \"ram_gb\": g, \"platform\": p, \"disks\": {key: gb}}; "+
+								"a role left out gets 4 vCPU and 16 GB."),
 					},
 				},
 				{

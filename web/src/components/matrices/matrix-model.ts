@@ -2,8 +2,15 @@
 // the API takes them, and what a cell of the preview shows. Pure.
 import type { MatrixCell, MatrixWrite } from '@api/queries/presets'
 import type { Run, RunStatus } from '@api/types'
+import type { MachineOrder } from '@helpers/machine'
 
-// An axis as the editor holds it: the input it varies and the values as typed.
+// The key the machine axis takes among the axes: no input is called so (an
+// input key starts with a letter). The axis gives every role the presets
+// order each machine in turn.
+export const MACHINE_AXIS = '#machine'
+
+// An axis as the editor holds it: the input it varies (or MACHINE_AXIS) and
+// the values as typed.
 export interface AxisRow {
   input: string
   values: string[]
@@ -28,7 +35,7 @@ export function formValuesOf(matrix: MatrixWrite): MatrixFormValues {
     description: matrix.description ?? '',
     presets: [...matrix.presets],
     axes: (matrix.axes ?? []).map((axis) => ({
-      input: axis.input,
+      input: axis.machine ? MACHINE_AXIS : (axis.input ?? ''),
       values: axis.values.map(textOfValue),
     })),
   }
@@ -40,6 +47,8 @@ export function formValuesOf(matrix: MatrixWrite): MatrixFormValues {
 export function parseAxisValue(text: string, kind: string | undefined): unknown {
   const trimmed = text.trim()
   switch (kind) {
+    case 'machine':
+      return parseMachine(trimmed) ?? trimmed
     case 'int':
     case 'float':
     case 'size':
@@ -57,10 +66,44 @@ export function parseAxisValue(text: string, kind: string | undefined): unknown 
   }
 }
 
-// A stored value as text to edit by.
+// A machine as typed on the machine axis: `vCPU/RAM GB[/platform]`
+// (`16/64`, `16/64/highfreq-v3`); undefined when it is not one.
+export function parseMachine(text: string): MachineOrder | undefined {
+  const match = /^(\d+)\s*\/\s*(\d+(?:\.\d+)?)(?:\s*\/\s*([a-z0-9-]+))?$/.exec(text.trim())
+  if (!match) return undefined
+  const vcpu = Number(match[1])
+  const ram = Number(match[2])
+  if (vcpu <= 0 || ram <= 0) return undefined
+  return { vcpu, ram_gb: ram, ...(match[3] ? { platform: match[3] } : {}) }
+}
+
+// A stored value as text to edit by; a machine as it is typed.
 export function textOfValue(value: unknown): string {
   if (typeof value === 'string') return value
+  if (isMachine(value))
+    return [value.vcpu, value.ram_gb, value.platform].filter((part) => part !== undefined).join('/')
   return JSON.stringify(value)
+}
+
+function isMachine(value: unknown): value is MachineOrder {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'vcpu' in value &&
+    typeof value.vcpu === 'number' &&
+    'ram_gb' in value &&
+    typeof value.ram_gb === 'number'
+  )
+}
+
+// The kind of an axis: `machine` for the machine axis, else its input's.
+export function axisKind(axis: Pick<AxisRow, 'input'>, kinds: InputKinds): string | undefined {
+  return axis.input === MACHINE_AXIS ? 'machine' : kinds.get(axis.input)
+}
+
+// What an axis is called in a summary: its input, or `vCPU/RAM`.
+function axisLabel(axis: NonNullable<MatrixWrite['axes']>[number]): string {
+  return axis.machine ? 'vCPU/RAM' : (axis.input ?? '')
 }
 
 // The body the API takes; an axis without an input or without values is
@@ -73,12 +116,14 @@ export function matrixBody(values: MatrixFormValues, kinds: InputKinds): MatrixW
       .filter(
         (axis) => axis.input.trim() !== '' && axis.values.some((value) => value.trim() !== '')
       )
-      .map((axis) => ({
-        input: axis.input.trim(),
-        values: axis.values
+      .map((axis) => {
+        const values = axis.values
           .filter((value) => value.trim() !== '')
-          .map((value) => parseAxisValue(value, kinds.get(axis.input.trim()))),
-      })),
+          .map((value) => parseAxisValue(value, axisKind({ input: axis.input.trim() }, kinds)))
+        return axis.input === MACHINE_AXIS
+          ? { machine: true, values }
+          : { input: axis.input.trim(), values }
+      }),
   }
   if (values.description.trim()) body.description = values.description.trim()
   return body
@@ -87,7 +132,7 @@ export function matrixBody(values: MatrixFormValues, kinds: InputKinds): MatrixW
 // What a list shows of the axes: `input: a, b, c` per axis.
 export function axisSummary(matrix: MatrixWrite): string {
   return (matrix.axes ?? [])
-    .map((axis) => `${axis.input}: ${axis.values.map(textOfValue).join(', ')}`)
+    .map((axis) => `${axisLabel(axis)}: ${axis.values.map(textOfValue).join(', ')}`)
     .join(' · ')
 }
 
@@ -151,7 +196,7 @@ export function composition(matrix: MatrixWrite, limit: number) {
       const changes = axes
         .map((axis) => {
           stride /= axis.values.length
-          return `${axis.input}: ${textOfValue(axis.values[Math.floor(index / stride) % axis.values.length])}`
+          return `${axisLabel(axis)}: ${textOfValue(axis.values[Math.floor(index / stride) % axis.values.length])}`
         })
         .join(' · ')
       rows.push({ id, changes })
@@ -216,6 +261,7 @@ export function stillGoing(
 export function isNumericKind(kind: string | undefined) {
   return kind === 'int' || kind === 'float' || kind === 'size'
 }
+// A machine axis takes a machine per line, as a text one does.
 export function axisValues(text: string, kind: string | undefined) {
   return text.split(isNumericKind(kind) ? ',' : '\n')
 }
@@ -233,6 +279,7 @@ export function axisProblem(
   if (!axis.values.length) return 'empty'
   const bad = axis.values.some((value) => {
     if (!value.trim()) return true
+    if (kind === 'machine') return parseMachine(value) === undefined
     if (!isNumericKind(kind)) return kind === 'bool' && value !== 'true' && value !== 'false'
     const n = Number(value)
     return !Number.isFinite(n) || (kind !== 'float' && !Number.isSafeInteger(n))

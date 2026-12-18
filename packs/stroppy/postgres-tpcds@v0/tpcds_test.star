@@ -11,9 +11,9 @@ def test_the_benchmark_opens_one_session_per_stream():
 # disk at 85 % of its run; on a 32 GB disk the same run finished. So the
 # engine asks for four times the volume.
 def test_orioledb_asks_four_times_the_data_volume():
-    st = t.stand(tpcds_benchmark_orioledb, inputs = {"scale_factor": 1, "db_disk_gb": 19})
+    st = t.stand(tpcds_benchmark_orioledb, inputs = {"scale_factor": 1}, machines = {"db": {"vcpu": 8, "ram_gb": 32, "disks": {"data": 19}}})
     t.refused(tpcds_benchmark_orioledb, st, "disk_below_need")
-    st = t.stand(tpcds_benchmark_orioledb, inputs = {"scale_factor": 1, "db_disk_gb": 20})
+    st = t.stand(tpcds_benchmark_orioledb, inputs = {"scale_factor": 1}, machines = {"db": {"vcpu": 8, "ram_gb": 32, "disks": {"data": 20}}})
     t.eq(st.db.first().disk("data").gb, 20.0)
 
 def test_refuses_an_odd_or_short_benchmark():

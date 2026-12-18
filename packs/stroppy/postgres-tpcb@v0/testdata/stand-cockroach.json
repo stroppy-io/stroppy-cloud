@@ -110,7 +110,6 @@
       "disks": [
         {
           "cls": "ssd",
-          "gb": 3,
           "key": "data",
           "mount": "/data",
           "need": 3
@@ -132,9 +131,7 @@
           "ip": "10.0.0.3",
           "name": "db-3"
         }
-      ],
-      "mem": "highcpu",
-      "size": "m"
+      ]
     },
     {
       "count": 1,
@@ -147,9 +144,7 @@
           "ip": "10.0.0.4",
           "name": "runner-1"
         }
-      ],
-      "mem": "highcpu",
-      "size": "m"
+      ]
     }
   ],
   "services": [

@@ -14,7 +14,6 @@
   "inputs.metrics_port": "Metrics port (0: none)",
   "inputs.metrics_path": "Metrics path",
   "inputs.sql_body": "SQL",
-  "inputs.runner_size": "Machine class",
   "inputs.warmup": "Warm-up",
   "inputs.duration": "Measurement",
   "inputs.vus": "Virtual users",

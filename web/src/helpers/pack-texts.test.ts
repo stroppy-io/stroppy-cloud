@@ -83,10 +83,10 @@ describe('the words of declared refusals', () => {
       refusalWord({
         key: 'disk_below_need',
         platform: 'disk_below_need',
-        params: { need_gb: '30', have_gb: '20' },
+        params: { role: 'db', disk: 'data', need_gb: '30', have_gb: '20' },
       })
     ).toBe(
-      'The workload takes 30 GB on this disk, the launch gives 20 GB: leave the size empty or give more'
+      'The workload takes 30 GB on disk data of role db, the launch gives 20 GB: leave the size empty or give more'
     )
   })
 

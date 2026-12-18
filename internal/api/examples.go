@@ -10,6 +10,7 @@ import (
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/packlibrary"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/packrun"
 	"github.com/stroppy-io/stroppy-cloud/internal/oas"
+	"github.com/stroppy-io/stroppy-cloud/pipelines/spec"
 )
 
 func exampleOf(example examples.Example) (oas.Example, error) {
@@ -85,7 +86,10 @@ func (h *Handler) CloneExample(ctx context.Context, body *oas.ExampleClone, para
 
 	entry, err := h.deps.PackLibrary.WritePreset(ctx, actor, packlibrary.Preset{
 		TenantID: tenant.ID, Name: body.Name,
-		Definition: packrun.Request{Test: example.Test, Inputs: maps.Clone(example.Inputs)},
+		Definition: packrun.Request{
+			Test: example.Test, Inputs: maps.Clone(example.Inputs),
+			Binding: spec.Binding{Machines: maps.Clone(example.Machines)},
+		},
 	})
 	if err != nil {
 		return nil, err
@@ -110,7 +114,9 @@ func (h *Handler) QuickRunExample(ctx context.Context, body *oas.ExampleRun, par
 		return nil, err
 	}
 
-	request := packrun.Request{Test: example.Test, Inputs: maps.Clone(example.Inputs)}
+	request := packrun.Request{
+		Test: example.Test, Inputs: maps.Clone(example.Inputs), Binding: spec.Binding{Machines: maps.Clone(example.Machines)},
+	}
 	if profile, ok := body.ProviderProfileID.Get(); ok {
 		request.ProfileID = &profile
 	}

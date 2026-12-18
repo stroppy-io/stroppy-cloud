@@ -136,7 +136,7 @@ export const MachineNode = memo(function MachineNode({ data, selected }: NodePro
   const styles = useStyles2(getStyles)
   const { t } = useTranslation()
   const d = data as MachineNodeData
-  const sub = [d.role, d.size, d.address].filter(Boolean).join(' · ')
+  const sub = [d.role, d.shape, d.address].filter(Boolean).join(' · ')
   return (
     <div className={cx(styles.machine, selected && styles.selected)}>
       <SideHandles className={styles.handle} />

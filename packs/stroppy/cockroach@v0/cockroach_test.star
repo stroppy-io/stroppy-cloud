@@ -8,7 +8,7 @@ _measure = measure("m", unit = "ms", better = "lower")
 
 def _stand(i, env):
     items = cockroach.stand(i, env, _workload)
-    runner = role("runner", size = "xs", generator = True)
+    runner = role("runner", generator = True)
     return items + [runner, link(runner, cockroach.client(items, i))]
 
 def _run(ctx, i, st):

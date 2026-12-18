@@ -50,7 +50,6 @@ func TestSimulatedPackRunCalibration(t *testing.T) {
 				require.Len(t, result.Machines, 1)
 				machine := result.Machines[0]
 				require.Equal(t, "db-1", machine.Name)
-				require.Equal(t, "m", machine.Size)
 				require.Equal(t, 8, machine.VCPU)
 				require.InDelta(t, 32, machine.RAMGB, 0)
 				require.Equal(t, "standard-v3", machine.Platform)

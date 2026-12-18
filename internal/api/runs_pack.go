@@ -60,6 +60,57 @@ func (h *Handler) ValidateRun(ctx context.Context, body *oas.PackRunInput, p oas
 	return &out, nil
 }
 
+// RunRoles — the roles the stand of a launch's test asks it to give a
+// machine, on its inputs: what the launch form fills.
+func (h *Handler) RunRoles(ctx context.Context, body *oas.PackRunInput, p oas.RunRolesParams) (
+	*oas.PackRunRoles, error,
+) {
+	actor, tenant, err := h.tenantOf(ctx, p.Slug)
+	if err != nil {
+		return nil, err
+	}
+
+	input, err := packRunRequestOf(body)
+	if err != nil {
+		return nil, err
+	}
+
+	roles, err := h.deps.Runs.PackRoles(ctx, actor, tenant.ID, input)
+	if err != nil {
+		return nil, err
+	}
+
+	return &oas.PackRunRoles{Roles: packRoleNeeds(roles)}, nil
+}
+
+// packRoleNeeds are the roles as the contract shows them.
+func packRoleNeeds(roles []bind.RoleNeed) []oas.PackRunRolesRolesItem {
+	out := make([]oas.PackRunRolesRolesItem, 0, len(roles))
+	for _, role := range roles {
+		item := oas.PackRunRolesRolesItem{
+			Key: role.Key, Count: role.Count, Generator: role.Generator,
+			Disks: make([]oas.PackRunRolesRolesItemDisksItem, 0, len(role.Disks)),
+		}
+
+		for _, disk := range role.Disks {
+			need := oas.PackRunRolesRolesItemDisksItem{Key: disk.Key}
+			if disk.NeedGB > 0 {
+				need.NeedGB.SetTo(disk.NeedGB)
+			}
+
+			if disk.Class != "" {
+				need.Class.SetTo(disk.Class)
+			}
+
+			item.Disks = append(item.Disks, need)
+		}
+
+		out = append(out, item)
+	}
+
+	return out
+}
+
 func packRunRequestOf(body *oas.PackRunInput) (packrun.Request, error) {
 	out := packrun.Request{Test: body.Test}
 	if profile, ok := body.ProviderProfileID.Get(); ok {
@@ -83,6 +134,13 @@ func packRunRequestOf(body *oas.PackRunInput) (packrun.Request, error) {
 	}
 
 	if binding, ok := body.Bind.Get(); ok {
+		if machines, hasMachines := binding.Machines.Get(); hasMachines {
+			out.Binding.Machines = make(map[string]spec.MachineBinding, len(machines))
+			for role, machine := range machines {
+				out.Binding.Machines[role] = machineOrderOf(machine)
+			}
+		}
+
 		if stands, hasStands := binding.Stands.Get(); hasStands {
 			out.Binding.Stands = make(map[string]spec.StandBinding, len(stands))
 			for role, stand := range stands {
@@ -113,16 +171,26 @@ func packRunReceiptOf(r *run.Run) oas.PackRunReceipt {
 	return out
 }
 
-func packCPUShortfalls(warnings []bind.CPUShortfall) []oas.PackCPUShortfall {
-	if len(warnings) == 0 {
-		return nil
+// machineOrderOf is the machine a launch orders for a role, as the
+// pipeline reads it.
+func machineOrderOf(machine oas.PackMachineOrder) spec.MachineBinding {
+	out := spec.MachineBinding{VCPU: machine.Vcpu, RAMGB: machine.RAMGB, Platform: machine.Platform.Or("")}
+	if disks, ok := machine.Disks.Get(); ok {
+		out.Disks = map[string]float64(disks)
 	}
 
-	out := make([]oas.PackCPUShortfall, 0, len(warnings))
-	for _, warning := range warnings {
-		out = append(out, oas.PackCPUShortfall{
-			Role: warning.Role, Machine: warning.Machine, ActualVcpu: warning.ActualVCPU, NominalVcpu: warning.NominalVCPU,
-		})
+	return out
+}
+
+// packMachineOrder is a role's machine as the contract shows it.
+func packMachineOrder(machine spec.MachineBinding) oas.PackMachineOrder {
+	out := oas.PackMachineOrder{Vcpu: machine.VCPU, RAMGB: machine.RAMGB}
+	if machine.Platform != "" {
+		out.Platform.SetTo(machine.Platform)
+	}
+
+	if len(machine.Disks) > 0 {
+		out.Disks.SetTo(oas.PackMachineOrderDisks(machine.Disks))
 	}
 
 	return out
@@ -132,13 +200,19 @@ func packTopologyOf(plan *bind.Plan) oas.PackRunTopology {
 	topology := oas.PackRunTopology{
 		Roles:    make([]oas.PackRunTopologyRolesItem, 0, len(plan.Roles)),
 		Services: plan.Services, Resources: plan.Resources, Links: make([]oas.PackRunTopologyLinksItem, 0, len(plan.Links)),
-		Warnings: packCPUShortfalls(plan.Warnings),
 	}
 	for _, role := range plan.Roles {
-		topology.Roles = append(topology.Roles, oas.PackRunTopologyRolesItem{
-			Key: role.Key, Size: role.Size,
-			Count: role.Count, Created: role.Created,
-		})
+		item := oas.PackRunTopologyRolesItem{Key: role.Key, Count: role.Count, Created: role.Created}
+		if role.VCPU > 0 {
+			item.Vcpu.SetTo(role.VCPU)
+			item.RAMGB.SetTo(role.RAMGB)
+		}
+
+		if role.Platform != "" {
+			item.Platform.SetTo(role.Platform)
+		}
+
+		topology.Roles = append(topology.Roles, item)
 	}
 
 	for _, link := range plan.Links {
@@ -170,6 +244,15 @@ func packSpecOf(snapshot *run.PackSnapshot) oas.PackRunSpec {
 		}
 
 		out.Stands.SetTo(stands)
+	}
+
+	if len(snapshot.RoleMachines) > 0 {
+		machines := make(oas.PackRunSpecMachines, len(snapshot.RoleMachines))
+		for role, machine := range snapshot.RoleMachines {
+			machines[role] = packMachineOrder(machine)
+		}
+
+		out.Machines.SetTo(machines)
 	}
 
 	return out

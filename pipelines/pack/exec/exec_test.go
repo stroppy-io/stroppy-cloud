@@ -10,6 +10,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/bind"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/check"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/host"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/version"
@@ -269,7 +270,8 @@ func TestPreviewTellsWhyTheStandCannotBind(t *testing.T) {
 		Provider: spec.Provider{Kind: spec.ProviderYandex},
 		Test:     "stroppy/x@v0/0.1.0/x", Inputs: map[string]any{"warehouses": 10},
 		Lineup: spec.DefaultLineup(), Limits: spec.PackLimits{MaxMachines: 4},
-		Keep: spec.Duration(time.Minute),
+		Keep:    spec.Duration(time.Minute),
+		Binding: spec.Binding{Machines: map[string]spec.MachineBinding{"db": {VCPU: 4, RAMGB: 16}}},
 	}
 	resp := preview(context.Background(), host.New(nil, host.DefaultLimits(), nil),
 		Request{Closure: privilegedPackage(t), Package: pkg(), Run: run, Limits: host.DefaultLimits()})
@@ -277,4 +279,20 @@ func TestPreviewTellsWhyTheStandCannotBind(t *testing.T) {
 	require.Equal(t, spec.BindContainersDisposable, resp.BindReason)
 	require.Equal(t, map[string]string{"key": "loader"}, resp.BindParams)
 	require.Contains(t, resp.Error, "disposable machine")
+}
+
+// The roles op answers the stand's roles on the run's inputs before any
+// machine is given: what a launch form has to fill.
+func TestRolesNameWhatTheLaunchHasToGive(t *testing.T) {
+	t.Parallel()
+
+	run := &spec.PackRun{
+		Provider: spec.Provider{Kind: spec.ProviderYandex},
+		Test:     "stroppy/x@v0/0.1.0/x", Inputs: map[string]any{"warehouses": 10},
+	}
+	resp := perform(context.Background(), Request{
+		Op: OpRoles, Closure: privilegedPackage(t), Package: pkg(), Run: run, Limits: host.DefaultLimits(),
+	})
+	require.Empty(t, resp.Error)
+	require.Equal(t, []bind.RoleNeed{{Key: "db", Count: 1, Disks: []bind.DiskNeed{}}}, resp.Roles)
 }

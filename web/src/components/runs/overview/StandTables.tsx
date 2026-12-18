@@ -3,6 +3,7 @@ import { col } from '@components/DataTable/columns'
 import { DataTable, type DataTableColumn } from '@components/DataTable/DataTable'
 import type { RowAction } from '@components/DataTable/RowActionsMenu'
 import type { TelemetrySearch } from '@components/runs/detail/telemetry-search'
+import { machineShape } from '@helpers/machine'
 import { useCopy } from '@hooks/useCopy'
 import { useNavigate } from '@tanstack/react-router'
 import { useMemo } from 'react'
@@ -202,7 +203,21 @@ export function MachinesTable({
         minWidth: 200,
         render: (m) => ({
           title: m.name,
-          subtitle: [m.role, m.size].filter(Boolean).join(' · '),
+          subtitle: m.role,
+        }),
+      }),
+      col.identity<Machine>({
+        id: 'hardware',
+        header: t('runs.overview.machines.hardware'),
+        minWidth: 200,
+        render: (m) => ({
+          title: machineShape(t, m) ?? '—',
+          subtitle: [
+            m.cpu_model,
+            m.hw_class && t('runs.overview.machines.class', { class: m.hw_class }),
+          ]
+            .filter(Boolean)
+            .join(' · '),
         }),
       }),
       ...(live

@@ -37,7 +37,7 @@ func TestE2EStepProgressIsReadFromTheMetricsStore(t *testing.T) {
 
 	var receipt struct{ ID uuid.UUID }
 	e.want(e.req(http.MethodPost, base+"/runs", map[string]any{
-		"test": slug + "/x@v0/0.1.0/x", "inputs": map[string]int{"warehouses": 2}, "provider_profile_id": profileID,
+		"test": slug + "/x@v0/0.1.0/x", "inputs": map[string]int{"warehouses": 2}, "provider_profile_id": profileID, "bind": fixtureBind(),
 	}, tok), http.StatusCreated, &receipt)
 
 	read := func() liveStep {

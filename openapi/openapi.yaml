@@ -2,8 +2,8 @@
 openapi: 3.1.0
 info:
   title: Stroppy Cloud API
-  version: 0.10.0
-  x-pipeline-contract-version: 0.10.0
+  version: 0.11.0
+  x-pipeline-contract-version: 0.11.0
   summary: Database benchmarking as a service — product server over Graphene CI.
   description: "The Stroppy Cloud HTTP API. The server owns tenants, the benchmark\nlibrary (databases,\
     \ workloads, tests), runs and their results; provisioning,\nagents and observability are Graphene's;\
@@ -2131,6 +2131,31 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/PackRunValidation'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/t/{slug}/runs:roles:
+    post:
+      operationId: runRoles
+      tags:
+      - Runs
+      summary: The roles a package test's stand asks a launch to give a machine, with their disks, on
+        these inputs.
+      parameters:
+      - $ref: '#/components/parameters/slug'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PackRunInput'
+      responses:
+        '200':
+          description: The roles in the stand's order; the stand reads the machines the binding gives
+            so far.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PackRunRoles'
         default:
           $ref: '#/components/responses/Problem'
   /api/v1/t/{slug}/runs:facets:
@@ -5313,6 +5338,10 @@ components:
       - pack_stand_binding_count
       - pack_stand_binding_machine
       - pack_stand_binding_labels
+      - pack_machine_not_given
+      - pack_machine_invalid
+      - pack_machine_and_stand
+      - pack_disk_not_sized
       - pack_binding_invalid
       - pack_start_refused
       - pack_external_secret_forbidden
@@ -7456,7 +7485,13 @@ components:
           format: uuid
     PackRunBinding:
       type: object
+      description: Every role of the test is either a machine the launch orders (machines) or a stand's
+        machines (stands); a package names no machine.
       properties:
+        machines:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/PackMachineOrder'
         stands:
           type: object
           additionalProperties:
@@ -7489,6 +7524,72 @@ components:
                 minLength: 1
               secret:
                 type: string
+    PackRunRoles:
+      type: object
+      required:
+      - roles
+      properties:
+        roles:
+          type: array
+          items:
+            type: object
+            required:
+            - key
+            - count
+            - generator
+            - disks
+            properties:
+              key:
+                type: string
+              count:
+                type: integer
+                minimum: 0
+              generator:
+                type: boolean
+                description: The role generates the load.
+              disks:
+                type: array
+                items:
+                  type: object
+                  required:
+                  - key
+                  properties:
+                    key:
+                      type: string
+                    need_gb:
+                      type: number
+                      description: What the workload takes; absent
+                      the launch has to size the disk.: null
+                    class:
+                      type: string
+    PackMachineOrder:
+      type: object
+      description: The machine the launch orders for every machine of a role.
+      required:
+      - vcpu
+      - ram_gb
+      properties:
+        vcpu:
+          type: integer
+          minimum: 1
+          maximum: 512
+        ram_gb:
+          type: number
+          minimum: 0.5
+          maximum: 8192
+        platform:
+          type: string
+          maxLength: 64
+          description: 'The provider''s machine family (Yandex: standard-v3, highfreq-v3); empty: the
+            provider''s default.'
+        disks:
+          type: object
+          description: Size in GB of each of the role's data disks by key; a disk left out takes what
+            the workload needs.
+          additionalProperties:
+            type: number
+            minimum: 1
+            maximum: 262144
     PackRunPin:
       type: object
       required:
@@ -7513,6 +7614,10 @@ components:
             type: string
         topology:
           $ref: '#/components/schemas/PackRunTopology'
+        machines:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/PackMachineOrder'
         stands:
           type: object
           additionalProperties:
@@ -7587,17 +7692,21 @@ components:
             required:
             - key
             - count
-            - size
             - created
             properties:
               key:
                 type: string
               count:
                 type: integer
-              size:
-                type: string
               created:
                 type: integer
+              vcpu:
+                type: integer
+                description: The machine the launch orders for the created machines.
+              ram_gb:
+                type: number
+              platform:
+                type: string
         services:
           type: array
           items:
@@ -7618,29 +7727,6 @@ components:
                 type: string
               to:
                 type: string
-        warnings:
-          type: array
-          items:
-            $ref: '#/components/schemas/PackCPUShortfall'
-    PackCPUShortfall:
-      type: object
-      description: A borrowed machine has fewer vCPUs than the nominal class of its role.
-      required:
-      - role
-      - machine
-      - actual_vcpu
-      - nominal_vcpu
-      properties:
-        role:
-          type: string
-        machine:
-          type: string
-        actual_vcpu:
-          type: integer
-          minimum: 1
-        nominal_vcpu:
-          type: integer
-          minimum: 1
     RunStatus:
       type: string
       enum:
@@ -8104,9 +8190,19 @@ components:
                 type: string
               public_ip:
                 type: string
-              size:
+              vcpu:
+                type: integer
+                description: What the machine has
+                from its facts; else what the launch ordered.: null
+              ram_gb:
+                type: number
+              platform:
                 type: string
-                description: The machine's class.
+              cpu_model:
+                type: string
+              hw_class:
+                type: string
+                description: The class calibration measured.
               provider_resource_id:
                 type: string
               last_heartbeat_at:
@@ -9732,13 +9828,17 @@ components:
             cells globally.
     PackMatrixAxis:
       type: object
+      description: 'An axis over one input of the presets (input), or over the machine of every role the
+        presets order (machine: true; each value a PackMachineOrder without disks, the disks of the preset
+        stay).'
       required:
-      - input
       - values
       properties:
         input:
           type: string
           pattern: ^[a-z][a-z0-9_]*$
+        machine:
+          type: boolean
         values:
           type: array
           minItems: 1
@@ -9792,6 +9892,9 @@ components:
         inputs:
           type: object
           additionalProperties: true
+        machine:
+          $ref: '#/components/schemas/PackMachineOrder'
+          description: 'The machine axis''s value: the machine of every role the preset orders.'
         test:
           type: string
         closure_sha256:
@@ -9802,10 +9905,6 @@ components:
           minimum: 1
           description: Planned step time in a successful preview
           when the test declares it.: null
-        warnings:
-          type: array
-          items:
-            $ref: '#/components/schemas/PackCPUShortfall'
         run_id:
           type: string
           format: uuid

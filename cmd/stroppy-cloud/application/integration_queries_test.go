@@ -32,7 +32,7 @@ func TestIntegrationTenantQueries(t *testing.T) {
 			ID uuid.UUID `json:"id"`
 		}
 		e.want(e.req(http.MethodPost, base+"/runs", map[string]any{
-			"test": slug + "/x@v0/0.1.0/x", "inputs": map[string]int{"warehouses": warehouses},
+			"test": slug + "/x@v0/0.1.0/x", "bind": fixtureBind(), "inputs": map[string]int{"warehouses": warehouses},
 			"provider_profile_id": profileID,
 		}, tok), http.StatusCreated, &receipt)
 		require.Equal(t, "completed", finishRunWithin(t, e, base, tok, receipt.ID.String(), 60*time.Second).Status)

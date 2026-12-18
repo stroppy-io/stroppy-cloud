@@ -65,7 +65,11 @@ func TestPreviewDiskDemand(t *testing.T) {
 			in := &spec.PackRun{
 				Provider: spec.Provider{Kind: spec.ProviderYandex},
 				Machines: spec.MachineDefaults{DiskType: tc.defaultType, DiskClasses: tc.classes},
-				Lineup:   spec.DefaultLineup(), Limits: spec.PackLimits{MaxMachines: 10},
+				Limits:   spec.PackLimits{MaxMachines: 10},
+				Binding: spec.Binding{Machines: map[string]spec.MachineBinding{
+					"db":     {VCPU: 8, RAMGB: 32, Disks: map[string]float64{"data": tc.requested}},
+					"runner": {VCPU: 4, RAMGB: 16},
+				}},
 			}
 			stand := l.Test.Stand
 			l.Test.Stand = starlark.NewBuiltin("stand", func(thread *starlark.Thread, _ *starlark.Builtin, args starlark.Tuple, kwargs []starlark.Tuple) (starlark.Value, error) {
@@ -80,7 +84,6 @@ func TestPreviewDiskDemand(t *testing.T) {
 				}
 
 				parsed.Roles[0].Disks[0].Cls = tc.class
-				parsed.Roles[0].Disks[0].GB = starlark.Float(tc.requested)
 
 				return value, nil
 			})

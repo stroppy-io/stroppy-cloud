@@ -171,8 +171,11 @@ func TestIntegrationStands(t *testing.T) {
 	require.Equal(t, "free", got.State, "the ended enrollment frees the stand")
 }
 
-// seedMatrixWarning provides an enrolled agent record without opening an SSH connection.
-func seedMatrixWarning(t *testing.T, e *e2e, slug, token, profile, test, role string) {
+// seedMatrixOnStand provides an enrolled agent record without opening an SSH
+// connection, and checks a matrix of a preset whose role runs on it and of
+// one that orders its machines: the stand's role previews as it is, the
+// machine axis gives every ordered role each machine in turn.
+func seedMatrixOnStand(t *testing.T, e *e2e, slug, token, profile, test, role string) {
 	t.Helper()
 
 	const stand = "matrix-lab"
@@ -193,25 +196,34 @@ func seedMatrixWarning(t *testing.T, e *e2e, slug, token, profile, test, role st
 	}
 	e.graphene.mu.Unlock()
 
-	var preset, matrix struct{ ID uuid.UUID }
+	var preset, ordered, matrix struct{ ID uuid.UUID }
 	e.want(e.req(http.MethodPost, base+"/presets", map[string]any{
 		"name": "Borrowed CPU fixture", "test": test, "provider_profile_id": profile,
 		"bind": map[string]any{"stands": map[string]any{
 			role: map[string]any{"stand": stand, "machines": []string{"matrix-lab-agent"}},
 		}},
 	}, token), http.StatusCreated, &preset)
+	e.want(e.req(http.MethodPost, base+"/presets", map[string]any{
+		"name": "Ordered machine fixture", "test": test, "provider_profile_id": profile,
+		"bind": map[string]any{"machines": map[string]any{role: map[string]any{"vcpu": 2, "ram_gb": 8}}},
+	}, token), http.StatusCreated, &ordered)
 	e.want(e.req(http.MethodPost, base+"/matrices", map[string]any{
-		"name": "Borrowed CPU fixture", "presets": []uuid.UUID{preset.ID},
+		"name": "Borrowed CPU fixture", "presets": []uuid.UUID{preset.ID, ordered.ID},
+		"axes": []map[string]any{{"machine": true, "values": []map[string]any{
+			{"vcpu": 4, "ram_gb": 16}, {"vcpu": 8, "ram_gb": 32, "platform": "standard-v3"},
+		}}},
 	}, token), http.StatusCreated, &matrix)
 
 	var preview oas.PreviewMatrixOK
 	e.want(e.req(http.MethodPost, base+"/matrices/"+matrix.ID.String()+":preview", nil, token), http.StatusOK, &preview)
-	require.Len(t, preview.Cells, 1)
-	require.False(t, preview.Cells[0].Refusal.IsSet())
-	require.Len(t, preview.Cells[0].Warnings, 1)
-	warning := preview.Cells[0].Warnings[0]
-	require.Equal(t, role, warning.Role)
-	require.Equal(t, "matrix-lab-agent", warning.Machine)
-	require.Equal(t, 1, warning.ActualVcpu)
-	require.Greater(t, warning.NominalVcpu, 1)
+	require.Len(t, preview.Cells, 4)
+
+	for _, cell := range preview.Cells {
+		require.False(t, cell.Refusal.IsSet(), "%+v", cell)
+	}
+
+	machine, ok := preview.Cells[3].Machine.Get()
+	require.True(t, ok)
+	require.Equal(t, 8, machine.Vcpu)
+	require.Equal(t, "standard-v3", machine.Platform.Or(""))
 }

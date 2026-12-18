@@ -2,6 +2,7 @@ import type { PresetWrite } from '@api/queries/presets'
 import { providerQueries } from '@api/queries/settings'
 import { ErrorState } from '@app/ErrorState'
 import { FormSection } from '@components/FormSection'
+import { MachinesEditor } from '@components/machines/MachinesEditor'
 import { packLaunchSchema, packLaunchValues } from '@components/packs/pack-launch'
 import { asValues, type Values } from '@components/schema/engine'
 import { SchemaForm } from '@components/schema/SchemaForm'
@@ -170,7 +171,10 @@ export function PresetFormFields({
 
   const profile = useStore(form.baseStore, (state) => state.values.profile)
   const name = useStore(form.baseStore, (state) => state.values.name)
-  const bound = useStore(form.baseStore, (state) => Object.keys(state.values.bind).length)
+  const bound = useStore(
+    form.baseStore,
+    (state) => Object.keys(state.values.bind.stands ?? {}).length
+  )
   const testTitle = source.address
     ? (source.texts.get(`tests.${source.address.key}`) ?? source.address.key)
     : address
@@ -273,6 +277,7 @@ export function PresetFormFields({
           )}
         </form.Field>
       </FormSection>
+      <PresetMachines slug={slug} form={form} source={source} readOnly={readOnly} stored={stored} />
       <FormSection title={t('presets.form.identity')} value={name} folded={stored}>
         <form.Field name="name">
           {(field) => (
@@ -315,5 +320,52 @@ export function PresetFormFields({
         </form.Field>
       </FormSection>
     </>
+  )
+}
+
+// The machines the preset orders for its test's roles. Its own component:
+// it reads the inputs and the binding, which change on every keystroke.
+function PresetMachines({
+  slug,
+  form,
+  source,
+  readOnly,
+  stored,
+}: {
+  slug: string
+  form: PresetForm
+  source: TestSource
+  readOnly: boolean
+  stored: boolean
+}) {
+  const { t } = useTranslation()
+  const inputs = useStore(form.baseStore, (state) => state.values.inputs)
+  const profile = useStore(form.baseStore, (state) => state.values.profile)
+  const bind = useStore(form.baseStore, (state) => state.values.bind)
+  const ordered = Object.keys(bind.machines ?? {}).length
+  const request = {
+    test: source.address ? testAddress(source.address) : '',
+    inputs,
+    bind,
+    ...(profile ? { provider_profile_id: profile } : {}),
+  }
+  return (
+    <FormSection
+      title={t('machines.title')}
+      value={ordered > 0 ? t('machines.summary', { count: ordered }) : undefined}
+      folded={stored}
+    >
+      <form.Field name="bind">
+        {(field) => (
+          <MachinesEditor
+            slug={slug}
+            request={request}
+            value={field.state.value}
+            disabled={readOnly}
+            onChange={(next) => field.handleChange(next)}
+          />
+        )}
+      </form.Field>
+    </FormSection>
   )
 }

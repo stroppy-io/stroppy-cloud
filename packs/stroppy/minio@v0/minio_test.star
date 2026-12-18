@@ -9,7 +9,7 @@ _step = step("run", expected = seconds(1))
 _measure = measure("m", unit = "ms", better = "lower")
 
 def _stand(i, env):
-    runner = role("runner", size = "xs", generator = True)
+    runner = role("runner", generator = True)
     return [runner] + s3.stand(minio, i, [runner]).items
 
 def _run(ctx, i, st):
@@ -17,8 +17,10 @@ def _run(ctx, i, st):
 
 _fixture = test("fixture", inputs = minio.inputs, stand = _stand, steps = [_step], measures = [_measure], run = _run)
 
+# The launch sizes the drives; each takes at least one 93 GB step.
 def test_four_nodes_with_four_nonreplicated_drives():
-    st = t.stand(_fixture, inputs = {"storage_disk_gb": 186})
+    disks = {"d%d" % n: 186 for n in range(1, 5)}
+    st = t.stand(_fixture, machines = {"storage": {"vcpu": 16, "ram_gb": 64, "disks": disks}})
     t.eq(len(st.storage.all()), 4)
     for node in st.storage.all():
         for n in range(1, 5):

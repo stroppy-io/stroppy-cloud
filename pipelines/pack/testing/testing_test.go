@@ -13,6 +13,7 @@ import (
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/builtins"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/ctx"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/decl"
+	"github.com/stroppy-io/stroppy-cloud/pipelines/spec"
 )
 
 const packSrc = `
@@ -30,8 +31,8 @@ small = refusal("disk_too_small", field = warehouses, params = ["need_gb"])
 broken = failure("broken", params = ["check"])
 report = file("report")
 def stand(i, env):
-    db = role("db", count = 1 + i.replicas, size = "m", disks = [disk("data", gb = 10 * i.warehouses, mount = "/data")])
-    runner = role("runner", size = "m")
+    db = role("db", count = 1 + i.replicas, disks = [disk("data", need = 10 * i.warehouses, mount = "/data")])
+    runner = role("runner")
     primary = service("postgres", on = db.first(), image = "postgres:" + i.version, ports = [5432])
     seed = job("seed", on = db.rest(), image = "x", cmd = ["init"], after = [primary])
     return [db, runner, primary, seed, link(runner, primary)]
@@ -205,7 +206,7 @@ s_idle = step("idle")
 tps = measure("tps", unit = "reqps", better = "higher", series = metric("rate(x[1m])"), result = avg(over = s_measure))
 idle = measure("idle", unit = "s", better = "lower", series = metric("y"), result = last(over = s_idle))
 def stand(i, env):
-    return [role("runner", size = "m")]
+    return [role("runner")]
 def run(ctx, i, st):
     for vus in [8, 16]:
         ctx.container(st.runner.first(), "tool:1", args = [str(vus)], step = s_measure, name = "vus%d" % vus)
@@ -311,6 +312,37 @@ func TestFailedAndGolden(t *testing.T) {
 	require.ErrorContains(t, err, "1 !=")
 }
 
+// A fixture machine is the fixture's 4 vCPU / 16 GB unless its hardware
+// names other numbers; hardware without them keeps the fixture's.
+func TestMachine(t *testing.T) {
+	t.Parallel()
+
+	cases := map[string]struct {
+		hardware  starlark.Value
+		vcpu, ram string
+	}{
+		"no hardware":          {nil, "4", "16.0"},
+		"hardware without cpu": {dict(t, "cpu_model", starlark.String("x")), "4", "16.0"},
+		"its own numbers":      {dict(t, "cpu", starlark.MakeInt(32), "ram_gb", starlark.Float(64)), "32", "64.0"},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			args := map[string]starlark.Value{"name": starlark.String("m")}
+			if c.hardware != nil {
+				args["hardware"] = c.hardware
+			}
+
+			m, err := machineBuiltin(nil, args)
+			require.NoError(t, err)
+			hardware := mustAttr(t, m, "hardware")
+			require.Equal(t, c.vcpu, mustAttr(t, hardware, "cpu").String())
+			require.Equal(t, c.ram, mustAttr(t, hardware, "ram_gb").String())
+		})
+	}
+}
+
 func TestPlain(t *testing.T) {
 	t.Parallel()
 	require.Equal(t, "fn", decl.Plain(starlark.NewBuiltin("f", nil)))
@@ -380,7 +412,7 @@ func BenchmarkBind(b *testing.B) {
 		b.Fatal(err)
 	}
 	for b.Loop() {
-		if _, err := bind(thread, tpcc, nil, "yandex", nil); err != nil {
+		if _, err := bind(thread, tpcc, nil, "yandex", nil, nil); err != nil {
 			b.Fatal(err)
 		}
 	}
@@ -389,4 +421,31 @@ func BenchmarkBind(b *testing.B) {
 // testDialect is the package file dialect the host evaluates with.
 func testDialect() *syntax.FileOptions {
 	return &syntax.FileOptions{Set: true, While: true, TopLevelControl: true}
+}
+
+// A launch's machines are read strictly: a field the order does not know,
+// or one of another type, is the test writer's error, never a panic.
+func TestLaunchOf(t *testing.T) {
+	t.Parallel()
+
+	disks := dict(t, "data", starlark.MakeInt(500))
+	order := dict(t, "vcpu", starlark.MakeInt(8), "ram_gb", starlark.Float(32), "platform", starlark.String("highfreq-v3"), "disks", disks)
+	got, err := launchOf(dict(t, "db", order))
+	require.NoError(t, err)
+	require.Equal(t, map[string]spec.MachineBinding{
+		"db": {VCPU: 8, RAMGB: 32, Platform: "highfreq-v3", Disks: map[string]float64{"data": 500}},
+	}, got)
+
+	none, err := launchOf(nil)
+	require.NoError(t, err)
+	require.Empty(t, none)
+
+	for name, bad := range map[string]starlark.Value{
+		"unknown field": dict(t, "db", dict(t, "size", starlark.String("m"))),
+		"disks a list":  dict(t, "db", dict(t, "vcpu", starlark.MakeInt(8), "disks", starlark.NewList(nil))),
+		"not a dict":    dict(t, "db", starlark.MakeInt(8)),
+	} {
+		_, err := launchOf(bad)
+		require.ErrorIs(t, err, errWantMachineOrder, name)
+	}
 }

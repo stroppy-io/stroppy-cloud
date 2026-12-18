@@ -8,7 +8,7 @@ _step = step("run", expected = seconds(1))
 _measure = measure("m", unit = "ms", better = "lower")
 
 def _stand(i, env):
-    runner = role("runner", size = "xs", generator = True)
+    runner = role("runner", generator = True)
     return [runner] + s3.stand(s3r, i, [runner]).items
 
 def _run(ctx, i, st):
@@ -42,6 +42,6 @@ def test_objects_are_coded_two_plus_two_over_every_disk():
     t.eq('"access_key":"%s","secret_key":"%s"' % (ACCESS_KEY, SECRET_KEY) in sql, True)
 
 def test_the_bucket_waits_for_the_cluster():
-    st = t.stand(_fixture, inputs = {"storage_disk_gb": 93})
+    st = t.stand(_fixture)
     t.eq(st.s3r.count, 4)
     t.eq(st.create_bucket.count, 1)

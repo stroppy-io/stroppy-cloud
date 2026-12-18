@@ -373,7 +373,7 @@ func BenchmarkRun(b *testing.B) {
 // envOf builds the reference env for a test.
 func envOf(tb testing.TB, provider, profile, region string, classes map[string]string) starlark.Value {
 	tb.Helper()
-	v, err := decl.Env(provider, profile, region, "", classes)
+	v, err := decl.Env(provider, profile, region, "", classes, nil)
 	require.NoError(tb, err)
 	return v
 }

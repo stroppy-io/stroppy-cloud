@@ -14,7 +14,6 @@
   "inputs.metrics_port": "Порт метрик (0: нет)",
   "inputs.metrics_path": "Путь метрик",
   "inputs.sql_body": "SQL",
-  "inputs.runner_size": "Класс машины",
   "inputs.warmup": "Прогрев",
   "inputs.duration": "Замер",
   "inputs.vus": "Виртуальные пользователи",

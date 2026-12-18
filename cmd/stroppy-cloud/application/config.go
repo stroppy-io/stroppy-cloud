@@ -18,7 +18,6 @@ import (
 	"github.com/stroppy-io/stroppy-cloud/internal/infrastructure/mail"
 	"github.com/stroppy-io/stroppy-cloud/internal/infrastructure/pipelines"
 	"github.com/stroppy-io/stroppy-cloud/internal/infrastructure/postgres"
-	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/abi"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/spec"
 )
 
@@ -283,7 +282,7 @@ func loadConfig(environment xconf.Source) (*Config, error) {
 	// The ladder is the core's: with no numbers configured it is the
 	// design's, and whatever is configured names the language's classes and
 	// memory profiles exactly.
-	if len(cfg.Infra.Packs.Run.Lineup.Classes) == 0 && len(cfg.Infra.Packs.Run.Lineup.Memories) == 0 {
+	if len(cfg.Infra.Packs.Run.Lineup.Classes) == 0 {
 		cfg.Infra.Packs.Run.Lineup = spec.DefaultLineup()
 	}
 
@@ -301,7 +300,7 @@ func loadConfig(environment xconf.Source) (*Config, error) {
 		}
 	}
 
-	if err := cfg.Infra.Packs.Run.Lineup.Validate(abi.Sizes(), abi.Mems()); err != nil {
+	if err := cfg.Infra.Packs.Run.Lineup.Validate(); err != nil {
 		return nil, fmt.Errorf("infra.packs.run.lineup: %w", err)
 	}
 	// Development tokens are passwords: the start stops here, not at the

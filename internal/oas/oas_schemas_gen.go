@@ -4191,6 +4191,10 @@ const (
 	ErrorReasonPackStandBindingCount               ErrorReason = "pack_stand_binding_count"
 	ErrorReasonPackStandBindingMachine             ErrorReason = "pack_stand_binding_machine"
 	ErrorReasonPackStandBindingLabels              ErrorReason = "pack_stand_binding_labels"
+	ErrorReasonPackMachineNotGiven                 ErrorReason = "pack_machine_not_given"
+	ErrorReasonPackMachineInvalid                  ErrorReason = "pack_machine_invalid"
+	ErrorReasonPackMachineAndStand                 ErrorReason = "pack_machine_and_stand"
+	ErrorReasonPackDiskNotSized                    ErrorReason = "pack_disk_not_sized"
 	ErrorReasonPackBindingInvalid                  ErrorReason = "pack_binding_invalid"
 	ErrorReasonPackStartRefused                    ErrorReason = "pack_start_refused"
 	ErrorReasonPackExternalSecretForbidden         ErrorReason = "pack_external_secret_forbidden"
@@ -4425,6 +4429,10 @@ func (ErrorReason) AllValues() []ErrorReason {
 		ErrorReasonPackStandBindingCount,
 		ErrorReasonPackStandBindingMachine,
 		ErrorReasonPackStandBindingLabels,
+		ErrorReasonPackMachineNotGiven,
+		ErrorReasonPackMachineInvalid,
+		ErrorReasonPackMachineAndStand,
+		ErrorReasonPackDiskNotSized,
 		ErrorReasonPackBindingInvalid,
 		ErrorReasonPackStartRefused,
 		ErrorReasonPackExternalSecretForbidden,
@@ -4744,6 +4752,14 @@ func (s ErrorReason) MarshalText() ([]byte, error) {
 	case ErrorReasonPackStandBindingMachine:
 		return []byte(s), nil
 	case ErrorReasonPackStandBindingLabels:
+		return []byte(s), nil
+	case ErrorReasonPackMachineNotGiven:
+		return []byte(s), nil
+	case ErrorReasonPackMachineInvalid:
+		return []byte(s), nil
+	case ErrorReasonPackMachineAndStand:
+		return []byte(s), nil
+	case ErrorReasonPackDiskNotSized:
 		return []byte(s), nil
 	case ErrorReasonPackBindingInvalid:
 		return []byte(s), nil
@@ -5295,6 +5311,18 @@ func (s *ErrorReason) UnmarshalText(data []byte) error {
 		return nil
 	case ErrorReasonPackStandBindingLabels:
 		*s = ErrorReasonPackStandBindingLabels
+		return nil
+	case ErrorReasonPackMachineNotGiven:
+		*s = ErrorReasonPackMachineNotGiven
+		return nil
+	case ErrorReasonPackMachineInvalid:
+		*s = ErrorReasonPackMachineInvalid
+		return nil
+	case ErrorReasonPackMachineAndStand:
+		*s = ErrorReasonPackMachineAndStand
+		return nil
+	case ErrorReasonPackDiskNotSized:
+		*s = ErrorReasonPackDiskNotSized
 		return nil
 	case ErrorReasonPackBindingInvalid:
 		*s = ErrorReasonPackBindingInvalid
@@ -10997,6 +11025,98 @@ func (o OptPackMachineFacts) Or(d PackMachineFacts) PackMachineFacts {
 	return d
 }
 
+// NewOptPackMachineOrder returns new OptPackMachineOrder with value set to v.
+func NewOptPackMachineOrder(v PackMachineOrder) OptPackMachineOrder {
+	return OptPackMachineOrder{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptPackMachineOrder is optional PackMachineOrder.
+type OptPackMachineOrder struct {
+	Value PackMachineOrder
+	Set   bool
+}
+
+// IsSet returns true if OptPackMachineOrder was set.
+func (o OptPackMachineOrder) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptPackMachineOrder) Reset() {
+	var v PackMachineOrder
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptPackMachineOrder) SetTo(v PackMachineOrder) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptPackMachineOrder) Get() (v PackMachineOrder, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptPackMachineOrder) Or(d PackMachineOrder) PackMachineOrder {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptPackMachineOrderDisks returns new OptPackMachineOrderDisks with value set to v.
+func NewOptPackMachineOrderDisks(v PackMachineOrderDisks) OptPackMachineOrderDisks {
+	return OptPackMachineOrderDisks{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptPackMachineOrderDisks is optional PackMachineOrderDisks.
+type OptPackMachineOrderDisks struct {
+	Value PackMachineOrderDisks
+	Set   bool
+}
+
+// IsSet returns true if OptPackMachineOrderDisks was set.
+func (o OptPackMachineOrderDisks) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptPackMachineOrderDisks) Reset() {
+	var v PackMachineOrderDisks
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptPackMachineOrderDisks) SetTo(v PackMachineOrderDisks) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptPackMachineOrderDisks) Get() (v PackMachineOrderDisks, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptPackMachineOrderDisks) Or(d PackMachineOrderDisks) PackMachineOrderDisks {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptPackMatrixCellRefusalsItemParams returns new OptPackMatrixCellRefusalsItemParams with value set to v.
 func NewOptPackMatrixCellRefusalsItemParams(v PackMatrixCellRefusalsItemParams) OptPackMatrixCellRefusalsItemParams {
 	return OptPackMatrixCellRefusalsItemParams{
@@ -11825,6 +11945,52 @@ func (o OptPackRunBindingExternal) Or(d PackRunBindingExternal) PackRunBindingEx
 	return d
 }
 
+// NewOptPackRunBindingMachines returns new OptPackRunBindingMachines with value set to v.
+func NewOptPackRunBindingMachines(v PackRunBindingMachines) OptPackRunBindingMachines {
+	return OptPackRunBindingMachines{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptPackRunBindingMachines is optional PackRunBindingMachines.
+type OptPackRunBindingMachines struct {
+	Value PackRunBindingMachines
+	Set   bool
+}
+
+// IsSet returns true if OptPackRunBindingMachines was set.
+func (o OptPackRunBindingMachines) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptPackRunBindingMachines) Reset() {
+	var v PackRunBindingMachines
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptPackRunBindingMachines) SetTo(v PackRunBindingMachines) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptPackRunBindingMachines) Get() (v PackRunBindingMachines, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptPackRunBindingMachines) Or(d PackRunBindingMachines) PackRunBindingMachines {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptPackRunBindingStands returns new OptPackRunBindingStands with value set to v.
 func NewOptPackRunBindingStands(v PackRunBindingStands) OptPackRunBindingStands {
 	return OptPackRunBindingStands{
@@ -12049,6 +12215,52 @@ func (o OptPackRunSpec) Get() (v PackRunSpec, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptPackRunSpec) Or(d PackRunSpec) PackRunSpec {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptPackRunSpecMachines returns new OptPackRunSpecMachines with value set to v.
+func NewOptPackRunSpecMachines(v PackRunSpecMachines) OptPackRunSpecMachines {
+	return OptPackRunSpecMachines{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptPackRunSpecMachines is optional PackRunSpecMachines.
+type OptPackRunSpecMachines struct {
+	Value PackRunSpecMachines
+	Set   bool
+}
+
+// IsSet returns true if OptPackRunSpecMachines was set.
+func (o OptPackRunSpecMachines) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptPackRunSpecMachines) Reset() {
+	var v PackRunSpecMachines
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptPackRunSpecMachines) SetTo(v PackRunSpecMachines) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptPackRunSpecMachines) Get() (v PackRunSpecMachines, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptPackRunSpecMachines) Or(d PackRunSpecMachines) PackRunSpecMachines {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -15611,55 +15823,6 @@ func (s *PackAlertLevel) UnmarshalText(data []byte) error {
 	}
 }
 
-// A borrowed machine has fewer vCPUs than the nominal class of its role.
-// Ref: #/components/schemas/PackCPUShortfall
-type PackCPUShortfall struct {
-	Role        string `json:"role"`
-	Machine     string `json:"machine"`
-	ActualVcpu  int    `json:"actual_vcpu"`
-	NominalVcpu int    `json:"nominal_vcpu"`
-}
-
-// GetRole returns the value of Role.
-func (s *PackCPUShortfall) GetRole() string {
-	return s.Role
-}
-
-// GetMachine returns the value of Machine.
-func (s *PackCPUShortfall) GetMachine() string {
-	return s.Machine
-}
-
-// GetActualVcpu returns the value of ActualVcpu.
-func (s *PackCPUShortfall) GetActualVcpu() int {
-	return s.ActualVcpu
-}
-
-// GetNominalVcpu returns the value of NominalVcpu.
-func (s *PackCPUShortfall) GetNominalVcpu() int {
-	return s.NominalVcpu
-}
-
-// SetRole sets the value of Role.
-func (s *PackCPUShortfall) SetRole(val string) {
-	s.Role = val
-}
-
-// SetMachine sets the value of Machine.
-func (s *PackCPUShortfall) SetMachine(val string) {
-	s.Machine = val
-}
-
-// SetActualVcpu sets the value of ActualVcpu.
-func (s *PackCPUShortfall) SetActualVcpu(val int) {
-	s.ActualVcpu = val
-}
-
-// SetNominalVcpu sets the value of NominalVcpu.
-func (s *PackCPUShortfall) SetNominalVcpu(val int) {
-	s.NominalVcpu = val
-}
-
 // A machine's calibration (design §10.2). The index is 100 × cpu_mt / the reference platform's
 // single-thread score; zero without a reference.
 // Ref: #/components/schemas/PackCalib
@@ -16989,6 +17152,69 @@ func (s *PackMachineFacts) SetVirtualized(val bool) {
 	s.Virtualized = val
 }
 
+// The machine the launch orders for every machine of a role.
+// Ref: #/components/schemas/PackMachineOrder
+type PackMachineOrder struct {
+	Vcpu  int     `json:"vcpu"`
+	RAMGB float64 `json:"ram_gb"`
+	// The provider's machine family (Yandex: standard-v3, highfreq-v3); empty: the provider's default.
+	Platform OptString `json:"platform"`
+	// Size in GB of each of the role's data disks by key; a disk left out takes what the workload needs.
+	Disks OptPackMachineOrderDisks `json:"disks"`
+}
+
+// GetVcpu returns the value of Vcpu.
+func (s *PackMachineOrder) GetVcpu() int {
+	return s.Vcpu
+}
+
+// GetRAMGB returns the value of RAMGB.
+func (s *PackMachineOrder) GetRAMGB() float64 {
+	return s.RAMGB
+}
+
+// GetPlatform returns the value of Platform.
+func (s *PackMachineOrder) GetPlatform() OptString {
+	return s.Platform
+}
+
+// GetDisks returns the value of Disks.
+func (s *PackMachineOrder) GetDisks() OptPackMachineOrderDisks {
+	return s.Disks
+}
+
+// SetVcpu sets the value of Vcpu.
+func (s *PackMachineOrder) SetVcpu(val int) {
+	s.Vcpu = val
+}
+
+// SetRAMGB sets the value of RAMGB.
+func (s *PackMachineOrder) SetRAMGB(val float64) {
+	s.RAMGB = val
+}
+
+// SetPlatform sets the value of Platform.
+func (s *PackMachineOrder) SetPlatform(val OptString) {
+	s.Platform = val
+}
+
+// SetDisks sets the value of Disks.
+func (s *PackMachineOrder) SetDisks(val OptPackMachineOrderDisks) {
+	s.Disks = val
+}
+
+// Size in GB of each of the role's data disks by key; a disk left out takes what the workload needs.
+type PackMachineOrderDisks map[string]float64
+
+func (s *PackMachineOrderDisks) init() PackMachineOrderDisks {
+	m := *s
+	if m == nil {
+		m = map[string]float64{}
+		*s = m
+	}
+	return m
+}
+
 // Ref: #/components/schemas/PackManifest
 type PackManifest struct {
 	// Owner/name.
@@ -17166,15 +17392,23 @@ func (s *PackMatrix) SetUpdatedAt(val time.Time) {
 	s.UpdatedAt = val
 }
 
+// An axis over one input of the presets (input), or over the machine of every role the presets order
+// (machine: true; each value a PackMachineOrder without disks, the disks of the preset stay).
 // Ref: #/components/schemas/PackMatrixAxis
 type PackMatrixAxis struct {
-	Input  string   `json:"input"`
-	Values []jx.Raw `json:"values"`
+	Input   OptString `json:"input"`
+	Machine OptBool   `json:"machine"`
+	Values  []jx.Raw  `json:"values"`
 }
 
 // GetInput returns the value of Input.
-func (s *PackMatrixAxis) GetInput() string {
+func (s *PackMatrixAxis) GetInput() OptString {
 	return s.Input
+}
+
+// GetMachine returns the value of Machine.
+func (s *PackMatrixAxis) GetMachine() OptBool {
+	return s.Machine
 }
 
 // GetValues returns the value of Values.
@@ -17183,8 +17417,13 @@ func (s *PackMatrixAxis) GetValues() []jx.Raw {
 }
 
 // SetInput sets the value of Input.
-func (s *PackMatrixAxis) SetInput(val string) {
+func (s *PackMatrixAxis) SetInput(val OptString) {
 	s.Input = val
+}
+
+// SetMachine sets the value of Machine.
+func (s *PackMatrixAxis) SetMachine(val OptBool) {
+	s.Machine = val
 }
 
 // SetValues sets the value of Values.
@@ -17194,15 +17433,16 @@ func (s *PackMatrixAxis) SetValues(val []jx.Raw) {
 
 // Ref: #/components/schemas/PackMatrixCell
 type PackMatrixCell struct {
-	Index         int                  `json:"index"`
-	PresetID      uuid.UUID            `json:"preset_id"`
-	Inputs        PackMatrixCellInputs `json:"inputs"`
-	Test          OptString            `json:"test"`
-	ClosureSHA256 OptString            `json:"closure_sha256"`
+	Index    int                  `json:"index"`
+	PresetID uuid.UUID            `json:"preset_id"`
+	Inputs   PackMatrixCellInputs `json:"inputs"`
+	// The machine axis's value: the machine of every role the preset orders.
+	Machine       OptPackMachineOrder `json:"machine"`
+	Test          OptString           `json:"test"`
+	ClosureSHA256 OptString           `json:"closure_sha256"`
 	// Planned step time in a successful preview.
-	ExpectedMs OptInt64           `json:"expected_ms"`
-	Warnings   []PackCPUShortfall `json:"warnings"`
-	RunID      OptUUID            `json:"run_id"`
+	ExpectedMs OptInt64 `json:"expected_ms"`
+	RunID      OptUUID  `json:"run_id"`
 	// Machine-readable reason the cell cannot start.
 	Refusal OptString `json:"refusal"`
 	// The refusals the package declared, with what they name; the console words them from the test's own
@@ -17225,6 +17465,11 @@ func (s *PackMatrixCell) GetInputs() PackMatrixCellInputs {
 	return s.Inputs
 }
 
+// GetMachine returns the value of Machine.
+func (s *PackMatrixCell) GetMachine() OptPackMachineOrder {
+	return s.Machine
+}
+
 // GetTest returns the value of Test.
 func (s *PackMatrixCell) GetTest() OptString {
 	return s.Test
@@ -17238,11 +17483,6 @@ func (s *PackMatrixCell) GetClosureSHA256() OptString {
 // GetExpectedMs returns the value of ExpectedMs.
 func (s *PackMatrixCell) GetExpectedMs() OptInt64 {
 	return s.ExpectedMs
-}
-
-// GetWarnings returns the value of Warnings.
-func (s *PackMatrixCell) GetWarnings() []PackCPUShortfall {
-	return s.Warnings
 }
 
 // GetRunID returns the value of RunID.
@@ -17275,6 +17515,11 @@ func (s *PackMatrixCell) SetInputs(val PackMatrixCellInputs) {
 	s.Inputs = val
 }
 
+// SetMachine sets the value of Machine.
+func (s *PackMatrixCell) SetMachine(val OptPackMachineOrder) {
+	s.Machine = val
+}
+
 // SetTest sets the value of Test.
 func (s *PackMatrixCell) SetTest(val OptString) {
 	s.Test = val
@@ -17288,11 +17533,6 @@ func (s *PackMatrixCell) SetClosureSHA256(val OptString) {
 // SetExpectedMs sets the value of ExpectedMs.
 func (s *PackMatrixCell) SetExpectedMs(val OptInt64) {
 	s.ExpectedMs = val
-}
-
-// SetWarnings sets the value of Warnings.
-func (s *PackMatrixCell) SetWarnings(val []PackCPUShortfall) {
-	s.Warnings = val
 }
 
 // SetRunID sets the value of RunID.
@@ -20768,10 +21008,18 @@ func (s *PackRunAlertLevel) UnmarshalText(data []byte) error {
 	}
 }
 
+// Every role of the test is either a machine the launch orders (machines) or a stand's machines
+// (stands); a package names no machine.
 // Ref: #/components/schemas/PackRunBinding
 type PackRunBinding struct {
+	Machines OptPackRunBindingMachines `json:"machines"`
 	Stands   OptPackRunBindingStands   `json:"stands"`
 	External OptPackRunBindingExternal `json:"external"`
+}
+
+// GetMachines returns the value of Machines.
+func (s *PackRunBinding) GetMachines() OptPackRunBindingMachines {
+	return s.Machines
 }
 
 // GetStands returns the value of Stands.
@@ -20782,6 +21030,11 @@ func (s *PackRunBinding) GetStands() OptPackRunBindingStands {
 // GetExternal returns the value of External.
 func (s *PackRunBinding) GetExternal() OptPackRunBindingExternal {
 	return s.External
+}
+
+// SetMachines sets the value of Machines.
+func (s *PackRunBinding) SetMachines(val OptPackRunBindingMachines) {
+	s.Machines = val
 }
 
 // SetStands sets the value of Stands.
@@ -20828,6 +21081,17 @@ func (s *PackRunBindingExternalItem) SetEndpoint(val string) {
 // SetSecret sets the value of Secret.
 func (s *PackRunBindingExternalItem) SetSecret(val OptString) {
 	s.Secret = val
+}
+
+type PackRunBindingMachines map[string]PackMachineOrder
+
+func (s *PackRunBindingMachines) init() PackRunBindingMachines {
+	m := *s
+	if m == nil {
+		m = map[string]PackMachineOrder{}
+		*s = m
+	}
+	return m
 }
 
 type PackRunBindingStands map[string]PackRunBindingStandsItem
@@ -21313,12 +21577,113 @@ func (s *PackRunResults) SetItems(val []PackRunResultRow) {
 	s.Items = val
 }
 
+// Ref: #/components/schemas/PackRunRoles
+type PackRunRoles struct {
+	Roles []PackRunRolesRolesItem `json:"roles"`
+}
+
+// GetRoles returns the value of Roles.
+func (s *PackRunRoles) GetRoles() []PackRunRolesRolesItem {
+	return s.Roles
+}
+
+// SetRoles sets the value of Roles.
+func (s *PackRunRoles) SetRoles(val []PackRunRolesRolesItem) {
+	s.Roles = val
+}
+
+type PackRunRolesRolesItem struct {
+	Key   string `json:"key"`
+	Count int    `json:"count"`
+	// The role generates the load.
+	Generator bool                             `json:"generator"`
+	Disks     []PackRunRolesRolesItemDisksItem `json:"disks"`
+}
+
+// GetKey returns the value of Key.
+func (s *PackRunRolesRolesItem) GetKey() string {
+	return s.Key
+}
+
+// GetCount returns the value of Count.
+func (s *PackRunRolesRolesItem) GetCount() int {
+	return s.Count
+}
+
+// GetGenerator returns the value of Generator.
+func (s *PackRunRolesRolesItem) GetGenerator() bool {
+	return s.Generator
+}
+
+// GetDisks returns the value of Disks.
+func (s *PackRunRolesRolesItem) GetDisks() []PackRunRolesRolesItemDisksItem {
+	return s.Disks
+}
+
+// SetKey sets the value of Key.
+func (s *PackRunRolesRolesItem) SetKey(val string) {
+	s.Key = val
+}
+
+// SetCount sets the value of Count.
+func (s *PackRunRolesRolesItem) SetCount(val int) {
+	s.Count = val
+}
+
+// SetGenerator sets the value of Generator.
+func (s *PackRunRolesRolesItem) SetGenerator(val bool) {
+	s.Generator = val
+}
+
+// SetDisks sets the value of Disks.
+func (s *PackRunRolesRolesItem) SetDisks(val []PackRunRolesRolesItemDisksItem) {
+	s.Disks = val
+}
+
+type PackRunRolesRolesItemDisksItem struct {
+	Key string `json:"key"`
+	// What the workload takes; absent.
+	NeedGB OptFloat64 `json:"need_gb"`
+	Class  OptString  `json:"class"`
+}
+
+// GetKey returns the value of Key.
+func (s *PackRunRolesRolesItemDisksItem) GetKey() string {
+	return s.Key
+}
+
+// GetNeedGB returns the value of NeedGB.
+func (s *PackRunRolesRolesItemDisksItem) GetNeedGB() OptFloat64 {
+	return s.NeedGB
+}
+
+// GetClass returns the value of Class.
+func (s *PackRunRolesRolesItemDisksItem) GetClass() OptString {
+	return s.Class
+}
+
+// SetKey sets the value of Key.
+func (s *PackRunRolesRolesItemDisksItem) SetKey(val string) {
+	s.Key = val
+}
+
+// SetNeedGB sets the value of NeedGB.
+func (s *PackRunRolesRolesItemDisksItem) SetNeedGB(val OptFloat64) {
+	s.NeedGB = val
+}
+
+// SetClass sets the value of Class.
+func (s *PackRunRolesRolesItemDisksItem) SetClass(val OptString) {
+	s.Class = val
+}
+
 // Safe fields from the snapshot taken when the package run was queued.
 // Ref: #/components/schemas/PackRunSpec
 type PackRunSpec struct {
-	Inputs   PackRunSpecInputs    `json:"inputs"`
-	Topology OptPackRunTopology   `json:"topology"`
-	Stands   OptPackRunSpecStands `json:"stands"`
+	Inputs   PackRunSpecInputs      `json:"inputs"`
+	Topology OptPackRunTopology     `json:"topology"`
+	Machines OptPackRunSpecMachines `json:"machines"`
+	Stands   OptPackRunSpecStands   `json:"stands"`
 	// Resource keys only; no endpoints or secrets.
 	ExternalResources []string `json:"external_resources"`
 }
@@ -21331,6 +21696,11 @@ func (s *PackRunSpec) GetInputs() PackRunSpecInputs {
 // GetTopology returns the value of Topology.
 func (s *PackRunSpec) GetTopology() OptPackRunTopology {
 	return s.Topology
+}
+
+// GetMachines returns the value of Machines.
+func (s *PackRunSpec) GetMachines() OptPackRunSpecMachines {
+	return s.Machines
 }
 
 // GetStands returns the value of Stands.
@@ -21353,6 +21723,11 @@ func (s *PackRunSpec) SetTopology(val OptPackRunTopology) {
 	s.Topology = val
 }
 
+// SetMachines sets the value of Machines.
+func (s *PackRunSpec) SetMachines(val OptPackRunSpecMachines) {
+	s.Machines = val
+}
+
 // SetStands sets the value of Stands.
 func (s *PackRunSpec) SetStands(val OptPackRunSpecStands) {
 	s.Stands = val
@@ -21369,6 +21744,17 @@ func (s *PackRunSpecInputs) init() PackRunSpecInputs {
 	m := *s
 	if m == nil {
 		m = map[string]string{}
+		*s = m
+	}
+	return m
+}
+
+type PackRunSpecMachines map[string]PackMachineOrder
+
+func (s *PackRunSpecMachines) init() PackRunSpecMachines {
+	m := *s
+	if m == nil {
+		m = map[string]PackMachineOrder{}
 		*s = m
 	}
 	return m
@@ -21797,7 +22183,6 @@ type PackRunTopology struct {
 	Services  []string                   `json:"services"`
 	Resources []string                   `json:"resources"`
 	Links     []PackRunTopologyLinksItem `json:"links"`
-	Warnings  []PackCPUShortfall         `json:"warnings"`
 }
 
 // GetRoles returns the value of Roles.
@@ -21820,11 +22205,6 @@ func (s *PackRunTopology) GetLinks() []PackRunTopologyLinksItem {
 	return s.Links
 }
 
-// GetWarnings returns the value of Warnings.
-func (s *PackRunTopology) GetWarnings() []PackCPUShortfall {
-	return s.Warnings
-}
-
 // SetRoles sets the value of Roles.
 func (s *PackRunTopology) SetRoles(val []PackRunTopologyRolesItem) {
 	s.Roles = val
@@ -21843,11 +22223,6 @@ func (s *PackRunTopology) SetResources(val []string) {
 // SetLinks sets the value of Links.
 func (s *PackRunTopology) SetLinks(val []PackRunTopologyLinksItem) {
 	s.Links = val
-}
-
-// SetWarnings sets the value of Warnings.
-func (s *PackRunTopology) SetWarnings(val []PackCPUShortfall) {
-	s.Warnings = val
 }
 
 type PackRunTopologyLinksItem struct {
@@ -21878,8 +22253,11 @@ func (s *PackRunTopologyLinksItem) SetTo(val string) {
 type PackRunTopologyRolesItem struct {
 	Key     string `json:"key"`
 	Count   int    `json:"count"`
-	Size    string `json:"size"`
 	Created int    `json:"created"`
+	// The machine the launch orders for the created machines.
+	Vcpu     OptInt     `json:"vcpu"`
+	RAMGB    OptFloat64 `json:"ram_gb"`
+	Platform OptString  `json:"platform"`
 }
 
 // GetKey returns the value of Key.
@@ -21892,14 +22270,24 @@ func (s *PackRunTopologyRolesItem) GetCount() int {
 	return s.Count
 }
 
-// GetSize returns the value of Size.
-func (s *PackRunTopologyRolesItem) GetSize() string {
-	return s.Size
-}
-
 // GetCreated returns the value of Created.
 func (s *PackRunTopologyRolesItem) GetCreated() int {
 	return s.Created
+}
+
+// GetVcpu returns the value of Vcpu.
+func (s *PackRunTopologyRolesItem) GetVcpu() OptInt {
+	return s.Vcpu
+}
+
+// GetRAMGB returns the value of RAMGB.
+func (s *PackRunTopologyRolesItem) GetRAMGB() OptFloat64 {
+	return s.RAMGB
+}
+
+// GetPlatform returns the value of Platform.
+func (s *PackRunTopologyRolesItem) GetPlatform() OptString {
+	return s.Platform
 }
 
 // SetKey sets the value of Key.
@@ -21912,14 +22300,24 @@ func (s *PackRunTopologyRolesItem) SetCount(val int) {
 	s.Count = val
 }
 
-// SetSize sets the value of Size.
-func (s *PackRunTopologyRolesItem) SetSize(val string) {
-	s.Size = val
-}
-
 // SetCreated sets the value of Created.
 func (s *PackRunTopologyRolesItem) SetCreated(val int) {
 	s.Created = val
+}
+
+// SetVcpu sets the value of Vcpu.
+func (s *PackRunTopologyRolesItem) SetVcpu(val OptInt) {
+	s.Vcpu = val
+}
+
+// SetRAMGB sets the value of RAMGB.
+func (s *PackRunTopologyRolesItem) SetRAMGB(val OptFloat64) {
+	s.RAMGB = val
+}
+
+// SetPlatform sets the value of Platform.
+func (s *PackRunTopologyRolesItem) SetPlatform(val OptString) {
+	s.Platform = val
 }
 
 // Ref: #/components/schemas/PackRunValidation
@@ -26470,8 +26868,13 @@ type RunOverviewMachinesItem struct {
 	AgentID  OptString                       `json:"agent_id"`
 	Address  OptString                       `json:"address"`
 	PublicIP OptString                       `json:"public_ip"`
-	// The machine's class.
-	Size               OptString      `json:"size"`
+	// What the machine has.
+	Vcpu     OptInt     `json:"vcpu"`
+	RAMGB    OptFloat64 `json:"ram_gb"`
+	Platform OptString  `json:"platform"`
+	CPUModel OptString  `json:"cpu_model"`
+	// The class calibration measured.
+	HwClass            OptString      `json:"hw_class"`
 	ProviderResourceID OptString      `json:"provider_resource_id"`
 	LastHeartbeatAt    OptNilDateTime `json:"last_heartbeat_at"`
 }
@@ -26511,9 +26914,29 @@ func (s *RunOverviewMachinesItem) GetPublicIP() OptString {
 	return s.PublicIP
 }
 
-// GetSize returns the value of Size.
-func (s *RunOverviewMachinesItem) GetSize() OptString {
-	return s.Size
+// GetVcpu returns the value of Vcpu.
+func (s *RunOverviewMachinesItem) GetVcpu() OptInt {
+	return s.Vcpu
+}
+
+// GetRAMGB returns the value of RAMGB.
+func (s *RunOverviewMachinesItem) GetRAMGB() OptFloat64 {
+	return s.RAMGB
+}
+
+// GetPlatform returns the value of Platform.
+func (s *RunOverviewMachinesItem) GetPlatform() OptString {
+	return s.Platform
+}
+
+// GetCPUModel returns the value of CPUModel.
+func (s *RunOverviewMachinesItem) GetCPUModel() OptString {
+	return s.CPUModel
+}
+
+// GetHwClass returns the value of HwClass.
+func (s *RunOverviewMachinesItem) GetHwClass() OptString {
+	return s.HwClass
 }
 
 // GetProviderResourceID returns the value of ProviderResourceID.
@@ -26561,9 +26984,29 @@ func (s *RunOverviewMachinesItem) SetPublicIP(val OptString) {
 	s.PublicIP = val
 }
 
-// SetSize sets the value of Size.
-func (s *RunOverviewMachinesItem) SetSize(val OptString) {
-	s.Size = val
+// SetVcpu sets the value of Vcpu.
+func (s *RunOverviewMachinesItem) SetVcpu(val OptInt) {
+	s.Vcpu = val
+}
+
+// SetRAMGB sets the value of RAMGB.
+func (s *RunOverviewMachinesItem) SetRAMGB(val OptFloat64) {
+	s.RAMGB = val
+}
+
+// SetPlatform sets the value of Platform.
+func (s *RunOverviewMachinesItem) SetPlatform(val OptString) {
+	s.Platform = val
+}
+
+// SetCPUModel sets the value of CPUModel.
+func (s *RunOverviewMachinesItem) SetCPUModel(val OptString) {
+	s.CPUModel = val
+}
+
+// SetHwClass sets the value of HwClass.
+func (s *RunOverviewMachinesItem) SetHwClass(val OptString) {
+	s.HwClass = val
 }
 
 // SetProviderResourceID sets the value of ProviderResourceID.

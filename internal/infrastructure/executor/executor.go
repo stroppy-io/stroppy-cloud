@@ -122,52 +122,30 @@ func (e *Executor) Preview(
 	return previewAnswer(resp)
 }
 
+// Roles is what the stand of the run's test asks of its launch on the run's
+// inputs, evaluated in the same pool as a preview.
+func (e *Executor) Roles(
+	ctx context.Context, closure host.Closure, pkg version.Module, run *spec.PackRun,
+) ([]bind.RoleNeed, error) {
+	resp, err := e.pool.Do(ctx, exec.Request{
+		Op: exec.OpRoles, Closure: closure, Package: pkg, Run: run, Limits: e.limits, Logs: e.logs,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("roles worker: %w", err)
+	}
+
+	if err := refusalOf(resp); err != nil {
+		return nil, err
+	}
+
+	return resp.Roles, nil
+}
+
 // previewAnswer is the plan of a worker's answer to a launch preview, or
 // the problem the launch is refused with.
 func previewAnswer(resp *exec.Response) (bind.Plan, error) {
-	switch resp.Refusal {
-	case "":
-	case "test_address":
-		return bind.Plan{}, errs.Invalid("invalid test address").Because("test_address")
-	case "pack_launch_refused":
-		// The stand refuses the launch in so many words: nothing was
-		// provisioned, and the cause is the package's own.
-		return bind.Plan{}, errs.Invalid(resp.Error).Because("package_launch_refused", "message", resp.Error)
-	case "pack_inputs_invalid":
-		// A stand that failed in any other way is answered with what is
-		// known of it, under the reason of a refusal: the launch was refused
-		// before anything was provisioned.
-		if resp.Error != "" {
-			return bind.Plan{}, errs.Invalid(resp.Error).Because("package_launch_refused", "message", resp.Error)
-		}
-
-		problem := errs.Invalid("package inputs are invalid").Because("pack_inputs_invalid")
-
-		if len(resp.Validation) > 0 {
-			var validation schemapb.ValidationResult
-			if err := protojson.Unmarshal(resp.Validation, &validation); err != nil {
-				return bind.Plan{}, fmt.Errorf("decode input validation: %w", err)
-			}
-
-			problem.Validation = &validation
-		}
-
-		return bind.Plan{}, problem
-	case "spec_mismatch":
-		return bind.Plan{}, errs.Conflict("the stand's kept services do not match the test").Because("spec_mismatch")
-	case "pack_binding_invalid":
-		cause := resp.Error
-		if cause == "" {
-			cause = "stand binding is invalid"
-		}
-
-		if resp.BindReason != "" {
-			return bind.Plan{}, bindingProblem(resp.BindReason, resp.BindParams, cause)
-		}
-
-		return bind.Plan{}, errs.Invalid(cause).Because("pack_binding_invalid", "message", cause)
-	default:
-		return bind.Plan{}, fmt.Errorf("%w: unknown preview refusal", errEmptyAnswer)
+	if err := refusalOf(resp); err != nil {
+		return bind.Plan{}, err
 	}
 
 	if resp.Plan == nil {
@@ -175,6 +153,56 @@ func previewAnswer(resp *exec.Response) (bind.Plan, error) {
 	}
 
 	return *resp.Plan, nil
+}
+
+// refusalOf is the problem a worker's answer about a launch refuses it
+// with; nil when it refuses nothing.
+func refusalOf(resp *exec.Response) error {
+	switch resp.Refusal {
+	case "":
+		return nil
+	case "test_address":
+		return errs.Invalid("invalid test address").Because("test_address")
+	case "pack_launch_refused":
+		// The stand refuses the launch in so many words: nothing was
+		// provisioned, and the cause is the package's own.
+		return errs.Invalid(resp.Error).Because("package_launch_refused", "message", resp.Error)
+	case "pack_inputs_invalid":
+		// A stand that failed in any other way is answered with what is
+		// known of it, under the reason of a refusal: the launch was refused
+		// before anything was provisioned.
+		if resp.Error != "" {
+			return errs.Invalid(resp.Error).Because("package_launch_refused", "message", resp.Error)
+		}
+
+		problem := errs.Invalid("package inputs are invalid").Because("pack_inputs_invalid")
+
+		if len(resp.Validation) > 0 {
+			var validation schemapb.ValidationResult
+			if err := protojson.Unmarshal(resp.Validation, &validation); err != nil {
+				return fmt.Errorf("decode input validation: %w", err)
+			}
+
+			problem.Validation = &validation
+		}
+
+		return problem
+	case "spec_mismatch":
+		return errs.Conflict("the stand's kept services do not match the test").Because("spec_mismatch")
+	case "pack_binding_invalid":
+		cause := resp.Error
+		if cause == "" {
+			cause = "stand binding is invalid"
+		}
+
+		if resp.BindReason != "" {
+			return bindingProblem(resp.BindReason, resp.BindParams, cause)
+		}
+
+		return errs.Invalid(cause).Because("pack_binding_invalid", "message", cause)
+	default:
+		return fmt.Errorf("%w: unknown preview refusal", errEmptyAnswer)
+	}
 }
 
 // bindingProblem is the problem of a stand the launch's own options cannot
@@ -202,6 +230,22 @@ func bindingProblem(reason string, params map[string]string, detail string) erro
 		return errs.Invalid(detail).Because("pack_tls_needs_created_container", named("key", "machine")...)
 	case spec.BindTooManyMachines:
 		return errs.Invalid(detail).Because("pack_too_many_machines", named("count", "max")...)
+	case spec.BindMachineNotGiven:
+		return errs.Invalid(detail).Because("pack_machine_not_given", named("role")...)
+	case spec.BindMachineInvalid:
+		return errs.Invalid(detail).Because("pack_machine_invalid", named("role")...)
+	case spec.BindMachineAndStand:
+		return errs.Invalid(detail).Because("pack_machine_and_stand", named("role")...)
+	case spec.BindDiskNotSized:
+		return errs.Invalid(detail).Because("pack_disk_not_sized", named("role", "disk")...)
+	default:
+		return standBindingProblem(reason, named, detail)
+	}
+}
+
+// standBindingProblem is the problem of binding a role to a stand's machines.
+func standBindingProblem(reason string, named func(keys ...string) []string, detail string) error {
+	switch reason {
 	case spec.BindStandNotBrought:
 		return errs.Invalid(detail).Because("pack_stand_not_brought", named("stand")...)
 	case spec.BindStandUnnamed:

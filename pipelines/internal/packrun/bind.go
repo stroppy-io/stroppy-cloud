@@ -104,7 +104,7 @@ func (r *run) bindStand(ctx pipeline.Context, loaded *loadedPack) (*bound, error
 		loaded.test.Test,
 		loaded.test.Inputs,
 		profile,
-		r.in.Lineup, r.in.Stands, r.in.Binding,
+		r.in.Stands, r.in.Binding,
 		r.in.Limits.MaxMachines,
 	)
 	if err != nil {

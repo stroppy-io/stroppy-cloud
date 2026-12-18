@@ -156,7 +156,6 @@
       "disks": [
         {
           "cls": "ssd",
-          "gb": 100,
           "key": "data",
           "mount": "/data",
           "need": 100
@@ -170,18 +169,16 @@
           "ip": "10.0.0.1",
           "name": "db-1"
         }
-      ],
-      "mem": "highcpu",
-      "size": "m"
+      ]
     },
     {
       "count": 1,
       "disks": [
         {
           "cls": "ssd",
-          "gb": 20,
           "key": "data",
-          "mount": "/data"
+          "mount": "/data",
+          "need": 20
         }
       ],
       "generator": false,
@@ -192,9 +189,7 @@
           "ip": "10.0.0.2",
           "name": "db_compute-1"
         }
-      ],
-      "mem": "highcpu",
-      "size": "m"
+      ]
     },
     {
       "count": 1,
@@ -207,9 +202,7 @@
           "ip": "10.0.0.3",
           "name": "runner-1"
         }
-      ],
-      "mem": "highcpu",
-      "size": "m"
+      ]
     }
   ],
   "services": [

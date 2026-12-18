@@ -34,7 +34,7 @@ func TestE2ERunRefusedForQuotaReturnsToTheQueue(t *testing.T) {
 
 	before := time.Now()
 	e.want(e.req(http.MethodPost, base+"/runs", map[string]any{
-		"test": slug + "/x@v0/0.1.0/x", "inputs": map[string]int{"warehouses": 3}, "provider_profile_id": profileID,
+		"test": slug + "/x@v0/0.1.0/x", "inputs": map[string]int{"warehouses": 3}, "provider_profile_id": profileID, "bind": fixtureBind(),
 	}, tok), http.StatusCreated, &receipt)
 
 	repo := repositories.NewRunRepo(e.app.infra.Postgres.TxDB, e.app.infra.Postgres.Tx)

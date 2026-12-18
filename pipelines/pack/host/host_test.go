@@ -61,7 +61,7 @@ tps = measure("tps", unit = "reqps", better = "higher")
 report = file("report")
 broken = failure("broken", params = ["check"])
 def stand(i, env):
-    db = role("db", count = double(1), size = "m", generator = False)
+    db = role("db", count = double(1), generator = False)
     svc = service("svc", on = db.first(), image = STROPPY.image, ready = ["ok"])
     return [db, svc, link(db, svc)]
 def run(ctx, i, st):
@@ -139,9 +139,7 @@ const golden = `{
           "ip": "10.0.0.2",
           "name": "db-2"
         }
-      ],
-      "mem": "standard",
-      "size": "m"
+      ]
     }
   ],
   "services": [

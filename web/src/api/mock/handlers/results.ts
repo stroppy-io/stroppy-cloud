@@ -422,7 +422,8 @@ function sharedRun(t: TenantData, run: Schemas['Run']): SharedRun {
           Array.from({ length: role.created }, (_, i) => ({
             name: `${role.key}-${i + 1}`,
             role: role.key,
-            size: role.size.toUpperCase(),
+            vcpu: role.vcpu,
+            ram_gb: role.ram_gb,
           }))
         ),
       texts: PACKS.find((p) => p.name === packNameOf(run))?.texts,

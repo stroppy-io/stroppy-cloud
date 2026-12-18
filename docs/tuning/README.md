@@ -33,7 +33,8 @@ Starlark (`docs/packs.md`): профиль каждого движка счит�
   `memtx_memory_mb` Picodata при `stock`, умноженная на инстансы машины)
   обязана оставить машине десятую часть RAM, но не меньше 1 ГБ; иначе
   запуск отказан до создания машин (`buffer_too_large`,
-  `machines.check_buffer` в `std@v0/machines.star`).
+  `machines.check_buffer` в `std@v0/machines.star`, по RAM машины, которую
+  дал запуск; RAM неизвестна (принесённая машина без фактов) — не проверяется).
 2. Итог тюнинга — файл прогона `tuning` и секция «Тюнинг» на обзоре
    прогона: `std` в начале `run()` сохраняет конфигурационные файлы
    (`.conf .cnf .cfg .ini .toml .yml .yaml .properties .sql`) каждого

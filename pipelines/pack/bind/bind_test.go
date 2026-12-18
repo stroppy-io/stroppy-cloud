@@ -10,19 +10,21 @@ import (
 
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/abi"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/builtins"
+	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/decl"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/host"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/version"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/spec"
 )
 
-// A stand with a fixed role, a role counted from the inputs with a disk and
-// a memory profile, a service and a link.
+// A stand with a fixed role with a disk the workload sizes, a role counted
+// from the inputs, a service and a link. It names no machine: the launch
+// gives every role one.
 const src = `
 warehouses = input.int("warehouses", min = 1, default = 3)
 def stand(i, env):
-    data = disk("data", gb = lambda i: i.warehouses * 10, mount = "/data")
+    data = disk("data", need = lambda i: i.warehouses * 10, mount = "/data")
     db = role("db", count = 2, disks = [data])
-    runner = role("runner", count = lambda i: i.warehouses, size = "xl", mem = "highmem")
+    runner = role("runner", count = lambda i: i.warehouses)
     svc = service("svc", on = db.first(), image = "img:1", ready = ["ok"])
     return [db, runner, svc, link(runner, db)]
 def run(ctx, i, st):
@@ -30,19 +32,22 @@ def run(ctx, i, st):
 x = test("x", inputs = [warehouses], stand = stand, run = run)
 `
 
-// A disk that names what the workload takes, and the launch's own size.
-const needSrc = `
-warehouses = input.int("warehouses", min = 1, default = 3)
-disk_gb = input.int("db_disk_gb", min = 10, optional = True)
+// A disk that names no need: only the launch can size it.
+const unsizedSrc = `
 def stand(i, env):
-    data = disk("data", gb = i.db_disk_gb, need = lambda i: i.warehouses * 10, mount = "/data")
-    db = role("db", disks = [data])
-    runner = role("runner")
-    return [db, runner, link(runner, db)]
+    return [role("db", disks = [disk("data", mount = "/data")])]
 def run(ctx, i, st):
     ctx.sleep(seconds(0), step = step("run"))
-x = test("x", inputs = [warehouses, disk_gb], stand = stand, run = run)
+x = test("x", inputs = [], stand = stand, run = run)
 `
+
+// machines is the launch's machine for every role of src.
+func machines() spec.Binding {
+	return spec.Binding{Machines: map[string]spec.MachineBinding{
+		"db":     {VCPU: 8, RAMGB: 32},
+		"runner": {VCPU: 32, RAMGB: 64, Platform: "highfreq-v3"},
+	}}
+}
 
 const packSrc = `pack(name = "acme/x", version = "0.1.0", abi = 1, exports = ["x.star"])`
 
@@ -100,22 +105,22 @@ func TestBind(t *testing.T) {
 
 	l, _ := loaded(t, map[string]any{"warehouses": 3})
 
-	bound, err := Bind(l.Thread, l.Test, l.Inputs, profile, spec.DefaultLineup(), nil, spec.Binding{}, 100)
+	bound, err := Bind(l.Thread, l.Test, l.Inputs, profile, nil, machines(), 100)
 	require.NoError(t, err)
 
 	require.Len(t, bound.All, 5)
 	require.Equal(t, "db-1", bound.Roles["db"][0].Name)
 	require.Equal(t, "db-2", bound.Roles["db"][1].Name)
-	require.Equal(t, "m", bound.Roles["db"][0].Size)
 	require.Equal(t, 8, bound.Roles["db"][0].CPU)
 	require.InDelta(t, 32, bound.Roles["db"][0].RAMGB, 0)
-	require.InDelta(t, 30, bound.Roles["db"][0].Disks["data"], 0)
+	require.Empty(t, bound.Roles["db"][0].Platform, "no platform given: the provider's default")
+	require.InDelta(t, 30, bound.Roles["db"][0].Disks["data"], 0, "no size given: the need")
 	require.InDelta(t, 30, bound.Roles["db"][0].Value.DiskGB["data"], 0)
 
 	require.Len(t, bound.Roles["runner"], 3)
-	require.Equal(t, "xl", bound.Roles["runner"][0].Size)
 	require.Equal(t, 32, bound.Roles["runner"][0].CPU)
-	require.InDelta(t, 256, bound.Roles["runner"][0].RAMGB, 0) // xl on highmem: 32 x 8
+	require.InDelta(t, 64, bound.Roles["runner"][0].RAMGB, 0)
+	require.Equal(t, "highfreq-v3", bound.Roles["runner"][0].Platform)
 
 	// The st record reads the binding: st.runner.count and st.db.count.
 	st, ok := builtins.AsObject(bound.St, abi.TSt)
@@ -125,18 +130,73 @@ func TestBind(t *testing.T) {
 	require.Equal(t, 1, intField(t, st.Field("svc"), abi.TService, "count"))
 }
 
+// A package reads a role's machine from st — the least vCPU and RAM of its
+// machines — never from a class of its own.
+func TestStandReadsTheMachinesOfARole(t *testing.T) {
+	t.Parallel()
+
+	l, _ := loaded(t, nil)
+	bound, err := Bind(l.Thread, l.Test, l.Inputs, profile, nil, machines(), 100)
+	require.NoError(t, err)
+
+	got, err := starlark.EvalOptions(&syntax.FileOptions{}, l.Thread, "check.star",
+		`(st.db.vcpu, st.db.ram_gb, st.runner.vcpu, st.runner.ram_gb)`, starlark.StringDict{"st": bound.St})
+	require.NoError(t, err)
+	require.Equal(t, starlark.Tuple{starlark.MakeInt(8), starlark.Float(32), starlark.MakeInt(32), starlark.Float(64)}, got)
+}
+
 func TestRefreshStandUsesProvisionedAddresses(t *testing.T) {
 	t.Parallel()
 	loaded, _ := loaded(t, nil)
 	launch := profile
 	launch.RunID = "00000000-0000-4000-8000-000000000123"
-	bound, err := Bind(loaded.Thread, loaded.Test, loaded.Inputs, launch, spec.DefaultLineup(), nil, spec.Binding{}, 100)
+	bound, err := Bind(loaded.Thread, loaded.Test, loaded.Inputs, launch, nil, machines(), 100)
 	require.NoError(t, err)
 	bound.All[0].Value.IP = "192.0.2.1"
 	bound.RefreshStand()
-	got, err := starlark.EvalOptions(&syntax.FileOptions{}, loaded.Thread, "check.star", `(st.svc.first().ip, st.db.at(0).ip, st.env.run_id, st.env.cpu("m"))`, starlark.StringDict{"st": bound.St})
+	got, err := starlark.EvalOptions(&syntax.FileOptions{}, loaded.Thread, "check.star", `(st.svc.first().ip, st.db.at(0).ip, st.env.run_id)`, starlark.StringDict{"st": bound.St})
 	require.NoError(t, err)
-	require.Equal(t, starlark.Tuple{starlark.String("192.0.2.1"), starlark.String("192.0.2.1"), starlark.String(launch.RunID), starlark.MakeInt(8)}, got)
+	require.Equal(t, starlark.Tuple{starlark.String("192.0.2.1"), starlark.String("192.0.2.1"), starlark.String(launch.RunID)}, got)
+}
+
+// Every role is the launch's: a machine it orders or a stand's machines.
+// A role with neither, with both, or with a machine of no vCPU or RAM is
+// refused by reason, naming the role.
+func TestBindRefusesARoleWithoutItsMachine(t *testing.T) {
+	t.Parallel()
+
+	stands := map[string]spec.BroughtStand{"lab": {Machines: []spec.BroughtMachine{{Name: "pg-1"}, {Name: "pg-2"}}}}
+	without := machines()
+	delete(without.Machines, "runner")
+	invalid := machines()
+	invalid.Machines["db"] = spec.MachineBinding{VCPU: 0, RAMGB: 32}
+	noRAM := machines()
+	noRAM.Machines["db"] = spec.MachineBinding{VCPU: 8}
+	both := machines()
+	both.Stands = map[string]spec.StandBinding{"db": {Stand: "lab", Machines: []string{"pg-1", "pg-2"}}}
+
+	for _, tc := range []struct {
+		name    string
+		binding spec.Binding
+		reason  string
+	}{
+		{"no machine", without, spec.BindMachineNotGiven},
+		{"no vcpu", invalid, spec.BindMachineInvalid},
+		{"no ram", noRAM, spec.BindMachineInvalid},
+		{"a machine and a stand", both, spec.BindMachineAndStand},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			l, _ := loaded(t, nil)
+			_, err := Bind(l.Thread, l.Test, l.Inputs, profile, stands, tc.binding, 100)
+
+			var refused *BindingError
+			require.ErrorAs(t, err, &refused)
+			require.Equal(t, tc.reason, refused.Reason)
+			require.Contains(t, []string{"db", "runner"}, refused.Params["role"])
+		})
+	}
 }
 
 func TestBindRefusesAnExistingStand(t *testing.T) {
@@ -144,9 +204,10 @@ func TestBindRefusesAnExistingStand(t *testing.T) {
 
 	l, _ := loaded(t, nil)
 
-	_, err := Bind(l.Thread, l.Test, l.Inputs, profile, spec.DefaultLineup(), nil, spec.Binding{
-		Stands: map[string]spec.StandBinding{"db": {Stand: "perf-lab", Machines: []string{"pg-1"}}},
-	}, 100)
+	binding := machines()
+	delete(binding.Machines, "db")
+	binding.Stands = map[string]spec.StandBinding{"db": {Stand: "perf-lab", Machines: []string{"pg-1"}}}
+	_, err := Bind(l.Thread, l.Test, l.Inputs, profile, nil, binding, 100)
 	require.ErrorIs(t, err, ErrStandNotBound)
 	require.ErrorContains(t, err, `stand "perf-lab" is not one the run brings`)
 
@@ -158,41 +219,60 @@ func TestBindRefusesAnExistingStand(t *testing.T) {
 	require.Equal(t, map[string]string{"stand": "perf-lab"}, refused.Params)
 }
 
-// A disk may name what the workload takes: it is the size when the launch
-// gives none, and a smaller size refuses the launch on the input that gave
-// it, by the platform's own refusal.
-func TestBindRefusesADiskBelowItsNeed(t *testing.T) {
+// A disk names what the workload takes: it is the size when the launch
+// gives none, and a smaller size the launch gives refuses it by the
+// platform's own refusal, on the binding's disk. A disk with no need takes
+// only the launch's size.
+func TestBindSizesDisksFromTheLaunch(t *testing.T) {
 	t.Parallel()
 
-	bindOf := func(t *testing.T, values map[string]any) (*host.Loaded, *Bound) {
+	bindOf := func(t *testing.T, gb float64) (*host.Loaded, *Bound) {
 		t.Helper()
 
-		l, _ := loadedWith(t, needSrc, values)
-		bound, err := Bind(l.Thread, l.Test, l.Inputs, profile, spec.DefaultLineup(), nil, spec.Binding{}, 100)
+		l, _ := loaded(t, map[string]any{"warehouses": 3})
+		binding := machines()
+		if gb > 0 {
+			binding.Machines["db"] = spec.MachineBinding{VCPU: 8, RAMGB: 32, Disks: map[string]float64{"data": gb}}
+		}
+		bound, err := Bind(l.Thread, l.Test, l.Inputs, profile, nil, binding, 100)
 		require.NoError(t, err)
 
 		return l, bound
 	}
 
-	l, bound := bindOf(t, map[string]any{"warehouses": 3})
+	l, bound := bindOf(t, 0)
 	require.InDelta(t, 30, bound.Roles["db"][0].Disks["data"], 0, "no size given: the need")
 	refusals, err := Refusals(l.Thread, l.Test, bound)
 	require.NoError(t, err)
 	require.Empty(t, refusals)
 
-	l, bound = bindOf(t, map[string]any{"warehouses": 3, "db_disk_gb": 40})
+	l, bound = bindOf(t, 40)
 	require.InDelta(t, 40, bound.Roles["db"][0].Disks["data"], 0, "a larger size stands")
 	refusals, err = Refusals(l.Thread, l.Test, bound)
 	require.NoError(t, err)
 	require.Empty(t, refusals)
 
-	l, bound = bindOf(t, map[string]any{"warehouses": 3, "db_disk_gb": 20})
+	l, bound = bindOf(t, 20)
 	refusals, err = Refusals(l.Thread, l.Test, bound)
 	require.NoError(t, err)
 	require.Equal(t, []spec.Refusal{{
-		Key: spec.RefusalDiskBelowNeed, Platform: spec.RefusalDiskBelowNeed, Field: "db_disk_gb",
-		Params: map[string]string{"need_gb": "30", "have_gb": "20"},
+		Key: spec.RefusalDiskBelowNeed, Platform: spec.RefusalDiskBelowNeed, Field: "machines.db.disks.data",
+		Params: map[string]string{"role": "db", "disk": "data", "need_gb": "30", "have_gb": "20"},
 	}}, refusals)
+
+	unsized, _ := loadedWith(t, unsizedSrc, nil)
+	_, err = Bind(unsized.Thread, unsized.Test, unsized.Inputs, profile, nil,
+		spec.Binding{Machines: map[string]spec.MachineBinding{"db": {VCPU: 2, RAMGB: 8}}}, 100)
+	var refused *BindingError
+	require.ErrorAs(t, err, &refused)
+	require.Equal(t, spec.BindDiskNotSized, refused.Reason)
+	require.Equal(t, map[string]string{"role": "db", "disk": "data"}, refused.Params)
+
+	sized, err := Bind(unsized.Thread, unsized.Test, unsized.Inputs, profile, nil, spec.Binding{Machines: map[string]spec.MachineBinding{
+		"db": {VCPU: 2, RAMGB: 8, Disks: map[string]float64{"data": 50}},
+	}}, 100)
+	require.NoError(t, err)
+	require.InDelta(t, 50, sized.Roles["db"][0].Disks["data"], 0)
 }
 
 func TestBindCapsMachines(t *testing.T) {
@@ -200,7 +280,7 @@ func TestBindCapsMachines(t *testing.T) {
 
 	l, _ := loaded(t, map[string]any{"warehouses": 3})
 
-	_, err := Bind(l.Thread, l.Test, l.Inputs, profile, spec.DefaultLineup(), nil, spec.Binding{}, 2)
+	_, err := Bind(l.Thread, l.Test, l.Inputs, profile, nil, machines(), 2)
 	require.ErrorIs(t, err, ErrTooManyMachines)
 	require.ErrorContains(t, err, "5 over 2")
 
@@ -249,8 +329,10 @@ func TestBindRefusesAStandThatDoesNotFit(t *testing.T) {
 			t.Parallel()
 
 			l, _ := loaded(t, map[string]any{"warehouses": 3})
-			binding := spec.Binding{Stands: map[string]spec.StandBinding{"db": tc.binding}}
-			_, err := Bind(l.Thread, l.Test, l.Inputs, profile, spec.DefaultLineup(), stands, binding, 100)
+			binding := machines()
+			delete(binding.Machines, "db")
+			binding.Stands = map[string]spec.StandBinding{"db": tc.binding}
+			_, err := Bind(l.Thread, l.Test, l.Inputs, profile, stands, binding, 100)
 			require.ErrorIs(t, err, ErrStandNotBound)
 
 			var refused *BindingError
@@ -261,36 +343,29 @@ func TestBindRefusesAStandThatDoesNotFit(t *testing.T) {
 	}
 }
 
-func TestShape(t *testing.T) {
+// A stand may shape itself on the machine the launch gives a role — one
+// instance per vCPU, say — and reads it from env.machine; a stand's role
+// reads the least of its machines' facts.
+func TestStandShapesOnTheLaunchsMachine(t *testing.T) {
 	t.Parallel()
 
-	cases := map[string]struct {
-		size, mem string
-		cpu       int
-		ram       float64
-	}{
-		"xs":        {"xs", "standard", 2, 8},
-		"m":         {"m", "standard", 8, 32},
-		"l":         {"l", "standard", 16, 64},
-		"3xl":       {"3xl", "standard", 128, 512},
-		"m highcpu": {"m", "highcpu", 8, 16},
-		"m highmem": {"m", "highmem", 8, 64},
-	}
+	const perCPU = `
+def stand(i, env):
+    return [role("db", count = (env.machine("db").vcpu or 4) // 4)]
+def run(ctx, i, st):
+    ctx.sleep(seconds(0), step = step("run"))
+x = test("x", inputs = [], stand = stand, run = run)
+`
+	l, _ := loadedWith(t, perCPU, nil)
+	bound, err := Bind(l.Thread, l.Test, l.Inputs, profile, nil,
+		spec.Binding{Machines: map[string]spec.MachineBinding{"db": {VCPU: 16, RAMGB: 64}}}, 100)
+	require.NoError(t, err)
+	require.Len(t, bound.Roles["db"], 4)
 
-	for name, c := range cases {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-
-			cpu, ram, err := Shape(&abi.Role{Size: c.size, Mem: c.mem}, spec.DefaultLineup())
-			require.NoError(t, err)
-			require.Equal(t, c.cpu, cpu)
-			require.InDelta(t, c.ram, ram, 0)
-		})
-	}
-
-	_, _, err := Shape(&abi.Role{Size: "huge", Mem: "standard"}, spec.DefaultLineup())
-	require.ErrorIs(t, err, spec.ErrLineup)
-
-	_, _, err = Shape(&abi.Role{Size: "m", Mem: "tiny"}, spec.DefaultLineup())
-	require.ErrorIs(t, err, spec.ErrLineup)
+	lab := map[string]spec.BroughtStand{"lab": {Machines: []spec.BroughtMachine{
+		{Name: "a", Facts: &spec.MachineFacts{VCPU: 8, RAMGB: 32}}, {Name: "b", Facts: &spec.MachineFacts{VCPU: 12, RAMGB: 48}},
+	}}}
+	require.Equal(t, map[string]decl.RoleMachine{"db": {VCPU: 8, RAMGB: 32}}, RoleMachines(spec.Binding{
+		Stands: map[string]spec.StandBinding{"db": {Stand: "lab", Machines: []string{"a", "b"}}},
+	}, lab))
 }

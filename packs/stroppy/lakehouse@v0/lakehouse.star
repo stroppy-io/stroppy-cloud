@@ -133,7 +133,7 @@ engine = input.choice("engine", ["trino"], default = "trino")
 
 def engine_role():
     """Three 16-vCPU nodes with the most memory per vCPU the ladder has."""
-    return role("engine", count = ENGINE_NODES, size = "l", mem = "highmem")
+    return role("engine", count = ENGINE_NODES)
 
 def warehouse_body():
     """The Lakekeeper warehouse on the stand's storage, through the local

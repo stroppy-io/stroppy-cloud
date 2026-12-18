@@ -17,7 +17,7 @@ import (
 func standOf(t *testing.T, loaded *Loaded) *abi.Stand {
 	t.Helper()
 
-	env, err := decl.Env("yandex", "default", "ru-central1", "", nil)
+	env, err := decl.Env("yandex", "default", "ru-central1", "", nil, nil)
 	require.NoError(t, err)
 
 	decls, err := starlark.Call(loaded.Thread, loaded.Test.Stand, starlark.Tuple{loaded.Inputs, env}, nil)

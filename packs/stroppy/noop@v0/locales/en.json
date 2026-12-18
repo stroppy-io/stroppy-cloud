@@ -5,7 +5,6 @@
   "tests.simple": "Simple key-value on the noop driver",
   "tests.baseline": "Baseline workload on the noop driver",
   "tests.execute_sql": "SQL on the noop driver",
-  "inputs.runner_size": "Machine class",
   "inputs.warmup": "Warm-up",
   "inputs.duration": "Measurement",
   "inputs.vus": "Virtual users",

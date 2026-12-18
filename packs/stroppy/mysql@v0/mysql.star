@@ -81,7 +81,7 @@ inputs = [
     proxysql,
     init_sql,
     tuning,
-] + machines.inputs(["db", "db_replica", "proxy"], disks = ["db", "db_replica"])
+]
 
 # -- Arithmetic of the auto profile (docs/tuning/mysql.md) --
 def _max(a, b):
@@ -768,10 +768,10 @@ def cluster_service(i, env, workload, where, key, index, members, selectors, pri
     )
 
 def family_stand(i, env, workload, primary_count, maria, image, conf_text, init, maxscale_service = None):
-    db = role("db", count = primary_count, size = machines.size(i, "db", "m"),
-              disks = [disk("data", gb = machines.disk_gb(i, "db"), need = workload.data_gb, cls = "ssd", mount = "/data")])
-    db_replica = role("db_replica", count = i.replicas, size = machines.size(i, "db_replica", "m"),
-                      disks = [disk("data", gb = machines.disk_gb(i, "db_replica"), need = workload.data_gb, cls = "ssd", mount = "/data")])
+    db = role("db", count = primary_count,
+              disks = [disk("data", need = workload.data_gb, cls = "ssd", mount = "/data")])
+    db_replica = role("db_replica", count = i.replicas,
+                      disks = [disk("data", need = workload.data_gb, cls = "ssd", mount = "/data")])
     if i.replication in ["group", "galera"]:
         out, members, selectors = cluster_services(i, env, workload, db, db_replica, primary_count, maria, image, conf_text, init)
     else:
@@ -782,7 +782,7 @@ def family_stand(i, env, workload, primary_count, maria, image, conf_text, init,
         if i.replicas > 0:
             out += host_baseline(db_replica)
     if i.proxysql > 0 or maxscale_service != None:
-        proxy = role("proxy", count = i.proxysql if i.proxysql > 0 else 1, size = machines.size(i, "proxy", "m"))
+        proxy = role("proxy", count = i.proxysql if i.proxysql > 0 else 1)
         router = (maxscale_service(i, members, selectors, proxy) if maxscale_service != None else proxy_service(i, workload, members, selectors, selectors[:primary_count], proxy, maria))
         out += [proxy, router] + [link(router, member) for member in members]
     return out

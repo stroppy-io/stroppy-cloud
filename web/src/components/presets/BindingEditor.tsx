@@ -59,8 +59,10 @@ export function BindingEditor({
   const boundEntries = Object.entries(bound)
   const externalEntries = Object.entries(external)
 
-  const setStands = (next: Record<string, StandBinding>) => onChange(bindingOf(next, external))
-  const setExternal = (next: Record<string, ExternalBinding>) => onChange(bindingOf(bound, next))
+  const setStands = (next: Record<string, StandBinding>) =>
+    onChange(bindingOf({ ...value, stands: next }))
+  const setExternal = (next: Record<string, ExternalBinding>) =>
+    onChange(bindingOf({ ...value, external: next }))
 
   // The machines a role may be placed on: those of the stand it names.
   const machinesOf = (stand: string) =>

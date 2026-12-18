@@ -2,7 +2,6 @@
   "inputs.protocol": "Protocol",
   "inputs.dsn": "DSN",
   "inputs.sql_body": "SQL",
-  "inputs.runner_size": "Machine class",
   "inputs.warmup": "Warm-up",
   "inputs.duration": "Measurement",
   "inputs.vus": "Virtual users",

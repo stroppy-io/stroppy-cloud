@@ -8,7 +8,7 @@ _measure = measure("m", unit = "ms", better = "lower")
 
 def _stand(i, env):
     items = ydb.stand(i, env, struct(data_gb = i.data_gb))
-    runner = role("runner", size = "xs", generator = True)
+    runner = role("runner", generator = True)
     return items + [runner, link(runner, ydb.client(items, i))]
 
 

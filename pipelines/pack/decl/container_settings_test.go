@@ -15,7 +15,7 @@ import (
 // ask for, and a job with the ones a job may have. A mount names a disk of
 // the role and a path under it; the platform names the host side.
 const settingsSrc = `
-r = role("db", disks = [disk("data", gb = 10, mount = "/data")])
+r = role("db", disks = [disk("data", need = 10, mount = "/data")])
 svc = service("postgres", on = r.first(), image = "postgres:17",
               mounts = {"/var/lib/postgresql/data": "data/pg", "/etc/postgresql": "data/conf"},
               restart = "always", ulimits = {"nofile": 1048576, "nproc": 4096},
@@ -69,27 +69,27 @@ func TestContainerSettingsRefused(t *testing.T) {
 		want error
 	}{
 		{"a host path of its own", `
-r = role("db", disks = [disk("data", gb = 10, mount = "/data")])
+r = role("db", disks = [disk("data", need = 10, mount = "/data")])
 svc = service("db", on = r.first(), image = "x", mounts = {"/d": "/data/pg"})
 `, errMountDisk},
 		{"a traversal", `
-r = role("db", disks = [disk("data", gb = 10, mount = "/data")])
+r = role("db", disks = [disk("data", need = 10, mount = "/data")])
 svc = service("db", on = r.first(), image = "x", mounts = {"/d": "data/../etc"})
 `, errMountPath},
 		{"an unclean path", `
-r = role("db", disks = [disk("data", gb = 10, mount = "/data")])
+r = role("db", disks = [disk("data", need = 10, mount = "/data")])
 svc = service("db", on = r.first(), image = "x", mounts = {"/d": "data//pg"})
 `, errMountPath},
 		{"a bind option in the path", `
-r = role("db", disks = [disk("data", gb = 10, mount = "/data")])
+r = role("db", disks = [disk("data", need = 10, mount = "/data")])
 svc = service("db", on = r.first(), image = "x", mounts = {"/d": "data/pg:ro"})
 `, errMountPath},
 		{"a relative container path", `
-r = role("db", disks = [disk("data", gb = 10, mount = "/data")])
+r = role("db", disks = [disk("data", need = 10, mount = "/data")])
 svc = service("db", on = r.first(), image = "x", mounts = {"relative": "data"})
 `, errMountTarget},
 		{"the root as the container path", `
-r = role("db", disks = [disk("data", gb = 10, mount = "/data")])
+r = role("db", disks = [disk("data", need = 10, mount = "/data")])
 svc = service("db", on = r.first(), image = "x", mounts = {"/": "data"})
 `, errMountTarget},
 		{"an unmanaged security option", `
@@ -121,11 +121,11 @@ r = role("db")
 svc = service("db", on = r.first(), image = "x", ulimits = {"nofile": 2000000})
 `, errUlimitValue},
 		{"a space in the path under the disk", `
-r = role("db", disks = [disk("data", gb = 10, mount = "/data")])
+r = role("db", disks = [disk("data", need = 10, mount = "/data")])
 svc = service("db", on = r.first(), image = "x", mounts = {"/d": "data/my dir"})
 `, errMountPath},
 		{"a disk mount point with a space", `
-r = role("db", disks = [disk("data", gb = 10, mount = "/data disk")])
+r = role("db", disks = [disk("data", need = 10, mount = "/data disk")])
 svc = service("db", on = r.first(), image = "x")
 `, spec.ErrMountPoint},
 		{"an unknown restart policy", `
@@ -133,11 +133,11 @@ r = role("db")
 svc = service("db", on = r.first(), image = "x", restart = "never")
 `, errRestartPolicy},
 		{"a disk over the system", `
-r = role("db", disks = [disk("data", gb = 10, mount = "/etc/stroppy")])
+r = role("db", disks = [disk("data", need = 10, mount = "/etc/stroppy")])
 svc = service("db", on = r.first(), image = "x")
 `, spec.ErrMountPoint},
 		{"the root as a disk's mount", `
-r = role("db", disks = [disk("data", gb = 10, mount = "/")])
+r = role("db", disks = [disk("data", need = 10, mount = "/")])
 svc = service("db", on = r.first(), image = "x")
 `, spec.ErrMountPoint},
 	}

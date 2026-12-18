@@ -1,5 +1,5 @@
 {
-  "packCPUShortfall": "{{machine}} ({{role}}): {{actual_vcpu}} vCPU, для роли предусмотрено {{nominal_vcpu}}.",
+  "machineShape": "{{vcpu}} vCPU · {{ram}} ГБ",
   "appName": "Stroppy Cloud",
   "actions": {
     "save": "Сохранить",
@@ -433,10 +433,14 @@
       "pack_stand_binding_unnamed": "Стенд {{stand}} привязан по имени: назовите его машины или их метки",
       "pack_stand_binding_count": "Для стенда {{stand}} названо {{named}} машин, а роль насчитывает {{count}}",
       "pack_stand_binding_machine": "Машины {{machine}} нет на стенде {{stand}}",
-      "pack_stand_binding_labels": "На стенде {{stand}} {{found}} машин с такими метками, а роль насчитывает {{count}}"
+      "pack_stand_binding_labels": "На стенде {{stand}} {{found}} машин с такими метками, а роль насчитывает {{count}}",
+      "pack_machine_not_given": "Запуск не задаёт машину роли {{role}}: укажите vCPU и RAM или возьмите её со стенда",
+      "pack_machine_invalid": "Машине роли {{role}} нужны vCPU и RAM больше нуля",
+      "pack_machine_and_stand": "У роли {{role}} заданы и машина, и стенд: оставьте что-то одно",
+      "pack_disk_not_sized": "У диска {{disk}} роли {{role}} нет размера: нагрузка его не называет, задайте его у машины"
     },
     "refusals": {
-      "disk_below_need": "Нагрузке нужно {{need_gb}} ГБ на этом диске, а запуск даёт {{have_gb}} ГБ: оставьте размер пустым или укажите больше"
+      "disk_below_need": "Нагрузке нужно {{need_gb}} ГБ на диске {{disk}} роли {{role}}, а запуск даёт {{have_gb}} ГБ: оставьте размер пустым или укажите больше"
     },
     "checks": {
       "choice_not_allowed": "Этот вариант здесь недоступен",

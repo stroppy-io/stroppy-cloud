@@ -3,10 +3,10 @@
 # where the engine has a procedure dialect.
 pack(
     name = "stroppy/postgres-tpcb",
-    version = "0.1.23",
+    version = "0.1.24",
     abi = 1,
     description = "TPC-B on every engine of the catalog: raw transactions (tpcb/tx), or stored procedures (tpcb/procs) on PostgreSQL, OrioleDB, MySQL, MariaDB and CockroachDB, over the branches stroppy loads; the load is a step of its own.",
-    deps = {"stroppy/cockroach@v0": "0.1.17", "stroppy/mysql@v0": "0.1.18", "stroppy/orioledb@v0": "0.1.22", "stroppy/picodata@v0": "0.1.16", "stroppy/postgres@v0": "0.7.21", "stroppy/std@v0": "0.12.16", "stroppy/ydb@v0": "0.1.17"},
+    deps = {"stroppy/cockroach@v0": "0.1.18", "stroppy/mysql@v0": "0.1.19", "stroppy/orioledb@v0": "0.1.23", "stroppy/picodata@v0": "0.1.17", "stroppy/postgres@v0": "0.7.22", "stroppy/std@v0": "0.12.17", "stroppy/ydb@v0": "0.1.18"},
     exports = ["tpcb.star"],
     locales = "locales",
 )

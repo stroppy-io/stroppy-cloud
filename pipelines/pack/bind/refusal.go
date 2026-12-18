@@ -22,6 +22,8 @@ const (
 	paramMax     = "max"
 	paramNamed   = "named"
 	paramFound   = "found"
+	paramRole    = "role"
+	paramDisk    = "disk"
 )
 
 // refused wraps a binding error with its reason and parameters.

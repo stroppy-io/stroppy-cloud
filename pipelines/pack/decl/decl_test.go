@@ -69,7 +69,6 @@ const tpccSrc = `
 pack(name = "stroppy/postgres-tpcc", version = "0.4.0", abi = 1, deps = {"stroppy/std@v0": "0.12.0"}, exports = ["tpcc.star"], locales = "locales")
 version = input.choice("version", ["17", "18"], default = "17")
 replicas = input.int("replicas", min = 0, max = 4, default = 2)
-size = input.size("size", default = "xl")
 warehouses = input.int("warehouses", min = 1, max = 10000)
 warmup = input.duration("warmup", default = minutes(5))
 token = input.string("token", secret = True)
@@ -82,8 +81,8 @@ report = file("report", kind = "json")
 consistency_failed = failure("consistency_failed", params = ["check"])
 disk_too_small = refusal("disk_too_small", field = warehouses, params = ["need_gb"])
 def stand(i, env):
-    db = role("db", count = 1 + i.replicas, size = i.size, mem = "standard", disks = [disk("data", gb = 10 * i.warehouses, mount = "/data")])
-    runner = role("runner", size = i.size, mem = "highcpu", generator = True)
+    db = role("db", count = 1 + i.replicas, disks = [disk("data", need = 10 * i.warehouses, mount = "/data")])
+    runner = role("runner", generator = True)
     conf = lambda m: {"/etc/postgresql/postgresql.conf": "shared_buffers = 1GB"}
     primary = service("postgres", on = db.first(), image = "postgres:" + i.version, ports = [5432], files = conf, ready = ["pg_isready"])
     seed = job("seed", on = db.rest(), image = primary.image, after = [primary], cmd = lambda m: ["pg_basebackup", "-h", primary.on(db.first()).ip])
@@ -98,7 +97,7 @@ def run(ctx, i, st):
     ctx.sleep(seconds(0), step = s_load)
     ctx.record({tpmc: 1.5})
 tpcc = test("tpcc",
-    inputs = [version, replicas, size, warehouses, warmup, token], stand = stand, can_start = can_start,
+    inputs = [version, replicas, warehouses, warmup, token], stand = stand, can_start = can_start,
     steps = [s_load, s_measure], measures = [tps, tpmc], alerts = [lag_high], files = [report],
     failures = [consistency_failed], refusals = [disk_too_small], run = run,
     pages = pages(row = {column("subject"): fmt("subject", version = version)},
@@ -122,7 +121,7 @@ func TestModuleEvaluates(t *testing.T) {
 	tpcc, ok := TestOf(g["tpcc"])
 	require.True(t, ok)
 	require.Equal(t, "tpcc", tpcc.Key)
-	require.Len(t, tpcc.Inputs, 6)
+	require.Len(t, tpcc.Inputs, 5)
 	require.Len(t, tpcc.Steps, 2)
 	require.Equal(t, "avg", tpcc.Measures[0].Result.Fn)
 	require.Equal(t, "measure", tpcc.Measures[0].Result.Over.Key)
@@ -130,7 +129,7 @@ func TestModuleEvaluates(t *testing.T) {
 	require.InDelta(t, 5.0, *tpcc.Alerts[0].Above, floatEpsilon)
 	require.Equal(t, time.Minute, tpcc.Alerts[0].Hold)
 	require.Equal(t, "warehouses", tpcc.Refusals[0].Field.Key)
-	require.Equal(t, 15, tpcc.Failures[len(tpcc.Failures)-1].Pos.Line, "a failure knows where it is declared")
+	require.Equal(t, 14, tpcc.Failures[len(tpcc.Failures)-1].Pos.Line, "a failure knows where it is declared")
 	require.Equal(t, "tpmc", tpcc.Ranks[0].Measure.Key)
 	require.NotNil(t, tpcc.Stand)
 	require.NotNil(t, tpcc.CanStart)
@@ -138,7 +137,6 @@ func TestModuleEvaluates(t *testing.T) {
 	require.False(t, builtins.IsNone(tpcc.Pages.Row))
 	require.False(t, builtins.IsNone(tpcc.Pages.Sidebar))
 	require.True(t, builtins.IsNone(tpcc.Pages.Tile))
-	require.Equal(t, `"xl"`, tpcc.Input("size").Def.String())
 	require.Equal(t, "duration", tpcc.Input("warmup").Kind)
 	require.True(t, tpcc.Input("token").Field.GetSecret())
 	m, ok := PackOf(g["@pack"])
@@ -159,7 +157,7 @@ func TestSchemaAndRecord(t *testing.T) {
 	require.Equal(t, "stroppy.postgres-tpcc.tpcc", tpcc.Schema.GetId().GetName())
 	def, err := Defaults(tpcc)
 	require.NoError(t, err)
-	require.Equal(t, map[string]any{"version": "17", "replicas": int64(2), "size": "xl", "warmup": 5 * time.Minute}, def)
+	require.Equal(t, map[string]any{"version": "17", "replicas": int64(2), "warmup": 5 * time.Minute}, def)
 	_, vr, err := Validate(tpcc, def)
 	require.NoError(t, err)
 	require.NotEmpty(t, vr.GetErrors())
@@ -225,7 +223,7 @@ func TestManifest(t *testing.T) {
 	m, err := ManifestOf(tpcc)
 	require.NoError(t, err)
 	require.Equal(t, "tpcc", m.Key)
-	require.Len(t, m.Inputs, 6)
+	require.Len(t, m.Inputs, 5)
 	require.Equal(t, "fn", m.Steps[0].Expected)
 	require.Equal(t, "30m0s", m.Steps[1].Expected)
 	require.True(t, m.Steps[1].Progress)
@@ -266,7 +264,7 @@ func TestStand(t *testing.T) {
 	g := exec(t, tpccSrc)
 	tpcc, _ := TestOf(g["tpcc"])
 	thread := &starlark.Thread{Name: "stand"}
-	rec := builtins.NewObject(abi.TInputs, "", starlark.StringDict{"replicas": starlark.MakeInt(2), "size": starlark.String("xl"), "version": starlark.String("17"), "warehouses": starlark.MakeInt(100)}, nil, nil, abi.Position{})
+	rec := builtins.NewObject(abi.TInputs, "", starlark.StringDict{"replicas": starlark.MakeInt(2), "version": starlark.String("17"), "warehouses": starlark.MakeInt(100)}, nil, nil, abi.Position{})
 	decls, err := starlark.Call(thread, tpcc.Stand, starlark.Tuple{rec, envOf(t, "yandex", "prod", "ru-central1", map[string]string{"ssd": "network-ssd"})}, nil)
 	require.NoError(t, err)
 	st, err := StandOf(decls)
@@ -309,7 +307,7 @@ func TestRefs(t *testing.T) {
 	require.True(t, ok)
 	db, ok := builtins.AsObject(g["db"], abi.TRole)
 	require.True(t, ok)
-	require.ElementsMatch(t, []string{"all", "at", "count", "disks", "first", "generator", "instances", "key", "labels", "mem", "rest", "size", "zone_spread"}, db.AttrNames())
+	require.ElementsMatch(t, []string{"all", "at", "count", "disks", "first", "generator", "instances", "key", "labels", "rest", "zone_spread"}, db.AttrNames())
 	first := attr(t, db, "first")
 	sel, err := starlark.Call(thread, first, nil, nil)
 	require.NoError(t, err)
@@ -441,8 +439,8 @@ func TestErrors(t *testing.T) {
 		{"measure result without series", `m = measure("m", unit = "x", better = "higher", result = last(over = step("s")))`, "result needs a series"},
 		{"alert both", `alert("a", measure("m", unit = "x", better = "higher"), above = 1, below = 1)`, "exactly one of above or below"},
 		{"alert none", `alert("a", measure("m", unit = "x", better = "higher"))`, "exactly one of above or below"},
-		{"role size", `role("db", size = "huge")`, `size "huge"`},
-		{"role mem", `role("db", mem = "tiny")`, `want "highcpu"`},
+		{"role size", `role("db", size = "m")`, `unexpected keyword argument "size"`},
+		{"role mem", `role("db", mem = "highcpu")`, `unexpected keyword argument "mem"`},
 		{"role labels", `role("db", labels = {"a": 1})`, "want str"},
 		{"service on type", `service("s", on = "db", image = "x")`, "want role | selector"},
 		{"service port", "db = role(\"db\")\nservice(\"s\", on = db, image = \"x\", ports = [70000])", "want 1..65535"},
@@ -574,7 +572,7 @@ func BenchmarkManifestOf(b *testing.B) {
 func BenchmarkStandOf(b *testing.B) {
 	tpcc := benchEval(b)
 	thread := &starlark.Thread{Name: "b"}
-	rec := builtins.NewObject(abi.TInputs, "", starlark.StringDict{"replicas": starlark.MakeInt(2), "size": starlark.String("xl"), "version": starlark.String("17"), "warehouses": starlark.MakeInt(100)}, nil, nil, abi.Position{})
+	rec := builtins.NewObject(abi.TInputs, "", starlark.StringDict{"replicas": starlark.MakeInt(2), "version": starlark.String("17"), "warehouses": starlark.MakeInt(100)}, nil, nil, abi.Position{})
 	decls, err := starlark.Call(thread, tpcc.Stand, starlark.Tuple{rec, envOf(b, "yandex", "prod", "", nil)}, nil)
 	if err != nil {
 		b.Fatal(err)
@@ -589,7 +587,7 @@ func BenchmarkStandOf(b *testing.B) {
 // envOf builds the reference env for a test.
 func envOf(tb testing.TB, provider, profile, region string, classes map[string]string) starlark.Value {
 	tb.Helper()
-	v, err := Env(provider, profile, region, "", classes)
+	v, err := Env(provider, profile, region, "", classes, nil)
 	require.NoError(tb, err)
 	return v
 }

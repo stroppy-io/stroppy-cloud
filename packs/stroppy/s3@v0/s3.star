@@ -27,13 +27,12 @@ ENDPOINT = "http://127.0.0.1:%d" % PORT
 
 _proxy_config = "/usr/local/etc/haproxy/haproxy.cfg"
 
-# Nonreplicated disks come in steps of 93 GB.
-storage_disk_gb = input.int("storage_disk_gb", min = 93, max = 262144, default = 93, unit = "GB", group = "machines")
-
 def storage_role():
-    """Four 16-vCPU nodes, each with four nonreplicated data disks /data1../data4."""
-    return role("storage", count = NODES, size = "l", mem = "standard", disks = [
-        disk("d%d" % n, gb = lambda i: i.storage_disk_gb, cls = "nonreplicated", mount = "/data%d" % n)
+    """Four nodes, each with four nonreplicated data disks /data1../data4; the
+    launch gives the machines and sizes the disks."""
+    return role("storage", count = NODES, disks = [
+        # The least a nonreplicated disk has: one step of 93 GB.
+        disk("d%d" % n, need = 93, cls = "nonreplicated", mount = "/data%d" % n)
         for n in range(1, DRIVES + 1)
     ])
 
@@ -73,7 +72,7 @@ def storage(name, version, subject, deploy, check_path, redundancy, check_port =
     survives a lost node."""
     return struct(name = name, version = version, subject = subject, deploy = deploy,
                   check_path = check_path, check_port = check_port, redundancy = redundancy,
-                  inputs = [storage_disk_gb] + inputs)
+                  inputs = inputs)
 
 def deployed(svc, items, ready = None):
     """What a storage's deploy answers: the S3 service on every storage node,
@@ -92,5 +91,4 @@ def stand(engine, i, clients):
     balancers = {c.key: balancer(c, d.service, node, engine.check_path, engine.check_port, after = [made]) for c in clients}
     return struct(items = [node] + d.items + [made] + balancers.values(), balancers = balancers)
 
-s3 = struct(storage = storage, stand = stand, deployed = deployed, storage_disk_gb = storage_disk_gb,
-            inputs = [storage_disk_gb])
+s3 = struct(storage = storage, stand = stand, deployed = deployed)

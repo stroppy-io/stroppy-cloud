@@ -60,8 +60,8 @@ def _trino_files(ip):
 
 
 def _stand(with_trino):
-    iceberg = role("iceberg", size = "l" if with_trino else "s", mem = "standard")
-    runner = role("runner", size = "m", mem = "standard", generator = True)
+    iceberg = role("iceberg")
+    runner = role("runner", generator = True)
     # Bounded fixture data lives in the container, not in an unowned host bind.
     warehouse = service("warehouse", on = iceberg, image = "rustfs/rustfs:1.0.0", ports = [9000],
                         env = {"RUSTFS_ACCESS_KEY": ACCESS_KEY, "RUSTFS_SECRET_KEY": SECRET_KEY,

@@ -1,9 +1,9 @@
 pack(
     name = "stroppy/s3r",
-    version = "0.1.9",
+    version = "0.1.10",
     abi = 1,
     description = "Picodata S3R on four nodes: one replicaset of four instances, objects erasure-coded 2+2 over the sixteen disks, so it survives the loss of a node.",
-    deps = {"stroppy/s3@v0": "0.1.9", "stroppy/std@v0": "0.12.16"},
+    deps = {"stroppy/s3@v0": "0.1.10", "stroppy/std@v0": "0.12.17"},
     exports = ["s3r.star"],
     locales = "locales",
 )

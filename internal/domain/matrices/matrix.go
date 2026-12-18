@@ -2,7 +2,9 @@
 package matrices
 
 import (
+	"bytes"
 	"encoding/json"
+	"errors"
 	"maps"
 	"regexp"
 
@@ -10,6 +12,7 @@ import (
 
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/errs"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/abi"
+	"github.com/stroppy-io/stroppy-cloud/pipelines/spec"
 )
 
 const (
@@ -25,17 +28,27 @@ type Definition struct {
 	Axes    []Axis      `json:"axes"`
 }
 
-// Axis replaces one input of a preset with each listed value in order.
+// Axis replaces one input of a preset with each listed value in order, or
+// — Machine — the machine of every role the preset orders.
 type Axis struct {
-	Input  string            `json:"input"`
-	Values []json.RawMessage `json:"values"`
+	Input   string            `json:"input,omitempty"`
+	Machine bool              `json:"machine,omitempty"`
+	Values  []json.RawMessage `json:"values"`
 }
 
-// Cell is one set of overrides to apply to a preset.
+// Cell is one set of overrides to apply to a preset: its inputs and, with
+// a machine axis, the machine of every role the preset orders.
 type Cell struct {
-	Index    int32          `json:"index"`
-	PresetID uuid.UUID      `json:"preset_id"`
-	Inputs   map[string]any `json:"inputs"`
+	Index    int32                `json:"index"`
+	PresetID uuid.UUID            `json:"preset_id"`
+	Inputs   map[string]any       `json:"inputs"`
+	Machine  *spec.MachineBinding `json:"machine,omitempty"`
+}
+
+// combination is one cell's overrides before the presets cross them.
+type combination struct {
+	inputs  map[string]any
+	machine *spec.MachineBinding
 }
 
 // Expand returns the Cartesian product, in preset order with the first axis outermost.
@@ -58,8 +71,8 @@ func Expand(definition Definition) ([]Cell, error) {
 	var idx int32
 
 	for _, id := range definition.Presets {
-		for _, inputs := range combinations {
-			cells = append(cells, Cell{Index: idx, PresetID: id, Inputs: maps.Clone(inputs)})
+		for _, combo := range combinations {
+			cells = append(cells, Cell{Index: idx, PresetID: id, Inputs: maps.Clone(combo.inputs), Machine: combo.machine})
 			idx++
 		}
 	}
@@ -93,30 +106,33 @@ func tooManyCells(d Definition) bool {
 	return count > maxCells
 }
 
-func expandAxes(axes []Axis) ([]map[string]any, error) {
-	combinations := []map[string]any{{}}
+// machineAxis is the key a machine axis takes among the axes' keys: no
+// input may be called so (an input key starts with a letter).
+const machineAxis = "#machine"
+
+func expandAxes(axes []Axis) ([]combination, error) {
+	combinations := []combination{{inputs: map[string]any{}}}
 	seen := make(map[string]struct{}, len(axes))
 
 	for _, axis := range axes {
-		if _, dupe := seen[axis.Input]; dupe || !inputPattern.MatchString(axis.Input) || len(axis.Values) == 0 {
-			return nil, errs.Invalid("axis needs a unique input key and values").Because("matrix_axis_invalid",
+		key := axis.Input
+		if axis.Machine {
+			key = machineAxis
+		}
+
+		_, dupe := seen[key]
+		valid := axis.Machine && axis.Input == "" || !axis.Machine && inputPattern.MatchString(axis.Input)
+
+		if dupe || !valid || len(axis.Values) == 0 {
+			return nil, errs.Invalid("axis needs a unique input key or the machine, and values").Because("matrix_axis_invalid",
 				"input", axis.Input)
 		}
 
-		seen[axis.Input] = struct{}{}
+		seen[key] = struct{}{}
 
-		values, err := decodeValues(axis)
+		next, err := crossAxis(combinations, axis)
 		if err != nil {
 			return nil, err
-		}
-
-		next := make([]map[string]any, 0, len(values)*len(combinations))
-		for _, prior := range combinations {
-			for _, value := range values {
-				inputs := maps.Clone(prior)
-				inputs[axis.Input] = value
-				next = append(next, inputs)
-			}
 		}
 
 		combinations = next
@@ -124,6 +140,66 @@ func expandAxes(axes []Axis) ([]map[string]any, error) {
 
 	return combinations, nil
 }
+
+// crossAxis crosses the combinations so far with every value of the axis.
+func crossAxis(combinations []combination, axis Axis) ([]combination, error) {
+	if axis.Machine {
+		machines, err := decodeMachines(axis)
+		if err != nil {
+			return nil, err
+		}
+
+		next := make([]combination, 0, len(machines)*len(combinations))
+		for _, prior := range combinations {
+			for i := range machines {
+				next = append(next, combination{inputs: maps.Clone(prior.inputs), machine: &machines[i]})
+			}
+		}
+
+		return next, nil
+	}
+
+	values, err := decodeValues(axis)
+	if err != nil {
+		return nil, err
+	}
+
+	next := make([]combination, 0, len(values)*len(combinations))
+	for _, prior := range combinations {
+		for _, value := range values {
+			inputs := maps.Clone(prior.inputs)
+			inputs[axis.Input] = value
+			next = append(next, combination{inputs: inputs, machine: prior.machine})
+		}
+	}
+
+	return next, nil
+}
+
+// decodeMachines reads a machine axis: each value a machine with vCPU and
+// RAM and no disks (the disks stay the preset's).
+func decodeMachines(axis Axis) ([]spec.MachineBinding, error) {
+	machines := make([]spec.MachineBinding, len(axis.Values))
+	for i, raw := range axis.Values {
+		decoder := json.NewDecoder(bytes.NewReader(raw))
+		decoder.DisallowUnknownFields()
+
+		err := decoder.Decode(&machines[i])
+		if err == nil && (machines[i].VCPU <= 0 || machines[i].RAMGB <= 0 || len(machines[i].Disks) > 0) {
+			err = errMachineValue
+		}
+
+		if err != nil {
+			return nil, errs.Wrap(errs.CodeInvalid, "matrix machine value", err).Because("matrix_axis_value_invalid",
+				"input", machineAxis)
+		}
+	}
+
+	return machines, nil
+}
+
+// errMachineValue is a machine value without vCPU or RAM, or with disks.
+var errMachineValue = errors.New("a machine takes vcpu and ram_gb, and no disks")
 
 func decodeValues(axis Axis) ([]any, error) {
 	values := make([]any, len(axis.Values))

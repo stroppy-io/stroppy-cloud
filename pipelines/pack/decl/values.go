@@ -74,7 +74,7 @@ func MachineOf(value starlark.Value) (*Machine, bool) {
 // hardware, disk(key).
 func MachineValue(machine *Machine, role *abi.Role, disks []*abi.DiskDecl) starlark.Value {
 	hardware := starlark.StringDict{
-		"cpu": starlark.MakeInt(machine.CPU), "ram_gb": starlark.Float(machine.RAMGB),
+		"cpu": starlark.MakeInt(machine.CPU), attrRAMGB: starlark.Float(machine.RAMGB),
 		"calib": starlark.NewDict(0),
 	}
 
@@ -94,7 +94,7 @@ func MachineValue(machine *Machine, role *abi.Role, disks []*abi.DiskDecl) starl
 	fields := starlark.StringDict{
 		fieldName: starlark.String(machine.Name), "ip": starlark.String(machine.IP),
 		"zone": starlark.String(machine.Zone), "public_ip": starlark.String(machine.PublicIP),
-		"role": starlark.String(roleKey(role)),
+		kindRole: starlark.String(roleKey(role)),
 	}
 	hwObject := builtins.NewObject(abi.THardware, "", hardware, nil, nil, abi.Position{})
 	self := builtins.NewObject(abi.TMachine, "", fields, starlark.StringDict{"hardware": hwObject},
@@ -309,12 +309,49 @@ func GroupValue(typ, key string, machines []starlark.Value) starlark.Value {
 	return groupValue(typ, key, machines, nil)
 }
 
-// roleValue is a role's group with what the role declared: its class, its
-// memory profile and whether it generates the load.
+// roleValue is a role's group with whether it generates the load and its
+// machines' least vCPU and RAM: what the launch ordered or a stand's
+// machines' facts; None when a machine's is unknown, or the role has none.
 func roleValue(role *abi.Role, machines []starlark.Value) starlark.Value {
+	var (
+		vcpu  starlark.Value = starlark.None
+		ramGB starlark.Value = starlark.None
+	)
+
+	least := leastOf(machines)
+	if least.CPU > 0 {
+		vcpu = starlark.MakeInt(least.CPU)
+	}
+
+	if least.RAMGB > 0 {
+		ramGB = starlark.Float(least.RAMGB)
+	}
+
 	return groupValue(abi.TRole, role.Key, machines, starlark.StringDict{
-		"size": starlark.String(role.Size), "mem": starlark.String(role.Mem), "generator": starlark.Bool(role.Load),
+		"generator": starlark.Bool(role.Load), "vcpu": vcpu, attrRAMGB: ramGB,
 	})
+}
+
+// leastOf is the least vCPU and RAM of the machines; zero when one is unknown.
+func leastOf(machines []starlark.Value) Machine {
+	var least Machine
+
+	for i, value := range machines {
+		machine, found := MachineOf(value)
+		if !found {
+			return Machine{}
+		}
+
+		if i == 0 || machine.CPU < least.CPU {
+			least.CPU = machine.CPU
+		}
+
+		if i == 0 || machine.RAMGB < least.RAMGB {
+			least.RAMGB = machine.RAMGB
+		}
+	}
+
+	return least
 }
 
 // serviceFields are what a service declared, readable on the bound stand.
@@ -435,7 +472,7 @@ func instanceValue(machine starlark.Value) starlark.Value {
 	mo, _ := builtins.AsObject(machine, abi.TMachine)
 	addr, _ := starlark.AsString(mo.Field("ip"))
 
-	fields := starlark.StringDict{"ip": starlark.String(addr), "machine": machine}
+	fields := starlark.StringDict{attrIP: starlark.String(addr), attrMachine: machine}
 	inst := builtins.NewObject(abi.TInstance, "", fields, nil, nil, abi.Position{})
 	inst.SetAttrs(starlark.StringDict{"port": starlark.NewBuiltin("port", func(
 		_ *starlark.Thread, _ *starlark.Builtin, args starlark.Tuple, _ []starlark.Tuple,

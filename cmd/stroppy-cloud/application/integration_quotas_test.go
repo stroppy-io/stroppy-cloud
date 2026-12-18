@@ -18,7 +18,7 @@ func TestE2EQuotaVisibility(t *testing.T) {
 	base := "/api/v1/t/" + tn.Slug
 	path := base + "/providers/" + id + "/quotas"
 	launch := base + "/runs"
-	payload := map[string]string{"test": tn.Slug + "/x@0.1.0/x", "provider_profile_id": id}
+	payload := map[string]any{"test": tn.Slug + "/x@0.1.0/x", "provider_profile_id": id, "bind": fixtureBind()}
 	var report struct {
 		UnavailableReason string           `json:"unavailable_reason"`
 		Scope             string           `json:"scope"`

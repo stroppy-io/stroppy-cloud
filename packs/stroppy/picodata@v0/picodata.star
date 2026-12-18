@@ -3,7 +3,7 @@
 # them: instance n runs on machine n mod machines in slot n div machines,
 # with ports, a data directory and a failure domain of its own. The
 # instances per machine are the launch's number, or under auto tuning the
-# CPUs of the machine class (`env.cpu`). The directories are created as
+# vCPUs of the machine the launch gives the database (`env.machine`). The directories are created as
 # uid/gid 1000 on the platform's data mount; a brought machine owns no such
 # mount, and the platform refuses it there.
 load("@stand", "disk", "host", "link", "role", "service")
@@ -79,7 +79,7 @@ _rules = [rule("root.version != '25.3' || root.sql_runtime_concurrency_max == 0"
 _inputs = [
     version, tuning, nodes, replication_factor, haproxy, instances_per_machine, memtx_memory_mb,
     sql_vdbe_opcode_max, default_bucket_count, tiers,
-] + [limit.input for limit in _sql_limits] + machines.inputs(["db", "proxy"], disks = ["db"])
+] + [limit.input for limit in _sql_limits]
 
 # -- The tiers of the launch, checked before anything is bound --
 def _max(a, b):
@@ -109,12 +109,19 @@ def _launch_tiers(i, per_machine):
         out.append({"name": name, "instances": t.get("instances", 1), "tier": tier})
     return out
 
-def _per_machine(i, env, size):
+def _per_machine(i, env):
     if i.instances_per_machine > 0:
         return i.instances_per_machine
-    if i.tuning == "auto":
-        return _max(1, env.cpu(size, "standard"))
+    vcpu = env.machine("db").vcpu
+    if i.tuning == "auto" and vcpu != None:
+        return _max(1, vcpu)
     return 1
+
+# _ram_mb is the RAM of the machine the launch gives the database, in MB;
+# None when it is unknown.
+def _ram_mb(env):
+    ram = env.machine("db").ram_gb
+    return int(ram * 1024) if ram != None else None
 
 def _memtx_mb(i, m, per_machine):
     return _arena_mb(i, int(m.hardware.ram_gb * 1024), per_machine)
@@ -207,21 +214,21 @@ _STORAGE_ROW_BYTES = 800
 _DATA_BYTES_PER_SF = 2 << 30
 _INSTANCE_BASE_MB = 62
 
-def _motion_fit(env, size, per_machine, machines, scale, vus):
+def _motion_fit(memory, per_machine, machines, scale, vus):
     """TPC-H's rows on the move at a scale factor, and what a machine's
-    memory holds for them under the concurrent queries."""
+    memory (MB) holds for them under the concurrent queries."""
     need = int(0.5 + _MOTION_HEADROOM * _TPCH_LINEITEM_ROWS * scale)
-    memory = int(env.ram_gb(size, "standard") * 1024)
     fixed = (memory - _max(2048, memory * 8 // 100) - per_machine * _INSTANCE_BASE_MB) * (1 << 20)
     data = scale * _DATA_BYTES_PER_SF / _max(1, machines)
     budget = (fixed - data) / _max(1, vus) / (_ROUTER_ROW_BYTES + per_machine * _STORAGE_ROW_BYTES)
     return need, budget
 
-def _motion_rows(i, env, size, per_machine, machines, instances, workload):
+def _motion_rows(i, env, per_machine, machines, instances, workload):
     oltp = 50000 * _max(1, instances)
-    if getattr(workload, "script", None) != "tpch/tx":
+    memory = _ram_mb(env)
+    if getattr(workload, "script", None) != "tpch/tx" or memory == None:
         return oltp
-    return _motion_fit(env, size, per_machine, machines, workload.raw_data_gb if workload.raw_data_gb > 0 else 1, workload.vus)[0]
+    return _motion_fit(memory, per_machine, machines, workload.raw_data_gb if workload.raw_data_gb > 0 else 1, workload.vus)[0]
 
 def _init(i, instances, motion, vus):
     lua = "; ".join(['assert(pico.sql([[ALTER SYSTEM SET %s]]))' % s for s in _statements(i, instances, motion, vus)]) + '; return "STROPPY_SQL_CONFIGURED"'
@@ -244,16 +251,15 @@ _needs_26 = ["tpch/tx", "tpcds", "banking"]
 script_needs_26 = refusal("script_needs_26")
 
 # _layout is how the launch's tiers fall on the machines: the machines of
-# the database, the launch's class over the engine's, and the instances
-# each of them takes.
+# the database and the instances each of them takes, by the machine the
+# launch gives it.
 def _layout(i, env):
-    size = machines.size(i, "db", "s")
-    per_machine = _per_machine(i, env, size)
+    per_machine = _per_machine(i, env)
     launch = _launch_tiers(i, per_machine)
     total = 0
     for t in launch:
         total += t["instances"]
-    return struct(size = size, per_machine = per_machine, tiers = launch, total = total,
+    return struct(per_machine = per_machine, tiers = launch, total = total,
                   machines = (total + per_machine - 1) // per_machine)
 
 # The workload lives in the arenas of tier default, each a share of its
@@ -273,27 +279,28 @@ def _can_start(i, st, facts):
             refuse(tier_needs_machines, replication_factor = t["tier"]["replication_factor"],
                    per_machine = lay.per_machine, machines = lay.machines)
 
-    if facts.raw_data_gb > 0:
+    memory = _ram_mb(st.env)
+    if facts.raw_data_gb > 0 and memory != None:
         default = lay.tiers[[t["name"] for t in lay.tiers].index("default")]
-        arena = _arena_mb(i, int(st.env.ram_gb(lay.size, "standard") * 1024), lay.per_machine)
+        arena = _arena_mb(i, memory, lay.per_machine)
         need_gb = facts.raw_data_gb * 1.2
         have_gb = arena * default["instances"] / _max(1, default["tier"]["replication_factor"]) / 1024
         if need_gb > have_gb:
             refuse(memtx_too_small, need_gb = int(need_gb), have_gb = int(have_gb))
 
-    if facts.script == "tpch/tx" and i.sql_motion_row_max == 0 and i.tuning == "auto":
+    if facts.script == "tpch/tx" and i.sql_motion_row_max == 0 and i.tuning == "auto" and memory != None:
         scale = facts.raw_data_gb if facts.raw_data_gb > 0 else 1
-        need, budget = _motion_fit(st.env, lay.size, lay.per_machine, lay.machines, scale, facts.vus)
+        need, budget = _motion_fit(memory, lay.per_machine, lay.machines, scale, facts.vus)
         if need > budget:
             refuse(motion_rows_too_many, need = need, have = int(_max(0, budget)))
 
 def _stand(i, env, workload):
     lay = _layout(i, env)
-    size, per_machine, launch, total, machines_n = lay.size, lay.per_machine, lay.tiers, lay.total, lay.machines
-    motion = _motion_rows(i, env, size, per_machine, machines_n, total, workload) if i.sql_motion_row_max == 0 and i.tuning == "auto" else 0
+    per_machine, launch, total, machines_n = lay.per_machine, lay.tiers, lay.total, lay.machines
+    motion = _motion_rows(i, env, per_machine, machines_n, total, workload) if i.sql_motion_row_max == 0 and i.tuning == "auto" else 0
 
-    db = role("db", count = machines_n, size = size,
-              disks = [disk("data", gb = machines.disk_gb(i, "db"), need = workload.data_gb, cls = "ssd", mount = "/data")])
+    db = role("db", count = machines_n,
+              disks = [disk("data", need = workload.data_gb, cls = "ssd", mount = "/data")])
     image = _images[i.version]
     # The instances, dealt out over the machines as the old compiler did:
     # instance n on machine n mod machines, in slot n div machines.
@@ -327,7 +334,7 @@ def _stand(i, env, workload):
         for pico in servers:
             items.append(link(db, pico))
     if i.haproxy:
-        proxy = role("proxy", size = machines.size(i, "proxy", "xs"), mem = "highcpu", count = i.haproxy)
+        proxy = role("proxy", count = i.haproxy)
         haproxy = service("haproxy", on = proxy, image = "haproxy:3.0", ports = [5000],
                          files = lambda m: {_proxy_config: _haproxy(m, i, db, per_machine, total, IDLE_TIMEOUT_S)},
                          ready = ["CMD", "bash", "-ec", "haproxy -c -f " + _proxy_config + "; exec 3<>/dev/tcp/127.0.0.1/5000"],

@@ -9,7 +9,7 @@ _measure = measure("m", unit = "ms", better = "lower")
 _ips = ["10.0.0.5", "10.0.0.6", "10.0.0.7", "10.0.0.8"]
 
 def _stand(i, env):
-    runner = role("runner", size = "xs", generator = True)
+    runner = role("runner", generator = True)
     return [runner] + s3.stand(ceph, i, [runner]).items
 
 def _run(ctx, i, st):

@@ -23,7 +23,7 @@ func TestE2EAdmin(t *testing.T) {
 	publishSharedStd(t, e, rtok)
 	publishFixturePack(t, e, tok, tn.Slug)
 	profileID := e.yandexProfile(tok, tn.Slug)
-	launch := map[string]any{"test": tn.Slug + "/x@0.1.0/x", "provider_profile_id": profileID}
+	launch := map[string]any{"test": tn.Slug + "/x@0.1.0/x", "provider_profile_id": profileID, "bind": fixtureBind()}
 	boss := e.person(slug("boss")+"@example.com", "Boss")
 	bossTenant := e.tenant(boss, slug("boss"))
 	btok := e.token(boss, bossTenant)

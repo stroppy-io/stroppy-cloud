@@ -20,7 +20,7 @@ version = input.choice("version", images, default = "0.2.0")
 workers = input.int("workers", min = 0, max = 1024, default = 0)     # 0: one per CPU of the machine, the server's own sizing
 port    = input.int("port", min = 1024, max = 65535, default = 5432)
 
-inputs = [version, workers, port] + machines.inputs(["db"])
+inputs = [version, workers, port]
 
 # 0.1.2 answers a binary int8 with one byte and mismatches the bulk INSERT
 # parameters: TPC-C reads ids back, simple bulk-inserts.
@@ -31,7 +31,7 @@ def stand(i, env, workload):
     settings = {"PGNOOP_HOST": "0.0.0.0", "PGNOOP_PORT": "%d" % i.port}
     if i.workers > 0:
         settings["PGNOOP_WORKERS"] = "%d" % i.workers
-    db = role("db", count = 1, size = machines.size(i, "db", "s"), mem = "standard")   # no disk: nothing is stored
+    db = role("db", count = 1)   # no disk: nothing is stored
     server = service("pg_noop", on = db, image = images[i.version], ports = [i.port], env = settings,
                      ready = ["nc", "-z", "127.0.0.1", "%d" % i.port], restart = "always",
                      security_opt = ["seccomp=unconfined"], ulimits = {"memlock": -1, "nofile": 1048576})

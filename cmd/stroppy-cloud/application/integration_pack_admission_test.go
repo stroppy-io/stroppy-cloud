@@ -112,17 +112,33 @@ smoke = test("smoke", inputs = [count, private], stand = stand, steps = [s], mea
 	require.True(t, published.OK, "%+v", published)
 
 	test := name + "@v0/smoke"
-	seedMatrixWarning(t, e, ten.Slug, owner, profile, test, "worker_custom")
-	invalid := e.req(http.MethodPost, path+":validate", map[string]any{"test": test, "inputs": map[string]any{"count": -1}}, owner)
+	// The launch form asks the stand's roles before it gives any machine;
+	// a launch that gives none for a role is refused, naming the role.
+	var roles struct {
+		Roles []struct {
+			Key       string `json:"key"`
+			Count     int    `json:"count"`
+			Generator bool   `json:"generator"`
+		} `json:"roles"`
+	}
+	e.want(e.req(http.MethodPost, path+":roles", map[string]any{"test": test, "inputs": map[string]any{"count": 2}}, owner), 200, &roles)
+	require.Len(t, roles.Roles, 1)
+	require.Equal(t, "worker_custom", roles.Roles[0].Key)
+	require.Equal(t, 2, roles.Roles[0].Count)
+	unordered := e.req(http.MethodPost, path+":validate", map[string]any{"test": test}, owner)
+	e.problem(unordered, 422, "invalid", "pack_machine_not_given")
+	require.Contains(t, string(unordered.Body), `"role":"worker_custom"`)
+	seedMatrixOnStand(t, e, ten.Slug, owner, profile, test, "worker_custom")
+	invalid := e.req(http.MethodPost, path+":validate", map[string]any{"test": test, "bind": fixtureBind(), "inputs": map[string]any{"count": -1}}, owner)
 	e.problem(invalid, 422, "invalid", "pack_inputs_invalid")
 	require.Contains(t, string(invalid.Body), `"path":"count"`)
-	refused := e.req(http.MethodPost, path+":validate", map[string]any{"test": test, "inputs": map[string]any{"count": 3}}, owner)
+	refused := e.req(http.MethodPost, path+":validate", map[string]any{"test": test, "bind": fixtureBind(), "inputs": map[string]any{"count": 3}}, owner)
 	e.problem(refused, 422, "invalid", "pack_start_refused")
 	require.Contains(t, string(refused.Body), `"refusals":[{"key":"triple","field":"count","params":{"count":"3"}}]`)
 
 	// A stand that fails in so many words is answered with its words: the
 	// launch is refused before anything is provisioned, and the cause shows.
-	unsafe := e.req(http.MethodPost, path+":validate", map[string]any{"test": test, "inputs": map[string]any{"count": 5}}, owner)
+	unsafe := e.req(http.MethodPost, path+":validate", map[string]any{"test": test, "bind": fixtureBind(), "inputs": map[string]any{"count": 5}}, owner)
 	e.problem(unsafe, 422, "invalid", "package_launch_refused")
 	require.Contains(t, string(unsafe.Body), "count five builds no stand")
 	// The words alone: the launch reads the cause, not the package author's
@@ -132,7 +148,7 @@ smoke = test("smoke", inputs = [count, private], stand = stand, steps = [s], mea
 
 	// A stand that fails by a bug is told at its position, without the call
 	// stack; a refusal worded with a secret input loses the secret.
-	broken := e.req(http.MethodPost, path+":validate", map[string]any{"test": test, "inputs": map[string]any{"count": 6}}, owner)
+	broken := e.req(http.MethodPost, path+":validate", map[string]any{"test": test, "bind": fixtureBind(), "inputs": map[string]any{"count": 6}}, owner)
 	e.problem(broken, 422, "invalid", "package_launch_refused")
 	require.Contains(t, string(broken.Body), "smoke.star:")
 	require.Contains(t, string(broken.Body), "evaluation_failed")
@@ -140,13 +156,13 @@ smoke = test("smoke", inputs = [count, private], stand = stand, steps = [s], mea
 	require.NotContains(t, string(broken.Body), "Traceback")
 
 	leaky := e.req(http.MethodPost, path+":validate", map[string]any{
-		"test": test, "inputs": map[string]any{"count": 7, "private": "fixture-secret-value"},
+		"test": test, "bind": fixtureBind(), "inputs": map[string]any{"count": 7, "private": "fixture-secret-value"},
 	}, owner)
 	e.problem(leaky, 422, "invalid", "package_launch_refused")
 	require.Contains(t, string(leaky.Body), "private is ***")
 	require.NotContains(t, string(leaky.Body), "fixture-secret-value")
 
-	body := map[string]any{"test": test, "inputs": map[string]any{"private": "fixture-secret-value"}}
+	body := map[string]any{"test": test, "bind": fixtureBind(), "inputs": map[string]any{"private": "fixture-secret-value"}}
 	var validation struct {
 		ClosureSHA256 string `json:"closure_sha256"`
 	}
@@ -184,7 +200,7 @@ smoke = test("smoke", inputs = [count, private], stand = stand, steps = [s], mea
 	require.Len(t, detail.PackSpec.Topology.Roles, 1)
 	require.Equal(t, "worker_custom", detail.PackSpec.Topology.Roles[0].Key)
 	require.Equal(t, 1, detail.PackSpec.Topology.Roles[0].Count)
-	e.problem(postPackRun(t, e, path, ci, "pack-run-1", map[string]any{"test": test, "inputs": map[string]any{"count": 2}}), 409, "conflict", "run_idempotency_conflict")
+	e.problem(postPackRun(t, e, path, ci, "pack-run-1", map[string]any{"test": test, "bind": fixtureBind(), "inputs": map[string]any{"count": 2}}), 409, "conflict", "run_idempotency_conflict")
 	const pinned = "registry.test/interpreter:old-content"
 	e.graphene.mu.Lock()
 	e.graphene.packImage = pinned
@@ -270,7 +286,7 @@ smoke = test("smoke", inputs = [count, private], stand = stand, steps = [s], mea
 	quota(1000, 0)
 
 	var partial receipt
-	e.want(postPackRun(t, e, path, ci, "pack-partial", map[string]any{"test": test, "inputs": map[string]any{"count": 4}}), 201, &partial)
+	e.want(postPackRun(t, e, path, ci, "pack-partial", map[string]any{"test": test, "bind": fixtureBind(), "inputs": map[string]any{"count": 4}}), 201, &partial)
 	require.Equal(t, "failed", finishRunWithin(t, e, base, owner, partial.ID, 30*time.Second).Status)
 	failedTimeline := e.req(http.MethodGet, path+"/"+partial.ID+"/timeline", nil, owner)
 	e.want(failedTimeline, 200, nil)
@@ -310,7 +326,7 @@ func verifyPackLibrary(t *testing.T, e *e2e, base, owner, ci, readOnly, test str
 	foreign := e.tenant(other, slug("foreign-packs"))
 	foreignToken := e.token(other, foreign)
 	foreignBase := "/api/v1/t/" + foreign.Slug
-	presetBody := map[string]any{"name": "Smoke", "test": test, "inputs": map[string]string{"private": "matrix-fixture-secret"}}
+	presetBody := map[string]any{"name": "Smoke", "test": test, "bind": fixtureBind(), "inputs": map[string]string{"private": "matrix-fixture-secret"}}
 	var preset struct{ ID uuid.UUID }
 	e.problem(e.req(http.MethodPost, base+"/presets", presetBody, readOnly), 403, "forbidden")
 	e.want(e.req(http.MethodPost, base+"/presets", presetBody, owner), 201, &preset)

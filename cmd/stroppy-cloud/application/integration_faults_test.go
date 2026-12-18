@@ -64,7 +64,7 @@ func packageFaultFixture(t *testing.T) (e *e2e, base, token string, payload map[
 
 	e, token, slug, _ := publishedPackFixture(t)
 	return e, "/api/v1/t/" + slug, token, map[string]any{
-		"test": slug + "/x@0.1.0/x", "provider_profile_id": e.yandexProfile(token, slug),
+		"test": slug + "/x@0.1.0/x", "provider_profile_id": e.yandexProfile(token, slug), "bind": fixtureBind(),
 	}
 }
 

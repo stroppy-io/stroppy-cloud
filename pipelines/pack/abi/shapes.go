@@ -453,8 +453,6 @@ func (t *Test) Measure(key string) *Measure {
 type Role struct {
 	Key        string
 	Count      starlark.Value // int or function of i
-	Size       string
-	Mem        string
 	Disks      []*DiskDecl
 	Load       bool
 	Labels     map[string]string
@@ -477,10 +475,9 @@ func (t TLS) IsZero() bool { return t.Group == "" }
 // DiskDecl is a disk of a role.
 type DiskDecl struct {
 	Key string
-	GB  starlark.Value // number or function of i: the size; takes Need when the launch gives none
 	// Need is what the workload takes, number or function of i: the least
-	// size the disk may have — a smaller GB refuses the launch — and its
-	// size when GB is None. None: no least size.
+	// size the launch may give the disk, and its size when the launch gives
+	// none. None: the launch has to size it.
 	Need  starlark.Value
 	Cls   string
 	Mount string
@@ -712,12 +709,6 @@ func (s *Stand) Keys() []string {
 
 // Reserved are the st keys the platform keeps (§7.3).
 func Reserved() []string { return []string{"env", "machines", "links"} }
-
-// Sizes is the nominal class ladder (§10.1); Mems are the memory profiles.
-func Sizes() []string { return []string{"xs", "s", "m", "l", "xl", "xxl", "3xl"} }
-
-// Mems are the memory profiles.
-func Mems() []string { return []string{"highcpu", "standard", "highmem"} }
 
 // KeyPattern is the shape of every key: [a-z][a-z0-9_]*.
 const KeyPattern = `^[a-z][a-z0-9_]*$`

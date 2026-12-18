@@ -147,6 +147,8 @@ func perform(ctx context.Context, req Request) Response {
 	switch req.Op {
 	case OpPreview:
 		return preview(ctx, evaluator, req)
+	case OpRoles:
+		return roles(ctx, evaluator, req)
 	case OpEvaluate:
 		res, err := evaluator.Evaluate(ctx, req.Closure, req.Package)
 		if err != nil {
@@ -188,12 +190,12 @@ func testsPassed(res *host.TestResult) bool {
 
 func preview(ctx context.Context, evaluator *host.Host, req Request) Response {
 	if req.Run == nil {
-		return Response{Refusal: "test_address", Error: "preview requires a run"}
+		return Response{Refusal: refusalTestAddress, Error: "preview requires a run"}
 	}
 
 	address, err := req.Run.Address()
 	if err != nil {
-		return Response{Refusal: "test_address", Error: err.Error()}
+		return Response{Refusal: refusalTestAddress, Error: err.Error()}
 	}
 
 	loaded, err := evaluator.Load(ctx, req.Closure, req.Package, address.Key, req.Run.Inputs)
@@ -221,6 +223,40 @@ func preview(ctx context.Context, evaluator *host.Host, req Request) Response {
 	return Response{OK: len(plan.Refusals) == 0, Plan: &plan}
 }
 
+// The refusals a worker answers a launch with: the test address does not
+// parse, or the stand refuses the launch in its own words.
+const (
+	refusalTestAddress = "test_address"
+	refusalLaunch      = "pack_launch_refused"
+)
+
+// roles is what the stand of the run's test asks of its launch on the
+// run's inputs; a load failure answers as a preview's does.
+func roles(ctx context.Context, evaluator *host.Host, req Request) Response {
+	if req.Run == nil {
+		return Response{Refusal: refusalTestAddress, Error: "roles require a run"}
+	}
+
+	address, err := req.Run.Address()
+	if err != nil {
+		return Response{Refusal: refusalTestAddress, Error: err.Error()}
+	}
+
+	loaded, err := evaluator.Load(ctx, req.Closure, req.Package, address.Key, req.Run.Inputs)
+	if err != nil {
+		return previewLoadFailure(err)
+	}
+	defer loaded.Stop()
+
+	declared, err := bind.Declare(loaded.Thread, loaded.Test, loaded.Inputs, bind.ProfileOf(req.Run), req.Run.Stands,
+		req.Run.Binding)
+	if err != nil {
+		return Response{Refusal: refusalLaunch, Error: err.Error()}
+	}
+
+	return Response{OK: true, Roles: declared}
+}
+
 func previewLoadFailure(err error) Response {
 	var form *decl.InputValidationError
 	if errors.As(err, &form) {
@@ -234,14 +270,14 @@ func previewLoadFailure(err error) Response {
 
 	var refused *host.StandRefusalError
 	if errors.As(err, &refused) {
-		return Response{Refusal: "pack_launch_refused", Error: refused.Cause}
+		return Response{Refusal: refusalLaunch, Error: refused.Cause}
 	}
 
 	// A stand that fails by a bug refuses the launch the same way: told
 	// at its position, without the call stack.
 	var failed *host.LoadError
 	if errors.As(err, &failed) {
-		return Response{Refusal: "pack_launch_refused", Error: failed.Summary()}
+		return Response{Refusal: refusalLaunch, Error: failed.Summary()}
 	}
 
 	return Response{Refusal: "pack_inputs_invalid", Error: err.Error()}

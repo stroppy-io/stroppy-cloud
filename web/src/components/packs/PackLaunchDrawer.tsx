@@ -5,10 +5,12 @@ import { providerQueries } from '@api/queries/settings'
 import type { Schemas } from '@api/types'
 import { ErrorState } from '@app/ErrorState'
 import { KeyValueList } from '@components/KeyValueList'
+import { MachinesEditor } from '@components/machines/MachinesEditor'
 import type { Values } from '@components/schema/engine'
 import { SchemaForm } from '@components/schema/SchemaForm'
 import { Alert, Button, Combobox, Drawer, Field, Stack } from '@grafana/ui'
 import { formSays, serverErrors } from '@helpers/form'
+import { type Binding, machineShape } from '@helpers/machine'
 import { testTexts } from '@helpers/pack-texts'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
@@ -37,12 +39,13 @@ export function PackLaunchDrawer({
   const profile = profileId ?? ready[0]?.id ?? ''
   const initial = useMemo(() => packLaunchValues(test.inputs), [test.inputs])
   const [values, setValues] = useState<Values>(initial)
+  const [bind, setBind] = useState<Binding>({})
   const [key, setKey] = useState(() => crypto.randomUUID())
   const schema = useMemo(
     () => packLaunchSchema(test.schema, testTexts(texts, test.key)),
     [test.schema, test.key, texts]
   )
-  const body = packRunInput(address, test.key, profile, values)
+  const body = packRunInput(address, test.key, profile, values, bind)
   const validate = useMutation({ mutationFn: () => packRunMutations.validate(slug, body) })
   const launch = useMutation({
     mutationFn: () => packRunMutations.launch(slug, body, key),
@@ -105,13 +108,25 @@ export function PackLaunchDrawer({
         ) : (
           <Alert severity="error" title={t('packs.launch.badSchema')} />
         )}
+        <Field label={t('machines.title')}>
+          <MachinesEditor
+            slug={slug}
+            request={body}
+            value={bind}
+            disabled={busy}
+            onChange={(next) => {
+              setBind(next)
+              reset()
+            }}
+          />
+        </Field>
         {error && !formSays(said) ? <ErrorState error={error} texts={words} compact /> : null}
         {validate.data ? (
           <KeyValueList
             title={t('packs.launch.topology')}
             items={validate.data.topology.roles.map((role) => ({
               label: role.key,
-              value: `${role.count} × ${role.size}`,
+              value: [role.count, machineShape(t, role)].filter(Boolean).join(' × '),
             }))}
           />
         ) : null}

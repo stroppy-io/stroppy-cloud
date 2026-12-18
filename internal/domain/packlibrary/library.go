@@ -18,7 +18,6 @@ import (
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/presets"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/run"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/tenant"
-	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/bind"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/spec"
 )
 
@@ -49,16 +48,18 @@ type Query struct {
 
 // Cell is one frozen request and its persisted submission outcome.
 type Cell struct {
-	Index         int32               `json:"index"`
-	PresetID      uuid.UUID           `json:"preset_id"`
-	Name          string              `json:"name"`
-	Request       packrun.Request     `json:"request"`
-	Pin           string              `json:"pin,omitempty"`
-	ClosureSHA256 string              `json:"closure_sha256,omitempty"`
-	ExpectedMS    int64               `json:"expected_ms,omitempty"`
-	Warnings      []bind.CPUShortfall `json:"warnings,omitempty"`
-	RunID         *uuid.UUID          `json:"run_id,omitempty"`
-	Refusal       string              `json:"refusal,omitempty"`
+	Index         int32           `json:"index"`
+	PresetID      uuid.UUID       `json:"preset_id"`
+	Name          string          `json:"name"`
+	Request       packrun.Request `json:"request"`
+	Pin           string          `json:"pin,omitempty"`
+	ClosureSHA256 string          `json:"closure_sha256,omitempty"`
+	ExpectedMS    int64           `json:"expected_ms,omitempty"`
+	// Machine is the machine axis's value the cell gave every role the
+	// preset orders; nil without a machine axis.
+	Machine *spec.MachineBinding `json:"machine,omitempty"`
+	RunID   *uuid.UUID           `json:"run_id,omitempty"`
+	Refusal string               `json:"refusal,omitempty"`
 	// Refusals are those the package declared, with what they name: the
 	// console words them from the test's own texts.
 	Refusals []spec.Refusal `json:"refusals,omitempty"`
@@ -328,7 +329,6 @@ func (s *Service) PreviewMatrix(ctx context.Context, actor auth.Actor, tenantID,
 		validation, err := s.runs.ValidatePack(ctx, actor, tenantID, cell.Request)
 		if err == nil {
 			cell.ExpectedMS = validation.Plan.ExpectedMS
-			cell.Warnings = validation.Plan.Warnings
 
 			continue
 		}
@@ -359,12 +359,13 @@ func (s *Service) plan(ctx context.Context, matrix Matrix) ([]Cell, error) {
 
 	out := make([]Cell, 0, len(cells))
 	for _, cell := range cells {
-		p := byID[cell.PresetID]
-		req := p.Definition
+		preset := byID[cell.PresetID]
+		req := preset.Definition
 		req.Inputs = make(map[string]any, len(req.Inputs)+len(cell.Inputs))
-		maps.Copy(req.Inputs, p.Definition.Inputs)
+		maps.Copy(req.Inputs, preset.Definition.Inputs)
 		maps.Copy(req.Inputs, cell.Inputs)
-		row := Cell{Index: cell.Index, PresetID: p.ID, Name: p.Name, Request: req}
+		req.Binding = withMachine(preset.Definition.Binding, cell.Machine)
+		row := Cell{Index: cell.Index, PresetID: preset.ID, Name: preset.Name, Request: req, Machine: cell.Machine}
 
 		resolved, err := s.resolver.Resolve(ctx, matrix.TenantID, req.Test, req.Inputs)
 		if err != nil {
@@ -380,6 +381,25 @@ func (s *Service) plan(ctx context.Context, matrix Matrix) ([]Cell, error) {
 	}
 
 	return out, nil
+}
+
+// withMachine is the preset's binding with the machine axis's value on
+// every role it orders: vCPU, RAM and platform replaced, its disks kept.
+// The preset's own binding is left as it is.
+func withMachine(binding spec.Binding, machine *spec.MachineBinding) spec.Binding {
+	if machine == nil {
+		return binding
+	}
+
+	out := binding
+	out.Machines = make(map[string]spec.MachineBinding, len(binding.Machines))
+
+	for role, ordered := range binding.Machines {
+		ordered.VCPU, ordered.RAMGB, ordered.Platform = machine.VCPU, machine.RAMGB, machine.Platform
+		out.Machines[role] = ordered
+	}
+
+	return out
 }
 
 func (s *Service) MatrixRun(ctx context.Context, actor auth.Actor, tenantID, id uuid.UUID) (MatrixRun, error) {

@@ -16,7 +16,6 @@ import (
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/packrun"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/run"
 	"github.com/stroppy-io/stroppy-cloud/internal/oas"
-	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/bind"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/spec"
 )
 
@@ -148,7 +147,7 @@ func matrixRequest(in *oas.MatrixWrite) matrices.Definition {
 			values = append(values, json.RawMessage(v))
 		}
 
-		out.Axes = append(out.Axes, matrices.Axis{Input: axis.Input, Values: values})
+		out.Axes = append(out.Axes, matrices.Axis{Input: axis.Input.Or(""), Machine: axis.Machine.Or(false), Values: values})
 	}
 
 	return out
@@ -429,16 +428,16 @@ func (h *Handler) LaunchPreset(ctx context.Context, params oas.LaunchPresetParam
 }
 
 type matrixCellPayload struct {
-	Index         int32               `json:"index"`
-	PresetID      uuid.UUID           `json:"preset_id"`
-	Inputs        map[string]any      `json:"inputs"`
-	Test          string              `json:"test,omitempty"`
-	ClosureSHA256 string              `json:"closure_sha256,omitempty"`
-	ExpectedMS    int64               `json:"expected_ms,omitempty"`
-	Warnings      []bind.CPUShortfall `json:"warnings,omitempty"`
-	RunID         *uuid.UUID          `json:"run_id,omitempty"`
-	Refusal       string              `json:"refusal,omitempty"`
-	Refusals      []spec.Refusal      `json:"refusals,omitempty"`
+	Index         int32                `json:"index"`
+	PresetID      uuid.UUID            `json:"preset_id"`
+	Inputs        map[string]any       `json:"inputs"`
+	Test          string               `json:"test,omitempty"`
+	ClosureSHA256 string               `json:"closure_sha256,omitempty"`
+	ExpectedMS    int64                `json:"expected_ms,omitempty"`
+	Machine       *spec.MachineBinding `json:"machine,omitempty"`
+	RunID         *uuid.UUID           `json:"run_id,omitempty"`
+	Refusal       string               `json:"refusal,omitempty"`
+	Refusals      []spec.Refusal       `json:"refusals,omitempty"`
 }
 
 func cellsOf(cells []packlibrary.Cell) []matrixCellPayload {
@@ -453,7 +452,7 @@ func cellsOf(cells []packlibrary.Cell) []matrixCellPayload {
 
 		out = append(out, matrixCellPayload{
 			Index: cell.Index, PresetID: cell.PresetID, Inputs: inputs, Test: cell.Pin,
-			ClosureSHA256: cell.ClosureSHA256, ExpectedMS: cell.ExpectedMS, Warnings: cell.Warnings,
+			ClosureSHA256: cell.ClosureSHA256, ExpectedMS: cell.ExpectedMS, Machine: cell.Machine,
 			RunID: cell.RunID, Refusal: cell.Refusal, Refusals: cell.Refusals,
 		})
 	}

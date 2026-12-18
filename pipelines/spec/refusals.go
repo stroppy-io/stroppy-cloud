@@ -6,7 +6,8 @@ package spec
 // and the SPA owns their texts. The parameters are the declaration's.
 const (
 	// RefusalDiskBelowNeed: a disk the launch sized below what the
-	// workload takes (need_gb, have_gb); its field is the launch's input.
+	// workload takes (role, disk, need_gb, have_gb); its field is the
+	// binding's disk, machines.<role>.disks.<disk>.
 	RefusalDiskBelowNeed = "disk_below_need"
 )
 
@@ -23,6 +24,10 @@ const (
 	BindStandCount           = "pack_stand_binding_count"         // stand, named, count
 	BindStandMachine         = "pack_stand_binding_machine"       // stand, machine
 	BindStandLabels          = "pack_stand_binding_labels"        // stand, found, count
+	BindMachineNotGiven      = "pack_machine_not_given"           // role
+	BindMachineInvalid       = "pack_machine_invalid"             // role
+	BindMachineAndStand      = "pack_machine_and_stand"           // role
+	BindDiskNotSized         = "pack_disk_not_sized"              // role, disk
 )
 
 // BindingRefusalReasons lists every reason of a stand a launch cannot bind.
@@ -30,6 +35,7 @@ func BindingRefusalReasons() []string {
 	return []string{
 		BindContainersDisposable, BindTLSContainer, BindTooManyMachines, BindStandNotBrought,
 		BindStandUnnamed, BindStandCount, BindStandMachine, BindStandLabels,
+		BindMachineNotGiven, BindMachineInvalid, BindMachineAndStand, BindDiskNotSized,
 	}
 }
 

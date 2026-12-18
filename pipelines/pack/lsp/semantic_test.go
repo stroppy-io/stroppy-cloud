@@ -27,7 +27,7 @@ func TestTokensEndInsideTheirLines(t *testing.T) {
 		`load("stroppy/std@v0/stroppy.star", "stroppy")    # image, a release`,
 		"",
 		"STROPPY = stroppy.release(\"6.6.0\")                 # image and command",
-		"size       = input.size(\"size\", default = \"xl\")             # the machines",
+		"size       = input.int(\"size\", default = 3)                  # the machines",
 		"",
 		"def run(ctx):",
 		"    ctx.log(\"привет\")  # a Cyrillic line",

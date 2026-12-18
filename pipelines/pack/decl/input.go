@@ -426,17 +426,6 @@ func durationInput(name string, args map[string]starlark.Value) (schemapb.FieldD
 	return builder, nil
 }
 
-func sizeInput(name string, args map[string]starlark.Value) (schemapb.FieldDef, error) {
-	builder := schemapb.Choice(schemapb.FieldName(name)).StrOpts(abi.Sizes()...)
-	if s, ok := optStr(args[argDefault]); ok {
-		builder.Default(schemapb.StrV(s))
-	} else {
-		builder.Default(schemapb.StrV("m"))
-	}
-
-	return builder, nil
-}
-
 // nested reads the inputs nested in a compound input: their fields, with
 // unique keys; a nested list, map or oneof takes no default of its own.
 func nested(value starlark.Value) ([]schemapb.FieldDef, error) {

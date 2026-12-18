@@ -30,16 +30,19 @@ const (
 	stealPercentile = 0.95
 )
 
-// initReports opens the stand's machine reports: class, platform and
-// disks as the stand declared them; the identity and the measurement
-// follow.
+// initReports opens the stand's machine reports: the machine the launch
+// ordered (vCPU, RAM, platform) or a brought one's facts, and the disks as
+// the stand declared them; the identity and the measurement follow.
 func (r *run) initReports() {
 	r.reports = make(map[string]*spec.MachineReport, len(r.bound.All))
 
-	platformOf := provider.Builtin()[string(r.in.Provider.Kind)].Platform
+	defaultPlatform := provider.Builtin()[string(r.in.Provider.Kind)].Platform
 
 	for _, machine := range r.bound.All {
-		platform, _ := platformOf(machine.Role.Mem)
+		platform := machine.Platform
+		if platform == "" && machine.Brought == nil {
+			platform = defaultPlatform
+		}
 
 		classes := make([]string, 0, len(machine.Role.Disks))
 		for _, disk := range machine.Role.Disks {
@@ -51,8 +54,8 @@ func (r *run) initReports() {
 		sort.Strings(classes)
 
 		r.reports[machine.Name] = &spec.MachineReport{
-			Role: machine.Role.Key, Name: machine.Name, Size: machine.Role.Size, Mem: machine.Role.Mem,
-			VCPU: machine.CPU, RAMGB: machine.RAMGB, Platform: platform, DiskClasses: classes,
+			Role: machine.Role.Key, Name: machine.Name, VCPU: machine.CPU, RAMGB: machine.RAMGB,
+			Platform: platform, DiskClasses: classes,
 		}
 	}
 }

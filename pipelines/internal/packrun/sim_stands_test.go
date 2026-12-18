@@ -89,7 +89,7 @@ func TestSimulatedPackRunStands(t *testing.T) {
 				require.Equal(t, "Intel Xeon Platinum 8272", byName["pg-1"].Facts.Model, "the brought machine's facts were read")
 				// The package's only role is the brought one: the fingerprint is its
 				// identity, as the agent reported it.
-				require.Equal(t, "1xIntel Xeon Platinum 8272|GenuineIntel|0/0/0|0|8c32g|:standard-v3", result.Hardware)
+				require.Equal(t, "1xIntel Xeon Platinum 8272|GenuineIntel|0/0/0|0|8c32g|:", result.Hardware)
 			},
 		},
 		{

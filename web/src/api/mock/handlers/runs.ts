@@ -172,7 +172,7 @@ route('GET', '/api/v1/t/:slug/runs/:id/tree', ({ store, params }) => {
     ref: `machine/${m.name}`,
     kind: 'Machine',
     phase: m.status,
-    labels: { role: m.role, size: m.size ?? '' },
+    labels: { role: m.role, vcpu: String(m.vcpu ?? '') },
     children: [
       { ref: `agent/${m.agent_id}`, kind: 'Agent', phase: m.presence },
       ...live.overview.components

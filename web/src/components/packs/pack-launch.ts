@@ -88,11 +88,13 @@ export function packRunInput(
   release: { owner: string; name: string; version: string },
   test: string,
   profile: string,
-  inputs: Values
+  inputs: Values,
+  bind: Schemas['PackRunBinding'] = {}
 ): Schemas['PackRunInput'] {
   return {
     test: `${release.owner}/${release.name}@${release.version}/${test}`,
     inputs,
     provider_profile_id: profile,
+    ...(Object.keys(bind).length > 0 ? { bind } : {}),
   }
 }

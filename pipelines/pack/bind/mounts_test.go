@@ -16,7 +16,7 @@ const mountsSrc = `
 s = step("run", expected = minutes(1))
 m = measure("m", unit = "ms", better = "lower")
 def stand(i, env):
-    db = role("db", disks = [disk("data", gb = 10, mount = "/data")])
+    db = role("db", disks = [disk("data", need = 10, mount = "/data")])
     ok = service("ok", on = db.first(), image = "x", mounts = {"/var/lib/d": "data/d"})
     return [db, ok]
 def run(ctx, i, st):
@@ -37,7 +37,7 @@ func TestMountsOfTheRoleBind(t *testing.T) {
 
 	l, _ := loadedSrc(t, mountsSrc)
 
-	bound, err := Bind(l.Thread, l.Test, l.Inputs, profile, spec.DefaultLineup(), nil, spec.Binding{}, 100)
+	bound, err := bindT(t, l.Thread, l.Test, l.Inputs, profile, nil, spec.Binding{}, 100)
 	require.NoError(t, err)
 	require.Len(t, bound.Roles["db"], 1)
 	require.Nil(t, bound.Roles["db"][0].Brought)
@@ -50,7 +50,7 @@ func TestMountOfUnknownDiskRefused(t *testing.T) {
 	src := withMount(t, mountsSrc, `"data/d"`, `"other/d"`)
 	l, _ := loadedSrc(t, src)
 
-	_, err := Bind(l.Thread, l.Test, l.Inputs, profile, spec.DefaultLineup(), nil, spec.Binding{}, 100)
+	_, err := bindT(t, l.Thread, l.Test, l.Inputs, profile, nil, spec.Binding{}, 100)
 	require.ErrorIs(t, err, ErrMount)
 }
 
@@ -62,7 +62,7 @@ func TestMountOnBroughtMachineRefused(t *testing.T) {
 
 	l, _ := loadedSrc(t, mountsSrc)
 
-	_, err := Bind(l.Thread, l.Test, l.Inputs, profile, spec.DefaultLineup(), perfLab(), spec.Binding{
+	_, err := bindT(t, l.Thread, l.Test, l.Inputs, profile, perfLab(), spec.Binding{
 		Stands: map[string]spec.StandBinding{"db": {Stand: "perf-lab", Machines: []string{"pg-1"}}},
 	}, 100)
 	require.ErrorIs(t, err, ErrMount)
@@ -80,7 +80,7 @@ func TestMountOnBroughtMachineWithDataDirBinds(t *testing.T) {
 	given.Machines[0].DataDir = "/srv/stroppy"
 	lab["perf-lab"] = given
 
-	bound, err := Bind(l.Thread, l.Test, l.Inputs, profile, spec.DefaultLineup(), lab, spec.Binding{
+	bound, err := bindT(t, l.Thread, l.Test, l.Inputs, profile, lab, spec.Binding{
 		Stands: map[string]spec.StandBinding{"db": {Stand: "perf-lab", Machines: []string{"pg-1"}}},
 	}, 100)
 	require.NoError(t, err)
@@ -101,7 +101,7 @@ const overlapSrc = `
 s = step("run", expected = minutes(1))
 m = measure("m", unit = "ms", better = "lower")
 def stand(i, env):
-    db = role("db", disks = [disk("data", gb = 10, mount = "/data")])
+    db = role("db", disks = [disk("data", need = 10, mount = "/data")])
     whole = service("whole", on = db.first(), image = "x", mounts = {"/var/lib/whole": "data"})
     part = service("part", on = db.first(), image = "x", mounts = {"/var/lib/part": "data/pg"})
     return [db, whole, part]
@@ -116,8 +116,8 @@ const rolesSrc = `
 s = step("run", expected = minutes(1))
 m = measure("m", unit = "ms", better = "lower")
 def stand(i, env):
-    db = role("db", disks = [disk("data", gb = 10, mount = "/data")])
-    px = role("px", disks = [disk("data", gb = 10, mount = "/data")])
+    db = role("db", disks = [disk("data", need = 10, mount = "/data")])
+    px = role("px", disks = [disk("data", need = 10, mount = "/data")])
     whole = service("whole", on = db.first(), image = "x", mounts = {"/var/lib/whole": "data"})
     part = service("part", on = px.first(), image = "x", mounts = {"/var/lib/part": "data/pg"})
     return [db, px, whole, part]
@@ -131,7 +131,7 @@ const sharedSrc = `
 s = step("run", expected = minutes(1))
 m = measure("m", unit = "ms", better = "lower")
 def stand(i, env):
-    db = role("db", disks = [disk("data", gb = 10, mount = "/data")])
+    db = role("db", disks = [disk("data", need = 10, mount = "/data")])
     one = service("one", on = db.first(), image = "x", mounts = {"/var/lib/one": "data/pg"})
     two = service("two", on = db.first(), image = "x", mounts = {"/var/lib/two": "data/pg"})
     return [db, one, two]
@@ -147,7 +147,7 @@ func TestMountsOverlapRefused(t *testing.T) {
 
 	l, _ := loadedSrc(t, overlapSrc)
 
-	_, err := Bind(l.Thread, l.Test, l.Inputs, profile, spec.DefaultLineup(), nil, spec.Binding{}, 100)
+	_, err := bindT(t, l.Thread, l.Test, l.Inputs, profile, nil, spec.Binding{}, 100)
 	require.ErrorIs(t, err, ErrMountOverlap)
 }
 
@@ -157,7 +157,7 @@ func TestMountsOfDifferentRolesDoNotOverlap(t *testing.T) {
 
 	l, _ := loadedSrc(t, rolesSrc)
 
-	_, err := Bind(l.Thread, l.Test, l.Inputs, profile, spec.DefaultLineup(), nil, spec.Binding{}, 100)
+	_, err := bindT(t, l.Thread, l.Test, l.Inputs, profile, nil, spec.Binding{}, 100)
 	require.NoError(t, err)
 }
 
@@ -168,7 +168,7 @@ func TestSharedLeafMountsBind(t *testing.T) {
 
 	l, _ := loadedSrc(t, sharedSrc)
 
-	_, err := Bind(l.Thread, l.Test, l.Inputs, profile, spec.DefaultLineup(), nil, spec.Binding{}, 100)
+	_, err := bindT(t, l.Thread, l.Test, l.Inputs, profile, nil, spec.Binding{}, 100)
 	require.NoError(t, err)
 }
 
@@ -183,7 +183,7 @@ func TestKeptServiceMountOverlapRefused(t *testing.T) {
 	kept.Machines[0].Services[0].Mounts = []string{"data/pg"}
 	lab["perf-lab"] = kept
 
-	_, err := Bind(l.Thread, l.Test, l.Inputs, profile, spec.DefaultLineup(), lab, spec.Binding{
+	_, err := bindT(t, l.Thread, l.Test, l.Inputs, profile, lab, spec.Binding{
 		Stands: map[string]spec.StandBinding{"db": {Stand: "perf-lab", Machines: []string{"pg-1"}}},
 	}, 100)
 	require.ErrorIs(t, err, ErrMountOverlap)

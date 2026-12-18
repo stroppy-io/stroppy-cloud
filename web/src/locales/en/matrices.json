@@ -74,6 +74,9 @@
     "noCommon": "These presets have no common parameters.",
     "numbers": "Separate with commas: 2, 3, 7",
     "lines": "One value per line",
+    "machineAxis": "Machine of every role",
+    "machineAxisHint": "vCPU/RAM, the same for every role a preset orders",
+    "machines": "One machine per line: 8/32 is 8 vCPU and 32 GB; 16/64/highfreq-v3 names the platform",
     "cells": "Planned runs: {{count}}",
     "selected_one": "{{count}} selected",
     "selected_other": "{{count}} selected",
@@ -83,7 +86,8 @@
       "duplicate": "This parameter already varies above.",
       "empty": "Give at least one value.",
       "number": "Numbers only, separated by commas: 2, 3, 7.",
-      "text": "Remove empty lines."
+      "text": "Remove empty lines.",
+      "machine": "Each line is vCPU/RAM in GB, optionally /platform: 8/32 or 16/64/highfreq-v3."
     }
   },
   "stepTotal": "Total planned step time: {{time}}",

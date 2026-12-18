@@ -91,7 +91,7 @@ func TestSimulatedPackDeployCallbacks(t *testing.T) {
 
 	stand := `
 def stand(i, env):
-    db = role("db", count = 1, size = "m", disks = [disk("data", gb = 10, mount = "/data")])
+    db = role("db", count = 1, disks = [disk("data", need = 10, mount = "/data")])
     svc = service("svc", on = db.first(), image = "ghcr.io/stroppy-io/svc:1",
                   entrypoint = ["/bin/sh", "-c"],
                   cmd = lambda m: [m.role, m.disk("data").mount],
@@ -228,7 +228,7 @@ func TestSimulatedSSHIdentityMounts(t *testing.T) {
 	t.Setenv(machine.EnvWorkspace, t.TempDir())
 	stand := `
 def stand(i, env):
-    db = role("db", size = "s")
+    db = role("db")
     svc = service("svc", on=db, image="ghcr.io/stroppy-io/svc:1", ssh_group="cluster", ssh_dir="/etc/cluster/ssh")
     return [db, svc]
 `
@@ -265,7 +265,7 @@ func TestSimulatedTLSMounts(t *testing.T) {
 	t.Setenv(machine.EnvWorkspace, t.TempDir())
 	stand := `
 def stand(i, env):
-    db = role("db", size = "s")
+    db = role("db")
     svc = service("svc", on=db, image="ghcr.io/stroppy-io/svc:1", tls=tls("cluster", "/certs"))
     init = job("init", on=db, image="ghcr.io/stroppy-io/svc:1", cmd=["true"], after=[svc], tls=tls("cluster", "/certs", user="root"))
     return [db, svc, init]
@@ -333,7 +333,7 @@ func TestSimulatedTLSFileOverlapRefused(t *testing.T) {
 	t.Setenv(machine.EnvWorkspace, t.TempDir())
 	stand := `
 def stand(i, env):
-    db = role("db", size = "s")
+    db = role("db")
     svc = service("svc", on=db, image="ghcr.io/stroppy-io/svc:1", files={"/certs/node.key": "own"}, tls=tls("cluster", "/certs"))
     return [db, svc]
 `

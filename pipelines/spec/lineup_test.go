@@ -7,7 +7,7 @@ import (
 )
 
 // The default ladder is design §10.1: a class doubles at every step, its
-// index is 100 per vCPU; the memory profiles are 2, 4 and 8 GB per vCPU.
+// index is 100 per vCPU. It names measured machines; it orders none.
 func TestDefaultLineup(t *testing.T) {
 	t.Parallel()
 
@@ -21,33 +21,10 @@ func TestDefaultLineup(t *testing.T) {
 		{"xxl", 64, 6400},
 		{"3xl", 128, 12800},
 	}, lineup.Classes)
-	require.Equal(t, []Memory{{"highcpu", 2}, {"standard", 4}, {"highmem", 8}}, lineup.Memories)
-
-	cases := map[string]struct {
-		size, mem string
-		vcpu      int
-		ram       float64
-	}{
-		"xs standard":  {"xs", "standard", 2, 8},
-		"m highcpu":    {"m", "highcpu", 8, 16},
-		"m highmem":    {"m", "highmem", 8, 64},
-		"3xl standard": {"3xl", "standard", 128, 512},
-	}
-	for name, c := range cases {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-
-			vcpu, ram, err := lineup.Shape(c.size, c.mem)
-			require.NoError(t, err)
-			require.Equal(t, c.vcpu, vcpu)
-			require.InDelta(t, c.ram, ram, 1e-9)
-		})
-	}
-
-	_, _, err := lineup.Shape("huge", "standard")
-	require.ErrorIs(t, err, ErrLineup)
-	_, _, err = lineup.Shape("m", "tiny")
-	require.ErrorIs(t, err, ErrLineup)
+	require.NoError(t, lineup.Validate())
+	require.ErrorIs(t, Lineup{}.Validate(), ErrLineup)
+	require.ErrorIs(t, Lineup{Classes: []Class{{"m", 8, 800}, {"m", 16, 1600}}}.Validate(), ErrLineup)
+	require.ErrorIs(t, Lineup{Classes: []Class{{"m", 0, 800}}}.Validate(), ErrLineup)
 }
 
 // A machine's index places it on the nearest ladder step on the step's own
@@ -79,25 +56,3 @@ func TestReferenceMachineIndexesItsSize(t *testing.T) {
 }
 
 // The lineup names the vocabulary exactly: no class without its numbers,
-// no numbers for a class the language does not have.
-func TestLineupValidate(t *testing.T) {
-	t.Parallel()
-
-	sizes, mems := []string{"xs", "s", "m", "l", "xl", "xxl", "3xl"}, []string{"highcpu", "standard", "highmem"}
-	require.NoError(t, DefaultLineup().Validate(sizes, mems))
-
-	empty := Lineup{}
-	require.ErrorIs(t, empty.Validate(sizes, mems), ErrLineup)
-
-	zero := DefaultLineup()
-	zero.Classes[0].VCPU = 0
-	require.ErrorIs(t, zero.Validate(sizes, mems), ErrLineup)
-
-	extra := DefaultLineup()
-	extra.Classes = append(extra.Classes, Class{"4xl", 256, 25600})
-	require.ErrorIs(t, extra.Validate(sizes, mems), ErrLineup)
-
-	short := DefaultLineup()
-	short.Classes = short.Classes[1:]
-	require.ErrorIs(t, short.Validate(sizes, mems), ErrLineup)
-}

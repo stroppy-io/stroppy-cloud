@@ -103,7 +103,7 @@ func TestIndexReferences(t *testing.T) {
 	// Only the bound name counts, not a keyword argument or a field access.
 	src := readSource(t, tpccPath)
 	refs := idx.References(sym)
-	anchors := []string{"field = warehouses", "size, warehouses, warmup", "warehouses = warehouses)", "replicas, warehouses]", "compare_by = [warehouses]"}
+	anchors := []string{"field = warehouses", "replicas, warehouses, warmup", "warehouses = warehouses)", "replicas, warehouses]", "compare_by = [warehouses]"}
 	require.Len(t, refs, len(anchors))
 	for i, anchor := range anchors {
 		line := sourceLine(t, src, anchor)

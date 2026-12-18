@@ -83,7 +83,7 @@ func TestE2EWebSocket(t *testing.T) {
 	e.graphene.hold("step.started")
 	var launched runView
 	e.want(e.req(http.MethodPost, base+"/runs", map[string]any{
-		"test": tenantSlug + "/x@0.1.0/x", "provider_profile_id": profileID,
+		"test": tenantSlug + "/x@0.1.0/x", "provider_profile_id": profileID, "bind": fixtureBind(),
 	}, tok), http.StatusCreated, &launched)
 	e.graphene.hold("")
 

@@ -23,7 +23,7 @@ tps = measure("tps", unit = "reqps", better = "higher")
 report = file("report")
 broken = failure("broken", params = ["check"])
 def stand(i, env):
-    db = role("db", count = 1, size = "m")
+    db = role("db", count = 1)
     svc = service("svc", on = db.first(), image = "ghcr.io/stroppy-io/svc:1", ready = ["ok"])
     per_machine = host.sysctl(lambda m: {"kernel.domainname": m.name}, on = db)
     fixed = host.sysctl({"vm.swappiness": 7}, on = db)

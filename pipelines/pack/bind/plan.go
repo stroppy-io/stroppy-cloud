@@ -23,23 +23,19 @@ type Plan struct {
 	Services   []string         `json:"services"`
 	Resources  []string         `json:"resources"`
 	Links      []LinkPlan       `json:"links"`
-	Warnings   []CPUShortfall   `json:"warnings,omitempty"`
 	ExpectedMS int64            `json:"expected_ms,omitempty"`
 	Refusals   []spec.Refusal   `json:"refusals,omitempty"`
 }
 
-type CPUShortfall struct {
-	Role        string `json:"role"`
-	Machine     string `json:"machine"`
-	ActualVCPU  int    `json:"actual_vcpu"`
-	NominalVCPU int    `json:"nominal_vcpu"`
-}
-
+// RolePlan is a role's machines: how many, how many are created, and the
+// machine the launch orders for them (zero for a stand's).
 type RolePlan struct {
-	Key     string `json:"key"`
-	Size    string `json:"size"`
-	Count   int    `json:"count"`
-	Created int    `json:"created"`
+	Key      string  `json:"key"`
+	Count    int     `json:"count"`
+	Created  int     `json:"created"`
+	VCPU     int     `json:"vcpu,omitempty"`
+	RAMGB    float64 `json:"ram_gb,omitempty"`
+	Platform string  `json:"platform,omitempty"`
 }
 
 type LinkPlan struct {
@@ -68,8 +64,7 @@ var (
 // Preview executes the same binding and can_start as the runtime, without
 // provisioning or calling the workload.
 func Preview(thread *starlark.Thread, test *abi.Test, inputs starlark.Value, input *spec.PackRun) (Plan, error) {
-	bound, err := Bind(thread, test, inputs, ProfileOf(input), input.Lineup,
-		input.Stands, input.Binding, input.Limits.MaxMachines)
+	bound, err := Bind(thread, test, inputs, ProfileOf(input), input.Stands, input.Binding, input.Limits.MaxMachines)
 	if err != nil {
 		return Plan{}, err
 	}
@@ -109,15 +104,16 @@ func Preview(thread *starlark.Thread, test *abi.Test, inputs starlark.Value, inp
 func planOf(bound *Bound, created []spec.Machine, refusals []spec.Refusal, ms int64) Plan {
 	plan := Plan{
 		Machines: created, Roles: []RolePlan{}, Services: []string{}, Resources: []string{}, Links: []LinkPlan{},
-		Warnings: bound.Warnings, Refusals: refusals, ExpectedMS: ms,
+		Refusals: refusals, ExpectedMS: ms,
 	}
 	for _, role := range bound.Stand.Roles {
 		machines := bound.Roles[role.Key]
 
-		summary := RolePlan{Key: role.Key, Size: role.Size, Count: len(machines)}
+		summary := RolePlan{Key: role.Key, Count: len(machines)}
 		for _, machine := range machines {
 			if machine.Brought == nil {
 				summary.Created++
+				summary.VCPU, summary.RAMGB, summary.Platform = machine.CPU, machine.RAMGB, machine.Platform
 			}
 		}
 
@@ -265,9 +261,9 @@ func machineSpec(input *spec.PackRun, machine *Machine) (spec.Machine, error) {
 
 	machine.Value.Zone = zone
 
-	var platform string
-	if supported, ok := provider.Builtin()[string(input.Provider.Kind)]; ok {
-		platform, _ = supported.Platform(machine.Role.Mem)
+	platform := machine.Platform
+	if supported, ok := provider.Builtin()[string(input.Provider.Kind)]; ok && platform == "" {
+		platform = supported.Platform
 	}
 
 	return spec.Machine{

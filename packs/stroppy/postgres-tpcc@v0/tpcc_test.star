@@ -80,7 +80,7 @@ def test_refuses_small_disk():
 # A disk the launch sizes below what the workload takes is the platform's
 # own refusal, on the input that sized it — before anything is created.
 def test_refuses_a_disk_below_what_the_load_takes():
-    st = t.stand(tpcc, inputs = {"warehouses": 1000, "db_disk_gb": 10})
+    st = t.stand(tpcc, inputs = {"warehouses": 1000}, machines = {"db": {"vcpu": 8, "ram_gb": 32, "disks": {"data": 10}}})
     t.refused(tpcc, st, "disk_below_need")
 
 def test_fails_on_consistency():
@@ -116,10 +116,11 @@ def test_stress_passes_no_delivery_file():
 # A workload's data must fit the memory engine of tier default. Under auto
 # tuning the engine is the arena a machine's RAM holds, not the size the
 # form shows: a hundred warehouses stand on a machine whose RAM holds
-# them, and the instances and the arena follow the machine's class.
+# them, and the instances and the arena follow the machine the launch gives.
 def test_picodata_data_fits_the_memory_engine():
-    st = t.stand(tpcc_picodata, inputs = {"warehouses": 100, "db_size": "l", "instances_per_machine": 0})
-    t.eq(st.db.size, "l")
+    st = t.stand(tpcc_picodata, inputs = {"warehouses": 100, "instances_per_machine": 0},
+                 machines = {"db": {"vcpu": 16, "ram_gb": 64}})
+    t.eq(st.db.vcpu, 16)
     # With no number given, an instance per vCPU of the machine, each a
     # service of its own.
     t.eq(getattr(st, "picodata_2").count, 1)
@@ -196,3 +197,5 @@ def test_cockroachs_tuning_is_its_flags_and_settings():
     t.eq("# cockroach start\n" in text, True)
     t.eq("--cache=" in text, True)
     t.eq("# cockroach_init: /etc/stroppy/settings.sql\n" in text, True)
+    # An empty file (no init_sql given) is no block.
+    t.eq(".sql\n\n" in text or text.endswith(".sql"), False)

@@ -4,7 +4,6 @@ import type { Schemas } from '@api/types'
 import { ErrorState } from '@app/ErrorState'
 import { SectionTitle } from '@app/PageHeader'
 import { KeyValueList } from '@components/KeyValueList'
-import { PackCPUWarnings } from '@components/PackCPUWarnings'
 import { css } from '@emotion/css'
 import type { GrafanaTheme2 } from '@grafana/data'
 import {
@@ -18,6 +17,7 @@ import {
   useStyles2,
 } from '@grafana/ui'
 import { formatDuration } from '@helpers/format'
+import { machineShape } from '@helpers/machine'
 import { quotaAmount, quotaTitle, quotaValue } from '@helpers/quotas'
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
@@ -110,18 +110,20 @@ export function PresetCheck({
               label: role.key,
               value:
                 role.created === role.count
-                  ? t('presets.check.created', { count: role.count, size: role.size })
+                  ? t('presets.check.created', {
+                      count: role.count,
+                      machine: machineShape(t, role),
+                    })
                   : role.created === 0
                     ? t('presets.check.borrowed', { count: role.count })
                     : t('presets.check.mixed', {
                         created: role.created,
                         borrowed: role.count - role.created,
-                        size: role.size,
+                        machine: machineShape(t, role),
                       }),
             })),
         ]}
       />
-      <PackCPUWarnings warnings={report.topology.warnings} />
       {report.quotas.quotas.length > 0 && (
         <details>
           <summary>

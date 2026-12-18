@@ -49,7 +49,7 @@ func TestPortConflicts(t *testing.T) {
 			src := strings.NewReplacer("ONE_ON", tc.one, "TWO_ON", tc.two, "TWO_PORTS", tc.ports, "TWO_SCRAPE", tc.scrape).Replace(portsSrc)
 			l, _ := loadedSrc(t, src)
 
-			_, err := Bind(l.Thread, l.Test, l.Inputs, profile, spec.DefaultLineup(), nil, spec.Binding{}, 100)
+			_, err := bindT(t, l.Thread, l.Test, l.Inputs, profile, nil, spec.Binding{}, 100)
 			if tc.conflict {
 				require.ErrorIs(t, err, ErrPortConflict)
 

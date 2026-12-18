@@ -35,7 +35,7 @@ _inputs = [
     input.bool("secure", default = False),
     # One --locality per node, most inclusive tier first (region=eu,zone=a).
     input.list("locality", item = input.string("tiers", pattern = _locality, max_len = 256), max_items = 15, optional = True),
-] + machines.inputs(["db", "proxy"], disks = ["db"])
+]
 
 _rules = [rule("!('locality' in root) || root.locality == null || size(root.locality) == 0 || size(root.locality) == root.nodes",
                "locality_per_node"),
@@ -127,8 +127,8 @@ def _stand(i, env, workload):
     replicas = i.nodes if i.nodes < 3 else 3
     # Round up after spreading the replicated copies across all nodes.
     data_gb = -(-(workload.data_gb * replicas) // i.nodes)
-    db = role("db", count = i.nodes, size = machines.size(i, "db", "s"), mem = "highcpu",
-              disks = [disk("data", gb = machines.disk_gb(i, "db"), need = data_gb, cls = "ssd", mount = "/data")])
+    db = role("db", count = i.nodes,
+              disks = [disk("data", need = data_gb, cls = "ssd", mount = "/data")])
     nodes = service(
         "cockroach",
         on = db,
@@ -159,7 +159,7 @@ def _stand(i, env, workload):
     if i.nodes > 1:
         out.append(link(db, nodes))
     if i.haproxy:
-        proxy = role("proxy", count = i.haproxy, size = machines.size(i, "proxy", "xs"), mem = "highcpu")
+        proxy = role("proxy", count = i.haproxy)
         haproxy = service(
             "haproxy",
             on = proxy,

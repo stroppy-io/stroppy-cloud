@@ -100,7 +100,6 @@
       "disks": [
         {
           "cls": "ssd",
-          "gb": 3,
           "key": "data",
           "mount": "/data",
           "need": 3
@@ -114,16 +113,13 @@
           "ip": "10.0.0.1",
           "name": "db-1"
         }
-      ],
-      "mem": "standard",
-      "size": "m"
+      ]
     },
     {
       "count": 2,
       "disks": [
         {
           "cls": "ssd",
-          "gb": 3,
           "key": "data",
           "mount": "/data",
           "need": 3
@@ -141,9 +137,7 @@
           "ip": "10.0.0.3",
           "name": "db_replica-2"
         }
-      ],
-      "mem": "standard",
-      "size": "m"
+      ]
     },
     {
       "count": 1,
@@ -156,9 +150,7 @@
           "ip": "10.0.0.4",
           "name": "runner-1"
         }
-      ],
-      "mem": "highcpu",
-      "size": "m"
+      ]
     }
   ],
   "services": [

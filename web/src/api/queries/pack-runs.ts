@@ -8,6 +8,19 @@ export type PackRunSurface = Paths[PagePath]['post']['parameters']['path']['surf
 export type PackListSurface = Schemas['PackRenderSetRequest']['surface']
 
 export const packRunQueries = {
+  // What the stand of a launch's test asks it to give, on these inputs and
+  // with the machines it gives so far. Side-effect free, so a query.
+  // Keyed by the request's JSON text: forms rebuild the object every render.
+  roles: (slug: string, body: Schemas['PackRunInput']) =>
+    queryOptions({
+      queryKey: [...keys.t(slug), 'runs', 'packRoles', JSON.stringify(body)],
+      queryFn: ({ signal }) =>
+        unwrap(
+          api.POST('/api/v1/t/{slug}/runs:roles', { params: { path: { slug } }, body, signal })
+        ),
+      enabled: body.test !== '',
+      retry: false,
+    }),
   page: (
     slug: string,
     id: string,

@@ -1,0 +1,20 @@
+{
+  "pickTestFirst": "Pick a test first: its roles come from its stand.",
+  "noneOrdered": "Every role runs on your stands: no machine to order.",
+  "forAll": "One machine for every role",
+  "vcpu": "vCPU",
+  "ram": "RAM, GB",
+  "platform": "Platform",
+  "platformDefault": "provider default",
+  "apply": "Apply",
+  "count_one": "{{count}} machine",
+  "count_other": "{{count}} machines",
+  "generator": "generates the load",
+  "required": "Give the vCPU and RAM of this role's machine",
+  "disk": "Disk {{disk}}, GB",
+  "diskNeed": "The workload takes {{gb}} GB; empty gives that",
+  "diskNoNeed": "The workload names no size: give one",
+  "title": "Machines",
+  "summary_one": "{{count}} role",
+  "summary_other": "{{count}} roles"
+}

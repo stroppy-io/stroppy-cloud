@@ -93,17 +93,16 @@ def _deploy(i, storage):
     svc = service(
         "garage", on = storage, image = IMAGE, ports = [PORT, _rpc_port, _admin_port],
         cmd = ["/garage", "-c", _config, "server"],
-        files = lambda m: {_config: config(m.ip, i.storage_disk_gb)},
+        files = lambda m: {_config: config(m.ip, int(m.disk("d1").gb))},
         mounts = dict([(path, key + "/garage") for path, key in drives()] + [(_meta, drives()[0][1] + "/garage-meta")]),
         ulimits = {"nofile": 1048576},
         scrape = ":%d/metrics" % _admin_port,
         restart = "always",
     )
     # Equal shares: every node has the same disks.
-    capacity = i.storage_disk_gb * len(drives()) * 1000000000
     form = job("garage_bootstrap", on = storage.first(), after = [svc], image = "python:3.13-alpine",
                files = {"/bootstrap.py": _bootstrap},
-               cmd = lambda m: bootstrap_cmd([p.ip for p in peers(svc, storage)], capacity))
+               cmd = lambda m: bootstrap_cmd([p.ip for p in peers(svc, storage)], int(m.disk("d1").gb) * len(drives()) * 1000000000))
     return s3.deployed(svc, [svc, form], ready = form)
 
 garage = s3.storage("Garage", VERSION, "'Garage " + VERSION + " · 3 copies'", _deploy,

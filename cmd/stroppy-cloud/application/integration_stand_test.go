@@ -151,7 +151,7 @@ tps = measure("tps", unit = "reqps", better = "higher", series = metric("sum(str
 latency = measure("latency", unit = "ms", better = "lower")
 report = file("report", kind = "json", schema = {"type": "object"})
 def stand(i, env):
-    return [role("runner", size = "s", generator = True)]
+    return [role("runner", generator = True)]
 def run(ctx, i, st):
     ctx.sleep(i.measurement, step = s_run)
     ctx.record({tps: 30 + i.warehouses, latency: 20 + i.warehouses})
@@ -186,7 +186,7 @@ x = test("x", inputs = [warehouses, measurement], stand = stand, steps = [s_run]
 		t.Fatalf("publish browser fixture: %+v", published)
 	}
 
-	seedMatrixWarning(t, e, slug, "dev", profiles.Data[0].ID, slug+"/x@0.1.0/x", "runner")
+	seedMatrixOnStand(t, e, slug, "dev", profiles.Data[0].ID, slug+"/x@0.1.0/x", "runner")
 
 	// The first run is the fixture; the next two give its rating more lines.
 	var receipt struct {
@@ -194,7 +194,7 @@ x = test("x", inputs = [warehouses, measurement], stand = stand, steps = [s_run]
 	}
 	for _, warehouses := range []int{3, 2, 7} {
 		e.want(e.req(http.MethodPost, base+"/runs", map[string]any{
-			"test": slug + "/x@v0/0.1.0/x", "provider_profile_id": profiles.Data[0].ID, "inputs": map[string]int{"warehouses": warehouses},
+			"test": slug + "/x@v0/0.1.0/x", "provider_profile_id": profiles.Data[0].ID, "bind": fixtureBind(), "inputs": map[string]int{"warehouses": warehouses},
 		}, "dev"), http.StatusCreated, &receipt)
 		finishRunWithin(t, e, base, "dev", receipt.ID, 30*time.Second)
 	}
@@ -373,7 +373,7 @@ func TestIntegrationStandPackageRunsKeepTheirStart(t *testing.T) {
 	e.want(e.req(http.MethodGet, "/api/v1/t/"+slug+"/providers", nil, "dev"), http.StatusOK, &profiles)
 	require.Len(t, profiles.Data, 1)
 	launchBody := map[string]any{
-		"test": slug + "/x@0.1.0/x", "provider_profile_id": profiles.Data[0].ID,
+		"test": slug + "/x@0.1.0/x", "provider_profile_id": profiles.Data[0].ID, "bind": fixtureBind(),
 		"inputs": map[string]any{"warehouses": 3, "measurement": "25m"},
 	}
 	var active runView

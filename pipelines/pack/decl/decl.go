@@ -121,7 +121,6 @@ func addTest(add adder) {
 	add(abi.ModTest, "input.choice", inputBuiltin("choice", choiceInput))
 	add(abi.ModTest, "input.duration", inputBuiltin("duration", durationInput))
 	add(abi.ModTest, "input.json", inputBuiltin("json", jsonInput))
-	add(abi.ModTest, "input.size", inputBuiltin("size", sizeInput))
 	add(abi.ModTest, "input.object", inputBuiltin("object", objectInput))
 	add(abi.ModTest, "input.list", inputBuiltin("list", listInput))
 	add(abi.ModTest, "input.map", inputBuiltin("map", mapInput))
@@ -265,15 +264,6 @@ func boolOf(value starlark.Value) (bool, bool) {
 	}
 
 	return false, false
-}
-
-// strOr reads a string or its literal default.
-func strOr(args map[string]starlark.Value, name, def string) string {
-	if s, ok := starlark.AsString(args[name]); ok {
-		return s
-	}
-
-	return def
 }
 
 func mustInt(args map[string]starlark.Value, name string) int {

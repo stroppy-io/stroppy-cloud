@@ -45,8 +45,8 @@ tps   = measure("tps", unit = "reqps", better = "higher",
 broken = failure("broken", params = ["check"])
 
 def stand(i, env):
-    db = role("db", size = "m")
-    runner = role("runner", size = "s", generator = True)
+    db = role("db")
+    runner = role("runner", generator = True)
     return [db, runner, service("svc", on = db, image = "image:tag", ports = [8080]), link(runner, db)]
 
 def run(ctx, i, st):
@@ -362,23 +362,28 @@ parameter's words into `std@v0/locales`.
 `input.json` preserves JSON objects and arrays as Starlark dictionaries and
 lists; the package checks the domain shape itself, so a typed shape is an
 `input.object` or `input.list` instead.
-`env.cpu(size, mem)` and `env.ram_gb(size, mem)` read the run's pinned
-lineup, the same lineup used for the physical machine: a package sizes a
-tuning, or refuses a workload, on the machine's memory before anything is
-bound. Reference evaluation uses the default lineup.
+A package names no machine. The launch gives every role its machine
+(see «Machines»); `env.machine(role)` reads it in `stand(i, env)` as
+`role_machine{vcpu, ram_gb}` (None where it is unknown: publication checks,
+or a brought machine without facts), and `st.<role>.vcpu`/`.ram_gb` read the
+least machine of a bound role. A package shapes its stand or tuning on
+them (Picodata: an instance per vCPU, the arena by RAM) or refuses a
+workload the machine cannot hold (`machines.check_buffer`); it never asks
+for a class.
 `role(zone_spread = 3)` distributes created YC VMs across three distinct
 profile zones in machine order. Admission counts the same placement when
 allocating subnets; deployment callbacks read the allocated `machine.zone`.
 
 A role's disk is sized by the launch or by what the workload takes:
-`disk("data", gb = machines.disk_gb(i, "db"), need = workload.data_gb)` —
-`gb` is the launch's `<role>_disk_gb` or None, `need` a number or a function
-of the inputs. The need is the size when the launch gives none, and the
-least size the disk may have: a smaller one refuses the launch when the
-stand is bound, by the platform's own refusal `disk_below_need`
-(`need_gb`, `have_gb`), on the launch's `<role>_disk_gb`. The console
-words it in both languages; a package asserts it with
-`t.refused(test, st, "disk_below_need")`. A refusal the platform raised
+`disk("data", need = workload.data_gb)` — `need` is a number or a function
+of the inputs (my scale factor is 10000, so the disk needs 10000 GB). The
+need is the size when the launch gives none, and the least size the disk
+may have: a smaller one refuses the launch when the stand is bound, by the
+platform's own refusal `disk_below_need` (`role`, `disk`, `need_gb`,
+`have_gb`), on the launch's `machines.<role>.disks.<disk>`. A disk with no
+need takes only the launch's size, and a launch that gives none is refused
+(`pack_disk_not_sized`). The console words it in both languages; a package
+asserts it with `t.refused(test, st, "disk_below_need")`. A refusal the platform raised
 carries `platform` (the contract's `PackPlatformRefusal`); a package's own
 carries none and is worded by its texts.
 
@@ -784,23 +789,26 @@ then as fast as a large one's on the same class, and engines are compared on
 the machine rather than on how much they load. An installation maps a class
 to another disk type with `infra.packs.run.machines.disk_classes`.
 
-A stand's machines are ordered by **nominal class** and **memory profile**
-(design §10): `role(size = "xl", mem = "standard")`. The ladder is core
-configuration, `infra.packs.run.lineup`: a class's vCPU and index, a
-memory profile's GB per vCPU. Its classes (`xs`, `s`, `m`, `l`, `xl`,
-`xxl`, `3xl`) and profiles (`highcpu`, `standard`, `highmem`) are the
-language's vocabulary (`pipelines/pack/abi`); the server refuses to start
-on a lineup that names anything else or leaves one out. With nothing
-configured the ladder is the design's: a class doubles at every step (2
-to 128 vCPU), its index is 100 per vCPU; the profiles are 2, 4 and 8 GB
-per vCPU. The provider maps the profiles to a machine family — Yandex has one
-general-purpose family for all of them, `standard-v3`
-(`pipelines/pack/provider/yandex`): the cloud has no `highcpu-v3` or
-`highmem-v3` id and refuses them — and the run orders the class's cores and
-the profile's RAM on it. The binding
-(`pipelines/pack/bind`) turns a role into machines with the run's
-`lineup`; the run input carries it, so the editor's topology and the
-interpreter agree.
+**Machines.** A package never chooses a machine: the same test runs on any
+hardware the launch gives it. The launch binding (`bind.machines`, contract
+`PackMachineOrder`) orders a machine for **every** role it does not place on
+a stand: `{vcpu, ram_gb, platform?, disks?}` — the provider's family
+(Yandex `standard-v3`, `highfreq-v3`; empty is the provider's default,
+`host.Provider.Platform`) and the size of each disk by key. There is no
+default: a role without one is refused (`pack_machine_not_given`), one with
+no vCPU or RAM too (`pack_machine_invalid`), and a role given both a
+machine and a stand (`pack_machine_and_stand`). A role on a stand runs on
+the stand's machines, each what its facts say. `POST /runs:roles` answers
+what a launch has to give on its inputs — the roles with their count,
+generator mark and disks with their need (`bind.Declare`); the console's
+machine editor is built on it. A matrix axis `{machine: true, values: [...]}`
+gives every role a preset orders each machine in turn, keeping the
+preset's disk sizes.
+
+The class ladder (`infra.packs.run.lineup`: a class's vCPU and index; the
+design's default doubles from 2 to 128 vCPU, 100 index per vCPU) orders
+nothing: calibration names a measured machine by the nearest step
+(`hw_class`), the rating label.
 
 **Calibration** (design §10.2, `infra.packs.run.calibration`): on every
 machine, after provisioning and before the services, beside the image
@@ -1136,8 +1144,10 @@ each script; the package's own tests cover the stand, the login and the
 Five packages compare S3-compatible storages under TPC-DS on Iceberg.
 
 - `stroppy/s3` is the shape every storage shares: four `storage` nodes
-  (`l` standard, 16 vCPU and 64 GiB), each with four `nonreplicated` disks
-  `/data1`..`/data4` (`storage_disk_gb`, steps of 93 GB), a bucket
+  (the machine the launch orders; the campaign uses 16 vCPU and 64 GB), each
+  with four `nonreplicated` disks `/data1`..`/data4` (at least one 93 GB
+  step; the launch sizes them, and Garage, Ceph and S3R read the size from
+  `m.disk("dN").gb`), a bucket
   `warehouse` and fixed stand credentials. Clients never call one node: the
   stand puts an HAProxy on `127.0.0.1:9000` of every client machine over all
   four nodes. A storage package gives `deploy`, a health path and how it
@@ -1186,8 +1196,8 @@ Five packages compare S3-compatible storages under TPC-DS on Iceberg.
   UID 999 and needs `seccomp=unconfined` for `io_uring_setup`; the disk
   directories are handed to it with `host.dir`. Balancers check
   `/-/ready` on the S3 port.
-- `stroppy/lakehouse` is the query side on three `engine` nodes (`l`
-  highmem): Lakekeeper with its Postgres on the first node and Trino 484 on
+- `stroppy/lakehouse` is the query side on three `engine` nodes (the
+  campaign orders 16 vCPU and 128 GB): Lakekeeper with its Postgres on the first node and Trino 484 on
   all three, the coordinator working too. stroppy passes its warehouse both
   as the catalog warehouse and as the data location and accepts only
   `s3://bucket/prefix`, so the Lakekeeper warehouse is named
@@ -1228,7 +1238,8 @@ machine owns no platform data volume, and the platform refuses the mount
 there — the package does not bypass that.
 
 - **Instances per machine**: the launch's `instances_per_machine`, or under
-  auto tuning the CPUs of the machine class (`env.cpu("s")`); the old form's
+  auto tuning the vCPUs of the machine the launch gives (`env.machine("db")`;
+  unknown, one instance); the old form's
   `tiers` rule still holds — a tier's instances divide into replica sets of
   its `replication_factor`, which needs as many machines as instances per
   machine give.
@@ -1253,7 +1264,7 @@ there — the package does not bypass that.
   a 10 % headroom.
 - The engine's `can_start` refuses the launch before anything is bound, in
   words: `motion_rows_too_many` when a machine's memory
-  (`env.ram_gb("s")`) cannot hold TPC-H's rows on the move for the
+  (`env.machine("db").ram_gb`) cannot hold TPC-H's rows on the move for the
   concurrent queries (the old compiler's `picodata_scale_exceeds_memory`),
   `tier_needs_machines` when a tier's replication factor exceeds the
   machines its instances fill, and `memtx_too_small` when the workload's
@@ -1301,7 +1312,7 @@ where the tenant's runs find the stand.
 **Binding** (`bind` in the run input, §9): `db: {stand: perf-lab,
 machines: [pg-1]}` or `select: {tier: db}` — the first `count` machines
 whose labels match; one stand machine may serve several roles; a bound
-machine below its role's nominal class is a warning, the run goes on.
+machine is what its facts say, and the stand reads them.
 The server reads the stand's machines from Graphene into the run's input
 (`stands`); the interpreter **attaches** to their agents instead of
 declaring machines, and the run's `st` carries the stand's addresses.

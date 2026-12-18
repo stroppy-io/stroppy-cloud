@@ -7,6 +7,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/bind"
+	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/bind/bindtest"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/host"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/provider"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/resolve"
@@ -46,7 +47,10 @@ func TestStandsClaimEveryPortOnce(t *testing.T) {
 					Load(t.Context(), resolved.Closure, pkg, test.Key, required[filepath.ToSlash(dir)])
 				require.NoError(t, err)
 
-				_, err = bind.Bind(loaded.Thread, loaded.Test, loaded.Inputs, profile, spec.DefaultLineup(), nil, spec.Binding{}, len(report.Tests)+1000)
+				binding, err := bindtest.Every(loaded.Thread, loaded.Test, loaded.Inputs, profile.Provider, spec.Binding{}, bindtest.Reference())
+				require.NoError(t, err)
+
+				_, err = bind.Bind(loaded.Thread, loaded.Test, loaded.Inputs, profile, nil, binding, len(report.Tests)+1000)
 				loaded.Stop()
 				require.NotErrorIs(t, err, bind.ErrPortConflict, test.Key)
 			}

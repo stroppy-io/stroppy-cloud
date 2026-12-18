@@ -33,7 +33,7 @@ x = test("x", inputs = [warehouses], stand = stand, steps = [s_run], measures = 
 // The stand of one service mounting its role's disk.
 const leafStand = `
 def stand(i, env):
-    db = role("db", count = 1, size = "m", disks = [disk("data", gb = 10, mount = "/data")])
+    db = role("db", count = 1, disks = [disk("data", need = 10, mount = "/data")])
     svc = service("svc", on = db.first(), image = "ghcr.io/stroppy-io/svc:1", ready = ["ok"],
                   mounts = {"/var/lib/svc": "data/svc"}, restart = "always", ulimits = {"nofile": 1048576})
     return [db, svc, link(db, svc)]
@@ -42,7 +42,7 @@ def stand(i, env):
 // The stand of two services whose mounts nest.
 const overlapStand = `
 def stand(i, env):
-    db = role("db", count = 1, size = "m", disks = [disk("data", gb = 10, mount = "/data")])
+    db = role("db", count = 1, disks = [disk("data", need = 10, mount = "/data")])
     whole = service("whole", on = db.first(), image = "ghcr.io/stroppy-io/svc:1", ready = ["ok"], mounts = {"/var/lib/whole": "data"})
     part = service("part", on = db.first(), image = "ghcr.io/stroppy-io/svc:1", ready = ["ok"], mounts = {"/var/lib/part": "data/pg"})
     return [db, whole, part]

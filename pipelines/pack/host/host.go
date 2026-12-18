@@ -107,9 +107,9 @@ func (c Closure) Put(mod version.Module, v version.Version, files map[string]Fil
 type Provider struct {
 	Module *abi.Module
 	Impls  builtins.Impls
-	// Platform is the provider's machine family for a memory profile of the
-	// ladder (design §10.1): what a nominal class is ordered as.
-	Platform func(mem string) (string, error)
+	// Platform is the machine family a created machine is ordered as when
+	// the launch names none.
+	Platform string
 }
 
 // Host evaluates packages from one closure with one ABI.

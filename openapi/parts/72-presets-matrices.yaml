@@ -384,9 +384,11 @@ components:
         rating_tenant: { type: boolean, description: 'Include cells in the tenant rating. Omit to use the tenant default. Does not publish cells globally.' }
     PackMatrixAxis:
       type: object
-      required: [input, values]
+      description: 'An axis over one input of the presets (input), or over the machine of every role the presets order (machine: true; each value a PackMachineOrder without disks, the disks of the preset stay).'
+      required: [values]
       properties:
         input: { type: string, pattern: '^[a-z][a-z0-9_]*$' }
+        machine: { type: boolean }
         values: { type: array, minItems: 1, maxItems: 200, items: {} }
     PackMatrix:
       allOf:
@@ -410,10 +412,10 @@ components:
         index: { type: integer, minimum: 0 }
         preset_id: { type: string, format: uuid }
         inputs: { type: object, additionalProperties: true }
+        machine: { $ref: '#/components/schemas/PackMachineOrder', description: "The machine axis's value: the machine of every role the preset orders." }
         test: { type: string }
         closure_sha256: { type: string }
         expected_ms: { type: integer, format: int64, minimum: 1, description: Planned step time in a successful preview, when the test declares it. }
-        warnings: { type: array, items: { $ref: '#/components/schemas/PackCPUShortfall' } }
         run_id: { type: string, format: uuid }
         refusal: { type: string, description: Machine-readable reason the cell cannot start. }
         refusals:

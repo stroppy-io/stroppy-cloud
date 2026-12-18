@@ -89,7 +89,7 @@ func TestIntegrationSharePackRun(t *testing.T) {
 		ID string `json:"id"`
 	}{&first, &second} {
 		e.want(e.req(http.MethodPost, base+"/runs", map[string]any{
-			"test": slug + "/x@v0/0.1.0/x", "inputs": map[string]int{"warehouses": 5 + i}, "provider_profile_id": profileID,
+			"test": slug + "/x@v0/0.1.0/x", "inputs": map[string]int{"warehouses": 5 + i}, "provider_profile_id": profileID, "bind": fixtureBind(),
 		}, tok), http.StatusCreated, receipt)
 		require.Equal(t, "completed", finishRunWithin(t, e, base, tok, receipt.ID, 60*time.Second).Status)
 	}
@@ -249,7 +249,7 @@ func TestIntegrationAdminRunCells(t *testing.T) {
 		ID string `json:"id"`
 	}
 	e.want(e.req(http.MethodPost, base+"/runs", map[string]any{
-		"test": slug + "/x@v0/0.1.0/x", "inputs": map[string]int{"warehouses": 4}, "provider_profile_id": profileID,
+		"test": slug + "/x@v0/0.1.0/x", "inputs": map[string]int{"warehouses": 4}, "provider_profile_id": profileID, "bind": fixtureBind(),
 	}, tok), http.StatusCreated, &run)
 	require.Equal(t, "completed", finishRunWithin(t, e, base, tok, run.ID, 60*time.Second).Status)
 

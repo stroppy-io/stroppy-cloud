@@ -8,7 +8,7 @@ _step = step("run", expected = seconds(1))
 _measure = measure("m", unit = "ms", better = "lower")
 
 def _stand(i, env):
-    runner = role("runner", size = "xs", generator = True)
+    runner = role("runner", generator = True)
     return [runner] + s3.stand(garage, i, [runner]).items
 
 def _run(ctx, i, st):
@@ -28,7 +28,7 @@ def test_the_key_has_garage_form():
     t.eq(len(ACCESS_KEY), 26)
 
 def test_the_bootstrap_forms_the_cluster_before_the_bucket():
-    st = t.stand(_fixture, inputs = {"storage_disk_gb": 93})
+    st = t.stand(_fixture)
     t.eq(st.garage.count, 4)
     t.eq(st.garage_bootstrap.count, 1)
     t.eq(st.create_bucket.count, 1)

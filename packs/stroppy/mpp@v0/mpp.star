@@ -42,13 +42,6 @@ def _instances(i, smallest):
 def _smallest(machines):
     return sorted(machines, key = lambda m: (m.hardware.ram_gb, m.hardware.cpu))[0]
 
-def _size(i):
-    if i.segments_per_host > 32:
-        return "3xl"
-    if i.segments_per_host > 16:
-        return "xxl"
-    return "xl"
-
 def _vmem(m, instances):
     ram = int(m.hardware.ram_gb * 1024)
     reserve = 3072 if ram > 32 * 1024 else 2048
@@ -162,11 +155,11 @@ def _exporter_cmd(legacy):
 
 def _stand(i, workload, release):
     budget = workload.data_gb
-    coordinator = role("coordinator", size = machines.size(i, "coordinator", "m"), disks = [
-        disk("data", gb = machines.disk_gb(i, "coordinator"), need = _max(1, (budget + 49) // 50), cls = "ssd", mount = "/data"),
+    coordinator = role("coordinator", disks = [
+        disk("data", need = _max(1, (budget + 49) // 50), cls = "ssd", mount = "/data"),
     ])
-    db = role("db", count = i.segment_hosts, size = machines.size(i, "db", _size(i)), disks = [
-        disk("data", gb = machines.disk_gb(i, "db"), need = _max(1, (budget + i.segment_hosts - 1) // i.segment_hosts), cls = "ssd", mount = "/data"),
+    db = role("db", count = i.segment_hosts, disks = [
+        disk("data", need = _max(1, (budget + i.segment_hosts - 1) // i.segment_hosts), cls = "ssd", mount = "/data"),
     ])
     image = _registry + release.tag
     limits = {"nofile": 1048576} if i.tuning == "auto" else {}
@@ -216,8 +209,7 @@ def mpp_engine(name, releases, default):
     version = input.choice("version", list(releases), default = default)
     return struct(
         metrics = pg_metrics,
-        inputs = [version, segment_hosts, segments_per_host, optimizer, tuning] +
-                 machines.inputs(["coordinator", "db"], disks = ["coordinator", "db"]),
+        inputs = [version, segment_hosts, segments_per_host, optimizer, tuning],
         scripts = _scripts,
         driver = "pg",
         # The run table's name of the cluster: a CEL expression over the run's inputs.

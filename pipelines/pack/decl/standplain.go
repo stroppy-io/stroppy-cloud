@@ -36,7 +36,7 @@ func rolesPlain(stand *abi.Stand, machines func(role string) []starlark.Value) [
 
 	for _, role := range stand.Roles {
 		out = append(out, map[string]any{
-			argKey: role.Key, "count": Plain(role.Count), "size": role.Size, "mem": role.Mem,
+			argKey: role.Key, "count": Plain(role.Count),
 			"generator": role.Load, "labels": role.Labels, "disks": disksJSON(role.Disks),
 			"machines": MachinesJSON(machines(role.Key)),
 		})
@@ -139,7 +139,7 @@ func resourcesPlain(resources []*abi.Resource) []any {
 func disksJSON(disks []*abi.DiskDecl) []any {
 	out := make([]any, 0, len(disks))
 	for _, disk := range disks {
-		row := map[string]any{argKey: disk.Key, "gb": Plain(disk.GB), "cls": disk.Cls, fieldMount: disk.Mount}
+		row := map[string]any{argKey: disk.Key, "cls": disk.Cls, fieldMount: disk.Mount}
 		if !builtins.IsNone(disk.Need) {
 			row["need"] = Plain(disk.Need)
 		}

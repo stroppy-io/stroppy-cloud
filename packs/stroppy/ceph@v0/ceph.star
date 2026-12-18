@@ -129,7 +129,7 @@ def _deploy(i, storage):
         "ceph", on = storage, image = IMAGE, ports = [PORT, 3300, 6789],
         entrypoint = ["/bin/bash"], cmd = ["/node.sh"],
         files = {"/node.sh": _node_sh},
-        env = lambda m: node_env(m.ip, [p.ip for p in peers(svc, storage)], i.storage_disk_gb),
+        env = lambda m: node_env(m.ip, [p.ip for p in peers(svc, storage)], int(m.disk("d1").gb)),
         mounts = {path: key + "/ceph" for path, key in drives()},
         ready = ["bash", "-c", "test -f /tmp/ready && curl -fsS -o /dev/null http://127.0.0.1:%d/" % PORT],
         ulimits = {"nofile": 1048576},

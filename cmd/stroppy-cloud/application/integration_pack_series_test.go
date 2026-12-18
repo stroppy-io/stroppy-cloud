@@ -106,9 +106,9 @@ func pushHistogram(t *testing.T, base string, txs []string, count int) {
 	lines := []string{}
 	for _, tx := range txs {
 		lines = append(lines,
-			fmt.Sprintf(`stroppy_latency_ms_bucket{le="1",tx="%s"} 0`, tx),
-			fmt.Sprintf(`stroppy_latency_ms_bucket{le="10",tx="%s"} %d`, tx, count),
-			fmt.Sprintf(`stroppy_latency_ms_bucket{le="+Inf",tx="%s"} %d`, tx, count),
+			fmt.Sprintf(`stroppy_tx_total_duration_bucket{le="1",tx_name="%s"} 0`, tx),
+			fmt.Sprintf(`stroppy_tx_total_duration_bucket{le="10",tx_name="%s"} %d`, tx, count),
+			fmt.Sprintf(`stroppy_tx_total_duration_bucket{le="+Inf",tx_name="%s"} %d`, tx, count),
 		)
 	}
 

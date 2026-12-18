@@ -443,7 +443,7 @@ func (h *Host) standOf(thread *starlark.Thread, test *abi.Test, inputs starlark.
 		return nil
 	}
 
-	env, err := decl.Env(referenceProvider, referenceProfile, referenceRegion, "", nil)
+	env, err := decl.Env(referenceProvider, referenceProfile, referenceRegion, "", nil, nil)
 	if err != nil {
 		res.fail(err)
 

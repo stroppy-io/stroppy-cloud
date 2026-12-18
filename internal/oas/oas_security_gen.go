@@ -197,6 +197,7 @@ var operationRolesBearerAuth = map[string][]string{
 	RevokeShareOperation:             []string{},
 	RevokeTenantTokenOperation:       []string{},
 	RotateWebhookSecretOperation:     []string{},
+	RunRolesOperation:                []string{},
 	RunScheduleNowOperation:          []string{},
 	ShareComparisonOperation:         []string{},
 	ShareMatrixRunOperation:          []string{},

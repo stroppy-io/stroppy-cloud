@@ -57,9 +57,13 @@ describe('keyed lists of the binding editor', () => {
 
 describe('a binding', () => {
   it('carries only the parts that are set', () => {
-    expect(bindingOf({}, {})).toEqual({})
+    expect(bindingOf({})).toEqual({})
     expect(
-      bindingOf({ db: { stand: 'lab', machines: ['pg-1'] } }, { s3: { endpoint: 'https://s3' } })
+      bindingOf({
+        machines: {},
+        stands: { db: { stand: 'lab', machines: ['pg-1'] } },
+        external: { s3: { endpoint: 'https://s3' } },
+      })
     ).toEqual({
       stands: { db: { stand: 'lab', machines: ['pg-1'] } },
       external: { s3: { endpoint: 'https://s3' } },

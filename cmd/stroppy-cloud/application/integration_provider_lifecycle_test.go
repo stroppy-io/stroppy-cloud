@@ -34,7 +34,7 @@ func providerPackFixture(t *testing.T) (*e2e, tenant.Tenant, string, string) {
 func TestE2EProviderLifecycle(t *testing.T) {
 	e, tn, tok, id := providerPackFixture(t)
 	base := "/api/v1/t/" + tn.Slug
-	payload := map[string]any{"test": tn.Slug + "/x@0.1.0/x", "provider_profile_id": id}
+	payload := map[string]any{"test": tn.Slug + "/x@0.1.0/x", "provider_profile_id": id, "bind": fixtureBind()}
 	path := base + "/providers/" + id
 	read := func() provider.Profile {
 		p, err := e.app.services.Providers.ByID(e.ctx, tn.ID, mustUUID(t, id))
@@ -114,7 +114,7 @@ func TestE2EProviderLifecycle(t *testing.T) {
 func TestE2ETenantProviderCleanup(t *testing.T) {
 	e, tn, tok, id := providerPackFixture(t)
 	base := "/api/v1/t/" + tn.Slug
-	payload := map[string]any{"test": tn.Slug + "/x@0.1.0/x", "provider_profile_id": id}
+	payload := map[string]any{"test": tn.Slug + "/x@0.1.0/x", "provider_profile_id": id, "bind": fixtureBind()}
 	p, err := e.app.services.Providers.ByID(e.ctx, tn.ID, mustUUID(t, id))
 	require.NoError(t, err)
 	tenantPath := "/api/v1/tenants/" + tn.Slug

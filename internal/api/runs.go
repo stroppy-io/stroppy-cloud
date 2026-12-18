@@ -19,6 +19,7 @@ import (
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/run"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/share"
 	"github.com/stroppy-io/stroppy-cloud/internal/oas"
+	"github.com/stroppy-io/stroppy-cloud/pipelines/spec"
 )
 
 // --- wire mapping -----------------------------------------------------------
@@ -577,6 +578,79 @@ func (h *Handler) GetRunOverview(ctx context.Context, params oas.GetRunOverviewP
 	return overviewOf(r, h.live(r.ID)), nil
 }
 
+// machineSpecs is what a machine of a run is: the vCPU, RAM and platform
+// its agent measured (the launch's order until the result is in), its CPU
+// model and the class calibration measured.
+type machineSpecs struct {
+	vcpu            int
+	ramGB           float64
+	platform, model string
+	class           string
+}
+
+func (m machineSpecs) fill(item *oas.RunOverviewMachinesItem) {
+	if m.vcpu > 0 {
+		item.Vcpu.SetTo(m.vcpu)
+		item.RAMGB.SetTo(m.ramGB)
+	}
+
+	if m.platform != "" {
+		item.Platform.SetTo(m.platform)
+	}
+
+	if m.model != "" {
+		item.CPUModel.SetTo(m.model)
+	}
+
+	if m.class != "" {
+		item.HwClass.SetTo(m.class)
+	}
+}
+
+// machineHardware is every machine's specs by name: what the launch ordered,
+// then what the result measured over it. A brought machine without facts
+// has none. A result that does not decode leaves the order.
+func machineHardware(source *run.Run) map[string]machineSpecs {
+	out := map[string]machineSpecs{}
+
+	if source.Snapshot.Pack != nil {
+		for i := range source.Snapshot.Pack.Machines {
+			machine := &source.Snapshot.Pack.Machines[i]
+			out[machine.Name] = machineSpecs{
+				vcpu: machine.CPU, ramGB: float64(machine.MemoryGB), platform: machine.InstanceType,
+			}
+		}
+	}
+
+	var result spec.PackResult
+	if len(source.Result) == 0 || json.Unmarshal(source.Result, &result) != nil {
+		return out
+	}
+
+	for _, report := range result.Machines {
+		specs := out[report.Name]
+		if report.VCPU > 0 {
+			specs.vcpu, specs.ramGB = report.VCPU, report.RAMGB
+		}
+
+		if report.Platform != "" {
+			specs.platform = report.Platform
+		}
+
+		if report.Facts != nil {
+			specs.model = report.Facts.Model
+		}
+
+		if report.Calib != nil {
+			specs.class = report.Calib.EffectiveClass
+		}
+
+		out[report.Name] = specs
+	}
+
+	return out
+}
+
 func overviewMachine(name, role string, state run.MachineState) oas.RunOverviewMachinesItem {
 	item := oas.RunOverviewMachinesItem{
 		Name: name, Role: role, Status: oas.RunOverviewMachinesItemStatus(orDefault(state.Status, "pending")),
@@ -605,7 +679,9 @@ func overviewMachine(name, role string, state run.MachineState) oas.RunOverviewM
 
 // Package topology comes from projected machine and container events, not the legacy run spec.
 func addPackTopology(out *oas.RunOverview, source *run.Run) {
+	hardware := machineHardware(source)
 	machines := source.State.Machines
+
 	for _, name := range slices.Sorted(maps.Keys(machines)) {
 		state := machines[name]
 		if source.Status.Terminal() && !source.StandKept && state.Presence == "online" {
@@ -613,7 +689,9 @@ func addPackTopology(out *oas.RunOverview, source *run.Run) {
 			state.Presence = "stale"
 		}
 
-		out.Machines = append(out.Machines, overviewMachine(name, state.Role, state))
+		item := overviewMachine(name, state.Role, state)
+		hardware[name].fill(&item)
+		out.Machines = append(out.Machines, item)
 	}
 
 	containers := source.State.Containers

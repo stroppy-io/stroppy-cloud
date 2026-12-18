@@ -17,8 +17,8 @@ import (
 // exporter nobody declared a link to.
 const netStand = `
 def stand(i, env):
-    db = role("db", count = 1, size = "m")
-    runner = role("runner", count = 1, size = "m")
+    db = role("db", count = 1)
+    runner = role("runner", count = 1)
     svc = service("svc", on = db.first(), image = "ghcr.io/stroppy-io/svc:1", ready = ["ok"], ports = [5432, 8008])
     exporter = service("exporter", on = db.first(), image = "ghcr.io/stroppy-io/svc:1", ready = ["ok"], ports = [9187])
     return [db, runner, svc, exporter, link(runner, svc)]

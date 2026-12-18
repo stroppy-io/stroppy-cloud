@@ -1155,7 +1155,7 @@ func constructorKinds() map[string]string {
 		"step": abi.TStep, "measure": abi.TMeasure, "alert": abi.TAlert, "file": abi.TFile, "failure": abi.TFailure,
 		"refusal": abi.TRefusal, "rank": abi.TRank, "column": abi.TColumn, "var": abi.TVar,
 		"input.int": abi.TInput, "input.float": abi.TInput, "input.bool": abi.TInput, "input.string": abi.TInput,
-		"input.text": abi.TInput, "input.choice": abi.TInput, "input.duration": abi.TInput, "input.size": abi.TInput,
+		"input.text": abi.TInput, "input.choice": abi.TInput, "input.duration": abi.TInput,
 		"role": abi.TRole, "service": abi.TService, "job": abi.TJob,
 	}
 }

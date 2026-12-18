@@ -501,7 +501,7 @@ export function RunListPage({
           onChange: (v) => onSearchChange({ provider: v }),
         },
         value: (r) => r.summary?.provider_profile?.name,
-        render: (r) => providerView(r),
+        render: (r) => providerView(t, r),
       }),
       col.stack<Run>({
         id: 'author',

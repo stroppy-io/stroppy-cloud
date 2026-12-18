@@ -1116,6 +1116,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/t/{slug}/runs:roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** The roles a package test's stand asks a launch to give a machine, with their disks, on these inputs. */
+        post: operations["runRoles"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/t/{slug}/runs:facets": {
         parameters: {
             query?: never;
@@ -2678,7 +2695,7 @@ export interface components {
          * @description Why exactly a request failed (Problem.reason); its text and the params it reads are the client's.
          * @enum {string}
          */
-        ErrorReason: "a_pending_invite_for_this_email_exists" | "a_profile_with_this_name_exists" | "account_already_owns_a_tenant" | "after_is_not_an_event_id" | "already_the_owner" | "artifact_not_downloadable" | "artifact_not_found" | "artifact_unavailable" | "at_least_one_event" | "at_most_20_notification_emails" | "authentication_required" | "cancel_run_before_delete" | "cancel_unavailable" | "closure_not_found" | "closure_unavailable" | "comparison_request_is_required" | "cron_invalid" | "cron_never_fires" | "cursor_invalid" | "cursor_is_not_an_event_id" | "database_not_found" | "default_keep_is_not_a_duration" | "default_keep_range" | "delivery_id_is_not_a_uuid" | "delivery_not_found" | "display_name_longer_than_64" | "document_api_version" | "document_invalid" | "document_kind" | "duration_is_not_a_positive_duration" | "duration_max_is_not_a_duration" | "duration_min_is_not_a_duration" | "email_is_not_valid" | "end_must_be_after_start" | "example_not_found" | "examples_not_found" | "expires_at_is_in_the_past" | "export_format_unavailable" | "favorites_belong_to_users_not_tokens" | "grafana_is_not_connected" | "graphene_dropped_log_records" | "graphene_dropped_metric_records" | "graphene_telemetry_run_not_found" | "invalid_log_cursor_for_this_selection" | "invalid_log_direction" | "invalid_metric_step" | "invite_is_not_pending" | "invite_not_found" | "is_platform_admin_is_required" | "keep_is_not_a_duration" | "keep_must_not_be_negative" | "kind_must_be_yandex_or_aws" | "log_cursor_ambiguous" | "logs_store_is_not_connected" | "member_not_found" | "metadata_name_is_required" | "metric_agg_unknown" | "metric_fn_unknown" | "metric_label_unknown" | "metric_name_required" | "metric_expr_public" | "metric_not_found" | "metrics_snapshot_invalid" | "metrics_store_is_not_connected" | "metrics_unavailable" | "name_is_required" | "name_must_be_1_64_characters" | "notification_email_invalid" | "owner_cannot_be_removed" | "owner_role_by_transfer_only" | "pack_abi_unsupported" | "pack_already_published" | "pack_not_found" | "pack_not_resolvable" | "idempotency_key_required" | "pack_inputs_invalid" | "package_launch_refused" | "pack_needs_disposable_machines" | "pack_tls_needs_created_container" | "pack_too_many_machines" | "pack_stand_not_brought" | "pack_stand_binding_unnamed" | "pack_stand_binding_count" | "pack_stand_binding_machine" | "pack_stand_binding_labels" | "pack_binding_invalid" | "pack_start_refused" | "pack_external_secret_forbidden" | "query_aggregate_invalid" | "query_already_exists" | "query_dimension_invalid" | "query_limit" | "query_look_invalid" | "query_measure_required" | "query_name_invalid" | "query_not_found" | "query_test_invalid" | "query_value_invalid" | "query_window_invalid" | "spec_mismatch" | "pinned_closure_mismatch" | "run_file_not_found" | "matrix_axis_value_invalid" | "invalid_pack_surface" | "matrix_axis_invalid" | "preset_inputs_invalid" | "pack_run_not_found" | "matrix_too_many_cells" | "matrix_presets_invalid" | "matrix_run_not_found" | "pinned_test_not_found" | "invalid_pack_locale" | "pack_page_limit" | "pack_pages_not_connected" | "preset_release_not_found" | "pack_run_invalid" | "pack_scope_forbidden" | "pack_version_invalid" | "pack_yanked" | "pdf_export_is_not_available_yet" | "platform_admin_required" | "profile_is_not_verified" | "profile_not_found" | "profile_not_ready" | "profile_required" | "provider_busy" | "provider_cleanup_failed" | "provider_cleanup_pending" | "provider_is_being_deleted" | "provider_is_not_ready" | "provider_is_unavailable" | "provider_profile_unavailable" | "provider_profile_not_found" | "provider_quota_check_unavailable" | "provider_quota_exceeded" | "provider_secret_unavailable" | "pty_streams_are_not_connected_yet" | "public_rating_not_found" | "query_is_required" | "release_yanked" | "requires_role" | "requires_role_admin" | "retention_days_range" | "role_must_be_admin_member_or_viewer" | "role_must_be_member_or_viewer" | "run_already_finished" | "run_id_is_not_a_uuid" | "run_id_is_required" | "run_idempotency_conflict" | "run_ids_2_to_16_runs" | "run_not_found" | "run_submit_unavailable" | "schedule_fire_failed" | "schedule_not_found" | "schema_not_found" | "scope_must_be_overview_metrics_or_configs" | "segment_not_found" | "share_already_revoked" | "share_metrics_single_run_only" | "share_not_found" | "shell_input_failed" | "shell_input_invalid" | "shell_machine_unknown" | "shell_not_found" | "shell_open_failed" | "shell_session_ended" | "shell_size_invalid" | "shell_stand_gone" | "slug_format" | "slug_is_taken" | "spec_is_required" | "stand_graphene_refused" | "stand_leased" | "stand_lost_run" | "stand_name_invalid" | "stand_name_taken" | "stand_not_found" | "stand_op_invalid" | "stand_data_dir_invalid" | "stand_rename_refused" | "stand_unavailable" | "step_is_not_a_duration" | "sub_id_and_topic_are_required" | "subscription_exists_or_too_many" | "schedule_target_invalid" | "telemetry_requires_a_run_scope" | "telemetry_unavailable" | "tenant_creation_admin_only" | "tenant_creation_value" | "tenant_has_active_work" | "tenant_has_live_runs" | "tenant_is_being_deleted" | "tenant_is_suspended" | "tenant_namespace_unavailable" | "tenant_not_found" | "tenant_slug_taken" | "test_address" | "test_not_found" | "the_new_owner_already_owns_a_tenant" | "the_stand_is_not_kept" | "theme_unknown" | "this_share_does_not_include_metrics" | "timezone_unknown" | "token_expired" | "token_not_found" | "token_not_recognized" | "token_rejected" | "token_role_cannot_exceed_your_role" | "tokens_cannot_accept_invites" | "tokens_cannot_create_tenants" | "tokens_cannot_mint_tokens" | "topic_must_be_kind_id" | "ttl_is_not_a_positive_duration" | "unknown_share_kind" | "unsupported_document_body" | "url_not_absolute_http" | "user_already_owns_a_tenant" | "user_id_is_not_a_uuid" | "user_not_found" | "value_is_not_a_json_object" | "viewers_cannot_change_schedules" | "viewers_cannot_change_stands" | "viewers_cannot_launch_or_change_runs" | "viewers_cannot_save_queries" | "viewers_cannot_share" | "webhook_event_unknown" | "webhook_not_found" | "window_does_not_overlap_the_shared_run" | "workload_not_found";
+        ErrorReason: "a_pending_invite_for_this_email_exists" | "a_profile_with_this_name_exists" | "account_already_owns_a_tenant" | "after_is_not_an_event_id" | "already_the_owner" | "artifact_not_downloadable" | "artifact_not_found" | "artifact_unavailable" | "at_least_one_event" | "at_most_20_notification_emails" | "authentication_required" | "cancel_run_before_delete" | "cancel_unavailable" | "closure_not_found" | "closure_unavailable" | "comparison_request_is_required" | "cron_invalid" | "cron_never_fires" | "cursor_invalid" | "cursor_is_not_an_event_id" | "database_not_found" | "default_keep_is_not_a_duration" | "default_keep_range" | "delivery_id_is_not_a_uuid" | "delivery_not_found" | "display_name_longer_than_64" | "document_api_version" | "document_invalid" | "document_kind" | "duration_is_not_a_positive_duration" | "duration_max_is_not_a_duration" | "duration_min_is_not_a_duration" | "email_is_not_valid" | "end_must_be_after_start" | "example_not_found" | "examples_not_found" | "expires_at_is_in_the_past" | "export_format_unavailable" | "favorites_belong_to_users_not_tokens" | "grafana_is_not_connected" | "graphene_dropped_log_records" | "graphene_dropped_metric_records" | "graphene_telemetry_run_not_found" | "invalid_log_cursor_for_this_selection" | "invalid_log_direction" | "invalid_metric_step" | "invite_is_not_pending" | "invite_not_found" | "is_platform_admin_is_required" | "keep_is_not_a_duration" | "keep_must_not_be_negative" | "kind_must_be_yandex_or_aws" | "log_cursor_ambiguous" | "logs_store_is_not_connected" | "member_not_found" | "metadata_name_is_required" | "metric_agg_unknown" | "metric_fn_unknown" | "metric_label_unknown" | "metric_name_required" | "metric_expr_public" | "metric_not_found" | "metrics_snapshot_invalid" | "metrics_store_is_not_connected" | "metrics_unavailable" | "name_is_required" | "name_must_be_1_64_characters" | "notification_email_invalid" | "owner_cannot_be_removed" | "owner_role_by_transfer_only" | "pack_abi_unsupported" | "pack_already_published" | "pack_not_found" | "pack_not_resolvable" | "idempotency_key_required" | "pack_inputs_invalid" | "package_launch_refused" | "pack_needs_disposable_machines" | "pack_tls_needs_created_container" | "pack_too_many_machines" | "pack_stand_not_brought" | "pack_stand_binding_unnamed" | "pack_stand_binding_count" | "pack_stand_binding_machine" | "pack_stand_binding_labels" | "pack_machine_not_given" | "pack_machine_invalid" | "pack_machine_and_stand" | "pack_disk_not_sized" | "pack_binding_invalid" | "pack_start_refused" | "pack_external_secret_forbidden" | "query_aggregate_invalid" | "query_already_exists" | "query_dimension_invalid" | "query_limit" | "query_look_invalid" | "query_measure_required" | "query_name_invalid" | "query_not_found" | "query_test_invalid" | "query_value_invalid" | "query_window_invalid" | "spec_mismatch" | "pinned_closure_mismatch" | "run_file_not_found" | "matrix_axis_value_invalid" | "invalid_pack_surface" | "matrix_axis_invalid" | "preset_inputs_invalid" | "pack_run_not_found" | "matrix_too_many_cells" | "matrix_presets_invalid" | "matrix_run_not_found" | "pinned_test_not_found" | "invalid_pack_locale" | "pack_page_limit" | "pack_pages_not_connected" | "preset_release_not_found" | "pack_run_invalid" | "pack_scope_forbidden" | "pack_version_invalid" | "pack_yanked" | "pdf_export_is_not_available_yet" | "platform_admin_required" | "profile_is_not_verified" | "profile_not_found" | "profile_not_ready" | "profile_required" | "provider_busy" | "provider_cleanup_failed" | "provider_cleanup_pending" | "provider_is_being_deleted" | "provider_is_not_ready" | "provider_is_unavailable" | "provider_profile_unavailable" | "provider_profile_not_found" | "provider_quota_check_unavailable" | "provider_quota_exceeded" | "provider_secret_unavailable" | "pty_streams_are_not_connected_yet" | "public_rating_not_found" | "query_is_required" | "release_yanked" | "requires_role" | "requires_role_admin" | "retention_days_range" | "role_must_be_admin_member_or_viewer" | "role_must_be_member_or_viewer" | "run_already_finished" | "run_id_is_not_a_uuid" | "run_id_is_required" | "run_idempotency_conflict" | "run_ids_2_to_16_runs" | "run_not_found" | "run_submit_unavailable" | "schedule_fire_failed" | "schedule_not_found" | "schema_not_found" | "scope_must_be_overview_metrics_or_configs" | "segment_not_found" | "share_already_revoked" | "share_metrics_single_run_only" | "share_not_found" | "shell_input_failed" | "shell_input_invalid" | "shell_machine_unknown" | "shell_not_found" | "shell_open_failed" | "shell_session_ended" | "shell_size_invalid" | "shell_stand_gone" | "slug_format" | "slug_is_taken" | "spec_is_required" | "stand_graphene_refused" | "stand_leased" | "stand_lost_run" | "stand_name_invalid" | "stand_name_taken" | "stand_not_found" | "stand_op_invalid" | "stand_data_dir_invalid" | "stand_rename_refused" | "stand_unavailable" | "step_is_not_a_duration" | "sub_id_and_topic_are_required" | "subscription_exists_or_too_many" | "schedule_target_invalid" | "telemetry_requires_a_run_scope" | "telemetry_unavailable" | "tenant_creation_admin_only" | "tenant_creation_value" | "tenant_has_active_work" | "tenant_has_live_runs" | "tenant_is_being_deleted" | "tenant_is_suspended" | "tenant_namespace_unavailable" | "tenant_not_found" | "tenant_slug_taken" | "test_address" | "test_not_found" | "the_new_owner_already_owns_a_tenant" | "the_stand_is_not_kept" | "theme_unknown" | "this_share_does_not_include_metrics" | "timezone_unknown" | "token_expired" | "token_not_found" | "token_not_recognized" | "token_rejected" | "token_role_cannot_exceed_your_role" | "tokens_cannot_accept_invites" | "tokens_cannot_create_tenants" | "tokens_cannot_mint_tokens" | "topic_must_be_kind_id" | "ttl_is_not_a_positive_duration" | "unknown_share_kind" | "unsupported_document_body" | "url_not_absolute_http" | "user_already_owns_a_tenant" | "user_id_is_not_a_uuid" | "user_not_found" | "value_is_not_a_json_object" | "viewers_cannot_change_schedules" | "viewers_cannot_change_stands" | "viewers_cannot_launch_or_change_runs" | "viewers_cannot_save_queries" | "viewers_cannot_share" | "webhook_event_unknown" | "webhook_not_found" | "window_does_not_overlap_the_shared_run" | "workload_not_found";
         /**
          * @description An example of the gallery; the client names it in its language.
          * @enum {string}
@@ -3555,7 +3572,11 @@ export interface components {
             /** Format: uuid */
             provider_profile_id?: string;
         };
+        /** @description Every role of the test is either a machine the launch orders (machines) or a stand's machines (stands); a package names no machine. */
         PackRunBinding: {
+            machines?: {
+                [key: string]: components["schemas"]["PackMachineOrder"];
+            };
             stands?: {
                 [key: string]: {
                     stand: string;
@@ -3573,6 +3594,31 @@ export interface components {
                 };
             };
         };
+        PackRunRoles: {
+            roles: {
+                key: string;
+                count: number;
+                /** @description The role generates the load. */
+                generator: boolean;
+                disks: {
+                    key: string;
+                    /** @description What the workload takes; absent */
+                    need_gb?: number;
+                    class?: string;
+                }[];
+            }[];
+        };
+        /** @description The machine the launch orders for every machine of a role. */
+        PackMachineOrder: {
+            vcpu: number;
+            ram_gb: number;
+            /** @description The provider's machine family (Yandex: standard-v3, highfreq-v3); empty: the provider's default. */
+            platform?: string;
+            /** @description Size in GB of each of the role's data disks by key; a disk left out takes what the workload needs. */
+            disks?: {
+                [key: string]: number;
+            };
+        };
         PackRunPin: {
             /** @description The test address with its exact published version. */
             test: string;
@@ -3585,6 +3631,9 @@ export interface components {
                 [key: string]: string;
             };
             topology?: components["schemas"]["PackRunTopology"];
+            machines?: {
+                [key: string]: components["schemas"]["PackMachineOrder"];
+            };
             stands?: {
                 [key: string]: {
                     stand: string;
@@ -3617,8 +3666,11 @@ export interface components {
             roles: {
                 key: string;
                 count: number;
-                size: string;
                 created: number;
+                /** @description The machine the launch orders for the created machines. */
+                vcpu?: number;
+                ram_gb?: number;
+                platform?: string;
             }[];
             services: string[];
             resources: string[];
@@ -3626,14 +3678,6 @@ export interface components {
                 from: string;
                 to: string;
             }[];
-            warnings?: components["schemas"]["PackCPUShortfall"][];
-        };
-        /** @description A borrowed machine has fewer vCPUs than the nominal class of its role. */
-        PackCPUShortfall: {
-            role: string;
-            machine: string;
-            actual_vcpu: number;
-            nominal_vcpu: number;
         };
         /** @enum {string} */
         RunStatus: "pending" | "running" | "cancelling" | "completed" | "failed" | "cancelled";
@@ -3830,8 +3874,13 @@ export interface components {
                 agent_id?: string;
                 address?: string;
                 public_ip?: string;
-                /** @description The machine's class. */
-                size?: string;
+                /** @description What the machine has */
+                vcpu?: number;
+                ram_gb?: number;
+                platform?: string;
+                cpu_model?: string;
+                /** @description The class calibration measured. */
+                hw_class?: string;
                 provider_resource_id?: string;
                 /** Format: date-time */
                 last_heartbeat_at?: string | null;
@@ -4557,8 +4606,10 @@ export interface components {
             /** @description Include cells in the tenant rating. Omit to use the tenant default. Does not publish cells globally. */
             rating_tenant?: boolean;
         };
+        /** @description An axis over one input of the presets (input), or over the machine of every role the presets order (machine: true; each value a PackMachineOrder without disks, the disks of the preset stay). */
         PackMatrixAxis: {
-            input: string;
+            input?: string;
+            machine?: boolean;
             values: unknown[];
         };
         PackMatrix: components["schemas"]["MatrixWrite"] & {
@@ -4580,6 +4631,8 @@ export interface components {
             inputs: {
                 [key: string]: unknown;
             };
+            /** @description The machine axis's value: the machine of every role the preset orders. */
+            machine?: components["schemas"]["PackMachineOrder"];
             test?: string;
             closure_sha256?: string;
             /**
@@ -4587,7 +4640,6 @@ export interface components {
              * @description Planned step time in a successful preview
              */
             expected_ms?: number;
-            warnings?: components["schemas"]["PackCPUShortfall"][];
             /** Format: uuid */
             run_id?: string;
             /** @description Machine-readable reason the cell cannot start. */
@@ -7230,6 +7282,34 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PackRunValidation"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    runRoles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Tenant slug. */
+                slug: components["parameters"]["slug"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PackRunInput"];
+            };
+        };
+        responses: {
+            /** @description The roles in the stand's order; the stand reads the machines the binding gives so far. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackRunRoles"];
                 };
             };
             default: components["responses"]["Problem"];

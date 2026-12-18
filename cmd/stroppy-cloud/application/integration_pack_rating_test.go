@@ -114,7 +114,7 @@ func TestIntegrationPackRating(t *testing.T) {
 	profile := e.yandexProfile(tok, slug)
 	launch := func(test string, inputs map[string]any) string {
 		var receipt struct{ ID uuid.UUID }
-		e.want(e.req(http.MethodPost, base+"/runs", map[string]any{"test": test, "inputs": inputs, "provider_profile_id": profile}, tok),
+		e.want(e.req(http.MethodPost, base+"/runs", map[string]any{"test": test, "inputs": inputs, "provider_profile_id": profile, "bind": fixtureBind()}, tok),
 			http.StatusCreated, &receipt)
 		view := finishRunWithin(t, e, base, tok, receipt.ID.String(), 30*time.Second)
 		if inputs["boom"] == true {

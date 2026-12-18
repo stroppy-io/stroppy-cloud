@@ -56,7 +56,7 @@ func TestResourcesInAStand(t *testing.T) {
 	require.NoError(t, err)
 	defer loaded.Stop()
 
-	env, err := decl.Env("yandex", "default", "ru-central1", "", nil)
+	env, err := decl.Env("yandex", "default", "ru-central1", "", nil, nil)
 	require.NoError(t, err)
 	decls, err := starlark.Call(loaded.Thread, loaded.Test.Stand, starlark.Tuple{loaded.Inputs, env}, nil)
 	require.NoError(t, err)

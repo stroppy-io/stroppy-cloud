@@ -1,8 +1,8 @@
 // Package bind binds a test's stand to machines (design §8): every role to
-// as many machines as it counts on the inputs, each with the shape its
-// nominal class means, and the st record the code reads. The interpreter
-// creates what the binding does not give; a role bound to an existing
-// stand is refused until stands are leased (1.6).
+// as many machines as it counts on the inputs, and the st record the code
+// reads. A package names no machine: the launch gives every role either the
+// machine to create (vCPU, RAM, platform, disk sizes) or a stand's machines,
+// which are what their facts say.
 package bind
 
 import (
@@ -28,6 +28,8 @@ var (
 	ErrStandNotBound = errors.New("an existing stand")
 	// ErrTooManyMachines is a stand past the run's machine cap.
 	ErrTooManyMachines = errors.New("too many machines")
+	// ErrMachine is a role whose machine the launch did not give rightly.
+	ErrMachine = errors.New("a role's machine")
 )
 
 // Profile is the launch profile the stand and st read as env.
@@ -45,11 +47,14 @@ type Machine struct {
 	Role  *abi.Role
 	Index int
 	Name  string
-	// Size is the nominal class key; Mem the memory profile.
-	Size  string
+	// CPU and RAMGB are the machine the launch orders, or a brought
+	// machine's facts (zero: unknown).
 	CPU   int
 	RAMGB float64
-	Disks map[string]float64
+	// Platform is the provider's family the launch asked for; empty: the
+	// provider's default.
+	Platform string
+	Disks    map[string]float64
 	// Value is the machine as the code sees it in st.
 	Value *decl.Machine
 	// Brought is the stand's record this machine runs on (nil: created).
@@ -71,10 +76,8 @@ type Bound struct {
 	All   []*Machine
 	// External is what the binding gives instead of creating.
 	External map[string]spec.ExternalBinding
-	// Warnings are what the binding noted: a brought machine below its
-	// role's class. Reuse the services the run attaches to instead of starting.
-	Warnings []CPUShortfall
-	Reuse    []Reuse
+	// Reuse are the services the run attaches to instead of starting.
+	Reuse []Reuse
 	// Refusals are the platform's, found while binding: a disk the launch
 	// sized below what the workload takes.
 	Refusals []spec.Refusal
@@ -97,15 +100,16 @@ type Reuse struct {
 // first count whose labels match; one stand machine may serve several
 // roles. A binding to a stand the run did not bring, or to a machine the
 // stand does not have, is refused here; so is a stand over the machine
-// cap, and a reuse whose services differ from the stand's. A brought
-// machine below its role's nominal class is a warning: the run goes on.
+// cap, and a reuse whose services differ from the stand's. Every role not
+// bound to a stand takes the machine the launch orders for it.
 func Bind(
 	thread *starlark.Thread, test *abi.Test, inputs starlark.Value, profile Profile,
-	lineup spec.Lineup, stands map[string]spec.BroughtStand, binding spec.Binding, maxMachines int,
+	stands map[string]spec.BroughtStand, binding spec.Binding, maxMachines int,
 ) (*Bound, error) {
-	env, err := decl.EnvWithLineup(
-		profile.Provider, profile.Name, profile.Region, profile.RunID, profile.DiskClasses, lineup,
-	)
+	given := RoleMachines(binding, stands)
+
+	env, err := decl.Env(profile.Provider, profile.Name, profile.Region, profile.RunID, profile.DiskClasses,
+		func(role string) decl.RoleMachine { return given[role] })
 	if err != nil {
 		return nil, err
 	}
@@ -125,26 +129,8 @@ func Bind(
 		Roles: map[string][]*Machine{}, External: binding.External,
 	}
 
-	for _, role := range stand.Roles {
-		bindingOf := binding.Stands[role.Key]
-
-		brought, err := bring(bindingOf, stands, role, thread, inputs)
-		if err != nil {
-			return nil, fmt.Errorf("stand: role %q: %w", role.Key, err)
-		}
-
-		machines, refusals, err := bindRole(thread, role, inputs, lineup, brought, bindingOf.Reuse)
-		if err != nil {
-			return nil, fmt.Errorf("stand: %w", err)
-		}
-
-		bound.Refusals = append(bound.Refusals, refusals...)
-		bound.Roles[role.Key] = machines
-		bound.All = append(bound.All, machines...)
-
-		for _, machine := range machines {
-			bound.Warnings = append(bound.Warnings, belowNominal(role, machine)...)
-		}
+	if err := bindRoles(thread, bound, binding, stands); err != nil {
+		return nil, err
 	}
 
 	if err := reuse(bound); err != nil {
@@ -174,6 +160,35 @@ func Bind(
 	bound.RefreshStand()
 
 	return bound, nil
+}
+
+// bindRoles binds every role of the stand: to the stand's machines its
+// binding names, else to the machine the launch orders.
+func bindRoles(thread *starlark.Thread, bound *Bound, binding spec.Binding, stands map[string]spec.BroughtStand) error {
+	for _, role := range bound.Stand.Roles {
+		bindingOf := binding.Stands[role.Key]
+
+		brought, err := bring(bindingOf, stands, role, thread, bound.Inputs)
+		if err != nil {
+			return fmt.Errorf("stand: role %q: %w", role.Key, err)
+		}
+
+		ordered, err := machineOf(binding, role.Key)
+		if err != nil {
+			return fmt.Errorf("stand: %w", err)
+		}
+
+		machines, refusals, err := bindRole(thread, role, bound.Inputs, ordered, brought, bindingOf.Reuse)
+		if err != nil {
+			return fmt.Errorf("stand: %w", err)
+		}
+
+		bound.Refusals = append(bound.Refusals, refusals...)
+		bound.Roles[role.Key] = machines
+		bound.All = append(bound.All, machines...)
+	}
+
+	return nil
 }
 
 // bring is what a role's binding takes from a stand: the machines it names,
@@ -260,19 +275,6 @@ func labelsMatch(labels, wanted map[string]string) bool {
 	return true
 }
 
-// belowNominal warns of a brought machine with fewer vCPU than its role's
-// class: the run goes on (design §8).
-func belowNominal(role *abi.Role, machine *Machine) []CPUShortfall {
-	if machine.Brought == nil || machine.Brought.Facts == nil ||
-		machine.Brought.Facts.VCPU <= 0 || machine.Brought.Facts.VCPU >= machine.CPU {
-		return nil
-	}
-
-	return []CPUShortfall{{
-		Role: role.Key, Machine: machine.Name, ActualVCPU: machine.Brought.Facts.VCPU, NominalVCPU: machine.CPU,
-	}}
-}
-
 // reuse compares the services declared on brought machines of roles with
 // reuse with what the stand keeps there: the same key, image and ports
 // attach; a difference is the spec_mismatch refusal; a service the stand
@@ -348,63 +350,123 @@ func (bound *Bound) RefreshStand() {
 	)
 }
 
-// bindRole is a role's machines — as many as it counts on the inputs, each
-// with its class's shape and its disks' sizes — and their st values. A
-// bound role runs on the stand's machines instead. A disk sized below what
-// the workload takes is the platform's refusal, on the launch's own input.
-func bindRole(
-	thread *starlark.Thread, role *abi.Role, inputs starlark.Value, lineup spec.Lineup,
-	brought []spec.BroughtMachine, reuse bool,
-) ([]*Machine, []spec.Refusal, error) {
-	cpu, ramGB, err := Shape(role, lineup)
-	if err != nil {
-		return nil, nil, fmt.Errorf("role %q: %w", role.Key, err)
+// RoleMachines are the machines the launch gives its roles, as the stand
+// reads them in env.machine: the one it orders, or the least of the stand's
+// machines it binds (by name, or every machine its labels match); zero
+// where a fact is unknown.
+func RoleMachines(binding spec.Binding, stands map[string]spec.BroughtStand) map[string]decl.RoleMachine {
+	out := make(map[string]decl.RoleMachine, len(binding.Machines)+len(binding.Stands))
+	for role, machine := range binding.Machines {
+		out[role] = decl.RoleMachine{VCPU: machine.VCPU, RAMGB: machine.RAMGB}
 	}
 
+	for role, standBinding := range binding.Stands {
+		stand := stands[standBinding.Stand]
+
+		var picked []spec.BroughtMachine
+
+		for _, machine := range stand.Machines {
+			named := slices.Contains(standBinding.Machines, machine.Name)
+			if named || (len(standBinding.Machines) == 0 && labelsMatch(machine.Labels, standBinding.Select)) {
+				picked = append(picked, machine)
+			}
+		}
+
+		out[role] = leastFacts(picked)
+	}
+
+	return out
+}
+
+// leastFacts is the least vCPU and RAM of the machines; zero when one has
+// no facts or there are none.
+func leastFacts(machines []spec.BroughtMachine) decl.RoleMachine {
+	var least decl.RoleMachine
+
+	for i, machine := range machines {
+		if machine.Facts == nil {
+			return decl.RoleMachine{}
+		}
+
+		if i == 0 || machine.Facts.VCPU < least.VCPU {
+			least.VCPU = machine.Facts.VCPU
+		}
+
+		if i == 0 || machine.Facts.RAMGB < least.RAMGB {
+			least.RAMGB = machine.Facts.RAMGB
+		}
+	}
+
+	return least
+}
+
+// machineOf is the machine the launch orders for a role it does not bind to
+// a stand: refused when it gives none or one with no vCPU or RAM, and when
+// it gives one beside a stand's machines. None (zero) for a stand's role.
+func machineOf(binding spec.Binding, role string) (spec.MachineBinding, error) {
+	machine, given := binding.Machines[role]
+	_, onStand := binding.Stands[role]
+	params := map[string]string{paramRole: role}
+
+	switch {
+	case onStand && given:
+		return spec.MachineBinding{}, refused(spec.BindMachineAndStand, params,
+			fmt.Errorf("%w: role %q: a machine and a stand", ErrMachine, role))
+	case onStand:
+		return spec.MachineBinding{}, nil
+	case !given:
+		return spec.MachineBinding{}, refused(spec.BindMachineNotGiven, params,
+			fmt.Errorf("%w: role %q: the launch gives no machine", ErrMachine, role))
+	case machine.VCPU <= 0 || machine.RAMGB <= 0:
+		return spec.MachineBinding{}, refused(spec.BindMachineInvalid, params,
+			fmt.Errorf("%w: role %q: %d vCPU, %g GB", ErrMachine, role, machine.VCPU, machine.RAMGB))
+	}
+
+	return machine, nil
+}
+
+// bindRole is a role's machines — as many as it counts on the inputs, each
+// the machine the launch orders with its disks' sizes — and their st values.
+// A bound role (brought machines) runs on the stand's machines instead, each
+// what its facts say. A disk the launch sizes below what the workload takes
+// is the platform's refusal; a disk with no need takes only the launch's size.
+func bindRole(
+	thread *starlark.Thread, role *abi.Role, inputs starlark.Value, ordered spec.MachineBinding,
+	brought []spec.BroughtMachine, reuse bool,
+) ([]*Machine, []spec.Refusal, error) {
 	count := len(brought)
 	if count == 0 {
+		var err error
 		if count, err = decl.RoleCount(thread, role, inputs); err != nil {
 			return nil, nil, err
 		}
 	}
 
-	var refusals []spec.Refusal
+	disks, refusals, err := roleDisks(thread, role, inputs, ordered, len(brought) > 0)
+	if err != nil {
+		return nil, nil, err
+	}
 
 	machines := make([]*Machine, 0, count)
 
 	for index := 1; index <= count; index++ {
-		name := fmt.Sprintf("%s-%d", role.Key, index)
-		if len(brought) > 0 {
-			name = brought[index-1].Name
-		}
+		bound := &Machine{Role: role, Index: index, Name: fmt.Sprintf("%s-%d", role.Key, index), Reuse: reuse}
 
-		machine := &decl.Machine{
-			Name: name, CPU: cpu, RAMGB: ramGB,
-			DiskGB: map[string]float64{},
-		}
+		if len(brought) == 0 {
+			bound.CPU, bound.RAMGB, bound.Platform = ordered.VCPU, ordered.RAMGB, ordered.Platform
+			bound.Disks = maps.Clone(disks)
+		} else {
+			stand := &brought[index-1]
+			bound.Name, bound.Brought, bound.Disks = stand.Name, stand, maps.Clone(disks)
 
-		// A disk's sizes are the same on every machine of the role: its need
-		// is refused once.
-		if index == 1 {
-			refusals = append(refusals, decl.DiskRefusals(thread, role, inputs)...)
-		}
-
-		for _, disk := range role.Disks {
-			sizeGB, err := decl.DiskGB(thread, disk.GB, inputs)
-			if err != nil {
-				return nil, nil, fmt.Errorf("role %q: disk %q: %w", role.Key, disk.Key, err)
+			if stand.Facts != nil {
+				bound.CPU, bound.RAMGB = stand.Facts.VCPU, stand.Facts.RAMGB
 			}
-
-			machine.DiskGB[disk.Key] = sizeGB
 		}
 
-		bound := &Machine{
-			Role: role, Index: index, Name: machine.Name, Size: role.Size,
-			CPU: cpu, RAMGB: ramGB, Disks: machine.DiskGB, Value: machine, Reuse: reuse,
-		}
-		if len(brought) > 0 {
-			machine.IP = brought[index-1].IP
-			bound.Brought = &brought[index-1]
+		bound.Value = &decl.Machine{Name: bound.Name, CPU: bound.CPU, RAMGB: bound.RAMGB, DiskGB: bound.Disks}
+		if bound.Brought != nil {
+			bound.Value.IP = bound.Brought.IP
 		}
 
 		machines = append(machines, bound)
@@ -413,15 +475,26 @@ func bindRole(
 	return machines, refusals, nil
 }
 
-// Shape is a role's machine: vCPU and RAM for its nominal class and memory
-// profile on the run's ladder.
-func Shape(role *abi.Role, lineup spec.Lineup) (int, float64, error) {
-	vcpu, ramGB, err := lineup.Shape(role.Size, role.Mem)
-	if err != nil {
-		return 0, 0, fmt.Errorf("role %q: %w", role.Key, err)
+// roleDisks is the size of every disk of a role: on a created machine the
+// launch's size, else the workload's need; on a brought machine, which has
+// no disk of the platform, the need, where it keeps its data under data_dir.
+func roleDisks(
+	thread *starlark.Thread, role *abi.Role, inputs starlark.Value, ordered spec.MachineBinding, brought bool,
+) (map[string]float64, []spec.Refusal, error) {
+	if brought {
+		disks, err := decl.DiskNeeds(thread, role, inputs)
+
+		return disks, nil, err
 	}
 
-	return vcpu, ramGB, nil
+	disks, refusals, err := decl.DiskSizes(thread, role, inputs, ordered.Disks)
+	if errors.Is(err, decl.ErrDiskNotSized) {
+		params := map[string]string{paramRole: role.Key, paramDisk: decl.UnsizedDisk(err)}
+
+		return nil, nil, refused(spec.BindDiskNotSized, params, err)
+	}
+
+	return disks, refusals, err
 }
 
 // ErrMount is a mount the stand cannot give: the disk is not the role's, or

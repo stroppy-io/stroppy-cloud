@@ -98,13 +98,11 @@ type MachineFacts struct {
 	Virtualized    bool    `json:"virtualized"`
 }
 
-// MachineReport is a machine of the stand as the run saw it: its class,
-// its platform, its identity and its calibration.
+// MachineReport is a machine of the stand as the run saw it: what it was
+// ordered or brought as, its platform, its identity and its calibration.
 type MachineReport struct {
 	Role     string  `json:"role"`
 	Name     string  `json:"name"`
-	Size     string  `json:"size"`
-	Mem      string  `json:"mem"`
 	VCPU     int     `json:"vcpu"`
 	RAMGB    float64 `json:"ram_gb"`
 	Platform string  `json:"platform"`
@@ -251,7 +249,7 @@ func (f *MachineFacts) orderedRAMGB() int {
 }
 
 func (m MachineReport) key() string {
-	identity := fmt.Sprintf("%s|%dc%gg", m.Size, m.VCPU, m.RAMGB)
+	identity := fmt.Sprintf("%dc%gg", m.VCPU, m.RAMGB)
 	if m.Facts != nil {
 		// The memory reads as ordered: equal machines are one hardware.
 		identity = fmt.Sprintf("%s|%s|%d/%d/%d|%d|%dc%dg",

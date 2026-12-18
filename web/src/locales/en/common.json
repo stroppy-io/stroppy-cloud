@@ -1,5 +1,5 @@
 {
-  "packCPUShortfall": "{{machine}} ({{role}}): {{actual_vcpu}} vCPU; the role calls for {{nominal_vcpu}}.",
+  "machineShape": "{{vcpu}} vCPU · {{ram}} GB",
   "appName": "Stroppy Cloud",
   "actions": {
     "save": "Save",
@@ -433,10 +433,14 @@
       "pack_stand_binding_unnamed": "Stand {{stand}} is bound by name: name its machines or their labels",
       "pack_stand_binding_count": "Stand {{stand}} names {{named}} machines for the role, which counts {{count}}",
       "pack_stand_binding_machine": "Machine {{machine}} is not on stand {{stand}}",
-      "pack_stand_binding_labels": "Stand {{stand}} has {{found}} machines with these labels, the role counts {{count}}"
+      "pack_stand_binding_labels": "Stand {{stand}} has {{found}} machines with these labels, the role counts {{count}}",
+      "pack_machine_not_given": "The launch gives no machine for role {{role}}: set its vCPU and RAM or take it from a stand",
+      "pack_machine_invalid": "The machine of role {{role}} needs a positive vCPU count and RAM",
+      "pack_machine_and_stand": "Role {{role}} has both a machine and a stand: keep one",
+      "pack_disk_not_sized": "Disk {{disk}} of role {{role}} has no size: the workload names none, set it on the machine"
     },
     "refusals": {
-      "disk_below_need": "The workload takes {{need_gb}} GB on this disk, the launch gives {{have_gb}} GB: leave the size empty or give more"
+      "disk_below_need": "The workload takes {{need_gb}} GB on disk {{disk}} of role {{role}}, the launch gives {{have_gb}} GB: leave the size empty or give more"
     },
     "checks": {
       "choice_not_allowed": "This option is not available here",

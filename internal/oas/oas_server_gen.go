@@ -1040,6 +1040,13 @@ type Handler interface {
 	//
 	// POST /api/v1/t/{slug}/webhooks/{id}:rotate-secret
 	RotateWebhookSecret(ctx context.Context, params RotateWebhookSecretParams) (*WebhookCreated, error)
+	// RunRoles implements runRoles operation.
+	//
+	// The roles a package test's stand asks a launch to give a machine, with their disks, on these
+	// inputs.
+	//
+	// POST /api/v1/t/{slug}/runs:roles
+	RunRoles(ctx context.Context, req *PackRunInput, params RunRolesParams) (*PackRunRoles, error)
 	// RunScheduleNow implements runScheduleNow operation.
 	//
 	// Trigger immediately (trigger = schedule).

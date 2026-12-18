@@ -136,7 +136,7 @@ def extension_sql(i):
     return "".join(["CREATE EXTENSION IF NOT EXISTS %s;\n" % e for e in names])
 
 inputs = [version, replicas, sync_replicas, ha, etcd_nodes, haproxy, pgbouncer,
-          locale, init_sql, tuning, extensions, wal_archive] + machines.inputs(["db", "db_replica", "etcd", "proxy"], disks = ["db", "db_replica", "etcd"])
+          locale, init_sql, tuning, extensions, wal_archive]
 
 # -- Arithmetic of the auto profile (docs/tuning/postgres.md) --
 # share is a fraction of a total, rounded down to a step.
@@ -727,15 +727,15 @@ def plain_services(i, workload, disk_type, db, db_replica, engine):
 def stand(i, env, workload):
     disk_type = env.disk_classes["ssd"] if "ssd" in env.disk_classes else "network-ssd"
     engine = postgres_engine(i)
-    db = role("db", count = 1, size = machines.size(i, "db", "m"), mem = "standard",
-              disks = [disk("data", gb = machines.disk_gb(i, "db"), need = workload.data_gb, cls = "ssd", mount = "/data")])
-    db_replica = role("db_replica", count = i.replicas, size = machines.size(i, "db_replica", "m"), mem = "standard",
-                      disks = [disk("data", gb = machines.disk_gb(i, "db_replica"), need = workload.data_gb, cls = "ssd", mount = "/data")])
+    db = role("db", count = 1,
+              disks = [disk("data", need = workload.data_gb, cls = "ssd", mount = "/data")])
+    db_replica = role("db_replica", count = i.replicas,
+                      disks = [disk("data", need = workload.data_gb, cls = "ssd", mount = "/data")])
     out = [db, db_replica]
 
     if i.ha == "patroni":
-        etcd_role = role("etcd", count = int(i.etcd_nodes), size = machines.size(i, "etcd", "m"), mem = "standard",
-                         disks = [disk("data", gb = machines.disk_gb(i, "etcd"), need = 10, cls = "ssd", mount = "/data")])
+        etcd_role = role("etcd", count = int(i.etcd_nodes),
+                         disks = [disk("data", need = 10, cls = "ssd", mount = "/data")])
         etcd_service = service(
             "etcd", on = etcd_role, image = etcd_image, ports = [etcd_client_port, etcd_peer_port],
             cmd = ["/usr/local/bin/etcd", "--config-file=" + etcd_conf],
@@ -757,7 +757,7 @@ def stand(i, env, workload):
             out += pgbouncer_services(i, workload, db, "127.0.0.1", pg_port, [primary])
 
     if i.haproxy > 0:
-        proxy = role("proxy", count = i.haproxy, size = machines.size(i, "proxy", "m"), mem = "standard")
+        proxy = role("proxy", count = i.haproxy)
         out.append(proxy)
         out += proxy_services(i, workload, primary, replica, db, db_replica, proxy, IDLE_TIMEOUT_S, i.ha == "patroni", i.pgbouncer)
 

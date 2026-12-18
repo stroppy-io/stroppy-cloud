@@ -75,8 +75,7 @@ oriole_by_default = input.bool("default_table_access_method", default = True)
 init_sql = input.string("init_sql", default = "")
 tuning = input.choice("tuning", ["auto", "stock"], default = "auto")
 
-inputs = [image_tag, ubuntu_base, replicas, haproxy, main_buffers_mb, initdb_locale, oriole_by_default, init_sql, tuning] + \
-    machines.inputs(["db", "db_replica", "proxy"], disks = ["db", "db_replica"])
+inputs = [image_tag, ubuntu_base, replicas, haproxy, main_buffers_mb, initdb_locale, oriole_by_default, init_sql, tuning]
 
 def _max(a, b):
     return a if a > b else b
@@ -197,14 +196,14 @@ def orioledb_engine(i, workload):
 def stand(i, env, workload):
     disk_type = env.disk_classes["ssd"] if "ssd" in env.disk_classes else "network-ssd"
     engine = orioledb_engine(i, workload)
-    db = role("db", count = 1, size = machines.size(i, "db", "m"), mem = "standard",
-              disks = [disk("data", gb = machines.disk_gb(i, "db"), need = disk_need(workload.data_gb), cls = "ssd", mount = "/data")])
-    db_replica = role("db_replica", count = i.replicas, size = machines.size(i, "db_replica", "m"), mem = "standard",
-                      disks = [disk("data", gb = machines.disk_gb(i, "db_replica"), need = disk_need(workload.data_gb), cls = "ssd", mount = "/data")])
+    db = role("db", count = 1,
+              disks = [disk("data", need = disk_need(workload.data_gb), cls = "ssd", mount = "/data")])
+    db_replica = role("db_replica", count = i.replicas,
+                      disks = [disk("data", need = disk_need(workload.data_gb), cls = "ssd", mount = "/data")])
     services, primary, replica = plain_services(i, workload, disk_type, db, db_replica, engine)
     out = [db, db_replica] + services
     if i.haproxy > 0:
-        proxy = role("proxy", count = i.haproxy, size = machines.size(i, "proxy", "m"), mem = "standard")
+        proxy = role("proxy", count = i.haproxy)
         out += [proxy] + proxy_services(i, workload, primary, replica, db, db_replica, proxy, IDLE_TIMEOUT_S, False, False)
     if i.tuning == "auto":
         out += host_baseline(db, sysctl = lambda m: {"vm.nr_hugepages": huge_pages(m, i, workload, engine.settings(m), engine.segment_mb(m), engine.major)})

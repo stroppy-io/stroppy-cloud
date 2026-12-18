@@ -79,8 +79,11 @@ type ClosureRef struct {
 // resources to given endpoints. What is not bound is created at the
 // provider.
 type Binding struct {
-	// Stands binds a role to an existing stand's machines; refused until
-	// stands are leased (1.6).
+	// Machines is the machine the launch orders for every machine of a
+	// role it creates. A package names no machine: every role is either
+	// here or in Stands.
+	Machines map[string]MachineBinding `json:"machines,omitempty"`
+	// Stands binds a role to an existing stand's machines.
 	Stands map[string]StandBinding `json:"stands,omitempty"`
 	// External binds a provider resource to a given endpoint and secret.
 	External map[string]ExternalBinding `json:"external,omitempty"`
@@ -95,6 +98,16 @@ type StandBinding struct {
 	Machines []string          `json:"machines,omitempty"`
 	Select   map[string]string `json:"select,omitempty"`
 	Reuse    bool              `json:"reuse,omitempty"`
+}
+
+// MachineBinding is a created machine of a role: its vCPU and RAM, the
+// provider's platform (empty: the provider's default) and the size of each
+// of the role's data disks by key (absent: what the workload needs).
+type MachineBinding struct {
+	VCPU     int                `json:"vcpu"`
+	RAMGB    float64            `json:"ram_gb"`
+	Platform string             `json:"platform,omitempty"`
+	Disks    map[string]float64 `json:"disks,omitempty"`
 }
 
 // ExternalBinding is a resource brought by the launcher.
@@ -225,7 +238,7 @@ func (r *PackRun) validateDefaults() error {
 		return ErrMachineDefaults
 	}
 
-	if len(r.Lineup.Classes) == 0 || len(r.Lineup.Memories) == 0 {
+	if len(r.Lineup.Classes) == 0 {
 		return ErrLineup
 	}
 

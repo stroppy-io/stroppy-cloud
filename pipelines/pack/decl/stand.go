@@ -32,6 +32,8 @@ const (
 	attrEndpoint  = "endpoint"
 	attrSecret    = "secret"
 	attrPort      = "port"
+	attrMachine   = "machine"
+	attrRAMGB     = "ram_gb"
 )
 
 // Errors of the stand builtins.
@@ -48,7 +50,6 @@ var (
 	errSysctlValue      = errors.New("want int or str")
 	errWantNamed        = errors.New("want role, service, job, selector or reference")
 	errStandWantList    = errors.New("stand: want a list of declarations")
-	errDiskSize         = errors.New("give gb or need")
 	errStandWantDecl    = errors.New("stand: want a declaration")
 	errStandWantKind    = errors.New("want role, disk, service, job, host.* or link")
 	errPortsRange       = errors.New("ports: want 1..65535")
@@ -65,7 +66,6 @@ var (
 	errRestartPolicy = errors.New("restart is always or on-failure")
 	errPickSource    = errors.New("a pick needs a name or an expression")
 	errPickExpr      = errors.New("an expression is read as it is")
-	errChoice        = errors.New("is not one of")
 )
 
 // selectorOf turns a role (all its machines) or a selector into a selector.
@@ -87,7 +87,7 @@ func selectorOf(value starlark.Value) (*abi.Selector, error) {
 }
 
 func selObj(thread *starlark.Thread, sel *abi.Selector, role *builtins.Object) starlark.Value {
-	return builtins.NewObject(abi.TSelector, "", starlark.StringDict{"role": role}, nil, sel, pos(thread))
+	return builtins.NewObject(abi.TSelector, "", starlark.StringDict{kindRole: role}, nil, sel, pos(thread))
 }
 
 // selectorBuiltin is role.first(), role.rest() or role.all(): a selector
@@ -106,9 +106,7 @@ func roleBuiltin(thread *starlark.Thread, args map[string]starlark.Value) (starl
 		count = starlark.MakeInt(1)
 	}
 
-	role := &abi.Role{
-		Key: key(args), Count: count, Size: strOr(args, "size", "m"), Mem: strOr(args, "mem", "standard"), Pos: pos(thread),
-	}
+	role := &abi.Role{Key: key(args), Count: count, Pos: pos(thread)}
 
 	role.Load = boolean(args, "generator")
 	if spread, ok := builtins.Int(args["zone_spread"]); ok {
@@ -128,14 +126,6 @@ func roleBuiltin(thread *starlark.Thread, args map[string]starlark.Value) (starl
 		return nil, err
 	}
 
-	if !slices.Contains(abi.Sizes(), role.Size) {
-		return nil, fmt.Errorf("role %q: size %q: %w %s", role.Key, role.Size, errChoice, strings.Join(abi.Sizes(), ", "))
-	}
-
-	if !slices.Contains(abi.Mems(), role.Mem) {
-		return nil, fmt.Errorf("role %q: mem %q: %w %s", role.Key, role.Mem, errChoice, strings.Join(abi.Mems(), ", "))
-	}
-
 	self := obj(abi.TRole, role.Key, args, role, thread)
 	self.SetAttrs(starlark.StringDict{
 		pickerFirst: selectorBuiltin(pickerFirst, self, &abi.Selector{Role: role, First: true, Index: -1}),
@@ -151,17 +141,9 @@ func roleBuiltin(thread *starlark.Thread, args map[string]starlark.Value) (starl
 }
 
 func diskBuiltin(thread *starlark.Thread, args map[string]starlark.Value) (starlark.Value, error) {
-	if builtins.IsNone(args["gb"]) && builtins.IsNone(args["need"]) {
-		return nil, fmt.Errorf("disk %q: %w", key(args), errDiskSize)
-	}
-
-	// A disk the launch did not size takes what the workload needs.
-	gb := args["gb"]
-	if builtins.IsNone(gb) {
-		gb = args["need"]
-	}
-
-	disk := &abi.DiskDecl{Key: key(args), GB: gb, Need: args["need"]}
+	// The launch sizes the disk; one it does not size takes what the
+	// workload needs.
+	disk := &abi.DiskDecl{Key: key(args), Need: args["need"]}
 	if s, ok := starlark.AsString(args["cls"]); ok && !builtins.IsNone(args["cls"]) {
 		disk.Cls = s
 	}
@@ -448,7 +430,7 @@ func InstanceValue(instance Instance) starlark.Value {
 	}
 
 	return builtins.NewObject(abi.TInstance, "", starlark.StringDict{
-		attrIP: starlark.String(instance.IP), "machine": MachineValue(instance.Machine, instance.Role, instance.Role.Disks),
+		attrIP: starlark.String(instance.IP), attrMachine: MachineValue(instance.Machine, instance.Role, instance.Role.Disks),
 	}, nil, nil, abi.Position{})
 }
 
@@ -474,14 +456,18 @@ func portBuiltin(ref *Ref, res Resolver) starlark.Value {
 	})
 }
 
-// Env is the launch profile record given to stand(i, env).
-func Env(provider, profile, region, runID string, diskClasses map[string]string) (starlark.Value, error) {
-	return EnvWithLineup(provider, profile, region, runID, diskClasses, spec.DefaultLineup())
+// RoleMachine is the machine the launch gives a role: vCPU and RAM, zero
+// when unknown.
+type RoleMachine struct {
+	VCPU  int
+	RAMGB float64
 }
 
-// EnvWithLineup uses the exact lineup that will place the run's machines.
-func EnvWithLineup(
-	provider, profile, region, runID string, diskClasses map[string]string, lineup spec.Lineup,
+// Env is the launch profile record given to stand(i, env): where the run
+// goes and env.machine(role), the machine the launch gives a role — read,
+// never chosen by the package.
+func Env(
+	provider, profile, region, runID string, diskClasses map[string]string, machineOf func(role string) RoleMachine,
 ) (starlark.Value, error) {
 	classes := starlark.NewDict(len(diskClasses))
 	for name, class := range diskClasses {
@@ -495,34 +481,36 @@ func EnvWithLineup(
 		"disk_classes": classes, "run_id": starlark.String(runID),
 	}
 
-	// shape reads a role's machine in the launch lineup: env.cpu, env.ram_gb.
-	shape := func(name string, ram bool) *starlark.Builtin {
-		return starlark.NewBuiltin(name, func(
-			_ *starlark.Thread, _ *starlark.Builtin, args starlark.Tuple, kwargs []starlark.Tuple,
-		) (starlark.Value, error) {
-			var size string
+	machine := starlark.NewBuiltin("machine", func(
+		_ *starlark.Thread, _ *starlark.Builtin, args starlark.Tuple, kwargs []starlark.Tuple,
+	) (starlark.Value, error) {
+		var role string
+		if err := starlark.UnpackArgs("machine", args, kwargs, "role", &role); err != nil {
+			return nil, fmt.Errorf("env.machine: %w", err)
+		}
 
-			mem := "standard"
-			if err := starlark.UnpackArgs(name, args, kwargs, "size", &size, "mem?", &mem); err != nil {
-				return nil, fmt.Errorf("env.%s: %w", name, err)
-			}
+		var given RoleMachine
+		if machineOf != nil {
+			given = machineOf(role)
+		}
 
-			cpu, ramGB, err := lineup.Shape(size, mem)
-			if err != nil {
-				return nil, fmt.Errorf("env.%s: %w", name, err)
-			}
+		var (
+			vcpu  starlark.Value = starlark.None
+			ramGB starlark.Value = starlark.None
+		)
+		if given.VCPU > 0 {
+			vcpu = starlark.MakeInt(given.VCPU)
+		}
 
-			if ram {
-				return starlark.Float(ramGB), nil
-			}
+		if given.RAMGB > 0 {
+			ramGB = starlark.Float(given.RAMGB)
+		}
 
-			return starlark.MakeInt(cpu), nil
-		})
-	}
+		return builtins.NewObject(abi.TRoleMachine, "", starlark.StringDict{"vcpu": vcpu, attrRAMGB: ramGB},
+			nil, nil, abi.Position{}), nil
+	})
 
-	attrs := starlark.StringDict{"cpu": shape("cpu", false), "ram_gb": shape("ram_gb", true)}
-
-	return builtins.NewObject(abi.TEnv, "", fields, attrs, nil, abi.Position{}), nil
+	return builtins.NewObject(abi.TEnv, "", fields, starlark.StringDict{attrMachine: machine}, nil, abi.Position{}), nil
 }
 
 // Ref is a lazy reference: service + selector + wanted attribute.

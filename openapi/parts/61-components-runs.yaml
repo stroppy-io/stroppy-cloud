@@ -10,7 +10,11 @@ components:
         provider_profile_id: { type: string, format: uuid }
     PackRunBinding:
       type: object
+      description: Every role of the test is either a machine the launch orders (machines) or a stand's machines (stands); a package names no machine.
       properties:
+        machines:
+          type: object
+          additionalProperties: { $ref: '#/components/schemas/PackMachineOrder' }
         stands:
           type: object
           additionalProperties:
@@ -29,6 +33,40 @@ components:
             properties:
               endpoint: { type: string, minLength: 1 }
               secret: { type: string }
+    PackRunRoles:
+      type: object
+      required: [roles]
+      properties:
+        roles:
+          type: array
+          items:
+            type: object
+            required: [key, count, generator, disks]
+            properties:
+              key: { type: string }
+              count: { type: integer, minimum: 0 }
+              generator: { type: boolean, description: The role generates the load. }
+              disks:
+                type: array
+                items:
+                  type: object
+                  required: [key]
+                  properties:
+                    key: { type: string }
+                    need_gb: { type: number, description: What the workload takes; absent, the launch has to size the disk. }
+                    class: { type: string }
+    PackMachineOrder:
+      type: object
+      description: The machine the launch orders for every machine of a role.
+      required: [vcpu, ram_gb]
+      properties:
+        vcpu: { type: integer, minimum: 1, maximum: 512 }
+        ram_gb: { type: number, minimum: 0.5, maximum: 8192 }
+        platform: { type: string, maxLength: 64, description: "The provider's machine family (Yandex: standard-v3, highfreq-v3); empty: the provider's default." }
+        disks:
+          type: object
+          description: Size in GB of each of the role's data disks by key; a disk left out takes what the workload needs.
+          additionalProperties: { type: number, minimum: 1, maximum: 262144 }
     PackRunPin:
       type: object
       required: [test, closure_sha256]
@@ -42,6 +80,9 @@ components:
       properties:
         inputs: { type: object, additionalProperties: { type: string } }
         topology: { $ref: '#/components/schemas/PackRunTopology' }
+        machines:
+          type: object
+          additionalProperties: { $ref: '#/components/schemas/PackMachineOrder' }
         stands:
           type: object
           additionalProperties:
@@ -77,12 +118,14 @@ components:
           type: array
           items:
             type: object
-            required: [key, count, size, created]
+            required: [key, count, created]
             properties:
               key: { type: string }
               count: { type: integer }
-              size: { type: string }
               created: { type: integer }
+              vcpu: { type: integer, description: The machine the launch orders for the created machines. }
+              ram_gb: { type: number }
+              platform: { type: string }
         services: { type: array, items: { type: string } }
         resources: { type: array, items: { type: string } }
         links:
@@ -93,16 +136,6 @@ components:
             properties:
               from: { type: string }
               to: { type: string }
-        warnings: { type: array, items: { $ref: '#/components/schemas/PackCPUShortfall' } }
-    PackCPUShortfall:
-      type: object
-      description: A borrowed machine has fewer vCPUs than the nominal class of its role.
-      required: [role, machine, actual_vcpu, nominal_vcpu]
-      properties:
-        role: { type: string }
-        machine: { type: string }
-        actual_vcpu: { type: integer, minimum: 1 }
-        nominal_vcpu: { type: integer, minimum: 1 }
     RunStatus:
       type: string
       enum: [pending, running, cancelling, completed, failed, cancelled]
@@ -305,7 +338,11 @@ components:
               agent_id: { type: string }
               address: { type: string }
               public_ip: { type: string }
-              size: { type: string, description: The machine's class. }
+              vcpu: { type: integer, description: What the machine has, from its facts; else what the launch ordered. }
+              ram_gb: { type: number }
+              platform: { type: string }
+              cpu_model: { type: string }
+              hw_class: { type: string, description: The class calibration measured. }
               provider_resource_id: { type: string }
               last_heartbeat_at: { type: [string, 'null'], format: date-time }
         connectivity: { $ref: '#/components/schemas/RunConnectivity' }

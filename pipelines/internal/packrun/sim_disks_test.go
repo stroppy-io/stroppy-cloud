@@ -21,9 +21,9 @@ func TestSimulatedPackRunDisks(t *testing.T) {
 
 	const stand = `
 def stand(i, env):
-    db = role("db", count = 1, size = "m", disks = [
-        disk("data", gb = 93.5, cls = "ssd", mount = "/data"),
-        disk("raw", gb = 1, cls = "ssd"),
+    db = role("db", count = 1, disks = [
+        disk("data", need = 93.5, cls = "ssd", mount = "/data"),
+        disk("raw", need = 1, cls = "ssd"),
     ])
     svc = service("svc", on = db.first(), image = "ghcr.io/stroppy-io/svc:1")
     return [db, svc, link(db, svc)]

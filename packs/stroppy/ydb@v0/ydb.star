@@ -38,7 +38,7 @@ _inputs = [
     # HAProxy in front of the database nodes: every node announces a proxy in
     # discovery, so the SDK's traffic goes through it.
     input.int("haproxy", min = 0, max = 2, default = 0),
-] + machines.inputs(["db", "db_compute", "proxy"], disks = ["db"])
+]
 
 
 def _min(a, b):
@@ -238,12 +238,12 @@ def _stand(i, env, workload):
     recommended = -(-(workload.data_gb * share) // i.storage_nodes)
     floor = 80 * i.pdisks_per_node + 20
     storage_gb = recommended if recommended > floor else floor
-    db = role("db", count = i.storage_nodes, size = machines.size(i, "db", "s"), mem = "highcpu", zone_spread = 3 if mirrored else 1,
-              disks = [disk("data", gb = machines.disk_gb(i, "db"), need = storage_gb, cls = "ssd", mount = "/data")])
-    compute = role("db_compute", count = i.database_nodes, size = machines.size(i, "db_compute", "s"), mem = "highcpu", zone_spread = 3 if mirrored else 1, disks = [disk("data", gb = 20, cls = "ssd", mount = "/data")])
+    db = role("db", count = i.storage_nodes, zone_spread = 3 if mirrored else 1,
+              disks = [disk("data", need = storage_gb, cls = "ssd", mount = "/data")])
+    compute = role("db_compute", count = i.database_nodes, zone_spread = 3 if mirrored else 1, disks = [disk("data", need = 20, cls = "ssd", mount = "/data")])
     image = _images[i.version]
     limits = {"memlock": -1, "nofile": NOFILE} if i.tuning == "auto" else {}
-    proxy = role("proxy", count = i.haproxy, size = machines.size(i, "proxy", "xs"), mem = "highcpu") if i.haproxy else None
+    proxy = role("proxy", count = i.haproxy) if i.haproxy else None
     storage = service(
         "storage", on = db, image = image, entrypoint = ["/bin/sh"],
         ports = [_storage_port, _interconnect, _monitor], mounts = {_data: "data/ydb"},

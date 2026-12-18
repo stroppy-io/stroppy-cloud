@@ -375,3 +375,11 @@ func eventually(t *testing.T, d time.Duration, cond func() bool) {
 }
 
 func slug(prefix string) string { return prefix + "-" + uuid.NewString()[:8] }
+
+// fixtureBind orders a machine for every role the fixture packages declare;
+// a role a test's stand does not declare is not bound.
+func fixtureBind() map[string]any {
+	machine := map[string]any{"vcpu": 2, "ram_gb": 4}
+
+	return map[string]any{"machines": map[string]any{"db": machine, "runner": machine, "worker_custom": machine}}
+}

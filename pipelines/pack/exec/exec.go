@@ -30,6 +30,8 @@ const (
 	OpEvaluate = "evaluate"
 	OpTest     = "test"
 	OpPreview  = "preview"
+	// OpRoles answers what the stand asks of a launch: its roles and disks.
+	OpRoles = "roles"
 )
 
 // Errors of the pool.
@@ -70,6 +72,7 @@ type Response struct {
 	Eval    *host.EvalResult `json:"eval,omitempty"`
 	Test    *host.TestResult `json:"test,omitempty"`
 	Plan    *bind.Plan       `json:"plan,omitempty"`
+	Roles   []bind.RoleNeed  `json:"roles,omitempty"`
 	Refusal string           `json:"refusal,omitempty"`
 	// BindReason names why the launch's own options could not bind the
 	// stand (spec.BindingRefusalReasons); BindParams are what it names.

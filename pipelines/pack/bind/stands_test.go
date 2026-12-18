@@ -40,7 +40,7 @@ func TestBindStandMachinesByName(t *testing.T) {
 
 	l := load(t)
 
-	bound, err := Bind(l.Thread, l.Test, l.Inputs, profile, spec.DefaultLineup(), perfLab(), spec.Binding{
+	bound, err := bindT(t, l.Thread, l.Test, l.Inputs, profile, perfLab(), spec.Binding{
 		Stands: map[string]spec.StandBinding{"db": {Stand: "perf-lab", Machines: []string{"pg-1", "pg-2"}}},
 	}, 100)
 	require.NoError(t, err)
@@ -64,7 +64,7 @@ func TestBindStandMachinesByLabels(t *testing.T) {
 
 	l := load(t)
 
-	bound, err := Bind(l.Thread, l.Test, l.Inputs, profile, spec.DefaultLineup(), perfLab(), spec.Binding{
+	bound, err := bindT(t, l.Thread, l.Test, l.Inputs, profile, perfLab(), spec.Binding{
 		Stands: map[string]spec.StandBinding{
 			"db":     {Stand: "perf-lab", Select: map[string]string{"tier": "db", "zone": "a"}},
 			"runner": {Stand: "perf-lab", Select: map[string]string{"tier": "proxy"}},
@@ -78,12 +78,10 @@ func TestBindStandMachinesByLabels(t *testing.T) {
 	require.Equal(t, "pg-2", bound.Roles["db"][1].Name)
 	require.Len(t, bound.Roles["runner"], 3)
 	require.Equal(t, "px-1", bound.Roles["runner"][0].Name)
-	// The proxies are a quarter of the runner's class: warned, not refused.
-	require.Len(t, bound.Warnings, 3)
 
 	// One machine, two roles.
 	sharedL := load(t)
-	shared, err := Bind(sharedL.Thread, sharedL.Test, sharedL.Inputs, profile, spec.DefaultLineup(), perfLab(), spec.Binding{
+	shared, err := bindT(t, sharedL.Thread, sharedL.Test, sharedL.Inputs, profile, perfLab(), spec.Binding{
 		Stands: map[string]spec.StandBinding{
 			"db":     {Stand: "perf-lab", Machines: []string{"px-1", "px-2"}},
 			"runner": {Stand: "perf-lab", Select: map[string]string{"tier": "proxy"}},
@@ -112,28 +110,28 @@ func TestBindStandRefuses(t *testing.T) {
 
 			l := load(t)
 
-			_, err := Bind(l.Thread, l.Test, l.Inputs, profile, spec.DefaultLineup(), perfLab(), binding, 100)
+			_, err := bindT(t, l.Thread, l.Test, l.Inputs, profile, perfLab(), binding, 100)
 			require.ErrorIs(t, err, ErrStandNotBound)
 		})
 	}
 }
 
-// A brought machine below the role's nominal class is a warning, not a
-// refusal: the run goes on.
-func TestBindStandBelowNominal(t *testing.T) {
+// A brought machine is what it is: the role reads its vCPU and RAM from the
+// machine's facts, and a machine whose facts are unknown has none to read.
+func TestBindStandMachinesAreTheirFacts(t *testing.T) {
 	t.Parallel()
 
 	l := load(t)
-
-	bound, err := Bind(l.Thread, l.Test, l.Inputs, profile, spec.DefaultLineup(), perfLab(), spec.Binding{
+	lab := perfLab()
+	machines := lab["perf-lab"].Machines
+	machines[5].Facts = nil
+	bound, err := bindT(t, l.Thread, l.Test, l.Inputs, profile, lab, spec.Binding{
 		Stands: map[string]spec.StandBinding{"runner": {Stand: "perf-lab", Machines: []string{"px-1", "px-2", "px-3"}}},
 	}, 100)
 	require.NoError(t, err)
-	require.Len(t, bound.Warnings, 3)
-	require.Equal(t, "runner", bound.Warnings[0].Role)
-	require.Equal(t, "px-1", bound.Warnings[0].Machine)
-	require.Equal(t, 4, bound.Warnings[0].ActualVCPU)
-	require.Greater(t, bound.Warnings[0].NominalVCPU, 4)
+	require.Equal(t, 4, bound.Roles["runner"][0].CPU)
+	require.InDelta(t, 16, bound.Roles["runner"][0].RAMGB, 0)
+	require.Zero(t, bound.Roles["runner"][2].CPU, "no facts: unknown")
 }
 
 // With reuse, a service the stand keeps is compared with the declaration:
@@ -143,7 +141,7 @@ func TestBindStandReuse(t *testing.T) {
 
 	l := load(t)
 	same := spec.Binding{Stands: map[string]spec.StandBinding{"db": {Stand: "perf-lab", Machines: []string{"pg-1", "pg-2"}, Reuse: true}}}
-	bound, err := Bind(l.Thread, l.Test, l.Inputs, profile, spec.DefaultLineup(), perfLab(), same, 100)
+	bound, err := bindT(t, l.Thread, l.Test, l.Inputs, profile, perfLab(), same, 100)
 	require.NoError(t, err)
 	require.Len(t, bound.Reuse, 1)
 	require.Equal(t, "svc", bound.Reuse[0].Service.Key)
@@ -153,7 +151,7 @@ func TestBindStandReuse(t *testing.T) {
 	lab := other["perf-lab"]
 	lab.Machines[0].Services[0].Image = "img:2"
 	other["perf-lab"] = lab
-	_, err = Bind(l.Thread, l.Test, l.Inputs, profile, spec.DefaultLineup(), other, same, 100)
+	_, err = bindT(t, l.Thread, l.Test, l.Inputs, profile, other, same, 100)
 	require.ErrorIs(t, err, ErrSpecMismatch)
 	require.Contains(t, err.Error(), "svc")
 	require.Contains(t, err.Error(), "img:2")

@@ -54,7 +54,7 @@ x = test("x", inputs = [warehouses], stand = stand, steps = [s_run], measures = 
 
 	var receipt struct{ ID string }
 	e.want(e.req(http.MethodPost, base+"/runs", map[string]any{
-		"test": slug + "/m@v0/0.1.0/x", "inputs": map[string]int{"warehouses": 2}, "provider_profile_id": profileID,
+		"test": slug + "/m@v0/0.1.0/x", "inputs": map[string]int{"warehouses": 2}, "provider_profile_id": profileID, "bind": fixtureBind(),
 	}, tok), 201, &receipt)
 	require.Equal(t, "completed", finishRunWithin(t, e, base, tok, receipt.ID, 30*time.Second).Status)
 
