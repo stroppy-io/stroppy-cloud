@@ -22,7 +22,7 @@ import type { GrafanaTheme2 } from '@grafana/data'
 import { Badge, Button, ConfirmModal, Stack, Text, useStyles2 } from '@grafana/ui'
 import { packRowKeys, packRowTitle } from '@helpers/pack-rows'
 import { runCaption } from '@helpers/run-caption'
-import { isTerminal, runStageProgress } from '@helpers/run-status'
+import { runStageProgress } from '@helpers/run-status'
 import { useCopy } from '@hooks/useCopy'
 import { usePackRows } from '@hooks/usePackRows'
 import {
@@ -111,12 +111,7 @@ export function AdminRunsPage({
     r.tenant?.name ?? (r.tenant ? tenantSlugs.get(r.tenant.id) : undefined)
 
   // A package run's cell is `pages.row` of its pinned test, read across tenants.
-  const packRows = usePackRows(
-    'admin',
-    rows,
-    rows.some((r) => !isTerminal(r.status)),
-    auto.refetchInterval
-  )
+  const packRows = usePackRows('admin', rows, auto.refetchInterval)
 
   const columns = useMemo<DataTableColumn<AdminRun>[]>(() => {
     // A run is known by its tenant's slug; until the tenants are read the

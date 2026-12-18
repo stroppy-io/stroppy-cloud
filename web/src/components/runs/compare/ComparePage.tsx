@@ -132,8 +132,10 @@ const getStyles = (theme: GrafanaTheme2) => ({
 
 // runOf is the run a comparison column shows: enough of it for its package
 // cells.
-function runOf(column: Comparison['columns'][number]): Pick<Run, 'id' | 'pack'> {
-  return { id: column.run_id, pack: column.pack }
+function runOf(
+  column: Comparison['columns'][number]
+): Pick<Run, 'id' | 'pack'> & Partial<Pick<Run, 'status'>> {
+  return { id: column.run_id, pack: column.pack, status: column.status }
 }
 
 function RunPicker({
@@ -233,7 +235,7 @@ export function ComparePage({
   // A package run's stand and load come from its pinned test's row, as in
   // the run table, and a measure is titled with its package's own words.
   const runs = useMemo(() => data?.columns.map(runOf) ?? [], [data])
-  const pack = usePackRows({ slug }, runs, false, false)
+  const pack = usePackRows({ slug }, runs, false)
   // The test the baseline's render names: a measure is titled as its
   // package words it.
   const baseTest = baseline && pack.runs.get(baseline)?.test

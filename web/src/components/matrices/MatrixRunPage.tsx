@@ -18,7 +18,6 @@ import {
   Tooltip,
 } from '@grafana/ui'
 import { matrixSubmissionCounts } from '@helpers/matrix-submission'
-import { isTerminal } from '@helpers/run-status'
 import { formatDateTime } from '@helpers/time'
 import { usePackRows } from '@hooks/usePackRows'
 import { useTenant } from '@hooks/useTenant'
@@ -82,12 +81,7 @@ export function MatrixRunPage({
   }, [runs.data])
   const cells = run.data?.cells
   const packageRuns = useMemo(() => matrixRenderRuns(cells ?? [], statusOf), [cells, statusOf])
-  const packRows = usePackRows(
-    { slug },
-    packageRuns,
-    packageRuns.some((row) => !isTerminal(row.status)),
-    false
-  )
+  const packRows = usePackRows({ slug }, packageRuns, false)
 
   const reread = async () => {
     await Promise.all([client.invalidateQueries({ queryKey: keys.t(slug) }), run.refetch()])

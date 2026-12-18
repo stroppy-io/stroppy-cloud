@@ -327,7 +327,7 @@ function StandOpSummary({
 function Outcome({ slug, run, search }: { slug: string; run: Run; search: PackResultsSearch }) {
   const { t } = useTranslation()
   const styles = useStyles2(getStyles)
-  const rows = usePackRows({ slug }, [run], false, false)
+  const rows = usePackRows({ slug }, [run], false)
   return (
     <Stack direction="column" gap={1}>
       <SectionTitle

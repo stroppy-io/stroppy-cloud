@@ -1,6 +1,7 @@
 import { type PackListSurface, packRunQueries } from '@api/queries/pack-runs'
 import type { Run, Schemas } from '@api/types'
 import { noPackRows, type PackRows, packRowBatches, packRowsOf } from '@helpers/pack-rows'
+import { isTerminal } from '@helpers/run-status'
 import { useQueries } from '@tanstack/react-query'
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -15,22 +16,32 @@ function combineRows(queries: readonly { data?: Schemas['PackRenderedSet'] }[]):
   return packRowsOf(...queries.map(({ data }) => data))
 }
 
-// The queries of a list's cells: one per batch of package runs, by the
-// render endpoint's limit. The key names every run, so another list of runs
-// is another query. `refresh` is the list's own interval once nothing is live.
+// A run of a list as its cells are read: live ones change, finished ones not.
+export type PackRowRun = Pick<Run, 'id'> & Partial<Pick<Run, 'status'>>
+
+// The queries of a list's cells: the live runs apart from the finished ones,
+// each group in batches by the render endpoint's limit. A finished run's
+// cells do not change, so the live interval reads only the live runs;
+// `refresh` is the list's own interval for the rest. The key names every
+// run, so another list of runs is another query.
 export function packRowQueries(
   scope: PackRowsScope,
-  runs: readonly string[],
+  runs: readonly PackRowRun[],
   locale: Schemas['PackRenderRequest']['locale'],
-  live: boolean,
   refresh: false | number
 ) {
-  return packRowBatches(runs).map((ids) => ({
-    ...(scope === 'admin'
-      ? packRunQueries.adminSet(ids, locale, live)
-      : packRunQueries.set(scope.slug, ids, locale, live, scope.surface)),
-    refetchInterval: live ? liveRefresh : refresh,
-  }))
+  const groups: [boolean, string[]][] = [
+    [true, runs.filter((r) => !isTerminal(r.status)).map((r) => r.id)],
+    [false, runs.filter((r) => isTerminal(r.status)).map((r) => r.id)],
+  ]
+  return groups.flatMap(([live, ids]) =>
+    packRowBatches(ids).map((batch) => ({
+      ...(scope === 'admin'
+        ? packRunQueries.adminSet(batch, locale, live)
+        : packRunQueries.set(scope.slug, batch, locale, live, scope.surface)),
+      refetchInterval: live ? liveRefresh : refresh,
+    }))
+  )
 }
 
 // The cells a list shows: what the render answered for the runs on it and,
@@ -44,15 +55,14 @@ export function packRowsShown(loaded: PackRows, had: PackRows): PackRows {
 // Package cells of a list of runs: each pinned test names its `pages.row`.
 export function usePackRows(
   scope: PackRowsScope,
-  runs: readonly Pick<Run, 'id' | 'pack'>[],
-  live: boolean,
+  runs: readonly (PackRowRun & Pick<Run, 'pack'>)[],
   refresh: false | number
 ): PackRows {
   const { i18n } = useTranslation()
-  const ids = useMemo(() => runs.filter((r) => r.pack).map((r) => r.id), [runs])
+  const packRuns = useMemo(() => runs.filter((r) => r.pack), [runs])
   const locale = i18n.language.split('-')[0] === 'ru' ? 'ru' : 'en'
   const loaded = useQueries({
-    queries: packRowQueries(scope, ids, locale, live, refresh),
+    queries: packRowQueries(scope, packRuns, locale, refresh),
     combine: combineRows,
   })
 

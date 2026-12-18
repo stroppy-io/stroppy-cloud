@@ -14,7 +14,6 @@ import { matrixSubmissionCounts } from '@helpers/matrix-submission'
 import { inputWord } from '@helpers/pack-texts'
 import { runCaption } from '@helpers/run-caption'
 import { packStepPercent, stageText } from '@helpers/run-progress'
-import { isTerminal } from '@helpers/run-status'
 import { inputSummary, type TestAddress } from '@helpers/test-address'
 import { relativeTime } from '@helpers/time'
 import { useNow } from '@hooks/useNow'
@@ -101,7 +100,7 @@ function ViewAll({
 export function LiveNow({ runs, slug }: { runs: Run[]; slug: string }) {
   const { t } = useTranslation()
   const styles = useStyles2(getStyles)
-  const pack = usePackRows({ slug, surface: 'tile' }, runs, true, false)
+  const pack = usePackRows({ slug, surface: 'tile' }, runs, false)
   const now = useNow(
     1000,
     runs.some((run) => !!run.summary?.pack_step)
@@ -165,12 +164,7 @@ export function LiveNow({ runs, slug }: { runs: Run[]; slug: string }) {
 export function RecentRuns({ runs, slug }: { runs: Run[]; slug: string }) {
   const { t } = useTranslation()
   const styles = useStyles2(getStyles)
-  const pack = usePackRows(
-    { slug, surface: 'tile' },
-    runs,
-    runs.some((r) => !isTerminal(r.status)),
-    false
-  )
+  const pack = usePackRows({ slug, surface: 'tile' }, runs, false)
   return (
     <Panel
       title={t('dashboard.recent.title')}

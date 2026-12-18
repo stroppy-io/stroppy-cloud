@@ -35,11 +35,23 @@ describe('the package cells of a list', () => {
     expect(packRowKeys(packRowsShown(noPackRows, noPackRows))).toEqual([])
   })
 
-  it('read the cells of live runs more often than the rest', () => {
-    const live = packRowQueries({ slug: 'acme' }, ['run-1'], 'en', true, 30_000)[0]
-    const finished = packRowQueries({ slug: 'acme' }, ['run-1'], 'en', false, 30_000)[0]
+  // A finished run's cells do not change: a list with one live run reads
+  // only that run often, not every finished run beside it.
+  it('read the cells of live runs more often than the finished ones', () => {
+    const queries = packRowQueries(
+      { slug: 'acme' },
+      [
+        { id: 'done-1', status: 'completed' },
+        { id: 'live-1', status: 'running' },
+        { id: 'done-2', status: 'failed' },
+      ],
+      'en',
+      30_000
+    )
 
-    expect(live?.refetchInterval).toBe(10_000)
-    expect(finished?.refetchInterval).toBe(30_000)
+    expect(queries.map((q) => [q.queryKey.slice(-3), q.refetchInterval])).toEqual([
+      [[true, 'en', 'live-1'], 10_000],
+      [['en', 'done-1', 'done-2'], 30_000],
+    ])
   })
 })

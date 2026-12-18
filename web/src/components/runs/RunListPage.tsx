@@ -189,8 +189,7 @@ export function RunListPage({
   const rows = useMemo(() => list.data?.pages.flatMap((p) => p.data) ?? [], [list.data])
 
   // A package run's cells are `pages.row` of its pinned test.
-  const live = rows.some((r) => !isTerminal(r.status))
-  const packRows = usePackRows({ slug }, rows, live, auto.refetchInterval)
+  const packRows = usePackRows({ slug }, rows, auto.refetchInterval)
   const packColumns = useMemo<DataTableColumn<Run>[]>(
     () =>
       packRowKeys(packRows).map((column) =>
