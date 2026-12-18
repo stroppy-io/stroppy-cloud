@@ -134,7 +134,7 @@ func simInput(digest, pkgVersion string) spec.PackRun {
 		Registry: spec.Registry{URL: "https://registry.test", TokenSecret: "pack-token"},
 		Closure:  spec.ClosureRef{SHA256: digest},
 		Test:     "acme/x@v0/" + pkgVersion + "/x", Inputs: map[string]any{"warehouses": 4},
-		Observability: spec.Observability{Labels: map[string]string{"stroppy_run_id": simRunID, "stroppy_tenant": simTenant}},
+		Observability: spec.Observability{Labels: map[string]string{spec.ScopeRun: simRunID, spec.ScopeNamespace: "t-" + simTenant}},
 		Machines:      spec.MachineDefaults{Image: "ubuntu-2404-lts", DiskType: "network-ssd", Zone: "ru-central1-d"},
 		Lineup:        spec.DefaultLineup(),
 		Calibration: spec.Calibration{

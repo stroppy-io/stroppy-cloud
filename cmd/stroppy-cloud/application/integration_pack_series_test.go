@@ -15,6 +15,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stroppy-io/stroppy-cloud/pipelines/spec"
+
 	"github.com/stretchr/testify/require"
 	"go.starlark.net/starlark"
 
@@ -208,22 +210,26 @@ func TestIntegrationVictoriaFiltersBeforeAggregate(t *testing.T) {
 	ctx := t.Context()
 	end := time.Now().UTC().Add(-time.Minute).Truncate(time.Second)
 	at := end.Add(-2 * time.Second).UnixMilli()
-	payload := fmt.Sprintf("pack_scope_sample{stroppy_run_id=\"ours\"} 42 %d\npack_scope_sample{stroppy_run_id=\"other\"} 999 %d\n", at, at)
+	sample := func(run string, value int) string {
+		return fmt.Sprintf(`{"metric":{"__name__":"pack_scope_sample",%q:%q},"values":[%d],"timestamps":[%d]}`+"\n", spec.ScopeRun, run, value, at)
+	}
+	payload := sample("ours", 42) + sample("other", 999)
 	request, err := http.NewRequestWithContext(ctx, http.MethodPost,
-		victoriaMetricsURL+"/api/v1/import/prometheus", strings.NewReader(payload))
+		victoriaMetricsURL+"/api/v1/import", strings.NewReader(payload))
 	require.NoError(t, err)
-	request.Header.Set("Content-Type", "text/plain")
+	request.Header.Set("Content-Type", "application/json")
 	client := &http.Client{Timeout: 5 * time.Second}
 	response, err := client.Do(request)
 	require.NoError(t, err)
 	require.NoError(t, response.Body.Close())
 	require.Equal(t, http.StatusNoContent, response.StatusCode)
 
-	expr, err := check.ScopeMetricQuery("last_over_time((sum(pack_scope_sample))[5s:1s])", map[string]string{"stroppy_run_id": "ours"})
+	expr, err := check.ScopeMetricQuery("last_over_time((sum(pack_scope_sample))[5s:1s])", map[string]string{spec.ScopeRun: "ours"})
 	require.NoError(t, err)
 	params := url.Values{"query": {expr}, "time": {end.Format(time.RFC3339Nano)}}
 
-	eventually(t, 10*time.Second, func() bool {
+	// A fresh Victoria shows an import after about eight seconds.
+	eventually(t, 30*time.Second, func() bool {
 		req, err := http.NewRequestWithContext(ctx, http.MethodGet,
 			victoriaMetricsURL+"/api/v1/query?"+params.Encode(), http.NoBody)
 		require.NoError(t, err)

@@ -96,7 +96,7 @@ func TestProgressReadsTheOpenStep(t *testing.T) {
 	require.NotNil(t, live.Activities)
 	require.InDelta(t, 7, *live.Activities, 1e-9)
 	require.Equal(t, 2, store.asked())
-	require.Equal(t, map[string]string{spec.LabelRunID: r.ID.String()}, store.askedWith())
+	require.Equal(t, map[string]string{spec.ScopeRun: r.ID.String()}, store.askedWith())
 }
 
 // Nothing is asked for a run that shows no live progress.

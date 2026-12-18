@@ -9,6 +9,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stroppy-io/stroppy-cloud/pipelines/spec"
+
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 )
@@ -60,10 +62,14 @@ func TestE2EStepProgressIsReadFromTheMetricsStore(t *testing.T) {
 
 	// The workload reports its progress the way stroppy does.
 	id := receipt.ID.String()
-	lines := fmt.Sprintf("stroppy_progress_ratio{stroppy_run_id=%q} 0.42\n", id) +
-		fmt.Sprintf("stroppy_progress_activity_active{stroppy_run_id=%q} 1\n", id) +
-		fmt.Sprintf("stroppy_progress_current{stroppy_run_id=%q} 7\n", id)
-	res, err := http.Post(victoriaMetricsURL+"/api/v1/import/prometheus", "text/plain", strings.NewReader(lines))
+	// The executor labels every series of the run with graphene.run: JSON
+	// import, since the text format takes no dot in a label name.
+	now := time.Now().UnixMilli()
+	line := func(name string, value float64) string {
+		return fmt.Sprintf(`{"metric":{"__name__":%q,%q:%q},"values":[%g],"timestamps":[%d]}`+"\n", name, spec.ScopeRun, id, value, now)
+	}
+	lines := line("stroppy_progress_ratio", 0.42) + line("stroppy_progress_activity_active", 1) + line("stroppy_progress_current", 7)
+	res, err := http.Post(victoriaMetricsURL+"/api/v1/import", "application/json", strings.NewReader(lines))
 	require.NoError(t, err)
 	defer res.Body.Close()
 	require.Equal(t, http.StatusNoContent, res.StatusCode)

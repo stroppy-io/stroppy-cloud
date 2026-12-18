@@ -1704,7 +1704,11 @@ without them ends the run with `report_missing` and `error: too_large`.
 
 **Telemetry.** Every container of the run gets `OTEL_RESOURCE_ATTRIBUTES`
 (`stroppy_run_id`, `stroppy_tenant`, `stroppy_machine`, `stroppy_step`): the
-labels of its series. A service with a `scrape` is read by the executor
+labels of its series. A query of the run (a measure, an alert, a wait, the
+step's progress) selects by the executor's own labels, `graphene.run` and
+`graphene.namespace`, which every series of the run carries — scraped
+exporter series too, which have no `stroppy_*` labels — and no container
+can set. A service with a `scrape` is read by the executor
 on its machine's loopback: the port the scrape names with its path
 (`:9187/metrics`), else its first port (`/metrics`). The executor ships
 the readings under its own credential. The

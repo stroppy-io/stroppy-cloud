@@ -37,8 +37,8 @@ func RegistrySecret(runID string) string { return registryPrefix + runID }
 
 // The identity labels on every series of a run.
 const (
-	labelRun    = spec.LabelRunID
-	labelTenant = spec.LabelTenant
+	labelRun       = spec.ScopeRun
+	labelNamespace = spec.ScopeNamespace
 )
 
 // Config is what every pack run is prepared with.
@@ -202,7 +202,7 @@ func (s *Service) PrepareInput(ctx context.Context, actor auth.Actor, scope Scop
 		},
 		Network: provider.NetworkOf(profile.Settings),
 		Observability: spec.Observability{
-			Labels: map[string]string{labelRun: runID.String(), labelTenant: scope.Slug},
+			Labels: map[string]string{labelRun: runID.String(), labelNamespace: scope.Namespace},
 		},
 	}
 

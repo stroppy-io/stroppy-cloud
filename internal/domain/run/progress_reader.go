@@ -141,7 +141,7 @@ func (p *Progress) remember(runID uuid.UUID, live StepLive) {
 
 // read asks the store for what the step names, scoped to the run.
 func (p *Progress) read(ctx context.Context, runID uuid.UUID, step spec.StepWindow) StepLive {
-	labels := map[string]string{spec.LabelRunID: runID.String()}
+	labels := map[string]string{spec.ScopeRun: runID.String()}
 
 	var live StepLive
 

@@ -77,10 +77,18 @@ func ContainerEntity(runID, container string) string {
 	return "docker/" + ContainerName(runID, container)
 }
 
-// The labels every series of a run carries (OTEL_RESOURCE_ATTRIBUTES of its
-// containers): a query of the run, and of the console reading the run's
-// progress, selects by them.
+// The identity the run gives its containers (OTEL_RESOURCE_ATTRIBUTES):
+// labels of the series a container sends itself.
 const (
 	LabelRunID  = "stroppy_run_id"
 	LabelTenant = "stroppy_tenant"
+)
+
+// The labels the executor puts on every series of a run, whatever its
+// source — a container's own telemetry or an exporter it scraped — and a
+// container cannot set: a query of the run, and the console reading its
+// progress, selects by them. Victoria keeps the dotted names as they are.
+const (
+	ScopeRun       = "graphene.run"
+	ScopeNamespace = "graphene.namespace"
 )

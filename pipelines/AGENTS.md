@@ -147,9 +147,14 @@ engine)`, `postgres_engine(i)`) и `packs/stroppy/orioledb@v0` 0.1.0
 Телеметрия прогона: контейнеры получают `OTEL_RESOURCE_ATTRIBUTES`
 (`stroppy_run_id`, `stroppy_tenant`, `stroppy_machine`, `stroppy_step`) —
 это метки их серий: Victoria хранит имя атрибута как есть (с точкой или
-подчёркиванием), а `MetricQuery` области выбирает серии по `stroppy_run_id`
-и `stroppy_tenant` (`runLabels()`, константы `label*` в `ctx.go`); атрибут
-`stroppy.run_id` серия не найдёт. Проверено на проде 2026-12-11: серии
+подчёркиванием). Область запроса прогона — метки исполнителя
+`graphene.run` и `graphene.namespace` (`spec.ScopeRun`,
+`spec.ScopeNamespace`; `runLabels()` в `ctx.go`, `Observability.Labels` от
+сервера, прогресс шага в сервере): их несёт каждый ряд прогона — и
+собственный ряд контейнера, и ряд, снятый с экспортера (`scrape`), на
+котором меток `stroppy_*` нет, — а контейнер их подделать не может. До
+0.8.38 область была `stroppy_run_id`, и запросы пакетов по рядам
+экспортеров (`db_cpu`, `repl_lag`) ничего не находили. Проверено на проде 2026-12-11: серии
 `service.name=stroppy` приходят с `graphene.run`, `graphene.agent`,
 `graphene.role=workload` — метки памяти и видимости хранят точки. Исполнитель на каждой машине открывает
 локальный приёмник OTLP (SDK `pkg/obs.StartReceiver`, роль `machine`:

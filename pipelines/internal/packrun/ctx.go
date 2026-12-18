@@ -182,7 +182,7 @@ func (r *run) runLabels() map[string]string {
 		labels[key] = value
 	}
 
-	labels[labelRunID] = r.in.RunID
+	labels[spec.ScopeRun] = r.in.RunID
 
 	return labels
 }
