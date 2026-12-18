@@ -794,7 +794,8 @@ hardware the launch gives it. The launch binding (`bind.machines`, contract
 `PackMachineOrder`) orders a machine for **every** role it does not place on
 a stand: `{vcpu, ram_gb, platform?, disks?}` — the provider's family
 (Yandex `standard-v3`, `highfreq-v3`; empty is the provider's default,
-`host.Provider.Platform`) and the size of each disk by key. There is no
+`host.Provider.Platform`) and the size of each disk by key. A role the
+inputs count to no machines (no replicas) orders none. There is no
 default: a role without one is refused (`pack_machine_not_given`), one with
 no vCPU or RAM too (`pack_machine_invalid`), and a role given both a
 machine and a stand (`pack_machine_and_stand`). A role on a stand runs on

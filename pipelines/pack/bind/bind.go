@@ -173,12 +173,26 @@ func bindRoles(thread *starlark.Thread, bound *Bound, binding spec.Binding, stan
 			return fmt.Errorf("stand: role %q: %w", role.Key, err)
 		}
 
+		count := len(brought)
+		if count == 0 {
+			if count, err = decl.RoleCount(thread, role, bound.Inputs); err != nil {
+				return fmt.Errorf("stand: role %q: %w", role.Key, err)
+			}
+
+			// A role counted to no machines (no replicas) orders nothing.
+			if count == 0 {
+				bound.Roles[role.Key] = nil
+
+				continue
+			}
+		}
+
 		ordered, err := machineOf(binding, role.Key)
 		if err != nil {
 			return fmt.Errorf("stand: %w", err)
 		}
 
-		machines, refusals, err := bindRole(thread, role, bound.Inputs, ordered, brought, bindingOf.Reuse)
+		machines, refusals, err := bindRole(thread, role, bound.Inputs, count, ordered, brought, bindingOf.Reuse)
 		if err != nil {
 			return fmt.Errorf("stand: %w", err)
 		}
@@ -425,23 +439,15 @@ func machineOf(binding spec.Binding, role string) (spec.MachineBinding, error) {
 	return machine, nil
 }
 
-// bindRole is a role's machines — as many as it counts on the inputs, each
+// bindRole is a role's count machines — as many as it counts on the inputs, each
 // the machine the launch orders with its disks' sizes — and their st values.
 // A bound role (brought machines) runs on the stand's machines instead, each
 // what its facts say. A disk the launch sizes below what the workload takes
 // is the platform's refusal; a disk with no need takes only the launch's size.
 func bindRole(
-	thread *starlark.Thread, role *abi.Role, inputs starlark.Value, ordered spec.MachineBinding,
+	thread *starlark.Thread, role *abi.Role, inputs starlark.Value, count int, ordered spec.MachineBinding,
 	brought []spec.BroughtMachine, reuse bool,
 ) ([]*Machine, []spec.Refusal, error) {
-	count := len(brought)
-	if count == 0 {
-		var err error
-		if count, err = decl.RoleCount(thread, role, inputs); err != nil {
-			return nil, nil, err
-		}
-	}
-
 	disks, refusals, err := roleDisks(thread, role, inputs, ordered, len(brought) > 0)
 	if err != nil {
 		return nil, nil, err

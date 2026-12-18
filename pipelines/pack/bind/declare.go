@@ -61,6 +61,11 @@ func Declare(
 			return nil, err
 		}
 
+		// A role counted to no machines asks the launch for none.
+		if count == 0 {
+			continue
+		}
+
 		disks := make([]DiskNeed, 0, len(role.Disks))
 
 		for _, disk := range role.Disks {

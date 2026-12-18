@@ -369,3 +369,28 @@ x = test("x", inputs = [], stand = stand, run = run)
 		Stands: map[string]spec.StandBinding{"db": {Stand: "lab", Machines: []string{"a", "b"}}},
 	}, lab))
 }
+
+// A role the inputs count to no machines (no replicas) orders nothing: the
+// launch gives it no machine, and Declare does not ask for one.
+func TestARoleOfNoMachinesNeedsNone(t *testing.T) {
+	t.Parallel()
+
+	const replicas = `
+def stand(i, env):
+    return [role("db"), role("db_replica", count = lambda i: i.replicas)]
+def run(ctx, i, st):
+    ctx.sleep(seconds(0), step = step("run"))
+x = test("x", inputs = [input.int("replicas", min = 0, default = 0)], stand = stand, run = run)
+`
+	l, _ := loadedWith(t, replicas, nil)
+	binding := spec.Binding{Machines: map[string]spec.MachineBinding{"db": {VCPU: 8, RAMGB: 32}}}
+
+	bound, err := Bind(l.Thread, l.Test, l.Inputs, profile, nil, binding, 100)
+	require.NoError(t, err)
+	require.Len(t, bound.All, 1)
+	require.Empty(t, bound.Roles["db_replica"])
+
+	roles, err := Declare(l.Thread, l.Test, l.Inputs, profile, nil, binding)
+	require.NoError(t, err)
+	require.Equal(t, []RoleNeed{{Key: "db", Count: 1, Disks: []DiskNeed{}}}, roles)
+}
