@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/graphene-ci/pipeline/pkg/activity"
+	"github.com/graphene-ci/pipeline/pkg/artifact"
 	"github.com/graphene-ci/pipeline/pkg/pipeline"
 
 	"github.com/stroppy-io/stroppy-cloud/pipelines/internal/activities"
@@ -80,15 +81,16 @@ func (r *run) netcheck(ctx pipeline.Context) error {
 		}
 	}
 
-	events.Emit(ctx, events.NetworkChecked, events.Payload{
-		"stage": "deploy", "total": countPairs(results), "failed": len(failed), "critical": len(failed), "pairs": failed,
-	})
+	r.net.stage, r.net.total, r.net.failed = "deploy", countPairs(results), failed
 
 	if len(failed) == 0 {
+		r.emitNet(ctx)
+
 		return nil
 	}
 
 	r.snapshotPairs(ctx, failed)
+	r.emitNet(ctx)
 
 	return platform(spec.FailLink, fmt.Errorf("%w: %s", ErrLinkUnreachable, describe(failed)), "",
 		map[string]string{"from": failed[0].From, "to": failed[0].To})
@@ -157,38 +159,130 @@ func describe(failed []activities.NetPath) string {
 	return strings.Join(parts, "; ")
 }
 
+// netReport is the run's connectivity as the server reads it from
+// network.checked: the last report replaces the earlier ones, so each one
+// carries every path and every snapshot so far.
+type netReport struct {
+	stage  string
+	total  int
+	failed []activities.NetPath
+	snaps  []netSnap
+	// handles are the snapshots' records, handed to the stand with the
+	// saved files after the phases (keep): a transfer needs the run's own
+	// context, which a phase cannot block on.
+	handles []pipeline.Resource[pipeline.ArtifactState]
+}
+
+// netSnap is a published network snapshot of a machine.
+type netSnap struct {
+	Machine  string `json:"machine"`
+	Artifact string `json:"artifact"`
+}
+
+// emitNet reports the connectivity and the snapshots so far.
+func (r *run) emitNet(ctx pipeline.Context) {
+	events.Emit(ctx, events.NetworkChecked, events.Payload{
+		"stage": r.net.stage, "total": r.net.total, "failed": len(r.net.failed), "critical": len(r.net.failed),
+		"pairs": r.net.failed, "snapshots": r.net.snaps,
+	})
+}
+
 // snapshotPairs takes the network state of both ends of the failed paths.
 func (r *run) snapshotPairs(ctx pipeline.Context, failed []activities.NetPath) {
-	ends := map[string]bool{}
+	involved := map[string][]string{}
+	line := describe(failed)
 
 	for i := range failed {
-		ends[failed[i].From] = true
-		ends[failed[i].To] = true
+		involved[failed[i].From] = []string{line}
+		involved[failed[i].To] = []string{line}
 	}
 
-	names := slices.Sorted(maps.Keys(ends))
+	r.capture(ctx, "probe", slices.Sorted(maps.Keys(involved)), involved)
+}
+
+// snapshotAll takes the network state of every machine of the run that has
+// no snapshot yet, under the label, and reports them: after a failure the
+// kernel log and the network name what the run's own error cannot (an OOM
+// kill, a disk error, a dropped link); after a completed run the warnings
+// and disk use at its end.
+func (r *run) snapshotAll(ctx pipeline.Context, label, reason string) {
+	if r.infra == nil || r.ctx.Err() != nil {
+		return
+	}
+
+	taken := map[string]bool{}
+	for _, snap := range r.net.snaps {
+		taken[snap.Machine] = true
+	}
+
+	involved := map[string][]string{}
+	names := make([]string, 0, len(r.infra.Order))
+
+	for _, name := range r.infra.Order {
+		if !taken[name] {
+			names = append(names, name)
+			involved[name] = []string{reason}
+		}
+	}
+
+	if len(names) == 0 {
+		return
+	}
+
+	r.capture(ctx, label, names, involved)
+	r.emitNet(ctx)
+}
+
+// capture snapshots the machines, each on its own agent, and uploads every
+// snapshot as an artifact the stand keeps (keep): the machines go with the
+// run. The snapshots are evidence: one that fails
+// is a warning, never the run's failure.
+func (r *run) capture(ctx pipeline.Context, label string, names []string, involved map[string][]string) {
+	paths := make([]string, len(names))
 	fns := make([]func(pipeline.Context) error, 0, len(names))
 
-	for _, name := range names {
+	for i, name := range names {
 		fns = append(fns, func(gctx pipeline.Context) error {
-			_, err := activity.Activity(
+			res, err := activity.Activity(
 				gctx,
 				r.agentOfMachine(name),
-				activity.Fn(
-					activities.NameNetSnapshot,
-					activities.NetSnapshot,
-					activities.NetSnapshotRequest{
-						Label:   "probe-" + name,
-						Machine: name,
-						Context: []string{describe(failed)},
-					},
-				),
+				activity.Fn(activities.NameNetSnapshot, activities.NetSnapshot, activities.NetSnapshotRequest{
+					Label: label + "-" + name, Machine: name, Context: involved[name],
+				}),
+				activity.WithGuarantee(activity.AtMostOnce),
 				activity.WithTimeout(snapshotTimeout),
 			)
+			if err != nil {
+				gctx.Logger().Warn("network snapshot failed", wordMachine, name, wordError, err)
 
-			return fmt.Errorf("%w: %w", ErrActivity, err)
+				return nil
+			}
+
+			paths[i] = res.Path
+
+			return nil
 		})
 	}
 
-	_ = parallel(ctx, names, fns) // the snapshots are evidence
+	_ = parallel(ctx, names, fns) // every snapshot reports its own failure
+
+	for i, name := range names {
+		if paths[i] == "" {
+			continue
+		}
+
+		artifactName := spec.SnapshotArtifactName(r.in.RunID, label, name)
+		// The record lives in the run's context, not the phase's: the upload
+		// outlives a phase that ends with the failure.
+		handle := pipeline.NewArtifact(r.ctx, artifactName, artifact.FromAgentFile(r.agentOfMachine(name), paths[i]))
+
+		if _, err := handle.TryReady(ctx); err != nil {
+			ctx.Logger().Warn("network snapshot upload failed", wordMachine, name, wordError, err)
+
+			continue
+		}
+
+		r.net.handles = append(r.net.handles, handle)
+		r.net.snaps = append(r.net.snaps, netSnap{Machine: name, Artifact: "artifact/" + artifactName})
+	}
 }

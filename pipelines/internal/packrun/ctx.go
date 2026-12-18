@@ -1107,27 +1107,25 @@ func (r *run) log(level string) builtins.Impl {
 	}
 }
 
-// snapshot takes a machine's network state into an artifact.
+// snapshot takes a machine's network state into an artifact, reported
+// with the run's connectivity like the platform's own snapshots: the
+// package's n-th snapshot of the run is labeled snapshot-n.
 func (r *run) snapshot() builtins.Impl {
 	return func(thread *starlark.Thread, args map[string]starlark.Value) (starlark.Value, error) {
 		frame := frameOf(thread)
 
-		agent, machine, err := frame.agentOf(args["m"])
+		_, machine, err := frame.agentOf(args["m"])
 		if err != nil {
 			return nil, fmt.Errorf("%w: %w", ErrActivity, err)
 		}
 
-		_, err = activity.Activity(
-			frame.ctx,
-			agent,
-			activity.Fn(activities.NameNetSnapshot, activities.NetSnapshot, activities.NetSnapshotRequest{
-				Label: "snapshot-" + machine.Name, Machine: machine.Name,
-			}),
-			atSource(activitySource(positionOf(thread)), activity.WithTimeout(snapshotTimeout))...,
-		)
-		if err != nil {
-			frame.ctx.Logger().Warn("snapshot did not run", wordMachine, machine.Name, wordError, err)
-		}
+		r.nextSnapshot++
+		pos := positionOf(thread)
+		label := fmt.Sprintf("snapshot%d", r.nextSnapshot)
+		r.capture(frame.ctx, label, []string{machine.Name}, map[string][]string{
+			machine.Name: {fmt.Sprintf("package snapshot at %s:%d", pos.File, pos.Line)},
+		})
+		r.emitNet(frame.ctx)
 
 		return starlark.None, nil
 	}

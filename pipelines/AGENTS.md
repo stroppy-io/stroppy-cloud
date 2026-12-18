@@ -333,8 +333,16 @@ yandex: все три профиля — standard-v3: семей highcpu-v3/high
   объявленная связь стенда (`Stand.Links`) дозванивается до порта сервиса
   или ssh машины через `stroppy.net.probe` (dial 3 с, окно 60 с, activity
   2 мин, `AtMostOnce`). Неудачный путь снимает оба конца
-  `stroppy.net.snapshot` и валит deploy; milestone `network.checked` несёт
-  пути и артефакты снимков. `ctx.snapshot(machine)` даёт тот же снимок пакету.
+  `stroppy.net.snapshot` (метка `probe`) и валит deploy. Упавший прогон
+  снимает каждую ещё не снятую машину (`failure`), завершённый — каждую
+  (`final`), `ctx.snapshot(machine)` пакета — `snapshot<n>` (`snapshotAll`,
+  `capture` в `netcheck.go`). Снимок — артефакт
+  `spec.SnapshotArtifactName` (`<run>-netdiag-<метка>-<машина>`), запись в
+  `r.ctx`, передача стенду на `spec.ArtifactRetention` — в `keep` вместе с
+  сохранёнными файлами (ToStand из фазы невозможен). Milestone
+  `network.checked` повторяется после каждого снимка и несёт все пути и
+  все снимки на этот момент (`snapshots: [{machine, artifact}]`): сервер
+  берёт последний.
   Путь в milestone — `activities.NetPath` (`from` — машина, которая набирала,
   `to` — машина, которую набирали; порт, адрес, исход): его читает сервер
   (`internal/domain/run/connectivity.go`), и `TestConnectivityReadsThePipelinesPath`

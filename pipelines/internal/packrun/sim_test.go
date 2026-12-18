@@ -340,6 +340,65 @@ func (s *sim) payloadOf(t *testing.T, name string) map[string]any {
 	return nil
 }
 
+// lastPayloadOf is the last payload of a milestone: a later report
+// replaces an earlier one.
+func (s *sim) lastPayloadOf(t *testing.T, name string) map[string]any {
+	t.Helper()
+
+	for i := len(s.payloads) - 1; i >= 0; i-- {
+		if s.payloads[i].Name != name {
+			continue
+		}
+
+		var out map[string]any
+		require.NoError(t, json.Unmarshal(s.payloads[i].Payload, &out))
+
+		return out
+	}
+
+	require.FailNow(t, "the milestone was not emitted", name)
+
+	return nil
+}
+
+// requireSnapshots asserts the network snapshots a network.checked report
+// names: one per machine, under the label, each a stored artifact.
+func requireSnapshots(t *testing.T, s *sim, checked map[string]any, label string, machines ...string) {
+	t.Helper()
+
+	snaps, ok := checked["snapshots"].([]any)
+	require.True(t, ok, "the snapshots: %v", checked["snapshots"])
+
+	got := make([]string, 0, len(snaps))
+
+	for _, raw := range snaps {
+		snap, isMap := raw.(map[string]any)
+		require.True(t, isMap)
+
+		machine, _ := snap["machine"].(string)
+		if snap["artifact"] != "artifact/"+spec.SnapshotArtifactName(simRunID, label, machine) {
+			continue
+		}
+
+		_, stored := s.w.Resource(ref.OwnerRef(snap["artifact"].(string)))
+		require.True(t, stored, "artifact of %s", machine)
+
+		got = append(got, machine)
+	}
+
+	require.ElementsMatch(t, machines, got)
+}
+
+// machineNames are the names of the run's machines.
+func machineNames(result spec.PackResult) []string {
+	names := make([]string, 0, len(result.Machines))
+	for _, machine := range result.Machines {
+		names = append(names, machine.Name)
+	}
+
+	return names
+}
+
 // liveInstances are the VMs still there.
 func (s *sim) liveInstances() []string {
 	var out []string
@@ -620,8 +679,24 @@ func TestSimulatedPackRun(t *testing.T) {
 				require.True(t, before(s.events, StepFinished, FileSaved))
 				require.True(t, s.hasEvent(PlatformTeardown))
 
+				// Every machine leaves its final snapshot (kernel warnings,
+				// disks, network at the end) before it goes.
+				requireSnapshots(t, s, s.lastPayloadOf(t, events.NetworkChecked), "final", machineNames(result)...)
+
 				// The machines are gone.
 				require.Empty(t, s.liveInstances())
+			},
+		},
+		{
+			// A package's own snapshot is an artifact reported with the
+			// run's connectivity, numbered in the run.
+			name: "a package snapshot is an artifact", version: "0.1.0",
+			body: `    ctx.snapshot(st.db.first())
+    ctx.sleep(seconds(0), step = s_run)`,
+			check: func(t *testing.T, s *sim, result spec.PackResult, werr error) {
+				t.Helper()
+				require.NoError(t, werr)
+				requireSnapshots(t, s, s.lastPayloadOf(t, events.NetworkChecked), "snapshot1", "db-1")
 			},
 		},
 		{
@@ -663,6 +738,10 @@ func TestSimulatedPackRun(t *testing.T) {
 				// The partial result repeats the failure; the stand is gone.
 				require.Equal(t, failure, result.Failure)
 				require.True(t, s.hasEvent(PlatformTeardown))
+
+				// Every machine of the failed run is snapshotted first: what
+				// the failure cannot name (an OOM kill, a dropped link).
+				requireSnapshots(t, s, s.lastPayloadOf(t, events.NetworkChecked), "failure", machineNames(result)...)
 				require.Empty(t, s.liveInstances())
 			},
 		},
@@ -733,6 +812,11 @@ func TestSimulatedPackRun(t *testing.T) {
 				require.Equal(t, "db-1", pair["to"])
 				require.EqualValues(t, 22, pair["port"], "a role's machines are dialed on ssh")
 				require.Equal(t, "refused", pair["outcome"])
+
+				// Both ends of the failed path are snapshotted, and each
+				// snapshot is an artifact the stand keeps: the machines go with
+				// the run.
+				requireSnapshots(t, s, s.lastPayloadOf(t, events.NetworkChecked), "probe", "db-1")
 			},
 		},
 		{

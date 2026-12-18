@@ -69,12 +69,16 @@ type run struct {
 	collectors map[id.AgentId]collector
 	// nextJob distinguishes invocations, even when they share a machine and image.
 	nextJob int
+	// nextSnapshot numbers the package's own network snapshots.
+	nextSnapshot int
 	// reports are the stand's machines as the run sees them; steals are the
 	// noise poller's samples per machine; links the measured bandwidths.
 	reports map[string]*spec.MachineReport
 	steals  map[string][]float64
 	stealMu sync.Mutex
 	links   []spec.LinkSpeed
+	// net is the connectivity report: paths and snapshots so far.
+	net netReport
 	// noiseCancel stops the noise pollers when the test ends.
 	noiseCancel func()
 	// agents are every machine's agent as activities target them — declared
@@ -237,14 +241,14 @@ func (r *run) phases(ctx pipeline.Context) (spec.PackResult, error) {
 	}
 
 	if err := r.deploy(ctx); err != nil {
-		r.snapshots(ctx)
+		r.snapshotAll(ctx, "failure", "run failed: "+err.Error())
 		r.abandon(ctx)
 
 		return r.endWith(ctx, err)
 	}
 
 	if err := r.workload(ctx); err != nil {
-		r.snapshots(ctx)
+		r.snapshotAll(ctx, "failure", "run failed: "+err.Error())
 		r.abandon(ctx)
 
 		return r.endWith(ctx, err)
@@ -255,6 +259,8 @@ func (r *run) phases(ctx pipeline.Context) (spec.PackResult, error) {
 
 		return r.endWith(ctx, err)
 	}
+
+	r.snapshotAll(ctx, "final", "run completed")
 
 	if err := r.teardown(ctx, true); err != nil {
 		return r.endWith(ctx, err)
@@ -273,7 +279,7 @@ func (r *run) keep(ctx pipeline.Context) {
 		return
 	}
 
-	for _, handle := range r.st.saved() {
+	for _, handle := range append(r.st.saved(), r.net.handles...) {
 		if _, err := handle.TryReady(ctx); err != nil {
 			ctx.Logger().Warn("saved file upload failed", wordError, err.Error())
 
@@ -333,33 +339,6 @@ func (r *run) result() spec.PackResult {
 	}
 
 	return result
-}
-
-// snapshots takes every machine's network state after a failure: the
-// evidence the operator needs.
-func (r *run) snapshots(ctx pipeline.Context) {
-	if r.infra == nil {
-		return
-	}
-
-	names := make([]string, 0, len(r.infra.Order))
-	fns := make([]func(pipeline.Context) error, 0, len(r.infra.Order))
-
-	for _, name := range r.infra.Order {
-		machine := r.infra.Machines[name]
-		names = append(names, name)
-		fns = append(fns, func(gctx pipeline.Context) error {
-			_, err := activity.Activity(gctx, machine.Agent,
-				activity.Fn(activities.NameNetSnapshot, activities.NetSnapshot, activities.NetSnapshotRequest{
-					Label: "failure-" + name, Machine: name, Context: []string{"run failed"},
-				}), activity.WithTimeout(snapshotTimeout))
-
-			return fmt.Errorf("%w: %w", ErrActivity, err)
-		})
-	}
-
-	// The snapshots are evidence; their loss is logged, never fatal.
-	_ = parallel(ctx, names, fns)
 }
 
 // cleanup announces the teardown phase unless the stand was kept: the SDK's

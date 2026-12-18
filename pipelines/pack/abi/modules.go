@@ -1130,7 +1130,8 @@ func Modules() []*Module {
 					Params: logParams(typ),
 				},
 				{
-					Name: "ctx.snapshot", Module: ModCtx, Result: None(), Doc: "Takes machine snapshots.",
+					Name: "ctx.snapshot", Module: ModCtx, Result: None(),
+					Doc:    "Takes the machine's network state into an artifact the run reports.",
 					Params: []Param{req("m", typ.mach(), "Machine.")},
 				},
 				{

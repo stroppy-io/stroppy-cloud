@@ -275,8 +275,13 @@ func installMachines(sim *pipelinetest.World, world *World) {
 
 	pipelinetest.Handle1(
 		sim, activities.NameNetSnapshot,
-		func(_ workflow.Context, req activities.NetSnapshotRequest) (activities.NetSnapshotResult, error) {
-			return activities.NetSnapshotResult{Path: "/ws/netdiag/" + req.Label + ".txt", Commands: snapshotCommands}, nil
+		func(ctx workflow.Context, req activities.NetSnapshotRequest) (activities.NetSnapshotResult, error) {
+			// The snapshot is a file of the machine, as the agent writes it:
+			// the run uploads it from there.
+			path := "/ws/netdiag/" + req.Label + ".txt"
+			world.SetFile(pipelinetest.Agent(ctx), path, "# "+req.Machine+"\n# "+strings.Join(req.Context, "\n# ")+"\n")
+
+			return activities.NetSnapshotResult{Path: path, Commands: snapshotCommands}, nil
 		},
 	)
 }

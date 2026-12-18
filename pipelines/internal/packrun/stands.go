@@ -155,7 +155,7 @@ func (r *run) deployOnly(ctx pipeline.Context) (spec.PackResult, error) {
 	}
 
 	if err := r.deploy(ctx); err != nil {
-		r.snapshots(ctx)
+		r.snapshotAll(ctx, "failure", "deploy failed: "+err.Error())
 		r.abandon(ctx)
 
 		return r.endWith(ctx, err)

@@ -64,6 +64,14 @@ func ArtifactName(runID, file string) string {
 	return runID + "-file-" + file
 }
 
+// SnapshotArtifactName is the artifact of a machine's network snapshot:
+// the moment (probe, failure, final) and the machine, under the run's id
+// like every record of the run. A package file key takes no hyphen, so the
+// two never meet.
+func SnapshotArtifactName(runID, label, machine string) string {
+	return runID + "-netdiag-" + label + "-" + machine
+}
+
 // ContainerEntity is the telemetry entity of a container.
 func ContainerEntity(runID, container string) string {
 	return "docker/" + ContainerName(runID, container)

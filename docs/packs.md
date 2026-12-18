@@ -1644,7 +1644,12 @@ checks the links. The workload is `run(ctx, i, st)`: every `ctx` primitive
 is an activity. Collecting gathers the rows; teardown undoes the host settings
 and, when the run succeeded and asked to keep, hands the stand over
 instead of destroying it. After a failure the stand is torn down as well
-(a keep is ignored), after the network snapshots. A sysfs setting is
+(a keep is ignored), after the network snapshots. Every machine leaves a
+network snapshot (addresses, routes, sockets, firewall, kernel log, disks)
+as an artifact the run page links under connectivity: both ends of a
+failed link (`probe`), every machine of a failed run (`failure`) or of a
+completed one before teardown (`final`), and the package's own
+`ctx.snapshot(m)` (`snapshot1`, `snapshot2`, …). A sysfs setting is
 written only after reading a restorable prior value. For attributes that
 list choices, such as transparent huge pages, the platform restores the
 selected token rather than the list. Teardown undoes applied settings in
