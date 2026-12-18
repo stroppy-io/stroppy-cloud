@@ -25,18 +25,15 @@ const (
 	netProbeTimeout = 2 * time.Minute
 )
 
-// netcheck verifies every declared link: from reaches to (the service's
-// port, or the machine's ssh). A failed path ends the deploy after the
-// snapshots of both ends.
+// netcheck verifies the stand's paths: every declared link dials its
+// service's serving port (the first it declares, or the machine's ssh) and
+// must pass; every other port of every service is dialed from every other
+// machine softly — a port only some nodes open (a master, a monitor) would
+// otherwise fail a sound stand — and a soft path that fails is a warning in
+// the report, as the old run checked the whole matrix. A failed link ends
+// the deploy after the snapshots of both ends.
 func (r *run) netcheck(ctx pipeline.Context) error {
-	sources := map[string][]activities.NetTarget{}
-
-	for _, link := range r.bound.Stand.Links {
-		for _, machine := range r.machinesOfNamed(link.From) {
-			sources[machine.Name] = append(sources[machine.Name], r.targetsOf(link.To)...)
-		}
-	}
-
+	sources := r.netPlan()
 	names := slices.Sorted(maps.Keys(sources))
 	fns := make([]func(pipeline.Context) error, 0, len(names))
 	results := make([][]activities.NetPairResult, len(names))
@@ -70,30 +67,43 @@ func (r *run) netcheck(ctx pipeline.Context) error {
 	_ = parallel(ctx, names, fns) // every path records its outcome
 
 	// The failed paths as the server reads them: each with the machine
-	// that dialed it.
-	var failed []activities.NetPath
+	// that dialed it, the links' first.
+	var failed, critical []activities.NetPath
 
 	for i, pairs := range results {
 		for _, pair := range pairs {
-			if pair.Outcome != activities.NetOK {
-				failed = append(failed, activities.PathOf(names[i], pair))
+			if pair.Outcome == activities.NetOK {
+				continue
+			}
+
+			path := activities.PathOf(names[i], pair)
+			if path.Critical {
+				critical = append(critical, path)
+			} else {
+				failed = append(failed, path)
 			}
 		}
 	}
 
-	r.net.stage, r.net.total, r.net.failed = "deploy", countPairs(results), failed
+	r.net.stage, r.net.total = "deploy", countPairs(results)
+	r.net.failed = slices.Concat(critical, failed)
 
-	if len(failed) == 0 {
-		r.emitNet(ctx)
+	if len(r.net.failed) > 0 {
+		r.snapshotPairs(ctx, r.net.failed)
+	}
 
+	r.emitNet(ctx)
+
+	if len(failed) > 0 {
+		ctx.Logger().Warn("network paths outside the stand's links do not pass", "paths", describe(failed))
+	}
+
+	if len(critical) == 0 {
 		return nil
 	}
 
-	r.snapshotPairs(ctx, failed)
-	r.emitNet(ctx)
-
-	return platform(spec.FailLink, fmt.Errorf("%w: %s", ErrLinkUnreachable, describe(failed)), "",
-		map[string]string{"from": failed[0].From, "to": failed[0].To})
+	return platform(spec.FailLink, fmt.Errorf("%w: %s", ErrLinkUnreachable, describe(critical)), "",
+		map[string]string{"from": critical[0].From, "to": critical[0].To})
 }
 
 // machinesOfNamed are the bound machines a link's end names: a role's, a
@@ -115,22 +125,85 @@ func (r *run) machinesOfNamed(named abi.Named) []*bind.Machine {
 	return nil
 }
 
-// targetsOf is what a link's `to` end dials: the service's machines on its
-// first port, or the role's machines on ssh.
-func (r *run) targetsOf(named abi.Named) []activities.NetTarget {
-	targets := make([]activities.NetTarget, 0, len(r.machinesOfNamed(named)))
+// netPlan is what each machine dials, by machine: the serving ports of its
+// links, critical, then every port of every service on another machine,
+// soft. A path both ways is critical.
+func (r *run) netPlan() map[string][]activities.NetTarget {
+	sources := map[string][]activities.NetTarget{}
+	add := func(from string, target activities.NetTarget) {
+		for i, known := range sources[from] {
+			if known.Machine == target.Machine && known.Port == target.Port {
+				sources[from][i].Critical = known.Critical || target.Critical
 
-	port := probePort
+				return
+			}
+		}
 
-	if named.Kind == kindService {
-		if svc := r.serviceOf(named.Key); svc != nil && len(svc.Ports) > 0 {
-			port = svc.Ports[0]
+		sources[from] = append(sources[from], target)
+	}
+
+	for _, link := range r.bound.Stand.Links {
+		for _, machine := range r.machinesOfNamed(link.From) {
+			for _, target := range r.targetsOf(link.To) {
+				add(machine.Name, target)
+			}
 		}
 	}
 
-	for _, machine := range r.machinesOfNamed(named) {
+	everyone := r.boundMachines()
+
+	for _, svc := range r.bound.Stand.Services {
+		for _, to := range r.machinesOf(svc.On) {
+			for _, port := range svc.Ports {
+				for _, from := range everyone {
+					if from.Name != to.Name {
+						add(from.Name, activities.NetTarget{
+							Machine: to.Name, Address: to.Value.IP, Port: port, Container: svc.Key,
+						})
+					}
+				}
+			}
+		}
+	}
+
+	return sources
+}
+
+// boundMachines are the run's machines, each once, by name.
+func (r *run) boundMachines() []*bind.Machine {
+	byName := map[string]*bind.Machine{}
+
+	for _, key := range slices.Sorted(maps.Keys(r.bound.Roles)) {
+		for _, machine := range r.bound.Roles[key] {
+			byName[machine.Name] = machine
+		}
+	}
+
+	out := make([]*bind.Machine, 0, len(byName))
+	for _, name := range slices.Sorted(maps.Keys(byName)) {
+		out = append(out, byName[name])
+	}
+
+	return out
+}
+
+// targetsOf is what a link's `to` end dials: the service's machines on its
+// serving port, or the role's machines on ssh.
+func (r *run) targetsOf(named abi.Named) []activities.NetTarget {
+	port, container := probePort, ""
+
+	if named.Kind == kindService {
+		if svc := r.serviceOf(named.Key); svc != nil && len(svc.Ports) > 0 {
+			port, container = svc.Ports[0], svc.Key
+		}
+	}
+
+	machines := r.machinesOfNamed(named)
+	targets := make([]activities.NetTarget, 0, len(machines))
+
+	for _, machine := range machines {
 		targets = append(targets, activities.NetTarget{
-			Machine: machine.Name, Address: machine.Value.IP, Port: port, Critical: true,
+			Machine: machine.Name, Address: machine.Value.IP, Port: port, Container: container, Critical: true,
 		})
 	}
 
@@ -181,8 +254,16 @@ type netSnap struct {
 
 // emitNet reports the connectivity and the snapshots so far.
 func (r *run) emitNet(ctx pipeline.Context) {
+	critical := 0
+
+	for i := range r.net.failed {
+		if r.net.failed[i].Critical {
+			critical++
+		}
+	}
+
 	events.Emit(ctx, events.NetworkChecked, events.Payload{
-		"stage": r.net.stage, "total": r.net.total, "failed": len(r.net.failed), "critical": len(r.net.failed),
+		"stage": r.net.stage, "total": r.net.total, "failed": len(r.net.failed), "critical": critical,
 		"pairs": r.net.failed, "snapshots": r.net.snaps,
 	})
 }
