@@ -1,5 +1,6 @@
 load("@testing", "t")
-load("tpcds.star", "tpcds", "tpcds_benchmark", "tpcds_benchmark_orioledb", "benchmark_streams_shape")
+load("stroppy/picodata@v0/picodata.star", "script_needs_26")
+load("tpcds.star", "tpcds_picodata", "tpcds", "tpcds_benchmark", "tpcds_benchmark_orioledb", "benchmark_streams_shape")
 
 def test_the_benchmark_opens_one_session_per_stream():
     t.eq(len(t.stand(tpcds_benchmark, inputs = {"scale_factor": 1.0}).runner.all()), 1)
@@ -64,3 +65,7 @@ def test_the_report_is_read_without_its_series_and_saved_whole():
     ])
     saves = t.calls(ctx, "save")
     t.eq([(c["path"], c.get("content")) for c in saves], [("/ws/out/report.json", None)])
+
+# Picodata 25.3 cannot run it with stroppy 6.7.1; 26.1 can.
+def test_picodata_25_3_is_refused():
+    t.refused(tpcds_picodata, t.bind(tpcds_picodata, inputs = {"scale_factor": 0.1, "version": "25.3"}), script_needs_26)

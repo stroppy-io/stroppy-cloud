@@ -236,6 +236,12 @@ memtx_too_small = refusal("memtx_too_small", params = ["need_gb", "have_gb"])
 tier_needs_machines = refusal("tier_needs_machines", params = ["replication_factor", "per_machine", "machines"])
 # TPC-H's largest relation on the move does not fit the machine's memory.
 motion_rows_too_many = refusal("motion_rows_too_many", params = ["need", "have"])
+# What Picodata 25.3 cannot run with stroppy 6.7.1, and 26.1 can (checked
+# on 25.3.8 and 26.1.3): TPC-H and TPC-DS load a date where the column is a
+# timestamptz ("'1996-01-02' is not a valid timestamptz"), banking reads its
+# total as Int8 and 25.3 answers a decimal.
+_needs_26 = {"tpch/tx": "TPC-H", "tpcds": "TPC-DS", "banking": "banking"}
+script_needs_26 = refusal("script_needs_26", params = ["script"])
 
 # _layout is how the launch's tiers fall on the machines: the machines of
 # the database, the launch's class over the engine's, and the instances
@@ -256,6 +262,8 @@ def _layout(i, env):
 # tuning auto TPC-H's rows on the move need what a machine's memory holds.
 # facts carries the workload's script, its data and its sessions.
 def _can_start(i, st, facts):
+    if i.version == "25.3" and facts.script in _needs_26:
+        refuse(script_needs_26, script = _needs_26[facts.script])
     lay = _layout(i, st.env)
     for t in lay.tiers:
         if t["tier"]["replication_factor"] > lay.machines:
@@ -384,7 +392,7 @@ picodata_metrics = [
     pick("pico_conflicts", expr = "sum(rate(tnt_memtx_mvcc_conflicts[1m]))"),
 ]
 
-picodata = struct(metrics = picodata_metrics, refusals = [memtx_too_small, tier_needs_machines, motion_rows_too_many], can_start = _can_start, inputs = _inputs, scripts = ["tpcc/tx", "tpcb/tx", "tpch/tx", "tpcds", "simple", "execute_sql", "baseline", "banking"],
+picodata = struct(metrics = picodata_metrics, refusals = [memtx_too_small, tier_needs_machines, motion_rows_too_many, script_needs_26], can_start = _can_start, inputs = _inputs, scripts = ["tpcc/tx", "tpcb/tx", "tpch/tx", "tpcds", "simple", "execute_sql", "baseline", "banking"],
                   driver = "picodata", stand = _stand, url = _url, rules = _rules,
                   # The run table's name of the stand: a CEL expression over the run's inputs.
                   subject = "'Picodata ' + inputs.version + ' · ×' + string(inputs.nodes) + (inputs.haproxy > 0 ? ' · HAProxy' : '')",

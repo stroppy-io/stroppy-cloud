@@ -1,5 +1,5 @@
 load("@testing", "t")
-load("stroppy/picodata@v0/picodata.star", "motion_rows_too_many")
+load("stroppy/picodata@v0/picodata.star", "motion_rows_too_many", "script_needs_26")
 load("stroppy/std@v0/runs.star", "runs")
 load("stroppy/std@v0/workload.star", "runner_failed")
 load("tpch.star", "tpch", "tpch_picodata", "tpch_greenplum", "tpch_full", "tpch_power", "tpch_throughput", "power_seconds", "throughput_seconds", "qphh", "min_streams", "streams_too_few", "ineligible_scale")
@@ -113,3 +113,10 @@ def test_a_failed_report_fails_the_run():
                           "measurement_seconds": 30, "metrics": {}, "errors": {}})
     ctx = t.fake_ctx(files = {"/ws/out/report.json": report}, inputs = {"scale_factor": 1.0})
     t.failed(tpch_power, ctx, runner_failed)
+
+# Picodata 25.3 cannot load TPC-H: it refuses a date for a timestamptz
+# parameter ('1996-01-02' is not a valid timestamptz, stroppy 6.7.1 on
+# 25.3.8); 26.1 loads it. TPC-C runs on both.
+def test_picodata_25_3_refuses_tpc_h():
+    t.refused(tpch_picodata, t.bind(tpch_picodata, inputs = {"scale_factor": 0.1, "version": "25.3"}), script_needs_26)
+    t.stand(tpch_picodata, inputs = {"scale_factor": 0.1, "version": "26.1"})

@@ -149,3 +149,7 @@ def test_the_server_holds_the_pool_not_every_virtual_user():
     st = t.stand(tpcc, inputs = {"runs": [{"name": "big", "vus": 1000, "duration": seconds(60)}]})
     conf = st.postgres.files(st.db.first())[postgres.pg_conf]
     t.eq("max_connections = 100\n" in conf, True)
+
+# TPC-C runs on Picodata 25.3 (stroppy 6.7.1 on 25.3.8): no refusal.
+def test_picodata_25_3_runs_tpc_c():
+    t.stand(tpcc_picodata, inputs = {"version": "25.3"})
