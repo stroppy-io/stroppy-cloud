@@ -93,6 +93,29 @@ func TestSimulatedPackRunStands(t *testing.T) {
 			},
 		},
 		{
+			// The run that deployed the stand left its node exporter there:
+			// its port is taken, the next run attaches to it.
+			name: "a brought machine's kept node exporter is attached",
+			body: happyBody,
+			seed: labMachines(),
+			bind: func(in *spec.PackRun) {
+				machines := labMachines()
+				machines[0].Services = append(machines[0].Services,
+					spec.BroughtService{Name: "old-exporter", Key: spec.NodeExporterKey, Image: spec.NodeExporterImage})
+				in.Stands = map[string]spec.BroughtStand{labStand: {ID: labStand, Machines: machines}}
+				in.Binding = spec.Binding{Stands: map[string]spec.StandBinding{"db": {Stand: labStand, Machines: []string{"pg-1"}}}}
+			},
+			check: func(t *testing.T, s *sim, result spec.PackResult) {
+				t.Helper()
+
+				require.Len(t, result.Steps, 1, "the test ran")
+				require.Contains(t, s.attached, "old-exporter")
+				for _, r := range s.w.Resources() {
+					require.NotContains(t, string(r.Ref), "pg-1-"+spec.NodeExporterKey, "no second exporter on the kept one's port")
+				}
+			},
+		},
+		{
 			name: "a reused service attaches to the kept container",
 			body: happyBody,
 			seed: labMachines(),

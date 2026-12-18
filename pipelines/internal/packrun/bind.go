@@ -263,7 +263,7 @@ func (r *run) provisionMachines(ctx pipeline.Context, loaded *loadedPack, bound 
 			ctx,
 			spec.AgentName(r.in.RunID, machine.Name),
 			pipeline.WithLabels(
-				map[string]string{wordRole: machine.Role, wordMachine: machine.Name, "stroppy-run": r.in.RunID},
+				map[string]string{wordRole: machine.Role, wordMachine: machine.Name, runLabel: r.in.RunID},
 			),
 		)
 	}

@@ -21,6 +21,12 @@ const wordStand = "stand"
 // compares its declaration with when the stand is reused.
 const imageLabel = "stroppy-image"
 
+// runLabel on a record names the run that created it.
+const runLabel = "stroppy-run"
+
+// hostNetwork is the network every container of a run joins: the machine's.
+const hostNetwork = "host"
+
 // standID is the named stand a run hands its records to: the one a kept
 // run goes to, or the one a stand operation works on.
 func (r *run) standID() id.StandId {

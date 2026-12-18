@@ -33,6 +33,16 @@ func AgentName(runID, machine string) string {
 	return id + "-" + machine
 }
 
+// The platform's own exporter of a machine's host: CPU, memory, disks,
+// filesystems and network, on every machine of every run, whatever the
+// package declares. The key marks it among the services a stand keeps; it
+// is not a package key (those take no hyphen).
+const (
+	NodeExporterImage = "quay.io/prometheus/node-exporter:v1.12.1"
+	NodeExporterKey   = "node-exporter"
+	NodeExporterPort  = 9100
+)
+
 // ContainerName is the Docker record of a container. Container records
 // share a Graphene namespace across all runs; the full run UUID separates
 // identical logical names, including concurrent suite cells.

@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	dockerlib "github.com/graphene-ci/library/docker"
 	"github.com/graphene-ci/library/docker/dockertest"
 	"github.com/graphene-ci/library/k8s/k8stest"
 	"github.com/graphene-ci/pipeline/pkg/id"
@@ -554,6 +555,36 @@ func TestSimulatedPackRun(t *testing.T) {
 			},
 		},
 		{
+			// Every machine of the run reports its host: node_exporter reads
+			// the host's root through a read-only mount and the executor
+			// scrapes it, as the old compiler did on every machine.
+			name: "every machine runs the platform's node exporter", version: "0.1.0", body: happyBody,
+			check: func(t *testing.T, s *sim, result spec.PackResult, werr error) {
+				t.Helper()
+				require.NoError(t, werr)
+				require.NotEmpty(t, result.Machines)
+				require.Contains(t, s.world.Pulls(), spec.NodeExporterImage)
+
+				for _, machine := range result.Machines {
+					name := spec.ContainerName(simRunID, machine.Name+"-"+spec.NodeExporterKey)
+					res, ok := s.w.Resource(ref.OwnerRef(string(dockerlib.ContainerKind) + "/" + name))
+					require.True(t, ok, "no node exporter on %s", machine.Name)
+					require.Equal(t, spec.NodeExporterKey, res.Labels[kindService])
+
+					var declared dockerlib.Spec
+					require.NoError(t, json.Unmarshal(res.Spec, &declared))
+					require.Equal(t, spec.NodeExporterImage, declared.Config.Image)
+					require.Equal(t, "http://127.0.0.1:9100/metrics", declared.Scrape)
+					require.Contains(t, declared.Config.Cmd, "--path.rootfs=/host")
+					require.Equal(t, "host", string(declared.Host.NetworkMode))
+					require.Len(t, declared.Host.Mounts, 1)
+					require.Equal(t, "/", declared.Host.Mounts[0].Source)
+					require.Equal(t, "/host", declared.Host.Mounts[0].Target)
+					require.True(t, declared.Host.Mounts[0].ReadOnly)
+				}
+			},
+		},
+		{
 			name: "happy path", version: "0.1.0", body: happyBody,
 			check: func(t *testing.T, s *sim, result spec.PackResult, werr error) {
 				t.Helper()
@@ -570,7 +601,7 @@ func TestSimulatedPackRun(t *testing.T) {
 
 				// The stand was deployed: the service's image pulled, its
 				// health waited for; the tool ran as a container.
-				require.ElementsMatch(t, []string{"ghcr.io/stroppy-io/svc:1", "ghcr.io/stroppy-io/tool:1"}, s.world.Pulls())
+				require.ElementsMatch(t, []string{"ghcr.io/stroppy-io/svc:1", spec.NodeExporterImage, "ghcr.io/stroppy-io/tool:1"}, s.world.Pulls())
 				require.Len(t, s.world.Healths(), 1)
 				require.True(t, strings.HasSuffix(s.world.Healths()[0], "svc"), s.world.Healths()[0])
 

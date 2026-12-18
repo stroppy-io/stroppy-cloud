@@ -91,9 +91,10 @@ func (r *run) prepareMachines(ctx pipeline.Context) error {
 	fns := make([]func(pipeline.Context) error, 0, len(images))
 
 	// Docker on every machine: a test may run a container anywhere; the
-	// services' images are pulled where they run.
+	// services' images are pulled where they run. Every machine reports
+	// its host through the platform's node exporter.
 	for _, machine := range r.bound.All {
-		pulls := distinct(images[machine.Name])
+		pulls := distinct(append(images[machine.Name], spec.NodeExporterImage))
 
 		names = append(names, machine.Name)
 		fns = append(fns, func(gctx pipeline.Context) error {
@@ -127,7 +128,11 @@ func (r *run) prepareMachines(ctx pipeline.Context) error {
 
 			group.Wait(gctx.Context)
 
-			return pullErr
+			if pullErr != nil {
+				return pullErr
+			}
+
+			return r.startNodeExporter(gctx, agent, machine)
 		})
 	}
 
@@ -307,7 +312,7 @@ func (r *run) containerSpec(
 
 	cfg := &container.Config{Image: image, Cmd: cmd, Entrypoint: slices.Clone(entrypoint)}
 
-	host := &container.HostConfig{NetworkMode: "host"}
+	host := &container.HostConfig{NetworkMode: hostNetwork}
 	if err := applyContainerSettings(host, declared, machine); err != nil {
 		return nil, nil, err
 	}
@@ -570,7 +575,7 @@ func (r *run) startService(ctx pipeline.Context, svc *abi.Service, machine *bind
 	}
 
 	labels := map[string]string{
-		"stroppy-run": r.in.RunID, kindService: svc.Key, wordMachine: machine.Name,
+		runLabel: r.in.RunID, kindService: svc.Key, wordMachine: machine.Name,
 		wordRole: r.roleKeyOf(machine), imageLabel: svc.Image,
 	}
 	if len(svc.Mounts) > 0 {

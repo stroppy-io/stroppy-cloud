@@ -241,7 +241,7 @@ func (r *run) jobSpec(
 	name := spec.ContainerName(r.in.RunID, fmt.Sprintf("%s-ctx-%d", machine.Name, r.nextJob))
 	image, _ := starlark.AsString(args["image"])
 	cfg := &container.Config{Image: image, Cmd: strListOr(args["args"])}
-	host := &container.HostConfig{NetworkMode: "host"}
+	host := &container.HostConfig{NetworkMode: hostNetwork}
 
 	if err := r.fillEnv(thread, machine.Name, args["m"], cfg, args["env"]); err != nil {
 		return dockerlib.JobSpec{}, "", err

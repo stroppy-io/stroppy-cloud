@@ -190,6 +190,15 @@ Three facts of the language a stand of several machines needs:
   step, a duration or a literal stays in the params, and nothing there is
   a query. A literal dict is never read as a descriptor.
 
+Every machine of a run reports its host whatever the package declares:
+the platform starts `node_exporter` v1.12.1 on each one
+(`quay.io/prometheus/node-exporter`, port 9100, the host's root mounted
+read-only at `/host`, every collector that works on a stand turned on —
+`pipelines/internal/packrun/hostexporter.go`) and the machine's executor
+scrapes it like any service. On a brought machine whose stand keeps the
+exporter of the run that deployed it, the run attaches to that one; port
+9100 must be free on a brought machine otherwise.
+
 ## Windows of a run
 
 `step(key, expected, progress)` declares a kind of window: its words
@@ -828,7 +837,7 @@ front: the roles and their machine counts; the data volume of every
 database machine (the workload's data times the role's share); the
 containers — image, ports, mounts, files, environment keys, placement
 (first, rest, all) — as a set, the old compiler's node-exporter left out
-as the platform's own; the lines every configuration carries; the client
+as the platform's own (it runs on every machine, "Windows of a run" above); the lines every configuration carries; the client
 entry (scheme, login, port, database, options); every setting the old auto
 tuning recorded for the primary, computed for the same machine; and the
 huge pages asked of the primary's kernel. One difference is written down:
