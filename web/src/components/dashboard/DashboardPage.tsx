@@ -16,6 +16,7 @@ import { useNavigate } from '@tanstack/react-router'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { dashboardRatingTarget } from './dashboard-ranking'
+import { LeaksBanner } from './LeaksBanner'
 import { checklistOpen, Onboarding } from './Onboarding'
 import { PipelinesBanner } from './PipelinesBanner'
 import { ProvidersHealth } from './ProvidersHealth'
@@ -95,6 +96,7 @@ export function DashboardPage() {
         icon="apps"
         actions={actions}
       />
+      <LeaksBanner slug={slug} />
       {q.isError ? (
         <ErrorState error={q.error} onRetry={() => void q.refetch()} />
       ) : !data ? (

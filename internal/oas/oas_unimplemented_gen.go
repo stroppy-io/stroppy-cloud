@@ -939,6 +939,17 @@ func (UnimplementedHandler) ListInvites(ctx context.Context, params ListInvitesP
 	return r, ht.ErrNotImplemented
 }
 
+// ListLeaks implements listLeaks operation.
+//
+// Cloud machines the platform made that no run holds any more: their run ended (its stand not kept),
+// was deleted or is unknown. Read from the machines the quota pipeline last listed (every 15
+// minutes).
+//
+// GET /api/v1/t/{slug}/leaks
+func (UnimplementedHandler) ListLeaks(ctx context.Context, params ListLeaksParams) (r *ListLeaksOK, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // ListMatrices implements listMatrices operation.
 //
 // GET /api/v1/t/{slug}/matrices

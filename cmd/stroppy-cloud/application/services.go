@@ -18,6 +18,7 @@ import (
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/audit"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/auth"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/compare"
+	"github.com/stroppy-io/stroppy-cloud/internal/domain/leaks"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/observe"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/packages"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/packlibrary"
@@ -67,6 +68,7 @@ type Services struct {
 	Audit     *audit.Service
 	Settings  *settings.Service
 	Providers *provider.Service
+	Leaks     *leaks.Finder
 	Webhooks  *webhook.Service
 	Schemas   *schemas.Registry
 	Runs      *run.Service
@@ -199,6 +201,7 @@ func buildServices(ctx context.Context, cfg *Config, infra *Infra, manager *xshu
 		Audit:     auditSvc,
 		Settings:  settingsSvc,
 		Providers: providers,
+		Leaks:     leaks.New(repositories.NewLeaksRepo(db), time.Now, leakGrace),
 		Webhooks:  webhooks,
 		Runs:      runs,
 		Projector: projector,
@@ -263,6 +266,7 @@ func packRunConfigOf(cfg *Config) *packrun.Config {
 			MaxSteps:           cfg.Infra.Packs.MaxSteps,
 			MaxRecords:         runSettings.MaxRecords, MaxMachines: runSettings.MaxMachines,
 		},
+		MaxRunTimeout: runSettings.RunTimeoutMax,
 		Machines: spec.MachineDefaults{
 			Image: runSettings.Machines.Image, DiskType: runSettings.Machines.DiskType, Zone: runSettings.Machines.Zone,
 			DiskClasses: classes,

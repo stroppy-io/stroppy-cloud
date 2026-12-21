@@ -272,6 +272,7 @@ smoke = test("smoke", inputs = [count, private], stand = stand, steps = [s], mea
 		e.graphene.mu.Unlock()
 		e.want(e.req(http.MethodPost, quotaPath, nil, owner), 200, nil)
 	}
+	verifyLeaks(t, e, base, owner, ten.Slug, first.ID, quota)
 	quota(1, 1)
 	over, headers := sendPackRun(t, e, path, ci, "quota-hard", body)
 	e.problem(over, 429, "limit_exceeded", "provider_quota_exceeded")
@@ -707,4 +708,46 @@ func TestLegacyRunCannotRerun(t *testing.T) {
 	path := "/api/v1/t/" + tenant.Slug + "/runs/" + archived.ID.String()
 	e.problem(e.req(http.MethodPost, path+":rerun", nil, token),
 		http.StatusUnprocessableEntity, "invalid", "pack_run_invalid")
+}
+
+// verifyLeaks lists the account's platform machines through the quota
+// pipeline: a machine of a run that just finished is within the grace, one
+// of a run the tenant never had is leaked.
+func verifyLeaks(t *testing.T, e *e2e, base, owner, slug, finished string, quota func(limit, used float64)) {
+	t.Helper()
+
+	stray := "0badc0de-0000-4000-8000-000000000000"
+	old := time.Now().UTC().Add(-2 * time.Hour)
+	e.graphene.mu.Lock()
+	e.graphene.cloudMachines = []spec.CloudMachine{
+		{Name: spec.CloudNamePrefix(slug, finished) + "-engine-1", Zone: "ru-central1-d", CreatedAt: old},
+		{Name: spec.CloudNamePrefix(slug, stray) + "-engine-1", Zone: "ru-central1-d", CreatedAt: old},
+		{Name: "stroppy-someone-else-0badc0de-engine-1", CreatedAt: old},
+	}
+	e.graphene.mu.Unlock()
+	quota(1000, 0)
+
+	var leaked struct {
+		Data []struct {
+			Run      string `json:"run"`
+			RunID    string `json:"run_id"`
+			Reason   string `json:"reason"`
+			Machines []struct {
+				Name string `json:"name"`
+			} `json:"machines"`
+		} `json:"data"`
+	}
+	e.want(e.req(http.MethodGet, base+"/leaks", nil, owner), 200, &leaked)
+	require.Len(t, leaked.Data, 1, "a run that just finished is within the grace")
+	require.Equal(t, "0badc0de", leaked.Data[0].Run)
+	require.Empty(t, leaked.Data[0].RunID)
+	require.Equal(t, "run_unknown", leaked.Data[0].Reason)
+	require.Len(t, leaked.Data[0].Machines, 1)
+
+	e.graphene.mu.Lock()
+	e.graphene.cloudMachines = nil
+	e.graphene.mu.Unlock()
+	quota(1000, 0)
+	e.want(e.req(http.MethodGet, base+"/leaks", nil, owner), 200, &leaked)
+	require.Empty(t, leaked.Data, "machines gone, no leaks")
 }

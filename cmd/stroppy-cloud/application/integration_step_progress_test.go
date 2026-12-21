@@ -9,10 +9,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/stroppy-io/stroppy-cloud/pipelines/spec"
-
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
+
+	"github.com/stroppy-io/stroppy-cloud/pipelines/spec"
 )
 
 // liveStep is a run's open package step as the console's summary tells it.

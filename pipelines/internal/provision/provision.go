@@ -185,11 +185,7 @@ type Names struct {
 
 // NewNames builds the naming scheme of a run.
 func NewNames(tenant, runID string) Names {
-	short := runID
-	if len(short) > 8 {
-		short = short[:8]
-	}
-	return Names{prefix: "stroppy-" + topo.Slug(tenant, 20) + "-" + topo.Slug(short, 8)}
+	return Names{prefix: spec.CloudNamePrefix(tenant, runID)}
 }
 
 // Prefix is the common prefix.

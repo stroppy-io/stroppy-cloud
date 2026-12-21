@@ -141,6 +141,10 @@ type QuotasResult struct {
 	Scope             string    `json:"scope,omitempty"`
 	ObservedAt        time.Time `json:"observed_at"`
 	Quotas            []Quota   `json:"quotas"`
+	// Machines are the account's platform machines (leak detection);
+	// MachinesUnavailable is permission_denied when they cannot be listed.
+	Machines            []spec.CloudMachine `json:"machines,omitempty"`
+	MachinesUnavailable string              `json:"machines_unavailable,omitempty"`
 }
 
 // Pipelines runs the two probe pipelines in the tenant namespace and

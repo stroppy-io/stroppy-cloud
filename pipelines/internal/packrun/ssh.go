@@ -49,7 +49,7 @@ func (r *run) prepareSSH(ctx pipeline.Context) error {
 			machine := groups[group][name]
 
 			identity, err := activity.Activity(ctx, r.agentOfMachine(name),
-				activity.Fn(activities.NameWorkspaceSSHIdentity, activities.WorkspaceSSHIdentity, group), agentOptions()...)
+				activity.Fn(activities.NameWorkspaceSSHIdentity, activities.WorkspaceSSHIdentity, group), r.agentOptions()...)
 			if err != nil {
 				return fmt.Errorf("stage SSH identity of %s: %w", name, err)
 			}
@@ -103,7 +103,7 @@ func (r *run) sshMounts(ctx pipeline.Context, name, machine string, svc *abi.Ser
 	}}
 
 	written, err := activity.Activity(ctx, r.agentOfMachine(machine),
-		activity.Fn(activities.NameWriteFiles, activities.WriteFiles, req), agentOptions()...)
+		activity.Fn(activities.NameWriteFiles, activities.WriteFiles, req), r.agentOptions()...)
 	if err != nil {
 		return nil, fmt.Errorf("stage public SSH files: %w", err)
 	}

@@ -965,6 +965,32 @@ paths:
                 $ref: '#/components/schemas/QuotaReport'
         default:
           $ref: '#/components/responses/Problem'
+  /api/v1/t/{slug}/leaks:
+    get:
+      operationId: listLeaks
+      tags:
+      - Tenant Settings
+      parameters:
+      - $ref: '#/components/parameters/slug'
+      summary: 'Cloud machines the platform made that no run holds any more: their run ended (its stand
+        not kept), was deleted or is unknown. Read from the machines the quota pipeline last listed (every
+        15 minutes).'
+      responses:
+        '200':
+          description: Leaked machines, a row per run.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/LeakedRun'
+        default:
+          $ref: '#/components/responses/Problem'
   /api/v1/t/{slug}/webhooks:
     get:
       operationId: listWebhooks
@@ -5074,6 +5100,13 @@ components:
                 - replace
               a: {}
               b: {}
+    LeakReason:
+      type: string
+      description: Why a machine counts as leaked.
+      enum:
+      - run_finished
+      - run_deleted
+      - run_unknown
     RunEventKind:
       type: string
       description: 'A run timeline event: Graphene''s run lifecycle (run-*), a failed step (activity-*),
@@ -5339,6 +5372,8 @@ components:
       - pack_stand_binding_machine
       - pack_stand_binding_labels
       - pack_machine_not_given
+      - run_timeout_too_long
+      - run_timeout_invalid
       - pack_machine_invalid
       - pack_machine_and_stand
       - pack_disk_not_sized
@@ -5991,6 +6026,42 @@ components:
             $ref: '#/components/schemas/AuditEntry'
         meta:
           $ref: '#/components/schemas/PageMeta'
+    LeakedRun:
+      type: object
+      description: One run's machines that outlived it.
+      required:
+      - run
+      - reason
+      - profile_id
+      - machines
+      properties:
+        run:
+          type: string
+          description: The run's id as the machines' names carry it (eight characters).
+        run_id:
+          type: string
+          format: uuid
+          description: The whole id when the run is known.
+        reason:
+          $ref: '#/components/schemas/LeakReason'
+        profile_id:
+          type: string
+          format: uuid
+        machines:
+          type: array
+          items:
+            type: object
+            required:
+            - name
+            - created_at
+            properties:
+              name:
+                type: string
+              zone:
+                type: string
+              created_at:
+                type: string
+                format: date-time
     TenantSettings:
       type: object
       required:
@@ -7483,6 +7554,11 @@ components:
         provider_profile_id:
           type: string
           format: uuid
+        run_timeout:
+          type: string
+          pattern: ^([0-9]+(\\.[0-9]+)?(h|m|s))+$
+          description: 'The run''s bound as a Go duration (36h, 90m); omitted: the installation''s default.
+            Refused above the installation''s ceiling (run_timeout_too_long).'
     PackRunBinding:
       type: object
       description: Every role of the test is either a machine the launch orders (machines) or a stand's
@@ -9745,6 +9821,11 @@ components:
         provider_profile_id:
           type: string
           format: uuid
+        run_timeout:
+          type: string
+          pattern: ^([0-9]+(\\.[0-9]+)?(h|m|s))+$
+          description: 'The run''s bound as a Go duration (36h, 90m); omitted: the installation''s default.
+            Refused above the installation''s ceiling (run_timeout_too_long).'
     Preset:
       allOf:
       - $ref: '#/components/schemas/PresetWrite'

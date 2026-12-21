@@ -46,7 +46,10 @@ type Config struct {
 	// PublicURL is the registry as a run reaches it: the server's origin.
 	PublicURL string
 	// Limits bound the run; MaxSteps is the Starlark budget of its load.
+	// Limits.RunTimeoutMS is the bound of a launch that names none.
 	Limits spec.PackLimits
+	// MaxRunTimeout is the longest bound a launch may name.
+	MaxRunTimeout time.Duration
 	// Machines are the defaults a stand's machines are ordered with.
 	Machines spec.MachineDefaults
 	// Lineup is the ladder the stand's sizes mean; Calibration how the run
@@ -79,6 +82,8 @@ type Request struct {
 	// ProfileID is the provider profile; nil: the tenant's only ready one.
 	ProfileID *uuid.UUID    `json:"provider_profile_id,omitempty"`
 	Keep      time.Duration `json:"keep,omitempty"`
+	// RunTimeout is the run's bound; zero: the installation's default.
+	RunTimeout spec.Duration `json:"run_timeout,omitzero"`
 }
 
 // Prepared is a run ready to be stored and submitted.
@@ -149,7 +154,8 @@ func (s *Service) Prepare(ctx context.Context, actor auth.Actor, scope Scope, re
 		return Prepared{}, err
 	}
 
-	tokenID, err := s.MintRegistryToken(ctx, scope, input.Run.RunID, input.Run.Registry.TokenSecret)
+	tokenID, err := s.MintRegistryToken(ctx, scope, input.Run.RunID, input.Run.Registry.TokenSecret,
+		input.Run.Limits.RunTimeout())
 	if err != nil {
 		return Prepared{}, err
 	}
@@ -185,6 +191,11 @@ func (s *Service) PrepareInput(ctx context.Context, actor auth.Actor, scope Scop
 			profile.Status)).Because("profile_not_ready", "name", profile.Name, "status", string(profile.Status))
 	}
 
+	limits, err := s.limitsOf(req)
+	if err != nil {
+		return Input{}, err
+	}
+
 	runID := uuid.New()
 	run := spec.PackRun{
 		RunID: runID.String(), Tenant: scope.Slug, Test: module.String() + "/" + release.Version + "/" + key,
@@ -193,7 +204,7 @@ func (s *Service) PrepareInput(ctx context.Context, actor auth.Actor, scope Scop
 			URL:         s.cfg.PublicURL,
 			TokenSecret: RegistrySecret(runID.String()),
 		},
-		Machines: s.cfg.Machines, MetricsURL: s.cfg.MetricsURL, Limits: s.cfg.Limits, Lineup: s.cfg.Lineup,
+		Machines: s.cfg.Machines, MetricsURL: s.cfg.MetricsURL, Limits: limits, Lineup: s.cfg.Lineup,
 		Calibration: s.cfg.Calibration, Profile: profile.Name,
 		Provider: spec.Provider{
 			Kind: spec.ProviderKind(profile.Kind), Settings: profile.Settings,
@@ -312,12 +323,32 @@ func parseTest(test string) (version.Module, string, string, error) {
 	return module, named, key, nil
 }
 
+// limitsOf is the run's limits: the installation's, bounded by the launch's
+// own run timeout when it names one, never past the installation's ceiling.
+func (s *Service) limitsOf(req Request) (spec.PackLimits, error) {
+	limits, bound := s.cfg.Limits, time.Duration(req.RunTimeout)
+	if bound <= 0 {
+		return limits, nil
+	}
+
+	if bound > s.cfg.MaxRunTimeout {
+		return spec.PackLimits{}, errs.Invalid(fmt.Sprintf("run timeout %s is above %s", bound,
+			s.cfg.MaxRunTimeout)).Because("run_timeout_too_long", "max", s.cfg.MaxRunTimeout.String())
+	}
+
+	limits.RunTimeoutMS = bound.Milliseconds()
+
+	return limits, nil
+}
+
 // MintRegistryToken mints a run's registry token — a viewer service token
 // of the tenant, named after the run, expiring with the run's own bound
 // and a grace — and puts it into the tenant's Graphene secret. The
 // preparation and the stand door share it; the token's id is the answer.
-func (s *Service) MintRegistryToken(ctx context.Context, scope Scope, runID, secret string) (uuid.UUID, error) {
-	expires := time.Now().Add(s.cfg.Limits.RunTimeout() + s.cfg.TokenGrace)
+func (s *Service) MintRegistryToken(
+	ctx context.Context, scope Scope, runID, secret string, bound time.Duration,
+) (uuid.UUID, error) {
+	expires := time.Now().Add(bound + s.cfg.TokenGrace)
 
 	minted, err := s.tokens.MintRun(ctx, scope.ID, scope.Slug, runID, expires)
 	if err != nil {

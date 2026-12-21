@@ -704,6 +704,14 @@ type Invoker interface {
 	//
 	// GET /api/v1/tenants/{slug}/invites
 	ListInvites(ctx context.Context, params ListInvitesParams, options ...RequestOption) (*ListInvitesOK, error)
+	// ListLeaks invokes listLeaks operation.
+	//
+	// Cloud machines the platform made that no run holds any more: their run ended (its stand not kept),
+	// was deleted or is unknown. Read from the machines the quota pipeline last listed (every 15
+	// minutes).
+	//
+	// GET /api/v1/t/{slug}/leaks
+	ListLeaks(ctx context.Context, params ListLeaksParams, options ...RequestOption) (*ListLeaksOK, error)
 	// ListMatrices invokes listMatrices operation.
 	//
 	// GET /api/v1/t/{slug}/matrices
@@ -17973,6 +17981,152 @@ func (c *Client) sendListInvites(ctx context.Context, params ListInvitesParams, 
 
 	stage = "DecodeResponse"
 	result, err := decodeListInvitesResponse(resp)
+	if err != nil {
+		return res, errors.Wrap(err, "decode response")
+	}
+
+	return result, nil
+}
+
+// ListLeaks invokes listLeaks operation.
+//
+// Cloud machines the platform made that no run holds any more: their run ended (its stand not kept),
+// was deleted or is unknown. Read from the machines the quota pipeline last listed (every 15
+// minutes).
+//
+// GET /api/v1/t/{slug}/leaks
+func (c *Client) ListLeaks(ctx context.Context, params ListLeaksParams, options ...RequestOption) (*ListLeaksOK, error) {
+	res, err := c.sendListLeaks(ctx, params, options...)
+	return res, err
+}
+
+func (c *Client) sendListLeaks(ctx context.Context, params ListLeaksParams, requestOptions ...RequestOption) (res *ListLeaksOK, err error) {
+	otelAttrs := []attribute.KeyValue{
+		otelogen.OperationID("listLeaks"),
+		semconv.HTTPRequestMethodKey.String("GET"),
+		semconv.URLTemplateKey.String("/api/v1/t/{slug}/leaks"),
+	}
+	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
+
+	// Run stopwatch.
+	startTime := time.Now()
+	defer func() {
+		// Use floating point division here for higher precision (instead of Millisecond method).
+		elapsedDuration := time.Since(startTime)
+		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
+	}()
+
+	// Increment request counter.
+	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+
+	// Start a span for this request.
+	ctx, span := c.cfg.Tracer.Start(ctx, ListLeaksOperation,
+		trace.WithAttributes(otelAttrs...),
+		clientSpanKind,
+	)
+	// Track stage for error reporting.
+	var stage string
+	defer func() {
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, stage)
+			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
+		}
+		span.End()
+	}()
+
+	var reqCfg requestConfig
+	reqCfg.setDefaults(c.baseClient)
+	for _, o := range requestOptions {
+		o(&reqCfg)
+	}
+
+	stage = "BuildURL"
+	u := c.serverURL
+	if override := reqCfg.ServerURL; override != nil {
+		u = override
+	}
+	u = uri.Clone(u)
+	var pathParts [3]string
+	pathParts[0] = "/api/v1/t/"
+	{
+		// Encode "slug" parameter.
+		e := uri.NewPathEncoder(uri.PathEncoderConfig{
+			Param:   "slug",
+			Style:   uri.PathStyleSimple,
+			Explode: false,
+		})
+		if err := func() error {
+			return e.EncodeValue(conv.StringToString(params.Slug))
+		}(); err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		encoded, err := e.Result()
+		if err != nil {
+			return res, errors.Wrap(err, "encode path")
+		}
+		pathParts[1] = encoded
+	}
+	pathParts[2] = "/leaks"
+	uri.AddPathParts(u, pathParts[:]...)
+
+	stage = "EncodeRequest"
+	r, err := ht.NewRequest(ctx, "GET", u)
+	if err != nil {
+		return res, errors.Wrap(err, "create request")
+	}
+
+	{
+		type bitset = [1]uint8
+		var satisfied bitset
+		{
+			stage = "Security:BearerAuth"
+			switch err := c.securityBearerAuth(ctx, ListLeaksOperation, r); {
+			case err == nil: // if NO error
+				satisfied[0] |= 1 << 0
+			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
+				// Skip this security.
+			default:
+				return res, errors.Wrap(err, "security \"BearerAuth\"")
+			}
+		}
+
+		if ok := func() bool {
+		nextRequirement:
+			for _, requirement := range []bitset{
+				{0b00000001},
+			} {
+				for i, mask := range requirement {
+					if satisfied[i]&mask != mask {
+						continue nextRequirement
+					}
+				}
+				return true
+			}
+			return false
+		}(); !ok {
+			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
+		}
+	}
+
+	if err := reqCfg.onRequest(r); err != nil {
+		return res, errors.Wrap(err, "edit request")
+	}
+
+	stage = "SendRequest"
+	resp, err := reqCfg.Client.Do(r)
+	if err != nil {
+		return res, errors.Wrap(err, "do request")
+	}
+	body := resp.Body
+	defer body.Close()
+
+	if err := reqCfg.onResponse(resp); err != nil {
+		return res, errors.Wrap(err, "edit response")
+	}
+
+	stage = "DecodeResponse"
+	result, err := decodeListLeaksResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}

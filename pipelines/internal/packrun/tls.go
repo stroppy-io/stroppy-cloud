@@ -88,7 +88,7 @@ func (r *run) tlsMounts(ctx pipeline.Context, container, machine string, member 
 	}}
 
 	written, err := activity.Activity(ctx, r.agentOfMachine(machine),
-		activity.Fn(activities.NameWriteFiles, activities.WriteFiles, req), agentOptions()...)
+		activity.Fn(activities.NameWriteFiles, activities.WriteFiles, req), r.agentOptions()...)
 	if err != nil {
 		return nil, fmt.Errorf("stage TLS certificates: %w", err)
 	}
@@ -116,7 +116,7 @@ func (r *run) tlsAuthority(ctx pipeline.Context, group string) (string, error) {
 	}
 
 	authority, err := activity.Activity(ctx, r.agentOfMachine(holder),
-		activity.Fn(activities.NameTLSAuthority, activities.TLSEnsureAuthority, group), agentOptions()...)
+		activity.Fn(activities.NameTLSAuthority, activities.TLSEnsureAuthority, group), r.agentOptions()...)
 	if err != nil {
 		return "", fmt.Errorf("make TLS authority of %q: %w", group, err)
 	}
@@ -166,7 +166,7 @@ func (r *run) tlsIssue(ctx pipeline.Context, member abi.TLS, machine, name strin
 
 	key, err := activity.Activity(ctx, r.agentOfMachine(machine),
 		activity.Fn(activities.NameTLSKey, activities.TLSEnsureKey,
-			activities.TLSKeyRequest{Group: member.Group, Name: name}), agentOptions()...)
+			activities.TLSKeyRequest{Group: member.Group, Name: name}), r.agentOptions()...)
 	if err != nil {
 		return tlsIssued{}, fmt.Errorf("make TLS key on %s: %w", machine, err)
 	}
@@ -179,7 +179,7 @@ func (r *run) tlsIssue(ctx pipeline.Context, member abi.TLS, machine, name strin
 	}
 
 	cert, err := activity.Activity(ctx, r.agentOfMachine(r.tlsHolder(member.Group)),
-		activity.Fn(activities.NameTLSSign, activities.TLSSign, req), agentOptions()...)
+		activity.Fn(activities.NameTLSSign, activities.TLSSign, req), r.agentOptions()...)
 	if err != nil {
 		return tlsIssued{}, fmt.Errorf("sign TLS certificate of %s: %w", machine, err)
 	}

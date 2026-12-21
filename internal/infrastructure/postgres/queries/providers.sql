@@ -40,8 +40,16 @@ WHERE id = @id AND deleted_at IS NULL;
 
 -- name: SetProviderQuotas :execrows
 UPDATE provider_profiles SET quotas = @quotas, quotas_observed_at = @observed_at,
-    quotas_unavailable_reason = @unavailable_reason, quotas_scope = @scope, updated_at = now()
+    quotas_unavailable_reason = @unavailable_reason, quotas_scope = @scope,
+    cloud_machines = @cloud_machines, cloud_machines_unavailable = @cloud_machines_unavailable,
+    updated_at = now()
 WHERE id = @id AND deleted_at IS NULL;
+
+-- name: ProviderCloudMachines :many
+SELECT p.id, p.tenant_id, t.slug, p.cloud_machines, p.cloud_machines_unavailable, p.quotas_observed_at
+FROM provider_profiles p JOIN tenants t ON t.id = p.tenant_id
+WHERE p.deleted_at IS NULL AND p.cloud_machines IS NOT NULL
+ORDER BY p.tenant_id, p.id;
 
 -- name: SoftDeleteProviderProfile :execrows
 UPDATE provider_profiles SET deleted_at = now(), updated_at = now() WHERE id = @id AND deleted_at IS NULL;

@@ -109,6 +109,7 @@ const (
 	LaunchPresetOperation                    OperationName = "LaunchPreset"
 	ListExamplesOperation                    OperationName = "ListExamples"
 	ListInvitesOperation                     OperationName = "ListInvites"
+	ListLeaksOperation                       OperationName = "ListLeaks"
 	ListMatricesOperation                    OperationName = "ListMatrices"
 	ListMatrixRunsOperation                  OperationName = "ListMatrixRuns"
 	ListMembersOperation                     OperationName = "ListMembers"

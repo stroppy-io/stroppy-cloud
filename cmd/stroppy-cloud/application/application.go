@@ -211,6 +211,7 @@ func (a *Application) httpHandler(verifier api.Verifier) (http.Handler, error) {
 		Audit:       a.services.Audit,
 		Settings:    a.services.Settings,
 		Providers:   a.services.Providers,
+		Leaks:       a.services.Leaks,
 		Webhooks:    a.services.Webhooks,
 		Runs:        a.services.Runs,
 		Schedules:   a.services.Schedules,

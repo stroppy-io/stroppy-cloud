@@ -81,6 +81,7 @@ type fakeGraphene struct {
 	// probes: canned answers of the probe pipelines.
 	verifyOK               bool
 	quotas                 []provider.Quota
+	cloudMachines          []spec.CloudMachine
 	quotaUnavailableReason string
 	quotaError             error
 	configResultError      error
@@ -528,7 +529,7 @@ func (f *fakeGraphene) probeResult(r *doorRun) (*connect.Response[managementv1.R
 		if f.quotaError != nil {
 			return nil, f.quotaError
 		}
-		result = provider.QuotasResult{ObservedAt: time.Now().UTC(), Quotas: f.quotas, UnavailableReason: f.quotaUnavailableReason, Scope: "cloud:b1gcloud000000000000"}
+		result = provider.QuotasResult{ObservedAt: time.Now().UTC(), Quotas: f.quotas, UnavailableReason: f.quotaUnavailableReason, Scope: "cloud:b1gcloud000000000000", Machines: f.cloudMachines}
 	default:
 		result = map[string]any{}
 	}

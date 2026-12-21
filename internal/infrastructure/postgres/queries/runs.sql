@@ -293,3 +293,9 @@ ORDER BY r.admitted_at, r.id;
 -- admits, before the run is handed to Graphene.
 UPDATE runs SET run_spec = @run_spec, pipeline_revision = @pipeline_revision, updated_at = now()
 WHERE id = @id AND status = 'pending' AND deleted_at IS NULL;
+
+-- name: RunsByShortIDs :many
+-- The tenant's runs, deleted ones too, whose id starts with one of the
+-- given eight characters: the cloud names of a run's machines carry them.
+SELECT id, status, finished_at, keep_until, deleted_at
+FROM runs WHERE tenant_id = @tenant_id AND left(id::text, 8) = ANY(@shorts::text[]);

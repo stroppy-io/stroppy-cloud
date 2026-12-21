@@ -435,6 +435,8 @@
       "pack_stand_binding_machine": "Машины {{machine}} нет на стенде {{stand}}",
       "pack_stand_binding_labels": "На стенде {{stand}} {{found}} машин с такими метками, а роль насчитывает {{count}}",
       "pack_machine_not_given": "Запуск не задаёт машину роли {{role}}: укажите vCPU и RAM или возьмите её со стенда",
+      "run_timeout_too_long": "Срок прогона больше, чем разрешает эта инсталляция ({{max}})",
+      "run_timeout_invalid": "Срок прогона — не длительность вида 36h или 90m",
       "pack_machine_invalid": "Машине роли {{role}} нужны vCPU и RAM больше нуля",
       "pack_machine_and_stand": "У роли {{role}} заданы и машина, и стенд: оставьте что-то одно",
       "pack_disk_not_sized": "У диска {{disk}} роли {{role}} нет размера: нагрузка его не называет, задайте его у машины"

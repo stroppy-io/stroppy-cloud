@@ -1,5 +1,12 @@
 components:
   schemas:
+    LeakReason:
+      type: string
+      description: Why a machine counts as leaked.
+      enum:
+        - "run_finished"
+        - "run_deleted"
+        - "run_unknown"
     RunEventKind:
       type: string
       description: >-
@@ -271,6 +278,8 @@ components:
         - "pack_stand_binding_machine"
         - "pack_stand_binding_labels"
         - "pack_machine_not_given"
+        - "run_timeout_too_long"
+        - "run_timeout_invalid"
         - "pack_machine_invalid"
         - "pack_machine_and_stand"
         - "pack_disk_not_sized"

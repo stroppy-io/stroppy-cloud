@@ -38,7 +38,10 @@
     "bindingHint": "A role left out is created by the provider for the run, on the machine the Machines section orders.",
     "identity": "Name and description",
     "where": "Where it runs",
-    "boundStands": "your stands: {{count}}"
+    "boundStands": "your stands: {{count}}",
+    "runTimeout": "Run time limit",
+    "runTimeoutHint": "How long the run may take before it is stopped and its machines removed, such as 36h or 90m. Empty: the installation's limit.",
+    "runTimeoutInvalid": "Write a duration such as 36h, 90m or 1h30m"
   },
   "test": {
     "package": "Package",

@@ -66,6 +66,18 @@ type QuotasResult struct {
 	Scope             string    `json:"scope,omitempty"`
 	ObservedAt        time.Time `json:"observed_at"`
 	Quotas            []Quota   `json:"quotas"`
+	// Machines are the account's machines the platform made (named
+	// CloudNamePrefix…): the server finds those no run holds any more.
+	// MachinesUnavailable is permission_denied when they cannot be listed.
+	Machines            []CloudMachine `json:"machines,omitempty"`
+	MachinesUnavailable string         `json:"machines_unavailable,omitempty"`
+}
+
+// CloudMachine is one machine of the provider account.
+type CloudMachine struct {
+	Name      string    `json:"name"`
+	Zone      string    `json:"zone,omitempty"`
+	CreatedAt time.Time `json:"created_at"`
 }
 
 // Quota is one cloud limit with its usage.

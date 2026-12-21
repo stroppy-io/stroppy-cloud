@@ -89,12 +89,15 @@ export function packRunInput(
   test: string,
   profile: string,
   inputs: Values,
-  bind: Schemas['PackRunBinding'] = {}
+  bind: Schemas['PackRunBinding'] = {},
+  // The run's bound as a Go duration; empty: the installation's.
+  runTimeout = ''
 ): Schemas['PackRunInput'] {
   return {
     test: `${release.owner}/${release.name}@${release.version}/${test}`,
     inputs,
     provider_profile_id: profile,
     ...(Object.keys(bind).length > 0 ? { bind } : {}),
+    ...(runTimeout.trim() ? { run_timeout: runTimeout.trim() } : {}),
   }
 }

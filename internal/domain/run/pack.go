@@ -667,7 +667,8 @@ func (p *PackAdmission) submit(ctx context.Context, g Graphene, row *Run) error 
 
 			if !has {
 				scope := packrun.Scope{ID: row.TenantID, Slug: input.Tenant, Namespace: row.GrapheneNamespace}
-				if _, err := p.prepare.MintRegistryToken(ctx, scope, row.GrapheneID(), name); err != nil {
+				if _, err := p.prepare.MintRegistryToken(ctx, scope, row.GrapheneID(), name,
+					input.Limits.RunTimeout()); err != nil {
 					return err
 				}
 			}

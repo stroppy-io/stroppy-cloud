@@ -14,6 +14,11 @@ describe('package launch', () => {
     })
   })
 
+  it('bounds the run when the launch names a limit, and leaves it to the installation otherwise', () => {
+    expect(packRunInput(address, 'tpcc', 'profile', {}, {}, ' 36h ').run_timeout).toBe('36h')
+    expect(packRunInput(address, 'tpcc', 'profile', {}, {}, '')).not.toHaveProperty('run_timeout')
+  })
+
   it('names a choice value in the package words when it wrote one, and keeps the value otherwise', () => {
     const schema = packLaunchSchema(
       {

@@ -14,6 +14,7 @@ import (
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/admin"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/audit"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/compare"
+	"github.com/stroppy-io/stroppy-cloud/internal/domain/leaks"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/observe"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/packages"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/packlibrary"
@@ -44,6 +45,8 @@ type Deps struct {
 	Audit     *audit.Service
 	Settings  *settings.Service
 	Providers *provider.Service
+	// Leaks finds the cloud machines no run holds any more.
+	Leaks     *leaks.Finder
 	Webhooks  *webhook.Service
 	Runs      *run.Service
 	Schedules *schedule.Service

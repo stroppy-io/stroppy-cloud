@@ -43,7 +43,7 @@ func (r *run) runContainerJob(
 	ctx pipeline.Context, agent pipeline.Agent, job dockerlib.JobSpec, managed string, source activity.SourcePosition,
 ) (dockerlib.JobReport, error) {
 	if managed == "" {
-		return executeDockerJob(ctx, agent, job, atSource(source, agentOptions()...)...)
+		return executeDockerJob(ctx, agent, job, atSource(source, r.agentOptions()...)...)
 	}
 
 	endpoint := r.managedEndpoint(managed)
@@ -61,7 +61,7 @@ func (r *run) runContainerJob(
 
 	now := workflow.Now(ctx.Context)
 
-	limit := min(containerTimeout, time.Duration(r.in.Limits.RunTimeoutMS)*time.Millisecond)
+	limit := r.in.Limits.RunTimeout()
 
 	if limit <= 0 {
 		return dockerlib.JobReport{}, ErrCancelled

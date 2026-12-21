@@ -140,6 +140,11 @@ CREATE TABLE provider_profiles (
     quotas_observed_at timestamptz,
     quotas_unavailable_reason text NOT NULL DEFAULT '',
     quotas_scope text NOT NULL DEFAULT '',
+    -- cloud_machines: the account's machines the platform made, as the quota
+    -- pipeline last listed them; the server finds those no run holds.
+    -- cloud_machines_unavailable: permission_denied when they could not be listed.
+    cloud_machines jsonb,
+    cloud_machines_unavailable text NOT NULL DEFAULT '',
     -- config_revision: the provider-config revision the last successful
     -- ensure applied (1 = the profile network of a Yandex profile); the
     -- server re-ensures ready profiles below its own revision.

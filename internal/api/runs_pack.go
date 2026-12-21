@@ -5,7 +5,9 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"time"
 
+	"github.com/stroppy-io/stroppy-cloud/internal/domain/errs"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/packrun"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/provider"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/run"
@@ -113,6 +115,16 @@ func packRoleNeeds(roles []bind.RoleNeed) []oas.PackRunRolesRolesItem {
 
 func packRunRequestOf(body *oas.PackRunInput) (packrun.Request, error) {
 	out := packrun.Request{Test: body.Test}
+
+	if bound, ok := body.RunTimeout.Get(); ok {
+		parsed, err := time.ParseDuration(bound)
+		if err != nil {
+			return packrun.Request{}, errs.Invalid("run_timeout: " + err.Error()).Because("run_timeout_invalid")
+		}
+
+		out.RunTimeout = spec.Duration(parsed)
+	}
+
 	if profile, ok := body.ProviderProfileID.Get(); ok {
 		out.ProfileID = &profile
 	}

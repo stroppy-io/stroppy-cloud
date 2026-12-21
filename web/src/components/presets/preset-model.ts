@@ -113,8 +113,8 @@ export function renameEntry<T>(
 
 export function validationInput(preset: PresetWrite | undefined) {
   if (!preset) return undefined
-  const { test, inputs, bind, provider_profile_id } = preset
-  return { test, inputs, bind, provider_profile_id }
+  const { test, inputs, bind, provider_profile_id, run_timeout } = preset
+  return { test, inputs, bind, provider_profile_id, run_timeout }
 }
 
 // A pasted or dropped document is read before it is sent: the kind is the

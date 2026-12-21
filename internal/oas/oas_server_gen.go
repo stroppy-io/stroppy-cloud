@@ -625,6 +625,14 @@ type Handler interface {
 	//
 	// GET /api/v1/tenants/{slug}/invites
 	ListInvites(ctx context.Context, params ListInvitesParams) (*ListInvitesOK, error)
+	// ListLeaks implements listLeaks operation.
+	//
+	// Cloud machines the platform made that no run holds any more: their run ended (its stand not kept),
+	// was deleted or is unknown. Read from the machines the quota pipeline last listed (every 15
+	// minutes).
+	//
+	// GET /api/v1/t/{slug}/leaks
+	ListLeaks(ctx context.Context, params ListLeaksParams) (*ListLeaksOK, error)
 	// ListMatrices implements listMatrices operation.
 	//
 	// GET /api/v1/t/{slug}/matrices

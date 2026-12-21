@@ -169,7 +169,55 @@ func (y Yandex) Quotas(ctx context.Context, settings json.RawMessage, credential
 		}
 		cloudID = folder.GetCloudId()
 	}
-	return readYandexQuotas(ctx, sdk.QuotaManager().QuotaLimit(), cloudID)
+
+	res, err := readYandexQuotas(ctx, sdk.QuotaManager().QuotaLimit(), cloudID)
+	if err != nil {
+		return spec.QuotasResult{}, err
+	}
+
+	res.Machines, res.MachinesUnavailable, err = readYandexMachines(ctx, sdk.Compute().Instance(), st.FolderID)
+
+	return res, err
+}
+
+type yandexInstanceClient interface {
+	List(
+		ctx context.Context, req *compute.ListInstancesRequest, opts ...grpc.CallOption,
+	) (*compute.ListInstancesResponse, error)
+}
+
+// readYandexMachines lists the folder's machines the platform made; a key
+// that may not list them says permission_denied instead.
+func readYandexMachines(
+	ctx context.Context, client yandexInstanceClient, folderID string,
+) ([]spec.CloudMachine, string, error) {
+	var out []spec.CloudMachine
+
+	req := &compute.ListInstancesRequest{FolderId: folderID}
+	for {
+		page, err := client.List(ctx, req)
+		if status.Code(err) == codes.PermissionDenied {
+			return nil, permissionDenied, nil
+		}
+
+		if err != nil {
+			return nil, "", fmt.Errorf("instances of folder %s: %w", folderID, err)
+		}
+
+		for _, instance := range page.GetInstances() {
+			if spec.IsPlatformMachine(instance.GetName()) {
+				out = append(out, spec.CloudMachine{
+					Name: instance.GetName(), Zone: instance.GetZoneId(), CreatedAt: instance.GetCreatedAt().AsTime(),
+				})
+			}
+		}
+
+		if page.GetNextPageToken() == "" {
+			return out, "", nil
+		}
+
+		req.PageToken = page.GetNextPageToken()
+	}
 }
 
 type yandexQuotaClient interface {
@@ -188,7 +236,7 @@ func readYandexQuotas(ctx context.Context, client yandexQuotaClient, cloudID str
 				// account. Discard partial pages: an incomplete snapshot must
 				// not look like a successful capacity check.
 				out.Quotas = []spec.Quota{}
-				out.UnavailableReason = "permission_denied"
+				out.UnavailableReason = permissionDenied
 				return out, nil
 			}
 			if err != nil {

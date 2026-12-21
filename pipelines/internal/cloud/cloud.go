@@ -40,6 +40,9 @@ func Credentials(ctx context.Context, secret string) (string, error) {
 	return workerapi.GetSecret(ctx, secret)
 }
 
+// permissionDenied is the reason a listing the key may not read carries.
+const permissionDenied = "permission_denied"
+
 // permission records one checked right.
 func permission(name string, err error) spec.Permission {
 	return spec.Permission{Name: name, Granted: err == nil}

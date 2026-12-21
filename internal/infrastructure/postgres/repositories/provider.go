@@ -13,6 +13,7 @@ import (
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/errs"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/provider"
 	"github.com/stroppy-io/stroppy-cloud/internal/infrastructure/postgres/gen/db"
+	"github.com/stroppy-io/stroppy-cloud/pipelines/spec"
 )
 
 // ProviderRepo stores provider profiles.
@@ -123,7 +124,27 @@ func (r *ProviderRepo) SetQuotas(ctx context.Context, id uuid.UUID, result provi
 		quotas = []provider.Quota{}
 	}
 	raw, _ := json.Marshal(quotas) //nolint:errcheck // always marshals
-	if _, err := r.q.SetProviderQuotas(ctx, db.SetProviderQuotasParams{ID: id, Quotas: raw, ObservedAt: &result.ObservedAt, UnavailableReason: result.UnavailableReason, Scope: result.Scope}); err != nil {
+
+	// A listing the key may not read clears the list: nothing is known of
+	// the machines then, and an old list would name leaks that are gone.
+	var machines json.RawMessage
+
+	if result.MachinesUnavailable == "" {
+		listed := result.Machines
+		if listed == nil {
+			listed = []spec.CloudMachine{}
+		}
+
+		var err error
+		if machines, err = json.Marshal(listed); err != nil {
+			return infraf("provider: machines: %v", err)
+		}
+	}
+
+	if _, err := r.q.SetProviderQuotas(ctx, db.SetProviderQuotasParams{
+		ID: id, Quotas: raw, ObservedAt: &result.ObservedAt, UnavailableReason: result.UnavailableReason,
+		Scope: result.Scope, CloudMachines: machines, CloudMachinesUnavailable: result.MachinesUnavailable,
+	}); err != nil {
 		return infraf("provider: set quotas: %v", err)
 	}
 	return nil

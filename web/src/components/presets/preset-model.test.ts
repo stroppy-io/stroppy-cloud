@@ -72,7 +72,13 @@ describe('a binding', () => {
 })
 
 it('checks launch fields, never the saved name or description', () => {
-  const input = { test: 'a/b@v0/t', inputs: { size: 1 }, provider_profile_id: 'p', bind: {} }
+  const input = {
+    test: 'a/b@v0/t',
+    inputs: { size: 1 },
+    provider_profile_id: 'p',
+    bind: {},
+    run_timeout: '36h',
+  }
   expect(validationInput({ ...input, name: 'a', description: 'b' })).toEqual(input)
   expect(validationInput(undefined)).toBeUndefined()
 })

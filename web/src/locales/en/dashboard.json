@@ -113,5 +113,15 @@
     "progress": "Pushing the pipelines: {{pushed}} of {{total}}. This takes a few minutes; launched runs wait in the queue and start by themselves.",
     "failedTitle": "The pipelines could not be pushed",
     "failed": "{{error}}. Launched runs wait in the queue; the push is retried automatically."
+  },
+  "leaks": {
+    "title_one": "{{count}} cloud machine outlived its run",
+    "title_other": "{{count}} cloud machines outlived their runs",
+    "body": "They are still running and billed in the provider account, but no run holds them. Delete them in the cloud console.",
+    "reason": {
+      "run_finished": "run finished",
+      "run_deleted": "run deleted",
+      "run_unknown": "no such run"
+    }
   }
 }

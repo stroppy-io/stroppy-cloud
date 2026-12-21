@@ -128,9 +128,10 @@ func newFixture(t *testing.T) bundle {
 			RunTimeoutMS: 3_600_000, ProgressIntervalMS: 5_000,
 			MaxSteps: 1000, MaxRecords: 10, MaxMachines: 4,
 		},
-		Machines:    spec.MachineDefaults{Image: "ubuntu-2404-lts", DiskType: "network-ssd", Zone: "ru-central1-d"},
-		Lineup:      spec.DefaultLineup(),
-		Calibration: spec.Calibration{Image: "registry.stroppy.io/stroppy-io/calib:1", Version: "1", ReferenceVCPU: 1500, IntervalMS: 30_000},
+		MaxRunTimeout: 48 * time.Hour,
+		Machines:      spec.MachineDefaults{Image: "ubuntu-2404-lts", DiskType: "network-ssd", Zone: "ru-central1-d"},
+		Lineup:        spec.DefaultLineup(),
+		Calibration:   spec.Calibration{Image: "registry.stroppy.io/stroppy-io/calib:1", Version: "1", ReferenceVCPU: 1500, IntervalMS: 30_000},
 	}
 	svc := NewService(&cfg, &fakeRegistry{release: release}, &fakeProfiles{listed: []provider.Profile{profile}}, secrets, tokens, scopeCtx)
 	scope := Scope{ID: uuid.New(), Slug: "acme", Namespace: "ns-acme"}
@@ -256,6 +257,12 @@ func TestPrepareRefuses(t *testing.T) {
 			},
 			errs.CodeNotFound, "",
 		},
+		"a run bound above the installation's": {
+			func(_ *fakeRegistry, _ *fakeProfiles, req *Request, _ Scope) {
+				req.RunTimeout = spec.Duration(49 * time.Hour)
+			},
+			errs.CodeInvalid, "run_timeout_too_long",
+		},
 	}
 
 	for name, c := range cases {
@@ -281,6 +288,21 @@ func TestPrepareRefuses(t *testing.T) {
 			require.Empty(t, tokens.revoked)
 		})
 	}
+}
+
+// The launch bounds its own run, under the installation's ceiling: the run
+// and its token live that long.
+func TestPrepareTakesTheLaunchsRunBound(t *testing.T) {
+	t.Parallel()
+
+	svc, _, tokens, scope, req := fixture(t)
+	req.RunTimeout = spec.Duration(36 * time.Hour)
+	before := time.Now()
+
+	got, err := svc.Prepare(context.Background(), auth.Actor{UserID: uuid.New()}, scope, req)
+	require.NoError(t, err)
+	require.Equal(t, (36 * time.Hour).Milliseconds(), got.Run.Limits.RunTimeoutMS)
+	require.WithinDuration(t, before.Add(36*time.Hour+time.Hour), tokens.expires, 5*time.Second)
 }
 
 // A secret that cannot be written revokes the token minted for it.

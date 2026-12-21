@@ -15,7 +15,7 @@
 |---|---|---|
 | `cmd/provider-verify` | `stroppy-provider-verify` | Проверка ключа/прав провайдера, read-only, ничего не создаёт |
 | `cmd/provider-config` | `stroppy-provider-config` | Проверка YC/AWS + постоянная конфигурация профиля; удаление с проверкой использования |
-| `cmd/quotas` | `stroppy-quotas` | Квоты и usage compute/vpc провайдера |
+| `cmd/quotas` | `stroppy-quotas` | Квоты и usage compute/vpc провайдера и список машин аккаунта с именем `stroppy-*` (`QuotasResult.Machines`; без права на список — `machines_unavailable=permission_denied`) |
 | `cmd/pack-run` | `stroppy-pack-run` | Интерпретатор 0.8: `run(ctx, i, st)` опубликованного теста на стенде, который платформа провижнит, разворачивает и сносит вокруг него (`internal/packrun`, вход — `spec.PackRun`, выход — `spec.PackResult`; правила — `docs/packs.md`) |
 
 Все входы/выходы — `spec/`; входы служебных пайплайнов зеркалят схемы
@@ -458,7 +458,8 @@ Victoria: `TestIntegrationLatencySeries`; у тестового экземпля
 ## Имена и сеть
 
 - Имена облачных ресурсов: `stroppy-<tenant>-<run8>-...`
-  (`provision.NewNames`); агенты `<run8>-<machine>` (`spec.AgentName`). Сеть профиля YC — `<ProviderConfig>-net/-nat/-routes`.
+  (`spec.CloudNamePrefix`, `provision.NewNames`); сервер читает прогон из
+  имени машины обратно (`spec.RunOfCloudName`) — так он находит утёкшие машины; агенты `<run8>-<machine>` (`spec.AgentName`). Сеть профиля YC — `<ProviderConfig>-net/-nat/-routes`.
 - Сеть YC: одна на профиль (квота `vpc.networks.count` — дефицитная). Прогон
   создаёт в ней только свою SG и по подсети на зону (`spec.YandexZones`:
   машины по порядку, затем зоны dedicated YDB). CIDR подсетей выделяет сервер

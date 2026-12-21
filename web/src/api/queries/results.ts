@@ -24,6 +24,13 @@ export const dashboardQueries = {
       queryFn: () => unwrap(api.GET('/api/v1/t/{slug}/dashboard', { params: { path: { slug } } })),
       refetchInterval: 15_000,
     }),
+  // The server lists the account's machines every 15 minutes with the quotas.
+  leaks: (slug: string) =>
+    queryOptions({
+      queryKey: [...keys.t(slug), 'leaks'],
+      queryFn: () => unwrap(api.GET('/api/v1/t/{slug}/leaks', { params: { path: { slug } } })),
+      refetchInterval: 60_000,
+    }),
 }
 
 // ---------------------------------------------------------------------------------------------

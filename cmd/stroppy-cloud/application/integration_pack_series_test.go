@@ -15,8 +15,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/stroppy-io/stroppy-cloud/pipelines/spec"
-
 	"github.com/stretchr/testify/require"
 	"go.starlark.net/starlark"
 
@@ -24,6 +22,7 @@ import (
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/host"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/resolve"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/version"
+	"github.com/stroppy-io/stroppy-cloud/pipelines/spec"
 )
 
 // seriesTexts are the texts the series module owes its step, measure and

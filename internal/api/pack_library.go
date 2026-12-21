@@ -131,7 +131,9 @@ func matrixOf(e packlibrary.Matrix) matrixPayload {
 }
 
 func presetRequest(in *oas.PresetWrite) (packrun.Request, error) {
-	input := oas.PackRunInput{Test: in.Test, Bind: in.Bind, ProviderProfileID: in.ProviderProfileID}
+	input := oas.PackRunInput{
+		Test: in.Test, Bind: in.Bind, ProviderProfileID: in.ProviderProfileID, RunTimeout: in.RunTimeout,
+	}
 	if values, ok := in.Inputs.Get(); ok {
 		input.Inputs.SetTo(oas.PackRunInputInputs(values))
 	}

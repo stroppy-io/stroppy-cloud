@@ -28,10 +28,9 @@ import (
 
 // Timeouts of the ctx primitives' activities.
 const (
-	containerTimeout = 24 * time.Hour
-	commandTimeout   = 30 * time.Minute
-	filesTimeout     = 5 * time.Minute
-	probeTimeout     = 2 * time.Minute
+	commandTimeout = 30 * time.Minute
+	filesTimeout   = 5 * time.Minute
+	probeTimeout   = 2 * time.Minute
 )
 
 // frameKey is the thread local holding the frame a primitive runs in.
@@ -112,10 +111,6 @@ func sourceOf(value starlark.Value) string {
 	return ""
 }
 
-// awaitCeiling bounds a metric wait from above (a day: the longest a step's
-// job runs).
-const awaitCeiling = 24 * time.Hour
-
 // longSilence is how long an activity that runs for as long as its work does
 // — a step's container, a wait on a metric, a stretch of steal — may fall
 // silent before the engine gives it up. An agent reconnects to the door for
@@ -144,7 +139,7 @@ func (r *run) awaitMetric(
 		return activities.MetricAwaitResult{}, false
 	}
 
-	options := runQueue(pipeline.Context{Context: ctx}, awaitCeiling)
+	options := runQueue(pipeline.Context{Context: ctx}, r.in.Limits.RunTimeout())
 	options.HeartbeatTimeout = longSilence
 
 	var result activities.MetricAwaitResult
@@ -385,7 +380,7 @@ func (r *run) collectorOf(ctx pipeline.Context, agent pipeline.Agent) (collector
 
 	intake := activity.Fn(activities.NameCollector, activities.Collector, activities.CollectorRequest{})
 
-	found, err := activity.Activity(ctx, agent, intake, agentOptions()...)
+	found, err := activity.Activity(ctx, agent, intake, r.agentOptions()...)
 	if err != nil {
 		return collector{}, fmt.Errorf("%w: %w", ErrActivity, err)
 	}
@@ -559,7 +554,7 @@ func (r *run) command() builtins.Impl {
 
 		result, err = activity.Activity(set.action, agent, activity.Fn(activities.NameHostCommand, activities.HostCommand,
 			activities.HostCommandRequest{Argv: strListOr(args["argv"])}),
-			atSource(activitySource(positionOf(thread)), agentOptions()...)...)
+			atSource(activitySource(positionOf(thread)), r.agentOptions()...)...)
 		if err != nil {
 			return nil, platform(spec.FailDeploy, err, r.st.currentStep(), map[string]string{wordMachine: machine.Name})
 		}
@@ -591,7 +586,7 @@ func (r *run) fileRead() builtins.Impl {
 
 		result, err = activity.Activity(frame.ctx, agent, activity.Fn(activities.NameFileRead, activities.HostFS{}.ReadFile,
 			activities.FileReadRequest{Path: path, Omit: omit, MissingOK: true}),
-			atSource(activitySource(positionOf(thread)), agentOptions()...)...)
+			atSource(activitySource(positionOf(thread)), r.agentOptions()...)...)
 		if err != nil {
 			return nil, platform(spec.FailDeploy, err, r.st.currentStep(), map[string]string{"path": path})
 		}
@@ -634,7 +629,7 @@ func (r *run) filesWrite() builtins.Impl {
 		writeFiles := activity.Fn(activities.NameFileWrite, activities.HostFS{}.WriteFiles, write)
 
 		_, err = activity.Activity(frame.ctx, agent, writeFiles,
-			atSource(activitySource(positionOf(thread)), agentOptions()...)...)
+			atSource(activitySource(positionOf(thread)), r.agentOptions()...)...)
 		if err != nil {
 			return nil, platform(spec.FailDeploy, err, r.st.currentStep(), nil)
 		}
@@ -1144,10 +1139,11 @@ func atSource(source activity.SourcePosition, opts ...activity.Option) []activit
 }
 
 // agentOptions are the options of a container or command activity on a
-// machine's agent: as long as the container's own limit, silent no longer
-// than an agent's reconnection.
-func agentOptions() []activity.Option {
-	return []activity.Option{activity.WithTimeout(containerTimeout), activity.WithHeartbeat(longSilence)}
+// machine's agent: as long as the run's own bound, the only time bound of a
+// run (a TPC-DS benchmark at SF100 runs past a day), silent no longer than
+// an agent's reconnection.
+func (r *run) agentOptions() []activity.Option {
+	return []activity.Option{activity.WithTimeout(r.in.Limits.RunTimeout()), activity.WithHeartbeat(longSilence)}
 }
 
 // resultValue is a container or command result: a command has no stdout.

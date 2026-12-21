@@ -6,6 +6,13 @@ import (
 	"github.com/stroppy-io/stroppy-cloud/pipelines/schemas/ids"
 )
 
+// Bounds of the machine list of a quota snapshot.
+const (
+	machineNameLen = 128
+	reasonLen      = 64
+	machinesMax    = 4096
+)
+
 // ResultQuotas is spec.result.quotas@1 — the quota snapshot the stroppy-quotas
 // pipeline returns; it fills the tenant quota screen and gates launches.
 //
@@ -47,6 +54,20 @@ func ResultQuotas() *schemapb.Schema {
 			).Title("Quotas").Group("Result").
 				Desc("One entry per quota the provider reports for this profile.").
 				MaxItems(512).Required(),
+			schemapb.List("machines",
+				schemapb.Object("",
+					schemapb.Str("name").Title("Name").
+						Desc("Cloud name of the machine: stroppy-<tenant>-<run8>-<machine>.").
+						MinLen(1).MaxLen(machineNameLen).Required(),
+					schemapb.Str("zone").Title("Zone").Desc("Zone the machine runs in.").MaxLen(reasonLen),
+					schemapb.Timestamp("created_at").Title("Created at").
+						Desc("When the provider created the machine.").Required(),
+				).Strict(),
+			).Title("Machines").Group("Result").
+				Desc("The account's machines the platform made; the server finds those no run holds any more.").
+				MaxItems(machinesMax),
+			schemapb.Str("machines_unavailable").Title("Machines unavailable").Group("Result").
+				Desc("permission_denied when the account's machines cannot be listed.").MaxLen(reasonLen),
 		).
 		MustBuild()
 }

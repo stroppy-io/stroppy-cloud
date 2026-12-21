@@ -8,9 +8,9 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	managementv1 "github.com/graphene-ci/graphene/pkg/proto/management/v1"
 	"github.com/stretchr/testify/require"
 
-	managementv1 "github.com/graphene-ci/graphene/pkg/proto/management/v1"
 	"github.com/stroppy-io/stroppy-cloud/internal/infrastructure/graphene"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/workflows"
 )

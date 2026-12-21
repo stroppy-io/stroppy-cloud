@@ -36,7 +36,6 @@ const (
 	dockerInstallTimeout = 15 * time.Minute
 	pullImageTimeout     = 30 * time.Minute
 	readyTimeout         = 15 * time.Minute
-	jobTimeout           = 24 * time.Hour
 	writeTimeout         = 2 * time.Minute
 )
 
@@ -479,7 +478,7 @@ func containerFiles(
 	}
 
 	written, err := activity.Activity(ctx, agent,
-		activity.Fn(activities.NameWriteFiles, activities.WriteFiles, req), agentOptions()...)
+		activity.Fn(activities.NameWriteFiles, activities.WriteFiles, req), activity.WithTimeout(filesTimeout))
 	if err != nil {
 		return nil, "", fmt.Errorf("stage container workspace: %w", err)
 	}
@@ -694,7 +693,7 @@ func (r *run) runJobContainer(ctx pipeline.Context, job *abi.Job, machine *bind.
 		ctx,
 		r.agentOfMachine(machine.Name),
 		dockerlib.Job(dockerlib.JobSpec{Name: name, Config: cfg, Host: host}),
-		agentOptions()...)
+		r.agentOptions()...)
 	if err != nil {
 		return platform(spec.FailDeploy, err, "", map[string]string{kindJob: job.Key, wordMachine: machine.Name})
 	}

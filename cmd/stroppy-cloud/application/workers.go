@@ -16,8 +16,11 @@ overlaps two replicas without admitting, projecting or scheduling twice.
 */
 
 const (
-	webhookTick   = 5 * time.Second
-	quotaSweep    = 15 * time.Minute
+	webhookTick = 5 * time.Second
+	quotaSweep  = 15 * time.Minute
+	// leakGrace is how long a finished run's machines may take to go before
+	// the sweep counts them as leaked.
+	leakGrace     = 15 * time.Minute
 	projectorTick = 3 * time.Second
 	// queueTick re-checks queued runs; launches, finished runs and pushed
 	// pipelines nudge the queue sooner.
@@ -82,6 +85,8 @@ func (a *Application) ledWorkers(ctx context.Context) {
 			if err := a.services.Providers.RefreshAllReady(ctx); err != nil {
 				a.log.Ctx().Warn(ctx, "quota sweep failed", xlog.ErrorCause(err))
 			}
+
+			a.reportLeaks(ctx)
 		})
 	})
 
@@ -99,5 +104,24 @@ func every(ctx context.Context, interval time.Duration, fn func(ctx context.Cont
 		case <-t.C:
 			fn(ctx)
 		}
+	}
+}
+
+// reportLeaks logs every run whose cloud machines outlived it: they cost
+// money and nothing else would show them. The tenants see the same list
+// in the console (GET /t/{slug}/leaks).
+func (a *Application) reportLeaks(ctx context.Context) {
+	found, err := a.services.Leaks.Find(ctx)
+	if err != nil {
+		a.log.Ctx().Warn(ctx, "leak sweep failed", xlog.ErrorCause(err))
+
+		return
+	}
+
+	for i := range found {
+		leak := &found[i]
+		a.log.Ctx().Warn(ctx, "cloud machines outlived their run",
+			xlog.String("tenant_id", leak.TenantID.String()), xlog.String("run", leak.Run),
+			xlog.String("reason", string(leak.Reason)), xlog.Int("machines", len(leak.Machines)))
 	}
 }

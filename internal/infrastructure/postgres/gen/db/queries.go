@@ -1847,20 +1847,58 @@ func (q *Queries) SetProviderStatus(ctx context.Context, arg SetProviderStatusPa
 }
 
 const setProviderQuotasSQL = `UPDATE provider_profiles SET quotas = $1, quotas_observed_at = $2,
-    quotas_unavailable_reason = $3, quotas_scope = $4, updated_at = now()
-WHERE id = $5 AND deleted_at IS NULL;`
+    quotas_unavailable_reason = $3, quotas_scope = $4,
+    cloud_machines = $5, cloud_machines_unavailable = $6,
+    updated_at = now()
+WHERE id = $7 AND deleted_at IS NULL;`
 
 type SetProviderQuotasParams struct {
-	Quotas            json.RawMessage
-	ObservedAt        *time.Time
-	UnavailableReason string
-	Scope             string
-	ID                uuid.UUID
+	Quotas                   json.RawMessage
+	ObservedAt               *time.Time
+	UnavailableReason        string
+	Scope                    string
+	CloudMachines            json.RawMessage
+	CloudMachinesUnavailable string
+	ID                       uuid.UUID
 }
 
 func (q *Queries) SetProviderQuotas(ctx context.Context, arg SetProviderQuotasParams) (int64, error) {
-	tag, err := q.db.Exec(ctx, setProviderQuotasSQL, arg.Quotas, arg.ObservedAt, arg.UnavailableReason, arg.Scope, arg.ID)
+	tag, err := q.db.Exec(ctx, setProviderQuotasSQL, arg.Quotas, arg.ObservedAt, arg.UnavailableReason, arg.Scope, arg.CloudMachines, arg.CloudMachinesUnavailable, arg.ID)
 	return tag.RowsAffected(), err
+}
+
+const providerCloudMachinesSQL = `SELECT p.id, p.tenant_id, t.slug, p.cloud_machines, p.cloud_machines_unavailable, p.quotas_observed_at
+FROM provider_profiles p JOIN tenants t ON t.id = p.tenant_id
+WHERE p.deleted_at IS NULL AND p.cloud_machines IS NOT NULL
+ORDER BY p.tenant_id, p.id;`
+
+type ProviderCloudMachinesRow struct {
+	ID                       uuid.UUID
+	TenantID                 uuid.UUID
+	Slug                     string
+	CloudMachines            json.RawMessage
+	CloudMachinesUnavailable string
+	QuotasObservedAt         *time.Time
+}
+
+func (q *Queries) ProviderCloudMachines(ctx context.Context) ([]ProviderCloudMachinesRow, error) {
+	rows, err := q.db.Query(ctx, providerCloudMachinesSQL)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ProviderCloudMachinesRow
+	for rows.Next() {
+		var i ProviderCloudMachinesRow
+		if err := rows.Scan(&i.ID, &i.TenantID, &i.Slug, &i.CloudMachines, &i.CloudMachinesUnavailable, &i.QuotasObservedAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const softDeleteProviderProfileSQL = `UPDATE provider_profiles SET deleted_at = now(), updated_at = now() WHERE id = $1 AND deleted_at IS NULL;`
@@ -5196,6 +5234,48 @@ func (q *Queries) TestRunStats(ctx context.Context, arg TestRunStatsParams) ([]T
 	for rows.Next() {
 		var i TestRunStatsRow
 		if err := rows.Scan(&i.TestID, &i.ID, &i.Name, &i.Status, &i.StartedAt, &i.RunCount); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	return items, rows.Err()
+}
+
+type RunsByShortIdsParams struct {
+	TenantID uuid.UUID
+	Shorts   []string
+}
+
+type RunsByShortIdsRow struct {
+	ID         uuid.UUID
+	Status     string
+	FinishedAt *time.Time
+	KeepUntil  *time.Time
+	DeletedAt  *time.Time
+}
+
+func (q *Queries) RunsByShortIds(ctx context.Context, arg RunsByShortIdsParams) ([]RunsByShortIdsRow, error) {
+	var b strings.Builder
+	var args []any
+	positions := make(map[uint32]int)
+	if positions[1] == 0 {
+		args = append(args, arg.TenantID)
+		positions[1] = len(args)
+	}
+	if positions[2] == 0 {
+		args = append(args, arg.Shorts)
+		positions[2] = len(args)
+	}
+	b.WriteString(fmt.Sprintf("-- The tenant's runs, deleted ones too, whose id starts with one of the\n-- given eight characters: the cloud names of a run's machines carry them.\nSELECT id, status, finished_at, keep_until, deleted_at\nFROM runs WHERE tenant_id = $%d AND left(id::text, 8) = ANY($%d::text[]);", positions[1], positions[2]))
+	rows, err := q.db.Query(ctx, b.String(), args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []RunsByShortIdsRow
+	for rows.Next() {
+		var i RunsByShortIdsRow
+		if err := rows.Scan(&i.ID, &i.Status, &i.FinishedAt, &i.KeepUntil, &i.DeletedAt); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

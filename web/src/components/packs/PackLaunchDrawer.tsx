@@ -8,7 +8,7 @@ import { KeyValueList } from '@components/KeyValueList'
 import { MachinesEditor } from '@components/machines/MachinesEditor'
 import type { Values } from '@components/schema/engine'
 import { SchemaForm } from '@components/schema/SchemaForm'
-import { Alert, Button, Combobox, Drawer, Field, Stack } from '@grafana/ui'
+import { Alert, Button, Combobox, Drawer, Field, Input, Stack } from '@grafana/ui'
 import { formSays, serverErrors } from '@helpers/form'
 import { type Binding, machineShape } from '@helpers/machine'
 import { testTexts } from '@helpers/pack-texts'
@@ -40,12 +40,13 @@ export function PackLaunchDrawer({
   const initial = useMemo(() => packLaunchValues(test.inputs), [test.inputs])
   const [values, setValues] = useState<Values>(initial)
   const [bind, setBind] = useState<Binding>({})
+  const [runTimeout, setRunTimeout] = useState('')
   const [key, setKey] = useState(() => crypto.randomUUID())
   const schema = useMemo(
     () => packLaunchSchema(test.schema, testTexts(texts, test.key)),
     [test.schema, test.key, texts]
   )
-  const body = packRunInput(address, test.key, profile, values, bind)
+  const body = packRunInput(address, test.key, profile, values, bind, runTimeout)
   const validate = useMutation({ mutationFn: () => packRunMutations.validate(slug, body) })
   const launch = useMutation({
     mutationFn: () => packRunMutations.launch(slug, body, key),
@@ -116,6 +117,23 @@ export function PackLaunchDrawer({
             disabled={busy}
             onChange={(next) => {
               setBind(next)
+              reset()
+            }}
+          />
+        </Field>
+        <Field
+          label={t('presets.form.runTimeout')}
+          description={t('presets.form.runTimeoutHint')}
+          htmlFor="run-timeout"
+        >
+          <Input
+            id="run-timeout"
+            width={16}
+            value={runTimeout}
+            placeholder="24h"
+            disabled={busy}
+            onChange={(e) => {
+              setRunTimeout(e.currentTarget.value)
               reset()
             }}
           />

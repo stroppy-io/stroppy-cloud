@@ -28,7 +28,12 @@ export interface PresetFormValues {
   inputs: Values
   profile: string
   bind: Binding
+  // The run's bound as a Go duration ("36h"); empty: the installation's.
+  runTimeout: string
 }
+
+// The contract's pattern of a run bound (PresetWrite.run_timeout).
+const RUN_TIMEOUT = /^([0-9]+(\.[0-9]+)?(h|m|s))+$/
 
 export const emptyFormValues: PresetFormValues = {
   name: '',
@@ -37,6 +42,7 @@ export const emptyFormValues: PresetFormValues = {
   inputs: {},
   profile: '',
   bind: {},
+  runTimeout: '',
 }
 
 export function formValuesOf(preset: PresetWrite): PresetFormValues {
@@ -47,6 +53,7 @@ export function formValuesOf(preset: PresetWrite): PresetFormValues {
     inputs: asValues(preset.inputs),
     profile: preset.provider_profile_id ?? '',
     bind: preset.bind ?? {},
+    runTimeout: preset.run_timeout ?? '',
   }
 }
 
@@ -62,6 +69,7 @@ export function bodyOf(values: PresetFormValues, source: TestSource): PresetWrit
   if (values.description.trim()) body.description = values.description.trim()
   if (values.profile) body.provider_profile_id = values.profile
   if (Object.keys(values.bind).length > 0) body.bind = values.bind
+  if (values.runTimeout.trim()) body.run_timeout = values.runTimeout.trim()
   return body
 }
 
@@ -89,6 +97,12 @@ export function usePresetForm(
         inputs: z.record(z.string(), z.json()),
         profile: z.string().min(1, t('presets.form.profileRequired')),
         bind: z.custom<Binding>(() => true),
+        // PresetWrite.run_timeout: a Go duration such as 36h or 90m.
+        runTimeout: z
+          .string()
+          .trim()
+          .regex(RUN_TIMEOUT, t('presets.form.runTimeoutInvalid'))
+          .or(z.literal('')),
       }),
     [t]
   )
@@ -272,6 +286,27 @@ export function PresetFormFields({
                 value={field.state.value}
                 disabled={readOnly}
                 onChange={(next) => field.handleChange(next)}
+              />
+            </Field>
+          )}
+        </form.Field>
+        <form.Field name="runTimeout">
+          {(field) => (
+            <Field
+              label={t('presets.form.runTimeout')}
+              description={t('presets.form.runTimeoutHint')}
+              invalid={!!firstError(field.state.meta)}
+              error={firstError(field.state.meta)}
+              htmlFor={field.name}
+            >
+              <Input
+                id={field.name}
+                width={16}
+                value={field.state.value}
+                placeholder="24h"
+                readOnly={readOnly}
+                onBlur={field.handleBlur}
+                onChange={(e) => field.handleChange(e.currentTarget.value)}
               />
             </Field>
           )}

@@ -4192,6 +4192,8 @@ const (
 	ErrorReasonPackStandBindingMachine             ErrorReason = "pack_stand_binding_machine"
 	ErrorReasonPackStandBindingLabels              ErrorReason = "pack_stand_binding_labels"
 	ErrorReasonPackMachineNotGiven                 ErrorReason = "pack_machine_not_given"
+	ErrorReasonRunTimeoutTooLong                   ErrorReason = "run_timeout_too_long"
+	ErrorReasonRunTimeoutInvalid                   ErrorReason = "run_timeout_invalid"
 	ErrorReasonPackMachineInvalid                  ErrorReason = "pack_machine_invalid"
 	ErrorReasonPackMachineAndStand                 ErrorReason = "pack_machine_and_stand"
 	ErrorReasonPackDiskNotSized                    ErrorReason = "pack_disk_not_sized"
@@ -4430,6 +4432,8 @@ func (ErrorReason) AllValues() []ErrorReason {
 		ErrorReasonPackStandBindingMachine,
 		ErrorReasonPackStandBindingLabels,
 		ErrorReasonPackMachineNotGiven,
+		ErrorReasonRunTimeoutTooLong,
+		ErrorReasonRunTimeoutInvalid,
 		ErrorReasonPackMachineInvalid,
 		ErrorReasonPackMachineAndStand,
 		ErrorReasonPackDiskNotSized,
@@ -4754,6 +4758,10 @@ func (s ErrorReason) MarshalText() ([]byte, error) {
 	case ErrorReasonPackStandBindingLabels:
 		return []byte(s), nil
 	case ErrorReasonPackMachineNotGiven:
+		return []byte(s), nil
+	case ErrorReasonRunTimeoutTooLong:
+		return []byte(s), nil
+	case ErrorReasonRunTimeoutInvalid:
 		return []byte(s), nil
 	case ErrorReasonPackMachineInvalid:
 		return []byte(s), nil
@@ -5314,6 +5322,12 @@ func (s *ErrorReason) UnmarshalText(data []byte) error {
 		return nil
 	case ErrorReasonPackMachineNotGiven:
 		*s = ErrorReasonPackMachineNotGiven
+		return nil
+	case ErrorReasonRunTimeoutTooLong:
+		*s = ErrorReasonRunTimeoutTooLong
+		return nil
+	case ErrorReasonRunTimeoutInvalid:
+		*s = ErrorReasonRunTimeoutInvalid
 		return nil
 	case ErrorReasonPackMachineInvalid:
 		*s = ErrorReasonPackMachineInvalid
@@ -7039,6 +7053,154 @@ func (s *InviteStatus) UnmarshalText(data []byte) error {
 	}
 }
 
+// Why a machine counts as leaked.
+// Ref: #/components/schemas/LeakReason
+type LeakReason string
+
+const (
+	LeakReasonRunFinished LeakReason = "run_finished"
+	LeakReasonRunDeleted  LeakReason = "run_deleted"
+	LeakReasonRunUnknown  LeakReason = "run_unknown"
+)
+
+// AllValues returns all LeakReason values.
+func (LeakReason) AllValues() []LeakReason {
+	return []LeakReason{
+		LeakReasonRunFinished,
+		LeakReasonRunDeleted,
+		LeakReasonRunUnknown,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s LeakReason) MarshalText() ([]byte, error) {
+	switch s {
+	case LeakReasonRunFinished:
+		return []byte(s), nil
+	case LeakReasonRunDeleted:
+		return []byte(s), nil
+	case LeakReasonRunUnknown:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *LeakReason) UnmarshalText(data []byte) error {
+	switch LeakReason(data) {
+	case LeakReasonRunFinished:
+		*s = LeakReasonRunFinished
+		return nil
+	case LeakReasonRunDeleted:
+		*s = LeakReasonRunDeleted
+		return nil
+	case LeakReasonRunUnknown:
+		*s = LeakReasonRunUnknown
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// One run's machines that outlived it.
+// Ref: #/components/schemas/LeakedRun
+type LeakedRun struct {
+	// The run's id as the machines' names carry it (eight characters).
+	Run string `json:"run"`
+	// The whole id when the run is known.
+	RunID     OptUUID                 `json:"run_id"`
+	Reason    LeakReason              `json:"reason"`
+	ProfileID uuid.UUID               `json:"profile_id"`
+	Machines  []LeakedRunMachinesItem `json:"machines"`
+}
+
+// GetRun returns the value of Run.
+func (s *LeakedRun) GetRun() string {
+	return s.Run
+}
+
+// GetRunID returns the value of RunID.
+func (s *LeakedRun) GetRunID() OptUUID {
+	return s.RunID
+}
+
+// GetReason returns the value of Reason.
+func (s *LeakedRun) GetReason() LeakReason {
+	return s.Reason
+}
+
+// GetProfileID returns the value of ProfileID.
+func (s *LeakedRun) GetProfileID() uuid.UUID {
+	return s.ProfileID
+}
+
+// GetMachines returns the value of Machines.
+func (s *LeakedRun) GetMachines() []LeakedRunMachinesItem {
+	return s.Machines
+}
+
+// SetRun sets the value of Run.
+func (s *LeakedRun) SetRun(val string) {
+	s.Run = val
+}
+
+// SetRunID sets the value of RunID.
+func (s *LeakedRun) SetRunID(val OptUUID) {
+	s.RunID = val
+}
+
+// SetReason sets the value of Reason.
+func (s *LeakedRun) SetReason(val LeakReason) {
+	s.Reason = val
+}
+
+// SetProfileID sets the value of ProfileID.
+func (s *LeakedRun) SetProfileID(val uuid.UUID) {
+	s.ProfileID = val
+}
+
+// SetMachines sets the value of Machines.
+func (s *LeakedRun) SetMachines(val []LeakedRunMachinesItem) {
+	s.Machines = val
+}
+
+type LeakedRunMachinesItem struct {
+	Name      string    `json:"name"`
+	Zone      OptString `json:"zone"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
+// GetName returns the value of Name.
+func (s *LeakedRunMachinesItem) GetName() string {
+	return s.Name
+}
+
+// GetZone returns the value of Zone.
+func (s *LeakedRunMachinesItem) GetZone() OptString {
+	return s.Zone
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *LeakedRunMachinesItem) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// SetName sets the value of Name.
+func (s *LeakedRunMachinesItem) SetName(val string) {
+	s.Name = val
+}
+
+// SetZone sets the value of Zone.
+func (s *LeakedRunMachinesItem) SetZone(val OptString) {
+	s.Zone = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *LeakedRunMachinesItem) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
 type ListExamplesOK struct {
 	Data []Example `json:"data"`
 }
@@ -7064,6 +7226,20 @@ func (s *ListInvitesOK) GetData() []Invite {
 
 // SetData sets the value of Data.
 func (s *ListInvitesOK) SetData(val []Invite) {
+	s.Data = val
+}
+
+type ListLeaksOK struct {
+	Data []LeakedRun `json:"data"`
+}
+
+// GetData returns the value of Data.
+func (s *ListLeaksOK) GetData() []LeakedRun {
+	return s.Data
+}
+
+// SetData sets the value of Data.
+func (s *ListLeaksOK) SetData(val []LeakedRun) {
 	s.Data = val
 }
 
@@ -21170,6 +21346,9 @@ type PackRunInput struct {
 	Inputs            OptPackRunInputInputs `json:"inputs"`
 	Bind              OptPackRunBinding     `json:"bind"`
 	ProviderProfileID OptUUID               `json:"provider_profile_id"`
+	// The run's bound as a Go duration (36h, 90m); omitted: the installation's default. Refused above
+	// the installation's ceiling (run_timeout_too_long).
+	RunTimeout OptString `json:"run_timeout"`
 }
 
 // GetTest returns the value of Test.
@@ -21192,6 +21371,11 @@ func (s *PackRunInput) GetProviderProfileID() OptUUID {
 	return s.ProviderProfileID
 }
 
+// GetRunTimeout returns the value of RunTimeout.
+func (s *PackRunInput) GetRunTimeout() OptString {
+	return s.RunTimeout
+}
+
 // SetTest sets the value of Test.
 func (s *PackRunInput) SetTest(val string) {
 	s.Test = val
@@ -21210,6 +21394,11 @@ func (s *PackRunInput) SetBind(val OptPackRunBinding) {
 // SetProviderProfileID sets the value of ProviderProfileID.
 func (s *PackRunInput) SetProviderProfileID(val OptUUID) {
 	s.ProviderProfileID = val
+}
+
+// SetRunTimeout sets the value of RunTimeout.
+func (s *PackRunInput) SetRunTimeout(val OptString) {
+	s.RunTimeout = val
 }
 
 type PackRunInputInputs map[string]jx.Raw
@@ -23240,9 +23429,12 @@ type Preset struct {
 	Inputs            OptPresetInputs   `json:"inputs"`
 	Bind              OptPackRunBinding `json:"bind"`
 	ProviderProfileID OptUUID           `json:"provider_profile_id"`
-	ID                uuid.UUID         `json:"id"`
-	CreatedAt         time.Time         `json:"created_at"`
-	UpdatedAt         time.Time         `json:"updated_at"`
+	// The run's bound as a Go duration (36h, 90m); omitted: the installation's default. Refused above
+	// the installation's ceiling (run_timeout_too_long).
+	RunTimeout OptString `json:"run_timeout"`
+	ID         uuid.UUID `json:"id"`
+	CreatedAt  time.Time `json:"created_at"`
+	UpdatedAt  time.Time `json:"updated_at"`
 }
 
 // GetName returns the value of Name.
@@ -23273,6 +23465,11 @@ func (s *Preset) GetBind() OptPackRunBinding {
 // GetProviderProfileID returns the value of ProviderProfileID.
 func (s *Preset) GetProviderProfileID() OptUUID {
 	return s.ProviderProfileID
+}
+
+// GetRunTimeout returns the value of RunTimeout.
+func (s *Preset) GetRunTimeout() OptString {
+	return s.RunTimeout
 }
 
 // GetID returns the value of ID.
@@ -23318,6 +23515,11 @@ func (s *Preset) SetBind(val OptPackRunBinding) {
 // SetProviderProfileID sets the value of ProviderProfileID.
 func (s *Preset) SetProviderProfileID(val OptUUID) {
 	s.ProviderProfileID = val
+}
+
+// SetRunTimeout sets the value of RunTimeout.
+func (s *Preset) SetRunTimeout(val OptString) {
+	s.RunTimeout = val
 }
 
 // SetID sets the value of ID.
@@ -23381,6 +23583,9 @@ type PresetWrite struct {
 	Inputs            OptPresetWriteInputs `json:"inputs"`
 	Bind              OptPackRunBinding    `json:"bind"`
 	ProviderProfileID OptUUID              `json:"provider_profile_id"`
+	// The run's bound as a Go duration (36h, 90m); omitted: the installation's default. Refused above
+	// the installation's ceiling (run_timeout_too_long).
+	RunTimeout OptString `json:"run_timeout"`
 }
 
 // GetName returns the value of Name.
@@ -23413,6 +23618,11 @@ func (s *PresetWrite) GetProviderProfileID() OptUUID {
 	return s.ProviderProfileID
 }
 
+// GetRunTimeout returns the value of RunTimeout.
+func (s *PresetWrite) GetRunTimeout() OptString {
+	return s.RunTimeout
+}
+
 // SetName sets the value of Name.
 func (s *PresetWrite) SetName(val string) {
 	s.Name = val
@@ -23441,6 +23651,11 @@ func (s *PresetWrite) SetBind(val OptPackRunBinding) {
 // SetProviderProfileID sets the value of ProviderProfileID.
 func (s *PresetWrite) SetProviderProfileID(val OptUUID) {
 	s.ProviderProfileID = val
+}
+
+// SetRunTimeout sets the value of RunTimeout.
+func (s *PresetWrite) SetRunTimeout(val OptString) {
+	s.RunTimeout = val
 }
 
 type PresetWriteInputs map[string]jx.Raw

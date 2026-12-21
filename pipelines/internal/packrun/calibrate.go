@@ -233,7 +233,7 @@ const noiseGrowth = 2
 func (r *run) hostStat(ctx pipeline.Context, agent pipeline.Agent) (activities.CPUStat, error) {
 	stat := activity.Fn(activities.NameHostStat, activities.HostStat, activities.StatRequest{})
 
-	reading, err := activity.Activity(ctx, agent, stat, agentOptions()...)
+	reading, err := activity.Activity(ctx, agent, stat, r.agentOptions()...)
 	if err != nil {
 		return reading, fmt.Errorf("%w: %w", ErrActivity, err)
 	}

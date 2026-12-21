@@ -3,13 +3,18 @@ package cloud
 import (
 	"context"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
+	"github.com/yandex-cloud/go-genproto/yandex/cloud/compute/v1"
 	"github.com/yandex-cloud/go-genproto/yandex/cloud/quotamanager/v1"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/types/known/timestamppb"
 	"google.golang.org/protobuf/types/known/wrapperspb"
+
+	"github.com/stroppy-io/stroppy-cloud/pipelines/spec"
 )
 
 type quotaListFunc func(*quotamanager.ListQuotaLimitsRequest) (*quotamanager.ListQuotaLimitsResponse, error)
@@ -109,4 +114,53 @@ func TestYandexZonalQuotas(t *testing.T) {
 		"compute.instanceCores.count@ru-central1-d": 170,
 		"compute.instanceCores.count@":              500,
 	}, got)
+}
+
+type instanceListFunc func(*compute.ListInstancesRequest) (*compute.ListInstancesResponse, error)
+
+func (f instanceListFunc) List(_ context.Context, req *compute.ListInstancesRequest, _ ...grpc.CallOption) (*compute.ListInstancesResponse, error) {
+	return f(req)
+}
+
+// The folder's machines the platform made, every page of them: the server
+// tells a leaked one from a live run's by its name.
+func TestYandexMachinesOfThePlatform(t *testing.T) {
+	t.Parallel()
+
+	created := time.Date(2026, 12, 17, 21, 13, 0, 0, time.UTC)
+	client := instanceListFunc(func(req *compute.ListInstancesRequest) (*compute.ListInstancesResponse, error) {
+		require.Equal(t, "folder-id", req.GetFolderId())
+		if req.GetPageToken() == "" {
+			return &compute.ListInstancesResponse{NextPageToken: "page2", Instances: []*compute.Instance{
+				{Name: "stroppy-acme-7902005f-db-1", ZoneId: "ru-central1-d", CreatedAt: timestamppb.New(created)},
+				{Name: "someone-elses-vm", ZoneId: "ru-central1-d"},
+			}}, nil
+		}
+
+		return &compute.ListInstancesResponse{Instances: []*compute.Instance{
+			{Name: "stroppy-acme-7902005f-runner-1", ZoneId: "ru-central1-a", CreatedAt: timestamppb.New(created)},
+		}}, nil
+	})
+
+	machines, reason, err := readYandexMachines(context.Background(), client, "folder-id")
+	require.NoError(t, err)
+	require.Empty(t, reason)
+	require.Equal(t, []spec.CloudMachine{
+		{Name: "stroppy-acme-7902005f-db-1", Zone: "ru-central1-d", CreatedAt: created},
+		{Name: "stroppy-acme-7902005f-runner-1", Zone: "ru-central1-a", CreatedAt: created},
+	}, machines)
+}
+
+// A key that may not list the folder's machines says so; it is no error.
+func TestYandexMachinesPermissionDenied(t *testing.T) {
+	t.Parallel()
+
+	client := instanceListFunc(func(*compute.ListInstancesRequest) (*compute.ListInstancesResponse, error) {
+		return nil, status.Error(codes.PermissionDenied, "not authorized")
+	})
+
+	machines, reason, err := readYandexMachines(context.Background(), client, "folder-id")
+	require.NoError(t, err)
+	require.Nil(t, machines)
+	require.Equal(t, "permission_denied", reason)
 }

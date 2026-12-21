@@ -435,6 +435,8 @@
       "pack_stand_binding_machine": "Machine {{machine}} is not on stand {{stand}}",
       "pack_stand_binding_labels": "Stand {{stand}} has {{found}} machines with these labels, the role counts {{count}}",
       "pack_machine_not_given": "The launch gives no machine for role {{role}}: set its vCPU and RAM or take it from a stand",
+      "run_timeout_too_long": "The run bound is longer than this installation allows ({{max}})",
+      "run_timeout_invalid": "The run bound is not a duration such as 36h or 90m",
       "pack_machine_invalid": "The machine of role {{role}} needs a positive vCPU count and RAM",
       "pack_machine_and_stand": "Role {{role}} has both a machine and a stand: keep one",
       "pack_disk_not_sized": "Disk {{disk}} of role {{role}} has no size: the workload names none, set it on the machine"

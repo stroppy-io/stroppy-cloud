@@ -5,6 +5,7 @@ import {
   errorReasonValues,
   exampleIdValues,
   exampleUseValues,
+  leakReasonValues,
   metricKindValues,
   metricOriginValues,
   packCheckCodeValues,
@@ -29,6 +30,7 @@ import { i18n } from './i18n'
 const key = (s: string) => s.replace(/[.-]/g, '_')
 
 const vocabularies: Record<string, string[]> = {
+  LeakReason: leakReasonValues.map((r) => `dashboard.leaks.reason.${r}`),
   ShareTargetKind: shareTargetKindValues.flatMap((kind) => [
     `results.shares.kind.${kind}`,
     `public.kind.${kind}`,

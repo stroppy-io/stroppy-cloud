@@ -5,6 +5,7 @@ package application
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
@@ -147,6 +148,12 @@ type PackRunConfig struct {
 	// RunTimeout bounds a whole run: the only time bound of a run, since a
 	// step has none of its own.
 	RunTimeout time.Duration `json:"run_timeout" schemapb:"default=24h;gte=1s"`
+	// RunTimeoutMax is the longest bound a launch may name for its run.
+	// Graphene refuses a tenant run's token past a day (its door checks the
+	// run in the installation's Temporal namespace), and a run that loses
+	// the door leaves its machines in the cloud: a day is the ceiling until
+	// Graphene is fixed.
+	RunTimeoutMax time.Duration `json:"run_timeout_max" schemapb:"default=24h;gte=1s"`
 	// ProgressInterval is how often a running step's progress is read.
 	ProgressInterval time.Duration `json:"progress_interval" schemapb:"default=5s;gte=1s"`
 	// MaxRecords caps the measurement rows a run records; MaxMachines caps
@@ -163,6 +170,10 @@ type PackRunConfig struct {
 	// Machines are the defaults every stand machine is ordered with.
 	Machines PackRunMachines `json:"machines" schemapb:"default={}"`
 }
+
+// errRunTimeoutAboveMax is a default run bound the installation's ceiling
+// would refuse to every launch that names none.
+var errRunTimeoutAboveMax = errors.New("the default run bound is above the ceiling")
 
 // CalibrationConfig is the machines' measurement (design §10.2): the
 // container the tools run in, the method's version, the reference the index
@@ -302,6 +313,11 @@ func loadConfig(environment xconf.Source) (*Config, error) {
 
 	if err := cfg.Infra.Packs.Run.Lineup.Validate(); err != nil {
 		return nil, fmt.Errorf("infra.packs.run.lineup: %w", err)
+	}
+
+	if run := cfg.Infra.Packs.Run; run.RunTimeout > run.RunTimeoutMax {
+		return nil, fmt.Errorf("infra.packs.run.run_timeout %s is above run_timeout_max %s: %w",
+			run.RunTimeout, run.RunTimeoutMax, errRunTimeoutAboveMax)
 	}
 	// Development tokens are passwords: the start stops here, not at the
 	// first accepted request.

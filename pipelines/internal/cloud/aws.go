@@ -152,6 +152,16 @@ func (a AWS) Quotas(ctx context.Context, settings json.RawMessage, creds, locati
 	if v, err := a.runningVCPUs(ctx, ec2.NewFromConfig(cfg)); err == nil {
 		usage["ec2.standard.vcpus"] = v
 	}
+
+	out.Machines, err = readAWSMachines(ctx, ec2.NewFromConfig(cfg))
+
+	var refused smithy.APIError
+	if errors.As(err, &refused) && refused.ErrorCode() == "UnauthorizedOperation" {
+		out.Machines, out.MachinesUnavailable = nil, permissionDenied
+	} else if err != nil {
+		return spec.QuotasResult{}, err
+	}
+
 	for _, q := range awsQuotaCodes {
 		resp, err := sq.GetServiceQuota(ctx, &servicequotas.GetServiceQuotaInput{ServiceCode: aws.String(q.service), QuotaCode: aws.String(q.code)})
 		if err != nil {
@@ -172,6 +182,56 @@ func (a AWS) Quotas(ctx context.Context, settings json.RawMessage, creds, locati
 		})
 	}
 	return out, nil
+}
+
+// readAWSMachines lists the region's live machines the platform made, by
+// their Name tag.
+func readAWSMachines(ctx context.Context, client ec2.DescribeInstancesAPIClient) ([]spec.CloudMachine, error) {
+	var out []spec.CloudMachine
+
+	pages := ec2.NewDescribeInstancesPaginator(client, &ec2.DescribeInstancesInput{
+		Filters: []ec2types.Filter{
+			{Name: aws.String("tag:Name"), Values: []string{"stroppy-*"}},
+			{Name: aws.String("instance-state-name"), Values: []string{"pending", "running", "stopping", "stopped"}},
+		},
+	})
+	for pages.HasMorePages() {
+		page, err := pages.NextPage(ctx)
+		if err != nil {
+			return nil, fmt.Errorf("describe instances: %w", err)
+		}
+
+		for _, reservation := range page.Reservations {
+			for i := range reservation.Instances {
+				instance := &reservation.Instances[i]
+
+				name := awsName(instance.Tags)
+				if !spec.IsPlatformMachine(name) {
+					continue
+				}
+
+				machine := spec.CloudMachine{Name: name, CreatedAt: aws.ToTime(instance.LaunchTime)}
+				if instance.Placement != nil {
+					machine.Zone = aws.ToString(instance.Placement.AvailabilityZone)
+				}
+
+				out = append(out, machine)
+			}
+		}
+	}
+
+	return out, nil
+}
+
+// awsName is an instance's Name tag.
+func awsName(tags []ec2types.Tag) string {
+	for _, tag := range tags {
+		if aws.ToString(tag.Key) == "Name" {
+			return aws.ToString(tag.Value)
+		}
+	}
+
+	return ""
 }
 
 // runningVCPUs sums the vCPUs of running on-demand instances in the region.
