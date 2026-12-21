@@ -42,9 +42,15 @@ type fixtureRegistry struct {
 	pinned map[string]packages.Release
 	// latest is the newest stable release of the line, when the line has one.
 	latest *packages.Release
+	// asked counts the reads of the newest release, when set.
+	asked *int
 }
 
 func (r fixtureRegistry) LatestRelease(_ context.Context, tenant *uuid.UUID, module version.Module) (packages.Release, error) {
+	if r.asked != nil {
+		*r.asked++
+	}
+
 	if r.latest == nil || tenant == nil || module.String() != "acme/check@v1" {
 		return packages.Release{}, errs.NotFound("package")
 	}

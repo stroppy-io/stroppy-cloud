@@ -60,6 +60,7 @@ type Service struct {
 	clock    func() time.Time
 	cel      *cel.Env
 	words    *wordCache
+	newest   *lineCache
 }
 
 // New creates the read service with its explicit data dependencies.
@@ -76,7 +77,8 @@ func New(runs Runs, registry Registry, blobs Blobs, sources Sources, history His
 
 	return &Service{
 		runs: runs, registry: registry, blobs: blobs, sources: sources, history: history, clock: clock, cel: env,
-		words: newWordCache(),
+		words:  newWordCache(),
+		newest: newLineCache(),
 	}, nil
 }
 

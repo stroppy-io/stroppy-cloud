@@ -4,6 +4,7 @@ import (
 	"context"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -26,6 +27,51 @@ import (
 // previousCandidates bounds how many earlier runs of a test are read to find
 // the previous run of the same system and scale.
 const previousCandidates = 50
+
+// newestFor is how long the declarations of a line's newest release are
+// kept: a publish shows in the list within it.
+const newestFor = time.Minute
+
+// maxCachedLines bounds the lines whose newest declarations are kept.
+const maxCachedLines = 1024
+
+// lineCache keeps the declarations of the newest release of each line: the
+// newest release of a large package is read in hundreds of milliseconds,
+// and every page of the list asks for it.
+type lineCache struct {
+	mu    sync.Mutex
+	lines map[string]cachedLine
+}
+
+type cachedLine struct {
+	declared declarations
+	at       time.Time
+}
+
+func newLineCache() *lineCache { return &lineCache{lines: map[string]cachedLine{}} }
+
+func (c *lineCache) get(line string, now time.Time) (declarations, bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	cached, ok := c.lines[line]
+	if !ok || now.Sub(cached.at) >= newestFor {
+		return declarations{}, false
+	}
+
+	return cached.declared, true
+}
+
+func (c *lineCache) put(line string, declared declarations, now time.Time) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	if len(c.lines) >= maxCachedLines {
+		clear(c.lines)
+	}
+
+	c.lines[line] = cachedLine{declared: declared, at: now}
+}
 
 // History reads the earlier runs a run's score is compared with.
 type History interface {
@@ -117,7 +163,6 @@ func (s *Service) RenderCards(ctx context.Context, actor auth.Actor, tenantID uu
 
 	cards := Cards{Tests: map[string]TestCard{}, Runs: make(map[uuid.UUID]RunCard, len(ids))}
 	texts := map[string]map[string]string{}
-	lines := map[string]declarations{}
 
 	for _, runID := range ids {
 		if _, done := cards.Runs[runID]; done {
@@ -131,7 +176,7 @@ func (s *Service) RenderCards(ctx context.Context, actor auth.Actor, tenantID uu
 			continue
 		}
 
-		one, test := s.cardOf(ctx, actor, tenantID, runID, req, texts, lines)
+		one, test := s.cardOf(ctx, actor, tenantID, runID, req, texts)
 		cards.Runs[runID] = one
 
 		if test != nil {
@@ -146,7 +191,7 @@ func (s *Service) RenderCards(ctx context.Context, actor auth.Actor, tenantID uu
 
 // cardOf reads one run's card and its test's.
 func (s *Service) cardOf(ctx context.Context, actor auth.Actor, tenantID, runID uuid.UUID, req RenderRequest,
-	texts map[string]map[string]string, lines map[string]declarations,
+	texts map[string]map[string]string,
 ) (RunCard, *TestCard) {
 	snap, err := s.load(ctx, actor, tenantID, runID)
 	if err != nil {
@@ -158,7 +203,7 @@ func (s *Service) cardOf(ctx context.Context, actor auth.Actor, tenantID, runID 
 		return RunCard{Unavailable: true, Test: snap.input.Test}, nil
 	}
 
-	declared := s.declarationsOf(ctx, &snap, lines)
+	declared := s.declarationsOf(ctx, &snap)
 	test := testCard(snap.test, state.page.Texts, declared)
 	one := RunCard{Test: snap.input.Test, Failure: timelineOf(&snap.output, snap.test, nil).Failure}
 
@@ -205,7 +250,7 @@ func declarationsIn(test *abi.TestManifest) declarations {
 // before its package declared them reads them from the newest stable release
 // of its line, for the inputs and the measures the pinned test has: the run
 // list then shows a run of an older release the way it shows a new one.
-func (s *Service) declarationsOf(ctx context.Context, snap *snapshot, lines map[string]declarations) declarations {
+func (s *Service) declarationsOf(ctx context.Context, snap *snapshot) declarations {
 	own := declarationsIn(snap.test)
 	if len(own.facets) > 0 || own.score != "" {
 		return own
@@ -216,12 +261,13 @@ func (s *Service) declarationsOf(ctx context.Context, snap *snapshot, lines map[
 		return own
 	}
 
-	line := testLine(address)
-	newest, known := lines[line]
+	// The cache is per tenant: a tenant sees its own packages' releases.
+	line := snap.run.TenantID.String() + " " + testLine(address)
+	newest, known := s.newest.get(line, s.clock())
 
 	if !known {
 		newest = s.newestDeclarations(ctx, snap.run.TenantID, address)
-		lines[line] = newest
+		s.newest.put(line, newest, s.clock())
 	}
 
 	return declarations{facets: newest.facets, score: newest.score}.within(snap.test)

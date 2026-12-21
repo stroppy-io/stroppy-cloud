@@ -18,6 +18,16 @@ export interface RunCards {
 
 export const noRunCards: RunCards = { tests: new Map(), runs: new Map() }
 
+// A server reads the cards of one request one run after another: small
+// batches are read side by side, and the first rows fill first.
+const cardBatchSize = 10
+
+export function cardBatches(ids: readonly string[]): string[][] {
+  return Array.from({ length: Math.ceil(ids.length / cardBatchSize) }, (_, i) =>
+    ids.slice(i * cardBatchSize, (i + 1) * cardBatchSize)
+  )
+}
+
 export function runCardsOf(...sets: readonly (Schemas['PackRunCards'] | undefined)[]): RunCards {
   return {
     tests: new Map(sets.flatMap((set) => Object.entries(set?.tests ?? {}))),

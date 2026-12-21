@@ -143,6 +143,37 @@ func TestRenderCardsReadsTheDeclarationsOfTheNewestRelease(t *testing.T) {
 	require.Equal(t, []string{"acme/check@v1/smoke rate"}, asked)
 }
 
+// The newest release of a line is read once a minute, not on every page.
+func TestRenderCardsKeepsTheNewestDeclarationsForAMinute(t *testing.T) {
+	t.Parallel()
+
+	r, release := fixture(t)
+	newest := *release.Tests[0]
+	newest.Score = "rate"
+	latest := packages.Release{Tests: []*abi.TestManifest{&newest}}
+
+	now := time.Unix(1_800_000_000, 0)
+	asked := 0
+
+	s, err := New(fixtureRuns{r}, fixtureRegistry{Release: release, latest: &latest, asked: &asked}, NoBlobs{},
+		NoSources{}, NoHistory{}, func() time.Time { return now })
+	require.NoError(t, err)
+
+	read := func() {
+		cards, err := s.RenderCards(t.Context(), auth.Actor{}, r.TenantID, []uuid.UUID{r.ID}, "en")
+		require.NoError(t, err)
+		require.NotNil(t, cards.Tests[fixtureTest].Score)
+	}
+
+	read()
+	read()
+	require.Equal(t, 1, asked)
+
+	now = now.Add(newestFor)
+	read()
+	require.Equal(t, 2, asked)
+}
+
 // A line without a readable newest release leaves the card as its release
 // declares it.
 func TestRenderCardsWithoutANewestReleaseKeepsThePinnedDeclarations(t *testing.T) {

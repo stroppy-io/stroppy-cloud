@@ -1,7 +1,6 @@
 import { packRunQueries } from '@api/queries/pack-runs'
 import type { Run, Schemas } from '@api/types'
-import { packRowBatches } from '@helpers/pack-rows'
-import { noRunCards, type RunCards, runCardsOf } from '@helpers/run-card'
+import { cardBatches, noRunCards, type RunCards, runCardsOf } from '@helpers/run-card'
 import { isTerminal } from '@helpers/run-status'
 import { useQueries } from '@tanstack/react-query'
 import { useEffect, useMemo, useState } from 'react'
@@ -34,7 +33,7 @@ export function useRunCards(
   }, [runs])
   const loaded = useQueries({
     queries: groups.flatMap(([live, ids]) =>
-      packRowBatches(ids).map((batch) => ({
+      cardBatches(ids).map((batch) => ({
         ...packRunQueries.cards(slug, batch, locale, live),
         refetchInterval: live ? liveRefresh : refresh,
       }))

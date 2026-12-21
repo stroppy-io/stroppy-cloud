@@ -1,6 +1,7 @@
 import type { Run, Schemas } from '@api/types'
 import { describe, expect, it } from 'vitest'
 import {
+  cardBatches,
   cardOf,
   inputChips,
   machinesOf,
@@ -202,5 +203,18 @@ describe('cardOf', () => {
     ['an unknown run', 'c', false],
   ])('%s', (_name, id, found) => {
     expect(cardOf(cards, id) !== undefined).toBe(found)
+  })
+})
+
+describe('cardBatches', () => {
+  it.each([
+    ['no runs', 0, []],
+    ['one batch', 3, [3]],
+    ['a full batch and the rest', 23, [10, 10, 3]],
+  ])('%s', (_, count, sizes) => {
+    const ids = Array.from({ length: count }, (_, i) => `r${i}`)
+    const batches = cardBatches(ids)
+    expect(batches.map((b) => b.length)).toEqual(sizes)
+    expect(batches.flat()).toEqual(ids)
   })
 })
