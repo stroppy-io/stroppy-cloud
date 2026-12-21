@@ -148,12 +148,11 @@ type PackRunConfig struct {
 	// RunTimeout bounds a whole run: the only time bound of a run, since a
 	// step has none of its own.
 	RunTimeout time.Duration `json:"run_timeout" schemapb:"default=24h;gte=1s"`
-	// RunTimeoutMax is the longest bound a launch may name for its run.
-	// Graphene refuses a tenant run's token past a day (its door checks the
-	// run in the installation's Temporal namespace), and a run that loses
-	// the door leaves its machines in the cloud: a day is the ceiling until
-	// Graphene is fixed.
-	RunTimeoutMax time.Duration `json:"run_timeout_max" schemapb:"default=24h;gte=1s"`
+	// RunTimeoutMax is the longest bound a launch may name for its run, and
+	// never below RunTimeout. A week by default: TPC-DS at a large scale
+	// legitimately runs for days, and an installation that already bounds
+	// its runs by a week keeps starting without naming the ceiling.
+	RunTimeoutMax time.Duration `json:"run_timeout_max" schemapb:"default=168h;gte=1s"`
 	// ProgressInterval is how often a running step's progress is read.
 	ProgressInterval time.Duration `json:"progress_interval" schemapb:"default=5s;gte=1s"`
 	// MaxRecords caps the measurement rows a run records; MaxMachines caps

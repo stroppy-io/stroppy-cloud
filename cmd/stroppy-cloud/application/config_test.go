@@ -112,3 +112,16 @@ func TestConfigRefusesBadValues(t *testing.T) {
 		require.Error(t, err, bad)
 	}
 }
+
+// An installation that runs a week-long default bound starts without naming
+// the ceiling; a default bound above a ceiling it names is refused.
+func TestConfigRunBound(t *testing.T) {
+	cfg := load(t, append(required, "STROPPY_INFRA_PACKS_RUN_RUN_TIMEOUT=168h")...)
+	require.Equal(t, 168*time.Hour, cfg.Infra.Packs.Run.RunTimeout)
+	require.Equal(t, 168*time.Hour, cfg.Infra.Packs.Run.RunTimeoutMax)
+
+	above := append(append([]string{}, required...),
+		"STROPPY_INFRA_PACKS_RUN_RUN_TIMEOUT=48h", "STROPPY_INFRA_PACKS_RUN_RUN_TIMEOUT_MAX=24h")
+	_, err := loadConfig(env.New(append(envOptions(), env.Environment(above))...))
+	require.ErrorIs(t, err, errRunTimeoutAboveMax)
+}

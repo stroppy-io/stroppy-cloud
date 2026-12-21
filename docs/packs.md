@@ -811,9 +811,8 @@ duration, in `PackRunInput` and `PresetWrite`); without one the run takes
 the installation's `infra.packs.run.run_timeout`. A bound above
 `infra.packs.run.run_timeout_max` is refused (`run_timeout_too_long`).
 The registry token of the run lives as long as its bound plus the grace.
-The ceiling is a day while Graphene refuses a tenant run's token past
-24 hours: such a run loses its workers and leaves its machines in the
-cloud.
+The ceiling is a week by default and never below the installation's
+default bound: the server refuses to start otherwise.
 
 The class ladder (`infra.packs.run.lineup`: a class's vCPU and index; the
 design's default doubles from 2 to 128 vCPU, 100 index per vCPU) orders
