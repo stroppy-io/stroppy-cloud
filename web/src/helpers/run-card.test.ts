@@ -5,6 +5,7 @@ import {
   cardOf,
   inputChips,
   machinesOf,
+  roleShape,
   runCardsOf,
   runStages,
   scoreDelta,
@@ -216,5 +217,16 @@ describe('cardBatches', () => {
     const batches = cardBatches(ids)
     expect(batches.map((b) => b.length)).toEqual(sizes)
     expect(batches.flat()).toEqual(ids)
+  })
+})
+
+describe('roleShape', () => {
+  it.each([
+    ['several sized machines', { count: 3, vcpu: 8, ramGb: 32 }, '3×8/32'],
+    ['one sized machine', { count: 1, vcpu: 8, ramGb: 32 }, '8/32'],
+    ['several without sizes', { count: 3 }, '×3'],
+    ['one without a size', { count: 1 }, ''],
+  ])('%s', (_, role, want) => {
+    expect(roleShape(role)).toBe(want)
   })
 })

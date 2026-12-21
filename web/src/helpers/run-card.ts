@@ -187,3 +187,11 @@ export function machinesOf(run: Pick<Run, 'pack_spec'>): {
     ramGb: roles.reduce((n, r) => n + r.count * (r.ramGb ?? 0), 0),
   }
 }
+
+// A role's machines as the stand line writes them: `3×8/32`, `8/32` for one,
+// `×3` when the run kept no sizes.
+export function roleShape(role: { count: number; vcpu?: number; ramGb?: number }): string {
+  const size = role.vcpu === undefined ? '' : `${role.vcpu}/${role.ramGb ?? '?'}`
+  if (role.count <= 1) return size
+  return size ? `${role.count}×${size}` : `×${role.count}`
+}

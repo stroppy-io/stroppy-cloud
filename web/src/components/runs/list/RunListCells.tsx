@@ -14,6 +14,7 @@ import {
   type InputChip,
   inputChips,
   machinesOf,
+  roleShape,
   runStages,
   scoreDelta,
   seriesTotal,
@@ -450,8 +451,8 @@ export function SetupCell({ run, card, slug }: { run: Run; card?: CardOf; slug: 
                 {roles.map((r, i) => (
                   <span key={r.role}>
                     {i > 0 && ', '}
-                    <span className={s.role}>{r.role}</span> {r.count > 1 ? `${r.count}×` : ''}
-                    {r.vcpu !== undefined && `${r.vcpu}/${r.ramGb ?? '?'}`}
+                    <span className={s.role}>{r.role}</span>
+                    {roleShape(r) && ` ${roleShape(r)}`}
                   </span>
                 ))}
                 {hidden > 0 && (
