@@ -92,6 +92,60 @@
       "name": "quotas",
       "required": true,
       "title": "Quotas"
+    },
+    {
+      "description": "The account's machines the platform made; the server finds those no run holds any more.",
+      "group": "Result",
+      "list": {
+        "items": [
+          {
+            "object": {
+              "schema": {
+                "fields": [
+                  {
+                    "description": "Cloud name of the machine: stroppy-\u003ctenant\u003e-\u003crun8\u003e-\u003cmachine\u003e.",
+                    "name": "name",
+                    "required": true,
+                    "string": {
+                      "maxLen": "128",
+                      "minLen": "1"
+                    },
+                    "title": "Name"
+                  },
+                  {
+                    "description": "Zone the machine runs in.",
+                    "name": "zone",
+                    "string": {
+                      "maxLen": "64"
+                    },
+                    "title": "Zone"
+                  },
+                  {
+                    "description": "When the provider created the machine.",
+                    "name": "created_at",
+                    "required": true,
+                    "timestamp": {},
+                    "title": "Created at"
+                  }
+                ],
+                "strict": true
+              }
+            }
+          }
+        ],
+        "maxItems": "4096"
+      },
+      "name": "machines",
+      "title": "Machines"
+    },
+    {
+      "description": "permission_denied when the account's machines cannot be listed.",
+      "group": "Result",
+      "name": "machines_unavailable",
+      "string": {
+        "maxLen": "64"
+      },
+      "title": "Machines unavailable"
     }
   ],
   "id": {

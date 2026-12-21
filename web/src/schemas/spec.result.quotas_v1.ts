@@ -15,6 +15,16 @@ export interface SpecResultQuotas1Item {
   zone?: string;
 }
 
+/** object  */
+export interface SpecResultQuotas1Item2 {
+  /** Name. Cloud name of the machine: stroppy-<tenant>-<run8>-<machine>. */
+  name: string;
+  /** Zone. Zone the machine runs in. */
+  zone?: string;
+  /** Created at. When the provider created the machine. */
+  created_at: string;
+}
+
 /** root */
 export interface SpecResultQuotas1 {
   /** Unavailable reason. permission_denied when cloud quotas cannot be read. Quotas are empty and launches rely on provider enforcement instead of the cloud precheck. */
@@ -25,4 +35,8 @@ export interface SpecResultQuotas1 {
   observed_at: string;
   /** Quotas. One entry per quota the provider reports for this profile. */
   quotas: Array<SpecResultQuotas1Item>;
+  /** Machines. The account's machines the platform made; the server finds those no run holds any more. */
+  machines?: Array<SpecResultQuotas1Item2>;
+  /** Machines unavailable. permission_denied when the account's machines cannot be listed. */
+  machines_unavailable?: string;
 }
