@@ -51,5 +51,15 @@
   "texts.workload": "{workload}",
   "columns.subject": "Subject",
   "columns.workload": "Load",
-  "hints.streams": "Empty runs the qualification queries in order."
+  "hints.streams": "Empty runs the qualification queries in order.",
+  "tests.tpcds_queries_greenplum": "TPC-DS query streams on Greenplum",
+  "tests.tpcds_benchmark_greenplum": "TPC-DS benchmark sequence on Greenplum",
+  "tests.tpcds_queries_greengage": "TPC-DS query streams on Greengage",
+  "tests.tpcds_benchmark_greengage": "TPC-DS benchmark sequence on Greengage",
+  "tests.tpcds_queries_warehousepg": "TPC-DS query streams on WarehousePG",
+  "tests.tpcds_benchmark_warehousepg": "TPC-DS benchmark sequence on WarehousePG",
+  "tests.tpcds_queries_opengpdb": "TPC-DS query streams on OpenGPDB",
+  "tests.tpcds_benchmark_opengpdb": "TPC-DS benchmark sequence on OpenGPDB",
+  "tests.tpcds_queries_cloudberry": "TPC-DS query streams on Cloudberry",
+  "tests.tpcds_benchmark_cloudberry": "TPC-DS benchmark sequence on Cloudberry"
 }

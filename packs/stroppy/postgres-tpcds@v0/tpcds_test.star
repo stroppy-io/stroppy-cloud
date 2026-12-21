@@ -1,6 +1,7 @@
 load("@testing", "t")
 load("stroppy/picodata@v0/picodata.star", "script_needs_26")
-load("tpcds.star", "tpcds_picodata", "tpcds", "tpcds_benchmark", "tpcds_benchmark_orioledb", "benchmark_streams_shape")
+load("tpcds.star", "tpcds_picodata", "tpcds", "tpcds_benchmark", "tpcds_benchmark_orioledb", "benchmark_streams_shape",
+     "tpcds_queries_greenplum", "tpcds_benchmark_cloudberry", "tpcds_greenplum")
 load("stroppy/std@v0/workload.star", report_file = "report")
 
 def test_the_benchmark_opens_one_session_per_stream():
@@ -70,3 +71,11 @@ def test_the_report_is_read_without_its_series_and_saved_whole():
 # Picodata 25.3 cannot run it with stroppy 6.7.1; 26.1 can.
 def test_picodata_25_3_is_refused():
     t.refused(tpcds_picodata, t.bind(tpcds_picodata, inputs = {"scale_factor": 0.1, "version": "25.3"}), script_needs_26)
+
+# The MPP engines run the 99 queries once and the benchmark sequence, as the
+# single-node engines do: their legacy pass only fills a fixed window.
+def test_mpp_runs_the_queries_once_and_the_benchmark():
+    t.eq([f.default for f in tpcds_queries_greenplum.inputs if f.key == "streams"], [1])
+    t.eq([f.default for f in tpcds_benchmark_cloudberry.inputs if f.key == "streams"], [4])
+    st = t.bind(tpcds_benchmark_cloudberry, inputs = {"streams": 3})
+    t.refused(tpcds_benchmark_cloudberry, st, benchmark_streams_shape)

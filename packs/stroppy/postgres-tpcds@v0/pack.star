@@ -3,7 +3,7 @@
 # benchmark sequence of stroppy 6.6.0, one test each.
 pack(
     name = "stroppy/postgres-tpcds",
-    version = "0.1.25",
+    version = "0.1.26",
     abi = 1,
     description = "TPC-DS on every engine of the catalog but CockroachDB: the legacy query pass with validated answers; on PostgreSQL, OrioleDB, MySQL and MariaDB also the query streams, or the benchmark sequence (load, power, two throughput and two maintenance tests); QphDS@SF is recorded only when stroppy reports it.",
     deps = {"stroppy/cloudberry@v0": "0.1.20", "stroppy/greengage@v0": "0.1.20", "stroppy/greenplum@v0": "0.1.20", "stroppy/mysql@v0": "0.1.19", "stroppy/opengpdb@v0": "0.1.20", "stroppy/orioledb@v0": "0.1.23", "stroppy/picodata@v0": "0.1.17", "stroppy/postgres@v0": "0.7.22", "stroppy/std@v0": "0.12.17", "stroppy/warehousepg@v0": "0.1.20", "stroppy/ydb@v0": "0.1.18"},

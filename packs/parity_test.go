@@ -73,7 +73,9 @@ func TestV07PackCoverage(t *testing.T) {
 				actual = append(actual, test.Key)
 			}
 
-			require.ElementsMatch(t, expected[path], actual)
+			// Every v0.7 cell is a test of the package; a test v0.7 had no cell
+			// for (a mode it never ran) is the package's own.
+			require.Subset(t, actual, expected[path])
 			for _, key := range slices.Sorted(slices.Values(expected[path])) {
 				t.Run(key, func(t *testing.T) {
 					t.Parallel()

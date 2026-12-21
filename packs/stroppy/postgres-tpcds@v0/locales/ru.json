@@ -51,5 +51,15 @@
   "texts.workload": "{workload}",
   "columns.subject": "Объект",
   "columns.workload": "Нагрузка",
-  "hints.streams": "Пусто — квалификационные запросы по порядку."
+  "hints.streams": "Пусто — квалификационные запросы по порядку.",
+  "tests.tpcds_queries_greenplum": "TPC-DS, потоки запросов, Greenplum",
+  "tests.tpcds_benchmark_greenplum": "TPC-DS, последовательность benchmark, Greenplum",
+  "tests.tpcds_queries_greengage": "TPC-DS, потоки запросов, Greengage",
+  "tests.tpcds_benchmark_greengage": "TPC-DS, последовательность benchmark, Greengage",
+  "tests.tpcds_queries_warehousepg": "TPC-DS, потоки запросов, WarehousePG",
+  "tests.tpcds_benchmark_warehousepg": "TPC-DS, последовательность benchmark, WarehousePG",
+  "tests.tpcds_queries_opengpdb": "TPC-DS, потоки запросов, OpenGPDB",
+  "tests.tpcds_benchmark_opengpdb": "TPC-DS, последовательность benchmark, OpenGPDB",
+  "tests.tpcds_queries_cloudberry": "TPC-DS, потоки запросов, Cloudberry",
+  "tests.tpcds_benchmark_cloudberry": "TPC-DS, последовательность benchmark, Cloudberry"
 }
