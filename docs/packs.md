@@ -126,8 +126,13 @@ names the measure that is the result of the test: its value heads the
 Results column, compared with the previous completed run of the same test
 line whose `system` and `scale` inputs are equal, and its `series` is the
 trend. The score must be one of the test's measures; the value comes from
-what the run recorded, the series is only the live trend. The cards come
-from `POST /t/{slug}/runs:cards` (`internal/domain/packpages/cards.go`).
+what the run recorded, the series is only the live trend. A run of a
+release published before its package declared facets and a score is shown
+with the declarations of the newest stable release of its line, for the
+inputs and measures its own test has. The cards come from
+`POST /t/{slug}/runs:cards` (`internal/domain/packpages/cards.go`); a test
+card carries only the words the list shows (the test's name, its faceted
+inputs, steps, score and failures).
 A test lists its `steps` in the order the run takes them: a live run's
 stages in the list, its timeline and its progress follow that order.
 

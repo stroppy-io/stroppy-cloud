@@ -3,6 +3,7 @@ package packpages
 import (
 	"context"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -12,6 +13,7 @@ import (
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/packrun"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/run"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/abi"
+	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/version"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/spec"
 )
 
@@ -115,6 +117,7 @@ func (s *Service) RenderCards(ctx context.Context, actor auth.Actor, tenantID uu
 
 	cards := Cards{Tests: map[string]TestCard{}, Runs: make(map[uuid.UUID]RunCard, len(ids))}
 	texts := map[string]map[string]string{}
+	lines := map[string]declarations{}
 
 	for _, runID := range ids {
 		if _, done := cards.Runs[runID]; done {
@@ -128,7 +131,7 @@ func (s *Service) RenderCards(ctx context.Context, actor auth.Actor, tenantID uu
 			continue
 		}
 
-		one, test := s.cardOf(ctx, actor, tenantID, runID, req, texts)
+		one, test := s.cardOf(ctx, actor, tenantID, runID, req, texts, lines)
 		cards.Runs[runID] = one
 
 		if test != nil {
@@ -143,7 +146,7 @@ func (s *Service) RenderCards(ctx context.Context, actor auth.Actor, tenantID uu
 
 // cardOf reads one run's card and its test's.
 func (s *Service) cardOf(ctx context.Context, actor auth.Actor, tenantID, runID uuid.UUID, req RenderRequest,
-	texts map[string]map[string]string,
+	texts map[string]map[string]string, lines map[string]declarations,
 ) (RunCard, *TestCard) {
 	snap, err := s.load(ctx, actor, tenantID, runID)
 	if err != nil {
@@ -155,7 +158,8 @@ func (s *Service) cardOf(ctx context.Context, actor auth.Actor, tenantID, runID 
 		return RunCard{Unavailable: true, Test: snap.input.Test}, nil
 	}
 
-	test := testCard(snap.test, state.page.Texts)
+	declared := s.declarationsOf(ctx, &snap, lines)
+	test := testCard(snap.test, state.page.Texts, declared)
 	one := RunCard{Test: snap.input.Test, Failure: timelineOf(&snap.output, snap.test, nil).Failure}
 
 	if test.Score == nil {
@@ -171,20 +175,106 @@ func (s *Service) cardOf(ctx context.Context, actor auth.Actor, tenantID, runID 
 		}
 	}
 
-	if one.Previous, err = s.previous(ctx, &snap, test.Score.Measure); err != nil {
+	if one.Previous, err = s.previous(ctx, &snap, test.Score.Measure, comparedInputs(snap.test, declared)); err != nil {
 		return RunCard{Unavailable: true, Test: snap.input.Test}, nil
 	}
 
 	return one, &test
 }
 
-// testCard projects a test's manifest to its card.
-func testCard(test *abi.TestManifest, texts map[string]string) TestCard {
-	card := TestCard{Texts: texts, Facets: []CardFacet{}, Steps: make([]string, 0, len(test.Steps))}
+// declarations are what the list reads of a test: what each input is and
+// which measure is the score.
+type declarations struct {
+	facets map[string]string
+	score  string
+}
+
+func declarationsIn(test *abi.TestManifest) declarations {
+	declared := declarations{facets: map[string]string{}, score: test.Score}
 
 	for _, input := range test.Inputs {
 		if input.Facet != "" {
-			card.Facets = append(card.Facets, CardFacet{Input: input.Key, Facet: input.Facet})
+			declared.facets[input.Key] = input.Facet
+		}
+	}
+
+	return declared
+}
+
+// declarationsOf are the pinned test's declarations. A release published
+// before its package declared them reads them from the newest stable release
+// of its line, for the inputs and the measures the pinned test has: the run
+// list then shows a run of an older release the way it shows a new one.
+func (s *Service) declarationsOf(ctx context.Context, snap *snapshot, lines map[string]declarations) declarations {
+	own := declarationsIn(snap.test)
+	if len(own.facets) > 0 || own.score != "" {
+		return own
+	}
+
+	address, err := snap.input.Address()
+	if err != nil {
+		return own
+	}
+
+	line := testLine(address)
+	newest, known := lines[line]
+
+	if !known {
+		newest = s.newestDeclarations(ctx, snap.run.TenantID, address)
+		lines[line] = newest
+	}
+
+	return declarations{facets: newest.facets, score: newest.score}.within(snap.test)
+}
+
+// newestDeclarations are the declarations of the test in the newest stable
+// release of its line; none when the line or the test cannot be read.
+func (s *Service) newestDeclarations(ctx context.Context, tenantID uuid.UUID, address spec.TestAddress) declarations {
+	module, err := version.ParseModule(address.Module)
+	if err != nil {
+		return declarations{}
+	}
+
+	release, err := s.registry.LatestRelease(ctx, &tenantID, module)
+	if err != nil {
+		return declarations{}
+	}
+
+	for _, test := range release.Tests {
+		if test != nil && test.Key == address.Key {
+			return declarationsIn(test)
+		}
+	}
+
+	return declarations{}
+}
+
+// within keeps the declarations a test can carry: its own inputs and measures.
+func (d declarations) within(test *abi.TestManifest) declarations {
+	kept := declarations{facets: map[string]string{}}
+
+	for _, input := range test.Inputs {
+		if facet, ok := d.facets[input.Key]; ok {
+			kept.facets[input.Key] = facet
+		}
+	}
+
+	if _, ok := measuresOf(test)[d.score]; ok {
+		kept.score = d.score
+	}
+
+	return kept
+}
+
+// testCard projects a test's manifest to its card, with only the words the
+// list shows: the test's name, its faceted inputs and their values, its
+// steps, its score and its failures.
+func testCard(test *abi.TestManifest, texts map[string]string, declared declarations) TestCard {
+	card := TestCard{Texts: map[string]string{}, Facets: []CardFacet{}, Steps: make([]string, 0, len(test.Steps))}
+
+	for _, input := range test.Inputs {
+		if facet, ok := declared.facets[input.Key]; ok {
+			card.Facets = append(card.Facets, CardFacet{Input: input.Key, Facet: facet})
 		}
 	}
 
@@ -192,11 +282,41 @@ func testCard(test *abi.TestManifest, texts map[string]string) TestCard {
 		card.Steps = append(card.Steps, step.Key)
 	}
 
-	if measure, ok := measuresOf(test)[test.Score]; ok && test.Score != "" {
+	if measure, ok := measuresOf(test)[declared.score]; ok && declared.score != "" {
 		card.Score = &CardScore{Measure: measure.Key, Unit: measure.Unit, Better: measure.Better}
 	}
 
+	for word, text := range texts {
+		if listWord(word, test.Key, declared) {
+			card.Texts[word] = text
+		}
+	}
+
 	return card
+}
+
+// listWord tells a word the run list shows, the test's own form of it
+// (`<test>/inputs.x`) included.
+func listWord(word, testKey string, declared declarations) bool {
+	if word == "tests."+testKey {
+		return true
+	}
+
+	word = strings.TrimPrefix(word, testKey+"/")
+	if strings.HasPrefix(word, "steps.") || strings.HasPrefix(word, "failures.") ||
+		declared.score != "" && word == "measures."+declared.score {
+		return true
+	}
+
+	input, ok := strings.CutPrefix(word, "inputs.")
+	if !ok {
+		return false
+	}
+
+	key, _, _ := strings.Cut(input, ".")
+	_, faceted := declared.facets[key]
+
+	return faceted
 }
 
 // testLine is a test address without its exact version (owner/name@vN/key):
@@ -209,9 +329,7 @@ func testLine(address spec.TestAddress) string {
 // system and scale inputs match the run's, with its score; none when there
 // is no such run. A candidate's inputs are read with the run's own form, so
 // a default the line changed counts as the run's.
-func (s *Service) previous(ctx context.Context, snap *snapshot, measure string) (PreviousRun, error) {
-	keys := comparedInputs(snap.test)
-
+func (s *Service) previous(ctx context.Context, snap *snapshot, measure string, keys []string) (PreviousRun, error) {
 	mine, err := packrun.VisibleInputs(snap.test, snap.input.Inputs)
 	if err != nil {
 		return PreviousRun{}, err
@@ -251,11 +369,11 @@ func (s *Service) previous(ctx context.Context, snap *snapshot, measure string) 
 
 // comparedInputs are the inputs two runs must share to compare their
 // scores: the system under test and the scale.
-func comparedInputs(test *abi.TestManifest) []string {
+func comparedInputs(test *abi.TestManifest, declared declarations) []string {
 	var keys []string
 
 	for _, input := range test.Inputs {
-		if input.Facet == abi.FacetSystem || input.Facet == abi.FacetScale {
+		if facet := declared.facets[input.Key]; facet == abi.FacetSystem || facet == abi.FacetScale {
 			keys = append(keys, input.Key)
 		}
 	}

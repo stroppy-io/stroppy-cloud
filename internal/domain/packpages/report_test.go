@@ -15,6 +15,7 @@ import (
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/packages"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/run"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/abi"
+	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/version"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/spec"
 )
 
@@ -85,6 +86,10 @@ func TestReport(t *testing.T) {
 type systemRegistry struct{ packages.Release }
 
 func (systemRegistry) Pinned(context.Context, string, string, string) (packages.Release, error) {
+	return packages.Release{}, errs.NotFound("package")
+}
+
+func (systemRegistry) LatestRelease(context.Context, *uuid.UUID, version.Module) (packages.Release, error) {
 	return packages.Release{}, errs.NotFound("package")
 }
 

@@ -34,6 +34,8 @@ type Runs interface {
 type Registry interface {
 	ReleaseOf(ctx context.Context, tenantID *uuid.UUID, owner, name, version string) (packages.Release, error)
 	Pinned(ctx context.Context, owner, name, version string) (packages.Release, error)
+	// LatestRelease is the newest stable release of a major line.
+	LatestRelease(ctx context.Context, tenantID *uuid.UUID, module version.Module) (packages.Release, error)
 }
 
 // Blobs opens immutable release assets, selected from the authorized manifest.

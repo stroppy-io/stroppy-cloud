@@ -17,6 +17,7 @@ import (
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/packages"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/run"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/abi"
+	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/version"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/spec"
 )
 
@@ -39,6 +40,16 @@ type fixtureRegistry struct {
 	packages.Release
 	// pinned are the releases of the closure by owner/name@version.
 	pinned map[string]packages.Release
+	// latest is the newest stable release of the line, when the line has one.
+	latest *packages.Release
+}
+
+func (r fixtureRegistry) LatestRelease(_ context.Context, tenant *uuid.UUID, module version.Module) (packages.Release, error) {
+	if r.latest == nil || tenant == nil || module.String() != "acme/check@v1" {
+		return packages.Release{}, errs.NotFound("package")
+	}
+
+	return *r.latest, nil
 }
 
 func (r fixtureRegistry) Pinned(_ context.Context, owner, name, version string) (packages.Release, error) {

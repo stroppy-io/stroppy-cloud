@@ -9,6 +9,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/auth"
+	"github.com/stroppy-io/stroppy-cloud/internal/domain/packages"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/run"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/abi"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/spec"
@@ -78,11 +79,84 @@ func TestTestCard(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 
-			got := testCard(&tc.test, map[string]string{})
+			got := testCard(&tc.test, map[string]string{}, declarationsIn(&tc.test))
 			got.Texts = nil
 			require.Equal(t, tc.want, got)
 		})
 	}
+}
+
+// The card carries only the words the list shows, a test's own form of a
+// word included.
+func TestTestCardKeepsTheWordsTheListShows(t *testing.T) {
+	t.Parallel()
+
+	test := abi.TestManifest{
+		Key:      "smoke",
+		Inputs:   []abi.InputM{{Key: "engine", Facet: abi.FacetSystem}, {Key: "tuning"}},
+		Measures: []abi.MeasureM{{Key: "rate"}, {Key: "latency"}},
+		Score:    "rate",
+	}
+	texts := map[string]string{
+		"tests.smoke": "Smoke", "tests.other": "Other",
+		"inputs.engine": "Engine", "inputs.engine.pg": "PostgreSQL", "smoke/inputs.engine": "Database",
+		"inputs.tuning": "Tuning", "inputs.engines": "Engines",
+		"steps.load": "Load", "failures.broken": "Broken",
+		"measures.rate": "Rate", "measures.latency": "Latency", "hints.engine": "Pick one",
+	}
+
+	got := testCard(&test, texts, declarationsIn(&test)).Texts
+	require.Equal(t, map[string]string{
+		"tests.smoke": "Smoke", "inputs.engine": "Engine", "inputs.engine.pg": "PostgreSQL",
+		"smoke/inputs.engine": "Database", "steps.load": "Load", "failures.broken": "Broken",
+		"measures.rate": "Rate",
+	}, got)
+}
+
+// A release published before its package declared facets and a score takes
+// them from the newest release of its line, for what the pinned test has.
+func TestRenderCardsReadsTheDeclarationsOfTheNewestRelease(t *testing.T) {
+	t.Parallel()
+
+	r, release := fixture(t)
+	release.Tests[0].Inputs = []abi.InputM{{Key: "engine"}, {Key: "tuning"}}
+
+	newest := *release.Tests[0]
+	newest.Inputs = []abi.InputM{
+		{Key: "engine", Facet: abi.FacetSystem}, {Key: "tuning"}, {Key: "added", Facet: abi.FacetScale},
+	}
+	newest.Score = "rate"
+	latest := packages.Release{Tests: []*abi.TestManifest{&newest}}
+
+	var asked []string
+
+	s, err := New(fixtureRuns{r}, fixtureRegistry{Release: release, latest: &latest}, NoBlobs{}, NoSources{},
+		fixtureHistory{asked: &asked}, time.Now)
+	require.NoError(t, err)
+
+	cards, err := s.RenderCards(t.Context(), auth.Actor{}, r.TenantID, []uuid.UUID{r.ID}, "en")
+	require.NoError(t, err)
+
+	card := cards.Tests[fixtureTest]
+	require.Equal(t, []CardFacet{{Input: "engine", Facet: abi.FacetSystem}}, card.Facets)
+	require.Equal(t, &CardScore{Measure: "rate", Unit: "ops", Better: "higher"}, card.Score)
+	require.Equal(t, []string{"acme/check@v1/smoke rate"}, asked)
+}
+
+// A line without a readable newest release leaves the card as its release
+// declares it.
+func TestRenderCardsWithoutANewestReleaseKeepsThePinnedDeclarations(t *testing.T) {
+	t.Parallel()
+
+	r, release := fixture(t)
+	s, err := New(fixtureRuns{r}, fixtureRegistry{Release: release}, NoBlobs{}, NoSources{}, NoHistory{}, time.Now)
+	require.NoError(t, err)
+
+	cards, err := s.RenderCards(t.Context(), auth.Actor{}, r.TenantID, []uuid.UUID{r.ID}, "en")
+	require.NoError(t, err)
+	require.False(t, cards.Runs[r.ID].Unavailable)
+	require.Empty(t, cards.Tests[fixtureTest].Facets)
+	require.Nil(t, cards.Tests[fixtureTest].Score)
 }
 
 func TestTestLineDropsTheExactVersion(t *testing.T) {
