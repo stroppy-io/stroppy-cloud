@@ -12,7 +12,7 @@ load("stroppy/std@v0/stroppy.star", "stroppy")    # image, arguments, progress, 
 load("stroppy/std@v0/workload.star", "benchmark", "qps", "tps", "report", "step_measure")
 load("stroppy/ydb@v0/ydb.star", "ydb")
 
-STROPPY = stroppy.release("6.6.0")                 # image and argument schema of this release
+STROPPY = stroppy.release("6.7.1")                 # image and argument schema of this release
 
 # -- Inputs: the launch form; in code i.<key>. The engine brings its own
 # (version, replicas, HA, pooling, tuning, machines), the shared benchmark

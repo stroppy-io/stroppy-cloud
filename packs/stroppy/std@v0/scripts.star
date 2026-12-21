@@ -80,9 +80,8 @@ def _group(name):
 def _applies(script, driver, mode, name, mpp = False):
     if name in _fixed:
         return False
-    # The Greenplum family has no refresh functions (stroppy#301) and no
-    # unlogged tables.
-    if mpp and name in ["refresh-functions", "refresh-set", "pg-unlogged"]:
+    # The Greenplum family has no unlogged tables.
+    if mpp and name == "pg-unlogged":
         return False
     if name in _driver_only and driver not in _driver_only[name]:
         return False

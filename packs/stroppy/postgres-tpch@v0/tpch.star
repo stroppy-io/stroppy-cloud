@@ -1,7 +1,8 @@
 # TPC-H: twenty-two decision-support queries over a scale factor, on every
-# engine of the catalog (Picodata 25.3 refuses the load). YDB, Picodata and
-# the Greenplum family take the legacy pass only: the first two have no
-# generated query streams, the family no refresh functions. The legacy pass
+# engine of the catalog (Picodata 25.3 refuses the load). YDB and Picodata
+# take the legacy pass only: they have no generated query streams. The
+# Greenplum family runs every mode: stroppy 6.7 keeps orders and lineitem as
+# heap tables there, so the refresh functions delete from them. The legacy pass
 # runs the workload step for a duration; a named mode owns its schedule
 # and takes no duration or VUs: power runs the single-stream test once,
 # throughput the multi-stream test once, full both twice; their query-only
@@ -162,3 +163,33 @@ tpch_greengage = legacy("tpch_greengage", greengage)
 tpch_warehousepg = legacy("tpch_warehousepg", warehousepg)
 tpch_opengpdb = legacy("tpch_opengpdb", opengpdb)
 tpch_cloudberry = legacy("tpch_cloudberry", cloudberry)
+tpch_power_greenplum = named("tpch_power_greenplum", greenplum, "power")
+tpch_throughput_greenplum = named("tpch_throughput_greenplum", greenplum, "throughput")
+tpch_full_greenplum = named("tpch_full_greenplum", greenplum, "full")
+tpch_power_queries_greenplum = named("tpch_power_queries_greenplum", greenplum, "power-query-only")
+tpch_throughput_queries_greenplum = named("tpch_throughput_queries_greenplum", greenplum, "throughput-query-only")
+tpch_qualification_greenplum = named("tpch_qualification_greenplum", greenplum, "qualification")
+tpch_power_greengage = named("tpch_power_greengage", greengage, "power")
+tpch_throughput_greengage = named("tpch_throughput_greengage", greengage, "throughput")
+tpch_full_greengage = named("tpch_full_greengage", greengage, "full")
+tpch_power_queries_greengage = named("tpch_power_queries_greengage", greengage, "power-query-only")
+tpch_throughput_queries_greengage = named("tpch_throughput_queries_greengage", greengage, "throughput-query-only")
+tpch_qualification_greengage = named("tpch_qualification_greengage", greengage, "qualification")
+tpch_power_warehousepg = named("tpch_power_warehousepg", warehousepg, "power")
+tpch_throughput_warehousepg = named("tpch_throughput_warehousepg", warehousepg, "throughput")
+tpch_full_warehousepg = named("tpch_full_warehousepg", warehousepg, "full")
+tpch_power_queries_warehousepg = named("tpch_power_queries_warehousepg", warehousepg, "power-query-only")
+tpch_throughput_queries_warehousepg = named("tpch_throughput_queries_warehousepg", warehousepg, "throughput-query-only")
+tpch_qualification_warehousepg = named("tpch_qualification_warehousepg", warehousepg, "qualification")
+tpch_power_opengpdb = named("tpch_power_opengpdb", opengpdb, "power")
+tpch_throughput_opengpdb = named("tpch_throughput_opengpdb", opengpdb, "throughput")
+tpch_full_opengpdb = named("tpch_full_opengpdb", opengpdb, "full")
+tpch_power_queries_opengpdb = named("tpch_power_queries_opengpdb", opengpdb, "power-query-only")
+tpch_throughput_queries_opengpdb = named("tpch_throughput_queries_opengpdb", opengpdb, "throughput-query-only")
+tpch_qualification_opengpdb = named("tpch_qualification_opengpdb", opengpdb, "qualification")
+tpch_power_cloudberry = named("tpch_power_cloudberry", cloudberry, "power")
+tpch_throughput_cloudberry = named("tpch_throughput_cloudberry", cloudberry, "throughput")
+tpch_full_cloudberry = named("tpch_full_cloudberry", cloudberry, "full")
+tpch_power_queries_cloudberry = named("tpch_power_queries_cloudberry", cloudberry, "power-query-only")
+tpch_throughput_queries_cloudberry = named("tpch_throughput_queries_cloudberry", cloudberry, "throughput-query-only")
+tpch_qualification_cloudberry = named("tpch_qualification_cloudberry", cloudberry, "qualification")

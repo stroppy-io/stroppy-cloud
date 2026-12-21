@@ -335,8 +335,7 @@ a scenario package names only its scale and its own measures:
   (`packs/testdata/stroppy-probe.json`), with every parameter's type,
   default and limits. `scripts.star` decides only where a parameter applies
   (the driver that reads it, the named mode that allows it; an engine on
-  the `gp` dialect — the Greenplum family — gets no TPC-H refresh functions
-  and no unlogged tables) and adds the rules stroppy states in prose. A field keeps stroppy's default and passes
+  the `gp` dialect — the Greenplum family — gets no unlogged tables) and adds the rules stroppy states in prose. A field keeps stroppy's default and passes
   a flag only when the launch changes it; a test that declares a field
   itself (its scale under its own name) keeps its own.
 - `machines.star`: a class and a data disk per role, empty for the
@@ -998,12 +997,13 @@ package leaves that to stroppy's connection error.
 `packs/stroppy/postgres-{tpcb,tpch,tpcds}@v0` run TPC-B, TPC-H and TPC-DS
 on every engine the catalog gave them: a test per script and engine
 (`tpcb_mysql`, `tpch_picodata`, `tpcds_greenplum`, …) and, on PostgreSQL,
-OrioleDB, MySQL, MariaDB and CockroachDB, per named mode of TPC-H and per
-TPC-DS mode (`tpcb`, `tpcb_orioledb`, `tpch_power`,
-`tpcds_benchmark_mariadb`, …), built on the engine's stand through
-`std.benchmark(...)`. YDB, Picodata and the Greenplum family take the legacy
-pass only: the first two have no generated query streams, the family no
-refresh functions. On the picodata protocol TPC-DS is its load alone
+OrioleDB, MySQL, MariaDB, CockroachDB and the Greenplum family, per named
+mode of TPC-H and per TPC-DS mode (`tpcb`, `tpcb_orioledb`, `tpch_power`,
+`tpch_full_greenplum`, `tpcds_benchmark_mariadb`, …), built on the engine's
+stand through `std.benchmark(...)`. YDB and Picodata take the TPC-H legacy
+pass only: they have no generated query streams. The Greenplum family runs
+the refresh functions since stroppy 6.7, which keeps orders and lineitem as
+heap tables there. On the picodata protocol TPC-DS is its load alone
 (`tpcds_picodata`). TPC-H on Picodata starts from scale factor 0.1 and one
 virtual user: under auto tuning its motion rows are the rows of lineitem at
 the scale factor, and the small machine holds them for at most four queries

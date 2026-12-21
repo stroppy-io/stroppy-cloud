@@ -90,9 +90,10 @@ XFS, `RemoveIPC=no`, `MaxStartups` sshd, `ip_local_port_range`.
 Аналитические сценарии на этих движках идут с `--sql-dialect gp`
 (stroppy-io/stroppy#259): иначе таблицы создаются без `DISTRIBUTED BY`, и
 числа несопоставимы. Пакет задаёт диалект `gp` для `tpch/tx` и `tpcds`
-(`dialects`); в `std@v0/scripts.star` для MPP нет сгенерированных потоков
-запросов, а TPC-H — только legacy-проход (без функций обновления,
-stroppy#301).
+(`dialects`). TPC-H идёт во всех именованных режимах, с функциями
+обновления: stroppy 6.7 держит `orders` и `lineitem` обычными heap-таблицами
+(stroppy-io/stroppy#301), и RF2 удаляет из них. Нежурналируемых таблиц у
+семейства нет.
 
 ## Что проверено запуском
 

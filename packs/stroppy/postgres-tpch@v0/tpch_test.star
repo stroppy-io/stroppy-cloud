@@ -2,7 +2,7 @@ load("@testing", "t")
 load("stroppy/picodata@v0/picodata.star", "motion_rows_too_many", "script_needs_26")
 load("stroppy/std@v0/runs.star", "runs")
 load("stroppy/std@v0/workload.star", "runner_failed")
-load("tpch.star", "tpch", "tpch_picodata", "tpch_greenplum", "tpch_full", "tpch_power", "tpch_throughput", "power_seconds", "throughput_seconds", "qphh", "min_streams", "streams_too_few", "ineligible_scale")
+load("tpch.star", "tpch", "tpch_picodata", "tpch_greenplum", "tpch_full_greenplum", "tpch_full", "tpch_power", "tpch_throughput", "power_seconds", "throughput_seconds", "qphh", "min_streams", "streams_too_few", "ineligible_scale")
 
 def test_the_tpc_h_minimum_streams():
     t.eq(min_streams(1.0), 2)
@@ -17,14 +17,16 @@ def test_refuses_too_few_streams_for_the_scale_factor():
     st = t.bind(tpch_full, inputs = {"scale_factor": 10.0, "streams": 2})
     t.refused(tpch_full, st, streams_too_few)
 
-# The Greenplum family has no refresh functions (stroppy#301) and no
-# unlogged tables: its TPC-H asks for none, while PostgreSQL's does.
-def test_the_family_without_refresh_functions_asks_for_none():
+# The Greenplum family has no unlogged tables: its TPC-H does not ask for
+# them, while PostgreSQL's does. Refresh functions run on both (stroppy 6.7
+# keeps orders and lineitem as heap tables there).
+def test_the_family_runs_refresh_functions_without_unlogged_tables():
     postgres = [f.key for f in tpch.inputs]
     greenplum = [f.key for f in tpch_greenplum.inputs]
     for key in ["refresh_functions", "pg_unlogged"]:
         t.eq(key in postgres, True)
-    t.eq([k for k in greenplum if k.startswith("refresh") or k == "pg_unlogged"], [])
+    t.eq("refresh_functions" in greenplum, True)
+    t.eq("pg_unlogged" in greenplum, False)
 
 REPORT = json.encode({"schema": 4, "kind": "run", "id": "x", "workload": "tpch/tx", "status": "completed",
                       "measurement_seconds": 30, "metrics": {}, "errors": {}})
@@ -44,6 +46,15 @@ def test_a_named_mode_passes_no_schedule_of_its_own():
     args = t.calls(ctx, "container")[0]["args"]
     t.eq(args[args.index("--executor") + 1], "constant-vus")
     t.eq(args[args.index("--vus") + 1], "8")
+
+# The Greenplum family runs the full schedule at a standard scale factor,
+# with its throughput streams and without unlogged tables.
+def test_the_family_runs_the_full_schedule():
+    keys = [f.key for f in tpch_full_greenplum.inputs]
+    t.eq("streams" in keys, True)
+    t.eq("pg_unlogged" in keys, False)
+    t.bind(tpch_full_greenplum, inputs = {"scale_factor": 1.0})
+    t.refused(tpch_full_greenplum, t.bind(tpch_full_greenplum, inputs = {"scale_factor": 0.5}), ineligible_scale)
 
 # The full benchmark reports QphH@SF at a standard scale factor only: stroppy
 # refuses another one, and so does the test before anything is bound. The

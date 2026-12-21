@@ -18,7 +18,7 @@ optimizer = input.choice("optimizer", ["orca", "postgres"], default = "orca")
 tuning = input.choice("tuning", ["auto", "stock"], default = "auto")
 
 # The family has no transactional benchmark support. The two SQL tools
-# remain available; TPC-H refresh functions are unavailable (stroppy#301).
+# remain available.
 _scripts = ["tpch/tx", "tpcds", "simple", "execute_sql"]
 
 def _max(a, b):
