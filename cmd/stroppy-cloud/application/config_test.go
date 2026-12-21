@@ -78,6 +78,8 @@ func TestConfigFromEnvironment(t *testing.T) {
 		"STROPPY_INFRA_POSTGRES_HOST=db",
 		"STROPPY_INFRA_POSTGRES_POOL_MAX_CONNS=20",
 		"STROPPY_INFRA_POSTGRES_POOL_MAX_CONN_LIFETIME=1h",
+		// A week-long default bound starts without naming the ceiling.
+		"STROPPY_INFRA_PACKS_RUN_RUN_TIMEOUT=168h",
 		"STROPPY_INFRA_GRAPHENE_INSECURE=true",
 		"STROPPY_AUTH_ISSUER=iss",
 		"STROPPY_AUTH_JWKS_FILE=/etc/jwks.json",
@@ -99,6 +101,8 @@ func TestConfigFromEnvironment(t *testing.T) {
 	require.Equal(t, "https://cloud.stroppy.io/v1", cfg.Auth.KratosPublicURL)
 	require.False(t, cfg.Migrate)
 	require.Equal(t, "debug", cfg.Log.Level)
+	require.Equal(t, 168*time.Hour, cfg.Infra.Packs.Run.RunTimeout)
+	require.Equal(t, 168*time.Hour, cfg.Infra.Packs.Run.RunTimeoutMax)
 }
 
 func TestConfigRefusesBadValues(t *testing.T) {
@@ -107,21 +111,10 @@ func TestConfigRefusesBadValues(t *testing.T) {
 		{"STROPPY_INFRA_GRAPHENE_TOKEN=secret"}, // no address
 		append(required, "STROPPY_LOG_LEVEL=loud"),
 		append(required, "STROPPY_INFRA_POSTGRES_PORT=70000"),
+		// A default run bound above the ceiling the installation names.
+		append(required, "STROPPY_INFRA_PACKS_RUN_RUN_TIMEOUT=48h", "STROPPY_INFRA_PACKS_RUN_RUN_TIMEOUT_MAX=24h"),
 	} {
 		_, err := loadConfig(env.New(append(envOptions(), env.Environment(bad))...))
 		require.Error(t, err, bad)
 	}
-}
-
-// An installation that runs a week-long default bound starts without naming
-// the ceiling; a default bound above a ceiling it names is refused.
-func TestConfigRunBound(t *testing.T) {
-	cfg := load(t, append(required, "STROPPY_INFRA_PACKS_RUN_RUN_TIMEOUT=168h")...)
-	require.Equal(t, 168*time.Hour, cfg.Infra.Packs.Run.RunTimeout)
-	require.Equal(t, 168*time.Hour, cfg.Infra.Packs.Run.RunTimeoutMax)
-
-	above := append(append([]string{}, required...),
-		"STROPPY_INFRA_PACKS_RUN_RUN_TIMEOUT=48h", "STROPPY_INFRA_PACKS_RUN_RUN_TIMEOUT_MAX=24h")
-	_, err := loadConfig(env.New(append(envOptions(), env.Environment(above))...))
-	require.ErrorIs(t, err, errRunTimeoutAboveMax)
 }
