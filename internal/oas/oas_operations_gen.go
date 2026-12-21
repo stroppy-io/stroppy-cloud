@@ -163,6 +163,7 @@ const (
 	RemoveFavoriteOperation                  OperationName = "RemoveFavorite"
 	RemoveMemberOperation                    OperationName = "RemoveMember"
 	RenderComparisonPagesOperation           OperationName = "RenderComparisonPages"
+	RenderRunCardsOperation                  OperationName = "RenderRunCards"
 	RenderRunPageOperation                   OperationName = "RenderRunPage"
 	RenderRunsPageOperation                  OperationName = "RenderRunsPage"
 	ReplaceMatrixOperation                   OperationName = "ReplaceMatrix"

@@ -64,9 +64,9 @@ orioledb_undo:
 """
 
 # -- Inputs: the old launch form's names --
-image_tag = input.choice("image_tag", image_tags, default = "beta19-pg17")
-replicas = input.int("replicas", min = 0, max = 8, default = 0)
-haproxy = input.int("haproxy", min = 0, max = 2, default = 0)
+image_tag = input.choice("image_tag", image_tags, default = "beta19-pg17", facet = "system")
+replicas = input.int("replicas", min = 0, max = 8, default = 0, facet = "system")
+haproxy = input.int("haproxy", min = 0, max = 2, default = 0, facet = "system")
 main_buffers_mb = input.int("main_buffers_mb", min = 0, max = 4194304, default = 0)
 initdb_locale = input.string("initdb_locale", default = "C.UTF-8")
 # The -ubuntu flavour of a tag (glibc locales) instead of the Alpine one.

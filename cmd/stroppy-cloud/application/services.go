@@ -162,7 +162,9 @@ func buildServices(ctx context.Context, cfg *Config, infra *Infra, manager *xshu
 
 	packRatings := packrating.NewService(repositories.NewResultRepo(db), packs, time.Now)
 
-	packPages, err := packpages.New(runs, packs, packs, graphene.NewPackSources(infra.Graphene, metrics, logs), time.Now)
+	packSources := graphene.NewPackSources(infra.Graphene, metrics, logs)
+
+	packPages, err := packpages.New(runs, packs, packs, packSources, runRepo, time.Now)
 	if err != nil {
 		return nil, err
 	}

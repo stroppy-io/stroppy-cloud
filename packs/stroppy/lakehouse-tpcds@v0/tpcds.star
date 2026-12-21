@@ -24,9 +24,9 @@ load("stroppy/lakehouse@v0/lakehouse.star", "lakehouse")
 OUT = "/out"
 _storages = {"ceph": ceph, "garage": garage, "minio": minio, "s3r": s3r, "seaweedfs": seaweedfs}
 
-storage = input.choice("storage", sorted(_storages.keys()), default = "minio")
-scale_factor = input.float("scale_factor", min = 0.01, max = 3000, default = 10)
-streams = input.int("streams", min = 4, max = 64, default = 4,
+storage = input.choice("storage", sorted(_storages.keys()), default = "minio", facet = "system")
+scale_factor = input.float("scale_factor", min = 0.01, max = 3000, default = 10, facet = "scale")
+streams = input.int("streams", min = 4, max = 64, default = 4, facet = "workload",
                     rules = [rule("root.streams % 2 == 0", "streams_even")])
 
 # No planned durations: a plan becomes a limit (plan × factor + slack), and a
@@ -129,6 +129,7 @@ tpcds = test(
     stand = _stand,
     steps = [step_load, step_benchmark],
     measures = [loaded_rows, loaded_bytes, write_seconds, power_seconds, throughput_seconds, maintenance_seconds],
+    score = power_seconds,
     files = [load_report, benchmark_report],
     failures = [workload_failed, report_missing, report_incomplete],
     run = _run,

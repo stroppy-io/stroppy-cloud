@@ -8,6 +8,7 @@
 # The benchmark needs an even number of streams, four at the least: refused
 # here before anything is bound, as stroppy refuses it at define time.
 load("@test", "input", "measure", "refusal", "refuse", "hw_class")
+load("@source", "metric")
 load("stroppy/cloudberry@v0/cloudberry.star", "cloudberry")
 load("stroppy/greengage@v0/greengage.star", "greengage")
 load("stroppy/greenplum@v0/greenplum.star", "greenplum")
@@ -22,12 +23,13 @@ load("stroppy/warehousepg@v0/warehousepg.star", "warehousepg")
 load("stroppy/ydb@v0/ydb.star", "ydb")
 
 # -- Inputs: the old form's names --
-scale_factor = input.float("scale_factor", min = 0.001, max = 10000, default = 1.0)
-query_streams = input.int("streams", min = 1, max = 256, default = 1)           # the queries mode
-benchmark_streams = input.int("streams", min = 2, max = 256, default = 4)     # the benchmark: even, at least 4
+scale_factor = input.float("scale_factor", min = 0.001, max = 10000, default = 1.0, facet = "scale")
+query_streams = input.int("streams", min = 1, max = 256, default = 1, facet = "workload")           # the queries mode
+benchmark_streams = input.int("streams", min = 2, max = 256, default = 4, facet = "workload")     # the benchmark: even, at least 4
 
 # -- Measures beyond the run's own --
-qphds = measure("qphds", unit = "QphDS", better = "higher")                 # no series: only stroppy's report has it
+# The value is stroppy's report's only; the series is the live query rate per hour it stands on.
+qphds = measure("qphds", unit = "QphDS", better = "higher", series = metric("sum(stroppy_queries_per_second{}) * 3600"))
 power_seconds = measure("power_seconds", unit = "s", better = "lower")
 throughput_seconds = measure("throughput_seconds", unit = "s", better = "lower")   # both throughput tests
 maintenance_seconds = measure("maintenance_seconds", unit = "s", better = "lower") # both maintenance tests

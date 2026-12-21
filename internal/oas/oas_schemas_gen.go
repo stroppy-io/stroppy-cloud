@@ -10971,6 +10971,52 @@ func (o OptPackCalib) Or(d PackCalib) PackCalib {
 	return d
 }
 
+// NewOptPackCardsRequestLocale returns new OptPackCardsRequestLocale with value set to v.
+func NewOptPackCardsRequestLocale(v PackCardsRequestLocale) OptPackCardsRequestLocale {
+	return OptPackCardsRequestLocale{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptPackCardsRequestLocale is optional PackCardsRequestLocale.
+type OptPackCardsRequestLocale struct {
+	Value PackCardsRequestLocale
+	Set   bool
+}
+
+// IsSet returns true if OptPackCardsRequestLocale was set.
+func (o OptPackCardsRequestLocale) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptPackCardsRequestLocale) Reset() {
+	var v PackCardsRequestLocale
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptPackCardsRequestLocale) SetTo(v PackCardsRequestLocale) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptPackCardsRequestLocale) Get() (v PackCardsRequestLocale, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptPackCardsRequestLocale) Or(d PackCardsRequestLocale) PackCardsRequestLocale {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptPackCompareRenderRequestLocale returns new OptPackCompareRenderRequestLocale with value set to v.
 func NewOptPackCompareRenderRequestLocale(v PackCompareRenderRequestLocale) OptPackCompareRenderRequestLocale {
 	return OptPackCompareRenderRequestLocale{
@@ -12259,6 +12305,52 @@ func (o OptPackRunBindingStandsItemSelect) Or(d PackRunBindingStandsItemSelect) 
 	return d
 }
 
+// NewOptPackRunCardPrevious returns new OptPackRunCardPrevious with value set to v.
+func NewOptPackRunCardPrevious(v PackRunCardPrevious) OptPackRunCardPrevious {
+	return OptPackRunCardPrevious{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptPackRunCardPrevious is optional PackRunCardPrevious.
+type OptPackRunCardPrevious struct {
+	Value PackRunCardPrevious
+	Set   bool
+}
+
+// IsSet returns true if OptPackRunCardPrevious was set.
+func (o OptPackRunCardPrevious) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptPackRunCardPrevious) Reset() {
+	var v PackRunCardPrevious
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptPackRunCardPrevious) SetTo(v PackRunCardPrevious) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptPackRunCardPrevious) Get() (v PackRunCardPrevious, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptPackRunCardPrevious) Or(d PackRunCardPrevious) PackRunCardPrevious {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptPackRunInputInputs returns new OptPackRunInputInputs with value set to v.
 func NewOptPackRunInputInputs(v PackRunInputInputs) OptPackRunInputInputs {
 	return OptPackRunInputInputs{
@@ -12851,6 +12943,52 @@ func (o OptPackSourceLabels) Get() (v PackSourceLabels, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptPackSourceLabels) Or(d PackSourceLabels) PackSourceLabels {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptPackTestCardScore returns new OptPackTestCardScore with value set to v.
+func NewOptPackTestCardScore(v PackTestCardScore) OptPackTestCardScore {
+	return OptPackTestCardScore{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptPackTestCardScore is optional PackTestCardScore.
+type OptPackTestCardScore struct {
+	Value PackTestCardScore
+	Set   bool
+}
+
+// IsSet returns true if OptPackTestCardScore was set.
+func (o OptPackTestCardScore) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptPackTestCardScore) Reset() {
+	var v PackTestCardScore
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptPackTestCardScore) SetTo(v PackTestCardScore) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptPackTestCardScore) Get() (v PackTestCardScore, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptPackTestCardScore) Or(d PackTestCardScore) PackTestCardScore {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -16127,6 +16265,74 @@ func (s *PackCalib) SetMeasuredAt(val time.Time) {
 	s.MeasuredAt = val
 }
 
+// Ref: #/components/schemas/PackCardsRequest
+type PackCardsRequest struct {
+	// The ids of the runs of this tenant, a page of the list at most.
+	Runs   []uuid.UUID               `json:"runs"`
+	Locale OptPackCardsRequestLocale `json:"locale"`
+}
+
+// GetRuns returns the value of Runs.
+func (s *PackCardsRequest) GetRuns() []uuid.UUID {
+	return s.Runs
+}
+
+// GetLocale returns the value of Locale.
+func (s *PackCardsRequest) GetLocale() OptPackCardsRequestLocale {
+	return s.Locale
+}
+
+// SetRuns sets the value of Runs.
+func (s *PackCardsRequest) SetRuns(val []uuid.UUID) {
+	s.Runs = val
+}
+
+// SetLocale sets the value of Locale.
+func (s *PackCardsRequest) SetLocale(val OptPackCardsRequestLocale) {
+	s.Locale = val
+}
+
+type PackCardsRequestLocale string
+
+const (
+	PackCardsRequestLocaleEn PackCardsRequestLocale = "en"
+	PackCardsRequestLocaleRu PackCardsRequestLocale = "ru"
+)
+
+// AllValues returns all PackCardsRequestLocale values.
+func (PackCardsRequestLocale) AllValues() []PackCardsRequestLocale {
+	return []PackCardsRequestLocale{
+		PackCardsRequestLocaleEn,
+		PackCardsRequestLocaleRu,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s PackCardsRequestLocale) MarshalText() ([]byte, error) {
+	switch s {
+	case PackCardsRequestLocaleEn:
+		return []byte(s), nil
+	case PackCardsRequestLocaleRu:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *PackCardsRequestLocale) UnmarshalText(data []byte) error {
+	switch PackCardsRequestLocale(data) {
+	case PackCardsRequestLocaleEn:
+		*s = PackCardsRequestLocaleEn
+		return nil
+	case PackCardsRequestLocaleRu:
+		*s = PackCardsRequestLocaleRu
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 // A publication check (§7.3) or evaluation failure; the server's list (pipelines/pack/check) equals
 // this enum. The UI shows its own text.
 // Ref: #/components/schemas/PackCheckCode
@@ -17173,6 +17379,57 @@ func (s *PackInput) SetWhen(val OptString) {
 // SetDefault sets the value of Default.
 func (s *PackInput) SetDefault(val jx.Raw) {
 	s.Default = val
+}
+
+// What a test input is in the run list: a part of the system under test, the scale, or a parameter
+// of the load.
+// Ref: #/components/schemas/PackInputFacet
+type PackInputFacet string
+
+const (
+	PackInputFacetSystem   PackInputFacet = "system"
+	PackInputFacetScale    PackInputFacet = "scale"
+	PackInputFacetWorkload PackInputFacet = "workload"
+)
+
+// AllValues returns all PackInputFacet values.
+func (PackInputFacet) AllValues() []PackInputFacet {
+	return []PackInputFacet{
+		PackInputFacetSystem,
+		PackInputFacetScale,
+		PackInputFacetWorkload,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s PackInputFacet) MarshalText() ([]byte, error) {
+	switch s {
+	case PackInputFacetSystem:
+		return []byte(s), nil
+	case PackInputFacetScale:
+		return []byte(s), nil
+	case PackInputFacetWorkload:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *PackInputFacet) UnmarshalText(data []byte) error {
+	switch PackInputFacet(data) {
+	case PackInputFacetSystem:
+		*s = PackInputFacetSystem
+		return nil
+	case PackInputFacetScale:
+		*s = PackInputFacetScale
+		return nil
+	case PackInputFacetWorkload:
+		*s = PackInputFacetWorkload
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
 }
 
 // Ref: #/components/schemas/PackKeyed
@@ -21339,6 +21596,146 @@ func (s *PackRunBindingStandsItemSelect) init() PackRunBindingStandsItemSelect {
 	return m
 }
 
+// Ref: #/components/schemas/PackRunCard
+type PackRunCard struct {
+	// The pinned test address.
+	Test OptString `json:"test"`
+	// The score's series over the run.
+	Series []PackDataFrame `json:"series"`
+	// The newest earlier completed run of the same test line, system and scale, with its score.
+	Previous    OptPackRunCardPrevious    `json:"previous"`
+	Failure     OptPackRunTimelineFailure `json:"failure"`
+	Unavailable OptBool                   `json:"unavailable"`
+}
+
+// GetTest returns the value of Test.
+func (s *PackRunCard) GetTest() OptString {
+	return s.Test
+}
+
+// GetSeries returns the value of Series.
+func (s *PackRunCard) GetSeries() []PackDataFrame {
+	return s.Series
+}
+
+// GetPrevious returns the value of Previous.
+func (s *PackRunCard) GetPrevious() OptPackRunCardPrevious {
+	return s.Previous
+}
+
+// GetFailure returns the value of Failure.
+func (s *PackRunCard) GetFailure() OptPackRunTimelineFailure {
+	return s.Failure
+}
+
+// GetUnavailable returns the value of Unavailable.
+func (s *PackRunCard) GetUnavailable() OptBool {
+	return s.Unavailable
+}
+
+// SetTest sets the value of Test.
+func (s *PackRunCard) SetTest(val OptString) {
+	s.Test = val
+}
+
+// SetSeries sets the value of Series.
+func (s *PackRunCard) SetSeries(val []PackDataFrame) {
+	s.Series = val
+}
+
+// SetPrevious sets the value of Previous.
+func (s *PackRunCard) SetPrevious(val OptPackRunCardPrevious) {
+	s.Previous = val
+}
+
+// SetFailure sets the value of Failure.
+func (s *PackRunCard) SetFailure(val OptPackRunTimelineFailure) {
+	s.Failure = val
+}
+
+// SetUnavailable sets the value of Unavailable.
+func (s *PackRunCard) SetUnavailable(val OptBool) {
+	s.Unavailable = val
+}
+
+// The newest earlier completed run of the same test line, system and scale, with its score.
+type PackRunCardPrevious struct {
+	RunID uuid.UUID `json:"run_id"`
+	Value float64   `json:"value"`
+}
+
+// GetRunID returns the value of RunID.
+func (s *PackRunCardPrevious) GetRunID() uuid.UUID {
+	return s.RunID
+}
+
+// GetValue returns the value of Value.
+func (s *PackRunCardPrevious) GetValue() float64 {
+	return s.Value
+}
+
+// SetRunID sets the value of RunID.
+func (s *PackRunCardPrevious) SetRunID(val uuid.UUID) {
+	s.RunID = val
+}
+
+// SetValue sets the value of Value.
+func (s *PackRunCardPrevious) SetValue(val float64) {
+	s.Value = val
+}
+
+// Ref: #/components/schemas/PackRunCards
+type PackRunCards struct {
+	// The card of each pinned test, by test address.
+	Tests PackRunCardsTests `json:"tests"`
+	// What each run brings to its card, by run id.
+	Runs PackRunCardsRuns `json:"runs"`
+}
+
+// GetTests returns the value of Tests.
+func (s *PackRunCards) GetTests() PackRunCardsTests {
+	return s.Tests
+}
+
+// GetRuns returns the value of Runs.
+func (s *PackRunCards) GetRuns() PackRunCardsRuns {
+	return s.Runs
+}
+
+// SetTests sets the value of Tests.
+func (s *PackRunCards) SetTests(val PackRunCardsTests) {
+	s.Tests = val
+}
+
+// SetRuns sets the value of Runs.
+func (s *PackRunCards) SetRuns(val PackRunCardsRuns) {
+	s.Runs = val
+}
+
+// What each run brings to its card, by run id.
+type PackRunCardsRuns map[string]PackRunCard
+
+func (s *PackRunCardsRuns) init() PackRunCardsRuns {
+	m := *s
+	if m == nil {
+		m = map[string]PackRunCard{}
+		*s = m
+	}
+	return m
+}
+
+// The card of each pinned test, by test address.
+type PackRunCardsTests map[string]PackTestCard
+
+func (s *PackRunCardsTests) init() PackRunCardsTests {
+	m := *s
+	if m == nil {
+		m = map[string]PackTestCard{}
+		*s = m
+	}
+	return m
+}
+
 // Ref: #/components/schemas/PackRunInput
 type PackRunInput struct {
 	// Owner/name@version/key or owner/name@vN/key (latest stable release in the major line).
@@ -21875,6 +22272,8 @@ type PackRunSpec struct {
 	Stands   OptPackRunSpecStands   `json:"stands"`
 	// Resource keys only; no endpoints or secrets.
 	ExternalResources []string `json:"external_resources"`
+	// The preset the run was launched from.
+	PresetID OptUUID `json:"preset_id"`
 }
 
 // GetInputs returns the value of Inputs.
@@ -21902,6 +22301,11 @@ func (s *PackRunSpec) GetExternalResources() []string {
 	return s.ExternalResources
 }
 
+// GetPresetID returns the value of PresetID.
+func (s *PackRunSpec) GetPresetID() OptUUID {
+	return s.PresetID
+}
+
 // SetInputs sets the value of Inputs.
 func (s *PackRunSpec) SetInputs(val PackRunSpecInputs) {
 	s.Inputs = val
@@ -21925,6 +22329,11 @@ func (s *PackRunSpec) SetStands(val OptPackRunSpecStands) {
 // SetExternalResources sets the value of ExternalResources.
 func (s *PackRunSpec) SetExternalResources(val []string) {
 	s.ExternalResources = val
+}
+
+// SetPresetID sets the value of PresetID.
+func (s *PackRunSpec) SetPresetID(val OptUUID) {
+	s.PresetID = val
 }
 
 type PackRunSpecInputs map[string]string
@@ -22780,6 +23189,171 @@ func (s *PackTab) SetKey(val string) {
 // SetWidget sets the value of Widget.
 func (s *PackTab) SetWidget(val PackWidget) {
 	s.Widget = val
+}
+
+// Ref: #/components/schemas/PackTestCard
+type PackTestCard struct {
+	Texts PackTestCardTexts `json:"texts"`
+	// The inputs the list shows, in the order the test declares them.
+	Facets []PackTestCardFacetsItem `json:"facets"`
+	// The measure that is the test's score; missing when the test names none.
+	Score OptPackTestCardScore `json:"score"`
+	// The test's steps in order.
+	Steps []string `json:"steps"`
+}
+
+// GetTexts returns the value of Texts.
+func (s *PackTestCard) GetTexts() PackTestCardTexts {
+	return s.Texts
+}
+
+// GetFacets returns the value of Facets.
+func (s *PackTestCard) GetFacets() []PackTestCardFacetsItem {
+	return s.Facets
+}
+
+// GetScore returns the value of Score.
+func (s *PackTestCard) GetScore() OptPackTestCardScore {
+	return s.Score
+}
+
+// GetSteps returns the value of Steps.
+func (s *PackTestCard) GetSteps() []string {
+	return s.Steps
+}
+
+// SetTexts sets the value of Texts.
+func (s *PackTestCard) SetTexts(val PackTestCardTexts) {
+	s.Texts = val
+}
+
+// SetFacets sets the value of Facets.
+func (s *PackTestCard) SetFacets(val []PackTestCardFacetsItem) {
+	s.Facets = val
+}
+
+// SetScore sets the value of Score.
+func (s *PackTestCard) SetScore(val OptPackTestCardScore) {
+	s.Score = val
+}
+
+// SetSteps sets the value of Steps.
+func (s *PackTestCard) SetSteps(val []string) {
+	s.Steps = val
+}
+
+type PackTestCardFacetsItem struct {
+	Input string         `json:"input"`
+	Facet PackInputFacet `json:"facet"`
+}
+
+// GetInput returns the value of Input.
+func (s *PackTestCardFacetsItem) GetInput() string {
+	return s.Input
+}
+
+// GetFacet returns the value of Facet.
+func (s *PackTestCardFacetsItem) GetFacet() PackInputFacet {
+	return s.Facet
+}
+
+// SetInput sets the value of Input.
+func (s *PackTestCardFacetsItem) SetInput(val string) {
+	s.Input = val
+}
+
+// SetFacet sets the value of Facet.
+func (s *PackTestCardFacetsItem) SetFacet(val PackInputFacet) {
+	s.Facet = val
+}
+
+// The measure that is the test's score; missing when the test names none.
+type PackTestCardScore struct {
+	Measure string                  `json:"measure"`
+	Unit    string                  `json:"unit"`
+	Better  PackTestCardScoreBetter `json:"better"`
+}
+
+// GetMeasure returns the value of Measure.
+func (s *PackTestCardScore) GetMeasure() string {
+	return s.Measure
+}
+
+// GetUnit returns the value of Unit.
+func (s *PackTestCardScore) GetUnit() string {
+	return s.Unit
+}
+
+// GetBetter returns the value of Better.
+func (s *PackTestCardScore) GetBetter() PackTestCardScoreBetter {
+	return s.Better
+}
+
+// SetMeasure sets the value of Measure.
+func (s *PackTestCardScore) SetMeasure(val string) {
+	s.Measure = val
+}
+
+// SetUnit sets the value of Unit.
+func (s *PackTestCardScore) SetUnit(val string) {
+	s.Unit = val
+}
+
+// SetBetter sets the value of Better.
+func (s *PackTestCardScore) SetBetter(val PackTestCardScoreBetter) {
+	s.Better = val
+}
+
+type PackTestCardScoreBetter string
+
+const (
+	PackTestCardScoreBetterHigher PackTestCardScoreBetter = "higher"
+	PackTestCardScoreBetterLower  PackTestCardScoreBetter = "lower"
+)
+
+// AllValues returns all PackTestCardScoreBetter values.
+func (PackTestCardScoreBetter) AllValues() []PackTestCardScoreBetter {
+	return []PackTestCardScoreBetter{
+		PackTestCardScoreBetterHigher,
+		PackTestCardScoreBetterLower,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s PackTestCardScoreBetter) MarshalText() ([]byte, error) {
+	switch s {
+	case PackTestCardScoreBetterHigher:
+		return []byte(s), nil
+	case PackTestCardScoreBetterLower:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *PackTestCardScoreBetter) UnmarshalText(data []byte) error {
+	switch PackTestCardScoreBetter(data) {
+	case PackTestCardScoreBetterHigher:
+		*s = PackTestCardScoreBetterHigher
+		return nil
+	case PackTestCardScoreBetterLower:
+		*s = PackTestCardScoreBetterLower
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type PackTestCardTexts map[string]string
+
+func (s *PackTestCardTexts) init() PackTestCardTexts {
+	m := *s
+	if m == nil {
+		m = map[string]string{}
+		*s = m
+	}
+	return m
 }
 
 // Ref: #/components/schemas/PackTestCase

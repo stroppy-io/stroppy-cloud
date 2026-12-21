@@ -540,10 +540,10 @@ def benchmark(key, engine, script, inputs, data, parameters, scale = None,
     if extra != None:
         measures += extra.measures
     measures += more_measures
-    steps = [step_baseline, step_warmup, step_measure] + ([step_load] if measure_from != None else [])
     probed = hasattr(engine, "probe_sql")
-    if probed:
-        steps.append(step_probe)
+    # Steps in the order the run takes them: the run list draws them as its stages.
+    steps = ([step_baseline] + ([step_probe] if probed else []) + [step_warmup] +
+             ([step_load] if measure_from != None else []) + [step_measure])
     own = {}
     # An engine may refuse a launch on the bound stand; it gets the
     # workload's facts beside it, and its refusals travel with every test of it.
@@ -595,6 +595,7 @@ def benchmark(key, engine, script, inputs, data, parameters, scale = None,
         alerts = alerts,
         metrics = workload_metrics + list(getattr(engine, "metrics", [])),
         pages = pages(**shown),
+        score = lead,
         ranks = [rank("best", lead, aggregate = "best", compare_by = stand_inputs(engine) + ([scale] if scale != None else []),
                       partition = [hw_class()])],
         **own,

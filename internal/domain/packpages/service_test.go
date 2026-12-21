@@ -107,7 +107,7 @@ func TestReadLiveStep(t *testing.T) {
 	r, release := fixture(t)
 	r.Status, r.FinishedAt, r.Result = run.StatusRunning, nil, nil
 	r.State.PackSteps = []spec.StepWindow{{Key: "load", StartedAt: *r.StartedAt, ExpectedMS: 2000}}
-	s, err := New(fixtureRuns{r}, fixtureRegistry{Release: release}, NoBlobs{}, NoSources{}, time.Now)
+	s, err := New(fixtureRuns{r}, fixtureRegistry{Release: release}, NoBlobs{}, NoSources{}, NoHistory{}, time.Now)
 	require.NoError(t, err)
 
 	timeline, err := s.Timeline(t.Context(), auth.Actor{}, r.TenantID, r.ID)
@@ -121,7 +121,7 @@ func TestReadPinnedRun(t *testing.T) {
 	t.Parallel()
 
 	r, release := fixture(t)
-	s, err := New(fixtureRuns{r}, fixtureRegistry{Release: release}, NoBlobs{}, NoSources{}, time.Now)
+	s, err := New(fixtureRuns{r}, fixtureRegistry{Release: release}, NoBlobs{}, NoSources{}, NoHistory{}, time.Now)
 	require.NoError(t, err)
 
 	ctx := t.Context()
@@ -146,7 +146,7 @@ func TestRenderScopeAndTabs(t *testing.T) {
 	t.Parallel()
 
 	r, release := fixture(t)
-	s, err := New(fixtureRuns{r}, fixtureRegistry{Release: release}, NoBlobs{}, NoSources{}, time.Now)
+	s, err := New(fixtureRuns{r}, fixtureRegistry{Release: release}, NoBlobs{}, NoSources{}, NoHistory{}, time.Now)
 	require.NoError(t, err)
 
 	_, err = s.Render(t.Context(), auth.Actor{}, uuid.New(), r.ID, abi.SurfaceResults, RenderRequest{})
@@ -162,7 +162,7 @@ func TestRenderScopeAndTabs(t *testing.T) {
 
 func BenchmarkRender(b *testing.B) {
 	r, release := fixture(b)
-	s, err := New(fixtureRuns{r}, fixtureRegistry{Release: release}, NoBlobs{}, NoSources{}, time.Now)
+	s, err := New(fixtureRuns{r}, fixtureRegistry{Release: release}, NoBlobs{}, NoSources{}, NoHistory{}, time.Now)
 	require.NoError(b, err)
 
 	for b.Loop() {
@@ -199,7 +199,7 @@ func TestRenderSet(t *testing.T) {
 	}}
 
 	runs := mapRuns{r.ID: r, second.ID: second, stranger.ID: stranger, legacy.ID: legacy}
-	s, err := New(runs, fixtureRegistry{Release: release}, NoBlobs{}, NoSources{}, time.Now)
+	s, err := New(runs, fixtureRegistry{Release: release}, NoBlobs{}, NoSources{}, NoHistory{}, time.Now)
 	require.NoError(t, err)
 
 	ids := []uuid.UUID{r.ID, second.ID, legacy.ID, stranger.ID, uuid.New(), r.ID}
@@ -239,7 +239,7 @@ func TestRenderRows(t *testing.T) {
 	release.Tests[0].Pages[abi.SurfaceRow] = &abi.Widget{Kind: "stat", Sources: []*abi.Source{
 		{Kind: abi.SrcMeasureValue, Measure: "rate", Labels: map[string]string{"tx": "read"}},
 	}}
-	s, err := New(fixtureRuns{r}, fixtureRegistry{Release: release}, NoBlobs{}, NoSources{}, time.Now)
+	s, err := New(fixtureRuns{r}, fixtureRegistry{Release: release}, NoBlobs{}, NoSources{}, NoHistory{}, time.Now)
 	require.NoError(t, err)
 
 	set, err := s.RenderRows(t.Context(), []run.Run{r, second, legacy, deleted, r}, abi.SurfaceRow, RenderRequest{Locale: "ru"})
@@ -278,7 +278,7 @@ func TestPicksOfARun(t *testing.T) {
 		{Key: "tx", Name: "stroppy_transactions_total", Fn: "rate", By: []string{"tx_name"}},
 		{Key: "p95", Expr: "histogram_quantile(0.95, sum by (le) (rate(stroppy_iteration_duration_bucket[1m])))"},
 	}
-	s, err := New(fixtureRuns{r}, fixtureRegistry{Release: release}, blobs, NoSources{}, time.Now)
+	s, err := New(fixtureRuns{r}, fixtureRegistry{Release: release}, blobs, NoSources{}, NoHistory{}, time.Now)
 	require.NoError(t, err)
 
 	picks, err := s.Picks(t.Context(), auth.Actor{}, r.TenantID, r.ID, "en")
@@ -291,7 +291,7 @@ func TestPicksOfARun(t *testing.T) {
 	// A run that is no package run pins no test: there is nothing to pick.
 	enroll := r
 	enroll.RunSpec = encode(t, spec.PackRun{RunID: r.ID.String(), Tenant: "acme"})
-	s, err = New(fixtureRuns{enroll}, fixtureRegistry{Release: release}, blobs, NoSources{}, time.Now)
+	s, err = New(fixtureRuns{enroll}, fixtureRegistry{Release: release}, blobs, NoSources{}, NoHistory{}, time.Now)
 	require.NoError(t, err)
 
 	picks, err = s.Picks(t.Context(), auth.Actor{}, r.TenantID, r.ID, "en")
@@ -309,7 +309,7 @@ func TestRenderComparison(t *testing.T) {
 	second := r
 	second.ID = uuid.New()
 	release.Tests[0].Pages[abi.SurfaceCompare] = &abi.Widget{Kind: "compare_auto"}
-	s, err := New(mapRuns{r.ID: r, second.ID: second}, fixtureRegistry{Release: release}, NoBlobs{}, NoSources{}, time.Now)
+	s, err := New(mapRuns{r.ID: r, second.ID: second}, fixtureRegistry{Release: release}, NoBlobs{}, NoSources{}, NoHistory{}, time.Now)
 	require.NoError(t, err)
 
 	ctx := t.Context()
@@ -352,7 +352,7 @@ func TestRenderSetLimits(t *testing.T) {
 	t.Parallel()
 
 	r, release := fixture(t)
-	s, err := New(fixtureRuns{r}, fixtureRegistry{Release: release}, NoBlobs{}, NoSources{}, time.Now)
+	s, err := New(fixtureRuns{r}, fixtureRegistry{Release: release}, NoBlobs{}, NoSources{}, NoHistory{}, time.Now)
 	require.NoError(t, err)
 
 	for name, tc := range map[string]struct {
@@ -399,7 +399,7 @@ func TestRenderMeasureSeriesFromMetric(t *testing.T) {
 		{Kind: abi.SrcMeasureSeries, Measure: "rate"},
 	}}
 	r.GrapheneNamespace = "t-acme"
-	s, err := New(fixtureRuns{r}, fixtureRegistry{Release: release}, NoBlobs{}, fixtureSources{}, time.Now)
+	s, err := New(fixtureRuns{r}, fixtureRegistry{Release: release}, NoBlobs{}, fixtureSources{}, NoHistory{}, time.Now)
 	require.NoError(t, err)
 
 	set, err := s.RenderRows(t.Context(), []run.Run{r}, abi.SurfaceRow, RenderRequest{Locale: "en"})
@@ -424,7 +424,7 @@ func TestTimelineOfStandOperation(t *testing.T) {
 		Type: "platform", Key: "machine_unavailable", Params: map[string]string{"machine": "lab-1"},
 	}})
 	r.Snapshot.Pack = &run.PackSnapshot{StandOp: &run.StandOpSnapshot{Stand: "lab", Kind: run.StandOpEnroll}}
-	s, err := New(fixtureRuns{r}, fixtureRegistry{Release: release}, NoBlobs{}, NoSources{}, time.Now)
+	s, err := New(fixtureRuns{r}, fixtureRegistry{Release: release}, NoBlobs{}, NoSources{}, NoHistory{}, time.Now)
 	require.NoError(t, err)
 
 	page, err := s.Timeline(t.Context(), auth.Actor{}, r.TenantID, r.ID)

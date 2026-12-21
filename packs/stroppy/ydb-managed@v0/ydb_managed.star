@@ -1,11 +1,12 @@
 load("@provider/yandex", "ydb_dedicated", "ydb_serverless")
 load("@test", "input", "measure")
+load("@source", "metric")
 load("stroppy/std@v0/workload.star", "benchmark", "qps", "tps", "query_geomean")
 
 location_id = input.string("location_id", min_len = 1, max_len = 64, pattern = "^[a-z]{2}-[a-z0-9-]+$", default = "ru-central1")
-placement = input.choice("placement", ["two-zones", "three-zones"], default = "two-zones")
-resource_preset_id = input.string("resource_preset_id", min_len = 1, max_len = 64, pattern = "^[a-z0-9][a-z0-9-]*$", default = "medium")
-node_count = input.int("node_count", default = 3, min = 1, max = 64)
+placement = input.choice("placement", ["two-zones", "three-zones"], default = "two-zones", facet = "system")
+resource_preset_id = input.string("resource_preset_id", min_len = 1, max_len = 64, pattern = "^[a-z0-9][a-z0-9-]*$", default = "medium", facet = "system")
+node_count = input.int("node_count", default = 3, min = 1, max = 64, facet = "system")
 storage_groups = input.int("storage_groups", default = 2, min = 1, max = 1024)
 storage_type = input.string("storage_type", min_len = 1, max_len = 32, pattern = "^[a-z][a-z0-9-]*$", default = "ssd")
 assign_public_ips = input.bool("assign_public_ips", default = False)
@@ -14,16 +15,17 @@ provisioned_rcu_limit = input.int("provisioned_rcu_limit", default = 0, min = 0,
 storage_size_limit_gb = input.int("storage_size_limit_gb", default = 50, min = 1, max = 10000)
 
 # -- Inputs of the scripts, the old form's names --
-warehouses = input.int("warehouses", min = 1, max = 100000, default = 1)    # TPC-C
-branches = input.int("branches", default = 1, min = 1, max = 100000)        # TPC-B
-scale_factor = input.float("scale_factor", min = 0.001, max = 10000, default = 1.0)   # TPC-H, TPC-DS
-rows = input.int("rows", min = 1, default = 250000)                          # baseline
+warehouses = input.int("warehouses", min = 1, max = 100000, default = 1, facet = "scale")    # TPC-C
+branches = input.int("branches", default = 1, min = 1, max = 100000, facet = "scale")        # TPC-B
+scale_factor = input.float("scale_factor", min = 0.001, max = 10000, default = 1.0, facet = "scale")   # TPC-H, TPC-DS
+rows = input.int("rows", min = 1, default = 250000, facet = "scale")                          # baseline
 load_workers = input.int("load_workers", min = 1, max = 1024, default = 20) # baseline
 sql_body = input.text("sql_body", default = "--= probe\nSELECT 1;")
-accounts = input.int("accounts", min = 2, max = 100000000, default = 100)   # banking
+accounts = input.int("accounts", min = 2, max = 100000000, default = 100, facet = "scale")   # banking
 
 # -- Measures beyond the run's own --
-tpmc = measure("tpmc", unit = "tpmC", better = "higher")   # TPC-C: from stroppy's compliance report only
+# TPC-C: the value is stroppy's compliance report's only; the series is the live New-Order rate per minute.
+tpmc = measure("tpmc", unit = "tpmC", better = "higher", series = metric('sum(rate(stroppy_tx_commits_total{tx_name="new_order"}[1m])) * 60'))
 
 _key = "database"
 

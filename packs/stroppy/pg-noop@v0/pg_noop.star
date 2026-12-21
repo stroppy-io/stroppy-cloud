@@ -4,6 +4,7 @@
 # The old form never passed latency or error injection to the binary.
 load("@stand", "role", "service")
 load("@test", "input", "measure", "refusal", "refuse")
+load("@source", "metric")
 load("stroppy/std@v0/workload.star", "benchmark", "qps", "tps", "validation_steps", "sql_sections", "inject_inputs", "inject_parameters")
 load("stroppy/std@v0/machines.star", "machines")
 
@@ -12,11 +13,12 @@ images = {"0.2.0": "registry.stroppy.io/stroppy-io/pg-noop@sha256:ac8e348c2f95d9
 scripts = ["tpcc/tx", "tpcc/procs", "tpcb/tx", "tpcb/procs", "tpch/tx", "tpcds", "simple", "execute_sql", "baseline", "banking", "banking/inject"]
 
 # -- Measures beyond the run's own --
-tpmc = measure("tpmc", unit = "tpmC", better = "higher")   # TPC-C: from stroppy's compliance report only
+# TPC-C: the value is stroppy's compliance report's only; the series is the live New-Order rate per minute.
+tpmc = measure("tpmc", unit = "tpmC", better = "higher", series = metric('sum(rate(stroppy_tx_commits_total{tx_name="new_order"}[1m])) * 60'))
 score = struct(kind = "tpcc.compliance", field = "tpm_c", measure = tpmc)
 
 # -- Inputs: the old form's names --
-version = input.choice("version", images, default = "0.2.0")
+version = input.choice("version", images, default = "0.2.0", facet = "system")
 workers = input.int("workers", min = 0, max = 1024, default = 0)     # 0: one per CPU of the machine, the server's own sizing
 port    = input.int("port", min = 1024, max = 65535, default = 5432)
 
@@ -98,8 +100,8 @@ def pg_noop_test(key, script, extra):
                       can_start = can_run(script), refusals = [old_build], **options)
 
 # -- Inputs of the population scripts, the old form's names --
-accounts = input.int("accounts", min = 2, max = 100000000, default = 100)   # banking
-rows     = input.int("rows", min = 1, default = 250000)                     # baseline
+accounts = input.int("accounts", min = 2, max = 100000000, default = 100, facet = "scale")   # banking
+rows     = input.int("rows", min = 1, default = 250000, facet = "scale")                     # baseline
 sql_body = input.text("sql_body", default = "SELECT 1")
 
 # `subject` is the run table's name of the stand: a CEL expression over the run's inputs.

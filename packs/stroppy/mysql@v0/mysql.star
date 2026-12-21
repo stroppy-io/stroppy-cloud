@@ -59,14 +59,14 @@ scripts = [
 ]
 
 # -- Inputs: the old launch form's names --
-version = input.choice("version", versions, default = "8.4")
-replicas = input.int("replicas", min = 0, max = 8, default = 0)
-replication = input.choice("replication", ["async", "semi_sync", "group"], default = "async")
+version = input.choice("version", versions, default = "8.4", facet = "system")
+replicas = input.int("replicas", min = 0, max = 8, default = 0, facet = "system")
+replication = input.choice("replication", ["async", "semi_sync", "group"], default = "async", facet = "system")
 single_primary = input.bool("single_primary", default = True)
 semi_sync_wait_for_slave_count = input.int("semi_sync_wait_for_slave_count", min = 1, max = 8, default = 1)
 buffer_pool = input.choice("buffer_pool", ["auto", "fixed", "stock"], default = "auto")
 buffer_pool_mb = input.int("buffer_pool_mb", min = 128, max = 4194304, default = 4096)
-proxysql = input.int("proxysql", min = 0, max = 2, default = 0)
+proxysql = input.int("proxysql", min = 0, max = 2, default = 0, facet = "system")
 tuning = input.choice("tuning", ["auto", "stock"], default = "auto")
 init_sql = input.string("init_sql", default = "", max_len = 65536)
 

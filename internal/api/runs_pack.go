@@ -242,6 +242,10 @@ func packSpecOf(snapshot *run.PackSnapshot) oas.PackRunSpec {
 		out.Topology.SetTo(packTopologyOf(snapshot.Topology))
 	}
 
+	if snapshot.PresetID != nil {
+		out.PresetID = oas.NewOptUUID(*snapshot.PresetID)
+	}
+
 	if len(snapshot.Stands) > 0 {
 		stands := make(oas.PackRunSpecStands, len(snapshot.Stands))
 		for role, binding := range snapshot.Stands {

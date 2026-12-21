@@ -58,7 +58,7 @@ func TestReport(t *testing.T) {
 	release.Tests[0].Inputs = []abi.InputM{{Key: "warehouses", Default: float64(1)}, {Key: "token"}}
 	s, err := New(fixtureRuns{r}, fixtureRegistry{Release: release}, mapBlobs{
 		files["en.json"].SHA256: words["en.json"], files["ru.json"].SHA256: words["ru.json"],
-	}, NoSources{}, time.Now)
+	}, NoSources{}, NoHistory{}, time.Now)
 	require.NoError(t, err)
 
 	ctx := t.Context()
@@ -116,7 +116,7 @@ func TestSystemTexts(t *testing.T) {
 	_, release := fixture(t)
 	release.Files = files
 	release.Manifest = &packages.Manifest{Locales: "."}
-	s, err := New(fixtureRuns{}, systemRegistry{release}, blobs, NoSources{}, time.Now)
+	s, err := New(fixtureRuns{}, systemRegistry{release}, blobs, NoSources{}, NoHistory{}, time.Now)
 	require.NoError(t, err)
 
 	texts, err := s.SystemTexts(t.Context(), "check", "1.2.3")

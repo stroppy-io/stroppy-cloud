@@ -142,7 +142,7 @@ export type CellProgress =
   | number
   | { stages: number; current: number; pct: number; labels?: string[] }
 
-function ProgressLine({ progress }: { progress: CellProgress }) {
+export function ProgressLine({ progress }: { progress: CellProgress }) {
   const styles = useStyles2(getStyles)
   const density = useDensity()
   const clamp = (v: number) => Math.max(0, Math.min(100, v))

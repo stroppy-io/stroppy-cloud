@@ -141,6 +141,9 @@ func (typ types) inputParams(own ...Param) []Param {
 		opt("examples", List(Any()), "[]", "Example values shown in the form."),
 		opt("immutable", typ.bool, "False", "Pinned to its default."),
 		opt("deprecated", typ.bool, "False", "Kept for old presets; the form marks it."),
+		opt("facet", Enum(FacetSystem, FacetScale, FacetWorkload), "None",
+			"What the input is in the run list: a part of the system under test, the scale, "+
+				"or a parameter of the load; None: a setting the list does not show."),
 	)
 }
 
@@ -211,6 +214,8 @@ func Modules() []*Module {
 						opt("metrics", List(Ref(TPick)), "[]",
 							"What the Metrics tab of a run opens with: the metrics that matter, in order."),
 						opt("rules", List(Ref(TRule)), "[]", "Form-wide CEL rules over the inputs."),
+						opt("score", Ref(TMeasure), "None",
+							"The measure that is the test's score: its result heads the run list, its series is the trend."),
 					},
 					Result: Ref(TTest), Doc: "The only export the core reads; the key is unique in the package.",
 				},

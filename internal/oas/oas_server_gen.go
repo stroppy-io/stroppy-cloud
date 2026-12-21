@@ -952,6 +952,14 @@ type Handler interface {
 	//
 	// POST /api/v1/t/{slug}/compare:render
 	RenderComparisonPages(ctx context.Context, req *PackCompareRenderRequest, params RenderComparisonPagesParams) (*PackRenderedSet, error)
+	// RenderRunCards implements renderRunCards operation.
+	//
+	// Every package run is shown the same way: the test's inputs by facet, its score and its steps.
+	// Every requested id is in the answer; a run that is no package run of this caller, or whose card
+	// could not be read, is marked unavailable and leaves the rest of the set intact.
+	//
+	// POST /api/v1/t/{slug}/runs:cards
+	RenderRunCards(ctx context.Context, req *PackCardsRequest, params RenderRunCardsParams) (*PackRunCards, error)
 	// RenderRunPage implements renderRunPage operation.
 	//
 	// Render a pinned pack page and evaluate its visible sources in one batch.

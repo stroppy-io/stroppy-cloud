@@ -213,6 +213,9 @@ func ManifestOf(test *abi.Test) (*abi.TestManifest, error) {
 	manifest := &abi.TestManifest{
 		Key: test.Key, Module: test.Module, Pack: test.Pack, HasRun: test.Run != nil,
 	}
+	if test.Score != nil {
+		manifest.Score = test.Score.Key
+	}
 
 	raw, err := SchemaJSON(test)
 	if err != nil {
@@ -281,7 +284,7 @@ func manifestInputs(test *abi.Test) ([]abi.InputM, error) {
 	var out []abi.InputM
 
 	for _, input := range test.Inputs {
-		entry := abi.InputM{Key: input.Key, Kind: input.Kind, When: input.When}
+		entry := abi.InputM{Key: input.Key, Kind: input.Kind, When: input.When, Facet: input.Facet}
 		if input.Owner != "" {
 			entry.Owner, entry.Paths = input.Owner, input.Paths()
 		}

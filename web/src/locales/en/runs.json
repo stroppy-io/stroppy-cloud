@@ -21,7 +21,8 @@
     "status": "Status",
     "trigger": "Trigger",
     "metrics": "Results",
-    "time": "Time"
+    "time": "Time",
+    "setup": "Setup"
   },
   "filters": {
     "status": "Status",
@@ -776,5 +777,58 @@
       "refused": "The platform refused the run"
     },
     "failedStep": "step {{step}}"
+  },
+  "card": {
+    "started": "Started",
+    "queued": "Queued",
+    "duration": "Duration",
+    "soFar": "{{time}} so far",
+    "launchedBy": "Launched by",
+    "preset": "preset",
+    "waiting": "Waiting",
+    "failed": "Failed",
+    "test": "Test",
+    "noTest": "No test recorded",
+    "facet": {
+      "system": "System",
+      "scale": "Scale",
+      "workload": "Workload"
+    },
+    "stand": "Stand",
+    "machines_one": "{{count}} machine",
+    "machines_other": "{{count}} machines",
+    "cpuRam": "{{vcpu}} vCPU · {{ram}} GB",
+    "moreRoles_one": "+{{count}} role",
+    "moreRoles_other": "+{{count}} roles",
+    "yes": "yes",
+    "no": "no",
+    "score": "Score",
+    "trend": "Trend",
+    "alerts": "Alerts",
+    "data": "Data",
+    "noScoreDeclared": "The test names no score",
+    "whenEnds": "{{unit}} when the run ends",
+    "loadNotStarted": "No results yet: the load has not started",
+    "noScore": "No score: the run ended without one",
+    "queuedNoResults": "No results yet: the run waits in the queue",
+    "cancelledNoResults": "No results: cancelled before it started",
+    "vsPrevious": "{{sign}} {{pct}} % vs previous",
+    "samePrevious": "≈ previous",
+    "previousTitle": "Compared with the previous run of this test on the same system and scale",
+    "noAlerts": "No alerts",
+    "alertsFired_one": "{{count}} alert fired",
+    "alertsFired_other": "{{count}} alerts fired",
+    "measures_one": "{{count}} measure",
+    "measures_other": "{{count}} measures",
+    "partial": "{{measures}}, partial",
+    "noMeasures": "No measures yet",
+    "now": "{{value}} now",
+    "stage": {
+      "provisioning": "Machines",
+      "deploying": "Deploy",
+      "workload": "Test",
+      "collecting": "Report",
+      "teardown": "Teardown"
+    }
   }
 }

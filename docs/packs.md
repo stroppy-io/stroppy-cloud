@@ -113,6 +113,24 @@ published with the bare `compare_auto` placeholder renders its results as
 the comparison too); `overview` is empty; `sidebar` lists every input;
 `tile` is the first measure.
 
+**The run list.** The tenant's run list draws every package run the same
+way, from two declarations of the test and nothing else. An input says
+what it is to the list with `facet`: `"system"` is a part of the system
+under test (the engine, its version, the storage, the topology), `"scale"`
+the size of the data (`warehouses`, `scale_factor`), `"workload"` a
+parameter of the load (`streams`, a duration); an input without a facet is
+a setting the list does not show (tuning is the engine's, not the test's).
+Inputs are shown in declaration order, so the first `system` input is the
+object of the test and takes the accent colour. `test(..., score = m)`
+names the measure that is the result of the test: its value heads the
+Results column, compared with the previous completed run of the same test
+line whose `system` and `scale` inputs are equal, and its `series` is the
+trend. The score must be one of the test's measures; the value comes from
+what the run recorded, the series is only the live trend. The cards come
+from `POST /t/{slug}/runs:cards` (`internal/domain/packpages/cards.go`).
+A test lists its `steps` in the order the run takes them: a live run's
+stages in the list, its timeline and its progress follow that order.
+
 **The picks of the Metrics tab.** The Metrics tab of a run is its explorer,
 and `metrics = [pick(...), ...]` of `test(...)` is what the tab opens with:
 the metrics that matter, in order, each already picked as if the reader had

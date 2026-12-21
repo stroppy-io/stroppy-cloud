@@ -9,7 +9,7 @@ load("stroppy/postgres@v0/postgres.star", "postgres")
 load("stroppy/std@v0/workload.star", "benchmark", "qps", "tps")
 load("stroppy/ydb@v0/ydb.star", "ydb")
 
-accounts = input.int("accounts", min = 2, max = 100000000, default = 100)
+accounts = input.int("accounts", min = 2, max = 100000000, default = 100, facet = "scale")
 
 # The old planning budget of the script's population.
 def data(i):

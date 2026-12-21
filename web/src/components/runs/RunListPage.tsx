@@ -6,7 +6,6 @@ import { Page } from '@app/Page'
 import { PageHeader } from '@app/PageHeader'
 import { toast } from '@app/Toaster'
 import { CompareSelectionButton } from '@components/CompareSelectionButton'
-import { TagsCell } from '@components/DataTable/cells'
 import { col } from '@components/DataTable/columns'
 import { DataTable, type DataTableColumn } from '@components/DataTable/DataTable'
 import { useTablePrefs } from '@components/DataTable/prefs'
@@ -14,27 +13,21 @@ import type { RowAction } from '@components/DataTable/RowActionsMenu'
 import { TableSettings } from '@components/DataTable/TableSettings'
 import { type ActivePill, DataTableToolbar } from '@components/DataTable/Toolbar'
 import { useAutoRefresh } from '@components/DataTable/useAutoRefresh'
-import { PackRunCell } from '@components/pack-pages/PackRunCell'
 import { KeepExtendModal } from '@components/runs/detail/KeepExtendModal'
 import { KeepReleaseModal } from '@components/runs/detail/KeepReleaseModal'
 import { RerunDrawer } from '@components/runs/detail/RerunDrawer'
-import { RunTimeCell } from '@components/runs/list/RunCells'
+import { ResultsCell, RunCell, SetupCell } from '@components/runs/list/RunListCells'
 import { type RunListSearch, toRunListQuery } from '@components/runs/run-list-search'
 import { ShareModal } from '@components/ShareModal'
-import { TriggerMark } from '@components/TriggerMark'
 import { UserLabel } from '@components/UserAvatar'
-import { css } from '@emotion/css'
-import type { GrafanaTheme2 } from '@grafana/data'
-import { Badge, Button, ConfirmModal, Icon, Stack, Tooltip, useStyles2 } from '@grafana/ui'
-import { packColumnMeasures, packMeasureTitle, packRowKeys, packRowTitle } from '@helpers/pack-rows'
-import { runCaption } from '@helpers/run-caption'
-import { phasePct, stageText } from '@helpers/run-progress'
+import { Badge, Button, ConfirmModal, Stack } from '@grafana/ui'
+import { cardOf } from '@helpers/run-card'
 import { providerView } from '@helpers/run-provider'
-import { isTerminal, keepActionBlocker, runStageProgress } from '@helpers/run-status'
+import { isTerminal, keepActionBlocker } from '@helpers/run-status'
 import { parseTestAddress } from '@helpers/test-address'
 import { useCopy } from '@hooks/useCopy'
 import { useNow } from '@hooks/useNow'
-import { usePackRows } from '@hooks/usePackRows'
+import { useRunCards } from '@hooks/useRunCards'
 import { useStableCallback } from '@hooks/useStableCallback'
 import { useTenant } from '@hooks/useTenant'
 import { useTopic } from '@hooks/useTopic'
@@ -48,15 +41,6 @@ import {
 import { useNavigate } from '@tanstack/react-router'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-
-const getStyles = (theme: GrafanaTheme2) => ({
-  star: css({ color: theme.colors.warning.text }),
-  labels: css({
-    display: 'inline-flex',
-    verticalAlign: 'middle',
-    marginRight: theme.spacing(0.75),
-  }),
-})
 
 const FILTER_KEYS = [
   'q',
@@ -90,7 +74,6 @@ export function RunListPage({
   onSearchChange: (next: Partial<RunListSearch>) => void
 }) {
   const { t } = useTranslation()
-  const styles = useStyles2(getStyles)
   const { slug, can } = useTenant()
   const navigate = useNavigate()
   const qc = useQueryClient()
@@ -188,24 +171,9 @@ export function RunListPage({
 
   const rows = useMemo(() => list.data?.pages.flatMap((p) => p.data) ?? [], [list.data])
 
-  // A package run's cells are `pages.row` of its pinned test.
-  const packRows = usePackRows({ slug }, rows, auto.refetchInterval)
-  const packColumns = useMemo<DataTableColumn<Run>[]>(
-    () =>
-      packRowKeys(packRows).map((column) =>
-        col.custom<Run>({
-          id: `pack:${column}`,
-          header: packRowTitle(packRows, column),
-          minWidth: column === 'subject' ? 260 : column === 'result' ? 200 : 140,
-          sortOptions: packColumnMeasures(packRows, column).map((measure) => ({
-            key: `measure:${measure}`,
-            label: packMeasureTitle(packRows, measure),
-          })),
-          cell: (r) => <PackRunCell run={r} rows={packRows} column={column} slug={slug} />,
-        })
-      ),
-    [packRows, slug]
-  )
+  // Every package run is shown the same way: the card the platform builds
+  // from its test's declarations (facets, score, steps).
+  const cards = useRunCards(slug, rows, auto.refetchInterval)
   const facet = useStableCallback(
     (field: string) => facets.data?.data.find((f) => f.field === field)?.values ?? []
   )
@@ -390,11 +358,23 @@ export function RunListPage({
   )
   const columns = useMemo<DataTableColumn<Run>[]>(
     () => [
-      col.status<Run>({
-        id: 'status',
-        title: t('runs.columns.status'),
-        status: (r) => r.status,
-        sortKey: 'status',
+      col.custom<Run>({
+        id: 'run',
+        header: t('runs.columns.name'),
+        // The three cells grow together, 28 : 44 : 28, up to a readable
+        // width; past it the table stops growing, so no column drifts to the
+        // far edge of a wide screen.
+        width: '28%',
+        minWidth: 340,
+        maxWidth: 560,
+        hideable: false,
+        sortOptions: [
+          { key: 'name', label: t('runs.columns.name') },
+          { key: 'status', label: t('runs.columns.status') },
+          { key: 'started_at', label: t('runs.sort.started') },
+          { key: 'finished_at', label: t('runs.sort.finished') },
+          { key: 'duration', label: t('runs.sort.duration') },
+        ],
         filter: {
           kind: 'checklist',
           options: facet('status').map((v) => ({
@@ -405,84 +385,25 @@ export function RunListPage({
           value: search.status,
           onChange: (v) => onSearchChange({ status: v as RunListSearch['status'] }),
         },
+        cell: (r) => <RunCell run={r} card={cardOf(cards, r.id)} slug={slug} now={now} />,
       }),
-      col.identity<Run>({
-        id: 'name',
-        header: t('runs.columns.name'),
-        sortKey: 'name',
-        filter: {
-          kind: 'text',
-          value: search.name,
-          placeholder: t('runs.columns.name'),
-          onChange: (v) => onSearchChange({ name: v }),
-        },
-        render: (r) => {
-          const running = r.status === 'running' || r.status === 'cancelling'
-          const labels = Object.entries(r.labels ?? {}).map(([k, v]) => (v ? `${k}=${v}` : k))
-          return {
-            title: r.name,
-            link: { to: '/t/$slug/runs/$id', params: { slug, id: r.id } },
-            lead: r.trigger !== 'manual' ? <TriggerMark trigger={r.trigger} /> : undefined,
-            subtitle: (
-              <>
-                {labels.length > 0 && (
-                  <span className={styles.labels}>
-                    <TagsCell items={labels} max={2} />
-                  </span>
-                )}
-                {running && r.stand_op
-                  ? // A stand operation has no workload to measure progress by: its
-                    // phase says how far it got.
-                    `${runCaption(r, t)} · ${t(`common.phase.${r.phase}`)}`
-                  : running
-                    ? (stageText(r, t, now) ??
-                      [
-                        t(`common.phase.${r.phase}`),
-                        t('runs.progress', { pct: Math.round(phasePct(r)) }),
-                      ]
-                        .filter(Boolean)
-                        .join(' · '))
-                    : runCaption(r, t)}
-              </>
-            ),
-            progress: running && !r.stand_op ? runStageProgress(r, t) : undefined,
-            badges: (
-              <>
-                {r.is_favorite && (
-                  <Tooltip content={t('runs.list.favorite')}>
-                    <Icon name="favorite" className={styles.star} />
-                  </Tooltip>
-                )}
-                {!!r.summary?.pack_alert_count && (
-                  <Badge
-                    color="orange"
-                    icon="exclamation-triangle"
-                    text={t('runs.pack.alertCount', { count: r.summary.pack_alert_count })}
-                  />
-                )}
-                {r.stand_kept && <Badge text="keep" color="purple" icon="lock" />}
-              </>
-            ),
-          }
-        },
-      }),
-      ...packColumns,
       col.custom<Run>({
-        id: 'time',
-        header: t('runs.columns.time'),
-        width: 180,
-        sortOptions: [
-          { key: 'started_at', label: t('runs.sort.started') },
-          { key: 'finished_at', label: t('runs.sort.finished') },
-          { key: 'duration', label: t('runs.sort.duration') },
-        ],
-        filter: {
-          kind: 'date',
-          from: search.startedFrom,
-          to: search.startedTo,
-          onChange: (from, to) => onSearchChange({ startedFrom: from, startedTo: to }),
-        },
-        cell: (r) => <RunTimeCell run={r} />,
+        id: 'setup',
+        header: t('runs.columns.setup'),
+        width: '44%',
+        minWidth: 400,
+        maxWidth: 820,
+        hideable: false,
+        cell: (r) => <SetupCell run={r} card={cardOf(cards, r.id)} slug={slug} />,
+      }),
+      col.custom<Run>({
+        id: 'results',
+        header: t('runs.columns.metrics'),
+        width: '28%',
+        minWidth: 300,
+        maxWidth: 520,
+        hideable: false,
+        cell: (r) => <ResultsCell run={r} card={cardOf(cards, r.id)} slug={slug} />,
       }),
       col.stack<Run>({
         id: 'provider',
@@ -525,7 +446,7 @@ export function RunListPage({
       }),
       col.actions<Run>({ title: (r) => r.name, actions: rowActions }),
     ],
-    [t, slug, styles, search, onSearchChange, now, packColumns, rowActions, facet]
+    [t, slug, search, onSearchChange, now, cards, rowActions, facet]
   )
   const prefs = useTablePrefs('runs', columns)
 
@@ -681,6 +602,7 @@ export function RunListPage({
         fill
         columns={prefs.visible}
         density={prefs.density}
+        rowAlign="top"
         data={rows}
         getRowId={(r) => r.id}
         loading={list.isPending}

@@ -24,13 +24,13 @@ noop = struct(inputs = [], scripts = scripts, driver = "noop", stand = stand, cl
 # what the load wrote are skipped, as the old compiler did.
 
 # -- Inputs beyond the shared schedule --
-warehouses  = input.int("warehouses", min = 1, max = 100000, default = 1)    # TPC-C
-branches    = input.int("scale_factor", min = 1, max = 100000, default = 1)   # TPC-B
-tpch_scale  = input.float("scale_factor", min = 0.001, max = 10000, default = 1.0)   # TPC-H, TPC-DS
-rows        = input.int("rows", min = 1, default = 250000)                    # baseline
+warehouses  = input.int("warehouses", min = 1, max = 100000, default = 1, facet = "scale")    # TPC-C
+branches    = input.int("scale_factor", min = 1, max = 100000, default = 1, facet = "scale")   # TPC-B
+tpch_scale  = input.float("scale_factor", min = 0.001, max = 10000, default = 1.0, facet = "scale")   # TPC-H, TPC-DS
+rows        = input.int("rows", min = 1, default = 250000, facet = "scale")                    # baseline
 b_workers   = input.int("load_workers", min = 1, default = 20)                # baseline
 sql_body    = input.text("sql_body", default = "SELECT 1")
-accounts    = input.int("accounts", min = 2, max = 100000000, default = 100)   # banking
+accounts    = input.int("accounts", min = 2, max = 100000000, default = 100, facet = "scale")   # banking
 
 def params(script, extra):
     return lambda i: validation_steps(script) | extra(i)

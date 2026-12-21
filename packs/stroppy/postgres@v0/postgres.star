@@ -60,13 +60,13 @@ scripts = ["tpcc/tx", "tpcc/procs", "tpcb/tx", "tpcb/procs", "tpch/tx", "tpcds",
            "simple", "execute_sql", "baseline", "banking"]
 
 # -- Inputs: the topology, as the launch form names them --
-version = input.choice("version", versions, default = "17")
-replicas = input.int("replicas", min = 0, max = 8, default = 0)
+version = input.choice("version", versions, default = "17", facet = "system")
+replicas = input.int("replicas", min = 0, max = 8, default = 0, facet = "system")
 sync_replicas = input.int("sync_replicas", min = 0, max = 8, default = 0)
-ha = input.choice("ha", ["none", "patroni"], default = "none")
+ha = input.choice("ha", ["none", "patroni"], default = "none", facet = "system")
 etcd_nodes = input.choice("etcd_nodes", ["1", "3"], default = "3")
-haproxy = input.int("haproxy", min = 0, max = 2, default = 0)
-pgbouncer = input.bool("pgbouncer", default = False)
+haproxy = input.int("haproxy", min = 0, max = 2, default = 0, facet = "system")
+pgbouncer = input.bool("pgbouncer", default = False, facet = "system")
 locale = input.string("locale", default = "C.UTF-8")
 init_sql = input.string("init_sql", default = "")
 tuning = input.choice("tuning", ["auto", "stock"], default = "auto")

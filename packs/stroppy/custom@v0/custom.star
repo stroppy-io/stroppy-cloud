@@ -43,13 +43,13 @@ def mysqld_exporter_cmd(address, user):
             "--web.listen-address=:%d" % mysqld_exporter_port] + ["--collect." + c for c in mysqld_collectors]
 
 # -- Inputs: the old form's names --
-image        = input.string("image", min_len = 1, max_len = 512, default = "postgres:17")
+image        = input.string("image", min_len = 1, max_len = 512, default = "postgres:17", facet = "system")
 port         = input.int("port", min = 1, max = 65535, default = 5432)
 user         = input.string("user", default = "stroppy")
 password     = input.string("password", secret = True, default = "stroppy")
 database     = input.string("database", default = "stroppy")
 url_override = input.string("url", default = "")
-nodes        = input.int("nodes", min = 1, max = 8, default = 1)
+nodes        = input.int("nodes", min = 1, max = 8, default = 1, facet = "system")
 env_text     = input.text("env", default = '{"POSTGRES_USER": "stroppy", "POSTGRES_PASSWORD": "stroppy", "POSTGRES_DB": "stroppy"}')
 cmd_text     = input.text("cmd", default = "[]")
 data_dir     = input.string("data_dir", max_len = 256, pattern = "^(/[A-Za-z0-9._-]+)*$", default = "/var/lib/postgresql/data")   # empty: no data disk
@@ -106,7 +106,7 @@ def url(st, i):
     return "postgresql://%s@%s:%d/%s?sslmode=disable" % (login(i), host, i.port, i.database)
 
 def engine(proto):
-    protocol = input.choice("protocol", [proto], default = proto)
+    protocol = input.choice("protocol", [proto], default = proto, facet = "system")
     return struct(inputs = [protocol, image, port, user, password, database, url_override, nodes,
                             env_text, cmd_text, data_dir, healthcheck, metrics_port, metrics_path],
                   scripts = scripts[proto], driver = drivers[proto], stand = stand, client = client, url = url,

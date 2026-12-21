@@ -8,6 +8,7 @@ package decl
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -50,24 +51,26 @@ const (
 
 // Errors of the declaring builtins.
 var (
-	errRefuseParams   = errors.New("refuse: params: want dict")
-	errRefuseOutside  = errors.New("refuse: called outside can_start")
-	errPackDepsDict   = errors.New("pack: deps: want dict")
-	errVersionShape   = errors.New("is not X.Y.Z or X.Y.Z-rc.N")
-	errPackNameShape  = errors.New("want owner/name")
-	errPackNoExports  = errors.New("pack: exports: at least one file")
-	errPackExportStar = errors.New("want a .star path inside the package")
-	errMeasureSeries  = errors.New("result needs a series")
-	errAlertBounds    = errors.New("exactly one of above or below")
-	errAtPath         = errors.New("at: one path")
-	errAtWantStr      = errors.New("at: path: want str")
-	errWantNumber     = errors.New("want a number")
-	errFmtParamsDict  = errors.New("fmt: params: want dict")
-	errReferenceKind  = errors.New("want an input, measure, source or label")
-	errTabsList       = errors.New("tabs: want a list of (key, widget)")
-	errTabsPair       = errors.New("tabs: each tab is (key, widget)")
-	errTabsWidget     = errors.New("tabs: want a widget")
-	errKVFieldsDict   = errors.New("kv: fields: want dict")
+	errRefuseParams     = errors.New("refuse: params: want dict")
+	errRefuseOutside    = errors.New("refuse: called outside can_start")
+	errPackDepsDict     = errors.New("pack: deps: want dict")
+	errVersionShape     = errors.New("is not X.Y.Z or X.Y.Z-rc.N")
+	errPackNameShape    = errors.New("want owner/name")
+	errPackNoExports    = errors.New("pack: exports: at least one file")
+	errPackExportStar   = errors.New("want a .star path inside the package")
+	errMeasureSeries    = errors.New("result needs a series")
+	errAlertBounds      = errors.New("exactly one of above or below")
+	errAtPath           = errors.New("at: one path")
+	errAtWantStr        = errors.New("at: path: want str")
+	errWantNumber       = errors.New("want a number")
+	errWantMeasure      = errors.New("want a measure")
+	errScoreNotMeasured = errors.New("the score is not among the test's measures")
+	errFmtParamsDict    = errors.New("fmt: params: want dict")
+	errReferenceKind    = errors.New("want an input, measure, source or label")
+	errTabsList         = errors.New("tabs: want a list of (key, widget)")
+	errTabsPair         = errors.New("tabs: each tab is (key, widget)")
+	errTabsWidget       = errors.New("tabs: want a widget")
+	errKVFieldsDict     = errors.New("kv: fields: want dict")
 )
 
 // body is the signature every builtin body shares.
@@ -745,6 +748,10 @@ func testBuiltin(thread *starlark.Thread, args map[string]starlark.Value) (starl
 		return nil, err
 	}
 
+	if err := setScore(test, args["score"]); err != nil {
+		return nil, err
+	}
+
 	if !builtins.IsNone(args["pages"]) {
 		pagesObj, _ := builtins.AsObject(args["pages"], abi.TPages)
 
@@ -760,10 +767,35 @@ func testBuiltin(thread *starlark.Thread, args map[string]starlark.Value) (starl
 		argKey: starlark.String(test.Key), "inputs": args["inputs"], "steps": args["steps"], "measures": args["measures"],
 		"failures": args["failures"], "refusals": args["refusals"], argFiles: args[argFiles], "alerts": args["alerts"],
 		"ranks": args["ranks"], "metrics": args["metrics"], "can_start": args["can_start"],
-		"run": test.Run, "stand": test.Stand,
+		"run": test.Run, "stand": test.Stand, "score": args["score"],
 	}
 
 	return builtins.NewObject(abi.TTest, test.Key, args, attrs, test, test.Pos), nil
+}
+
+// setScore names the test's score: one of its own measures, or none.
+func setScore(test *abi.Test, value starlark.Value) error {
+	if builtins.IsNone(value) {
+		return nil
+	}
+
+	declared, ok := builtins.AsObject(value, abi.TMeasure)
+	if !ok {
+		return fmt.Errorf("score: got %s: %w", value.Type(), errWantMeasure)
+	}
+
+	score, err := builtins.PayloadAs[*abi.Measure](declared)
+	if err != nil {
+		return err
+	}
+
+	if !slices.Contains(test.Measures, score) {
+		return fmt.Errorf("score %q: %w", score.Key, errScoreNotMeasured)
+	}
+
+	test.Score = score
+
+	return nil
 }
 
 // list reads a list of objects of one type into their payloads.

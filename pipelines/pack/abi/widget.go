@@ -49,23 +49,25 @@ type Widget struct {
 // TestManifest is the plain projection of a test: what the registry stores
 // as the version's manifest and what the UI, LSP and interpreter read.
 type TestManifest struct {
-	Key         string             `json:"key"`
-	Module      string             `json:"module"`
-	Pack        *Manifest          `json:"pack"`
-	Schema      json.RawMessage    `json:"schema,omitempty"`
-	Inputs      []InputM           `json:"inputs"`
-	Steps       []StepM            `json:"steps"`
-	Measures    []MeasureM         `json:"measures"`
-	Alerts      []AlertM           `json:"alerts"`
-	Files       []FileM            `json:"files"`
-	Failures    []KeyedM           `json:"failures"`
-	Refusals    []RefusalM         `json:"refusals"`
-	Ranks       []RankM            `json:"ranks"`
-	Metrics     []PickM            `json:"metrics"`
-	Rules       []Rule             `json:"rules"`
-	Pages       map[string]*Widget `json:"pages"`
-	HasRun      bool               `json:"has_run"`
-	HasRefusals bool               `json:"-"`
+	Key      string             `json:"key"`
+	Module   string             `json:"module"`
+	Pack     *Manifest          `json:"pack"`
+	Schema   json.RawMessage    `json:"schema,omitempty"`
+	Inputs   []InputM           `json:"inputs"`
+	Steps    []StepM            `json:"steps"`
+	Measures []MeasureM         `json:"measures"`
+	Alerts   []AlertM           `json:"alerts"`
+	Files    []FileM            `json:"files"`
+	Failures []KeyedM           `json:"failures"`
+	Refusals []RefusalM         `json:"refusals"`
+	Ranks    []RankM            `json:"ranks"`
+	Metrics  []PickM            `json:"metrics"`
+	Rules    []Rule             `json:"rules"`
+	Pages    map[string]*Widget `json:"pages"`
+	// Score is the key of the measure that is the test's score.
+	Score       string `json:"score,omitempty"`
+	HasRun      bool   `json:"has_run"`
+	HasRefusals bool   `json:"-"`
 }
 
 // PickM is a metric the Metrics tab of a run opens with.
@@ -88,6 +90,8 @@ type InputM struct {
 	// its own words are read from that package's locale.
 	Owner string   `json:"owner,omitempty"`
 	Paths []string `json:"paths,omitempty"`
+	// Facet is what the input is in the run list; "" is not shown there.
+	Facet string `json:"facet,omitempty"`
 }
 
 // StepM is a step of the manifest.

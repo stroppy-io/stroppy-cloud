@@ -38,7 +38,7 @@ func TestTextsOverTheClosure(t *testing.T) {
 	registry := fixtureRegistry{Release: own, pinned: map[string]packages.Release{
 		"acme/lib@0.1.0": lib, "stroppy/std@0.3.0": std,
 	}}
-	s, err := New(fixtureRuns{}, registry, blobs, NoSources{}, nil)
+	s, err := New(fixtureRuns{}, registry, blobs, NoSources{}, NoHistory{}, nil)
 	require.NoError(t, err)
 
 	want := map[string]string{
@@ -76,7 +76,7 @@ func TestTextsOfAnInputsOwner(t *testing.T) {
 	registry := fixtureRegistry{Release: own, pinned: map[string]packages.Release{
 		"acme/lib@0.1.0": lib, "stroppy/std@0.3.0": std,
 	}}
-	s, err := New(fixtureRuns{}, registry, blobs, NoSources{}, nil)
+	s, err := New(fixtureRuns{}, registry, blobs, NoSources{}, NoHistory{}, nil)
 	require.NoError(t, err)
 
 	texts, err := s.texts(t.Context(), &own, "en")

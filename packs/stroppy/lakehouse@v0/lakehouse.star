@@ -128,8 +128,8 @@ _lk_env = {
 # What the run table calls each choice.
 NAMES = {"lakekeeper": "Lakekeeper", "trino": "Trino 484"}
 
-catalog = input.choice("catalog", ["lakekeeper"], default = "lakekeeper")
-engine = input.choice("engine", ["trino"], default = "trino")
+catalog = input.choice("catalog", ["lakekeeper"], default = "lakekeeper", facet = "system")
+engine = input.choice("engine", ["trino"], default = "trino", facet = "system")
 
 def engine_role():
     """Three 16-vCPU nodes with the most memory per vCPU the ladder has."""

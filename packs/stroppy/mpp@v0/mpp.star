@@ -12,8 +12,8 @@ _port_base = 6000
 _pg_port = 5432
 _exporter_port = 9187
 
-segment_hosts = input.int("segment_hosts", min = 1, max = 32, default = 4)
-segments_per_host = input.int("segments_per_host", min = 0, max = 64, default = 0)
+segment_hosts = input.int("segment_hosts", min = 1, max = 32, default = 4, facet = "system")
+segments_per_host = input.int("segments_per_host", min = 0, max = 64, default = 0, facet = "system")
 optimizer = input.choice("optimizer", ["orca", "postgres"], default = "orca")
 tuning = input.choice("tuning", ["auto", "stock"], default = "auto")
 
@@ -206,7 +206,7 @@ def _stand(i, workload, release):
 # mpp_engine is the engine of one kind of the family; `name` is what the run
 # table calls it.
 def mpp_engine(name, releases, default):
-    version = input.choice("version", list(releases), default = default)
+    version = input.choice("version", list(releases), default = default, facet = "system")
     return struct(
         metrics = pg_metrics,
         inputs = [version, segment_hosts, segments_per_host, optimizer, tuning],

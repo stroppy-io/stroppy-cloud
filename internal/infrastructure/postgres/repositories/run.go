@@ -492,3 +492,23 @@ func runOf(row db.RunByIDRow) run.Run {
 	}
 	return x
 }
+
+// ScoredBefore is the tenant's completed runs of a test line, created before
+// a moment, that recorded the measure, newest first.
+func (r *RunRepo) ScoredBefore(ctx context.Context, tenantID uuid.UUID, line, measure string, before time.Time,
+	limit int,
+) ([]run.Run, error) {
+	rows, err := r.q.ScoredRunsOfTestLine(ctx, db.ScoredRunsOfTestLineParams{
+		TenantID: tenantID, Line: line, Measure: measure, CreatedBefore: before, Lim: int64(limit),
+	})
+	if err != nil {
+		return nil, infraf("run: scored before: %v", err)
+	}
+
+	out := make([]run.Run, 0, len(rows))
+	for i := range rows {
+		out = append(out, runOf(db.RunByIDRow(rows[i])))
+	}
+
+	return out, nil
+}

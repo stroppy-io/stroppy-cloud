@@ -12,7 +12,7 @@ load("stroppy/std@v0/workload.star", "benchmark", "tps")
 load("stroppy/ydb@v0/ydb.star", "ydb")
 
 # -- Inputs: the old form's names --
-branches = input.int("branches", min = 1, max = 100000, default = 1)   # the scale factor
+branches = input.int("branches", min = 1, max = 100000, default = 1, facet = "scale")   # the scale factor
 
 # A branch is 100k accounts: the old planning budget, 0.015 GB each.
 def data(i):

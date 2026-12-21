@@ -17,7 +17,7 @@ STROPPY = stroppy.release("6.6.0")                 # image and argument schema o
 # -- Inputs: the launch form; in code i.<key>. The engine brings its own
 # (version, replicas, HA, pooling, tuning, machines), the shared benchmark
 # the runs and the client. --
-warehouses = input.int("warehouses", min = 1, max = 100000, default = 1)
+warehouses = input.int("warehouses", min = 1, max = 100000, default = 1, facet = "scale")
 
 # The old planning budget: 0.1 GB a warehouse.
 def data(i):
@@ -37,7 +37,8 @@ db_cpu     = measure("db_cpu", unit = "percent", better = "lower",
 repl_lag   = measure("repl_lag", unit = "s", better = "lower",
                      series = metric("max(pg_replication_lag_seconds)"),
                      result = p95(over = step_measure))
-tpmc       = measure("tpmc", unit = "tpmC", better = "higher")         # no series: only stroppy's report has it
+# The value is stroppy's report's only; the series is the live New-Order rate per minute it stands on.
+tpmc       = measure("tpmc", unit = "tpmC", better = "higher", series = metric('sum(rate(stroppy_tx_commits_total{tx_name="new_order"}[1m])) * 60'))
 score = struct(kind = "tpcc.compliance", field = "tpm_c", measure = tpmc)
 
 # -- A check of a series during the run: a mark on the timeline, not a failure --

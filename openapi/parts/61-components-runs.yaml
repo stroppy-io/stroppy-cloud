@@ -95,6 +95,7 @@ components:
               select: { type: object, additionalProperties: { type: string } }
               reuse: { type: boolean }
         external_resources: { type: array, items: { type: string }, description: Resource keys only; no endpoints or secrets. }
+        preset_id: { type: string, format: uuid, description: The preset the run was launched from. }
     PackRunReceipt:
       type: object
       required: [id, closure_sha256]

@@ -22,10 +22,10 @@ _certs = "/certs"
 _proxy_config = "/usr/local/etc/haproxy/haproxy.cfg"
 
 _inputs = [
-    input.choice("version", _images.keys(), default = "26.2"),
+    input.choice("version", _images.keys(), default = "26.2", facet = "system"),
     input.choice("tuning", ["auto", "stock"], default = "auto"),
-    input.choice("fault_tolerance", ["none", "block-4-2", "mirror-3-dc"], default = "none"),
-    input.int("storage_nodes", min = 1, max = 64, default = 1),
+    input.choice("fault_tolerance", ["none", "block-4-2", "mirror-3-dc"], default = "none", facet = "system"),
+    input.int("storage_nodes", min = 1, max = 64, default = 1, facet = "system"),
     input.int("database_nodes", min = 1, max = 64, default = 1),
     input.int("pdisks_per_node", min = 1, max = 8, default = 1),
     input.choice("disk_type", _media.keys(), default = "SSD"),
@@ -37,7 +37,7 @@ _inputs = [
     input.bool("grpcs", default = False),
     # HAProxy in front of the database nodes: every node announces a proxy in
     # discovery, so the SDK's traffic goes through it.
-    input.int("haproxy", min = 0, max = 2, default = 0),
+    input.int("haproxy", min = 0, max = 2, default = 0, facet = "system"),
 ]
 
 

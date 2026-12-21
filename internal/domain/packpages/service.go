@@ -54,13 +54,16 @@ type Service struct {
 	registry Registry
 	blobs    Blobs
 	sources  Sources
+	history  History
 	clock    func() time.Time
 	cel      *cel.Env
 	words    *wordCache
 }
 
 // New creates the read service with its explicit data dependencies.
-func New(runs Runs, registry Registry, blobs Blobs, sources Sources, clock func() time.Time) (*Service, error) {
+func New(runs Runs, registry Registry, blobs Blobs, sources Sources, history History, clock func() time.Time) (
+	*Service, error,
+) {
 	env, err := cel.NewEnv(
 		cel.Variable("inputs", cel.MapType(cel.StringType, cel.DynType)),
 		cel.Variable("run", cel.MapType(cel.StringType, cel.DynType)),
@@ -70,7 +73,7 @@ func New(runs Runs, registry Registry, blobs Blobs, sources Sources, clock func(
 	}
 
 	return &Service{
-		runs: runs, registry: registry, blobs: blobs, sources: sources, clock: clock, cel: env,
+		runs: runs, registry: registry, blobs: blobs, sources: sources, history: history, clock: clock, cel: env,
 		words: newWordCache(),
 	}, nil
 }

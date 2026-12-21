@@ -21,7 +21,8 @@
     "status": "Статус",
     "trigger": "Триггер",
     "metrics": "Показатели",
-    "time": "Время"
+    "time": "Время",
+    "setup": "Конфигурация"
   },
   "filters": {
     "status": "Статус",
@@ -792,5 +793,66 @@
       "refused": "Платформа отказала в запуске"
     },
     "failedStep": "шаг {{step}}"
+  },
+  "card": {
+    "started": "Начат",
+    "queued": "В очереди с",
+    "duration": "Длительность",
+    "soFar": "{{time}}, идёт",
+    "launchedBy": "Запустил",
+    "preset": "пресет",
+    "waiting": "Ждёт",
+    "failed": "Сбой",
+    "test": "Тест",
+    "noTest": "Тест не записан",
+    "facet": {
+      "system": "Система",
+      "scale": "Масштаб",
+      "workload": "Нагрузка"
+    },
+    "stand": "Стенд",
+    "machines_one": "{{count}} машина",
+    "machines_few": "{{count}} машины",
+    "machines_many": "{{count}} машин",
+    "machines_other": "{{count}} машины",
+    "cpuRam": "{{vcpu}} vCPU · {{ram}} ГБ",
+    "moreRoles_one": "ещё {{count}} роль",
+    "moreRoles_few": "ещё {{count}} роли",
+    "moreRoles_many": "ещё {{count}} ролей",
+    "moreRoles_other": "ещё {{count}} роли",
+    "yes": "да",
+    "no": "нет",
+    "score": "Итог",
+    "trend": "Динамика",
+    "alerts": "Предупреждения",
+    "data": "Данные",
+    "noScoreDeclared": "Тест не называет итог",
+    "whenEnds": "{{unit}} будет, когда прогон закончится",
+    "loadNotStarted": "Результатов пока нет: нагрузка не началась",
+    "noScore": "Итога нет: прогон закончился без него",
+    "queuedNoResults": "Результатов пока нет: прогон ждёт в очереди",
+    "cancelledNoResults": "Результатов нет: прогон отменён до старта",
+    "vsPrevious": "{{sign}} {{pct}} % к прошлому",
+    "samePrevious": "≈ как в прошлый раз",
+    "previousTitle": "Сравнение с прошлым прогоном этого теста на той же системе и масштабе",
+    "noAlerts": "Предупреждений нет",
+    "alertsFired_one": "сработало {{count}} предупреждение",
+    "alertsFired_few": "сработало {{count}} предупреждения",
+    "alertsFired_many": "сработало {{count}} предупреждений",
+    "alertsFired_other": "сработало {{count}} предупреждения",
+    "measures_one": "{{count}} величина",
+    "measures_few": "{{count}} величины",
+    "measures_many": "{{count}} величин",
+    "measures_other": "{{count}} величины",
+    "partial": "{{measures}}, неполные",
+    "noMeasures": "Величин пока нет",
+    "now": "сейчас {{value}}",
+    "stage": {
+      "provisioning": "Машины",
+      "deploying": "Деплой",
+      "workload": "Тест",
+      "collecting": "Отчёт",
+      "teardown": "Снос"
+    }
   }
 }

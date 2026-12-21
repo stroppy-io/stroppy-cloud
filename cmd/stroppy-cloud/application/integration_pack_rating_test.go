@@ -23,13 +23,13 @@ func ratingFiles(t *testing.T, module string) map[string][]byte {
 	for _, pair := range [][2]string{
 		{
 			`warehouses = input.int("warehouses", min = 1, default = 10)`,
-			`warehouses = input.int("warehouses", min = 1, default = 10)` + "\n" + `boom = input.bool("boom", default = False)`,
+			`warehouses = input.int("warehouses", min = 1, default = 10, facet = "scale")` + "\n" + `boom = input.bool("boom", default = False)`,
 		},
 		{"def stand(i, env):", "broken = failure(\"broken\")\ndef stand(i, env):"},
 		{"    ctx.sleep(seconds(0), step = s_run)", "    ctx.sleep(seconds(0), step = s_run)\n    ctx.record({tps: i.warehouses * 10})\n    if i.boom:\n        ctx.fail(broken)"},
 		{
 			"x = test(\"x\", inputs = [warehouses], stand = stand, steps = [s_run], measures = [tps], run = run)",
-			"x = test(\"x\", inputs = [warehouses, boom], stand = stand, steps = [s_run], measures = [tps], failures = [broken], run = run,\n" +
+			"x = test(\"x\", inputs = [warehouses, boom], stand = stand, steps = [s_run], measures = [tps], failures = [broken], run = run, score = tps,\n" +
 				"    ranks = [rank(\"tps_best\", tps, aggregate = \"best\", compare_by = [warehouses], partition = [hw_class()])])",
 		},
 	} {
@@ -190,6 +190,38 @@ func TestIntegrationPackRating(t *testing.T) {
 		require.Equal(t, map[string]string{"warehouses": "7"}, other.Compare)
 		require.InDelta(t, 70, other.Value, 0)
 		require.Equal(t, wide, other.RunID)
+	})
+
+	// The run list's cards: the test's score and facets, and the previous
+	// comparable run read through the real query (same line, same scale).
+	t.Run("run cards compare a run with the previous one at its scale", func(t *testing.T) {
+		var cards struct {
+			Tests map[string]struct {
+				Facets []struct{ Input, Facet string }         `json:"facets"`
+				Score  *struct{ Measure, Unit, Better string } `json:"score"`
+			} `json:"tests"`
+			Runs map[string]struct {
+				Test     string `json:"test"`
+				Previous *struct {
+					RunID string  `json:"run_id"`
+					Value float64 `json:"value"`
+				} `json:"previous"`
+				Unavailable bool `json:"unavailable"`
+			} `json:"runs"`
+		}
+		missing := uuid.NewString()
+		e.want(e.req(http.MethodPost, base+"/runs:cards", map[string]any{"runs": []string{first, second, wide, missing}}, tok), http.StatusOK, &cards)
+		test := cards.Tests[cards.Runs[first].Test]
+		require.NotNil(t, test.Score)
+		require.Equal(t, "tps", test.Score.Measure)
+		require.Equal(t, "higher", test.Score.Better)
+		require.Contains(t, test.Facets, struct{ Input, Facet string }{"warehouses", "scale"})
+		require.Nil(t, cards.Runs[first].Previous, "the first run has nothing before it")
+		require.NotNil(t, cards.Runs[second].Previous)
+		require.Equal(t, first, cards.Runs[second].Previous.RunID)
+		require.InDelta(t, 20, cards.Runs[second].Previous.Value, 0)
+		require.Nil(t, cards.Runs[wide].Previous, "no earlier run at 7 warehouses")
+		require.True(t, cards.Runs[missing].Unavailable)
 	})
 
 	t.Run("filters narrow the rating and refusals name the input", func(t *testing.T) {

@@ -1428,6 +1428,17 @@ func (UnimplementedHandler) RenderComparisonPages(ctx context.Context, req *Pack
 	return r, ht.ErrNotImplemented
 }
 
+// RenderRunCards implements renderRunCards operation.
+//
+// Every package run is shown the same way: the test's inputs by facet, its score and its steps.
+// Every requested id is in the answer; a run that is no package run of this caller, or whose card
+// could not be read, is marked unavailable and leaves the rest of the set intact.
+//
+// POST /api/v1/t/{slug}/runs:cards
+func (UnimplementedHandler) RenderRunCards(ctx context.Context, req *PackCardsRequest, params RenderRunCardsParams) (r *PackRunCards, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // RenderRunPage implements renderRunPage operation.
 //
 // Render a pinned pack page and evaluate its visible sources in one batch.

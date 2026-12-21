@@ -25,9 +25,9 @@ _certs = "/certs"
 _locality = "^[a-z][a-z0-9_-]*=[A-Za-z0-9_.-]+(,[a-z][a-z0-9_-]*=[A-Za-z0-9_.-]+)*$"
 
 _inputs = [
-    input.choice("version", _images.keys(), default = "25.4"),
-    input.int("nodes", min = 1, max = 15, default = 3),
-    input.int("haproxy", min = 0, max = 2, default = 0),
+    input.choice("version", _images.keys(), default = "25.4", facet = "system"),
+    input.int("nodes", min = 1, max = 15, default = 3, facet = "system"),
+    input.int("haproxy", min = 0, max = 2, default = 0, facet = "system"),
     input.string("init_sql", max_len = 65536, default = ""),
     input.choice("tuning", ["auto", "stock"], default = "auto"),
     # TLS between the nodes and for every client, and certificate

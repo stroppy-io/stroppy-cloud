@@ -94,7 +94,17 @@ type Input struct {
 	// (owner/name@version): the input's words are that package's, whatever
 	// test of whichever package the input is part of.
 	Owner string
+	// Facet is what the input is in the run list (FacetSystem, FacetScale,
+	// FacetWorkload); "" is a setting the list does not show.
+	Facet string
 }
+
+// Facets of an input: what it is in the run list.
+const (
+	FacetSystem   = "system"
+	FacetScale    = "scale"
+	FacetWorkload = "workload"
+)
 
 // Paths are the input's text paths: its key, then every nested field
 // (object fields, a list item's or a map value's fields, oneof variants and
@@ -401,7 +411,9 @@ type Test struct {
 	Ranks    []*Rank
 	Rules    []*Rule
 	Pages    Pages
-	Pos      Position
+	// Score is the measure that is the test's score; nil when it has none.
+	Score *Measure
+	Pos   Position
 }
 
 // Address is the test's address: owner/name@version/key.

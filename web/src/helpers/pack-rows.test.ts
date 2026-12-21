@@ -3,8 +3,6 @@ import { describe, expect, it } from 'vitest'
 import {
   noPackRows,
   packCell,
-  packColumnMeasures,
-  packMeasureTitle,
   packRowBatches,
   packRowCells,
   packRowColumns,
@@ -176,20 +174,6 @@ describe('pack rows of the run table', () => {
     const rows = packRowsOf({ pages: { 'a/x@v0/1/x': { texts: {}, widget } }, runs: {} })
     expect(packCell(rows.pages.get('a/x@v0/1/x'), 'result')).toEqual(want)
     expect(packCell(rows.pages.get('a/x@v0/1/x'), 'subject')).toBeUndefined()
-  })
-
-  it('lists the measures a column shows, for the sort menu', () => {
-    const rows = packRowsOf({
-      pages: {
-        'a/x@v0/1/x': page(cell('result', stat('tps'), cell('nested', stat('qps')))),
-        'a/y@v0/1/y': page(cell('result', stat('qps'), stat())),
-      },
-      runs: {},
-    })
-    expect(packColumnMeasures(rows, 'result')).toEqual(['tps', 'qps'])
-    expect(packColumnMeasures(rows, 'subject')).toEqual([])
-    expect(packMeasureTitle(rows, 'tps')).toBe('Rate')
-    expect(packMeasureTitle(rows, 'qps')).toBe('qps')
   })
 })
 

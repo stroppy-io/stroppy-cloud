@@ -47,8 +47,11 @@ export interface ColumnBase {
   // Composite column: several sort keys offered in a menu instead of one `sortKey`.
   sortOptions?: SortOption[]
   filter?: ColumnFilter
-  width?: number
+  // A share of the table (`"32%"`) grows with it; `minWidth` still bounds it.
+  width?: number | `${number}%`
   minWidth?: number
+  // Ceiling of a share: past it the table stops growing (DataTableColumn.maxWidth).
+  maxWidth?: number
   hideable?: boolean
   defaultHidden?: boolean
 }
@@ -78,6 +81,7 @@ function base<T extends RowData>(b: ColumnBase): Partial<DataTableColumn<T>> {
     filter: b.filter,
     width: b.width,
     minWidth: b.minWidth,
+    maxWidth: b.maxWidth,
     hideable: b.hideable,
     defaultHidden: b.defaultHidden,
   }

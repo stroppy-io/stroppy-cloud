@@ -26,10 +26,10 @@ load(
 )
 
 versions = ["11.4", "11.8", "10.11"]
-version = input.choice("version", versions, default = "11.4")
-replication = input.choice("replication", ["async", "semi_sync", "galera"], default = "async")
-galera_nodes = input.int("galera_nodes", min = 3, max = 7, default = 3)
-maxscale = input.bool("maxscale", default = False)
+version = input.choice("version", versions, default = "11.4", facet = "system")
+replication = input.choice("replication", ["async", "semi_sync", "galera"], default = "async", facet = "system")
+galera_nodes = input.int("galera_nodes", min = 3, max = 7, default = 3, facet = "system")
+maxscale = input.bool("maxscale", default = False, facet = "system")
 inputs = [version, replicas, replication, galera_nodes, buffer_pool, buffer_pool_mb, proxysql, maxscale, init_sql, tuning]
 
 maxscale_port = 4006

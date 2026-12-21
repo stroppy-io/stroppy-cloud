@@ -76,6 +76,30 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/PackRenderedSet' }
         default: { $ref: '#/components/responses/Problem' }
+  /api/v1/t/{slug}/runs:cards:
+    post:
+      operationId: renderRunCards
+      tags: [Runs]
+      parameters:
+        - $ref: '#/components/parameters/slug'
+      summary: The run list's cards of many runs — the card once per pinned test, the score's series per run.
+      description: >-
+        Every package run is shown the same way: the test's inputs by facet,
+        its score and its steps. Every requested id is in the answer; a run
+        that is no package run of this caller, or whose card could not be
+        read, is marked unavailable and leaves the rest of the set intact.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PackCardsRequest' }
+      responses:
+        '200':
+          description: The cards by test address, the runs by id.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PackRunCards' }
+        default: { $ref: '#/components/responses/Problem' }
   /api/v1/t/{slug}/compare:render:
     post:
       operationId: renderComparisonPages
@@ -112,6 +136,73 @@ components:
           maxItems: 100
           items: { type: string, format: uuid }
         locale: { type: string, enum: [en, ru], default: en }
+    PackCardsRequest:
+      type: object
+      additionalProperties: false
+      required: [runs]
+      properties:
+        runs:
+          description: The ids of the runs of this tenant, a page of the list at most.
+          type: array
+          minItems: 1
+          maxItems: 100
+          items: { type: string, format: uuid }
+        locale: { type: string, enum: [en, ru], default: en }
+    PackRunCards:
+      type: object
+      required: [tests, runs]
+      properties:
+        tests:
+          type: object
+          description: The card of each pinned test, by test address.
+          additionalProperties: { $ref: '#/components/schemas/PackTestCard' }
+        runs:
+          type: object
+          description: What each run brings to its card, by run id.
+          additionalProperties: { $ref: '#/components/schemas/PackRunCard' }
+    PackTestCard:
+      type: object
+      required: [texts, facets, steps]
+      properties:
+        texts: { type: object, additionalProperties: { type: string } }
+        facets:
+          type: array
+          description: The inputs the list shows, in the order the test declares them.
+          items:
+            type: object
+            required: [input, facet]
+            properties:
+              input: { type: string }
+              facet: { $ref: '#/components/schemas/PackInputFacet' }
+        score:
+          type: object
+          description: The measure that is the test's score; missing when the test names none.
+          required: [measure, unit, better]
+          properties:
+            measure: { type: string }
+            unit: { type: string }
+            better: { type: string, enum: [higher, lower] }
+        steps:
+          type: array
+          description: The test's steps in order.
+          items: { type: string }
+    PackRunCard:
+      type: object
+      properties:
+        test: { type: string, description: The pinned test address, the key of its card. }
+        series:
+          type: array
+          description: The score's series over the run.
+          items: { $ref: '#/components/schemas/PackDataFrame' }
+        previous:
+          type: object
+          description: The newest earlier completed run of the same test line, system and scale, with its score.
+          required: [run_id, value]
+          properties:
+            run_id: { type: string, format: uuid }
+            value: { type: number, format: double }
+        failure: { $ref: '#/components/schemas/PackRunTimelineFailure' }
+        unavailable: { type: boolean }
     PackRenderSetRequest:
       type: object
       additionalProperties: false

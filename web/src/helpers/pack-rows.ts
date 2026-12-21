@@ -98,15 +98,6 @@ export function packText(
   return test ? rows.pages.get(test)?.texts[key] : undefined
 }
 
-// A measure's title: the first package's text for it.
-export function packMeasureTitle(rows: PackRows, measure: string): string {
-  for (const page of rows.pages.values()) {
-    const title = page.texts[`measures.${measure}`]
-    if (title) return title
-  }
-  return measure
-}
-
 // The test's key in its address, owner/name@vN/version/key: what the
 // package's words name it by.
 export function packTestKey(test: string): string {
@@ -128,21 +119,4 @@ export function packCell(page: Page | undefined, column: string): PackCell | und
   const index = children.findIndex((child) => child.params?.column === column)
   const widget = children[index]
   return widget && { widget, path: `${SURFACE}/${index}` }
-}
-
-// The measures a column's `stat` cells show: the list sorts by them.
-export function packColumnMeasures(rows: PackRows, column: string): string[] {
-  const measures = new Set<string>()
-  for (const page of rows.pages.values()) {
-    const cell = packCell(page, column)
-    if (cell) measuresOf(cell.widget, measures)
-  }
-  return [...measures]
-}
-
-function measuresOf(widget: Widget, into: Set<string>) {
-  for (const source of widget.sources ?? []) {
-    if (source.kind === 'measure_value' && source.measure) into.add(source.measure)
-  }
-  for (const child of widget.children ?? []) measuresOf(child, into)
 }

@@ -5,6 +5,7 @@
 # TPC-C; a run whose terminal population is not ten per warehouse is not
 # compliant and carries a score without a verdict.
 load("@test", "input", "measure")
+load("@source", "metric")
 load("stroppy/cockroach@v0/cockroach.star", "cockroach")
 load("stroppy/mysql@v0/mariadb.star", "mariadb")
 load("stroppy/mysql@v0/mysql.star", "mysql")
@@ -12,8 +13,9 @@ load("stroppy/orioledb@v0/orioledb.star", "orioledb")
 load("stroppy/postgres@v0/postgres.star", "postgres")
 load("stroppy/std@v0/workload.star", "benchmark")
 
-warehouses = input.int("warehouses", min = 1, max = 100000, default = 1)   # the scale factor
-tpmc = measure("tpmc", unit = "tpmC", better = "higher")                 # no series: only stroppy's report has it
+warehouses = input.int("warehouses", min = 1, max = 100000, default = 1, facet = "scale")   # the scale factor
+# The value is stroppy's report's only; the series is the live New-Order rate per minute it stands on.
+tpmc = measure("tpmc", unit = "tpmC", better = "higher", series = metric('sum(rate(stroppy_tx_commits_total{tx_name="new_order"}[1m])) * 60'))
 score = struct(kind = "tpcc.compliance", field = "tpm_c", measure = tpmc)
 
 # The old planning budget: 0.1 GB a warehouse.

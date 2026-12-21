@@ -11,6 +11,14 @@ func (s *CompareRequest) setDefaults() {
 }
 
 // setDefaults set default value of fields.
+func (s *PackCardsRequest) setDefaults() {
+	{
+		val := PackCardsRequestLocale("en")
+		s.Locale.SetTo(val)
+	}
+}
+
+// setDefaults set default value of fields.
 func (s *PackCompareRenderRequest) setDefaults() {
 	{
 		val := PackCompareRenderRequestLocale("en")

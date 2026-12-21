@@ -10,6 +10,7 @@
 # QphH@SF (tpch.benchmark) only for an eligible full run at a standard scale
 # factor; the other modes and an incomplete run record no score.
 load("@test", "input", "measure", "refusal", "refuse", "hw_class")
+load("@source", "metric")
 load("stroppy/cloudberry@v0/cloudberry.star", "cloudberry")
 load("stroppy/cockroach@v0/cockroach.star", "cockroach")
 load("stroppy/greengage@v0/greengage.star", "greengage")
@@ -25,11 +26,12 @@ load("stroppy/warehousepg@v0/warehousepg.star", "warehousepg")
 load("stroppy/ydb@v0/ydb.star", "ydb")
 
 # -- Inputs: the old form's names --
-scale_factor = input.float("scale_factor", min = 0.001, max = 10000, default = 1.0)
-streams_in = input.int("streams", min = 0, max = 256, default = 0)   # 0: the TPC-H minimum for the scale factor
+scale_factor = input.float("scale_factor", min = 0.001, max = 10000, default = 1.0, facet = "scale")
+streams_in = input.int("streams", min = 0, max = 256, default = 0, facet = "workload")   # 0: the TPC-H minimum for the scale factor
 
 # -- Measures beyond the run's own --
-qphh = measure("qphh", unit = "QphH", better = "higher")                 # no series: only stroppy's report has it
+# The value is stroppy's report's only; the series is the live query rate per hour it stands on.
+qphh = measure("qphh", unit = "QphH", better = "higher", series = metric("sum(stroppy_queries_per_second{}) * 3600"))
 power_seconds = measure("power_seconds", unit = "s", better = "lower")  # the power test of the selected run
 throughput_seconds = measure("throughput_seconds", unit = "s", better = "lower")
 # No placeholders: the publication check reads each test's refusals against every
@@ -110,7 +112,7 @@ def named(key, engine, mode):
 # Picodata at SF 0.1 and one query at a time: under auto tuning its motion
 # rows are the rows of lineitem, and the small machine holds that many for
 # one query, as the old form's own refusal says.
-picodata_scale = input.float("scale_factor", min = 0.001, default = 0.1)
+picodata_scale = input.float("scale_factor", min = 0.001, default = 0.1, facet = "scale")
 
 def on_picodata(engine):
     """The legacy pass on Picodata, on the scale and load its small machines hold."""

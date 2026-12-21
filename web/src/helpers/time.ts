@@ -16,7 +16,7 @@ export function relativeTime(iso: string | null | undefined, now = Date.now()): 
 }
 
 // Local calendar days from one instant to another; rounding absorbs a DST hour.
-function calendarDays(from: number, to: number): number {
+export function calendarDays(from: number, to: number): number {
   const midnight = (t: number) => new Date(t).setHours(0, 0, 0, 0)
   return Math.round((midnight(to) - midnight(from)) / 86_400_000)
 }

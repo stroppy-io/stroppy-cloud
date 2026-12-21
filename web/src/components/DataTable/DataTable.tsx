@@ -28,6 +28,7 @@ import {
 } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ColumnHeader, type SortDir, type SortOption } from './ColumnHeader'
+import { fitColumns } from './fit'
 import { OverlayContext, type OverlayRegistry } from './overlay'
 import { DENSITY_PAD, DENSITY_ROW, type Density, DensityContext } from './prefs'
 import { RowActionsMenu } from './RowActionsMenu'
@@ -47,6 +48,8 @@ export type DataTableColumn<T extends RowData> = ColumnDef<typeof features, T, u
   width?: number | string
   // Minimum width reserved for a flexible (no `width`) column; default 220.
   minWidth?: number
+  // Ceiling of a share (`width: "28%"`): past it the table stops growing.
+  maxWidth?: number
   align?: 'left' | 'right' | 'center'
   mono?: boolean
   // Server sort key sent as `sort=`; absent → the column shows no sort control
@@ -103,6 +106,9 @@ export interface DataTableProps<T extends RowData> {
   rowHref?: (row: T) => string | undefined
   onRowClick?: (row: T) => void
   rowClassName?: (row: T) => string | undefined
+  // `top`: tall rows whose cells start with a heading line; the checkbox and
+  // the row menu stand on that line. `middle` (default): one-line rows.
+  rowAlign?: 'middle' | 'top'
   loading?: boolean
   error?: unknown
   onRetry?: () => void
@@ -130,6 +136,8 @@ export interface DataTableProps<T extends RowData> {
 }
 
 const CHECK_W = 36
+// The heading line of a tall row's cells, in theme spacing units.
+export const HEAD_LINE = 4
 const SKELETON_ROWS = 8
 
 const getStyles = (theme: GrafanaTheme2) => ({
@@ -206,6 +214,15 @@ const getStyles = (theme: GrafanaTheme2) => ({
     fontSize: theme.typography.bodySmall.fontSize,
   }),
   checkCell: css({ width: CHECK_W, padding: theme.spacing(0, 1) }),
+  // A tall row's cells start at the top; the checkbox and the row menu stand
+  // on the cells' heading line.
+  top: css({ verticalAlign: 'top' }),
+  headLine: css({ height: theme.spacing(HEAD_LINE), display: 'flex', alignItems: 'center' }),
+  checkTop: {
+    compact: css({ paddingTop: theme.spacing(DENSITY_PAD.compact) }),
+    default: css({ paddingTop: theme.spacing(DENSITY_PAD.default) }),
+    comfortable: css({ paddingTop: theme.spacing(DENSITY_PAD.comfortable) }),
+  } satisfies Record<Density, string>,
   tight: css({ paddingLeft: theme.spacing(0.5), paddingRight: theme.spacing(0.5) }),
   // Empty / error block under the header, centred on the visible area (not the full table width).
   state: css({ padding: theme.spacing(4, 2), whiteSpace: 'normal' }),
@@ -247,6 +264,7 @@ export function DataTable<T extends RowData>(props: DataTableProps<T>) {
     rowHref,
     onRowClick,
     rowClassName,
+    rowAlign = 'middle',
     loading,
     error,
     onRetry,
@@ -340,6 +358,14 @@ export function DataTable<T extends RowData>(props: DataTableProps<T>) {
 
   const rows = table.getRowModel().rows
   const scrollRef = useRef<HTMLDivElement>(null)
+  const [boxWidth, setBoxWidth] = useState(0)
+  useEffect(() => {
+    const box = scrollRef.current
+    if (!box) return
+    const observer = new ResizeObserver(() => setBoxWidth(box.clientWidth))
+    observer.observe(box)
+    return () => observer.disconnect()
+  }, [])
   const virtualizer = useVirtualizer({
     count: rows.length,
     getScrollElement: () => scrollRef.current,
@@ -357,9 +383,12 @@ export function DataTable<T extends RowData>(props: DataTableProps<T>) {
   const minTableWidth =
     (selectable ? CHECK_W : 0) +
     columns.reduce(
-      (sum, c) => sum + (typeof c.width === 'number' ? c.width : c.width ? 0 : (c.minWidth ?? 220)),
+      (sum, c) =>
+        sum + (typeof c.width === 'number' ? c.width : (c.minWidth ?? (c.width ? 0 : 220))),
       0
     )
+
+  const fit = fitColumns(columns, selectable ? CHECK_W : 0, boxWidth)
 
   // Pinned columns. Left: a leading prefix after the checkbox, offset by the widths before it.
   // Right: offset by the pinned columns to its right.
@@ -496,15 +525,22 @@ export function DataTable<T extends RowData>(props: DataTableProps<T>) {
             >
               {selectable && (
                 <td
-                  className={cx(styles.td, styles.checkCell, checkPin && styles.sticky)}
+                  className={cx(
+                    styles.td,
+                    styles.checkCell,
+                    checkPin && styles.sticky,
+                    rowAlign === 'top' && [styles.top, styles.checkTop[density]]
+                  )}
                   style={checkPin ? { left: 0 } : undefined}
                   data-sticky={checkPin ? 'left' : undefined}
                 >
-                  <Checkbox
-                    value={row.getIsSelected()}
-                    onChange={row.getToggleSelectedHandler()}
-                    aria-label={t('common.actions.select')}
-                  />
+                  <div className={rowAlign === 'top' ? styles.headLine : undefined}>
+                    <Checkbox
+                      value={row.getIsSelected()}
+                      onChange={row.getToggleSelectedHandler()}
+                      aria-label={t('common.actions.select')}
+                    />
+                  </div>
                 </td>
               )}
               {row.getAllCells().map((cell, ci) => {
@@ -519,13 +555,16 @@ export function DataTable<T extends RowData>(props: DataTableProps<T>) {
                       def.align === 'center' && styles.center,
                       def.mono && styles.mono,
                       def.tight && styles.tight,
+                      rowAlign === 'top' && styles.top,
                       pinClass(ci, false)
                     )}
                     style={pinStyle(ci)}
                     data-sticky={pinned.offsets.get(ci)?.side}
                   >
                     {def.rowMenu ? (
-                      <RowActionsMenu {...def.rowMenu(row.original)} />
+                      <div className={rowAlign === 'top' ? styles.headLine : undefined}>
+                        <RowActionsMenu {...def.rowMenu(row.original)} />
+                      </div>
                     ) : (
                       flexRender(cell.column.columnDef.cell, cell.getContext())
                     )}
@@ -574,13 +613,13 @@ export function DataTable<T extends RowData>(props: DataTableProps<T>) {
           >
             <table
               className={styles.table}
-              style={{ minWidth: minTableWidth }}
+              style={{ minWidth: minTableWidth, width: fit.table }}
               aria-busy={loading || undefined}
             >
               <colgroup>
                 {selectable && <col style={{ width: CHECK_W }} />}
                 {columns.map((c, i) => (
-                  <col key={c.id ?? i} style={{ width: c.width }} />
+                  <col key={c.id ?? i} style={{ width: fit.widths[i] }} />
                 ))}
               </colgroup>
               <thead>

@@ -12,9 +12,9 @@ AWS_ENV = {"AWS_ACCESS_KEY_ID": ACCESS_KEY, "AWS_SECRET_ACCESS_KEY": SECRET_KEY,
 OUT = "/out"
 
 image = input.string("image", min_len = 1)
-scale_factor = input.float("scale_factor", min = 0.01, max = 0.1, default = 0.01)
-streams = input.int("streams", min = 1, max = 4, default = 2)
-rows = input.int("rows", min = 1, max = 100000, default = 10000)
+scale_factor = input.float("scale_factor", min = 0.01, max = 0.1, default = 0.01, facet = "scale")
+streams = input.int("streams", min = 1, max = 4, default = 2, facet = "workload")
+rows = input.int("rows", min = 1, max = 100000, default = 10000, facet = "scale")
 
 load_data = step("load_data", expected = minutes(5))
 query = step("query", expected = minutes(10))

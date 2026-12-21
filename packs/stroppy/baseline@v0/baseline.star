@@ -10,7 +10,7 @@ load("stroppy/postgres@v0/postgres.star", "postgres")
 load("stroppy/std@v0/workload.star", "benchmark", "qps", "tps")
 load("stroppy/ydb@v0/ydb.star", "ydb")
 
-rows = input.int("rows", min = 1, default = 250000)
+rows = input.int("rows", min = 1, default = 250000, facet = "scale")
 load_workers = input.int("load_workers", min = 1, max = 1024, default = 20)
 
 # The old planning budget of the script's population.

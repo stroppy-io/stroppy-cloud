@@ -81,7 +81,7 @@ def url(st, i):
     return i.dsn
 
 def engine(proto):
-    protocol = input.choice("protocol", [proto], default = proto)
+    protocol = input.choice("protocol", [proto], default = proto, facet = "system")
     return struct(inputs = [protocol, dsn, probe_query, truncate_before_run], scripts = scripts[proto], driver = drivers[proto],
                   stand = stand, client = client, url = url,
                   probe_sql = lambda i: i.probe_query,

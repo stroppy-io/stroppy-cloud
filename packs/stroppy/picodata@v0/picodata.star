@@ -25,11 +25,11 @@ _socket = _data + "/admin.sock"
 _proxy_config = "/usr/local/etc/haproxy/haproxy.cfg"
 _host_dir = "/data/stroppy/picodata"
 
-version    = input.choice("version", _images.keys(), default = "26.1")
+version    = input.choice("version", _images.keys(), default = "26.1", facet = "system")
 tuning     = input.choice("tuning", ["auto", "stock"], default = "auto")
-nodes      = input.int("nodes", min = 1, max = 64, default = 1)
+nodes      = input.int("nodes", min = 1, max = 64, default = 1, facet = "system")
 replication_factor = input.int("replication_factor", min = 1, max = 32, default = 1)
-haproxy    = input.int("haproxy", min = 0, max = 2, default = 0)
+haproxy    = input.int("haproxy", min = 0, max = 2, default = 0, facet = "system")
 instances_per_machine = input.int("instances_per_machine", min = 0, max = 128, default = 1)
 memtx_memory_mb = input.int("memtx_memory_mb", min = 32, max = 1048576, default = 2048)
 sql_vdbe_opcode_max = input.int("sql_vdbe_opcode_max", min = 0, max = 1000000000, default = 0)

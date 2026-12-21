@@ -90,6 +90,10 @@ func buildInput(kind, name string, args map[string]starlark.Value, build fieldOf
 		input.When = s
 	}
 
+	if s, ok := optStr(args["facet"]); ok {
+		input.Facet = s
+	}
+
 	field := def.Done()
 	if err := fieldOptions(field, name, args); err != nil {
 		return nil, err
