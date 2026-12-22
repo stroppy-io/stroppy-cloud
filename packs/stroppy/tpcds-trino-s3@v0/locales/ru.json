@@ -1,0 +1,15 @@
+{
+  "tests.tpcds_trino_s3": "TPC-DS на Trino поверх хранилища S3",
+  "inputs.storage": "Хранилище S3",
+  "ranks.power": "По фазе power",
+  "inputs.storage.ceph": "Ceph RGW",
+  "inputs.storage.garage": "Garage",
+  "inputs.storage.minio": "MinIO",
+  "inputs.storage.s3r": "Picodata S3R",
+  "inputs.storage.seaweedfs": "SeaweedFS",
+  "steps.fill": "Загрузка в хранилище",
+  "steps.work": "Power, throughput, maintenance",
+  "files.fill_report": "Отчёт загрузки",
+  "files.work_report": "Отчёт бенчмарка",
+  "sections.results": "Результаты"
+}

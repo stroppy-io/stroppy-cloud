@@ -1,0 +1,15 @@
+{
+  "tests.tpcds_trino_s3": "TPC-DS on Trino over an S3 storage",
+  "inputs.storage": "S3 storage",
+  "ranks.power": "By the power phase",
+  "inputs.storage.ceph": "Ceph RGW",
+  "inputs.storage.garage": "Garage",
+  "inputs.storage.minio": "MinIO",
+  "inputs.storage.s3r": "Picodata S3R",
+  "inputs.storage.seaweedfs": "SeaweedFS",
+  "steps.fill": "Load into the storage",
+  "steps.work": "Power, throughput, maintenance",
+  "files.fill_report": "Load report",
+  "files.work_report": "Benchmark report",
+  "sections.results": "Results"
+}

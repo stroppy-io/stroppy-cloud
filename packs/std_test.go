@@ -55,6 +55,11 @@ func TestStandsOfStdAreObservedAndLinked(t *testing.T) {
 	dirs, err := filepath.Glob("stroppy/*@v*")
 	require.NoError(t, err)
 
+	// The launches of a test whose input changes what stands: its default
+	// first.
+	variants := map[string][]map[string]any{"stroppy/tpcds-trino-s3@v0": {
+		nil, {"storage": "ceph"}, {"storage": "garage"}, {"storage": "s3r"}, {"storage": "seaweedfs"},
+	}}
 	checked := 0
 
 	for _, dir := range dirs {
@@ -82,20 +87,27 @@ func TestStandsOfStdAreObservedAndLinked(t *testing.T) {
 			require.NoError(t, err)
 			require.NotEmpty(t, report.Tests)
 
+			launches := variants[filepath.ToSlash(dir)]
+			if launches == nil {
+				launches = []map[string]any{nil}
+			}
+
 			for _, test := range report.Tests {
-				loaded, err := evaluator.Load(t.Context(), resolved.Closure, pkg, test.Key, nil)
-				require.NoError(t, err)
+				for _, inputs := range launches {
+					loaded, err := evaluator.Load(t.Context(), resolved.Closure, pkg, test.Key, inputs)
+					require.NoError(t, err)
 
-				binding, err := bindtest.Every(loaded.Thread, loaded.Test, loaded.Inputs, "yandex", spec.Binding{}, bindtest.Reference())
-				require.NoError(t, err)
+					binding, err := bindtest.Every(loaded.Thread, loaded.Test, loaded.Inputs, "yandex", spec.Binding{}, bindtest.Reference())
+					require.NoError(t, err)
 
-				bound, err := bind.Bind(loaded.Thread, loaded.Test, loaded.Inputs,
-					bind.Profile{Provider: "yandex", Name: "default", Region: "ru-central1"}, nil, binding, len(report.Tests)+1000)
-				require.NoError(t, err)
+					bound, err := bind.Bind(loaded.Thread, loaded.Test, loaded.Inputs,
+						bind.Profile{Provider: "yandex", Name: "default", Region: "ru-central1"}, nil, binding, len(report.Tests)+1000)
+					require.NoError(t, err)
 
-				requireObserved(t, bound)
-				requireFiles(t, loaded.Thread, bound)
-				loaded.Stop()
+					requireObserved(t, bound)
+					requireWritten(t, loaded.Thread, bound)
+					loaded.Stop()
+				}
 			}
 		})
 	}
@@ -125,7 +137,9 @@ func requireObserved(t *testing.T, bound *bind.Bound) {
 	}
 }
 
-func requireFiles(t *testing.T, thread *starlark.Thread, bound *bind.Bound) {
+// requireWritten evaluates what each machine gets — files, commands,
+// environment — with the addresses of the bound stand.
+func requireWritten(t *testing.T, thread *starlark.Thread, bound *bind.Bound) {
 	t.Helper()
 
 	for i, machine := range bound.All {
@@ -135,20 +149,20 @@ func requireFiles(t *testing.T, thread *starlark.Thread, bound *bind.Bound) {
 	defer decl.WithResolver(thread, boundAddresses{bound})()
 
 	for _, service := range bound.Stand.Services {
-		written, isFunction := service.Files.(starlark.Callable)
-		if !isFunction {
-			continue
-		}
-
 		for _, machine := range decl.Select(bound.Roles[service.On.Role.Key], service.On) {
 			value := decl.MachineValue(machine.Value, machine.Role, machine.Role.Disks)
 
-			files, err := starlark.Call(thread, written, starlark.Tuple{value}, nil)
-			require.NoError(t, err, "%s on %s", service.Key, machine.Name)
+			for _, written := range []starlark.Value{service.Files, service.Cmd, service.Env} {
+				function, isFunction := written.(starlark.Callable)
+				if !isFunction {
+					continue
+				}
 
-			if os.Getenv("STROPPY_PACK_SHOW_FILES") != "" {
-				for _, item := range files.(*starlark.Dict).Items() {
-					t.Logf("FILE %s@%s %s\n%s", service.Key, machine.Name, item[0], string(item[1].(starlark.String)))
+				result, err := starlark.Call(thread, function, starlark.Tuple{value}, nil)
+				require.NoError(t, err, "%s on %s", service.Key, machine.Name)
+
+				if os.Getenv("STROPPY_PACK_SHOW_FILES") != "" {
+					t.Logf("%s@%s %s", service.Key, machine.Name, result)
 				}
 			}
 		}
