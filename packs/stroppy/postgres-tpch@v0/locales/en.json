@@ -49,6 +49,7 @@
   "inputs.scale_factor": "Scale factor (GB)",
   "inputs.streams": "Streams (0: the TPC-H minimum for the scale factor)",
   "measures.qphh": "QphH@SF, only when stroppy reports it for a complete valid run",
+  "needs.qphh": "stroppy reports it only for a complete benchmark run",
   "measures.query_geomean_ms": "Query time, geometric mean of a complete single-stream pass",
   "measures.query_total_seconds": "Query time, total of a complete single-stream pass",
   "measures.power_seconds": "Power test time",

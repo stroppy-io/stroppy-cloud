@@ -14,6 +14,7 @@ import { machinesOf, roleShape, runStages, scoreDelta } from '@helpers/run-card'
 import { parseTestAddress } from '@helpers/test-address'
 import { calendarDays, formatClock, formatDateTime } from '@helpers/time'
 import { Link } from '@tanstack/react-router'
+import type { TFunction } from 'i18next'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { tokens } from '@/kit/tokens'
@@ -23,6 +24,9 @@ import { tokens } from '@/kit/tokens'
 // labelled lines under it, so the lines of the three cells stand level.
 
 type InputChip = Schemas['PackCardChip']
+
+// The line of a run's name: the heading line without the padding of its cell.
+const NAME_LINE = HEAD_LINE - 1
 
 // Roles named in the stand line before the rest fold into «+N roles».
 const ROLES_SHOWN = 3
@@ -102,8 +106,25 @@ const getStyles = (theme: GrafanaTheme2) => {
       minWidth: 0,
     }),
     headLabel: css({ alignSelf: 'center' }),
-    // The run's name shortens beside its status instead of dropping under it.
-    oneLine: css({ flexWrap: 'nowrap' }),
+    // The run's name stays beside its status and wraps there when it is long;
+    // its first line stands level with the headings of the other cells.
+    runHead: css({ flexWrap: 'nowrap', alignItems: 'flex-start' }),
+    runStatus: css({
+      height: theme.spacing(NAME_LINE),
+      display: 'inline-flex',
+      alignItems: 'center',
+      flexShrink: 0,
+    }),
+    runName: css([
+      link,
+      {
+        fontSize: theme.typography.h5.fontSize,
+        color: theme.colors.text.primary,
+        lineHeight: theme.spacing(NAME_LINE),
+        minWidth: 0,
+        overflowWrap: 'anywhere',
+      },
+    ]),
     wide: css({ gridColumn: '1 / -1' }),
     title: css([
       link,
@@ -223,14 +244,11 @@ export function RunCell({ run, slug, now }: { run: Run; slug: string; now: numbe
   const stepWord = (key: string) => card?.steps.find((step) => step.key === key)?.label ?? key
   return (
     <dl className={s.grid}>
-      <dd className={cx(s.head, s.oneLine, s.wide)}>
-        <StatusBadge status={run.status} label={t(`common.status.${run.status}`)} />
-        <Link
-          className={s.title}
-          to="/t/$slug/runs/$id"
-          params={{ slug, id: run.id }}
-          title={run.name}
-        >
+      <dd className={cx(s.head, s.runHead, s.wide)}>
+        <span className={s.runStatus}>
+          <StatusBadge status={run.status} label={t(`common.status.${run.status}`)} />
+        </span>
+        <Link className={s.runName} to="/t/$slug/runs/$id" params={{ slug, id: run.id }}>
           {run.name}
         </Link>
       </dd>
@@ -447,6 +465,15 @@ export function SetupCell({ run, slug }: { run: Run; slug: string }) {
   )
 }
 
+// Why a run that is over has no score: it did not get to its end, or it did
+// not do what the package says the score needs.
+function noScoreText(run: Run, t: TFunction): string {
+  if (run.status === 'failed') return t('runs.card.noScoreFailed')
+  if (run.status === 'cancelled') return t('runs.card.noScoreCancelled')
+  const needs = run.card?.score?.needs
+  return needs ? t('runs.card.noScoreNeeds', { needs }) : t('runs.card.noScore')
+}
+
 // What the run measured: the test's score against the previous comparable
 // run, its series, the alerts and the way to everything the run recorded.
 export function ResultsCell({ run, slug }: { run: Run; slug: string }) {
@@ -513,7 +540,7 @@ export function ResultsCell({ run, slug }: { run: Run; slug: string }) {
                     }
                   )}`
                 : t('runs.card.loadNotStarted')
-              : t('runs.card.noScore')}
+              : noScoreText(run, t)}
           </span>
         )}
       </dd>

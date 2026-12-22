@@ -135,7 +135,10 @@ is the result of the test, one of its own measures: its value heads the
 Results column, compared with the previous completed run of the same test
 line whose inputs of every facet but `workload` are equal, and its `series`
 is the trend. The value comes from what the run recorded, the series is only
-the live trend.
+the live trend. A score not every run gets has the word
+`needs.<measure>`: what a run must do to get it ("one worker has to finish
+every query of the set without errors"). A completed run without the score
+shows it as the reason.
 
 Every run of a line is shown with the declarations and the words of the
 line's newest stable release, so a change of either reaches the history too;

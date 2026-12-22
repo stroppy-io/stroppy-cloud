@@ -146,6 +146,7 @@ components:
             label: { type: string }
             unit: { type: string }
             better: { type: string, enum: [higher, lower] }
+            needs: { type: string, description: 'What a run must do to get the score, in the words of the package.' }
         trend:
           type: object
           description: The score's series over the run, thinned for a small chart; missing when there is no line.

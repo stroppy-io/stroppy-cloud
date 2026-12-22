@@ -207,6 +207,7 @@
   "measures.load_duration_seconds": "Data load time",
   "measures.qps": "Queries per second",
   "measures.query_geomean_ms": "Query time, geometric mean of a complete single-stream pass",
+  "needs.query_geomean_ms": "one worker has to finish every query of the set without errors",
   "measures.query_total_seconds": "Query time, total of a complete single-stream pass",
   "measures.retries": "Retries",
   "measures.tps": "Transactions per second",

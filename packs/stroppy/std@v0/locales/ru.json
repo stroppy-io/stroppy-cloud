@@ -207,6 +207,7 @@
   "measures.load_duration_seconds": "Время загрузки данных",
   "measures.qps": "Запросов в секунду",
   "measures.query_geomean_ms": "Время запроса, среднее геометрическое полного однопоточного прохода",
+  "needs.query_geomean_ms": "один поток должен выполнить все запросы набора без ошибок",
   "measures.query_total_seconds": "Время запросов, сумма полного однопоточного прохода",
   "measures.retries": "Повторы",
   "measures.tps": "Транзакций в секунду",

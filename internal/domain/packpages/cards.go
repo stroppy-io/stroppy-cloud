@@ -110,6 +110,9 @@ type CardScore struct {
 	Label   string `json:"label"`
 	Unit    string `json:"unit"`
 	Better  string `json:"better"`
+	// Needs is what a run must do to get the score, in the package's words:
+	// a finished run without it is told why. Empty when every run gets it.
+	Needs string `json:"needs,omitempty"`
 }
 
 // Trend is the score's series over the run: the total of its lines at each
@@ -387,7 +390,7 @@ func (f face) score() *CardScore {
 
 	return &CardScore{
 		Measure: measure.Key, Label: f.word("measures."+measure.Key, measure.Key),
-		Unit: measure.Unit, Better: measure.Better,
+		Unit: measure.Unit, Better: measure.Better, Needs: f.words["needs."+measure.Key],
 	}
 }
 

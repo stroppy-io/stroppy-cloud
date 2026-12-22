@@ -828,6 +828,9 @@
       "workload": "Test",
       "collecting": "Report",
       "teardown": "Teardown"
-    }
+    },
+    "noScoreNeeds": "No score: {{needs}}",
+    "noScoreFailed": "No score: the run failed",
+    "noScoreCancelled": "No score: the run was cancelled"
   }
 }

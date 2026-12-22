@@ -76,7 +76,7 @@ func TestFaceCard(t *testing.T) {
 		},
 		words: map[string]string{
 			"tests.smoke": "Smoke on PostgreSQL", "inputs.version": "PostgreSQL version", "inputs.ha": "High availability",
-			"inputs.ha.patroni": "Patroni", "inputs.warehouses": "Warehouses", "steps.load": "Load", "measures.tps": "Rate",
+			"inputs.ha.patroni": "Patroni", "inputs.warehouses": "Warehouses", "steps.load": "Load", "measures.tps": "Rate", "needs.tps": "one clean pass",
 		},
 	}
 
@@ -110,7 +110,7 @@ func TestFaceCard(t *testing.T) {
 	require.Equal(t, []CardChip{{"warehouses", "Warehouses", "100"}}, card.Scale)
 	require.Equal(t, []CardChip{{"streams", "streams", "4"}}, card.Workload)
 	require.Equal(t, []CardStep{{"load", "Load"}, {"measure", "measure"}}, card.Steps)
-	require.Equal(t, &CardScore{Measure: "tps", Label: "Rate", Unit: "reqps", Better: "higher"}, card.Score)
+	require.Equal(t, &CardScore{Measure: "tps", Label: "Rate", Unit: "reqps", Better: "higher", Needs: "one clean pass"}, card.Score)
 	require.Equal(t, []string{"version", "ha", "pooler", "replicas", "warehouses"}, shown.compared(),
 		"runs of other topologies are not compared")
 }

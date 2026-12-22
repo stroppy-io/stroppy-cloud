@@ -4228,6 +4228,8 @@ export interface components {
                 unit: string;
                 /** @enum {string} */
                 better: "higher" | "lower";
+                /** @description What a run must do to get the score, in the words of the package. */
+                needs?: string;
             };
             /** @description The score's series over the run, thinned for a small chart; missing when there is no line. */
             trend?: {

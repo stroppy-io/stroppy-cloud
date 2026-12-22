@@ -41,6 +41,7 @@
   "inputs.scale_factor": "Масштаб (ГБ)",
   "inputs.streams": "Потоки",
   "measures.qphds": "QphDS@SF — когда stroppy сообщает его для корректной последовательности",
+  "needs.qphds": "stroppy выдаёт его только за полностью пройденный бенчмарк",
   "measures.query_geomean_ms": "Время запроса, среднее геометрическое полного однопоточного прохода",
   "measures.query_total_seconds": "Время запросов, сумма полного однопоточного прохода",
   "measures.power_seconds": "Время теста производительности",

@@ -41,6 +41,7 @@
   "inputs.scale_factor": "Scale factor (GB)",
   "inputs.streams": "Streams",
   "measures.qphds": "QphDS@SF, when stroppy reports it for a valid sequence",
+  "needs.qphds": "stroppy reports it only for a complete benchmark run",
   "measures.query_geomean_ms": "Query time, geometric mean of a complete single-stream pass",
   "measures.query_total_seconds": "Query time, total of a complete single-stream pass",
   "measures.power_seconds": "Power test time",

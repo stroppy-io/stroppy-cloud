@@ -35087,13 +35087,20 @@ func (s *PackRunCardScore) encodeFields(e *jx.Encoder) {
 		e.FieldStart("better")
 		s.Better.Encode(e)
 	}
+	{
+		if s.Needs.Set {
+			e.FieldStart("needs")
+			s.Needs.Encode(e)
+		}
+	}
 }
 
-var jsonFieldsNameOfPackRunCardScore = [4]string{
+var jsonFieldsNameOfPackRunCardScore = [5]string{
 	0: "measure",
 	1: "label",
 	2: "unit",
 	3: "better",
+	4: "needs",
 }
 
 // Decode decodes PackRunCardScore from json.
@@ -35150,6 +35157,16 @@ func (s *PackRunCardScore) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"better\"")
+			}
+		case "needs":
+			if err := func() error {
+				s.Needs.Reset()
+				if err := s.Needs.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"needs\"")
 			}
 		default:
 			return d.Skip()

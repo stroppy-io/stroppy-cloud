@@ -21813,6 +21813,8 @@ type PackRunCardScore struct {
 	Label   string                 `json:"label"`
 	Unit    string                 `json:"unit"`
 	Better  PackRunCardScoreBetter `json:"better"`
+	// What a run must do to get the score, in the words of the package.
+	Needs OptString `json:"needs"`
 }
 
 // GetMeasure returns the value of Measure.
@@ -21835,6 +21837,11 @@ func (s *PackRunCardScore) GetBetter() PackRunCardScoreBetter {
 	return s.Better
 }
 
+// GetNeeds returns the value of Needs.
+func (s *PackRunCardScore) GetNeeds() OptString {
+	return s.Needs
+}
+
 // SetMeasure sets the value of Measure.
 func (s *PackRunCardScore) SetMeasure(val string) {
 	s.Measure = val
@@ -21853,6 +21860,11 @@ func (s *PackRunCardScore) SetUnit(val string) {
 // SetBetter sets the value of Better.
 func (s *PackRunCardScore) SetBetter(val PackRunCardScoreBetter) {
 	s.Better = val
+}
+
+// SetNeeds sets the value of Needs.
+func (s *PackRunCardScore) SetNeeds(val OptString) {
+	s.Needs = val
 }
 
 type PackRunCardScoreBetter string

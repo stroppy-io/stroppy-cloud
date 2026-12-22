@@ -179,6 +179,8 @@ const (
 	textInputs = "inputs"
 	textHints  = "hints"
 	textGroups = "groups"
+	// textNeeds is what a run must do to get a measure (docs/packs.md).
+	textNeeds = "needs"
 )
 
 // groupOf is the literal group = "..." of an input call.
@@ -418,7 +420,7 @@ func (ws *Workspace) LocaleDiagnostics() []Diagnostic {
 		for _, entry := range entries {
 			obj, known := declared[key]
 			if !known {
-				obj, known = declared[inputRoot(key)]
+				obj, known = declared[declaredRoot(key)]
 			}
 
 			if !known {
@@ -444,9 +446,15 @@ func (ws *Workspace) LocaleDiagnostics() []Diagnostic {
 	return out
 }
 
-// inputRoot is the text of the input a nested input path or a hint starts
-// with: inputs.segments.vus and hints.segments.vus -> inputs.segments.
-func inputRoot(key string) string {
+// declaredRoot is the text of the object an optional text belongs to: the
+// input a nested input path or a hint starts with (inputs.segments.vus and
+// hints.segments.vus -> inputs.segments), the measure of what it needs
+// (needs.qphh -> measures.qphh).
+func declaredRoot(key string) string {
+	if measure, found := strings.CutPrefix(key, textNeeds+"."); found {
+		return "measures." + measure
+	}
+
 	for _, prefix := range []string{textInputs + ".", textHints + "."} {
 		if rest, found := strings.CutPrefix(key, prefix); found {
 			root, _, _ := strings.Cut(rest, ".")

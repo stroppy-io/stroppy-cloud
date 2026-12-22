@@ -852,6 +852,9 @@
       "workload": "Тест",
       "collecting": "Отчёт",
       "teardown": "Снос"
-    }
+    },
+    "noScoreNeeds": "Итога нет: {{needs}}",
+    "noScoreFailed": "Итога нет: прогон упал",
+    "noScoreCancelled": "Итога нет: прогон отменён"
   }
 }
