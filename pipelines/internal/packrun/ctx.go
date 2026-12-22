@@ -238,7 +238,18 @@ func (r *run) jobSpec(
 	cfg := &container.Config{Image: image, Cmd: strListOr(args["args"])}
 	host := &container.HostConfig{NetworkMode: hostNetwork}
 
-	if err := r.fillEnv(thread, machine.Name, args["m"], cfg, args["env"]); err != nil {
+	// The series of the container carry the step its action opens with.
+	phases, err := decl.PhasesOf(args["step"], args["expected"])
+	if err != nil {
+		return dockerlib.JobSpec{}, "", fmt.Errorf("step: %w", err)
+	}
+
+	step := ""
+	if len(phases) > 0 {
+		step = phases[0].Step.Key()
+	}
+
+	if err := r.fillEnv(thread, step, machine.Name, args["m"], cfg, args["env"]); err != nil {
 		return dockerlib.JobSpec{}, "", err
 	}
 
@@ -282,7 +293,7 @@ func (r *run) jobSpec(
 // function of the machine) over the run's identity.
 func (r *run) fillEnv(
 	thread *starlark.Thread,
-	name string,
+	step, name string,
 	machine starlark.Value,
 	cfg *container.Config,
 	value starlark.Value,
@@ -292,7 +303,7 @@ func (r *run) fillEnv(
 		return err
 	}
 
-	lines := r.identityEnv("", name)
+	lines := r.identityEnv(step, name)
 
 	if dict, ok := env.(*starlark.Dict); ok {
 		for _, item := range dict.Items() {

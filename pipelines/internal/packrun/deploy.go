@@ -316,7 +316,7 @@ func (r *run) containerSpec(
 		return nil, nil, err
 	}
 
-	if err := r.fillEnv(thread, machine.Name, boundValue, cfg, envValue); err != nil {
+	if err := r.fillEnv(thread, "", machine.Name, boundValue, cfg, envValue); err != nil {
 		return nil, nil, err
 	}
 

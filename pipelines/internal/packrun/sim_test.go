@@ -852,7 +852,7 @@ func TestSimulatedPackRun(t *testing.T) {
 				t.Helper()
 				require.NoError(t, werr)
 				require.Equal(t, packruntest.Job{Image: "ghcr.io/stroppy-io/tool:1", Env: []string{
-					"OTEL_RESOURCE_ATTRIBUTES=stroppy_run_id=" + simRunID + ",stroppy_tenant=" + simTenant + ",stroppy_machine=db-1,stroppy_step=",
+					"OTEL_RESOURCE_ATTRIBUTES=stroppy_run_id=" + simRunID + ",stroppy_tenant=" + simTenant + ",stroppy_machine=db-1,stroppy_step=run",
 					"OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:43127",
 				}}, s.world.Jobs()[len(s.world.Jobs())-1])
 			},
@@ -882,7 +882,7 @@ func TestSimulatedPackRun(t *testing.T) {
 				t.Helper()
 				require.NoError(t, werr)
 				require.Equal(t, packruntest.Job{Image: "ghcr.io/stroppy-io/tool:1", Env: []string{
-					"OTEL_RESOURCE_ATTRIBUTES=stroppy_run_id=" + simRunID + ",stroppy_tenant=" + simTenant + ",stroppy_machine=db-1,stroppy_step=",
+					"OTEL_RESOURCE_ATTRIBUTES=stroppy_run_id=" + simRunID + ",stroppy_tenant=" + simTenant + ",stroppy_machine=db-1,stroppy_step=run",
 					"OTEL_EXPORTER_OTLP_ENDPOINT=https://otel.example",
 				}}, s.world.Jobs()[len(s.world.Jobs())-1])
 			},
