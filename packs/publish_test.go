@@ -25,7 +25,7 @@ func TestEveryPackagePublishes(t *testing.T) {
 	require.NoError(t, err)
 
 	for _, entry := range entries {
-		if !entry.IsDir() || !strings.HasSuffix(entry.Name(), "@v0") {
+		if !entry.IsDir() || !strings.Contains(entry.Name(), "@v") {
 			continue
 		}
 

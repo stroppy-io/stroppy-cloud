@@ -1,0 +1,20 @@
+{
+  "inputs.version": "PostgreSQL version",
+  "inputs.warehouses": "Warehouses",
+  "hints.warehouses": "About 0.1 GB of data each.",
+  "inputs.vus": "Virtual users",
+  "inputs.duration": "Measurement",
+  "inputs.scale_factor": "TPC-DS scale factor",
+  "hints.scale_factor": "About 1 GB of data per unit.",
+  "inputs.streams": "Query streams",
+  "rules.streams_even": "The sequence needs an even number of streams, for example 4.",
+  "measures.tpmc": "New-Order transactions per minute",
+  "measures.errors": "Errors",
+  "measures.write_seconds": "Time writing to the storage",
+  "measures.loaded_bytes": "Data written",
+  "measures.power_seconds": "Power phase",
+  "measures.throughput_seconds": "Throughput phases",
+  "measures.maintenance_seconds": "Maintenance phases",
+  "failures.stroppy_failed": "stroppy exited with an error",
+  "failures.no_report": "stroppy left no report"
+}

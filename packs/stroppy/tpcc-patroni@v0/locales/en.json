@@ -1,0 +1,11 @@
+{
+  "tests.tpcc_patroni": "TPC-C on PostgreSQL with Patroni",
+  "inputs.sync": "Synchronous standbys",
+  "hints.sync": "How many standbys a commit waits for.",
+  "steps.fill": "Load",
+  "steps.settle": "Standbys catch up",
+  "steps.work": "Measurement",
+  "files.report": "stroppy report",
+  "sections.results": "Results",
+  "needs.tpmc": "the measurement has to finish"
+}

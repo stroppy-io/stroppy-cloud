@@ -21,7 +21,7 @@ import (
 func TestStandsClaimEveryPortOnce(t *testing.T) {
 	t.Parallel()
 
-	dirs, err := filepath.Glob("stroppy/*@v0")
+	dirs, err := filepath.Glob("stroppy/*@v*")
 	require.NoError(t, err)
 
 	profile := bind.Profile{Provider: "yandex", Name: "default", Region: "ru-central1"}

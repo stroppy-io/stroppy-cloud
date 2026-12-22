@@ -1,0 +1,20 @@
+{
+  "inputs.version": "Версия PostgreSQL",
+  "inputs.warehouses": "Склады",
+  "hints.warehouses": "Около 0,1 ГБ данных каждый.",
+  "inputs.vus": "Виртуальные пользователи",
+  "inputs.duration": "Замер",
+  "inputs.scale_factor": "Масштаб TPC-DS",
+  "hints.scale_factor": "Около 1 ГБ данных на единицу.",
+  "inputs.streams": "Потоки запросов",
+  "rules.streams_even": "Последовательности нужно чётное число потоков, например 4.",
+  "measures.tpmc": "Транзакций New-Order в минуту",
+  "measures.errors": "Ошибки",
+  "measures.write_seconds": "Время записи в хранилище",
+  "measures.loaded_bytes": "Записано данных",
+  "measures.power_seconds": "Фаза power",
+  "measures.throughput_seconds": "Фазы throughput",
+  "measures.maintenance_seconds": "Фазы maintenance",
+  "failures.stroppy_failed": "stroppy завершился с ошибкой",
+  "failures.no_report": "stroppy не оставил отчёта"
+}

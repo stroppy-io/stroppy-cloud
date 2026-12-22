@@ -1,0 +1,8 @@
+{
+  "tests.tpcds_trino_s3r": "TPC-DS on Trino over Picodata S3R",
+  "steps.fill": "Load into the storage",
+  "steps.work": "Power, throughput, maintenance",
+  "files.fill_report": "Load report",
+  "files.work_report": "Benchmark report",
+  "sections.results": "Results"
+}
