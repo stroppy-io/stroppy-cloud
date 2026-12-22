@@ -3719,8 +3719,31 @@ export interface components {
                 vcpu?: number;
                 ram_gb?: number;
                 platform?: string;
+                /** @description The role's machines by name. */
+                machines?: string[];
+                /** @description The disks ordered for every created machine of the role. */
+                disks?: {
+                    key: string;
+                    gb: number;
+                    /** @description The provider's name of the disk type. */
+                    type?: string;
+                }[];
+                /** @description The load comes from this role. */
+                load?: boolean;
             }[];
-            services: string[];
+            /** @description What runs on the machines, by the names the links use. */
+            components: {
+                key: string;
+                machines: string[];
+                image?: string;
+                ports?: number[];
+                /** @description The metrics endpoint the agent reads. */
+                scrape?: string;
+                /** @description The component whose container runs this program. */
+                within?: string;
+                /** @description The platform puts it on every machine. */
+                platform?: boolean;
+            }[];
             resources: string[];
             links: {
                 /** @description Key of a role */

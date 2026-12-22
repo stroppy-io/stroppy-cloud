@@ -32,6 +32,16 @@ func optTime(t *time.Time) oas.OptNilDateTime {
 	return oas.NewOptNilDateTime(*t)
 }
 
+// optString is a text that may be missing: an empty one is.
+func optString(s string) oas.OptString {
+	return oas.OptString{Value: s, Set: s != ""}
+}
+
+// optTrue is a flag named only when it is raised.
+func optTrue(raised bool) oas.OptBool {
+	return oas.OptBool{Value: raised, Set: raised}
+}
+
 func optUUID(id *uuid.UUID) oas.OptUUID {
 	if id == nil {
 		return oas.OptUUID{}

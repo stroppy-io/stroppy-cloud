@@ -33,7 +33,7 @@ func TestPreviewRefusalIsTheProblem(t *testing.T) {
 		validation bool
 		broken     bool
 	}{
-		{name: "a plan", answer: &exec.Response{Plan: &bind.Plan{Services: []string{"svc"}}}},
+		{name: "a plan", answer: &exec.Response{Plan: &bind.Plan{Components: []bind.ComponentPlan{{Key: "svc", Machines: []string{"db-1"}}}}}},
 		{name: "no plan and no refusal", answer: &exec.Response{}, broken: true},
 		{name: "a refusal the server does not know", answer: &exec.Response{Refusal: "later"}, broken: true},
 		{
@@ -101,7 +101,7 @@ func TestPreviewRefusalIsTheProblem(t *testing.T) {
 
 			if tc.reason == "" {
 				require.NoError(t, err)
-				require.Equal(t, bind.Plan{Services: []string{"svc"}}, plan)
+				require.Equal(t, bind.Plan{Components: []bind.ComponentPlan{{Key: "svc", Machines: []string{"db-1"}}}}, plan)
 
 				return
 			}

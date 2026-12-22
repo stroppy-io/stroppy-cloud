@@ -29,6 +29,7 @@ const (
 	TService  = "service"
 	TJob      = "job"
 	TLink     = "link"
+	TProcess  = "process"
 	TTLS      = "tls"
 	TSelector = "selector"
 	TRef      = "ref"
@@ -637,10 +638,20 @@ func Modules() []*Module {
 					req("fstype", typ.str, "Filesystem type."), opt("opts", typ.strL, "[]", "Mount options."), typ.onParam(),
 				}, Result: Ref(THost), Doc: "A mount, unmounted after the run."},
 				{
+					Name: "process", Module: ModStand,
+					Params: []Param{
+						req("key", typ.str, "What the topology calls it."),
+						req("service", Ref(TService), "The service whose container runs it."),
+						req("port", typ.int, "The port it answers on."),
+					},
+					Result: Ref(TProcess), Doc: "A program inside a service's container that others talk to apart from the service, " +
+						"like the manager beside the server it starts. An end of a link; the topology shows it on its own.",
+				},
+				{
 					Name: "link", Module: ModStand,
 					Params: []Param{
-						req("from", Union(Ref(TRole), Ref(TService), Ref(TJob), Ref(TSelector)), "Who connects."),
-						req("to", Union(Ref(TRole), Ref(TService), Ref(TRef)), "To whom."),
+						req("from", Union(Ref(TRole), Ref(TService), Ref(TJob), Ref(TSelector), Ref(TProcess)), "Who connects."),
+						req("to", Union(Ref(TRole), Ref(TService), Ref(TRef), Ref(TProcess)), "To whom."),
 						opt("protocol", typ.str, "\"tcp\"",
 							"How they talk: tcp, http, grpc, otlp, prometheus_pull, or a name of your own."),
 						opt("port", typ.int, "None", "The port dialed; None: the first the target declares."),
@@ -714,6 +725,10 @@ func Modules() []*Module {
 					Field("tls", Union(Ref(TTLS), None()), "TLS group membership, or None."),
 				}},
 				{Name: TLink, Module: ModStand, Doc: "A connection."},
+				{Name: TProcess, Module: ModStand, Doc: "A program inside a service's container.", Attrs: []*Attr{
+					Field("key", typ.str, "Its name."),
+					Field("port", typ.int, "The port it answers on."),
+				}},
 				{Name: TTLS, Module: ModStand, Doc: "Membership in a run's TLS group.", Attrs: []*Attr{
 					Field("group", typ.str, "Group."),
 					Field("dir", typ.str, "Container directory."),

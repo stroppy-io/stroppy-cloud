@@ -4,6 +4,7 @@ import { launchPackRun } from '../run-factory'
 import { sortRuns } from '../run-sort'
 import { measuresOf, testOf } from '../seed'
 import { getSimulation } from '../simulation'
+import { treeOf } from '../tree'
 import { facet, iso, matchesSearch, multi, paginate, parseListQuery, uuid } from '../util'
 
 type LibraryRun = Run
@@ -168,48 +169,7 @@ route('GET', '/api/v1/t/:slug/runs/:id/overview', ({ store, params }) => {
 route('GET', '/api/v1/t/:slug/runs/:id/tree', ({ store, params }) => {
   const { run, live } = getRun(store, params.slug, params.id)
   if (!run || !live) return notFound('run')
-  const machines = live.overview.machines.map((m) => ({
-    ref: `machine/${m.name}`,
-    kind: 'Machine',
-    phase: m.status,
-    labels: { role: m.role, vcpu: String(m.vcpu ?? '') },
-    children: [
-      { ref: `agent/${m.agent_id}`, kind: 'Agent', phase: m.presence },
-      ...live.overview.components
-        .filter((c) => c.machine === m.name)
-        .map((c) => ({
-          ref: `container/${c.id}`,
-          kind: 'Container',
-          phase: c.status,
-          labels: { image: c.image ?? '' },
-        })),
-    ],
-  }))
-  return {
-    json: {
-      ref: `run/${run.id}`,
-      kind: 'Run',
-      phase: run.status,
-      labels: { pipeline: 'stroppy-run', revision: 'a1b2c3d' },
-      keep_until: run.keep_until,
-      children: [
-        {
-          ref: 'stand/main',
-          kind: 'Stand',
-          phase: run.stand_kept ? 'kept' : run.status,
-          children: machines,
-        },
-        {
-          ref: 'artifacts',
-          kind: 'ArtifactStore',
-          children: ['art-logs', 'art-report'].map((a) => ({
-            ref: `artifact/${a}`,
-            kind: 'Artifact',
-          })),
-        },
-      ],
-    },
-  }
+  return { json: treeOf(run, live) }
 })
 
 route('GET', '/api/v1/t/:slug/runs/:id/events', ({ store, params, query }) => {

@@ -23002,10 +23002,11 @@ func (s *PackRunTimelineRefusalParams) init() PackRunTimelineRefusalParams {
 
 // Ref: #/components/schemas/PackRunTopology
 type PackRunTopology struct {
-	Roles     []PackRunTopologyRolesItem `json:"roles"`
-	Services  []string                   `json:"services"`
-	Resources []string                   `json:"resources"`
-	Links     []PackRunTopologyLinksItem `json:"links"`
+	Roles []PackRunTopologyRolesItem `json:"roles"`
+	// What runs on the machines, by the names the links use.
+	Components []PackRunTopologyComponentsItem `json:"components"`
+	Resources  []string                        `json:"resources"`
+	Links      []PackRunTopologyLinksItem      `json:"links"`
 }
 
 // GetRoles returns the value of Roles.
@@ -23013,9 +23014,9 @@ func (s *PackRunTopology) GetRoles() []PackRunTopologyRolesItem {
 	return s.Roles
 }
 
-// GetServices returns the value of Services.
-func (s *PackRunTopology) GetServices() []string {
-	return s.Services
+// GetComponents returns the value of Components.
+func (s *PackRunTopology) GetComponents() []PackRunTopologyComponentsItem {
+	return s.Components
 }
 
 // GetResources returns the value of Resources.
@@ -23033,9 +23034,9 @@ func (s *PackRunTopology) SetRoles(val []PackRunTopologyRolesItem) {
 	s.Roles = val
 }
 
-// SetServices sets the value of Services.
-func (s *PackRunTopology) SetServices(val []string) {
-	s.Services = val
+// SetComponents sets the value of Components.
+func (s *PackRunTopology) SetComponents(val []PackRunTopologyComponentsItem) {
+	s.Components = val
 }
 
 // SetResources sets the value of Resources.
@@ -23046,6 +23047,89 @@ func (s *PackRunTopology) SetResources(val []string) {
 // SetLinks sets the value of Links.
 func (s *PackRunTopology) SetLinks(val []PackRunTopologyLinksItem) {
 	s.Links = val
+}
+
+type PackRunTopologyComponentsItem struct {
+	Key      string    `json:"key"`
+	Machines []string  `json:"machines"`
+	Image    OptString `json:"image"`
+	Ports    []int     `json:"ports"`
+	// The metrics endpoint the agent reads.
+	Scrape OptString `json:"scrape"`
+	// The component whose container runs this program.
+	Within OptString `json:"within"`
+	// The platform puts it on every machine.
+	Platform OptBool `json:"platform"`
+}
+
+// GetKey returns the value of Key.
+func (s *PackRunTopologyComponentsItem) GetKey() string {
+	return s.Key
+}
+
+// GetMachines returns the value of Machines.
+func (s *PackRunTopologyComponentsItem) GetMachines() []string {
+	return s.Machines
+}
+
+// GetImage returns the value of Image.
+func (s *PackRunTopologyComponentsItem) GetImage() OptString {
+	return s.Image
+}
+
+// GetPorts returns the value of Ports.
+func (s *PackRunTopologyComponentsItem) GetPorts() []int {
+	return s.Ports
+}
+
+// GetScrape returns the value of Scrape.
+func (s *PackRunTopologyComponentsItem) GetScrape() OptString {
+	return s.Scrape
+}
+
+// GetWithin returns the value of Within.
+func (s *PackRunTopologyComponentsItem) GetWithin() OptString {
+	return s.Within
+}
+
+// GetPlatform returns the value of Platform.
+func (s *PackRunTopologyComponentsItem) GetPlatform() OptBool {
+	return s.Platform
+}
+
+// SetKey sets the value of Key.
+func (s *PackRunTopologyComponentsItem) SetKey(val string) {
+	s.Key = val
+}
+
+// SetMachines sets the value of Machines.
+func (s *PackRunTopologyComponentsItem) SetMachines(val []string) {
+	s.Machines = val
+}
+
+// SetImage sets the value of Image.
+func (s *PackRunTopologyComponentsItem) SetImage(val OptString) {
+	s.Image = val
+}
+
+// SetPorts sets the value of Ports.
+func (s *PackRunTopologyComponentsItem) SetPorts(val []int) {
+	s.Ports = val
+}
+
+// SetScrape sets the value of Scrape.
+func (s *PackRunTopologyComponentsItem) SetScrape(val OptString) {
+	s.Scrape = val
+}
+
+// SetWithin sets the value of Within.
+func (s *PackRunTopologyComponentsItem) SetWithin(val OptString) {
+	s.Within = val
+}
+
+// SetPlatform sets the value of Platform.
+func (s *PackRunTopologyComponentsItem) SetPlatform(val OptBool) {
+	s.Platform = val
 }
 
 type PackRunTopologyLinksItem struct {
@@ -23130,6 +23214,12 @@ type PackRunTopologyRolesItem struct {
 	Vcpu     OptInt     `json:"vcpu"`
 	RAMGB    OptFloat64 `json:"ram_gb"`
 	Platform OptString  `json:"platform"`
+	// The role's machines by name.
+	Machines []string `json:"machines"`
+	// The disks ordered for every created machine of the role.
+	Disks []PackRunTopologyRolesItemDisksItem `json:"disks"`
+	// The load comes from this role.
+	Load OptBool `json:"load"`
 }
 
 // GetKey returns the value of Key.
@@ -23162,6 +23252,21 @@ func (s *PackRunTopologyRolesItem) GetPlatform() OptString {
 	return s.Platform
 }
 
+// GetMachines returns the value of Machines.
+func (s *PackRunTopologyRolesItem) GetMachines() []string {
+	return s.Machines
+}
+
+// GetDisks returns the value of Disks.
+func (s *PackRunTopologyRolesItem) GetDisks() []PackRunTopologyRolesItemDisksItem {
+	return s.Disks
+}
+
+// GetLoad returns the value of Load.
+func (s *PackRunTopologyRolesItem) GetLoad() OptBool {
+	return s.Load
+}
+
 // SetKey sets the value of Key.
 func (s *PackRunTopologyRolesItem) SetKey(val string) {
 	s.Key = val
@@ -23190,6 +23295,58 @@ func (s *PackRunTopologyRolesItem) SetRAMGB(val OptFloat64) {
 // SetPlatform sets the value of Platform.
 func (s *PackRunTopologyRolesItem) SetPlatform(val OptString) {
 	s.Platform = val
+}
+
+// SetMachines sets the value of Machines.
+func (s *PackRunTopologyRolesItem) SetMachines(val []string) {
+	s.Machines = val
+}
+
+// SetDisks sets the value of Disks.
+func (s *PackRunTopologyRolesItem) SetDisks(val []PackRunTopologyRolesItemDisksItem) {
+	s.Disks = val
+}
+
+// SetLoad sets the value of Load.
+func (s *PackRunTopologyRolesItem) SetLoad(val OptBool) {
+	s.Load = val
+}
+
+type PackRunTopologyRolesItemDisksItem struct {
+	Key string `json:"key"`
+	GB  int    `json:"gb"`
+	// The provider's name of the disk type.
+	Type OptString `json:"type"`
+}
+
+// GetKey returns the value of Key.
+func (s *PackRunTopologyRolesItemDisksItem) GetKey() string {
+	return s.Key
+}
+
+// GetGB returns the value of GB.
+func (s *PackRunTopologyRolesItemDisksItem) GetGB() int {
+	return s.GB
+}
+
+// GetType returns the value of Type.
+func (s *PackRunTopologyRolesItemDisksItem) GetType() OptString {
+	return s.Type
+}
+
+// SetKey sets the value of Key.
+func (s *PackRunTopologyRolesItemDisksItem) SetKey(val string) {
+	s.Key = val
+}
+
+// SetGB sets the value of GB.
+func (s *PackRunTopologyRolesItemDisksItem) SetGB(val int) {
+	s.GB = val
+}
+
+// SetType sets the value of Type.
+func (s *PackRunTopologyRolesItemDisksItem) SetType(val OptString) {
+	s.Type = val
 }
 
 // Ref: #/components/schemas/PackRunValidation

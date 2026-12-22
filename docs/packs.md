@@ -1837,7 +1837,11 @@ role or a service. The deploy dials every link and fails when one does not
 answer; the topology draws it. `port` is the one dialed, by default the
 first the target declares; `local = True` is the instance on the same
 machine only (what a config calls `127.0.0.1`); a service linked to itself
-is a cluster, every instance reaching the others. A link that starts at a
+is a cluster, every instance reaching the others. A container that runs two
+programs (Patroni and the PostgreSQL it starts) names the second one:
+`process("patroni", server, 8008)` is an end of links like a service, with
+the port that is its own, and is drawn apart from its container. It starts
+nothing: the service does. A link that starts at a
 service is a flow of its container in Graphene (`flowsOf`,
 `pipelines/internal/packrun/flows.go`), so the tree of a finished run still
 has it; a link from a role or a job lives in the run's plan. The bandwidth

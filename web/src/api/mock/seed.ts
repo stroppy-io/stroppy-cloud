@@ -17,6 +17,8 @@ import type {
   Webhook,
   WebhookDelivery,
 } from '@api/types'
+import lakehouse from './stands/lakehouse.json'
+import patroni from './stands/patroni.json'
 import type { MockStore, RunLive, TenantData } from './store'
 import { daysAgo, durationStr, hoursAgo, iso, minutesAgo, pick, rng } from './util'
 
@@ -637,10 +639,13 @@ export interface RunSpec {
   keep?: string
   rating?: { tenant?: boolean; global?: boolean }
   standOp?: { stand: string; kind: 'enroll' | 'deploy'; machines?: string[] }
+  /** The plan of a published test, as the server computed it. */
+  stand?: Schemas['PackRunTopology']
 }
 
 // Machines of a test: the roles its stand takes, from its inputs.
 function rolesFor(spec: RunSpec): { role: string; count: number; size: string }[] {
+  if (spec.stand) return spec.stand.roles.map((r) => ({ role: r.key, count: r.count, size: 'm' }))
   const replicas = spec.inputs.replicas === 2 ? 3 : 1
   if (spec.packName === 'postgres' && spec.test.endsWith('tpch'))
     return [
@@ -658,14 +663,14 @@ function packSpecOf(spec: RunSpec): Schemas['PackRunSpec'] {
   const roles = rolesFor(spec)
   return {
     inputs: Object.fromEntries(Object.entries(spec.inputs).map(([k, v]) => [k, String(v)])),
-    topology: {
+    topology: spec.stand ?? {
       roles: roles.map((r) => ({
         key: r.role,
         size: r.size,
         count: r.count,
         created: spec.status === 'pending' ? 0 : r.count,
       })),
-      services: [],
+      components: [],
       resources: [],
       links: [],
     },
@@ -740,7 +745,7 @@ export function buildLive(run: Run, spec: RunSpec, seedNum: number): RunLive {
   const startedMs = run.started_at ? Date.parse(run.started_at) : Date.now()
   const machines: RunOverview['machines'] = roles.flatMap((role) =>
     Array.from({ length: role.count }, (_, i) => ({
-      name: `${spec.id}-${role.role}-${i + 1}`,
+      name: spec.stand ? `${role.role}-${i + 1}` : `${spec.id}-${role.role}-${i + 1}`,
       role: role.role,
       status: run.status === 'pending' ? ('pending' as const) : ('ready' as const),
       presence: run.status === 'pending' ? ('offline' as const) : ('online' as const),
@@ -752,30 +757,42 @@ export function buildLive(run: Run, spec: RunSpec, seedNum: number): RunLive {
       last_heartbeat_at: iso(startedMs - Math.floor(r() * 60_000)),
     }))
   )
-  const components: RunOverview['components'] = machines.flatMap((m) =>
-    m.role === 'runner'
-      ? [
-          {
-            id: `${m.name}-stroppy`,
-            role: 'runner',
-            engine: 'stroppy',
-            image: 'ghcr.io/stroppy-io/stroppy:6.5',
+  const components: RunOverview['components'] = machines.flatMap((m): RunOverview['components'] =>
+    spec.stand
+      ? spec.stand.components
+          .filter((c) => c.machines.includes(m.name) && !c.within)
+          .map((c) => ({
+            id: `${run.id}-${m.name}-${c.key}`,
+            role: m.role,
+            engine: c.key,
+            image: c.image,
             machine: m.name,
             status: 'ready' as const,
             endpoints: [],
-          },
-        ]
-      : [
-          {
-            id: `${m.name}-postgres`,
-            role: 'db',
-            engine: 'postgres',
-            image: `postgres:${spec.inputs.version ?? 17}`,
-            machine: m.name,
-            status: 'ready' as const,
-            endpoints: [{ name: 'pg', address: m.address, port: 5432 }],
-          },
-        ]
+          }))
+      : m.role === 'runner'
+        ? [
+            {
+              id: `${m.name}-stroppy`,
+              role: 'runner',
+              engine: 'stroppy',
+              image: 'ghcr.io/stroppy-io/stroppy:6.5',
+              machine: m.name,
+              status: 'ready' as const,
+              endpoints: [],
+            },
+          ]
+        : [
+            {
+              id: `${m.name}-postgres`,
+              role: 'db',
+              engine: 'postgres',
+              image: `postgres:${spec.inputs.version ?? 17}`,
+              machine: m.name,
+              status: 'ready' as const,
+              endpoints: [{ name: 'pg', address: m.address, port: 5432 }],
+            },
+          ]
   )
   const stepsFor = (phase: Run['phase']): RunOverview['phases'][number]['steps'] =>
     test.steps
@@ -956,6 +973,7 @@ function tenantMain(): TenantData {
   const specs: RunSpec[] = [
     {
       id: 'run-live-1',
+      stand: patroni,
       name: 'TPC-C 100wh #42',
       test: 'stroppy/postgres-tpcc@0.1.0/tpcc',
       packName: 'postgres-tpcc',
@@ -1040,6 +1058,7 @@ function tenantMain(): TenantData {
     },
     {
       id: 'run-tpcc-3',
+      stand: lakehouse,
       name: 'TPC-C HA #12',
       test: 'stroppy/postgres-tpcc@0.1.0/tpcc-ha',
       packName: 'postgres-tpcc',

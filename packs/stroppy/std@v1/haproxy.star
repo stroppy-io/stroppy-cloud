@@ -28,7 +28,8 @@ def _text(port, metrics_port, target_port, check, peers):
 def haproxy(on, target, port, key = "haproxy", check = None, metrics_port = 8405):
     """Listens on `port` of every machine of `on`, over every instance of
     `target`. check: struct(path, port), the HTTP answer that makes an
-    instance fit for this listener; a TCP check without it. metrics_port: a
+    instance fit for this listener, by = the program that gives it when it is
+    not the target itself; a TCP check without it. metrics_port: a
     second proxy on one machine takes another."""
     def files(m):
         peers = sorted(target.service.on(target.on).instances(), key = lambda p: p.machine.name)
@@ -41,4 +42,7 @@ def haproxy(on, target, port, key = "haproxy", check = None, metrics_port = 8405
         ready = ["CMD", "bash", "-ec", ("haproxy -c -f %s >/dev/null; exec 3<>/dev/tcp/127.0.0.1/%d; " +
                  "printf 'GET /metrics HTTP/1.0\\r\\n\\r\\n' >&3; grep -q 'haproxy_backend_active_servers{proxy=\"main\"} [1-9]' <&3") % (_conf, metrics_port)],
     )
-    return product(server, port, protocol = target.protocol, talks = [to(target)], on = on)
+    talks = [to(target)]
+    if check != None and check.port != target.port:
+        talks.append(struct(service = getattr(check, "by", target.service), protocol = "http", port = check.port, label = "health check", local = False))
+    return product(server, port, protocol = target.protocol, talks = talks, on = on)

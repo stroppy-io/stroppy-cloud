@@ -2,6 +2,9 @@ package api
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"strconv"
 	"strings"
@@ -18,7 +21,7 @@ import (
 )
 
 // Streams is the WebSocket source over the same mappers the REST
-// endpoints use: run.overview/{id}, run.events/{id},
+// endpoints use: run.overview/{id}, run.tree/{id}, run.events/{id},
 // tenant.runs/{slug}, run.logs/{id}, and the terminal
 // agent.pty/{run}/{machine}.
 type Streams struct{ h *Handler }
@@ -136,6 +139,26 @@ func (s *Streams) snapshot(ctx context.Context, actor auth.Actor, topic string) 
 		stamp := fmt.Sprintf("%d/%s/%s/%t", r.LastEventID, r.Status, r.UpdatedAt.Format("20060102150405.000"), live)
 
 		return overviewOf(r, live), stamp, nil
+	case "run.tree":
+		r, err := s.runOf(ctx, actor, arg)
+		if err != nil {
+			return nil, "", err
+		}
+
+		node, err := s.h.deps.Runs.LiveTree(ctx, &r)
+		if err != nil {
+			return nil, "", err
+		}
+
+		digest, err := treeVersion(node)
+		if err != nil {
+			return nil, "", err
+		}
+
+		// The generated encoder is on the pointer.
+		tree := treeOf(node)
+
+		return &tree, digest, nil
 	case "run":
 		r, err := s.runOf(ctx, actor, arg)
 		if err != nil {
@@ -162,6 +185,19 @@ func (s *Streams) snapshot(ctx context.Context, actor auth.Actor, topic string) 
 	default:
 		return nil, "", errs.Invalid("unknown topic " + kind)
 	}
+}
+
+// treeVersion is the digest of a tree's content: Graphene names no
+// version of it, and a push goes out only when a record changed.
+func treeVersion(node run.TreeNode) (string, error) {
+	raw, err := json.Marshal(node)
+	if err != nil {
+		return "", fmt.Errorf("digest the run tree: %w", err)
+	}
+
+	digest := sha256.Sum256(raw)
+
+	return hex.EncodeToString(digest[:]), nil
 }
 
 // Events answers run.events/{id} after a cursor (event id) and

@@ -182,7 +182,7 @@
       "title": "Машины",
       "online": "{{online}} / {{total}} онлайн",
       "hardware": "Железо",
-      "class": "класс {{class}}",
+      "class": "класс {{type}}",
       "presence": "Агент",
       "address": "Адрес",
       "public": "публичный",
@@ -390,39 +390,13 @@
   "topology": {
     "empty": "В этом запуске нет машин",
     "emptyHint": "Стенд не успел появиться, или его записи уже удалены.",
-    "provisioning": "Создаём машины…",
-    "noContainers": "контейнеров пока нет",
-    "server": "Stroppy Cloud",
-    "serverHint": "control plane · агенты",
-    "external": "внешний эндпоинт",
-    "roles": {
-      "runner": "Раннер",
-      "proxy": "Прокси",
-      "db": "База",
-      "replica": "Реплика",
-      "coordinator": "Координатор",
-      "monitor": "Мониторинг",
-      "other": "Прочее"
-    },
-    "edges": {
-      "flow": "трафик",
-      "replication": "репликация",
-      "proxy": "проксирование",
-      "coordination": "координация",
-      "control": "управление агентом"
-    },
+    "provisioning": "Стенд ещё не известен",
     "controls": {
       "zoomIn": "Приблизить",
       "zoomOut": "Отдалить",
       "fit": "Вписать в окно"
     },
-    "drawer": {
-      "machine": "Машина",
-      "component": "Контейнер",
-      "gone": "Этой записи больше нет в обзоре"
-    },
     "fields": {
-      "id": "ID",
       "name": "Имя",
       "role": "Роль",
       "status": "Статус",
@@ -440,10 +414,7 @@
       "publicIp": "Публичный IP",
       "resource": "Ресурс провайдера",
       "machine": "Машина",
-      "engine": "Движок",
-      "image": "Образ",
-      "endpoints": "Эндпоинты",
-      "scrape": "Сбор метрик"
+      "image": "Образ"
     },
     "actions": {
       "logsMachine": "Логи этой машины",
@@ -451,7 +422,41 @@
       "metrics": "Метрики",
       "shell": "Открыть терминал"
     },
-    "title": "Топология"
+    "title": "Топология",
+    "every": "каждая",
+    "everyMachine": "Каждая машина",
+    "metricsPath": "Путь метрик",
+    "servers": "Серверы Stroppy",
+    "gone": "Стенд уже удалён",
+    "load": "Генератор нагрузки",
+    "onlyOn": "на {{machine}}",
+    "onSome": "на {{count}} из {{total}}",
+    "stateOf": "{{state}}: {{count}} из {{total}}",
+    "state": {
+      "pending": "ждёт",
+      "creating": "поднимается",
+      "ready": "работает",
+      "failed": "сбой",
+      "offline": "нет связи",
+      "deleting": "удаляется",
+      "deleted": "удалено"
+    },
+    "panel": {
+      "close": "Закрыть",
+      "machines": "Где стоит",
+      "connectsTo": "Обращается к",
+      "connectedFrom": "К нему обращаются",
+      "scrapes": "Собирает метрики",
+      "sameMachine": "на той же машине",
+      "image": "Образ",
+      "within": "Процесс в контейнере",
+      "scrape": "Метрики отдаёт",
+      "runs": "Что работает"
+    },
+    "disk_one": "{{count}} диск {{gb}} ГБ {{type}}",
+    "disk_few": "{{count}} диска по {{gb}} ГБ {{type}}",
+    "disk_many": "{{count}} дисков по {{gb}} ГБ {{type}}",
+    "disk_other": "{{count}} диска по {{gb}} ГБ {{type}}"
   },
   "metrics": {
     "allGroups": "Все группы",

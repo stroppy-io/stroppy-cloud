@@ -4,11 +4,9 @@ import (
 	"context"
 	"fmt"
 	"math"
-	"sync"
 	"time"
 
 	"github.com/google/uuid"
-	"golang.org/x/sync/singleflight"
 
 	"github.com/stroppy-io/stroppy-cloud/pipelines/spec"
 )
@@ -44,27 +42,13 @@ func (NoProgress) Of(context.Context, *Run) StepLive { return StepLive{} }
 type Progress struct {
 	metrics MetricValues
 	url     string
-	every   time.Duration
-	now     func() time.Time
-	// asks makes readers that come together ask the store once.
-	asks singleflight.Group
-
-	mu      sync.Mutex
-	samples map[uuid.UUID]progressSample
-}
-
-// progressSample is one run's last sample and when it was read.
-type progressSample struct {
-	live StepLive
-	at   time.Time
+	samples *sampled[StepLive]
 }
 
 // NewProgress reads progress from the store at url (empty: none is read),
 // at most once per run in every; now is the clock.
 func NewProgress(metrics MetricValues, url string, every time.Duration, now func() time.Time) *Progress {
-	return &Progress{
-		metrics: metrics, url: url, every: every, now: now, samples: map[uuid.UUID]progressSample{},
-	}
+	return &Progress{metrics: metrics, url: url, samples: newSampled[StepLive](every, now)}
 }
 
 // Of is the open step's sample: nothing for a finished run, a run without an
@@ -75,20 +59,11 @@ func (p *Progress) Of(ctx context.Context, run *Run) StepLive {
 		return StepLive{}
 	}
 
-	// Every reader goes through one flight per run: one that comes while
-	// another reads joins it, and one that comes right after finds the sample
-	// the flight kept before it answered its readers.
-	read, err, _ := p.asks.Do(run.ID.String(), func() (any, error) {
-		if live, fresh := p.fresh(run.ID); fresh {
-			return live, nil
-		}
-
+	kept, err := p.samples.of(run.ID, func() (StepLive, error) {
 		live := p.read(ctx, run.ID, step.StepWindow)
 		if err := ctx.Err(); err != nil {
-			return nil, fmt.Errorf("read progress: %w", err)
+			return StepLive{}, fmt.Errorf("read progress: %w", err)
 		}
-
-		p.remember(run.ID, live)
 
 		return live, nil
 	})
@@ -96,47 +71,7 @@ func (p *Progress) Of(ctx context.Context, run *Run) StepLive {
 		return StepLive{}
 	}
 
-	switch live := read.(type) {
-	case StepLive:
-		return live
-	default:
-		return StepLive{}
-	}
-}
-
-// fresh is the run's sample while it stands.
-func (p *Progress) fresh(runID uuid.UUID) (StepLive, bool) {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-
-	sample, found := p.samples[runID]
-	if !found {
-		return StepLive{}, false
-	}
-
-	if p.now().Sub(sample.at) >= p.every {
-		delete(p.samples, runID)
-
-		return StepLive{}, false
-	}
-
-	return sample.live, true
-}
-
-// remember keeps the run's sample and forgets those that no longer stand.
-func (p *Progress) remember(runID uuid.UUID, live StepLive) {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-
-	now := p.now()
-
-	for other, sample := range p.samples {
-		if now.Sub(sample.at) >= p.every {
-			delete(p.samples, other)
-		}
-	}
-
-	p.samples[runID] = progressSample{live: live, at: now}
+	return kept.value
 }
 
 // read asks the store for what the step names, scoped to the run.

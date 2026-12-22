@@ -210,45 +210,55 @@ func packMachineOrder(machine spec.MachineBinding) oas.PackMachineOrder {
 
 func packTopologyOf(plan *bind.Plan) oas.PackRunTopology {
 	topology := oas.PackRunTopology{
-		Roles:    make([]oas.PackRunTopologyRolesItem, 0, len(plan.Roles)),
-		Services: plan.Services, Resources: plan.Resources, Links: make([]oas.PackRunTopologyLinksItem, 0, len(plan.Links)),
+		Roles:      make([]oas.PackRunTopologyRolesItem, 0, len(plan.Roles)),
+		Components: make([]oas.PackRunTopologyComponentsItem, 0, len(plan.Components)),
+		Resources:  plan.Resources,
+		Links:      make([]oas.PackRunTopologyLinksItem, 0, len(plan.Links)),
 	}
+
 	for _, role := range plan.Roles {
-		item := oas.PackRunTopologyRolesItem{Key: role.Key, Count: role.Count, Created: role.Created}
-		if role.VCPU > 0 {
-			item.Vcpu.SetTo(role.VCPU)
-			item.RAMGB.SetTo(role.RAMGB)
-		}
+		topology.Roles = append(topology.Roles, topologyRoleOf(role))
+	}
 
-		if role.Platform != "" {
-			item.Platform.SetTo(role.Platform)
-		}
-
-		topology.Roles = append(topology.Roles, item)
+	for _, component := range plan.Components {
+		topology.Components = append(topology.Components, oas.PackRunTopologyComponentsItem{
+			Key: component.Key, Machines: component.Machines, Image: optString(component.Image), Ports: component.Ports,
+			Scrape: optString(component.Scrape), Within: optString(component.Within), Platform: optTrue(component.Platform),
+		})
 	}
 
 	for _, link := range plan.Links {
-		item := oas.PackRunTopologyLinksItem{From: link.From, To: link.To}
-		if link.Protocol != "" {
-			item.Protocol.SetTo(link.Protocol)
+		item := oas.PackRunTopologyLinksItem{
+			From: link.From, To: link.To,
+			Protocol: optString(link.Protocol), Label: optString(link.Label), Local: optTrue(link.Local),
 		}
-
 		if link.Port != 0 {
 			item.Port.SetTo(link.Port)
-		}
-
-		if link.Label != "" {
-			item.Label.SetTo(link.Label)
-		}
-
-		if link.Local {
-			item.Local.SetTo(true)
 		}
 
 		topology.Links = append(topology.Links, item)
 	}
 
 	return topology
+}
+
+func topologyRoleOf(role bind.RolePlan) oas.PackRunTopologyRolesItem {
+	item := oas.PackRunTopologyRolesItem{
+		Key: role.Key, Count: role.Count, Created: role.Created, Platform: optString(role.Platform),
+		Machines: role.Machines, Load: optTrue(role.Load),
+	}
+	if role.VCPU > 0 {
+		item.Vcpu.SetTo(role.VCPU)
+		item.RAMGB.SetTo(role.RAMGB)
+	}
+
+	for _, disk := range role.Disks {
+		item.Disks = append(item.Disks, oas.PackRunTopologyRolesItemDisksItem{
+			Key: disk.Key, GB: disk.GB, Type: optString(disk.Type),
+		})
+	}
+
+	return item
 }
 
 func packSpecOf(snapshot *run.PackSnapshot) oas.PackRunSpec {

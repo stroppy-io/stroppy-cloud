@@ -50,6 +50,7 @@
     "@xterm/xterm": "6.0.0",
     "@xyflow/react": "^12",
     "driver.js": "1.9.0",
+    "elkjs": "0.12.2",
     "i18next": "^26.3.6",
     "monaco-languageclient": "11.0.3",
     "motion": "14.1.1",

@@ -142,6 +142,7 @@ func addStand(add adder) {
 	add(abi.ModStand, "host.unit", hostBuiltin("unit"))
 	add(abi.ModStand, "host.mount", hostBuiltin("mount"))
 	add(abi.ModStand, "link", linkBuiltin)
+	add(abi.ModStand, "process", processBuiltin)
 	add(abi.ModStand, "tls", tlsBuiltin)
 }
 

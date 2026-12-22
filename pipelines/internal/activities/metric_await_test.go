@@ -76,11 +76,14 @@ func TestMetricAwaitEndsWhenTheValueBreaksTheBound(t *testing.T) {
 func TestMetricAwaitNeedsTheHold(t *testing.T) {
 	t.Parallel()
 
+	// The asks are counted: one late by an interval would end the hold early.
+	const wide = 10 * tick
+
 	server, asks := victoriaInTurn(2, 2, 0, 2, 2, 2)
 	defer server.Close()
 
 	got, err := metricAwait(t.Context(), MetricAwaitRequest{
-		URL: server.URL, Query: `steal`, Above: above(1), Hold: 2 * tick, Interval: tick,
+		URL: server.URL, Query: `steal`, Above: above(1), Hold: 2 * wide, Interval: wide,
 	}, (&beats{}).record)
 
 	require.NoError(t, err)

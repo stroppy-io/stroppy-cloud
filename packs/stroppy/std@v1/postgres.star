@@ -1,7 +1,7 @@
 # PostgreSQL: one server, or the machines of a role under Patroni. It knows
 # the product: images, ports, readiness, metrics, a configuration that fits
 # the machine. How many machines, and whether there is a cluster, it is told.
-load("@stand", "service")
+load("@stand", "link", "process", "service")
 load("@test", "input")
 load("postgres_names.star", "both", "only_17", "only_18")
 load("product.star", "product", "to")
@@ -197,10 +197,15 @@ def patroni(on, etcd, key = "postgres", version = "17", settings = {}, clients =
         after = [etcd.service],
         ready = ["CMD-SHELL", "curl -fs http://127.0.0.1:%d/health >/dev/null && psql -h 127.0.0.1 -U %s -c 'SELECT 1'" % (_rest, login.user)],
     )
+    # Two programs in one container: Patroni starts the server beside it, asks
+    # etcd who leads, and answers a proxy that asks the same.
+    manager = process("patroni", server, _rest)
     return product(
-        server, PORT, protocol = "postgres", items = exporter_of(key, on, server, url("127.0.0.1")), on = on,
-        talks = [to(etcd, label = "who is the primary")], cluster = struct(port = PORT, label = "replication"),
+        server, PORT, protocol = "postgres", on = on, items = exporter_of(key, on, server, url("127.0.0.1")) + [
+            link(manager, server, protocol = "postgres", port = PORT, label = "starts and watches", local = True),
+            link(manager, etcd.service, protocol = etcd.protocol, port = etcd.port, label = "who is the primary"),
+        ], cluster = struct(port = PORT, label = "replication"),
         # Who is the primary changes: a proxy asks each node over HTTP.
-        primary = struct(path = "/primary", port = _rest), replica = struct(path = "/replica", port = _rest),
+        primary = struct(path = "/primary", port = _rest, by = manager), replica = struct(path = "/replica", port = _rest, by = manager),
         huge_pages = _pages(version, clients, data, settings),
     )

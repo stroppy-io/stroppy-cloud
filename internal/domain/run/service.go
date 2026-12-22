@@ -39,6 +39,8 @@ type Service struct {
 	pipelines PipelineReadiness
 	log       *xlog.Logger
 	nudge     chan struct{}
+	// trees are the live trees the pages watch, read once an interval.
+	trees *sampled[TreeNode]
 }
 
 // NewService wires the use cases.
@@ -48,8 +50,16 @@ func NewService(repo Repository, g Graphene, access Access, profiles Profiles, p
 	return &Service{
 		repo: repo, graphene: g, access: access, profiles: profiles, publisher: publisher,
 		audit: auditSvc, scope: scope, nudge: make(chan struct{}, 1),
+		trees: newSampled[TreeNode](treeEvery, time.Now),
 	}
 }
+
+// How often Graphene is asked for the tree of a run somebody watches, and how
+// long one answer may take.
+const (
+	treeEvery   = 2 * time.Second
+	treeTimeout = 10 * time.Second
+)
 
 const auditRun = "run"
 
@@ -496,8 +506,28 @@ func (s *Service) Tree(ctx context.Context, actor auth.Actor, tenantID, id uuid.
 	if err != nil {
 		return TreeNode{}, err
 	}
-	sctx := s.scope(ctx, r.GrapheneNamespace)
-	tree, err := s.graphene.Tree(sctx, r.GrapheneRef())
+
+	return s.treeOf(ctx, &r)
+}
+
+// LiveTree is the tree of a run the caller already may read, at most
+// treeEvery old: every page watching the run shares one reading. The reading
+// belongs to all of them, so the first one leaving does not cancel it.
+func (s *Service) LiveTree(ctx context.Context, r *Run) (TreeNode, error) {
+	kept, err := s.trees.of(r.ID, func() (TreeNode, error) {
+		ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), treeTimeout)
+		defer cancel()
+
+		return s.treeOf(ctx, r)
+	})
+
+	return kept.value, err
+}
+
+func (s *Service) treeOf(ctx context.Context, run *Run) (TreeNode, error) {
+	sctx := s.scope(ctx, run.GrapheneNamespace)
+
+	tree, err := s.graphene.Tree(sctx, run.GrapheneRef())
 	if err != nil {
 		return TreeNode{}, err
 	}
@@ -505,8 +535,8 @@ func (s *Service) Tree(ctx context.Context, actor auth.Actor, tenantID, id uuid.
 	// tree; the stand names this run as the holder, so it comes back
 	// here — the kept infrastructure and the artifacts alike, because
 	// the tree is what the run still has.
-	if r.StandKept {
-		held, err := s.graphene.Holdings(sctx, r.Snapshot.GrapheneStandRef(), r.GrapheneRef())
+	if run.StandKept {
+		held, err := s.graphene.Holdings(sctx, run.Snapshot.GrapheneStandRef(), run.GrapheneRef())
 		if err != nil {
 			return TreeNode{}, err
 		}

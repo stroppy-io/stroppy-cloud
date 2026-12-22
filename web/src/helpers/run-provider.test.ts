@@ -18,7 +18,7 @@ it('shows the provider and the machines ordered for new machines, not borrowed o
             { key: 'attached', count: 1, created: 0 },
             { key: 'worker_custom', count: 3, created: 2, vcpu: 16, ram_gb: 64 },
           ],
-          services: [],
+          components: [],
           resources: [],
           links: [],
         },

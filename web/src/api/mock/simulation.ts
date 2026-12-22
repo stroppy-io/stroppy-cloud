@@ -1,6 +1,7 @@
 import type { Run, RunEvent, RunPhase } from '@api/types'
 import { testOf } from './seed'
 import type { MockStore, RunLive } from './store'
+import { treeOf } from './tree'
 import { durationStr, iso, rng } from './util'
 
 // Drives running runs through their phases and package steps in
@@ -285,6 +286,7 @@ class Simulation {
   private publishRun(slug: string, run: Run, live: RunLive): void {
     this.emit(`run/${run.id}`, run)
     this.emit(`run.overview/${run.id}`, live.overview)
+    this.emit(`run.tree/${run.id}`, treeOf(run, live))
     this.emit(`tenant.runs/${slug}`, { data: [run] })
   }
 }

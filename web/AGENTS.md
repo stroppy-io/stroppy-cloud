@@ -46,6 +46,7 @@ Stroppy Cloud запускает бенчмарки из пакетов. Тес�
 | Тайминг/шорткаты | `@tanstack/react-pacer`, `@tanstack/react-hotkeys` | debounce/throttle/batch (валидация, WS-батчи логов); GitHub-style `g r`, `/`, `?` |
 | Devtools | `@tanstack/react-devtools` + query/router плагины | dev-only |
 | i18n | i18next + react-i18next, локали `ru`/`en` | как в komeet; мажоры i18next/react-i18next = те, что требует `@grafana/i18n` (один экземпляр на приложение) |
+| Схема стенда | `@xyflow/react` 12 рисует, `elkjs` 0.12.2 раскладывает | ELK грузится лениво и считает в воркере (`runs/topology/elk.ts`) |
 | Тосты | sonner, стилизован через `useTheme2` | в `@grafana/ui` тостов нет (они в runtime) |
 | Тесты | vitest (+ существующий node contract-тест) | `yarn test` |
 | Линт/формат | biome | 2 пробела, width 100, single quotes, без `;` |
@@ -212,7 +213,7 @@ Grafana-плагин-ориентированные компоненты.
 Своё, что точно пишем: `AppShell` (topnav + контент), `PageHeader`
 (GitHub-style заголовок с табами и actions), `AppLink` (router `Link` в стилях
 `TextLink`), `StatusIcon`/`StatusBadge` рана, `PhaseTimeline`, `RunProgress`,
-`TopologyPreview`, `SchemaForm` (generic schemapb-рендерер), `LogView`
+`TopologyView`, `SchemaForm` (generic schemapb-рендерер), `LogView`
 (виртуализированный tail на `react-virtual`), `Toast` (sonner в теме), `KeyValueList`
 (sidebar метаданных), `DiffView`.
 
@@ -360,7 +361,7 @@ Grafana-плагин-ориентированные компоненты.
   **Правда — код сервера** (`internal/transport/ws`, `internal/api/streams.go`),
   `openapi/README.md` частично устарел (`ready/dropped/closed`, auth первым
   сообщением там описаны, в коде нет).
-- Топики: `run.overview/{id}`, `run/{id}`, `run.events/{id}`,
+- Топики: `run.overview/{id}`, `run/{id}`, `run.tree/{id}`, `run.events/{id}`,
   `run.logs/{id}`, `tenant.runs/{slug}`.
   `agent.pty/{run}/{machine}` открывает двустороннюю оболочку из топологии
   для участника тенанта и выше, пока машина живого или сохранённого стенда
@@ -655,10 +656,29 @@ activity, пакетный обзор показывает платформен�
 калибровки (`machineHardware` в `internal/api/runs.go`, поля
 `RunOverview.machines`). Неизвестное — прочерк, не класс линейки.
 
-**Топология пакетного прогона** читает машины и контейнеры из проекции
-событий (`RunOverview`). Роль — ключ из теста, не значение каталога БД.
-План в `Run.pack_spec` не выдаётся за реально развёрнутые машины. Если
-путей для проверки не было, обзор не показывает успешную связность.
+**Топология прогона** (`components/runs/topology`) — инженерный чертёж
+стенда: что стоит на каждой машине и кто к кому ходит.
+
+- `model.ts` собирает роли, компоненты и связи из плана прогона
+  (`Run.pack_spec.topology`), а у прогона без компонентов в плане — из
+  `RunOverview`. Состояния (`statesOf`) — только живые: записи Graphene
+  (`run.tree`, метки `machine` и `service`), машины и связь с агентом из
+  `run.overview`. План за развёрнутое не выдаётся: чего ещё нет, то ждёт.
+- Связи идут между компонентами, не между машинами. Одна к одной — линия с
+  подписью; если экземпляров несколько, все сходятся в одну именованную
+  шину. Экспортёр стоит под тем, что он читает; node-exporter и агент —
+  внизу каждой машины. Диск — строка в шапке машины.
+- Путь метрик виден сразу: источник → агент → Graphene → Victoria.
+- `layout.ts` раскладывает схему через ELK в воркере (`elk.ts`): приход
+  состояний её не перекладывает. Ничего не перетаскивается.
+- `software.ts` красит, не зная продуктов: один образ — один цвет, цвета
+  выдаются в порядке, в котором запрос доходит от нагрузки. Зелёный,
+  жёлтый и красный — только состояния. На карточке только имя, порт и тег
+  образа; слово о состоянии появляется, когда оно не «работает».
+- Роли раскрыты до каждой машины; стенд больше 12 машин открывается
+  свёрнутым. Детали выбранного — панель рядом со схемой.
+
+Если путей для проверки не было, обзор не показывает успешную связность.
 
 **Список прогонов тенанта** (`components/runs/RunListPage.tsx`) — три
 общих столбца, одинаковых для любого пакета: Run, Setup, Results
@@ -1172,7 +1192,7 @@ cd web && yarn lint     # biome check
   `Route.useSearch()` и пишет `navigate({ search: prev => ({...prev, ...next}),
   replace: true })`.
 - **Live**: `useTopic({ topic, queryKey, merge, batchMs })` кладёт WS-ивенты в
-  тот же ключ, что REST. Топики: `run/{id}`, `run.overview/{id}`,
+  тот же ключ, что REST. Топики: `run/{id}`, `run.overview/{id}`, `run.tree/{id}`,
   `run.events/{id}`, `run.logs/{id}`,
   `tenant.runs/{slug}`.
 - **UI-кит**: `app/Page`, `app/PageHeader` (crumbs/title/badge/actions/tabs),

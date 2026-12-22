@@ -114,7 +114,7 @@ components:
         expected_ms: { type: integer, format: int64, minimum: 0 }
     PackRunTopology:
       type: object
-      required: [roles, services, resources, links]
+      required: [roles, components, resources, links]
       properties:
         roles:
           type: array
@@ -128,7 +128,32 @@ components:
               vcpu: { type: integer, description: The machine the launch orders for the created machines. }
               ram_gb: { type: number }
               platform: { type: string }
-        services: { type: array, items: { type: string } }
+              machines: { type: array, items: { type: string }, description: The role's machines by name. }
+              disks:
+                type: array
+                description: The disks ordered for every created machine of the role.
+                items:
+                  type: object
+                  required: [key, gb]
+                  properties:
+                    key: { type: string }
+                    gb: { type: integer }
+                    type: { type: string, description: The provider's name of the disk type. }
+              load: { type: boolean, description: The load comes from this role. }
+        components:
+          type: array
+          description: What runs on the machines, by the names the links use.
+          items:
+            type: object
+            required: [key, machines]
+            properties:
+              key: { type: string }
+              machines: { type: array, items: { type: string } }
+              image: { type: string }
+              ports: { type: array, items: { type: integer } }
+              scrape: { type: string, description: The metrics endpoint the agent reads. }
+              within: { type: string, description: The component whose container runs this program. }
+              platform: { type: boolean, description: The platform puts it on every machine. }
         resources: { type: array, items: { type: string } }
         links:
           type: array
@@ -136,7 +161,7 @@ components:
             type: object
             required: [from, to]
             properties:
-              from: { type: string, description: Key of a role, a service or a job. }
+              from: { type: string, description: Key of a role, a component or a job. }
               to: { type: string }
               protocol: { type: string, description: 'How they talk: tcp, http, grpc, or a name of the package.' }
               port: { type: integer, description: The port dialed; missing when it is the first the target declares. }

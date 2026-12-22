@@ -182,7 +182,7 @@
       "title": "Machines",
       "online": "{{online}} / {{total}} online",
       "hardware": "Hardware",
-      "class": "class {{class}}",
+      "class": "class {{type}}",
       "presence": "Agent",
       "address": "Address",
       "public": "public",
@@ -386,39 +386,13 @@
   "topology": {
     "empty": "No machines in this run",
     "emptyHint": "The stand never came up, or its records are already gone.",
-    "provisioning": "Provisioning machines…",
-    "noContainers": "no containers yet",
-    "server": "Stroppy Cloud",
-    "serverHint": "control plane · agents",
-    "external": "external endpoint",
-    "roles": {
-      "runner": "Runner",
-      "proxy": "Proxy",
-      "db": "Database",
-      "replica": "Replica",
-      "coordinator": "Coordinator",
-      "monitor": "Monitoring",
-      "other": "Other"
-    },
-    "edges": {
-      "flow": "traffic",
-      "replication": "replication",
-      "proxy": "proxying",
-      "coordination": "coordination",
-      "control": "agent control"
-    },
+    "provisioning": "The stand is not known yet",
     "controls": {
       "zoomIn": "Zoom in",
       "zoomOut": "Zoom out",
       "fit": "Fit to view"
     },
-    "drawer": {
-      "machine": "Machine",
-      "component": "Container",
-      "gone": "This record is no longer in the overview"
-    },
     "fields": {
-      "id": "ID",
       "name": "Name",
       "role": "Role",
       "status": "Status",
@@ -436,10 +410,7 @@
       "publicIp": "Public IP",
       "resource": "Provider resource",
       "machine": "Machine",
-      "engine": "Engine",
-      "image": "Image",
-      "endpoints": "Endpoints",
-      "scrape": "Scrape"
+      "image": "Image"
     },
     "actions": {
       "logsMachine": "Logs of this machine",
@@ -447,7 +418,39 @@
       "metrics": "Metrics",
       "shell": "Open terminal"
     },
-    "title": "Topology"
+    "title": "Topology",
+    "every": "each",
+    "everyMachine": "Every machine",
+    "metricsPath": "Metrics path",
+    "servers": "Stroppy servers",
+    "gone": "The stand is already removed",
+    "load": "Load generator",
+    "onlyOn": "on {{machine}}",
+    "onSome": "on {{count}} of {{total}}",
+    "stateOf": "{{state}}: {{count}} of {{total}}",
+    "state": {
+      "pending": "waiting",
+      "creating": "starting",
+      "ready": "running",
+      "failed": "failed",
+      "offline": "no contact",
+      "deleting": "being removed",
+      "deleted": "removed"
+    },
+    "panel": {
+      "close": "Close",
+      "machines": "Runs on",
+      "connectsTo": "Connects to",
+      "connectedFrom": "Connected from",
+      "scrapes": "Collects metrics from",
+      "sameMachine": "on the same machine",
+      "image": "Image",
+      "within": "Process in the container",
+      "scrape": "Metrics at",
+      "runs": "What runs here"
+    },
+    "disk_one": "{{count}} disk {{gb}} GB {{type}}",
+    "disk_other": "{{count}} disks {{gb}} GB {{type}}"
   },
   "metrics": {
     "allGroups": "All groups",

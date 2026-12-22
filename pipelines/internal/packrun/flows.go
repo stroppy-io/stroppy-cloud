@@ -30,6 +30,11 @@ func (r *run) flowsOf(svc *abi.Service, machine *bind.Machine) []pipeline.Resour
 	var flows []pipeline.ResourceOption
 
 	for _, link := range r.bound.Stand.Links {
+		// Two processes of one container talk inside its record.
+		if link.Local && link.From.Key == link.To.Key {
+			continue
+		}
+
 		target := r.serviceOf(link.To.Key)
 		if link.From.Kind == wordRole || link.From.Key != svc.Key || link.To.Kind == wordRole || target == nil {
 			continue

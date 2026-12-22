@@ -7770,7 +7770,7 @@ components:
       type: object
       required:
       - roles
-      - services
+      - components
       - resources
       - links
       properties:
@@ -7796,10 +7796,60 @@ components:
                 type: number
               platform:
                 type: string
-        services:
+              machines:
+                type: array
+                items:
+                  type: string
+                description: The role's machines by name.
+              disks:
+                type: array
+                description: The disks ordered for every created machine of the role.
+                items:
+                  type: object
+                  required:
+                  - key
+                  - gb
+                  properties:
+                    key:
+                      type: string
+                    gb:
+                      type: integer
+                    type:
+                      type: string
+                      description: The provider's name of the disk type.
+              load:
+                type: boolean
+                description: The load comes from this role.
+        components:
           type: array
+          description: What runs on the machines, by the names the links use.
           items:
-            type: string
+            type: object
+            required:
+            - key
+            - machines
+            properties:
+              key:
+                type: string
+              machines:
+                type: array
+                items:
+                  type: string
+              image:
+                type: string
+              ports:
+                type: array
+                items:
+                  type: integer
+              scrape:
+                type: string
+                description: The metrics endpoint the agent reads.
+              within:
+                type: string
+                description: The component whose container runs this program.
+              platform:
+                type: boolean
+                description: The platform puts it on every machine.
         resources:
           type: array
           items:
@@ -7815,7 +7865,7 @@ components:
               from:
                 type: string
                 description: Key of a role
-                a service or a job.: null
+                a component or a job.: null
               to:
                 type: string
               protocol:

@@ -376,6 +376,28 @@ l = link(db, primary, protocol = "http", port = 8008, label = "health", local = 
 	}, *st.Links[0])
 }
 
+// A program inside a container is an end of links of its own: it is dialed
+// on its own port, not on the first of the service that runs it.
+func TestALinkToAProcess(t *testing.T) {
+	t.Parallel()
+
+	link := exec(t, refsSrc+`
+manager = process("manager", primary, 8008)
+l = link(db, manager)`)["l"]
+	st, err := StandOf(listOf(link))
+	require.NoError(t, err)
+	require.Equal(t, "manager", st.Links[0].To.Name())
+	require.Equal(t, &abi.Process{Key: "manager", Service: "postgres", Port: 8008, Pos: st.Links[0].To.Process.Pos}, st.Links[0].To.Process)
+	require.Equal(t, 8008, st.Links[0].Port)
+
+	link = exec(t, refsSrc+`
+l = link(process("manager", primary, 8008), primary, port = 5432, local = True)`)["l"]
+	st, err = StandOf(listOf(link))
+	require.NoError(t, err)
+	require.Equal(t, "manager", st.Links[0].From.Name())
+	require.Equal(t, "postgres", st.Links[0].To.Name())
+}
+
 type fakeResolver struct{ ip string }
 
 func (f fakeResolver) InstanceIP(string, *abi.Selector) (string, error) { return f.ip, nil }
@@ -477,6 +499,8 @@ func TestErrors(t *testing.T) {
 		{"minutes string", `minutes("5")`, "want number"},
 		{"link end", `link("a", "b")`, "want role | service"},
 		{"link port", `link(role("a"), role("b"), port = 70000)`, "want 1..65535"},
+		{"process port", "db = role(\"db\")\nprocess(\"p\", service(\"s\", on = db, image = \"x\"), 0)", "want 1..65535"},
+		{"process owner", `process("p", role("db"), 80)`, "want service"},
 		{"tls group", `tls("Bad-Group", "/certs")`, "a TLS group and user are keys"},
 		{"tls dir", `tls("g", "certs")`, "container path is absolute"},
 		{"tls user", `tls("g", "/certs", user = "Root")`, "a TLS group and user are keys"},

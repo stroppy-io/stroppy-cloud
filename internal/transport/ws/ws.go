@@ -1,11 +1,12 @@
 // Package ws is the one WebSocket of the API (§10, §16.11): a client
 // subscribes to topics and receives events; a topic is polled from the
-// server's own projection (no Graphene fan-out to browsers), so what the
-// REST endpoints show and what the socket pushes never disagree.
+// server's own projection, so what the REST endpoints show and what the
+// socket pushes never disagree. The one topic read from Graphene, run.tree,
+// is read once an interval per run, however many browsers watch it.
 //
 // Wire: JSON frames {type: subscribe|unsubscribe|input|event|error|ack,
 // topic, sub_id, cursor?, payload}. Topics: run.overview/{id},
-// run.events/{id} (cursor = last event id), suite_run/{id},
+// run.tree/{id}, run.events/{id} (cursor = last event id), suite_run/{id},
 // tenant.runs/{slug}, and the one two-way topic agent.pty/{run}/{machine}:
 // subscribe carries {cols, rows}, events carry {session_id} | {data}
 // (base64) | {closed: {exit_code, message}}, input frames carry

@@ -49,7 +49,7 @@ var (
 	errLazyNotHashable  = errors.New("a lazy reference is not hashable")
 	errSysctlDict       = errors.New("host.sysctl: values: want dict")
 	errSysctlValue      = errors.New("want int or str")
-	errWantNamed        = errors.New("want role, service, job, selector or reference")
+	errWantNamed        = errors.New("want role, service, process, job, selector or reference")
 	errStandWantList    = errors.New("stand: want a list of declarations")
 	errStandWantDecl    = errors.New("stand: want a declaration")
 	errStandWantKind    = errors.New("want role, disk, service, job, host.* or link")
@@ -641,6 +641,23 @@ func hostBuiltin(kind string) body {
 // protocolTCP is how the ends of a link talk when it does not say.
 const protocolTCP = "tcp"
 
+// processBuiltin names a program inside a service's container.
+func processBuiltin(thread *starlark.Thread, args map[string]starlark.Value) (starlark.Value, error) {
+	owner, err := of[*abi.Service](args[kindService])
+	if err != nil {
+		return nil, fmt.Errorf("process %q: service: %w", key(args), err)
+	}
+
+	port, _ := builtins.Int(args[attrPort])
+	if port < 1 || port > abi.MaxPort {
+		return nil, fmt.Errorf("process %q: port %d: %w", key(args), port, errLinkPort)
+	}
+
+	process := &abi.Process{Key: key(args), Service: owner.Key, Port: port, Pos: pos(thread)}
+
+	return obj(abi.TProcess, process.Key, args, process, thread), nil
+}
+
 func linkBuiltin(thread *starlark.Thread, args map[string]starlark.Value) (starlark.Value, error) {
 	from, err := namedOf(args["from"])
 	if err != nil {
@@ -663,6 +680,16 @@ func linkBuiltin(thread *starlark.Thread, args map[string]starlark.Value) (starl
 		}
 
 		link.Port = port
+	}
+
+	// A process is dialed on its own port, not on the service's first.
+	if process, isProcess := builtins.AsObject(args["to"], abi.TProcess); isProcess && link.Port == 0 {
+		target, err := of[*abi.Process](process)
+		if err != nil {
+			return nil, fmt.Errorf("link: to: %w", err)
+		}
+
+		link.Port = target.Port
 	}
 
 	return obj(abi.TLink, "", args, link, thread), nil
@@ -714,6 +741,8 @@ func namedOf(value starlark.Value) (abi.Named, error) {
 		return abi.Named{Kind: kindService, Key: payload.Key}, nil
 	case *abi.Job:
 		return abi.Named{Kind: kindJob, Key: payload.Key}, nil
+	case *abi.Process:
+		return abi.Named{Kind: kindService, Key: payload.Service, Process: payload}, nil
 	case *abi.Selector:
 		return abi.Named{Kind: kindSelector, Key: payload.Role.Key}, nil
 	case *Ref:

@@ -663,6 +663,27 @@ type Job struct {
 type Named struct {
 	Kind string // service | job
 	Key  string
+	// Process is the process of the service a link ends at; nil: the
+	// service as a whole.
+	Process *Process
+}
+
+// Name is what the topology calls it: the process, else the key.
+func (n Named) Name() string {
+	if n.Process != nil {
+		return n.Process.Key
+	}
+
+	return n.Key
+}
+
+// Process is one of several programs a service's container runs, when others
+// talk to it apart from the service: a manager beside the server it starts.
+type Process struct {
+	Key     string
+	Service string
+	Port    int
+	Pos     Position
 }
 
 // Link is a declared connection.

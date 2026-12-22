@@ -1,0 +1,165 @@
+{
+  "components": [
+    {
+      "key": "etcd",
+      "machines": ["quorum-1", "quorum-2", "quorum-3"],
+      "image": "quay.io/coreos/etcd:v3.5.33",
+      "ports": [2379, 2380],
+      "scrape": ":2379/metrics"
+    },
+    {
+      "key": "postgres",
+      "machines": ["db-1", "db-2", "db-3"],
+      "image": "registry.stroppy.io/stroppy-io/patroni:pg17-4.1.5@sha256:38091476721967c498b6aed59e530a1ca0771f3206f909cb69ea87b76df6e9db",
+      "ports": [5432]
+    },
+    {
+      "key": "patroni",
+      "machines": ["db-1", "db-2", "db-3"],
+      "image": "registry.stroppy.io/stroppy-io/patroni:pg17-4.1.5@sha256:38091476721967c498b6aed59e530a1ca0771f3206f909cb69ea87b76df6e9db",
+      "ports": [8008],
+      "scrape": ":8008/metrics",
+      "within": "postgres"
+    },
+    {
+      "key": "postgres_exporter",
+      "machines": ["db-1", "db-2", "db-3"],
+      "image": "quay.io/prometheuscommunity/postgres-exporter:v0.18.1",
+      "ports": [9187],
+      "scrape": ":9187/metrics"
+    },
+    {
+      "key": "haproxy",
+      "machines": ["front-1"],
+      "image": "haproxy:3.0",
+      "ports": [5000],
+      "scrape": ":8405/metrics"
+    },
+    {
+      "key": "node-exporter",
+      "machines": [
+        "db-1",
+        "db-2",
+        "db-3",
+        "quorum-1",
+        "quorum-2",
+        "quorum-3",
+        "front-1",
+        "runner-1"
+      ],
+      "image": "registry.stroppy.io/stroppy-io/node-exporter:v1.12.1@sha256:da83fae85603c4e47e6c68369a7d746e2dda683dc35ea2e234b4f171e0d92798",
+      "ports": [9100],
+      "scrape": "/metrics",
+      "platform": true
+    }
+  ],
+  "links": [
+    {
+      "from": "etcd",
+      "to": "etcd",
+      "protocol": "grpc",
+      "port": 2380,
+      "label": "raft"
+    },
+    {
+      "from": "postgres_exporter",
+      "to": "postgres",
+      "protocol": "postgres",
+      "port": 5432,
+      "label": "metrics",
+      "local": true
+    },
+    {
+      "from": "patroni",
+      "to": "postgres",
+      "protocol": "postgres",
+      "port": 5432,
+      "label": "starts and watches",
+      "local": true
+    },
+    {
+      "from": "patroni",
+      "to": "etcd",
+      "protocol": "grpc",
+      "port": 2379,
+      "label": "who is the primary"
+    },
+    {
+      "from": "postgres",
+      "to": "postgres",
+      "protocol": "postgres",
+      "port": 5432,
+      "label": "replication"
+    },
+    {
+      "from": "haproxy",
+      "to": "postgres",
+      "protocol": "postgres",
+      "port": 5432
+    },
+    {
+      "from": "haproxy",
+      "to": "patroni",
+      "protocol": "http",
+      "port": 8008,
+      "label": "health check"
+    },
+    {
+      "from": "runner",
+      "to": "haproxy",
+      "protocol": "postgres",
+      "port": 5000,
+      "label": "transactions"
+    }
+  ],
+  "resources": [],
+  "roles": [
+    {
+      "key": "db",
+      "count": 3,
+      "created": 3,
+      "vcpu": 4,
+      "ram_gb": 16,
+      "machines": ["db-1", "db-2", "db-3"],
+      "disks": [
+        {
+          "key": "data",
+          "gb": 465,
+          "type": "network-ssd-nonreplicated"
+        }
+      ]
+    },
+    {
+      "key": "quorum",
+      "count": 3,
+      "created": 3,
+      "vcpu": 4,
+      "ram_gb": 16,
+      "machines": ["quorum-1", "quorum-2", "quorum-3"],
+      "disks": [
+        {
+          "key": "data",
+          "gb": 465,
+          "type": "network-ssd-nonreplicated"
+        }
+      ]
+    },
+    {
+      "key": "front",
+      "count": 1,
+      "created": 1,
+      "vcpu": 4,
+      "ram_gb": 16,
+      "machines": ["front-1"]
+    },
+    {
+      "key": "runner",
+      "count": 1,
+      "created": 1,
+      "vcpu": 4,
+      "ram_gb": 16,
+      "machines": ["runner-1"],
+      "load": true
+    }
+  ]
+}

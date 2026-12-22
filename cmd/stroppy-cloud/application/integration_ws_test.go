@@ -135,6 +135,20 @@ func TestE2EWebSocket(t *testing.T) {
 		c.next(5*time.Second, "pong", "p")
 	})
 
+	t.Run("the records of the run arrive on their own", func(t *testing.T) {
+		c := dialWS(t, e, tok)
+		c.send(ws.Frame{Type: "subscribe", SubID: "tree", Topic: "run.tree/" + launched.ID})
+		f := c.next(5*time.Second, "event", "tree")
+		var tree struct {
+			Ref  string `json:"ref"`
+			Kind string `json:"kind"`
+		}
+		if err := json.Unmarshal(f.Payload, &tree); err != nil || tree.Ref == "" || tree.Kind == "" {
+			t.Fatalf("tree %s: %v", f.Payload, err)
+		}
+		c.next(5*time.Second, "ack", "tree")
+	})
+
 	t.Run("agent.pty is a two-way terminal", func(t *testing.T) {
 		c := dialWS(t, e, tok)
 		size, _ := json.Marshal(map[string]int{"cols": 100, "rows": 30})

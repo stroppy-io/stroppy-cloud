@@ -4,6 +4,9 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"slices"
+	"strconv"
+	"strings"
 
 	"go.starlark.net/starlark"
 
@@ -20,11 +23,12 @@ type Plan struct {
 	Machines   []spec.Machine   `json:"machines,omitempty"`
 	ManagedYDB *spec.ManagedYDB `json:"managed_ydb,omitempty"`
 	Roles      []RolePlan       `json:"roles"`
-	Services   []string         `json:"services"`
-	Resources  []string         `json:"resources"`
-	Links      []LinkPlan       `json:"links"`
-	ExpectedMS int64            `json:"expected_ms,omitempty"`
-	Refusals   []spec.Refusal   `json:"refusals,omitempty"`
+	// Components are what runs on the machines, by the names links use.
+	Components []ComponentPlan `json:"components"`
+	Resources  []string        `json:"resources"`
+	Links      []LinkPlan      `json:"links"`
+	ExpectedMS int64           `json:"expected_ms,omitempty"`
+	Refusals   []spec.Refusal  `json:"refusals,omitempty"`
 	// System is what the test has under test, the main part first.
 	System []decl.SystemPart `json:"system,omitempty"`
 }
@@ -38,6 +42,34 @@ type RolePlan struct {
 	VCPU     int     `json:"vcpu,omitempty"`
 	RAMGB    float64 `json:"ram_gb,omitempty"`
 	Platform string  `json:"platform,omitempty"`
+	// Machines are the role's machines by name, in order.
+	Machines []string   `json:"machines,omitempty"`
+	Disks    []DiskPlan `json:"disks,omitempty"`
+	// Load marks the role the load comes from.
+	Load bool `json:"load,omitempty"`
+}
+
+// DiskPlan is a disk ordered for every created machine of a role.
+type DiskPlan struct {
+	Key string `json:"key"`
+	GB  int    `json:"gb"`
+	// Type is the provider's name of the disk type.
+	Type string `json:"type,omitempty"`
+}
+
+// ComponentPlan is a service, a process inside one, or the platform's own
+// container, with the machines it runs on.
+type ComponentPlan struct {
+	Key      string   `json:"key"`
+	Machines []string `json:"machines"`
+	Image    string   `json:"image,omitempty"`
+	Ports    []int    `json:"ports,omitempty"`
+	// Scrape is the metrics endpoint the agent reads.
+	Scrape string `json:"scrape,omitempty"`
+	// Within is the service whose container runs a process.
+	Within string `json:"within,omitempty"`
+	// Platform marks what the platform puts on every machine.
+	Platform bool `json:"platform,omitempty"`
 }
 
 type LinkPlan struct {
@@ -115,26 +147,27 @@ func Preview(thread *starlark.Thread, test *abi.Test, inputs starlark.Value, inp
 
 func planOf(bound *Bound, created []spec.Machine, refusals []spec.Refusal, ms int64) Plan {
 	plan := Plan{
-		Machines: created, Roles: []RolePlan{}, Services: []string{}, Resources: []string{}, Links: []LinkPlan{},
+		Machines: created, Roles: []RolePlan{}, Components: []ComponentPlan{}, Resources: []string{}, Links: []LinkPlan{},
 		Refusals: refusals, ExpectedMS: ms,
 	}
 	for _, role := range bound.Stand.Roles {
 		machines := bound.Roles[role.Key]
 
-		summary := RolePlan{Key: role.Key, Count: len(machines)}
+		summary := RolePlan{Key: role.Key, Count: len(machines), Load: role.Load}
 		for _, machine := range machines {
+			summary.Machines = append(summary.Machines, machine.Name)
+
 			if machine.Brought == nil {
 				summary.Created++
 				summary.VCPU, summary.RAMGB, summary.Platform = machine.CPU, machine.RAMGB, machine.Platform
+				summary.Disks = disksOf(created, machine.Name)
 			}
 		}
 
 		plan.Roles = append(plan.Roles, summary)
 	}
 
-	for _, service := range bound.Stand.Services {
-		plan.Services = append(plan.Services, service.Key)
-	}
+	plan.Components = componentsOf(bound)
 
 	for _, resource := range bound.Stand.Resources {
 		plan.Resources = append(plan.Resources, resource.Key)
@@ -142,11 +175,90 @@ func planOf(bound *Bound, created []spec.Machine, refusals []spec.Refusal, ms in
 
 	for _, link := range bound.Stand.Links {
 		plan.Links = append(plan.Links, LinkPlan{
-			From: link.From.Key, To: link.To.Key, Protocol: link.Protocol, Port: link.Port, Label: link.Label, Local: link.Local,
+			From: link.From.Name(), To: link.To.Name(), Protocol: link.Protocol, Port: link.Port, Label: link.Label, Local: link.Local,
 		})
 	}
 
 	return plan
+}
+
+// disksOf are the disks ordered for a machine: the provider's type and the
+// size it is allocated by, not the need the role declared.
+func disksOf(created []spec.Machine, name string) []DiskPlan {
+	at := slices.IndexFunc(created, func(m spec.Machine) bool { return m.Name == name })
+	if at < 0 {
+		return nil
+	}
+
+	out := make([]DiskPlan, 0, len(created[at].Disks))
+	for _, disk := range created[at].Disks {
+		out = append(out, DiskPlan{Key: disk.Name, GB: disk.GB, Type: disk.Type})
+	}
+
+	return out
+}
+
+// componentsOf are the stand's services in order, each with the processes
+// links tell apart in it, then the exporter the platform puts everywhere.
+func componentsOf(bound *Bound) []ComponentPlan {
+	out := make([]ComponentPlan, 0, len(bound.Stand.Services)+1)
+
+	for _, svc := range bound.Stand.Services {
+		whole := ComponentPlan{
+			Key: svc.Key, Machines: namesOf(resolve(svc.On, bound)), Image: svc.Image, Ports: slices.Clone(svc.Ports), Scrape: svc.Scrape,
+		}
+		at := len(out)
+		out = append(out, whole)
+
+		for _, process := range processesOf(bound.Stand.Links, svc.Key) {
+			part := ComponentPlan{
+				Key: process.Key, Machines: whole.Machines, Image: svc.Image, Ports: []int{process.Port}, Within: svc.Key,
+			}
+			whole.Ports = slices.DeleteFunc(whole.Ports, func(port int) bool { return port == process.Port })
+
+			// The metrics are the process's when it is the one answering there.
+			if strings.HasPrefix(svc.Scrape, ":"+strconv.Itoa(process.Port)+"/") {
+				part.Scrape, whole.Scrape = svc.Scrape, ""
+			}
+
+			out = append(out, part)
+		}
+
+		out[at] = whole
+	}
+
+	return append(out, ComponentPlan{
+		Key: spec.NodeExporterKey, Machines: namesOf(bound.All), Image: spec.NodeExporterImage,
+		Ports: []int{spec.NodeExporterPort}, Scrape: "/metrics", Platform: true,
+	})
+}
+
+func namesOf(machines []*Machine) []string {
+	out := make([]string, 0, len(machines))
+	for _, machine := range machines {
+		out = append(out, machine.Name)
+	}
+
+	return out
+}
+
+// processesOf are the processes of a service the links name, once each.
+func processesOf(links []*abi.Link, service string) []*abi.Process {
+	var out []*abi.Process
+
+	for _, link := range links {
+		for _, end := range []abi.Named{link.From, link.To} {
+			if end.Process == nil || end.Process.Service != service {
+				continue
+			}
+
+			if !slices.ContainsFunc(out, func(known *abi.Process) bool { return known.Key == end.Process.Key }) {
+				out = append(out, end.Process)
+			}
+		}
+	}
+
+	return out
 }
 
 func Refusals(thread *starlark.Thread, test *abi.Test, bound *Bound) ([]spec.Refusal, error) {

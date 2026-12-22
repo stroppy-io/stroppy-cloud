@@ -76,7 +76,7 @@ describe('machinesOf', () => {
             { key: 'db', count: 3, created: 3, vcpu: 16, ram_gb: 64 },
             { key: 'runner', count: 1, created: 1 },
           ],
-          services: [],
+          components: [],
           resources: [],
           links: [],
         },

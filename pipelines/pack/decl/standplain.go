@@ -120,7 +120,7 @@ func linksPlain(links []*abi.Link) []any {
 	out := make([]any, 0, len(links))
 
 	for _, link := range links {
-		entry := map[string]any{"from": link.From.Key, "to": link.To.Key}
+		entry := map[string]any{"from": link.From.Name(), "to": link.To.Name()}
 		// What a link says beyond its ends: a golden of a plain one stays short.
 		if link.Protocol != "" && link.Protocol != protocolTCP {
 			entry["protocol"] = link.Protocol
