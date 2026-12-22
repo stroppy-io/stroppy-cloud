@@ -1,7 +1,7 @@
 # stroppy: runs any of its scripts and reads the report. TPC-C, TPC-DS and
 # the rest are layers over it.
 load("@source", "metric")
-load("@test", "failure", _progress = "progress")
+load("@test", "failure", "progress")
 
 IMAGE = "ghcr.io/stroppy-io/stroppy:v6.7.1.79"
 _out, _report, _config = "/out", "/report.json", "/stroppy/config.json"
@@ -13,9 +13,11 @@ failed = failure("stroppy_failed")
 no_report = failure("no_report")
 failures = [failed, no_report]
 
-# How far a step is: step("work", progress = stroppy.progress).
-progress = _progress(ratio = metric("max(stroppy_progress_ratio)"),
-                     activities = metric("stroppy_progress_current and stroppy_progress_activity_active > 0"))
+def progress_of(key):
+    """How far a step is: step("work", progress = progress_of("work")). By the
+    step's own series: an earlier invocation's stays at its end."""
+    return progress(ratio = metric('max(stroppy_progress_ratio{stroppy_step="%s"})' % key),
+                    activities = metric('stroppy_progress_current{stroppy_step="%s"} and stroppy_progress_activity_active{stroppy_step="%s"} > 0' % (key, key)))
 
 def stroppy(ctx, on, script, args, step, env = {}, name = None):
     """One invocation on the machine `on`. Answers struct(data, path): the

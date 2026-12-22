@@ -27,8 +27,8 @@ def trino(on, catalog, s3, access, authz = None, key = "trino", heap_percent = 8
             config += ["node-scheduler.include-coordinator=true", "scheduler.http-client.max-response-content-length=256MB"]
         if traces:
             # The agent's intake is in the environment of every container.
-            config += ["tracing.enabled=true", "tracing.exporter.protocol=http/protobuf",
-                       "tracing.exporter.endpoint=${ENV:OTEL_EXPORTER_OTLP_ENDPOINT}/v1/traces"]
+            config += ["tracing.enabled=true", "otel.exporter.protocol=http/protobuf",
+                       "otel.exporter.endpoint=${ENV:OTEL_EXPORTER_OTLP_ENDPOINT}/v1/traces"]
         out = {
             "/etc/trino/config.properties": "\n".join(config) + "\n",
             "/etc/trino/node.properties": "node.environment=stroppy\nnode.id=%s\nnode.data-dir=/data/trino\n" % m.name,

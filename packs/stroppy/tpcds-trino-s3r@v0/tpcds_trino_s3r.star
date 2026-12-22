@@ -9,7 +9,7 @@ load("stroppy/std@v1/postgres.star", "postgres")
 load("stroppy/std@v1/product.star", "assemble", "to")
 load("stroppy/std@v1/ranger.star", "ranger")
 load("stroppy/std@v1/s3r.star", "s3r", s3_access = "access")
-load("stroppy/std@v1/stroppy.star", "progress", stroppy_failures = "failures")
+load("stroppy/std@v1/stroppy.star", "progress_of", stroppy_failures = "failures")
 load("stroppy/std@v1/tpcds.star", "load_iceberg", "loaded_bytes", "maintenance_seconds", "power_seconds", "sequence",
      "throughput_seconds", "write_seconds", tpcds_fields = "fields")
 load("stroppy/std@v1/trino.star", "trino", trino_url = "url")
@@ -37,7 +37,7 @@ def stand(i, env):
     return assemble([storage, engine, runner], [objects, near, loader, db, catalog, rights, sql], generator = runner,
                     talks = [to(sql, label = "queries"), to(catalog, label = "commits"), to(loader, label = "parquet files", local = True)])
 
-fill, work = step("fill", progress = progress), step("work", progress = progress)
+fill, work = step("fill", progress = progress_of("fill")), step("work", progress = progress_of("work"))
 fill_report, work_report = file("fill_report"), file("work_report")
 
 def run(ctx, i, st):

@@ -8,7 +8,7 @@ load("stroppy/std@v1/haproxy.star", "haproxy")
 load("stroppy/std@v1/machine.star", "database_host")
 load("stroppy/std@v1/postgres.star", "patroni", postgres_fields = "fields", postgres_url = "url")
 load("stroppy/std@v1/product.star", "assemble", "to")
-load("stroppy/std@v1/stroppy.star", "progress", stroppy_failures = "failures")
+load("stroppy/std@v1/stroppy.star", "progress_of", stroppy_failures = "failures")
 load("stroppy/std@v1/tpcc.star", "errors", "gigabytes", "load_data", "measure_rate", "tpmc", "values", tpcc_fields = "fields")
 
 WRITES = 5000
@@ -29,7 +29,7 @@ def stand(i, env):
     return assemble([db, quorum, front, runner], [dcs, cluster, writes], generator = runner, talks = [to(writes, label = "transactions")],
                     extra = database_host(db, huge_pages = cluster.huge_pages))
 
-fill, settle, work = step("fill", progress = progress), step("settle"), step("work", progress = progress)
+fill, settle, work = step("fill", progress = progress_of("fill")), step("settle"), step("work", progress = progress_of("work"))
 report = file("report")
 
 def run(ctx, i, st):
