@@ -1,14 +1,5 @@
 components:
   schemas:
-    PackInputFacet:
-      type: string
-      description: >-
-        What a test input is in the run list: a part of the system under test,
-        the scale, or a parameter of the load.
-      enum:
-        - "system"
-        - "scale"
-        - "workload"
     LeakReason:
       type: string
       description: Why a machine counts as leaked.

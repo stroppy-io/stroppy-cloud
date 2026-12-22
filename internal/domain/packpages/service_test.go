@@ -42,20 +42,16 @@ type fixtureRegistry struct {
 	pinned map[string]packages.Release
 	// latest is the newest stable release of the line, when the line has one.
 	latest *packages.Release
-	// asked counts the reads of the newest release, when set.
-	asked *int
+	// asked collects the versions read, when set.
+	asked *[]string
 }
 
-func (r fixtureRegistry) LatestRelease(_ context.Context, tenant *uuid.UUID, module version.Module) (packages.Release, error) {
-	if r.asked != nil {
-		*r.asked++
-	}
-
+func (r fixtureRegistry) LatestVersion(_ context.Context, tenant *uuid.UUID, module version.Module) (string, error) {
 	if r.latest == nil || tenant == nil || module.String() != "acme/check@v1" {
-		return packages.Release{}, errs.NotFound("package")
+		return "", errs.NotFound("package")
 	}
 
-	return *r.latest, nil
+	return r.latest.Version, nil
 }
 
 func (r fixtureRegistry) Pinned(_ context.Context, owner, name, version string) (packages.Release, error) {
@@ -68,6 +64,14 @@ func (r fixtureRegistry) Pinned(_ context.Context, owner, name, version string) 
 }
 
 func (r fixtureRegistry) ReleaseOf(_ context.Context, tenant *uuid.UUID, owner, name, version string) (packages.Release, error) {
+	if r.asked != nil {
+		*r.asked = append(*r.asked, version)
+	}
+
+	if r.latest != nil && version == r.latest.Version {
+		return *r.latest, nil
+	}
+
 	if tenant == nil || owner != "acme" || name != "check" || version != "1.2.3" {
 		return packages.Release{}, errs.NotFound("package")
 	}

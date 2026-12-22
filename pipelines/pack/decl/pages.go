@@ -212,6 +212,7 @@ func ManifestOf(test *abi.Test) (*abi.TestManifest, error) {
 
 	manifest := &abi.TestManifest{
 		Key: test.Key, Module: test.Module, Pack: test.Pack, HasRun: test.Run != nil,
+		System: test.System,
 	}
 	if test.Score != nil {
 		manifest.Score = test.Score.Key

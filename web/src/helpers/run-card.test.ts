@@ -1,100 +1,6 @@
-import type { Run, Schemas } from '@api/types'
+import type { Run } from '@api/types'
 import { describe, expect, it } from 'vitest'
-import {
-  cardBatches,
-  cardOf,
-  inputChips,
-  machinesOf,
-  roleShape,
-  runCardsOf,
-  runStages,
-  scoreDelta,
-  seriesTotal,
-  testTitle,
-} from './run-card'
-
-const card: Schemas['PackTestCard'] = {
-  texts: {
-    'tests.tpcds': 'TPC-DS on a LakeHouse',
-    'inputs.storage': 'S3 storage',
-    'inputs.storage.minio': 'MinIO',
-    'inputs.scale_factor': 'Scale factor',
-    'tpcds/inputs.catalog': 'Catalog',
-    'other/inputs.catalog': 'Not this test',
-  },
-  facets: [
-    { input: 'storage', facet: 'system' },
-    { input: 'scale_factor', facet: 'scale' },
-    { input: 'streams', facet: 'workload' },
-    { input: 'catalog', facet: 'system' },
-    { input: 'tls', facet: 'system' },
-  ],
-  steps: ['load', 'benchmark'],
-}
-const yesNo = (v: boolean) => (v ? 'yes' : 'no')
-
-describe('inputChips', () => {
-  it('keeps the declared order within a facet and words keys and values', () => {
-    const chips = inputChips(
-      card,
-      'tpcds',
-      { storage: 'minio', scale_factor: '100', streams: '4', catalog: 'lakekeeper', tls: 'true' },
-      yesNo
-    )
-    expect(chips.system).toEqual([
-      { key: 'storage', facet: 'system', label: 'S3 storage', value: 'MinIO' },
-      { key: 'catalog', facet: 'system', label: 'Catalog', value: 'lakekeeper' },
-      { key: 'tls', facet: 'system', label: 'tls', value: 'yes' },
-    ])
-    expect(chips.scale).toEqual([
-      { key: 'scale_factor', facet: 'scale', label: 'Scale factor', value: '100' },
-    ])
-    expect(chips.workload).toEqual([
-      { key: 'streams', facet: 'workload', label: 'streams', value: '4' },
-    ])
-  })
-
-  it.each([
-    ['missing', {}],
-    ['empty', { storage: '' }],
-  ])('leaves out an input the run has no value for (%s)', (_name, inputs) => {
-    expect(inputChips(card, 'tpcds', inputs, yesNo).system).toEqual([])
-  })
-})
-
-describe('testTitle', () => {
-  it.each([
-    ['tpcds', 'TPC-DS on a LakeHouse'],
-    ['tpch', 'tpch'],
-  ])('%s', (key, title) => expect(testTitle(card, key)).toBe(title))
-})
-
-const frame = (times: number[], values: unknown[]): Schemas['PackDataFrame'] => ({
-  fields: [
-    { name: 'time', type: 'time', values: times },
-    { name: 'v', type: 'number', values },
-  ],
-})
-
-describe('seriesTotal', () => {
-  it('adds the frames up at each moment, in time order', () => {
-    expect(seriesTotal([frame([2, 1], [20, 10]), frame([1, 2], [1, 2])])).toEqual({
-      times: [1, 2],
-      values: [11, 22],
-    })
-  })
-
-  it('skips points without a number', () => {
-    expect(seriesTotal([frame([1, 2, 3], [1, null, Number.NaN])])).toEqual({
-      times: [1],
-      values: [1],
-    })
-  })
-
-  it('is empty without frames', () => {
-    expect(seriesTotal(undefined)).toEqual({ times: [], values: [] })
-  })
-})
+import { machinesOf, roleShape, runStages, scoreDelta } from './run-card'
 
 describe('scoreDelta', () => {
   it.each([
@@ -189,34 +95,6 @@ describe('machinesOf', () => {
 
   it('has none without a topology', () => {
     expect(machinesOf({}).count).toBe(0)
-  })
-})
-
-describe('cardOf', () => {
-  const cards = runCardsOf({
-    tests: { 't@v0/1.0.0/x': card },
-    runs: { a: { test: 't@v0/1.0.0/x' }, b: { test: 't@v0/1.0.0/x', unavailable: true } },
-  })
-
-  it.each([
-    ['a readable run', 'a', true],
-    ['an unavailable run', 'b', false],
-    ['an unknown run', 'c', false],
-  ])('%s', (_name, id, found) => {
-    expect(cardOf(cards, id) !== undefined).toBe(found)
-  })
-})
-
-describe('cardBatches', () => {
-  it.each([
-    ['no runs', 0, []],
-    ['one batch', 3, [3]],
-    ['a full batch and the rest', 23, [10, 10, 3]],
-  ])('%s', (_, count, sizes) => {
-    const ids = Array.from({ length: count }, (_, i) => `r${i}`)
-    const batches = cardBatches(ids)
-    expect(batches.map((b) => b.length)).toEqual(sizes)
-    expect(batches.flat()).toEqual(ids)
   })
 })
 

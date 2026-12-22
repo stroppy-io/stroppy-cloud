@@ -706,6 +706,12 @@ func (s *AdminListRunsOKDataItem) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.Card.Set {
+			e.FieldStart("card")
+			s.Card.Encode(e)
+		}
+	}
+	{
 		if s.Tenant.Set {
 			e.FieldStart("tenant")
 			s.Tenant.Encode(e)
@@ -713,7 +719,7 @@ func (s *AdminListRunsOKDataItem) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfAdminListRunsOKDataItem = [27]string{
+var jsonFieldsNameOfAdminListRunsOKDataItem = [28]string{
 	0:  "id",
 	1:  "name",
 	2:  "status",
@@ -740,7 +746,8 @@ var jsonFieldsNameOfAdminListRunsOKDataItem = [27]string{
 	23: "graphene",
 	24: "shares",
 	25: "queue",
-	26: "tenant",
+	26: "card",
+	27: "tenant",
 }
 
 // Decode decodes AdminListRunsOKDataItem from json.
@@ -1026,6 +1033,16 @@ func (s *AdminListRunsOKDataItem) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"queue\"")
+			}
+		case "card":
+			if err := func() error {
+				s.Card.Reset()
+				if err := s.Card.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"card\"")
 			}
 		case "tenant":
 			if err := func() error {
@@ -17198,39 +17215,6 @@ func (s *OptPackCalib) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
-// Encode encodes PackCardsRequestLocale as json.
-func (o OptPackCardsRequestLocale) Encode(e *jx.Encoder) {
-	if !o.Set {
-		return
-	}
-	e.Str(string(o.Value))
-}
-
-// Decode decodes PackCardsRequestLocale from json.
-func (o *OptPackCardsRequestLocale) Decode(d *jx.Decoder) error {
-	if o == nil {
-		return errors.New("invalid: unable to decode OptPackCardsRequestLocale to nil")
-	}
-	o.Set = true
-	if err := o.Value.Decode(d); err != nil {
-		return err
-	}
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s OptPackCardsRequestLocale) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *OptPackCardsRequestLocale) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
 // Encode encodes PackCompareRenderRequestLocale as json.
 func (o OptPackCompareRenderRequestLocale) Encode(e *jx.Encoder) {
 	if !o.Set {
@@ -18169,6 +18153,39 @@ func (s *OptPackRunBindingStandsItemSelect) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
+// Encode encodes PackRunCard as json.
+func (o OptPackRunCard) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	o.Value.Encode(e)
+}
+
+// Decode decodes PackRunCard from json.
+func (o *OptPackRunCard) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptPackRunCard to nil")
+	}
+	o.Set = true
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptPackRunCard) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptPackRunCard) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode encodes PackRunCardPrevious as json.
 func (o OptPackRunCardPrevious) Encode(e *jx.Encoder) {
 	if !o.Set {
@@ -18198,6 +18215,72 @@ func (s OptPackRunCardPrevious) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *OptPackRunCardPrevious) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes PackRunCardScore as json.
+func (o OptPackRunCardScore) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	o.Value.Encode(e)
+}
+
+// Decode decodes PackRunCardScore from json.
+func (o *OptPackRunCardScore) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptPackRunCardScore to nil")
+	}
+	o.Set = true
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptPackRunCardScore) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptPackRunCardScore) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes PackRunCardTrend as json.
+func (o OptPackRunCardTrend) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	o.Value.Encode(e)
+}
+
+// Decode decodes PackRunCardTrend from json.
+func (o *OptPackRunCardTrend) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptPackRunCardTrend to nil")
+	}
+	o.Set = true
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptPackRunCardTrend) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptPackRunCardTrend) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -18634,39 +18717,6 @@ func (s OptPackSourceLabels) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *OptPackSourceLabels) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode encodes PackTestCardScore as json.
-func (o OptPackTestCardScore) Encode(e *jx.Encoder) {
-	if !o.Set {
-		return
-	}
-	o.Value.Encode(e)
-}
-
-// Decode decodes PackTestCardScore from json.
-func (o *OptPackTestCardScore) Decode(d *jx.Decoder) error {
-	if o == nil {
-		return errors.New("invalid: unable to decode OptPackTestCardScore to nil")
-	}
-	o.Set = true
-	if err := o.Value.Decode(d); err != nil {
-		return err
-	}
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s OptPackTestCardScore) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *OptPackTestCardScore) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -21193,86 +21243,90 @@ func (s *PackCalib) UnmarshalJSON(data []byte) error {
 }
 
 // Encode implements json.Marshaler.
-func (s *PackCardsRequest) Encode(e *jx.Encoder) {
+func (s *PackCardChip) Encode(e *jx.Encoder) {
 	e.ObjStart()
 	s.encodeFields(e)
 	e.ObjEnd()
 }
 
 // encodeFields encodes fields.
-func (s *PackCardsRequest) encodeFields(e *jx.Encoder) {
+func (s *PackCardChip) encodeFields(e *jx.Encoder) {
 	{
-		e.FieldStart("runs")
-		e.ArrStart()
-		for _, elem := range s.Runs {
-			json.EncodeUUID(e, elem)
-		}
-		e.ArrEnd()
+		e.FieldStart("input")
+		e.Str(s.Input)
 	}
 	{
-		if s.Locale.Set {
-			e.FieldStart("locale")
-			s.Locale.Encode(e)
-		}
+		e.FieldStart("label")
+		e.Str(s.Label)
+	}
+	{
+		e.FieldStart("value")
+		e.Str(s.Value)
 	}
 }
 
-var jsonFieldsNameOfPackCardsRequest = [2]string{
-	0: "runs",
-	1: "locale",
+var jsonFieldsNameOfPackCardChip = [3]string{
+	0: "input",
+	1: "label",
+	2: "value",
 }
 
-// Decode decodes PackCardsRequest from json.
-func (s *PackCardsRequest) Decode(d *jx.Decoder) error {
+// Decode decodes PackCardChip from json.
+func (s *PackCardChip) Decode(d *jx.Decoder) error {
 	if s == nil {
-		return errors.New("invalid: unable to decode PackCardsRequest to nil")
+		return errors.New("invalid: unable to decode PackCardChip to nil")
 	}
 	var requiredBitSet [1]uint8
-	s.setDefaults()
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
-		case "runs":
+		case "input":
 			requiredBitSet[0] |= 1 << 0
 			if err := func() error {
-				s.Runs = make([]uuid.UUID, 0)
-				if err := d.Arr(func(d *jx.Decoder) error {
-					var elem uuid.UUID
-					v, err := json.DecodeUUID(d)
-					elem = v
-					if err != nil {
-						return err
-					}
-					s.Runs = append(s.Runs, elem)
-					return nil
-				}); err != nil {
+				v, err := d.Str()
+				s.Input = string(v)
+				if err != nil {
 					return err
 				}
 				return nil
 			}(); err != nil {
-				return errors.Wrap(err, "decode field \"runs\"")
+				return errors.Wrap(err, "decode field \"input\"")
 			}
-		case "locale":
+		case "label":
+			requiredBitSet[0] |= 1 << 1
 			if err := func() error {
-				s.Locale.Reset()
-				if err := s.Locale.Decode(d); err != nil {
+				v, err := d.Str()
+				s.Label = string(v)
+				if err != nil {
 					return err
 				}
 				return nil
 			}(); err != nil {
-				return errors.Wrap(err, "decode field \"locale\"")
+				return errors.Wrap(err, "decode field \"label\"")
+			}
+		case "value":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				v, err := d.Str()
+				s.Value = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"value\"")
 			}
 		default:
-			return errors.Errorf("unexpected field %q", k)
+			return d.Skip()
 		}
 		return nil
 	}); err != nil {
-		return errors.Wrap(err, "decode PackCardsRequest")
+		return errors.Wrap(err, "decode PackCardChip")
 	}
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00000001,
+		0b00000111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -21284,8 +21338,8 @@ func (s *PackCardsRequest) Decode(d *jx.Decoder) error {
 				bitIdx := bits.TrailingZeros8(result)
 				fieldIdx := i*8 + bitIdx
 				var name string
-				if fieldIdx < len(jsonFieldsNameOfPackCardsRequest) {
-					name = jsonFieldsNameOfPackCardsRequest[fieldIdx]
+				if fieldIdx < len(jsonFieldsNameOfPackCardChip) {
+					name = jsonFieldsNameOfPackCardChip[fieldIdx]
 				} else {
 					name = strconv.Itoa(fieldIdx)
 				}
@@ -21306,54 +21360,14 @@ func (s *PackCardsRequest) Decode(d *jx.Decoder) error {
 }
 
 // MarshalJSON implements stdjson.Marshaler.
-func (s *PackCardsRequest) MarshalJSON() ([]byte, error) {
+func (s *PackCardChip) MarshalJSON() ([]byte, error) {
 	e := jx.Encoder{}
 	s.Encode(&e)
 	return e.Bytes(), nil
 }
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *PackCardsRequest) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode encodes PackCardsRequestLocale as json.
-func (s PackCardsRequestLocale) Encode(e *jx.Encoder) {
-	e.Str(string(s))
-}
-
-// Decode decodes PackCardsRequestLocale from json.
-func (s *PackCardsRequestLocale) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode PackCardsRequestLocale to nil")
-	}
-	v, err := d.StrBytes()
-	if err != nil {
-		return err
-	}
-	// Try to use constant string.
-	switch PackCardsRequestLocale(v) {
-	case PackCardsRequestLocaleEn:
-		*s = PackCardsRequestLocaleEn
-	case PackCardsRequestLocaleRu:
-		*s = PackCardsRequestLocaleRu
-	default:
-		*s = PackCardsRequestLocale(v)
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s PackCardsRequestLocale) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *PackCardsRequestLocale) UnmarshalJSON(data []byte) error {
+func (s *PackCardChip) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -24081,48 +24095,6 @@ func (s *PackInput) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *PackInput) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode encodes PackInputFacet as json.
-func (s PackInputFacet) Encode(e *jx.Encoder) {
-	e.Str(string(s))
-}
-
-// Decode decodes PackInputFacet from json.
-func (s *PackInputFacet) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode PackInputFacet to nil")
-	}
-	v, err := d.StrBytes()
-	if err != nil {
-		return err
-	}
-	// Try to use constant string.
-	switch PackInputFacet(v) {
-	case PackInputFacetSystem:
-		*s = PackInputFacetSystem
-	case PackInputFacetScale:
-		*s = PackInputFacetScale
-	case PackInputFacetWorkload:
-		*s = PackInputFacetWorkload
-	default:
-		*s = PackInputFacet(v)
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s PackInputFacet) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *PackInputFacet) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -34697,19 +34669,51 @@ func (s *PackRunCard) Encode(e *jx.Encoder) {
 // encodeFields encodes fields.
 func (s *PackRunCard) encodeFields(e *jx.Encoder) {
 	{
-		if s.Test.Set {
-			e.FieldStart("test")
-			s.Test.Encode(e)
+		e.FieldStart("title")
+		e.Str(s.Title)
+	}
+	{
+		e.FieldStart("system")
+		e.ArrStart()
+		for _, elem := range s.System {
+			elem.Encode(e)
+		}
+		e.ArrEnd()
+	}
+	{
+		e.FieldStart("scale")
+		e.ArrStart()
+		for _, elem := range s.Scale {
+			elem.Encode(e)
+		}
+		e.ArrEnd()
+	}
+	{
+		e.FieldStart("workload")
+		e.ArrStart()
+		for _, elem := range s.Workload {
+			elem.Encode(e)
+		}
+		e.ArrEnd()
+	}
+	{
+		e.FieldStart("steps")
+		e.ArrStart()
+		for _, elem := range s.Steps {
+			elem.Encode(e)
+		}
+		e.ArrEnd()
+	}
+	{
+		if s.Score.Set {
+			e.FieldStart("score")
+			s.Score.Encode(e)
 		}
 	}
 	{
-		if s.Series != nil {
-			e.FieldStart("series")
-			e.ArrStart()
-			for _, elem := range s.Series {
-				elem.Encode(e)
-			}
-			e.ArrEnd()
+		if s.Trend.Set {
+			e.FieldStart("trend")
+			s.Trend.Encode(e)
 		}
 	}
 	{
@@ -34725,19 +34729,24 @@ func (s *PackRunCard) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
-		if s.Unavailable.Set {
-			e.FieldStart("unavailable")
-			s.Unavailable.Encode(e)
+		if s.FailureText.Set {
+			e.FieldStart("failure_text")
+			s.FailureText.Encode(e)
 		}
 	}
 }
 
-var jsonFieldsNameOfPackRunCard = [5]string{
-	0: "test",
-	1: "series",
-	2: "previous",
-	3: "failure",
-	4: "unavailable",
+var jsonFieldsNameOfPackRunCard = [10]string{
+	0: "title",
+	1: "system",
+	2: "scale",
+	3: "workload",
+	4: "steps",
+	5: "score",
+	6: "trend",
+	7: "previous",
+	8: "failure",
+	9: "failure_text",
 }
 
 // Decode decodes PackRunCard from json.
@@ -34745,35 +34754,113 @@ func (s *PackRunCard) Decode(d *jx.Decoder) error {
 	if s == nil {
 		return errors.New("invalid: unable to decode PackRunCard to nil")
 	}
+	var requiredBitSet [2]uint8
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
-		case "test":
+		case "title":
+			requiredBitSet[0] |= 1 << 0
 			if err := func() error {
-				s.Test.Reset()
-				if err := s.Test.Decode(d); err != nil {
+				v, err := d.Str()
+				s.Title = string(v)
+				if err != nil {
 					return err
 				}
 				return nil
 			}(); err != nil {
-				return errors.Wrap(err, "decode field \"test\"")
+				return errors.Wrap(err, "decode field \"title\"")
 			}
-		case "series":
+		case "system":
+			requiredBitSet[0] |= 1 << 1
 			if err := func() error {
-				s.Series = make([]PackDataFrame, 0)
+				s.System = make([]PackCardChip, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
-					var elem PackDataFrame
+					var elem PackCardChip
 					if err := elem.Decode(d); err != nil {
 						return err
 					}
-					s.Series = append(s.Series, elem)
+					s.System = append(s.System, elem)
 					return nil
 				}); err != nil {
 					return err
 				}
 				return nil
 			}(); err != nil {
-				return errors.Wrap(err, "decode field \"series\"")
+				return errors.Wrap(err, "decode field \"system\"")
+			}
+		case "scale":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				s.Scale = make([]PackCardChip, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem PackCardChip
+					if err := elem.Decode(d); err != nil {
+						return err
+					}
+					s.Scale = append(s.Scale, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"scale\"")
+			}
+		case "workload":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				s.Workload = make([]PackCardChip, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem PackCardChip
+					if err := elem.Decode(d); err != nil {
+						return err
+					}
+					s.Workload = append(s.Workload, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"workload\"")
+			}
+		case "steps":
+			requiredBitSet[0] |= 1 << 4
+			if err := func() error {
+				s.Steps = make([]PackRunCardStepsItem, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem PackRunCardStepsItem
+					if err := elem.Decode(d); err != nil {
+						return err
+					}
+					s.Steps = append(s.Steps, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"steps\"")
+			}
+		case "score":
+			if err := func() error {
+				s.Score.Reset()
+				if err := s.Score.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"score\"")
+			}
+		case "trend":
+			if err := func() error {
+				s.Trend.Reset()
+				if err := s.Trend.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"trend\"")
 			}
 		case "previous":
 			if err := func() error {
@@ -34795,15 +34882,15 @@ func (s *PackRunCard) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"failure\"")
 			}
-		case "unavailable":
+		case "failure_text":
 			if err := func() error {
-				s.Unavailable.Reset()
-				if err := s.Unavailable.Decode(d); err != nil {
+				s.FailureText.Reset()
+				if err := s.FailureText.Decode(d); err != nil {
 					return err
 				}
 				return nil
 			}(); err != nil {
-				return errors.Wrap(err, "decode field \"unavailable\"")
+				return errors.Wrap(err, "decode field \"failure_text\"")
 			}
 		default:
 			return d.Skip()
@@ -34811,6 +34898,39 @@ func (s *PackRunCard) Decode(d *jx.Decoder) error {
 		return nil
 	}); err != nil {
 		return errors.Wrap(err, "decode PackRunCard")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [2]uint8{
+		0b00011111,
+		0b00000000,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfPackRunCard) {
+					name = jsonFieldsNameOfPackRunCard[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
 	}
 
 	return nil
@@ -34943,69 +35063,105 @@ func (s *PackRunCardPrevious) UnmarshalJSON(data []byte) error {
 }
 
 // Encode implements json.Marshaler.
-func (s *PackRunCards) Encode(e *jx.Encoder) {
+func (s *PackRunCardScore) Encode(e *jx.Encoder) {
 	e.ObjStart()
 	s.encodeFields(e)
 	e.ObjEnd()
 }
 
 // encodeFields encodes fields.
-func (s *PackRunCards) encodeFields(e *jx.Encoder) {
+func (s *PackRunCardScore) encodeFields(e *jx.Encoder) {
 	{
-		e.FieldStart("tests")
-		s.Tests.Encode(e)
+		e.FieldStart("measure")
+		e.Str(s.Measure)
 	}
 	{
-		e.FieldStart("runs")
-		s.Runs.Encode(e)
+		e.FieldStart("label")
+		e.Str(s.Label)
+	}
+	{
+		e.FieldStart("unit")
+		e.Str(s.Unit)
+	}
+	{
+		e.FieldStart("better")
+		s.Better.Encode(e)
 	}
 }
 
-var jsonFieldsNameOfPackRunCards = [2]string{
-	0: "tests",
-	1: "runs",
+var jsonFieldsNameOfPackRunCardScore = [4]string{
+	0: "measure",
+	1: "label",
+	2: "unit",
+	3: "better",
 }
 
-// Decode decodes PackRunCards from json.
-func (s *PackRunCards) Decode(d *jx.Decoder) error {
+// Decode decodes PackRunCardScore from json.
+func (s *PackRunCardScore) Decode(d *jx.Decoder) error {
 	if s == nil {
-		return errors.New("invalid: unable to decode PackRunCards to nil")
+		return errors.New("invalid: unable to decode PackRunCardScore to nil")
 	}
 	var requiredBitSet [1]uint8
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
-		case "tests":
+		case "measure":
 			requiredBitSet[0] |= 1 << 0
 			if err := func() error {
-				if err := s.Tests.Decode(d); err != nil {
+				v, err := d.Str()
+				s.Measure = string(v)
+				if err != nil {
 					return err
 				}
 				return nil
 			}(); err != nil {
-				return errors.Wrap(err, "decode field \"tests\"")
+				return errors.Wrap(err, "decode field \"measure\"")
 			}
-		case "runs":
+		case "label":
 			requiredBitSet[0] |= 1 << 1
 			if err := func() error {
-				if err := s.Runs.Decode(d); err != nil {
+				v, err := d.Str()
+				s.Label = string(v)
+				if err != nil {
 					return err
 				}
 				return nil
 			}(); err != nil {
-				return errors.Wrap(err, "decode field \"runs\"")
+				return errors.Wrap(err, "decode field \"label\"")
+			}
+		case "unit":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				v, err := d.Str()
+				s.Unit = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"unit\"")
+			}
+		case "better":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				if err := s.Better.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"better\"")
 			}
 		default:
 			return d.Skip()
 		}
 		return nil
 	}); err != nil {
-		return errors.Wrap(err, "decode PackRunCards")
+		return errors.Wrap(err, "decode PackRunCardScore")
 	}
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00000011,
+		0b00001111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -35017,8 +35173,8 @@ func (s *PackRunCards) Decode(d *jx.Decoder) error {
 				bitIdx := bits.TrailingZeros8(result)
 				fieldIdx := i*8 + bitIdx
 				var name string
-				if fieldIdx < len(jsonFieldsNameOfPackRunCards) {
-					name = jsonFieldsNameOfPackRunCards[fieldIdx]
+				if fieldIdx < len(jsonFieldsNameOfPackRunCardScore) {
+					name = jsonFieldsNameOfPackRunCardScore[fieldIdx]
 				} else {
 					name = strconv.Itoa(fieldIdx)
 				}
@@ -35039,122 +35195,304 @@ func (s *PackRunCards) Decode(d *jx.Decoder) error {
 }
 
 // MarshalJSON implements stdjson.Marshaler.
-func (s *PackRunCards) MarshalJSON() ([]byte, error) {
+func (s *PackRunCardScore) MarshalJSON() ([]byte, error) {
 	e := jx.Encoder{}
 	s.Encode(&e)
 	return e.Bytes(), nil
 }
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *PackRunCards) UnmarshalJSON(data []byte) error {
+func (s *PackRunCardScore) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
 
-// Encode implements json.Marshaler.
-func (s PackRunCardsRuns) Encode(e *jx.Encoder) {
-	e.ObjStart()
-	s.encodeFields(e)
-	e.ObjEnd()
+// Encode encodes PackRunCardScoreBetter as json.
+func (s PackRunCardScoreBetter) Encode(e *jx.Encoder) {
+	e.Str(string(s))
 }
 
-// encodeFields implements json.Marshaler.
-func (s PackRunCardsRuns) encodeFields(e *jx.Encoder) {
-	for k, elem := range s {
-		e.FieldStart(k)
-
-		elem.Encode(e)
-	}
-}
-
-// Decode decodes PackRunCardsRuns from json.
-func (s *PackRunCardsRuns) Decode(d *jx.Decoder) error {
+// Decode decodes PackRunCardScoreBetter from json.
+func (s *PackRunCardScoreBetter) Decode(d *jx.Decoder) error {
 	if s == nil {
-		return errors.New("invalid: unable to decode PackRunCardsRuns to nil")
+		return errors.New("invalid: unable to decode PackRunCardScoreBetter to nil")
 	}
-	m := s.init()
-	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
-		var elem PackRunCard
-		if err := func() error {
-			if err := elem.Decode(d); err != nil {
-				return err
-			}
-			return nil
-		}(); err != nil {
-			return errors.Wrapf(err, "decode field %q", k)
-		}
-		m[string(k)] = elem
-		return nil
-	}); err != nil {
-		return errors.Wrap(err, "decode PackRunCardsRuns")
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch PackRunCardScoreBetter(v) {
+	case PackRunCardScoreBetterHigher:
+		*s = PackRunCardScoreBetterHigher
+	case PackRunCardScoreBetterLower:
+		*s = PackRunCardScoreBetterLower
+	default:
+		*s = PackRunCardScoreBetter(v)
 	}
 
 	return nil
 }
 
 // MarshalJSON implements stdjson.Marshaler.
-func (s PackRunCardsRuns) MarshalJSON() ([]byte, error) {
+func (s PackRunCardScoreBetter) MarshalJSON() ([]byte, error) {
 	e := jx.Encoder{}
 	s.Encode(&e)
 	return e.Bytes(), nil
 }
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *PackRunCardsRuns) UnmarshalJSON(data []byte) error {
+func (s *PackRunCardScoreBetter) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
 
 // Encode implements json.Marshaler.
-func (s PackRunCardsTests) Encode(e *jx.Encoder) {
+func (s *PackRunCardStepsItem) Encode(e *jx.Encoder) {
 	e.ObjStart()
 	s.encodeFields(e)
 	e.ObjEnd()
 }
 
-// encodeFields implements json.Marshaler.
-func (s PackRunCardsTests) encodeFields(e *jx.Encoder) {
-	for k, elem := range s {
-		e.FieldStart(k)
-
-		elem.Encode(e)
+// encodeFields encodes fields.
+func (s *PackRunCardStepsItem) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("key")
+		e.Str(s.Key)
+	}
+	{
+		e.FieldStart("label")
+		e.Str(s.Label)
 	}
 }
 
-// Decode decodes PackRunCardsTests from json.
-func (s *PackRunCardsTests) Decode(d *jx.Decoder) error {
+var jsonFieldsNameOfPackRunCardStepsItem = [2]string{
+	0: "key",
+	1: "label",
+}
+
+// Decode decodes PackRunCardStepsItem from json.
+func (s *PackRunCardStepsItem) Decode(d *jx.Decoder) error {
 	if s == nil {
-		return errors.New("invalid: unable to decode PackRunCardsTests to nil")
+		return errors.New("invalid: unable to decode PackRunCardStepsItem to nil")
 	}
-	m := s.init()
+	var requiredBitSet [1]uint8
+
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
-		var elem PackTestCard
-		if err := func() error {
-			if err := elem.Decode(d); err != nil {
-				return err
+		switch string(k) {
+		case "key":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Str()
+				s.Key = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"key\"")
 			}
-			return nil
-		}(); err != nil {
-			return errors.Wrapf(err, "decode field %q", k)
+		case "label":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Str()
+				s.Label = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"label\"")
+			}
+		default:
+			return d.Skip()
 		}
-		m[string(k)] = elem
 		return nil
 	}); err != nil {
-		return errors.Wrap(err, "decode PackRunCardsTests")
+		return errors.Wrap(err, "decode PackRunCardStepsItem")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000011,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfPackRunCardStepsItem) {
+					name = jsonFieldsNameOfPackRunCardStepsItem[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
 	}
 
 	return nil
 }
 
 // MarshalJSON implements stdjson.Marshaler.
-func (s PackRunCardsTests) MarshalJSON() ([]byte, error) {
+func (s *PackRunCardStepsItem) MarshalJSON() ([]byte, error) {
 	e := jx.Encoder{}
 	s.Encode(&e)
 	return e.Bytes(), nil
 }
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *PackRunCardsTests) UnmarshalJSON(data []byte) error {
+func (s *PackRunCardStepsItem) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *PackRunCardTrend) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *PackRunCardTrend) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("times")
+		e.ArrStart()
+		for _, elem := range s.Times {
+			e.Int64(elem)
+		}
+		e.ArrEnd()
+	}
+	{
+		e.FieldStart("values")
+		e.ArrStart()
+		for _, elem := range s.Values {
+			e.Float64(elem)
+		}
+		e.ArrEnd()
+	}
+}
+
+var jsonFieldsNameOfPackRunCardTrend = [2]string{
+	0: "times",
+	1: "values",
+}
+
+// Decode decodes PackRunCardTrend from json.
+func (s *PackRunCardTrend) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode PackRunCardTrend to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "times":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				s.Times = make([]int64, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem int64
+					v, err := d.Int64()
+					elem = int64(v)
+					if err != nil {
+						return err
+					}
+					s.Times = append(s.Times, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"times\"")
+			}
+		case "values":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				s.Values = make([]float64, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem float64
+					v, err := d.Float64()
+					elem = float64(v)
+					if err != nil {
+						return err
+					}
+					s.Values = append(s.Values, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"values\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode PackRunCardTrend")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000011,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfPackRunCardTrend) {
+					name = jsonFieldsNameOfPackRunCardTrend[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *PackRunCardTrend) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *PackRunCardTrend) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -39288,508 +39626,6 @@ func (s *PackTab) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *PackTab) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode implements json.Marshaler.
-func (s *PackTestCard) Encode(e *jx.Encoder) {
-	e.ObjStart()
-	s.encodeFields(e)
-	e.ObjEnd()
-}
-
-// encodeFields encodes fields.
-func (s *PackTestCard) encodeFields(e *jx.Encoder) {
-	{
-		e.FieldStart("texts")
-		s.Texts.Encode(e)
-	}
-	{
-		e.FieldStart("facets")
-		e.ArrStart()
-		for _, elem := range s.Facets {
-			elem.Encode(e)
-		}
-		e.ArrEnd()
-	}
-	{
-		if s.Score.Set {
-			e.FieldStart("score")
-			s.Score.Encode(e)
-		}
-	}
-	{
-		e.FieldStart("steps")
-		e.ArrStart()
-		for _, elem := range s.Steps {
-			e.Str(elem)
-		}
-		e.ArrEnd()
-	}
-}
-
-var jsonFieldsNameOfPackTestCard = [4]string{
-	0: "texts",
-	1: "facets",
-	2: "score",
-	3: "steps",
-}
-
-// Decode decodes PackTestCard from json.
-func (s *PackTestCard) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode PackTestCard to nil")
-	}
-	var requiredBitSet [1]uint8
-
-	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
-		switch string(k) {
-		case "texts":
-			requiredBitSet[0] |= 1 << 0
-			if err := func() error {
-				if err := s.Texts.Decode(d); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"texts\"")
-			}
-		case "facets":
-			requiredBitSet[0] |= 1 << 1
-			if err := func() error {
-				s.Facets = make([]PackTestCardFacetsItem, 0)
-				if err := d.Arr(func(d *jx.Decoder) error {
-					var elem PackTestCardFacetsItem
-					if err := elem.Decode(d); err != nil {
-						return err
-					}
-					s.Facets = append(s.Facets, elem)
-					return nil
-				}); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"facets\"")
-			}
-		case "score":
-			if err := func() error {
-				s.Score.Reset()
-				if err := s.Score.Decode(d); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"score\"")
-			}
-		case "steps":
-			requiredBitSet[0] |= 1 << 3
-			if err := func() error {
-				s.Steps = make([]string, 0)
-				if err := d.Arr(func(d *jx.Decoder) error {
-					var elem string
-					v, err := d.Str()
-					elem = string(v)
-					if err != nil {
-						return err
-					}
-					s.Steps = append(s.Steps, elem)
-					return nil
-				}); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"steps\"")
-			}
-		default:
-			return d.Skip()
-		}
-		return nil
-	}); err != nil {
-		return errors.Wrap(err, "decode PackTestCard")
-	}
-	// Validate required fields.
-	var failures []validate.FieldError
-	for i, mask := range [1]uint8{
-		0b00001011,
-	} {
-		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
-			// Mask only required fields and check equality to mask using XOR.
-			//
-			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
-			// Bits of fields which would be set are actually bits of missed fields.
-			missed := bits.OnesCount8(result)
-			for bitN := 0; bitN < missed; bitN++ {
-				bitIdx := bits.TrailingZeros8(result)
-				fieldIdx := i*8 + bitIdx
-				var name string
-				if fieldIdx < len(jsonFieldsNameOfPackTestCard) {
-					name = jsonFieldsNameOfPackTestCard[fieldIdx]
-				} else {
-					name = strconv.Itoa(fieldIdx)
-				}
-				failures = append(failures, validate.FieldError{
-					Name:  name,
-					Error: validate.ErrFieldRequired,
-				})
-				// Reset bit.
-				result &^= 1 << bitIdx
-			}
-		}
-	}
-	if len(failures) > 0 {
-		return &validate.Error{Fields: failures}
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s *PackTestCard) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *PackTestCard) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode implements json.Marshaler.
-func (s *PackTestCardFacetsItem) Encode(e *jx.Encoder) {
-	e.ObjStart()
-	s.encodeFields(e)
-	e.ObjEnd()
-}
-
-// encodeFields encodes fields.
-func (s *PackTestCardFacetsItem) encodeFields(e *jx.Encoder) {
-	{
-		e.FieldStart("input")
-		e.Str(s.Input)
-	}
-	{
-		e.FieldStart("facet")
-		s.Facet.Encode(e)
-	}
-}
-
-var jsonFieldsNameOfPackTestCardFacetsItem = [2]string{
-	0: "input",
-	1: "facet",
-}
-
-// Decode decodes PackTestCardFacetsItem from json.
-func (s *PackTestCardFacetsItem) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode PackTestCardFacetsItem to nil")
-	}
-	var requiredBitSet [1]uint8
-
-	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
-		switch string(k) {
-		case "input":
-			requiredBitSet[0] |= 1 << 0
-			if err := func() error {
-				v, err := d.Str()
-				s.Input = string(v)
-				if err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"input\"")
-			}
-		case "facet":
-			requiredBitSet[0] |= 1 << 1
-			if err := func() error {
-				if err := s.Facet.Decode(d); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"facet\"")
-			}
-		default:
-			return d.Skip()
-		}
-		return nil
-	}); err != nil {
-		return errors.Wrap(err, "decode PackTestCardFacetsItem")
-	}
-	// Validate required fields.
-	var failures []validate.FieldError
-	for i, mask := range [1]uint8{
-		0b00000011,
-	} {
-		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
-			// Mask only required fields and check equality to mask using XOR.
-			//
-			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
-			// Bits of fields which would be set are actually bits of missed fields.
-			missed := bits.OnesCount8(result)
-			for bitN := 0; bitN < missed; bitN++ {
-				bitIdx := bits.TrailingZeros8(result)
-				fieldIdx := i*8 + bitIdx
-				var name string
-				if fieldIdx < len(jsonFieldsNameOfPackTestCardFacetsItem) {
-					name = jsonFieldsNameOfPackTestCardFacetsItem[fieldIdx]
-				} else {
-					name = strconv.Itoa(fieldIdx)
-				}
-				failures = append(failures, validate.FieldError{
-					Name:  name,
-					Error: validate.ErrFieldRequired,
-				})
-				// Reset bit.
-				result &^= 1 << bitIdx
-			}
-		}
-	}
-	if len(failures) > 0 {
-		return &validate.Error{Fields: failures}
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s *PackTestCardFacetsItem) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *PackTestCardFacetsItem) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode implements json.Marshaler.
-func (s *PackTestCardScore) Encode(e *jx.Encoder) {
-	e.ObjStart()
-	s.encodeFields(e)
-	e.ObjEnd()
-}
-
-// encodeFields encodes fields.
-func (s *PackTestCardScore) encodeFields(e *jx.Encoder) {
-	{
-		e.FieldStart("measure")
-		e.Str(s.Measure)
-	}
-	{
-		e.FieldStart("unit")
-		e.Str(s.Unit)
-	}
-	{
-		e.FieldStart("better")
-		s.Better.Encode(e)
-	}
-}
-
-var jsonFieldsNameOfPackTestCardScore = [3]string{
-	0: "measure",
-	1: "unit",
-	2: "better",
-}
-
-// Decode decodes PackTestCardScore from json.
-func (s *PackTestCardScore) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode PackTestCardScore to nil")
-	}
-	var requiredBitSet [1]uint8
-
-	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
-		switch string(k) {
-		case "measure":
-			requiredBitSet[0] |= 1 << 0
-			if err := func() error {
-				v, err := d.Str()
-				s.Measure = string(v)
-				if err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"measure\"")
-			}
-		case "unit":
-			requiredBitSet[0] |= 1 << 1
-			if err := func() error {
-				v, err := d.Str()
-				s.Unit = string(v)
-				if err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"unit\"")
-			}
-		case "better":
-			requiredBitSet[0] |= 1 << 2
-			if err := func() error {
-				if err := s.Better.Decode(d); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"better\"")
-			}
-		default:
-			return d.Skip()
-		}
-		return nil
-	}); err != nil {
-		return errors.Wrap(err, "decode PackTestCardScore")
-	}
-	// Validate required fields.
-	var failures []validate.FieldError
-	for i, mask := range [1]uint8{
-		0b00000111,
-	} {
-		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
-			// Mask only required fields and check equality to mask using XOR.
-			//
-			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
-			// Bits of fields which would be set are actually bits of missed fields.
-			missed := bits.OnesCount8(result)
-			for bitN := 0; bitN < missed; bitN++ {
-				bitIdx := bits.TrailingZeros8(result)
-				fieldIdx := i*8 + bitIdx
-				var name string
-				if fieldIdx < len(jsonFieldsNameOfPackTestCardScore) {
-					name = jsonFieldsNameOfPackTestCardScore[fieldIdx]
-				} else {
-					name = strconv.Itoa(fieldIdx)
-				}
-				failures = append(failures, validate.FieldError{
-					Name:  name,
-					Error: validate.ErrFieldRequired,
-				})
-				// Reset bit.
-				result &^= 1 << bitIdx
-			}
-		}
-	}
-	if len(failures) > 0 {
-		return &validate.Error{Fields: failures}
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s *PackTestCardScore) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *PackTestCardScore) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode encodes PackTestCardScoreBetter as json.
-func (s PackTestCardScoreBetter) Encode(e *jx.Encoder) {
-	e.Str(string(s))
-}
-
-// Decode decodes PackTestCardScoreBetter from json.
-func (s *PackTestCardScoreBetter) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode PackTestCardScoreBetter to nil")
-	}
-	v, err := d.StrBytes()
-	if err != nil {
-		return err
-	}
-	// Try to use constant string.
-	switch PackTestCardScoreBetter(v) {
-	case PackTestCardScoreBetterHigher:
-		*s = PackTestCardScoreBetterHigher
-	case PackTestCardScoreBetterLower:
-		*s = PackTestCardScoreBetterLower
-	default:
-		*s = PackTestCardScoreBetter(v)
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s PackTestCardScoreBetter) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *PackTestCardScoreBetter) UnmarshalJSON(data []byte) error {
-	d := jx.DecodeBytes(data)
-	return s.Decode(d)
-}
-
-// Encode implements json.Marshaler.
-func (s PackTestCardTexts) Encode(e *jx.Encoder) {
-	e.ObjStart()
-	s.encodeFields(e)
-	e.ObjEnd()
-}
-
-// encodeFields implements json.Marshaler.
-func (s PackTestCardTexts) encodeFields(e *jx.Encoder) {
-	for k, elem := range s {
-		e.FieldStart(k)
-
-		e.Str(elem)
-	}
-}
-
-// Decode decodes PackTestCardTexts from json.
-func (s *PackTestCardTexts) Decode(d *jx.Decoder) error {
-	if s == nil {
-		return errors.New("invalid: unable to decode PackTestCardTexts to nil")
-	}
-	m := s.init()
-	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
-		var elem string
-		if err := func() error {
-			v, err := d.Str()
-			elem = string(v)
-			if err != nil {
-				return err
-			}
-			return nil
-		}(); err != nil {
-			return errors.Wrapf(err, "decode field %q", k)
-		}
-		m[string(k)] = elem
-		return nil
-	}); err != nil {
-		return errors.Wrap(err, "decode PackTestCardTexts")
-	}
-
-	return nil
-}
-
-// MarshalJSON implements stdjson.Marshaler.
-func (s PackTestCardTexts) MarshalJSON() ([]byte, error) {
-	e := jx.Encoder{}
-	s.Encode(&e)
-	return e.Bytes(), nil
-}
-
-// UnmarshalJSON implements stdjson.Unmarshaler.
-func (s *PackTestCardTexts) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -46051,9 +45887,15 @@ func (s *Run) encodeFields(e *jx.Encoder) {
 			s.Queue.Encode(e)
 		}
 	}
+	{
+		if s.Card.Set {
+			e.FieldStart("card")
+			s.Card.Encode(e)
+		}
+	}
 }
 
-var jsonFieldsNameOfRun = [26]string{
+var jsonFieldsNameOfRun = [27]string{
 	0:  "id",
 	1:  "name",
 	2:  "status",
@@ -46080,6 +45922,7 @@ var jsonFieldsNameOfRun = [26]string{
 	23: "graphene",
 	24: "shares",
 	25: "queue",
+	26: "card",
 }
 
 // Decode decodes Run from json.
@@ -46365,6 +46208,16 @@ func (s *Run) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"queue\"")
+			}
+		case "card":
+			if err := func() error {
+				s.Card.Reset()
+				if err := s.Card.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"card\"")
 			}
 		default:
 			return d.Skip()

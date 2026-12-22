@@ -33,6 +33,11 @@ FROM pack_releases WHERE closure_sha256 = @closure_sha256;
 SELECT id, owner, name, version, prerelease, abi, manifest, tests, files, closure, closure_sha256, created_by, created_at, yanked_at, yank_reason
 FROM pack_releases WHERE owner = @owner AND name = @name ORDER BY created_at DESC;
 
+-- name: PackReleaseVersions :many
+-- The versions of a package without their documents: a line is resolved to
+-- a version on every launch and every read of the run list.
+SELECT version, yanked_at FROM pack_releases WHERE owner = @owner AND name = @name ORDER BY created_at DESC;
+
 -- name: YankPackRelease :execrows
 UPDATE pack_releases SET yanked_at = now(), yank_reason = @reason WHERE owner = @owner AND name = @name AND version = @version AND yanked_at IS NULL;
 

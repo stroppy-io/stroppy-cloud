@@ -1597,26 +1597,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/t/{slug}/runs:cards": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * The run list's cards of many runs — the card once per pinned test, the score's series per run.
-         * @description Every package run is shown the same way: the test's inputs by facet, its score and its steps. Every requested id is in the answer; a run that is no package run of this caller, or whose card could not be read, is marked unavailable and leaves the rest of the set intact.
-         */
-        post: operations["renderRunCards"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/t/{slug}/compare:render": {
         parameters: {
             query?: never;
@@ -2693,11 +2673,6 @@ export interface components {
                 b?: unknown;
             }[];
         };
-        /**
-         * @description What a test input is in the run list: a part of the system under test, the scale, or a parameter of the load.
-         * @enum {string}
-         */
-        PackInputFacet: "system" | "scale" | "workload";
         /**
          * @description Why a machine counts as leaked.
          * @enum {string}
@@ -3842,6 +3817,7 @@ export interface components {
             };
             readonly shares?: components["schemas"]["Ref"][];
             queue?: components["schemas"]["RunQueue"];
+            card?: components["schemas"]["PackRunCard"];
         };
         /** @description Set while the run waits in the tenant's queue (status pending, never handed to Graphene): its place and what holds it. A run that fits starts before the ones ahead of it that do not. */
         RunQueue: {
@@ -4232,49 +4208,33 @@ export interface components {
              */
             locale: "en" | "ru";
         };
-        PackCardsRequest: {
-            /** @description The ids of the runs of this tenant, a page of the list at most. */
-            runs: string[];
-            /**
-             * @default en
-             * @enum {string}
-             */
-            locale: "en" | "ru";
-        };
-        PackRunCards: {
-            /** @description The card of each pinned test, by test address. */
-            tests: {
-                [key: string]: components["schemas"]["PackTestCard"];
-            };
-            /** @description What each run brings to its card, by run id. */
-            runs: {
-                [key: string]: components["schemas"]["PackRunCard"];
-            };
-        };
-        PackTestCard: {
-            texts: {
-                [key: string]: string;
-            };
-            /** @description The inputs the list shows, in the order the test declares them. */
-            facets: {
-                input: string;
-                facet: components["schemas"]["PackInputFacet"];
+        /** @description What the run list shows of a package run, in the words of the newest stable release of its test's line. Set only when the list was asked for cards. */
+        PackRunCard: {
+            /** @description The test. */
+            title: string;
+            /** @description The system under test; its first chip names it. */
+            system: components["schemas"]["PackCardChip"][];
+            scale: components["schemas"]["PackCardChip"][];
+            workload: components["schemas"]["PackCardChip"][];
+            /** @description The test's steps in the order the run takes them. */
+            steps: {
+                key: string;
+                label: string;
             }[];
             /** @description The measure that is the test's score; missing when the test names none. */
             score?: {
                 measure: string;
+                label: string;
                 unit: string;
                 /** @enum {string} */
                 better: "higher" | "lower";
             };
-            /** @description The test's steps in order. */
-            steps: string[];
-        };
-        PackRunCard: {
-            /** @description The pinned test address */
-            test?: string;
-            /** @description The score's series over the run. */
-            series?: components["schemas"]["PackDataFrame"][];
+            /** @description The score's series over the run, thinned for a small chart; missing when there is no line. */
+            trend?: {
+                /** @description Unix milliseconds. */
+                times: number[];
+                values: number[];
+            };
             /** @description The newest earlier completed run of the same test line, system and scale, with its score. */
             previous?: {
                 /** Format: uuid */
@@ -4283,7 +4243,13 @@ export interface components {
                 value: number;
             };
             failure?: components["schemas"]["PackRunTimelineFailure"];
-            unavailable?: boolean;
+            /** @description The text of a failure the package declares, with its {placeholders}. */
+            failure_text?: string;
+        };
+        PackCardChip: {
+            input: string;
+            label: string;
+            value: string;
         };
         PackRenderSetRequest: {
             /** @description The ids of the runs of this tenant to render, a page of the list at most. */
@@ -7358,6 +7324,8 @@ export interface operations {
                 order?: components["parameters"]["order"];
                 cursor?: components["parameters"]["cursor"];
                 limit?: components["parameters"]["limit"];
+                /** @description Adds to every package run its card in this language: all the run list shows of it, so the list asks for nothing else. */
+                cards?: "en" | "ru";
             };
             header?: never;
             path: {
@@ -8294,34 +8262,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PackRenderedSet"];
-                };
-            };
-            default: components["responses"]["Problem"];
-        };
-    };
-    renderRunCards: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Tenant slug. */
-                slug: components["parameters"]["slug"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PackCardsRequest"];
-            };
-        };
-        responses: {
-            /** @description The cards by test address, the runs by id. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PackRunCards"];
                 };
             };
             default: components["responses"]["Problem"];

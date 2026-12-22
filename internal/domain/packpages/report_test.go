@@ -89,8 +89,8 @@ func (systemRegistry) Pinned(context.Context, string, string, string) (packages.
 	return packages.Release{}, errs.NotFound("package")
 }
 
-func (systemRegistry) LatestRelease(context.Context, *uuid.UUID, version.Module) (packages.Release, error) {
-	return packages.Release{}, errs.NotFound("package")
+func (systemRegistry) LatestVersion(context.Context, *uuid.UUID, version.Module) (string, error) {
+	return "", errs.NotFound("package")
 }
 
 func (r systemRegistry) ReleaseOf(_ context.Context, tenant *uuid.UUID, owner, name, version string) (packages.Release, error) {

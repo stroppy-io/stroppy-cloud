@@ -39,6 +39,12 @@ paths:
         - $ref: '#/components/parameters/order'
         - $ref: '#/components/parameters/cursor'
         - $ref: '#/components/parameters/limit'
+        - name: cards
+          in: query
+          description: >-
+            Adds to every package run its card in this language: all the run
+            list shows of it, so the list asks for nothing else.
+          schema: { type: string, enum: [en, ru] }
       summary: List runs.
       responses:
         '200':

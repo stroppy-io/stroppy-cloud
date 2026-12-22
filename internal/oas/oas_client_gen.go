@@ -1031,14 +1031,6 @@ type Invoker interface {
 	//
 	// POST /api/v1/t/{slug}/compare:render
 	RenderComparisonPages(ctx context.Context, request *PackCompareRenderRequest, params RenderComparisonPagesParams, options ...RequestOption) (*PackRenderedSet, error)
-	// RenderRunCards invokes renderRunCards operation.
-	//
-	// Every package run is shown the same way: the test's inputs by facet, its score and its steps.
-	// Every requested id is in the answer; a run that is no package run of this caller, or whose card
-	// could not be read, is marked unavailable and leaves the rest of the set intact.
-	//
-	// POST /api/v1/t/{slug}/runs:cards
-	RenderRunCards(ctx context.Context, request *PackCardsRequest, params RenderRunCardsParams, options ...RequestOption) (*PackRunCards, error)
 	// RenderRunPage invokes renderRunPage operation.
 	//
 	// Render a pinned pack page and evaluate its visible sources in one batch.
@@ -21700,6 +21692,23 @@ func (c *Client) sendListRuns(ctx context.Context, params ListRunsParams, reques
 			return res, errors.Wrap(err, "encode query")
 		}
 	}
+	{
+		// Encode "cards" parameter.
+		cfg := uri.QueryParameterEncodingConfig{
+			Name:    "cards",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.EncodeParam(cfg, func(e uri.Encoder) error {
+			if val, ok := params.Cards.Get(); ok {
+				return e.EncodeValue(conv.StringToString(string(val)))
+			}
+			return nil
+		}); err != nil {
+			return res, errors.Wrap(err, "encode query")
+		}
+	}
 	u.RawQuery = q.Values().Encode()
 
 	stage = "EncodeRequest"
@@ -27986,164 +27995,6 @@ func (c *Client) sendRenderComparisonPages(ctx context.Context, request *PackCom
 
 	stage = "DecodeResponse"
 	result, err := decodeRenderComparisonPagesResponse(resp)
-	if err != nil {
-		return res, errors.Wrap(err, "decode response")
-	}
-
-	return result, nil
-}
-
-// RenderRunCards invokes renderRunCards operation.
-//
-// Every package run is shown the same way: the test's inputs by facet, its score and its steps.
-// Every requested id is in the answer; a run that is no package run of this caller, or whose card
-// could not be read, is marked unavailable and leaves the rest of the set intact.
-//
-// POST /api/v1/t/{slug}/runs:cards
-func (c *Client) RenderRunCards(ctx context.Context, request *PackCardsRequest, params RenderRunCardsParams, options ...RequestOption) (*PackRunCards, error) {
-	res, err := c.sendRenderRunCards(ctx, request, params, options...)
-	return res, err
-}
-
-func (c *Client) sendRenderRunCards(ctx context.Context, request *PackCardsRequest, params RenderRunCardsParams, requestOptions ...RequestOption) (res *PackRunCards, err error) {
-	// Validate request before sending.
-	if err := func() error {
-		if err := request.Validate(); err != nil {
-			return err
-		}
-		return nil
-	}(); err != nil {
-		return res, errors.Wrap(err, "validate")
-	}
-	otelAttrs := []attribute.KeyValue{
-		otelogen.OperationID("renderRunCards"),
-		semconv.HTTPRequestMethodKey.String("POST"),
-		semconv.URLTemplateKey.String("/api/v1/t/{slug}/runs:cards"),
-	}
-	otelAttrs = append(otelAttrs, c.cfg.Attributes...)
-
-	// Run stopwatch.
-	startTime := time.Now()
-	defer func() {
-		// Use floating point division here for higher precision (instead of Millisecond method).
-		elapsedDuration := time.Since(startTime)
-		c.duration.Record(ctx, float64(elapsedDuration)/float64(time.Millisecond), metric.WithAttributes(otelAttrs...))
-	}()
-
-	// Increment request counter.
-	c.requests.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-
-	// Start a span for this request.
-	ctx, span := c.cfg.Tracer.Start(ctx, RenderRunCardsOperation,
-		trace.WithAttributes(otelAttrs...),
-		clientSpanKind,
-	)
-	// Track stage for error reporting.
-	var stage string
-	defer func() {
-		if err != nil {
-			span.RecordError(err)
-			span.SetStatus(codes.Error, stage)
-			c.errors.Add(ctx, 1, metric.WithAttributes(otelAttrs...))
-		}
-		span.End()
-	}()
-
-	var reqCfg requestConfig
-	reqCfg.setDefaults(c.baseClient)
-	for _, o := range requestOptions {
-		o(&reqCfg)
-	}
-
-	stage = "BuildURL"
-	u := c.serverURL
-	if override := reqCfg.ServerURL; override != nil {
-		u = override
-	}
-	u = uri.Clone(u)
-	var pathParts [3]string
-	pathParts[0] = "/api/v1/t/"
-	{
-		// Encode "slug" parameter.
-		e := uri.NewPathEncoder(uri.PathEncoderConfig{
-			Param:   "slug",
-			Style:   uri.PathStyleSimple,
-			Explode: false,
-		})
-		if err := func() error {
-			return e.EncodeValue(conv.StringToString(params.Slug))
-		}(); err != nil {
-			return res, errors.Wrap(err, "encode path")
-		}
-		encoded, err := e.Result()
-		if err != nil {
-			return res, errors.Wrap(err, "encode path")
-		}
-		pathParts[1] = encoded
-	}
-	pathParts[2] = "/runs:cards"
-	uri.AddPathParts(u, pathParts[:]...)
-
-	stage = "EncodeRequest"
-	r, err := ht.NewRequest(ctx, "POST", u)
-	if err != nil {
-		return res, errors.Wrap(err, "create request")
-	}
-	if err := encodeRenderRunCardsRequest(request, r); err != nil {
-		return res, errors.Wrap(err, "encode request")
-	}
-
-	{
-		type bitset = [1]uint8
-		var satisfied bitset
-		{
-			stage = "Security:BearerAuth"
-			switch err := c.securityBearerAuth(ctx, RenderRunCardsOperation, r); {
-			case err == nil: // if NO error
-				satisfied[0] |= 1 << 0
-			case errors.Is(err, ogenerrors.ErrSkipClientSecurity):
-				// Skip this security.
-			default:
-				return res, errors.Wrap(err, "security \"BearerAuth\"")
-			}
-		}
-
-		if ok := func() bool {
-		nextRequirement:
-			for _, requirement := range []bitset{
-				{0b00000001},
-			} {
-				for i, mask := range requirement {
-					if satisfied[i]&mask != mask {
-						continue nextRequirement
-					}
-				}
-				return true
-			}
-			return false
-		}(); !ok {
-			return res, ogenerrors.ErrSecurityRequirementIsNotSatisfied
-		}
-	}
-
-	if err := reqCfg.onRequest(r); err != nil {
-		return res, errors.Wrap(err, "edit request")
-	}
-
-	stage = "SendRequest"
-	resp, err := reqCfg.Client.Do(r)
-	if err != nil {
-		return res, errors.Wrap(err, "do request")
-	}
-	body := resp.Body
-	defer body.Close()
-
-	if err := reqCfg.onResponse(resp); err != nil {
-		return res, errors.Wrap(err, "edit response")
-	}
-
-	stage = "DecodeResponse"
-	result, err := decodeRenderRunCardsResponse(resp)
 	if err != nil {
 		return res, errors.Wrap(err, "decode response")
 	}

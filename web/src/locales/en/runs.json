@@ -791,7 +791,6 @@
     "noTest": "No test recorded",
     "facet": {
       "system": "System",
-      "scale": "Scale",
       "workload": "Workload"
     },
     "stand": "Stand",

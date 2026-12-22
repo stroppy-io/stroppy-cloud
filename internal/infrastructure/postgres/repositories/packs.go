@@ -220,23 +220,33 @@ func (r *PackRepo) ReleaseByClosure(
 	return out, err == nil, err
 }
 
-func (r *PackRepo) Releases(ctx context.Context, owner, name string) ([]packages.Release, error) {
-	rows, err := r.q.PackReleases(ctx, db.PackReleasesParams{Owner: owner, Name: name})
+// Versions are the package's versions without their documents.
+func (r *PackRepo) Versions(ctx context.Context, owner, name string) ([]packages.VersionSummary, error) {
+	rows, err := r.q.PackReleaseVersions(ctx, db.PackReleaseVersionsParams{Owner: owner, Name: name})
 	if err != nil {
-		return nil, infraf("packs: releases: %v", err)
+		return nil, infraf("packs: versions: %v", err)
 	}
 
-	out := make([]packages.Release, 0, len(rows))
-	for i := range rows {
-		rel, err := releaseOf(rows[i])
-		if err != nil {
-			return nil, err
-		}
-
-		out = append(out, rel)
+	out := make([]packages.VersionSummary, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, packages.VersionSummary{Version: row.Version, Yanked: row.YankedAt != nil})
 	}
 
 	return out, nil
+}
+
+// Visible reports whether the viewer may read the package.
+func (r *PackRepo) Visible(ctx context.Context, tenantID *uuid.UUID, owner, name string) (bool, error) {
+	row, err := r.q.PackPackage(ctx, db.PackPackageParams{Owner: owner, Name: name})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, nil
+	}
+
+	if err != nil {
+		return false, infraf("packs: package: %v", err)
+	}
+
+	return visible(row.TenantID, tenantID), nil
 }
 
 func (r *PackRepo) Yank(ctx context.Context, owner, name, ver, reason string) (bool, error) {

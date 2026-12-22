@@ -88,26 +88,6 @@ func packPageWire(out packPageDecoder, value any) error {
 	return nil
 }
 
-// RenderRunCards — the run list's cards of many runs: the card once per
-// pinned test, the score's series and the previous comparable run per run.
-func (h *Handler) RenderRunCards(ctx context.Context, body *oas.PackCardsRequest, params oas.RenderRunCardsParams,
-) (*oas.PackRunCards, error) {
-	actor, tenant, err := h.tenantOf(ctx, params.Slug)
-	if err != nil {
-		return nil, err
-	}
-
-	value, err := h.deps.PackPages.RenderCards(ctx, actor, tenant.ID, body.Runs,
-		string(body.Locale.Or(oas.PackCardsRequestLocaleEn)))
-	if err != nil {
-		return nil, err
-	}
-
-	out := new(oas.PackRunCards)
-
-	return out, packPageWire(out, value)
-}
-
 // RenderComparisonPages — the compare pages of many runs: the page once per
 // pinned test, what each run brings to it.
 func (h *Handler) RenderComparisonPages(

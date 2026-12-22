@@ -13,7 +13,6 @@ import (
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/examples"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/leaks"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/observe"
-	"github.com/stroppy-io/stroppy-cloud/internal/domain/packpages"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/run"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/share"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/stands"
@@ -47,7 +46,6 @@ func TestVocabulariesMatchTheContract(t *testing.T) {
 	}{
 		{"ShareTargetKind", strs(share.Kinds()), values(oas.ShareTargetKind("").AllValues())},
 		{"LeakReason", strs(leaks.Reasons()), values(oas.LeakReason("").AllValues())},
-		{"PackInputFacet", packpages.Facets(), values(oas.PackInputFacet("").AllValues())},
 		{"RunEventKind", run.EventKinds, values(oas.RunEventKind("").AllValues())},
 		{"RunWaitReason", waits, values(oas.RunWaitReason("").AllValues())},
 		{"Trigger", strs([]run.Trigger{run.TriggerManual, run.TriggerSuite, run.TriggerMatrix, run.TriggerAPI, run.TriggerSchedule}), values(oas.Trigger("").AllValues())},

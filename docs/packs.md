@@ -114,25 +114,34 @@ the comparison too); `overview` is empty; `sidebar` lists every input;
 `tile` is the first measure.
 
 **The run list.** The tenant's run list draws every package run the same
-way, from two declarations of the test and nothing else. An input says
-what it is to the list with `facet`: `"system"` is a part of the system
-under test (the engine, its version, the storage, the topology), `"scale"`
-the size of the data (`warehouses`, `scale_factor`), `"workload"` a
-parameter of the load (`streams`, a duration); an input without a facet is
-a setting the list does not show (tuning is the engine's, not the test's).
-Inputs are shown in declaration order, so the first `system` input is the
-object of the test and takes the accent colour. `test(..., score = m)`
-names the measure that is the result of the test: its value heads the
+way, from the declarations of the test and nothing else. It shows which
+configuration was tested, not every setting. `test(..., system =
+"PostgreSQL")` names the system under test, and an input says what it is
+with `facet`:
+
+- `"system"`: a part that identifies the system (its version, the storage,
+  the catalog). Always shown; the first one heads the line, under the name
+  `system` gives, and takes the accent colour;
+- `"option"`: a part the system may have (`ha`, `pgbouncer`,
+  `replication`). Shown only when the launch changed its default;
+- `"topology"`: how many of a part there are (`replicas`, `haproxy`,
+  `nodes`). Never shown as an input: the stand line has the machines;
+- `"scale"`: the size of the data (`warehouses`, `scale_factor`);
+- `"workload"`: a parameter of the load (`streams`, a duration).
+
+An input without a facet is a setting the list neither shows nor compares by
+(tuning is the engine's, not the test's). `score = m` names the measure that
+is the result of the test, one of its own measures: its value heads the
 Results column, compared with the previous completed run of the same test
-line whose `system` and `scale` inputs are equal, and its `series` is the
-trend. The score must be one of the test's measures; the value comes from
-what the run recorded, the series is only the live trend. A run of a
-release published before its package declared facets and a score is shown
-with the declarations of the newest stable release of its line, for the
-inputs and measures its own test has. The cards come from
-`POST /t/{slug}/runs:cards` (`internal/domain/packpages/cards.go`); a test
-card carries only the words the list shows (the test's name, its faceted
-inputs, steps, score and failures).
+line whose inputs of every facet but `workload` are equal, and its `series`
+is the trend. The value comes from what the run recorded, the series is only
+the live trend.
+
+Every run of a line is shown with the declarations and the words of the
+line's newest stable release, so a change of either reaches the history too;
+a test the newest release dropped is shown by the pinned one. The cards come
+with the list itself (`GET /t/{slug}/runs?cards=en`, `Run.card`,
+`internal/domain/packpages/cards.go`): the page asks for nothing after it.
 A test lists its `steps` in the order the run takes them: a live run's
 stages in the list, its timeline and its progress follow that order.
 

@@ -34,8 +34,8 @@ type Runs interface {
 type Registry interface {
 	ReleaseOf(ctx context.Context, tenantID *uuid.UUID, owner, name, version string) (packages.Release, error)
 	Pinned(ctx context.Context, owner, name, version string) (packages.Release, error)
-	// LatestRelease is the newest stable release of a major line.
-	LatestRelease(ctx context.Context, tenantID *uuid.UUID, module version.Module) (packages.Release, error)
+	// LatestVersion is the newest stable version of a major line.
+	LatestVersion(ctx context.Context, tenantID *uuid.UUID, module version.Module) (string, error)
 }
 
 // Blobs opens immutable release assets, selected from the authorized manifest.
@@ -60,7 +60,7 @@ type Service struct {
 	clock    func() time.Time
 	cel      *cel.Env
 	words    *wordCache
-	newest   *lineCache
+	cards    *cardCaches
 }
 
 // New creates the read service with its explicit data dependencies.
@@ -77,8 +77,8 @@ func New(runs Runs, registry Registry, blobs Blobs, sources Sources, history His
 
 	return &Service{
 		runs: runs, registry: registry, blobs: blobs, sources: sources, history: history, clock: clock, cel: env,
-		words:  newWordCache(),
-		newest: newLineCache(),
+		words: newWordCache(),
+		cards: newCardCaches(),
 	}, nil
 }
 

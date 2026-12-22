@@ -12,8 +12,8 @@ _port_base = 6000
 _pg_port = 5432
 _exporter_port = 9187
 
-segment_hosts = input.int("segment_hosts", min = 1, max = 32, default = 4, facet = "system")
-segments_per_host = input.int("segments_per_host", min = 0, max = 64, default = 0, facet = "system")
+segment_hosts = input.int("segment_hosts", min = 1, max = 32, default = 4, facet = "topology")
+segments_per_host = input.int("segments_per_host", min = 0, max = 64, default = 0, facet = "topology")
 optimizer = input.choice("optimizer", ["orca", "postgres"], default = "orca")
 tuning = input.choice("tuning", ["auto", "stock"], default = "auto")
 
@@ -213,6 +213,7 @@ def mpp_engine(name, releases, default):
         scripts = _scripts,
         driver = "pg",
         # The run table's name of the cluster: a CEL expression over the run's inputs.
+        system = name,
         subject = "'" + name + (" ' + inputs.version + ' · ' + string(inputs.segment_hosts) + ' hosts'" +
                           " + (inputs.segments_per_host > 0 ? ' ×' + string(inputs.segments_per_host) : ' × per core')"),
         # The gp schema distributes and stores every table for an MPP engine;

@@ -15,6 +15,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/errs"
+	"github.com/stroppy-io/stroppy-cloud/internal/domain/packpages"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/paging"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/run"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/share"
@@ -366,9 +367,26 @@ func (h *Handler) ListRuns(ctx context.Context, params oas.ListRunsParams) (*oas
 	list, meta := page(list, q.Offset, limit)
 	favs := h.favoritesOf(ctx, a, t.ID)
 	out := &oas.ListRunsOK{Data: make([]oas.Run, 0, len(list)), Meta: meta}
+
+	var cards map[uuid.UUID]packpages.Card
+	if locale, ok := params.Cards.Get(); ok {
+		cards = h.deps.PackPages.ListCards(ctx, t.ID, list, string(locale))
+	}
+
 	for _, r := range list {
 		f := favs[r.ID]
-		out.Data = append(out.Data, *h.runOf(ctx, &r, &f))
+		item := h.runOf(ctx, &r, &f)
+
+		if card, ok := cards[r.ID]; ok {
+			wire := new(oas.PackRunCard)
+			if err := packPageWire(wire, card); err != nil {
+				return nil, err
+			}
+
+			item.Card = oas.NewOptPackRunCard(*wire)
+		}
+
+		out.Data = append(out.Data, *item)
 	}
 	return out, nil
 }

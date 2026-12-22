@@ -139,6 +139,9 @@ type PublishOutcome struct {
 type Repository interface {
 	EnsurePackage(ctx context.Context, owner, name string, tenantID *uuid.UUID) error
 	Package(ctx context.Context, tenantID *uuid.UUID, owner, name string) (Package, bool, error)
+	// Visible reports whether the viewer may read the package, without
+	// reading its releases.
+	Visible(ctx context.Context, tenantID *uuid.UUID, owner, name string) (bool, error)
 	Packages(ctx context.Context, tenantID *uuid.UUID) ([]Package, error)
 	// AllPackages is the admin's listing: every area.
 	AllPackages(ctx context.Context) ([]Package, error)
@@ -147,7 +150,8 @@ type Repository interface {
 	// ReleaseByClosure reads the release whose closure document has this
 	// digest, under the viewer's area rule.
 	ReleaseByClosure(ctx context.Context, tenantID *uuid.UUID, sha string) (Release, bool, error)
-	Releases(ctx context.Context, owner, name string) ([]Release, error)
+	// Versions are the package's versions without their documents.
+	Versions(ctx context.Context, owner, name string) ([]VersionSummary, error)
 	Yank(ctx context.Context, owner, name, ver, reason string) (bool, error)
 }
 
@@ -216,9 +220,7 @@ func (v *Viewer) sees(ctx context.Context, owner, name string) (bool, error) {
 		return false, nil
 	}
 
-	_, ok, err := v.s.repo.Package(ctx, v.tenantID, owner, name)
-
-	return ok, err
+	return v.s.repo.Visible(ctx, v.tenantID, owner, name)
 }
 
 // Versions lists the owner's publishable versions of the module's line.
@@ -229,18 +231,18 @@ func (v *Viewer) Versions(ctx context.Context, mod version.Module) ([]version.Ve
 		return nil, fmt.Errorf("%s: %w", mod, resolve.ErrNotFound)
 	}
 
-	releases, err := v.s.repo.Releases(ctx, mod.Owner, mod.Name)
+	published, err := v.s.repo.Versions(ctx, mod.Owner, mod.Name)
 	if err != nil {
 		return nil, err
 	}
 
-	out := make([]version.Version, 0, len(releases))
-	for i := range releases {
-		if releases[i].Yanked() {
+	out := make([]version.Version, 0, len(published))
+	for i := range published {
+		if published[i].Yanked {
 			continue
 		}
 
-		ver, err := version.Parse(releases[i].Version)
+		ver, err := version.Parse(published[i].Version)
 		if err != nil || ver.Major != mod.Major {
 			continue
 		}
@@ -937,13 +939,24 @@ func (s *Service) Get(ctx context.Context, tenantID *uuid.UUID, owner, name stri
 
 // LatestRelease resolves a major line to its newest visible, non-yanked stable release.
 func (s *Service) LatestRelease(ctx context.Context, tenantID *uuid.UUID, module version.Module) (Release, error) {
+	latest, err := s.LatestVersion(ctx, tenantID, module)
+	if err != nil {
+		return Release{}, err
+	}
+
+	return s.ReleaseOf(ctx, tenantID, module.Owner, module.Name, latest)
+}
+
+// LatestVersion is the version LatestRelease resolves to, without reading
+// the release.
+func (s *Service) LatestVersion(ctx context.Context, tenantID *uuid.UUID, module version.Module) (string, error) {
 	available, err := s.Source(tenantID).Versions(ctx, module)
 	if errors.Is(err, resolve.ErrNotFound) {
-		return Release{}, errs.NotFound(module.String()).Because("pack_not_found")
+		return "", errs.NotFound(module.String()).Because("pack_not_found")
 	}
 
 	if err != nil {
-		return Release{}, err
+		return "", err
 	}
 
 	var best version.Version
@@ -956,15 +969,15 @@ func (s *Service) LatestRelease(ctx context.Context, tenantID *uuid.UUID, module
 	}
 
 	if !found {
-		return Release{}, errs.NotFound(module.String()).Because("pack_not_found")
+		return "", errs.NotFound(module.String()).Because("pack_not_found")
 	}
 
-	return s.ReleaseOf(ctx, tenantID, module.Owner, module.Name, best.String())
+	return best.String(), nil
 }
 
 // ReleaseOf is one version, if the viewer sees its package.
 func (s *Service) ReleaseOf(ctx context.Context, tenantID *uuid.UUID, owner, name, ver string) (Release, error) {
-	if _, ok, err := s.repo.Package(ctx, tenantID, owner, name); err != nil {
+	if ok, err := s.repo.Visible(ctx, tenantID, owner, name); err != nil {
 		return Release{}, err
 	} else if !ok {
 		return Release{}, errs.NotFound(owner + "/" + name).Because("pack_not_found")

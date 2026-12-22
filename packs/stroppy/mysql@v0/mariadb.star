@@ -27,9 +27,9 @@ load(
 
 versions = ["11.4", "11.8", "10.11"]
 version = input.choice("version", versions, default = "11.4", facet = "system")
-replication = input.choice("replication", ["async", "semi_sync", "galera"], default = "async", facet = "system")
-galera_nodes = input.int("galera_nodes", min = 3, max = 7, default = 3, facet = "system")
-maxscale = input.bool("maxscale", default = False, facet = "system")
+replication = input.choice("replication", ["async", "semi_sync", "galera"], default = "async", facet = "option")
+galera_nodes = input.int("galera_nodes", min = 3, max = 7, default = 3, facet = "topology")
+maxscale = input.bool("maxscale", default = False, facet = "option")
 inputs = [version, replicas, replication, galera_nodes, buffer_pool, buffer_pool_mb, proxysql, maxscale, init_sql, tuning]
 
 maxscale_port = 4006
@@ -186,6 +186,7 @@ mariadb = struct(metrics = mysql_metrics, versions = versions, inputs = inputs, 
                  rules = _rules, can_start = can_start, refusals = [buffer_too_large],
                  dialects = {"tpcds": "mariadb"},
                  # `subject` is the run table's name of the stand: a CEL expression over the run's inputs.
+                 system = "MariaDB",
                  subject = ("'MariaDB ' + inputs.version + ' · ' + (inputs.replication == 'galera' ? 'galera ×' + string(inputs.galera_nodes) : 'async')" +
                            " + (inputs.replicas > 0 ? ' · 1+' + string(inputs.replicas) : '') + (inputs.proxysql > 0 ? ' · ProxySQL' : '')" +
                            " + (inputs.maxscale ? ' · MaxScale' : '')"))

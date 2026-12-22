@@ -10,16 +10,7 @@ import { durationSeconds, formatDuration, formatMetric, unitText } from '@helper
 import { packFailureText } from '@helpers/pack-texts'
 import { queueText } from '@helpers/queue'
 import { runCaption } from '@helpers/run-caption'
-import {
-  type InputChip,
-  inputChips,
-  machinesOf,
-  roleShape,
-  runStages,
-  scoreDelta,
-  seriesTotal,
-  testTitle,
-} from '@helpers/run-card'
+import { machinesOf, roleShape, runStages, scoreDelta } from '@helpers/run-card'
 import { parseTestAddress } from '@helpers/test-address'
 import { calendarDays, formatClock, formatDateTime } from '@helpers/time'
 import { Link } from '@tanstack/react-router'
@@ -31,12 +22,7 @@ import { tokens } from '@/kit/tokens'
 // run the same way, whatever the package. Each cell is a heading line and
 // labelled lines under it, so the lines of the three cells stand level.
 
-type TestCard = Schemas['PackTestCard']
-type RunCard = Schemas['PackRunCard']
-export interface CardOf {
-  run: RunCard
-  test: TestCard
-}
+type InputChip = Schemas['PackCardChip']
 
 // Roles named in the stand line before the rest fold into «+N roles».
 const ROLES_SHOWN = 3
@@ -221,29 +207,20 @@ function startText(iso: string, now: number): string {
 const live = (run: Run) => run.status === 'running' || run.status === 'cancelling'
 
 // The run: its status and name, when and by whom, how far it is, why it ended.
-export function RunCell({
-  run,
-  card,
-  slug,
-  now,
-}: {
-  run: Run
-  card?: CardOf
-  slug: string
-  now: number
-}) {
+export function RunCell({ run, slug, now }: { run: Run; slug: string; now: number }) {
   const s = useStyles2(getStyles)
   const { t } = useTranslation()
   const started = run.started_at ?? undefined
   const seconds =
     live(run) && started ? (now - Date.parse(started)) / 1000 : durationSeconds(run.duration)
-  const failure = card?.run.failure
+  const card = run.card
+  const failure = card?.failure
   const failed: { title?: string; detail?: string } | undefined = failure
-    ? packFailureText(failure, card?.test.texts, t)
+    ? packFailureText(failure, { [`failures.${failure.key}`]: card.failure_text ?? failure.key }, t)
     : run.status === 'failed'
       ? { title: runCaption(run, t) }
       : undefined
-  const stepWord = (key: string) => card?.test.texts[`steps.${key}`] ?? key
+  const stepWord = (key: string) => card?.steps.find((step) => step.key === key)?.label ?? key
   return (
     <dl className={s.grid}>
       <dd className={cx(s.head, s.oneLine, s.wide)}>
@@ -288,7 +265,7 @@ export function RunCell({
           <ProgressLine
             progress={runStages(
               run,
-              card?.test.steps ?? [],
+              (card?.steps ?? []).map((step) => step.key),
               (p) => t(`runs.card.stage.${p}`),
               stepWord
             )}
@@ -343,32 +320,33 @@ function Chip({
   runId: string
 }) {
   const s = useStyles2(getStyles)
+  const { t } = useTranslation()
+  // A switch the launch turned is a word of the page, not of the package.
+  const value =
+    chip.value === 'true' || chip.value === 'false'
+      ? t(chip.value === 'true' ? 'runs.card.yes' : 'runs.card.no')
+      : chip.value
   return (
     <Link
       className={cx(s.chip, className)}
       to="/t/$slug/runs/$id/spec"
       params={{ slug, id: runId }}
-      title={`${chip.label}: ${chip.value}`}
+      title={`${chip.label}: ${value}`}
     >
       <span className={s.chipKey}>{chip.label}</span>
-      <span className={s.chipValue}>{chip.value}</span>
+      <span className={s.chipValue}>{value}</span>
     </Link>
   )
 }
 
 // What was run and on what: the test, the system under test, the load and
 // the stand with its machines.
-export function SetupCell({ run, card, slug }: { run: Run; card?: CardOf; slug: string }) {
+export function SetupCell({ run, slug }: { run: Run; slug: string }) {
   const s = useStyles2(getStyles)
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
   const address = run.pack && parseTestAddress(run.pack.test)
-  const chips =
-    card && address
-      ? inputChips(card.test, address.key, run.pack_spec?.inputs ?? {}, (v) =>
-          t(v ? 'runs.card.yes' : 'runs.card.no')
-        )
-      : undefined
+  const card = run.card
   const machines = machinesOf(run)
   const roles = open ? machines.roles : machines.roles.slice(0, ROLES_SHOWN)
   const hidden = machines.roles.length - roles.length
@@ -386,7 +364,7 @@ export function SetupCell({ run, card, slug }: { run: Run; card?: CardOf; slug: 
               params={{ slug, owner: address.owner, name: address.name, version: address.line }}
               title={run.pack?.test}
             >
-              {card ? testTitle(card.test, address.key) : address.key}
+              {card?.title ?? address.key}
             </Link>
             <span className={s.muted}>
               {address.owner}/{address.name} {address.line}
@@ -396,13 +374,13 @@ export function SetupCell({ run, card, slug }: { run: Run; card?: CardOf; slug: 
           <span className={s.muted}>{runCaption(run, t) ?? t('runs.card.noTest')}</span>
         )}
       </dd>
-      {chips && chips.system.length > 0 && (
+      {card && card.system.length > 0 && (
         <>
           <dt>{t('runs.card.facet.system')}</dt>
           <dd className={s.chips}>
-            {chips.system.map((chip, i) => (
+            {card.system.map((chip, i) => (
               <Chip
-                key={chip.key}
+                key={chip.input}
                 chip={chip}
                 slug={slug}
                 runId={run.id}
@@ -412,15 +390,15 @@ export function SetupCell({ run, card, slug }: { run: Run; card?: CardOf; slug: 
           </dd>
         </>
       )}
-      {chips && chips.scale.length + chips.workload.length > 0 && (
+      {card && card.scale.length + card.workload.length > 0 && (
         <>
           <dt>{t('runs.card.facet.workload')}</dt>
           <dd className={s.chips}>
-            {chips.scale.map((chip) => (
-              <Chip key={chip.key} chip={chip} slug={slug} runId={run.id} className={s.scale} />
+            {card.scale.map((chip) => (
+              <Chip key={chip.input} chip={chip} slug={slug} runId={run.id} className={s.scale} />
             ))}
-            {chips.workload.map((chip) => (
-              <Chip key={chip.key} chip={chip} slug={slug} runId={run.id} />
+            {card.workload.map((chip) => (
+              <Chip key={chip.input} chip={chip} slug={slug} runId={run.id} />
             ))}
           </dd>
         </>
@@ -471,14 +449,15 @@ export function SetupCell({ run, card, slug }: { run: Run; card?: CardOf; slug: 
 
 // What the run measured: the test's score against the previous comparable
 // run, its series, the alerts and the way to everything the run recorded.
-export function ResultsCell({ run, card, slug }: { run: Run; card?: CardOf; slug: string }) {
+export function ResultsCell({ run, slug }: { run: Run; slug: string }) {
   const s = useStyles2(getStyles)
   const { t } = useTranslation()
-  const score = card?.test.score
+  const score = run.card?.score
   const value = score ? run.summary?.package_measures?.[score.measure]?.value : undefined
   const measures = Object.keys(run.summary?.package_measures ?? {}).length
-  const series = seriesTotal(card?.run.series)
-  const previous = card?.run.previous
+  const trend = run.card?.trend
+  const last = trend?.values.at(-1)
+  const previous = run.card?.previous
   const delta =
     score && value !== undefined && previous
       ? scoreDelta(value, previous.value, score.better)
@@ -526,11 +505,11 @@ export function ResultsCell({ run, card, slug }: { run: Run; card?: CardOf; slug
         ) : (
           <span className={s.note}>
             {live(run)
-              ? series.values.length > 0
+              ? last !== undefined
                 ? `${t('runs.card.whenEnds', { unit: unitText(score.unit) || score.unit })} · ${t(
                     'runs.card.now',
                     {
-                      value: formatMetric(series.values[series.values.length - 1], score.unit),
+                      value: formatMetric(last, score.unit),
                     }
                   )}`
                 : t('runs.card.loadNotStarted')
@@ -538,15 +517,15 @@ export function ResultsCell({ run, card, slug }: { run: Run; card?: CardOf; slug
           </span>
         )}
       </dd>
-      {series.values.length > 1 && score && (
+      {trend && score && (
         <>
           <dt className={s.centered}>{t('runs.card.trend')}</dt>
           <dd className={s.trend}>
             <TrendLine
-              times={series.times}
-              values={series.values}
+              times={trend.times}
+              values={trend.values}
               failed={run.status === 'failed'}
-              label={card?.test.texts[`measures.${score.measure}`] ?? score.measure}
+              label={score.label}
             />
           </dd>
         </>

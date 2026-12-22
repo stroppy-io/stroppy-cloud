@@ -39,25 +39,6 @@ export const packRunQueries = {
           })
         ),
     }),
-  // The run list's cards of many runs: the card once per pinned test, the
-  // score's series, the previous comparable run and the failure per run.
-  cards: (
-    slug: string,
-    runs: readonly string[],
-    locale: Schemas['PackCardsRequest']['locale'],
-    live: boolean
-  ) =>
-    queryOptions({
-      queryKey: [...keys.t(slug), 'runs', 'packCards', live, locale, ...runs],
-      queryFn: ({ signal }) =>
-        unwrap(
-          api.POST('/api/v1/t/{slug}/runs:cards', {
-            params: { path: { slug } },
-            body: { runs: [...runs], locale },
-            signal,
-          })
-        ),
-    }),
   // One list surface of many runs: the page once per pinned test, the frames
   // per run. The key names every run, so a list of other runs is another query.
   set: (

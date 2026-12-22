@@ -9,7 +9,6 @@ import {
   metricKindValues,
   metricOriginValues,
   packCheckCodeValues,
-  packInputFacetValues,
   packPlatformFailureValues,
   packPlatformRefusalValues,
   quotaNameValues,
@@ -32,7 +31,6 @@ const key = (s: string) => s.replace(/[.-]/g, '_')
 
 const vocabularies: Record<string, string[]> = {
   LeakReason: leakReasonValues.map((r) => `dashboard.leaks.reason.${r}`),
-  PackInputFacet: packInputFacetValues.map((f) => `runs.card.facet.${f}`),
   ShareTargetKind: shareTargetKindValues.flatMap((kind) => [
     `results.shares.kind.${kind}`,
     `public.kind.${kind}`,

@@ -9,6 +9,7 @@ import {
   secondsToDuration,
   sizeSchema,
 } from '@components/DataTable/list-search'
+import { i18n } from '@lib/i18n'
 import { z } from 'zod'
 
 export const RUN_SORT_KEYS = [
@@ -98,5 +99,7 @@ export function toRunListQuery(s: RunListSearch): RunListQuery {
     measure: isMeasureSort(s.sort) ? s.sort.slice('measure:'.length) : undefined,
     order: s.order,
     limit: s.size,
+    // The rows come whole: every run with its card, in the page's language.
+    cards: i18n.language.split('-')[0] === 'ru' ? 'ru' : 'en',
   }
 }

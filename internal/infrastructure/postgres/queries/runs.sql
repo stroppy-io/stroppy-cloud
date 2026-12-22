@@ -300,19 +300,20 @@ WHERE id = @id AND status = 'pending' AND deleted_at IS NULL;
 SELECT id, status, finished_at, keep_until, deleted_at
 FROM runs WHERE tenant_id = @tenant_id AND left(id::text, 8) = ANY(@shorts::text[]);
 
--- name: ScoredRunsOfTestLine :many
--- The tenant's completed runs of one test line (owner/name@vN/key: the
--- snapshot's address owner/name@X.Y.Z/key with its version cut to the
--- major line, as packpages writes it), created
--- before a moment, that recorded the measure, newest first: the runs a
--- run's score is compared with.
-SELECT id, tenant_id, name, status, phase, status_reason, trigger, suite_run_id, cell_id, schedule_id, parent_run_id, test_id, test_name, author_id,
-       snapshot, run_spec, summary, result, runtime_state, last_event_id, rating_tenant, rating_global, keep, keep_until, stand_kept, notes, labels,
-       graphene_namespace, graphene_run_id, pipeline_revision, tps, duration_seconds, created_at, started_at, finished_at, updated_at, deleted_at, admitted_at, queue, quota_refusals
+-- name: ScoredRunsOfTestLines :many
+-- The tenant's completed runs of test lines (owner/name@vN/key: the
+-- snapshot's address owner/name@X.Y.Z/key with its version cut to the major
+-- line, as packpages writes it), created before a moment, newest first: the
+-- runs the scores of a page of the run list are compared with. Only what the
+-- comparison reads: the launch's inputs and the recorded measures.
+SELECT id, created_at,
+       regexp_replace(snapshot->'pack'->>'test', '^([^@]+)@([0-9]+)\.[^/]*/', '\1@v\2/')::text AS line,
+       coalesce(snapshot->'pack'->'visible_inputs', '{}'::jsonb)::jsonb AS inputs,
+       (summary->'package_measures')::jsonb AS measures
 FROM runs
 WHERE tenant_id = @tenant_id AND deleted_at IS NULL AND status = 'completed'
-  AND regexp_replace(snapshot->'pack'->>'test', '^([^@]+)@([0-9]+)\.[^/]*/', '\1@v\2/') = @line::text
-  AND summary->'package_measures' ? @measure::text
+  AND regexp_replace(snapshot->'pack'->>'test', '^([^@]+)@([0-9]+)\.[^/]*/', '\1@v\2/') = ANY(@lines::text[])
+  AND summary ? 'package_measures'
   AND created_at < @created_before
 ORDER BY created_at DESC
 LIMIT @lim;

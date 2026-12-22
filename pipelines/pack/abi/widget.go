@@ -64,6 +64,8 @@ type TestManifest struct {
 	Metrics  []PickM            `json:"metrics"`
 	Rules    []Rule             `json:"rules"`
 	Pages    map[string]*Widget `json:"pages"`
+	// System is the name of the system under test in the run list.
+	System string `json:"system,omitempty"`
 	// Score is the key of the measure that is the test's score.
 	Score       string `json:"score,omitempty"`
 	HasRun      bool   `json:"has_run"`

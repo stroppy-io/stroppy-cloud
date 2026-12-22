@@ -23,7 +23,7 @@ func ratingFiles(t *testing.T, module string) map[string][]byte {
 	for _, pair := range [][2]string{
 		{
 			`warehouses = input.int("warehouses", min = 1, default = 10)`,
-			`warehouses = input.int("warehouses", min = 1, default = 10, facet = "scale")` + "\n" + `boom = input.bool("boom", default = False)`,
+			`warehouses = input.int("warehouses", min = 1, default = 10, facet = "scale")` + "\n" + `boom = input.bool("boom", default = False, facet = "option")`,
 		},
 		{"def stand(i, env):", "broken = failure(\"broken\")\ndef stand(i, env):"},
 		{"    ctx.sleep(seconds(0), step = s_run)", "    ctx.sleep(seconds(0), step = s_run)\n    ctx.record({tps: i.warehouses * 10})\n    if i.boom:\n        ctx.fail(broken)"},
@@ -192,36 +192,50 @@ func TestIntegrationPackRating(t *testing.T) {
 		require.Equal(t, wide, other.RunID)
 	})
 
-	// The run list's cards: the test's score and facets, and the previous
+	// The run list answers whole: every run with its card, the previous
 	// comparable run read through the real query (same line, same scale).
-	t.Run("run cards compare a run with the previous one at its scale", func(t *testing.T) {
-		var cards struct {
-			Tests map[string]struct {
-				Facets []struct{ Input, Facet string }         `json:"facets"`
-				Score  *struct{ Measure, Unit, Better string } `json:"score"`
-			} `json:"tests"`
-			Runs map[string]struct {
-				Test     string `json:"test"`
-				Previous *struct {
-					RunID string  `json:"run_id"`
-					Value float64 `json:"value"`
-				} `json:"previous"`
-				Unavailable bool `json:"unavailable"`
-			} `json:"runs"`
+	t.Run("the run list brings each run's card", func(t *testing.T) {
+		type chip struct{ Input, Label, Value string }
+
+		var list struct {
+			Data []struct {
+				ID   string `json:"id"`
+				Card *struct {
+					Title    string `json:"title"`
+					System   []chip `json:"system"`
+					Scale    []chip `json:"scale"`
+					Score    *struct{ Measure, Better string }
+					Previous *struct {
+						RunID string  `json:"run_id"`
+						Value float64 `json:"value"`
+					} `json:"previous"`
+				} `json:"card"`
+			} `json:"data"`
 		}
-		missing := uuid.NewString()
-		e.want(e.req(http.MethodPost, base+"/runs:cards", map[string]any{"runs": []string{first, second, wide, missing}}, tok), http.StatusOK, &cards)
-		test := cards.Tests[cards.Runs[first].Test]
-		require.NotNil(t, test.Score)
-		require.Equal(t, "tps", test.Score.Measure)
-		require.Equal(t, "higher", test.Score.Better)
-		require.Contains(t, test.Facets, struct{ Input, Facet string }{"warehouses", "scale"})
-		require.Nil(t, cards.Runs[first].Previous, "the first run has nothing before it")
-		require.NotNil(t, cards.Runs[second].Previous)
-		require.Equal(t, first, cards.Runs[second].Previous.RunID)
-		require.InDelta(t, 20, cards.Runs[second].Previous.Value, 0)
-		require.Nil(t, cards.Runs[wide].Previous, "no earlier run at 7 warehouses")
-		require.True(t, cards.Runs[missing].Unavailable)
+
+		e.want(e.req(http.MethodGet, base+"/runs?sort=created_at", nil, tok), http.StatusOK, &list)
+		require.NotEmpty(t, list.Data)
+		require.Nil(t, list.Data[0].Card, "a list that did not ask for cards has none")
+
+		e.want(e.req(http.MethodGet, base+"/runs?sort=created_at&cards=en", nil, tok), http.StatusOK, &list)
+
+		at := map[string]int{}
+		for i := range list.Data {
+			at[list.Data[i].ID] = i
+		}
+
+		card := list.Data[at[second]].Card
+		require.NotNil(t, card)
+		require.Equal(t, "x", card.Title)
+		require.Equal(t, []chip{{"warehouses", "w", "2"}}, card.Scale)
+		require.Empty(t, card.System, "the switch was left at its default")
+		require.Equal(t, "tps", card.Score.Measure)
+		require.NotNil(t, card.Previous)
+		require.Equal(t, first, card.Previous.RunID)
+		require.InDelta(t, 20, card.Previous.Value, 0)
+		require.Nil(t, list.Data[at[first]].Card.Previous, "the first run has nothing before it")
+		require.Nil(t, list.Data[at[wide]].Card.Previous, "no earlier run at 7 warehouses")
+		require.Equal(t, []chip{{"boom", "b", "true"}}, list.Data[at[failed]].Card.System)
 	})
 
 	t.Run("filters narrow the rating and refusals name the input", func(t *testing.T) {

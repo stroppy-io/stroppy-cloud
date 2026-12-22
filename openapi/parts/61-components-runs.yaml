@@ -223,6 +223,7 @@ components:
           readOnly: true
           items: { $ref: '#/components/schemas/Ref' }
         queue: { $ref: '#/components/schemas/RunQueue' }
+        card: { $ref: '#/components/schemas/PackRunCard' }
     RunQueue:
       type: object
       readOnly: true

@@ -12,6 +12,7 @@ import (
 	"github.com/gopherex/pgtx/pkg/tx"
 
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/errs"
+	"github.com/stroppy-io/stroppy-cloud/internal/domain/packpages"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/paging"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/run"
 	"github.com/stroppy-io/stroppy-cloud/internal/infrastructure/postgres/gen/db"
@@ -493,21 +494,35 @@ func runOf(row db.RunByIDRow) run.Run {
 	return x
 }
 
-// ScoredBefore is the tenant's completed runs of a test line, created before
-// a moment, that recorded the measure, newest first.
-func (r *RunRepo) ScoredBefore(ctx context.Context, tenantID uuid.UUID, line, measure string, before time.Time,
+// ScoredBefore is the tenant's completed runs of the test lines that recorded
+// measures, created before a moment, newest first.
+func (r *RunRepo) ScoredBefore(ctx context.Context, tenantID uuid.UUID, lines []string, before time.Time,
 	limit int,
-) ([]run.Run, error) {
-	rows, err := r.q.ScoredRunsOfTestLine(ctx, db.ScoredRunsOfTestLineParams{
-		TenantID: tenantID, Line: line, Measure: measure, CreatedBefore: before, Lim: int64(limit),
+) ([]packpages.ScoredRun, error) {
+	rows, err := r.q.ScoredRunsOfTestLines(ctx, db.ScoredRunsOfTestLinesParams{
+		TenantID: tenantID, Lines: lines, CreatedBefore: before, Lim: int64(limit),
 	})
 	if err != nil {
 		return nil, infraf("run: scored before: %v", err)
 	}
 
-	out := make([]run.Run, 0, len(rows))
+	out := make([]packpages.ScoredRun, 0, len(rows))
+
 	for i := range rows {
-		out = append(out, runOf(db.RunByIDRow(rows[i])))
+		scored := packpages.ScoredRun{ID: rows[i].ID, CreatedAt: rows[i].CreatedAt}
+		if rows[i].Line != nil {
+			scored.Line = *rows[i].Line
+		}
+
+		if err := json.Unmarshal(rows[i].Inputs, &scored.Inputs); err != nil {
+			return nil, infraf("run: scored inputs: %v", err)
+		}
+
+		if err := json.Unmarshal(rows[i].Measures, &scored.Measures); err != nil {
+			return nil, infraf("run: scored measures: %v", err)
+		}
+
+		out = append(out, scored)
 	}
 
 	return out, nil

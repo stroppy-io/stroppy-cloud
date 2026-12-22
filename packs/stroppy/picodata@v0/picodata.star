@@ -27,9 +27,9 @@ _host_dir = "/data/stroppy/picodata"
 
 version    = input.choice("version", _images.keys(), default = "26.1", facet = "system")
 tuning     = input.choice("tuning", ["auto", "stock"], default = "auto")
-nodes      = input.int("nodes", min = 1, max = 64, default = 1, facet = "system")
+nodes      = input.int("nodes", min = 1, max = 64, default = 1, facet = "topology")
 replication_factor = input.int("replication_factor", min = 1, max = 32, default = 1)
-haproxy    = input.int("haproxy", min = 0, max = 2, default = 0, facet = "system")
+haproxy    = input.int("haproxy", min = 0, max = 2, default = 0, facet = "topology")
 instances_per_machine = input.int("instances_per_machine", min = 0, max = 128, default = 1)
 memtx_memory_mb = input.int("memtx_memory_mb", min = 32, max = 1048576, default = 2048)
 sql_vdbe_opcode_max = input.int("sql_vdbe_opcode_max", min = 0, max = 1000000000, default = 0)
@@ -408,5 +408,6 @@ picodata = struct(metrics = picodata_metrics, refusals = [memtx_too_small, tier_
     can_start = _can_start, inputs = _inputs, scripts = ["tpcc/tx", "tpcb/tx", "tpch/tx", "tpcds", "simple", "execute_sql", "baseline", "banking"],
                   driver = "picodata", stand = _stand, url = _url, rules = _rules,
                   # The run table's name of the stand: a CEL expression over the run's inputs.
+                  system = "Picodata",
                   subject = "'Picodata ' + inputs.version + ' · ×' + string(inputs.nodes) + (inputs.haproxy > 0 ? ' · HAProxy' : '')",
                   client = lambda items, i: [item for item in items if getattr(item, "key", "") == ("haproxy" if i.haproxy else "picodata")][0])

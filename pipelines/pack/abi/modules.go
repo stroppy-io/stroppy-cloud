@@ -141,9 +141,11 @@ func (typ types) inputParams(own ...Param) []Param {
 		opt("examples", List(Any()), "[]", "Example values shown in the form."),
 		opt("immutable", typ.bool, "False", "Pinned to its default."),
 		opt("deprecated", typ.bool, "False", "Kept for old presets; the form marks it."),
-		opt("facet", Enum(FacetSystem, FacetScale, FacetWorkload), "None",
-			"What the input is in the run list: a part of the system under test, the scale, "+
-				"or a parameter of the load; None: a setting the list does not show."),
+		opt("facet", Enum(FacetSystem, FacetOption, FacetTopology, FacetScale, FacetWorkload), "None",
+			"What the input is in the run list: system, a part of the system under test; option, a part it may "+
+				"have, shown when it is not the default; topology, how many of a part there are, which the stand "+
+				"shows; scale; workload, a parameter of the load. Runs compare by all but workload. "+
+				"None: a setting the list neither shows nor compares by."),
 	)
 }
 
@@ -216,6 +218,9 @@ func Modules() []*Module {
 						opt("rules", List(Ref(TRule)), "[]", "Form-wide CEL rules over the inputs."),
 						opt("score", Ref(TMeasure), "None",
 							"The measure that is the test's score: its result heads the run list, its series is the trend."),
+						opt("system", typ.str, "None",
+							"The name of the system under test, like PostgreSQL: the run list shows it over the value "+
+								"of the first system input. None: that input names the system itself."),
 					},
 					Result: Ref(TTest), Doc: "The only export the core reads; the key is unique in the package.",
 				},

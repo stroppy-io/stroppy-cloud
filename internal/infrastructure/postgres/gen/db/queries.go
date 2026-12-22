@@ -1425,6 +1425,40 @@ func (q *Queries) PackReleases(ctx context.Context, arg PackReleasesParams) ([]P
 	return items, nil
 }
 
+const packReleaseVersionsSQL = `-- The versions of a package without their documents: a line is resolved to
+-- a version on every launch and every read of the run list.
+SELECT version, yanked_at FROM pack_releases WHERE owner = $1 AND name = $2 ORDER BY created_at DESC;`
+
+type PackReleaseVersionsParams struct {
+	Owner string
+	Name  string
+}
+
+type PackReleaseVersionsRow struct {
+	Version  string
+	YankedAt *time.Time
+}
+
+func (q *Queries) PackReleaseVersions(ctx context.Context, arg PackReleaseVersionsParams) ([]PackReleaseVersionsRow, error) {
+	rows, err := q.db.Query(ctx, packReleaseVersionsSQL, arg.Owner, arg.Name)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []PackReleaseVersionsRow
+	for rows.Next() {
+		var i PackReleaseVersionsRow
+		if err := rows.Scan(&i.Version, &i.YankedAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const yankPackReleaseSQL = `UPDATE pack_releases SET yanked_at = now(), yank_reason = $1 WHERE owner = $2 AND name = $3 AND version = $4 AND yanked_at IS NULL;`
 
 type YankPackReleaseParams struct {
@@ -3495,93 +3529,6 @@ func (q *Queries) SetQueuedRunSpec(ctx context.Context, arg SetQueuedRunSpecPara
 	return tag.RowsAffected(), err
 }
 
-const scoredRunsOfTestLineSQL = `-- The tenant's completed runs of one test line (owner/name@vN/key: the
--- snapshot's address owner/name@X.Y.Z/key with its version cut to the
--- major line, as packpages writes it), created
--- before a moment, that recorded the measure, newest first: the runs a
--- run's score is compared with.
-SELECT id, tenant_id, name, status, phase, status_reason, trigger, suite_run_id, cell_id, schedule_id, parent_run_id, test_id, test_name, author_id,
-       snapshot, run_spec, summary, result, runtime_state, last_event_id, rating_tenant, rating_global, keep, keep_until, stand_kept, notes, labels,
-       graphene_namespace, graphene_run_id, pipeline_revision, tps, duration_seconds, created_at, started_at, finished_at, updated_at, deleted_at, admitted_at, queue, quota_refusals
-FROM runs
-WHERE tenant_id = $1 AND deleted_at IS NULL AND status = 'completed'
-  AND regexp_replace(snapshot->'pack'->>'test', '^([^@]+)@([0-9]+)\.[^/]*/', '\1@v\2/') = $2::text
-  AND summary->'package_measures' ? $3::text
-  AND created_at < $4
-ORDER BY created_at DESC
-LIMIT $5;`
-
-type ScoredRunsOfTestLineParams struct {
-	TenantID      uuid.UUID
-	Line          string
-	Measure       string
-	CreatedBefore time.Time
-	Lim           int64
-}
-
-type ScoredRunsOfTestLineRow struct {
-	ID                uuid.UUID
-	TenantID          uuid.UUID
-	Name              string
-	Status            string
-	Phase             string
-	StatusReason      string
-	Trigger           string
-	SuiteRunID        *uuid.UUID
-	CellID            string
-	ScheduleID        *uuid.UUID
-	ParentRunID       *uuid.UUID
-	TestID            *uuid.UUID
-	TestName          string
-	AuthorID          *uuid.UUID
-	Snapshot          json.RawMessage
-	RunSpec           json.RawMessage
-	Summary           json.RawMessage
-	Result            json.RawMessage
-	RuntimeState      json.RawMessage
-	LastEventID       int64
-	RatingTenant      bool
-	RatingGlobal      bool
-	Keep              string
-	KeepUntil         *time.Time
-	StandKept         bool
-	Notes             string
-	Labels            json.RawMessage
-	GrapheneNamespace string
-	GrapheneRunID     string
-	PipelineRevision  string
-	Tps               *float64
-	DurationSeconds   *float64
-	CreatedAt         time.Time
-	StartedAt         *time.Time
-	FinishedAt        *time.Time
-	UpdatedAt         time.Time
-	DeletedAt         *time.Time
-	AdmittedAt        *time.Time
-	Queue             json.RawMessage
-	QuotaRefusals     int32
-}
-
-func (q *Queries) ScoredRunsOfTestLine(ctx context.Context, arg ScoredRunsOfTestLineParams) ([]ScoredRunsOfTestLineRow, error) {
-	rows, err := q.db.Query(ctx, scoredRunsOfTestLineSQL, arg.TenantID, arg.Line, arg.Measure, arg.CreatedBefore, arg.Lim)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []ScoredRunsOfTestLineRow
-	for rows.Next() {
-		var i ScoredRunsOfTestLineRow
-		if err := rows.Scan(&i.ID, &i.TenantID, &i.Name, &i.Status, &i.Phase, &i.StatusReason, &i.Trigger, &i.SuiteRunID, &i.CellID, &i.ScheduleID, &i.ParentRunID, &i.TestID, &i.TestName, &i.AuthorID, &i.Snapshot, &i.RunSpec, &i.Summary, &i.Result, &i.RuntimeState, &i.LastEventID, &i.RatingTenant, &i.RatingGlobal, &i.Keep, &i.KeepUntil, &i.StandKept, &i.Notes, &i.Labels, &i.GrapheneNamespace, &i.GrapheneRunID, &i.PipelineRevision, &i.Tps, &i.DurationSeconds, &i.CreatedAt, &i.StartedAt, &i.FinishedAt, &i.UpdatedAt, &i.DeletedAt, &i.AdmittedAt, &i.Queue, &i.QuotaRefusals); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const insertScheduleSQL = `INSERT INTO schedules (id, tenant_id, name, target_kind, target_id, target_name, cron, timezone, enabled, overrides, next_run_at, author_id)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12);`
 
@@ -5363,6 +5310,58 @@ func (q *Queries) RunsByShortIds(ctx context.Context, arg RunsByShortIdsParams) 
 	for rows.Next() {
 		var i RunsByShortIdsRow
 		if err := rows.Scan(&i.ID, &i.Status, &i.FinishedAt, &i.KeepUntil, &i.DeletedAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	return items, rows.Err()
+}
+
+type ScoredRunsOfTestLinesParams struct {
+	TenantID      uuid.UUID
+	Lines         []string
+	CreatedBefore time.Time
+	Lim           int64
+}
+
+type ScoredRunsOfTestLinesRow struct {
+	ID        uuid.UUID
+	CreatedAt time.Time
+	Line      *string
+	Inputs    json.RawMessage
+	Measures  json.RawMessage
+}
+
+func (q *Queries) ScoredRunsOfTestLines(ctx context.Context, arg ScoredRunsOfTestLinesParams) ([]ScoredRunsOfTestLinesRow, error) {
+	var b strings.Builder
+	var args []any
+	positions := make(map[uint32]int)
+	if positions[1] == 0 {
+		args = append(args, arg.TenantID)
+		positions[1] = len(args)
+	}
+	if positions[2] == 0 {
+		args = append(args, arg.Lines)
+		positions[2] = len(args)
+	}
+	if positions[3] == 0 {
+		args = append(args, arg.CreatedBefore)
+		positions[3] = len(args)
+	}
+	if positions[4] == 0 {
+		args = append(args, arg.Lim)
+		positions[4] = len(args)
+	}
+	b.WriteString(fmt.Sprintf("-- The tenant's completed runs of test lines (owner/name@vN/key: the\n-- snapshot's address owner/name@X.Y.Z/key with its version cut to the major\n-- line, as packpages writes it), created before a moment, newest first: the\n-- runs the scores of a page of the run list are compared with. Only what the\n-- comparison reads: the launch's inputs and the recorded measures.\nSELECT id, created_at,\n       regexp_replace(snapshot->'pack'->>'test', '^([^@]+)@([0-9]+)\\.[^/]*/', '\\1@v\\2/')::text AS line,\n       coalesce(snapshot->'pack'->'visible_inputs', '{}'::jsonb)::jsonb AS inputs,\n       (summary->'package_measures')::jsonb AS measures\nFROM runs\nWHERE tenant_id = $%d AND deleted_at IS NULL AND status = 'completed'\n  AND regexp_replace(snapshot->'pack'->>'test', '^([^@]+)@([0-9]+)\\.[^/]*/', '\\1@v\\2/') = ANY($%d::text[])\n  AND summary ? 'package_measures'\n  AND created_at < $%d\nORDER BY created_at DESC\nLIMIT $%d;", positions[1], positions[2], positions[3], positions[4]))
+	rows, err := q.db.Query(ctx, b.String(), args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ScoredRunsOfTestLinesRow
+	for rows.Next() {
+		var i ScoredRunsOfTestLinesRow
+		if err := rows.Scan(&i.ID, &i.CreatedAt, &i.Line, &i.Inputs, &i.Measures); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

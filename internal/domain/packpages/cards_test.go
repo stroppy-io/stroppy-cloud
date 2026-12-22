@@ -2,312 +2,323 @@ package packpages
 
 import (
 	"context"
+	"encoding/json"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 
-	"github.com/stroppy-io/stroppy-cloud/internal/domain/auth"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/packages"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/run"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/abi"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/spec"
 )
 
-// fixtureHistory answers the earlier runs it holds and remembers what it
-// was asked.
+const (
+	pinnedSmoke = "acme/check@1.2.3/smoke"
+	smokeLine   = "acme/check@v1/smoke"
+)
+
+// fixtureHistory answers the earlier runs it holds and remembers the lines
+// it was asked for.
 type fixtureHistory struct {
-	runs  []run.Run
-	asked *[]string
+	runs  []ScoredRun
+	asked *[][]string
 }
 
-func (h fixtureHistory) ScoredBefore(_ context.Context, _ uuid.UUID, line, measure string, _ time.Time, _ int) (
-	[]run.Run, error,
+func (h fixtureHistory) ScoredBefore(_ context.Context, _ uuid.UUID, lines []string, _ time.Time, _ int) (
+	[]ScoredRun, error,
 ) {
-	*h.asked = append(*h.asked, line+" "+measure)
+	*h.asked = append(*h.asked, lines)
 
 	return h.runs, nil
 }
 
-func TestTestCard(t *testing.T) {
+// countedSources answers one series and counts the reads.
+type countedSources struct{ reads *int }
+
+func (c countedSources) Read(context.Context, *SourceRequest) ([]Frame, error) {
+	*c.reads++
+
+	return []Frame{{Fields: []Field{
+		{Name: "time", Type: "time", Values: []any{1.0, 2.0}}, {Name: "value", Type: "number", Values: []any{3.0, 4.0}},
+	}}}, nil
+}
+
+// smoke is the fixture's run as the list reads it, with its release.
+func smoke(t *testing.T, inputs map[string]string) (run.Run, packages.Release) {
+	t.Helper()
+
+	r, release := fixture(t)
+	r.Snapshot.Pack = &run.PackSnapshot{Test: pinnedSmoke, VisibleInputs: inputs}
+
+	return r, release
+}
+
+func TestFaceCard(t *testing.T) {
 	t.Parallel()
 
-	cases := []struct {
-		name string
-		test abi.TestManifest
-		want TestCard
-	}{
-		{
-			name: "facets in declared order, score and steps",
-			test: abi.TestManifest{
-				Inputs: []abi.InputM{
-					{Key: "storage", Facet: abi.FacetSystem},
-					{Key: "tuning"},
-					{Key: "scale", Facet: abi.FacetScale},
-					{Key: "engine", Facet: abi.FacetSystem},
-					{Key: "streams", Facet: abi.FacetWorkload},
-				},
-				Steps:    []abi.StepM{{Key: "load"}, {Key: "power"}},
-				Measures: []abi.MeasureM{{Key: "qph", Unit: "QphDS", Better: "higher"}},
-				Score:    "qph",
+	shown := face{
+		test: &abi.TestManifest{
+			Key: "smoke", System: "PostgreSQL", Score: "tps",
+			Inputs: []abi.InputM{
+				{Key: "version", Facet: abi.FacetSystem},
+				{Key: "ha", Facet: abi.FacetOption, Default: "none"},
+				{Key: "pooler", Facet: abi.FacetOption, Default: false},
+				{Key: "replicas", Facet: abi.FacetTopology, Default: 0},
+				{Key: "tuning"},
+				{Key: "warehouses", Facet: abi.FacetScale},
+				{Key: "streams", Facet: abi.FacetWorkload},
 			},
-			want: TestCard{
-				Facets: []CardFacet{
-					{Input: "storage", Facet: abi.FacetSystem},
-					{Input: "scale", Facet: abi.FacetScale},
-					{Input: "engine", Facet: abi.FacetSystem},
-					{Input: "streams", Facet: abi.FacetWorkload},
-				},
-				Score: &CardScore{Measure: "qph", Unit: "QphDS", Better: "higher"},
-				Steps: []string{"load", "power"},
-			},
+			Steps:    []abi.StepM{{Key: "load"}, {Key: "measure"}},
+			Measures: []abi.MeasureM{{Key: "tps", Unit: "reqps", Better: "higher"}},
 		},
-		{
-			name: "no facets, no score, no steps",
-			test: abi.TestManifest{Inputs: []abi.InputM{{Key: "tuning"}}},
-			want: TestCard{Facets: []CardFacet{}, Steps: []string{}},
-		},
-		{
-			name: "a score that is no measure of the test is none",
-			test: abi.TestManifest{Score: "gone"},
-			want: TestCard{Facets: []CardFacet{}, Steps: []string{}},
+		words: map[string]string{
+			"tests.smoke": "Smoke on PostgreSQL", "inputs.version": "PostgreSQL version", "inputs.ha": "High availability",
+			"inputs.ha.patroni": "Patroni", "inputs.warehouses": "Warehouses", "steps.load": "Load", "measures.tps": "Rate",
 		},
 	}
-
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
-
-			got := testCard(&tc.test, map[string]string{}, declarationsIn(&tc.test))
-			got.Texts = nil
-			require.Equal(t, tc.want, got)
-		})
-	}
-}
-
-// The card carries only the words the list shows, a test's own form of a
-// word included.
-func TestTestCardKeepsTheWordsTheListShows(t *testing.T) {
-	t.Parallel()
-
-	test := abi.TestManifest{
-		Key:      "smoke",
-		Inputs:   []abi.InputM{{Key: "engine", Facet: abi.FacetSystem}, {Key: "tuning"}},
-		Measures: []abi.MeasureM{{Key: "rate"}, {Key: "latency"}},
-		Score:    "rate",
-	}
-	texts := map[string]string{
-		"tests.smoke": "Smoke", "tests.other": "Other",
-		"inputs.engine": "Engine", "inputs.engine.pg": "PostgreSQL", "smoke/inputs.engine": "Database",
-		"inputs.tuning": "Tuning", "inputs.engines": "Engines",
-		"steps.load": "Load", "failures.broken": "Broken",
-		"measures.rate": "Rate", "measures.latency": "Latency", "hints.engine": "Pick one",
-	}
-
-	got := testCard(&test, texts, declarationsIn(&test)).Texts
-	require.Equal(t, map[string]string{
-		"tests.smoke": "Smoke", "inputs.engine": "Engine", "inputs.engine.pg": "PostgreSQL",
-		"smoke/inputs.engine": "Database", "steps.load": "Load", "failures.broken": "Broken",
-		"measures.rate": "Rate",
-	}, got)
-}
-
-// A release published before its package declared facets and a score takes
-// them from the newest release of its line, for what the pinned test has.
-func TestRenderCardsReadsTheDeclarationsOfTheNewestRelease(t *testing.T) {
-	t.Parallel()
-
-	r, release := fixture(t)
-	release.Tests[0].Inputs = []abi.InputM{{Key: "engine"}, {Key: "tuning"}}
-
-	newest := *release.Tests[0]
-	newest.Inputs = []abi.InputM{
-		{Key: "engine", Facet: abi.FacetSystem}, {Key: "tuning"}, {Key: "added", Facet: abi.FacetScale},
-	}
-	newest.Score = "rate"
-	latest := packages.Release{Tests: []*abi.TestManifest{&newest}}
-
-	var asked []string
-
-	s, err := New(fixtureRuns{r}, fixtureRegistry{Release: release, latest: &latest}, NoBlobs{}, NoSources{},
-		fixtureHistory{asked: &asked}, time.Now)
-	require.NoError(t, err)
-
-	cards, err := s.RenderCards(t.Context(), auth.Actor{}, r.TenantID, []uuid.UUID{r.ID}, "en")
-	require.NoError(t, err)
-
-	card := cards.Tests[fixtureTest]
-	require.Equal(t, []CardFacet{{Input: "engine", Facet: abi.FacetSystem}}, card.Facets)
-	require.Equal(t, &CardScore{Measure: "rate", Unit: "ops", Better: "higher"}, card.Score)
-	require.Equal(t, []string{"acme/check@v1/smoke rate"}, asked)
-}
-
-// The newest release of a line is read once a minute, not on every page.
-func TestRenderCardsKeepsTheNewestDeclarationsForAMinute(t *testing.T) {
-	t.Parallel()
-
-	r, release := fixture(t)
-	newest := *release.Tests[0]
-	newest.Score = "rate"
-	latest := packages.Release{Tests: []*abi.TestManifest{&newest}}
-
-	now := time.Unix(1_800_000_000, 0)
-	asked := 0
-
-	s, err := New(fixtureRuns{r}, fixtureRegistry{Release: release, latest: &latest, asked: &asked}, NoBlobs{},
-		NoSources{}, NoHistory{}, func() time.Time { return now })
-	require.NoError(t, err)
-
-	read := func() {
-		cards, err := s.RenderCards(t.Context(), auth.Actor{}, r.TenantID, []uuid.UUID{r.ID}, "en")
-		require.NoError(t, err)
-		require.NotNil(t, cards.Tests[fixtureTest].Score)
-	}
-
-	read()
-	read()
-	require.Equal(t, 1, asked)
-
-	now = now.Add(newestFor)
-	read()
-	require.Equal(t, 2, asked)
-}
-
-// A line without a readable newest release leaves the card as its release
-// declares it.
-func TestRenderCardsWithoutANewestReleaseKeepsThePinnedDeclarations(t *testing.T) {
-	t.Parallel()
-
-	r, release := fixture(t)
-	s, err := New(fixtureRuns{r}, fixtureRegistry{Release: release}, NoBlobs{}, NoSources{}, NoHistory{}, time.Now)
-	require.NoError(t, err)
-
-	cards, err := s.RenderCards(t.Context(), auth.Actor{}, r.TenantID, []uuid.UUID{r.ID}, "en")
-	require.NoError(t, err)
-	require.False(t, cards.Runs[r.ID].Unavailable)
-	require.Empty(t, cards.Tests[fixtureTest].Facets)
-	require.Nil(t, cards.Tests[fixtureTest].Score)
-}
-
-func TestTestLineDropsTheExactVersion(t *testing.T) {
-	t.Parallel()
-
-	address, err := (&spec.PackRun{Test: fixtureTest}).Address()
-	require.NoError(t, err)
-	require.Equal(t, "acme/check@v1/smoke", testLine(address))
-}
-
-func TestSameValuesComparesOnlyTheNamedInputs(t *testing.T) {
-	t.Parallel()
-
-	mine := map[string]any{"engine": "pg", "scale": int64(10), "streams": int64(1)}
 
 	cases := []struct {
 		name   string
-		theirs map[string]any
-		same   bool
+		inputs map[string]string
+		system []CardChip
 	}{
-		{"same system and scale, other load", map[string]any{"engine": "pg", "scale": int64(10), "streams": int64(4)}, true},
-		{"other scale", map[string]any{"engine": "pg", "scale": int64(100), "streams": int64(1)}, false},
-		{"other system", map[string]any{"engine": "mysql", "scale": int64(10)}, false},
-		{"a missing value", map[string]any{"engine": "pg"}, false},
+		{
+			"the system's name heads its version; usual options and counts are left out",
+			map[string]string{"version": "17", "ha": "none", "pooler": "false", "replicas": "2"},
+			[]CardChip{{"version", "PostgreSQL", "17"}},
+		},
+		{
+			"an option the launch turned on is a part of the configuration",
+			map[string]string{"version": "17", "ha": "patroni", "pooler": "true"},
+			[]CardChip{{"version", "PostgreSQL", "17"}, {"ha", "High availability", "Patroni"}, {"pooler", "pooler", "true"}},
+		},
+		{"a run without the input has no chip", map[string]string{}, []CardChip{}},
 	}
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			require.Equal(t, tc.same, sameValues(mine, tc.theirs, []string{"engine", "scale"}))
+			require.Equal(t, tc.system, shown.card(tc.inputs).System)
+		})
+	}
+
+	card := shown.card(map[string]string{"warehouses": "100", "streams": "4", "tuning": "auto"})
+	require.Equal(t, "Smoke on PostgreSQL", card.Title)
+	require.Equal(t, []CardChip{{"warehouses", "Warehouses", "100"}}, card.Scale)
+	require.Equal(t, []CardChip{{"streams", "streams", "4"}}, card.Workload)
+	require.Equal(t, []CardStep{{"load", "Load"}, {"measure", "measure"}}, card.Steps)
+	require.Equal(t, &CardScore{Measure: "tps", Label: "Rate", Unit: "reqps", Better: "higher"}, card.Score)
+	require.Equal(t, []string{"version", "ha", "pooler", "replicas", "warehouses"}, shown.compared(),
+		"runs of other topologies are not compared")
+}
+
+func TestFaceCardWithoutASystemNameNamesTheInput(t *testing.T) {
+	t.Parallel()
+
+	shown := face{test: &abi.TestManifest{Key: "x", Inputs: []abi.InputM{{Key: "storage", Facet: abi.FacetSystem}}}}
+	card := shown.card(map[string]string{"storage": "minio"})
+	require.Equal(t, []CardChip{{"storage", "storage", "minio"}}, card.System)
+	require.Nil(t, card.Score)
+}
+
+func TestParsePinned(t *testing.T) {
+	t.Parallel()
+
+	pinned, err := parsePinned(pinnedSmoke)
+	require.NoError(t, err)
+	require.Equal(t, smokeLine, pinned.line())
+	require.Equal(t, "1.2.3", pinned.version)
+
+	_, err = parsePinned("acme/check")
+	require.Error(t, err)
+}
+
+// The runs of every release of a line are shown by its newest release, read
+// once; a run that is no package run has no card.
+func TestListCardsShowsALineByItsNewestRelease(t *testing.T) {
+	t.Parallel()
+
+	r, release := smoke(t, map[string]string{"engine": "pg"})
+	newest := *release.Tests[0]
+	newest.System, newest.Inputs = "PostgreSQL", []abi.InputM{{Key: "engine", Facet: abi.FacetSystem}}
+	latest := packages.Release{Version: "1.9.0", Tests: []*abi.TestManifest{&newest}}
+
+	var asked []string
+
+	s, err := New(fixtureRuns{r}, fixtureRegistry{Release: release, latest: &latest, asked: &asked}, NoBlobs{},
+		NoSources{}, NoHistory{}, time.Now)
+	require.NoError(t, err)
+
+	other := run.Run{ID: uuid.New(), TenantID: r.TenantID}
+
+	for range 2 {
+		cards := s.ListCards(t.Context(), r.TenantID, []run.Run{r, other}, "en")
+		require.Len(t, cards, 1)
+		require.Equal(t, []CardChip{{"engine", "PostgreSQL", "pg"}}, cards[r.ID].System)
+	}
+
+	require.Equal(t, []string{"1.9.0"}, asked)
+}
+
+func TestListCardsFallsBackToThePinnedRelease(t *testing.T) {
+	t.Parallel()
+
+	gone := packages.Release{Version: "1.9.0", Tests: []*abi.TestManifest{{Key: "other"}}}
+
+	for name, latest := range map[string]*packages.Release{"no stable release": nil, "the test is gone": &gone} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			r, release := smoke(t, nil)
+			s, err := New(fixtureRuns{r}, fixtureRegistry{Release: release, latest: latest}, NoBlobs{}, NoSources{},
+				NoHistory{}, time.Now)
+			require.NoError(t, err)
+			require.Contains(t, s.ListCards(t.Context(), r.TenantID, []run.Run{r}, "en"), r.ID)
 		})
 	}
 }
 
-func TestRenderCards(t *testing.T) {
+func TestListCardsFindsThePreviousComparableRun(t *testing.T) {
 	t.Parallel()
 
-	r, release := fixture(t)
+	r, release := smoke(t, map[string]string{"scale": "10", "streams": "1"})
+	r.CreatedAt = time.Unix(1000, 0)
+	r.Summary.PackageMeasures = map[string]run.PackMeasureResult{"rate": {Value: 5}}
 	release.Tests[0].Score = "rate"
-	release.Tests[0].Steps = []abi.StepM{{Key: "load"}}
+	release.Tests[0].Inputs = []abi.InputM{{Key: "scale", Facet: abi.FacetScale}, {Key: "streams", Facet: abi.FacetWorkload}}
 
-	// The newest earlier run without the measure's value is passed over by
-	// the store already; the first candidate the store answers wins.
-	earlier := run.Run{ID: uuid.New(), TenantID: r.TenantID, RunSpec: r.RunSpec, Status: run.StatusCompleted}
-	earlier.Summary.PackageMeasures = map[string]run.PackMeasureResult{"rate": {Value: 3}}
+	earlier := func(at int64, line, scale, measure string) ScoredRun {
+		return ScoredRun{
+			ID: uuid.New(), CreatedAt: time.Unix(at, 0), Line: line, Inputs: map[string]string{"scale": scale, "streams": "4"},
+			Measures: map[string]run.PackMeasureResult{measure: {Value: 3}},
+		}
+	}
+	match := earlier(500, smokeLine, "10", "rate")
 
-	var asked []string
+	var asked [][]string
 
-	s, err := New(fixtureRuns{r}, fixtureRegistry{Release: release}, NoBlobs{}, NoSources{},
-		fixtureHistory{runs: []run.Run{earlier}, asked: &asked}, time.Now)
+	s, err := New(fixtureRuns{r}, fixtureRegistry{Release: release}, NoBlobs{}, NoSources{}, fixtureHistory{
+		asked: &asked, runs: []ScoredRun{
+			earlier(2000, smokeLine, "10", "rate"),            // later than the run
+			earlier(900, "acme/other@v1/smoke", "10", "rate"), // another test
+			earlier(800, smokeLine, "100", "rate"),            // another scale
+			earlier(700, smokeLine, "10", "latency"),          // no such score
+			match, earlier(400, smokeLine, "10", "rate"),
+		},
+	}, time.Now)
 	require.NoError(t, err)
 
-	missing := uuid.New()
-	cards, err := s.RenderCards(t.Context(), auth.Actor{}, r.TenantID, []uuid.UUID{r.ID, missing}, "en")
-	require.NoError(t, err)
-
-	require.Equal(t, []string{"acme/check@v1/smoke rate"}, asked)
-	require.True(t, cards.Runs[missing].Unavailable)
-
-	mine := cards.Runs[r.ID]
-	require.False(t, mine.Unavailable)
-	require.Equal(t, fixtureTest, mine.Test)
-	require.Equal(t, PreviousRun{RunID: earlier.ID, Value: 3}, mine.Previous)
-	// A score without a live series has no trend.
-	require.Empty(t, mine.Series)
-
-	card := cards.Tests[fixtureTest]
-	require.Equal(t, &CardScore{Measure: "rate", Unit: "ops", Better: "higher"}, card.Score)
-	require.Equal(t, []string{"load"}, card.Steps)
+	cards := s.ListCards(t.Context(), r.TenantID, []run.Run{r}, "en")
+	require.Equal(t, PreviousRun{RunID: match.ID, Value: 3}, cards[r.ID].Previous)
+	require.Equal(t, [][]string{{smokeLine}}, asked, "one read for the page")
 }
 
-func TestRenderCardsWithoutAScoreAsksNoHistory(t *testing.T) {
+func TestListCardsWithoutAScoreAsksNoHistory(t *testing.T) {
 	t.Parallel()
 
-	r, release := fixture(t)
+	r, release := smoke(t, nil)
 
-	var asked []string
+	var asked [][]string
 
-	s, err := New(fixtureRuns{r}, fixtureRegistry{Release: release}, NoBlobs{}, NoSources{},
-		fixtureHistory{asked: &asked}, time.Now)
+	s, err := New(fixtureRuns{r}, fixtureRegistry{Release: release}, NoBlobs{}, NoSources{}, fixtureHistory{asked: &asked}, time.Now)
 	require.NoError(t, err)
 
-	cards, err := s.RenderCards(t.Context(), auth.Actor{}, r.TenantID, []uuid.UUID{r.ID}, "en")
-	require.NoError(t, err)
+	card := s.ListCards(t.Context(), r.TenantID, []run.Run{r}, "en")[r.ID]
 	require.Empty(t, asked)
-	require.Nil(t, cards.Tests[fixtureTest].Score)
-	require.True(t, cards.Runs[r.ID].Previous.IsZero())
-	require.Empty(t, cards.Runs[r.ID].Series)
+	require.True(t, card.Previous.IsZero())
+	require.Nil(t, card.Trend)
 }
 
-func TestRenderCardsRefusesAnEmptyOrOversizedList(t *testing.T) {
+// The trend of a run that is over is read once; a run whose series may
+// still grow is read every time.
+func TestListCardsReadsAFinishedTrendOnce(t *testing.T) {
 	t.Parallel()
 
-	r, release := fixture(t)
+	for name, tc := range map[string]struct {
+		sinceEnd time.Duration
+		reads    int
+	}{
+		"settled":       {trendSettled, 1},
+		"just finished": {time.Second, 2},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			r, release := smoke(t, nil)
+			r.GrapheneNamespace = "t-acme"
+			release.Tests[0].Score = "rate"
+			release.Tests[0].Measures[0].Series = &abi.Source{Kind: abi.SrcMetric, Expr: "sum(rate_total)"}
+
+			finished := r.StartedAt.Add(time.Minute)
+			r.FinishedAt = &finished
+			reads := 0
+
+			s, err := New(fixtureRuns{r}, fixtureRegistry{Release: release}, NoBlobs{}, countedSources{&reads}, NoHistory{},
+				func() time.Time { return finished.Add(tc.sinceEnd) })
+			require.NoError(t, err)
+
+			for range 2 {
+				card := s.ListCards(t.Context(), r.TenantID, []run.Run{r}, "en")[r.ID]
+				require.Equal(t, &Trend{Times: []int64{1, 2}, Values: []float64{3, 4}}, card.Trend)
+			}
+
+			require.Equal(t, tc.reads, reads)
+		})
+	}
+}
+
+func TestTrendIn(t *testing.T) {
+	t.Parallel()
+
+	line := func(times, values []any) Frame {
+		return Frame{Fields: []Field{{Type: "time", Values: times}, {Type: "number", Values: values}}}
+	}
+
+	require.Nil(t, trendIn(nil))
+	require.Nil(t, trendIn([]Frame{line([]any{1.0}, []any{5.0})}), "one point is no line")
+	require.Equal(t, &Trend{Times: []int64{1, 2}, Values: []float64{11, 2}},
+		trendIn([]Frame{line([]any{2.0, 1.0}, []any{2.0, 1.0}), line([]any{1.0, 2.0}, []any{10.0, nil})}),
+		"the lines of a split series add up")
+
+	times, values := make([]any, 0, 1000), make([]any, 0, 1000)
+	for i := range 1000 {
+		times, values = append(times, float64(i)), append(values, 7.0)
+	}
+
+	thinned := trendIn([]Frame{line(times, values)})
+	require.Len(t, thinned.Times, trendPoints)
+	require.Equal(t, int64(999), thinned.Times[trendPoints-1], "the last moment stays")
+}
+
+func TestListCardsNamesTheFailure(t *testing.T) {
+	t.Parallel()
+
+	r, release := smoke(t, nil)
+	raw, err := json.Marshal(spec.PackResult{Failure: &spec.Failure{Type: "test", Key: "broken", Step: "load"}})
+	require.NoError(t, err)
+
+	r.Status, r.Result = run.StatusFailed, raw
 	s, err := New(fixtureRuns{r}, fixtureRegistry{Release: release}, NoBlobs{}, NoSources{}, NoHistory{}, time.Now)
 	require.NoError(t, err)
 
-	_, err = s.RenderCards(t.Context(), auth.Actor{}, r.TenantID, nil, "en")
-	require.Error(t, err)
-
-	_, err = s.RenderCards(t.Context(), auth.Actor{}, r.TenantID, make([]uuid.UUID, maxSet+1), "en")
-	require.Error(t, err)
+	failure := s.ListCards(t.Context(), r.TenantID, []run.Run{r}, "en")[r.ID].Failure
+	require.NotNil(t, failure)
+	require.Equal(t, "broken", failure.Key)
+	require.Equal(t, "load", failure.Step)
 }
 
-// A score with a live series brings that series, named as the score.
-func TestRenderCardsReadsTheScoresLiveSeries(t *testing.T) {
-	t.Parallel()
+func BenchmarkTrendIn(b *testing.B) {
+	times, values := make([]any, 0, 10_000), make([]any, 0, 10_000)
+	for i := range 10_000 {
+		times, values = append(times, float64(i)), append(values, float64(i%100))
+	}
 
-	r, release := fixture(t)
-	release.Tests[0].Score = "rate"
-	release.Tests[0].Measures[0].Series = &abi.Source{Kind: abi.SrcMetric, Expr: "sum(rate_total)"}
-	r.GrapheneNamespace = "t-acme"
+	frames := []Frame{{Fields: []Field{{Type: "time", Values: times}, {Type: "number", Values: values}}}}
 
-	s, err := New(fixtureRuns{r}, fixtureRegistry{Release: release}, NoBlobs{}, fixtureSources{}, NoHistory{}, time.Now)
-	require.NoError(t, err)
-
-	cards, err := s.RenderCards(t.Context(), auth.Actor{}, r.TenantID, []uuid.UUID{r.ID}, "en")
-	require.NoError(t, err)
-	require.Equal(t, []Frame{{Name: "rate", Fields: []Field{
-		{Name: "time", Type: "time", Values: []any{int64(1), int64(2)}},
-		{Name: "rate", Type: "number", Unit: "ops", Labels: map[string]string{"tx": "read"}, Values: []any{3.0, 4.0}},
-	}}}, cards.Runs[r.ID].Series)
+	for b.Loop() {
+		trendIn(frames)
+	}
 }

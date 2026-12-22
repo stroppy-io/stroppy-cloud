@@ -76,30 +76,6 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/PackRenderedSet' }
         default: { $ref: '#/components/responses/Problem' }
-  /api/v1/t/{slug}/runs:cards:
-    post:
-      operationId: renderRunCards
-      tags: [Runs]
-      parameters:
-        - $ref: '#/components/parameters/slug'
-      summary: The run list's cards of many runs — the card once per pinned test, the score's series per run.
-      description: >-
-        Every package run is shown the same way: the test's inputs by facet,
-        its score and its steps. Every requested id is in the answer; a run
-        that is no package run of this caller, or whose card could not be
-        read, is marked unavailable and leaves the rest of the set intact.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: '#/components/schemas/PackCardsRequest' }
-      responses:
-        '200':
-          description: The cards by test address, the runs by id.
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/PackRunCards' }
-        default: { $ref: '#/components/responses/Problem' }
   /api/v1/t/{slug}/compare:render:
     post:
       operationId: renderComparisonPages
@@ -136,64 +112,47 @@ components:
           maxItems: 100
           items: { type: string, format: uuid }
         locale: { type: string, enum: [en, ru], default: en }
-    PackCardsRequest:
+    PackRunCard:
       type: object
-      additionalProperties: false
-      required: [runs]
+      readOnly: true
+      description: >-
+        What the run list shows of a package run, in the words of the newest
+        stable release of its test's line. Set only when the list was asked
+        for cards.
+      required: [title, system, scale, workload, steps]
       properties:
-        runs:
-          description: The ids of the runs of this tenant, a page of the list at most.
+        title: { type: string, description: The test. }
+        system:
           type: array
-          minItems: 1
-          maxItems: 100
-          items: { type: string, format: uuid }
-        locale: { type: string, enum: [en, ru], default: en }
-    PackRunCards:
-      type: object
-      required: [tests, runs]
-      properties:
-        tests:
-          type: object
-          description: The card of each pinned test, by test address.
-          additionalProperties: { $ref: '#/components/schemas/PackTestCard' }
-        runs:
-          type: object
-          description: What each run brings to its card, by run id.
-          additionalProperties: { $ref: '#/components/schemas/PackRunCard' }
-    PackTestCard:
-      type: object
-      required: [texts, facets, steps]
-      properties:
-        texts: { type: object, additionalProperties: { type: string } }
-        facets:
+          description: The system under test; its first chip names it.
+          items: { $ref: '#/components/schemas/PackCardChip' }
+        scale: { type: array, items: { $ref: '#/components/schemas/PackCardChip' } }
+        workload: { type: array, items: { $ref: '#/components/schemas/PackCardChip' } }
+        steps:
           type: array
-          description: The inputs the list shows, in the order the test declares them.
+          description: The test's steps in the order the run takes them.
           items:
             type: object
-            required: [input, facet]
+            required: [key, label]
             properties:
-              input: { type: string }
-              facet: { $ref: '#/components/schemas/PackInputFacet' }
+              key: { type: string }
+              label: { type: string }
         score:
           type: object
           description: The measure that is the test's score; missing when the test names none.
-          required: [measure, unit, better]
+          required: [measure, label, unit, better]
           properties:
             measure: { type: string }
+            label: { type: string }
             unit: { type: string }
             better: { type: string, enum: [higher, lower] }
-        steps:
-          type: array
-          description: The test's steps in order.
-          items: { type: string }
-    PackRunCard:
-      type: object
-      properties:
-        test: { type: string, description: The pinned test address, the key of its card. }
-        series:
-          type: array
-          description: The score's series over the run.
-          items: { $ref: '#/components/schemas/PackDataFrame' }
+        trend:
+          type: object
+          description: The score's series over the run, thinned for a small chart; missing when there is no line.
+          required: [times, values]
+          properties:
+            times: { type: array, items: { type: integer, format: int64 }, description: Unix milliseconds. }
+            values: { type: array, items: { type: number, format: double } }
         previous:
           type: object
           description: The newest earlier completed run of the same test line, system and scale, with its score.
@@ -202,7 +161,14 @@ components:
             run_id: { type: string, format: uuid }
             value: { type: number, format: double }
         failure: { $ref: '#/components/schemas/PackRunTimelineFailure' }
-        unavailable: { type: boolean }
+        failure_text: { type: string, description: 'The text of a failure the package declares, with its {placeholders}.' }
+    PackCardChip:
+      type: object
+      required: [input, label, value]
+      properties:
+        input: { type: string }
+        label: { type: string }
+        value: { type: string }
     PackRenderSetRequest:
       type: object
       additionalProperties: false

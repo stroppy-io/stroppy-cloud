@@ -1,9 +1,9 @@
 pack(
     name = "stroppy/ceph",
-    version = "0.1.12",
+    version = "0.1.13",
     abi = 1,
     description = "Ceph RGW on four nodes: three monitors, an OSD per disk, a gateway on every node, the data pool erasure-coded 2+2 with one chunk per host, so it survives the loss of a node.",
-    deps = {"stroppy/s3@v0": "0.1.12", "stroppy/std@v0": "0.12.19"},
+    deps = {"stroppy/s3@v0": "0.1.13", "stroppy/std@v0": "0.12.20"},
     exports = ["ceph.star"],
     locales = "locales",
 )

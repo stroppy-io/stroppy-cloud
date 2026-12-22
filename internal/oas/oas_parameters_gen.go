@@ -18017,6 +18017,9 @@ type ListRunsParams struct {
 	Order   OptOrder  `json:",omitempty,omitzero"`
 	Cursor  OptString `json:",omitempty,omitzero"`
 	Limit   OptInt    `json:",omitempty,omitzero"`
+	// Adds to every package run its card in this language: all the run list shows of it, so the list
+	// asks for nothing else.
+	Cards OptListRunsCards `json:",omitempty,omitzero"`
 }
 
 func unpackListRunsParams(packed middleware.Parameters) (params ListRunsParams) {
@@ -18241,6 +18244,15 @@ func unpackListRunsParams(packed middleware.Parameters) (params ListRunsParams) 
 		}
 		if v, ok := packed[key]; ok {
 			params.Limit = v.(OptInt)
+		}
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "cards",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.Cards = v.(OptListRunsCards)
 		}
 	}
 	return params
@@ -19548,6 +19560,62 @@ func decodeListRunsParams(args [1]string, argsEscaped bool, r *http.Request) (pa
 	}(); err != nil {
 		return params, &ogenerrors.DecodeParamError{
 			Name: "limit",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	// Decode query: cards.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "cards",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotCardsVal ListRunsCards
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotCardsVal = ListRunsCards(c)
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.Cards.SetTo(paramsDotCardsVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if value, ok := params.Cards.Get(); ok {
+					if err := func() error {
+						if err := value.Validate(); err != nil {
+							return err
+						}
+						return nil
+					}(); err != nil {
+						return err
+					}
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "cards",
 			In:   "query",
 			Err:  err,
 		}
@@ -26187,92 +26255,6 @@ func unpackRenderComparisonPagesParams(packed middleware.Parameters) (params Ren
 }
 
 func decodeRenderComparisonPagesParams(args [1]string, argsEscaped bool, r *http.Request) (params RenderComparisonPagesParams, _ error) {
-	// Decode path: slug.
-	if err := func() error {
-		param := args[0]
-		if argsEscaped {
-			unescaped, err := url.PathUnescape(args[0])
-			if err != nil {
-				return errors.Wrap(err, "unescape path")
-			}
-			param = unescaped
-		}
-		if len(param) > 0 {
-			d := uri.NewPathDecoder(uri.PathDecoderConfig{
-				Param:   "slug",
-				Value:   param,
-				Style:   uri.PathStyleSimple,
-				Explode: false,
-			})
-
-			if err := func() error {
-				val, err := d.DecodeValue()
-				if err != nil {
-					return err
-				}
-
-				c, err := conv.ToString(val)
-				if err != nil {
-					return err
-				}
-
-				params.Slug = c
-				return nil
-			}(); err != nil {
-				return err
-			}
-			if err := func() error {
-				if err := (validate.String{
-					MinLength:     0,
-					MinLengthSet:  false,
-					MaxLength:     0,
-					MaxLengthSet:  false,
-					Email:         false,
-					Hostname:      false,
-					Regex:         regexMap["^[a-z0-9][a-z0-9-]{1,62}$"],
-					MinNumeric:    0,
-					MinNumericSet: false,
-					MaxNumeric:    0,
-					MaxNumericSet: false,
-				}).Validate(string(params.Slug)); err != nil {
-					return errors.Wrap(err, "string")
-				}
-				return nil
-			}(); err != nil {
-				return err
-			}
-		} else {
-			return validate.ErrFieldRequired
-		}
-		return nil
-	}(); err != nil {
-		return params, &ogenerrors.DecodeParamError{
-			Name: "slug",
-			In:   "path",
-			Err:  err,
-		}
-	}
-	return params, nil
-}
-
-// RenderRunCardsParams is parameters of renderRunCards operation.
-type RenderRunCardsParams struct {
-	// Tenant slug.
-	Slug string
-}
-
-func unpackRenderRunCardsParams(packed middleware.Parameters) (params RenderRunCardsParams) {
-	{
-		key := middleware.ParameterKey{
-			Name: "slug",
-			In:   "path",
-		}
-		params.Slug = packed[key].(string)
-	}
-	return params
-}
-
-func decodeRenderRunCardsParams(args [1]string, argsEscaped bool, r *http.Request) (params RenderRunCardsParams, _ error) {
 	// Decode path: slug.
 	if err := func() error {
 		param := args[0]

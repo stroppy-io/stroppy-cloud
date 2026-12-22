@@ -182,7 +182,6 @@ var operationRolesBearerAuth = map[string][]string{
 	RemoveFavoriteOperation:          []string{},
 	RemoveMemberOperation:            []string{},
 	RenderComparisonPagesOperation:   []string{},
-	RenderRunCardsOperation:          []string{},
 	RenderRunPageOperation:           []string{},
 	RenderRunsPageOperation:          []string{},
 	ReplaceMatrixOperation:           []string{},

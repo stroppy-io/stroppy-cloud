@@ -94,14 +94,20 @@ type Input struct {
 	// (owner/name@version): the input's words are that package's, whatever
 	// test of whichever package the input is part of.
 	Owner string
-	// Facet is what the input is in the run list (FacetSystem, FacetScale,
-	// FacetWorkload); "" is a setting the list does not show.
+	// Facet is what the input is in the run list (one of the Facet
+	// constants); "" is a setting the list neither shows nor compares by.
 	Facet string
 }
 
 // Facets of an input: what it is in the run list.
 const (
-	FacetSystem   = "system"
+	// FacetSystem names a part of the system under test; always shown.
+	FacetSystem = "system"
+	// FacetOption is a part the system may have; shown when the launch
+	// changed its default.
+	FacetOption = "option"
+	// FacetTopology is how many of a part there are; the stand shows it.
+	FacetTopology = "topology"
 	FacetScale    = "scale"
 	FacetWorkload = "workload"
 )
@@ -413,7 +419,10 @@ type Test struct {
 	Pages    Pages
 	// Score is the measure that is the test's score; nil when it has none.
 	Score *Measure
-	Pos   Position
+	// System is the name of the system under test in the run list; "" when
+	// an input names it.
+	System string
+	Pos    Position
 }
 
 // Address is the test's address: owner/name@version/key.

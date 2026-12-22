@@ -61,12 +61,12 @@ scripts = ["tpcc/tx", "tpcc/procs", "tpcb/tx", "tpcb/procs", "tpch/tx", "tpcds",
 
 # -- Inputs: the topology, as the launch form names them --
 version = input.choice("version", versions, default = "17", facet = "system")
-replicas = input.int("replicas", min = 0, max = 8, default = 0, facet = "system")
+replicas = input.int("replicas", min = 0, max = 8, default = 0, facet = "topology")
 sync_replicas = input.int("sync_replicas", min = 0, max = 8, default = 0)
-ha = input.choice("ha", ["none", "patroni"], default = "none", facet = "system")
+ha = input.choice("ha", ["none", "patroni"], default = "none", facet = "option")
 etcd_nodes = input.choice("etcd_nodes", ["1", "3"], default = "3")
-haproxy = input.int("haproxy", min = 0, max = 2, default = 0, facet = "system")
-pgbouncer = input.bool("pgbouncer", default = False, facet = "system")
+haproxy = input.int("haproxy", min = 0, max = 2, default = 0, facet = "topology")
+pgbouncer = input.bool("pgbouncer", default = False, facet = "option")
 locale = input.string("locale", default = "C.UTF-8")
 init_sql = input.string("init_sql", default = "")
 tuning = input.choice("tuning", ["auto", "stock"], default = "auto")
@@ -813,6 +813,7 @@ postgres = struct(
     exporter_image = exporter_image,
     scripts = scripts,
     # The run table's name of the stand: a CEL expression over the run's inputs.
+    system = "PostgreSQL",
     subject = ("'PostgreSQL ' + inputs.version + (inputs.replicas > 0 ? ' · 1+' + string(inputs.replicas) : '')" +
                " + (inputs.ha == 'patroni' ? ' · patroni' : '') + (inputs.pgbouncer ? ' · pgbouncer' : '')"),
     inputs = inputs,

@@ -752,6 +752,8 @@ func testBuiltin(thread *starlark.Thread, args map[string]starlark.Value) (starl
 		return nil, err
 	}
 
+	test.System, _ = optStr(args["system"])
+
 	if !builtins.IsNone(args["pages"]) {
 		pagesObj, _ := builtins.AsObject(args["pages"], abi.TPages)
 
@@ -767,7 +769,7 @@ func testBuiltin(thread *starlark.Thread, args map[string]starlark.Value) (starl
 		argKey: starlark.String(test.Key), "inputs": args["inputs"], "steps": args["steps"], "measures": args["measures"],
 		"failures": args["failures"], "refusals": args["refusals"], argFiles: args[argFiles], "alerts": args["alerts"],
 		"ranks": args["ranks"], "metrics": args["metrics"], "can_start": args["can_start"],
-		"run": test.Run, "stand": test.Stand, "score": args["score"],
+		"run": test.Run, "stand": test.Stand, "score": args["score"], "system": args["system"],
 	}
 
 	return builtins.NewObject(abi.TTest, test.Key, args, attrs, test, test.Pos), nil

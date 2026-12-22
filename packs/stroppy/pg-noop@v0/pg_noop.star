@@ -106,6 +106,7 @@ sql_body = input.text("sql_body", default = "SELECT 1")
 
 # `subject` is the run table's name of the stand: a CEL expression over the run's inputs.
 pg_noop = struct(inputs = inputs, scripts = scripts, driver = "pg", stand = stand, client = client, url = url,
+                 system = "pg-noop",
                  subject = "'pg-noop ' + inputs.version", dialects = dialects)
 
 tpcc = pg_noop_test("tpcc", "tpcc/tx", [])

@@ -21,13 +21,11 @@ import { type RunListSearch, toRunListQuery } from '@components/runs/run-list-se
 import { ShareModal } from '@components/ShareModal'
 import { UserLabel } from '@components/UserAvatar'
 import { Badge, Button, ConfirmModal, Stack } from '@grafana/ui'
-import { cardOf } from '@helpers/run-card'
 import { providerView } from '@helpers/run-provider'
 import { isTerminal, keepActionBlocker } from '@helpers/run-status'
 import { parseTestAddress } from '@helpers/test-address'
 import { useCopy } from '@hooks/useCopy'
 import { useNow } from '@hooks/useNow'
-import { useRunCards } from '@hooks/useRunCards'
 import { useStableCallback } from '@hooks/useStableCallback'
 import { useTenant } from '@hooks/useTenant'
 import { useTopic } from '@hooks/useTopic'
@@ -101,7 +99,8 @@ export function RunListPage({
   const canRun = can('run')
   const canShare = can('share')
 
-  // Live updates: merge run deltas into every cached page.
+  // Live updates: merge run deltas into every cached page. A delta has no
+  // card: the row keeps the one it came with until the list is read again.
   useTopic<{ data: Run[] }, typeof list.data>({
     topic: `tenant.runs/${slug}`,
     queryKey: runQueries.list(slug, query).queryKey,
@@ -111,7 +110,10 @@ export function RunListPage({
       const byId = new Map(payload.data.map((r) => [r.id, r]))
       return {
         ...prev,
-        pages: prev.pages.map((p) => ({ ...p, data: p.data.map((r) => byId.get(r.id) ?? r) })),
+        pages: prev.pages.map((p) => ({
+          ...p,
+          data: p.data.map((r) => ({ card: r.card, ...(byId.get(r.id) ?? r) })),
+        })),
       }
     },
   })
@@ -170,10 +172,6 @@ export function RunListPage({
   })
 
   const rows = useMemo(() => list.data?.pages.flatMap((p) => p.data) ?? [], [list.data])
-
-  // Every package run is shown the same way: the card the platform builds
-  // from its test's declarations (facets, score, steps).
-  const cards = useRunCards(slug, rows, auto.refetchInterval)
   const facet = useStableCallback(
     (field: string) => facets.data?.data.find((f) => f.field === field)?.values ?? []
   )
@@ -385,7 +383,7 @@ export function RunListPage({
           value: search.status,
           onChange: (v) => onSearchChange({ status: v as RunListSearch['status'] }),
         },
-        cell: (r) => <RunCell run={r} card={cardOf(cards, r.id)} slug={slug} now={now} />,
+        cell: (r) => <RunCell run={r} slug={slug} now={now} />,
       }),
       col.custom<Run>({
         id: 'setup',
@@ -394,7 +392,7 @@ export function RunListPage({
         minWidth: 400,
         maxWidth: 820,
         hideable: false,
-        cell: (r) => <SetupCell run={r} card={cardOf(cards, r.id)} slug={slug} />,
+        cell: (r) => <SetupCell run={r} slug={slug} />,
       }),
       col.custom<Run>({
         id: 'results',
@@ -403,7 +401,7 @@ export function RunListPage({
         minWidth: 300,
         maxWidth: 520,
         hideable: false,
-        cell: (r) => <ResultsCell run={r} card={cardOf(cards, r.id)} slug={slug} />,
+        cell: (r) => <ResultsCell run={r} slug={slug} />,
       }),
       col.stack<Run>({
         id: 'provider',
@@ -446,7 +444,7 @@ export function RunListPage({
       }),
       col.actions<Run>({ title: (r) => r.name, actions: rowActions }),
     ],
-    [t, slug, search, onSearchChange, now, cards, rowActions, facet]
+    [t, slug, search, onSearchChange, now, rowActions, facet]
   )
   const prefs = useTablePrefs('runs', columns)
 

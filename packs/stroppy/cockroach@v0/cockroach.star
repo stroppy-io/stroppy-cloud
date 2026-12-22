@@ -26,8 +26,8 @@ _locality = "^[a-z][a-z0-9_-]*=[A-Za-z0-9_.-]+(,[a-z][a-z0-9_-]*=[A-Za-z0-9_.-]+
 
 _inputs = [
     input.choice("version", _images.keys(), default = "25.4", facet = "system"),
-    input.int("nodes", min = 1, max = 15, default = 3, facet = "system"),
-    input.int("haproxy", min = 0, max = 2, default = 0, facet = "system"),
+    input.int("nodes", min = 1, max = 15, default = 3, facet = "topology"),
+    input.int("haproxy", min = 0, max = 2, default = 0, facet = "topology"),
     input.string("init_sql", max_len = 65536, default = ""),
     input.choice("tuning", ["auto", "stock"], default = "auto"),
     # TLS between the nodes and for every client, and certificate
@@ -227,6 +227,7 @@ cockroach = struct(
     # The stroppy container of a secure cluster: root's client certificate.
     client_tls = _root_tls,
     # The run table's name of the stand: a CEL expression over the run's inputs.
+    system = "CockroachDB",
     subject = "'CockroachDB ' + inputs.version + ' · ×' + string(inputs.nodes) + (inputs.haproxy > 0 ? ' · HAProxy' : '')",
     # CockroachDB 24.1 cannot parse the procedures of crdb.sql; TPC-C there
     # takes the crdb24 dialect, as the old compiler wrote it.

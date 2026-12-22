@@ -68,7 +68,7 @@ func listOf(vs ...starlark.Value) starlark.Value { return starlark.NewList(vs) }
 const tpccSrc = `
 pack(name = "stroppy/postgres-tpcc", version = "0.4.0", abi = 1, deps = {"stroppy/std@v0": "0.12.0"}, exports = ["tpcc.star"], locales = "locales")
 version = input.choice("version", ["17", "18"], default = "17", facet = "system")
-replicas = input.int("replicas", min = 0, max = 4, default = 2)
+replicas = input.int("replicas", min = 0, max = 4, default = 2, facet = "topology")
 warehouses = input.int("warehouses", min = 1, max = 10000, facet = "scale")
 warmup = input.duration("warmup", default = minutes(5))
 token = input.string("token", secret = True)
@@ -99,7 +99,7 @@ def run(ctx, i, st):
 tpcc = test("tpcc",
     inputs = [version, replicas, warehouses, warmup, token], stand = stand, can_start = can_start,
     steps = [s_load, s_measure], measures = [tps, tpmc], alerts = [lag_high], files = [report],
-    failures = [consistency_failed], refusals = [disk_too_small], run = run, score = tpmc,
+    failures = [consistency_failed], refusals = [disk_too_small], run = run, score = tpmc, system = "PostgreSQL",
     pages = pages(row = {column("subject"): fmt("subject", version = version)},
                   results = section("results", grid(stat(tpmc.value()), sparkline(tps.series())), chart(tps.series()), table(report.at("$.checks[?(@.ok)]"), columns = ["name"])),
                   sidebar = [version, replicas]),
@@ -256,11 +256,12 @@ func TestManifest(t *testing.T) {
 	require.Equal(t, "warehouses", m.Refusals[0].Field)
 	// The run list reads the score and what each input is to it.
 	require.Equal(t, "tpmc", m.Score)
+	require.Equal(t, "PostgreSQL", m.System)
 	facets := map[string]string{}
 	for _, in := range m.Inputs {
 		facets[in.Key] = in.Facet
 	}
-	require.Equal(t, map[string]string{"version": "system", "replicas": "", "warehouses": "scale", "warmup": "", "token": ""}, facets)
+	require.Equal(t, map[string]string{"version": "system", "replicas": "topology", "warehouses": "scale", "warmup": "", "token": ""}, facets)
 	raw, err := json.Marshal(m)
 	require.NoError(t, err)
 	require.Contains(t, string(raw), `"pack":{"name":"stroppy/postgres-tpcc"`)

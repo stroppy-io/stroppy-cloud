@@ -159,7 +159,7 @@ def run(ctx, i, st):
     ctx.record({tps: 30 + i.warehouses, latency: 20 + i.warehouses})
     ctx.save(report, {"assertions": [{"name": "rows", "ok": True}, {"name": "index", "ok": False}]})
 x = test("x", inputs = [engine, warehouses, measurement], stand = stand, steps = [s_run], measures = [tps, latency], files = [report], run = run,
-         score = tps,
+         score = tps, system = "Simulated engine",
          ranks = [rank("tps_best", tps, aggregate = "best", compare_by = [warehouses])],
          pages = pages(
             # The row of the run table, as a package on std declares it.

@@ -108,14 +108,19 @@ func (m *memRepo) ReleaseByClosure(_ context.Context, tenantID *uuid.UUID, sha s
 	return Release{}, false, nil
 }
 
-func (m *memRepo) Releases(_ context.Context, owner, name string) ([]Release, error) {
-	var out []Release
+func (m *memRepo) Versions(_ context.Context, owner, name string) ([]VersionSummary, error) {
+	var out []VersionSummary
 	for _, r := range m.releases {
 		if r.Owner == owner && r.Name == name {
-			out = append(out, r)
+			out = append(out, VersionSummary{Version: r.Version, Yanked: r.Yanked()})
 		}
 	}
 	return out, nil
+}
+
+func (m *memRepo) Visible(ctx context.Context, tenantID *uuid.UUID, owner, name string) (bool, error) {
+	_, ok, err := m.Package(ctx, tenantID, owner, name)
+	return ok, err
 }
 
 func (m *memRepo) Yank(_ context.Context, owner, name, ver, reason string) (bool, error) {
