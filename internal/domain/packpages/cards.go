@@ -43,6 +43,10 @@ const (
 	linePoints = 2
 	// trendSettled is how long after its end a run's series may still grow.
 	trendSettled = 2 * time.Minute
+	// paramOutput is the failure parameter with a container's last output.
+	paramOutput = "tail"
+	// briefRunes is how much of a failure's parameter the list tells.
+	briefRunes = 120
 	// maxCached bounds each of the card caches.
 	maxCached = 4096
 )
@@ -411,7 +415,31 @@ func (f face) failure(row *run.Run) (*Failure, string) {
 		return nil, ""
 	}
 
+	failure.Params = briefParams(failure.Params)
+
 	return failure, f.words["failures."+failure.Key]
+}
+
+// briefParams are a failure's parameters as one line of the list tells them:
+// what a machine printed stays on the run's page, and a value is its first
+// line, cut.
+func briefParams(params map[string]string) map[string]string {
+	brief := make(map[string]string, len(params))
+
+	for name, value := range params {
+		if name == paramOutput {
+			continue
+		}
+
+		first, _, _ := strings.Cut(strings.TrimSpace(value), "\n")
+		if runes := []rune(first); len(runes) > briefRunes {
+			first = string(runes[:briefRunes]) + "…"
+		}
+
+		brief[name] = first
+	}
+
+	return brief
 }
 
 // compared are the inputs two runs must share to compare their scores: the

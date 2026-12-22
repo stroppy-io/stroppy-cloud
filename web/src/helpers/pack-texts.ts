@@ -57,21 +57,29 @@ type TranslatePlatform = (
   key: `runs.pack.platformFailure.${Schemas['PackPlatformFailure']}`
 ) => string
 
+// What a platform failure carries beside the places it names: what the
+// machine printed, and a digest nobody reads.
+const OUTPUT = 'tail'
+const NOT_PLACES = new Set([OUTPUT, 'sha256'])
+
 // What a failure says: a platform failure in the SPA's words with the
-// places it names (machine, image, service) beside them; a test's own in
-// the package's text with its placeholders filled, or its key without one.
+// places it names (machine, image, service) beside them and what the machine
+// printed apart, which is a log and never a part of a sentence; a test's own
+// in the package's text with its placeholders filled, or its key without one.
 export function packFailureText(
   failure: PackFailure,
   texts: Readonly<Record<string, string>> | undefined,
   t: TranslatePlatform
-): { title: string; detail?: string } {
+): { title: string; detail?: string; output?: string } {
   if (failure.platform) {
     const places = Object.entries(failure.params ?? {})
+      .filter(([name]) => !NOT_PLACES.has(name))
       .sort(([a], [b]) => a.localeCompare(b))
       .map(([name, value]) => `${name}: ${value}`)
     return {
       title: t(`runs.pack.platformFailure.${failure.platform}`),
       detail: places.length ? places.join(' · ') : undefined,
+      output: failure.params?.[OUTPUT]?.trim() || undefined,
     }
   }
   return { title: fillText(texts?.[`failures.${failure.key}`] ?? failure.key, failure.params) }

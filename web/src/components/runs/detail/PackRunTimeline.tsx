@@ -13,6 +13,7 @@ import { useQuery } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
+import { FailureOutput } from './FailureOutput'
 
 const liveRefresh = 10_000
 
@@ -205,7 +206,7 @@ function FailureAlert({
   texts?: Schemas['PackRenderedPage']['texts']
 }) {
   const { t } = useTranslation()
-  const { title, detail } = packFailureText(failure, texts, t)
+  const { title, detail, output } = packFailureText(failure, texts, t)
   const step = failure.step ? (texts?.[`steps.${failure.step}`] ?? failure.step) : undefined
   return (
     <Alert severity="error" title={t('runs.detail.failedReason')} bottomSpacing={0}>
@@ -216,6 +217,7 @@ function FailureAlert({
             {[step && t('runs.pack.failedStep', { step }), detail].filter(Boolean).join(' · ')}
           </Text>
         )}
+        {output && <FailureOutput output={output} />}
       </Stack>
     </Alert>
   )

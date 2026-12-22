@@ -3,6 +3,7 @@ package packpages
 import (
 	"context"
 	"encoding/json"
+	"strings"
 	"testing"
 	"time"
 
@@ -308,6 +309,17 @@ func TestListCardsNamesTheFailure(t *testing.T) {
 	require.NotNil(t, failure)
 	require.Equal(t, "broken", failure.Key)
 	require.Equal(t, "load", failure.Step)
+}
+
+func TestBriefParams(t *testing.T) {
+	t.Parallel()
+
+	require.Equal(t, map[string]string{
+		"machine": "engine-1", "error": "no such file", "long": strings.Repeat("я", briefRunes) + "…",
+	}, briefParams(map[string]string{
+		"machine": "engine-1", "error": "no such file\nat /ws/out", "long": strings.Repeat("я", briefRunes+1),
+		"tail": strings.Repeat("log line\n", 500),
+	}))
 }
 
 func BenchmarkTrendIn(b *testing.B) {

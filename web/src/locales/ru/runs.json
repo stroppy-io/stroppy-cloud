@@ -792,7 +792,12 @@
       "step_timeout": "Шаг превысил свой лимит времени",
       "refused": "Платформа отказала в запуске"
     },
-    "failedStep": "шаг {{step}}"
+    "failedStep": "шаг {{step}}",
+    "outputAll_one": "Показать весь вывод ({{count}} строка)",
+    "outputAll_few": "Показать весь вывод ({{count}} строки)",
+    "outputAll_many": "Показать весь вывод ({{count}} строк)",
+    "outputAll_other": "Показать весь вывод ({{count}} строки)",
+    "outputLess": "Свернуть"
   },
   "card": {
     "started": "Начат",

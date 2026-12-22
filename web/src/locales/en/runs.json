@@ -776,7 +776,10 @@
       "step_timeout": "A step took longer than its limit",
       "refused": "The platform refused the run"
     },
-    "failedStep": "step {{step}}"
+    "failedStep": "step {{step}}",
+    "outputAll_one": "Show the whole output ({{count}} line)",
+    "outputAll_other": "Show the whole output ({{count}} lines)",
+    "outputLess": "Show less"
   },
   "card": {
     "started": "Started",

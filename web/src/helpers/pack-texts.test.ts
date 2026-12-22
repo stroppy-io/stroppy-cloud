@@ -52,6 +52,28 @@ describe('packFailureText', () => {
       },
     ],
     [
+      'what the machine printed apart from the places',
+      {
+        key: 'service_not_ready',
+        platform: 'service_not_ready' as const,
+        params: { machine: 'engine-1', service: 'catalog', tail: 'starting\nport 9000 is busy\n' },
+      },
+      {
+        title: '<runs.pack.platformFailure.service_not_ready>',
+        detail: 'machine: engine-1 · service: catalog',
+        output: 'starting\nport 9000 is busy',
+      },
+    ],
+    [
+      'a digest is no place',
+      {
+        key: 'closure_unavailable',
+        platform: 'closure_unavailable' as const,
+        params: { sha256: 'sha256:06' },
+      },
+      { title: '<runs.pack.platformFailure.closure_unavailable>' },
+    ],
+    [
       'a platform failure naming no place',
       { key: 'run_timeout', platform: 'run_timeout' as const },
       { title: '<runs.pack.platformFailure.run_timeout>', detail: undefined },
