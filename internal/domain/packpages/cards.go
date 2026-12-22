@@ -204,11 +204,7 @@ func (s *Service) ListCards(ctx context.Context, tenantID uuid.UUID, rows []run.
 			continue
 		}
 
-		card := shown.card(row.Snapshot.Pack.VisibleInputs)
-		if parts := systemParts(row); len(parts) > 0 {
-			card.System = partChips(parts)
-		}
-
+		card := shown.card(row.Snapshot.Pack.VisibleInputs, systemParts(row))
 		card.Previous, card.Trend = previous[row.ID], trends[row.ID]
 		card.Failure, card.FailureText = shown.failure(row)
 		cards[row.ID] = card
@@ -369,9 +365,9 @@ func (p pinnedAddress) line() string { return p.module.String() + "/" + p.key }
 func (f face) word(key, fallback string) string { return cmp.Or(f.words[key], fallback) }
 
 // card is the run's card out of its test's declarations and its inputs.
-func (f face) card(inputs map[string]string) Card {
+func (f face) card(inputs map[string]string, parts []decl.SystemPart) Card {
 	card := Card{
-		Title: f.word("tests."+f.test.Key, f.test.Key), System: []CardChip{}, Scale: []CardChip{},
+		Title: f.word("tests."+f.test.Key, f.test.Key), System: partChips(parts), Scale: []CardChip{},
 		Workload: []CardChip{}, Steps: make([]CardStep, 0, len(f.test.Steps)), Score: f.score(),
 	}
 
@@ -388,6 +384,10 @@ func (f face) card(inputs map[string]string) Card {
 
 		switch input.Facet {
 		case abi.FacetSystem:
+			if len(parts) > 0 {
+				continue // the test named the parts itself
+			}
+
 			// The system under test heads its line: its name over the value of
 			// the first input that is a part of it, its version most often.
 			if len(card.System) == 0 && f.test.System != "" {

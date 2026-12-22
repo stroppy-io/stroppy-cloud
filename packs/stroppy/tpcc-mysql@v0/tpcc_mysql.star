@@ -12,7 +12,7 @@ load("stroppy/std@v1/tpcc.star", "errors", "gigabytes", "load_data", "measure_ra
 # The questions of this test: what do copies of the data cost, and what does
 # a proxy in front of them?
 copies = input.choice("copies", ["none", "async", "semi_sync", "group"], default = "none", facet = "option")
-proxy  = input.bool("proxy", default = False, facet = "option")
+proxy  = input.bool("proxy", default = False) # the system names it
 
 def stand(i, env):
     db     = role("db", count = 1 if i.copies == "none" else 3, disks = [disk("data", need = gigabytes(i.warehouses) * 2 + 20, cls = "ssd", mount = "/data")])

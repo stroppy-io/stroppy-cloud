@@ -104,11 +104,11 @@ func TestFaceCard(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			require.Equal(t, tc.system, shown.card(tc.inputs).System)
+			require.Equal(t, tc.system, shown.card(tc.inputs, nil).System)
 		})
 	}
 
-	card := shown.card(map[string]string{"warehouses": "100", "streams": "4", "tuning": "auto"})
+	card := shown.card(map[string]string{"warehouses": "100", "streams": "4", "tuning": "auto"}, nil)
 	require.Equal(t, "Smoke on PostgreSQL", card.Title)
 	require.Equal(t, []CardChip{{"warehouses", "Warehouses", "100"}}, card.Scale)
 	require.Equal(t, []CardChip{{"streams", "streams", "4"}}, card.Workload)
@@ -122,7 +122,7 @@ func TestFaceCardWithoutASystemNameNamesTheInput(t *testing.T) {
 	t.Parallel()
 
 	shown := face{test: &abi.TestManifest{Key: "x", Inputs: []abi.InputM{{Key: "storage", Facet: abi.FacetSystem}}}}
-	card := shown.card(map[string]string{"storage": "minio"})
+	card := shown.card(map[string]string{"storage": "minio"}, nil)
 	require.Equal(t, []CardChip{{"storage", "storage", "minio"}}, card.System)
 	require.Nil(t, card.Score)
 }
@@ -224,16 +224,21 @@ func TestListCardsFindsThePreviousComparableRun(t *testing.T) {
 func TestListCardsShowsWhatTheTestNamed(t *testing.T) {
 	t.Parallel()
 
-	r, release := smoke(t, map[string]string{"engine": "pg"})
+	r, release := smoke(t, map[string]string{"engine": "pg", "copies": "group", "audit": "off"})
 	r.CreatedAt = time.Unix(1000, 0)
 	r.Summary.PackageMeasures = map[string]run.PackMeasureResult{"rate": {Value: 5}}
 	r.Snapshot.Pack.Topology = &bind.Plan{System: []decl.SystemPart{{Name: "Trino", Version: "484"}, {Name: "Ranger", Version: "2.9.0"}}}
 	release.Tests[0].Score = "rate"
-	release.Tests[0].Inputs = []abi.InputM{{Key: "engine", Facet: abi.FacetSystem}}
+	release.Tests[0].Inputs = []abi.InputM{
+		{Key: "engine", Facet: abi.FacetSystem},
+		{Key: "copies", Facet: abi.FacetOption, Default: "none"},
+		{Key: "audit", Facet: abi.FacetOption, Default: "off"},
+	}
 
 	earlier := func(at int64, version string) ScoredRun {
 		return ScoredRun{
-			ID: uuid.New(), CreatedAt: time.Unix(at, 0), Line: smokeLine, Inputs: map[string]string{"engine": "pg"},
+			ID: uuid.New(), CreatedAt: time.Unix(at, 0), Line: smokeLine,
+			Inputs:   map[string]string{"engine": "pg", "copies": "group", "audit": "off"},
 			System:   []decl.SystemPart{{Name: "Trino", Version: version}, {Name: "Ranger", Version: "2.9.0"}},
 			Measures: map[string]run.PackMeasureResult{"rate": {Value: 3}},
 		}
@@ -247,7 +252,9 @@ func TestListCardsShowsWhatTheTestNamed(t *testing.T) {
 	require.NoError(t, err)
 
 	card := s.ListCards(t.Context(), r.TenantID, []run.Run{r}, "en")[r.ID]
-	require.Equal(t, []CardChip{{Label: "Trino", Value: "484"}, {Label: "Ranger", Value: "2.9.0"}}, card.System)
+	require.Equal(t, []CardChip{
+		{Label: "Trino", Value: "484"}, {Label: "Ranger", Value: "2.9.0"}, {Input: "copies", Label: "copies", Value: "group"},
+	}, card.System, "the parts, then the options the launch changed")
 	require.Equal(t, match.ID, card.Previous.RunID)
 }
 

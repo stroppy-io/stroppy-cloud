@@ -120,7 +120,8 @@ test: `system = {"Trino": "484", "Ranger": "2.9.0"}`, the main part first, or
 a function of the inputs that answers such a dict. It is evaluated at the
 launch and kept in the run, and runs compare only with runs of the same
 parts and versions. A plain `system = "PostgreSQL"` goes over the value of
-the first `system` input instead. An input says what it is with `facet`:
+the first `system` input instead. The options the launch changed follow the
+parts. An input says what it is with `facet`:
 
 - `"system"`: a part that identifies the system (its version, the storage,
   the catalog). Always shown; the first one heads the line, under the name
