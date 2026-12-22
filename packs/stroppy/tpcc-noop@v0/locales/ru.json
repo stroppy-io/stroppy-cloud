@@ -1,7 +1,0 @@
-{
-  "tests.tpcc_noop": "TPC-C на pg-noop",
-  "steps.work": "Замер",
-  "files.report": "Отчёт stroppy",
-  "sections.results": "Результаты",
-  "needs.tpmc": "замер должен дойти до конца"
-}

@@ -25,5 +25,17 @@
   "inputs.mode.throughput": "Several streams",
   "inputs.mode.power-query-only": "One stream, queries only",
   "inputs.mode.throughput-query-only": "Several streams, queries only",
-  "measures.qphh": "TPC-H queries per hour"
+  "measures.qphh": "TPC-H queries per hour",
+  "inputs.branches": "Branches",
+  "hints.branches": "A hundred thousand accounts each, about 15 MB.",
+  "inputs.accounts": "Accounts",
+  "inputs.rows": "Rows",
+  "inputs.sql": "SQL",
+  "hints.sql": "A line `--= name` starts a query of its own.",
+  "inputs.mode.pass": "Every query once",
+  "rules.tpch_full_scale": "The full mode takes a standard scale factor: 1, 10, 30, 100, 300, 1000, 3000 or 10000.",
+  "measures.tps": "Transactions per second",
+  "measures.qps": "Queries per second",
+  "measures.pass_seconds": "One pass of the queries",
+  "measures.qphds": "TPC-DS queries per hour"
 }

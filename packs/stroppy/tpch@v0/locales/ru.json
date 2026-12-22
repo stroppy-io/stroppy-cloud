@@ -1,0 +1,17 @@
+{
+  "inputs.database": "База данных",
+  "files.report": "Отчёт stroppy",
+  "sections.results": "Результаты",
+  "inputs.database.postgres-17": "PostgreSQL 17",
+  "inputs.database.postgres-18": "PostgreSQL 18",
+  "inputs.database.orioledb": "OrioleDB",
+  "inputs.database.mysql": "MySQL 8.4",
+  "inputs.database.mariadb": "MariaDB 11.4",
+  "inputs.database.cockroach": "CockroachDB",
+  "inputs.database.picodata": "Picodata",
+  "inputs.database.ydb": "YDB",
+  "tests.tpch_server": "TPC-H на одном сервере",
+  "steps.bench": "Загрузка и бенчмарк",
+  "needs.qphh": "полный режим",
+  "rules.only_a_pass": "На Picodata и YDB stroppy умеет только один проход запросов."
+}

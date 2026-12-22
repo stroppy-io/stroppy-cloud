@@ -1,0 +1,19 @@
+{
+  "inputs.database": "База данных",
+  "files.report": "Отчёт stroppy",
+  "sections.results": "Результаты",
+  "inputs.database.postgres-17": "PostgreSQL 17",
+  "inputs.database.postgres-18": "PostgreSQL 18",
+  "inputs.database.orioledb": "OrioleDB",
+  "inputs.database.mysql": "MySQL 8.4",
+  "inputs.database.mariadb": "MariaDB 11.4",
+  "inputs.database.cockroach": "CockroachDB",
+  "inputs.database.picodata": "Picodata",
+  "inputs.database.ydb": "YDB",
+  "tests.tpcc_server": "TPC-C на одном сервере",
+  "steps.fill": "Загрузка",
+  "steps.work": "Замер",
+  "needs.tpmc": "замер должен дойти до конца",
+  "inputs.procedures": "Хранимые процедуры",
+  "rules.no_procedures": "В Picodata и YDB нет хранимых процедур."
+}

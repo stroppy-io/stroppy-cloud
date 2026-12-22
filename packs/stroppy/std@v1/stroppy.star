@@ -50,6 +50,14 @@ def target(client, url, connections):
         out += ["-D", "%s=%s" % (name, client.options[name])]
     return out
 
+def query_seconds(report, prefix):
+    """The time of one pass over a query set: tpch_q, tpcds_query_."""
+    total = 0.0
+    for name, one in report.data.get("metrics", {}).items():
+        if name.startswith(prefix) and name.endswith("_duration") and one.get("count", 0) > 0:
+            total += one["average"]
+    return total / 1000
+
 def part(report, kind):
     """What one benchmark wrote into the report; None without it."""
     for one in report.data.get("workload_reports", []):

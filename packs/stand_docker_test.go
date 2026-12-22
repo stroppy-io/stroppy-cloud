@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -20,6 +21,8 @@ import (
 
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/abi"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/bind"
+	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/builtins"
+	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/ctx"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/decl"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/host"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/provider"
@@ -32,6 +35,7 @@ const (
 	pauseImage  = "registry.k8s.io/pause:3.10"
 	probeImage  = "curlimages/curl:8.23.0"
 	readyWithin = 4 * time.Minute
+	loadWithin  = 20 * time.Minute
 )
 
 var serverIsDown = regexp.MustCompile(`(?m)^(pg|mysql)_up(\{[^}]*\})? 0$`)
@@ -61,47 +65,221 @@ func TestStandsOfStdComeUp(t *testing.T) {
 		{"tpcc-mariadb", "tpcc_mariadb", map[string]any{"copies": "async", "proxy": true}},
 		{"tpcc-mariadb", "tpcc_mariadb", map[string]any{"copies": "semi_sync"}},
 		{"tpcc-mariadb", "tpcc_mariadb", map[string]any{"copies": "galera", "proxy": true}},
-		{"tpcc-orioledb", "tpcc_orioledb", nil},
-		{"tpcc-orioledb", "tpcc_orioledb", map[string]any{"version": "beta19-pg18"}},
-		{"tpcc-noop", "tpcc_noop", nil},
 		{"tpch-mpp", "tpch_mpp", nil},
 		{"tpch-mpp", "tpch_mpp", map[string]any{"release": "greenplum-6.27.1"}},
-		{"tpch-postgres", "tpch_postgres", map[string]any{"version": "18"}},
 	} {
 		t.Run(fmt.Sprintf("%s%v", tc.pkg, tc.inputs), func(t *testing.T) {
 			t.Parallel()
 
-			pkg, err := version.ParseModule("stroppy/" + tc.pkg + "@v0")
-			require.NoError(t, err)
-			files, err := resolve.ReadDir(filepath.Join("stroppy", tc.pkg+"@v0"))
-			require.NoError(t, err)
-			resolved, err := resolve.Resolve(t.Context(), resolve.DirSource{Root: "."}, pkg, files, nil)
-			require.NoError(t, err)
-
-			evaluator := host.New(provider.Builtin(), host.DefaultLimits(), nil)
-			loaded, bound := launched(t, evaluator, resolved.Closure, pkg, tc.test, tc.inputs)
-			t.Cleanup(loaded.Stop)
-
-			// A share of this computer, not a machine of the cloud.
-			for i, machine := range bound.All {
-				machine.Value.CPU, machine.Value.RAMGB = 2, 4
-				machine.Value.IP = fmt.Sprintf("10.77.%d.%d", n, i+10)
-			}
-
-			t.Cleanup(decl.WithResolver(loaded.Thread, boundAddresses{bound}))
-
-			stand := dockerStand{
-				thread: loaded.Thread, bound: bound, dir: t.TempDir(),
-				name: fmt.Sprintf("stand%d", n), subnet: fmt.Sprintf("10.77.%d.0/24", n),
-			}
+			stand := dockerStandOf(t, n, "stroppy/"+tc.pkg+"@v0", tc.test, tc.inputs, nil)
 			stand.up(t)
 		})
 	}
 }
 
+// Every load of std v1 on every database it is offered on: one server each,
+// the loads one after another, run by the test's own run() with the real
+// stroppy on tiny data.
+func TestLoadsOfStdRun(t *testing.T) {
+	t.Parallel()
+
+	type load struct {
+		pkg, test string
+		inputs    map[string]any
+		without   []string
+	}
+
+	short := func(extra map[string]any) map[string]any {
+		out := map[string]any{"vus": 4, "duration": "5s"}
+		maps.Copy(out, extra)
+
+		return out
+	}
+	loads := []load{
+		{"tpcb@v0", "tpcb_server", short(map[string]any{"branches": 1}), nil},
+		{"tpcb@v0", "tpcb_server", short(map[string]any{"branches": 1, "procedures": true}), []string{"picodata", "ydb", "pg-noop"}},
+		{"tpcc@v0", "tpcc_server", short(map[string]any{"warehouses": 1}), []string{"pg-noop"}},
+		{"tpcc@v0", "tpcc_server", short(map[string]any{"warehouses": 1, "procedures": true}), []string{"picodata", "ydb", "pg-noop"}},
+		{"banking@v1", "banking_server", short(map[string]any{"accounts": 10000}), []string{"orioledb", "cockroach", "ydb", "pg-noop"}},
+		{"baseline@v1", "baseline_server", short(map[string]any{"rows": 1000}), []string{"picodata", "ydb"}},
+		{"simple@v1", "simple_server", short(nil), nil},
+		{"execute-sql@v1", "execute_sql_server", short(nil), nil},
+		{"tpch@v0", "tpch_server", map[string]any{"scale_factor": 0.01, "mode": "pass"}, []string{"pg-noop"}},
+		{"tpcds@v0", "tpcds_server", map[string]any{"scale_factor": 0.01, "whole": false}, []string{"cockroach", "picodata", "pg-noop"}},
+	}
+
+	for n, database := range []string{
+		"postgres-17", "postgres-18", "orioledb", "mysql", "mariadb", "cockroach", "picodata", "ydb", "pg-noop",
+	} {
+		t.Run(database, func(t *testing.T) {
+			t.Parallel()
+
+			// The transactional loads share a server, and so do the analytic
+			// ones: TPC-C and TPC-H both have a table named orders.
+			for kind, group := range map[string][]load{"transactions": loads[:8], "analytics": loads[8:]} {
+				t.Run(kind, func(t *testing.T) {
+					raised := false
+
+					for _, one := range group {
+						if slices.Contains(one.without, database) {
+							continue
+						}
+
+						inputs := maps.Clone(one.inputs)
+						inputs["database"] = database
+
+						runs := &dockerCtx{Fake: ctx.NewFake()}
+						stand := dockerStandOf(t, 100+n, "stroppy/"+one.pkg, one.test, inputs, runs)
+
+						if !raised {
+							stand.up(t)
+
+							raised = true
+						}
+
+						t.Run(fmt.Sprintf("%s%v", one.test, one.inputs["procedures"] != nil), func(t *testing.T) { stand.run(t, runs) })
+					}
+				})
+			}
+		})
+	}
+}
+
+// dockerStandOf is a test of a package bound to machines of this computer.
+// n tells its network from the others'.
+func dockerStandOf(t *testing.T, n int, module, test string, inputs map[string]any, runs *dockerCtx) dockerStand {
+	t.Helper()
+
+	pkg, err := version.ParseModule(module)
+	require.NoError(t, err)
+	files, err := resolve.ReadDir(module)
+	require.NoError(t, err)
+	resolved, err := resolve.Resolve(t.Context(), resolve.DirSource{Root: "."}, pkg, files, nil)
+	require.NoError(t, err)
+
+	limits := host.DefaultLimits()
+	limits.Timeout = loadWithin
+	evaluator := host.New(provider.Builtin(), limits, nil)
+	loaded, bound := launched(t, evaluator, resolved.Closure, pkg, test, inputs)
+	t.Cleanup(loaded.Stop)
+
+	// A share of this computer, not a machine of the cloud.
+	for i, machine := range bound.All {
+		machine.Value.CPU, machine.Value.RAMGB = 2, 4
+		machine.Value.IP = fmt.Sprintf("10.77.%d.%d", n, i+10)
+	}
+
+	bound.RefreshStand()
+	t.Cleanup(decl.WithResolver(loaded.Thread, boundAddresses{bound}))
+
+	stand := dockerStand{
+		thread: loaded.Thread, loaded: loaded, bound: bound, dir: t.TempDir(),
+		name: fmt.Sprintf("stand%d", n), subnet: fmt.Sprintf("10.77.%d.0/24", n),
+	}
+	if runs != nil {
+		runs.stand = stand
+	}
+
+	return stand
+}
+
+// dockerCtx runs the containers of a test's run() for real; the rest of ctx
+// is the fake's record.
+type dockerCtx struct {
+	*ctx.Fake
+
+	stand dockerStand
+	t     *testing.T
+	count int
+}
+
+// run executes the test's own run() on the stand: it must end without a
+// failure and record a number.
+func (s dockerStand) run(t *testing.T, runs *dockerCtx) {
+	t.Helper()
+
+	runs.t = t
+	impls := runs.Impls()
+	impls[abi.ModCtx+".ctx.container"] = runs.container
+
+	module, err := builtins.Module(abi.Default(), impls, abi.ModCtx)
+	require.NoError(t, err)
+
+	began := time.Now()
+	_, err = starlark.Call(s.thread, s.loaded.Test.Run, starlark.Tuple{module["ctx"], s.loaded.Inputs, s.bound.St}, nil)
+	require.Empty(t, runs.Failures())
+	require.NoError(t, err)
+
+	numbers := map[string]string{}
+
+	for _, record := range runs.Records() {
+		for key, value := range record {
+			numbers[key] = value.String()
+
+			if number, isNumber := starlark.AsFloat(value); isNumber && key != "errors" {
+				require.Positive(t, number, key)
+			}
+		}
+	}
+
+	delete(numbers, "errors")
+	require.NotEmpty(t, numbers, "nothing is measured")
+	t.Logf("%v in %s", numbers, time.Since(began).Round(time.Second))
+}
+
+func (c *dockerCtx) container(_ *starlark.Thread, args map[string]starlark.Value) (starlark.Value, error) {
+	c.t.Helper()
+
+	machine, isMachine := decl.MachineOf(args["m"])
+	require.True(c.t, isMachine)
+
+	c.count++
+	name := fmt.Sprintf("%s-run-%s-%d", c.stand.name, c.stand.loaded.Test.Key, c.count)
+	image, _ := starlark.AsString(args["image"])
+	out, _ := starlark.AsString(args["out"])
+	local := filepath.Join(c.t.TempDir(), "files")
+	command := []string{"run", "--name", name, "--user", "0", "--network", "container:" + c.stand.name + "-" + machine.Name, "-v", out}
+
+	for path, text := range texts(c.t, args["files"]) {
+		require.NoError(c.t, os.MkdirAll(filepath.Dir(filepath.Join(local, path)), 0o755))
+		require.NoError(c.t, os.WriteFile(filepath.Join(local, path), []byte(text), 0o644))
+		command = append(command, "-v", filepath.Join(local, path)+":"+path+":ro")
+	}
+
+	for key, value := range texts(c.t, args["env"]) {
+		command = append(command, "-e", key+"="+value)
+	}
+
+	quiet("rm", "-fv", name)
+	defer quiet("rm", "-fv", name)
+
+	log, err := exec.CommandContext(c.t.Context(), "docker", slices.Concat(command, []string{image}, words(c.t, args["args"]))...).CombinedOutput()
+	if err != nil {
+		tail := strings.Split(strings.TrimSpace(string(log)), "\n")
+		c.t.Logf("%v: %s", words(c.t, args["args"]), strings.Join(tail[max(0, len(tail)-12):], "\n"))
+	}
+
+	saved := filepath.Join(local, "out")
+	quiet("cp", name+":"+out, saved)
+
+	written, _ := filepath.Glob(filepath.Join(saved, "*"))
+	for _, path := range written {
+		content, readErr := os.ReadFile(path)
+		require.NoError(c.t, readErr)
+
+		c.Files["/ws"+out+"/"+filepath.Base(path)] = string(content)
+	}
+
+	return builtins.NewObject(abi.TResult, "", starlark.StringDict{
+		"ok": starlark.Bool(err == nil), "exit_code": starlark.MakeInt(0), "stderr_tail": starlark.String(""),
+		"stdout": starlark.String(""), "out": starlark.String("/ws" + out),
+	}, nil, nil, abi.Position{}), nil
+}
+
 // dockerStand is a bound stand as containers of the local Docker.
 type dockerStand struct {
 	thread *starlark.Thread
+	loaded *host.Loaded
 	bound  *bind.Bound
 	dir    string
 	// name is the stand's network and the start of its containers' names.

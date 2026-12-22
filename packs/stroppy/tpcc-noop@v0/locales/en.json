@@ -1,7 +1,0 @@
-{
-  "tests.tpcc_noop": "TPC-C on pg-noop",
-  "steps.work": "Measurement",
-  "files.report": "stroppy report",
-  "sections.results": "Results",
-  "needs.tpmc": "the measurement has to finish"
-}

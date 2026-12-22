@@ -72,6 +72,19 @@ func TestStandsOfStdAreObservedAndLinked(t *testing.T) {
 		"stroppy/tpch-mpp@v0": {nil, {"release": "greenplum-6.27.1", "hosts": 3}},
 		"stroppy/tpcc-ydb@v0": {nil, {"erasure": "block-4-2"}},
 	}
+
+	for _, dir := range []string{"tpcc@v0", "tpcb@v0", "simple@v1", "execute-sql@v1"} {
+		for _, database := range []string{
+			"postgres-17", "postgres-18", "orioledb", "mysql", "mariadb", "cockroach", "picodata", "ydb", "pg-noop",
+		} {
+			if dir == "tpcc@v0" && database == "pg-noop" {
+				continue
+			}
+
+			variants["stroppy/"+dir] = append(variants["stroppy/"+dir], map[string]any{"database": database})
+		}
+	}
+
 	checked := 0
 
 	for _, dir := range dirs {

@@ -25,5 +25,17 @@
   "inputs.mode.throughput": "Несколько потоков",
   "inputs.mode.power-query-only": "Один поток, только запросы",
   "inputs.mode.throughput-query-only": "Несколько потоков, только запросы",
-  "measures.qphh": "Запросов TPC-H в час"
+  "measures.qphh": "Запросов TPC-H в час",
+  "inputs.branches": "Отделения",
+  "hints.branches": "По сто тысяч счетов, около 15 МБ каждое.",
+  "inputs.accounts": "Счета",
+  "inputs.rows": "Строки",
+  "inputs.sql": "SQL",
+  "hints.sql": "Строка `--= имя` начинает отдельный запрос.",
+  "inputs.mode.pass": "Каждый запрос один раз",
+  "rules.tpch_full_scale": "Полному режиму нужен стандартный масштаб: 1, 10, 30, 100, 300, 1000, 3000 или 10000.",
+  "measures.tps": "Транзакций в секунду",
+  "measures.qps": "Запросов в секунду",
+  "measures.pass_seconds": "Один проход запросов",
+  "measures.qphds": "Запросов TPC-DS в час"
 }

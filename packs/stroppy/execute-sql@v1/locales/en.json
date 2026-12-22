@@ -1,0 +1,17 @@
+{
+  "inputs.database": "Database",
+  "files.report": "stroppy report",
+  "sections.results": "Results",
+  "inputs.database.postgres-17": "PostgreSQL 17",
+  "inputs.database.postgres-18": "PostgreSQL 18",
+  "inputs.database.orioledb": "OrioleDB",
+  "inputs.database.mysql": "MySQL 8.4",
+  "inputs.database.mariadb": "MariaDB 11.4",
+  "inputs.database.cockroach": "CockroachDB",
+  "inputs.database.picodata": "Picodata",
+  "inputs.database.ydb": "YDB",
+  "inputs.database.pg-noop": "pg-noop",
+  "tests.execute_sql_server": "Your SQL on one server",
+  "needs.qps": "the measurement has to finish",
+  "steps.work": "Measurement"
+}

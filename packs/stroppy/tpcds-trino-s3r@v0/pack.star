@@ -1,9 +1,9 @@
 pack(
     name = "stroppy/tpcds-trino-s3r",
-    version = "0.2.1",
+    version = "0.2.2",
     abi = 1,
     description = "TPC-DS on Trino over Iceberg tables in Picodata S3R, every query checked by Apache Ranger.",
-    deps = {"stroppy/std@v1": "1.4.0"},
+    deps = {"stroppy/std@v1": "1.5.0"},
     exports = ["tpcds_trino_s3r.star"],
     locales = "locales",
 )

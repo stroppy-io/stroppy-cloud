@@ -33,13 +33,15 @@ def ydb(storage, compute, key = "ydb", version = "26.2", data = "data", erasure 
     limits = {"memlock": -1, "nofile": 1048576}
 
     def config(m, kind):
+        shift = together if kind == "COMPUTE" else 0
         nodes = store.on(storage).instances()
         drive = "\n".join(["  - path: %s/pdisk-%d.data\n    type: SSD" % (_state, n + 1) for n in range(drives)])
         hosts = "\n".join(["- host: %s\n  node_id: %d\n  host_config_id: 1\n  port: %d\n  location:\n    data_center: '%s'\n    rack: 'rack-%d'" % (
             p.ip, n + 1, _interconnect, p.machine.zone or "zone", n + 1) for n, p in enumerate(nodes)])
         domains = [{"vdisk_locations": [{"node_id": n + 1, "path": _state + "/pdisk-1.data", "pdisk_category": "SSD"}]} for n in range(len(nodes))]
         rings = [{"fail_domains": domains[dc::3]} for dc in range(3)] if erasure == "mirror-3-dc" else [{"fail_domains": domains}]
-        cpu, ram = int(m.hardware.cpu), int(m.hardware.ram_gb * 1024)
+        cpu, ram = int(m.hardware.cpu), int(m.hardware.ram_gb * 1024) // (1 + together)
+        reserve = 3072 if ram > 32768 else (2048 if ram > 8192 else ram // 4)
         count = (cpu - (2 if cpu > 8 else 1)) if kind == "STORAGE" or cpu >= 8 else cpu
         return "\n".join([
             "static_erasure: " + erasure, "host_configs:", "- host_config_id: 1", "  drive:", drive, "hosts:", hosts,
@@ -52,17 +54,17 @@ def ydb(storage, compute, key = "ydb", version = "26.2", data = "data", erasure 
             "channel_profile_config:", "  profile:", "  - profile_id: 0", "    channel:",
         ] + ["    - erasure_species: %s\n      pdisk_category: 1\n      storage_pool_kind: ssd" % erasure] * 3 + [
             "actor_system_config:", "  use_auto_config: true", "  node_type: " + kind, "  cpu_count: %d" % (count if count > 1 else 1),
-            "grpc_config:", "  port: %d" % PORT, "interconnect_config:", "  start_tcp: true", "monitoring_config:", "  monitoring_port: %d" % _monitor,
+            "grpc_config:", "  port: %d" % PORT, "interconnect_config:", "  start_tcp: true", "monitoring_config:", "  monitoring_port: %d" % (_monitor + shift),
             "table_service_config:", "  enable_query_service_spilling: true", "  spilling_service_config:", "    local_file_config:", "      enable: true",
             "      root: %s/spilling" % _state, "      max_total_size: 21474836480",
             "log_config:", "  default_level: 5", "  sys_log: false", "  format: full",
-            "memory_controller_config:", "  hard_limit_bytes: %d" % ((ram - (3072 if ram > 32768 else 2048)) << 20), "  soft_limit_percent: 75",
+            "memory_controller_config:", "  hard_limit_bytes: %d" % ((ram - reserve) << 20), "  soft_limit_percent: 75",
             "  target_utilization_percent: %d" % (50 if kind == "STORAGE" else 60), "  shared_cache_min_percent: %d" % (20 if kind == "STORAGE" else 25),
             "  shared_cache_max_percent: %d" % (50 if kind == "STORAGE" else 60), "",
         ])
 
-    def args(port):
-        return ["server", "--yaml-config", _conf, "--grpc-port", str(port), "--ic-port", str(_interconnect), "--mon-port", str(_monitor)]
+    def args(port, shift = 0):
+        return ["server", "--yaml-config", _conf, "--grpc-port", str(port), "--ic-port", str(_interconnect + shift), "--mon-port", str(_monitor + shift)]
 
     def store_cmd(m):
         ids = [p.ip for p in store.on(storage).instances()]
@@ -70,6 +72,9 @@ def ydb(storage, compute, key = "ydb", version = "26.2", data = "data", erasure 
         script = "".join(["[ -s {0} ] || truncate -s {1}G {0}\n".format("%s/pdisk-%d.data" % (_state, n + 1), size if size > 80 else 80) for n in range(drives)])
         return ["-ec", script + 'exec /ydbd "$@"', "--"] + args(_storage_port) + ["--node", str(ids.index(m.ip) + 1 if m.ip in ids else 1)]
 
+    # On one machine both kinds of node live side by side: the database's take
+    # the next ports and each keeps half of the memory.
+    together = 1 if storage.key == compute.key else 0
     store = service(
         key + "_storage", on = storage, image = image, entrypoint = ["/bin/sh"], ports = [_storage_port, _interconnect, _monitor], cmd = store_cmd,
         files = lambda m: {_conf: config(m, "STORAGE")}, mounts = {_state: data + "/ydb-storage"}, restart = "always", ulimits = limits,
@@ -82,16 +87,16 @@ def ydb(storage, compute, key = "ydb", version = "26.2", data = "data", erasure 
             "grpc://%s:%d" % (m.ip, _storage_port), _conf, database, groups)],
     )
     server = service(
-        key, on = compute, image = image, entrypoint = ["/bin/sh"], ports = [PORT, _interconnect, _monitor], after = [form],
-        cmd = lambda m: ["-ec", 'mkdir -p %s/spilling\nexec /ydbd "$@"' % _state, "--"] + args(PORT) + [
+        key, on = compute, image = image, entrypoint = ["/bin/sh"], ports = [PORT, _interconnect + together, _monitor + together], after = [form],
+        cmd = lambda m: ["-ec", 'mkdir -p %s/spilling\nexec /ydbd "$@"' % _state, "--"] + args(PORT, together) + [
             "--tenant", database, "--node-broker", "grpc://%s:%d" % (store.on(storage.first()).ip, _storage_port),
             "--data-center", m.zone or "zone", "--rack", m.name.replace("_", "-")],
         files = lambda m: {_conf: config(m, "COMPUTE")}, mounts = {_state: data + "/ydb"}, restart = "always", ulimits = limits,
         # Ready when it knows its database's endpoints.
-        ready = ["CMD-SHELL", 'test -n "$(/ydb -e grpc://127.0.0.1:%d -d %s discovery list)"' % (PORT, database)], scrape = ":%d/counters/prometheus" % _monitor,
+        ready = ["CMD-SHELL", 'test -n "$(/ydb -e grpc://127.0.0.1:%d -d %s discovery list)"' % (PORT, database)], scrape = ":%d/counters/prometheus" % (_monitor + together),
     )
     kept = product(store, _interconnect, protocol = "interconnect", cluster = struct(port = _interconnect, label = "blobs") if storage.count > 1 else None)
     asks = [struct(service = store, protocol = "grpc", port = _storage_port, label = "node broker", local = False),
             struct(service = store, protocol = "interconnect", port = _interconnect, label = "data", local = False)]
     return product(server, PORT, protocol = "grpc", items = kept.items + [form], talks = asks, on = compute, made = [form],
-                   cluster = struct(port = _interconnect, label = "distributed queries") if compute.count > 1 else None)
+                   cluster = struct(port = _interconnect + together, label = "distributed queries") if compute.count > 1 else None)

@@ -17,14 +17,15 @@ def gigabytes(warehouses):
 tpmc = measure("tpmc", unit = "tpmC", better = "higher", series = metric('sum(rate(stroppy_tx_commits_total{tx_name="new_order"}[1m])) * 60'))
 errors = measure("errors", unit = "short", better = "lower", series = metric("sum(stroppy_terminal_errors_total)"))
 
-def load_data(ctx, on, url, client, warehouses, step, workers = 16):
+def load_data(ctx, on, url, client, warehouses, step, workers = 16, procedures = False):
     """Schema, rows, indexes and the check of what was written. client: how
-    stroppy speaks to the database, the product's `client`."""
-    return stroppy(ctx, on, "tpcc/tx", target(client, url, workers) + ["--scale-factor", str(warehouses), "--no-steps", "workload", "--load-workers", str(workers)], step)
+    stroppy speaks to the database, the product's `client`. procedures: the
+    transactions live in the database."""
+    return stroppy(ctx, on, "tpcc/procs" if procedures else "tpcc/tx", target(client, url, workers) + ["--scale-factor", str(warehouses), "--no-steps", "workload", "--load-workers", str(workers)], step)
 
-def measure_rate(ctx, on, url, client, warehouses, vus, duration, step):
+def measure_rate(ctx, on, url, client, warehouses, vus, duration, step, procedures = False):
     """The transactions alone, on data that is there."""
-    return stroppy(ctx, on, "tpcc/tx", target(client, url, vus) + [
+    return stroppy(ctx, on, "tpcc/procs" if procedures else "tpcc/tx", target(client, url, vus) + [
         "--scale-factor", str(warehouses), "--steps", "workload", "--executor", "constant-vus", "--vus", str(vus), "--duration", str(duration)], step)
 
 def values(report):

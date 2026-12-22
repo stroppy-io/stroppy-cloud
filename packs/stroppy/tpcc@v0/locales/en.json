@@ -1,0 +1,19 @@
+{
+  "inputs.database": "Database",
+  "files.report": "stroppy report",
+  "sections.results": "Results",
+  "inputs.database.postgres-17": "PostgreSQL 17",
+  "inputs.database.postgres-18": "PostgreSQL 18",
+  "inputs.database.orioledb": "OrioleDB",
+  "inputs.database.mysql": "MySQL 8.4",
+  "inputs.database.mariadb": "MariaDB 11.4",
+  "inputs.database.cockroach": "CockroachDB",
+  "inputs.database.picodata": "Picodata",
+  "inputs.database.ydb": "YDB",
+  "tests.tpcc_server": "TPC-C on one server",
+  "steps.fill": "Load",
+  "steps.work": "Measurement",
+  "needs.tpmc": "the measurement has to finish",
+  "inputs.procedures": "Stored procedures",
+  "rules.no_procedures": "Picodata and YDB have no stored procedures."
+}

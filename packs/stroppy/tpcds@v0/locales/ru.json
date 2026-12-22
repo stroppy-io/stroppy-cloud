@@ -1,0 +1,17 @@
+{
+  "inputs.database": "База данных",
+  "files.report": "Отчёт stroppy",
+  "sections.results": "Результаты",
+  "inputs.database.postgres-17": "PostgreSQL 17",
+  "inputs.database.postgres-18": "PostgreSQL 18",
+  "inputs.database.orioledb": "OrioleDB",
+  "inputs.database.mysql": "MySQL 8.4",
+  "inputs.database.mariadb": "MariaDB 11.4",
+  "inputs.database.ydb": "YDB",
+  "tests.tpcds_server": "TPC-DS на одном сервере",
+  "steps.bench": "Загрузка и бенчмарк",
+  "needs.qphds": "вся последовательность",
+  "inputs.whole": "Вся последовательность",
+  "hints.whole": "Без неё каждый запрос выполняется один раз.",
+  "rules.only_a_pass": "На YDB stroppy умеет только один проход запросов."
+}

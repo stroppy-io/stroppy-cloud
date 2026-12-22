@@ -262,16 +262,20 @@ stroppy speaks to the database), `VERSION` or `VERSIONS`.
 | `postgres.star`, `orioledb.star`, `mysql.star` (MySQL and MariaDB), `cockroach.star`, `picodata.star`, `ydb.star` | databases |
 | `mpp.star` | the Greenplum family: a coordinator and segment hosts |
 | `pg_noop.star` | a server that answers and stores nothing: the ceiling of a load |
+| `servers.star` | any of these databases as one server, chosen by name |
 | `etcd.star`, `haproxy.star`, `proxysql.star` | what stands around them |
 | `s3.star`, `s3r.star`, `minio.star`, `garage.star`, `seaweedfs.star`, `ceph.star` | object storage |
 | `lakekeeper.star`, `ranger.star`, `trino.star` | the lakehouse |
-| `stroppy.star`, `tpcc.star`, `tpch.star`, `tpcds.star` | the load and what its report yields |
+| `stroppy.star`, `tpcc.star`, `tpch.star`, `tpcds.star`, `scripts.star` (TPC-B, banking, baseline, simple, own SQL) | the load and what its report yields |
 
 The test holds the rest: roles and their counts, `stand`, steps, `run`,
 measures, `score`, `system` and pages. The whole tests to start from:
 `pgbench`, `tpcc-patroni`, `tpcc-mysql`, `tpcc-mariadb`, `tpcc-cockroach`,
-`tpcc-picodata`, `tpcc-ydb`, `tpcc-orioledb`, `tpcc-noop`,
-`tpch-postgres`, `tpch-mpp`, `tpcds-trino-s3r`, `tpcds-trino-s3` (the storage is an input).
+`tpcc-picodata`, `tpcc-ydb`, `tpch-mpp`, `tpcds-trino-s3r`, `tpcds-trino-s3` (the storage is an input).
+One server of any database, chosen in the form, under one load each: `tpcc`,
+`tpcb`, `tpch`, `tpcds`, `banking@v1`, `baseline@v1`, `simple@v1`,
+`execute-sql@v1`. A database stroppy cannot run a load on is not in that
+test's list; the head of the file says why.
 `packs/std_test.go` holds every test over std v1 to this: each service
 answers metrics, itself or through its exporter (`pg_noop` alone has none),
 and stands on a link, and the test names what is under test.
@@ -281,7 +285,9 @@ and stands on a link, and the test names what is under test.
 readiness checks a machine would get, each machine a network namespace of
 its own, and every service asked for its metrics; an exporter must see its
 server, not only answer. A new product, or another
-way one of them is put together, adds its launch there.
+way one of them is put together, adds its launch there. The same target runs
+every load on every database it is offered on (`TestLoadsOfStdRun`): the
+test's own `run()` with the real stroppy on tiny data.
 
 What `system` answers is read by everyone who sees the run list: a version
 is a string or a number of at most 64 characters, and the function gets the

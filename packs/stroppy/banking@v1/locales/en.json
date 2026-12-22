@@ -1,0 +1,13 @@
+{
+  "inputs.database": "Database",
+  "files.report": "stroppy report",
+  "sections.results": "Results",
+  "inputs.database.postgres-17": "PostgreSQL 17",
+  "inputs.database.postgres-18": "PostgreSQL 18",
+  "inputs.database.mysql": "MySQL 8.4",
+  "inputs.database.mariadb": "MariaDB 11.4",
+  "inputs.database.picodata": "Picodata",
+  "tests.banking_server": "Banking on one server",
+  "needs.tps": "the measurement has to finish",
+  "steps.work": "Load, transfers and check"
+}
