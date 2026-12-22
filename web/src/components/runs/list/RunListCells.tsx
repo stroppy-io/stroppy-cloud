@@ -105,7 +105,8 @@ const getStyles = (theme: GrafanaTheme2) => {
       columnGap: theme.spacing(1),
       minWidth: 0,
     }),
-    headLabel: css({ alignSelf: 'center' }),
+    // The heading's label is level with its first line, however many follow.
+    headLabel: css({ '&&': { paddingBlock: theme.spacing((HEAD_LINE - 2.5) / 2) } }),
     // The run's name stays beside its status and wraps there when it is long;
     // its first line stands level with the headings of the other cells.
     runHead: css({ flexWrap: 'nowrap', alignItems: 'flex-start' }),
