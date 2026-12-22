@@ -5329,6 +5329,7 @@ type ScoredRunsOfTestLinesRow struct {
 	CreatedAt time.Time
 	Line      *string
 	Inputs    json.RawMessage
+	System    json.RawMessage
 	Measures  json.RawMessage
 }
 
@@ -5352,7 +5353,7 @@ func (q *Queries) ScoredRunsOfTestLines(ctx context.Context, arg ScoredRunsOfTes
 		args = append(args, arg.Lim)
 		positions[4] = len(args)
 	}
-	b.WriteString(fmt.Sprintf("-- The tenant's completed runs of test lines (owner/name@vN/key: the\n-- snapshot's address owner/name@X.Y.Z/key with its version cut to the major\n-- line, as packpages writes it), created before a moment, newest first: the\n-- runs the scores of a page of the run list are compared with. Only what the\n-- comparison reads: the launch's inputs and the recorded measures.\nSELECT id, created_at,\n       regexp_replace(snapshot->'pack'->>'test', '^([^@]+)@([0-9]+)\\.[^/]*/', '\\1@v\\2/')::text AS line,\n       coalesce(snapshot->'pack'->'visible_inputs', '{}'::jsonb)::jsonb AS inputs,\n       (summary->'package_measures')::jsonb AS measures\nFROM runs\nWHERE tenant_id = $%d AND deleted_at IS NULL AND status = 'completed'\n  AND regexp_replace(snapshot->'pack'->>'test', '^([^@]+)@([0-9]+)\\.[^/]*/', '\\1@v\\2/') = ANY($%d::text[])\n  AND summary ? 'package_measures'\n  AND created_at < $%d\nORDER BY created_at DESC\nLIMIT $%d;", positions[1], positions[2], positions[3], positions[4]))
+	b.WriteString(fmt.Sprintf("-- The tenant's completed runs of test lines (owner/name@vN/key: the\n-- snapshot's address owner/name@X.Y.Z/key with its version cut to the major\n-- line, as packpages writes it), created before a moment, newest first: the\n-- runs the scores of a page of the run list are compared with. Only what the\n-- comparison reads: the launch's inputs, what it had under test and the\n-- recorded measures.\nSELECT id, created_at,\n       regexp_replace(snapshot->'pack'->>'test', '^([^@]+)@([0-9]+)\\.[^/]*/', '\\1@v\\2/')::text AS line,\n       coalesce(snapshot->'pack'->'visible_inputs', '{}'::jsonb)::jsonb AS inputs,\n       coalesce(snapshot->'pack'->'topology'->'system', '[]'::jsonb)::jsonb AS system,\n       (summary->'package_measures')::jsonb AS measures\nFROM runs\nWHERE tenant_id = $%d AND deleted_at IS NULL AND status = 'completed'\n  AND regexp_replace(snapshot->'pack'->>'test', '^([^@]+)@([0-9]+)\\.[^/]*/', '\\1@v\\2/') = ANY($%d::text[])\n  AND summary ? 'package_measures'\n  AND created_at < $%d\nORDER BY created_at DESC\nLIMIT $%d;", positions[1], positions[2], positions[3], positions[4]))
 	rows, err := q.db.Query(ctx, b.String(), args...)
 	if err != nil {
 		return nil, err
@@ -5361,7 +5362,7 @@ func (q *Queries) ScoredRunsOfTestLines(ctx context.Context, arg ScoredRunsOfTes
 	var items []ScoredRunsOfTestLinesRow
 	for rows.Next() {
 		var i ScoredRunsOfTestLinesRow
-		if err := rows.Scan(&i.ID, &i.CreatedAt, &i.Line, &i.Inputs, &i.Measures); err != nil {
+		if err := rows.Scan(&i.ID, &i.CreatedAt, &i.Line, &i.Inputs, &i.System, &i.Measures); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

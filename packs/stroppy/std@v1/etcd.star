@@ -2,6 +2,7 @@
 load("@stand", "service")
 load("product.star", "product")
 
+VERSION = "3.5.33"
 PORT = 2379
 _peer = 2380
 _conf = "/etc/stroppy/etcd.yml"
@@ -19,7 +20,7 @@ def etcd(on, key = "etcd", data = None):
         ])
 
     server = service(
-        key, on = on, image = "quay.io/coreos/etcd:v3.5.33", ports = [PORT, _peer], restart = "always", logs = "json",
+        key, on = on, image = "quay.io/coreos/etcd:v" + VERSION, ports = [PORT, _peer], restart = "always", logs = "json",
         cmd = ["/usr/local/bin/etcd", "--config-file=" + _conf], files = lambda m: {_conf: config(m)},
         mounts = {"/var/lib/etcd": data + "/etcd"} if data else {}, scrape = ":%d/metrics" % PORT,
         ready = ["CMD", "/usr/local/bin/etcdctl", "--endpoints=http://127.0.0.1:%d" % PORT, "endpoint", "health"],

@@ -25,6 +25,8 @@ type Plan struct {
 	Links      []LinkPlan       `json:"links"`
 	ExpectedMS int64            `json:"expected_ms,omitempty"`
 	Refusals   []spec.Refusal   `json:"refusals,omitempty"`
+	// System is what the test has under test, the main part first.
+	System []decl.SystemPart `json:"system,omitempty"`
 }
 
 // RolePlan is a role's machines: how many, how many are created, and the
@@ -99,7 +101,13 @@ func Preview(thread *starlark.Thread, test *abi.Test, inputs starlark.Value, inp
 		return Plan{}, err
 	}
 
+	system, err := decl.SystemOf(thread, test, inputs)
+	if err != nil {
+		return Plan{}, err
+	}
+
 	plan := planOf(bound, machines, refusals, expected)
+	plan.System = system
 	plan.ManagedYDB = managed
 
 	return plan, nil

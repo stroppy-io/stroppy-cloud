@@ -167,7 +167,7 @@ components:
       type: object
       required: [input, label, value]
       properties:
-        input: { type: string }
+        input: { type: string, description: The input it shows; empty for a part of the system the test names itself. }
         label: { type: string }
         value: { type: string }
     PackRenderSetRequest:

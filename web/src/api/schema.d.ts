@@ -4258,6 +4258,7 @@ export interface components {
             failure_text?: string;
         };
         PackCardChip: {
+            /** @description The input it shows; empty for a part of the system the test names itself. */
             input: string;
             label: string;
             value: string;

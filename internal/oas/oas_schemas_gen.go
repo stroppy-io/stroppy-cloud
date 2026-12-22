@@ -16411,6 +16411,7 @@ func (s *PackCalib) SetMeasuredAt(val time.Time) {
 
 // Ref: #/components/schemas/PackCardChip
 type PackCardChip struct {
+	// The input it shows; empty for a part of the system the test names itself.
 	Input string `json:"input"`
 	Label string `json:"label"`
 	Value string `json:"value"`

@@ -4,7 +4,7 @@ load("@stand", "service")
 load("product.star", "product")
 load("s3.star", "PORT", "access", "bucket_jobs", "in_order")
 
-VERSION = "v21.2.0"
+VERSION = "21.2.0"
 _metrics = 9926
 _fsid = "5b0c2a7e-7d2e-4c55-9e0f-5374726f7079"
 _admin_key = "AgAxtyJrG7MRMCAAWud5eX9ZYsnE1FP3AiWEhHUQrMKCJMwM53LdramBmys="
@@ -132,7 +132,7 @@ def ceph(on, disks, buckets = [], key = "ceph", erasure = (2, 2), osd_memory_gb 
         }
 
     server = service(
-        key, on = on, image = "quay.io/ceph/ceph:" + VERSION, ports = [PORT, 3300, 6789], restart = "always", ulimits = {"nofile": 1048576},
+        key, on = on, image = "quay.io/ceph/ceph:v" + VERSION, ports = [PORT, 3300, 6789], restart = "always", ulimits = {"nofile": 1048576},
         entrypoint = ["/bin/bash"], cmd = ["/node.sh"], files = {"/node.sh": _node_sh}, env = env, mounts = {"/" + d: d + "/ceph" for d in disks},
         ready = ["bash", "-c", "test -f /tmp/ready && curl -fsS -o /dev/null http://127.0.0.1:%d/" % PORT], scrape = ":%d/metrics" % _metrics,
     )

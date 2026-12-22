@@ -305,10 +305,12 @@ FROM runs WHERE tenant_id = @tenant_id AND left(id::text, 8) = ANY(@shorts::text
 -- snapshot's address owner/name@X.Y.Z/key with its version cut to the major
 -- line, as packpages writes it), created before a moment, newest first: the
 -- runs the scores of a page of the run list are compared with. Only what the
--- comparison reads: the launch's inputs and the recorded measures.
+-- comparison reads: the launch's inputs, what it had under test and the
+-- recorded measures.
 SELECT id, created_at,
        regexp_replace(snapshot->'pack'->>'test', '^([^@]+)@([0-9]+)\.[^/]*/', '\1@v\2/')::text AS line,
        coalesce(snapshot->'pack'->'visible_inputs', '{}'::jsonb)::jsonb AS inputs,
+       coalesce(snapshot->'pack'->'topology'->'system', '[]'::jsonb)::jsonb AS system,
        (summary->'package_measures')::jsonb AS measures
 FROM runs
 WHERE tenant_id = @tenant_id AND deleted_at IS NULL AND status = 'completed'

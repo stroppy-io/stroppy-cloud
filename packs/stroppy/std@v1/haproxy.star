@@ -3,6 +3,7 @@
 load("@stand", "service")
 load("product.star", "product", "to")
 
+VERSION = "3.0"
 _conf = "/usr/local/etc/haproxy/haproxy.cfg"
 # Inactivity timers. A load or an analytic query is silent for hours, and a
 # proxy must not cut it: the longest HAProxy takes, just over 24 days.
@@ -34,7 +35,7 @@ def haproxy(on, target, port, key = "haproxy", check = None, metrics_port = 8405
         return {_conf: _text(port, metrics_port, target.port, check, peers)}
 
     server = service(
-        key, on = on, image = "haproxy:3.0", ports = [port], files = files, restart = "always", after = [target.service],
+        key, on = on, image = "haproxy:" + VERSION, ports = [port], files = files, restart = "always", after = [target.service],
         scrape = ":%d/metrics" % metrics_port,
         # Ready when an instance behind it passed its check, not when it listens.
         ready = ["CMD", "bash", "-ec", ("haproxy -c -f %s >/dev/null; exec 3<>/dev/tcp/127.0.0.1/%d; " +

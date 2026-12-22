@@ -423,7 +423,10 @@ type Test struct {
 	// System is the name of the system under test in the run list; "" when
 	// an input names it.
 	System string
-	Pos    Position
+	// SystemParts names what is under test part by part, name -> version: a
+	// dict, or a function of the inputs. Nil: the inputs name it.
+	SystemParts starlark.Value
+	Pos         Position
 }
 
 // Address is the test's address: owner/name@version/key.

@@ -47,7 +47,7 @@ func (a boundAddresses) InstanceIP(service string, sel *abi.Selector) (string, e
 
 // Every test built on std@v1 is observed and drawn whole: each service of
 // its stand answers metrics to the agent, itself or through its exporter,
-// and stands on a link, and the files
+// and stands on a link, the test names what is under test, and the files
 // each machine gets are written with the addresses of a bound stand.
 func TestStandsOfStdAreObservedAndLinked(t *testing.T) {
 	t.Parallel()
@@ -103,6 +103,10 @@ func TestStandsOfStdAreObservedAndLinked(t *testing.T) {
 					bound, err := bind.Bind(loaded.Thread, loaded.Test, loaded.Inputs,
 						bind.Profile{Provider: "yandex", Name: "default", Region: "ru-central1"}, nil, binding, len(report.Tests)+1000)
 					require.NoError(t, err)
+
+					system, err := decl.SystemOf(loaded.Thread, loaded.Test, loaded.Inputs)
+					require.NoError(t, err)
+					require.NotEmpty(t, system, "the test names nothing under test")
 
 					requireObserved(t, bound)
 					requireWritten(t, loaded.Thread, bound)

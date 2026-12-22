@@ -518,6 +518,10 @@ func (r *RunRepo) ScoredBefore(ctx context.Context, tenantID uuid.UUID, lines []
 			return nil, infraf("run: scored inputs: %v", err)
 		}
 
+		if err := json.Unmarshal(rows[i].System, &scored.System); err != nil {
+			return nil, infraf("run: scored system: %v", err)
+		}
+
 		if err := json.Unmarshal(rows[i].Measures, &scored.Measures); err != nil {
 			return nil, infraf("run: scored measures: %v", err)
 		}

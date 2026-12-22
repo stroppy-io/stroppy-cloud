@@ -4,8 +4,8 @@ load("@stand", "service")
 load("product.star", "product")
 load("s3.star", "PORT", "access", "bucket_jobs", "in_order")
 
-VERSION = "RELEASE.2025-10-15T17-29-55Z"
-_image = "registry.stroppy.io/stroppy-io/minio:" + VERSION + "@sha256:ff70d257555023ee3932c0f3dbba9de01a1830a9d93f95082dc4c7ff116c44a5"
+VERSION = "2025-10-15"
+_image = "registry.stroppy.io/stroppy-io/minio:RELEASE.2025-10-15T17-29-55Z@sha256:ff70d257555023ee3932c0f3dbba9de01a1830a9d93f95082dc4c7ff116c44a5"
 
 def minio(on, disks, buckets = [], key = "minio", parity = None):
     """on: a role. disks: the keys of its disks, each mounted at /<key>.

@@ -752,7 +752,7 @@ func testBuiltin(thread *starlark.Thread, args map[string]starlark.Value) (starl
 		return nil, err
 	}
 
-	test.System, _ = optStr(args["system"])
+	setSystem(test, args["system"])
 
 	if !builtins.IsNone(args["pages"]) {
 		pagesObj, _ := builtins.AsObject(args["pages"], abi.TPages)

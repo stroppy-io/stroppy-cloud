@@ -4,16 +4,16 @@ load("@stand", "disk", "role")
 load("@test", "file", "step", "test")
 load("@ui", "grid", "pages", "section", "stat")
 load("stroppy/std@v1/haproxy.star", "haproxy")
-load("stroppy/std@v1/lakekeeper.star", "catalog_url", "lakekeeper")
+load("stroppy/std@v1/lakekeeper.star", "catalog_url", "lakekeeper", LAKEKEEPER = "VERSION")
 load("stroppy/std@v1/postgres.star", "postgres")
 load("stroppy/std@v1/product.star", "assemble", "to")
-load("stroppy/std@v1/ranger.star", "ranger")
+load("stroppy/std@v1/ranger.star", "ranger", RANGER = "VERSION")
 load("stroppy/std@v1/s3.star", s3_access = "access")
-load("stroppy/std@v1/s3r.star", "s3r")
+load("stroppy/std@v1/s3r.star", "s3r", S3R = "VERSION")
 load("stroppy/std@v1/stroppy.star", "progress_of", stroppy_failures = "failures")
 load("stroppy/std@v1/tpcds.star", "load_iceberg", "loaded_bytes", "maintenance_seconds", "power_seconds", "sequence",
      "throughput_seconds", "write_seconds", tpcds_fields = "fields")
-load("stroppy/std@v1/trino.star", "trino", trino_url = "url")
+load("stroppy/std@v1/trino.star", "trino", TRINO = "VERSION", trino_url = "url")
 
 S3 = 9000
 DISKS = ["d1", "d2", "d3", "d4"]
@@ -58,7 +58,7 @@ tpcds_trino_s3r = test(
     inputs = [tpcds_fields.scale_factor, tpcds_fields.streams],
     stand = stand, run = run, steps = [fill, work],
     measures = [write_seconds, loaded_bytes, power_seconds, throughput_seconds, maintenance_seconds], score = power_seconds,
-    system = "Trino on Picodata S3R", files = [fill_report, work_report], failures = stroppy_failures,
+    system = {"Trino": TRINO, "Picodata S3R": S3R, "Lakekeeper": LAKEKEEPER, "Ranger": RANGER}, files = [fill_report, work_report], failures = stroppy_failures,
     pages = pages(results = section("results", grid(stat(power_seconds.value()), stat(throughput_seconds.value()),
                                                     stat(maintenance_seconds.value()), stat(write_seconds.value())))),
 )

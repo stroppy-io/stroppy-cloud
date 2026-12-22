@@ -5,6 +5,7 @@ load("postgres.star", "login")
 load("product.star", "product", "to")
 load("ranger_files.star", "install", "services")
 
+VERSION = "2.9.0"
 PORT = 6080
 _service = "stroppy_trino"
 _password = "rangerR0cks!"
@@ -12,7 +13,7 @@ _password = "rangerR0cks!"
 def ranger(on, db, key = "ranger"):
     """on: the machine `db` runs on (its image asks for the database there)."""
     server = service(
-        key, on = on, image = "apache/ranger:2.9.0", ports = [PORT], after = [db.service], restart = "always",
+        key, on = on, image = "apache/ranger:" + VERSION, ports = [PORT], after = [db.service], restart = "always",
         env = {"POSTGRES_PASSWORD": login.password, "RANGER_DB_USER": "rangeradmin", "RANGER_DB_PASSWORD": _password},
         files = {"/home/ranger/scripts/ranger-admin-install.properties": install, "/home/ranger/scripts/create-ranger-services.py": services},
         scrape = ":%d/service/metrics/prometheus" % PORT,

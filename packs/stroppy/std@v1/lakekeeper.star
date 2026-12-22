@@ -4,11 +4,12 @@ load("@stand", "job", "service")
 load("postgres.star", pg_url = "url")
 load("product.star", "product", "to")
 
+VERSION = "0.15.3"
 PORT = 8181
 # Containers share the machine's network, and 9000, its own metrics port, is
 # where storages listen.
 _metrics = 9184
-_image = "quay.io/lakekeeper/catalog:v0.15.3"
+_image = "quay.io/lakekeeper/catalog:v" + VERSION
 
 def lakekeeper(on, db, s3, access, bucket, prefix = "lakehouse", key = "catalog", database = "lakekeeper"):
     """on: one machine. db: a postgres holding `database`. s3: the storage as

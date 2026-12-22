@@ -3,7 +3,7 @@ load("@stand", "job", "service")
 load("product.star", "product")
 load("s3.star", "PORT", "access", "bucket_jobs", "in_order")
 
-VERSION = "v2.6.0"
+VERSION = "2.6.0"
 _conf, _rpc, _admin = "/etc/garage.toml", 3901, 3903
 _rpc_secret = "5374726f707079206761726167652072706320736563726574206f6e6c792121"
 _admin_token = "stroppy-stand-admin"
@@ -74,7 +74,7 @@ def garage(on, disks, buckets = [], key = "garage", copies = 3):
         fail("garage keeps %d copies on machines of their own, the role has %d" % (copies, on.count))
 
     server = service(
-        key, on = on, image = "dxflrs/garage:" + VERSION, ports = [PORT, _rpc, _admin], restart = "always", ulimits = {"nofile": 1048576},
+        key, on = on, image = "dxflrs/garage:v" + VERSION, ports = [PORT, _rpc, _admin], restart = "always", ulimits = {"nofile": 1048576},
         cmd = ["/garage", "-c", _conf, "server"], files = lambda m: {_conf: _config(m.ip, disks, int(m.disk(disks[0]).gb), copies)},
         mounts = dict([("/" + d, d + "/garage") for d in disks] + [("/meta", disks[0] + "/garage-meta")]), scrape = ":%d/metrics" % _admin,
     )

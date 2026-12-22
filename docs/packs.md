@@ -115,9 +115,12 @@ the comparison too); `overview` is empty; `sidebar` lists every input;
 
 **The run list.** The tenant's run list draws every package run the same
 way, from the declarations of the test and nothing else. It shows which
-configuration was tested, not every setting. `test(..., system =
-"PostgreSQL")` names the system under test, and an input says what it is
-with `facet`:
+configuration was tested, not every setting. The test names what is under
+test: `system = {"Trino": "484", "Ranger": "2.9.0"}`, the main part first, or
+a function of the inputs that answers such a dict. It is evaluated at the
+launch and kept in the run, and runs compare only with runs of the same
+parts and versions. A plain `system = "PostgreSQL"` goes over the value of
+the first `system` input instead. An input says what it is with `facet`:
 
 - `"system"`: a part that identifies the system (its version, the storage,
   the catalog). Always shown; the first one heads the line, under the name

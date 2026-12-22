@@ -399,7 +399,7 @@ export function SetupCell({ run, slug }: { run: Run; slug: string }) {
           <dd className={s.chips}>
             {card.system.map((chip, i) => (
               <Chip
-                key={chip.input}
+                key={chip.label}
                 chip={chip}
                 slug={slug}
                 runId={run.id}

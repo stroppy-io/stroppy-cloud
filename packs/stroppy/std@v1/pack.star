@@ -4,7 +4,7 @@
 # counts, no other product raised silently, no score.
 pack(
     name = "stroppy/std",
-    version = "1.1.0",
+    version = "1.2.0",
     abi = 1,
     description = "What a test is built of: products with their metrics, logs, traces and links, and loads. The test decides everything else.",
     exports = ["product.star", "machine.star", "postgres.star", "etcd.star", "haproxy.star", "s3.star", "s3r.star", "minio.star", "garage.star", "seaweedfs.star", "ceph.star", "lakekeeper.star",

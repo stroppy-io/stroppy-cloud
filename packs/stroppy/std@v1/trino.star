@@ -5,6 +5,7 @@ load("lakekeeper.star", "catalog_url")
 load("product.star", "product", "to")
 load("ranger.star", "trino_plugin")
 
+VERSION = "484"
 PORT = 8080
 _user = "stroppy"
 
@@ -46,7 +47,7 @@ def trino(on, catalog, s3, access, authz = None, key = "trino", heap_percent = 8
         return out
 
     server = service(
-        key, on = on, image = "trinodb/trino:484", ports = [PORT], files = files, restart = "always", ulimits = {"nofile": 1048576},
+        key, on = on, image = "trinodb/trino:" + VERSION, ports = [PORT], files = files, restart = "always", ulimits = {"nofile": 1048576},
         after = [catalog.ready] + ([authz.service] if authz != None else []), ready = ["/usr/lib/trino/bin/health-check"],
         # Trino answers its metrics to a named user only.
         scrape = "%s@:%d/metrics" % (_user, PORT),

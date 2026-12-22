@@ -50,7 +50,7 @@ def number(text, before):
 pgbench = test(
     "pgbench",
     inputs = [postgres_fields.version, scale, clients, length], stand = stand, run = run, steps = [fill, work],
-    measures = [tps, latency], score = tps, system = "PostgreSQL",
+    measures = [tps, latency], score = tps, system = lambda i: {"PostgreSQL": i.version},
     files = [output], failures = [pgbench_failed],
     pages = pages(results = section("results", grid(stat(tps.value()), stat(latency.value())))),
 )

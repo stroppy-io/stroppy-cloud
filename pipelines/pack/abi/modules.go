@@ -218,9 +218,10 @@ func Modules() []*Module {
 						opt("rules", List(Ref(TRule)), "[]", "Form-wide CEL rules over the inputs."),
 						opt("score", Ref(TMeasure), "None",
 							"The measure that is the test's score: its result heads the run list, its series is the trend."),
-						opt("system", typ.str, "None",
-							"The name of the system under test, like PostgreSQL: the run list shows it over the value "+
-								"of the first system input. None: that input names the system itself."),
+						opt("system", Union(typ.str, Dict(typ.str, typ.str), fnT([]*Type{typ.i}, Dict(typ.str, typ.str))), "None",
+							"What is under test, in the run list: {name: version} with the main part first, or a function of "+
+								"the inputs that answers one. A plain name goes over the value of the first system input. "+
+								"None: that input names the system itself."),
 					},
 					Result: Ref(TTest), Doc: "The only export the core reads; the key is unique in the package.",
 				},

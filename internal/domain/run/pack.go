@@ -546,7 +546,7 @@ func packRow(actor auth.Actor, tenantID uuid.UUID, input *packrun.Input, validat
 				VisibleInputs: visible,
 				Topology: &bind.Plan{
 					Roles: validation.Plan.Roles, Services: validation.Plan.Services,
-					Resources: validation.Plan.Resources, Links: validation.Plan.Links,
+					Resources: validation.Plan.Resources, Links: validation.Plan.Links, System: validation.Plan.System,
 				},
 				Stands:            input.Run.Binding.Stands,
 				RoleMachines:      input.Run.Binding.Machines,

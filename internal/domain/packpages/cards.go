@@ -17,6 +17,7 @@ import (
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/packrun"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/run"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/abi"
+	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/decl"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/version"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/spec"
 )
@@ -57,6 +58,7 @@ type ScoredRun struct {
 	CreatedAt time.Time
 	Line      string
 	Inputs    map[string]string
+	System    []decl.SystemPart
 	Measures  map[string]run.PackMeasureResult
 }
 
@@ -203,12 +205,37 @@ func (s *Service) ListCards(ctx context.Context, tenantID uuid.UUID, rows []run.
 		}
 
 		card := shown.card(row.Snapshot.Pack.VisibleInputs)
+		if parts := systemParts(row); len(parts) > 0 {
+			card.System = partChips(parts)
+		}
+
 		card.Previous, card.Trend = previous[row.ID], trends[row.ID]
 		card.Failure, card.FailureText = shown.failure(row)
 		cards[row.ID] = card
 	}
 
 	return cards
+}
+
+// systemParts is what the run had under test, as its test named it at the
+// launch.
+func systemParts(row *run.Run) []decl.SystemPart {
+	if row.Snapshot.Pack.Topology == nil {
+		return nil
+	}
+
+	return row.Snapshot.Pack.Topology.System
+}
+
+// partChips are the parts under test as chips: they are no inputs, the test
+// names them itself.
+func partChips(parts []decl.SystemPart) []CardChip {
+	chips := make([]CardChip, 0, len(parts))
+	for _, part := range parts {
+		chips = append(chips, CardChip{Label: part.Name, Value: part.Version})
+	}
+
+	return chips
 }
 
 // pinnedTest is the address of the run's test (owner/name@X.Y.Z/key); empty
@@ -513,22 +540,32 @@ func (s *Service) previousOf(ctx context.Context, tenantID uuid.UUID, rows []run
 	out := make(map[uuid.UUID]PreviousRun, len(wanted))
 
 	for _, one := range wanted {
-		keys := one.face.compared()
-
-		index := slices.IndexFunc(candidates, func(earlier ScoredRun) bool {
-			_, has := earlier.Measures[one.face.test.Score]
-
-			return has && earlier.Line == one.line && earlier.CreatedAt.Before(one.row.CreatedAt) &&
-				sameValues(one.row.Snapshot.Pack.VisibleInputs, earlier.Inputs, keys)
-		})
-		if index >= 0 {
-			out[one.row.ID] = PreviousRun{
-				RunID: candidates[index].ID, Value: candidates[index].Measures[one.face.test.Score].Value,
-			}
+		if found, ok := newestComparable(candidates, one.row, one.line, one.face); ok {
+			out[one.row.ID] = found
 		}
 	}
 
 	return out
+}
+
+// newestComparable is the newest candidate a run's score is compared with:
+// earlier, of the same line, with a score, and with the same under test at
+// the same scale.
+func newestComparable(candidates []ScoredRun, row *run.Run, line string, shown face) (PreviousRun, bool) {
+	keys, score := shown.compared(), shown.test.Score
+
+	index := slices.IndexFunc(candidates, func(earlier ScoredRun) bool {
+		_, has := earlier.Measures[score]
+
+		return has && earlier.Line == line && earlier.CreatedAt.Before(row.CreatedAt) &&
+			sameValues(row.Snapshot.Pack.VisibleInputs, earlier.Inputs, keys) &&
+			slices.Equal(systemParts(row), earlier.System)
+	})
+	if index < 0 {
+		return PreviousRun{}, false
+	}
+
+	return PreviousRun{RunID: candidates[index].ID, Value: candidates[index].Measures[score].Value}, true
 }
 
 func sameValues(a, b map[string]string, keys []string) bool {

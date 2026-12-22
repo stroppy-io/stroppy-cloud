@@ -13,6 +13,8 @@ import (
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/packages"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/run"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/abi"
+	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/bind"
+	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/decl"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/spec"
 )
 
@@ -215,6 +217,38 @@ func TestListCardsFindsThePreviousComparableRun(t *testing.T) {
 	cards := s.ListCards(t.Context(), r.TenantID, []run.Run{r}, "en")
 	require.Equal(t, PreviousRun{RunID: match.ID, Value: 3}, cards[r.ID].Previous)
 	require.Equal(t, [][]string{{smokeLine}}, asked, "one read for the page")
+}
+
+// What the test named at the launch is the system line; a run of another
+// version of it is no previous run.
+func TestListCardsShowsWhatTheTestNamed(t *testing.T) {
+	t.Parallel()
+
+	r, release := smoke(t, map[string]string{"engine": "pg"})
+	r.CreatedAt = time.Unix(1000, 0)
+	r.Summary.PackageMeasures = map[string]run.PackMeasureResult{"rate": {Value: 5}}
+	r.Snapshot.Pack.Topology = &bind.Plan{System: []decl.SystemPart{{Name: "Trino", Version: "484"}, {Name: "Ranger", Version: "2.9.0"}}}
+	release.Tests[0].Score = "rate"
+	release.Tests[0].Inputs = []abi.InputM{{Key: "engine", Facet: abi.FacetSystem}}
+
+	earlier := func(at int64, version string) ScoredRun {
+		return ScoredRun{
+			ID: uuid.New(), CreatedAt: time.Unix(at, 0), Line: smokeLine, Inputs: map[string]string{"engine": "pg"},
+			System:   []decl.SystemPart{{Name: "Trino", Version: version}, {Name: "Ranger", Version: "2.9.0"}},
+			Measures: map[string]run.PackMeasureResult{"rate": {Value: 3}},
+		}
+	}
+	match := earlier(500, "484")
+
+	var asked [][]string
+
+	s, err := New(fixtureRuns{r}, fixtureRegistry{Release: release}, NoBlobs{}, NoSources{},
+		fixtureHistory{asked: &asked, runs: []ScoredRun{earlier(900, "480"), match}}, time.Now)
+	require.NoError(t, err)
+
+	card := s.ListCards(t.Context(), r.TenantID, []run.Run{r}, "en")[r.ID]
+	require.Equal(t, []CardChip{{Label: "Trino", Value: "484"}, {Label: "Ranger", Value: "2.9.0"}}, card.System)
+	require.Equal(t, match.ID, card.Previous.RunID)
 }
 
 func TestListCardsWithoutAScoreAsksNoHistory(t *testing.T) {

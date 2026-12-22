@@ -9036,6 +9036,7 @@ components:
       properties:
         input:
           type: string
+          description: The input it shows; empty for a part of the system the test names itself.
         label:
           type: string
         value:

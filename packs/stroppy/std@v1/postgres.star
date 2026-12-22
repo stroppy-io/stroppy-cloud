@@ -6,6 +6,7 @@ load("@test", "input")
 load("postgres_names.star", "both", "only_17", "only_18")
 load("product.star", "product", "to")
 
+PATRONI = "4.1.5"
 PORT = 5432
 _rest = 8008
 _exporter_port = 9187
@@ -178,7 +179,7 @@ def patroni(on, etcd, key = "postgres", version = "17", settings = {}, clients =
                 _init: "set -eu\npsql \"$1\" -v ON_ERROR_STOP=1 -c 'CREATE EXTENSION IF NOT EXISTS pg_stat_statements'\n"}
 
     server = service(
-        key, on = on, image = "registry.stroppy.io/stroppy-io/patroni:pg%s-4.1.5@%s" % (version, _patroni_images[version]),
+        key, on = on, image = "registry.stroppy.io/stroppy-io/patroni:pg%s-%s@%s" % (version, PATRONI, _patroni_images[version]),
         ports = [PORT, _rest], scrape = ":%d/metrics" % _rest, restart = "always", shm_size_mb = 4096, ulimits = {"nofile": 1048576},
         env = {"PGDATA": _data + "/pgdata"}, mounts = {_data: data + "/" + key} if data else {}, files = files, cmd = [_patroni],
         after = [etcd.service],

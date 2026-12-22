@@ -4,9 +4,9 @@ load("@stand", "disk", "role")
 load("@test", "file", "input", "minutes", "step", "test")
 load("@ui", "chart", "grid", "pages", "section", "stat")
 load("stroppy/std@v1/etcd.star", "etcd")
-load("stroppy/std@v1/haproxy.star", "haproxy")
+load("stroppy/std@v1/haproxy.star", "haproxy", HAPROXY = "VERSION")
 load("stroppy/std@v1/machine.star", "database_host")
-load("stroppy/std@v1/postgres.star", "patroni", postgres_fields = "fields", postgres_url = "url")
+load("stroppy/std@v1/postgres.star", "PATRONI", "patroni", postgres_fields = "fields", postgres_url = "url")
 load("stroppy/std@v1/product.star", "assemble", "to")
 load("stroppy/std@v1/stroppy.star", "progress_of", stroppy_failures = "failures")
 load("stroppy/std@v1/tpcc.star", "errors", "gigabytes", "load_data", "measure_rate", "tpmc", "values", tpcc_fields = "fields")
@@ -47,7 +47,7 @@ tpcc_patroni = test(
     "tpcc_patroni",
     inputs = [postgres_fields.version, sync, tpcc_fields.warehouses, tpcc_fields.vus, tpcc_fields.duration],
     stand = stand, run = run, steps = [fill, settle, work],
-    measures = [tpmc, errors], score = tpmc, system = "PostgreSQL",
+    measures = [tpmc, errors], score = tpmc, system = lambda i: {"PostgreSQL": i.version, "Patroni": PATRONI, "HAProxy": HAPROXY},
     files = [report], failures = stroppy_failures,
     pages = pages(results = section("results", grid(stat(tpmc.value()), stat(errors.value())), chart(tpmc.series()))),
 )
