@@ -1,0 +1,8 @@
+{
+  "tests.tpcc_orioledb": "TPC-C на OrioleDB",
+  "steps.fill": "Загрузка",
+  "steps.work": "Замер",
+  "files.report": "Отчёт stroppy",
+  "sections.results": "Результаты",
+  "needs.tpmc": "замер должен дойти до конца"
+}

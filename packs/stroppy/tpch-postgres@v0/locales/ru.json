@@ -1,0 +1,7 @@
+{
+  "tests.tpch_postgres": "TPC-H на PostgreSQL",
+  "steps.bench": "Бенчмарк",
+  "files.report": "Отчёт stroppy",
+  "sections.results": "Результаты",
+  "needs.qphh": "полный режим на стандартном масштабе"
+}

@@ -259,25 +259,28 @@ stroppy speaks to the database), `VERSION` or `VERSIONS`.
 |---|---|
 | `product.star` | `product`, `to` (a connection), `assemble` (the stand's list) |
 | `machine.star` | `database_host`: the kernel of a database machine |
-| `postgres.star`, `mysql.star` (MySQL and MariaDB), `cockroach.star`, `picodata.star`, `ydb.star` | databases |
+| `postgres.star`, `orioledb.star`, `mysql.star` (MySQL and MariaDB), `cockroach.star`, `picodata.star`, `ydb.star` | databases |
+| `mpp.star` | the Greenplum family: a coordinator and segment hosts |
+| `pg_noop.star` | a server that answers and stores nothing: the ceiling of a load |
 | `etcd.star`, `haproxy.star`, `proxysql.star` | what stands around them |
 | `s3.star`, `s3r.star`, `minio.star`, `garage.star`, `seaweedfs.star`, `ceph.star` | object storage |
 | `lakekeeper.star`, `ranger.star`, `trino.star` | the lakehouse |
-| `stroppy.star`, `tpcc.star`, `tpcds.star` | the load and what its report yields |
+| `stroppy.star`, `tpcc.star`, `tpch.star`, `tpcds.star` | the load and what its report yields |
 
 The test holds the rest: roles and their counts, `stand`, steps, `run`,
 measures, `score`, `system` and pages. The whole tests to start from:
 `pgbench`, `tpcc-patroni`, `tpcc-mysql`, `tpcc-mariadb`, `tpcc-cockroach`,
-`tpcc-picodata`, `tpcc-ydb`,
-`tpcds-trino-s3r`, `tpcds-trino-s3` (the storage is an input).
+`tpcc-picodata`, `tpcc-ydb`, `tpcc-orioledb`, `tpcc-noop`,
+`tpch-postgres`, `tpch-mpp`, `tpcds-trino-s3r`, `tpcds-trino-s3` (the storage is an input).
 `packs/std_test.go` holds every test over std v1 to this: each service
-answers metrics, itself or through its exporter, and stands on a link, and
-the test names what is under test.
+answers metrics, itself or through its exporter (`pg_noop` alone has none),
+and stands on a link, and the test names what is under test.
 
 `make test-stands` brings the databases' stands up in the local Docker
 (`packs/stand_docker_test.go`): real servers with the files, commands and
 readiness checks a machine would get, each machine a network namespace of
-its own, and every service asked for its metrics. A new product, or another
+its own, and every service asked for its metrics; an exporter must see its
+server, not only answer. A new product, or another
 way one of them is put together, adds its launch there.
 
 What `system` answers is read by everyone who sees the run list: a version

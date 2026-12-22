@@ -4,7 +4,7 @@
   "hints.warehouses": "Около 0,1 ГБ данных каждый.",
   "inputs.vus": "Виртуальные пользователи",
   "inputs.duration": "Замер",
-  "inputs.scale_factor": "Масштаб TPC-DS",
+  "inputs.scale_factor": "Масштаб данных",
   "hints.scale_factor": "Около 1 ГБ данных на единицу.",
   "inputs.streams": "Потоки запросов",
   "rules.streams_even": "Последовательности нужно чётное число потоков, например 4.",
@@ -16,5 +16,14 @@
   "measures.throughput_seconds": "Фазы throughput",
   "measures.maintenance_seconds": "Фазы maintenance",
   "failures.stroppy_failed": "stroppy завершился с ошибкой",
-  "failures.no_report": "stroppy не оставил отчёта"
+  "failures.no_report": "stroppy не оставил отчёта",
+  "inputs.release": "База данных",
+  "inputs.mode": "Режим",
+  "hints.mode": "QphH даёт только полный прогон.",
+  "inputs.mode.full": "Полный",
+  "inputs.mode.power": "Один поток",
+  "inputs.mode.throughput": "Несколько потоков",
+  "inputs.mode.power-query-only": "Один поток, только запросы",
+  "inputs.mode.throughput-query-only": "Несколько потоков, только запросы",
+  "measures.qphh": "Запросов TPC-H в час"
 }

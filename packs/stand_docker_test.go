@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -32,6 +33,8 @@ const (
 	probeImage  = "curlimages/curl:8.23.0"
 	readyWithin = 4 * time.Minute
 )
+
+var serverIsDown = regexp.MustCompile(`(?m)^(pg|mysql)_up(\{[^}]*\})? 0$`)
 
 // The stands of the databases of std v1 on real servers: every container
 // starts with the command, the files and the environment its machine would
@@ -58,6 +61,12 @@ func TestStandsOfStdComeUp(t *testing.T) {
 		{"tpcc-mariadb", "tpcc_mariadb", map[string]any{"copies": "async", "proxy": true}},
 		{"tpcc-mariadb", "tpcc_mariadb", map[string]any{"copies": "semi_sync"}},
 		{"tpcc-mariadb", "tpcc_mariadb", map[string]any{"copies": "galera", "proxy": true}},
+		{"tpcc-orioledb", "tpcc_orioledb", nil},
+		{"tpcc-orioledb", "tpcc_orioledb", map[string]any{"version": "beta19-pg18"}},
+		{"tpcc-noop", "tpcc_noop", nil},
+		{"tpch-mpp", "tpch_mpp", nil},
+		{"tpch-mpp", "tpch_mpp", map[string]any{"release": "greenplum-6.27.1"}},
+		{"tpch-postgres", "tpch_postgres", map[string]any{"version": "18"}},
 	} {
 		t.Run(fmt.Sprintf("%s%v", tc.pkg, tc.inputs), func(t *testing.T) {
 			t.Parallel()
@@ -109,8 +118,10 @@ type container struct {
 	ulimits          map[string]int64
 	security         []string
 	after            []abi.Named
-	ready            starlark.Value
-	scrape           string
+	// sshDir is where the peers of an ssh group find their keys.
+	sshDir string
+	ready  starlark.Value
+	scrape string
 }
 
 func (s dockerStand) up(t *testing.T) {
@@ -188,7 +199,7 @@ func (s dockerStand) containers(t *testing.T) []container {
 		out = append(out, container{
 			kind: "service", key: service.Key, image: service.Image, on: service.On, entrypoint: service.Entrypoint, args: service.Args,
 			cmd: service.Cmd, env: service.Env, files: service.Files, mounts: service.Mounts, ulimits: service.Ulimits,
-			security: service.SecurityOpt, after: service.After, ready: service.Ready, scrape: url,
+			security: service.SecurityOpt, after: service.After, ready: service.Ready, scrape: url, sshDir: service.SSHDir,
 		})
 	}
 
@@ -238,13 +249,17 @@ func (s dockerStand) start(t *testing.T, one container, given map[string][]strin
 	t.Logf("%s ×%d in %s", one.key, len(machines), time.Since(began).Round(time.Second))
 }
 
+// answersMetrics asks as the agent does. An exporter answers without its
+// server too, and says so in its own `<name>_up`.
 func (s dockerStand) answersMetrics(t *testing.T, one container) {
 	t.Helper()
 
 	for _, machine := range s.machines(one) {
 		require.Eventually(t, func() bool {
-			return exec.CommandContext(t.Context(), "docker", "run", "--rm", "--network", "container:"+s.machine(machine), probeImage,
-				"-fsS", "-o", "/dev/null", "--max-time", "10", one.scrape).Run() == nil
+			body, err := exec.CommandContext(t.Context(), "docker", "run", "--rm", "--network", "container:"+s.machine(machine), probeImage,
+				"-fsS", "--max-time", "10", one.scrape).Output()
+
+			return err == nil && !serverIsDown.Match(body)
 		}, time.Minute, time.Second, "%s on %s does not answer its metrics at %s", one.key, machine.Name, one.scrape)
 	}
 }
@@ -279,6 +294,10 @@ func (s dockerStand) arguments(t *testing.T, one container, machine *bind.Machin
 		out = append(out, "-v", local+":"+path+":ro")
 	}
 
+	if one.sshDir != "" {
+		out = append(out, "-v", s.identity(t)+":"+one.sshDir+":ro")
+	}
+
 	// A path of the machine is a volume: a job that mounts the same path
 	// sees what the server wrote.
 	for path, source := range one.mounts {
@@ -306,6 +325,26 @@ func (s dockerStand) arguments(t *testing.T, one container, machine *bind.Machin
 	}
 
 	return slices.Concat(out, []string{one.image}, command)
+}
+
+// identity is the directory of the key the stand's peers share.
+func (s dockerStand) identity(t *testing.T) string {
+	t.Helper()
+
+	dir := filepath.Join(s.dir, "ssh")
+	key := filepath.Join(dir, "id_ed25519")
+
+	if _, err := os.Stat(key); err == nil {
+		return dir
+	}
+
+	require.NoError(t, os.MkdirAll(dir, 0o755))
+	require.NoError(t, exec.CommandContext(t.Context(), "ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", key).Run())
+	public, err := os.ReadFile(key + ".pub")
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "authorized_keys"), public, 0o600))
+
+	return dir
 }
 
 func waitReady(t *testing.T, name string, check []string) {

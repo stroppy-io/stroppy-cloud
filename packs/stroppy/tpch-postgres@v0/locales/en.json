@@ -1,0 +1,7 @@
+{
+  "tests.tpch_postgres": "TPC-H on PostgreSQL",
+  "steps.bench": "Benchmark",
+  "files.report": "stroppy report",
+  "sections.results": "Results",
+  "needs.qphh": "the full mode at a standard scale factor"
+}

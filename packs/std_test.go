@@ -69,6 +69,7 @@ func TestStandsOfStdAreObservedAndLinked(t *testing.T) {
 		"stroppy/tpcc-mariadb@v0": {
 			nil, {"copies": "async", "proxy": true}, {"copies": "semi_sync"}, {"copies": "galera", "proxy": true},
 		},
+		"stroppy/tpch-mpp@v0": {nil, {"release": "greenplum-6.27.1", "hosts": 3}},
 		"stroppy/tpcc-ydb@v0": {nil, {"erasure": "block-4-2"}},
 	}
 	checked := 0
@@ -163,7 +164,8 @@ func requireObserved(t *testing.T, bound *bind.Bound) {
 	}
 
 	for _, service := range bound.Stand.Services {
-		require.True(t, observed[service.Key], "nothing answers the metrics of service %s", service.Key)
+		// It has no metrics: it is alone on its machine, whose agent tells its load.
+		require.True(t, observed[service.Key] || service.Key == "pg_noop", "nothing answers the metrics of service %s", service.Key)
 		require.True(t, linked[service.Key], "service %s stands on no link", service.Key)
 	}
 }

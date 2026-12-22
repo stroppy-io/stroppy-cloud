@@ -68,7 +68,8 @@ def tuned(m, version, clients, disk = None):
         out.update({"max_wal_size": "%dMB" % wal, "min_wal_size": "%dMB" % (wal // 4)})
     return out
 
-def _settings(m, version, clients, disk, given):
+def settings_of(m, version, clients, disk, given):
+    """The whole configuration: what fits the machine, the test's own over it."""
     out = {"listen_addresses": "'*'", "port": PORT, "timezone": "'UTC'", "lc_messages": "'C'",
            "shared_preload_libraries": "'pg_stat_statements'", "track_io_timing": "on"}
     out.update(tuned(m, version, clients, disk))
@@ -87,7 +88,7 @@ def _pages(version, clients, disk, given):
     """How many 2 MB huge pages the server's shared memory takes, a tenth
     over; for database_host(huge_pages = ...)."""
     def of(m):
-        shared = str(_settings(m, version, clients, disk, given)["shared_buffers"])
+        shared = str(settings_of(m, version, clients, disk, given)["shared_buffers"])
         if shared.endswith("GB"):
             mb = int(shared[:-2]) * 1024
         elif shared.endswith("MB"):
@@ -99,45 +100,53 @@ def _pages(version, clients, disk, given):
     return of
 
 # -- Its metrics --
-def _exporter(key, on, server):
-    collectors = ["database_wraparound", "long_running_transactions", "postmaster", "process_idle", "stat_activity_autovacuum",
-                  "stat_checkpointer", "stat_statements", "stat_wal_receiver", "statio_user_indexes"]
+_collectors = ["--collector." + name for name in [
+    "database_wraparound", "long_running_transactions", "postmaster", "process_idle", "stat_activity_autovacuum", "stat_checkpointer",
+    "stat_statements", "stat_wal_receiver", "statio_user_indexes",
+]]
+
+def exporter_of(key, on, server, address, port = PORT, collectors = _collectors, extra = None):
+    """The exporter beside a server, which reads it at `address`. extra:
+    struct(cmd, files) a fork adds."""
     exporter = service(
         key + "_exporter", on = on, image = "quay.io/prometheuscommunity/postgres-exporter:v0.18.1", ports = [_exporter_port],
-        scrape = ":%d/metrics" % _exporter_port, restart = "always", after = [server], logs = "logfmt",
-        env = {"DATA_SOURCE_NAME": url("127.0.0.1")},
-        cmd = ["--web.listen-address=:%d" % _exporter_port] + ["--collector." + name for name in collectors],
+        scrape = ":%d/metrics" % _exporter_port, restart = "always", after = [server], logs = "logfmt", env = {"DATA_SOURCE_NAME": address},
+        cmd = ["--web.listen-address=:%d" % _exporter_port] + collectors + (extra.cmd if extra else []), files = extra.files if extra else {},
     )
     return product(exporter, _exporter_port, protocol = "http", talks = [
-        struct(service = server, protocol = "postgres", port = PORT, label = "metrics", local = True)]).items
+        struct(service = server, protocol = "postgres", port = port, label = "metrics", local = True)]).items
 
 def url(host, port = PORT, database = login.database):
     return "postgresql://%s:%s@%s:%d/%s?sslmode=disable" % (login.user, login.password, host, port, database)
 
 # -- One server --
-def postgres(on, key = "postgres", version = "17", settings = {}, clients = 100, data = None, databases = [], exporter_key = None):
-    """on: one machine. data: the disk its files lie on, a path of the
-    container without one. clients: the connections it makes room for.
-    settings: the test's own, over the ones that fit the machine.
-    databases: created beside the default one."""
-    _known(version, settings)
+def server_of(key, on, image, settings, init = "", locale = "C.UTF-8", data = None, exporter = None):
+    """A server of PostgreSQL's kind: what postgres(...) and its forks stand
+    on. settings: a function of the machine, name -> value. init: SQL run once
+    beside the default. exporter: struct(cmd, files) over the usual one."""
     server = service(
-        key, on = on, image = "postgres:" + version, ports = [PORT], restart = "always", shm_size_mb = 4096, ulimits = {"nofile": 1048576},
+        key, on = on, image = image, ports = [PORT], restart = "always", shm_size_mb = 4096, ulimits = {"nofile": 1048576},
         env = {"POSTGRES_USER": login.user, "POSTGRES_PASSWORD": login.password, "PGDATA": _data + "/pgdata",
-               "POSTGRES_INITDB_ARGS": "--data-checksums --locale=C.UTF-8"},
+               "POSTGRES_INITDB_ARGS": "--data-checksums --locale=" + locale},
         mounts = {_data: data + "/" + key} if data else {},
-        files = lambda m: {
-            _conf: _text(_settings(m, version, clients, data, settings)), _hba: _hba_text,
-            "/docker-entrypoint-initdb.d/00-stroppy.sql": "CREATE EXTENSION IF NOT EXISTS pg_stat_statements;\n" +
-                                                          "".join(["CREATE DATABASE %s;\n" % name for name in databases]),
-        },
+        files = lambda m: {_conf: _text(settings(m)), _hba: _hba_text,
+                           "/docker-entrypoint-initdb.d/00-stroppy.sql": "CREATE EXTENSION IF NOT EXISTS pg_stat_statements;\n" + init},
         cmd = ["postgres", "-c", "config_file=" + _conf, "-c", "hba_file=" + _hba],
         # Over TCP: the image's temporary server, which runs the init files,
         # answers on the socket only.
         ready = ["pg_isready", "-h", "127.0.0.1", "-U", login.user],
     )
-    return product(server, PORT, protocol = "postgres", items = _exporter(exporter_key or key, on, server), on = on,
-                   huge_pages = _pages(version, clients, data, settings))
+    return struct(service = server, exporter = exporter_of(key, on, server, url("127.0.0.1"), extra = exporter))
+
+def postgres(on, key = "postgres", version = "17", settings = {}, clients = 100, data = None, databases = []):
+    """on: one machine. data: the disk its files lie on, a path of the
+    container without one. clients: the connections it makes room for.
+    settings: the test's own, over the ones that fit the machine.
+    databases: created beside the default one."""
+    _known(version, settings)
+    made = server_of(key, on, "postgres:" + version, lambda m: settings_of(m, version, clients, data, settings), data = data,
+                     init = "".join(["CREATE DATABASE %s;\n" % name for name in databases]))
+    return product(made.service, PORT, protocol = "postgres", items = made.exporter, on = on, huge_pages = _pages(version, clients, data, settings))
 
 # -- A cluster under Patroni --
 def _patroni_text(m, version, dcs, sync, members, settings):
@@ -176,7 +185,7 @@ def patroni(on, etcd, key = "postgres", version = "17", settings = {}, clients =
         fail("a commit cannot wait for %d standbys of %d machines" % (sync, on.count))
 
     def files(m):
-        own = _settings(m, version, clients, data, settings)
+        own = settings_of(m, version, clients, data, settings)
         members = [p.machine.name for p in server.on(on).instances()]
         return {_conf: _text(own), _hba: _hba_text, _patroni: _patroni_text(m, version, etcd, sync, members, own),
                 _init: "set -eu\npsql \"$1\" -v ON_ERROR_STOP=1 -c 'CREATE EXTENSION IF NOT EXISTS pg_stat_statements'\n"}
@@ -189,7 +198,7 @@ def patroni(on, etcd, key = "postgres", version = "17", settings = {}, clients =
         ready = ["CMD-SHELL", "curl -fs http://127.0.0.1:%d/health >/dev/null && psql -h 127.0.0.1 -U %s -c 'SELECT 1'" % (_rest, login.user)],
     )
     return product(
-        server, PORT, protocol = "postgres", items = _exporter(key, on, server), on = on,
+        server, PORT, protocol = "postgres", items = exporter_of(key, on, server, url("127.0.0.1")), on = on,
         talks = [to(etcd, label = "who is the primary")], cluster = struct(port = PORT, label = "replication"),
         # Who is the primary changes: a proxy asks each node over HTTP.
         primary = struct(path = "/primary", port = _rest), replica = struct(path = "/replica", port = _rest),
