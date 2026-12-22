@@ -39,8 +39,12 @@ type RolePlan struct {
 }
 
 type LinkPlan struct {
-	From string `json:"from"`
-	To   string `json:"to"`
+	From     string `json:"from"`
+	To       string `json:"to"`
+	Protocol string `json:"protocol,omitempty"`
+	Port     int    `json:"port,omitempty"`
+	Label    string `json:"label,omitempty"`
+	Local    bool   `json:"local,omitempty"`
 }
 
 func ProfileOf(input *spec.PackRun) Profile {
@@ -129,7 +133,9 @@ func planOf(bound *Bound, created []spec.Machine, refusals []spec.Refusal, ms in
 	}
 
 	for _, link := range bound.Stand.Links {
-		plan.Links = append(plan.Links, LinkPlan{From: link.From.Key, To: link.To.Key})
+		plan.Links = append(plan.Links, LinkPlan{
+			From: link.From.Key, To: link.To.Key, Protocol: link.Protocol, Port: link.Port, Label: link.Label, Local: link.Local,
+		})
 	}
 
 	return plan

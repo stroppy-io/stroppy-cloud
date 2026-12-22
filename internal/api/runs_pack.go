@@ -228,7 +228,24 @@ func packTopologyOf(plan *bind.Plan) oas.PackRunTopology {
 	}
 
 	for _, link := range plan.Links {
-		topology.Links = append(topology.Links, oas.PackRunTopologyLinksItem{From: link.From, To: link.To})
+		item := oas.PackRunTopologyLinksItem{From: link.From, To: link.To}
+		if link.Protocol != "" {
+			item.Protocol.SetTo(link.Protocol)
+		}
+
+		if link.Port != 0 {
+			item.Port.SetTo(link.Port)
+		}
+
+		if link.Label != "" {
+			item.Label.SetTo(link.Label)
+		}
+
+		if link.Local {
+			item.Local.SetTo(true)
+		}
+
+		topology.Links = append(topology.Links, item)
 	}
 
 	return topology

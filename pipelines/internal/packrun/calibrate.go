@@ -143,13 +143,23 @@ func dataPath(machine *bind.Machine) string {
 
 // bandwidth measures the links of the stand between the roles' first
 // machines: iperf3's server on one end, its client on the other. A link
-// whose ends are one machine is not measured.
+// whose ends are one machine is not measured, and the links between the
+// same two machines are one measurement.
 func (r *run) bandwidth(ctx pipeline.Context) {
+	measured := map[[2]string]bool{}
+
 	for _, link := range r.bound.Stand.Links {
 		from, target := r.firstOf(link.From), r.firstOf(link.To)
-		if from == nil || target == nil || from.Name == target.Name {
+		if link.Local || from == nil || target == nil || from.Name == target.Name {
 			continue
 		}
+
+		pair := [2]string{from.Name, target.Name}
+		if measured[pair] {
+			continue
+		}
+
+		measured[pair] = true
 
 		gbps, err := r.probeBandwidth(ctx, from, target)
 		if err != nil {

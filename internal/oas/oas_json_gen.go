@@ -38645,11 +38645,39 @@ func (s *PackRunTopologyLinksItem) encodeFields(e *jx.Encoder) {
 		e.FieldStart("to")
 		e.Str(s.To)
 	}
+	{
+		if s.Protocol.Set {
+			e.FieldStart("protocol")
+			s.Protocol.Encode(e)
+		}
+	}
+	{
+		if s.Port.Set {
+			e.FieldStart("port")
+			s.Port.Encode(e)
+		}
+	}
+	{
+		if s.Label.Set {
+			e.FieldStart("label")
+			s.Label.Encode(e)
+		}
+	}
+	{
+		if s.Local.Set {
+			e.FieldStart("local")
+			s.Local.Encode(e)
+		}
+	}
 }
 
-var jsonFieldsNameOfPackRunTopologyLinksItem = [2]string{
+var jsonFieldsNameOfPackRunTopologyLinksItem = [6]string{
 	0: "from",
 	1: "to",
+	2: "protocol",
+	3: "port",
+	4: "label",
+	5: "local",
 }
 
 // Decode decodes PackRunTopologyLinksItem from json.
@@ -38684,6 +38712,46 @@ func (s *PackRunTopologyLinksItem) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"to\"")
+			}
+		case "protocol":
+			if err := func() error {
+				s.Protocol.Reset()
+				if err := s.Protocol.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"protocol\"")
+			}
+		case "port":
+			if err := func() error {
+				s.Port.Reset()
+				if err := s.Port.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"port\"")
+			}
+		case "label":
+			if err := func() error {
+				s.Label.Reset()
+				if err := s.Label.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"label\"")
+			}
+		case "local":
+			if err := func() error {
+				s.Local.Reset()
+				if err := s.Local.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"local\"")
 			}
 		default:
 			return d.Skip()

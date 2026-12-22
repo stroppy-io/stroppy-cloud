@@ -1,6 +1,7 @@
 package packrun
 
 import (
+	"cmp"
 	"fmt"
 	"maps"
 	"slices"
@@ -144,7 +145,7 @@ func (r *run) netPlan() map[string][]activities.NetTarget {
 
 	for _, link := range r.bound.Stand.Links {
 		for _, machine := range r.machinesOfNamed(link.From) {
-			for _, target := range r.targetsOf(link.To) {
+			for _, target := range r.targetsFrom(link, machine.Name) {
 				add(machine.Name, target)
 			}
 		}
@@ -167,6 +168,20 @@ func (r *run) netPlan() map[string][]activities.NetTarget {
 	}
 
 	return sources
+}
+
+// targetsFrom is what a machine dials for a link: every instance the link
+// reaches from it, on the port the link names.
+func (r *run) targetsFrom(link *abi.Link, from string) []activities.NetTarget {
+	targets := slices.DeleteFunc(r.targetsOf(link.To), func(target activities.NetTarget) bool {
+		return !linkReaches(link, from, target.Machine)
+	})
+
+	for i := range targets {
+		targets[i].Port = cmp.Or(link.Port, targets[i].Port)
+	}
+
+	return targets
 }
 
 // boundMachines are the run's machines, each once, by name.

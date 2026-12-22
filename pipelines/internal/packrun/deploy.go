@@ -581,7 +581,8 @@ func (r *run) startService(ctx pipeline.Context, svc *abi.Service, machine *bind
 		labels[mountsLabel] = strings.Join(slices.Sorted(maps.Values(svc.Mounts)), ",")
 	}
 
-	handle := dockerlib.Container(ctx, r.agentOfMachine(machine.Name), dockerSpec, pipeline.WithLabels(labels))
+	options := append(r.flowsOf(svc, machine), pipeline.WithLabels(labels))
+	handle := dockerlib.Container(ctx, r.agentOfMachine(machine.Name), dockerSpec, options...)
 
 	if _, err := handle.TryReady(ctx); err != nil {
 		return platform(

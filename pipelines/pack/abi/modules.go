@@ -567,7 +567,8 @@ func Modules() []*Module {
 						opt("ready", Union(typ.strL, typ.call), "None",
 							"Readiness argv (waited for in deploy) or a function of the machine."),
 						opt("logs", typ.str, "None", "Log format: json, logfmt, regex."),
-						opt("scrape", typ.str, "None", "Metrics endpoint: :9187/metrics, or a path on the first port (/metrics)."),
+						opt("scrape", typ.str, "None", "Metrics endpoint: :9187/metrics, or a path on the first port (/metrics); "+
+							"user@ before it asks as a named user."),
 						opt("after", List(Union(Ref(TService), Ref(TJob))), "[]", "Started after these."),
 						opt("mounts", Dict(typ.str, typ.str), "{}", "Bind mounts: container path -> host path."),
 						opt("restart", typ.str, "None", "Restart policy: always or on-failure; unset = never."),
@@ -639,8 +640,14 @@ func Modules() []*Module {
 					Params: []Param{
 						req("from", Union(Ref(TRole), Ref(TService), Ref(TJob), Ref(TSelector)), "Who connects."),
 						req("to", Union(Ref(TRole), Ref(TService), Ref(TRef)), "To whom."),
+						opt("protocol", typ.str, "\"tcp\"",
+							"How they talk: tcp, http, grpc, otlp, prometheus_pull, or a name of your own."),
+						opt("port", typ.int, "None", "The port dialed; None: the first the target declares."),
+						opt("label", typ.str, "None", "What the link carries, a word or two."),
+						opt("local", typ.bool, "False", "The target's instance on the same machine only (127.0.0.1)."),
 					},
-					Result: Ref(TLink), Doc: "`from` reaches `to`: checked by netcheck and shown in the topology.",
+					Result: Ref(TLink), Doc: "`from` reaches `to`: checked by netcheck and shown in the topology. " +
+						"A service linked to itself is a cluster: every instance reaches the others.",
 				},
 				{
 					Name: "tls", Module: ModStand,

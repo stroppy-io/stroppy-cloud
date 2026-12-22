@@ -1,6 +1,7 @@
 package decl
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"path"
@@ -58,6 +59,7 @@ var (
 	)
 	errMountTarget   = errors.New("a mount's container path is absolute and clean, not the root, no colons or commas")
 	errMountDisk     = errors.New("a mount starts with the key of one of the role's disks")
+	errLinkPort      = errors.New("want 1..65535")
 	errTLSMember     = errors.New("a TLS group and user are keys: lowercase letters, digits and underscores")
 	errSecurityOpt   = errors.New("only no-new-privileges or seccomp=unconfined")
 	errUlimitName    = errors.New("an ulimit is nofile, nproc or memlock")
@@ -635,18 +637,32 @@ func hostBuiltin(kind string) body {
 	}
 }
 
+// protocolTCP is how the ends of a link talk when it does not say.
+const protocolTCP = "tcp"
+
 func linkBuiltin(thread *starlark.Thread, args map[string]starlark.Value) (starlark.Value, error) {
 	from, err := namedOf(args["from"])
 	if err != nil {
 		return nil, fmt.Errorf("link: from: %w", err)
 	}
 
-	to, err := namedOf(args["to"])
+	target, err := namedOf(args["to"])
 	if err != nil {
 		return nil, fmt.Errorf("link: to: %w", err)
 	}
 
-	link := &abi.Link{From: from, To: to}
+	link := &abi.Link{
+		From: from, To: target, Protocol: cmp.Or(strv(args["protocol"]), protocolTCP), Label: strv(args["label"]),
+		Local: bool(args["local"].Truth()),
+	}
+
+	if port, set := optInt(args["port"]); set {
+		if port < 1 || port > abi.MaxPort {
+			return nil, fmt.Errorf("link: port %d: %w", port, errLinkPort)
+		}
+
+		link.Port = port
+	}
 
 	return obj(abi.TLink, "", args, link, thread), nil
 }

@@ -3723,8 +3723,17 @@ export interface components {
             services: string[];
             resources: string[];
             links: {
+                /** @description Key of a role */
                 from: string;
                 to: string;
+                /** @description How they talk: tcp, http, grpc, or a name of the package. */
+                protocol?: string;
+                /** @description The port dialed; missing when it is the first the target declares. */
+                port?: number;
+                /** @description What the link carries. */
+                label?: string;
+                /** @description The target's instance on the same machine only. */
+                local?: boolean;
             }[];
         };
         /** @enum {string} */

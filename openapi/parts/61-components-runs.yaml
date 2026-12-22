@@ -136,8 +136,12 @@ components:
             type: object
             required: [from, to]
             properties:
-              from: { type: string }
+              from: { type: string, description: Key of a role, a service or a job. }
               to: { type: string }
+              protocol: { type: string, description: 'How they talk: tcp, http, grpc, or a name of the package.' }
+              port: { type: integer, description: The port dialed; missing when it is the first the target declares. }
+              label: { type: string, description: What the link carries. }
+              local: { type: boolean, description: The target's instance on the same machine only. }
     RunStatus:
       type: string
       enum: [pending, running, cancelling, completed, failed, cancelled]

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -549,6 +550,9 @@ type Service struct {
 	Pos         Position
 }
 
+// scrapeUserRe is a user name a scrape may ask as.
+var scrapeUserRe = regexp.MustCompile(`^[a-z][a-z0-9_-]{0,31}$`)
+
 // ScrapeURL is where the service's metrics are read on its machine: the
 // port the scrape names before its path (":9187/metrics"), else the
 // service's first port. No scrape is no URL; a scrape that is neither
@@ -559,7 +563,24 @@ func (s *Service) ScrapeURL() (string, error) {
 		return "", err
 	}
 
-	return fmt.Sprintf("http://127.0.0.1:%d/%s", port, path), nil
+	user, _ := s.scrapeUser()
+	if user != "" {
+		user += "@"
+	}
+
+	return fmt.Sprintf("http://%s127.0.0.1:%d/%s", user, port, path), nil
+}
+
+// scrapeUser is the user a scrape asks as ("stroppy@:8080/metrics"), for a
+// server that answers its metrics to a named user only, and the rest of the
+// scrape. A user is a name, never a password: the scrape is no secret.
+func (s *Service) scrapeUser() (string, string) {
+	user, rest, named := strings.Cut(s.Scrape, "@")
+	if !named || !scrapeUserRe.MatchString(user) {
+		return "", s.Scrape
+	}
+
+	return user, rest
 }
 
 // ScrapePort is the port the service's metrics listen on (0 = no scrape):
@@ -572,7 +593,7 @@ func (s *Service) ScrapePort() (int, error) {
 
 // scrapeAt is the scrape's port and path.
 func (s *Service) scrapeAt() (int, string, error) {
-	scrape := s.Scrape
+	_, scrape := s.scrapeUser()
 	if scrape == "" {
 		return 0, "", nil
 	}
@@ -636,6 +657,14 @@ type Named struct {
 type Link struct {
 	From Named
 	To   Named
+	// Protocol is how the two talk, as Graphene's flows name it.
+	Protocol string
+	// Port is the port dialed; zero: the first the target declares.
+	Port int
+	// Label says what the link carries.
+	Label string
+	// Local is a link to the instance on the same machine only.
+	Local bool
 }
 
 // HostSetting is a reversible host change.

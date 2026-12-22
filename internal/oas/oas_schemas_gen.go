@@ -23048,8 +23048,17 @@ func (s *PackRunTopology) SetLinks(val []PackRunTopologyLinksItem) {
 }
 
 type PackRunTopologyLinksItem struct {
+	// Key of a role.
 	From string `json:"from"`
 	To   string `json:"to"`
+	// How they talk: tcp, http, grpc, or a name of the package.
+	Protocol OptString `json:"protocol"`
+	// The port dialed; missing when it is the first the target declares.
+	Port OptInt `json:"port"`
+	// What the link carries.
+	Label OptString `json:"label"`
+	// The target's instance on the same machine only.
+	Local OptBool `json:"local"`
 }
 
 // GetFrom returns the value of From.
@@ -23062,6 +23071,26 @@ func (s *PackRunTopologyLinksItem) GetTo() string {
 	return s.To
 }
 
+// GetProtocol returns the value of Protocol.
+func (s *PackRunTopologyLinksItem) GetProtocol() OptString {
+	return s.Protocol
+}
+
+// GetPort returns the value of Port.
+func (s *PackRunTopologyLinksItem) GetPort() OptInt {
+	return s.Port
+}
+
+// GetLabel returns the value of Label.
+func (s *PackRunTopologyLinksItem) GetLabel() OptString {
+	return s.Label
+}
+
+// GetLocal returns the value of Local.
+func (s *PackRunTopologyLinksItem) GetLocal() OptBool {
+	return s.Local
+}
+
 // SetFrom sets the value of From.
 func (s *PackRunTopologyLinksItem) SetFrom(val string) {
 	s.From = val
@@ -23070,6 +23099,26 @@ func (s *PackRunTopologyLinksItem) SetFrom(val string) {
 // SetTo sets the value of To.
 func (s *PackRunTopologyLinksItem) SetTo(val string) {
 	s.To = val
+}
+
+// SetProtocol sets the value of Protocol.
+func (s *PackRunTopologyLinksItem) SetProtocol(val OptString) {
+	s.Protocol = val
+}
+
+// SetPort sets the value of Port.
+func (s *PackRunTopologyLinksItem) SetPort(val OptInt) {
+	s.Port = val
+}
+
+// SetLabel sets the value of Label.
+func (s *PackRunTopologyLinksItem) SetLabel(val OptString) {
+	s.Label = val
+}
+
+// SetLocal sets the value of Local.
+func (s *PackRunTopologyLinksItem) SetLocal(val OptBool) {
+	s.Local = val
 }
 
 type PackRunTopologyRolesItem struct {

@@ -1777,6 +1777,18 @@ full report is 24 MB, 71 KB without them), and no measure needs either. So
 stroppy's own file from the machine, whole. A report still over the limit
 without them ends the run with `report_missing` and `error: too_large`.
 
+**Links.** `link(from, to, protocol = "tcp", port = None, label = None,
+local = False)` says who talks to whom: a role, a service or a job to a
+role or a service. The deploy dials every link and fails when one does not
+answer; the topology draws it. `port` is the one dialed, by default the
+first the target declares; `local = True` is the instance on the same
+machine only (what a config calls `127.0.0.1`); a service linked to itself
+is a cluster, every instance reaching the others. A link that starts at a
+service is a flow of its container in Graphene (`flowsOf`,
+`pipelines/internal/packrun/flows.go`), so the tree of a finished run still
+has it; a link from a role or a job lives in the run's plan. The bandwidth
+is measured once between the same two machines, however many links join them.
+
 **Telemetry.** Every container of the run gets `OTEL_RESOURCE_ATTRIBUTES`
 (`stroppy_run_id`, `stroppy_tenant`, `stroppy_machine`, `stroppy_step`): the
 labels of its series. A query of the run (a measure, an alert, a wait, the
@@ -1785,7 +1797,9 @@ step's progress) selects by the executor's own labels, `graphene.run` and
 exporter series too, which have no `stroppy_*` labels — and no container
 can set. A service with a `scrape` is read by the executor
 on its machine's loopback: the port the scrape names with its path
-(`:9187/metrics`), else its first port (`/metrics`). The executor ships
+(`:9187/metrics`), else its first port (`/metrics`). A server that answers its metrics
+to a named user only is asked as one: `stroppy@:8080/metrics` (a name, never
+a password). The executor ships
 the readings under its own credential. The
 workload's own telemetry goes the same way: the executor on every machine
 opens a local OTLP intake (loopback and the docker bridge, one plaintext

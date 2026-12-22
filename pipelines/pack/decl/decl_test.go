@@ -362,7 +362,18 @@ func TestRefs(t *testing.T) {
 	lg := exec(t, refsSrc+"\nl = link(db, primary.on(db.first()))")["l"]
 	st, err := StandOf(listOf(lg))
 	require.NoError(t, err)
-	require.Equal(t, abi.Link{From: abi.Named{Kind: "role", Key: "db"}, To: abi.Named{Kind: "ref", Key: "postgres"}}, *st.Links[0])
+	require.Equal(t, abi.Link{
+		From: abi.Named{Kind: "role", Key: "db"}, To: abi.Named{Kind: "ref", Key: "postgres"}, Protocol: "tcp",
+	}, *st.Links[0])
+
+	lg = exec(t, refsSrc+`
+l = link(db, primary, protocol = "http", port = 8008, label = "health", local = True)`)["l"]
+	st, err = StandOf(listOf(lg))
+	require.NoError(t, err)
+	require.Equal(t, abi.Link{
+		From: abi.Named{Kind: "role", Key: "db"}, To: abi.Named{Kind: "service", Key: "postgres"},
+		Protocol: "http", Port: 8008, Label: "health", Local: true,
+	}, *st.Links[0])
 }
 
 type fakeResolver struct{ ip string }
@@ -465,6 +476,7 @@ func TestErrors(t *testing.T) {
 		{"tabs shape", `tabs(column("k"))`, "want (str, widget)"},
 		{"minutes string", `minutes("5")`, "want number"},
 		{"link end", `link("a", "b")`, "want role | service"},
+		{"link port", `link(role("a"), role("b"), port = 70000)`, "want 1..65535"},
 		{"tls group", `tls("Bad-Group", "/certs")`, "a TLS group and user are keys"},
 		{"tls dir", `tls("g", "certs")`, "container path is absolute"},
 		{"tls user", `tls("g", "/certs", user = "Root")`, "a TLS group and user are keys"},

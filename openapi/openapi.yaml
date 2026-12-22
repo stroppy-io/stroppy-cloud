@@ -2,8 +2,8 @@
 openapi: 3.1.0
 info:
   title: Stroppy Cloud API
-  version: 0.15.0
-  x-pipeline-contract-version: 0.15.0
+  version: 0.16.0
+  x-pipeline-contract-version: 0.16.0
   summary: Database benchmarking as a service — product server over Graphene CI.
   description: "The Stroppy Cloud HTTP API. The server owns tenants, the benchmark\nlibrary (databases,\
     \ workloads, tests), runs and their results; provisioning,\nagents and observability are Graphene's;\
@@ -7814,8 +7814,22 @@ components:
             properties:
               from:
                 type: string
+                description: Key of a role
+                a service or a job.: null
               to:
                 type: string
+              protocol:
+                type: string
+                description: 'How they talk: tcp, http, grpc, or a name of the package.'
+              port:
+                type: integer
+                description: The port dialed; missing when it is the first the target declares.
+              label:
+                type: string
+                description: What the link carries.
+              local:
+                type: boolean
+                description: The target's instance on the same machine only.
     RunStatus:
       type: string
       enum:
