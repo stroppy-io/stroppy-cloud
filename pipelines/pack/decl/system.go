@@ -3,6 +3,7 @@ package decl
 import (
 	"errors"
 	"fmt"
+	"unicode/utf8"
 
 	"go.starlark.net/starlark"
 
@@ -13,7 +14,11 @@ import (
 var (
 	errSystemShape = errors.New("system: want {name: version}")
 	errSystemEmpty = errors.New("system: a part has no name")
+	errSystemLong  = errors.New("system: a part is too long for the run list")
 )
+
+// maxSystemRunes bounds a name and a version: they are words of a list.
+const maxSystemRunes = 64
 
 // SystemPart is one part of what a test has under test, as a launch has it.
 type SystemPart struct {
@@ -65,8 +70,28 @@ func SystemOf(thread *starlark.Thread, test *abi.Test, inputs starlark.Value) ([
 			return nil, errSystemEmpty
 		}
 
-		out = append(out, SystemPart{Name: name, Version: Text(item[1])})
+		version, err := systemVersion(item[1])
+		if err != nil {
+			return nil, err
+		}
+
+		if utf8.RuneCountInString(name) > maxSystemRunes || utf8.RuneCountInString(version) > maxSystemRunes {
+			return nil, fmt.Errorf("%w: %d characters at most", errSystemLong, maxSystemRunes)
+		}
+
+		out = append(out, SystemPart{Name: name, Version: version})
 	}
 
 	return out, nil
+}
+
+// systemVersion is a version as text: a word or a number, never a whole
+// structure of the inputs.
+func systemVersion(value starlark.Value) (string, error) {
+	switch value.(type) {
+	case starlark.String, starlark.Int, starlark.Float:
+		return Text(value), nil
+	default:
+		return "", fmt.Errorf("%w, got a version of %s", errSystemShape, value.Type())
+	}
 }

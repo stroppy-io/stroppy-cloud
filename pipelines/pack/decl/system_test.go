@@ -25,6 +25,8 @@ func TestSystemOf(t *testing.T) {
 		{"a function of the inputs", `lambda i: {"PostgreSQL": i.version, "Patroni": 3}`, "", []SystemPart{{"PostgreSQL", "17"}, {"Patroni", "3"}}},
 		{"no dict", `lambda i: ["Trino"]`, "want {name: version}", nil},
 		{"a name of a number", `{1: "x"}`, "want {name: version}", nil},
+		{"a version of a structure", `lambda i: {"PostgreSQL": i}`, "got a version of struct", nil},
+		{"a long version", `{"PostgreSQL": "x" * 65}`, "too long", nil},
 		{"an empty name", `{"": "x"}`, "has no name", nil},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

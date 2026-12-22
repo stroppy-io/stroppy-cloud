@@ -2,7 +2,7 @@
 # When to do either, and which number is the result, the test says.
 load("@source", "metric")
 load("@test", "input", "measure", "minutes")
-load("stroppy.star", "part", "stroppy")
+load("stroppy.star", "part", "stroppy", "target")
 
 fields = struct(
     warehouses = input.int("warehouses", min = 1, max = 100000, default = 10, facet = "scale"),
@@ -17,20 +17,15 @@ def gigabytes(warehouses):
 tpmc = measure("tpmc", unit = "tpmC", better = "higher", series = metric('sum(rate(stroppy_tx_commits_total{tx_name="new_order"}[1m])) * 60'))
 errors = measure("errors", unit = "short", better = "lower", series = metric("sum(stroppy_terminal_errors_total)"))
 
-def _target(url, driver, warehouses, connections):
-    out = ["-d", driver, "-D", "url=" + url, "--scale-factor", str(warehouses)]
-    if driver == "pg":
-        out += ["-D", "postgres.maxConns=%d" % connections, "-D", "postgres.minConns=%d" % connections]
-    return out
+def load_data(ctx, on, url, client, warehouses, step, workers = 16):
+    """Schema, rows, indexes and the check of what was written. client: how
+    stroppy speaks to the database, the product's `client`."""
+    return stroppy(ctx, on, "tpcc/tx", target(client, url, workers) + ["--scale-factor", str(warehouses), "--no-steps", "workload", "--load-workers", str(workers)], step)
 
-def load_data(ctx, on, url, warehouses, step, driver = "pg", workers = 16):
-    """Schema, rows, indexes and the check of what was written."""
-    return stroppy(ctx, on, "tpcc/tx", _target(url, driver, warehouses, workers) + ["--no-steps", "workload", "--load-workers", str(workers)], step)
-
-def measure_rate(ctx, on, url, warehouses, vus, duration, step, driver = "pg"):
+def measure_rate(ctx, on, url, client, warehouses, vus, duration, step):
     """The transactions alone, on data that is there."""
-    return stroppy(ctx, on, "tpcc/tx", _target(url, driver, warehouses, vus) + [
-        "--steps", "workload", "--executor", "constant-vus", "--vus", str(vus), "--duration", str(duration)], step)
+    return stroppy(ctx, on, "tpcc/tx", target(client, url, vus) + [
+        "--scale-factor", str(warehouses), "--steps", "workload", "--executor", "constant-vus", "--vus", str(vus), "--duration", str(duration)], step)
 
 def values(report):
     """What a measured run yields: ctx.record(values(report))."""

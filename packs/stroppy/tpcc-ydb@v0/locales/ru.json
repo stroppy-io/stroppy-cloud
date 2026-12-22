@@ -1,0 +1,12 @@
+{
+  "tests.tpcc_ydb": "TPC-C на YDB",
+  "inputs.erasure": "Отказоустойчивость",
+  "hints.erasure": "block-4-2 переживает потерю двух машин и занимает восемь узлов хранения.",
+  "options.erasure.none": "Нет",
+  "options.erasure.block-4-2": "block-4-2",
+  "steps.fill": "Загрузка",
+  "steps.work": "Замер",
+  "files.report": "Отчёт stroppy",
+  "sections.results": "Результаты",
+  "needs.tpmc": "замер должен дойти до конца"
+}

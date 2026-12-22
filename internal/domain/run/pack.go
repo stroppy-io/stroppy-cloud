@@ -414,6 +414,11 @@ func (s *Service) preparePack(ctx context.Context, actor auth.Actor, tenantID uu
 		return packrun.Input{}, PackValidation{}, packRefused(plan.Refusals)
 	}
 
+	plan.System, err = packrun.ScrubSystem(plan.System, manifestOf(&input), input.Run.Inputs)
+	if err != nil {
+		return packrun.Input{}, PackValidation{}, err
+	}
+
 	demand := packDemand(&input.Run, plan.Machines, plan.ManagedYDB)
 
 	quotas, err := s.quotaSnapshot(ctx, &input.Profile, &demand)

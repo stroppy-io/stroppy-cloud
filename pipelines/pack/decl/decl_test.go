@@ -641,3 +641,15 @@ cluster = service("cluster", on=db, image="db")`)
 		require.Equal(t, want, SelectMachines(machines, svc.On), name)
 	}
 }
+
+// A role declared without a count is one machine, and says so when read.
+func TestRoleCountDefault(t *testing.T) {
+	t.Parallel()
+
+	g := exec(t, `
+one = role("one").count
+three = role("three", count = 3).count
+`)
+	require.Equal(t, starlark.MakeInt(1), g["one"])
+	require.Equal(t, starlark.MakeInt(3), g["three"])
+}

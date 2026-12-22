@@ -13,12 +13,14 @@ _PROFILE = {
     "net.ipv4.tcp_keepalive_time": 300, "net.ipv4.tcp_keepalive_intvl": 30, "net.ipv4.tcp_keepalive_probes": 5,
 }
 
-def database_host(on, huge_pages = None, sysctl = {}):
+def database_host(on, huge_pages = None, sysctl = {}, thp = "never"):
     """huge_pages: a function of the machine, how many 2 MB pages its
-    server's shared memory takes (a product offers it)."""
+    server's shared memory takes (a product offers it). thp: transparent
+    huge pages, never or madvise."""
     def values(m):
         out = dict(_PROFILE, **sysctl)
         out["vm.nr_hugepages"] = huge_pages(m) if huge_pages else 0
         return out
 
-    return [host.sysctl(values, on = on), host.sysfs(_THP + "enabled", "never", on = on), host.sysfs(_THP + "defrag", "never", on = on)]
+    return [host.sysctl(values, on = on), host.sysfs(_THP + "enabled", thp, on = on),
+            host.sysfs(_THP + "defrag", "defer+madvise" if thp == "madvise" else thp, on = on)]

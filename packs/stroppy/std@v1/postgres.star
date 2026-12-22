@@ -22,6 +22,9 @@ _replication = struct(user = "replicator", password = "stroppy_replication")
 # it, and brings its words along. --
 fields = struct(version = input.choice("version", ["17", "18"], default = "17", facet = "system"))
 
+# How stroppy speaks to it.
+client = struct(driver = "pg", pool = "postgres", options = {})
+
 # Our Patroni 4.1.5 images by PostgreSQL major (deployments/README.md).
 _patroni_images = {
     "17": "sha256:38091476721967c498b6aed59e530a1ca0771f3206f909cb69ea87b76df6e9db",

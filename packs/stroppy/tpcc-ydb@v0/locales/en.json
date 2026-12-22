@@ -1,0 +1,12 @@
+{
+  "tests.tpcc_ydb": "TPC-C on YDB",
+  "inputs.erasure": "Fault tolerance",
+  "hints.erasure": "block-4-2 survives two lost machines and takes eight storage nodes.",
+  "options.erasure.none": "None",
+  "options.erasure.block-4-2": "block-4-2",
+  "steps.fill": "Load",
+  "steps.work": "Measurement",
+  "files.report": "stroppy report",
+  "sections.results": "Results",
+  "needs.tpmc": "the measurement has to finish"
+}

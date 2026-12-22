@@ -6,7 +6,7 @@ load("@ui", "chart", "grid", "pages", "section", "stat")
 load("stroppy/std@v1/etcd.star", "etcd")
 load("stroppy/std@v1/haproxy.star", "haproxy", HAPROXY = "VERSION")
 load("stroppy/std@v1/machine.star", "database_host")
-load("stroppy/std@v1/postgres.star", "PATRONI", "patroni", postgres_fields = "fields", postgres_url = "url")
+load("stroppy/std@v1/postgres.star", "PATRONI", "patroni", postgres_client = "client", postgres_fields = "fields", postgres_url = "url")
 load("stroppy/std@v1/product.star", "assemble", "to")
 load("stroppy/std@v1/stroppy.star", "progress_of", stroppy_failures = "failures")
 load("stroppy/std@v1/tpcc.star", "errors", "gigabytes", "load_data", "measure_rate", "tpmc", "values", tpcc_fields = "fields")
@@ -36,9 +36,9 @@ def run(ctx, i, st):
     runner = st.runner.first()
     url = postgres_url(st.haproxy.first().ip, WRITES)
 
-    load_data(ctx, runner, url, i.warehouses, fill)
+    load_data(ctx, runner, url, postgres_client, i.warehouses, fill)
     ctx.sleep(minutes(2), step = settle)          # the standbys catch up with the load
-    result = measure_rate(ctx, runner, url, i.warehouses, i.vus, i.duration, work)
+    result = measure_rate(ctx, runner, url, postgres_client, i.warehouses, i.vus, i.duration, work)
 
     ctx.save(report, m = runner, path = result.path)
     ctx.record(values(result))

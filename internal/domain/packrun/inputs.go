@@ -14,6 +14,7 @@ import (
 
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/errs"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/abi"
+	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/decl"
 )
 
 // VisibleInputs are a launch's inputs as they may be shown or compared:
@@ -100,12 +101,7 @@ func ScrubRefusal(err error, test *abi.TestManifest, given map[string]any) error
 		return serr
 	}
 
-	// The longest first: one secret inside another is covered whole.
-	slices.SortFunc(secrets, func(a, b string) int { return len(b) - len(a) })
-
-	for _, secret := range secrets {
-		message = strings.ReplaceAll(message, secret, "***")
-	}
+	message = withoutSecrets(message, secrets)
 
 	if cause := []rune(message); len(cause) > maxCauseRunes {
 		message = string(cause[:maxCauseRunes]) + "…"
@@ -115,6 +111,41 @@ func ScrubRefusal(err error, test *abi.TestManifest, given map[string]any) error
 	coded.Params["message"] = message
 
 	return coded
+}
+
+// ScrubSystem takes the launch's secret input values out of what the test
+// names under test: the package words it, and every reader of the run list
+// sees it.
+func ScrubSystem(parts []decl.SystemPart, test *abi.TestManifest, given map[string]any) ([]decl.SystemPart, error) {
+	if len(parts) == 0 {
+		return nil, nil
+	}
+
+	secrets, err := secretTexts(test, given)
+	if err != nil {
+		return nil, err
+	}
+
+	out := make([]decl.SystemPart, 0, len(parts))
+	for _, part := range parts {
+		out = append(out, decl.SystemPart{
+			Name:    withoutSecrets(part.Name, secrets),
+			Version: withoutSecrets(part.Version, secrets),
+		})
+	}
+
+	return out, nil
+}
+
+// withoutSecrets is the text with every secret covered, the longest first:
+// one secret inside another is covered whole.
+func withoutSecrets(text string, secrets []string) string {
+	ordered := slices.SortedFunc(slices.Values(secrets), func(a, b string) int { return len(b) - len(a) })
+	for _, secret := range ordered {
+		text = strings.ReplaceAll(text, secret, "***")
+	}
+
+	return text
 }
 
 // secretTexts are the strings of a launch's secret inputs — the values the

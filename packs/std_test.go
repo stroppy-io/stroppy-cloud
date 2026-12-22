@@ -57,9 +57,14 @@ func TestStandsOfStdAreObservedAndLinked(t *testing.T) {
 
 	// The launches of a test whose input changes what stands: its default
 	// first.
-	variants := map[string][]map[string]any{"stroppy/tpcds-trino-s3@v0": {
-		nil, {"storage": "ceph"}, {"storage": "garage"}, {"storage": "s3r"}, {"storage": "seaweedfs"},
-	}}
+	variants := map[string][]map[string]any{
+		"stroppy/tpcds-trino-s3@v0": {
+			nil, {"storage": "ceph"}, {"storage": "garage"}, {"storage": "s3r"}, {"storage": "seaweedfs"},
+		},
+		"stroppy/tpcc-cockroach@v0": {nil, {"nodes": "1"}},
+		"stroppy/tpcc-picodata@v0":  {nil, {"copies": 2, "version": "26.1"}},
+		"stroppy/tpcc-ydb@v0":       {nil, {"erasure": "block-4-2"}},
+	}
 	checked := 0
 
 	for _, dir := range dirs {

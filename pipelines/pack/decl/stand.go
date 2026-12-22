@@ -106,6 +106,7 @@ func roleBuiltin(thread *starlark.Thread, args map[string]starlark.Value) (starl
 	count := args["count"]
 	if builtins.IsNone(count) {
 		count = starlark.MakeInt(1)
+		args["count"] = count // role.count reads it back
 	}
 
 	role := &abi.Role{Key: key(args), Count: count, Pos: pos(thread)}

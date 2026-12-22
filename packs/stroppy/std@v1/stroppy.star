@@ -37,6 +37,19 @@ def stroppy(ctx, on, script, args, step, env = {}, name = None):
         ctx.fail(no_report)
     return struct(data = data, path = result.out + _report)
 
+# The driver's names for the size of its pool, by the family of the driver.
+_pool = {"postgres": ["postgres.maxConns", "postgres.minConns"], "sql": ["sql.maxOpenConns", "sql.maxIdleConns"]}
+
+def target(client, url, connections):
+    """The arguments that point stroppy at a database: the product's client,
+    its address and how many connections to hold."""
+    out = ["-d", client.driver, "-D", "url=" + url]
+    for name in _pool.get(client.pool, []):
+        out += ["-D", "%s=%d" % (name, connections)]
+    for name in sorted(client.options):
+        out += ["-D", "%s=%s" % (name, client.options[name])]
+    return out
+
 def part(report, kind):
     """What one benchmark wrote into the report; None without it."""
     for one in report.data.get("workload_reports", []):

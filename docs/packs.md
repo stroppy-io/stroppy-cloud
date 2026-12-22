@@ -242,6 +242,40 @@ a machine twice — two services, a service's metrics port (`scrape`), a
 service the brought machine keeps, or 9100 (`bind.ErrPortConflict`,
 `packs/ports_test.go` binds every test of every package at its defaults).
 
+## `stroppy/std@v1`: products a test puts together
+
+`packs/stroppy/std@v1` gives what to build on; how to build is the test's.
+A product is a function in a file of its own (`postgres.star`, `trino.star`,
+`minio.star`, …) that takes the roles it stands on and the products it
+talks to, and answers `product(...)`: its service, port and protocol, the
+exporter and setup jobs that come with it, and a link to every product it
+was given. A product never adds a field to the form, chooses how many
+machines there are, raises another product by itself or names the score. It
+offers `fields` (ready inputs the test may take), `url`, `client` (how
+stroppy speaks to the database), `VERSION` or `VERSIONS`.
+
+| File | What |
+|---|---|
+| `product.star` | `product`, `to` (a connection), `assemble` (the stand's list) |
+| `machine.star` | `database_host`: the kernel of a database machine |
+| `postgres.star`, `cockroach.star`, `picodata.star`, `ydb.star` | databases |
+| `etcd.star`, `haproxy.star` | what stands around them |
+| `s3.star`, `s3r.star`, `minio.star`, `garage.star`, `seaweedfs.star`, `ceph.star` | object storage |
+| `lakekeeper.star`, `ranger.star`, `trino.star` | the lakehouse |
+| `stroppy.star`, `tpcc.star`, `tpcds.star` | the load and what its report yields |
+
+The test holds the rest: roles and their counts, `stand`, steps, `run`,
+measures, `score`, `system` and pages. The whole tests to start from:
+`pgbench`, `tpcc-patroni`, `tpcc-cockroach`, `tpcc-picodata`, `tpcc-ydb`,
+`tpcds-trino-s3r`, `tpcds-trino-s3` (the storage is an input).
+`packs/std_test.go` holds every test over std v1 to this: each service
+answers metrics, itself or through its exporter, and stands on a link, and
+the test names what is under test.
+
+What `system` answers is read by everyone who sees the run list: a version
+is a string or a number of at most 64 characters, and the values of secret
+inputs are covered with `***`.
+
 ## Windows of a run
 
 `step(key, expected, progress)` declares a kind of window: its words
