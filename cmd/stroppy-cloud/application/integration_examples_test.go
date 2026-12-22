@@ -26,7 +26,7 @@ import (
 
 // packDependency names a package another one is published with, in the
 // `deps` of its manifest; a `load` of a file is not a dependency line.
-var packDependency = regexp.MustCompile(`"stroppy/([a-z0-9-]+)@v\d+"\s*:\s*"\d`)
+var packDependency = regexp.MustCompile(`"stroppy/([a-z0-9-]+@v\d+)"\s*:\s*"\d`)
 
 // publishStroppy publishes every shipped package of packs/stroppy through
 // the admin door, each after what it depends on; a package an earlier test
@@ -34,14 +34,15 @@ var packDependency = regexp.MustCompile(`"stroppy/([a-z0-9-]+)@v\d+"\s*:\s*"\d`)
 func publishStroppy(t *testing.T, e *e2e) {
 	t.Helper()
 
-	dirs, err := filepath.Glob(filepath.Join("..", "..", "..", "packs", "stroppy", "*@v0"))
+	dirs, err := filepath.Glob(filepath.Join("..", "..", "..", "packs", "stroppy", "*@v*"))
 	require.NoError(t, err)
 	require.NotEmpty(t, dirs)
 
 	files := map[string]map[string][]byte{}
 	deps := map[string][]string{}
 	for _, dir := range dirs {
-		name := strings.TrimSuffix(filepath.Base(dir), "@v0")
+		// A package goes by its major line: std has two.
+		name := filepath.Base(dir)
 		files[name] = treeFiles(t, dir)
 
 		for _, m := range packDependency.FindAllStringSubmatch(string(files[name]["pack.star"]), -1) {
@@ -79,7 +80,7 @@ func publishStroppy(t *testing.T, e *e2e) {
 
 	for _, name := range order {
 		published := e.req(http.MethodPost, "/api/v1/admin/packs:publish",
-			publishBody(t, "stroppy/"+name, files[name]), ci.Secret)
+			publishBody(t, "stroppy/"+packName(name), files[name]), ci.Secret)
 		if published.Status == http.StatusOK {
 			e.want(published, http.StatusOK, new(packRelease))
 
@@ -90,6 +91,13 @@ func publishStroppy(t *testing.T, e *e2e) {
 		// published the package, and a published version is immutable.
 		e.problem(published, http.StatusConflict, "conflict", "pack_already_published")
 	}
+}
+
+// packName is a package's name without its major line.
+func packName(line string) string {
+	name, _, _ := strings.Cut(line, "@")
+
+	return name
 }
 
 // idempotent posts an empty body with an Idempotency-Key.
