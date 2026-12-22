@@ -63,7 +63,13 @@ func TestStandsOfStdAreObservedAndLinked(t *testing.T) {
 		},
 		"stroppy/tpcc-cockroach@v0": {nil, {"nodes": "1"}},
 		"stroppy/tpcc-picodata@v0":  {nil, {"copies": 2, "version": "26.1"}},
-		"stroppy/tpcc-ydb@v0":       {nil, {"erasure": "block-4-2"}},
+		"stroppy/tpcc-mysql@v0": {
+			nil, {"copies": "async", "proxy": true}, {"copies": "semi_sync", "version": "8.0"}, {"copies": "group", "proxy": true},
+		},
+		"stroppy/tpcc-mariadb@v0": {
+			nil, {"copies": "async", "proxy": true}, {"copies": "semi_sync"}, {"copies": "galera", "proxy": true},
+		},
+		"stroppy/tpcc-ydb@v0": {nil, {"erasure": "block-4-2"}},
 	}
 	checked := 0
 
@@ -99,15 +105,7 @@ func TestStandsOfStdAreObservedAndLinked(t *testing.T) {
 
 			for _, test := range report.Tests {
 				for _, inputs := range launches {
-					loaded, err := evaluator.Load(t.Context(), resolved.Closure, pkg, test.Key, inputs)
-					require.NoError(t, err)
-
-					binding, err := bindtest.Every(loaded.Thread, loaded.Test, loaded.Inputs, "yandex", spec.Binding{}, bindtest.Reference())
-					require.NoError(t, err)
-
-					bound, err := bind.Bind(loaded.Thread, loaded.Test, loaded.Inputs,
-						bind.Profile{Provider: "yandex", Name: "default", Region: "ru-central1"}, nil, binding, len(report.Tests)+1000)
-					require.NoError(t, err)
+					loaded, bound := launched(t, evaluator, resolved.Closure, pkg, test.Key, inputs)
 
 					system, err := decl.SystemOf(loaded.Thread, loaded.Test, loaded.Inputs)
 					require.NoError(t, err)
@@ -122,6 +120,30 @@ func TestStandsOfStdAreObservedAndLinked(t *testing.T) {
 	}
 
 	require.Positive(t, checked)
+}
+
+// launched is a test of a package with the given inputs, its stand bound to
+// machines that have addresses and answering as on them.
+func launched(t *testing.T, evaluator *host.Host, closure host.Closure, pkg version.Module, test string,
+	inputs map[string]any,
+) (*host.Loaded, *bind.Bound) {
+	t.Helper()
+
+	loaded, err := evaluator.Load(t.Context(), closure, pkg, test, inputs)
+	require.NoError(t, err)
+
+	binding, err := bindtest.Every(loaded.Thread, loaded.Test, loaded.Inputs, "yandex", spec.Binding{}, bindtest.Reference())
+	require.NoError(t, err)
+
+	bound, err := bind.Bind(loaded.Thread, loaded.Test, loaded.Inputs,
+		bind.Profile{Provider: "yandex", Name: "default", Region: "ru-central1"}, nil, binding, 1000)
+	require.NoError(t, err)
+
+	for i, machine := range bound.All {
+		machine.Value.IP = fmt.Sprintf("10.77.0.%d", i+10)
+	}
+
+	return loaded, bound
 }
 
 func requireObserved(t *testing.T, bound *bind.Bound) {
@@ -150,10 +172,6 @@ func requireObserved(t *testing.T, bound *bind.Bound) {
 // environment — with the addresses of the bound stand.
 func requireWritten(t *testing.T, thread *starlark.Thread, bound *bind.Bound) {
 	t.Helper()
-
-	for i, machine := range bound.All {
-		machine.Value.IP = fmt.Sprintf("10.0.0.%d", i+1)
-	}
 
 	defer decl.WithResolver(thread, boundAddresses{bound})()
 

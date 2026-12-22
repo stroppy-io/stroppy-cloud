@@ -5,16 +5,24 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"go.starlark.net/starlark"
-	"go.starlark.net/starlarkstruct"
 	"go.starlark.net/syntax"
 
+	"github.com/gopherex/schemapb/go/schemapb"
+
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/abi"
+	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/builtins"
 )
 
 func TestSystemOf(t *testing.T) {
 	t.Parallel()
 
-	inputs := starlarkstruct.FromStringDict(starlarkstruct.Default, starlark.StringDict{"version": starlark.String("17")})
+	inputs := builtins.NewObject(abi.TInputs, "", starlark.StringDict{
+		"version": starlark.String("17"), "password": starlark.String("s3cr3t"),
+	}, nil, nil, abi.Position{})
+	declared := []*abi.Input{
+		{Key: "version", Field: &schemapb.Schema_Field{Name: "version"}},
+		{Key: "password", Field: &schemapb.Schema_Field{Name: "password", Secret: true}},
+	}
 
 	for _, tc := range []struct {
 		name, system, refuse string
@@ -25,7 +33,8 @@ func TestSystemOf(t *testing.T) {
 		{"a function of the inputs", `lambda i: {"PostgreSQL": i.version, "Patroni": 3}`, "", []SystemPart{{"PostgreSQL", "17"}, {"Patroni", "3"}}},
 		{"no dict", `lambda i: ["Trino"]`, "want {name: version}", nil},
 		{"a name of a number", `{1: "x"}`, "want {name: version}", nil},
-		{"a version of a structure", `lambda i: {"PostgreSQL": i}`, "got a version of struct", nil},
+		{"a secret is not there", `lambda i: {"PostgreSQL": i.password}`, "password", nil},
+		{"a version of a structure", `lambda i: {"PostgreSQL": i}`, "got a version of i", nil},
 		{"a long version", `{"PostgreSQL": "x" * 65}`, "too long", nil},
 		{"an empty name", `{"": "x"}`, "has no name", nil},
 	} {
@@ -40,7 +49,7 @@ func TestSystemOf(t *testing.T) {
 				value = nil
 			}
 
-			got, err := SystemOf(thread, &abi.Test{SystemParts: value}, inputs)
+			got, err := SystemOf(thread, &abi.Test{SystemParts: value, Inputs: declared}, inputs)
 			if tc.refuse != "" {
 				require.ErrorContains(t, err, tc.refuse)
 

@@ -1,0 +1,401 @@
+//go:build stand
+
+package packs_test
+
+import (
+	"bytes"
+	"context"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/require"
+	"go.starlark.net/starlark"
+
+	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/abi"
+	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/bind"
+	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/decl"
+	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/host"
+	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/provider"
+	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/resolve"
+	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/version"
+)
+
+const (
+	standLabel  = "stroppy.stand-test"
+	pauseImage  = "registry.k8s.io/pause:3.10"
+	probeImage  = "curlimages/curl:8.23.0"
+	readyWithin = 4 * time.Minute
+)
+
+// The stands of the databases of std v1 on real servers: every container
+// starts with the command, the files and the environment its machine would
+// get, becomes ready by its own check and answers its metrics. A machine is
+// a network namespace with an address, as on the stand its containers share
+// one. Every stand has a network of its own: `make test-stands`.
+func TestStandsOfStdComeUp(t *testing.T) {
+	t.Parallel()
+
+	for n, tc := range []struct {
+		pkg, test string
+		inputs    map[string]any
+	}{
+		{"tpcc-cockroach", "tpcc_cockroach", map[string]any{"nodes": "1"}},
+		{"tpcc-cockroach", "tpcc_cockroach", map[string]any{"nodes": "3"}},
+		{"tpcc-picodata", "tpcc_picodata", nil},
+		{"tpcc-picodata", "tpcc_picodata", map[string]any{"copies": 2, "version": "26.1"}},
+		{"tpcc-ydb", "tpcc_ydb", nil},
+		{"tpcc-mysql", "tpcc_mysql", nil},
+		{"tpcc-mysql", "tpcc_mysql", map[string]any{"copies": "async", "proxy": true}},
+		{"tpcc-mysql", "tpcc_mysql", map[string]any{"copies": "semi_sync", "version": "8.0"}},
+		{"tpcc-mysql", "tpcc_mysql", map[string]any{"copies": "group", "proxy": true}},
+		{"tpcc-mariadb", "tpcc_mariadb", nil},
+		{"tpcc-mariadb", "tpcc_mariadb", map[string]any{"copies": "async", "proxy": true}},
+		{"tpcc-mariadb", "tpcc_mariadb", map[string]any{"copies": "semi_sync"}},
+		{"tpcc-mariadb", "tpcc_mariadb", map[string]any{"copies": "galera", "proxy": true}},
+	} {
+		t.Run(fmt.Sprintf("%s%v", tc.pkg, tc.inputs), func(t *testing.T) {
+			t.Parallel()
+
+			pkg, err := version.ParseModule("stroppy/" + tc.pkg + "@v0")
+			require.NoError(t, err)
+			files, err := resolve.ReadDir(filepath.Join("stroppy", tc.pkg+"@v0"))
+			require.NoError(t, err)
+			resolved, err := resolve.Resolve(t.Context(), resolve.DirSource{Root: "."}, pkg, files, nil)
+			require.NoError(t, err)
+
+			evaluator := host.New(provider.Builtin(), host.DefaultLimits(), nil)
+			loaded, bound := launched(t, evaluator, resolved.Closure, pkg, tc.test, tc.inputs)
+			t.Cleanup(loaded.Stop)
+
+			// A share of this computer, not a machine of the cloud.
+			for i, machine := range bound.All {
+				machine.Value.CPU, machine.Value.RAMGB = 2, 4
+				machine.Value.IP = fmt.Sprintf("10.77.%d.%d", n, i+10)
+			}
+
+			t.Cleanup(decl.WithResolver(loaded.Thread, boundAddresses{bound}))
+
+			stand := dockerStand{
+				thread: loaded.Thread, bound: bound, dir: t.TempDir(),
+				name: fmt.Sprintf("stand%d", n), subnet: fmt.Sprintf("10.77.%d.0/24", n),
+			}
+			stand.up(t)
+		})
+	}
+}
+
+// dockerStand is a bound stand as containers of the local Docker.
+type dockerStand struct {
+	thread *starlark.Thread
+	bound  *bind.Bound
+	dir    string
+	// name is the stand's network and the start of its containers' names.
+	name, subnet string
+}
+
+// container is a service or a job, as both are started alike.
+type container struct {
+	kind, key, image string
+	on               *abi.Selector
+	entrypoint, args []string
+	cmd, env, files  starlark.Value
+	mounts           map[string]string
+	ulimits          map[string]int64
+	security         []string
+	after            []abi.Named
+	ready            starlark.Value
+	scrape           string
+}
+
+func (s dockerStand) up(t *testing.T) {
+	t.Helper()
+
+	// The first registered runs last: the containers are gone by then.
+	t.Cleanup(func() { s.dropVolumes() })
+	s.dropVolumes()
+	docker(t, "network", "create", "--label", standLabel+"="+s.name, "--subnet", s.subnet, s.name)
+	t.Cleanup(func() { quiet("network", "rm", s.name) })
+
+	for _, machine := range s.bound.All {
+		name := s.machine(machine)
+		t.Cleanup(func() { quiet("rm", "-fv", name) })
+		docker(t, "run", "-d", "--name", name, "--hostname", machine.Name, "--network", s.name, "--ip", machine.Value.IP, pauseImage)
+	}
+
+	// All at once: what evaluates a package has a minute.
+	waiting := s.containers(t)
+	given := map[string][]string{}
+
+	for _, one := range waiting {
+		for _, machine := range s.machines(one) {
+			given[machine.Name+"/"+one.key] = s.arguments(t, one, machine)
+		}
+	}
+
+	done := map[string]bool{}
+
+	for len(waiting) > 0 {
+		next := slices.IndexFunc(waiting, func(one container) bool {
+			return !slices.ContainsFunc(one.after, func(before abi.Named) bool { return !done[before.Key] })
+		})
+		require.GreaterOrEqual(t, next, 0, "the order has a circle")
+
+		one := waiting[next]
+		waiting = slices.Delete(waiting, next, next+1)
+
+		s.start(t, one, given)
+
+		done[one.key] = true
+	}
+
+	// Some servers answer only once their cluster is formed.
+	for _, one := range s.containers(t) {
+		if one.scrape != "" {
+			s.answersMetrics(t, one)
+		}
+	}
+}
+
+// machine is the container that holds a machine's network.
+func (s dockerStand) machine(machine *bind.Machine) string { return s.name + "-" + machine.Name }
+
+func (s dockerStand) machines(one container) []*bind.Machine {
+	return decl.Select(s.bound.Roles[one.on.Role.Key], one.on)
+}
+
+func (s dockerStand) dropVolumes() {
+	names, _ := exec.Command("docker", "volume", "ls", "-q", "--filter", "label="+standLabel+"="+s.name).Output()
+	if found := strings.Fields(string(names)); len(found) > 0 {
+		quiet(append([]string{"volume", "rm"}, found...)...)
+	}
+}
+
+func (s dockerStand) containers(t *testing.T) []container {
+	t.Helper()
+
+	var out []container
+
+	for _, service := range s.bound.Stand.Services {
+		url, err := service.ScrapeURL()
+		require.NoError(t, err)
+
+		out = append(out, container{
+			kind: "service", key: service.Key, image: service.Image, on: service.On, entrypoint: service.Entrypoint, args: service.Args,
+			cmd: service.Cmd, env: service.Env, files: service.Files, mounts: service.Mounts, ulimits: service.Ulimits,
+			security: service.SecurityOpt, after: service.After, ready: service.Ready, scrape: url,
+		})
+	}
+
+	for _, job := range s.bound.Stand.Jobs {
+		out = append(out, container{
+			kind: "job", key: job.Key, image: job.Image, on: job.On, entrypoint: job.Entrypoint, args: job.Args,
+			cmd: job.Cmd, env: job.Env, files: job.Files, mounts: job.Mounts, ulimits: job.Ulimits,
+			security: job.SecurityOpt, after: job.After,
+		})
+	}
+
+	return out
+}
+
+// start runs a container on each of its machines at once, then waits for
+// each: a member of a cluster is ready when the others are there.
+func (s dockerStand) start(t *testing.T, one container, given map[string][]string) {
+	t.Helper()
+
+	machines := s.machines(one)
+	began := time.Now()
+
+	for _, machine := range machines {
+		name := s.machine(machine) + "-" + one.key
+		t.Cleanup(func() {
+			if t.Failed() {
+				logs, _ := exec.Command("docker", "logs", "--tail", "40", name).CombinedOutput()
+				t.Logf("%s:\n%s", name, logs)
+			}
+
+			quiet("rm", "-fv", name)
+		})
+		docker(t, append([]string{"run", "-d", "--name", name}, given[machine.Name+"/"+one.key]...)...)
+	}
+
+	for _, machine := range machines {
+		name := s.machine(machine) + "-" + one.key
+		if one.kind == "job" {
+			require.Equal(t, "0", docker(t, "wait", name), "job %s failed", name)
+
+			continue
+		}
+
+		waitReady(t, name, words(t, one.ready))
+	}
+
+	t.Logf("%s ×%d in %s", one.key, len(machines), time.Since(began).Round(time.Second))
+}
+
+func (s dockerStand) answersMetrics(t *testing.T, one container) {
+	t.Helper()
+
+	for _, machine := range s.machines(one) {
+		require.Eventually(t, func() bool {
+			return exec.CommandContext(t.Context(), "docker", "run", "--rm", "--network", "container:"+s.machine(machine), probeImage,
+				"-fsS", "-o", "/dev/null", "--max-time", "10", one.scrape).Run() == nil
+		}, time.Minute, time.Second, "%s on %s does not answer its metrics at %s", one.key, machine.Name, one.scrape)
+	}
+}
+
+// arguments are what follows `docker run -d --name x`.
+func (s dockerStand) arguments(t *testing.T, one container, machine *bind.Machine) []string {
+	t.Helper()
+
+	value := decl.MachineValue(machine.Value, machine.Role, machine.Role.Disks)
+	written := func(given starlark.Value) starlark.Value {
+		function, isFunction := given.(starlark.Callable)
+		if !isFunction {
+			return given
+		}
+
+		answer, err := starlark.Call(s.thread, function, starlark.Tuple{value}, nil)
+		require.NoError(t, err, "%s on %s", one.key, machine.Name)
+
+		return answer
+	}
+
+	out := []string{"--network", "container:" + s.machine(machine)}
+
+	for name, text := range texts(t, written(one.env)) {
+		out = append(out, "-e", name+"="+text)
+	}
+
+	for path, text := range texts(t, written(one.files)) {
+		local := filepath.Join(s.dir, machine.Name, one.key, path)
+		require.NoError(t, os.MkdirAll(filepath.Dir(local), 0o755))
+		require.NoError(t, os.WriteFile(local, []byte(text), 0o644))
+		out = append(out, "-v", local+":"+path+":ro")
+	}
+
+	// A path of the machine is a volume: a job that mounts the same path
+	// sees what the server wrote.
+	for path, source := range one.mounts {
+		volume := s.machine(machine) + "-" + strings.ReplaceAll(strings.Trim(source, "/"), "/", "-")
+		quiet("volume", "create", "--label", standLabel+"="+s.name, volume)
+		out = append(out, "-v", volume+":"+path)
+	}
+
+	for name, limit := range one.ulimits {
+		if name == "nofile" {
+			limit = min(limit, 524288)
+		}
+
+		out = append(out, "--ulimit", fmt.Sprintf("%s=%d:%d", name, limit, limit))
+	}
+
+	for _, option := range one.security {
+		out = append(out, "--security-opt", option)
+	}
+
+	command := slices.Concat(words(t, written(one.cmd)), one.args)
+	if len(one.entrypoint) > 0 {
+		out = append(out, "--entrypoint", one.entrypoint[0])
+		command = slices.Concat(one.entrypoint[1:], command)
+	}
+
+	return slices.Concat(out, []string{one.image}, command)
+}
+
+func waitReady(t *testing.T, name string, check []string) {
+	t.Helper()
+
+	if len(check) == 0 {
+		return
+	}
+
+	switch check[0] {
+	case "CMD":
+		check = check[1:]
+	case "CMD-SHELL":
+		check = []string{"sh", "-c", strings.Join(check[1:], " ")}
+	}
+
+	ctx, cancel := context.WithTimeout(t.Context(), readyWithin)
+	defer cancel()
+
+	var last []byte
+
+	for {
+		out, err := exec.CommandContext(ctx, "docker", append([]string{"exec", name}, check...)...).CombinedOutput()
+		if err == nil {
+			return
+		}
+
+		if len(out) > 0 {
+			last = out
+		}
+
+		running, _ := exec.CommandContext(ctx, "docker", "inspect", "-f", "{{.State.Running}}", name).Output()
+		require.NotEqual(t, "false", strings.TrimSpace(string(running)), "%s has exited", name)
+
+		select {
+		case <-ctx.Done():
+			require.FailNow(t, name+" is not ready", "%s", last)
+		case <-time.After(time.Second):
+		}
+	}
+}
+
+func words(t *testing.T, value starlark.Value) []string {
+	t.Helper()
+
+	var out []string
+
+	switch list := value.(type) {
+	case nil, starlark.NoneType:
+	case *starlark.List:
+		for i := range list.Len() {
+			out = append(out, decl.Text(list.Index(i)))
+		}
+	default:
+		require.FailNow(t, "want a list", "%s", value.Type())
+	}
+
+	return out
+}
+
+func texts(t *testing.T, value starlark.Value) map[string]string {
+	t.Helper()
+
+	out := map[string]string{}
+
+	switch dict := value.(type) {
+	case nil, starlark.NoneType:
+	case *starlark.Dict:
+		for _, item := range dict.Items() {
+			out[decl.Text(item[0])] = decl.Text(item[1])
+		}
+	default:
+		require.FailNow(t, "want a dict", "%s", value.Type())
+	}
+
+	return out
+}
+
+func docker(t *testing.T, args ...string) string {
+	t.Helper()
+
+	var failed bytes.Buffer
+
+	command := exec.CommandContext(t.Context(), "docker", args...)
+	command.Stderr = &failed
+	out, err := command.Output()
+	require.NoError(t, err, "docker %s: %s", args[0], failed.String())
+
+	return strings.TrimSpace(string(out))
+}
+
+// quiet cleans up: what is already gone is no failure.
+func quiet(args ...string) { _ = exec.Command("docker", args...).Run() }

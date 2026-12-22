@@ -14,7 +14,6 @@ import (
 
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/errs"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/abi"
-	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/decl"
 )
 
 // VisibleInputs are a launch's inputs as they may be shown or compared:
@@ -101,7 +100,12 @@ func ScrubRefusal(err error, test *abi.TestManifest, given map[string]any) error
 		return serr
 	}
 
-	message = withoutSecrets(message, secrets)
+	// The longest first: one secret inside another is covered whole.
+	slices.SortFunc(secrets, func(a, b string) int { return len(b) - len(a) })
+
+	for _, secret := range secrets {
+		message = strings.ReplaceAll(message, secret, "***")
+	}
 
 	if cause := []rune(message); len(cause) > maxCauseRunes {
 		message = string(cause[:maxCauseRunes]) + "…"
@@ -111,41 +115,6 @@ func ScrubRefusal(err error, test *abi.TestManifest, given map[string]any) error
 	coded.Params["message"] = message
 
 	return coded
-}
-
-// ScrubSystem takes the launch's secret input values out of what the test
-// names under test: the package words it, and every reader of the run list
-// sees it.
-func ScrubSystem(parts []decl.SystemPart, test *abi.TestManifest, given map[string]any) ([]decl.SystemPart, error) {
-	if len(parts) == 0 {
-		return nil, nil
-	}
-
-	secrets, err := secretTexts(test, given)
-	if err != nil {
-		return nil, err
-	}
-
-	out := make([]decl.SystemPart, 0, len(parts))
-	for _, part := range parts {
-		out = append(out, decl.SystemPart{
-			Name:    withoutSecrets(part.Name, secrets),
-			Version: withoutSecrets(part.Version, secrets),
-		})
-	}
-
-	return out, nil
-}
-
-// withoutSecrets is the text with every secret covered, the longest first:
-// one secret inside another is covered whole.
-func withoutSecrets(text string, secrets []string) string {
-	ordered := slices.SortedFunc(slices.Values(secrets), func(a, b string) int { return len(b) - len(a) })
-	for _, secret := range ordered {
-		text = strings.ReplaceAll(text, secret, "***")
-	}
-
-	return text
 }
 
 // secretTexts are the strings of a launch's secret inputs — the values the
@@ -172,34 +141,43 @@ func secretTexts(test *abi.TestManifest, given map[string]any) ([]string, error)
 }
 
 func secretLeaves(field *schemapb.Schema_Field, value any, out *[]string) {
-	member := func(fields []*schemapb.Schema_Field, record map[string]any) {
-		for _, sub := range fields {
-			if part, present := record[sub.GetName()]; present {
-				secretLeaves(sub, part, out)
-			}
-		}
+	if field.GetSecret() {
+		stringsOf(value, out)
+
+		return
 	}
 
-	switch {
-	case field.GetSecret():
-		stringsOf(value, out)
-	case field.GetObject() != nil:
-		if record, ok := value.(map[string]any); ok {
-			member(field.GetObject().GetSchema().GetFields(), record)
-		}
-	case field.GetList() != nil && len(field.GetList().GetItems()) > 0:
-		if items, ok := value.([]any); ok {
-			for _, item := range items {
-				secretLeaves(field.GetList().GetItems()[0], item, out)
+	switch typed := value.(type) {
+	case map[string]any:
+		if every := field.GetMap().GetValueField(); every != nil {
+			for _, part := range typed {
+				secretLeaves(every, part, out)
 			}
 		}
-	case field.GetMap() != nil && field.GetMap().GetValueField() != nil:
-		if record, ok := value.(map[string]any); ok {
-			for _, part := range record {
-				secretLeaves(field.GetMap().GetValueField(), part, out)
+
+		for _, member := range membersOf(field) {
+			if part, present := typed[member.GetName()]; present {
+				secretLeaves(member, part, out)
+			}
+		}
+	case []any:
+		if items := field.GetList().GetItems(); len(items) > 0 {
+			for _, item := range typed {
+				secretLeaves(items[0], item, out)
 			}
 		}
 	}
+}
+
+// membersOf are the fields of an object, or of every variant of a oneof: a
+// value left from another variant is a secret too.
+func membersOf(field *schemapb.Schema_Field) []*schemapb.Schema_Field {
+	out := slices.Clone(field.GetObject().GetSchema().GetFields())
+	for _, variant := range field.GetOneOf().GetVariants() {
+		out = append(out, variant.GetFields()...)
+	}
+
+	return out
 }
 
 // stringsOf is every string under a secret value: itself, the items of a

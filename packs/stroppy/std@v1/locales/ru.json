@@ -1,5 +1,5 @@
 {
-  "inputs.version": "Версия PostgreSQL",
+  "inputs.version": "Версия",
   "inputs.warehouses": "Склады",
   "hints.warehouses": "Около 0,1 ГБ данных каждый.",
   "inputs.vus": "Виртуальные пользователи",

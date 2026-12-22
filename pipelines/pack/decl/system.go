@@ -3,6 +3,7 @@ package decl
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"unicode/utf8"
 
 	"go.starlark.net/starlark"
@@ -45,7 +46,7 @@ func SystemOf(thread *starlark.Thread, test *abi.Test, inputs starlark.Value) ([
 	}
 
 	if function, isFunction := value.(starlark.Callable); isFunction {
-		answer, err := starlark.Call(thread, function, starlark.Tuple{inputs}, nil)
+		answer, err := starlark.Call(thread, function, starlark.Tuple{withoutSecrets(test, inputs)}, nil)
 		if err != nil {
 			return nil, fmt.Errorf("system: %w", err)
 		}
@@ -83,6 +84,26 @@ func SystemOf(thread *starlark.Thread, test *abi.Test, inputs starlark.Value) ([
 	}
 
 	return out, nil
+}
+
+// withoutSecrets is the inputs record without the inputs that hold a secret:
+// the answer is read by everyone who sees the run list, so the function never
+// meets one.
+func withoutSecrets(test *abi.Test, inputs starlark.Value) starlark.Value {
+	record, isRecord := builtins.AsObject(inputs, abi.TInputs)
+	if !isRecord {
+		return starlark.None
+	}
+
+	open := maps.Clone(record.Fields())
+
+	for _, input := range test.Inputs {
+		if input.HoldsSecret() {
+			delete(open, input.Key)
+		}
+	}
+
+	return builtins.NewObject(abi.TInputs, "", open, nil, nil, abi.Position{})
 }
 
 // systemVersion is a version as text: a word or a number, never a whole

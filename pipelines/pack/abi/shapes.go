@@ -150,6 +150,15 @@ func (in *Input) RuleKeys() []string {
 	return sortedKeys(set)
 }
 
+// HoldsSecret reports an input that is a secret or has one inside.
+func (in *Input) HoldsSecret() bool {
+	secret := false
+
+	walkFields(in.Field, func(f *schemapb.Schema_Field) { secret = secret || f.GetSecret() })
+
+	return secret
+}
+
 // nestedPaths adds the paths of the fields nested in field under prefix.
 func nestedPaths(field *schemapb.Schema_Field, prefix string, set map[string]bool) {
 	for _, child := range childFields(field) {

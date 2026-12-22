@@ -7,7 +7,7 @@ pack(
     version = "1.3.0",
     abi = 1,
     description = "What a test is built of: products with their metrics, logs, traces and links, and loads. The test decides everything else.",
-    exports = ["product.star", "machine.star", "postgres.star", "cockroach.star", "picodata.star", "ydb.star", "etcd.star", "haproxy.star", "s3.star", "s3r.star", "minio.star", "garage.star", "seaweedfs.star", "ceph.star", "lakekeeper.star",
+    exports = ["product.star", "machine.star", "postgres.star", "cockroach.star", "picodata.star", "ydb.star", "mysql.star", "proxysql.star", "etcd.star", "haproxy.star", "s3.star", "s3r.star", "minio.star", "garage.star", "seaweedfs.star", "ceph.star", "lakekeeper.star",
                "ranger.star", "trino.star", "stroppy.star", "tpcc.star", "tpcds.star"],
     locales = "locales",
 )

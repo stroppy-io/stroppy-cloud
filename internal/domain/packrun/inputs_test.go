@@ -10,7 +10,6 @@ import (
 
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/errs"
 	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/abi"
-	"github.com/stroppy-io/stroppy-cloud/pipelines/pack/decl"
 )
 
 // A test's schema as the release stores it: plain inputs, a secret and a
@@ -76,7 +75,8 @@ func TestScrubRefusal(t *testing.T) {
 	nested := `{"fields":[{"name":"user"},{"name":"password","secret":true},` +
 		`{"name":"connection","object":{"schema":{"fields":[{"name":"host"},{"name":"auth_token","secret":true}]}}},` +
 		`{"name":"tokens","list":{"items":[{"name":"token","secret":true}]}},` +
-		`{"name":"args","map":{"valueField":{"name":"value","secret":true}}}]}`
+		`{"name":"args","map":{"valueField":{"name":"value","secret":true}}},` +
+		`{"name":"auth","oneOf":{"discriminator":"kind","variants":{"key":{"fields":[{"name":"api_key","secret":true}]}}}}]}`
 
 	refused := func(message string) error {
 		return errs.Invalid(message).Because("package_launch_refused", "message", message)
@@ -113,6 +113,13 @@ func TestScrubRefusal(t *testing.T) {
 			},
 			message: "token sekrit-1 at host db with key map-secret (tok-1)",
 			want:    "token *** at host db with key *** (***)",
+		},
+		{
+			name:    "a secret of a variant",
+			test:    &abi.TestManifest{Schema: json.RawMessage(nested)},
+			given:   map[string]any{"auth": map[string]any{"kind": "key", "api_key": "k-123"}},
+			message: "key k-123 is refused",
+			want:    "key *** is refused",
 		},
 		{
 			name:    "a declared default is a secret too",
@@ -177,21 +184,4 @@ func TestInputTexts(t *testing.T) {
 			"i": 3, "j": int32(4), "k": uint8(5), "l": float32(2.5),
 		}),
 		"each scalar as text; the rest is left out")
-}
-
-// What a test names under test is read by everybody who sees the run list:
-// a secret input a package puts there is covered, whichever word holds it.
-func TestScrubSystem(t *testing.T) {
-	t.Parallel()
-
-	test := &abi.TestManifest{Schema: json.RawMessage(`{"fields":[{"name":"user"},{"name":"password","secret":true}]}`)}
-	given := map[string]any{"user": "ann", "password": "s3cr3t"}
-
-	got, err := ScrubSystem([]decl.SystemPart{{Name: "db s3cr3t", Version: "17"}, {Name: "ann", Version: "s3cr3t"}}, test, given)
-	require.NoError(t, err)
-	require.Equal(t, []decl.SystemPart{{Name: "db ***", Version: "17"}, {Name: "ann", Version: "***"}}, got)
-
-	none, err := ScrubSystem(nil, nil, given)
-	require.NoError(t, err)
-	require.Empty(t, none)
 }
