@@ -1,5 +1,5 @@
-ARG PG_MAJOR=17
-FROM docker.stroppy.io/library/postgres:${PG_MAJOR}
+ARG BASE=postgres:17
+FROM ${BASE}
 ARG PATRONI_VERSION=4.1.5
 RUN apt-get update && apt-get install -y --no-install-recommends python3-venv curl \
     && python3 -m venv /opt/patroni \

@@ -1,16 +1,19 @@
 # PostgreSQL with Patroni
 
-The image combines the official PostgreSQL image with Patroni 4.1.5 and
-psycopg2 2.9.13. PostgreSQL versions 15, 16, 17 and 18 are built separately.
+The image adds Patroni 4.1.5 and psycopg2 2.9.13 to a server's own image:
+the official PostgreSQL 15, 16, 17 and 18, and OrioleDB beta19 on PostgreSQL
+16, 17 and 18 (its Ubuntu image). Each base is built separately.
 The image entrypoint prepares the mounted data directory and starts Patroni as
 the postgres user. It does not run the official PostgreSQL initialization
 entrypoint: Patroni owns initdb, replication and promotion.
 
-Build from the repository root (example for PostgreSQL 17):
+A push that changes this directory builds every image in GitHub Actions
+(`.github/workflows/images.yml`) and keeps them in `ghcr.io/stroppy-io/patroni-build`.
+Copy the one a package takes to our registry and pin its digest there:
 
 ```sh
-docker build --build-arg PG_MAJOR=17 -t registry.stroppy.io/stroppy-io/patroni:pg17-4.1.5 images/patroni
-docker push registry.stroppy.io/stroppy-io/patroni:pg17-4.1.5
+crane copy ghcr.io/stroppy-io/patroni-build:pg17-4.1.5 registry.stroppy.io/stroppy-io/patroni:pg17-4.1.5
+crane digest registry.stroppy.io/stroppy-io/patroni:pg17-4.1.5
 ```
 
 Use existing registry credentials. The run pulls it anonymously from the hosted
