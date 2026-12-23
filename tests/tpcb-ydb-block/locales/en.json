@@ -1,0 +1,11 @@
+{
+  "title": "TPC-B on YDB with erasure coding block-4-2",
+  "about": "The bank teller transaction. Eight storage machines, any two may be lost.",
+  "inputs.compute": "Machines that run queries",
+  "hints.compute": "They keep no data: more of them add processors.",
+  "steps.work": "Load and measurement",
+  "files.report": "stroppy report",
+  "sections.results": "Results",
+  "needs.tps": "the measurement has to finish",
+  "ranks.best": "Best result"
+}

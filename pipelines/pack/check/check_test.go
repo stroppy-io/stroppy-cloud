@@ -139,6 +139,16 @@ func TestStandReturnsConcatenatedLists(t *testing.T) {
 	require.Empty(t, Run(t.Context(), evaluate(t, src, false, true)))
 }
 
+func TestStandReturnsWhatAFunctionPutsTogether(t *testing.T) {
+	t.Parallel()
+
+	src := replaceOnce(t, base, "return [db, svc, link(db, svc)]", "return assemble([db, svc], [link(db, svc)])")
+	src = replaceOnce(t, src, "def stand(", "def assemble(parts, links):\n    return parts + links\n\ndef stand(")
+
+	// An input without a default keeps the stand from being evaluated.
+	require.Empty(t, Run(t.Context(), evaluate(t, src, false, false)))
+}
+
 func TestEachCheckRejects(t *testing.T) {
 	t.Parallel()
 	cases := []struct {

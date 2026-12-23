@@ -23,18 +23,37 @@ _recovery = struct(user = "stroppy_recovery", password = "stroppy_recovery")
 fields = struct(version = input.choice("version", VERSIONS, default = "8.4", facet = "system"))
 client = struct(driver = "mysql", pool = "sql", options = {})
 
-# What the Metrics tab of a run watches on a MySQL or MariaDB server:
-# threads by kind, the InnoDB buffer pool hit ratio in percent, slow queries
-# per second. Each is a pick of the tab's explorer.
+# What the Metrics tab of a run watches on a MySQL or MariaDB server, as picks
+# of the tab's explorer. The lines of one chart are joined with the query's
+# `or`: Starlark's `or` between two literals answers the first one alone.
+def _lines(label, lines):
+    return " or ".join(['label_replace(%s, "%s", "%s", "", "")' % (lines[name], label, name) for name in lines])
+
 metrics = [
-    # The lines are joined with the query's `or`: Starlark's `or` between two
-    # literals answers the first one alone.
-    pick("mysql_threads", expr = " or ".join([
-         'label_replace(mysql_global_status_threads_running, "threads", "running", "", "")',
-         'label_replace(mysql_global_status_threads_connected, "threads", "connected", "", "")'])),
-    pick("mysql_cache", expr = "100 * rate(mysql_global_status_innodb_buffer_pool_read_requests[1m]) / "
-         + "(rate(mysql_global_status_innodb_buffer_pool_read_requests[1m]) + rate(mysql_global_status_innodb_buffer_pool_reads[1m]))"),
-    pick("mysql_slow", name = "mysql_global_status_slow_queries", fn = "rate"),
+    pick("mysql_statements", expr = _lines("op", {
+        "commit": 'sum by ("graphene.agent") (rate(mysql_global_status_commands_total{command="commit"}[1m]))',
+        "rollback": 'sum by ("graphene.agent") (rate(mysql_global_status_commands_total{command="rollback"}[1m]))',
+        "query": "rate(mysql_global_status_queries[1m])"})),
+    pick("mysql_threads", expr = _lines("threads", {"running": "mysql_global_status_threads_running", "connected": "mysql_global_status_threads_connected"})),
+    pick("mysql_cache", expr = "100 * (1 - rate(mysql_global_status_innodb_buffer_pool_reads[1m]) / rate(mysql_global_status_innodb_buffer_pool_read_requests[1m]))"),
+    # How full the redo log is: near 100 the server stops to flush.
+    pick("mysql_checkpoint", expr = "100 * (mysql_global_status_innodb_redo_log_current_lsn - mysql_global_status_innodb_redo_log_checkpoint_lsn) / mysql_global_variables_innodb_redo_log_capacity"
+         + " or 100 * mysql_global_status_innodb_checkpoint_age / mysql_global_variables_innodb_log_file_size"),
+    pick("mysql_lock_wait", expr = "rate(mysql_global_status_innodb_row_lock_time[1m]) / rate(mysql_global_status_innodb_row_lock_waits[1m])"),
+    pick("mysql_deadlocks", expr = "rate(mysql_info_schema_innodb_metrics_lock_lock_deadlocks_total[1m]) or rate(mysql_global_status_innodb_deadlocks[1m])"),
+    pick("mysql_purge", name = "mysql_info_schema_innodb_metrics_transaction_trx_rseg_history_len"),
+]
+# What replicas add, by the way they are kept.
+lag_metrics = [
+    # 8.4 names the source, 8.0 and MariaDB the master.
+    pick("mysql_lag", expr = "mysql_slave_status_seconds_behind_source or mysql_slave_status_seconds_behind_master"),
+]
+group_metrics = [
+    pick("mysql_group_queue", expr = _lines("queue", {
+        "apply": "mysql_perf_schema_transactions_remote_in_applier_queue", "certify": "mysql_perf_schema_transactions_in_queue"})),
+]
+galera_metrics = [
+    pick("galera_paused", expr = "100 * rate(mysql_global_status_wsrep_flow_control_paused_ns[1m]) / 1e9"),
 ]
 
 def url(host, port = PORT, database = login.database):

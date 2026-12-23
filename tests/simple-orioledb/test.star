@@ -1,0 +1,41 @@
+# Reads and writes by key on OrioleDB. One server.
+load("@stand", "disk", "role")
+load("@test", "file", "hw_class", "rank", "step", "test")
+load("@ui", "chart", "grid", "pages", "section", "stat")
+load("stroppy/orioledb@v1", "client", "orioledb", "url", orioledb_fields = "fields", orioledb_metrics = "metrics")
+load("stroppy/simple@v1", "simple")
+load("stroppy/std@v1", "assemble", "database_host", "to")
+load("stroppy/stroppy@v1", "errors", "latency", "progress_of", "qps", "tps", "transaction_metrics", "values", stroppy_failures = "failures",
+     stroppy_fields = "fields")
+
+def stand(i, env):
+    db     = role("db", disks = [disk("data", need = 1 * 2 + 20, cls = "ssd", mount = "/data")])
+    runner = role("runner", generator = True)
+
+    server = orioledb(on = db, version = i.version, data = "data", clients = i.vus)
+
+    return assemble([db, runner], [server], generator = runner, talks = [to(server, label = "transactions")],
+                    extra = database_host(db, huge_pages = server.huge_pages))
+
+work = step("work", progress = progress_of("work"))
+report = file("report")
+
+def run(ctx, i, st):
+    runner, address = st.runner.first(), url(st.db.first().ip)
+
+    result = simple(ctx, runner, address, client, i.vus, i.duration, work)
+
+    ctx.save(report, m = runner, path = result.path)
+    ctx.record(values(result))
+
+simple_orioledb = test(
+    "stroppy/simple-orioledb", "1.0.0",
+    inputs = [orioledb_fields.version, stroppy_fields.vus, stroppy_fields.duration],
+    stand = stand, run = run, steps = [work],
+    measures = [tps, qps, latency, errors], score = qps,
+    system = lambda i: {"OrioleDB": i.version},
+    ranks = [rank("best", qps, aggregate = "best", compare_by = [], partition = [hw_class()])],
+    metrics = transaction_metrics + orioledb_metrics,
+    files = [report], failures = stroppy_failures,
+    pages = pages(results = section("results", grid(stat(tps.value()), stat(qps.value()), stat(latency.value()), stat(errors.value())), chart(qps.series()), chart(latency.series()))),
+)

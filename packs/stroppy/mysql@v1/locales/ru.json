@@ -3,6 +3,13 @@
   "about": "Один сервер, реплики или Group Replication, с экспортерами.",
   "inputs.version": "Версия",
   "metrics.mysql_cache": "Доля попаданий в буферный пул InnoDB, %",
-  "metrics.mysql_slow": "Медленных запросов в секунду",
-  "metrics.mysql_threads": "Потоки по видам"
+  "metrics.mysql_threads": "Потоки по видам",
+  "metrics.mysql_statements": "Фиксации, откаты и запросы в секунду",
+  "metrics.mysql_checkpoint": "Занято в журнале повтора, %",
+  "metrics.mysql_lock_wait": "Среднее ожидание блокировки строки, мс",
+  "metrics.mysql_deadlocks": "Взаимные блокировки в секунду",
+  "metrics.mysql_purge": "Старые версии строк, ещё не удалённые",
+  "metrics.mysql_lag": "Отставание реплики, секунды",
+  "metrics.mysql_group_queue": "Очереди Group Replication",
+  "metrics.galera_paused": "Доля времени, когда Galera придерживала запись, %"
 }

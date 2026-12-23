@@ -1,0 +1,14 @@
+{
+  "title": "TPC-H на базе, которая уже работает",
+  "about": "Двадцать два аналитических запроса. Поднимается только машина нагрузки.",
+  "inputs.protocol": "Протокол",
+  "hints.protocol": "На чём говорит база.",
+  "inputs.protocol.postgres": "PostgreSQL",
+  "inputs.protocol.mysql": "MySQL",
+  "inputs.protocol.cockroach": "CockroachDB",
+  "steps.bench": "Загрузка и бенчмарк",
+  "files.report": "Отчёт stroppy",
+  "sections.results": "Результаты",
+  "needs.qphh": "полный режим",
+  "ranks.best": "Лучший результат"
+}

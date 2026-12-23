@@ -4,9 +4,9 @@ package packs_test
 
 import (
 	"bufio"
-	"cmp"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -104,33 +104,47 @@ func TestEverythingPublishes(t *testing.T) {
 	}
 }
 
-// variants are the launches of a test whose input changes what stands.
-func variants() map[string][]map[string]any {
-	out := map[string][]map[string]any{
-		"tpcds-trino-s3": {{"storage": "ceph"}, {"storage": "garage"}, {"storage": "s3r"}, {"storage": "seaweedfs"}},
-		"tpcc-cockroach": {{"nodes": "1"}},
-		"tpcc-picodata":  {{"copies": 2, "version": "26.1"}},
-		"tpcc-mysql":     {{"copies": "async", "proxy": true}, {"copies": "semi_sync", "version": "8.0"}, {"copies": "group", "proxy": true}},
-		"tpcc-mariadb":   {{"copies": "async", "proxy": "maxscale"}, {"copies": "semi_sync"}, {"copies": "galera", "proxy": "proxysql"}},
-		"tpch-mpp":       {{"release": "greenplum-6.27.1", "hosts": 3}},
-		"tpcds-mpp":      {{"release": "cloudberry-2.1.0", "hosts": 2, "per_host": 3}},
-		"tpcc-ydb":       {{"erasure": "block-4-2"}},
+// required are the inputs without which a test does not start.
+func required(test string) map[string]any {
+	if strings.HasSuffix(test, "-external") {
+		return map[string]any{"dsn": "postgresql://app:secret@db.example:5432/app"}
 	}
 
-	for _, database := range []string{"postgres-18", "orioledb", "mysql", "mariadb", "cockroach", "picodata", "ydb"} {
-		for _, test := range []string{"tpcc-server", "simple-server"} {
-			out[test] = append(out[test], map[string]any{"database": database})
+	return nil
+}
+
+// launches are the launches a test is checked on: its defaults, then every
+// other option of every choice it offers, one at a time.
+func launches(t *testing.T, mod module) []map[string]any {
+	t.Helper()
+
+	base := required(filepath.Base(mod.dir))
+	loaded, err := newHost().Load(t.Context(), mod.closure, mod.name, base)
+	require.NoError(t, err)
+
+	defer loaded.Stop()
+
+	out := []map[string]any{base}
+
+	for _, input := range loaded.Test.Inputs {
+		choice := input.Field.GetChoice()
+		for _, option := range choice.GetOptions() {
+			value := option.GetValue().GetStringValue()
+			if value == choice.GetDefault().GetStringValue() {
+				continue
+			}
+
+			launch := map[string]any{input.Key: value}
+			maps.Copy(launch, base)
+
+			// The address is spelled the way of the protocol.
+			if _, outside := base["dsn"]; outside && value == "mysql" {
+				launch["dsn"] = "app:secret@tcp(db.example:3306)/app"
+			}
+
+			out = append(out, launch)
 		}
 	}
-
-	for _, protocol := range []string{"postgres", "mysql", "cockroach", "picodata", "ydb"} {
-		dsn := map[string]string{"mysql": "app:secret@tcp(db.example:3306)/app"}[protocol]
-		out["simple-server"] = append(out["simple-server"],
-			map[string]any{"database": "external", "protocol": protocol, "dsn": cmp.Or(dsn, "postgresql://app:secret@db.example:5432/app")},
-			map[string]any{"database": "own-image", "protocol": protocol})
-	}
-
-	out["simple-server"] = append(out["simple-server"], map[string]any{"database": "pg-noop"}, map[string]any{"database": "noop"})
 
 	return out
 }
@@ -145,27 +159,32 @@ func TestStandsAreObservedAndLinked(t *testing.T) {
 	_, tests := shipped(t)
 
 	for _, dir := range tests {
-		for _, inputs := range append([]map[string]any{nil}, variants()[filepath.Base(dir)]...) {
-			t.Run(fmt.Sprint(filepath.Base(dir), inputs), func(t *testing.T) {
-				t.Parallel()
+		t.Run(filepath.Base(dir), func(t *testing.T) {
+			t.Parallel()
 
-				loaded, bound := launched(t, newHost(), moduleOf(t, dir), inputs)
-				defer loaded.Stop()
+			mod := moduleOf(t, dir)
+			for _, inputs := range launches(t, mod) {
+				t.Run(fmt.Sprint(inputs), func(t *testing.T) {
+					t.Parallel()
 
-				system, err := decl.SystemOf(loaded.Thread, loaded.Test, loaded.Inputs)
-				require.NoError(t, err)
-				require.NotEmpty(t, system, "the test names nothing under test")
+					loaded, bound := launched(t, newHost(), mod, inputs)
+					defer loaded.Stop()
 
-				requireObserved(t, bound)
-				requireWritten(t, loaded.Thread, bound)
-			})
-		}
+					system, err := decl.SystemOf(loaded.Thread, loaded.Test, loaded.Inputs)
+					require.NoError(t, err)
+					require.NotEmpty(t, system, "the test names nothing under test")
+
+					requireObserved(t, bound)
+					requireWritten(t, loaded.Thread, bound)
+				})
+			}
+		})
 	}
 }
 
 // unmetered are the servers without a Prometheus endpoint or an exporter:
 // their containers' own metrics are what there is.
-var unmetered = map[string]bool{"pg_noop": true, "maxscale": true, "own_image": true}
+var unmetered = map[string]bool{"pg_noop": true, "own_image": true}
 
 // outside is what watches a database that is not on the stand: there is
 // nothing on the drawing to link it to.

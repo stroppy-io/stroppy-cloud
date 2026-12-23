@@ -1,4 +1,9 @@
 {
   "title": "MaxScale",
-  "about": "A proxy in front of MariaDB that knows which server is the primary."
+  "about": "A proxy in front of MariaDB that knows which server is the primary.",
+  "metrics.maxscale_queries": "Queries per second by server",
+  "metrics.maxscale_connections": "Connections by server",
+  "metrics.maxscale_active": "Queries in flight by server",
+  "metrics.maxscale_load": "Load of the proxy's threads, %",
+  "metrics.maxscale_state": "What the proxy takes each server for"
 }

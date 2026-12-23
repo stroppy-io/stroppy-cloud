@@ -2,5 +2,13 @@
   "title": "YDB",
   "about": "Узлы хранения и вычислений YDB.",
   "inputs.version": "Версия",
-  "metrics.ydb_load": "Загрузка узла, %"
+  "metrics.ydb_queries": "Запросы в секунду",
+  "metrics.ydb_latency": "Задержка запроса, 99-й процентиль, мс",
+  "metrics.ydb_aborts": "Прерванные транзакции в секунду",
+  "metrics.ydb_commit": "Фиксация между шардами, 99-й процентиль, мс",
+  "metrics.ydb_cores": "Занятые ядра по пулам",
+  "metrics.ydb_memory": "Память от предела, %",
+  "metrics.ydb_log": "Запись в журнал таблетки, 99-й процентиль, мс",
+  "metrics.ydb_disk_write": "Запись на диск, 99-й процентиль, мс",
+  "metrics.ydb_disk_bytes": "Записано на диски, байт в секунду"
 }

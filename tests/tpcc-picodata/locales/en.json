@@ -1,8 +1,6 @@
 {
   "title": "TPC-C on Picodata",
-  "about": "A Picodata cluster: what do copies of the data cost?",
-  "inputs.copies": "Copies of the data",
-  "hints.copies": "Every copy adds three machines.",
+  "about": "Orders in warehouses. One machine.",
   "steps.fill": "Load",
   "steps.work": "Measurement",
   "files.report": "stroppy report",

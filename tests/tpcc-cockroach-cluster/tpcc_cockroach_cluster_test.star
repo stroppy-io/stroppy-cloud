@@ -1,0 +1,14 @@
+load("@testing", "t")
+load("test.star", "tpcc_cockroach_cluster")
+
+REPORT = json.encode({"errors": {"terminal_errors": 0}, "metrics": {"tps": {"total": 700}, "queries_per_second": {"total": 2800}}, "workload_reports": []})
+
+def test_the_stand():
+    st = t.stand(tpcc_cockroach_cluster, inputs = {})
+    t.eq([st.cockroach.count, st.haproxy.count], [3, 1])
+
+def test_the_load_goes_to_the_proxy():
+    ctx = t.fake_ctx(files = {"/ws/out/report.json": REPORT}, inputs = {"procedures": True})
+    t.run(tpcc_cockroach_cluster, ctx)
+    call = t.calls(ctx, "container")[-1]
+    t.eq(["tpcc/procs" in str(call), ":26257/" in str(call)], [True, True])

@@ -1,6 +1,7 @@
 # HAProxy, the same for every product behind it: its metrics and its log
 # come along wherever it is put.
 load("@stand", "service")
+load("@test", "pick")
 load("stroppy/std@v1", "product", "to")
 
 VERSION = "3.0"
@@ -8,6 +9,15 @@ _conf = "/usr/local/etc/haproxy/haproxy.cfg"
 # Inactivity timers. A load or an analytic query is silent for hours, and a
 # proxy must not cut it: the longest HAProxy takes, just over 24 days.
 _idle = 24 * 24 * 3600
+
+# What the Metrics tab of a run watches on the balancer.
+metrics = [
+    pick("haproxy_sessions", expr = 'sum by (server) (haproxy_server_current_sessions{proxy="main"})'),
+    pick("haproxy_bytes", expr = 'sum by (server) (rate(haproxy_server_bytes_in_total{proxy="main"}[1m]) + rate(haproxy_server_bytes_out_total{proxy="main"}[1m]))'),
+    pick("haproxy_queue", expr = 'max(haproxy_backend_current_queue{proxy="main"})'),
+    pick("haproxy_connect", expr = 'max by (server) (haproxy_server_connect_time_average_seconds{proxy="main"})'),
+    pick("haproxy_up", expr = 'max by (server) (haproxy_server_status{proxy="main",state="UP"})'),
+]
 
 def _text(port, metrics_port, check, peers):
     if check != None:

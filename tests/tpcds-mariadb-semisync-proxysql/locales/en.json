@@ -1,0 +1,9 @@
+{
+  "title": "TPC-DS on MariaDB with semi-synchronous replicas behind ProxySQL",
+  "about": "Ninety-nine analytic queries: one stream, several at once, then with updates of the data. A primary and two replicas: a commit waits until a replica has the transaction. ProxySQL stands in front and sends the load to the primary.",
+  "steps.bench": "Load and benchmark",
+  "files.report": "stroppy report",
+  "sections.results": "Results",
+  "needs.qphds": "the whole sequence",
+  "ranks.best": "Best result"
+}

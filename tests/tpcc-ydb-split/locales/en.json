@@ -1,0 +1,12 @@
+{
+  "title": "TPC-C on YDB with separate storage",
+  "about": "Orders in warehouses. One machine keeps the data, others run the queries.",
+  "inputs.compute": "Machines that run queries",
+  "hints.compute": "They keep no data: more of them add processors.",
+  "steps.fill": "Load",
+  "steps.work": "Measurement",
+  "files.report": "stroppy report",
+  "sections.results": "Results",
+  "needs.tpmc": "the measurement has to finish",
+  "ranks.best": "Best result"
+}

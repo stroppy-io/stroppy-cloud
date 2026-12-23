@@ -1,4 +1,9 @@
 {
   "title": "ProxySQL",
-  "about": "Прокси перед MySQL или MariaDB."
+  "about": "Прокси перед MySQL или MariaDB.",
+  "metrics.proxysql_queries": "Запросы в секунду по серверам",
+  "metrics.proxysql_connections": "Соединения с серверами по состояниям",
+  "metrics.proxysql_clients": "Соединения клиентов",
+  "metrics.proxysql_ping": "Время ответа сервера на пинг, микросекунды",
+  "metrics.proxysql_errors": "Ошибки в секунду по кодам"
 }

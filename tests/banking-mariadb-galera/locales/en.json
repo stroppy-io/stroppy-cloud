@@ -1,0 +1,9 @@
+{
+  "title": "Banking on MariaDB with Galera",
+  "about": "Transfers money between accounts and then checks that none was lost. Three servers certify every transaction together, the load goes to one of them.",
+  "steps.work": "Load, transfers and check",
+  "files.report": "stroppy report",
+  "sections.results": "Results",
+  "needs.tps": "the measurement has to finish",
+  "ranks.best": "Best result"
+}

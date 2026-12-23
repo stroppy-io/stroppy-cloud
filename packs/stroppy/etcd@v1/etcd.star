@@ -1,11 +1,22 @@
 # etcd 3.5: one cluster over the machines it is given.
 load("@stand", "service")
+load("@test", "pick")
 load("stroppy/std@v1", "product")
 
 VERSION = "3.5.33"
 PORT = 2379
 _peer = 2380
 _conf = "/etc/stroppy/etcd.yml"
+
+# What the Metrics tab of a run watches on etcd: a slow disk or network here
+# holds every change of the primary back.
+metrics = [
+    pick("etcd_fsync", expr = 'histogram_quantile(0.99, sum by (le, "graphene.agent") (rate(etcd_disk_wal_fsync_duration_seconds_bucket[1m])))'),
+    pick("etcd_commit", expr = 'histogram_quantile(0.99, sum by (le, "graphene.agent") (rate(etcd_disk_backend_commit_duration_seconds_bucket[1m])))'),
+    pick("etcd_network", expr = 'histogram_quantile(0.99, sum by (le, To) (rate(etcd_network_peer_round_trip_time_seconds_bucket[1m])))'),
+    pick("etcd_leader", expr = 'sum by ("graphene.agent") (increase(etcd_server_leader_changes_seen_total[5m]))'),
+    pick("etcd_calls", expr = 'sum by (grpc_method) (rate(grpc_server_handled_total{grpc_type="unary"}[1m])) > 0'),
+]
 
 def etcd(on, key = "etcd", data = None):
     """data: the mounted disk its log lives on."""

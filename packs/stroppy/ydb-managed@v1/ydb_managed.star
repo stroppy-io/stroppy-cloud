@@ -12,6 +12,8 @@ fields = struct(
     preset = input.string("preset", min_len = 1, max_len = 64, pattern = "^[a-z0-9][a-z0-9-]*$", default = "medium", facet = "system"),
     nodes = input.int("nodes", min = 1, max = 64, default = 3, facet = "system"),
     storage_groups = input.int("storage_groups", min = 1, max = 1024, default = 2),
+    storage_gb = input.int("storage_gb", min = 1, max = 100000, default = 50, facet = "system"),
+    request_units = input.int("request_units", min = 0, max = 1000000, default = 0, facet = "system"),
 )
 
 def dedicated(preset = "medium", nodes = 3, storage_groups = 2, zones = 2):

@@ -1,4 +1,9 @@
 {
   "title": "etcd",
-  "about": "The store a cluster agrees through."
+  "about": "The store a cluster agrees through.",
+  "metrics.etcd_fsync": "etcd log write, 99th percentile, seconds",
+  "metrics.etcd_commit": "etcd commit to disk, 99th percentile, seconds",
+  "metrics.etcd_network": "Round trip between etcd members, 99th percentile, seconds",
+  "metrics.etcd_leader": "etcd leader changes in five minutes",
+  "metrics.etcd_calls": "Calls to etcd per second"
 }

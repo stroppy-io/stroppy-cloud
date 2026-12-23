@@ -1,0 +1,9 @@
+{
+  "title": "TPC-B on Picodata",
+  "about": "The bank teller transaction. One machine.",
+  "steps.work": "Load and measurement",
+  "files.report": "stroppy report",
+  "sections.results": "Results",
+  "needs.tps": "the measurement has to finish",
+  "ranks.best": "Best result"
+}

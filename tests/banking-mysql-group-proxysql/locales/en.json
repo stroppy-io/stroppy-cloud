@@ -1,0 +1,9 @@
+{
+  "title": "Banking on MySQL with Group Replication behind ProxySQL",
+  "about": "Transfers money between accounts and then checks that none was lost. Three servers agree on every transaction, one of them takes writes. ProxySQL stands in front and sends the load to the primary.",
+  "steps.work": "Load, transfers and check",
+  "files.report": "stroppy report",
+  "sections.results": "Results",
+  "needs.tps": "the measurement has to finish",
+  "ranks.best": "Best result"
+}

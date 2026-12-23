@@ -1,0 +1,9 @@
+{
+  "title": "TPC-H on MariaDB with asynchronous replicas",
+  "about": "Twenty-two analytic queries. A primary and two replicas: a commit does not wait for them.",
+  "steps.bench": "Load and benchmark",
+  "files.report": "stroppy report",
+  "sections.results": "Results",
+  "needs.qphh": "the full mode",
+  "ranks.best": "Best result"
+}

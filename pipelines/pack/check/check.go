@@ -956,7 +956,10 @@ func (r *reach) throughStandReturns() {
 }
 
 // returnedList follows list composition, not arguments of calls inside the
-// list: link(db, svc) alone does not return either endpoint.
+// list: link(db, svc) alone does not return either endpoint. A stand put
+// together by a function, assemble([db, runner], ...), returns the lists it
+// gives it: they are all there is to go by when an input without a default
+// keeps the stand from being evaluated.
 func (r *reach) returnedList(expr syntax.Expr) {
 	switch expr := expr.(type) {
 	case *syntax.ParenExpr:
@@ -965,6 +968,12 @@ func (r *reach) returnedList(expr syntax.Expr) {
 		if expr.Op == syntax.PLUS {
 			r.returnedList(expr.X)
 			r.returnedList(expr.Y)
+		}
+	case *syntax.CallExpr:
+		for _, arg := range expr.Args {
+			if list, isList := arg.(*syntax.ListExpr); isList {
+				r.returnedList(list)
+			}
 		}
 	case *syntax.ListExpr:
 		for _, item := range expr.List {

@@ -1,0 +1,16 @@
+{
+  "title": "Чтение и запись по ключу на базе, которая уже работает",
+  "about": "Поиск и запись по ключу в одной таблице. Поднимается только машина нагрузки.",
+  "inputs.protocol": "Протокол",
+  "hints.protocol": "На чём говорит база.",
+  "inputs.protocol.postgres": "PostgreSQL",
+  "inputs.protocol.mysql": "MySQL",
+  "inputs.protocol.cockroach": "CockroachDB",
+  "inputs.protocol.picodata": "Picodata",
+  "inputs.protocol.ydb": "YDB",
+  "steps.work": "Загрузка и замер",
+  "files.report": "Отчёт stroppy",
+  "sections.results": "Результаты",
+  "needs.qps": "замер должен дойти до конца",
+  "ranks.best": "Лучший результат"
+}

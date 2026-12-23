@@ -1,0 +1,9 @@
+{
+  "title": "TPC-H на MySQL с Group Replication",
+  "about": "Двадцать два аналитических запроса. Три сервера согласуют каждую транзакцию, запись принимает один.",
+  "steps.bench": "Загрузка и бенчмарк",
+  "files.report": "Отчёт stroppy",
+  "sections.results": "Результаты",
+  "needs.qphh": "полный режим",
+  "ranks.best": "Лучший результат"
+}

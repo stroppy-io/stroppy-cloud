@@ -161,8 +161,8 @@ const postgresTexts = {
 const TPCC: TestFixture = {
   owner: 'stroppy',
   version: '1.0.0',
-  name: 'tpcc-server',
-  title: { en: 'TPC-C on one server', ru: 'TPC-C на одном сервере' },
+  name: 'tpcc-postgres',
+  title: { en: 'TPC-C on PostgreSQL', ru: 'TPC-C на PostgreSQL' },
   texts: tpccTexts,
   steps: [
     { key: 'load_data', phase: 'deploying', expectedMin: 4 },
@@ -224,8 +224,8 @@ const TPCB_COCKROACH: TestFixture = {
 const TPCH: TestFixture = {
   owner: 'stroppy',
   version: '1.0.0',
-  name: 'tpch-server',
-  title: { en: 'TPC-H on one server', ru: 'TPC-H на одном сервере' },
+  name: 'tpch-postgres',
+  title: { en: 'TPC-H on PostgreSQL', ru: 'TPC-H на PostgreSQL' },
   texts: postgresTexts,
   steps: [
     { key: 'load_data', phase: 'deploying', expectedMin: 5 },
@@ -239,8 +239,8 @@ const TPCH: TestFixture = {
 const BANKING: TestFixture = {
   owner: 'stroppy',
   version: '1.0.0',
-  name: 'banking-server',
-  title: { en: 'Bank transfers on one server', ru: 'Банковские переводы на одном сервере' },
+  name: 'banking-postgres',
+  title: { en: 'Bank transfers on PostgreSQL', ru: 'Банковские переводы на PostgreSQL' },
   texts: postgresTexts,
   steps: [
     { key: 'load_data', phase: 'deploying', expectedMin: 2 },
@@ -293,13 +293,13 @@ export function examples(): Example[] {
     {
       id: 'tpcc-postgres-smoke',
       use: 'smoke',
-      test: 'stroppy/tpcc-server@v1',
+      test: 'stroppy/tpcc-postgres@v1',
       inputs: { version: 17, replicas: 0, warehouses: 10 },
     },
     {
       id: 'tpcc-postgres-standard',
       use: 'benchmark',
-      test: 'stroppy/tpcc-server@v1',
+      test: 'stroppy/tpcc-postgres@v1',
       inputs: { version: 17, replicas: 0, warehouses: 50 },
     },
     {
@@ -323,13 +323,13 @@ export function examples(): Example[] {
     {
       id: 'tpch-postgres',
       use: 'analytics',
-      test: 'stroppy/tpch-server@v1',
+      test: 'stroppy/tpch-postgres@v1',
       inputs: { version: 17, scale_factor: 1 },
     },
     {
       id: 'banking-postgres',
       use: 'benchmark',
-      test: 'stroppy/banking-server@v1',
+      test: 'stroppy/banking-postgres@v1',
       inputs: { version: 17, branches: 8 },
     },
   ]
@@ -609,7 +609,7 @@ export interface RunSpec {
 function rolesFor(spec: RunSpec): { role: string; count: number; size: string }[] {
   if (spec.stand) return spec.stand.roles.map((r) => ({ role: r.key, count: r.count, size: 'm' }))
   const replicas = spec.inputs.replicas === 2 ? 3 : 1
-  if (testOf(spec.test).name === 'tpch-server')
+  if (testOf(spec.test).name === 'tpch-postgres')
     return [
       { role: 'db', count: 1, size: 'l' },
       { role: 'runner', count: 1, size: 'l' },
@@ -935,7 +935,7 @@ function tenantMain(): TenantData {
     {
       id: 'run-live-1',
       stand: patroni,
-      test: 'stroppy/tpcc-server@1.0.0',
+      test: 'stroppy/tpcc-postgres@1.0.0',
       inputs: { version: 17, replicas: 0, warehouses: 100 },
       status: 'running',
       phase: 'workload',
@@ -959,7 +959,7 @@ function tenantMain(): TenantData {
     },
     {
       id: 'run-live-3',
-      test: 'stroppy/tpch-server@1.0.0',
+      test: 'stroppy/tpch-postgres@1.0.0',
       inputs: { version: 17, scale_factor: 1 },
       status: 'running',
       phase: 'deploying',
@@ -970,7 +970,7 @@ function tenantMain(): TenantData {
     },
     {
       id: 'run-op-1',
-      test: 'stroppy/tpcc-server@1.0.0',
+      test: 'stroppy/tpcc-postgres@1.0.0',
       inputs: { version: 17, replicas: 0, warehouses: 10 },
       status: 'completed',
       phase: 'done',
@@ -982,7 +982,7 @@ function tenantMain(): TenantData {
     },
     {
       id: 'run-tpcc-1',
-      test: 'stroppy/tpcc-server@1.0.0',
+      test: 'stroppy/tpcc-postgres@1.0.0',
       inputs: { version: 17, replicas: 0, warehouses: 100 },
       status: 'completed',
       phase: 'done',
@@ -995,7 +995,7 @@ function tenantMain(): TenantData {
     },
     {
       id: 'run-tpcc-2',
-      test: 'stroppy/tpcc-server@1.0.0',
+      test: 'stroppy/tpcc-postgres@1.0.0',
       inputs: { version: 17, replicas: 0, warehouses: 50 },
       status: 'completed',
       phase: 'done',
@@ -1044,7 +1044,7 @@ function tenantMain(): TenantData {
     },
     {
       id: 'run-tpch-1',
-      test: 'stroppy/tpch-server@1.0.0',
+      test: 'stroppy/tpch-postgres@1.0.0',
       inputs: { version: 17, scale_factor: 1 },
       status: 'completed',
       phase: 'done',
@@ -1056,7 +1056,7 @@ function tenantMain(): TenantData {
     },
     {
       id: 'run-bank-1',
-      test: 'stroppy/banking-server@1.0.0',
+      test: 'stroppy/banking-postgres@1.0.0',
       inputs: { version: 17, branches: 8 },
       status: 'completed',
       phase: 'done',
@@ -1068,7 +1068,7 @@ function tenantMain(): TenantData {
     },
     {
       id: 'run-fail-1',
-      test: 'stroppy/tpcc-server@1.0.0',
+      test: 'stroppy/tpcc-postgres@1.0.0',
       inputs: { version: 17, replicas: 0, warehouses: 100 },
       status: 'failed',
       phase: 'deploying',
@@ -1079,7 +1079,7 @@ function tenantMain(): TenantData {
     },
     {
       id: 'run-cancel-1',
-      test: 'stroppy/tpch-server@1.0.0',
+      test: 'stroppy/tpch-postgres@1.0.0',
       inputs: { version: 17, scale_factor: 1 },
       status: 'cancelled',
       phase: 'workload',
@@ -1130,7 +1130,7 @@ function tenantAcme(): TenantData {
   const specs: RunSpec[] = [
     {
       id: 'run-acme-1',
-      test: 'stroppy/tpcc-server@1.0.0',
+      test: 'stroppy/tpcc-postgres@1.0.0',
       inputs: { version: 16, replicas: 0, warehouses: 100 },
       status: 'completed',
       phase: 'done',

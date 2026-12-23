@@ -271,7 +271,7 @@ that come with it, and a link to every product it was given. It also offers
 
 | Package | What |
 |---|---|
-| `std` | the glue and nothing else: `product`, `to` (a connection), `assemble` (the stand's list), `database_host` (the kernel of a database machine) |
+| `std` | the glue and nothing else: `product`, `to` (a connection), `assemble` (the stand's list), `database_host` (the kernel of a database machine), `metrics_relay` (a server's second metrics endpoint) |
 | `postgres`, `patroni`, `orioledb`, `mysql`, `mariadb`, `cockroach`, `picodata`, `ydb` | databases |
 | `mpp` | the Greenplum family: Greenplum, Greengage, WarehousePG, OpenGPDB, Cloudberry |
 | `pg-noop` | answers the PostgreSQL protocol and stores nothing: the ceiling of a load |
@@ -279,7 +279,6 @@ that come with it, and a link to every product it was given. It also offers
 | `external` | a database that already runs elsewhere, by its address: nothing is raised for it |
 | `own-image` | a database from an image of the launch |
 | `protocols` | how stroppy speaks to those two: the client, the address and the exporter of each protocol |
-| `servers` | any of these databases as one server, chosen by the test's input `database`; also `external`, `own-image` and `noop`, stroppy with no database at all |
 | `etcd`, `haproxy`, `proxysql`, `maxscale`, `pgbouncer` | what stands around a database |
 | `s3` | what every storage shares: keys, the port, buckets |
 | `minio`, `garage`, `seaweedfs`, `ceph`, `s3r` | object storage |
@@ -291,17 +290,19 @@ Why an image, a setting or a readiness check is what it is stands in the
 package's own file, beside it. The tuning of the engines is described in
 `docs/tuning/`.
 
-The shipped tests are one of two kinds. `<load>-server` runs one load on one
-server of any database, chosen in the form; a database stroppy cannot run
-the load on is not in the list, and the head of the load's file says why.
-The rest are whole stands: `pgbench`, `tpcc-patroni`, `tpcc-pgbouncer`,
-`tpcc-mysql`, `tpcc-mariadb`, `tpcc-ydb-managed`, `tpcc-cockroach`, `tpcc-picodata`, `tpcc-ydb`, `tpch-mpp`,
-`tpcds-mpp` and `tpcds-trino-s3` (the storage is an input). A tenant copies
-any of them (Tests → Copy) and changes the copy.
+A shipped test is one database in one topology under one load, and its name
+says so: `<load>-<database>[-<topology>][-<proxy>]` — `tpcc-postgres`,
+`tpcb-mysql-group-proxysql`, `tpcds-patroni-pgbouncer`,
+`tpch-ydb-block`. What does not change the drawing is an input: the version,
+the sizes, how many replicas a commit waits for, how many nodes a cluster
+has. A database stroppy cannot run a load on has no such test. The drawing of
+the stand is made of what the test's code raises, by the platform, the same
+way for all of them. A tenant copies any test (Tests → Copy) and changes the
+copy.
 
-A test of `servers` takes the fields of the launch's own database with
-`inputs = [...] + brought(protocols)`: the protocol, then the address or the
-image. The address is a secret input. stroppy never runs `drop_schema` on a
+`<load>-external` runs on a database that already works elsewhere,
+`<load>-own-image` on one from an image of the launch: both ask for the
+protocol. The address is a secret input. stroppy never runs `drop_schema` on a
 database that runs elsewhere unless the launch turned `drop_tables` on:
 tables an earlier run left stop the next one. A managed YDB names itself in
 its `client` (`managed`): the platform writes stroppy's config with an IAM
@@ -309,9 +310,10 @@ token of the run's provider profile and the agent's address, one token per
 invocation. A token lives twelve hours, so one invocation does too.
 
 `packs/corpus_test.go` holds every shipped package and test to this: it
-passes the checks of publication and its own `*_test.star`; each service of
-a test answers metrics, itself or through its exporter (`pg-noop`,
-`maxscale` and an own image that names none have only their container's), and stands on a link (the exporter of an
+passes the checks of publication and its own `*_test.star`; a test is bound
+at its defaults and at every other option of every choice; each service of
+a test answers metrics, itself or through its exporter (`pg-noop`
+and an own image that names none have only their container's), and stands on a link (the exporter of an
 external database has nothing to link to); no port is claimed twice; the test names what
 is under test; the files of every machine are written with the addresses of
 a bound stand; every `stroppy_*` name in a metric expression is a series

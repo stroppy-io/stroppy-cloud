@@ -1,0 +1,9 @@
+{
+  "title": "TPC-DS on MariaDB with Galera",
+  "about": "Ninety-nine analytic queries: one stream, several at once, then with updates of the data. Three servers certify every transaction together, the load goes to one of them.",
+  "steps.bench": "Load and benchmark",
+  "files.report": "stroppy report",
+  "sections.results": "Results",
+  "needs.qphds": "the whole sequence",
+  "ranks.best": "Best result"
+}

@@ -4,5 +4,8 @@
   "inputs.preset": "Machine size",
   "hints.preset": "A size of the cloud's own list, as medium.",
   "inputs.nodes": "Database nodes",
-  "inputs.storage_groups": "Storage groups"
+  "inputs.storage_groups": "Storage groups",
+  "inputs.storage_gb": "Storage limit, GB",
+  "inputs.request_units": "Request units per second",
+  "hints.request_units": "The ceiling the cloud keeps; 0 is none."
 }

@@ -15,6 +15,9 @@ CLIENTS = {
     "ydb": ydb_client,
 }
 
+# What a run is called in the list and on the rating.
+NAMES = {"postgres": "PostgreSQL", "mysql": "MySQL", "cockroach": "CockroachDB", "picodata": "Picodata", "ydb": "YDB"}
+
 def address(protocol, host, port, user, password, database):
     """The address stroppy takes, spelled the protocol's way."""
     who = user + (":" + password if password else "")

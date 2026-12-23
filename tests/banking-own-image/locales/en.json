@@ -1,0 +1,15 @@
+{
+  "title": "Banking on a database from your image",
+  "about": "Transfers money between accounts and then checks that none was lost. One container of the image you give.",
+  "inputs.protocol": "Protocol",
+  "hints.protocol": "What the database speaks.",
+  "inputs.protocol.postgres": "PostgreSQL",
+  "inputs.protocol.mysql": "MySQL",
+  "inputs.protocol.cockroach": "CockroachDB",
+  "inputs.protocol.picodata": "Picodata",
+  "steps.work": "Load, transfers and check",
+  "files.report": "stroppy report",
+  "sections.results": "Results",
+  "needs.tps": "the measurement has to finish",
+  "ranks.best": "Best result"
+}

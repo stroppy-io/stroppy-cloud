@@ -1,8 +1,6 @@
 {
   "title": "TPC-C on CockroachDB",
-  "about": "One node or a cluster behind a balancer: what does spreading the data cost?",
-  "inputs.nodes": "Nodes",
-  "hints.nodes": "Three and more keep three copies of every row.",
+  "about": "Orders in warehouses. One node.",
   "steps.fill": "Load",
   "steps.work": "Measurement",
   "files.report": "stroppy report",

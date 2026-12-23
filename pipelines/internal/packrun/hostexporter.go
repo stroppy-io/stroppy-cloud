@@ -35,7 +35,10 @@ func nodeExporterCmd() []string {
 	base := []string{
 		"--path.rootfs=/host", "--path.procfs=/host/proc", "--path.sysfs=/host/sys",
 		"--path.udev.data=/host/run/udev/data", fmt.Sprintf("--web.listen-address=127.0.0.1:%d", spec.NodeExporterPort),
-		"--collector.cpu.info",
+		"--collector.cpu.info", "--collector.stat.softirq",
+		// Every field of the kernel's counters: by default 7 of vmstat's 227
+		// and 42 of netstat's 424.
+		"--collector.vmstat.fields=.*", "--collector.netstat.fields=.*",
 	}
 	collectors := nodeCollectors()
 	cmd := make([]string, 0, len(base)+len(collectors))

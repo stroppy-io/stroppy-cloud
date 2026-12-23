@@ -2,5 +2,13 @@
   "title": "YDB",
   "about": "Storage and compute nodes of YDB.",
   "inputs.version": "Version",
-  "metrics.ydb_load": "Node load, %"
+  "metrics.ydb_queries": "Queries per second",
+  "metrics.ydb_latency": "Query latency, 99th percentile, ms",
+  "metrics.ydb_aborts": "Aborted transactions per second",
+  "metrics.ydb_commit": "Commit across shards, 99th percentile, ms",
+  "metrics.ydb_cores": "Busy cores by pool",
+  "metrics.ydb_memory": "Memory against the limit, %",
+  "metrics.ydb_log": "Write to a tablet's log, 99th percentile, ms",
+  "metrics.ydb_disk_write": "Disk write, 99th percentile, ms",
+  "metrics.ydb_disk_bytes": "Bytes written to disks per second"
 }

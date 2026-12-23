@@ -1,5 +1,6 @@
 # ProxySQL in front of MySQL or MariaDB: it follows the primary by itself.
 load("@stand", "service")
+load("@test", "pick")
 load("stroppy/mysql@v1", "login", "monitor")
 load("stroppy/std@v1", "product")
 
@@ -8,6 +9,15 @@ PORT = 6033
 _admin, _rest = 6032, 6070
 _conf = "/etc/proxysql.cnf"
 _writer, _backup, _reader, _offline = 10, 30, 20, 40
+
+# What the Metrics tab of a run watches on the proxy.
+metrics = [
+    pick("proxysql_queries", expr = 'sum by (hostgroup, endpoint) (rate(proxysql_connpool_conns_queries_total[1m]))'),
+    pick("proxysql_connections", expr = 'sum by (endpoint, status) (proxysql_connpool_conns)'),
+    pick("proxysql_clients", name = "proxysql_client_connections_connected"),
+    pick("proxysql_ping", expr = 'max by (endpoint) (proxysql_connpool_conns_latency_us)'),
+    pick("proxysql_errors", expr = 'sum by (code, address) (rate(mysql_error_total[1m]))'),
+]
 
 def _block(name, rows):
     return "%s =\n(\n%s\n)\n" % (name, ",\n".join(["    { " + ", ".join(["%s=%s" % (k, json.encode(row[k])) for k in row]) + " }" for row in rows]))

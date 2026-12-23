@@ -1,0 +1,14 @@
+{
+  "title": "Короткая транзакция на базе из вашего образа",
+  "about": "Одна короткая транзакция с чтением и записью в одной таблице. Один контейнер из образа, который вы укажете.",
+  "inputs.protocol": "Протокол",
+  "hints.protocol": "На чём говорит база.",
+  "inputs.protocol.postgres": "PostgreSQL",
+  "inputs.protocol.mysql": "MySQL",
+  "inputs.protocol.cockroach": "CockroachDB",
+  "steps.work": "Загрузка и замер",
+  "files.report": "Отчёт stroppy",
+  "sections.results": "Результаты",
+  "needs.tps": "замер должен дойти до конца",
+  "ranks.best": "Лучший результат"
+}

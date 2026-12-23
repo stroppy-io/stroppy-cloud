@@ -10,6 +10,9 @@ def to(other, protocol = None, port = None, label = None, local = False):
 def _link(start, t):
     return link(start, t.service, protocol = t.protocol, port = t.port, label = t.label, local = t.local)
 
+# What small helpers in Python run on.
+PYTHON = "python:3.13-alpine"
+
 def product(service, port, protocol = "tcp", items = [], talks = [], cluster = None, **facts):
     """One product on the stand.
 
@@ -30,6 +33,38 @@ def assemble(roles, products, generator = None, talks = [], extra = []):
     for one in products:
         out += one.items
     return out + [_link(generator, t) for t in talks]
+
+# -- A second metrics endpoint. The agent reads one per container; a server
+# that spreads its metrics over two gets a neighbour that passes the other on. --
+_RELAY = """
+import http.server, sys, urllib.error, urllib.request
+
+class Relay(http.server.BaseHTTPRequestHandler):
+    def do_GET(self):
+        try:
+            with urllib.request.urlopen(sys.argv[2], timeout=8) as answer:
+                status, kind, body = answer.status, answer.headers.get("Content-Type", "text/plain"), answer.read()
+        except (OSError, urllib.error.URLError) as error:
+            status, kind, body = 502, "text/plain", str(error).encode()
+        self.send_response(status)
+        self.send_header("Content-Type", kind)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, *args):
+        pass
+
+http.server.ThreadingHTTPServer(("127.0.0.1", int(sys.argv[1])), Relay).serve_forever()
+"""
+
+def metrics_relay(key, on, server, address, port):
+    """What `server` answers at `address`, :port/path on its own machine, read
+    as this service's metrics. port: a free one of the machine."""
+    script = "/etc/stroppy/relay.py"
+    relay = service(key, on = on, image = PYTHON, ports = [port], restart = "always", after = [server], scrape = ":%d/metrics" % port,
+                    files = {script: _RELAY}, cmd = ["python3", script, str(port), "http://127.0.0.1" + address])
+    return product(relay, port, protocol = "http", talks = [struct(service = server, protocol = "http", port = int(address[1:].partition("/")[0]), label = "metrics", local = True)]).items
 
 # -- The kernel of a database's machine. A test that wants its machines
 # prepared adds database_host(...) to the stand; without it they stay as the

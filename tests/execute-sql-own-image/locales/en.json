@@ -1,0 +1,16 @@
+{
+  "title": "Your SQL on a database from your image",
+  "about": "Runs your SQL over and over in every session. One container of the image you give.",
+  "inputs.protocol": "Protocol",
+  "hints.protocol": "What the database speaks.",
+  "inputs.protocol.postgres": "PostgreSQL",
+  "inputs.protocol.mysql": "MySQL",
+  "inputs.protocol.cockroach": "CockroachDB",
+  "inputs.protocol.picodata": "Picodata",
+  "inputs.protocol.ydb": "YDB",
+  "steps.work": "Load and measurement",
+  "files.report": "stroppy report",
+  "sections.results": "Results",
+  "needs.qps": "the measurement has to finish",
+  "ranks.best": "Best result"
+}

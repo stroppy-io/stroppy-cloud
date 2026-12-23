@@ -1,0 +1,11 @@
+{
+  "title": "TPC-H on a Picodata cluster",
+  "about": "Twenty-two analytic queries. Three shards, each kept as many times as asked, behind HAProxy.",
+  "inputs.copies": "Copies of every row",
+  "hints.copies": "Each copy adds three machines.",
+  "steps.bench": "Load and queries",
+  "files.report": "stroppy report",
+  "sections.results": "Results",
+  "needs.pass_seconds": "every query has to finish",
+  "ranks.best": "Best result"
+}

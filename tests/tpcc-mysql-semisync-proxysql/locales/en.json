@@ -1,0 +1,12 @@
+{
+  "title": "TPC-C on MySQL with semi-synchronous replicas behind ProxySQL",
+  "about": "Orders in warehouses. A primary and two replicas: a commit waits until a replica has the transaction. ProxySQL stands in front and sends the load to the primary.",
+  "inputs.acks": "Replicas a commit waits for",
+  "hints.acks": "The commit returns once this many replicas have the transaction.",
+  "steps.fill": "Load",
+  "steps.work": "Measurement",
+  "files.report": "stroppy report",
+  "sections.results": "Results",
+  "needs.tpmc": "the measurement has to finish",
+  "ranks.best": "Best result"
+}

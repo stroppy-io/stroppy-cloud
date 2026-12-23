@@ -88,12 +88,12 @@ func TestGalleryIsWellFormed(t *testing.T) {
 func TestListNarrowsToATest(t *testing.T) {
 	t.Parallel()
 
-	var tpcb []string
-	for _, e := range examples.List("stroppy/tpcb-server") {
-		tpcb = append(tpcb, e.ID)
+	var tpcc []string
+	for _, e := range examples.List("stroppy/tpcc-postgres") {
+		tpcc = append(tpcc, e.ID)
 	}
 
-	require.Equal(t, []string{"tpcb-mysql", "tpcb-cockroach"}, tpcb)
+	require.Equal(t, []string{"tpcc-postgres-smoke", "tpcc-postgres-standard"}, tpcc)
 	require.Len(t, examples.List(""), len(examples.Gallery))
 	require.Empty(t, examples.List("acme/nothing"))
 }

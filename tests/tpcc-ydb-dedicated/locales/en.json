@@ -1,0 +1,10 @@
+{
+  "title": "TPC-C on YDB Dedicated",
+  "about": "Orders in warehouses. The database is the cloud's, on machines of its own.",
+  "steps.fill": "Load",
+  "steps.work": "Measurement",
+  "files.report": "stroppy report",
+  "sections.results": "Results",
+  "needs.tpmc": "the measurement has to finish",
+  "ranks.best": "Best result"
+}

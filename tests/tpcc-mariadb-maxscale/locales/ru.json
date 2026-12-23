@@ -1,0 +1,10 @@
+{
+  "title": "TPC-C на MariaDB за MaxScale",
+  "about": "Заказы на складах. Один сервер. Перед ними MaxScale, он отправляет нагрузку на главный.",
+  "steps.fill": "Загрузка",
+  "steps.work": "Замер",
+  "files.report": "Отчёт stroppy",
+  "sections.results": "Результаты",
+  "needs.tpmc": "замер должен дойти до конца",
+  "ranks.best": "Лучший результат"
+}

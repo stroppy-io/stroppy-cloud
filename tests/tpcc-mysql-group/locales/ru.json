@@ -1,0 +1,10 @@
+{
+  "title": "TPC-C на MySQL с Group Replication",
+  "about": "Заказы на складах. Три сервера согласуют каждую транзакцию, запись принимает один.",
+  "steps.fill": "Загрузка",
+  "steps.work": "Замер",
+  "files.report": "Отчёт stroppy",
+  "sections.results": "Результаты",
+  "needs.tpmc": "замер должен дойти до конца",
+  "ranks.best": "Лучший результат"
+}

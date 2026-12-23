@@ -1,0 +1,9 @@
+{
+  "title": "TPC-B on YDB",
+  "about": "The bank teller transaction. One machine keeps the data and runs the queries.",
+  "steps.work": "Load and measurement",
+  "files.report": "stroppy report",
+  "sections.results": "Results",
+  "needs.tps": "the measurement has to finish",
+  "ranks.best": "Best result"
+}

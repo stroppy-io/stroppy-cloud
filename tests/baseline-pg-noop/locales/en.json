@@ -1,0 +1,9 @@
+{
+  "title": "A short transaction on pg-noop",
+  "about": "One short read and write transaction over one table. It answers PostgreSQL's protocol and stores nothing: this is the ceiling of the load itself.",
+  "steps.work": "Load and measurement",
+  "files.report": "stroppy report",
+  "sections.results": "Results",
+  "needs.tps": "the measurement has to finish",
+  "ranks.best": "Best result"
+}

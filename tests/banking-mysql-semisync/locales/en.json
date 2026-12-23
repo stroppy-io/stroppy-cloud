@@ -1,0 +1,11 @@
+{
+  "title": "Banking on MySQL with semi-synchronous replicas",
+  "about": "Transfers money between accounts and then checks that none was lost. A primary and two replicas: a commit waits until a replica has the transaction.",
+  "inputs.acks": "Replicas a commit waits for",
+  "hints.acks": "The commit returns once this many replicas have the transaction.",
+  "steps.work": "Load, transfers and check",
+  "files.report": "stroppy report",
+  "sections.results": "Results",
+  "needs.tps": "the measurement has to finish",
+  "ranks.best": "Best result"
+}

@@ -1,0 +1,38 @@
+# A short transaction on no database. Nobody answers the queries: stroppy alone.
+load("@stand", "role")
+load("@test", "file", "hw_class", "rank", "step", "test")
+load("@ui", "chart", "grid", "pages", "section", "stat")
+load("stroppy/baseline@v1", "baseline", baseline_fields = "fields")
+load("stroppy/std@v1", "assemble")
+load("stroppy/stroppy@v1", "errors", "latency", "progress_of", "qps", "tps", "transaction_metrics", "values", stroppy_failures = "failures",
+     stroppy_fields = "fields")
+
+client = struct(driver = "noop", pool = None, options = {})
+
+def stand(i, env):
+    runner = role("runner", generator = True)
+
+    return assemble([runner], [], generator = runner)
+
+work = step("work", progress = progress_of("work"))
+report = file("report")
+
+def run(ctx, i, st):
+    runner, address = st.runner.first(), "noop://localhost"
+
+    result = baseline(ctx, runner, address, client, i.rows, i.vus, i.duration, work)
+
+    ctx.save(report, m = runner, path = result.path)
+    ctx.record(values(result))
+
+baseline_noop = test(
+    "stroppy/baseline-noop", "1.0.0",
+    inputs = [baseline_fields.rows, stroppy_fields.vus, stroppy_fields.duration],
+    stand = stand, run = run, steps = [work],
+    measures = [tps, qps, latency, errors], score = tps,
+    system = lambda i: {"noop": ""},
+    ranks = [rank("best", tps, aggregate = "best", compare_by = [baseline_fields.rows], partition = [hw_class()])],
+    metrics = transaction_metrics,
+    files = [report], failures = stroppy_failures,
+    pages = pages(results = section("results", grid(stat(tps.value()), stat(qps.value()), stat(latency.value()), stat(errors.value())), chart(tps.series()), chart(latency.series()))),
+)

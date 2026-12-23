@@ -1,0 +1,9 @@
+{
+  "title": "Banking on MariaDB with semi-synchronous replicas behind MaxScale",
+  "about": "Transfers money between accounts and then checks that none was lost. A primary and two replicas: a commit waits until a replica has the transaction. MaxScale stands in front and sends the load to the primary.",
+  "steps.work": "Load, transfers and check",
+  "files.report": "stroppy report",
+  "sections.results": "Results",
+  "needs.tps": "the measurement has to finish",
+  "ranks.best": "Best result"
+}

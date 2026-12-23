@@ -1,8 +1,6 @@
 {
   "title": "TPC-C на Picodata",
-  "about": "Кластер Picodata: сколько стоят копии данных?",
-  "inputs.copies": "Копии данных",
-  "hints.copies": "Каждая копия добавляет три машины.",
+  "about": "Заказы на складах. Одна машина.",
   "steps.fill": "Загрузка",
   "steps.work": "Замер",
   "files.report": "Отчёт stroppy",

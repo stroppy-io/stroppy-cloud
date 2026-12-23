@@ -1,0 +1,9 @@
+{
+  "title": "TPC-B on MariaDB with semi-synchronous replicas",
+  "about": "The bank teller transaction. A primary and two replicas: a commit waits until a replica has the transaction.",
+  "steps.work": "Load and measurement",
+  "files.report": "stroppy report",
+  "sections.results": "Results",
+  "needs.tps": "the measurement has to finish",
+  "ranks.best": "Best result"
+}

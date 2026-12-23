@@ -1,6 +1,6 @@
-# TPC-C on YDB: storage nodes keep the data, database nodes run the queries.
+# TPC-C on YDB. One machine keeps the data and runs the queries.
 load("@stand", "disk", "role")
-load("@test", "file", "hw_class", "input", "rank", "step", "test")
+load("@test", "file", "hw_class", "rank", "step", "test")
 load("@ui", "chart", "grid", "pages", "section", "stat")
 load("stroppy/std@v1", "assemble", "database_host", "to")
 load("stroppy/stroppy@v1", "errors", "latency", "progress_of", "qps", "tps", "transaction_metrics", stroppy_failures = "failures",
@@ -8,27 +8,22 @@ load("stroppy/stroppy@v1", "errors", "latency", "progress_of", "qps", "tps", "tr
 load("stroppy/tpcc@v1", "gigabytes", "load_data", "measure_rate", "tpmc", "values", tpcc_fields = "fields")
 load("stroppy/ydb@v1", "client", "kernel", "url", "ydb", ydb_fields = "fields", ydb_metrics = "metrics")
 
-# The question of this test: what does erasure coding cost?
-erasure = input.choice("erasure", ["none", "block-4-2"], default = "none", facet = "option")
-
 def stand(i, env):
-    count   = 8 if i.erasure == "block-4-2" else 1
-    need    = gigabytes(i.warehouses) * (1.5 if count > 1 else 1) / count
-    storage = role("storage", count = count, disks = [disk("data", need = (need if need > 80 else 80) + 30, cls = "ssd", mount = "/data")])
-    compute = role("compute", disks = [disk("data", need = 30, cls = "ssd", mount = "/data")])
-    runner  = role("runner", generator = True)
+    size   = gigabytes(i.warehouses) * 1.5
+    # A storage file is no smaller than 80 GB.
+    db     = role("db", disks = [disk("data", need = (size if size > 80 else 80) + 10, cls = "ssd", mount = "/data")])
+    runner = role("runner", generator = True)
 
-    cluster = ydb(storage = storage, compute = compute, version = i.version, erasure = i.erasure)
-    prepare = [item for r in [storage, compute] for item in database_host(r, thp = kernel.thp, sysctl = kernel.sysctl)]
+    cluster = ydb(storage = db, compute = db, version = i.version)
 
-    return assemble([storage, compute, runner], [cluster], generator = runner, talks = [to(cluster, label = "transactions")], extra = prepare)
+    return assemble([db, runner], [cluster], generator = runner, talks = [to(cluster, label = "transactions")],
+                    extra = database_host(db, thp = kernel.thp, sysctl = kernel.sysctl))
 
 fill, work = step("fill", progress = progress_of("fill")), step("work", progress = progress_of("work"))
 report = file("report")
 
 def run(ctx, i, st):
-    runner = st.runner.first()
-    address = url(st.ydb.first().ip)
+    runner, address = st.runner.first(), url(st.ydb.first().ip)
 
     load_data(ctx, runner, address, client, i.warehouses, fill)
     result = measure_rate(ctx, runner, address, client, i.warehouses, i.vus, i.duration, work)
@@ -38,9 +33,10 @@ def run(ctx, i, st):
 
 tpcc_ydb = test(
     "stroppy/tpcc-ydb", "1.0.0",
-    inputs = [ydb_fields.version, erasure, tpcc_fields.warehouses, stroppy_fields.vus, stroppy_fields.duration],
+    inputs = [ydb_fields.version, tpcc_fields.warehouses, stroppy_fields.vus, stroppy_fields.duration],
     stand = stand, run = run, steps = [fill, work],
-    measures = [tpmc, tps, qps, latency, errors], score = tpmc, system = lambda i: {"YDB": i.version},
+    measures = [tpmc, tps, qps, latency, errors], score = tpmc,
+    system = lambda i: {"YDB": i.version},
     ranks = [rank("best", tpmc, aggregate = "best", compare_by = [tpcc_fields.warehouses], partition = [hw_class()])],
     metrics = transaction_metrics + ydb_metrics,
     files = [report], failures = stroppy_failures,

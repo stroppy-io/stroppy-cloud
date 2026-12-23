@@ -1,0 +1,9 @@
+{
+  "title": "Reads and writes by key on Picodata",
+  "about": "Lookups and writes by key in one table. One machine.",
+  "steps.work": "Load and measurement",
+  "files.report": "stroppy report",
+  "sections.results": "Results",
+  "needs.qps": "the measurement has to finish",
+  "ranks.best": "Best result"
+}

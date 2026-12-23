@@ -1,0 +1,11 @@
+{
+  "title": "TPC-B on a Picodata cluster",
+  "about": "The bank teller transaction. Three shards, each kept as many times as asked, behind HAProxy.",
+  "inputs.copies": "Copies of every row",
+  "hints.copies": "Each copy adds three machines.",
+  "steps.work": "Load and measurement",
+  "files.report": "stroppy report",
+  "sections.results": "Results",
+  "needs.tps": "the measurement has to finish",
+  "ranks.best": "Best result"
+}

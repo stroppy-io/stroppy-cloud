@@ -2,10 +2,11 @@
 # queries, each on the machines it is given (both may be one role's).
 load("@stand", "job", "service")
 load("@test", "input", "pick")
-load("stroppy/std@v1", "product")
+load("stroppy/std@v1", "metrics_relay", "product")
 
 PORT = 2136
 _storage_port, _interconnect, _monitor = 2135, 19001, 8765
+_public = 8775 # the metrics of the database itself, on the storage node and after it
 _conf, _state = "/opt/ydb/cfg/config.yaml", "/ydb_data"
 VERSIONS = {"26.3": "26.3.1.14", "26.2": "26.2.1.14", "26.1": "26.1.1.22", "25.4": "25.4.1.15"}
 # Machines an erasure needs, nodes that keep its state storage, the groups' width.
@@ -14,10 +15,21 @@ _erasures = {"none": (1, 0, 1), "block-4-2": (8, 5, 8), "mirror-3-dc": (9, 9, 9)
 fields = struct(version = input.choice("version", VERSIONS.keys(), default = "26.2", facet = "system"))
 client = struct(driver = "ydb", pool = "sql", options = {})
 
-# What the Metrics tab of a run watches on a YDB node: its load as the node
-# itself reports it to the workload manager.
+# What the Metrics tab of a run watches on a YDB cluster, down from the queries
+# to the disks. Its counters keep their group in the label `counters`.
+def _p99(selector):
+    return "histogram_quantile(0.99, sum by (le) (rate(%s[1m])))" % selector
+
 metrics = [
-    pick("ydb_load", name = "AverageLoadPercentage"),
+    pick("ydb_queries", expr = 'sum(rate({__name__=~"Requests_Query(Execute|ExecPrepared)", counters="kqp"}[1m]))'),
+    pick("ydb_latency", expr = _p99('{__name__=~"Query_(Execute|ExecPrepared)LatencyMs_bucket", counters="kqp"}')),
+    pick("ydb_aborts", expr = 'sum(rate(Transactions_Aborted{counters="kqp"}[1m]))'),
+    pick("ydb_commit", expr = _p99('TxTotalTimesMs_bucket{counters="proxy"}')),
+    pick("ydb_cores", expr = 'sum by ("graphene.agent", execpool) (rate(ElapsedMicrosec{counters="utils"}[1m])) / 1e6'),
+    pick("ydb_memory", expr = '100 * sum by ("graphene.agent") (Stats_AnonRss{counters="utils"}) / sum by ("graphene.agent") (Stats_HardLimit{counters="utils"})'),
+    pick("ydb_log", expr = _p99('responseTimeMs_bucket{counters="dsproxynode", handleClass="PutTabletLog"}')),
+    pick("ydb_disk_write", expr = _p99('deviceWriteDurationMs_bucket{counters="pdisks"}')),
+    pick("ydb_disk_bytes", expr = 'sum by ("graphene.agent") (rate(DeviceBytesWritten{counters="pdisks"}[1m]))'),
 ]
 # Its allocator reserves address space it may not touch and asks for huge
 # pages by madvise: database_host(role, **ydb_host).
@@ -103,7 +115,7 @@ def ydb(storage, compute, key = "ydb", version = "26.2", data = "data", erasure 
     store = service(
         key + "_storage", on = storage, image = image, entrypoint = ["/bin/sh"], ports = [_storage_port, _interconnect, _monitor], cmd = store_cmd,
         files = lambda m: {_conf: config(m, "STORAGE")}, mounts = {_state: data + "/ydb-storage"}, restart = "always", ulimits = limits,
-        ready = ["CMD", "bash", "-ec", "exec 3<>/dev/tcp/127.0.0.1/%d" % _storage_port], scrape = ":%d/counters/prometheus" % _monitor,
+        ready = ["CMD", "bash", "-ec", "exec 3<>/dev/tcp/127.0.0.1/%d" % _storage_port], scrape = ":%d/counters/prometheus?@private=1" % _monitor,
     )
     form = job(
         key + "_init", on = storage.first(), image = image, entrypoint = ["/bin/sh"], after = [store], files = lambda m: {_conf: config(m, "STORAGE")},
@@ -118,10 +130,10 @@ def ydb(storage, compute, key = "ydb", version = "26.2", data = "data", erasure 
             "--data-center", centre(m, [p.machine.name for p in server.on(compute).instances()].index(m.name), server.on(compute).instances() if erasure != "mirror-3-dc" else store.on(storage).instances()), "--rack", m.name.replace("_", "-")],
         files = lambda m: {_conf: config(m, "COMPUTE")}, mounts = {_state: data + "/ydb"}, restart = "always", ulimits = limits,
         # Ready when it knows its database's endpoints.
-        ready = ["CMD-SHELL", 'test -n "$(/ydb -e grpc://127.0.0.1:%d -d %s discovery list)"' % (PORT, database)], scrape = ":%d/counters/prometheus" % (_monitor + together),
+        ready = ["CMD-SHELL", 'test -n "$(/ydb -e grpc://127.0.0.1:%d -d %s discovery list)"' % (PORT, database)], scrape = ":%d/counters/prometheus?@private=1" % (_monitor + together),
     )
     kept = product(store, _interconnect, protocol = "interconnect", cluster = struct(port = _interconnect, label = "blobs") if storage.count > 1 else None)
     asks = [struct(service = store, protocol = "grpc", port = _storage_port, label = "node broker", local = False),
             struct(service = store, protocol = "interconnect", port = _interconnect, label = "data", local = False)]
-    return product(server, PORT, protocol = "grpc", items = kept.items + [form], talks = asks, on = compute, made = [form],
+    return product(server, PORT, protocol = "grpc", items = kept.items + [form] + metrics_relay(key + "_database_metrics", compute, server, ":%d/counters/name_label=name/prometheus" % (_monitor + together), _public), talks = asks, on = compute, made = [form],
                    cluster = struct(port = _interconnect + together, label = "distributed queries") if compute.count > 1 else None)

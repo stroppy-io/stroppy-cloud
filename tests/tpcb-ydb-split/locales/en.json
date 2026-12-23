@@ -1,0 +1,11 @@
+{
+  "title": "TPC-B on YDB with separate storage",
+  "about": "The bank teller transaction. One machine keeps the data, others run the queries.",
+  "inputs.compute": "Machines that run queries",
+  "hints.compute": "They keep no data: more of them add processors.",
+  "steps.work": "Load and measurement",
+  "files.report": "stroppy report",
+  "sections.results": "Results",
+  "needs.tps": "the measurement has to finish",
+  "ranks.best": "Best result"
+}

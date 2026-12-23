@@ -1,0 +1,17 @@
+{
+  "title": "TPC-B на базе, которая уже работает",
+  "about": "Транзакция банковского кассира. Поднимается только машина нагрузки.",
+  "inputs.protocol": "Протокол",
+  "hints.protocol": "На чём говорит база.",
+  "inputs.protocol.postgres": "PostgreSQL",
+  "inputs.protocol.mysql": "MySQL",
+  "inputs.protocol.cockroach": "CockroachDB",
+  "inputs.protocol.picodata": "Picodata",
+  "inputs.protocol.ydb": "YDB",
+  "rules.no_procedures": "В Picodata и YDB нет хранимых процедур.",
+  "steps.work": "Загрузка и замер",
+  "files.report": "Отчёт stroppy",
+  "sections.results": "Результаты",
+  "needs.tps": "замер должен дойти до конца",
+  "ranks.best": "Лучший результат"
+}

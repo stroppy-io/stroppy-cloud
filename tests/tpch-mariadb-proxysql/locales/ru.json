@@ -1,0 +1,9 @@
+{
+  "title": "TPC-H на MariaDB за ProxySQL",
+  "about": "Двадцать два аналитических запроса. Один сервер. Перед ними ProxySQL, он отправляет нагрузку на главный.",
+  "steps.bench": "Загрузка и бенчмарк",
+  "files.report": "Отчёт stroppy",
+  "sections.results": "Результаты",
+  "needs.qphh": "полный режим",
+  "ranks.best": "Лучший результат"
+}

@@ -1,0 +1,11 @@
+{
+  "title": "Banking on a CockroachDB cluster",
+  "about": "Transfers money between accounts and then checks that none was lost. Every node takes clients, HAProxy spreads them, each row is kept three times.",
+  "inputs.nodes": "Nodes",
+  "hints.nodes": "A cluster needs an odd number to keep a majority.",
+  "steps.work": "Load, transfers and check",
+  "files.report": "stroppy report",
+  "sections.results": "Results",
+  "needs.tps": "the measurement has to finish",
+  "ranks.best": "Best result"
+}

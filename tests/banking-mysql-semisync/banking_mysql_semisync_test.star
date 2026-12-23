@@ -1,0 +1,18 @@
+load("@testing", "t")
+load("test.star", "banking_mysql_semisync")
+
+REPORT = json.encode({"errors": {"terminal_errors": 0}, "metrics": {"tps": {"total": 700}, "queries_per_second": {"total": 2800}}, "workload_reports": []})
+
+def test_the_stand():
+    st = t.stand(banking_mysql_semisync, inputs = {})
+    t.eq([st.mysql.count, st.mysql_replica.count], [1, 2])
+
+def test_the_load_goes_to_the_server():
+    ctx = t.fake_ctx(files = {"/ws/out/report.json": REPORT}, inputs = {})
+    t.run(banking_mysql_semisync, ctx)
+    call = t.calls(ctx, "container")[-1]
+    t.eq(["--accounts" in call["args"], ":3306)" in str(call)], [True, True])
+
+def test_a_commit_waits_for_the_replicas_asked():
+    st = t.stand(banking_mysql_semisync, inputs = {"acks": 2})
+    t.eq("wait_for_replica_count = 2\n" in "\n".join(list(st.mysql.files(st.db.first()).values())), True)

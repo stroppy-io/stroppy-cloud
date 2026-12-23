@@ -1,0 +1,11 @@
+{
+  "title": "TPC-B on YDB with mirror-3-dc",
+  "about": "The bank teller transaction. Nine storage machines by threes over data centres, every row kept three times.",
+  "inputs.compute": "Machines that run queries",
+  "hints.compute": "They keep no data: more of them add processors.",
+  "steps.work": "Load and measurement",
+  "files.report": "stroppy report",
+  "sections.results": "Results",
+  "needs.tps": "the measurement has to finish",
+  "ranks.best": "Best result"
+}

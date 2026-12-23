@@ -1,0 +1,9 @@
+{
+  "title": "TPC-B on YDB Serverless",
+  "about": "The bank teller transaction. The database is the cloud's, paid by request.",
+  "steps.work": "Load and measurement",
+  "files.report": "stroppy report",
+  "sections.results": "Results",
+  "needs.tps": "the measurement has to finish",
+  "ranks.best": "Best result"
+}

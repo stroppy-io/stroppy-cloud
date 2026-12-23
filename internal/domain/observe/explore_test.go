@@ -3,6 +3,7 @@ package observe
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -285,5 +286,50 @@ func TestSeriesExprPublicKeepsTheRunsOwnSeries(t *testing.T) {
 	// Container stats are the run's own by name.
 	if c, _ := seriesExpr("docker.container.cpu.percent", []string{`__name__="docker.container.cpu.percent"`}, "value", time.Minute, nil, "sum", true); strings.Contains(c, " or ") {
 		t.Errorf("container expr = %s", c)
+	}
+}
+
+// A name with more series than are drawn: the store picks the highest
+// averages itself, and the answer still tells how many there are.
+func TestMetricSeriesOfAWideName(t *testing.T) {
+	t.Parallel()
+	store := &exploreStore{answer: func(query string) string {
+		if strings.HasPrefix(query, "count(") {
+			return matrix(`{"metric":{},"values":[[1800000060,"900"],[1800000120,"970"]]}`)
+		}
+
+		rows := make([]string, maxSeries)
+		for i := range rows {
+			rows[i] = fmt.Sprintf(`{"metric":{"graphene.agent":"fa7f5b0c-db-1","cpu":"%d"},"values":[[1800000060,"1"]]}`, i)
+		}
+
+		return matrix(rows...)
+	}}
+	r := exploreRun(t)
+
+	res, err := NewService(exploreRuns{r}, nil, store).MetricSeries(t.Context(), auth.Actor{}, uuid.New(), r.ID, SeriesQuery{Name: "node_softnet_processed_total", Fn: "rate"})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if !strings.HasPrefix(store.queries[0], "topk_avg(100, rate(") || !res.Truncated || res.Total != 970 || len(res.Series) != maxSeries {
+		t.Fatalf("query %s, truncated %v, total %d, drawn %d", store.queries[0], res.Truncated, res.Total, len(res.Series))
+	}
+}
+
+func TestNameSelectors(t *testing.T) {
+	t.Parallel()
+
+	if got := nameSelectors([]string{"a", "b"}); !slices.Equal(got, []string{`{__name__=~".+"}`}) {
+		t.Errorf("a small run: %v", got)
+	}
+
+	want := []string{
+		`{__name__=~".+","graphene.agent"=~"a|b|c|d"}`,
+		`{__name__=~".+","graphene.agent"=~"e"}`,
+		`{__name__=~".+","graphene.agent"!~"a|b|c|d|e"}`,
+	}
+	if got := nameSelectors([]string{"a", "b", "c", "d", "e"}); !slices.Equal(got, want) {
+		t.Errorf("a wide run: %v, want %v", got, want)
 	}
 }

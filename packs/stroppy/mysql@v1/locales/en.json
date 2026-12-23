@@ -3,6 +3,13 @@
   "about": "One server, replicas or Group Replication, with exporters.",
   "inputs.version": "Version",
   "metrics.mysql_cache": "InnoDB buffer pool hit ratio, %",
-  "metrics.mysql_slow": "Slow queries per second",
-  "metrics.mysql_threads": "Threads by kind"
+  "metrics.mysql_threads": "Threads by kind",
+  "metrics.mysql_statements": "Commits, rollbacks and queries per second",
+  "metrics.mysql_checkpoint": "Redo log in use, %",
+  "metrics.mysql_lock_wait": "Average row lock wait, ms",
+  "metrics.mysql_deadlocks": "Deadlocks per second",
+  "metrics.mysql_purge": "Old row versions not removed yet",
+  "metrics.mysql_lag": "Replica lag, seconds",
+  "metrics.mysql_group_queue": "Group Replication queues",
+  "metrics.galera_paused": "Time Galera held writes back, %"
 }

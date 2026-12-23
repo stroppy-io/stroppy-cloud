@@ -34,7 +34,9 @@ def _line(expr, label, value):
     return 'label_replace(%s, "%s", "%s", "", "")' % (expr, label, value)
 
 _iteration = "sum by (le) (rate(stroppy_iteration_duration_bucket[1m]))"
-_machines = [pick("cpu", name = "docker.container.cpu.percent"), pick("memory", name = "docker.container.memory.bytes")]
+# The library's docker.container.cpu.percent is an average since the start of
+# the container, and it misses the workload's job: the machine itself is read.
+_machines = [pick("cpu", expr = '100 * (1 - avg by ("graphene.agent") (rate(node_cpu_seconds_total{mode="idle"}[1m])))'), pick("memory", name = "docker.container.memory.bytes")]
 _errors = pick("errors", expr = " or ".join([
     _line("sum(rate(stroppy_terminal_errors_total[1m]))", "errors", "terminal"),
     _line("sum(rate(stroppy_failed_queries_total[1m]))", "errors", "failed query"),

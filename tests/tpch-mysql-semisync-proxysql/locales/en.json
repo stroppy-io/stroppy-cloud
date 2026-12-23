@@ -1,0 +1,11 @@
+{
+  "title": "TPC-H on MySQL with semi-synchronous replicas behind ProxySQL",
+  "about": "Twenty-two analytic queries. A primary and two replicas: a commit waits until a replica has the transaction. ProxySQL stands in front and sends the load to the primary.",
+  "inputs.acks": "Replicas a commit waits for",
+  "hints.acks": "The commit returns once this many replicas have the transaction.",
+  "steps.bench": "Load and benchmark",
+  "files.report": "stroppy report",
+  "sections.results": "Results",
+  "needs.qphh": "the full mode",
+  "ranks.best": "Best result"
+}

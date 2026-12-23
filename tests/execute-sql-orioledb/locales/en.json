@@ -1,0 +1,9 @@
+{
+  "title": "Your SQL on OrioleDB",
+  "about": "Runs your SQL over and over in every session. One server.",
+  "steps.work": "Load and measurement",
+  "files.report": "stroppy report",
+  "sections.results": "Results",
+  "needs.qps": "the measurement has to finish",
+  "ranks.best": "Best result"
+}

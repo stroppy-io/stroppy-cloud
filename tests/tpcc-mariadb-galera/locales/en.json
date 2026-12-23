@@ -1,0 +1,10 @@
+{
+  "title": "TPC-C on MariaDB with Galera",
+  "about": "Orders in warehouses. Three servers certify every transaction together, the load goes to one of them.",
+  "steps.fill": "Load",
+  "steps.work": "Measurement",
+  "files.report": "stroppy report",
+  "sections.results": "Results",
+  "needs.tpmc": "the measurement has to finish",
+  "ranks.best": "Best result"
+}

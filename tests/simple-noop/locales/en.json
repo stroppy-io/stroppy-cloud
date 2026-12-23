@@ -1,0 +1,9 @@
+{
+  "title": "Reads and writes by key on no database",
+  "about": "Lookups and writes by key in one table. Nobody answers the queries: stroppy alone.",
+  "steps.work": "Load and measurement",
+  "files.report": "stroppy report",
+  "sections.results": "Results",
+  "needs.qps": "the measurement has to finish",
+  "ranks.best": "Best result"
+}

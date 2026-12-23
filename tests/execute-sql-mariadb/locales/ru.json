@@ -1,0 +1,9 @@
+{
+  "title": "Ваш SQL на MariaDB",
+  "about": "Повторяет ваш SQL в каждой сессии. Один сервер.",
+  "steps.work": "Загрузка и замер",
+  "files.report": "Отчёт stroppy",
+  "sections.results": "Результаты",
+  "needs.qps": "замер должен дойти до конца",
+  "ranks.best": "Лучший результат"
+}

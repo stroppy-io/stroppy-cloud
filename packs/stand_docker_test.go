@@ -53,21 +53,18 @@ func TestStandsComeUp(t *testing.T) {
 		test   string
 		inputs map[string]any
 	}{
-		{"tpcc-cockroach", map[string]any{"nodes": "1"}},
-		{"tpcc-cockroach", map[string]any{"nodes": "3"}},
-		{"tpcc-picodata", nil},
-		{"tpcc-picodata", map[string]any{"copies": 2, "version": "26.1"}},
-		{"tpcc-ydb", nil},
-		{"tpcc-mysql", nil},
-		{"tpcc-mysql", map[string]any{"copies": "async", "proxy": true}},
-		{"tpcc-mysql", map[string]any{"copies": "semi_sync", "version": "8.0"}},
-		{"tpcc-mysql", map[string]any{"copies": "group", "proxy": true}},
-		{"tpcc-mariadb", nil},
-		{"tpcc-mariadb", map[string]any{"copies": "async", "proxy": "proxysql"}},
-		{"tpcc-mariadb", map[string]any{"copies": "async", "proxy": "maxscale"}},
-		{"tpcc-mariadb", map[string]any{"copies": "semi_sync"}},
-		{"tpcc-mariadb", map[string]any{"copies": "galera", "proxy": "proxysql"}},
-		{"tpcc-mariadb", map[string]any{"copies": "galera", "proxy": "maxscale"}},
+		{"tpcc-cockroach-cluster", nil},
+		{"tpcc-picodata-cluster", map[string]any{"copies": 2, "version": "26.1"}},
+		{"tpcc-ydb-split", nil},
+		{"tpcc-ydb-mirror", nil},
+		{"tpcc-mysql-async-proxysql", nil},
+		{"tpcc-mysql-semisync", map[string]any{"version": "8.0"}},
+		{"tpcc-mysql-group-proxysql", nil},
+		{"tpcc-mariadb-async-proxysql", nil},
+		{"tpcc-mariadb-async-maxscale", nil},
+		{"tpcc-mariadb-semisync", nil},
+		{"tpcc-mariadb-galera-proxysql", nil},
+		{"tpcc-mariadb-galera-maxscale", nil},
 		{"tpcc-pgbouncer", nil},
 		{"tpch-mpp", nil},
 		{"tpch-mpp", map[string]any{"release": "greenplum-6.27.1"}},
@@ -81,16 +78,16 @@ func TestStandsComeUp(t *testing.T) {
 	}
 }
 
-// Every load on every database it is offered on: one server each,
+// Every load on every database it has a test for: one server each,
 // the loads one after another, run by the test's own run() with the real
 // stroppy on tiny data.
 func TestLoadsRun(t *testing.T) {
 	t.Parallel()
 
 	type load struct {
-		test    string
-		inputs  map[string]any
-		without []string
+		name string
+		// inputs are the launch's; a test without one of them runs without it.
+		inputs map[string]any
 	}
 
 	short := func(extra map[string]any) map[string]any {
@@ -100,16 +97,14 @@ func TestLoadsRun(t *testing.T) {
 		return out
 	}
 	loads := []load{
-		{"tpcb-server", short(map[string]any{"branches": 1}), []string{"noop"}},
-		{"tpcb-server", short(map[string]any{"branches": 1, "procedures": true}), []string{"picodata", "ydb", "pg-noop", "noop"}},
-		{"tpcc-server", short(map[string]any{"warehouses": 1}), []string{"pg-noop", "noop"}},
-		{"tpcc-server", short(map[string]any{"warehouses": 1, "procedures": true}), []string{"picodata", "ydb", "pg-noop", "noop"}},
-		{"banking-server", short(map[string]any{"accounts": 10000}), []string{"orioledb", "cockroach", "ydb", "pg-noop", "noop"}},
-		{"baseline-server", short(map[string]any{"rows": 1000}), []string{"picodata", "ydb"}},
-		{"simple-server", short(nil), nil},
-		{"execute-sql-server", short(nil), nil},
-		{"tpch-server", map[string]any{"scale_factor": 0.01, "mode": "pass"}, []string{"pg-noop", "noop"}},
-		{"tpcds-server", map[string]any{"scale_factor": 0.01, "whole": false}, []string{"cockroach", "picodata", "pg-noop", "noop"}},
+		{"tpcb", short(map[string]any{"branches": 1})},
+		{"tpcc", short(map[string]any{"warehouses": 1})},
+		{"banking", short(map[string]any{"accounts": 10000})},
+		{"baseline", short(map[string]any{"rows": 1000})},
+		{"simple", short(nil)},
+		{"execute-sql", short(nil)},
+		{"tpch", map[string]any{"scale_factor": 0.01, "mode": "pass"}},
+		{"tpcds", map[string]any{"scale_factor": 0.01, "whole": false}},
 	}
 
 	// What the launch says beside the name of the database.
@@ -122,28 +117,29 @@ func TestLoadsRun(t *testing.T) {
 	}
 
 	for n, database := range []string{
-		"postgres-17", "postgres-18", "orioledb", "mysql", "mariadb", "cockroach", "picodata", "ydb", "pg-noop", "own-image", "external", "noop",
+		"postgres", "orioledb", "mysql", "mariadb", "cockroach", "picodata", "ydb", "pg-noop", "own-image", "external", "noop",
 	} {
 		t.Run(database, func(t *testing.T) {
 			t.Parallel()
 
 			// The transactional loads share a server, and so do the analytic
 			// ones: TPC-C and TPC-H both have a table named orders.
-			for kind, group := range map[string][]load{"transactions": loads[:8], "analytics": loads[8:]} {
+			for kind, group := range map[string][]load{"transactions": loads[:6], "analytics": loads[6:]} {
 				t.Run(kind, func(t *testing.T) {
 					raised := false
 
 					for _, one := range group {
-						if slices.Contains(one.without, database) {
+						test := one.name + "-" + database
+						if _, err := os.Stat(filepath.Join(testsRoot, test)); err != nil {
 							continue
 						}
 
 						inputs := maps.Clone(one.inputs)
-						inputs["database"] = database
 						maps.Copy(inputs, brought[database])
+						inputs = offered(t, test, inputs)
 
 						runs := &dockerCtx{Fake: ctx.NewFake()}
-						stand := dockerStandOf(t, 100+n, one.test, inputs, runs)
+						stand := dockerStandOf(t, 100+n, test, inputs, runs)
 
 						if !raised {
 							stand.outside = database == "external"
@@ -152,12 +148,29 @@ func TestLoadsRun(t *testing.T) {
 							raised = true
 						}
 
-						t.Run(fmt.Sprintf("%s%v", one.test, one.inputs["procedures"] != nil), func(t *testing.T) { stand.run(t, runs) })
+						t.Run(one.name, func(t *testing.T) { stand.run(t, runs) })
 					}
 				})
 			}
 		})
 	}
+}
+
+// offered are the inputs the test takes.
+func offered(t *testing.T, test string, inputs map[string]any) map[string]any {
+	t.Helper()
+
+	mod := moduleOf(t, filepath.Join(testsRoot, test))
+	loaded, err := newHost().Load(t.Context(), mod.closure, mod.name, required(test))
+	require.NoError(t, err)
+
+	defer loaded.Stop()
+
+	maps.DeleteFunc(inputs, func(key string, _ any) bool {
+		return !slices.ContainsFunc(loaded.Test.Inputs, func(input *abi.Input) bool { return input.Key == key })
+	})
+
+	return inputs
 }
 
 // dockerStandOf is a test of a package bound to machines of this computer.

@@ -1,4 +1,9 @@
 {
   "title": "HAProxy",
-  "about": "A balancer that asks each server whether it is alive."
+  "about": "A balancer that asks each server whether it is alive.",
+  "metrics.haproxy_sessions": "Sessions by server",
+  "metrics.haproxy_bytes": "Bytes per second by server",
+  "metrics.haproxy_queue": "Connections waiting for a server",
+  "metrics.haproxy_connect": "Average time to connect to a server, seconds",
+  "metrics.haproxy_up": "Servers that answer the check"
 }

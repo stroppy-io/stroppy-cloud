@@ -1,0 +1,9 @@
+{
+  "title": "A short transaction on OrioleDB",
+  "about": "One short read and write transaction over one table. One server.",
+  "steps.work": "Load and measurement",
+  "files.report": "stroppy report",
+  "sections.results": "Results",
+  "needs.tps": "the measurement has to finish",
+  "ranks.best": "Best result"
+}

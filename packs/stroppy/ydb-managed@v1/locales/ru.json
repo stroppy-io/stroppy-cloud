@@ -4,5 +4,8 @@
   "inputs.preset": "Размер машин",
   "hints.preset": "Размер из списка облака, например medium.",
   "inputs.nodes": "Узлов базы",
-  "inputs.storage_groups": "Групп хранения"
+  "inputs.storage_groups": "Групп хранения",
+  "inputs.storage_gb": "Предел хранилища, ГБ",
+  "inputs.request_units": "Единиц запроса в секунду",
+  "hints.request_units": "Предел, который держит облако; 0 — без предела."
 }

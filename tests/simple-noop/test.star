@@ -1,0 +1,38 @@
+# Reads and writes by key on no database. Nobody answers the queries: stroppy alone.
+load("@stand", "role")
+load("@test", "file", "hw_class", "rank", "step", "test")
+load("@ui", "chart", "grid", "pages", "section", "stat")
+load("stroppy/simple@v1", "simple")
+load("stroppy/std@v1", "assemble")
+load("stroppy/stroppy@v1", "errors", "latency", "progress_of", "qps", "tps", "transaction_metrics", "values", stroppy_failures = "failures",
+     stroppy_fields = "fields")
+
+client = struct(driver = "noop", pool = None, options = {})
+
+def stand(i, env):
+    runner = role("runner", generator = True)
+
+    return assemble([runner], [], generator = runner)
+
+work = step("work", progress = progress_of("work"))
+report = file("report")
+
+def run(ctx, i, st):
+    runner, address = st.runner.first(), "noop://localhost"
+
+    result = simple(ctx, runner, address, client, i.vus, i.duration, work)
+
+    ctx.save(report, m = runner, path = result.path)
+    ctx.record(values(result))
+
+simple_noop = test(
+    "stroppy/simple-noop", "1.0.0",
+    inputs = [stroppy_fields.vus, stroppy_fields.duration],
+    stand = stand, run = run, steps = [work],
+    measures = [tps, qps, latency, errors], score = qps,
+    system = lambda i: {"noop": ""},
+    ranks = [rank("best", qps, aggregate = "best", compare_by = [], partition = [hw_class()])],
+    metrics = transaction_metrics,
+    files = [report], failures = stroppy_failures,
+    pages = pages(results = section("results", grid(stat(tps.value()), stat(qps.value()), stat(latency.value()), stat(errors.value())), chart(qps.series()), chart(latency.series()))),
+)

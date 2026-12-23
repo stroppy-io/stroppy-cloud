@@ -11,11 +11,12 @@ import (
 )
 
 const (
-	tpcc        = "stroppy/tpcc-server@v1"
-	tpccPatroni = "stroppy/tpcc-patroni@v1"
-	tpcb        = "stroppy/tpcb-server@v1"
-	tpch        = "stroppy/tpch-server@v1"
-	banking     = "stroppy/banking-server@v1"
+	tpccPostgres  = "stroppy/tpcc-postgres@v1"
+	tpccPatroni   = "stroppy/tpcc-patroni@v1"
+	tpcbMySQL     = "stroppy/tpcb-mysql@v1"
+	tpcbCockroach = "stroppy/tpcb-cockroach@v1"
+	tpch          = "stroppy/tpch-postgres@v1"
+	banking       = "stroppy/banking-postgres@v1"
 
 	// smoke, benchmark and analytics are what an example is for.
 	smoke     = "smoke"
@@ -50,13 +51,13 @@ type Example struct {
 // Gallery is the list.
 var Gallery = []Example{
 	{
-		ID: "tpcc-postgres-smoke", Use: smoke, Test: tpcc,
-		Inputs:   map[string]any{databaseInput: postgres, scaleInput: smokeWarehouses, durationInput: "5m"},
+		ID: "tpcc-postgres-smoke", Use: smoke, Test: tpccPostgres,
+		Inputs:   map[string]any{scaleInput: smokeWarehouses, durationInput: "5m"},
 		Machines: server(smallVCPU),
 	},
 	{
-		ID: "tpcc-postgres-standard", Use: benchmark, Test: tpcc,
-		Inputs:   map[string]any{databaseInput: postgres, scaleInput: standardWarehouses, durationInput: "30m"},
+		ID: "tpcc-postgres-standard", Use: benchmark, Test: tpccPostgres,
+		Inputs:   map[string]any{scaleInput: standardWarehouses, durationInput: "30m"},
 		Machines: server(mediumVCPU),
 	},
 	{
@@ -65,31 +66,27 @@ var Gallery = []Example{
 		Machines: every(mediumVCPU, "db", "quorum", "front", "runner"),
 	},
 	{
-		ID: "tpcb-mysql", Use: benchmark, Test: tpcb,
-		Inputs: map[string]any{databaseInput: "mysql"}, Machines: server(mediumVCPU),
+		ID: "tpcb-mysql", Use: benchmark, Test: tpcbMySQL,
+		Inputs: map[string]any{}, Machines: server(mediumVCPU),
 	},
 	{
-		ID: "tpcb-cockroach", Use: benchmark, Test: tpcb,
-		Inputs: map[string]any{databaseInput: "cockroach"}, Machines: server(mediumVCPU),
+		ID: "tpcb-cockroach", Use: benchmark, Test: tpcbCockroach,
+		Inputs: map[string]any{}, Machines: server(mediumVCPU),
 	},
 	{
 		ID: "tpch-postgres", Use: analytics, Test: tpch,
-		Inputs: map[string]any{databaseInput: postgres, "scale_factor": 1}, Machines: server(mediumVCPU),
+		Inputs: map[string]any{"scale_factor": 1}, Machines: server(mediumVCPU),
 	},
 	{
 		ID: "banking-postgres", Use: benchmark, Test: banking,
-		Inputs: map[string]any{databaseInput: postgres}, Machines: server(mediumVCPU),
+		Inputs: map[string]any{}, Machines: server(mediumVCPU),
 	},
 }
 
-// databaseInput is the input of the tests on one server that names the
-// database, postgres the choice most examples make; durationInput is how
-// long a load runs, scaleInput the size of a TPC-C.
+// durationInput is how long a load runs, scaleInput the size of a TPC-C.
 const (
-	databaseInput = "database"
 	durationInput = "duration"
 	scaleInput    = "warehouses"
-	postgres      = "postgres-17"
 )
 
 // server are the machines of a test on one server.

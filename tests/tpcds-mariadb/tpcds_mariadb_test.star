@@ -1,0 +1,20 @@
+load("@testing", "t")
+load("test.star", "tpcds_mariadb")
+
+REPORT = json.encode({"metrics": {}, "workload_reports": [{"kind": "tpcds.benchmark", "status": "ok", "data": {
+    "t_pt": 0.1, "t_tt": 0.2, "t_dm": 0.01, "sequence_valid": True, "qphds_at_sf": 4243}}]})
+
+def test_the_stand():
+    st = t.stand(tpcds_mariadb, inputs = {})
+    t.eq([st.mariadb.count], [1])
+
+def test_the_load_goes_to_the_server():
+    ctx = t.fake_ctx(files = {"/ws/out/report.json": REPORT}, inputs = {})
+    t.run(tpcds_mariadb, ctx)
+    call = t.calls(ctx, "container")[-1]
+    t.eq(["--benchmark=true" in call["args"], ":3306)" in str(call)], [True, True])
+
+def test_every_counter_of_the_server_is_on():
+    st = t.stand(tpcds_mariadb, inputs = {})
+    conf = "\n".join(list(st.mariadb.files(st.db.first()).values()))
+    t.eq(["innodb_monitor_enable = all" in conf, "--collect.info_schema.tablestats" in st.mariadb_exporter.cmd], [True, True])

@@ -1,10 +1,6 @@
 {
   "title": "TPC-C на YDB",
-  "about": "YDB с хранилищем на одной машине или на многих.",
-  "inputs.erasure": "Отказоустойчивость",
-  "hints.erasure": "block-4-2 переживает потерю двух машин и занимает восемь узлов хранения.",
-  "inputs.erasure.none": "Нет",
-  "inputs.erasure.block-4-2": "block-4-2",
+  "about": "Заказы на складах. Одна машина хранит данные и выполняет запросы.",
   "steps.fill": "Загрузка",
   "steps.work": "Замер",
   "files.report": "Отчёт stroppy",

@@ -1,0 +1,9 @@
+{
+  "title": "TPC-B on MariaDB with Galera behind ProxySQL",
+  "about": "The bank teller transaction. Three servers certify every transaction together, the load goes to one of them. ProxySQL stands in front and sends the load to the primary.",
+  "steps.work": "Load and measurement",
+  "files.report": "stroppy report",
+  "sections.results": "Results",
+  "needs.tps": "the measurement has to finish",
+  "ranks.best": "Best result"
+}

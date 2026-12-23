@@ -1,0 +1,12 @@
+{
+  "title": "TPC-C on a Picodata cluster",
+  "about": "Orders in warehouses. Three shards, each kept as many times as asked, behind HAProxy.",
+  "inputs.copies": "Copies of every row",
+  "hints.copies": "Each copy adds three machines.",
+  "steps.fill": "Load",
+  "steps.work": "Measurement",
+  "files.report": "stroppy report",
+  "sections.results": "Results",
+  "needs.tpmc": "the measurement has to finish",
+  "ranks.best": "Best result"
+}

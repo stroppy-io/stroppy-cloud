@@ -1,0 +1,9 @@
+{
+  "title": "Reads and writes by key on MariaDB",
+  "about": "Lookups and writes by key in one table. One server.",
+  "steps.work": "Load and measurement",
+  "files.report": "stroppy report",
+  "sections.results": "Results",
+  "needs.qps": "the measurement has to finish",
+  "ranks.best": "Best result"
+}

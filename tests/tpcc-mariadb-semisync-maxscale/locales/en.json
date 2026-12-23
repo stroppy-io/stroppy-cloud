@@ -1,0 +1,10 @@
+{
+  "title": "TPC-C on MariaDB with semi-synchronous replicas behind MaxScale",
+  "about": "Orders in warehouses. A primary and two replicas: a commit waits until a replica has the transaction. MaxScale stands in front and sends the load to the primary.",
+  "steps.fill": "Load",
+  "steps.work": "Measurement",
+  "files.report": "stroppy report",
+  "sections.results": "Results",
+  "needs.tpmc": "the measurement has to finish",
+  "ranks.best": "Best result"
+}

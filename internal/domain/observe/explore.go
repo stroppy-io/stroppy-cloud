@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"math"
 	"regexp"
 	"slices"
@@ -13,6 +14,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"golang.org/x/sync/errgroup"
 
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/auth"
 	"github.com/stroppy-io/stroppy-cloud/internal/domain/errs"
@@ -299,21 +301,83 @@ func observedMetricKind(name string, kinds map[string]MetricKind) MetricKind {
 	return KindOf(name)
 }
 
+// agentsPerRead is how many machines one read of the names covers: a host
+// alone gives more than a thousand names, and Graphene refuses an answer
+// over 8 MiB.
+const agentsPerRead = 4
+
+// nameSelectors split the run's series into reads of a few machines each,
+// the last one for what belongs to no known machine.
+func nameSelectors(agents []string) []string {
+	const every = `__name__=~".+"`
+
+	if len(agents) <= agentsPerRead {
+		return []string{"{" + every + "}"}
+	}
+
+	out := make([]string, 0, len(agents))
+	for part := range slices.Chunk(agents, agentsPerRead) {
+		out = append(out, fmt.Sprintf("{%s,%q=~%q}", every, spec.AttrAgent, alternatives(part)))
+	}
+
+	return append(out, fmt.Sprintf("{%s,%q!~%q}", every, spec.AttrAgent, alternatives(agents)))
+}
+
+// alternatives is a pattern that matches exactly one of the values.
+func alternatives(values []string) string {
+	quoted := make([]string, len(values))
+	for i, value := range values {
+		quoted[i] = regexp.QuoteMeta(value)
+	}
+
+	return strings.Join(quoted, "|")
+}
+
+// nameGroups counts the run's series by name and where they are.
+func (s *Service) nameGroups(
+	ctx context.Context, held *run.Run, window Window, ids identities, step time.Duration,
+) ([]promRow, error) {
+	selectors := nameSelectors(slices.Sorted(maps.Keys(ids.machineOf)))
+	parts := make([][]promRow, len(selectors))
+	reads, ctx := errgroup.WithContext(ctx)
+
+	for i, selector := range selectors {
+		reads.Go(func() error {
+			query := fmt.Sprintf(`count by (__name__, %q, %q, %q, %q) (%s)`,
+				spec.AttrAgent, spec.AttrEntity, attrRole, "service.name", selector)
+
+			raw, err := s.metrics.Raw(ctx, ScopeOf(*held), query, window.Start, window.End, step)
+			if err != nil {
+				return err
+			}
+
+			parts[i], err = promMatrix(raw)
+			if err != nil {
+				return errs.Wrap(errs.CodeUnavailable, "metric names", err).Because("metrics_snapshot_invalid")
+			}
+
+			return nil
+		})
+	}
+
+	if err := reads.Wait(); err != nil {
+		return nil, fmt.Errorf("metric names: %w", err)
+	}
+
+	return slices.Concat(parts...), nil
+}
+
 func (s *Service) namesOf(ctx context.Context, r run.Run, w Window) ([]MetricName, Window, error) {
 	// A range query at a coarse step: every name present at some point of
 	// the window shows up (an instant query sees only one moment).
 	step := max(w.End.Sub(w.Start)/20, time.Minute)
-	query := fmt.Sprintf(`count by (__name__, %q, %q, %q, %q) ({__name__=~".+"})`, spec.AttrAgent, spec.AttrEntity, attrRole, "service.name")
-	raw, err := s.metrics.Raw(ctx, ScopeOf(r), query, w.Start, w.End, step)
+	ids := identitiesOf(r)
+
+	groups, err := s.nameGroups(ctx, &r, w, ids, step)
 	if err != nil {
 		return nil, w, err
 	}
-	groups, err := promMatrix(raw)
-	if err != nil {
-		return nil, w, errs.Wrap(errs.CodeUnavailable, "metric names", err).Because("metrics_snapshot_invalid")
-	}
 	kinds := s.kindsOf(ctx, r, w, `{__name__=~".+"}`)
-	id := identitiesOf(r)
 	type acc struct {
 		MetricName
 		machines, roles, containers map[string]bool
@@ -342,16 +406,18 @@ func (s *Service) namesOf(ctx context.Context, r run.Run, w Window) ([]MetricNam
 			count = max(count, int(p[1]))
 		}
 		a.Series += count
-		machine := id.machineOf[g.labels[spec.AttrAgent]]
-		if c, ok := id.containerOf[g.labels[spec.AttrEntity]]; ok {
+
+		machine := ids.machineOf[g.labels[spec.AttrAgent]]
+
+		if c, known := ids.containerOf[g.labels[spec.AttrEntity]]; known {
 			a.containers[c] = true
 			if machine == "" {
-				machine = id.hostOf[c]
+				machine = ids.hostOf[c]
 			}
 		}
 		if machine != "" {
 			a.machines[machine] = true
-			if role := id.roleOf[machine]; role != "" {
+			if role := ids.roleOf[machine]; role != "" {
 				a.roles[role] = true
 			}
 		}
@@ -454,6 +520,9 @@ type seriesRead struct {
 	name string
 	// fn is how a stored name is read; an expression aggregates by its own query.
 	fn string
+	// bounded: the store itself keeps the maxSeries highest averages. A
+	// declared expression is read as it is.
+	bounded bool
 }
 
 // seriesQuery resolves one series request: a stored name is read with fn, by
@@ -496,7 +565,7 @@ func (s *Service) seriesQuery(
 		return seriesRead{}, err
 	}
 
-	return seriesRead{query: query, name: name, fn: readAs}, nil
+	return seriesRead{query: query, name: name, fn: readAs, bounded: true}, nil
 }
 
 // readOf is how a stored name is read: the fn asked for, else the one its
@@ -594,7 +663,12 @@ func (s *Service) seriesOf(
 		return SeriesResult{}, err
 	}
 
-	raw, err := s.metrics.Raw(ctx, ScopeOf(*held), read.query, window.Start, window.End, step)
+	query := read.query
+	if read.bounded {
+		query = fmt.Sprintf("topk_avg(%d, %s)", maxSeries, query)
+	}
+
+	raw, err := s.metrics.Raw(ctx, ScopeOf(*held), query, window.Start, window.End, step)
 	if err != nil {
 		return SeriesResult{}, err
 	}
@@ -604,8 +678,23 @@ func (s *Service) seriesOf(
 		return SeriesResult{}, errs.Wrap(errs.CodeUnavailable, "metric series", err).Because("metrics_snapshot_invalid")
 	}
 
+	found := len(rows)
+	if read.bounded && found >= maxSeries {
+		if found, err = s.countOf(ctx, held, window, read.query); err != nil {
+			return SeriesResult{}, err
+		}
+	}
+
+	truncated := found > len(rows)
+
 	series, own := labeledSeriesOf(mergeRows(rows), ids)
-	out := SeriesResult{Window: window, Name: read.name, Fn: read.fn, Total: len(series), Series: series}
+
+	out := SeriesResult{
+		Window: window, Name: read.name, Fn: read.fn, Total: len(series), Truncated: truncated, Series: series,
+	}
+	if truncated {
+		out.Total = found
+	}
 
 	// The metric's own labels, from an ungrouped look when grouped.
 	out.Labels = keysOf(own)
@@ -621,6 +710,31 @@ func (s *Service) seriesOf(
 	}
 
 	return out, nil
+}
+
+// countOf is the most series the query has at any moment of the window.
+func (s *Service) countOf(ctx context.Context, held *run.Run, window Window, query string) (int, error) {
+	step := stepFor(window.End.Sub(window.Start))
+
+	raw, err := s.metrics.Raw(ctx, ScopeOf(*held), "count("+query+")", window.Start, window.End, step)
+	if err != nil {
+		return 0, err
+	}
+
+	rows, err := promMatrix(raw)
+	if err != nil {
+		return 0, errs.Wrap(errs.CodeUnavailable, "metric series", err).Because("metrics_snapshot_invalid")
+	}
+
+	most := 0
+
+	for _, row := range rows {
+		for _, point := range row.points {
+			most = max(most, int(point[1]))
+		}
+	}
+
+	return most, nil
 }
 
 // labelProbes is how many times a window is read to learn a metric's own labels.

@@ -1,0 +1,11 @@
+{
+  "title": "TPC-H on YDB with erasure coding block-4-2",
+  "about": "Twenty-two analytic queries. Eight storage machines, any two may be lost.",
+  "inputs.compute": "Machines that run queries",
+  "hints.compute": "They keep no data: more of them add processors.",
+  "steps.bench": "Load and queries",
+  "files.report": "stroppy report",
+  "sections.results": "Results",
+  "needs.pass_seconds": "every query has to finish",
+  "ranks.best": "Best result"
+}

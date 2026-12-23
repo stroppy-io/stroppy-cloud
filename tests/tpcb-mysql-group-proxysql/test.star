@@ -1,0 +1,44 @@
+# TPC-B on MySQL with Group Replication behind ProxySQL. Three servers agree on every transaction, one of them takes writes. ProxySQL stands in front and sends the load to the primary.
+load("@stand", "disk", "role")
+load("@test", "file", "hw_class", "rank", "step", "test")
+load("@ui", "chart", "grid", "pages", "section", "stat")
+load("stroppy/mysql@v1", "client", "group_metrics", "mysql", "url", mysql_fields = "fields", mysql_metrics = "metrics")
+load("stroppy/proxysql@v1", "proxysql", PROXY = "PORT", PROXYSQL = "VERSION", proxysql_metrics = "metrics")
+load("stroppy/std@v1", "assemble", "database_host", "to")
+load("stroppy/stroppy@v1", "errors", "latency", "progress_of", "qps", "tps", "transaction_metrics", "values", stroppy_failures = "failures",
+     stroppy_fields = "fields")
+load("stroppy/tpcb@v1", "gigabytes", "tpcb", tpcb_fields = "fields")
+
+def stand(i, env):
+    db     = role("db", count = 3, disks = [disk("data", need = gigabytes(i.branches) * 2 + 20, cls = "ssd", mount = "/data")])
+    front  = role("front")
+    runner = role("runner", generator = True)
+
+    server = mysql(on = db, version = i.version, replication = "group", data = "data", clients = i.vus)
+    proxy  = proxysql(on = front, target = server, clients = i.vus)
+
+    return assemble([db, front, runner], [server, proxy], generator = runner, talks = [to(proxy, label = "transactions")],
+                    extra = database_host(db))
+
+work = step("work", progress = progress_of("work"))
+report = file("report")
+
+def run(ctx, i, st):
+    runner, address = st.runner.first(), url(st.front.first().ip, PROXY)
+
+    result = tpcb(ctx, runner, address, client, i.branches, i.vus, i.duration, work, procedures = i.procedures)
+
+    ctx.save(report, m = runner, path = result.path)
+    ctx.record(values(result))
+
+tpcb_mysql_group_proxysql = test(
+    "stroppy/tpcb-mysql-group-proxysql", "1.0.0",
+    inputs = [mysql_fields.version, tpcb_fields.branches, stroppy_fields.vus, stroppy_fields.duration, tpcb_fields.procedures],
+    stand = stand, run = run, steps = [work],
+    measures = [tps, qps, latency, errors], score = tps,
+    system = lambda i: {"MySQL": i.version, "ProxySQL": PROXYSQL},
+    ranks = [rank("best", tps, aggregate = "best", compare_by = [tpcb_fields.branches, tpcb_fields.procedures], partition = [hw_class()])],
+    metrics = transaction_metrics + mysql_metrics + group_metrics + proxysql_metrics,
+    files = [report], failures = stroppy_failures,
+    pages = pages(results = section("results", grid(stat(tps.value()), stat(qps.value()), stat(latency.value()), stat(errors.value())), chart(tps.series()), chart(latency.series()))),
+)

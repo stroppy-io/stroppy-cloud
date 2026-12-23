@@ -1,0 +1,12 @@
+{
+  "title": "TPC-C on YDB with mirror-3-dc",
+  "about": "Orders in warehouses. Nine storage machines by threes over data centres, every row kept three times.",
+  "inputs.compute": "Machines that run queries",
+  "hints.compute": "They keep no data: more of them add processors.",
+  "steps.fill": "Load",
+  "steps.work": "Measurement",
+  "files.report": "stroppy report",
+  "sections.results": "Results",
+  "needs.tpmc": "the measurement has to finish",
+  "ranks.best": "Best result"
+}

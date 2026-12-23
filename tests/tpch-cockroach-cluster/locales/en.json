@@ -1,0 +1,11 @@
+{
+  "title": "TPC-H on a CockroachDB cluster",
+  "about": "Twenty-two analytic queries. Every node takes clients, HAProxy spreads them, each row is kept three times.",
+  "inputs.nodes": "Nodes",
+  "hints.nodes": "A cluster needs an odd number to keep a majority.",
+  "steps.bench": "Load and benchmark",
+  "files.report": "stroppy report",
+  "sections.results": "Results",
+  "needs.qphh": "the full mode",
+  "ranks.best": "Best result"
+}

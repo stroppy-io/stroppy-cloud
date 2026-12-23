@@ -1,0 +1,12 @@
+{
+  "title": "TPC-C на кластере Picodata",
+  "about": "Заказы на складах. Три шарда, каждый в заданном числе копий, за HAProxy.",
+  "inputs.copies": "Копий каждой строки",
+  "hints.copies": "Каждая копия добавляет три машины.",
+  "steps.fill": "Загрузка",
+  "steps.work": "Замер",
+  "files.report": "Отчёт stroppy",
+  "sections.results": "Результаты",
+  "needs.tpmc": "замер должен дойти до конца",
+  "ranks.best": "Лучший результат"
+}

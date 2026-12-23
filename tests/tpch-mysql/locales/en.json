@@ -1,0 +1,9 @@
+{
+  "title": "TPC-H on MySQL",
+  "about": "Twenty-two analytic queries. One server.",
+  "steps.bench": "Load and benchmark",
+  "files.report": "stroppy report",
+  "sections.results": "Results",
+  "needs.qphh": "the full mode",
+  "ranks.best": "Best result"
+}
