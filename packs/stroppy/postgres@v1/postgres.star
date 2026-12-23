@@ -3,7 +3,7 @@
 # postgres(...) is for its kin: patroni, and the forks.
 load("@stand", "service")
 load("@test", "input", "pick")
-load("postgres_names.star", "both", "only_17", "only_18")
+load("postgres_names.star", "common", "own")
 load("stroppy/std@v1", "product", "to")
 
 PORT = 5432
@@ -20,7 +20,7 @@ replication = struct(user = "replicator", password = "stroppy_replication")
 
 # -- What it offers to a form. A field is asked only by the test that lists
 # it, and brings its words along. --
-fields = struct(version = input.choice("version", ["17", "18"], default = "17", facet = "system"))
+fields = struct(version = input.choice("version", ["15", "16", "17", "18"], default = "17", facet = "system"))
 
 # How stroppy speaks to it.
 client = struct(driver = "pg", pool = "postgres", options = {})
@@ -47,7 +47,7 @@ def known(version, settings):
     """Refuses a setting PostgreSQL does not have while the stand is put
     together, before any machine exists. An extension's own (with a dot) is
     the extension's to check."""
-    names = both + (only_18 if version == "18" else only_17)
+    names = common + own[version]
     for name in settings:
         if name not in names and "." not in name:
             fail("PostgreSQL %s has no setting %s" % (version, name))

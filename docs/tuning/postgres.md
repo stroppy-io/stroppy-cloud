@@ -1,4 +1,4 @@
-# PostgreSQL 17 и 18
+# PostgreSQL 15–18
 
 Пакеты `postgres` (`tuned`, `settings_of`) и `patroni`, который берёт тот же
 профиль. Пример в таблице — машина 8 vCPU, 32 ГБ, диск 200 ГБ.
@@ -11,7 +11,7 @@
 | `maintenance_work_mem` | RAM / 16, от 64 до 2048 МБ | 2048MB | ускоряет индексы после загрузки |
 | `huge_pages` | `try` | | страницы даёт `database_host(huge_pages = сервер.huge_pages)`: общая память плюс десятая часть; без них сервер тихо берёт обычные |
 | `random_page_cost` | 1.1 | | SSD |
-| `effective_io_concurrency`, `maintenance_io_concurrency` | 200 на 17, 64 на 18 | | с 18 один процесс выполняет не больше 64 операций независимо от значения |
+| `effective_io_concurrency`, `maintenance_io_concurrency` | 200 до 17, 64 на 18 | | с 18 один процесс выполняет не больше 64 операций независимо от значения |
 | `checkpoint_timeout`, `checkpoint_completion_target` | 900 с, 0.9 | | чекпоинты по таймеру, а не по объёму: после каждого первое изменение страницы пишет её в журнал целиком |
 | `max_wal_size` | две `shared_buffers`, не больше 10 % диска, от 2 до 64 ГБ | 16384MB | второй по важности параметр TPC-C после `shared_buffers`; больше — дольше восстановление после сбоя |
 | `min_wal_size` | четверть `max_wal_size` | 4096MB | |

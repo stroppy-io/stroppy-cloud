@@ -11,6 +11,8 @@ fields, client, url, metrics = postgres_fields, postgres_client, postgres_url, p
 
 # Our Patroni 4.1.5 images by PostgreSQL major (deployments/README.md).
 _patroni_images = {
+    "15": "sha256:b11559fa1e03dea5ed9dba5941727ff99c939a2cc2018569efe0b972d0af0c6b",
+    "16": "sha256:2d2a50ab1b2d5027f874aee5b1549f5410096546bb165b1b3d7f60e3399637ba",
     "17": "sha256:38091476721967c498b6aed59e530a1ca0771f3206f909cb69ea87b76df6e9db",
     "18": "sha256:8d0cb5df9499fd03035de30e60b41149e037c02fd3f4c8a6be9616089ef71fa2",
 }

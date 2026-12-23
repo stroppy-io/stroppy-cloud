@@ -24,3 +24,8 @@ def test_it_loads_waits_and_measures():
     first, second = t.calls(ctx, "container")
     t.eq("--no-steps" in first["args"], True)
     t.eq("--duration" in second["args"], True)
+
+def test_every_major_has_its_image():
+    for version in ["15", "16", "17", "18"]:
+        st = t.stand(tpcc_patroni, inputs = {"version": version})
+        t.eq("patroni:pg%s-" % version in st.postgres.image, True)

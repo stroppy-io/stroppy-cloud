@@ -12,3 +12,9 @@ def test_it_loads_and_measures():
     t.run(tpcc_postgres, ctx)
     first, second = t.calls(ctx, "container")
     t.eq(["--no-steps" in first["args"], "--duration" in second["args"]], [True, True])
+
+def test_every_major_gets_the_settings_it_has():
+    for version in ["15", "16", "17", "18"]:
+        st = t.stand(tpcc_postgres, inputs = {"version": version})
+        conf = st.postgres.files(st.db.first())["/etc/stroppy/postgresql.conf"]
+        t.eq([st.postgres.image, "effective_io_concurrency = 64\n" in conf], ["postgres:" + version, version == "18"])
