@@ -64,8 +64,6 @@ type PackLaunchOptions struct {
 	PresetID     *uuid.UUID     `json:"preset_id"`
 	ScheduleID   *uuid.UUID     `json:"schedule_id"`
 	ParentRunID  *uuid.UUID     `json:"parent_run_id,omitempty"`
-	SuiteRunID   *uuid.UUID     `json:"suite_run_id"`
-	CellID       string         `json:"cell_id"`
 	// Stand is the stand operation the run performs instead of its test.
 	Stand *spec.StandOp `json:"stand,omitempty"`
 }
@@ -507,7 +505,7 @@ func packRow(actor auth.Actor, tenantID uuid.UUID, input *packrun.Input, validat
 	row := Run{
 		ID: input.ID, TenantID: tenantID, GrapheneNamespace: input.Namespace, Notes: opts.Note,
 		Status: StatusPending, Phase: PhaseQueued, Trigger: trigger, AuthorID: authorOf(actor), RatingTenant: ratingTenant,
-		ScheduleID: opts.ScheduleID, ParentRunID: opts.ParentRunID, SuiteRunID: opts.SuiteRunID, CellID: opts.CellID,
+		ScheduleID: opts.ScheduleID, ParentRunID: opts.ParentRunID,
 		Keep: keep, RunSpec: raw, CreatedAt: now, UpdatedAt: now, State: NewState(),
 		Labels: map[string]string{},
 		Snapshot: Snapshot{

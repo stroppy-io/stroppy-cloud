@@ -73,7 +73,6 @@ type Trigger string
 // Triggers.
 const (
 	TriggerManual   Trigger = "manual"
-	TriggerSuite    Trigger = "suite"
 	TriggerMatrix   Trigger = "matrix"
 	TriggerAPI      Trigger = "api"
 	TriggerSchedule Trigger = "schedule"
@@ -117,8 +116,6 @@ type Run struct {
 	Phase             Phase
 	StatusReason      string
 	Trigger           Trigger
-	SuiteRunID        *uuid.UUID
-	CellID            string
 	ScheduleID        *uuid.UUID
 	ParentRunID       *uuid.UUID
 	AuthorID          *uuid.UUID
@@ -137,7 +134,7 @@ type Run struct {
 	Labels            map[string]string
 	GrapheneNamespace string
 	// GrapheneRunID is the run id on the Graphene side when it differs
-	// from ID (suite cells: "<suite_run_id>-<cell_id>").
+	// from ID.
 	GrapheneRunID    string
 	PipelineRevision string
 	TPS              *float64
@@ -317,10 +314,8 @@ type ListQuery struct {
 	// owner/name@X.Y.Z that one.
 	Test           string
 	CreatedBefore  time.Time
-	SuiteRunID     string
 	PresetID       string
 	MatrixRunID    string
-	Standalone     bool
 	Labels         map[string]string
 	StartedAfter   time.Time
 	StartedBefore  time.Time
@@ -390,7 +385,6 @@ type Repository interface {
 	Facets(ctx context.Context, tenantID uuid.UUID) ([]Facet, error)
 	// TestUsage is how the tenant used each test it ran, by the test's name.
 	TestUsage(ctx context.Context, tenantID uuid.UUID) (map[string]TestUsage, error)
-	OfSuiteRun(ctx context.Context, suiteRunID uuid.UUID) ([]Run, error)
 	LiveRuns(ctx context.Context) ([]Live, error)
 	HasLive(ctx context.Context, tenantID uuid.UUID) (bool, error)
 	UpdateMeta(ctx context.Context, id uuid.UUID, p MetaPatch) error

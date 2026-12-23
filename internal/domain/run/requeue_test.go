@@ -115,19 +115,6 @@ func TestARunTheCloudRefusedReturnsToTheQueue(t *testing.T) {
 		}
 	})
 
-	t.Run("a suite cell is not taken back: its suite owns its execution", func(t *testing.T) {
-		t.Parallel()
-
-		repo, _, p := refused(refusedResult)
-		suite := uuid.New()
-		repo.r.SuiteRunID = &suite
-		p.follow(context.Background(), Live{ID: repo.r.ID})
-
-		if repo.r.Status != StatusFailed || repo.requeued != 0 {
-			t.Fatalf("status %s, requeues %d", repo.r.Status, repo.requeued)
-		}
-	})
-
 	t.Run("a cleanup that fails leaves the run to the next pass", func(t *testing.T) {
 		t.Parallel()
 

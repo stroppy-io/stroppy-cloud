@@ -76,7 +76,7 @@ func (r *RunRepo) insert(ctx context.Context, x run.Run, idempotencyKey string) 
 	err := r.q.InsertRun(ctx, db.InsertRunParams{
 		ID: x.ID, TenantID: x.TenantID, TestName: x.TestName(), Status: string(x.Status), Phase: string(x.Phase),
 		Trigger:    string(x.Trigger),
-		SuiteRunID: x.SuiteRunID, CellID: x.CellID, ScheduleID: x.ScheduleID, ParentRunID: x.ParentRunID,
+		ScheduleID: x.ScheduleID, ParentRunID: x.ParentRunID,
 		AuthorID: x.AuthorID, Snapshot: snapshot, RunSpec: orEmpty(x.RunSpec), Summary: summary, RatingTenant: x.RatingTenant, RatingGlobal: x.RatingGlobal,
 		Keep: keepText(x.Keep), Notes: x.Notes, Labels: labels, GrapheneNamespace: x.GrapheneNamespace, GrapheneRunID: x.GrapheneRunID, PipelineRevision: x.PipelineRevision, IdempotencyKey: idempotencyKey,
 		CreatedAt: createdAt(x.CreatedAt),
@@ -117,9 +117,9 @@ func (r *RunRepo) List(ctx context.Context, tenantID uuid.UUID, q run.ListQuery)
 	durMin, durMax := q.DurationMin.Seconds(), q.DurationMax.Seconds()
 	rows, err := r.q.RunsOfTenant(ctx, db.RunsOfTenantParams{
 		TenantID: tenantID, Search: q.Search, AuthorID: q.AuthorID, Statuses: q.Statuses, Kinds: q.Kinds, Profiles: q.Profiles, Triggers: q.Triggers,
-		SuiteRunID: q.SuiteRunID, PresetID: q.PresetID, MatrixRunID: &q.MatrixRunID,
+		PresetID: q.PresetID, MatrixRunID: &q.MatrixRunID,
 		Test: q.Test, CreatedBefore: q.CreatedBefore,
-		Standalone: q.Standalone, Labels: tagsFilter(q.Labels),
+		Labels:       tagsFilter(q.Labels),
 		StartedAfter: &q.StartedAfter, StartedBefore: &q.StartedBefore, FinishedAfter: &q.FinishedAfter, FinishedBefore: &q.FinishedBefore,
 		DurationMin: durMin, DurationMax: durMax, StandKeptOnly: q.StandKeptOnly, FavoritesOf: q.FavoritesOf,
 		ViewerID: q.ViewerID, SortKey: q.Sort, Desc: q.Desc, Measure: q.Measure, Lim: int64(limit), Off: int64(q.Offset),
@@ -165,18 +165,6 @@ func (r *RunRepo) TestUsage(ctx context.Context, tenantID uuid.UUID) (map[string
 		}
 	}
 
-	return out, nil
-}
-
-func (r *RunRepo) OfSuiteRun(ctx context.Context, suiteRunID uuid.UUID) ([]run.Run, error) {
-	rows, err := r.q.RunsOfSuiteRun(ctx, &suiteRunID)
-	if err != nil {
-		return nil, infraf("run: of suite run: %v", err)
-	}
-	out := make([]run.Run, 0, len(rows))
-	for _, row := range rows {
-		out = append(out, runOf(db.RunByIDRow(row)))
-	}
 	return out, nil
 }
 
@@ -475,8 +463,8 @@ func (r *RunRepo) FavoritesOf(ctx context.Context, userID, tenantID uuid.UUID, k
 func runOf(row db.RunByIDRow) run.Run {
 	x := run.Run{
 		ID: row.ID, TenantID: row.TenantID, Status: run.Status(row.Status), Phase: run.Phase(row.Phase),
-		StatusReason: row.StatusReason, Trigger: run.Trigger(row.Trigger), SuiteRunID: row.SuiteRunID,
-		CellID: row.CellID, ScheduleID: row.ScheduleID, ParentRunID: row.ParentRunID,
+		StatusReason: row.StatusReason, Trigger: run.Trigger(row.Trigger),
+		ScheduleID: row.ScheduleID, ParentRunID: row.ParentRunID,
 		AuthorID: row.AuthorID, RunSpec: row.RunSpec, Result: row.Result, LastEventID: row.LastEventID,
 		RatingTenant: row.RatingTenant, RatingGlobal: row.RatingGlobal, KeepUntil: row.KeepUntil, StandKept: row.StandKept, Notes: row.Notes,
 		GrapheneNamespace: row.GrapheneNamespace, GrapheneRunID: row.GrapheneRunID, PipelineRevision: row.PipelineRevision, TPS: row.Tps, DurationSeconds: row.DurationSeconds,

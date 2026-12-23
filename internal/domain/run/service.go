@@ -398,7 +398,7 @@ func (s *Service) publish(ctx context.Context, tenantID uuid.UUID, event string,
 
 	payload := map[string]any{
 		"id": r.ID, "name": r.Label(), "test": r.TestName(), "status": r.Status, "phase": r.Phase,
-		"status_reason": r.StatusReason, "summary": r.Summary, "suite_run_id": r.SuiteRunID,
+		"status_reason": r.StatusReason, "summary": r.Summary,
 	}
 	_ = s.publisher.Publish(ctx, tenantID, event, payload) //nolint:errcheck // delivery is best-effort
 }
@@ -682,8 +682,7 @@ func (s *Service) Cancel(ctx context.Context, actor auth.Actor, tenantID, id uui
 	return s.repo.ByID(ctx, id)
 }
 
-// CancelRun stops a run without an access check (the caller checked it, as
-// a suite cancelling its cells): a queued run is cancelled at once, a
+// CancelRun stops a run without an access check (the caller checked it): a queued run ends at once, a
 // started one is asked to stop in Graphene.
 func (s *Service) CancelRun(ctx context.Context, r Run, reason string) error {
 	if r.Queued() {

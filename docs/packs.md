@@ -1261,7 +1261,7 @@ it again under a new Graphene run ID, waiting for that quota, and its
 next start is another execution. It is not looked at for two minutes
 (`QuotaFreshness` and one more), so the quotas are read anew; it goes
 back at most twice (`run.MaxQuotaRequeues`), a third refusal ends it with
-that cause. A run that is being cancelled and a suite cell are never taken
+that cause. A run that is being cancelled is never taken
 back. The projection stores `spec.PackResult` unchanged, even
 when it is partial after a failure. `GET /runs/{id}` and the run list
 identify package runs by `pack.test` and `pack.closure_sha256`.

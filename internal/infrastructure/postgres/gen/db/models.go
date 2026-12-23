@@ -150,65 +150,6 @@ type WebhookDeliveries struct {
 	CreatedAt      time.Time
 }
 
-type Databases struct {
-	ID          uuid.UUID
-	TenantID    uuid.UUID
-	Name        string
-	Description string
-	Tags        json.RawMessage
-	AuthorID    *uuid.UUID
-	Kind        string
-	Version     string
-	Image       string
-	Params      json.RawMessage
-	Configs     json.RawMessage
-	Runtime     json.RawMessage
-	External    json.RawMessage
-	Topology    json.RawMessage
-	CreatedAt   time.Time
-	UpdatedAt   time.Time
-	DeletedAt   *time.Time
-}
-
-type Workloads struct {
-	ID             uuid.UUID
-	TenantID       uuid.UUID
-	Name           string
-	Description    string
-	Tags           json.RawMessage
-	AuthorID       *uuid.UUID
-	StroppyVersion string
-	Protocol       string
-	Spec           json.RawMessage
-	CreatedAt      time.Time
-	UpdatedAt      time.Time
-	DeletedAt      *time.Time
-}
-
-type Tests struct {
-	ID                uuid.UUID
-	TenantID          uuid.UUID
-	Name              string
-	Description       string
-	Tags              json.RawMessage
-	AuthorID          *uuid.UUID
-	DatabaseID        *uuid.UUID
-	DatabaseInline    json.RawMessage
-	WorkloadID        *uuid.UUID
-	WorkloadInline    json.RawMessage
-	Sizes             json.RawMessage
-	Execution         json.RawMessage
-	ProviderProfileID *uuid.UUID
-	Keep              string
-	RatingTenant      bool
-	RatingGlobal      bool
-	Status            string
-	ValidatedAt       *time.Time
-	CreatedAt         time.Time
-	UpdatedAt         time.Time
-	DeletedAt         *time.Time
-}
-
 type Runs struct {
 	ID                uuid.UUID
 	TenantID          uuid.UUID
@@ -216,11 +157,8 @@ type Runs struct {
 	Phase             string
 	StatusReason      string
 	Trigger           string
-	SuiteRunID        *uuid.UUID
-	CellID            string
 	ScheduleID        *uuid.UUID
 	ParentRunID       *uuid.UUID
-	TestID            *uuid.UUID
 	TestName          string
 	AuthorID          *uuid.UUID
 	Snapshot          json.RawMessage
@@ -273,49 +211,6 @@ type Favorites struct {
 	Kind      string
 	TargetID  uuid.UUID
 	CreatedAt time.Time
-}
-
-type Suites struct {
-	ID          uuid.UUID
-	TenantID    uuid.UUID
-	Name        string
-	Description string
-	Tags        json.RawMessage
-	AuthorID    *uuid.UUID
-	Tests       json.RawMessage
-	Axes        json.RawMessage
-	Cells       json.RawMessage
-	Concurrency int32
-	Defaults    json.RawMessage
-	CreatedAt   time.Time
-	UpdatedAt   time.Time
-	DeletedAt   *time.Time
-}
-
-type SuiteRuns struct {
-	ID                uuid.UUID
-	TenantID          uuid.UUID
-	SuiteID           *uuid.UUID
-	SuiteName         string
-	Name              string
-	Status            string
-	StatusReason      string
-	Trigger           string
-	ScheduleID        *uuid.UUID
-	RetryOf           *uuid.UUID
-	Concurrency       int32
-	Cells             json.RawMessage
-	Labels            json.RawMessage
-	AuthorID          *uuid.UUID
-	GrapheneNamespace string
-	LastEventID       int64
-	IdempotencyKey    string
-	CreatedAt         time.Time
-	StartedAt         *time.Time
-	FinishedAt        *time.Time
-	DurationSeconds   *float64
-	UpdatedAt         time.Time
-	DeletedAt         *time.Time
 }
 
 type Schedules struct {

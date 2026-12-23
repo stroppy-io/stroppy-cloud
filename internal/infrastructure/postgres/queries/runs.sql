@@ -1,13 +1,12 @@
 -- name: InsertRun :exec
--- created_at comes from the caller: the queue orders by it, and the cells of
--- one suite are stored in one transaction (one now()).
-INSERT INTO runs (id, tenant_id, status, phase, trigger, suite_run_id, cell_id, schedule_id, parent_run_id, test_id, test_name, author_id,
+-- created_at comes from the caller: the queue orders by it.
+INSERT INTO runs (id, tenant_id, status, phase, trigger, schedule_id, parent_run_id, test_name, author_id,
                   snapshot, run_spec, summary, rating_tenant, rating_global, keep, notes, labels, graphene_namespace, graphene_run_id, pipeline_revision, idempotency_key, created_at)
-VALUES (@id, @tenant_id, @status, @phase, @trigger, @suite_run_id, @cell_id, @schedule_id, @parent_run_id, @test_id, @test_name, @author_id,
+VALUES (@id, @tenant_id, @status, @phase, @trigger, @schedule_id, @parent_run_id, @test_name, @author_id,
         @snapshot, @run_spec, @summary, @rating_tenant, @rating_global, @keep, @notes, @labels, @graphene_namespace, @graphene_run_id, @pipeline_revision, @idempotency_key, @created_at);
 
 -- name: RunByID :one
-SELECT id, tenant_id, status, phase, status_reason, trigger, suite_run_id, cell_id, schedule_id, parent_run_id, test_id, test_name, author_id,
+SELECT id, tenant_id, status, phase, status_reason, trigger, schedule_id, parent_run_id, test_name, author_id,
        snapshot, run_spec, summary, result, runtime_state, last_event_id, rating_tenant, rating_global, keep, keep_until, stand_kept, notes, labels,
        graphene_namespace, graphene_run_id, pipeline_revision, tps, duration_seconds, created_at, started_at, finished_at, updated_at, deleted_at, admitted_at, queue, quota_refusals
 FROM runs WHERE id = @id;
@@ -16,7 +15,7 @@ FROM runs WHERE id = @id;
 SELECT id FROM runs WHERE tenant_id = @tenant_id AND idempotency_key = @key AND deleted_at IS NULL;
 
 -- name: RunsOfTenant :many
-SELECT id, tenant_id, status, phase, status_reason, trigger, suite_run_id, cell_id, schedule_id, parent_run_id, test_id, test_name, author_id,
+SELECT id, tenant_id, status, phase, status_reason, trigger, schedule_id, parent_run_id, test_name, author_id,
        snapshot, run_spec, summary, result, runtime_state, last_event_id, rating_tenant, rating_global, keep, keep_until, stand_kept, notes, labels,
        graphene_namespace, graphene_run_id, pipeline_revision, tps, duration_seconds, created_at, started_at, finished_at, updated_at, deleted_at, admitted_at, queue, quota_refusals
 FROM runs
@@ -28,17 +27,14 @@ WHERE tenant_id = @tenant_id AND deleted_at IS NULL
   AND (COALESCE(cardinality(@kinds::text[]), 0) = 0 OR summary->>'db_kind' = ANY(@kinds::text[]))
   AND (COALESCE(cardinality(@profiles::text[]), 0) = 0 OR summary->'provider_profile'->>'id' = ANY(@profiles::text[]))
   AND (COALESCE(cardinality(@triggers::text[]), 0) = 0 OR trigger = ANY(@triggers::text[]))
-  AND (@test_id::text = '' OR test_id::text = @test_id::text)
   AND (@test::text = '' OR test_name = split_part(@test::text, '@', 1))
   AND (strpos(@test::text, '@') = 0 OR snapshot->'pack'->>'test' = @test::text)
   AND (@created_before::timestamptz <= '1970-01-02'::timestamptz OR created_at < @created_before::timestamptz)
-  AND (@suite_run_id::text = '' OR suite_run_id::text = @suite_run_id::text)
   AND (@preset_id::text = '' OR snapshot->'pack'->>'preset_id' = @preset_id::text)
   AND (@matrix_run_id::text = '' OR EXISTS (
       SELECT 1 FROM matrix_run_cells c JOIN matrix_runs m ON m.id = c.matrix_run_id
       WHERE m.tenant_id = runs.tenant_id AND c.matrix_run_id = NULLIF(@matrix_run_id::text, '')::uuid AND c.run_id = runs.id
   ))
-  AND (NOT @standalone::boolean OR suite_run_id IS NULL)
   AND (@labels::jsonb IS NULL OR labels @> @labels::jsonb)
   AND (@started_after::timestamptz <= '1970-01-02'::timestamptz OR started_at >= @started_after::timestamptz)
   AND (@started_before::timestamptz <= '1970-01-02'::timestamptz OR started_at <= @started_before::timestamptz)
@@ -121,12 +117,6 @@ SELECT id, tenant_id, graphene_namespace, last_event_id, status
 FROM runs WHERE deleted_at IS NULL AND (status IN ('pending', 'running', 'cancelling') OR stand_kept)
   AND NOT (status = 'pending' AND admitted_at IS NULL) ORDER BY created_at;
 
--- name: RunsOfSuiteRun :many
-SELECT id, tenant_id, status, phase, status_reason, trigger, suite_run_id, cell_id, schedule_id, parent_run_id, test_id, test_name, author_id,
-       snapshot, run_spec, summary, result, runtime_state, last_event_id, rating_tenant, rating_global, keep, keep_until, stand_kept, notes, labels,
-       graphene_namespace, graphene_run_id, pipeline_revision, tps, duration_seconds, created_at, started_at, finished_at, updated_at, deleted_at, admitted_at, queue, quota_refusals
-FROM runs WHERE suite_run_id = @suite_run_id AND deleted_at IS NULL ORDER BY cell_id;
-
 -- name: RunsOfSchedule :many
 SELECT id, test_name, status, created_at FROM runs WHERE schedule_id = @schedule_id AND deleted_at IS NULL ORDER BY created_at DESC LIMIT @lim;
 
@@ -207,7 +197,7 @@ SELECT count(*)::int AS total,
 FROM runs WHERE tenant_id = @tenant_id AND deleted_at IS NULL;
 
 -- name: RunsByIDs :many
-SELECT id, tenant_id, status, phase, status_reason, trigger, suite_run_id, cell_id, schedule_id, parent_run_id, test_id, test_name, author_id,
+SELECT id, tenant_id, status, phase, status_reason, trigger, schedule_id, parent_run_id, test_name, author_id,
        snapshot, run_spec, summary, result, runtime_state, last_event_id, rating_tenant, rating_global, keep, keep_until, stand_kept, notes, labels,
        graphene_namespace, graphene_run_id, pipeline_revision, tps, duration_seconds, created_at, started_at, finished_at, updated_at, deleted_at, admitted_at, queue, quota_refusals
 FROM runs WHERE id = ANY(@ids::uuid[]) AND deleted_at IS NULL;
@@ -227,20 +217,20 @@ UPDATE runs SET deleted_at = now(), updated_at = now() WHERE tenant_id = @tenant
 
 -- name: QueuedRuns :many
 -- Every package run waiting for the queue, oldest first per tenant.
-SELECT id, tenant_id, status, phase, status_reason, trigger, suite_run_id, cell_id, schedule_id, parent_run_id, test_id, test_name, author_id,
+SELECT id, tenant_id, status, phase, status_reason, trigger, schedule_id, parent_run_id, test_name, author_id,
        snapshot, run_spec, summary, result, runtime_state, last_event_id, rating_tenant, rating_global, keep, keep_until, stand_kept, notes, labels,
        graphene_namespace, graphene_run_id, pipeline_revision, tps, duration_seconds, created_at, started_at, finished_at, updated_at, deleted_at, admitted_at, queue, quota_refusals
-FROM runs WHERE deleted_at IS NULL AND suite_run_id IS NULL AND snapshot ? 'pack' AND status = 'pending' AND admitted_at IS NULL ORDER BY tenant_id, created_at, id;
+FROM runs WHERE deleted_at IS NULL AND snapshot ? 'pack' AND status = 'pending' AND admitted_at IS NULL ORDER BY tenant_id, created_at, id;
 
 -- name: QueuedRunsOfTenant :many
-SELECT id, tenant_id, status, phase, status_reason, trigger, suite_run_id, cell_id, schedule_id, parent_run_id, test_id, test_name, author_id,
+SELECT id, tenant_id, status, phase, status_reason, trigger, schedule_id, parent_run_id, test_name, author_id,
        snapshot, run_spec, summary, result, runtime_state, last_event_id, rating_tenant, rating_global, keep, keep_until, stand_kept, notes, labels,
        graphene_namespace, graphene_run_id, pipeline_revision, tps, duration_seconds, created_at, started_at, finished_at, updated_at, deleted_at, admitted_at, queue, quota_refusals
-FROM runs WHERE tenant_id = @tenant_id AND deleted_at IS NULL AND suite_run_id IS NULL AND snapshot ? 'pack' AND status = 'pending' AND admitted_at IS NULL ORDER BY created_at, id;
+FROM runs WHERE tenant_id = @tenant_id AND deleted_at IS NULL AND snapshot ? 'pack' AND status = 'pending' AND admitted_at IS NULL ORDER BY created_at, id;
 
 -- name: AdmitRun :execrows
 UPDATE runs SET admitted_at = now(), queue = '{}'::jsonb, updated_at = now()
-WHERE id = @id AND suite_run_id IS NULL AND snapshot ? 'pack' AND status = 'pending' AND admitted_at IS NULL AND deleted_at IS NULL;
+WHERE id = @id AND snapshot ? 'pack' AND status = 'pending' AND admitted_at IS NULL AND deleted_at IS NULL;
 
 -- name: SetRunQueue :exec
 UPDATE runs SET queue = @queue WHERE id = @id AND admitted_at IS NULL;
@@ -254,13 +244,13 @@ UPDATE runs SET queue = @queue WHERE id = @id AND admitted_at IS NULL;
 -- modifying CTE runs whatever the outer statement matches).
 WITH gone AS (
   DELETE FROM run_events WHERE run_id = @id
-    AND EXISTS (SELECT 1 FROM runs r WHERE r.id = @id AND r.suite_run_id IS NULL AND r.snapshot ? 'pack'
+    AND EXISTS (SELECT 1 FROM runs r WHERE r.id = @id AND r.snapshot ? 'pack'
                 AND r.status IN ('pending', 'running') AND r.deleted_at IS NULL)
 )
 UPDATE runs SET status = 'pending', phase = 'queued', status_reason = @status_reason, admitted_at = NULL, started_at = NULL,
        finished_at = NULL, queue = @queue, quota_refusals = quota_refusals + 1, runtime_state = '{}'::jsonb, last_event_id = 0,
        graphene_run_id = @graphene_run_id, updated_at = now()
-WHERE id = @id AND suite_run_id IS NULL AND snapshot ? 'pack' AND status IN ('pending', 'running') AND deleted_at IS NULL;
+WHERE id = @id AND snapshot ? 'pack' AND status IN ('pending', 'running') AND deleted_at IS NULL;
 
 -- name: CancelQueuedRun :execrows
 -- A queued run never reached Graphene: cancelling it is final at once.

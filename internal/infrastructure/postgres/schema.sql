@@ -196,81 +196,7 @@ CREATE TABLE webhook_deliveries (
 CREATE INDEX webhook_deliveries_webhook_idx ON webhook_deliveries (webhook_id, created_at);
 CREATE INDEX webhook_deliveries_due_idx ON webhook_deliveries (next_attempt_at) WHERE status = 'pending';
 
--- Library: reusable definitions of a tenant. Specs are baked schemapb
--- values (jsonb); derived data (previews, requirements) is computed on
--- read, never stored. Soft delete keeps run snapshots' references valid.
-CREATE TABLE databases (
-    id          uuid        PRIMARY KEY,
-    tenant_id   uuid        NOT NULL REFERENCES tenants (id) ON DELETE CASCADE,
-    name        text        NOT NULL,
-    description text        NOT NULL DEFAULT '',
-    tags        jsonb       NOT NULL DEFAULT '{}'::jsonb,
-    author_id   uuid        REFERENCES profiles (id) ON DELETE SET NULL,
-    kind        text        NOT NULL,
-    version     text        NOT NULL,
-    image       text        NOT NULL DEFAULT '',
-    params      jsonb       NOT NULL DEFAULT '{}'::jsonb,
-    configs     jsonb       NOT NULL DEFAULT '{}'::jsonb,
-    runtime     jsonb       NOT NULL DEFAULT '{}'::jsonb,
-    external    jsonb       NOT NULL DEFAULT '{}'::jsonb,
-    -- topology is the plan's shape (mode + nodes) dbkind derives from the
-    -- params, stored so the list shows and sorts by it.
-    topology       jsonb    NOT NULL DEFAULT '{}'::jsonb,
-    created_at  timestamptz NOT NULL DEFAULT now(),
-    updated_at  timestamptz NOT NULL DEFAULT now(),
-    deleted_at  timestamptz
-);
-CREATE UNIQUE INDEX databases_name_idx ON databases (tenant_id, name) WHERE deleted_at IS NULL;
-CREATE INDEX databases_tenant_idx ON databases (tenant_id, updated_at DESC) WHERE deleted_at IS NULL;
-
-CREATE TABLE workloads (
-    id              uuid        PRIMARY KEY,
-    tenant_id       uuid        NOT NULL REFERENCES tenants (id) ON DELETE CASCADE,
-    name            text        NOT NULL,
-    description     text        NOT NULL DEFAULT '',
-    tags            jsonb       NOT NULL DEFAULT '{}'::jsonb,
-    author_id       uuid        REFERENCES profiles (id) ON DELETE SET NULL,
-    stroppy_version text        NOT NULL,
-    protocol        text        NOT NULL,
-    spec            jsonb       NOT NULL,
-    created_at      timestamptz NOT NULL DEFAULT now(),
-    updated_at      timestamptz NOT NULL DEFAULT now(),
-    deleted_at      timestamptz
-);
-CREATE UNIQUE INDEX workloads_name_idx ON workloads (tenant_id, name) WHERE deleted_at IS NULL;
-CREATE INDEX workloads_tenant_idx ON workloads (tenant_id, updated_at DESC) WHERE deleted_at IS NULL;
-
--- tests: database/workload by reference (uuid) or inline (jsonb spec);
--- exactly one of each pair is set once the draft is complete.
-CREATE TABLE tests (
-    id                  uuid        PRIMARY KEY,
-    tenant_id           uuid        NOT NULL REFERENCES tenants (id) ON DELETE CASCADE,
-    name                text        NOT NULL,
-    description         text        NOT NULL DEFAULT '',
-    tags                jsonb       NOT NULL DEFAULT '{}'::jsonb,
-    author_id           uuid        REFERENCES profiles (id) ON DELETE SET NULL,
-    database_id         uuid        REFERENCES databases (id),
-    database_inline     jsonb,
-    workload_id         uuid        REFERENCES workloads (id),
-    workload_inline     jsonb,
-    sizes               jsonb       NOT NULL DEFAULT '{}'::jsonb,
-    execution           jsonb       NOT NULL DEFAULT '{}'::jsonb,
-    provider_profile_id uuid        REFERENCES provider_profiles (id),
-    keep                text        NOT NULL DEFAULT '',
-    rating_tenant       boolean     NOT NULL DEFAULT true,
-    rating_global       boolean     NOT NULL DEFAULT false,
-    status              text        NOT NULL DEFAULT 'draft',
-    validated_at        timestamptz,
-    created_at          timestamptz NOT NULL DEFAULT now(),
-    updated_at          timestamptz NOT NULL DEFAULT now(),
-    deleted_at          timestamptz
-);
-CREATE UNIQUE INDEX tests_name_idx ON tests (tenant_id, name) WHERE deleted_at IS NULL;
-CREATE INDEX tests_tenant_idx ON tests (tenant_id, updated_at DESC) WHERE deleted_at IS NULL;
-CREATE INDEX tests_database_idx ON tests (database_id) WHERE deleted_at IS NULL;
-CREATE INDEX tests_workload_idx ON tests (workload_id) WHERE deleted_at IS NULL;
-
--- runs: one launched RunSpec. The snapshot (database/workload/sizes/
+-- runs: one launched RunSpec. The snapshot (test, inputs, machines,
 -- provider) and the baked run_spec are frozen at launch; runtime_state is
 -- the projection of Graphene events the UI reads; result is spec.result.run.
 CREATE TABLE runs (
@@ -280,11 +206,8 @@ CREATE TABLE runs (
     phase               text        NOT NULL DEFAULT 'queued',
     status_reason       text        NOT NULL DEFAULT '',
     trigger             text        NOT NULL DEFAULT 'manual',
-    suite_run_id        uuid,
-    cell_id             text        NOT NULL DEFAULT '',
     schedule_id         uuid,
     parent_run_id       uuid,
-    test_id             uuid        REFERENCES tests (id),
     -- test_name is the test the run ran (owner/name) without its version;
     -- '' for a stand operation that runs none.
     test_name           text        NOT NULL DEFAULT '',
@@ -304,7 +227,7 @@ CREATE TABLE runs (
     labels              jsonb       NOT NULL DEFAULT '{}'::jsonb,
     graphene_namespace  text        NOT NULL,
     -- graphene_run_id is the run id on the Graphene side; '' means the
-    -- row id. Suite cells get "<suite_run_id>-<cell_id>" (SDK RunAll).
+    -- row id.
     graphene_run_id     text        NOT NULL DEFAULT '',
     pipeline_revision   text        NOT NULL DEFAULT '',
     tps                 double precision,
@@ -328,7 +251,6 @@ CREATE TABLE runs (
 );
 CREATE INDEX runs_tenant_idx ON runs (tenant_id, created_at DESC) WHERE deleted_at IS NULL;
 CREATE INDEX runs_test_name_idx ON runs (tenant_id, test_name, created_at DESC) WHERE deleted_at IS NULL;
-CREATE INDEX runs_test_idx ON runs (test_id, created_at DESC) WHERE deleted_at IS NULL;
 CREATE INDEX runs_live_idx ON runs (status) WHERE deleted_at IS NULL AND status IN ('pending', 'running', 'cancelling');
 CREATE INDEX runs_queue_idx ON runs (tenant_id, created_at) WHERE deleted_at IS NULL AND status = 'pending' AND admitted_at IS NULL;
 CREATE UNIQUE INDEX runs_idempotency_idx ON runs (tenant_id, idempotency_key) WHERE idempotency_key <> '';
@@ -361,56 +283,6 @@ CREATE TABLE favorites (
     PRIMARY KEY (user_id, kind, target_id)
 );
 CREATE INDEX favorites_tenant_idx ON favorites (tenant_id, user_id, kind);
-
--- suites: a matrix of tests × axes with the materialised cells (§16.7).
-CREATE TABLE suites (
-    id          uuid        PRIMARY KEY,
-    tenant_id   uuid        NOT NULL REFERENCES tenants (id) ON DELETE CASCADE,
-    name        text        NOT NULL,
-    description text        NOT NULL DEFAULT '',
-    tags        jsonb       NOT NULL DEFAULT '{}'::jsonb,
-    author_id   uuid        REFERENCES profiles (id) ON DELETE SET NULL,
-    tests       jsonb       NOT NULL DEFAULT '[]'::jsonb,
-    axes        jsonb       NOT NULL DEFAULT '{}'::jsonb,
-    cells       jsonb       NOT NULL DEFAULT '[]'::jsonb,
-    concurrency int         NOT NULL DEFAULT 1,
-    defaults    jsonb       NOT NULL DEFAULT '{}'::jsonb,
-    created_at  timestamptz NOT NULL DEFAULT now(),
-    updated_at  timestamptz NOT NULL DEFAULT now(),
-    deleted_at  timestamptz
-);
-CREATE UNIQUE INDEX suites_name_idx ON suites (tenant_id, name) WHERE deleted_at IS NULL;
-
--- suite_runs: one execution of a suite; the child runs are rows of `runs`
--- with suite_run_id / cell_id.
-CREATE TABLE suite_runs (
-    id                 uuid        PRIMARY KEY,
-    tenant_id          uuid        NOT NULL REFERENCES tenants (id) ON DELETE CASCADE,
-    suite_id           uuid        REFERENCES suites (id),
-    suite_name         text        NOT NULL DEFAULT '',
-    name               text        NOT NULL,
-    status             text        NOT NULL DEFAULT 'pending',
-    status_reason      text        NOT NULL DEFAULT '',
-    trigger            text        NOT NULL DEFAULT 'manual',
-    schedule_id        uuid,
-    retry_of           uuid,
-    concurrency        int         NOT NULL DEFAULT 1,
-    cells              jsonb       NOT NULL DEFAULT '[]'::jsonb,
-    labels             jsonb       NOT NULL DEFAULT '{}'::jsonb,
-    author_id          uuid        REFERENCES profiles (id) ON DELETE SET NULL,
-    graphene_namespace text        NOT NULL,
-    last_event_id      bigint      NOT NULL DEFAULT 0,
-    idempotency_key    text        NOT NULL DEFAULT '',
-    created_at         timestamptz NOT NULL DEFAULT now(),
-    started_at         timestamptz,
-    finished_at        timestamptz,
-    duration_seconds   double precision,
-    updated_at         timestamptz NOT NULL DEFAULT now(),
-    deleted_at         timestamptz
-);
-CREATE INDEX suite_runs_tenant_idx ON suite_runs (tenant_id, created_at DESC) WHERE deleted_at IS NULL;
-CREATE INDEX suite_runs_suite_idx ON suite_runs (suite_id, created_at DESC) WHERE deleted_at IS NULL;
-CREATE UNIQUE INDEX suite_runs_idempotency_idx ON suite_runs (tenant_id, idempotency_key) WHERE idempotency_key <> '';
 
 -- schedules: cron on a test or a suite, executed by the server (§16.7).
 CREATE TABLE schedules (

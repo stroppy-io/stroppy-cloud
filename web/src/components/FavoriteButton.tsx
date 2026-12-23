@@ -13,7 +13,7 @@ export function FavoriteButton({
   value,
   size = 'md',
 }: {
-  kind: 'run' | 'database' | 'workload' | 'test' | 'suite' | 'schedule'
+  kind: 'run' | 'database' | 'workload' | 'test' | 'schedule'
   id: string
   value: boolean | undefined
   size?: 'sm' | 'md' | 'lg'

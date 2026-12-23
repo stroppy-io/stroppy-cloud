@@ -372,7 +372,7 @@ func (p *Projector) follow(ctx context.Context, l Live) {
 		return nil
 	})
 	if err != nil && !errors.Is(err, errFinished) && stream.Err() == nil {
-		// A suite cell the pipeline has not started yet answers not_found:
+		// A run the pipeline has not started yet answers not_found:
 		// the next tick retries.
 		p.log.Debug("projector: events", xlog.String("run", r.ID.String()), xlog.Error("error", err))
 	}
@@ -501,7 +501,7 @@ func (p *Projector) finish(ctx, sctx context.Context, r Run, status Status, reas
 // the pause ends. What did not go through is retried by the next pass,
 // which finds the same closing state: true then too.
 func (p *Projector) requeue(ctx, sctx context.Context, refused *Run, status Status, raw json.RawMessage) bool {
-	if status != StatusFailed || refused.Status == StatusCancelling || refused.SuiteRunID != nil {
+	if status != StatusFailed || refused.Status == StatusCancelling {
 		return false
 	}
 
@@ -595,7 +595,7 @@ func (p *Projector) publishFinished(ctx context.Context, row *Run, status Status
 
 	payload := map[string]any{
 		"id": cur.ID, "name": cur.Label(), "test": cur.TestName(), "status": status, "status_reason": reason,
-		"summary": cur.Summary, "suite_run_id": cur.SuiteRunID, "tps": cur.TPS,
+		"summary": cur.Summary, "tps": cur.TPS,
 	}
 	_ = p.publisher.Publish(ctx, row.TenantID, event, payload) // delivery is best-effort
 }

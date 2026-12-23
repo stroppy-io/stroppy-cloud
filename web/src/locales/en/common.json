@@ -89,7 +89,6 @@
   },
   "trigger": {
     "manual": "Manual",
-    "suite": "Suite",
     "matrix": "Matrix",
     "api": "API",
     "schedule": "Schedule"

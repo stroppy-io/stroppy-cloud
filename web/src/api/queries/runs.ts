@@ -272,7 +272,7 @@ export const runMutations = {
     ),
   favorite: (
     slug: string,
-    kind: 'run' | 'database' | 'workload' | 'test' | 'suite' | 'schedule',
+    kind: 'run' | 'database' | 'workload' | 'test' | 'schedule',
     id: string,
     on: boolean
   ) =>

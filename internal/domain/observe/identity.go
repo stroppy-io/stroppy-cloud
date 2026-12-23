@@ -11,7 +11,7 @@ import (
 )
 
 // Scope is where a run's telemetry is: its Graphene namespace and the id
-// Graphene knows the run by (a suite cell is "<suite run>-<cell>").
+// Graphene knows the run by.
 type Scope struct {
 	Namespace string `json:"namespace"`
 	Run       string `json:"run"`

@@ -89,7 +89,6 @@
   },
   "trigger": {
     "manual": "Вручную",
-    "suite": "Сьют",
     "matrix": "Матрица",
     "api": "API",
     "schedule": "Расписание"

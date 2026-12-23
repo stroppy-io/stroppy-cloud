@@ -355,7 +355,7 @@ export const col = {
   },
 
   favorite<T extends RowData>(b: {
-    kind: 'run' | 'database' | 'workload' | 'test' | 'suite' | 'schedule'
+    kind: 'run' | 'database' | 'workload' | 'test' | 'schedule'
     id: (r: T) => string
     value: (r: T) => boolean | undefined
   }): DataTableColumn<T> {

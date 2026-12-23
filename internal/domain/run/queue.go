@@ -18,7 +18,7 @@ import (
 // The queue: a launch stores the run queued (pending, never handed to
 // Graphene) and the queue starts it once the tenant has room for it — its
 // pipelines pushed at this server's revision, a free max_concurrent_runs
-// slot, a free cell slot of its suite, provider quota for its machines and,
+// slot, provider quota for its machines and,
 // on Yandex, free blocks of the profile's address pool for its subnets (the
 // queue allocates them at admission and stores them in the run's spec).
 // A run that does not fit waits; the ones behind it that fit go first.
@@ -206,7 +206,7 @@ type decision struct {
 	specs []json.RawMessage
 }
 
-// decide walks the queue in order: each run either takes its room (suite
+// decide walks the queue in order: each run either takes its room (a
 // slot, quota) or records what it waits for and lets the next try.
 //
 //nolint:funlen,gocognit // one ordered checklist

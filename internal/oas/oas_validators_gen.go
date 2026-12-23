@@ -14149,8 +14149,6 @@ func (s Trigger) Validate() error {
 	switch s {
 	case "manual":
 		return nil
-	case "suite":
-		return nil
 	case "matrix":
 		return nil
 	case "api":

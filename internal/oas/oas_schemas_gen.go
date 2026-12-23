@@ -461,9 +461,7 @@ func (s *AdminListRunsOKDataItemLabels) init() AdminListRunsOKDataItemLabels {
 }
 
 type AdminListRunsOKDataItemTriggerRef struct {
-	ScheduleID OptUUID   `json:"schedule_id"`
-	SuiteRunID OptUUID   `json:"suite_run_id"`
-	CellID     OptString `json:"cell_id"`
+	ScheduleID OptUUID `json:"schedule_id"`
 	// Set for rerun/resume/clone lineage.
 	ParentRunID OptUUID `json:"parent_run_id"`
 }
@@ -471,16 +469,6 @@ type AdminListRunsOKDataItemTriggerRef struct {
 // GetScheduleID returns the value of ScheduleID.
 func (s *AdminListRunsOKDataItemTriggerRef) GetScheduleID() OptUUID {
 	return s.ScheduleID
-}
-
-// GetSuiteRunID returns the value of SuiteRunID.
-func (s *AdminListRunsOKDataItemTriggerRef) GetSuiteRunID() OptUUID {
-	return s.SuiteRunID
-}
-
-// GetCellID returns the value of CellID.
-func (s *AdminListRunsOKDataItemTriggerRef) GetCellID() OptString {
-	return s.CellID
 }
 
 // GetParentRunID returns the value of ParentRunID.
@@ -491,16 +479,6 @@ func (s *AdminListRunsOKDataItemTriggerRef) GetParentRunID() OptUUID {
 // SetScheduleID sets the value of ScheduleID.
 func (s *AdminListRunsOKDataItemTriggerRef) SetScheduleID(val OptUUID) {
 	s.ScheduleID = val
-}
-
-// SetSuiteRunID sets the value of SuiteRunID.
-func (s *AdminListRunsOKDataItemTriggerRef) SetSuiteRunID(val OptUUID) {
-	s.SuiteRunID = val
-}
-
-// SetCellID sets the value of CellID.
-func (s *AdminListRunsOKDataItemTriggerRef) SetCellID(val OptString) {
-	s.CellID = val
 }
 
 // SetParentRunID sets the value of ParentRunID.
@@ -29614,9 +29592,7 @@ func (s *RunTraceWindow) SetSegment(val OptString) {
 }
 
 type RunTriggerRef struct {
-	ScheduleID OptUUID   `json:"schedule_id"`
-	SuiteRunID OptUUID   `json:"suite_run_id"`
-	CellID     OptString `json:"cell_id"`
+	ScheduleID OptUUID `json:"schedule_id"`
 	// Set for rerun/resume/clone lineage.
 	ParentRunID OptUUID `json:"parent_run_id"`
 }
@@ -29624,16 +29600,6 @@ type RunTriggerRef struct {
 // GetScheduleID returns the value of ScheduleID.
 func (s *RunTriggerRef) GetScheduleID() OptUUID {
 	return s.ScheduleID
-}
-
-// GetSuiteRunID returns the value of SuiteRunID.
-func (s *RunTriggerRef) GetSuiteRunID() OptUUID {
-	return s.SuiteRunID
-}
-
-// GetCellID returns the value of CellID.
-func (s *RunTriggerRef) GetCellID() OptString {
-	return s.CellID
 }
 
 // GetParentRunID returns the value of ParentRunID.
@@ -29644,16 +29610,6 @@ func (s *RunTriggerRef) GetParentRunID() OptUUID {
 // SetScheduleID sets the value of ScheduleID.
 func (s *RunTriggerRef) SetScheduleID(val OptUUID) {
 	s.ScheduleID = val
-}
-
-// SetSuiteRunID sets the value of SuiteRunID.
-func (s *RunTriggerRef) SetSuiteRunID(val OptUUID) {
-	s.SuiteRunID = val
-}
-
-// SetCellID sets the value of CellID.
-func (s *RunTriggerRef) SetCellID(val OptString) {
-	s.CellID = val
 }
 
 // SetParentRunID sets the value of ParentRunID.
@@ -33377,7 +33333,6 @@ type Trigger string
 
 const (
 	TriggerManual   Trigger = "manual"
-	TriggerSuite    Trigger = "suite"
 	TriggerMatrix   Trigger = "matrix"
 	TriggerAPI      Trigger = "api"
 	TriggerSchedule Trigger = "schedule"
@@ -33387,7 +33342,6 @@ const (
 func (Trigger) AllValues() []Trigger {
 	return []Trigger{
 		TriggerManual,
-		TriggerSuite,
 		TriggerMatrix,
 		TriggerAPI,
 		TriggerSchedule,
@@ -33398,8 +33352,6 @@ func (Trigger) AllValues() []Trigger {
 func (s Trigger) MarshalText() ([]byte, error) {
 	switch s {
 	case TriggerManual:
-		return []byte(s), nil
-	case TriggerSuite:
 		return []byte(s), nil
 	case TriggerMatrix:
 		return []byte(s), nil
@@ -33417,9 +33369,6 @@ func (s *Trigger) UnmarshalText(data []byte) error {
 	switch Trigger(data) {
 	case TriggerManual:
 		*s = TriggerManual
-		return nil
-	case TriggerSuite:
-		*s = TriggerSuite
 		return nil
 	case TriggerMatrix:
 		*s = TriggerMatrix

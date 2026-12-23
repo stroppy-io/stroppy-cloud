@@ -66,7 +66,7 @@ export const standStateValues = ["free", "busy", "dirty"] as const satisfies rea
 
 export const tenantRoleValues = ["owner", "admin", "member", "viewer"] as const satisfies readonly Schemas['TenantRole'][]
 
-export const triggerValues = ["manual", "suite", "matrix", "api", "schedule"] as const satisfies readonly Schemas['Trigger'][]
+export const triggerValues = ["manual", "matrix", "api", "schedule"] as const satisfies readonly Schemas['Trigger'][]
 
 export const validationScopeValues = ["input", "run_spec"] as const satisfies readonly Schemas['ValidationScope'][]
 

@@ -177,7 +177,7 @@ components:
       enum: [queued, provisioning, deploying, workload, collecting, teardown, done]
     Trigger:
       type: string
-      enum: [manual, suite, matrix, api, schedule]
+      enum: [manual, matrix, api, schedule]
     RunSummary:
       type: object
       description: Denormalized fields for lists, sorting and rating.
@@ -224,8 +224,6 @@ components:
           type: object
           properties:
             schedule_id: { type: string, format: uuid }
-            suite_run_id: { type: string, format: uuid }
-            cell_id: { type: string }
             parent_run_id: { type: string, format: uuid, description: Set for rerun/resume/clone lineage. }
         snapshot: { $ref: '#/components/schemas/RunSnapshot' }
         pack: { $ref: '#/components/schemas/PackRunPin' }

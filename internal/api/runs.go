@@ -199,15 +199,10 @@ func attachRest(out *oas.Run, source *run.Run, favorite *bool) {
 		out.Queue = oas.NewOptRunQueue(queueOf(source.Queue))
 	}
 
-	if source.SuiteRunID != nil || source.ScheduleID != nil || source.ParentRunID != nil {
+	if source.ScheduleID != nil || source.ParentRunID != nil {
 		ref := oas.RunTriggerRef{
 			ScheduleID:  optUUID(source.ScheduleID),
-			SuiteRunID:  optUUID(source.SuiteRunID),
 			ParentRunID: optUUID(source.ParentRunID),
-		}
-
-		if source.CellID != "" {
-			ref.CellID = oas.NewOptString(source.CellID)
 		}
 
 		out.TriggerRef = oas.NewOptRunTriggerRef(ref)

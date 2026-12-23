@@ -5,7 +5,6 @@ import { useTranslation } from 'react-i18next'
 
 const icons: Record<Run['trigger'], IconName> = {
   manual: 'user',
-  suite: 'layer-group',
   matrix: 'apps',
   api: 'brackets-curly',
   schedule: 'clock-nine',

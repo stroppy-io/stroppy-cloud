@@ -3823,7 +3823,7 @@ export interface components {
         /** @enum {string} */
         RunPhase: "queued" | "provisioning" | "deploying" | "workload" | "collecting" | "teardown" | "done";
         /** @enum {string} */
-        Trigger: "manual" | "suite" | "matrix" | "api" | "schedule";
+        Trigger: "manual" | "matrix" | "api" | "schedule";
         /** @description Denormalized fields for lists, sorting and rating. */
         RunSummary: {
             provider_kind?: components["schemas"]["ProviderKind"];
@@ -3869,9 +3869,6 @@ export interface components {
             trigger_ref?: {
                 /** Format: uuid */
                 schedule_id?: string;
-                /** Format: uuid */
-                suite_run_id?: string;
-                cell_id?: string;
                 /**
                  * Format: uuid
                  * @description Set for rerun/resume/clone lineage.

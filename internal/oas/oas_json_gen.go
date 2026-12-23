@@ -1265,18 +1265,6 @@ func (s *AdminListRunsOKDataItemTriggerRef) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
-		if s.SuiteRunID.Set {
-			e.FieldStart("suite_run_id")
-			s.SuiteRunID.Encode(e)
-		}
-	}
-	{
-		if s.CellID.Set {
-			e.FieldStart("cell_id")
-			s.CellID.Encode(e)
-		}
-	}
-	{
 		if s.ParentRunID.Set {
 			e.FieldStart("parent_run_id")
 			s.ParentRunID.Encode(e)
@@ -1284,11 +1272,9 @@ func (s *AdminListRunsOKDataItemTriggerRef) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfAdminListRunsOKDataItemTriggerRef = [4]string{
+var jsonFieldsNameOfAdminListRunsOKDataItemTriggerRef = [2]string{
 	0: "schedule_id",
-	1: "suite_run_id",
-	2: "cell_id",
-	3: "parent_run_id",
+	1: "parent_run_id",
 }
 
 // Decode decodes AdminListRunsOKDataItemTriggerRef from json.
@@ -1308,26 +1294,6 @@ func (s *AdminListRunsOKDataItemTriggerRef) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"schedule_id\"")
-			}
-		case "suite_run_id":
-			if err := func() error {
-				s.SuiteRunID.Reset()
-				if err := s.SuiteRunID.Decode(d); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"suite_run_id\"")
-			}
-		case "cell_id":
-			if err := func() error {
-				s.CellID.Reset()
-				if err := s.CellID.Decode(d); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"cell_id\"")
 			}
 		case "parent_run_id":
 			if err := func() error {
@@ -53069,18 +53035,6 @@ func (s *RunTriggerRef) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
-		if s.SuiteRunID.Set {
-			e.FieldStart("suite_run_id")
-			s.SuiteRunID.Encode(e)
-		}
-	}
-	{
-		if s.CellID.Set {
-			e.FieldStart("cell_id")
-			s.CellID.Encode(e)
-		}
-	}
-	{
 		if s.ParentRunID.Set {
 			e.FieldStart("parent_run_id")
 			s.ParentRunID.Encode(e)
@@ -53088,11 +53042,9 @@ func (s *RunTriggerRef) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfRunTriggerRef = [4]string{
+var jsonFieldsNameOfRunTriggerRef = [2]string{
 	0: "schedule_id",
-	1: "suite_run_id",
-	2: "cell_id",
-	3: "parent_run_id",
+	1: "parent_run_id",
 }
 
 // Decode decodes RunTriggerRef from json.
@@ -53112,26 +53064,6 @@ func (s *RunTriggerRef) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"schedule_id\"")
-			}
-		case "suite_run_id":
-			if err := func() error {
-				s.SuiteRunID.Reset()
-				if err := s.SuiteRunID.Decode(d); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"suite_run_id\"")
-			}
-		case "cell_id":
-			if err := func() error {
-				s.CellID.Reset()
-				if err := s.CellID.Decode(d); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"cell_id\"")
 			}
 		case "parent_run_id":
 			if err := func() error {
@@ -62165,8 +62097,6 @@ func (s *Trigger) Decode(d *jx.Decoder) error {
 	switch Trigger(v) {
 	case TriggerManual:
 		*s = TriggerManual
-	case TriggerSuite:
-		*s = TriggerSuite
 	case TriggerMatrix:
 		*s = TriggerMatrix
 	case TriggerAPI:

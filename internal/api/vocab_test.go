@@ -48,7 +48,7 @@ func TestVocabulariesMatchTheContract(t *testing.T) {
 		{"LeakReason", strs(leaks.Reasons()), values(oas.LeakReason("").AllValues())},
 		{"RunEventKind", run.EventKinds, values(oas.RunEventKind("").AllValues())},
 		{"RunWaitReason", waits, values(oas.RunWaitReason("").AllValues())},
-		{"Trigger", strs([]run.Trigger{run.TriggerManual, run.TriggerSuite, run.TriggerMatrix, run.TriggerAPI, run.TriggerSchedule}), values(oas.Trigger("").AllValues())},
+		{"Trigger", strs([]run.Trigger{run.TriggerManual, run.TriggerMatrix, run.TriggerAPI, run.TriggerSchedule}), values(oas.Trigger("").AllValues())},
 		{"ConnectivityOutcome", run.ConnectivityOutcomes, values(oas.ConnectivityOutcome("").AllValues())},
 		{"AuditAction", audit.Actions, values(oas.AuditAction("").AllValues())},
 		{"AuditTargetKind", audit.TargetKinds, values(oas.AuditTargetKind("").AllValues())},

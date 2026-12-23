@@ -8004,7 +8004,6 @@ components:
       type: string
       enum:
       - manual
-      - suite
       - matrix
       - api
       - schedule
@@ -8114,11 +8113,6 @@ components:
             schedule_id:
               type: string
               format: uuid
-            suite_run_id:
-              type: string
-              format: uuid
-            cell_id:
-              type: string
             parent_run_id:
               type: string
               format: uuid

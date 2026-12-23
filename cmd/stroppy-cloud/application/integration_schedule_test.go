@@ -61,30 +61,23 @@ func TestLegacyRunsAreNotQueued(t *testing.T) {
 	tenant := e.tenant(actor, "Queue archive")
 	database := e.app.infra.Postgres
 	repo := repositories.NewRunRepo(database.TxDB, database.Tx)
-	suiteID := uuid.New()
-	cell := run.Run{
+	legacy := run.Run{
 		ID: uuid.New(), TenantID: tenant.ID, GrapheneNamespace: tenant.GrapheneNamespace,
-		Status: run.StatusPending, Phase: run.PhaseQueued, Trigger: run.Trigger("suite"),
-		SuiteRunID: &suiteID, CellID: "old", CreatedAt: time.Now(), UpdatedAt: time.Now(),
+		Status: run.StatusPending, Phase: run.PhaseQueued, Trigger: run.TriggerAPI,
+		CreatedAt: time.Now(), UpdatedAt: time.Now(),
 	}
 	profile, err := uuid.Parse(e.yandexProfile(e.token(actor, tenant), tenant.Slug))
 	require.NoError(t, err)
-	cell.Snapshot.ProviderProfile = run.Ref{ID: profile}
-	standalone := cell
-	standalone.ID, standalone.Trigger = uuid.New(), run.TriggerAPI
-	standalone.SuiteRunID, standalone.CellID = nil, ""
-	require.NoError(t, repo.Insert(t.Context(), cell, ""))
-	require.NoError(t, repo.Insert(t.Context(), standalone, ""))
+	legacy.Snapshot.ProviderProfile = run.Ref{ID: profile}
+	require.NoError(t, repo.Insert(t.Context(), legacy, ""))
 	queued, err := repo.QueuedOf(t.Context(), tenant.ID)
 	require.NoError(t, err)
 	require.Empty(t, queued)
 
-	for _, id := range []uuid.UUID{cell.ID, standalone.ID} {
-		saved, err := repo.ByID(t.Context(), id)
-		require.NoError(t, err)
-		require.Equal(t, run.StatusPending, saved.Status)
-		admitted, err := repo.AdmitQueued(t.Context(), id)
-		require.NoError(t, err)
-		require.False(t, admitted)
-	}
+	saved, err := repo.ByID(t.Context(), legacy.ID)
+	require.NoError(t, err)
+	require.Equal(t, run.StatusPending, saved.Status)
+	admitted, err := repo.AdmitQueued(t.Context(), legacy.ID)
+	require.NoError(t, err)
+	require.False(t, admitted)
 }

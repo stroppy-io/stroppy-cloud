@@ -123,7 +123,7 @@ func (r *AdminRepo) Runs(ctx context.Context, q admin.RunQuery) ([]admin.RunView
 		base := db.RunByIDRow{
 			ID: row.ID, TenantID: row.TenantID, Status: row.Status, Phase: row.Phase, StatusReason: row.StatusReason,
 			Trigger:    row.Trigger,
-			SuiteRunID: row.SuiteRunID, CellID: row.CellID, ScheduleID: row.ScheduleID, ParentRunID: row.ParentRunID, TestID: row.TestID, TestName: row.TestName, AuthorID: row.AuthorID,
+			ScheduleID: row.ScheduleID, ParentRunID: row.ParentRunID, TestName: row.TestName, AuthorID: row.AuthorID,
 			Snapshot: row.Snapshot, RunSpec: row.RunSpec, Summary: row.Summary, Result: row.Result, RuntimeState: row.RuntimeState, LastEventID: row.LastEventID,
 			RatingTenant: row.RatingTenant, RatingGlobal: row.RatingGlobal, Keep: row.Keep, KeepUntil: row.KeepUntil, StandKept: row.StandKept, Notes: row.Notes, Labels: row.Labels,
 			GrapheneNamespace: row.GrapheneNamespace, GrapheneRunID: row.GrapheneRunID, PipelineRevision: row.PipelineRevision, Tps: row.Tps, DurationSeconds: row.DurationSeconds,

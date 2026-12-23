@@ -178,7 +178,7 @@ export function RunDetailLayout({ id, children }: { id: string; children: ReactN
                       name={
                         run.trigger === 'schedule'
                           ? 'clock-nine'
-                          : run.trigger === 'suite'
+                          : run.trigger === 'matrix'
                             ? 'layer-group'
                             : 'plug'
                       }
