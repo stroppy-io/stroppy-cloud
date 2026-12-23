@@ -106,10 +106,10 @@ def mpp(coordinator, segments, release, key = "mpp", data = "data", per_host = 0
     return product(
         head, PORT, protocol = "postgres", on = coordinator, name = chosen.name, version = chosen.version,
         items = [hosts, link(hosts, hosts, protocol = "udp", port = _port_base, label = "interconnect")] + prepare + exporter_of(
-            key, coordinator, head, url("127.0.0.1"), collectors = collectors) + exporter_of(
+            key, coordinator, head, url("127.0.0.1"), collectors = collectors, queries = {}) + exporter_of(
             # A segment answers a direct session in utility mode only; the first one speaks for its host.
             key + "_segments", segments, hosts, url("127.0.0.1", _port_base) + "&options=-c%%20%s%%3Dutility" % ("gp_session_role" if chosen.legacy else "gp_role"),
-            port = _port_base, collectors = collectors),
+            port = _port_base, collectors = collectors, queries = {}),
         talks = [struct(service = hosts, protocol = "postgres", port = _port_base, label = "query parts", local = False),
                  struct(service = hosts, protocol = "ssh", port = _ssh_port, label = "cluster tools", local = False)],
     )

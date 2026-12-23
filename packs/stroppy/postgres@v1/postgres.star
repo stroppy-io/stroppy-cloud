@@ -4,6 +4,7 @@
 load("@stand", "service")
 load("@test", "input", "pick")
 load("postgres_names.star", "common", "own")
+load("postgres_queries.star", asked = "QUERIES")
 load("stroppy/std@v1", "product", "to")
 
 PORT = 5432
@@ -104,7 +105,7 @@ def tuned(m, version, clients, disk = None, queries = 0):
 def settings_of(m, version, clients, disk, given, queries = 0):
     """The whole configuration: what fits the machine, the test's own over it."""
     out = {"listen_addresses": "'*'", "port": PORT, "timezone": "'UTC'", "lc_messages": "'C'",
-           "shared_preload_libraries": "'pg_stat_statements'", "track_io_timing": "on"}
+           "shared_preload_libraries": "'pg_stat_statements'", "track_io_timing": "on", "track_wal_io_timing": "on"}
     out.update(tuned(m, version, clients, disk, queries))
     out.update(given)
     return out
@@ -135,16 +136,20 @@ def pages_of(version, clients, disk, given):
 # -- Its metrics --
 _collectors = ["--collector." + name for name in [
     "database_wraparound", "long_running_transactions", "postmaster", "process_idle", "stat_activity_autovacuum", "stat_checkpointer",
-    "stat_statements", "stat_wal_receiver", "statio_user_indexes",
-]]
+    "stat_statements", "stat_statements.include_query", "stat_wal_receiver", "statio_user_indexes",
+]] + ["--collector.stat_statements.query_length=200"]
+_queries = _dir + "queries.yaml"
+QUERIES = asked # a fork adds its own
 
-def exporter_of(key, on, server, address, port = PORT, collectors = _collectors, extra = None):
+def exporter_of(key, on, server, address, port = PORT, collectors = _collectors, flags = [], queries = QUERIES):
     """The exporter that reads a server at `address`, beside it. server: None
-    when it is not on the stand. extra: struct(cmd, files) a fork adds."""
+    when it is not on the stand. flags: over the collectors. queries: of our
+    own, name -> what the exporter's file takes."""
     exporter = service(
         key + "_exporter", on = on, image = "quay.io/prometheuscommunity/postgres-exporter:v0.18.1", ports = [_exporter_port],
         scrape = ":%d/metrics" % _exporter_port, restart = "always", after = [server] if server else [], logs = "logfmt", env = {"DATA_SOURCE_NAME": address},
-        cmd = ["--web.listen-address=:%d" % _exporter_port] + collectors + (extra.cmd if extra else []), files = extra.files if extra else {},
+        cmd = ["--web.listen-address=:%d" % _exporter_port] + collectors + flags + ["--extend.query-path=" + _queries],
+        files = {_queries: json.encode(queries)},  # JSON is YAML
     )
     return product(exporter, _exporter_port, protocol = "http", talks = [
         struct(service = server, protocol = "postgres", port = port, label = "metrics", local = True)] if server else []).items
@@ -153,10 +158,10 @@ def url(host, port = PORT, database = login.database):
     return "postgresql://%s:%s@%s:%d/%s?sslmode=disable" % (login.user, login.password, host, port, database)
 
 # -- One server --
-def server_of(key, on, image, settings, init = "", locale = "C.UTF-8", data = None, exporter = None):
+def server_of(key, on, image, settings, init = "", locale = "C.UTF-8", data = None, flags = [], queries = QUERIES):
     """A server of PostgreSQL's kind: what postgres(...) and its forks stand
     on. settings: a function of the machine, name -> value. init: SQL run once
-    beside the default. exporter: struct(cmd, files) over the usual one."""
+    beside the default. flags, queries: of its exporter."""
     server = service(
         key, on = on, image = image, ports = [PORT], restart = "always", shm_size_mb = SHM_MB, ulimits = {"nofile": 1048576},
         env = {"POSTGRES_USER": login.user, "POSTGRES_PASSWORD": login.password, "PGDATA": DATA + "/pgdata",
@@ -169,7 +174,7 @@ def server_of(key, on, image, settings, init = "", locale = "C.UTF-8", data = No
         # answers on the socket only.
         ready = ["pg_isready", "-h", "127.0.0.1", "-U", login.user],
     )
-    return struct(service = server, exporter = exporter_of(key, on, server, url("127.0.0.1"), extra = exporter))
+    return struct(service = server, exporter = exporter_of(key, on, server, url("127.0.0.1"), flags = flags, queries = queries))
 
 def postgres(on, key = "postgres", version = "17", settings = {}, clients = 100, data = None, databases = [], queries = 0):
     """on: one machine. data: the disk its files lie on, a path of the

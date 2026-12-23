@@ -39,7 +39,7 @@ const (
 	outsideNumber = 110
 )
 
-var serverIsDown = regexp.MustCompile(`(?m)^(pg|mysql)_up(\{[^}]*\})? 0$`)
+var serverIsDown = regexp.MustCompile(`(?m)^(pg|mysql|pgbouncer)_up(\{[^}]*\})? 0$`)
 
 // The stands of the databases on real servers: every container
 // starts with the command, the files and the environment its machine would

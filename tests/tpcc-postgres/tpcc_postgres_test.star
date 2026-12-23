@@ -13,6 +13,11 @@ def test_it_loads_and_measures():
     first, second = t.calls(ctx, "container")
     t.eq(["--no-steps" in first["args"], "--duration" in second["args"]], [True, True])
 
+def test_the_exporter_asks_what_it_does_not_ask_itself():
+    st = t.stand(tpcc_postgres, inputs = {"version": "15"})
+    queries = json.decode(st.postgres_exporter.files["/etc/stroppy/queries.yaml"])
+    t.eq([queries["pg_stat_io"]["runonserver"], "--extend.query-path=/etc/stroppy/queries.yaml" in st.postgres_exporter.cmd], [">=16.0.0", True])
+
 def test_every_major_gets_the_settings_it_has():
     for version in ["15", "16", "17", "18"]:
         st = t.stand(tpcc_postgres, inputs = {"version": version})

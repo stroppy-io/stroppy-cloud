@@ -23,7 +23,9 @@ def _text(m, target, clients, pool):
     size = pool or pool_for((peers[0].machine if peers else m).hardware.cpu)
     host = peers[0].ip if peers else m.ip
     own = {
-        "listen_addr": "*", "listen_port": PORT, "auth_type": "scram-sha-256", "auth_file": _users, "pool_mode": "transaction",
+        "listen_addr": "*", "listen_port": PORT, "auth_type": "scram-sha-256", "auth_file": _users,
+        # The console answers the exporter only when it knows who asks.
+        "stats_users": login.user, "pool_mode": "transaction",
         "ignore_startup_parameters": "extra_float_digits", "max_client_conn": _within(4 * clients, 1000, 100000),
         # The pool is warm before the measurement and has a little to spare.
         "default_pool_size": size, "min_pool_size": size, "reserve_pool_size": 5, "listen_backlog": 4096, "max_db_connections": size + 5,
