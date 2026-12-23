@@ -1,6 +1,6 @@
 # Patroni: PostgreSQL on every machine of a role, one of them the primary.
 load("@stand", "link", "process", "service")
-load("stroppy/postgres@v1", "CONF", "DATA", "HBA", "PORT", "SHM_MB", "exporter_of", "hba_text", "known", "login", "pages_of", "replication", "settings_of",
+load("stroppy/postgres@v1", "CONF", "DATA", "HBA", "PORT", "SHM_MB", "exporter_of", "hba_text", "known", "login", "pages_of", "queries_of", "replication", "settings_of",
      "text_of", postgres_client = "client", postgres_fields = "fields", postgres_metrics = "metrics", postgres_url = "url")
 load("stroppy/std@v1", "product")
 
@@ -70,7 +70,7 @@ def patroni(on, etcd, key = "postgres", version = "17", settings = {}, clients =
     # etcd who leads, and answers a proxy that asks the same.
     manager = process("patroni", server, _rest)
     return product(
-        server, PORT, protocol = "postgres", on = on, items = exporter_of(key, on, server, url("127.0.0.1")) + [
+        server, PORT, protocol = "postgres", on = on, items = exporter_of(key, on, server, url("127.0.0.1"), queries = queries_of(version)) + [
             link(manager, server, protocol = "postgres", port = PORT, label = "starts and watches", local = True),
             link(manager, etcd.service, protocol = etcd.protocol, port = etcd.port, label = "who is the primary"),
         ], cluster = struct(port = PORT, label = "replication"),

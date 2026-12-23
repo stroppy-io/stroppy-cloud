@@ -34,3 +34,8 @@ def test_the_transactions_move_into_the_database():
     ctx = t.fake_ctx(files = {"/ws/out/report.json": json.encode({"errors": {}, "workload_reports": []})}, inputs = {"procedures": True})
     t.run(tpcc_patroni, ctx)
     t.eq(["tpcc/procs" in str(call) for call in t.calls(ctx, "container")], [True, True])
+
+def test_etcd_and_the_proxy_give_all_their_metrics():
+    st = t.stand(tpcc_patroni, inputs = {})
+    t.eq("metrics: extensive\n" in list(st.etcd.files(st.quorum.first()).values())[0], True)
+    t.eq("option socket-stats\n" in list(st.haproxy.files(st.front.first()).values())[0], True)

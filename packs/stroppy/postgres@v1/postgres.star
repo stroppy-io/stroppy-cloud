@@ -4,7 +4,7 @@
 load("@stand", "service")
 load("@test", "input", "pick")
 load("postgres_names.star", "common", "own")
-load("postgres_queries.star", asked = "QUERIES")
+load("postgres_queries.star", asked = "queries_of")
 load("stroppy/std@v1", "product", "to")
 
 PORT = 5432
@@ -139,9 +139,9 @@ _collectors = ["--collector." + name for name in [
     "stat_statements", "stat_statements.include_query", "stat_wal_receiver", "statio_user_indexes",
 ]] + ["--collector.stat_statements.query_length=200"]
 _queries = _dir + "queries.yaml"
-QUERIES = asked # a fork adds its own
+queries_of = asked # a fork adds its own
 
-def exporter_of(key, on, server, address, port = PORT, collectors = _collectors, flags = [], queries = QUERIES):
+def exporter_of(key, on, server, address, port = PORT, collectors = _collectors, flags = [], queries = {}):
     """The exporter that reads a server at `address`, beside it. server: None
     when it is not on the stand. flags: over the collectors. queries: of our
     own, name -> what the exporter's file takes."""
@@ -158,7 +158,7 @@ def url(host, port = PORT, database = login.database):
     return "postgresql://%s:%s@%s:%d/%s?sslmode=disable" % (login.user, login.password, host, port, database)
 
 # -- One server --
-def server_of(key, on, image, settings, init = "", locale = "C.UTF-8", data = None, flags = [], queries = QUERIES):
+def server_of(key, on, image, settings, init = "", locale = "C.UTF-8", data = None, flags = [], queries = {}):
     """A server of PostgreSQL's kind: what postgres(...) and its forks stand
     on. settings: a function of the machine, name -> value. init: SQL run once
     beside the default. flags, queries: of its exporter."""
@@ -183,6 +183,6 @@ def postgres(on, key = "postgres", version = "17", settings = {}, clients = 100,
     databases: created beside the default one. queries: analytic ones at
     once, for a load that is not transactions."""
     known(version, settings)
-    made = server_of(key, on, "postgres:" + version, lambda m: settings_of(m, version, clients, data, settings, queries), data = data,
+    made = server_of(key, on, "postgres:" + version, lambda m: settings_of(m, version, clients, data, settings, queries), data = data, queries = queries_of(version),
                      init = "".join(["CREATE DATABASE %s;\n" % name for name in databases]))
     return product(made.service, PORT, protocol = "postgres", items = made.exporter, on = on, huge_pages = pages_of(version, clients, data, settings))

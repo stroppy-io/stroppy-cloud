@@ -1,17 +1,15 @@
 # What postgres_exporter does not ask, asked by queries of our own. A name of
-# a metric is the namespace and the column. `runonserver` keeps a query from
-# a server without its view.
-def _query(sql, labels, counters = [], gauges = [], since = None):
+# a metric is the namespace and the column. `since`: the major its view came
+# with; the exporter's own `runonserver` does nothing in 0.18.1.
+def _query(sql, labels, counters = [], gauges = [], since = 10):
     columns = [(name, "LABEL") for name in labels] + [(name, "COUNTER") for name in counters] + [(name, "GAUGE") for name in gauges]
     out = {"query": " ".join([line.strip() for line in sql.split("\n") if line.strip()]),
            "metrics": [{name: {"usage": usage, "description": name.replace("_", " ")}} for name, usage in columns]}
-    if since:
-        out["runonserver"] = ">=%d.0.0" % since
-    return out
+    return struct(since = since, query = out)
 
 _io = ["reads", "read_time", "writes", "write_time", "writebacks", "writeback_time", "extends", "extend_time", "hits", "evictions", "reuses", "fsyncs", "fsync_time"]
 
-QUERIES = {
+_ALL = {
     # Who reads and writes, and why: a backend, the checkpointer, a vacuum.
     "pg_stat_io": _query("""
         SELECT backend_type, object, context, %s FROM pg_stat_io
@@ -59,3 +57,7 @@ QUERIES = {
         FROM pg_stat_progress_create_index
         """, ["relname", "indexrelname", "phase"], [], ["blocks_done", "blocks_total", "tuples_done", "tuples_total"], since = 12),
 }
+
+def queries_of(major):
+    """What to ask a server of this major: name -> query of the exporter's file."""
+    return {name: _ALL[name].query for name in _ALL if _ALL[name].since <= int(major)}

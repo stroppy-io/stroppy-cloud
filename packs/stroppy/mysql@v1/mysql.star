@@ -89,8 +89,12 @@ def _tuned(m, maria, clients, disk, iops, queries):
 
 def _common(m, maria, number):
     out = {"bind_address": "0.0.0.0", "port": PORT, "server_id": number, "report_host": m.ip, "log_bin": "binlog", "binlog_format": "ROW",
-           "character_set_server": "utf8mb4", "default_time_zone": "+00:00", "max_allowed_packet": "64M"}
-    if not maria:
+           "character_set_server": "utf8mb4", "default_time_zone": "+00:00", "max_allowed_packet": "64M",
+           "innodb_monitor_enable": "all"} # every counter of InnoDB, for the exporter
+    if maria:
+        # Its only histogram of statement times, and who read and wrote how much.
+        out.update({"plugin_load_add": "query_response_time", "loose_query_response_time_stats": "ON", "userstat": "ON"})
+    else:
         out.update({"gtid_mode": "ON", "enforce_gtid_consistency": "ON", "log_replica_updates": "ON", "replica_preserve_commit_order": "ON"})
     return out
 
@@ -164,9 +168,10 @@ def exporter_of(key, on, server, address, user, password, collectors = [], port 
         struct(service = server, protocol = "mysql", port = port, label = "metrics", local = True)] if server else []).items
 
 def _exporter(key, on, server, maria, group):
-    collect = []
+    collect = ["info_schema.userstats", "info_schema.clientstats", "info_schema.tablestats", "info_schema.schemastats"] if maria else []
     if not maria: # MariaDB keeps its performance schema off
-        collect += ["perf_schema.eventsstatementssum", "perf_schema.eventswaits", "perf_schema.file_events", "perf_schema.tableiowaits", "perf_schema.tablelocks"]
+        collect += ["perf_schema.eventsstatements", "perf_schema.eventsstatements.limit=100", "perf_schema.indexiowaits", "perf_schema.memory_events",
+                    "perf_schema.replication_applier_status_by_worker", "perf_schema.eventsstatementssum", "perf_schema.eventswaits", "perf_schema.file_events", "perf_schema.tableiowaits", "perf_schema.tablelocks"]
     if group:
         collect += ["perf_schema.replication_group_members", "perf_schema.replication_group_member_stats"]
     return exporter_of(key, on, server, "127.0.0.1:%d" % PORT, monitor.user, monitor.password, collectors = collect)

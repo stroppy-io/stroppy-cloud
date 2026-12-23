@@ -19,7 +19,7 @@ def _text(port, metrics_port, check, peers):
         "global", "    maxconn 20000", "    log stdout format raw local0 info",
         "defaults", "    mode tcp", "    log global", "    option tcplog", "    retries 2", "    timeout connect 4s", "    timeout check 5s",
         "    timeout client %ds" % _idle, "    timeout server %ds" % _idle,
-        "listen main", "    bind *:%d" % port, "    balance leastconn",
+        "listen main", "    bind *:%d" % port, "    balance leastconn", "    option socket-stats",
     ] + ["    " + line for line in test] + ["    default-server inter 3s fall 3 rise 2 on-marked-down shutdown-sessions"] + [
         "    server %s %s:%d check port %d" % (name, ip, target, check.port if check != None else target) for name, ip, target in peers
     ] + ["listen metrics", "    bind 127.0.0.1:%d" % metrics_port, "    mode http", "    no log",

@@ -12,7 +12,7 @@ def etcd(on, key = "etcd", data = None):
     def config(m):
         members = ["%s=http://%s:%d" % (p.machine.name, p.ip, _peer) for p in server.on(on).instances()]
         return "\n".join([
-            "name: " + m.name, "data-dir: /var/lib/etcd", "logger: zap",
+            "name: " + m.name, "data-dir: /var/lib/etcd", "logger: zap", "metrics: extensive",
             "listen-peer-urls: http://0.0.0.0:%d" % _peer, "listen-client-urls: http://0.0.0.0:%d" % PORT,
             "initial-advertise-peer-urls: http://%s:%d" % (m.ip, _peer), "advertise-client-urls: http://%s:%d" % (m.ip, PORT),
             "initial-cluster: " + ",".join(members), "initial-cluster-token: stroppy", "initial-cluster-state: new",

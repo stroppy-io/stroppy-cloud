@@ -20,3 +20,8 @@ def test_it_loads_and_measures():
 def test_a_commit_never_stops_waiting_for_its_replica():
     jobs = {copies: hasattr(t.stand(tpcc_mysql, inputs = {"copies": copies}), "mysql_semi_sync") for copies in ["async", "semi_sync"]}
     t.eq(jobs, {"async": False, "semi_sync": True})
+
+def test_every_counter_of_the_server_is_on():
+    st = t.stand(tpcc_mysql, inputs = {"copies": "async"})
+    conf = "\n".join(list(st.mysql.files(st.db.first()).values()))
+    t.eq(["innodb_monitor_enable = all" in conf, "--collect.perf_schema.eventsstatements" in st.mysql_exporter.cmd], [True, True])

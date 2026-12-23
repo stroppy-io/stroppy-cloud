@@ -16,3 +16,8 @@ def test_it_loads_and_measures():
     t.eq("mysql" in first["args"], True)
     t.eq("--no-steps" in first["args"], True)
     t.eq("--duration" in second["args"], True)
+
+def test_the_server_times_its_statements():
+    st = t.stand(tpcc_mariadb, inputs = {})
+    conf = "\n".join(list(st.mariadb.files(st.db.first()).values()))
+    t.eq(["plugin_load_add = query_response_time" in conf, "--collect.info_schema.tablestats" in st.mariadb_exporter.cmd], [True, True])

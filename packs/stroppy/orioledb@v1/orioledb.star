@@ -1,7 +1,7 @@
 # OrioleDB: PostgreSQL whose tables an engine of its own keeps. One server;
 # upstream has no failover for it.
 load("@test", "input")
-load("stroppy/postgres@v1", "PORT", "QUERIES", "analytic", "server_of", "settings_of", postgres_client = "client", postgres_metrics = "metrics", postgres_url = "url")
+load("stroppy/postgres@v1", "PORT", "analytic", "queries_of", "server_of", "settings_of", postgres_client = "client", postgres_metrics = "metrics", postgres_url = "url")
 load("stroppy/std@v1", "product")
 
 VERSIONS = ["beta%d-pg%d" % (beta, major) for beta in [19, 18, 17] for major in [18, 17, 16]]
@@ -16,11 +16,11 @@ def _query(sql, label, gauges):
                                      [{name: {"usage": "GAUGE", "description": name.replace("_", " ")}} for name in gauges]}
 
 # PostgreSQL's block counters do not see its tables: its own pools do.
-_queries = dict(QUERIES, **{
+_queries = {
     "orioledb_pages": _query("SELECT pool_name, busy_pages, free_pages, dirty_pages, all_pages FROM orioledb_page_stats()", "pool_name",
                              ["busy_pages", "free_pages", "dirty_pages", "all_pages"]),
     "orioledb_undo": _query("SELECT undo_type, undo_size FROM orioledb_undo_size()", "undo_type", ["undo_size"]),
-})
+}
 
 def _within(value, low, high):
     return low if value < low else (high if value > high else value)
@@ -60,6 +60,6 @@ def orioledb(on, key = "orioledb", version = "beta19-pg17", settings = {}, clien
         key, on, "orioledb/orioledb:" + version, tuned, data = data,
         init = "CREATE EXTENSION IF NOT EXISTS orioledb;\nALTER SYSTEM SET default_table_access_method = 'orioledb';\nSELECT pg_reload_conf();\n",
         # pg_table_size of a table whose index is being built ended the backend.
-        flags = ["--no-collector.stat_user_tables"], queries = _queries,
+        flags = ["--no-collector.stat_user_tables"], queries = dict(queries_of(major), **_queries),
     )
     return product(made.service, PORT, protocol = "postgres", items = made.exporter, on = on, huge_pages = lambda m: whole(m) * 11 // 20 + 64)
