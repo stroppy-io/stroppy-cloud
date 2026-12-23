@@ -37,29 +37,29 @@ def _of(name, version, client, url, start, disk = 1.5, least = 20):
     return struct(name = name, version = version, client = client, url = url, start = start, disk = disk, least = least)
 
 def _postgres(version):
-    return _of("PostgreSQL", version, postgres_client, postgres_url, lambda on, data, clients, settings: postgres(
-        on = on, version = version, data = data, clients = clients, settings = settings))
+    return _of("PostgreSQL", version, postgres_client, postgres_url, lambda on, data, clients, settings, queries: postgres(
+        on = on, version = version, data = data, clients = clients, settings = settings, queries = queries))
 
 SERVERS = {
     "postgres-17": _postgres("17"),
     "postgres-18": _postgres("18"),
-    "orioledb": _of("OrioleDB", "beta19-pg17", postgres_client, postgres_url, lambda on, data, clients, settings: orioledb(
-        on = on, data = data, clients = clients, settings = settings), disk = DISK_FACTOR),
-    "mysql": _of("MySQL", "8.4", mysql_client, mysql_url, lambda on, data, clients, settings: mysql(
-        on = on, data = data, clients = clients, settings = settings), disk = 2),
-    "mariadb": _of("MariaDB", "11.4", mysql_client, mysql_url, lambda on, data, clients, settings: mariadb(
-        on = on, data = data, clients = clients, settings = settings), disk = 2),
-    "cockroach": _of("CockroachDB", "25.4", cockroach_client, cockroach_url, lambda on, data, clients, settings: cockroach(
+    "orioledb": _of("OrioleDB", "beta19-pg17", postgres_client, postgres_url, lambda on, data, clients, settings, queries: orioledb(
+        on = on, data = data, clients = clients, settings = settings, queries = queries), disk = DISK_FACTOR),
+    "mysql": _of("MySQL", "8.4", mysql_client, mysql_url, lambda on, data, clients, settings, queries: mysql(
+        on = on, data = data, clients = clients, settings = settings, queries = queries), disk = 2),
+    "mariadb": _of("MariaDB", "11.4", mysql_client, mysql_url, lambda on, data, clients, settings, queries: mariadb(
+        on = on, data = data, clients = clients, settings = settings, queries = queries), disk = 2),
+    "cockroach": _of("CockroachDB", "25.4", cockroach_client, cockroach_url, lambda on, data, clients, settings, queries: cockroach(
         on = on, data = data, settings = settings), disk = 2),
-    "picodata": _of("Picodata", "26.2", picodata_client, picodata_url, lambda on, data, clients, settings: picodata(
+    "picodata": _of("Picodata", "26.2", picodata_client, picodata_url, lambda on, data, clients, settings, queries: picodata(
         on = on, data = data, clients = clients, sql = settings)),
     # Its storage takes a file of 80 GB at the least.
-    "ydb": _of("YDB", "26.2", ydb_client, ydb_url, lambda on, data, clients, settings: ydb(
+    "ydb": _of("YDB", "26.2", ydb_client, ydb_url, lambda on, data, clients, settings, queries: ydb(
         storage = on, compute = on, data = data), least = 110),
     # The launch's own; server(...) and reach(...) read its fields.
     "external": _of("", "", None, None, None),
     "own-image": _of("", "", None, None, None, disk = 2),
-    "pg-noop": _of("pg-noop", PG_NOOP, postgres_client, pg_noop_url, lambda on, data, clients, settings: pg_noop(on = on)),
+    "pg-noop": _of("pg-noop", PG_NOOP, postgres_client, pg_noop_url, lambda on, data, clients, settings, queries: pg_noop(on = on)),
     # stroppy alone: every query is answered by nobody, at once.
     "noop": _of("noop", "", struct(driver = "noop", pool = None, options = {}), lambda host: "noop://localhost", None),
 }
@@ -73,18 +73,19 @@ def machines(i):
     """How many machines the database takes: none when it is not raised."""
     return 0 if i.database in ["external", "noop"] else 1
 
-def server(i, on, runner, data, clients = 100, settings = {}):
+def server(i, on, runner, data, clients = 100, settings = {}, queries = 0):
     """The database the launch chose, on `on`: a role of machines(i). runner:
     the machine of the load, which watches a database that runs elsewhere.
     data: the disk of `on`. settings: the test's own, in the names of that
-    database."""
+    database. queries: analytic ones at once, for a load that is not
+    transactions."""
     if i.database == "external":
         return external(runner, i.protocol, i.dsn)
     if i.database == "own-image":
         return own_image(on, i.protocol, i, data = data)
     if i.database == "noop":
         return struct(items = [])
-    return SERVERS[i.database].start(on, data, clients, settings)
+    return SERVERS[i.database].start(on, data, clients, settings, queries)
 
 def talks_to(raised, label):
     """assemble(talks = ...): the load's line to a database of the stand."""

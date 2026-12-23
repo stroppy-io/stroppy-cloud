@@ -24,6 +24,10 @@ def streams(scale_factor):
             return least
     return 10
 
+def at_once(scale, mode):
+    """How many queries run side by side: what a database is tuned for."""
+    return streams(scale) if mode == "full" or mode.startswith("throughput") else 1
+
 def tpch(ctx, on, url, client, scale, mode, query_timeout, step, dialect = None, workers = 16):
     """Schema, rows, indexes and the benchmark: one invocation, its report.
     dialect: the product's DIALECT, when it has one."""
@@ -32,7 +36,8 @@ def tpch(ctx, on, url, client, scale, mode, query_timeout, step, dialect = None,
             "--scale-factor", str(scale), "--load-workers", str(workers), "--executor", "shared-iterations", "--vus", "1", "--iterations", "1"] + bounded(query_timeout) + (
             ["--sql-dialect", dialect] if dialect else []), step, client, url, workers)
     many = streams(scale)
-    pool = many + 1 if mode == "full" or mode.startswith("throughput") else 1
+    running = at_once(scale, mode)
+    pool = running + 1 if running > 1 else 1
     return stroppy(ctx, on, "tpch/tx", [
         "--scale-factor", str(scale), "--mode", mode, "--streams", str(many), "--load-workers", str(workers)] + bounded(query_timeout) + (["--sql-dialect", dialect] if dialect else []), step,
                    client, url, pool if pool > workers else workers)

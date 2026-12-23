@@ -780,7 +780,7 @@ func applyContainerSettings(host *container.HostConfig, declared any, machine *b
 		host.Ulimits = append(host.Ulimits, &units.Ulimit{Name: name, Soft: ulimits[name], Hard: ulimits[name]})
 	}
 
-	if shmMB > maxShmMB {
+	if shmMB > abi.MaxShmMB {
 		return fmt.Errorf("%w: %d MB", ErrShmSize, shmMB)
 	}
 
@@ -878,7 +878,7 @@ var (
 	ErrMount            = errors.New("mount refused")
 	ErrMountConfinement = errors.New("the mount was not confined on its machine")
 	ErrSecurityOpt      = errors.New("only no-new-privileges or seccomp=unconfined")
-	ErrShmSize          = errors.New("/dev/shm is at most 8192 MB")
+	ErrShmSize          = errors.New("/dev/shm is at most 262144 MB")
 	ErrUlimit           = errors.New("only nofile, nproc and memlock, from 0 to 1048576 or -1 for memlock")
 )
 
@@ -1006,5 +1006,4 @@ const (
 	bitsPerMB     = 20
 	restartAlways = "always"
 	platformDir   = "stroppy"
-	maxShmMB      = 8192
 )

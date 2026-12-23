@@ -16,3 +16,7 @@ def test_it_loads_and_measures():
     t.eq("mysql" in first["args"], True)
     t.eq("--no-steps" in first["args"], True)
     t.eq("--duration" in second["args"], True)
+
+def test_a_commit_never_stops_waiting_for_its_replica():
+    jobs = {copies: hasattr(t.stand(tpcc_mysql, inputs = {"copies": copies}), "mysql_semi_sync") for copies in ["async", "semi_sync"]}
+    t.eq(jobs, {"async": False, "semi_sync": True})

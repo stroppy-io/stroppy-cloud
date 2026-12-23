@@ -1,7 +1,7 @@
 # MySQL: one server, a primary with replicas, or a cluster of equals (Group
 # Replication), over the machines of a role. The first machine is the
 # primary. servers_of raises MariaDB too: the two share nearly everything.
-load("@stand", "link", "service")
+load("@stand", "job", "link", "service")
 load("@test", "input", "pick")
 load("mysql_scripts.star", "mariadb_galera_start", "mysql_group_start")
 load("stroppy/std@v1", "product")
@@ -44,11 +44,30 @@ def url(host, port = PORT, database = login.database):
 def _within(value, low, high):
     return low if value < low else (high if value > high else value)
 
-def _tuned(m, maria, clients, disk, iops):
+def _iops(m, disk):
+    """Pages a second InnoDB may flush: what the disk's bandwidth takes when
+    each is written twice, 82 MB/s for 93 GB and 100 MB/s for a vCPU."""
+    gb = int(m.disk(disk).gb) if disk != None else 0
+    return _within(gb * 27, 2000, _within(int(m.hardware.cpu) * 3000, 2000, 30000)) // 100 * 100
+
+def _analytic(m, maria, queries):
+    """Joins without an index hash in memory, sorts and temporary tables stay
+    there. queries: how many run at once, each with four big joins."""
+    ram = int(m.hardware.ram_gb * 1024)
+    join, table = _within(ram // 10 // (4 * queries), 16, 1024) // 16 * 16, "%dM" % _within(ram // 128, 16, 4096)
+    out = {"join_buffer_size": "%dM" % join, "sort_buffer_size": "%dM" % _within(ram // 1024, 4, 64), "tmp_table_size": table, "max_heap_table_size": table}
+    if maria: # it hashes a join only when told to
+        out.update(join_cache_level = 8, join_buffer_space_limit = join * 4 * 1024 * 1024, optimizer_switch = "'mrr=on,mrr_sort_keys=on'")
+    else:
+        out["temptable_max_ram"] = "%dM" % _within(ram // 32, 512, 8192)
+    return out
+
+def _tuned(m, maria, clients, disk, iops, queries):
     """What fits the machine: 70 % of the memory as the buffer pool, a redo
     log of a quarter of it within a tenth of the disk, room for the clients."""
     pool, cpu = int(m.hardware.ram_gb * 1024) * 7 // 10, int(m.hardware.cpu)
-    out = {"innodb_log_buffer_size": "64M", "innodb_io_capacity": iops // 2, "innodb_io_capacity_max": iops, "skip_name_resolve": "ON",
+    iops = iops or _iops(m, disk)
+    out = {"innodb_log_buffer_size": "64M", "innodb_io_capacity": iops // 2, "innodb_io_capacity_max": iops, "innodb_flush_neighbors": 0, "skip_name_resolve": "ON",
            "max_connections": _within(clients * 3 // 2 + 100, 300, 100000), "binlog_expire_logs_seconds": 86400, "sync_binlog": 1}
     redo = _within(pool // 4, 2048, 16384 if maria else 32768)
     if disk != None:
@@ -60,8 +79,12 @@ def _tuned(m, maria, clients, disk, iops):
         pool -= pool % (128 * parts)
         out.update({"innodb_buffer_pool_instances": parts, "innodb_page_cleaners": parts, "innodb_purge_threads": _within(cpu // 2, 1, 4),
                     "innodb_redo_log_capacity": "%dM" % redo, "innodb_flush_method": "O_DIRECT", "innodb_use_fdatasync": "ON",
-                    "innodb_adaptive_hash_index": "OFF", "innodb_change_buffering": "none", "innodb_flush_neighbors": 0, "open_files_limit": 1048576})
+                    "innodb_adaptive_hash_index": "OFF", "innodb_change_buffering": "none", "open_files_limit": 1048576})
     out["innodb_buffer_pool_size"] = "%dM" % pool
+    # A replica applies in as many threads as the primary has cores.
+    out["slave_parallel_threads" if maria else "replica_parallel_workers"] = _within(cpu, 4, 32)
+    if queries:
+        out.update(_analytic(m, maria, queries))
     return out
 
 def _common(m, maria, number):
@@ -148,7 +171,7 @@ def _exporter(key, on, server, maria, group):
         collect += ["perf_schema.replication_group_members", "perf_schema.replication_group_member_stats"]
     return exporter_of(key, on, server, "127.0.0.1:%d" % PORT, monitor.user, monitor.password, collectors = collect)
 
-def servers_of(on, key, image, maria, replication, settings, clients, data, databases, acks, iops):
+def servers_of(on, key, image, maria, replication, settings, clients, data, databases, acks, iops, queries):
     """The first server and, on the other machines, those that follow it."""
     clustered = replication in ["group", "galera"]
     if clustered and on.count < 3:
@@ -163,7 +186,7 @@ def servers_of(on, key, image, maria, replication, settings, clients, data, data
         ips = addresses()
         number = ips.index(m.ip) + 1 if m.ip in ips else 1
         own = _common(m, maria, number)
-        own.update(_tuned(m, maria, clients, data, iops))
+        own.update(_tuned(m, maria, clients, data, iops, queries))
         own.update(_replicated(m, maria, replication, first, acks, ips, data))
         if not first and not clustered:
             own["read_only"] = "ON"
@@ -206,16 +229,25 @@ def servers_of(on, key, image, maria, replication, settings, clients, data, data
         items += [rest] + _exporter(key + "_replica", on.rest(), rest, maria, replication == "group")
         port = {"group": _group_port, "galera": _galera_ports[0]}.get(replication, PORT)
         items.append(link(rest, head, protocol = "mysql", port = port, label = "replication"))
+        if replication == "semi_sync":
+            # After ten seconds without an answer a commit stops waiting, and the
+            # copy is asynchronous in silence. Told once the replicas are there:
+            # the first start has none to wait for.
+            name = "SET GLOBAL rpl_semi_sync_master_timeout" if maria else "SET PERSIST rpl_semi_sync_source_timeout"
+            items.append(job(key + "_semi_sync", on = on.first(), after = [rest], image = image, entrypoint = ["/bin/sh"], cmd = ["-ec", _asks(maria, name + " = 4294967295")]))
         if clustered:
             items += [link(head, rest, protocol = "mysql", port = port, label = "replication"), link(rest, rest, protocol = "mysql", port = port, label = "replication")]
     return product(head, PORT, protocol = "mysql", items = items, on = on.first(), servers = servers, addresses = addresses, maria = maria, replication = replication)
 
-def mysql(on, key = "mysql", version = "8.4", replication = "async", settings = {}, clients = 100, data = None, databases = [], acks = 1, iops = 4000):
+def mysql(on, key = "mysql", version = "8.4", replication = "async", settings = {}, clients = 100, data = None, databases = [], acks = 1, iops = 0, queries = 0):
     """on: a role; its first machine is the primary, the others follow it.
     replication: async, semi_sync (a commit waits for `acks` replicas) or
-    group (Group Replication, three machines or more). iops: what the disk
-    writes; InnoDB flushes within it. settings: the test's own, over the
+    group (Group Replication, three machines or more). iops: pages a second
+    InnoDB may flush, what the disk takes without it. queries: analytic ones
+    at once, for a load that is not transactions. settings: the test's own, over the
     ones that fit the machine."""
     if replication not in ["async", "semi_sync", "group"]:
         fail("MySQL replicates async, semi_sync or group, not " + replication)
-    return servers_of(on, key, "mysql:" + version, False, replication, settings, clients, data, databases, acks, iops)
+    # 8.4 always finds the transactions a replica may apply side by side; 8.0 is told to.
+    known = {"binlog_transaction_dependency_tracking": "WRITESET"} if version == "8.0" else {}
+    return servers_of(on, key, "mysql:" + version, False, replication, dict(known, **settings), clients, data, databases, acks, iops, queries)

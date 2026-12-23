@@ -5,6 +5,10 @@ import "slices"
 // MaxUlimit is the largest finite rlimit a package sets.
 const MaxUlimit = 1048576
 
+// MaxShmMB is the largest /dev/shm of a container. It is a bound and reserves
+// nothing: a database's parallel workers share gigabytes there.
+const MaxShmMB = 262144
+
 const (
 	SeccompUnconfined = "seccomp=unconfined"
 	NoNewPrivileges   = "no-new-privileges"

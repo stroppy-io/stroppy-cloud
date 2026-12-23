@@ -222,7 +222,7 @@ directory that resolves to itself), and the path resolves to itself, a real dire
 symlink; anything else refuses the container. A disk mounts outside the
 system directories. `restart` is `always` or `on-failure` (a job never
 restarts); `ulimits` accepts finite `nofile`, `nproc`, and `memlock` from
-0 to 1048576, plus unlimited `memlock=-1`; `shm_size_mb` is at most 8192.
+0 to 1048576, plus unlimited `memlock=-1`; `shm_size_mb` is at most 262144.
 `security_opt` accepts `no-new-privileges` and `seccomp=unconfined`.
 `memlock` and `seccomp=unconfined` are available only on machines created
 for the current disposable run. Admission refuses them on brought,

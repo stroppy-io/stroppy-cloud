@@ -25,7 +25,7 @@ def _text(m, target, clients, pool):
         "listen_addr": "*", "listen_port": PORT, "auth_type": "scram-sha-256", "auth_file": _users, "pool_mode": "transaction",
         "ignore_startup_parameters": "extra_float_digits", "max_client_conn": _within(4 * clients, 1000, 100000),
         # The pool is warm before the measurement and has a little to spare.
-        "default_pool_size": size, "min_pool_size": size, "reserve_pool_size": 5, "max_db_connections": size + 5,
+        "default_pool_size": size, "min_pool_size": size, "reserve_pool_size": 5, "listen_backlog": 4096, "max_db_connections": size + 5,
         # stroppy's statements are prepared: the pooler carries them between connections.
         "max_prepared_statements": 200,
     }

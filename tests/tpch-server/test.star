@@ -6,17 +6,14 @@ load("@ui", "chart", "grid", "pages", "section", "stat")
 load("stroppy/servers@v1", "SERVERS", "brought", "disk_gb", "machines", "reach", "server", "server_host", "speaks", "system_of", "talks_to")
 load("stroppy/std@v1", "assemble")
 load("stroppy/stroppy@v1", "progress_of", "queries_per_hour", "query_metrics", stroppy_failures = "failures", stroppy_fields = "fields")
-load("stroppy/tpch@v1", "pass_seconds", "power_seconds", "qphh", "throughput_seconds", "tpch", "values", tpch_fields = "fields", tpch_rules = "rules")
+load("stroppy/tpch@v1", "at_once", "pass_seconds", "power_seconds", "qphh", "throughput_seconds", "tpch", "values", tpch_fields = "fields", tpch_rules = "rules")
 
 database = input.choice("database", [name for name in SERVERS if name not in ["pg-noop", "noop"]], default = "postgres-17", facet = "system")
-
-# Analytic queries: many cores for one query, room for sorts and hashes.
-ANALYTIC = {"max_parallel_workers_per_gather": 4, "work_mem": "256MB", "jit": "off"}
 
 def stand(i, env):
     db     = role("db", count = machines(i), disks = [disk("data", need = disk_gb(i.database, i.scale_factor * 2), cls = "ssd", mount = "/data")])
     runner = role("runner", generator = True)
-    chosen = server(i, on = db, runner = runner, data = "data", clients = 40, settings = ANALYTIC if SERVERS[i.database].name in ["PostgreSQL", "OrioleDB"] else {})
+    chosen = server(i, on = db, runner = runner, data = "data", clients = 40, queries = at_once(i.scale_factor, i.mode))
 
     return assemble([db, runner], [chosen], generator = runner, talks = talks_to(chosen, "queries"),
                     extra = server_host(i, db, chosen))

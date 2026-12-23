@@ -94,7 +94,7 @@ func TestApplyContainerSettingsRefused(t *testing.T) {
 		{"a mount on a brought machine", &abi.Service{Mounts: map[string]string{"/d": "data/d"}}, brought, ErrMount},
 		{"no role bound", &abi.Service{Mounts: map[string]string{"/d": "data/d"}}, &bind.Machine{}, ErrMount},
 		{"weakening on a brought machine", &abi.Service{SecurityOpt: []string{"seccomp=unconfined"}}, brought, bind.ErrDedicatedContainer},
-		{"a shared memory over the cap", &abi.Service{ShmSizeMB: 16384}, createdMachine(), ErrShmSize},
+		{"a shared memory over the cap", &abi.Service{ShmSizeMB: abi.MaxShmMB + 1}, createdMachine(), ErrShmSize},
 		{"unlimited memory on a brought machine", &abi.Service{Ulimits: map[string]int64{"memlock": -1}}, brought, bind.ErrDedicatedContainer},
 		{"an unlimited ulimit", &abi.Service{Ulimits: map[string]int64{"nofile": -1}}, createdMachine(), ErrUlimit},
 	}

@@ -23,3 +23,20 @@ def test_a_pass_is_the_queries_once():
     ctx = t.fake_ctx(files = {"/ws/out/report.json": PASS}, inputs = {"mode": "pass", "database": "ydb"})
     t.run(tpch_server, ctx)
     t.eq("--iterations" in t.calls(ctx, "container")[0]["args"], True)
+
+def _conf(database, scale, cpu, ram_gb, disk_gb):
+    st = t.stand(tpch_server, inputs = {"database": database, "scale_factor": scale},
+                 machines = {"db": {"vcpu": cpu, "ram_gb": ram_gb, "disks": {"data": disk_gb}}})
+    service = {"postgres-18": "postgres"}.get(database, database)
+    return "\n".join([text for path, text in getattr(st, service).files(st.db.first()).items() if path.endswith("postgresql.conf") or path.endswith("stroppy.cnf")])
+
+def test_a_database_is_tuned_for_the_queries_that_run_at_once():
+    for database, small, large in [
+        ("postgres-18", ["work_mem = 120MB", "max_parallel_workers_per_gather = 4", "io_workers = 3"], ["work_mem = 184MB", "max_parallel_workers_per_gather = 16", "io_workers = 8"]),
+        ("orioledb", ["work_mem = 104MB"], ["work_mem = 168MB"]),
+        ("mysql", ["join_buffer_size = 128M", "innodb_io_capacity_max = 2500"], ["join_buffer_size = 640M", "innodb_io_capacity_max = 30000"]),
+        ("mariadb", ["join_cache_level = 8", "tmp_table_size = 128M"], ["join_buffer_space_limit = 2684354560", "tmp_table_size = 1024M"]),
+    ]:
+        for wanted, text in [(small, _conf(database, 10, 4, 16, 93)), (large, _conf(database, 100, 32, 128, 1302))]:
+            for line in wanted:
+                t.eq([database, line, line + "\n" in text + "\n"], [database, line, True])

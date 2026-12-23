@@ -1,6 +1,6 @@
 # Patroni: PostgreSQL on every machine of a role, one of them the primary.
 load("@stand", "link", "process", "service")
-load("stroppy/postgres@v1", "CONF", "DATA", "HBA", "PORT", "exporter_of", "hba_text", "known", "login", "pages_of", "replication", "settings_of",
+load("stroppy/postgres@v1", "CONF", "DATA", "HBA", "PORT", "SHM_MB", "exporter_of", "hba_text", "known", "login", "pages_of", "replication", "settings_of",
      "text_of", postgres_client = "client", postgres_fields = "fields", postgres_metrics = "metrics", postgres_url = "url")
 load("stroppy/std@v1", "product")
 
@@ -43,22 +43,23 @@ def _patroni_text(m, version, dcs, sync, members, settings):
     ]
     return "\n".join(out)
 
-def patroni(on, etcd, key = "postgres", version = "17", settings = {}, clients = 100, data = None, sync = 0):
+def patroni(on, etcd, key = "postgres", version = "17", settings = {}, clients = 100, data = None, sync = 0, queries = 0):
     """PostgreSQL on every machine of the role `on`; Patroni elects the
-    primary among them through `etcd`. sync: standbys a commit waits for."""
+    primary among them through `etcd`. sync: standbys a commit waits for.
+    queries: analytic ones at once, for a load that is not transactions."""
     known(version, settings)
     if sync >= on.count:
         fail("a commit cannot wait for %d standbys of %d machines" % (sync, on.count))
 
     def files(m):
-        own = settings_of(m, version, clients, data, settings)
+        own = settings_of(m, version, clients, data, settings, queries)
         members = [p.machine.name for p in server.on(on).instances()]
         return {CONF: text_of(own), HBA: hba_text, _patroni: _patroni_text(m, version, etcd, sync, members, own),
                 _init: "set -eu\npsql \"$1\" -v ON_ERROR_STOP=1 -c 'CREATE EXTENSION IF NOT EXISTS pg_stat_statements'\n"}
 
     server = service(
         key, on = on, image = "registry.stroppy.io/stroppy-io/patroni:pg%s-%s@%s" % (version, VERSION, _patroni_images[version]),
-        ports = [PORT, _rest], scrape = ":%d/metrics" % _rest, restart = "always", shm_size_mb = 4096, ulimits = {"nofile": 1048576},
+        ports = [PORT, _rest], scrape = ":%d/metrics" % _rest, restart = "always", shm_size_mb = SHM_MB, ulimits = {"nofile": 1048576},
         env = {"PGDATA": DATA + "/pgdata"}, mounts = {DATA: data + "/" + key} if data else {}, files = files, cmd = [_patroni],
         after = [etcd.service],
         ready = ["CMD-SHELL", "curl -fs http://127.0.0.1:%d/health >/dev/null && psql -h 127.0.0.1 -U %s -c 'SELECT 1'" % (_rest, login.user)],

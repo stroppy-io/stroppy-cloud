@@ -64,7 +64,7 @@ var (
 	errSecurityOpt   = errors.New("only no-new-privileges or seccomp=unconfined")
 	errUlimitName    = errors.New("an ulimit is nofile, nproc or memlock")
 	errUlimitValue   = errors.New("an ulimit is from 0 to 1048576, or -1 for memlock")
-	errShmSize       = errors.New("shm_size_mb is a size in MB from 0 to 8192")
+	errShmSize       = errors.New("shm_size_mb is a size in MB from 0 to 262144")
 	errRestartPolicy = errors.New("restart is always or on-failure")
 	errPickSource    = errors.New("a pick needs a name or an expression")
 	errPickExpr      = errors.New("an expression is read as it is")
@@ -833,13 +833,12 @@ func oneOf(value starlark.Value) ([]*builtins.Object, error) {
 	return out, nil
 }
 
-// What a container may ask for: the restart policies of a service, the one
-// security option that only strengthens, and the largest /dev/shm.
+// What a container may ask for: the restart policies of a service and the one
+// security option that only strengthens.
 const (
 	restartAlways    = "always"
 	restartOnFailure = "on-failure"
 	noNewPrivileges  = abi.NoNewPrivileges
-	maxShmMB         = 8192
 )
 
 // containerSettings is what a service and a job share about their container.
@@ -868,7 +867,7 @@ func containerSettingsOf(what, key string, args map[string]starlark.Value) (cont
 
 	if !builtins.IsNone(args["shm_size_mb"]) {
 		mb, _ := builtins.Int(args["shm_size_mb"])
-		if mb < 0 || mb > maxShmMB {
+		if mb < 0 || mb > abi.MaxShmMB {
 			return out, fmt.Errorf("%s %q: shm_size_mb: %w", what, key, errShmSize)
 		}
 

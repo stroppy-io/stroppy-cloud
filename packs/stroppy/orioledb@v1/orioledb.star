@@ -1,7 +1,7 @@
 # OrioleDB: PostgreSQL whose tables an engine of its own keeps. One server;
 # upstream has no failover for it.
 load("@test", "input")
-load("stroppy/postgres@v1", "PORT", "server_of", "settings_of", postgres_client = "client", postgres_url = "url")
+load("stroppy/postgres@v1", "PORT", "analytic", "server_of", "settings_of", postgres_client = "client", postgres_url = "url")
 load("stroppy/std@v1", "product")
 
 VERSIONS = ["beta19-pg17", "beta19-pg18", "beta19-pg16"]
@@ -29,24 +29,35 @@ orioledb_undo:
 def _within(value, low, high):
     return low if value < low else (high if value > high else value)
 
-def orioledb(on, key = "orioledb", version = "beta19-pg17", settings = {}, clients = 100, data = None):
+def orioledb(on, key = "orioledb", version = "beta19-pg17", settings = {}, clients = 100, data = None, queries = 0):
     """on: one machine; every table is OrioleDB's. settings: the test's own,
-    over the ones that fit the machine."""
+    over the ones that fit the machine. queries: analytic ones at once, for
+    a load that is not transactions."""
     major = version[version.rfind("-pg") + 3:]
 
-    def tuned(m):
+    def memory(m):
+        """MB of its buffers: the tables' pages and their undo log."""
         ram, cpu = int(m.hardware.ram_gb * 1024), int(m.hardware.cpu)
         pages = ram * 30 // 100 // 128 * 128
         slots = clients + 30 + 2 * cpu + 25
+        return pages, _within(pages // 16, (slots * 11 + 79) // 80, 1024)
+
+    # The heap's 256 MB and three small pools of 8 MB lie beside them.
+    whole = lambda m: memory(m)[0] + memory(m)[1] + 280
+
+    def tuned(m):
+        cpu, (pages, undo) = int(m.hardware.cpu), memory(m)
         own = {
             # The heap keeps the catalogs only; the tables live in main_buffers.
-            "shared_buffers": "256MB", "orioledb.main_buffers": "%dMB" % pages, "orioledb.undo_buffers": "%dMB" % _within(pages // 16, (slots * 11 + 79) // 80, 1024),
+            "shared_buffers": "256MB", "orioledb.main_buffers": "%dMB" % pages, "orioledb.undo_buffers": "%dMB" % undo,
             "orioledb.xid_buffers": "8MB", "orioledb.free_tree_buffers": "8MB", "orioledb.catalog_buffers": "8MB",
             "orioledb.bgwriter_num_workers": _within(cpu // 4, 1, 4), "orioledb.checkpoint_completion_ratio": 1.0,
             "max_worker_processes": 2 * cpu if cpu > 4 else 8, "max_parallel_workers": cpu,
             # A long query ended its backend inside LLVM.
             "jit": "off", "shared_preload_libraries": "'orioledb,pg_stat_statements'",
         }
+        if queries:
+            own.update(analytic(m, major, queries, whole(m)))
         return settings_of(m, major, clients, data, dict(own, **settings))
 
     made = server_of(
@@ -55,4 +66,4 @@ def orioledb(on, key = "orioledb", version = "beta19-pg17", settings = {}, clien
         # pg_table_size of a table whose index is being built ended the backend.
         exporter = struct(cmd = ["--no-collector.stat_user_tables", "--extend.query-path=/etc/stroppy/queries.yaml"], files = {"/etc/stroppy/queries.yaml": _queries}),
     )
-    return product(made.service, PORT, protocol = "postgres", items = made.exporter, on = on)
+    return product(made.service, PORT, protocol = "postgres", items = made.exporter, on = on, huge_pages = lambda m: whole(m) * 11 // 20 + 64)

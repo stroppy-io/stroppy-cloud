@@ -98,7 +98,7 @@ svc = service("db", on = r.first(), image = "x", security_opt = ["label=disable"
 `, errSecurityOpt},
 		{"a shared memory over the cap", `
 r = role("db")
-svc = service("db", on = r.first(), image = "x", shm_size_mb = 16384)
+svc = service("db", on = r.first(), image = "x", shm_size_mb = 262145)
 `, errShmSize},
 		{"a negative shared memory", `
 r = role("db")

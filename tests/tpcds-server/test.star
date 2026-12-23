@@ -13,13 +13,10 @@ database = input.choice("database", ["postgres-17", "postgres-18", "orioledb", "
 # The power, throughput and maintenance phases, or every query once.
 whole = input.bool("whole", default = True, facet = "workload")
 
-# Analytic queries: many cores for one query, room for sorts and hashes.
-ANALYTIC = {"max_parallel_workers_per_gather": 4, "work_mem": "256MB", "jit": "off"}
-
 def stand(i, env):
     db     = role("db", count = machines(i), disks = [disk("data", need = disk_gb(i.database, i.scale_factor * 2), cls = "ssd", mount = "/data")])
     runner = role("runner", generator = True)
-    chosen = server(i, on = db, runner = runner, data = "data", clients = 40, settings = ANALYTIC if SERVERS[i.database].name in ["PostgreSQL", "OrioleDB"] else {})
+    chosen = server(i, on = db, runner = runner, data = "data", clients = 40, queries = i.streams if i.whole else 1)
 
     return assemble([db, runner], [chosen], generator = runner, talks = talks_to(chosen, "queries"),
                     extra = server_host(i, db, chosen))

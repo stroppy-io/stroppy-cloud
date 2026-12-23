@@ -11,6 +11,8 @@ _exporter_port = 9187
 _dir = "/etc/stroppy/"
 CONF, HBA = _dir + "postgresql.conf", _dir + "pg_hba.conf"
 DATA = "/var/lib/postgresql/data"
+# The most /dev/shm may take, not a reserve: sixteen workers share one hash there.
+SHM_MB = 65536
 
 # A stand is throwaway and private to its run: nothing here is a secret.
 login = struct(user = "postgres", password = "stroppy_postgres", database = "postgres")
@@ -56,10 +58,27 @@ def _least(a, b):
 def _most(a, b):
     return a if a > b else b
 
-def tuned(m, version, clients, disk = None):
+def analytic(m, version, queries, buffers_mb):
+    """What replaces it when `queries` analytic queries run at once: half of
+    what the buffers and the system leave goes to sorts and hashes, by three
+    in every process of every query, the other half stays the page cache."""
+    ram, cpu = int(m.hardware.ram_gb * 1024), int(m.hardware.cpu)
+    gather = _least(cpu, _least(16, _most(4, cpu // 2)))
+    processes = queries + _least(queries * gather, cpu)
+    free = ram - buffers_mb - _most(2048, ram // 10)
+    # A hash takes twice the work_mem: hash_mem_multiplier.
+    work = _most(16, free // (2 * processes * 3 * 2) // 8 * 8)
+    out = {"max_parallel_workers_per_gather": gather, "max_parallel_workers": cpu, "work_mem": "%dMB" % work,
+           "default_statistics_target": 500, "jit": "off"}
+    if version == "18":
+        out["io_workers"] = _most(3, cpu // 4)
+    return out
+
+def tuned(m, version, clients, disk = None, queries = 0):
     """What fits the machine (docs/tuning/postgres.md): a quarter of the
     memory as shared buffers, checkpoints by the timer, an SSD's planner
-    costs, room for the clients, an autovacuum that keeps up."""
+    costs, room for the clients, an autovacuum that keeps up. queries:
+    analytic ones at once, none for transactions."""
     ram, cpu = int(m.hardware.ram_gb * 1024), int(m.hardware.cpu)
     shared = ram // 4 - ram // 4 % 128
     depth = 64 if version == "18" else 200
@@ -71,17 +90,22 @@ def tuned(m, version, clients, disk = None):
         "max_connections": _most(100, clients + 30), "max_worker_processes": _most(8, cpu), "max_parallel_workers": _most(8, cpu),
         "autovacuum_naptime": 10, "autovacuum_vacuum_scale_factor": 0.05, "autovacuum_analyze_scale_factor": 0.02,
         "autovacuum_max_workers": 5, "autovacuum_vacuum_cost_limit": 2000,
+        # Without it each of the five takes the maintenance memory.
+        "autovacuum_work_mem": "%dMB" % _least(1024, _most(64, ram // 64)),
+        "max_parallel_maintenance_workers": _least(4, _most(2, cpu // 2)),
     }
     if disk != None:
-        wal = _most(2048, _least(32768, int(m.disk(disk).gb) * 1024 * 4 // 100))
+        wal = _most(2048, _least(65536, _least(2 * shared, int(m.disk(disk).gb) * 1024 // 10)))
         out.update({"max_wal_size": "%dMB" % wal, "min_wal_size": "%dMB" % (wal // 4)})
+    if queries:
+        out.update(analytic(m, version, queries, shared))
     return out
 
-def settings_of(m, version, clients, disk, given):
+def settings_of(m, version, clients, disk, given, queries = 0):
     """The whole configuration: what fits the machine, the test's own over it."""
     out = {"listen_addresses": "'*'", "port": PORT, "timezone": "'UTC'", "lc_messages": "'C'",
            "shared_preload_libraries": "'pg_stat_statements'", "track_io_timing": "on"}
-    out.update(tuned(m, version, clients, disk))
+    out.update(tuned(m, version, clients, disk, queries))
     out.update(given)
     return out
 
@@ -134,7 +158,7 @@ def server_of(key, on, image, settings, init = "", locale = "C.UTF-8", data = No
     on. settings: a function of the machine, name -> value. init: SQL run once
     beside the default. exporter: struct(cmd, files) over the usual one."""
     server = service(
-        key, on = on, image = image, ports = [PORT], restart = "always", shm_size_mb = 4096, ulimits = {"nofile": 1048576},
+        key, on = on, image = image, ports = [PORT], restart = "always", shm_size_mb = SHM_MB, ulimits = {"nofile": 1048576},
         env = {"POSTGRES_USER": login.user, "POSTGRES_PASSWORD": login.password, "PGDATA": DATA + "/pgdata",
                "POSTGRES_INITDB_ARGS": "--data-checksums --locale=" + locale},
         mounts = {DATA: data + "/" + key} if data else {},
@@ -147,12 +171,13 @@ def server_of(key, on, image, settings, init = "", locale = "C.UTF-8", data = No
     )
     return struct(service = server, exporter = exporter_of(key, on, server, url("127.0.0.1"), extra = exporter))
 
-def postgres(on, key = "postgres", version = "17", settings = {}, clients = 100, data = None, databases = []):
+def postgres(on, key = "postgres", version = "17", settings = {}, clients = 100, data = None, databases = [], queries = 0):
     """on: one machine. data: the disk its files lie on, a path of the
     container without one. clients: the connections it makes room for.
     settings: the test's own, over the ones that fit the machine.
-    databases: created beside the default one."""
+    databases: created beside the default one. queries: analytic ones at
+    once, for a load that is not transactions."""
     known(version, settings)
-    made = server_of(key, on, "postgres:" + version, lambda m: settings_of(m, version, clients, data, settings), data = data,
+    made = server_of(key, on, "postgres:" + version, lambda m: settings_of(m, version, clients, data, settings, queries), data = data,
                      init = "".join(["CREATE DATABASE %s;\n" % name for name in databases]))
     return product(made.service, PORT, protocol = "postgres", items = made.exporter, on = on, huge_pages = pages_of(version, clients, data, settings))
