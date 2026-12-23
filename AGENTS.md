@@ -21,6 +21,7 @@ identity — self-hosted Ory Kratos (`deployments/kratos/`). Рабочий до
 | `web/` | SPA: React 19 + Vite + `@grafana/ui` | `web/AGENTS.md` |
 | `deployments/` | Dockerfile, compose | `deployments/README.md` |
 | `docs/` | заметки и перенос знаний из `main-v0` | — |
+| `docs/launches/launches.xlsx` | таблица прогонов: дерево баз и топологий на дерево тестов; заполняется руками, правки вносятся в сам файл, а не пересборкой | — |
 
 ## Component-level instructions
 
