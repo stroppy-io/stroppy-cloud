@@ -1,4 +1,4 @@
-ARG BASE=postgres:17
+ARG BASE=postgres:17@sha256:00bac32e99d4924150fa2a55aa5ae7ef0cea493b04f9484af55219ca20152a57
 FROM ${BASE}
 ARG PATRONI_VERSION=4.1.5
 RUN apt-get update && apt-get install -y --no-install-recommends python3-venv curl \

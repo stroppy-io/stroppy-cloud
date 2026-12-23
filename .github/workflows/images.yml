@@ -1,6 +1,7 @@
 name: Images
 on:
   push:
+    branches: [main, v0.8]
     paths: ['images/patroni/**', '.github/workflows/images.yml']
 permissions:
   contents: read
@@ -11,13 +12,13 @@ jobs:
     strategy:
       matrix:
         include:
-          - { tag: pg15, base: 'postgres:15' }
-          - { tag: pg16, base: 'postgres:16' }
-          - { tag: pg17, base: 'postgres:17' }
-          - { tag: pg18, base: 'postgres:18' }
-          - { tag: orioledb-beta19-pg16, base: 'orioledb/orioledb:beta19-pg16-ubuntu' }
-          - { tag: orioledb-beta19-pg17, base: 'orioledb/orioledb:beta19-pg17-ubuntu' }
-          - { tag: orioledb-beta19-pg18, base: 'orioledb/orioledb:beta19-pg18-ubuntu' }
+          - { tag: pg15, base: 'postgres:15@sha256:dc4093953f104054d485ef4829eb20b7e72d7aec8851de75408333d4002f9dcd' }
+          - { tag: pg16, base: 'postgres:16@sha256:8c56a5f8982cf54400049fdfa1887ac6c3894f9a3c2e1c96646a69a7b9751084' }
+          - { tag: pg17, base: 'postgres:17@sha256:00bac32e99d4924150fa2a55aa5ae7ef0cea493b04f9484af55219ca20152a57' }
+          - { tag: pg18, base: 'postgres:18@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579' }
+          - { tag: orioledb-beta19-pg16, base: 'orioledb/orioledb:beta19-pg16-ubuntu@sha256:19ba1afeefe5659e1ce94bfe3b6db6c59567baf736ba32d8f15efc3106a35376' }
+          - { tag: orioledb-beta19-pg17, base: 'orioledb/orioledb:beta19-pg17-ubuntu@sha256:30a8a46b20de05e819cc6acffcd34a560115ee5ca917c0458cf2b24540913cb6' }
+          - { tag: orioledb-beta19-pg18, base: 'orioledb/orioledb:beta19-pg18-ubuntu@sha256:cd4536e3f645b01f3cd7a0ffd45d06ea0dec1ab5f49d1630701362e1c49790f6' }
     steps:
       - uses: actions/checkout@v4
       - uses: docker/login-action@v3
