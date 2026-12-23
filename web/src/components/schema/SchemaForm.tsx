@@ -675,6 +675,7 @@ function FieldRenderer({
                   />
                 ) : (
                   <Input
+                    type={vf?.secret ? 'password' : 'text'}
                     value={v === undefined || v === null ? '' : String(v)}
                     disabled={disabled}
                     placeholder={t('common.fields.value')}

@@ -14,7 +14,7 @@ def fields(when = None):
         user = input.string("image_user", max_len = 128, default = "stroppy", when = when),
         password = input.string("image_password", max_len = 256, default = "stroppy", secret = True, when = when),
         base = input.string("image_base", max_len = 256, default = "stroppy", when = when),
-        env = input.map("image_env", input.string("value", max_len = 4096), default = {"POSTGRES_USER": "stroppy", "POSTGRES_PASSWORD": "stroppy", "POSTGRES_DB": "stroppy"}, when = when),
+        env = input.map("image_env", input.string("value", max_len = 4096, secret = True), default = {"POSTGRES_USER": "stroppy", "POSTGRES_PASSWORD": "stroppy", "POSTGRES_DB": "stroppy"}, when = when),
         cmd = input.list("image_cmd", input.string("word", max_len = 4096), default = [], when = when),
         data = input.string("image_data", max_len = 256, pattern = "^(/[A-Za-z0-9._-]+)*$", default = "/var/lib/postgresql/data", when = when),
         ready = input.string("image_ready", max_len = 1024, default = "pg_isready -h 127.0.0.1 -U stroppy -d stroppy", when = when),

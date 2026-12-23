@@ -137,7 +137,8 @@ func (s *Service) DiffPresets(
 	return documents.Diff(left.Spec, right.Spec)
 }
 
-// secretInputs are the inputs the test's form marks secret.
+// secretInputs are the inputs the test's form marks secret, or that have a
+// secret inside: a map whose values are.
 func secretInputs(test *abi.TestManifest) (map[string]bool, error) {
 	secrets := map[string]bool{}
 	if len(test.Schema) == 0 {
@@ -150,7 +151,7 @@ func secretInputs(test *abi.TestManifest) (map[string]bool, error) {
 	}
 
 	for _, field := range schema.GetFields() {
-		if field.GetSecret() {
+		if (&abi.Input{Field: field}).HoldsSecret() {
 			secrets[field.GetName()] = true
 		}
 	}
